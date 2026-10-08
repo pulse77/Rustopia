@@ -1,0 +1,95 @@
+# From the title menu to a playable 2.994 client
+
+## Scope and validation target
+
+The full Rust/Bevy client is the goal. Implement it as bounded, verified slices,
+continuing the existing title runtime. The next research passes cover the local
+player controller and the path from Connect to server login; their reports are
+`player-movement-research.md` and `server-connection-research.md`.
+
+The user selected a controlled/private server for the first playable milestone
+and supplied `GrowtopiaServer/server` in this workspace. They confirm that this
+server has limited working login, world entry and block breaking, and authorize
+starting it later for validation. It was not started in this research pass.
+The server is a test fixture, not the authority for original client behavior or
+proof of full protocol compatibility. Preserve it and its existing data.
+
+## Recommended implementation order
+
+1. **Connection and application handshake.** Recover endpoint selection, ENet
+   host/peer configuration, event handling, application greeting, login payload,
+   acceptance, rejection, timeout and reconnect. First implement packet readers
+   and writers against sanitized fixtures. Then compare the rebuilt and patched
+   original clients against the supplied server. Success means the observed
+   sequence and bytes match the 2.994 reference for the tested scenario, rather
+   than merely establishing a UDP peer.
+2. **Minimal world and avatar state.** Recover the required item metadata reader,
+   world/tile serialization, initial player spawn and position/state fields.
+   Establish compatibility of the supplied item database before using it as a
+   collision fixture. Render one small, known world and the local avatar. Keep
+   parsing failures explicit instead of guessing missing tile payload sizes.
+3. **Ordinary movement.** Port recovered input, horizontal acceleration/drag,
+   gravity, grounded/jump gates, jump release behavior and solid-tile collision.
+   Use a tiny world with a floor, wall and ceiling; compare timed position and
+   velocity traces to the original client. Confirm frame-time units and update
+   order before choosing a Bevy schedule or timestep.
+4. **One interaction loop.** Extend the vertical slice to selecting, breaking and
+   placing a block, inventory update and rendering the server's result. This
+   uses the supplied server's confirmed limited functionality while revealing
+   remaining client/server state distinctions.
+5. **Expand deliberately.** Add special tiles, items/equipment modifiers, remote
+   avatar interpolation, reconnect/world transitions and additional UI in small
+   slices. Each needs its own original-client acceptance scenarios.
+
+Investigate networking and movement in parallel, but preserve their interface:
+network handlers may supply physics modifiers, authoritative positions and
+corrections that the local controller consumes. A working basic controller does
+not establish parity for all equipment and tile types.
+
+## Static analysis versus runtime evidence
+
+Static analysis is useful immediately. Android names locate candidate routines;
+Windows decompilation, assembly, call references and data readers establish the
+target's branches, formulas, serializers and parameters. Correct signatures and
+resolved indirect calls matter more than mechanically translating a large
+decompiler listing.
+
+For networking, static evidence can support an initial implementation, but
+captured application payloads and a controlled server run are needed to validate
+the actual ordering, accepted protocol settings, response-dependent branches
+and error paths. Upstream ENet distinguishes transport CONNECT events from
+received application packets; its tutorial is background documentation, not
+proof that the game's bundled transport is interchangeable with another ENet
+version or Rust implementation.
+
+For movement, use static evidence to recover formulas and state access first.
+Then observe the original avatar in a known world. Record input, frame time,
+decoded position/velocity, grounded/jump state, collision results and incoming
+server corrections before and after the relevant update functions. A main-menu
+process alone does not provide in-world controller observations. Screenshots
+help compare appearance but cannot establish velocity integration or update
+ordering.
+
+Cheat Engine is one possible discovery tool. A debugger with targeted
+breakpoints and register/memory reads can provide the required observations;
+Cheat Engine is not a required dependency. Ghidra's documented debugger workflow
+combines static code with observations of execution and machine state. Prefer
+targeted reads over repeatedly dumping the whole process. Translate static VAs
+using the actual module base and preserve reference binary/patch identities.
+
+This session's Ghidra MCP exposed debugger tools, but its read-only status call
+reported that the debugger backend was not running. This does not block static
+research; enable an appropriate backend when dynamic validation is needed.
+There was no original-game launch, debugger attachment, live-memory reading or
+server connection in this research pass.
+
+## Primary documentation consulted
+
+- [ENet upstream tutorial](https://github.com/lsalzman/enet/blob/master/docs/tutorial.dox),
+  also fetched through Context7 library `/lsalzman/enet` for the connection/event
+  lifecycle and packet ownership.
+- [Ghidra debugger breakpoints](https://ghidra.re/ghidra_docs/GhidraClass/Debugger/A3-Breakpoints.html)
+  and [machine-state inspection](https://ghidra.re/ghidra_docs/GhidraClass/Debugger/A4-MachineState.html).
+
+Specific game findings and confidence belong in the two research reports and
+their retained evidence, not in upstream library documentation.

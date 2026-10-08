@@ -1,0 +1,14 @@
+{
+  "provider": "existing Ghidra MCP bridge read-only /get_xrefs_to",
+  "program": "Growtopia.exe",
+  "captured_date": "2026-10-08",
+  "references": [
+    {"target":"14036f9d0","from":"1402c3cf7","function":"FUN_1402c3c54","type":"DATA"},
+    {"target":"14034e490","from":"1401c5f8f","function":"FUN_1401c5c08","type":"DATA"},
+    {"target":"1402c3c54","from":"14020f7cb","function":"FUN_14020f64c","type":"UNCONDITIONAL_CALL"},
+    {"target":"1401c54c4","from":"1402c64fb","function":"FUN_1402c5d04","type":"UNCONDITIONAL_CALL"},
+    {"target":"1401c5c08","from":"1401c59e7","function":"FUN_1401c5778","type":"UNCONDITIONAL_CALL"},
+    {"target":"14034a3d8","from":"1401a439a","function":"FUN_1401a33a4","type":"DATA"}
+  ],
+  "limitations":"Focused subset of returned cross-references. Data references do not prove execution or callback order. No runtime trace."
+}

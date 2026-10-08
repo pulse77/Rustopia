@@ -1,0 +1,137 @@
+[
+  {
+    "status": "fulfilled",
+    "value": {
+      "instruction": "1400034e0",
+      "constant": "140329468",
+      "destination": "14040b828",
+      "bytes": [
+        154,
+        153,
+        25,
+        62
+      ],
+      "value": 0.15000000596046448
+    }
+  },
+  {
+    "status": "fulfilled",
+    "value": {
+      "instruction": "14000351c",
+      "constant": "140361890",
+      "destination": "14040b818",
+      "bytes": [
+        0,
+        0,
+        225,
+        195
+      ],
+      "value": -450
+    }
+  },
+  {
+    "status": "fulfilled",
+    "value": {
+      "instruction": "14000356c",
+      "constant": "140332e00",
+      "destination": "14040b8a8",
+      "bytes": [
+        0,
+        0,
+        64,
+        63
+      ],
+      "value": 0.75
+    }
+  },
+  {
+    "status": "fulfilled",
+    "value": {
+      "instruction": "140003580",
+      "constant": "1403380ac",
+      "destination": "14040b7b8",
+      "bytes": [
+        0,
+        0,
+        200,
+        67
+      ],
+      "value": 400
+    }
+  },
+  {
+    "status": "fulfilled",
+    "value": {
+      "instruction": "140003594",
+      "constant": "140333488",
+      "destination": "14040b8b8",
+      "bytes": [
+        0,
+        0,
+        122,
+        68
+      ],
+      "value": 1000
+    }
+  },
+  {
+    "status": "fulfilled",
+    "value": {
+      "instruction": "1400035a8",
+      "constant": "14032a628",
+      "destination": "14040b888",
+      "bytes": [
+        154,
+        153,
+        153,
+        62
+      ],
+      "value": 0.30000001192092896
+    }
+  },
+  {
+    "status": "fulfilled",
+    "value": {
+      "instruction": "1400035bc",
+      "constant": "140352280",
+      "destination": "14040b808",
+      "bytes": [
+        0,
+        0,
+        150,
+        68
+      ],
+      "value": 1200
+    }
+  },
+  {
+    "status": "fulfilled",
+    "value": {
+      "instruction": "1400035d0",
+      "constant": "1403380f0",
+      "destination": "14040b7c8",
+      "bytes": [
+        0,
+        64,
+        156,
+        69
+      ],
+      "value": 5000
+    }
+  },
+  {
+    "status": "fulfilled",
+    "value": {
+      "instruction": "140003620",
+      "constant": "14032a628",
+      "destination": "14040b898",
+      "bytes": [
+        154,
+        153,
+        153,
+        62
+      ],
+      "value": 0.30000001192092896
+    }
+  }
+]

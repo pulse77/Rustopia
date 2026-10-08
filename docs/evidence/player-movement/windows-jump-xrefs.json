@@ -1,0 +1,26 @@
+{
+  "references": [
+    {
+      "from_address": "14051c700",
+      "type": "DATA"
+    },
+    {
+      "from_address": "1403e5720",
+      "type": "DATA"
+    },
+    {
+      "from_address": "14024341c",
+      "type": "UNCONDITIONAL_CALL",
+      "from_function": "FUN_140243228"
+    },
+    {
+      "from_address": "14024bed3",
+      "type": "UNCONDITIONAL_CALL",
+      "from_function": "FUN_14024bcd8"
+    }
+  ],
+  "count": 4,
+  "offset": 0,
+  "limit": 100,
+  "total": 4
+}
