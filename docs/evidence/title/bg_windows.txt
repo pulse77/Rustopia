@@ -1,0 +1,75 @@
+
+undefined8 * FUN_14012cee8(undefined8 *param_1)
+
+{
+  undefined8 *puVar1;
+  void *pvVar2;
+  undefined8 *puVar3;
+  undefined8 *puVar4;
+  code *in_stack_ffffffffffffff98;
+  undefined1 local_50 [16];
+  undefined8 local_40;
+  undefined8 local_38;
+
+  FUN_1401248d4();
+  *param_1 = Background_Default::vftable;
+  puVar4 = param_1 + 0x23;
+  FUN_140082408(puVar4);
+  DAT_14040af78 = DAT_14040af78 + 0x57;
+  puVar3 = (undefined8 *)0x0;
+  *(undefined1 *)(param_1 + 4) = 0;
+  *(undefined1 *)(param_1 + 0x21) = 0;
+  *(undefined4 *)((longlong)param_1 + 0x154) = 2;
+  DAT_14040af78 = DAT_14040af78 + 0x3d;
+  local_38 = 0xf;
+  local_40 = 0;
+  local_50[0] = 0;
+  FUN_140004e60(local_50,"game/sun.rttex",0xe);
+  FUN_140080178(puVar4,local_50,1);
+  FUN_1400824b0(puVar4,1,1);
+  puVar1 = operator_new(0x188);
+  puVar4 = puVar3;
+  if (puVar1 != (undefined8 *)0x0) {
+    *puVar1 = 3;
+    in_stack_ffffffffffffff98 = FUN_1400800fc;
+    _eh_vector_constructor_iterator_(puVar1 + 1,0x80,3,FUN_14007fdf8,FUN_1400800fc);
+    puVar4 = puVar1 + 1;
+  }
+  param_1[0x35] = puVar4;
+  *(undefined4 *)((longlong)puVar4 + 0x3c) = 2;
+  DAT_14040af78 = DAT_14040af78 + 0x58;
+  *(undefined4 *)(param_1[0x35] + 0xbc) = 2;
+  *(undefined4 *)(param_1[0x35] + 0x13c) = 2;
+  local_38 = 0xf;
+  local_40 = 0;
+  local_50[0] = 0;
+  FUN_140004e60(local_50,"game/hills3.rttex",0x11);
+  FUN_140080178(param_1[0x35],local_50,1);
+  local_38 = 0xf;
+  local_40 = 0;
+  local_50[0] = 0;
+  FUN_140004e60(local_50,"game/hills2.rttex",0x11);
+  FUN_140080178(param_1[0x35] + 0x80,local_50,1);
+  DAT_14040af7c = DAT_14040af7c + 180636.0;
+  local_38 = 0xf;
+  local_40 = 0;
+  local_50[0] = 0;
+  FUN_140004e60(local_50,"game/hills1.rttex",0x11);
+  FUN_140080178(param_1[0x35] + 0x100,local_50,1);
+  *(undefined4 *)(param_1 + 6) = 0x3f800000;
+  *(undefined4 *)((longlong)param_1 + 0x34) = 0x3f800000;
+  DAT_14040af78 = DAT_14040af78 + 1;
+  pvVar2 = operator_new(0xb8);
+  if (pvVar2 != (void *)0x0) {
+    local_38 = 0xf;
+    local_40 = 0;
+    local_50[0] = 0;
+    FUN_140004e60(local_50,"game/cloud.rttex",0x10);
+    puVar3 = (undefined8 *)
+             FUN_14012a2d4(pvVar2,param_1,local_50,0,
+                           (ulonglong)in_stack_ffffffffffffff98 & 0xffffffff00000000);
+  }
+  param_1[0x22] = puVar3;
+  *(undefined4 *)((longlong)param_1 + 0x24) = 0x3f800000;
+  return param_1;
+}

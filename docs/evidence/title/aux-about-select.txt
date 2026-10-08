@@ -1,0 +1,683 @@
+
+/* WARNING: Function: __security_check_cookie replaced with injection: security_check_cookie */
+/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
+
+void FUN_1401cad1c(longlong param_1)
+
+{
+  int *piVar1;
+  ulonglong *puVar2;
+  char cVar3;
+  uint uVar4;
+  undefined4 uVar5;
+  undefined8 uVar6;
+  undefined8 *puVar7;
+  longlong lVar8;
+  undefined8 uVar9;
+  undefined8 uVar10;
+  undefined8 uVar11;
+  undefined8 uVar12;
+  undefined8 uVar13;
+  undefined8 uVar14;
+  undefined8 uVar15;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> *pbVar16;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> *pbVar17;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> *pbVar18;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> *pbVar19;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> *pbVar20;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> *pbVar21;
+  char *pcVar22;
+  size_t sVar23;
+  undefined1 auStack_1f8 [32];
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> *local_1d8;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> *local_1d0;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> *local_1c8;
+  undefined1 local_1c0;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> *local_1b8;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> *local_1b0;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> *local_1a8;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> *local_1a0;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> *local_198;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> *local_190;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> *local_188;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> *local_180;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> *local_178;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> *local_170;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> *local_168;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> local_160 [16];
+  undefined8 local_150;
+  undefined8 local_148;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> local_140 [16];
+  undefined8 local_130;
+  undefined8 local_128;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> local_120 [16];
+  undefined8 local_110;
+  undefined8 local_108;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> local_100 [16];
+  undefined8 local_f0;
+  undefined8 local_e8;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> local_e0 [16];
+  undefined8 local_d0;
+  undefined8 local_c8;
+  undefined8 local_c0;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> local_b8;
+  undefined7 uStack_b7;
+  undefined8 local_a8;
+  ulonglong local_a0;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> local_98;
+  undefined7 uStack_97;
+  undefined8 local_88;
+  ulonglong local_80;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> local_78 [16];
+  undefined8 local_68;
+  undefined8 local_60;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> local_58 [16];
+  undefined8 local_48;
+  undefined8 local_40;
+  ulonglong local_38;
+
+  local_c0 = 0xfffffffffffffffe;
+  local_38 = DAT_1403fff60 ^ (ulonglong)auStack_1f8;
+  piVar1 = (int *)(param_1 + 0x48);
+  if (*piVar1 == 0) {
+    *piVar1 = 6;
+    *(undefined8 *)(param_1 + 0x50) = 0;
+    if (*(longlong *)(param_1 + 0x88) != 0) {
+      FUN_14000b018(*(longlong *)(param_1 + 0x88),piVar1);
+    }
+  }
+  pbVar21 = *(basic_string<char,std::char_traits<char>,std::allocator<char>_> **)(param_1 + 0x50);
+  local_80 = 0xf;
+  local_88 = 0;
+  local_98 = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+  local_168 = pbVar21;
+  FUN_140004e60(&local_98,"AboutMenu",9);
+  uVar6 = FUN_140008a50();
+  FUN_14001dc6c(uVar6,&local_98);
+  if (0xf < local_80) {
+    FUN_140004184(CONCAT71(uStack_97,local_98),local_80 + 1,1);
+  }
+  puVar7 = (undefined8 *)FUN_140020554(pbVar21,&local_b8);
+  puVar2 = puVar7 + 2;
+  if (0xf < (ulonglong)puVar7[3]) {
+    puVar7 = (undefined8 *)*puVar7;
+  }
+  sVar23 = 4;
+  if (*puVar2 < 4) {
+    sVar23 = *puVar2;
+  }
+  if ((sVar23 == 0) || (uVar4 = memcmp(puVar7,&DAT_14034fbd4,sVar23), uVar4 == 0)) {
+    if (*puVar2 < 4) {
+      uVar4 = 0xffffffff;
+    }
+    else {
+      uVar4 = (uint)(4 < *puVar2);
+    }
+  }
+  if (0xf < local_a0) {
+    FUN_140004184(CONCAT71(uStack_b7,local_b8),local_a0 + 1,1);
+  }
+  if (uVar4 == 0) {
+    _DAT_14040b438 = _DAT_14040b438 - ((int)DAT_14040b434 + (int)DAT_14040b43c);
+    local_80 = 0xf;
+    local_88 = 0;
+    local_98 = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+    FUN_140004e60(&local_98,"pop_up_darken",0xd);
+    uVar6 = FUN_140008a50();
+    lVar8 = FUN_14001dc6c(uVar6,&local_98);
+    if (0xf < local_80) {
+      FUN_140004184(CONCAT71(uStack_97,local_98),local_80 + 1,1);
+    }
+    if (lVar8 != 0) {
+      return;
+    }
+    FUN_1400239c8(*(undefined8 *)(pbVar21 + 0x118),1);
+    FUN_140024664(*(undefined8 *)(pbVar21 + 0x118),0,500,0);
+    local_80 = 0xf;
+    local_88 = 0;
+    local_98 = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+    FUN_140004e60(&local_98,"OnDelete",8);
+    uVar6 = *(undefined8 *)(pbVar21 + 0x118);
+    uVar5 = FUN_1400068b8();
+    uVar9 = FUN_1400a2098();
+    local_1d0 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)
+                CONCAT44(local_1d0._4_4_,uVar5);
+    local_1d8 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)0x0;
+    FUN_14006791c(uVar9,uVar6,500,&local_98);
+    if (0xf < local_80) {
+      FUN_140004184(CONCAT71(uStack_97,local_98),local_80 + 1,1);
+    }
+    FUN_1402074d0(*(undefined8 *)(*(longlong *)(pbVar21 + 0x118) + 0x118));
+    return;
+  }
+  puVar7 = (undefined8 *)FUN_140020554(pbVar21,&local_b8);
+  puVar2 = puVar7 + 2;
+  if (0xf < (ulonglong)puVar7[3]) {
+    puVar7 = (undefined8 *)*puVar7;
+  }
+  sVar23 = 4;
+  if (*puVar2 < 4) {
+    sVar23 = *puVar2;
+  }
+  if ((sVar23 == 0) || (uVar4 = memcmp(puVar7,&DAT_14034fbfc,sVar23), uVar4 == 0)) {
+    if (*puVar2 < 4) {
+      uVar4 = 0xffffffff;
+    }
+    else {
+      uVar4 = (uint)(4 < *puVar2);
+    }
+  }
+  if (0xf < local_a0) {
+    FUN_140004184(CONCAT71(uStack_b7,local_b8),local_a0 + 1);
+  }
+  if (uVar4 == 0) {
+    _DAT_14040b438 = _DAT_14040b438 - ((int)DAT_14040b434 + (int)DAT_14040b43c);
+    local_a0 = 0xf;
+    local_a8 = 0;
+    local_b8 = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+    FUN_140004e60(&local_b8,"https://www.rtsoft.com",0x16);
+    local_168 = &local_98;
+    local_1a8 = local_e0;
+    local_1a0 = local_58;
+    local_198 = local_160;
+    local_190 = local_140;
+    local_188 = local_120;
+    local_180 = local_100;
+    local_80 = 0xf;
+    local_88 = 0;
+    local_98 = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+    FUN_140004e60(&local_98,&DAT_14034ed1b,0);
+    local_c8 = 0xf;
+    local_d0 = 0;
+    local_e0[0] = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+    FUN_140004e60(local_e0,&DAT_14034ed29,0);
+    local_40 = 0xf;
+    local_48 = 0;
+    local_58[0] = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+    FUN_140004e60(local_58,"`wLaunch",8);
+    local_148 = 0xf;
+    local_150 = 0;
+    local_160[0] = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+    FUN_140004e60(local_160,&DAT_14034edcc,3);
+    local_128 = 0xf;
+    local_130 = 0;
+    local_140[0] = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+    FUN_140004e60(local_140,"`wCancel",8);
+    local_108 = 0xf;
+    local_110 = 0;
+    local_120[0] = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+    FUN_140004e60(local_120);
+    local_f0 = 0;
+    local_e8 = 0;
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::_Tidy(local_100,false,0);
+    FUN_140004d38(local_100,&local_b8,0,0xffffffffffffffff);
+    local_68 = 0;
+    local_60 = 0;
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::_Tidy(local_78,false,0);
+    FUN_140004e60(local_78,"Would you like to check out `wrtsoft.com?``",0x2b);
+    local_1b0 = &local_98;
+    local_1b8 = local_e0;
+    local_1c0 = 1;
+    local_1c8 = local_58;
+    local_1d0 = local_160;
+    local_1d8 = local_140;
+    FUN_14021fd64(*(undefined8 *)(*(longlong *)(*(longlong *)(pbVar21 + 0x118) + 0x118) + 0x118),
+                  local_78,local_100,local_120);
+    pbVar21 = &local_b8;
+  }
+  else {
+    uVar6 = FUN_140020554(pbVar21,&local_b8);
+    cVar3 = FUN_1401b4fbc(uVar6);
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+    ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(&local_b8);
+    if (cVar3 == '\0') {
+      uVar6 = FUN_140020554(pbVar21,&local_b8);
+      cVar3 = FUN_1401b4fbc(uVar6,"email");
+      std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+      ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(&local_b8);
+      if (cVar3 == '\0') {
+        uVar6 = FUN_140020554(pbVar21,&local_b8);
+        cVar3 = FUN_1401b4fbc(uVar6,"twitter");
+        std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+        ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(&local_b8);
+        if (cVar3 != '\0') {
+          local_170 = &local_b8;
+          local_178 = local_78;
+          local_180 = local_100;
+          local_188 = local_120;
+          local_190 = local_140;
+          local_198 = local_160;
+          local_1a0 = local_58;
+          uVar6 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                  basic_string<char,std::char_traits<char>,std::allocator<char>_>(&local_b8,"");
+          uVar9 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                  basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_78,"");
+          uVar10 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                   basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                             (local_100,"`wLaunch");
+          uVar11 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                   basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_120,"url");
+          uVar12 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                   basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                             (local_140,"`wCancel");
+          uVar13 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                   basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                             (local_160,"cancel");
+          uVar14 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                   basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                             (local_58,"https://twitter.com/growtopiagame");
+          uVar15 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                   basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                             (local_e0,"Visit the `wGrowtopia twitter page``?");
+          local_1c0 = 1;
+          local_1d8 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)uVar12;
+          local_1d0 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)uVar11;
+          local_1c8 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)uVar10;
+          local_1b8 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)uVar9;
+          local_1b0 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)uVar6;
+          FUN_14021fd64(*(undefined8 *)
+                         (*(longlong *)(*(longlong *)(local_168 + 0x118) + 0x118) + 0x118),uVar15,
+                        uVar14,uVar13);
+          DAT_14040b43c = DAT_14040b43c + 6.0;
+          return;
+        }
+        uVar6 = FUN_140020554(pbVar21,&local_b8);
+        cVar3 = FUN_1401b4fbc(uVar6,"facebook");
+        std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+        ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(&local_b8);
+        if (cVar3 == '\0') {
+          uVar6 = FUN_140020554(pbVar21,&local_b8);
+          cVar3 = FUN_1401b4fbc(uVar6,"forums");
+          std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+          ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(&local_b8);
+          if (cVar3 == '\0') {
+            uVar6 = FUN_140020554(pbVar21,&local_b8);
+            cVar3 = FUN_1401b4fbc(uVar6,"support");
+            std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+            ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(&local_b8);
+            if (cVar3 == '\0') {
+              uVar6 = FUN_140020554(pbVar21,&local_b8);
+              cVar3 = FUN_1401b4fbc(uVar6,"terms");
+              std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+              ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(&local_b8);
+              if (cVar3 == '\0') {
+                uVar6 = FUN_140020554(pbVar21,&local_b8);
+                cVar3 = FUN_1401b4fbc(uVar6,"privacy");
+                std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(&local_b8);
+                if (cVar3 == '\0') {
+                  uVar6 = FUN_140020554(pbVar21,&local_b8);
+                  cVar3 = FUN_1401b4fbc(uVar6,&DAT_14034ef78);
+                  std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                  ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(&local_b8);
+                  if (cVar3 == '\0') {
+                    uVar6 = FUN_140008a50();
+                    FUN_14001e8e0(uVar6,0);
+                    return;
+                  }
+                  std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                  basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                            (local_78,"https://legal.ubi.com/eula");
+                  local_170 = local_100;
+                  local_178 = local_120;
+                  local_180 = local_140;
+                  local_188 = local_160;
+                  local_190 = local_58;
+                  local_198 = local_e0;
+                  local_1a0 = &local_b8;
+                  pbVar16 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)
+                            std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                            basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                                      (local_100,"");
+                  pbVar17 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)
+                            std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                            basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                                      (local_120,"");
+                  pbVar18 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)
+                            std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                            basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                                      (local_140,"`wLaunch");
+                  pbVar19 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)
+                            std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                            basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                                      (local_160,"url");
+                  pbVar20 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)
+                            std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                            basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                                      (local_58,"`wCancel");
+                  uVar6 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                          basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                                    (local_e0,"cancel");
+                  local_a8 = 0;
+                  local_a0 = 0;
+                  std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::_Tidy
+                            (&local_b8,false,0);
+                  FUN_140004d38(&local_b8,local_78,0,0xffffffffffffffff);
+                  uVar9 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                          basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                                    (&local_98,"Visit the EULA page?");
+                  local_1c0 = 1;
+                  local_1d8 = pbVar20;
+                  local_1d0 = pbVar19;
+                  local_1c8 = pbVar18;
+                  local_1b8 = pbVar17;
+                  local_1b0 = pbVar16;
+                  FUN_14021fd64(*(undefined8 *)
+                                 (*(longlong *)(*(longlong *)(pbVar21 + 0x118) + 0x118) + 0x118),
+                                uVar9,&local_b8,uVar6);
+                }
+                else {
+                  std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                  basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                            (local_78,"https://legal.ubi.com/privacypolicy");
+                  local_170 = local_100;
+                  local_178 = local_120;
+                  local_180 = local_140;
+                  local_188 = local_160;
+                  local_190 = local_58;
+                  local_198 = local_e0;
+                  local_1a0 = &local_b8;
+                  pbVar16 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)
+                            std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                            basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                                      (local_100,"");
+                  pbVar17 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)
+                            std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                            basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                                      (local_120,"");
+                  pbVar18 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)
+                            std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                            basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                                      (local_140,"`wLaunch");
+                  pbVar19 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)
+                            std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                            basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                                      (local_160,"url");
+                  pbVar20 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)
+                            std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                            basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                                      (local_58,"`wCancel");
+                  uVar6 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                          basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                                    (local_e0,"cancel");
+                  local_a8 = 0;
+                  local_a0 = 0;
+                  std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::_Tidy
+                            (&local_b8,false,0);
+                  FUN_140004d38(&local_b8,local_78,0,0xffffffffffffffff);
+                  uVar9 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                          basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                                    (&local_98,"Visit the Privacy Policy page?");
+                  local_1c0 = 1;
+                  local_1d8 = pbVar20;
+                  local_1d0 = pbVar19;
+                  local_1c8 = pbVar18;
+                  local_1b8 = pbVar17;
+                  local_1b0 = pbVar16;
+                  FUN_14021fd64(*(undefined8 *)
+                                 (*(longlong *)(*(longlong *)(pbVar21 + 0x118) + 0x118) + 0x118),
+                                uVar9,&local_b8,uVar6);
+                }
+              }
+              else {
+                std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                          (local_78,"https://legal.ubi.com/termsofuse");
+                local_170 = local_100;
+                local_178 = local_120;
+                local_180 = local_140;
+                local_188 = local_160;
+                local_190 = local_58;
+                local_198 = local_e0;
+                local_1a0 = &local_b8;
+                pbVar16 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)
+                          std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                          basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                                    (local_100,"");
+                pbVar17 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)
+                          std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                          basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                                    (local_120,"");
+                pbVar18 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)
+                          std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                          basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                                    (local_140,"`wLaunch");
+                pbVar19 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)
+                          std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                          basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                                    (local_160,"url");
+                pbVar20 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)
+                          std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                          basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                                    (local_58,"`wCancel");
+                uVar6 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                        basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                                  (local_e0,"cancel");
+                local_a8 = 0;
+                local_a0 = 0;
+                std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::_Tidy
+                          (&local_b8,false,0);
+                FUN_140004d38(&local_b8,local_78,0,0xffffffffffffffff);
+                uVar9 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                        basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                                  (&local_98,"Visit the Terms of Use page?");
+                local_1c0 = 1;
+                local_1d8 = pbVar20;
+                local_1d0 = pbVar19;
+                local_1c8 = pbVar18;
+                local_1b8 = pbVar17;
+                local_1b0 = pbVar16;
+                FUN_14021fd64(*(undefined8 *)
+                               (*(longlong *)(*(longlong *)(pbVar21 + 0x118) + 0x118) + 0x118),uVar9
+                              ,&local_b8,uVar6);
+              }
+            }
+            else {
+              std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+              basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                        (local_78,"https://growtopiagame.com/support.php");
+              DAT_14040b43c = DAT_14040b43c + 3.0;
+              local_170 = local_100;
+              local_178 = local_120;
+              local_180 = local_140;
+              local_188 = local_160;
+              local_190 = local_58;
+              local_198 = local_e0;
+              local_1a0 = &local_b8;
+              pbVar16 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)
+                        std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                        basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                                  (local_100,"");
+              pbVar17 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)
+                        std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                        basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                                  (local_120,"");
+              pbVar18 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)
+                        std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                        basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                                  (local_140,"`wLaunch");
+              pbVar19 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)
+                        std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                        basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                                  (local_160,"url");
+              pbVar20 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)
+                        std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                        basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                                  (local_58,"`wCancel");
+              uVar6 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                      basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                                (local_e0,"cancel");
+              local_a8 = 0;
+              local_a0 = 0;
+              std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::_Tidy
+                        (&local_b8,false,0);
+              FUN_140004d38(&local_b8,local_78,0,0xffffffffffffffff);
+              uVar9 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                      basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                                (&local_98,"Visit the Support page?");
+              local_1c0 = 1;
+              local_1d8 = pbVar20;
+              local_1d0 = pbVar19;
+              local_1c8 = pbVar18;
+              local_1b8 = pbVar17;
+              local_1b0 = pbVar16;
+              FUN_14021fd64(*(undefined8 *)
+                             (*(longlong *)(*(longlong *)(pbVar21 + 0x118) + 0x118) + 0x118),uVar9,
+                            &local_b8,uVar6);
+            }
+            pbVar21 = local_78;
+            goto LAB_1401cb1f5;
+          }
+          local_170 = &local_b8;
+          local_178 = local_78;
+          local_180 = local_100;
+          local_188 = local_120;
+          local_190 = local_140;
+          local_198 = local_160;
+          local_1a0 = local_58;
+          uVar6 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                  basic_string<char,std::char_traits<char>,std::allocator<char>_>(&local_b8,"");
+          uVar9 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                  basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_78,"");
+          uVar10 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                   basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                             (local_100,"`wLaunch");
+          uVar11 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                   basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_120,"url");
+          uVar12 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                   basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                             (local_140,"`wCancel");
+          uVar13 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                   basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                             (local_160,"cancel");
+          uVar14 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                   basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                             (local_58,"https://growtopiagame.com/forums/");
+          pcVar22 = "Visit the`w Growtopia forums``?";
+        }
+        else {
+          local_170 = &local_b8;
+          local_178 = local_78;
+          local_180 = local_100;
+          local_188 = local_120;
+          local_190 = local_140;
+          local_198 = local_160;
+          local_1a0 = local_58;
+          uVar6 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                  basic_string<char,std::char_traits<char>,std::allocator<char>_>(&local_b8,"");
+          uVar9 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                  basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_78,"");
+          uVar10 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                   basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                             (local_100,"`wLaunch");
+          uVar11 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                   basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_120,"url");
+          uVar12 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                   basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                             (local_140,"`wCancel");
+          uVar13 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                   basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                             (local_160,"cancel");
+          uVar14 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                   basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                             (local_58,"https://www.facebook.com/growtopia");
+          pcVar22 = "Visit the `wGrowtopia Facebook page``?";
+        }
+      }
+      else {
+        local_178 = &local_b8;
+        local_180 = local_78;
+        local_188 = local_100;
+        local_190 = local_120;
+        local_198 = local_140;
+        local_1a0 = local_160;
+        local_1a8 = local_58;
+        uVar6 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                basic_string<char,std::char_traits<char>,std::allocator<char>_>(&local_b8,"");
+        uVar9 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_78,"");
+        uVar10 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                 basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                           (local_100,"`wEmail");
+        uVar11 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                 basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_120,"url");
+        uVar12 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                 basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                           (local_140,"`wCancel");
+        uVar13 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                 basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_160,"cancel")
+        ;
+        uVar14 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+                 basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                           (local_58,"mailto:support@growtopiagame.com");
+        pcVar22 = "Would you like to email `wsupport@growtopiagame.com now``?";
+      }
+      uVar15 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+               basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_e0,pcVar22);
+      local_1c0 = 1;
+      local_1d8 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)uVar12;
+      local_1d0 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)uVar11;
+      local_1c8 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)uVar10;
+      local_1b8 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)uVar9;
+      local_1b0 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)uVar6;
+      FUN_14021fd64(*(undefined8 *)(*(longlong *)(*(longlong *)(local_168 + 0x118) + 0x118) + 0x118)
+                    ,uVar15,uVar14,uVar13);
+      return;
+    }
+    local_48 = 0;
+    local_40 = 0;
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::_Tidy(local_58,false,0);
+    FUN_140004e60(local_58);
+    _DAT_14040b438 = _DAT_14040b438 - ((int)DAT_14040b434 + (int)DAT_14040b43c);
+    local_178 = &local_b8;
+    local_180 = local_78;
+    local_188 = local_100;
+    local_190 = local_120;
+    local_198 = local_140;
+    local_1a0 = local_e0;
+    local_1a8 = local_160;
+    local_a8 = 0;
+    local_a0 = 0;
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::_Tidy(&local_b8,false,0);
+    FUN_140004e60(&local_b8);
+    local_68 = 0;
+    local_60 = 0;
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::_Tidy(local_78,false,0);
+    FUN_140004e60(local_78);
+    local_f0 = 0;
+    local_e8 = 0;
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::_Tidy(local_100,false,0);
+    FUN_140004e60(local_100);
+    local_110 = 0;
+    local_108 = 0;
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::_Tidy(local_120,false,0);
+    FUN_140004e60(local_120);
+    local_130 = 0;
+    local_128 = 0;
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::_Tidy(local_140,false,0);
+    FUN_140004e60(local_140,"`wCancel");
+    uVar6 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+            basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_e0,"cancel");
+    local_150 = 0;
+    local_148 = 0;
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::_Tidy(local_160,false,0);
+    FUN_140004d38(local_160,local_58,0,0xffffffffffffffff);
+    uVar9 = std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+            basic_string<char,std::char_traits<char>,std::allocator<char>_>
+                      (&local_98,"Would you like to check out `whamumu.com?``");
+    local_1b0 = &local_b8;
+    local_1b8 = local_78;
+    local_1c0 = 1;
+    local_1c8 = local_100;
+    local_1d0 = local_120;
+    local_1d8 = local_140;
+    FUN_14021fd64(*(undefined8 *)(*(longlong *)(*(longlong *)(pbVar21 + 0x118) + 0x118) + 0x118),
+                  uVar9,local_160,uVar6);
+    DAT_14040b43c = DAT_14040b43c + 160365.0;
+    pbVar21 = local_58;
+  }
+LAB_1401cb1f5:
+  std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+  ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(pbVar21);
+  return;
+}

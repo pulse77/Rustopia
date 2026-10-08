@@ -1,0 +1,808 @@
+use crate::links::launch as launch_link;
+use crate::secondary::{PERSONAL_MASKS, SecondaryState};
+use crate::{
+    render::{self, Action, Canvas, Page, Resources, View},
+    save::{self, Save, TitleSettings},
+};
+use bevy::{
+    asset::RenderAssetUsages,
+    audio::Volume,
+    image::ImageSampler,
+    input::{
+        keyboard::{Key, KeyboardInput},
+        mouse::MouseWheel,
+    },
+    prelude::*,
+    render::render_resource::{Extent3d, TextureDimension, TextureFormat},
+    window::{PrimaryWindow, WindowResolution},
+    winit::WinitSettings,
+};
+use std::path::PathBuf;
+
+struct Options {
+    root: PathBuf,
+    save: PathBuf,
+    page: Page,
+    capture: Option<PathBuf>,
+    time: f32,
+    size: (u32, u32),
+    no_audio: bool,
+    smoke: bool,
+    write_save: Option<PathBuf>,
+}
+impl Options {
+    fn parse() -> Result<Self, String> {
+        let mut root = None;
+        let mut save = None;
+        let mut page = Page::Title;
+        let mut capture = None;
+        let mut time = 3.;
+        let mut size = (1024, 768);
+        let mut no_audio = false;
+        let mut smoke = false;
+        let mut write_save = None;
+        let mut args = std::env::args().skip(1);
+        while let Some(arg) = args.next() {
+            match arg.as_str() {
+                "--assets" => {
+                    root = Some(PathBuf::from(
+                        args.next().ok_or("--assets needs a directory")?,
+                    ))
+                }
+                "--save" => save = Some(PathBuf::from(args.next().ok_or("--save needs a path")?)),
+                "--screen" => {
+                    page = Page::parse(
+                        &args
+                            .next()
+                            .ok_or("--screen needs title, online, options, or about")?,
+                    )?
+                }
+                "--capture" => {
+                    capture = Some(PathBuf::from(
+                        args.next().ok_or("--capture needs a PNG path")?,
+                    ))
+                }
+                "--time" => {
+                    time = args
+                        .next()
+                        .ok_or("--time needs seconds")?
+                        .parse::<f32>()
+                        .map_err(|e| e.to_string())?;
+                    if !time.is_finite() || time < 0. {
+                        return Err("--time must be finite and nonnegative".into());
+                    }
+                }
+                "--size" => {
+                    let value = args.next().ok_or("--size needs WIDTHxHEIGHT")?;
+                    let (w, h) = value.split_once('x').ok_or("--size needs WIDTHxHEIGHT")?;
+                    size = (
+                        w.parse().map_err(|_| "invalid width")?,
+                        h.parse().map_err(|_| "invalid height")?,
+                    );
+                    if size.0 < 320 || size.1 < 240 || size.0 > 3840 || size.1 > 2160 {
+                        return Err("size must be between 320x240 and 3840x2160".into());
+                    }
+                }
+                "--no-audio" => no_audio = true,
+                "--smoke-test" => {
+                    smoke = true;
+                    no_audio = true;
+                }
+                "--smoke-audio" => {
+                    smoke = true;
+                    no_audio = false;
+                }
+                "--write-save" => {
+                    write_save = Some(PathBuf::from(
+                        args.next().ok_or("--write-save needs a new output path")?,
+                    ))
+                }
+                "--help" | "-h" => {
+                    println!(
+                        "Growtopia 2.994 title menus (standalone Rust/Bevy)\n  --assets DIR       Original game asset directory\n  --save FILE        Save to read (default LocalAppData/Growtopia/save.dat)\n  --size WIDTHxHEIGHT\n  --screen title|online|options|about\n  --no-audio\n  --capture FILE.png Render a deterministic menu frame and exit\n  --time SECONDS     Capture animation time (default 3)\n  --smoke-test       Exercise Bevy rendering and menu flow, then exit\n  --write-save FILE  Save local edits to a NEW file on exit\nThe supplied save is read-only; the output save must not exist."
+                    );
+                    std::process::exit(0);
+                }
+                _ => return Err(format!("unknown argument {arg}; use --help")),
+            }
+        }
+        let root = match root {
+            Some(p) => p,
+            None => find_assets().ok_or("cannot find original assets; use --assets DIRECTORY")?,
+        };
+        if !root.join("interface/large/game_title.rttex").is_file() {
+            return Err(format!(
+                "{} does not contain the original game assets",
+                root.display()
+            ));
+        }
+        Ok(Self {
+            root: root.canonicalize().map_err(|e| e.to_string())?,
+            save: save.unwrap_or_else(save::default_save_path),
+            page,
+            capture,
+            time,
+            size,
+            no_audio,
+            smoke,
+            write_save,
+        })
+    }
+}
+fn find_assets() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?.parent()?.to_path_buf();
+    let cwd = std::env::current_dir().ok()?;
+    let mut candidates = vec![exe.clone(), cwd.clone(), cwd.join("Growtopia v2-994")];
+    for parent in exe.ancestors().chain(cwd.ancestors()).take(12) {
+        candidates.push(parent.join("Growtopia v2-994"));
+    }
+    candidates
+        .into_iter()
+        .find(|p| p.join("interface/large/game_title.rttex").is_file())
+}
+#[derive(Resource)]
+struct Client {
+    resources: Resources,
+    settings: TitleSettings,
+    source: Save,
+    secondary: SecondaryState,
+    page: Page,
+    profile: String,
+    scroll: f32,
+    focused: Option<usize>,
+    selected: bool,
+    hover: Option<Action>,
+    message: Option<String>,
+    pending_link: Option<&'static str>,
+    dragging: Option<Action>,
+    toggles: [bool; 3],
+    start: f32,
+    dirty: bool,
+    no_audio: bool,
+    smoke: bool,
+    smoke_step: usize,
+    output: Option<PathBuf>,
+    output_written: bool,
+    edited_fields: [bool; 3],
+}
+impl Client {
+    fn view(&self, time: f32) -> View<'_> {
+        View {
+            page: self.page,
+            settings: &self.settings,
+            profile: &self.profile,
+            time: time - self.start,
+            scroll: self.scroll,
+            focused: self.focused,
+            selected: self.selected,
+            hover: self.hover,
+            message: self.message.as_deref(),
+            pending_link: self.pending_link,
+            toggles: self.toggles,
+        }
+    }
+    fn navigate(&mut self, page: Page, time: f32) {
+        if page == Page::Personal {
+            let privacy = self.secondary.privacy;
+            self.secondary = SecondaryState::new(&self.source);
+            self.secondary.privacy = privacy;
+        }
+        self.page = page;
+        self.start = if page == Page::Title { time - 3. } else { time };
+        self.scroll = 0.;
+        self.focused = None;
+        self.selected = false;
+        self.hover = None;
+        self.dragging = None;
+        self.dirty = true;
+    }
+    fn action(&mut self, action: Action, time: f32) -> bool {
+        self.dirty = true;
+        match action {
+            Action::Quit => return true,
+            Action::Page(page) => self.navigate(page, time),
+            Action::Field(i) => {
+                self.focused = Some(i);
+                self.selected = false;
+            }
+            Action::GrowId => {
+                self.settings.use_grow_id = !self.settings.use_grow_id;
+                if !self.settings.use_grow_id && self.focused != Some(0) {
+                    self.focused = None;
+                }
+            }
+            Action::Toggle(99) => {
+                self.focused = None;
+                self.message = Some("Networking is disabled in this title-screen build.".into());
+            }
+            Action::Toggle(i) => {
+                if i < 3 {
+                    self.toggles[i] = !self.toggles[i]
+                }
+            }
+            Action::CloseMessage => {
+                self.message = None;
+                self.pending_link = None;
+            }
+            Action::Slider(_) => {}
+            Action::PersonalToggle(i) => {
+                if i < 9 {
+                    self.secondary.parental_flags[i] = !self.secondary.parental_flags[i];
+                }
+            }
+            Action::PrivacyToggle => self.secondary.privacy = !self.secondary.privacy,
+            Action::UnlockPersonal => {
+                if self.secondary.personal_password == self.secondary.saved_password {
+                    self.secondary.unlocked = true;
+                    self.secondary.personal_password = self.secondary.saved_password.clone();
+                    self.dirty = true;
+                } else {
+                    self.message = Some("Incorrect Personal Settings password.".into());
+                }
+            }
+            Action::PersonalApply => {
+                if self.secondary.personal_password != self.secondary.confirmation {
+                    self.message = Some("Your `5Personal Settings`` passwords don't match!".into());
+                } else {
+                    self.source.set(
+                        "parentalpass",
+                        2,
+                        self.secondary.personal_password.as_bytes().to_vec(),
+                    );
+                    self.source.set(
+                        "swearFilter",
+                        5,
+                        (self.secondary.parental_flags[0] as u32)
+                            .to_le_bytes()
+                            .to_vec(),
+                    );
+                    let mut flags = self.source.integer("Client", 0);
+                    for (i, mask) in PERSONAL_MASKS.iter().enumerate().skip(1) {
+                        if self.secondary.parental_flags[i] {
+                            flags |= mask;
+                        } else {
+                            flags &= !mask;
+                        }
+                    }
+                    self.source.set("Client", 5, flags.to_le_bytes().to_vec());
+                    self.navigate(Page::Options, time);
+                }
+            }
+            Action::Link(url) => {
+                self.pending_link = Some(url);
+                self.message = Some(format!(
+                    "Launch your browser to open this website?\n\n{url}"
+                ))
+            }
+            Action::LaunchLink => {
+                if let Some(url) = self.pending_link.take() {
+                    self.message = launch_link(url).err();
+                }
+            }
+        }
+        false
+    }
+    fn persist(&mut self) -> Result<(), String> {
+        if self.output_written {
+            return Ok(());
+        }
+        let Some(path) = self.output.as_ref() else {
+            return Ok(());
+        };
+        if self.edited_fields[0] {
+            self.source
+                .set("name", 2, self.settings.name.as_bytes().to_vec());
+        }
+        if self.edited_fields[1] {
+            self.source
+                .set("tankid_name", 2, self.settings.grow_id.as_bytes().to_vec());
+        }
+        self.source.set(
+            "tankid_checkbox",
+            5,
+            (self.settings.use_grow_id as u32).to_le_bytes().to_vec(),
+        );
+        for (key, value) in [
+            ("music_vol", self.settings.music_volume),
+            ("sfx_vol", self.settings.sfx_volume),
+            ("graphic_detail", self.settings.graphic_detail),
+        ] {
+            self.source.set(key, 1, value.to_le_bytes().to_vec());
+        }
+        for (key, value) in ["touch", "enter", "rememberZoom"].iter().zip(self.toggles) {
+            self.source
+                .set(key, 5, (value as u32).to_le_bytes().to_vec());
+        }
+        if self.edited_fields[2] {
+            self.source
+                .set_password(&self.settings.password)
+                .map_err(|e| e.to_string())?;
+        }
+        self.source
+            .write_new(path)
+            .map_err(|e| format!("cannot write {}: {e}", path.display()))?;
+        self.output_written = true;
+        Ok(())
+    }
+}
+#[derive(Resource)]
+struct Frame {
+    canvas: Canvas,
+    image: Handle<Image>,
+    last_time: f32,
+}
+#[derive(Component)]
+struct Screen;
+#[derive(Component)]
+struct Music;
+pub fn run() -> Result<(), String> {
+    let opts = Options::parse()?;
+    let resources = Resources::load(&opts.root)?;
+    let source = match Save::read(&opts.save) {
+        Ok(s) => s,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Save::default(),
+        Err(e) => return Err(format!("cannot read save {}: {e}", opts.save.display())),
+    };
+    let settings = source.settings();
+    let toggles = [
+        source.integer("touch", 0) != 0,
+        source.integer("enter", 0) != 0,
+        source.integer("rememberZoom", 0) != 0,
+    ];
+    if opts.write_save.as_ref().is_some_and(|p| p.exists()) {
+        return Err("--write-save output already exists; choose a new path".into());
+    }
+    let fullscreen = settings.fullscreen;
+    let client = Client {
+        resources,
+        settings,
+        secondary: SecondaryState::new(&source),
+        source,
+        page: opts.page,
+        profile: save::profile_id(),
+        scroll: 0.,
+        focused: None,
+        selected: false,
+        hover: None,
+        message: None,
+        pending_link: None,
+        dragging: None,
+        toggles,
+        start: 0.,
+        dirty: true,
+        no_audio: opts.no_audio,
+        smoke: opts.smoke,
+        smoke_step: 0,
+        output: opts.write_save,
+        output_written: false,
+        edited_fields: [false; 3],
+    };
+    let mut canvas = Canvas::new(opts.size.0, opts.size.1);
+    render::compose(
+        &mut canvas,
+        &client.resources,
+        &client.view(opts.time),
+        &client.secondary,
+    );
+    if let Some(path) = opts.capture {
+        if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        canvas.write_png(&path)?;
+        println!("Rendered {:?}: {}", opts.page, path.display());
+        return Ok(());
+    }
+    App::new()
+        .insert_resource(client)
+        .insert_resource(Frame {
+            canvas,
+            image: Handle::default(),
+            last_time: -1.,
+        })
+        .insert_resource(WinitSettings::game())
+        .add_plugins(
+            DefaultPlugins
+                .set(WindowPlugin {
+                    primary_window: Some(Window {
+                        title: "Growtopia".into(),
+                        resolution: WindowResolution::new(opts.size.0, opts.size.1),
+                        mode: if fullscreen && !opts.smoke {
+                            bevy::window::WindowMode::BorderlessFullscreen(
+                                bevy::window::MonitorSelection::Current,
+                            )
+                        } else {
+                            bevy::window::WindowMode::Windowed
+                        },
+                        ..default()
+                    }),
+                    ..default()
+                })
+                .set(AssetPlugin {
+                    file_path: opts.root.to_string_lossy().into_owned(),
+                    ..default()
+                }),
+        )
+        .add_systems(Startup, setup)
+        .add_systems(Update, (input, smoke, draw, persist_on_exit).chain())
+        .run();
+    Ok(())
+}
+fn setup(
+    mut commands: Commands,
+    mut images: ResMut<Assets<Image>>,
+    mut frame: ResMut<Frame>,
+    client: Res<Client>,
+    server: Res<AssetServer>,
+) {
+    commands.spawn((Camera2d, Msaa::Off));
+    let mut image = Image::new(
+        Extent3d {
+            width: frame.canvas.width,
+            height: frame.canvas.height,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        frame.canvas.pixels.clone(),
+        TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD,
+    );
+    image.sampler = ImageSampler::linear();
+    frame.image = images.add(image);
+    commands.spawn((Sprite::from_image(frame.image.clone()), Screen));
+    if !client.no_audio {
+        commands.spawn((
+            AudioPlayer::new(server.load("audio/ogg/theme.ogg")),
+            PlaybackSettings {
+                volume: Volume::Linear(client.settings.music_volume),
+                ..PlaybackSettings::LOOP
+            },
+            Music,
+        ));
+    }
+}
+#[allow(clippy::too_many_arguments)]
+fn input(
+    mut commands: Commands,
+    time: Res<Time>,
+    mut client: ResMut<Client>,
+    frame: Res<Frame>,
+    window: Single<&Window, With<PrimaryWindow>>,
+    keys: Res<ButtonInput<KeyCode>>,
+    mouse: Res<ButtonInput<MouseButton>>,
+    mut chars: MessageReader<KeyboardInput>,
+    mut wheel: MessageReader<MouseWheel>,
+    mut exit: MessageWriter<AppExit>,
+    server: Res<AssetServer>,
+    mut sinks: Query<&mut AudioSink, With<Music>>,
+) {
+    let now = time.elapsed_secs();
+    let point = window.cursor_position();
+    let hover = point.and_then(|p| {
+        frame
+            .canvas
+            .hits
+            .iter()
+            .rev()
+            .find(|hit| hit.rect.contains(p.x, p.y))
+            .map(|hit| hit.action)
+    });
+    if client.hover != hover {
+        client.hover = hover;
+        client.dirty = true;
+    }
+    if keys.just_pressed(KeyCode::Escape) {
+        if client.message.is_some() {
+            client.message = None;
+            client.pending_link = None;
+            client.dirty = true;
+        } else if client.page == Page::Title {
+            exit.write(AppExit::Success);
+        } else {
+            let page = if matches!(client.page, Page::Personal | Page::Privacy) {
+                Page::Options
+            } else {
+                Page::Title
+            };
+            client.navigate(page, now);
+        }
+    }
+    let scroll_max = match client.page {
+        Page::Options => 400.,
+        Page::About => 2100.,
+        Page::Personal => 650.,
+        Page::Privacy => 400.,
+        _ => 0.,
+    };
+    if scroll_max > 0. {
+        for ev in wheel.read() {
+            client.scroll = (client.scroll - ev.y * 40.).clamp(0., scroll_max);
+            client.dirty = true;
+        }
+    } else {
+        wheel.clear();
+    }
+    if mouse.just_pressed(MouseButton::Left) {
+        client.dragging = hover.filter(|action| matches!(action, Action::Slider(_)));
+        if let Some(action) = hover {
+            if client.action(action, now) {
+                exit.write(AppExit::Success);
+            }
+            if !client.no_audio {
+                commands.spawn((
+                    AudioPlayer::new(server.load("audio/click.wav")),
+                    PlaybackSettings {
+                        volume: Volume::Linear(client.settings.sfx_volume),
+                        ..PlaybackSettings::DESPAWN
+                    },
+                ));
+            }
+        } else {
+            client.focused = None;
+            client.dirty = true;
+        }
+    }
+    if mouse.pressed(MouseButton::Left) {
+        if let (Some(Action::Slider(i)), Some(p)) = (client.dragging, point) {
+            let value = ((p.x - window.width() * (16. + 43. * 0.25) / 1024.)
+                / (window.width() * (768. - 43. * 0.5) / 1024.))
+                .clamp(0., 1.);
+            match i {
+                0 => client.settings.sfx_volume = value,
+                1 => client.settings.music_volume = value,
+                2 => client.settings.graphic_detail = value,
+                _ => {}
+            }
+            client.dirty = true;
+        }
+    }
+    if mouse.just_released(MouseButton::Left) {
+        client.dragging = None;
+    }
+    if keys.just_pressed(KeyCode::Tab) && client.page == Page::Online {
+        let count = if client.settings.use_grow_id { 3 } else { 1 };
+        client.focused = Some((client.focused.unwrap_or(count - 1) + 1) % count);
+        client.selected = true;
+        client.dirty = true;
+    }
+    if let Some(i) = client.focused.filter(|_| client.message.is_none()) {
+        if (keys.pressed(KeyCode::ControlLeft) || keys.pressed(KeyCode::ControlRight))
+            && keys.just_pressed(KeyCode::KeyA)
+        {
+            client.selected = true;
+            client.dirty = true;
+        }
+        for ev in chars.read() {
+            if !ev.state.is_pressed() {
+                continue;
+            }
+            let ctrl = keys.pressed(KeyCode::ControlLeft) || keys.pressed(KeyCode::ControlRight);
+            let selected = client.selected;
+            let value = match i {
+                0 => &mut client.settings.name,
+                1 => &mut client.settings.grow_id,
+                2 => &mut client.settings.password,
+                3 => &mut client.secondary.personal_password,
+                _ => &mut client.secondary.confirmation,
+            };
+            if matches!(ev.logical_key, Key::Backspace | Key::Delete) {
+                if selected {
+                    value.clear();
+                } else {
+                    value.pop();
+                }
+                if i < 3 {
+                    client.edited_fields[i] = true;
+                }
+                client.selected = false;
+                client.dirty = true;
+            } else if let Key::Character(text) = &ev.logical_key {
+                if !ctrl {
+                    let max = if i == 0 { 10 } else { 18 };
+                    if selected {
+                        value.clear();
+                    }
+                    for c in text.chars() {
+                        if value.chars().count() < max
+                            && c.is_ascii()
+                            && !c.is_ascii_control()
+                            && (i >= 2 || c.is_ascii_alphanumeric())
+                        {
+                            value.push(c);
+                        }
+                    }
+                    if i < 3 {
+                        client.edited_fields[i] = true;
+                    }
+                    client.selected = false;
+                    client.dirty = true;
+                }
+            }
+        }
+    } else {
+        chars.clear();
+    }
+    for mut sink in &mut sinks {
+        sink.set_volume(Volume::Linear(client.settings.music_volume));
+    }
+}
+fn draw(
+    time: Res<Time>,
+    window: Single<&Window, With<PrimaryWindow>>,
+    mut client: ResMut<Client>,
+    mut frame: ResMut<Frame>,
+    mut images: ResMut<Assets<Image>>,
+    mut sprite: Single<&mut Sprite, With<Screen>>,
+) {
+    let now = time.elapsed_secs();
+    let w = window.width().round().clamp(1., 3840.) as u32;
+    let h = window.height().round().clamp(1., 2160.) as u32;
+    let resized = w != frame.canvas.width || h != frame.canvas.height;
+    let animated = client.page == Page::Title || client.focused.is_some();
+    if !resized && !client.dirty && (!animated || now - frame.last_time < 1. / 30.) {
+        return;
+    }
+    if resized {
+        frame.canvas = Canvas::new(w, h);
+    } else {
+        frame.canvas.hits.clear();
+        frame.canvas.clip = None;
+    }
+    render::compose(
+        &mut frame.canvas,
+        &client.resources,
+        &client.view(now),
+        &client.secondary,
+    );
+    if let Some(image) = images.get_mut(&frame.image) {
+        if resized {
+            *image = Image::new(
+                Extent3d {
+                    width: w,
+                    height: h,
+                    depth_or_array_layers: 1,
+                },
+                TextureDimension::D2,
+                frame.canvas.pixels.clone(),
+                TextureFormat::Rgba8UnormSrgb,
+                RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD,
+            );
+            image.sampler = ImageSampler::linear();
+        } else {
+            image.data = Some(frame.canvas.pixels.clone());
+        }
+    }
+    sprite.custom_size = Some(Vec2::new(window.width(), window.height()));
+    frame.last_time = now;
+    client.dirty = false;
+}
+fn persist_on_exit(mut exit: MessageReader<AppExit>, mut client: ResMut<Client>) {
+    if exit.read().next().is_some() {
+        if let Err(error) = client.persist() {
+            eprintln!("{error}");
+        }
+    }
+}
+fn smoke(
+    mut commands: Commands,
+    time: Res<Time>,
+    mut client: ResMut<Client>,
+    frame: Res<Frame>,
+    window: Single<Entity, With<PrimaryWindow>>,
+    mut keyboard: MessageWriter<KeyboardInput>,
+    sinks: Query<&AudioSink, With<Music>>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    if !client.smoke {
+        return;
+    }
+    let t = time.elapsed_secs();
+    let step = client.smoke_step;
+    if t < (step as f32 + 1.) * 1.5 {
+        return;
+    }
+    match step {
+        0 => {
+            assert!(
+                frame
+                    .canvas
+                    .hits
+                    .iter()
+                    .any(|h| h.action == Action::Page(Page::Online))
+            );
+            std::fs::create_dir_all("validation").unwrap();
+            commands
+                .spawn(bevy::render::view::screenshot::Screenshot::primary_window())
+                .observe(bevy::render::view::screenshot::save_to_disk(
+                    "validation/bevy-window.png",
+                ));
+        }
+        1 => {
+            client.navigate(Page::Online, t);
+        }
+        2 => {
+            assert!(
+                frame
+                    .canvas
+                    .hits
+                    .iter()
+                    .any(|h| h.action == Action::Field(0))
+            );
+            client.action(Action::Field(0), t);
+            client.selected = true;
+            keyboard.write(KeyboardInput {
+                key_code: KeyCode::KeyT,
+                logical_key: Key::Character("TestUser".into()),
+                state: bevy::input::ButtonState::Pressed,
+                text: Some("TestUser".into()),
+                repeat: false,
+                window: *window,
+            });
+        }
+        3 => {
+            assert!(
+                client.settings.name == "TestUser",
+                "keyboard text event was not applied"
+            );
+            if !client.settings.use_grow_id {
+                client.action(Action::GrowId, t);
+            }
+        }
+        4 => {
+            assert!(
+                frame
+                    .canvas
+                    .hits
+                    .iter()
+                    .any(|h| h.action == Action::Field(2))
+            );
+            client.navigate(Page::Options, t);
+        }
+        5 => {
+            assert!(
+                frame
+                    .canvas
+                    .hits
+                    .iter()
+                    .any(|h| h.action == Action::Slider(1))
+            );
+            if !client.no_audio {
+                assert!(
+                    sinks.single().is_ok(),
+                    "original theme audio failed to load"
+                );
+            }
+            client.settings.music_volume = 0.5;
+            client.scroll = 300.;
+            client.dirty = true;
+        }
+        6 => {
+            client.navigate(Page::Personal, t);
+            // Exercise offline preferences without modifying the original file.
+            client.secondary.unlocked = true;
+            client.secondary.personal_password.clear();
+            client.secondary.confirmation.clear();
+            client.action(Action::PersonalToggle(0), t);
+            client.action(Action::PersonalApply, t);
+            assert!(client.page == Page::Options);
+        }
+        7 => {
+            client.navigate(Page::Privacy, t);
+            let prior = client.secondary.privacy;
+            client.action(Action::PrivacyToggle, t);
+            assert!(client.secondary.privacy != prior);
+        }
+        8 => {
+            client.navigate(Page::About, t);
+            client.scroll = 900.;
+            client.dirty = true;
+        }
+        9 => {
+            client.navigate(Page::Title, t);
+        }
+        _ => {
+            println!("Bevy render, keyboard, settings and menu flow smoke test passed");
+            exit.write(AppExit::Success);
+        }
+    }
+    client.smoke_step += 1;
+}

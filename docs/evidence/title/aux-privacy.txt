@@ -1,0 +1,237 @@
+
+/* WARNING: Function: __security_check_cookie replaced with injection: security_check_cookie */
+
+void FUN_1402066d4(longlong param_1)
+
+{
+  float fVar1;
+  float fVar2;
+  char cVar3;
+  int iVar4;
+  longlong lVar5;
+  int *piVar6;
+  undefined8 uVar7;
+  undefined1 uVar8;
+  float fVar9;
+  undefined4 uVar10;
+  uint uVar11;
+  uint uVar12;
+  float fVar13;
+  undefined1 auStack_3e8 [32];
+  undefined1 *local_3c8;
+  undefined4 local_3c0;
+  undefined4 local_3b8;
+  undefined4 local_3b0;
+  undefined1 local_3a8;
+  undefined4 local_398;
+  undefined4 local_394;
+  undefined8 local_390;
+  undefined8 local_380;
+  undefined1 local_370 [16];
+  undefined8 local_360;
+  undefined8 local_358;
+  undefined1 local_350 [16];
+  undefined8 local_340;
+  undefined8 local_338;
+  undefined1 local_330 [4];
+  undefined1 local_32c [4];
+  undefined8 local_328;
+  uint local_320;
+  undefined4 uStack_31c;
+  undefined8 local_310;
+  ulonglong local_308;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> local_300;
+  undefined7 uStack_2ff;
+  undefined8 local_2f0;
+  ulonglong local_2e8;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> local_2e0 [16];
+  undefined8 local_2d0;
+  undefined8 local_2c8;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> local_2c0 [16];
+  undefined8 local_2b0;
+  undefined8 local_2a8;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> local_2a0 [16];
+  undefined8 local_290;
+  undefined8 local_288;
+  undefined4 local_280 [2];
+  undefined8 local_278;
+  undefined1 local_260;
+  undefined8 local_250;
+  undefined8 local_248;
+  undefined8 local_240;
+  undefined1 local_238 [432];
+  ulonglong local_88;
+
+  local_328 = 0xfffffffffffffffe;
+  local_88 = DAT_1403fff60 ^ (ulonglong)auStack_3e8;
+  FUN_14001e188();
+  DAT_14040b5bc = DAT_14040b5bc + 1;
+  fVar9 = (float)FUN_140090fd4(0x41a00000);
+  DAT_14040b5bc = DAT_14040b5bc + 0x5e;
+  FUN_1400302f0(local_32c,local_330,0x41500000);
+  FUN_1400302f0(&local_394,&local_398,0x41a00000);
+  cVar3 = FUN_14008fca0();
+  if (cVar3 != '\0') {
+    iVar4 = FUN_14008fc68();
+    if (iVar4 != 800) {
+      FUN_14008fc58();
+    }
+  }
+  FUN_140090fa8(0x40a00000);
+  uVar10 = FUN_140090fd4(0x43480000);
+  uVar11 = FUN_140090fa8(0x43d90000);
+  DAT_14040b5bc = DAT_14040b5bc + ((int)DAT_14040b5b8 + (int)DAT_14040b5c0) * -2;
+  local_288 = 0xf;
+  local_290 = 0;
+  uVar8 = 0;
+  local_2a0[0] = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+  FUN_140004e60(local_2a0,
+                "We use different technologies to allow us and our partners to recognize your device and store some information about your preferences or past actions.\nWe can collect, process and share information to offer you the best possible experience, for example:\n\n- To measure player behaviour and improve our apps\n- To process online payment\n- To debug our games\n- To fight against fraud\n- To provide you with supplementary services\n\nTo manage your preferences in more detail, please review the options below:\n"
+                ,0x1f5);
+  if (DAT_14040b5c0 < 22.0557) {
+    DAT_14040b5bc = DAT_14040b5bc - DAT_14040b5b8;
+  }
+  uVar12 = FUN_140090fa8(0x40a00000);
+  local_390 = (code *)local_370;
+  local_358 = 0xf;
+  local_360 = 0;
+  local_370[0] = 0;
+  FUN_140004d38(local_370,local_2a0,0,0xffffffffffffffff);
+  local_338 = 0xf;
+  local_340 = 0;
+  local_350[0] = 0;
+  FUN_140004e60(local_350,&DAT_140357bb1,0);
+  local_380 = (undefined4 *)CONCAT44(uVar10,uVar11);
+  uStack_31c = 0;
+  local_3b8 = 0;
+  local_3c0 = 0x3f800000;
+  local_3c8 = local_370;
+  local_320 = uVar12;
+  lVar5 = FUN_140021ebc(param_1,local_350,&local_320,&local_380);
+  FUN_14002a7c4(lVar5,local_394,local_398);
+  local_2e8 = 0xf;
+  local_2f0 = 0;
+  local_300 = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+  FUN_140004e60(&local_300,"size2d",6);
+  piVar6 = (int *)FUN_14006a64c(lVar5 + 0x88,&local_300);
+  if (*piVar6 == 0) {
+    *piVar6 = 3;
+    piVar6[4] = 0;
+    piVar6[5] = 0;
+    if (*(longlong *)(piVar6 + 0x10) != 0) {
+      FUN_14000b018(*(longlong *)(piVar6 + 0x10),piVar6);
+    }
+  }
+  fVar13 = (float)piVar6[5];
+  if (0xf < local_2e8) {
+    FUN_140004184(CONCAT71(uStack_2ff,local_300),local_2e8 + 1,1);
+  }
+  fVar13 = fVar13 + 0.0 + fVar9;
+  local_2a8 = 0xf;
+  local_2b0 = 0;
+  local_2c0[0] = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+  FUN_140004e60(local_2c0,
+                "I accept that Ubisoft processes my data for its own use\nor shares it with trusted partners for marketing purposes."
+                ,0x72);
+  lVar5 = FUN_1400a6e18();
+  if (*(int *)(lVar5 + 0x1380) != -1) {
+    lVar5 = FUN_1400a6e18();
+    if (*(int *)(lVar5 + 0x1380) != 0) {
+      lVar5 = FUN_1400a6e18();
+      if (*(int *)(lVar5 + 0x1380) != 1) goto LAB_1402069bf;
+    }
+  }
+  uVar8 = 1;
+LAB_1402069bf:
+  local_380 = (undefined4 *)local_350;
+  local_338 = 0xf;
+  local_340 = 0;
+  local_350[0] = 0;
+  FUN_140004d38(local_350,local_2c0,0,0xffffffffffffffff);
+  local_358 = 0xf;
+  local_360 = 0;
+  local_370[0] = 0;
+  FUN_140004e60(local_370,"GDPR_SETTING",0xc);
+  local_3a8 = 0;
+  local_3b0 = 0x3f800000;
+  local_3b8 = 0;
+  local_3c0 = CONCAT31(local_3c0._1_3_,uVar8);
+  local_3c8 = (undefined1 *)CONCAT44(local_3c8._4_4_,fVar13);
+  lVar5 = FUN_140022b38(param_1,local_370,local_350,uVar12);
+  local_390 = FUN_1402073e0;
+  FUN_14003132c(local_280,&local_390);
+  local_308 = 0xf;
+  local_310 = 0;
+  local_320 = local_320 & 0xffffff00;
+  FUN_140004e60(&local_320,"OnButtonSelected",0x10);
+  uVar7 = FUN_14006a564(lVar5 + 0x88,&local_320);
+  FUN_14003175c(uVar7,&local_300,local_280,0);
+  FUN_140082dac(&local_300);
+  if (0xf < local_308) {
+    FUN_140004184(CONCAT44(uStack_31c,local_320),local_308 + 1,1);
+  }
+  local_308 = 0xf;
+  local_310 = 0;
+  local_320 = local_320 & 0xffffff00;
+  FUN_140012d98(local_280);
+  lVar5 = FUN_14002a3c4(&local_320,lVar5,0,1);
+  fVar1 = *(float *)(lVar5 + 0xc);
+  fVar2 = *(float *)(lVar5 + 4);
+  DAT_14040b5c0 = DAT_14040b5c0 + 4.0 + 9.0;
+  local_2c8 = 0xf;
+  local_2d0 = 0;
+  local_2e0[0] = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+  FUN_140004e60(local_2e0,
+                "If this setting is on, you will receive more relevant information about games and see ads based on your activity and preferences."
+                ,0x81);
+  local_380 = (undefined4 *)local_350;
+  local_338 = 0xf;
+  local_340 = 0;
+  local_350[0] = 0;
+  FUN_140004d38(local_350,local_2e0,0,0xffffffffffffffff);
+  local_358 = 0xf;
+  local_360 = 0;
+  local_370[0] = 0;
+  FUN_140004e60(local_370,&DAT_140357bb2,0);
+  local_390 = (code *)CONCAT44(((fVar1 - fVar2) - 0.0) + fVar13 + fVar9,0x40a00000);
+  local_3b8 = 0;
+  local_3c0 = 0x3f800000;
+  local_3c8 = local_350;
+  local_320 = uVar11;
+  uStack_31c = uVar10;
+  lVar5 = FUN_140021ebc(param_1,local_370,&local_390,&local_320);
+  FUN_14002a7c4(lVar5,local_394,local_398);
+  DAT_14040b5bc = DAT_14040b5bc + 0x43;
+  local_2e8 = 0xf;
+  local_2f0 = 0;
+  local_300 = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+  FUN_140004e60(&local_300,"size2d",6);
+  piVar6 = (int *)FUN_14006a64c(lVar5 + 0x88,&local_300);
+  if (*piVar6 == 0) {
+    *piVar6 = 3;
+    piVar6[4] = 0;
+    piVar6[5] = 0;
+    if (*(longlong *)(piVar6 + 0x10) != 0) {
+      FUN_14000b018(*(longlong *)(piVar6 + 0x10),piVar6);
+    }
+  }
+  std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+  ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(&local_300);
+  local_380 = local_280;
+  local_278 = *(undefined8 *)(param_1 + 0x118);
+  local_248 = 0xf;
+  local_250 = 0;
+  local_260 = 0;
+  local_240 = 0;
+  local_280[0] = 6;
+  FUN_14000a524(local_238,local_280);
+  FUN_14002c1b4(local_238);
+  _eh_vector_destructor_iterator_(local_238,0x48,6,FUN_1400983f0);
+  std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+  ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_2e0);
+  std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+  ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_2c0);
+  std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+  ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_2a0);
+  return;
+}

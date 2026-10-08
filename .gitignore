@@ -1,0 +1,13 @@
+# Original game assets and reference binaries are supplied separately.
+/Growtopia v2-994/
+/patched/
+*.exe
+*.dll
+*.apk
+*.so
+*.pdb
+*.dat
+
+# Local decoded saves can contain credentials.
+/tools/*.decoded.json
+**/__pycache__/

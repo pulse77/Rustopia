@@ -1,0 +1,71 @@
+
+/* WARNING: Function: __security_check_cookie replaced with injection: security_check_cookie */
+/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
+
+undefined8 * FUN_1401248d4(undefined8 *param_1)
+
+{
+  undefined8 *puVar1;
+  undefined8 uVar2;
+  longlong lVar3;
+  undefined1 auStack_c8 [32];
+  undefined4 local_a8;
+  undefined8 local_98;
+  undefined4 uStack_90;
+  undefined8 *local_88;
+  undefined8 local_80;
+  undefined8 *local_78;
+  undefined1 local_70 [32];
+  undefined1 local_50 [56];
+  ulonglong local_18;
+
+  local_80 = 0xfffffffffffffffe;
+  local_18 = DAT_1403fff60 ^ (ulonglong)auStack_c8;
+  puVar1 = param_1 + 1;
+  *puVar1 = 0;
+  param_1[2] = 0;
+  local_98 = puVar1;
+  local_78 = param_1;
+  uVar2 = FUN_14000b4ac(puVar1,0,0);
+  *puVar1 = uVar2;
+  *(undefined1 *)(param_1 + 3) = 0;
+  *param_1 = Background::vftable;
+  param_1[5] = 0;
+  param_1[6] = 0;
+  param_1[8] = 0;
+  param_1[7] = 0;
+  FUN_140005dc4(param_1 + 9);
+  *(undefined1 *)(param_1 + 4) = 0;
+  param_1[7] = 0;
+  param_1[8] = 0;
+  *(undefined4 *)(param_1 + 6) = 0x3f800000;
+  _DAT_14040af0c = _DAT_14040af0c - ((int)DAT_14040af08 + (int)DAT_14040af10);
+  *(undefined4 *)((longlong)param_1 + 0x34) = 0x3f800000;
+  *(undefined4 *)((longlong)param_1 + 0x24) = 0x3f800000;
+  *(undefined4 *)(param_1 + 0x20) = 0x3e800000;
+  local_98._0_4_ = 0x40124ca4;
+  local_98._4_4_ = 1;
+  uStack_90 = 0;
+  local_88 = param_1;
+  FUN_140124d5c(local_50,&local_98);
+  local_98 = (undefined8 *)CONCAT44(local_98._4_4_,1);
+  lVar3 = FUN_1400a2050();
+  local_a8 = 0;
+  FUN_1400152b4(lVar3 + 0x148,local_70,&local_98,local_50);
+  FUN_140082dac(local_70);
+  FUN_140012d98(local_50);
+  local_98._0_4_ = 0x40124d10;
+  local_98._4_4_ = 1;
+  uStack_90 = 0;
+  local_88 = param_1;
+  FUN_140124d5c(local_50,&local_98);
+  local_98 = (undefined8 *)CONCAT44(local_98._4_4_,1);
+  lVar3 = FUN_1400a2050();
+  local_a8 = 0;
+  FUN_1400152b4(lVar3 + 0xf8,local_70,&local_98,local_50);
+  FUN_140082dac(local_70);
+  FUN_140012d98(local_50);
+  *(undefined4 *)(param_1 + 5) = *(undefined4 *)(param_1 + 5);
+  *(undefined4 *)((longlong)param_1 + 0x2c) = *(undefined4 *)((longlong)param_1 + 0x2c);
+  return param_1;
+}

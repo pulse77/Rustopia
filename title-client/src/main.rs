@@ -1,0 +1,13 @@
+#![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
+mod assets;
+mod links;
+mod render;
+mod runtime;
+mod save;
+mod secondary;
+fn main() {
+    if let Err(error) = runtime::run() {
+        eprintln!("growtopia-title: {error}");
+        std::process::exit(1);
+    }
+}

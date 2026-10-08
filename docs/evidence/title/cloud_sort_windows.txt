@@ -1,0 +1,56 @@
+
+void FUN_14012a750(longlong param_1)
+
+{
+  float *pfVar1;
+  float fVar2;
+  undefined8 uVar3;
+  undefined4 uVar4;
+  longlong lVar5;
+  undefined8 uVar6;
+  undefined8 uVar7;
+  undefined8 uVar8;
+  bool bVar9;
+  uint uVar10;
+  ulonglong uVar11;
+  longlong lVar12;
+  longlong lVar13;
+
+  if (*(longlong *)(param_1 + 0xa8) != 0) {
+    do {
+      uVar11 = 0;
+      bVar9 = true;
+      if (*(int *)(param_1 + 0xa0) == 1) {
+        return;
+      }
+      do {
+        lVar5 = *(longlong *)(param_1 + 0xa8);
+        lVar12 = uVar11 * 0x1c;
+        uVar10 = (int)uVar11 + 1;
+        uVar11 = (ulonglong)uVar10;
+        lVar13 = uVar11 * 0x1c;
+        fVar2 = *(float *)(lVar12 + 0x10 + lVar5);
+        pfVar1 = (float *)(lVar13 + 0x10 + lVar5);
+        if (*pfVar1 <= fVar2 && fVar2 != *pfVar1) {
+          uVar6 = ((undefined8 *)(lVar13 + lVar5))[1];
+          uVar4 = *(undefined4 *)(lVar12 + 0x18 + lVar5);
+          uVar7 = *(undefined8 *)(lVar12 + lVar5);
+          uVar8 = ((undefined8 *)(lVar12 + lVar5))[1];
+          uVar3 = *(undefined8 *)(lVar12 + 0x10 + lVar5);
+          *(undefined8 *)(lVar12 + lVar5) = *(undefined8 *)(lVar13 + lVar5);
+          ((undefined8 *)(lVar12 + lVar5))[1] = uVar6;
+          *(undefined8 *)(lVar12 + 0x10 + lVar5) = *(undefined8 *)(lVar13 + 0x10 + lVar5);
+          *(undefined4 *)(lVar12 + 0x18 + lVar5) = *(undefined4 *)(lVar13 + 0x18 + lVar5);
+          lVar5 = *(longlong *)(param_1 + 0xa8);
+          *(undefined8 *)(lVar13 + lVar5) = uVar7;
+          ((undefined8 *)(lVar13 + lVar5))[1] = uVar8;
+          *(undefined8 *)(lVar13 + 0x10 + lVar5) = uVar3;
+          *(undefined4 *)(lVar13 + 0x18 + lVar5) = uVar4;
+          bVar9 = false;
+          DAT_14040af64 = DAT_14040af64 + 7.0;
+        }
+      } while (uVar10 < *(int *)(param_1 + 0xa0) - 1U);
+    } while (!bVar9);
+  }
+  return;
+}

@@ -1,0 +1,1064 @@
+//! Menu composition in original screen coordinates, presented by a Bevy sprite.
+use crate::{
+    assets::{self, BitmapFont, TextureData},
+    save::TitleSettings,
+};
+use std::{collections::HashMap, path::Path};
+
+pub const WHITE: [u8; 4] = [255, 255, 255, 255];
+pub const BLUE: [u8; 4] = [165, 227, 251, 255];
+pub const MUTED_BLUE: [u8; 4] = [135, 184, 204, 255];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Page {
+    Title,
+    Online,
+    Options,
+    About,
+    Personal,
+    Privacy,
+}
+impl Page {
+    pub fn parse(s: &str) -> Result<Self, String> {
+        match s {
+            "title" => Ok(Self::Title),
+            "online" => Ok(Self::Online),
+            "options" => Ok(Self::Options),
+            "about" => Ok(Self::About),
+            _ => Err(format!("unknown screen {s}")),
+        }
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Action {
+    Page(Page),
+    Quit,
+    Field(usize),
+    GrowId,
+    Slider(usize),
+    Toggle(usize),
+    CloseMessage,
+    PersonalToggle(usize),
+    PrivacyToggle,
+    PersonalApply,
+    UnlockPersonal,
+    Link(&'static str),
+    LaunchLink,
+}
+#[derive(Clone, Copy, Debug)]
+pub struct Rect {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+}
+impl Rect {
+    pub fn contains(self, x: f32, y: f32) -> bool {
+        x >= self.x && y >= self.y && x < self.x + self.w && y < self.y + self.h
+    }
+}
+pub struct Hit {
+    pub rect: Rect,
+    pub action: Action,
+}
+
+pub struct Cloud {
+    depth: f32,
+    x: f32,
+    y: f32,
+    speed: f32,
+    mirror: bool,
+}
+pub struct Resources {
+    pub textures: HashMap<String, TextureData>,
+    pub normal: BitmapFont,
+    pub big: BitmapFont,
+    clouds: Vec<Cloud>,
+}
+impl Resources {
+    pub fn load(root: &Path) -> Result<Self, String> {
+        let mut textures = HashMap::new();
+        for name in [
+            "interface/large/game_title.rttex",
+            "interface/large/generic_menu.rttex",
+            "game/sun.rttex",
+            "game/hills1.rttex",
+            "game/hills2.rttex",
+            "game/hills3.rttex",
+            "game/cloud.rttex",
+            "game/gui_box_upwhite.rttex",
+            "game/gui_box_white.rttex",
+            "interface/checkbox.rttex",
+            "interface/slider_button.rttex",
+        ] {
+            textures.insert(
+                name.to_string(),
+                assets::load_texture(root.join(name)).map_err(|e| format!("{name}: {e}"))?,
+            );
+        }
+        let original = &textures["game/cloud.rttex"];
+        let mut mirror = original.clone();
+        for y in 0..original.height as usize {
+            for x in 0..original.original_width as usize {
+                let src =
+                    (y * original.width as usize + original.original_width as usize - 1 - x) * 4;
+                let dst = (y * original.width as usize + x) * 4;
+                mirror.rgba[dst..dst + 4].copy_from_slice(&original.rgba[src..src + 4]);
+            }
+        }
+        textures.insert("cloud-mirrored".into(), mirror);
+        let mut result = Self {
+            textures,
+            normal: assets::load_font(root.join("interface/font_century_gothicx2.rtfont"))?,
+            big: assets::load_font(root.join("interface/font_century_gothic_bigx2.rtfont"))?,
+            clouds: Vec::new(),
+        };
+        result.seed_clouds(2994);
+        Ok(result)
+    }
+    pub fn seed_clouds(&mut self, mut seed: u64) {
+        let mut random = || {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+            ((seed >> 32) as u32) as f32 / u32::MAX as f32
+        };
+        self.clouds = (0..20)
+            .map(|_| Cloud {
+                depth: 0.1 + random() * 0.9,
+                x: random(),
+                y: random() * 0.625,
+                speed: -0.05 - random() * 0.95,
+                mirror: random() < 0.5,
+            })
+            .collect();
+        self.clouds.sort_by(|a, b| a.depth.total_cmp(&b.depth));
+    }
+    fn tex(&self, name: &str) -> &TextureData {
+        &self.textures[name]
+    }
+    fn font(&self, height: f32) -> (&BitmapFont, f32) {
+        let f = if height > self.normal.line_height as f32 {
+            &self.big
+        } else {
+            &self.normal
+        };
+        (f, height / f.line_height as f32)
+    }
+}
+
+pub struct Canvas {
+    pub width: u32,
+    pub height: u32,
+    pub pixels: Vec<u8>,
+    pub hits: Vec<Hit>,
+    pub clip: Option<Rect>,
+}
+impl Canvas {
+    pub fn new(w: u32, h: u32) -> Self {
+        Self {
+            width: w,
+            height: h,
+            pixels: vec![0; w as usize * h as usize * 4],
+            hits: Vec::new(),
+            clip: None,
+        }
+    }
+    pub fn fill(&mut self, c: [u8; 4]) {
+        for p in self.pixels.chunks_exact_mut(4) {
+            p.copy_from_slice(&c);
+        }
+    }
+    fn pixel(&mut self, x: i32, y: i32, c: [u8; 4]) {
+        if x < 0 || y < 0 || x >= self.width as i32 || y >= self.height as i32 {
+            return;
+        }
+        if self.clip.is_some_and(|r| !r.contains(x as f32, y as f32)) {
+            return;
+        }
+        let i = (y as usize * self.width as usize + x as usize) * 4;
+        let a = c[3] as u32;
+        if a == 0 {
+            return;
+        }
+        if a == 255 {
+            self.pixels[i..i + 4].copy_from_slice(&c);
+            return;
+        }
+        for (channel, value) in c.iter().enumerate().take(3) {
+            self.pixels[i + channel] =
+                ((*value as u32 * a + self.pixels[i + channel] as u32 * (255 - a) + 127) / 255)
+                    as u8;
+        }
+        self.pixels[i + 3] = 255;
+    }
+    pub fn rect(&mut self, r: Rect, c: [u8; 4]) {
+        for y in r.y.max(0.).floor() as i32..(r.y + r.h).min(self.height as f32).ceil() as i32 {
+            for x in r.x.max(0.).floor() as i32..(r.x + r.w).min(self.width as f32).ceil() as i32 {
+                self.pixel(x, y, c);
+            }
+        }
+    }
+    pub fn outline(&mut self, r: Rect, c: [u8; 4], n: f32) {
+        self.rect(Rect { h: n, ..r }, c);
+        self.rect(
+            Rect {
+                y: r.y + r.h - n,
+                h: n,
+                ..r
+            },
+            c,
+        );
+        self.rect(Rect { w: n, ..r }, c);
+        self.rect(
+            Rect {
+                x: r.x + r.w - n,
+                w: n,
+                ..r
+            },
+            c,
+        );
+    }
+    // RTTEX storage has the OpenGL lower-left origin. Crop in logical top-left coordinates.
+    pub fn blit(&mut self, t: &TextureData, src: Rect, dst: Rect, tint: [u8; 4], linear: bool) {
+        if dst.w <= 0. || dst.h <= 0. || src.w <= 0. || src.h <= 0. {
+            return;
+        }
+        let x0 = dst.x.max(0.).floor() as i32;
+        let x1 = (dst.x + dst.w).min(self.width as f32).ceil() as i32;
+        let y0 = dst.y.max(0.).floor() as i32;
+        let y1 = (dst.y + dst.h).min(self.height as f32).ceil() as i32;
+        let sample = |x: f32, y: f32| -> [u8; 4] {
+            let x = x.clamp(src.x, (src.x + src.w - 1.).max(src.x));
+            let y = y.clamp(src.y, (src.y + src.h - 1.).max(src.y));
+            let at = |x: u32, y: u32| {
+                let i = ((t.height - 1 - y.min(t.height - 1)) * t.width + x.min(t.width - 1))
+                    as usize
+                    * 4;
+                [t.rgba[i], t.rgba[i + 1], t.rgba[i + 2], t.rgba[i + 3]]
+            };
+            if !linear {
+                return at(x.round() as u32, y.round() as u32);
+            }
+            let a = at(x.floor() as u32, y.floor() as u32);
+            let b = at(x.ceil() as u32, y.floor() as u32);
+            let c = at(x.floor() as u32, y.ceil() as u32);
+            let d = at(x.ceil() as u32, y.ceil() as u32);
+            let fx = x.fract();
+            let fy = y.fract();
+            let mut v = [0; 4];
+            for i in 0..4 {
+                v[i] = ((a[i] as f32 * (1. - fx) + b[i] as f32 * fx) * (1. - fy)
+                    + (c[i] as f32 * (1. - fx) + d[i] as f32 * fx) * fy)
+                    .round() as u8;
+            }
+            v
+        };
+        for y in y0..y1 {
+            let sy = src.y + ((y as f32 + 0.5 - dst.y) / dst.h) * src.h - 0.5;
+            for x in x0..x1 {
+                let sx = src.x + ((x as f32 + 0.5 - dst.x) / dst.w) * src.w - 0.5;
+                let mut c = sample(sx, sy);
+                for i in 0..4 {
+                    c[i] = ((c[i] as u32 * tint[i] as u32 + 127) / 255) as u8;
+                }
+                self.pixel(x, y, c);
+            }
+        }
+    }
+    pub fn texture(&mut self, t: &TextureData, dst: Rect, tint: [u8; 4]) {
+        self.blit(
+            t,
+            Rect {
+                x: 0.,
+                y: 0.,
+                w: t.original_width as f32,
+                h: t.original_height as f32,
+            },
+            dst,
+            tint,
+            true,
+        );
+    }
+    pub fn text(
+        &mut self,
+        font: &BitmapFont,
+        text: &str,
+        x: f32,
+        y: f32,
+        scale: f32,
+        color: [u8; 4],
+        shadow: bool,
+    ) {
+        let mut px = x;
+        let mut py = y;
+        let mut color = color;
+        let mut chars = text.chars().peekable();
+        let mut prev = None;
+        while let Some(c) = chars.next() {
+            if c == '`' {
+                if let Some(code) = chars.next() {
+                    color = if code == '`' {
+                        WHITE
+                    } else {
+                        font.colors.get(&code).copied().unwrap_or(color)
+                    };
+                    color[3] = 255;
+                }
+                continue;
+            }
+            if c == '\n' {
+                px = x;
+                py += font.line_height as f32 * scale;
+                prev = None;
+                continue;
+            }
+            let Some(g) = font.glyph(c) else { continue };
+            if let Some(p) = prev {
+                px += *font.kerning.get(&(p, c as u16)).unwrap_or(&0) as f32 * scale;
+            }
+            let dst = Rect {
+                x: px + g.offset_x as f32 * scale,
+                y: py + g.offset_y as f32 * scale,
+                w: g.width as f32 * scale,
+                h: g.height as f32 * scale,
+            };
+            let src = Rect {
+                x: g.x as f32,
+                y: g.y as f32,
+                w: g.width as f32,
+                h: g.height as f32,
+            };
+            if shadow {
+                self.blit(
+                    &font.texture,
+                    src,
+                    Rect {
+                        x: dst.x + scale,
+                        y: dst.y + scale,
+                        ..dst
+                    },
+                    [0, 0, 0, 150],
+                    true,
+                );
+            }
+            self.blit(&font.texture, src, dst, color, true);
+            px += if g.advance == 0 {
+                g.width as f32 * scale
+            } else {
+                g.advance as f32 * scale
+            };
+            prev = Some(c as u16);
+        }
+    }
+    pub fn label(
+        &mut self,
+        res: &Resources,
+        text: &str,
+        x: f32,
+        y: f32,
+        height: f32,
+        color: [u8; 4],
+        shadow: bool,
+    ) {
+        let (f, s) = res.font(height);
+        self.text(f, text, x, y, s, color, shadow);
+    }
+    pub(crate) fn button(
+        &mut self,
+        res: &Resources,
+        label: &str,
+        x: f32,
+        y: f32,
+        height: f32,
+        pad: f32,
+        center: bool,
+        color: [u8; 4],
+        action: Action,
+    ) {
+        let (f, s) = res.font(height);
+        let w = f.text_width(label, s);
+        let left = if center { x - w * 0.5 } else { x };
+        let r = Rect {
+            x: left - pad,
+            y: y - pad * 0.6,
+            w: w + 2. * pad,
+            h: height + pad * 1.8,
+        };
+        self.nine_slice(
+            res.tex("game/gui_box_upwhite.rttex"),
+            r,
+            color,
+            6. * self.width as f32 / 1024.,
+        );
+        self.text(f, label, left, y, s, WHITE, true);
+        self.hits.push(Hit { rect: r, action });
+    }
+    pub(crate) fn nine_slice(&mut self, t: &TextureData, dst: Rect, color: [u8; 4], border: f32) {
+        let s = 8.;
+        let dx = [dst.x, dst.x + border, dst.x + dst.w - border, dst.x + dst.w];
+        let dy = [dst.y, dst.y + border, dst.y + dst.h - border, dst.y + dst.h];
+        let sx = [0., s, 32. - s, 32.];
+        let sy = [0., s, 32. - s, 32.];
+        for y in 0..3 {
+            for x in 0..3 {
+                self.blit(
+                    t,
+                    Rect {
+                        x: sx[x],
+                        y: sy[y],
+                        w: sx[x + 1] - sx[x],
+                        h: sy[y + 1] - sy[y],
+                    },
+                    Rect {
+                        x: dx[x],
+                        y: dy[y],
+                        w: dx[x + 1] - dx[x],
+                        h: dy[y + 1] - dy[y],
+                    },
+                    color,
+                    true,
+                );
+            }
+        }
+    }
+    pub fn write_png(&self, path: &Path) -> Result<(), String> {
+        image::save_buffer(
+            path,
+            &self.pixels,
+            self.width,
+            self.height,
+            image::ColorType::Rgba8,
+        )
+        .map_err(|e| e.to_string())
+    }
+}
+
+pub struct View<'a> {
+    pub page: Page,
+    pub settings: &'a TitleSettings,
+    pub profile: &'a str,
+    pub time: f32,
+    pub scroll: f32,
+    pub focused: Option<usize>,
+    pub selected: bool,
+    pub hover: Option<Action>,
+    pub message: Option<&'a str>,
+    pub pending_link: Option<&'static str>,
+    pub toggles: [bool; 3],
+}
+
+pub fn compose(
+    c: &mut Canvas,
+    res: &Resources,
+    v: &View,
+    secondary: &crate::secondary::SecondaryState,
+) {
+    let w = c.width as f32;
+    let h = c.height as f32;
+    let xs = w / 1024.;
+    let ys = h / 768.;
+    let x = |n: f32| n * xs;
+    let y = |n: f32| n * ys;
+    if v.page == Page::Title {
+        c.fill([96, 215, 242, 255]);
+        let sun = res.tex("game/sun.rttex");
+        let s = w / 161. / 6.;
+        if v.settings.graphic_detail > 0.1 {
+            c.texture(
+                sun,
+                Rect {
+                    x: w * 0.7,
+                    y: h * 0.1,
+                    w: 161. * s,
+                    h: 159. * s,
+                },
+                WHITE,
+            );
+        }
+        // Original depth bands alternate clouds and three hills, drifting horizontally.
+        for band in 0..4 {
+            for cloud in &res.clouds {
+                let (lo, hi) = match band {
+                    0 => (0., 0.2),
+                    1 => (0.2, 0.4),
+                    2 => (0.4, 0.6),
+                    _ => (0.6, 1.),
+                };
+                if cloud.depth < lo || cloud.depth >= hi || v.settings.graphic_detail <= 0.4 {
+                    continue;
+                }
+                let cw = 197. * cloud.depth * w / 1024.;
+                let ch = 111. * cloud.depth * h / 1024.;
+                let cx = (cloud.x * w + v.time * cloud.speed * 30. * cloud.depth + cw)
+                    .rem_euclid(w + cw)
+                    - cw;
+                c.texture(
+                    res.tex(if cloud.mirror {
+                        "cloud-mirrored"
+                    } else {
+                        "game/cloud.rttex"
+                    }),
+                    Rect {
+                        x: cx,
+                        y: cloud.y * h,
+                        w: cw,
+                        h: ch,
+                    },
+                    [255, 255, 255, (cloud.depth * 255.) as u8],
+                );
+            }
+            if band < 3 && v.settings.graphic_detail > 0.1 {
+                let (name, offset, depth) = match band {
+                    0 => ("game/hills3.rttex", -46., 0.2),
+                    1 => ("game/hills2.rttex", 60., 0.4),
+                    _ => ("game/hills1.rttex", 0., 0.6),
+                };
+                let t = res.tex(name);
+                let scale = w / 512.;
+                let top = h + 2. + offset * scale - t.original_height as f32 * scale;
+                let start = -(v.time * 12. * depth).rem_euclid(w);
+                for ix in 0..2 {
+                    c.texture(
+                        t,
+                        Rect {
+                            x: start + ix as f32 * w,
+                            y: top,
+                            w,
+                            h: t.original_height as f32 * scale,
+                        },
+                        WHITE,
+                    );
+                }
+            }
+        }
+        let logo = res.tex("interface/large/game_title.rttex");
+        let scale = (w * 0.7 / 717.).min(h * 0.4 / 302.);
+        let bob = if v.time >= 1.7 {
+            y(3.) * (std::f32::consts::PI * (v.time - 1.7)).sin()
+        } else {
+            0.
+        };
+        let slide = if v.time < 0.5 {
+            -(302. * scale + y(20.))
+        } else if v.time < 1.5 {
+            -(302. * scale + y(20.)) * (1. - ((v.time - 0.5).clamp(0., 1.)).powi(3))
+        } else {
+            0.
+        };
+        c.texture(
+            logo,
+            Rect {
+                x: (w - 717. * scale) / 2.,
+                y: y(20.) + bob + slide,
+                w: 717. * scale,
+                h: 302. * scale,
+            },
+            WHITE,
+        );
+        let font_height = h / 11.;
+        for (i, (name, action)) in [
+            ("Play Online", Action::Page(Page::Online)),
+            ("Options", Action::Page(Page::Options)),
+            ("About", Action::Page(Page::About)),
+            ("Quit", Action::Quit),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let delay = 0.1 + i as f32 * 0.3;
+            let progress = ((v.time - delay) / 0.5).clamp(0., 1.);
+            let bx = w / 2. - w * (1. - progress).powi(2);
+            let color = if v.hover == Some(action) {
+                [185, 240, 255, 255]
+            } else {
+                BLUE
+            };
+            c.button(
+                res,
+                name,
+                bx,
+                y(420.) + i as f32 * (font_height + y(15.)),
+                font_height,
+                x(5.),
+                true,
+                color,
+                action,
+            );
+        }
+        let (f, s) = res.font(h / 20.);
+        let text = "V2.994";
+        c.text(
+            f,
+            text,
+            w - w * 5. / 480. - f.text_width(text, s),
+            h - y(6.) - h / 20.,
+            s,
+            WHITE,
+            false,
+        );
+    } else {
+        c.texture(
+            res.tex("interface/large/generic_menu.rttex"),
+            Rect { x: 0., y: 0., w, h },
+            WHITE,
+        );
+        match v.page {
+            Page::Online => {
+                let height = h / 18.;
+                let (f, s) = res.font(height);
+                let labelx = x(45.);
+                let top = y(90.);
+                c.text(f, "Name: ", labelx, top + 2., s, WHITE, false);
+                let field = Rect {
+                    x: labelx + f.text_width("Name: ", s),
+                    y: top,
+                    w: x(280.),
+                    h: height + y(5.),
+                };
+                draw_field(c, res, v, 0, field, &v.settings.name, height, true);
+                let check = Rect {
+                    x: x(512.),
+                    y: top,
+                    w: x(72.),
+                    h: y(72.),
+                };
+                checkbox(c, res, check, v.settings.use_grow_id, true);
+                c.hits.push(Hit {
+                    rect: Rect {
+                        w: x(430.),
+                        ..check
+                    },
+                    action: Action::GrowId,
+                });
+                c.text(
+                    f,
+                    "I have a `$GrowID``",
+                    x(600.),
+                    top + height * 0.13,
+                    s,
+                    WHITE,
+                    false,
+                );
+                let active = v.settings.use_grow_id;
+                let muted = if active { WHITE } else { [255, 255, 255, 90] };
+                let gy = top + y(88.);
+                c.text(f, "GrowID: ", x(512.), gy + 2., s, muted, false);
+                let growrect = Rect {
+                    x: x(512.) + f.text_width("GrowID: ", s),
+                    y: gy,
+                    w: x(280.),
+                    h: height + y(5.),
+                };
+                draw_field(c, res, v, 1, growrect, &v.settings.grow_id, height, active);
+                let py = gy + y(80.);
+                c.text(f, "Password: ", x(512.), py + 2., s, muted, false);
+                let passrect = Rect {
+                    x: x(512.) + f.text_width("Password: ", s),
+                    y: py,
+                    w: x(280.),
+                    h: height + y(5.),
+                };
+                let pass = "*".repeat(v.settings.password.chars().count());
+                draw_field(c, res, v, 2, passrect, &pass, height, active);
+                let explanation = "Enter your name, then click `wConnect`` to go online.\n\nAn optional `$GrowID`` lets you play on multiple devices without losing your stuff.  To get one, `$Connect`` without one, then choose the `$Get GrowID`` option from the pause menu.  It's free!";
+                wrapped(
+                    c,
+                    res,
+                    explanation,
+                    labelx,
+                    py + y(90.),
+                    x(978.),
+                    height,
+                    WHITE,
+                );
+                c.button(
+                    res,
+                    "Back",
+                    x(100.),
+                    y(630.),
+                    h / 9.,
+                    y(20.),
+                    false,
+                    MUTED_BLUE,
+                    Action::Page(Page::Title),
+                );
+                c.button(
+                    res,
+                    "Connect",
+                    x(600.),
+                    y(630.),
+                    h / 9.,
+                    y(20.),
+                    false,
+                    MUTED_BLUE,
+                    Action::Toggle(99),
+                );
+            }
+            Page::Options => {
+                let scroll = v.scroll * ys;
+                c.clip = Some(Rect {
+                    x: 0.,
+                    y: 0.,
+                    w,
+                    h: h - y(108.),
+                });
+                c.label(
+                    res,
+                    "Options",
+                    x(16.),
+                    y(24.) - scroll,
+                    80. * ys,
+                    WHITE,
+                    false,
+                );
+                c.text(
+                    &res.normal,
+                    &format!("UbiServices Profile ID: {}", v.profile),
+                    x(16.),
+                    y(108.) - scroll,
+                    ys,
+                    WHITE,
+                    false,
+                );
+                for (label, yy, page) in [
+                    ("Personal Settings", 154., Page::Personal),
+                    ("Privacy Settings", 272., Page::Privacy),
+                ] {
+                    c.button(
+                        res,
+                        label,
+                        x(16.),
+                        y(yy) - scroll,
+                        h / 11.,
+                        x(5.),
+                        false,
+                        BLUE,
+                        Action::Page(page),
+                    );
+                }
+                for (i, (label, yy, val)) in [
+                    ("SFX volume", 382., v.settings.sfx_volume),
+                    ("Music volume", 478., v.settings.music_volume),
+                    ("Graphic Detail", 627., v.settings.graphic_detail),
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    let top = y(yy) - scroll;
+                    let height = res.normal.line_height as f32 * ys;
+                    let span = x(768.);
+                    let left = x(16.);
+                    let (f, s) = (&res.normal, ys);
+                    c.text(f, "Min", left, top, s, WHITE, false);
+                    c.text(
+                        f,
+                        label,
+                        left + (span - f.text_width(label, s)) / 2.,
+                        top,
+                        s,
+                        WHITE,
+                        false,
+                    );
+                    c.text(
+                        f,
+                        "Max",
+                        left + span - f.text_width("Max", s),
+                        top,
+                        s,
+                        WHITE,
+                        false,
+                    );
+                    let liney = top + height + y(30.);
+                    c.rect(
+                        Rect {
+                            x: left,
+                            y: liney,
+                            w: span,
+                            h: y(2.5),
+                        },
+                        WHITE,
+                    );
+                    let knob = x(43.);
+                    c.texture(
+                        res.tex("interface/slider_button.rttex"),
+                        Rect {
+                            x: left + knob * 0.25 + (span - knob * 0.5) * val - knob * 0.5,
+                            y: liney - knob * 0.5,
+                            w: knob,
+                            h: knob,
+                        },
+                        WHITE,
+                    );
+                    c.hits.push(Hit {
+                        rect: Rect {
+                            x: left,
+                            y: top,
+                            w: span + x(25.),
+                            h: height + y(65.),
+                        },
+                        action: Action::Slider(i),
+                    });
+                }
+                for (i, (text, yy)) in [
+                    ("Enable touch controls", 780.),
+                    (
+                        "Allow <ENTER> to default to yes in menus (dangerous!)",
+                        850.,
+                    ),
+                    ("Remember Zoom Through Doors", 920.),
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    let r = Rect {
+                        x: x(16.),
+                        y: y(yy) - scroll,
+                        w: x(46.),
+                        h: x(46.),
+                    };
+                    checkbox(c, res, r, v.toggles[i], true);
+                    c.label(res, text, x(78.), y(yy) - scroll, h / 26., WHITE, false);
+                    c.hits.push(Hit {
+                        rect: Rect { w: x(950.), ..r },
+                        action: Action::Toggle(i),
+                    });
+                }
+                for hit in &mut c.hits {
+                    let top = hit.rect.y.max(0.);
+                    let bottom = (hit.rect.y + hit.rect.h).min(h - y(108.));
+                    hit.rect.y = top;
+                    hit.rect.h = (bottom - top).max(0.);
+                }
+                c.clip = None;
+                c.rect(
+                    Rect {
+                        x: w - x(18.),
+                        y: y(24.) + v.scroll / 400. * (h - y(260.)),
+                        w: x(10.),
+                        h: y(190.),
+                    },
+                    [100, 174, 196, 130],
+                );
+                c.button(
+                    res,
+                    "Back",
+                    x(16.),
+                    h - y(96.),
+                    h / 13.,
+                    y(20.),
+                    false,
+                    MUTED_BLUE,
+                    Action::Page(Page::Title),
+                );
+            }
+            Page::About | Page::Personal | Page::Privacy => {
+                crate::secondary::compose(c, res, v, secondary)
+            }
+            _ => {}
+        }
+    }
+    if let Some(message) = v.message {
+        c.clip = None;
+        c.rect(Rect { x: 0., y: 0., w, h }, [0, 0, 0, 140]);
+        let boxrect = Rect {
+            x: w * 0.15,
+            y: h * 0.30,
+            w: w * 0.7,
+            h: h * 0.36,
+        };
+        c.nine_slice(
+            res.tex("game/gui_box_white.rttex"),
+            boxrect,
+            [20, 66, 85, 255],
+            x(10.),
+        );
+        wrapped(
+            c,
+            res,
+            message,
+            boxrect.x + x(20.),
+            boxrect.y + y(20.),
+            boxrect.w - x(40.),
+            h / 24.,
+            WHITE,
+        );
+        c.button(
+            res,
+            if v.pending_link.is_some() {
+                "Cancel"
+            } else {
+                "OK"
+            },
+            if v.pending_link.is_some() {
+                w * 0.35
+            } else {
+                w / 2.
+            },
+            h * 0.55,
+            h / 14.,
+            x(10.),
+            true,
+            BLUE,
+            Action::CloseMessage,
+        );
+        if v.pending_link.is_some() {
+            c.button(
+                res,
+                "Launch",
+                w * 0.65,
+                h * 0.55,
+                h / 14.,
+                x(10.),
+                true,
+                BLUE,
+                Action::LaunchLink,
+            );
+        }
+        c.hits
+            .retain(|hit| matches!(hit.action, Action::CloseMessage | Action::LaunchLink));
+    }
+}
+
+pub(crate) fn draw_field(
+    c: &mut Canvas,
+    res: &Resources,
+    v: &View,
+    index: usize,
+    r: Rect,
+    text: &str,
+    height: f32,
+    active: bool,
+) {
+    let color = if active {
+        [255, 255, 255, 190]
+    } else {
+        [255, 255, 255, 80]
+    };
+    c.outline(r, color, (c.width as f32 / 1024.).max(1.));
+    let old = c.clip;
+    c.clip = Some(Rect {
+        x: r.x + 2.,
+        y: r.y + 1.,
+        w: r.w - 4.,
+        h: r.h - 2.,
+    });
+    let (f, s) = res.font(height);
+    let width = f.text_width(text, s);
+    let focused = v.focused == Some(index) && active;
+    let left = r.x + 2.
+        - if focused {
+            (width - r.w + height / 4.).max(0.)
+        } else {
+            0.
+        };
+    if focused && v.selected {
+        c.rect(
+            Rect {
+                x: left,
+                y: r.y + 2.,
+                w: width,
+                h: height,
+            },
+            [45, 123, 175, 200],
+        );
+    }
+    c.text(
+        f,
+        text,
+        left,
+        r.y + 2.,
+        s,
+        if active { WHITE } else { [255, 255, 255, 90] },
+        false,
+    );
+    if focused && (v.time * 2.).fract() < 0.5 {
+        c.rect(
+            Rect {
+                x: left + width + 1.,
+                y: r.y + height * 0.15,
+                w: 1.5,
+                h: height * 0.8,
+            },
+            WHITE,
+        );
+    }
+    c.clip = old;
+    if active {
+        c.hits.push(Hit {
+            rect: r,
+            action: Action::Field(index),
+        });
+    }
+}
+pub(crate) fn checkbox(c: &mut Canvas, res: &Resources, r: Rect, checked: bool, active: bool) {
+    c.blit(
+        res.tex("interface/checkbox.rttex"),
+        Rect {
+            x: if checked { 32. } else { 0. },
+            y: 0.,
+            w: 32.,
+            h: 32.,
+        },
+        r,
+        if active { WHITE } else { [255, 255, 255, 90] },
+        true,
+    );
+}
+fn plain_width(f: &BitmapFont, text: &str, s: f32) -> f32 {
+    let mut plain = String::new();
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c == '`' {
+            chars.next();
+        } else {
+            plain.push(c);
+        }
+    }
+    f.text_width(&plain, s)
+}
+pub(crate) fn wrapped(
+    c: &mut Canvas,
+    res: &Resources,
+    text: &str,
+    x: f32,
+    y: f32,
+    max: f32,
+    height: f32,
+    color: [u8; 4],
+) {
+    let (f, s) = res.font(height);
+    let mut line = String::new();
+    let mut lines = Vec::new();
+    for paragraph in text.split('\n') {
+        for word in paragraph.split(' ') {
+            let test = if line.is_empty() {
+                word.to_string()
+            } else {
+                format!("{line} {word}")
+            };
+            if !line.is_empty() && plain_width(f, &test, s) > max {
+                lines.push(std::mem::take(&mut line));
+                line = word.to_string();
+            } else {
+                line = test;
+            }
+        }
+        lines.push(std::mem::take(&mut line));
+    }
+    let mut carry = String::new();
+    for (i, line) in lines.iter().enumerate() {
+        let rendered = format!("{carry}{line}");
+        c.text(f, &rendered, x, y + i as f32 * height, s, color, false);
+        let mut it = line.chars();
+        while let Some(ch) = it.next() {
+            if ch == '`' {
+                if let Some(code) = it.next() {
+                    carry = if code == '`' {
+                        String::new()
+                    } else {
+                        format!("`{code}")
+                    };
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,30 @@
+
+/* WARNING: Function: __security_check_cookie replaced with injection: security_check_cookie */
+
+void FUN_1400a46a4(longlong *param_1)
+
+{
+  undefined1 auStack_68 [32];
+  undefined1 local_48 [8];
+  undefined8 local_40;
+  undefined1 local_38;
+  undefined7 uStack_37;
+  undefined8 local_28;
+  ulonglong local_20;
+  ulonglong local_18;
+
+  local_40 = 0xfffffffffffffffe;
+  local_18 = DAT_1403fff60 ^ (ulonglong)auStack_68;
+  local_20 = 0xf;
+  local_28 = 0;
+  local_38 = 0;
+  FUN_140004e60(&local_38,"save.dat",8);
+  FUN_14006ab4c(param_1 + 0x211,&local_38,local_48,1);
+  if (0xf < local_20) {
+    FUN_140004184(CONCAT71(uStack_37,local_38),local_20 + 1,1);
+  }
+  (**(code **)(*param_1 + 0x78))(param_1);
+  (**(code **)(*param_1 + 0x70))(param_1);
+  (**(code **)(*param_1 + 0x88))(param_1);
+  return;
+}

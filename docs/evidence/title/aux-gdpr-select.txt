@@ -1,0 +1,49 @@
+
+/* WARNING: Function: __security_check_cookie replaced with injection: security_check_cookie */
+
+void FUN_1402073e0(longlong param_1)
+
+{
+  int iVar1;
+  longlong lVar2;
+  int *piVar3;
+  undefined8 uVar4;
+  undefined1 auStack_58 [32];
+  undefined8 local_38;
+  undefined1 local_30;
+  undefined7 uStack_2f;
+  undefined8 local_20;
+  ulonglong local_18;
+  ulonglong local_10;
+
+  local_38 = 0xfffffffffffffffe;
+  local_10 = DAT_1403fff60 ^ (ulonglong)auStack_58;
+  piVar3 = (int *)(param_1 + 0x48);
+  if (*piVar3 == 0) {
+    *piVar3 = 6;
+    *(undefined8 *)(param_1 + 0x50) = 0;
+    if (*(longlong *)(param_1 + 0x88) != 0) {
+      FUN_14000b018(*(longlong *)(param_1 + 0x88),piVar3);
+    }
+  }
+  lVar2 = *(longlong *)(param_1 + 0x50);
+  local_18 = 0xf;
+  local_20 = 0;
+  local_30 = 0;
+  FUN_140004e60(&local_30,"checked",7);
+  piVar3 = (int *)FUN_14006a64c(lVar2 + 0x88,&local_30);
+  if (*piVar3 == 0) {
+    *piVar3 = 5;
+    piVar3[4] = 0;
+    if (*(longlong *)(piVar3 + 0x10) != 0) {
+      FUN_14000b018(*(longlong *)(piVar3 + 0x10),piVar3);
+    }
+  }
+  iVar1 = piVar3[4];
+  if (0xf < local_18) {
+    FUN_140004184(CONCAT71(uStack_2f,local_30),local_18 + 1,1);
+  }
+  uVar4 = FUN_1400a6e18();
+  FUN_1400a6998(uVar4,iVar1 != 0);
+  return;
+}

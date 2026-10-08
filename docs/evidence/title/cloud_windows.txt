@@ -1,0 +1,56 @@
+
+/* WARNING: Function: __security_check_cookie replaced with injection: security_check_cookie */
+
+undefined8 *
+FUN_14012a2d4(undefined8 *param_1,undefined8 param_2,undefined8 *param_3,undefined4 param_4,
+             undefined4 param_5)
+
+{
+  undefined8 *puVar1;
+  undefined8 uVar2;
+  undefined1 auStack_b8 [32];
+  undefined1 *local_98;
+  undefined1 local_90 [16];
+  undefined8 local_80;
+  undefined8 local_78;
+  undefined8 local_70;
+  undefined8 *local_68;
+  undefined1 local_60 [32];
+  undefined8 *local_40;
+  ulonglong local_38;
+
+  local_70 = 0xfffffffffffffffe;
+  local_38 = DAT_1403fff60 ^ (ulonglong)auStack_b8;
+  *param_1 = Background_Clouds::vftable;
+  puVar1 = param_1 + 2;
+  local_68 = param_1;
+  local_40 = param_3;
+  FUN_140082408(puVar1);
+  param_1[0x16] = param_2;
+  *(undefined4 *)((longlong)param_1 + 0x4c) = 2;
+  local_98 = local_90;
+  local_78 = 0xf;
+  local_80 = 0;
+  local_90[0] = 0;
+  FUN_140004d38(local_90,param_3,0,0xffffffffffffffff);
+  uVar2 = FUN_1400a6e18();
+  uVar2 = FUN_1400a5b5c(uVar2,local_60,local_90);
+  FUN_140080178(puVar1,uVar2,0);
+  FUN_1400824b0(puVar1,1,1);
+  DAT_14040af60 = DAT_14040af60 - ((int)DAT_14040af5c + (int)DAT_14040af64);
+  param_1[0x15] = 0;
+  *(undefined4 *)(param_1 + 0x14) = 0x32;
+  DAT_14040af64 = DAT_14040af64 + 7.0;
+  *(undefined4 *)(param_1 + 1) = param_4;
+  *(undefined4 *)((longlong)param_1 + 0xc) = param_5;
+  if (0xf < (ulonglong)param_3[3]) {
+    FUN_140004184(*param_3,param_3[3] + 1,1);
+  }
+  param_3[3] = 0xf;
+  param_3[2] = 0;
+  if (0xf < (ulonglong)param_3[3]) {
+    param_3 = (undefined8 *)*param_3;
+  }
+  *(undefined1 *)param_3 = 0;
+  return param_1;
+}

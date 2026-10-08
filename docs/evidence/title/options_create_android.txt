@@ -1,0 +1,437 @@
+
+/* WARNING: Removing unreachable block (ram,0x009ed004) */
+/* WARNING: Removing unreachable block (ram,0x009ecfc4) */
+/* WARNING: Removing unreachable block (ram,0x009ecf84) */
+/* WARNING: Removing unreachable block (ram,0x009ecf44) */
+/* WARNING: Removing unreachable block (ram,0x009ecf24) */
+/* WARNING: Removing unreachable block (ram,0x009ecf64) */
+/* WARNING: Removing unreachable block (ram,0x009ecfa4) */
+/* WARNING: Removing unreachable block (ram,0x009ecfe4) */
+/* WARNING: Removing unreachable block (ram,0x009ed024) */
+/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
+/* OptionsMenuCreate(Entity*, bool) */
+
+Entity * OptionsMenuCreate(Entity *param_1,bool param_2)
+
+{
+  VariantDB *this;
+  long *plVar1;
+  char cVar2;
+  bool bVar3;
+  int iVar4;
+  long lVar5;
+  Entity *this_00;
+  undefined4 *puVar6;
+  undefined8 uVar7;
+  Scroll *this_01;
+  Entity *pEVar8;
+  int *piVar9;
+  float fVar10;
+  float fVar11;
+  undefined8 uVar12;
+  code *local_250;
+  slot<boost::function<void(VariantList*)>> asStack_248 [8];
+  long *local_240;
+  ulong local_238;
+  undefined1 auStack_230 [24];
+  undefined1 auStack_218 [8];
+  long local_210;
+  undefined1 auStack_208 [8];
+  long local_200;
+  undefined1 auStack_1f8 [8];
+  long local_1f0;
+  float local_1e8;
+  undefined4 local_1e4;
+  float local_1e0;
+  float fStack_1dc;
+  float local_1d8;
+  float fStack_1d4;
+  slot<boost::function<void(VariantList*)>> asStack_1d0 [8];
+  long *local_1c8;
+  ulong local_1c0;
+  undefined1 auStack_1b8 [28];
+  undefined4 local_19c;
+  undefined1 auStack_198 [8];
+  long local_190;
+  code *local_188;
+  slot<boost::function<void(VariantList*)>> asStack_180 [8];
+  long *local_178;
+  ulong local_170;
+  undefined1 auStack_168 [24];
+  undefined1 auStack_150 [8];
+  long local_148;
+  undefined1 auStack_140 [8];
+  long local_138;
+  undefined1 auStack_130 [8];
+  undefined1 auStack_128 [8];
+  long local_120;
+  long local_118;
+  undefined1 auStack_110 [8];
+  long local_108 [2];
+  connection acStack_f8 [24];
+  float local_e0;
+  float fStack_dc;
+  float local_d8;
+  float fStack_d4;
+  undefined1 local_d0;
+  undefined1 local_cf;
+  undefined8 local_c8;
+  undefined2 local_c0;
+  connection acStack_b8 [24];
+  connection acStack_a0 [24];
+  code *local_88 [2];
+  long local_78;
+
+  lVar5 = ___stack_chk_guard;
+  local_78 = ___stack_chk_guard;
+  FUN_010edbf8(local_108,"OptionsMenu",auStack_110);
+  FUN_010edbf8(&local_120,"interface/large/generic_menu.rttex",auStack_128);
+  ReplaceWithDeviceNameInFileName((string *)&local_120);
+  this_00 = (Entity *)CreateOverlayEntity(0,0,param_1,local_108,&local_118);
+  if ((undefined8 *)(local_118 + -0x18) != &DAT_016128d0) {
+    piVar9 = (int *)(local_118 + -8);
+    do {
+      iVar4 = *piVar9;
+      cVar2 = '\x01';
+      bVar3 = (bool)ExclusiveMonitorPass(piVar9,0x10);
+      if (bVar3) {
+        *piVar9 = iVar4 + -1;
+        cVar2 = ExclusiveMonitorsStatus();
+      }
+    } while (cVar2 != '\0');
+    if (iVar4 < 1) {
+      operator_delete((undefined8 *)(local_118 + -0x18));
+    }
+  }
+                    /* try { // try from 009ec854 to 00aec867 has its CatchHandler @ 009ecd40 */
+  if ((undefined8 *)(local_120 + -0x18) != &DAT_016128d0) {
+    piVar9 = (int *)(local_120 + -8);
+                    /* catch() { ... } // from try @ 009ec8f8 with catch @ 009ece10 */
+    do {
+      iVar4 = *piVar9;
+      cVar2 = '\x01';
+      bVar3 = (bool)ExclusiveMonitorPass(piVar9,0x10);
+      if (bVar3) {
+        *piVar9 = iVar4 + -1;
+        cVar2 = ExclusiveMonitorsStatus();
+      }
+    } while (cVar2 != '\0');
+    if (iVar4 < 1) {
+      operator_delete((undefined8 *)(local_120 + -0x18));
+    }
+  }
+                    /* try { // try from 009ec86c to 00aec877 has its CatchHandler @ 009ecd74 */
+  if ((undefined8 *)(local_108[0] + -0x18) != &DAT_016128d0) {
+    piVar9 = (int *)(local_108[0] + -8);
+    do {
+      iVar4 = *piVar9;
+                    /* catch() { ... } // from try @ 009ec930 with catch @ 009ece3c */
+      cVar2 = '\x01';
+      bVar3 = (bool)ExclusiveMonitorPass(piVar9,0x10);
+      if (bVar3) {
+        *piVar9 = iVar4 + -1;
+        cVar2 = ExclusiveMonitorsStatus();
+      }
+    } while (cVar2 != '\0');
+    if (iVar4 < 1) {
+      operator_delete((undefined8 *)(local_108[0] + -0x18));
+    }
+  }
+  AddFocusIfNeeded(this_00,true,500,0);
+  GetScreenSize();
+  EntitySetScaleBySize(this_00,auStack_130,0,0);
+  FUN_010edbf8(&local_138,"FromMainMenu",auStack_140);
+  this = (VariantDB *)(this_00 + 0x70);
+  puVar6 = (undefined4 *)VariantDB::GetVar(this,(string *)&local_138);
+  *puVar6 = 5;
+  puVar6[4] = (uint)param_2;
+  if (*(signal1<void,Variant*,boost::last_value<void>,int,std::less<int>,boost::function<void(Variant*)>>
+        **)(puVar6 + 10) !=
+      (signal1<void,Variant*,boost::last_value<void>,int,std::less<int>,boost::function<void(Variant*)>>
+       *)0x0) {
+    boost::
+    signal1<void,Variant*,boost::last_value<void>,int,std::less<int>,boost::function<void(Variant*)>>
+    ::operator()(*(signal1<void,Variant*,boost::last_value<void>,int,std::less<int>,boost::function<void(Variant*)>>
+                   **)(puVar6 + 10),(Variant *)puVar6);
+  }
+                    /* try { // try from 009ec8f8 to 00aec90f has its CatchHandler @ 009ece10 */
+  if ((undefined8 *)(local_138 + -0x18) != &DAT_016128d0) {
+    piVar9 = (int *)(local_138 + -8);
+    do {
+      iVar4 = *piVar9;
+      cVar2 = '\x01';
+      bVar3 = (bool)ExclusiveMonitorPass(piVar9,0x10);
+      if (bVar3) {
+        *piVar9 = iVar4 + -1;
+        cVar2 = ExclusiveMonitorsStatus();
+      }
+    } while (cVar2 != '\0');
+    if (iVar4 < 1) {
+      operator_delete((undefined8 *)(local_138 + -0x18));
+    }
+  }
+  FUN_010edbf8(&local_148,"LaunchCSTSPage",auStack_150);
+  uVar7 = VariantDB::GetFunction(this,(string *)&local_148);
+  local_188 = LaunchCSTSPage;
+                    /* try { // try from 009ec930 to 00aec93f has its CatchHandler @ 009ece3c */
+  boost::slot<boost::function<void(VariantList*)>>::slot<void(*)(VariantList*)>
+            (asStack_180,(_func_void_VariantList_ptr *)&local_188);
+                    /* try { // try from 009ec940 to 00aec9e7 has its CatchHandler @ 009ec6e0 */
+  boost::
+  signal1<void,VariantList*,boost::last_value<void>,int,std::less<int>,boost::function<void(VariantList*)>>
+  ::connect(acStack_a0,uVar7,asStack_180,0);
+  boost::signals::connection::~connection(acStack_a0);
+  if (local_170 != 0) {
+    if (((local_170 & 1) == 0) && (*(code **)(local_170 & 0xfffffffffffffffe) != (code *)0x0)) {
+      (**(code **)(local_170 & 0xfffffffffffffffe))(auStack_168,auStack_168,2);
+    }
+    local_170 = 0;
+  }
+  if (local_178 != (long *)0x0) {
+    plVar1 = local_178 + 1;
+    do {
+      iVar4 = (int)*plVar1 + -1;
+      cVar2 = '\x01';
+      bVar3 = (bool)ExclusiveMonitorPass(plVar1,0x10);
+      if (bVar3) {
+        *(int *)plVar1 = iVar4;
+        cVar2 = ExclusiveMonitorsStatus();
+      }
+    } while (cVar2 != '\0');
+    if (iVar4 == 0) {
+      (**(code **)(*local_178 + 0x10))(local_178);
+      piVar9 = (int *)((long)local_178 + 0xc);
+      do {
+        iVar4 = *piVar9;
+        cVar2 = '\x01';
+        bVar3 = (bool)ExclusiveMonitorPass(piVar9,0x10);
+        if (bVar3) {
+          *piVar9 = iVar4 + -1;
+          cVar2 = ExclusiveMonitorsStatus();
+        }
+      } while (cVar2 != '\0');
+      if (iVar4 + -1 == 0) {
+        (**(code **)(*local_178 + 0x18))(local_178);
+      }
+    }
+  }
+                    /* try { // try from 009ec9e8 to 00aec9ff has its CatchHandler @ 009ece78 */
+  if ((undefined8 *)(local_148 + -0x18) != &DAT_016128d0) {
+                    /* catch() { ... } // from try @ 009ec9e8 with catch @ 009ece78 */
+    piVar9 = (int *)(local_148 + -8);
+    do {
+      iVar4 = *piVar9;
+      cVar2 = '\x01';
+      bVar3 = (bool)ExclusiveMonitorPass(piVar9,0x10);
+      if (bVar3) {
+        *piVar9 = iVar4 + -1;
+        cVar2 = ExclusiveMonitorsStatus();
+      }
+    } while (cVar2 != '\0');
+    if (iVar4 < 1) {
+      operator_delete((undefined8 *)(local_148 + -0x18));
+    }
+  }
+  Entity::ConnectOnInitVideo(this_00);
+  FUN_010edbf8(&local_190,"RecreateSelf",auStack_198);
+  uVar7 = VariantDB::GetFunction(this,(string *)&local_190);
+                    /* try { // try from 009eca24 to 00aeca37 has its CatchHandler @ 009ecea4 */
+  local_19c = 1;
+  local_88[0] = RecreateOptionsMenu;
+  boost::slot<boost::function<void(VariantList*)>>::
+  slot<boost::_bi::bind_t<void,void(*)(),boost::_bi::list0>>(asStack_1d0,(bind_t *)local_88);
+                    /* try { // try from 009eca3c to 00aeca4b has its CatchHandler @ 009eccf8 */
+                    /* try { // try from 009eca4c to 00aecb0f has its CatchHandler @ 009ec6e0 */
+  boost::
+  signal1<void,VariantList*,boost::last_value<void>,int,std::less<int>,boost::function<void(VariantList*)>>
+  ::connect(acStack_b8,uVar7,&local_19c,asStack_1d0,0);
+  boost::signals::connection::~connection(acStack_b8);
+  if (local_1c0 != 0) {
+    if (((local_1c0 & 1) == 0) && (*(code **)(local_1c0 & 0xfffffffffffffffe) != (code *)0x0)) {
+      (**(code **)(local_1c0 & 0xfffffffffffffffe))(auStack_1b8,auStack_1b8,2);
+    }
+    local_1c0 = 0;
+  }
+  if (local_1c8 != (long *)0x0) {
+    plVar1 = local_1c8 + 1;
+    do {
+      iVar4 = (int)*plVar1 + -1;
+      cVar2 = '\x01';
+      bVar3 = (bool)ExclusiveMonitorPass(plVar1,0x10);
+      if (bVar3) {
+        *(int *)plVar1 = iVar4;
+        cVar2 = ExclusiveMonitorsStatus();
+      }
+    } while (cVar2 != '\0');
+    if (iVar4 == 0) {
+      (**(code **)(*local_1c8 + 0x10))(local_1c8);
+      piVar9 = (int *)((long)local_1c8 + 0xc);
+      do {
+        iVar4 = *piVar9;
+        cVar2 = '\x01';
+        bVar3 = (bool)ExclusiveMonitorPass(piVar9,0x10);
+        if (bVar3) {
+          *piVar9 = iVar4 + -1;
+          cVar2 = ExclusiveMonitorsStatus();
+        }
+      } while (cVar2 != '\0');
+      if (iVar4 + -1 == 0) {
+        (**(code **)(*local_1c8 + 0x18))(local_1c8);
+      }
+    }
+  }
+  if ((undefined8 *)(local_190 + -0x18) != &DAT_016128d0) {
+    piVar9 = (int *)(local_190 + -8);
+    do {
+                    /* catch() { ... } // from try @ 009eca24 with catch @ 009ecea4 */
+      iVar4 = *piVar9;
+      cVar2 = '\x01';
+      bVar3 = (bool)ExclusiveMonitorPass(piVar9,0x10);
+      if (bVar3) {
+        *piVar9 = iVar4 + -1;
+        cVar2 = ExclusiveMonitorsStatus();
+      }
+    } while (cVar2 != '\0');
+    if (iVar4 < 1) {
+      operator_delete((undefined8 *)(local_190 + -0x18));
+    }
+  }
+  iPhoneMap(2.0,10.0);
+  fVar10 = (float)iPhoneMapY(48.0);
+                    /* try { // try from 009ecb10 to 00aecb27 has its CatchHandler @ 009ecd48 */
+  fVar11 = (float)iPhoneMapY(0.0);
+  GetScreenSize();
+  this_01 = operator_new(0x168);
+                    /* try { // try from 009ecb4c to 00aecb5f has its CatchHandler @ 009ecdd0 */
+  local_e0 = local_1d8;
+  fStack_dc = fStack_1d4;
+  local_d0 = 0;
+  local_cf = 0;
+  local_c8 = 0;
+  local_c0 = 1;
+                    /* try { // try from 009ecb64 to 00aecb73 has its CatchHandler @ 009eccb0 */
+  local_d8 = (local_1e0 - fVar11) - local_1d8;
+  fStack_d4 = (fStack_1dc - fVar10) - fStack_1d4;
+  Scroll::Scroll(this_01,(ScrollSettings *)&local_e0);
+                    /* try { // try from 009ecb74 to 00aecf13 has its CatchHandler @ 009ec6e0 */
+  Entity::AddEntity(this_00,(Entity *)this_01);
+  OptionsMenuAddScrollContent(*(Entity **)(this_01 + 0x138),param_2);
+  local_1e4 = 1;
+  local_1e8 = (float)EnforceMinimumFontLineToScreenRatio(0x3f800000,0x40d33333,1);
+  GetFontAndScaleToFitThisLinesPerScreenY((eFont *)&local_1e4,&local_1e8,13.0);
+  uVar7 = iPadMapY(20.0);
+  FUN_010edbf8(&local_1f0,"Back",auStack_1f8);
+  uVar12 = iPhoneMapX(5.0);
+  fVar10 = (float)GetScreenSizeYf();
+  fVar11 = (float)iPhoneMapY(40.0);
+  FUN_010edbf8(&local_200,"Back",auStack_208);
+  pEVar8 = (Entity *)CreateTextButtonEntity(uVar12,fVar10 - fVar11,this_00,&local_1f0,&local_200,0);
+  if ((undefined8 *)(local_200 + -0x18) != &DAT_016128d0) {
+    piVar9 = (int *)(local_200 + -8);
+    do {
+      iVar4 = *piVar9;
+      cVar2 = '\x01';
+      bVar3 = (bool)ExclusiveMonitorPass(piVar9,0x10);
+      if (bVar3) {
+        *piVar9 = iVar4 + -1;
+        cVar2 = ExclusiveMonitorsStatus();
+      }
+    } while (cVar2 != '\0');
+    if (iVar4 < 1) {
+      operator_delete((undefined8 *)(local_200 + -0x18));
+    }
+  }
+  if ((undefined8 *)(local_1f0 + -0x18) != &DAT_016128d0) {
+    piVar9 = (int *)(local_1f0 + -8);
+    do {
+      iVar4 = *piVar9;
+      cVar2 = '\x01';
+      bVar3 = (bool)ExclusiveMonitorPass(piVar9,0x10);
+      if (bVar3) {
+        *piVar9 = iVar4 + -1;
+        cVar2 = ExclusiveMonitorsStatus();
+      }
+    } while (cVar2 != '\0');
+    if (iVar4 < 1) {
+      operator_delete((undefined8 *)(local_1f0 + -0x18));
+    }
+  }
+  FUN_010edbf8(&local_210,"OnButtonSelected",auStack_218);
+  uVar12 = VariantDB::GetFunction((VariantDB *)(pEVar8 + 0x70),(string *)&local_210);
+  local_250 = OptionsMenuOnSelect;
+  boost::slot<boost::function<void(VariantList*)>>::slot<void(*)(VariantList*)>
+            (asStack_248,(_func_void_VariantList_ptr *)&local_250);
+  boost::
+  signal1<void,VariantList*,boost::last_value<void>,int,std::less<int>,boost::function<void(VariantList*)>>
+  ::connect(acStack_f8,uVar12,asStack_248,0);
+  boost::signals::connection::~connection(acStack_f8);
+  if (local_238 != 0) {
+                    /* catch() { ... } // from try @ 009ecb64 with catch @ 009eccb0 */
+    if (((local_238 & 1) == 0) && (*(code **)(local_238 & 0xfffffffffffffffe) != (code *)0x0)) {
+      (**(code **)(local_238 & 0xfffffffffffffffe))(auStack_230,auStack_230,2);
+    }
+    local_238 = 0;
+  }
+  if (local_240 != (long *)0x0) {
+    plVar1 = local_240 + 1;
+    do {
+      iVar4 = (int)*plVar1 + -1;
+      cVar2 = '\x01';
+      bVar3 = (bool)ExclusiveMonitorPass(plVar1,0x10);
+      if (bVar3) {
+        *(int *)plVar1 = iVar4;
+        cVar2 = ExclusiveMonitorsStatus();
+      }
+    } while (cVar2 != '\0');
+    if (iVar4 == 0) {
+                    /* catch() { ... } // from try @ 009eca3c with catch @ 009eccf8 */
+      (**(code **)(*local_240 + 0x10))(local_240);
+      piVar9 = (int *)((long)local_240 + 0xc);
+      do {
+        iVar4 = *piVar9;
+        cVar2 = '\x01';
+        bVar3 = (bool)ExclusiveMonitorPass(piVar9,0x10);
+        if (bVar3) {
+          *piVar9 = iVar4 + -1;
+          cVar2 = ExclusiveMonitorsStatus();
+        }
+      } while (cVar2 != '\0');
+      if (iVar4 + -1 == 0) {
+        (**(code **)(*local_240 + 0x18))(local_240);
+      }
+    }
+  }
+  if ((undefined8 *)(local_210 + -0x18) != &DAT_016128d0) {
+    piVar9 = (int *)(local_210 + -8);
+    do {
+      iVar4 = *piVar9;
+                    /* try { // try from 009ecf14 to 00aed08f has its CatchHandler @ 009ecf14
+                       catch() { ... } // from try @ 009ecf14 with catch @ 009ecf14
+                       catch() { ... } // from try @ 009ed134 with catch @ 009ecf14 */
+      cVar2 = '\x01';
+      bVar3 = (bool)ExclusiveMonitorPass(piVar9,0x10);
+      if (bVar3) {
+        *piVar9 = iVar4 + -1;
+        cVar2 = ExclusiveMonitorsStatus();
+      }
+    } while (cVar2 != '\0');
+    if (iVar4 < 1) {
+      operator_delete((undefined8 *)(local_210 + -0x18));
+    }
+  }
+                    /* catch() { ... } // from try @ 009ec854 with catch @ 009ecd40 */
+  SetupTextEntity(local_1e8,pEVar8,local_1e4);
+                    /* catch() { ... } // from try @ 009ecb10 with catch @ 009ecd48 */
+  AddBMPRectAroundEntity(uVar7,local_1e8,pEVar8,0xccb887ff,0xccb887ff,1,local_1e4);
+                    /* catch() { ... } // from try @ 009ec86c with catch @ 009ecd74 */
+  SetTextShadowColor(pEVar8,0x96);
+  AddHotKeyToButton(pEVar8,500000);
+  SetButtonStyleEntity(pEVar8,1);
+  SlideScreen(this_00,true,500,0);
+  if (lVar5 != local_78) {
+                    /* WARNING: Subroutine does not return */
+    __stack_chk_fail();
+  }
+                    /* catch() { ... } // from try @ 009ecb4c with catch @ 009ecdd0 */
+  return this_00;
+}

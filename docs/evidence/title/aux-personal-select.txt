@@ -1,0 +1,398 @@
+
+/* WARNING: Function: __security_check_cookie replaced with injection: security_check_cookie */
+/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
+
+void FUN_140218ebc(longlong param_1)
+
+{
+  int *piVar1;
+  ulonglong *puVar2;
+  longlong lVar3;
+  char cVar4;
+  undefined1 uVar5;
+  byte bVar6;
+  uint uVar7;
+  undefined4 uVar8;
+  undefined8 uVar9;
+  undefined8 *puVar10;
+  undefined8 *puVar11;
+  longlong lVar12;
+  undefined4 *puVar13;
+  undefined8 uVar14;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> *this;
+  char *pcVar15;
+  size_t sVar16;
+  undefined1 auStack_198 [32];
+  undefined8 local_178;
+  undefined4 local_170;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> *local_168;
+  undefined8 local_160;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> *local_158;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> local_150 [16];
+  undefined8 local_140;
+  undefined8 local_138;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> local_130;
+  undefined7 uStack_12f;
+  undefined8 local_120;
+  ulonglong local_118;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> local_110;
+  undefined7 uStack_10f;
+  undefined8 local_100;
+  ulonglong local_f8;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> local_f0 [16];
+  undefined8 local_e0;
+  undefined8 local_d8;
+  undefined1 local_d0;
+  undefined7 uStack_cf;
+  undefined8 local_c0;
+  ulonglong local_b8;
+  undefined1 local_b0;
+  undefined7 uStack_af;
+  undefined8 local_a0;
+  ulonglong local_98;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> local_90 [16];
+  longlong local_80;
+  undefined8 local_78;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> local_70 [16];
+  undefined8 local_60;
+  undefined8 local_58;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> local_50 [16];
+  undefined8 local_40;
+  undefined8 local_38;
+  ulonglong local_30;
+
+  local_160 = 0xfffffffffffffffe;
+  local_30 = DAT_1403fff60 ^ (ulonglong)auStack_198;
+  piVar1 = (int *)(param_1 + 0x48);
+  if (*piVar1 == 0) {
+    *piVar1 = 6;
+    *(undefined8 *)(param_1 + 0x50) = 0;
+    if (*(longlong *)(param_1 + 0x88) != 0) {
+      FUN_14000b018(*(longlong *)(param_1 + 0x88),piVar1);
+    }
+  }
+  lVar3 = *(longlong *)(param_1 + 0x50);
+  local_b8 = 0xf;
+  local_c0 = 0;
+  local_d0 = 0;
+  FUN_140004e60(&local_d0,"ParentalMenu",0xc);
+  uVar9 = FUN_140008a50();
+  uVar9 = FUN_14001dc6c(uVar9,&local_d0);
+  if (0xf < local_b8) {
+    FUN_140004184(CONCAT71(uStack_cf,local_d0),local_b8 + 1,1);
+  }
+  local_b8 = 0xf;
+  local_c0 = 0;
+  local_d0 = 0;
+  if (DAT_14040b628 < 8.65828) {
+    _DAT_14040b624 = _DAT_14040b624 - DAT_14040b620;
+  }
+  puVar10 = (undefined8 *)FUN_140098634(piVar1,&local_130);
+  puVar11 = (undefined8 *)FUN_140020554(lVar3,&local_110);
+  if (0xf < (ulonglong)puVar10[3]) {
+    puVar10 = (undefined8 *)*puVar10;
+  }
+  if (0xf < (ulonglong)puVar11[3]) {
+    puVar11 = (undefined8 *)*puVar11;
+  }
+  FUN_1400999a8("Clicked %s entity at %s",puVar11,puVar10);
+  if (0xf < local_f8) {
+    FUN_140004184(CONCAT71(uStack_10f,local_110),local_f8 + 1,1);
+  }
+  local_f8 = 0xf;
+  local_100 = 0;
+  local_110 = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+  if (0xf < local_118) {
+    FUN_140004184(CONCAT71(uStack_12f,local_130),local_118 + 1,1);
+  }
+  puVar10 = (undefined8 *)FUN_140020554(lVar3,&local_130);
+  puVar2 = puVar10 + 2;
+  if (0xf < (ulonglong)puVar10[3]) {
+    puVar10 = (undefined8 *)*puVar10;
+  }
+  sVar16 = 4;
+  if (*puVar2 < 4) {
+    sVar16 = *puVar2;
+  }
+  if ((sVar16 == 0) || (uVar7 = memcmp(puVar10,&DAT_14035ad08,sVar16), uVar7 == 0)) {
+    if (*puVar2 < 4) {
+      uVar7 = 0xffffffff;
+    }
+    else {
+      uVar7 = (uint)(4 < *puVar2);
+    }
+  }
+  if (0xf < local_118) {
+    FUN_140004184(CONCAT71(uStack_12f,local_130),local_118 + 1,1);
+  }
+  if (uVar7 == 0) {
+    local_f8 = 0xf;
+    local_100 = 0;
+    local_110 = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+    FUN_140004e60(&local_110,"Changes `4not saved``",0x15);
+    FUN_14002fc94(&local_110,0x5dc,0);
+    DAT_14040b628 = DAT_14040b628 + 123094.0;
+  }
+  else {
+    puVar10 = (undefined8 *)FUN_140020554(lVar3,&local_130);
+    puVar2 = puVar10 + 2;
+    if (0xf < (ulonglong)puVar10[3]) {
+      puVar10 = (undefined8 *)*puVar10;
+    }
+    sVar16 = 2;
+    if (*puVar2 < 2) {
+      sVar16 = *puVar2;
+    }
+    if ((sVar16 == 0) || (uVar7 = memcmp(puVar10,&DAT_14035acdc,sVar16), uVar7 == 0)) {
+      if (*puVar2 < 2) {
+        uVar7 = 0xffffffff;
+      }
+      else {
+        uVar7 = (uint)(2 < *puVar2);
+      }
+    }
+    if (0xf < local_118) {
+      FUN_140004184(CONCAT71(uStack_12f,local_130),local_118 + 1,1);
+    }
+    if (uVar7 != 0) {
+      return;
+    }
+    local_138 = 0xf;
+    local_140 = 0;
+    local_150[0] = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+    FUN_140004e60(local_150,&DAT_14035ad40,4);
+    local_d8 = 0xf;
+    local_e0 = 0;
+    local_f0[0] = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+    FUN_140004e60(local_f0,"InputTextRender",0xf);
+    local_98 = 0xf;
+    local_a0 = 0;
+    local_b0 = 0;
+    FUN_140004e60(&local_b0,"pass1",5);
+    uVar14 = FUN_14001dc6c(uVar9,&local_b0);
+    lVar12 = FUN_14001e44c(uVar14,local_f0,0);
+    lVar12 = FUN_14006a64c(lVar12 + 0x48,local_150);
+    local_78 = 0xf;
+    local_80 = 0;
+    local_90[0] = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+    FUN_140004d38(local_90,lVar12 + 0x20,0,0xffffffffffffffff);
+    if (0xf < local_98) {
+      FUN_140004184(CONCAT71(uStack_af,local_b0),local_98 + 1,1);
+    }
+    local_98 = 0xf;
+    local_a0 = 0;
+    local_b0 = 0;
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+    ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_f0);
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+    ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_150);
+    local_118 = 0xf;
+    local_120 = 0;
+    local_130 = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+    FUN_140004e60(&local_130,&DAT_14035ad60,4);
+    local_58 = 0xf;
+    local_60 = 0;
+    local_70[0] = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+    FUN_140004e60(local_70,"InputTextRender",0xf);
+    local_38 = 0xf;
+    local_40 = 0;
+    local_50[0] = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+    FUN_140004e60(local_50,"pass2");
+    uVar14 = FUN_14001dc6c(uVar9,local_50);
+    lVar12 = FUN_14001e44c(uVar14,local_70);
+    lVar12 = FUN_14006a64c(lVar12 + 0x48);
+    local_100 = 0;
+    local_f8 = 0;
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::_Tidy(&local_110,false,0);
+    FUN_140004d38(&local_110,lVar12 + 0x20,0,0xffffffffffffffff);
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+    ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_50);
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+    ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_70);
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+    ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(&local_130);
+    cVar4 = FUN_14021b2fc(local_90);
+    if (cVar4 != '\0') {
+      local_140 = 0;
+      local_138 = 0;
+      std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::_Tidy(local_150,false,0)
+      ;
+      FUN_140004e60(local_150,"Your `5Personal Settings`` passwords don\'t match!",0x31);
+      FUN_14002fc94(local_150,0x5dc,0);
+      std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+      ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(&local_110);
+      this = local_90;
+      goto LAB_14021994c;
+    }
+    if (local_80 == 0) {
+      local_140 = 0;
+      local_138 = 0;
+      std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::_Tidy(local_150,false,0)
+      ;
+      pcVar15 = "Changes saved. (no password active)";
+    }
+    else {
+      if (DAT_14040b628 < 131.914) {
+        _DAT_14040b624 = _DAT_14040b624 - DAT_14040b620;
+      }
+      local_140 = 0;
+      local_138 = 0;
+      std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::_Tidy(local_150,false,0)
+      ;
+      pcVar15 = "Changes saved. (password active)";
+    }
+    FUN_140004e60(local_150,pcVar15);
+    FUN_14002fc94(local_150);
+    local_168 = local_150;
+    local_158 = local_f0;
+    local_140 = 0;
+    local_138 = 0;
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::_Tidy(local_150,false,0);
+    FUN_140004d38(local_150,local_90,0,0xffffffffffffffff);
+    local_e0 = 0;
+    local_d8 = 0;
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::_Tidy(local_f0,false,0);
+    FUN_140004e60(local_f0,"parentalpass",0xc);
+    uVar14 = FUN_1400a6e18();
+    FUN_1400a48c4(uVar14);
+    local_140 = 0;
+    local_138 = 0;
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::_Tidy(local_150,false,0);
+    FUN_140004e60(local_150,"check_friends",0xd);
+    uVar14 = FUN_14001dc6c(uVar9,local_150);
+    FUN_140023060(uVar14);
+    uVar14 = FUN_1400a6e18();
+    FUN_1400a60e0(uVar14);
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+    ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_150);
+    local_140 = 0;
+    local_138 = 0;
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::_Tidy(local_150,false,0);
+    FUN_140004e60(local_150,"check_no_friend_add",0x13);
+    uVar14 = FUN_14001dc6c(uVar9,local_150);
+    uVar5 = FUN_140023060(uVar14);
+    uVar14 = FUN_1400a6e18();
+    FUN_1400a60e0(uVar14,2,uVar5);
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+    ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_150);
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+    basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_150,"check_no_guild_add");
+    uVar14 = FUN_14001dc6c(uVar9,local_150);
+    uVar5 = FUN_140023060(uVar14);
+    uVar14 = FUN_1400a6e18();
+    FUN_1400a60e0(uVar14,0x40,uVar5);
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+    ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_150);
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+    basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_150,"check_no_guild_flag")
+    ;
+    uVar14 = FUN_14001dc6c(uVar9,local_150);
+    uVar5 = FUN_140023060(uVar14);
+    uVar14 = FUN_1400a6e18();
+    FUN_1400a60e0(uVar14,0x80,uVar5);
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+    ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_150);
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+    basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_150,"check_hide_signs");
+    uVar14 = FUN_14001dc6c(uVar9,local_150);
+    uVar5 = FUN_140023060(uVar14);
+    uVar14 = FUN_1400a6e18();
+    FUN_1400a60e0(uVar14,4,uVar5);
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+    ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_150);
+    _DAT_14040b624 = _DAT_14040b624 - ((int)DAT_14040b620 + (int)DAT_14040b628);
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+    basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_150,"disable_billboard");
+    uVar14 = FUN_14001dc6c(uVar9,local_150);
+    uVar5 = FUN_140023060(uVar14);
+    uVar14 = FUN_1400a6e18();
+    FUN_1400a60e0(uVar14,0x100,uVar5);
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+    ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_150);
+    lVar12 = FUN_1400a6e18();
+    if (*(int *)(lVar12 + 0x1380) != 3) {
+      _DAT_14040b624 = _DAT_14040b624 + 0x4b;
+      std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+      basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_150,"check_hide_iap");
+      uVar14 = FUN_14001dc6c(uVar9,local_150);
+      uVar5 = FUN_140023060(uVar14);
+      uVar14 = FUN_1400a6e18();
+      FUN_1400a60e0(uVar14,8,uVar5);
+      std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+      ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_150);
+    }
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+    basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_150,"check_broadcasts");
+    uVar14 = FUN_14001dc6c(uVar9,local_150);
+    uVar5 = FUN_140023060(uVar14);
+    uVar14 = FUN_1400a6e18();
+    FUN_1400a60e0(uVar14,0x20,uVar5);
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+    ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_150);
+    _DAT_14040b624 = _DAT_14040b624 + 1;
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+    basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_f0,"check_swear");
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+    basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_150,"swearFilter");
+    uVar9 = FUN_14001dc6c(uVar9,local_f0);
+    bVar6 = FUN_140023060(uVar9);
+    uVar9 = FUN_1400a6e18();
+    puVar13 = (undefined4 *)FUN_1400a4594(uVar9,local_150);
+    *puVar13 = 5;
+    puVar13[4] = (uint)bVar6;
+    if (*(longlong *)(puVar13 + 0x10) != 0) {
+      FUN_14000b018(*(longlong *)(puVar13 + 0x10),puVar13);
+    }
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+    ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_150);
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+    ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_f0);
+    lVar12 = FUN_1400a6e18();
+    if (*(char *)(*(longlong *)(lVar12 + 0x1010) + 0x125) != '\0') {
+      DAT_14040b628 = DAT_14040b628 + 31269.6;
+      uVar9 = FUN_1400a6e70();
+      FUN_1401aaee4(uVar9);
+    }
+    uVar9 = FUN_1400a6e18();
+    FUN_1400a44fc(uVar9);
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+    ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(&local_110);
+    std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+    ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_90);
+  }
+  FUN_140024be0(*(undefined8 *)(lVar3 + 0x118),0,500,0);
+  std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+  basic_string<char,std::char_traits<char>,std::allocator<char>_>(&local_130,"OnDelete");
+  uVar9 = *(undefined8 *)(lVar3 + 0x118);
+  uVar8 = FUN_1400068b8();
+  uVar14 = FUN_1400a2098();
+  local_178 = 0;
+  local_170 = uVar8;
+  FUN_14006791c(uVar14,uVar9,500,&local_130);
+  std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+  ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(&local_130);
+  std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+  basic_string<char,std::char_traits<char>,std::allocator<char>_>(&local_130,"OptionsMenu");
+  uVar8 = FUN_1400068b8();
+  uVar9 = FUN_140008a50();
+  uVar9 = FUN_14001dc6c(uVar9,&local_130);
+  FUN_140023d4c(uVar9,1,100,uVar8);
+  std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+  ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(&local_130);
+  std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+  basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_70,"scroll");
+  std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+  basic_string<char,std::char_traits<char>,std::allocator<char>_>(&local_130,"OptionsMenu");
+  local_168 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)0x0;
+  uVar9 = FUN_140008a50();
+  uVar9 = FUN_14001dc6c(uVar9,&local_130);
+  uVar9 = FUN_14001dc6c(uVar9,local_70);
+  FUN_14002c638(uVar9,&local_168);
+  std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+  ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(&local_130);
+  this = local_70;
+LAB_14021994c:
+  std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+  ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(this);
+  return;
+}

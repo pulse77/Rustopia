@@ -1,0 +1,17 @@
+[package]
+name = "growtopia-title"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Standalone reconstruction of the Growtopia 2.994 Windows title menus"
+
+[dependencies]
+bevy = { version = "0.18", default-features = false, features = ["2d", "audio", "wav", "vorbis"] }
+flate2 = "1"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3

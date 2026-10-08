@@ -1,0 +1,62 @@
+
+ulonglong FUN_14012d6dc(longlong param_1,int param_2,float *param_3)
+
+{
+  float fVar1;
+  char cVar2;
+  int iVar3;
+  ulonglong uVar4;
+  float fVar5;
+  float fVar6;
+  float fVar7;
+  float fVar8;
+  float local_88;
+  float local_84;
+
+  fVar8 = *(float *)(param_1 + 0x2c);
+  fVar1 = *(float *)(param_1 + 0x28);
+  fVar7 = fVar1 * 0.001953125;
+  fVar5 = floorf(-((float)(param_2 + 1) * 0.2 * *param_3 * *(float *)(param_1 + 0x30)));
+  do {
+    fVar6 = fVar5;
+    fVar5 = fVar6 + fVar7 * 512.0;
+  } while (fVar5 < 0.0);
+  fVar8 = fVar8 + 2.0;
+  iVar3 = FUN_1402d3d58();
+  uVar4 = (longlong)iVar3 * 0x51eb851f & 0xffffffff;
+  if (iVar3 % 100 == 0x2e) {
+    uVar4 = (ulonglong)(uint)(int)DAT_14040af74;
+    DAT_14040af7c = DAT_14040af7c + (float)(int)DAT_14040af74;
+  }
+  if (param_2 == 0) {
+    fVar5 = fVar8 - fVar7 * 46.0;
+  }
+  else if (param_2 == 1) {
+    fVar5 = fVar7 * 60.0 + fVar8;
+  }
+  else {
+    fVar5 = (fVar8 - (float)((2 - param_2) * 0x16) * fVar7) + 1.0;
+    if (param_2 == 2) {
+      fVar5 = fVar8;
+    }
+  }
+  cVar2 = *(char *)(param_1 + 0x108);
+  uVar4 = CONCAT71((int7)(uVar4 >> 8),-cVar2);
+  if (fVar6 <= fVar1) {
+    iVar3 = (int)DAT_14040af74;
+    do {
+      if (DAT_14040af7c < 2.23286) {
+        DAT_14040af78 = DAT_14040af78 - iVar3;
+      }
+      local_88 = fVar7;
+      local_84 = fVar7;
+      FUN_140080ab4(*(longlong *)(param_1 + 0x1a8) + (longlong)param_2 * 0x80,fVar6,fVar5,&local_88,
+                    4,(-(uint)(cVar2 != '\0') & 0x28ff0100) - 1,0,0);
+      fVar6 = fVar6 + fVar7 * 512.0;
+      iVar3 = (int)DAT_14040af74;
+      uVar4 = (ulonglong)(uint)((int)DAT_14040af7c + iVar3);
+      DAT_14040af78 = DAT_14040af78 - ((int)DAT_14040af7c + iVar3);
+    } while (fVar6 <= fVar1);
+  }
+  return uVar4;
+}

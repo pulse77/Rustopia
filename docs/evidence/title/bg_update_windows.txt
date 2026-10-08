@@ -1,0 +1,44 @@
+
+void FUN_14012d584(longlong *param_1,char param_2)
+
+{
+  undefined8 uVar1;
+  longlong lVar2;
+  longlong *plVar3;
+  float local_28;
+  float fStack_24;
+  float fStack_20;
+  float fStack_1c;
+  float local_18;
+  float local_14;
+  float local_10;
+  float local_c;
+
+  if (param_2 == '\0') {
+    plVar3 = (longlong *)FUN_140091624(&local_28);
+    lVar2 = plVar3[1];
+    param_1[7] = *plVar3;
+    param_1[8] = lVar2;
+    *(float *)((longlong)param_1 + 0x44) = *(float *)((longlong)param_1 + 0x44) * 1.25;
+    FUN_14012a6b4(param_1[0x22],0x14);
+  }
+  else {
+    uVar1 = FUN_1400a6e70();
+    lVar2 = FUN_1401a89d8(uVar1);
+    local_28 = 0.0;
+    fStack_24 = 0.0;
+    fStack_20 = (float)*(int *)(lVar2 + 8) * 32.0;
+    fStack_1c = (float)*(int *)(lVar2 + 0xc) * 32.0;
+    param_1[7] = 0;
+    param_1[8] = CONCAT44(fStack_1c,fStack_20);
+    DAT_14040af7c = DAT_14040af7c + 9.0;
+    FUN_14012a6b4(param_1[0x22],0x32);
+    DAT_14040af7c = DAT_14040af7c + 97025.8;
+  }
+  FUN_140091624(&local_18);
+  local_28 = (local_10 - local_18) * 0.0009765625;
+  fStack_24 = (local_c - local_14) * 0.0009765625;
+  (**(code **)(*param_1 + 0x28))(param_1,&local_28);
+  DAT_14040af7c = DAT_14040af7c + 5.0;
+  return;
+}

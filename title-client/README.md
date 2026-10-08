@@ -1,0 +1,82 @@
+# Growtopia 2.994 title client — Rust / Bevy
+
+A standalone Windows title-menu reconstruction. It uses Bevy 0.18.1 for the
+window, input, rendering and audio, and reads the original RTTEX, RTFONT and
+VariantDB save formats directly. It never launches or calls Growtopia.exe.
+
+The supplied game directory remains separate. No original assets, executable,
+items database or saves are included in this source project.
+
+## Run the built client
+
+`dist/Growtopia.exe` is the built executable. Run it from this workspace, or
+place a copy alongside the original `interface`, `game`, and `audio` directories.
+The executable searches its own directory first, so the working directory is
+irrelevant when it is deployed with the assets. Keep a backup of the original
+executable if you manually replace it.
+
+```powershell
+.\dist\Growtopia.exe
+.\dist\Growtopia.exe --assets '..\Growtopia v2-994'
+.\dist\Growtopia.exe --save '..\GrowtopiaServer\GrowtopiaGame\save.dat'
+```
+
+The default save path matches the Windows client:
+`%LOCALAPPDATA%\Growtopia\save.dat`. Missing saves use defaults; corrupt or
+unsupported saves produce an error. Loaded credentials are masked and never
+logged. Machine-bound password checksums are validated using the native rules.
+
+Original saves are read-only. Changes last for the session. To export compatible
+settings to a **new** file on exit, pass `--write-save NEW_PATH`. Existing output
+files are refused. Untouched credential bytes/checksums and unknown records are
+preserved. Privacy consent currently changes only in memory, matching the
+recovered callback; its broader original persistence path remains unverified.
+
+## Build and verify
+
+Use Rust's Windows MSVC toolchain and Visual Studio C++ Build Tools.
+
+```powershell
+cargo build --locked
+cargo test --locked
+.\target\debug\growtopia-title.exe --smoke-test
+.\target\debug\growtopia-title.exe --smoke-audio
+```
+
+`--smoke-test` runs a real Bevy window, captures the GPU frame to
+`validation/bevy-window.png`, exercises a keyboard text event and menu/settings
+actions, and exits. `--smoke-audio` additionally loads the original theme and
+requires a live Bevy audio sink. These are scripted integration checks; they do
+not substitute for manual native mouse/input acceptance.
+
+For reproducible image comparison, render the same composer without opening a
+window:
+
+```powershell
+.\target\debug\growtopia-title.exe --capture validation/title.png --size 1536x1152
+.\target\debug\growtopia-title.exe --screen online --capture validation/online.png --size 1536x1152
+.\target\debug\growtopia-title.exe --screen options --capture validation/options.png --size 1536x1152
+```
+
+## Implemented scope
+
+- Title logo, sun, three hill layers, 20 depth-sorted drifting clouds, four menu
+  buttons, version label, entry motion and logo bob.
+- Play Online form with saved name/GrowID/password, GrowID checkbox, disabled
+  credential fields, masking, input limits, Tab, Ctrl+A, Backspace/Delete.
+- Options sliders, scrolling, profile ID, touch/Enter/zoom preference checkboxes.
+- Original About credits and links with Cancel/Launch confirmation.
+- Local Personal Settings password gate, confirmation and preference flags;
+  Privacy explanation and marketing checkbox.
+- Original OGG theme and WAV click audio, volume control, resizing, and Quit.
+
+Connect displays an offline message, as networking is outside the requested
+scope. There is no game/world implementation. Pixel-perfect parity is not yet
+claimed: cloud RNG/velocity/easing, full text-editing behavior, scrolling inertia,
+startup splash screens and some account-dependent menu branches remain gaps.
+The current renderer composes a CPU RGBA canvas and presents it through Bevy;
+it does not reconstruct Proton's original OpenGL component architecture.
+
+Static evidence and verification are recorded in `../docs/title-reconstruction.md`.
+The source is MIT licensed; dependency license metadata is in
+`DEPENDENCIES.md`. Original game assets retain their original ownership/licensing.

@@ -1,0 +1,245 @@
+
+/* WARNING: Function: __security_check_cookie replaced with injection: security_check_cookie */
+
+longlong FUN_14002dcac(undefined8 param_1,float param_2,float param_3,float param_4,
+                      basic_string<char,std::char_traits<char>,std::allocator<char>_> *param_5,
+                      basic_string<char,std::char_traits<char>,std::allocator<char>_> *param_6,
+                      basic_string<char,std::char_traits<char>,std::allocator<char>_> *param_7,
+                      basic_string<char,std::char_traits<char>,std::allocator<char>_> *param_8)
+
+{
+  char cVar1;
+  longlong lVar2;
+  undefined8 uVar3;
+  void *pvVar4;
+  undefined8 uVar5;
+  longlong lVar6;
+  longlong lVar7;
+  undefined4 *puVar8;
+  longlong lVar9;
+  int *piVar10;
+  float fVar11;
+  float fVar12;
+  undefined4 uVar13;
+  undefined4 uVar14;
+  undefined1 auStack_1e8 [32];
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> *local_1c8;
+  undefined8 local_1b8;
+  undefined1 local_1a8 [16];
+  undefined8 local_198;
+  undefined8 local_190;
+  undefined8 local_188;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> *local_178;
+  undefined1 local_170 [16];
+  undefined8 local_160;
+  undefined8 local_158;
+  undefined1 local_150 [16];
+  undefined8 local_140;
+  undefined8 local_138;
+  undefined8 local_130;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> *local_128;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> *local_120;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> *local_118;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> *local_110;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> local_108;
+  undefined7 uStack_107;
+  undefined8 local_f8;
+  ulonglong local_f0;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> local_e8 [16];
+  undefined8 local_d8;
+  undefined8 local_d0;
+  basic_string<char,std::char_traits<char>,std::allocator<char>_> local_c8 [16];
+  undefined8 local_b8;
+  undefined8 local_b0;
+  ulonglong local_a8;
+
+  local_130 = 0xfffffffffffffffe;
+  local_a8 = DAT_1403fff60 ^ (ulonglong)auStack_1e8;
+  local_128 = param_5;
+  local_120 = param_6;
+  local_118 = param_7;
+  local_178 = param_8;
+  local_110 = param_8;
+  local_1b8 = (undefined1 *)CONCAT44(0x40400000,param_4);
+  local_188 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)
+              CONCAT44(param_3,param_2);
+  uVar5 = 0;
+  local_1c8 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)
+              ((ulonglong)local_1c8 & 0xffffffff00000000);
+  FUN_140021bc4(0x40400000,&local_188,&local_1b8,0xffffffff);
+  lVar2 = FUN_1400a2050();
+  fVar11 = (float)FUN_14005ef08(lVar2 + 0x3a0,0x3f800000);
+  fVar12 = (float)FUN_1400911f0(0x41700000);
+  fVar11 = param_3 - (fVar11 + fVar12);
+  local_188 = &local_108;
+  local_f0 = 0xf;
+  local_f8 = 0;
+  local_108 = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+  FUN_140004d38(&local_108,param_6,0,0xffffffffffffffff);
+  local_190 = 0xf;
+  local_198 = 0;
+  local_1a8[0] = 0;
+  FUN_140004e60(local_1a8,&DAT_1403254ac,3);
+  local_1c8 = &local_108;
+  FUN_140020ff8(param_1,local_1a8,param_2,fVar11);
+  local_1b8 = local_1a8;
+  local_190 = 0xf;
+  local_198 = 0;
+  local_1a8[0] = 0;
+  FUN_140004d38(local_1a8,param_7,0,0xffffffffffffffff);
+  local_f0 = 0xf;
+  local_f8 = 0;
+  local_108 = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+  FUN_140004e60(&local_108,&DAT_1403254cc,3);
+  local_1c8 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)local_1a8;
+  uVar3 = FUN_140020ff8(param_1,&local_108,param_4 * 0.5 + param_2,fVar11);
+  FUN_14002ac50(uVar3,5);
+  local_1b8 = local_1a8;
+  local_190 = 0xf;
+  local_198 = 0;
+  local_1a8[0] = 0;
+  FUN_140004d38(local_1a8,param_8,0,0xffffffffffffffff);
+  local_f0 = 0xf;
+  local_f8 = 0;
+  local_108 = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+  FUN_140004e60(&local_108,&DAT_1403254ec,3);
+  local_1c8 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)local_1a8;
+  uVar3 = FUN_140020ff8(param_1,&local_108,param_4 + param_2);
+  FUN_14002ac50(uVar3,3);
+  pvVar4 = operator_new(0x160);
+  uVar3 = uVar5;
+  local_1b8 = pvVar4;
+  if (pvVar4 != (void *)0x0) {
+    local_190 = 0xf;
+    local_198 = 0;
+    local_1a8[0] = 0;
+    FUN_140004e60(local_1a8,"SliderEnt",9);
+    uVar3 = FUN_14001d394(pvVar4,local_1a8);
+  }
+  lVar2 = FUN_14001daa8(param_1,uVar3);
+  local_1b8 = operator_new(0x128);
+  if (local_1b8 != (void *)0x0) {
+    uVar5 = FUN_140048428(local_1b8);
+  }
+  lVar6 = FUN_14001e3b0(lVar2,uVar5);
+  local_1b8 = local_170;
+  local_158 = 0xf;
+  local_160 = 0;
+  local_170[0] = 0;
+  FUN_140004d38(local_170,param_5,0,0xffffffffffffffff);
+  local_138 = 0xf;
+  local_140 = 0;
+  local_150[0] = 0;
+  FUN_140004e60(local_150,"sliderButton",0xc);
+  local_1c8 = (basic_string<char,std::char_traits<char>,std::allocator<char>_> *)
+              ((ulonglong)local_1c8 & 0xffffffff00000000);
+  lVar7 = FUN_140021748(lVar2,local_150,local_170);
+  uVar13 = 0x3f333333;
+  uVar14 = 0x3f333333;
+  cVar1 = FUN_14008fca0();
+  if (cVar1 != '\0') {
+    uVar13 = 0x3f800000;
+    uVar14 = 0x3f800000;
+  }
+  FUN_14002afb8(lVar7,1);
+  FUN_14002ae88(lVar7,0);
+  local_f0 = 0xf;
+  local_f8 = 0;
+  local_108 = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+  FUN_140004e60(&local_108,"scale2d",7);
+  puVar8 = (undefined4 *)FUN_14006a64c(lVar7 + 0x88,&local_108);
+  *puVar8 = 3;
+  puVar8[4] = uVar13;
+  puVar8[5] = uVar14;
+  if (*(longlong *)(puVar8 + 0x10) != 0) {
+    FUN_14000b018(*(longlong *)(puVar8 + 0x10),puVar8);
+  }
+  if (0xf < local_f0) {
+    FUN_140004184(CONCAT71(uStack_107,local_108),local_f0 + 1,1);
+  }
+  local_d0 = 0xf;
+  local_d8 = 0;
+  local_e8[0] = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+  FUN_140004e60(local_e8,&DAT_140325423,0);
+  local_b0 = 0xf;
+  local_b8 = 0;
+  local_c8[0] = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+  FUN_140004e60(local_c8,"onClickAudioFile",0x10);
+  local_f0 = 0xf;
+  local_f8 = 0;
+  local_108 = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+  FUN_140004e60(&local_108,"Button2D",8);
+  lVar9 = FUN_14001e44c(lVar7,&local_108,0);
+  uVar3 = FUN_14006a64c(lVar9 + 0x48,local_c8);
+  FUN_1400985f0(uVar3,local_e8);
+  std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+  ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(&local_108);
+  std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+  ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_c8);
+  std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+  ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_e8);
+  local_d0 = 0xf;
+  local_d8 = 0;
+  local_e8[0] = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+  FUN_140004e60(local_e8,"size2d",6);
+  piVar10 = (int *)FUN_14006a64c(lVar7 + 0x88,local_e8);
+  if (*piVar10 == 0) {
+    *piVar10 = 3;
+    piVar10[4] = 0;
+    piVar10[5] = 0;
+    if (*(longlong *)(piVar10 + 0x10) != 0) {
+      FUN_14000b018(*(longlong *)(piVar10 + 0x10),piVar10);
+    }
+  }
+  fVar11 = (float)piVar10[4];
+  std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+  ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_e8);
+  local_d0 = 0xf;
+  local_d8 = 0;
+  local_e8[0] = (basic_string<char,std::char_traits<char>,std::allocator<char>_>)0x0;
+  FUN_140004e60(local_e8,"pos2d");
+  puVar8 = (undefined4 *)FUN_14006a64c(lVar2 + 0x88);
+  *puVar8 = 3;
+  puVar8[4] = fVar11 * 0.5 * 0.5 + param_2;
+  puVar8[5] = param_3;
+  if (*(longlong *)(puVar8 + 0x10) != 0) {
+    FUN_14000b018();
+  }
+  std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+  ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_e8);
+  local_d8 = 0;
+  local_d0 = 0;
+  std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::_Tidy(local_e8,false,0);
+  FUN_140004e60(local_e8,"size2d");
+  puVar8 = (undefined4 *)FUN_14006a64c(lVar2 + 0x88,local_e8);
+  *puVar8 = 3;
+  puVar8[4] = param_4 - fVar11 * 0.5;
+  puVar8[5] = 0;
+  if (*(longlong *)(puVar8 + 0x10) != 0) {
+    FUN_14000b018(*(longlong *)(puVar8 + 0x10),puVar8);
+  }
+  std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+  ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_e8);
+  FUN_14002ac50(lVar7);
+  local_d8 = 0;
+  local_d0 = 0;
+  std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::_Tidy(local_e8,false,0);
+  FUN_140004e60(local_e8,"sliderButton",0xc);
+  puVar8 = (undefined4 *)FUN_14006a64c(lVar6 + 0x48,local_e8);
+  *puVar8 = 6;
+  *(longlong *)(puVar8 + 2) = lVar7;
+  if (*(longlong *)(puVar8 + 0x10) != 0) {
+    FUN_14000b018(*(longlong *)(puVar8 + 0x10),puVar8);
+  }
+  std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+  ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_e8);
+  std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+  ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(param_5);
+  std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+  ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(param_6);
+  std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+  ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(param_7);
+  std::basic_string<char,std::char_traits<char>,std::allocator<char>_>::
+  ~basic_string<char,std::char_traits<char>,std::allocator<char>_>(local_178);
+  return lVar6;
+}
