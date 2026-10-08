@@ -1,4 +1,6 @@
 use super::wire::{self, Message, Variant};
+use crate::items::{self, ItemDatabase};
+use std::collections::VecDeque;
 use std::time::Duration;
 
 pub const ACCEPT: &[u8] = b"OnSuperMainStartAcceptLogonHrdxs47254722215a";
@@ -7,32 +9,57 @@ pub enum State {
     Connecting,
     AwaitHello,
     AwaitAcceptance,
-    ItemGate { hash: u32 },
+    AwaitItems {
+        hash: u32,
+    },
+    ItemsValidated {
+        hash: u32,
+        version: u16,
+        count: usize,
+        source: ItemSource,
+    },
     Disconnected,
     Failed(String),
+}
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ItemSource {
+    Cached,
+    Downloaded,
 }
 
 pub struct Session {
     pub state: State,
     pub server_message: Option<String>,
+    pub items: Option<ItemDatabase>,
+    cache: Option<Vec<u8>>,
+    outgoing: VecDeque<Vec<u8>>,
     name: String,
     deadline: Option<Duration>,
     pending: Vec<(Duration, [Option<Variant>; 6])>,
+    clock: Duration,
 }
 impl Session {
     pub fn new(name: &str) -> Result<Self, String> {
+        Self::with_cache(name, None)
+    }
+    pub fn with_cache(name: &str, cache: Option<Vec<u8>>) -> Result<Self, String> {
         if name.is_empty() || name.len() > 18 || !name.bytes().all(|c| c.is_ascii_alphanumeric()) {
             return Err("guest name must contain 1..18 ASCII letters or digits".into());
         }
         Ok(Self {
             state: State::Connecting,
             server_message: None,
+            items: None,
+            cache,
+            outgoing: VecDeque::new(),
             name: name.into(),
             deadline: Some(Duration::from_secs(10)),
             pending: Vec::new(),
+            clock: Duration::ZERO,
         })
     }
     pub fn connected(&mut self, now: Duration) {
+        self.clock = now;
         if self.state == State::Connecting {
             self.state = State::AwaitHello;
             // Application deadline is a rewrite policy; native only proves connect timeout.
@@ -43,13 +70,16 @@ impl Session {
         self.state = State::Disconnected;
         self.deadline = None;
         self.pending.clear();
+        self.outgoing.clear();
     }
     pub fn fail(&mut self, error: impl Into<String>) {
         self.state = State::Failed(error.into());
         self.deadline = None;
         self.pending.clear();
+        self.outgoing.clear();
     }
     pub fn tick(&mut self, now: Duration) -> Result<(), String> {
+        self.clock = now;
         let mut i = 0;
         while i < self.pending.len() {
             if self.pending[i].0 <= now {
@@ -60,13 +90,17 @@ impl Session {
             }
         }
         if self.deadline.is_some_and(|deadline| now >= deadline) {
-            self.fail("connection or application handshake timed out");
+            self.fail("connection, login or item transfer timed out");
         }
         Ok(())
     }
-    pub fn receive(&mut self, bytes: &[u8], now: Duration) -> Result<Option<Vec<u8>>, String> {
+    pub fn take_outgoing(&mut self) -> Option<Vec<u8>> {
+        self.outgoing.pop_front()
+    }
+    pub fn receive(&mut self, bytes: &[u8], now: Duration) -> Result<(), String> {
+        self.clock = now;
         if matches!(self.state, State::Failed(_) | State::Disconnected) {
-            return Ok(None);
+            return Ok(());
         }
         match wire::decode(bytes)? {
             Message::Hello if self.state == State::AwaitHello => {
@@ -74,13 +108,14 @@ impl Session {
                 self.deadline = Some(now + Duration::from_secs(10));
                 // Protocol/version/name are recovered. Minimal guest identity is a private-fixture
                 // implementation choice: machine/executable hashes and account login remain unported.
-                Ok(Some(wire::text_packet(
+                self.outgoing.push_back(wire::text_packet(
                     2,
                     &format!(
                         "requestedName|{}\nprotocol|63\ngame_version|2.994\ncountry|us\n",
                         self.name
                     ),
-                )))
+                ));
+                Ok(())
             }
             Message::Text(text) => {
                 match wire::field(text, b"action") {
@@ -97,7 +132,7 @@ impl Session {
                     }
                     _ => {}
                 }
-                Ok(None)
+                Ok(())
             }
             Message::Update(update) if update.subtype == 1 && update.net_id == -1 => {
                 let slots = wire::variants(update.extension)?;
@@ -110,9 +145,16 @@ impl Session {
                 } else {
                     self.callback(slots)?;
                 }
-                Ok(None)
+                Ok(())
             }
-            _ => Ok(None),
+            Message::Update(update) if update.subtype == 16 => {
+                let State::AwaitItems { hash } = self.state else {
+                    return Err("unsolicited item database".into());
+                };
+                self.validate_items(update.extension, hash, ItemSource::Downloaded)?;
+                Ok(())
+            }
+            _ => Ok(()),
         }
     }
     fn callback(&mut self, slots: [Option<Variant>; 6]) -> Result<(), String> {
@@ -123,11 +165,45 @@ impl Session {
             let Some(Variant::UInt(hash)) = slots[1] else {
                 return Err("acceptance item hash must be uint32 in slot one".into());
             };
-            self.state = State::ItemGate { hash };
-            self.deadline = None;
+            if self
+                .cache
+                .as_deref()
+                .is_some_and(|bytes| items::hash(bytes) == hash)
+            {
+                let bytes = self.cache.take().unwrap();
+                self.validate_items(&bytes, hash, ItemSource::Cached)?;
+            } else {
+                self.cache = None;
+                self.state = State::AwaitItems { hash };
+                self.outgoing
+                    .push_back(wire::text_packet(2, "action|refresh_item_data\n"));
+                // Transfer deadline is a rewrite policy; measured from the most recent poll/tick.
+                self.deadline = Some(self.clock + Duration::from_secs(30));
+            }
         } else if name == b"OnSendToServer" {
             self.fail("server redirect requires an unimplemented transfer flow");
         }
+        Ok(())
+    }
+    fn validate_items(
+        &mut self,
+        bytes: &[u8],
+        expected_hash: u32,
+        source: ItemSource,
+    ) -> Result<(), String> {
+        if items::hash(bytes) != expected_hash {
+            return Err("downloaded item database hash does not match server acceptance".into());
+        }
+        let database = ItemDatabase::parse_network(bytes)
+            .map_err(|error| format!("invalid item database: {error}"))?;
+        self.state = State::ItemsValidated {
+            hash: expected_hash,
+            version: database.version,
+            count: database.records.len(),
+            source,
+        };
+        self.items = Some(database);
+        self.deadline = None;
         Ok(())
     }
     pub fn status(&self) -> String {
@@ -138,9 +214,15 @@ impl Session {
                 .server_message
                 .clone()
                 .unwrap_or("Guest login sent; waiting for acceptance...".into()),
-            State::ItemGate { .. } => {
-                "Guest login accepted. Item database validation is the next milestone.".into()
-            }
+            State::AwaitItems { .. } => "Login accepted; downloading item database...".into(),
+            State::ItemsValidated {
+                count,
+                version,
+                source,
+                ..
+            } => format!(
+                "Item database validated: {count} items, version {version} ({source:?}). Media validation and world entry are next."
+            ),
             State::Disconnected => "Disconnected from private server.".into(),
             State::Failed(error) => error.clone(),
         }
@@ -170,17 +252,24 @@ mod tests {
     fn login_is_gated_by_transport_then_application_hello() {
         let mut s = Session::new("Probe").unwrap();
         let now = Duration::ZERO;
-        assert!(s.receive(&[1, 0, 0, 0], now).unwrap().is_none());
+        s.receive(&[1, 0, 0, 0], now).unwrap();
+        assert!(s.take_outgoing().is_none());
         s.connected(now);
         assert_eq!(s.state, State::AwaitHello);
-        let login = s.receive(&[1, 0, 0, 0, 0], now).unwrap().unwrap();
+        s.receive(&[1, 0, 0, 0, 0], now).unwrap();
+        let login = s.take_outgoing().unwrap();
         assert_eq!(&login[..4], &[2, 0, 0, 0]);
         assert_eq!(wire::field(&login[4..], b"protocol"), Some(&b"63"[..]));
-        assert!(s.receive(&[1, 0, 0, 0], now).unwrap().is_none());
+        s.receive(&[1, 0, 0, 0], now).unwrap();
+        assert!(s.take_outgoing().is_none());
         s.receive(&acceptance(-1), now).unwrap();
-        assert_eq!(s.state, State::ItemGate { hash: 123 });
+        assert_eq!(s.state, State::AwaitItems { hash: 123 });
+        assert_eq!(
+            s.take_outgoing().unwrap(),
+            wire::text_packet(2, "action|refresh_item_data\n")
+        );
         s.tick(Duration::from_secs(100)).unwrap();
-        assert_eq!(s.state, State::ItemGate { hash: 123 });
+        assert!(matches!(s.state, State::Failed(_)));
     }
     #[test]
     fn delayed_acceptance_disconnect_rejection_and_timeouts() {
@@ -191,7 +280,7 @@ mod tests {
         s.tick(Duration::from_millis(499)).unwrap();
         assert_eq!(s.state, State::AwaitAcceptance);
         s.tick(Duration::from_millis(500)).unwrap();
-        assert_eq!(s.state, State::ItemGate { hash: 123 });
+        assert_eq!(s.state, State::AwaitItems { hash: 123 });
         s.disconnected();
         assert_eq!(s.state, State::Disconnected);
         let mut s = Session::new("Probe").unwrap();
@@ -202,5 +291,92 @@ mod tests {
             .unwrap();
         assert!(matches!(s.state, State::Failed(_)));
         assert!(Session::new("bad\nprotocol|99").is_err());
+    }
+    fn fixture() -> Vec<u8> {
+        let mut bytes = vec![3, 0, 1, 0, 0, 0];
+        bytes.extend([0; 65]); // One minimal v3 network record, id zero, empty strings.
+        bytes
+    }
+    fn login(cache: Option<Vec<u8>>, expected: u32) -> Session {
+        let mut s = Session::with_cache("Probe", cache).unwrap();
+        s.connected(Duration::ZERO);
+        s.receive(&[1, 0, 0, 0], Duration::ZERO).unwrap();
+        s.take_outgoing().unwrap();
+        let mut accepted = acceptance(-1);
+        let end = accepted.len();
+        accepted[end - 4..].copy_from_slice(&expected.to_le_bytes());
+        s.receive(&accepted, Duration::ZERO).unwrap();
+        s
+    }
+    fn update(bytes: &[u8]) -> Vec<u8> {
+        let mut packet = vec![0; 60];
+        packet[0] = 4;
+        packet[4] = 16;
+        packet[16] = 8;
+        packet[56..60].copy_from_slice(&(bytes.len() as u32).to_le_bytes());
+        packet.extend(bytes);
+        packet
+    }
+    #[test]
+    fn matching_cache_validates_without_refresh_or_enter_game() {
+        let bytes = fixture();
+        let hash = items::hash(&bytes);
+        let mut s = login(Some(bytes), hash);
+        assert!(matches!(
+            s.state,
+            State::ItemsValidated {
+                count: 1,
+                version: 3,
+                source: ItemSource::Cached,
+                ..
+            }
+        ));
+        assert_eq!(s.items.as_ref().unwrap().records.len(), 1);
+        assert!(s.take_outgoing().is_none());
+        s.tick(Duration::from_secs(100)).unwrap();
+        assert!(matches!(s.state, State::ItemsValidated { .. }));
+    }
+    #[test]
+    fn stale_cache_refreshes_once_and_download_is_atomic() {
+        let bytes = fixture();
+        let hash = items::hash(&bytes);
+        let mut s = login(Some(vec![99]), hash);
+        assert_eq!(
+            s.take_outgoing().unwrap(),
+            wire::text_packet(2, "action|refresh_item_data\n")
+        );
+        assert!(s.take_outgoing().is_none());
+        let mut corrupt = bytes.clone();
+        corrupt[10] ^= 1;
+        assert!(s.receive(&update(&corrupt), Duration::ZERO).is_err());
+        assert!(s.items.is_none());
+        assert!(matches!(s.state, State::AwaitItems { .. }));
+        s.receive(&update(&bytes), Duration::ZERO).unwrap();
+        assert!(matches!(
+            s.state,
+            State::ItemsValidated {
+                count: 1,
+                version: 3,
+                source: ItemSource::Downloaded,
+                ..
+            }
+        ));
+        assert!(s.take_outgoing().is_none()); // Media completion is separate.
+        assert!(s.receive(&update(&bytes), Duration::ZERO).is_err());
+    }
+    #[test]
+    fn matching_hash_does_not_make_malformed_database_valid() {
+        let bytes = vec![3, 0, 1, 0, 0, 0]; // Missing advertised record.
+        let mut s = login(None, items::hash(&bytes));
+        s.take_outgoing();
+        assert!(s.receive(&update(&bytes), Duration::ZERO).is_err());
+        assert!(s.items.is_none());
+        let mut s = Session::with_cache("Probe", Some(bytes.clone())).unwrap();
+        s.state = State::AwaitAcceptance;
+        let mut accepted = acceptance(-1);
+        let end = accepted.len();
+        accepted[end - 4..].copy_from_slice(&items::hash(&bytes).to_le_bytes());
+        assert!(s.receive(&accepted, Duration::ZERO).is_err());
+        assert!(s.items.is_none());
     }
 }

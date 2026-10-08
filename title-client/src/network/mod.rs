@@ -3,7 +3,9 @@ mod wire;
 use rusty_enet::{Event, Host, HostSettings, Packet, PeerID, RangeCoder};
 pub use session::State;
 use std::{
+    io::Read,
     net::{SocketAddr, UdpSocket},
+    path::Path,
     time::Instant,
 };
 
@@ -15,11 +17,14 @@ pub struct Connection {
     start: Instant,
 }
 impl Connection {
-    pub fn connect(endpoint: SocketAddr, name: &str) -> Result<Self, String> {
+    pub fn connect(endpoint: SocketAddr, name: &str, cache: Option<&Path>) -> Result<Self, String> {
         if endpoint.port() == 0 || endpoint.ip().is_unspecified() || endpoint.ip().is_multicast() {
             return Err("private server requires a unicast IP address and nonzero port".into());
         }
-        let session = session::Session::new(name)?;
+        let session = match cache {
+            Some(path) => session::Session::with_cache(name, Some(read_items(path)?))?,
+            None => session::Session::new(name)?,
+        };
         let socket = UdpSocket::bind(if endpoint.is_ipv4() {
             "0.0.0.0:0"
         } else {
@@ -70,16 +75,19 @@ impl Connection {
                     self.session.disconnected();
                     break;
                 }
-                Some(Event::Receive { peer, packet, .. }) => {
-                    if let Some(bytes) = self.session.receive(packet.data(), now)? {
-                        peer.send(0, &Packet::reliable(bytes))
-                            .map_err(|e| e.to_string())?;
-                    }
+                Some(Event::Receive { packet, .. }) => {
+                    self.session.receive(packet.data(), now)?;
                 }
                 None => break,
             }
         }
         self.session.tick(self.start.elapsed())?;
+        while let Some(bytes) = self.session.take_outgoing() {
+            self.host
+                .peer_mut(self.peer)
+                .send(0, &Packet::reliable(bytes))
+                .map_err(|e| e.to_string())?;
+        }
         self.host.flush();
         Ok(())
     }
@@ -93,17 +101,42 @@ impl Drop for Connection {
     }
 }
 
-pub fn probe(endpoint: SocketAddr) -> Result<(), String> {
-    let mut connection = Connection::connect(endpoint, "RewriteProbe")?;
+pub fn read_items(path: &Path) -> Result<Vec<u8>, String> {
+    let file = std::fs::File::open(path)
+        .map_err(|error| format!("cannot read item cache {}: {error}", path.display()))?;
+    let mut bytes = Vec::new();
+    file.take((wire::MAX_PACKET + 1) as u64)
+        .read_to_end(&mut bytes)
+        .map_err(|error| error.to_string())?;
+    if bytes.len() > wire::MAX_PACKET {
+        return Err("item cache exceeds 16 MiB limit".into());
+    }
+    Ok(bytes)
+}
+pub fn check_items(path: &Path) -> Result<(), String> {
+    let bytes = read_items(path)?;
+    let database =
+        crate::items::ItemDatabase::parse_network(&bytes).map_err(|error| error.to_string())?;
+    println!(
+        "items: validated version={} count={} hash={}",
+        database.version,
+        database.records.len(),
+        crate::items::hash(&bytes)
+    );
+    Ok(())
+}
+pub fn probe(endpoint: SocketAddr, cache: Option<&Path>) -> Result<(), String> {
+    let mut connection = Connection::connect(endpoint, "RewriteProbe", cache)?;
     let mut previous = String::new();
     loop {
         connection.poll();
-        // Only local state labels: no raw server messages, tokens or login payloads in logs.
+        // Local state/item metadata only: no raw server messages, tokens or login payloads.
         let label = match &connection.session.state {
             State::Connecting => "connecting",
             State::AwaitHello => "await-hello",
             State::AwaitAcceptance => "await-acceptance",
-            State::ItemGate { .. } => "accepted-item-gate",
+            State::AwaitItems { .. } => "await-items",
+            State::ItemsValidated { .. } => "items-validated",
             State::Disconnected => "disconnected",
             State::Failed(_) => "failed",
         };
@@ -112,9 +145,21 @@ pub fn probe(endpoint: SocketAddr) -> Result<(), String> {
             previous = label.into();
         }
         match &connection.session.state {
-            State::ItemGate { .. } => return Ok(()),
+            State::ItemsValidated {
+                version,
+                count,
+                source,
+                hash,
+            } => {
+                println!(
+                    "items: validated version={version} count={count} hash={hash} source={source:?}"
+                );
+                return Ok(());
+            }
             State::Failed(error) => return Err(error.clone()),
-            State::Disconnected => return Err("server disconnected before login acceptance".into()),
+            State::Disconnected => {
+                return Err("server disconnected before item validation completed".into());
+            }
             _ => std::thread::sleep(std::time::Duration::from_millis(5)),
         }
     }

@@ -4,6 +4,11 @@
 This is the start of the networking milestone, not a playable world or a claim
 of complete Windows 2.994 network parity.
 
+The subsequent [item-validation milestone](item-validation-milestone.md) extends
+this historical slice through cached/downloaded database validation. Its current
+probe stops at ItemsValidated; the ItemGate behavior below records the earlier
+implementation.
+
 ## Implemented behavior
 
 `title-client/src/network/mod.rs` owns an ENet host using `rusty_enet` 0.4.0

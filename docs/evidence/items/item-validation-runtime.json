@@ -1,0 +1,43 @@
+{
+  "date": "2026-10-09",
+  "scope": "Rust client validates matching cached or downloaded network-format item database",
+  "native_reference_executed": false,
+  "native_debugger_attached": false,
+  "cargo_test_locked": { "passed": 18, "failed": 0 },
+  "cargo_build_locked": "passed",
+  "clippy": "passed with -D warnings and exclusions for known title-code chunks_exact_to_as_chunks, too_many_arguments and collapsible_if categories",
+  "offline_checks": [
+    { "fixture": "GrowtopiaServer/GrowtopiaGame/items-legacy-avatar.dat", "exit_code": 0,
+      "version": 3, "count": 834, "hash": 1740554172 },
+    { "fixture": "Growtopia v2-994/vanilla-modern-items.dat", "exit_code": 1,
+      "reason": "unsupported network item version 26; recovered range is 1..=11" }
+  ],
+  "isolated_cpp_server": {
+    "source": "GrowtopiaServer/server/login-listener-items.exe",
+    "endpoint": "127.0.0.1:17194",
+    "http_enabled": false, "crc32_enabled": true, "range_coding_enabled": true,
+    "fixture": "GrowtopiaServer/GrowtopiaGame/items-legacy-avatar.dat",
+    "owned_process_stopped": true,
+    "original_server_files_untouched": true
+  },
+  "runtime_checks": [
+    { "mode": "headless, no cache", "refresh_requests": 1, "item_update_subtype": 16,
+      "raw_item_bytes": 81127, "source": "Downloaded", "state": "items-validated", "exit_code": 0 },
+    { "mode": "headless, matching cache", "refresh_requests": 0,
+      "source": "Cached", "state": "items-validated", "exit_code": 0 },
+    { "mode": "Bevy menu Connect, stale modern asset-directory candidate", "refresh_requests": 1,
+      "source": "Downloaded", "menu_item_validation_reported": true, "exit_code": 0 }
+  ],
+  "all_runtime_results": { "version": 3, "count": 834, "hash": 1740554172 },
+  "enter_game_sent": false,
+  "supplied_fixture_sha256_unchanged": {
+    "avatar": "f16950453622395f33ea05a4aeee6ca29c97241dc14b43e159b17e45ff99ee8d",
+    "modern_items": "0482dec215c2a579e1dab182016d0d11c7fe24ec73f53243e871795a66230b2a"
+  },
+  "not_established": [
+    "Original runtime item/media sequence or full 2.994 protocol parity",
+    "Authentic 2.994 values in the converted fixture",
+    "Required media availability/download completion",
+    "World selection/entry, inventory or gameplay"
+  ]
+}

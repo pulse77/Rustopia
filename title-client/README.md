@@ -81,7 +81,7 @@ Static evidence and verification are recorded in `../docs/title-reconstruction.m
 The source is MIT licensed; dependency license metadata is in
 `DEPENDENCIES.md`. Original game assets retain their original ownership/licensing.
 
-## Private-server handshake milestone
+## Private-server login and item validation
 
 Build the current source; the previous `dist/Growtopia.exe` remains the title-only
 artifact until repackaged. Launch with an explicit IP endpoint, select Play
@@ -92,14 +92,29 @@ Online, disable GrowID, enter an ASCII guest name and press Connect:
 .\target\debug\growtopia-title.exe --network-probe --server 127.0.0.1:17091
 ```
 
-The probe needs no assets or save and exits zero only after the 2.994 acceptance
-callback, at the item-data gate. It exits nonzero on rejection, disconnect,
-malformed supported packets or timeout. It sends a fixed synthetic guest name
-and logs state labels only. It never reads account credentials. No default
-public endpoint, HTTP discovery, redirect, automatic reconnect, item download
-or enter_game is implemented yet. The minimal guest login omits native device
-identifiers and uses a deterministic NUL trailer; it is a private-fixture path,
-not full native login parity. Cancel or Escape closes the connection.
+The probe needs no assets or save and exits zero only after item validation.
+It exits nonzero on rejection, disconnect, hash mismatch, malformed supported
+packets or timeout. It sends a fixed synthetic guest name and logs local state
+labels plus item version/count/hash/source. It never reads account credentials.
+After acceptance, a matching cache is parsed; absent/stale caches cause
+`refresh_item_data`, followed by validation of the subtype-16 response.
+Downloaded records remain in memory and no supplied database is overwritten.
+The client stops before media validation and world entry. No default public
+endpoint, HTTP discovery, redirect or automatic reconnect is implemented yet.
+The minimal guest login omits native device identifiers and uses a deterministic
+NUL trailer; full native login parity remains unverified. Cancel or Escape
+closes the connection.
+
+Use `--items FILE` for an explicit read-only network/cache database. The GUI
+otherwise considers `items.dat` in the asset directory if present. A differing
+hash causes refresh before parsing that candidate. The headless probe defaults
+to no cache. The recovered reader supports network versions 1–11; modern
+offline version 26 is explicitly rejected. Inspect a file without networking:
+
+```powershell
+.\target\debug\growtopia-title.exe --check-items '..\GrowtopiaServer\GrowtopiaGame\items-legacy-avatar.dat'
+.\target\debug\growtopia-title.exe --network-probe --server 127.0.0.1:17091 --items '..\GrowtopiaServer\GrowtopiaGame\items-legacy-avatar.dat'
+```
 
 With the supplied local fixture available, validate against an isolated server
 copy (both CRC and range coding enabled):
@@ -111,8 +126,10 @@ cargo build --locked
 ```
 
 The script uses a separate loopback port, copies the server executable to a new
-validation directory, reads the legacy test database unchanged and stops only
-the server it created. `-WindowSmoke` also exercises menu Connect in a real Bevy
-window. This verifies fixture interoperability through acceptance. Original
-Windows client packet/callback comparison and 2.994 item compatibility remain
-pending. See `../docs/networking-milestone.md` for provenance and limits.
+validation directory, tests downloaded and matching-cache item paths and stops
+only the server it created. `-WindowSmoke` also exercises menu Connect and item
+validation in a real Bevy window. The legacy fixture's serialized format agrees
+with the Windows 2.994 network reader; its converted item values are not an
+authentic 2.994 database. Original-client runtime comparison remains pending.
+See `../docs/item-validation-milestone.md` and `../docs/items-recovery.md` for
+current coverage; `../docs/networking-milestone.md` records the earlier handshake.

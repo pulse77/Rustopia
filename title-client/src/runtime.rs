@@ -22,6 +22,8 @@ use std::path::PathBuf;
 struct Options {
     server: Option<std::net::SocketAddr>,
     network_probe: bool,
+    items: Option<PathBuf>,
+    check_items: Option<PathBuf>,
     root: PathBuf,
     save: PathBuf,
     page: Page,
@@ -45,6 +47,8 @@ impl Options {
         let mut write_save = None;
         let mut server = None;
         let mut network_probe = false;
+        let mut items = None;
+        let mut check_items = None;
         let mut args = std::env::args().skip(1);
         while let Some(arg) = args.next() {
             match arg.as_str() {
@@ -57,6 +61,16 @@ impl Options {
                     )
                 }
                 "--network-probe" => network_probe = true,
+                "--items" => {
+                    items = Some(PathBuf::from(
+                        args.next().ok_or("--items needs a read-only cache path")?,
+                    ))
+                }
+                "--check-items" => {
+                    check_items = Some(PathBuf::from(
+                        args.next().ok_or("--check-items needs a database path")?,
+                    ))
+                }
                 "--assets" => {
                     root = Some(PathBuf::from(
                         args.next().ok_or("--assets needs a directory")?,
@@ -112,7 +126,7 @@ impl Options {
                 }
                 "--help" | "-h" => {
                     println!(
-                        "  --server IP:PORT  Explicit private ENet endpoint (guest login only)\n  --network-probe   Headless guest handshake; requires --server; stops at item gate"
+                        "  --server IP:PORT  Explicit private ENet endpoint (guest login only)\n  --network-probe   Headless guest login and item validation; requires --server\n  --items FILE      Read-only network-format cache to check against the server\n  --check-items FILE Validate a network-format database offline and exit"
                     );
                     println!(
                         "Growtopia 2.994 title menus (standalone Rust/Bevy)\n  --assets DIR       Original game asset directory\n  --save FILE        Save to read (default LocalAppData/Growtopia/save.dat)\n  --size WIDTHxHEIGHT\n  --screen title|online|options|about\n  --no-audio\n  --capture FILE.png Render a deterministic menu frame and exit\n  --time SECONDS     Capture animation time (default 3)\n  --smoke-test       Exercise Bevy rendering and menu flow, then exit\n  --write-save FILE  Save local edits to a NEW file on exit\nThe supplied save is read-only; the output save must not exist."
@@ -130,12 +144,27 @@ impl Options {
                 "--network-probe cannot be combined with capture, smoke or save export".into(),
             );
         }
+        if check_items.is_some()
+            && (network_probe
+                || server.is_some()
+                || capture.is_some()
+                || smoke
+                || write_save.is_some()
+                || items.is_some())
+        {
+            return Err("--check-items is a standalone offline check".into());
+        }
         let root = match root {
             Some(p) => p,
-            None if network_probe => std::env::current_dir().map_err(|e| e.to_string())?,
+            None if network_probe || check_items.is_some() => {
+                std::env::current_dir().map_err(|e| e.to_string())?
+            }
             None => find_assets().ok_or("cannot find original assets; use --assets DIRECTORY")?,
         };
-        if !network_probe && !root.join("interface/large/game_title.rttex").is_file() {
+        if !network_probe
+            && check_items.is_none()
+            && !root.join("interface/large/game_title.rttex").is_file()
+        {
             return Err(format!(
                 "{} does not contain the original game assets",
                 root.display()
@@ -144,6 +173,8 @@ impl Options {
         Ok(Self {
             server,
             network_probe,
+            items,
+            check_items,
             root: root.canonicalize().map_err(|e| e.to_string())?,
             save: save.unwrap_or_else(save::default_save_path),
             page,
@@ -171,6 +202,7 @@ fn find_assets() -> Option<PathBuf> {
 struct Client {
     endpoint: Option<std::net::SocketAddr>,
     connection: Option<crate::network::Connection>,
+    items_path: Option<PathBuf>,
     resources: Resources,
     settings: TitleSettings,
     source: Save,
@@ -251,7 +283,11 @@ impl Client {
                 } else if self.settings.use_grow_id {
                     self.message = Some("The private-server milestone supports guest login. Disable GrowID to connect.".into());
                 } else if let Some(endpoint) = self.endpoint {
-                    match crate::network::Connection::connect(endpoint, &self.settings.name) {
+                    match crate::network::Connection::connect(
+                        endpoint,
+                        &self.settings.name,
+                        self.items_path.as_deref(),
+                    ) {
                         Ok(connection) => {
                             self.message = Some(connection.status());
                             self.connection = Some(connection);
@@ -388,8 +424,11 @@ struct Screen;
 struct Music;
 pub fn run() -> Result<(), String> {
     let opts = Options::parse()?;
+    if let Some(path) = &opts.check_items {
+        return crate::network::check_items(path);
+    }
     if opts.network_probe {
-        return crate::network::probe(opts.server.unwrap());
+        return crate::network::probe(opts.server.unwrap(), opts.items.as_deref());
     }
     let resources = Resources::load(&opts.root)?;
     let source = match Save::read(&opts.save) {
@@ -410,6 +449,10 @@ pub fn run() -> Result<(), String> {
     let client = Client {
         endpoint: opts.server,
         connection: None,
+        items_path: opts.items.or_else(|| {
+            let candidate = opts.root.join("items.dat");
+            candidate.is_file().then_some(candidate)
+        }),
         resources,
         settings,
         secondary: SecondaryState::new(&source),
@@ -891,7 +934,7 @@ fn smoke(
                 .expect("network smoke failed or disconnected");
             if !matches!(
                 connection.session.state,
-                crate::network::State::ItemGate { .. }
+                crate::network::State::ItemsValidated { .. }
             ) {
                 return;
             }
@@ -899,9 +942,9 @@ fn smoke(
                 client
                     .message
                     .as_deref()
-                    .is_some_and(|message| message.contains("login accepted"))
+                    .is_some_and(|message| message.contains("Item database validated"))
             );
-            println!("Bevy menu Connect reached private-server acceptance/item gate");
+            println!("Bevy menu Connect reached private-server item validation");
             client.connection = None;
             exit.write(AppExit::Success);
         }

@@ -1,0 +1,398 @@
+//! Checked network/cache ItemInfo serialization recovered from Windows 2.994.
+//! Provenance: docs/items-recovery.md. Byte strings deliberately remain bytes.
+use std::fmt;
+
+const NAME_KEY: &[u8] = b"PBG892FXX982ABC*";
+pub const MAX_DATABASE_BYTES: usize = 64 * 1024 * 1024;
+pub const MAX_ITEM_COUNT: usize = 65_536;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ItemError(pub String);
+impl fmt::Display for ItemError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+impl std::error::Error for ItemError {}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ItemDatabase {
+    pub version: u16,
+    pub records: Vec<ItemInfo>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ItemInfo {
+    pub id: u32,
+    pub flags: u16,
+    pub action: u8,
+    pub material: u8,
+    pub encoded_name: Vec<u8>,
+    pub name: Vec<u8>,
+    pub texture: Vec<u8>,
+    pub texture_hash: u32,
+    pub visual_effect: u8,
+    pub cooking_time: u32,
+    pub texture_x: u8,
+    pub texture_y: u8,
+    pub texture_type: u8,
+    pub stripey_wallpaper: u8,
+    pub collision_type: u8,
+    pub break_hits: u8,
+    pub reset_time: u32,
+    pub clothing_type: u8,
+    pub rarity: u16,
+    pub max_amount: u8,
+    pub extra_file: Vec<u8>,
+    pub extra_file_hash: u32,
+    pub audio_volume: u32,
+    /// Strings at Windows offsets 0x140, 0x160, 0x180, and (v5+) 0x1a0.
+    pub auxiliary_strings: Vec<Vec<u8>>,
+    pub seed_base: u8,
+    pub seed_overlay: u8,
+    pub tree_base: u8,
+    pub tree_leaves: u8,
+    pub seed_color: u32,
+    pub seed_overlay_color: u32,
+    /// Two u16 values in the network branch; not the full offline ingredient model.
+    pub ingredients: [u16; 2],
+    pub grow_time: u32,
+    /// v7+ u32 and byte string; meanings have not been established here.
+    pub extension_v7: Option<(u32, Vec<u8>)>,
+    /// v8+ strings at Windows offsets 0x328 and 0x308, then an eight-byte field.
+    pub extension_v8: Option<(Vec<u8>, Vec<u8>, u64)>,
+    pub extension_v9: Option<[u32; 16]>,
+    pub extension_v10: Option<[u32; 2]>,
+    pub extension_v11: Option<Vec<u8>>,
+}
+
+impl ItemDatabase {
+    /// Parse exactly the network=true layout also stored in the original cache.
+    /// Versions above the last recovered gate are rejected, not guessed.
+    pub fn parse_network(bytes: &[u8]) -> Result<Self, ItemError> {
+        if bytes.len() > MAX_DATABASE_BYTES {
+            return Err(ItemError(
+                "item database exceeds 64 MiB safety limit".into(),
+            ));
+        }
+        let mut r = Reader { bytes, pos: 0 };
+        let version = r.u16()?;
+        if !(1..=11).contains(&version) {
+            return Err(ItemError(format!(
+                "unsupported network item version {version}; recovered range is 1..=11"
+            )));
+        }
+        let count = r.u32()? as usize;
+        // 65 bytes is the empty-string minimum network record. Check before allocation.
+        if count == 0 || count > MAX_ITEM_COUNT || count > (bytes.len() - r.pos) / 65 {
+            return Err(ItemError(format!(
+                "invalid item count {count} for {} bytes",
+                bytes.len()
+            )));
+        }
+        let mut records = Vec::with_capacity(count);
+        for expected in 0..count {
+            let start = r.pos;
+            let id = r.u32()?;
+            if id != expected as u32 {
+                return Err(ItemError(format!(
+                    "item at byte {start} has ID {id}; expected {expected}"
+                )));
+            }
+            let flags = r.u16()?;
+            let action = r.u8()?;
+            let material = r.u8()?;
+            let encoded_name = r.string()?;
+            let name = if version >= 3 {
+                encoded_name
+                    .iter()
+                    .enumerate()
+                    .map(|(i, b)| b ^ NAME_KEY[(id as usize + i) % NAME_KEY.len()])
+                    .collect()
+            } else {
+                encoded_name.clone()
+            };
+            let texture = r.string()?;
+            let texture_hash = r.u32()?;
+            let visual_effect = r.u8()?;
+            let cooking_time = r.u32()?;
+            let texture_x = r.u8()?;
+            let texture_y = r.u8()?;
+            let texture_type = r.u8()?;
+            let stripey_wallpaper = r.u8()?;
+            let collision_type = r.u8()?;
+            let break_hits = r.u8()?;
+            let reset_time = r.u32()?;
+            let clothing_type = r.u8()?;
+            let rarity = r.u16()?;
+            let max_amount = r.u8()?;
+            let extra_file = r.string()?;
+            let extra_file_hash = r.u32()?;
+            let audio_volume = r.u32()?;
+            let mut auxiliary_strings = Vec::new();
+            if version >= 4 {
+                for _ in 0..3 {
+                    auxiliary_strings.push(r.string()?);
+                }
+                if version >= 5 {
+                    auxiliary_strings.push(r.string()?);
+                }
+            }
+            let seed_base = r.u8()?;
+            let seed_overlay = r.u8()?;
+            let tree_base = r.u8()?;
+            let tree_leaves = r.u8()?;
+            let seed_color = r.u32()?;
+            let seed_overlay_color = r.u32()?;
+            let ingredients = [r.u16()?, r.u16()?];
+            let grow_time = r.u32()?;
+            let extension_v7 = if version >= 7 {
+                Some((r.u32()?, r.string()?))
+            } else {
+                None
+            };
+            let extension_v8 = if version >= 8 {
+                Some((r.string()?, r.string()?, r.u64()?))
+            } else {
+                None
+            };
+            let extension_v9 = if version >= 9 {
+                let mut fields = [0; 16];
+                for value in &mut fields {
+                    *value = r.u32()?;
+                }
+                Some(fields)
+            } else {
+                None
+            };
+            let extension_v10 = if version >= 10 {
+                Some([r.u32()?, r.u32()?])
+            } else {
+                None
+            };
+            let extension_v11 = if version >= 11 {
+                Some(r.string()?)
+            } else {
+                None
+            };
+            records.push(ItemInfo {
+                id,
+                flags,
+                action,
+                material,
+                encoded_name,
+                name,
+                texture,
+                texture_hash,
+                visual_effect,
+                cooking_time,
+                texture_x,
+                texture_y,
+                texture_type,
+                stripey_wallpaper,
+                collision_type,
+                break_hits,
+                reset_time,
+                clothing_type,
+                rarity,
+                max_amount,
+                extra_file,
+                extra_file_hash,
+                audio_volume,
+                auxiliary_strings,
+                seed_base,
+                seed_overlay,
+                tree_base,
+                tree_leaves,
+                seed_color,
+                seed_overlay_color,
+                ingredients,
+                grow_time,
+                extension_v7,
+                extension_v8,
+                extension_v9,
+                extension_v10,
+                extension_v11,
+            });
+        }
+        if r.pos != bytes.len() {
+            return Err(ItemError(format!(
+                "{} trailing bytes after item records at byte {}",
+                bytes.len() - r.pos,
+                r.pos
+            )));
+        }
+        Ok(Self { version, records })
+    }
+}
+
+/// Windows HashString/FUN_14008c084 over the exact encoded database bytes.
+pub fn hash(bytes: &[u8]) -> u32 {
+    bytes.iter().fold(0x5555_5555u32, |value, byte| {
+        value.rotate_left(5).wrapping_add(u32::from(*byte))
+    })
+}
+
+struct Reader<'a> {
+    bytes: &'a [u8],
+    pos: usize,
+}
+impl Reader<'_> {
+    fn take(&mut self, size: usize) -> Result<&[u8], ItemError> {
+        let end = self
+            .pos
+            .checked_add(size)
+            .filter(|end| *end <= self.bytes.len())
+            .ok_or_else(|| {
+                ItemError(format!(
+                    "truncated item database at byte {} (need {size} bytes)",
+                    self.pos
+                ))
+            })?;
+        let value = &self.bytes[self.pos..end];
+        self.pos = end;
+        Ok(value)
+    }
+    fn u8(&mut self) -> Result<u8, ItemError> {
+        Ok(self.take(1)?[0])
+    }
+    fn u16(&mut self) -> Result<u16, ItemError> {
+        Ok(u16::from_le_bytes(self.take(2)?.try_into().unwrap()))
+    }
+    fn u32(&mut self) -> Result<u32, ItemError> {
+        Ok(u32::from_le_bytes(self.take(4)?.try_into().unwrap()))
+    }
+    fn u64(&mut self) -> Result<u64, ItemError> {
+        Ok(u64::from_le_bytes(self.take(8)?.try_into().unwrap()))
+    }
+    fn string(&mut self) -> Result<Vec<u8>, ItemError> {
+        let size = self.u16()? as usize;
+        Ok(self.take(size)?.to_vec())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn string(out: &mut Vec<u8>, value: &[u8]) {
+        out.extend_from_slice(&(value.len() as u16).to_le_bytes());
+        out.extend_from_slice(value);
+    }
+    fn fixture(version: u16) -> Vec<u8> {
+        let mut out = version.to_le_bytes().to_vec();
+        out.extend_from_slice(&2u32.to_le_bytes());
+        for id in 0u32..2 {
+            out.extend_from_slice(&id.to_le_bytes());
+            out.extend_from_slice(&[0x34, 0x12, 2, 3]);
+            let name = [b'A', 0, 0xff, b'Z'];
+            let encoded: Vec<u8> = name
+                .iter()
+                .enumerate()
+                .map(|(i, b)| {
+                    if version >= 3 {
+                        b ^ NAME_KEY[(id as usize + i) % NAME_KEY.len()]
+                    } else {
+                        *b
+                    }
+                })
+                .collect();
+            string(&mut out, &encoded);
+            string(&mut out, b"tiles.rttex");
+            out.extend_from_slice(&[0; 23]);
+            string(&mut out, b"");
+            out.extend_from_slice(&[0; 8]);
+            if version >= 4 {
+                for _ in 0..3 {
+                    string(&mut out, b"aux");
+                }
+            }
+            if version >= 5 {
+                string(&mut out, b"fourth");
+            }
+            out.extend_from_slice(&[1, 2, 3, 4]);
+            out.extend_from_slice(&0x12345678u32.to_le_bytes());
+            out.extend_from_slice(&0x89abcdefu32.to_le_bytes());
+            out.extend_from_slice(&[5, 0, 6, 0]);
+            out.extend_from_slice(&600u32.to_le_bytes());
+            if version >= 7 {
+                out.extend_from_slice(&7u32.to_le_bytes());
+                string(&mut out, b"v7");
+            }
+            if version >= 8 {
+                string(&mut out, b"v8-first");
+                string(&mut out, b"v8-second");
+                out.extend_from_slice(&8u64.to_le_bytes());
+            }
+            if version >= 9 {
+                for i in 0..16u32 {
+                    out.extend_from_slice(&i.to_le_bytes());
+                }
+            }
+            if version >= 10 {
+                out.extend_from_slice(&[10, 0, 0, 0, 11, 0, 0, 0]);
+            }
+            if version >= 11 {
+                string(&mut out, b"v11");
+            }
+        }
+        out
+    }
+    #[test]
+    fn all_recovered_network_version_gates_and_byte_names() {
+        for version in 1..=11 {
+            let parsed = ItemDatabase::parse_network(&fixture(version)).unwrap();
+            assert_eq!(parsed.version, version);
+            let item = &parsed.records[1];
+            assert_eq!(item.id, 1);
+            assert_eq!(item.flags, 0x1234);
+            assert_eq!(item.name, [b'A', 0, 0xff, b'Z']);
+            assert_eq!(item.seed_color, 0x12345678);
+            assert_eq!(item.ingredients, [5, 6]);
+            assert_eq!(item.grow_time, 600);
+            assert_eq!(item.extension_v7.is_some(), version >= 7);
+            assert_eq!(item.extension_v8.is_some(), version >= 8);
+            assert_eq!(item.extension_v9.is_some(), version >= 9);
+            assert_eq!(item.extension_v10.is_some(), version >= 10);
+            assert_eq!(item.extension_v11.is_some(), version >= 11);
+            if version >= 8 {
+                assert_eq!(item.extension_v8.as_ref().unwrap().0, b"v8-first");
+            }
+        }
+    }
+    #[test]
+    fn rejects_every_truncated_prefix_trailing_bytes_and_invalid_ids() {
+        for version in [3, 6, 11] {
+            let bytes = fixture(version);
+            for end in 0..bytes.len() {
+                assert!(
+                    ItemDatabase::parse_network(&bytes[..end]).is_err(),
+                    "accepted v{version} truncation {end}"
+                );
+            }
+            let mut tail = bytes.clone();
+            tail.push(0);
+            assert!(ItemDatabase::parse_network(&tail).is_err());
+            let mut wrong = bytes;
+            wrong[6] = 1;
+            assert!(ItemDatabase::parse_network(&wrong).is_err());
+        }
+    }
+    #[test]
+    fn rejects_unsupported_versions_and_allocation_counts() {
+        for version in [0, 12, 26, u16::MAX] {
+            assert!(ItemDatabase::parse_network(&fixture(version)).is_err());
+        }
+        let mut bytes = fixture(3);
+        bytes[2..6].copy_from_slice(&u32::MAX.to_le_bytes());
+        assert!(ItemDatabase::parse_network(&bytes).is_err());
+        bytes[2..6].copy_from_slice(&0u32.to_le_bytes());
+        assert!(ItemDatabase::parse_network(&bytes).is_err());
+    }
+    #[test]
+    fn native_hash_vectors() {
+        assert_eq!(hash(b""), 0x55555555);
+        assert_eq!(hash(&[0]), 0xaaaaaaaa);
+        assert_eq!(hash(&[0xff]), 0xaaaaaba9);
+        assert_eq!(hash(b"abc"), 0xaaac3b4d);
+    }
+}
