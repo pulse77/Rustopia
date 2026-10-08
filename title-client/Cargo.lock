@@ -2656,6 +2656,7 @@ dependencies = [
  "bevy",
  "flate2",
  "image",
+ "rusty_enet",
 ]
 
 [[package]]
@@ -4116,6 +4117,15 @@ name = "rustversion"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
+
+[[package]]
+name = "rusty_enet"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e1c0b43e27d8d86bb3a15b9eac232b6d78a06afee258a9861deb5a0d15b65c33"
+dependencies = [
+ "js-sys",
+]
 
 [[package]]
 name = "same-file"

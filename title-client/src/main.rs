@@ -1,6 +1,7 @@
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 mod assets;
 mod links;
+mod network;
 mod render;
 mod runtime;
 mod save;

@@ -70,8 +70,8 @@ window:
   Privacy explanation and marketing checkbox.
 - Original OGG theme and WAV click audio, volume control, resizing, and Quit.
 
-Connect displays an offline message, as networking is outside the requested
-scope. There is no game/world implementation. Pixel-perfect parity is not yet
+Connect now supports the first private-server networking slice described below.
+There is no game/world implementation. Pixel-perfect parity is not yet
 claimed: cloud RNG/velocity/easing, full text-editing behavior, scrolling inertia,
 startup splash screens and some account-dependent menu branches remain gaps.
 The current renderer composes a CPU RGBA canvas and presents it through Bevy;
@@ -80,3 +80,39 @@ it does not reconstruct Proton's original OpenGL component architecture.
 Static evidence and verification are recorded in `../docs/title-reconstruction.md`.
 The source is MIT licensed; dependency license metadata is in
 `DEPENDENCIES.md`. Original game assets retain their original ownership/licensing.
+
+## Private-server handshake milestone
+
+Build the current source; the previous `dist/Growtopia.exe` remains the title-only
+artifact until repackaged. Launch with an explicit IP endpoint, select Play
+Online, disable GrowID, enter an ASCII guest name and press Connect:
+
+```powershell
+.\target\debug\growtopia-title.exe --server 127.0.0.1:17091
+.\target\debug\growtopia-title.exe --network-probe --server 127.0.0.1:17091
+```
+
+The probe needs no assets or save and exits zero only after the 2.994 acceptance
+callback, at the item-data gate. It exits nonzero on rejection, disconnect,
+malformed supported packets or timeout. It sends a fixed synthetic guest name
+and logs state labels only. It never reads account credentials. No default
+public endpoint, HTTP discovery, redirect, automatic reconnect, item download
+or enter_game is implemented yet. The minimal guest login omits native device
+identifiers and uses a deterministic NUL trailer; it is a private-fixture path,
+not full native login parity. Cancel or Escape closes the connection.
+
+With the supplied local fixture available, validate against an isolated server
+copy (both CRC and range coding enabled):
+
+```powershell
+cargo build --locked
+.\scripts\network-smoke.ps1
+.\scripts\network-smoke.ps1 -WindowSmoke
+```
+
+The script uses a separate loopback port, copies the server executable to a new
+validation directory, reads the legacy test database unchanged and stops only
+the server it created. `-WindowSmoke` also exercises menu Connect in a real Bevy
+window. This verifies fixture interoperability through acceptance. Original
+Windows client packet/callback comparison and 2.994 item compatibility remain
+pending. See `../docs/networking-milestone.md` for provenance and limits.

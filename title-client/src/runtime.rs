@@ -20,6 +20,8 @@ use bevy::{
 use std::path::PathBuf;
 
 struct Options {
+    server: Option<std::net::SocketAddr>,
+    network_probe: bool,
     root: PathBuf,
     save: PathBuf,
     page: Page,
@@ -41,9 +43,20 @@ impl Options {
         let mut no_audio = false;
         let mut smoke = false;
         let mut write_save = None;
+        let mut server = None;
+        let mut network_probe = false;
         let mut args = std::env::args().skip(1);
         while let Some(arg) = args.next() {
             match arg.as_str() {
+                "--server" => {
+                    server = Some(
+                        args.next()
+                            .ok_or("--server needs IP:PORT")?
+                            .parse::<std::net::SocketAddr>()
+                            .map_err(|_| "--server needs IP:PORT (IPv6: [IP]:PORT)")?,
+                    )
+                }
+                "--network-probe" => network_probe = true,
                 "--assets" => {
                     root = Some(PathBuf::from(
                         args.next().ok_or("--assets needs a directory")?,
@@ -99,6 +112,9 @@ impl Options {
                 }
                 "--help" | "-h" => {
                     println!(
+                        "  --server IP:PORT  Explicit private ENet endpoint (guest login only)\n  --network-probe   Headless guest handshake; requires --server; stops at item gate"
+                    );
+                    println!(
                         "Growtopia 2.994 title menus (standalone Rust/Bevy)\n  --assets DIR       Original game asset directory\n  --save FILE        Save to read (default LocalAppData/Growtopia/save.dat)\n  --size WIDTHxHEIGHT\n  --screen title|online|options|about\n  --no-audio\n  --capture FILE.png Render a deterministic menu frame and exit\n  --time SECONDS     Capture animation time (default 3)\n  --smoke-test       Exercise Bevy rendering and menu flow, then exit\n  --write-save FILE  Save local edits to a NEW file on exit\nThe supplied save is read-only; the output save must not exist."
                     );
                     std::process::exit(0);
@@ -106,17 +122,28 @@ impl Options {
                 _ => return Err(format!("unknown argument {arg}; use --help")),
             }
         }
+        if network_probe && server.is_none() {
+            return Err("--network-probe requires --server IP:PORT".into());
+        }
+        if network_probe && (capture.is_some() || smoke || write_save.is_some()) {
+            return Err(
+                "--network-probe cannot be combined with capture, smoke or save export".into(),
+            );
+        }
         let root = match root {
             Some(p) => p,
+            None if network_probe => std::env::current_dir().map_err(|e| e.to_string())?,
             None => find_assets().ok_or("cannot find original assets; use --assets DIRECTORY")?,
         };
-        if !root.join("interface/large/game_title.rttex").is_file() {
+        if !network_probe && !root.join("interface/large/game_title.rttex").is_file() {
             return Err(format!(
                 "{} does not contain the original game assets",
                 root.display()
             ));
         }
         Ok(Self {
+            server,
+            network_probe,
             root: root.canonicalize().map_err(|e| e.to_string())?,
             save: save.unwrap_or_else(save::default_save_path),
             page,
@@ -142,6 +169,8 @@ fn find_assets() -> Option<PathBuf> {
 }
 #[derive(Resource)]
 struct Client {
+    endpoint: Option<std::net::SocketAddr>,
+    connection: Option<crate::network::Connection>,
     resources: Resources,
     settings: TitleSettings,
     source: Save,
@@ -182,6 +211,7 @@ impl Client {
         }
     }
     fn navigate(&mut self, page: Page, time: f32) {
+        self.connection = None;
         if page == Page::Personal {
             let privacy = self.secondary.privacy;
             self.secondary = SecondaryState::new(&self.source);
@@ -213,7 +243,27 @@ impl Client {
             }
             Action::Toggle(99) => {
                 self.focused = None;
-                self.message = Some("Networking is disabled in this title-screen build.".into());
+                if self.connection.is_some() {
+                    self.message = self
+                        .connection
+                        .as_ref()
+                        .map(|connection| connection.status());
+                } else if self.settings.use_grow_id {
+                    self.message = Some("The private-server milestone supports guest login. Disable GrowID to connect.".into());
+                } else if let Some(endpoint) = self.endpoint {
+                    match crate::network::Connection::connect(endpoint, &self.settings.name) {
+                        Ok(connection) => {
+                            self.message = Some(connection.status());
+                            self.connection = Some(connection);
+                        }
+                        Err(error) => self.message = Some(error),
+                    }
+                } else {
+                    self.message = Some(
+                        "Choose a private server with --server IP:PORT when launching the client."
+                            .into(),
+                    );
+                }
             }
             Action::Toggle(i) => {
                 if i < 3 {
@@ -221,6 +271,7 @@ impl Client {
                 }
             }
             Action::CloseMessage => {
+                self.connection = None;
                 self.message = None;
                 self.pending_link = None;
             }
@@ -337,6 +388,9 @@ struct Screen;
 struct Music;
 pub fn run() -> Result<(), String> {
     let opts = Options::parse()?;
+    if opts.network_probe {
+        return crate::network::probe(opts.server.unwrap());
+    }
     let resources = Resources::load(&opts.root)?;
     let source = match Save::read(&opts.save) {
         Ok(s) => s,
@@ -354,6 +408,8 @@ pub fn run() -> Result<(), String> {
     }
     let fullscreen = settings.fullscreen;
     let client = Client {
+        endpoint: opts.server,
+        connection: None,
         resources,
         settings,
         secondary: SecondaryState::new(&source),
@@ -423,9 +479,30 @@ pub fn run() -> Result<(), String> {
                 }),
         )
         .add_systems(Startup, setup)
-        .add_systems(Update, (input, smoke, draw, persist_on_exit).chain())
+        .add_systems(
+            Update,
+            (input, poll_network, smoke, draw, persist_on_exit).chain(),
+        )
         .run();
     Ok(())
+}
+fn poll_network(mut client: ResMut<Client>) {
+    let Some(connection) = client.connection.as_mut() else {
+        return;
+    };
+    connection.poll();
+    let status = connection.status();
+    let finished = matches!(
+        connection.session.state,
+        crate::network::State::Failed(_) | crate::network::State::Disconnected
+    );
+    if client.message.as_deref() != Some(&status) {
+        client.message = Some(status);
+        client.dirty = true;
+    }
+    if finished {
+        client.connection = None;
+    }
 }
 fn setup(
     mut commands: Commands,
@@ -491,6 +568,7 @@ fn input(
         client.dirty = true;
     }
     if keys.just_pressed(KeyCode::Escape) {
+        client.connection = None;
         if client.message.is_some() {
             client.message = None;
             client.pending_link = None;
@@ -798,6 +876,34 @@ fn smoke(
         }
         9 => {
             client.navigate(Page::Title, t);
+        }
+        10 if client.endpoint.is_some() => {
+            client.navigate(Page::Online, t);
+            client.settings.use_grow_id = false;
+            client.settings.name = "RewriteSmoke".into();
+            client.action(Action::Toggle(99), t);
+            assert!(client.connection.is_some(), "network smoke could not start");
+        }
+        11 if client.endpoint.is_some() => {
+            let connection = client
+                .connection
+                .as_ref()
+                .expect("network smoke failed or disconnected");
+            if !matches!(
+                connection.session.state,
+                crate::network::State::ItemGate { .. }
+            ) {
+                return;
+            }
+            assert!(
+                client
+                    .message
+                    .as_deref()
+                    .is_some_and(|message| message.contains("login accepted"))
+            );
+            println!("Bevy menu Connect reached private-server acceptance/item gate");
+            client.connection = None;
+            exit.write(AppExit::Success);
         }
         _ => {
             println!("Bevy render, keyboard, settings and menu flow smoke test passed");

@@ -1,0 +1,48 @@
+{
+  "date": "2026-10-09",
+  "scope": "Initial Rust client guest handshake through acceptance/item gate",
+  "native_reference": {
+    "program": "Growtopia.exe",
+    "project_path": "/WindowsGame/Growtopia v2-994/Growtopia.exe",
+    "executed": false,
+    "debugger_attached": false,
+    "new_static_evidence": "variants-140099300.c",
+    "saved_bookmark": "networking-rewrite at 140099300"
+  },
+  "fixture": {
+    "server_source": "GrowtopiaServer/server/login-listener-items.exe",
+    "execution": "Separate executable copy in ignored title-client/validation directory",
+    "endpoint": "127.0.0.1:17194",
+    "http_enabled": false,
+    "crc32_enabled": true,
+    "range_coding_enabled": true,
+    "items": "GrowtopiaServer/GrowtopiaGame/items-legacy-avatar.dat",
+    "items_read_only": true,
+    "original_server_logs_preserved": true,
+    "owned_server_stopped": true
+  },
+  "observed_sequence": [
+    { "event": "CONNECT", "channels": 2, "data": 0 },
+    { "event": "server hello", "application_type": 1, "channel": 0, "reliable": true, "bytes": 5 },
+    { "event": "guest login", "application_type": 2, "channel": 0, "reliable": true, "bytes": 74,
+      "protocol": 63, "game_version": "2.994", "synthetic_guest": "RewriteProbe", "trailing_nul": true },
+    { "event": "acceptance", "application_type": 4, "subtype": 1, "variants": 6, "bytes": 160,
+      "callback": "OnSuperMainStartAcceptLogonHrdxs47254722215a", "fixture_item_hash": 1740554172 },
+    { "event": "Rust probe decoded acceptance", "state": "accepted-item-gate", "exit_code": 0 },
+    { "event": "server recorded peer disconnect", "data": 0 }
+  ],
+  "checks": {
+    "cargo_test_locked": "11 passed, 0 failed",
+    "cargo_build_locked": "passed",
+    "network_smoke_ps1_WindowSmoke": "passed; actual Bevy menu Connect reached acceptance/item gate",
+    "strict_clippy": "13 existing title-code lint errors; none in new networking modules",
+    "git_diff_check": "passed"
+  },
+  "not_established": [
+    "Native original-client handshake or full payload parity",
+    "Bundled Windows ENet custom wire parity",
+    "Whether a particular captured datagram used compression (no wire capture made)",
+    "2.994 item database compatibility or completion of item/media gate",
+    "Discovery, account login, redirects, reconnect, enter_game, world entry or gameplay"
+  ]
+}

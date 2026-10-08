@@ -7,6 +7,12 @@ continuing the existing title runtime. The next research passes cover the local
 player controller and the path from Connect to server login; their reports are
 `player-movement-research.md` and `server-connection-research.md`.
 
+The first networking implementation is now in the existing client: explicit
+private ENet endpoint -> application hello -> guest login -> verified 2.994
+acceptance callback -> item gate. Headless and Bevy menu runs passed against
+the supplied C++ fixture. Item/media completion and original-client comparison
+remain pending. See [networking implementation and validation](networking-milestone.md).
+
 The user selected a controlled/private server for the first playable milestone
 and supplied `GrowtopiaServer/server` in this workspace. They confirm that this
 server has limited working login, world entry and block breaking, and authorize

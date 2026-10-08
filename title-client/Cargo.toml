@@ -9,6 +9,7 @@ description = "Standalone reconstruction of the Growtopia 2.994 Windows title me
 bevy = { version = "0.18", default-features = false, features = ["2d", "audio", "wav", "vorbis"] }
 flate2 = "1"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+rusty_enet = "0.4.0"
 
 [profile.dev]
 opt-level = 1
