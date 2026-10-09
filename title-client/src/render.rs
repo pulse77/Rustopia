@@ -225,6 +225,17 @@ impl Canvas {
     }
     // RTTEX storage has the OpenGL lower-left origin. Crop in logical top-left coordinates.
     pub fn blit(&mut self, t: &TextureData, src: Rect, dst: Rect, tint: [u8; 4], linear: bool) {
+        self.blit_oriented(t, src, dst, tint, linear, false);
+    }
+    pub fn blit_oriented(
+        &mut self,
+        t: &TextureData,
+        src: Rect,
+        dst: Rect,
+        tint: [u8; 4],
+        linear: bool,
+        flipped: bool,
+    ) {
         if dst.w <= 0. || dst.h <= 0. || src.w <= 0. || src.h <= 0. {
             return;
         }
@@ -261,7 +272,8 @@ impl Canvas {
         for y in y0..y1 {
             let sy = src.y + ((y as f32 + 0.5 - dst.y) / dst.h) * src.h - 0.5;
             for x in x0..x1 {
-                let sx = src.x + ((x as f32 + 0.5 - dst.x) / dst.w) * src.w - 0.5;
+                let u = (x as f32 + 0.5 - dst.x) / dst.w;
+                let sx = src.x + (if flipped { 1. - u } else { u }) * src.w - 0.5;
                 let mut c = sample(sx, sy);
                 for i in 0..4 {
                     c[i] = ((c[i] as u32 * tint[i] as u32 + 127) / 255) as u8;

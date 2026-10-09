@@ -2,6 +2,8 @@
 
 Date: 2026-10-09. This stage produced a shared static knowledge base and a bounded patched-original runtime check. **Exact avatar/controller/camera parity has not been established.** Read the [overview and graph](overview.md) for the connected flows; detailed source-to-binary mappings are in the three specialist reports.
 
+User direction, 2026-10-10: proceed with implementation from recovered evidence. Direct movement measurements and recordings are explicitly deferred to a later date; they are not prerequisites for this implementation slice. Preserve the scenarios below for that later comparison and keep implemented behavior distinct from measured parity.
+
 ## Actual runtime work
 
 Only `patched/Growtopia-v2.994-debuggable/Growtopia.debuggable.exe` ran. At most one reference client was present; attempts were sequential. The authoritative unpatched binary was used for static analysis and hashing. The reference SHA-256 values were:

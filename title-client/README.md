@@ -1,6 +1,6 @@
 # Growtopia 2.994 title client — Rust / Bevy
 
-A standalone Windows client reconstruction with title menus and initial private-server world loading. It uses Bevy 0.18.1 for the
+A standalone Windows client reconstruction with title menus, private-server world loading and an initial playable avatar/controller. It uses Bevy 0.18.1 for the
 window, input, rendering and audio, and reads the original RTTEX, RTFONT and
 VariantDB save formats directly. It never launches or calls Growtopia.exe.
 
@@ -68,6 +68,22 @@ window:
 - Original About credits and links with Cancel/Launch confirmation.
 - Local Personal Settings password gate, confirmation and preference flags;
   Privacy explanation and marketing checkbox.
+- Local/remote avatar lifecycle, original base character artwork, ordinary walking/jumping,
+  solid and directional tile collision, movement packets, position corrections and camera/zoom.
+  Use A/D or arrows to move, W/Up/Space to jump and the wheel to zoom.
+  This initial slice has explicit equipment, rendering, remote-action and timing gaps;
+  see [implementation coverage](../docs/avatar-implementation.md). Direct native recordings
+  are deferred to a later date and exact gameplay parity is not claimed.
+
+Run the reconstruction-only private-fixture movement check from this directory:
+
+```powershell
+.\scripts\world-smoke.ps1 -MovementProbe
+```
+
+The new `--movement-probe TEST` option also accepts the existing `--server`, `--assets`,
+`--items`, `--media-cache` and `--world-capture` options. It waits for OnSpawn and checks
+scripted walking, jump height and landing while sending state packets.
 - Original OGG theme and WAV click audio, volume control, resizing, and Quit.
 
 Connect now supports the first private-server networking slice described below.

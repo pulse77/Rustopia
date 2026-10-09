@@ -25,6 +25,7 @@ struct Options {
     world_select_probe: bool,
     world_load_probe: Option<String>,
     world_capture: Option<PathBuf>,
+    movement_probe: bool,
     media_cache: PathBuf,
     items: Option<PathBuf>,
     check_items: Option<PathBuf>,
@@ -54,6 +55,7 @@ impl Options {
         let mut world_select_probe = false;
         let mut world_load_probe = None;
         let mut world_capture = None;
+        let mut movement_probe = false;
         let mut media_cache = crate::network::default_media_cache();
         let mut items = None;
         let mut check_items = None;
@@ -79,6 +81,14 @@ impl Options {
                     world_load_probe = Some(name);
                     network_probe = true;
                     world_select_probe = true;
+                }
+                "--movement-probe" => {
+                    let name = args.next().ok_or("--movement-probe needs a world name")?;
+                    crate::network::session_world_name(&name)?;
+                    world_load_probe = Some(name);
+                    network_probe = true;
+                    world_select_probe = true;
+                    movement_probe = true;
                 }
                 "--world-capture" => {
                     world_capture = Some(PathBuf::from(
@@ -218,6 +228,7 @@ impl Options {
             world_select_probe,
             world_load_probe,
             world_capture,
+            movement_probe,
             media_cache,
             items,
             check_items,
@@ -538,6 +549,7 @@ pub fn run() -> Result<(), String> {
             media,
             opts.world_load_probe.as_deref(),
             opts.world_capture.as_deref(),
+            opts.movement_probe,
         );
     }
     let resources = Resources::load(&opts.root)?;
@@ -643,7 +655,15 @@ pub fn run() -> Result<(), String> {
         .add_systems(Startup, setup)
         .add_systems(
             Update,
-            (input, poll_network, smoke, draw, persist_on_exit).chain(),
+            (
+                input,
+                poll_network,
+                move_players,
+                smoke,
+                draw,
+                persist_on_exit,
+            )
+                .chain(),
         )
         .run();
     Ok(())
@@ -742,6 +762,34 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
         client.connection = Some(connection);
     }
 }
+fn move_players(
+    time: Res<Time>,
+    keys: Res<ButtonInput<KeyCode>>,
+    window: Single<&Window, With<PrimaryWindow>>,
+    mut client: ResMut<Client>,
+) {
+    if client.page != Page::World {
+        return;
+    }
+    let active = window.focused && client.message.is_none();
+    let jump = active
+        && (keys.pressed(KeyCode::KeyW)
+            || keys.pressed(KeyCode::ArrowUp)
+            || keys.pressed(KeyCode::Space));
+    let input = crate::avatar::Input {
+        left: active && (keys.pressed(KeyCode::KeyA) || keys.pressed(KeyCode::ArrowLeft)),
+        right: active && (keys.pressed(KeyCode::KeyD) || keys.pressed(KeyCode::ArrowRight)),
+        jump,
+        jump_pressed: jump
+            && (keys.just_pressed(KeyCode::KeyW)
+                || keys.just_pressed(KeyCode::ArrowUp)
+                || keys.just_pressed(KeyCode::Space)),
+    };
+    if let Some(connection) = &mut client.connection {
+        connection.move_players(input, time.delta_secs());
+    }
+    client.dirty = true;
+}
 fn setup(
     mut commands: Commands,
     mut images: ResMut<Assets<Image>>,
@@ -791,6 +839,17 @@ fn input(
     mut sinks: Query<&mut AudioSink, With<Music>>,
 ) {
     let now = time.elapsed_secs();
+    if client.page == Page::World {
+        for event in wheel.read() {
+            if let Some(connection) = &mut client.connection {
+                connection
+                    .session
+                    .avatars
+                    .zoom_by(event.y.signum() * 0.1, window.width());
+                client.dirty = true;
+            }
+        }
+    }
     let point = window.cursor_position();
     let hover = point.and_then(|p| {
         frame
@@ -1015,7 +1074,7 @@ fn draw(
                     &client.resources,
                     world,
                     items,
-                    connection.session.spawn_position,
+                    &connection.session.avatars,
                 );
             }
         }
@@ -1217,7 +1276,7 @@ fn smoke(
                 &client.resources,
                 connection.session.world.as_ref().unwrap(),
                 connection.session.items.as_ref().unwrap(),
-                connection.session.spawn_position,
+                &connection.session.avatars,
             );
             capture
                 .write_png(std::path::Path::new("validation/world-loaded.png"))

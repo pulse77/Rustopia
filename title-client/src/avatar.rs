@@ -1,0 +1,665 @@
+//! Recovered ordinary Windows controller and player state. See docs/avatar-implementation.md.
+//! Direct native movement recordings are deferred by user direction, 2026-10-10.
+use crate::{items::ItemDatabase, world::World};
+use std::{collections::BTreeMap, time::Duration};
+
+#[derive(Clone, Copy, Default)]
+pub struct Input {
+    pub left: bool,
+    pub right: bool,
+    pub jump: bool,
+    pub jump_pressed: bool,
+}
+#[derive(Clone, Copy, Debug)]
+pub struct Movement {
+    pub position: [f32; 2],
+    pub velocity: [f32; 2],
+    pub flags: u32,
+}
+impl Movement {
+    pub fn read(b: &[u8]) -> Result<Self, String> {
+        if b.len() < 56 {
+            return Err("truncated player state".into());
+        }
+        let f = |o| f32::from_le_bytes(b[o..o + 4].try_into().unwrap());
+        let result = Self {
+            position: [f(24), f(28)],
+            velocity: [f(32), f(36)],
+            flags: u32::from_le_bytes(b[12..16].try_into().unwrap()),
+        };
+        if result
+            .position
+            .iter()
+            .chain(&result.velocity)
+            .any(|v| !v.is_finite() || v.abs() > 1_000_000.)
+        {
+            return Err("invalid player state floats".into());
+        }
+        Ok(result)
+    }
+}
+#[derive(Clone, Debug)]
+pub struct Player {
+    pub net_id: i32,
+    pub name: String,
+    pub position: [f32; 2],
+    pub size: [f32; 2],
+    pub velocity: [f32; 2],
+    pub remainder: [f32; 2],
+    pub grounded: bool,
+    pub facing_left: bool,
+    pub local: bool,
+    pub invisible: bool,
+    pub state: [u32; 2],
+    pub clothing: [u16; 9],
+    pub skin: u32,
+    pub animation: u8,
+    pub walk_phase: f32,
+    pub frozen: bool,
+    pending_flags: u32,
+    remote: Option<(Movement, Movement, Duration)>,
+    next_send: Duration,
+    previous_packet: Vec<u8>,
+    force_send: bool,
+}
+impl Player {
+    pub fn spawn(bytes: &[u8]) -> Result<Self, String> {
+        let field =
+            |key| crate::network::wire::field(bytes, key).ok_or("spawn missing required field");
+        let integer = |key| -> Result<i32, String> {
+            std::str::from_utf8(field(key)?)
+                .map_err(|_| "invalid spawn integer")?
+                .parse()
+                .map_err(|_| "invalid spawn integer".into())
+        };
+        if field(b"spawn")? != b"avatar" {
+            return Err("unsupported spawn kind".into());
+        }
+        let rect = numbers(field(b"colrect")?, 4)?;
+        let size = [rect[2] - rect[0], rect[3] - rect[1]];
+        if size.iter().any(|v| *v <= 0. || *v > 256.) {
+            return Err("invalid avatar collision dimensions".into());
+        }
+        let position = crate::network::wire::field(bytes, b"posXY")
+            .map(|v| numbers(v, 2))
+            .transpose()?
+            .unwrap_or(vec![0., 0.]);
+        Ok(Self {
+            net_id: integer(b"netID")?,
+            name: String::from_utf8_lossy(
+                crate::network::wire::field(bytes, b"name").unwrap_or(b""),
+            )
+            .into_owned(),
+            position: [position[0], position[1]],
+            size,
+            velocity: [0.; 2],
+            remainder: [0.; 2],
+            grounded: true,
+            facing_left: false,
+            local: field(b"type")? == b"local",
+            invisible: integer(b"invis")? != 0,
+            state: [integer(b"mstate")? as u32, integer(b"smstate")? as u32],
+            clothing: [0; 9],
+            skin: 0xffffffff,
+            animation: 0,
+            walk_phase: 0.,
+            frozen: false,
+            pending_flags: 0,
+            remote: None,
+            next_send: Duration::ZERO,
+            previous_packet: Vec::new(),
+            force_send: true,
+        })
+    }
+    pub fn correct(&mut self, position: [f32; 2]) -> Result<(), String> {
+        if position
+            .iter()
+            .any(|v| !v.is_finite() || v.abs() > 1_000_000.)
+        {
+            return Err("invalid correction position".into());
+        }
+        self.position = position;
+        self.velocity = [0.; 2];
+        self.animation = 2;
+        self.force_send = true;
+        // Native OnSetPos does not visibly clear fractional remainder or held/pending jump.
+        Ok(())
+    }
+    pub fn receive(&mut self, packet: Movement, now: Duration) {
+        if self.local {
+            return;
+        } // Ordinary subtype0 does not correct a local actor without a receiver.
+        let start = Movement {
+            position: self.position,
+            velocity: self.velocity,
+            flags: packet.flags,
+        };
+        if packet.flags & 4 != 0 {
+            self.position = packet.position;
+        }
+        self.remote = Some((
+            if packet.flags & 4 != 0 { packet } else { start },
+            packet,
+            now,
+        ));
+    }
+    pub fn step(
+        &mut self,
+        input: Input,
+        world: &World,
+        items: &ItemDatabase,
+        dt: f32,
+        now: Duration,
+    ) -> Result<(), String> {
+        if !self.local {
+            if let Some((start, end, at)) = self.remote {
+                let alpha = now.saturating_sub(at).as_secs_f32() / 0.2;
+                let distance = (end.position[0] - start.position[0])
+                    .hypot(end.position[1] - start.position[1]);
+                if distance > 100. || alpha > 1.2 || end.flags & 4 != 0 {
+                    self.position = end.position;
+                } else {
+                    for axis in 0..2 {
+                        self.position[axis] = start.position[axis]
+                            + (end.position[axis] - start.position[axis]) * alpha;
+                    }
+                }
+                self.velocity = [end.velocity[0], start.velocity[1]];
+                self.grounded = end.flags & 0x20 != 0;
+                self.facing_left = end.flags & 0x10 != 0;
+            }
+        } else if !self.frozen {
+            // Variable Bevy frame delta, bounded as a rewrite policy, not a recovered native timer.
+            let dt = if dt.is_finite() {
+                dt.clamp(0., 0.1)
+            } else {
+                0.
+            };
+            let previous_ground = self.grounded;
+            self.grounded = self.velocity[1] >= 0.
+                && blocked(world, items, self.position, self.size, [0., 1.], 1, true)?;
+            let ledge = previous_ground && !self.grounded;
+            if self.grounded {
+                if self.velocity[1] > 0. {
+                    self.velocity[1] = 0.;
+                }
+            } else {
+                self.velocity[1] = (self.velocity[1]
+                    + (1000.
+                        + if self.velocity[1] < 0. && !input.jump {
+                            5000.
+                        } else {
+                            0.
+                        })
+                        * dt)
+                    .min(400.);
+            }
+            let mut acceleration = 0.;
+            if self.state[0] & (1 << 11) == 0 {
+                let reverse = if self.state[1] & (1 << 11) != 0 {
+                    -1.
+                } else {
+                    1.
+                };
+                if input.left {
+                    acceleration -= 1200. * reverse;
+                    self.facing_left = reverse > 0.;
+                }
+                if input.right {
+                    acceleration += 1200. * reverse;
+                    self.facing_left = reverse < 0.;
+                }
+            }
+            if acceleration > 0. && self.velocity[0] < 250. {
+                self.velocity[0] = (self.velocity[0] + acceleration * dt).min(250.);
+            } else if acceleration < 0. && self.velocity[0] > -250. {
+                self.velocity[0] = (self.velocity[0] + acceleration * dt).max(-250.);
+            } else {
+                acceleration = 0.;
+            }
+            if acceleration == 0. {
+                self.velocity[0] = approach(self.velocity[0], 1200. * dt);
+            }
+            let prediction = [
+                (self.velocity[0] * dt).clamp(-32., 32.),
+                (self.velocity[1] * dt).clamp(-32., 1.),
+            ];
+            // Ordinary contact callbacks cancel velocity before actual movement, separate from sweep.
+            for axis in 0..2 {
+                let steps = (prediction[axis] + self.remainder[axis] + 0.5).floor();
+                let mut offset = [0.; 2];
+                offset[axis] = steps;
+                if steps != 0.
+                    && blocked(world, items, self.position, self.size, offset, axis, false)?
+                {
+                    self.velocity[axis] = 0.;
+                }
+            }
+            if input.jump_pressed && input.jump && (self.grounded || ledge) {
+                self.velocity[1] = -450.;
+                self.pending_flags |= 0x80;
+                self.force_send = true;
+            }
+            self.sweep(world, items, [self.velocity[0] * dt, self.velocity[1] * dt])?;
+        }
+        self.animation = if !self.grounded || self.velocity[1] < 0. {
+            2
+        } else if self.velocity[0].abs() > 0. {
+            1
+        } else {
+            0
+        };
+        self.walk_phase = (self.walk_phase + self.velocity[0].abs() * dt.max(0.) * 20. / 400.)
+            % std::f32::consts::TAU;
+        Ok(())
+    }
+    fn sweep(
+        &mut self,
+        world: &World,
+        items: &ItemDatabase,
+        displacement: [f32; 2],
+    ) -> Result<(), String> {
+        for axis in 0..2 {
+            let sum = displacement[axis] + self.remainder[axis];
+            let steps = (sum + 0.5).floor();
+            self.remainder[axis] = sum - steps;
+            let mut offset = [0.; 2];
+            offset[axis] = steps.signum();
+            for _ in 0..steps.abs() as usize {
+                let mut next = self.position;
+                next[axis] += offset[axis];
+                if next[axis] < 0.
+                    || next[axis] + self.size[axis] > [world.width, world.height][axis] as f32 * 32.
+                {
+                    break;
+                }
+                if blocked(world, items, self.position, self.size, offset, axis, false)? {
+                    break;
+                }
+                self.position = next;
+            }
+        }
+        Ok(())
+    }
+    pub fn packet(&mut self, now: Duration) -> Option<Vec<u8>> {
+        if !self.local || (!self.force_send && now < self.next_send) {
+            return None;
+        }
+        let mut b = vec![0; 60];
+        b[..4].copy_from_slice(&4u32.to_le_bytes());
+        let flags = self.pending_flags
+            | if self.facing_left { 0x10 } else { 0 }
+            | if self.grounded { 0x20 } else { 0 };
+        b[16..20].copy_from_slice(&flags.to_le_bytes());
+        for (off, value) in [
+            (28, (self.position[0] + 0.5).floor()),
+            (32, (self.position[1] + 0.5).floor()),
+            (36, self.velocity[0]),
+            (40, self.velocity[1]),
+        ] {
+            b[off..off + 4].copy_from_slice(&value.to_le_bytes());
+        }
+        b[48..52].copy_from_slice(&(-1i32).to_le_bytes());
+        b[52..56].copy_from_slice(&(-1i32).to_le_bytes());
+        self.pending_flags = 0;
+        self.force_send = false;
+        self.next_send = now + Duration::from_millis(200);
+        if b == self.previous_packet {
+            return None;
+        }
+        self.previous_packet = b.clone();
+        Some(b)
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    pub(crate) fn scene() -> (World, ItemDatabase, Player) {
+        let mut b = 1u16.to_le_bytes().to_vec();
+        b.extend(2u32.to_le_bytes());
+        for id in 0..2u32 {
+            b.extend(id.to_le_bytes());
+            b.extend([0; 61]);
+        }
+        let mut items = ItemDatabase::parse_network(&b).unwrap();
+        items.records[1].collision_type = 1;
+        let mut tiles = vec![
+            crate::world::Tile {
+                foreground: 0,
+                background: 0,
+                parent: 0,
+                flags: 0,
+                extra: None
+            };
+            64
+        ];
+        for tile in &mut tiles[32..40] {
+            tile.foreground = 1;
+        }
+        let world = World {
+            version: 3,
+            flags: 0,
+            name: b"TEST".to_vec(),
+            width: 8,
+            height: 8,
+            tiles,
+            objects: vec![],
+            last_object_uid: 0,
+            environment: None,
+        };
+        let player=Player::spawn(b"spawn|avatar\nnetID|1\nname|Probe\ntype|local\ninvis|0\nmstate|0\nsmstate|0\nposXY|32|98\ncolrect|0|0|20|30\n").unwrap();
+        (world, items, player)
+    }
+    #[test]
+    fn walk_cap_drag_and_wall_sweep_do_not_tunnel() {
+        let (mut world, items, mut p) = scene();
+        world.tiles[3 * 8 + 4].foreground = 1;
+        for i in 0..100 {
+            p.step(
+                Input {
+                    right: true,
+                    ..Default::default()
+                },
+                &world,
+                &items,
+                0.017,
+                Duration::from_millis(i * 17),
+            )
+            .unwrap();
+        }
+        assert_eq!(p.position[0], 108.);
+        assert!(p.grounded);
+        assert_eq!(p.velocity[0], 0.);
+        p.position[0] = 32.;
+        p.velocity[0] = 250.;
+        p.step(
+            Input {
+                right: true,
+                ..Default::default()
+            },
+            &world,
+            &items,
+            0.017,
+            Duration::ZERO,
+        )
+        .unwrap();
+        assert!((p.velocity[0] - 229.6).abs() < 0.001); // Preserve recovered exact-cap drag branch.
+        for _ in 0..20 {
+            p.step(Input::default(), &world, &items, 0.017, Duration::ZERO)
+                .unwrap();
+        }
+        assert_eq!(p.velocity[0], 0.);
+    }
+    #[test]
+    fn held_jump_release_shortening_and_floor_landing() {
+        let (world, items, mut held) = scene();
+        let mut tapped = held.clone();
+        for p in [&mut held, &mut tapped] {
+            p.step(
+                Input {
+                    jump: true,
+                    jump_pressed: true,
+                    ..Default::default()
+                },
+                &world,
+                &items,
+                0.017,
+                Duration::ZERO,
+            )
+            .unwrap();
+            assert_eq!(p.velocity[1], -450.);
+        }
+        let mut min_held = held.position[1];
+        let mut min_tapped = tapped.position[1];
+        for i in 1..100 {
+            held.step(
+                Input {
+                    jump: true,
+                    ..Default::default()
+                },
+                &world,
+                &items,
+                0.017,
+                Duration::from_millis(i * 17),
+            )
+            .unwrap();
+            tapped
+                .step(
+                    Input::default(),
+                    &world,
+                    &items,
+                    0.017,
+                    Duration::from_millis(i * 17),
+                )
+                .unwrap();
+            min_held = min_held.min(held.position[1]);
+            min_tapped = min_tapped.min(tapped.position[1]);
+        }
+        assert!(min_held < min_tapped - 30.);
+        assert_eq!(held.position[1], 98.);
+        assert_eq!(tapped.position[1], 98.);
+        assert!(held.grounded && tapped.grounded);
+    }
+    #[test]
+    fn spawn_correction_remote_and_packet_contract() {
+        let (world, items, mut p) = scene();
+        p.remainder = [0.3, -0.2];
+        p.correct([50., 98.]).unwrap();
+        assert_eq!(p.remainder, [0.3, -0.2]);
+        p.step(
+            Input {
+                jump: true,
+                jump_pressed: true,
+                ..Default::default()
+            },
+            &world,
+            &items,
+            0.017,
+            Duration::ZERO,
+        )
+        .unwrap();
+        let bytes = p.packet(Duration::ZERO).unwrap();
+        assert_eq!(bytes.len(), 60);
+        let state = Movement::read(&bytes[4..]).unwrap();
+        assert_eq!(state.velocity[1], -450.);
+        assert_ne!(state.flags & 0x80, 0);
+        assert!(p.packet(Duration::from_millis(10)).is_none());
+        let mut remote = p.clone();
+        remote.local = false;
+        remote.position = [32., 98.];
+        remote.velocity = [0.; 2];
+        remote.receive(
+            Movement {
+                position: [52., 98.],
+                velocity: [20., 0.],
+                flags: 0x20,
+            },
+            Duration::ZERO,
+        );
+        remote
+            .step(
+                Input::default(),
+                &world,
+                &items,
+                0.017,
+                Duration::from_millis(100),
+            )
+            .unwrap();
+        assert_eq!(remote.position, [42., 98.]);
+        assert!(remote.packet(Duration::from_secs(1)).is_none());
+        assert!(Player::spawn(b"spawn|avatar\nnetID|1\n").is_err());
+    }
+    #[test]
+    fn one_way_platform_and_camera_small_world_clamp() {
+        let (world, mut items, mut p) = scene();
+        items.records[1].collision_type = 2;
+        p.step(Input::default(), &world, &items, 0.017, Duration::ZERO)
+            .unwrap();
+        assert!(p.grounded);
+        p.position[1] = 132.;
+        assert!(!blocked(&world, &items, p.position, p.size, [0., -1.], 1, false).unwrap());
+        let c = Camera::follow(&world, [10., 10.], [1024., 768.], 1., [768., 0.]);
+        assert_eq!(c.origin, [256. - 1024., 256. - 768.]);
+        assert_eq!(c.project(c.origin), [0., 0.]);
+    }
+}
+fn numbers(b: &[u8], count: usize) -> Result<Vec<f32>, String> {
+    let v = std::str::from_utf8(b)
+        .map_err(|_| "invalid spawn floats")?
+        .split('|')
+        .map(|x| {
+            x.parse::<f32>()
+                .map_err(|_| "invalid spawn float".to_string())
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    if v.len() != count || v.iter().any(|x| !x.is_finite() || x.abs() > 1_000_000.) {
+        return Err("invalid spawn float count/value".into());
+    }
+    Ok(v)
+}
+fn approach(value: f32, step: f32) -> f32 {
+    value.signum() * (value.abs() - step).max(0.)
+}
+fn blocked(
+    world: &World,
+    items: &ItemDatabase,
+    pos: [f32; 2],
+    size: [f32; 2],
+    offset: [f32; 2],
+    axis: usize,
+    support: bool,
+) -> Result<bool, String> {
+    let p = [pos[0] + offset[0], pos[1] + offset[1]];
+    let x0 = (p[0] / 32.).floor() as i32;
+    let y0 = (p[1] / 32.).floor() as i32;
+    let x1 = ((p[0] + size[0]) / 32.).ceil() as i32;
+    let y1 = ((p[1] + size[1]) / 32.).ceil() as i32;
+    for y in y0.max(0)..y1.min(world.height as i32) {
+        for x in x0.max(0)..x1.min(world.width as i32) {
+            let tile = &world.tiles[y as usize * world.width as usize + x as usize];
+            let item = &items.records[tile.foreground as usize];
+            let top = y as f32 * 32.;
+            if p[0] + size[0] <= x as f32 * 32.
+                || p[0] >= x as f32 * 32. + 32.
+                || p[1] + size[1] <= top
+                || p[1] >= top + 32.
+            {
+                continue;
+            }
+            let hit = match item.collision_type {
+                0 => false,
+                1 => true,
+                2 => {
+                    axis == 1
+                        && offset[1] > 0.
+                        && if support {
+                            pos[1].trunc() + size[1].trunc() == top
+                        } else {
+                            p[1].trunc() + size[1].trunc() == top + 1.
+                        }
+                }
+                7 => axis == 1 && offset[1] < 0. && !support,
+                5 => axis == 0 && (offset[0] > 0.) == (tile.flags & (1 << 5) != 0),
+                4 => tile.flags & (1 << 6) == 0,
+                9 => tile.flags & (1 << 6) != 0,
+                kind => {
+                    return Err(format!(
+                        "unsupported player collision type {kind} for item {}",
+                        tile.foreground
+                    ));
+                }
+            };
+            if hit {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
+}
+
+pub struct Players {
+    pub actors: BTreeMap<i32, Player>,
+    pub local_id: Option<i32>,
+    pub zoom: f32,
+}
+impl Default for Players {
+    fn default() -> Self {
+        Self {
+            actors: BTreeMap::new(),
+            local_id: None,
+            zoom: 2.,
+        }
+    }
+}
+impl Players {
+    pub fn spawn(&mut self, bytes: &[u8]) -> Result<(), String> {
+        let p = Player::spawn(bytes)?;
+        if self.actors.len() >= 256 && !self.actors.contains_key(&p.net_id) {
+            return Err("too many avatars".into());
+        }
+        if self.local_id == Some(p.net_id) {
+            self.local_id = None;
+        }
+        if p.local {
+            if let Some(id) = self.local_id {
+                self.actors.remove(&id);
+            }
+            self.local_id = Some(p.net_id);
+        }
+        self.actors.insert(p.net_id, p);
+        Ok(())
+    }
+    pub fn local(&self) -> Option<&Player> {
+        self.local_id.and_then(|id| self.actors.get(&id))
+    }
+    pub fn remove(&mut self, id: i32) {
+        self.actors.remove(&id);
+        if self.local_id == Some(id) {
+            self.local_id = None;
+        }
+    }
+    pub fn zoom_by(&mut self, delta: f32, width: f32) {
+        let best = if width > 1600. { 4. } else { 2. };
+        self.zoom = (self.zoom + self.zoom * delta).clamp(best * 0.5, 8.8);
+    }
+}
+#[derive(Clone, Copy, Debug)]
+pub struct Camera {
+    pub origin: [f32; 2],
+    pub zoom: f32,
+}
+impl Camera {
+    pub fn follow(
+        world: &World,
+        center: [f32; 2],
+        viewport: [f32; 2],
+        zoom: f32,
+        ui_edges: [f32; 2],
+    ) -> Self {
+        let zoom = zoom.max(0.01);
+        let span = [viewport[0] / zoom, viewport[1] / zoom];
+        let mut origin = [
+            center[0] - span[0] * 0.5,
+            center[1]
+                - (span[1] * 0.5
+                    - (viewport[1] * 0.5 - ((ui_edges[0] + ui_edges[1]) * 0.5 - 32.)) / zoom),
+        ];
+        for i in 0..2 {
+            if origin[i] < 0. {
+                origin[i] = 0.;
+            }
+            let max = [world.width, world.height][i] as f32 * 32. - span[i];
+            if origin[i] > max {
+                origin[i] = max;
+            }
+        }
+        Self { origin, zoom }
+    }
+    pub fn project(self, p: [f32; 2]) -> [f32; 2] {
+        [
+            ((p[0] - self.origin[0]) * self.zoom) as i32 as f32,
+            ((p[1] - self.origin[1]) * self.zoom) as i32 as f32,
+        ]
+    }
+}

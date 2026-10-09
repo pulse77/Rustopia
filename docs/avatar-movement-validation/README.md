@@ -2,6 +2,8 @@
 
 Status, 2026-10-10: **stopped for debugger failure at the user's request**. No held-input walking/jump trajectory has been recorded. This continues the [avatar parity research](../avatar-parity-research/README.md); it does not implement gameplay.
 
+Later user direction on 2026-10-10: skip this direct-measurement stage and implement now. Direct measurements/recordings can be performed on a later date. Do not request backend repairs or manual recordings as a prerequisite for the authorized implementation.
+
 ## New Windows static input findings
 
 The live project/target was confirmed as `GrowtopiaReversal-v2.994`, `Growtopia.exe`, Windows x86-64, image base `140000000`. Read-only HTTP tools were selected from the connected bridge's advertised schema. Raw requests and responses are retained under [evidence](evidence/).

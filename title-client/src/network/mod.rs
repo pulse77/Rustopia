@@ -1,6 +1,6 @@
 mod media_job;
 mod session;
-mod wire;
+pub(crate) mod wire;
 pub use media_job::MediaConfig;
 pub use media_job::default_cache as default_media_cache;
 use rusty_enet::{Event, Host, HostSettings, Packet, PeerID, RangeCoder};
@@ -135,6 +135,23 @@ impl Connection {
     pub fn status(&self) -> String {
         self.session.status()
     }
+    pub fn move_players(&mut self, input: crate::avatar::Input, dt: f32) {
+        if let Err(error) = self.session.step_players(input, dt, self.start.elapsed()) {
+            self.session.fail(error);
+            return;
+        }
+        while let Some(bytes) = self.session.take_outgoing() {
+            if let Err(error) = self
+                .host
+                .peer_mut(self.peer)
+                .send(0, &Packet::reliable(bytes))
+            {
+                self.session.fail(error.to_string());
+                break;
+            }
+        }
+        self.host.flush();
+    }
 }
 impl Drop for Connection {
     fn drop(&mut self) {
@@ -172,6 +189,7 @@ pub fn probe(
     media_config: Option<MediaConfig>,
     world_name: Option<&str>,
     capture: Option<&Path>,
+    movement_probe: bool,
 ) -> Result<(), String> {
     let world_goal = media_config.is_some();
     let render_config = media_config.clone();
@@ -179,6 +197,7 @@ pub fn probe(
     let mut validation_sent = false;
     let mut validation_started = None;
     let mut previous = String::new();
+    let mut spawn_wait = None;
     loop {
         connection.poll();
         // Local state/item metadata only: no raw server messages, tokens or login payloads.
@@ -247,6 +266,57 @@ pub fn probe(
                 return Ok(());
             }
             State::WorldLoaded => {
+                if movement_probe {
+                    if connection.session.avatars.local().is_none() {
+                        if spawn_wait.get_or_insert(Instant::now()).elapsed()
+                            > std::time::Duration::from_secs(10)
+                        {
+                            return Err("movement probe did not receive local OnSpawn".into());
+                        }
+                        std::thread::sleep(std::time::Duration::from_millis(5));
+                        continue;
+                    }
+                    let start = connection.session.avatars.local().unwrap().position;
+                    let mut highest = start[1];
+                    for frame in 0..150 {
+                        connection.poll();
+                        connection.move_players(
+                            crate::avatar::Input {
+                                right: (10..75).contains(&frame),
+                                jump: (55..75).contains(&frame),
+                                jump_pressed: frame == 55,
+                                left: false,
+                            },
+                            0.017,
+                        );
+                        if let State::Failed(error) = &connection.session.state {
+                            return Err(error.clone());
+                        }
+                        let player = connection
+                            .session
+                            .avatars
+                            .local()
+                            .ok_or("avatar lost during movement probe")?;
+                        highest = highest.min(player.position[1]);
+                        std::thread::sleep(std::time::Duration::from_millis(17));
+                    }
+                    let player = connection.session.avatars.local().unwrap();
+                    if player.position[0] < start[0] + 20.
+                        || highest > start[1] - 5.
+                        || !player.grounded
+                    {
+                        return Err("movement probe failed walk/jump/landing checks".into());
+                    }
+                    println!(
+                        "avatar-movement PASS local={} x={:.1}->{:.1} minimum-y={:.1} final-y={:.1} grounded={} (reconstruction-only fixture validation)",
+                        player.net_id,
+                        start[0],
+                        player.position[0],
+                        highest,
+                        player.position[1],
+                        player.grounded
+                    );
+                }
                 let world = connection
                     .session
                     .world
@@ -272,7 +342,7 @@ pub fn probe(
                         &resources,
                         world,
                         items,
-                        connection.session.spawn_position,
+                        &connection.session.avatars,
                     );
                     canvas.write_png(path)?;
                 }

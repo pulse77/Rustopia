@@ -43,13 +43,14 @@ pub struct Session {
     pub world: Option<crate::world::World>,
     pub validation: Option<(String, i32)>,
     pub spawn_position: Option<[f32; 2]>,
+    pub avatars: crate::avatar::Players,
     pub console: VecDeque<String>,
     validation_pending: bool,
     cache: Option<Vec<u8>>,
     outgoing: VecDeque<Vec<u8>>,
     name: String,
     deadline: Option<Duration>,
-    pending: Vec<(Duration, [Option<Variant>; 6])>,
+    pending: Vec<(Duration, i32, [Option<Variant>; 6])>,
     clock: Duration,
 }
 impl Session {
@@ -70,6 +71,7 @@ impl Session {
             world: None,
             validation: None,
             spawn_position: None,
+            avatars: crate::avatar::Players::default(),
             console: VecDeque::new(),
             validation_pending: false,
             cache,
@@ -89,12 +91,14 @@ impl Session {
         }
     }
     pub fn disconnected(&mut self) {
+        self.avatars = crate::avatar::Players::default();
         self.state = State::Disconnected;
         self.deadline = None;
         self.pending.clear();
         self.outgoing.clear();
     }
     pub fn fail(&mut self, error: impl Into<String>) {
+        self.avatars = crate::avatar::Players::default();
         self.state = State::Failed(error.into());
         self.deadline = None;
         self.pending.clear();
@@ -105,8 +109,8 @@ impl Session {
         let mut i = 0;
         while i < self.pending.len() {
             if self.pending[i].0 <= now {
-                let (_, slots) = self.pending.remove(i);
-                self.callback(slots)?;
+                let (_, net_id, slots) = self.pending.remove(i);
+                self.callback_for(net_id, slots)?;
             } else {
                 i += 1;
             }
@@ -169,16 +173,19 @@ impl Session {
                 }
                 Ok(())
             }
-            Message::Update(update) if update.subtype == 1 && update.net_id == -1 => {
+            Message::Update(update) if update.subtype == 1 => {
                 let slots = wire::variants(update.extension)?;
                 if update.delay > 0 {
                     if self.pending.len() >= 64 {
                         return Err("too many delayed callbacks".into());
                     }
-                    self.pending
-                        .push((now + Duration::from_millis(update.delay as u64), slots));
+                    self.pending.push((
+                        now + Duration::from_millis(update.delay as u64),
+                        update.net_id,
+                        slots,
+                    ));
                 } else {
-                    self.callback(slots)?;
+                    self.callback_for(update.net_id, slots)?;
                 }
                 Ok(())
             }
@@ -203,13 +210,61 @@ impl Session {
                 self.deadline = None;
                 Ok(())
             }
+            Message::Update(update) if update.subtype == 0 && self.state == State::WorldLoaded => {
+                if let Some(player) = self.avatars.actors.get_mut(&update.net_id) {
+                    player.receive(crate::avatar::Movement::read(update.payload)?, now);
+                }
+                Ok(())
+            }
             _ => Ok(()),
         }
     }
+    #[cfg(test)]
     fn callback(&mut self, slots: [Option<Variant>; 6]) -> Result<(), String> {
+        self.callback_for(-1, slots)
+    }
+    fn callback_for(&mut self, net_id: i32, slots: [Option<Variant>; 6]) -> Result<(), String> {
         let Some(Variant::String(name)) = &slots[0] else {
             return Err("callback name must be a string in slot zero".into());
         };
+        if net_id != -1 {
+            if let Some(player) = self.avatars.actors.get_mut(&net_id) {
+                match name.as_slice() {
+                    b"OnSetPos" => {
+                        let Some(Variant::Vec2(pos)) = slots[1] else {
+                            return Err("OnSetPos needs vec2".into());
+                        };
+                        player.correct(pos)?;
+                    }
+                    b"OnSetFreezeState" => {
+                        let value = match slots[1] {
+                            Some(Variant::Int(v)) => v != 0,
+                            Some(Variant::UInt(v)) => v != 0,
+                            _ => return Err("invalid freeze state".into()),
+                        };
+                        player.frozen = value;
+                    }
+                    b"OnSetClothing" => {
+                        for i in 0..3 {
+                            let Some(Variant::Vec3(ids)) = slots[i + 1] else {
+                                return Err("clothing needs three vec3 slots".into());
+                            };
+                            for j in 0..3 {
+                                if !ids[j].is_finite() || ids[j] < 0. || ids[j] > u16::MAX as f32 {
+                                    return Err("invalid clothing ID".into());
+                                }
+                                player.clothing[i * 3 + j] = ids[j] as u16;
+                            }
+                        }
+                        if let Some(Variant::UInt(color)) = slots[4] {
+                            player.skin = color;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            return Ok(());
+        }
         if name == ACCEPT && self.state == State::AwaitAcceptance {
             let Some(Variant::UInt(hash)) = slots[1] else {
                 return Err("acceptance item hash must be uint32 in slot one".into());
@@ -253,6 +308,8 @@ impl Session {
             self.menu_revision = self.menu_revision.wrapping_add(1);
             self.world = None;
             self.spawn_position = None;
+            self.avatars = crate::avatar::Players::default();
+            self.pending.clear(); // Do not apply delayed actor callbacks to a later world.
             self.validation_pending = false;
             self.state = State::WorldSelectReady;
             self.deadline = None;
@@ -270,22 +327,66 @@ impl Session {
             }
         } else if name == b"OnSpawn" && self.state == State::WorldLoaded {
             if let Some(Variant::String(data)) = &slots[1] {
-                if wire::field(data, b"type") == Some(b"local") {
-                    if let Some(position) = wire::field(data, b"posXY") {
-                        let text = String::from_utf8_lossy(position);
-                        if let Some((x, y)) = text.split_once('|') {
-                            if let (Ok(x), Ok(y)) = (x.parse::<f32>(), y.parse::<f32>()) {
-                                if x.is_finite() && y.is_finite() {
-                                    self.spawn_position = Some([x, y]);
-                                }
-                            }
-                        }
-                    }
+                self.avatars.spawn(data)?;
+                self.spawn_position = self.avatars.local().map(|p| p.position);
+            }
+        } else if name == b"OnRemove" && self.state == State::WorldLoaded {
+            let Some(Variant::String(data)) = &slots[1] else {
+                return Err("OnRemove needs a string".into());
+            };
+            let id = wire::field(data, b"netID").ok_or("remove missing netID")?;
+            let id = std::str::from_utf8(id)
+                .map_err(|_| "invalid remove ID")?
+                .parse()
+                .map_err(|_| "invalid remove ID")?;
+            self.avatars.remove(id);
+            self.spawn_position = self.avatars.local().map(|p| p.position);
+        } else if name == b"OnZoomCamera" && self.state == State::WorldLoaded {
+            if let Some(Variant::Float(scale)) = slots[1] {
+                if !scale.is_finite() || scale <= 0. {
+                    return Err("invalid zoom scale".into());
                 }
+                // Native sentinel chooses device-dependent best zoom; current logical viewport default.
+                self.avatars.zoom = if scale == 10000. {
+                    2.
+                } else {
+                    scale.clamp(0.01, 64.)
+                };
             }
         } else if name == b"OnSendToServer" {
             self.fail("server redirect requires an unimplemented transfer flow");
         }
+        Ok(())
+    }
+    pub fn step_players(
+        &mut self,
+        input: crate::avatar::Input,
+        dt: f32,
+        now: Duration,
+    ) -> Result<(), String> {
+        if self.state != State::WorldLoaded {
+            return Ok(());
+        }
+        let (Some(world), Some(items)) = (&self.world, &self.items) else {
+            return Ok(());
+        };
+        for player in self.avatars.actors.values_mut() {
+            player.step(
+                if player.local {
+                    input
+                } else {
+                    crate::avatar::Input::default()
+                },
+                world,
+                items,
+                dt,
+                now,
+            )?;
+            if let Some(packet) = player.packet(now) {
+                self.outgoing.push_back(packet);
+            }
+        }
+        self.spawn_position = self.avatars.local().map(|p| p.position);
         Ok(())
     }
     pub fn validate_world(&mut self, name: &str) -> Result<bool, String> {
@@ -312,6 +413,8 @@ impl Session {
         ));
         self.world = None;
         self.spawn_position = None;
+        self.avatars = crate::avatar::Players::default();
+        self.pending.clear();
         self.state = State::JoiningWorld;
         self.deadline = Some(self.clock + Duration::from_secs(30));
         Ok(())
@@ -341,6 +444,8 @@ impl Session {
         self.state = State::AwaitWorldSelect;
         self.world = None;
         self.spawn_position = None;
+        self.avatars = crate::avatar::Players::default();
+        self.pending.clear();
         self.deadline = Some(self.clock + Duration::from_secs(10));
         Ok(())
     }
@@ -429,6 +534,35 @@ pub fn world_name(name: &str) -> Result<&str, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn avatar_rpc_targeting_corrections_removal_and_delayed_lifecycle() {
+        let (world, items, player) = crate::avatar::tests::scene();
+        let mut session = Session::new("Probe").unwrap();
+        session.state = State::WorldLoaded;
+        session.world = Some(world);
+        session.items = Some(Arc::new(items));
+        session.avatars.local_id = Some(1);
+        session.avatars.actors.insert(1, player);
+        let mut correction = std::array::from_fn(|_| None);
+        correction[0] = Some(Variant::String(b"OnSetPos".to_vec()));
+        correction[1] = Some(Variant::Vec2([64., 98.]));
+        session
+            .pending
+            .push((Duration::from_millis(50), 1, correction));
+        session.tick(Duration::from_millis(49)).unwrap();
+        assert_eq!(session.avatars.local().unwrap().position, [32., 98.]);
+        session.tick(Duration::from_millis(50)).unwrap();
+        assert_eq!(session.avatars.local().unwrap().position, [64., 98.]);
+        let mut remove = std::array::from_fn(|_| None);
+        remove[0] = Some(Variant::String(b"OnRemove".to_vec()));
+        remove[1] = Some(Variant::String(b"netID|1".to_vec()));
+        session.callback(remove).unwrap();
+        assert!(session.avatars.local().is_none());
+        assert!(session.avatars.actors.is_empty());
+        session.state = State::AwaitWorldSelect;
+        menu(&mut session);
+        assert!(session.pending.is_empty());
+    }
     fn menu(s: &mut Session) {
         let mut slots = std::array::from_fn(|_| None);
         slots[0] = Some(Variant::String(b"OnRequestWorldSelectMenu".to_vec()));

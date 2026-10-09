@@ -21,6 +21,7 @@ pub struct Update<'a> {
     pub net_id: i32,
     pub delay: i32,
     pub extension: &'a [u8],
+    pub payload: &'a [u8],
 }
 
 pub fn decode(bytes: &[u8]) -> Result<Message<'_>, String> {
@@ -47,6 +48,7 @@ pub fn decode(bytes: &[u8]) -> Result<Message<'_>, String> {
                 net_id: u32_at(bytes, 8)? as i32,
                 delay: u32_at(bytes, 24)? as i32,
                 extension,
+                payload: &bytes[4..60],
             })
         }
         other => Message::Unknown(other),

@@ -249,6 +249,12 @@ impl WorldRenderer {
         root: &Path,
         cache: &Path,
     ) -> Result<(), String> {
+        // Original base character layers. Exact native atlas/limb choreography is still partial.
+        for name in ["game/player_head.rttex", "game/player_face.rttex"] {
+            let file = crate::media::safe_cache_path(root, name)?;
+            self.textures
+                .insert(name.into(), assets::load_texture(file)?);
+        }
         for tile in &world.tiles {
             for id in [tile.background, tile.foreground] {
                 if id == 0 {
@@ -289,29 +295,36 @@ impl WorldRenderer {
         res: &Resources,
         world: &World,
         db: &ItemDatabase,
-        position: Option<[f32; 2]>,
+        players: &crate::avatar::Players,
     ) {
         c.fill([96, 215, 242, 255]);
         let w = c.width as f32;
         let h = c.height as f32;
-        // Camera and special tile animation remain a separately tracked reconstruction gap.
-        let scale = (w / 1024.).max(0.5);
+        let scale = players.zoom;
         let size = 32. * scale;
         let door = world
             .tiles
             .iter()
             .position(|t| db.records[t.foreground as usize].action == 2);
-        let center = position.unwrap_or_else(|| {
-            door.map(|i| {
+        let center = players
+            .local()
+            .map(|p| {
                 [
-                    (i as u32 % world.width) as f32 * 32.,
-                    (i as u32 / world.width) as f32 * 32.,
+                    p.position[0] + p.size[0] * 0.5,
+                    p.position[1] + p.size[1] * 0.5,
                 ]
             })
-            .unwrap_or([world.width as f32 * 16., world.height as f32 * 16.])
-        });
-        let ox = (center[0] * scale - w / 2.).clamp(0., (world.width as f32 * size - w).max(0.));
-        let oy = (center[1] * scale - h / 2.).clamp(0., (world.height as f32 * size - h).max(0.));
+            .unwrap_or_else(|| {
+                door.map(|i| {
+                    [
+                        (i as u32 % world.width) as f32 * 32.,
+                        (i as u32 / world.width) as f32 * 32.,
+                    ]
+                })
+                .unwrap_or([world.width as f32 * 16., world.height as f32 * 16.])
+            });
+        // Current HUD has no console/inventory panels; its boundaries are bottom and zero.
+        let camera = crate::avatar::Camera::follow(world, center, [w, h], scale, [h, 0.]);
         for background in [true, false] {
             for (i, tile) in world.tiles.iter().enumerate() {
                 let id = if background {
@@ -322,8 +335,10 @@ impl WorldRenderer {
                 if id == 0 {
                     continue;
                 }
-                let x = (i as u32 % world.width) as f32 * size - ox;
-                let y = (i as u32 / world.width) as f32 * size - oy;
+                let [x, y] = camera.project([
+                    (i as u32 % world.width) as f32 * 32.,
+                    (i as u32 / world.width) as f32 * 32.,
+                ]);
                 if x + size < 0. || y + size < 0. || x > w || y > h {
                     continue;
                 }
@@ -354,6 +369,75 @@ impl WorldRenderer {
                 }
             }
         }
+        for player in players.actors.values() {
+            if player.invisible && !player.local {
+                continue;
+            }
+            let [x, y] = camera.project([
+                player.position[0] + player.size[0] * 0.5 - 16.,
+                player.position[1] + player.size[1] - 32.,
+            ]);
+            let frame = if player.animation == 1 {
+                (player.walk_phase * 2.) as u32 % 4
+            } else if player.animation == 2 {
+                1
+            } else {
+                0
+            };
+            let row = if player.animation == 1 { 1. } else { 0. };
+            let dst = Rect {
+                x,
+                y,
+                w: 32. * scale,
+                h: 32. * scale,
+            };
+            if let Some(t) = self.textures.get("game/player_head.rttex") {
+                c.blit_oriented(
+                    t,
+                    Rect {
+                        x: frame as f32 * 32.,
+                        y: row * 32.,
+                        w: 32.,
+                        h: 32.,
+                    },
+                    dst,
+                    WHITE,
+                    false,
+                    player.facing_left,
+                );
+            }
+            if let Some(t) = self.textures.get("game/player_face.rttex") {
+                c.blit_oriented(
+                    t,
+                    Rect {
+                        x: 0.,
+                        y: 0.,
+                        w: 32.,
+                        h: 32.,
+                    },
+                    dst,
+                    WHITE,
+                    false,
+                    player.facing_left,
+                );
+            }
+            let label = camera.project([
+                player.position[0] + player.size[0] * 0.5,
+                player.position[1] - 12.,
+            ]);
+            let label_width = res
+                .normal
+                .text_width(&player.name, 12. * scale / res.normal.line_height as f32);
+            c.label(
+                res,
+                &player.name,
+                label[0] - label_width * 0.5,
+                label[1],
+                12. * scale,
+                WHITE,
+                true,
+            );
+        }
         c.label(
             res,
             &String::from_utf8_lossy(&world.name),
@@ -373,6 +457,15 @@ impl WorldRenderer {
             false,
             [145, 185, 200, 255],
             Action::LeaveWorld,
+        );
+        c.label(
+            res,
+            "A/D or arrows: move   W/Up/Space: jump   Wheel: zoom",
+            16.,
+            h - 24.,
+            16.,
+            WHITE,
+            true,
         );
     }
 }
