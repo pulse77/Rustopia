@@ -67,6 +67,9 @@ runtime equivalence or authenticity of the converted item values.
 
 Bevy window checks passed menu/settings/keyboard behavior, private login through
 selection, Enter World through loaded TEST and map Back through a fresh selector.
+The world button then joined TEST again successfully. The release executable was
+built, copied to `title-client/dist/Growtopia.exe`, and passed the same headless
+validation/reply/join/map/capture check against the isolated validation fixture.
 Validation scripts stop only their own processes and write generated artifacts
 under ignored `title-client/validation`. Supplied binaries, assets, data and saves
 were preserved. Dependency set/licenses are unchanged.
