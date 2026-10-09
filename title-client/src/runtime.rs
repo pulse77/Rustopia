@@ -677,7 +677,10 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
             client.world_edit_time = time.elapsed_secs() - 2.;
             client.dirty = true;
         }
-        client.selector.waiting = false;
+        if client.selector.waiting {
+            client.selector.waiting = false;
+            client.dirty = true;
+        }
         if let Some((name, available)) = connection.session.validation.take() {
             client.validated_name = name;
             client.selector.create = available == 1;
