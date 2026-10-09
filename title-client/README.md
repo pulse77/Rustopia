@@ -81,7 +81,7 @@ Static evidence and verification are recorded in `../docs/title-reconstruction.m
 The source is MIT licensed; dependency license metadata is in
 `DEPENDENCIES.md`. Original game assets retain their original ownership/licensing.
 
-## Private-server login and item validation
+## Private-server login, item/media validation and world-select response
 
 Build the current source; the previous `dist/Growtopia.exe` remains the title-only
 artifact until repackaged. Launch with an explicit IP endpoint, select Play
@@ -99,11 +99,32 @@ labels plus item version/count/hash/source. It never reads account credentials.
 After acceptance, a matching cache is parsed; absent/stale caches cause
 `refresh_item_data`, followed by validation of the subtype-16 response.
 Downloaded records remain in memory and no supplied database is overwritten.
-The client stops before media validation and world entry. No default public
+The item-only probe stops there. GUI Connect continues through the media gate,
+updates missing/mismatched files in a separate cache, sends `enter_game` and
+receives the world-selection response. Selector UI/join and world loading remain
+the next slice. No default public
 endpoint, HTTP discovery, redirect or automatic reconnect is implemented yet.
 The minimal guest login omits native device identifiers and uses a deterministic
 NUL trailer; full native login parity remains unverified. Cancel or Escape
 closes the connection.
+
+The server needs HTTP asset serving for mismatched media. From the workspace
+root, use the fixture's matching bundled asset folder:
+
+```powershell
+.\GrowtopiaServer\server\run.cmd --http-port 17092 --items "$PWD\GrowtopiaServer\GrowtopiaGame\items-legacy-avatar.dat" --assets "$PWD\GrowtopiaServer\GrowtopiaGame"
+```
+
+Download targets are confined to `%LOCALAPPDATA%/GrowtopiaRewrite/media` by
+default. `--media-cache DIR` selects another overlay outside the supplied assets.
+Each download's raw-file hash is checked before publication; RTPACK data is not
+inflated for hashing. The original asset directory is read-only.
+
+From `title-client`, run the longer headless check:
+
+```powershell
+.\target\debug\growtopia-title.exe --world-select-probe --server 127.0.0.1:17091 --assets '..\Growtopia v2-994' --media-cache validation/manual-media-cache
+```
 
 Use `--items FILE` for an explicit read-only network/cache database. The GUI
 otherwise considers `items.dat` in the asset directory if present. A differing
@@ -125,11 +146,12 @@ cargo build --locked
 .\scripts\network-smoke.ps1 -WindowSmoke
 ```
 
-The script uses a separate loopback port, copies the server executable to a new
-validation directory, tests downloaded and matching-cache item paths and stops
-only the server it created. `-WindowSmoke` also exercises menu Connect and item
-validation in a real Bevy window. The legacy fixture's serialized format agrees
+The script uses separate loopback UDP/HTTP ports, copies the server executable
+to a new validation directory, tests item paths, five required media downloads,
+warm cache reuse and the world-select response, and stops only the server it
+created. `-WindowSmoke` exercises menu Connect through that response in a real
+Bevy window. The legacy fixture's serialized format agrees
 with the Windows 2.994 network reader; its converted item values are not an
 authentic 2.994 database. Original-client runtime comparison remains pending.
-See `../docs/item-validation-milestone.md` and `../docs/items-recovery.md` for
-current coverage; `../docs/networking-milestone.md` records the earlier handshake.
+See `../docs/media-gate-milestone.md` and `../docs/media-recovery.md` for current
+coverage. The item/handshake milestone reports record the earlier slices.

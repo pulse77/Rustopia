@@ -1,6 +1,7 @@
 use super::wire::{self, Message, Variant};
 use crate::items::{self, ItemDatabase};
 use std::collections::VecDeque;
+use std::sync::Arc;
 use std::time::Duration;
 
 pub const ACCEPT: &[u8] = b"OnSuperMainStartAcceptLogonHrdxs47254722215a";
@@ -18,6 +19,9 @@ pub enum State {
         count: usize,
         source: ItemSource,
     },
+    CheckingMedia,
+    AwaitWorldSelect,
+    WorldSelectReady,
     Disconnected,
     Failed(String),
 }
@@ -30,7 +34,9 @@ pub enum ItemSource {
 pub struct Session {
     pub state: State,
     pub server_message: Option<String>,
-    pub items: Option<ItemDatabase>,
+    pub items: Option<Arc<ItemDatabase>>,
+    pub cdn: Option<(String, String)>,
+    pub world_select: Option<Vec<u8>>,
     cache: Option<Vec<u8>>,
     outgoing: VecDeque<Vec<u8>>,
     name: String,
@@ -50,6 +56,8 @@ impl Session {
             state: State::Connecting,
             server_message: None,
             items: None,
+            cdn: None,
+            world_select: None,
             cache,
             outgoing: VecDeque::new(),
             name: name.into(),
@@ -90,7 +98,7 @@ impl Session {
             }
         }
         if self.deadline.is_some_and(|deadline| now >= deadline) {
-            self.fail("connection, login or item transfer timed out");
+            self.fail("connection, login, item/media transfer or world selection timed out");
         }
         Ok(())
     }
@@ -165,6 +173,14 @@ impl Session {
             let Some(Variant::UInt(hash)) = slots[1] else {
                 return Err("acceptance item hash must be uint32 in slot one".into());
             };
+            if let (Some(Variant::String(host)), Some(Variant::String(prefix))) =
+                (&slots[2], &slots[3])
+            {
+                self.cdn = Some((
+                    String::from_utf8(host.clone()).map_err(|_| "CDN host is not UTF-8")?,
+                    String::from_utf8(prefix.clone()).map_err(|_| "CDN prefix is not UTF-8")?,
+                ));
+            }
             if self
                 .cache
                 .as_deref()
@@ -180,6 +196,13 @@ impl Session {
                 // Transfer deadline is a rewrite policy; measured from the most recent poll/tick.
                 self.deadline = Some(self.clock + Duration::from_secs(30));
             }
+        } else if name == b"OnRequestWorldSelectMenu" && self.state == State::AwaitWorldSelect {
+            let Some(Variant::String(payload)) = &slots[1] else {
+                return Err("world-select callback needs a string in slot one".into());
+            };
+            self.world_select = Some(payload.clone());
+            self.state = State::WorldSelectReady;
+            self.deadline = None;
         } else if name == b"OnSendToServer" {
             self.fail("server redirect requires an unimplemented transfer flow");
         }
@@ -202,8 +225,26 @@ impl Session {
             count: database.records.len(),
             source,
         };
-        self.items = Some(database);
+        self.items = Some(Arc::new(database));
         self.deadline = None;
+        Ok(())
+    }
+    pub fn begin_media(&mut self, now: Duration) -> Result<(), String> {
+        if !matches!(self.state, State::ItemsValidated { .. }) {
+            return Err("media validation requires validated items".into());
+        }
+        self.state = State::CheckingMedia;
+        self.deadline = Some(now + Duration::from_secs(120));
+        Ok(())
+    }
+    pub fn media_ready(&mut self, now: Duration) -> Result<(), String> {
+        if self.state != State::CheckingMedia {
+            return Err("media completion arrived outside the media gate".into());
+        }
+        self.state = State::AwaitWorldSelect;
+        self.outgoing
+            .push_back(wire::text_packet(2, "action|enter_game\n"));
+        self.deadline = Some(now + Duration::from_secs(10));
         Ok(())
     }
     pub fn status(&self) -> String {
@@ -223,6 +264,13 @@ impl Session {
             } => format!(
                 "Item database validated: {count} items, version {version} ({source:?}). Media validation and world entry are next."
             ),
+            State::CheckingMedia => "Checking and updating required game files...".into(),
+            State::AwaitWorldSelect => {
+                "Required files verified; requesting world selection...".into()
+            }
+            State::WorldSelectReady => {
+                "World selection received. World loading is the next milestone.".into()
+            }
             State::Disconnected => "Disconnected from private server.".into(),
             State::Failed(error) => error.clone(),
         }
@@ -378,5 +426,47 @@ mod tests {
         accepted[end - 4..].copy_from_slice(&items::hash(&bytes).to_le_bytes());
         assert!(s.receive(&accepted, Duration::ZERO).is_err());
         assert!(s.items.is_none());
+    }
+    #[test]
+    fn media_gate_sends_enter_once_then_accepts_world_select_callback() {
+        let bytes = fixture();
+        let mut s = login(Some(bytes.clone()), items::hash(&bytes));
+        assert!(s.media_ready(Duration::ZERO).is_err());
+        s.begin_media(Duration::ZERO).unwrap();
+        assert!(s.take_outgoing().is_none());
+        // Premature server callbacks cannot skip validation.
+        let mut slots = std::array::from_fn(|_| None);
+        slots[0] = Some(Variant::String(b"OnRequestWorldSelectMenu".to_vec()));
+        slots[1] = Some(Variant::String(b"default|TEST\n".to_vec()));
+        s.callback(slots.clone()).unwrap();
+        assert_eq!(s.state, State::CheckingMedia);
+        assert!(s.world_select.is_none());
+        s.media_ready(Duration::from_secs(1)).unwrap();
+        assert_eq!(
+            s.take_outgoing().unwrap(),
+            wire::text_packet(2, "action|enter_game\n")
+        );
+        assert!(s.take_outgoing().is_none());
+        assert!(s.media_ready(Duration::from_secs(2)).is_err());
+        s.callback(slots).unwrap();
+        assert_eq!(s.state, State::WorldSelectReady);
+        assert_eq!(s.world_select.as_deref(), Some(&b"default|TEST\n"[..]));
+        s.tick(Duration::from_secs(1000)).unwrap();
+        assert_eq!(s.state, State::WorldSelectReady);
+    }
+    #[test]
+    fn cancelled_or_failed_media_never_enters_game() {
+        let bytes = fixture();
+        for disconnected in [true, false] {
+            let mut s = login(Some(bytes.clone()), items::hash(&bytes));
+            s.begin_media(Duration::ZERO).unwrap();
+            if disconnected {
+                s.disconnected();
+            } else {
+                s.fail("bad media hash");
+            }
+            assert!(s.media_ready(Duration::ZERO).is_err());
+            assert!(s.take_outgoing().is_none());
+        }
     }
 }

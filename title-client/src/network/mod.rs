@@ -1,5 +1,8 @@
+mod media_job;
 mod session;
 mod wire;
+pub use media_job::MediaConfig;
+pub use media_job::default_cache as default_media_cache;
 use rusty_enet::{Event, Host, HostSettings, Packet, PeerID, RangeCoder};
 pub use session::State;
 use std::{
@@ -15,9 +18,17 @@ pub struct Connection {
     peer: PeerID,
     pub session: session::Session,
     start: Instant,
+    media_config: Option<MediaConfig>,
+    media_job: Option<media_job::MediaJob>,
+    pub media_report: Option<media_job::MediaReport>,
 }
 impl Connection {
-    pub fn connect(endpoint: SocketAddr, name: &str, cache: Option<&Path>) -> Result<Self, String> {
+    pub fn connect(
+        endpoint: SocketAddr,
+        name: &str,
+        cache: Option<&Path>,
+        media_config: Option<MediaConfig>,
+    ) -> Result<Self, String> {
         if endpoint.port() == 0 || endpoint.ip().is_unspecified() || endpoint.ip().is_multicast() {
             return Err("private server requires a unicast IP address and nonzero port".into());
         }
@@ -52,6 +63,9 @@ impl Connection {
             peer,
             session,
             start: Instant::now(),
+            media_config,
+            media_job: None,
+            media_report: None,
         })
     }
     pub fn poll(&mut self) {
@@ -63,6 +77,9 @@ impl Connection {
         }
         if matches!(self.session.state, State::Failed(_)) {
             self.host.peer_mut(self.peer).reset();
+        }
+        if matches!(self.session.state, State::Failed(_) | State::Disconnected) {
+            self.media_job = None;
         }
     }
     fn poll_inner(&mut self) -> Result<(), String> {
@@ -82,6 +99,29 @@ impl Connection {
             }
         }
         self.session.tick(self.start.elapsed())?;
+        if matches!(self.session.state, State::ItemsValidated { .. })
+            && let Some(config) = self.media_config.take()
+        {
+            let items = self
+                .session
+                .items
+                .clone()
+                .ok_or("validated item database missing")?;
+            self.session.begin_media(self.start.elapsed())?;
+            self.media_job = Some(media_job::MediaJob::start(
+                items,
+                config,
+                self.session.cdn.clone(),
+            ));
+        }
+        if let Some(job) = &self.media_job
+            && let Some(result) = job.poll()
+        {
+            let report = result?;
+            self.session.media_ready(self.start.elapsed())?;
+            self.media_report = Some(report);
+            self.media_job = None;
+        }
         while let Some(bytes) = self.session.take_outgoing() {
             self.host
                 .peer_mut(self.peer)
@@ -125,8 +165,13 @@ pub fn check_items(path: &Path) -> Result<(), String> {
     );
     Ok(())
 }
-pub fn probe(endpoint: SocketAddr, cache: Option<&Path>) -> Result<(), String> {
-    let mut connection = Connection::connect(endpoint, "RewriteProbe", cache)?;
+pub fn probe(
+    endpoint: SocketAddr,
+    cache: Option<&Path>,
+    media_config: Option<MediaConfig>,
+) -> Result<(), String> {
+    let world_goal = media_config.is_some();
+    let mut connection = Connection::connect(endpoint, "RewriteProbe", cache, media_config)?;
     let mut previous = String::new();
     loop {
         connection.poll();
@@ -137,6 +182,9 @@ pub fn probe(endpoint: SocketAddr, cache: Option<&Path>) -> Result<(), String> {
             State::AwaitAcceptance => "await-acceptance",
             State::AwaitItems { .. } => "await-items",
             State::ItemsValidated { .. } => "items-validated",
+            State::CheckingMedia => "checking-media",
+            State::AwaitWorldSelect => "await-world-select",
+            State::WorldSelectReady => "world-select-ready",
             State::Disconnected => "disconnected",
             State::Failed(_) => "failed",
         };
@@ -150,10 +198,27 @@ pub fn probe(endpoint: SocketAddr, cache: Option<&Path>) -> Result<(), String> {
                 count,
                 source,
                 hash,
-            } => {
+            } if !world_goal => {
                 println!(
                     "items: validated version={version} count={count} hash={hash} source={source:?}"
                 );
+                return Ok(());
+            }
+            State::WorldSelectReady => {
+                let report = connection
+                    .media_report
+                    .as_ref()
+                    .ok_or("media completion report missing")?;
+                println!(
+                    "media: validated files={} downloaded={}",
+                    report.files, report.downloaded
+                );
+                let payload = connection
+                    .session
+                    .world_select
+                    .as_ref()
+                    .ok_or("world selection payload missing")?;
+                println!("world-select: received bytes={}", payload.len());
                 return Ok(());
             }
             State::Failed(error) => return Err(error.clone()),

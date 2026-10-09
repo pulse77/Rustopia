@@ -40,11 +40,12 @@ upstream license texts when distributing source or binary packages.
 | atomic-waker | 1.1.2 | Apache-2.0 OR MIT | [source](https://github.com/smol-rs/atomic-waker) |
 | atomicow | 1.2.0 | MIT OR Apache-2.0 | [source](https://github.com/bevyengine/atomicow) |
 | autocfg | 1.5.1 | Apache-2.0 OR MIT | [source](https://github.com/cuviper/autocfg) |
+| base64 | 0.23.1 | MIT OR Apache-2.0 | [source](https://github.com/marshallpierce/rust-base64) |
 | bevy | 0.18.1 | MIT OR Apache-2.0 | [source](https://github.com/bevyengine/bevy) |
 | bevy_a11y | 0.18.1 | MIT OR Apache-2.0 | [source](https://github.com/bevyengine/bevy) |
 | bevy_android | 0.18.1 | MIT OR Apache-2.0 | [source](https://github.com/bevyengine/bevy) |
 | bevy_animation | 0.18.1 | MIT OR Apache-2.0 | [source](https://github.com/bevyengine/bevy) |
-| bevy_animation_macros | 0.18.1 | MIT OR Apache-2.0 |  |
+| bevy_animation_macros | 0.18.1 | MIT OR Apache-2.0 | — |
 | bevy_anti_alias | 0.18.1 | MIT OR Apache-2.0 | [source](https://github.com/bevyengine/bevy) |
 | bevy_app | 0.18.1 | MIT OR Apache-2.0 | [source](https://github.com/bevyengine/bevy) |
 | bevy_asset | 0.18.1 | MIT OR Apache-2.0 | [source](https://github.com/bevyengine/bevy) |
@@ -57,7 +58,7 @@ upstream license texts when distributing source or binary packages.
 | bevy_dev_tools | 0.18.1 | MIT OR Apache-2.0 | [source](https://github.com/bevyengine/bevy) |
 | bevy_diagnostic | 0.18.1 | MIT OR Apache-2.0 | [source](https://github.com/bevyengine/bevy) |
 | bevy_ecs | 0.18.1 | MIT OR Apache-2.0 | [source](https://github.com/bevyengine/bevy) |
-| bevy_ecs_macros | 0.18.1 | MIT OR Apache-2.0 |  |
+| bevy_ecs_macros | 0.18.1 | MIT OR Apache-2.0 | — |
 | bevy_encase_derive | 0.18.1 | MIT OR Apache-2.0 | [source](https://github.com/bevyengine/bevy) |
 | bevy_feathers | 0.18.1 | MIT OR Apache-2.0 | [source](https://github.com/bevyengine/bevy) |
 | bevy_gilrs | 0.18.1 | MIT OR Apache-2.0 | [source](https://github.com/bevyengine/bevy) |
@@ -88,7 +89,7 @@ upstream license texts when distributing source or binary packages.
 | bevy_sprite | 0.18.1 | MIT OR Apache-2.0 | [source](https://github.com/bevyengine/bevy) |
 | bevy_sprite_render | 0.18.1 | MIT OR Apache-2.0 | [source](https://github.com/bevyengine/bevy) |
 | bevy_state | 0.18.1 | MIT OR Apache-2.0 | [source](https://github.com/bevyengine/bevy) |
-| bevy_state_macros | 0.18.1 | MIT OR Apache-2.0 |  |
+| bevy_state_macros | 0.18.1 | MIT OR Apache-2.0 | — |
 | bevy_tasks | 0.18.1 | MIT OR Apache-2.0 | [source](https://github.com/bevyengine/bevy) |
 | bevy_text | 0.18.1 | MIT OR Apache-2.0 | [source](https://github.com/bevyengine/bevy) |
 | bevy_time | 0.18.1 | MIT OR Apache-2.0 | [source](https://github.com/bevyengine/bevy) |
@@ -159,6 +160,7 @@ upstream license texts when distributing source or binary packages.
 | derive_more-impl | 2.1.1 | MIT | [source](https://github.com/JelteF/derive_more) |
 | dispatch | 0.2.0 | MIT | [source](http://github.com/SSheldon/rust-dispatch) |
 | dispatch2 | 0.3.1 | Zlib OR Apache-2.0 OR MIT | [source](https://github.com/madsmtm/objc2) |
+| displaydoc | 0.2.7 | MIT OR Apache-2.0 | [source](https://github.com/yaahc/displaydoc) |
 | disqualified | 1.1.0 | MIT OR Apache-2.0 | [source](https://github.com/bevyengine/disqualified) |
 | dlib | 0.5.3 | MIT | [source](https://github.com/elinorbgr/dlib) |
 | document-features | 0.2.12 | MIT OR Apache-2.0 | [source](https://github.com/slint-ui/document-features) |
@@ -187,14 +189,18 @@ upstream license texts when distributing source or binary packages.
 | font-types | 0.12.6 | MIT OR Apache-2.0 | [source](https://github.com/googlefonts/fontations) |
 | fontconfig-parser | 0.5.8 | MIT | [source](https://github.com/Riey/fontconfig-parser) |
 | fontdb | 0.23.0 | MIT | [source](https://github.com/RazrFalcon/fontdb) |
+| foreign-types | 0.3.2 | MIT/Apache-2.0 | [source](https://github.com/sfackler/foreign-types) |
 | foreign-types | 0.5.0 | MIT/Apache-2.0 | [source](https://github.com/sfackler/foreign-types) |
 | foreign-types-macros | 0.2.4 | MIT/Apache-2.0 | [source](https://github.com/sfackler/foreign-types) |
+| foreign-types-shared | 0.1.1 | MIT/Apache-2.0 | [source](https://github.com/sfackler/foreign-types) |
 | foreign-types-shared | 0.3.1 | MIT/Apache-2.0 | [source](https://github.com/sfackler/foreign-types) |
+| form_urlencoded | 1.2.2 | MIT OR Apache-2.0 | [source](https://github.com/servo/rust-url) |
 | futures-channel | 0.3.34 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/futures-rs) |
 | futures-core | 0.3.34 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/futures-rs) |
 | futures-io | 0.3.34 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/futures-rs) |
 | futures-lite | 2.6.1 | Apache-2.0 OR MIT | [source](https://github.com/smol-rs/futures-lite) |
 | futures-macro | 0.3.34 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/futures-rs) |
+| futures-sink | 0.3.34 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/futures-rs) |
 | futures-task | 0.3.34 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/futures-rs) |
 | futures-util | 0.3.34 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/futures-rs) |
 | gethostname | 1.1.0 | Apache-2.0 | [source](https://codeberg.org/swsnr/gethostname.rs.git) |
@@ -213,7 +219,7 @@ upstream license texts when distributing source or binary packages.
 | gpu-descriptor | 0.3.2 | MIT OR Apache-2.0 | [source](https://github.com/zakarumych/gpu-descriptor) |
 | gpu-descriptor-types | 0.2.0 | MIT OR Apache-2.0 | [source](https://github.com/zakarumych/gpu-descriptor) |
 | grid | 1.0.1 | MIT | [source](https://github.com/becheran/grid) |
-| growtopia-title | 0.1.0 | MIT |  |
+| growtopia-title | 0.1.0 | MIT | — |
 | guillotiere | 0.6.2 | MIT/Apache-2.0 | [source](https://github.com/nical/guillotiere) |
 | half | 2.7.1 | MIT OR Apache-2.0 | [source](https://github.com/VoidStarKat/half-rs) |
 | harfrust | 0.4.1 | MIT | [source](https://github.com/harfbuzz/harfrust) |
@@ -226,13 +232,31 @@ upstream license texts when distributing source or binary packages.
 | hexasphere | 16.0.0 | MIT OR Apache-2.0 | [source](https://github.com/OptimisticPeach/hexasphere.git) |
 | hexf-parse | 0.2.1 | CC0-1.0 | [source](https://github.com/lifthrasiir/hexf) |
 | hound | 3.5.1 | Apache-2.0 | [source](https://github.com/ruuda/hound) |
+| http | 1.5.0 | MIT OR Apache-2.0 | [source](https://github.com/hyperium/http) |
+| http-body | 1.1.0 | MIT | [source](https://github.com/hyperium/http-body) |
+| http-body-util | 0.1.5 | MIT | [source](https://github.com/hyperium/http-body) |
+| httparse | 1.10.1 | MIT OR Apache-2.0 | [source](https://github.com/seanmonstar/httparse) |
+| hyper | 1.12.0 | MIT | [source](https://github.com/hyperium/hyper) |
+| hyper-tls | 0.6.0 | MIT/Apache-2.0 | [source](https://github.com/hyperium/hyper-tls) |
+| hyper-util | 0.1.21 | MIT | [source](https://github.com/hyperium/hyper-util) |
+| icu_collections | 2.3.0 | Unicode-3.0 | [source](https://github.com/unicode-org/icu4x) |
+| icu_locale_core | 2.3.0 | Unicode-3.0 | [source](https://github.com/unicode-org/icu4x) |
+| icu_normalizer | 2.3.0 | Unicode-3.0 | [source](https://github.com/unicode-org/icu4x) |
+| icu_normalizer_data | 2.3.0 | Unicode-3.0 | [source](https://github.com/unicode-org/icu4x) |
+| icu_properties | 2.3.0 | Unicode-3.0 | [source](https://github.com/unicode-org/icu4x) |
+| icu_properties_data | 2.3.0 | Unicode-3.0 | [source](https://github.com/unicode-org/icu4x) |
+| icu_provider | 2.3.1 | Unicode-3.0 | [source](https://github.com/unicode-org/icu4x) |
+| idna | 1.1.0 | MIT OR Apache-2.0 | [source](https://github.com/servo/rust-url/) |
+| idna_adapter | 1.2.2 | Apache-2.0 OR MIT | [source](https://github.com/hsivonen/idna_adapter) |
 | image | 0.25.10 | MIT OR Apache-2.0 | [source](https://github.com/image-rs/image) |
 | indexmap | 2.14.2 | Apache-2.0 OR MIT | [source](https://github.com/indexmap-rs/indexmap) |
 | inotify | 0.11.5 | ISC | [source](https://github.com/hannobraun/inotify-rs) |
 | inotify-sys | 0.1.8 | ISC | [source](https://github.com/hannobraun/inotify-sys) |
 | inventory | 0.3.25 | MIT OR Apache-2.0 | [source](https://github.com/dtolnay/inventory) |
+| ipnet | 2.12.2 | MIT OR Apache-2.0 | [source](https://github.com/krisprice/ipnet) |
 | itertools | 0.13.0 | MIT OR Apache-2.0 | [source](https://github.com/rust-itertools/itertools) |
 | itertools | 0.14.0 | MIT OR Apache-2.0 | [source](https://github.com/rust-itertools/itertools) |
+| itoa | 1.0.18 | MIT OR Apache-2.0 | [source](https://github.com/dtolnay/itoa) |
 | jni | 0.21.1 | MIT/Apache-2.0 | [source](https://github.com/jni-rs/jni-rs) |
 | jni | 0.22.4 | MIT OR Apache-2.0 | [source](https://github.com/jni-rs/jni-rs) |
 | jni-macros | 0.22.4 | MIT OR Apache-2.0 | [source](https://github.com/jni-rs/jni-rs) |
@@ -253,6 +277,7 @@ upstream license texts when distributing source or binary packages.
 | linebender_resource_handle | 0.1.1 | Apache-2.0 OR MIT | [source](https://github.com/linebender/raw_resource_handle) |
 | linux-raw-sys | 0.12.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | [source](https://github.com/sunfishcode/linux-raw-sys) |
 | linux-raw-sys | 0.4.15 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | [source](https://github.com/sunfishcode/linux-raw-sys) |
+| litemap | 0.8.3 | Unicode-3.0 | [source](https://github.com/unicode-org/icu4x) |
 | litrs | 1.0.0 | MIT OR Apache-2.0 | [source](https://github.com/LukasKalbertodt/litrs) |
 | lock_api | 0.4.14 | MIT OR Apache-2.0 | [source](https://github.com/Amanieu/parking_lot) |
 | log | 0.4.34 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/log) |
@@ -265,9 +290,11 @@ upstream license texts when distributing source or binary packages.
 | minimal-lexical | 0.2.1 | MIT/Apache-2.0 | [source](https://github.com/Alexhuszagh/minimal-lexical) |
 | miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 | [source](https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide) |
 | miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 | [source](https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide) |
+| mio | 1.2.4 | MIT | [source](https://github.com/tokio-rs/mio) |
 | moxcms | 0.8.1 | BSD-3-Clause OR Apache-2.0 | [source](https://github.com/awxkee/moxcms.git) |
 | naga | 27.0.3 | MIT OR Apache-2.0 | [source](https://github.com/gfx-rs/wgpu) |
 | naga_oil | 0.20.0 | MIT OR Apache-2.0 | [source](https://github.com/bevyengine/naga_oil/) |
+| native-tls | 0.2.18 | MIT OR Apache-2.0 | [source](https://github.com/rust-native-tls/rust-native-tls) |
 | ndk | 0.8.0 | MIT OR Apache-2.0 | [source](https://github.com/rust-mobile/ndk) |
 | ndk | 0.9.0 | MIT OR Apache-2.0 | [source](https://github.com/rust-mobile/ndk) |
 | ndk-context | 0.1.1 | MIT OR Apache-2.0 | [source](https://github.com/rust-windowing/android-ndk-rs) |
@@ -308,6 +335,10 @@ upstream license texts when distributing source or binary packages.
 | offset-allocator | 0.2.0 | MIT | [source](https://github.com/pcwalton/offset-allocator/) |
 | ogg | 0.8.0 | BSD-3-Clause | [source](https://github.com/RustAudio/ogg) |
 | once_cell | 1.21.4 | MIT OR Apache-2.0 | [source](https://github.com/matklad/once_cell) |
+| openssl | 0.10.81 | Apache-2.0 | [source](https://github.com/rust-openssl/rust-openssl) |
+| openssl-macros | 0.1.1 | MIT/Apache-2.0 | — |
+| openssl-probe | 0.2.1 | MIT OR Apache-2.0 | [source](https://github.com/rustls/openssl-probe) |
+| openssl-sys | 0.9.117 | MIT | [source](https://github.com/rust-openssl/rust-openssl) |
 | orbclient | 0.3.55 | MIT | [source](https://gitlab.redox-os.org/redox-os/orbclient) |
 | ordered-float | 5.5.0 | MIT | [source](https://github.com/reem/rust-ordered-float) |
 | owned_ttf_parser | 0.25.1 | Apache-2.0 | [source](https://github.com/alexheretic/owned-ttf-parser) |
@@ -327,6 +358,7 @@ upstream license texts when distributing source or binary packages.
 | polling | 3.11.0 | Apache-2.0 OR MIT | [source](https://github.com/smol-rs/polling) |
 | portable-atomic | 1.15.0 | Apache-2.0 OR MIT | [source](https://github.com/taiki-e/portable-atomic) |
 | portable-atomic-util | 0.2.8 | Apache-2.0 OR MIT | [source](https://github.com/taiki-e/portable-atomic-util) |
+| potential_utf | 0.1.6 | Unicode-3.0 | [source](https://github.com/unicode-org/icu4x) |
 | pp-rs | 0.2.1 | BSD-3-Clause | [source](https://github.com/Kangz/glslpp-rs) |
 | ppv-lite86 | 0.2.21 | MIT OR Apache-2.0 | [source](https://github.com/cryptocorrosion/cryptocorrosion) |
 | presser | 0.3.1 | MIT OR Apache-2.0 | [source](https://github.com/EmbarkStudios/presser) |
@@ -356,6 +388,7 @@ upstream license texts when distributing source or binary packages.
 | regex-automata | 0.4.18 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/regex) |
 | regex-syntax | 0.8.11 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/regex) |
 | renderdoc-sys | 1.1.0 | MIT OR Apache-2.0 | [source](https://github.com/ebkalderon/renderdoc-rs) |
+| reqwest | 0.13.5 | MIT OR Apache-2.0 | [source](https://github.com/seanmonstar/reqwest) |
 | rodio | 0.20.1 | MIT OR Apache-2.0 | [source](https://github.com/RustAudio/rodio) |
 | ron | 0.12.2 | MIT OR Apache-2.0 | [source](https://github.com/ron-rs/ron) |
 | roxmltree | 0.20.0 | MIT OR Apache-2.0 | [source](https://github.com/RazrFalcon/roxmltree) |
@@ -364,12 +397,16 @@ upstream license texts when distributing source or binary packages.
 | rustc_version | 0.4.1 | MIT OR Apache-2.0 | [source](https://github.com/djc/rustc-version-rs) |
 | rustix | 0.38.44 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | [source](https://github.com/bytecodealliance/rustix) |
 | rustix | 1.1.5 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | [source](https://github.com/bytecodealliance/rustix) |
+| rustls-pki-types | 1.15.1 | MIT OR Apache-2.0 | [source](https://github.com/rustls/pki-types) |
 | rustversion | 1.0.23 | MIT OR Apache-2.0 | [source](https://github.com/dtolnay/rustversion) |
 | rusty_enet | 0.4.0 | MIT | [source](https://github.com/jabuwu/rusty_enet) |
 | same-file | 1.0.6 | Unlicense/MIT | [source](https://github.com/BurntSushi/same-file) |
+| schannel | 0.1.29 | MIT | [source](https://github.com/steffengy/schannel-rs) |
 | scoped-tls | 1.0.1 | MIT/Apache-2.0 | [source](https://github.com/alexcrichton/scoped-tls) |
 | scopeguard | 1.2.0 | MIT OR Apache-2.0 | [source](https://github.com/bluss/scopeguard) |
 | sctk-adwaita | 0.10.1 | MIT | [source](https://github.com/PolyMeilex/sctk-adwaita) |
+| security-framework | 3.7.0 | MIT OR Apache-2.0 | [source](https://github.com/kornelski/rust-security-framework) |
+| security-framework-sys | 2.17.0 | MIT OR Apache-2.0 | [source](https://github.com/kornelski/rust-security-framework) |
 | self_cell | 1.3.0 | Apache-2.0 OR GPL-2.0-only | [source](https://github.com/Voultapher/self_cell) |
 | semver | 1.0.28 | MIT OR Apache-2.0 | [source](https://github.com/dtolnay/semver) |
 | send_wrapper | 0.6.0 | MIT/Apache-2.0 | [source](https://github.com/thk1/send_wrapper) |
@@ -389,6 +426,7 @@ upstream license texts when distributing source or binary packages.
 | smallvec | 1.16.2 | MIT OR Apache-2.0 | [source](https://github.com/servo/rust-smallvec) |
 | smithay-client-toolkit | 0.19.2 | MIT | [source](https://github.com/smithay/client-toolkit) |
 | smol_str | 0.2.2 | MIT OR Apache-2.0 | [source](https://github.com/rust-analyzer/smol_str) |
+| socket2 | 0.6.5 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/socket2) |
 | spin | 0.10.1 | MIT | [source](https://github.com/mvdnes/spin-rs.git) |
 | spirv | 0.3.0+sdk-1.3.268.0 | Apache-2.0 | [source](https://github.com/gfx-rs/rspirv) |
 | stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 | [source](https://github.com/storyyeller/stable_deref_trait) |
@@ -399,9 +437,12 @@ upstream license texts when distributing source or binary packages.
 | swash | 0.2.10 | Apache-2.0 OR MIT | [source](https://github.com/dfrg/swash) |
 | syn | 2.0.119 | MIT OR Apache-2.0 | [source](https://github.com/dtolnay/syn) |
 | syn | 3.0.6 | MIT OR Apache-2.0 | [source](https://github.com/dtolnay/syn) |
+| sync_wrapper | 1.0.2 | Apache-2.0 | [source](https://github.com/Actyx/sync_wrapper) |
+| synstructure | 0.14.0 | MIT | [source](https://github.com/mystor/synstructure) |
 | sys-locale | 0.3.2 | MIT OR Apache-2.0 | [source](https://github.com/1Password/sys-locale) |
 | sysinfo | 0.37.2 | MIT | [source](https://github.com/GuillaumeGomez/sysinfo) |
 | taffy | 0.9.2 | MIT | [source](https://github.com/DioxusLabs/taffy) |
+| tempfile | 3.27.0 | MIT OR Apache-2.0 | [source](https://github.com/Stebalien/tempfile) |
 | termcolor | 1.4.1 | Unlicense OR MIT | [source](https://github.com/BurntSushi/termcolor) |
 | thiserror | 1.0.69 | MIT OR Apache-2.0 | [source](https://github.com/dtolnay/thiserror) |
 | thiserror | 2.0.21 | MIT OR Apache-2.0 | [source](https://github.com/dtolnay/thiserror) |
@@ -410,13 +451,19 @@ upstream license texts when distributing source or binary packages.
 | thread_local | 1.1.10 | MIT OR Apache-2.0 | [source](https://github.com/Amanieu/thread_local-rs) |
 | tiny-skia | 0.11.4 | BSD-3-Clause | [source](https://github.com/RazrFalcon/tiny-skia) |
 | tiny-skia-path | 0.11.4 | BSD-3-Clause | [source](https://github.com/RazrFalcon/tiny-skia/tree/master/path) |
+| tinystr | 0.8.4 | Unicode-3.0 | [source](https://github.com/unicode-org/icu4x) |
 | tinyvec | 1.13.3 | Zlib OR Apache-2.0 OR MIT | [source](https://github.com/Lokathor/tinyvec) |
 | tokio | 1.53.2 | MIT | [source](https://github.com/tokio-rs/tokio) |
+| tokio-native-tls | 0.3.1 | MIT | [source](https://github.com/tokio-rs/tls) |
 | toml_datetime | 0.7.5+spec-1.1.0 | MIT OR Apache-2.0 | [source](https://github.com/toml-rs/toml) |
 | toml_datetime | 1.1.2+spec-1.1.0 | MIT OR Apache-2.0 | [source](https://github.com/toml-rs/toml) |
 | toml_edit | 0.23.10+spec-1.0.0 | MIT OR Apache-2.0 | [source](https://github.com/toml-rs/toml) |
 | toml_edit | 0.25.16+spec-1.1.0 | MIT OR Apache-2.0 | [source](https://github.com/toml-rs/toml) |
 | toml_parser | 1.1.4+spec-1.1.0 | MIT OR Apache-2.0 | [source](https://github.com/toml-rs/toml) |
+| tower | 0.5.3 | MIT | [source](https://github.com/tower-rs/tower) |
+| tower-http | 0.6.11 | MIT | [source](https://github.com/tower-rs/tower-http) |
+| tower-layer | 0.3.3 | MIT | [source](https://github.com/tower-rs/tower) |
+| tower-service | 0.3.3 | MIT | [source](https://github.com/tower-rs/tower) |
 | tracing | 0.1.44 | MIT | [source](https://github.com/tokio-rs/tracing) |
 | tracing-attributes | 0.1.31 | MIT | [source](https://github.com/tokio-rs/tracing) |
 | tracing-core | 0.1.36 | MIT | [source](https://github.com/tokio-rs/tracing) |
@@ -424,6 +471,7 @@ upstream license texts when distributing source or binary packages.
 | tracing-oslog | 0.3.0 | Zlib | [source](https://github.com/Absolucy/tracing-oslog) |
 | tracing-subscriber | 0.3.23 | MIT | [source](https://github.com/tokio-rs/tracing) |
 | tracing-wasm | 0.2.1 | MIT OR Apache-2.0 | [source](https://github.com/storyai/tracing-wasm) |
+| try-lock | 0.2.5 | MIT | [source](https://github.com/seanmonstar/try-lock) |
 | ttf-parser | 0.25.1 | MIT OR Apache-2.0 | [source](https://github.com/harfbuzz/ttf-parser) |
 | typeid | 1.0.3 | MIT OR Apache-2.0 | [source](https://github.com/dtolnay/typeid) |
 | typewit | 1.15.2 | Zlib | [source](https://github.com/rodrimati1992/typewit/) |
@@ -434,12 +482,17 @@ upstream license texts when distributing source or binary packages.
 | unicode-segmentation | 1.13.3 | MIT OR Apache-2.0 | [source](https://github.com/unicode-rs/unicode-segmentation) |
 | unicode-width | 0.2.2 | MIT OR Apache-2.0 | [source](https://github.com/unicode-rs/unicode-width) |
 | unicode-xid | 0.2.6 | MIT OR Apache-2.0 | [source](https://github.com/unicode-rs/unicode-xid) |
+| url | 2.5.8 | MIT OR Apache-2.0 | [source](https://github.com/servo/rust-url) |
+| utf8_iter | 1.0.4 | Apache-2.0 OR MIT | [source](https://github.com/hsivonen/utf8_iter) |
 | uuid | 1.27.0 | Apache-2.0 OR MIT | [source](https://github.com/uuid-rs/uuid) |
 | valuable | 0.1.1 | MIT | [source](https://github.com/tokio-rs/valuable) |
 | variadics_please | 1.1.0 | MIT OR Apache-2.0 | [source](https://github.com/bevyengine/variadics_please) |
+| vcpkg | 0.2.15 | MIT/Apache-2.0 | [source](https://github.com/mcgoo/vcpkg-rs) |
 | vec_map | 0.8.2 | MIT/Apache-2.0 | [source](https://github.com/contain-rs/vec-map) |
 | version_check | 0.9.5 | MIT/Apache-2.0 | [source](https://github.com/SergioBenitez/version_check) |
 | walkdir | 2.5.0 | Unlicense/MIT | [source](https://github.com/BurntSushi/walkdir) |
+| want | 0.3.2 | MIT | [source](https://github.com/seanmonstar/want) |
+| wasi | 0.11.1+wasi-snapshot-preview1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | [source](https://github.com/bytecodealliance/wasi) |
 | wasip2 | 1.0.4+wasi-0.2.12 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | [source](https://github.com/bytecodealliance/wasi-rs) |
 | wasm-bindgen | 0.2.129 | MIT OR Apache-2.0 | [source](https://github.com/wasm-bindgen/wasm-bindgen) |
 | wasm-bindgen-futures | 0.4.79 | MIT OR Apache-2.0 | [source](https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/futures) |
@@ -522,6 +575,7 @@ upstream license texts when distributing source or binary packages.
 | winnow | 0.7.15 | MIT | [source](https://github.com/winnow-rs/winnow) |
 | winnow | 1.0.4 | MIT | [source](https://github.com/winnow-rs/winnow) |
 | wit-bindgen | 0.57.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | [source](https://github.com/bytecodealliance/wit-bindgen) |
+| writeable | 0.6.4 | Unicode-3.0 | [source](https://github.com/unicode-org/icu4x) |
 | x11-dl | 2.21.0 | MIT | [source](https://github.com/AltF02/x11-rs.git) |
 | x11rb | 0.13.2 | MIT OR Apache-2.0 | [source](https://github.com/psychon/x11rb) |
 | x11rb-protocol | 0.13.2 | MIT OR Apache-2.0 | [source](https://github.com/psychon/x11rb) |
@@ -530,9 +584,17 @@ upstream license texts when distributing source or binary packages.
 | xkeysym | 0.2.1 | MIT OR Apache-2.0 OR Zlib | [source](https://github.com/notgull/xkeysym) |
 | xml-rs | 0.8.29 | MIT | [source](https://github.com/kornelski/xml-rs) |
 | yazi | 0.2.1 | Apache-2.0 OR MIT | [source](https://github.com/dfrg/yazi) |
+| yoke | 0.8.3 | Unicode-3.0 | [source](https://github.com/unicode-org/icu4x) |
+| yoke-derive | 0.8.4 | Unicode-3.0 | [source](https://github.com/unicode-org/icu4x) |
 | zeno | 0.3.3 | Apache-2.0 OR MIT | [source](https://github.com/dfrg/zeno) |
 | zerocopy | 0.8.62 | BSD-2-Clause OR Apache-2.0 OR MIT | [source](https://github.com/google/zerocopy) |
 | zerocopy-derive | 0.8.62 | BSD-2-Clause OR Apache-2.0 OR MIT | [source](https://github.com/google/zerocopy) |
+| zerofrom | 0.1.8 | Unicode-3.0 | [source](https://github.com/unicode-org/icu4x) |
+| zerofrom-derive | 0.1.8 | Unicode-3.0 | [source](https://github.com/unicode-org/icu4x) |
+| zeroize | 1.9.1 | Apache-2.0 OR MIT | [source](https://github.com/RustCrypto/utils) |
+| zerotrie | 0.2.5 | Unicode-3.0 | [source](https://github.com/unicode-org/icu4x) |
+| zerovec | 0.11.8 | Unicode-3.0 | [source](https://github.com/unicode-org/icu4x) |
+| zerovec-derive | 0.11.6 | Unicode-3.0 | [source](https://github.com/unicode-org/icu4x) |
 | zlib-rs | 0.6.8 | Zlib | [source](https://github.com/trifectatechfoundation/zlib-rs) |
 | zune-core | 0.5.3 | MIT OR Apache-2.0 OR Zlib | [source](https://github.com/etemesi254/zune-image) |
 | zune-jpeg | 0.5.15 | MIT OR Apache-2.0 OR Zlib | [source](https://github.com/etemesi254/zune-image/tree/dev/crates/zune-jpeg) |

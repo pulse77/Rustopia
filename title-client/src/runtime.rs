@@ -22,6 +22,8 @@ use std::path::PathBuf;
 struct Options {
     server: Option<std::net::SocketAddr>,
     network_probe: bool,
+    world_select_probe: bool,
+    media_cache: PathBuf,
     items: Option<PathBuf>,
     check_items: Option<PathBuf>,
     root: PathBuf,
@@ -47,6 +49,8 @@ impl Options {
         let mut write_save = None;
         let mut server = None;
         let mut network_probe = false;
+        let mut world_select_probe = false;
+        let mut media_cache = crate::network::default_media_cache();
         let mut items = None;
         let mut check_items = None;
         let mut args = std::env::args().skip(1);
@@ -61,6 +65,16 @@ impl Options {
                     )
                 }
                 "--network-probe" => network_probe = true,
+                "--world-select-probe" => {
+                    network_probe = true;
+                    world_select_probe = true;
+                }
+                "--media-cache" => {
+                    media_cache = PathBuf::from(
+                        args.next()
+                            .ok_or("--media-cache needs a directory outside supplied assets")?,
+                    )
+                }
                 "--items" => {
                     items = Some(PathBuf::from(
                         args.next().ok_or("--items needs a read-only cache path")?,
@@ -126,6 +140,9 @@ impl Options {
                 }
                 "--help" | "-h" => {
                     println!(
+                        "  --world-select-probe  Headless login/items/media/enter_game/world-select response\n  --media-cache DIR     Download overlay (default LocalAppData/GrowtopiaRewrite/media)"
+                    );
+                    println!(
                         "  --server IP:PORT  Explicit private ENet endpoint (guest login only)\n  --network-probe   Headless guest login and item validation; requires --server\n  --items FILE      Read-only network-format cache to check against the server\n  --check-items FILE Validate a network-format database offline and exit"
                     );
                     println!(
@@ -156,7 +173,7 @@ impl Options {
         }
         let root = match root {
             Some(p) => p,
-            None if network_probe || check_items.is_some() => {
+            None if (network_probe && !world_select_probe) || check_items.is_some() => {
                 std::env::current_dir().map_err(|e| e.to_string())?
             }
             None => find_assets().ok_or("cannot find original assets; use --assets DIRECTORY")?,
@@ -173,6 +190,8 @@ impl Options {
         Ok(Self {
             server,
             network_probe,
+            world_select_probe,
+            media_cache,
             items,
             check_items,
             root: root.canonicalize().map_err(|e| e.to_string())?,
@@ -203,6 +222,7 @@ struct Client {
     endpoint: Option<std::net::SocketAddr>,
     connection: Option<crate::network::Connection>,
     items_path: Option<PathBuf>,
+    media_config: crate::network::MediaConfig,
     resources: Resources,
     settings: TitleSettings,
     source: Save,
@@ -287,6 +307,7 @@ impl Client {
                         endpoint,
                         &self.settings.name,
                         self.items_path.as_deref(),
+                        Some(self.media_config.clone()),
                     ) {
                         Ok(connection) => {
                             self.message = Some(connection.status());
@@ -428,7 +449,13 @@ pub fn run() -> Result<(), String> {
         return crate::network::check_items(path);
     }
     if opts.network_probe {
-        return crate::network::probe(opts.server.unwrap(), opts.items.as_deref());
+        let media = opts
+            .world_select_probe
+            .then(|| crate::network::MediaConfig {
+                assets: opts.root.clone(),
+                cache: opts.media_cache.clone(),
+            });
+        return crate::network::probe(opts.server.unwrap(), opts.items.as_deref(), media);
     }
     let resources = Resources::load(&opts.root)?;
     let source = match Save::read(&opts.save) {
@@ -449,6 +476,10 @@ pub fn run() -> Result<(), String> {
     let client = Client {
         endpoint: opts.server,
         connection: None,
+        media_config: crate::network::MediaConfig {
+            assets: opts.root.clone(),
+            cache: opts.media_cache,
+        },
         items_path: opts.items.or_else(|| {
             let candidate = opts.root.join("items.dat");
             candidate.is_file().then_some(candidate)
@@ -934,7 +965,7 @@ fn smoke(
                 .expect("network smoke failed or disconnected");
             if !matches!(
                 connection.session.state,
-                crate::network::State::ItemsValidated { .. }
+                crate::network::State::WorldSelectReady
             ) {
                 return;
             }
@@ -942,9 +973,9 @@ fn smoke(
                 client
                     .message
                     .as_deref()
-                    .is_some_and(|message| message.contains("Item database validated"))
+                    .is_some_and(|message| message.contains("World selection received"))
             );
-            println!("Bevy menu Connect reached private-server item validation");
+            println!("Bevy menu Connect reached private-server world selection");
             client.connection = None;
             exit.write(AppExit::Success);
         }

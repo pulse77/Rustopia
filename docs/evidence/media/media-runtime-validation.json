@@ -1,0 +1,37 @@
+{
+  "date": "2026-10-09",
+  "scope": "Media validation/download/cache through enter_game and world-select response",
+  "original_client_executed": false,
+  "original_debugger_attached": false,
+  "cargo_test_locked": {"passed": 27, "failed": 0},
+  "cargo_build_locked": "passed",
+  "clippy": "passed with -D warnings and existing title-code chunks_exact_to_as_chunks, too_many_arguments, collapsible_if exclusions",
+  "fixture": {
+    "server": "separate copy of GrowtopiaServer/server/login-listener-items.exe",
+    "udp_endpoint": "127.0.0.1:17194", "http_endpoint": "127.0.0.1:17195",
+    "items": "GrowtopiaServer/GrowtopiaGame/items-legacy-avatar.dat",
+    "served_assets": "GrowtopiaServer/GrowtopiaGame",
+    "local_original_assets": "Growtopia v2-994",
+    "source_files_read_only": true, "owned_server_stopped": true
+  },
+  "first_media_probe": {
+    "validated_files": 11, "downloaded_files": 5,
+    "new_overlay_used": true, "enter_game_sent": true,
+    "callback": "OnRequestWorldSelectMenu", "callback_payload_bytes": 47,
+    "state": "world-select-ready", "exit_code": 0
+  },
+  "cached_media_probe": {
+    "validated_files": 11, "downloaded_files": 0,
+    "enter_game_sent": true, "callback_payload_bytes": 47,
+    "state": "world-select-ready", "exit_code": 0
+  },
+  "bevy_connect_smoke": {"world_selection_response_received": true, "exit_code": 0},
+  "join_request_sent": false,
+  "not_established": [
+    "Native original-client runtime item/media/wire parity",
+    "Native world selector rendering/input and join action",
+    "World serialization/rendering, inventory or player movement",
+    "Authentic 2.994 item/media contents in the converted fixture",
+    "Original TLS/URL normalization or redirect/reconnect behavior"
+  ]
+}

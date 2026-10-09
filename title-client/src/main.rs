@@ -2,6 +2,7 @@
 mod assets;
 mod items;
 mod links;
+mod media;
 mod network;
 mod render;
 mod runtime;

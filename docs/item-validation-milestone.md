@@ -5,6 +5,10 @@ private-server login. It supports a matching read-only cache and a downloaded
 subtype-16 database. This completes this bounded item-validation slice; media
 validation and world entry remain separate work.
 
+The subsequent [media gate milestone](media-gate-milestone.md) now completes
+media checking/downloads and receives the world-select response. The item-only
+probe described here remains available; GUI Connect continues beyond it.
+
 ## Runtime behavior
 
 The session progresses through Connecting -> AwaitHello -> AwaitAcceptance ->

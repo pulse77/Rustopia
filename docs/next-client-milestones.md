@@ -9,10 +9,12 @@ player controller and the path from Connect to server login; their reports are
 
 The first networking implementation is now in the existing client: explicit
 private ENet endpoint -> application hello -> guest login -> verified 2.994
-acceptance callback -> cached/downloaded item validation. Headless and Bevy menu
-runs passed against the supplied C++ fixture. Media completion and original-client
-comparison remain pending. See [item validation](item-validation-milestone.md)
-and [the earlier handshake slice](networking-milestone.md).
+acceptance callback -> item/media validation -> enter_game -> world-selection
+response. Headless and Bevy menu runs passed against the supplied C++ fixture.
+World selector UI/join, world loading and original-client runtime comparison
+remain pending. See [the media gate](media-gate-milestone.md),
+[item validation](item-validation-milestone.md) and
+[the earlier handshake slice](networking-milestone.md).
 
 The user selected a controlled/private server for the first playable milestone
 and supplied `GrowtopiaServer/server` in this workspace. They confirm that this

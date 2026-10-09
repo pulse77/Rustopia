@@ -1,0 +1,21 @@
+requirements=11
+REQUIREMENT game/tiles_page1.rttex hash=ff0cf67f
+REQUIREMENT game/player_faceitem.rttex hash=907b7e55
+REQUIREMENT game/player_shirt.rttex hash=8f164f84
+REQUIREMENT game/player_feet.rttex hash=320bb070
+REQUIREMENT game/player_hairhair.rttex hash=4f040f14
+REQUIREMENT game/player_hair.rttex hash=893a9e66
+REQUIREMENT game/player_pants.rttex hash=7fee4e9d
+REQUIREMENT game/player_handitem.rttex hash=15c033de
+REQUIREMENT game/player_back.rttex hash=188bba93
+REQUIREMENT game/player_face.rttex hash=6f1b20d8
+REQUIREMENT game/tiles_page2.rttex hash=3d6b21db
+ROOT Growtopia v2-994
+MISMATCH game/tiles_page1.rttex expected=ff0cf67f actual=0573af4c
+MISMATCH game/player_feet.rttex expected=320bb070 actual=814cea73
+MISMATCH game/player_handitem.rttex expected=15c033de actual=07e044ec
+MISMATCH game/player_face.rttex expected=6f1b20d8 actual=b4495c94
+MISMATCH game/tiles_page2.rttex expected=3d6b21db actual=5ec8242a
+valid=6 missing=0 mismatch=5 errors=0
+ROOT GrowtopiaServer/GrowtopiaGame
+valid=11 missing=0 mismatch=0 errors=0
