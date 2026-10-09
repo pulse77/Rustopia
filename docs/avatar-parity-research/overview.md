@@ -31,19 +31,23 @@ flowchart TD
     EQUIP --> STATE[Player position, encoded velocities, flags and equipment]
     CORR --> STATE
     RX --> R[Remote sample/interpolation and action replay]
-    A --> ENV[Environment / support probe]
+    A --> FIRST{Receiver exists at update entry?}
+    FIRST -->|Yes| R
+    FIRST -->|No| ENV[Common environment; local support probe]
+    R --> ENV
     ENV --> LOCAL{Receiver exists?}
     LOCAL -->|No: local controller| CTRL[Controller 140254e7c]
     D --> CTRL
     J --> CTRL
     CTRL --> G[Gravity then acceleration]
     G --> CONTACT[Special contact preflight: mutable velocity]
-    LOCAL -->|Yes: remote playback| R
+    LOCAL -->|Yes: remote actor| RMOVE[Received displacement: direct or collision-filtered]
     R --> STATE
     CONTACT --> JP[Pending jump / tile and pickup effects]
     J --> JP
     JP --> MOVE[Actual CheckMove: x pixels then y pixels]
-    R --> MOVE
+    RMOVE --> STATE
+    RMOVE --> POST
     TILES[World tiles / item classifications / permissions] --> ENV
     TILES --> CONTACT
     TILES --> MOVE
@@ -65,10 +69,9 @@ flowchart TD
     CAM --> TRANS[WorldToScreen / ScreenToWorld]
     TRANS --> DRAW[Layered avatar / labels / world rendering]
     ANIM --> DRAW
-    DRAW -.-> OS
 ```
 
-The remote branch is intentionally abbreviated: it has distinct receiver sampling/action semantics and bypasses the local-controller path. The common movement and rendering routines do not make remote actors locally simulated players. Exact remote displacement consumption, every mode and action combination still require the raw routines and validation.
+The remote branch samples its receiver at avatar-update entry, before common environment processing, and bypasses the local-controller path and local support probe. It consumes received displacement rather than locally integrating acceleration/gravity. Some remote displacements use the collision routine, while others apply directly; the common rendering tail does not make these actors locally controlled players. Every mode/action combination still requires the raw routines and validation.
 
 ## Shared structures and units
 
@@ -114,21 +117,25 @@ This is the complete recovered normal causal frame. Whole-loop input scheduling,
 4. Local type installs a local controller and sender and assigns GameLogic+180. Other type installs a packet receiver. Register the avatar in ordered entity list and netID map. Apply colrect width/height differences and pixel posXY afterward, refreshing integrity mirrors. The render state initialized earlier is refreshed during update; first-visible-frame effects need observation.
 5. In subsequent entity update, support/physics and visual synchronization use this final spawn state; camera update targets the local actor's visual center. Remote spawns receive no ordinary local-camera assignment. Server zoom callbacks and first frame timing can change the visible outcome and must be tested independently.
 
-The actual fixture transmitted map, inventory, then OnSpawn; the patched native client displayed TEST and its local avatar. Polling found controller/sender present, receiver null, dimensions20×30, and settled top-left (1600,770) after supplied spawn (1600,768). This corroborates that bounded flow. It does not establish authentic item data, malformed spawn behavior, first-frame ordering, remote spawn or general server compatibility.
+The actual fixture transmitted map, inventory, then OnSpawn; the patched native client displayed TEST and its local avatar. Polling found controller/sender present, receiver null, dimensions 20×30, and settled top-left (1600,770) after supplied spawn (1600,768). This corroborates that bounded flow. It does not establish authentic item data, malformed spawn behavior, first-frame ordering, remote spawn or general server compatibility.
 
 ## Local and remote state ownership
 
 | Behavior | Local actor | Remote actor |
 |---|---|---|
 | Input and ordinary impulses | Local controller; accepted local jump sets velocity | Receiver playback; OnJump runs visual/audio path without local impulse |
-| Movement source | Stored physics state plus separate external contributions | Received state, interpolation/displacement and action replay |
+| Movement source | Stored physics state plus separate external contributions | Received displacement, interpolation and action replay; direct or collision-filtered application |
 | Subtype-0 receive | Entry does nothing when receiver pointer is null | Receiver buffers/interpolates/apply |
 | Explicit position correction | OnSetPos writes x/y, zeros velocities, signals sender | Same registered position handler, without local-only bookkeeping |
 | Outbound movement | Sender attached at spawn | No ordinary local sender |
 | Camera | Local visual center | Ordinary remote actor does not replace the local target |
 | Clothing | Render rebuild plus local inventory/equipment side effects | Render rebuild without local inventory side effects |
 
-Remote interpolation uses a 200-tick interval, snaps for distance>100 pixels or alpha>1.2, and permits short extrapolation because alpha is not clamped at1. Mixed velocity fields and action masks must be retained rather than replaced with a generic uniform lerp. Explicit OnSetPos is separate: it zeros velocities but does not visibly clear fractional remainders, pending/held jump or supported state, and does not directly call the camera. The next update connects correction to animation/camera.
+Remote interpolation uses a 200-tick interval, snaps for distance >100 pixels or alpha >1.2, and permits short extrapolation because alpha is not clamped at 1. Mixed velocity fields and action masks must be retained rather than replaced with a generic uniform lerp. Explicit OnSetPos is separate: it zeros velocities but does not visibly clear fractional remainders, pending/held jump or supported state, and does not directly call the camera. The next update connects correction to animation/camera.
+
+Coordinator reconciliation of retained Windows `14023e024` adds a concrete remote-consumption rule: after receiver sampling and common environment processing, an actor outside the camera's world rectangle, or with app float `+1320 <0.1`, directly adds `+1ec/+1f0` to position. An overlapping actor with that threshold satisfied clears movement remainders through `140255d5c`, then either applies displacement directly for state bit0, or sends it to `140255704 -> CheckMove`. Assembly `14023fb8a..14023fba4` explicitly loads XMM1/XMM2 from `+1ec/+1f0`, with no dt multiplication at that call. The app float's full meaning is unresolved. This visibility-dependent collision policy and remainder reset need dedicated remote tests; do not apply the local velocity×dt path uniformly to all actors. See [retained reconciliation evidence](evidence/integration/windows-remote-consumption.json).
+
+An integration inference follows from the outer call order: this remote visibility test reads the camera rectangle available during the entity pass, before that pass's later renderer/camera update. Ordinarily it therefore uses the preceding camera-update state; earlier callbacks could change relevant state. This temporal consequence is not independently observed and should be tested while the local camera and remote actor move across the same edge.
 
 ## Reconciliation and implementation gate
 

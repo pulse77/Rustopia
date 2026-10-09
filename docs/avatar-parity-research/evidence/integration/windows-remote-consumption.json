@@ -1,0 +1,204 @@
+{
+  "program": "Growtopia.exe",
+  "project": "GrowtopiaReversal-v2.994",
+  "image_base": "140000000",
+  "evidence_type": "reconciliation of retained Windows static decompilation and assembly; no runtime observation",
+  "function": "14023e024",
+  "existing_decompilation": {
+    "name": "FUN_14023e024",
+    "address": "14023e024",
+    "decompiled": "\r\nvoid FUN_14023e024(longlong param_1)\r\n\r\n{\r\n  byte bVar1;\r\n  byte bVar2;\r\n  ushort uVar3;\r\n  bool bVar4;\r\n  bool bVar5;\r\n  char cVar6;\r\n  int iVar7;\r\n  int iVar8;\r\n  longlong lVar9;\r\n  undefined8 uVar10;\r\n  float *pfVar11;\r\n  float *pfVar12;\r\n  undefined8 uVar13;\r\n  float fVar14;\r\n  float fVar15;\r\n  float fVar16;\r\n  float fVar17;\r\n  char local_res8 [8];\r\n  char local_res10 [8];\r\n  undefined1 local_res18 [8];\r\n  float local_res20;\r\n  float local_res24;\r\n  float *in_stack_fffffffffffffec8;\r\n  float local_128;\r\n  float local_124;\r\n  undefined4 local_118 [2];\r\n  undefined8 local_110;\r\n  float local_108;\r\n  float local_104;\r\n  float local_f8;\r\n  float local_f4;\r\n  float local_f0;\r\n  float local_ec;\r\n  undefined8 *local_e8 [23];\r\n  \r\n  local_110 = 0xfffffffffffffffe;\r\n  bVar4 = false;\r\n  if (*(char *)(param_1 + 0x4c) != '\\0') {\r\n    return;\r\n  }\r\n  if (*(longlong *)(param_1 + 0x1c8) != 0) {\r\n    FUN_14023c1b0();\r\n  }\r\n  if (*(int *)(param_1 + 0x1b4) != 0) {\r\n    if (DAT_14040b7b0 < 179.558) {\r\n      DAT_14040b7ac = DAT_14040b7ac - DAT_14040b7a8;\r\n    }\r\n    lVar9 = FUN_1400a2050();\r\n    fVar15 = *(float *)(param_1 + 0x1b8) - (float)*(int *)(lVar9 + 0x308) / 1000.0;\r\n    *(float *)(param_1 + 0x1b8) = fVar15;\r\n    if (fVar15 <= 0.0) {\r\n      *(undefined8 *)(param_1 + 0x1b4) = 0;\r\n      iVar7 = FUN_1402d3d58();\r\n      if (iVar7 % 100 == 3) {\r\n        DAT_14040b7b0 = DAT_14040b7b0 + (float)(int)DAT_14040b7a8;\r\n      }\r\n    }\r\n  }\r\n  fVar15 = DAT_14040b8b8 - DAT_14040b8c4 * 0.5;\r\n  uVar10 = FUN_1400a2050();\r\n  iVar7 = FUN_140007814(uVar10);\r\n  fVar15 = (float)iVar7 / fVar15;\r\n  DAT_14040b7b0 = DAT_14040b7b0 + 203154.0;\r\n  FUN_14008e514(param_1 + 0x2fc);\r\n  if (0.0 < *(float *)(param_1 + 0x148)) {\r\n    DAT_14040b7ac = DAT_14040b7ac + 5;\r\n    *(float *)(param_1 + 0x148) = *(float *)(param_1 + 0x148) - fVar15;\r\n    DAT_14040b7ac = DAT_14040b7ac + 1;\r\n    if (*(float *)(param_1 + 0x148) <= 0.0 && *(float *)(param_1 + 0x148) != 0.0) {\r\n      *(undefined4 *)(param_1 + 0x148) = 0;\r\n    }\r\n  }\r\n  FUN_14024b4bc(param_1);\r\n  if (*(float *)(param_1 + 0x1c18) - *(float *)(param_1 + 0x1c24) * 0.5 == 0.0) {\r\nLAB_14023e493:\r\n    if (*(longlong *)(param_1 + 0x1c8) == 0) {\r\n      lVar9 = *(longlong *)(param_1 + 0x1bc8);\r\n      if ((lVar9 != 0) &&\r\n         (*(byte *)(param_1 + 0x249) != ((byte)((ushort)*(undefined2 *)(lVar9 + 8) >> 10) & 1))) {\r\n        *(undefined4 *)(param_1 + 0x308) = 0xe;\r\n        bVar1 = *(byte *)(lVar9 + 0xb);\r\n        bVar2 = *(byte *)(lVar9 + 10);\r\n        DAT_14040b7ac = DAT_14040b7ac + 1;\r\n        cVar6 = FUN_1402470e0(param_1);\r\n        if (cVar6 != '\\0') {\r\n          local_108 = *(float *)(param_1 + 8);\r\n          local_104 = *(float *)(param_1 + 0xc);\r\n          local_128 = (float)bVar2;\r\n          local_124 = (float)bVar1;\r\n          uVar10 = FUN_1400a6e70();\r\n          in_stack_fffffffffffffec8 =\r\n               (float *)((ulonglong)in_stack_fffffffffffffec8 & 0xffffffff00000000);\r\n          FUN_1401aa9f8(uVar10,&local_108,&local_128,0xe,in_stack_fffffffffffffec8);\r\n        }\r\n      }\r\n      if ((0.0 < *(float *)(param_1 + 0x150) - *(float *)(param_1 + 0x15c) * 0.5) &&\r\n         (*(float *)(param_1 + 0x1c18) - *(float *)(param_1 + 0x1c24) * 0.5 == 0.0)) {\r\n        fVar17 = *(float *)(param_1 + 0x15c);\r\n        fVar14 = *(float *)(param_1 + 0x150);\r\n        fVar16 = DAT_14040b8b8 - DAT_14040b8c4 * 0.5;\r\n        uVar10 = FUN_1400a2050();\r\n        iVar7 = FUN_140007814(uVar10);\r\n        fVar17 = (fVar14 - fVar17 * 0.5) - (float)iVar7 / fVar16;\r\n        *(float *)(param_1 + 0x150) = *(float *)(param_1 + 0x15c) * 0.5 + fVar17;\r\n        *(float *)(param_1 + 0x158) = fVar17 + *(float *)(param_1 + 0x15c);\r\n      }\r\n      lVar9 = FUN_1400a2050();\r\n      iVar7 = FUN_140062ed8(lVar9 + 0x2e0);\r\n      if (7 < iVar7) {\r\n        lVar9 = FUN_1400a2050();\r\n        fVar17 = (float)FUN_140062ee4(lVar9 + 0x2e0);\r\n        lVar9 = FUN_1400a6e18();\r\n        fVar14 = (float)FUN_14015f0a8(lVar9 + 0xfb8);\r\n        fVar17 = ABS(fVar17 / fVar14 - 1.0);\r\n        if (0.2 < fVar17) {\r\n          *(undefined4 *)(param_1 + 0x308) = 0xf;\r\n          DAT_14040b7ac = DAT_14040b7ac - ((int)DAT_14040b7a8 + (int)DAT_14040b7b0);\r\n          cVar6 = FUN_1402470e0(param_1);\r\n          if (cVar6 != '\\0') {\r\n            local_104 = 0.0;\r\n            local_128 = *(float *)(param_1 + 8);\r\n            local_124 = *(float *)(param_1 + 0xc);\r\n            local_108 = fVar17;\r\n            uVar10 = FUN_1400a6e70();\r\n            in_stack_fffffffffffffec8 =\r\n                 (float *)((ulonglong)in_stack_fffffffffffffec8 & 0xffffffff00000000);\r\n            FUN_1401aa9f8(uVar10,&local_128,&local_108,0xf,in_stack_fffffffffffffec8);\r\n          }\r\n        }\r\n      }\r\n      lVar9 = FUN_1400a2050();\r\n      if (*(char *)(lVar9 + 0x304) == '\\0') {\r\n        fVar17 = *(float *)(lVar9 + 0x30c);\r\n      }\r\n      else {\r\n        fVar17 = 0.0;\r\n      }\r\n      lVar9 = FUN_1400a6e18();\r\n      if (*(char *)(lVar9 + 0xfd8) == '\\0') {\r\n        fVar14 = *(float *)(lVar9 + 0xfe0);\r\n      }\r\n      else {\r\n        fVar14 = 0.0;\r\n      }\r\n      if (fVar17 != fVar14) {\r\n        lVar9 = FUN_1400a2050();\r\n        fVar17 = (float)FUN_140062ee4(lVar9 + 0x2e0);\r\n        lVar9 = FUN_1400a6e18();\r\n        fVar14 = (float)FUN_14015f0a8(lVar9 + 0xfb8);\r\n        DAT_14040b7b0 = DAT_14040b7b0 + 192344.0;\r\n        fVar17 = ABS(fVar17 / fVar14 - 1.0);\r\n        DAT_14040b7ac = DAT_14040b7ac - ((int)DAT_14040b7a8 + (int)DAT_14040b7b0);\r\n        if (0.01 < fVar17) {\r\n          *(undefined4 *)(param_1 + 0x308) = 0x10;\r\n          cVar6 = FUN_1402470e0(param_1);\r\n          if (cVar6 != '\\0') {\r\n            local_104 = 0.0;\r\n            local_128 = *(float *)(param_1 + 8);\r\n            local_124 = *(float *)(param_1 + 0xc);\r\n            local_108 = fVar17;\r\n            uVar10 = FUN_1400a6e70();\r\n            in_stack_fffffffffffffec8 =\r\n                 (float *)((ulonglong)in_stack_fffffffffffffec8 & 0xffffffff00000000);\r\n            FUN_1401aa9f8(uVar10,&local_128,&local_108,0x10,in_stack_fffffffffffffec8);\r\n          }\r\n        }\r\n      }\r\n      lVar9 = FUN_1400a6e18();\r\n      *(int *)(lVar9 + 0xfdc) = *(int *)(lVar9 + 0xfdc) + -0x125;\r\n      iVar7 = *(int *)(lVar9 + 0xfdc);\r\n      uVar10 = FUN_1400a2050();\r\n      iVar8 = FUN_140007814(uVar10);\r\n      if (iVar8 != iVar7) {\r\n        *(undefined4 *)(param_1 + 0x308) = 0x10;\r\n        cVar6 = FUN_1402470e0(param_1);\r\n        if (cVar6 != '\\0') {\r\n          local_108 = 0.0;\r\n          local_104 = 0.0;\r\n          local_128 = *(float *)(param_1 + 8);\r\n          local_124 = *(float *)(param_1 + 0xc);\r\n          uVar10 = FUN_1400a6e70();\r\n          in_stack_fffffffffffffec8 =\r\n               (float *)((ulonglong)in_stack_fffffffffffffec8 & 0xffffffff00000000);\r\n          FUN_1401aa9f8(uVar10,&local_128,&local_108,0x10,in_stack_fffffffffffffec8);\r\n        }\r\n      }\r\n      lVar9 = FUN_1400a2050();\r\n      cVar6 = FUN_1400630c0(lVar9 + 0x2e0);\r\n      if (cVar6 == '\\0') {\r\n        *(undefined4 *)(param_1 + 0x308) = 0x11;\r\n        cVar6 = FUN_1402470e0(param_1);\r\n        if (cVar6 != '\\0') {\r\n          local_108 = 0.0;\r\n          local_104 = 0.0;\r\n          local_128 = *(float *)(param_1 + 8);\r\n          local_124 = *(float *)(param_1 + 0xc);\r\n          uVar10 = FUN_1400a6e70();\r\n          in_stack_fffffffffffffec8 =\r\n               (float *)((ulonglong)in_stack_fffffffffffffec8 & 0xffffffff00000000);\r\n          FUN_1401aa9f8(uVar10,&local_128,&local_108,0x11,in_stack_fffffffffffffec8);\r\n        }\r\n      }\r\n      if (0.2 < ABS(*(float *)(param_1 + 0x278) -\r\n                    ((*(float *)(param_1 + 0x270) - *(float *)(param_1 + 0x27c) * 0.5) +\r\n                    *(float *)(param_1 + 0x27c)))) {\r\n        *(undefined4 *)(param_1 + 0x308) = 0x14;\r\n        cVar6 = FUN_1402470e0(param_1);\r\n        if (cVar6 != '\\0') {\r\n          local_108 = 0.0;\r\n          local_104 = 0.0;\r\n          local_128 = *(float *)(param_1 + 8);\r\n          local_124 = *(float *)(param_1 + 0xc);\r\n          uVar10 = FUN_1400a6e70();\r\n          in_stack_fffffffffffffec8 =\r\n               (float *)((ulonglong)in_stack_fffffffffffffec8 & 0xffffffff00000000);\r\n          FUN_1401aa9f8(uVar10,&local_128,&local_108,0x14,in_stack_fffffffffffffec8);\r\n        }\r\n      }\r\n      if (0.2 < ABS(*(float *)(param_1 + 0x268) -\r\n                    ((*(float *)(param_1 + 0x260) - *(float *)(param_1 + 0x26c) * 0.5) +\r\n                    *(float *)(param_1 + 0x26c)))) {\r\n        if (DAT_14040b7b0 < 176.782) {\r\n          DAT_14040b7ac = DAT_14040b7ac - DAT_14040b7a8;\r\n        }\r\n        *(undefined4 *)(param_1 + 0x308) = 0x15;\r\n        cVar6 = FUN_1402470e0(param_1);\r\n        if (cVar6 != '\\0') {\r\n          local_108 = 0.0;\r\n          local_104 = 0.0;\r\n          local_128 = *(float *)(param_1 + 8);\r\n          local_124 = *(float *)(param_1 + 0xc);\r\n          uVar10 = FUN_1400a6e70();\r\n          in_stack_fffffffffffffec8 =\r\n               (float *)((ulonglong)in_stack_fffffffffffffec8 & 0xffffffff00000000);\r\n          FUN_1401aa9f8(uVar10,&local_128,&local_108,0x15,in_stack_fffffffffffffec8);\r\n        }\r\n      }\r\n      uVar10 = FUN_1400a2050();\r\n      iVar7 = FUN_140007814(uVar10);\r\n      lVar9 = FUN_1400a6e18();\r\n      if (*(int *)(lVar9 + 0xf60) != iVar7) {\r\n        DAT_14040b7b0 = DAT_14040b7b0 + 8.0;\r\n        *(undefined4 *)(param_1 + 0x308) = 0x12;\r\n        DAT_14040b7ac = DAT_14040b7ac - ((int)DAT_14040b7a8 + (int)DAT_14040b7b0);\r\n        cVar6 = FUN_1402470e0(param_1);\r\n        if (cVar6 != '\\0') {\r\n          local_108 = 0.0;\r\n          local_104 = 0.0;\r\n          local_128 = *(float *)(param_1 + 8);\r\n          local_124 = *(float *)(param_1 + 0xc);\r\n          uVar10 = FUN_1400a6e70();\r\n          in_stack_fffffffffffffec8 =\r\n               (float *)((ulonglong)in_stack_fffffffffffffec8 & 0xffffffff00000000);\r\n          FUN_1401aa9f8(uVar10,&local_128,&local_108,0x12,in_stack_fffffffffffffec8);\r\n        }\r\n      }\r\n      if ((0.2 < ABS(*(float *)(param_1 + 600) -\r\n                     ((*(float *)(param_1 + 0x250) - *(float *)(param_1 + 0x25c) * 0.5) +\r\n                     *(float *)(param_1 + 0x25c)))) && (*(int *)(param_1 + 0x308) == 0)) {\r\n        *(undefined4 *)(param_1 + 0x308) = 7;\r\n        DAT_14040b7ac = DAT_14040b7ac - ((int)DAT_14040b7a8 + (int)DAT_14040b7b0);\r\n        fVar17 = *(float *)(param_1 + 0x25c);\r\n        fVar14 = *(float *)(param_1 + 0x250);\r\n        cVar6 = FUN_1402470e0(param_1);\r\n        if (cVar6 != '\\0') {\r\n          local_104 = 0.0;\r\n          local_128 = *(float *)(param_1 + 8);\r\n          local_124 = *(float *)(param_1 + 0xc);\r\n          local_108 = fVar14 - fVar17 * 0.5;\r\n          uVar10 = FUN_1400a6e70();\r\n          in_stack_fffffffffffffec8 =\r\n               (float *)((ulonglong)in_stack_fffffffffffffec8 & 0xffffffff00000000);\r\n          FUN_1401aa9f8(uVar10,&local_128,&local_108,7,in_stack_fffffffffffffec8);\r\n        }\r\n      }\r\n      cVar6 = FUN_1402548b4(param_1);\r\n      if ((cVar6 == '\\0') && (*(int *)(param_1 + 0x308) == 0)) {\r\n        *(undefined4 *)(param_1 + 0x308) = 0x1b;\r\n        DAT_14040b7ac = DAT_14040b7ac + 0x37;\r\n        cVar6 = FUN_1402470e0(param_1);\r\n        if (cVar6 != '\\0') {\r\n          local_108 = *(float *)(param_1 + 0x20);\r\n          local_104 = *(float *)(param_1 + 0x24);\r\n          local_128 = *(float *)(param_1 + 0x10);\r\n          local_124 = *(float *)(param_1 + 0x14);\r\n          uVar10 = FUN_1400a6e70();\r\n          in_stack_fffffffffffffec8 =\r\n               (float *)((ulonglong)in_stack_fffffffffffffec8 & 0xffffffff00000000);\r\n          FUN_1401aa9f8(uVar10,&local_128,&local_108,0x1b,in_stack_fffffffffffffec8);\r\n        }\r\n      }\r\n      cVar6 = FUN_14025491c(param_1);\r\n      if (cVar6 == '\\0') {\r\n        if (*(int *)(param_1 + 0x308) == 0) {\r\n          *(undefined4 *)(param_1 + 0x308) = 1;\r\n          cVar6 = FUN_1402470e0(param_1);\r\n          if (cVar6 != '\\0') {\r\n            local_108 = *(float *)(param_1 + 0x18);\r\n            local_104 = *(float *)(param_1 + 0x1c);\r\n            local_128 = *(float *)(param_1 + 8);\r\n            local_124 = *(float *)(param_1 + 0xc);\r\n            uVar10 = FUN_1400a6e70();\r\n            uVar13 = 1;\r\nLAB_14023ecff:\r\n            in_stack_fffffffffffffec8 =\r\n                 (float *)((ulonglong)in_stack_fffffffffffffec8 & 0xffffffff00000000);\r\n            FUN_1401aa9f8(uVar10,&local_128,&local_108,uVar13,in_stack_fffffffffffffec8);\r\n          }\r\n        }\r\n      }\r\n      else if ((*(char *)(param_1 + 0x221) == '\\0') && (*(char *)(param_1 + 0x222) == '\\0')) {\r\n        uVar10 = FUN_1400a6e70();\r\n        lVar9 = FUN_1401a9628(uVar10);\r\n        fVar17 = *(float *)(lVar9 + 0x20);\r\n        uVar10 = FUN_1400a6e70();\r\n        fVar14 = (float)FUN_1401ab3d8(uVar10);\r\n        if (fVar17 < fVar14) {\r\n          uVar10 = FUN_1400a6e70();\r\n          lVar9 = FUN_1401a9628(uVar10);\r\n          if ((*(float *)(lVar9 + 0x20) != 1.0) && (cVar6 = FUN_1402470e0(param_1), cVar6 != '\\0'))\r\n          {\r\n            uVar10 = FUN_1400a6e70();\r\n            lVar9 = FUN_1401a9628(uVar10);\r\n            local_108 = *(float *)(lVar9 + 0x20) * 2.0;\r\n            local_104 = 0.0;\r\n            local_128 = *(float *)(param_1 + 8);\r\n            local_124 = *(float *)(param_1 + 0xc);\r\n            uVar10 = FUN_1400a6e70();\r\n            uVar13 = 2;\r\n            goto LAB_14023ecff;\r\n          }\r\n        }\r\n      }\r\n      if (*(int *)(param_1 + 0x1e0) != 1) {\r\n        FUN_140242268(param_1);\r\n      }\r\n      if ((((*(char *)(param_1 + 0x220) != '\\0') && (*(char *)(param_1 + 0x221) == '\\0')) &&\r\n          (*(char *)(param_1 + 0x222) == '\\0')) &&\r\n         (DAT_14040b7ac = DAT_14040b7ac + 1, *(int *)(param_1 + 0x308) == 0)) {\r\n        *(undefined4 *)(param_1 + 0x308) = 0x13;\r\n        DAT_14040b7b0 = DAT_14040b7b0 + 274633.0;\r\n        cVar6 = FUN_1402470e0(param_1);\r\n        if (cVar6 != '\\0') {\r\n          local_108 = 0.0;\r\n          local_104 = 0.0;\r\n          local_128 = *(float *)(param_1 + 8);\r\n          local_124 = *(float *)(param_1 + 0xc);\r\n          uVar10 = FUN_1400a6e70();\r\n          in_stack_fffffffffffffec8 =\r\n               (float *)((ulonglong)in_stack_fffffffffffffec8 & 0xffffffff00000000);\r\n          FUN_1401aa9f8(uVar10,&local_128,&local_108,0x13,in_stack_fffffffffffffec8);\r\n        }\r\n      }\r\n      FUN_140251994(param_1);\r\n      if (*(longlong **)(param_1 + 0x1c0) != (longlong *)0x0) {\r\n        (**(code **)(**(longlong **)(param_1 + 0x1c0) + 8))();\r\n      }\r\n      FUN_140255c84(param_1,&local_f8);\r\n      local_104 = (local_ec - local_f4) * 0.5 + local_f4;\r\n      local_108 = (local_f0 - local_f8) * 0.5 + local_f8;\r\n      uVar10 = FUN_1401b4bb8();\r\n      lVar9 = FUN_14029f384(uVar10,&local_108);\r\n      DAT_14040b7b0 = DAT_14040b7b0 + 2.0;\r\n      if (lVar9 != 0) {\r\n        uVar3 = *(ushort *)(lVar9 + 4);\r\n        lVar9 = FUN_1400a20d8();\r\n        lVar9 = (ulonglong)uVar3 * 0x378 + *(longlong *)(lVar9 + 8);\r\n        if ((lVar9 != 0) &&\r\n           ((cVar6 = FUN_14027def4(lVar9), cVar6 != '\\0' || (*(int *)(lVar9 + 4) == 0x1b)))) {\r\n          bVar4 = true;\r\n        }\r\n      }\r\n      lVar9 = FUN_1401b4b9c();\r\n      FUN_1402538c0(local_e8,lVar9 + 0x24c8,&local_res20);\r\n      local_118[0] = 0xffffffff;\r\n      bVar5 = false;\r\n      local_res8[0] = '\\0';\r\n      fVar17 = 0.0;\r\n      fVar14 = 0.0;\r\n      if ((!bVar4) && (*(char *)(param_1 + 0x165c) != '\\x06')) {\r\n        DAT_14040b7ac = DAT_14040b7ac + 1;\r\n        local_res24 = *(float *)(param_1 + 0x14) * 0.5 + *(float *)(param_1 + 0xc);\r\n        local_res20 = *(float *)(param_1 + 0x10) * 0.5 + *(float *)(param_1 + 8);\r\n        in_stack_fffffffffffffec8 = (float *)local_res8;\r\n        pfVar11 = (float *)FUN_1402543e0(&local_128,local_e8,&local_res20,\r\n                                         *(float *)(param_1 + 0x19c) -\r\n                                         *(float *)(param_1 + 0x1a8) * 0.5,in_stack_fffffffffffffec8\r\n                                         ,local_118);\r\n        fVar17 = *pfVar11;\r\n        fVar14 = pfVar11[1];\r\n        DAT_14040b7ac = DAT_14040b7ac + 1;\r\n        if ((fVar17 != 0.0) || (bVar5 = false, fVar14 != 0.0)) {\r\n          bVar5 = true;\r\n        }\r\n        if (local_res8[0] != '\\0') {\r\n          DAT_14040b7ac = DAT_14040b7ac - ((int)DAT_14040b7a8 + (int)DAT_14040b7b0);\r\n          if ((0.0 < *(float *)(param_1 + 0x19c) - *(float *)(param_1 + 0x1a8) * 0.5) &&\r\n             (fVar14 < 0.0)) {\r\n            DAT_14040b7b0 = DAT_14040b7b0 + 5.0;\r\n            fVar14 = (*(float *)(param_1 + 0x19c) - *(float *)(param_1 + 0x1a8) * 0.5) * -1.0;\r\n          }\r\n          fVar17 = 0.0;\r\n        }\r\n      }\r\n      local_res18[0] = 0;\r\n      DAT_14040b7b0 = DAT_14040b7b0 + 151270.0;\r\n      local_res10[0] = '\\0';\r\n      if (DAT_14040b7b0 < 74.0725) {\r\n        DAT_14040b7ac = DAT_14040b7ac - DAT_14040b7a8;\r\n      }\r\n      if ((*(int *)(param_1 + 0x1e0) == 0) && ((*(uint *)(param_1 + 0x230) >> 0xb & 1) == 0)) {\r\n        local_res20 = *(float *)(param_1 + 0x18c) - *(float *)(param_1 + 0x198) * 0.5;\r\n        local_128 = *(float *)(param_1 + 0x19c) - *(float *)(param_1 + 0x1a8) * 0.5;\r\n        in_stack_fffffffffffffec8 = &local_128;\r\n        FUN_140255f80(param_1);\r\n        DAT_14040b7ac = DAT_14040b7ac + 1;\r\n        if (*(char *)(param_1 + 0x1be0) != '\\0') {\r\n          *(undefined1 *)(param_1 + 0x1be0) = 0;\r\n        }\r\n        *(float *)(param_1 + 0x18c) = *(float *)(param_1 + 0x198) * 0.5 + local_res20;\r\n        *(float *)(param_1 + 0x194) = *(float *)(param_1 + 0x198) + local_res20;\r\n        *(float *)(param_1 + 0x19c) = *(float *)(param_1 + 0x1a8) * 0.5 + local_128;\r\n        *(float *)(param_1 + 0x1a4) = *(float *)(param_1 + 0x1a8) + local_128;\r\n        FUN_140248b8c(param_1);\r\n        FUN_14024bcd8(param_1);\r\n        if ((((0.2 < ABS(DAT_14040b7c0 - ((DAT_14040b7b8 - DAT_14040b7c4 * 0.5) + DAT_14040b7c4)))\r\n             || (0.2 < ABS(DAT_14040b7d0 - ((DAT_14040b7c8 - DAT_14040b7d4 * 0.5) + DAT_14040b7d4)))\r\n             ) || (0.2 < ABS(DAT_14040b7e0 - ((DAT_14040b7d8 - DAT_14040b7e4 * 0.5) + DAT_14040b7e4)\r\n                            ))) ||\r\n           (((((0.2 < ABS(DAT_14040b7f0 - ((DAT_14040b7e8 - DAT_14040b7f4 * 0.5) + DAT_14040b7f4))\r\n               || (0.2 < ABS(DAT_14040b800 - ((DAT_14040b7f8 - DAT_14040b804 * 0.5) + DAT_14040b804)\r\n                            ))) ||\r\n              ((0.2 < ABS(DAT_14040b810 - ((DAT_14040b808 - DAT_14040b814 * 0.5) + DAT_14040b814))\r\n               || ((0.2 < ABS(DAT_14040b820 -\r\n                              ((DAT_14040b818 - DAT_14040b824 * 0.5) + DAT_14040b824)) ||\r\n                   (0.2 < ABS(DAT_14040b830 -\r\n                              ((DAT_14040b828 - DAT_14040b834 * 0.5) + DAT_14040b834)))))))) ||\r\n             (0.2 < ABS(DAT_14040b840 - ((DAT_14040b838 - DAT_14040b844 * 0.5) + DAT_14040b844))))\r\n            || ((((0.2 < ABS(DAT_14040b850 - ((DAT_14040b848 - DAT_14040b854 * 0.5) + DAT_14040b854)\r\n                            ) ||\r\n                  (0.2 < ABS(DAT_14040b860 - ((DAT_14040b858 - DAT_14040b864 * 0.5) + DAT_14040b864)\r\n                            ))) ||\r\n                 (0.2 < ABS(DAT_14040b870 - ((DAT_14040b868 - DAT_14040b874 * 0.5) + DAT_14040b874))\r\n                 )) || ((0.2 < ABS(DAT_14040b880 -\r\n                                   ((DAT_14040b878 - DAT_14040b884 * 0.5) + DAT_14040b884)) ||\r\n                        (0.2 < ABS(DAT_14040b8f0 -\r\n                                   ((DAT_14040b8e8 - DAT_14040b8f4 * 0.5) + DAT_14040b8f4))))))))))\r\n        {\r\n          *(undefined4 *)(param_1 + 0x308) = 0x19;\r\n          if (DAT_14040b7b0 < 107.262) {\r\n            DAT_14040b7ac = DAT_14040b7ac - DAT_14040b7a8;\r\n          }\r\n          cVar6 = FUN_1402470e0(param_1);\r\n          if (cVar6 != '\\0') {\r\n            local_108 = 0.0;\r\n            local_104 = 0.0;\r\n            local_f8 = *(float *)(param_1 + 8);\r\n            local_f4 = *(float *)(param_1 + 0xc);\r\n            uVar10 = FUN_1400a6e70();\r\n            in_stack_fffffffffffffec8 =\r\n                 (float *)((ulonglong)in_stack_fffffffffffffec8 & 0xffffffff00000000);\r\n            FUN_1401aa9f8(uVar10,&local_f8,&local_108,0x19,in_stack_fffffffffffffec8);\r\n          }\r\n        }\r\n        else {\r\n          DAT_14040b7ac = DAT_14040b7ac + 1;\r\n        }\r\n        FUN_14024f6d0(param_1);\r\n        if ((0.2 < ABS(*(float *)(param_1 + 0x194) -\r\n                       ((*(float *)(param_1 + 0x18c) - *(float *)(param_1 + 0x198) * 0.5) +\r\n                       *(float *)(param_1 + 0x198)))) ||\r\n           (0.2 < ABS(*(float *)(param_1 + 0x1a4) -\r\n                      ((*(float *)(param_1 + 0x19c) - *(float *)(param_1 + 0x1a8) * 0.5) +\r\n                      *(float *)(param_1 + 0x1a8))))) {\r\n          *(undefined4 *)(param_1 + 0x308) = 0xb;\r\n          DAT_14040b7ac = DAT_14040b7ac - ((int)DAT_14040b7a8 + (int)DAT_14040b7b0);\r\n          cVar6 = FUN_1402470e0(param_1);\r\n          if (cVar6 != '\\0') {\r\n            local_104 = *(float *)(param_1 + 0x19c) - *(float *)(param_1 + 0x1a8) * 0.5;\r\n            local_108 = *(float *)(param_1 + 0x18c) - *(float *)(param_1 + 0x198) * 0.5;\r\n            local_f8 = *(float *)(param_1 + 8);\r\n            local_f4 = *(float *)(param_1 + 0xc);\r\n            uVar10 = FUN_1400a6e70();\r\n            in_stack_fffffffffffffec8 =\r\n                 (float *)((ulonglong)in_stack_fffffffffffffec8 & 0xffffffff00000000);\r\n            FUN_1401aa9f8(uVar10,&local_108,&local_f8,0xb,in_stack_fffffffffffffec8);\r\n          }\r\n        }\r\n      }\r\n      if (*(int *)(param_1 + 0x1e0) != 1) {\r\n        if ((*(byte *)(param_1 + 0x230) & 1) == 0) {\r\n          in_stack_fffffffffffffec8 = (float *)local_res18;\r\n          FUN_14025572c(param_1,((*(float *)(param_1 + 0x18c) - *(float *)(param_1 + 0x198) * 0.5) +\r\n                                fVar17) * fVar15,\r\n                        ((*(float *)(param_1 + 0x19c) - *(float *)(param_1 + 0x1a8) * 0.5) + fVar14)\r\n                        * fVar15,*(undefined4 *)(param_1 + 0x1e4),in_stack_fffffffffffffec8,\r\n                        local_res10);\r\n          DAT_14040b7b0 = DAT_14040b7b0 + 165620.0;\r\n          DAT_14040b7ac = DAT_14040b7ac + 0x87;\r\n          if ((((bVar5) && (local_res10[0] != '\\0')) &&\r\n              (0.0 < *(float *)(param_1 + 0x19c) - *(float *)(param_1 + 0x1a8) * 0.5)) &&\r\n             (fVar14 < 0.0)) {\r\n            *(float *)(param_1 + 0x19c) = *(float *)(param_1 + 0x1a8) * 0.5 + 0.0;\r\n            *(float *)(param_1 + 0x1a4) = *(float *)(param_1 + 0x1a8) + 0.0;\r\n          }\r\n        }\r\n        else {\r\n          if (*(char *)(param_1 + 0x1d8) == '\\0') {\r\n            if (*(char *)(param_1 + 0x248) != '\\0') {\r\nLAB_14023f805:\r\n              *(undefined1 *)(param_1 + 0x184) = 0;\r\n              goto LAB_14023f80c;\r\n            }\r\n            FUN_140255704(param_1);\r\n          }\r\n          else {\r\n            if (*(char *)(param_1 + 0x248) != '\\0') goto LAB_14023f805;\r\nLAB_14023f80c:\r\n            *(float *)(param_1 + 0xc) =\r\n                 (*(float *)(param_1 + 0x19c) - *(float *)(param_1 + 0x1a8) * 0.5) * fVar15 +\r\n                 *(float *)(param_1 + 0xc);\r\n            DAT_14040b7ac = DAT_14040b7ac - ((int)DAT_14040b7a8 + (int)DAT_14040b7b0);\r\n          }\r\n          *(float *)(param_1 + 8) =\r\n               (*(float *)(param_1 + 0x18c) - *(float *)(param_1 + 0x198) * 0.5) * fVar15 +\r\n               *(float *)(param_1 + 8);\r\n          lVar9 = FUN_1401b4bb8();\r\n          if ((float)*(int *)(lVar9 + 8) * 32.0 < *(float *)(param_1 + 8)) {\r\n            lVar9 = FUN_1401b4bb8();\r\n            *(float *)(param_1 + 8) = (float)*(int *)(lVar9 + 8) * 32.0;\r\n          }\r\n          if (*(float *)(param_1 + 8) <= -32.0 && *(float *)(param_1 + 8) != -32.0) {\r\n            *(undefined4 *)(param_1 + 8) = 0xc2000000;\r\n          }\r\n        }\r\n      }\r\n      FUN_1402508f8(param_1);\r\n      if (((0.2 < ABS(*(float *)(param_1 + 0x194) -\r\n                      ((*(float *)(param_1 + 0x18c) - *(float *)(param_1 + 0x198) * 0.5) +\r\n                      *(float *)(param_1 + 0x198)))) ||\r\n          (0.2 < ABS(*(float *)(param_1 + 0x1a4) -\r\n                     ((*(float *)(param_1 + 0x19c) - *(float *)(param_1 + 0x1a8) * 0.5) +\r\n                     *(float *)(param_1 + 0x1a8))))) &&\r\n         (cVar6 = FUN_1402470e0(param_1), cVar6 != '\\0')) {\r\n        local_104 = *(float *)(param_1 + 0x19c) - *(float *)(param_1 + 0x1a8) * 0.5;\r\n        local_108 = *(float *)(param_1 + 0x18c) - *(float *)(param_1 + 0x198) * 0.5;\r\n        local_f8 = *(float *)(param_1 + 8);\r\n        local_f4 = *(float *)(param_1 + 0xc);\r\n        uVar10 = FUN_1400a6e70();\r\n        FUN_1401aa9f8(uVar10,&local_108,&local_f8,0xb,\r\n                      (ulonglong)in_stack_fffffffffffffec8 & 0xffffffff00000000);\r\n      }\r\n      FUN_140253e00(local_e8,&local_res20,*local_e8[0],local_e8[0]);\r\n      FUN_140004184(local_e8[0],1,0x20);\r\n      goto LAB_14023fbef;\r\n    }\r\n  }\r\n  else {\r\n    if ((*(byte *)(param_1 + 0x232) & 1) != 0) {\r\n      DAT_14040b7b0 = DAT_14040b7b0 + 0.0;\r\n      FUN_140247794(param_1);\r\n      goto LAB_14023e493;\r\n    }\r\n    fVar17 = *(float *)(param_1 + 0x1c14);\r\n    fVar14 = *(float *)(param_1 + 0x1c08);\r\n    uVar10 = FUN_1400a2050();\r\n    iVar7 = FUN_140007814(uVar10);\r\n    fVar16 = (float)(iVar7 + (int)(fVar14 - fVar17 * 0.5));\r\n    fVar17 = *(float *)(param_1 + 0x1c14);\r\n    fVar14 = fVar17 * 0.5 + fVar16;\r\n    *(float *)(param_1 + 0x1c08) = fVar14;\r\n    *(float *)(param_1 + 0x1c10) = fVar16 + fVar17;\r\n    if ((int)(fVar14 - fVar17 * 0.5) < 0x5dd) {\r\n      if ((int)(*(float *)(param_1 + 0x1c08) - *(float *)(param_1 + 0x1c14) * 0.5) < 0x3e9) {\r\n        if ((500 < (int)(*(float *)(param_1 + 0x1c08) - *(float *)(param_1 + 0x1c14) * 0.5)) &&\r\n           ((int)(*(float *)(param_1 + 0x1c38) - *(float *)(param_1 + 0x1c44) * 0.5) == 0)) {\r\n          fVar17 = *(float *)(param_1 + 0x1c44) * 0.5 + 1.0;\r\n          fVar14 = *(float *)(param_1 + 0x1c44) + 1.0;\r\n          goto LAB_14023e46c;\r\n        }\r\n      }\r\n      else {\r\n        iVar7 = FUN_1402d3d58();\r\n        if (iVar7 % 100 == 0x28) {\r\n          DAT_14040b7b0 = DAT_14040b7b0 + (float)(int)DAT_14040b7a8;\r\n        }\r\n        if ((int)(*(float *)(param_1 + 0x1c38) - *(float *)(param_1 + 0x1c44) * 0.5) == 1) {\r\n          fVar17 = *(float *)(param_1 + 0x1c44) * 0.5 + 2.0;\r\n          fVar14 = *(float *)(param_1 + 0x1c44) + 2.0;\r\nLAB_14023e46c:\r\n          *(float *)(param_1 + 0x1c40) = fVar14;\r\n          *(float *)(param_1 + 0x1c38) = fVar17;\r\n          goto LAB_14023e47c;\r\n        }\r\n      }\r\n      goto LAB_14023e493;\r\n    }\r\n    DAT_14040b7ac = DAT_14040b7ac - ((int)DAT_14040b7a8 + (int)DAT_14040b7b0);\r\n    if ((int)(*(float *)(param_1 + 0x1c38) - *(float *)(param_1 + 0x1c44) * 0.5) != 2)\r\n    goto LAB_14023e493;\r\n    *(float *)(param_1 + 0x1c38) = *(float *)(param_1 + 0x1c44) * 0.5 + 3.0;\r\n    *(float *)(param_1 + 0x1c40) = *(float *)(param_1 + 0x1c44) + 3.0;\r\nLAB_14023e47c:\r\n    if (*(longlong *)(param_1 + 0x1c8) == 0) {\r\n      *(uint *)(param_1 + 0x1dc) = *(uint *)(param_1 + 0x1dc) | 0x1000800;\r\n      goto LAB_14023e493;\r\n    }\r\n  }\r\n  pfVar11 = (float *)FUN_140255c84(param_1,local_e8);\r\n  uVar10 = FUN_1401b4b80();\r\n  pfVar12 = (float *)FUN_1402a6fe0(uVar10,&local_f8);\r\n  if ((((pfVar12[2] < *pfVar11 || pfVar12[2] == *pfVar11) ||\r\n       (pfVar11[2] < *pfVar12 || pfVar11[2] == *pfVar12)) ||\r\n      (pfVar12[3] < pfVar11[1] || pfVar12[3] == pfVar11[1])) ||\r\n     ((pfVar11[3] < pfVar12[1] || pfVar11[3] == pfVar12[1] ||\r\n      (lVar9 = FUN_1400a6e18(), *(float *)(lVar9 + 0x1320) < 0.1)))) {\r\n    DAT_14040b7b0 = DAT_14040b7b0 + 4.0;\r\n    *(float *)(param_1 + 8) = *(float *)(param_1 + 8) + *(float *)(param_1 + 0x1ec);\r\n    *(float *)(param_1 + 0xc) = *(float *)(param_1 + 0x1f0) + *(float *)(param_1 + 0xc);\r\n  }\r\n  else {\r\n    FUN_140255d5c(param_1);\r\n    if ((*(byte *)(param_1 + 0x230) & 1) == 0) {\r\n      FUN_140255704(param_1);\r\n    }\r\n    else {\r\n      *(float *)(param_1 + 8) = *(float *)(param_1 + 0x1ec) + *(float *)(param_1 + 8);\r\n      *(float *)(param_1 + 0xc) = *(float *)(param_1 + 0x1f0) + *(float *)(param_1 + 0xc);\r\n    }\r\n    FUN_1402508f8(param_1);\r\n  }\r\nLAB_14023fbef:\r\n  FUN_14024f870(param_1);\r\n  DAT_14040b7ac = DAT_14040b7ac + 0x22;\r\n  FUN_1400a9a98(param_1 + 0x3c8,param_1);\r\n  FUN_1400aada0(param_1 + 0x3c8);\r\n  if (*(longlong *)(param_1 + 0x1d0) != 0) {\r\n    FUN_14023cab0();\r\n  }\r\n  FUN_140254868(param_1);\r\n  if (*(longlong *)(param_1 + 0x1c8) == 0) {\r\n    DAT_14040b7b0 = DAT_14040b7b0 + 7.0;\r\n    FUN_140254880(param_1);\r\n  }\r\n  return;\r\n}\r\n\r\n"
+  },
+  "remote_application_assembly": [
+    {
+      "address": "14023fb02",
+      "instruction": "CALL 0x1402a6fe0"
+    },
+    {
+      "address": "14023fb07",
+      "instruction": "MOVSS XMM0,dword ptr [RAX + 0x8]"
+    },
+    {
+      "address": "14023fb0c",
+      "instruction": "COMISS XMM0,dword ptr [RBX]"
+    },
+    {
+      "address": "14023fb0f",
+      "instruction": "JBE 0x14023fbb3"
+    },
+    {
+      "address": "14023fb15",
+      "instruction": "MOVSS XMM0,dword ptr [RBX + 0x8]"
+    },
+    {
+      "address": "14023fb1a",
+      "instruction": "COMISS XMM0,dword ptr [RAX]"
+    },
+    {
+      "address": "14023fb1d",
+      "instruction": "JBE 0x14023fbb3"
+    },
+    {
+      "address": "14023fb23",
+      "instruction": "MOVSS XMM0,dword ptr [RAX + 0xc]"
+    },
+    {
+      "address": "14023fb28",
+      "instruction": "COMISS XMM0,dword ptr [RBX + 0x4]"
+    },
+    {
+      "address": "14023fb2c",
+      "instruction": "JBE 0x14023fbb3"
+    },
+    {
+      "address": "14023fb32",
+      "instruction": "MOVSS XMM0,dword ptr [RBX + 0xc]"
+    },
+    {
+      "address": "14023fb37",
+      "instruction": "COMISS XMM0,dword ptr [RAX + 0x4]"
+    },
+    {
+      "address": "14023fb3b",
+      "instruction": "JBE 0x14023fbb3"
+    },
+    {
+      "address": "14023fb3d",
+      "instruction": "CALL 0x1400a6e18"
+    },
+    {
+      "address": "14023fb42",
+      "instruction": "MOVSS XMM0,dword ptr [RAX + 0x1320]"
+    },
+    {
+      "address": "14023fb4a",
+      "instruction": "COMISS XMM0,dword ptr [0x1403228f8]"
+    },
+    {
+      "address": "14023fb51",
+      "instruction": "JC 0x14023fbb3"
+    },
+    {
+      "address": "14023fb53",
+      "instruction": "MOV RCX,RDI"
+    },
+    {
+      "address": "14023fb56",
+      "instruction": "CALL 0x140255d5c"
+    },
+    {
+      "address": "14023fb5b",
+      "instruction": "TEST byte ptr [RDI + 0x230],R15B"
+    },
+    {
+      "address": "14023fb62",
+      "instruction": "JZ 0x14023fb8a"
+    },
+    {
+      "address": "14023fb64",
+      "instruction": "MOVSS XMM0,dword ptr [RDI + 0x1ec]"
+    },
+    {
+      "address": "14023fb6c",
+      "instruction": "ADDSS XMM0,dword ptr [RDI + 0x8]"
+    },
+    {
+      "address": "14023fb71",
+      "instruction": "MOVSS dword ptr [RDI + 0x8],XMM0"
+    },
+    {
+      "address": "14023fb76",
+      "instruction": "MOVSS XMM1,dword ptr [RDI + 0x1f0]"
+    },
+    {
+      "address": "14023fb7e",
+      "instruction": "ADDSS XMM1,dword ptr [RDI + 0xc]"
+    },
+    {
+      "address": "14023fb83",
+      "instruction": "MOVSS dword ptr [RDI + 0xc],XMM1"
+    },
+    {
+      "address": "14023fb88",
+      "instruction": "JMP 0x14023fba9"
+    },
+    {
+      "address": "14023fb8a",
+      "instruction": "MOV R9D,dword ptr [RDI + 0x1e4]"
+    },
+    {
+      "address": "14023fb91",
+      "instruction": "MOVSS XMM2,dword ptr [RDI + 0x1f0]"
+    },
+    {
+      "address": "14023fb99",
+      "instruction": "MOVSS XMM1,dword ptr [RDI + 0x1ec]"
+    },
+    {
+      "address": "14023fba1",
+      "instruction": "MOV RCX,RDI"
+    },
+    {
+      "address": "14023fba4",
+      "instruction": "CALL 0x140255704"
+    },
+    {
+      "address": "14023fba9",
+      "instruction": "MOV RCX,RDI"
+    },
+    {
+      "address": "14023fbac",
+      "instruction": "CALL 0x1402508f8"
+    },
+    {
+      "address": "14023fbb1",
+      "instruction": "JMP 0x14023fbef"
+    },
+    {
+      "address": "14023fbb3",
+      "instruction": "MOVSS XMM0,dword ptr [0x14040b7b0]"
+    },
+    {
+      "address": "14023fbbb",
+      "instruction": "ADDSS XMM0,dword ptr [0x140327b00]"
+    },
+    {
+      "address": "14023fbc3",
+      "instruction": "MOVSS dword ptr [0x14040b7b0],XMM0"
+    },
+    {
+      "address": "14023fbcb",
+      "instruction": "MOVSS XMM0,dword ptr [RDI + 0x8]"
+    },
+    {
+      "address": "14023fbd0",
+      "instruction": "ADDSS XMM0,dword ptr [RDI + 0x1ec]"
+    },
+    {
+      "address": "14023fbd8",
+      "instruction": "MOVSS dword ptr [RDI + 0x8],XMM0"
+    },
+    {
+      "address": "14023fbdd",
+      "instruction": "MOVSS XMM1,dword ptr [RDI + 0x1f0]"
+    },
+    {
+      "address": "14023fbe5",
+      "instruction": "ADDSS XMM1,dword ptr [RDI + 0xc]"
+    },
+    {
+      "address": "14023fbea",
+      "instruction": "MOVSS dword ptr [RDI + 0xc],XMM1"
+    },
+    {
+      "address": "14023fbef",
+      "instruction": "MOV RCX,RDI"
+    }
+  ],
+  "remainder_reset_140255d5c": "\r\nvoid FUN_140255d5c(longlong param_1)\r\n\r\n{\r\n  *(undefined4 *)(param_1 + 0x134) = 0;\r\n  *(undefined4 *)(param_1 + 0x138) = 0;\r\n  return;\r\n}\r\n\r\n",
+  "limitations": [
+    "App+1320 semantic unresolved",
+    "Decompiler loses wrapper arguments; assembly call site preserves displacement arguments",
+    "No remote runtime fixture exercised"
+  ]
+}
