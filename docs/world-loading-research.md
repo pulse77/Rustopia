@@ -37,6 +37,12 @@ OnSpawn registration in existing `evidence/server-connection/accept-1401a33a4.c`
 
 Windows has `action|quit_to_exit` strings at `14034b308` and `14035b900`; fixture session.hpp handles that action by returning to the world selector. Those strings alone do not prove every native exit button callback. Network/world state should be replaced only following server world/menu messages.
 
+## Focused background follow-up
+
+Windows post-map `1402a95e8` calls `14029b208` then `1402aa5c4`. The getter chooses world u16 at offset0x90, falling back to offset0x8c when zero. These correspond to environment footer `fields[2]` and `fields[0]`. `1402aa5c4` uses this value as background ID. ID0/default constructs `14012cee8`, whose vtable is explicitly `Background_Default::vftable`. The constructor loads `game/sun.rttex`, `game/hills3.rttex`, `game/hills2.rttex`, `game/hills1.rttex`, and `game/cloud.rttex`. Thus the fixture's zero footer chooses the native layered default background; a plain sky is only an approximation. No parallax equations or layer positioning were recovered in this bounded follow-up.
+
+World renderer constructor `1402a7238` initializes its embedded camera through `1402a6bd0`, whose vtable is explicitly WorldCamera. That constructor clears slots and sets two floats to1.0. Constructor values do not establish initial camera tracking, bounds, or scaling after spawn. Base tile/autotile mapping remains unresolved. Raw successful setup/constructor evidence is in `evidence/world-render-setup.json`, `world-background-link.json`, and `world-render-constructors.json`.
+
 ## Fixture and remaining gaps
 
 `GrowtopiaServer/server/protocol.hpp::test_world` and `gameplay.hpp::World::serialize` emit version3 TEST,100x60,6000 tiles: main door at50,24 with type1 EXIT extra, bedrock at50,25 and bottom row, dirt starting row25, cave background14 starting row25. Objects reflect current in-memory fixture drops. `session.hpp` sends subtype4, then inventory/spawn according to join-stage. This server does not implement validate_world; world-validation timeout behavior must therefore be checked separately.
