@@ -1,0 +1,28 @@
+{
+  "request": {
+    "path": "/search_functions",
+    "params": {
+      "program": "/com.rtsoft.growtopia_2.994.apk/lib/arm64-v8a/libgrowtopia.so",
+      "name_pattern": "ArcadeInputComponent",
+      "limit": 100
+    }
+  },
+  "response": {
+    "functions": [
+      "ArcadeInputComponent @ 007ca680",
+      "ArcadeInputComponent @ 008f1d94",
+      "slot<boost::_bi::bind_t<void,boost::_mfi::mf1<void,ArcadeInputComponent,Entity*>,boost::_bi::list2<boost::_bi::value<ArcadeInputComponent*>,boost::arg<1>>>> @ 007f1d30",
+      "slot<boost::_bi::bind_t<void,boost::_mfi::mf1<void,ArcadeInputComponent,Entity*>,boost::_bi::list2<boost::_bi::value<ArcadeInputComponent*>,boost::arg<1>>>> @ 008f3ec4",
+      "slot<boost::_bi::bind_t<void,boost::_mfi::mf1<void,ArcadeInputComponent,Variant*>,boost::_bi::list2<boost::_bi::value<ArcadeInputComponent*>,boost::arg<1>>>> @ 007822f0",
+      "slot<boost::_bi::bind_t<void,boost::_mfi::mf1<void,ArcadeInputComponent,Variant*>,boost::_bi::list2<boost::_bi::value<ArcadeInputComponent*>,boost::arg<1>>>> @ 008f3cb4",
+      "slot<boost::_bi::bind_t<void,boost::_mfi::mf1<void,ArcadeInputComponent,VariantList*>,boost::_bi::list2<boost::_bi::value<ArcadeInputComponent*>,boost::arg<1>>>> @ 007cd120",
+      "slot<boost::_bi::bind_t<void,boost::_mfi::mf1<void,ArcadeInputComponent,VariantList*>,boost::_bi::list2<boost::_bi::value<ArcadeInputComponent*>,boost::arg<1>>>> @ 008ab610",
+      "~ArcadeInputComponent @ 008f1fd0",
+      "~ArcadeInputComponent @ 008f20cc"
+    ],
+    "count": 10,
+    "offset": 0,
+    "limit": 100,
+    "total": 10
+  }
+}

@@ -1,0 +1,118 @@
+{
+  "request": {
+    "path": "/list_strings",
+    "params": {
+      "program": "Growtopia.exe",
+      "filter": "Arcade",
+      "limit": 100
+    }
+  },
+  "response": {
+    "strings": [
+      {
+        "address": "1403229bf",
+        "value": "?ArcadeInput",
+        "length": 12
+      },
+      {
+        "address": "1403229d0",
+        "value": "OnArcadeInput",
+        "length": 13
+      },
+      {
+        "address": "140325410",
+        "value": "TouchHandlerArcade",
+        "length": 18
+      },
+      {
+        "address": "140326520",
+        "value": "TouchHandlerArcade",
+        "length": 18
+      },
+      {
+        "address": "140326608",
+        "value": "TouchHandlerArcade",
+        "length": 18
+      },
+      {
+        "address": "1403266b8",
+        "value": "TouchHandlerArcade",
+        "length": 18
+      },
+      {
+        "address": "14032b730",
+        "value": "TouchHandlerArcade",
+        "length": 18
+      },
+      {
+        "address": "14032cf90",
+        "value": "SendArcadeDirectionByKey Unhandled direction ( %d)",
+        "length": 50
+      },
+      {
+        "address": "14032cfd0",
+        "value": "Gamepad %s disconnecting itself from old arcade component so we can connect to the new one",
+        "length": 90
+      },
+      {
+        "address": "14034a8f0",
+        "value": "TouchHandlerArcade",
+        "length": 18
+      },
+      {
+        "address": "14034a908",
+        "value": "TouchHandlerArcade",
+        "length": 18
+      },
+      {
+        "address": "1403562f8",
+        "value": "OnArcadeInput",
+        "length": 13
+      },
+      {
+        "address": "140356308",
+        "value": "OnArcadeInput",
+        "length": 13
+      },
+      {
+        "address": "140401220",
+        "value": ".?AV?$bind_t@XV?$mf1@XVArcadeInputComponent@@PEAVEntity@@@_mfi@boost@@V?$list2@V?$value@PEAVArcadeInputComponent@@@_bi@boost@@U?$arg@$00@3@@_bi@3@@_bi@boost@@",
+        "length": 158
+      },
+      {
+        "address": "1404012d0",
+        "value": ".?AV?$bind_t@XV?$mf1@XVArcadeInputComponent@@PEAVVariant@@@_mfi@boost@@V?$list2@V?$value@PEAVArcadeInputComponent@@@_bi@boost@@U?$arg@$00@3@@_bi@3@@_bi@boost@@",
+        "length": 159
+      },
+      {
+        "address": "140401380",
+        "value": ".?AV?$bind_t@XV?$mf1@XVArcadeInputComponent@@PEAVVariantList@@@_mfi@boost@@V?$list2@V?$value@PEAVArcadeInputComponent@@@_bi@boost@@U?$arg@$00@3@@_bi@3@@_bi@boost@@",
+        "length": 163
+      },
+      {
+        "address": "1404015e0",
+        "value": ".?AVArcadeInputComponent@@",
+        "length": 26
+      },
+      {
+        "address": "140404190",
+        "value": ".?AV?$bind_t@XV?$mf1@XVTouchHandlerArcadeComponent@@PEAVVariant@@@_mfi@boost@@V?$list2@V?$value@PEAVTouchHandlerArcadeComponent@@@_bi@boost@@U?$arg@$00@3@@_bi@3@@_bi@boost@@",
+        "length": 173
+      },
+      {
+        "address": "140404250",
+        "value": ".?AV?$bind_t@XV?$mf1@XVTouchHandlerArcadeComponent@@PEAVVariantList@@@_mfi@boost@@V?$list2@V?$value@PEAVTouchHandlerArcadeComponent@@@_bi@boost@@U?$arg@$00@3@@_bi@3@@_bi@boost@@",
+        "length": 177
+      },
+      {
+        "address": "140404318",
+        "value": ".?AVTouchHandlerArcadeComponent@@",
+        "length": 33
+      }
+    ],
+    "count": 20,
+    "offset": 0,
+    "limit": 100,
+    "total": 20
+  }
+}

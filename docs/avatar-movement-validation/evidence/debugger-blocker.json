@@ -1,0 +1,31 @@
+{
+  "date": "2026-10-10",
+  "pid": 17288,
+  "module": "Growtopia_debuggable",
+  "runtime_base": "0x7FF652920000",
+  "ghidra_base": "0x140000000",
+  "debugger_attach": "stopped; 85 modules; x64 registers returned",
+  "debugger_continue": "reported running",
+  "while_attached": {
+    "tick_first": 93325,
+    "tick_last": 93325,
+    "duration_sampled_seconds": 1,
+    "window_responding": false
+  },
+  "after_detach": {
+    "tick_first": 93835,
+    "tick_last": 94838,
+    "duration_sampled_seconds": 1,
+    "window_responding": true
+  },
+  "breakpoint": {
+    "static_va": "0x140254c28",
+    "runtime_va": "0x7FF652B74C28",
+    "id": 0,
+    "oneshot": true,
+    "result": "no observed hit before stop; removed before detach"
+  },
+  "cleanup": "detached debugger, stopped owned reference/listener, restored backups",
+  "conclusion": "Live continue did not yield an advancing reference simulation in this attempt; native execution resumed after detach. No walking/jumping trace obtained.",
+  "limitation": "Backend root cause not established; stopped per user instruction."
+}

@@ -1,0 +1,17 @@
+{
+  "request": {
+    "path": "/list_strings",
+    "params": {
+      "program": "Growtopia.exe",
+      "filter": "OnRaw",
+      "limit": 100
+    }
+  },
+  "response": {
+    "strings": [],
+    "count": 0,
+    "offset": 0,
+    "limit": 100,
+    "total": 0
+  }
+}

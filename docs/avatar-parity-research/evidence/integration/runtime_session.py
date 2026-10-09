@@ -68,8 +68,10 @@ def main():
         SAVE.write_bytes(save_fixture(SAVE.read_bytes()))
         exe = out/'listener.exe'
         shutil.copy2(ROOT/'GrowtopiaServer/server/login-listener-items.exe', exe)
+        items = ROOT/'Growtopia v2-994/items.dat' if '--full-items' in sys.argv else ROOT/'GrowtopiaServer/GrowtopiaGame/items-legacy-avatar.dat'
+        manifest['fixture_items'] = str(items)
         server = subprocess.Popen([str(exe), '--http-port','80','--port','17196','--join-stage','all',
-                                   '--items',str(ROOT/'GrowtopiaServer/GrowtopiaGame/items-legacy-avatar.dat'),
+                                   '--items',str(items),
                                    '--assets',str(PATCHED)], cwd=out,
                                   stdout=(out/'server-stdout.txt').open('w'), stderr=(out/'server-stderr.txt').open('w'),
                                   creationflags=subprocess.CREATE_NO_WINDOW)

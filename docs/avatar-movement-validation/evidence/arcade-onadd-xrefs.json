@@ -1,0 +1,35 @@
+{
+  "request": {
+    "path": "/get_xrefs_to",
+    "params": {
+      "program": "Growtopia.exe",
+      "address": "140010d9c"
+    }
+  },
+  "response": {
+    "references": [
+      {
+        "from_address": "14050f5c0",
+        "type": "DATA"
+      },
+      {
+        "from_address": "1403901a4",
+        "type": "DATA"
+      },
+      {
+        "from_address": "140010013",
+        "type": "DATA",
+        "from_function": "FUN_14000fdf4"
+      },
+      {
+        "from_address": "14001001a",
+        "type": "DATA",
+        "from_function": "FUN_14000fdf4"
+      }
+    ],
+    "count": 4,
+    "offset": 0,
+    "limit": 100,
+    "total": 4
+  }
+}

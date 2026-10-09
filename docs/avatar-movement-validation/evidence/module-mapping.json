@@ -1,0 +1,29 @@
+{
+  "mapped": 1,
+  "unmapped": 84,
+  "mapped_modules": [
+    "Growtopia_debuggable"
+  ],
+  "unmapped_modules": [
+    "SecureEngineSDK64",
+    "zlibwapi",
+    "mdnsNSP",
+    "igxelpicd64",
+    "igdml64",
+    "fmodex64",
+    "DINPUT8",
+    "OPENGL32",
+    "igc64",
+    "UIAutomationCore",
+    "wdmaud",
+    "MSACM32",
+    "midimap",
+    "msacm32_7ffb52080000",
+    "wdmaud2",
+    "AUDIOSES",
+    "WSOCK32",
+    "windows_staterepositorycore",
+    "winmmbase",
+    "VERSION"
+  ]
+}
