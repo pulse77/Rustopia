@@ -378,6 +378,7 @@ impl Client {
                         Some(self.media_config.clone()),
                     ) {
                         Ok(connection) => {
+                            self.world_renderer = crate::world_view::WorldRenderer::default();
                             self.menu_revision = 0;
                             self.selector.log = vec![
                                 "Located server, connecting...".into(),
@@ -953,6 +954,11 @@ fn input(
                 }
             }
             if i == 5 {
+                client.selector.name = client
+                    .selector
+                    .name
+                    .trim_matches([' ', '\t', '\r', '\n'])
+                    .to_owned();
                 client.world_edit_time = now;
                 client.selector.create = false;
                 client.selector.hint = if client.selector.name.is_empty() {
