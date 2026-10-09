@@ -120,10 +120,11 @@ runtime comparison is still pending.
 ## Run from the workspace root
 
 The earlier server command disabled HTTP. This flow requires asset serving
-when hashes differ. Start the fixture with its bundled matching media:
+when hashes differ. For normal use, select the supplied modern database and its
+assets with `--gameDir`; the server converts to network version 3 in memory:
 
 ```powershell
-.\GrowtopiaServer\server\run.cmd --http-port 17092 --items "$PWD\GrowtopiaServer\GrowtopiaGame\items-legacy-avatar.dat" --assets "$PWD\GrowtopiaServer\GrowtopiaGame"
+.\GrowtopiaServer\server\run.cmd --http-port 17092 --gameDir ".\Growtopia v2-994"
 .\title-client\target\debug\growtopia-title.exe --server 127.0.0.1:17091
 ```
 

@@ -109,10 +109,23 @@ NUL trailer; full native login parity remains unverified. Cancel or Escape
 closes the connection.
 
 The server needs HTTP asset serving for mismatched media. From the workspace
-root, use the fixture's matching bundled asset folder:
+root, use `--gameDir` to select the modern database and its matching asset folder:
 
 ```powershell
-.\GrowtopiaServer\server\run.cmd --http-port 17092 --items "$PWD\GrowtopiaServer\GrowtopiaGame\items-legacy-avatar.dat" --assets "$PWD\GrowtopiaServer\GrowtopiaGame"
+.\GrowtopiaServer\server\run.cmd --http-port 17092 --gameDir ".\Growtopia v2-994"
+```
+
+The server converts modern `items.dat` to backward-compatible network version 3
+in memory and serves assets from the same folder. Supplied files are unchanged;
+explicit `--items`/`--assets` override these defaults. A conversion-only check
+passed for this folder (version 26 -> 3, 16,434 records, 5,560 texture omissions).
+The smaller preconverted database remains a repeatable test fixture, rather than
+the recommended normal launch configuration.
+
+In a second console at the workspace root, run the client:
+
+```powershell
+.\title-client\target\debug\growtopia-title.exe --server 127.0.0.1:17091 --assets ".\Growtopia v2-994"
 ```
 
 Download targets are confined to `%LOCALAPPDATA%/GrowtopiaRewrite/media` by
