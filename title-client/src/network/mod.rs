@@ -5,6 +5,7 @@ pub use media_job::MediaConfig;
 pub use media_job::default_cache as default_media_cache;
 use rusty_enet::{Event, Host, HostSettings, Packet, PeerID, RangeCoder};
 pub use session::State;
+pub use session::world_name as session_world_name;
 use std::{
     io::Read,
     net::{SocketAddr, UdpSocket},
@@ -169,9 +170,14 @@ pub fn probe(
     endpoint: SocketAddr,
     cache: Option<&Path>,
     media_config: Option<MediaConfig>,
+    world_name: Option<&str>,
+    capture: Option<&Path>,
 ) -> Result<(), String> {
     let world_goal = media_config.is_some();
+    let render_config = media_config.clone();
     let mut connection = Connection::connect(endpoint, "RewriteProbe", cache, media_config)?;
+    let mut validation_sent = false;
+    let mut validation_started = None;
     let mut previous = String::new();
     loop {
         connection.poll();
@@ -185,6 +191,8 @@ pub fn probe(
             State::CheckingMedia => "checking-media",
             State::AwaitWorldSelect => "await-world-select",
             State::WorldSelectReady => "world-select-ready",
+            State::JoiningWorld => "joining-world",
+            State::WorldLoaded => "world-loaded",
             State::Disconnected => "disconnected",
             State::Failed(_) => "failed",
         };
@@ -205,6 +213,23 @@ pub fn probe(
                 return Ok(());
             }
             State::WorldSelectReady => {
+                if let Some(name) = world_name {
+                    if !validation_sent {
+                        connection.session.validate_world(name)?;
+                        validation_sent = true;
+                        validation_started = Some(Instant::now());
+                    } else if connection.session.validation.is_some()
+                        || validation_started.is_some_and(|t| t.elapsed().as_secs() >= 2)
+                    {
+                        if let Some((_, available)) = &connection.session.validation {
+                            println!("world-validated available={available}");
+                        }
+                        // Probe's 2s fallback accommodates fixtures ignoring validation; the GUI has no such timeout.
+                        connection.session.join_world(name)?;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                    continue;
+                }
                 let report = connection
                     .media_report
                     .as_ref()
@@ -219,6 +244,38 @@ pub fn probe(
                     .as_ref()
                     .ok_or("world selection payload missing")?;
                 println!("world-select: received bytes={}", payload.len());
+                return Ok(());
+            }
+            State::WorldLoaded => {
+                let world = connection
+                    .session
+                    .world
+                    .as_ref()
+                    .ok_or("loaded world missing")?;
+                println!(
+                    "world-loaded name={} width={} height={} tiles={} objects={}",
+                    String::from_utf8_lossy(&world.name),
+                    world.width,
+                    world.height,
+                    world.tiles.len(),
+                    world.objects.len()
+                );
+                if let Some(path) = capture {
+                    let config = render_config.as_ref().ok_or("capture requires assets")?;
+                    let resources = crate::render::Resources::load(&config.assets)?;
+                    let items = connection.session.items.as_ref().ok_or("missing items")?;
+                    let mut renderer = crate::world_view::WorldRenderer::default();
+                    renderer.load(world, items, &config.assets, &config.cache)?;
+                    let mut canvas = crate::render::Canvas::new(1024, 768);
+                    renderer.draw(
+                        &mut canvas,
+                        &resources,
+                        world,
+                        items,
+                        connection.session.spawn_position,
+                    );
+                    canvas.write_png(path)?;
+                }
                 return Ok(());
             }
             State::Failed(error) => return Err(error.clone()),

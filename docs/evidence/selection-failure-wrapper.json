@@ -1,0 +1,1 @@
+{"program":"Growtopia.exe","address":"1401adbd8","bytes":"ff059ed72500e9193c0800","decoded":"inc dword ptr [rip+0x25d79e]; jmp rel32(0x00083c19)","jump_target":"1402317fc","source":"Ghidra read_memory explicit program, static analysis 2026-10-09","limitation":"No stored function at wrapper address; jump target decompilation returned separately."}

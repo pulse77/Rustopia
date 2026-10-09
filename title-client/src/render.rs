@@ -17,6 +17,8 @@ pub enum Page {
     About,
     Personal,
     Privacy,
+    WorldSelect,
+    World,
 }
 impl Page {
     pub fn parse(s: &str) -> Result<Self, String> {
@@ -25,6 +27,7 @@ impl Page {
             "online" => Ok(Self::Online),
             "options" => Ok(Self::Options),
             "about" => Ok(Self::About),
+            "world-select" => Ok(Self::WorldSelect),
             _ => Err(format!("unknown screen {s}")),
         }
     }
@@ -44,6 +47,9 @@ pub enum Action {
     UnlockPersonal,
     Link(&'static str),
     LaunchLink,
+    EnterWorld,
+    RecentWorld(usize),
+    LeaveWorld,
 }
 #[derive(Clone, Copy, Debug)]
 pub struct Rect {
@@ -132,7 +138,7 @@ impl Resources {
             .collect();
         self.clouds.sort_by(|a, b| a.depth.total_cmp(&b.depth));
     }
-    fn tex(&self, name: &str) -> &TextureData {
+    pub(crate) fn tex(&self, name: &str) -> &TextureData {
         &self.textures[name]
     }
     fn font(&self, height: f32) -> (&BitmapFont, f32) {
@@ -444,6 +450,7 @@ pub struct View<'a> {
     pub message: Option<&'a str>,
     pub pending_link: Option<&'static str>,
     pub toggles: [bool; 3],
+    pub selector: &'a crate::world_view::Selector,
 }
 
 pub fn compose(
@@ -602,6 +609,8 @@ pub fn compose(
             WHITE,
         );
         match v.page {
+            Page::WorldSelect => crate::world_view::selector(c, res, v),
+            Page::World => {}
             Page::Online => {
                 let height = h / 18.;
                 let (f, s) = res.font(height);

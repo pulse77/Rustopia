@@ -11,8 +11,9 @@ The first networking implementation is now in the existing client: explicit
 private ENet endpoint -> application hello -> guest login -> verified 2.994
 acceptance callback -> item/media validation -> enter_game -> world-selection
 response. Headless and Bevy menu runs passed against the supplied C++ fixture.
-World selector UI/join, world loading and original-client runtime comparison
-remain pending. See [the media gate](media-gate-milestone.md),
+World selector UI/validation/join and checked initial map loading are now
+implemented; see [world loading](world-loading-milestone.md). Original-client
+runtime comparison, complete tile rendering and avatars remain pending. See [the media gate](media-gate-milestone.md),
 [item validation](item-validation-milestone.md) and
 [the earlier handshake slice](networking-milestone.md).
 

@@ -22,6 +22,8 @@ pub enum State {
     CheckingMedia,
     AwaitWorldSelect,
     WorldSelectReady,
+    JoiningWorld,
+    WorldLoaded,
     Disconnected,
     Failed(String),
 }
@@ -37,6 +39,12 @@ pub struct Session {
     pub items: Option<Arc<ItemDatabase>>,
     pub cdn: Option<(String, String)>,
     pub world_select: Option<Vec<u8>>,
+    pub menu_revision: u64,
+    pub world: Option<crate::world::World>,
+    pub validation: Option<(String, i32)>,
+    pub spawn_position: Option<[f32; 2]>,
+    pub console: VecDeque<String>,
+    validation_pending: bool,
     cache: Option<Vec<u8>>,
     outgoing: VecDeque<Vec<u8>>,
     name: String,
@@ -58,6 +66,12 @@ impl Session {
             items: None,
             cdn: None,
             world_select: None,
+            menu_revision: 0,
+            world: None,
+            validation: None,
+            spawn_position: None,
+            console: VecDeque::new(),
+            validation_pending: false,
             cache,
             outgoing: VecDeque::new(),
             name: name.into(),
@@ -138,6 +152,19 @@ impl Session {
                             );
                         }
                     }
+                    Some(b"world_validated") if self.state == State::WorldSelectReady => {
+                        let name = wire::field(text, b"world_name")
+                            .ok_or("world validation missing name")?;
+                        let available = wire::field(text, b"available")
+                            .ok_or("world validation missing availability")?;
+                        let available = std::str::from_utf8(available)
+                            .map_err(|_| "invalid world availability")?
+                            .parse::<i32>()
+                            .map_err(|_| "invalid world availability")?;
+                        self.validation =
+                            Some((String::from_utf8_lossy(name).into_owned(), available));
+                        self.validation_pending = false;
+                    }
                     _ => {}
                 }
                 Ok(())
@@ -160,6 +187,20 @@ impl Session {
                     return Err("unsolicited item database".into());
                 };
                 self.validate_items(update.extension, hash, ItemSource::Downloaded)?;
+                Ok(())
+            }
+            Message::Update(update) if update.subtype == 4 => {
+                if self.state != State::JoiningWorld {
+                    return Err("unsolicited world data".into());
+                }
+                let items = self
+                    .items
+                    .as_ref()
+                    .ok_or("world data requires item metadata")?;
+                let world = crate::world::World::parse(update.extension, items)?;
+                self.world = Some(world);
+                self.state = State::WorldLoaded;
+                self.deadline = None;
                 Ok(())
             }
             _ => Ok(()),
@@ -196,16 +237,111 @@ impl Session {
                 // Transfer deadline is a rewrite policy; measured from the most recent poll/tick.
                 self.deadline = Some(self.clock + Duration::from_secs(30));
             }
-        } else if name == b"OnRequestWorldSelectMenu" && self.state == State::AwaitWorldSelect {
+        } else if name == b"OnRequestWorldSelectMenu"
+            && matches!(
+                self.state,
+                State::AwaitWorldSelect
+                    | State::JoiningWorld
+                    | State::WorldLoaded
+                    | State::WorldSelectReady
+            )
+        {
             let Some(Variant::String(payload)) = &slots[1] else {
                 return Err("world-select callback needs a string in slot one".into());
             };
             self.world_select = Some(payload.clone());
+            self.menu_revision = self.menu_revision.wrapping_add(1);
+            self.world = None;
+            self.spawn_position = None;
+            self.validation_pending = false;
             self.state = State::WorldSelectReady;
             self.deadline = None;
+        } else if name == b"OnFailedToEnterWorld" && self.state == State::JoiningWorld {
+            self.state = State::WorldSelectReady;
+            self.deadline = None;
+        } else if name == b"OnConsoleMessage" {
+            if let Some(Variant::String(message)) = &slots[1] {
+                self.console.push_back(
+                    String::from_utf8_lossy(&message[..message.len().min(512)]).into_owned(),
+                );
+                if self.console.len() > 32 {
+                    self.console.pop_front();
+                }
+            }
+        } else if name == b"OnSpawn" && self.state == State::WorldLoaded {
+            if let Some(Variant::String(data)) = &slots[1] {
+                if wire::field(data, b"type") == Some(b"local") {
+                    if let Some(position) = wire::field(data, b"posXY") {
+                        let text = String::from_utf8_lossy(position);
+                        if let Some((x, y)) = text.split_once('|') {
+                            if let (Ok(x), Ok(y)) = (x.parse::<f32>(), y.parse::<f32>()) {
+                                if x.is_finite() && y.is_finite() {
+                                    self.spawn_position = Some([x, y]);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         } else if name == b"OnSendToServer" {
             self.fail("server redirect requires an unimplemented transfer flow");
         }
+        Ok(())
+    }
+    pub fn validate_world(&mut self, name: &str) -> Result<bool, String> {
+        let name = world_name(name)?;
+        if self.state != State::WorldSelectReady || self.validation_pending {
+            return Ok(false);
+        }
+        self.outgoing.push_back(wire::text_packet(
+            3,
+            &format!("action|validate_world\nname|{name}\n"),
+        ));
+        self.validation_pending = true;
+        self.validation = None;
+        Ok(true)
+    }
+    pub fn join_world(&mut self, name: &str) -> Result<(), String> {
+        let name = world_name(name)?;
+        if self.state != State::WorldSelectReady {
+            return Err("world join requires the world selector".into());
+        }
+        self.outgoing.push_back(wire::text_packet(
+            3,
+            &format!("action|join_request\nname|{name}\n"),
+        ));
+        self.world = None;
+        self.spawn_position = None;
+        self.state = State::JoiningWorld;
+        self.deadline = Some(self.clock + Duration::from_secs(30));
+        Ok(())
+    }
+    pub fn world_button(&mut self, target: &str) -> Result<(), String> {
+        if self.state != State::WorldSelectReady {
+            return Err("world button requires selector".into());
+        }
+        if target.is_empty()
+            || target.len() > 128
+            || target.bytes().any(|b| b.is_ascii_control() || b == b'|')
+        {
+            return Err("invalid world button target".into());
+        }
+        self.outgoing.push_back(wire::text_packet(
+            3,
+            &format!("action|world_button\nname|{target}\n"),
+        ));
+        Ok(())
+    }
+    pub fn leave_world(&mut self) -> Result<(), String> {
+        if self.state != State::WorldLoaded {
+            return Err("no loaded world to leave".into());
+        }
+        self.outgoing
+            .push_back(wire::text_packet(3, "action|quit_to_exit\n"));
+        self.state = State::AwaitWorldSelect;
+        self.world = None;
+        self.spawn_position = None;
+        self.deadline = Some(self.clock + Duration::from_secs(10));
         Ok(())
     }
     fn validate_items(
@@ -268,18 +404,120 @@ impl Session {
             State::AwaitWorldSelect => {
                 "Required files verified; requesting world selection...".into()
             }
-            State::WorldSelectReady => {
-                "World selection received. World loading is the next milestone.".into()
-            }
+            State::WorldSelectReady => "World selection received.".into(),
+            State::JoiningWorld => "Requesting world...".into(),
+            State::WorldLoaded => "World loaded.".into(),
             State::Disconnected => "Disconnected from private server.".into(),
             State::Failed(error) => error.clone(),
         }
     }
 }
 
+pub fn world_name(name: &str) -> Result<&str, String> {
+    let name = name.trim_matches([' ', '\t', '\r', '\n']);
+    if name.is_empty()
+        || name.len() > 32
+        || !name
+            .bytes()
+            .all(|b| b.is_ascii() && !b.is_ascii_control() && b != b'|')
+    {
+        return Err("World names need 1..32 printable characters without pipe separators.".into());
+    }
+    Ok(name)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn menu(s: &mut Session) {
+        let mut slots = std::array::from_fn(|_| None);
+        slots[0] = Some(Variant::String(b"OnRequestWorldSelectMenu".to_vec()));
+        slots[1] = Some(Variant::String(b"default|TEST\n".to_vec()));
+        s.callback(slots).unwrap();
+    }
+    #[test]
+    fn validation_is_text_join_is_independent_and_disconnect_clears_requests() {
+        let mut s = Session::new("Probe").unwrap();
+        assert!(!s.validate_world("TEST").unwrap());
+        assert!(s.join_world("TEST").is_err());
+        s.state = State::AwaitWorldSelect;
+        menu(&mut s);
+        assert!(s.validate_world(" TESTs ").unwrap());
+        assert_eq!(
+            s.take_outgoing().unwrap(),
+            wire::text_packet(3, "action|validate_world\nname|TESTs\n")
+        );
+        assert!(!s.validate_world("NEW").unwrap());
+        s.receive(
+            &wire::text_packet(3, "action|world_validated\navailable|1\nworld_name|TESTs\n"),
+            Duration::ZERO,
+        )
+        .unwrap();
+        assert_eq!(s.validation, Some(("TESTs".into(), 1)));
+        assert!(s.validate_world("NEW").unwrap());
+        s.take_outgoing();
+        s.join_world("NEW").unwrap();
+        assert_eq!(
+            s.take_outgoing().unwrap(),
+            wire::text_packet(3, "action|join_request\nname|NEW\n")
+        );
+        assert!(s.join_world("NEW").is_err());
+        let mut failed = std::array::from_fn(|_| None);
+        failed[0] = Some(Variant::String(b"OnFailedToEnterWorld".to_vec()));
+        s.callback(failed).unwrap();
+        assert_eq!(s.state, State::WorldSelectReady);
+        assert!(s.take_outgoing().is_none());
+        s.world_button("MENU_TOP").unwrap();
+        assert_eq!(
+            s.take_outgoing().unwrap(),
+            wire::text_packet(3, "action|world_button\nname|MENU_TOP\n")
+        );
+        assert!(world_name("X|action|quit").is_err());
+        assert!(world_name("X\nname|OTHER").is_err());
+        assert!(world_name(&"X".repeat(33)).is_err());
+        s.disconnected();
+        assert!(s.take_outgoing().is_none());
+    }
+    #[test]
+    fn world_commit_requires_join_and_failed_parse_preserves_no_partial_map() {
+        let mut s = Session::new("Probe").unwrap();
+        s.items = Some(Arc::new(ItemDatabase::parse_network(&fixture()).unwrap()));
+        s.state = State::AwaitWorldSelect;
+        menu(&mut s);
+        let mut extension = 1u16.to_le_bytes().to_vec();
+        extension.extend([0; 4]);
+        extension.extend(4u16.to_le_bytes());
+        extension.extend(b"TEST");
+        for _ in 0..3 {
+            extension.extend(1u32.to_le_bytes());
+        }
+        extension.extend([0; 16]);
+        let mut packet = vec![0; 60];
+        packet[0] = 4;
+        packet[4] = 4;
+        packet[16] = 8;
+        packet[56..60].copy_from_slice(&(extension.len() as u32).to_le_bytes());
+        packet.extend(&extension);
+        assert!(s.receive(&packet, Duration::ZERO).is_err());
+        s.join_world("TEST").unwrap();
+        s.take_outgoing();
+        let mut bad = packet.clone();
+        bad[60] = 255;
+        assert!(s.receive(&bad, Duration::ZERO).is_err());
+        assert!(s.world.is_none());
+        s.receive(&packet, Duration::ZERO).unwrap();
+        assert_eq!(s.state, State::WorldLoaded);
+        assert_eq!(s.world.as_ref().unwrap().tiles.len(), 1);
+        assert!(s.take_outgoing().is_none()); // No unconditional map acknowledgment.
+        s.leave_world().unwrap();
+        assert_eq!(
+            s.take_outgoing().unwrap(),
+            wire::text_packet(3, "action|quit_to_exit\n")
+        );
+        menu(&mut s);
+        assert_eq!(s.state, State::WorldSelectReady);
+        assert!(s.world.is_none());
+    }
     pub fn acceptance(delay: i32) -> Vec<u8> {
         let mut extension = vec![2, 0, 2];
         extension.extend((ACCEPT.len() as u32).to_le_bytes());

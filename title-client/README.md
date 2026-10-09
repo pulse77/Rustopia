@@ -1,6 +1,6 @@
 # Growtopia 2.994 title client — Rust / Bevy
 
-A standalone Windows title-menu reconstruction. It uses Bevy 0.18.1 for the
+A standalone Windows client reconstruction with title menus and initial private-server world loading. It uses Bevy 0.18.1 for the
 window, input, rendering and audio, and reads the original RTTEX, RTFONT and
 VariantDB save formats directly. It never launches or calls Growtopia.exe.
 
@@ -71,7 +71,9 @@ window:
 - Original OGG theme and WAV click audio, volume control, resizing, and Quit.
 
 Connect now supports the first private-server networking slice described below.
-There is no game/world implementation. Pixel-perfect parity is not yet
+The world selector validates names, requests worlds, parses supported tile data
+and renders the initial map. Avatar rendering, movement, inventory UI and block
+interactions are still pending. Pixel-perfect parity is not yet
 claimed: cloud RNG/velocity/easing, full text-editing behavior, scrolling inertia,
 startup splash screens and some account-dependent menu branches remain gaps.
 The current renderer composes a CPU RGBA canvas and presents it through Bevy;
@@ -101,8 +103,12 @@ After acceptance, a matching cache is parsed; absent/stale caches cause
 Downloaded records remain in memory and no supplied database is overwritten.
 The item-only probe stops there. GUI Connect continues through the media gate,
 updates missing/mismatched files in a separate cache, sends `enter_game` and
-receives the world-selection response. Selector UI/join and world loading remain
-the next slice. No default public
+opens the world-selection screen. Editing a name sends type-3 `validate_world`
+after two seconds; the `world_validated` reply selects the Enter/Create prompt.
+Return or Enter World sends type-3 `join_request`; validation does not gate joining.
+The initial map uses original textures and checked Windows world/tile readers.
+Unknown tile-extra types fail explicitly. Back in the map requests the selector;
+Back in the selector disconnects and returns to login. No default public
 endpoint, HTTP discovery, redirect or automatic reconnect is implemented yet.
 The minimal guest login omits native device identifiers and uses a deterministic
 NUL trailer; full native login parity remains unverified. Cancel or Escape
@@ -137,6 +143,7 @@ From `title-client`, run the longer headless check:
 
 ```powershell
 .\target\debug\growtopia-title.exe --world-select-probe --server 127.0.0.1:17091 --assets '..\Growtopia v2-994' --media-cache validation/manual-media-cache
+.\target\debug\growtopia-title.exe --world-load-probe TEST --server 127.0.0.1:17091 --assets '..\Growtopia v2-994' --world-capture validation/new-world.png
 ```
 
 Use `--items FILE` for an explicit read-only network/cache database. The GUI
@@ -157,14 +164,26 @@ copy (both CRC and range coding enabled):
 cargo build --locked
 .\scripts\network-smoke.ps1
 .\scripts\network-smoke.ps1 -WindowSmoke
+.\scripts\world-smoke.ps1
+.\scripts\world-smoke.ps1 -ValidationFixture
 ```
 
 The script uses separate loopback UDP/HTTP ports, copies the server executable
 to a new validation directory, tests item paths, five required media downloads,
 warm cache reuse and the world-select response, and stops only the server it
-created. `-WindowSmoke` exercises menu Connect through that response in a real
-Bevy window. The legacy fixture's serialized format agrees
+created. `-WindowSmoke` exercises menu Connect, world selection, TEST map loading
+and return to the selector in a real Bevy window. `world-smoke` parses/captures
+the supplied fixture's 100x60 map. The supplied listener ignores validation;
+`-ValidationFixture` compiles a separate copied fixture with the recovered reply
+shape, leaving supplied source/data untouched. The headless probe waits up to
+two seconds for validation before joining; this fallback is a probe policy.
+The GUI follows the recovered single in-flight request behavior without that timeout.
+The legacy fixture's serialized format agrees
 with the Windows 2.994 network reader; its converted item values are not an
 authentic 2.994 database. Original-client runtime comparison remains pending.
 See `../docs/media-gate-milestone.md` and `../docs/media-recovery.md` for current
 coverage. The item/handshake milestone reports record the earlier slices.
+World coverage and limits are in `../docs/world-loading-milestone.md`; static
+contracts and provenance are in `../docs/world-selection-research.md` and
+`../docs/world-loading-research.md`. Initial tile rendering, camera and selector
+floater placement remain approximate. No original runtime parity is claimed.

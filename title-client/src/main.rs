@@ -8,6 +8,8 @@ mod render;
 mod runtime;
 mod save;
 mod secondary;
+mod world;
+mod world_view;
 fn main() {
     if let Err(error) = runtime::run() {
         eprintln!("growtopia-title: {error}");

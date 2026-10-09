@@ -23,6 +23,8 @@ struct Options {
     server: Option<std::net::SocketAddr>,
     network_probe: bool,
     world_select_probe: bool,
+    world_load_probe: Option<String>,
+    world_capture: Option<PathBuf>,
     media_cache: PathBuf,
     items: Option<PathBuf>,
     check_items: Option<PathBuf>,
@@ -50,6 +52,8 @@ impl Options {
         let mut server = None;
         let mut network_probe = false;
         let mut world_select_probe = false;
+        let mut world_load_probe = None;
+        let mut world_capture = None;
         let mut media_cache = crate::network::default_media_cache();
         let mut items = None;
         let mut check_items = None;
@@ -68,6 +72,18 @@ impl Options {
                 "--world-select-probe" => {
                     network_probe = true;
                     world_select_probe = true;
+                }
+                "--world-load-probe" => {
+                    let name = args.next().ok_or("--world-load-probe needs a world name")?;
+                    crate::network::session_world_name(&name)?;
+                    world_load_probe = Some(name);
+                    network_probe = true;
+                    world_select_probe = true;
+                }
+                "--world-capture" => {
+                    world_capture = Some(PathBuf::from(
+                        args.next().ok_or("--world-capture needs a new PNG path")?,
+                    ))
                 }
                 "--media-cache" => {
                     media_cache = PathBuf::from(
@@ -140,6 +156,9 @@ impl Options {
                 }
                 "--help" | "-h" => {
                     println!(
+                        "  --world-load-probe NAME  Login, validate, request and parse a world\n  --world-capture FILE.png Capture that loaded world (requires world-load-probe)\n  --screen world-select  Offline selector layout preview"
+                    );
+                    println!(
                         "  --world-select-probe  Headless login/items/media/enter_game/world-select response\n  --media-cache DIR     Download overlay (default LocalAppData/GrowtopiaRewrite/media)"
                     );
                     println!(
@@ -155,6 +174,12 @@ impl Options {
         }
         if network_probe && server.is_none() {
             return Err("--network-probe requires --server IP:PORT".into());
+        }
+        if world_capture.is_some() && world_load_probe.is_none() {
+            return Err("--world-capture requires --world-load-probe".into());
+        }
+        if world_capture.as_ref().is_some_and(|p| p.exists()) {
+            return Err("world capture output must be a new file".into());
         }
         if network_probe && (capture.is_some() || smoke || write_save.is_some()) {
             return Err(
@@ -191,6 +216,8 @@ impl Options {
             server,
             network_probe,
             world_select_probe,
+            world_load_probe,
+            world_capture,
             media_cache,
             items,
             check_items,
@@ -221,6 +248,11 @@ fn find_assets() -> Option<PathBuf> {
 struct Client {
     endpoint: Option<std::net::SocketAddr>,
     connection: Option<crate::network::Connection>,
+    selector: crate::world_view::Selector,
+    world_renderer: crate::world_view::WorldRenderer,
+    world_edit_time: f32,
+    validated_name: String,
+    menu_revision: u64,
     items_path: Option<PathBuf>,
     media_config: crate::network::MediaConfig,
     resources: Resources,
@@ -260,6 +292,7 @@ impl Client {
             message: self.message.as_deref(),
             pending_link: self.pending_link,
             toggles: self.toggles,
+            selector: &self.selector,
         }
     }
     fn navigate(&mut self, page: Page, time: f32) {
@@ -281,6 +314,41 @@ impl Client {
     fn action(&mut self, action: Action, time: f32) -> bool {
         self.dirty = true;
         match action {
+            Action::EnterWorld => {
+                if let Some(connection) = self.connection.as_mut() {
+                    match connection.session.join_world(&self.selector.name) {
+                        Ok(()) => {
+                            self.selector.waiting = true;
+                            self.focused = None;
+                        }
+                        Err(error) => self.selector.hint = error,
+                    }
+                }
+            }
+            Action::RecentWorld(i) => {
+                if let Some(button) = self.selector.buttons.get(i) {
+                    let target = button.target.clone();
+                    if target.contains('_') {
+                        if let Some(connection) = self.connection.as_mut() {
+                            if let Err(error) = connection.session.world_button(&target) {
+                                self.selector.hint = error;
+                            }
+                        }
+                        return false;
+                    }
+                    self.selector.name = target;
+                    self.world_edit_time = time - 2.;
+                    self.focused = Some(5);
+                    self.action(Action::EnterWorld, time);
+                }
+            }
+            Action::LeaveWorld => {
+                if let Some(connection) = self.connection.as_mut() {
+                    if let Err(error) = connection.session.leave_world() {
+                        self.message = Some(error);
+                    }
+                }
+            }
             Action::Quit => return true,
             Action::Page(page) => self.navigate(page, time),
             Action::Field(i) => {
@@ -310,6 +378,11 @@ impl Client {
                         Some(self.media_config.clone()),
                     ) {
                         Ok(connection) => {
+                            self.menu_revision = 0;
+                            self.selector.log = vec![
+                                "Located server, connecting...".into(),
+                                format!("Logging on [{}]...", self.settings.name),
+                            ];
                             self.message = Some(connection.status());
                             self.connection = Some(connection);
                         }
@@ -331,6 +404,9 @@ impl Client {
                 self.connection = None;
                 self.message = None;
                 self.pending_link = None;
+                if matches!(self.page, Page::World | Page::WorldSelect) {
+                    self.navigate(Page::Online, time);
+                }
             }
             Action::Slider(_) => {}
             Action::PersonalToggle(i) => {
@@ -455,7 +531,13 @@ pub fn run() -> Result<(), String> {
                 assets: opts.root.clone(),
                 cache: opts.media_cache.clone(),
             });
-        return crate::network::probe(opts.server.unwrap(), opts.items.as_deref(), media);
+        return crate::network::probe(
+            opts.server.unwrap(),
+            opts.items.as_deref(),
+            media,
+            opts.world_load_probe.as_deref(),
+            opts.world_capture.as_deref(),
+        );
     }
     let resources = Resources::load(&opts.root)?;
     let source = match Save::read(&opts.save) {
@@ -476,6 +558,11 @@ pub fn run() -> Result<(), String> {
     let client = Client {
         endpoint: opts.server,
         connection: None,
+        selector: crate::world_view::Selector::default(),
+        world_renderer: crate::world_view::WorldRenderer::default(),
+        world_edit_time: 0.,
+        validated_name: String::new(),
+        menu_revision: 0,
         media_config: crate::network::MediaConfig {
             assets: opts.root.clone(),
             cache: opts.media_cache,
@@ -560,8 +647,8 @@ pub fn run() -> Result<(), String> {
         .run();
     Ok(())
 }
-fn poll_network(mut client: ResMut<Client>) {
-    let Some(connection) = client.connection.as_mut() else {
+fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
+    let Some(mut connection) = client.connection.take() else {
         return;
     };
     connection.poll();
@@ -570,12 +657,85 @@ fn poll_network(mut client: ResMut<Client>) {
         connection.session.state,
         crate::network::State::Failed(_) | crate::network::State::Disconnected
     );
-    if client.message.as_deref() != Some(&status) {
+    if connection.session.state == crate::network::State::WorldSelectReady {
+        if client.page != Page::WorldSelect {
+            client.page = Page::WorldSelect;
+            client.message = None;
+            client.focused = Some(5);
+            client.selected = true;
+            client.selector.waiting = false;
+            client.world_edit_time = time.elapsed_secs() - 2.;
+            client.validated_name.clear();
+            client.dirty = true;
+        }
+        if client.menu_revision != connection.session.menu_revision {
+            if let Some(payload) = &connection.session.world_select {
+                client.selector.apply(payload);
+            }
+            client.menu_revision = connection.session.menu_revision;
+            client.validated_name.clear();
+            client.world_edit_time = time.elapsed_secs() - 2.;
+            client.dirty = true;
+        }
+        client.selector.waiting = false;
+        if let Some((name, available)) = connection.session.validation.take() {
+            client.validated_name = name;
+            client.selector.create = available == 1;
+            client.selector.hint = match available {
+                -1 => "Invalid world name - please try again!".into(),
+                1 => "Hit Enter or tap 'Create World' to make this world!".into(),
+                _ => "Hit Enter or tap 'Enter World' to join this world!".into(),
+            };
+            client.dirty = true;
+        }
+        if time.elapsed_secs() - client.world_edit_time >= 2.
+            && client.validated_name != client.selector.name
+            && !client.selector.name.is_empty()
+            && !client.selector.name.eq_ignore_ascii_case("START")
+        {
+            if let Ok(true) = connection.session.validate_world(&client.selector.name) {
+                client.validated_name = client.selector.name.clone();
+            }
+        }
+    } else if connection.session.state == crate::network::State::WorldLoaded {
+        if client.page != Page::World {
+            let config = client.media_config.clone();
+            let load = client.world_renderer.load(
+                connection.session.world.as_ref().unwrap(),
+                connection.session.items.as_ref().unwrap(),
+                &config.assets,
+                &config.cache,
+            );
+            if let Err(error) = load {
+                connection.session.fail(error);
+            } else {
+                client.page = Page::World;
+                client.message = None;
+                client.focused = None;
+                client.dirty = true;
+            }
+        }
+        client.dirty = true;
+    } else if client.page != Page::WorldSelect
+        && client.page != Page::World
+        && client.message.as_deref() != Some(&status)
+    {
         client.message = Some(status);
         client.dirty = true;
     }
-    if finished {
-        client.connection = None;
+    while let Some(line) = connection.session.console.pop_front() {
+        client.selector.log.push(line);
+        if client.selector.log.len() > 32 {
+            client.selector.log.remove(0);
+        }
+        client.dirty = true;
+    }
+    if finished || matches!(connection.session.state, crate::network::State::Failed(_)) {
+        client.message = Some(connection.status());
+        client.selector.waiting = false;
+        client.dirty = true;
+    } else {
+        client.connection = Some(connection);
     }
 }
 fn setup(
@@ -647,11 +807,16 @@ fn input(
             client.message = None;
             client.pending_link = None;
             client.dirty = true;
+            if matches!(client.page, Page::World | Page::WorldSelect) {
+                client.navigate(Page::Online, now);
+            }
         } else if client.page == Page::Title {
             exit.write(AppExit::Success);
         } else {
             let page = if matches!(client.page, Page::Personal | Page::Privacy) {
                 Page::Options
+            } else if matches!(client.page, Page::World | Page::WorldSelect) {
+                Page::Online
             } else {
                 Page::Title
             };
@@ -716,6 +881,12 @@ fn input(
         client.selected = true;
         client.dirty = true;
     }
+    if keys.just_pressed(KeyCode::Enter)
+        && client.page == Page::WorldSelect
+        && client.message.is_none()
+    {
+        client.action(Action::EnterWorld, now);
+    }
     if let Some(i) = client.focused.filter(|_| client.message.is_none()) {
         if (keys.pressed(KeyCode::ControlLeft) || keys.pressed(KeyCode::ControlRight))
             && keys.just_pressed(KeyCode::KeyA)
@@ -734,6 +905,7 @@ fn input(
                 1 => &mut client.settings.grow_id,
                 2 => &mut client.settings.password,
                 3 => &mut client.secondary.personal_password,
+                5 => &mut client.selector.name,
                 _ => &mut client.secondary.confirmation,
             };
             if matches!(ev.logical_key, Key::Backspace | Key::Delete) {
@@ -749,7 +921,13 @@ fn input(
                 client.dirty = true;
             } else if let Key::Character(text) = &ev.logical_key {
                 if !ctrl {
-                    let max = if i == 0 { 10 } else { 18 };
+                    let max = if i == 5 {
+                        32
+                    } else if i == 0 {
+                        10
+                    } else {
+                        18
+                    };
                     if selected {
                         value.clear();
                     }
@@ -757,7 +935,9 @@ fn input(
                         if value.chars().count() < max
                             && c.is_ascii()
                             && !c.is_ascii_control()
-                            && (i >= 2 || c.is_ascii_alphanumeric())
+                            && ((i >= 2 && i != 5)
+                                || (i == 5 && c != '|')
+                                || c.is_ascii_alphanumeric())
                         {
                             value.push(c);
                         }
@@ -768,6 +948,17 @@ fn input(
                     client.selected = false;
                     client.dirty = true;
                 }
+            }
+            if i == 5 {
+                client.world_edit_time = now;
+                client.selector.create = false;
+                client.selector.hint = if client.selector.name.is_empty() {
+                    "Enter a unique name to create a new world!".into()
+                } else if client.selector.name.eq_ignore_ascii_case("START") {
+                    "Enter a world name to join friends or create your own!".into()
+                } else {
+                    "Checking.....".into()
+                };
             }
         }
     } else {
@@ -805,6 +996,21 @@ fn draw(
         &client.view(now),
         &client.secondary,
     );
+    if client.page == Page::World {
+        if let Some(connection) = &client.connection {
+            if let (Some(world), Some(items)) =
+                (&connection.session.world, &connection.session.items)
+            {
+                client.world_renderer.draw(
+                    &mut frame.canvas,
+                    &client.resources,
+                    world,
+                    items,
+                    connection.session.spawn_position,
+                );
+            }
+        }
+    }
     if let Some(image) = images.get_mut(&frame.image) {
         if resized {
             *image = Image::new(
@@ -969,13 +1175,70 @@ fn smoke(
             ) {
                 return;
             }
-            assert!(
-                client
-                    .message
-                    .as_deref()
-                    .is_some_and(|message| message.contains("World selection received"))
-            );
+            assert_eq!(client.page, Page::WorldSelect);
+            assert!(client.message.is_none());
             println!("Bevy menu Connect reached private-server world selection");
+            let mut capture = Canvas::new(1536, 1152);
+            render::compose(
+                &mut capture,
+                &client.resources,
+                &client.view(t),
+                &client.secondary,
+            );
+            capture
+                .write_png(std::path::Path::new("validation/world-selector.png"))
+                .expect("selector capture");
+            client.selector.name = "TEST".into();
+            client.action(Action::EnterWorld, t);
+        }
+        12 if client.endpoint.is_some() => {
+            let connection = client
+                .connection
+                .as_ref()
+                .expect("world smoke disconnected");
+            if connection.session.state != crate::network::State::WorldLoaded {
+                return;
+            }
+            assert_eq!(client.page, Page::World);
+            assert_eq!(connection.session.world.as_ref().unwrap().tiles.len(), 6000);
+            println!("Bevy selector Enter World reached loaded TEST map");
+            let mut capture = Canvas::new(1024, 768);
+            client.world_renderer.draw(
+                &mut capture,
+                &client.resources,
+                connection.session.world.as_ref().unwrap(),
+                connection.session.items.as_ref().unwrap(),
+                connection.session.spawn_position,
+            );
+            capture
+                .write_png(std::path::Path::new("validation/world-loaded.png"))
+                .expect("world capture");
+            client.action(Action::LeaveWorld, t);
+        }
+        13 if client.endpoint.is_some() => {
+            let connection = client
+                .connection
+                .as_ref()
+                .expect("leave smoke disconnected");
+            if connection.session.state != crate::network::State::WorldSelectReady {
+                return;
+            }
+            assert_eq!(client.page, Page::WorldSelect);
+            assert!(connection.session.world.is_none());
+            println!("Bevy loaded world returned to selector");
+            assert!(!client.selector.buttons.is_empty());
+            client.action(Action::RecentWorld(0), t);
+        }
+        14 if client.endpoint.is_some() => {
+            let connection = client
+                .connection
+                .as_ref()
+                .expect("floater join disconnected");
+            if connection.session.state != crate::network::State::WorldLoaded {
+                return;
+            }
+            assert_eq!(client.page, Page::World);
+            println!("Bevy world button joined TEST again");
             client.connection = None;
             exit.write(AppExit::Success);
         }

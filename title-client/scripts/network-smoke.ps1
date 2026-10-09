@@ -62,6 +62,9 @@ try {
         if (!$window.WaitForExit(45000)) { $window.Kill(); throw 'Window smoke exceeded 45 seconds' }
         if ($window.ExitCode -ne 0) { throw "Window smoke failed: $($window.ExitCode); logs: $outputDir" }
         if (!(Select-String -LiteralPath (Join-Path $outputDir 'window-stdout.txt') -SimpleMatch 'Connect reached private-server world selection' -Quiet)) { throw 'Window smoke did not report world selection' }
+        foreach ($expected in @('Enter World reached loaded TEST map', 'loaded world returned to selector')) {
+            if (!(Select-String -LiteralPath (Join-Path $outputDir 'window-stdout.txt') -SimpleMatch $expected -Quiet)) {throw "Missing Bevy world flow evidence: $expected"}
+        }
     }
     Write-Output "Private-server item/media validation and world-select response PASS; logs: $outputDir"
 } finally {

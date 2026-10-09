@@ -1,0 +1,357 @@
+//! Windows 2.994 network world reader. See docs/world-loading-research.md.
+use crate::items::ItemDatabase;
+
+#[derive(Debug, Clone)]
+pub struct World {
+    pub version: u16,
+    pub flags: u32,
+    pub name: Vec<u8>,
+    pub width: u32,
+    pub height: u32,
+    pub tiles: Vec<Tile>,
+    pub objects: Vec<WorldObject>,
+    pub last_object_uid: u32,
+    pub environment: Option<WorldEnvironment>,
+}
+#[derive(Debug, Clone)]
+pub struct Tile {
+    pub foreground: u16,
+    pub background: u16,
+    pub parent: u16,
+    pub flags: u16,
+    pub extra: Option<TileExtra>,
+}
+#[derive(Debug, Clone)]
+pub enum TileExtra {
+    Door {
+        label: Vec<u8>,
+        flags: u8,
+    },
+    /// Complete serialized body, excluding the type byte. Meanings remain unresolved.
+    Known {
+        kind: u8,
+        bytes: Vec<u8>,
+    },
+}
+#[derive(Debug, Clone)]
+pub struct WorldObject {
+    pub item: u16,
+    pub x: f32,
+    pub y: f32,
+    pub amount: u8,
+    pub flags: u8,
+    pub uid: u32,
+}
+#[derive(Debug, Clone)]
+pub struct WorldEnvironment {
+    pub fields: [u16; 4],
+    pub value: u32,
+}
+impl World {
+    pub fn parse(bytes: &[u8], items: &ItemDatabase) -> Result<Self, String> {
+        if bytes.len() > 16 * 1024 * 1024 {
+            return Err("world exceeds 16 MiB limit".into());
+        }
+        let mut r = Reader { bytes, pos: 0 };
+        let version = r.u16()?;
+        if !(1..=11).contains(&version) {
+            return Err(format!("unsupported world version {version}"));
+        }
+        let flags = r.u32()?;
+        let name = r.string()?;
+        let width = r.u32()?;
+        let height = r.u32()?;
+        let count = r.u32()? as usize;
+        if width == 0
+            || height == 0
+            || width.checked_mul(height) != Some(count as u32)
+            || count >= 0xfe02
+            || count > (bytes.len() - r.pos) / 8
+        {
+            return Err(format!(
+                "invalid world dimensions {width}x{height} and tile count {count}"
+            ));
+        }
+        let valid_item = |id: u16| -> Result<(), String> {
+            if (id as usize) < items.records.len() {
+                Ok(())
+            } else {
+                Err(format!("world item {id} is outside loaded item database"))
+            }
+        };
+        let mut tiles = Vec::with_capacity(count);
+        for index in 0..count {
+            let foreground = r.u16()?;
+            let background = r.u16()?;
+            valid_item(foreground)?;
+            valid_item(background)?;
+            let mut parent = r.u16()?;
+            let flags = r.u16()?;
+            if flags & 2 != 0 {
+                parent = r.u16()?;
+            }
+            let extra = if flags & 1 != 0 {
+                let kind = r.u8()?;
+                if kind == 1 {
+                    Some(TileExtra::Door {
+                        label: r.string()?,
+                        flags: r.u8()?,
+                    })
+                } else {
+                    let start = r.pos;
+                    // Only branches whose network=true body is independent of item metadata.
+                    match kind {
+                        2 => {
+                            r.string()?;
+                            r.take(4)?;
+                        }
+                        4 | 10 | 18 | 26 | 30 => {
+                            r.take(5)?;
+                        }
+                        11 => {
+                            r.take(4)?;
+                            r.string()?;
+                        }
+                        15 | 27 | 38 | 39 | 41 | 50 => {
+                            r.take(4)?;
+                        }
+                        16 | 42 | 66 => {
+                            r.take(1)?;
+                        }
+                        19 => {
+                            r.take(18)?;
+                        }
+                        20 | 64 => {
+                            r.string()?;
+                        }
+                        // A lock has a byte, owner, count, and count u32 access IDs.
+                        3 => {
+                            r.take(5)?;
+                            let n = r.u32()? as usize;
+                            r.take(n.checked_mul(4).ok_or("lock list overflow")?)?;
+                        }
+                        25 => {
+                            r.take(1)?;
+                            let n = r.u32()? as usize;
+                            r.take(n.checked_mul(4).ok_or("extra list overflow")?)?;
+                        }
+                        _ => {
+                            return Err(format!(
+                                "unsupported tile extra {kind} at tile {index}; no layout guessed"
+                            ));
+                        }
+                    }
+                    Some(TileExtra::Known {
+                        kind,
+                        bytes: bytes[start..r.pos].to_vec(),
+                    })
+                }
+            } else {
+                None
+            };
+            tiles.push(Tile {
+                foreground,
+                background,
+                parent,
+                flags,
+                extra,
+            });
+        }
+        let object_count = r.u32()? as usize;
+        let last_object_uid = r.u32()?;
+        if object_count > 300_000 || object_count > (bytes.len() - r.pos) / 16 {
+            return Err(format!("invalid world object count {object_count}"));
+        }
+        let mut objects = Vec::with_capacity(object_count);
+        for _ in 0..object_count {
+            let item = r.u16()?;
+            valid_item(item)?;
+            let x = f32::from_bits(r.u32()?);
+            let y = f32::from_bits(r.u32()?);
+            if !x.is_finite() || !y.is_finite() {
+                return Err("nonfinite world object position".into());
+            }
+            objects.push(WorldObject {
+                item,
+                x,
+                y,
+                amount: r.u8()?,
+                flags: r.u8()?,
+                uid: r.u32()?,
+            });
+        }
+        let environment = if version > 2 {
+            Some(WorldEnvironment {
+                fields: [r.u16()?, r.u16()?, r.u16()?, r.u16()?],
+                value: r.u32()?,
+            })
+        } else {
+            None
+        };
+        if r.pos != bytes.len() {
+            return Err(format!(
+                "unexpected {} trailing world bytes",
+                bytes.len() - r.pos
+            ));
+        }
+        Ok(Self {
+            version,
+            flags,
+            name,
+            width,
+            height,
+            tiles,
+            objects,
+            last_object_uid,
+            environment,
+        })
+    }
+}
+struct Reader<'a> {
+    bytes: &'a [u8],
+    pos: usize,
+}
+impl<'a> Reader<'a> {
+    fn take(&mut self, n: usize) -> Result<&'a [u8], String> {
+        let end = self.pos.checked_add(n).ok_or("world reader overflow")?;
+        let out = self
+            .bytes
+            .get(self.pos..end)
+            .ok_or_else(|| format!("truncated world at byte {}: need {n} bytes", self.pos))?;
+        self.pos = end;
+        Ok(out)
+    }
+    fn u8(&mut self) -> Result<u8, String> {
+        Ok(self.take(1)?[0])
+    }
+    fn u16(&mut self) -> Result<u16, String> {
+        Ok(u16::from_le_bytes(self.take(2)?.try_into().unwrap()))
+    }
+    fn u32(&mut self) -> Result<u32, String> {
+        Ok(u32::from_le_bytes(self.take(4)?.try_into().unwrap()))
+    }
+    fn string(&mut self) -> Result<Vec<u8>, String> {
+        let n = self.u16()? as usize;
+        Ok(self.take(n)?.to_vec())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn items() -> ItemDatabase {
+        let mut bytes = 1u16.to_le_bytes().to_vec();
+        bytes.extend_from_slice(&34u32.to_le_bytes());
+        for id in 0..34u32 {
+            bytes.extend_from_slice(&id.to_le_bytes());
+            bytes.extend_from_slice(&[0; 61]);
+        }
+        ItemDatabase::parse_network(&bytes).unwrap()
+    }
+    fn fixture() -> Vec<u8> {
+        let mut b = 3u16.to_le_bytes().to_vec();
+        b.extend_from_slice(&0u32.to_le_bytes());
+        b.extend_from_slice(&4u16.to_le_bytes());
+        b.extend_from_slice(b"TEST");
+        for n in [100u32, 60, 6000] {
+            b.extend_from_slice(&n.to_le_bytes());
+        }
+        for y in 0..60 {
+            for x in 0..100 {
+                let door = x == 50 && y == 24;
+                let fg: u16 = if door {
+                    6
+                } else if y == 59 || (x == 50 && y == 25) {
+                    8
+                } else if y >= 25 {
+                    2
+                } else {
+                    0
+                };
+                let bg: u16 = if y >= 25 { 14 } else { 0 };
+                for n in [fg, bg, 0, u16::from(door)] {
+                    b.extend_from_slice(&n.to_le_bytes());
+                }
+                if door {
+                    b.push(1);
+                    b.extend_from_slice(&4u16.to_le_bytes());
+                    b.extend_from_slice(b"EXIT");
+                    b.push(0);
+                }
+            }
+        }
+        b.extend_from_slice(&[0; 20]);
+        b
+    }
+    #[test]
+    fn private_server_map_contract() {
+        let w = World::parse(&fixture(), &items()).unwrap();
+        assert_eq!((w.width, w.height, w.tiles.len()), (100, 60, 6000));
+        assert_eq!(w.name, b"TEST");
+        assert!(
+            matches!(&w.tiles[2450].extra,Some(TileExtra::Door {label,flags:0}) if label==b"EXIT")
+        );
+        assert_eq!(w.tiles[2550].foreground, 8);
+        assert_eq!(w.tiles[2500].background, 14);
+        assert!(w.objects.is_empty());
+        assert_eq!(w.environment.unwrap().fields, [0; 4]);
+    }
+    #[test]
+    fn malformed_world_is_rejected() {
+        let db = items();
+        let bytes = fixture();
+        let mut bad = bytes.clone();
+        bad[12..16].copy_from_slice(&0u32.to_le_bytes());
+        assert!(World::parse(&bad, &db).is_err());
+        // Door type at 24 + 2450*8; truncate inside its length/string/flags.
+        for n in [
+            24 + 2450 * 8,
+            24 + 2450 * 8 + 1,
+            24 + 2450 * 8 + 10,
+            bytes.len() - 1,
+        ] {
+            assert!(World::parse(&bytes[..n], &db).is_err());
+        }
+        let mut bad = bytes.clone();
+        bad[24 + 2450 * 8 + 8] = 255;
+        assert!(
+            World::parse(&bad, &db)
+                .unwrap_err()
+                .contains("unsupported tile extra")
+        );
+        let mut bad = bytes.clone();
+        let object_pos = bad.len() - 20;
+        bad[object_pos..object_pos + 4].copy_from_slice(&1u32.to_le_bytes());
+        assert!(World::parse(&bad, &db).is_err());
+        let mut bad = bytes;
+        bad.push(0);
+        assert!(World::parse(&bad, &db).is_err());
+    }
+    #[test]
+    fn parent_extension_and_objects() {
+        let mut b = 3u16.to_le_bytes().to_vec();
+        b.extend_from_slice(&0u32.to_le_bytes());
+        b.extend_from_slice(&[1, 0, b'X']);
+        for n in [1u32, 1, 1] {
+            b.extend_from_slice(&n.to_le_bytes());
+        }
+        for n in [2u16, 14, 0, 2, 9] {
+            b.extend_from_slice(&n.to_le_bytes());
+        }
+        b.extend_from_slice(&1u32.to_le_bytes());
+        b.extend_from_slice(&7u32.to_le_bytes());
+        b.extend_from_slice(&2u16.to_le_bytes());
+        b.extend_from_slice(&32f32.to_le_bytes());
+        b.extend_from_slice(&64f32.to_le_bytes());
+        b.extend_from_slice(&[3, 1]);
+        b.extend_from_slice(&7u32.to_le_bytes());
+        b.extend_from_slice(&[0; 12]);
+        let w = World::parse(&b, &items()).unwrap();
+        assert_eq!(w.tiles[0].parent, 9);
+        assert_eq!(w.objects[0].uid, 7);
+        assert_eq!(
+            (w.objects[0].x, w.objects[0].y, w.objects[0].amount),
+            (32., 64., 3)
+        );
+    }
+}
