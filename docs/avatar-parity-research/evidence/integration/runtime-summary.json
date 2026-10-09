@@ -1,0 +1,166 @@
+{
+  "date": "2026-10-09",
+  "session_directory": ".\\title-client\\validation\\avatar-parity-1791567168672644000",
+  "reference_original_sha256": "924df8d59c759f61233eb6ee7b154ecbe73cba6be65081a485a26bfe35a006df",
+  "reference_patched_sha256": "fa718d125327c089f17bc07970d10e6dc807d178b34aeca916359fb3720e1a73",
+  "source_items_sha256": "0482dec215c2a579e1dab182016d0d11c7fe24ec73f53243e871795a66230b2a",
+  "listener_sha256": "824552821d568b45b3c83424361a6007496282cf5b7677d8d87be95ab3149667",
+  "initial_fixture": "legacy network v3, 834 records, 81127 bytes, rotate/add hash1740554172",
+  "second_fixture": "supplied version26 converted in memory to network v3, 16434 records, 1597506 bytes, hash2788548286; 5560 missing nonessential texture omissions",
+  "endpoint": "loopback HTTP80 and UDP17196; existing hosts mappings unchanged",
+  "protected_files": {
+    "protected_file_count": 2300,
+    "changed": [],
+    "backups_restored": true
+  },
+  "observations": {
+    "pre-world": {
+      "samples": 1,
+      "duration_seconds": 6.00004568696022e-07,
+      "sha256": "d70679646b6287c120d046d06cc3a0332023e87ee619db08fab3da1d4df5dfec"
+    },
+    "full-settled": {
+      "samples": 92,
+      "duration_seconds": 1.0044840999762528,
+      "sha256": "56a5cd66611a5fed37c1cc62c263e0dd87202629ffaffadd7d6aac963de850c2",
+      "position_start": [
+        1600.0,
+        770.0
+      ],
+      "position_end": [
+        1600.0,
+        770.0
+      ],
+      "vx_range": [
+        0.0,
+        0.0
+      ],
+      "vy_range": [
+        0.0,
+        0.0
+      ],
+      "delta_ms_values": [
+        17
+      ]
+    },
+    "right-input": {
+      "samples": 570,
+      "duration_seconds": 6.000065700034611,
+      "sha256": "edfe28abf4fc11734745d999a57e6859223ddedecc7fe25813228af7ee18bdbf",
+      "position_start": [
+        1600.0,
+        770.0
+      ],
+      "position_end": [
+        1600.0,
+        770.0
+      ],
+      "vx_range": [
+        0.0,
+        0.0
+      ],
+      "vy_range": [
+        0.0,
+        0.0
+      ],
+      "delta_ms_values": [
+        17
+      ]
+    },
+    "jump-input": {
+      "samples": 570,
+      "duration_seconds": 6.001177500002086,
+      "sha256": "d70f7225dfb8b7e326824d71541ea1a3accf5e7252cf14dcf215dbec411d6e92",
+      "position_start": [
+        1600.0,
+        770.0
+      ],
+      "position_end": [
+        1600.0,
+        770.0
+      ],
+      "vx_range": [
+        0.0,
+        0.0
+      ],
+      "vy_range": [
+        0.0,
+        0.0
+      ],
+      "delta_ms_values": [
+        17
+      ]
+    },
+    "wheel-after": {
+      "samples": 95,
+      "duration_seconds": 1.0026844999520108,
+      "sha256": "3b3d549e609f1fd50c198c6d9f79dca32d98693c47ba95cf0d91f5afd844a5f8",
+      "position_start": [
+        1600.0,
+        770.0
+      ],
+      "position_end": [
+        1600.0,
+        770.0
+      ],
+      "vx_range": [
+        0.0,
+        0.0
+      ],
+      "vy_range": [
+        0.0,
+        0.0
+      ],
+      "delta_ms_values": [
+        17
+      ]
+    },
+    "detailed-stationary": {
+      "samples": 1,
+      "duration_seconds": 7.00005330145359e-07,
+      "sha256": "e58ce74dd795914562d73fd8f47df48858d231c0ca7635608e7a0411bd29e919",
+      "position_start": [
+        1600.0,
+        770.0
+      ],
+      "position_end": [
+        1600.0,
+        770.0
+      ],
+      "vx_range": [
+        0.0,
+        0.0
+      ],
+      "vy_range": [
+        0.0,
+        0.0
+      ],
+      "delta_ms_values": [
+        17
+      ]
+    }
+  },
+  "limitations": [
+    "No captured crash exception/exit code for first attempt",
+    "Brief injected key taps produced no sampled movement; mapping/event duration/focus not established",
+    "No held-key API used; no manual input timing established",
+    "No breakpoint or per-frame synchronized trace; polling may miss intermediate state",
+    "At continuation owned reference/listener processes were absent; cause of exit not retained",
+    "Converted modern item values are not established authentic2.994 values"
+  ],
+  "stationary_camera_comparison": {
+    "expected_unclamped_double_precision": [
+      1377.2727355957031,
+      546.4814064713638
+    ],
+    "observed_float32_origin": [
+      1377.272705078125,
+      546.4814453125
+    ],
+    "absolute_error": [
+      3.0517578125e-05,
+      3.8841136188239034e-05
+    ],
+    "note": "Interior stationary case only; not a measurement of update ordering"
+  }
+}

@@ -1,0 +1,126 @@
+{
+  "pid": 8652,
+  "module": "Growtopia.debuggable.exe",
+  "module_base": "0x7ff7afd30000",
+  "method": "ReadProcessMemory asynchronous polling ~100Hz; no breakpoints",
+  "label": "detailed-stationary",
+  "samples": [
+    {
+      "t": 7.00005330145359e-07,
+      "app": "0x643120",
+      "game": "0x919ed00",
+      "avatar": "0xef2aa70",
+      "renderer": "0xef12e40",
+      "ui_boundaries": [
+        768.0,
+        345.4818115234375
+      ],
+      "timing": {
+        "tick": 223892,
+        "delta_ms": 17,
+        "scale_unconfirmed_units": 0.8500000238418579
+      },
+      "position": [
+        1600.0,
+        770.0
+      ],
+      "size": [
+        20.0,
+        30.0
+      ],
+      "remainder": [
+        0.0,
+        0.3940000534057617
+      ],
+      "vx": {
+        "encoded": [
+          2761.881103515625,
+          0.0,
+          5523.76220703125,
+          5523.76220703125
+        ],
+        "effective": 0.0
+      },
+      "vy": {
+        "encoded": [
+          2549.820068359375,
+          0.0,
+          5099.64013671875,
+          5099.64013671875
+        ],
+        "effective": 0.0
+      },
+      "gravity": {
+        "encoded": [
+          12611.9580078125,
+          0.0,
+          24223.916015625,
+          23223.916015625
+        ],
+        "effective": 1000.0
+      },
+      "acceleration": {
+        "encoded": [
+          7512.2236328125,
+          0.0,
+          13824.447265625,
+          12624.447265625
+        ],
+        "effective": 1200.0
+      },
+      "speed_cap": {
+        "encoded": [
+          13635.5595703125,
+          0.0,
+          27021.119140625,
+          26771.119140625
+        ],
+        "effective": 250.0
+      },
+      "grounded": 1,
+      "pending_jump": 0,
+      "held_jump": 0,
+      "mode": 0,
+      "state": [
+        0,
+        0
+      ],
+      "controller": "0xefab450",
+      "receiver": "0x0",
+      "sender": "0xee4fad0",
+      "visual_position_special": [
+        0.0,
+        0.0
+      ],
+      "animation_state": 0,
+      "input_gate": -1,
+      "jump_count": 0,
+      "camera": {
+        "position": [
+          1377.272705078125,
+          546.4814453125
+        ],
+        "target": [
+          1610.0,
+          785.0
+        ],
+        "scale": [
+          2.200000047683716,
+          2.200000047683716
+        ],
+        "offset": [
+          0.0,
+          0.0
+        ],
+        "viewport": [
+          1024.0,
+          768.0
+        ],
+        "span": [
+          465.45452880859375,
+          349.0909118652344
+        ]
+      }
+    }
+  ]
+}

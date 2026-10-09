@@ -1,0 +1,24 @@
+--- server-stdout.txt ---
+2026-10-09 18:32:49.881 ITEMS validated against 2.37 network layout: version=3 count=834 bytes=81127 hash=1740554172; 2.42 compatibility unconfirmed
+2026-10-09 18:36:14.865 TX type=4 subtype=1 callback=OnSuperMainStartAcceptLogonHrdxs47254722215a variants=6 bytes=160 experimental=2.37
+2026-10-09 18:36:15.043   action|enter_game
+2026-10-09 18:36:15.043 TX type=4 subtype=1 callback=OnRequestWorldSelectMenu variants=2 bytes=144 experimental=2.37
+2026-10-09 18:36:15.043 STATE loopback-peer ITEMS_SENT -> WORLD_MENU_SENT client requested game/menu; select TEST
+2026-10-09 18:36:22.710   action|join_request
+2026-10-09 18:36:22.710 TX type=4 subtype=4 world=TEST 100x60 bytes=48112 experimental=2.37
+2026-10-09 18:36:22.710 TX type=4 subtype=9 inventory=fist,wrench count-width=u8 experimental=2.37
+2026-10-09 18:36:22.710 TX type=4 subtype=1 callback=OnSpawn variants=2 bytes=209 experimental=2.37
+2026-10-09 18:36:22.710 STATE loopback-peer WORLD_MENU_SENT -> WORLD_AND_SPAWN_SENT queued map, inventory and local avatar; client rendering unconfirmed
+--- server-full-stdout.txt ---
+2026-10-09 18:37:02.586 ITEMS validated against 2.37 network layout: version=3 count=16434 bytes=1597506 hash=2788548286; 2.42 compatibility unconfirmed
+2026-10-09 18:37:02.587 ITEMS modern offline v26 -> legacy network v3 in memory; all IDs preserved; modern extensions and extra-file dependencies omitted; gameplay compatibility unverified
+2026-10-09 18:37:02.587 ITEMS missing nonessential textures=5560
+2026-10-09 18:37:59.638 TX type=4 subtype=1 callback=OnSuperMainStartAcceptLogonHrdxs47254722215a variants=6 bytes=160 experimental=2.37
+2026-10-09 18:38:00.656   action|enter_game
+2026-10-09 18:38:00.656 TX type=4 subtype=1 callback=OnRequestWorldSelectMenu variants=2 bytes=144 experimental=2.37
+2026-10-09 18:38:00.657 STATE loopback-peer ITEMS_SENT -> WORLD_MENU_SENT client requested game/menu; select TEST
+2026-10-09 18:38:15.505   action|join_request
+2026-10-09 18:38:15.505 TX type=4 subtype=4 world=TEST 100x60 bytes=48112 experimental=2.37
+2026-10-09 18:38:15.505 TX type=4 subtype=9 inventory=fist,wrench count-width=u8 experimental=2.37
+2026-10-09 18:38:15.505 TX type=4 subtype=1 callback=OnSpawn variants=2 bytes=209 experimental=2.37
+2026-10-09 18:38:15.505 STATE loopback-peer WORLD_MENU_SENT -> WORLD_AND_SPAWN_SENT queued map, inventory and local avatar; client rendering unconfirmed

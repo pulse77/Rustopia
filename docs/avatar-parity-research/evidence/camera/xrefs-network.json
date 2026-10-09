@@ -1,0 +1,50 @@
+{
+  "1401bc4b4": {
+    "references": [
+      {
+        "from_address": "14051a7a4",
+        "type": "DATA"
+      },
+      {
+        "from_address": "1403c75e0",
+        "type": "DATA"
+      },
+      {
+        "from_address": "1401ba789",
+        "type": "UNCONDITIONAL_CALL",
+        "from_function": "FUN_1401ba744"
+      },
+      {
+        "from_address": "1401ba7cd",
+        "type": "UNCONDITIONAL_CALL",
+        "from_function": "FUN_1401ba744"
+      },
+      {
+        "from_address": "1401bb127",
+        "type": "UNCONDITIONAL_CALL",
+        "from_function": "FUN_1401bb0c0"
+      }
+    ],
+    "count": 5,
+    "offset": 0,
+    "limit": 100,
+    "total": 5
+  },
+  "14023c47c": {
+    "references": [
+      {
+        "from_address": "14051c520",
+        "type": "DATA"
+      },
+      {
+        "from_address": "140243b80",
+        "type": "UNCONDITIONAL_CALL",
+        "from_function": "FUN_140243b70"
+      }
+    ],
+    "count": 2,
+    "offset": 0,
+    "limit": 100,
+    "total": 2
+  }
+}

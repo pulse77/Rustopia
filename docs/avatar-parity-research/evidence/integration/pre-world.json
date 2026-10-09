@@ -1,0 +1,16 @@
+{
+  "pid": 13116,
+  "module": "Growtopia.debuggable.exe",
+  "module_base": "0x7ff7afd30000",
+  "method": "ReadProcessMemory asynchronous polling ~100Hz; no breakpoints",
+  "label": "pre-world",
+  "samples": [
+    {
+      "t": 6.00004568696022e-07,
+      "app": "0x4d2f50",
+      "game": "0x911f860",
+      "avatar": "0x0",
+      "renderer": "0x0"
+    }
+  ]
+}

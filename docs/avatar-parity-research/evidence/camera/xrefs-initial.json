@@ -1,0 +1,150 @@
+{
+  "140246ed8": {
+    "references": [
+      {
+        "from_address": "1402a6d1d",
+        "type": "UNCONDITIONAL_CALL",
+        "from_function": "FUN_1402a6c60"
+      },
+      {
+        "from_address": "14024dce4",
+        "type": "UNCONDITIONAL_CALL",
+        "from_function": "FUN_14024d534"
+      }
+    ],
+    "count": 2,
+    "offset": 0,
+    "limit": 100,
+    "total": 2
+  },
+  "14040b59c": {
+    "references": [
+      {
+        "from_address": "14020ba41",
+        "type": "WRITE",
+        "from_function": "FUN_14020b614"
+      },
+      {
+        "from_address": "1402a6d59",
+        "type": "READ",
+        "from_function": "FUN_1402a6c60"
+      }
+    ],
+    "count": 2,
+    "offset": 0,
+    "limit": 100,
+    "total": 2
+  },
+  "1401ab2e8": {
+    "references": [
+      {
+        "from_address": "14051a048",
+        "type": "DATA"
+      },
+      {
+        "from_address": "1401a924a",
+        "type": "UNCONDITIONAL_CALL",
+        "from_function": "FUN_1401a9168"
+      },
+      {
+        "from_address": "1401a9489",
+        "type": "UNCONDITIONAL_CALL",
+        "from_function": "FUN_1401a9168"
+      },
+      {
+        "from_address": "1401a949e",
+        "type": "UNCONDITIONAL_CALL",
+        "from_function": "FUN_1401a9168"
+      },
+      {
+        "from_address": "1401a94c6",
+        "type": "UNCONDITIONAL_CALL",
+        "from_function": "FUN_1401a9168"
+      },
+      {
+        "from_address": "1401a94dd",
+        "type": "UNCONDITIONAL_CALL",
+        "from_function": "FUN_1401a9168"
+      },
+      {
+        "from_address": "1401a9a3a",
+        "type": "UNCONDITIONAL_CALL",
+        "from_function": "FUN_1401a9990"
+      },
+      {
+        "from_address": "1401ab3dc",
+        "type": "UNCONDITIONAL_CALL",
+        "from_function": "FUN_1401ab3d8"
+      }
+    ],
+    "count": 8,
+    "offset": 0,
+    "limit": 100,
+    "total": 8
+  },
+  "14040b598": {
+    "references": [
+      {
+        "from_address": "1401dea8a",
+        "type": "WRITE",
+        "from_function": "FUN_1401de84c"
+      },
+      {
+        "from_address": "14022bf44",
+        "type": "READ",
+        "from_function": "FUN_14022bf40"
+      },
+      {
+        "from_address": "1400dce01",
+        "type": "READ",
+        "from_function": "FUN_1400dcaa0"
+      },
+      {
+        "from_address": "1400dd1dd",
+        "type": "READ",
+        "from_function": "FUN_1400dcaa0"
+      },
+      {
+        "from_address": "140157cde",
+        "type": "READ",
+        "from_function": "FUN_140157c10"
+      },
+      {
+        "from_address": "140270322",
+        "type": "READ",
+        "from_function": "FUN_140270218"
+      },
+      {
+        "from_address": "1402a6d51",
+        "type": "READ",
+        "from_function": "FUN_1402a6c60"
+      },
+      {
+        "from_address": "1401b70c3",
+        "type": "WRITE",
+        "from_function": "FUN_1401b6f2c"
+      }
+    ],
+    "count": 8,
+    "offset": 0,
+    "limit": 100,
+    "total": 8
+  },
+  "1402a6c60": {
+    "references": [
+      {
+        "from_address": "14051ed1c",
+        "type": "DATA"
+      },
+      {
+        "from_address": "1402a9009",
+        "type": "UNCONDITIONAL_CALL",
+        "from_function": "FUN_1402a8fac"
+      }
+    ],
+    "count": 2,
+    "offset": 0,
+    "limit": 100,
+    "total": 2
+  }
+}
