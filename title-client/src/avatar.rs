@@ -158,13 +158,15 @@ impl Player {
                     .hypot(end.position[1] - start.position[1]);
                 if distance > 100. || alpha > 1.2 || end.flags & 4 != 0 {
                     self.position = end.position;
+                    self.velocity = end.velocity;
+                    self.remote = Some((end, end, now));
                 } else {
                     for axis in 0..2 {
                         self.position[axis] = start.position[axis]
                             + (end.position[axis] - start.position[axis]) * alpha;
                     }
+                    self.velocity = [end.velocity[0], start.velocity[1]];
                 }
-                self.velocity = [end.velocity[0], start.velocity[1]];
                 self.grounded = end.flags & 0x20 != 0;
                 self.facing_left = end.flags & 0x10 != 0;
             }

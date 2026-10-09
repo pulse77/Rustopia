@@ -166,7 +166,7 @@ impl Options {
                 }
                 "--help" | "-h" => {
                     println!(
-                        "  --world-load-probe NAME  Login, validate, request and parse a world\n  --world-capture FILE.png Capture that loaded world (requires world-load-probe)\n  --screen world-select  Offline selector layout preview"
+                        "  --world-load-probe NAME  Login, validate, request and parse a world\n  --movement-probe NAME    Also check local spawn, walking, jumping and landing\n  --world-capture FILE.png Capture the world or movement probe\n  --screen world-select  Offline selector layout preview"
                     );
                     println!(
                         "  --world-select-probe  Headless login/items/media/enter_game/world-select response\n  --media-cache DIR     Download overlay (default LocalAppData/GrowtopiaRewrite/media)"
@@ -285,6 +285,7 @@ struct Client {
     no_audio: bool,
     smoke: bool,
     smoke_step: usize,
+    smoke_walk_start: Option<f32>,
     output: Option<PathBuf>,
     output_written: bool,
     edited_fields: [bool; 3],
@@ -603,6 +604,7 @@ pub fn run() -> Result<(), String> {
         no_audio: opts.no_audio,
         smoke: opts.smoke,
         smoke_step: 0,
+        smoke_walk_start: None,
         output: opts.write_save,
         output_written: false,
         edited_fields: [false; 3],
@@ -1267,6 +1269,10 @@ fn smoke(
             if connection.session.state != crate::network::State::WorldLoaded {
                 return;
             }
+            let Some(local) = connection.session.avatars.local() else {
+                return;
+            };
+            let walk_start = local.position[0];
             assert_eq!(client.page, Page::World);
             assert_eq!(connection.session.world.as_ref().unwrap().tiles.len(), 6000);
             println!("Bevy selector Enter World reached loaded TEST map");
@@ -1281,9 +1287,41 @@ fn smoke(
             capture
                 .write_png(std::path::Path::new("validation/world-loaded.png"))
                 .expect("world capture");
-            client.action(Action::LeaveWorld, t);
+            client.smoke_walk_start = Some(walk_start);
+            keyboard.write(KeyboardInput {
+                key_code: KeyCode::KeyD,
+                logical_key: Key::Character("d".into()),
+                state: bevy::input::ButtonState::Pressed,
+                text: None,
+                repeat: false,
+                window: *window,
+            });
         }
         13 if client.endpoint.is_some() => {
+            let local = client
+                .connection
+                .as_ref()
+                .unwrap()
+                .session
+                .avatars
+                .local()
+                .unwrap();
+            assert!(
+                local.position[0] > client.smoke_walk_start.unwrap() + 20.,
+                "held Bevy keyboard input did not move the local player"
+            );
+            println!("Bevy held keyboard input moved the local avatar");
+            keyboard.write(KeyboardInput {
+                key_code: KeyCode::KeyD,
+                logical_key: Key::Character("d".into()),
+                state: bevy::input::ButtonState::Released,
+                text: None,
+                repeat: false,
+                window: *window,
+            });
+            client.action(Action::LeaveWorld, t);
+        }
+        14 if client.endpoint.is_some() => {
             let connection = client
                 .connection
                 .as_ref()
@@ -1297,7 +1335,7 @@ fn smoke(
             assert!(!client.selector.buttons.is_empty());
             client.action(Action::RecentWorld(0), t);
         }
-        14 if client.endpoint.is_some() => {
+        15 if client.endpoint.is_some() => {
             let connection = client
                 .connection
                 .as_ref()

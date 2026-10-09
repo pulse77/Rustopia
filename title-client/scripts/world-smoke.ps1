@@ -65,7 +65,8 @@ try {
     if ($ValidationFixture -and !(Select-String -LiteralPath $serverLog -SimpleMatch 'WORLD_VALIDATED name=TEST available=0' -Quiet)) { throw 'Synthetic validation reply was not sent' }
     if ($ValidationFixture -and !(Select-String -LiteralPath $stdout -SimpleMatch 'world-validated available=0' -Quiet)) {throw 'Client did not decode the synthetic validation reply'}
     $kind = if ($ValidationFixture) { 'isolated synthetic validation fixture' } else { 'supplied server (validation reply unsupported)' }
-    Write-Output "World loading PASS against $kind; native parity requires separate verification; logs and capture: $outputDir"
+    $scope = if ($MovementProbe) { 'World loading and avatar movement' } else { 'World loading' }
+    Write-Output "$scope PASS against $kind; native parity requires separate verification; logs and capture: $outputDir"
 } finally {
     if ($null -ne $probe -and !$probe.HasExited) { Stop-Process -Id $probe.Id }
     if ($null -ne $listener -and !$listener.HasExited) { Stop-Process -Id $listener.Id }

@@ -251,9 +251,25 @@ impl WorldRenderer {
     ) -> Result<(), String> {
         // Original base character layers. Exact native atlas/limb choreography is still partial.
         for name in ["game/player_head.rttex", "game/player_face.rttex"] {
-            let file = crate::media::safe_cache_path(root, name)?;
-            self.textures
-                .insert(name.into(), assets::load_texture(file)?);
+            let overlay = if cache.exists() {
+                Some(crate::media::safe_cache_path(cache, name)?)
+            } else {
+                None
+            };
+            let file = match overlay.filter(|p| p.is_file()) {
+                Some(p) => p,
+                None => crate::media::safe_cache_path(root, name)?,
+            };
+            let texture = assets::load_texture(file)?;
+            let minimum = if name.ends_with("player_head.rttex") {
+                [128, 64]
+            } else {
+                [32, 32]
+            };
+            if texture.width < minimum[0] || texture.height < minimum[1] {
+                return Err(format!("unsupported base avatar atlas dimensions: {name}"));
+            }
+            self.textures.insert(name.into(), texture);
         }
         for tile in &world.tiles {
             for id in [tile.background, tile.foreground] {
@@ -373,10 +389,6 @@ impl WorldRenderer {
             if player.invisible && !player.local {
                 continue;
             }
-            let [x, y] = camera.project([
-                player.position[0] + player.size[0] * 0.5 - 16.,
-                player.position[1] + player.size[1] - 32.,
-            ]);
             let frame = if player.animation == 1 {
                 (player.walk_phase * 2.) as u32 % 4
             } else if player.animation == 2 {
@@ -385,6 +397,31 @@ impl WorldRenderer {
                 0
             };
             let row = if player.animation == 1 { 1. } else { 0. };
+            // Anchor the inspected artwork's opaque feet, not the transparent cell padding.
+            // Native limb/atlas anchors remain a separately documented rendering gap.
+            let bottom = self
+                .textures
+                .get("game/player_head.rttex")
+                .map(|t| {
+                    (0..32u32)
+                        .rev()
+                        .find(|y| {
+                            (0..32u32).any(|x| {
+                                let i = ((t.height - 1 - (row as u32 * 32 + *y)) * t.width
+                                    + frame * 32
+                                    + x) as usize
+                                    * 4
+                                    + 3;
+                                t.rgba[i] != 0
+                            })
+                        })
+                        .map_or(32., |y| y as f32 + 1.)
+                })
+                .unwrap_or(32.);
+            let [x, y] = camera.project([
+                player.position[0] + player.size[0] * 0.5 - 16.,
+                player.position[1] + player.size[1] - bottom,
+            ]);
             let dst = Rect {
                 x,
                 y,

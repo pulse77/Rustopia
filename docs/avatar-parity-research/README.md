@@ -2,6 +2,8 @@
 
 Research stage opened 2026-10-09. No gameplay implementation belongs to this stage.
 
+Implementation follow-up: [initial playable avatar/controller slice](../avatar-implementation.md), dated 2026-10-10. By user direction, direct movement measurements and recordings are deferred to a later date. The follow-up records fixture tests and explicit approximations separately from this research evidence.
+
 ## Shared index
 
 | Report | Owner | Scope |
