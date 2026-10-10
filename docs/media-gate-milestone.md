@@ -3,6 +3,9 @@
 2026-10-09. The existing Rust/Bevy client now checks required item media, updates
 missing/mismatched files into a separate overlay, sends `enter_game` after
 successful validation and receives the server's world-selection callback.
+This is a historical milestone snapshot: later work added selector input, world
+loading, avatar movement, inventory and ordinary interactions. The current
+package is `growtopia-rs`; see the repository README for the current run flow.
 This slice stops at that callback; it does not implement the native world
 selector's input/buttons, a join request, world rendering or player movement.
 
@@ -125,13 +128,13 @@ assets with `--gameDir`; the server converts to network version 3 in memory:
 
 ```powershell
 .\GrowtopiaServer\server\run.cmd --http-port 17092 --gameDir ".\Growtopia v2-994"
-.\title-client\target\debug\growtopia-title.exe --server 127.0.0.1:17091
+.\title-client\target\debug\growtopia-rs.exe --server 127.0.0.1:17091
 ```
 
 For a headless check with an isolated overlay:
 
 ```powershell
-.\title-client\target\debug\growtopia-title.exe --world-select-probe --server 127.0.0.1:17091 --assets "$PWD\Growtopia v2-994" --media-cache "$PWD\title-client\validation\manual-media-cache"
+.\title-client\target\debug\growtopia-rs.exe --world-select-probe --server 127.0.0.1:17091 --assets "$PWD\Growtopia v2-994" --media-cache "$PWD\title-client\validation\manual-media-cache"
 ```
 
 Next work: render the recovered world selector, implement its join action, then

@@ -1,10 +1,11 @@
 # Growtopia 2.994 reconstruction
 
-Standalone Windows client reconstruction in Rust and Bevy. The v1 milestone
-implements the title screen and offline menu flow using the original game assets
-and save formats. The current client also implements private-server guest login,
-item/media validation and the world-selection response. World loading and
-gameplay remain the next phase.
+Standalone Growtopia 2.994 Windows client reconstruction in Rust and Bevy. The
+runtime includes the title/menu flow, private-server guest login, item/media
+validation, world selection and loading, avatar movement, inventory, and ordinary
+block interactions. It uses the original game's asset and save formats. These
+features have limited private-fixture validation; full native-client parity is
+still in progress.
 
 ## Run the server and client
 
@@ -23,12 +24,13 @@ references; it does not establish full gameplay compatibility.
 Keep the server console open, then run the rebuilt client in another console:
 
 ```powershell
-.\title-client\target\debug\growtopia-title.exe --server 127.0.0.1:17091 --assets ".\Growtopia v2-994"
+.\title-client\target\debug\growtopia-rs.exe --server 127.0.0.1:17091 --assets ".\Growtopia v2-994"
 ```
 
-Select Play Online, disable GrowID and use a guest name. The client currently
-stops after receiving world selection. Build it first if needed with
-`cargo build --locked --manifest-path .\title-client\Cargo.toml`.
+Select Play Online, disable GrowID and use a guest name. Build it first if needed
+with `cargo build --locked --manifest-path .\title-client\Cargo.toml`. The
+window title is `Growtopia: Rust`; the packaged executable is
+`title-client/dist/growtopia-rs.exe`.
 
 See [title-client/README.md](title-client/README.md) for build, run and verification
 instructions, and [docs/title-reconstruction.md](docs/title-reconstruction.md)
