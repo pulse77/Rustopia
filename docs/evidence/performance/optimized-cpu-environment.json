@@ -1,0 +1,32 @@
+{
+  "timestamp": "2026-10-10T22:10:57.8231107+01:00",
+  "commit": "75cacd9d280759460b54acc18e96e599d345c4ec",
+  "workingTree": [
+    " M README.md",
+    " M package.ps1",
+    " M src/render.rs",
+    " M src/world_view.rs",
+    "?? ../docs/performance.md",
+    "?? src/render_tests.rs"
+  ],
+  "profile": "release",
+  "samples": 120,
+  "cpu": [
+    {
+      "Name": "13th Gen Intel(R) Core(TM) i7-1360P",
+      "NumberOfCores": 12,
+      "NumberOfLogicalProcessors": 16
+    }
+  ],
+  "gpu": [
+    {
+      "Name": "Intel(R) Iris(R) Xe Graphics",
+      "DriverVersion": "31.0.101.3688"
+    }
+  ],
+  "rust": "rustc 1.99.0 (b940084d7 2026-09-28)",
+  "executableSha256": "30987806EE7C7B58784B4858F02A77DA2CDD688309D307622EF7F712620C936A",
+  "itemsPath": ".\\Growtopia v2-994\\items.dat",
+  "itemsSha256": "0482DEC215C2A579E1DAB182016D0D11C7FE24EC73F53243E871795A66230B2A",
+  "window": false
+}

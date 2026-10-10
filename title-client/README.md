@@ -90,6 +90,10 @@ The executable searches its own directory first, so the working directory is
 irrelevant when it is deployed with the assets. Keep a backup of the original
 executable if you manually replace it.
 
+`package.ps1` builds the optimized release profile for normal play. The CPU
+renderer now avoids the covered menu background, reuses sampling work and visits
+only visible tiles. See [performance measurements and remaining work](../docs/performance.md).
+
 ```powershell
 .\dist\growtopia-rs.exe
 .\dist\growtopia-rs.exe --assets '..\Growtopia v2-994'
@@ -108,6 +112,25 @@ preserved. Privacy consent currently changes only in memory, matching the
 recovered callback; its broader original persistence path remains unverified.
 
 ## Build and verify
+
+Run repeatable performance checks (no original client, server or save is opened):
+
+```powershell
+.\scripts\benchmark.ps1
+.\scripts\benchmark.ps1 -Window -Sizes 1024x768,1536x1152
+```
+
+The first command builds release and measures CPU composition for title/login,
+ordinary synthetic worlds at two zoom levels, movement and full-frame copying.
+Each case has 10 warmups and 120 measured samples; CSVs include mean, p50, p95,
+p99 and a deterministic pixel hash. Asset/item loading and PNG encoding are
+excluded. The window mode instead runs the same world through a real Bevy
+window and image upload, with 60 warmup frames and 120 measured frames. It
+reports update cadence, CPU composition and CPU image-update duration; these
+are not GPU timestamps or confirmed presentation FPS. Default VSync is retained.
+Results and machine/item/executable metadata go under `validation/performance/`.
+Use `-Profile debug`, `-Samples N` or `-SkipBuild` for comparisons. Both modes
+use synthetic guest/player state and refuse to overwrite an existing CSV.
 
 Use Rust's Windows MSVC toolchain and Visual Studio C++ Build Tools.
 

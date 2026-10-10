@@ -346,11 +346,6 @@ pub fn camera(
     players: &crate::avatar::Players,
     viewport: [f32; 2],
 ) -> crate::avatar::Camera {
-    let door = world.tiles.iter().position(|t| {
-        db.records
-            .get(t.foreground as usize)
-            .is_some_and(|i| i.action == 2)
-    });
     let center = players
         .local()
         .map(|p| {
@@ -360,6 +355,11 @@ pub fn camera(
             ]
         })
         .unwrap_or_else(|| {
+            let door = world.tiles.iter().position(|t| {
+                db.records
+                    .get(t.foreground as usize)
+                    .is_some_and(|i| i.action == 2)
+            });
             door.map(|i| {
                 [
                     (i as u32 % world.width) as f32 * 32.,
@@ -612,6 +612,16 @@ impl WorldRenderer {
         let scale = players.zoom;
         let size = 32. * scale;
         let camera = Self::camera_with_hud(world, db, players, [w, h], hud);
+        // Conservative one-tile padding preserves fractional edge coverage. Row
+        // order and world indices remain unchanged for atlas neighbor lookups.
+        let x0 =
+            ((camera.origin[0] / 32.).floor() as i32 - 1).clamp(0, world.width as i32) as usize;
+        let y0 =
+            ((camera.origin[1] / 32.).floor() as i32 - 1).clamp(0, world.height as i32) as usize;
+        let x1 = (((camera.origin[0] + w / camera.zoom) / 32.).ceil() as i32 + 1)
+            .clamp(0, world.width as i32) as usize;
+        let y1 = (((camera.origin[1] + h / camera.zoom) / 32.).ceil() as i32 + 1)
+            .clamp(0, world.height as i32) as usize;
         for background in [true, false] {
             if !background {
                 // Native world pass1402a8484 draws manager shadow slot+8 before foreground tiles.
@@ -619,56 +629,34 @@ impl WorldRenderer {
                     crate::avatar_render::draw_pass(c, &self.textures, &camera, player, db, true);
                 }
             }
-            for (i, tile) in world.tiles.iter().enumerate() {
-                let id = if background {
-                    tile.background
-                } else {
-                    tile.foreground
-                };
-                if id == 0 {
-                    continue;
-                }
-                let [x, y] = camera.project([
-                    (i as u32 % world.width) as f32 * 32.,
-                    (i as u32 / world.width) as f32 * 32.,
-                ]);
-                if x + size < 0. || y + size < 0. || x > w || y > h {
-                    continue;
-                }
-                let item = &db.records[id as usize];
-                let frame = crate::tile_visuals::world_frame(world, db, i, background);
-                let path = format!("game/{}", String::from_utf8_lossy(&item.texture));
-                if let Some(texture) = self.textures.get(&path) {
-                    c.blit(
-                        texture,
-                        Rect {
-                            x: frame[0] as f32 * 32.,
-                            y: frame[1] as f32 * 32.,
-                            w: 32.,
-                            h: 32.,
-                        },
-                        Rect {
-                            x,
-                            y,
-                            w: size,
-                            h: size,
-                        },
-                        if background {
-                            [180, 180, 180, 255]
-                        } else {
-                            WHITE
-                        },
-                        false,
-                    );
-                }
-                // Damage belongs to foreground when present, otherwise background.
-                if (!background || tile.foreground == 0) && item.action != 35 {
-                    if let Some(frame) = tile.damage.crack_frame(item.break_hits) {
+            for row in y0..y1 {
+                for column in x0..x1 {
+                    let i = row * world.width as usize + column;
+                    let tile = &world.tiles[i];
+                    let id = if background {
+                        tile.background
+                    } else {
+                        tile.foreground
+                    };
+                    if id == 0 {
+                        continue;
+                    }
+                    let [x, y] = camera.project([
+                        (i as u32 % world.width) as f32 * 32.,
+                        (i as u32 / world.width) as f32 * 32.,
+                    ]);
+                    if x + size < 0. || y + size < 0. || x > w || y > h {
+                        continue;
+                    }
+                    let item = &db.records[id as usize];
+                    let frame = crate::tile_visuals::world_frame(world, db, i, background);
+                    let path = format!("game/{}", String::from_utf8_lossy(&item.texture));
+                    if let Some(texture) = self.textures.get(&path) {
                         c.blit(
-                            res.tex("game/crack.rttex"),
+                            texture,
                             Rect {
-                                x: frame as f32 * 32.,
-                                y: 0.,
+                                x: frame[0] as f32 * 32.,
+                                y: frame[1] as f32 * 32.,
                                 w: 32.,
                                 h: 32.,
                             },
@@ -678,9 +666,35 @@ impl WorldRenderer {
                                 w: size,
                                 h: size,
                             },
-                            [255, 255, 255, 128],
+                            if background {
+                                [180, 180, 180, 255]
+                            } else {
+                                WHITE
+                            },
                             false,
                         );
+                    }
+                    // Damage belongs to foreground when present, otherwise background.
+                    if (!background || tile.foreground == 0) && item.action != 35 {
+                        if let Some(frame) = tile.damage.crack_frame(item.break_hits) {
+                            c.blit(
+                                res.tex("game/crack.rttex"),
+                                Rect {
+                                    x: frame as f32 * 32.,
+                                    y: 0.,
+                                    w: 32.,
+                                    h: 32.,
+                                },
+                                Rect {
+                                    x,
+                                    y,
+                                    w: size,
+                                    h: size,
+                                },
+                                [255, 255, 255, 128],
+                                false,
+                            );
+                        }
                     }
                 }
             }

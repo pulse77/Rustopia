@@ -5,6 +5,10 @@ use crate::{
 };
 use std::{collections::HashMap, path::Path};
 
+#[cfg(test)]
+#[path = "render_tests.rs"]
+mod tests;
+
 pub const WHITE: [u8; 4] = [255, 255, 255, 255];
 pub const BLUE: [u8; 4] = [165, 227, 251, 255];
 pub const MUTED_BLUE: [u8; 4] = [135, 184, 204, 255];
@@ -184,6 +188,12 @@ pub struct Canvas {
     pub pixels: Vec<u8>,
     pub hits: Vec<Hit>,
     pub clip: Option<Rect>,
+    samples: Vec<SampleX>,
+}
+struct SampleX {
+    lo: usize,
+    hi: usize,
+    fraction: f32,
 }
 impl Canvas {
     pub fn new(w: u32, h: u32) -> Self {
@@ -193,6 +203,7 @@ impl Canvas {
             pixels: vec![0; w as usize * h as usize * 4],
             hits: Vec::new(),
             clip: None,
+            samples: Vec::new(),
         }
     }
     pub fn fill(&mut self, c: [u8; 4]) {
@@ -208,25 +219,60 @@ impl Canvas {
             return;
         }
         let i = (y as usize * self.width as usize + x as usize) * 4;
+        Self::blend(&mut self.pixels[i..i + 4], c);
+    }
+    #[inline]
+    fn blend(pixel: &mut [u8], c: [u8; 4]) {
         let a = c[3] as u32;
         if a == 0 {
             return;
         }
         if a == 255 {
-            self.pixels[i..i + 4].copy_from_slice(&c);
+            pixel.copy_from_slice(&c);
             return;
         }
         for (channel, value) in c.iter().enumerate().take(3) {
-            self.pixels[i + channel] =
-                ((*value as u32 * a + self.pixels[i + channel] as u32 * (255 - a) + 127) / 255)
-                    as u8;
+            pixel[channel] =
+                ((*value as u32 * a + pixel[channel] as u32 * (255 - a) + 127) / 255) as u8;
         }
-        self.pixels[i + 3] = 255;
+        pixel[3] = 255;
+    }
+    #[inline]
+    fn tinted(mut color: [u8; 4], tint: [u8; 4]) -> [u8; 4] {
+        if tint != WHITE {
+            for i in 0..4 {
+                color[i] = ((color[i] as u32 * tint[i] as u32 + 127) / 255) as u8;
+            }
+        }
+        color
+    }
+    fn bounds(&self, r: Rect) -> Option<[usize; 4]> {
+        let mut x0 = r.x.max(0.).floor() as i32;
+        let mut x1 = (r.x + r.w).min(self.width as f32).ceil() as i32;
+        let mut y0 = r.y.max(0.).floor() as i32;
+        let mut y1 = (r.y + r.h).min(self.height as f32).ceil() as i32;
+        if let Some(clip) = self.clip {
+            if [clip.x, clip.y, clip.w, clip.h].iter().any(|v| v.is_nan()) {
+                return None;
+            }
+            // Clip contains integer pixel positions, unlike destination bounds, which
+            // deliberately retain the original floor/ceil coverage for fractional quads.
+            x0 = x0.max(clip.x.ceil() as i32);
+            x1 = x1.min((clip.x + clip.w).ceil() as i32);
+            y0 = y0.max(clip.y.ceil() as i32);
+            y1 = y1.min((clip.y + clip.h).ceil() as i32);
+        }
+        (x0 < x1 && y0 < y1).then_some([x0 as usize, x1 as usize, y0 as usize, y1 as usize])
     }
     pub fn rect(&mut self, r: Rect, c: [u8; 4]) {
-        for y in r.y.max(0.).floor() as i32..(r.y + r.h).min(self.height as f32).ceil() as i32 {
-            for x in r.x.max(0.).floor() as i32..(r.x + r.w).min(self.width as f32).ceil() as i32 {
-                self.pixel(x, y, c);
+        let Some([x0, x1, y0, y1]) = self.bounds(r) else {
+            return;
+        };
+        for y in y0..y1 {
+            let start = (y * self.width as usize + x0) * 4;
+            let end = (y * self.width as usize + x1) * 4;
+            for pixel in self.pixels[start..end].chunks_exact_mut(4) {
+                Self::blend(pixel, c);
             }
         }
     }
@@ -266,46 +312,68 @@ impl Canvas {
         if dst.w <= 0. || dst.h <= 0. || src.w <= 0. || src.h <= 0. {
             return;
         }
-        let x0 = dst.x.max(0.).floor() as i32;
-        let x1 = (dst.x + dst.w).min(self.width as f32).ceil() as i32;
-        let y0 = dst.y.max(0.).floor() as i32;
-        let y1 = (dst.y + dst.h).min(self.height as f32).ceil() as i32;
-        let sample = |x: f32, y: f32| -> [u8; 4] {
-            let x = x.clamp(src.x, (src.x + src.w - 1.).max(src.x));
-            let y = y.clamp(src.y, (src.y + src.h - 1.).max(src.y));
-            let at = |x: u32, y: u32| {
-                let i = ((t.height - 1 - y.min(t.height - 1)) * t.width + x.min(t.width - 1))
-                    as usize
-                    * 4;
-                [t.rgba[i], t.rgba[i + 1], t.rgba[i + 2], t.rgba[i + 3]]
-            };
-            if !linear {
-                return at(x.round() as u32, y.round() as u32);
-            }
-            let a = at(x.floor() as u32, y.floor() as u32);
-            let b = at(x.ceil() as u32, y.floor() as u32);
-            let c = at(x.floor() as u32, y.ceil() as u32);
-            let d = at(x.ceil() as u32, y.ceil() as u32);
-            let fx = x.fract();
-            let fy = y.fract();
-            let mut v = [0; 4];
-            for i in 0..4 {
-                v[i] = ((a[i] as f32 * (1. - fx) + b[i] as f32 * fx) * (1. - fy)
-                    + (c[i] as f32 * (1. - fx) + d[i] as f32 * fx) * fy)
-                    .round() as u8;
-            }
-            v
+        let Some([x0, x1, y0, y1]) = self.bounds(dst) else {
+            return;
         };
-        for y in y0..y1 {
-            let sy = src.y + ((y as f32 + 0.5 - dst.y) / dst.h) * src.h - 0.5;
-            for x in x0..x1 {
-                let u = (x as f32 + 0.5 - dst.x) / dst.w;
-                let sx = src.x + (if flipped { 1. - u } else { u }) * src.w - 0.5;
-                let mut c = sample(sx, sy);
-                for i in 0..4 {
-                    c[i] = ((c[i] as u32 * tint[i] as u32 + 127) / 255) as u8;
+        self.samples.clear();
+        let x_max = (src.x + src.w - 1.).max(src.x);
+        let y_max = (src.y + src.h - 1.).max(src.y);
+        for x in x0..x1 {
+            let u = (x as f32 + 0.5 - dst.x) / dst.w;
+            let sx = (src.x + (if flipped { 1. - u } else { u }) * src.w - 0.5).clamp(src.x, x_max);
+            self.samples.push(if linear {
+                SampleX {
+                    lo: sx.floor() as u32 as usize,
+                    hi: sx.ceil() as u32 as usize,
+                    fraction: sx.fract(),
                 }
-                self.pixel(x, y, c);
+            } else {
+                SampleX {
+                    lo: sx.round() as u32 as usize,
+                    hi: 0,
+                    fraction: 0.,
+                }
+            });
+        }
+        for s in &mut self.samples {
+            s.lo = s.lo.min((t.width - 1) as usize) * 4;
+            s.hi = s.hi.min((t.width - 1) as usize) * 4;
+        }
+        for y in y0..y1 {
+            let sy = (src.y + ((y as f32 + 0.5 - dst.y) / dst.h) * src.h - 0.5).clamp(src.y, y_max);
+            let start = (y * self.width as usize + x0) * 4;
+            let end = (y * self.width as usize + x1) * 4;
+            let row = |sy: u32| ((t.height - 1 - sy.min(t.height - 1)) * t.width) as usize * 4;
+            if linear {
+                let top = row(sy.floor() as u32);
+                let bottom = row(sy.ceil() as u32);
+                let fy = sy.fract();
+                for (pixel, s) in self.pixels[start..end]
+                    .chunks_exact_mut(4)
+                    .zip(&self.samples)
+                {
+                    let mut color = [0; 4];
+                    for k in 0..4 {
+                        let a = t.rgba[top + s.lo + k] as f32;
+                        let b = t.rgba[top + s.hi + k] as f32;
+                        let c = t.rgba[bottom + s.lo + k] as f32;
+                        let d = t.rgba[bottom + s.hi + k] as f32;
+                        let fx = s.fraction;
+                        color[k] = ((a * (1. - fx) + b * fx) * (1. - fy)
+                            + (c * (1. - fx) + d * fx) * fy)
+                            .round() as u8;
+                    }
+                    Self::blend(pixel, Self::tinted(color, tint));
+                }
+            } else {
+                let row = row(sy.round() as u32);
+                for (pixel, s) in self.pixels[start..end]
+                    .chunks_exact_mut(4)
+                    .zip(&self.samples)
+                {
+                    let color = t.rgba[row + s.lo..row + s.lo + 4].try_into().unwrap();
+                    Self::blend(pixel, Self::tinted(color, tint));
+                }
             }
         }
     }
@@ -580,6 +648,11 @@ pub fn compose(
     v: &View,
     secondary: &crate::secondary::SecondaryState,
 ) {
+    // The world renderer owns the entire canvas, including the sky. Its caller
+    // draws the message overlay after gameplay, so no menu/overlay pass is needed here.
+    if v.page == Page::World {
+        return;
+    }
     let w = c.width as f32;
     let h = c.height as f32;
     let xs = w / 1024.;

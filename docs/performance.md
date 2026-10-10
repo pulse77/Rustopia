@@ -1,0 +1,170 @@
+# Reconstruction performance investigation — 2026-10-10
+
+The current bottleneck is full-resolution CPU image composition. Bevy displays a
+single sprite containing the completed RGBA canvas; tiles, fonts, HUD panels and
+avatars are sampled and blended by the Rust application before upload. This is
+the rewrite's implementation, not an architectural requirement recovered from
+the original client.
+
+## Measurement method
+
+Machine: Intel Core i7-1360P (12 cores/16 logical processors), Iris Xe integrated
+graphics, driver 31.0.101.3688. Rust 1.99.0, Bevy 0.18.1. Measurements are sequential;
+no builds or other benchmark instances ran during the retained CPU samples.
+External application activity and laptop power/thermal state were not controlled,
+so compare distributions and regard the numbers as machine-specific.
+Resolution labels describe CPU canvas/logical window dimensions. Windows DPI
+scaling can increase the physical swapchain/screenshot dimensions; the normal
+1024×768 smoke window produced a 1536×1152 GPU screenshot on this desktop.
+
+The baseline source is commit `75cacd9` (benchmark instrumentation, preceding
+renderer changes). CPU cases run the existing production composer with original
+textures/fonts and deterministic synthetic state. Each has 10 warmups and 120
+measured iterations; movement has 12,000 measured iterations. Timers cover the
+named operation only, excluding asset/item decoding, scene setup, filesystem/PNG
+output and hash computation. Pixel hashes are FNV-1a over the final RGBA canvas;
+they are equality checks, not cryptographic proofs of compatibility.
+
+World fixtures are 100×60 and 250×250 (62,500 tiles, within the reader's limit),
+with ordinary dirt/rock/cave gaps/backgrounds, one local avatar and five inventory
+stacks. Zooms are 2 and 1; the default inventory and console panels are open.
+These are renderer fixtures, not world dumps from the server or original game.
+The movement microbenchmark exercises one ordinary player step; it excludes
+network polling, multiplayer and the complete session update.
+
+Selected metadata authority:
+`.\Growtopia v2-994\items.dat`,
+version 26, 16,434 records, SHA-256
+`0482DEC215C2A579E1DAB182016D0D11C7FE24EC73F53243E871795A66230B2A`.
+The file is read directly, with no legacy catalog substitution. Supplied assets,
+saves, server data and executables were not modified.
+
+The separate window benchmark runs synthetic walking/jumping gameplay through
+an actual Bevy window with the same full-frame image path and default VSync.
+It discards 60 warmup frames, then measures 120 update intervals, CPU composition
+and CPU image assignment. Update intervals include rendering/presentation waits
+and scheduling between updates, but are **not** GPU timestamps or an independent
+measurement of displayed FPS. This harness omits the normal network/input/session
+systems. It checks renderer performance, not live multiplayer performance.
+
+## Findings and priorities
+
+Retained comparisons cover 1024×768 and 1536×1152. An incomplete exploratory
+1920×1080 run and an early pilot overlapping a build were excluded. The larger
+CPU baseline had substantial timing variation; report medians and tails rather
+than treating one average as a universal result.
+
+CPU composition, release profile, **median milliseconds**:
+
+| Case | Resolution | Before | After | Speedup | Before/after p95 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Title | 1024×768 | 55.34 | 27.33 | 2.02× | 58.86 / 29.81 |
+| Gameplay, 100×60, zoom 2 | 1024×768 | 64.70 | 14.63 | 4.42× | 70.48 / 15.96 |
+| Gameplay, 100×60, zoom 1 | 1024×768 | 64.67 | 15.16 | 4.27× | 69.36 / 16.78 |
+| Gameplay, 250×250, zoom 2 | 1024×768 | 66.22 | 14.90 | 4.44× | 71.99 / 16.77 |
+| Title | 1536×1152 | 126.92 | 64.21 | 1.98× | 165.64 / 68.22 |
+| Gameplay, 100×60, zoom 2 | 1536×1152 | 181.74 | 34.70 | 5.24× | 266.67 / 40.39 |
+| Gameplay, 100×60, zoom 1 | 1536×1152 | 165.87 | 36.19 | 4.58× | 280.58 / 44.59 |
+| Gameplay, 250×250, zoom 2 | 1536×1152 | 145.54 | 34.37 | 4.24× | 168.26 / 42.09 |
+
+Actual Bevy window harness, release profile:
+
+| Resolution | Mean update interval before → after | Median before → after | p95 before → after | Mean CPU composition before → after |
+| --- | ---: | ---: | ---: | ---: |
+| 1024×768 | 76.58 → 17.69 ms | 76.31 → 17.64 ms | 82.25 → 19.07 ms | 73.41 → 14.78 ms |
+| 1536×1152 | 163.91 → 39.95 ms | 160.93 → 39.40 ms | 182.19 → 44.48 ms | 159.14 → 34.92 ms |
+
+CPU image assignment in the window was still about 1.0/2.1 ms after the change,
+versus 0.8/1.7 ms before. No upload optimization is claimed; the speedup came
+from composition. The 1536×1152 harness still exceeds the 16.67 ms budget for
+60 updates/second. These timings support the GPU migration below, not a claim
+that all resolutions now reach 60 FPS.
+
+Raw retained CSVs and optimized-run machine/executable metadata are in
+[`evidence/performance/`](evidence/performance/). The preserved baseline window
+executable SHA-256 is
+`E73FFA0175615D698816FB224696F02A3B43E268CC87A71755BAE09D7AF99817`;
+optimized release SHA-256 is
+`30987806EE7C7B58784B4858F02A77DA2CDD688309D307622EF7F712620C936A`.
+
+## Implemented changes and checks
+
+* Skip menu composition on the world page, including its overwritten message
+  overlay; the world caller draws the overlay after gameplay as before.
+* Reuse a scratch buffer of horizontal texture coordinates/weights for all rows
+  of a blit; calculate vertical samples/row offsets once per row. Split nearest
+  and bilinear loops, skip identity tint arithmetic and blend contiguous pixel
+  slices after clipping once. Preserve the original interpolation/rounding and
+  lower-left texture origin, rather than changing filtering quality.
+* Restrict tile traversal to camera-visible rows/columns with conservative edge
+  padding. Keep original world indices, neighbor lookups and layer order. Search
+  for the fallback door only when there is no local player.
+* Package `dist/growtopia-rs.exe` from `cargo build --locked --release`.
+
+All rendered CPU fixture hashes matched the baseline at both resolutions.
+`cargo test --locked` passed all 81 tests, including a new 960-case comparison
+against the pre-optimization sampler covering filtering, flip, tint/alpha,
+padded textures, offscreen quads, cropping and fractional clipping. Existing
+avatar, crack, HUD, network and original-asset checks also passed. Both baseline
+and optimized real-window runs collected all 120 frames per resolution.
+The packaged release also passed `--smoke-test` with a synthetic absent-save
+path: GPU screenshot, keyboard text event, settings and menu flow. The screenshot
+was inspected after capture; the package hash matches the measured release.
+No original-client comparison or live-server benchmark was performed, and these
+changes do not establish native behavior/protocol parity.
+
+* Gameplay previously drew the bilinearly filtered generic menu texture across
+  the whole canvas, then immediately replaced every pixel in the world renderer.
+  At 1024×768 that unused draw took a median 26.7 ms in release.
+* The sampler repeated source-coordinate calculation, clamping, rounding,
+  row-address arithmetic and clip/bounds checks for every destination pixel.
+  Scaled title/HUD textures make this work proportional to window pixel count.
+* Every world pass inspected every tile, including offscreen tiles; the camera
+  also scanned for a main door even when a local player supplied its center.
+* The package script selected the development profile (`opt-level=1` for the
+  client). At 1024×768 the baseline gameplay median was 74.9 ms in development
+  versus 64.7 ms in release. Release alone did not solve the rendering bottleneck.
+* The synthetic movement step was below 0.001 ms. Full-frame cloning was roughly
+  0.5 ms at 1024×768 and 1.2 ms at 1536×1152. These did not account for the large
+  composition times; this does not rule out server, network or crowd costs.
+
+## Next architectural optimization
+
+Move gameplay tiles, avatar layers and bitmap-font/HUD quads to GPU drawing with
+the existing original asset readers. Upload decoded atlases once, retain texture
+handles and batch visible quads. Preserve layer ordering, atlas origin/padding,
+nearest/bilinear selection, clipping, tint/alpha, camera and glyph metrics. Compare
+against the CPU composer and retained captures as each pass migrates; GPU blending
+can otherwise change colors/edges. This remains implementation work, not a measured
+speedup or a completed migration.
+
+In the pinned Bevy source, the MAIN_WORLD|RENDER_WORLD image path clones modified
+images during extraction (`bevy_render/src/render_asset.rs`), and `GpuImage` prepares
+data-backed images using `create_texture_with_data`
+(`bevy_render/src/texture/gpu_image.rs`). Thus the full-frame canvas path also has
+extraction and texture creation/upload costs beyond the timed CPU image assignment.
+A persistent texture updated via the render queue is an intermediate option;
+direct GPU drawing addresses the much larger measured sampling cost as well.
+
+After that migration, profile real connected play (many avatars, dropped objects,
+edits, resize/zoom and cold startup). Cache tile batches/chunks and stable HUD
+geometry with invalidation on acknowledged edits, neighboring connection changes,
+inventory/chat updates and settings. Avoid reducing physics frequency to hide
+rendering lag, since rendering—not the isolated controller—dominated these cases.
+
+## Reproduce
+
+From `title-client/`:
+
+```powershell
+.\scripts\benchmark.ps1
+.\scripts\benchmark.ps1 -Profile debug -Sizes 1024x768
+.\scripts\benchmark.ps1 -Window -Sizes 1024x768,1536x1152
+```
+
+The script builds before measuring, runs resolutions sequentially and records
+environment, executable hash, items hash and Git state beside the CSVs under
+`validation/performance/`. It refuses existing result files. CPU cases can also be
+run directly with `--benchmark NEW.csv --benchmark-samples 120 --size 1024x768`;
+window mode uses `--benchmark-window NEW.csv`. Both exit automatically and use
+synthetic state without opening the native save or connecting to a server.
