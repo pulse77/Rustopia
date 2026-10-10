@@ -1,0 +1,648 @@
+//! In-world HUD recovered assets and screenshot-calibrated layout. See docs/world-hud.md.
+use crate::{
+    assets::TextureData,
+    inventory::Inventory,
+    items::ItemDatabase,
+    render::{Action, Canvas, Hit, Rect, Resources, WHITE},
+};
+use std::collections::HashMap;
+
+pub struct Hud {
+    pub inventory_open: bool,
+    pub console_open: bool,
+    pub menu_open: bool,
+    pub inventory_page: usize,
+    pub quick: [Option<u16>; 4],
+}
+impl Default for Hud {
+    fn default() -> Self {
+        Self {
+            inventory_open: true,
+            console_open: true,
+            menu_open: false,
+            inventory_page: 0,
+            quick: [Some(18), None, None, None],
+        }
+    }
+}
+impl Hud {
+    pub fn selected(&mut self, id: u16) {
+        if self.quick.contains(&Some(id)) {
+            return;
+        }
+        let slot = self.quick.iter().position(Option::is_none).unwrap_or(3);
+        self.quick[slot] = Some(id);
+    }
+}
+pub fn rect(v: [f32; 2], r: [f32; 4]) -> Rect {
+    Rect {
+        x: r[0] * v[0] / 1536.,
+        y: r[1] * v[1] / 1152.,
+        w: r[2] * v[0] / 1536.,
+        h: r[3] * v[1] / 1152.,
+    }
+}
+pub fn edges(v: [f32; 2], hud: &Hud) -> [f32; 2] {
+    [
+        if hud.inventory_open && !hud.menu_open {
+            v[1] * 638. / 1152.
+        } else {
+            v[1]
+        },
+        if hud.console_open && !hud.menu_open {
+            v[1] * 226. / 1152.
+        } else {
+            v[1] * 40. / 1152.
+        },
+    ]
+}
+pub fn blocks_point(v: [f32; 2], hud: &Hud, p: [f32; 2]) -> bool {
+    if hud.menu_open
+        || p.iter().any(|x| !x.is_finite())
+        || p[0] < 0.
+        || p[1] < 0.
+        || p[0] >= v[0]
+        || p[1] >= v[1]
+    {
+        return true;
+    }
+    let mut boxes = vec![[1410., 12., 126., 450.]];
+    if hud.console_open {
+        boxes.extend([[0., 4., 1400., 224.], [700., 226., 140., 40.]]);
+    } else {
+        boxes.push([700., 0., 140., 40.]);
+    }
+    if hud.inventory_open {
+        boxes.extend([[512., 452., 506., 180.], [46., 638., 1454., 514.]]);
+    } else {
+        boxes.push([680., 1120., 176., 32.]);
+    }
+    boxes.into_iter().any(|r| rect(v, r).contains(p[0], p[1]))
+}
+fn hit(c: &mut Canvas, r: Rect, a: Action) {
+    c.hits.push(Hit { rect: r, action: a });
+}
+fn image(c: &mut Canvas, res: &Resources, name: &str, r: Rect) {
+    c.texture(res.tex(name), r, WHITE);
+}
+fn frame(c: &mut Canvas, t: &TextureData, r: Rect, color: [u8; 4], scale: f32) {
+    // Original32px artwork: safe center ends before the border at22, not24.
+    let src = [0., 8., 21., 32.];
+    let x = [r.x, r.x + 8. * scale, r.x + r.w - 11. * scale, r.x + r.w];
+    let y = [r.y, r.y + 8. * scale, r.y + r.h - 11. * scale, r.y + r.h];
+    for row in 0..3 {
+        for col in 0..3 {
+            c.blit(
+                t,
+                Rect {
+                    x: src[col],
+                    y: src[row],
+                    w: src[col + 1] - src[col],
+                    h: src[row + 1] - src[row],
+                },
+                Rect {
+                    x: x[col],
+                    y: y[row],
+                    w: x[col + 1] - x[col],
+                    h: y[row + 1] - y[row],
+                },
+                color,
+                true,
+            );
+        }
+    }
+}
+fn panel(c: &mut Canvas, res: &Resources, r: Rect, fill: [u8; 4], scale: f32) {
+    c.rect(r, fill);
+    frame(c, res.tex("game/gui_box.rttex"), r, WHITE, scale);
+}
+fn centered(
+    c: &mut Canvas,
+    res: &Resources,
+    text: &str,
+    r: Rect,
+    height: f32,
+    color: [u8; 4],
+    shadow: bool,
+) {
+    let f = if height > res.normal.line_height as f32 {
+        &res.big
+    } else {
+        &res.normal
+    };
+    let mut chars = text.chars();
+    let mut plain = String::new();
+    while let Some(ch) = chars.next() {
+        if ch == '`' {
+            chars.next();
+        } else {
+            plain.push(ch);
+        }
+    }
+    let width = f.text_width(&plain, height / f.line_height as f32);
+    c.label(
+        res,
+        text,
+        r.x + (r.w - width) * 0.5,
+        r.y,
+        height,
+        color,
+        shadow,
+    );
+}
+fn slot(
+    c: &mut Canvas,
+    res: &Resources,
+    db: &ItemDatabase,
+    inventory: &Inventory,
+    textures: &HashMap<String, TextureData>,
+    id: Option<u16>,
+    r: Rect,
+    quick: bool,
+) {
+    let occupied = id.filter(|id| inventory.quantity(*id) > 0);
+    let src = if occupied.is_some() || quick {
+        [0., 0.]
+    } else {
+        [40., 80.]
+    };
+    c.blit(
+        res.tex("game/gui_itembox.rttex"),
+        Rect {
+            x: src[0],
+            y: src[1],
+            w: 40.,
+            h: 40.,
+        },
+        r,
+        WHITE,
+        false,
+    );
+    if let Some(id) = occupied {
+        if let Some(item) = db.records.get(id as usize) {
+            let path = format!("game/{}", String::from_utf8_lossy(&item.texture));
+            if let Some(t) = textures.get(&path) {
+                c.blit(
+                    t,
+                    Rect {
+                        x: item.texture_x as f32 * 32.,
+                        y: item.texture_y as f32 * 32.,
+                        w: 32.,
+                        h: 32.,
+                    },
+                    Rect {
+                        x: r.x + r.w * 0.1,
+                        y: r.y + r.h * 0.1,
+                        w: r.w * 0.8,
+                        h: r.h * 0.8,
+                    },
+                    WHITE,
+                    false,
+                );
+            }
+        }
+        if inventory.selected == id {
+            c.blit(
+                res.tex("game/inv_select.rttex"),
+                Rect {
+                    x: 0.,
+                    y: 0.,
+                    w: 44.,
+                    h: 44.,
+                },
+                Rect {
+                    x: r.x - r.w * 0.05,
+                    y: r.y - r.h * 0.05,
+                    w: r.w * 1.1,
+                    h: r.h * 1.1,
+                },
+                WHITE,
+                false,
+            );
+        }
+        if inventory.quantity(id) > 1 {
+            c.label(
+                res,
+                &inventory.quantity(id).to_string(),
+                r.x + r.w * 0.68,
+                r.y + r.h * 0.65,
+                r.h * 0.25,
+                WHITE,
+                true,
+            );
+        }
+        hit(c, r, Action::SelectItem(id));
+    }
+}
+pub fn draw(
+    c: &mut Canvas,
+    res: &Resources,
+    inventory: &Inventory,
+    db: &ItemDatabase,
+    hud: &Hud,
+    world_name: &str,
+    console: &[String],
+    textures: &HashMap<String, TextureData>,
+) {
+    let v = [c.width as f32, c.height as f32];
+    let sx = v[0] / 1536.;
+    let sy = v[1] / 1152.;
+    if hud.console_open && !hud.menu_open {
+        let r = rect(v, [0., 4., 1400., 224.]);
+        panel(c, res, r, [24, 105, 134, 60], sx);
+        c.clip = Some(rect(v, [14., 15., 1360., 205.]));
+        for (i, line) in console
+            .iter()
+            .rev()
+            .take(5)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .enumerate()
+        {
+            c.label(
+                res,
+                line,
+                16. * sx,
+                (18. + 38. * i as f32) * sy,
+                36. * sy,
+                [235, 215, 160, 255],
+                false,
+            );
+        }
+        c.clip = None;
+        image(
+            c,
+            res,
+            "interface/handle_horizontal.rttex",
+            rect(v, [700., 226., 140., 40.]),
+        );
+        hit(c, rect(v, [700., 226., 140., 40.]), Action::ToggleConsole);
+    } else {
+        image(
+            c,
+            res,
+            "interface/handle_horizontal.rttex",
+            rect(v, [700., 0., 140., 40.]),
+        );
+        hit(c, rect(v, [700., 0., 140., 40.]), Action::ToggleConsole);
+    }
+    for (name, r, a) in [
+        (
+            "interface/large/menu_button.rttex",
+            [1410., 18., 118., 116.],
+            Action::WorldMenu,
+        ),
+        (
+            "interface/large/chat_button.rttex",
+            [1410., 152., 122., 95.],
+            Action::WorldChat,
+        ),
+        (
+            "interface/large/friend_button.rttex",
+            [1410., 286., 118., 116.],
+            Action::WorldSocial,
+        ),
+    ] {
+        image(c, res, name, rect(v, r));
+        hit(c, rect(v, r), a);
+    }
+    c.label(res, "0", 1430. * sx, 426. * sy, 56. * sy, WHITE, true);
+    // Original red currency gem, inspected at atlas column24,row1 (item112's
+    // database icon is the yellow variant and differs from this HUD icon).
+    c.blit(
+        res.tex("game/tiles_page1.rttex"),
+        Rect {
+            x: 768.,
+            y: 32.,
+            w: 32.,
+            h: 32.,
+        },
+        rect(v, [1470., 420., 50., 50.]),
+        WHITE,
+        false,
+    );
+    if hud.inventory_open && !hud.menu_open {
+        image(
+            c,
+            res,
+            "interface/handle_down.rttex",
+            rect(v, [680., 452., 176., 38.]),
+        );
+        hit(c, rect(v, [680., 452., 176., 38.]), Action::ToggleInventory);
+        panel(
+            c,
+            res,
+            rect(v, [512., 487., 506., 146.]),
+            [26, 65, 75, 220],
+            sx,
+        );
+        for (i, id) in hud.quick.iter().enumerate() {
+            slot(
+                c,
+                res,
+                db,
+                inventory,
+                textures,
+                *id,
+                rect(v, [526. + 120. * i as f32, 503., 120., 120.]),
+                true,
+            );
+        }
+        let r = rect(v, [46., 638., 1250., 514.]);
+        panel(c, res, r, [36, 99, 116, 192], sx);
+        // Screenshot's subtle diagonal panel shading; layout is independent of map art.
+        c.clip = Some(Rect {
+            x: r.x + 10. * sx,
+            y: r.y + 10. * sy,
+            w: r.w - 20. * sx,
+            h: r.h - 20. * sy,
+        });
+        for row in 0..r.h as i32 {
+            for stripe in -12..30 {
+                c.rect(
+                    Rect {
+                        x: r.x + stripe as f32 * 48. * sx - row as f32,
+                        y: r.y + row as f32,
+                        w: 20. * sx,
+                        h: 1.,
+                    },
+                    [100, 160, 180, 8],
+                );
+            }
+        }
+        c.clip = None;
+        let ids = [18, 32]
+            .into_iter()
+            .filter(|id| inventory.quantity(*id) > 0)
+            .chain(
+                inventory
+                    .stacks
+                    .keys()
+                    .copied()
+                    .filter(|id| *id != 18 && *id != 32 && inventory.quantity(*id) > 0),
+            )
+            .collect::<Vec<_>>();
+        let capacity = (inventory.capacity as usize).max(ids.len()).min(65536);
+        let pages = capacity.div_ceil(40).max(1);
+        let page = hud.inventory_page.min(pages - 1);
+        for i in 0..capacity.saturating_sub(page * 40).min(40) {
+            let id = ids.get(page * 40 + i).copied();
+            slot(
+                c,
+                res,
+                db,
+                inventory,
+                textures,
+                id,
+                rect(
+                    v,
+                    [
+                        60. + 120. * (i % 10) as f32,
+                        662. + 120. * (i / 10) as f32,
+                        120.,
+                        120.,
+                    ],
+                ),
+                false,
+            );
+        }
+        panel(
+            c,
+            res,
+            rect(v, [1300., 638., 202., 364.]),
+            [36, 99, 116, 192],
+            sx,
+        );
+        for (i, (label, a)) in [
+            ("TRASH", Action::InventoryTrash),
+            ("STORE", Action::InventoryStore),
+            ("DROP", Action::InventoryDrop),
+            ("INFO", Action::InventoryInfo),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let r = rect(v, [1310., 662. + 85. * i as f32, 180., 56.]);
+            c.nine_slice(
+                res.tex("game/gui_box_upwhite.rttex"),
+                r,
+                [135, 184, 204, 255],
+                8. * sx,
+            );
+            centered(
+                c,
+                res,
+                label,
+                Rect {
+                    y: r.y + 12. * sy,
+                    ..r
+                },
+                32. * sy,
+                WHITE,
+                false,
+            );
+            hit(c, r, a);
+        }
+        if page > 0 {
+            let r = rect(v, [60., 1120., 90., 28.]);
+            centered(c, res, "Prev", r, 24. * sy, WHITE, false);
+            hit(c, r, Action::InventoryPage(-1));
+        }
+        if page + 1 < pages {
+            let r = rect(v, [1150., 1120., 120., 28.]);
+            centered(c, res, "Next", r, 24. * sy, WHITE, false);
+            hit(c, r, Action::InventoryPage(1));
+        }
+    } else {
+        image(
+            c,
+            res,
+            "interface/handle_up.rttex",
+            rect(v, [680., 1120., 176., 38.]),
+        );
+        hit(
+            c,
+            rect(v, [680., 1120., 176., 32.]),
+            Action::ToggleInventory,
+        );
+    }
+    if hud.menu_open {
+        c.rect(
+            Rect {
+                x: 0.,
+                y: 0.,
+                w: v[0],
+                h: v[1],
+            },
+            [0, 0, 0, 150],
+        );
+        c.hits.clear();
+        let p = rect(v, [235., 104., 1088., 694.]);
+        c.rect(p, [30, 98, 124, 160]);
+        frame(
+            c,
+            res.tex("game/gui_box_white.rttex"),
+            p,
+            [135, 184, 204, 255],
+            sx,
+        );
+        for (i, (label, a)) in [
+            ("Exit World", Action::LeaveWorld),
+            ("Respawn", Action::WorldRespawn),
+            ("Options", Action::WorldOptions),
+            ("Get GrowID (`5It's free!``)", Action::WorldGrowId),
+            ("Back", Action::WorldMenuBack),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let r = rect(v, [260., 140. + 123. * i as f32, 1018., 105.]);
+            if i == 3 {
+                let height = 108. * sy;
+                let scale = height / res.big.line_height as f32;
+                let parts = [
+                    ("Get GrowID (", WHITE),
+                    ("It's free!", [239, 93, 213, 255]),
+                    (")", WHITE),
+                ];
+                let width = parts
+                    .iter()
+                    .map(|(t, _)| res.big.text_width(t, scale))
+                    .sum::<f32>();
+                let mut x = r.x + (r.w - width) * 0.5;
+                for (text, color) in parts {
+                    c.label(res, text, x, r.y, height, color, true);
+                    x += res.big.text_width(text, scale);
+                }
+            } else {
+                centered(c, res, label, r, 108. * sy, WHITE, true);
+            }
+            hit(c, r, a);
+        }
+        let r = rect(v, [550., 1054., 434., 76.]);
+        c.nine_slice(
+            res.tex("game/gui_box_upwhite.rttex"),
+            r,
+            [135, 184, 204, 255],
+            8. * sx,
+        );
+        centered(
+            c,
+            res,
+            &format!("Current World: {world_name}"),
+            Rect {
+                y: r.y + 9. * sy,
+                ..r
+            },
+            54. * sy,
+            [0, 0, 0, 255],
+            false,
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn available_original_hud_art_and_modal_hit_capture() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../Growtopia v2-994");
+        if !root.join("items.dat").is_file() {
+            return;
+        }
+        let db =
+            ItemDatabase::parse_network(&std::fs::read(root.join("items.dat")).unwrap()).unwrap();
+        let res = Resources::load(&root).unwrap();
+        let (mut world, _, mut p) = crate::avatar::tests::scene();
+        world.width = 100;
+        world.height = 60;
+        world.tiles = vec![
+            crate::world::Tile {
+                foreground: 0,
+                background: 0,
+                parent: 0,
+                flags: 0,
+                extra: None
+            };
+            6000
+        ];
+        for t in &mut world.tiles[2500..] {
+            t.foreground = 2;
+            t.background = 14;
+        }
+        world.tiles[2450].foreground = 6;
+        world.tiles[2550].foreground = 8;
+        p.position = [1600., 770.];
+        p.name = "SolidSmile".into();
+        let mut players = crate::avatar::Players::default();
+        players.zoom = 3.;
+        players.local_id = Some(1);
+        players.actors.insert(1, p);
+        let mut inventory = Inventory::default();
+        inventory.ready = true;
+        inventory.capacity = 16;
+        for id in [18, 32] {
+            inventory.stacks.insert(
+                id,
+                crate::inventory::Stack {
+                    amount: 1,
+                    flags: 0,
+                },
+            );
+        }
+        let mut renderer = crate::world_view::WorldRenderer::default();
+        renderer.load(&world, &db, &root, &root).unwrap();
+        renderer
+            .load_inventory(&inventory, &db, &root, &root)
+            .unwrap();
+        let output =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("validation/hud-reference");
+        std::fs::create_dir_all(&output).unwrap();
+        let console = vec![
+            "Located server, connecting...".into(),
+            "Logging on [SolidSmile]...".into(),
+        ];
+        let mut hud = Hud::default();
+        let mut c = Canvas::new(1536, 1152);
+        renderer.draw_with_hud(
+            &mut c, &res, &world, &db, &players, &inventory, &hud, &console,
+        );
+        assert!(c.hits.iter().any(|h| h.action == Action::WorldMenu));
+        assert!(c.hits.iter().any(|h| h.action == Action::SelectItem(32)));
+        c.write_png(&output.join("inventory.png")).unwrap();
+        hud.menu_open = true;
+        c.hits.clear();
+        renderer.draw_with_hud(
+            &mut c, &res, &world, &db, &players, &inventory, &hud, &console,
+        );
+        assert!(
+            !c.hits
+                .iter()
+                .any(|h| matches!(h.action, Action::SelectItem(_)))
+        );
+        for action in [
+            Action::LeaveWorld,
+            Action::WorldRespawn,
+            Action::WorldOptions,
+            Action::WorldGrowId,
+            Action::WorldMenuBack,
+        ] {
+            assert!(c.hits.iter().any(|h| h.action == action));
+        }
+        c.write_png(&output.join("menu.png")).unwrap();
+    }
+    #[test]
+    fn hud_blocks_panels_and_modal_but_preserves_world_gap() {
+        let mut h = Hud::default();
+        let v = [1536., 1152.];
+        assert!(blocks_point(v, &h, [100., 750.]));
+        assert!(blocks_point(v, &h, [1450., 80.]));
+        assert!(!blocks_point(v, &h, [400., 350.]));
+        h.inventory_open = false;
+        assert!(!blocks_point(v, &h, [100., 750.]));
+        h.menu_open = true;
+        assert!(blocks_point(v, &h, [400., 350.]));
+        assert_eq!(edges(v, &h), [1152., 40.]);
+    }
+}

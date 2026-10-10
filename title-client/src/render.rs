@@ -52,6 +52,19 @@ pub enum Action {
     LeaveWorld,
     SelectItem(u16),
     InventoryPage(i32),
+    WorldMenu,
+    WorldMenuBack,
+    WorldRespawn,
+    WorldOptions,
+    WorldGrowId,
+    ToggleInventory,
+    ToggleConsole,
+    WorldChat,
+    WorldSocial,
+    InventoryTrash,
+    InventoryStore,
+    InventoryDrop,
+    InventoryInfo,
 }
 #[derive(Clone, Copy, Debug)]
 pub struct Rect {
@@ -98,6 +111,16 @@ impl Resources {
             "game/gui_box_white.rttex",
             "interface/checkbox.rttex",
             "interface/slider_button.rttex",
+            "game/gui_box.rttex",
+            "game/tiles_page1.rttex",
+            "game/gui_itembox.rttex",
+            "game/inv_select.rttex",
+            "interface/handle_down.rttex",
+            "interface/handle_up.rttex",
+            "interface/handle_horizontal.rttex",
+            "interface/large/menu_button.rttex",
+            "interface/large/chat_button.rttex",
+            "interface/large/friend_button.rttex",
         ] {
             textures.insert(
                 name.to_string(),
@@ -961,6 +984,13 @@ pub fn compose(
             _ => {}
         }
     }
+    message_overlay(c, res, v);
+}
+pub fn message_overlay(c: &mut Canvas, res: &Resources, v: &View) {
+    let w = c.width as f32;
+    let h = c.height as f32;
+    let x = |n: f32| n * w / 1024.;
+    let y = |n: f32| n * h / 768.;
     if let Some(message) = v.message {
         c.clip = None;
         c.rect(Rect { x: 0., y: 0., w, h }, [0, 0, 0, 140]);

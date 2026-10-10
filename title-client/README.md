@@ -21,6 +21,13 @@ special poses remain incomplete. Evidence and coverage are in
 
 ## Inventory and ordinary block interactions
 
+The world HUD uses the original framed inventory grid, four-slot quickbar,
+yellow selection corners, action column and right-hand hamburger icon. Click
+the inventory/console handles to fold them. Click the hamburger icon or press
+Escape for Exit World, Respawn, Options, Get GrowID and Back. Options returns to
+the world without disconnecting. Server-driven dialogs and chat/social features
+remain pending; see [HUD coverage](../docs/world-hud.md).
+
 After joining a private world, click a confirmed inventory slot to select it.
 Hold the left mouse button over a nearby tile to punch with Fist (18), or place
 an ordinary block from the selected stack. Walk over a dropped item to request

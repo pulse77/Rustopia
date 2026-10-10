@@ -14,6 +14,7 @@ mod runtime;
 mod save;
 mod secondary;
 mod world;
+mod world_hud;
 mod world_view;
 fn main() {
     if let Err(error) = runtime::run() {

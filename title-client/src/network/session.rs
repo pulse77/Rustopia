@@ -660,6 +660,40 @@ impl Session {
         ));
         Ok(())
     }
+    /// Windows pause14021df00 and inventory1401ff7ac request callbacks.
+    pub fn hud_request(&mut self, action: &str) -> Result<(), String> {
+        if self.state != State::WorldLoaded {
+            return Err("No world is loaded.".into());
+        }
+        let id = self.inventory.selected;
+        let count = self.inventory.quantity(id);
+        let text = match action {
+            "respawn" => {
+                if self.avatars.local().is_none() {
+                    return Ok(());
+                }
+                "action|respawn\n".into()
+            }
+            "growid" => "action|growid\n".into(),
+            "store" => "action|store\nlocation|bottommenu\n".into(),
+            "drop" | "trash" | "info" => {
+                if count == 0 {
+                    return Err("Select an item first.".into());
+                }
+                if action != "info" && matches!(id, 18 | 32) {
+                    return Err("This tool cannot be dropped or trashed.".into());
+                }
+                if action == "info" {
+                    format!("action|info\n|itemID|{id}\n|count|{count}\n")
+                } else {
+                    format!("action|{action}\n|itemID|{id}\n")
+                }
+            }
+            _ => return Err("Unknown world action".into()),
+        };
+        self.outgoing.push_back(wire::text_packet(2, &text));
+        Ok(())
+    }
     pub fn leave_world(&mut self) -> Result<(), String> {
         if self.state != State::WorldLoaded {
             return Err("no loaded world to leave".into());

@@ -276,6 +276,8 @@ struct Client {
     world_renderer: crate::world_view::WorldRenderer,
     scene_revision: u64,
     inventory_page: usize,
+    hud: crate::world_hud::Hud,
+    world_options: bool,
     world_edit_time: f32,
     validated_name: String,
     menu_revision: u64,
@@ -324,7 +326,9 @@ impl Client {
         }
     }
     fn navigate(&mut self, page: Page, time: f32) {
-        self.connection = None;
+        if !self.world_options {
+            self.connection = None;
+        }
         if page == Page::Personal {
             let privacy = self.secondary.privacy;
             self.secondary = SecondaryState::new(&self.source);
@@ -372,11 +376,55 @@ impl Client {
             }
             Action::SelectItem(id) => {
                 if let Some(connection) = &mut self.connection {
-                    connection.session.inventory.select(id);
+                    if connection.session.inventory.select(id) {
+                        self.hud.selected(id);
+                    }
                 }
             }
             Action::InventoryPage(delta) => {
                 self.inventory_page = self.inventory_page.saturating_add_signed(delta as isize);
+                self.hud.inventory_page = self.inventory_page;
+            }
+            Action::WorldMenu => {
+                self.hud.menu_open = true;
+                self.focused = None;
+            }
+            Action::WorldMenuBack => self.hud.menu_open = false,
+            Action::ToggleInventory => self.hud.inventory_open = !self.hud.inventory_open,
+            Action::ToggleConsole => self.hud.console_open = !self.hud.console_open,
+            Action::WorldOptions => {
+                self.world_options = true;
+                self.page = Page::Options;
+                self.scroll = 0.;
+            }
+            Action::WorldRespawn
+            | Action::WorldGrowId
+            | Action::InventoryStore
+            | Action::InventoryDrop
+            | Action::InventoryTrash
+            | Action::InventoryInfo => {
+                let request = match action {
+                    Action::WorldRespawn => "respawn",
+                    Action::WorldGrowId => "growid",
+                    Action::InventoryStore => "store",
+                    Action::InventoryDrop => "drop",
+                    Action::InventoryTrash => "trash",
+                    _ => "info",
+                };
+                if let Some(connection) = &mut self.connection {
+                    if let Err(error) = connection.session.hud_request(request) {
+                        self.message = Some(error);
+                    } else {
+                        self.selector.log.push(format!("Requested {request}."));
+                    }
+                }
+                if matches!(action, Action::WorldRespawn | Action::WorldGrowId) {
+                    self.hud.menu_open = false;
+                }
+            }
+            Action::WorldChat => self.message = Some("Chat is not available yet.".into()),
+            Action::WorldSocial => {
+                self.message = Some("Social features are not available yet.".into())
             }
             Action::LeaveWorld => {
                 if let Some(connection) = self.connection.as_mut() {
@@ -386,6 +434,12 @@ impl Client {
                 }
             }
             Action::Quit => return true,
+            Action::Page(Page::Title) if self.world_options => {
+                self.world_options = false;
+                self.page = Page::World;
+                self.scroll = 0.;
+                self.focused = None;
+            }
             Action::Page(page) => self.navigate(page, time),
             Action::Field(i) => {
                 self.focused = Some(i);
@@ -415,6 +469,8 @@ impl Client {
                     ) {
                         Ok(connection) => {
                             self.world_renderer = crate::world_view::WorldRenderer::default();
+                            self.hud = Default::default();
+                            self.world_options = false;
                             self.menu_revision = 0;
                             self.selector.log = vec![
                                 "Located server, connecting...".into(),
@@ -436,6 +492,15 @@ impl Client {
                 if i < 3 {
                     self.toggles[i] = !self.toggles[i]
                 }
+            }
+            Action::CloseMessage
+                if self
+                    .connection
+                    .as_ref()
+                    .is_some_and(|c| c.session.state == crate::network::State::WorldLoaded) =>
+            {
+                self.message = None;
+                self.pending_link = None;
             }
             Action::CloseMessage => {
                 self.connection = None;
@@ -601,6 +666,8 @@ pub fn run() -> Result<(), String> {
         world_renderer: crate::world_view::WorldRenderer::default(),
         scene_revision: u64::MAX,
         inventory_page: 0,
+        hud: crate::world_hud::Hud::default(),
+        world_options: false,
         world_edit_time: 0.,
         validated_name: String::new(),
         menu_revision: 0,
@@ -709,6 +776,8 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
         crate::network::State::Failed(_) | crate::network::State::Disconnected
     );
     if connection.session.state == crate::network::State::WorldSelectReady {
+        client.world_options = false;
+        client.hud.menu_open = false;
         if client.page != Page::WorldSelect {
             client.page = Page::WorldSelect;
             client.message = None;
@@ -752,9 +821,10 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
             }
         }
     } else if connection.session.state == crate::network::State::WorldLoaded {
-        if client.page != Page::World || client.scene_revision != connection.session.scene_revision
+        if (client.page != Page::World && !client.world_options)
+            || client.scene_revision != connection.session.scene_revision
         {
-            let entering = client.page != Page::World;
+            let entering = client.page != Page::World && !client.world_options;
             let config = client.media_config.clone();
             let load = client.world_renderer.load(
                 connection.session.world.as_ref().unwrap(),
@@ -776,10 +846,15 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
                 client.scene_revision = connection.session.scene_revision;
                 if entering {
                     client.inventory_page = 0;
+                    client.hud = Default::default();
                 }
-                client.page = Page::World;
-                client.message = None;
-                client.focused = None;
+                if !client.world_options {
+                    client.page = Page::World;
+                }
+                if entering {
+                    client.message = None;
+                    client.focused = None;
+                }
                 client.dirty = true;
             }
         }
@@ -815,7 +890,7 @@ fn move_players(
     if client.page != Page::World {
         return;
     }
-    let active = window.focused && client.message.is_none();
+    let active = window.focused && client.message.is_none() && !client.hud.menu_open;
     let jump = active
         && (keys.pressed(KeyCode::KeyW)
             || keys.pressed(KeyCode::ArrowUp)
@@ -909,25 +984,40 @@ fn input(
         client.dirty = true;
     }
     if keys.just_pressed(KeyCode::Escape) {
-        client.connection = None;
-        if client.message.is_some() {
-            client.message = None;
-            client.pending_link = None;
+        if client.world_options {
+            client.world_options = false;
+            client.page = Page::World;
+            client.focused = None;
+            client.scroll = 0.;
             client.dirty = true;
-            if matches!(client.page, Page::World | Page::WorldSelect) {
-                client.navigate(Page::Online, now);
-            }
-        } else if client.page == Page::Title {
-            exit.write(AppExit::Success);
-        } else {
-            let page = if matches!(client.page, Page::Personal | Page::Privacy) {
-                Page::Options
-            } else if matches!(client.page, Page::World | Page::WorldSelect) {
-                Page::Online
+        } else if client.page == Page::World && client.connection.is_some() {
+            if client.message.is_some() {
+                client.message = None;
             } else {
-                Page::Title
-            };
-            client.navigate(page, now);
+                client.hud.menu_open = !client.hud.menu_open;
+            }
+            client.dirty = true;
+        } else {
+            client.connection = None;
+            if client.message.is_some() {
+                client.message = None;
+                client.pending_link = None;
+                client.dirty = true;
+                if matches!(client.page, Page::World | Page::WorldSelect) {
+                    client.navigate(Page::Online, now);
+                }
+            } else if client.page == Page::Title {
+                exit.write(AppExit::Success);
+            } else {
+                let page = if matches!(client.page, Page::Personal | Page::Privacy) {
+                    Page::Options
+                } else if matches!(client.page, Page::World | Page::WorldSelect) {
+                    Page::Online
+                } else {
+                    Page::Title
+                };
+                client.navigate(page, now);
+            }
         }
     }
     let scroll_max = match client.page {
@@ -965,18 +1055,29 @@ fn input(
             client.dirty = true;
         }
     }
-    if client.page == Page::World && client.message.is_none() && window.focused {
+    if client.page == Page::World
+        && client.message.is_none()
+        && !client.hud.menu_open
+        && window.focused
+    {
         if mouse.pressed(MouseButton::Left) && hover.is_none() {
+            let hud = crate::world_hud::Hud {
+                inventory_open: client.hud.inventory_open,
+                console_open: client.hud.console_open,
+                menu_open: client.hud.menu_open,
+                ..Default::default()
+            };
             if let (Some(p), Some(connection)) = (point, &mut client.connection) {
                 if let (Some(world), Some(items)) =
                     (&connection.session.world, &connection.session.items)
                 {
-                    if let Some(tile) = crate::world_view::WorldRenderer::target(
+                    if let Some(tile) = crate::world_view::WorldRenderer::target_with_hud(
                         world,
                         items,
                         &connection.session.avatars,
                         [window.width(), window.height()],
                         [p.x, p.y],
+                        &hud,
                     ) {
                         if let Err(error) = connection.session.edit_tile(tile) {
                             connection.session.interaction_hint = error;
@@ -1134,14 +1235,15 @@ fn draw(
             if let (Some(world), Some(items)) =
                 (&connection.session.world, &connection.session.items)
             {
-                client.world_renderer.draw(
+                client.world_renderer.draw_with_hud(
                     &mut frame.canvas,
                     &client.resources,
                     world,
                     items,
                     &connection.session.avatars,
                     &connection.session.inventory,
-                    client.inventory_page,
+                    &client.hud,
+                    &client.selector.log,
                 );
                 if !connection.session.interaction_hint.is_empty() {
                     frame.canvas.label(
@@ -1156,6 +1258,9 @@ fn draw(
                 }
             }
         }
+    }
+    if client.page == Page::World {
+        render::message_overlay(&mut frame.canvas, &client.resources, &client.view(now));
     }
     if let Some(image) = images.get_mut(&frame.image) {
         if resized {
@@ -1365,6 +1470,21 @@ fn smoke(
             capture
                 .write_png(std::path::Path::new("validation/world-loaded.png"))
                 .expect("world capture");
+            client.action(Action::WorldMenu, t);
+            assert!(client.hud.menu_open);
+            client.action(Action::WorldOptions, t);
+            assert_eq!(client.page, Page::Options);
+            assert!(client.connection.is_some());
+            client.action(Action::Page(Page::Title), t);
+            assert_eq!(client.page, Page::World);
+            assert!(client.connection.is_some());
+            client.action(Action::WorldMenuBack, t);
+            client.action(Action::ToggleInventory, t);
+            assert!(!client.hud.inventory_open);
+            client.action(Action::ToggleInventory, t);
+            println!(
+                "Bevy world HUD menu, inventory toggle and Options return preserved connection"
+            );
             client.smoke_walk_start = Some(walk_start);
             keyboard.write(KeyboardInput {
                 key_code: KeyCode::KeyD,

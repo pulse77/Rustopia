@@ -278,3 +278,36 @@ fn map_objects_before_local_spawn_do_not_fail_movement_poll() {
     assert_eq!(session.world.as_ref().unwrap().objects.len(), 1);
     assert_eq!(session.inventory.quantity(2), 5);
 }
+
+#[test]
+fn hud_requests_preserve_inventory_and_use_recovered_forms() {
+    let mut s = session();
+    let before = s.inventory.clone();
+    s.hud_request("respawn").unwrap();
+    assert_eq!(
+        s.take_outgoing().unwrap(),
+        wire::text_packet(2, "action|respawn\n")
+    );
+    s.hud_request("growid").unwrap();
+    assert_eq!(
+        s.take_outgoing().unwrap(),
+        wire::text_packet(2, "action|growid\n")
+    );
+    s.hud_request("store").unwrap();
+    assert_eq!(
+        s.take_outgoing().unwrap(),
+        wire::text_packet(2, "action|store\nlocation|bottommenu\n")
+    );
+    assert!(s.hud_request("drop").is_err());
+    assert!(s.take_outgoing().is_none());
+    s.inventory.select(2);
+    for (action, body) in [
+        ("drop", "action|drop\n|itemID|2\n"),
+        ("trash", "action|trash\n|itemID|2\n"),
+        ("info", "action|info\n|itemID|2\n|count|5\n"),
+    ] {
+        s.hud_request(action).unwrap();
+        assert_eq!(s.take_outgoing().unwrap(), wire::text_packet(2, body));
+    }
+    assert_eq!(s.inventory.stacks, before.stacks);
+}
