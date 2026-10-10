@@ -57,7 +57,11 @@ fn session() -> Session {
         items.records.push(item);
     }
     items.records[2].action = 17; // ordinary foreground
+    items.records[2].break_hits = 18;
+    items.records[2].reset_time = 8;
     items.records[4].action = 18; // ordinary background
+    items.records[4].break_hits = 60;
+    items.records[4].reset_time = 5;
     let mut session = Session::new("Probe").unwrap();
     session.state = State::WorldLoaded;
     session.items = Some(Arc::new(items));
@@ -74,6 +78,70 @@ fn session() -> Session {
 }
 fn receive(session: &mut Session, bytes: &[u8]) {
     session.receive(bytes, Duration::ZERO).unwrap();
+}
+
+#[test]
+fn damage_accumulates_without_removal_and_expires_after_last_hit() {
+    let mut s = session();
+    s.world.as_mut().unwrap().tiles[26].foreground = 2;
+    let mut damage = tile_packet(2, 6, [2, 3]);
+    damage[4] = 8;
+    s.receive(&damage, Duration::from_millis(100)).unwrap();
+    let tile = &s.world.as_ref().unwrap().tiles[26];
+    assert_eq!(tile.foreground, 2);
+    assert_eq!(tile.damage.amount, 6);
+    assert_eq!(tile.damage.crack_frame(18), Some(1));
+    s.receive(&damage, Duration::from_millis(200)).unwrap();
+    assert_eq!(
+        s.world.as_ref().unwrap().tiles[26].damage.crack_frame(18),
+        Some(2)
+    );
+    let revision = s.scene_revision;
+    s.tick(Duration::from_millis(8200)).unwrap(); // strict expiry < now
+    assert_eq!(s.world.as_ref().unwrap().tiles[26].damage.amount, 12);
+    assert_eq!(s.scene_revision, revision);
+    s.tick(Duration::from_millis(8201)).unwrap();
+    assert_eq!(s.world.as_ref().unwrap().tiles[26].damage.amount, 0);
+    assert_eq!(s.scene_revision, revision + 1);
+    s.receive(&damage, Duration::from_millis(8300)).unwrap();
+    s.receive(&damage, Duration::from_millis(8500)).unwrap();
+    s.receive(&damage, Duration::from_millis(8700)).unwrap();
+    assert_eq!(s.world.as_ref().unwrap().tiles[26].damage.amount, 18);
+    assert_eq!(
+        s.world.as_ref().unwrap().tiles[26].damage.crack_frame(18),
+        Some(3)
+    );
+    assert_eq!(s.world.as_ref().unwrap().tiles[26].foreground, 2);
+    assert!(s.world.as_ref().unwrap().objects.is_empty());
+    receive(&mut s, &tile_packet(2, 18, [2, 3]));
+    assert_eq!(s.world.as_ref().unwrap().tiles[26].damage.amount, 0);
+}
+
+#[test]
+fn damage_uses_exposed_layer_caps_increment_and_rejects_bad_packets_atomically() {
+    let mut s = session();
+    s.world.as_mut().unwrap().tiles[26].background = 4;
+    let mut damage = tile_packet(2, 6, [2, 3]);
+    damage[4] = 8;
+    receive(&mut s, &damage);
+    assert_eq!(
+        s.world.as_ref().unwrap().tiles[26].damage.crack_frame(60),
+        Some(0)
+    );
+    for (value, coords) in [(-1, [2, 3]), (256, [2, 3]), (6, [-1, 3])] {
+        let mut malformed = tile_packet(2, value, coords);
+        malformed[4] = 8;
+        assert!(s.receive(&malformed, Duration::ZERO).is_err());
+        assert_eq!(s.world.as_ref().unwrap().tiles[26].damage.amount, 6);
+    }
+    integer(&mut damage, 20, 255);
+    receive(&mut s, &damage);
+    assert_eq!(s.world.as_ref().unwrap().tiles[26].damage.amount, 60);
+    receive(&mut s, &tile_packet(2, 2, [2, 3]));
+    assert_eq!(s.world.as_ref().unwrap().tiles[26].damage.amount, 0);
+    receive(&mut s, &tile_packet(2, 18, [2, 3]));
+    assert_eq!(s.world.as_ref().unwrap().tiles[26].background, 4);
+    assert_eq!(s.inventory.quantity(2), 5);
 }
 
 #[test]

@@ -49,6 +49,42 @@ pub fn run(connection: &mut Connection) -> Result<(), String> {
     if connection.session.world.as_ref().unwrap().tiles[2549].foreground != 2 {
         return Err("punch request changed world before reply".into());
     }
+    wait(connection, "first damage stage", |s| {
+        s.world
+            .as_ref()
+            .is_some_and(|w| w.tiles[2549].damage.amount == 6)
+    })?;
+    if connection.session.world.as_ref().unwrap().tiles[2549].foreground != 2
+        || !connection
+            .session
+            .world
+            .as_ref()
+            .unwrap()
+            .objects
+            .is_empty()
+    {
+        return Err("partial damage removed the block or created a drop".into());
+    }
+    for hit in 2..=3 {
+        let deadline = Instant::now() + Duration::from_secs(2);
+        loop {
+            connection.poll();
+            if connection.session.edit_tile([49, 25])? {
+                break;
+            }
+            if Instant::now() >= deadline {
+                return Err("punch cooldown did not elapse".into());
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        if hit == 2 {
+            wait(connection, "second damage stage", |s| {
+                s.world
+                    .as_ref()
+                    .is_some_and(|w| w.tiles[2549].damage.amount == 12)
+            })?;
+        }
+    }
     wait(connection, "server break and dropped object", |s| {
         s.world
             .as_ref()
@@ -110,7 +146,7 @@ pub fn run(connection: &mut Connection) -> Result<(), String> {
         },
     )?;
     println!(
-        "interaction-loop PASS break -> walk -> pickup -> select -> place; server-authoritative tile/inventory, no duplicate pickup count (reconstruction-only fixture validation)"
+        "interaction-loop PASS damage6 -> damage12 -> third-hit break -> walk -> pickup -> select -> place; server-authoritative tile/inventory, no duplicate pickup count (reconstruction-only fixture validation)"
     );
     Ok(())
 }

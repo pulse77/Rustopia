@@ -20,6 +20,31 @@ pub struct Tile {
     pub parent: u16,
     pub flags: u16,
     pub extra: Option<TileExtra>,
+    /// Runtime damage is not serialized in the network map.
+    pub damage: TileDamage,
+}
+#[derive(Debug, Clone, Copy, Default)]
+pub struct TileDamage {
+    pub amount: u8,
+    pub expires: std::time::Duration,
+}
+impl TileDamage {
+    pub fn expire(&mut self, now: std::time::Duration) -> bool {
+        if self.amount != 0 && self.expires < now {
+            *self = Self::default();
+            true
+        } else {
+            false
+        }
+    }
+    /// Windows14028ffcc and1402ae953: four crack columns from health fraction.
+    pub fn crack_frame(self, durability: u8) -> Option<u8> {
+        if self.amount == 0 || durability == 0 {
+            return None;
+        }
+        let health = 1. - self.amount.min(durability) as f32 / durability as f32;
+        Some(4 - (health * 4. + 1.) as u8)
+    }
 }
 #[derive(Debug, Clone)]
 pub enum TileExtra {
@@ -155,6 +180,7 @@ impl World {
                 parent,
                 flags,
                 extra,
+                damage: TileDamage::default(),
             });
         }
         let object_count = r.u32()? as usize;

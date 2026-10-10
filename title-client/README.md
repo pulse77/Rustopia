@@ -42,11 +42,17 @@ Horizontal, vertical, outer-edge and cave connection modes are also supported.
 See [tile connection recovery](../docs/tile-connections.md) for evidence and limits.
 
 The base punch interval and ordinary reach come from Windows static evidence.
-Wrench use, seeds, tile extras, equipment-specific rules, gem balance, damage
-cracks, punch animation/audio and exact native inventory layout remain pending.
+Ordinary blocks now show the original four-frame damage cracks from subtype8
+updates and recover after their catalog reset time. The private server uses
+catalog durability with a fixture fist increment6: Dirt3 hits, Rock10 and
+Crystal15. Pickaxe damage bonuses remain unverified and are not implemented.
+Wrench use, seeds, tile extras, equipment-specific rules, gem balance,
+punch animation/audio and exact native inventory layout remain pending.
 This is limited private-fixture interoperability, not original-runtime parity.
 See [interaction milestone](../docs/interaction-milestone.md) and
 [Windows recovery](../docs/interaction-research/README.md).
+See [progressive breaking](../docs/block-breaking-implementation.md) for the
+recovered behavior, server patch and validation.
 
 From this directory, verify the isolated server loop:
 

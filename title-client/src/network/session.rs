@@ -124,6 +124,15 @@ impl Session {
     }
     pub fn tick(&mut self, now: Duration) -> Result<(), String> {
         self.clock = now;
+        if let Some(world) = &mut self.world {
+            let mut expired = false;
+            for tile in &mut world.tiles {
+                expired |= tile.damage.expire(now);
+            }
+            if expired {
+                self.scene_revision = self.scene_revision.wrapping_add(1);
+            }
+        }
         let mut i = 0;
         while i < self.pending.len() {
             if self.pending[i].0 <= now {
@@ -231,13 +240,19 @@ impl Session {
             }
             Message::Update(update)
                 if self.state == State::WorldLoaded
-                    && matches!(update.subtype, 3 | 9 | 13 | 14) =>
+                    && matches!(update.subtype, 3 | 8 | 9 | 13 | 14) =>
             {
                 let items = self
                     .items
                     .as_ref()
                     .ok_or("interaction requires item metadata")?;
                 match update.subtype {
+                    8 => crate::interaction::tile_damage(
+                        self.world.as_mut().ok_or("tile damage requires world")?,
+                        items,
+                        update.payload,
+                        now,
+                    )?,
                     9 => {
                         let selected = self.inventory.selected;
                         let mut inventory =

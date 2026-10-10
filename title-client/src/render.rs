@@ -115,6 +115,7 @@ impl Resources {
             "game/tiles_page1.rttex",
             "game/gui_itembox.rttex",
             "game/inv_select.rttex",
+            "game/crack.rttex",
             "interface/handle_down.rttex",
             "interface/handle_up.rttex",
             "interface/handle_horizontal.rttex",

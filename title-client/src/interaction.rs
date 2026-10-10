@@ -47,6 +47,7 @@ pub fn tile_change(world: &mut World, db: &ItemDatabase, b: &[u8]) -> Result<Opt
     let tile = &mut world.tiles[i];
     // 14029f630 branches on action type zero; fist18 and blank0 both clear.
     if item.action == 0 {
+        tile.damage = Default::default();
         if tile.foreground != 0 {
             tile.foreground = 0;
             tile.extra = None;
@@ -63,6 +64,7 @@ pub fn tile_change(world: &mut World, db: &ItemDatabase, b: &[u8]) -> Result<Opt
                 item.action
             ));
         }
+        tile.damage = Default::default();
         if background(item.action) {
             tile.background = id;
         } else {
@@ -72,6 +74,45 @@ pub fn tile_change(world: &mut World, db: &ItemDatabase, b: &[u8]) -> Result<Opt
         }
         Ok(Some(id))
     }
+}
+
+/// Ordinary subtype8 increments; Windows14029a1c4 ->14028fcd8.
+pub fn tile_damage(
+    world: &mut World,
+    db: &ItemDatabase,
+    b: &[u8],
+    now: std::time::Duration,
+) -> Result<(), String> {
+    let i = index(world, [integer(b, 44)?, integer(b, 48)?])?;
+    let increment =
+        u8::try_from(integer(b, 20)?).map_err(|_| "tile damage increment outside 0..255")?;
+    let tile = &mut world.tiles[i];
+    let id = if tile.foreground != 0 {
+        tile.foreground
+    } else {
+        tile.background
+    };
+    if id == 0 {
+        return Ok(());
+    }
+    let item = db
+        .records
+        .get(id as usize)
+        .ok_or("damaged item outside catalog")?;
+    if !ordinary(item.action) || tile.extra.is_some() {
+        return Err(format!("unsupported damage behavior for item {id}"));
+    }
+    if item.break_hits == 0 {
+        return Ok(());
+    }
+    let expires = now
+        .checked_add(std::time::Duration::from_secs(item.reset_time as u64))
+        .ok_or("tile damage expiry overflow")?;
+    tile.damage.expire(now);
+    tile.damage.amount =
+        (tile.damage.amount as u16 + increment as u16).min(item.break_hits as u16) as u8;
+    tile.damage.expires = expires;
+    Ok(())
 }
 
 pub fn request(subtype: u8, value: u32, position: [f32; 2], tile: [i32; 2]) -> Vec<u8> {

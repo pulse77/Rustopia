@@ -754,7 +754,8 @@ mod tests {
                 background: 0,
                 parent: 0,
                 flags: 0,
-                extra: None
+                extra: None,
+                damage: Default::default()
             };
             6000
         ];

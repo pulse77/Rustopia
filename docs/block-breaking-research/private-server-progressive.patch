@@ -1,0 +1,216 @@
+--- a/GrowtopiaServer/server/items.hpp
++++ b/GrowtopiaServer/server/items.hpp
+@@ -8,6 +8,8 @@
+     uint16_t version=0, source_version=0;
+     uint32_t count=0, checksum=0;
+     std::vector<uint8_t> actions;
++    std::vector<uint8_t> durability;
++    std::vector<uint32_t> reset_seconds;
+     std::vector<std::string> names;
+     std::vector<std::string> omitted_textures;
+     bool converted=false;
+@@ -16,9 +18,14 @@
+         auto db=itemdb::decode_legacy_network(bytes);
+         version=db.version; count=uint32_t(db.records.size());
+         actions.clear(); actions.reserve(count);
++        durability.clear(); durability.reserve(count);
++        reset_seconds.clear(); reset_seconds.reserve(count);
+         names.clear(); names.reserve(count);
+         for(const auto& item:db.records) {
+             actions.push_back(item.action);
++            // Common primary prefix retained unchanged by modern adaptation.
++            durability.push_back(item.primary.at(14));
++            reset_seconds.push_back(at32(item.primary.data()+15));
+             names.push_back(item.name);
+         }
+         checksum=hash(bytes);
+--- a/GrowtopiaServer/server/main.cpp
++++ b/GrowtopiaServer/server/main.cpp
+@@ -259,6 +259,7 @@
+     bool map=false, inventory=false, spawn=false, response=false, rejected_join=false;
+     bool partial_ready=false, exit_sent=false;
+     bool broke=false, drop_created=false, collected=false, placed=false, gameplay_done=false;
++    unsigned received_damage=0;
+     int command_stage=0;
+     auto partial_deadline=std::chrono::steady_clock::time_point::max();
+     auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(15);
+@@ -379,6 +380,14 @@
+                             if(options.join_stage=="inventory") { partial_ready=true; partial_deadline=std::chrono::steady_clock::now()+std::chrono::milliseconds(500); }
+                             break;
+                         }
++                        case 8:
++                            check(spawn && !broke && wire::at32(event.packet->data+48)==49
++                                && wire::at32(event.packet->data+52)==25,"damage tile coordinates");
++                            check(wire::at32(event.packet->data+24)==gameplay::World::fist_damage,"damage increment");
++                            received_damage+=gameplay::World::fist_damage;
++                            if(received_damage<items.durability.at(2))
++                                send_bytes(peer,gameplay::tile_change(3,49,25,18,999));
++                            break;
+                         case 3:
+                             check(spawn && wire::at32(event.packet->data+48)==49 && wire::at32(event.packet->data+52)==25,"gameplay tile coordinates");
+                             if(!broke) {
+@@ -520,6 +529,8 @@
+         if(!options.items_path.empty()) {
+             items.load(options.items_path,options.assets_path);
+             test_game.item_actions=items.actions;
++            test_game.item_durability=items.durability;
++            test_game.item_reset_seconds=items.reset_seconds;
+             // Windows 2.42 default avatar fetches ID 832.
+             if(options.join_stage=="all" && items.count<=832)
+                 throw std::runtime_error("Avatar entry requires item ID 832 (at least 833 records); use --join-stage inventory for diagnostics");
+--- a/GrowtopiaServer/server/gameplay.hpp
++++ b/GrowtopiaServer/server/gameplay.hpp
+@@ -2,10 +2,13 @@
+ #include <cctype>
+ #include <map>
+ #include <sstream>
++#include <chrono>
++#include <algorithm>
+ #include "protocol.hpp"
+
+ // Android 2.37 readers provide the initial wire evidence; gameplay policy is
+-// deliberately small and deterministic, not historical drop/hardness rules.
++// deliberately small and deterministic. Damage packet/reset semantics recovered
++// from Windows2.994; fist strength6 is private-fixture policy, not server parity.
+ namespace gameplay {
+ struct Drop { uint32_t uid; float x,y; uint16_t item=2; uint8_t amount=1; };
+ struct Inventory {
+@@ -52,6 +55,15 @@
+ struct World {
+     std::vector<uint16_t> foreground, background;
+     std::vector<uint8_t> item_actions;
++    std::vector<uint8_t> item_durability;
++    std::vector<uint32_t> item_reset_seconds;
++    struct Damage { uint8_t amount=0; uint64_t expires=0; };
++    std::map<size_t,Damage> damage;
++    static uint64_t clock_ms() {
++        return uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(
++            std::chrono::steady_clock::now().time_since_epoch()).count());
++    }
++    static constexpr uint8_t fist_damage=6; // Fits wiki counts; official formula unresolved.
+     std::map<uint32_t,Drop> drops;
+     uint32_t last_uid=0;
+     World() : foreground(6000), background(6000), item_actions(34,255) {
+@@ -76,7 +88,7 @@
+         for(int i=0;i<4;++i) w.u16(0);
+         w.u32(0); return w.data;
+     }
+-    Result edit(int x,int y,uint32_t item,Inventory& inventory,uint32_t actor) {
++    Result edit(int x,int y,uint32_t item,Inventory& inventory,uint32_t actor,uint64_t now=clock_ms()) {
+         Result r;
+         if(x<0 || x>=100 || y<0 || y>=60) { r.event="REJECT edit coordinates"; return r; }
+         auto& fg=foreground[y*100+x];
+@@ -84,7 +96,24 @@
+         if(item==18) {
+             auto& layer=fg?fg:background[y*100+x];
+             if(!layer || layer==6 || layer==8) { r.event="REJECT punch: empty or protected tile"; return r; }
++            if(layer>=item_durability.size() || layer>=item_reset_seconds.size()) {
++                r.event="REJECT punch: missing durability metadata"; return r;
++            }
++            const auto limit=item_durability[layer];
++            if(!limit) { r.event="REJECT punch: zero durability"; return r; }
+             if(drops.size()>=6000 || last_uid>=uint32_t(INT32_MAX)) { r.event="REJECT drop limit"; return r; }
++            auto& state=damage[size_t(y*100+x)];
++            if(state.expires<now) state={};
++            state.amount=uint8_t(std::min(unsigned(limit),unsigned(state.amount)+fist_damage));
++            state.expires=now+uint64_t(item_reset_seconds[layer])*1000;
++            // Subtype8 carries an increment, including the last hit, before removal.
++            r.packets.push_back(tile_change(8,x,y,fist_damage,int32_t(actor)));
++            if(state.amount<limit) {
++                r.event="DAMAGE item="+std::to_string(layer)+" tile="+std::to_string(x)+","+std::to_string(y)
++                    +" damage="+std::to_string(state.amount)+"/"+std::to_string(limit);
++                return r;
++            }
++            damage.erase(size_t(y*100+x));
+             const uint16_t broken=layer; layer=0;
+             r.packets.push_back(tile_change(3,x,y,18));
+             Drop d{++last_uid,float(x*32+8),float(y*32+8),broken,1}; drops.emplace(d.uid,d);
+@@ -110,6 +139,7 @@
+                 r.event="REJECT place: occupied layer or missing inventory"; return r;
+             }
+             layer=uint16_t(item);
++            damage.erase(size_t(y*100+x));
+             // Actor's client consumes one item when handling subtype 3 placement.
+             r.packets.push_back(tile_change(3,x,y,item,int32_t(actor)));
+             r.inventory_changed=true;
+--- a/GrowtopiaServer/server/self_test.hpp
++++ b/GrowtopiaServer/server/self_test.hpp
+@@ -55,6 +55,8 @@
+         check(r.u32()==0,"world trailer u32"); r.end();
+         check(world.size()==48052,"world exact size: no modern padding");
+         gameplay::World game; gameplay::Inventory bag;
++        // Synthetic one-hit catalog for existing drop/inventory checks.
++        game.item_durability.assign(834,6); game.item_reset_seconds.assign(834,8);
+         check(game.serialize()==world,"initial mutable map matches verified fixture");
+         check(game.edit(-1,25,18,bag,7).packets.empty(),"negative coordinate rejected");
+         check(game.edit(100,25,18,bag,7).packets.empty(),"out of bounds coordinate rejected");
+@@ -62,9 +64,10 @@
+         check(game.edit(50,24,18,bag,7).packets.empty(),"door protected");
+         check(game.edit(49,24,2,bag,7).packets.empty(),"placement without inventory rejected");
+         auto broken=game.edit(49,25,18,bag,7);
+-        check(broken.packets.size()==2 && game.foreground[2549]==0 && game.drops.count(1),"break creates exactly one drop");
+-        check(wire::at32(broken.packets[0].data()+24)==18 && wire::at32(broken.packets[0].data()+48)==49,"break packet fields");
+-        auto drop=broken.packets[1];
++        check(broken.packets.size()==3 && game.foreground[2549]==0 && game.drops.count(1),"break creates exactly one drop");
++        check(broken.packets[0][4]==8 && wire::at32(broken.packets[0].data()+24)==6,"final damage precedes removal");
++        check(wire::at32(broken.packets[1].data()+24)==18 && wire::at32(broken.packets[1].data()+48)==49,"break packet fields");
++        auto drop=broken.packets[2];
+         check(drop[4]==14 && wire::at32(drop.data()+8)==UINT32_MAX && wire::at32(drop.data()+24)==2
+             && wire::at32(drop.data()+20)==0x3f800000,"drop create golden fields");
+         auto snapshot=game.serialize();
+@@ -81,6 +84,7 @@
+         check(game.collect(2,bag,7).packets.empty() && game.drops.count(2),"full stack leaves drop intact");
+         bag.dirt=0; check(!game.collect(2,bag,7).packets.empty(),"pickup has no reach dependency");
+         gameplay::World blocks; gameplay::Inventory blocks_bag;
++        blocks.item_durability.assign(834,6); blocks.item_reset_seconds.assign(834,8);
+         blocks.item_actions.resize(834,255);
+         blocks.item_actions[100]=17; blocks.item_actions[52]=18;
+         blocks.item_actions[34]=20; blocks.item_actions[3]=19; blocks.item_actions[20]=10;
+@@ -91,8 +95,8 @@
+                 && wire::at32(placed_block.packets[0].data()+24)==id,"generic block placement consumes correct item");
+             check(blocks.edit(49,24,id,blocks_bag,7).packets.empty() && blocks_bag.quantity(id)==1,"occupied block placement is atomic");
+             auto broken_block=blocks.edit(49,24,18,blocks_bag,7);
+-            check(broken_block.packets.size()==2 && blocks.foreground[2449]==0
+-                && blocks.drops.at(blocks.last_uid).item==id && wire::at32(broken_block.packets[1].data()+24)==id,"breaking drops actual block item");
++            check(broken_block.packets.size()==3 && blocks.foreground[2449]==0
++                && blocks.drops.at(blocks.last_uid).item==id && wire::at32(broken_block.packets[2].data()+24)==id,"breaking drops actual block item");
+             check(blocks.edit(49,24,18,blocks_bag,7).packets.empty(),"repeat break on empty layers rejected");
+             check(blocks.collect(blocks.last_uid,blocks_bag,7).inventory_changed && blocks_bag.quantity(id)==2,"block pickup restores correct inventory");
+         }
+@@ -102,7 +106,35 @@
+         blocks.edit(49,24,18,blocks_bag,7);
+         check(blocks.background[2449]==52 && blocks.drops.at(blocks.last_uid).item==10,"punch prioritizes foreground");
+         auto background_break=blocks.edit(49,24,18,blocks_bag,7);
+-        check(background_break.packets.size()==2 && !blocks.background[2449] && blocks.drops.at(blocks.last_uid).item==52,"punch breaks exposed background");
++        check(background_break.packets.size()==3 && !blocks.background[2449] && blocks.drops.at(blocks.last_uid).item==52,"punch breaks exposed background");
++        gameplay::World progressive; gameplay::Inventory punch_bag;
++        progressive.item_durability.assign(263,0); progressive.item_reset_seconds.assign(263,0);
++        progressive.item_durability[2]=18; progressive.item_reset_seconds[2]=8;
++        progressive.item_durability[10]=60; progressive.item_reset_seconds[10]=5;
++        progressive.item_durability[262]=90; progressive.item_reset_seconds[262]=4;
++        progressive.item_durability[14]=6; progressive.item_reset_seconds[14]=8;
++        for(auto spec: {std::pair<uint16_t,unsigned>{2,3},{10,10},{262,15}}) {
++            progressive.foreground[2449]=spec.first;
++            for(unsigned hit=1;hit<=spec.second;++hit) {
++                auto reply=progressive.edit(49,24,18,punch_bag,7,hit*200);
++                check(reply.packets[0][4]==8 && wire::at32(reply.packets[0].data()+24)==6,"damage is an increment");
++                check(reply.packets.size()==(hit==spec.second?3:1),"drop/removal only at durability threshold");
++                check(progressive.foreground[2449]==(hit==spec.second?0:spec.first),"solid remains during partial damage");
++            }
++            check(progressive.drops.at(progressive.last_uid).item==spec.first && !progressive.damage.count(2449),"final hit drops matching item and clears damage");
++        }
++        progressive.foreground[2449]=2;
++        progressive.edit(49,24,18,punch_bag,7,10000);
++        progressive.edit(49,24,18,punch_bag,7,10200);
++        progressive.edit(49,24,18,punch_bag,7,18201);
++        check(progressive.damage.at(2449).amount==6 && progressive.foreground[2449]==2,"inactivity starts a new damage sequence");
++        progressive.edit(49,24,18,punch_bag,7,26201);
++        check(progressive.damage.at(2449).amount==12,"expiry equality preserves damage and refreshes deadline");
++        progressive.edit(49,24,18,punch_bag,7,26401);
++        check(!progressive.foreground[2449] && !progressive.damage.count(2449),"final hit after deadline refresh removes foreground");
++        progressive.background[2449]=14;
++        progressive.edit(49,24,18,punch_bag,7,26601);
++        check(!progressive.background[2449],"background starts undamaged after foreground removal");
+         auto changed_map=blocks.serialize(); wire::Reader map_reader(changed_map); map_reader.skip(24+2449*8);
+         check(map_reader.u16()==0 && map_reader.u16()==0,"world snapshot preserves edited background");
+         for(uint16_t id:{uint16_t(34),uint16_t(3),uint16_t(20),uint16_t(6),uint16_t(8)}) {
