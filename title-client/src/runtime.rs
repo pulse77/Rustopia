@@ -1190,6 +1190,13 @@ fn input(
             } else if client.hud.chat_open {
                 if event.key_code == KeyCode::Backspace {
                     client.hud.chat_text.pop();
+                } else if event.logical_key == Key::Space {
+                    // Bevy reports the physical space bar as `Key::Space`
+                    // instead of a `Key::Character(" ")` on some Windows
+                    // keyboard layouts.
+                    if client.hud.chat_text.len() < 256 {
+                        client.hud.chat_text.push(' ');
+                    }
                 } else if let Key::Character(text) = &event.logical_key {
                     if !keys.pressed(KeyCode::ControlLeft) && !keys.pressed(KeyCode::ControlRight) {
                         for ch in text.chars() {
