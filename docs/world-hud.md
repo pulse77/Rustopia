@@ -12,7 +12,8 @@ Opening the hamburger menu folds the panels and dims the world under Exit
 World, Respawn, Options, Get GrowID (pink text), Back, and Current World.
 
 The menu and panel hit regions block world edits. Escape opens/closes the world
-menu; the inventory/console handles toggle their panels. The camera and cursor
+menu; the inventory/console handles toggle on a short click and drag to resize
+the visible panels. The camera and cursor
 inverse use the same current panel positions. Options opens the existing
 settings screen while preserving the connection, and Back returns to the world.
 Modal messages are rendered after the world pass and do not disconnect a loaded
@@ -70,8 +71,12 @@ choices. The HUD panel sampler avoids stretching the original artwork's
 bottom/right border into the center. The world background, tile autotiling,
 avatar render and physics retain their independently documented limitations.
 
-Server-driven inventory/store/GrowID dialogs, chat/social windows, native drag
-resizing/transition animations, console scrolling, complete equipment slot
+Handle dragging is implemented with Windows static provenance and bounded
+layout choices; see [panel gesture recovery](world-hud-research/panel-drag.md).
+Native click transition animations and quickbar-only click targets remain pending.
+
+Server-driven inventory/store/GrowID dialogs, chat/social windows,
+console scrolling, complete equipment slot
 color rules, and an authoritative gem balance remain pending. The gem counter
 still displays zero. Unsupported chat/social controls show a dismissible
 message; item/menu requests wait for server behavior rather than inventing

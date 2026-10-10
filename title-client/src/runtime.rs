@@ -341,6 +341,7 @@ impl Client {
         self.selected = false;
         self.hover = None;
         self.dragging = None;
+        self.hud.panel_drag = None;
         self.dirty = true;
     }
     fn action(&mut self, action: Action, time: f32) -> bool {
@@ -390,8 +391,7 @@ impl Client {
                 self.focused = None;
             }
             Action::WorldMenuBack => self.hud.menu_open = false,
-            Action::ToggleInventory => self.hud.inventory_open = !self.hud.inventory_open,
-            Action::ToggleConsole => self.hud.console_open = !self.hud.console_open,
+            Action::ToggleInventory | Action::ToggleConsole => self.hud.toggle_panel(action),
             Action::WorldOptions => {
                 self.world_options = true;
                 self.page = Page::Options;
@@ -1038,7 +1038,20 @@ fn input(
     if mouse.just_pressed(MouseButton::Left) {
         client.dragging = hover.filter(|action| matches!(action, Action::Slider(_)));
         if let Some(action) = hover {
-            if client.action(action, now) {
+            if client.page == Page::World
+                && client.message.is_none()
+                && !client.hud.menu_open
+                && window.focused
+                && matches!(action, Action::ToggleInventory | Action::ToggleConsole)
+            {
+                if let Some(p) = point {
+                    client.hud.begin_panel_drag(
+                        action,
+                        [p.x * 1536. / window.width(), p.y * 1152. / window.height()],
+                        now,
+                    );
+                }
+            } else if client.action(action, now) {
                 exit.write(AppExit::Success);
             }
             if !client.no_audio {
@@ -1055,18 +1068,32 @@ fn input(
             client.dirty = true;
         }
     }
+    if !window.focused
+        || client.page != Page::World
+        || client.message.is_some()
+        || client.hud.menu_open
+    {
+        client.hud.panel_drag = None;
+    } else if client.hud.panel_drag.is_some() {
+        if let Some(p) = point {
+            client
+                .hud
+                .move_panel_drag([p.x * 1536. / window.width(), p.y * 1152. / window.height()]);
+        }
+        if mouse.just_released(MouseButton::Left) {
+            client.hud.end_panel_drag(now);
+        } else if !mouse.pressed(MouseButton::Left) {
+            client.hud.panel_drag = None;
+        }
+        client.dirty = true;
+    }
     if client.page == Page::World
         && client.message.is_none()
         && !client.hud.menu_open
         && window.focused
     {
-        if mouse.pressed(MouseButton::Left) && hover.is_none() {
-            let hud = crate::world_hud::Hud {
-                inventory_open: client.hud.inventory_open,
-                console_open: client.hud.console_open,
-                menu_open: client.hud.menu_open,
-                ..Default::default()
-            };
+        if mouse.pressed(MouseButton::Left) && hover.is_none() && client.hud.panel_drag.is_none() {
+            let hud = client.hud.clone();
             if let (Some(p), Some(connection)) = (point, &mut client.connection) {
                 if let (Some(world), Some(items)) =
                     (&connection.session.world, &connection.session.items)

@@ -23,7 +23,8 @@ special poses remain incomplete. Evidence and coverage are in
 
 The world HUD uses the original framed inventory grid, four-slot quickbar,
 yellow selection corners, action column and right-hand hamburger icon. Click
-the inventory/console handles to fold them. Click the hamburger icon or press
+the inventory/console handles briefly to fold them, or hold and drag vertically
+to show more or less of each panel. Click the hamburger icon or press
 Escape for Exit World, Respawn, Options, Get GrowID and Back. Options returns to
 the world without disconnecting. Server-driven dialogs and chat/social features
 remain pending; see [HUD coverage](../docs/world-hud.md).

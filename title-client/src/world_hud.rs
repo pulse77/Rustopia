@@ -7,12 +7,25 @@ use crate::{
 };
 use std::collections::HashMap;
 
+#[derive(Clone)]
 pub struct Hud {
     pub inventory_open: bool,
     pub console_open: bool,
     pub menu_open: bool,
     pub inventory_page: usize,
     pub quick: [Option<u16>; 4],
+    // Positions in the existing 1536x1152 layout coordinate system.
+    pub inventory_y: f32,
+    pub console_y: f32,
+    pub panel_drag: Option<PanelDrag>,
+}
+#[derive(Clone, Copy)]
+pub struct PanelDrag {
+    action: Action,
+    start: [f32; 2],
+    last_y: f32,
+    started: f32,
+    moved: bool,
 }
 impl Default for Hud {
     fn default() -> Self {
@@ -22,10 +35,108 @@ impl Default for Hud {
             menu_open: false,
             inventory_page: 0,
             quick: [Some(18), None, None, None],
+            inventory_y: 452.,
+            console_y: 226.,
+            panel_drag: None,
         }
     }
 }
 impl Hud {
+    pub fn toggle_panel(&mut self, action: Action) {
+        match action {
+            Action::ToggleInventory => {
+                self.inventory_open = !self.inventory_open;
+                if self.inventory_open {
+                    if self.inventory_y > 1082. {
+                        self.inventory_y = 452.;
+                    }
+                    self.console_y = self.console_bottom().min((self.inventory_y - 76.).max(0.));
+                }
+            }
+            Action::ToggleConsole => {
+                self.console_open = !self.console_open;
+                if self.console_open {
+                    if self.console_y == 0. {
+                        self.console_y = 226.;
+                    }
+                    if self.inventory_open {
+                        self.inventory_y = self.inventory_y.max(self.console_y + 76.);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    pub fn inventory_top(&self) -> f32 {
+        if self.inventory_open && !self.menu_open {
+            self.inventory_y
+        } else {
+            1120.
+        }
+    }
+    pub fn console_bottom(&self) -> f32 {
+        if self.console_open && !self.menu_open {
+            self.console_y
+        } else {
+            0.
+        }
+    }
+    pub fn begin_panel_drag(&mut self, action: Action, point: [f32; 2], now: f32) {
+        self.panel_drag = Some(PanelDrag {
+            action,
+            start: point,
+            last_y: point[1],
+            started: now,
+            moved: false,
+        });
+    }
+    pub fn move_panel_drag(&mut self, point: [f32; 2]) {
+        let Some(mut drag) = self.panel_drag else {
+            return;
+        };
+        // Four layout pixels suppress accidental resizing and a toggle after drag.
+        drag.moved |= (point[0] - drag.start[0]).hypot(point[1] - drag.start[1]) > 4.;
+        if drag.moved {
+            let delta = point[1] - drag.last_y;
+            match drag.action {
+                Action::ToggleInventory => {
+                    self.inventory_y = (self.inventory_top() + delta).clamp(452., 1120.);
+                    self.inventory_open = true;
+                    let limit = (self.inventory_y - 76.).max(0.);
+                    self.console_y = self.console_bottom().min(limit);
+                }
+                Action::ToggleConsole => {
+                    self.console_y = (self.console_bottom() + delta).clamp(0., 1152. * 0.6);
+                    self.console_open = true;
+                    if self.inventory_open {
+                        self.inventory_y = self.inventory_y.max(self.console_y + 76.).min(1120.);
+                    }
+                }
+                _ => {}
+            }
+        }
+        // Capture continues outside the handle; clamps do not accumulate overshoot.
+        drag.last_y = point[1];
+        self.panel_drag = Some(drag);
+    }
+    pub fn end_panel_drag(&mut self, now: f32) {
+        let Some(drag) = self.panel_drag.take() else {
+            return;
+        };
+        if !drag.moved && now - drag.started < 0.150 {
+            self.toggle_panel(drag.action);
+        } else if drag.moved && drag.action == Action::ToggleInventory {
+            if self.inventory_y < 490. {
+                self.inventory_y = 452.;
+            }
+            if self.inventory_y > 1082. {
+                self.inventory_y = 1120.;
+                self.inventory_open = false;
+            }
+        } else if drag.moved && drag.action == Action::ToggleConsole && self.console_y == 0. {
+            self.console_open = false;
+        }
+    }
     pub fn selected(&mut self, id: u16) {
         if self.quick.contains(&Some(id)) {
             return;
@@ -45,12 +156,12 @@ pub fn rect(v: [f32; 2], r: [f32; 4]) -> Rect {
 pub fn edges(v: [f32; 2], hud: &Hud) -> [f32; 2] {
     [
         if hud.inventory_open && !hud.menu_open {
-            v[1] * 638. / 1152.
+            v[1] * (hud.inventory_y + 186.).min(1152.) / 1152.
         } else {
             v[1]
         },
         if hud.console_open && !hud.menu_open {
-            v[1] * 226. / 1152.
+            v[1] * hud.console_y / 1152.
         } else {
             v[1] * 40. / 1152.
         },
@@ -68,12 +179,23 @@ pub fn blocks_point(v: [f32; 2], hud: &Hud, p: [f32; 2]) -> bool {
     }
     let mut boxes = vec![[1410., 12., 126., 450.]];
     if hud.console_open {
-        boxes.extend([[0., 4., 1400., 224.], [700., 226., 140., 40.]]);
+        boxes.extend([
+            [0., 0., 1400., hud.console_y],
+            [700., hud.console_y, 140., 40.],
+        ]);
     } else {
         boxes.push([700., 0., 140., 40.]);
     }
     if hud.inventory_open {
-        boxes.extend([[512., 452., 506., 180.], [46., 638., 1454., 514.]]);
+        boxes.extend([
+            [512., hud.inventory_y, 506., 180.],
+            [
+                46.,
+                hud.inventory_y + 186.,
+                1454.,
+                (1152. - hud.inventory_y - 186.).max(0.),
+            ],
+        ]);
     } else {
         boxes.push([680., 1120., 176., 32.]);
     }
@@ -249,13 +371,13 @@ pub fn draw(
     let sx = v[0] / 1536.;
     let sy = v[1] / 1152.;
     if hud.console_open && !hud.menu_open {
-        let r = rect(v, [0., 4., 1400., 224.]);
+        let r = rect(v, [0., 4., 1400., (hud.console_y - 2.).max(0.)]);
         panel(c, res, r, [24, 105, 134, 60], sx);
-        c.clip = Some(rect(v, [14., 15., 1360., 205.]));
+        c.clip = Some(rect(v, [14., 15., 1360., (hud.console_y - 21.).max(0.)]));
         for (i, line) in console
             .iter()
             .rev()
-            .take(5)
+            .take(((hud.console_y - 21.).max(0.) / 38.) as usize)
             .collect::<Vec<_>>()
             .into_iter()
             .rev()
@@ -276,9 +398,13 @@ pub fn draw(
             c,
             res,
             "interface/handle_horizontal.rttex",
-            rect(v, [700., 226., 140., 40.]),
+            rect(v, [700., hud.console_y, 140., 40.]),
         );
-        hit(c, rect(v, [700., 226., 140., 40.]), Action::ToggleConsole);
+        hit(
+            c,
+            rect(v, [700., hud.console_y, 140., 40.]),
+            Action::ToggleConsole,
+        );
     } else {
         image(
             c,
@@ -324,17 +450,30 @@ pub fn draw(
         false,
     );
     if hud.inventory_open && !hud.menu_open {
+        let inv_rect = |mut r: [f32; 4]| {
+            if r[1] != 1120. {
+                r[1] += hud.inventory_y - 452.;
+                if r[0] == 46. && r[2] == 1250. {
+                    r[3] = (1152. - r[1]).max(0.);
+                }
+            }
+            rect(v, r)
+        };
         image(
             c,
             res,
             "interface/handle_down.rttex",
-            rect(v, [680., 452., 176., 38.]),
+            inv_rect([680., 452., 176., 38.]),
         );
-        hit(c, rect(v, [680., 452., 176., 38.]), Action::ToggleInventory);
+        hit(
+            c,
+            inv_rect([680., 452., 176., 38.]),
+            Action::ToggleInventory,
+        );
         panel(
             c,
             res,
-            rect(v, [512., 487., 506., 146.]),
+            inv_rect([512., 487., 506., 146.]),
             [26, 65, 75, 220],
             sx,
         );
@@ -346,11 +485,11 @@ pub fn draw(
                 inventory,
                 textures,
                 *id,
-                rect(v, [526. + 120. * i as f32, 503., 120., 120.]),
+                inv_rect([526. + 120. * i as f32, 503., 120., 120.]),
                 true,
             );
         }
-        let r = rect(v, [46., 638., 1250., 514.]);
+        let r = inv_rect([46., 638., 1250., 514.]);
         panel(c, res, r, [36, 99, 116, 192], sx);
         // Screenshot's subtle diagonal panel shading; layout is independent of map art.
         c.clip = Some(Rect {
@@ -396,22 +535,19 @@ pub fn draw(
                 inventory,
                 textures,
                 id,
-                rect(
-                    v,
-                    [
-                        60. + 120. * (i % 10) as f32,
-                        662. + 120. * (i / 10) as f32,
-                        120.,
-                        120.,
-                    ],
-                ),
+                inv_rect([
+                    60. + 120. * (i % 10) as f32,
+                    662. + 120. * (i / 10) as f32,
+                    120.,
+                    120.,
+                ]),
                 false,
             );
         }
         panel(
             c,
             res,
-            rect(v, [1300., 638., 202., 364.]),
+            inv_rect([1300., 638., 202., 364.]),
             [36, 99, 116, 192],
             sx,
         );
@@ -424,7 +560,7 @@ pub fn draw(
         .into_iter()
         .enumerate()
         {
-            let r = rect(v, [1310., 662. + 85. * i as f32, 180., 56.]);
+            let r = inv_rect([1310., 662. + 85. * i as f32, 180., 56.]);
             c.nine_slice(
                 res.tex("game/gui_box_upwhite.rttex"),
                 r,
@@ -446,12 +582,12 @@ pub fn draw(
             hit(c, r, a);
         }
         if page > 0 {
-            let r = rect(v, [60., 1120., 90., 28.]);
+            let r = inv_rect([60., 1120., 90., 28.]);
             centered(c, res, "Prev", r, 24. * sy, WHITE, false);
             hit(c, r, Action::InventoryPage(-1));
         }
         if page + 1 < pages {
-            let r = rect(v, [1150., 1120., 120., 28.]);
+            let r = inv_rect([1150., 1120., 120., 28.]);
             centered(c, res, "Next", r, 24. * sy, WHITE, false);
             hit(c, r, Action::InventoryPage(1));
         }
@@ -547,6 +683,60 @@ pub fn draw(
 mod tests {
     use super::*;
     #[test]
+    fn panel_click_drag_release_and_overlap() {
+        let mut h = Hud::default();
+        h.begin_panel_drag(Action::ToggleInventory, [768., 470.], 0.);
+        assert!(h.inventory_open); // Press captures, release toggles.
+        h.end_panel_drag(0.1);
+        assert!(!h.inventory_open);
+        h.begin_panel_drag(Action::ToggleInventory, [768., 1130.], 1.);
+        h.move_panel_drag([768., 810.]);
+        h.end_panel_drag(1.1);
+        assert!(h.inventory_open); // Fast drag must not toggle on release.
+        assert_eq!(h.inventory_y, 800.);
+        assert_eq!(edges([1536., 1152.], &h), [986., 226.]);
+        assert!(!blocks_point([1536., 1152.], &h, [100., 900.]));
+        assert!(blocks_point([1536., 1152.], &h, [100., 1000.]));
+
+        h.begin_panel_drag(Action::ToggleConsole, [770., 240.], 2.);
+        h.move_panel_drag([100., 1240.]); // Pointer can leave the original handle.
+        assert_eq!(h.console_y, 1152. * 0.6);
+        h.move_panel_drag([100., 1230.]); // Reversal at clamp responds immediately.
+        assert_eq!(h.console_y, 1152. * 0.6 - 10.);
+        h.end_panel_drag(2.5);
+        assert!(h.console_open);
+        h.begin_panel_drag(Action::ToggleInventory, [768., 810.], 3.);
+        h.move_panel_drag([768., -500.]);
+        h.end_panel_drag(3.5);
+        assert_eq!(h.inventory_y, 452.);
+        assert_eq!(h.console_y, 376.);
+        assert!(h.inventory_open);
+
+        h.begin_panel_drag(Action::ToggleInventory, [768., 470.], 4.);
+        h.move_panel_drag([768., 2000.]);
+        h.end_panel_drag(4.5);
+        assert!(!h.inventory_open);
+        h.toggle_panel(Action::ToggleInventory);
+        assert_eq!(h.inventory_y, 452.);
+        assert!(h.inventory_open);
+        h.begin_panel_drag(Action::ToggleConsole, [770., 390.], 5.);
+        h.move_panel_drag([770., -1000.]);
+        h.end_panel_drag(5.5);
+        assert!(!h.console_open);
+        h.toggle_panel(Action::ToggleConsole);
+        assert_eq!(h.console_y, 226.);
+    }
+    #[test]
+    fn long_stationary_press_does_not_toggle_panels() {
+        let mut h = Hud::default();
+        for action in [Action::ToggleInventory, Action::ToggleConsole] {
+            h.begin_panel_drag(action, [768., 470.], 0.);
+            h.move_panel_drag([770., 471.]);
+            h.end_panel_drag(0.2);
+        }
+        assert!(h.inventory_open && h.console_open);
+    }
+    #[test]
     fn available_original_hud_art_and_modal_hit_capture() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../Growtopia v2-994");
         if !root.join("items.dat").is_file() {
@@ -612,6 +802,52 @@ mod tests {
         assert!(c.hits.iter().any(|h| h.action == Action::WorldMenu));
         assert!(c.hits.iter().any(|h| h.action == Action::SelectItem(32)));
         c.write_png(&output.join("inventory.png")).unwrap();
+        hud.inventory_y = 800.;
+        hud.console_y = 300.;
+        c.hits.clear();
+        renderer.draw_with_hud(
+            &mut c, &res, &world, &db, &players, &inventory, &hud, &console,
+        );
+        assert!(
+            c.hits
+                .iter()
+                .any(|h| h.action == Action::ToggleInventory && h.rect.y == 800.)
+        );
+        assert!(
+            c.hits
+                .iter()
+                .any(|h| h.action == Action::ToggleConsole && h.rect.y == 300.)
+        );
+        assert!(
+            c.hits
+                .iter()
+                .any(|h| h.action == Action::SelectItem(32) && h.rect.y == 1010.)
+        );
+        let screen = [400., 700.];
+        let camera = crate::world_view::WorldRenderer::camera_with_hud(
+            &world,
+            &db,
+            &players,
+            [1536., 1152.],
+            &hud,
+        );
+        let expected = [
+            ((camera.origin[0] + screen[0] / camera.zoom) / 32.).floor() as i32,
+            ((camera.origin[1] + screen[1] / camera.zoom) / 32.).floor() as i32,
+        ];
+        assert_eq!(
+            crate::world_view::WorldRenderer::target_with_hud(
+                &world,
+                &db,
+                &players,
+                [1536., 1152.],
+                screen,
+                &hud
+            ),
+            Some(expected)
+        );
+        c.write_png(&output.join("dragged-panels.png")).unwrap();
+        hud = Hud::default();
         hud.menu_open = true;
         c.hits.clear();
         renderer.draw_with_hud(
