@@ -8,6 +8,12 @@ Other-player follow-up: [remote players](remote-players.md) adds name/visibility
 correction and reused-ID lifetime protections, and multiplayer packet/render fixtures.
 It also records the supplied server's missing multiplayer broadcasts.
 
+Wall-collision follow-up: [collision cleanup](collision-cleanup.md) reproduces
+and fixes slow-frame wall stalling, distinguishes predictive contact from
+directional sweep rules, and retains exact Windows rounding/bounds evidence.
+Local simulation now subdivides rendering frames into updates no longer than
+1/60 second; this is a reconstruction timing policy, not recovered native cadence.
+
 ## Scope and provenance
 
 The existing Rust/Bevy client now owns local and remote player state rather than using only a spawn coordinate. `title-client/src/avatar.rs` supplies checked spawn geometry/identity, movement state, ordinary local controller, pixel collision sweep, sender and camera transforms. Session dispatch connects this to the existing world reader and private ENet connection. Rendering continues through the existing CPU canvas presented by Bevy, using the original `player_head.rttex` and `player_face.rttex` assets; no generated artwork or proprietary assets are included in source.
@@ -38,7 +44,7 @@ Global spawn/remove callbacks and per-netID position, freeze and clothing callba
 
 ## Explicit approximations and limits
 
-- Timing uses Bevy's variable frame delta, capped at0.1 seconds as a reconstruction resource policy. It does not reproduce an established native fixed tick or encoded-scalar rounding/cancellation. The sender uses a200ms deadline and forces jump/correction sends; native cadence/immediate branches remain unmeasured. Current transport sends these packets reliably on channel0 through the existing fixture connection.
+- Timing uses Bevy's variable frame delta, capped at0.1 seconds and subdivided into local updates no longer than1/60 second as reconstruction policies. It does not reproduce an established native fixed tick or encoded-scalar rounding/cancellation. The sender uses a200ms deadline and forces jump/correction sends; native cadence/immediate branches remain unmeasured. Current transport sends these packets reliably on channel0 through the existing fixture connection.
 - The ordinary support/contact/sweep rules are implemented. Water, hurt/reflection, slipperiness, external motion, gravity jammer/weather, conveyors, wall grip, extra jumps, privilege movement, equipment modifiers and the complete permission predicate remain pending. Unsupported collision classifications fail explicitly rather than becoming guessed solids or allowing traversal silently.
 - Walking/airborne state and speed-dependent animation phase are present. Base atlas cells are composed from inspected original artwork; exact native cell selection, limb rotation, occlusion, skin/equipment layers and special poses remain approximate or absent. Clothing updates retain state without claiming visual/equipment parity.
 - Remote interpolation is connected to incoming packets. Full remote action replay, age handling and camera-visible versus offscreen collision policy are pending; the initial renderer directly displays the interpolated position. Local physics is not run on remote actors.

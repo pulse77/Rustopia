@@ -1722,28 +1722,43 @@ fn smoke(
             client.smoke_tile = Some(tile);
         }
         15 if client.endpoint.is_some() => {
+            let tile = client.smoke_tile.unwrap();
             let connection = client
                 .connection
-                .as_ref()
+                .as_mut()
                 .expect("pickup smoke disconnected");
             if connection.session.inventory.quantity(2) != 1 {
+                // Dirt now takes multiple hits. Keep exercising the ordinary
+                // cooldown/request path until the authoritative break arrives.
+                // The old smoke sent one punch and then waited forever for pickup.
+                let world = connection.session.world.as_ref().unwrap();
+                if world.tiles[tile[1] as usize * world.width as usize + tile[0] as usize]
+                    .foreground
+                    != 0
+                {
+                    connection
+                        .session
+                        .edit_tile(tile)
+                        .expect("Bevy repeated punch request");
+                }
                 return;
             }
-            let tile = client.smoke_tile.unwrap();
             let world = connection.session.world.as_ref().unwrap();
             assert_eq!(
                 world.tiles[tile[1] as usize * world.width as usize + tile[0] as usize].foreground,
                 0
             );
             assert!(world.objects.is_empty());
-            assert!(
-                frame
-                    .canvas
-                    .hits
-                    .iter()
-                    .any(|hit| hit.action == Action::SelectItem(2)),
-                "collected dirt has no selectable HUD slot"
-            );
+            // Network/movement/smoke run before draw. Allow the newly awarded
+            // stack to produce a real selectable HUD slot on the next frame.
+            if !frame
+                .canvas
+                .hits
+                .iter()
+                .any(|hit| hit.action == Action::SelectItem(2))
+            {
+                return;
+            }
             client.action(Action::SelectItem(2), t);
         }
         16 if client.endpoint.is_some() => {

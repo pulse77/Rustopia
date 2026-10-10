@@ -146,6 +146,10 @@ window:
 - Local/remote avatar lifecycle, original base character artwork, ordinary walking/jumping,
   solid and directional tile collision, movement packets, position corrections and camera/zoom.
   Use A/D or arrows to move, W/Up/Space to jump and the wheel to zoom.
+  Local physics subdivides slow rendering frames into updates no longer than
+  1/60 second to prevent predictive wall checks from trapping the avatar short
+  of a block. This timing policy and native collision evidence are recorded in
+  [collision cleanup](../docs/collision-cleanup.md).
   This initial slice has explicit equipment, rendering, remote-action and timing gaps;
   see [implementation coverage](../docs/avatar-implementation.md). Direct native recordings
   are deferred to a later date and exact gameplay parity is not claimed.

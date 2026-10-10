@@ -172,81 +172,102 @@ impl Player {
                 self.facing_left = end.flags & 0x10 != 0;
             }
         } else if !self.frozen {
-            // Variable Bevy frame delta, bounded as a rewrite policy, not a recovered native timer.
+            // Keep native per-update prediction from growing with the CPU renderer's
+            // frame time. This subdivision is a rewrite timing policy, not evidence
+            // that the original runs at a fixed 60 Hz. Sending stays once per frame.
             let dt = if dt.is_finite() {
                 dt.clamp(0., 0.1)
             } else {
                 0.
             };
-            let previous_ground = self.grounded;
-            self.grounded = self.velocity[1] >= 0.
-                && blocked(world, items, self.position, self.size, [0., 1.], 1, true)?;
-            let ledge = previous_ground && !self.grounded;
-            if self.grounded {
-                if self.velocity[1] > 0. {
-                    self.velocity[1] = 0.;
-                }
-            } else {
-                self.velocity[1] = (self.velocity[1]
-                    + (1000.
-                        + if self.velocity[1] < 0. && !input.jump {
-                            5000.
-                        } else {
-                            0.
-                        })
-                        * dt)
-                    .min(400.);
-            }
-            let mut acceleration = 0.;
-            if self.state[0] & (1 << 11) == 0 {
-                let reverse = if self.state[1] & (1 << 11) != 0 {
-                    -1.
-                } else {
-                    1.
+            let steps = (dt / (1. / 60.)).ceil().max(1.) as usize;
+            let dt = dt / steps as f32;
+            for step in 0..steps {
+                let input = Input {
+                    jump_pressed: input.jump_pressed && step == 0,
+                    ..input
                 };
-                if input.left {
-                    acceleration -= 1200. * reverse;
-                    self.facing_left = reverse > 0.;
+                let previous_ground = self.grounded;
+                self.grounded = self.velocity[1] >= 0.
+                    && blocked(
+                        world,
+                        items,
+                        self.position,
+                        self.size,
+                        [0., 1.],
+                        CollisionQuery::Support,
+                    )?;
+                let ledge = previous_ground && !self.grounded;
+                if self.grounded {
+                    if self.velocity[1] > 0. {
+                        self.velocity[1] = 0.;
+                    }
+                } else {
+                    self.velocity[1] = (self.velocity[1]
+                        + (1000.
+                            + if self.velocity[1] < 0. && !input.jump {
+                                5000.
+                            } else {
+                                0.
+                            })
+                            * dt)
+                        .min(400.);
                 }
-                if input.right {
-                    acceleration += 1200. * reverse;
-                    self.facing_left = reverse < 0.;
+                let mut acceleration = 0.;
+                if self.state[0] & (1 << 11) == 0 {
+                    let reverse = if self.state[1] & (1 << 11) != 0 {
+                        -1.
+                    } else {
+                        1.
+                    };
+                    if input.left {
+                        acceleration -= 1200. * reverse;
+                        self.facing_left = reverse > 0.;
+                    }
+                    if input.right {
+                        acceleration += 1200. * reverse;
+                        self.facing_left = reverse < 0.;
+                    }
                 }
-            }
-            if acceleration > 0. && self.velocity[0] < 250. {
-                self.velocity[0] = (self.velocity[0] + acceleration * dt).min(250.);
-            } else if acceleration < 0. && self.velocity[0] > -250. {
-                self.velocity[0] = (self.velocity[0] + acceleration * dt).max(-250.);
-            } else {
-                acceleration = 0.;
-            }
-            if acceleration == 0. {
-                self.velocity[0] = approach(self.velocity[0], 1200. * dt);
-            }
-            // Horizontal ordinary contact can cancel vx. Native vertical preflight
-            // changes vy only for special tiles; a solid ceiling instead blocks
-            // upward position steps in the sweep while preserving negative vy.
-            let predicted_x = (self.velocity[0] * dt).clamp(-32., 32.);
-            let x_steps = (predicted_x + self.remainder[0] + 0.5).floor();
-            if x_steps != 0.
-                && blocked(
+                if acceleration > 0. && self.velocity[0] < 250. {
+                    self.velocity[0] = (self.velocity[0] + acceleration * dt).min(250.);
+                } else if acceleration < 0. && self.velocity[0] > -250. {
+                    self.velocity[0] = (self.velocity[0] + acceleration * dt).max(-250.);
+                } else {
+                    acceleration = 0.;
+                }
+                if acceleration == 0. {
+                    self.velocity[0] = approach(self.velocity[0], 1200. * dt);
+                }
+                // Horizontal ordinary contact can cancel vx. Native vertical preflight
+                // changes vy only for special tiles; a solid ceiling instead blocks
+                // upward position steps in the sweep while preserving negative vy.
+                let predicted_x = (self.velocity[0] * dt).clamp(-32., 32.);
+                let x_steps = (predicted_x + self.remainder[0] + 0.5).floor();
+                if blocked(
                     world,
                     items,
                     self.position,
                     self.size,
                     [x_steps, 0.],
-                    0,
-                    false,
-                )?
-            {
-                self.velocity[0] = 0.;
+                    CollisionQuery::HorizontalContact,
+                )? {
+                    self.velocity[0] = 0.;
+                }
+                if input.jump_pressed && input.jump && (self.grounded || ledge) {
+                    self.velocity[1] = -450.;
+                    self.pending_flags |= 0x80;
+                    self.force_send = true;
+                }
+                self.sweep(world, items, [self.velocity[0] * dt, self.velocity[1] * dt])?;
+                self.pose.update(
+                    self.grounded && self.velocity[1] >= 0.,
+                    self.velocity[0],
+                    self.velocity[1],
+                    dt,
+                );
             }
-            if input.jump_pressed && input.jump && (self.grounded || ledge) {
-                self.velocity[1] = -450.;
-                self.pending_flags |= 0x80;
-                self.force_send = true;
-            }
-            self.sweep(world, items, [self.velocity[0] * dt, self.velocity[1] * dt])?;
+            return Ok(());
         }
         self.pose.update(
             self.grounded && self.velocity[1] >= 0.,
@@ -271,12 +292,22 @@ impl Player {
             for _ in 0..steps.abs() as usize {
                 let mut next = self.position;
                 next[axis] += offset[axis];
-                if next[axis] < 0.
-                    || next[axis] + self.size[axis] > [world.width, world.height][axis] as f32 * 32.
+                // CheckMove uses a truncated integer candidate for bounds, while
+                // its tile overlap query and final position remain floats.
+                if next[axis].trunc() < 0.
+                    || next[axis].trunc() + self.size[axis]
+                        > [world.width, world.height][axis] as f32 * 32.
                 {
                     break;
                 }
-                if blocked(world, items, self.position, self.size, offset, axis, false)? {
+                if blocked(
+                    world,
+                    items,
+                    self.position,
+                    self.size,
+                    offset,
+                    CollisionQuery::Sweep(axis),
+                )? {
                     break;
                 }
                 self.position = next;
@@ -371,7 +402,7 @@ pub(crate) mod tests {
                 },
                 &world,
                 &items,
-                0.017,
+                1. / 60.,
                 Duration::from_millis(i * 17),
             )
             .unwrap();
@@ -388,16 +419,156 @@ pub(crate) mod tests {
             },
             &world,
             &items,
-            0.017,
+            1. / 60.,
             Duration::ZERO,
         )
         .unwrap();
-        assert!((p.velocity[0] - 229.6).abs() < 0.001); // Preserve recovered exact-cap drag branch.
+        assert!((p.velocity[0] - 230.).abs() < 0.001); // Preserve recovered exact-cap drag branch.
         for _ in 0..20 {
-            p.step(Input::default(), &world, &items, 0.017, Duration::ZERO)
+            p.step(Input::default(), &world, &items, 1. / 60., Duration::ZERO)
                 .unwrap();
         }
         assert_eq!(p.velocity[0], 0.);
+    }
+    #[test]
+    fn wall_approach_and_release_are_stable_at_slow_render_rates() {
+        for dt in [1. / 120., 1. / 60., 1. / 30., 0.1] {
+            for left in [false, true] {
+                for fraction in [0., 0.25, 0.75] {
+                    let (mut world, items, mut p) = scene();
+                    world.tiles[3 * 8 + 4].foreground = 1;
+                    p.position[0] = if left {
+                        174. + fraction
+                    } else {
+                        98. + fraction
+                    };
+                    p.velocity[0] = if left { -250. } else { 250. };
+                    let input = Input {
+                        left,
+                        right: !left,
+                        ..Default::default()
+                    };
+                    for _ in 0..(5. / dt) as usize {
+                        p.step(input, &world, &items, dt, Duration::ZERO).unwrap();
+                        assert!(p.grounded);
+                        assert_eq!(p.position[1], 98.);
+                        assert!(p.position[0] >= 160. || p.position[0] + p.size[0] <= 128.);
+                        assert!(p.remainder.iter().all(|v| *v >= -0.5 && *v < 0.5));
+                    }
+                    let gap = if left {
+                        p.position[0] - 160.
+                    } else {
+                        128. - p.position[0] - p.size[0]
+                    };
+                    assert!((0. ..1.).contains(&gap), "dt={dt}, left={left}, gap={gap}");
+                    let contact = p.position;
+                    for _ in 0..(2. / dt) as usize {
+                        p.step(input, &world, &items, dt, Duration::ZERO).unwrap();
+                        assert_eq!(p.position, contact, "wall contact must not jitter");
+                    }
+                    for _ in 0..(0.5 / dt) as usize {
+                        p.step(
+                            Input {
+                                left: !left,
+                                right: left,
+                                ..Default::default()
+                            },
+                            &world,
+                            &items,
+                            dt,
+                            Duration::ZERO,
+                        )
+                        .unwrap();
+                    }
+                    assert!(if left {
+                        p.position[0] > contact[0] + 20.
+                    } else {
+                        p.position[0] < contact[0] - 20.
+                    });
+                }
+            }
+        }
+    }
+    #[test]
+    fn jump_along_wall_keeps_vertical_motion_and_consumes_press_once() {
+        let (mut world, items, mut p) = scene();
+        for y in 0..4 {
+            world.tiles[y * 8 + 4].foreground = 1;
+        }
+        p.position[0] = 108.;
+        p.step(
+            Input {
+                right: true,
+                jump: true,
+                jump_pressed: true,
+                ..Default::default()
+            },
+            &world,
+            &items,
+            0.1,
+            Duration::ZERO,
+        )
+        .unwrap();
+        assert_eq!(p.position[0], 108.);
+        assert!(p.position[1] < 70.);
+        assert!(p.velocity[1] > -450. && p.velocity[1] < -350.);
+        for _ in 0..30 {
+            p.step(
+                Input {
+                    right: true,
+                    jump: true,
+                    ..Default::default()
+                },
+                &world,
+                &items,
+                0.1,
+                Duration::ZERO,
+            )
+            .unwrap();
+            assert_eq!(p.position[0], 108.);
+        }
+        assert_eq!(p.position[1], 98.);
+        assert!(p.grounded);
+    }
+    #[test]
+    fn directional_wall_uses_sweep_without_predictive_stop() {
+        let (mut world, mut items, mut p) = scene();
+        // The shared item changes to type5, so clear the fixture floor.
+        for tile in &mut world.tiles {
+            tile.foreground = 0;
+        }
+        items.records[1].collision_type = 5;
+        world.tiles[3 * 8 + 4].foreground = 1;
+        world.tiles[3 * 8 + 4].flags = 1 << 5;
+        p.position[0] = 106.;
+        p.velocity[0] = 200.;
+        p.step(
+            Input {
+                right: true,
+                ..Default::default()
+            },
+            &world,
+            &items,
+            1. / 60.,
+            Duration::ZERO,
+        )
+        .unwrap();
+        assert_eq!(p.position[0], 108.);
+        assert!(p.velocity[0] > 200.);
+        assert!(
+            !blocked(
+                &world,
+                &items,
+                [130., 98.],
+                p.size,
+                [0., 1.],
+                CollisionQuery::Support
+            )
+            .unwrap()
+        );
+        p.position = [160., 98.];
+        p.sweep(&world, &items, [-60., 0.]).unwrap();
+        assert_eq!(p.position[0], 100.);
     }
     #[test]
     fn held_jump_release_shortening_and_floor_landing() {
@@ -412,7 +583,7 @@ pub(crate) mod tests {
                 },
                 &world,
                 &items,
-                0.017,
+                1. / 60.,
                 Duration::ZERO,
             )
             .unwrap();
@@ -428,7 +599,7 @@ pub(crate) mod tests {
                 },
                 &world,
                 &items,
-                0.017,
+                1. / 60.,
                 Duration::from_millis(i * 17),
             )
             .unwrap();
@@ -437,7 +608,7 @@ pub(crate) mod tests {
                     Input::default(),
                     &world,
                     &items,
-                    0.017,
+                    1. / 60.,
                     Duration::from_millis(i * 17),
                 )
                 .unwrap();
@@ -463,7 +634,7 @@ pub(crate) mod tests {
                 },
                 &world,
                 &items,
-                0.017,
+                1. / 60.,
                 Duration::ZERO,
             )
             .unwrap();
@@ -480,7 +651,7 @@ pub(crate) mod tests {
                     },
                     &world,
                     &items,
-                    0.017,
+                    1. / 60.,
                     Duration::from_millis(tick * 17),
                 )
                 .unwrap();
@@ -501,7 +672,7 @@ pub(crate) mod tests {
                     },
                     &world,
                     &items,
-                    0.017,
+                    1. / 60.,
                     Duration::from_millis(tick * 17),
                 )
                 .unwrap();
@@ -530,7 +701,7 @@ pub(crate) mod tests {
             },
             &world,
             &items,
-            0.017,
+            1. / 60.,
             Duration::ZERO,
         )
         .unwrap();
@@ -557,7 +728,7 @@ pub(crate) mod tests {
                 Input::default(),
                 &world,
                 &items,
-                0.017,
+                1. / 60.,
                 Duration::from_millis(100),
             )
             .unwrap();
@@ -569,11 +740,21 @@ pub(crate) mod tests {
     fn one_way_platform_and_camera_small_world_clamp() {
         let (world, mut items, mut p) = scene();
         items.records[1].collision_type = 2;
-        p.step(Input::default(), &world, &items, 0.017, Duration::ZERO)
+        p.step(Input::default(), &world, &items, 1. / 60., Duration::ZERO)
             .unwrap();
         assert!(p.grounded);
         p.position[1] = 132.;
-        assert!(!blocked(&world, &items, p.position, p.size, [0., -1.], 1, false).unwrap());
+        assert!(
+            !blocked(
+                &world,
+                &items,
+                p.position,
+                p.size,
+                [0., -1.],
+                CollisionQuery::Sweep(1)
+            )
+            .unwrap()
+        );
         let c = Camera::follow(&world, [10., 10.], [1024., 768.], 1., [768., 0.]);
         assert_eq!(c.origin, [256. - 1024., 256. - 768.]);
         assert_eq!(c.project(c.origin), [0., 0.]);
@@ -596,14 +777,19 @@ fn numbers(b: &[u8], count: usize) -> Result<Vec<f32>, String> {
 fn approach(value: f32, step: f32) -> f32 {
     value.signum() * (value.abs() - step).max(0.)
 }
+#[derive(Clone, Copy)]
+enum CollisionQuery {
+    Support,
+    HorizontalContact,
+    Sweep(usize),
+}
 fn blocked(
     world: &World,
     items: &ItemDatabase,
     pos: [f32; 2],
     size: [f32; 2],
     offset: [f32; 2],
-    axis: usize,
-    support: bool,
+    query: CollisionQuery,
 ) -> Result<bool, String> {
     let p = [pos[0] + offset[0], pos[1] + offset[1]];
     let x0 = (p[0] / 32.).floor() as i32;
@@ -613,7 +799,9 @@ fn blocked(
     for y in y0.max(0)..y1.min(world.height as i32) {
         for x in x0.max(0)..x1.min(world.width as i32) {
             let tile = &world.tiles[y as usize * world.width as usize + x as usize];
-            let item = &items.records[tile.foreground as usize];
+            let item = items.records.get(tile.foreground as usize).ok_or_else(|| {
+                format!("missing collision metadata for item {}", tile.foreground)
+            })?;
             let top = y as f32 * 32.;
             if p[0] + size[0] <= x as f32 * 32.
                 || p[0] >= x as f32 * 32. + 32.
@@ -626,16 +814,21 @@ fn blocked(
                 0 => false,
                 1 => true,
                 2 => {
-                    axis == 1
+                    matches!(query, CollisionQuery::Support | CollisionQuery::Sweep(1))
                         && offset[1] > 0.
-                        && if support {
+                        && if matches!(query, CollisionQuery::Support) {
                             pos[1].trunc() + size[1].trunc() == top
                         } else {
                             p[1].trunc() + size[1].trunc() == top + 1.
                         }
                 }
-                7 => axis == 1 && offset[1] < 0. && !support,
-                5 => axis == 0 && (offset[0] > 0.) == (tile.flags & (1 << 5) != 0),
+                7 => matches!(query, CollisionQuery::Sweep(1)) && offset[1] < 0.,
+                // 14028e780 rejects type5 for support/contact. Only the sweep
+                // candidate query admits it, for the matching X direction.
+                5 => {
+                    matches!(query, CollisionQuery::Sweep(0))
+                        && (offset[0] > 0.) == (tile.flags & (1 << 5) != 0)
+                }
                 4 => tile.flags & (1 << 6) == 0,
                 9 => tile.flags & (1 << 6) != 0,
                 kind => {
