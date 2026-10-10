@@ -40,6 +40,73 @@ struct Options {
     smoke: bool,
     write_save: Option<PathBuf>,
 }
+
+fn edit_chat_text(draft: &mut String, event: &KeyboardInput, ctrl: bool) {
+    if !event.state.is_pressed() || ctrl {
+        return;
+    }
+    if event.key_code == KeyCode::Backspace {
+        draft.pop();
+        return;
+    }
+    // Handle named/physical Space once, even if the event also supplies text.
+    let text = if event.key_code == KeyCode::Space || event.logical_key == Key::Space {
+        " "
+    } else if let Some(text) = &event.text {
+        text.as_str()
+    } else if let Key::Character(text) = &event.logical_key {
+        text.as_str()
+    } else {
+        return;
+    };
+    for ch in text.chars() {
+        if !ch.is_control() && ch != '|' && draft.len() + ch.len_utf8() <= 256 {
+            draft.push(ch);
+        }
+    }
+}
+
+#[cfg(test)]
+mod chat_input_tests {
+    use super::*;
+    #[test]
+    fn space_variants_insert_once_and_keep_word_separators() {
+        let mut event = KeyboardInput {
+            key_code: KeyCode::Space,
+            logical_key: Key::Space,
+            state: bevy::input::ButtonState::Pressed,
+            text: Some(" ".into()),
+            repeat: false,
+            window: Entity::PLACEHOLDER,
+        };
+        for logical in [
+            Key::Space,
+            Key::Character(" ".into()),
+            Key::Unidentified(bevy::input::keyboard::NativeKey::Unidentified),
+        ] {
+            event.logical_key = logical;
+            let mut draft = "hello".to_string();
+            edit_chat_text(&mut draft, &event, false);
+            assert_eq!(draft, "hello ");
+            event.key_code = KeyCode::KeyW;
+            event.logical_key = Key::Character("world".into());
+            event.text = Some("world".into());
+            edit_chat_text(&mut draft, &event, false);
+            assert_eq!(draft, "hello world");
+            event.state = bevy::input::ButtonState::Released;
+            edit_chat_text(&mut draft, &event, false);
+            assert_eq!(draft, "hello world");
+            event.state = bevy::input::ButtonState::Pressed;
+            event.key_code = KeyCode::Space;
+            event.text = Some(" ".into());
+            edit_chat_text(&mut draft, &event, true);
+            assert_eq!(draft, "hello world");
+        }
+        let mut full = "a".repeat(256);
+        edit_chat_text(&mut full, &event, false);
+        assert_eq!(full.len(), 256);
+    }
+}
 impl Options {
     fn parse() -> Result<Self, String> {
         let mut root = None;
@@ -1188,27 +1255,9 @@ fn input(
                     client.action(Action::WorldChat, now);
                 }
             } else if client.hud.chat_open {
-                if event.key_code == KeyCode::Backspace {
-                    client.hud.chat_text.pop();
-                } else if event.logical_key == Key::Space {
-                    // Bevy reports the physical space bar as `Key::Space`
-                    // instead of a `Key::Character(" ")` on some Windows
-                    // keyboard layouts.
-                    if client.hud.chat_text.len() < 256 {
-                        client.hud.chat_text.push(' ');
-                    }
-                } else if let Key::Character(text) = &event.logical_key {
-                    if !keys.pressed(KeyCode::ControlLeft) && !keys.pressed(KeyCode::ControlRight) {
-                        for ch in text.chars() {
-                            if !ch.is_control()
-                                && ch != '|'
-                                && client.hud.chat_text.len() + ch.len_utf8() <= 256
-                            {
-                                client.hud.chat_text.push(ch);
-                            }
-                        }
-                    }
-                }
+                let ctrl =
+                    keys.pressed(KeyCode::ControlLeft) || keys.pressed(KeyCode::ControlRight);
+                edit_chat_text(&mut client.hud.chat_text, event, ctrl);
             } else if matches!(&event.logical_key, Key::Character(text) if text == "/") {
                 client.action(Action::WorldChat, now);
                 client.hud.chat_text.push('/');

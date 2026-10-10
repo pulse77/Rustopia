@@ -22,7 +22,8 @@ special poses remain incomplete. Evidence and coverage are in
 ## Chat
 
 In a world, press Enter or click the chat bubble to open chat. Type a message
-and press Enter or click Send. Press `/` to start a command directly; `/help`
+and press Enter to send. The input sits at the bottom of the console, above
+its drag handle. Press `/` to start a command directly; `/help`
 shows the private server's supported commands. Escape closes the draft without
 sending. Typing suppresses movement and tile editing. Messages and command
 responses appear in the console, with no speculative local echo.

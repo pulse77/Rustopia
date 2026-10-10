@@ -1,7 +1,7 @@
 # Chat sending and commands
 
 The existing Rust client now opens chat with Enter, the HUD chat bubble, or `/`
-to begin a command. Enter/Send submits and closes the editor; Escape closes it
+to begin a command. Enter submits and closes the editor; Escape closes it
 while preserving the draft. Backspace removes the last Unicode character.
 Movement and tile editing are suppressed while the editor is open.
 
@@ -23,14 +23,26 @@ bounded 32-entry console history. Messages are displayed only on server replies.
 The 256-byte limit, rejection of control characters and pipe delimiters, world
 state gate, and blank-draft suppression are reconstruction/private-fixture
 policies, not recovered native editor limits. The append/backspace editor,
-Send button and placement below the default console are reconstruction choices.
+input height and append/backspace editing remain reconstruction choices. The
+editor is now docked inside the console footprint, with the handle below it,
+matching the supplied comparison screenshot. The detached Send button was removed.
 Clipboard, IME, caret navigation, selection, console wrapping/scrolling and
 avatar speech bubbles remain pending. Unicode can be transmitted, but glyph
 coverage depends on the original fonts. Server capabilities determine commands.
 
 ## Validation
 
-- `cargo test --locked`: 72 tests pass, including exact chat/command packet
+2026-10-10 chat layout follow-up: 73 tests passed. Original-asset `chat.png`
+was inspected with the draft `hello world`. Layout checks cover collapsed,
+default and resized console heights, input/handle hit regions and camera edges.
+Keyboard-event checks cover named Space, physical Space with character or
+unidentified logical keys, exactly one insertion per event, key releases,
+Control suppression and the existing byte limit. Input uses Bevy's produced
+text when available, with a logical-character fallback. Context7 `/websites/rs_bevy`
+and the installed Bevy 0.18.1 keyboard definitions corroborate the physical/logical
+key distinction. These checks do not claim native-runtime UI or OS keyboard parity.
+
+- Earlier `cargo test --locked`: 72 tests passed, including exact chat/command packet
   encoding, invalid input/state rejection, bounded text-log reception, HUD
   Send hit targets and suppression of world targeting during chat.
 - Original-asset rendering inspected in `title-client/validation/hud-reference/chat.png`.

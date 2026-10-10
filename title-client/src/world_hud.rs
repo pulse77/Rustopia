@@ -79,8 +79,8 @@ impl Hud {
         }
     }
     pub fn console_bottom(&self) -> f32 {
-        if self.console_open && !self.menu_open {
-            self.console_y
+        if (self.console_open || self.chat_open) && !self.menu_open {
+            self.console_y.max(if self.chat_open { 112. } else { 0. })
         } else {
             0.
         }
@@ -110,7 +110,8 @@ impl Hud {
                     self.console_y = self.console_bottom().min(limit);
                 }
                 Action::ToggleConsole => {
-                    self.console_y = (self.console_bottom() + delta).clamp(0., 1152. * 0.6);
+                    self.console_y = (self.console_bottom() + delta)
+                        .clamp(if self.chat_open { 112. } else { 0. }, 1152. * 0.6);
                     self.console_open = true;
                     if self.inventory_open {
                         self.inventory_y = self.inventory_y.max(self.console_y + 76.).min(1120.);
@@ -164,8 +165,8 @@ pub fn edges(v: [f32; 2], hud: &Hud) -> [f32; 2] {
         } else {
             v[1]
         },
-        if hud.console_open && !hud.menu_open {
-            v[1] * hud.console_y / 1152.
+        if (hud.console_open || hud.chat_open) && !hud.menu_open {
+            v[1] * hud.console_bottom() / 1152.
         } else {
             v[1] * 40. / 1152.
         },
@@ -375,57 +376,16 @@ pub fn draw(
     let v = [c.width as f32, c.height as f32];
     let sx = v[0] / 1536.;
     let sy = v[1] / 1152.;
-    if hud.chat_open && !hud.menu_open {
-        let r = rect(v, [12., 278., 1388., 70.]);
-        panel(c, res, r, [24, 105, 134, 230], sx);
-        let field = rect(v, [24., 286., 1180., 52.]);
-        c.clip = Some(field);
-        let text = if hud.chat_text.is_empty() {
-            "Type a message or /help"
-        } else {
-            &hud.chat_text
-        };
-        // Show the tail of long drafts so the insertion point remains visible.
-        let visible: String = text
-            .chars()
-            .rev()
-            .take(64)
-            .collect::<String>()
-            .chars()
-            .rev()
-            .collect();
-        c.label(
-            res,
-            &format!("{visible}_"),
-            field.x,
-            field.y + 8. * sy,
-            32. * sy,
-            WHITE,
-            false,
-        );
-        c.clip = None;
-        hit(c, field, Action::WorldChat);
-        let send = rect(v, [1220., 286., 160., 52.]);
-        c.outline(send, WHITE, 2. * sx);
-        c.label(
-            res,
-            "Send",
-            send.x + 32. * sx,
-            send.y + 8. * sy,
-            32. * sy,
-            WHITE,
-            false,
-        );
-        hit(c, send, Action::SendChat);
-    }
-    if hud.console_open && !hud.menu_open {
-        let r = rect(v, [0., 4., 1400., (hud.console_y - 2.).max(0.)]);
+    if (hud.console_open || hud.chat_open) && !hud.menu_open {
+        let bottom = hud.console_bottom();
+        let log_height = bottom - if hud.chat_open { 56. } else { 0. };
+        let r = rect(v, [0., 4., 1400., (log_height - 6.).max(0.)]);
         panel(c, res, r, [24, 105, 134, 60], sx);
-        c.clip = Some(rect(v, [14., 15., 1360., (hud.console_y - 21.).max(0.)]));
+        c.clip = Some(rect(v, [14., 15., 1360., (log_height - 21.).max(0.)]));
         for (i, line) in console
             .iter()
             .rev()
-            .take(((hud.console_y - 21.).max(0.) / 38.) as usize)
+            .take(((log_height - 21.).max(0.) / 38.) as usize)
             .collect::<Vec<_>>()
             .into_iter()
             .rev()
@@ -442,15 +402,55 @@ pub fn draw(
             );
         }
         c.clip = None;
+        if hud.chat_open {
+            let input_y = bottom - 56.;
+            let r = rect(v, [0., input_y, 1400., 56.]);
+            panel(c, res, r, [24, 105, 134, 60], sx);
+            let field = rect(v, [14., input_y + 8., 1372., 40.]);
+            c.clip = Some(field);
+            let text = if hud.chat_text.is_empty() {
+                "Type a message or /help"
+            } else {
+                &hud.chat_text
+            };
+            let visible: String = text
+                .chars()
+                .rev()
+                .take(64)
+                .collect::<String>()
+                .chars()
+                .rev()
+                .collect();
+            c.label(res, &visible, field.x, field.y, 32. * sy, WHITE, false);
+            if !hud.chat_text.is_empty() {
+                let font = if 32. * sy > res.normal.line_height as f32 {
+                    &res.big
+                } else {
+                    &res.normal
+                };
+                let width = font.text_width(&visible, 32. * sy / font.line_height as f32);
+                c.rect(
+                    Rect {
+                        x: field.x + width,
+                        y: field.y,
+                        w: 2. * sx,
+                        h: 32. * sy,
+                    },
+                    [235, 215, 160, 255],
+                );
+            }
+            c.clip = None;
+            hit(c, field, Action::WorldChat);
+        }
         image(
             c,
             res,
             "interface/handle_horizontal.rttex",
-            rect(v, [700., hud.console_y, 140., 40.]),
+            rect(v, [700., hud.console_bottom(), 140., 40.]),
         );
         hit(
             c,
-            rect(v, [700., hud.console_y, 140., 40.]),
+            rect(v, [700., hud.console_bottom(), 140., 40.]),
             Action::ToggleConsole,
         );
     } else {
@@ -852,14 +852,44 @@ mod tests {
         assert!(c.hits.iter().any(|h| h.action == Action::SelectItem(32)));
         c.write_png(&output.join("inventory.png")).unwrap();
         hud.chat_open = true;
-        hud.chat_text = "/help".into();
+        hud.chat_text = "hello world".into();
         c.hits.clear();
         renderer.draw_with_hud(
             &mut c, &res, &world, &db, &players, &inventory, &hud, &console,
         );
-        assert!(c.hits.iter().any(|h| h.action == Action::SendChat));
+        assert!(!c.hits.iter().any(|h| h.action == Action::SendChat));
+        assert!(
+            c.hits
+                .iter()
+                .any(|h| h.action == Action::WorldChat && h.rect.y == 178. && h.rect.w == 1372.)
+        );
+        assert!(
+            c.hits
+                .iter()
+                .any(|h| h.action == Action::ToggleConsole && h.rect.y == 226.)
+        );
         assert!(blocks_point([1536., 1152.], &hud, [400., 700.]));
         c.write_png(&output.join("chat.png")).unwrap();
+        for bottom in [0., 300., 650.] {
+            hud.console_y = bottom;
+            c.hits.clear();
+            renderer.draw_with_hud(
+                &mut c, &res, &world, &db, &players, &inventory, &hud, &console,
+            );
+            let actual_bottom = hud.console_bottom();
+            assert!(
+                c.hits
+                    .iter()
+                    .any(|h| h.action == Action::WorldChat && h.rect.y == actual_bottom - 48.)
+            );
+            assert!(
+                c.hits
+                    .iter()
+                    .any(|h| h.action == Action::ToggleConsole && h.rect.y == actual_bottom)
+            );
+            assert_eq!(edges([1536., 1152.], &hud)[1], actual_bottom);
+        }
+        hud.console_y = 226.;
         hud.chat_open = false;
         hud.inventory_y = 800.;
         hud.console_y = 300.;
