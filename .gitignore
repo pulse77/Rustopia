@@ -16,3 +16,4 @@
 /GrowtopiaServer
 /tools
 *-2.994.bat
+!/run-rust-2.994.bat

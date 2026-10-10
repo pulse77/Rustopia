@@ -18,6 +18,8 @@ The original player atlases rendered idle, walking, air, burn tint, death, hidde
 
 ## Try it
 
+The workspace's `run-rust-2.994.bat` delegates to the gameplay launcher below. It starts/checks the hazard server and connects to17330. The earlier launcher still connected to the old17091 listener, which rejected `respawn_spike` and left the client dead. This launcher mismatch was corrected after the user's report. Existing old listeners and their in-memory worlds are preserved; already-running clients need to close and reopen through the corrected launcher.
+
 Run `title-client/scripts/start-hazard-server.ps1`, then `title-client/run-hazard-test.cmd`. Join TEST. `/give 4 5` grants Lava; `/give 162 5` grants Death Spikes. Select and place them, then walk into them. The world menu's Respawn action also works. UDP17330 is separate from the existing seed server on17230; existing fixture worlds were preserved.
 
 The destructive automated probe requires a fresh isolated TEST fixture:
