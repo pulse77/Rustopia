@@ -3,6 +3,7 @@ mod assets;
 mod avatar;
 mod avatar_animation;
 mod avatar_render;
+mod benchmark;
 mod interaction;
 mod inventory;
 mod items;

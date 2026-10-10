@@ -31,6 +31,9 @@ struct Options {
     media_cache: PathBuf,
     items: Option<PathBuf>,
     check_items: Option<PathBuf>,
+    benchmark: Option<PathBuf>,
+    benchmark_window: bool,
+    benchmark_samples: usize,
     root: PathBuf,
     save: PathBuf,
     page: Page,
@@ -130,9 +133,28 @@ impl Options {
         let mut media_cache = crate::network::default_media_cache();
         let mut items = None;
         let mut check_items = None;
+        let mut benchmark = None;
+        let mut benchmark_window = false;
+        let mut benchmark_samples = 120;
         let mut args = std::env::args().skip(1);
         while let Some(arg) = args.next() {
             match arg.as_str() {
+                "--benchmark" | "--benchmark-window" => {
+                    benchmark_window = arg == "--benchmark-window";
+                    benchmark = Some(PathBuf::from(
+                        args.next().ok_or("--benchmark needs a new CSV path")?,
+                    ));
+                }
+                "--benchmark-samples" => {
+                    benchmark_samples = args
+                        .next()
+                        .ok_or("--benchmark-samples needs a count")?
+                        .parse()
+                        .map_err(|_| "invalid benchmark sample count")?;
+                    if !(10..=10000).contains(&benchmark_samples) {
+                        return Err("benchmark samples must be between 10 and 10000".into());
+                    }
+                }
                 "--server" => {
                     server = Some(
                         args.next()
@@ -253,6 +275,12 @@ impl Options {
                 }
                 "--help" | "-h" => {
                     println!(
+                        "  --benchmark-window NEW.csv  Real Bevy window with offline synthetic gameplay; frame/composition/upload timings, then exit"
+                    );
+                    println!(
+                        "  --benchmark NEW.csv  Offline CPU rendering/movement benchmark using original assets and a synthetic world\n  --benchmark-samples N  Measured iterations per case (default 120), with 10 warmups"
+                    );
+                    println!(
                         "  --multiplayer-probe   Three live clients directly into TEST: movement, chat, edits and departures (fresh isolated server only)"
                     );
                     println!(
@@ -274,6 +302,19 @@ impl Options {
         }
         if network_probe && server.is_none() {
             return Err("--network-probe requires --server IP:PORT".into());
+        }
+        if benchmark.is_some()
+            && (network_probe
+                || server.is_some()
+                || capture.is_some()
+                || smoke
+                || write_save.is_some()
+                || check_items.is_some())
+        {
+            return Err(
+                "--benchmark cannot be combined with networking, captures, smoke or save export"
+                    .into(),
+            );
         }
         if world_capture.is_some() && world_load_probe.is_none() {
             return Err("--world-capture requires --world-load-probe".into());
@@ -324,6 +365,9 @@ impl Options {
             media_cache,
             items,
             check_items,
+            benchmark,
+            benchmark_window,
+            benchmark_samples,
             root: root.canonicalize().map_err(|e| e.to_string())?,
             save: save.unwrap_or_else(save::default_save_path),
             page,
@@ -718,6 +762,24 @@ struct Screen;
 struct Music;
 pub fn run() -> Result<(), String> {
     let opts = Options::parse()?;
+    if let Some(output) = &opts.benchmark {
+        if opts.benchmark_window {
+            return crate::benchmark::run_window(
+                &opts.root,
+                opts.items.as_deref(),
+                output,
+                opts.size,
+                opts.benchmark_samples,
+            );
+        }
+        return crate::benchmark::run(
+            &opts.root,
+            opts.items.as_deref(),
+            output,
+            opts.size,
+            opts.benchmark_samples,
+        );
+    }
     if let Some(path) = &opts.check_items {
         return crate::network::check_items(path);
     }

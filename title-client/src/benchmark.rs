@@ -1,0 +1,516 @@
+//! Repeatable reconstruction-only CPU benchmark. No server, original runtime or save access.
+use crate::{
+    avatar::{Input, Players},
+    inventory::{Inventory, Stack},
+    items::ItemDatabase,
+    render::{self, Canvas, Page, Rect, Resources, View, WHITE},
+    save::{Save, TitleSettings},
+    secondary::SecondaryState,
+    world::{Tile, World},
+    world_hud::Hud,
+    world_view::{Selector, WorldRenderer},
+};
+use bevy::{
+    asset::RenderAssetUsages,
+    image::ImageSampler,
+    prelude::*,
+    render::render_resource::{Extent3d, TextureDimension, TextureFormat},
+    window::WindowResolution,
+    winit::WinitSettings,
+};
+use std::{
+    hint::black_box,
+    io::Write,
+    path::Path,
+    time::{Duration, Instant},
+};
+
+fn hash(pixels: &[u8]) -> u64 {
+    pixels.iter().fold(0xcbf29ce484222325, |h, b| {
+        (h ^ *b as u64).wrapping_mul(0x100000001b3)
+    })
+}
+
+fn measure(mut operation: impl FnMut(usize), count: usize) -> Vec<f64> {
+    for i in 0..10 {
+        operation(i);
+    }
+    (0..count)
+        .map(|i| {
+            let start = Instant::now();
+            operation(i);
+            start.elapsed().as_secs_f64() * 1000.
+        })
+        .collect()
+}
+
+fn row(
+    output: &mut impl Write,
+    name: &str,
+    size: (u32, u32),
+    mut times: Vec<f64>,
+    hash: u64,
+) -> Result<(), String> {
+    let mean = times.iter().sum::<f64>() / times.len() as f64;
+    times.sort_by(f64::total_cmp);
+    let percentile = |p: f64| times[((times.len() as f64 * p).ceil() as usize).saturating_sub(1)];
+    writeln!(
+        output,
+        "{name},{},{},{},{mean:.6},{:.6},{:.6},{:.6},{hash:016x}",
+        size.0,
+        size.1,
+        times.len(),
+        percentile(0.5),
+        percentile(0.95),
+        percentile(0.99)
+    )
+    .map_err(|e| e.to_string())
+}
+
+pub(crate) struct Scene {
+    pub world: World,
+    pub players: Players,
+    pub inventory: Inventory,
+    pub renderer: WorldRenderer,
+    pub hud: Hud,
+}
+impl Scene {
+    pub fn new(root: &Path, db: &ItemDatabase, width: u32, height: u32) -> Result<Self, String> {
+        let mut world = World {
+            version: 3,
+            flags: 0,
+            name: b"BENCHMARK".to_vec(),
+            width,
+            height,
+            tiles: Vec::with_capacity((width * height) as usize),
+            objects: Vec::new(),
+            last_object_uid: 0,
+            environment: None,
+        };
+        // Ordinary dirt/rock with cave gaps and a background layer. Never written to disk/server.
+        for y in 0..height {
+            for x in 0..width {
+                world.tiles.push(Tile {
+                    foreground: if y < height / 2 {
+                        0
+                    } else if (x + y) % 13 == 0 {
+                        4
+                    } else if (x / 7 + y / 5) % 4 == 0 {
+                        0
+                    } else {
+                        2
+                    },
+                    background: if y >= height / 2 { 14 } else { 0 },
+                    parent: 0,
+                    flags: 0,
+                    extra: None,
+                    damage: Default::default(),
+                });
+            }
+        }
+        let mut players = Players::default();
+        players.spawn(format!("spawn|avatar\nnetID|1\nname|Benchmark\ntype|local\ninvis|0\nmstate|0\nsmstate|0\ncolrect|0|0|20|30\nposXY|{}|{}\n", width * 16, height * 16 - 30).as_bytes())?;
+        let mut inventory = Inventory {
+            ready: true,
+            capacity: 20,
+            ..Default::default()
+        };
+        for id in [2, 4, 14, 18, 32] {
+            inventory.stacks.insert(
+                id,
+                Stack {
+                    amount: 20,
+                    flags: 0,
+                },
+            );
+        }
+        let mut renderer = WorldRenderer::default();
+        let absent_cache = root.join(".absent-benchmark-overlay");
+        renderer.load(&world, db, root, &absent_cache)?;
+        renderer.load_inventory(&inventory, db, root, &absent_cache)?;
+        Ok(Self {
+            world,
+            players,
+            inventory,
+            renderer,
+            hud: Hud::default(),
+        })
+    }
+    pub fn draw(&self, canvas: &mut Canvas, res: &Resources, db: &ItemDatabase) {
+        self.renderer.draw_with_hud(
+            canvas,
+            res,
+            &self.world,
+            db,
+            &self.players,
+            &self.inventory,
+            &self.hud,
+            &[],
+        );
+    }
+}
+
+pub fn run(
+    root: &Path,
+    items: Option<&Path>,
+    output: &Path,
+    size: (u32, u32),
+    count: usize,
+) -> Result<(), String> {
+    if let Some(parent) = output.parent().filter(|p| !p.as_os_str().is_empty()) {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let mut output = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(output)
+        .map_err(|e| e.to_string())?;
+    writeln!(
+        output,
+        "case,width,height,samples,mean_ms,p50_ms,p95_ms,p99_ms,pixel_hash"
+    )
+    .map_err(|e| e.to_string())?;
+    let res = Resources::load(root)?;
+    let settings = TitleSettings::default();
+    let selector = Selector::default();
+    let secondary = SecondaryState::new(&Save::default());
+    let mut view = View {
+        page: Page::Title,
+        settings: &settings,
+        profile: "benchmark",
+        time: 3.,
+        scroll: 0.,
+        focused: None,
+        selected: false,
+        hover: None,
+        message: None,
+        pending_link: None,
+        toggles: [false; 3],
+        selector: &selector,
+    };
+    let mut canvas = Canvas::new(size.0, size.1);
+    for (name, page) in [("title", Page::Title), ("online", Page::Online)] {
+        view.page = page;
+        let times = measure(
+            |_| {
+                canvas.hits.clear();
+                canvas.clip = None;
+                render::compose(&mut canvas, &res, &view, &secondary);
+                black_box(&canvas.pixels);
+            },
+            count,
+        );
+        row(&mut output, name, size, times, hash(&canvas.pixels))?;
+    }
+    let times = measure(
+        |_| {
+            canvas.texture(
+                res.tex("interface/large/generic_menu.rttex"),
+                Rect {
+                    x: 0.,
+                    y: 0.,
+                    w: size.0 as f32,
+                    h: size.1 as f32,
+                },
+                WHITE,
+            );
+            black_box(&canvas.pixels);
+        },
+        count,
+    );
+    row(
+        &mut output,
+        "menu_background",
+        size,
+        times,
+        hash(&canvas.pixels),
+    )?;
+    let item_path = items
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| root.join("items.dat"));
+    let item_bytes = std::fs::read(&item_path).map_err(|e| e.to_string())?;
+    let db = ItemDatabase::parse_network(&item_bytes).map_err(|e| e.to_string())?;
+    println!(
+        "CPU benchmark: {}x{}, {count} samples + 10 warmups/case; items {} v{} records={} wire_hash={:08x}",
+        size.0,
+        size.1,
+        item_path.display(),
+        db.version,
+        db.records.len(),
+        crate::items::hash(&item_bytes)
+    );
+    for (width, height) in [(100, 60), (250, 250)] {
+        let mut scene = Scene::new(root, &db, width, height)?;
+        for zoom in [2., 1.] {
+            scene.players.zoom = zoom;
+            view.page = Page::World;
+            let name = format!("gameplay_{width}x{height}_zoom{zoom}");
+            let times = measure(
+                |_| {
+                    canvas.hits.clear();
+                    canvas.clip = None;
+                    render::compose(&mut canvas, &res, &view, &secondary);
+                    scene.draw(&mut canvas, &res, &db);
+                    render::message_overlay(&mut canvas, &res, &view);
+                    black_box(&canvas.pixels);
+                },
+                count,
+            );
+            row(&mut output, &name, size, times, hash(&canvas.pixels))?;
+        }
+        let times = measure(
+            |_| {
+                canvas.hits.clear();
+                canvas.clip = None;
+                scene.draw(&mut canvas, &res, &db);
+                black_box(&canvas.pixels);
+            },
+            count,
+        );
+        row(
+            &mut output,
+            &format!("world_only_{width}x{height}"),
+            size,
+            times,
+            hash(&canvas.pixels),
+        )?;
+        let times = measure(
+            |i| {
+                let p = scene.players.actors.get_mut(&1).unwrap();
+                p.position = [width as f32 * 16., height as f32 * 16. - 30.];
+                p.step(
+                    Input {
+                        right: true,
+                        jump: true,
+                        jump_pressed: i % 2 == 0,
+                        ..Default::default()
+                    },
+                    &scene.world,
+                    &db,
+                    1. / 60.,
+                    Duration::from_secs_f64(i as f64 / 60.),
+                )
+                .unwrap();
+                black_box(&p.position);
+            },
+            count * 100,
+        );
+        row(
+            &mut output,
+            &format!("movement_{width}x{height}"),
+            size,
+            times,
+            0,
+        )?;
+    }
+    let times = measure(
+        |_| {
+            black_box(canvas.pixels.clone());
+        },
+        count,
+    );
+    row(
+        &mut output,
+        "image_clone",
+        size,
+        times,
+        hash(&canvas.pixels),
+    )?;
+    Ok(())
+}
+
+#[derive(Resource)]
+struct WindowBenchmark {
+    scene: Scene,
+    db: ItemDatabase,
+    resources: Resources,
+    canvas: Canvas,
+    settings: TitleSettings,
+    selector: Selector,
+    secondary: SecondaryState,
+    image: Handle<Image>,
+    output: std::fs::File,
+    samples: usize,
+    frame: usize,
+    previous: Option<Instant>,
+}
+
+pub fn run_window(
+    root: &Path,
+    items: Option<&Path>,
+    output: &Path,
+    size: (u32, u32),
+    samples: usize,
+) -> Result<(), String> {
+    let output_path = output.to_path_buf();
+    let db = ItemDatabase::parse_network(
+        &std::fs::read(
+            items
+                .map(Path::to_path_buf)
+                .unwrap_or_else(|| root.join("items.dat")),
+        )
+        .map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())?;
+    let scene = Scene::new(root, &db, 100, 60)?;
+    let resources = Resources::load(root)?;
+    if let Some(parent) = output.parent().filter(|p| !p.as_os_str().is_empty()) {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let mut output = std::fs::OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .open(output)
+        .map_err(|e| e.to_string())?;
+    writeln!(
+        output,
+        "frame,width,height,frame_ms,compose_ms,image_update_ms"
+    )
+    .map_err(|e| e.to_string())?;
+    let mut app = App::new();
+    app.insert_resource(WindowBenchmark {
+        scene,
+        db,
+        resources,
+        canvas: Canvas::new(size.0, size.1),
+        settings: TitleSettings::default(),
+        selector: Selector::default(),
+        secondary: SecondaryState::new(&Save::default()),
+        image: Handle::default(),
+        output,
+        samples,
+        frame: 0,
+        previous: None,
+    })
+    .insert_resource(WinitSettings::game())
+    .add_plugins(DefaultPlugins.set(WindowPlugin {
+        primary_window: Some(Window {
+            title: "Growtopia: Rust — performance benchmark".into(),
+            resolution: WindowResolution::new(size.0, size.1),
+            resizable: false,
+            ..default()
+        }),
+        ..default()
+    }))
+    .add_systems(Startup, window_setup)
+    .add_systems(Update, window_frame);
+    let result = app.run();
+    if !matches!(result, AppExit::Success)
+        || std::fs::read_to_string(output_path)
+            .map_err(|e| e.to_string())?
+            .lines()
+            .count()
+            != samples + 1
+    {
+        Err("window benchmark failed or closed before collecting all samples".into())
+    } else {
+        Ok(())
+    }
+}
+
+fn window_setup(
+    mut commands: Commands,
+    mut images: ResMut<Assets<Image>>,
+    mut bench: ResMut<WindowBenchmark>,
+) {
+    commands.spawn(Camera2d);
+    let mut image = Image::new(
+        Extent3d {
+            width: bench.canvas.width,
+            height: bench.canvas.height,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        bench.canvas.pixels.clone(),
+        TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD,
+    );
+    image.sampler = ImageSampler::linear();
+    bench.image = images.add(image);
+    commands.spawn(Sprite::from_image(bench.image.clone()));
+}
+
+fn window_frame(
+    time: Res<Time<Real>>,
+    mut bench: ResMut<WindowBenchmark>,
+    mut images: ResMut<Assets<Image>>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    let start = Instant::now();
+    let frame_ms = bench
+        .previous
+        .replace(start)
+        .map(|last| start.duration_since(last).as_secs_f64() * 1000.)
+        .unwrap_or(0.);
+    let b = &mut *bench;
+    // Repeat a short walk with a jump; scene never connects or changes supplied files.
+    let phase = b.frame % 120;
+    if phase == 0 {
+        let p = b.scene.players.actors.get_mut(&1).unwrap();
+        p.position = [1600., 930.];
+        p.velocity = [0.; 2];
+        p.remainder = [0.; 2];
+    }
+    b.scene
+        .players
+        .actors
+        .get_mut(&1)
+        .unwrap()
+        .step(
+            Input {
+                right: phase < 60,
+                left: phase >= 60,
+                jump: phase == 15,
+                jump_pressed: phase == 15,
+            },
+            &b.scene.world,
+            &b.db,
+            time.delta_secs(),
+            time.elapsed(),
+        )
+        .unwrap();
+    let view = View {
+        page: Page::World,
+        settings: &b.settings,
+        profile: "benchmark",
+        time: 3.,
+        scroll: 0.,
+        focused: None,
+        selected: false,
+        hover: None,
+        message: None,
+        pending_link: None,
+        toggles: [false; 3],
+        selector: &b.selector,
+    };
+    b.canvas.hits.clear();
+    b.canvas.clip = None;
+    let compose = Instant::now();
+    render::compose(&mut b.canvas, &b.resources, &view, &b.secondary);
+    b.scene.draw(&mut b.canvas, &b.resources, &b.db);
+    render::message_overlay(&mut b.canvas, &b.resources, &view);
+    let compose_ms = compose.elapsed().as_secs_f64() * 1000.;
+    let upload = Instant::now();
+    if let Some(image) = images.get_mut(&b.image) {
+        image.data = Some(b.canvas.pixels.clone());
+    }
+    let image_update_ms = upload.elapsed().as_secs_f64() * 1000.;
+    if b.frame >= 60 {
+        if writeln!(
+            b.output,
+            "{},{},{},{frame_ms:.6},{compose_ms:.6},{image_update_ms:.6}",
+            b.frame - 60,
+            b.canvas.width,
+            b.canvas.height
+        )
+        .is_err()
+        {
+            exit.write(AppExit::error());
+            return;
+        }
+    }
+    b.frame += 1;
+    if b.frame >= b.samples + 60 {
+        exit.write(AppExit::Success);
+    }
+}
