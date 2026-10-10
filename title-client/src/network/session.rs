@@ -147,6 +147,21 @@ impl Session {
         }
         Ok(())
     }
+    /// Windows string 140352820 supplies this envelope; commands use the same route.
+    pub fn send_chat(&mut self, text: &str) -> Result<bool, String> {
+        if self.state != State::WorldLoaded {
+            return Err("Enter a world before sending chat.".into());
+        }
+        if text.len() > 256 || text.chars().any(|c| c.is_control() || c == '|') {
+            return Err("Chat supports up to 256 bytes without control characters or |.".into());
+        }
+        if text.trim().is_empty() {
+            return Ok(false);
+        }
+        self.outgoing
+            .push_back(wire::text_packet(2, &format!("action|input\n|text|{text}")));
+        Ok(true)
+    }
     pub fn take_outgoing(&mut self) -> Option<Vec<u8>> {
         self.outgoing.pop_front()
     }
@@ -177,10 +192,14 @@ impl Session {
                     }
                     Some(b"log") => {
                         if let Some(message) = wire::field(text, b"msg") {
-                            self.server_message = Some(
+                            let message =
                                 String::from_utf8_lossy(&message[..message.len().min(512)])
-                                    .into_owned(),
-                            );
+                                    .into_owned();
+                            self.server_message = Some(message.clone());
+                            self.console.push_back(message);
+                            if self.console.len() > 32 {
+                                self.console.pop_front();
+                            }
                         }
                     }
                     Some(b"world_validated") if self.state == State::WorldSelectReady => {

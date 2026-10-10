@@ -75,9 +75,10 @@ Handle dragging is implemented with Windows static provenance and bounded
 layout choices; see [panel gesture recovery](world-hud-research/panel-drag.md).
 Native click transition animations and quickbar-only click targets remain pending.
 
-Server-driven inventory/store/GrowID dialogs, chat/social windows,
+Server-driven inventory/store/GrowID dialogs, social windows,
 console scrolling, complete equipment slot
 color rules, and an authoritative gem balance remain pending. The gem counter
-still displays zero. Unsupported chat/social controls show a dismissible
+still displays zero. Chat sending and slash commands are implemented; see
+[chat coverage](chat-implementation.md). Unsupported social controls show a dismissible
 message; item/menu requests wait for server behavior rather than inventing
 local results. No native runtime parity is claimed.

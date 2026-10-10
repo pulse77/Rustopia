@@ -342,6 +342,7 @@ impl Client {
         self.hover = None;
         self.dragging = None;
         self.hud.panel_drag = None;
+        self.hud.chat_open = false;
         self.dirty = true;
     }
     fn action(&mut self, action: Action, time: f32) -> bool {
@@ -422,7 +423,22 @@ impl Client {
                     self.hud.menu_open = false;
                 }
             }
-            Action::WorldChat => self.message = Some("Chat is not available yet.".into()),
+            Action::WorldChat => {
+                self.hud.chat_open = true;
+                self.hud.console_open = true;
+                self.focused = None;
+            }
+            Action::SendChat => {
+                if let Some(connection) = &mut self.connection {
+                    match connection.session.send_chat(&self.hud.chat_text) {
+                        Ok(_) => {
+                            self.hud.chat_text.clear();
+                            self.hud.chat_open = false;
+                        }
+                        Err(error) => self.message = Some(error),
+                    }
+                }
+            }
             Action::WorldSocial => {
                 self.message = Some("Social features are not available yet.".into())
             }
@@ -890,7 +906,10 @@ fn move_players(
     if client.page != Page::World {
         return;
     }
-    let active = window.focused && client.message.is_none() && !client.hud.menu_open;
+    let active = window.focused
+        && client.message.is_none()
+        && !client.hud.menu_open
+        && !client.hud.chat_open;
     let jump = active
         && (keys.pressed(KeyCode::KeyW)
             || keys.pressed(KeyCode::ArrowUp)
@@ -993,6 +1012,8 @@ fn input(
         } else if client.page == Page::World && client.connection.is_some() {
             if client.message.is_some() {
                 client.message = None;
+            } else if client.hud.chat_open {
+                client.hud.chat_open = false;
             } else {
                 client.hud.menu_open = !client.hud.menu_open;
             }
@@ -1090,6 +1111,7 @@ fn input(
     if client.page == Page::World
         && client.message.is_none()
         && !client.hud.menu_open
+        && !client.hud.chat_open
         && window.focused
     {
         if mouse.pressed(MouseButton::Left) && hover.is_none() && client.hud.panel_drag.is_none() {
@@ -1142,6 +1164,50 @@ fn input(
         && client.message.is_none()
     {
         client.action(Action::EnterWorld, now);
+    }
+    if client.page == Page::World
+        && window.focused
+        && client.message.is_none()
+        && !client.hud.menu_open
+    {
+        // Consume logical events in order, so a draft preceding Enter is sent intact.
+        for event in chars.read() {
+            if !event.state.is_pressed() {
+                continue;
+            }
+            if event.key_code == KeyCode::Escape {
+                continue;
+            }
+            if event.key_code == KeyCode::Enter {
+                if event.repeat {
+                    continue;
+                }
+                if client.hud.chat_open {
+                    client.action(Action::SendChat, now);
+                } else {
+                    client.action(Action::WorldChat, now);
+                }
+            } else if client.hud.chat_open {
+                if event.key_code == KeyCode::Backspace {
+                    client.hud.chat_text.pop();
+                } else if let Key::Character(text) = &event.logical_key {
+                    if !keys.pressed(KeyCode::ControlLeft) && !keys.pressed(KeyCode::ControlRight) {
+                        for ch in text.chars() {
+                            if !ch.is_control()
+                                && ch != '|'
+                                && client.hud.chat_text.len() + ch.len_utf8() <= 256
+                            {
+                                client.hud.chat_text.push(ch);
+                            }
+                        }
+                    }
+                }
+            } else if matches!(&event.logical_key, Key::Character(text) if text == "/") {
+                client.action(Action::WorldChat, now);
+                client.hud.chat_text.push('/');
+            }
+            client.dirty = true;
+        }
     }
     if let Some(i) = client.focused.filter(|_| client.message.is_none()) {
         if (keys.pressed(KeyCode::ControlLeft) || keys.pressed(KeyCode::ControlRight))

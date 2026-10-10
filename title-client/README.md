@@ -19,6 +19,19 @@ and a silhouette shadow, with recovered idle/walk/air animation. Equipment and
 special poses remain incomplete. Evidence and coverage are in
 [`docs/avatar-rendering-research/README.md`](../docs/avatar-rendering-research/README.md).
 
+## Chat
+
+In a world, press Enter or click the chat bubble to open chat. Type a message
+and press Enter or click Send. Press `/` to start a command directly; `/help`
+shows the private server's supported commands. Escape closes the draft without
+sending. Typing suppresses movement and tile editing. Messages and command
+responses appear in the console, with no speculative local echo.
+
+Commands are handled by the connected server. Drafts allow up to 256 UTF-8
+bytes; protocol delimiters and control characters are excluded. The editor is
+append/backspace only; clipboard, IME, scrolling and avatar speech bubbles
+remain pending. See [chat evidence](../docs/chat-implementation.md).
+
 ## Inventory and ordinary block interactions
 
 The world HUD uses the original framed inventory grid, four-slot quickbar,
@@ -26,7 +39,7 @@ yellow selection corners, action column and right-hand hamburger icon. Click
 the inventory/console handles briefly to fold them, or hold and drag vertically
 to show more or less of each panel. Click the hamburger icon or press
 Escape for Exit World, Respawn, Options, Get GrowID and Back. Options returns to
-the world without disconnecting. Server-driven dialogs and chat/social features
+the world without disconnecting. Server-driven dialogs and social features
 remain pending; see [HUD coverage](../docs/world-hud.md).
 
 After joining a private world, click a confirmed inventory slot to select it.

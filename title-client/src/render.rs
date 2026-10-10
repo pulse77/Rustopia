@@ -60,6 +60,7 @@ pub enum Action {
     ToggleInventory,
     ToggleConsole,
     WorldChat,
+    SendChat,
     WorldSocial,
     InventoryTrash,
     InventoryStore,

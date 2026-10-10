@@ -12,6 +12,8 @@ pub struct Hud {
     pub inventory_open: bool,
     pub console_open: bool,
     pub menu_open: bool,
+    pub chat_open: bool,
+    pub chat_text: String,
     pub inventory_page: usize,
     pub quick: [Option<u16>; 4],
     // Positions in the existing 1536x1152 layout coordinate system.
@@ -33,6 +35,8 @@ impl Default for Hud {
             inventory_open: true,
             console_open: true,
             menu_open: false,
+            chat_open: false,
+            chat_text: String::new(),
             inventory_page: 0,
             quick: [Some(18), None, None, None],
             inventory_y: 452.,
@@ -168,7 +172,8 @@ pub fn edges(v: [f32; 2], hud: &Hud) -> [f32; 2] {
     ]
 }
 pub fn blocks_point(v: [f32; 2], hud: &Hud, p: [f32; 2]) -> bool {
-    if hud.menu_open
+    if hud.chat_open
+        || hud.menu_open
         || p.iter().any(|x| !x.is_finite())
         || p[0] < 0.
         || p[1] < 0.
@@ -370,6 +375,49 @@ pub fn draw(
     let v = [c.width as f32, c.height as f32];
     let sx = v[0] / 1536.;
     let sy = v[1] / 1152.;
+    if hud.chat_open && !hud.menu_open {
+        let r = rect(v, [12., 278., 1388., 70.]);
+        panel(c, res, r, [24, 105, 134, 230], sx);
+        let field = rect(v, [24., 286., 1180., 52.]);
+        c.clip = Some(field);
+        let text = if hud.chat_text.is_empty() {
+            "Type a message or /help"
+        } else {
+            &hud.chat_text
+        };
+        // Show the tail of long drafts so the insertion point remains visible.
+        let visible: String = text
+            .chars()
+            .rev()
+            .take(64)
+            .collect::<String>()
+            .chars()
+            .rev()
+            .collect();
+        c.label(
+            res,
+            &format!("{visible}_"),
+            field.x,
+            field.y + 8. * sy,
+            32. * sy,
+            WHITE,
+            false,
+        );
+        c.clip = None;
+        hit(c, field, Action::WorldChat);
+        let send = rect(v, [1220., 286., 160., 52.]);
+        c.outline(send, WHITE, 2. * sx);
+        c.label(
+            res,
+            "Send",
+            send.x + 32. * sx,
+            send.y + 8. * sy,
+            32. * sy,
+            WHITE,
+            false,
+        );
+        hit(c, send, Action::SendChat);
+    }
     if hud.console_open && !hud.menu_open {
         let r = rect(v, [0., 4., 1400., (hud.console_y - 2.).max(0.)]);
         panel(c, res, r, [24, 105, 134, 60], sx);
@@ -803,6 +851,16 @@ mod tests {
         assert!(c.hits.iter().any(|h| h.action == Action::WorldMenu));
         assert!(c.hits.iter().any(|h| h.action == Action::SelectItem(32)));
         c.write_png(&output.join("inventory.png")).unwrap();
+        hud.chat_open = true;
+        hud.chat_text = "/help".into();
+        c.hits.clear();
+        renderer.draw_with_hud(
+            &mut c, &res, &world, &db, &players, &inventory, &hud, &console,
+        );
+        assert!(c.hits.iter().any(|h| h.action == Action::SendChat));
+        assert!(blocks_point([1536., 1152.], &hud, [400., 700.]));
+        c.write_png(&output.join("chat.png")).unwrap();
+        hud.chat_open = false;
         hud.inventory_y = 800.;
         hud.console_y = 300.;
         c.hits.clear();

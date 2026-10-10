@@ -379,3 +379,48 @@ fn hud_requests_preserve_inventory_and_use_recovered_forms() {
     }
     assert_eq!(s.inventory.stacks, before.stacks);
 }
+
+#[test]
+fn chat_and_commands_use_native_text_envelope() {
+    let mut s = session();
+    for text in ["Hello world!", "/help", "/give 4 7", "Hello \u{1f980}"] {
+        assert!(s.send_chat(text).unwrap());
+        assert_eq!(
+            s.take_outgoing().unwrap(),
+            wire::text_packet(2, &format!("action|input\n|text|{text}"))
+        );
+        assert!(s.take_outgoing().is_none());
+    }
+    assert!(!s.send_chat("   ").unwrap());
+    for text in [
+        "bad|field",
+        "bad\nfield",
+        "bad\rfield",
+        "bad\0field",
+        &"a".repeat(257),
+    ] {
+        assert!(s.send_chat(text).is_err());
+        assert!(s.take_outgoing().is_none());
+    }
+    assert!(s.send_chat(&"a".repeat(256)).unwrap());
+    s.take_outgoing();
+    s.state = State::WorldSelectReady;
+    assert!(s.send_chat("/help").is_err());
+    assert!(s.take_outgoing().is_none());
+}
+
+#[test]
+fn text_log_replies_reach_bounded_chat_history() {
+    let mut s = session();
+    for index in 0..40 {
+        s.receive(
+            &wire::text_packet(3, &format!("action|log\nmsg|Reply {index}")),
+            Duration::ZERO,
+        )
+        .unwrap();
+    }
+    assert_eq!(s.console.len(), 32);
+    assert_eq!(s.console.front().unwrap(), "Reply 8");
+    assert_eq!(s.console.back().unwrap(), "Reply 39");
+    assert_eq!(s.server_message.as_deref(), Some("Reply 39"));
+}

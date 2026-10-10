@@ -30,6 +30,19 @@ pub fn run(connection: &mut Connection) -> Result<(), String> {
     wait(connection, "inventory and local spawn", |s| {
         s.inventory.ready && s.avatars.local().is_some()
     })?;
+    connection.session.send_chat("/help")?;
+    wait(connection, "chat help command reply", |s| {
+        s.console
+            .iter()
+            .any(|line| line.contains("Commands:") && line.contains("/help"))
+    })?;
+    connection.session.send_chat("ChatProbe hello")?;
+    wait(connection, "chat broadcast reply", |s| {
+        s.console
+            .iter()
+            .any(|line| line.contains(": ChatProbe hello"))
+    })?;
+    println!("chat: /help reply and message broadcast PASS");
     let s = &connection.session;
     let world = s.world.as_ref().ok_or("missing interaction world")?;
     if world.name != b"TEST"
