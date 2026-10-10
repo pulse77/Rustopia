@@ -1,0 +1,20 @@
+{
+  "references": [
+    {
+      "from_address": "Entry Point",
+      "type": "EXTERNAL"
+    },
+    {
+      "from_address": "011af3ec",
+      "type": "INDIRECTION"
+    },
+    {
+      "from_address": "012229a0",
+      "type": "DATA"
+    }
+  ],
+  "count": 3,
+  "offset": 0,
+  "limit": 100,
+  "total": 3
+}

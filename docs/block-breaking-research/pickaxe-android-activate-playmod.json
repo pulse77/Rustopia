@@ -1,0 +1,12 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"name\":\"ActivatePlaymod\",\"address\":\"0091a6dc\",\"decompiled\":\"\\r\\n/* ItemInfoManager::ActivatePlaymod(int, ePlayModType) */\\r\\n\\r\\nvoid __thiscall\\r\\nItemInfoManager::ActivatePlaymod(ItemInfoManager *this,int param_1,undefined4 param_3)\\r\\n\\r\\n{\\r\\n  if (param_1 < (int)((ulong)(*(long *)(this + 0x10) - *(long *)(this + 8)) >> 3) * -0x5050505) {\\r\\n    *(undefined4 *)(*(long *)(this + 8) + (long)param_1 * 0x198 + 0xd0) = param_3;\\r\\n    return;\\r\\n  }\\r\\n  LogMsg(\\\"Ignoring playmod activation, item %d doesn\\\\'t exist right now\\\");\\r\\n  return;\\r\\n}\\r\\n\\r\\n\"}"
+    }
+  ],
+  "structuredContent": {
+    "result": "{\"name\":\"ActivatePlaymod\",\"address\":\"0091a6dc\",\"decompiled\":\"\\r\\n/* ItemInfoManager::ActivatePlaymod(int, ePlayModType) */\\r\\n\\r\\nvoid __thiscall\\r\\nItemInfoManager::ActivatePlaymod(ItemInfoManager *this,int param_1,undefined4 param_3)\\r\\n\\r\\n{\\r\\n  if (param_1 < (int)((ulong)(*(long *)(this + 0x10) - *(long *)(this + 8)) >> 3) * -0x5050505) {\\r\\n    *(undefined4 *)(*(long *)(this + 8) + (long)param_1 * 0x198 + 0xd0) = param_3;\\r\\n    return;\\r\\n  }\\r\\n  LogMsg(\\\"Ignoring playmod activation, item %d doesn\\\\'t exist right now\\\");\\r\\n  return;\\r\\n}\\r\\n\\r\\n\"}"
+  },
+  "isError": false
+}
