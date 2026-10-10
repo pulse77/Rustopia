@@ -68,6 +68,109 @@ fn menu_color(s: &str) -> [u8; 4] {
 mod tests {
     use super::*;
     #[test]
+    fn seed_icons_grid_and_walkover_info_use_original_assets() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../Growtopia v2-994");
+        if !root.join("items.dat").is_file() {
+            return;
+        }
+        let db =
+            ItemDatabase::parse_network(&std::fs::read(root.join("items.dat")).unwrap()).unwrap();
+        let res = Resources::load(&root).unwrap();
+        let (mut world, _, mut player) = crate::avatar::tests::scene();
+        for tile in &mut world.tiles {
+            if tile.foreground != 0 {
+                tile.foreground = 2;
+            }
+        }
+        world.tiles[26].foreground = 5;
+        world.tiles[26].flags = 0x11;
+        world.tiles[26].extra = Some(crate::world::TileExtra::Tree(
+            crate::world::TreeGrowth::new(
+                db.records[5].grow_time.saturating_sub(12),
+                3,
+                std::time::Duration::ZERO,
+            ),
+        ));
+        player.position = [64., 96.];
+        let mut players = crate::avatar::Players::default();
+        players.local_id = Some(1);
+        players.zoom = 3.;
+        players.actors.insert(1, player);
+        let mut inventory = crate::inventory::Inventory::default();
+        inventory.ready = true;
+        inventory.capacity = 16;
+        inventory.selected = 2;
+        for (id, amount) in [(18, 1), (32, 1), (2, 6), (3, 2), (5, 52)] {
+            inventory
+                .stacks
+                .insert(id, crate::inventory::Stack { amount, flags: 0 });
+        }
+        let mut hud = crate::world_hud::Hud::default();
+        hud.console_open = false;
+        hud.inventory_y = 950.;
+        hud.quick = [Some(18), Some(2), Some(3), Some(5)];
+        let mut renderer = WorldRenderer::default();
+        renderer
+            .load(
+                &world,
+                &db,
+                &root,
+                Path::new("target/missing-seed-ui-cache"),
+            )
+            .unwrap();
+        renderer
+            .load_inventory(
+                &inventory,
+                &db,
+                &root,
+                Path::new("target/missing-seed-ui-cache"),
+            )
+            .unwrap();
+        let draw = |world: &World, inventory: &crate::inventory::Inventory| {
+            let mut c = Canvas::new(1024, 768);
+            renderer.draw_with_hud(&mut c, &res, world, &db, &players, inventory, &hud, &[]);
+            c
+        };
+        let full = draw(&world, &inventory);
+        full.write_png(Path::new("target/seed-ui-preview.png"))
+            .unwrap();
+        let mut no_grid = inventory.clone();
+        no_grid.selected = 18;
+        let no_grid_image = draw(&world, &no_grid);
+        // Compare the world area, excluding the changed inventory selection border.
+        assert_ne!(
+            &full.pixels[..1024 * 600 * 4],
+            &no_grid_image.pixels[..1024 * 600 * 4]
+        );
+        let mut no_tree = world.clone();
+        no_tree.tiles[26].extra = None;
+        assert_ne!(full.pixels, draw(&no_tree, &inventory).pixels);
+        let mut icons = Canvas::new(256, 64);
+        icons.fill([20, 40, 50, 255]);
+        for (n, id) in [2, 3, 4, 5].into_iter().enumerate() {
+            renderer.draw_item(
+                &mut icons,
+                &db,
+                id,
+                Rect {
+                    x: n as f32 * 64.,
+                    y: 0.,
+                    w: 64.,
+                    h: 64.,
+                },
+            );
+        }
+        assert_ne!(&icons.pixels[..64 * 4], &icons.pixels[64 * 4..128 * 4]);
+        icons
+            .write_png(Path::new("target/seed-icons-preview.png"))
+            .unwrap();
+        assert_eq!(
+            crate::tile_visuals::item_color(db.records[3].seed_color),
+            [96, 57, 19, 255]
+        );
+        assert_eq!(harvest_countdown(12), "12 secs to harvest");
+    }
+    #[test]
     fn original_tree_layers_change_with_growth_and_preserve_bottom_anchor() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../Growtopia v2-994");
         if !root.join("items.dat").is_file() {
@@ -490,7 +593,7 @@ impl WorldRenderer {
                     h: 32.,
                 },
                 dst,
-                color.to_be_bytes(),
+                crate::tile_visuals::item_color(color),
                 false,
             );
         }
@@ -518,24 +621,7 @@ impl WorldRenderer {
     }
     fn draw_item(&self, c: &mut Canvas, db: &ItemDatabase, id: u16, r: Rect) {
         if let Some(item) = db.records.get(id as usize) {
-            let frame = crate::tile_visuals::icon_frame(item);
-            if let Some(t) = self
-                .textures
-                .get(&format!("game/{}", String::from_utf8_lossy(&item.texture)))
-            {
-                c.blit(
-                    t,
-                    Rect {
-                        x: frame[0] as f32 * 32.,
-                        y: frame[1] as f32 * 32.,
-                        w: 32.,
-                        h: 32.,
-                    },
-                    r,
-                    WHITE,
-                    false,
-                );
-            }
+            crate::tile_visuals::draw_icon(c, &self.textures, item, r);
         }
     }
     pub fn camera(
@@ -562,6 +648,12 @@ impl WorldRenderer {
         root: &Path,
         cache: &Path,
     ) -> Result<(), String> {
+        if !self.textures.contains_key("game/seed.rttex") {
+            self.textures.insert(
+                "game/seed.rttex".into(),
+                assets::load_texture(root.join("game/seed.rttex"))?,
+            );
+        }
         let item = db
             .records
             .get(id as usize)
@@ -789,6 +881,49 @@ impl WorldRenderer {
                         tile.foreground
                     };
                     if id == 0 {
+                        if !background && !hud.menu_open {
+                            if let (Some(player), Some(selected)) =
+                                (players.local(), db.records.get(inventory.selected as usize))
+                            {
+                                let tx = column as f32 * 32.;
+                                let ty = row as f32 * 32.;
+                                let within = tx + 32. > player.position[0] - 64.
+                                    && tx < player.position[0] + player.size[0] + 64.
+                                    && ty + 32. > player.position[1] - 64.
+                                    && ty < player.position[1] + player.size[1] + 64.;
+                                let overlaps = tx + 32. > player.position[0]
+                                    && tx < player.position[0] + player.size[0]
+                                    && ty + 32. > player.position[1]
+                                    && ty < player.position[1] + player.size[1];
+                                if within
+                                    && !overlaps
+                                    && inventory.quantity(inventory.selected) > 0
+                                    && (crate::interaction::ordinary(selected.action)
+                                        || selected.action == 19)
+                                    && (!crate::interaction::background(selected.action)
+                                        || tile.background == 0)
+                                {
+                                    let [gx, gy] = camera.project([tx, ty]);
+                                    c.blit(
+                                        res.tex("game/tile_grid_overlay.rttex"),
+                                        Rect {
+                                            x: 32.,
+                                            y: 0.,
+                                            w: 32.,
+                                            h: 32.,
+                                        },
+                                        Rect {
+                                            x: gx,
+                                            y: gy,
+                                            w: size,
+                                            h: size,
+                                        },
+                                        [255, 255, 255, 50],
+                                        false,
+                                    );
+                                }
+                            }
+                        }
                         continue;
                     }
                     let [x, y] = camera.project([
@@ -903,6 +1038,86 @@ impl WorldRenderer {
                 true,
             );
         }
+        if !hud.menu_open {
+            if let Some(player) = players.local() {
+                let tx = ((player.position[0] + player.size[0] * 0.5) / 32.).floor() as i32;
+                let ty = ((player.position[1] + player.size[1] * 0.5) / 32.).floor() as i32;
+                if let Ok(index) = crate::interaction::index(world, [tx, ty]) {
+                    let tile = &world.tiles[index];
+                    if let Some(crate::world::TileExtra::Tree(tree)) = &tile.extra {
+                        if let Some(seed) = db.records.get(tile.foreground as usize) {
+                            let base = tile
+                                .foreground
+                                .checked_sub(1)
+                                .and_then(|id| db.records.get(id as usize));
+                            let name = base
+                                .map(|item| String::from_utf8_lossy(&item.name).into_owned())
+                                .unwrap_or_else(|| {
+                                    String::from_utf8_lossy(&seed.name)
+                                        .trim_end_matches(" Seed")
+                                        .into()
+                                });
+                            let title = format!("{name} Tree");
+                            let remaining = seed.grow_time.saturating_sub(tree.elapsed);
+                            let detail = if remaining == 0 {
+                                "(Punch to harvest)".into()
+                            } else {
+                                harvest_countdown(remaining)
+                            };
+                            let font = 12. * scale;
+                            let width = [title.as_str(), detail.as_str()]
+                                .into_iter()
+                                .map(|s| {
+                                    res.normal
+                                        .text_width(s, font / res.normal.line_height as f32)
+                                })
+                                .fold(0., f32::max)
+                                + 8. * scale;
+                            let [cx, cy] = camera.project([tx as f32 * 32. + 16., ty as f32 * 32.]);
+                            let rect = Rect {
+                                x: (cx - width * 0.5).clamp(0., (w - width).max(0.)),
+                                y: cy - 62. * scale,
+                                w: width,
+                                h: 36. * scale,
+                            };
+                            c.rect(
+                                Rect {
+                                    x: rect.x + 3. * scale,
+                                    y: rect.y + 3. * scale,
+                                    w: rect.w - 6. * scale,
+                                    h: rect.h - 6. * scale,
+                                },
+                                [65, 95, 52, 255],
+                            );
+                            crate::world_hud::frame(
+                                c,
+                                res.tex("game/gui_box_white.rttex"),
+                                rect,
+                                [104, 161, 78, 255],
+                                0.4 * scale,
+                            );
+                            for (text, color, y) in [
+                                (&title, [255, 240, 112, 255], rect.y + 5. * scale),
+                                (&detail, WHITE, rect.y + 20. * scale),
+                            ] {
+                                let tw = res
+                                    .normal
+                                    .text_width(text, font / res.normal.line_height as f32);
+                                c.label(
+                                    res,
+                                    text,
+                                    rect.x + (rect.w - tw) * 0.5,
+                                    y,
+                                    font,
+                                    color,
+                                    false,
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
         crate::world_hud::draw(
             c,
             res,
@@ -913,5 +1128,19 @@ impl WorldRenderer {
             console,
             &self.textures,
         );
+    }
+}
+
+fn harvest_countdown(seconds: u32) -> String {
+    if seconds < 60 {
+        format!("{seconds} secs to harvest")
+    } else if seconds < 3600 {
+        format!("{} mins, {} secs to harvest", seconds / 60, seconds % 60)
+    } else {
+        format!(
+            "{} hours, {} mins to harvest",
+            seconds / 3600,
+            seconds / 60 % 60
+        )
     }
 }

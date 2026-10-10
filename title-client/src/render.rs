@@ -121,6 +121,8 @@ impl Resources {
             "game/gui_itembox.rttex",
             "game/inv_select.rttex",
             "game/crack.rttex",
+            "game/seed.rttex",
+            "game/tile_grid_overlay.rttex",
             "interface/handle_down.rttex",
             "interface/handle_up.rttex",
             "interface/handle_horizontal.rttex",

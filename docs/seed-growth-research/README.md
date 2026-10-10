@@ -82,6 +82,8 @@ The reconstructed-client planting/rejoin/natural-growth/harvest/pickup loop
 now passes against that fixture. See [private server slice](private-server.md)
 for scope, deterministic reward policy and usage. The limitations above describe
 the original client-only slice; original-client runtime parity is still pending.
+Seed icons, tree color channels, the placement grid and walk-over information
+were subsequently corrected; see [seed UI follow-up](seed-ui.md).
 
 Use only the patched debuggable executable for a controlled comparison. Capture
 world entry with partially grown and mature trees, seed placement response bytes,

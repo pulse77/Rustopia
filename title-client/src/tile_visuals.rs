@@ -4,6 +4,70 @@ use crate::{
     world::{Tile, World},
 };
 
+/// Native packed color has alpha in the low byte, then red, green, blue.
+pub fn item_color(color: u32) -> [u8; 4] {
+    [
+        (color >> 8) as u8,
+        (color >> 16) as u8,
+        (color >> 24) as u8,
+        color as u8,
+    ]
+}
+/// Windows140234710: seeds use two16px layers, not their block texture.
+pub fn draw_icon(
+    c: &mut crate::render::Canvas,
+    textures: &std::collections::HashMap<String, crate::assets::TextureData>,
+    item: &ItemInfo,
+    r: crate::render::Rect,
+) {
+    use crate::render::{Rect, WHITE};
+    if item.action == 19 && !matches!(item.id, 0x263 | 0x1167) {
+        if let Some(t) = textures.get("game/seed.rttex") {
+            let dst = Rect {
+                x: r.x + r.w * 0.25,
+                y: r.y + r.h * 0.25,
+                w: r.w * 0.5,
+                h: r.h * 0.5,
+            };
+            for (column, row, color, alpha) in [
+                (item.seed_base, 0, item.seed_color, 1.),
+                (item.seed_overlay, 1, item.seed_overlay_color, 0.6),
+            ] {
+                let mut tint = item_color(color);
+                tint[3] = (tint[3] as f32 * alpha) as u8;
+                c.blit(
+                    t,
+                    Rect {
+                        x: column as f32 * 16.,
+                        y: row as f32 * 16.,
+                        w: 16.,
+                        h: 16.,
+                    },
+                    dst,
+                    tint,
+                    false,
+                );
+            }
+        }
+    } else {
+        let frame = icon_frame(item);
+        if let Some(t) = textures.get(&format!("game/{}", String::from_utf8_lossy(&item.texture))) {
+            c.blit(
+                t,
+                Rect {
+                    x: frame[0] as f32 * 32.,
+                    y: frame[1] as f32 * 32.,
+                    w: 32.,
+                    h: 32.,
+                },
+                r,
+                WHITE,
+                false,
+            );
+        }
+    }
+}
+
 /// Representative inventory/dropped-item frame: Windows 1402367a4.
 pub fn icon_frame(item: &ItemInfo) -> [u32; 2] {
     let [x, y] = [item.texture_x as u32, item.texture_y as u32];

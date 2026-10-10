@@ -213,7 +213,7 @@ fn hit(c: &mut Canvas, r: Rect, a: Action) {
 fn image(c: &mut Canvas, res: &Resources, name: &str, r: Rect) {
     c.texture(res.tex(name), r, WHITE);
 }
-fn frame(c: &mut Canvas, t: &TextureData, r: Rect, color: [u8; 4], scale: f32) {
+pub(crate) fn frame(c: &mut Canvas, t: &TextureData, r: Rect, color: [u8; 4], scale: f32) {
     // Original32px artwork: safe center ends before the border at22, not24.
     let src = [0., 8., 21., 32.];
     let x = [r.x, r.x + 8. * scale, r.x + r.w - 11. * scale, r.x + r.w];
@@ -289,7 +289,12 @@ fn slot(
     quick: bool,
 ) {
     let occupied = id.filter(|id| inventory.quantity(*id) > 0);
-    let src = if occupied.is_some() || quick {
+    let src = if occupied
+        .and_then(|id| db.records.get(id as usize))
+        .is_some_and(|i| i.action == 19)
+    {
+        [0., 40.]
+    } else if occupied.is_some() || quick {
         [0., 0.]
     } else {
         [40., 80.]
@@ -308,27 +313,17 @@ fn slot(
     );
     if let Some(id) = occupied {
         if let Some(item) = db.records.get(id as usize) {
-            let frame = crate::tile_visuals::icon_frame(item);
-            let path = format!("game/{}", String::from_utf8_lossy(&item.texture));
-            if let Some(t) = textures.get(&path) {
-                c.blit(
-                    t,
-                    Rect {
-                        x: frame[0] as f32 * 32.,
-                        y: frame[1] as f32 * 32.,
-                        w: 32.,
-                        h: 32.,
-                    },
-                    Rect {
-                        x: r.x + r.w * 0.1,
-                        y: r.y + r.h * 0.1,
-                        w: r.w * 0.8,
-                        h: r.h * 0.8,
-                    },
-                    WHITE,
-                    false,
-                );
-            }
+            crate::tile_visuals::draw_icon(
+                c,
+                textures,
+                item,
+                Rect {
+                    x: r.x + r.w * 0.1,
+                    y: r.y + r.h * 0.1,
+                    w: r.w * 0.8,
+                    h: r.h * 0.8,
+                },
+            );
         }
         if inventory.selected == id {
             c.blit(

@@ -68,6 +68,9 @@ see [seed growth recovery](../docs/seed-growth-research/README.md).
 The private seed fixture now supports a tested planting/growth/harvest loop;
 open `run-seed-test.cmd`, join TEST and use `/give 3 5` to obtain Dirt Seeds.
 See [private seed server](../docs/seed-growth-research/private-server.md).
+Seed inventory/quickbar icons use the original two-layer seed atlas and green
+slots. Nearby placement cells show the original tile grid; walking over a tree
+shows its name and harvest countdown. See [seed UI](../docs/seed-growth-research/seed-ui.md).
 Wrench use, other tile extras, equipment-specific rules, gem balance,
 punch animation/audio and exact native inventory layout remain pending.
 This is limited private-fixture interoperability, not original-runtime parity.
