@@ -77,6 +77,12 @@ Existing unused-field warnings remain. No native/runtime server parity is inferr
 
 ## Next acceptance slice
 
+Follow-up: the user subsequently authorized seed support in the private server.
+The reconstructed-client planting/rejoin/natural-growth/harvest/pickup loop
+now passes against that fixture. See [private server slice](private-server.md)
+for scope, deterministic reward policy and usage. The limitations above describe
+the original client-only slice; original-client runtime parity is still pending.
+
 Use only the patched debuggable executable for a controlled comparison. Capture
 world entry with partially grown and mature trees, seed placement response bytes,
 elapsed age at timer boundaries, tree updates after splicing/fertilizer, and a

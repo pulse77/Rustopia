@@ -257,6 +257,7 @@ pub fn probe(
     capture: Option<&Path>,
     movement_probe: bool,
     interactions: bool,
+    seeds: bool,
 ) -> Result<(), String> {
     let world_goal = media_config.is_some();
     let render_config = media_config.clone();
@@ -333,6 +334,9 @@ pub fn probe(
                 return Ok(());
             }
             State::WorldLoaded => {
+                if seeds {
+                    interaction_probe::run_seeds(&mut connection)?;
+                }
                 if interactions {
                     interaction_probe::run(&mut connection)?;
                 }

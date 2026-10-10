@@ -65,6 +65,9 @@ timing, and render the original tree layers and mature fruit. Seed placement
 requests and confirmed planting/tree-update/removal responses are supported.
 Splicing, fertilizer, tree damage and the complete harvest loop remain pending;
 see [seed growth recovery](../docs/seed-growth-research/README.md).
+The private seed fixture now supports a tested planting/growth/harvest loop;
+open `run-seed-test.cmd`, join TEST and use `/give 3 5` to obtain Dirt Seeds.
+See [private seed server](../docs/seed-growth-research/private-server.md).
 Wrench use, other tile extras, equipment-specific rules, gem balance,
 punch animation/audio and exact native inventory layout remain pending.
 This is limited private-fixture interoperability, not original-runtime parity.

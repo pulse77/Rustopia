@@ -1,0 +1,196 @@
+--- a/gameplay.hpp
++++ b/gameplay.hpp
+@@ -57,6 +57,36 @@
+     std::vector<uint8_t> item_actions;
+     std::vector<uint8_t> item_durability;
+     std::vector<uint32_t> item_reset_seconds;
++    std::vector<uint32_t> item_grow_seconds;
++    std::vector<uint8_t> item_collision;
++    struct Tree { uint64_t planted; uint32_t duration; uint8_t fruit=3; bool mature_sent=false; };
++    std::map<size_t,Tree> trees;
++    static uint32_t tree_age(const Tree& tree,uint64_t now) {
++        return uint32_t(std::min<uint64_t>(UINT32_MAX,now>=tree.planted?(now-tree.planted)/1000:0));
++    }
++    static wire::Bytes tree_update(int x,int y,int32_t age,uint8_t fruit) {
++        auto b=tile_change(12,x,y,fruit);
++        wire::put32(b,12,uint32_t(age)); b[7]=1; // headerbyte3 -> growth-scaling flag0x10
++        return b;
++    }
++    Result tick(uint64_t now=clock_ms()) {
++        Result r;
++        for(auto& entry:trees) {
++            auto& tree=entry.second;
++            if(!tree.mature_sent && tree_age(tree,now)>=tree.duration) {
++                tree.mature_sent=true;
++                r.packets.push_back(tree_update(int(entry.first%100),int(entry.first/100),int32_t(tree_age(tree,now)),tree.fruit));
++                r.event="TREE_MATURE tile="+std::to_string(entry.first%100)+","+std::to_string(entry.first/100);
++            }
++        }
++        return r;
++    }
++    void spawn_drop(Result& r,int x,int y,uint16_t item,uint8_t amount) {
++        Drop d{++last_uid,float(x*32+8),float(y*32+8),item,amount}; drops.emplace(d.uid,d);
++        auto b=wire::update(14,{},-1,int32_t(item)); wire::put32(b,12,UINT32_MAX);
++        wire::put_float(b,20,float(amount)); wire::put_float(b,28,d.x); wire::put_float(b,32,d.y);
++        r.packets.push_back(b);
++    }
+     struct Damage { uint8_t amount=0; uint64_t expires=0; };
+     std::map<size_t,Damage> damage;
+     static uint64_t clock_ms() {
+@@ -73,13 +103,15 @@
+         for(int y=0;y<60;++y) for(int x=0;x<100;++x)
+             foreground[y*100+x]=(x==50 && y==24)?6:((y==59 || (x==50 && y==25))?8:(y>=25?2:0));
+     }
+-    wire::Bytes serialize() const {
++    wire::Bytes serialize(uint64_t now=clock_ms()) const {
+         wire::Writer w(65536+6000*16); w.u16(3); w.u32(0); w.str16("TEST");
+         w.u32(100); w.u32(60); w.u32(6000);
+         for(int y=0;y<60;++y) for(int x=0;x<100;++x) {
+             bool door=x==50 && y==24;
+-            w.u16(foreground[y*100+x]); w.u16(background[y*100+x]); w.u16(0); w.u16(door?1:0);
++            auto tree=trees.find(size_t(y*100+x));
++            w.u16(foreground[y*100+x]); w.u16(background[y*100+x]); w.u16(0); w.u16(tree!=trees.end()?0x11:(door?1:0));
+             if(door) { w.u8(1); w.str16("EXIT"); w.u8(0); }
++            else if(tree!=trees.end()) { w.u8(4); w.u32(tree_age(tree->second,now)); w.u8(tree->second.fruit); }
+         }
+         w.u32(uint32_t(drops.size())); w.u32(last_uid);
+         for(const auto& entry:drops) {
+@@ -94,6 +126,17 @@
+         auto& fg=foreground[y*100+x];
+         // No reach checks. A punch removes foreground first, then background.
+         if(item==18) {
++            auto planted=trees.find(size_t(y*100+x));
++            if(planted!=trees.end()) {
++                if(tree_age(planted->second,now)<planted->second.duration) { r.event="REJECT harvest: tree still growing"; return r; }
++                if(drops.size()>5998 || last_uid>uint32_t(INT32_MAX)-2) { r.event="REJECT harvest: drop limit"; return r; }
++                const auto seed=fg; const auto fruit=planted->second.fruit;
++                fg=0; trees.erase(planted); damage.erase(size_t(y*100+x));
++                r.packets.push_back(tree_update(x,y,-1,0));
++                // Deterministic private fixture rewards, not recovered official RNG.
++                spawn_drop(r,x,y,uint16_t(seed-1),fruit); spawn_drop(r,x,y,seed,1);
++                r.event="HARVEST seed="+std::to_string(seed); return r;
++            }
+             auto& layer=fg?fg:background[y*100+x];
+             if(!layer || layer==6 || layer==8) { r.event="REJECT punch: empty or protected tile"; return r; }
+             if(layer>=item_durability.size() || layer>=item_reset_seconds.size()) {
+@@ -126,6 +169,21 @@
+                 r.event="REJECT place: invalid or protected item"; return r;
+             }
+             const auto action=item_actions[item];
++            if(action==19) {
++                if(fg || y>=59 || item>=item_grow_seconds.size() || item>=item_collision.size()) {
++                    r.event="REJECT seed: occupied tile or missing metadata"; return r;
++                }
++                const auto below=foreground[(y+1)*100+x];
++                // Limited fixture support policy: solid, platform or closed-door terrain.
++                if(below>=item_collision.size() || (item_collision[below]!=1 && item_collision[below]!=2 && item_collision[below]!=4)) {
++                    r.event="REJECT seed: needs ground below"; return r;
++                }
++                if(!inventory.remove(uint16_t(item),1)) { r.event="REJECT seed: missing inventory"; return r; }
++                fg=uint16_t(item); trees.emplace(size_t(y*100+x),Tree{now,item_grow_seconds[item],3,false});
++                auto planted=tile_change(3,x,y,item,int32_t(actor)); planted[7]=3;
++                r.packets.push_back(planted); r.inventory_changed=true;
++                r.event="PLANT seed="+std::to_string(item)+" grow-seconds="+std::to_string(item_grow_seconds[item]); return r;
++            }
+             // Tile types without serialized extra data. Tools, clothing, seeds,
+             // doors, signs and locks require their own gameplay/extra handlers.
+             switch(action) {
+--- a/items.hpp
++++ b/items.hpp
+@@ -10,6 +10,8 @@
+     std::vector<uint8_t> actions;
+     std::vector<uint8_t> durability;
+     std::vector<uint32_t> reset_seconds;
++    std::vector<uint32_t> grow_seconds;
++    std::vector<uint8_t> collision;
+     std::vector<std::string> names;
+     std::vector<std::string> omitted_textures;
+     bool converted=false;
+@@ -20,12 +22,15 @@
+         actions.clear(); actions.reserve(count);
+         durability.clear(); durability.reserve(count);
+         reset_seconds.clear(); reset_seconds.reserve(count);
++        grow_seconds.clear(); collision.clear();
+         names.clear(); names.reserve(count);
+         for(const auto& item:db.records) {
+             actions.push_back(item.action);
+             // Common primary prefix retained unchanged by modern adaptation.
+             durability.push_back(item.primary.at(14));
+             reset_seconds.push_back(at32(item.primary.data()+15));
++            grow_seconds.push_back(at32(item.grow.data()));
++            collision.push_back(item.primary.at(13));
+             names.push_back(item.name);
+         }
+         checksum=hash(bytes);
+@@ -37,7 +42,19 @@
+         omitted_textures.clear(); converted=false;
+         if(source_version>=1 && source_version<=3) bytes=std::move(source);
+         else if(source_version>=11 && source_version<=26) {
+-            bytes=itemdb::adapt_modern(itemdb::decode_modern(source),assets,omitted_textures); converted=true;
++            const auto modern=itemdb::decode_modern(source);
++            bytes=itemdb::adapt_modern(modern,assets,omitted_textures); converted=true;
++            validate();
++            // Gameplay authority is the modern source, not the adapted wire catalog.
++            actions.clear(); durability.clear(); reset_seconds.clear();
++            grow_seconds.clear(); collision.clear(); names.clear();
++            for(const auto& item:modern.records) {
++                actions.push_back(item.action); durability.push_back(item.primary.at(14));
++                reset_seconds.push_back(at32(item.primary.data()+15));
++                grow_seconds.push_back(at32(item.grow.data())); collision.push_back(item.primary.at(13));
++                names.push_back(item.name);
++            }
++            return;
+         } else throw std::runtime_error("unsupported items format version "+std::to_string(source_version)+"; supports legacy network v1..3 and modern offline v11..26");
+         validate();
+     }
+--- a/main.cpp
++++ b/main.cpp
+@@ -531,6 +531,8 @@
+             test_game.item_actions=items.actions;
+             test_game.item_durability=items.durability;
+             test_game.item_reset_seconds=items.reset_seconds;
++            test_game.item_grow_seconds=items.grow_seconds;
++            test_game.item_collision=items.collision;
+             // Windows 2.42 default avatar fetches ID 832.
+             if(options.join_stage=="all" && items.count<=832)
+                 throw std::runtime_error("Avatar entry requires item ID 832 (at least 833 records); use --join-stage inventory for diagnostics");
+@@ -603,6 +605,10 @@
+     while (running) {
+         int result = enet_host_service(host, &event, 100);
+         if (result < 0) { log("ENet service error"); exit_code = 1; break; }
++        const auto growth=test_game.tick();
++        for(const auto& packet:growth.packets) for(const auto& player:world_players)
++            if(player.first->state==ENET_PEER_STATE_CONNECTED) send_bytes(player.first,packet);
++        if(!growth.packets.empty()) log(growth.event);
+         if (result == 0) continue;
+         if (event.type == ENET_EVENT_TYPE_CONNECT) {
+             sessions[event.peer] = Session{};
+--- a/self_test.hpp
++++ b/self_test.hpp
+@@ -157,6 +157,26 @@
+         commands.drops.emplace(2,gameplay::Drop{2,0,0,4,1});
+         check(!commands.collect(2,admin,7).inventory_changed && commands.drops.count(2),"full bag pickup preserves drop");
+         wire::Items items; items.bytes={1,0,33,0,0,0};
++        gameplay::World crops; gameplay::Inventory seeds;
++        crops.item_actions[3]=19; crops.item_grow_seconds.assign(34,2);
++        crops.item_collision.assign(34,0); crops.item_collision[2]=1;
++        check(seeds.add(3,3),"seed fixture inventory");
++        check(crops.edit(49,23,3,seeds,7,1000).packets.empty() && seeds.quantity(3)==3,"seed needs support atomically");
++        const auto planting=crops.edit(49,24,3,seeds,7,1000);
++        check(planting.packets.size()==1 && planting.packets[0][7]==3 && seeds.quantity(3)==2 && crops.foreground[2449]==3,"plant response has fruit byte and inventory debit");
++        check(crops.edit(49,24,3,seeds,7,1000).packets.empty() && seeds.quantity(3)==2,"occupied seed cannot consume stack");
++        check(crops.edit(49,24,18,seeds,7,2999).packets.empty() && crops.trees.size()==1,"immature harvest leaves tree intact");
++        check(crops.tick(2999).packets.empty(),"not mature before exact boundary");
++        const auto maturity=crops.tick(3000);
++        check(maturity.packets.size()==1 && maturity.packets[0][4]==12 && wire::at32(maturity.packets[0].data()+12)==2 && maturity.packets[0][24]==3,"maturity update uses recovered fields");
++        check(crops.tick(3001).packets.empty(),"maturity broadcasts once");
++        auto crop_map=crops.serialize(3000); wire::Reader crop_reader(crop_map); crop_reader.skip(24+2449*8);
++        check(crop_reader.u16()==3 && crop_reader.u16()==0 && crop_reader.u16()==0 && crop_reader.u16()==0x11 && crop_reader.u8()==4 && crop_reader.u32()==2 && crop_reader.u8()==3,"rejoin serializes elapsed age and tree flags");
++        const auto harvest=crops.edit(49,24,18,seeds,7,3000);
++        check(harvest.packets.size()==3 && harvest.packets[0][4]==12 && wire::at32(harvest.packets[0].data()+12)==UINT32_MAX && crops.trees.empty() && !crops.foreground[2449],"harvest removes once via subtype12");
++        check(crops.drops.at(1).item==2 && crops.drops.at(1).amount==3 && crops.drops.at(2).item==3 && crops.drops.at(2).amount==1,"deterministic fixture harvest rewards");
++        check(crops.edit(49,24,18,seeds,7,4000).packets.empty() && crops.drops.size()==2,"repeat harvest cannot duplicate drops");
++        check(crops.collect(1,seeds,7).inventory_changed && crops.collect(2,seeds,7).inventory_changed && seeds.quantity(2)==3 && seeds.quantity(3)==3,"collect fruit and returned seed");
+         rejects([&]{items.validate();});
+         log("SELF-TEST PASS: golden wire bytes, hash vectors, bounds/truncation and complete TEST world structure."); return 0;
+     } catch(const std::exception& e) { log(std::string("SELF-TEST FAIL: ")+e.what()); return 1; }

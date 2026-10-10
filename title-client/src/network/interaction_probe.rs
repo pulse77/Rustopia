@@ -26,6 +26,125 @@ fn wait(
     }
 }
 
+/// Only run against a fresh isolated private TEST fixture with seed support.
+pub fn run_seeds(connection: &mut Connection) -> Result<(), String> {
+    wait(connection, "seed probe spawn", |s| {
+        s.inventory.ready && s.avatars.local().is_some()
+    })?;
+    let duration = connection
+        .session
+        .items
+        .as_ref()
+        .ok_or("missing items")?
+        .records[3]
+        .grow_time;
+    if duration == 0 || duration > 120 {
+        return Err("seed probe requires Dirt Seed duration1..120 seconds".into());
+    }
+    connection.session.send_chat("/give 3 2")?;
+    wait(connection, "give dirt seeds", |s| {
+        s.inventory.quantity(3) == 2
+    })?;
+    connection.session.inventory.select(3);
+    if !connection.session.edit_tile([49, 24])? {
+        return Err("seed request not queued".into());
+    }
+    if connection.session.inventory.quantity(3) != 2
+        || connection.session.world.as_ref().unwrap().tiles[2449].foreground != 0
+    {
+        return Err("seed request predicted state before reply".into());
+    }
+    wait(connection, "confirmed seed planting", |s| {
+        s.inventory.quantity(3) == 1
+            && s.world.as_ref().is_some_and(|w| {
+                matches!(w.tiles[2449].extra, Some(crate::world::TileExtra::Tree(_)))
+            })
+    })?;
+    let started = Instant::now();
+    while started.elapsed() < Duration::from_millis(2200) {
+        connection.poll();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    connection.session.leave_world()?;
+    wait(connection, "seed leave", |s| {
+        s.state == State::WorldSelectReady
+    })?;
+    connection.session.join_world("TEST")?;
+    wait(connection, "seed rejoin", |s| {
+        s.state == State::WorldLoaded && s.avatars.local().is_some()
+    })?;
+    let Some(crate::world::TileExtra::Tree(tree)) =
+        &connection.session.world.as_ref().unwrap().tiles[2449].extra
+    else {
+        return Err("tree lost on rejoin".into());
+    };
+    if tree.elapsed < 2 || tree.fruit_count != 3 {
+        return Err("tree age/fruit not preserved on rejoin".into());
+    }
+    println!("seed planting/rejoin PASS; waiting for catalog growth duration{duration}s");
+    let deadline = Instant::now() + Duration::from_secs(duration as u64 + 5);
+    loop {
+        connection.poll();
+        if let State::Failed(error) = &connection.session.state {
+            return Err(error.clone());
+        }
+        let ready = connection.session.world.as_ref().is_some_and(|w| {
+            matches!(&w.tiles[2449].extra, Some(crate::world::TileExtra::Tree(tree)) if tree.elapsed >= duration)
+        });
+        if ready {
+            break;
+        }
+        if Instant::now() >= deadline {
+            return Err("seed maturity timed out".into());
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    connection.session.inventory.select(18);
+    if !connection.session.edit_tile([49, 24])? {
+        return Err("harvest request not queued".into());
+    }
+    wait(connection, "harvest removal and rewards", |s| {
+        s.world.as_ref().is_some_and(|w| {
+            w.tiles[2449].foreground == 0
+                && w.objects.iter().any(|o| o.item == 2 && o.amount == 3)
+                && w.objects.iter().any(|o| o.item == 3 && o.amount == 1)
+        })
+    })?;
+    let pickup_deadline = Instant::now() + Duration::from_secs(6);
+    while connection.session.inventory.quantity(2) != 3
+        || connection.session.inventory.quantity(3) != 2
+    {
+        connection.poll();
+        let left = connection
+            .session
+            .avatars
+            .local()
+            .ok_or("lost local player")?
+            .position[0]
+            > 1577.;
+        connection.move_players(
+            crate::avatar::Input {
+                left,
+                ..Default::default()
+            },
+            0.017,
+        );
+        if Instant::now() >= pickup_deadline {
+            return Err("seed reward movement/pickup timed out".into());
+        }
+        std::thread::sleep(Duration::from_millis(17));
+    }
+    wait(connection, "seed rewards inventory", |s| {
+        s.inventory.quantity(2) == 3
+            && s.inventory.quantity(3) == 2
+            && s.world.as_ref().is_some_and(|w| w.objects.is_empty())
+    })?;
+    println!(
+        "seed-loop PASS give -> plant -> rejoin -> natural growth -> harvest -> collect; private fixture rules"
+    );
+    Ok(())
+}
+
 pub fn run(connection: &mut Connection) -> Result<(), String> {
     wait(connection, "inventory and local spawn", |s| {
         s.inventory.ready && s.avatars.local().is_some()

@@ -27,6 +27,7 @@ struct Options {
     world_capture: Option<PathBuf>,
     movement_probe: bool,
     interaction_probe: bool,
+    seed_probe: bool,
     multiplayer_probe: bool,
     media_cache: PathBuf,
     items: Option<PathBuf>,
@@ -129,6 +130,7 @@ impl Options {
         let mut world_capture = None;
         let mut movement_probe = false;
         let mut interaction_probe = false;
+        let mut seed_probe = false;
         let mut multiplayer_probe = false;
         let mut media_cache = crate::network::default_media_cache();
         let mut items = None;
@@ -189,7 +191,8 @@ impl Options {
                     world_select_probe = true;
                     movement_probe = true;
                 }
-                "--interaction-probe" => {
+                "--interaction-probe" | "--seed-probe" => {
+                    seed_probe = arg == "--seed-probe";
                     let name = args
                         .next()
                         .ok_or("--interaction-probe needs a world name")?;
@@ -197,7 +200,7 @@ impl Options {
                     world_load_probe = Some(name);
                     network_probe = true;
                     world_select_probe = true;
-                    interaction_probe = true;
+                    interaction_probe = !seed_probe;
                 }
                 "--world-capture" => {
                     world_capture = Some(PathBuf::from(
@@ -361,6 +364,7 @@ impl Options {
             world_capture,
             movement_probe,
             interaction_probe,
+            seed_probe,
             multiplayer_probe,
             media_cache,
             items,
@@ -809,6 +813,7 @@ pub fn run() -> Result<(), String> {
             opts.world_capture.as_deref(),
             opts.movement_probe,
             opts.interaction_probe,
+            opts.seed_probe,
         );
     }
     let resources = Resources::load(&opts.root)?;
