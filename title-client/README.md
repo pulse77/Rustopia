@@ -19,7 +19,29 @@ and a silhouette shadow, with recovered idle/walk/air animation. Equipment and
 special poses remain incomplete. Evidence and coverage are in
 [`docs/avatar-rendering-research/README.md`](../docs/avatar-rendering-research/README.md).
 
+## Chat
+
+In a world, press Enter or click the chat bubble to open chat. Type a message
+and press Enter to send. The input sits at the bottom of the console, above
+its drag handle. Press `/` to start a command directly; `/help`
+shows the private server's supported commands. Escape closes the draft without
+sending. Typing suppresses movement and tile editing. Messages and command
+responses appear in the console, with no speculative local echo.
+
+Commands are handled by the connected server. Drafts allow up to 256 UTF-8
+bytes; protocol delimiters and control characters are excluded. The editor is
+append/backspace only; clipboard, IME, scrolling and avatar speech bubbles
+remain pending. See [chat evidence](../docs/chat-implementation.md).
+
 ## Inventory and ordinary block interactions
+
+The world HUD uses the original framed inventory grid, four-slot quickbar,
+yellow selection corners, action column and right-hand hamburger icon. Click
+the inventory/console handles briefly to fold them, or hold and drag vertically
+to show more or less of each panel. Click the hamburger icon or press
+Escape for Exit World, Respawn, Options, Get GrowID and Back. Options returns to
+the world without disconnecting. Server-driven dialogs and social features
+remain pending; see [HUD coverage](../docs/world-hud.md).
 
 After joining a private world, click a confirmed inventory slot to select it.
 Hold the left mouse button over a nearby tile to punch with Fist (18), or place
@@ -27,12 +49,24 @@ an ordinary block from the selected stack. Walk over a dropped item to request
 pickup. The world and quantities change on server replies. Inventory paging,
 quantities and item icons use the loaded catalog and original textures.
 
+Dirt surfaces now use the original grass-topped connected frames, with edges
+and corners selected from neighboring tiles. Covered dirt joins into the dirt
+mass; inventory and dropped dirt use the grass-topped representative frame.
+Horizontal, vertical, outer-edge and cave connection modes are also supported.
+See [tile connection recovery](../docs/tile-connections.md) for evidence and limits.
+
 The base punch interval and ordinary reach come from Windows static evidence.
-Wrench use, seeds, tile extras, equipment-specific rules, gem balance, damage
-cracks, punch animation/audio and exact native inventory layout remain pending.
+Ordinary blocks now show the original four-frame damage cracks from subtype8
+updates and recover after their catalog reset time. The private server uses
+catalog durability with a fixture fist increment6: Dirt3 hits, Rock10 and
+Crystal15. Pickaxe damage bonuses remain unverified and are not implemented.
+Wrench use, seeds, tile extras, equipment-specific rules, gem balance,
+punch animation/audio and exact native inventory layout remain pending.
 This is limited private-fixture interoperability, not original-runtime parity.
 See [interaction milestone](../docs/interaction-milestone.md) and
 [Windows recovery](../docs/interaction-research/README.md).
+See [progressive breaking](../docs/block-breaking-implementation.md) for the
+recovered behavior, server patch and validation.
 
 From this directory, verify the isolated server loop:
 
@@ -141,8 +175,8 @@ The source is MIT licensed; dependency license metadata is in
 
 ## Private-server login, item/media validation and world-select response
 
-Build the current source; the previous `dist/Growtopia.exe` remains the title-only
-artifact until repackaged. Launch with an explicit IP endpoint, select Play
+The packaged `dist/Growtopia.exe` includes the current gameplay reconstruction.
+Launch with an explicit IP endpoint, select Play
 Online, disable GrowID, enter an ASCII guest name and press Connect:
 
 ```powershell
@@ -181,6 +215,15 @@ The server converts modern `items.dat` to backward-compatible network version 3
 in memory and serves assets from the same folder. Supplied files are unchanged;
 explicit `--items`/`--assets` override these defaults. A conversion-only check
 passed for this folder (version 26 -> 3, 16,434 records, 5,560 texture omissions).
+
+The multiplayer fixture now exchanges remote players, movement and departures;
+clients in TEST share chat, block edits and dropped objects. The server changes
+are retained as `server-patches/multiplayer.patch`; apply them with
+`scripts/apply-multiplayer-server.ps1` and rebuild the server when using a fresh
+copy of the supplied server. See [live multiplayer](../docs/multiplayer-milestone.md).
+Run `scripts/multiplayer-smoke.ps1` for focused gameplay validation with three
+live connections and no menu UI checks. `-ServerExecutable` reuses a compiled
+server by copying it into the isolated smoke directory.
 The smaller preconverted database remains a repeatable test fixture, rather than
 the recommended normal launch configuration.
 

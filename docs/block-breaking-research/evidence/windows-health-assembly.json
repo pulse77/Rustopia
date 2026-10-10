@@ -1,0 +1,173 @@
+{
+  "instructions": [
+    {
+      "address": "14028ffcc",
+      "instruction": "MOV qword ptr [RSP + 0x8],RBX"
+    },
+    {
+      "address": "14028ffd1",
+      "instruction": "PUSH RDI"
+    },
+    {
+      "address": "14028ffd2",
+      "instruction": "SUB RSP,0x20"
+    },
+    {
+      "address": "14028ffd6",
+      "instruction": "XOR EBX,EBX"
+    },
+    {
+      "address": "14028ffd8",
+      "instruction": "MOV RDI,RCX"
+    },
+    {
+      "address": "14028ffdb",
+      "instruction": "CMP byte ptr [RCX + 0x30],BL"
+    },
+    {
+      "address": "14028ffde",
+      "instruction": "JNZ 0x14028ffed"
+    },
+    {
+      "address": "14028ffe0",
+      "instruction": "MOVSS XMM0,dword ptr [0x140322900]"
+    },
+    {
+      "address": "14028ffe8",
+      "instruction": "JMP 0x14029006f"
+    },
+    {
+      "address": "14028ffed",
+      "instruction": "CALL 0x1400a2050"
+    },
+    {
+      "address": "14028fff2",
+      "instruction": "MOV RCX,RAX"
+    },
+    {
+      "address": "14028fff5",
+      "instruction": "CALL 0x1400077e8"
+    },
+    {
+      "address": "14028fffa",
+      "instruction": "MOV ECX,EAX"
+    },
+    {
+      "address": "14028fffc",
+      "instruction": "CALL 0x140008a88"
+    },
+    {
+      "address": "140290001",
+      "instruction": "CMP dword ptr [RDI + 0x34],EAX"
+    },
+    {
+      "address": "140290004",
+      "instruction": "JNC 0x14029002d"
+    },
+    {
+      "address": "140290006",
+      "instruction": "MOVSS XMM0,dword ptr [0x14050bde8]"
+    },
+    {
+      "address": "14029000e",
+      "instruction": "ADDSS XMM0,dword ptr [0x140327b00]"
+    },
+    {
+      "address": "140290016",
+      "instruction": "MOVSS dword ptr [0x14050bde8],XMM0"
+    },
+    {
+      "address": "14029001e",
+      "instruction": "MOV byte ptr [RDI + 0x30],BL"
+    },
+    {
+      "address": "140290021",
+      "instruction": "MOV dword ptr [RDI + 0x34],EBX"
+    },
+    {
+      "address": "140290024",
+      "instruction": "ADD dword ptr [0x14050bde4],0x5"
+    },
+    {
+      "address": "14029002b",
+      "instruction": "JMP 0x14028ffe0"
+    },
+    {
+      "address": "14029002d",
+      "instruction": "MOV RCX,RDI"
+    },
+    {
+      "address": "140290030",
+      "instruction": "CALL 0x140290080"
+    },
+    {
+      "address": "140290035",
+      "instruction": "MOVSXD RBX,EAX"
+    },
+    {
+      "address": "140290038",
+      "instruction": "CALL 0x1400a20d8"
+    },
+    {
+      "address": "14029003d",
+      "instruction": "MOVZX ECX,byte ptr [RDI + 0x30]"
+    },
+    {
+      "address": "140290041",
+      "instruction": "IMUL RDX,RBX,0x378"
+    },
+    {
+      "address": "140290048",
+      "instruction": "MOVD XMM1,ECX"
+    },
+    {
+      "address": "14029004c",
+      "instruction": "CVTDQ2PS XMM1,XMM1"
+    },
+    {
+      "address": "14029004f",
+      "instruction": "MOV RAX,qword ptr [RAX + 0x8]"
+    },
+    {
+      "address": "140290053",
+      "instruction": "MOVZX ECX,byte ptr [RDX + RAX*0x1 + 0x70]"
+    },
+    {
+      "address": "140290058",
+      "instruction": "MOVD XMM0,ECX"
+    },
+    {
+      "address": "14029005c",
+      "instruction": "CVTDQ2PS XMM0,XMM0"
+    },
+    {
+      "address": "14029005f",
+      "instruction": "DIVSS XMM1,XMM0"
+    },
+    {
+      "address": "140290063",
+      "instruction": "MOVSS XMM0,dword ptr [0x140322900]"
+    },
+    {
+      "address": "14029006b",
+      "instruction": "SUBSS XMM0,XMM1"
+    },
+    {
+      "address": "14029006f",
+      "instruction": "MOV RBX,qword ptr [RSP + 0x30]"
+    },
+    {
+      "address": "140290074",
+      "instruction": "ADD RSP,0x20"
+    },
+    {
+      "address": "140290078",
+      "instruction": "POP RDI"
+    },
+    {
+      "address": "140290079",
+      "instruction": "RET"
+    }
+  ],
+  "count": 42
+}

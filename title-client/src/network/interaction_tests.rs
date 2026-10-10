@@ -57,7 +57,11 @@ fn session() -> Session {
         items.records.push(item);
     }
     items.records[2].action = 17; // ordinary foreground
+    items.records[2].break_hits = 18;
+    items.records[2].reset_time = 8;
     items.records[4].action = 18; // ordinary background
+    items.records[4].break_hits = 60;
+    items.records[4].reset_time = 5;
     let mut session = Session::new("Probe").unwrap();
     session.state = State::WorldLoaded;
     session.items = Some(Arc::new(items));
@@ -74,6 +78,70 @@ fn session() -> Session {
 }
 fn receive(session: &mut Session, bytes: &[u8]) {
     session.receive(bytes, Duration::ZERO).unwrap();
+}
+
+#[test]
+fn damage_accumulates_without_removal_and_expires_after_last_hit() {
+    let mut s = session();
+    s.world.as_mut().unwrap().tiles[26].foreground = 2;
+    let mut damage = tile_packet(2, 6, [2, 3]);
+    damage[4] = 8;
+    s.receive(&damage, Duration::from_millis(100)).unwrap();
+    let tile = &s.world.as_ref().unwrap().tiles[26];
+    assert_eq!(tile.foreground, 2);
+    assert_eq!(tile.damage.amount, 6);
+    assert_eq!(tile.damage.crack_frame(18), Some(1));
+    s.receive(&damage, Duration::from_millis(200)).unwrap();
+    assert_eq!(
+        s.world.as_ref().unwrap().tiles[26].damage.crack_frame(18),
+        Some(2)
+    );
+    let revision = s.scene_revision;
+    s.tick(Duration::from_millis(8200)).unwrap(); // strict expiry < now
+    assert_eq!(s.world.as_ref().unwrap().tiles[26].damage.amount, 12);
+    assert_eq!(s.scene_revision, revision);
+    s.tick(Duration::from_millis(8201)).unwrap();
+    assert_eq!(s.world.as_ref().unwrap().tiles[26].damage.amount, 0);
+    assert_eq!(s.scene_revision, revision + 1);
+    s.receive(&damage, Duration::from_millis(8300)).unwrap();
+    s.receive(&damage, Duration::from_millis(8500)).unwrap();
+    s.receive(&damage, Duration::from_millis(8700)).unwrap();
+    assert_eq!(s.world.as_ref().unwrap().tiles[26].damage.amount, 18);
+    assert_eq!(
+        s.world.as_ref().unwrap().tiles[26].damage.crack_frame(18),
+        Some(3)
+    );
+    assert_eq!(s.world.as_ref().unwrap().tiles[26].foreground, 2);
+    assert!(s.world.as_ref().unwrap().objects.is_empty());
+    receive(&mut s, &tile_packet(2, 18, [2, 3]));
+    assert_eq!(s.world.as_ref().unwrap().tiles[26].damage.amount, 0);
+}
+
+#[test]
+fn damage_uses_exposed_layer_caps_increment_and_rejects_bad_packets_atomically() {
+    let mut s = session();
+    s.world.as_mut().unwrap().tiles[26].background = 4;
+    let mut damage = tile_packet(2, 6, [2, 3]);
+    damage[4] = 8;
+    receive(&mut s, &damage);
+    assert_eq!(
+        s.world.as_ref().unwrap().tiles[26].damage.crack_frame(60),
+        Some(0)
+    );
+    for (value, coords) in [(-1, [2, 3]), (256, [2, 3]), (6, [-1, 3])] {
+        let mut malformed = tile_packet(2, value, coords);
+        malformed[4] = 8;
+        assert!(s.receive(&malformed, Duration::ZERO).is_err());
+        assert_eq!(s.world.as_ref().unwrap().tiles[26].damage.amount, 6);
+    }
+    integer(&mut damage, 20, 255);
+    receive(&mut s, &damage);
+    assert_eq!(s.world.as_ref().unwrap().tiles[26].damage.amount, 60);
+    receive(&mut s, &tile_packet(2, 2, [2, 3]));
+    assert_eq!(s.world.as_ref().unwrap().tiles[26].damage.amount, 0);
+    receive(&mut s, &tile_packet(2, 18, [2, 3]));
+    assert_eq!(s.world.as_ref().unwrap().tiles[26].background, 4);
+    assert_eq!(s.inventory.quantity(2), 5);
 }
 
 #[test]
@@ -277,4 +345,82 @@ fn map_objects_before_local_spawn_do_not_fail_movement_poll() {
     assert!(session.take_outgoing().is_none());
     assert_eq!(session.world.as_ref().unwrap().objects.len(), 1);
     assert_eq!(session.inventory.quantity(2), 5);
+}
+
+#[test]
+fn hud_requests_preserve_inventory_and_use_recovered_forms() {
+    let mut s = session();
+    let before = s.inventory.clone();
+    s.hud_request("respawn").unwrap();
+    assert_eq!(
+        s.take_outgoing().unwrap(),
+        wire::text_packet(2, "action|respawn\n")
+    );
+    s.hud_request("growid").unwrap();
+    assert_eq!(
+        s.take_outgoing().unwrap(),
+        wire::text_packet(2, "action|growid\n")
+    );
+    s.hud_request("store").unwrap();
+    assert_eq!(
+        s.take_outgoing().unwrap(),
+        wire::text_packet(2, "action|store\nlocation|bottommenu\n")
+    );
+    assert!(s.hud_request("drop").is_err());
+    assert!(s.take_outgoing().is_none());
+    s.inventory.select(2);
+    for (action, body) in [
+        ("drop", "action|drop\n|itemID|2\n"),
+        ("trash", "action|trash\n|itemID|2\n"),
+        ("info", "action|info\n|itemID|2\n|count|5\n"),
+    ] {
+        s.hud_request(action).unwrap();
+        assert_eq!(s.take_outgoing().unwrap(), wire::text_packet(2, body));
+    }
+    assert_eq!(s.inventory.stacks, before.stacks);
+}
+
+#[test]
+fn chat_and_commands_use_native_text_envelope() {
+    let mut s = session();
+    for text in ["Hello world!", "/help", "/give 4 7", "Hello \u{1f980}"] {
+        assert!(s.send_chat(text).unwrap());
+        assert_eq!(
+            s.take_outgoing().unwrap(),
+            wire::text_packet(2, &format!("action|input\n|text|{text}"))
+        );
+        assert!(s.take_outgoing().is_none());
+    }
+    assert!(!s.send_chat("   ").unwrap());
+    for text in [
+        "bad|field",
+        "bad\nfield",
+        "bad\rfield",
+        "bad\0field",
+        &"a".repeat(257),
+    ] {
+        assert!(s.send_chat(text).is_err());
+        assert!(s.take_outgoing().is_none());
+    }
+    assert!(s.send_chat(&"a".repeat(256)).unwrap());
+    s.take_outgoing();
+    s.state = State::WorldSelectReady;
+    assert!(s.send_chat("/help").is_err());
+    assert!(s.take_outgoing().is_none());
+}
+
+#[test]
+fn text_log_replies_reach_bounded_chat_history() {
+    let mut s = session();
+    for index in 0..40 {
+        s.receive(
+            &wire::text_packet(3, &format!("action|log\nmsg|Reply {index}")),
+            Duration::ZERO,
+        )
+        .unwrap();
+    }
+    assert_eq!(s.console.len(), 32);
+    assert_eq!(s.console.front().unwrap(), "Reply 8");
+    assert_eq!(s.console.back().unwrap(), "Reply 39");
+    assert_eq!(s.server_message.as_deref(), Some("Reply 39"));
 }

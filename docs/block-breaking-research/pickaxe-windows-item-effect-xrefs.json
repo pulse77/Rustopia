@@ -1,0 +1,13 @@
+{
+  "references": [
+    {
+      "from_address": "140277e63",
+      "type": "DATA",
+      "from_function": "FUN_140276360"
+    }
+  ],
+  "count": 1,
+  "offset": 0,
+  "limit": 100,
+  "total": 1
+}

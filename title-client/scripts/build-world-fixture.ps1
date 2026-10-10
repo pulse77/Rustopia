@@ -12,6 +12,8 @@ foreach ($file in @('main.cpp', 'protocol.hpp', 'items.hpp', 'gameplay.hpp', 'se
     Copy-Item -LiteralPath (Join-Path $serverRoot $file) -Destination (Join-Path $sourceRoot $file)
 }
 Copy-Item -LiteralPath (Join-Path $serverRoot 'items') -Destination (Join-Path $sourceRoot 'items') -Recurse
+& (Join-Path $PSScriptRoot 'apply-multiplayer-server.ps1') -SourceDirectory $sourceRoot
+if ($LASTEXITCODE -ne 0) { throw 'Multiplayer fixture patch failed' }
 $sessionPath = Join-Path $sourceRoot 'session.hpp'
 $sessionSource = [IO.File]::ReadAllText($sessionPath)
 $needle = '    if(action=="join_request") {'

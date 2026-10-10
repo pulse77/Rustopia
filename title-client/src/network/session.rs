@@ -5,6 +5,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 pub const ACCEPT: &[u8] = b"OnSuperMainStartAcceptLogonHrdxs47254722215a";
+#[cfg(test)]
+#[path = "player_tests.rs"]
+mod player_tests;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum State {
     Connecting,
@@ -124,6 +127,15 @@ impl Session {
     }
     pub fn tick(&mut self, now: Duration) -> Result<(), String> {
         self.clock = now;
+        if let Some(world) = &mut self.world {
+            let mut expired = false;
+            for tile in &mut world.tiles {
+                expired |= tile.damage.expire(now);
+            }
+            if expired {
+                self.scene_revision = self.scene_revision.wrapping_add(1);
+            }
+        }
         let mut i = 0;
         while i < self.pending.len() {
             if self.pending[i].0 <= now {
@@ -137,6 +149,21 @@ impl Session {
             self.fail("connection, login, item/media transfer or world selection timed out");
         }
         Ok(())
+    }
+    /// Windows string 140352820 supplies this envelope; commands use the same route.
+    pub fn send_chat(&mut self, text: &str) -> Result<bool, String> {
+        if self.state != State::WorldLoaded {
+            return Err("Enter a world before sending chat.".into());
+        }
+        if text.len() > 256 || text.chars().any(|c| c.is_control() || c == '|') {
+            return Err("Chat supports up to 256 bytes without control characters or |.".into());
+        }
+        if text.trim().is_empty() {
+            return Ok(false);
+        }
+        self.outgoing
+            .push_back(wire::text_packet(2, &format!("action|input\n|text|{text}")));
+        Ok(true)
     }
     pub fn take_outgoing(&mut self) -> Option<Vec<u8>> {
         self.outgoing.pop_front()
@@ -168,10 +195,14 @@ impl Session {
                     }
                     Some(b"log") => {
                         if let Some(message) = wire::field(text, b"msg") {
-                            self.server_message = Some(
+                            let message =
                                 String::from_utf8_lossy(&message[..message.len().min(512)])
-                                    .into_owned(),
-                            );
+                                    .into_owned();
+                            self.server_message = Some(message.clone());
+                            self.console.push_back(message);
+                            if self.console.len() > 32 {
+                                self.console.pop_front();
+                            }
                         }
                     }
                     Some(b"world_validated") if self.state == State::WorldSelectReady => {
@@ -231,13 +262,19 @@ impl Session {
             }
             Message::Update(update)
                 if self.state == State::WorldLoaded
-                    && matches!(update.subtype, 3 | 9 | 13 | 14) =>
+                    && matches!(update.subtype, 3 | 8 | 9 | 13 | 14) =>
             {
                 let items = self
                     .items
                     .as_ref()
                     .ok_or("interaction requires item metadata")?;
                 match update.subtype {
+                    8 => crate::interaction::tile_damage(
+                        self.world.as_mut().ok_or("tile damage requires world")?,
+                        items,
+                        update.payload,
+                        now,
+                    )?,
                     9 => {
                         let selected = self.inventory.selected;
                         let mut inventory =
@@ -298,6 +335,23 @@ impl Session {
         if net_id != -1 {
             if let Some(player) = self.avatars.actors.get_mut(&net_id) {
                 match name.as_slice() {
+                    b"OnNameChanged" => {
+                        let Some(Variant::String(name)) = &slots[1] else {
+                            return Err("OnNameChanged needs a string".into());
+                        };
+                        // Windows 14024c878 -> 1401b59a8 copies the avatar name.
+                        // Country/legend suffix effects remain outside this ordinary branch.
+                        player.name = String::from_utf8_lossy(name).into_owned();
+                    }
+                    b"OnInvis" => {
+                        let value = match slots[1] {
+                            Some(Variant::UInt(v)) => v != 0,
+                            Some(Variant::Int(v)) => v != 0,
+                            _ => return Err("OnInvis needs an integer".into()),
+                        };
+                        // Windows 140251398 writes avatar+0x220.
+                        player.invisible = value;
+                    }
                     b"OnSetPos" => {
                         let Some(Variant::Vec2(pos)) = slots[1] else {
                             return Err("OnSetPos needs vec2".into());
@@ -398,10 +452,17 @@ impl Session {
                 }
             }
         } else if name == b"OnSpawn" && self.state == State::WorldLoaded {
-            if let Some(Variant::String(data)) = &slots[1] {
-                self.avatars.spawn(data)?;
-                self.spawn_position = self.avatars.local().map(|p| p.position);
-            }
+            let Some(Variant::String(data)) = &slots[1] else {
+                return Err("OnSpawn needs a string".into());
+            };
+            let previous_local = self.avatars.local_id;
+            let id = self.avatars.spawn(data)?;
+            // Replacement spawns must not inherit callbacks queued for an old actor.
+            self.pending.retain(|(_, target, _)| {
+                *target != id
+                    && !(previous_local != self.avatars.local_id && Some(*target) == previous_local)
+            });
+            self.spawn_position = self.avatars.local().map(|p| p.position);
         } else if name == b"OnRemove" && self.state == State::WorldLoaded {
             let Some(Variant::String(data)) = &slots[1] else {
                 return Err("OnRemove needs a string".into());
@@ -412,6 +473,7 @@ impl Session {
                 .parse()
                 .map_err(|_| "invalid remove ID")?;
             self.avatars.remove(id);
+            self.pending.retain(|(_, target, _)| *target != id);
             self.spawn_position = self.avatars.local().map(|p| p.position);
         } else if name == b"OnZoomCamera" && self.state == State::WorldLoaded {
             if let Some(Variant::Float(scale)) = slots[1] {
@@ -658,6 +720,40 @@ impl Session {
             3,
             &format!("action|world_button\nname|{target}\n"),
         ));
+        Ok(())
+    }
+    /// Windows pause14021df00 and inventory1401ff7ac request callbacks.
+    pub fn hud_request(&mut self, action: &str) -> Result<(), String> {
+        if self.state != State::WorldLoaded {
+            return Err("No world is loaded.".into());
+        }
+        let id = self.inventory.selected;
+        let count = self.inventory.quantity(id);
+        let text = match action {
+            "respawn" => {
+                if self.avatars.local().is_none() {
+                    return Ok(());
+                }
+                "action|respawn\n".into()
+            }
+            "growid" => "action|growid\n".into(),
+            "store" => "action|store\nlocation|bottommenu\n".into(),
+            "drop" | "trash" | "info" => {
+                if count == 0 {
+                    return Err("Select an item first.".into());
+                }
+                if action != "info" && matches!(id, 18 | 32) {
+                    return Err("This tool cannot be dropped or trashed.".into());
+                }
+                if action == "info" {
+                    format!("action|info\n|itemID|{id}\n|count|{count}\n")
+                } else {
+                    format!("action|{action}\n|itemID|{id}\n")
+                }
+            }
+            _ => return Err("Unknown world action".into()),
+        };
+        self.outgoing.push_back(wire::text_packet(2, &text));
         Ok(())
     }
     pub fn leave_world(&mut self) -> Result<(), String> {

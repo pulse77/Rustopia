@@ -1,0 +1,120 @@
+--- a/session.hpp
++++ b/session.hpp
+@@ -21,6 +21,7 @@
+     bool activity=false, edit_warning=false;
+     gameplay::Inventory inventory;
+     float x=1600,y=768;
++    wire::Bytes movement;
+ };
+ static gameplay::World test_game;
+ static std::map<ENetPeer*,Session*> world_players;
+@@ -48,14 +49,39 @@
+ static std::string field(const std::map<std::string,std::string>& f,const std::string& key) {
+     auto i=f.find(key); return i==f.end()?"":i->second;
+ }
++static void leave_players(ENetPeer* peer) {
++    auto found=world_players.find(peer);
++    if(found==world_players.end()) return;
++    auto id=found->second->id;
++    world_players.erase(found); // Remove before broadcasting; session may be destroyed next.
++    for(const auto& player:world_players)
++        if(player.first->state==ENET_PEER_STATE_CONNECTED)
++            call(player.first,{wire::Variant::str("OnRemove"),wire::Variant::str("netID|"+std::to_string(id)+"\n")});
++    log("PLAYER_LEAVE id="+std::to_string(id)+" remaining="+std::to_string(world_players.size()));
++}
++static std::string spawn_record(const Session& s,const std::string& type) {
++    return "spawn|avatar\nnetID|"+std::to_string(s.id)+"\nuserID|"+std::to_string(s.id)
++        +"\nname|"+s.name+"\ncountry|"+s.country
++        +"\nposXY|"+std::to_string(s.x)+"|"+std::to_string(s.y)+"\ntype|"+type
++        +"\ninvis|0\nmstate|0\nsmstate|0\ncolrect|0|0|20|30\n";
++}
++static wire::Bytes player_snapshot(const Session& s) {
++    auto b=s.movement.empty()?wire::update(0,{},int32_t(s.id),0):s.movement;
++    wire::put32(b,8,s.id);
++    // Initial state at the current location; do not replay transient actions to late joiners.
++    wire::put32(b,16,(wire::at32(b.data()+16)&0x30u)|4u);
++    wire::put_float(b,28,s.x); wire::put_float(b,32,s.y);
++    return b;
++}
+ static void world_menu(ENetPeer* peer,Session& s) {
+-    world_players.erase(peer);
++    leave_players(peer);
+     call(peer,{wire::Variant::str("OnRequestWorldSelectMenu"),
+         wire::Variant::str("default|TEST\nadd_floater|TEST|0|0.5|3529161471\n")});
+     transition(peer,s,Phase::menu,"client requested game/menu; select TEST");
+     s.activity=false; s.edit_warning=false;
+ }
+ static void join_test(ENetPeer* peer,Session& s,const Options& options) {
++    s.movement.clear();
+     s.x=options.spawn_mode=="air"?160.0f:1600.0f;
+     s.y=options.spawn_mode=="air"?160.0f:768.0f;
+     auto world=wire::update(4,test_game.serialize()); send_bytes(peer,world);
+@@ -68,14 +94,17 @@
+     if(options.join_stage=="inventory") {
+         transition(peer,s,Phase::inventory_sent,"diagnostic stop after inventory; avatar withheld"); return;
+     }
+-    call(peer,{wire::Variant::str("OnSpawn"),wire::Variant::str(
+-        "spawn|avatar\nnetID|"+std::to_string(s.id)+"\nuserID|"+std::to_string(s.id)
+-        +"\nname|"+s.name+"\ncountry|"+s.country
+-        +"\nposXY|"+(options.spawn_mode=="air"?"160|160":"1600|768")
+-        +"\ntype|"+(options.spawn_mode=="remote"?"remote":"local")
+-        +"\ninvis|0\nmstate|0\nsmstate|0\ncolrect|0|0|20|30\n")});
++    call(peer,{wire::Variant::str("OnSpawn"),wire::Variant::str(spawn_record(s,options.spawn_mode=="remote"?"remote":"local"))});
++    for(const auto& player:world_players) {
++        if(player.first==peer || player.first->state!=ENET_PEER_STATE_CONNECTED) continue;
++        call(peer,{wire::Variant::str("OnSpawn"),wire::Variant::str(spawn_record(*player.second,"remote"))});
++        send_bytes(peer,player_snapshot(*player.second));
++        call(player.first,{wire::Variant::str("OnSpawn"),wire::Variant::str(spawn_record(s,"remote"))});
++        send_bytes(player.first,player_snapshot(s));
++    }
+     transition(peer,s,Phase::world,"queued map, inventory and local avatar; client rendering unconfirmed");
+     world_players[peer]=&s;
++    log("PLAYER_JOIN id="+std::to_string(s.id)+" players="+std::to_string(world_players.size()));
+ }
+ static void handle_text(ENetPeer* peer,Session& s,const Options& options,const wire::Items& items,
+                         uint32_t type,const std::map<std::string,std::string>& f) {
+@@ -132,7 +161,7 @@
+         return;
+     }
+     if(action=="quit") {
+-        world_players.erase(peer);
++        leave_players(peer);
+         log("STATE "+endpoint(peer)+" "+phase_name(s.phase)+" -> DISCONNECTING client action|quit");
+         enet_peer_disconnect_later(peer,0); return;
+     }
+@@ -175,10 +204,21 @@
+     }
+     n=frame;
+     if(subtype==0 && s.phase==Phase::world && n==60) {
+-        float x,y; std::memcpy(&x,p+28,4); std::memcpy(&y,p+32,4);
+-        if(std::isfinite(x) && std::isfinite(y) && x>=0 && x<3200 && y>=0 && y<1920) { s.x=x; s.y=y; }
++        float x,y,vx,vy; std::memcpy(&x,p+28,4); std::memcpy(&y,p+32,4);
++        std::memcpy(&vx,p+36,4); std::memcpy(&vy,p+40,4);
++        if(!std::isfinite(x) || !std::isfinite(y) || x<0 || x>=3200 || y<0 || y>=1920
++            || !std::isfinite(vx) || !std::isfinite(vy) || std::abs(vx)>1000000 || std::abs(vy)>1000000) {
++            log("REJECT movement floats id="+std::to_string(s.id)); return;
++        }
++        s.x=x; s.y=y;
++        s.movement=wire::Bytes(p,p+n);
++        // Bind sender identity to the connection, never to a client-provided netID.
++        wire::put32(s.movement,8,s.id);
++        for(const auto& player:world_players)
++            if(player.first!=peer && player.first->state==ENET_PEER_STATE_CONNECTED)
++                send_bytes(player.first,s.movement);
+         if(!s.activity) { log("CLIENT_ACTIVITY after world/spawn (rendering still requires game confirmation)"); s.activity=true; }
+-        return; // Local avatar controller moves on the client; no other avatars in this milestone.
++        return; // Sender simulates locally; other clients consume the relayed receiver state.
+     }
+     if((subtype==3 || subtype==11) && s.phase==Phase::world && n==60) {
+         gameplay::Result result;
+--- a/main.cpp
++++ b/main.cpp
+@@ -613,7 +613,7 @@
+             else log("ERROR sending hello");
+         } else if (event.type == ENET_EVENT_TYPE_DISCONNECT) {
+             log("DISCONNECT " + endpoint(event.peer) + " data=" + std::to_string(event.data));
+-            world_players.erase(event.peer);
++            leave_players(event.peer);
+             sessions.erase(event.peer);
+         } else if (event.type == ENET_EVENT_TYPE_RECEIVE) {
+             const auto length = event.packet->dataLength;

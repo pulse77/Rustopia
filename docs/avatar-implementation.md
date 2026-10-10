@@ -4,6 +4,10 @@ Implementation date: 2026-10-10. The user explicitly asked to implement from the
 
 Avatar visual follow-up: [limbs and animation recovery](avatar-rendering-research/README.md) replaces the provisional head-cell walking and feet-alpha anchor described below with recovered separate limbs, facial layers, ordinary pose updates and shadow composition. The earlier visual approximations are historical; full equipment/special-pose parity remains incomplete.
 
+Other-player follow-up: [remote players](remote-players.md) adds name/visibility callbacks,
+correction and reused-ID lifetime protections, and multiplayer packet/render fixtures.
+It also records the supplied server's missing multiplayer broadcasts.
+
 ## Scope and provenance
 
 The existing Rust/Bevy client now owns local and remote player state rather than using only a spawn coordinate. `title-client/src/avatar.rs` supplies checked spawn geometry/identity, movement state, ordinary local controller, pixel collision sweep, sender and camera transforms. Session dispatch connects this to the existing world reader and private ENet connection. Rendering continues through the existing CPU canvas presented by Bevy, using the original `player_head.rttex` and `player_face.rttex` assets; no generated artwork or proprietary assets are included in source.

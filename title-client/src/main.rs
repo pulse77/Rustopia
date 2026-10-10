@@ -13,7 +13,9 @@ mod render;
 mod runtime;
 mod save;
 mod secondary;
+mod tile_visuals;
 mod world;
+mod world_hud;
 mod world_view;
 fn main() {
     if let Err(error) = runtime::run() {
