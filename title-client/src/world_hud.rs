@@ -180,13 +180,14 @@ fn slot(
     );
     if let Some(id) = occupied {
         if let Some(item) = db.records.get(id as usize) {
+            let frame = crate::tile_visuals::icon_frame(item);
             let path = format!("game/{}", String::from_utf8_lossy(&item.texture));
             if let Some(t) = textures.get(&path) {
                 c.blit(
                     t,
                     Rect {
-                        x: item.texture_x as f32 * 32.,
-                        y: item.texture_y as f32 * 32.,
+                        x: frame[0] as f32 * 32.,
+                        y: frame[1] as f32 * 32.,
                         w: 32.,
                         h: 32.,
                     },

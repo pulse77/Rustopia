@@ -34,6 +34,12 @@ an ordinary block from the selected stack. Walk over a dropped item to request
 pickup. The world and quantities change on server replies. Inventory paging,
 quantities and item icons use the loaded catalog and original textures.
 
+Dirt surfaces now use the original grass-topped connected frames, with edges
+and corners selected from neighboring tiles. Covered dirt joins into the dirt
+mass; inventory and dropped dirt use the grass-topped representative frame.
+Horizontal, vertical, outer-edge and cave connection modes are also supported.
+See [tile connection recovery](../docs/tile-connections.md) for evidence and limits.
+
 The base punch interval and ordinary reach come from Windows static evidence.
 Wrench use, seeds, tile extras, equipment-specific rules, gem balance, damage
 cracks, punch animation/audio and exact native inventory layout remain pending.
@@ -148,8 +154,8 @@ The source is MIT licensed; dependency license metadata is in
 
 ## Private-server login, item/media validation and world-select response
 
-Build the current source; the previous `dist/Growtopia.exe` remains the title-only
-artifact until repackaged. Launch with an explicit IP endpoint, select Play
+The packaged `dist/Growtopia.exe` includes the current gameplay reconstruction.
+Launch with an explicit IP endpoint, select Play
 Online, disable GrowID, enter an ASCII guest name and press Connect:
 
 ```powershell
