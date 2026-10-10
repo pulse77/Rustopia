@@ -54,7 +54,7 @@ ulonglong FUN_1400e28a4(undefined1 *param_1,float param_2,float param_3,int para
   undefined8 local_b8;
   ulonglong local_b0;
   ulonglong local_a8;
-  
+
   local_f0 = 0xfffffffffffffffe;
   local_a8 = DAT_1403fff60 ^ (ulonglong)auStack_1a8;
   uVar11 = 0;
@@ -891,5 +891,3 @@ LAB_1400e30a6:
   uVar9 = FUN_1402a70d8(uVar10,uVar9,uVar16,uVar8);
   return uVar9;
 }
-
-

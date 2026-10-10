@@ -42,7 +42,7 @@ AvatarRenderer::RenderArmAndSleeve
   int local_b0;
   uint local_ac;
   long local_a8;
-  
+
   lVar5 = ___stack_chk_guard;
                     /* try { // try from 00ab0520 to 00bb0557 has its CatchHandler @ 00ab0520
                        catch() { ... } // from try @ 00ab0520 with catch @ 00ab0520
@@ -188,5 +188,3 @@ LAB_00ab0904:
                     /* WARNING: Subroutine does not return */
   __stack_chk_fail();
 }
-
-

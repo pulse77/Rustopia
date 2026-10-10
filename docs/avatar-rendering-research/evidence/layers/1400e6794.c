@@ -28,7 +28,7 @@ void FUN_1400e6794(longlong param_1,float param_2,float param_3,undefined4 param
   float local_c4;
   float local_b8;
   float local_b4;
-  
+
   iVar7 = DAT_14040a8ac + 0x18;
   iVar2 = *(int *)(*(longlong *)(param_1 + 8) + 0x1358);
   uVar9 = (uint)*(byte *)(*(longlong *)(param_1 + 8) + 0x12d0);
@@ -166,5 +166,3 @@ void FUN_1400e6794(longlong param_1,float param_2,float param_3,undefined4 param
   }
   return;
 }
-
-

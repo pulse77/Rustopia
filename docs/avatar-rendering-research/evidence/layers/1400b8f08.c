@@ -8,5 +8,3 @@ undefined4 FUN_1400b8f08(longlong param_1)
   }
   return 0;
 }
-
-

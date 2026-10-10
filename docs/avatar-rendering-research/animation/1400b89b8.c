@@ -5,7 +5,7 @@ void FUN_1400b89b8(longlong param_1)
   undefined1 local_28 [16];
   undefined8 local_18;
   undefined8 local_10;
-  
+
   local_18 = 0;
   local_10 = 0xf;
   local_28[0] = 0;
@@ -19,5 +19,3 @@ void FUN_1400b89b8(longlong param_1)
   *(undefined4 *)(param_1 + 0x12c0) = 0xbf800000;
   return;
 }
-
-

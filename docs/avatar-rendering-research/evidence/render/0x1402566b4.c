@@ -5,7 +5,7 @@ void FUN_1402566b4(longlong param_1)
 
 {
   longlong *plVar1;
-  
+
   DAT_14040b948 = DAT_14040b948 + 9.0;
   plVar1 = (longlong *)**(longlong **)(param_1 + 0x18);
   if (plVar1 != *(longlong **)(param_1 + 0x18)) {
@@ -19,5 +19,3 @@ void FUN_1402566b4(longlong param_1)
   }
   return;
 }
-
-

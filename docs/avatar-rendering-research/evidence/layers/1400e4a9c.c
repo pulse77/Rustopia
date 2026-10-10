@@ -40,7 +40,7 @@ void FUN_1400e4a9c(ulonglong param_1,float param_2,undefined8 param_3,undefined4
   float local_ec;
   float local_e0;
   float local_dc;
-  
+
   DAT_14040a8b0 = DAT_14040a8b0 + 65327.9;
   uVar16 = 0;
   auVar23._8_4_ = in_XMM2_Dc;
@@ -518,5 +518,3 @@ LAB_1400e5d21:
   }
   return;
 }
-
-

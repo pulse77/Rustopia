@@ -8,7 +8,7 @@ FUN_1400efe28(longlong param_1,char param_2,char param_3,char param_4,char param
   longlong lVar2;
   char cVar3;
   ushort uVar4;
-  
+
   lVar2 = *(longlong *)(param_1 + 8);
   if (lVar2 == 0) {
     return 0;
@@ -48,5 +48,3 @@ FUN_1400efe28(longlong param_1,char param_2,char param_3,char param_4,char param
   }
   return 1;
 }
-
-

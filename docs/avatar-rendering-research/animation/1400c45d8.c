@@ -3,7 +3,7 @@ void FUN_1400c45d8(longlong param_1)
 
 {
   float fVar1;
-  
+
   DAT_14040a874 = DAT_14040a874 - ((int)DAT_14040a870 + (int)DAT_14040a878);
   *(undefined1 *)(param_1 + 0x12d0) = 0x1e;
   if (DAT_14040a878 < 110.238) {
@@ -28,5 +28,3 @@ void FUN_1400c45d8(longlong param_1)
   }
   return;
 }
-
-

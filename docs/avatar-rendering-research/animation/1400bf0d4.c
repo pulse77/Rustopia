@@ -13,7 +13,7 @@ void FUN_1400bf0d4(longlong param_1)
   longlong lVar9;
   float fVar10;
   float fVar11;
-  
+
   if (*(char *)(param_1 + 0x1294) == '\x0e') {
     *(undefined1 *)(param_1 + 0x1294) = 0;
   }
@@ -146,4 +146,3 @@ LAB_1400bf5fb:
   FUN_14008bba4(param_1 + 0x12c8,fVar10,fVar11);
   return;
 }
-

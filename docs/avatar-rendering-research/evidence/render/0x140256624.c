@@ -3,7 +3,7 @@ void FUN_140256624(longlong param_1)
 
 {
   longlong *plVar1;
-  
+
   plVar1 = (longlong *)**(longlong **)(param_1 + 0x18);
   if (plVar1 != *(longlong **)(param_1 + 0x18)) {
     do {
@@ -15,5 +15,3 @@ void FUN_140256624(longlong param_1)
   }
   return;
 }
-
-

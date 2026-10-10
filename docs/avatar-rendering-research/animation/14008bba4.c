@@ -4,7 +4,7 @@ void FUN_14008bba4(float *param_1,float param_2,float param_3)
 {
   float fVar1;
   float fVar2;
-  
+
   fVar1 = ABS(param_2 - *param_1);
   fVar2 = fVar1;
   if (param_3 <= fVar1) {
@@ -44,5 +44,3 @@ void FUN_14008bba4(float *param_1,float param_2,float param_3)
   }
   return;
 }
-
-

@@ -10,7 +10,7 @@ void FUN_1400bfb88(longlong param_1)
   float local_resc;
   float local_res10;
   float local_res14;
-  
+
   DAT_14040a874 = DAT_14040a874 + 0xd;
   fVar2 = *(float *)(param_1 + 0x1230);
   local_res8 = 0;
@@ -97,5 +97,3 @@ void FUN_1400bfb88(longlong param_1)
   }
   return;
 }
-
-

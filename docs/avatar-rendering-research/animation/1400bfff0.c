@@ -11,7 +11,7 @@ void FUN_1400bfff0(longlong param_1)
   undefined8 uVar7;
   float fVar8;
   float fVar9;
-  
+
   if (DAT_14040a878 < 72.4024) {
     DAT_14040a874 = DAT_14040a874 - DAT_14040a870;
   }
@@ -193,4 +193,3 @@ LAB_1400c06e5:
   FUN_14008bba4(param_1 + 0x12c8,fVar9,fVar8 * 900.0);
   return;
 }
-

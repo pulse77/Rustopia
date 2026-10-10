@@ -28,7 +28,7 @@ void FUN_1400ea14c(longlong param_1,undefined4 param_2,undefined4 param_3,uint p
   undefined4 local_8c;
   undefined4 local_80;
   undefined4 local_7c;
-  
+
   if (DAT_14040a8b0 < 159.82) {
     DAT_14040a8ac = DAT_14040a8ac - DAT_14040a8a8;
   }
@@ -153,5 +153,3 @@ void FUN_1400ea14c(longlong param_1,undefined4 param_2,undefined4 param_3,uint p
   }
   return;
 }
-
-

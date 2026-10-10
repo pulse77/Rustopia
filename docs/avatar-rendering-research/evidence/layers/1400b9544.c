@@ -7,7 +7,7 @@ undefined1 FUN_1400b9544(longlong param_1)
   int iVar3;
   undefined8 uVar4;
   undefined1 uVar5;
-  
+
   cVar1 = FUN_14027220c(*(undefined2 *)(param_1 + 0x1c));
   uVar5 = 0;
   if (cVar1 != '\0') {
@@ -21,5 +21,3 @@ undefined1 FUN_1400b9544(longlong param_1)
   }
   return uVar5;
 }
-
-

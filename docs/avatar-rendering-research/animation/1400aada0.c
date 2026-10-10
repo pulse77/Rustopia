@@ -52,7 +52,7 @@ void FUN_1400aada0(longlong param_1)
   undefined8 local_f8;
   undefined8 local_f0;
   undefined8 local_e8;
-  
+
   local_e8 = 0xfffffffffffffffe;
   fVar24 = DAT_14040b8b8 - DAT_14040b8c4 * 0.5;
   uVar8 = FUN_1400a2050();
@@ -796,5 +796,3 @@ LAB_1400abbd5:
   }
   return;
 }
-
-

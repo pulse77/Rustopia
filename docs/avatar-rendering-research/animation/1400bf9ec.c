@@ -5,7 +5,7 @@ void FUN_1400bf9ec(longlong param_1)
   byte bVar1;
   longlong lVar2;
   float fVar3;
-  
+
   *(undefined1 *)(param_1 + 0x12d0) = 3;
   FUN_14008bba4(param_1 + 0x12c4,0x43340000,*(float *)(param_1 + 0x1314) * 600.0);
   FUN_14008bba4(param_1 + 0x12c8,0x43340000,*(float *)(param_1 + 0x1314) * 600.0);
@@ -34,5 +34,3 @@ void FUN_1400bf9ec(longlong param_1)
   }
   return;
 }
-
-

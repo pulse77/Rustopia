@@ -7,7 +7,7 @@ void FUN_1400c4748(longlong param_1)
   undefined4 uVar3;
   float fVar4;
   uint uVar5;
-  
+
   DAT_14040a874 = DAT_14040a874 - ((int)DAT_14040a870 + (int)DAT_14040a878);
   fVar4 = *(float *)(param_1 + 0x12c8);
   *(undefined1 *)(param_1 + 0x12d0) = 0xc;
@@ -88,5 +88,3 @@ void FUN_1400c4748(longlong param_1)
   }
   return;
 }
-
-

@@ -5,7 +5,7 @@ bool FUN_1400efd84(undefined8 param_1,char param_2,char param_3,char param_4,cha
 {
   char cVar1;
   bool bVar2;
-  
+
   bVar2 = false;
   if (param_2 != '\0') {
     return false;
@@ -28,5 +28,3 @@ bool FUN_1400efd84(undefined8 param_1,char param_2,char param_3,char param_4,cha
   DAT_14040a8ac = DAT_14040a8ac - ((int)DAT_14040a8a8 + (int)DAT_14040a8b0);
   return bVar2;
 }
-
-

@@ -8,5 +8,3 @@ void FUN_1400c5040(longlong param_1)
                 *(float *)(param_1 + 0x1314) * 300.0);
   return;
 }
-
-

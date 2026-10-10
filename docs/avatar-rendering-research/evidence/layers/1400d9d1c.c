@@ -32,7 +32,7 @@ void FUN_1400d9d1c(longlong param_1,longlong param_2,float *param_3)
   float local_d4;
   float local_c8;
   float local_c4;
-  
+
   lVar10 = FUN_1400a2050();
   DAT_14040a8b0 = DAT_14040a8b0 + 8.0;
   fVar21 = ((float)(*(uint *)(lVar10 + 0x2ec) % 2000) * 360.0) / 2000.0;
@@ -185,5 +185,3 @@ void FUN_1400d9d1c(longlong param_1,longlong param_2,float *param_3)
   }
   return;
 }
-
-

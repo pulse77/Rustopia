@@ -6,7 +6,7 @@ void FUN_1400bf68c(longlong param_1)
   undefined4 uVar2;
   undefined4 uVar3;
   float fVar4;
-  
+
   if (*(char *)(param_1 + 0x125f) == '\0') {
     if (*(char *)(param_1 + 0x1261) == '\0') {
       FUN_14008e514(param_1 + 0x12b4,*(undefined4 *)(param_1 + 0x12b8),
@@ -105,4 +105,3 @@ void FUN_1400bf68c(longlong param_1)
   }
   return;
 }
-

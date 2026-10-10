@@ -5,7 +5,7 @@ void FUN_1400c3084(longlong param_1)
   float fVar1;
   undefined4 uVar2;
   float fVar3;
-  
+
   if ((10.0 < ABS(*(float *)(param_1 + 0x1238))) || (10.0 < ABS(*(float *)(param_1 + 0x123c)))) {
     FUN_1400c4fb4();
   }
@@ -55,5 +55,3 @@ void FUN_1400c3084(longlong param_1)
   }
   return;
 }
-
-

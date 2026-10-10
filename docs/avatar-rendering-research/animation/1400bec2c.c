@@ -7,7 +7,7 @@ void FUN_1400bec2c(longlong param_1)
   int iVar3;
   float fVar4;
   float fVar5;
-  
+
   if (*(char *)(param_1 + 0x125f) != '\0') {
     *(undefined1 *)(param_1 + 0x1294) = 0;
     DAT_14040a878 = DAT_14040a878 + 2.0;
@@ -121,5 +121,3 @@ LAB_1400bf0a1:
   FUN_14008bba4(param_1 + 0x12c8,fVar4,fVar5);
   return;
 }
-
-

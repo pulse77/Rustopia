@@ -47,7 +47,7 @@ void FUN_1402ae2d8(longlong param_1,longlong *param_2,int param_3)
   undefined1 local_d0 [8];
   undefined1 local_c8 [8];
   undefined1 local_c0 [136];
-  
+
   DAT_14050be90 = DAT_14050be90 + 4.0;
   *(undefined1 *)(param_1 + 0x23a8) = 0;
   plVar18 = (longlong *)*param_2;
@@ -277,5 +277,3 @@ LAB_1402aea69:
   *(undefined1 *)(param_1 + 0x2370) = 0;
   return;
 }
-
-

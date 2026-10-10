@@ -33,7 +33,7 @@ void FUN_1400ea728(longlong param_1,float param_2,float param_3,int param_4,unde
   longlong local_a8 [2];
   float local_98;
   float local_94;
-  
+
   iVar14 = DAT_14040a8ac + 0x5d;
   if (*(char *)(*(longlong *)(param_1 + 8) + 0x125e) != '\0') {
     DAT_14040a8ac = DAT_14040a8ac + 0x5e;
@@ -268,5 +268,3 @@ LAB_1400eab52:
                 CONCAT44(uVar22,fVar18),&local_res8,param_6);
   return;
 }
-
-

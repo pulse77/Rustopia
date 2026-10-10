@@ -3,7 +3,7 @@ undefined8 FUN_1400efd04(undefined8 param_1,char param_2,char param_3,char param
 
 {
   int iVar1;
-  
+
   if (param_5 == '\0') {
     if (param_4 != '\0') {
       return 1;
@@ -24,5 +24,3 @@ undefined8 FUN_1400efd04(undefined8 param_1,char param_2,char param_3,char param
   }
   return 0;
 }
-
-

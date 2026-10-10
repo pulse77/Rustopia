@@ -47,5 +47,3 @@ LAB_14008b774:
   param_1[1] = param_2[1];
   return param_1;
 }
-
-

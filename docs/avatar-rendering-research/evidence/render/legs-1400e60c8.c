@@ -23,7 +23,7 @@ void FUN_1400e60c8(longlong param_1,float param_2,float param_3,undefined4 param
   float local_94;
   float local_88;
   float local_84;
-  
+
   if (*(char *)(*(longlong *)(param_1 + 8) + 0x125e) == '\0') {
     lVar6 = FUN_1400ad08c();
     if (*(short *)(lVar6 + 2) == 0) {
@@ -153,5 +153,3 @@ void FUN_1400e60c8(longlong param_1,float param_2,float param_3,undefined4 param
   }
   return;
 }
-
-

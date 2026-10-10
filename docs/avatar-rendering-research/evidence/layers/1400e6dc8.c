@@ -107,7 +107,7 @@ void FUN_1400e6dc8(longlong param_1,float param_2,float param_3,uint param_4,flo
   longlong *plStack_108;
   undefined ***local_e0;
   ulonglong local_d8;
-  
+
   local_130 = 0xfffffffffffffffe;
   local_d8 = DAT_1403fff60 ^ (ulonglong)auStack_378;
   local_2c8 = param_1;
@@ -1172,5 +1172,3 @@ LAB_1400e84e9:
   }
   return;
 }
-
-

@@ -21,5 +21,3 @@ void FUN_1400c4fb4(longlong param_1)
   *(char *)(param_1 + 0x12a8) = '\x01' - *(char *)(param_1 + 0x12a8);
   return;
 }
-
-

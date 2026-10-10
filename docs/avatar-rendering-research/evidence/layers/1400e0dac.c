@@ -10,7 +10,7 @@ void FUN_1400e0dac(longlong param_1,undefined4 param_2,undefined4 param_3,undefi
   undefined4 local_34;
   undefined4 local_28;
   undefined4 local_24;
-  
+
   local_38 = *(undefined4 *)(param_1 + 0x48);
   local_34 = *(undefined4 *)(param_1 + 0x4c);
   local_48 = 0;
@@ -22,5 +22,3 @@ void FUN_1400e0dac(longlong param_1,undefined4 param_2,undefined4 param_3,undefi
                 &local_48,param_5,0);
   return;
 }
-
-

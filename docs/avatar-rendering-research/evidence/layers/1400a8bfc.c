@@ -13,7 +13,7 @@ void FUN_1400a8bfc(longlong param_1,longlong param_2)
   longlong lVar9;
   ulonglong uVar10;
   longlong local_res8;
-  
+
   uVar8 = 0;
   if (*(char *)(param_1 + 0x125d) == '\0') {
     uVar4 = FUN_140246ce0(param_2);
@@ -144,5 +144,3 @@ LAB_1400a8eab:
   FUN_1400c4c64(param_1);
   return;
 }
-
-

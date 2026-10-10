@@ -11,7 +11,7 @@ void FUN_1400da540(longlong param_1,int param_2)
   longlong *plVar7;
   ulonglong uVar8;
   ulonglong uVar9;
-  
+
   lVar6 = *(longlong *)(param_1 + 8);
   uVar2 = *(undefined4 *)(lVar6 + 0x1210);
   *(undefined4 *)(param_1 + 0x28) = uVar2;
@@ -125,5 +125,3 @@ LAB_1400da6f9:
   *(undefined4 *)(param_1 + 0x38) = uVar2;
   return;
 }
-
-

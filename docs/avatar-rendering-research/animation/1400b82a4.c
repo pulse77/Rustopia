@@ -3,7 +3,7 @@ void FUN_1400b82a4(longlong param_1)
 
 {
   undefined4 uVar1;
-  
+
   *(undefined1 *)(param_1 + 0x1294) = 9;
   *(undefined1 *)(param_1 + 0x12d1) = 0;
   DAT_14040a874 = DAT_14040a874 - ((int)DAT_14040a870 + (int)DAT_14040a878);
@@ -20,5 +20,3 @@ void FUN_1400b82a4(longlong param_1)
   DAT_14040a878 = DAT_14040a878 + 8.0;
   return;
 }
-
-

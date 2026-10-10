@@ -17,7 +17,7 @@ void FUN_1400b83d4(longlong param_1)
   undefined1 local_98 [16];
   undefined8 local_88;
   undefined8 local_80;
-  
+
   *(undefined1 *)(param_1 + 0x1294) = 0xf;
   DAT_14040a874 = DAT_14040a874 - ((int)DAT_14040a870 + (int)DAT_14040a878);
   *(undefined1 *)(param_1 + 0x12d1) = 0;
@@ -80,5 +80,3 @@ void FUN_1400b83d4(longlong param_1)
   }
   return;
 }
-
-

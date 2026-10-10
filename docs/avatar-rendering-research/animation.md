@@ -161,4 +161,3 @@ Two standalone Rust sequence tests passed: rising→apex→falling→landing→s
 - Trace packet sender/receiver action bits, local input and OnAction dispatch into appropriate state entry rather than merely rendering a pose.
 - Recover blink, expression, transient scale/offset and particles together withbodyanimation; their timers are not interchangeable.
 - Later native recordings: matched dt/speed walking start-stop and reversal, rising/apex/falling/landing (idle andmoving), zero-velocity remote packets, correction duringmotion, both facings, swimming/sliding/modifier bits, each emote interruption, and representative equipped variants. Retain frame field snapshots alongside images; decompilation alone does not establish full avatar parity.
-

@@ -8,5 +8,3 @@ longlong FUN_1400f0780(void)
   }
   return DAT_14040a8a0;
 }
-
-

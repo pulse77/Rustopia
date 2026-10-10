@@ -27,7 +27,7 @@ void FUN_1400e9828(ulonglong param_1,float param_2,float param_3,int param_4,und
   float local_7c;
   float local_70;
   float local_6c;
-  
+
   uVar8 = FUN_1400b8f08(*(undefined8 *)(param_1 + 8));
   uVar16 = (undefined4)((ulonglong)in_stack_ffffffffffffff30 >> 0x20);
   if ((uVar8 & 2) != 0) {
@@ -259,5 +259,3 @@ LAB_1400ea002:
   FUN_1402a70d8(uVar12,uVar9,param_8,uVar15,&local_90,&local_80,2,param_6,0,&local_70,param_7,0);
   return;
 }
-
-

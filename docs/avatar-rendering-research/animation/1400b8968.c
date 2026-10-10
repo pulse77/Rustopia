@@ -12,5 +12,3 @@ void FUN_1400b8968(longlong param_1)
   DAT_14040a874 = DAT_14040a874 + 0x35;
   return;
 }
-
-

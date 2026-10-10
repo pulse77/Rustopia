@@ -17,7 +17,7 @@ void FUN_14024fde8(longlong param_1,longlong param_2)
   ulonglong local_50;
   ulonglong local_48;
   ulonglong local_40;
-  
+
   local_68 = 0xfffffffffffffffe;
   local_40 = DAT_1403fff60 ^ (ulonglong)auStack_88;
   local_48 = 0xf;
@@ -310,5 +310,3 @@ LAB_1402504ad:
   }
   return;
 }
-
-

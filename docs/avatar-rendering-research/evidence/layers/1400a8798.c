@@ -10,7 +10,7 @@ void FUN_1400a8798(longlong param_1)
   longlong lVar6;
   longlong lVar7;
   undefined4 uVar8;
-  
+
   DAT_14040a874 = DAT_14040a874 + 0x4b;
   *(undefined8 *)(param_1 + 0x1344) = 0;
   DAT_14040a874 = DAT_14040a874 + 1;
@@ -145,5 +145,3 @@ void FUN_1400a8798(longlong param_1)
   }
   return;
 }
-
-

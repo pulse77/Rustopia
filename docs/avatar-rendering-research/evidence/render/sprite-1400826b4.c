@@ -21,7 +21,7 @@ void FUN_1400826b4(longlong *param_1,undefined8 param_2,undefined8 param_3,int p
   float fStack_4c;
   undefined8 local_48;
   undefined8 uStack_40;
-  
+
   pfVar1 = param_6;
   if ((*param_6 != 0.0) || (param_6[1] != 0.0)) {
     if ((*(float *)(param_1 + 0x11) == (float)*(int *)((longlong)param_1 + 0x2c)) &&
@@ -78,5 +78,3 @@ void FUN_1400826b4(longlong *param_1,undefined8 param_2,undefined8 param_3,int p
   }
   return;
 }
-
-

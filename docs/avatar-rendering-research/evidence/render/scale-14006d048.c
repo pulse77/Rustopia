@@ -9,7 +9,7 @@ void FUN_14006d048(float *param_1,int param_2,float *param_3)
   float fVar5;
   float fVar6;
   float fVar7;
-  
+
   fVar6 = *param_3;
   fVar1 = param_3[1];
   *param_3 = fVar6 - 1.0;
@@ -73,5 +73,3 @@ LAB_14006d1c5:
   param_1[2] = fVar2 + fVar7;
   return;
 }
-
-

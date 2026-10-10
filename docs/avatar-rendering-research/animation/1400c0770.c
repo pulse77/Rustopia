@@ -4,7 +4,7 @@ void FUN_1400c0770(longlong param_1)
 {
   float fVar1;
   float fVar2;
-  
+
   *(undefined4 *)(param_1 + 0x12b8) = 0;
   *(undefined4 *)(param_1 + 0x12c0) = 0;
   FUN_14008e514(param_1 + 0x12b4,0,*(float *)(param_1 + 0x1314) * 30.0);
@@ -56,5 +56,3 @@ void FUN_1400c0770(longlong param_1)
   }
   return;
 }
-
-

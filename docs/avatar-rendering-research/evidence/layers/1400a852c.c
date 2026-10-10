@@ -13,7 +13,7 @@ void FUN_1400a852c(longlong param_1,undefined8 param_2,undefined8 param_3,undefi
   undefined1 local_res10 [8];
   undefined8 local_30;
   longlong *plStack_28;
-  
+
   if (*(longlong *)(param_1 + 0x1698) != 0) {
     local_30 = 0;
     plStack_28 = (longlong *)0x0;
@@ -105,5 +105,3 @@ void FUN_1400a852c(longlong param_1,undefined8 param_2,undefined8 param_3,undefi
   _eh_vector_destructor_iterator_((void *)(param_1 + 0x28),0x1c8,9,FUN_140178838);
   return;
 }
-
-

@@ -11,7 +11,7 @@ undefined8 FUN_1400ac9f4(longlong param_1,char param_2)
   undefined8 uVar7;
   float fVar8;
   undefined4 uVar9;
-  
+
   fVar8 = 0.0;
   uVar9 = 0;
   DAT_14040a878 = DAT_14040a878 + 0.0;
@@ -114,5 +114,3 @@ LAB_1400acc9c:
 LAB_1400acd38:
   return CONCAT44(uVar9,fVar8);
 }
-
-

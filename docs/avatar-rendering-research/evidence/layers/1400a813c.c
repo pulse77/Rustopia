@@ -6,7 +6,7 @@ undefined1 * FUN_1400a813c(undefined1 *param_1)
   undefined4 *puVar2;
   undefined4 uVar3;
   undefined8 uVar4;
-  
+
   *param_1 = 0;
   *(undefined8 *)(param_1 + 4) = 0;
   param_1[0xc] = 0;
@@ -126,5 +126,3 @@ undefined1 * FUN_1400a813c(undefined1 *param_1)
   DAT_14040a874 = DAT_14040a874 - ((int)DAT_14040a870 + (int)DAT_14040a878);
   return param_1;
 }
-
-

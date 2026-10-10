@@ -3,7 +3,7 @@ void FUN_1400c3588(longlong param_1)
 
 {
   undefined4 uVar1;
-  
+
   if ((10.0 < ABS(*(float *)(param_1 + 0x1238))) || (10.0 < ABS(*(float *)(param_1 + 0x123c)))) {
     if (DAT_14040a878 < 88.4599) {
       DAT_14040a874 = DAT_14040a874 - DAT_14040a870;
@@ -32,5 +32,3 @@ void FUN_1400c3588(longlong param_1)
   }
   return;
 }
-
-

@@ -7,7 +7,7 @@ void FUN_1400c285c(longlong param_1)
   undefined4 uVar3;
   float fVar4;
   float fVar5;
-  
+
   if ((10.0 < ABS(*(float *)(param_1 + 0x1238))) || (10.0 < ABS(*(float *)(param_1 + 0x123c)))) {
     FUN_1400c4fb4();
     DAT_14040a878 = DAT_14040a878 + 4.0;
@@ -68,5 +68,3 @@ void FUN_1400c285c(longlong param_1)
   }
   return;
 }
-
-

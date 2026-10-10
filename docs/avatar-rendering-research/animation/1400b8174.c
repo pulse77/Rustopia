@@ -3,7 +3,7 @@ void FUN_1400b8174(longlong param_1)
 
 {
   undefined1 uVar1;
-  
+
   *(undefined1 *)(param_1 + 0x1294) = 8;
   uVar1 = FUN_14008c444(0,4);
   *(undefined1 *)(param_1 + 0x12d1) = uVar1;
@@ -14,5 +14,3 @@ void FUN_1400b8174(longlong param_1)
   *(undefined4 *)(param_1 + 0x12c0) = 0x3f800000;
   return;
 }
-
-

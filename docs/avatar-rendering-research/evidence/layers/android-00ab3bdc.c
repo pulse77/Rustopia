@@ -53,7 +53,7 @@ AvatarRenderer::RenderPants
   float local_90;
   float local_8c;
   long local_88;
-  
+
   lVar15 = ___stack_chk_guard;
   local_88 = ___stack_chk_guard;
   uVar11 = (ulong)(uint)param_5;
@@ -408,5 +408,3 @@ LAB_00ab4584:
                     /* WARNING: Subroutine does not return */
   __stack_chk_fail();
 }
-
-

@@ -44,7 +44,7 @@ AvatarRenderer::RenderFace
   float local_b0;
   float fStack_ac;
   long local_a8;
-  
+
   lVar7 = ___stack_chk_guard;
                     /* try { // try from 00aa6834 to 00ba6847 has its CatchHandler @ 00aa782c */
                     /* try { // try from 00aa6848 to 00ba686b has its CatchHandler @ 00aa7338 */
@@ -223,5 +223,3 @@ LAB_00aa6d14:
                     /* WARNING: Subroutine does not return */
   __stack_chk_fail();
 }
-
-

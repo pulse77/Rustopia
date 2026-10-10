@@ -24,7 +24,7 @@ void FUN_1400e0e6c(longlong param_1,float param_2,float param_3,undefined4 param
   undefined4 local_a4;
   float local_98;
   float local_94;
-  
+
   puVar5 = param_7;
   bVar4 = param_6;
   if (DAT_14040a8b0 < 117.235) {
@@ -114,5 +114,3 @@ void FUN_1400e0e6c(longlong param_1,float param_2,float param_3,undefined4 param
   }
   return;
 }
-
-

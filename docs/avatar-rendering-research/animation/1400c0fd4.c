@@ -3,7 +3,7 @@ void FUN_1400c0fd4(longlong param_1)
 
 {
   float fVar1;
-  
+
   fVar1 = *(float *)(param_1 + 0x1314) + *(float *)(param_1 + 0x129c);
   *(float *)(param_1 + 0x129c) = fVar1;
   if (fVar1 <= 2.0) {
@@ -30,5 +30,3 @@ void FUN_1400c0fd4(longlong param_1)
   }
   return;
 }
-
-

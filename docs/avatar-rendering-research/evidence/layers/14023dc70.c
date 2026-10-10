@@ -8,7 +8,7 @@ void FUN_14023dc70(longlong param_1)
   undefined8 uVar4;
   undefined4 local_18;
   undefined4 local_14;
-  
+
   lVar3 = FUN_1400a6e70();
   if (((*(longlong *)(lVar3 + 0x128) != 0) &&
       (lVar3 = FUN_1400a6e70(), *(longlong *)(*(longlong *)(lVar3 + 0x128) + 0x138) != 0)) &&
@@ -34,5 +34,3 @@ void FUN_14023dc70(longlong param_1)
                 (int)(longlong)(((float)bVar1 / 255.0) * 128.0),&local_18,0);
   return;
 }
-
-

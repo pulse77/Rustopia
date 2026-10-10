@@ -13,7 +13,7 @@ void FUN_1402a70d8(undefined8 param_1,undefined8 param_2,undefined4 param_3,unde
   float local_24;
   float local_18;
   float local_14;
-  
+
   local_28 = *param_5;
   local_24 = param_5[1];
   uVar2 = FUN_1401b4b80();
@@ -33,5 +33,3 @@ void FUN_1402a70d8(undefined8 param_1,undefined8 param_2,undefined4 param_3,unde
                 param_9,&local_28,param_11,param_12,0);
   return;
 }
-
-

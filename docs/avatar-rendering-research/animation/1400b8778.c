@@ -11,5 +11,3 @@ void FUN_1400b8778(longlong param_1)
   *(undefined4 *)(param_1 + 0x12d8) = 0;
   return;
 }
-
-
