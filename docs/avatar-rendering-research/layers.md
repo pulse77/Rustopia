@@ -61,16 +61,16 @@ Constructor `1400a813c` initializes eye whites `R+1218=ffffffff` and pupils `R+1
 
 The native face supports blinking: when expression0 and `R+1324>=1`, it draws `player_face` cell(5,3), skin tint. The producer/timing of this timer is outside this layer pass. Other explicit expression overrides include mood `R+1358`, effect bits16/17, state20 jitter, and particular face-item IDs. Those should not be guessed from velocity alone.
 
-## Zero-pants fallback and animation geometry
+## Zero-footwear fallback and animation geometry (corrected)
 
-`1400e6dc8` retains the original requested pants ID for render-style predicates. When requested ID is zero, it fetches **item250's texture** but reads **item832's metadata** (`item table + 0xb4600`; `0xb4600 / 0x378 = 832`). This split is explicit in assembly: `1400e71e7` sets EBX to0xfa, `1400e71fa` fetches the texture, and `1400e720c` adds0xb4600 to the metadata base. See `evidence/layers/default-pants-split-source.json`. An earlier draft incorrectly equated the metadata offset to item250; that arithmetic error is corrected here. It does not draw nothing. The first pass uses item832's base texture column and twice its texture row on item250's texture; the second pass uses the adjacent column. Both are center-bottom aligned with white tint and facing flip in the ordinary path.
+`1400e6dc8` is the footwear helper (`Error with shoes!`), not a pants layer. For zero footwear it fetches item250's texture and item832's metadata (`table+0xb4600`, stride0x378). The original code/assembly remain retained. The earlier adjacent-column interpretation was incorrect: first foot uses row `2*texture_y+1`, second foot row `2*texture_y`, both at the same column. Adjacent columns are different shoes, as the source atlas confirms. Both feet are center-bottom aligned with ordinary white tint and facing flip.
 
 For ID zero with no special render objects, all special-item style predicates are false, passed min-bob offset is overwritten to0, divisor is1, and geometry simplifies to:
 
-- First pants half: anchor `(C, B + sx*(R+12b4))`, scale `(sx,sy)`, item250 texture frame `(item832.texture_x, 2*item832.texture_y)`.
-- Second pants half: anchor `(C, B + sx*(R+12bc))`, scale `(sx,sy)`, item250 texture frame `(item832.texture_x+1, 2*item832.texture_y)`.
+- First bare foot: anchor `(C, B + sx*(R+12b4))`, scale `(sx,sy)`, frame `(item832.texture_x, 2*item832.texture_y+1)`.
+- Second bare foot: anchor `(C, B + sx*(R+12bc))`, scale `(sx,sy)`, frame `(item832.texture_x, 2*item832.texture_y)`.
 
-The `sx` multiplier on vertical paired bob is in Windows decompilation; do not silently normalize it to `sy` when preserving behavior. Outfit-specific branches divide by2, change columns, offset y, swap paired values for extra trailing silhouettes or substitute alternative atlas sources. Zero-pants default texture cells depend on the loaded compatible item database; retain both item250 texture and item832 metadata provenance instead of inventing a replacement image. Android named `RenderPants` at `00ab3bdc` is supporting context, not evidence for Windows database layout.
+The `sx` multiplier on vertical paired bob is retained. Outfit branches can change columns, offset y, swap paired values or substitute other sources; an adjacent-column overlay exists only under particular metadata predicates. The supplied modern catalog names item250 Asbestos Boots and832 Coral, but the zero-footwear branch uses the atlas and default frame coordinates, not the named equipment selection. The earlier Android `RenderPants` name correspondence was a mistaken semantic match and must not be used as proof for this Windows helper. See [modern item integration](../modern-items-integration.md).
 
 ## Native silhouette shadow
 

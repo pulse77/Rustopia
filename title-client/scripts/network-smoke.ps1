@@ -10,9 +10,9 @@ $workspaceRoot = Split-Path $clientRoot -Parent
 $clientExe = Join-Path $clientRoot 'target\debug\growtopia-title.exe'
 if ($ClientExecutable) { $clientExe = [System.IO.Path]::GetFullPath($ClientExecutable) }
 $serverExe = Join-Path $workspaceRoot 'GrowtopiaServer\server\login-listener-items.exe'
-$itemsFixture = Join-Path $workspaceRoot 'GrowtopiaServer\GrowtopiaGame\items-legacy-avatar.dat'
-$serverAssets = Join-Path $workspaceRoot 'GrowtopiaServer\GrowtopiaGame'
 $originalAssets = Join-Path $workspaceRoot 'Growtopia v2-994'
+$itemsFixture = Join-Path $originalAssets 'items.dat'
+$serverAssets = $originalAssets
 foreach ($inputFile in @($clientExe, $serverExe, $itemsFixture)) {
     if (!(Test-Path -LiteralPath $inputFile -PathType Leaf)) { throw "Missing input: $inputFile" }
 }
@@ -48,19 +48,32 @@ try {
     $cacheProbe = Start-Process -FilePath $clientExe -ArgumentList @('--network-probe', '--server', "127.0.0.1:$Port", '--items', ('"' + $itemsFixture + '"')) -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $outputDir 'cache-probe-stdout.txt') -RedirectStandardError (Join-Path $outputDir 'cache-probe-stderr.txt')
     if (!$cacheProbe.WaitForExit(20000)) { $cacheProbe.Kill(); throw 'Cached-item probe exceeded 20 seconds' }
     if ($cacheProbe.ExitCode -ne 0) { throw "Cached-item probe failed: $($cacheProbe.ExitCode); logs: $outputDir" }
-    if (!(Select-String -LiteralPath (Join-Path $outputDir 'cache-probe-stdout.txt') -SimpleMatch 'source=Cached' -Quiet)) { throw 'Cached-item probe did not validate the matching cache' }
+    # The listener adapts modern offline records to its v3 wire payload in memory.
+    # The supplied modern source therefore is not a matching wire cache. Require
+    # refresh/download instead of incorrectly asserting byte/hash equivalence.
+    if (!(Select-String -LiteralPath (Join-Path $outputDir 'cache-probe-stdout.txt') -SimpleMatch 'source=Downloaded' -Quiet)) { throw 'Modern input probe did not refresh the distinct server wire payload' }
     $mediaCache = Join-Path $outputDir 'media-cache'
+    $firstMediaFiles = $null
     foreach ($mode in @('media-first', 'media-cached')) {
         $mediaProbe = Start-Process -FilePath $clientExe -ArgumentList @('--world-select-probe', '--server', "127.0.0.1:$Port", '--assets', ('"' + $originalAssets + '"'), '--media-cache', ('"' + $mediaCache + '"'), '--items', ('"' + $itemsFixture + '"')) -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $outputDir "$mode-stdout.txt") -RedirectStandardError (Join-Path $outputDir "$mode-stderr.txt")
         if (!$mediaProbe.WaitForExit(55000)) { $mediaProbe.Kill(); throw 'Media probe exceeded 55 seconds' }
         if ($mediaProbe.ExitCode -ne 0) { throw "Media probe failed: $($mediaProbe.ExitCode); logs: $outputDir" }
         if (!(Select-String -LiteralPath (Join-Path $outputDir "$mode-stdout.txt") -SimpleMatch 'world-select-ready' -Quiet)) { throw 'Media probe did not receive world selection' }
-        $expected = if ($mode -eq 'media-first') { 'files=11 downloaded=5' } else { 'files=11 downloaded=0' }
-        if (!(Select-String -LiteralPath (Join-Path $outputDir "$mode-stdout.txt") -SimpleMatch $expected -Quiet)) { throw "Unexpected media result, expected $expected" }
+        $mediaText = Get-Content -LiteralPath (Join-Path $outputDir "$mode-stdout.txt") -Raw
+        $mediaResult = [regex]::Match($mediaText, 'media: validated files=(\d+) downloaded=(\d+)')
+        if (!$mediaResult.Success) { throw "Missing media validation counts for $mode" }
+        $mediaFiles = [int]$mediaResult.Groups[1].Value
+        $mediaDownloaded = [int]$mediaResult.Groups[2].Value
+        if ($mediaFiles -lt 1 -or $mediaDownloaded -gt $mediaFiles) { throw 'Invalid media validation counts' }
+        if ($mode -eq 'media-first') {
+            $firstMediaFiles = $mediaFiles
+        } else {
+            if ($mediaFiles -ne $firstMediaFiles -or $mediaDownloaded -ne 0) { throw 'Cached media pass must validate the same catalog with zero downloads' }
+        }
     }
     if ($WindowSmoke) {
         # A visible window is intentional for the requested window validation.
-        $window = Start-Process -FilePath $clientExe -WorkingDirectory $clientRoot -ArgumentList @('--smoke-test', '--server', "127.0.0.1:$Port", '--media-cache', ('"' + $mediaCache + '"'), '--save', ('"' + (Join-Path $outputDir 'absent-save.dat') + '"')) -PassThru -RedirectStandardOutput (Join-Path $outputDir 'window-stdout.txt') -RedirectStandardError (Join-Path $outputDir 'window-stderr.txt')
+        $window = Start-Process -FilePath $clientExe -WorkingDirectory $clientRoot -ArgumentList @('--smoke-test', '--server', "127.0.0.1:$Port", '--assets', ('"' + $originalAssets + '"'), '--items', ('"' + $itemsFixture + '"'), '--media-cache', ('"' + $mediaCache + '"'), '--save', ('"' + (Join-Path $outputDir 'absent-save.dat') + '"')) -PassThru -RedirectStandardOutput (Join-Path $outputDir 'window-stdout.txt') -RedirectStandardError (Join-Path $outputDir 'window-stderr.txt')
         if (!$window.WaitForExit(45000)) { $window.Kill(); throw 'Window smoke exceeded 45 seconds' }
         if ($window.ExitCode -ne 0) { throw "Window smoke failed: $($window.ExitCode); logs: $outputDir" }
         if (!(Select-String -LiteralPath (Join-Path $outputDir 'window-stdout.txt') -SimpleMatch 'Connect reached private-server world selection' -Quiet)) { throw 'Window smoke did not report world selection' }

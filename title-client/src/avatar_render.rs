@@ -136,24 +136,25 @@ pub fn layers<'a>(
         face.cell = [cell[0], cell[1] + 4];
         result.push(face);
     }
-    // Zero pants uses texture250 but metadata832 (Windows table+0xb4600, stride0x378).
-    if let Some(item) = db.records.get(250).filter(|item| !item.texture.is_empty()) {
-        if let (Ok(asset), Some(metadata)) =
-            (std::str::from_utf8(&item.texture), db.records.get(832))
-        {
-            for i in 0..2 {
-                let mut pants = Layer::base(
-                    asset,
-                    [32, 32],
-                    [center, bottom + player.pose.bob[i]],
-                    2,
-                    white,
-                );
-                pants.cell = [
-                    metadata.texture_x as u32 + i as u32,
-                    metadata.texture_y as u32 * 2,
-                ];
-                result.push(pants);
+    // Native zero-footwear: texture250 + metadata832. Paired feet share a column;
+    // the two rows select right/left bare feet. Adjacent columns are DIFFERENT shoes.
+    if let (Some(texture), Some(metadata)) = (db.records.get(250), db.records.get(832)) {
+        if let Ok(asset) = std::str::from_utf8(&texture.texture) {
+            if !asset.is_empty() {
+                for i in 0..2 {
+                    let mut foot = Layer::base(
+                        asset,
+                        [32, 32],
+                        [center, bottom + player.pose.bob[i]],
+                        2,
+                        white,
+                    );
+                    foot.cell = [
+                        metadata.texture_x as u32,
+                        metadata.texture_y as u32 * 2 + 1 - i as u32,
+                    ];
+                    result.push(foot);
+                }
             }
         }
     }
@@ -328,8 +329,7 @@ mod tests {
     #[test]
     fn available_original_atlases_render_pose_sheet() {
         let root = std::path::Path::new("../Growtopia v2-994");
-        let items =
-            std::path::Path::new("../GrowtopiaServer/GrowtopiaGame/items-legacy-avatar.dat");
+        let items = std::path::Path::new("../Growtopia v2-994/items.dat");
         if !root.exists() || !items.exists() {
             return;
         }
@@ -341,12 +341,22 @@ mod tests {
                 crate::assets::load_texture(root.join(name)).unwrap(),
             );
         }
-        let pants = &db.records[250];
-        let name = format!("game/{}", std::str::from_utf8(&pants.texture).unwrap());
-        textures.insert(
-            name.clone(),
-            crate::assets::load_texture(root.join(name)).unwrap(),
+        let foot_path = format!(
+            "game/{}",
+            std::str::from_utf8(&db.records[250].texture).unwrap()
         );
+        textures.insert(
+            foot_path.clone(),
+            crate::assets::load_texture(root.join(foot_path)).unwrap(),
+        );
+        let (_, _, plain) = crate::avatar::tests::scene();
+        let feet: Vec<_> = layers(&plain, &db, [0., 0.], false)
+            .into_iter()
+            .filter(|l| l.asset == std::str::from_utf8(&db.records[250].texture).unwrap())
+            .collect();
+        assert_eq!(feet.len(), 2);
+        assert_eq!(feet[0].cell, [0, 1]);
+        assert_eq!(feet[1].cell, [0, 0]);
         let (_, _, base) = crate::avatar::tests::scene();
         let mut canvas = Canvas::new(1152, 240);
         canvas.fill([92, 213, 235, 255]);

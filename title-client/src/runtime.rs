@@ -172,7 +172,7 @@ impl Options {
                         "  --world-select-probe  Headless login/items/media/enter_game/world-select response\n  --media-cache DIR     Download overlay (default LocalAppData/GrowtopiaRewrite/media)"
                     );
                     println!(
-                        "  --server IP:PORT  Explicit private ENet endpoint (guest login only)\n  --network-probe   Headless guest login and item validation; requires --server\n  --items FILE      Read-only network-format cache to check against the server\n  --check-items FILE Validate a network-format database offline and exit"
+                        "  --server IP:PORT  Explicit private ENet endpoint (guest login only)\n  --network-probe   Headless guest login and item validation; requires --server\n  --items FILE      Read-only modern catalog or matching wire cache\n  --check-items FILE Validate an item database (versions 1..26) offline and exit"
                     );
                     println!(
                         "Growtopia 2.994 title menus (standalone Rust/Bevy)\n  --assets DIR       Original game asset directory\n  --save FILE        Save to read (default LocalAppData/Growtopia/save.dat)\n  --size WIDTHxHEIGHT\n  --screen title|online|options|about\n  --no-audio\n  --capture FILE.png Render a deterministic menu frame and exit\n  --time SECONDS     Capture animation time (default 3)\n  --smoke-test       Exercise Bevy rendering and menu flow, then exit\n  --write-save FILE  Save local edits to a NEW file on exit\nThe supplied save is read-only; the output save must not exist."

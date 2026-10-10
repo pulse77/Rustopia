@@ -12,9 +12,9 @@ $clientExe = Join-Path $clientRoot 'target\debug\growtopia-title.exe'
 if ($ClientExecutable) { $clientExe = [System.IO.Path]::GetFullPath($ClientExecutable) }
 $serverRoot = Join-Path $workspaceRoot 'GrowtopiaServer\server'
 $serverExe = Join-Path $serverRoot 'login-listener-items.exe'
-$itemsFixture = Join-Path $workspaceRoot 'GrowtopiaServer\GrowtopiaGame\items-legacy-avatar.dat'
-$serverAssets = Join-Path $workspaceRoot 'GrowtopiaServer\GrowtopiaGame'
 $originalAssets = Join-Path $workspaceRoot 'Growtopia v2-994'
+$itemsFixture = Join-Path $originalAssets 'items.dat'
+$serverAssets = $originalAssets
 foreach ($inputFile in @($clientExe, $serverExe, $itemsFixture)) {
     if (!(Test-Path -LiteralPath $inputFile -PathType Leaf)) { throw "Missing input: $inputFile" }
 }

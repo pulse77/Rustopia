@@ -1,5 +1,6 @@
-//! Checked network/cache ItemInfo serialization recovered from Windows 2.994.
-//! Provenance: docs/items-recovery.md. Byte strings deliberately remain bytes.
+//! Checked Windows ItemInfo prefix and supplied modern decoder's v12..26 extensions.
+//! Provenance: docs/items-recovery.md and docs/modern-items-integration.md.
+//! Byte strings and uninterpreted modern suffixes remain bytes.
 use std::fmt;
 
 const NAME_KEY: &[u8] = b"PBG892FXX982ABC*";
@@ -64,11 +65,13 @@ pub struct ItemInfo {
     pub extension_v9: Option<[u32; 16]>,
     pub extension_v10: Option<[u32; 2]>,
     pub extension_v11: Option<Vec<u8>>,
+    /// Modern offline v12..26 suffix, retained byte-for-byte; semantics are not inferred.
+    pub modern_extensions: Vec<u8>,
 }
 
 impl ItemDatabase {
-    /// Parse exactly the network=true layout also stored in the original cache.
-    /// Versions above the last recovered gate are rejected, not guessed.
+    /// Parse the recovered Windows v1..11 prefix and modern v12..26 suffix.
+    /// Modern gates follow the supplied server's items/modern.hpp decoder (MIT grow-items provenance).
     pub fn parse_network(bytes: &[u8]) -> Result<Self, ItemError> {
         if bytes.len() > MAX_DATABASE_BYTES {
             return Err(ItemError(
@@ -77,9 +80,9 @@ impl ItemDatabase {
         }
         let mut r = Reader { bytes, pos: 0 };
         let version = r.u16()?;
-        if !(1..=11).contains(&version) {
+        if !(1..=26).contains(&version) {
             return Err(ItemError(format!(
-                "unsupported network item version {version}; recovered range is 1..=11"
+                "unsupported item version {version}; supported range is 1..=26"
             )));
         }
         let count = r.u32()? as usize;
@@ -175,6 +178,52 @@ impl ItemDatabase {
             } else {
                 None
             };
+            let modern_start = r.pos;
+            if version >= 12 {
+                r.take(13)?;
+            }
+            if version >= 13 {
+                r.take(4)?;
+            }
+            if version >= 14 {
+                r.take(4)?;
+            }
+            if version >= 15 {
+                r.take(25)?;
+                r.string()?;
+            }
+            if version >= 16 {
+                r.string()?;
+            }
+            if version >= 17 {
+                r.take(4)?;
+            }
+            if version >= 18 {
+                r.take(4)?;
+            }
+            if version >= 19 {
+                r.take(9)?;
+            }
+            if version >= 21 {
+                r.take(2)?;
+            }
+            if version >= 22 {
+                r.string()?;
+            }
+            if version >= 23 {
+                r.take(4)?;
+            }
+            if version >= 24 {
+                r.take(1)?;
+            }
+            if version >= 25 {
+                r.string()?;
+                r.take(4)?;
+            }
+            if version >= 26 {
+                r.take(1)?;
+            }
+            let modern_extensions = bytes[modern_start..r.pos].to_vec();
             records.push(ItemInfo {
                 id,
                 flags,
@@ -213,6 +262,7 @@ impl ItemDatabase {
                 extension_v9,
                 extension_v10,
                 extension_v11,
+                modern_extensions,
             });
         }
         if r.pos != bytes.len() {
@@ -334,6 +384,38 @@ mod tests {
             if version >= 11 {
                 string(&mut out, b"v11");
             }
+            for (gate, n) in [(12, 13), (13, 4), (14, 4), (15, 25)] {
+                if version >= gate {
+                    out.extend(vec![gate as u8; n]);
+                }
+            }
+            if version >= 15 {
+                string(&mut out, b"v15");
+            }
+            if version >= 16 {
+                string(&mut out, b"v16");
+            }
+            for (gate, n) in [(17, 4), (18, 4), (19, 9), (21, 2)] {
+                if version >= gate {
+                    out.extend(vec![gate as u8; n]);
+                }
+            }
+            if version >= 22 {
+                string(&mut out, b"v22");
+            }
+            if version >= 23 {
+                out.extend([23; 4]);
+            }
+            if version >= 24 {
+                out.push(24);
+            }
+            if version >= 25 {
+                string(&mut out, b"v25");
+                out.extend([25; 4]);
+            }
+            if version >= 26 {
+                out.push(26);
+            }
         }
         out
     }
@@ -379,7 +461,7 @@ mod tests {
     }
     #[test]
     fn rejects_unsupported_versions_and_allocation_counts() {
-        for version in [0, 12, 26, u16::MAX] {
+        for version in [0, 27, u16::MAX] {
             assert!(ItemDatabase::parse_network(&fixture(version)).is_err());
         }
         let mut bytes = fixture(3);
@@ -394,5 +476,25 @@ mod tests {
         assert_eq!(hash(&[0]), 0xaaaaaaaa);
         assert_eq!(hash(&[0xff]), 0xaaaaaba9);
         assert_eq!(hash(b"abc"), 0xaaac3b4d);
+    }
+    #[test]
+    fn modern_suffix_boundaries_and_supplied_catalog() {
+        for version in 12..=26 {
+            let bytes = fixture(version);
+            let db = ItemDatabase::parse_network(&bytes).unwrap();
+            assert_eq!(db.records[1].name, [b'A', 0, 0xff, b'Z']);
+            assert!(!db.records[1].modern_extensions.is_empty());
+            for end in bytes.len() - 8..bytes.len() {
+                assert!(ItemDatabase::parse_network(&bytes[..end]).is_err());
+            }
+        }
+        let path = std::path::Path::new("../Growtopia v2-994/items.dat");
+        if path.exists() {
+            let db = ItemDatabase::parse_network(&std::fs::read(path).unwrap()).unwrap();
+            assert_eq!(db.version, 26);
+            assert_eq!(db.records.len(), 16434);
+            assert_eq!(db.records[2].name, b"Dirt");
+            assert_eq!(db.records[250].texture, b"player_feet.rttex");
+        }
     }
 }

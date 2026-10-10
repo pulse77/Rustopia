@@ -266,9 +266,9 @@ impl WorldRenderer {
             }
             self.textures.insert(name.into(), texture);
         }
-        if let Some(item) = db.records.get(250).filter(|item| !item.texture.is_empty()) {
+        if let Some(item) = db.records.get(250).filter(|i| !i.texture.is_empty()) {
             let name = std::str::from_utf8(&item.texture)
-                .map_err(|_| "default pants texture path is not UTF-8")?;
+                .map_err(|_| "base feet texture path is not UTF-8")?;
             let path = format!("game/{name}");
             let overlay = if cache.exists() {
                 Some(crate::media::safe_cache_path(cache, &path)?)

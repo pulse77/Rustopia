@@ -22,6 +22,7 @@ pub struct Connection {
     media_config: Option<MediaConfig>,
     media_job: Option<media_job::MediaJob>,
     pub media_report: Option<media_job::MediaReport>,
+    modern_catalog: Option<std::sync::Arc<crate::items::ItemDatabase>>,
 }
 impl Connection {
     pub fn connect(
@@ -33,8 +34,41 @@ impl Connection {
         if endpoint.port() == 0 || endpoint.ip().is_unspecified() || endpoint.ip().is_multicast() {
             return Err("private server requires a unicast IP address and nonzero port".into());
         }
-        let session = match cache {
-            Some(path) => session::Session::with_cache(name, Some(read_items(path)?))?,
+        let cached_bytes = cache.map(read_items).transpose()?;
+        let modern_bytes = match cached_bytes
+            .as_ref()
+            .filter(|b| b.len() >= 2 && u16::from_le_bytes([b[0], b[1]]) >= 12)
+        {
+            Some(bytes) => Some(bytes.clone()),
+            None => match media_config
+                .as_ref()
+                .map(|c| c.assets.join("items.dat"))
+                .filter(|p| p.is_file())
+            {
+                Some(path) => Some(read_items(&path)?),
+                None => None,
+            },
+        };
+        let modern_catalog = modern_bytes
+            .as_ref()
+            .map(|b| {
+                crate::items::ItemDatabase::parse_network(b)
+                    .map(std::sync::Arc::new)
+                    .map_err(|e| e.to_string())
+            })
+            .transpose()?
+            .filter(|db| db.version >= 12);
+        // Modern disk bytes are a gameplay catalog, not a cache of the fixture's adapted wire payload.
+        let wire_cache = if cached_bytes
+            .as_ref()
+            .is_some_and(|b| b.len() >= 2 && u16::from_le_bytes([b[0], b[1]]) >= 12)
+        {
+            None
+        } else {
+            cached_bytes
+        };
+        let session = match wire_cache {
+            Some(bytes) => session::Session::with_cache(name, Some(bytes))?,
             None => session::Session::new(name)?,
         };
         let socket = UdpSocket::bind(if endpoint.is_ipv4() {
@@ -67,6 +101,7 @@ impl Connection {
             media_config,
             media_job: None,
             media_report: None,
+            modern_catalog,
         })
     }
     pub fn poll(&mut self) {
@@ -119,6 +154,32 @@ impl Connection {
             && let Some(result) = job.poll()
         {
             let report = result?;
+            if let Some(modern) = self.modern_catalog.take() {
+                let wire = self
+                    .session
+                    .items
+                    .as_ref()
+                    .ok_or("validated wire items missing")?;
+                if modern.records.len() != wire.records.len()
+                    || modern.records.iter().zip(&wire.records).any(|(a, b)| {
+                        a.id != b.id
+                            || a.name != b.name
+                            || a.action != b.action
+                            || a.collision_type != b.collision_type
+                    })
+                {
+                    return Err(
+                        "modern local catalog does not correspond to the server item catalog"
+                            .into(),
+                    );
+                }
+                println!(
+                    "Modern gameplay catalog: version={} records={} (server wire validation retained)",
+                    modern.version,
+                    modern.records.len()
+                );
+                self.session.items = Some(modern);
+            }
             self.session.media_ready(self.start.elapsed())?;
             self.media_report = Some(report);
             self.media_job = None;

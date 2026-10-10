@@ -2,6 +2,8 @@
 
 2026-10-10 follow-up to the user's Rust/native screenshot comparison. The original implementation drew only head and one facial sheet and incorrectly treated head clothing cells as walk frames. That was an implementation gap, not a native limitation. This pass recovers the missing ordinary limb composition and replaces that shortcut. Full avatar parity remains incomplete.
 
+Subsequent correction: the first implementation still selected adjacent feet-atlas columns, drawing a brown shoe. The two bare feet share the same column and use different rows. [Modern item integration](../modern-items-integration.md) records the corrected selection and the move to the full version26 catalog. No legacy fixture is used by the current smoke scripts; earlier test results below are historical.
+
 ## Shared findings and provenance
 
 - [Atlas inspection](assets.md): immutable supplied-file hashes, original/padded dimensions, alpha extents, Windows resource/grid bindings and sprite backend.
@@ -21,7 +23,7 @@ Native common anchor is `floor(collider center x), floor(collider bottom y)`. Vi
 2. Draw body/head cell(0,0), centered at collider bottom. Head columns encode clothing combinations; walking does not cycle them.
 3. Draw two separate 8x16 extra-leg cells. Each has only one opaque pixel row; scaling its height by paired bob+2 produces the leg extension. A nonpositive extension is omitted.
 4. Draw eye whites, facial detail, black pupils and the skin-colored facial mask using the expression selector. Rising/falling selectors change expression without swapping the body cell.
-5. Draw default pants as two independently displaced halves. **Texture comes from item250; frame metadata comes from item832**, proven by the texture lookup and Windows table offset `0xb4600 / 0x378 = 832`. The initial item250-metadata interpretation was corrected before packaging after it produced colored leggings in the pose sheet.
+5. Draw two independently displaced bare feet from item250's atlas and item832's default frame metadata: the same column, first row `2*y+1`, second row `2*y`. The prior "default pants" label and adjacent-column selection were incorrect and have been superseded.
 6. Draw the front arm with the other angle and shoulder anchor.
 
 The shadow is the matching silhouette at world offset(-4,+4), black with alpha derived from native appearance alpha (up to128). Facial detail is skipped for the nonzero shadow-color pass. Native world renderer `1402a8484` calls manager `1402566b4` (vtable+8 shadow) before tile pass `1402ae2d8(...,0)`, then manager `140256624` (vtable+10 avatar), then tile pass1 and overlay manager `140256668`. The current renderer puts shadows between background and foreground tiles, then avatars after ordinary foreground tiles. This reproduces the common occlusion relationship; native depth buffer, special foreground/effect passes and world ordering are not fully reproduced.

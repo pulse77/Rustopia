@@ -598,3 +598,10 @@ upstream license texts when distributing source or binary packages.
 | zlib-rs | 0.6.8 | Zlib | [source](https://github.com/trifectatechfoundation/zlib-rs) |
 | zune-core | 0.5.3 | MIT OR Apache-2.0 OR Zlib | [source](https://github.com/etemesi254/zune-image) |
 | zune-jpeg | 0.5.15 | MIT OR Apache-2.0 OR Zlib | [source](https://github.com/etemesi254/zune-image/tree/dev/crates/zune-jpeg) |
+# Item format port
+
+The modern v12..26 record boundaries in `src/items.rs` follow the supplied
+`GrowtopiaServer/server/items/modern.hpp` decoder. That decoder records MIT
+`grow-items` 1.3.5 `Items.ts` as its format provenance. This is a source-format
+reference, not an added runtime dependency; see
+[`docs/modern-items-integration.md`](../docs/modern-items-integration.md).
