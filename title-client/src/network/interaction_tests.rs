@@ -1,0 +1,280 @@
+//! Session-level protocol checks; authoritative updates must precede state edits.
+use super::{
+    session::{Session, State},
+    wire::{self, Message},
+};
+use std::{sync::Arc, time::Duration};
+
+fn packet(subtype: u8, actor: i32) -> Vec<u8> {
+    let mut bytes = vec![0; 60];
+    bytes[..4].copy_from_slice(&4u32.to_le_bytes());
+    bytes[4] = subtype;
+    integer(&mut bytes, 4, actor);
+    bytes
+}
+fn integer(bytes: &mut [u8], offset: usize, value: i32) {
+    bytes[offset + 4..offset + 8].copy_from_slice(&value.to_le_bytes());
+}
+fn float(bytes: &mut [u8], offset: usize, value: f32) {
+    bytes[offset + 4..offset + 8].copy_from_slice(&value.to_le_bytes());
+}
+fn inventory_packet(entries: &[(u16, u8, u8)]) -> Vec<u8> {
+    let mut bytes = packet(9, 1);
+    integer(&mut bytes, 12, 8);
+    integer(&mut bytes, 52, (6 + entries.len() * 4) as i32);
+    bytes.push(0);
+    bytes.extend_from_slice(&20u32.to_le_bytes());
+    bytes.push(entries.len() as u8);
+    for (id, amount, flags) in entries {
+        bytes.extend_from_slice(&id.to_le_bytes());
+        bytes.extend_from_slice(&[*amount, *flags]);
+    }
+    bytes
+}
+fn tile_packet(actor: i32, id: i32, tile: [i32; 2]) -> Vec<u8> {
+    let mut bytes = packet(3, actor);
+    integer(&mut bytes, 20, id);
+    integer(&mut bytes, 44, tile[0]);
+    integer(&mut bytes, 48, tile[1]);
+    bytes
+}
+fn object_packet(actor: i32, value: i32, amount: f32, position: [f32; 2], uid: i32) -> Vec<u8> {
+    let mut bytes = packet(14, actor);
+    integer(&mut bytes, 8, uid);
+    integer(&mut bytes, 20, value);
+    float(&mut bytes, 16, amount);
+    float(&mut bytes, 24, position[0]);
+    float(&mut bytes, 28, position[1]);
+    bytes
+}
+fn session() -> Session {
+    let (world, mut items, player) = crate::avatar::tests::scene();
+    let template = items.records[0].clone();
+    for id in 2..113 {
+        let mut item = template.clone();
+        item.id = id;
+        item.max_amount = 200;
+        items.records.push(item);
+    }
+    items.records[2].action = 17; // ordinary foreground
+    items.records[4].action = 18; // ordinary background
+    let mut session = Session::new("Probe").unwrap();
+    session.state = State::WorldLoaded;
+    session.items = Some(Arc::new(items));
+    session.world = Some(world);
+    session.avatars.local_id = Some(1);
+    session.avatars.actors.insert(1, player);
+    session
+        .receive(
+            &inventory_packet(&[(18, 99, 0), (32, 99, 0), (2, 5, 1), (4, 5, 0)]),
+            Duration::ZERO,
+        )
+        .unwrap();
+    session
+}
+fn receive(session: &mut Session, bytes: &[u8]) {
+    session.receive(bytes, Duration::ZERO).unwrap();
+}
+
+#[test]
+fn snapshot_delta_and_requests_wait_for_authoritative_updates() {
+    let mut session = session();
+    assert_eq!(session.inventory.quantity(18), 1);
+    assert_eq!(session.inventory.stacks[&2].flags, 1);
+    let revision = session.scene_revision;
+    assert!(session.inventory.select(2));
+    assert!(session.edit_tile([2, 3]).unwrap());
+    assert_eq!(session.inventory.quantity(2), 5);
+    assert_eq!(session.world.as_ref().unwrap().tiles[26].foreground, 0);
+    assert_eq!(session.scene_revision, revision);
+    let outgoing = session.take_outgoing().unwrap();
+    let Message::Update(update) = wire::decode(&outgoing).unwrap() else {
+        panic!("expected update")
+    };
+    assert_eq!(update.subtype, 3);
+    assert_eq!(crate::interaction::integer(update.payload, 20).unwrap(), 2);
+    receive(&mut session, &tile_packet(1, 2, [2, 3]));
+    assert_eq!(session.world.as_ref().unwrap().tiles[26].foreground, 2);
+    assert_eq!(session.inventory.quantity(2), 4);
+    let mut delta = packet(13, 1);
+    delta[6] = 2;
+    delta[7] = 200;
+    integer(&mut delta, 20, 2);
+    receive(&mut session, &delta);
+    assert_eq!(session.inventory.quantity(2), 2); // removal wins over addition
+}
+
+#[test]
+fn action_zero_breaks_foreground_then_background_including_fist() {
+    let mut session = session();
+    let tile = &mut session.world.as_mut().unwrap().tiles[26];
+    tile.foreground = 2;
+    tile.background = 4;
+    tile.parent = 1;
+    tile.flags = 0xffff;
+    tile.extra = Some(crate::world::TileExtra::Door {
+        label: b"TEST".to_vec(),
+        flags: 0,
+    });
+    receive(&mut session, &tile_packet(2, 18, [2, 3]));
+    let tile = &session.world.as_ref().unwrap().tiles[26];
+    assert_eq!((tile.foreground, tile.background, tile.parent), (0, 4, 1));
+    assert_eq!(tile.flags, 0xffff & !(1 | 4 | 0x40 | 0x80 | 0x200));
+    assert!(tile.extra.is_none());
+    receive(&mut session, &tile_packet(2, 0, [2, 3]));
+    assert_eq!(session.world.as_ref().unwrap().tiles[26].background, 0);
+    assert_eq!(session.world.as_ref().unwrap().tiles[26].flags & 0x100, 0);
+    assert_eq!(session.inventory.quantity(18), 1);
+}
+
+#[test]
+fn background_placement_preserves_foreground_and_consumes_only_local_inventory() {
+    let mut session = session();
+    session.world.as_mut().unwrap().tiles[26].foreground = 2;
+    session.world.as_mut().unwrap().tiles[26].flags = 0xffff;
+    receive(&mut session, &tile_packet(2, 4, [2, 3]));
+    assert_eq!(session.inventory.quantity(4), 5);
+    receive(&mut session, &tile_packet(1, 4, [2, 3]));
+    let tile = &session.world.as_ref().unwrap().tiles[26];
+    assert_eq!((tile.foreground, tile.background), (2, 4));
+    assert_eq!(tile.flags, 0xffff);
+    assert_eq!(session.inventory.quantity(4), 4);
+    let mut no_consume = tile_packet(1, 4, [2, 3]);
+    float(&mut no_consume, 40, 1.);
+    receive(&mut session, &no_consume);
+    assert_eq!(session.inventory.quantity(4), 4);
+}
+
+#[test]
+fn objects_spawn_modify_and_award_only_local_collection() {
+    let mut session = session();
+    receive(&mut session, &object_packet(-1, 2, 3., [32., 98.], 99));
+    assert_eq!(session.world.as_ref().unwrap().objects[0].uid, 1);
+    assert_eq!(session.inventory.quantity(2), 5);
+    assert!(session.collect_object(1).unwrap());
+    assert!(!session.collect_object(1).unwrap());
+    assert_eq!(session.world.as_ref().unwrap().objects.len(), 1);
+    assert_eq!(session.inventory.quantity(2), 5);
+    let outgoing = session.take_outgoing().unwrap();
+    let Message::Update(update) = wire::decode(&outgoing).unwrap() else {
+        panic!("expected update")
+    };
+    assert_eq!(update.subtype, 11);
+    assert_eq!(crate::interaction::integer(update.payload, 20).unwrap(), 1);
+    assert_eq!(
+        crate::interaction::integer(update.payload, 44).unwrap(),
+        134
+    );
+    receive(&mut session, &object_packet(-3, 2, 7., [35., 100.], 1));
+    assert_eq!(session.world.as_ref().unwrap().objects.len(), 1);
+    assert_eq!(session.world.as_ref().unwrap().objects[0].amount, 7);
+    receive(&mut session, &object_packet(2, 1, 0., [0., 0.], 0));
+    assert!(session.world.as_ref().unwrap().objects.is_empty());
+    assert_eq!(session.inventory.quantity(2), 5);
+    receive(&mut session, &object_packet(-1, 2, 3., [32., 98.], 0));
+    receive(&mut session, &object_packet(1, 2, 0., [0., 0.], 0));
+    assert!(session.world.as_ref().unwrap().objects.is_empty());
+    assert_eq!(session.inventory.quantity(2), 8);
+    receive(&mut session, &object_packet(1, 2, 0., [0., 0.], 0));
+    assert_eq!(session.inventory.quantity(2), 8); // repeated removal cannot double-award
+}
+
+#[test]
+fn malformed_authoritative_edits_leave_scene_and_inventory_unchanged() {
+    let mut session = session();
+    let scene = format!("{:?}", session.world);
+    let inventory = session.inventory.clone();
+    let revision = session.scene_revision;
+    for packet in [
+        tile_packet(1, 2, [-1, 3]),
+        tile_packet(1, 2, [8, 3]),
+        tile_packet(1, 113, [2, 3]),
+        object_packet(-1, 113, 1., [32., 98.], 0),
+        object_packet(-1, 2, 1., [f32::NAN, 98.], 0),
+        object_packet(-1, 2, 1., [256., 98.], 0),
+    ] {
+        assert!(session.receive(&packet, Duration::ZERO).is_err());
+        assert_eq!(format!("{:?}", session.world), scene);
+        assert_eq!(session.inventory, inventory);
+        assert_eq!(session.scene_revision, revision);
+    }
+}
+
+#[test]
+fn automatic_pickup_requires_overlap_clear_center_and_inventory_room() {
+    let mut session = session();
+    receive(&mut session, &object_packet(-1, 2, 3., [52., 98.], 0));
+    assert!(!session.collect_object(1).unwrap()); // collider edge contact is not overlap
+    receive(&mut session, &object_packet(-3, 2, 3., [32., 98.], 1));
+    session.world.as_mut().unwrap().tiles[25].foreground = 1;
+    assert!(!session.collect_object(1).unwrap()); // object center inside solid tile
+    session.world.as_mut().unwrap().tiles[25].foreground = 0;
+    session
+        .inventory
+        .add(2, 195, session.items.as_ref().unwrap())
+        .unwrap();
+    assert!(!session.collect_object(1).unwrap()); // existing stack cannot fit award
+    session.inventory.remove(2, 195).unwrap();
+    session
+        .step_players(crate::avatar::Input::default(), 0., Duration::ZERO)
+        .unwrap();
+    let mut pickups = 0;
+    while let Some(bytes) = session.take_outgoing() {
+        if let Message::Update(update) = wire::decode(&bytes).unwrap() {
+            pickups += usize::from(update.subtype == 11);
+        }
+    }
+    assert_eq!(pickups, 1);
+    assert!(!session.collect_object(1).unwrap());
+    assert_eq!(session.inventory.quantity(2), 5);
+    assert_eq!(session.world.as_ref().unwrap().objects.len(), 1);
+    // Retry after the rewrite's one-second unacknowledged-request timeout.
+    session
+        .receive(
+            &wire::text_packet(3, "action|log\nmsg|clock\n"),
+            Duration::from_secs(1),
+        )
+        .unwrap();
+    assert!(session.collect_object(1).unwrap());
+}
+
+#[test]
+fn interaction_cooldowns_and_leave_disconnect_clear_pending_actions() {
+    let mut session = session();
+    assert!(session.edit_tile([2, 3]).unwrap());
+    assert!(!session.edit_tile([2, 3]).unwrap());
+    // receive advances the session clock without changing scene state.
+    session
+        .receive(
+            &wire::text_packet(3, "action|log\nmsg|clock\n"),
+            Duration::from_millis(200),
+        )
+        .unwrap();
+    assert!(session.edit_tile([2, 3]).unwrap());
+    session.leave_world().unwrap();
+    assert!(!session.inventory.ready);
+    assert!(session.world.is_none());
+    assert!(!session.edit_tile([2, 3]).unwrap());
+    assert!(!session.collect_object(1).unwrap());
+    session.disconnected();
+    assert!(session.take_outgoing().is_none());
+    assert_eq!(session.state, State::Disconnected);
+    session
+        .receive(&inventory_packet(&[(2, 5, 0)]), Duration::from_secs(1))
+        .unwrap();
+    assert!(!session.inventory.ready);
+}
+
+#[test]
+fn map_objects_before_local_spawn_do_not_fail_movement_poll() {
+    let mut session = session();
+    receive(&mut session, &object_packet(-1, 2, 1., [32., 98.], 0));
+    session.avatars.actors.clear();
+    session.avatars.local_id = None;
+    session
+        .step_players(Default::default(), 0.017, Duration::ZERO)
+        .unwrap();
+    assert!(session.take_outgoing().is_none());
+    assert_eq!(session.world.as_ref().unwrap().objects.len(), 1);
+    assert_eq!(session.inventory.quantity(2), 5);
+}

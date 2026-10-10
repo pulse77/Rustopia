@@ -26,6 +26,7 @@ struct Options {
     world_load_probe: Option<String>,
     world_capture: Option<PathBuf>,
     movement_probe: bool,
+    interaction_probe: bool,
     media_cache: PathBuf,
     items: Option<PathBuf>,
     check_items: Option<PathBuf>,
@@ -56,6 +57,7 @@ impl Options {
         let mut world_load_probe = None;
         let mut world_capture = None;
         let mut movement_probe = false;
+        let mut interaction_probe = false;
         let mut media_cache = crate::network::default_media_cache();
         let mut items = None;
         let mut check_items = None;
@@ -89,6 +91,16 @@ impl Options {
                     network_probe = true;
                     world_select_probe = true;
                     movement_probe = true;
+                }
+                "--interaction-probe" => {
+                    let name = args
+                        .next()
+                        .ok_or("--interaction-probe needs a world name")?;
+                    crate::network::session_world_name(&name)?;
+                    world_load_probe = Some(name);
+                    network_probe = true;
+                    world_select_probe = true;
+                    interaction_probe = true;
                 }
                 "--world-capture" => {
                     world_capture = Some(PathBuf::from(
@@ -229,6 +241,7 @@ impl Options {
             world_load_probe,
             world_capture,
             movement_probe,
+            interaction_probe,
             media_cache,
             items,
             check_items,
@@ -261,6 +274,8 @@ struct Client {
     connection: Option<crate::network::Connection>,
     selector: crate::world_view::Selector,
     world_renderer: crate::world_view::WorldRenderer,
+    scene_revision: u64,
+    inventory_page: usize,
     world_edit_time: f32,
     validated_name: String,
     menu_revision: u64,
@@ -286,6 +301,7 @@ struct Client {
     smoke: bool,
     smoke_step: usize,
     smoke_walk_start: Option<f32>,
+    smoke_tile: Option<[i32; 2]>,
     output: Option<PathBuf>,
     output_written: bool,
     edited_fields: [bool; 3],
@@ -353,6 +369,14 @@ impl Client {
                     self.focused = Some(5);
                     self.action(Action::EnterWorld, time);
                 }
+            }
+            Action::SelectItem(id) => {
+                if let Some(connection) = &mut self.connection {
+                    connection.session.inventory.select(id);
+                }
+            }
+            Action::InventoryPage(delta) => {
+                self.inventory_page = self.inventory_page.saturating_add_signed(delta as isize);
             }
             Action::LeaveWorld => {
                 if let Some(connection) = self.connection.as_mut() {
@@ -551,6 +575,7 @@ pub fn run() -> Result<(), String> {
             opts.world_load_probe.as_deref(),
             opts.world_capture.as_deref(),
             opts.movement_probe,
+            opts.interaction_probe,
         );
     }
     let resources = Resources::load(&opts.root)?;
@@ -574,6 +599,8 @@ pub fn run() -> Result<(), String> {
         connection: None,
         selector: crate::world_view::Selector::default(),
         world_renderer: crate::world_view::WorldRenderer::default(),
+        scene_revision: u64::MAX,
+        inventory_page: 0,
         world_edit_time: 0.,
         validated_name: String::new(),
         menu_revision: 0,
@@ -605,6 +632,7 @@ pub fn run() -> Result<(), String> {
         smoke: opts.smoke,
         smoke_step: 0,
         smoke_walk_start: None,
+        smoke_tile: None,
         output: opts.write_save,
         output_written: false,
         edited_fields: [false; 3],
@@ -724,7 +752,9 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
             }
         }
     } else if connection.session.state == crate::network::State::WorldLoaded {
-        if client.page != Page::World {
+        if client.page != Page::World || client.scene_revision != connection.session.scene_revision
+        {
+            let entering = client.page != Page::World;
             let config = client.media_config.clone();
             let load = client.world_renderer.load(
                 connection.session.world.as_ref().unwrap(),
@@ -732,9 +762,21 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
                 &config.assets,
                 &config.cache,
             );
+            let load = load.and_then(|_| {
+                client.world_renderer.load_inventory(
+                    &connection.session.inventory,
+                    connection.session.items.as_ref().unwrap(),
+                    &config.assets,
+                    &config.cache,
+                )
+            });
             if let Err(error) = load {
                 connection.session.fail(error);
             } else {
+                client.scene_revision = connection.session.scene_revision;
+                if entering {
+                    client.inventory_page = 0;
+                }
                 client.page = Page::World;
                 client.message = None;
                 client.focused = None;
@@ -923,6 +965,27 @@ fn input(
             client.dirty = true;
         }
     }
+    if client.page == Page::World && client.message.is_none() && window.focused {
+        if mouse.pressed(MouseButton::Left) && hover.is_none() {
+            if let (Some(p), Some(connection)) = (point, &mut client.connection) {
+                if let (Some(world), Some(items)) =
+                    (&connection.session.world, &connection.session.items)
+                {
+                    if let Some(tile) = crate::world_view::WorldRenderer::target(
+                        world,
+                        items,
+                        &connection.session.avatars,
+                        [window.width(), window.height()],
+                        [p.x, p.y],
+                    ) {
+                        if let Err(error) = connection.session.edit_tile(tile) {
+                            connection.session.interaction_hint = error;
+                        }
+                    }
+                }
+            }
+        }
+    }
     if mouse.pressed(MouseButton::Left) {
         if let (Some(Action::Slider(i)), Some(p)) = (client.dragging, point) {
             let value = ((p.x - window.width() * (16. + 43. * 0.25) / 1024.)
@@ -1077,7 +1140,20 @@ fn draw(
                     world,
                     items,
                     &connection.session.avatars,
+                    &connection.session.inventory,
+                    client.inventory_page,
                 );
+                if !connection.session.interaction_hint.is_empty() {
+                    frame.canvas.label(
+                        &client.resources,
+                        &connection.session.interaction_hint,
+                        16.,
+                        62.,
+                        16.,
+                        render::WHITE,
+                        true,
+                    );
+                }
             }
         }
     }
@@ -1283,6 +1359,8 @@ fn smoke(
                 connection.session.world.as_ref().unwrap(),
                 connection.session.items.as_ref().unwrap(),
                 &connection.session.avatars,
+                &connection.session.inventory,
+                client.inventory_page,
             );
             capture
                 .write_png(std::path::Path::new("validation/world-loaded.png"))
@@ -1319,9 +1397,130 @@ fn smoke(
                 repeat: false,
                 window: *window,
             });
-            client.action(Action::LeaveWorld, t);
         }
         14 if client.endpoint.is_some() => {
+            let connection = client
+                .connection
+                .as_mut()
+                .expect("interaction smoke disconnected");
+            let local = connection.session.avatars.local().unwrap();
+            let tile = [
+                ((local.position[0] + local.size[0] * 0.5) / 32.).floor() as i32,
+                25,
+            ];
+            assert!(connection.session.inventory.ready);
+            // Fixture setup: keep the collider wholly inside the broken cell.
+            // Straddling an adjacent solid correctly prevents the fall/pickup.
+            let y = local.position[1];
+            let id = local.net_id;
+            connection
+                .session
+                .avatars
+                .actors
+                .get_mut(&id)
+                .unwrap()
+                .correct([tile[0] as f32 * 32. + 6., y])
+                .unwrap();
+            assert!(
+                connection
+                    .session
+                    .edit_tile(tile)
+                    .expect("Bevy punch request")
+            );
+            client.smoke_tile = Some(tile);
+        }
+        15 if client.endpoint.is_some() => {
+            let connection = client
+                .connection
+                .as_ref()
+                .expect("pickup smoke disconnected");
+            if connection.session.inventory.quantity(2) != 1 {
+                return;
+            }
+            let tile = client.smoke_tile.unwrap();
+            let world = connection.session.world.as_ref().unwrap();
+            assert_eq!(
+                world.tiles[tile[1] as usize * world.width as usize + tile[0] as usize].foreground,
+                0
+            );
+            assert!(world.objects.is_empty());
+            assert!(
+                frame
+                    .canvas
+                    .hits
+                    .iter()
+                    .any(|hit| hit.action == Action::SelectItem(2)),
+                "collected dirt has no selectable HUD slot"
+            );
+            client.action(Action::SelectItem(2), t);
+        }
+        16 if client.endpoint.is_some() => {
+            let tile = [client.smoke_tile.unwrap()[0], 24];
+            let connection = client
+                .connection
+                .as_mut()
+                .expect("placement smoke disconnected");
+            assert_eq!(connection.session.inventory.selected, 2);
+            // Use the same camera inverse as actual mouse input before dispatching.
+            let world = connection.session.world.as_ref().unwrap();
+            let items = connection.session.items.as_ref().unwrap();
+            let viewport = [frame.canvas.width as f32, frame.canvas.height as f32];
+            let camera = crate::world_view::WorldRenderer::camera(
+                world,
+                items,
+                &connection.session.avatars,
+                viewport,
+            );
+            let point = camera.project([tile[0] as f32 * 32. + 16., tile[1] as f32 * 32. + 16.]);
+            let target = crate::world_view::WorldRenderer::target(
+                world,
+                items,
+                &connection.session.avatars,
+                viewport,
+                point,
+            )
+            .expect("Bevy mouse target");
+            assert_eq!(target, tile);
+            assert!(
+                connection
+                    .session
+                    .edit_tile(target)
+                    .expect("Bevy place request")
+            );
+        }
+        17 if client.endpoint.is_some() => {
+            let connection = client
+                .connection
+                .as_ref()
+                .expect("placement reply smoke disconnected");
+            if connection.session.inventory.quantity(2) != 0 {
+                return;
+            }
+            let world = connection.session.world.as_ref().unwrap();
+            let tile = [client.smoke_tile.unwrap()[0], 24];
+            assert_eq!(
+                world.tiles[tile[1] as usize * world.width as usize + tile[0] as usize].foreground,
+                2
+            );
+            // Smoke runs before draw; render the acknowledged state rather than
+            // capturing the previous frame when a reply arrives this update.
+            let mut capture = Canvas::new(frame.canvas.width, frame.canvas.height);
+            client.world_renderer.draw(
+                &mut capture,
+                &client.resources,
+                world,
+                connection.session.items.as_ref().unwrap(),
+                &connection.session.avatars,
+                &connection.session.inventory,
+                client.inventory_page,
+            );
+            capture
+                .write_png(std::path::Path::new("validation/bevy-interaction.png"))
+                .expect("Bevy interaction capture");
+            println!("Bevy inventory selection and break/pickup/place loop passed");
+            client.action(Action::LeaveWorld, t);
+        }
+        18 if client.endpoint.is_some() => {
             let connection = client
                 .connection
                 .as_ref()
@@ -1335,7 +1534,7 @@ fn smoke(
             assert!(!client.selector.buttons.is_empty());
             client.action(Action::RecentWorld(0), t);
         }
-        15 if client.endpoint.is_some() => {
+        19 if client.endpoint.is_some() => {
             let connection = client
                 .connection
                 .as_ref()

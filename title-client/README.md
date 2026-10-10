@@ -1,6 +1,6 @@
 # Growtopia 2.994 title client — Rust / Bevy
 
-A standalone Windows client reconstruction with title menus, private-server world loading and an initial playable avatar/controller. It uses Bevy 0.18.1 for the
+A standalone Windows client reconstruction with title menus, private-server world loading, a playable avatar/controller, and an ordinary inventory/block interaction loop. It uses Bevy 0.18.1 for the
 window, input, rendering and audio, and reads the original RTTEX, RTFONT and
 VariantDB save formats directly. It never launches or calls Growtopia.exe.
 
@@ -18,6 +18,34 @@ The ordinary unequipped avatar now composes separate arms, legs, facial layers
 and a silhouette shadow, with recovered idle/walk/air animation. Equipment and
 special poses remain incomplete. Evidence and coverage are in
 [`docs/avatar-rendering-research/README.md`](../docs/avatar-rendering-research/README.md).
+
+## Inventory and ordinary block interactions
+
+After joining a private world, click a confirmed inventory slot to select it.
+Hold the left mouse button over a nearby tile to punch with Fist (18), or place
+an ordinary block from the selected stack. Walk over a dropped item to request
+pickup. The world and quantities change on server replies. Inventory paging,
+quantities and item icons use the loaded catalog and original textures.
+
+The base punch interval and ordinary reach come from Windows static evidence.
+Wrench use, seeds, tile extras, equipment-specific rules, gem balance, damage
+cracks, punch animation/audio and exact native inventory layout remain pending.
+This is limited private-fixture interoperability, not original-runtime parity.
+See [interaction milestone](../docs/interaction-milestone.md) and
+[Windows recovery](../docs/interaction-research/README.md).
+
+From this directory, verify the isolated server loop:
+
+```powershell
+cargo test --locked
+cargo build --locked
+.\scripts\world-smoke.ps1 -InteractionProbe
+.\scripts\network-smoke.ps1 -WindowSmoke
+```
+
+`--interaction-probe TEST` changes tiles and inventory and requires a fresh
+isolated supplied-server fixture; the script copies the server executable and
+keeps its logs, media cache and captures under `validation/`.
 
 ## Run the built client
 

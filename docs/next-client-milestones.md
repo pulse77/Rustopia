@@ -24,6 +24,23 @@ starting it later for validation. It was not started in this research pass.
 The server is a test fixture, not the authority for original client behavior or
 proof of full protocol compatibility. Preserve it and its existing data.
 
+## Current progress (2026-10-10)
+
+The existing client now includes ordinary avatar movement/rendering plus a
+bounded inventory and block interaction loop. Checked inventory snapshots and
+deltas, completed foreground/background tile changes, dropped-object updates,
+local pickup awards, item selection and punch/place/pickup requests are connected
+to the existing session and world renderer. See
+[interaction milestone](interaction-milestone.md) and
+[Windows interaction recovery](interaction-research/README.md).
+
+The isolated server break -> walk -> pickup -> select -> place test passed.
+Native input/timing and visual comparison remain deferred; this does not establish
+original-client parity. The next gameplay expansions are damage/crack feedback,
+punch/placement animation and audio, special tile/seed behavior, equipment and
+gem state, and broader interaction/permission rules. Avatar/world gaps in the
+existing parity reports also remain active.
+
 ## Recommended implementation order
 
 1. **Connection and application handshake.** Recover endpoint selection, ENet

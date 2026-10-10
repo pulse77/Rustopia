@@ -278,6 +278,10 @@ impl Player {
         }
         Ok(())
     }
+    pub fn mark_pickup(&mut self) {
+        self.pending_flags |= 0x4000;
+        self.force_send = true;
+    }
     pub fn packet(&mut self, now: Duration) -> Option<Vec<u8>> {
         if !self.local || (!self.force_send && now < self.next_send) {
             return None;

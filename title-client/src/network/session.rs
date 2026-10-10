@@ -45,6 +45,11 @@ pub struct Session {
     pub spawn_position: Option<[f32; 2]>,
     pub avatars: crate::avatar::Players,
     pub console: VecDeque<String>,
+    pub inventory: crate::inventory::Inventory,
+    pub scene_revision: u64,
+    pub interaction_hint: String,
+    next_edit: Duration,
+    pickup_pending: std::collections::BTreeMap<u32, Duration>,
     validation_pending: bool,
     cache: Option<Vec<u8>>,
     outgoing: VecDeque<Vec<u8>>,
@@ -73,6 +78,11 @@ impl Session {
             spawn_position: None,
             avatars: crate::avatar::Players::default(),
             console: VecDeque::new(),
+            inventory: crate::inventory::Inventory::default(),
+            scene_revision: 0,
+            interaction_hint: String::new(),
+            next_edit: Duration::ZERO,
+            pickup_pending: std::collections::BTreeMap::new(),
             validation_pending: false,
             cache,
             outgoing: VecDeque::new(),
@@ -92,6 +102,10 @@ impl Session {
     }
     pub fn disconnected(&mut self) {
         self.avatars = crate::avatar::Players::default();
+        self.inventory = crate::inventory::Inventory::default();
+        self.pickup_pending.clear();
+        self.next_edit = Duration::ZERO;
+        self.interaction_hint.clear();
         self.state = State::Disconnected;
         self.deadline = None;
         self.pending.clear();
@@ -99,6 +113,10 @@ impl Session {
     }
     pub fn fail(&mut self, error: impl Into<String>) {
         self.avatars = crate::avatar::Players::default();
+        self.inventory = crate::inventory::Inventory::default();
+        self.pickup_pending.clear();
+        self.next_edit = Duration::ZERO;
+        self.interaction_hint.clear();
         self.state = State::Failed(error.into());
         self.deadline = None;
         self.pending.clear();
@@ -205,9 +223,59 @@ impl Session {
                     .as_ref()
                     .ok_or("world data requires item metadata")?;
                 let world = crate::world::World::parse(update.extension, items)?;
+                self.scene_revision = self.scene_revision.wrapping_add(1);
                 self.world = Some(world);
                 self.state = State::WorldLoaded;
                 self.deadline = None;
+                Ok(())
+            }
+            Message::Update(update)
+                if self.state == State::WorldLoaded
+                    && matches!(update.subtype, 3 | 9 | 13 | 14) =>
+            {
+                let items = self
+                    .items
+                    .as_ref()
+                    .ok_or("interaction requires item metadata")?;
+                match update.subtype {
+                    9 => {
+                        let selected = self.inventory.selected;
+                        let mut inventory =
+                            crate::inventory::Inventory::read(update.extension, items)?;
+                        inventory.select(selected);
+                        self.inventory = inventory;
+                    }
+                    13 => self.inventory.apply_delta(update.payload, items)?,
+                    3 => {
+                        let world = self.world.as_mut().ok_or("tile change requires world")?;
+                        let placed = crate::interaction::tile_change(world, items, update.payload)?;
+                        if self.avatars.local_id == Some(update.net_id)
+                            && f32::from_bits(
+                                crate::interaction::integer(update.payload, 40)? as u32
+                            ) == 0.
+                        {
+                            if let Some(id) = placed {
+                                if items.records[id as usize].max_amount != 0 {
+                                    self.inventory.remove(id, 1)?;
+                                }
+                            }
+                        }
+                        self.interaction_hint.clear();
+                    }
+                    14 => {
+                        let world = self.world.as_mut().ok_or("object change requires world")?;
+                        if let Some(object) =
+                            crate::interaction::object_change(world, items, update.payload)?
+                        {
+                            self.pickup_pending.remove(&object.uid);
+                            if self.avatars.local_id == Some(update.net_id) {
+                                self.inventory.add(object.item, object.amount, items)?;
+                            }
+                        }
+                    }
+                    _ => unreachable!(),
+                }
+                self.scene_revision = self.scene_revision.wrapping_add(1);
                 Ok(())
             }
             Message::Update(update) if update.subtype == 0 && self.state == State::WorldLoaded => {
@@ -309,6 +377,10 @@ impl Session {
             self.world = None;
             self.spawn_position = None;
             self.avatars = crate::avatar::Players::default();
+            self.inventory = crate::inventory::Inventory::default();
+            self.pickup_pending.clear();
+            self.next_edit = Duration::ZERO;
+            self.interaction_hint.clear();
             self.pending.clear(); // Do not apply delayed actor callbacks to a later world.
             self.validation_pending = false;
             self.state = State::WorldSelectReady;
@@ -387,7 +459,156 @@ impl Session {
             }
         }
         self.spawn_position = self.avatars.local().map(|p| p.position);
+        self.pickup_pending.retain(|_, deadline| now < *deadline);
+        if let Some(player) = self.avatars.local() {
+            let p = player.position;
+            let size = player.size;
+            let nearby = self
+                .world
+                .as_ref()
+                .map(|world| {
+                    world
+                        .objects
+                        .iter()
+                        .filter(|o| {
+                            o.x + 16. > p[0]
+                                && o.x < p[0] + size[0]
+                                && o.y + 16. > p[1]
+                                && o.y < p[1] + size[1]
+                        })
+                        .take(16)
+                        .map(|o| o.uid)
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default();
+            for uid in nearby {
+                self.collect_object(uid)?;
+            }
+        }
         Ok(())
+    }
+    pub fn edit_tile(&mut self, tile: [i32; 2]) -> Result<bool, String> {
+        if self.state != State::WorldLoaded || !self.inventory.ready || self.clock < self.next_edit
+        {
+            return Ok(false);
+        }
+        let player = self.avatars.local().ok_or("no local avatar")?;
+        if player.frozen {
+            return Ok(false);
+        }
+        let world = self.world.as_ref().ok_or("no loaded world")?;
+        let i = crate::interaction::index(world, tile)?;
+        let id = self.inventory.selected;
+        if self.inventory.quantity(id) == 0 {
+            return Err("Select an item from your inventory.".into());
+        }
+        if id == 32 {
+            return Err("Wrench interactions are not implemented yet.".into());
+        }
+        let item = self
+            .items
+            .as_ref()
+            .and_then(|db| db.records.get(id as usize))
+            .ok_or("selected item missing metadata")?;
+        if id != 18 && !crate::interaction::ordinary(item.action) {
+            return Err(
+                "This item needs a special interaction that is not implemented yet.".into(),
+            );
+        }
+        // Ordinary unmodified cursor reach: Windows1401bb140 expands the collider by64.
+        let x = tile[0] as f32 * 32.;
+        let y = tile[1] as f32 * 32.;
+        if x + 32. <= player.position[0] - 64.
+            || x >= player.position[0] + player.size[0] + 64.
+            || y + 32. <= player.position[1] - 64.
+            || y >= player.position[1] + player.size[1] + 64.
+        {
+            return Err("Move closer to this tile.".into());
+        }
+        if id != 18 {
+            let existing = &world.tiles[i];
+            if (if crate::interaction::background(item.action) {
+                existing.background
+            } else {
+                existing.foreground
+            }) != 0
+            {
+                return Ok(false);
+            }
+        }
+        let mut packet = crate::interaction::request(3, id as u32, player.position, tile);
+        if player.facing_left {
+            packet[16] |= 0x10;
+        }
+        self.outgoing.push_back(packet);
+        // Base reload0.2 seconds: native initializer1400035f8; equipment modifiers pending.
+        self.next_edit = self.clock + Duration::from_millis(200);
+        self.interaction_hint.clear();
+        Ok(true)
+    }
+    pub fn collect_object(&mut self, uid: u32) -> Result<bool, String> {
+        if self.state != State::WorldLoaded || !self.inventory.ready {
+            return Ok(false);
+        }
+        if self
+            .pickup_pending
+            .get(&uid)
+            .is_some_and(|deadline| self.clock < *deadline)
+        {
+            return Ok(false);
+        }
+        let player = self.avatars.local().ok_or("no local avatar")?;
+        if player.frozen {
+            return Ok(false);
+        }
+        let world = self.world.as_ref().ok_or("no loaded world")?;
+        let object = world
+            .objects
+            .iter()
+            .find(|o| o.uid == uid)
+            .ok_or("unknown object UID")?;
+        if object.item == 112 {
+            return Ok(false);
+        } // Separate gem balance is pending.
+        if object.x + 16. <= player.position[0]
+            || object.x >= player.position[0] + player.size[0]
+            || object.y + 16. <= player.position[1]
+            || object.y >= player.position[1] + player.size[1]
+        {
+            return Ok(false);
+        }
+        let db = self.items.as_ref().ok_or("pickup needs metadata")?;
+        // Port only the ordinary noncolliding object-center path. Display boxes/permissions pending.
+        let tile = [
+            ((object.x + 8.) / 32.) as i32,
+            ((object.y + 8.) / 32.) as i32,
+        ];
+        let tile_index = crate::interaction::index(world, tile)?;
+        if db.records[world.tiles[tile_index].foreground as usize].collision_type != 0 {
+            return Ok(false);
+        }
+        if object.item != 112
+            && (self.inventory.quantity(object.item) as u16 + object.amount as u16
+                > db.records[object.item as usize].max_amount as u16
+                || (self.inventory.quantity(object.item) == 0
+                    && self.inventory.stacks.len() >= self.inventory.capacity as usize))
+        {
+            return Ok(false);
+        }
+        let position = player.position;
+        let checksum = position[0].trunc() as i32 + position[1].trunc() as i32 + 4;
+        self.outgoing.push_back(crate::interaction::request(
+            11,
+            uid,
+            position,
+            [checksum, 0],
+        ));
+        if let Some(player) = self.avatars.actors.get_mut(&self.avatars.local_id.unwrap()) {
+            player.mark_pickup();
+        }
+        self.pickup_pending
+            .insert(uid, self.clock + Duration::from_secs(1));
+        Ok(true)
     }
     pub fn validate_world(&mut self, name: &str) -> Result<bool, String> {
         let name = world_name(name)?;
@@ -414,6 +635,10 @@ impl Session {
         self.world = None;
         self.spawn_position = None;
         self.avatars = crate::avatar::Players::default();
+        self.inventory = crate::inventory::Inventory::default();
+        self.pickup_pending.clear();
+        self.next_edit = Duration::ZERO;
+        self.interaction_hint.clear();
         self.pending.clear();
         self.state = State::JoiningWorld;
         self.deadline = Some(self.clock + Duration::from_secs(30));
@@ -445,6 +670,10 @@ impl Session {
         self.world = None;
         self.spawn_position = None;
         self.avatars = crate::avatar::Players::default();
+        self.inventory = crate::inventory::Inventory::default();
+        self.pickup_pending.clear();
+        self.next_edit = Duration::ZERO;
+        self.interaction_hint.clear();
         self.pending.clear();
         self.deadline = Some(self.clock + Duration::from_secs(10));
         Ok(())

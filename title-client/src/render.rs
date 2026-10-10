@@ -50,6 +50,8 @@ pub enum Action {
     EnterWorld,
     RecentWorld(usize),
     LeaveWorld,
+    SelectItem(u16),
+    InventoryPage(i32),
 }
 #[derive(Clone, Copy, Debug)]
 pub struct Rect {

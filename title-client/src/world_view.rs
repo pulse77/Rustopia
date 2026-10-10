@@ -80,6 +80,44 @@ mod tests {
         assert!(menu.buttons.is_empty());
         assert_eq!(menu.name, "OTHER");
     }
+    #[test]
+    fn mouse_target_uses_draw_camera_and_excludes_inventory_and_header() {
+        let world = World {
+            version: 1,
+            flags: 0,
+            name: b"TEST".to_vec(),
+            width: 100,
+            height: 60,
+            tiles: vec![],
+            objects: vec![],
+            last_object_uid: 0,
+            environment: None,
+        };
+        let db = ItemDatabase {
+            version: 1,
+            records: vec![],
+        };
+        let mut players = crate::avatar::Players::default();
+        for zoom in [1., 2., 3.] {
+            players.zoom = zoom;
+            let viewport = [1024., 768.];
+            let point =
+                camera(&world, &db, &players, viewport).project([50. * 32. + 16., 30. * 32. + 16.]);
+            assert_eq!(
+                target(&world, &db, &players, viewport, point),
+                Some([50, 30])
+            );
+            for excluded in [
+                [512., 55.],
+                [512., 626.],
+                [-1., 300.],
+                [1024., 300.],
+                [f32::NAN, 300.],
+            ] {
+                assert_eq!(target(&world, &db, &players, viewport, excluded), None);
+            }
+        }
+    }
 }
 
 pub fn selector(c: &mut Canvas, res: &Resources, v: &View) {
@@ -241,7 +279,145 @@ pub fn selector(c: &mut Canvas, res: &Resources, v: &View) {
 pub struct WorldRenderer {
     textures: HashMap<String, TextureData>,
 }
+
+// Inventory panel placement is an explicit approximation: native slot geometry is unrecovered.
+fn hud_scale(viewport: [f32; 2]) -> f32 {
+    (viewport[1] / 768.).clamp(0.5, 1.5)
+}
+fn hud_edges(viewport: [f32; 2]) -> [f32; 2] {
+    let scale = hud_scale(viewport);
+    [viewport[1] - 142. * scale, 56. * scale]
+}
+pub fn camera(
+    world: &World,
+    db: &ItemDatabase,
+    players: &crate::avatar::Players,
+    viewport: [f32; 2],
+) -> crate::avatar::Camera {
+    let door = world.tiles.iter().position(|t| {
+        db.records
+            .get(t.foreground as usize)
+            .is_some_and(|i| i.action == 2)
+    });
+    let center = players
+        .local()
+        .map(|p| {
+            [
+                p.position[0] + p.size[0] * 0.5,
+                p.position[1] + p.size[1] * 0.5,
+            ]
+        })
+        .unwrap_or_else(|| {
+            door.map(|i| {
+                [
+                    (i as u32 % world.width) as f32 * 32.,
+                    (i as u32 / world.width) as f32 * 32.,
+                ]
+            })
+            .unwrap_or([world.width as f32 * 16., world.height as f32 * 16.])
+        });
+    crate::avatar::Camera::follow(world, center, viewport, players.zoom, hud_edges(viewport))
+}
+pub fn target(
+    world: &World,
+    db: &ItemDatabase,
+    players: &crate::avatar::Players,
+    viewport: [f32; 2],
+    screen: [f32; 2],
+) -> Option<[i32; 2]> {
+    let edges = hud_edges(viewport);
+    if !screen.iter().all(|v| v.is_finite())
+        || screen[0] < 0.
+        || screen[0] >= viewport[0]
+        || screen[1] < edges[1]
+        || screen[1] >= edges[0]
+    {
+        return None;
+    }
+    let cam = camera(world, db, players, viewport);
+    let tile = [
+        ((screen[0] / cam.zoom + cam.origin[0]) / 32.).floor() as i32,
+        ((screen[1] / cam.zoom + cam.origin[1]) / 32.).floor() as i32,
+    ];
+    (tile[0] >= 0 && tile[1] >= 0 && tile[0] < world.width as i32 && tile[1] < world.height as i32)
+        .then_some(tile)
+}
+
+fn inventory_geometry(viewport: [f32; 2]) -> (usize, f32, f32) {
+    let scale = hud_scale(viewport);
+    let cell = 48. * scale;
+    let columns = ((viewport[0] - 32. * scale) / cell).floor().max(1.) as usize;
+    (columns, cell, scale)
+}
 impl WorldRenderer {
+    pub fn camera(
+        world: &World,
+        db: &ItemDatabase,
+        players: &crate::avatar::Players,
+        viewport: [f32; 2],
+    ) -> crate::avatar::Camera {
+        camera(world, db, players, viewport)
+    }
+    pub fn target(
+        world: &World,
+        db: &ItemDatabase,
+        players: &crate::avatar::Players,
+        viewport: [f32; 2],
+        screen: [f32; 2],
+    ) -> Option<[i32; 2]> {
+        target(world, db, players, viewport, screen)
+    }
+    fn load_item(
+        &mut self,
+        id: u16,
+        db: &ItemDatabase,
+        root: &Path,
+        cache: &Path,
+    ) -> Result<(), String> {
+        let item = db
+            .records
+            .get(id as usize)
+            .ok_or_else(|| format!("invalid rendered item {id}"))?;
+        if item.texture.is_empty() {
+            return Ok(());
+        }
+        let name =
+            std::str::from_utf8(&item.texture).map_err(|_| "item texture path is not UTF-8")?;
+        let path = format!("game/{name}");
+        crate::media::validate_relative(&path)?;
+        if self.textures.contains_key(&path) {
+            return Ok(());
+        }
+        let overlay = if cache.exists() {
+            Some(crate::media::safe_cache_path(cache, &path)?)
+        } else {
+            None
+        };
+        let file = match overlay.filter(|p| p.is_file()) {
+            Some(p) => p,
+            None => crate::media::safe_cache_path(root, &path)?,
+        };
+        self.textures.insert(
+            path,
+            assets::load_texture(&file).map_err(|e| format!("item texture {name}: {e}"))?,
+        );
+        Ok(())
+    }
+    pub fn load_inventory(
+        &mut self,
+        inventory: &crate::inventory::Inventory,
+        db: &ItemDatabase,
+        root: &Path,
+        cache: &Path,
+    ) -> Result<(), String> {
+        if !inventory.ready {
+            return Ok(());
+        }
+        for id in inventory.stacks.keys().copied() {
+            self.load_item(id, db, root, cache)?;
+        }
+        Ok(())
+    }
     pub fn load(
         &mut self,
         world: &World,
@@ -251,6 +427,9 @@ impl WorldRenderer {
     ) -> Result<(), String> {
         // Original base character layers. Exact native atlas/limb choreography is still partial.
         for (name, minimum) in crate::avatar_render::BASE_ASSETS {
+            if self.textures.contains_key(name) {
+                continue;
+            }
             let overlay = if cache.exists() {
                 Some(crate::media::safe_cache_path(cache, name)?)
             } else {
@@ -266,52 +445,18 @@ impl WorldRenderer {
             }
             self.textures.insert(name.into(), texture);
         }
-        if let Some(item) = db.records.get(250).filter(|i| !i.texture.is_empty()) {
-            let name = std::str::from_utf8(&item.texture)
-                .map_err(|_| "base feet texture path is not UTF-8")?;
-            let path = format!("game/{name}");
-            let overlay = if cache.exists() {
-                Some(crate::media::safe_cache_path(cache, &path)?)
-            } else {
-                None
-            };
-            let file = match overlay.filter(|p| p.is_file()) {
-                Some(p) => p,
-                None => crate::media::safe_cache_path(root, &path)?,
-            };
-            self.textures.insert(path, assets::load_texture(file)?);
+        if db.records.get(250).is_some_and(|i| !i.texture.is_empty()) {
+            self.load_item(250, db, root, cache)?;
         }
         for tile in &world.tiles {
             for id in [tile.background, tile.foreground] {
-                if id == 0 {
-                    continue;
+                if id != 0 {
+                    self.load_item(id, db, root, cache)?;
                 }
-                let item = &db.records[id as usize];
-                if item.texture.is_empty() {
-                    continue;
-                }
-                let name = std::str::from_utf8(&item.texture)
-                    .map_err(|_| "tile texture path is not UTF-8")?;
-                let path = format!("game/{name}");
-                crate::media::validate_relative(&path)?;
-                if self.textures.contains_key(&path) {
-                    continue;
-                }
-                let overlay = if cache.exists() {
-                    Some(crate::media::safe_cache_path(cache, &path)?)
-                } else {
-                    None
-                };
-                let file = match overlay.filter(|p| p.is_file()) {
-                    Some(p) => p,
-                    None => crate::media::safe_cache_path(root, &path)?,
-                };
-                self.textures.insert(
-                    path,
-                    assets::load_texture(&file)
-                        .map_err(|e| format!("world texture {name}: {e}"))?,
-                );
             }
+        }
+        for object in &world.objects {
+            self.load_item(object.item, db, root, cache)?;
         }
         Ok(())
     }
@@ -322,35 +467,15 @@ impl WorldRenderer {
         world: &World,
         db: &ItemDatabase,
         players: &crate::avatar::Players,
+        inventory: &crate::inventory::Inventory,
+        inventory_page: usize,
     ) {
         c.fill([96, 215, 242, 255]);
         let w = c.width as f32;
         let h = c.height as f32;
         let scale = players.zoom;
         let size = 32. * scale;
-        let door = world
-            .tiles
-            .iter()
-            .position(|t| db.records[t.foreground as usize].action == 2);
-        let center = players
-            .local()
-            .map(|p| {
-                [
-                    p.position[0] + p.size[0] * 0.5,
-                    p.position[1] + p.size[1] * 0.5,
-                ]
-            })
-            .unwrap_or_else(|| {
-                door.map(|i| {
-                    [
-                        (i as u32 % world.width) as f32 * 32.,
-                        (i as u32 / world.width) as f32 * 32.,
-                    ]
-                })
-                .unwrap_or([world.width as f32 * 16., world.height as f32 * 16.])
-            });
-        // Current HUD has no console/inventory panels; its boundaries are bottom and zero.
-        let camera = crate::avatar::Camera::follow(world, center, [w, h], scale, [h, 0.]);
+        let camera = Self::camera(world, db, players, [w, h]);
         for background in [true, false] {
             if !background {
                 // Native world pass1402a8484 draws manager shadow slot+8 before foreground tiles.
@@ -401,6 +526,32 @@ impl WorldRenderer {
                 }
             }
         }
+        // Object positions and item IDs come from the map; native bobbing/order remain unrecovered.
+        for object in &world.objects {
+            let [x, y] = camera.project([object.x, object.y]);
+            self.draw_item(
+                c,
+                db,
+                object.item,
+                Rect {
+                    x,
+                    y,
+                    w: size * 0.5,
+                    h: size * 0.5,
+                },
+            );
+            if object.amount > 1 {
+                c.label(
+                    res,
+                    &object.amount.to_string(),
+                    x,
+                    y,
+                    10. * scale,
+                    WHITE,
+                    true,
+                );
+            }
+        }
         for player in players.actors.values() {
             if player.invisible && !player.local {
                 continue;
@@ -443,14 +594,187 @@ impl WorldRenderer {
             [145, 185, 200, 255],
             Action::LeaveWorld,
         );
+        self.draw_inventory(c, res, db, inventory, inventory_page);
         c.label(
             res,
-            "A/D or arrows: move   W/Up/Space: jump   Wheel: zoom",
-            16.,
-            h - 24.,
-            16.,
+            "A/D: move  W/Up/Space: jump  Hold left mouse: punch/place  Click inventory: select",
+            12.,
+            h - 14.,
+            12.,
             WHITE,
             true,
         );
+    }
+
+    fn draw_item(&self, c: &mut Canvas, db: &ItemDatabase, id: u16, rect: Rect) {
+        let Some(item) = db.records.get(id as usize) else {
+            return;
+        };
+        let path = format!("game/{}", String::from_utf8_lossy(&item.texture));
+        if let Some(texture) = self.textures.get(&path) {
+            c.blit(
+                texture,
+                Rect {
+                    x: item.texture_x as f32 * 32.,
+                    y: item.texture_y as f32 * 32.,
+                    w: 32.,
+                    h: 32.,
+                },
+                rect,
+                WHITE,
+                false,
+            );
+        }
+    }
+
+    fn draw_inventory(
+        &self,
+        c: &mut Canvas,
+        res: &Resources,
+        db: &ItemDatabase,
+        inventory: &crate::inventory::Inventory,
+        page: usize,
+    ) {
+        let viewport = [c.width as f32, c.height as f32];
+        let (columns, cell, scale) = inventory_geometry(viewport);
+        let top = hud_edges(viewport)[0];
+        c.rect(
+            Rect {
+                x: 0.,
+                y: top,
+                w: viewport[0],
+                h: viewport[1] - top,
+            },
+            [20, 65, 82, 240],
+        );
+        let ids: Vec<u16> = [18, 32]
+            .into_iter()
+            .filter(|id| inventory.ready && inventory.quantity(*id) > 0)
+            .chain(
+                inventory
+                    .stacks
+                    .iter()
+                    .filter(|(id, stack)| {
+                        inventory.ready && **id != 18 && **id != 32 && stack.amount > 0
+                    })
+                    .map(|(id, _)| *id),
+            )
+            .collect();
+        let per_page = columns * 2;
+        let pages = ids.len().div_ceil(per_page).max(1);
+        let page = page.min(pages - 1);
+        let item_name = |id: u16| {
+            db.records
+                .get(id as usize)
+                .filter(|i| !i.name.is_empty())
+                .map(|i| String::from_utf8_lossy(&i.name).into_owned())
+                .unwrap_or_else(|| match id {
+                    18 => "Fist".into(),
+                    32 => "Wrench".into(),
+                    _ => "Unknown item".into(),
+                })
+        };
+        let selected_name = item_name(inventory.selected);
+        let status = if inventory.ready {
+            format!(
+                "{}  x{}   Slots {}/{}   Page {}/{}",
+                selected_name,
+                inventory.quantity(inventory.selected),
+                inventory.stacks.len(),
+                inventory.capacity,
+                page + 1,
+                pages
+            )
+        } else {
+            "Waiting for inventory...".into()
+        };
+        c.clip = Some(Rect {
+            x: 12. * scale,
+            y: top,
+            w: (viewport[0] - 210. * scale).max(0.),
+            h: 30. * scale,
+        });
+        c.label(
+            res,
+            &status,
+            12. * scale,
+            top + 6. * scale,
+            16. * scale,
+            WHITE,
+            true,
+        );
+        c.clip = None;
+        for (index, id) in ids.iter().skip(page * per_page).take(per_page).enumerate() {
+            let rect = Rect {
+                x: 12. * scale + (index % columns) as f32 * cell,
+                y: top + 32. * scale + (index / columns) as f32 * cell,
+                w: cell - 4. * scale,
+                h: cell - 4. * scale,
+            };
+            c.nine_slice(
+                res.tex("game/gui_box_upwhite.rttex"),
+                rect,
+                if *id == inventory.selected {
+                    [230, 205, 90, 255]
+                } else {
+                    [100, 150, 170, 255]
+                },
+                4. * scale,
+            );
+            self.draw_item(
+                c,
+                db,
+                *id,
+                Rect {
+                    x: rect.x + 6. * scale,
+                    y: rect.y + 4. * scale,
+                    w: 28. * scale,
+                    h: 28. * scale,
+                },
+            );
+            let label = match *id {
+                18 | 32 => item_name(*id),
+                _ => inventory.quantity(*id).to_string(),
+            };
+            c.label(
+                res,
+                &label,
+                rect.x + 3. * scale,
+                rect.y + 29. * scale,
+                11. * scale,
+                WHITE,
+                true,
+            );
+            c.hits.push(Hit {
+                rect,
+                action: Action::SelectItem(*id),
+            });
+        }
+        if page > 0 {
+            c.button(
+                res,
+                "Prev",
+                viewport[0] - 184. * scale,
+                top + 2. * scale,
+                16. * scale,
+                4. * scale,
+                false,
+                [100, 150, 170, 255],
+                Action::InventoryPage(-1),
+            );
+        }
+        if page + 1 < pages {
+            c.button(
+                res,
+                "Next",
+                viewport[0] - 92. * scale,
+                top + 2. * scale,
+                16. * scale,
+                4. * scale,
+                false,
+                [100, 150, 170, 255],
+                Action::InventoryPage(1),
+            );
+        }
     }
 }

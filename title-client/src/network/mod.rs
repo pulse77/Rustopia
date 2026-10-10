@@ -1,3 +1,6 @@
+mod interaction_probe;
+#[cfg(test)]
+mod interaction_tests;
 mod media_job;
 mod session;
 pub(crate) mod wire;
@@ -251,6 +254,7 @@ pub fn probe(
     world_name: Option<&str>,
     capture: Option<&Path>,
     movement_probe: bool,
+    interactions: bool,
 ) -> Result<(), String> {
     let world_goal = media_config.is_some();
     let render_config = media_config.clone();
@@ -327,6 +331,9 @@ pub fn probe(
                 return Ok(());
             }
             State::WorldLoaded => {
+                if interactions {
+                    interaction_probe::run(&mut connection)?;
+                }
                 if movement_probe {
                     if connection.session.avatars.local().is_none() {
                         if spawn_wait.get_or_insert(Instant::now()).elapsed()
@@ -397,6 +404,12 @@ pub fn probe(
                     let items = connection.session.items.as_ref().ok_or("missing items")?;
                     let mut renderer = crate::world_view::WorldRenderer::default();
                     renderer.load(world, items, &config.assets, &config.cache)?;
+                    renderer.load_inventory(
+                        &connection.session.inventory,
+                        items,
+                        &config.assets,
+                        &config.cache,
+                    )?;
                     let mut canvas = crate::render::Canvas::new(1024, 768);
                     renderer.draw(
                         &mut canvas,
@@ -404,6 +417,8 @@ pub fn probe(
                         world,
                         items,
                         &connection.session.avatars,
+                        &connection.session.inventory,
+                        0,
                     );
                     canvas.write_png(path)?;
                 }
