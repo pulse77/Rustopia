@@ -7,6 +7,11 @@ VariantDB save formats directly. It never launches or calls Growtopia.exe.
 The supplied game directory remains separate. No original assets, executable,
 items database or saves are included in this source project.
 
+The ordinary unequipped avatar now composes separate arms, legs, facial layers
+and a silhouette shadow, with recovered idle/walk/air animation. Equipment and
+special poses remain incomplete. Evidence and coverage are in
+[`docs/avatar-rendering-research/README.md`](../docs/avatar-rendering-research/README.md).
+
 ## Run the built client
 
 `dist/Growtopia.exe` is the built executable. Run it from this workspace, or

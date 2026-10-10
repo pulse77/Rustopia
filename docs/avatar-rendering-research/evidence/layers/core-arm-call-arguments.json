@@ -1,0 +1,199 @@
+{
+  "program": "Growtopia.exe",
+  "source_function": "1400da838",
+  "evidence_type": "static assembly",
+  "instructions": [
+    {
+      "address": "1400db566",
+      "instruction": "MOV R14B,byte ptr [RSP + 0x62]"
+    },
+    {
+      "address": "1400db56b",
+      "instruction": "TEST AL,AL"
+    },
+    {
+      "address": "1400db56d",
+      "instruction": "JZ 0x1400db5ac"
+    },
+    {
+      "address": "1400db56f",
+      "instruction": "MOV RAX,qword ptr [R13 + 0x8]"
+    },
+    {
+      "address": "1400db573",
+      "instruction": "MOVZX ECX,word ptr [R12 + 0xa]"
+    },
+    {
+      "address": "1400db579",
+      "instruction": "MOV byte ptr [RSP + 0x38],R14B"
+    },
+    {
+      "address": "1400db57e",
+      "instruction": "MOVSS XMM0,dword ptr [RAX + 0x12c4]"
+    },
+    {
+      "address": "1400db586",
+      "instruction": "MOVSS dword ptr [RSP + 0x30],XMM0"
+    },
+    {
+      "address": "1400db58c",
+      "instruction": "MOV dword ptr [RSP + 0x28],ECX"
+    },
+    {
+      "address": "1400db590",
+      "instruction": "MOV EAX,dword ptr [R13 + 0x2c]"
+    },
+    {
+      "address": "1400db594",
+      "instruction": "MOV dword ptr [RSP + 0x20],EAX"
+    },
+    {
+      "address": "1400db598",
+      "instruction": "MOV R9D,dword ptr [R13 + 0x28]"
+    },
+    {
+      "address": "1400db59c",
+      "instruction": "MOVAPS XMM2,XMM9"
+    },
+    {
+      "address": "1400db5a0",
+      "instruction": "MOVAPS XMM1,XMM10"
+    },
+    {
+      "address": "1400db5a4",
+      "instruction": "MOV RCX,R13"
+    },
+    {
+      "address": "1400db5a7",
+      "instruction": "CALL 0x1400e4a9c"
+    },
+    {
+      "address": "1400dc181",
+      "instruction": "TEST AL,AL"
+    },
+    {
+      "address": "1400dc183",
+      "instruction": "JZ 0x1400dc1c5"
+    },
+    {
+      "address": "1400dc185",
+      "instruction": "MOVZX ECX,word ptr [R12 + 0xa]"
+    },
+    {
+      "address": "1400dc18b",
+      "instruction": "MOV RDX,qword ptr [R13 + 0x8]"
+    },
+    {
+      "address": "1400dc18f",
+      "instruction": "MOV dword ptr [RSP + 0x40],R15D"
+    },
+    {
+      "address": "1400dc194",
+      "instruction": "MOV byte ptr [RSP + 0x38],R14B"
+    },
+    {
+      "address": "1400dc199",
+      "instruction": "MOV EAX,dword ptr [R13 + 0x2c]"
+    },
+    {
+      "address": "1400dc19d",
+      "instruction": "MOV dword ptr [RSP + 0x30],EAX"
+    },
+    {
+      "address": "1400dc1a1",
+      "instruction": "MOV EAX,dword ptr [R13 + 0x28]"
+    },
+    {
+      "address": "1400dc1a5",
+      "instruction": "MOV dword ptr [RSP + 0x28],EAX"
+    },
+    {
+      "address": "1400dc1a9",
+      "instruction": "MOV dword ptr [RSP + 0x20],ECX"
+    },
+    {
+      "address": "1400dc1ad",
+      "instruction": "MOVSS XMM3,dword ptr [RDX + 0x12c8]"
+    },
+    {
+      "address": "1400dc1b5",
+      "instruction": "MOVAPS XMM2,XMM9"
+    },
+    {
+      "address": "1400dc1b9",
+      "instruction": "MOVAPS XMM1,XMM10"
+    },
+    {
+      "address": "1400dc1bd",
+      "instruction": "MOV RCX,R13"
+    },
+    {
+      "address": "1400dc1c0",
+      "instruction": "CALL 0x1400ec798"
+    },
+    {
+      "address": "1400dc221",
+      "instruction": "XOR EDI,EDI"
+    },
+    {
+      "address": "1400dc223",
+      "instruction": "TEST AL,AL"
+    },
+    {
+      "address": "1400dc225",
+      "instruction": "JZ 0x1400dc264"
+    },
+    {
+      "address": "1400dc227",
+      "instruction": "MOV RAX,qword ptr [R13 + 0x8]"
+    },
+    {
+      "address": "1400dc22b",
+      "instruction": "MOVZX ECX,word ptr [R12 + 0xa]"
+    },
+    {
+      "address": "1400dc231",
+      "instruction": "MOV byte ptr [RSP + 0x38],R14B"
+    },
+    {
+      "address": "1400dc236",
+      "instruction": "MOVSS XMM0,dword ptr [RAX + 0x12c4]"
+    },
+    {
+      "address": "1400dc23e",
+      "instruction": "MOVSS dword ptr [RSP + 0x30],XMM0"
+    },
+    {
+      "address": "1400dc244",
+      "instruction": "MOV dword ptr [RSP + 0x28],ECX"
+    },
+    {
+      "address": "1400dc248",
+      "instruction": "MOV EAX,dword ptr [R13 + 0x2c]"
+    },
+    {
+      "address": "1400dc24c",
+      "instruction": "MOV dword ptr [RSP + 0x20],EAX"
+    },
+    {
+      "address": "1400dc250",
+      "instruction": "MOV R9D,dword ptr [R13 + 0x28]"
+    },
+    {
+      "address": "1400dc254",
+      "instruction": "MOVAPS XMM2,XMM9"
+    },
+    {
+      "address": "1400dc258",
+      "instruction": "MOVAPS XMM1,XMM10"
+    },
+    {
+      "address": "1400dc25c",
+      "instruction": "MOV RCX,R13"
+    },
+    {
+      "address": "1400dc25f",
+      "instruction": "CALL 0x1400e4a9c"
+    }
+  ]
+}

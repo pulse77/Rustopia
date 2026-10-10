@@ -53,8 +53,7 @@ pub struct Player {
     pub state: [u32; 2],
     pub clothing: [u16; 9],
     pub skin: u32,
-    pub animation: u8,
-    pub walk_phase: f32,
+    pub pose: crate::avatar_animation::PlayerAnimation,
     pub frozen: bool,
     pending_flags: u32,
     remote: Option<(Movement, Movement, Duration)>,
@@ -100,9 +99,8 @@ impl Player {
             invisible: integer(b"invis")? != 0,
             state: [integer(b"mstate")? as u32, integer(b"smstate")? as u32],
             clothing: [0; 9],
-            skin: 0xffffffff,
-            animation: 0,
-            walk_phase: 0.,
+            skin: 0xe6e6e6ff,
+            pose: crate::avatar_animation::PlayerAnimation::default(),
             frozen: false,
             pending_flags: 0,
             remote: None,
@@ -120,7 +118,7 @@ impl Player {
         }
         self.position = position;
         self.velocity = [0.; 2];
-        self.animation = 2;
+        self.pose.state = crate::avatar_animation::AnimationState::Air;
         self.force_send = true;
         // Native OnSetPos does not visibly clear fractional remainder or held/pending jump.
         Ok(())
@@ -244,15 +242,12 @@ impl Player {
             }
             self.sweep(world, items, [self.velocity[0] * dt, self.velocity[1] * dt])?;
         }
-        self.animation = if !self.grounded || self.velocity[1] < 0. {
-            2
-        } else if self.velocity[0].abs() > 0. {
-            1
-        } else {
-            0
-        };
-        self.walk_phase = (self.walk_phase + self.velocity[0].abs() * dt.max(0.) * 20. / 400.)
-            % std::f32::consts::TAU;
+        self.pose.update(
+            self.grounded && self.velocity[1] >= 0.,
+            self.velocity[0],
+            self.velocity[1],
+            dt,
+        );
         Ok(())
     }
     fn sweep(

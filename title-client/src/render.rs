@@ -296,6 +296,88 @@ impl Canvas {
             true,
         );
     }
+    /// Sprite rotation about a screen-space pivot (native sprite wrapper adds anchor + offset).
+    pub fn blit_rotated(
+        &mut self,
+        t: &TextureData,
+        src: Rect,
+        dst: Rect,
+        tint: [u8; 4],
+        flipped: bool,
+        degrees: f32,
+        pivot: [f32; 2],
+    ) {
+        if degrees.rem_euclid(360.) == 0. {
+            self.blit_oriented(t, src, dst, tint, false, flipped);
+            return;
+        }
+        if dst.w <= 0. || dst.h <= 0. {
+            return;
+        }
+        let (sin, cos) = degrees.to_radians().sin_cos();
+        let rotate = |x: f32, y: f32| {
+            [
+                pivot[0] + cos * (x - pivot[0]) - sin * (y - pivot[1]),
+                pivot[1] + sin * (x - pivot[0]) + cos * (y - pivot[1]),
+            ]
+        };
+        let corners = [
+            rotate(dst.x, dst.y),
+            rotate(dst.x + dst.w, dst.y),
+            rotate(dst.x, dst.y + dst.h),
+            rotate(dst.x + dst.w, dst.y + dst.h),
+        ];
+        let x0 = corners
+            .iter()
+            .map(|p| p[0])
+            .fold(f32::INFINITY, f32::min)
+            .max(0.)
+            .floor() as i32;
+        let x1 = corners
+            .iter()
+            .map(|p| p[0])
+            .fold(f32::NEG_INFINITY, f32::max)
+            .min(self.width as f32)
+            .ceil() as i32;
+        let y0 = corners
+            .iter()
+            .map(|p| p[1])
+            .fold(f32::INFINITY, f32::min)
+            .max(0.)
+            .floor() as i32;
+        let y1 = corners
+            .iter()
+            .map(|p| p[1])
+            .fold(f32::NEG_INFINITY, f32::max)
+            .min(self.height as f32)
+            .ceil() as i32;
+        for y in y0..y1 {
+            for x in x0..x1 {
+                let dx = x as f32 + 0.5 - pivot[0];
+                let dy = y as f32 + 0.5 - pivot[1];
+                let u = (pivot[0] + cos * dx + sin * dy - dst.x) / dst.w;
+                let v = (pivot[1] - sin * dx + cos * dy - dst.y) / dst.h;
+                if !(0. ..1.).contains(&u) || !(0. ..1.).contains(&v) {
+                    continue;
+                }
+                let sx = (src.x + (if flipped { 1. - u } else { u }) * src.w - 0.5)
+                    .round()
+                    .clamp(src.x, src.x + src.w - 1.) as u32;
+                let sy = (src.y + v * src.h - 0.5)
+                    .round()
+                    .clamp(src.y, src.y + src.h - 1.) as u32;
+                if sx >= t.width || sy >= t.height {
+                    continue;
+                }
+                let i = ((t.height - 1 - sy) * t.width + sx) as usize * 4;
+                let mut c = [0; 4];
+                for k in 0..4 {
+                    c[k] = ((t.rgba[i + k] as u32 * tint[k] as u32 + 127) / 255) as u8;
+                }
+                self.pixel(x, y, c);
+            }
+        }
+    }
     pub fn text(
         &mut self,
         font: &BitmapFont,

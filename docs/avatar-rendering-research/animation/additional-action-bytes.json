@@ -1,0 +1,26 @@
+{
+  "no": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"address\":\"1403609c4\",\"length\":8,\"data\":[47,110,111,0,89,111,117,32],\"hex\":\"2f6e6f00596f7520\"}"
+      }
+    ],
+    "structuredContent": {
+      "result": "{\"address\":\"1403609c4\",\"length\":8,\"data\":[47,110,111,0,89,111,117,32],\"hex\":\"2f6e6f00596f7520\"}"
+    },
+    "isError": false
+  },
+  "facepalm": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"address\":\"140360a5c\",\"length\":8,\"data\":[47,102,112,0,32,96,52,40],\"hex\":\"2f66700020603428\"}"
+      }
+    ],
+    "structuredContent": {
+      "result": "{\"address\":\"140360a5c\",\"length\":8,\"data\":[47,102,112,0,32,96,52,40],\"hex\":\"2f66700020603428\"}"
+    },
+    "isError": false
+  }
+}

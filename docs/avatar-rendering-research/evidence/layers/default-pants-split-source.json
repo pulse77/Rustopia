@@ -1,0 +1,92 @@
+{
+  "program": "Growtopia.exe",
+  "source_function": "1400e6dc8",
+  "evidence_type": "static assembly",
+  "correction": "Zero requested pants uses texture item250 but metadata record832: 0xb4600 / 0x378 = 832",
+  "instructions": [
+    {
+      "address": "1400e71d0",
+      "instruction": "CALL 0x1400e6dc8"
+    },
+    {
+      "address": "1400e71d5",
+      "instruction": "MOV qword ptr [RBP + -0x60],RBX"
+    },
+    {
+      "address": "1400e71d9",
+      "instruction": "MOV EAX,dword ptr [RBP + 0x2b0]"
+    },
+    {
+      "address": "1400e71df",
+      "instruction": "MOV dword ptr [RSP + 0x68],EAX"
+    },
+    {
+      "address": "1400e71e3",
+      "instruction": "TEST ESI,ESI"
+    },
+    {
+      "address": "1400e71e5",
+      "instruction": "JNZ 0x1400e7217"
+    },
+    {
+      "address": "1400e71e7",
+      "instruction": "MOV EBX,0xfa"
+    },
+    {
+      "address": "1400e71ec",
+      "instruction": "CALL 0x1400a6ea0"
+    },
+    {
+      "address": "1400e71f1",
+      "instruction": "MOV RCX,RAX"
+    },
+    {
+      "address": "1400e71f4",
+      "instruction": "XOR R8D,R8D"
+    },
+    {
+      "address": "1400e71f7",
+      "instruction": "MOVZX EDX,BX"
+    },
+    {
+      "address": "1400e71fa",
+      "instruction": "CALL 0x1402a5bcc"
+    },
+    {
+      "address": "1400e71ff",
+      "instruction": "MOV qword ptr [RBP + -0x80],RAX"
+    },
+    {
+      "address": "1400e7203",
+      "instruction": "CALL 0x1400a20d8"
+    },
+    {
+      "address": "1400e7208",
+      "instruction": "MOV RCX,qword ptr [RAX + 0x8]"
+    },
+    {
+      "address": "1400e720c",
+      "instruction": "ADD RCX,0xb4600"
+    },
+    {
+      "address": "1400e7213",
+      "instruction": "XOR EBX,EBX"
+    },
+    {
+      "address": "1400e7215",
+      "instruction": "JMP 0x1400e7241"
+    },
+    {
+      "address": "1400e7217",
+      "instruction": "CALL 0x1400a6ea0"
+    },
+    {
+      "address": "1400e721c",
+      "instruction": "MOV RCX,RAX"
+    },
+    {
+      "address": "1400e721f",
+      "instruction": "XOR R8D,R8D"
+    }
+  ]
+}

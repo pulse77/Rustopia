@@ -250,7 +250,7 @@ impl WorldRenderer {
         cache: &Path,
     ) -> Result<(), String> {
         // Original base character layers. Exact native atlas/limb choreography is still partial.
-        for name in ["game/player_head.rttex", "game/player_face.rttex"] {
+        for (name, minimum) in crate::avatar_render::BASE_ASSETS {
             let overlay = if cache.exists() {
                 Some(crate::media::safe_cache_path(cache, name)?)
             } else {
@@ -261,15 +261,25 @@ impl WorldRenderer {
                 None => crate::media::safe_cache_path(root, name)?,
             };
             let texture = assets::load_texture(file)?;
-            let minimum = if name.ends_with("player_head.rttex") {
-                [128, 64]
-            } else {
-                [32, 32]
-            };
             if texture.width < minimum[0] || texture.height < minimum[1] {
                 return Err(format!("unsupported base avatar atlas dimensions: {name}"));
             }
             self.textures.insert(name.into(), texture);
+        }
+        if let Some(item) = db.records.get(250).filter(|item| !item.texture.is_empty()) {
+            let name = std::str::from_utf8(&item.texture)
+                .map_err(|_| "default pants texture path is not UTF-8")?;
+            let path = format!("game/{name}");
+            let overlay = if cache.exists() {
+                Some(crate::media::safe_cache_path(cache, &path)?)
+            } else {
+                None
+            };
+            let file = match overlay.filter(|p| p.is_file()) {
+                Some(p) => p,
+                None => crate::media::safe_cache_path(root, &path)?,
+            };
+            self.textures.insert(path, assets::load_texture(file)?);
         }
         for tile in &world.tiles {
             for id in [tile.background, tile.foreground] {
@@ -342,6 +352,12 @@ impl WorldRenderer {
         // Current HUD has no console/inventory panels; its boundaries are bottom and zero.
         let camera = crate::avatar::Camera::follow(world, center, [w, h], scale, [h, 0.]);
         for background in [true, false] {
+            if !background {
+                // Native world pass1402a8484 draws manager shadow slot+8 before foreground tiles.
+                for player in players.actors.values().filter(|p| !p.invisible || p.local) {
+                    crate::avatar_render::draw_pass(c, &self.textures, &camera, player, db, true);
+                }
+            }
             for (i, tile) in world.tiles.iter().enumerate() {
                 let id = if background {
                     tile.background
@@ -389,75 +405,7 @@ impl WorldRenderer {
             if player.invisible && !player.local {
                 continue;
             }
-            let frame = if player.animation == 1 {
-                (player.walk_phase * 2.) as u32 % 4
-            } else if player.animation == 2 {
-                1
-            } else {
-                0
-            };
-            let row = if player.animation == 1 { 1. } else { 0. };
-            // Anchor the inspected artwork's opaque feet, not the transparent cell padding.
-            // Native limb/atlas anchors remain a separately documented rendering gap.
-            let bottom = self
-                .textures
-                .get("game/player_head.rttex")
-                .map(|t| {
-                    (0..32u32)
-                        .rev()
-                        .find(|y| {
-                            (0..32u32).any(|x| {
-                                let i = ((t.height - 1 - (row as u32 * 32 + *y)) * t.width
-                                    + frame * 32
-                                    + x) as usize
-                                    * 4
-                                    + 3;
-                                t.rgba[i] != 0
-                            })
-                        })
-                        .map_or(32., |y| y as f32 + 1.)
-                })
-                .unwrap_or(32.);
-            let [x, y] = camera.project([
-                player.position[0] + player.size[0] * 0.5 - 16.,
-                player.position[1] + player.size[1] - bottom,
-            ]);
-            let dst = Rect {
-                x,
-                y,
-                w: 32. * scale,
-                h: 32. * scale,
-            };
-            if let Some(t) = self.textures.get("game/player_head.rttex") {
-                c.blit_oriented(
-                    t,
-                    Rect {
-                        x: frame as f32 * 32.,
-                        y: row * 32.,
-                        w: 32.,
-                        h: 32.,
-                    },
-                    dst,
-                    WHITE,
-                    false,
-                    player.facing_left,
-                );
-            }
-            if let Some(t) = self.textures.get("game/player_face.rttex") {
-                c.blit_oriented(
-                    t,
-                    Rect {
-                        x: 0.,
-                        y: 0.,
-                        w: 32.,
-                        h: 32.,
-                    },
-                    dst,
-                    WHITE,
-                    false,
-                    player.facing_left,
-                );
-            }
+            crate::avatar_render::draw_pass(c, &self.textures, &camera, player, db, false);
             let label = camera.project([
                 player.position[0] + player.size[0] * 0.5,
                 player.position[1] - 12.,

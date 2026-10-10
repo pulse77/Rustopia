@@ -1,12 +1,14 @@
 param(
     [int]$Port = 17194,
     [int]$HttpPort = 17195,
-    [switch]$WindowSmoke
+    [switch]$WindowSmoke,
+    [string]$ClientExecutable
 )
 $ErrorActionPreference = 'Stop'
 $clientRoot = Split-Path $PSScriptRoot -Parent
 $workspaceRoot = Split-Path $clientRoot -Parent
 $clientExe = Join-Path $clientRoot 'target\debug\growtopia-title.exe'
+if ($ClientExecutable) { $clientExe = [System.IO.Path]::GetFullPath($ClientExecutable) }
 $serverExe = Join-Path $workspaceRoot 'GrowtopiaServer\server\login-listener-items.exe'
 $itemsFixture = Join-Path $workspaceRoot 'GrowtopiaServer\GrowtopiaGame\items-legacy-avatar.dat'
 $serverAssets = Join-Path $workspaceRoot 'GrowtopiaServer\GrowtopiaGame'

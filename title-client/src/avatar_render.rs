@@ -1,0 +1,394 @@
+//! Ordinary unequipped layered Windows avatar. See docs/avatar-rendering-research/.
+use crate::{
+    assets::TextureData,
+    avatar::{Camera, Player},
+    items::ItemDatabase,
+    render::{Canvas, Rect, WHITE},
+};
+use std::collections::HashMap;
+
+pub const BASE_ASSETS: [(&str, [u32; 2]); 6] = [
+    ("game/player_head.rttex", [128, 64]),
+    ("game/player_arm.rttex", [6, 10]),
+    ("game/player_extraleg.rttex", [16, 16]),
+    ("game/player_face.rttex", [256, 256]),
+    ("game/player_eyes.rttex", [256, 256]),
+    ("game/player_eyes2.rttex", [256, 256]),
+];
+
+pub struct Layer<'a> {
+    pub asset: &'a str,
+    pub cell: [u32; 2],
+    pub size: [u32; 2],
+    pub anchor: [f32; 2],
+    /// 0 top left, 2 center bottom, 5 center top (Windows alignment enum).
+    pub alignment: u8,
+    pub scale: [f32; 2],
+    pub tint: [u8; 4],
+    pub angle: f32,
+    pub pivot_offset: [f32; 2],
+}
+impl<'a> Layer<'a> {
+    fn base(
+        asset: &'a str,
+        size: [u32; 2],
+        anchor: [f32; 2],
+        alignment: u8,
+        tint: [u8; 4],
+    ) -> Self {
+        Self {
+            asset,
+            cell: [0, 0],
+            size,
+            anchor,
+            alignment,
+            scale: [1., 1.],
+            tint,
+            angle: 0.,
+            pivot_offset: [0., 0.],
+        }
+    }
+}
+
+/// Native SetupForRender packs alpha in byte0, red/green/blue in bytes1/2/3.
+fn color(value: u32) -> [u8; 4] {
+    let b = value.to_le_bytes();
+    [b[1], b[2], b[3], b[0]]
+}
+
+pub fn layers<'a>(
+    player: &Player,
+    db: &'a ItemDatabase,
+    offset: [f32; 2],
+    shadow: bool,
+) -> Vec<Layer<'a>> {
+    let center = (player.position[0] + player.size[0] * 0.5).floor() + offset[0];
+    let bottom = (player.position[1] + player.size[1]).floor() + offset[1];
+    let f = u32::from(player.facing_left) as f32;
+    let skin = if shadow {
+        [0, 0, 0, 128]
+    } else {
+        color(player.skin)
+    };
+    let white = if shadow { [0, 0, 0, 128] } else { WHITE };
+    let mut result = Vec::with_capacity(11);
+    let mut arm = Layer::base(
+        "game/player_arm.rttex",
+        [6, 10],
+        [center + 8. - 16. * f, bottom - 14.],
+        5,
+        skin,
+    );
+    arm.angle = (1. - 2. * f) * player.pose.angles[0];
+    arm.pivot_offset = [0., 1.];
+    result.push(arm);
+    // Clothing combinations are *not* walking frames. This common path uses the unequipped cell.
+    result.push(Layer::base(
+        "game/player_head.rttex",
+        [32, 32],
+        [center, bottom],
+        2,
+        white,
+    ));
+    for (i, bob) in [player.pose.bob[1], player.pose.bob[0]]
+        .into_iter()
+        .enumerate()
+    {
+        let height = bob + 2.;
+        if height <= 0. {
+            continue;
+        }
+        let x = if i == 0 {
+            center - 8. + 8. * f
+        } else {
+            center - 8. * f
+        };
+        let mut leg = Layer::base(
+            "game/player_extraleg.rttex",
+            [8, 16],
+            [x, bottom - 4.],
+            0,
+            white,
+        );
+        leg.cell = [i as u32, 0];
+        leg.scale = [1., height];
+        result.push(leg);
+    }
+    let expression = player.pose.body_frame as u32;
+    let cell = [expression % 8, expression / 8];
+    if !shadow {
+        for (asset, tint) in [
+            ("game/player_eyes.rttex", WHITE),
+            ("game/player_face.rttex", WHITE),
+            ("game/player_eyes2.rttex", [0, 0, 0, 255]),
+        ] {
+            let mut face = Layer::base(asset, [32, 32], [center, bottom], 2, tint);
+            face.cell = cell;
+            result.push(face);
+        }
+        let mut face = Layer::base(
+            "game/player_face.rttex",
+            [32, 32],
+            [center, bottom],
+            2,
+            skin,
+        );
+        face.cell = [cell[0], cell[1] + 4];
+        result.push(face);
+    }
+    // Zero pants uses texture250 but metadata832 (Windows table+0xb4600, stride0x378).
+    if let Some(item) = db.records.get(250).filter(|item| !item.texture.is_empty()) {
+        if let (Ok(asset), Some(metadata)) =
+            (std::str::from_utf8(&item.texture), db.records.get(832))
+        {
+            for i in 0..2 {
+                let mut pants = Layer::base(
+                    asset,
+                    [32, 32],
+                    [center, bottom + player.pose.bob[i]],
+                    2,
+                    white,
+                );
+                pants.cell = [
+                    metadata.texture_x as u32 + i as u32,
+                    metadata.texture_y as u32 * 2,
+                ];
+                result.push(pants);
+            }
+        }
+    }
+    let mut arm = Layer::base(
+        "game/player_arm.rttex",
+        [6, 10],
+        [center - 7. + 14. * f, bottom - 14.],
+        5,
+        skin,
+    );
+    arm.angle = (1. - 2. * f) * player.pose.angles[1];
+    arm.pivot_offset = [0., 1.];
+    result.push(arm);
+    result
+}
+
+#[cfg(test)]
+pub fn draw(
+    c: &mut Canvas,
+    textures: &HashMap<String, TextureData>,
+    camera: &Camera,
+    player: &Player,
+    db: &ItemDatabase,
+) {
+    // Native14023dc70 silhouette offset(-4,+4), followed by the ordinary OnRender pass.
+    for shadow in [true, false] {
+        draw_pass(c, textures, camera, player, db, shadow);
+    }
+}
+
+pub fn draw_pass(
+    c: &mut Canvas,
+    textures: &HashMap<String, TextureData>,
+    camera: &Camera,
+    player: &Player,
+    db: &ItemDatabase,
+    shadow: bool,
+) {
+    let offset = if shadow { [-4., 4.] } else { [0., 0.] };
+    for layer in layers(player, db, offset, shadow) {
+        let name = if layer.asset.starts_with("game/") {
+            layer.asset.to_owned()
+        } else {
+            format!("game/{}", layer.asset)
+        };
+        let Some(texture) = textures.get(&name) else {
+            continue;
+        };
+        let src = Rect {
+            x: (layer.cell[0] * layer.size[0]) as f32,
+            y: (layer.cell[1] * layer.size[1]) as f32,
+            w: layer.size[0] as f32,
+            h: layer.size[1] as f32,
+        };
+        if src.x + src.w > texture.original_width as f32
+            || src.y + src.h > texture.original_height as f32
+        {
+            continue;
+        }
+        let anchor = camera.project(layer.anchor);
+        let w = src.w * layer.scale[0] * camera.zoom;
+        let h = src.h * layer.scale[1] * camera.zoom;
+        let dst = match layer.alignment {
+            2 => Rect {
+                x: anchor[0] - w * 0.5,
+                y: anchor[1] - h,
+                w,
+                h,
+            },
+            5 => Rect {
+                x: anchor[0] - w * 0.5,
+                y: anchor[1],
+                w,
+                h,
+            },
+            _ => Rect {
+                x: anchor[0],
+                y: anchor[1],
+                w,
+                h,
+            },
+        };
+        let pivot = [
+            anchor[0] + layer.pivot_offset[0] * camera.zoom,
+            anchor[1] + layer.pivot_offset[1] * camera.zoom,
+        ];
+        c.blit_rotated(
+            texture,
+            src,
+            dst,
+            layer.tint,
+            player.facing_left,
+            layer.angle,
+            pivot,
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn limbs_remain_separate_and_head_cell_does_not_animate_clothing() {
+        let (_, db, mut player) = crate::avatar::tests::scene();
+        player.pose.update(true, 250., 0., 1. / 60.);
+        let first = layers(&player, &db, [0., 0.], false);
+        assert_eq!(first.first().unwrap().asset, "game/player_arm.rttex");
+        assert_eq!(first.last().unwrap().asset, "game/player_arm.rttex");
+        let head = first
+            .iter()
+            .find(|l| l.asset.ends_with("player_head.rttex"))
+            .unwrap();
+        assert_eq!(head.cell, [0, 0]);
+        assert!(
+            first
+                .iter()
+                .any(|l| l.asset.ends_with("player_extraleg.rttex"))
+        );
+        player.pose.update(false, 0., -450., 1. / 60.);
+        let jump = layers(&player, &db, [0., 0.], false);
+        assert_eq!(
+            jump.iter()
+                .find(|l| l.asset.ends_with("player_head.rttex"))
+                .unwrap()
+                .cell,
+            [0, 0]
+        );
+        assert_eq!(
+            jump.iter()
+                .find(|l| l.asset.ends_with("player_eyes.rttex"))
+                .unwrap()
+                .cell,
+            [1, 0]
+        );
+        assert!(
+            !layers(&player, &db, [-4., 4.], true)
+                .iter()
+                .any(|l| l.asset.ends_with("player_eyes.rttex"))
+        );
+    }
+
+    #[test]
+    fn clockwise_sprite_rotation_preserves_flip_and_pivot() {
+        let texture = TextureData {
+            width: 2,
+            height: 1,
+            original_width: 2,
+            original_height: 1,
+            rgba: vec![255, 0, 0, 255, 0, 0, 255, 255],
+        };
+        let mut canvas = Canvas::new(4, 4);
+        let src = Rect {
+            x: 0.,
+            y: 0.,
+            w: 2.,
+            h: 1.,
+        };
+        let dst = Rect {
+            x: 1.,
+            y: 1.,
+            w: 2.,
+            h: 1.,
+        };
+        canvas.blit_rotated(&texture, src, dst, WHITE, false, 90., [1., 1.]);
+        assert_eq!(&canvas.pixels[16..20], &[255, 0, 0, 255]);
+        assert_eq!(&canvas.pixels[32..36], &[0, 0, 255, 255]);
+        canvas.fill([0; 4]);
+        canvas.blit_rotated(&texture, src, dst, WHITE, true, 90., [1., 1.]);
+        assert_eq!(&canvas.pixels[16..20], &[0, 0, 255, 255]);
+    }
+
+    #[test]
+    fn available_original_atlases_render_pose_sheet() {
+        let root = std::path::Path::new("../Growtopia v2-994");
+        let items =
+            std::path::Path::new("../GrowtopiaServer/GrowtopiaGame/items-legacy-avatar.dat");
+        if !root.exists() || !items.exists() {
+            return;
+        }
+        let db = ItemDatabase::parse_network(&std::fs::read(items).unwrap()).unwrap();
+        let mut textures = HashMap::new();
+        for (name, _) in BASE_ASSETS {
+            textures.insert(
+                name.to_owned(),
+                crate::assets::load_texture(root.join(name)).unwrap(),
+            );
+        }
+        let pants = &db.records[250];
+        let name = format!("game/{}", std::str::from_utf8(&pants.texture).unwrap());
+        textures.insert(
+            name.clone(),
+            crate::assets::load_texture(root.join(name)).unwrap(),
+        );
+        let (_, _, base) = crate::avatar::tests::scene();
+        let mut canvas = Canvas::new(1152, 240);
+        canvas.fill([92, 213, 235, 255]);
+        canvas.rect(
+            Rect {
+                x: 0.,
+                y: 210.,
+                w: 1152.,
+                h: 30.,
+            },
+            [120, 88, 45, 255],
+        );
+        let camera = Camera {
+            origin: [0., 0.],
+            zoom: 3.,
+        };
+        // Left to right: idle right/left, walk right/left, rising, falling.
+        for i in 0..6 {
+            let mut player = base.clone();
+            player.position = [16. + i as f32 * 64., 40.];
+            player.facing_left = i == 1 || i == 3;
+            let (grounded, vx, vy) = match i {
+                2 | 3 => (true, 250., 0.),
+                4 => (false, 0., -100.),
+                5 => (false, 0., 200.),
+                _ => (true, 0., 0.),
+            };
+            for _ in 0..12 {
+                player.pose.update(grounded, vx, vy, 1. / 60.);
+            }
+            draw(&mut canvas, &textures, &camera, &player, &db);
+        }
+        std::fs::create_dir_all("validation/avatar-atlas").unwrap();
+        canvas
+            .write_png(std::path::Path::new(
+                "validation/avatar-atlas/reconstructed-poses.png",
+            ))
+            .unwrap();
+        // Rendering with supplied resources must produce visible pixels below the head region.
+        assert_ne!(
+            &canvas.pixels[(203 * 1152 + 74) * 4..(203 * 1152 + 74) * 4 + 3],
+            &[92, 213, 235]
+        );
+    }
+}
