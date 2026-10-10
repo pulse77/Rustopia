@@ -5,6 +5,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 pub const ACCEPT: &[u8] = b"OnSuperMainStartAcceptLogonHrdxs47254722215a";
+#[cfg(test)]
+#[path = "player_tests.rs"]
+mod player_tests;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum State {
     Connecting,
@@ -332,6 +335,23 @@ impl Session {
         if net_id != -1 {
             if let Some(player) = self.avatars.actors.get_mut(&net_id) {
                 match name.as_slice() {
+                    b"OnNameChanged" => {
+                        let Some(Variant::String(name)) = &slots[1] else {
+                            return Err("OnNameChanged needs a string".into());
+                        };
+                        // Windows 14024c878 -> 1401b59a8 copies the avatar name.
+                        // Country/legend suffix effects remain outside this ordinary branch.
+                        player.name = String::from_utf8_lossy(name).into_owned();
+                    }
+                    b"OnInvis" => {
+                        let value = match slots[1] {
+                            Some(Variant::UInt(v)) => v != 0,
+                            Some(Variant::Int(v)) => v != 0,
+                            _ => return Err("OnInvis needs an integer".into()),
+                        };
+                        // Windows 140251398 writes avatar+0x220.
+                        player.invisible = value;
+                    }
                     b"OnSetPos" => {
                         let Some(Variant::Vec2(pos)) = slots[1] else {
                             return Err("OnSetPos needs vec2".into());
@@ -432,10 +452,17 @@ impl Session {
                 }
             }
         } else if name == b"OnSpawn" && self.state == State::WorldLoaded {
-            if let Some(Variant::String(data)) = &slots[1] {
-                self.avatars.spawn(data)?;
-                self.spawn_position = self.avatars.local().map(|p| p.position);
-            }
+            let Some(Variant::String(data)) = &slots[1] else {
+                return Err("OnSpawn needs a string".into());
+            };
+            let previous_local = self.avatars.local_id;
+            let id = self.avatars.spawn(data)?;
+            // Replacement spawns must not inherit callbacks queued for an old actor.
+            self.pending.retain(|(_, target, _)| {
+                *target != id
+                    && !(previous_local != self.avatars.local_id && Some(*target) == previous_local)
+            });
+            self.spawn_position = self.avatars.local().map(|p| p.position);
         } else if name == b"OnRemove" && self.state == State::WorldLoaded {
             let Some(Variant::String(data)) = &slots[1] else {
                 return Err("OnRemove needs a string".into());
@@ -446,6 +473,7 @@ impl Session {
                 .parse()
                 .map_err(|_| "invalid remove ID")?;
             self.avatars.remove(id);
+            self.pending.retain(|(_, target, _)| *target != id);
             self.spawn_position = self.avatars.local().map(|p| p.position);
         } else if name == b"OnZoomCamera" && self.state == State::WorldLoaded {
             if let Some(Variant::Float(scale)) = slots[1] {

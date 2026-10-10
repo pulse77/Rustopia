@@ -1,0 +1,254 @@
+//! Multiplayer application packet fixtures exercise the real session and renderer.
+//! They do not claim live server interoperability or native runtime parity.
+use super::*;
+
+fn session() -> Session {
+    let (world, items, _) = crate::avatar::tests::scene();
+    let mut s = Session::new("Probe").unwrap();
+    s.state = State::WorldLoaded;
+    s.deadline = None;
+    s.world = Some(world);
+    s.items = Some(Arc::new(items));
+    s
+}
+
+fn rpc(s: &mut Session, target: i32, delay: i32, name: &str, value: Variant) {
+    let mut extension = vec![2];
+    for (index, value) in [Variant::String(name.as_bytes().to_vec()), value]
+        .into_iter()
+        .enumerate()
+    {
+        extension.push(index as u8);
+        match value {
+            Variant::String(bytes) => {
+                extension.push(2);
+                extension.extend((bytes.len() as u32).to_le_bytes());
+                extension.extend(bytes);
+            }
+            Variant::Vec2(v) => {
+                extension.push(3);
+                for f in v {
+                    extension.extend(f.to_le_bytes());
+                }
+            }
+            Variant::UInt(v) => {
+                extension.push(5);
+                extension.extend(v.to_le_bytes());
+            }
+            _ => panic!("unsupported test variant"),
+        }
+    }
+    let mut packet = vec![0; 60];
+    packet[0] = 4;
+    packet[4] = 1;
+    packet[8..12].copy_from_slice(&target.to_le_bytes());
+    packet[16] = 8;
+    packet[24..28].copy_from_slice(&delay.to_le_bytes());
+    packet[56..60].copy_from_slice(&(extension.len() as u32).to_le_bytes());
+    packet.extend(extension);
+    s.receive(&packet, s.clock).unwrap();
+}
+
+fn spawn(s: &mut Session, id: i32, local: bool, x: f32) {
+    rpc(s, -1, 0, "OnSpawn", Variant::String(format!(
+        "spawn|avatar\nnetID|{id}\nname|Player{id}\ntype|{}\ninvis|0\nmstate|0\nsmstate|0\nposXY|{x}|98\ncolrect|0|0|20|30\n",
+        if local { "local" } else { "remote" }
+    ).into_bytes()));
+}
+
+fn movement(s: &mut Session, id: i32, position: [f32; 2], velocity: [f32; 2], flags: u32) {
+    let mut packet = vec![0; 60];
+    packet[0] = 4;
+    packet[8..12].copy_from_slice(&id.to_le_bytes());
+    packet[16..20].copy_from_slice(&flags.to_le_bytes());
+    for (offset, value) in [
+        (28, position[0]),
+        (32, position[1]),
+        (36, velocity[0]),
+        (40, velocity[1]),
+    ] {
+        packet[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+    }
+    s.receive(&packet, s.clock).unwrap();
+}
+
+fn remove(s: &mut Session, id: i32) {
+    rpc(
+        s,
+        -1,
+        0,
+        "OnRemove",
+        Variant::String(format!("netID|{id}\n").into_bytes()),
+    );
+}
+
+#[test]
+fn joining_players_move_independently_and_never_take_local_control() {
+    let mut s = session();
+    spawn(&mut s, 2, false, 72.); // An existing player can arrive before our local spawn.
+    assert!(s.avatars.local().is_none());
+    spawn(&mut s, 1, true, 32.);
+    spawn(&mut s, 3, false, 112.);
+    movement(&mut s, 2, [92., 98.], [100., 0.], 0x30);
+    movement(&mut s, 3, [122., 78.], [50., -200.], 0x80);
+    movement(&mut s, 1, [200., 0.], [500., 500.], 4);
+    movement(&mut s, 99, [100., 0.], [0., 0.], 4); // Unknown ID is ignored.
+    s.step_players(
+        crate::avatar::Input::default(),
+        0.,
+        Duration::from_millis(100),
+    )
+    .unwrap();
+    assert_eq!(s.avatars.local_id, Some(1));
+    assert_eq!(s.avatars.local().unwrap().position, [32., 98.]);
+    assert_eq!(s.avatars.actors[&2].position, [82., 98.]);
+    assert_eq!(s.avatars.actors[&3].position, [117., 88.]);
+    assert!(s.avatars.actors[&2].facing_left);
+    assert!(s.avatars.actors[&2].grounded);
+    assert!(!s.avatars.actors[&3].grounded);
+    assert_eq!(
+        s.avatars.actors[&2].pose.state,
+        crate::avatar_animation::AnimationState::Walk
+    );
+    assert_eq!(
+        s.avatars.actors[&3].pose.state,
+        crate::avatar_animation::AnimationState::Air
+    );
+    assert_eq!(s.outgoing.len(), 1); // Only the local player has a packet sender.
+    movement(&mut s, 2, [190., 98.], [0., 0.], 4 | 0x20);
+    assert_eq!(s.avatars.actors[&2].position, [190., 98.]);
+    remove(&mut s, 2);
+    assert_eq!(s.avatars.actors.len(), 2);
+    assert_eq!(s.avatars.local_id, Some(1));
+}
+
+#[test]
+fn correction_name_and_visibility_apply_only_to_the_addressed_player() {
+    let mut s = session();
+    spawn(&mut s, 1, true, 32.);
+    spawn(&mut s, 2, false, 72.);
+    movement(&mut s, 2, [92., 98.], [100., 0.], 0x20);
+    rpc(&mut s, 2, 0, "OnSetPos", Variant::Vec2([150., 40.]));
+    rpc(
+        &mut s,
+        2,
+        0,
+        "OnNameChanged",
+        Variant::String(b"`2Friend``".to_vec()),
+    );
+    rpc(&mut s, 2, 0, "OnInvis", Variant::UInt(1));
+    s.step_players(
+        crate::avatar::Input::default(),
+        0.,
+        Duration::from_millis(100),
+    )
+    .unwrap();
+    assert_eq!(s.avatars.actors[&2].position, [150., 40.]);
+    assert_eq!(s.avatars.actors[&2].velocity, [0.; 2]);
+    assert_eq!(s.avatars.actors[&2].name, "`2Friend``");
+    assert!(s.avatars.actors[&2].invisible);
+    assert!(!s.avatars.local().unwrap().invisible);
+    rpc(&mut s, 2, 0, "OnInvis", Variant::UInt(0));
+    assert!(!s.avatars.actors[&2].invisible);
+}
+
+#[test]
+fn leaving_replacement_and_world_changes_discard_old_player_callbacks() {
+    let mut s = session();
+    spawn(&mut s, 1, true, 32.);
+    spawn(&mut s, 2, false, 72.);
+    rpc(&mut s, 2, 100, "OnSetPos", Variant::Vec2([200., 0.]));
+    rpc(
+        &mut s,
+        1,
+        100,
+        "OnNameChanged",
+        Variant::String(b"LocalChanged".to_vec()),
+    );
+    remove(&mut s, 2);
+    spawn(&mut s, 2, false, 80.);
+    s.tick(Duration::from_millis(100)).unwrap();
+    assert_eq!(s.avatars.actors[&2].position, [80., 98.]);
+    assert_eq!(s.avatars.local().unwrap().name, "LocalChanged");
+    rpc(&mut s, 2, 100, "OnInvis", Variant::UInt(1));
+    spawn(&mut s, 2, false, 90.); // Replacement without an OnRemove also clears old callbacks.
+    s.tick(Duration::from_millis(200)).unwrap();
+    assert!(!s.avatars.actors[&2].invisible);
+    rpc(&mut s, 1, 100, "OnSetPos", Variant::Vec2([200., 0.]));
+    spawn(&mut s, 4, true, 32.);
+    assert!(!s.avatars.actors.contains_key(&1));
+    assert!(s.pending.is_empty());
+    rpc(&mut s, 2, 100, "OnSetPos", Variant::Vec2([200., 0.]));
+    s.leave_world().unwrap();
+    assert!(s.avatars.actors.is_empty());
+    assert!(s.pending.is_empty());
+    s.disconnected();
+    assert!(s.avatars.local().is_none());
+}
+
+#[test]
+fn remote_avatar_pixels_appear_hide_and_disappear_without_moving_camera() {
+    use crate::{
+        render::{Canvas, Resources},
+        world_view::WorldRenderer,
+    };
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../Growtopia v2-994");
+    if !root.join("game/player_head.rttex").is_file() {
+        return;
+    }
+    let res = Resources::load(&root).unwrap();
+    let mut s = session();
+    spawn(&mut s, 1, true, 32.);
+    let mut renderer = WorldRenderer::default();
+    renderer
+        .load(
+            s.world.as_ref().unwrap(),
+            s.items.as_ref().unwrap(),
+            &root,
+            std::path::Path::new("target/missing-remote-cache"),
+        )
+        .unwrap();
+    let mut hud = crate::world_hud::Hud::default();
+    hud.console_open = false;
+    hud.inventory_open = false;
+    let draw = |s: &Session| {
+        let mut c = Canvas::new(512, 384);
+        renderer.draw_with_hud(
+            &mut c,
+            &res,
+            s.world.as_ref().unwrap(),
+            s.items.as_ref().unwrap(),
+            &s.avatars,
+            &s.inventory,
+            &hud,
+            &[],
+        );
+        c
+    };
+    let camera = WorldRenderer::camera(
+        s.world.as_ref().unwrap(),
+        s.items.as_ref().unwrap(),
+        &s.avatars,
+        [512., 384.],
+    );
+    let before = draw(&s);
+    spawn(&mut s, 2, false, 110.);
+    let joined = draw(&s);
+    assert_ne!(before.pixels, joined.pixels);
+    let after_camera = WorldRenderer::camera(
+        s.world.as_ref().unwrap(),
+        s.items.as_ref().unwrap(),
+        &s.avatars,
+        [512., 384.],
+    );
+    assert_eq!(camera.origin, after_camera.origin);
+    rpc(&mut s, 2, 0, "OnInvis", Variant::UInt(1));
+    assert_eq!(before.pixels, draw(&s).pixels);
+    rpc(&mut s, 2, 0, "OnInvis", Variant::UInt(0));
+    assert_eq!(joined.pixels, draw(&s).pixels);
+    remove(&mut s, 2);
+    assert_eq!(before.pixels, draw(&s).pixels);
+    joined
+        .write_png(std::path::Path::new("target/remote-player-join.png"))
+        .unwrap();
+}

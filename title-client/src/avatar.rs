@@ -118,6 +118,9 @@ impl Player {
         }
         self.position = position;
         self.velocity = [0.; 2];
+        // Rewrite policy: a correction supersedes our pending presentation sample.
+        // Otherwise the next frame would interpolate back to the pre-correction position.
+        self.remote = None;
         self.pose.state = crate::avatar_animation::AnimationState::Air;
         self.force_send = true;
         // Native OnSetPos does not visibly clear fractional remainder or held/pending jump.
@@ -665,7 +668,7 @@ impl Default for Players {
     }
 }
 impl Players {
-    pub fn spawn(&mut self, bytes: &[u8]) -> Result<(), String> {
+    pub fn spawn(&mut self, bytes: &[u8]) -> Result<i32, String> {
         let p = Player::spawn(bytes)?;
         if self.actors.len() >= 256 && !self.actors.contains_key(&p.net_id) {
             return Err("too many avatars".into());
@@ -679,8 +682,9 @@ impl Players {
             }
             self.local_id = Some(p.net_id);
         }
-        self.actors.insert(p.net_id, p);
-        Ok(())
+        let id = p.net_id;
+        self.actors.insert(id, p);
+        Ok(id)
     }
     pub fn local(&self) -> Option<&Player> {
         self.local_id.and_then(|id| self.actors.get(&id))
