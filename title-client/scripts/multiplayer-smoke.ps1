@@ -2,7 +2,7 @@ param([int]$Port=17206,[int]$HttpPort=17207,[string]$ClientExecutable,[string]$S
 $ErrorActionPreference='Stop'
 $clientRoot=Split-Path $PSScriptRoot -Parent
 $workspaceRoot=Split-Path $clientRoot -Parent
-$clientExe=Join-Path $clientRoot 'target\debug\growtopia-title.exe'
+$clientExe=Join-Path $clientRoot 'target\debug\growtopia-rs.exe'
 if ($ClientExecutable) { $clientExe=[IO.Path]::GetFullPath($ClientExecutable) }
 $assets=Join-Path $workspaceRoot 'Growtopia v2-994'
 $items=Join-Path $assets 'items.dat'

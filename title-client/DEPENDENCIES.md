@@ -219,7 +219,7 @@ upstream license texts when distributing source or binary packages.
 | gpu-descriptor | 0.3.2 | MIT OR Apache-2.0 | [source](https://github.com/zakarumych/gpu-descriptor) |
 | gpu-descriptor-types | 0.2.0 | MIT OR Apache-2.0 | [source](https://github.com/zakarumych/gpu-descriptor) |
 | grid | 1.0.1 | MIT | [source](https://github.com/becheran/grid) |
-| growtopia-title | 0.1.0 | MIT | — |
+| growtopia-rs | 0.1.0 | MIT | — |
 | guillotiere | 0.6.2 | MIT/Apache-2.0 | [source](https://github.com/nical/guillotiere) |
 | half | 2.7.1 | MIT OR Apache-2.0 | [source](https://github.com/VoidStarKat/half-rs) |
 | harfrust | 0.4.1 | MIT | [source](https://github.com/harfbuzz/harfrust) |

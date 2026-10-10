@@ -1,4 +1,4 @@
-# Growtopia 2.994 title client — Rust / Bevy
+# Growtopia 2.994 client — Rust / Bevy
 
 A standalone Windows client reconstruction with title menus, private-server world loading, a playable avatar/controller, and an ordinary inventory/block interaction loop. It uses Bevy 0.18.1 for the
 window, input, rendering and audio, and reads the original RTTEX, RTFONT and
@@ -83,16 +83,17 @@ keeps its logs, media cache and captures under `validation/`.
 
 ## Run the built client
 
-`dist/Growtopia.exe` is the built executable. Run it from this workspace, or
+`dist/growtopia-rs.exe` is the built executable. Its window title is
+`Growtopia: Rust`. Run it from this workspace, or
 place a copy alongside the original `interface`, `game`, and `audio` directories.
 The executable searches its own directory first, so the working directory is
 irrelevant when it is deployed with the assets. Keep a backup of the original
 executable if you manually replace it.
 
 ```powershell
-.\dist\Growtopia.exe
-.\dist\Growtopia.exe --assets '..\Growtopia v2-994'
-.\dist\Growtopia.exe --save '..\GrowtopiaServer\GrowtopiaGame\save.dat'
+.\dist\growtopia-rs.exe
+.\dist\growtopia-rs.exe --assets '..\Growtopia v2-994'
+.\dist\growtopia-rs.exe --save '..\GrowtopiaServer\GrowtopiaGame\save.dat'
 ```
 
 The default save path matches the Windows client:
@@ -113,8 +114,8 @@ Use Rust's Windows MSVC toolchain and Visual Studio C++ Build Tools.
 ```powershell
 cargo build --locked
 cargo test --locked
-.\target\debug\growtopia-title.exe --smoke-test
-.\target\debug\growtopia-title.exe --smoke-audio
+.\target\debug\growtopia-rs.exe --smoke-test
+.\target\debug\growtopia-rs.exe --smoke-audio
 ```
 
 `--smoke-test` runs a real Bevy window, captures the GPU frame to
@@ -127,9 +128,9 @@ For reproducible image comparison, render the same composer without opening a
 window:
 
 ```powershell
-.\target\debug\growtopia-title.exe --capture validation/title.png --size 1536x1152
-.\target\debug\growtopia-title.exe --screen online --capture validation/online.png --size 1536x1152
-.\target\debug\growtopia-title.exe --screen options --capture validation/options.png --size 1536x1152
+.\target\debug\growtopia-rs.exe --capture validation/title.png --size 1536x1152
+.\target\debug\growtopia-rs.exe --screen online --capture validation/online.png --size 1536x1152
+.\target\debug\growtopia-rs.exe --screen options --capture validation/options.png --size 1536x1152
 ```
 
 ## Implemented scope
@@ -175,13 +176,13 @@ The source is MIT licensed; dependency license metadata is in
 
 ## Private-server login, item/media validation and world-select response
 
-The packaged `dist/Growtopia.exe` includes the current gameplay reconstruction.
+The packaged `dist/growtopia-rs.exe` includes the current gameplay reconstruction.
 Launch with an explicit IP endpoint, select Play
 Online, disable GrowID, enter an ASCII guest name and press Connect:
 
 ```powershell
-.\target\debug\growtopia-title.exe --server 127.0.0.1:17091
-.\target\debug\growtopia-title.exe --network-probe --server 127.0.0.1:17091
+.\target\debug\growtopia-rs.exe --server 127.0.0.1:17091
+.\target\debug\growtopia-rs.exe --network-probe --server 127.0.0.1:17091
 ```
 
 The probe needs no assets or save and exits zero only after item validation.
@@ -230,7 +231,7 @@ the recommended normal launch configuration.
 In a second console at the workspace root, run the client:
 
 ```powershell
-.\title-client\target\debug\growtopia-title.exe --server 127.0.0.1:17091 --assets ".\Growtopia v2-994"
+.\title-client\target\debug\growtopia-rs.exe --server 127.0.0.1:17091 --assets ".\Growtopia v2-994"
 ```
 
 Download targets are confined to `%LOCALAPPDATA%/GrowtopiaRewrite/media` by
@@ -241,8 +242,8 @@ inflated for hashing. The original asset directory is read-only.
 From `title-client`, run the longer headless check:
 
 ```powershell
-.\target\debug\growtopia-title.exe --world-select-probe --server 127.0.0.1:17091 --assets '..\Growtopia v2-994' --media-cache validation/manual-media-cache
-.\target\debug\growtopia-title.exe --world-load-probe TEST --server 127.0.0.1:17091 --assets '..\Growtopia v2-994' --world-capture validation/new-world.png
+.\target\debug\growtopia-rs.exe --world-select-probe --server 127.0.0.1:17091 --assets '..\Growtopia v2-994' --media-cache validation/manual-media-cache
+.\target\debug\growtopia-rs.exe --world-load-probe TEST --server 127.0.0.1:17091 --assets '..\Growtopia v2-994' --world-capture validation/new-world.png
 ```
 
 Use `--items FILE` for an explicit read-only network/cache database. The GUI
@@ -252,8 +253,8 @@ to no cache. The recovered reader supports network versions 1–11; modern
 offline version 26 is explicitly rejected. Inspect a file without networking:
 
 ```powershell
-.\target\debug\growtopia-title.exe --check-items '..\GrowtopiaServer\GrowtopiaGame\items-legacy-avatar.dat'
-.\target\debug\growtopia-title.exe --network-probe --server 127.0.0.1:17091 --items '..\GrowtopiaServer\GrowtopiaGame\items-legacy-avatar.dat'
+.\target\debug\growtopia-rs.exe --check-items '..\GrowtopiaServer\GrowtopiaGame\items-legacy-avatar.dat'
+.\target\debug\growtopia-rs.exe --network-probe --server 127.0.0.1:17091 --items '..\GrowtopiaServer\GrowtopiaGame\items-legacy-avatar.dat'
 ```
 
 With the supplied local fixture available, validate against an isolated server

@@ -7,7 +7,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $clientRoot = Split-Path $PSScriptRoot -Parent
 $workspaceRoot = Split-Path $clientRoot -Parent
-$clientExe = Join-Path $clientRoot 'target\debug\growtopia-title.exe'
+$clientExe = Join-Path $clientRoot 'target\debug\growtopia-rs.exe'
 if ($ClientExecutable) { $clientExe = [System.IO.Path]::GetFullPath($ClientExecutable) }
 $serverExe = Join-Path $workspaceRoot 'GrowtopiaServer\server\login-listener-items.exe'
 $originalAssets = Join-Path $workspaceRoot 'Growtopia v2-994'

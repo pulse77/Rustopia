@@ -837,7 +837,7 @@ pub fn run() -> Result<(), String> {
             DefaultPlugins
                 .set(WindowPlugin {
                     primary_window: Some(Window {
-                        title: "Growtopia".into(),
+                        title: "Growtopia: Rust".into(),
                         resolution: WindowResolution::new(opts.size.0, opts.size.1),
                         mode: if fullscreen && !opts.smoke {
                             bevy::window::WindowMode::BorderlessFullscreen(

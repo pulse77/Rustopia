@@ -1,9 +1,9 @@
 [package]
-name = "growtopia-title"
+name = "growtopia-rs"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
-description = "Standalone reconstruction of the Growtopia 2.994 Windows title menus"
+description = "Standalone Rust reconstruction of the Growtopia 2.994 Windows client"
 
 [dependencies]
 bevy = { version = "0.18", default-features = false, features = ["2d", "audio", "wav", "vorbis"] }

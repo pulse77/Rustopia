@@ -19,7 +19,7 @@ mod world_hud;
 mod world_view;
 fn main() {
     if let Err(error) = runtime::run() {
-        eprintln!("growtopia-title: {error}");
+        eprintln!("growtopia-rs: {error}");
         std::process::exit(1);
     }
 }
