@@ -62,7 +62,13 @@ did not duplicate the inventory award/debit. Logs and inspected frame:
 
 `cargo build --release --locked` succeeded. The release Bevy window smoke
 passed; item/media gates, keyboard walking, the interaction loop, exit and rejoin
-are recorded under `title-client/validation/network-0ee318636ce343f395613e8c276b5de4/`.
+are recorded under `title-client/validation/network-2a57e7c17a2e4849934a3c69ebf79faf/`.
+
+The acknowledged Bevy frame was inspected, including the placed block, local
+avatar and inventory panel. It is retained as `bevy-interaction.png` in the same
+validation directory. `title-client/dist/Growtopia.exe` was refreshed from this
+release build and its SHA256 matches the build output:
+`dc676d75b3e8561ef0299edac638eb561bfdc8ac60caadc0eb35e631042e41d4`.
 
 The window smoke adds inventory HUD selection, shared cursor targeting,
 server break/pickup/place, return and rejoin to the prior Bevy keyboard/menu
