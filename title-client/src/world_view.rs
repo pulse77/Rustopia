@@ -68,6 +68,66 @@ fn menu_color(s: &str) -> [u8; 4] {
 mod tests {
     use super::*;
     #[test]
+    fn original_crack_atlas_changes_partial_damage_and_restores_clean_pixels() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../Growtopia v2-994");
+        if !root.join("items.dat").is_file() {
+            return;
+        }
+        let db =
+            ItemDatabase::parse_network(&std::fs::read(root.join("items.dat")).unwrap()).unwrap();
+        let res = Resources::load(&root).unwrap();
+        let (mut world, _, _) = crate::avatar::tests::scene();
+        for tile in &mut world.tiles {
+            tile.foreground = 0;
+        }
+        world.tiles[26].foreground = 2;
+        let mut renderer = WorldRenderer::default();
+        renderer
+            .load(
+                &world,
+                &db,
+                &root,
+                Path::new("target/missing-crack-test-cache"),
+            )
+            .unwrap();
+        let players = crate::avatar::Players::default();
+        let inventory = crate::inventory::Inventory::default();
+        let mut hud = crate::world_hud::Hud::default();
+        hud.inventory_open = false;
+        hud.console_open = false;
+        let draw = |world: &World| {
+            let mut canvas = Canvas::new(1024, 768);
+            renderer.draw_with_hud(
+                &mut canvas,
+                &res,
+                world,
+                &db,
+                &players,
+                &inventory,
+                &hud,
+                &[],
+            );
+            canvas
+        };
+        let clean = draw(&world);
+        world.tiles[26].damage.amount = 6;
+        let first = draw(&world);
+        world.tiles[26].damage.amount = 12;
+        let second = draw(&world);
+        assert_ne!(clean.pixels, first.pixels);
+        assert_ne!(first.pixels, second.pixels);
+        world.tiles[26]
+            .damage
+            .expire(std::time::Duration::from_millis(1));
+        assert_eq!(clean.pixels, draw(&world).pixels);
+        first
+            .write_png(Path::new("target/dirt-crack-first.png"))
+            .unwrap();
+        second
+            .write_png(Path::new("target/dirt-crack-second.png"))
+            .unwrap();
+    }
+    #[test]
     fn menu_records_preserve_case_label_target_and_replace_previous_buttons() {
         let mut menu = Selector::default();
         menu.apply(b"default|TESTs\nadd_floater|TESTs|0|0.5|3529161471\nadd_button|Top Worlds|MENU_TOP|0.5|0xff00ffff\n");
