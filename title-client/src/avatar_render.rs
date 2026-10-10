@@ -62,6 +62,9 @@ pub fn layers<'a>(
     offset: [f32; 2],
     shadow: bool,
 ) -> Vec<Layer<'a>> {
+    if player.dead && player.pose.death_time > 1. {
+        return Vec::new();
+    }
     let center = (player.position[0] + player.size[0] * 0.5).floor() + offset[0];
     let bottom = (player.position[1] + player.size[1]).floor() + offset[1];
     let f = u32::from(player.facing_left) as f32;
@@ -168,6 +171,12 @@ pub fn layers<'a>(
     arm.angle = (1. - 2. * f) * player.pose.angles[1];
     arm.pivot_offset = [0., 1.];
     result.push(arm);
+    if player.hurt_flash > 0. && !shadow {
+        for layer in &mut result {
+            layer.tint[1] = (layer.tint[1] as u16 * 128 / 255) as u8;
+            layer.tint[2] = (layer.tint[2] as u16 * 128 / 255) as u8;
+        }
+    }
     result
 }
 
@@ -358,13 +367,13 @@ mod tests {
         assert_eq!(feet[0].cell, [0, 1]);
         assert_eq!(feet[1].cell, [0, 0]);
         let (_, _, base) = crate::avatar::tests::scene();
-        let mut canvas = Canvas::new(1152, 240);
+        let mut canvas = Canvas::new(1920, 240);
         canvas.fill([92, 213, 235, 255]);
         canvas.rect(
             Rect {
                 x: 0.,
                 y: 210.,
-                w: 1152.,
+                w: 1920.,
                 h: 30.,
             },
             [120, 88, 45, 255],
@@ -373,8 +382,8 @@ mod tests {
             origin: [0., 0.],
             zoom: 3.,
         };
-        // Left to right: idle right/left, walk right/left, rising, falling.
-        for i in 0..6 {
+        // Idle right/left, walk right/left, rising, falling, burn, death, hidden, revived.
+        for i in 0..10 {
             let mut player = base.clone();
             player.position = [16. + i as f32 * 64., 40.];
             player.facing_left = i == 1 || i == 3;
@@ -387,6 +396,22 @@ mod tests {
             for _ in 0..12 {
                 player.pose.update(grounded, vx, vy, 1. / 60.);
             }
+            if i == 6 {
+                player.hurt_flash = 0.4;
+            }
+            if i == 7 || i == 8 || i == 9 {
+                player.killed();
+                player
+                    .pose
+                    .update(false, 0., 0., if i == 8 { 1.1 } else { 0.125 });
+            }
+            if i == 8 {
+                assert!(layers(&player, &db, [0.; 2], false).is_empty());
+            }
+            if i == 9 {
+                player.respawned();
+                assert!(!layers(&player, &db, [0.; 2], false).is_empty());
+            }
             draw(&mut canvas, &textures, &camera, &player, &db);
         }
         std::fs::create_dir_all("validation/avatar-atlas").unwrap();
@@ -397,7 +422,7 @@ mod tests {
             .unwrap();
         // Rendering with supplied resources must produce visible pixels below the head region.
         assert_ne!(
-            &canvas.pixels[(203 * 1152 + 74) * 4..(203 * 1152 + 74) * 4 + 3],
+            &canvas.pixels[(203 * 1920 + 74) * 4..(203 * 1920 + 74) * 4 + 3],
             &[92, 213, 235]
         );
     }

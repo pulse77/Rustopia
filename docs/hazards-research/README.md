@@ -1,0 +1,35 @@
+# Lava hurt and death slice
+
+Implemented 2026-10-11 in the existing Rust client and supplied private-server fixture. See [the recovery report](lava-contact.md) and its retained Ghidra results for Windows addresses and confidence. Verified annotations were saved in `GrowtopiaReversal-v2.994` on the explicit Windows program.
+
+## Implemented behavior
+
+Item action16 (Lava) burns on projected tile contact, reflects horizontal velocity with the recovered minimum300 impulse, or bounces vertically at800. Vertical hurt modifies acceleration/gravity until landing. Burn feedback uses the original `audio/burn.wav`, a400ms red tint, and movement flag0x40.
+
+Item action6 (including Death Spikes) enters freeze state2, starts the original dead face/limb pose and scream, and sends `action|respawn_spike` with tile coordinates. Dead actors cannot move, place, break or collect items. Targeted `OnKilled`, `OnSetPos`, `OnSetFreezeState` and remote movement death/respawn/burn flags are handled. Position correction alone does not revive; freeze2->0 resets the pose and reports local movement flags0x2800.
+
+The fixture validates spike coordinates against a lethal item near the last reported player position, freezes the actor, and broadcasts death and respawn callbacks. Menu `action|respawn` uses the same lifecycle. It ignores movement/edits/pickups while awaiting respawn. Its **one-second delay and TEST spawn[1600,768] are fixture policy**, not recovered official server timing. Existing seed behavior remains; ignored server source is retained as the incremental `title-client/server-patches/hazards.patch`, applied after the seed slice.
+
+## Verification
+
+All91 Rust tests passed, including horizontal/vertical lava contact, immunity flags, lethal contact, correction without revival, and targeted/remote lifecycle packets. The supplied server self-test passed. The release executable passed `--hazard-probe TEST` against an isolated fixture on UDP17330/HTTP17331: inventory grant and placement, lava burn/knockback, spike death, attempted movement while dead, server correction/unfreeze, and menu respawn. Server logs show burn reporting, `respawn_spike`, and both completed respawns. The headless probe checks state/packets; it does not play audio.
+
+The original player atlases rendered idle, walking, air, burn tint, death, hidden death and revived poses in `title-client/validation/avatar-atlas/reconstructed-poses.png`; the sheet was visually inspected. Sound names are queued and wired to the existing Bevy SFX playback path, respecting volume; audible comparison has not been performed. Generated binaries, images and live logs remain ignored validation outputs.
+
+## Try it
+
+Run `title-client/scripts/start-hazard-server.ps1`, then `title-client/run-hazard-test.cmd`. Join TEST. `/give 4 5` grants Lava; `/give 162 5` grants Death Spikes. Select and place them, then walk into them. The world menu's Respawn action also works. UDP17330 is separate from the existing seed server on17230; existing fixture worlds were preserved.
+
+The destructive automated probe requires a fresh isolated TEST fixture:
+
+```powershell
+title-client/target/release/growtopia-rs.exe --hazard-probe TEST --server 127.0.0.1:17330 --assets "Growtopia v2-994" --items "Growtopia v2-994/items.dat"
+```
+
+## Provenance and gaps
+
+Windows behavior authority: `Growtopia v2-994/Growtopia.exe`, SHA256 `924df8d59c759f61233eb6ee7b154ecbe73cba6be65081a485a26bfe35a006df`. Modern offline item authority used here: `Growtopia v2-994/items.dat`, version26,16434 records, SHA256 `0482dec215c2a579e1dab182016d0d11c7fe24ec73f53243e871795a66230b2a`. The separate main database `GrowtopiaServer/GrowtopiaGame/items.dat` hashes to `8002e037237735170ebc0d5b6210d8e4904cf9f460006db38d9494b570cdce3c`; these files must not be conflated. Network item validation retains the established compatible fixture reader.
+
+No original client or debugger was run in this pass. Static recovery and reconstruction/private-fixture checks establish this limited slice, not native runtime parity. The contact routines contain no local health counter or repeated-lava-hit death threshold. The fixture records burn reports but does not invent such a rule. Official server policy for repeated hurt remains unknown.
+
+Ordinary unequipped positive-gravity behavior is covered. Equipment immunities beyond existing avatar state bits, reverse gravity, flag-dependent special hazards, ordinary ouch hazards, native hurt particles, positioned sound, respawn growth effects and full death timing remain incomplete. Native rendering returns to idle after2.5seconds independently of physical revival; the reconstruction keeps a dead actor hidden after1second until server revival. The fixture revives after1second, so the late native visual branch is not exercised here.

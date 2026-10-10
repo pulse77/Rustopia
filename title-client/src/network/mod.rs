@@ -1,3 +1,4 @@
+mod hazard_probe;
 mod interaction_probe;
 mod multiplayer_probe;
 pub use multiplayer_probe::run as multiplayer_probe;
@@ -258,6 +259,7 @@ pub fn probe(
     movement_probe: bool,
     interactions: bool,
     seeds: bool,
+    hazards: bool,
 ) -> Result<(), String> {
     let world_goal = media_config.is_some();
     let render_config = media_config.clone();
@@ -334,6 +336,9 @@ pub fn probe(
                 return Ok(());
             }
             State::WorldLoaded => {
+                if hazards {
+                    hazard_probe::run(&mut connection)?;
+                }
                 if seeds {
                     interaction_probe::run_seeds(&mut connection)?;
                 }

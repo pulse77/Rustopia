@@ -12,6 +12,27 @@ fn session() -> Session {
     s
 }
 
+#[test]
+fn targeted_killed_correction_and_unfreeze_restore_only_the_target_actor() {
+    let mut s = session();
+    spawn(&mut s, 1, true, 32.);
+    spawn(&mut s, 2, false, 64.);
+    rpc(&mut s, 1, 0, "OnSetFreezeState", Variant::UInt(2));
+    rpc(&mut s, 1, 0, "OnKilled", Variant::UInt(0));
+    assert!(s.avatars.actors[&1].dead);
+    assert!(!s.avatars.actors[&2].dead);
+    rpc(&mut s, 1, 0, "OnSetPos", Variant::Vec2([96., 98.]));
+    assert!(s.avatars.actors[&1].dead);
+    rpc(&mut s, 1, 0, "OnSetFreezeState", Variant::UInt(0));
+    assert!(!s.avatars.actors[&1].dead);
+    assert_eq!(s.avatars.actors[&1].position, [96., 98.]);
+    movement(&mut s, 2, [64., 98.], [0., 0.], 0x100);
+    assert!(s.avatars.actors[&2].dead);
+    movement(&mut s, 2, [96., 98.], [0., 0.], 0x2004);
+    assert!(!s.avatars.actors[&2].dead);
+    assert_eq!(s.avatars.actors[&2].position, [96., 98.]);
+}
+
 fn rpc(s: &mut Session, target: i32, delay: i32, name: &str, value: Variant) {
     let mut extension = vec![2];
     for (index, value) in [Variant::String(name.as_bytes().to_vec()), value]

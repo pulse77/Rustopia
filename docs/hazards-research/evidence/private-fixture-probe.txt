@@ -1,0 +1,13 @@
+network: await-hello
+network: await-acceptance
+network: await-items
+network: checking-media
+Modern gameplay catalog: version=26 records=16434 (server wire validation retained)
+network: await-world-select
+network: world-select-ready
+network: joining-world
+network: world-loaded
+lava contact PASS knockback, hurt tint, burn event; no invented local health
+lethal contact PASS death request -> freeze2/killed -> position correction -> unfreeze0
+hazard-loop PASS lava hurt, spikes death, server respawn and menu respawn; reconstruction/private fixture only
+world-loaded name=TEST width=100 height=60 tiles=6000 objects=0

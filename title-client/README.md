@@ -325,3 +325,9 @@ World coverage and limits are in `../docs/world-loading-milestone.md`; static
 contracts and provenance are in `../docs/world-selection-research.md` and
 `../docs/world-loading-research.md`. Initial tile rendering, camera and selector
 floater placement remain approximate. No original runtime parity is claimed.
+
+## Lava and death
+
+The client now handles lava burn feedback/knockback, deadly tile contact, and server death/respawn callbacks. Run `scripts/start-hazard-server.ps1` (seed-patched fixture required), then `run-hazard-test.cmd` to connect on UDP17330. Join TEST; `/give 4 5` grants lava and `/give 162 5` grants Death Spikes. Select, place and walk into them. Menu Respawn is also supported.
+
+The incremental fixture source is preserved in `server-patches/hazards.patch`. A fresh isolated TEST can be checked with `--hazard-probe TEST`. See `../docs/hazards-research/README.md` for static provenance, verification and remaining gaps. Lava hurts and bounces; the recovered client has no local lava health counter. The one-second fixture respawn delay is explicit test policy.

@@ -28,6 +28,7 @@ struct Options {
     movement_probe: bool,
     interaction_probe: bool,
     seed_probe: bool,
+    hazard_probe: bool,
     multiplayer_probe: bool,
     media_cache: PathBuf,
     items: Option<PathBuf>,
@@ -131,6 +132,7 @@ impl Options {
         let mut movement_probe = false;
         let mut interaction_probe = false;
         let mut seed_probe = false;
+        let mut hazard_probe = false;
         let mut multiplayer_probe = false;
         let mut media_cache = crate::network::default_media_cache();
         let mut items = None;
@@ -191,8 +193,9 @@ impl Options {
                     world_select_probe = true;
                     movement_probe = true;
                 }
-                "--interaction-probe" | "--seed-probe" => {
+                "--interaction-probe" | "--seed-probe" | "--hazard-probe" => {
                     seed_probe = arg == "--seed-probe";
+                    hazard_probe = arg == "--hazard-probe";
                     let name = args
                         .next()
                         .ok_or("--interaction-probe needs a world name")?;
@@ -200,7 +203,7 @@ impl Options {
                     world_load_probe = Some(name);
                     network_probe = true;
                     world_select_probe = true;
-                    interaction_probe = !seed_probe;
+                    interaction_probe = !seed_probe && !hazard_probe;
                 }
                 "--world-capture" => {
                     world_capture = Some(PathBuf::from(
@@ -365,6 +368,7 @@ impl Options {
             movement_probe,
             interaction_probe,
             seed_probe,
+            hazard_probe,
             multiplayer_probe,
             media_cache,
             items,
@@ -814,6 +818,7 @@ pub fn run() -> Result<(), String> {
             opts.movement_probe,
             opts.interaction_probe,
             opts.seed_probe,
+            opts.hazard_probe,
         );
     }
     let resources = Resources::load(&opts.root)?;
@@ -1055,6 +1060,8 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
     }
 }
 fn move_players(
+    mut commands: Commands,
+    server: Res<AssetServer>,
     time: Res<Time>,
     keys: Res<ButtonInput<KeyCode>>,
     window: Single<&Window, With<PrimaryWindow>>,
@@ -1080,8 +1087,23 @@ fn move_players(
                 || keys.just_pressed(KeyCode::ArrowUp)
                 || keys.just_pressed(KeyCode::Space)),
     };
+    let no_audio = client.no_audio;
+    let sfx_volume = client.settings.sfx_volume;
     if let Some(connection) = &mut client.connection {
         connection.move_players(input, time.delta_secs());
+        for player in connection.session.avatars.actors.values_mut() {
+            while let Some(sound) = player.pending_sounds.pop_front() {
+                if !no_audio {
+                    commands.spawn((
+                        AudioPlayer::new(server.load(sound)),
+                        PlaybackSettings {
+                            volume: Volume::Linear(sfx_volume),
+                            ..PlaybackSettings::DESPAWN
+                        },
+                    ));
+                }
+            }
+        }
     }
     client.dirty = true;
 }

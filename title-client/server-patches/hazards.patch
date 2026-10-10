@@ -1,0 +1,136 @@
+--- a/protocol.hpp
++++ b/protocol.hpp
+@@ -57,6 +57,8 @@
+     uint8_t tag;
+     std::string text;
+     uint32_t number = 0;
++    float x=0,y=0;
++    static Variant vec2(float x,float y) {return {3,{},0,x,y};}
+     static Variant str(const std::string& s) { return {2,s,0}; }
+     static Variant uint(uint32_t n) { return {5,{},n}; }
+     static Variant sint(int32_t n) { return {9,{},uint32_t(n)}; }
+@@ -68,6 +70,7 @@
+     for(size_t i=0;i<v.size();++i) {
+         w.u8(uint8_t(i)); w.u8(v[i].tag);
+         if(v[i].tag==2) w.str32(v[i].text);
++          else if(v[i].tag==3) {w.f32(v[i].x);w.f32(v[i].y);}
+         else if(v[i].tag==5 || v[i].tag==9) w.u32(v[i].number);
+         else throw std::runtime_error("unsupported outbound variant type");
+     }
+--- a/session.hpp
++++ b/session.hpp
+@@ -22,6 +22,7 @@
+     gameplay::Inventory inventory;
+     float x=1600,y=768;
+     wire::Bytes movement;
++    uint64_t respawn_at=0;
+ };
+ static gameplay::World test_game;
+ static std::map<ENetPeer*,Session*> world_players;
+@@ -37,6 +38,31 @@
+     auto packet=wire::update(1,wire::variants(args)); send_bytes(peer,packet);
+     log("TX type=4 subtype=1 callback="+printable(args[0].text)+" variants="+std::to_string(args.size())
+         +" bytes="+std::to_string(packet.size())+" experimental=2.37");
++}
++static void call_target(ENetPeer* peer,uint32_t id,const std::vector<wire::Variant>& args) {
++    send_bytes(peer,wire::update(1,wire::variants(args),int32_t(id),0));
++}
++static void broadcast_target(uint32_t id,const std::vector<wire::Variant>& args) {
++    for(const auto& player:world_players) if(player.first->state==ENET_PEER_STATE_CONNECTED) call_target(player.first,id,args);
++}
++static void begin_death(Session& s,const std::string& reason,uint64_t now=gameplay::World::clock_ms()) {
++    if(s.respawn_at) return;
++    s.respawn_at=now+1000; // Private fixture delay; not recovered official server timing.
++    broadcast_target(s.id,{wire::Variant::str("OnSetFreezeState"),wire::Variant::sint(2)});
++    broadcast_target(s.id,{wire::Variant::str("OnKilled")});
++    log("DEATH id="+std::to_string(s.id)+" reason="+reason);
++}
++static void tick_respawns(uint64_t now=gameplay::World::clock_ms()) {
++    for(const auto& player:world_players) {
++        auto& s=*player.second;
++        if(s.respawn_at && now>=s.respawn_at) {
++            s.x=1600; s.y=768; s.movement.clear();
++            broadcast_target(s.id,{wire::Variant::str("OnSetPos"),wire::Variant::vec2(s.x,s.y)});
++            broadcast_target(s.id,{wire::Variant::str("OnSetFreezeState"),wire::Variant::sint(0)});
++            s.respawn_at=0;
++            log("RESPAWN id="+std::to_string(s.id));
++        }
++    }
+ }
+ static std::string safe_name(const std::string& input) {
+     std::string out;
+@@ -81,6 +107,7 @@
+     s.activity=false; s.edit_warning=false;
+ }
+ static void join_test(ENetPeer* peer,Session& s,const Options& options) {
++    s.respawn_at=0;
+     s.movement.clear();
+     s.x=options.spawn_mode=="air"?160.0f:1600.0f;
+     s.y=options.spawn_mode=="air"?160.0f:768.0f;
+@@ -99,6 +126,10 @@
+         if(player.first==peer || player.first->state!=ENET_PEER_STATE_CONNECTED) continue;
+         call(peer,{wire::Variant::str("OnSpawn"),wire::Variant::str(spawn_record(*player.second,"remote"))});
+         send_bytes(peer,player_snapshot(*player.second));
++        if(player.second->respawn_at) {
++            call_target(peer,player.second->id,{wire::Variant::str("OnSetFreezeState"),wire::Variant::sint(2)});
++            call_target(peer,player.second->id,{wire::Variant::str("OnKilled")});
++        }
+         call(player.first,{wire::Variant::str("OnSpawn"),wire::Variant::str(spawn_record(s,"remote"))});
+         send_bytes(player.first,player_snapshot(s));
+     }
+@@ -133,6 +164,21 @@
+         return;
+     }
+     const auto action=field(f,"action");
++    if((action=="respawn" || action=="respawn_spike") && s.phase==Phase::world) {
++        if(action=="respawn_spike") {
++            const auto sx=field(f,"tileX"),sy=field(f,"tileY");
++            auto digit=[](const std::string& value){return !value.empty() && value.size()<=3 && std::all_of(value.begin(),value.end(),[](unsigned char c){return c>='0'&&c<='9';});};
++            if(!digit(sx)||!digit(sy)) {log("REJECT lethal coordinates");return;}
++            const auto x=std::stoi(sx),y=std::stoi(sy);
++            if(x>=100||y>=60) {log("REJECT lethal bounds");return;}
++            const auto id=test_game.foreground[size_t(y*100+x)];
++            if(id>=test_game.item_actions.size() || test_game.item_actions[id]!=6
++                || x*32.+32.<=s.x-64. || x*32.>=s.x+20.+64. || y*32.+32.<=s.y-64. || y*32.>=s.y+30.+64.) {
++                log("REJECT lethal tile/reach");return;
++            }
++        }
++        begin_death(s,action); return;
++    }
+     if(action=="input") {
+         if(s.phase!=Phase::world) { say(peer,"Enter TEST before using chat commands."); return; }
+         std::string text=field(f,"text");
+@@ -204,6 +250,7 @@
+     }
+     n=frame;
+     if(subtype==0 && s.phase==Phase::world && n==60) {
++        if(s.respawn_at) return;
+         float x,y,vx,vy; std::memcpy(&x,p+28,4); std::memcpy(&y,p+32,4);
+         std::memcpy(&vx,p+36,4); std::memcpy(&vy,p+40,4);
+         if(!std::isfinite(x) || !std::isfinite(y) || x<0 || x>=3200 || y<0 || y>=1920
+@@ -211,6 +258,7 @@
+             log("REJECT movement floats id="+std::to_string(s.id)); return;
+         }
+         s.x=x; s.y=y;
++        if(wire::at32(p+16)&0x40) log("BURN id="+std::to_string(s.id)+" client-reported=true");
+         s.movement=wire::Bytes(p,p+n);
+         // Bind sender identity to the connection, never to a client-provided netID.
+         wire::put32(s.movement,8,s.id);
+@@ -221,6 +269,7 @@
+         return; // Sender simulates locally; other clients consume the relayed receiver state.
+     }
+     if((subtype==3 || subtype==11) && s.phase==Phase::world && n==60) {
++        if(s.respawn_at) return;
+         gameplay::Result result;
+         if(subtype==3) result=test_game.edit(int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)),wire::at32(p+24),s.inventory,s.id);
+         else result=test_game.collect(wire::at32(p+24),s.inventory,s.id);
+--- a/main.cpp
++++ b/main.cpp
+@@ -609,6 +609,7 @@
+         for(const auto& packet:growth.packets) for(const auto& player:world_players)
+             if(player.first->state==ENET_PEER_STATE_CONNECTED) send_bytes(player.first,packet);
+         if(!growth.packets.empty()) log(growth.event);
++        tick_respawns();
+         if (result == 0) continue;
+         if (event.type == ENET_EVENT_TYPE_CONNECT) {
+             sessions[event.peer] = Session{};

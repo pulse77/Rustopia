@@ -11,6 +11,7 @@ pub enum AnimationState {
     Idle,
     Walk,
     Air,
+    Dead,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -25,6 +26,7 @@ pub struct PlayerAnimation {
     targets: [f32; 2],
     descending_second: bool,
     next_step: bool,
+    pub death_time: f32,
 }
 
 impl PlayerAnimation {
@@ -35,7 +37,23 @@ impl PlayerAnimation {
             AnimationState::Idle => self.idle(grounded, vx, vy, dt),
             AnimationState::Walk => self.walk(grounded, vx, vy, dt),
             AnimationState::Air => self.air(grounded, vx, vy, dt),
+            AnimationState::Dead => {
+                self.body_frame = 5;
+                self.death_time += dt;
+                self.bob = [0.; 2];
+                self.targets = [0.; 2];
+                self.angles[0] = (self.angles[0] + 720. * dt).rem_euclid(360.);
+                self.angles[1] = (self.angles[1] - 720. * dt).rem_euclid(360.);
+            }
         }
+    }
+    pub fn killed(&mut self) {
+        self.state = AnimationState::Dead;
+        self.death_time = 0.;
+        self.body_frame = 5;
+    }
+    pub fn respawned(&mut self) {
+        *self = Self::default();
     }
 
     fn idle(&mut self, grounded: bool, vx: f32, vy: f32, dt: f32) {

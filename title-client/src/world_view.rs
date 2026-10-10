@@ -1017,7 +1017,7 @@ impl WorldRenderer {
             }
         }
         for player in players.actors.values() {
-            if player.invisible && !player.local {
+            if (player.invisible && !player.local) || (player.dead && player.pose.death_time > 1.) {
                 continue;
             }
             crate::avatar_render::draw_pass(c, &self.textures, &camera, player, db, false);

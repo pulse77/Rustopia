@@ -374,12 +374,13 @@ impl Session {
                     }
                     b"OnSetFreezeState" => {
                         let value = match slots[1] {
-                            Some(Variant::Int(v)) => v != 0,
-                            Some(Variant::UInt(v)) => v != 0,
+                            Some(Variant::Int(v)) if (0..=2).contains(&v) => v as u8,
+                            Some(Variant::UInt(v)) if v <= 2 => v as u8,
                             _ => return Err("invalid freeze state".into()),
                         };
-                        player.frozen = value;
+                        player.set_freeze_state(value);
                     }
+                    b"OnKilled" => player.killed(),
                     b"OnSetClothing" => {
                         for i in 0..3 {
                             let Some(Variant::Vec3(ids)) = slots[i + 1] else {
@@ -530,6 +531,12 @@ impl Session {
                 dt,
                 now,
             )?;
+            if let Some([x, y]) = player.contact_death.take() {
+                self.outgoing.push_back(wire::text_packet(
+                    2,
+                    &format!("action|respawn_spike\ntileX|{x}\ntileY|{y}\n"),
+                ));
+            }
             if let Some(packet) = player.packet(now) {
                 self.outgoing.push_back(packet);
             }
@@ -569,7 +576,7 @@ impl Session {
             return Ok(false);
         }
         let player = self.avatars.local().ok_or("no local avatar")?;
-        if player.frozen {
+        if player.frozen || player.dead {
             return Ok(false);
         }
         let world = self.world.as_ref().ok_or("no loaded world")?;
@@ -634,7 +641,7 @@ impl Session {
             return Ok(false);
         }
         let player = self.avatars.local().ok_or("no local avatar")?;
-        if player.frozen {
+        if player.frozen || player.dead {
             return Ok(false);
         }
         let world = self.world.as_ref().ok_or("no loaded world")?;

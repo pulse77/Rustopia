@@ -55,6 +55,12 @@ pub struct Player {
     pub skin: u32,
     pub pose: crate::avatar_animation::PlayerAnimation,
     pub frozen: bool,
+    pub freeze_state: u8,
+    pub dead: bool,
+    pub hurt_flash: f32,
+    hurt_control: bool,
+    pub pending_sounds: std::collections::VecDeque<&'static str>,
+    pub contact_death: Option<[i32; 2]>,
     pending_flags: u32,
     remote: Option<(Movement, Movement, Duration)>,
     next_send: Duration,
@@ -102,6 +108,12 @@ impl Player {
             skin: 0xe6e6e6ff,
             pose: crate::avatar_animation::PlayerAnimation::default(),
             frozen: false,
+            freeze_state: 0,
+            dead: false,
+            hurt_flash: 0.,
+            hurt_control: false,
+            pending_sounds: Default::default(),
+            contact_death: None,
             pending_flags: 0,
             remote: None,
             next_send: Duration::ZERO,
@@ -121,21 +133,152 @@ impl Player {
         // Rewrite policy: a correction supersedes our pending presentation sample.
         // Otherwise the next frame would interpolate back to the pre-correction position.
         self.remote = None;
-        self.pose.state = crate::avatar_animation::AnimationState::Air;
+        self.hurt_control = false;
+        if !self.dead {
+            self.pose.state = crate::avatar_animation::AnimationState::Air;
+        }
         self.force_send = true;
         // Native OnSetPos does not visibly clear fractional remainder or held/pending jump.
         Ok(())
+    }
+    fn sound(&mut self, name: &'static str) {
+        if self.pending_sounds.len() < 16 {
+            self.pending_sounds.push_back(name);
+        }
+    }
+    pub fn killed(&mut self) {
+        if self.dead {
+            return;
+        }
+        self.dead = true;
+        self.hurt_flash = 0.;
+        self.pose.killed();
+        if self.local {
+            self.pending_flags |= 0x904;
+            self.force_send = true;
+        }
+        self.sound("audio/male_scream.wav");
+    }
+    pub fn respawned(&mut self) {
+        self.dead = false;
+        self.pose.respawned();
+        self.hurt_flash = 0.;
+        self.hurt_control = false;
+        if self.local {
+            self.pending_flags |= 0x2800;
+            self.force_send = true;
+        }
+    }
+    pub fn set_freeze_state(&mut self, value: u8) {
+        let old = self.freeze_state;
+        self.freeze_state = value;
+        self.frozen = value != 0;
+        if old == 2 && value == 0 {
+            self.respawned();
+        }
+    }
+    fn hurt_visual(&mut self, fire: bool) {
+        if self.dead {
+            return;
+        }
+        self.hurt_flash = 0.4;
+        self.sound(if fire {
+            "audio/burn.wav"
+        } else {
+            "audio/ouch.wav"
+        });
+    }
+    /// Ordinary Windows140243f2c/1402442fc contact effects precede geometric blocking.
+    fn hazard_contact(
+        &mut self,
+        world: &World,
+        items: &ItemDatabase,
+        offset: [f32; 2],
+        vertical: bool,
+    ) -> Result<bool, String> {
+        if self.state[0] & 1 != 0 || self.frozen {
+            return Ok(false);
+        }
+        let pos = [self.position[0] + offset[0], self.position[1] + offset[1]];
+        for y in ((pos[1] / 32.).floor() as i32).max(0)
+            ..(((pos[1] + self.size[1]) / 32.).ceil() as i32).min(world.height as i32)
+        {
+            for x in ((pos[0] / 32.).floor() as i32).max(0)
+                ..(((pos[0] + self.size[0]) / 32.).ceil() as i32).min(world.width as i32)
+            {
+                let tile = &world.tiles[y as usize * world.width as usize + x as usize];
+                let item = items
+                    .records
+                    .get(tile.foreground as usize)
+                    .ok_or("hazard item missing metadata")?;
+                if tile.foreground == 0
+                    || pos[0] + self.size[0] <= x as f32 * 32.
+                    || pos[0] >= x as f32 * 32. + 32.
+                    || pos[1] + self.size[1] <= y as f32 * 32.
+                    || pos[1] >= y as f32 * 32. + 32.
+                {
+                    continue;
+                }
+                if item.action == 6 && self.state[0] & (1 << 10) == 0 {
+                    self.set_freeze_state(2);
+                    self.killed();
+                    self.contact_death = Some([x, y]);
+                    return Ok(true);
+                }
+                if item.action == 16 && self.state[0] & (1 << 9) == 0 {
+                    if vertical {
+                        self.velocity[1] = if self.velocity[1] >= 0. {
+                            -800.
+                        } else {
+                            -self.velocity[1]
+                        };
+                        let sign = if self.velocity[0] == 0. {
+                            if self.facing_left { -1. } else { 1. }
+                        } else {
+                            self.velocity[0].signum()
+                        };
+                        self.velocity[0] = sign * self.velocity[0].abs().max(300.);
+                        self.grounded = false;
+                        self.hurt_control = true;
+                    } else {
+                        self.velocity[0] = -self.velocity[0];
+                        if !self.hurt_control {
+                            let sign = if self.velocity[0] == 0. {
+                                if self.facing_left { 1. } else { -1. }
+                            } else {
+                                self.velocity[0].signum()
+                            };
+                            self.velocity[0] = sign * self.velocity[0].abs().max(300.);
+                        }
+                    }
+                    self.hurt_visual(true);
+                    self.pending_flags |= 0x40;
+                    self.force_send = true;
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
     }
     pub fn receive(&mut self, packet: Movement, now: Duration) {
         if self.local {
             return;
         } // Ordinary subtype0 does not correct a local actor without a receiver.
+        if packet.flags & 0x100 != 0 {
+            self.killed();
+        }
+        if packet.flags & 0x2000 != 0 {
+            self.respawned();
+        }
+        if packet.flags & 0x40 != 0 {
+            self.hurt_visual(true);
+        }
         let start = Movement {
             position: self.position,
             velocity: self.velocity,
             flags: packet.flags,
         };
-        if packet.flags & 4 != 0 {
+        if packet.flags & (4 | 0x100) != 0 {
             self.position = packet.position;
         }
         self.remote = Some((
@@ -152,6 +295,11 @@ impl Player {
         dt: f32,
         now: Duration,
     ) -> Result<(), String> {
+        self.hurt_flash = (self.hurt_flash - dt.max(0.)).max(0.);
+        if self.dead {
+            self.pose.update(false, 0., 0., dt.max(0.));
+            return Ok(());
+        }
         if !self.local {
             if let Some((start, end, at)) = self.remote {
                 let alpha = now.saturating_sub(at).as_secs_f32() / 0.2;
@@ -199,6 +347,7 @@ impl Player {
                     )?;
                 let ledge = previous_ground && !self.grounded;
                 if self.grounded {
+                    self.hurt_control = false;
                     if self.velocity[1] > 0. {
                         self.velocity[1] = 0.;
                     }
@@ -207,6 +356,8 @@ impl Player {
                         + (1000.
                             + if self.velocity[1] < 0. && !input.jump {
                                 5000.
+                            } else if self.hurt_control {
+                                4250.
                             } else {
                                 0.
                             })
@@ -229,6 +380,9 @@ impl Player {
                         self.facing_left = reverse < 0.;
                     }
                 }
+                if self.hurt_control {
+                    acceleration *= 0.15;
+                }
                 if acceleration > 0. && self.velocity[0] < 250. {
                     self.velocity[0] = (self.velocity[0] + acceleration * dt).min(250.);
                 } else if acceleration < 0. && self.velocity[0] > -250. {
@@ -236,7 +390,7 @@ impl Player {
                 } else {
                     acceleration = 0.;
                 }
-                if acceleration == 0. {
+                if acceleration == 0. && !self.hurt_control {
                     self.velocity[0] = approach(self.velocity[0], 1200. * dt);
                 }
                 // Horizontal ordinary contact can cancel vx. Native vertical preflight
@@ -244,6 +398,17 @@ impl Player {
                 // upward position steps in the sweep while preserving negative vy.
                 let predicted_x = (self.velocity[0] * dt).clamp(-32., 32.);
                 let x_steps = (predicted_x + self.remainder[0] + 0.5).floor();
+                let hurt_x = self.hazard_contact(world, items, [x_steps, 0.], false)?;
+                let mut dy =
+                    ((self.velocity[1] * dt).clamp(-32., 1.) + self.remainder[1] + 0.5).floor();
+                if dy == 0. && self.grounded {
+                    dy = 1.;
+                }
+                self.hazard_contact(world, items, [0., dy], true)?;
+                if self.dead {
+                    self.pose.update(false, 0., 0., dt);
+                    return Ok(());
+                }
                 if blocked(
                     world,
                     items,
@@ -251,7 +416,8 @@ impl Player {
                     self.size,
                     [x_steps, 0.],
                     CollisionQuery::HorizontalContact,
-                )? {
+                )? && !hurt_x
+                {
                     self.velocity[0] = 0.;
                 }
                 if input.jump_pressed && input.jump && (self.grounded || ledge) {
@@ -353,6 +519,101 @@ impl Player {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    #[test]
+    fn lava_bounces_reports_burn_and_does_not_invent_local_health() {
+        let (world, mut items, mut player) = scene();
+        items.records[1].action = 16;
+        player.velocity = [0., 10.];
+        assert!(
+            player
+                .hazard_contact(&world, &items, [0., 1.], true)
+                .unwrap()
+        );
+        assert_eq!(player.velocity, [300., -800.]);
+        assert!(!player.grounded);
+        assert!(player.hurt_control);
+        assert_eq!(player.hurt_flash, 0.4);
+        assert_eq!(player.pending_sounds.pop_front(), Some("audio/burn.wav"));
+        let packet = player.packet(Duration::ZERO).unwrap();
+        assert_ne!(
+            u32::from_le_bytes(packet[16..20].try_into().unwrap()) & 0x40,
+            0
+        );
+        for _ in 0..10 {
+            player
+                .hazard_contact(&world, &items, [0., 1.], true)
+                .unwrap();
+        }
+        assert!(!player.dead);
+        assert_eq!(player.freeze_state, 0);
+        player.state[0] |= 1 << 9;
+        player.velocity = [12., 34.];
+        assert!(
+            !player
+                .hazard_contact(&world, &items, [0., 1.], true)
+                .unwrap()
+        );
+        assert_eq!(player.velocity, [12., 34.]);
+    }
+    #[test]
+    fn horizontal_lava_contact_reflects_but_does_not_add_vertical_impulse() {
+        let (mut world, mut items, mut player) = scene();
+        items.records[1].action = 16;
+        world.tiles[26].foreground = 1;
+        player.position = [44., 98.];
+        player.velocity = [40., 10.];
+        assert!(
+            !player
+                .hazard_contact(&world, &items, [0., 0.], false)
+                .unwrap()
+        );
+        assert!(
+            player
+                .hazard_contact(&world, &items, [1., 0.], false)
+                .unwrap()
+        );
+        assert_eq!(player.velocity, [-300., 10.]);
+        assert!(!player.hurt_control);
+    }
+    #[test]
+    fn lethal_contact_waits_for_server_freeze_transition_after_position_correction() {
+        let (world, mut items, mut player) = scene();
+        items.records[1].action = 6;
+        assert!(
+            player
+                .hazard_contact(&world, &items, [0., 1.], true)
+                .unwrap()
+        );
+        assert!(player.dead && player.frozen);
+        assert_eq!(player.freeze_state, 2);
+        assert_eq!(player.contact_death.take(), Some([1, 4]));
+        let position = player.position;
+        player
+            .step(
+                Input {
+                    right: true,
+                    ..Default::default()
+                },
+                &world,
+                &items,
+                2.,
+                Duration::from_secs(2),
+            )
+            .unwrap();
+        assert_eq!(player.position, position);
+        assert!(player.dead);
+        assert!(player.pose.death_time > 1.);
+        player.correct([64., 64.]).unwrap();
+        assert!(player.dead && player.frozen);
+        player.set_freeze_state(0);
+        assert!(!player.dead && !player.frozen);
+        assert_eq!(player.pose.body_frame, 0);
+        let packet = player.packet(Duration::from_secs(2)).unwrap();
+        assert_ne!(
+            u32::from_le_bytes(packet[16..20].try_into().unwrap()) & 0x2000,
+            0
+        );
+    }
     pub(crate) fn scene() -> (World, ItemDatabase, Player) {
         let mut b = 1u16.to_le_bytes().to_vec();
         b.extend(2u32.to_le_bytes());
