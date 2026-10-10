@@ -27,6 +27,7 @@ struct Options {
     world_capture: Option<PathBuf>,
     movement_probe: bool,
     interaction_probe: bool,
+    multiplayer_probe: bool,
     media_cache: PathBuf,
     items: Option<PathBuf>,
     check_items: Option<PathBuf>,
@@ -125,6 +126,7 @@ impl Options {
         let mut world_capture = None;
         let mut movement_probe = false;
         let mut interaction_probe = false;
+        let mut multiplayer_probe = false;
         let mut media_cache = crate::network::default_media_cache();
         let mut items = None;
         let mut check_items = None;
@@ -140,6 +142,12 @@ impl Options {
                     )
                 }
                 "--network-probe" => network_probe = true,
+                "--multiplayer-probe" => {
+                    multiplayer_probe = true;
+                    network_probe = true;
+                    world_select_probe = true;
+                    world_load_probe = Some("TEST".into());
+                }
                 "--world-select-probe" => {
                     network_probe = true;
                     world_select_probe = true;
@@ -245,6 +253,9 @@ impl Options {
                 }
                 "--help" | "-h" => {
                     println!(
+                        "  --multiplayer-probe   Three live clients directly into TEST: movement, chat, edits and departures (fresh isolated server only)"
+                    );
+                    println!(
                         "  --world-load-probe NAME  Login, validate, request and parse a world\n  --movement-probe NAME    Also check local spawn, walking, jumping and landing\n  --world-capture FILE.png Capture the world or movement probe\n  --screen world-select  Offline selector layout preview"
                     );
                     println!(
@@ -309,6 +320,7 @@ impl Options {
             world_capture,
             movement_probe,
             interaction_probe,
+            multiplayer_probe,
             media_cache,
             items,
             check_items,
@@ -710,6 +722,17 @@ pub fn run() -> Result<(), String> {
         return crate::network::check_items(path);
     }
     if opts.network_probe {
+        if opts.multiplayer_probe {
+            return crate::network::multiplayer_probe(
+                opts.server.unwrap(),
+                opts.items.as_deref(),
+                crate::network::MediaConfig {
+                    assets: opts.root.clone(),
+                    cache: opts.media_cache.clone(),
+                },
+                opts.world_capture.as_deref(),
+            );
+        }
         let media = opts
             .world_select_probe
             .then(|| crate::network::MediaConfig {

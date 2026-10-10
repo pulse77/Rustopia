@@ -61,6 +61,10 @@ measured original-client parity or an ENet multiplayer acceptance run.
 
 ## Supplied server boundary
 
+The following was the boundary of the client-only pass. The user subsequently
+authorized server multiplayer support; [live multiplayer](multiplayer-milestone.md)
+records the implemented broadcasts and focused three-client smoke test.
+
 The supplied fixture `GrowtopiaServer/server/session.hpp::join_test` currently
 sends only the entering player's spawn. Its subtype-0 handler ignores movement
 with the explicit comment that there are no other avatars in this milestone.

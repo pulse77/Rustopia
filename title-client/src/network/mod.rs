@@ -1,4 +1,6 @@
 mod interaction_probe;
+mod multiplayer_probe;
+pub use multiplayer_probe::run as multiplayer_probe;
 #[cfg(test)]
 mod interaction_tests;
 mod media_job;

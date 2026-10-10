@@ -215,6 +215,15 @@ The server converts modern `items.dat` to backward-compatible network version 3
 in memory and serves assets from the same folder. Supplied files are unchanged;
 explicit `--items`/`--assets` override these defaults. A conversion-only check
 passed for this folder (version 26 -> 3, 16,434 records, 5,560 texture omissions).
+
+The multiplayer fixture now exchanges remote players, movement and departures;
+clients in TEST share chat, block edits and dropped objects. The server changes
+are retained as `server-patches/multiplayer.patch`; apply them with
+`scripts/apply-multiplayer-server.ps1` and rebuild the server when using a fresh
+copy of the supplied server. See [live multiplayer](../docs/multiplayer-milestone.md).
+Run `scripts/multiplayer-smoke.ps1` for focused gameplay validation with three
+live connections and no menu UI checks. `-ServerExecutable` reuses a compiled
+server by copying it into the isolated smoke directory.
 The smaller preconverted database remains a repeatable test fixture, rather than
 the recommended normal launch configuration.
 
