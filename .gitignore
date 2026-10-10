@@ -11,3 +11,7 @@
 # Local decoded saves can contain credentials.
 /tools/*.decoded.json
 **/__pycache__/
+/GrowtopiaServer/GrowtopiaGame
+/GrowtopiaServer/server
+/GrowtopiaServer
+/tools
