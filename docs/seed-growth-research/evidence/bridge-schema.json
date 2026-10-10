@@ -1,0 +1,95 @@
+{
+  "tools": [
+    {
+      "path": "/get_function_xrefs",
+      "method": "GET",
+      "description": "Get cross-references to a function. Accepts function name or address (pass address as 'address' param, or as 'name').",
+      "category": "xref",
+      "category_description": "Cross-references, call graphs, incoming/outgoing calls, data refs",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "source": "query",
+          "required": false,
+          "default": "",
+          "description": "Function name"
+        },
+        {
+          "name": "address",
+          "type": "string",
+          "source": "query",
+          "required": false,
+          "default": "",
+          "description": "Function entry-point address (hex) \u2014 alternative to name"
+        },
+        {
+          "name": "offset",
+          "type": "integer",
+          "source": "query",
+          "required": false,
+          "default": "0",
+          "description": "Number of entries to skip before this page starts; 0 begins at the first entry. Page by adding `limit` each call until offset reaches the `total` the response reports."
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "source": "query",
+          "required": false,
+          "default": "100",
+          "description": "Maximum entries returned in this page (default 100). Pass 0 or a negative value for no limit; `total` in the response always reports the full unpaged count."
+        },
+        {
+          "name": "program",
+          "type": "string",
+          "source": "query",
+          "required": false,
+          "default": "",
+          "description": "Target program name (omit to use the active program \u2014 always specify when multiple programs are open)"
+        }
+      ]
+    },
+    {
+      "path": "/get_xrefs_to",
+      "method": "GET",
+      "description": "Get cross-references to an address. On programs with multiple address spaces (e.g., embedded targets), prefix addresses with the space name (mem:1000) to avoid ambiguous resolution.",
+      "category": "xref",
+      "category_description": "Cross-references, call graphs, incoming/outgoing calls, data refs",
+      "params": [
+        {
+          "name": "address",
+          "type": "string",
+          "source": "query",
+          "required": true,
+          "description": "Address in the program. Accepts 0x<hex> (default space) or <space>:<hex> (e.g., mem:1000, code:ff00). Note: some programs \u2014 particularly embedded/microcontroller targets \u2014 are not address-space-agnostic; use get_address_spaces to discover spaces before assuming a plain hex address is unambiguous.",
+          "param_type": "address"
+        },
+        {
+          "name": "offset",
+          "type": "integer",
+          "source": "query",
+          "required": false,
+          "default": "0",
+          "description": "Number of entries to skip before this page starts; 0 begins at the first entry. Page by adding `limit` each call until offset reaches the `total` the response reports."
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "source": "query",
+          "required": false,
+          "default": "100",
+          "description": "Maximum entries returned in this page (default 100). Pass 0 or a negative value for no limit; `total` in the response always reports the full unpaged count."
+        },
+        {
+          "name": "program",
+          "type": "string",
+          "source": "query",
+          "required": false,
+          "default": "",
+          "description": "Target program name (omit to use the active program \u2014 always specify when multiple programs are open)"
+        }
+      ]
+    }
+  ],
+  "count": 239
+}

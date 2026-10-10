@@ -60,7 +60,12 @@ Ordinary blocks now show the original four-frame damage cracks from subtype8
 updates and recover after their catalog reset time. The private server uses
 catalog durability with a fixture fist increment6: Dirt3 hits, Rock10 and
 Crystal15. Pickaxe damage bonuses remain unverified and are not implemented.
-Wrench use, seeds, tile extras, equipment-specific rules, gem balance,
+Ordinary planted trees now decode their age/fruit data, grow using whole-second
+timing, and render the original tree layers and mature fruit. Seed placement
+requests and confirmed planting/tree-update/removal responses are supported.
+Splicing, fertilizer, tree damage and the complete harvest loop remain pending;
+see [seed growth recovery](../docs/seed-growth-research/README.md).
+Wrench use, other tile extras, equipment-specific rules, gem balance,
 punch animation/audio and exact native inventory layout remain pending.
 This is limited private-fixture interoperability, not original-runtime parity.
 See [interaction milestone](../docs/interaction-milestone.md) and

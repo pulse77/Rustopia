@@ -37,7 +37,12 @@ pub fn ordinary(action: u8) -> bool {
     )
 }
 
-pub fn tile_change(world: &mut World, db: &ItemDatabase, b: &[u8]) -> Result<Option<u16>, String> {
+pub fn tile_change_at(
+    world: &mut World,
+    db: &ItemDatabase,
+    b: &[u8],
+    now: std::time::Duration,
+) -> Result<Option<u16>, String> {
     let i = index(world, [integer(b, 44)?, integer(b, 48)?])?;
     let id = u16::try_from(integer(b, 20)?).map_err(|_| "invalid tile change item")?;
     let item = db
@@ -57,6 +62,23 @@ pub fn tile_change(world: &mut World, db: &ItemDatabase, b: &[u8]) -> Result<Opt
             tile.flags &= !0x100;
         }
         Ok(None)
+    } else if item.action == 19 {
+        // Windows14029f630 ->1402900b8: occupied foreground is ignored.
+        if tile.foreground != 0 {
+            if let Some(crate::world::TileExtra::Tree(tree)) = &mut tile.extra {
+                tree.fruit_count = b[3];
+                tile.flags = (tile.flags & !8) | if b[2] == 1 { 8 } else { 0 } | 0x10;
+            }
+            return Ok(None);
+        }
+        tile.foreground = id;
+        tile.flags = (tile.flags & !8) | if b[2] == 1 { 8 } else { 0 } | 1 | 0x10;
+        tile.damage = Default::default();
+        // Initialize(action19) defaults fruit count3, but PlantSeed overwrites it0.
+        tile.extra = Some(crate::world::TileExtra::Tree(
+            crate::world::TreeGrowth::new(0, b[3], now),
+        ));
+        Ok(Some(id))
     } else {
         if !ordinary(item.action) {
             return Err(format!(
@@ -74,6 +96,30 @@ pub fn tile_change(world: &mut World, db: &ItemDatabase, b: &[u8]) -> Result<Opt
         }
         Ok(Some(id))
     }
+}
+
+/// Windows14029a1c4 subtype12: tree age/count/flags, or harvested removal.
+pub fn tree_change(world: &mut World, b: &[u8], now: std::time::Duration) -> Result<(), String> {
+    let i = index(world, [integer(b, 44)?, integer(b, 48)?])?;
+    let age = integer(b, 8)?;
+    let fruit_count = b[20];
+    let tile = &mut world.tiles[i];
+    let Some(crate::world::TileExtra::Tree(tree)) = &mut tile.extra else {
+        return Ok(());
+    };
+    if age == -1 {
+        tile.foreground = 0;
+        tile.extra = None;
+        tile.damage = Default::default();
+        tile.flags &= !(1 | 4 | 0x40 | 0x80 | 0x200 | 0xe000);
+    } else {
+        tree.set_elapsed(age as u32, now);
+        tree.fruit_count = fruit_count;
+        tile.flags = (tile.flags & !(8 | 0x10))
+            | if b[2] == 1 { 8 } else { 0 }
+            | if b[3] == 1 { 0x10 } else { 0 };
+    }
+    Ok(())
 }
 
 /// Ordinary subtype8 increments; Windows14029a1c4 ->14028fcd8.

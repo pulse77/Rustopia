@@ -68,6 +68,60 @@ fn menu_color(s: &str) -> [u8; 4] {
 mod tests {
     use super::*;
     #[test]
+    fn original_tree_layers_change_with_growth_and_preserve_bottom_anchor() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../Growtopia v2-994");
+        if !root.join("items.dat").is_file() {
+            return;
+        }
+        let db =
+            ItemDatabase::parse_network(&std::fs::read(root.join("items.dat")).unwrap()).unwrap();
+        let item = &db.records[3];
+        let mut renderer = WorldRenderer::default();
+        renderer
+            .load_item(2, &db, &root, Path::new("target/missing-tree-cache"))
+            .unwrap();
+        renderer.textures.insert(
+            "game/tiles_page1.rttex".into(),
+            assets::load_texture(root.join("game/tiles_page1.rttex")).unwrap(),
+        );
+        let (world, _, _) = crate::avatar::tests::scene();
+        let mut tile = world.tiles[26].clone();
+        tile.flags = 0x10;
+        let mut stages = Vec::new();
+        let mut sheet = Canvas::new(240, 100);
+        sheet.fill([96, 215, 242, 255]);
+        for (i, age) in [0, item.grow_time / 2, item.grow_time]
+            .into_iter()
+            .enumerate()
+        {
+            let tree = crate::world::TreeGrowth::new(age, 3, std::time::Duration::ZERO);
+            let mut canvas = Canvas::new(100, 100);
+            canvas.fill([96, 215, 242, 255]);
+            renderer.draw_tree(&mut canvas, &db, item, &tile, &tree, 34., 34., 1.);
+            stages.push(canvas.pixels);
+            renderer.draw_tree(
+                &mut sheet,
+                &db,
+                item,
+                &tile,
+                &tree,
+                20. + i as f32 * 70.,
+                30.,
+                1.,
+            );
+        }
+        assert_ne!(stages[0], stages[1]);
+        assert_ne!(stages[1], stages[2]);
+        let mut without_fruit = Canvas::new(100, 100);
+        without_fruit.fill([96, 215, 242, 255]);
+        let mature = crate::world::TreeGrowth::new(item.grow_time, 0, std::time::Duration::ZERO);
+        renderer.draw_tree(&mut without_fruit, &db, item, &tile, &mature, 34., 34., 1.);
+        assert_ne!(without_fruit.pixels, stages[2]);
+        sheet
+            .write_png(Path::new("target/tree-growth-stages.png"))
+            .unwrap();
+    }
+    #[test]
     fn original_crack_atlas_changes_partial_damage_and_restores_clean_pixels() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../Growtopia v2-994");
         if !root.join("items.dat").is_file() {
@@ -396,6 +450,72 @@ pub fn target(
 }
 
 impl WorldRenderer {
+    /// Windows1402ba2ac, with bottom-center alignment2 (14008b718).
+    fn draw_tree(
+        &self,
+        c: &mut Canvas,
+        db: &ItemDatabase,
+        item: &crate::items::ItemInfo,
+        tile: &crate::world::Tile,
+        tree: &crate::world::TreeGrowth,
+        x: f32,
+        y: f32,
+        zoom: f32,
+    ) {
+        let Some(texture) = self.textures.get("game/tiles_page1.rttex") else {
+            return;
+        };
+        let growth_scale = if tile.flags & 0x10 != 0 {
+            tree.fraction(item.grow_time) + 0.2
+        } else {
+            1.
+        };
+        let size = 32. * zoom * growth_scale;
+        let dst = Rect {
+            x: x + 16. * zoom - size * 0.5,
+            y: y + 32. * zoom - size,
+            w: size,
+            h: size,
+        };
+        for (column, row, color) in [
+            (item.tree_base, 19, item.seed_color),
+            (item.tree_leaves, 18, item.seed_overlay_color),
+        ] {
+            c.blit(
+                texture,
+                Rect {
+                    x: column as f32 * 32.,
+                    y: row as f32 * 32.,
+                    w: 32.,
+                    h: 32.,
+                },
+                dst,
+                color.to_be_bytes(),
+                false,
+            );
+        }
+        if tree.fraction(item.grow_time) >= 1. {
+            if let Some(fruit) = item.id.checked_sub(1).and_then(|id| u16::try_from(id).ok()) {
+                let offsets = [[10., 3.], [22., 3.], [4., 14.], [15., 14.], [28., 14.]];
+                // DrawObject1402b8488 halves DrawTree's0.6 scale and centers each fruit.
+                for index in 0..tree.fruit_count as usize {
+                    let [fx, fy] = offsets[index.min(4)];
+                    let fruit_size = 32. * 0.3 * zoom;
+                    self.draw_item(
+                        c,
+                        db,
+                        fruit,
+                        Rect {
+                            x: x + fx * zoom - fruit_size * 0.5,
+                            y: y + fy * zoom - fruit_size * 0.5,
+                            w: fruit_size,
+                            h: fruit_size,
+                        },
+                    );
+                }
+            }
+        }
+    }
     fn draw_item(&self, c: &mut Canvas, db: &ItemDatabase, id: u16, r: Rect) {
         if let Some(item) = db.records.get(id as usize) {
             let frame = crate::tile_visuals::icon_frame(item);
@@ -498,6 +618,26 @@ impl WorldRenderer {
         root: &Path,
         cache: &Path,
     ) -> Result<(), String> {
+        if world
+            .tiles
+            .iter()
+            .any(|tile| matches!(tile.extra, Some(crate::world::TileExtra::Tree(_))))
+        {
+            let name = "game/tiles_page1.rttex";
+            if !self.textures.contains_key(name) {
+                let overlay = if cache.exists() {
+                    Some(crate::media::safe_cache_path(cache, name)?)
+                } else {
+                    None
+                };
+                let file = match overlay.filter(|p| p.is_file()) {
+                    Some(p) => p,
+                    None => crate::media::safe_cache_path(root, name)?,
+                };
+                self.textures
+                    .insert(name.into(), assets::load_texture(file)?);
+            }
+        }
         // Original base character layers. Exact native atlas/limb choreography is still partial.
         for (name, minimum) in crate::avatar_render::BASE_ASSETS {
             if self.textures.contains_key(name) {
@@ -522,10 +662,20 @@ impl WorldRenderer {
             self.load_item(250, db, root, cache)?;
         }
         for tile in &world.tiles {
+            if matches!(tile.extra, Some(crate::world::TileExtra::Tree(_)))
+                && matches!(tile.foreground, 0xc80 | 0xc82)
+            {
+                return Err(
+                    "special tree duration field is not recovered for this rendering slice".into(),
+                );
+            }
             for id in [tile.background, tile.foreground] {
                 if id != 0 {
                     self.load_item(id, db, root, cache)?;
                 }
+            }
+            if matches!(tile.extra, Some(crate::world::TileExtra::Tree(_))) && tile.foreground > 0 {
+                self.load_item(tile.foreground - 1, db, root, cache)?;
             }
         }
         for object in &world.objects {
@@ -649,6 +799,12 @@ impl WorldRenderer {
                         continue;
                     }
                     let item = &db.records[id as usize];
+                    if !background {
+                        if let Some(crate::world::TileExtra::Tree(tree)) = &tile.extra {
+                            self.draw_tree(c, db, item, tile, tree, x, y, scale);
+                            continue;
+                        }
+                    }
                     let frame = crate::tile_visuals::world_frame(world, db, i, background);
                     let path = format!("game/{}", String::from_utf8_lossy(&item.texture));
                     if let Some(texture) = self.textures.get(&path) {

@@ -43,6 +43,12 @@ existing parity reports also remain active.
 
 ## Recommended implementation order
 
+The first seeds/growth slice is implemented. See
+[seed growth recovery](seed-growth-research/README.md) for Windows provenance,
+typed tree state, growth rendering and authoritative planting/tree updates.
+Splicing, support/permissions, tree damage, full harvesting and original-runtime
+comparison remain open. Continue the other tile/item categories as separate slices.
+
 1. **Connection and application handshake.** Recover endpoint selection, ENet
    host/peer configuration, event handling, application greeting, login payload,
    acceptance, rejection, timeout and reconnect. First implement packet readers

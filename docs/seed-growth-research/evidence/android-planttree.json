@@ -1,0 +1,12 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"name\":\"PlantTree\",\"address\":\"0093ccdc\",\"decompiled\":\"\\r\\n/* Tile::PlantTree(ItemInfo*, World*, unsigned char, bool) */\\r\\n\\r\\nvoid __thiscall\\r\\nTile::PlantTree(Tile *this,ItemInfo *param_1,World *param_2,uchar param_3,bool param_4)\\r\\n\\r\\n{\\r\\n  ushort uVar1;\\r\\n  \\r\\n  if (param_4) {\\r\\n    uVar1 = *(ushort *)(this + 8);\\r\\n    *(ushort *)(this + 8) = uVar1 | 8;\\r\\n    *(ushort *)(this + 0x4a) = *(short *)(this + 4) + (uVar1 | 8) + g_soffset;\\r\\n  }\\r\\n                    /* try { // try from 0093cd28 to 00a3cd97 has its CatchHandler @ 0093cecc */\\r\\n  Set(this,(ushort)*(undefined4 *)param_1,0,param_2,false);\\r\\n  TileExtra::SetFruitCountToSpawn(*(TileExtra **)(this + 0x28),param_3);\\r\\n  return;\\r\\n}\\r\\n\\r\\n\"}"
+    }
+  ],
+  "structuredContent": {
+    "result": "{\"name\":\"PlantTree\",\"address\":\"0093ccdc\",\"decompiled\":\"\\r\\n/* Tile::PlantTree(ItemInfo*, World*, unsigned char, bool) */\\r\\n\\r\\nvoid __thiscall\\r\\nTile::PlantTree(Tile *this,ItemInfo *param_1,World *param_2,uchar param_3,bool param_4)\\r\\n\\r\\n{\\r\\n  ushort uVar1;\\r\\n  \\r\\n  if (param_4) {\\r\\n    uVar1 = *(ushort *)(this + 8);\\r\\n    *(ushort *)(this + 8) = uVar1 | 8;\\r\\n    *(ushort *)(this + 0x4a) = *(short *)(this + 4) + (uVar1 | 8) + g_soffset;\\r\\n  }\\r\\n                    /* try { // try from 0093cd28 to 00a3cd97 has its CatchHandler @ 0093cecc */\\r\\n  Set(this,(ushort)*(undefined4 *)param_1,0,param_2,false);\\r\\n  TileExtra::SetFruitCountToSpawn(*(TileExtra **)(this + 0x28),param_3);\\r\\n  return;\\r\\n}\\r\\n\\r\\n\"}"
+  },
+  "isError": false
+}

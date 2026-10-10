@@ -48,6 +48,8 @@ impl TileDamage {
 }
 #[derive(Debug, Clone)]
 pub enum TileExtra {
+    /// Windows extra type4: elapsed whole seconds followed by fruit count.
+    Tree(TreeGrowth),
     Door {
         label: Vec<u8>,
         flags: u8,
@@ -57,6 +59,51 @@ pub enum TileExtra {
         kind: u8,
         bytes: Vec<u8>,
     },
+}
+#[derive(Debug, Clone)]
+pub struct TreeGrowth {
+    pub elapsed: u32,
+    pub fruit_count: u8,
+    last_tick: std::time::Duration,
+}
+impl TreeGrowth {
+    /// Windows140292610; ordinary seed duration is ItemInfo+0xd0.
+    pub fn fraction(&self, grow_time: u32) -> f32 {
+        let denominator = if grow_time == 0 {
+            0.0001
+        } else {
+            grow_time as f32
+        };
+        (self.elapsed as f32 / denominator).min(1.)
+    }
+    pub fn new(elapsed: u32, fruit_count: u8, now: std::time::Duration) -> Self {
+        Self {
+            elapsed,
+            fruit_count,
+            last_tick: now,
+        }
+    }
+    pub fn rebase(&mut self, now: std::time::Duration) {
+        self.last_tick = now;
+    }
+    /// Windows14029723c finalizes time before replacing age, retaining remainder.
+    pub fn set_elapsed(&mut self, elapsed: u32, now: std::time::Duration) {
+        self.advance(now);
+        self.elapsed = elapsed;
+    }
+    /// Windows1402979ec: keep the subsecond remainder and add whole seconds.
+    pub fn advance(&mut self, now: std::time::Duration) -> bool {
+        let Some(delta) = now.checked_sub(self.last_tick) else {
+            return false;
+        };
+        let seconds = delta.as_secs();
+        if seconds == 0 {
+            return false;
+        }
+        self.elapsed = self.elapsed.wrapping_add(seconds as u32);
+        self.last_tick += std::time::Duration::from_secs(seconds);
+        true
+    }
 }
 #[derive(Debug, Clone)]
 pub struct WorldObject {
@@ -122,6 +169,12 @@ impl World {
                         label: r.string()?,
                         flags: r.u8()?,
                     })
+                } else if kind == 4 {
+                    Some(TileExtra::Tree(TreeGrowth::new(
+                        r.u32()?,
+                        r.u8()?,
+                        std::time::Duration::ZERO,
+                    )))
                 } else {
                     let start = r.pos;
                     // Only branches whose network=true body is independent of item metadata.
@@ -130,7 +183,7 @@ impl World {
                             r.string()?;
                             r.take(4)?;
                         }
-                        4 | 10 | 18 | 26 | 30 => {
+                        10 | 18 | 26 | 30 => {
                             r.take(5)?;
                         }
                         11 => {
@@ -265,6 +318,44 @@ impl<'a> Reader<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn tree_clock_retains_fractional_seconds_and_loaded_age() {
+        use std::time::Duration;
+        let mut tree = TreeGrowth::new(40, 7, Duration::from_millis(5000));
+        assert!(!tree.advance(Duration::from_millis(5999)));
+        assert!(tree.advance(Duration::from_millis(6250)));
+        assert_eq!(tree.elapsed, 41);
+        assert!(!tree.advance(Duration::from_millis(6999)));
+        assert!(tree.advance(Duration::from_millis(7000)));
+        assert_eq!(tree.elapsed, 42);
+        assert_eq!(tree.fruit_count, 7);
+        assert_eq!(tree.fraction(84), 0.5);
+        assert_eq!(tree.fraction(40), 1.);
+        assert_eq!(TreeGrowth::new(0, 0, Duration::ZERO).fraction(0), 0.);
+        tree.rebase(Duration::from_secs(100));
+        assert!(!tree.advance(Duration::from_secs(99)));
+        assert!(tree.advance(Duration::from_secs(101)));
+        assert_eq!(tree.elapsed, 43);
+    }
+    #[test]
+    fn tree_extra_reads_age_and_fruit_without_losing_tile_alignment() {
+        let mut b = fixture();
+        let offset = 24 + 2000 * 8;
+        b[offset..offset + 2].copy_from_slice(&3u16.to_le_bytes());
+        b[offset + 6..offset + 8].copy_from_slice(&1u16.to_le_bytes());
+        let body = [4, 0x78, 0x56, 0x34, 0x12, 9];
+        b.splice(offset + 8..offset + 8, body);
+        let w = World::parse(&b, &items()).unwrap();
+        let Some(TileExtra::Tree(tree)) = &w.tiles[2000].extra else {
+            panic!("missing tree");
+        };
+        assert_eq!(tree.elapsed, 0x12345678);
+        assert_eq!(tree.fruit_count, 9);
+        assert_eq!(w.tiles[2450].foreground, 6);
+        for end in 1..6 {
+            assert!(World::parse(&b[..offset + 8 + end], &items()).is_err());
+        }
+    }
     fn items() -> ItemDatabase {
         let mut bytes = 1u16.to_le_bytes().to_vec();
         bytes.extend_from_slice(&34u32.to_le_bytes());

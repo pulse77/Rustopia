@@ -81,6 +81,83 @@ fn receive(session: &mut Session, bytes: &[u8]) {
 }
 
 #[test]
+fn seed_placement_is_authoritative_and_occupied_foreground_is_ignored() {
+    let mut s = session();
+    Arc::make_mut(s.items.as_mut().unwrap()).records[3].action = 19;
+    s.receive(
+        &inventory_packet(&[(18, 99, 0), (3, 5, 0)]),
+        Duration::from_secs(5),
+    )
+    .unwrap();
+    s.inventory.select(3);
+    s.world.as_mut().unwrap().tiles[26].foreground = 0;
+    assert!(s.edit_tile([2, 3]).unwrap());
+    assert_eq!(s.inventory.quantity(3), 5);
+    assert!(s.world.as_ref().unwrap().tiles[26].extra.is_none());
+    s.receive(&tile_packet(1, 3, [2, 3]), Duration::from_secs(5))
+        .unwrap();
+    assert_eq!(s.inventory.quantity(3), 4);
+    let tile = &s.world.as_ref().unwrap().tiles[26];
+    assert_eq!(tile.foreground, 3);
+    assert_eq!(tile.flags & 0x10, 0x10);
+    assert!(matches!(tile.extra, Some(crate::world::TileExtra::Tree(_))));
+    s.tick(Duration::from_millis(6999)).unwrap();
+    let Some(crate::world::TileExtra::Tree(tree)) = &s.world.as_ref().unwrap().tiles[26].extra
+    else {
+        panic!("missing tree");
+    };
+    assert_eq!(tree.elapsed, 1);
+    assert_eq!(tree.fruit_count, 0);
+    s.receive(&tile_packet(1, 3, [2, 3]), Duration::from_secs(7))
+        .unwrap();
+    assert_eq!(s.inventory.quantity(3), 4); // native ignores an occupied foreground
+    s.receive(&tile_packet(1, 18, [2, 3]), Duration::from_secs(7))
+        .unwrap();
+    let tile = &s.world.as_ref().unwrap().tiles[26];
+    assert_eq!(tile.foreground, 0);
+    assert!(tile.extra.is_none());
+}
+
+#[test]
+fn seed_tree_update_replaces_age_flags_and_fruit_then_removes_after_harvest() {
+    let mut s = session();
+    Arc::make_mut(s.items.as_mut().unwrap()).records[3].action = 19;
+    s.world.as_mut().unwrap().tiles[26].foreground = 0;
+    s.receive(&tile_packet(2, 3, [2, 3]), Duration::from_secs(5))
+        .unwrap();
+    let mut update = packet(12, 2);
+    integer(&mut update, 44, 2);
+    integer(&mut update, 48, 3);
+    integer(&mut update, 8, 40);
+    integer(&mut update, 20, 3);
+    update[6] = 1; // header byte2 => tileflag8
+    update[7] = 1; // header byte3 => tileflag0x10
+    s.receive(&update, Duration::from_millis(6250)).unwrap();
+    let tile = &s.world.as_ref().unwrap().tiles[26];
+    let Some(crate::world::TileExtra::Tree(tree)) = &tile.extra else {
+        panic!("missing tree");
+    };
+    assert_eq!(
+        (tree.elapsed, tree.fruit_count, tile.flags & 0x18),
+        (40, 3, 0x18)
+    );
+    s.tick(Duration::from_secs(7)).unwrap();
+    let Some(crate::world::TileExtra::Tree(tree)) = &s.world.as_ref().unwrap().tiles[26].extra
+    else {
+        panic!("missing tree");
+    };
+    assert_eq!(tree.elapsed, 41); // replacement preserved the quarter-second remainder
+    integer(&mut update, 44, -1);
+    assert!(s.receive(&update, Duration::from_secs(7)).is_err());
+    assert_eq!(s.world.as_ref().unwrap().tiles[26].foreground, 3);
+    integer(&mut update, 44, 2);
+    integer(&mut update, 8, -1);
+    s.receive(&update, Duration::from_secs(7)).unwrap();
+    assert_eq!(s.world.as_ref().unwrap().tiles[26].foreground, 0);
+    assert!(s.world.as_ref().unwrap().tiles[26].extra.is_none());
+}
+
+#[test]
 fn damage_accumulates_without_removal_and_expires_after_last_hit() {
     let mut s = session();
     s.world.as_mut().unwrap().tiles[26].foreground = 2;

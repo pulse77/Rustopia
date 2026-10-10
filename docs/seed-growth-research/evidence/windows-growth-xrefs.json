@@ -1,0 +1,52 @@
+{
+  "references": [
+    {
+      "from_address": "14051e164",
+      "type": "DATA"
+    },
+    {
+      "from_address": "1402940a7",
+      "type": "UNCONDITIONAL_CALL",
+      "from_function": "FUN_14029404c"
+    },
+    {
+      "from_address": "14029724d",
+      "type": "UNCONDITIONAL_CALL",
+      "from_function": "FUN_14029723c"
+    },
+    {
+      "from_address": "1402970d2",
+      "type": "UNCONDITIONAL_CALL",
+      "from_function": "FUN_1402970b0"
+    },
+    {
+      "from_address": "1402976fb",
+      "type": "UNCONDITIONAL_CALL",
+      "from_function": "FUN_1402976cc"
+    },
+    {
+      "from_address": "140297761",
+      "type": "UNCONDITIONAL_CALL",
+      "from_function": "FUN_140297738"
+    },
+    {
+      "from_address": "1402977b1",
+      "type": "UNCONDITIONAL_CALL",
+      "from_function": "FUN_140297788"
+    },
+    {
+      "from_address": "14029716d",
+      "type": "UNCONDITIONAL_CALL",
+      "from_function": "FUN_140297154"
+    },
+    {
+      "from_address": "14029717f",
+      "type": "UNCONDITIONAL_CALL",
+      "from_function": "FUN_140297154"
+    }
+  ],
+  "count": 9,
+  "offset": 0,
+  "limit": 100,
+  "total": 9
+}

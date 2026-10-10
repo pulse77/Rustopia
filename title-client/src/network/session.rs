@@ -131,6 +131,9 @@ impl Session {
             let mut expired = false;
             for tile in &mut world.tiles {
                 expired |= tile.damage.expire(now);
+                if let Some(crate::world::TileExtra::Tree(tree)) = &mut tile.extra {
+                    expired |= tree.advance(now);
+                }
             }
             if expired {
                 self.scene_revision = self.scene_revision.wrapping_add(1);
@@ -253,7 +256,12 @@ impl Session {
                     .items
                     .as_ref()
                     .ok_or("world data requires item metadata")?;
-                let world = crate::world::World::parse(update.extension, items)?;
+                let mut world = crate::world::World::parse(update.extension, items)?;
+                for tile in &mut world.tiles {
+                    if let Some(crate::world::TileExtra::Tree(tree)) = &mut tile.extra {
+                        tree.rebase(now);
+                    }
+                }
                 self.scene_revision = self.scene_revision.wrapping_add(1);
                 self.world = Some(world);
                 self.state = State::WorldLoaded;
@@ -262,13 +270,18 @@ impl Session {
             }
             Message::Update(update)
                 if self.state == State::WorldLoaded
-                    && matches!(update.subtype, 3 | 8 | 9 | 13 | 14) =>
+                    && matches!(update.subtype, 3 | 8 | 9 | 12 | 13 | 14) =>
             {
                 let items = self
                     .items
                     .as_ref()
                     .ok_or("interaction requires item metadata")?;
                 match update.subtype {
+                    12 => crate::interaction::tree_change(
+                        self.world.as_mut().ok_or("tree update requires world")?,
+                        update.payload,
+                        now,
+                    )?,
                     8 => crate::interaction::tile_damage(
                         self.world.as_mut().ok_or("tile damage requires world")?,
                         items,
@@ -285,7 +298,8 @@ impl Session {
                     13 => self.inventory.apply_delta(update.payload, items)?,
                     3 => {
                         let world = self.world.as_mut().ok_or("tile change requires world")?;
-                        let placed = crate::interaction::tile_change(world, items, update.payload)?;
+                        let placed =
+                            crate::interaction::tile_change_at(world, items, update.payload, now)?;
                         if self.avatars.local_id == Some(update.net_id)
                             && f32::from_bits(
                                 crate::interaction::integer(update.payload, 40)? as u32
@@ -572,7 +586,7 @@ impl Session {
             .as_ref()
             .and_then(|db| db.records.get(id as usize))
             .ok_or("selected item missing metadata")?;
-        if id != 18 && !crate::interaction::ordinary(item.action) {
+        if id != 18 && item.action != 19 && !crate::interaction::ordinary(item.action) {
             return Err(
                 "This item needs a special interaction that is not implemented yet.".into(),
             );

@@ -1,0 +1,12 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"error\":\"Decompilation did not complete. Reason: Exception while decompiling 00a61d10: process: timeout\\n\"}"
+    }
+  ],
+  "structuredContent": {
+    "result": "{\"error\":\"Decompilation did not complete. Reason: Exception while decompiling 00a61d10: process: timeout\\n\"}"
+  },
+  "isError": false
+}
