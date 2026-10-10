@@ -220,20 +220,23 @@ impl Player {
             if acceleration == 0. {
                 self.velocity[0] = approach(self.velocity[0], 1200. * dt);
             }
-            let prediction = [
-                (self.velocity[0] * dt).clamp(-32., 32.),
-                (self.velocity[1] * dt).clamp(-32., 1.),
-            ];
-            // Ordinary contact callbacks cancel velocity before actual movement, separate from sweep.
-            for axis in 0..2 {
-                let steps = (prediction[axis] + self.remainder[axis] + 0.5).floor();
-                let mut offset = [0.; 2];
-                offset[axis] = steps;
-                if steps != 0.
-                    && blocked(world, items, self.position, self.size, offset, axis, false)?
-                {
-                    self.velocity[axis] = 0.;
-                }
+            // Horizontal ordinary contact can cancel vx. Native vertical preflight
+            // changes vy only for special tiles; a solid ceiling instead blocks
+            // upward position steps in the sweep while preserving negative vy.
+            let predicted_x = (self.velocity[0] * dt).clamp(-32., 32.);
+            let x_steps = (predicted_x + self.remainder[0] + 0.5).floor();
+            if x_steps != 0.
+                && blocked(
+                    world,
+                    items,
+                    self.position,
+                    self.size,
+                    [x_steps, 0.],
+                    0,
+                    false,
+                )?
+            {
+                self.velocity[0] = 0.;
             }
             if input.jump_pressed && input.jump && (self.grounded || ledge) {
                 self.velocity[1] = -450.;
@@ -441,6 +444,73 @@ pub(crate) mod tests {
         assert_eq!(held.position[1], 98.);
         assert_eq!(tapped.position[1], 98.);
         assert!(held.grounded && tapped.grounded);
+    }
+    #[test]
+    fn ceiling_blocks_upward_motion_without_erasing_momentum() {
+        let (mut world, items, mut player) = scene();
+        // One solid block above the initial spawn, with an open right edge.
+        world.tiles[2 * 8 + 1].foreground = 1;
+        player
+            .step(
+                Input {
+                    jump: true,
+                    jump_pressed: true,
+                    ..Default::default()
+                },
+                &world,
+                &items,
+                0.017,
+                Duration::ZERO,
+            )
+            .unwrap();
+        assert_eq!(player.position[1], 96.);
+        assert_eq!(player.velocity[1], -450.);
+
+        // The roof holds position while ordinary gravity reduces upward speed.
+        for tick in 1..3 {
+            player
+                .step(
+                    Input {
+                        jump: true,
+                        ..Default::default()
+                    },
+                    &world,
+                    &items,
+                    0.017,
+                    Duration::from_millis(tick * 17),
+                )
+                .unwrap();
+            assert_eq!(player.position[1], 96.);
+            assert!(player.velocity[1] < 0.);
+        }
+
+        // CheckMove processes X before Y, so stepping beyond the roof edge
+        // should expose the still-negative velocity and resume ascent.
+        let mut rose_past_edge = false;
+        for tick in 3..30 {
+            player
+                .step(
+                    Input {
+                        right: true,
+                        jump: true,
+                        ..Default::default()
+                    },
+                    &world,
+                    &items,
+                    0.017,
+                    Duration::from_millis(tick * 17),
+                )
+                .unwrap();
+            if player.position[0] >= 64. && player.position[1] < 96. {
+                assert!(player.velocity[1] < 0.);
+                rose_past_edge = true;
+                break;
+            }
+        }
+        assert!(
+            rose_past_edge,
+            "expected remaining upward motion past the ceiling edge"
+        );
     }
     #[test]
     fn spawn_correction_remote_and_packet_contract() {
