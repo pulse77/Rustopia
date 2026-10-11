@@ -152,3 +152,7 @@ variants and correlated responses against `title-client/src/network/`. Treat
 captured Windows 2.994 requests as observed native behavior, and supplied-server
 replies as fixture behavior. Recover missing interpretations from the Windows
 binary and arrange matched native/Rust runtime checks before claiming parity.
+
+The first user play recording has now been analyzed. See the
+[messaging parity gaps and implementation queue](server-traffic-analysis/README.md),
+with sanitized packet references and current Rust coverage.

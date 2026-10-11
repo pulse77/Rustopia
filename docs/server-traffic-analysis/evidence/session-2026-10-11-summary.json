@@ -1,0 +1,2746 @@
+{
+  "source_path": ".\\GrowtopiaServer\\server\\logs\\session-2026-10-11T18-04-48.527Z-pid22228\\traffic.jsonl",
+  "sha256": "a0906abf47b908d20c78d696d4884078b0dad5bc9ade7571444b8f2f19cd5a1c",
+  "bytes": 932615,
+  "records": 1931,
+  "first_utc": "2026-10-11T18:04:48.528Z",
+  "last_utc": "2026-10-11T18:12:56.750Z",
+  "clean_end": true,
+  "events": {
+    "session_start": 1,
+    "diagnostic": 1168,
+    "http_rx_chunk": 1,
+    "http_request": 1,
+    "http_tx": 1,
+    "connect": 1,
+    "packet": 469,
+    "request_done": 288,
+    "session_end": 1
+  },
+  "directions": {
+    "tx_queued": 181,
+    "rx": 288
+  },
+  "connections": [
+    {
+      "id": 1,
+      "seq": 20,
+      "utc": "2026-10-11T18:09:34.502Z"
+    }
+  ],
+  "http_requests": [
+    {
+      "seq": 17,
+      "size": 186,
+      "complete": true
+    }
+  ],
+  "tx_callbacks": {
+    "OnSuperMainStartAcceptLogonHrdxs47254722215a": 1,
+    "OnRequestWorldSelectMenu": 1,
+    "OnSpawn": 1,
+    "OnSetFreezeState": 2,
+    "OnKilled": 1,
+    "OnSetPos": 1
+  },
+  "rx_groups": {
+    "type2 login": {
+      "count": 1,
+      "first_seq": 24,
+      "last_seq": 24,
+      "sizes": {
+        "315": 1
+      },
+      "flags": {},
+      "field_keys": [
+        "GDPR",
+        "cbits",
+        "country",
+        "deviceVersion",
+        "f",
+        "fhash",
+        "fz",
+        "game_version",
+        "hash",
+        "hash2",
+        "lmode",
+        "mac",
+        "meta",
+        "platformID",
+        "player_age",
+        "protocol",
+        "requestedName",
+        "rid",
+        "wk",
+        "zf"
+      ],
+      "data_values": {},
+      "replies": {
+        "OnSuperMainStartAcceptLogonHrdxs47254722215a": 1
+      },
+      "diagnostics": {},
+      "examples": [
+        {
+          "seq": 24,
+          "utc": "2026-10-11T18:09:34.531Z",
+          "connection_id": 1,
+          "size": 315,
+          "login": {
+            "protocol": "63",
+            "game_version": "2.994"
+          }
+        }
+      ],
+      "command_verbs": {},
+      "field_values": {}
+    },
+    "type2 enter_game": {
+      "count": 1,
+      "first_seq": 52,
+      "last_seq": 52,
+      "sizes": {
+        "23": 1
+      },
+      "flags": {},
+      "field_keys": [
+        "action"
+      ],
+      "data_values": {},
+      "replies": {
+        "OnRequestWorldSelectMenu": 1
+      },
+      "diagnostics": {},
+      "examples": [
+        {
+          "seq": 52,
+          "utc": "2026-10-11T18:09:34.700Z",
+          "connection_id": 1,
+          "size": 23,
+          "fields": {
+            "action": "enter_game"
+          }
+        }
+      ],
+      "command_verbs": {},
+      "field_values": {
+        "action": {
+          "enter_game": 1
+        }
+      }
+    },
+    "type4 subtype24": {
+      "count": 1,
+      "first_seq": 60,
+      "last_seq": 60,
+      "sizes": {
+        "61": 1
+      },
+      "flags": {
+        "0": 1
+      },
+      "field_keys": [],
+      "data_values": {
+        "0": 1
+      },
+      "replies": {},
+      "diagnostics": {
+        "UNEXPECTED binary subtype=24 state=WORLD_MENU_SENT": 1
+      },
+      "examples": [
+        {
+          "seq": 60,
+          "utc": "2026-10-11T18:09:34.702Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 24,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": -1,
+            "secondary_id": 0,
+            "flags": 0,
+            "data_u32": 0,
+            "position": [
+              0,
+              0
+            ],
+            "velocity": [
+              0,
+              0
+            ],
+            "tile": [
+              0,
+              0
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "0400000018000000ffffffff000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "command_verbs": {},
+      "field_values": {}
+    },
+    "type3 join_request": {
+      "count": 1,
+      "first_seq": 66,
+      "last_seq": 66,
+      "sizes": {
+        "35": 1
+      },
+      "flags": {},
+      "field_keys": [
+        "action",
+        "name"
+      ],
+      "data_values": {},
+      "replies": {
+        "type4 4": 1,
+        "type4 9": 1,
+        "OnSpawn": 1
+      },
+      "diagnostics": {},
+      "examples": [
+        {
+          "seq": 66,
+          "utc": "2026-10-11T18:10:09.030Z",
+          "connection_id": 1,
+          "size": 35,
+          "fields": {
+            "action": "join_request"
+          }
+        }
+      ],
+      "command_verbs": {},
+      "field_values": {
+        "action": {
+          "join_request": 1
+        }
+      }
+    },
+    "type4 subtype0": {
+      "count": 185,
+      "first_seq": 80,
+      "last_seq": 1912,
+      "sizes": {
+        "61": 185
+      },
+      "flags": {
+        "4": 1,
+        "32": 77,
+        "2592": 11,
+        "0": 10,
+        "16416": 2,
+        "128": 5,
+        "2560": 1,
+        "18976": 1,
+        "48": 29,
+        "144": 5,
+        "16": 16,
+        "3104": 13,
+        "2340": 1,
+        "10244": 1,
+        "3120": 12
+      },
+      "field_keys": [],
+      "data_values": {
+        "0": 160,
+        "242": 5,
+        "2796": 10,
+        "2810": 4,
+        "1404": 6
+      },
+      "replies": {},
+      "diagnostics": {},
+      "examples": [
+        {
+          "seq": 80,
+          "utc": "2026-10-11T18:10:09.153Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 0,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 0,
+            "secondary_id": 0,
+            "flags": 4,
+            "data_u32": 0,
+            "position": [
+              1600,
+              768
+            ],
+            "velocity": [
+              0,
+              17
+            ],
+            "tile": [
+              -1,
+              -1
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "040000000000000000000000000000000400000000000000000000000000c84400004044000000000000884100000000ffffffffffffffff00000000"
+        },
+        {
+          "seq": 86,
+          "utc": "2026-10-11T18:10:09.272Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 0,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 0,
+            "secondary_id": 0,
+            "flags": 32,
+            "data_u32": 0,
+            "position": [
+              1600,
+              770
+            ],
+            "velocity": [
+              0,
+              0
+            ],
+            "tile": [
+              -1,
+              -1
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "040000000000000000000000000000002000000000000000000000000000c84400804044000000000000000000000000ffffffffffffffff00000000"
+        },
+        {
+          "seq": 91,
+          "utc": "2026-10-11T18:10:09.476Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 0,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 0,
+            "secondary_id": 0,
+            "flags": 32,
+            "data_u32": 0,
+            "position": [
+              1600,
+              770
+            ],
+            "velocity": [
+              0,
+              0
+            ],
+            "tile": [
+              -1,
+              -1
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "040000000000000000000000000000002000000000000000000000000000c84400804044000000000000000000000000ffffffffffffffff00000000"
+        },
+        {
+          "seq": 96,
+          "utc": "2026-10-11T18:10:10.496Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 0,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 0,
+            "secondary_id": 0,
+            "flags": 32,
+            "data_u32": 0,
+            "position": [
+              1619,
+              770
+            ],
+            "velocity": [
+              204.000244,
+              0
+            ],
+            "tile": [
+              -1,
+              -1
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "040000000000000000000000000000002000000000000000000000000060ca440080404410004c430000000000000000ffffffffffffffff00000000"
+        },
+        {
+          "seq": 101,
+          "utc": "2026-10-11T18:10:10.700Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 0,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 0,
+            "secondary_id": 0,
+            "flags": 32,
+            "data_u32": 0,
+            "position": [
+              1654,
+              770
+            ],
+            "velocity": [
+              163.200195,
+              0
+            ],
+            "tile": [
+              -1,
+              -1
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "0400000000000000000000000000000020000000000000000000000000c0ce4400804044403323430000000000000000ffffffffffffffff00000000"
+        },
+        {
+          "seq": 106,
+          "utc": "2026-10-11T18:10:10.904Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 0,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 0,
+            "secondary_id": 0,
+            "flags": 32,
+            "data_u32": 0,
+            "position": [
+              1701,
+              770
+            ],
+            "velocity": [
+              229.599976,
+              0
+            ],
+            "tile": [
+              -1,
+              -1
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "0400000000000000000000000000000020000000000000000000000000a0d44400804044989965430000000000000000ffffffffffffffff00000000"
+        },
+        {
+          "seq": 111,
+          "utc": "2026-10-11T18:10:11.108Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 0,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 0,
+            "secondary_id": 0,
+            "flags": 32,
+            "data_u32": 0,
+            "position": [
+              1723,
+              770
+            ],
+            "velocity": [
+              66.3997803,
+              0
+            ],
+            "tile": [
+              -1,
+              -1
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "040000000000000000000000000000002000000000000000000000000060d74400804044b0cc84420000000000000000ffffffffffffffff00000000"
+        },
+        {
+          "seq": 116,
+          "utc": "2026-10-11T18:10:11.312Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 0,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 0,
+            "secondary_id": 0,
+            "flags": 32,
+            "data_u32": 0,
+            "position": [
+              1749,
+              770
+            ],
+            "velocity": [
+              66.3997803,
+              0
+            ],
+            "tile": [
+              -1,
+              -1
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "0400000000000000000000000000000020000000000000000000000000a0da4400804044b0cc84420000000000000000ffffffffffffffff00000000"
+        }
+      ],
+      "command_verbs": {},
+      "field_values": {}
+    },
+    "type4 subtype3": {
+      "count": 44,
+      "first_seq": 131,
+      "last_seq": 1826,
+      "sizes": {
+        "61": 44
+      },
+      "flags": {
+        "0": 32,
+        "16": 12
+      },
+      "field_keys": [],
+      "data_values": {
+        "18": 13,
+        "242": 5,
+        "2796": 10,
+        "2810": 4,
+        "32": 6,
+        "1404": 6
+      },
+      "replies": {
+        "type4 8": 13,
+        "type4 3": 18,
+        "type4 14": 4,
+        "type4 9": 14
+      },
+      "diagnostics": {
+        "GAMEPLAY <peer> DAMAGE item=2 tile=55,25 damage=6/18 dirt=0 reach-check=off": 1,
+        "GAMEPLAY <peer> DAMAGE item=2 tile=55,25 damage=12/18 dirt=0 reach-check=off": 1,
+        "GAMEPLAY <peer> BREAK item=2 tile=55,25 drop=1 dirt=0 reach-check=off": 1,
+        "GAMEPLAY <peer> DAMAGE item=14 tile=55,25 damage=6/18 dirt=0 reach-check=off": 1,
+        "GAMEPLAY <peer> DAMAGE item=14 tile=55,25 damage=12/18 dirt=0 reach-check=off": 1,
+        "GAMEPLAY <peer> BREAK item=14 tile=55,25 drop=2 dirt=0 reach-check=off": 1,
+        "GAMEPLAY <peer> DAMAGE item=2 tile=56,25 damage=6/18 dirt=1 reach-check=off": 1,
+        "GAMEPLAY <peer> DAMAGE item=2 tile=56,25 damage=12/18 dirt=1 reach-check=off": 1,
+        "GAMEPLAY <peer> BREAK item=2 tile=56,25 drop=3 dirt=1 reach-check=off": 1,
+        "GAMEPLAY <peer> DAMAGE item=2 tile=56,26 damage=6/18 dirt=1 reach-check=off": 1,
+        "GAMEPLAY <peer> DAMAGE item=14 tile=56,25 damage=6/18 dirt=1 reach-check=off": 1,
+        "GAMEPLAY <peer> DAMAGE item=14 tile=56,25 damage=12/18 dirt=1 reach-check=off": 1,
+        "GAMEPLAY <peer> BREAK item=14 tile=56,25 drop=4 dirt=2 reach-check=off": 1,
+        "GAMEPLAY <peer> REJECT place: item requires special gameplay dirt=2 reach-check=off": 17,
+        "GAMEPLAY <peer> PLACE item=2796 tile=53,23 dirt=2 reach-check=off": 1,
+        "GAMEPLAY <peer> PLACE item=2796 tile=54,23 dirt=2 reach-check=off": 1,
+        "GAMEPLAY <peer> PLACE item=2796 tile=54,22 dirt=2 reach-check=off": 1,
+        "GAMEPLAY <peer> PLACE item=2796 tile=53,22 dirt=2 reach-check=off": 1,
+        "GAMEPLAY <peer> PLACE item=2796 tile=51,22 dirt=2 reach-check=off": 1,
+        "GAMEPLAY <peer> PLACE item=2796 tile=51,23 dirt=2 reach-check=off": 1,
+        "GAMEPLAY <peer> PLACE item=2796 tile=52,23 dirt=2 reach-check=off": 1,
+        "GAMEPLAY <peer> PLACE item=2796 tile=54,24 dirt=2 reach-check=off": 1,
+        "GAMEPLAY <peer> PLACE item=2796 tile=55,24 dirt=2 reach-check=off": 1,
+        "GAMEPLAY <peer> PLACE item=2796 tile=56,24 dirt=2 reach-check=off": 1,
+        "GAMEPLAY <peer> PLACE item=2810 tile=59,23 dirt=2 reach-check=off": 1,
+        "GAMEPLAY <peer> PLACE item=2810 tile=59,24 dirt=2 reach-check=off": 1,
+        "GAMEPLAY <peer> PLACE item=2810 tile=60,24 dirt=2 reach-check=off": 1,
+        "GAMEPLAY <peer> PLACE item=2810 tile=60,23 dirt=2 reach-check=off": 1
+      },
+      "examples": [
+        {
+          "seq": 131,
+          "utc": "2026-10-11T18:10:12.030Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 3,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 0,
+            "secondary_id": 0,
+            "flags": 0,
+            "data_u32": 18,
+            "position": [
+              1750,
+              770
+            ],
+            "velocity": [
+              0,
+              0
+            ],
+            "tile": [
+              55,
+              25
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "0400000003000000000000000000000000000000000000001200000000c0da4400804044000000000000000000000000370000001900000000000000"
+        },
+        {
+          "seq": 153,
+          "utc": "2026-10-11T18:10:12.553Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 3,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 0,
+            "secondary_id": 0,
+            "flags": 0,
+            "data_u32": 18,
+            "position": [
+              1750,
+              770
+            ],
+            "velocity": [
+              0,
+              0
+            ],
+            "tile": [
+              55,
+              25
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "0400000003000000000000000000000000000000000000001200000000c0da4400804044000000000000000000000000370000001900000000000000"
+        },
+        {
+          "seq": 175,
+          "utc": "2026-10-11T18:10:13.012Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 3,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 0,
+            "secondary_id": 0,
+            "flags": 0,
+            "data_u32": 18,
+            "position": [
+              1750,
+              770
+            ],
+            "velocity": [
+              0,
+              0
+            ],
+            "tile": [
+              55,
+              25
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "0400000003000000000000000000000000000000000000001200000000c0da4400804044000000000000000000000000370000001900000000000000"
+        },
+        {
+          "seq": 199,
+          "utc": "2026-10-11T18:10:13.659Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 3,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 0,
+            "secondary_id": 0,
+            "flags": 0,
+            "data_u32": 18,
+            "position": [
+              1750,
+              770
+            ],
+            "velocity": [
+              0,
+              0
+            ],
+            "tile": [
+              55,
+              25
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "0400000003000000000000000000000000000000000000001200000000c0da4400804044000000000000000000000000370000001900000000000000"
+        },
+        {
+          "seq": 227,
+          "utc": "2026-10-11T18:10:14.134Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 3,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 0,
+            "secondary_id": 0,
+            "flags": 0,
+            "data_u32": 18,
+            "position": [
+              1750,
+              770
+            ],
+            "velocity": [
+              0,
+              0
+            ],
+            "tile": [
+              55,
+              25
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "0400000003000000000000000000000000000000000000001200000000c0da4400804044000000000000000000000000370000001900000000000000"
+        },
+        {
+          "seq": 244,
+          "utc": "2026-10-11T18:10:14.372Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 3,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 0,
+            "secondary_id": 0,
+            "flags": 0,
+            "data_u32": 18,
+            "position": [
+              1750,
+              770
+            ],
+            "velocity": [
+              0,
+              0
+            ],
+            "tile": [
+              55,
+              25
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "0400000003000000000000000000000000000000000000001200000000c0da4400804044000000000000000000000000370000001900000000000000"
+        },
+        {
+          "seq": 314,
+          "utc": "2026-10-11T18:10:16.293Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 3,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 0,
+            "secondary_id": 0,
+            "flags": 0,
+            "data_u32": 18,
+            "position": [
+              1785,
+              770
+            ],
+            "velocity": [
+              0,
+              0
+            ],
+            "tile": [
+              56,
+              25
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "040000000300000000000000000000000000000000000000120000000020df4400804044000000000000000000000000380000001900000000000000"
+        },
+        {
+          "seq": 326,
+          "utc": "2026-10-11T18:10:16.514Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 3,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 0,
+            "secondary_id": 0,
+            "flags": 0,
+            "data_u32": 18,
+            "position": [
+              1785,
+              770
+            ],
+            "velocity": [
+              0,
+              0
+            ],
+            "tile": [
+              56,
+              25
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "040000000300000000000000000000000000000000000000120000000020df4400804044000000000000000000000000380000001900000000000000"
+        }
+      ],
+      "command_verbs": {},
+      "field_values": {}
+    },
+    "type4 subtype25": {
+      "count": 10,
+      "first_seq": 216,
+      "last_seq": 1923,
+      "sizes": {
+        "61": 10
+      },
+      "flags": {
+        "0": 10
+      },
+      "field_keys": [],
+      "data_values": {
+        "5": 10
+      },
+      "replies": {},
+      "diagnostics": {
+        "UNEXPECTED binary subtype=25 state=WORLD_AND_SPAWN_SENT": 10
+      },
+      "examples": [
+        {
+          "seq": 216,
+          "utc": "2026-10-11T18:10:14.032Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 25,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 0,
+            "secondary_id": 726,
+            "flags": 0,
+            "data_u32": 5,
+            "position": [
+              1750,
+              770
+            ],
+            "velocity": [
+              136,
+              0
+            ],
+            "tile": [
+              0,
+              0
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "040000001900000000000000d602000000000000000000000500000000c0da4400804044000008430000000000000000000000000000000000000000"
+        },
+        {
+          "seq": 589,
+          "utc": "2026-10-11T18:10:31.341Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 25,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 0,
+            "secondary_id": 726,
+            "flags": 0,
+            "data_u32": 5,
+            "position": [
+              1896,
+              770
+            ],
+            "velocity": [
+              136,
+              0
+            ],
+            "tile": [
+              0,
+              0
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "040000001900000000000000d60200000000000000000000050000000000ed4400804044000008430000000000000000000000000000000000000000"
+        },
+        {
+          "seq": 715,
+          "utc": "2026-10-11T18:10:46.556Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 25,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 0,
+            "secondary_id": 726,
+            "flags": 0,
+            "data_u32": 5,
+            "position": [
+              1898,
+              770
+            ],
+            "velocity": [
+              136,
+              0
+            ],
+            "tile": [
+              0,
+              0
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "040000001900000000000000d60200000000000000000000050000000040ed4400804044000008430000000000000000000000000000000000000000"
+        },
+        {
+          "seq": 815,
+          "utc": "2026-10-11T18:11:01.923Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 25,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 0,
+            "secondary_id": 726,
+            "flags": 0,
+            "data_u32": 5,
+            "position": [
+              1600,
+              770
+            ],
+            "velocity": [
+              136,
+              0
+            ],
+            "tile": [
+              0,
+              0
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "040000001900000000000000d60200000000000000000000050000000000c84400804044000008430000000000000000000000000000000000000000"
+        },
+        {
+          "seq": 978,
+          "utc": "2026-10-11T18:11:19.383Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 25,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 0,
+            "secondary_id": 726,
+            "flags": 0,
+            "data_u32": 5,
+            "position": [
+              1711,
+              770
+            ],
+            "velocity": [
+              136,
+              0
+            ],
+            "tile": [
+              0,
+              0
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "040000001900000000000000d602000000000000000000000500000000e0d54400804044000008430000000000000000000000000000000000000000"
+        },
+        {
+          "seq": 1160,
+          "utc": "2026-10-11T18:11:34.803Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 25,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 0,
+            "secondary_id": 726,
+            "flags": 0,
+            "data_u32": 5,
+            "position": [
+              1711,
+              770
+            ],
+            "velocity": [
+              136,
+              0
+            ],
+            "tile": [
+              0,
+              0
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "040000001900000000000000d602000000000000000000000500000000e0d54400804044000008430000000000000000000000000000000000000000"
+        },
+        {
+          "seq": 1459,
+          "utc": "2026-10-11T18:11:53.520Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 25,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 0,
+            "secondary_id": 726,
+            "flags": 0,
+            "data_u32": 5,
+            "position": [
+              1470,
+              770
+            ],
+            "velocity": [
+              136,
+              0
+            ],
+            "tile": [
+              0,
+              0
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "040000001900000000000000d602000000000000000000000500000000c0b74400804044000008430000000000000000000000000000000000000000"
+        },
+        {
+          "seq": 1710,
+          "utc": "2026-10-11T18:12:12.101Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 25,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 0,
+            "secondary_id": 726,
+            "flags": 0,
+            "data_u32": 5,
+            "position": [
+              1464,
+              770
+            ],
+            "velocity": [
+              136,
+              0
+            ],
+            "tile": [
+              0,
+              0
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "040000001900000000000000d60200000000000000000000050000000000b74400804044000008430000000000000000000000000000000000000000"
+        }
+      ],
+      "command_verbs": {},
+      "field_values": {}
+    },
+    "type4 subtype11": {
+      "count": 4,
+      "first_seq": 273,
+      "last_seq": 420,
+      "sizes": {
+        "61": 4
+      },
+      "flags": {
+        "0": 4
+      },
+      "field_keys": [],
+      "data_values": {
+        "1": 1,
+        "2": 1,
+        "3": 1,
+        "4": 1
+      },
+      "replies": {
+        "type4 14": 4,
+        "type4 9": 4
+      },
+      "diagnostics": {
+        "GAMEPLAY <peer> PICKUP UID=1 dirt=1 reach-check=off": 1,
+        "GAMEPLAY <peer> PICKUP UID=2 dirt=1 reach-check=off": 1,
+        "GAMEPLAY <peer> PICKUP UID=3 dirt=2 reach-check=off": 1,
+        "GAMEPLAY <peer> PICKUP UID=4 dirt=2 reach-check=off": 1
+      },
+      "examples": [
+        {
+          "seq": 273,
+          "utc": "2026-10-11T18:10:15.273Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 11,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 0,
+            "secondary_id": 0,
+            "flags": 0,
+            "data_u32": 1,
+            "position": [
+              1771,
+              781
+            ],
+            "velocity": [
+              0,
+              0
+            ],
+            "tile": [
+              2556,
+              0
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "040000000b00000000000000000000000000000000000000010000000060dd4400404344000000000000000000000000fc0900000000000000000000"
+        },
+        {
+          "seq": 281,
+          "utc": "2026-10-11T18:10:15.274Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 11,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 0,
+            "secondary_id": 0,
+            "flags": 0,
+            "data_u32": 2,
+            "position": [
+              1771,
+              781
+            ],
+            "velocity": [
+              0,
+              0
+            ],
+            "tile": [
+              2556,
+              0
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "040000000b00000000000000000000000000000000000000020000000060dd4400404344000000000000000000000000fc0900000000000000000000"
+        },
+        {
+          "seq": 383,
+          "utc": "2026-10-11T18:10:17.415Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 11,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 0,
+            "secondary_id": 0,
+            "flags": 0,
+            "data_u32": 3,
+            "position": [
+              1785,
+              802
+            ],
+            "velocity": [
+              0,
+              0
+            ],
+            "tile": [
+              2591,
+              0
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "040000000b00000000000000000000000000000000000000030000000020df44008048440000000000000000000000001f0a00000000000000000000"
+        },
+        {
+          "seq": 420,
+          "utc": "2026-10-11T18:10:18.299Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 11,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 0,
+            "secondary_id": 0,
+            "flags": 0,
+            "data_u32": 4,
+            "position": [
+              1785,
+              802
+            ],
+            "velocity": [
+              0,
+              0
+            ],
+            "tile": [
+              2591,
+              0
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "040000000b00000000000000000000000000000000000000040000000020df44008048440000000000000000000000001f0a00000000000000000000"
+        }
+      ],
+      "command_verbs": {},
+      "field_values": {}
+    },
+    "type2 wrench": {
+      "count": 7,
+      "first_seq": 433,
+      "last_seq": 523,
+      "sizes": {
+        "28": 7
+      },
+      "flags": {},
+      "field_keys": [
+        "",
+        "action"
+      ],
+      "data_values": {},
+      "replies": {},
+      "diagnostics": {
+        "UNEXPECTED text state=WORLD_AND_SPAWN_SENT action=wrench": 7
+      },
+      "examples": [
+        {
+          "seq": 433,
+          "utc": "2026-10-11T18:10:18.573Z",
+          "connection_id": 1,
+          "size": 28,
+          "fields": {
+            "action": "wrench",
+            "netid": "1"
+          }
+        },
+        {
+          "seq": 450,
+          "utc": "2026-10-11T18:10:19.081Z",
+          "connection_id": 1,
+          "size": 28,
+          "fields": {
+            "action": "wrench",
+            "netid": "1"
+          }
+        },
+        {
+          "seq": 458,
+          "utc": "2026-10-11T18:10:19.489Z",
+          "connection_id": 1,
+          "size": 28,
+          "fields": {
+            "action": "wrench",
+            "netid": "1"
+          }
+        },
+        {
+          "seq": 495,
+          "utc": "2026-10-11T18:10:20.883Z",
+          "connection_id": 1,
+          "size": 28,
+          "fields": {
+            "action": "wrench",
+            "netid": "1"
+          }
+        },
+        {
+          "seq": 508,
+          "utc": "2026-10-11T18:10:21.171Z",
+          "connection_id": 1,
+          "size": 28,
+          "fields": {
+            "action": "wrench",
+            "netid": "1"
+          }
+        },
+        {
+          "seq": 516,
+          "utc": "2026-10-11T18:10:21.328Z",
+          "connection_id": 1,
+          "size": 28,
+          "fields": {
+            "action": "wrench",
+            "netid": "1"
+          }
+        },
+        {
+          "seq": 523,
+          "utc": "2026-10-11T18:10:21.515Z",
+          "connection_id": 1,
+          "size": 28,
+          "fields": {
+            "action": "wrench",
+            "netid": "1"
+          }
+        }
+      ],
+      "command_verbs": {},
+      "field_values": {
+        "action": {
+          "wrench": 7
+        },
+        "netid": {
+          "1": 7
+        }
+      }
+    },
+    "type2 input": {
+      "count": 12,
+      "first_seq": 530,
+      "last_seq": 1716,
+      "sizes": {
+        "37": 2,
+        "35": 2,
+        "39": 1,
+        "38": 6,
+        "34": 1
+      },
+      "flags": {},
+      "field_keys": [
+        "",
+        "action"
+      ],
+      "data_values": {},
+      "replies": {
+        "type4 9": 4,
+        "type3 log": 110
+      },
+      "diagnostics": {},
+      "examples": [
+        {
+          "seq": 530,
+          "utc": "2026-10-11T18:10:25.528Z",
+          "connection_id": 1,
+          "size": 37,
+          "fields": {
+            "action": "input"
+          },
+          "command": "/give",
+          "argument_count": 2,
+          "numeric_arguments": [
+            242,
+            200
+          ],
+          "result_messages": [
+            "give: item 242 x200."
+          ],
+          "reply_packet_count": 2
+        },
+        {
+          "seq": 540,
+          "utc": "2026-10-11T18:10:29.559Z",
+          "connection_id": 1,
+          "size": 35,
+          "fields": {
+            "action": "input"
+          },
+          "command": "/drop",
+          "argument_count": 2,
+          "numeric_arguments": [
+            2,
+            122
+          ],
+          "result_messages": [
+            "You do not have that amount."
+          ],
+          "reply_packet_count": 1
+        },
+        {
+          "seq": 827,
+          "utc": "2026-10-11T18:11:04.383Z",
+          "connection_id": 1,
+          "size": 39,
+          "fields": {
+            "action": "input"
+          }
+        },
+        {
+          "seq": 969,
+          "utc": "2026-10-11T18:11:19.214Z",
+          "connection_id": 1,
+          "size": 37,
+          "fields": {
+            "action": "input"
+          },
+          "command": "/find",
+          "argument_count": 1,
+          "result_messages": [],
+          "reply_packet_count": 1
+        },
+        {
+          "seq": 984,
+          "utc": "2026-10-11T18:11:21.645Z",
+          "connection_id": 1,
+          "size": 38,
+          "fields": {
+            "action": "input"
+          },
+          "command": "/find",
+          "argument_count": 2,
+          "result_messages": [],
+          "reply_packet_count": 2
+        },
+        {
+          "seq": 995,
+          "utc": "2026-10-11T18:11:29.245Z",
+          "connection_id": 1,
+          "size": 38,
+          "fields": {
+            "action": "input"
+          },
+          "command": "/give",
+          "argument_count": 2,
+          "numeric_arguments": [
+            2796,
+            200
+          ],
+          "result_messages": [
+            "give: item 2796 x200."
+          ],
+          "reply_packet_count": 2
+        },
+        {
+          "seq": 1166,
+          "utc": "2026-10-11T18:11:36.027Z",
+          "connection_id": 1,
+          "size": 38,
+          "fields": {
+            "action": "input"
+          },
+          "command": "/give",
+          "argument_count": 2,
+          "numeric_arguments": [
+            "(non-numeric)",
+            "(non-numeric)"
+          ],
+          "result_messages": [
+            "Usage: /give id amount (amount 1..200)."
+          ],
+          "reply_packet_count": 1
+        },
+        {
+          "seq": 1175,
+          "utc": "2026-10-11T18:11:39.529Z",
+          "connection_id": 1,
+          "size": 38,
+          "fields": {
+            "action": "input"
+          },
+          "command": "/find",
+          "argument_count": 2,
+          "result_messages": [],
+          "reply_packet_count": 2
+        },
+        {
+          "seq": 1186,
+          "utc": "2026-10-11T18:11:42.420Z",
+          "connection_id": 1,
+          "size": 38,
+          "fields": {
+            "action": "input"
+          },
+          "command": "/give",
+          "argument_count": 2,
+          "numeric_arguments": [
+            2810,
+            200
+          ],
+          "result_messages": [
+            "give: item 2810 x200."
+          ],
+          "reply_packet_count": 2
+        },
+        {
+          "seq": 1480,
+          "utc": "2026-10-11T18:11:57.295Z",
+          "connection_id": 1,
+          "size": 34,
+          "fields": {
+            "action": "input"
+          },
+          "command": "/find",
+          "argument_count": 1,
+          "result_messages": [],
+          "reply_packet_count": 94
+        },
+        {
+          "seq": 1675,
+          "utc": "2026-10-11T18:12:05.608Z",
+          "connection_id": 1,
+          "size": 35,
+          "fields": {
+            "action": "input"
+          },
+          "command": "/find",
+          "argument_count": 1,
+          "result_messages": [],
+          "reply_packet_count": 4
+        },
+        {
+          "seq": 1716,
+          "utc": "2026-10-11T18:12:16.045Z",
+          "connection_id": 1,
+          "size": 38,
+          "fields": {
+            "action": "input"
+          },
+          "command": "/give",
+          "argument_count": 2,
+          "numeric_arguments": [
+            1404,
+            200
+          ],
+          "result_messages": [
+            "give: item 1404 x200."
+          ],
+          "reply_packet_count": 2
+        }
+      ],
+      "command_verbs": {
+        "/give": 5,
+        "/drop": 1,
+        "(chat prose omitted)": 1,
+        "/find": 5
+      },
+      "field_values": {
+        "action": {
+          "input": 12
+        }
+      }
+    },
+    "type2 drop": {
+      "count": 6,
+      "first_seq": 605,
+      "last_seq": 670,
+      "sizes": {
+        "29": 4,
+        "27": 2
+      },
+      "flags": {},
+      "field_keys": [
+        "",
+        "action"
+      ],
+      "data_values": {},
+      "replies": {},
+      "diagnostics": {
+        "UNEXPECTED text state=WORLD_AND_SPAWN_SENT action=drop": 6
+      },
+      "examples": [
+        {
+          "seq": 605,
+          "utc": "2026-10-11T18:10:32.836Z",
+          "connection_id": 1,
+          "size": 29,
+          "fields": {
+            "action": "drop",
+            "itemID": "242"
+          }
+        },
+        {
+          "seq": 613,
+          "utc": "2026-10-11T18:10:33.346Z",
+          "connection_id": 1,
+          "size": 29,
+          "fields": {
+            "action": "drop",
+            "itemID": "242"
+          }
+        },
+        {
+          "seq": 620,
+          "utc": "2026-10-11T18:10:33.704Z",
+          "connection_id": 1,
+          "size": 29,
+          "fields": {
+            "action": "drop",
+            "itemID": "242"
+          }
+        },
+        {
+          "seq": 627,
+          "utc": "2026-10-11T18:10:36.338Z",
+          "connection_id": 1,
+          "size": 29,
+          "fields": {
+            "action": "drop",
+            "itemID": "242"
+          }
+        },
+        {
+          "seq": 662,
+          "utc": "2026-10-11T18:10:40.538Z",
+          "connection_id": 1,
+          "size": 27,
+          "fields": {
+            "action": "drop",
+            "itemID": "2"
+          }
+        },
+        {
+          "seq": 670,
+          "utc": "2026-10-11T18:10:40.962Z",
+          "connection_id": 1,
+          "size": 27,
+          "fields": {
+            "action": "drop",
+            "itemID": "2"
+          }
+        }
+      ],
+      "command_verbs": {},
+      "field_values": {
+        "action": {
+          "drop": 6
+        },
+        "itemID": {
+          "242": 4,
+          "2": 2
+        }
+      }
+    },
+    "type2 store": {
+      "count": 3,
+      "first_seq": 634,
+      "last_seq": 728,
+      "sizes": {
+        "38": 1,
+        "31": 2
+      },
+      "flags": {},
+      "field_keys": [
+        "action",
+        "location"
+      ],
+      "data_values": {},
+      "replies": {},
+      "diagnostics": {
+        "UNEXPECTED text state=WORLD_AND_SPAWN_SENT action=store": 3
+      },
+      "examples": [
+        {
+          "seq": 634,
+          "utc": "2026-10-11T18:10:37.052Z",
+          "connection_id": 1,
+          "size": 38,
+          "fields": {
+            "action": "store",
+            "location": "bottommenu"
+          }
+        },
+        {
+          "seq": 721,
+          "utc": "2026-10-11T18:10:47.780Z",
+          "connection_id": 1,
+          "size": 31,
+          "fields": {
+            "action": "store",
+            "location": "gem"
+          }
+        },
+        {
+          "seq": 728,
+          "utc": "2026-10-11T18:10:49.021Z",
+          "connection_id": 1,
+          "size": 31,
+          "fields": {
+            "action": "store",
+            "location": "gem"
+          }
+        }
+      ],
+      "command_verbs": {},
+      "field_values": {
+        "action": {
+          "store": 3
+        },
+        "location": {
+          "bottommenu": 1,
+          "gem": 2
+        }
+      }
+    },
+    "type2 trash": {
+      "count": 3,
+      "first_seq": 641,
+      "last_seq": 655,
+      "sizes": {
+        "30": 3
+      },
+      "flags": {},
+      "field_keys": [
+        "",
+        "action"
+      ],
+      "data_values": {},
+      "replies": {},
+      "diagnostics": {
+        "UNEXPECTED text state=WORLD_AND_SPAWN_SENT action=trash": 3
+      },
+      "examples": [
+        {
+          "seq": 641,
+          "utc": "2026-10-11T18:10:38.056Z",
+          "connection_id": 1,
+          "size": 30,
+          "fields": {
+            "action": "trash",
+            "itemID": "242"
+          }
+        },
+        {
+          "seq": 648,
+          "utc": "2026-10-11T18:10:38.481Z",
+          "connection_id": 1,
+          "size": 30,
+          "fields": {
+            "action": "trash",
+            "itemID": "242"
+          }
+        },
+        {
+          "seq": 655,
+          "utc": "2026-10-11T18:10:38.956Z",
+          "connection_id": 1,
+          "size": 30,
+          "fields": {
+            "action": "trash",
+            "itemID": "242"
+          }
+        }
+      ],
+      "command_verbs": {},
+      "field_values": {
+        "action": {
+          "trash": 3
+        },
+        "itemID": {
+          "242": 3
+        }
+      }
+    },
+    "type2 info": {
+      "count": 2,
+      "first_seq": 678,
+      "last_seq": 686,
+      "sizes": {
+        "36": 2
+      },
+      "flags": {},
+      "field_keys": [
+        "",
+        "action"
+      ],
+      "data_values": {},
+      "replies": {},
+      "diagnostics": {
+        "UNEXPECTED text state=WORLD_AND_SPAWN_SENT action=info": 2
+      },
+      "examples": [
+        {
+          "seq": 678,
+          "utc": "2026-10-11T18:10:43.019Z",
+          "connection_id": 1,
+          "size": 36,
+          "fields": {
+            "action": "info",
+            "itemID": "2",
+            "count": "2"
+          }
+        },
+        {
+          "seq": 686,
+          "utc": "2026-10-11T18:10:43.377Z",
+          "connection_id": 1,
+          "size": 36,
+          "fields": {
+            "action": "info",
+            "itemID": "2",
+            "count": "2"
+          }
+        }
+      ],
+      "command_verbs": {},
+      "field_values": {
+        "action": {
+          "info": 2
+        },
+        "itemID": {
+          "2": 2
+        },
+        "count": {
+          "2": 2
+        }
+      }
+    },
+    "type2 friends": {
+      "count": 2,
+      "first_seq": 735,
+      "last_seq": 742,
+      "sizes": {
+        "20": 2
+      },
+      "flags": {},
+      "field_keys": [
+        "action"
+      ],
+      "data_values": {},
+      "replies": {},
+      "diagnostics": {
+        "UNEXPECTED text state=WORLD_AND_SPAWN_SENT action=friends": 2
+      },
+      "examples": [
+        {
+          "seq": 735,
+          "utc": "2026-10-11T18:10:51.758Z",
+          "connection_id": 1,
+          "size": 20,
+          "fields": {
+            "action": "friends"
+          }
+        },
+        {
+          "seq": 742,
+          "utc": "2026-10-11T18:10:52.217Z",
+          "connection_id": 1,
+          "size": 20,
+          "fields": {
+            "action": "friends"
+          }
+        }
+      ],
+      "command_verbs": {},
+      "field_values": {
+        "action": {
+          "friends": 2
+        }
+      }
+    },
+    "type2 respawn": {
+      "count": 1,
+      "first_seq": 749,
+      "last_seq": 749,
+      "sizes": {
+        "20": 1
+      },
+      "flags": {},
+      "field_keys": [
+        "action"
+      ],
+      "data_values": {},
+      "replies": {
+        "OnSetFreezeState": 1,
+        "OnKilled": 1
+      },
+      "diagnostics": {},
+      "examples": [
+        {
+          "seq": 749,
+          "utc": "2026-10-11T18:10:56.178Z",
+          "connection_id": 1,
+          "size": 20,
+          "fields": {
+            "action": "respawn"
+          }
+        }
+      ],
+      "command_verbs": {},
+      "field_values": {
+        "action": {
+          "respawn": 1
+        }
+      }
+    },
+    "type2 growid": {
+      "count": 1,
+      "first_seq": 791,
+      "last_seq": 791,
+      "sizes": {
+        "19": 1
+      },
+      "flags": {},
+      "field_keys": [
+        "action"
+      ],
+      "data_values": {},
+      "replies": {},
+      "diagnostics": {
+        "UNEXPECTED text state=WORLD_AND_SPAWN_SENT action=growid": 1
+      },
+      "examples": [
+        {
+          "seq": 791,
+          "utc": "2026-10-11T18:10:58.848Z",
+          "connection_id": 1,
+          "size": 19,
+          "fields": {
+            "action": "growid"
+          }
+        }
+      ],
+      "command_verbs": {},
+      "field_values": {
+        "action": {
+          "growid": 1
+        }
+      }
+    },
+    "type4 subtype18": {
+      "count": 4,
+      "first_seq": 797,
+      "last_seq": 821,
+      "sizes": {
+        "61": 4
+      },
+      "flags": {
+        "0": 4
+      },
+      "field_keys": [],
+      "data_values": {
+        "0": 4
+      },
+      "replies": {},
+      "diagnostics": {
+        "UNEXPECTED binary subtype=18 state=WORLD_AND_SPAWN_SENT": 4
+      },
+      "examples": [
+        {
+          "seq": 797,
+          "utc": "2026-10-11T18:10:59.850Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 18,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 1,
+            "secondary_id": 0,
+            "flags": 0,
+            "data_u32": 0,
+            "position": [
+              0,
+              0
+            ],
+            "velocity": [
+              0,
+              0
+            ],
+            "tile": [
+              1,
+              0
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "040000001200000001000000000000000000000000000000000000000000000000000000000000000000000000000000010000000000000000000000"
+        },
+        {
+          "seq": 803,
+          "utc": "2026-10-11T18:11:00.734Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 18,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 1,
+            "secondary_id": 0,
+            "flags": 0,
+            "data_u32": 0,
+            "position": [
+              0,
+              0
+            ],
+            "velocity": [
+              0,
+              0
+            ],
+            "tile": [
+              0,
+              0
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "040000001200000001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        },
+        {
+          "seq": 809,
+          "utc": "2026-10-11T18:11:01.652Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 18,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 1,
+            "secondary_id": 0,
+            "flags": 0,
+            "data_u32": 0,
+            "position": [
+              0,
+              0
+            ],
+            "velocity": [
+              0,
+              0
+            ],
+            "tile": [
+              1,
+              0
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "040000001200000001000000000000000000000000000000000000000000000000000000000000000000000000000000010000000000000000000000"
+        },
+        {
+          "seq": 821,
+          "utc": "2026-10-11T18:11:04.373Z",
+          "connection_id": 1,
+          "size": 61,
+          "fields": {},
+          "update": {
+            "subtype": 18,
+            "byte5": 0,
+            "byte6": 0,
+            "byte7": 0,
+            "net_id": 1,
+            "secondary_id": 0,
+            "flags": 0,
+            "data_u32": 0,
+            "position": [
+              0,
+              0
+            ],
+            "velocity": [
+              0,
+              0
+            ],
+            "tile": [
+              0,
+              0
+            ],
+            "declared_extended_size": 0,
+            "bytes_after_header": 1,
+            "frame_size": 60,
+            "trailer_size": 1
+          },
+          "header_hex": "040000001200000001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "command_verbs": {},
+      "field_values": {}
+    }
+  },
+  "unknown_update_timeline": [
+    {
+      "seq": 60,
+      "utc": "2026-10-11T18:09:34.702Z",
+      "elapsed_us": 286173919,
+      "update": {
+        "subtype": 24,
+        "byte5": 0,
+        "byte6": 0,
+        "byte7": 0,
+        "net_id": -1,
+        "secondary_id": 0,
+        "flags": 0,
+        "data_u32": 0,
+        "position": [
+          0,
+          0
+        ],
+        "velocity": [
+          0,
+          0
+        ],
+        "tile": [
+          0,
+          0
+        ],
+        "declared_extended_size": 0,
+        "bytes_after_header": 1,
+        "frame_size": 60,
+        "trailer_size": 1
+      },
+      "header_hex": "0400000018000000ffffffff000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "seq": 216,
+      "utc": "2026-10-11T18:10:14.032Z",
+      "elapsed_us": 325503472,
+      "update": {
+        "subtype": 25,
+        "byte5": 0,
+        "byte6": 0,
+        "byte7": 0,
+        "net_id": 0,
+        "secondary_id": 726,
+        "flags": 0,
+        "data_u32": 5,
+        "position": [
+          1750,
+          770
+        ],
+        "velocity": [
+          136,
+          0
+        ],
+        "tile": [
+          0,
+          0
+        ],
+        "declared_extended_size": 0,
+        "bytes_after_header": 1,
+        "frame_size": 60,
+        "trailer_size": 1
+      },
+      "header_hex": "040000001900000000000000d602000000000000000000000500000000c0da4400804044000008430000000000000000000000000000000000000000"
+    },
+    {
+      "seq": 589,
+      "utc": "2026-10-11T18:10:31.341Z",
+      "elapsed_us": 342812663,
+      "update": {
+        "subtype": 25,
+        "byte5": 0,
+        "byte6": 0,
+        "byte7": 0,
+        "net_id": 0,
+        "secondary_id": 726,
+        "flags": 0,
+        "data_u32": 5,
+        "position": [
+          1896,
+          770
+        ],
+        "velocity": [
+          136,
+          0
+        ],
+        "tile": [
+          0,
+          0
+        ],
+        "declared_extended_size": 0,
+        "bytes_after_header": 1,
+        "frame_size": 60,
+        "trailer_size": 1
+      },
+      "header_hex": "040000001900000000000000d60200000000000000000000050000000000ed4400804044000008430000000000000000000000000000000000000000"
+    },
+    {
+      "seq": 715,
+      "utc": "2026-10-11T18:10:46.556Z",
+      "elapsed_us": 358027617,
+      "update": {
+        "subtype": 25,
+        "byte5": 0,
+        "byte6": 0,
+        "byte7": 0,
+        "net_id": 0,
+        "secondary_id": 726,
+        "flags": 0,
+        "data_u32": 5,
+        "position": [
+          1898,
+          770
+        ],
+        "velocity": [
+          136,
+          0
+        ],
+        "tile": [
+          0,
+          0
+        ],
+        "declared_extended_size": 0,
+        "bytes_after_header": 1,
+        "frame_size": 60,
+        "trailer_size": 1
+      },
+      "header_hex": "040000001900000000000000d60200000000000000000000050000000040ed4400804044000008430000000000000000000000000000000000000000"
+    },
+    {
+      "seq": 797,
+      "utc": "2026-10-11T18:10:59.850Z",
+      "elapsed_us": 371321578,
+      "update": {
+        "subtype": 18,
+        "byte5": 0,
+        "byte6": 0,
+        "byte7": 0,
+        "net_id": 1,
+        "secondary_id": 0,
+        "flags": 0,
+        "data_u32": 0,
+        "position": [
+          0,
+          0
+        ],
+        "velocity": [
+          0,
+          0
+        ],
+        "tile": [
+          1,
+          0
+        ],
+        "declared_extended_size": 0,
+        "bytes_after_header": 1,
+        "frame_size": 60,
+        "trailer_size": 1
+      },
+      "header_hex": "040000001200000001000000000000000000000000000000000000000000000000000000000000000000000000000000010000000000000000000000"
+    },
+    {
+      "seq": 803,
+      "utc": "2026-10-11T18:11:00.734Z",
+      "elapsed_us": 372205594,
+      "update": {
+        "subtype": 18,
+        "byte5": 0,
+        "byte6": 0,
+        "byte7": 0,
+        "net_id": 1,
+        "secondary_id": 0,
+        "flags": 0,
+        "data_u32": 0,
+        "position": [
+          0,
+          0
+        ],
+        "velocity": [
+          0,
+          0
+        ],
+        "tile": [
+          0,
+          0
+        ],
+        "declared_extended_size": 0,
+        "bytes_after_header": 1,
+        "frame_size": 60,
+        "trailer_size": 1
+      },
+      "header_hex": "040000001200000001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "seq": 809,
+      "utc": "2026-10-11T18:11:01.652Z",
+      "elapsed_us": 373123660,
+      "update": {
+        "subtype": 18,
+        "byte5": 0,
+        "byte6": 0,
+        "byte7": 0,
+        "net_id": 1,
+        "secondary_id": 0,
+        "flags": 0,
+        "data_u32": 0,
+        "position": [
+          0,
+          0
+        ],
+        "velocity": [
+          0,
+          0
+        ],
+        "tile": [
+          1,
+          0
+        ],
+        "declared_extended_size": 0,
+        "bytes_after_header": 1,
+        "frame_size": 60,
+        "trailer_size": 1
+      },
+      "header_hex": "040000001200000001000000000000000000000000000000000000000000000000000000000000000000000000000000010000000000000000000000"
+    },
+    {
+      "seq": 815,
+      "utc": "2026-10-11T18:11:01.923Z",
+      "elapsed_us": 373395587,
+      "update": {
+        "subtype": 25,
+        "byte5": 0,
+        "byte6": 0,
+        "byte7": 0,
+        "net_id": 0,
+        "secondary_id": 726,
+        "flags": 0,
+        "data_u32": 5,
+        "position": [
+          1600,
+          770
+        ],
+        "velocity": [
+          136,
+          0
+        ],
+        "tile": [
+          0,
+          0
+        ],
+        "declared_extended_size": 0,
+        "bytes_after_header": 1,
+        "frame_size": 60,
+        "trailer_size": 1
+      },
+      "header_hex": "040000001900000000000000d60200000000000000000000050000000000c84400804044000008430000000000000000000000000000000000000000"
+    },
+    {
+      "seq": 821,
+      "utc": "2026-10-11T18:11:04.373Z",
+      "elapsed_us": 375844588,
+      "update": {
+        "subtype": 18,
+        "byte5": 0,
+        "byte6": 0,
+        "byte7": 0,
+        "net_id": 1,
+        "secondary_id": 0,
+        "flags": 0,
+        "data_u32": 0,
+        "position": [
+          0,
+          0
+        ],
+        "velocity": [
+          0,
+          0
+        ],
+        "tile": [
+          0,
+          0
+        ],
+        "declared_extended_size": 0,
+        "bytes_after_header": 1,
+        "frame_size": 60,
+        "trailer_size": 1
+      },
+      "header_hex": "040000001200000001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "seq": 978,
+      "utc": "2026-10-11T18:11:19.383Z",
+      "elapsed_us": 390855647,
+      "update": {
+        "subtype": 25,
+        "byte5": 0,
+        "byte6": 0,
+        "byte7": 0,
+        "net_id": 0,
+        "secondary_id": 726,
+        "flags": 0,
+        "data_u32": 5,
+        "position": [
+          1711,
+          770
+        ],
+        "velocity": [
+          136,
+          0
+        ],
+        "tile": [
+          0,
+          0
+        ],
+        "declared_extended_size": 0,
+        "bytes_after_header": 1,
+        "frame_size": 60,
+        "trailer_size": 1
+      },
+      "header_hex": "040000001900000000000000d602000000000000000000000500000000e0d54400804044000008430000000000000000000000000000000000000000"
+    },
+    {
+      "seq": 1160,
+      "utc": "2026-10-11T18:11:34.803Z",
+      "elapsed_us": 406274695,
+      "update": {
+        "subtype": 25,
+        "byte5": 0,
+        "byte6": 0,
+        "byte7": 0,
+        "net_id": 0,
+        "secondary_id": 726,
+        "flags": 0,
+        "data_u32": 5,
+        "position": [
+          1711,
+          770
+        ],
+        "velocity": [
+          136,
+          0
+        ],
+        "tile": [
+          0,
+          0
+        ],
+        "declared_extended_size": 0,
+        "bytes_after_header": 1,
+        "frame_size": 60,
+        "trailer_size": 1
+      },
+      "header_hex": "040000001900000000000000d602000000000000000000000500000000e0d54400804044000008430000000000000000000000000000000000000000"
+    },
+    {
+      "seq": 1459,
+      "utc": "2026-10-11T18:11:53.520Z",
+      "elapsed_us": 424992864,
+      "update": {
+        "subtype": 25,
+        "byte5": 0,
+        "byte6": 0,
+        "byte7": 0,
+        "net_id": 0,
+        "secondary_id": 726,
+        "flags": 0,
+        "data_u32": 5,
+        "position": [
+          1470,
+          770
+        ],
+        "velocity": [
+          136,
+          0
+        ],
+        "tile": [
+          0,
+          0
+        ],
+        "declared_extended_size": 0,
+        "bytes_after_header": 1,
+        "frame_size": 60,
+        "trailer_size": 1
+      },
+      "header_hex": "040000001900000000000000d602000000000000000000000500000000c0b74400804044000008430000000000000000000000000000000000000000"
+    },
+    {
+      "seq": 1710,
+      "utc": "2026-10-11T18:12:12.101Z",
+      "elapsed_us": 443572774,
+      "update": {
+        "subtype": 25,
+        "byte5": 0,
+        "byte6": 0,
+        "byte7": 0,
+        "net_id": 0,
+        "secondary_id": 726,
+        "flags": 0,
+        "data_u32": 5,
+        "position": [
+          1464,
+          770
+        ],
+        "velocity": [
+          136,
+          0
+        ],
+        "tile": [
+          0,
+          0
+        ],
+        "declared_extended_size": 0,
+        "bytes_after_header": 1,
+        "frame_size": 60,
+        "trailer_size": 1
+      },
+      "header_hex": "040000001900000000000000d60200000000000000000000050000000000b74400804044000008430000000000000000000000000000000000000000"
+    },
+    {
+      "seq": 1917,
+      "utc": "2026-10-11T18:12:27.962Z",
+      "elapsed_us": 459433584,
+      "update": {
+        "subtype": 25,
+        "byte5": 0,
+        "byte6": 0,
+        "byte7": 0,
+        "net_id": 0,
+        "secondary_id": 726,
+        "flags": 0,
+        "data_u32": 5,
+        "position": [
+          1510,
+          770
+        ],
+        "velocity": [
+          136,
+          0
+        ],
+        "tile": [
+          0,
+          0
+        ],
+        "declared_extended_size": 0,
+        "bytes_after_header": 1,
+        "frame_size": 60,
+        "trailer_size": 1
+      },
+      "header_hex": "040000001900000000000000d602000000000000000000000500000000c0bc4400804044000008430000000000000000000000000000000000000000"
+    },
+    {
+      "seq": 1923,
+      "utc": "2026-10-11T18:12:43.489Z",
+      "elapsed_us": 474960831,
+      "update": {
+        "subtype": 25,
+        "byte5": 0,
+        "byte6": 0,
+        "byte7": 0,
+        "net_id": 0,
+        "secondary_id": 726,
+        "flags": 0,
+        "data_u32": 5,
+        "position": [
+          1510,
+          770
+        ],
+        "velocity": [
+          136,
+          0
+        ],
+        "tile": [
+          0,
+          0
+        ],
+        "declared_extended_size": 0,
+        "bytes_after_header": 1,
+        "frame_size": 60,
+        "trailer_size": 1
+      },
+      "header_hex": "040000001900000000000000d602000000000000000000000500000000c0bc4400804044000008430000000000000000000000000000000000000000"
+    }
+  ],
+  "modern_offline_metadata": {
+    "source_path": ".\\Growtopia v2-994\\items.dat",
+    "version": 26,
+    "count": 16434,
+    "sha256": "0482dec215c2a579e1dab182016d0d11c7fe24ec73f53243e871795a66230b2a",
+    "records": [
+      {
+        "id": 2,
+        "name": "Dirt",
+        "action": 17,
+        "collision": 1,
+        "durability": 18,
+        "reset_seconds": 8
+      },
+      {
+        "id": 14,
+        "name": "Cave Background",
+        "action": 18,
+        "collision": 0,
+        "durability": 18,
+        "reset_seconds": 4
+      },
+      {
+        "id": 18,
+        "name": "Fist",
+        "action": 0,
+        "collision": 1,
+        "durability": 24,
+        "reset_seconds": 8
+      },
+      {
+        "id": 32,
+        "name": "Wrench",
+        "action": 1,
+        "collision": 0,
+        "durability": 24,
+        "reset_seconds": 8
+      },
+      {
+        "id": 242,
+        "name": "World Lock",
+        "action": 3,
+        "collision": 1,
+        "durability": 252,
+        "reset_seconds": 5
+      },
+      {
+        "id": 1404,
+        "name": "Door Mover",
+        "action": 8,
+        "collision": 0,
+        "durability": 18,
+        "reset_seconds": 4
+      },
+      {
+        "id": 2796,
+        "name": "Air Duct",
+        "action": 18,
+        "collision": 0,
+        "durability": 24,
+        "reset_seconds": 2
+      },
+      {
+        "id": 2810,
+        "name": "Air Vent",
+        "action": 9,
+        "collision": 3,
+        "durability": 30,
+        "reset_seconds": 4
+      }
+    ]
+  }
+}

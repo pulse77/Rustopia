@@ -45,6 +45,14 @@ Ordinary punch/build hands and puffs are now implemented, with Windows evidence 
 
 ## Recommended implementation order
 
+The 2026-10-11 native play traffic is analyzed in
+[messaging parity gaps](server-traffic-analysis/README.md). Its immediate queue
+is Air Vent collision3, wrench targeting and server-driven dialogs, followed by
+World Lock/Door Mover state and inventory dialog completion. It also separates
+already implemented request formats from fixture rejections and unidentified
+binary subtypes. Use its packet references and coverage limits when selecting
+the next implementation slice.
+
 The first seeds/growth slice is implemented. See
 [seed growth recovery](seed-growth-research/README.md) for Windows provenance,
 typed tree state, growth rendering and authoritative planting/tree updates.
