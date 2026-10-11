@@ -1,0 +1,627 @@
+{
+  "path": "Growtopia v2-994/items.dat",
+  "byte_length": 5713975,
+  "sha256": "0482dec215c2a579e1dab182016d0d11c7fe24ec73f53243e871795a66230b2a",
+  "version": 26,
+  "count": 16434,
+  "consumed_bytes": 5713975,
+  "trailing_bytes": 0,
+  "records": [
+    {
+      "id": 2,
+      "name": "Dirt",
+      "flags": 0,
+      "action": 17,
+      "collision_type": 1,
+      "native_property_flags": 0
+    },
+    {
+      "id": 3,
+      "name": "Dirt Seed",
+      "flags": 0,
+      "action": 19,
+      "collision_type": 0,
+      "native_property_flags": 0
+    },
+    {
+      "id": 10,
+      "name": "Rock",
+      "flags": 0,
+      "action": 17,
+      "collision_type": 1,
+      "native_property_flags": 0
+    },
+    {
+      "id": 11,
+      "name": "Rock Seed",
+      "flags": 0,
+      "action": 19,
+      "collision_type": 0,
+      "native_property_flags": 0
+    },
+    {
+      "id": 60,
+      "name": "Portcullis",
+      "flags": 2,
+      "action": 9,
+      "collision_type": 3,
+      "native_property_flags": 0
+    },
+    {
+      "id": 98,
+      "name": "Pickaxe",
+      "flags": 4,
+      "action": 20,
+      "collision_type": 1,
+      "native_property_flags": 262144
+    },
+    {
+      "id": 99,
+      "name": "Pickaxe Seed",
+      "flags": 4,
+      "action": 19,
+      "collision_type": 0,
+      "native_property_flags": 0
+    },
+    {
+      "id": 224,
+      "name": "House Entrance",
+      "flags": 3,
+      "action": 9,
+      "collision_type": 3,
+      "native_property_flags": 0
+    },
+    {
+      "id": 262,
+      "name": "Crystal Block",
+      "flags": 0,
+      "action": 17,
+      "collision_type": 1,
+      "native_property_flags": 0
+    },
+    {
+      "id": 263,
+      "name": "Crystal Block Seed",
+      "flags": 0,
+      "action": 19,
+      "collision_type": 0,
+      "native_property_flags": 0
+    },
+    {
+      "id": 552,
+      "name": "Secret Passage",
+      "flags": 3,
+      "action": 9,
+      "collision_type": 3,
+      "native_property_flags": 0
+    },
+    {
+      "id": 596,
+      "name": "Treasure Chest",
+      "flags": 1,
+      "action": 32,
+      "collision_type": 4,
+      "native_property_flags": 0
+    },
+    {
+      "id": 598,
+      "name": "Dragon Gate",
+      "flags": 2,
+      "action": 31,
+      "collision_type": 4,
+      "native_property_flags": 0
+    },
+    {
+      "id": 686,
+      "name": "Jail Door",
+      "flags": 2,
+      "action": 9,
+      "collision_type": 3,
+      "native_property_flags": 0
+    },
+    {
+      "id": 718,
+      "name": "Ultra Pinata",
+      "flags": 4116,
+      "action": 35,
+      "collision_type": 4,
+      "native_property_flags": 0
+    },
+    {
+      "id": 720,
+      "name": "Pinata",
+      "flags": 4116,
+      "action": 35,
+      "collision_type": 4,
+      "native_property_flags": 0
+    },
+    {
+      "id": 824,
+      "name": "Refrigerator",
+      "flags": 1,
+      "action": 32,
+      "collision_type": 4,
+      "native_property_flags": 0
+    },
+    {
+      "id": 836,
+      "name": "Summer Surprise",
+      "flags": 4116,
+      "action": 35,
+      "collision_type": 4,
+      "native_property_flags": 0
+    },
+    {
+      "id": 912,
+      "name": "Laboratory",
+      "flags": 1,
+      "action": 39,
+      "collision_type": 4,
+      "native_property_flags": 0
+    },
+    {
+      "id": 952,
+      "name": "E-Z Cook Oven",
+      "flags": 1,
+      "action": 39,
+      "collision_type": 4,
+      "native_property_flags": 0
+    },
+    {
+      "id": 972,
+      "name": "Ancient Stone Gate",
+      "flags": 2,
+      "action": 9,
+      "collision_type": 3,
+      "native_property_flags": 0
+    },
+    {
+      "id": 1162,
+      "name": "Forcefield",
+      "flags": 6,
+      "action": 9,
+      "collision_type": 3,
+      "native_property_flags": 0
+    },
+    {
+      "id": 1226,
+      "name": "Evil Eye",
+      "flags": 20,
+      "action": 45,
+      "collision_type": 9,
+      "native_property_flags": 0
+    },
+    {
+      "id": 1472,
+      "name": "Microwave",
+      "flags": 1,
+      "action": 39,
+      "collision_type": 4,
+      "native_property_flags": 0
+    },
+    {
+      "id": 1530,
+      "name": "Giant Clam",
+      "flags": 0,
+      "action": 32,
+      "collision_type": 4,
+      "native_property_flags": 0
+    },
+    {
+      "id": 1584,
+      "name": "Mystery Pinata",
+      "flags": 4116,
+      "action": 35,
+      "collision_type": 4,
+      "native_property_flags": 0
+    },
+    {
+      "id": 1664,
+      "name": "Barbecue Grill",
+      "flags": 20,
+      "action": 39,
+      "collision_type": 4,
+      "native_property_flags": 0
+    },
+    {
+      "id": 1926,
+      "name": "Mirror Maze Block",
+      "flags": 33812,
+      "action": 17,
+      "collision_type": 4,
+      "native_property_flags": 0
+    },
+    {
+      "id": 2796,
+      "name": "Air Duct",
+      "flags": 0,
+      "action": 18,
+      "collision_type": 0,
+      "native_property_flags": 0
+    },
+    {
+      "id": 2810,
+      "name": "Air Vent",
+      "flags": 3,
+      "action": 9,
+      "collision_type": 3,
+      "native_property_flags": 0
+    },
+    {
+      "id": 3090,
+      "name": "Highly Combustible Box",
+      "flags": 21,
+      "action": 32,
+      "collision_type": 4,
+      "native_property_flags": 0
+    },
+    {
+      "id": 3126,
+      "name": "Dark Magic Barrier",
+      "flags": 6,
+      "action": 9,
+      "collision_type": 3,
+      "native_property_flags": 0
+    },
+    {
+      "id": 3286,
+      "name": "Steam Door",
+      "flags": 2,
+      "action": 31,
+      "collision_type": 4,
+      "native_property_flags": 0
+    },
+    {
+      "id": 3398,
+      "name": "Booty Chest",
+      "flags": 21,
+      "action": 32,
+      "collision_type": 4,
+      "native_property_flags": 0
+    },
+    {
+      "id": 3772,
+      "name": "Steam Spikes",
+      "flags": 0,
+      "action": 45,
+      "collision_type": 9,
+      "native_property_flags": 0
+    },
+    {
+      "id": 3798,
+      "name": "VIP Entrance",
+      "flags": 671,
+      "action": 84,
+      "collision_type": 6,
+      "native_property_flags": 0
+    },
+    {
+      "id": 4240,
+      "name": "Jade Portcullis",
+      "flags": 22,
+      "action": 9,
+      "collision_type": 3,
+      "native_property_flags": 0
+    },
+    {
+      "id": 4352,
+      "name": "Wolf Gate",
+      "flags": 22,
+      "action": 31,
+      "collision_type": 4,
+      "native_property_flags": 0
+    },
+    {
+      "id": 4658,
+      "name": "Uranium Block",
+      "flags": 0,
+      "action": 110,
+      "collision_type": 4,
+      "native_property_flags": 0
+    },
+    {
+      "id": 4698,
+      "name": "Locked Adventure Door",
+      "flags": 0,
+      "action": 17,
+      "collision_type": 8,
+      "native_property_flags": 0
+    },
+    {
+      "id": 4706,
+      "name": "Adventure Barrier",
+      "flags": 2,
+      "action": 31,
+      "collision_type": 8,
+      "native_property_flags": 0
+    },
+    {
+      "id": 4710,
+      "name": "Adventure Idol Gate",
+      "flags": 2,
+      "action": 31,
+      "collision_type": 8,
+      "native_property_flags": 0
+    },
+    {
+      "id": 4712,
+      "name": "Angry Adventure Gorilla",
+      "flags": 0,
+      "action": 45,
+      "collision_type": 9,
+      "native_property_flags": 0
+    },
+    {
+      "id": 4744,
+      "name": "Adventure Tomb Gate",
+      "flags": 2,
+      "action": 31,
+      "collision_type": 8,
+      "native_property_flags": 0
+    },
+    {
+      "id": 4792,
+      "name": "Statue Mouth",
+      "flags": 2,
+      "action": 31,
+      "collision_type": 4,
+      "native_property_flags": 0
+    },
+    {
+      "id": 4834,
+      "name": "Team Entrance - Punch",
+      "flags": 23,
+      "action": 104,
+      "collision_type": 10,
+      "native_property_flags": 0
+    },
+    {
+      "id": 4836,
+      "name": "Team Entrance - Grow",
+      "flags": 23,
+      "action": 105,
+      "collision_type": 10,
+      "native_property_flags": 0
+    },
+    {
+      "id": 4838,
+      "name": "Team Entrance - Build",
+      "flags": 23,
+      "action": 106,
+      "collision_type": 10,
+      "native_property_flags": 0
+    },
+    {
+      "id": 5032,
+      "name": "Fissure",
+      "flags": 2,
+      "action": 31,
+      "collision_type": 4,
+      "native_property_flags": 0
+    },
+    {
+      "id": 5036,
+      "name": "Hidden Door",
+      "flags": 3,
+      "action": 9,
+      "collision_type": 3,
+      "native_property_flags": 0
+    },
+    {
+      "id": 5236,
+      "name": "Iron Maiden",
+      "flags": 23,
+      "action": 31,
+      "collision_type": 4,
+      "native_property_flags": 0
+    },
+    {
+      "id": 5602,
+      "name": "Ice Crust Block",
+      "flags": 0,
+      "action": 110,
+      "collision_type": 4,
+      "native_property_flags": 0
+    },
+    {
+      "id": 5618,
+      "name": "Davy Jones' Chest",
+      "flags": 21,
+      "action": 32,
+      "collision_type": 4,
+      "native_property_flags": 0
+    },
+    {
+      "id": 5748,
+      "name": "Coin Door",
+      "flags": 2,
+      "action": 9,
+      "collision_type": 3,
+      "native_property_flags": 0
+    },
+    {
+      "id": 5818,
+      "name": "Guild Entrance - Normal",
+      "flags": 23,
+      "action": 9,
+      "collision_type": 11,
+      "native_property_flags": 512
+    },
+    {
+      "id": 5820,
+      "name": "Guild Entrance - Ornate",
+      "flags": 23,
+      "action": 9,
+      "collision_type": 11,
+      "native_property_flags": 512
+    },
+    {
+      "id": 6104,
+      "name": "Pineapple Tiki Door",
+      "flags": 22,
+      "action": 31,
+      "collision_type": 4,
+      "native_property_flags": 0
+    },
+    {
+      "id": 6154,
+      "name": "Deathtrap Wall",
+      "flags": 540,
+      "action": 45,
+      "collision_type": 9,
+      "native_property_flags": 0
+    },
+    {
+      "id": 6172,
+      "name": "Suit of Armor",
+      "flags": 20,
+      "action": 45,
+      "collision_type": 9,
+      "native_property_flags": 0
+    },
+    {
+      "id": 6398,
+      "name": "Starship Airlock",
+      "flags": 84,
+      "action": 45,
+      "collision_type": 9,
+      "native_property_flags": 0
+    },
+    {
+      "id": 7066,
+      "name": "Growtorial Entrance",
+      "flags": 23,
+      "action": 9,
+      "collision_type": 3,
+      "native_property_flags": 0
+    },
+    {
+      "id": 7164,
+      "name": "Red House Entrance",
+      "flags": 22,
+      "action": 9,
+      "collision_type": 3,
+      "native_property_flags": 0
+    },
+    {
+      "id": 7202,
+      "name": "Storm Cloud",
+      "flags": 540,
+      "action": 126,
+      "collision_type": 12,
+      "native_property_flags": 0
+    },
+    {
+      "id": 7368,
+      "name": "Thanksgiving Turkey",
+      "flags": 4116,
+      "action": 35,
+      "collision_type": 4,
+      "native_property_flags": 0
+    },
+    {
+      "id": 7394,
+      "name": "Cracked Stone Slab",
+      "flags": 540,
+      "action": 127,
+      "collision_type": 4,
+      "native_property_flags": 0
+    },
+    {
+      "id": 7860,
+      "name": "Baroque Iron Gate",
+      "flags": 8214,
+      "action": 9,
+      "collision_type": 3,
+      "native_property_flags": 0
+    },
+    {
+      "id": 8348,
+      "name": "Googly-Woogly Glooberhellifreakilisticexpialigrossness Fleshy Eye",
+      "flags": 21,
+      "action": 45,
+      "collision_type": 9,
+      "native_property_flags": 0
+    },
+    {
+      "id": 8350,
+      "name": "Googly-Woogly Glooberhellifreakilisticexpialigrossness Fleshy Teeth",
+      "flags": 21,
+      "action": 45,
+      "collision_type": 9,
+      "native_property_flags": 0
+    },
+    {
+      "id": 8528,
+      "name": "Prickly Pineapple",
+      "flags": 21,
+      "action": 45,
+      "collision_type": 9,
+      "native_property_flags": 0
+    },
+    {
+      "id": 8806,
+      "name": "Googly-Woogly Glooberhellifreakilisticexpialigrossness Verdant Eye",
+      "flags": 21,
+      "action": 45,
+      "collision_type": 9,
+      "native_property_flags": 0
+    },
+    {
+      "id": 8808,
+      "name": "Googly-Woogly Glooberhellifreakilisticexpialigrossness Verdant Teeth",
+      "flags": 21,
+      "action": 45,
+      "collision_type": 9,
+      "native_property_flags": 0
+    },
+    {
+      "id": 8968,
+      "name": "Cooler Box",
+      "flags": 21,
+      "action": 32,
+      "collision_type": 4,
+      "native_property_flags": 0
+    },
+    {
+      "id": 10060,
+      "name": "Creepy Baby Gate",
+      "flags": 23,
+      "action": 31,
+      "collision_type": 4,
+      "native_property_flags": 0
+    },
+    {
+      "id": 12148,
+      "name": "Vehicle Replicator",
+      "flags": 20,
+      "action": 39,
+      "collision_type": 4,
+      "native_property_flags": 0
+    },
+    {
+      "id": 12982,
+      "name": "Turkey Fight Entrance",
+      "flags": 33812,
+      "action": 17,
+      "collision_type": 8,
+      "native_property_flags": 0
+    },
+    {
+      "id": 14752,
+      "name": "Mage's Chest",
+      "flags": 21,
+      "action": 32,
+      "collision_type": 4,
+      "native_property_flags": 0
+    },
+    {
+      "id": 15494,
+      "name": "Breakable Block",
+      "flags": 20,
+      "action": 17,
+      "collision_type": 4,
+      "native_property_flags": 0
+    }
+  ]
+}

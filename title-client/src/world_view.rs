@@ -306,6 +306,7 @@ mod tests {
             width: 100,
             height: 60,
             tiles: vec![],
+            world_lock: None,
             objects: vec![],
             last_object_uid: 0,
             environment: None,

@@ -1,5 +1,6 @@
 //! Recovered ordinary Windows controller and player state. See docs/avatar-implementation.md.
-//! Direct native movement recordings are deferred by user direction, 2026-10-10.
+//! Ordinary movement timing remains approximate; access-door endpoints were checked
+//! against live Windows state. See docs/door-collision-research/README.md.
 use crate::{items::ItemDatabase, world::World};
 use std::{collections::BTreeMap, time::Duration};
 
@@ -41,6 +42,7 @@ impl Movement {
 #[derive(Clone, Debug)]
 pub struct Player {
     pub net_id: i32,
+    pub user_id: Option<i32>,
     pub name: String,
     pub position: [f32; 2],
     pub size: [f32; 2],
@@ -93,6 +95,9 @@ impl Player {
             .unwrap_or(vec![0., 0.]);
         Ok(Self {
             net_id: integer(b"netID")?,
+            user_id: crate::network::wire::field(bytes, b"userID")
+                .map(|_| integer(b"userID"))
+                .transpose()?,
             name: String::from_utf8_lossy(
                 crate::network::wire::field(bytes, b"name").unwrap_or(b""),
             )
@@ -348,6 +353,7 @@ impl Player {
                         self.size,
                         [0., 1.],
                         CollisionQuery::Support,
+                        self.user_id,
                     )?;
                 let ledge = previous_ground && !self.grounded;
                 if self.grounded {
@@ -420,6 +426,7 @@ impl Player {
                     self.size,
                     [x_steps, 0.],
                     CollisionQuery::HorizontalContact,
+                    self.user_id,
                 )? && !hurt_x
                 {
                     self.velocity[0] = 0.;
@@ -477,6 +484,7 @@ impl Player {
                     self.size,
                     offset,
                     CollisionQuery::Sweep(axis),
+                    self.user_id,
                 )? {
                     break;
                 }
@@ -693,6 +701,7 @@ pub(crate) mod tests {
             width: 8,
             height: 8,
             tiles,
+            world_lock: None,
             objects: vec![],
             last_object_uid: 0,
             environment: None,
@@ -872,7 +881,8 @@ pub(crate) mod tests {
                 [130., 98.],
                 p.size,
                 [0., 1.],
-                CollisionQuery::Support
+                CollisionQuery::Support,
+                p.user_id
             )
             .unwrap()
         );
@@ -1062,7 +1072,8 @@ pub(crate) mod tests {
                 p.position,
                 p.size,
                 [0., -1.],
-                CollisionQuery::Sweep(1)
+                CollisionQuery::Sweep(1),
+                p.user_id
             )
             .unwrap()
         );
@@ -1101,6 +1112,7 @@ fn blocked(
     size: [f32; 2],
     offset: [f32; 2],
     query: CollisionQuery,
+    user_id: Option<i32>,
 ) -> Result<bool, String> {
     let p = [pos[0] + offset[0], pos[1] + offset[1]];
     let x0 = (p[0] / 32.).floor() as i32;
@@ -1124,6 +1136,15 @@ fn blocked(
             let hit = match item.collision_type {
                 0 => false,
                 1 => true,
+                3 => {
+                    tile.flags & 0x80 == 0
+                        && !world
+                            .can_edit(y as usize * world.width as usize + x as usize, user_id)?
+                }
+                6 => !tile
+                    .extra
+                    .as_ref()
+                    .is_some_and(|extra| extra.permits_user(user_id, tile.flags)),
                 2 => {
                     matches!(query, CollisionQuery::Support | CollisionQuery::Sweep(1))
                         && offset[1] > 0.

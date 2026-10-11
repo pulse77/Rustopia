@@ -129,6 +129,10 @@ Logs: `title-client/validation/network-b09c9f633cd044cdaaa33ca78ac73bcc/`.
 `title-client/dist/growtopia-rs.exe` was refreshed from the final release output;
 SHA256 `3b1d9d7ffa42bb97acb9685dcb30e571de9faef980aa6821a47d42cfbdb98749`.
 
+Update: ordinary access-door collision3 and VIP collision6 are now implemented
+with native denied/owner endpoint checks. See
+[access-door evidence](door-collision-research/README.md) for scope and limits.
+
 Full native runtime parity remains unverified. Special contacts, equipment,
 water, slipperiness, external motion and access-dependent collision types are
 still pending. The ordinary support and permission coverage retains the limits

@@ -83,6 +83,7 @@ impl Scene {
             width,
             height,
             tiles: Vec::with_capacity((width * height) as usize),
+            world_lock: None,
             objects: Vec::new(),
             last_object_uid: 0,
             environment: None,

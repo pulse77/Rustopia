@@ -6,6 +6,8 @@ mod avatar_render;
 mod benchmark;
 mod dialog;
 mod dialog_view;
+#[cfg(test)]
+mod door_collision_tests;
 mod dropped_items;
 mod interaction;
 mod interaction_effects;

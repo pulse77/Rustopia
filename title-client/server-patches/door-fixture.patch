@@ -1,0 +1,54 @@
+diff --git a/gameplay.hpp b/gameplay.hpp
+--- a/gameplay.hpp
++++ b/gameplay.hpp
+@@ -59,6 +59,8 @@ struct World {
+     std::vector<uint32_t> item_reset_seconds;
+     std::vector<uint32_t> item_grow_seconds;
+     std::vector<uint8_t> item_collision;
++    struct FixtureTile { uint16_t flags=0,parent=0; wire::Bytes extra; };
++    std::map<size_t,FixtureTile> fixture_tiles;
+     struct Tree { uint64_t planted; uint32_t duration; uint8_t fruit=3; bool mature_sent=false; };
+     std::map<size_t,Tree> trees;
+     static uint32_t tree_age(const Tree& tree,uint64_t now) {
+@@ -107,8 +109,14 @@ struct World {
+         for(int y=0;y<60;++y) for(int x=0;x<100;++x) {
+             bool door=x==50 && y==24;
+             auto tree=trees.find(size_t(y*100+x));
+-            w.u16(foreground[y*100+x]); w.u16(background[y*100+x]); w.u16(0); w.u16(tree!=trees.end()?0x11:(door?1:0));
+-            if(door) { w.u8(1); w.str16("EXIT"); w.u8(0); }
++            auto configured=fixture_tiles.find(size_t(y*100+x));
++            const bool custom=configured!=fixture_tiles.end();
++            const auto parent=custom?configured->second.parent:0;
++            const uint16_t flags=custom?uint16_t(configured->second.flags|(parent?2:0)):(tree!=trees.end()?0x11:(door?1:0));
++            w.u16(foreground[y*100+x]); w.u16(background[y*100+x]); w.u16(0); w.u16(flags);
++            if(flags&2) w.u16(uint16_t(parent));
++            if(custom) w.data.insert(w.data.end(),configured->second.extra.begin(),configured->second.extra.end());
++            else if(door) { w.u8(1); w.str16("EXIT"); w.u8(0); }
+             else if(tree!=trees.end()) { w.u8(4); w.u32(tree_age(tree->second,now)); w.u8(tree->second.fruit); }
+         }
+         w.u32(uint32_t(drops.size())); w.u32(last_uid);
+diff --git a/session.hpp b/session.hpp
+--- a/session.hpp
++++ b/session.hpp
+@@ -99,7 +99,7 @@ static std::string spawn_record(const Session& s,const std::string& type) {
+-    return "spawn|avatar\nnetID|"+std::to_string(s.id)+"\nuserID|"+std::to_string(s.id)
++    return "spawn|avatar\nnetID|"+std::to_string(s.id)+"\nuserID|"+std::to_string(s.id+700)
+         +"\nname|"+s.name+"\ncountry|"+s.country
+         +"\nposXY|"+std::to_string(s.x)+"|"+std::to_string(s.y)+"\ntype|"+type
+         +"\ninvis|0\nmstate|0\nsmstate|0\ncolrect|0|0|20|30\n";
+@@ -123,7 +123,9 @@ static void world_menu(ENetPeer* peer,Session& s) {
+     s.activity=false; s.edit_warning=false;
+ }
++#include "door_fixture.hpp"
+ static void join_test(ENetPeer* peer,Session& s,const Options& options) {
++    door_fixture_prepare(s);
+     s.respawn_at=0;
+     s.movement.clear();
+     s.x=options.spawn_mode=="air"?160.0f:1600.0f;
+@@ -158,6 +160,7 @@ static void handle_text(ENetPeer* peer,Session& s,const Options& options,const wire::Items& items,
+                         uint32_t type,const std::map<std::string,std::string>& f) {
++    if(door_fixture_request(peer,s,f)) return;
+     bool login=f.count("requestedName") || f.count("tankIDName");
+     if(login) {
+         if(s.phase!=Phase::hello) { log("UNEXPECTED duplicate login state="+phase_name(s.phase)); return; }
+         log("LOGIN candidate detected; game_version="+printable(field(f,"game_version"))

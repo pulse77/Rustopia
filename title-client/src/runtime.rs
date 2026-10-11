@@ -28,6 +28,7 @@ struct Options {
     movement_probe: bool,
     interaction_probe: bool,
     dialog_probe: bool,
+    door_probe: bool,
     seed_probe: bool,
     hazard_probe: bool,
     multiplayer_probe: bool,
@@ -133,6 +134,7 @@ impl Options {
         let mut movement_probe = false;
         let mut interaction_probe = false;
         let mut dialog_probe = false;
+        let mut door_probe = false;
         let mut seed_probe = false;
         let mut hazard_probe = false;
         let mut multiplayer_probe = false;
@@ -195,8 +197,13 @@ impl Options {
                     world_select_probe = true;
                     movement_probe = true;
                 }
-                "--interaction-probe" | "--seed-probe" | "--hazard-probe" | "--dialog-probe" => {
+                "--interaction-probe"
+                | "--seed-probe"
+                | "--hazard-probe"
+                | "--dialog-probe"
+                | "--door-probe" => {
                     dialog_probe = arg == "--dialog-probe";
+                    door_probe = arg == "--door-probe";
                     seed_probe = arg == "--seed-probe";
                     hazard_probe = arg == "--hazard-probe";
                     let name = args
@@ -206,7 +213,8 @@ impl Options {
                     world_load_probe = Some(name);
                     network_probe = true;
                     world_select_probe = true;
-                    interaction_probe = !seed_probe && !hazard_probe && !dialog_probe;
+                    interaction_probe =
+                        !seed_probe && !hazard_probe && !dialog_probe && !door_probe;
                 }
                 "--world-capture" => {
                     world_capture = Some(PathBuf::from(
@@ -371,6 +379,7 @@ impl Options {
             movement_probe,
             interaction_probe,
             dialog_probe,
+            door_probe,
             seed_probe,
             hazard_probe,
             multiplayer_probe,
@@ -823,6 +832,19 @@ pub fn run() -> Result<(), String> {
         return crate::network::check_items(path);
     }
     if opts.network_probe {
+        if opts.door_probe {
+            if opts.world_load_probe.as_deref() != Some("TEST") {
+                return Err("door probe requires the isolated TEST door fixture".into());
+            }
+            return crate::network::door_probe::run(
+                opts.server.unwrap(),
+                opts.items.as_deref(),
+                crate::network::MediaConfig {
+                    assets: opts.root.clone(),
+                    cache: opts.media_cache.clone(),
+                },
+            );
+        }
         if opts.dialog_probe {
             return crate::network::dialog_probe::run(
                 opts.server.unwrap(),

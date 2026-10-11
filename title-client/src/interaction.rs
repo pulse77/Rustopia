@@ -56,6 +56,9 @@ pub fn tile_change_at(
         if tile.foreground != 0 {
             tile.foreground = 0;
             tile.extra = None;
+            if world.world_lock == Some(i) {
+                world.world_lock = None;
+            }
             tile.flags &= !(1 | 4 | 0x40 | 0x80 | 0x200);
         } else {
             tile.background = 0;
@@ -93,6 +96,9 @@ pub fn tile_change_at(
             tile.foreground = id;
             tile.extra = None;
             tile.flags &= !1;
+            if world.world_lock == Some(i) {
+                world.world_lock = None;
+            }
         }
         Ok(Some(id))
     }

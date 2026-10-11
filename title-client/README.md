@@ -361,6 +361,15 @@ contracts and provenance are in `../docs/world-selection-research.md` and
 `../docs/world-loading-research.md`. Initial tile rendering, camera and selector
 floater placement remain approximate. No original runtime parity is claimed.
 
+## Door Collisions
+
+Air Vents and ordinary access doors now obey unowned/public/owner/access-list
+permissions using userID, including parent and world locks. VIP Entrances use
+their own permissions. Native denied and owner collision endpoints match the
+reconstruction. Run `scripts/validate-doors.ps1` after building the copied door
+fixture with `scripts/build-door-fixture.ps1`. See
+[door evidence and special-door limitations](../docs/door-collision-research/README.md).
+
 ## Lava and death
 
 Ordinary punch/build hand animation and particles are implemented using the original `player_puncharm.rttex` and `particles.rttex`. Hand feedback starts on local interaction; successful server damage/break replies produce hit puffs. Building emits smaller puffs while the hand reaches toward the target. Remote hand actions are supported. See [implementation and remaining parity gaps](../docs/punch-effects-implementation.md).

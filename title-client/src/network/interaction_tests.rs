@@ -364,6 +364,7 @@ fn action_zero_breaks_foreground_then_background_including_fist() {
     tile.parent = 1;
     tile.flags = 0xffff;
     tile.extra = Some(crate::world::TileExtra::Door {
+        guild: None,
         label: b"TEST".to_vec(),
         flags: 0,
     });

@@ -1,0 +1,289 @@
+{
+  "instructions": [
+    {
+      "address": "1402928b8",
+      "instruction": "MOV qword ptr [RSP + 0x8],RBX"
+    },
+    {
+      "address": "1402928bd",
+      "instruction": "MOV qword ptr [RSP + 0x10],RSI"
+    },
+    {
+      "address": "1402928c2",
+      "instruction": "PUSH RDI"
+    },
+    {
+      "address": "1402928c3",
+      "instruction": "SUB RSP,0x20"
+    },
+    {
+      "address": "1402928c7",
+      "instruction": "MOV RBX,RCX"
+    },
+    {
+      "address": "1402928ca",
+      "instruction": "XOR ESI,ESI"
+    },
+    {
+      "address": "1402928cc",
+      "instruction": "MOV ECX,dword ptr [0x14050bde4]"
+    },
+    {
+      "address": "1402928d2",
+      "instruction": "MOV EDI,EDX"
+    },
+    {
+      "address": "1402928d4",
+      "instruction": "ADD ECX,0x47"
+    },
+    {
+      "address": "1402928d7",
+      "instruction": "MOV dword ptr [0x14050bde4],ECX"
+    },
+    {
+      "address": "1402928dd",
+      "instruction": "MOV RAX,qword ptr [RBX + 0x28]"
+    },
+    {
+      "address": "1402928e1",
+      "instruction": "TEST RAX,RAX"
+    },
+    {
+      "address": "1402928e4",
+      "instruction": "JZ 0x1402928ec"
+    },
+    {
+      "address": "1402928e6",
+      "instruction": "CMP byte ptr [RAX + 0x8],0x3"
+    },
+    {
+      "address": "1402928ea",
+      "instruction": "JZ 0x140292902"
+    },
+    {
+      "address": "1402928ec",
+      "instruction": "CMP word ptr [RBX + 0x5c],SI"
+    },
+    {
+      "address": "1402928f0",
+      "instruction": "JNZ 0x140292902"
+    },
+    {
+      "address": "1402928f2",
+      "instruction": "CMP qword ptr [R8 + 0x138],RSI"
+    },
+    {
+      "address": "1402928f9",
+      "instruction": "JNZ 0x140292902"
+    },
+    {
+      "address": "1402928fb",
+      "instruction": "MOV AL,0x1"
+    },
+    {
+      "address": "1402928fd",
+      "instruction": "JMP 0x14029299f"
+    },
+    {
+      "address": "140292902",
+      "instruction": "TEST RAX,RAX"
+    },
+    {
+      "address": "140292905",
+      "instruction": "JZ 0x140292960"
+    },
+    {
+      "address": "140292907",
+      "instruction": "CMP byte ptr [RAX + 0x8],0x3"
+    },
+    {
+      "address": "14029290b",
+      "instruction": "JNZ 0x140292960"
+    },
+    {
+      "address": "14029290d",
+      "instruction": "ADD ECX,0x4d"
+    },
+    {
+      "address": "140292910",
+      "instruction": "MOV dword ptr [0x14050bde4],ECX"
+    },
+    {
+      "address": "140292916",
+      "instruction": "CALL 0x1402d3d58"
+    },
+    {
+      "address": "14029291b",
+      "instruction": "MOV R8D,EAX"
+    },
+    {
+      "address": "14029291e",
+      "instruction": "MOV EAX,0x51eb851f"
+    },
+    {
+      "address": "140292923",
+      "instruction": "IMUL R8D"
+    },
+    {
+      "address": "140292926",
+      "instruction": "SAR EDX,0x5"
+    },
+    {
+      "address": "140292929",
+      "instruction": "MOV ECX,EDX"
+    },
+    {
+      "address": "14029292b",
+      "instruction": "SHR ECX,0x1f"
+    },
+    {
+      "address": "14029292e",
+      "instruction": "ADD EDX,ECX"
+    },
+    {
+      "address": "140292930",
+      "instruction": "IMUL ECX,EDX,0x64"
+    },
+    {
+      "address": "140292933",
+      "instruction": "SUB R8D,ECX"
+    },
+    {
+      "address": "140292936",
+      "instruction": "CMP R8D,0x52"
+    },
+    {
+      "address": "14029293a",
+      "instruction": "JNZ 0x140292988"
+    },
+    {
+      "address": "14029293c",
+      "instruction": "MOVSS XMM1,dword ptr [0x14050bde8]"
+    },
+    {
+      "address": "140292944",
+      "instruction": "MOVSX EAX,byte ptr [0x14050bde0]"
+    },
+    {
+      "address": "14029294b",
+      "instruction": "MOVD XMM0,EAX"
+    },
+    {
+      "address": "14029294f",
+      "instruction": "CVTDQ2PS XMM0,XMM0"
+    },
+    {
+      "address": "140292952",
+      "instruction": "ADDSS XMM1,XMM0"
+    },
+    {
+      "address": "140292956",
+      "instruction": "MOVSS dword ptr [0x14050bde8],XMM1"
+    },
+    {
+      "address": "14029295e",
+      "instruction": "JMP 0x140292988"
+    },
+    {
+      "address": "140292960",
+      "instruction": "MOVZX EAX,word ptr [RBX + 0x5c]"
+    },
+    {
+      "address": "140292964",
+      "instruction": "TEST AX,AX"
+    },
+    {
+      "address": "140292967",
+      "instruction": "JNZ 0x14029297d"
+    },
+    {
+      "address": "140292969",
+      "instruction": "MOV RAX,qword ptr [R8 + 0x138]"
+    },
+    {
+      "address": "140292970",
+      "instruction": "TEST RAX,RAX"
+    },
+    {
+      "address": "140292973",
+      "instruction": "JZ 0x14029297b"
+    },
+    {
+      "address": "140292975",
+      "instruction": "MOVZX EAX,word ptr [RAX + 0xc]"
+    },
+    {
+      "address": "140292979",
+      "instruction": "JMP 0x14029297d"
+    },
+    {
+      "address": "14029297b",
+      "instruction": "MOV EAX,ESI"
+    },
+    {
+      "address": "14029297d",
+      "instruction": "MOVZX EBX,AX"
+    },
+    {
+      "address": "140292980",
+      "instruction": "SHL RBX,0x7"
+    },
+    {
+      "address": "140292984",
+      "instruction": "ADD RBX,qword ptr [R8 + 0x28]"
+    },
+    {
+      "address": "140292988",
+      "instruction": "TEST RBX,RBX"
+    },
+    {
+      "address": "14029298b",
+      "instruction": "JNZ 0x140292991"
+    },
+    {
+      "address": "14029298d",
+      "instruction": "XOR AL,AL"
+    },
+    {
+      "address": "14029298f",
+      "instruction": "JMP 0x14029299f"
+    },
+    {
+      "address": "140292991",
+      "instruction": "MOV RCX,qword ptr [RBX + 0x28]"
+    },
+    {
+      "address": "140292995",
+      "instruction": "MOV R8,RBX"
+    },
+    {
+      "address": "140292998",
+      "instruction": "MOV EDX,EDI"
+    },
+    {
+      "address": "14029299a",
+      "instruction": "CALL 0x1402972f0"
+    },
+    {
+      "address": "14029299f",
+      "instruction": "MOV RBX,qword ptr [RSP + 0x30]"
+    },
+    {
+      "address": "1402929a4",
+      "instruction": "MOV RSI,qword ptr [RSP + 0x38]"
+    },
+    {
+      "address": "1402929a9",
+      "instruction": "ADD RSP,0x20"
+    },
+    {
+      "address": "1402929ad",
+      "instruction": "POP RDI"
+    },
+    {
+      "address": "1402929ae",
+      "instruction": "RET"
+    }
+  ],
+  "count": 71
+}

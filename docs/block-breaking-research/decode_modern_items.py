@@ -11,7 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 KEY = b"PBG892FXX982ABC*"
 
-def decode(path):
+def decode(path, selected_ids=(), collision_types=()):
     data = path.read_bytes()
     pos = 0
     def take(n):
@@ -84,7 +84,7 @@ def decode(path):
         rec["modern_suffix_hex"] = data[suffix_start:pos].hex()
         if rec["fields"]["extension_v9_integers"][0] & 0x40000:
             property_bit_matches.append({k: rec["fields"][k] for k in ["id", "name", "action", "clothing_type", "extension_v9_integers"]})
-        if name in {"Dirt", "Rock", "Crystal Block", "Pickaxe", "Dirt Seed", "Rock Seed", "Crystal Seed", "Crystal Block Seed", "Pickaxe Seed"}:
+        if expected in selected_ids or rec["fields"]["collision_type"] in collision_types or name in {"Dirt", "Rock", "Crystal Block", "Pickaxe", "Dirt Seed", "Rock Seed", "Crystal Seed", "Crystal Block Seed", "Pickaxe Seed"}:
             rec["raw_record_hex"] = data[rec["record_start"]:pos].hex()
             found.append(rec)
     assert pos == len(data), (pos, len(data))

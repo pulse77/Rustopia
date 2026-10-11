@@ -9,6 +9,7 @@ pub struct World {
     pub width: u32,
     pub height: u32,
     pub tiles: Vec<Tile>,
+    pub world_lock: Option<usize>,
     pub objects: Vec<WorldObject>,
     pub last_object_uid: u32,
     pub environment: Option<WorldEnvironment>,
@@ -53,12 +54,55 @@ pub enum TileExtra {
     Door {
         label: Vec<u8>,
         flags: u8,
+        guild: Option<GuildData>,
     },
+    Sign {
+        label: Vec<u8>,
+        owner: i32,
+        guild: Option<GuildData>,
+    },
+    Lock(LockData),
     /// Complete serialized body, excluding the type byte. Meanings remain unresolved.
     Known {
         kind: u8,
         bytes: Vec<u8>,
     },
+}
+#[derive(Debug, Clone)]
+pub struct GuildData {
+    pub flags: u8,
+    pub fields: [u32; 4],
+}
+#[derive(Debug, Clone)]
+pub struct LockData {
+    pub flags: u8,
+    pub owner: i32,
+    pub access: Vec<i32>,
+    pub guild: Option<GuildData>,
+}
+impl TileExtra {
+    /// Windows1402972f0: public tile, owner, then exact user-ID membership.
+    /// Guild membership/rank is not inferred from a netID or the lock owner.
+    pub fn permits_user(&self, user_id: Option<i32>, tile_flags: u16) -> bool {
+        if tile_flags & 0x80 != 0 {
+            return true;
+        }
+        let Some(user_id) = user_id else {
+            return false;
+        };
+        match self {
+            Self::Lock(lock) => lock.owner == user_id || lock.access.contains(&user_id),
+            Self::Sign { owner, .. } => *owner == user_id,
+            _ => false,
+        }
+    }
+}
+/// Windows14027c04c, not a guess based on modern action/category flags.
+pub fn is_world_lock(id: u16) -> bool {
+    matches!(
+        id,
+        242 | 1796 | 7188 | 2408 | 2950 | 4428 | 4802 | 5260 | 5814 | 5980 | 8470
+    )
 }
 #[derive(Debug, Clone)]
 pub struct TreeGrowth {
@@ -123,6 +167,31 @@ pub struct WorldEnvironment {
     pub value: u32,
 }
 impl World {
+    pub fn refresh_world_lock(&mut self) {
+        self.world_lock = self.tiles.iter().rposition(|tile| {
+            is_world_lock(tile.foreground) && matches!(tile.extra, Some(TileExtra::Lock(_)))
+        });
+    }
+    /// Windows1402928b8 resolves own lock, parent lock, then world lock.
+    pub fn can_edit(&self, index: usize, user_id: Option<i32>) -> Result<bool, String> {
+        let tile = self.tiles.get(index).ok_or("access tile outside world")?;
+        let lock_index = if matches!(tile.extra, Some(TileExtra::Lock(_))) {
+            Some(index)
+        } else if tile.parent != 0 {
+            Some(tile.parent as usize)
+        } else {
+            self.world_lock
+        };
+        let Some(lock_index) = lock_index else {
+            return Ok(true);
+        };
+        let lock = self
+            .tiles
+            .get(lock_index)
+            .ok_or("parent lock outside world")?;
+        let extra = lock.extra.as_ref().ok_or("referenced lock has no extra")?;
+        Ok(extra.permits_user(user_id, lock.flags))
+    }
     pub fn parse(bytes: &[u8], items: &ItemDatabase) -> Result<Self, String> {
         if bytes.len() > 16 * 1024 * 1024 {
             return Err("world exceeds 16 MiB limit".into());
@@ -165,13 +234,35 @@ impl World {
             if flags & 2 != 0 {
                 parent = r.u16()?;
             }
-            let extra = if flags & 1 != 0 {
+            let mut extra = if flags & 1 != 0 {
                 let kind = r.u8()?;
                 if kind == 1 {
                     Some(TileExtra::Door {
                         label: r.string()?,
                         flags: r.u8()?,
+                        guild: None,
                     })
+                } else if kind == 2 {
+                    Some(TileExtra::Sign {
+                        label: r.string()?,
+                        owner: r.u32()? as i32,
+                        guild: None,
+                    })
+                } else if kind == 3 {
+                    let lock_flags = r.u8()?;
+                    let owner = r.u32()? as i32;
+                    let n = r.u32()? as usize;
+                    let access = r
+                        .take(n.checked_mul(4).ok_or("lock list overflow")?)?
+                        .chunks_exact(4)
+                        .map(|bytes| i32::from_le_bytes(bytes.try_into().unwrap()))
+                        .collect();
+                    Some(TileExtra::Lock(LockData {
+                        flags: lock_flags,
+                        owner,
+                        access,
+                        guild: None,
+                    }))
                 } else if kind == 4 {
                     Some(TileExtra::Tree(TreeGrowth::new(
                         r.u32()?,
@@ -182,10 +273,6 @@ impl World {
                     let start = r.pos;
                     // Only branches whose network=true body is independent of item metadata.
                     match kind {
-                        2 => {
-                            r.string()?;
-                            r.take(4)?;
-                        }
                         10 | 18 | 26 | 30 => {
                             r.take(5)?;
                         }
@@ -204,12 +291,6 @@ impl World {
                         }
                         20 | 64 => {
                             r.string()?;
-                        }
-                        // A lock has a byte, owner, count, and count u32 access IDs.
-                        3 => {
-                            r.take(5)?;
-                            let n = r.u32()? as usize;
-                            r.take(n.checked_mul(4).ok_or("lock list overflow")?)?;
                         }
                         25 => {
                             r.take(1)?;
@@ -230,6 +311,47 @@ impl World {
             } else {
                 None
             };
+            // ItemInfo+0x74 is v9 word0, distinct from the initial u16 item flags.
+            // Windows14029404c shared tail is present even on the network branch.
+            if let Some(extra) = &mut extra {
+                if items.records[foreground as usize]
+                    .extension_v9
+                    .as_ref()
+                    .is_some_and(|words| words[0] & 0x200 != 0)
+                {
+                    let start = r.pos;
+                    let guild_flags = if foreground == 5814 {
+                        match extra {
+                            TileExtra::Lock(lock) => lock.flags,
+                            _ => 0,
+                        }
+                    } else {
+                        r.u8()?
+                    };
+                    let mut fields = [0; 4];
+                    for field in &mut fields {
+                        *field = r.u32()?;
+                    }
+                    let guild = Some(GuildData {
+                        flags: guild_flags,
+                        fields,
+                    });
+                    match extra {
+                        TileExtra::Lock(lock) => {
+                            lock.flags = guild_flags;
+                            lock.guild = guild;
+                        }
+                        TileExtra::Sign { guild: target, .. }
+                        | TileExtra::Door { guild: target, .. } => *target = guild,
+                        TileExtra::Known { bytes, .. } => {
+                            bytes.extend_from_slice(&r.bytes[start..r.pos])
+                        }
+                        TileExtra::Tree(_) => {
+                            return Err("guild metadata on tree extra is not implemented".into());
+                        }
+                    }
+                }
+            }
             tiles.push(Tile {
                 foreground,
                 background,
@@ -278,17 +400,20 @@ impl World {
                 bytes.len() - r.pos
             ));
         }
-        Ok(Self {
+        let mut world = Self {
             version,
             flags,
             name,
             width,
             height,
             tiles,
+            world_lock: None,
             objects,
             last_object_uid,
             environment,
-        })
+        };
+        world.refresh_world_lock();
+        Ok(world)
     }
 }
 struct Reader<'a> {
@@ -411,7 +536,7 @@ mod tests {
         assert_eq!((w.width, w.height, w.tiles.len()), (100, 60, 6000));
         assert_eq!(w.name, b"TEST");
         assert!(
-            matches!(&w.tiles[2450].extra,Some(TileExtra::Door {label,flags:0}) if label==b"EXIT")
+            matches!(&w.tiles[2450].extra,Some(TileExtra::Door {label,flags:0,..}) if label==b"EXIT")
         );
         assert_eq!(w.tiles[2550].foreground, 8);
         assert_eq!(w.tiles[2500].background, 14);
