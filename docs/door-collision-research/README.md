@@ -98,6 +98,21 @@ proof of official world-lock presentation. Boundary presentation needs a
 separate scene/comparison. Steam Door punch toggling was user-observed but its
 full message/presentation path was not verified here.
 
+### World Locks Versus Area Locks
+
+User correction,2026-10-12, with a screenshot of the owner fixture:
+a World Lock protects the entire world globally and does **not** create
+per-door or per-section regional outlines. Explicit area locks (Small Lock,
+Big Lock, etc.) protect a bounded group of nearby tiles and have coverage
+regions/outlines. Exact coverage counts and selection rules still need recovery.
+
+The fixture's parent references to the World Lock produced misleading isolated
+green/red regions. This is a fixture construction error, not behavior to copy
+into the reconstructed client. Future world-lock-only comparison scenes should
+use global world-lock resolution without fabricated per-tile area-lock parents.
+Test parent-lock behavior separately with an actual explicit area lock and its
+coverage. Keep these permission scopes distinct when implementing overlays.
+
 ## Repeatable Verification
 
 From the workspace:
