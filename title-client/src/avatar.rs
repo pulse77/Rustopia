@@ -63,6 +63,7 @@ pub struct Player {
     pub contact_death: Option<[i32; 2]>,
     pending_flags: u32,
     hand_tile: [i32; 2],
+    hand_item: u16,
     remote: Option<(Movement, Movement, Duration)>,
     next_send: Duration,
     previous_packet: Vec<u8>,
@@ -117,6 +118,7 @@ impl Player {
             contact_death: None,
             pending_flags: 0,
             hand_tile: [-1; 2],
+            hand_item: 0,
             remote: None,
             next_send: Duration::ZERO,
             previous_packet: Vec::new(),
@@ -491,7 +493,33 @@ impl Player {
         let target = [tile[0] as f32 * 32. + 16., tile[1] as f32 * 32. + 16.];
         self.facing_left = target[0] < self.position[0] + self.size[0] * 0.5;
         self.pose.interact(target, build);
+        self.record_interaction(tile, build, 0);
+    }
+    /// Windows OnBuild1400b626c returns before entering the hand pose for seeds.
+    pub fn begin_build(
+        &mut self,
+        tile: [i32; 2],
+        item: u16,
+        seed: bool,
+        effects: &mut crate::interaction_effects::InteractionEffects,
+    ) {
+        if seed {
+            effects.emit_seed(
+                item,
+                [
+                    self.position[0] + self.size[0] * 0.5 - 20.,
+                    self.position[1],
+                ],
+                [tile[0] as f32 * 32. + 16., tile[1] as f32 * 32. + 28.8],
+            );
+        } else {
+            self.begin_hand(tile, true);
+        }
+        self.record_interaction(tile, true, item);
+    }
+    fn record_interaction(&mut self, tile: [i32; 2], build: bool, item: u16) {
         self.hand_tile = tile;
+        self.hand_item = item;
         if self.local {
             self.pending_flags |= if build { 0xc00 } else { 0xa00 };
             self.force_send = true;
@@ -507,6 +535,8 @@ impl Player {
             | if self.facing_left { 0x10 } else { 0 }
             | if self.grounded { 0x20 } else { 0 };
         b[16..20].copy_from_slice(&flags.to_le_bytes());
+        // Native avatar+224 -> movement header+14: the item used by OnBuild.
+        b[24..28].copy_from_slice(&u32::from(self.hand_item).to_le_bytes());
         for (off, value) in [
             (28, (self.position[0] + 0.5).floor()),
             (32, (self.position[1] + 0.5).floor()),
@@ -524,6 +554,7 @@ impl Player {
         b[52..56].copy_from_slice(&tile[1].to_le_bytes());
         self.pending_flags = 0;
         self.hand_tile = [-1; 2];
+        self.hand_item = 0;
         self.force_send = false;
         self.next_send = now + Duration::from_millis(200);
         if b == self.previous_packet {

@@ -20,6 +20,17 @@ pub fn draw_icon(
     item: &ItemInfo,
     r: crate::render::Rect,
 ) {
+    draw_icon_alpha(c, textures, item, r, 1.);
+}
+
+/// The flying seed renderer supplies a fading alpha to the same native item draw helper.
+pub fn draw_icon_alpha(
+    c: &mut crate::render::Canvas,
+    textures: &std::collections::HashMap<String, crate::assets::TextureData>,
+    item: &ItemInfo,
+    r: crate::render::Rect,
+    opacity: f32,
+) {
     use crate::render::{Rect, WHITE};
     if item.action == 19 && !matches!(item.id, 0x263 | 0x1167) {
         if let Some(t) = textures.get("game/seed.rttex") {
@@ -34,7 +45,7 @@ pub fn draw_icon(
                 (item.seed_overlay, 1, item.seed_overlay_color, 0.6),
             ] {
                 let mut tint = item_color(color);
-                tint[3] = (tint[3] as f32 * alpha) as u8;
+                tint[3] = (tint[3] as f32 * alpha * opacity) as u8;
                 c.blit(
                     t,
                     Rect {
@@ -61,7 +72,7 @@ pub fn draw_icon(
                     h: 32.,
                 },
                 r,
-                WHITE,
+                [WHITE[0], WHITE[1], WHITE[2], (255. * opacity) as u8],
                 false,
             );
         }

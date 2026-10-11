@@ -1,0 +1,12 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"140244d94\":\"\\r\\nvoid FUN_140244d94(longlong param_1,longlong param_2,undefined4 param_3)\\r\\n\\r\\n{\\r\\n  byte bVar1;\\r\\n  \\r\\n  if (*(longlong *)(param_1 + 0x1c8) == 0) {\\r\\n    *(uint *)(param_1 + 0x1dc) = *(uint *)(param_1 + 0x1dc) | 0xc00;\\r\\n  }\\r\\n  bVar1 = *(byte *)(param_2 + 0xb);\\r\\n  *(uint *)(param_1 + 0x178) = (uint)*(byte *)(param_2 + 10);\\r\\n  DAT_14040b7ac = DAT_14040b7ac + 1;\\r\\n  *(uint *)(param_1 + 0x17c) = (uint)bVar1;\\r\\n  *(undefined4 *)(param_1 + 0x224) = param_3;\\r\\n  FUN_1400b626c(param_1 + 0x3c8);\\r\\n  if (DAT_14040b7b0 < 123.569) {\\r\\n    DAT_14040b7ac = DAT_14040b7ac - DAT_14040b7a8;\\r\\n  }\\r\\n  return;\\r\\n}\\r\\n\\r\\n\",\"1401aa7cc\":\"\\r\\nvoid FUN_1401aa7cc(longlong param_1)\\r\\n\\r\\n{\\r\\n  undefined8 uVar1;\\r\\n  undefined4 uVar2;\\r\\n  \\r\\n  DAT_14040b37c = DAT_14040b37c + 0x3e;\\r\\n  if (*(int *)(param_1 + 0x224) == 0) {\\r\\n    uVar1 = FUN_1400a2050();\\r\\n    uVar2 = FUN_1400077e8(uVar1);\\r\\n    uVar2 = FUN_140008a88(uVar2);\\r\\n    *(undefined4 *)(param_1 + 0x224) = uVar2;\\r\\n  }\\r\\n  return;\\r\\n}\\r\\n\\r\\n\"}"
+    }
+  ],
+  "structuredContent": {
+    "result": "{\"140244d94\":\"\\r\\nvoid FUN_140244d94(longlong param_1,longlong param_2,undefined4 param_3)\\r\\n\\r\\n{\\r\\n  byte bVar1;\\r\\n  \\r\\n  if (*(longlong *)(param_1 + 0x1c8) == 0) {\\r\\n    *(uint *)(param_1 + 0x1dc) = *(uint *)(param_1 + 0x1dc) | 0xc00;\\r\\n  }\\r\\n  bVar1 = *(byte *)(param_2 + 0xb);\\r\\n  *(uint *)(param_1 + 0x178) = (uint)*(byte *)(param_2 + 10);\\r\\n  DAT_14040b7ac = DAT_14040b7ac + 1;\\r\\n  *(uint *)(param_1 + 0x17c) = (uint)bVar1;\\r\\n  *(undefined4 *)(param_1 + 0x224) = param_3;\\r\\n  FUN_1400b626c(param_1 + 0x3c8);\\r\\n  if (DAT_14040b7b0 < 123.569) {\\r\\n    DAT_14040b7ac = DAT_14040b7ac - DAT_14040b7a8;\\r\\n  }\\r\\n  return;\\r\\n}\\r\\n\\r\\n\",\"1401aa7cc\":\"\\r\\nvoid FUN_1401aa7cc(longlong param_1)\\r\\n\\r\\n{\\r\\n  undefined8 uVar1;\\r\\n  undefined4 uVar2;\\r\\n  \\r\\n  DAT_14040b37c = DAT_14040b37c + 0x3e;\\r\\n  if (*(int *)(param_1 + 0x224) == 0) {\\r\\n    uVar1 = FUN_1400a2050();\\r\\n    uVar2 = FUN_1400077e8(uVar1);\\r\\n    uVar2 = FUN_140008a88(uVar2);\\r\\n    *(undefined4 *)(param_1 + 0x224) = uVar2;\\r\\n  }\\r\\n  return;\\r\\n}\\r\\n\\r\\n\"}"
+  },
+  "isError": false
+}

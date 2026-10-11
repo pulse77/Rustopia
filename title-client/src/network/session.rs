@@ -359,7 +359,7 @@ impl Session {
                 if let Some(player) = self.avatars.actors.get_mut(&update.net_id) {
                     let movement = crate::avatar::Movement::read(update.payload)?;
                     player.receive(movement, now);
-                    if !player.local && !player.dead && movement.flags & 0x800 != 0 {
+                    if !player.local && !player.dead && movement.flags & 0x600 != 0 {
                         let tile = [
                             crate::interaction::integer(update.payload, 44)?,
                             crate::interaction::integer(update.payload, 48)?,
@@ -369,7 +369,19 @@ impl Session {
                             .as_ref()
                             .is_some_and(|world| crate::interaction::index(world, tile).is_ok())
                         {
-                            player.begin_hand(tile, movement.flags & 0x400 != 0);
+                            if movement.flags & 0x400 != 0 {
+                                let id = crate::interaction::integer(update.payload, 20)?;
+                                if let Ok(id) = u16::try_from(id) {
+                                    let seed = self
+                                        .items
+                                        .as_ref()
+                                        .and_then(|db| db.records.get(id as usize))
+                                        .is_some_and(|item| item.action == 19);
+                                    player.begin_build(tile, id, seed, &mut self.avatars.effects);
+                                }
+                            } else {
+                                player.begin_hand(tile, false);
+                            }
                         }
                     }
                 }
@@ -674,12 +686,14 @@ impl Session {
                 existing.foreground
             }) != 0
             {
-                // An in-reach use attempt still presents the hand; map/inventory stay authoritative.
-                self.avatars
-                    .actors
-                    .get_mut(&self.avatars.local_id.unwrap())
-                    .unwrap()
-                    .begin_hand(tile, true);
+                // Ordinary block attempts present the hand. Seed planting takes a separate route.
+                if item.action != 19 {
+                    self.avatars
+                        .actors
+                        .get_mut(&self.avatars.local_id.unwrap())
+                        .unwrap()
+                        .begin_build(tile, id, false, &mut self.avatars.effects);
+                }
                 self.next_edit = self.clock + Duration::from_millis(200);
                 return Ok(false);
             }
@@ -690,11 +704,17 @@ impl Session {
         }
         self.outgoing.push_back(packet);
         // Base reload0.2 seconds: native initializer1400035f8; equipment modifiers pending.
-        self.avatars
+        let seed = item.action == 19;
+        let player = self
+            .avatars
             .actors
             .get_mut(&self.avatars.local_id.unwrap())
-            .unwrap()
-            .begin_hand(tile, id != 18);
+            .unwrap();
+        if id == 18 {
+            player.begin_hand(tile, false);
+        } else {
+            player.begin_build(tile, id, seed, &mut self.avatars.effects);
+        }
         self.next_edit = self.clock + Duration::from_millis(200);
         self.interaction_hint.clear();
         Ok(true)

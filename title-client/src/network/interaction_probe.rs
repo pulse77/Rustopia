@@ -49,6 +49,23 @@ pub fn run_seeds(connection: &mut Connection) -> Result<(), String> {
     if !connection.session.edit_tile([49, 24])? {
         return Err("seed request not queued".into());
     }
+    if connection
+        .session
+        .avatars
+        .local()
+        .unwrap()
+        .pose
+        .interaction
+        .is_some()
+        || !connection
+            .session
+            .avatars
+            .effects
+            .seed_flights()
+            .any(|flight| flight.item == 3)
+    {
+        return Err("seed planting did not start its flying sprite".into());
+    }
     if connection.session.inventory.quantity(3) != 2
         || connection.session.world.as_ref().unwrap().tiles[2449].foreground != 0
     {
@@ -63,8 +80,20 @@ pub fn run_seeds(connection: &mut Connection) -> Result<(), String> {
     let started = Instant::now();
     while started.elapsed() < Duration::from_millis(2200) {
         connection.poll();
+        connection.move_players(Default::default(), 0.01);
         std::thread::sleep(Duration::from_millis(10));
     }
+    if connection
+        .session
+        .avatars
+        .effects
+        .seed_flights()
+        .next()
+        .is_some()
+    {
+        return Err("seed flying sprite did not finish".into());
+    }
+    println!("seed animation PASS flying sprite -> arrival fade; no extended build hand");
     connection.session.leave_world()?;
     wait(connection, "seed leave", |s| {
         s.state == State::WorldSelectReady

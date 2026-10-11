@@ -14,6 +14,12 @@ UpdateBuild `1400bfb88` uses state 5, aims toward a randomly jittered point with
 
 ## Integration
 
+Seed placement was traced separately after this milestone: action19 bypasses
+the extended hand and launches a flying seed sprite. Movement packets now
+carry the placed item ID at header+20, allowing the same distinction for
+remote players. See [the native seed trace](seed-placement-animation/README.md).
+The ordinary block attempt behavior below does not apply to seeds.
+
 `Session::edit_tile` starts the local pose after checking the selected item and reach. A reachable occupied placement attempt also animates without sending a tile edit. This attempt presentation is a reconstruction policy pending a matched native occupied-tile observation. It shares the existing 200ms use cooldown. No map or inventory edits are predicted.
 
 Movement sends the hand target in packet offsets +44/+48 and flags 0xa00 for punch or 0xc00 for build. Remote subtype-0 packets start corresponding poses only for existing live remote actors with valid world coordinates. Local echoes do not restart the pose. Death clears it; world transitions replace the actor/effect container. Facing in the outgoing edit request follows the selected target.

@@ -1,5 +1,5 @@
-//! Ordinary interaction particles recovered from Windows 2.994.
-//! See docs/punch-effects-research/README.md for provenance and limits.
+//! Interaction puffs and flying seed sprites recovered from Windows 2.994.
+//! See docs/punch-effects-research and docs/seed-placement-animation for provenance and limits.
 use crate::{
     assets::TextureData,
     avatar::Camera,
@@ -23,12 +23,68 @@ struct Particle {
 #[derive(Clone, Debug)]
 pub struct InteractionEffects {
     particles: Vec<Particle>,
+    seeds: Vec<SeedFlight>,
     random: u32,
+}
+
+/// Windows FlyingObject type2, created by OnBuild for action19.
+#[derive(Clone, Debug)]
+pub struct SeedFlight {
+    pub item: u16,
+    pub position: [f32; 2],
+    pub destination: [f32; 2],
+    pub scale: f32,
+    pub alpha: f32,
+    velocity: [f32; 2],
+    acceleration: f32,
+    age: f32,
+}
+impl SeedFlight {
+    /// Windows1401c3cb8 type2. Native GameTimer delta is milliseconds /20.
+    fn tick(&mut self, dt: f32) -> bool {
+        self.age += dt;
+        if self.age > 2.5 {
+            return false;
+        }
+        let delta = dt * 50.;
+        let direction = [
+            self.destination[0] - self.position[0],
+            self.destination[1] - self.position[1],
+        ];
+        let distance = direction[0].hypot(direction[1]);
+        self.acceleration = (self.acceleration + delta * 0.06).min(1.);
+        if distance != 0. {
+            for axis in 0..2 {
+                self.velocity[axis] += direction[axis] / distance * self.acceleration * delta * 3.;
+            }
+        }
+        let speed = self.velocity[0].hypot(self.velocity[1]);
+        if speed > 5. {
+            self.velocity.iter_mut().for_each(|v| *v *= 5. / speed);
+        }
+        for axis in 0..2 {
+            self.position[axis] += self.velocity[axis] * delta;
+        }
+        self.scale -= self.scale * delta * 0.01;
+        let remaining =
+            (self.destination[0] - self.position[0]).hypot(self.destination[1] - self.position[1]);
+        if remaining < 20. {
+            let step = delta * 0.1;
+            for value in [&mut self.scale, &mut self.alpha] {
+                *value += (0.01 - *value).clamp(-step, step);
+            }
+            if self.scale < 0.02 || self.alpha < 0.02 {
+                return false;
+            }
+        }
+        true
+    }
 }
 impl Default for InteractionEffects {
     fn default() -> Self {
         Self {
             particles: Vec::new(),
+            seeds: Vec::new(),
             random: 0x0009_9450,
         }
     }
@@ -37,6 +93,56 @@ impl Default for InteractionEffects {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn planting_sprite_uses_seed_layers_moves_and_fades_without_build_puffs() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../Growtopia v2-994");
+        if !root.join("items.dat").is_file() {
+            return;
+        }
+        let items = crate::items::ItemDatabase::parse_network(
+            &std::fs::read(root.join("items.dat")).unwrap(),
+        )
+        .unwrap();
+        let mut textures = HashMap::new();
+        textures.insert(
+            "game/seed.rttex".into(),
+            crate::assets::load_texture(root.join("game/seed.rttex")).unwrap(),
+        );
+        let camera = Camera {
+            origin: [0.; 2],
+            zoom: 4.,
+        };
+        let mut effects = InteractionEffects::default();
+        effects.emit_seed(3, [20., 18.], [90., 35.]);
+        let mut sheet = Canvas::new(400, 640);
+        sheet.fill([96, 215, 242, 255]);
+        for row in 0..4 {
+            let mut image = Canvas::new(400, 160);
+            image.fill([96, 215, 242, 255]);
+            let blank = image.pixels.clone();
+            effects.draw_seeds(&mut image, &textures, &camera, &items);
+            assert_ne!(image.pixels, blank);
+            assert!(effects.particles.is_empty());
+            for y in 0..160 {
+                let dst = ((row * 160 + y) * 400 * 4) as usize;
+                let src = (y * 400 * 4) as usize;
+                sheet.pixels[dst..dst + 400 * 4].copy_from_slice(&image.pixels[src..src + 400 * 4]);
+            }
+            for _ in 0..6 {
+                effects.tick(1. / 60.);
+            }
+        }
+        assert!(effects.seeds[0].position[0] > 20.);
+        assert!(effects.seeds[0].scale < 1.);
+        for _ in 0..120 {
+            effects.tick(1. / 60.);
+        }
+        assert!(effects.seeds.is_empty());
+        sheet
+            .write_png(std::path::Path::new("target/seed-placement-flight.png"))
+            .unwrap();
+    }
 
     #[test]
     fn native_puff_lifetime_and_action_sizes() {
@@ -238,6 +344,50 @@ mod tests {
     }
 }
 impl InteractionEffects {
+    pub fn emit_seed(&mut self, item: u16, position: [f32; 2], destination: [f32; 2]) {
+        self.seeds.push(SeedFlight {
+            item,
+            position,
+            destination,
+            scale: 1.,
+            alpha: 1.,
+            velocity: [0.; 2],
+            acceleration: 0.1,
+            age: 0.,
+        });
+    }
+
+    pub fn seed_flights(&self) -> impl Iterator<Item = &SeedFlight> {
+        self.seeds.iter()
+    }
+
+    pub fn draw_seeds(
+        &self,
+        canvas: &mut Canvas,
+        textures: &HashMap<String, TextureData>,
+        camera: &Camera,
+        items: &crate::items::ItemDatabase,
+    ) {
+        for seed in &self.seeds {
+            if let Some(item) = items.records.get(seed.item as usize) {
+                let center = camera.project(seed.position);
+                let size = 32. * seed.scale * camera.zoom;
+                crate::tile_visuals::draw_icon_alpha(
+                    canvas,
+                    textures,
+                    item,
+                    Rect {
+                        x: center[0] - size * 0.5,
+                        y: center[1] - size * 0.5,
+                        w: size,
+                        h: size,
+                    },
+                    seed.alpha,
+                );
+            }
+        }
+    }
+
     pub fn jitter(&mut self) -> [f32; 2] {
         [self.random() * 32. - 16., self.random() * 32. - 16.]
     }
@@ -291,6 +441,7 @@ impl InteractionEffects {
         if !dt.is_finite() || dt <= 0. {
             return;
         }
+        self.seeds.retain_mut(|seed| seed.tick(dt));
         for particle in &mut self.particles {
             particle.remaining -= dt;
             if particle.remaining <= 0. {

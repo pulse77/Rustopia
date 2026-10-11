@@ -85,6 +85,14 @@ fn hand_feedback_precedes_reply_without_predicting_map_or_inventory_and_remote_u
     let mut s = session();
     s.inventory.select(2);
     assert!(s.edit_tile([2, 3]).unwrap());
+    let movement = s
+        .avatars
+        .actors
+        .get_mut(&1)
+        .unwrap()
+        .packet(Duration::ZERO)
+        .unwrap();
+    assert_eq!(crate::interaction::integer(&movement[4..], 20).unwrap(), 2);
     assert!(
         s.avatars
             .local()
@@ -133,6 +141,31 @@ fn seed_placement_is_authoritative_and_occupied_foreground_is_ignored() {
     s.inventory.select(3);
     s.world.as_mut().unwrap().tiles[26].foreground = 0;
     assert!(s.edit_tile([2, 3]).unwrap());
+    assert!(s.avatars.local().unwrap().pose.interaction.is_none());
+    let flight = s.avatars.effects.seed_flights().next().unwrap();
+    assert_eq!(flight.item, 3);
+    assert_eq!(flight.destination, [80., 124.8]);
+    let movement = s
+        .avatars
+        .actors
+        .get_mut(&1)
+        .unwrap()
+        .packet(Duration::ZERO)
+        .unwrap();
+    assert_eq!(
+        crate::interaction::integer(&movement[4..], 12).unwrap() & 0xc00,
+        0xc00
+    );
+    assert_eq!(crate::interaction::integer(&movement[4..], 20).unwrap(), 3);
+    assert_eq!(crate::interaction::integer(&movement[4..], 44).unwrap(), 2);
+    let idle = s
+        .avatars
+        .actors
+        .get_mut(&1)
+        .unwrap()
+        .packet(Duration::from_secs(1))
+        .unwrap();
+    assert_eq!(crate::interaction::integer(&idle[4..], 20).unwrap(), 0);
     assert_eq!(s.inventory.quantity(3), 5);
     assert!(s.world.as_ref().unwrap().tiles[26].extra.is_none());
     s.receive(&tile_packet(1, 3, [2, 3]), Duration::from_secs(5))
@@ -157,6 +190,38 @@ fn seed_placement_is_authoritative_and_occupied_foreground_is_ignored() {
     let tile = &s.world.as_ref().unwrap().tiles[26];
     assert_eq!(tile.foreground, 0);
     assert!(tile.extra.is_none());
+}
+
+#[test]
+fn remote_seed_build_uses_packet_item_and_world_leave_clears_flight() {
+    let mut s = session();
+    Arc::make_mut(s.items.as_mut().unwrap()).records[3].action = 19;
+    let mut remote = s.avatars.local().unwrap().clone();
+    remote.net_id = 2;
+    remote.local = false;
+    remote.pose.respawned();
+    s.avatars.actors.insert(2, remote);
+    let mut action = packet(0, 2);
+    integer(&mut action, 12, 0x400);
+    integer(&mut action, 20, 3);
+    integer(&mut action, 44, 2);
+    integer(&mut action, 48, 3);
+    s.receive(&action, Duration::from_millis(60)).unwrap();
+    assert!(s.avatars.actors[&2].pose.interaction.is_none());
+    assert_eq!(s.avatars.effects.seed_flights().count(), 1);
+    integer(&mut action, 20, 2);
+    s.receive(&action, Duration::from_millis(80)).unwrap();
+    assert!(
+        s.avatars.actors[&2]
+            .pose
+            .interaction
+            .as_ref()
+            .unwrap()
+            .build
+    );
+    assert_eq!(s.avatars.effects.seed_flights().count(), 1);
+    s.leave_world().unwrap();
+    assert_eq!(s.avatars.effects.seed_flights().count(), 0);
 }
 
 #[test]

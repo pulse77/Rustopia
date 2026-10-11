@@ -1,0 +1,53 @@
+[
+  {
+    "address": "1401c41d4",
+    "after": {
+      "status": "success",
+      "message": "Set comment at 1401c41d4"
+    },
+    "before": {
+      "address": "1401c41d4",
+      "plate": null,
+      "pre": null,
+      "eol": null,
+      "post": null,
+      "repeatable": null,
+      "comment": null,
+      "has_comment": false
+    }
+  },
+  {
+    "address": "1401c3cb8",
+    "after": {
+      "status": "success",
+      "message": "Set comment at 1401c3cb8"
+    },
+    "before": {
+      "address": "1401c3cb8",
+      "plate": null,
+      "pre": null,
+      "eol": null,
+      "post": null,
+      "repeatable": null,
+      "comment": null,
+      "has_comment": false
+    }
+  },
+  {
+    "address": "140062d4c",
+    "after": {
+      "status": "success",
+      "message": "Set comment at 140062d4c"
+    },
+    "before": {
+      "address": "140062d4c",
+      "plate": null,
+      "pre": null,
+      "eol": null,
+      "post": null,
+      "repeatable": null,
+      "comment": null,
+      "has_comment": false
+    }
+  }
+]

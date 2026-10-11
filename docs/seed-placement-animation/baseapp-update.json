@@ -1,0 +1,12 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"name\":\"FUN_140007558\",\"address\":\"140007558\",\"decompiled\":\"\\r\\nvoid FUN_140007558(longlong param_1)\\r\\n\\r\\n{\\r\\n  longlong lVar1;\\r\\n  undefined8 uVar2;\\r\\n  longlong *plVar3;\\r\\n  \\r\\n  FUN_140062d4c(param_1 + 0x2e0);\\r\\n  FUN_1400a7714();\\r\\n  lVar1 = FUN_1400a2098();\\r\\n  if (lVar1 != 0) {\\r\\n    uVar2 = FUN_1400a2098();\\r\\n    FUN_14006824c(uVar2);\\r\\n  }\\r\\n  lVar1 = FUN_1400a20b8();\\r\\n  if (lVar1 != 0) {\\r\\n    plVar3 = (longlong *)FUN_1400a20b8();\\r\\n    (**(code **)(*plVar3 + 0x50))(plVar3);\\r\\n  }\\r\\n  FUN_14000b160(param_1 + 0xa8,0);\\r\\n  return;\\r\\n}\\r\\n\\r\\n\"}"
+    }
+  ],
+  "structuredContent": {
+    "result": "{\"name\":\"FUN_140007558\",\"address\":\"140007558\",\"decompiled\":\"\\r\\nvoid FUN_140007558(longlong param_1)\\r\\n\\r\\n{\\r\\n  longlong lVar1;\\r\\n  undefined8 uVar2;\\r\\n  longlong *plVar3;\\r\\n  \\r\\n  FUN_140062d4c(param_1 + 0x2e0);\\r\\n  FUN_1400a7714();\\r\\n  lVar1 = FUN_1400a2098();\\r\\n  if (lVar1 != 0) {\\r\\n    uVar2 = FUN_1400a2098();\\r\\n    FUN_14006824c(uVar2);\\r\\n  }\\r\\n  lVar1 = FUN_1400a20b8();\\r\\n  if (lVar1 != 0) {\\r\\n    plVar3 = (longlong *)FUN_1400a20b8();\\r\\n    (**(code **)(*plVar3 + 0x50))(plVar3);\\r\\n  }\\r\\n  FUN_14000b160(param_1 + 0xa8,0);\\r\\n  return;\\r\\n}\\r\\n\\r\\n\"}"
+  },
+  "isError": false
+}

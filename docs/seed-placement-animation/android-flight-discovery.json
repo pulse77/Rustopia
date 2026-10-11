@@ -1,0 +1,8 @@
+{
+  "program": "/com.rtsoft.growtopia_2.994.apk/lib/arm64-v8a/libgrowtopia.so",
+  "address": "00a04654",
+  "named_function": "EffectManager::AddScaleToPosFromPosEffect(unsigned int, int, CL_Vec2<float>, CL_Vec2<float>)",
+  "evidence_type": "Fresh Ghidra decompile in this pass; curated discovery mapping",
+  "corresponding_windows_function": "1401c4960",
+  "corroboration": "Same item ID and quantity parameters, supplied source/destination vectors, ramp0.1, velocity0, target mode2, avatarID-1, opacity1, maximum speed5, expiry tick+2500, seed action19 scale1 otherwise0.5. Windows fields and layouts were recovered independently; Android offsets are not transferred."
+}
