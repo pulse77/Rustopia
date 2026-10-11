@@ -544,6 +544,8 @@ impl Client {
             Action::WorldRespawn
             | Action::WorldGrowId
             | Action::InventoryStore
+            | Action::GemStore
+            | Action::WorldSocial
             | Action::InventoryDrop
             | Action::InventoryTrash
             | Action::InventoryInfo => {
@@ -551,6 +553,8 @@ impl Client {
                     Action::WorldRespawn => "respawn",
                     Action::WorldGrowId => "growid",
                     Action::InventoryStore => "store",
+                    Action::GemStore => "gem_store",
+                    Action::WorldSocial => "friends",
                     Action::InventoryDrop => "drop",
                     Action::InventoryTrash => "trash",
                     _ => "info",
@@ -581,9 +585,6 @@ impl Client {
                         Err(error) => self.message = Some(error),
                     }
                 }
-            }
-            Action::WorldSocial => {
-                self.message = Some("Social features are not available yet.".into())
             }
             Action::LeaveWorld => {
                 if let Some(connection) = self.connection.as_mut() {
@@ -1058,7 +1059,7 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
     }
     while let Some(line) = connection.session.console.pop_front() {
         client.selector.log.push(line);
-        if client.selector.log.len() > 32 {
+        if client.selector.log.len() > crate::network::CONSOLE_HISTORY_LIMIT {
             client.selector.log.remove(0);
         }
         client.dirty = true;
@@ -1324,15 +1325,28 @@ fn input(
                 if let (Some(world), Some(items)) =
                     (&connection.session.world, &connection.session.items)
                 {
-                    if let Some(tile) = crate::world_view::WorldRenderer::target_with_hud(
+                    if crate::world_view::WorldRenderer::target_with_hud(
                         world,
                         items,
                         &connection.session.avatars,
                         [window.width(), window.height()],
                         [p.x, p.y],
                         &hud,
-                    ) {
-                        if let Err(error) = connection.session.edit_tile(tile) {
+                    )
+                    .is_some()
+                    {
+                        let camera = crate::world_view::WorldRenderer::camera_with_hud(
+                            world,
+                            items,
+                            &connection.session.avatars,
+                            [window.width(), window.height()],
+                            &hud,
+                        );
+                        let position = [
+                            p.x / camera.zoom + camera.origin[0],
+                            p.y / camera.zoom + camera.origin[1],
+                        ];
+                        if let Err(error) = connection.session.interact_at(position) {
                             connection.session.interaction_hint = error;
                         }
                     }

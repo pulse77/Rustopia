@@ -68,6 +68,7 @@ pub enum Action {
     WorldSocial,
     InventoryTrash,
     InventoryStore,
+    GemStore,
     InventoryDrop,
     InventoryInfo,
 }

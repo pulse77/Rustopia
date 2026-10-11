@@ -162,7 +162,8 @@ pub fn tile_damage(
 }
 
 pub fn request(subtype: u8, value: u32, position: [f32; 2], tile: [i32; 2]) -> Vec<u8> {
-    let mut b = vec![0; 60];
+    // Native sender includes one unwritten framing byte; sanitize it deterministically.
+    let mut b = vec![0; 61];
     b[0] = 4;
     b[4] = subtype;
     b[24..28].copy_from_slice(&value.to_le_bytes());

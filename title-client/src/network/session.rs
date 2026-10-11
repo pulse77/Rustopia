@@ -5,6 +5,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 pub const ACCEPT: &[u8] = b"OnSuperMainStartAcceptLogonHrdxs47254722215a";
+// Rewrite resource policy: retain the observed 94-line search burst with headroom.
+pub const CONSOLE_HISTORY_LIMIT: usize = 512;
 #[cfg(test)]
 #[path = "player_tests.rs"]
 mod player_tests;
@@ -205,7 +207,7 @@ impl Session {
                                     .into_owned();
                             self.server_message = Some(message.clone());
                             self.console.push_back(message);
-                            if self.console.len() > 32 {
+                            if self.console.len() > CONSOLE_HISTORY_LIMIT {
                                 self.console.pop_front();
                             }
                         }
@@ -516,7 +518,7 @@ impl Session {
                 self.console.push_back(
                     String::from_utf8_lossy(&message[..message.len().min(512)]).into_owned(),
                 );
-                if self.console.len() > 32 {
+                if self.console.len() > CONSOLE_HISTORY_LIMIT {
                     self.console.pop_front();
                 }
             }
@@ -646,6 +648,48 @@ impl Session {
         }
         Ok(())
     }
+    pub fn interact_at(&mut self, point: [f32; 2]) -> Result<bool, String> {
+        if point
+            .iter()
+            .any(|value| !value.is_finite() || value.abs() > 1_000_000.)
+        {
+            return Err("invalid interaction point".into());
+        }
+        if self.inventory.selected == 32
+            && self.avatars.local().is_some_and(|player| {
+                point[0] >= player.position[0]
+                    && point[0] < player.position[0] + player.size[0]
+                    && point[1] >= player.position[1]
+                    && point[1] < player.position[1] + player.size[1]
+            })
+        {
+            return self.wrench_self();
+        }
+        self.edit_tile([
+            (point[0] / 32.).floor() as i32,
+            (point[1] / 32.).floor() as i32,
+        ])
+    }
+    pub fn wrench_self(&mut self) -> Result<bool, String> {
+        if self.state != State::WorldLoaded
+            || !self.inventory.ready
+            || self.inventory.selected != 32
+            || self.clock < self.next_edit
+        {
+            return Ok(false);
+        }
+        let player = self.avatars.local().ok_or("no local avatar")?;
+        if player.frozen || player.dead {
+            return Ok(false);
+        }
+        self.outgoing.push_back(wire::text_packet(
+            2,
+            &format!("action|wrench\n|netid|{}\n", player.net_id),
+        ));
+        self.next_edit = self.clock + Duration::from_millis(200);
+        self.interaction_hint.clear();
+        Ok(true)
+    }
     pub fn edit_tile(&mut self, tile: [i32; 2]) -> Result<bool, String> {
         if self.state != State::WorldLoaded || !self.inventory.ready || self.clock < self.next_edit
         {
@@ -661,15 +705,20 @@ impl Session {
         if self.inventory.quantity(id) == 0 {
             return Err("Select an item from your inventory.".into());
         }
-        if id == 32 {
-            return Err("Wrench interactions are not implemented yet.".into());
-        }
         let item = self
             .items
             .as_ref()
             .and_then(|db| db.records.get(id as usize))
             .ok_or("selected item missing metadata")?;
-        if id != 18 && item.action != 19 && !crate::interaction::ordinary(item.action) {
+        let wrench = id == 32;
+        // Only the special items captured in this session; replies remain unimplemented.
+        let special_request = matches!((id, item.action), (242, 3) | (1404, 8));
+        if id != 18
+            && !wrench
+            && !special_request
+            && item.action != 19
+            && !crate::interaction::ordinary(item.action)
+        {
             return Err(
                 "This item needs a special interaction that is not implemented yet.".into(),
             );
@@ -684,7 +733,7 @@ impl Session {
         {
             return Err("Move closer to this tile.".into());
         }
-        if id != 18 {
+        if id != 18 && !wrench {
             let existing = &world.tiles[i];
             if (if crate::interaction::background(item.action) {
                 existing.background
@@ -716,10 +765,13 @@ impl Session {
             .actors
             .get_mut(&self.avatars.local_id.unwrap())
             .unwrap();
-        if id == 18 {
-            player.begin_hand(tile, false);
-        } else {
-            player.begin_build(tile, id, seed, &mut self.avatars.effects);
+        // Tile-wrench requests do not emit the observed punch/build movement flags.
+        if !wrench {
+            if id == 18 {
+                player.begin_hand(tile, false);
+            } else {
+                player.begin_build(tile, id, seed, &mut self.avatars.effects);
+            }
         }
         self.next_edit = self.clock + Duration::from_millis(200);
         self.interaction_hint.clear();
@@ -867,7 +919,9 @@ impl Session {
                 "action|respawn\n".into()
             }
             "growid" => "action|growid\n".into(),
+            "friends" => "action|friends\n".into(),
             "store" => "action|store\nlocation|bottommenu\n".into(),
+            "gem_store" => "action|store\nlocation|gem\n".into(),
             "drop" | "trash" | "info" => {
                 if count == 0 {
                     return Err("Select an item first.".into());

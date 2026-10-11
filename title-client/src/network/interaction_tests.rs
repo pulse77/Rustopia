@@ -1,6 +1,6 @@
 //! Session-level protocol checks; authoritative updates must precede state edits.
 use super::{
-    session::{Session, State},
+    session::{CONSOLE_HISTORY_LIMIT, Session, State},
     wire::{self, Message},
 };
 use std::{sync::Arc, time::Duration};
@@ -569,6 +569,13 @@ fn hud_requests_preserve_inventory_and_use_recovered_forms() {
         s.take_outgoing().unwrap(),
         wire::text_packet(2, "action|store\nlocation|bottommenu\n")
     );
+    for (action, body) in [
+        ("friends", "action|friends\n"),
+        ("gem_store", "action|store\nlocation|gem\n"),
+    ] {
+        s.hud_request(action).unwrap();
+        assert_eq!(s.take_outgoing().unwrap(), wire::text_packet(2, body));
+    }
     assert!(s.hud_request("drop").is_err());
     assert!(s.take_outgoing().is_none());
     s.inventory.select(2);
@@ -615,15 +622,154 @@ fn chat_and_commands_use_native_text_envelope() {
 #[test]
 fn text_log_replies_reach_bounded_chat_history() {
     let mut s = session();
-    for index in 0..40 {
+    for index in 0..94 {
         s.receive(
             &wire::text_packet(3, &format!("action|log\nmsg|Reply {index}")),
             Duration::ZERO,
         )
         .unwrap();
     }
-    assert_eq!(s.console.len(), 32);
-    assert_eq!(s.console.front().unwrap(), "Reply 8");
-    assert_eq!(s.console.back().unwrap(), "Reply 39");
-    assert_eq!(s.server_message.as_deref(), Some("Reply 39"));
+    assert_eq!(s.console.len(), 94);
+    assert_eq!(s.console.front().unwrap(), "Reply 0");
+    assert_eq!(s.console.back().unwrap(), "Reply 93");
+    for index in 94..CONSOLE_HISTORY_LIMIT + 5 {
+        s.receive(
+            &wire::text_packet(3, &format!("action|log\nmsg|Reply {index}")),
+            Duration::ZERO,
+        )
+        .unwrap();
+    }
+    assert_eq!(s.console.len(), CONSOLE_HISTORY_LIMIT);
+    assert_eq!(s.console.front().unwrap(), "Reply 5");
+    assert_eq!(
+        s.console.back().unwrap(),
+        &format!("Reply {}", CONSOLE_HISTORY_LIMIT + 4)
+    );
+}
+
+#[test]
+fn wrench_self_is_a_text_request_and_never_edits_the_world() {
+    let mut s = session();
+    s.inventory.select(32);
+    let before = s.inventory.clone();
+    let revision = s.scene_revision;
+    let player = s.avatars.local().unwrap();
+    let point = [
+        player.position[0] + player.size[0] * 0.5,
+        player.position[1] + player.size[1] * 0.5,
+    ];
+    assert!(s.interact_at(point).unwrap());
+    assert_eq!(
+        s.take_outgoing().unwrap(),
+        wire::text_packet(2, "action|wrench\n|netid|1\n")
+    );
+    assert!(!s.interact_at(point).unwrap());
+    assert!(s.take_outgoing().is_none());
+    s.tick(Duration::from_millis(200)).unwrap();
+    s.avatars.actors.get_mut(&1).unwrap().frozen = true;
+    assert!(!s.wrench_self().unwrap());
+    s.avatars.actors.get_mut(&1).unwrap().frozen = false;
+    s.avatars.actors.get_mut(&1).unwrap().dead = true;
+    assert!(!s.wrench_self().unwrap());
+    s.avatars.actors.get_mut(&1).unwrap().dead = false;
+    s.state = State::WorldSelectReady;
+    assert!(!s.wrench_self().unwrap());
+    assert_eq!(s.inventory.stacks, before.stacks);
+    assert_eq!(s.scene_revision, revision);
+    assert!(s.interact_at([f32::NAN, 0.]).is_err());
+}
+
+#[test]
+fn tile_wrench_targets_occupied_tiles_without_build_flags_or_inventory_changes() {
+    let mut s = session();
+    s.inventory.select(32);
+    s.world.as_mut().unwrap().tiles[26].foreground = 2;
+    assert!(s.edit_tile([2, 3]).unwrap());
+    let bytes = s.take_outgoing().unwrap();
+    assert_eq!(bytes.len(), 61);
+    assert_eq!(bytes[60], 0);
+    let Message::Update(update) = wire::decode(&bytes).unwrap() else {
+        panic!("expected update")
+    };
+    assert_eq!(update.subtype, 3);
+    assert_eq!(crate::interaction::integer(update.payload, 20).unwrap(), 32);
+    assert_eq!(crate::interaction::integer(update.payload, 44).unwrap(), 2);
+    assert_eq!(s.world.as_ref().unwrap().tiles[26].foreground, 2);
+    assert_eq!(s.inventory.quantity(32), 1);
+    let movement = s
+        .avatars
+        .actors
+        .get_mut(&1)
+        .unwrap()
+        .packet(Duration::ZERO)
+        .unwrap();
+    assert_eq!(
+        u32::from_le_bytes(movement[16..20].try_into().unwrap()) & 0xe00,
+        0
+    );
+}
+
+#[test]
+fn captured_special_item_requests_do_not_predict_successful_placement() {
+    for (id, action, position, tile, captured_hex) in [
+        (
+            242u16,
+            3,
+            [1898., 770.],
+            [60, 23],
+            "040000000300000000000000000000000000000000000000f20000000040ed44008040440000000000000000000000003c000000170000000000000060",
+        ),
+        (
+            1404u16,
+            8,
+            [1464., 770.],
+            [44, 23],
+            "0400000003000000000000000000000010000000000000007c0500000000b744008040440000000000000000000000002c000000170000000000000000",
+        ),
+    ] {
+        let mut s = session();
+        let db = Arc::make_mut(s.items.as_mut().unwrap());
+        let mut item = db.records[2].clone();
+        item.id = u32::from(id);
+        item.action = action;
+        db.records.resize(id as usize + 1, item.clone());
+        db.records[id as usize] = item;
+        let world = s.world.as_mut().unwrap();
+        world.width = 100;
+        world.height = 60;
+        world.tiles.resize(6000, world.tiles[0].clone());
+        s.avatars.actors.get_mut(&1).unwrap().position = position;
+        s.inventory.add(id, 200, s.items.as_ref().unwrap()).unwrap();
+        s.inventory.select(id);
+        let revision = s.scene_revision;
+        assert!(s.edit_tile(tile).unwrap());
+        let bytes = s.take_outgoing().unwrap();
+        let captured = (0..captured_hex.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&captured_hex[i..i + 2], 16).unwrap())
+            .collect::<Vec<_>>();
+        // Native seq694's unwritten trailer contains 0x60; compare the meaningful frame.
+        assert_eq!(&bytes[..60], &captured[..60]);
+        assert_eq!(bytes[60], 0);
+        assert_eq!(bytes.len(), 61);
+        assert_eq!(
+            u32::from_le_bytes(bytes[24..28].try_into().unwrap()),
+            id as u32
+        );
+        assert_eq!(
+            i32::from_le_bytes(bytes[48..52].try_into().unwrap()),
+            tile[0]
+        );
+        assert_eq!(
+            i32::from_le_bytes(bytes[52..56].try_into().unwrap()),
+            tile[1]
+        );
+        assert_eq!(bytes[16], if id == 1404 { 0x10 } else { 0 });
+        assert_eq!(s.inventory.quantity(id), 200);
+        assert_eq!(
+            s.world.as_ref().unwrap().tiles[(tile[1] * 100 + tile[0]) as usize].foreground,
+            0
+        );
+        assert_eq!(s.scene_revision, revision);
+    }
 }

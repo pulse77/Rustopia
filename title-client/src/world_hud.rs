@@ -585,6 +585,7 @@ pub fn draw(
         WHITE,
         false,
     );
+    hit(c, rect(v, [1410., 412., 118., 74.]), Action::GemStore);
     if hud.inventory_open && !hud.menu_open {
         let inv_rect = |mut r: [f32; 4]| {
             if r[1] != 1120. {
@@ -1051,6 +1052,12 @@ mod tests {
             &mut c, &res, &world, &db, &players, &inventory, &hud, &console,
         );
         assert!(c.hits.iter().any(|h| h.action == Action::WorldMenu));
+        assert!(c.hits.iter().any(|h| h.action == Action::WorldSocial));
+        assert!(
+            c.hits
+                .iter()
+                .any(|h| h.action == Action::GemStore && h.rect.contains(1495., 445.))
+        );
         assert!(c.hits.iter().any(|h| h.action == Action::SelectItem(32)));
         c.write_png(&output.join("inventory.png")).unwrap();
         hud.chat_open = true;

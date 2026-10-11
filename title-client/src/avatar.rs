@@ -529,7 +529,7 @@ impl Player {
         if !self.local || (!self.force_send && now < self.next_send) {
             return None;
         }
-        let mut b = vec![0; 60];
+        let mut b = vec![0; 61];
         b[..4].copy_from_slice(&4u32.to_le_bytes());
         let flags = self.pending_flags
             | if self.facing_left { 0x10 } else { 0 }
@@ -1016,7 +1016,8 @@ pub(crate) mod tests {
         )
         .unwrap();
         let bytes = p.packet(Duration::ZERO).unwrap();
-        assert_eq!(bytes.len(), 60);
+        assert_eq!(bytes.len(), 61);
+        assert_eq!(bytes[60], 0);
         let state = Movement::read(&bytes[4..]).unwrap();
         assert_eq!(state.velocity[1], -450.);
         assert_ne!(state.flags & 0x80, 0);

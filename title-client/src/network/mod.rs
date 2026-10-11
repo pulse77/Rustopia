@@ -10,6 +10,7 @@ pub(crate) mod wire;
 pub use media_job::MediaConfig;
 pub use media_job::default_cache as default_media_cache;
 use rusty_enet::{Event, Host, HostSettings, Packet, PeerID, RangeCoder};
+pub use session::CONSOLE_HISTORY_LIMIT;
 pub use session::State;
 pub use session::world_name as session_world_name;
 use std::{

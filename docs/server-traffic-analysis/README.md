@@ -10,6 +10,12 @@ This pass analyzes recorded traffic and current source. It does not change
 client/server runtime behavior, launch the reference game, inspect native memory,
 or establish complete protocol/visual parity.
 
+The subsequent [request implementation pass](implementation.md) now connects
+the confirmed self/tile wrench, friends, gem-store and selected special-item
+request routes, increases message retention and matches binary packet length.
+The source audit below records the earlier baseline; consult that update for
+current coverage and the remaining native UI/runtime checks.
+
 ## Capture And Provenance
 
 | Property | Recorded value |

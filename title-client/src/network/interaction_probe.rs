@@ -26,6 +26,65 @@ fn wait(
     }
 }
 
+fn captured_request_routes(connection: &mut Connection) -> Result<(), String> {
+    for action in ["friends", "gem_store"] {
+        connection.session.hud_request(action)?;
+    }
+    connection.session.inventory.select(32);
+    for tile in [None, Some([49, 24])] {
+        let deadline = Instant::now() + Duration::from_secs(2);
+        loop {
+            connection.poll();
+            let queued = match tile {
+                Some(tile) => connection.session.edit_tile(tile)?,
+                None => connection.session.wrench_self()?,
+            };
+            if queued {
+                break;
+            }
+            if Instant::now() >= deadline {
+                return Err("wrench request cooldown did not elapse".into());
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+    for id in [242, 1404] {
+        connection.session.send_chat(&format!("/give {id} 1"))?;
+        wait(connection, "special item inventory", |s| {
+            s.inventory.quantity(id) == 1
+        })?;
+        connection.session.inventory.select(id);
+        let revision = connection.session.scene_revision;
+        let deadline = Instant::now() + Duration::from_secs(2);
+        loop {
+            connection.poll();
+            if connection.session.edit_tile([49, 23])? {
+                break;
+            }
+            if Instant::now() >= deadline {
+                return Err("special request cooldown did not elapse".into());
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        if connection.session.inventory.quantity(id) != 1
+            || connection.session.scene_revision != revision
+        {
+            return Err("special request predicted an inventory/world update".into());
+        }
+        connection.poll();
+    }
+    // This fixture rejects the special requests; its log verifies delivery, not a dialog.
+    let settle = Instant::now() + Duration::from_millis(200);
+    while Instant::now() < settle {
+        connection.poll();
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    println!(
+        "captured-request-routes PASS self/tile wrench, friends, gem store, World Lock and Door Mover; replies/dialogs remain pending"
+    );
+    Ok(())
+}
+
 /// Only run against a fresh isolated private TEST fixture with seed support.
 pub fn run_seeds(connection: &mut Connection) -> Result<(), String> {
     wait(connection, "seed probe spawn", |s| {
@@ -309,5 +368,6 @@ pub fn run(connection: &mut Connection) -> Result<(), String> {
     println!(
         "interaction-loop PASS damage6 -> damage12 -> third-hit break -> walk -> pickup -> select -> place; server-authoritative tile/inventory, no duplicate pickup count (reconstruction-only fixture validation)"
     );
+    captured_request_routes(connection)?;
     Ok(())
 }

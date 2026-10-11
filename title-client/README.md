@@ -41,6 +41,9 @@ Commands are handled by the connected server. Drafts allow up to 256 UTF-8
 bytes; protocol delimiters and control characters are excluded. The editor is
 append/backspace only; clipboard, IME, scrolling and avatar speech bubbles
 remain pending. See [chat evidence](../docs/chat-implementation.md).
+Incoming console messages and displayed history now retain up to 512 lines,
+including the observed 94-result search burst; this is a rewrite resource limit.
+Console scrolling remains pending native UI verification.
 
 ## Inventory and ordinary block interactions
 
@@ -80,7 +83,15 @@ See [private seed server](../docs/seed-growth-research/private-server.md).
 Seed inventory/quickbar icons use the original two-layer seed atlas and green
 slots. Nearby placement cells show the original tile grid; walking over a tree
 shows its name and harvest countdown. See [seed UI](../docs/seed-growth-research/seed-ui.md).
-Wrench use, other tile extras, equipment-specific rules, gem balance,
+With Wrench selected, clicking the local actor sends the captured self-wrench
+request; clicking a tile sends the captured tile-wrench request. The existing
+friends button and currency gem send their observed requests. World Lock and
+Door Mover attempts also reach the server without predicting world/inventory
+changes. The supplied fixture rejects these special requests or ignores their
+dialog requests, so dialogs and successful special-item behavior are pending.
+See [captured request implementation](../docs/server-traffic-analysis/implementation.md).
+
+Other tile extras, equipment-specific rules, gem balance,
 punch animation/audio and exact native inventory layout remain pending.
 This is limited private-fixture interoperability, not original-runtime parity.
 See [interaction milestone](../docs/interaction-milestone.md) and
