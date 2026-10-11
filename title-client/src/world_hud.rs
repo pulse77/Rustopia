@@ -27,7 +27,7 @@ pub struct Hud {
 #[derive(Clone)]
 pub struct SelectionLabel {
     pub text: String,
-    /// Slot top-center in the HUD's1536x1152 layout coordinates.
+    /// Icon top-center in the HUD's1536x1152 layout coordinates.
     pub anchor: [f32; 2],
     pub born: f32,
 }

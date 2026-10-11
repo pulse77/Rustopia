@@ -1255,7 +1255,8 @@ fn input(
                 (
                     [
                         (hit.rect.x + hit.rect.w * 0.5) * 1536. / window.width(),
-                        hit.rect.y * 1152. / window.height(),
+                        // Native GUIItem stores the icon's top, inset4px in its40px frame.
+                        (hit.rect.y + hit.rect.h * 0.1) * 1152. / window.height(),
                     ],
                     hit.rect.y * 1152. / window.height() < client.hud.inventory_top() + 186.,
                 )

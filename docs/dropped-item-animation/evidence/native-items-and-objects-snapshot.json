@@ -1,0 +1,22 @@
+{
+  "utc": "2026-10-11T14:24:04.223140+00:00",
+  "pid": 15560,
+  "module_base": "0x7ff625300000",
+  "app": "0x53a880",
+  "catalog": "0xdcc2060",
+  "items": [
+    {"id":2,"record_address":"0xdcc2750","stored_id":2,"action":17,"texture_type":2,"seed_base":0,"seed_overlay":0,"seed_color":"0xffffffff","seed_overlay_color":"0xffffffff"},
+    {"id":3,"record_address":"0xdcc2ac8","stored_id":3,"action":19,"texture_type":2,"seed_base":1,"seed_overlay":2,"seed_color":"0x133960ff","seed_overlay_color":"0x527ca6ff"},
+    {"id":8,"record_address":"0xdcc3c20","stored_id":8,"action":15,"texture_type":2,"seed_base":0,"seed_overlay":0,"seed_color":"0xffffffff","seed_overlay_color":"0xffffffff"}
+  ],
+  "objects": [
+    {"address":"0xecf7610","x":2216.0,"y":712.0,"item":100,"amount":1,"flags":0,"uid":7,"spawn_tick":0,"pickup_tick":0},
+    {"address":"0xecf7ad0","x":2248.0,"y":712.0,"item":100,"amount":1,"flags":0,"uid":8,"spawn_tick":0,"pickup_tick":0},
+    {"address":"0xecf7b90","x":1672.0,"y":776.0,"item":2,"amount":3,"flags":0,"uid":11,"spawn_tick":0,"pickup_tick":0},
+    {"address":"0xecf7f50","x":1672.0,"y":776.0,"item":3,"amount":1,"flags":0,"uid":12,"spawn_tick":0,"pickup_tick":0}
+  ],
+  "game": "0x9078ed0",
+  "world": "0x91347f0",
+  "object_map": "0x9134838",
+  "object_count": 4
+}

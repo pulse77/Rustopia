@@ -1,0 +1,38 @@
+{
+  "utc": "2026-10-11T14:28:29.988690+00:00",
+  "pid": 15560,
+  "module_base": "0x7ff625300000",
+  "inventory": "0x9044c70",
+  "entity_position_address": "0xebc64a0",
+  "entity_position": [
+    0.0,
+    0.0
+  ],
+  "gui_record_begin": "0x3ce8bc0",
+  "gui_record_end": "0x3ce8c80",
+  "gui_record_count": 16,
+  "icon_scale": 2.0,
+  "margin": 16.0,
+  "cell_icon_width": 64.0,
+  "viewport_raw_hex": "0003000000040000",
+  "records": [
+    {
+      "index": 0,
+      "item": 18,
+      "center_x": 78.0,
+      "icon_top_y": 593.0
+    },
+    {
+      "index": 1,
+      "item": 32,
+      "center_x": 158.0,
+      "icon_top_y": 593.0
+    },
+    {
+      "index": 2,
+      "item": 8,
+      "center_x": 238.0,
+      "icon_top_y": 593.0
+    }
+  ]
+}

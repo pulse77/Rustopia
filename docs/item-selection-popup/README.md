@@ -10,7 +10,7 @@ layout, arguments and timing. Raw results and normalized C are retained here.
 
 | Mechanic | Windows evidence | Result |
 | --- | --- | --- |
-| Inventory click | `1401b7ec8` | Show label for any nonzero clicked item, even when already selected. Anchor comes from the clicked inventory cell. |
+| Inventory click | `1401b7ec8`, `1401b7178` | Show label for any nonzero clicked item, even when already selected. Cached GUIItem anchor is icon top-center, inset4px within its40px frame. The live Wrench comparison exposed the reconstruction's missing inset, corrected to10% of the hit frame height. |
 | Quickbar click | `1401bf150` | Anchor at slot top-center; fist18 and wrench32 suppress the label. |
 | Label text | `1401b8308` | `GetBaseName(item,true)` plus ` (Rarity: `$N``)` when unsigned rarity is less than999. Rarity999+ shows only the name. Original font color `$` highlights the number. |
 | Base name | `140272220`, item reader `../evidence/items/windows-1402753f4.c` | Even IDs or primary flags without0x800 retain the metadata name. Flagged odd variants map to the native seed family names; unmatched groups return `WHAT!?!`. Flags originate at the Windows item record+72. |
@@ -26,7 +26,8 @@ does not mutate inventory counts, item metadata or the world for presentation.
 ## Reconstruction
 
 `world_hud.rs` stores label text, clicked-cell anchor and creation time.
-`runtime.rs` identifies quickbar versus inventory hits, starts labels on
+`runtime.rs` identifies quickbar versus inventory hits, converts frame hits to
+the inset icon's top-center, starts labels on
 successful selection, and advances/removes them with the runtime clock.
 `render.rs` now preserves parent alpha through inline color changes and fades
 the shadow too. `assets.rs` measures visible text without counting color codes;
@@ -50,11 +51,31 @@ This verifies private-fixture interoperability rather than native parity.
 
 The user supplied a native screenshot showing Bedrock rarity1, the black
 selection label and cyan framed dropped items. It establishes appearance,
-not timing. The patched reference client was launched in this pass; the
-private listener was already running on UDP17091/TCP80. The user was asked
-to log in because the Windows computer-use skill prohibits automating
-authentication dialogs. Live world comparison remains pending that login;
-the observed native state so far is the title/login screen.
+not timing. After user login, the patched reference client was observed in TEST
+and its inventory was opened. Clicking Wrench in the full inventory produced
+a name-only label, confirming rarity999 suppression and the recovered glyph
+width150px at1536x1152. Its padded box was approximately180px wide and70px
+high, just above the slot; the vertical comparison exposed the missing icon
+inset described above. The screenshot call returned1596ms after click began,
+with the label visible. This is a timing bound, not a frame-accurate recording.
+The private listener was already running on UDP17091/TCP80; it was not replaced.
+
+Read-only geometry inspection is retained in `native-inventory-geometry.json`
+and `read-native-inventory-geometry.py`: native logical viewport1024x768,
+icon scale2, icon width64 and cached GUI records with top-center anchors.
+The40px frame at scale2 is80px, extending8px above the32px icon. At the
+observed1536x1152 physical viewport, that inset is12px. This independently
+corroborates the10%-of-frame-height correction. The GUI snapshot occurred
+later than the Wrench screenshot, after the panel/world state had changed;
+their absolute Y coordinates are not treated as simultaneous samples.
+
+Dropped-object comparisons and read-only native runtime evidence are recorded
+in `../dropped-item-animation/README.md`. Later occluded captures showed the
+foreground app rather than reliable game pixels; those images were excluded
+from the comparison and no input was sent to that app. A refreshed activation
+attempt ultimately reported `foreground window did not report a process id`;
+further UI input stopped. Native UI control used
+the Windows computer-use skill. No authentication dialog was automated.
 
 The original Windows EXE SHA256 is
 `924df8d59c759f61233eb6ee7b154ecbe73cba6be65081a485a26bfe35a006df`.
