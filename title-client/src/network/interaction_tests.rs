@@ -81,6 +81,47 @@ fn receive(session: &mut Session, bytes: &[u8]) {
 }
 
 #[test]
+fn hand_feedback_precedes_reply_without_predicting_map_or_inventory_and_remote_use_is_visible() {
+    let mut s = session();
+    s.inventory.select(2);
+    assert!(s.edit_tile([2, 3]).unwrap());
+    assert!(
+        s.avatars
+            .local()
+            .unwrap()
+            .pose
+            .interaction
+            .as_ref()
+            .unwrap()
+            .build
+    );
+    assert_eq!(s.world.as_ref().unwrap().tiles[26].foreground, 0);
+    assert_eq!(s.inventory.quantity(2), 5);
+    s.step_players(Default::default(), 0.05, Duration::from_millis(50))
+        .unwrap();
+    let mut remote = s.avatars.local().unwrap().clone();
+    remote.net_id = 2;
+    remote.local = false;
+    remote.pose.respawned();
+    s.avatars.actors.insert(2, remote);
+    let mut action = packet(0, 2);
+    integer(&mut action, 12, 0xa00);
+    integer(&mut action, 44, 2);
+    integer(&mut action, 48, 3);
+    s.receive(&action, Duration::from_millis(60)).unwrap();
+    assert!(
+        !s.avatars.actors[&2]
+            .pose
+            .interaction
+            .as_ref()
+            .unwrap()
+            .build
+    );
+    s.leave_world().unwrap();
+    assert!(s.avatars.actors.is_empty());
+}
+
+#[test]
 fn seed_placement_is_authoritative_and_occupied_foreground_is_ignored() {
     let mut s = session();
     Arc::make_mut(s.items.as_mut().unwrap()).records[3].action = 19;

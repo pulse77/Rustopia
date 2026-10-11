@@ -1,0 +1,22 @@
+{
+  "request": {
+    "path": "/get_xrefs_to",
+    "params": {
+      "address": "140342380",
+      "program": "Growtopia.exe"
+    }
+  },
+  "response": {
+    "references": [
+      {
+        "from_address": "1401204bd",
+        "type": "DATA",
+        "from_function": "FUN_14012043c"
+      }
+    ],
+    "count": 1,
+    "offset": 0,
+    "limit": 100,
+    "total": 1
+  }
+}

@@ -7,7 +7,9 @@ use crate::{
 };
 use std::collections::HashMap;
 
-pub const BASE_ASSETS: [(&str, [u32; 2]); 6] = [
+pub const BASE_ASSETS: [(&str, [u32; 2]); 8] = [
+    ("game/player_puncharm.rttex", [200, 48]),
+    ("game/particles.rttex", [32, 32]),
     ("game/player_head.rttex", [128, 64]),
     ("game/player_arm.rttex", [6, 10]),
     ("game/player_extraleg.rttex", [16, 16]),
@@ -84,6 +86,14 @@ pub fn layers<'a>(
     );
     arm.angle = (1. - 2. * f) * player.pose.angles[0];
     arm.pivot_offset = [0., 1.];
+    if let Some(action) = &player.pose.interaction {
+        arm.asset = "game/player_puncharm.rttex";
+        arm.size = [20, 48];
+        arm.cell = [9, 0];
+        arm.scale = action.scale;
+        // Native special arm passes the absolute angle directly, unlike ordinary limbs.
+        arm.angle = player.pose.angles[0];
+    }
     result.push(arm);
     // Clothing combinations are *not* walking frames. This common path uses the unequipped cell.
     result.push(Layer::base(
@@ -425,5 +435,72 @@ mod tests {
             &canvas.pixels[(203 * 1920 + 74) * 4..(203 * 1920 + 74) * 4 + 3],
             &[92, 213, 235]
         );
+    }
+
+    #[test]
+    fn original_hand_assets_render_both_directions_and_target_heights() {
+        let root = std::path::Path::new("../Growtopia v2-994");
+        if !root.exists() {
+            return;
+        }
+        let db =
+            ItemDatabase::parse_network(&std::fs::read(root.join("items.dat")).unwrap()).unwrap();
+        let mut textures = HashMap::new();
+        for (name, _) in BASE_ASSETS {
+            textures.insert(
+                name.to_owned(),
+                crate::assets::load_texture(root.join(name)).unwrap(),
+            );
+        }
+        let feet = format!(
+            "game/{}",
+            std::str::from_utf8(&db.records[250].texture).unwrap()
+        );
+        textures.insert(
+            feet.clone(),
+            crate::assets::load_texture(root.join(feet)).unwrap(),
+        );
+        let (_, _, base) = crate::avatar::tests::scene();
+        let mut canvas = Canvas::new(1440, 480);
+        canvas.fill([96, 215, 242, 255]);
+        let camera = Camera {
+            origin: [0.; 2],
+            zoom: 3.,
+        };
+        for i in 0..8 {
+            let mut player = base.clone();
+            player.position = [36. + (i % 4) as f32 * 110., 45. + (i / 4) as f32 * 80.];
+            let center = player.position[0] + player.size[0] * 0.5;
+            let bottom = player.position[1] + player.size[1];
+            player.facing_left = i % 2 == 1;
+            let target = [
+                center + if player.facing_left { -48. } else { 48. },
+                bottom - if i % 4 < 2 { 14. } else { 55. },
+            ];
+            player.pose.interact(target, i >= 4);
+            player
+                .pose
+                .update_hand(center, bottom, player.facing_left, 0.15, [0.; 4]);
+            let layer = layers(&player, &db, [0.; 2], false)
+                .into_iter()
+                .find(|l| l.asset.ends_with("player_puncharm.rttex"))
+                .unwrap();
+            assert_eq!(layer.cell, [9, 0]);
+            assert!(layer.scale.iter().all(|v| v.is_finite() && *v > 0.));
+            draw(&mut canvas, &textures, &camera, &player, &db);
+            let mut effects = crate::interaction_effects::InteractionEffects::default();
+            if i >= 4 {
+                effects.emit_build(target);
+            } else {
+                effects.emit_punch(target);
+            }
+            effects.draw(&mut canvas, &textures, &camera);
+        }
+        std::fs::create_dir_all("validation/avatar-atlas").unwrap();
+        canvas
+            .write_png(std::path::Path::new(
+                "validation/avatar-atlas/reconstructed-hands.png",
+            ))
+            .unwrap();
     }
 }

@@ -62,6 +62,7 @@ pub struct Player {
     pub pending_sounds: std::collections::VecDeque<&'static str>,
     pub contact_death: Option<[i32; 2]>,
     pending_flags: u32,
+    hand_tile: [i32; 2],
     remote: Option<(Movement, Movement, Duration)>,
     next_send: Duration,
     previous_packet: Vec<u8>,
@@ -115,6 +116,7 @@ impl Player {
             pending_sounds: Default::default(),
             contact_death: None,
             pending_flags: 0,
+            hand_tile: [-1; 2],
             remote: None,
             next_send: Duration::ZERO,
             previous_packet: Vec::new(),
@@ -485,6 +487,16 @@ impl Player {
         self.pending_flags |= 0x4000;
         self.force_send = true;
     }
+    pub fn begin_hand(&mut self, tile: [i32; 2], build: bool) {
+        let target = [tile[0] as f32 * 32. + 16., tile[1] as f32 * 32. + 16.];
+        self.facing_left = target[0] < self.position[0] + self.size[0] * 0.5;
+        self.pose.interact(target, build);
+        self.hand_tile = tile;
+        if self.local {
+            self.pending_flags |= if build { 0xc00 } else { 0xa00 };
+            self.force_send = true;
+        }
+    }
     pub fn packet(&mut self, now: Duration) -> Option<Vec<u8>> {
         if !self.local || (!self.force_send && now < self.next_send) {
             return None;
@@ -503,9 +515,15 @@ impl Player {
         ] {
             b[off..off + 4].copy_from_slice(&value.to_le_bytes());
         }
-        b[48..52].copy_from_slice(&(-1i32).to_le_bytes());
-        b[52..56].copy_from_slice(&(-1i32).to_le_bytes());
+        let tile = if flags & 0xe00 != 0 {
+            self.hand_tile
+        } else {
+            [-1; 2]
+        };
+        b[48..52].copy_from_slice(&tile[0].to_le_bytes());
+        b[52..56].copy_from_slice(&tile[1].to_le_bytes());
         self.pending_flags = 0;
+        self.hand_tile = [-1; 2];
         self.force_send = false;
         self.next_send = now + Duration::from_millis(200);
         if b == self.previous_packet {
@@ -1108,6 +1126,7 @@ fn blocked(
 }
 
 pub struct Players {
+    pub effects: crate::interaction_effects::InteractionEffects,
     pub actors: BTreeMap<i32, Player>,
     pub local_id: Option<i32>,
     pub zoom: f32,
@@ -1116,6 +1135,7 @@ impl Default for Players {
     fn default() -> Self {
         Self {
             actors: BTreeMap::new(),
+            effects: Default::default(),
             local_id: None,
             zoom: 2.,
         }

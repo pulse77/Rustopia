@@ -5,6 +5,7 @@ mod avatar_animation;
 mod avatar_render;
 mod benchmark;
 mod interaction;
+mod interaction_effects;
 mod inventory;
 mod items;
 mod links;

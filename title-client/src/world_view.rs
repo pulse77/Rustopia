@@ -1038,6 +1038,7 @@ impl WorldRenderer {
                 true,
             );
         }
+        players.effects.draw(c, &self.textures, &camera);
         if !hud.menu_open {
             if let Some(player) = players.local() {
                 let tx = ((player.position[0] + player.size[0] * 0.5) / 32.).floor() as i32;

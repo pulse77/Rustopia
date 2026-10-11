@@ -1,0 +1,19 @@
+{
+  "request": {
+    "path": "/get_comment",
+    "params": {
+      "address": "1400bfb88",
+      "program": "Growtopia.exe"
+    }
+  },
+  "response": {
+    "address": "1400bfb88",
+    "plate": null,
+    "pre": null,
+    "eol": null,
+    "post": null,
+    "repeatable": null,
+    "comment": null,
+    "has_comment": false
+  }
+}

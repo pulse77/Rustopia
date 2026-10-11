@@ -282,12 +282,21 @@ impl Session {
                         update.payload,
                         now,
                     )?,
-                    8 => crate::interaction::tile_damage(
-                        self.world.as_mut().ok_or("tile damage requires world")?,
-                        items,
-                        update.payload,
-                        now,
-                    )?,
+                    8 => {
+                        crate::interaction::tile_damage(
+                            self.world.as_mut().ok_or("tile damage requires world")?,
+                            items,
+                            update.payload,
+                            now,
+                        )?;
+                        if self.avatars.actors.contains_key(&update.net_id) {
+                            let x = crate::interaction::integer(update.payload, 44)?;
+                            let y = crate::interaction::integer(update.payload, 48)?;
+                            self.avatars
+                                .effects
+                                .emit_punch([x as f32 * 32. + 16., y as f32 * 32. + 16.]);
+                        }
+                    }
                     9 => {
                         let selected = self.inventory.selected;
                         let mut inventory =
@@ -298,8 +307,25 @@ impl Session {
                     13 => self.inventory.apply_delta(update.payload, items)?,
                     3 => {
                         let world = self.world.as_mut().ok_or("tile change requires world")?;
+                        let tile = [
+                            crate::interaction::integer(update.payload, 44)?,
+                            crate::interaction::integer(update.payload, 48)?,
+                        ];
+                        let old = &world.tiles[crate::interaction::index(world, tile)?];
+                        let id = crate::interaction::integer(update.payload, 20)?;
+                        let destroyed = (old.foreground != 0 || old.background != 0)
+                            && items
+                                .records
+                                .get(id as usize)
+                                .is_some_and(|item| item.action == 0);
                         let placed =
                             crate::interaction::tile_change_at(world, items, update.payload, now)?;
+                        if destroyed && self.avatars.actors.contains_key(&update.net_id) {
+                            self.avatars.effects.emit_punch([
+                                tile[0] as f32 * 32. + 16.,
+                                tile[1] as f32 * 32. + 16.,
+                            ]);
+                        }
                         if self.avatars.local_id == Some(update.net_id)
                             && f32::from_bits(
                                 crate::interaction::integer(update.payload, 40)? as u32
@@ -331,7 +357,21 @@ impl Session {
             }
             Message::Update(update) if update.subtype == 0 && self.state == State::WorldLoaded => {
                 if let Some(player) = self.avatars.actors.get_mut(&update.net_id) {
-                    player.receive(crate::avatar::Movement::read(update.payload)?, now);
+                    let movement = crate::avatar::Movement::read(update.payload)?;
+                    player.receive(movement, now);
+                    if !player.local && !player.dead && movement.flags & 0x800 != 0 {
+                        let tile = [
+                            crate::interaction::integer(update.payload, 44)?,
+                            crate::interaction::integer(update.payload, 48)?,
+                        ];
+                        if self
+                            .world
+                            .as_ref()
+                            .is_some_and(|world| crate::interaction::index(world, tile).is_ok())
+                        {
+                            player.begin_hand(tile, movement.flags & 0x400 != 0);
+                        }
+                    }
                 }
                 Ok(())
             }
@@ -519,6 +559,7 @@ impl Session {
         let (Some(world), Some(items)) = (&self.world, &self.items) else {
             return Ok(());
         };
+        self.avatars.effects.tick(dt);
         for player in self.avatars.actors.values_mut() {
             player.step(
                 if player.local {
@@ -531,6 +572,23 @@ impl Session {
                 dt,
                 now,
             )?;
+            let center = player.position[0] + player.size[0] * 0.5;
+            let bottom = player.position[1] + player.size[1];
+            let jitter = self.avatars.effects.jitter();
+            let bob = self
+                .avatars
+                .effects
+                .jitter()
+                .map(|v| (v + 16.) * 3. / 32. - 2.);
+            for point in player.pose.update_hand(
+                center,
+                bottom,
+                player.facing_left,
+                dt,
+                [jitter[0], jitter[1], bob[0], bob[1]],
+            ) {
+                self.avatars.effects.emit_build(point);
+            }
             if let Some([x, y]) = player.contact_death.take() {
                 self.outgoing.push_back(wire::text_packet(
                     2,
@@ -616,15 +674,27 @@ impl Session {
                 existing.foreground
             }) != 0
             {
+                // An in-reach use attempt still presents the hand; map/inventory stay authoritative.
+                self.avatars
+                    .actors
+                    .get_mut(&self.avatars.local_id.unwrap())
+                    .unwrap()
+                    .begin_hand(tile, true);
+                self.next_edit = self.clock + Duration::from_millis(200);
                 return Ok(false);
             }
         }
         let mut packet = crate::interaction::request(3, id as u32, player.position, tile);
-        if player.facing_left {
+        if x + 16. < player.position[0] + player.size[0] * 0.5 {
             packet[16] |= 0x10;
         }
         self.outgoing.push_back(packet);
         // Base reload0.2 seconds: native initializer1400035f8; equipment modifiers pending.
+        self.avatars
+            .actors
+            .get_mut(&self.avatars.local_id.unwrap())
+            .unwrap()
+            .begin_hand(tile, id != 18);
         self.next_edit = self.clock + Duration::from_millis(200);
         self.interaction_hint.clear();
         Ok(true)

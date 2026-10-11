@@ -27,12 +27,26 @@ pub struct PlayerAnimation {
     descending_second: bool,
     next_step: bool,
     pub death_time: f32,
+    pub interaction: Option<HandAction>,
+}
+
+#[derive(Clone, Debug)]
+pub struct HandAction {
+    pub build: bool,
+    pub target: [f32; 2],
+    pub elapsed: f32,
+    pub retracting: bool,
+    pub scale: [f32; 2],
+    pub emit_clock: f32,
 }
 
 impl PlayerAnimation {
     pub fn update(&mut self, grounded: bool, vx: f32, vy: f32, dt: f32) {
         // 1400aada0 clamps these before dispatching the state handler.
         self.bob.iter_mut().for_each(|v| *v = v.clamp(-2.0, 1.0));
+        if self.interaction.is_some() {
+            return;
+        }
         match self.state {
             AnimationState::Idle => self.idle(grounded, vx, vy, dt),
             AnimationState::Walk => self.walk(grounded, vx, vy, dt),
@@ -48,12 +62,111 @@ impl PlayerAnimation {
         }
     }
     pub fn killed(&mut self) {
+        self.interaction = None;
         self.state = AnimationState::Dead;
         self.death_time = 0.;
         self.body_frame = 5;
     }
     pub fn respawned(&mut self) {
         *self = Self::default();
+    }
+
+    pub fn interact(&mut self, target: [f32; 2], build: bool) {
+        self.interaction = Some(HandAction {
+            build,
+            target,
+            elapsed: 0.,
+            retracting: false,
+            scale: [0.01; 2],
+            emit_clock: 0.,
+        });
+    }
+
+    /// Windows UpdatePunch1400b9764 / UpdateBuild1400bfb88, ordinary bare hands.
+    /// Called after locomotion so actions override arms/expression without stopping physics.
+    pub fn update_hand(
+        &mut self,
+        center: f32,
+        bottom: f32,
+        left: bool,
+        dt: f32,
+        jitter: [f32; 4],
+    ) -> Vec<[f32; 2]> {
+        let Some(action) = &mut self.interaction else {
+            return Vec::new();
+        };
+        let dt = dt.max(0.);
+        action.elapsed += dt;
+        let facing = if left { -1. } else { 1. };
+        let shoulder = [
+            center
+                + if action.build {
+                    -7. * facing
+                } else {
+                    7. * facing
+                },
+            bottom - 14.,
+        ];
+        let target = if action.build {
+            [action.target[0] + jitter[0], action.target[1] + jitter[1]]
+        } else {
+            action.target
+        };
+        let delta = [target[0] - shoulder[0], target[1] - shoulder[1]];
+        let distance = delta[0].hypot(delta[1]);
+        // Downward arm atlas rotated clockwise to the shoulder-to-target vector.
+        let angle = (delta[1].atan2(delta[0]).to_degrees() - 90.).rem_euclid(360.);
+        self.angles[0] = angle;
+        let mut emitted = Vec::new();
+        if action.build {
+            approach_angle(&mut self.angles[1], 0., dt * 300.);
+            self.targets = [jitter[2].clamp(-2., 1.), jitter[3].clamp(-2., 1.)];
+            for (bob, target) in self.bob.iter_mut().zip(self.targets) {
+                *bob += (target - *bob).clamp(-dt * 100., dt * 100.);
+            }
+            action.scale = [1., (distance / 48.).max(0.01)];
+            self.body_frame = if action.target[1] >= shoulder[1] {
+                2
+            } else {
+                1
+            };
+            action.emit_clock = (action.emit_clock + dt).min(0.2);
+            while action.emit_clock >= 0.05 {
+                action.emit_clock -= 0.05;
+                emitted.push(target);
+            }
+            if action.elapsed > 0.5 {
+                self.interaction = None;
+                self.state = AnimationState::Idle;
+            }
+        } else {
+            self.body_frame = 4;
+            approach_angle(&mut self.angles[1], 20., dt * 900.);
+            self.targets = [0.; 2];
+            for bob in &mut self.bob {
+                *bob += (-*bob).clamp(-dt * 100., dt * 100.);
+            }
+            if !action.retracting {
+                let progress = action.elapsed / 0.2;
+                action.scale = [
+                    (progress * 1.5).max(0.01),
+                    (distance / 48. * progress).max(0.01),
+                ];
+                if action.elapsed >= 0.2 {
+                    action.retracting = true;
+                }
+            } else {
+                let ratio = action.scale[1].max(0.01) / action.scale[0].max(0.01);
+                action.scale[0] = (action.scale[0] - dt * 100. / ratio).max(0.3);
+                action.scale[1] = (action.scale[1] - dt * 100. * ratio).max(10. / 48.);
+                approach_angle(&mut self.angles[0], 0., dt * 100.);
+                if action.scale[0] <= 0.3 && action.scale[1] <= 10. / 48. {
+                    self.interaction = None;
+                    self.state = AnimationState::Idle;
+                }
+            }
+        }
+        emitted
     }
 
     fn idle(&mut self, grounded: bool, vx: f32, vy: f32, dt: f32) {
@@ -185,6 +298,33 @@ fn approach_angle(value: &mut f32, target: f32, limit: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hand_extends_to_target_retracts_and_build_expires_without_stopping_walk() {
+        let mut pose = PlayerAnimation::default();
+        pose.interact([55., 18.], false);
+        pose.update_hand(0., 32., false, 0.1, [0.; 4]);
+        assert_eq!(pose.angles[0], 270.);
+        assert_eq!(pose.interaction.as_ref().unwrap().scale, [0.75, 0.5]);
+        pose.update_hand(0., 32., false, 0.1, [0.; 4]);
+        assert_eq!(pose.interaction.as_ref().unwrap().scale, [1.5, 1.]);
+        pose.update_hand(0., 32., false, 0.02, [0.; 4]);
+        assert!(pose.interaction.is_none());
+        pose.update(true, -250., 0., 0.05);
+        pose.interact([-55., 18.], true);
+        pose.update(true, -250., 0., 0.05);
+        let puffs = pose.update_hand(0., 32., true, 0.05, [5., -5., -1., 1.]);
+        assert_eq!(pose.state, AnimationState::Walk);
+        assert_eq!(puffs, vec![[-50., 13.]]);
+        assert_eq!(pose.bob, [-1., 1.]);
+        assert_eq!(pose.angles[1], 350.); // Native degree approach advances the prior walk angle by 15.
+        assert!(pose.interaction.as_ref().unwrap().scale[1] > 1.);
+        pose.update_hand(0., 32., true, 0.5, [0.; 4]);
+        assert!(pose.interaction.is_none());
+        pose.interact([55., 18.], false);
+        pose.killed();
+        assert!(pose.interaction.is_none());
+    }
 
     #[test]
     fn jump_apex_landing_settle_preserves_pose_transitions() {

@@ -88,7 +88,7 @@ Malformed/duplicate snapshot records fail rather than being silently skipped.
 
 Ordinary placement covers a bounded list of actions without tile extras.
 Unsupported seeds, doors, locks, machines and special actions fail explicitly.
-Damage packets/subtype8, crack timing, punch/placement animation and audio,
+Later passes implemented damage packets, crack timing and ordinary punch/build hands and puffs; see [current feedback slice](punch-effects-implementation.md). Punch/placement audio,
 equipment reach/reload, display-box/permission pickup paths, illegal-item
 filters, equipment application, gem balance and full inventory operations
 (drop/trash/dialogs) are pending. Unknown object modifications/removals are

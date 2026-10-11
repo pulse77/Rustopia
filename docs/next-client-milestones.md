@@ -37,9 +37,11 @@ to the existing session and world renderer. See
 The isolated server break -> walk -> pickup -> select -> place test passed.
 Native input/timing and visual comparison remain deferred; this does not establish
 original-client parity. The next gameplay expansions are damage/crack feedback,
-punch/placement animation and audio, special tile/seed behavior, equipment and
+specialized punch/placement poses and audio, special tile/seed behavior, equipment and
 gem state, and broader interaction/permission rules. Avatar/world gaps in the
 existing parity reports also remain active.
+
+Ordinary punch/build hands and puffs are now implemented, with Windows evidence and supplied native screenshot comparison. See [punch/build feedback](punch-effects-implementation.md) for validation and remaining specialized effects/timing gaps.
 
 ## Recommended implementation order
 

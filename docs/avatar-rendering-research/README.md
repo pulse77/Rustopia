@@ -63,7 +63,8 @@ The recovered walking state uses paired targets and speed-dependent approach, no
 | Default pants split source, shadow offset, shoulder pivots | Static including focused assembly; implemented |
 | Sprite rotation convention | Windows backend + Android correspondence; implementation transform test |
 | Full clothing/equipment rendering | Resource slots and hook architecture mapped; individual catalog and overrides pending; stored clothing does not yet produce a complete equipped avatar |
-| Punch, swim, sit, death, respawn, vehicles and all emotes | Several identities/formulas recovered; complete triggers, rendering and effects pending |
+| Ordinary punch/build | Implemented original arm atlas, local/remote triggers and puffs; see [current slice and limits](../punch-effects-implementation.md) |
+| Swim, sit, death, respawn, vehicles and all emotes | Several identities/formulas recovered; complete triggers, rendering and effects pending |
 | Blink and temporary expressions | Timer and conditional draw identified; random lifecycle and all producers need integration |
 | Scale/growth, invisibility privileges, alpha lifecycle | Partial native evidence; common scale1 and shadow alpha128 remain bounded implementation choices |
 | Native graphics sampling/blending/depth | Current nearest CPU sampling and /255 tint quantization differ from native GL state, including recovered normal /256 channel conversion; no pixel-equivalence claim |
