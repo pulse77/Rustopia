@@ -1,0 +1,57 @@
+{
+  "newlinebytes": {
+    "address": "140352d64",
+    "length": 4,
+    "data": [
+      10,
+      0,
+      0,
+      0
+    ],
+    "hex": "0a000000"
+  },
+  "pipebytes": {
+    "address": "140352d7c",
+    "length": 4,
+    "data": [
+      124,
+      0,
+      0,
+      0
+    ],
+    "hex": "7c000000"
+  },
+  "splitpipebytes": {
+    "address": "140352ee4",
+    "length": 4,
+    "data": [
+      124,
+      0,
+      0,
+      0
+    ],
+    "hex": "7c000000"
+  },
+  "embednewlinebytes": {
+    "address": "1403536cc",
+    "length": 4,
+    "data": [
+      10,
+      0,
+      0,
+      0
+    ],
+    "hex": "0a000000"
+  },
+  "embedpipebytes": {
+    "address": "14035363c",
+    "length": 4,
+    "data": [
+      124,
+      0,
+      0,
+      0
+    ],
+    "hex": "7c000000"
+  }
+}

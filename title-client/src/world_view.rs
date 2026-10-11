@@ -619,7 +619,7 @@ impl WorldRenderer {
             }
         }
     }
-    fn draw_item(&self, c: &mut Canvas, db: &ItemDatabase, id: u16, r: Rect) {
+    pub(crate) fn draw_item(&self, c: &mut Canvas, db: &ItemDatabase, id: u16, r: Rect) {
         if let Some(item) = db.records.get(id as usize) {
             crate::tile_visuals::draw_icon(c, &self.textures, item, r);
         }
@@ -641,7 +641,7 @@ impl WorldRenderer {
     ) -> Option<[i32; 2]> {
         target(world, db, players, viewport, screen)
     }
-    fn load_item(
+    pub(crate) fn load_item(
         &mut self,
         id: u16,
         db: &ItemDatabase,

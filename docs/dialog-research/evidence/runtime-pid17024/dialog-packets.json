@@ -1,0 +1,135 @@
+{
+  "source": ".\\title-client\\target\\dialog-fixture\\logs\\session-2026-10-11T19-09-41.836Z-pid25120\\traffic.jsonl",
+  "snapshot_sha256": "66e9feaac61ab0bd2cef0904126db87aeba1d3ddb28ed731b2b717e1b0bbe161",
+  "source_event_count_at_snapshot": 516,
+  "packets": [
+    {
+      "seq": 148,
+      "utc": "2026-10-11T19:10:25.534Z",
+      "direction": "rx",
+      "cause_rx": 0,
+      "application_type": 2,
+      "size": 27,
+      "raw_hex": "02000000616374696f6e7c64726f700a7c6974656d49447c320a5b",
+      "text_bytes_hex": "616374696f6e7c64726f700a7c6974656d49447c320a5b",
+      "fields": {
+        "action": "drop",
+        "": "itemID|2"
+      }
+    },
+    {
+      "seq": 154,
+      "utc": "2026-10-11T19:10:25.535Z",
+      "direction": "tx_queued",
+      "cause_rx": 148,
+      "application_type": 4,
+      "size": 359,
+      "raw_hex": "0400000001000000ffffffff000000000800000000000000ffffffff000000000000000000000000000000000000000000000000000000002b0100000200020f0000004f6e4469616c6f675265717565737401020f0100007365745f64656661756c745f636f6c6f727c606f0a6164645f6c6162656c5f776974685f69636f6e7c6269677c4469616c6f672050726f62653a2064726f707c6c6566747c320a6164645f74657874626f787c546573742066697874757265206f6e6c792e204974656d20322c20696e76656e746f727920636f756e742031302e204e6f206974656d732077696c6c206265206368616e6765642e7c6c6566747c0a656d6265645f646174617c6974656d49447c320a6164645f746578745f696e7075747c636f756e747c486f77206d616e793f7c317c337c0a6164645f717569636b5f657869747c0a656e645f6469616c6f677c70726f62655f64726f707c43616e63656c7c5375626d69747c0a",
+      "fixture_dialog_text": "set_default_color|`o\nadd_label_with_icon|big|Dialog Probe: drop|left|2\nadd_textbox|Test fixture only. Item 2, inventory count 10. No items will be changed.|left|\nembed_data|itemID|2\nadd_text_input|count|How many?|1|3|\nadd_quick_exit|\nend_dialog|probe_drop|Cancel|Submit|\n"
+    },
+    {
+      "seq": 176,
+      "utc": "2026-10-11T19:10:42.290Z",
+      "direction": "rx",
+      "cause_rx": 0,
+      "application_type": 2,
+      "size": 67,
+      "raw_hex": "02000000616374696f6e7c6469616c6f675f72657475726e0a6469616c6f675f6e616d657c70726f62655f64726f700a6974656d49447c327c0a636f756e747c310a00",
+      "text_bytes_hex": "616374696f6e7c6469616c6f675f72657475726e0a6469616c6f675f6e616d657c70726f62655f64726f700a6974656d49447c327c0a636f756e747c310a00",
+      "fields": {
+        "action": "dialog_return",
+        "dialog_name": "probe_drop",
+        "itemID": "2|",
+        "count": "1"
+      }
+    },
+    {
+      "seq": 197,
+      "utc": "2026-10-11T19:11:15.694Z",
+      "direction": "rx",
+      "cause_rx": 0,
+      "application_type": 2,
+      "size": 28,
+      "raw_hex": "02000000616374696f6e7c74726173680a7c6974656d49447c320a00",
+      "text_bytes_hex": "616374696f6e7c74726173680a7c6974656d49447c320a00",
+      "fields": {
+        "action": "trash",
+        "": "itemID|2"
+      }
+    },
+    {
+      "seq": 202,
+      "utc": "2026-10-11T19:11:15.703Z",
+      "direction": "tx_queued",
+      "cause_rx": 197,
+      "application_type": 4,
+      "size": 361,
+      "raw_hex": "0400000001000000ffffffff000000000800000000000000ffffffff000000000000000000000000000000000000000000000000000000002d0100000200020f0000004f6e4469616c6f67526571756573740102110100007365745f64656661756c745f636f6c6f727c606f0a6164645f6c6162656c5f776974685f69636f6e7c6269677c4469616c6f672050726f62653a2074726173687c6c6566747c320a6164645f74657874626f787c546573742066697874757265206f6e6c792e204974656d20322c20696e76656e746f727920636f756e742031302e204e6f206974656d732077696c6c206265206368616e6765642e7c6c6566747c0a656d6265645f646174617c6974656d49447c320a6164645f746578745f696e7075747c636f756e747c486f77206d616e793f7c317c337c0a6164645f717569636b5f657869747c0a656e645f6469616c6f677c70726f62655f74726173687c43616e63656c7c5375626d69747c0a",
+      "fixture_dialog_text": "set_default_color|`o\nadd_label_with_icon|big|Dialog Probe: trash|left|2\nadd_textbox|Test fixture only. Item 2, inventory count 10. No items will be changed.|left|\nembed_data|itemID|2\nadd_text_input|count|How many?|1|3|\nadd_quick_exit|\nend_dialog|probe_trash|Cancel|Submit|\n"
+    },
+    {
+      "seq": 232,
+      "utc": "2026-10-11T19:11:19.282Z",
+      "direction": "rx",
+      "cause_rx": 0,
+      "application_type": 2,
+      "size": 37,
+      "raw_hex": "02000000616374696f6e7c696e666f0a7c6974656d49447c320a7c636f756e747c31300a00",
+      "text_bytes_hex": "616374696f6e7c696e666f0a7c6974656d49447c320a7c636f756e747c31300a00",
+      "fields": {
+        "action": "info",
+        "": "count|10"
+      }
+    },
+    {
+      "seq": 238,
+      "utc": "2026-10-11T19:11:19.290Z",
+      "direction": "tx_queued",
+      "cause_rx": 232,
+      "application_type": 4,
+      "size": 313,
+      "raw_hex": "0400000001000000ffffffff000000000800000000000000ffffffff00000000000000000000000000000000000000000000000000000000fd0000000200020f0000004f6e4469616c6f67526571756573740102e10000007365745f64656661756c745f636f6c6f727c606f0a6164645f6c6162656c5f776974685f69636f6e7c6269677c4469616c6f672050726f62653a20696e666f7c6c6566747c320a6164645f74657874626f787c546573742066697874757265206f6e6c792e204974656d20322c20696e76656e746f727920636f756e742031302e204e6f206974656d732077696c6c206265206368616e6765642e7c6c6566747c0a656d6265645f646174617c6974656d49447c320a6164645f717569636b5f657869747c0a656e645f6469616c6f677c70726f62655f696e666f7c7c4f4b7c0a",
+      "fixture_dialog_text": "set_default_color|`o\nadd_label_with_icon|big|Dialog Probe: info|left|2\nadd_textbox|Test fixture only. Item 2, inventory count 10. No items will be changed.|left|\nembed_data|itemID|2\nadd_quick_exit|\nend_dialog|probe_info||OK|\n"
+    },
+    {
+      "seq": 254,
+      "utc": "2026-10-11T19:11:23.842Z",
+      "direction": "rx",
+      "cause_rx": 0,
+      "application_type": 2,
+      "size": 59,
+      "raw_hex": "02000000616374696f6e7c6469616c6f675f72657475726e0a6469616c6f675f6e616d657c70726f62655f696e666f0a6974656d49447c327c0abd",
+      "text_bytes_hex": "616374696f6e7c6469616c6f675f72657475726e0a6469616c6f675f6e616d657c70726f62655f696e666f0a6974656d49447c327c0abd",
+      "fields": {
+        "action": "dialog_return",
+        "dialog_name": "probe_info",
+        "itemID": "2|"
+      }
+    },
+    {
+      "seq": 311,
+      "utc": "2026-10-11T19:11:52.714Z",
+      "direction": "rx",
+      "cause_rx": 0,
+      "application_type": 2,
+      "size": 27,
+      "raw_hex": "02000000616374696f6e7c64726f700a7c6974656d49447c320a00",
+      "text_bytes_hex": "616374696f6e7c64726f700a7c6974656d49447c320a00",
+      "fields": {
+        "action": "drop",
+        "": "itemID|2"
+      }
+    },
+    {
+      "seq": 316,
+      "utc": "2026-10-11T19:11:52.715Z",
+      "direction": "tx_queued",
+      "cause_rx": 311,
+      "application_type": 4,
+      "size": 359,
+      "raw_hex": "0400000001000000ffffffff000000000800000000000000ffffffff000000000000000000000000000000000000000000000000000000002b0100000200020f0000004f6e4469616c6f675265717565737401020f0100007365745f64656661756c745f636f6c6f727c606f0a6164645f6c6162656c5f776974685f69636f6e7c6269677c4469616c6f672050726f62653a2064726f707c6c6566747c320a6164645f74657874626f787c546573742066697874757265206f6e6c792e204974656d20322c20696e76656e746f727920636f756e742031302e204e6f206974656d732077696c6c206265206368616e6765642e7c6c6566747c0a656d6265645f646174617c6974656d49447c320a6164645f746578745f696e7075747c636f756e747c486f77206d616e793f7c317c337c0a6164645f717569636b5f657869747c0a656e645f6469616c6f677c70726f62655f64726f707c43616e63656c7c5375626d69747c0a",
+      "fixture_dialog_text": "set_default_color|`o\nadd_label_with_icon|big|Dialog Probe: drop|left|2\nadd_textbox|Test fixture only. Item 2, inventory count 10. No items will be changed.|left|\nembed_data|itemID|2\nadd_text_input|count|How many?|1|3|\nadd_quick_exit|\nend_dialog|probe_drop|Cancel|Submit|\n"
+    }
+  ],
+  "scope": "Only probe dialogs and inventory action requests. Fixture wording is test-authored."
+}

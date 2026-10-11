@@ -1,0 +1,267 @@
+{
+  "utc": "2026-10-11T19:04:51.080011+00:00",
+  "pid": 17024,
+  "executable": ".\\patched\\Growtopia-v2.994-debuggable\\Growtopia.debuggable.exe",
+  "module_base": "0x7ff6193e0000",
+  "module_size": 5468160,
+  "sha256": "fa718d125327c089f17bc07970d10e6dc807d178b34aeca916359fb3720e1a73",
+  "ghidra_image_base": "0x140000000",
+  "app_global_rva": "0x40a730",
+  "app_global_runtime": "0x7ff6197ea730",
+  "app": "0x520880",
+  "game": "0x900eca0",
+  "selected_item": 2,
+  "root": "0x521188",
+  "entities": [
+    {
+      "address": "0x521188",
+      "parent": null,
+      "name": "root",
+      "depth": 0,
+      "properties": {
+        "size2d": {
+          "address": "0x9140ce0",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        },
+        "pos2d": {
+          "address": "0x91417d0",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "components": []
+    },
+    {
+      "address": "0x8f44b70",
+      "parent": "0x521188",
+      "name": "GameLogic",
+      "depth": 1,
+      "properties": {
+        "pos2d": {
+          "address": "0x8fe8990",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        },
+        "size2d": {
+          "address": "0x8fe8030",
+          "tag": 3,
+          "value": [
+            1024.0,
+            768.0
+          ]
+        }
+      },
+      "components": []
+    },
+    {
+      "address": "0x8f44a00",
+      "parent": "0x521188",
+      "name": "TrackHandler",
+      "depth": 1,
+      "properties": {
+        "size2d": {
+          "address": "0x9140ec0",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        },
+        "pos2d": {
+          "address": "0x9140f10",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "components": []
+    },
+    {
+      "address": "0x8f42eb0",
+      "parent": "0x521188",
+      "name": "InputMenu",
+      "depth": 1,
+      "properties": {
+        "pos2d": {
+          "address": "0x9038ec0",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        },
+        "size2d": {
+          "address": "0x9140fb0",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "components": []
+    },
+    {
+      "address": "0x9053e60",
+      "parent": "0x521188",
+      "name": "GUI",
+      "depth": 1,
+      "properties": {
+        "size2d": {
+          "address": "0x9141a00",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        },
+        "pos2d": {
+          "address": "0x9141ff0",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "components": []
+    },
+    {
+      "address": "0x9053b80",
+      "parent": "0x9053e60",
+      "name": "WorldSpecificGUI",
+      "depth": 2,
+      "properties": {
+        "size2d": {
+          "address": "0x913a430",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        },
+        "pos2d": {
+          "address": "0x913ae80",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "components": []
+    },
+    {
+      "address": "0x90a68c0",
+      "parent": "0x521188",
+      "name": "ConsoleLogParent",
+      "depth": 1,
+      "properties": {
+        "size2d": {
+          "address": "0x913f160",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        },
+        "pos2d": {
+          "address": "0x913f430",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "components": []
+    },
+    {
+      "address": "0x90a6a30",
+      "parent": "0x90a68c0",
+      "name": "LogRectBG",
+      "depth": 2,
+      "properties": {
+        "pos2d": {
+          "address": "0x918ad00",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        },
+        "size2d": {
+          "address": "0x918b2f0",
+          "tag": 3,
+          "value": [
+            934.0,
+            160.80001831054688
+          ]
+        }
+      },
+      "components": []
+    },
+    {
+      "address": "0x90553f0",
+      "parent": "0x90a68c0",
+      "name": "ConsoleLog",
+      "depth": 2,
+      "properties": {
+        "pos2d": {
+          "address": "0x918c100",
+          "tag": 3,
+          "value": [
+            10.0,
+            10.0
+          ]
+        },
+        "size2d": {
+          "address": "0x918c2e0",
+          "tag": 3,
+          "value": [
+            914.0,
+            140.80001831054688
+          ]
+        }
+      },
+      "components": []
+    },
+    {
+      "address": "0x9054e30",
+      "parent": "0x90a68c0",
+      "name": "ConsoleGrab",
+      "depth": 2,
+      "properties": {
+        "pos2d": {
+          "address": "0x918ee00",
+          "tag": 3,
+          "value": [
+            512.0,
+            160.80001831054688
+          ]
+        },
+        "size2d": {
+          "address": "0x918e180",
+          "tag": 3,
+          "value": [
+            92.39999389648438,
+            26.249998092651367
+          ]
+        }
+      },
+      "components": []
+    }
+  ]
+}

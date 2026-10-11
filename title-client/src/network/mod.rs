@@ -1,3 +1,4 @@
+pub(crate) mod dialog_probe;
 mod hazard_probe;
 mod interaction_probe;
 mod multiplayer_probe;

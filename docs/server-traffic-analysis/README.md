@@ -84,6 +84,10 @@ fixture gaps; ignored traffic must not be treated as optional native behavior.
 
 ## Implementation Queue
 
+This table records the initial capture analysis. [Request implementation](implementation.md)
+and the subsequent [generic-dialog pass](../dialog-research/README.md) document
+the implemented routes, bounded dialog UI, native evidence and remaining gaps.
+
 | Priority | Work | Current Rust status | Completion evidence needed |
 | --- | --- | --- | --- |
 | 1 | Air Vent collision/action behavior | Placement action9 is supported, but movement collision3 returns an error | Overlap/approach/leave the placed vent in matched native/Rust scenes; recover its directional/state conditions |

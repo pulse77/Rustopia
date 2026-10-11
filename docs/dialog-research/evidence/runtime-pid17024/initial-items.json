@@ -1,0 +1,47 @@
+{
+  "utc": "2026-10-11T19:01:40.445618+00:00",
+  "pid": 17024,
+  "module_base": "0x7ff6193e0000",
+  "app": "0x520880",
+  "catalog": "0xdb30060",
+  "items": [
+    {
+      "id": 2,
+      "record_address": "0xdb30750",
+      "stored_id": 2,
+      "action": 17,
+      "texture_type": 2,
+      "seed_base": 0,
+      "seed_overlay": 0,
+      "seed_color": "0xffffffff",
+      "seed_overlay_color": "0xffffffff"
+    },
+    {
+      "id": 3,
+      "record_address": "0xdb30ac8",
+      "stored_id": 3,
+      "action": 19,
+      "texture_type": 2,
+      "seed_base": 1,
+      "seed_overlay": 2,
+      "seed_color": "0x133960ff",
+      "seed_overlay_color": "0x527ca6ff"
+    },
+    {
+      "id": 8,
+      "record_address": "0xdb31c20",
+      "stored_id": 8,
+      "action": 15,
+      "texture_type": 2,
+      "seed_base": 0,
+      "seed_overlay": 0,
+      "seed_color": "0xffffffff",
+      "seed_overlay_color": "0xffffffff"
+    }
+  ],
+  "objects": [],
+  "game": "0x900eca0",
+  "world": "0x9098250",
+  "object_map": "0x9098298",
+  "object_count": 0
+}

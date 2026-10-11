@@ -5,6 +5,12 @@ Implemented on 2026-10-11 in the existing Rust/Bevy client, from the
 message retention. It does not implement dialogs, special server rules or
 claim native runtime parity.
 
+Follow-up: the next native iteration recovered and implemented a bounded
+generic dialog flow. See [dialog research](../dialog-research/README.md) for
+the user's screenshot, read-only memory measurements, actual return packets,
+fixture tests and remaining UI/behavior limits. The deferred checklist below
+records this first pass's scope, not the current dialog implementation status.
+
 ## Connected Behavior
 
 | Behavior | Implementation | Evidence |

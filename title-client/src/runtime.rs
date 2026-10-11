@@ -27,6 +27,7 @@ struct Options {
     world_capture: Option<PathBuf>,
     movement_probe: bool,
     interaction_probe: bool,
+    dialog_probe: bool,
     seed_probe: bool,
     hazard_probe: bool,
     multiplayer_probe: bool,
@@ -131,6 +132,7 @@ impl Options {
         let mut world_capture = None;
         let mut movement_probe = false;
         let mut interaction_probe = false;
+        let mut dialog_probe = false;
         let mut seed_probe = false;
         let mut hazard_probe = false;
         let mut multiplayer_probe = false;
@@ -193,7 +195,8 @@ impl Options {
                     world_select_probe = true;
                     movement_probe = true;
                 }
-                "--interaction-probe" | "--seed-probe" | "--hazard-probe" => {
+                "--interaction-probe" | "--seed-probe" | "--hazard-probe" | "--dialog-probe" => {
+                    dialog_probe = arg == "--dialog-probe";
                     seed_probe = arg == "--seed-probe";
                     hazard_probe = arg == "--hazard-probe";
                     let name = args
@@ -203,7 +206,7 @@ impl Options {
                     world_load_probe = Some(name);
                     network_probe = true;
                     world_select_probe = true;
-                    interaction_probe = !seed_probe && !hazard_probe;
+                    interaction_probe = !seed_probe && !hazard_probe && !dialog_probe;
                 }
                 "--world-capture" => {
                     world_capture = Some(PathBuf::from(
@@ -367,6 +370,7 @@ impl Options {
             world_capture,
             movement_probe,
             interaction_probe,
+            dialog_probe,
             seed_probe,
             hazard_probe,
             multiplayer_probe,
@@ -408,6 +412,7 @@ struct Client {
     scene_revision: u64,
     inventory_page: usize,
     hud: crate::world_hud::Hud,
+    dialog_view: crate::dialog_view::View,
     world_options: bool,
     world_edit_time: f32,
     validated_name: String,
@@ -479,6 +484,19 @@ impl Client {
     fn action(&mut self, action: Action, time: f32) -> bool {
         self.dirty = true;
         match action {
+            Action::DialogCancel | Action::DialogSubmit => {
+                if let Some(connection) = &mut self.connection {
+                    connection
+                        .session
+                        .close_dialog(action == Action::DialogSubmit);
+                }
+                self.dialog_view.focus = None;
+                self.dialog_view.selected = false;
+            }
+            Action::DialogInput(index) => {
+                self.dialog_view.focus = Some(index);
+                self.dialog_view.selected = false;
+            }
             Action::EnterWorld => {
                 if let Some(connection) = self.connection.as_mut() {
                     match connection.session.join_world(&self.selector.name) {
@@ -805,6 +823,16 @@ pub fn run() -> Result<(), String> {
         return crate::network::check_items(path);
     }
     if opts.network_probe {
+        if opts.dialog_probe {
+            return crate::network::dialog_probe::run(
+                opts.server.unwrap(),
+                opts.items.as_deref(),
+                crate::network::MediaConfig {
+                    assets: opts.root.clone(),
+                    cache: opts.media_cache.clone(),
+                },
+            );
+        }
         if opts.multiplayer_probe {
             return crate::network::multiplayer_probe(
                 opts.server.unwrap(),
@@ -858,6 +886,7 @@ pub fn run() -> Result<(), String> {
         scene_revision: u64::MAX,
         inventory_page: 0,
         hud: crate::world_hud::Hud::default(),
+        dialog_view: crate::dialog_view::View::default(),
         world_options: false,
         world_edit_time: 0.,
         validated_name: String::new(),
@@ -961,6 +990,49 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
         return;
     };
     connection.poll();
+    if client.dialog_view.revision != connection.session.dialog_revision {
+        let icons = connection
+            .session
+            .dialog
+            .as_ref()
+            .map(|dialog| {
+                dialog
+                    .records
+                    .iter()
+                    .filter_map(|r| {
+                        if let crate::dialog::Record::Label { icon, .. } = r {
+                            *icon
+                        } else {
+                            None
+                        }
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        if let Some(items) = &connection.session.items {
+            let config = client.media_config.clone();
+            for id in icons {
+                if let Err(error) =
+                    client
+                        .world_renderer
+                        .load_item(id, items, &config.assets, &config.cache)
+                {
+                    connection.session.interaction_hint = error;
+                }
+            }
+        }
+        client.dialog_view = crate::dialog_view::View {
+            revision: connection.session.dialog_revision,
+            ..Default::default()
+        };
+        client.focused = None;
+        client.hud.menu_open = false;
+        client.hud.chat_open = false;
+        client.hud.inventory_open = false;
+        client.hud.console_open = false;
+        client.hud.panel_drag = None;
+        client.dirty = true;
+    }
     let status = connection.status();
     let finished = matches!(
         connection.session.state,
@@ -1086,7 +1158,11 @@ fn move_players(
     let active = window.focused
         && client.message.is_none()
         && !client.hud.menu_open
-        && !client.hud.chat_open;
+        && !client.hud.chat_open
+        && !client
+            .connection
+            .as_ref()
+            .is_some_and(|c| c.session.dialog.is_some());
     let jump = active
         && (keys.pressed(KeyCode::KeyW)
             || keys.pressed(KeyCode::ArrowUp)
@@ -1169,6 +1245,96 @@ fn input(
     mut sinks: Query<&mut AudioSink, With<Music>>,
 ) {
     let now = time.elapsed_secs();
+    if client
+        .connection
+        .as_ref()
+        .is_some_and(|c| c.session.dialog.is_some())
+    {
+        if !window.focused {
+            chars.clear();
+            wheel.clear();
+            return;
+        }
+        let point = window.cursor_position();
+        let hover = point
+            .and_then(|p| {
+                frame
+                    .canvas
+                    .hits
+                    .iter()
+                    .rev()
+                    .find(|h| h.rect.contains(p.x, p.y))
+            })
+            .map(|h| h.action);
+        if mouse.just_pressed(MouseButton::Left) {
+            if let Some(action) = hover.filter(|a| {
+                matches!(
+                    a,
+                    Action::DialogInput(_) | Action::DialogSubmit | Action::DialogCancel
+                )
+            }) {
+                client.action(action, now);
+            } else {
+                client.dialog_view.focus = None;
+            }
+        }
+        if keys.just_pressed(KeyCode::Escape) {
+            client.action(Action::DialogCancel, now);
+        }
+        for event in wheel.read() {
+            let limit = client
+                .connection
+                .as_ref()
+                .and_then(|c| c.session.dialog.as_ref())
+                .map(|dialog| crate::dialog_view::scroll_limit(dialog, &client.resources))
+                .unwrap_or(0.);
+            client.dialog_view.scroll =
+                (client.dialog_view.scroll - event.y * 40.).clamp(0., limit);
+        }
+        let ctrl = keys.pressed(KeyCode::ControlLeft) || keys.pressed(KeyCode::ControlRight);
+        if ctrl && keys.just_pressed(KeyCode::KeyA) {
+            client.dialog_view.selected = true;
+        }
+        for event in chars.read() {
+            if !event.state.is_pressed() {
+                continue;
+            }
+            let Some(index) = client.dialog_view.focus else {
+                continue;
+            };
+            if event.key_code == KeyCode::Enter {
+                client.dialog_view.focus = None;
+                continue;
+            }
+            let selected = client.dialog_view.selected;
+            if let Some(input) = client
+                .connection
+                .as_mut()
+                .and_then(|c| c.session.dialog.as_mut())
+                .and_then(|d| d.inputs.get_mut(index))
+            {
+                match &event.logical_key {
+                    Key::Backspace | Key::Delete => {
+                        if selected {
+                            input.value.clear();
+                        } else {
+                            input.value.pop();
+                        }
+                    }
+                    Key::Character(text) if !ctrl => {
+                        if selected {
+                            input.value.clear();
+                        }
+                        input.append(text);
+                    }
+                    _ => continue,
+                }
+                client.dialog_view.selected = false;
+            }
+        }
+        client.dirty = true;
+        return;
+    }
     client.hud.advance_selection(now);
     if client.page == Page::World {
         for event in wheel.read() {
@@ -1557,6 +1723,22 @@ fn draw(
                     );
                 }
             }
+        }
+    }
+    if let Some(connection) = &client.connection {
+        if let Some(dialog) = &connection.session.dialog {
+            crate::dialog_view::draw(
+                &mut frame.canvas,
+                &client.resources,
+                dialog,
+                &client.dialog_view,
+                now,
+                |canvas, id, rect| {
+                    if let Some(items) = &connection.session.items {
+                        client.world_renderer.draw_item(canvas, items, id, rect);
+                    }
+                },
+            );
         }
     }
     if client.page == Page::World {

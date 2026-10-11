@@ -1,0 +1,25 @@
+diff --git a/main.cpp b/main.cpp
+--- a/main.cpp
++++ b/main.cpp
+@@ -64,6 +64,7 @@ static std::map<std::string, std::string> log_fields(const std::string& text) {
+     std::string line;
+     while (std::getline(input, line)) {
+         if (!line.empty() && line.back() == '\r') line.pop_back();
++        if (!line.empty() && line.front() == '|') line.erase(0,1);
+         const auto split = line.find('|');
+         if (split == std::string::npos) { log("  text=" + printable(line)); continue; }
+         const auto key = line.substr(0, split), value = line.substr(split + 1);
+diff --git a/session.hpp b/session.hpp
+--- a/session.hpp
++++ b/session.hpp
+@@ -155,8 +155,10 @@ static void join_test(ENetPeer* peer,Session& s,const Options& options) {
+     world_players[peer]=&s;
+     log("PLAYER_JOIN id="+std::to_string(s.id)+" players="+std::to_string(world_players.size()));
+ }
++#include "dialog_fixture.hpp"
+ static void handle_text(ENetPeer* peer,Session& s,const Options& options,const wire::Items& items,
+                         uint32_t type,const std::map<std::string,std::string>& f) {
++    if(dialog_fixture(peer,s,items,f)) return;
+     bool login=f.count("requestedName") || f.count("tankIDName");
+     if(login) {
+         if(s.phase!=Phase::hello) { log("UNEXPECTED duplicate login state="+phase_name(s.phase)); return; }

@@ -1,0 +1,13 @@
+{
+  "utc": "2026-10-11T19:01:40.3072392Z",
+  "pid": 17024,
+  "path": ".\\patched\\Growtopia-v2.994-debuggable\\Growtopia.debuggable.exe",
+  "runtime_base": "0x7FF6193E0000",
+  "module_size": 5468160,
+  "ghidra_program": "/WindowsGame/Growtopia v2-994/Growtopia.exe",
+  "ghidra_image_base": "0x140000000",
+  "app_global_rva": "0x40a730",
+  "app_global_runtime": "0x7FF6197EA730",
+  "reference_sha256": "924DF8D59C759F61233EB6EE7B154ECBE73CBA6BE65081A485A26BFE35A006DF",
+  "patched_sha256": "FA718D125327C089F17BC07970D10E6DC807D178B34AECA916359FB3720E1A73"
+}

@@ -8,6 +8,9 @@ pub const ACCEPT: &[u8] = b"OnSuperMainStartAcceptLogonHrdxs47254722215a";
 // Rewrite resource policy: retain the observed 94-line search burst with headroom.
 pub const CONSOLE_HISTORY_LIMIT: usize = 512;
 #[cfg(test)]
+#[path = "dialog_tests.rs"]
+mod dialog_tests;
+#[cfg(test)]
 #[path = "player_tests.rs"]
 mod player_tests;
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -53,6 +56,8 @@ pub struct Session {
     pub inventory: crate::inventory::Inventory,
     pub scene_revision: u64,
     pub interaction_hint: String,
+    pub dialog: Option<crate::dialog::Dialog>,
+    pub dialog_revision: u64,
     next_edit: Duration,
     pickup_pending: std::collections::BTreeMap<u32, Duration>,
     validation_pending: bool,
@@ -86,6 +91,8 @@ impl Session {
             inventory: crate::inventory::Inventory::default(),
             scene_revision: 0,
             interaction_hint: String::new(),
+            dialog: None,
+            dialog_revision: 0,
             next_edit: Duration::ZERO,
             pickup_pending: std::collections::BTreeMap::new(),
             validation_pending: false,
@@ -106,6 +113,7 @@ impl Session {
         }
     }
     pub fn disconnected(&mut self) {
+        self.dialog = None;
         self.avatars = crate::avatar::Players::default();
         self.inventory = crate::inventory::Inventory::default();
         self.pickup_pending.clear();
@@ -117,6 +125,7 @@ impl Session {
         self.outgoing.clear();
     }
     pub fn fail(&mut self, error: impl Into<String>) {
+        self.dialog = None;
         self.avatars = crate::avatar::Players::default();
         self.inventory = crate::inventory::Inventory::default();
         self.pickup_pending.clear();
@@ -498,6 +507,7 @@ impl Session {
                 return Err("world-select callback needs a string in slot one".into());
             };
             self.world_select = Some(payload.clone());
+            self.dialog = None;
             self.menu_revision = self.menu_revision.wrapping_add(1);
             self.world = None;
             self.spawn_position = None;
@@ -513,6 +523,22 @@ impl Session {
         } else if name == b"OnFailedToEnterWorld" && self.state == State::JoiningWorld {
             self.state = State::WorldSelectReady;
             self.deadline = None;
+        } else if name == b"OnDialogRequest" {
+            let Some(Variant::String(payload)) = &slots[1] else {
+                return Err("OnDialogRequest needs a string in slot one".into());
+            };
+            self.dialog = None;
+            self.dialog_revision = self.dialog_revision.wrapping_add(1);
+            match crate::dialog::Dialog::parse(payload) {
+                Ok(dialog) => self.dialog = Some(dialog),
+                Err(error) => {
+                    self.interaction_hint = format!("Dialog not implemented: {error}");
+                    self.console.push_back(self.interaction_hint.clone());
+                    if self.console.len() > CONSOLE_HISTORY_LIMIT {
+                        self.console.pop_front();
+                    }
+                }
+            }
         } else if name == b"OnConsoleMessage" {
             if let Some(Variant::String(message)) = &slots[1] {
                 self.console.push_back(
@@ -562,6 +588,14 @@ impl Session {
             self.fail("server redirect requires an unimplemented transfer flow");
         }
         Ok(())
+    }
+    pub fn close_dialog(&mut self, submit: bool) {
+        if let Some(dialog) = self.dialog.take() {
+            if submit && !dialog.ok.is_empty() {
+                self.outgoing
+                    .push_back(wire::text_packet(2, &dialog.response()));
+            }
+        }
     }
     pub fn step_players(
         &mut self,

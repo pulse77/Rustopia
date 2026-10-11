@@ -4,6 +4,8 @@ mod avatar;
 mod avatar_animation;
 mod avatar_render;
 mod benchmark;
+mod dialog;
+mod dialog_view;
 mod dropped_items;
 mod interaction;
 mod interaction_effects;

@@ -71,6 +71,9 @@ pub enum Action {
     GemStore,
     InventoryDrop,
     InventoryInfo,
+    DialogInput(usize),
+    DialogSubmit,
+    DialogCancel,
 }
 #[derive(Clone, Copy, Debug)]
 pub struct Rect {
@@ -116,6 +119,7 @@ impl Resources {
             "game/gui_box_upwhite.rttex",
             "game/gui_box_white.rttex",
             "interface/checkbox.rttex",
+            "interface/cross.rttex",
             "interface/slider_button.rttex",
             "game/gui_box.rttex",
             "game/tiles_page1.rttex",

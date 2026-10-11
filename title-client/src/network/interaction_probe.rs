@@ -2,7 +2,7 @@
 use super::{Connection, State};
 use std::time::{Duration, Instant};
 
-fn wait(
+pub(super) fn wait(
     connection: &mut Connection,
     label: &str,
     predicate: impl Fn(&super::session::Session) -> bool,

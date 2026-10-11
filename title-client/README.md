@@ -52,8 +52,9 @@ yellow selection corners, action column and right-hand hamburger icon. Click
 the inventory/console handles briefly to fold them, or hold and drag vertically
 to show more or less of each panel. Click the hamburger icon or press
 Escape for Exit World, Respawn, Options, Get GrowID and Back. Options returns to
-the world without disconnecting. Server-driven dialogs and social features
-remain pending; see [HUD coverage](../docs/world-hud.md).
+the world without disconnecting. A bounded server-driven generic-dialog flow is
+now implemented; social behavior and other dialog records remain pending.
+See [HUD coverage](../docs/world-hud.md).
 
 After joining a private world, click a confirmed inventory slot to select it.
 Hold the left mouse button over a nearby tile to punch with Fist (18), or place
@@ -88,7 +89,7 @@ request; clicking a tile sends the captured tile-wrench request. The existing
 friends button and currency gem send their observed requests. World Lock and
 Door Mover attempts also reach the server without predicting world/inventory
 changes. The supplied fixture rejects these special requests or ignores their
-dialog requests, so dialogs and successful special-item behavior are pending.
+dialog requests, so their menus and successful special-item behavior are pending.
 See [captured request implementation](../docs/server-traffic-analysis/implementation.md).
 
 Other tile extras, equipment-specific rules, gem balance,
@@ -111,6 +112,20 @@ cargo build --locked
 `--interaction-probe TEST` changes tiles and inventory and requires a fresh
 isolated supplied-server fixture; the script copies the server executable and
 keeps its logs, media cache and captures under `validation/`.
+
+## Server Dialogs
+
+The client handles the recovered ordinary label/icon/text/input records from
+`OnDialogRequest`, displays a modal using original fonts/artwork, and sends
+the server-provided dialog name, embedded data and named input fields on OK.
+Ordinary Cancel and the cross close without submitting. Unsupported records
+are reported rather than submitted as incomplete forms. Item quantities and
+world objects remain authoritative server state.
+
+The supplied server ignores Drop/Trash/Info by default. An opt-in, separate
+read-only dialog fixture exposes these renderer paths without changing items;
+it does not establish official wording, confirmation stages or full parity.
+See [dialog evidence and fixture workflow](../docs/dialog-research/README.md).
 
 ## Run the built client
 

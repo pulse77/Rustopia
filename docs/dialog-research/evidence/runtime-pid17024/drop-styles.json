@@ -1,0 +1,1100 @@
+{
+  "utc": "2026-10-11T19:14:40.167578+00:00",
+  "pid": 17024,
+  "executable": ".\\patched\\Growtopia-v2.994-debuggable\\Growtopia.debuggable.exe",
+  "module_base": "0x7ff6193e0000",
+  "module_size": 5468160,
+  "sha256": "fa718d125327c089f17bc07970d10e6dc807d178b34aeca916359fb3720e1a73",
+  "ghidra_image_base": "0x140000000",
+  "app_global_rva": "0x40a730",
+  "app_global_runtime": "0x7ff6197ea730",
+  "app": "0x520880",
+  "game": "0x900eca0",
+  "selected_item": 2,
+  "root": "0x521188",
+  "entities": [
+    {
+      "address": "0x521188",
+      "parent": null,
+      "name": "root",
+      "depth": 0,
+      "properties": {
+        "size2d": {
+          "address": "0x9140ce0",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        },
+        "pos2d": {
+          "address": "0x91417d0",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "components": []
+    },
+    {
+      "address": "0x8f44b70",
+      "parent": "0x521188",
+      "name": "GameLogic",
+      "depth": 1,
+      "properties": {
+        "pos2d": {
+          "address": "0x8fe8990",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        },
+        "scale2d": {
+          "address": "0x8fe8d00",
+          "tag": 3,
+          "value": [
+            2.0,
+            2.0
+          ]
+        },
+        "size2d": {
+          "address": "0x8fe8030",
+          "tag": 3,
+          "value": [
+            1024.0,
+            768.0
+          ]
+        }
+      },
+      "components": []
+    },
+    {
+      "address": "0x8f44a00",
+      "parent": "0x521188",
+      "name": "TrackHandler",
+      "depth": 1,
+      "properties": {
+        "size2d": {
+          "address": "0x9140ec0",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        },
+        "pos2d": {
+          "address": "0x9140f10",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "components": []
+    },
+    {
+      "address": "0x8f42eb0",
+      "parent": "0x521188",
+      "name": "InputMenu",
+      "depth": 1,
+      "properties": {
+        "pos2d": {
+          "address": "0x9038ec0",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        },
+        "size2d": {
+          "address": "0x9140fb0",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "components": []
+    },
+    {
+      "address": "0x9053e60",
+      "parent": "0x521188",
+      "name": "GUI",
+      "depth": 1,
+      "properties": {
+        "size2d": {
+          "address": "0x9141a00",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        },
+        "pos2d": {
+          "address": "0x9141ff0",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "components": []
+    },
+    {
+      "address": "0x9053b80",
+      "parent": "0x9053e60",
+      "name": "WorldSpecificGUI",
+      "depth": 2,
+      "properties": {
+        "size2d": {
+          "address": "0x913a430",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        },
+        "pos2d": {
+          "address": "0x913ae80",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "components": []
+    },
+    {
+      "address": "0xec00920",
+      "parent": "0x9053e60",
+      "name": "GenericDialog",
+      "depth": 2,
+      "properties": {
+        "pos2d": {
+          "address": "0x92c3330",
+          "tag": 3,
+          "value": [
+            107.56671142578125,
+            230.98614501953125
+          ]
+        },
+        "size2d": {
+          "address": "0x92c3380",
+          "tag": 3,
+          "value": [
+            808.8665771484375,
+            306.0277099609375
+          ]
+        },
+        "scale2d": {
+          "address": "0x92c3650",
+          "tag": 3,
+          "value": [
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "components": [
+        {
+          "address": "0xea149b0",
+          "name": "RectRender",
+          "properties": {
+            "borderColor": {
+              "address": "0x92c3dd0",
+              "tag": 5,
+              "value": 3434645503
+            },
+            "bmpBorderFileName": {
+              "address": "0x92c36f0",
+              "tag": 2,
+              "value": "game/gui_box_white.rttex"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "address": "0x90335e0",
+      "parent": "0xec00920",
+      "name": "scroll",
+      "depth": 3,
+      "properties": {
+        "pos2d": {
+          "address": "0x92c5450",
+          "tag": 3,
+          "value": [
+            10.666666984558105,
+            12.0
+          ]
+        },
+        "size2d": {
+          "address": "0x92c4280",
+          "tag": 3,
+          "value": [
+            778.1998901367188,
+            284.0277099609375
+          ]
+        },
+        "scale2d": {
+          "address": "0x9295230",
+          "tag": 1,
+          "value": 1.0
+        }
+      },
+      "components": [
+        {
+          "address": "0xebb4680",
+          "name": "Scroll",
+          "properties": {}
+        },
+        {
+          "address": "0x91f2ea0",
+          "name": "FilterInput",
+          "properties": {}
+        },
+        {
+          "address": "0xea3a890",
+          "name": "TouchHandler",
+          "properties": {}
+        },
+        {
+          "address": "0xea39330",
+          "name": "RenderScissor",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "address": "0xec00d70",
+      "parent": "0x90335e0",
+      "name": "scroll_child",
+      "depth": 4,
+      "properties": {
+        "returnName": {
+          "address": "0x9283080",
+          "tag": 2,
+          "value": "probe_drop"
+        },
+        "pos2d": {
+          "address": "0xebfba90",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        },
+        "size2d": {
+          "address": "0xebfb180",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        },
+        "embed_data": {
+          "address": "0xebfbef0",
+          "tag": 2,
+          "value": "itemID|2|\n"
+        }
+      },
+      "components": []
+    },
+    {
+      "address": "0xec004d0",
+      "parent": "0xec00d70",
+      "name": "BGRectbutton_ok",
+      "depth": 5,
+      "properties": {
+        "pos2d": {
+          "address": "0xebf9fb0",
+          "tag": 3,
+          "value": [
+            223.30770874023438,
+            209.7969207763672
+          ]
+        },
+        "size2d": {
+          "address": "0xebfa0a0",
+          "tag": 3,
+          "value": [
+            156.0,
+            67.23078918457031
+          ]
+        },
+        "scale2d": {
+          "address": "0xebfa870",
+          "tag": 3,
+          "value": [
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "components": [
+        {
+          "address": "0xea13970",
+          "name": "RectRender",
+          "properties": {
+            "borderColor": {
+              "address": "0xebfa9b0",
+              "tag": 5,
+              "value": 3434645503
+            },
+            "bmpBorderFileName": {
+              "address": "0xebfab90",
+              "tag": 2,
+              "value": "game/gui_box_upwhite.rttex"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "address": "0xec01eb0",
+      "parent": "0xec00d70",
+      "name": "BGRectbutton_cancel",
+      "depth": 5,
+      "properties": {
+        "pos2d": {
+          "address": "0x9284e80",
+          "tag": 3,
+          "value": [
+            15.0,
+            209.7969207763672
+          ]
+        },
+        "size2d": {
+          "address": "0x92853d0",
+          "tag": 3,
+          "value": [
+            168.30770874023438,
+            67.23078918457031
+          ]
+        },
+        "scale2d": {
+          "address": "0x9285830",
+          "tag": 3,
+          "value": [
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "components": [
+        {
+          "address": "0xea14d70",
+          "name": "RectRender",
+          "properties": {
+            "borderColor": {
+              "address": "0x9284d90",
+              "tag": 5,
+              "value": 80543231
+            },
+            "bmpBorderFileName": {
+              "address": "0x9284ed0",
+              "tag": 2,
+              "value": "game/gui_box_upwhite.rttex"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "address": "0xec011c0",
+      "parent": "0xec00d70",
+      "name": "tileIcon",
+      "depth": 5,
+      "properties": {
+        "pos2d": {
+          "address": "0x9296950",
+          "tag": 3,
+          "value": [
+            15.0,
+            5.0
+          ]
+        },
+        "size2d": {
+          "address": "0x92967c0",
+          "tag": 3,
+          "value": [
+            59.07692337036133,
+            59.07692337036133
+          ]
+        },
+        "scale2d": {
+          "address": "0x9296cc0",
+          "tag": 3,
+          "value": [
+            1.8461538553237915,
+            1.8461538553237915
+          ]
+        }
+      },
+      "components": [
+        {
+          "address": "0x90b1660",
+          "name": "ItemRender",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "address": "0xec00080",
+      "parent": "0xec00d70",
+      "name": "label",
+      "depth": 5,
+      "properties": {
+        "pos2d": {
+          "address": "0x9296220",
+          "tag": 3,
+          "value": [
+            90.07691955566406,
+            5.0
+          ]
+        },
+        "size2d": {
+          "address": "0x9296b30",
+          "tag": 3,
+          "value": [
+            462.6769104003906,
+            59.07692337036133
+          ]
+        },
+        "scale2d": {
+          "address": "0x9296270",
+          "tag": 3,
+          "value": [
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "components": [
+        {
+          "address": "0x91ae4c0",
+          "name": "TextBoxRender",
+          "properties": {
+            "fontScale": {
+              "address": "0x9296f90",
+              "tag": 1,
+              "value": 0.7384615540504456
+            },
+            "text": {
+              "address": "0x9297b20",
+              "tag": 2,
+              "value": "`oDialog Probe: drop``"
+            },
+            "font": {
+              "address": "0x9297c60",
+              "tag": 5,
+              "value": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "address": "0xec00c00",
+      "parent": "0xec00d70",
+      "name": "textbox",
+      "depth": 5,
+      "properties": {
+        "pos2d": {
+          "address": "0x9290a50",
+          "tag": 3,
+          "value": [
+            15.0,
+            64.07691955566406
+          ]
+        },
+        "size2d": {
+          "address": "0x9290780",
+          "tag": 3,
+          "value": [
+            761.1998901367188,
+            76.80000305175781
+          ]
+        },
+        "scale2d": {
+          "address": "0x928ff10",
+          "tag": 3,
+          "value": [
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "components": [
+        {
+          "address": "0x91ae9a0",
+          "name": "TextBoxRender",
+          "properties": {
+            "fontScale": {
+              "address": "0x9291130",
+              "tag": 1,
+              "value": 0.48000001907348633
+            },
+            "text": {
+              "address": "0x928fe70",
+              "tag": 2,
+              "value": "`oTest fixture only. Item 2, inventory count 10. No items will be changed.``"
+            },
+            "font": {
+              "address": "0x92906e0",
+              "tag": 5,
+              "value": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "address": "0xec00ee0",
+      "parent": "0xec00d70",
+      "name": "label",
+      "depth": 5,
+      "properties": {
+        "pos2d": {
+          "address": "0x9290640",
+          "tag": 3,
+          "value": [
+            15.0,
+            155.87692260742188
+          ]
+        },
+        "size2d": {
+          "address": "0x9290690",
+          "tag": 3,
+          "value": [
+            186.7200164794922,
+            39.36000442504883
+          ]
+        },
+        "scale2d": {
+          "address": "0x9290730",
+          "tag": 3,
+          "value": [
+            0.48000001907348633,
+            0.48000001907348633
+          ]
+        }
+      },
+      "components": [
+        {
+          "address": "0x90b10e0",
+          "name": "TextRender",
+          "properties": {
+            "font": {
+              "address": "0x92922b0",
+              "tag": 5,
+              "value": 1
+            },
+            "text": {
+              "address": "0x92923f0",
+              "tag": 2,
+              "value": "`oHow many?``"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "address": "0xec01a60",
+      "parent": "0xec00d70",
+      "name": "",
+      "depth": 5,
+      "properties": {
+        "pos2d": {
+          "address": "0x9291310",
+          "tag": 3,
+          "value": [
+            211.7200164794922,
+            150.87692260742188
+          ]
+        },
+        "size2d": {
+          "address": "0x9291450",
+          "tag": 3,
+          "value": [
+            87.76002502441406,
+            49.91999816894531
+          ]
+        },
+        "scale2d": {
+          "address": "0x92914a0",
+          "tag": 3,
+          "value": [
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "components": [
+        {
+          "address": "0xea13470",
+          "name": "RectRender",
+          "properties": {
+            "borderColor": {
+              "address": "0x9292350",
+              "tag": 5,
+              "value": 3434645503
+            },
+            "bmpBorderFileName": {
+              "address": "0x9291bd0",
+              "tag": 2,
+              "value": "game/gui_box_white.rttex"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "address": "0xec007b0",
+      "parent": "0xec01a60",
+      "name": "input_string|count",
+      "depth": 6,
+      "properties": {
+        "pos2d": {
+          "address": "0x92918b0",
+          "tag": 3,
+          "value": [
+            8.0,
+            3.0
+          ]
+        },
+        "size2d": {
+          "address": "0x9291950",
+          "tag": 3,
+          "value": [
+            67.760009765625,
+            44.400001525878906
+          ]
+        },
+        "scale2d": {
+          "address": "0x9291ae0",
+          "tag": 3,
+          "value": [
+            0.48000001907348633,
+            0.48000001907348633
+          ]
+        }
+      },
+      "components": [
+        {
+          "address": "0x9033420",
+          "name": "InputTextRender",
+          "properties": {
+            "inputLengthMax": {
+              "address": "0x9293070",
+              "tag": 5,
+              "value": 3
+            },
+            "borderColor": {
+              "address": "0x9292670",
+              "tag": 5,
+              "value": 0
+            },
+            "inputType": {
+              "address": "0x9292cb0",
+              "tag": 5,
+              "value": 3
+            },
+            "filtering": {
+              "address": "0x9292b20",
+              "tag": 5,
+              "value": 1
+            },
+            "text": {
+              "address": "0x9293160",
+              "tag": 2,
+              "value": "1"
+            },
+            "font": {
+              "address": "0x9293200",
+              "tag": 5,
+              "value": 1
+            }
+          }
+        },
+        {
+          "address": "0xea39690",
+          "name": "TouchHandler",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "address": "0xec01d40",
+      "parent": "0xec00d70",
+      "name": "button_cancel",
+      "depth": 5,
+      "properties": {
+        "pos2d": {
+          "address": "0x9283a80",
+          "tag": 3,
+          "value": [
+            25.0,
+            215.7969207763672
+          ]
+        },
+        "size2d": {
+          "address": "0x9283df0",
+          "tag": 3,
+          "value": [
+            148.30770874023438,
+            42.46154022216797
+          ]
+        },
+        "scale2d": {
+          "address": "0x9283760",
+          "tag": 3,
+          "value": [
+            0.6153846383094788,
+            0.6153846383094788
+          ]
+        }
+      },
+      "components": [
+        {
+          "address": "0x90b17c0",
+          "name": "TextRender",
+          "properties": {
+            "font": {
+              "address": "0x9284570",
+              "tag": 5,
+              "value": 1
+            },
+            "text": {
+              "address": "0x9283e40",
+              "tag": 2,
+              "value": "Cancel"
+            }
+          }
+        },
+        {
+          "address": "0xea39b10",
+          "name": "TouchHandler",
+          "properties": {}
+        },
+        {
+          "address": "0xec001f0",
+          "name": "Button2D",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "address": "0xec01610",
+      "parent": "0xec00d70",
+      "name": "button_ok",
+      "depth": 5,
+      "properties": {
+        "pos2d": {
+          "address": "0x9285ce0",
+          "tag": 3,
+          "value": [
+            233.30770874023438,
+            215.7969207763672
+          ]
+        },
+        "size2d": {
+          "address": "0x9285ec0",
+          "tag": 3,
+          "value": [
+            136.0,
+            42.46154022216797
+          ]
+        },
+        "scale2d": {
+          "address": "0x9285dd0",
+          "tag": 3,
+          "value": [
+            0.6153846383094788,
+            0.6153846383094788
+          ]
+        }
+      },
+      "components": [
+        {
+          "address": "0x90b1920",
+          "name": "TextRender",
+          "properties": {
+            "font": {
+              "address": "0xebf6720",
+              "tag": 5,
+              "value": 1
+            },
+            "text": {
+              "address": "0xebf6450",
+              "tag": 2,
+              "value": "Submit"
+            }
+          }
+        },
+        {
+          "address": "0xea3a410",
+          "name": "TouchHandler",
+          "properties": {}
+        },
+        {
+          "address": "0xec00360",
+          "name": "Button2D",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "address": "0xebb5280",
+      "parent": "0x90335e0",
+      "name": "ScrollBar",
+      "depth": 4,
+      "properties": {
+        "pos2d": {
+          "address": "0x92951e0",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        },
+        "size2d": {
+          "address": "0x9295be0",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "components": [
+        {
+          "address": "0x91f28b0",
+          "name": "FilterInput",
+          "properties": {}
+        },
+        {
+          "address": "0x91c9fe0",
+          "name": "ScrollBarRender",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "address": "0xebb4800",
+      "parent": "0x90335e0",
+      "name": "HorizontalScrollBar",
+      "depth": 4,
+      "properties": {
+        "pos2d": {
+          "address": "0x92962c0",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        },
+        "size2d": {
+          "address": "0x9297210",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "components": [
+        {
+          "address": "0x91f22c0",
+          "name": "FilterInput",
+          "properties": {}
+        },
+        {
+          "address": "0x91ae320",
+          "name": "ScrollBarRender",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "address": "0xec01050",
+      "parent": "0xec00920",
+      "name": "button_quick_exit",
+      "depth": 3,
+      "properties": {
+        "pos2d": {
+          "address": "0x9294ce0",
+          "tag": 3,
+          "value": [
+            776.8665771484375,
+            -12.0
+          ]
+        },
+        "size2d": {
+          "address": "0x9294830",
+          "tag": 3,
+          "value": [
+            45.0,
+            45.0
+          ]
+        },
+        "scale2d": {
+          "address": "0x9294d30",
+          "tag": 3,
+          "value": [
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "components": [
+        {
+          "address": "0xec01bd0",
+          "name": "OverlayRender",
+          "properties": {}
+        },
+        {
+          "address": "0xea3aad0",
+          "name": "TouchHandler",
+          "properties": {}
+        },
+        {
+          "address": "0xec01330",
+          "name": "Button2D",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "address": "0xea446d0",
+      "parent": "0x521188",
+      "name": "ConsoleLogParent",
+      "depth": 1,
+      "properties": {
+        "size2d": {
+          "address": "0x8fd53c0",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        },
+        "pos2d": {
+          "address": "0x8fd5050",
+          "tag": 3,
+          "value": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "components": []
+    },
+    {
+      "address": "0xea45980",
+      "parent": "0xea446d0",
+      "name": "LogRectBG",
+      "depth": 2,
+      "properties": {
+        "pos2d": {
+          "address": "0x5d4e20",
+          "tag": 3,
+          "value": [
+            0.0,
+            -21.0
+          ]
+        },
+        "size2d": {
+          "address": "0x5d50f0",
+          "tag": 3,
+          "value": [
+            934.0,
+            21.0
+          ]
+        },
+        "scale2d": {
+          "address": "0x5d5410",
+          "tag": 3,
+          "value": [
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "components": []
+    },
+    {
+      "address": "0xea45f40",
+      "parent": "0xea446d0",
+      "name": "ConsoleLog",
+      "depth": 2,
+      "properties": {
+        "pos2d": {
+          "address": "0x912a9a0",
+          "tag": 3,
+          "value": [
+            10.0,
+            10.0
+          ]
+        },
+        "size2d": {
+          "address": "0x912a900",
+          "tag": 3,
+          "value": [
+            914.0,
+            1.0
+          ]
+        },
+        "scale2d": {
+          "address": "0xee0a010",
+          "tag": 3,
+          "value": [
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "components": []
+    },
+    {
+      "address": "0xea44c90",
+      "parent": "0xea446d0",
+      "name": "ConsoleGrab",
+      "depth": 2,
+      "properties": {
+        "pos2d": {
+          "address": "0xee0f3d0",
+          "tag": 3,
+          "value": [
+            512.0,
+            0.0
+          ]
+        },
+        "size2d": {
+          "address": "0xee0ebb0",
+          "tag": 3,
+          "value": [
+            92.39999389648438,
+            26.249998092651367
+          ]
+        },
+        "scale2d": {
+          "address": "0xee0ef70",
+          "tag": 3,
+          "value": [
+            1.0499999523162842,
+            1.0499999523162842
+          ]
+        }
+      },
+      "components": []
+    }
+  ]
+}

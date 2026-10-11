@@ -1,0 +1,382 @@
+//! Generic-dialog presentation. Settled native geometry: dialog-research evidence.
+use crate::{
+    dialog::{Dialog, Record},
+    render::{Action, Canvas, Hit, Rect, Resources, WHITE},
+};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn dialog_render_has_bounded_modal_controls_and_native_dirt_fixture_capture() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .join("Growtopia v2-994");
+        if !root.is_dir() {
+            return;
+        }
+        let res = Resources::load(&root).unwrap();
+        let dialog=Dialog::parse(b"set_default_color|`o\nadd_label_with_icon|big|Dialog Probe: drop|left|2\nadd_textbox|Test fixture only. Item 2, inventory count 10. No items will be changed.|left|\nembed_data|itemID|2\nadd_text_input|count|How many?|1|3|\nadd_quick_exit|\nend_dialog|probe_drop|Cancel|Submit|\n").unwrap();
+        println!(
+            "big font line={} W={} Cancel={}",
+            res.big.line_height,
+            res.big.text_width("W", 0.48),
+            width(&res, "Cancel", 0.61538464)
+        );
+        for (w, h) in [(1024, 768), (1536, 1152), (400, 800), (800, 400)] {
+            let mut c = Canvas::new(w, h);
+            c.fill([88, 208, 230, 255]);
+            let before = c.pixels.clone();
+            let db = crate::items::ItemDatabase::parse_network(
+                &std::fs::read(root.join("items.dat")).unwrap(),
+            )
+            .unwrap();
+            draw(
+                &mut c,
+                &res,
+                &dialog,
+                &View {
+                    focus: Some(0),
+                    ..Default::default()
+                },
+                0.,
+                |canvas, id, r| {
+                    crate::tile_visuals::draw_icon(
+                        canvas,
+                        &res.textures,
+                        &db.records[id as usize],
+                        r,
+                    );
+                },
+            );
+            assert_ne!(c.pixels, before);
+            assert_eq!(
+                c.hits
+                    .iter()
+                    .filter(|h| h.action == Action::DialogSubmit)
+                    .count(),
+                1
+            );
+            assert_eq!(
+                c.hits
+                    .iter()
+                    .filter(|h| h.action == Action::DialogInput(0))
+                    .count(),
+                1
+            );
+            for hit in &c.hits {
+                assert!(
+                    hit.rect.x >= 0.
+                        && hit.rect.y >= 0.
+                        && hit.rect.x + hit.rect.w <= w as f32
+                        && hit.rect.y + hit.rect.h <= h as f32
+                );
+            }
+            let output = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join(format!("validation/dialog-{w}x{h}.png"));
+            std::fs::create_dir_all(output.parent().unwrap()).unwrap();
+            c.write_png(&output).unwrap();
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct View {
+    pub revision: u64,
+    pub focus: Option<usize>,
+    pub selected: bool,
+    pub scroll: f32,
+}
+struct Row {
+    record: usize,
+    y: f32,
+    height: f32,
+    text: String,
+}
+fn width(res: &Resources, text: &str, scale: f32) -> f32 {
+    res.big.text_width(text, scale)
+}
+fn wrap(res: &Resources, text: &str, scale: f32, max: f32) -> String {
+    let mut output = String::new();
+    let mut line = String::new();
+    for word in text.split_whitespace() {
+        let candidate = if line.is_empty() {
+            word.to_owned()
+        } else {
+            format!("{line} {word}")
+        };
+        if !line.is_empty() && width(res, &candidate, scale) > max {
+            output.push_str(&line);
+            output.push('\n');
+            line.clear();
+        } else {
+            line = candidate;
+            if width(res, &line, scale) <= max {
+                continue;
+            }
+            line.clear();
+        }
+        let mut chars = word.chars();
+        while let Some(c) = chars.next() {
+            let mut unit = c.to_string();
+            if c == '`' {
+                if let Some(code) = chars.next() {
+                    unit.push(code);
+                }
+            }
+            if !line.is_empty() && width(res, &format!("{line}{unit}"), scale) > max {
+                output.push_str(&line);
+                output.push('\n');
+                line.clear();
+            }
+            line.push_str(&unit);
+        }
+    }
+    output.push_str(&line);
+    output
+}
+
+fn layout(dialog: &Dialog, res: &Resources) -> (Vec<Row>, f32) {
+    let body_width = 778.2;
+    let mut y = 5.;
+    let mut rows = Vec::new();
+    for (index, record) in dialog.records.iter().enumerate() {
+        let (text, height) = match record {
+            Record::Label { big, text, .. } => {
+                let h = if *big { 59.076923 } else { 38.4 };
+                (wrap(res, text, h / 80., body_width - 100.), h)
+            }
+            Record::Textbox { text, .. } => {
+                let text = wrap(res, text, 0.48, body_width - 17.);
+                let height = text.lines().count().max(1) as f32 * 38.4;
+                (text, height)
+            }
+            Record::Input(index) => {
+                y += 5.;
+                let text = wrap(res, &dialog.inputs[*index].label, 0.48, body_width * 0.5);
+                let height = (text.lines().count().max(1) as f32 * 38.4 + 10.).max(49.92);
+                (text, height)
+            }
+        };
+        let height = if matches!(record, Record::Label { .. }) {
+            height * text.lines().count().max(1) as f32
+        } else {
+            height
+        };
+        rows.push(Row {
+            record: index,
+            y,
+            height,
+            text,
+        });
+        y += height;
+        if matches!(record, Record::Textbox { .. }) {
+            y += 5.;
+        }
+    }
+    let button_y = y + 9.;
+    (rows, button_y)
+}
+pub fn scroll_limit(dialog: &Dialog, res: &Resources) -> f32 {
+    (layout(dialog, res).1 + 67.23079 + 7. - 690.).max(0.)
+}
+pub fn draw(
+    c: &mut Canvas,
+    res: &Resources,
+    dialog: &Dialog,
+    view: &View,
+    time: f32,
+    mut icon: impl FnMut(&mut Canvas, u16, Rect),
+) {
+    // Use the captured 1024x768 logical space; responsive fitting is rewrite policy.
+    let s = (c.width as f32 / 1024.).min(c.height as f32 / 768.);
+    let body_width = 778.2;
+    let (rows, button_y) = layout(dialog, res);
+    let total = button_y + 67.23079 + 7.;
+    let visible = total.min(690.);
+    let panel = Rect {
+        x: (c.width as f32 - 808.8666 * s) * 0.5,
+        y: (c.height as f32 - (visible + 22.) * s) * 0.5,
+        w: 808.8666 * s,
+        h: (visible + 22.) * s,
+    };
+    c.hits.clear();
+    c.rect(panel, [39, 125, 159, 210]);
+    crate::world_hud::frame(
+        c,
+        res.tex("game/gui_box_white.rttex"),
+        panel,
+        [135, 184, 204, 255],
+        s * 0.6666667,
+    );
+    let body = Rect {
+        x: panel.x + 10.666667 * s,
+        y: panel.y + 12. * s,
+        w: body_width * s,
+        h: visible * s,
+    };
+    c.clip = Some(body);
+    let scroll = view.scroll.clamp(0., (total - visible).max(0.));
+    for row in &rows {
+        let x = body.x + 15. * s;
+        let top = body.y + (row.y - scroll) * s;
+        match &dialog.records[row.record] {
+            Record::Label {
+                big,
+                center,
+                icon: id,
+                ..
+            } => {
+                let scale = if *big { 0.73846155 } else { 0.48 };
+                let group_width =
+                    width(res, &row.text, scale) + if id.is_some() { 75.07692 } else { 0. };
+                let mut left = if *center {
+                    body.x + (body.w - group_width * s) * 0.5
+                } else {
+                    x
+                };
+                if let Some(id) = id {
+                    icon(
+                        c,
+                        *id,
+                        Rect {
+                            x: left,
+                            y: top,
+                            w: row.height.min(59.076923) * s,
+                            h: row.height.min(59.076923) * s,
+                        },
+                    );
+                    left += 75.07692 * s;
+                }
+                c.text(&res.big, &row.text, left, top, scale * s, WHITE, false);
+            }
+            Record::Textbox { center, .. } => {
+                let left = if *center {
+                    body.x + (body.w - width(res, &row.text, 0.48) * s) * 0.5
+                } else {
+                    x
+                };
+                c.text(&res.big, &row.text, left, top, 0.48 * s, WHITE, false);
+            }
+            Record::Input(index) => {
+                let input = &dialog.inputs[*index];
+                let label = width(res, &row.text, 0.48);
+                c.text(&res.big, &row.text, x, top + 5. * s, 0.48 * s, WHITE, false);
+                let left = (label + 25.).min(body_width - 50.);
+                // Windows 1401ef618 measures literal 'w' at14035382c, not 'W'.
+                let w = (res.big.text_width("w", 0.48) * input.max_length as f32 + 10.)
+                    .min(body_width - left - 10.)
+                    .max(30.);
+                let r = Rect {
+                    x: body.x + left * s,
+                    y: top,
+                    w: w * s,
+                    h: 49.92 * s,
+                };
+                c.rect(r, [39, 125, 159, 210]);
+                crate::world_hud::frame(
+                    c,
+                    res.tex("game/gui_box_white.rttex"),
+                    r,
+                    [135, 184, 204, 255],
+                    s * 0.6666667,
+                );
+                let old = c.clip;
+                c.clip = Some(Rect {
+                    x: r.x + 8. * s,
+                    y: r.y + 3. * s,
+                    w: (r.w - 16. * s).max(1.),
+                    h: r.h - 6. * s,
+                });
+                if view.focus == Some(*index) && view.selected {
+                    c.rect(
+                        Rect {
+                            x: r.x + 8. * s,
+                            y: r.y + 3. * s,
+                            w: width(res, &input.value, 0.48) * s,
+                            h: 38.4 * s,
+                        },
+                        [45, 123, 175, 200],
+                    );
+                }
+                c.text(
+                    &res.big,
+                    &input.value,
+                    r.x + 8. * s,
+                    r.y + 3. * s,
+                    0.48 * s,
+                    WHITE,
+                    false,
+                );
+                if view.focus == Some(*index) && (time * 2.).fract() < 0.5 {
+                    c.rect(
+                        Rect {
+                            x: r.x + (8. + width(res, &input.value, 0.48)) * s,
+                            y: r.y + 4. * s,
+                            w: s,
+                            h: 40. * s,
+                        },
+                        WHITE,
+                    );
+                }
+                c.clip = old;
+                if body.contains(r.x, r.y) && r.y + r.h <= body.y + body.h {
+                    c.hits.push(Hit {
+                        rect: r,
+                        action: Action::DialogInput(*index),
+                    });
+                }
+            }
+        }
+    }
+    let mut left = 15.;
+    let buttons = usize::from(!dialog.cancel.is_empty()) + usize::from(!dialog.ok.is_empty());
+    let budget =
+        (body_width - 30. - 40. * buttons.saturating_sub(1) as f32) / buttons.max(1) as f32;
+    for (text, color, action) in [
+        (&dialog.cancel, [253, 204, 4, 255], Action::DialogCancel),
+        (&dialog.ok, [135, 184, 204, 255], Action::DialogSubmit),
+    ] {
+        if text.is_empty() {
+            continue;
+        }
+        let text_width = width(res, text, 0.61538464);
+        let scale = 0.61538464 * ((budget - 20.) / text_width.max(1.)).min(1.);
+        let w = width(res, text, scale) + 20.;
+        let r = Rect {
+            x: body.x + left * s,
+            y: body.y + (button_y - scroll) * s,
+            w: w * s,
+            h: 67.23079 * s,
+        };
+        c.nine_slice(res.tex("game/gui_box_upwhite.rttex"), r, color, 6. * s);
+        c.text(
+            &res.big,
+            text,
+            r.x + 10. * s,
+            r.y + 6. * s,
+            scale * s,
+            WHITE,
+            true,
+        );
+        if r.y >= body.y && r.y + r.h <= body.y + body.h {
+            c.hits.push(Hit { rect: r, action });
+        }
+        left += w + 40.;
+    }
+    c.clip = None;
+    if dialog.quick_exit {
+        let r = Rect {
+            x: panel.x + panel.w - 32. * s,
+            y: panel.y - 12. * s,
+            w: 45. * s,
+            h: 45. * s,
+        };
+        c.texture(res.tex("interface/cross.rttex"), r, WHITE);
+        c.hits.push(Hit {
+            rect: r,
+            action: Action::DialogCancel,
+        });
+    }
+}
