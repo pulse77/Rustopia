@@ -1,5 +1,7 @@
 # Ordinary punch and build feedback
 
+Particle lifecycle/rendering was corrected after the user's visual rejection: [follow-up evidence and correction](punch-particle-correction/README.md). The puff now advances through native atlas columns0..8 and rotates +360 degrees/second; the initial static-frame/-720 interpretation was wrong. Historical first-pass validation below did not establish particle visual parity.
+
 Implemented 2026-10-11 in the existing Rust client, using Windows 2.994 as the behavior authority. Particle evidence and raw analysis are retained in [punch-effects-research](punch-effects-research/README.md).
 
 ## Hand animation

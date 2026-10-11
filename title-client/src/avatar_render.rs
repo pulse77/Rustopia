@@ -9,7 +9,7 @@ use std::collections::HashMap;
 
 pub const BASE_ASSETS: [(&str, [u32; 2]); 8] = [
     ("game/player_puncharm.rttex", [200, 48]),
-    ("game/particles.rttex", [32, 32]),
+    ("game/particles.rttex", [288, 32]),
     ("game/player_head.rttex", [128, 64]),
     ("game/player_arm.rttex", [6, 10]),
     ("game/player_extraleg.rttex", [16, 16]),
