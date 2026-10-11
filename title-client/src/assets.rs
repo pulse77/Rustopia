@@ -42,7 +42,13 @@ impl BitmapFont {
         let mut width = 0.0f32;
         let mut maximum = 0.0f32;
         let mut previous = None;
-        for c in text.chars() {
+        let mut chars = text.chars();
+        while let Some(c) = chars.next() {
+            // Native RTFONT measures visible glyphs; inline color records consume no width.
+            if c == '`' {
+                chars.next();
+                continue;
+            }
             if c == '\n' {
                 maximum = maximum.max(width);
                 width = 0.0;
@@ -62,6 +68,30 @@ impl BitmapFont {
             }
         }
         maximum.max(width) * scale
+    }
+    /// Windows RTFont::MeasureText14005d668 uses the deepest visible glyph,
+    /// including its vertical bearing, rather than the nominal line height.
+    pub fn text_height(&self, text: &str, scale: f32) -> f32 {
+        let mut chars = text.chars();
+        let mut line = 0.;
+        let mut bottom: f32 = 0.;
+        while let Some(c) = chars.next() {
+            if c == '`' {
+                chars.next();
+                continue;
+            }
+            if c == '\n' {
+                line += self.line_height as f32;
+                continue;
+            }
+            if c == ' ' {
+                continue;
+            }
+            if let Some(g) = self.glyph(c) {
+                bottom = bottom.max(line + g.height as f32 + g.offset_y as f32);
+            }
+        }
+        bottom * scale
     }
 }
 
@@ -236,6 +266,25 @@ pub fn decode_font(data: &[u8]) -> Result<BitmapFont, String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn original_font_measures_color_records_without_visible_advance() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../Growtopia v2-994");
+        if !root
+            .join("interface/font_century_gothicx2.rtfont")
+            .is_file()
+        {
+            return;
+        }
+        let font = super::load_font(root.join("interface/font_century_gothicx2.rtfont")).unwrap();
+        assert_eq!(
+            font.text_width("Bedrock (Rarity: `$1``)", 1.),
+            font.text_width("Bedrock (Rarity: 1)", 1.)
+        );
+        assert_eq!(
+            font.text_width("`4Dirt``\n`$Seed", 0.5),
+            font.text_width("Dirt\nSeed", 0.5)
+        );
+    }
     use super::*;
     #[test]
     fn original_asset_inventory() {

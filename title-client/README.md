@@ -332,6 +332,8 @@ Ordinary punch/build hand animation and particles are implemented using the orig
 
 Seeds use a separate native animation: the seed sprite flies from the avatar toward the planting spot, then shrinks and fades. Local and remote planting carry the seed item ID in movement packets; planting skips the ordinary extended hand and build puffs. See [the Windows trace and timing limits](../docs/seed-placement-animation/README.md).
 
+Dropped blocks and seeds now bob and grow into view using the original pickup artwork, shadows and quantity placement. Pickup presentation respects the recovered spawn/retry timing. Selecting an inventory item shows its name and rarity above the clicked slot, fading in for300ms and disappearing after2.5 seconds. See [dropped-item evidence](../docs/dropped-item-animation/README.md) and [selection-label evidence](../docs/item-selection-popup/README.md).
+
 The client now handles lava burn feedback/knockback, deadly tile contact, and server death/respawn callbacks. Run `scripts/start-hazard-server.ps1` (seed-patched fixture required), then `run-hazard-test.cmd` to connect on UDP17330. Join TEST; `/give 4 5` grants lava and `/give 162 5` grants Death Spikes. Select, place and walk into them. Menu Respawn is also supported.
 
 The incremental fixture source is preserved in `server-patches/hazards.patch`. A fresh isolated TEST can be checked with `--hazard-probe TEST`. See `../docs/hazards-research/README.md` for static provenance, verification and remaining gaps. Lava hurts and bounces; the recovered client has no local lava health counter. The one-second fixture respawn delay is explicit test policy.

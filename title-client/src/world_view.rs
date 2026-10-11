@@ -654,6 +654,12 @@ impl WorldRenderer {
                 assets::load_texture(root.join("game/seed.rttex"))?,
             );
         }
+        if !self.textures.contains_key(crate::dropped_items::BOX_ASSET) {
+            self.textures.insert(
+                crate::dropped_items::BOX_ASSET.into(),
+                assets::load_texture(root.join(crate::dropped_items::BOX_ASSET))?,
+            );
+        }
         let item = db
             .records
             .get(id as usize)
@@ -866,6 +872,16 @@ impl WorldRenderer {
             .clamp(0, world.height as i32) as usize;
         for background in [true, false] {
             if !background {
+                crate::dropped_items::draw(
+                    c,
+                    res,
+                    &self.textures,
+                    world,
+                    db,
+                    &camera,
+                    players.visual_time,
+                    true,
+                );
                 // Native world pass1402a8484 draws manager shadow slot+8 before foreground tiles.
                 for player in players.actors.values().filter(|p| !p.invisible || p.local) {
                     crate::avatar_render::draw_pass(c, &self.textures, &camera, player, db, true);
@@ -990,32 +1006,16 @@ impl WorldRenderer {
                 }
             }
         }
-        // Object positions and item IDs come from the map; native bobbing/order remain unrecovered.
-        for object in &world.objects {
-            let [x, y] = camera.project([object.x, object.y]);
-            self.draw_item(
-                c,
-                db,
-                object.item,
-                Rect {
-                    x,
-                    y,
-                    w: size * 0.5,
-                    h: size * 0.5,
-                },
-            );
-            if object.amount > 1 {
-                c.label(
-                    res,
-                    &object.amount.to_string(),
-                    x,
-                    y,
-                    10. * scale,
-                    WHITE,
-                    true,
-                );
-            }
-        }
+        crate::dropped_items::draw(
+            c,
+            res,
+            &self.textures,
+            world,
+            db,
+            &camera,
+            players.visual_time,
+            false,
+        );
         for player in players.actors.values() {
             if (player.invisible && !player.local) || (player.dead && player.pose.death_time > 1.) {
                 continue;

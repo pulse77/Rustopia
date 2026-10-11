@@ -510,6 +510,18 @@ impl Client {
             Action::SelectItem(id) => {
                 if let Some(connection) = &mut self.connection {
                     if connection.session.inventory.select(id) {
+                        if let Some((anchor, quick)) = self.hud.selection_source.take() {
+                            if !(quick && matches!(id, 18 | 32)) {
+                                if let Some(item) = connection
+                                    .session
+                                    .items
+                                    .as_ref()
+                                    .and_then(|db| db.records.get(id as usize))
+                                {
+                                    self.hud.show_selection(item, anchor, time);
+                                }
+                            }
+                        }
                         self.hud.selected(id);
                     }
                 }
@@ -1156,6 +1168,7 @@ fn input(
     mut sinks: Query<&mut AudioSink, With<Music>>,
 ) {
     let now = time.elapsed_secs();
+    client.hud.advance_selection(now);
     if client.page == Page::World {
         for event in wheel.read() {
             if let Some(connection) = &mut client.connection {
@@ -1168,15 +1181,15 @@ fn input(
         }
     }
     let point = window.cursor_position();
-    let hover = point.and_then(|p| {
+    let hover_hit = point.and_then(|p| {
         frame
             .canvas
             .hits
             .iter()
             .rev()
             .find(|hit| hit.rect.contains(p.x, p.y))
-            .map(|hit| hit.action)
     });
+    let hover = hover_hit.map(|hit| hit.action);
     if client.hover != hover {
         client.hover = hover;
         client.dirty = true;
@@ -1236,6 +1249,17 @@ fn input(
         wheel.clear();
     }
     if mouse.just_pressed(MouseButton::Left) {
+        client.hud.selection_source = hover_hit
+            .filter(|hit| matches!(hit.action, Action::SelectItem(_)))
+            .map(|hit| {
+                (
+                    [
+                        (hit.rect.x + hit.rect.w * 0.5) * 1536. / window.width(),
+                        hit.rect.y * 1152. / window.height(),
+                    ],
+                    hit.rect.y * 1152. / window.height() < client.hud.inventory_top() + 186.,
+                )
+            });
         client.dragging = hover.filter(|action| matches!(action, Action::Slider(_)));
         if let Some(action) = hover {
             if client.page == Page::World

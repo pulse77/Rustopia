@@ -1157,6 +1157,7 @@ fn blocked(
 }
 
 pub struct Players {
+    pub visual_time: Duration,
     pub effects: crate::interaction_effects::InteractionEffects,
     pub actors: BTreeMap<i32, Player>,
     pub local_id: Option<i32>,
@@ -1166,6 +1167,7 @@ impl Default for Players {
     fn default() -> Self {
         Self {
             actors: BTreeMap::new(),
+            visual_time: Duration::ZERO,
             effects: Default::default(),
             local_id: None,
             zoom: 2.,

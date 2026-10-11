@@ -485,8 +485,29 @@ impl Canvas {
         color: [u8; 4],
         shadow: bool,
     ) {
+        self.text_with_shadow(
+            font,
+            text,
+            x,
+            y,
+            scale,
+            color,
+            shadow.then_some(([0, 0, 0, 150], [scale, scale])),
+        );
+    }
+    pub(crate) fn text_with_shadow(
+        &mut self,
+        font: &BitmapFont,
+        text: &str,
+        x: f32,
+        y: f32,
+        scale: f32,
+        color: [u8; 4],
+        shadow: Option<([u8; 4], [f32; 2])>,
+    ) {
         let mut px = x;
         let mut py = y;
+        let alpha = color[3];
         let mut color = color;
         let mut chars = text.chars().peekable();
         let mut prev = None;
@@ -498,7 +519,7 @@ impl Canvas {
                     } else {
                         font.colors.get(&code).copied().unwrap_or(color)
                     };
-                    color[3] = 255;
+                    color[3] = alpha;
                 }
                 continue;
             }
@@ -524,16 +545,17 @@ impl Canvas {
                 w: g.width as f32,
                 h: g.height as f32,
             };
-            if shadow {
+            if let Some((mut shadow, offset)) = shadow {
+                shadow[3] = (u16::from(shadow[3]) * u16::from(alpha) / 255) as u8;
                 self.blit(
                     &font.texture,
                     src,
                     Rect {
-                        x: dst.x + scale,
-                        y: dst.y + scale,
+                        x: dst.x + offset[0],
+                        y: dst.y + offset[1],
                         ..dst
                     },
-                    [0, 0, 0, 150],
+                    shadow,
                     true,
                 );
             }

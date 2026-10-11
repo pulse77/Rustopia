@@ -113,6 +113,9 @@ pub struct WorldObject {
     pub amount: u8,
     pub flags: u8,
     pub uid: u32,
+    /// Visual-only clocks are absent from the network map.
+    pub spawned_at: Option<std::time::Duration>,
+    pub picked_at: Option<std::time::Duration>,
 }
 #[derive(Debug, Clone)]
 pub struct WorldEnvironment {
@@ -257,6 +260,8 @@ impl World {
                 amount: r.u8()?,
                 flags: r.u8()?,
                 uid: r.u32()?,
+                spawned_at: None,
+                picked_at: None,
             });
         }
         let environment = if version > 2 {

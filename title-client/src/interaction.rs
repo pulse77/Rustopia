@@ -181,6 +181,7 @@ pub fn object_change(
     world: &mut World,
     db: &ItemDatabase,
     b: &[u8],
+    now: std::time::Duration,
 ) -> Result<Option<WorldObject>, String> {
     let actor = integer(b, 4)?;
     let value = integer(b, 20)?;
@@ -213,10 +214,17 @@ pub fn object_change(
             amount: amount as u8,
             flags: *b.get(1).ok_or("truncated object flags")?,
             uid,
+            spawned_at: (actor == -1).then_some(now),
+            picked_at: None,
         };
         if actor == -3 {
             if let Some(existing) = world.objects.iter_mut().find(|o| o.uid == uid) {
-                *existing = object;
+                // Native modification changes payload fields, retaining both visual clocks.
+                *existing = WorldObject {
+                    spawned_at: existing.spawned_at,
+                    picked_at: existing.picked_at,
+                    ..object
+                };
             }
         } else {
             if world.objects.len() >= 65_000 || world.objects.iter().any(|o| o.uid == uid) {

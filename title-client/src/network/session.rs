@@ -127,7 +127,9 @@ impl Session {
     }
     pub fn tick(&mut self, now: Duration) -> Result<(), String> {
         self.clock = now;
+        self.avatars.visual_time = now;
         if let Some(world) = &mut self.world {
+            crate::dropped_items::expire_pickups(world, now);
             let mut expired = false;
             for tile in &mut world.tiles {
                 expired |= tile.damage.expire(now);
@@ -342,7 +344,7 @@ impl Session {
                     14 => {
                         let world = self.world.as_mut().ok_or("object change requires world")?;
                         if let Some(object) =
-                            crate::interaction::object_change(world, items, update.payload)?
+                            crate::interaction::object_change(world, items, update.payload, now)?
                         {
                             self.pickup_pending.remove(&object.uid);
                             if self.avatars.local_id == Some(update.net_id) {
@@ -568,9 +570,13 @@ impl Session {
         if self.state != State::WorldLoaded {
             return Ok(());
         }
+        if let Some(world) = self.world.as_mut() {
+            crate::dropped_items::expire_pickups(world, now);
+        }
         let (Some(world), Some(items)) = (&self.world, &self.items) else {
             return Ok(());
         };
+        self.avatars.visual_time = now;
         self.avatars.effects.tick(dt);
         for player in self.avatars.actors.values_mut() {
             player.step(
@@ -743,6 +749,9 @@ impl Session {
         if object.item == 112 {
             return Ok(false);
         } // Separate gem balance is pending.
+        if crate::dropped_items::scale(object, self.clock) != 1. {
+            return Ok(false);
+        }
         if object.x + 16. <= player.position[0]
             || object.x >= player.position[0] + player.size[0]
             || object.y + 16. <= player.position[1]
@@ -781,6 +790,16 @@ impl Session {
         }
         self.pickup_pending
             .insert(uid, self.clock + Duration::from_secs(1));
+        if let Some(object) = self
+            .world
+            .as_mut()
+            .unwrap()
+            .objects
+            .iter_mut()
+            .find(|object| object.uid == uid)
+        {
+            object.picked_at = Some(self.clock);
+        }
         Ok(true)
     }
     pub fn validate_world(&mut self, name: &str) -> Result<bool, String> {

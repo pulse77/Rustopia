@@ -402,6 +402,10 @@ fn objects_spawn_modify_and_award_only_local_collection() {
     receive(&mut session, &object_packet(-1, 2, 3., [32., 98.], 99));
     assert_eq!(session.world.as_ref().unwrap().objects[0].uid, 1);
     assert_eq!(session.inventory.quantity(2), 5);
+    assert!(!session.collect_object(1).unwrap()); // native spawn scale is still below1
+    session.tick(Duration::from_millis(629)).unwrap();
+    assert!(!session.collect_object(1).unwrap());
+    session.tick(Duration::from_millis(630)).unwrap();
     assert!(session.collect_object(1).unwrap());
     assert!(!session.collect_object(1).unwrap());
     assert_eq!(session.world.as_ref().unwrap().objects.len(), 1);
@@ -419,6 +423,14 @@ fn objects_spawn_modify_and_award_only_local_collection() {
     receive(&mut session, &object_packet(-3, 2, 7., [35., 100.], 1));
     assert_eq!(session.world.as_ref().unwrap().objects.len(), 1);
     assert_eq!(session.world.as_ref().unwrap().objects[0].amount, 7);
+    assert_eq!(
+        session.world.as_ref().unwrap().objects[0].spawned_at,
+        Some(Duration::ZERO)
+    );
+    assert_eq!(
+        session.world.as_ref().unwrap().objects[0].picked_at,
+        Some(Duration::from_millis(630))
+    );
     receive(&mut session, &object_packet(2, 1, 0., [0., 0.], 0));
     assert!(session.world.as_ref().unwrap().objects.is_empty());
     assert_eq!(session.inventory.quantity(2), 5);
@@ -455,8 +467,10 @@ fn malformed_authoritative_edits_leave_scene_and_inventory_unchanged() {
 fn automatic_pickup_requires_overlap_clear_center_and_inventory_room() {
     let mut session = session();
     receive(&mut session, &object_packet(-1, 2, 3., [52., 98.], 0));
+    session.tick(Duration::from_millis(630)).unwrap();
     assert!(!session.collect_object(1).unwrap()); // collider edge contact is not overlap
     receive(&mut session, &object_packet(-3, 2, 3., [32., 98.], 1));
+    session.tick(Duration::from_millis(630)).unwrap();
     session.world.as_mut().unwrap().tiles[25].foreground = 1;
     assert!(!session.collect_object(1).unwrap()); // object center inside solid tile
     session.world.as_mut().unwrap().tiles[25].foreground = 0;
@@ -467,7 +481,11 @@ fn automatic_pickup_requires_overlap_clear_center_and_inventory_room() {
     assert!(!session.collect_object(1).unwrap()); // existing stack cannot fit award
     session.inventory.remove(2, 195).unwrap();
     session
-        .step_players(crate::avatar::Input::default(), 0., Duration::ZERO)
+        .step_players(
+            crate::avatar::Input::default(),
+            0.,
+            Duration::from_millis(630),
+        )
         .unwrap();
     let mut pickups = 0;
     while let Some(bytes) = session.take_outgoing() {
@@ -479,13 +497,15 @@ fn automatic_pickup_requires_overlap_clear_center_and_inventory_room() {
     assert!(!session.collect_object(1).unwrap());
     assert_eq!(session.inventory.quantity(2), 5);
     assert_eq!(session.world.as_ref().unwrap().objects.len(), 1);
-    // Retry after the rewrite's one-second unacknowledged-request timeout.
+    // Pending native object scale keeps retries suppressed through3s.
     session
         .receive(
             &wire::text_packet(3, "action|log\nmsg|clock\n"),
-            Duration::from_secs(1),
+            Duration::from_millis(3630),
         )
         .unwrap();
+    assert!(!session.collect_object(1).unwrap());
+    session.tick(Duration::from_millis(3631)).unwrap();
     assert!(session.collect_object(1).unwrap());
 }
 

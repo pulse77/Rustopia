@@ -20,6 +20,32 @@ pub struct Hud {
     pub inventory_y: f32,
     pub console_y: f32,
     pub panel_drag: Option<PanelDrag>,
+    pub selection_source: Option<([f32; 2], bool)>,
+    pub selection_labels: Vec<SelectionLabel>,
+    pub selection_clock: f32,
+}
+#[derive(Clone)]
+pub struct SelectionLabel {
+    pub text: String,
+    /// Slot top-center in the HUD's1536x1152 layout coordinates.
+    pub anchor: [f32; 2],
+    pub born: f32,
+}
+impl SelectionLabel {
+    pub fn alpha(&self, now: f32) -> f32 {
+        let age = (now - self.born).max(0.);
+        let smooth = |v: f32| {
+            let t = v.clamp(0., 1.);
+            t * t * (3. - 2. * t)
+        };
+        if age < 0.3 {
+            smooth(age / 0.3)
+        } else if age < 2. {
+            1.
+        } else {
+            1. - smooth((age - 2.) / 0.5)
+        }
+    }
 }
 #[derive(Clone, Copy)]
 pub struct PanelDrag {
@@ -42,10 +68,30 @@ impl Default for Hud {
             inventory_y: 452.,
             console_y: 226.,
             panel_drag: None,
+            selection_source: None,
+            selection_labels: Vec::new(),
+            selection_clock: 0.,
         }
     }
 }
 impl Hud {
+    pub fn advance_selection(&mut self, now: f32) {
+        self.selection_clock = now;
+        self.selection_labels.retain(|label| now - label.born < 2.5);
+    }
+    pub fn show_selection(&mut self, item: &crate::items::ItemInfo, anchor: [f32; 2], now: f32) {
+        let name = selection_base_name(item);
+        let text = if item.rarity < 999 {
+            format!("{name} (Rarity: `${}``)", item.rarity)
+        } else {
+            name
+        };
+        self.selection_labels.push(SelectionLabel {
+            text,
+            anchor,
+            born: now,
+        });
+    }
     pub fn toggle_panel(&mut self, action: Action) {
         match action {
             Action::ToggleInventory => {
@@ -149,6 +195,53 @@ impl Hud {
         let slot = self.quick.iter().position(Option::is_none).unwrap_or(3);
         self.quick[slot] = Some(id);
     }
+}
+/// Windows ItemInfo::GetBaseName140272220(item,true); flags are reader+72.
+fn selection_base_name(item: &crate::items::ItemInfo) -> String {
+    if item.id & 1 == 0 || item.flags & 0x800 == 0 {
+        return String::from_utf8_lossy(&item.name).into_owned();
+    }
+    let families = [
+        (0x246, 10, "Wizard Hat"),
+        (0x268, 4, "Cuddly Bunny"),
+        (0x272, 24, "Tangram"),
+        (0x2e6, 8, "Card Block"),
+        (0x322, 12, "Growsaber"),
+        (0x4ea, 14, "Surgical Tool"),
+        (0x10d4, 12, "Surgical Tool"),
+        (0x81a, 120, "Superhero Uniform"),
+        (0x892, 10, "Super Logo"),
+        (0x8f4, 10, "Fire Superpower Card"),
+        (0x904, 10, "Ice Superpower Card"),
+        (0x910, 10, "Muscle Superpower Card"),
+        (0x91c, 10, "Lightning Superpower Card"),
+        (0xa58, 12, "Fashionable"),
+        (0xa64, 12, "Stylin'"),
+        (0xa7c, 12, "Purse"),
+        (0xa70, 12, "High Heels"),
+        (0xafe, 20, "Number Block"),
+        (0xb12, 20, "Number"),
+        (0xdac, 12, "Crayon"),
+        (0xd96, 16, "Paint Bucket"),
+        (0x12b0, 8, "Statue"),
+        (0x1628, 10, "Command - Move"),
+        (0x1632, 8, "Command - Basic Shot"),
+        (0x163a, 8, "Command - Improved Shot"),
+        (0x1642, 8, "Command - Long Shot"),
+        (0x168a, 10, "Growmoji"),
+        (0x16ac, 10, "Growmoji"),
+        (0x16ca, 20, "Guild Flag - Tatters"),
+        (0x16de, 20, "Guild Flag - Arrow"),
+        (0x16f2, 20, "Guild Flag - Wave"),
+        (0x1706, 20, "Guild Flag - Peak"),
+        (0x171a, 20, "Guild Flag - Shield"),
+        (0x1976, 24, "Star Tool"),
+        (0x20c8, 8, "Gross Mixers"),
+    ];
+    families
+        .iter()
+        .find(|(first, count, _)| item.id.wrapping_sub(*first) < *count)
+        .map_or_else(|| "WHAT!?!".into(), |(_, _, name)| format!("{name} Seed"))
 }
 pub fn rect(v: [f32; 2], r: [f32; 4]) -> Rect {
     Rect {
@@ -720,11 +813,125 @@ pub fn draw(
             false,
         );
     }
+    draw_selection_labels(c, res, hud);
+}
+
+fn draw_selection_labels(c: &mut Canvas, res: &Resources, hud: &Hud) {
+    let height = c.height as f32 / 24.;
+    let font = if height > res.normal.line_height as f32 {
+        &res.big
+    } else {
+        &res.normal
+    };
+    let scale = height / font.line_height as f32;
+    let padding = (c.width as f32 * 10.) as i32 as f32 / 1024.;
+    for label in &hud.selection_labels {
+        let alpha = label.alpha(hud.selection_clock);
+        if alpha <= 0. {
+            continue;
+        }
+        let width = font.text_width(&label.text, scale);
+        let text_height = font.text_height(&label.text, scale);
+        let anchor = [
+            label.anchor[0] * c.width as f32 / 1536.,
+            label.anchor[1] * c.height as f32 / 1152.,
+        ];
+        let x = (anchor[0] - width * 0.5)
+            .max(0.)
+            .min((c.width as f32 - width).max(0.));
+        let y = anchor[1] - text_height - (c.height as f32 * 30.) as i32 as f32 / 768.;
+        c.rect(
+            Rect {
+                x: x - padding,
+                y: y - padding,
+                w: width + padding * 2.,
+                h: text_height + padding * 2.,
+            },
+            [0, 0, 0, (180. * alpha) as u8],
+        );
+        c.text_with_shadow(
+            font,
+            &label.text,
+            x,
+            y,
+            scale,
+            [255, 255, 255, (255. * alpha) as u8],
+            Some(([0, 0, 0, 180], [2., 2.])),
+        );
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn selected_item_label_has_native_rarity_and_fade_schedule() {
+        let (_, db, _) = crate::avatar::tests::scene();
+        let mut item = db.records[0].clone();
+        item.name = b"Bedrock".to_vec();
+        item.rarity = 1;
+        let mut hud = Hud::default();
+        hud.show_selection(&item, [900., 503.], 10.);
+        assert_eq!(hud.selection_labels[0].text, "Bedrock (Rarity: `$1``)");
+        let label = &hud.selection_labels[0];
+        assert_eq!(label.alpha(10.), 0.);
+        assert!((label.alpha(10.15) - 0.5).abs() < 0.0001);
+        assert_eq!(label.alpha(10.3), 1.);
+        assert_eq!(label.alpha(12.), 1.);
+        assert!((label.alpha(12.25) - 0.5).abs() < 0.0001);
+        item.rarity = 999;
+        hud.show_selection(&item, [400., 662.], 12.);
+        assert_eq!(hud.selection_labels[1].text, "Bedrock");
+        hud.advance_selection(12.5);
+        assert_eq!(hud.selection_labels.len(), 1);
+        hud.advance_selection(14.5);
+        assert!(hud.selection_labels.is_empty());
+    }
+    #[test]
+    fn selection_base_name_uses_verified_seed_family_flag_and_retains_specific_block_name() {
+        let (_, db, _) = crate::avatar::tests::scene();
+        let mut item = db.records[0].clone();
+        item.name = b"Specific Hat Seed".to_vec();
+        item.id = 0x247;
+        assert_eq!(selection_base_name(&item), "Specific Hat Seed");
+        item.flags = 0x800;
+        assert_eq!(selection_base_name(&item), "Wizard Hat Seed");
+        item.id = 0x246;
+        assert_eq!(selection_base_name(&item), "Specific Hat Seed");
+        item.id = 0x16df;
+        assert_eq!(selection_base_name(&item), "Guild Flag - Arrow Seed");
+        item.id = 0x171b;
+        assert_eq!(selection_base_name(&item), "Guild Flag - Shield Seed");
+        item.id = 1;
+        assert_eq!(selection_base_name(&item), "WHAT!?!");
+    }
+    #[test]
+    fn original_fonts_render_rarity_and_background_fading_together() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../Growtopia v2-994");
+        if !root.join("items.dat").is_file() {
+            return;
+        }
+        let res = Resources::load(&root).unwrap();
+        let db =
+            ItemDatabase::parse_network(&std::fs::read(root.join("items.dat")).unwrap()).unwrap();
+        let mut hud = Hud::default();
+        hud.show_selection(&db.records[8], [940., 503.], 0.);
+        let mut images = Vec::new();
+        for age in [0., 0.15, 0.3, 2.25, 2.5] {
+            hud.advance_selection(age);
+            let mut image = Canvas::new(1536, 1152);
+            image.fill([96, 215, 242, 255]);
+            draw_selection_labels(&mut image, &res, &hud);
+            images.push(image);
+        }
+        assert_eq!(images[0].pixels, images[4].pixels);
+        assert_ne!(images[0].pixels, images[1].pixels);
+        assert_ne!(images[1].pixels, images[2].pixels);
+        assert_eq!(images[1].pixels, images[3].pixels);
+        images[2]
+            .write_png(std::path::Path::new("target/item-selection-popup.png"))
+            .unwrap();
+    }
     #[test]
     fn panel_click_drag_release_and_overlap() {
         let mut h = Hud::default();
