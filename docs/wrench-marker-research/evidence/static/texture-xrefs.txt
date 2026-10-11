@@ -1,0 +1,26 @@
+{
+  "references": [
+    {
+      "from_address": "14024e7fc",
+      "type": "DATA",
+      "from_function": "FUN_14024d534"
+    }
+  ],
+  "count": 1,
+  "offset": 0,
+  "limit": 100,
+  "total": 1
+}
+{
+  "references": [
+    {
+      "from_address": "140252b30",
+      "type": "DATA",
+      "from_function": "FUN_140252b00"
+    }
+  ],
+  "count": 1,
+  "offset": 0,
+  "limit": 100,
+  "total": 1
+}

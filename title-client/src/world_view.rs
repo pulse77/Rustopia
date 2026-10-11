@@ -7,6 +7,48 @@ use crate::{
 };
 use std::{collections::HashMap, path::Path};
 
+#[cfg(test)]
+#[path = "wrench_marker_tests.rs"]
+mod wrench_marker_tests;
+
+fn wrench_marker_indices<'a>(
+    world: &'a World,
+    db: &'a ItemDatabase,
+    player: &crate::avatar::Player,
+    selected: u16,
+) -> impl Iterator<Item = usize> + 'a {
+    // Windows1402478d4/1402761e4: selected category1 and foreground flags bit1.
+    let enabled = db
+        .records
+        .get(selected as usize)
+        .is_some_and(|item| item.action == 1);
+    // Windows1402a020c quantizes the expanded collider, including right/bottom -1.
+    let x0 = ((player.position[0] - 64.) / 32.) as i32;
+    let y0 = ((player.position[1] - 64.) / 32.) as i32;
+    let x1 = ((player.position[0] + player.size[0] + 64. - 1.) / 32.) as i32 + 1;
+    let y1 = ((player.position[1] + player.size[1] + 64. - 1.) / 32.) as i32 + 1;
+    let columns = x0.clamp(0, world.width as i32)..x1.clamp(0, world.width as i32);
+    let rows = y0.clamp(0, world.height as i32)..y1.clamp(0, world.height as i32);
+    rows.flat_map(move |y| {
+        columns
+            .clone()
+            .map(move |x| y as usize * world.width as usize + x as usize)
+    })
+    .filter(move |index| {
+        enabled
+            && world
+                .tiles
+                .get(*index)
+                .and_then(|tile| db.records.get(tile.foreground as usize))
+                .is_some_and(|item| item.flags & 2 != 0)
+    })
+}
+
+fn wrench_marker_alpha(now: std::time::Duration) -> u8 {
+    let phase = (now.as_millis() % 1000) as f32 / 1000. * (2. * 3.141592);
+    (190. + phase.sin() * 60.) as u8
+}
+
 #[derive(Default)]
 pub struct Selector {
     pub name: String,
@@ -1017,6 +1059,33 @@ impl WorldRenderer {
             players.visual_time,
             false,
         );
+        if !hud.menu_open {
+            if let Some(player) = players.local() {
+                for index in wrench_marker_indices(world, db, player, inventory.selected) {
+                    let [x, y] = camera.project([
+                        (index as u32 % world.width) as f32 * 32.,
+                        (index as u32 / world.width) as f32 * 32.,
+                    ]);
+                    c.blit(
+                        res.tex("game/tile_grid_overlay.rttex"),
+                        Rect {
+                            x: 64.,
+                            y: 0.,
+                            w: 32.,
+                            h: 32.,
+                        },
+                        Rect {
+                            x,
+                            y,
+                            w: 32. * camera.zoom,
+                            h: 32. * camera.zoom,
+                        },
+                        [255, 255, 255, wrench_marker_alpha(players.visual_time)],
+                        false,
+                    );
+                }
+            }
+        }
         for player in players.actors.values() {
             if (player.invisible && !player.local) || (player.dead && player.pose.death_time > 1.) {
                 continue;

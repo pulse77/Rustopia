@@ -70,6 +70,8 @@ def main():
                  'world_lock':hex(q(world+0x138)),'position':list(struct.unpack('<ff',read(avatar+8,8))),
                  'size':list(struct.unpack('<ff',read(avatar+0x10,8))),'user_id':d(avatar+0x1e4),
                  'grounded':read(avatar+0x184,1)[0],'vx':scalar(avatar+0x18c),'vy':scalar(avatar+0x19c),
+                 'selected_item':d(game+0x1f0),'build_range_extension':d(game+0x230),
+                 'menu_overlay':read(app+0x1324,1)[0],
                  'protocol':d(base+0x3fed70),'tile_records':[]}
             for x,y in [(49,23),(54,24),(56,24),(58,24),(62,24),(66,24),(70,24),(74,24),(76,24)]:
                 address=tiles+(y*100+x)*0x80;data=read(address,0x80)
@@ -80,7 +82,8 @@ def main():
                 item=read(catalog+foreground*0x378,0x78)
                 if struct.unpack_from('<I',item)[0]!=foreground:raise RuntimeError('item stride/stored ID mismatch')
                 tile['item_record']={'address':hex(catalog+foreground*0x378),'category':struct.unpack_from('<I',item,4)[0],
-                                     'collision':struct.unpack_from('<I',item,0x6c)[0],'property_flags':struct.unpack_from('<I',item,0x74)[0]}
+                                     'collision':struct.unpack_from('<I',item,0x6c)[0],'flags':struct.unpack_from('<H',item,0x72)[0],
+                                     'property_flags':struct.unpack_from('<I',item,0x74)[0]}
                 extra=struct.unpack_from('<Q',data,0x28)[0]
                 if extra:
                     kind=read(extra+8,1)[0]

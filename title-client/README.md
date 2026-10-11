@@ -375,6 +375,10 @@ single-tile updates change access collision immediately; checkbox edits alone
 do not alter permissions. The copied door fixture supplies this workflow and
 refuses unauthorized edits. See [wrench evidence and validation limits](../docs/door-wrench-research/README.md).
 
+Selecting Wrench also marks nearby wrenchable foreground items using the
+original pulsing overlay artwork. Eligibility uses item flags, not lock access
+or collision type. See [marker rules and evidence](../docs/wrench-marker-research/README.md).
+
 ## Lava and death
 
 Ordinary punch/build hand animation and particles are implemented using the original `player_puncharm.rttex` and `particles.rttex`. Hand feedback starts on local interaction; successful server damage/break replies produce hit puffs. Building emits smaller puffs while the hand reaches toward the target. Remote hand actions are supported. See [implementation and remaining parity gaps](../docs/punch-effects-implementation.md).
