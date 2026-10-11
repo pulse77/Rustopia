@@ -19,6 +19,15 @@ and a silhouette shadow, with recovered idle/walk/air animation. Equipment and
 special poses remain incomplete. Evidence and coverage are in
 [`docs/avatar-rendering-research/README.md`](../docs/avatar-rendering-research/README.md).
 
+## Server traffic capture
+
+Run `..\run-server-2.994.bat` to start or reuse the logging server and open the
+patched native client. Each server run saves full incoming application packets,
+queued replies, decoded fields and diagnostics in its own
+`GrowtopiaServer/server/logs/session-.../` directory. Captures include login and
+chat bytes and remain local. See [capture workflow](../docs/server-traffic-capture.md)
+for starting/stopping sessions, format details and verification limits.
+
 ## Chat
 
 In a world, press Enter or click the chat bubble to open chat. Type a message

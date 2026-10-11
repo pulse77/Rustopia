@@ -1,0 +1,261 @@
+--- a/main.cpp
++++ b/main.cpp
+@@ -19,6 +19,7 @@
+ #include <thread>
+ #include <vector>
+ #include "protocol.hpp"
++#include "traffic_log.hpp"
+ #include "items.hpp"
+ #include "gameplay.hpp"
+
+@@ -45,6 +46,7 @@ static void log(const std::string& message) {
+     std::lock_guard<std::mutex> lock(log_mutex);
+     std::cout << out.str() << std::endl;
+     if (log_file) { log_file << out.str() << '\n'; log_file.flush(); }
++    traffic::capture.note(message);
+ }
+
+ static std::string printable(const std::string& value) {
+@@ -88,6 +90,7 @@ static bool send_text(ENetPeer* peer, uint32_t type, const std::string& text) {
+     ENetPacket* packet = enet_packet_create(bytes.data(), bytes.size(), ENET_PACKET_FLAG_RELIABLE);
+     if (!packet) return false;
+     if (enet_peer_send(peer, 0, packet) != 0) { enet_packet_destroy(packet); return false; }
++    traffic::capture.packet("tx_queued", peer, 0, ENET_PACKET_FLAG_RELIABLE, bytes.data(), bytes.size());
+     return true;
+ }
+
+@@ -100,7 +103,7 @@ static std::string endpoint(ENetPeer* peer) {
+ struct Options {
+     int port = 17091, http_port = 80;
+     bool crc = true, compression = true, probe = false, self_test = false, probe_cached = false, check_items = false;
+-    std::string items_path, assets_path, game_dir;
++    std::string items_path, assets_path, game_dir, capture_dir;
+     std::string probe_game_version = "2.42";
+     std::string join_stage = "all";
+     std::string spawn_mode = "local";
+@@ -121,11 +124,22 @@ static void send_bytes(ENetPeer* peer, const wire::Bytes& bytes) {
+     if (enet_peer_send(peer, 0, packet) != 0) {
+         enet_packet_destroy(packet); throw std::runtime_error("ENet send failed");
+     }
++    traffic::capture.packet("tx_queued", peer, 0, ENET_PACKET_FLAG_RELIABLE, bytes.data(), bytes.size());
+ }
+
+ #include "session.hpp"
+ #include "self_test.hpp"
+
++static std::string capture_context(const Session& s) {
++    const auto inventory = s.inventory.serialize();
++    return "{\"phase\":" + traffic::quote(phase_name(s.phase)) + ",\"player_id\":" + std::to_string(s.id)
++        + ",\"name\":" + traffic::quote(s.name) + ",\"country\":" + traffic::quote(s.country)
++        + ",\"world\":" + traffic::quote(s.phase == Phase::world ? "TEST" : "")
++        + ",\"position\":[" + traffic::number(s.x) + ',' + traffic::number(s.y)
++        + "],\"inventory_wire_hex\":" + traffic::quote(traffic::hex(inventory.data(), inventory.size()))
++        + ",\"respawn_at_ms\":" + std::to_string(s.respawn_at) + '}';
++}
++
+ static bool asset_body(const Options& options,const std::string& path,std::string& body) {
+     if(options.assets_path.empty() || path.empty() || path[0]!='/') return false;
+     std::string decoded;
+@@ -172,27 +186,60 @@ static bool asset_body(const Options& options,const std::string& path,std::strin
+     return !n || bool(stream.read(body.data(),std::streamsize(n)));
+ }
+
+-// Discovery and selected game assets only; no headers, cookies or POST bodies logged.
++// Capture every recv chunk before parsing, including discovery headers and body.
+ static void http_loop(SOCKET listener, const Options options) {
+-    while (running) {
++    uint64_t request_id = 0;
++    while (running && traffic::capture.ok()) {
+         fd_set readable;
+         FD_ZERO(&readable); FD_SET(listener, &readable);
+         timeval wait{0, 200000};
+         const int ready = select(0, &readable, nullptr, nullptr, &wait);
+         if (ready == SOCKET_ERROR) { log("HTTP select error=" + std::to_string(WSAGetLastError())); running = false; break; }
+         if (!ready) continue;
+-        SOCKET client = accept(listener, nullptr, nullptr);
++        sockaddr_in remote{}; int remote_size = sizeof(remote);
++        SOCKET client = accept(listener, reinterpret_cast<sockaddr*>(&remote), &remote_size);
+         if (client == INVALID_SOCKET) continue;
++        const auto id = ++request_id;
++        const std::string http_context = "\"request_id\":" + std::to_string(id)
++            + ",\"endpoint\":" + traffic::quote(std::string(inet_ntoa(remote.sin_addr))+":"+std::to_string(ntohs(remote.sin_port)));
+         DWORD timeout = 2000;
+         setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&timeout), sizeof(timeout));
+         setsockopt(client, SOL_SOCKET, SO_SNDTIMEO, reinterpret_cast<const char*>(&timeout), sizeof(timeout));
+         std::string request;
+         char buffer[1024];
+-        while (request.size() < 16384 && request.find("\r\n\r\n") == std::string::npos) {
++        size_t expected = 0;
++        bool request_complete = false;
++        while (request.size() < 1024*1024) {
+             int count = recv(client, buffer, sizeof(buffer), 0);
+             if (count <= 0) break;
++            traffic::capture.event("http_rx_chunk", http_context + ",\"size\":" + std::to_string(count)
++                + ",\"raw_hex\":" + traffic::quote(traffic::hex(reinterpret_cast<unsigned char*>(buffer), count)));
+             request.append(buffer, count);
++            const auto headers_end = request.find("\r\n\r\n");
++            if (headers_end == std::string::npos) {
++                if (request.size() >= 16384) break;
++                continue;
++            }
++            if (!expected) {
++                expected = headers_end+4;
++                std::istringstream headers(request.substr(0, headers_end)); std::string line;
++                while (std::getline(headers, line)) {
++                    const auto colon = line.find(':');
++                    if (colon == std::string::npos) continue;
++                    auto key = line.substr(0, colon);
++                    for (char& c : key) c = char(std::tolower(static_cast<unsigned char>(c)));
++                    if (key == "content-length") {
++                        std::istringstream length(line.substr(colon+1)); size_t body_size = 0;
++                        if (!(length >> body_size) || body_size > 1024*1024-expected) { expected = 1024*1024+1; break; }
++                        expected += body_size;
++                    }
++                }
++            }
++            if (expected > 1024*1024) break;
++            if (request.size() >= expected) { request_complete = true; break; }
+         }
++        traffic::capture.event("http_request", http_context + ",\"complete\":" + (request_complete ? "true" : "false")
++            + ",\"size\":" + std::to_string(request.size()) + ",\"request\":" + traffic::quote(request));
+         std::istringstream first(request.substr(0, request.find("\r\n")));
+         std::string method, target;
+         first >> method >> target;
+@@ -219,6 +266,9 @@ static void http_loop(SOCKET listener, const Options options) {
+             if (count <= 0) break;
+             offset += count;
+         }
++        traffic::capture.event("http_tx", http_context + ",\"size\":" + std::to_string(response.size())
++            + ",\"socket_bytes_sent\":" + std::to_string(offset)
++            + ",\"raw_hex\":" + traffic::quote(traffic::hex(reinterpret_cast<const unsigned char*>(response.data()), response.size())));
+         shutdown(client, SD_SEND);
+         closesocket(client);
+     }
+@@ -322,8 +372,15 @@ static int probe(const Options& options,const wire::Items& items) {
+                                 else { check(options.join_stage=="all"?spawn:exit_sent,"exit menu ordering"); response=true; }
+                             } else if(name=="OnSpawn") {
+                                 check(options.join_stage=="all" && map && inventory && v.size()==2,"spawn ordering/stage");
++                                const auto position_start=v[1].text.find("posXY|");
++                                check(position_start!=std::string::npos,"spawn position present");
++                                auto position=v[1].text.substr(position_start+6,v[1].text.find('\n',position_start)-position_start-6);
++                                std::replace(position.begin(),position.end(),'|',' ');
++                                std::istringstream coordinates(position); float spawn_x=0,spawn_y=0;
++                                check(bool(coordinates>>spawn_x>>spawn_y),"spawn position numeric");
+                                 check(v[1].text.find(options.spawn_mode=="remote"?"type|remote\n":"type|local\n")!=std::string::npos
+-                                    && v[1].text.find(options.spawn_mode=="air"?"posXY|160|160\n":"posXY|1600|768\n")!=std::string::npos,"avatar diagnostic fields");
++                                    && spawn_x==(options.spawn_mode=="air"?160.0f:1600.0f)
++                                    && spawn_y==(options.spawn_mode=="air"?160.0f:768.0f),"avatar diagnostic fields");
+                                 spawn=true;
+                                 auto moving=wire::update(0,{},1); moving.push_back(0); send_bytes(peer,moving);
+                                 send_bytes(peer,gameplay::tile_change(3,-1,25,18,999));
+@@ -442,6 +499,7 @@ static void usage() {
+                  "  [--no-crc] [--no-compression] [--self-test] [--check-items] [--probe [--probe-cached-items]]\n"
+                  "  [--join-stage map|inventory|all] (default all; partial stages isolate client crashes)\n"
+                  "  [--spawn-mode local|air|remote] (default local; air/remote are diagnostics)\n"
++                 "  [--capture-dir <folder>] (default logs beside exe; new directory for every run)\n"
+                  "Loopback only. Guest login and TEST world use experimental 2.37 wire layouts.\n"
+                  "No items: discovery/handshake/logging remain available, login is explicitly blocked.\n"
+                  "--probe tests a running server; pass the same --items file to test world exchange.\n";
+@@ -469,9 +527,13 @@ int main(int argc, char** argv) {
+                 if(options.spawn_mode!="local" && options.spawn_mode!="air" && options.spawn_mode!="remote")
+                     throw std::runtime_error("Invalid --spawn-mode: use local, air, or remote");
+             }
+-            else if ((arg == "--items" || arg == "--assets" || arg == "--gameDir" || arg == "--login-callback" || arg == "--server-protocol" || arg == "--probe-game-version") && i+1<argc) {
++            else if ((arg == "--items" || arg == "--assets" || arg == "--gameDir" || arg == "--login-callback" || arg == "--server-protocol" || arg == "--probe-game-version" || arg == "--capture-dir") && i+1<argc) {
+                 std::string value=argv[++i];
+                 if(arg=="--items") options.items_path=value;
++                else if(arg=="--capture-dir") {
++                    if(value.empty()) throw std::runtime_error("--capture-dir requires a folder");
++                    options.capture_dir=value;
++                }
+                 else if(arg=="--assets") options.assets_path=value;
+                 else if(arg=="--gameDir") {
+                     if(value.empty()) throw std::runtime_error("--gameDir requires a game folder");
+@@ -545,13 +607,35 @@ int main(int argc, char** argv) {
+                  <<" converted="<<items.converted<<" omitted-textures="<<items.omitted_textures.size()<<'\n';
+         return 0;
+     }
++    std::filesystem::path capture_session;
+     if (!options.probe) {
+         wchar_t path[32768] = {};
+         GetModuleFileNameW(nullptr, path, 32768);
+-        auto destination = std::filesystem::path(path).parent_path() / "login-listener.log";
+-        log_file.open(destination, std::ios::app);
+-        if (!log_file) { std::cerr << "Cannot open log file beside exe. Move app to a writable folder.\n"; return 1; }
++        try {
++            const auto root = options.capture_dir.empty() ? std::filesystem::path(path).parent_path()/"logs" : std::filesystem::path(options.capture_dir);
++            std::filesystem::create_directories(root);
++            auto stamp = traffic::timestamp(); std::replace(stamp.begin(), stamp.end(), ':', '-');
++            const auto name = "session-"+stamp+"-pid"+std::to_string(GetCurrentProcessId());
++            for (unsigned suffix = 0; ; ++suffix) {
++                capture_session = std::filesystem::absolute(root/(name+(suffix ? "-"+std::to_string(suffix) : "")));
++                if (std::filesystem::create_directory(capture_session)) break;
++            }
++            traffic::capture.open(capture_session/"traffic.jsonl");
++            log_file.open(capture_session/"server.log", std::ios::out);
++            if (!log_file) throw std::runtime_error("Cannot open session diagnostic log");
++        } catch (const std::exception& e) { std::cerr << "Capture startup failed: " << e.what() << '\n'; return 1; }
++        traffic::capture.event("session_start", "\"schema_version\":1,\"pid\":"+std::to_string(GetCurrentProcessId())
++            + ",\"executable\":"+traffic::quote(std::filesystem::path(path).string())
++            + ",\"port\":"+std::to_string(options.port)+",\"http_port\":"+std::to_string(options.http_port)
++            + ",\"crc\":"+(options.crc ? "true" : "false")+",\"compression\":"+(options.compression ? "true" : "false")
++            + ",\"items_source\":"+traffic::quote(options.items_path)+",\"items_source_version\":"+std::to_string(items.source_version)
++            + ",\"items_wire_version\":"+std::to_string(items.version)+",\"items_wire_checksum\":"+std::to_string(items.checksum)
++            + ",\"items_count\":"+std::to_string(items.count)+",\"assets\":"+traffic::quote(options.assets_path)
++            + ",\"string_encoding\":\"byte-preserving Latin-1; raw_hex is authoritative\"");
++        auto destination = capture_session/"server.log";
+         log("=== local diagnostic session; log=" + destination.string() + " ===");
++        log("CAPTURE full RX/TX application bytes (including login/chat); traffic=" + (capture_session/"traffic.jsonl").string());
++        log("CAPTURE stop gracefully by creating " + (capture_session/"stop-request").string());
+         log("EXPERIMENTAL 2.37 serializers: Windows 2.42 acceptance/world compatibility unconfirmed; callback="
+             +(options.login_callback_explicit ? options.login_callback : "auto (Windows 2.994 callback; legacy fallback)")
+             +" server-protocol="+std::to_string(options.server_protocol));
+@@ -602,7 +686,8 @@ int main(int argc, char** argv) {
+     uint32_t next_id=1;
+     ENetEvent event{};
+     int exit_code = 0;
+-    while (running) {
++    while (running && traffic::capture.ok()) {
++        if (std::filesystem::exists(capture_session/"stop-request")) { log("Capture stop requested."); break; }
+         int result = enet_host_service(host, &event, 100);
+         if (result < 0) { log("ENet service error"); exit_code = 1; break; }
+         const auto growth=test_game.tick();
+@@ -614,6 +699,7 @@ int main(int argc, char** argv) {
+         if (event.type == ENET_EVENT_TYPE_CONNECT) {
+             sessions[event.peer] = Session{};
+             sessions[event.peer].id=next_id++;
++            traffic::capture.connect(event.peer, sessions[event.peer].id, event.data);
+             log("CONNECT " + endpoint(event.peer) + " channels=" + std::to_string(event.peer->channelCount)
+                 + " data=" + std::to_string(event.data));
+             if (send_text(event.peer, 1, "")) { enet_host_flush(host); log("TX type=1 channel=0 reliable bytes=5 hello=01 00 00 00 00"); }
+@@ -622,8 +708,13 @@ int main(int argc, char** argv) {
+             log("DISCONNECT " + endpoint(event.peer) + " data=" + std::to_string(event.data));
+             leave_players(event.peer);
+             sessions.erase(event.peer);
++            traffic::capture.disconnect(event.peer, event.data);
+         } else if (event.type == ENET_EVENT_TYPE_RECEIVE) {
+             const auto length = event.packet->dataLength;
++            const auto found = sessions.find(event.peer);
++            const auto rx = traffic::capture.packet("rx", event.peer, event.channelID, event.packet->flags,
++                event.packet->data, length, found == sessions.end() ? "{}" : capture_context(found->second));
++            traffic::Cause cause(rx);
+             std::string prefix = "RX " + endpoint(event.peer) + " channel=" + std::to_string(event.channelID)
+                 + " bytes=" + std::to_string(length) + " flags=" + std::to_string(event.packet->flags);
+             try {
+@@ -646,12 +737,16 @@ int main(int argc, char** argv) {
+                 log(std::string("ERROR handling packet: ")+e.what()); enet_peer_disconnect_later(event.peer,0);
+             }
+             enet_packet_destroy(event.packet);
++            if (found != sessions.end()) traffic::capture.event("request_done", "\"connection_id\":"+std::to_string(found->second.id)
++                + ",\"context\":"+capture_context(found->second));
+         }
+     }
+     running = false;
+     if (http.joinable()) http.join();
+     enet_host_destroy(host);
+     enet_deinitialize();
++    if (!traffic::capture.ok()) exit_code = 1;
+     log("Stopped.");
++    traffic::capture.event("session_end", "\"exit_code\":"+std::to_string(exit_code));
+     return exit_code;
+ }

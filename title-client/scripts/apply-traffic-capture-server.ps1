@@ -1,0 +1,35 @@
+param([string]$SourceDirectory)
+$ErrorActionPreference = 'Stop'
+$clientRoot = Split-Path $PSScriptRoot -Parent
+$workspaceRoot = Split-Path $clientRoot -Parent
+if (!$SourceDirectory) { $SourceDirectory = Join-Path $workspaceRoot 'GrowtopiaServer\server' }
+$sourceRoot = [IO.Path]::GetFullPath($SourceDirectory)
+$patch = Join-Path $clientRoot 'server-patches\traffic-capture.patch'
+$header = Join-Path $clientRoot 'server-support\traffic_log.hpp'
+if (!(Test-Path -LiteralPath (Join-Path $sourceRoot 'main.cpp') -PathType Leaf)) { throw 'Missing server main.cpp' }
+$headerDestination = Join-Path $sourceRoot 'traffic_log.hpp'
+if ((Test-Path -LiteralPath $headerDestination) -and
+    (Get-FileHash -LiteralPath $headerDestination).Hash -ne (Get-FileHash -LiteralPath $header).Hash) {
+    throw 'Server traffic_log.hpp differs from the maintained capture header; preserve and reconcile it before applying.'
+}
+function Test-CapturePatch([switch]$Reverse) {
+    $arguments = @('-C',$workspaceRoot,'apply','--unsafe-paths','--ignore-space-change','--directory',$sourceRoot,'--check')
+    if ($Reverse) { $arguments += '--reverse' }
+    $savedPreference = $ErrorActionPreference
+    try {
+        # PowerShell 5.1 treats expected native stderr as terminating with Stop.
+        $ErrorActionPreference = 'Continue'
+        $output = & git @arguments $patch 2>&1
+        $code = $LASTEXITCODE
+    } finally { $ErrorActionPreference = $savedPreference }
+    return @{ Code = $code; Output = $output }
+}
+$check = Test-CapturePatch -Reverse
+if ($check.Code -ne 0) {
+    $check = Test-CapturePatch
+    if ($check.Code -ne 0) { throw "Server source differs from the expected fixture: $($check.Output)" }
+    & git -C $workspaceRoot apply --unsafe-paths --ignore-space-change --directory $sourceRoot $patch
+    if ($LASTEXITCODE -ne 0) { throw 'Traffic capture patch application failed' }
+}
+if (!(Test-Path -LiteralPath $headerDestination)) { Copy-Item -LiteralPath $header -Destination $headerDestination }
+Write-Output "Traffic capture source ready: $sourceRoot"
