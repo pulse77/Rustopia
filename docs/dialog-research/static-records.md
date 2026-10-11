@@ -16,6 +16,7 @@ Fields below include the command in the field count.
 | `add_label_with_icon\|size\|text\|align\|item_id` | 5 | Same size/alignment mappings. Item ID is integer field 4, passed to helper `1401eb8d4`; extra trailing fields are ignored. |
 | `add_textbox\|text\|align` | 3 | Wrapped text in helper `1401ee728`; alignment mapping is the same. |
 | `add_text_input\|name\|label\|initial\|maxlength` | 5 | Named input `input_string\|name`; max length converted with atoi. Helper `1401ef618` creates its label, border and InputTextRender component. |
+| `add_checkbox\|name\|label\|initial` | 4 (rewrite guard) | Named `input_checkbox\|name`, checked iff initial string differs from literal `0`; original checkbox artwork and bool0/1 submission. Recovered in the [door-wrench pass](../door-wrench-research/README.md). |
 | `embed_data\|key\|value` | 2 | All fields after command are copied verbatim, each followed by a pipe, then one newline. Multiple embed records accumulate in order. |
 | `end_dialog\|name\|cancel_label\|ok_label` | 4 | Sets scroll-child property `returnName`; creates cancel/OK buttons only for nonempty labels. Extra trailing fields are ignored. |
 | `add_quick_exit` | 1 | Creates cross image `interface/cross.rttex`, entity `button_quick_exit`, with the same button callback. |

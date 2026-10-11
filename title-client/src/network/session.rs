@@ -283,13 +283,22 @@ impl Session {
             }
             Message::Update(update)
                 if self.state == State::WorldLoaded
-                    && matches!(update.subtype, 3 | 8 | 9 | 12 | 13 | 14) =>
+                    && matches!(update.subtype, 3 | 5 | 8 | 9 | 12 | 13 | 14) =>
             {
                 let items = self
                     .items
                     .as_ref()
                     .ok_or("interaction requires item metadata")?;
                 match update.subtype {
+                    5 => {
+                        let world = self.world.as_mut().ok_or("tile update requires world")?;
+                        let tile = [
+                            crate::interaction::integer(update.payload, 44)?,
+                            crate::interaction::integer(update.payload, 48)?,
+                        ];
+                        let index = crate::interaction::index(world, tile)?;
+                        world.replace_tile(index, update.extension, items, now)?;
+                    }
                     12 => crate::interaction::tree_change(
                         self.world.as_mut().ok_or("tree update requires world")?,
                         update.payload,

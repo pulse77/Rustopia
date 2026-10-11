@@ -1,8 +1,9 @@
-param([int]$Port=17091,[int]$HttpPort=80,[switch]$Stop)
+param([int]$Port=17091,[int]$HttpPort=80,[switch]$Stop,[string]$FixtureName='door-fixture')
 $ErrorActionPreference='Stop'
+if ($FixtureName -notmatch '^door-fixture(?:-[a-z0-9-]+)?$') {throw 'Invalid fixture folder name'}
 $clientRoot=Split-Path $PSScriptRoot -Parent
 $workspaceRoot=Split-Path $clientRoot -Parent
-$fixtureRoot=Join-Path $clientRoot 'target\door-fixture'
+$fixtureRoot=Join-Path (Join-Path $clientRoot 'target') $FixtureName
 $exe=Join-Path $fixtureRoot 'login-listener-doors.exe'
 $logs=Join-Path $fixtureRoot 'logs'
 $owners=@(Get-NetUDPEndpoint -LocalPort $Port -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique)

@@ -257,6 +257,39 @@ fn authoritative_world_lock_removal_discards_cached_permissions() {
     assert!(world.can_edit(28, Some(77)).unwrap());
     assert_eq!(world.tiles[18].foreground, 0);
 }
+
+#[test]
+fn serialized_public_updates_change_collision_for_unauthorized_players_immediately() {
+    let (mut world, items, player) = scene();
+    world.tiles[18].foreground = 242;
+    world.tiles[18].extra = Some(lock(99, vec![]));
+    world.refresh_world_lock();
+    for id in [
+        2810, 224, 60, 552, 686, 972, 1162, 3126, 4240, 5036, 5748, 7066, 7164, 7860, 3798,
+    ] {
+        let mut extra = vec![2, 0, 0];
+        extra.extend(99i32.to_le_bytes());
+        let extra = if id == 3798 { extra } else { vec![] };
+        let base = if id == 3798 { 1 } else { 0 };
+        for (flags, passes) in [(base, false), (base | 0x80, true), (base, false)] {
+            let bytes = wire_tile(id, 0, flags, &extra);
+            world
+                .replace_tile(28, &bytes, &items, Duration::ZERO)
+                .unwrap();
+            let mut p = player.clone();
+            move_right(&mut p, &world, &items);
+            assert_eq!(p.position[0] > 160., passes, "item{id} flags{flags}");
+            let previous = world.tiles[28].flags;
+            assert!(
+                world
+                    .replace_tile(28, &bytes[..bytes.len() - 1], &items, Duration::ZERO)
+                    .is_err()
+            );
+            assert_eq!(world.tiles[28].flags, previous);
+            assert_eq!(world.world_lock, Some(18));
+        }
+    }
+}
 #[test]
 fn vip_entrance_uses_own_extra_and_missing_user_id_never_borrows_net_id() {
     let (mut world, items, player) = scene();

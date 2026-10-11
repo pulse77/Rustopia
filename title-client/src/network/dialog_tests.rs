@@ -34,7 +34,7 @@ fn replacement_disconnect_and_unsupported_records_clear_dialog_state() {
     open(&mut session, "end_dialog|two||OK");
     assert_eq!(session.dialog.as_ref().unwrap().name, "two");
     assert_eq!(session.dialog_revision, 2);
-    open(&mut session, "add_checkbox|x|x|0\nend_dialog|unsafe||OK");
+    open(&mut session, "add_checkbox|x|x\nend_dialog|unsafe||OK");
     assert!(session.dialog.is_none());
     assert!(session.interaction_hint.contains("add_checkbox"));
     assert!(!matches!(session.state, State::Failed(_)));

@@ -370,6 +370,11 @@ reconstruction. Run `scripts/validate-doors.ps1` after building the copied door
 fixture with `scripts/build-door-fixture.ps1`. See
 [door evidence and special-door limitations](../docs/door-collision-research/README.md).
 
+Door wrench dialogs now support a Public checkbox, Save and Cancel. Confirmed
+single-tile updates change access collision immediately; checkbox edits alone
+do not alter permissions. The copied door fixture supplies this workflow and
+refuses unauthorized edits. See [wrench evidence and validation limits](../docs/door-wrench-research/README.md).
+
 ## Lava and death
 
 Ordinary punch/build hand animation and particles are implemented using the original `player_puncharm.rttex` and `particles.rttex`. Hand feedback starts on local interaction; successful server damage/break replies produce hit puffs. Building emits smaller puffs while the hand reaches toward the target. Remote hand actions are supported. See [implementation and remaining parity gaps](../docs/punch-effects-implementation.md).

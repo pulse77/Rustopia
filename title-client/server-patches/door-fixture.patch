@@ -30,6 +30,11 @@ diff --git a/gameplay.hpp b/gameplay.hpp
 diff --git a/session.hpp b/session.hpp
 --- a/session.hpp
 +++ b/session.hpp
+@@ -23,3 +23,4 @@ struct Session {
+     wire::Bytes movement;
+     uint64_t respawn_at=0;
++    int door_edit_index=-1;
+ };
 @@ -99,7 +99,7 @@ static std::string spawn_record(const Session& s,const std::string& type) {
 -    return "spawn|avatar\nnetID|"+std::to_string(s.id)+"\nuserID|"+std::to_string(s.id)
 +    return "spawn|avatar\nnetID|"+std::to_string(s.id)+"\nuserID|"+std::to_string(s.id+700)
@@ -52,3 +57,8 @@ diff --git a/session.hpp b/session.hpp
      if(login) {
          if(s.phase!=Phase::hello) { log("UNEXPECTED duplicate login state="+phase_name(s.phase)); return; }
          log("LOGIN candidate detected; game_version="+printable(field(f,"game_version"))
+@@ -273,3 +273,4 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_t n) {
+     n=frame;
++    if(door_fixture_update(peer,s,p,n)) return;
+     if(subtype==0 && s.phase==Phase::world && n==60) {
+         if(s.respawn_at) return;

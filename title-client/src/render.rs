@@ -72,6 +72,7 @@ pub enum Action {
     InventoryDrop,
     InventoryInfo,
     DialogInput(usize),
+    DialogCheckbox(usize),
     DialogSubmit,
     DialogCancel,
 }

@@ -8,6 +8,63 @@ use crate::{
 mod tests {
     use super::*;
     #[test]
+    fn checkbox_rows_have_stable_click_regions_and_distinct_checked_pixels() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .join("Growtopia v2-994");
+        let res = Resources::load(&root).unwrap();
+        let mut dialog = Dialog::parse(b"add_label|big|Door Access|left\nadd_checkbox|public|Public|0\nadd_checkbox|long|Allow access to this unusually long named entrance for every visitor|1\nend_dialog|door_edit|Cancel|Save").unwrap();
+        for (w, h) in [(1024, 768), (1536, 1152), (400, 800), (800, 400)] {
+            let mut off = Canvas::new(w, h);
+            draw(
+                &mut off,
+                &res,
+                &dialog,
+                &Default::default(),
+                0.,
+                |_, _, _| {},
+            );
+            let check = off
+                .hits
+                .iter()
+                .find(|hit| hit.action == Action::DialogCheckbox(0))
+                .unwrap()
+                .rect;
+            assert!(check.contains(check.x + check.w / 2., check.y + check.h / 2.));
+            for hit in &off.hits {
+                assert!(
+                    hit.rect.x >= 0.
+                        && hit.rect.y >= 0.
+                        && hit.rect.x + hit.rect.w <= w as f32
+                        && hit.rect.y + hit.rect.h <= h as f32
+                );
+            }
+            dialog.checkboxes[0].checked = true;
+            let mut on = Canvas::new(w, h);
+            draw(
+                &mut on,
+                &res,
+                &dialog,
+                &Default::default(),
+                0.,
+                |_, _, _| {},
+            );
+            assert_ne!(off.pixels, on.pixels);
+            let check_on = on
+                .hits
+                .iter()
+                .find(|hit| hit.action == Action::DialogCheckbox(0))
+                .unwrap()
+                .rect;
+            assert_eq!(
+                [check.x, check.y, check.w, check.h],
+                [check_on.x, check_on.y, check_on.w, check_on.h]
+            );
+            dialog.checkboxes[0].checked = false;
+        }
+    }
+    #[test]
     fn dialog_render_has_bounded_modal_controls_and_native_dirt_fixture_capture() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
@@ -158,6 +215,17 @@ fn layout(dialog: &Dialog, res: &Resources) -> (Vec<Row>, f32) {
                 let height = (text.lines().count().max(1) as f32 * 38.4 + 10.).max(49.92);
                 (text, height)
             }
+            Record::Checkbox(index) => {
+                y += 5.;
+                let text = wrap(
+                    res,
+                    &dialog.checkboxes[*index].label,
+                    0.48,
+                    body_width - 90.,
+                );
+                let height = (text.lines().count().max(1) as f32 * 38.4 + 10.).max(49.92);
+                (text, height)
+            }
         };
         let height = if matches!(record, Record::Label { .. }) {
             height * text.lines().count().max(1) as f32
@@ -172,6 +240,9 @@ fn layout(dialog: &Dialog, res: &Resources) -> (Vec<Row>, f32) {
         });
         y += height;
         if matches!(record, Record::Textbox { .. }) {
+            y += 5.;
+        }
+        if matches!(record, Record::Checkbox(_)) {
             y += 5.;
         }
     }
@@ -325,6 +396,42 @@ pub fn draw(
                     c.hits.push(Hit {
                         rect: r,
                         action: Action::DialogInput(*index),
+                    });
+                }
+            }
+            Record::Checkbox(index) => {
+                let checkbox = &dialog.checkboxes[*index];
+                let r = Rect {
+                    x,
+                    y: top,
+                    w: (body_width - 30.) * s,
+                    h: row.height * s,
+                };
+                crate::render::checkbox(
+                    c,
+                    res,
+                    Rect {
+                        x,
+                        y: top + 5. * s,
+                        w: 38.4 * s,
+                        h: 38.4 * s,
+                    },
+                    checkbox.checked,
+                    true,
+                );
+                c.text(
+                    &res.big,
+                    &row.text,
+                    x + 50. * s,
+                    top + 5. * s,
+                    0.48 * s,
+                    WHITE,
+                    false,
+                );
+                if body.contains(r.x, r.y) && r.y + r.h <= body.y + body.h {
+                    c.hits.push(Hit {
+                        rect: r,
+                        action: Action::DialogCheckbox(*index),
                     });
                 }
             }

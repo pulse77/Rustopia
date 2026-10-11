@@ -506,6 +506,18 @@ impl Client {
                 self.dialog_view.focus = Some(index);
                 self.dialog_view.selected = false;
             }
+            Action::DialogCheckbox(index) => {
+                if let Some(checkbox) = self
+                    .connection
+                    .as_mut()
+                    .and_then(|c| c.session.dialog.as_mut())
+                    .and_then(|d| d.checkboxes.get_mut(index))
+                {
+                    checkbox.checked = !checkbox.checked;
+                }
+                self.dialog_view.focus = None;
+                self.dialog_view.selected = false;
+            }
             Action::EnterWorld => {
                 if let Some(connection) = self.connection.as_mut() {
                     match connection.session.join_world(&self.selector.name) {
@@ -1292,7 +1304,10 @@ fn input(
             if let Some(action) = hover.filter(|a| {
                 matches!(
                     a,
-                    Action::DialogInput(_) | Action::DialogSubmit | Action::DialogCancel
+                    Action::DialogInput(_)
+                        | Action::DialogCheckbox(_)
+                        | Action::DialogSubmit
+                        | Action::DialogCancel
                 )
             }) {
                 client.action(action, now);

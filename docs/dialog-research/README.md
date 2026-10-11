@@ -1,5 +1,10 @@
 # Generic Dialog Implementation
 
+Update2026-10-12: named checkboxes, Public-door wrench dialogs and confirmed
+single-tile updates are implemented. See the
+[door-wrench follow-up](../door-wrench-research/README.md) for current coverage;
+the original milestone and its verification limits below are historical.
+
 Investigated and implemented 2026-10-11, continuing the [traffic-analysis queue](../server-traffic-analysis/README.md). Windows 2.994 remains the behavior authority. The supplied server previously ignored Drop, Trash and Info, so this pass used a separate **read-only, test-authored dialog fixture**, not invented official server wording or a server gameplay rewrite.
 
 ## Evidence

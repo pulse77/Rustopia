@@ -167,6 +167,45 @@ pub struct WorldEnvironment {
     pub value: u32,
 }
 impl World {
+    /// Windows update5 reuses the same tile reader as a network map.
+    pub fn replace_tile(
+        &mut self,
+        index: usize,
+        bytes: &[u8],
+        items: &ItemDatabase,
+        now: std::time::Duration,
+    ) -> Result<(), String> {
+        if index >= self.tiles.len() {
+            return Err("tile update outside world".into());
+        }
+        if bytes.len() > 16 * 1024 * 1024 {
+            return Err("tile update exceeds limit".into());
+        }
+        let mut reader = Reader { bytes, pos: 0 };
+        let mut tile = read_tile(&mut reader, items, index)?;
+        if reader.pos != bytes.len() {
+            return Err("trailing tile update bytes".into());
+        }
+        if let Some(TileExtra::Tree(tree)) = &mut tile.extra {
+            tree.rebase(now);
+        }
+        // Windows subtype5 preserves damage when the foreground/background pair is unchanged.
+        let old = &self.tiles[index];
+        if tile.foreground == old.foreground && tile.background == old.background {
+            tile.damage = old.damage;
+        }
+        // Commit only after complete parsing; malformed replies cannot partially edit permissions.
+        let was_world_lock = self.world_lock == Some(index);
+        self.tiles[index] = tile;
+        if is_world_lock(self.tiles[index].foreground)
+            && matches!(self.tiles[index].extra, Some(TileExtra::Lock(_)))
+        {
+            self.world_lock = Some(index);
+        } else if was_world_lock {
+            self.world_lock = None;
+        }
+        Ok(())
+    }
     pub fn refresh_world_lock(&mut self) {
         self.world_lock = self.tiles.iter().rposition(|tile| {
             is_world_lock(tile.foreground) && matches!(tile.extra, Some(TileExtra::Lock(_)))
@@ -225,141 +264,7 @@ impl World {
         };
         let mut tiles = Vec::with_capacity(count);
         for index in 0..count {
-            let foreground = r.u16()?;
-            let background = r.u16()?;
-            valid_item(foreground)?;
-            valid_item(background)?;
-            let mut parent = r.u16()?;
-            let flags = r.u16()?;
-            if flags & 2 != 0 {
-                parent = r.u16()?;
-            }
-            let mut extra = if flags & 1 != 0 {
-                let kind = r.u8()?;
-                if kind == 1 {
-                    Some(TileExtra::Door {
-                        label: r.string()?,
-                        flags: r.u8()?,
-                        guild: None,
-                    })
-                } else if kind == 2 {
-                    Some(TileExtra::Sign {
-                        label: r.string()?,
-                        owner: r.u32()? as i32,
-                        guild: None,
-                    })
-                } else if kind == 3 {
-                    let lock_flags = r.u8()?;
-                    let owner = r.u32()? as i32;
-                    let n = r.u32()? as usize;
-                    let access = r
-                        .take(n.checked_mul(4).ok_or("lock list overflow")?)?
-                        .chunks_exact(4)
-                        .map(|bytes| i32::from_le_bytes(bytes.try_into().unwrap()))
-                        .collect();
-                    Some(TileExtra::Lock(LockData {
-                        flags: lock_flags,
-                        owner,
-                        access,
-                        guild: None,
-                    }))
-                } else if kind == 4 {
-                    Some(TileExtra::Tree(TreeGrowth::new(
-                        r.u32()?,
-                        r.u8()?,
-                        std::time::Duration::ZERO,
-                    )))
-                } else {
-                    let start = r.pos;
-                    // Only branches whose network=true body is independent of item metadata.
-                    match kind {
-                        10 | 18 | 26 | 30 => {
-                            r.take(5)?;
-                        }
-                        11 => {
-                            r.take(4)?;
-                            r.string()?;
-                        }
-                        15 | 27 | 38 | 39 | 41 | 50 => {
-                            r.take(4)?;
-                        }
-                        16 | 42 | 66 => {
-                            r.take(1)?;
-                        }
-                        19 => {
-                            r.take(18)?;
-                        }
-                        20 | 64 => {
-                            r.string()?;
-                        }
-                        25 => {
-                            r.take(1)?;
-                            let n = r.u32()? as usize;
-                            r.take(n.checked_mul(4).ok_or("extra list overflow")?)?;
-                        }
-                        _ => {
-                            return Err(format!(
-                                "unsupported tile extra {kind} at tile {index}; no layout guessed"
-                            ));
-                        }
-                    }
-                    Some(TileExtra::Known {
-                        kind,
-                        bytes: bytes[start..r.pos].to_vec(),
-                    })
-                }
-            } else {
-                None
-            };
-            // ItemInfo+0x74 is v9 word0, distinct from the initial u16 item flags.
-            // Windows14029404c shared tail is present even on the network branch.
-            if let Some(extra) = &mut extra {
-                if items.records[foreground as usize]
-                    .extension_v9
-                    .as_ref()
-                    .is_some_and(|words| words[0] & 0x200 != 0)
-                {
-                    let start = r.pos;
-                    let guild_flags = if foreground == 5814 {
-                        match extra {
-                            TileExtra::Lock(lock) => lock.flags,
-                            _ => 0,
-                        }
-                    } else {
-                        r.u8()?
-                    };
-                    let mut fields = [0; 4];
-                    for field in &mut fields {
-                        *field = r.u32()?;
-                    }
-                    let guild = Some(GuildData {
-                        flags: guild_flags,
-                        fields,
-                    });
-                    match extra {
-                        TileExtra::Lock(lock) => {
-                            lock.flags = guild_flags;
-                            lock.guild = guild;
-                        }
-                        TileExtra::Sign { guild: target, .. }
-                        | TileExtra::Door { guild: target, .. } => *target = guild,
-                        TileExtra::Known { bytes, .. } => {
-                            bytes.extend_from_slice(&r.bytes[start..r.pos])
-                        }
-                        TileExtra::Tree(_) => {
-                            return Err("guild metadata on tree extra is not implemented".into());
-                        }
-                    }
-                }
-            }
-            tiles.push(Tile {
-                foreground,
-                background,
-                parent,
-                flags,
-                extra,
-                damage: TileDamage::default(),
-            });
+            tiles.push(read_tile(&mut r, items, index)?);
         }
         let object_count = r.u32()? as usize;
         let last_object_uid = r.u32()?;
@@ -416,6 +321,150 @@ impl World {
         Ok(world)
     }
 }
+fn read_tile(r: &mut Reader<'_>, items: &ItemDatabase, index: usize) -> Result<Tile, String> {
+    let valid_item = |id: u16| -> Result<(), String> {
+        if (id as usize) < items.records.len() {
+            Ok(())
+        } else {
+            Err(format!("world item {id} is outside loaded item database"))
+        }
+    };
+    let foreground = r.u16()?;
+    let background = r.u16()?;
+    valid_item(foreground)?;
+    valid_item(background)?;
+    let mut parent = r.u16()?;
+    let flags = r.u16()?;
+    if flags & 2 != 0 {
+        parent = r.u16()?;
+    }
+    let mut extra = if flags & 1 != 0 {
+        let kind = r.u8()?;
+        if kind == 1 {
+            Some(TileExtra::Door {
+                label: r.string()?,
+                flags: r.u8()?,
+                guild: None,
+            })
+        } else if kind == 2 {
+            Some(TileExtra::Sign {
+                label: r.string()?,
+                owner: r.u32()? as i32,
+                guild: None,
+            })
+        } else if kind == 3 {
+            let lock_flags = r.u8()?;
+            let owner = r.u32()? as i32;
+            let n = r.u32()? as usize;
+            let access = r
+                .take(n.checked_mul(4).ok_or("lock list overflow")?)?
+                .chunks_exact(4)
+                .map(|bytes| i32::from_le_bytes(bytes.try_into().unwrap()))
+                .collect();
+            Some(TileExtra::Lock(LockData {
+                flags: lock_flags,
+                owner,
+                access,
+                guild: None,
+            }))
+        } else if kind == 4 {
+            Some(TileExtra::Tree(TreeGrowth::new(
+                r.u32()?,
+                r.u8()?,
+                std::time::Duration::ZERO,
+            )))
+        } else {
+            let start = r.pos;
+            // Only branches whose network=true body is independent of item metadata.
+            match kind {
+                10 | 18 | 26 | 30 => {
+                    r.take(5)?;
+                }
+                11 => {
+                    r.take(4)?;
+                    r.string()?;
+                }
+                15 | 27 | 38 | 39 | 41 | 50 => {
+                    r.take(4)?;
+                }
+                16 | 42 | 66 => {
+                    r.take(1)?;
+                }
+                19 => {
+                    r.take(18)?;
+                }
+                20 | 64 => {
+                    r.string()?;
+                }
+                25 => {
+                    r.take(1)?;
+                    let n = r.u32()? as usize;
+                    r.take(n.checked_mul(4).ok_or("extra list overflow")?)?;
+                }
+                _ => {
+                    return Err(format!(
+                        "unsupported tile extra {kind} at tile {index}; no layout guessed"
+                    ));
+                }
+            }
+            Some(TileExtra::Known {
+                kind,
+                bytes: r.bytes[start..r.pos].to_vec(),
+            })
+        }
+    } else {
+        None
+    };
+    // ItemInfo+0x74 is v9 word0, distinct from the initial u16 item flags.
+    // Windows14029404c shared tail is present even on the network branch.
+    if let Some(extra) = &mut extra {
+        if items.records[foreground as usize]
+            .extension_v9
+            .as_ref()
+            .is_some_and(|words| words[0] & 0x200 != 0)
+        {
+            let start = r.pos;
+            let guild_flags = if foreground == 5814 {
+                match extra {
+                    TileExtra::Lock(lock) => lock.flags,
+                    _ => 0,
+                }
+            } else {
+                r.u8()?
+            };
+            let mut fields = [0; 4];
+            for field in &mut fields {
+                *field = r.u32()?;
+            }
+            let guild = Some(GuildData {
+                flags: guild_flags,
+                fields,
+            });
+            match extra {
+                TileExtra::Lock(lock) => {
+                    lock.flags = guild_flags;
+                    lock.guild = guild;
+                }
+                TileExtra::Sign { guild: target, .. } | TileExtra::Door { guild: target, .. } => {
+                    *target = guild
+                }
+                TileExtra::Known { bytes, .. } => bytes.extend_from_slice(&r.bytes[start..r.pos]),
+                TileExtra::Tree(_) => {
+                    return Err("guild metadata on tree extra is not implemented".into());
+                }
+            }
+        }
+    }
+    Ok(Tile {
+        foreground,
+        background,
+        parent,
+        flags,
+        extra,
+        damage: TileDamage::default(),
+    })
+}
+
 struct Reader<'a> {
     bytes: &'a [u8],
     pos: usize,

@@ -1,9 +1,10 @@
-param()
+param([string]$FixtureName='door-fixture')
 $ErrorActionPreference='Stop'
+if ($FixtureName -notmatch '^door-fixture(?:-[a-z0-9-]+)?$') {throw 'Invalid fixture folder name'}
 $clientRoot=Split-Path $PSScriptRoot -Parent
 $workspaceRoot=Split-Path $clientRoot -Parent
 $sourceRoot=Join-Path $workspaceRoot 'GrowtopiaServer\server'
-$fixtureRoot=Join-Path $clientRoot 'target\door-fixture'
+$fixtureRoot=Join-Path (Join-Path $clientRoot 'target') $FixtureName
 $exe=Join-Path $fixtureRoot 'login-listener-doors.exe'
 if (Get-CimInstance Win32_Process -Filter "Name='login-listener-doors.exe'" | Where-Object ExecutablePath -IEQ $exe) {throw 'Stop the door fixture before rebuilding'}
 New-Item -ItemType Directory -Force -Path $fixtureRoot | Out-Null

@@ -147,6 +147,12 @@ comparisons above.
 
 ## Remaining Gaps
 
+Update: ordinary named Public-checkbox wrench dialogs and authoritative
+subtype5 tile replacement are implemented in the
+[door-wrench pass](../door-wrench-research/README.md). The current copied
+world-lock fixture no longer emits fabricated parent regions. Historical
+native snapshots above retain the original fixture bytes unchanged.
+
 - Guild-only access: protocol>35, extra guildID+0xf0, local guildID+0x164,
   rank+0x170 and permission flags0xc0 need a matched transport/runtime scene.
 - Collision8 adventure doors: Locked Adventure Door4698 checks five local
@@ -154,6 +160,6 @@ comparisons above.
   Other IDs consult avatar+0x388/+0x389/+0x38a. Their state transport remains unresolved.
 - Collision10 team doors,11 guild entrances and12 Storm Cloud remain explicit
   unsupported collision cases; do not claim all special-door parity.
-- Dynamic lock/access-list update messages beyond world loading, transient
+- Dynamic lock/access-list update messages beyond single-tile subtype5, transient
   door-open visual state, boundary overlays and punch-toggle messaging remain
   incomplete. This change does not establish those flows.

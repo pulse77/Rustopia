@@ -13,6 +13,14 @@ pub enum Record {
         center: bool,
     },
     Input(usize),
+    Checkbox(usize),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Checkbox {
+    pub name: String,
+    pub label: String,
+    pub checked: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -38,6 +46,7 @@ pub struct Dialog {
     pub name: String,
     pub records: Vec<Record>,
     pub inputs: Vec<Input>,
+    pub checkboxes: Vec<Checkbox>,
     pub cancel: String,
     pub ok: String,
     pub quick_exit: bool,
@@ -55,6 +64,7 @@ impl Dialog {
             name: String::new(),
             records: Vec::new(),
             inputs: Vec::new(),
+            checkboxes: Vec::new(),
             cancel: String::new(),
             ok: String::new(),
             quick_exit: false,
@@ -124,6 +134,20 @@ impl Dialog {
                     }
                     dialog.embedded.push('\n');
                 }
+                "add_checkbox" if fields.len() >= 4 => {
+                    if dialog.checkboxes.len() >= 32 {
+                        return Err("dialog checkbox exceeds reconstruction limit".into());
+                    }
+                    dialog
+                        .records
+                        .push(Record::Checkbox(dialog.checkboxes.len()));
+                    dialog.checkboxes.push(Checkbox {
+                        name: fields[1].into(),
+                        label: colored(fields[2]),
+                        // Windows1401f34a4 compares the initial string to literal "0".
+                        checked: fields[3] != "0",
+                    });
+                }
                 "add_quick_exit" => dialog.quick_exit = true,
                 "end_dialog" if fields.len() >= 4 => {
                     if ended {
@@ -155,11 +179,25 @@ impl Dialog {
             "action|dialog_return\ndialog_name|{}\n{}",
             self.name, self.embedded
         );
-        for input in &self.inputs {
-            text.push_str(&input.name);
-            text.push('|');
-            text.push_str(&input.value.replace('|', "["));
-            text.push('\n');
+        // Native submit traverses controls in record order, including mixed types.
+        for record in &self.records {
+            match record {
+                Record::Input(index) => {
+                    let input = &self.inputs[*index];
+                    text.push_str(&input.name);
+                    text.push('|');
+                    text.push_str(&input.value.replace('|', "["));
+                    text.push('\n');
+                }
+                Record::Checkbox(index) => {
+                    let checkbox = &self.checkboxes[*index];
+                    text.push_str(&checkbox.name);
+                    text.push('|');
+                    text.push(if checkbox.checked { '1' } else { '0' });
+                    text.push('\n');
+                }
+                _ => {}
+            }
         }
         text
     }
@@ -213,7 +251,7 @@ mod tests {
     #[test]
     fn unsupported_or_unsafe_dialogs_are_rejected_not_partially_submitted() {
         for text in [
-            "add_checkbox|x|x|0\nend_dialog|test||OK",
+            "add_checkbox|x|x\nend_dialog|test||OK",
             "add_label_with_icon|big|x|left\nend_dialog|x||OK",
             "add_text_input|x||1|999999\nend_dialog|x||OK",
             "end_dialog|surgery|Cancel|OK",
@@ -223,5 +261,20 @@ mod tests {
             assert!(Dialog::parse(text.as_bytes()).is_err(), "{text}");
         }
         assert!(Dialog::parse(&vec![b'x'; 65537]).is_err());
+    }
+
+    #[test]
+    fn named_checkboxes_serialize_in_mixed_control_order_with_zero_and_one() {
+        let mut dialog = Dialog::parse(b"embed_data|tilex|54\nadd_checkbox|public|Public|0\nadd_text_input|label||Door|20\nadd_checkbox|other|Other|1\nend_dialog|door_edit|Cancel|Save").unwrap();
+        assert!(!dialog.checkboxes[0].checked);
+        assert!(dialog.checkboxes[1].checked);
+        dialog.checkboxes[0].checked = true;
+        dialog.checkboxes[1].checked = false;
+        assert_eq!(
+            dialog.response(),
+            "action|dialog_return\ndialog_name|door_edit\ntilex|54|\npublic|1\nlabel|Door\nother|0\n"
+        );
+        let source = format!("{}end_dialog|x||Save", "add_checkbox|x|X|0\n".repeat(33));
+        assert!(Dialog::parse(source.as_bytes()).is_err());
     }
 }

@@ -1,0 +1,8 @@
+Modern gameplay catalog: version=26 records=16434 (server wire validation retained)
+door-probe denied PASS userID=Some(701) netID=1 position=[1708.0, 770.0]
+door-probe unowned PASS userID=Some(701) netID=1 position=[2092.0, 770.0]
+door-probe access PASS userID=Some(701) netID=1 position=[2092.0, 770.0]
+door-probe owner PASS userID=Some(701) netID=1 position=[2348.0, 770.0]
+door-probe public PASS userID=Some(701) netID=1 position=[2348.0, 770.0]
+door-wrench PASS checkbox/Save/Cancel, subtype5 confirmation, outsider blocks/pass-through and unauthorized wrench refusal
+door-probe PASS denied/owner/access/public/unowned maps, VIP own permissions and closed Steam Door

@@ -76,6 +76,51 @@ fn session() -> Session {
         .unwrap();
     session
 }
+
+#[test]
+fn door_checkbox_waits_for_authoritative_tile_reply_and_bad_updates_are_atomic() {
+    let mut s = session();
+    let tile = &mut s.world.as_mut().unwrap().tiles[26];
+    tile.foreground = 2;
+    tile.flags = 0;
+    let source = b"embed_data|tilex|2\nembed_data|tiley|3\nadd_checkbox|public|Public|0\nend_dialog|door_edit|Cancel|Save";
+    s.dialog = Some(crate::dialog::Dialog::parse(source).unwrap());
+    s.dialog.as_mut().unwrap().checkboxes[0].checked = true;
+    s.close_dialog(false);
+    assert!(s.take_outgoing().is_none());
+    s.dialog = Some(crate::dialog::Dialog::parse(source).unwrap());
+    s.dialog.as_mut().unwrap().checkboxes[0].checked = true;
+    let revision = s.scene_revision;
+    s.close_dialog(true);
+    assert_eq!(
+        s.take_outgoing().unwrap(),
+        wire::text_packet(
+            2,
+            "action|dialog_return\ndialog_name|door_edit\ntilex|2|\ntiley|3|\npublic|1\n"
+        )
+    );
+    assert_eq!(s.world.as_ref().unwrap().tiles[26].flags, 0);
+    assert_eq!(s.scene_revision, revision);
+    let mut update = packet(5, -1);
+    integer(&mut update, 12, 8);
+    integer(&mut update, 44, 2);
+    integer(&mut update, 48, 3);
+    integer(&mut update, 52, 8);
+    for n in [2u16, 0, 0, 0x80] {
+        update.extend(n.to_le_bytes());
+    }
+    receive(&mut s, &update);
+    assert_eq!(s.world.as_ref().unwrap().tiles[26].flags, 0x80);
+    assert_eq!(s.scene_revision, revision + 1);
+    let mut malformed = update.clone();
+    malformed[66..68].copy_from_slice(&1u16.to_le_bytes()); // Extra flag with no body.
+    assert!(s.receive(&malformed, Duration::ZERO).is_err());
+    assert_eq!(s.world.as_ref().unwrap().tiles[26].flags, 0x80);
+    assert_eq!(s.scene_revision, revision + 1);
+    integer(&mut update, 44, 999);
+    assert!(s.receive(&update, Duration::ZERO).is_err());
+    assert_eq!(s.world.as_ref().unwrap().tiles[26].flags, 0x80);
+}
 fn receive(session: &mut Session, bytes: &[u8]) {
     session.receive(bytes, Duration::ZERO).unwrap();
 }
