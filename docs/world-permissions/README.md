@@ -83,6 +83,9 @@ after placement20:54:51. No disconnect/reconnect occurred in this tested slice.
 This validates the observed fix; it does not prove a native edit-response timer
 or complete native denial presentation, timing or long-session parity.
 
+The user independently confirmed on2026-10-12 that the updated native fixture
+refuses both placement and breaking, with no disconnect after punching a block.
+
 ## Checks and workflow
 
 - `cargo test --locked`: 139 passed. Release build passed and
