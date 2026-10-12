@@ -1,0 +1,45 @@
+2026-10-12 20:48:19.684 ITEMS modern offline v26 -> legacy network v3 in memory; all IDs preserved; modern extensions and extra-file dependencies omitted; gameplay compatibility unverified
+2026-10-12 20:48:24.987 CONNECT 127.0.0.1:56191 channels=2 data=0
+2026-10-12 20:50:47.464 DOOR_FIXTURE mode=denied userID=701 netID=1 owner=999
+2026-10-12 20:50:58.143   game-update subtype=25 flags=0 declared-extended-size=0 payload-size=0
+2026-10-12 20:50:58.143 UNEXPECTED binary subtype=25 state=WORLD_AND_SPAWN_SENT
+2026-10-12 20:50:59.840 EDIT_RECONCILE unchanged tile=49,25
+2026-10-12 20:50:59.840 GAMEPLAY 127.0.0.1:56191 REJECT edit: locked tile dirt=0 reach-check=off
+2026-10-12 20:51:14.860   game-update subtype=25 flags=0 declared-extended-size=0 payload-size=0
+2026-10-12 20:51:14.860 UNEXPECTED binary subtype=25 state=WORLD_AND_SPAWN_SENT
+2026-10-12 20:51:29.850   game-update subtype=25 flags=0 declared-extended-size=0 payload-size=0
+2026-10-12 20:51:29.850 UNEXPECTED binary subtype=25 state=WORLD_AND_SPAWN_SENT
+2026-10-12 20:51:45.639   game-update subtype=25 flags=0 declared-extended-size=0 payload-size=0
+2026-10-12 20:51:45.641 UNEXPECTED binary subtype=25 state=WORLD_AND_SPAWN_SENT
+2026-10-12 20:52:03.674   game-update subtype=25 flags=0 declared-extended-size=0 payload-size=0
+2026-10-12 20:52:03.674 UNEXPECTED binary subtype=25 state=WORLD_AND_SPAWN_SENT
+2026-10-12 20:52:18.826   game-update subtype=25 flags=0 declared-extended-size=0 payload-size=0
+2026-10-12 20:52:18.827 UNEXPECTED binary subtype=25 state=WORLD_AND_SPAWN_SENT
+2026-10-12 20:52:19.646 EDIT_RECONCILE unchanged tile=49,25
+2026-10-12 20:52:19.646 GAMEPLAY 127.0.0.1:56191 REJECT edit: locked tile dirt=0 reach-check=off
+2026-10-12 20:52:36.004   game-update subtype=25 flags=0 declared-extended-size=0 payload-size=0
+2026-10-12 20:52:36.005 UNEXPECTED binary subtype=25 state=WORLD_AND_SPAWN_SENT
+2026-10-12 20:52:51.306   game-update subtype=25 flags=0 declared-extended-size=0 payload-size=0
+2026-10-12 20:52:51.306 UNEXPECTED binary subtype=25 state=WORLD_AND_SPAWN_SENT
+2026-10-12 20:53:07.598   game-update subtype=25 flags=0 declared-extended-size=0 payload-size=0
+2026-10-12 20:53:07.598 UNEXPECTED binary subtype=25 state=WORLD_AND_SPAWN_SENT
+2026-10-12 20:53:24.107   game-update subtype=25 flags=0 declared-extended-size=0 payload-size=0
+2026-10-12 20:53:24.107 UNEXPECTED binary subtype=25 state=WORLD_AND_SPAWN_SENT
+2026-10-12 20:53:40.018   game-update subtype=25 flags=0 declared-extended-size=0 payload-size=0
+2026-10-12 20:53:40.018 UNEXPECTED binary subtype=25 state=WORLD_AND_SPAWN_SENT
+2026-10-12 20:53:55.039   game-update subtype=25 flags=0 declared-extended-size=0 payload-size=0
+2026-10-12 20:53:55.039 UNEXPECTED binary subtype=25 state=WORLD_AND_SPAWN_SENT
+2026-10-12 20:54:10.351   game-update subtype=25 flags=0 declared-extended-size=0 payload-size=0
+2026-10-12 20:54:10.351 UNEXPECTED binary subtype=25 state=WORLD_AND_SPAWN_SENT
+2026-10-12 20:54:26.309   game-update subtype=25 flags=0 declared-extended-size=0 payload-size=0
+2026-10-12 20:54:26.309 UNEXPECTED binary subtype=25 state=WORLD_AND_SPAWN_SENT
+2026-10-12 20:54:44.823   game-update subtype=25 flags=0 declared-extended-size=0 payload-size=0
+2026-10-12 20:54:44.823 UNEXPECTED binary subtype=25 state=WORLD_AND_SPAWN_SENT
+2026-10-12 20:54:51.319 EDIT_RECONCILE unchanged tile=49,24
+2026-10-12 20:54:51.319 GAMEPLAY 127.0.0.1:56191 REJECT edit: locked tile dirt=5 reach-check=off
+2026-10-12 20:55:00.559   game-update subtype=25 flags=0 declared-extended-size=0 payload-size=0
+2026-10-12 20:55:00.559 UNEXPECTED binary subtype=25 state=WORLD_AND_SPAWN_SENT
+2026-10-12 20:55:16.358   game-update subtype=25 flags=0 declared-extended-size=0 payload-size=0
+2026-10-12 20:55:16.358 UNEXPECTED binary subtype=25 state=WORLD_AND_SPAWN_SENT
+2026-10-12 20:55:32.218   game-update subtype=25 flags=0 declared-extended-size=0 payload-size=0
+2026-10-12 20:55:32.218 UNEXPECTED binary subtype=25 state=WORLD_AND_SPAWN_SENT

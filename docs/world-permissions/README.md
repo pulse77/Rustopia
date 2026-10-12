@@ -24,8 +24,8 @@ source is excluded from the repository. The runtime remains standalone Rust.
   Other recognized lock IDs participate in resolution; their special placement,
   guild/rank behavior and small-lock region creation remain unimplemented.
 - Rejected edits receive unchanged tile and inventory replies to reconcile
-  native prediction. This is a fixture response policy. Its relationship to
-  the reported native reconnect is undergoing comparison.
+  native prediction. This fixture response policy was checked in the patched
+  native runtime: denied punches and placement left the same connection alive.
 
 The server has one in-memory TEST world and temporary, server-assigned guest
 identities. Account/world persistence and production authentication are outside
@@ -62,7 +62,24 @@ packet errors or explicit application kicks. New schema-discovered Ghidra HTTP
 decompilation is retained for [1401c8860](evidence/1401c8860.c) and
 [1401c5c08](evidence/1401c5c08.c). The existing event loop1401c5778 schedules
 2000ms **reconnection after a disconnect event**. This does not prove a two-second
-per-edit response timeout. The unchanged-tile reply must be verified live.
+per-edit response timeout. The underlying cause of the earlier disconnect is
+not established by these static routines.
+
+After adding unchanged subtype5 tile/subtype9 inventory replies, Computer Use
+entered the already-authenticated TEST selector, punched dirt49,25 twice, gave
+five Dirt blocks via the local fixture command, selected Dirt and tried placing
+at49,24. Physical key events were needed for the native custom chat field;
+Unicode `type_text` did not insert text. No authentication dialog was automated.
+[Final frame](evidence/native-denied-after-reconciliation.png) shows the red key,
+refusal, empty target and stack5. [Live raw state](evidence/native-denied-final.json)
+confirms user701, owner999, unchanged dirt49,25=2 and empty49,24=0. The helper's
+new bounded `--tile X,Y` option adds those exact targets to the existing probe.
+[Server trace](evidence/native-reconciliation-server-log.txt) records both
+refused punches and the placement, unchanged-state replies and further packets
+on the same endpoint56191 through20:55:32 local server log time, over40seconds
+after placement20:54:51. No disconnect/reconnect occurred in this tested slice.
+This validates the observed fix; it does not prove a native edit-response timer
+or complete native denial presentation, timing or long-session parity.
 
 ## Checks and workflow
 

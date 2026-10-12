@@ -23,8 +23,15 @@ def main():
     parser.add_argument('pid',type=int)
     parser.add_argument('output',type=Path)
     parser.add_argument('--duration',type=float,default=0)
+    parser.add_argument('--tile',action='append',default=[],help='additional bounded X,Y tile to capture')
     args=parser.parse_args()
     if not 0<=args.duration<=30: raise ValueError('duration must be 0..30 seconds')
+    additional_tiles=[]
+    for value in args.tile:
+        xy=tuple(map(int,value.split(',')))
+        if len(xy)!=2 or not (0<=xy[0]<100 and 0<=xy[1]<60): raise ValueError('tile must be X,Y inside TEST')
+        additional_tiles.append(xy)
+    if len(additional_tiles)>32: raise ValueError('too many additional tiles')
     k=c.WinDLL('kernel32',use_last_error=True)
     k.OpenProcess.argtypes=[w.DWORD,w.BOOL,w.DWORD];k.OpenProcess.restype=w.HANDLE
     k.CloseHandle.argtypes=[w.HANDLE]
@@ -73,7 +80,7 @@ def main():
                  'selected_item':d(game+0x1f0),'build_range_extension':d(game+0x230),
                  'menu_overlay':read(app+0x1324,1)[0],
                  'protocol':d(base+0x3fed70),'tile_records':[]}
-            for x,y in [(49,23),(54,24),(56,24),(58,24),(62,24),(66,24),(70,24),(74,24),(76,24)]:
+            for x,y in list(dict.fromkeys([(49,23),(54,24),(56,24),(58,24),(62,24),(66,24),(70,24),(74,24),(76,24)]+additional_tiles)):
                 address=tiles+(y*100+x)*0x80;data=read(address,0x80)
                 foreground=struct.unpack_from('<H',data,4)[0]
                 tile={'xy':[x,y],'address':hex(address),'raw_hex':data.hex(),'foreground':foreground,
