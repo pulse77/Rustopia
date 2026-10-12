@@ -24,4 +24,6 @@ if ($LASTEXITCODE -ne 0) { throw 'Dialog fixture test compilation failed' }
 & $testExe
 if ($LASTEXITCODE -ne 0) { throw 'Dialog fixture tests failed' }
 & (Join-Path $fixtureRoot 'build.ps1') -OutputPath (Join-Path $fixtureRoot 'login-listener-dialogs.exe')
-Write-Output "Read-only dialog fixture: $fixtureRoot"
+& $exe --self-test
+if ($LASTEXITCODE -ne 0) { throw 'Copied listener self-test failed' }
+Write-Output "Disposable authoritative inventory dialog fixture: $fixtureRoot"

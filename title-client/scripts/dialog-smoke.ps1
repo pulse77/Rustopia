@@ -29,11 +29,15 @@ try {
     $session=Get-ChildItem -LiteralPath (Join-Path $output 'logs') -Directory | Select-Object -First 1
     $records=Get-Content -LiteralPath (Join-Path $session.FullName 'traffic.jsonl') | ForEach-Object { $_ | ConvertFrom-Json -AsHashtable }
     $returns=@($records | Where-Object { $_.event -eq 'packet' -and $_.direction -eq 'rx' -and $_.text -like "action|dialog_return*" })
-    if ($returns.Count -ne 3) { throw 'Expected three submits and no packet for Cancel' }
-    foreach ($body in @("action|dialog_return`ndialog_name|probe_drop`nitemID|2|`ncount|3`n","action|dialog_return`ndialog_name|probe_trash`nitemID|2|`ncount|4`n","action|dialog_return`ndialog_name|probe_info`nitemID|2|`n")) {
-        if (!($returns | Where-Object { $_.application_type -eq 2 -and $_.text -ceq $body })) { throw "Missing exact return: $body" }
+    if ($returns.Count -ne 17) { throw "Expected 17 submits including adversarial requests; got $($returns.Count)" }
+    foreach ($pattern in @('(?s)^action\|dialog_return\ndialog_name\|probe_drop\nitemID\|2\|\nfixtureToken\|(?:\d+\||\[REDACTED\])\ncount\|3\n$', '(?s)^action\|dialog_return\ndialog_name\|probe_trash_confirm\nitemID\|2\|\nfixtureToken\|(?:\d+\||\[REDACTED\])\n$', '(?s)^action\|dialog_return\ndialog_name\|probe_info\nitemID\|2\|\nfixtureToken\|(?:\d+\||\[REDACTED\])\nbuttonClicked\|ack_info\n\n$')) {
+        if (!($returns | Where-Object { $_.application_type -eq 2 -and $_.text -match $pattern })) { throw "Missing fixture return pattern: $pattern" }
     }
-    Write-Output "Dialog ENet submit/cancel/inventory PASS; screenshots and logs $output"
+    $serverLog=Get-Content -LiteralPath (Join-Path $session.FullName 'server.log') -Raw
+    foreach ($expected in @('DIALOG_FIXTURE drop: item 2 x3.','DIALOG_FIXTURE trash: item 2 x4.','DIALOG_FIXTURE REJECT invalid quantity','DIALOG_FIXTURE REJECT stale or mismatched dialog','DIALOG_FIXTURE REJECT inventory changed while dialog open','DIALOG_FIXTURE drop: item 2 x5.')) {
+        if (!$serverLog.Contains($expected)) { throw "Missing authoritative fixture result: $expected" }
+    }
+    Write-Output "Disposable dialog ENet authoritative mutations/adversarial checks PASS; screenshots and logs $output"
 } finally {
     if ($probe -and !$probe.HasExited) { Stop-Process -Id $probe.Id }
     if ($listener -and !$listener.HasExited) {

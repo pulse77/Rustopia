@@ -41,6 +41,6 @@ do {
     if (!$ready) { Start-Sleep -Milliseconds 100 }
 } while (!$ready -and [DateTime]::UtcNow -lt $deadline)
 if (!$ready) { throw "Fixture readiness timed out; inspect $launch" }
-$manifest = [ordered]@{ utc=[DateTime]::UtcNow.ToString('o'); pid=$process.Id; fixture='read-only probe dialogs; test-authored wording'; inputs=@($exe,(Join-Path $assets 'items.dat'),(Join-Path $fixtureRoot 'main.cpp'),(Join-Path $fixtureRoot 'session.hpp'),(Join-Path $fixtureRoot 'dialog_fixture.hpp')) | ForEach-Object { [ordered]@{path=$_;sha256=(Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash} } }
+$manifest = [ordered]@{ utc=[DateTime]::UtcNow.ToString('o'); pid=$process.Id; fixture='disposable authoritative inventory dialogs; test-authored wording and confirmation policy'; inputs=@($exe,(Join-Path $assets 'items.dat'),(Join-Path $fixtureRoot 'main.cpp'),(Join-Path $fixtureRoot 'session.hpp'),(Join-Path $fixtureRoot 'dialog_fixture.hpp')) | ForEach-Object { [ordered]@{path=$_;sha256=(Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash} } }
 $manifest | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $session.FullName 'inputs.json') -Encoding utf8
-Write-Output "Read-only dialog fixture PID $($process.Id); UDP 17091 / HTTP 80; logs $($session.FullName)"
+Write-Output "Disposable inventory dialog fixture PID $($process.Id); UDP 17091 / HTTP 80; logs $($session.FullName)"

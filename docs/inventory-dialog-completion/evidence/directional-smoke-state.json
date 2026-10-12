@@ -1,0 +1,24 @@
+{
+  "validation": "Disposable test-authored fixture; no native runtime parity assertion",
+  "source_traffic_path": ".\\title-client\\validation\\dialogs-1e0230036f454a38969b086e36bfca79\\logs\\session-2026-10-12T20-46-53.564Z-pid3732\\traffic.jsonl",
+  "source_traffic_sha256": "E03CFB09D54C85850E89899D0A19B109517B410E5DE51E6D3F5C891C67A96236",
+  "fixture_executable_sha256": "1AC00627123306856ECA35D0B9C1A524385699B5CB767A1F33B3B0CBA62F4AD3",
+  "client_executable_sha256": "89003A0DBCDCB820BAEE75A90067BC78335B73BBD5BC28B45EDF799735103674",
+  "movement": [
+    {
+      "seq": 476,
+      "utc": "2026-10-12T20:46:56.065Z",
+      "direction": "rx",
+      "raw_hex": "040000000000000000000000000000001000000000000000000000000000c8440000404400000000000000000000000000000000000000000000000000",
+      "flags": 16
+    }
+  ],
+  "assertions": [
+    "First Drop item2 amount3 x1640 y776 from default facing right",
+    "Final Drop item2 amount5 x1576 y776 after received movement flag0x10",
+    "17 dialog returns including adversarial requests; no Cancel returns",
+    "No predicted inventory changes before Drop/Trash authoritative receipt",
+    "Invalid count, replay, stale inventory at both stages and guest locked-target drop rejected",
+    "C++ fixture tests: left/right map edges preserve inventory; right destination locked while left destination permitted"
+  ]
+}

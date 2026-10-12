@@ -1,5 +1,11 @@
 # Generic Dialog Implementation
 
+Update2026-10-12: the former read-only dialog fixture now has disposable
+authoritative inventory responses and a test-authored Trash confirmation.
+Spacers/named custom buttons are recovered and implemented. See
+[inventory completion](../inventory-dialog-completion/README.md) for current
+validation; the original read-only fixture results below remain historical.
+
 Update2026-10-12: named checkboxes, Public-door wrench dialogs and confirmed
 single-tile updates are implemented. See the
 [door-wrench follow-up](../door-wrench-research/README.md) for current coverage;

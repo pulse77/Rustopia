@@ -430,6 +430,7 @@ struct Client {
     inventory_page: usize,
     hud: crate::world_hud::Hud,
     dialog_view: crate::dialog_view::View,
+    dialog_pointer_blocked: bool,
     world_options: bool,
     world_edit_time: f32,
     validated_name: String,
@@ -512,6 +513,13 @@ impl Client {
             }
             Action::DialogInput(index) => {
                 self.dialog_view.focus = Some(index);
+                self.dialog_view.selected = false;
+            }
+            Action::DialogButton(index) => {
+                if let Some(connection) = &mut self.connection {
+                    connection.session.click_dialog_button(index);
+                }
+                self.dialog_view.focus = None;
                 self.dialog_view.selected = false;
             }
             Action::DialogCheckbox(index) => {
@@ -939,6 +947,7 @@ pub fn run() -> Result<(), String> {
         inventory_page: 0,
         hud: crate::world_hud::Hud::default(),
         dialog_view: crate::dialog_view::View::default(),
+        dialog_pointer_blocked: false,
         world_options: false,
         world_edit_time: 0.,
         validated_name: String::new(),
@@ -1297,6 +1306,9 @@ fn input(
     mut sinks: Query<&mut AudioSink, With<Music>>,
 ) {
     let now = time.elapsed_secs();
+    if !mouse.pressed(MouseButton::Left) {
+        client.dialog_pointer_blocked = false;
+    }
     if client
         .connection
         .as_ref()
@@ -1319,11 +1331,13 @@ fn input(
             })
             .map(|h| h.action);
         if mouse.just_pressed(MouseButton::Left) {
+            client.dialog_pointer_blocked = true;
             if let Some(action) = hover.filter(|a| {
                 matches!(
                     a,
                     Action::DialogInput(_)
                         | Action::DialogCheckbox(_)
+                        | Action::DialogButton(_)
                         | Action::DialogSubmit
                         | Action::DialogCancel
                 )
@@ -1346,17 +1360,25 @@ fn input(
             client.dialog_view.scroll =
                 (client.dialog_view.scroll - event.y * 40.).clamp(0., limit);
         }
-        let ctrl = keys.pressed(KeyCode::ControlLeft) || keys.pressed(KeyCode::ControlRight);
-        if ctrl && keys.just_pressed(KeyCode::KeyA) {
-            client.dialog_view.selected = true;
-        }
+        let mut ctrl = keys.pressed(KeyCode::ControlLeft) || keys.pressed(KeyCode::ControlRight);
         for event in chars.read() {
+            // A complete injected/native chord can arrive within one frame.
+            // Follow modifier events in order; ButtonInput may already show the
+            // released state by the time Character('a') is handled.
+            if matches!(event.key_code, KeyCode::ControlLeft | KeyCode::ControlRight) {
+                ctrl = event.state.is_pressed();
+                continue;
+            }
             if !event.state.is_pressed() {
                 continue;
             }
             let Some(index) = client.dialog_view.focus else {
                 continue;
             };
+            if ctrl && event.key_code == KeyCode::KeyA {
+                client.dialog_view.selected = true;
+                continue;
+            }
             if event.key_code == KeyCode::Enter {
                 client.dialog_view.focus = None;
                 continue;
@@ -1540,7 +1562,11 @@ fn input(
         && !client.hud.chat_open
         && window.focused
     {
-        if mouse.pressed(MouseButton::Left) && hover.is_none() && client.hud.panel_drag.is_none() {
+        if !client.dialog_pointer_blocked
+            && mouse.pressed(MouseButton::Left)
+            && hover.is_none()
+            && client.hud.panel_drag.is_none()
+        {
             let hud = client.hud.clone();
             if let (Some(p), Some(connection)) = (point, &mut client.connection) {
                 if let (Some(world), Some(items)) =

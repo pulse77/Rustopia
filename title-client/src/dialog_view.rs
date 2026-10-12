@@ -8,6 +8,45 @@ use crate::{
 mod tests {
     use super::*;
     #[test]
+    fn recovered_spacers_and_custom_button_border_produce_clickable_confirm() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .join("Growtopia v2-994");
+        let res = Resources::load(&root).unwrap();
+        let dialog = Dialog::parse(b"add_spacer|small\nadd_button|confirm|Confirm|noflags\nadd_spacer|big\nend_dialog|probe_trash_confirm|Cancel|").unwrap();
+        let (rows, _) = layout(&dialog, &res);
+        assert_eq!(rows[0].height, 30.);
+        assert_eq!(rows[2].height, 80.);
+        assert!((rows[1].height - 67.23077).abs() < 0.001);
+        for (w, h) in [(1024, 768), (1536, 1152), (400, 800), (800, 400)] {
+            let mut canvas = Canvas::new(w, h);
+            draw(
+                &mut canvas,
+                &res,
+                &dialog,
+                &Default::default(),
+                0.,
+                |_, _, _| {},
+            );
+            let hit = canvas
+                .hits
+                .iter()
+                .find(|hit| hit.action == Action::DialogButton(1))
+                .unwrap();
+            assert!(
+                hit.rect.x >= 0.
+                    && hit.rect.y >= 0.
+                    && hit.rect.x + hit.rect.w <= w as f32
+                    && hit.rect.y + hit.rect.h <= h as f32
+            );
+            let output = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join(format!("validation/inventory-confirm-{w}x{h}.png"));
+            std::fs::create_dir_all(output.parent().unwrap()).unwrap();
+            canvas.write_png(&output).unwrap();
+        }
+    }
+    #[test]
     fn checkbox_rows_have_stable_click_regions_and_distinct_checked_pixels() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
@@ -200,6 +239,20 @@ fn layout(dialog: &Dialog, res: &Resources) -> (Vec<Row>, f32) {
     let mut rows = Vec::new();
     for (index, record) in dialog.records.iter().enumerate() {
         let (text, height) = match record {
+            Record::Spacer { big } => (
+                String::new(),
+                if *big {
+                    f32::from(res.big.line_height)
+                } else {
+                    f32::from(res.normal.line_height)
+                },
+            ),
+            Record::Button { text, .. } => {
+                y += 5.;
+                let text = wrap(res, text, 0.61538464, body_width - 60.);
+                let height = text.lines().count().max(1) as f32 * 49.23077 + 18.;
+                (text, height)
+            }
             Record::Label { big, text, .. } => {
                 let h = if *big { 59.076923 } else { 38.4 };
                 (wrap(res, text, h / 80., body_width - 100.), h)
@@ -293,6 +346,40 @@ pub fn draw(
         let x = body.x + 15. * s;
         let top = body.y + (row.y - scroll) * s;
         match &dialog.records[row.record] {
+            Record::Spacer { .. } => {}
+            Record::Button { .. } => {
+                let budget = body_width - 40.;
+                let scale = 0.61538464
+                    * ((budget - 20.) / width(res, &row.text, 0.61538464).max(1.)).min(1.);
+                let r = Rect {
+                    // Text starts at cursor+(20,5); border subtracts(10,6).
+                    x: body.x + 10. * s,
+                    y: top - 6. * s,
+                    w: (width(res, &row.text, scale) + 20.) * s,
+                    h: row.height * s,
+                };
+                c.nine_slice(
+                    res.tex("game/gui_box_upwhite.rttex"),
+                    r,
+                    [135, 184, 204, 255],
+                    6. * s,
+                );
+                c.text(
+                    &res.big,
+                    &row.text,
+                    r.x + 10. * s,
+                    r.y + 6. * s,
+                    scale * s,
+                    WHITE,
+                    true,
+                );
+                if r.y >= body.y && r.y + r.h <= body.y + body.h {
+                    c.hits.push(Hit {
+                        rect: r,
+                        action: Action::DialogButton(row.record),
+                    });
+                }
+            }
             Record::Label {
                 big,
                 center,

@@ -1,0 +1,12 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"instructions\":[{\"address\":\"14008fc78\",\"instruction\":\"MOVD XMM0,dword ptr [0x14040a530]\"},{\"address\":\"14008fc80\",\"instruction\":\"CVTDQ2PS XMM0,XMM0\"},{\"address\":\"14008fc83\",\"instruction\":\"RET\"}],\"count\":3}"
+    }
+  ],
+  "structuredContent": {
+    "result": "{\"instructions\":[{\"address\":\"14008fc78\",\"instruction\":\"MOVD XMM0,dword ptr [0x14040a530]\"},{\"address\":\"14008fc80\",\"instruction\":\"CVTDQ2PS XMM0,XMM0\"},{\"address\":\"14008fc83\",\"instruction\":\"RET\"}],\"count\":3}"
+  },
+  "isError": false
+}

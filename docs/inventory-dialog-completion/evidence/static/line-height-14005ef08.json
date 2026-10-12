@@ -1,0 +1,12 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"name\":\"FUN_14005ef08\",\"address\":\"14005ef08\",\"decompiled\":\"\\r\\nfloat FUN_14005ef08(longlong param_1,float param_2)\\r\\n\\r\\n{\\r\\n  return (float)(int)*(short *)(param_1 + 0x12) * param_2;\\r\\n}\\r\\n\\r\\n\"}"
+    }
+  ],
+  "structuredContent": {
+    "result": "{\"name\":\"FUN_14005ef08\",\"address\":\"14005ef08\",\"decompiled\":\"\\r\\nfloat FUN_14005ef08(longlong param_1,float param_2)\\r\\n\\r\\n{\\r\\n  return (float)(int)*(short *)(param_1 + 0x12) * param_2;\\r\\n}\\r\\n\\r\\n\"}"
+  },
+  "isError": false
+}

@@ -132,9 +132,12 @@ are reported rather than submitted as incomplete forms. Item quantities and
 world objects remain authoritative server state.
 
 The supplied server ignores Drop/Trash/Info by default. An opt-in, separate
-read-only dialog fixture exposes these renderer paths without changing items;
-it does not establish official wording, confirmation stages or full parity.
-See [dialog evidence and fixture workflow](../docs/dialog-research/README.md).
+disposable dialog fixture now exercises authoritative Drop objects/inventory,
+two-stage Trash, cancellation, Info, invalid quantities, stale returns and lock
+permissions. Its wording and confirmation policy are test-authored. Spacers and
+named custom submit buttons are supported; URL/special buttons remain unsupported.
+See [inventory dialog completion](../docs/inventory-dialog-completion/README.md)
+and [earlier dialog recovery](../docs/dialog-research/README.md).
 
 ## Run the built client
 

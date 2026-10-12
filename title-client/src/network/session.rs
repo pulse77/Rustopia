@@ -606,6 +606,18 @@ impl Session {
             }
         }
     }
+    pub fn click_dialog_button(&mut self, record: usize) -> bool {
+        let Some(response) = self
+            .dialog
+            .as_ref()
+            .and_then(|dialog| dialog.button_response(record))
+        else {
+            return false;
+        };
+        self.outgoing.push_back(wire::text_packet(2, &response));
+        self.dialog = None;
+        true
+    }
     pub fn step_players(
         &mut self,
         input: crate::avatar::Input,

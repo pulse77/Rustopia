@@ -45,6 +45,15 @@ Ordinary punch/build hands and puffs are now implemented, with Windows evidence 
 
 ## Recommended implementation order
 
+Update2026-10-12: Air Vent/access-controlled door collision, wrench markers,
+Public-door dialogs and World Lock permissions are implemented with bounded
+native checks. The [inventory dialog completion](inventory-dialog-completion/README.md)
+now exercises Drop/Trash/Info authoritative replies, confirmation/cancel, spacers
+and named buttons. The old capture queue below is historical. Next gameplay slices
+are seed splicing/harvesting, equipment effects and poses, and unexplained packet
+subtypes18/24/25. Exact generic-dialog autosizing and full native text editing
+remain separate parity gaps.
+
 The 2026-10-11 native play traffic is analyzed in
 [messaging parity gaps](server-traffic-analysis/README.md). Its immediate queue
 is Air Vent collision3, wrench targeting and server-driven dialogs, followed by

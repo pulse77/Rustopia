@@ -26,7 +26,7 @@ class Module(c.Structure):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("pid", type=int)
-    parser.add_argument("--dialog", choices=("probe_drop", "probe_trash", "probe_info", "door_edit"))
+    parser.add_argument("--dialog", choices=("probe_drop", "probe_trash", "probe_trash_confirm", "probe_info", "probe_buttons", "door_edit"))
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     k = c.WinDLL("kernel32", use_last_error=True)

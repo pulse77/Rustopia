@@ -1,0 +1,12 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"name\":\"FUN_1401ea05c\",\"address\":\"1401ea05c\",\"decompiled\":\"\\r\\nvoid FUN_1401ea05c(longlong param_1,int param_2)\\r\\n\\r\\n{\\r\\n  longlong lVar1;\\r\\n  float fVar2;\\r\\n  \\r\\n  if (DAT_14040b498 < 91.5997) {\\r\\n    DAT_14040b494 = DAT_14040b494 - DAT_14040b490;\\r\\n  }\\r\\n  lVar1 = FUN_1400a2050();\\r\\n  fVar2 = (float)FUN_14005ef08((longlong)param_2 * 400 + 0x3a0 + lVar1,0x3f800000);\\r\\n  *(float *)(param_1 + 4) = fVar2 + *(float *)(param_1 + 4);\\r\\n  return;\\r\\n}\\r\\n\\r\\n\"}"
+    }
+  ],
+  "structuredContent": {
+    "result": "{\"name\":\"FUN_1401ea05c\",\"address\":\"1401ea05c\",\"decompiled\":\"\\r\\nvoid FUN_1401ea05c(longlong param_1,int param_2)\\r\\n\\r\\n{\\r\\n  longlong lVar1;\\r\\n  float fVar2;\\r\\n  \\r\\n  if (DAT_14040b498 < 91.5997) {\\r\\n    DAT_14040b494 = DAT_14040b494 - DAT_14040b490;\\r\\n  }\\r\\n  lVar1 = FUN_1400a2050();\\r\\n  fVar2 = (float)FUN_14005ef08((longlong)param_2 * 400 + 0x3a0 + lVar1,0x3f800000);\\r\\n  *(float *)(param_1 + 4) = fVar2 + *(float *)(param_1 + 4);\\r\\n  return;\\r\\n}\\r\\n\\r\\n\"}"
+  },
+  "isError": false
+}

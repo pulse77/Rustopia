@@ -42,3 +42,34 @@ fn replacement_disconnect_and_unsupported_records_clear_dialog_state() {
     session.disconnected();
     assert!(session.dialog.is_none());
 }
+
+#[test]
+fn custom_confirmation_queues_once_without_changing_inventory() {
+    let mut session = Session::new("Probe").unwrap();
+    session.state = State::WorldLoaded;
+    session.inventory.stacks.insert(
+        2,
+        crate::inventory::Stack {
+            amount: 7,
+            flags: 0,
+        },
+    );
+    open(
+        &mut session,
+        "embed_data|itemID|2\nadd_button|confirm|Confirm removal|noflags\nend_dialog|probe_trash_confirm|Cancel|",
+    );
+    assert!(!session.click_dialog_button(1));
+    assert!(session.dialog.is_some() && session.outgoing.is_empty());
+    assert!(session.click_dialog_button(0));
+    assert!(session.dialog.is_none());
+    assert_eq!(
+        session.outgoing.pop_front().unwrap(),
+        wire::text_packet(
+            2,
+            "action|dialog_return\ndialog_name|probe_trash_confirm\nitemID|2|\nbuttonClicked|confirm\n\n"
+        )
+    );
+    assert!(!session.click_dialog_button(0));
+    assert!(session.outgoing.is_empty());
+    assert_eq!(session.inventory.quantity(2), 7);
+}

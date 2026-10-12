@@ -14,6 +14,13 @@ pub enum Record {
     },
     Input(usize),
     Checkbox(usize),
+    Spacer {
+        big: bool,
+    },
+    Button {
+        name: String,
+        text: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -149,6 +156,22 @@ impl Dialog {
                     });
                 }
                 "add_quick_exit" => dialog.quick_exit = true,
+                "add_spacer" if fields.len() >= 2 => {
+                    dialog.records.push(Record::Spacer {
+                        big: fields[1] == "big",
+                    });
+                }
+                "add_button" if fields.len() >= 4 => {
+                    // Windows1401f0658 ignores the style/options token. URL buttons
+                    // have a separate callback; only plain submit buttons are supported.
+                    if fields[1].contains("_button_") || fields[1].contains("_url_") {
+                        return Err("special dialog button name is not implemented".into());
+                    }
+                    dialog.records.push(Record::Button {
+                        name: fields[1].into(),
+                        text: colored(fields[2]).replace("<CR>", "\n"),
+                    });
+                }
                 "end_dialog" if fields.len() >= 4 => {
                     if ended {
                         return Err("repeated end_dialog is not implemented".into());
@@ -175,10 +198,26 @@ impl Dialog {
         Ok(dialog)
     }
     pub fn response(&self) -> String {
+        self.response_with_button(None)
+    }
+    /// Windows1401e8c00 appends buttonClicked to embed_data before input rows.
+    pub fn button_response(&self, record: usize) -> Option<String> {
+        let Record::Button { name, .. } = self.records.get(record)? else {
+            return None;
+        };
+        Some(self.response_with_button(Some(name)))
+    }
+    fn response_with_button(&self, button: Option<&str>) -> String {
         let mut text = format!(
             "action|dialog_return\ndialog_name|{}\n{}",
             self.name, self.embedded
         );
+        if let Some(name) = button {
+            text.push_str("buttonClicked|");
+            text.push_str(name);
+            // 1401e8c00 supplies LF; 1401e34a4 appends a second LF.
+            text.push_str("\n\n");
+        }
         // Native submit traverses controls in record order, including mixed types.
         for record in &self.records {
             match record {
@@ -276,5 +315,29 @@ mod tests {
         );
         let source = format!("{}end_dialog|x||Save", "add_checkbox|x|X|0\n".repeat(33));
         assert!(Dialog::parse(source.as_bytes()).is_err());
+    }
+
+    #[test]
+    fn custom_button_uses_native_embed_append_delimiters_before_controls() {
+        let dialog = Dialog::parse(b"set_default_color|`o\nembed_data|itemID|2\nadd_spacer|small\nadd_button|confirm|Confirm<CR>removal|ignored_options\nadd_text_input|count||4|3\nend_dialog|probe_trash_confirm|Cancel||").unwrap();
+        assert_eq!(dialog.records[0], Record::Spacer { big: false });
+        assert_eq!(
+            dialog.records[1],
+            Record::Button {
+                name: "confirm".into(),
+                text: "`oConfirm\nremoval``".into()
+            }
+        );
+        assert_eq!(
+            dialog.button_response(1).unwrap(),
+            "action|dialog_return\ndialog_name|probe_trash_confirm\nitemID|2|\nbuttonClicked|confirm\n\ncount|4\n"
+        );
+        assert!(dialog.button_response(0).is_none());
+        assert!(dialog.button_response(99).is_none());
+        assert!(!dialog.response().contains("buttonClicked"));
+        assert!(
+            Dialog::parse(b"add_url_button|open|Visit|https://example.com|\nend_dialog|info||OK")
+                .is_err()
+        );
     }
 }

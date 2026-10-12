@@ -1,0 +1,489 @@
+{
+  "source_path": ".\\title-client\\validation\\dialogs-1e0230036f454a38969b086e36bfca79\\logs\\session-2026-10-12T20-46-53.564Z-pid3732\\traffic.jsonl",
+  "source_sha256": "e03cfb09d54c85850e89899d0a19b109517b410e5de51e6d3f5c891c67a96236",
+  "events": [
+    {
+      "seq": 55,
+      "utc": "2026-10-12T20:46:54.214Z",
+      "connection_id": 1,
+      "cause_rx": 48,
+      "direction": "tx_queued",
+      "raw_hex": "0400000009000000ffffffff000000000800000000000000ffffffff000000000000000000000000000000000000000000000000000000000e0000000110000000021200010020000100",
+      "subtype": 9
+    },
+    {
+      "seq": 67,
+      "utc": "2026-10-12T20:46:54.224Z",
+      "connection_id": 1,
+      "cause_rx": 62,
+      "direction": "tx_queued",
+      "raw_hex": "0400000009000000ffffffff000000000800000000000000ffffffff0000000000000000000000000000000000000000000000000000000012000000011000000003120001002000010002000a00",
+      "subtype": 9
+    },
+    {
+      "seq": 77,
+      "utc": "2026-10-12T20:46:54.236Z",
+      "direction": "tx",
+      "cause_rx": 72,
+      "dialog": "set_default_color|`o\nadd_label_with_icon|big|Inventory Fixture: drop|left|2\nadd_textbox|Test-authored policy. Item 2, inventory count 10. Drop creates a world object; Trash requires confirmation; Info is read-only.|left|\nembed_data|itemID|2\nembed_data|fixtureToken|1\nadd_text_input|count|How many?|1|3|\nadd_quick_exit|\nend_dialog|probe_drop|Cancel|Submit|\n"
+    },
+    {
+      "seq": 80,
+      "utc": "2026-10-12T20:46:54.345Z",
+      "connection_id": 1,
+      "direction": "rx",
+      "application_type": 2,
+      "text": "action|dialog_return\ndialog_name|probe_drop\nitemID|2|\nfixtureToken|1|\ncount|3\n",
+      "inventory_before_hex": "011000000003120001002000010002000a00"
+    },
+    {
+      "seq": 88,
+      "utc": "2026-10-12T20:46:54.346Z",
+      "connection_id": 1,
+      "cause_rx": 80,
+      "direction": "tx_queued",
+      "raw_hex": "040000000e000000ffffffffffffffff0000000000004040020000000000cd4400004244000000000000000000000000000000000000000000000000",
+      "subtype": 14
+    },
+    {
+      "seq": 89,
+      "utc": "2026-10-12T20:46:54.346Z",
+      "connection_id": 1,
+      "cause_rx": 80,
+      "direction": "tx_queued",
+      "raw_hex": "0400000009000000ffffffff000000000800000000000000ffffffff0000000000000000000000000000000000000000000000000000000012000000011000000003120001002000010002000700",
+      "subtype": 9
+    },
+    {
+      "seq": 92,
+      "utc": "2026-10-12T20:46:54.346Z",
+      "cause_rx": 80,
+      "result": "DIALOG_FIXTURE drop: item 2 x3."
+    },
+    {
+      "seq": 99,
+      "utc": "2026-10-12T20:46:54.355Z",
+      "direction": "tx",
+      "cause_rx": 94,
+      "dialog": "set_default_color|`o\nadd_label_with_icon|big|Inventory Fixture: trash|left|2\nadd_textbox|Test-authored policy. Item 2, inventory count 7. Drop creates a world object; Trash requires confirmation; Info is read-only.|left|\nembed_data|itemID|2\nembed_data|fixtureToken|2\nadd_text_input|count|How many?|1|3|\nadd_quick_exit|\nend_dialog|probe_trash|Cancel|Submit|\n"
+    },
+    {
+      "seq": 107,
+      "utc": "2026-10-12T20:46:54.636Z",
+      "direction": "tx",
+      "cause_rx": 102,
+      "dialog": "set_default_color|`o\nadd_label_with_icon|big|Inventory Fixture: trash|left|2\nadd_textbox|Test-authored policy. Item 2, inventory count 7. Drop creates a world object; Trash requires confirmation; Info is read-only.|left|\nembed_data|itemID|2\nembed_data|fixtureToken|3\nadd_text_input|count|How many?|1|3|\nadd_quick_exit|\nend_dialog|probe_trash|Cancel|Submit|\n"
+    },
+    {
+      "seq": 110,
+      "utc": "2026-10-12T20:46:54.636Z",
+      "connection_id": 1,
+      "direction": "rx",
+      "application_type": 2,
+      "text": "action|dialog_return\ndialog_name|probe_trash\nitemID|2|\nfixtureToken|3|\ncount|4\n",
+      "inventory_before_hex": "011000000003120001002000010002000700"
+    },
+    {
+      "seq": 118,
+      "utc": "2026-10-12T20:46:54.637Z",
+      "direction": "tx",
+      "cause_rx": 110,
+      "dialog": "set_default_color|`o\nadd_label_with_icon|big|Inventory Fixture: trash|left|2\nadd_textbox|Test-authored policy. Item 2, inventory count 7. Confirm permanent removal of 4 items.|left|\nembed_data|itemID|2\nembed_data|fixtureToken|3\nadd_quick_exit|\nend_dialog|probe_trash_confirm|Cancel|Confirm|\n"
+    },
+    {
+      "seq": 126,
+      "utc": "2026-10-12T20:46:54.908Z",
+      "direction": "tx",
+      "cause_rx": 121,
+      "dialog": "set_default_color|`o\nadd_label_with_icon|big|Inventory Fixture: trash|left|2\nadd_textbox|Test-authored policy. Item 2, inventory count 7. Drop creates a world object; Trash requires confirmation; Info is read-only.|left|\nembed_data|itemID|2\nembed_data|fixtureToken|4\nadd_text_input|count|How many?|1|3|\nadd_quick_exit|\nend_dialog|probe_trash|Cancel|Submit|\n"
+    },
+    {
+      "seq": 129,
+      "utc": "2026-10-12T20:46:54.918Z",
+      "connection_id": 1,
+      "direction": "rx",
+      "application_type": 2,
+      "text": "action|dialog_return\ndialog_name|probe_trash\nitemID|2|\nfixtureToken|4|\ncount|4\n",
+      "inventory_before_hex": "011000000003120001002000010002000700"
+    },
+    {
+      "seq": 137,
+      "utc": "2026-10-12T20:46:54.920Z",
+      "direction": "tx",
+      "cause_rx": 129,
+      "dialog": "set_default_color|`o\nadd_label_with_icon|big|Inventory Fixture: trash|left|2\nadd_textbox|Test-authored policy. Item 2, inventory count 7. Confirm permanent removal of 4 items.|left|\nembed_data|itemID|2\nembed_data|fixtureToken|4\nadd_quick_exit|\nend_dialog|probe_trash_confirm|Cancel|Confirm|\n"
+    },
+    {
+      "seq": 140,
+      "utc": "2026-10-12T20:46:54.929Z",
+      "connection_id": 1,
+      "direction": "rx",
+      "application_type": 2,
+      "text": "action|dialog_return\ndialog_name|probe_trash_confirm\nitemID|2|\nfixtureToken|4|\n",
+      "inventory_before_hex": "011000000003120001002000010002000700"
+    },
+    {
+      "seq": 147,
+      "utc": "2026-10-12T20:46:54.930Z",
+      "connection_id": 1,
+      "cause_rx": 140,
+      "direction": "tx_queued",
+      "raw_hex": "0400000009000000ffffffff000000000800000000000000ffffffff0000000000000000000000000000000000000000000000000000000012000000011000000003120001002000010002000300",
+      "subtype": 9
+    },
+    {
+      "seq": 150,
+      "utc": "2026-10-12T20:46:54.931Z",
+      "cause_rx": 140,
+      "result": "DIALOG_FIXTURE trash: item 2 x4."
+    },
+    {
+      "seq": 158,
+      "utc": "2026-10-12T20:46:54.940Z",
+      "direction": "tx",
+      "cause_rx": 152,
+      "dialog": "set_default_color|`o\nadd_label_with_icon|big|Inventory Fixture: info|left|2\nadd_textbox|Test-authored policy. Item 2, inventory count 3. Drop creates a world object; Trash requires confirmation; Info is read-only.|left|\nembed_data|itemID|2\nembed_data|fixtureToken|5\nadd_spacer|small|\nadd_button|ack_info|Acknowledge|noflags|\nadd_quick_exit|\nend_dialog|probe_info||OK|\n"
+    },
+    {
+      "seq": 161,
+      "utc": "2026-10-12T20:46:54.950Z",
+      "connection_id": 1,
+      "direction": "rx",
+      "application_type": 2,
+      "text": "action|dialog_return\ndialog_name|probe_info\nitemID|2|\nfixtureToken|5|\nbuttonClicked|ack_info\n\n",
+      "inventory_before_hex": "011000000003120001002000010002000300"
+    },
+    {
+      "seq": 178,
+      "utc": "2026-10-12T20:46:55.201Z",
+      "direction": "tx",
+      "cause_rx": 173,
+      "dialog": "set_default_color|`o\nadd_label_with_icon|big|Inventory Fixture: drop|left|2\nadd_textbox|Test-authored policy. Item 2, inventory count 3. Drop creates a world object; Trash requires confirmation; Info is read-only.|left|\nembed_data|itemID|2\nembed_data|fixtureToken|6\nadd_text_input|count|How many?|1|3|\nadd_quick_exit|\nend_dialog|probe_drop|Cancel|Submit|\n"
+    },
+    {
+      "seq": 181,
+      "utc": "2026-10-12T20:46:55.211Z",
+      "connection_id": 1,
+      "direction": "rx",
+      "application_type": 2,
+      "text": "action|dialog_return\ndialog_name|probe_drop\nitemID|2|\nfixtureToken|6|\ncount|0\n",
+      "inventory_before_hex": "011000000003120001002000010002000300"
+    },
+    {
+      "seq": 191,
+      "utc": "2026-10-12T20:46:55.212Z",
+      "cause_rx": 181,
+      "result": "DIALOG_FIXTURE REJECT invalid quantity"
+    },
+    {
+      "seq": 198,
+      "utc": "2026-10-12T20:46:55.222Z",
+      "direction": "tx",
+      "cause_rx": 193,
+      "dialog": "set_default_color|`o\nadd_label_with_icon|big|Inventory Fixture: drop|left|2\nadd_textbox|Test-authored policy. Item 2, inventory count 3. Drop creates a world object; Trash requires confirmation; Info is read-only.|left|\nembed_data|itemID|2\nembed_data|fixtureToken|7\nadd_text_input|count|How many?|1|3|\nadd_quick_exit|\nend_dialog|probe_drop|Cancel|Submit|\n"
+    },
+    {
+      "seq": 201,
+      "utc": "2026-10-12T20:46:55.232Z",
+      "connection_id": 1,
+      "direction": "rx",
+      "application_type": 2,
+      "text": "action|dialog_return\ndialog_name|probe_drop\nitemID|2|\nfixtureToken|7|\ncount|-1\n",
+      "inventory_before_hex": "011000000003120001002000010002000300"
+    },
+    {
+      "seq": 211,
+      "utc": "2026-10-12T20:46:55.233Z",
+      "cause_rx": 201,
+      "result": "DIALOG_FIXTURE REJECT invalid quantity"
+    },
+    {
+      "seq": 218,
+      "utc": "2026-10-12T20:46:55.243Z",
+      "direction": "tx",
+      "cause_rx": 213,
+      "dialog": "set_default_color|`o\nadd_label_with_icon|big|Inventory Fixture: drop|left|2\nadd_textbox|Test-authored policy. Item 2, inventory count 3. Drop creates a world object; Trash requires confirmation; Info is read-only.|left|\nembed_data|itemID|2\nembed_data|fixtureToken|8\nadd_text_input|count|How many?|1|3|\nadd_quick_exit|\nend_dialog|probe_drop|Cancel|Submit|\n"
+    },
+    {
+      "seq": 221,
+      "utc": "2026-10-12T20:46:55.253Z",
+      "connection_id": 1,
+      "direction": "rx",
+      "application_type": 2,
+      "text": "action|dialog_return\ndialog_name|probe_drop\nitemID|2|\nfixtureToken|8|\ncount|4\n",
+      "inventory_before_hex": "011000000003120001002000010002000300"
+    },
+    {
+      "seq": 231,
+      "utc": "2026-10-12T20:46:55.253Z",
+      "cause_rx": 221,
+      "result": "DIALOG_FIXTURE REJECT invalid quantity"
+    },
+    {
+      "seq": 238,
+      "utc": "2026-10-12T20:46:55.264Z",
+      "direction": "tx",
+      "cause_rx": 233,
+      "dialog": "set_default_color|`o\nadd_label_with_icon|big|Inventory Fixture: drop|left|2\nadd_textbox|Test-authored policy. Item 2, inventory count 3. Drop creates a world object; Trash requires confirmation; Info is read-only.|left|\nembed_data|itemID|2\nembed_data|fixtureToken|9\nadd_text_input|count|How many?|1|3|\nadd_quick_exit|\nend_dialog|probe_drop|Cancel|Submit|\n"
+    },
+    {
+      "seq": 241,
+      "utc": "2026-10-12T20:46:55.274Z",
+      "connection_id": 1,
+      "direction": "rx",
+      "application_type": 2,
+      "text": "action|dialog_return\ndialog_name|probe_drop\nitemID|2|\nfixtureToken|9|\ncount|201\n",
+      "inventory_before_hex": "011000000003120001002000010002000300"
+    },
+    {
+      "seq": 251,
+      "utc": "2026-10-12T20:46:55.275Z",
+      "cause_rx": 241,
+      "result": "DIALOG_FIXTURE REJECT invalid quantity"
+    },
+    {
+      "seq": 258,
+      "utc": "2026-10-12T20:46:55.284Z",
+      "direction": "tx",
+      "cause_rx": 253,
+      "dialog": "set_default_color|`o\nadd_label_with_icon|big|Inventory Fixture: drop|left|2\nadd_textbox|Test-authored policy. Item 2, inventory count 3. Drop creates a world object; Trash requires confirmation; Info is read-only.|left|\nembed_data|itemID|2\nembed_data|fixtureToken|10\nadd_text_input|count|How many?|1|3|\nadd_quick_exit|\nend_dialog|probe_drop|Cancel|Submit|\n"
+    },
+    {
+      "seq": 261,
+      "utc": "2026-10-12T20:46:55.295Z",
+      "connection_id": 1,
+      "direction": "rx",
+      "application_type": 2,
+      "text": "action|dialog_return\ndialog_name|probe_drop\nitemID|2|\nfixtureToken|10|\ncount|abc\n",
+      "inventory_before_hex": "011000000003120001002000010002000300"
+    },
+    {
+      "seq": 271,
+      "utc": "2026-10-12T20:46:55.296Z",
+      "cause_rx": 261,
+      "result": "DIALOG_FIXTURE REJECT invalid quantity"
+    },
+    {
+      "seq": 278,
+      "utc": "2026-10-12T20:46:55.306Z",
+      "direction": "tx",
+      "cause_rx": 273,
+      "dialog": "set_default_color|`o\nadd_label_with_icon|big|Inventory Fixture: drop|left|2\nadd_textbox|Test-authored policy. Item 2, inventory count 3. Drop creates a world object; Trash requires confirmation; Info is read-only.|left|\nembed_data|itemID|2\nembed_data|fixtureToken|11\nadd_text_input|count|How many?|1|3|\nadd_quick_exit|\nend_dialog|probe_drop|Cancel|Submit|\n"
+    },
+    {
+      "seq": 281,
+      "utc": "2026-10-12T20:46:55.316Z",
+      "connection_id": 1,
+      "direction": "rx",
+      "application_type": 2,
+      "text": "action|dialog_return\ndialog_name|probe_drop\nitemID|2|\nfixtureToken|11|\ncount|999\n",
+      "inventory_before_hex": "011000000003120001002000010002000300"
+    },
+    {
+      "seq": 291,
+      "utc": "2026-10-12T20:46:55.317Z",
+      "cause_rx": 281,
+      "result": "DIALOG_FIXTURE REJECT invalid quantity"
+    },
+    {
+      "seq": 293,
+      "utc": "2026-10-12T20:46:55.326Z",
+      "connection_id": 1,
+      "direction": "rx",
+      "application_type": 2,
+      "text": "action|dialog_return\ndialog_name|probe_drop\nitemID|2|\nfixtureToken|1|\ncount|1\n",
+      "inventory_before_hex": "011000000003120001002000010002000300"
+    },
+    {
+      "seq": 303,
+      "utc": "2026-10-12T20:46:55.327Z",
+      "cause_rx": 293,
+      "result": "DIALOG_FIXTURE REJECT stale or mismatched dialog"
+    },
+    {
+      "seq": 310,
+      "utc": "2026-10-12T20:46:55.337Z",
+      "direction": "tx",
+      "cause_rx": 305,
+      "dialog": "set_default_color|`o\nadd_label_with_icon|big|Inventory Fixture: drop|left|2\nadd_textbox|Test-authored policy. Item 2, inventory count 3. Drop creates a world object; Trash requires confirmation; Info is read-only.|left|\nembed_data|itemID|2\nembed_data|fixtureToken|12\nadd_text_input|count|How many?|1|3|\nadd_quick_exit|\nend_dialog|probe_drop|Cancel|Submit|\n"
+    },
+    {
+      "seq": 318,
+      "utc": "2026-10-12T20:46:55.349Z",
+      "connection_id": 1,
+      "cause_rx": 313,
+      "direction": "tx_queued",
+      "raw_hex": "0400000009000000ffffffff000000000800000000000000ffffffff0000000000000000000000000000000000000000000000000000000012000000011000000003120001002000010002000400",
+      "subtype": 9
+    },
+    {
+      "seq": 323,
+      "utc": "2026-10-12T20:46:55.358Z",
+      "connection_id": 1,
+      "direction": "rx",
+      "application_type": 2,
+      "text": "action|dialog_return\ndialog_name|probe_drop\nitemID|2|\nfixtureToken|12|\ncount|1\n",
+      "inventory_before_hex": "011000000003120001002000010002000400"
+    },
+    {
+      "seq": 333,
+      "utc": "2026-10-12T20:46:55.361Z",
+      "cause_rx": 323,
+      "result": "DIALOG_FIXTURE REJECT inventory changed while dialog open"
+    },
+    {
+      "seq": 340,
+      "utc": "2026-10-12T20:46:55.371Z",
+      "direction": "tx",
+      "cause_rx": 335,
+      "dialog": "set_default_color|`o\nadd_label_with_icon|big|Inventory Fixture: trash|left|2\nadd_textbox|Test-authored policy. Item 2, inventory count 4. Drop creates a world object; Trash requires confirmation; Info is read-only.|left|\nembed_data|itemID|2\nembed_data|fixtureToken|13\nadd_text_input|count|How many?|1|3|\nadd_quick_exit|\nend_dialog|probe_trash|Cancel|Submit|\n"
+    },
+    {
+      "seq": 343,
+      "utc": "2026-10-12T20:46:55.380Z",
+      "connection_id": 1,
+      "direction": "rx",
+      "application_type": 2,
+      "text": "action|dialog_return\ndialog_name|probe_trash\nitemID|2|\nfixtureToken|13|\ncount|1\n",
+      "inventory_before_hex": "011000000003120001002000010002000400"
+    },
+    {
+      "seq": 351,
+      "utc": "2026-10-12T20:46:55.382Z",
+      "direction": "tx",
+      "cause_rx": 343,
+      "dialog": "set_default_color|`o\nadd_label_with_icon|big|Inventory Fixture: trash|left|2\nadd_textbox|Test-authored policy. Item 2, inventory count 4. Confirm permanent removal of 1 items.|left|\nembed_data|itemID|2\nembed_data|fixtureToken|13\nadd_quick_exit|\nend_dialog|probe_trash_confirm|Cancel|Confirm|\n"
+    },
+    {
+      "seq": 359,
+      "utc": "2026-10-12T20:46:55.393Z",
+      "connection_id": 1,
+      "cause_rx": 354,
+      "direction": "tx_queued",
+      "raw_hex": "0400000009000000ffffffff000000000800000000000000ffffffff0000000000000000000000000000000000000000000000000000000012000000011000000003120001002000010002000500",
+      "subtype": 9
+    },
+    {
+      "seq": 364,
+      "utc": "2026-10-12T20:46:55.401Z",
+      "connection_id": 1,
+      "direction": "rx",
+      "application_type": 2,
+      "text": "action|dialog_return\ndialog_name|probe_trash_confirm\nitemID|2|\nfixtureToken|13|\n",
+      "inventory_before_hex": "011000000003120001002000010002000500"
+    },
+    {
+      "seq": 373,
+      "utc": "2026-10-12T20:46:55.402Z",
+      "cause_rx": 364,
+      "result": "DIALOG_FIXTURE REJECT inventory changed while dialog open"
+    },
+    {
+      "seq": 414,
+      "utc": "2026-10-12T20:46:56.000Z",
+      "connection_id": 2,
+      "cause_rx": 407,
+      "direction": "tx_queued",
+      "raw_hex": "0400000009000000ffffffff000000000800000000000000ffffffff000000000000000000000000000000000000000000000000000000000e0000000110000000021200010020000100",
+      "subtype": 9
+    },
+    {
+      "seq": 432,
+      "utc": "2026-10-12T20:46:56.011Z",
+      "connection_id": 1,
+      "cause_rx": 427,
+      "direction": "tx_queued",
+      "raw_hex": "0400000009000000ffffffff000000000800000000000000ffffffff0000000000000000000000000000000000000000000000000000000016000000011000000004120001002000010002000500f2000100",
+      "subtype": 9
+    },
+    {
+      "seq": 444,
+      "utc": "2026-10-12T20:46:56.024Z",
+      "connection_id": 1,
+      "cause_rx": 437,
+      "direction": "tx_queued",
+      "raw_hex": "0400000009000000ffffffff000000000800000000000000ffffffff0000000000000000000000000000000000000000000000000000000012000000011000000003120001002000010002000500",
+      "subtype": 9
+    },
+    {
+      "seq": 451,
+      "utc": "2026-10-12T20:46:56.034Z",
+      "connection_id": 2,
+      "cause_rx": 446,
+      "direction": "tx_queued",
+      "raw_hex": "0400000009000000ffffffff000000000800000000000000ffffffff0000000000000000000000000000000000000000000000000000000012000000011000000003120001002000010002000200",
+      "subtype": 9
+    },
+    {
+      "seq": 461,
+      "utc": "2026-10-12T20:46:56.045Z",
+      "direction": "tx",
+      "cause_rx": 456,
+      "dialog": "set_default_color|`o\nadd_label_with_icon|big|Inventory Fixture: drop|left|2\nadd_textbox|Test-authored policy. Item 2, inventory count 2. Drop creates a world object; Trash requires confirmation; Info is read-only.|left|\nembed_data|itemID|2\nembed_data|fixtureToken|1\nadd_text_input|count|How many?|1|3|\nadd_quick_exit|\nend_dialog|probe_drop|Cancel|Submit|\n"
+    },
+    {
+      "seq": 464,
+      "utc": "2026-10-12T20:46:56.055Z",
+      "connection_id": 2,
+      "direction": "rx",
+      "application_type": 2,
+      "text": "action|dialog_return\ndialog_name|probe_drop\nitemID|2|\nfixtureToken|1|\ncount|1\n",
+      "inventory_before_hex": "011000000003120001002000010002000200"
+    },
+    {
+      "seq": 474,
+      "utc": "2026-10-12T20:46:56.057Z",
+      "cause_rx": 464,
+      "result": "DIALOG_FIXTURE REJECT drop: locked tile"
+    },
+    {
+      "seq": 488,
+      "utc": "2026-10-12T20:46:56.068Z",
+      "direction": "tx",
+      "cause_rx": 483,
+      "dialog": "set_default_color|`o\nadd_label_with_icon|big|Inventory Fixture: drop|left|2\nadd_textbox|Test-authored policy. Item 2, inventory count 5. Drop creates a world object; Trash requires confirmation; Info is read-only.|left|\nembed_data|itemID|2\nembed_data|fixtureToken|14\nadd_text_input|count|How many?|1|3|\nadd_quick_exit|\nend_dialog|probe_drop|Cancel|Submit|\n"
+    },
+    {
+      "seq": 491,
+      "utc": "2026-10-12T20:46:56.077Z",
+      "connection_id": 1,
+      "direction": "rx",
+      "application_type": 2,
+      "text": "action|dialog_return\ndialog_name|probe_drop\nitemID|2|\nfixtureToken|14|\ncount|5\n",
+      "inventory_before_hex": "011000000003120001002000010002000500"
+    },
+    {
+      "seq": 499,
+      "utc": "2026-10-12T20:46:56.078Z",
+      "connection_id": 1,
+      "cause_rx": 491,
+      "direction": "tx_queued",
+      "raw_hex": "040000000e000000ffffffffffffffff000000000000a040020000000000c54400004244000000000000000000000000000000000000000000000000",
+      "subtype": 14
+    },
+    {
+      "seq": 500,
+      "utc": "2026-10-12T20:46:56.078Z",
+      "connection_id": 2,
+      "cause_rx": 491,
+      "direction": "tx_queued",
+      "raw_hex": "040000000e000000ffffffffffffffff000000000000a040020000000000c54400004244000000000000000000000000000000000000000000000000",
+      "subtype": 14
+    },
+    {
+      "seq": 501,
+      "utc": "2026-10-12T20:46:56.078Z",
+      "connection_id": 1,
+      "cause_rx": 491,
+      "direction": "tx_queued",
+      "raw_hex": "0400000009000000ffffffff000000000800000000000000ffffffff000000000000000000000000000000000000000000000000000000000e0000000110000000021200010020000100",
+      "subtype": 9
+    },
+    {
+      "seq": 504,
+      "utc": "2026-10-12T20:46:56.079Z",
+      "cause_rx": 491,
+      "result": "DIALOG_FIXTURE drop: item 2 x5."
+    }
+  ]
+}

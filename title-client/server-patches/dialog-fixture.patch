@@ -12,14 +12,24 @@ diff --git a/main.cpp b/main.cpp
 diff --git a/session.hpp b/session.hpp
 --- a/session.hpp
 +++ b/session.hpp
-@@ -155,8 +155,10 @@ static void join_test(ENetPeer* peer,Session& s,const Options& options) {
-     world_players[peer]=&s;
-     log("PLAYER_JOIN id="+std::to_string(s.id)+" players="+std::to_string(world_players.size()));
+@@ -13,6 +13,10 @@ struct Session {
+     std::string name="Guest", country="us";
+     uint32_t id=1, transfers=0;
+     bool activity=false, edit_warning=false;
++    // Isolated test-authored inventory dialog binding; not native server policy.
++    std::string fixture_action;
++    uint16_t fixture_item=0;
++    unsigned fixture_quantity=0,fixture_amount=0,fixture_token=0; uint64_t fixture_until=0;
+     gameplay::Inventory inventory;
+     float x=1600,y=768;
+     wire::Bytes movement;
+@@ -218,7 +222,9 @@ static bool lock_dialog(ENetPeer* peer,Session& s,const std::map<std::string,std::string>& fields) {
+     say(peer,"World permissions updated."); log("WORLD_PERMISSIONS saved owner="+std::to_string(lock->owner));
+     return true;
  }
 +#include "dialog_fixture.hpp"
  static void handle_text(ENetPeer* peer,Session& s,const Options& options,const wire::Items& items,
                          uint32_t type,const std::map<std::string,std::string>& f) {
 +    if(dialog_fixture(peer,s,items,f)) return;
+     if(lock_dialog(peer,s,f)) return;
      bool login=f.count("requestedName") || f.count("tankIDName");
-     if(login) {
-         if(s.phase!=Phase::hello) { log("UNEXPECTED duplicate login state="+phase_name(s.phase)); return; }
