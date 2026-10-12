@@ -1,0 +1,26 @@
+{
+  "utc": "2026-10-12T19:48:56.3123028Z",
+  "result": "PASS",
+  "inputs": [
+    {
+      "path": ".\\title-client\\target\\release\\growtopia-rs.exe",
+      "sha256": "8F3439156775A4E42F5EBD722ECF61C80B96BE4AA5622441F65B09EDB7048D69"
+    },
+    {
+      "path": ".\\title-client\\validation\\permissions-8bd4b557268c4169ab0666646317afa5\\login-listener-permissions.exe",
+      "sha256": "F27D9EEF2386B16CE3EFB23D67AE752A16788F4FFE4D79D936BFC3F40E7881C1"
+    },
+    {
+      "path": ".\\GrowtopiaServer\\server\\gameplay.hpp",
+      "sha256": "CE10ED276BDD360E0DC98F4A5E3ACD60BF021189C4EE6BA5800B9D292D3D3776"
+    },
+    {
+      "path": ".\\GrowtopiaServer\\server\\session.hpp",
+      "sha256": "AB5DE62D5B697DCC024936E5BFF93DAC2E0C73F4D3884DD1354CC3ADAC823CC0"
+    },
+    {
+      "path": ".\\Growtopia v2-994\\items.dat",
+      "sha256": "0482DEC215C2A579E1DAB182016D0D11C7FE24EC73F53243E871795A66230B2A"
+    }
+  ]
+}

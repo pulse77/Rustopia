@@ -29,6 +29,7 @@ struct Options {
     interaction_probe: bool,
     dialog_probe: bool,
     door_probe: bool,
+    permissions_probe: bool,
     seed_probe: bool,
     hazard_probe: bool,
     multiplayer_probe: bool,
@@ -135,6 +136,7 @@ impl Options {
         let mut interaction_probe = false;
         let mut dialog_probe = false;
         let mut door_probe = false;
+        let mut permissions_probe = false;
         let mut seed_probe = false;
         let mut hazard_probe = false;
         let mut multiplayer_probe = false;
@@ -215,6 +217,11 @@ impl Options {
                     world_select_probe = true;
                     interaction_probe =
                         !seed_probe && !hazard_probe && !dialog_probe && !door_probe;
+                }
+                "--permissions-probe" => {
+                    permissions_probe = true;
+                    network_probe = true;
+                    world_select_probe = true;
                 }
                 "--world-capture" => {
                     world_capture = Some(PathBuf::from(
@@ -380,6 +387,7 @@ impl Options {
             interaction_probe,
             dialog_probe,
             door_probe,
+            permissions_probe,
             seed_probe,
             hazard_probe,
             multiplayer_probe,
@@ -849,6 +857,16 @@ pub fn run() -> Result<(), String> {
                 return Err("door probe requires the isolated TEST door fixture".into());
             }
             return crate::network::door_probe::run(
+                opts.server.unwrap(),
+                opts.items.as_deref(),
+                crate::network::MediaConfig {
+                    assets: opts.root.clone(),
+                    cache: opts.media_cache.clone(),
+                },
+            );
+        }
+        if opts.permissions_probe {
+            return crate::network::permissions_probe::run(
                 opts.server.unwrap(),
                 opts.items.as_deref(),
                 crate::network::MediaConfig {

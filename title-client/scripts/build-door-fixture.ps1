@@ -4,6 +4,7 @@ if ($FixtureName -notmatch '^door-fixture(?:-[a-z0-9-]+)?$') {throw 'Invalid fix
 $clientRoot=Split-Path $PSScriptRoot -Parent
 $workspaceRoot=Split-Path $clientRoot -Parent
 $sourceRoot=Join-Path $workspaceRoot 'GrowtopiaServer\server'
+& (Join-Path $PSScriptRoot 'apply-world-permissions-server.ps1') -SourceDirectory $sourceRoot
 $fixtureRoot=Join-Path (Join-Path $clientRoot 'target') $FixtureName
 $exe=Join-Path $fixtureRoot 'login-listener-doors.exe'
 if (Get-CimInstance Win32_Process -Filter "Name='login-listener-doors.exe'" | Where-Object ExecutablePath -IEQ $exe) {throw 'Stop the door fixture before rebuilding'}

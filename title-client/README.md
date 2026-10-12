@@ -62,6 +62,15 @@ an ordinary block from the selected stack. Walk over a dropped item to request
 pickup. The world and quantities change on server replies. Inventory paging,
 quantities and item icons use the loaded catalog and original textures.
 
+World locks gate breaking, placement, planting and pickup using user IDs and
+the controlling lock's owner/access list. Parent locks take precedence over
+the world lock. Public doors permit passage without granting building access.
+Only a lock's owner can remove it or change its permissions. The private server
+also enforces these checks against other clients and forged packets.
+Use `/give 242 1`, place the World Lock, then wrench it to grant access by user ID
+or enable public building. This fixture uses temporary guest identities and
+in-memory worlds; see [permission coverage](../docs/world-permissions/README.md).
+
 Dirt surfaces now use the original grass-topped connected frames, with edges
 and corners selected from neighboring tiles. Covered dirt joins into the dirt
 mass; inventory and dropped dirt use the grass-topped representative frame.

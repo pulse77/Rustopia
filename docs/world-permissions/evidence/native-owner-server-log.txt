@@ -1,0 +1,8 @@
+2026-10-12 00:31:59.367 TX type=3 action|log msg=Door fixture mode: owner. Rejoin TEST.
+2026-10-12 00:32:00.843 DOOR_FIXTURE mode=owner userID=701 netID=1 owner=701
+2026-10-12 20:23:45.589 DOOR_FIXTURE mode=owner userID=702 netID=2 owner=702
+2026-10-12 20:24:08.426 GAMEPLAY 127.0.0.1:62932 BREAK item=2 tile=52,25 drop=1 dirt=0 reach-check=off
+2026-10-12 20:35:40.569 DOOR_FIXTURE mode=owner userID=703 netID=3 owner=703
+2026-10-12 20:35:54.072 GAMEPLAY 127.0.0.1:54539 REJECT place: item requires special gameplay dirt=0 reach-check=off
+2026-10-12 20:35:54.634 GAMEPLAY 127.0.0.1:54539 REJECT place: item requires special gameplay dirt=0 reach-check=off
+2026-10-12 20:35:54.820 GAMEPLAY 127.0.0.1:54539 REJECT place: item requires special gameplay dirt=0 reach-check=off

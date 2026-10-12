@@ -1,0 +1,3 @@
+Modern gameplay catalog: version=26 records=16434 (server wire validation retained)
+Modern gameplay catalog: version=26 records=16434 (server wire validation retained)
+world-permissions-network PASS two peers, world-lock placement, forged edits/pickup, owner access dialog, grant/revoke/public, owner-only removal and unlock broadcasts

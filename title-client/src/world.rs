@@ -229,6 +229,9 @@ impl World {
             .get(lock_index)
             .ok_or("parent lock outside world")?;
         let extra = lock.extra.as_ref().ok_or("referenced lock has no extra")?;
+        if !matches!(extra, TileExtra::Lock(_)) {
+            return Err("referenced tile is not a lock".into());
+        }
         Ok(extra.permits_user(user_id, lock.flags))
     }
     pub fn parse(bytes: &[u8], items: &ItemDatabase) -> Result<Self, String> {

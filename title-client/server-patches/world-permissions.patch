@@ -1,0 +1,320 @@
+--- a/gameplay.hpp
++++ b/gameplay.hpp
+@@ -4,6 +4,8 @@
+ #include <sstream>
+ #include <chrono>
+ #include <algorithm>
++#include <optional>
++#include <cmath>
+ #include "protocol.hpp"
+ 
+ // Android 2.37 readers provide the initial wire evidence; gameplay policy is
+@@ -59,6 +61,81 @@
+     std::vector<uint32_t> item_reset_seconds;
+     std::vector<uint32_t> item_grow_seconds;
+     std::vector<uint8_t> item_collision;
++    struct FixtureTile { uint16_t flags=0,parent=0; wire::Bytes extra; };
++    // Authoritative serialized extras/parents; also used by the controlled door fixture.
++    std::map<size_t,FixtureTile> fixture_tiles;
++    struct Lock { int32_t owner; std::vector<int32_t> access; bool public_access=false; };
++    static bool is_world_lock(uint16_t id) {
++        switch(id) {
++            case 242: case 1796: case 7188: case 2408: case 2950: case 4428:
++            case 4802: case 5260: case 5814: case 5980: case 8470: return true;
++            default: return false;
++        }
++    }
++    std::optional<Lock> lock_at(size_t index) const {
++        const auto tile=fixture_tiles.find(index);
++        if(index>=foreground.size() || tile==fixture_tiles.end()) return {};
++        const auto& bytes=tile->second.extra;
++        if(!(tile->second.flags&1) || bytes.size()<10 || bytes[0]!=3) return {};
++        const auto count=wire::at32(bytes.data()+6);
++        if(count>(bytes.size()-10)/4) return {}; // Fail closed on malformed access lists.
++        Lock lock{int32_t(wire::at32(bytes.data()+2)),{},(tile->second.flags&0x80)!=0};
++        for(uint32_t n=0;n<count;++n) lock.access.push_back(int32_t(wire::at32(bytes.data()+10+size_t(n)*4)));
++        return lock;
++    }
++    std::optional<size_t> world_lock() const {
++        for(size_t i=foreground.size();i>0;--i) if(is_world_lock(foreground[i-1])) return i-1;
++        return {};
++    }
++    std::optional<size_t> controlling_lock(size_t index) const {
++        if(index>=foreground.size()) return index;
++        const auto tile=fixture_tiles.find(index);
++        if(tile!=fixture_tiles.end()) {
++            if(!tile->second.extra.empty() && tile->second.extra[0]==3) return index;
++            if(tile->second.parent) return tile->second.parent;
++        }
++        return world_lock();
++    }
++    bool can_edit(size_t index,int32_t user) const {
++        if(index>=foreground.size()) return false;
++        const auto controller=controlling_lock(index);
++        if(!controller) return true;
++        const auto lock=lock_at(*controller);
++        return lock && (lock->public_access || lock->owner==user
++            || std::find(lock->access.begin(),lock->access.end(),user)!=lock->access.end());
++    }
++    void set_lock(size_t index,uint16_t id,int32_t owner,const std::vector<int32_t>& access={},bool public_access=false) {
++        if(index>=foreground.size()) throw std::runtime_error("lock outside world");
++        wire::Writer extra(32); extra.u8(3); extra.u8(0); extra.u32(uint32_t(owner));
++        extra.u32(uint32_t(access.size()));
++        for(const auto user:access) extra.u32(uint32_t(user));
++        foreground[index]=id;
++        fixture_tiles[index]={uint16_t(1|(public_access?0x80:0)),0,extra.data};
++        damage.erase(index);
++    }
++    void write_tile(wire::Writer& data,size_t index,uint64_t now) const {
++        const auto custom=fixture_tiles.find(index);
++        const auto tree=trees.find(index);
++        const bool door=index==2450 && foreground.at(index)==6;
++        const uint16_t parent=custom==fixture_tiles.end()?0:custom->second.parent;
++        const uint16_t flags=custom!=fixture_tiles.end()?uint16_t(custom->second.flags|(parent?2:0)):
++            uint16_t(tree!=trees.end()?0x11:(door?1:0));
++        data.u16(foreground.at(index)); data.u16(background.at(index)); data.u16(0); data.u16(flags);
++        if(flags&2) data.u16(parent);
++        if(custom!=fixture_tiles.end()) data.data.insert(data.data.end(),custom->second.extra.begin(),custom->second.extra.end());
++        else if(door) {data.u8(1);data.str16("EXIT");data.u8(0);}
++        else if(tree!=trees.end()) {data.u8(4);data.u32(tree_age(tree->second,now));data.u8(tree->second.fruit);}
++    }
++    wire::Bytes lock_update(size_t index,uint64_t now=clock_ms()) const {
++        wire::Writer data(64); write_tile(data,index,now);
++        auto packet=wire::update(5,data.data);
++        wire::put32(packet,48,uint32_t(index%100)); wire::put32(packet,52,uint32_t(index/100));
++        return packet;
++    }
++    static Result denied(const std::string& action) {
++        Result r; r.event="REJECT "+action+": locked tile";
++        r.messages.push_back("This tile is locked: you do not have access."); return r;
++    }
+     struct Tree { uint64_t planted; uint32_t duration; uint8_t fruit=3; bool mature_sent=false; };
+     std::map<size_t,Tree> trees;
+     static uint32_t tree_age(const Tree& tree,uint64_t now) {
+@@ -106,13 +183,7 @@
+     wire::Bytes serialize(uint64_t now=clock_ms()) const {
+         wire::Writer w(65536+6000*16); w.u16(3); w.u32(0); w.str16("TEST");
+         w.u32(100); w.u32(60); w.u32(6000);
+-        for(int y=0;y<60;++y) for(int x=0;x<100;++x) {
+-            bool door=x==50 && y==24;
+-            auto tree=trees.find(size_t(y*100+x));
+-            w.u16(foreground[y*100+x]); w.u16(background[y*100+x]); w.u16(0); w.u16(tree!=trees.end()?0x11:(door?1:0));
+-            if(door) { w.u8(1); w.str16("EXIT"); w.u8(0); }
+-            else if(tree!=trees.end()) { w.u8(4); w.u32(tree_age(tree->second,now)); w.u8(tree->second.fruit); }
+-        }
++        for(size_t index=0;index<foreground.size();++index) write_tile(w,index,now);
+         w.u32(uint32_t(drops.size())); w.u32(last_uid);
+         for(const auto& entry:drops) {
+             const auto& d=entry.second; w.u16(d.item); w.f32(d.x); w.f32(d.y); w.u8(d.amount); w.u8(0); w.u32(d.uid);
+@@ -120,10 +191,25 @@
+         for(int i=0;i<4;++i) w.u16(0);
+         w.u32(0); return w.data;
+     }
+-    Result edit(int x,int y,uint32_t item,Inventory& inventory,uint32_t actor,uint64_t now=clock_ms()) {
++    Result edit(int x,int y,uint32_t item,Inventory& inventory,uint32_t actor,uint64_t now=clock_ms(),std::optional<int32_t> user_id={}) {
+         Result r;
+         if(x<0 || x>=100 || y<0 || y>=60) { r.event="REJECT edit coordinates"; return r; }
++        const auto index=size_t(y*100+x);
++        const auto user=user_id.value_or(int32_t(actor));
++        if(!can_edit(index,user)) return denied("edit");
+         auto& fg=foreground[y*100+x];
++        if(item==18 && lock_at(index)) {
++            // Access/public users can build, but only the owner may remove a lock.
++            if(lock_at(index)->owner!=user) return denied("remove lock");
++            if(drops.size()>=6000 || last_uid>=uint32_t(INT32_MAX)) { r.event="REJECT drop limit"; return r; }
++            const auto broken=fg; fg=0; fixture_tiles.erase(index); damage.erase(index);
++            for(auto& entry:fixture_tiles) if(entry.second.parent==index) {
++                entry.second.parent=0; entry.second.flags&=uint16_t(~2u);
++                r.packets.push_back(lock_update(entry.first));
++            }
++            r.packets.push_back(tile_change(3,x,y,18)); spawn_drop(r,x,y,broken,1);
++            r.event="BREAK lock="+std::to_string(broken); return r;
++        }
+         // No reach checks. A punch removes foreground first, then background.
+         if(item==18) {
+             auto planted=trees.find(size_t(y*100+x));
+@@ -158,6 +244,11 @@
+             }
+             damage.erase(size_t(y*100+x));
+             const uint16_t broken=layer; layer=0;
++            if(&layer==&fg) {
++                // Keep area-lock parent metadata; discard the removed foreground's extra.
++                auto tile=fixture_tiles.find(index);
++                if(tile!=fixture_tiles.end()) { tile->second.extra.clear(); tile->second.flags&=uint16_t(~(1|4|0x40|0x80|0x200)); }
++            }
+             r.packets.push_back(tile_change(3,x,y,18));
+             Drop d{++last_uid,float(x*32+8),float(y*32+8),broken,1}; drops.emplace(d.uid,d);
+             auto b=wire::update(14,{},-1,int32_t(broken)); wire::put32(b,12,UINT32_MAX);
+@@ -169,6 +260,13 @@
+                 r.event="REJECT place: invalid or protected item"; return r;
+             }
+             const auto action=item_actions[item];
++            if(action==3 && item==242) {
++                if(fg || world_lock()) { r.event="REJECT lock: occupied tile or world already locked"; return r; }
++                if(!inventory.remove(uint16_t(item),1)) { r.event="REJECT lock: missing inventory"; return r; }
++                set_lock(index,uint16_t(item),user);
++                r.packets.push_back(lock_update(index)); r.inventory_changed=true;
++                r.event="PLACE world lock owner="+std::to_string(user); return r;
++            }
+             if(action==19) {
+                 if(fg || y>=59 || item>=item_grow_seconds.size() || item>=item_collision.size()) {
+                     r.event="REJECT seed: occupied tile or missing metadata"; return r;
+@@ -205,9 +303,13 @@
+         }
+         return r;
+     }
+-    Result collect(uint32_t uid,Inventory& inventory,uint32_t actor) {
++    Result collect(uint32_t uid,Inventory& inventory,uint32_t actor,std::optional<int32_t> user_id={}) {
+         Result r; auto i=drops.find(uid);
+         if(i==drops.end()) { r.event="REJECT pickup unknown/already collected UID="+std::to_string(uid); return r; }
++        const auto& drop=i->second;
++        if(!std::isfinite(drop.x) || !std::isfinite(drop.y) || drop.x<0 || drop.y<0
++            || drop.x+8>=3200 || drop.y+8>=1920) return denied("pickup coordinates");
++        if(!can_edit(size_t(int((drop.y+8)/32)*100+int((drop.x+8)/32)),user_id.value_or(int32_t(actor)))) return denied("pickup");
+         if(!inventory.add(i->second.item,i->second.amount)) { r.event="REJECT pickup stack full or inventory full"; return r; }
+         // No reach validation. Client subtype 14 adds the removed object's count
+         // to the matching local avatar's inventory; don't send an extra delta.
+@@ -216,7 +318,7 @@
+         r.event="PICKUP UID="+std::to_string(uid); return r;
+     }
+     Result command(const std::string& text,Inventory& inventory,uint32_t item_count,float x,float y,
+-                   const std::vector<std::string>& item_names={}) {
++                   const std::vector<std::string>& item_names={},std::optional<int32_t> user_id={}) {
+         Result r; std::istringstream input(text); std::string name,id_text,amount_text,extra;
+         input>>name;
+         if(name=="/help" || name=="/commands") {
+@@ -267,6 +369,10 @@
+         if(name=="/give") {
+             if(!inventory.add(uint16_t(id),amount)) { r.event="Cannot give: stack would exceed 200 or inventory is full."; return r; }
+         } else {
++            if(name=="/drop" && user_id) {
++                if(!std::isfinite(x) || !std::isfinite(y) || x<0 || y<0 || x+8>=3200 || y+8>=1920
++                    || !can_edit(size_t(int((y+8)/32)*100+int((x+8)/32)),*user_id)) return denied("drop");
++            }
+             if(name=="/drop" && (drops.size()>=6000 || last_uid>=uint32_t(INT32_MAX))) { r.event="Cannot drop: world object limit reached."; return r; }
+             if(!inventory.remove(uint16_t(id),amount)) { r.event="You do not have that amount."; return r; }
+             if(name=="/drop") {
+--- a/session.hpp
++++ b/session.hpp
+@@ -23,6 +23,9 @@
+     float x=1600,y=768;
+     wire::Bytes movement;
+     uint64_t respawn_at=0;
++    // Guest identity is server assigned. Never derive permissions from packet actor fields.
++    uint32_t user_id() const { return id; }
++    int lock_edit_index=-1;
+ };
+ static gameplay::World test_game;
+ static std::map<ENetPeer*,Session*> world_players;
+@@ -86,7 +89,7 @@
+     log("PLAYER_LEAVE id="+std::to_string(id)+" remaining="+std::to_string(world_players.size()));
+ }
+ static std::string spawn_record(const Session& s,const std::string& type) {
+-    return "spawn|avatar\nnetID|"+std::to_string(s.id)+"\nuserID|"+std::to_string(s.id)
++    return "spawn|avatar\nnetID|"+std::to_string(s.id)+"\nuserID|"+std::to_string(s.user_id())
+         +"\nname|"+s.name+"\ncountry|"+s.country
+         +"\nposXY|"+std::to_string(s.x)+"|"+std::to_string(s.y)+"\ntype|"+type
+         +"\ninvis|0\nmstate|0\nsmstate|0\ncolrect|0|0|20|30\n";
+@@ -100,6 +103,7 @@
+     return b;
+ }
+ static void world_menu(ENetPeer* peer,Session& s) {
++    s.lock_edit_index=-1;
+     leave_players(peer);
+     call(peer,{wire::Variant::str("OnRequestWorldSelectMenu"),
+         wire::Variant::str("default|TEST\nadd_floater|TEST|0|0.5|3529161471\n")});
+@@ -137,8 +141,61 @@
+     world_players[peer]=&s;
+     log("PLAYER_JOIN id="+std::to_string(s.id)+" players="+std::to_string(world_players.size()));
+ }
++static bool lock_reach(const Session& s,int x,int y) {
++    return x*32.+32.>s.x-64. && x*32.<s.x+20.+64.
++        && y*32.+32.>s.y-64. && y*32.<s.y+30.+64.;
++}
++static bool lock_wrench(ENetPeer* peer,Session& s,int x,int y) {
++    s.lock_edit_index=-1;
++    if(x<0 || x>=100 || y<0 || y>=60 || !lock_reach(s,x,y)) return false;
++    const auto index=size_t(y*100+x); const auto lock=test_game.lock_at(index);
++    if(!lock) return false;
++    if(lock->owner!=int32_t(s.user_id())) {say(peer,"Only the owner can change this lock."); return true;}
++    s.lock_edit_index=int(index);
++    std::string access;
++    for(const auto user:lock->access) { if(!access.empty()) access+=","; access+=std::to_string(user); }
++    // Private server management UI; wording is not claimed as official server behavior.
++    call(peer,{wire::Variant::str("OnDialogRequest"),wire::Variant::str(
++        "set_default_color|`o\nadd_label_with_icon|big|World Permissions|left|"+std::to_string(test_game.foreground[index])
++        +"\nadd_textbox|Owner user ID: "+std::to_string(lock->owner)+"|left|\nembed_data|tilex|"+std::to_string(x)
++        +"\nembed_data|tiley|"+std::to_string(y)+"\nadd_text_input|access|Access user IDs (comma separated)|"+access+"|512|\n"
++        +"add_checkbox|public|Public building access|"+(lock->public_access?"1":"0")
++        +"\nadd_quick_exit|\nend_dialog|world_lock_edit|Cancel|Save|\n")});
++    return true;
++}
++static bool lock_dialog(ENetPeer* peer,Session& s,const std::map<std::string,std::string>& fields) {
++    if(field(fields,"action")!="dialog_return" || field(fields,"dialog_name")!="world_lock_edit") return false;
++    const auto index=s.lock_edit_index; s.lock_edit_index=-1;
++    const auto lock=index>=0?test_game.lock_at(size_t(index)):std::optional<gameplay::World::Lock>{};
++    auto matches=[](const std::string& value,int n) {const auto text=std::to_string(n); return value==text || value==text+"|";};
++    const auto public_value=field(fields,"public"),input=field(fields,"access");
++    if(s.phase!=Phase::world || s.respawn_at || !lock || lock->owner!=int32_t(s.user_id())
++        || !matches(field(fields,"tilex"),index%100) || !matches(field(fields,"tiley"),index/100)
++        || !lock_reach(s,index%100,index/100) || (public_value!="0" && public_value!="1") || input.size()>512
++        || (!input.empty() && input.back()==',')) {
++        say(peer,"Lock change rejected."); return true;
++    }
++    std::vector<int32_t> access;
++    std::istringstream stream(input); std::string part;
++    while(std::getline(stream,part,',')) {
++        if(part.empty() || part.size()>10 || access.size()>=128
++            || !std::all_of(part.begin(),part.end(),[](unsigned char c){return c>='0' && c<='9';})) {
++            say(peer,"Enter valid positive user IDs separated by commas.");return true;
++        }
++        uint64_t number=0; for(const auto c:part) number=number*10+unsigned(c-'0');
++        if(number==0 || number>INT32_MAX) {say(peer,"Invalid access user ID.");return true;}
++        const auto user=int32_t(number);
++        if(std::find(access.begin(),access.end(),user)==access.end()) access.push_back(user);
++    }
++    test_game.set_lock(size_t(index),test_game.foreground[index],lock->owner,access,public_value=="1");
++    const auto update=test_game.lock_update(size_t(index));
++    for(const auto& player:world_players) if(player.first->state==ENET_PEER_STATE_CONNECTED) send_bytes(player.first,update);
++    say(peer,"World permissions updated."); log("WORLD_PERMISSIONS saved owner="+std::to_string(lock->owner));
++    return true;
++}
+ static void handle_text(ENetPeer* peer,Session& s,const Options& options,const wire::Items& items,
+                         uint32_t type,const std::map<std::string,std::string>& f) {
++    if(lock_dialog(peer,s,f)) return;
+     bool login=f.count("requestedName") || f.count("tankIDName");
+     if(login) {
+         if(s.phase!=Phase::hello) { log("UNEXPECTED duplicate login state="+phase_name(s.phase)); return; }
+@@ -193,7 +250,7 @@
+             // Guest names are not credentials. Admin access is restricted to the
+             // loopback peer; the listener itself is also bound to loopback.
+             if(peer->address.host!=inet_addr("127.0.0.1")) { say(peer,"Admin commands are local-only."); return; }
+-            auto result=test_game.command(text,s.inventory,items.count,s.x+8,s.y+8,items.names);
++            auto result=test_game.command(text,s.inventory,items.count,s.x+8,s.y+8,items.names,int32_t(s.user_id()));
+             for(const auto& packet:result.packets) for(const auto& player:world_players)
+                 if(player.first->state==ENET_PEER_STATE_CONNECTED) send_bytes(player.first,packet);
+             if(result.inventory_changed) send_bytes(peer,wire::update(9,s.inventory.serialize()));
+@@ -270,9 +327,21 @@
+     }
+     if((subtype==3 || subtype==11) && s.phase==Phase::world && n==60) {
+         if(s.respawn_at) return;
++        if(subtype==3 && wire::at32(p+24)==32
++            && lock_wrench(peer,s,int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)))) return;
+         gameplay::Result result;
+-        if(subtype==3) result=test_game.edit(int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)),wire::at32(p+24),s.inventory,s.id);
+-        else result=test_game.collect(wire::at32(p+24),s.inventory,s.id);
++        if(subtype==3) result=test_game.edit(int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)),wire::at32(p+24),s.inventory,s.id,gameplay::World::clock_ms(),int32_t(s.user_id()));
++        else result=test_game.collect(wire::at32(p+24),s.inventory,s.id,int32_t(s.user_id()));
++        if(subtype==3 && result.event.rfind("REJECT ",0)==0) {
++            const auto x=int32_t(wire::at32(p+48)),y=int32_t(wire::at32(p+52));
++            if(x>=0 && x<100 && y>=0 && y<60) {
++                // Reconcile a native client's prediction without changing protected state.
++                send_bytes(peer,test_game.lock_update(size_t(y*100+x)));
++                send_bytes(peer,wire::update(9,s.inventory.serialize()));
++                log("EDIT_RECONCILE unchanged tile="+std::to_string(x)+","+std::to_string(y));
++            }
++        }
++        for(const auto& message:result.messages) say(peer,message);
+         log("GAMEPLAY "+endpoint(peer)+" "+result.event+" dirt="+std::to_string(s.inventory.dirt)+" reach-check=off");
+         for(const auto& packet:result.packets) for(const auto& player:world_players)
+             if(player.first->state==ENET_PEER_STATE_CONNECTED) send_bytes(player.first,packet);

@@ -745,6 +745,18 @@ impl Session {
         let world = self.world.as_ref().ok_or("no loaded world")?;
         let i = crate::interaction::index(world, tile)?;
         let id = self.inventory.selected;
+        // All modifying tools share the lock check, including seeds and special requests.
+        // Wrench inspection is server mediated; opening a dialog does not edit the map.
+        if id != 32 && !world.can_edit(i, player.user_id)? {
+            return Err("This tile is locked: you do not have access.".into());
+        }
+        if id == 18 {
+            if let Some(crate::world::TileExtra::Lock(lock)) = &world.tiles[i].extra {
+                if Some(lock.owner) != player.user_id {
+                    return Err("Only the owner can remove this lock.".into());
+                }
+            }
+        }
         if self.inventory.quantity(id) == 0 {
             return Err("Select an item from your inventory.".into());
         }
@@ -855,12 +867,15 @@ impl Session {
             return Ok(false);
         }
         let db = self.items.as_ref().ok_or("pickup needs metadata")?;
-        // Port only the ordinary noncolliding object-center path. Display boxes/permissions pending.
+        // Ordinary noncolliding object-center path; display-box behavior remains pending.
         let tile = [
             ((object.x + 8.) / 32.) as i32,
             ((object.y + 8.) / 32.) as i32,
         ];
         let tile_index = crate::interaction::index(world, tile)?;
+        if !world.can_edit(tile_index, player.user_id)? {
+            return Ok(false);
+        }
         if db.records[world.tiles[tile_index].foreground as usize].collision_type != 0 {
             return Ok(false);
         }

@@ -1,0 +1,72 @@
+{
+  "matches": [
+    {
+      "address": "14032cfd0",
+      "value": "Gamepad %s disconnecting itself from old arcade component so we can connect to the new one",
+      "encoding": "ascii"
+    },
+    {
+      "address": "14032d6e8",
+      "value": "Moga disconnected.",
+      "encoding": "ascii"
+    },
+    {
+      "address": "140334290",
+      "value": "DSP connection error.  The unit being connected to or disconnected should only have 1 input or output. ",
+      "encoding": "ascii"
+    },
+    {
+      "address": "1403367a0",
+      "value": "DSP error.  Cannot perform this operation while the network is in the middle of running.  This will most likely happen if a connection or disconnection is attempted in a DSP callback. ",
+      "encoding": "ascii"
+    },
+    {
+      "address": "14034e7b0",
+      "value": "Disconnected?! Will attempt to reconnect...",
+      "encoding": "ascii"
+    },
+    {
+      "address": "14035e12c",
+      "value": "locked",
+      "encoding": "ascii"
+    },
+    {
+      "address": "140360780",
+      "value": "`w<Locked>``",
+      "encoding": "ascii"
+    },
+    {
+      "address": "140363800",
+      "value": " Can't be dodged or blocked.",
+      "encoding": "ascii"
+    },
+    {
+      "address": "140363838",
+      "value": " Can't be blocked.",
+      "encoding": "ascii"
+    },
+    {
+      "address": "140366090",
+      "value": "WORLDLOCKED",
+      "encoding": "ascii"
+    },
+    {
+      "address": "140369030",
+      "value": "NET_GAME_PACKET_DISCONNECT",
+      "encoding": "ascii"
+    },
+    {
+      "address": "14036db20",
+      "value": "DSP error.  Cannot perform this operation while the network is in the middle of running.  This will most likely happen if a connection or disconnection is attempted in a DSP callback. ",
+      "encoding": "ascii"
+    },
+    {
+      "address": "14036dbe0",
+      "value": "DSP connection error.  The unit being connected to or disconnected should only have 1 input or output. ",
+      "encoding": "ascii"
+    }
+  ],
+  "total": 13,
+  "offset": 0,
+  "limit": 100
+}

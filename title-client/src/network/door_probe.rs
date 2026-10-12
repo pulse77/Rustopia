@@ -101,6 +101,85 @@ fn capture(connection: &Connection, config: &MediaConfig) -> Result<(), String> 
     }
     Ok(())
 }
+fn permissions(connection: &mut Connection, mode: &str) -> Result<(), String> {
+    let quantity = connection.session.inventory.quantity(2);
+    connection.session.send_chat("/give 2 2")?;
+    wait(connection, "permission probe inventory", |s| {
+        s.inventory.quantity(2) == quantity + 2
+    })?;
+    connection.session.inventory.select(2);
+    let allowed = matches!(mode, "owner" | "access" | "unowned");
+    if allowed {
+        if !connection.session.edit_tile([49, 24])? {
+            return Err("authorized placement not queued".into());
+        }
+        wait(connection, "authorized placement", |s| {
+            s.world.as_ref().unwrap().tiles[2449].foreground == 2
+                && s.inventory.quantity(2) == quantity + 1
+        })?;
+        settle(connection)?;
+        connection.session.inventory.select(18);
+        if !connection.session.edit_tile([49, 24])? {
+            return Err("authorized punch not queued".into());
+        }
+        wait(connection, "authorized tile damage", |s| {
+            s.world.as_ref().unwrap().tiles[2449].damage.amount > 0
+        })?;
+    } else {
+        // Public door tiles grant passage, not permission to build under a private lock.
+        for id in [2, 18] {
+            connection.session.inventory.select(id);
+            let result = connection.session.edit_tile([49, 24]);
+            if !result.is_err_and(|error| error.contains("do not have access"))
+                || connection.session.take_outgoing().is_some()
+                || connection
+                    .session
+                    .avatars
+                    .local()
+                    .unwrap()
+                    .pose
+                    .interaction
+                    .is_some()
+            {
+                return Err(format!("unauthorized {mode} item {id} queued an action"));
+            }
+        }
+        settle(connection)?;
+        let s = &connection.session;
+        if s.inventory.quantity(2) != quantity + 2
+            || s.world.as_ref().unwrap().tiles[2449].foreground != 0
+        {
+            return Err("denied action changed map or inventory".into());
+        }
+        // Deliberately bypass the client permission guard. The server must bind authority
+        // to the connection, even when the packet impersonates lock owner999.
+        for id in [2, 18, 3, 1404] {
+            connection.session.server_message = None;
+            let mut packet = crate::interaction::request(3, id, [1600., 768.], [49, 24]);
+            packet[8..12].copy_from_slice(&999i32.to_le_bytes());
+            connection
+                .host
+                .peer_mut(connection.peer)
+                .send(0, &rusty_enet::Packet::reliable(packet))
+                .map_err(|error| format!("forged permission probe send: {error}"))?;
+            wait(connection, "server rejection of forged edit", |s| {
+                s.server_message
+                    .as_ref()
+                    .is_some_and(|message| message.contains("do not have access"))
+            })?;
+            let world = connection.session.world.as_ref().unwrap();
+            if world.tiles[2449].foreground != 0
+                || world.tiles[2449].damage.amount != 0
+                || connection.session.inventory.quantity(2) != quantity + 2
+            {
+                return Err("forged edit changed protected state".into());
+            }
+        }
+        println!("world-permissions {mode} PASS server rejects forged owner packets");
+    }
+    println!("world-permissions {mode} PASS build/break allowed={allowed}");
+    Ok(())
+}
 fn wrench(connection: &mut Connection, config: &MediaConfig) -> Result<(), String> {
     mode(connection, "owner")?;
     near_vent(connection)?;
@@ -195,6 +274,7 @@ pub fn run(endpoint: SocketAddr, items: Option<&Path>, config: MediaConfig) -> R
                 "door probe requires the isolated door fixture, not a normal server".into(),
             );
         }
+        permissions(&mut connection, mode)?;
         for _ in 0..300 {
             connection.move_players(
                 Input {

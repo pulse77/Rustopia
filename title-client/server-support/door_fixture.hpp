@@ -8,16 +8,13 @@ static void door_fixture_prepare(Session& s) {
         test_game.foreground[size_t(23*100+x)]=0;
         test_game.foreground[size_t(24*100+x)]=0;
     }
-    const uint32_t user=s.id+700;
+    const uint32_t user=s.user_id();
     const bool owned=door_mode!="unowned";
     const auto owner=door_mode=="owner"?user:999u;
     const auto lock_index=uint16_t(23*100+49);
     if(owned) {
         test_game.foreground[lock_index]=242;
-        wire::Writer extra(32); extra.u8(3); extra.u8(0); extra.u32(owner);
-        extra.u32(door_mode=="access"?1:0);
-        if(door_mode=="access") extra.u32(user);
-        test_game.fixture_tiles[lock_index]={1,0,extra.data};
+        test_game.set_lock(lock_index,242,int32_t(owner),door_mode=="access"?std::vector<int32_t>{int32_t(user)}:std::vector<int32_t>{});
     }
     for(auto pair:std::vector<std::pair<int,uint16_t>>{{54,2810},{56,2810},{58,224},{62,60},{70,1162}}) {
         auto index=size_t(24*100+pair.first);
@@ -40,14 +37,9 @@ static bool door_fixture_editable(const Session& s,size_t index) {
     if(test_game.foreground[index]==3798) {
         const auto& extra=test_game.fixture_tiles.at(index).extra;
         wire::Reader reader(extra); reader.u8(); reader.str16();
-        return reader.u32()==s.id+700;
+        return reader.u32()==s.user_id();
     }
-    if(door_mode=="unowned") return true;
-    const auto& extra=test_game.fixture_tiles.at(2349).extra;
-    if(wire::at32(extra.data()+2)==s.id+700) return true;
-    const auto count=wire::at32(extra.data()+6);
-    for(uint32_t i=0;i<count;++i) if(wire::at32(extra.data()+10+i*4)==s.id+700) return true;
-    return false;
+    return test_game.can_edit(index,int32_t(s.user_id()));
 }
 static bool door_fixture_reach(const Session& s,int x,int y) {
     return x*32.+32.>s.x-64. && x*32.<s.x+20.+64.

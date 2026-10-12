@@ -77,6 +77,198 @@ fn session() -> Session {
     session
 }
 
+fn protected_session(owner: i32, access: Vec<i32>) -> Session {
+    let mut s = session();
+    s.avatars.actors.get_mut(&1).unwrap().user_id = Some(77);
+    let db = Arc::make_mut(s.items.as_mut().unwrap());
+    let template = db.records[2].clone();
+    db.records.resize(1405, template);
+    for (id, action) in [(3, 19), (242, 3), (1404, 8)] {
+        db.records[id].id = id as u32;
+        db.records[id].action = action;
+    }
+    let world = s.world.as_mut().unwrap();
+    world.tiles[10].foreground = 242;
+    world.tiles[10].extra = Some(crate::world::TileExtra::Lock(crate::world::LockData {
+        flags: 0,
+        owner,
+        access,
+        guild: None,
+    }));
+    world.refresh_world_lock();
+    receive(
+        &mut s,
+        &inventory_packet(&[
+            (18, 1, 0),
+            (32, 1, 0),
+            (2, 5, 0),
+            (3, 5, 0),
+            (4, 5, 0),
+            (242, 1, 0),
+            (1404, 1, 0),
+        ]),
+    );
+    s
+}
+
+#[test]
+fn world_permissions_gate_every_modifying_request_without_predicting_changes() {
+    for user in [Some(77), Some(1), None] {
+        for id in [18, 2, 4, 3, 242, 1404] {
+            let mut s = protected_session(1, vec![1]); // netID is not userID.
+            s.avatars.actors.get_mut(&1).unwrap().user_id = user;
+            s.inventory.select(id);
+            let world = s.world.as_mut().unwrap();
+            // Public target tiles/door flags never grant permission to modify the world.
+            world.tiles[26].flags = 0x80;
+            if id == 18 {
+                world.tiles[26].foreground = 2;
+            }
+            let quantity = s.inventory.quantity(id);
+            let revision = s.scene_revision;
+            if user == Some(1) {
+                assert!(s.edit_tile([2, 3]).unwrap(), "owner item {id}");
+                assert!(s.take_outgoing().is_some());
+            } else {
+                assert!(
+                    s.edit_tile([2, 3])
+                        .unwrap_err()
+                        .contains("do not have access")
+                );
+                assert!(s.take_outgoing().is_none());
+                assert!(s.avatars.local().unwrap().pose.interaction.is_none());
+                assert!(s.avatars.effects.seed_flights().next().is_none());
+            }
+            assert_eq!(s.inventory.quantity(id), quantity);
+            assert_eq!(s.scene_revision, revision);
+            assert_eq!(
+                s.world.as_ref().unwrap().tiles[26].foreground,
+                if id == 18 { 2 } else { 0 }
+            );
+        }
+    }
+    for (owner, access, public) in [
+        (77, vec![], false),
+        (99, vec![77], false),
+        (99, vec![], true),
+    ] {
+        for id in [18, 2, 4, 3, 242, 1404] {
+            let mut s = protected_session(owner, access.clone());
+            if public {
+                s.world.as_mut().unwrap().tiles[10].flags |= 0x80;
+            }
+            s.inventory.select(id);
+            assert!(s.edit_tile([2, 3]).unwrap(), "authorized item {id}");
+        }
+    }
+}
+
+#[test]
+fn area_locks_override_world_access_and_invalid_references_fail_closed() {
+    let mut s = protected_session(77, vec![]);
+    let world = s.world.as_mut().unwrap();
+    world.tiles[11].foreground = 202;
+    world.tiles[11].extra = Some(crate::world::TileExtra::Lock(crate::world::LockData {
+        flags: 0,
+        owner: 99,
+        access: vec![],
+        guild: None,
+    }));
+    world.tiles[26].parent = 11;
+    assert!(s.edit_tile([2, 3]).is_err());
+    s.world.as_mut().unwrap().tiles[26].parent = 63;
+    assert!(s.edit_tile([2, 3]).is_err());
+    s.world.as_mut().unwrap().tiles[63].extra = Some(crate::world::TileExtra::Sign {
+        label: vec![],
+        owner: 77,
+        guild: None,
+    });
+    assert!(s.edit_tile([2, 3]).unwrap_err().contains("not a lock"));
+    s.world.as_mut().unwrap().tiles[26].parent = 60000;
+    assert!(s.edit_tile([2, 3]).is_err());
+    assert!(s.take_outgoing().is_none());
+    s.world.as_mut().unwrap().tiles[26].parent = 0;
+    assert!(s.edit_tile([2, 3]).unwrap());
+}
+
+#[test]
+fn locked_pickups_wait_for_access_and_authoritative_replies() {
+    let mut s = protected_session(99, vec![]);
+    receive(&mut s, &object_packet(-1, 2, 3., [32., 98.], 99));
+    s.tick(Duration::from_millis(630)).unwrap();
+    assert!(!s.collect_object(1).unwrap());
+    assert!(s.take_outgoing().is_none());
+    assert!(s.world.as_ref().unwrap().objects[0].picked_at.is_none());
+    assert_eq!(s.inventory.quantity(2), 5);
+    let Some(crate::world::TileExtra::Lock(lock)) = &mut s.world.as_mut().unwrap().tiles[10].extra
+    else {
+        panic!("lock");
+    };
+    lock.access.push(77);
+    assert!(s.collect_object(1).unwrap());
+    assert!(s.take_outgoing().is_some());
+    assert_eq!(s.inventory.quantity(2), 5);
+    receive(&mut s, &object_packet(1, 1, 0., [0., 0.], 0));
+    assert_eq!(s.inventory.quantity(2), 8);
+}
+
+#[test]
+fn access_and_public_users_cannot_remove_the_lock_itself() {
+    for public in [false, true] {
+        let mut s = protected_session(99, vec![77]);
+        if public {
+            s.world.as_mut().unwrap().tiles[10].flags |= 0x80;
+        }
+        assert!(s.edit_tile([2, 1]).unwrap_err().contains("Only the owner"));
+        assert!(s.take_outgoing().is_none());
+        s.avatars.actors.get_mut(&1).unwrap().user_id = Some(99);
+        assert!(s.edit_tile([2, 1]).unwrap());
+    }
+}
+
+#[test]
+fn permission_replies_take_effect_immediately_and_wrench_inspection_stays_available() {
+    let mut s = protected_session(99, vec![]);
+    assert!(s.edit_tile([2, 3]).is_err());
+    // A checked subtype5 reply grants access without rejoining.
+    let mut extra = vec![3, 0];
+    extra.extend(99i32.to_le_bytes());
+    extra.extend(1u32.to_le_bytes());
+    extra.extend(77i32.to_le_bytes());
+    let mut tile = Vec::new();
+    for n in [242u16, 0, 0, 1] {
+        tile.extend(n.to_le_bytes());
+    }
+    tile.extend(extra);
+    let mut update = packet(5, -1);
+    integer(&mut update, 12, 8);
+    integer(&mut update, 44, 2);
+    integer(&mut update, 48, 1);
+    integer(&mut update, 52, tile.len() as i32);
+    update.extend(tile);
+    receive(&mut s, &update);
+    assert!(s.edit_tile([2, 3]).unwrap());
+    s.take_outgoing().unwrap();
+    s.tick(Duration::from_millis(200)).unwrap();
+    // Removing access through the same authoritative reply blocks the next attempt.
+    update.truncate(60 + 18);
+    integer(&mut update, 52, 18);
+    update[74..78].copy_from_slice(&0u32.to_le_bytes());
+    s.receive(&update, Duration::from_millis(200)).unwrap();
+    assert!(s.edit_tile([2, 3]).is_err());
+    assert!(s.take_outgoing().is_none());
+    s.inventory.select(32);
+    assert!(s.edit_tile([2, 3]).unwrap());
+    assert!(s.take_outgoing().is_some());
+    s.tick(Duration::from_millis(400)).unwrap();
+    // An authoritative removal returns the world to its unowned policy.
+    s.receive(&tile_packet(2, 18, [2, 1]), Duration::from_millis(400))
+        .unwrap();
+    assert!(s.world.as_ref().unwrap().world_lock.is_none());
+    s.inventory.select(2);
+    assert!(s.edit_tile([2, 3]).unwrap());
+}
+
 #[test]
 fn door_checkbox_waits_for_authoritative_tile_reply_and_bad_updates_are_atomic() {
     let mut s = session();
