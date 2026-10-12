@@ -41,7 +41,9 @@ Ghidra results supplied behavior, not a new REA dossier. Existing Windows
 [1402972f0](../door-collision-research/evidence/static/1402972f0.c), and
 [14027c04c](../door-collision-research/evidence/static/14027c04c.c) establish
 permission precedence, signed owner/public/access membership and lock IDs.
-Android ABI offsets were not transferred.
+Android ABI offsets were not transferred. Three verified permission/reconnect
+bookmarks were saved on that explicit Windows program; see
+[annotation results](evidence/ghidra-annotations.json).
 
 The user's [green-key screenshot](evidence/native-owner-green-key.png) was an
 owner scene. [Server lines](evidence/native-owner-server-log.txt) record
