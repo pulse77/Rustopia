@@ -1,0 +1,102 @@
+# Growtopia 5.59 packet observer
+
+Experimental Windows x64 application-packet observer for the exact executable
+SHA256 `ff625e60b9ef38d9c56b3d7bdc0d83a3560341627ea67b7cc0b482855d1544ea`.
+This is separate from the Rust 2.994 reconstruction.
+
+The observer copies packets at the recovered `enet_peer_send`,
+`enet_host_service`, and `enet_host_check_events` boundaries. It preserves
+arguments, return values and Windows last-error state and calls the original
+functions. It does not modify packet payloads. Receive packets are copied
+after ENet returns an event, before the game can destroy its packet. A shared
+thread-local depth guard avoids duplicate events when the receive APIs nest.
+
+## Current verification and blocker
+
+The synthetic native fixture passes actual MinHook installation, accepted and
+rejected sends, empty packets, copying before payload destruction, a 300,000-byte
+receive, nested receive deduplication, connect/disconnect events, last-error
+preservation and stopping/restoring the original functions. These checks do
+not establish working attachment to the game.
+
+The real client preflight passes executable identity, module size/base and all
+three original instruction fingerprints. Windows PowerShell 5.1 self-process
+controller tests also pass. The original live attempt on PID 36812 returned
+observer status 17 and captured zero packets. A fresh process, PID 36640, tested
+with the diagnostic build also returned 17. Its `hook-error.json` records
+`MH_ERROR_MEMORY_PROTECT` (10) from `MH_ApplyQueued(enable)`, and last-error 5.
+The last-error field is captured immediately after the MinHook API; it is not
+instrumentation of the individual Windows API call inside MinHook.
+
+An explicitly elevated read-only diagnostic verified that all three original
+fingerprints remained intact after the first failure. Their pages were committed
+image mappings with protection `0x20` (execute/read). This protection alone is
+not proof of VMProtect or the reason a protection change was refused. No live
+packet-capture success, protocol completeness or protection bypass is claimed.
+
+## Build and local fixture
+
+The build uses CMake/Ninja and the installed MSYS2 UCRT64 GCC toolchain:
+
+```powershell
+& .\packet-capture\build.ps1
+& .\packet-capture\build\gt559_capture_fixture.exe .\packet-capture\build\gt559_logger.dll
+python .\packet-capture\inspect_capture.py '<printed fixture folder>' --fixture
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\packet-capture\smoke-controller.ps1
+```
+
+`build.ps1 -BuildDirectory <absolute directory>` supports a separate build while
+an earlier DLL remains loaded. Each build writes its DLL hash and exact hook
+fingerprints to an adjacent `capture-profile.json`. The controller reads that
+adjacent manifest when `-DllPath` is provided.
+
+## Administrator control
+
+`admin-diagnostics.ps1` performs one-shot elevated read-only checks.
+`admin-capture.ps1 -Action Check|Start|Stop` invokes only the capture controller
+using `build-diagnostic\gt559_logger.dll`. Launch these through normal Windows
+UAC with `Start-Process -Verb RunAs`; they save transcripts below
+`%LOCALAPPDATA%\GrowtopiaRewrite\analysis\5.59-admin` and exit. There is no
+persistent elevated command listener. A fresh elevated process is needed for
+each action. The user approves any Windows UAC prompt.
+
+For manual control in Administrator PowerShell:
+
+```powershell
+& .\packet-capture\capture.ps1 -Action Check
+# Start is currently blocked by the protection error described above.
+& .\packet-capture\capture.ps1 -Action Start
+& .\packet-capture\capture.ps1 -Action Stop
+```
+
+Do not retry Start in a process that already contains the logger. Stop retains
+the DLL and trampolines until process exit; a subsequent capture requires a
+fresh client process. The controller verifies process path, disk hash, live
+module size/base, observer hash and original instruction bytes before loading.
+No original executable on disk is patched, and the controller does not launch
+or terminate the game. Authentication remains user-operated.
+
+## Capture format and scope
+
+Successful sessions would write `events.jsonl` and concatenated exact payloads
+in `packets.bin` beneath
+`%LOCALAPPDATA%\GrowtopiaRewrite\analysis\5.59-packets`. Records include blob
+offset/length, direction, QPC timestamp, channel, packet flags, return code,
+connection identity and recovered IPv4 peer endpoint. Application type is the
+first little-endian u32 where present. Sequence is queue order, not a claim of
+cross-thread causal ordering. `inspect_capture.py` checks a stopped capture's
+record/blob integrity and reports aggregate counts without printing payloads.
+
+This boundary covers ENet application packets and connection events, not HTTP,
+TLS, UDP retransmissions or ENet control acknowledgements. Capture is bounded
+to 64 MiB per packet and a 128 MiB/100,000-record queue; contention or capacity
+pressure can drop records, and unreadable/oversize packets increment invalid
+counts. Counters must be checked before claiming complete coverage. Performance
+under real game traffic remains unverified. Raw sessions stay outside Git and
+may contain login data; publish aggregate findings rather than raw captures.
+
+Own source is MIT licensed. Vendored MinHook v1.3.4 is pinned to commit
+`c3fcafdc10146beb5919319d0683e44e3c30d537`; its BSD license and HDE notices are
+retained in `vendor/minhook`. MinGW builds link GCC runtime libraries statically;
+their distribution terms include the GCC Runtime Library Exception. Windows
+system DLLs remain runtime dependencies.

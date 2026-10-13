@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: MIT
+[CmdletBinding()]
+param([string]$BuildDirectory = (Join-Path $PSScriptRoot 'build'))
+$ErrorActionPreference='Stop'
+$buildFolder=$BuildDirectory
+& cmake -S $PSScriptRoot -B $buildFolder -G Ninja -DCMAKE_BUILD_TYPE=Release `
+    -DCMAKE_C_COMPILER=C:/msys64/ucrt64/bin/gcc.exe -DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++.exe
+if($LASTEXITCODE -ne 0) { throw 'CMake configuration failed.' }
+& cmake --build $buildFolder
+if($LASTEXITCODE -ne 0) { throw 'Build failed.' }
+$dll=Join-Path $buildFolder 'gt559_logger.dll'
+@{
+    format=1
+    executable_sha256='ff625e60b9ef38d9c56b3d7bdc0d83a3560341627ea67b7cc0b482855d1544ea'
+    dll_sha256=(Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash.ToLowerInvariant()
+    minhook_commit='c3fcafdc10146beb5919319d0683e44e3c30d537'
+    hooks=@(
+      @{name='enet_peer_send';rva='12a1a90';prefix_hex='48895c241055565741544155415641574883ec6083793805498bd8440fb6e248'},
+      @{name='enet_host_service';rva='12a2080';prefix_hex='48895c240848896c2418488974242057415641574883ec30458bf0488bfa488b'},
+      @{name='enet_host_check_events';rva='12a2030';prefix_hex='4885d27506b8ffffffffc333c089024889420848894218e9640a0000cccccccc'}
+    )
+} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $buildFolder 'capture-profile.json') -Encoding UTF8
+Write-Output ('Built observer and capture profile: '+$buildFolder)
