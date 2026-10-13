@@ -6,6 +6,11 @@ Rust/Bevy implementation and its behavior authority remain unchanged.
 
 ## Result
 
+Follow-up: a user-captured full runtime dump now exposes the original code
+section and useful networking strings. See [runtime-verification.md](runtime-verification.md).
+The rest of this report retains the initial packed-file investigation and its
+then-current limitations.
+
 The supplied Windows image is substantially packed and its startup path is
 obfuscated. The normal game code sections have **no raw file bytes**. A
 focused static trace recovered the protected entry sequence, its encoded

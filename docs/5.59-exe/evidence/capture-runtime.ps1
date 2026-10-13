@@ -3,10 +3,70 @@
 [CmdletBinding()]
 param(
     [string]$ProcDumpPath = '%USERPROFILE%\Downloads\Procdump\procdump64.exe',
-    [switch]$CheckOnly
+    [switch]$CheckOnly,
+    [string]$ValidateDump
 )
 
 $ErrorActionPreference = 'Stop'
+
+function Assert-FullMemoryDump([string]$Path) {
+    $stream = [System.IO.File]::OpenRead($Path)
+    $reader = New-Object System.IO.BinaryReader($stream)
+    try {
+        if ($stream.Length -lt 32 -or $reader.ReadUInt32() -ne 0x504D444D) {
+            throw 'Invalid or truncated minidump header.'
+        }
+        $null = $reader.ReadUInt32()
+        $streamCount = $reader.ReadUInt32()
+        $directoryRva = $reader.ReadUInt32()
+        $null = $reader.ReadUInt32()
+        $null = $reader.ReadUInt32()
+        $flags = $reader.ReadUInt64()
+        if (($flags -band 2) -eq 0 -or $streamCount -gt 65536 -or
+            ([uint64]$directoryRva + [uint64]$streamCount * 12) -gt $stream.Length) {
+            throw 'Missing full-memory flag or invalid stream directory.'
+        }
+        $stream.Position = $directoryRva
+        $memory64 = $null
+        $hasModules = $false
+        for ($i = 0; $i -lt $streamCount; $i++) {
+            $type = $reader.ReadUInt32()
+            $size = $reader.ReadUInt32()
+            $rva = $reader.ReadUInt32()
+            if (([uint64]$rva + $size) -gt $stream.Length) { throw 'Truncated dump stream.' }
+            if ($type -eq 4) { $hasModules = $true }
+            if ($type -eq 9) { $memory64 = @{ Size = $size; Rva = $rva } }
+        }
+        if (!$hasModules -or !$memory64 -or $memory64.Size -lt 16) {
+            throw 'Dump lacks module metadata or the full-memory range list.'
+        }
+        $stream.Position = $memory64.Rva
+        $rangeCount = $reader.ReadUInt64()
+        $payloadEnd = $reader.ReadUInt64()
+        if ($rangeCount -eq 0 -or $rangeCount -gt (($memory64.Size - 16) / 16)) {
+            throw 'Invalid full-memory descriptor count.'
+        }
+        for ([uint64]$i = 0; $i -lt $rangeCount; $i++) {
+            $null = $reader.ReadUInt64()
+            $rangeSize = $reader.ReadUInt64()
+            if ($payloadEnd -gt $stream.Length -or $rangeSize -gt ($stream.Length - $payloadEnd)) {
+                throw 'Full-memory payload is truncated.'
+            }
+            $payloadEnd += $rangeSize
+        }
+        Write-Output ('Validated full-memory dump: ' + $Path)
+        Write-Output ('Memory ranges: ' + $rangeCount + '; bytes: ' + $stream.Length)
+    } finally {
+        $reader.Dispose()
+        $stream.Dispose()
+    }
+}
+
+if ($ValidateDump) {
+    Assert-FullMemoryDump $ValidateDump
+    return
+}
+
 $expectedPath = '%LOCALAPPDATA%\Growtopia\Growtopia.exe'
 $expectedHash = 'FF625E60B9EF38D9C56B3D7BDC0D83A3560341627EA67B7CC0B482855D1544EA'
 $signature = Get-AuthenticodeSignature -LiteralPath $ProcDumpPath
@@ -48,11 +108,14 @@ if (Test-Path -LiteralPath $captureFile) { throw 'Capture filename already exist
 
 & $ProcDumpPath -accepteula -ma $targetProcess.ProcessId $captureFile
 $captureExit = $LASTEXITCODE
-if ($captureExit -ne 0 -or !(Test-Path -LiteralPath $captureFile)) {
-    throw ('Capture failed; ProcDump exit code ' + $captureExit + '. No successful dump established.')
+if (!(Test-Path -LiteralPath $captureFile)) {
+    throw ('No dump created; ProcDump exit code ' + $captureExit + '.')
+}
+Assert-FullMemoryDump $captureFile
+if ($captureExit -ne 0) {
+    Write-Warning ('ProcDump returned ' + $captureExit + ', but the dump structure and full-memory payload validated. Preserve this file for analysis.')
 }
 $dump = Get-Item -LiteralPath $captureFile
-if ($dump.Length -eq 0) { throw 'Dump is empty.' }
 Write-Output ('Capture saved: ' + $dump.FullName)
 Write-Output ('Bytes: ' + $dump.Length)
 Write-Output ('Manifest: ' + $manifestFile)
