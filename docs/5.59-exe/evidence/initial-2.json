@@ -1,0 +1,15 @@
+{
+  "status": "fulfilled",
+  "value": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"matches\":[],\"total\":0,\"offset\":0,\"limit\":100}"
+      }
+    ],
+    "structuredContent": {
+      "result": "{\"matches\":[],\"total\":0,\"offset\":0,\"limit\":100}"
+    },
+    "isError": false
+  }
+}

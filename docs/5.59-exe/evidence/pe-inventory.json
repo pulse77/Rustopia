@@ -1,0 +1,633 @@
+{
+  "path": "%LOCALAPPDATA%\\Growtopia\\Growtopia.exe",
+  "size": 22086136,
+  "sha256": "ff625e60b9ef38d9c56b3d7bdc0d83a3560341627ea67b7cc0b482855d1544ea",
+  "machine": "0x8664",
+  "timestamp": 1790857164,
+  "image_base": "0x140000000",
+  "entry_rva": "0x32e2f9b",
+  "entry_va": "0x1432e2f9b",
+  "entry_file_offset": 6157723,
+  "entry_bytes": "579c48bf0dbd1e6e39e818814881e7b57d9649488dbcbfabef1f46e898f8fcffd84a15bec91db9be",
+  "image_size": 69275648,
+  "sections": [
+    {
+      "name": ".text",
+      "rva": "0x1000",
+      "va": "0x140001000",
+      "virtual_size": 29491456,
+      "raw_offset": 0,
+      "raw_size": 0,
+      "entropy": null,
+      "characteristics": "0x68000020",
+      "sha256": null
+    },
+    {
+      "name": ".rdata",
+      "rva": "0x1c22000",
+      "va": "0x141c22000",
+      "virtual_size": 6224328,
+      "raw_offset": 0,
+      "raw_size": 0,
+      "entropy": null,
+      "characteristics": "0x48000040",
+      "sha256": null
+    },
+    {
+      "name": ".data",
+      "rva": "0x2212000",
+      "va": "0x142212000",
+      "virtual_size": 3366516,
+      "raw_offset": 0,
+      "raw_size": 0,
+      "entropy": null,
+      "characteristics": "0xc0000040",
+      "sha256": null
+    },
+    {
+      "name": ".pdata",
+      "rva": "0x2548000",
+      "va": "0x142548000",
+      "virtual_size": 1188060,
+      "raw_offset": 0,
+      "raw_size": 0,
+      "entropy": null,
+      "characteristics": "0x48000040",
+      "sha256": null
+    },
+    {
+      "name": "minATL",
+      "rva": "0x266b000",
+      "va": "0x14266b000",
+      "virtual_size": 24,
+      "raw_offset": 0,
+      "raw_size": 0,
+      "entropy": null,
+      "characteristics": "0x48000040",
+      "sha256": null
+    },
+    {
+      "name": "_RDATA",
+      "rva": "0x266c000",
+      "va": "0x14266c000",
+      "virtual_size": 48,
+      "raw_offset": 0,
+      "raw_size": 0,
+      "entropy": null,
+      "characteristics": "0x48000040",
+      "sha256": null
+    },
+    {
+      "name": ".fptable",
+      "rva": "0x266d000",
+      "va": "0x14266d000",
+      "virtual_size": 256,
+      "raw_offset": 0,
+      "raw_size": 0,
+      "entropy": null,
+      "characteristics": "0xc0000040",
+      "sha256": null
+    },
+    {
+      "name": ".xps0",
+      "rva": "0x266e000",
+      "va": "0x14266e000",
+      "virtual_size": 6901716,
+      "raw_offset": 0,
+      "raw_size": 0,
+      "entropy": null,
+      "characteristics": "0x68000020",
+      "sha256": null
+    },
+    {
+      "name": ".xps1",
+      "rva": "0x2d03000",
+      "va": "0x142d03000",
+      "virtual_size": 352,
+      "raw_offset": 1024,
+      "raw_size": 512,
+      "entropy": 1.331762614302062,
+      "characteristics": "0xc0000040",
+      "sha256": "6217fd484e71e5781b0038d1e1a0a0d88f91356c161073e1dc7dea730015ba89"
+    },
+    {
+      "name": ".xps2",
+      "rva": "0x2d04000",
+      "va": "0x142d04000",
+      "virtual_size": 22036160,
+      "raw_offset": 1536,
+      "raw_size": 22036480,
+      "entropy": 7.899224824897994,
+      "characteristics": "0x68000060",
+      "sha256": "5f8ae41f7c2e6edb049ca5a35a37f22b416be5c2c189625e98f8a5a147de5c10"
+    },
+    {
+      "name": ".rsrc",
+      "rva": "0x4208000",
+      "va": "0x144208000",
+      "virtual_size": 32805,
+      "raw_offset": 22038016,
+      "raw_size": 33280,
+      "entropy": 6.236940453196696,
+      "characteristics": "0x40000040",
+      "sha256": "f56743605b76f71931a4e6e26cc8ef15cd709516fdebeba54c76f3e382106aef"
+    }
+  ],
+  "directories": [
+    {
+      "index": 0,
+      "rva": "0x32b1920",
+      "size": 136
+    },
+    {
+      "index": 1,
+      "rva": "0x32e58a0",
+      "size": 360
+    },
+    {
+      "index": 2,
+      "rva": "0x4208000",
+      "size": 32805
+    },
+    {
+      "index": 3,
+      "rva": "0x40e32d0",
+      "size": 1199088
+    },
+    {
+      "index": 4,
+      "rva": "0x150c800",
+      "size": 14840
+    },
+    {
+      "index": 5,
+      "rva": "0x0",
+      "size": 0
+    },
+    {
+      "index": 6,
+      "rva": "0x0",
+      "size": 0
+    },
+    {
+      "index": 7,
+      "rva": "0x0",
+      "size": 0
+    },
+    {
+      "index": 8,
+      "rva": "0x0",
+      "size": 0
+    },
+    {
+      "index": 9,
+      "rva": "0x32d1cf8",
+      "size": 40
+    },
+    {
+      "index": 10,
+      "rva": "0x40e3190",
+      "size": 320
+    },
+    {
+      "index": 11,
+      "rva": "0x0",
+      "size": 0
+    },
+    {
+      "index": 12,
+      "rva": "0x2d03000",
+      "size": 280
+    },
+    {
+      "index": 13,
+      "rva": "0x0",
+      "size": 0
+    },
+    {
+      "index": 14,
+      "rva": "0x0",
+      "size": 0
+    },
+    {
+      "index": 15,
+      "rva": "0x0",
+      "size": 0
+    }
+  ],
+  "imports": [
+    {
+      "dll": "anzu.dll",
+      "symbols": [
+        {
+          "iat_va": "0x142d03000",
+          "lookup": "0x32c04f8",
+          "name": "Anzu_MetricSet"
+        }
+      ]
+    },
+    {
+      "dll": "fmod.dll",
+      "symbols": [
+        {
+          "iat_va": "0x142d03010",
+          "lookup": "0x32b60f4",
+          "name": "?setFrequency@Channel@FMOD@@QEAA?AW4FMOD_RESULT@@M@Z"
+        }
+      ]
+    },
+    {
+      "dll": "WS2_32.dll",
+      "symbols": [
+        {
+          "iat_va": "0x142d03020",
+          "lookup": "0x8000000000000065",
+          "ordinal": 101
+        }
+      ]
+    },
+    {
+      "dll": "DINPUT8.dll",
+      "symbols": [
+        {
+          "iat_va": "0x142d03030",
+          "lookup": "0x311ab1a",
+          "name": "DirectInput8Create"
+        }
+      ]
+    },
+    {
+      "dll": "WINMM.dll",
+      "symbols": [
+        {
+          "iat_va": "0x142d03040",
+          "lookup": "0x317009e",
+          "name": "timeBeginPeriod"
+        }
+      ]
+    },
+    {
+      "dll": "CRYPT32.dll",
+      "symbols": [
+        {
+          "iat_va": "0x142d03050",
+          "lookup": "0x32d640e",
+          "name": "CertFreeCertificateContext"
+        }
+      ]
+    },
+    {
+      "dll": "KERNEL32.dll",
+      "symbols": [
+        {
+          "iat_va": "0x142d03060",
+          "lookup": "0x32b9dca",
+          "name": "GetVersionExA"
+        }
+      ]
+    },
+    {
+      "dll": "USER32.dll",
+      "symbols": [
+        {
+          "iat_va": "0x142d03070",
+          "lookup": "0x31175d6",
+          "name": "GetWindowRect"
+        }
+      ]
+    },
+    {
+      "dll": "GDI32.dll",
+      "symbols": [
+        {
+          "iat_va": "0x142d03080",
+          "lookup": "0x3155db4",
+          "name": "SetPixelFormat"
+        }
+      ]
+    },
+    {
+      "dll": "SHELL32.dll",
+      "symbols": [
+        {
+          "iat_va": "0x142d03090",
+          "lookup": "0x32e5b3c",
+          "name": "ExtractIconA"
+        }
+      ]
+    },
+    {
+      "dll": "ole32.dll",
+      "symbols": [
+        {
+          "iat_va": "0x142d030a0",
+          "lookup": "0x3454502",
+          "name": "CoTaskMemFree"
+        }
+      ]
+    },
+    {
+      "dll": "ADVAPI32.dll",
+      "symbols": [
+        {
+          "iat_va": "0x142d030b0",
+          "lookup": "0x311e820",
+          "name": "AllocateAndInitializeSid"
+        }
+      ]
+    },
+    {
+      "dll": "SHLWAPI.dll",
+      "symbols": [
+        {
+          "iat_va": "0x142d030c0",
+          "lookup": "0x31343f4",
+          "name": "PathCombineW"
+        }
+      ]
+    },
+    {
+      "dll": "VERSION.dll",
+      "symbols": [
+        {
+          "iat_va": "0x142d030d0",
+          "lookup": "0x347f6b0",
+          "name": "VerQueryValueA"
+        }
+      ]
+    },
+    {
+      "dll": "IPHLPAPI.DLL",
+      "symbols": [
+        {
+          "iat_va": "0x142d030e0",
+          "lookup": "0x346b304",
+          "name": "GetAdaptersAddresses"
+        }
+      ]
+    },
+    {
+      "dll": "freetype.dll",
+      "symbols": [
+        {
+          "iat_va": "0x142d030f0",
+          "lookup": "0x32bea92",
+          "name": "FT_Get_Char_Index"
+        }
+      ]
+    },
+    {
+      "dll": "bcrypt.dll",
+      "symbols": [
+        {
+          "iat_va": "0x142d03100",
+          "lookup": "0x315ee18",
+          "name": "BCryptGenRandom"
+        }
+      ]
+    }
+  ],
+  "tls": {
+    "start": "0x142d03118",
+    "end": "0x142d03124",
+    "index": "0x14250aa00",
+    "callbacks_va": "0x0",
+    "callbacks": [],
+    "zero_fill": 0,
+    "flags": "0x300000"
+  },
+  "literal_search": [
+    {
+      "needle": "5.59",
+      "encoding": "ascii",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "5.59",
+      "encoding": "utf16le",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "VMProtect",
+      "encoding": "ascii",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "VMProtect",
+      "encoding": "utf16le",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "Themida",
+      "encoding": "ascii",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "Themida",
+      "encoding": "utf16le",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "ENet",
+      "encoding": "ascii",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "ENet",
+      "encoding": "utf16le",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "enet",
+      "encoding": "ascii",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "enet",
+      "encoding": "utf16le",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "server_data.php",
+      "encoding": "ascii",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "server_data.php",
+      "encoding": "utf16le",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "OnSendToServer",
+      "encoding": "ascii",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "OnSendToServer",
+      "encoding": "utf16le",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "OnSuperMainStartAcceptLogon",
+      "encoding": "ascii",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "OnSuperMainStartAcceptLogon",
+      "encoding": "utf16le",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "tankIDName|",
+      "encoding": "ascii",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "tankIDName|",
+      "encoding": "utf16le",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "game_version|",
+      "encoding": "ascii",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "game_version|",
+      "encoding": "utf16le",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "sendto",
+      "encoding": "ascii",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "sendto",
+      "encoding": "utf16le",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "recvfrom",
+      "encoding": "ascii",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "recvfrom",
+      "encoding": "utf16le",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "WSASendTo",
+      "encoding": "ascii",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "WSASendTo",
+      "encoding": "utf16le",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "WSARecvFrom",
+      "encoding": "ascii",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "WSARecvFrom",
+      "encoding": "utf16le",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "getaddrinfo",
+      "encoding": "ascii",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "getaddrinfo",
+      "encoding": "utf16le",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "WSAStartup",
+      "encoding": "ascii",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "WSAStartup",
+      "encoding": "utf16le",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "LoadLibrary",
+      "encoding": "ascii",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "LoadLibrary",
+      "encoding": "utf16le",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "GetProcAddress",
+      "encoding": "ascii",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "GetProcAddress",
+      "encoding": "utf16le",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "VirtualProtect",
+      "encoding": "ascii",
+      "count": 0,
+      "file_offsets": []
+    },
+    {
+      "needle": "VirtualProtect",
+      "encoding": "utf16le",
+      "count": 0,
+      "file_offsets": []
+    }
+  ],
+  "limitations": [
+    "Raw literal search is case sensitive and does not search decoded/decompressed payloads.",
+    "Packed image inventory does not recover game functions or prove protector vendor/version."
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "status": "fulfilled",
+  "value": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"name\":\"Growtopia.exe\",\"path\":\"/Growtopia.exe\",\"executable_path\":\"/%LOCALAPPDATA%/Growtopia/Growtopia.exe\",\"executable_format\":\"Portable Executable (PE)\",\"language\":\"x86:LE:64:default\",\"compiler\":\"windows\",\"address_size\":64,\"image_base\":\"140000000\",\"min_address\":\"140000000\",\"max_address\":\"ff0000184f\",\"memory_size\":69249924,\"function_count\":99935,\"symbol_count\":100137,\"data_type_count\":159,\"creation_date\":\"Tue Oct 13 20:27:20 BST 2026\",\"memory_block_count\":13,\"address_spaces\":[{\"name\":\"ram\",\"start\":\"00000000\",\"end\":\"ffffffffffffffff\",\"size\":9223372036854775807,\"addressable_unit_size\":1,\"size_bytes\":9223372036854775807,\"address_size_bits\":64,\"is_default\":true,\"is_overlay\":false}],\"has_multiple_address_spaces\":false,\"has_overlay_spaces\":false,\"overlay_space_count\":0}"
+      }
+    ],
+    "structuredContent": {
+      "result": "{\"name\":\"Growtopia.exe\",\"path\":\"/Growtopia.exe\",\"executable_path\":\"/%LOCALAPPDATA%/Growtopia/Growtopia.exe\",\"executable_format\":\"Portable Executable (PE)\",\"language\":\"x86:LE:64:default\",\"compiler\":\"windows\",\"address_size\":64,\"image_base\":\"140000000\",\"min_address\":\"140000000\",\"max_address\":\"ff0000184f\",\"memory_size\":69249924,\"function_count\":99935,\"symbol_count\":100137,\"data_type_count\":159,\"creation_date\":\"Tue Oct 13 20:27:20 BST 2026\",\"memory_block_count\":13,\"address_spaces\":[{\"name\":\"ram\",\"start\":\"00000000\",\"end\":\"ffffffffffffffff\",\"size\":9223372036854775807,\"addressable_unit_size\":1,\"size_bytes\":9223372036854775807,\"address_size_bits\":64,\"is_default\":true,\"is_overlay\":false}],\"has_multiple_address_spaces\":false,\"has_overlay_spaces\":false,\"overlay_space_count\":0}"
+    },
+    "isError": false
+  }
+}

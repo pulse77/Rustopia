@@ -1,0 +1,15 @@
+{
+  "status": "fulfilled",
+  "value": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"name\":\"entry\",\"address\":\"1432e2f9b\",\"decompiled\":\"\\r\\n/* WARNING: Control flow encountered bad instruction data */\\r\\n\\r\\nvoid entry(void)\\r\\n\\r\\n{\\r\\n  FUN_1432b2853();\\r\\n                    /* WARNING: Bad instruction - Truncating control flow here */\\r\\n  halt_baddata();\\r\\n}\\r\\n\\r\\n\"}"
+      }
+    ],
+    "structuredContent": {
+      "result": "{\"name\":\"entry\",\"address\":\"1432e2f9b\",\"decompiled\":\"\\r\\n/* WARNING: Control flow encountered bad instruction data */\\r\\n\\r\\nvoid entry(void)\\r\\n\\r\\n{\\r\\n  FUN_1432b2853();\\r\\n                    /* WARNING: Bad instruction - Truncating control flow here */\\r\\n  halt_baddata();\\r\\n}\\r\\n\\r\\n\"}"
+    },
+    "isError": false
+  }
+}

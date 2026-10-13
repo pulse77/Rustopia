@@ -1,0 +1,15 @@
+{
+  "status": "fulfilled",
+  "value": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"entry_points\":[{\"name\":\"NvOptimusEnablement\",\"address\":\"14221b700\",\"symbol_type\":\"Label\",\"kind\":\"external_entry\"},{\"name\":\"Ordinal_2\",\"address\":\"14221b700\",\"symbol_type\":\"Label\",\"kind\":\"external_entry\"},{\"name\":\"AmdPowerXpressRequestHighPerformance\",\"address\":\"14221b704\",\"symbol_type\":\"Label\",\"kind\":\"external_entry\"},{\"name\":\"Ordinal_1\",\"address\":\"14221b704\",\"symbol_type\":\"Label\",\"kind\":\"external_entry\"},{\"name\":\"entry\",\"address\":\"1432e2f9b\",\"symbol_type\":\"Function\",\"kind\":\"external_entry\",\"param_count\":0},{\"name\":\"IMAGE_DOS_HEADER_140000000\",\"address\":\"140000000\",\"symbol_type\":\"Label\",\"kind\":\"program_entry\"}],\"count\":6}"
+      }
+    ],
+    "structuredContent": {
+      "result": "{\"entry_points\":[{\"name\":\"NvOptimusEnablement\",\"address\":\"14221b700\",\"symbol_type\":\"Label\",\"kind\":\"external_entry\"},{\"name\":\"Ordinal_2\",\"address\":\"14221b700\",\"symbol_type\":\"Label\",\"kind\":\"external_entry\"},{\"name\":\"AmdPowerXpressRequestHighPerformance\",\"address\":\"14221b704\",\"symbol_type\":\"Label\",\"kind\":\"external_entry\"},{\"name\":\"Ordinal_1\",\"address\":\"14221b704\",\"symbol_type\":\"Label\",\"kind\":\"external_entry\"},{\"name\":\"entry\",\"address\":\"1432e2f9b\",\"symbol_type\":\"Function\",\"kind\":\"external_entry\",\"param_count\":0},{\"name\":\"IMAGE_DOS_HEADER_140000000\",\"address\":\"140000000\",\"symbol_type\":\"Label\",\"kind\":\"program_entry\"}],\"count\":6}"
+    },
+    "isError": false
+  }
+}

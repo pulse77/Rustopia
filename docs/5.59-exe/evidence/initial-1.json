@@ -1,0 +1,15 @@
+{
+  "status": "fulfilled",
+  "value": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"imports\":[{\"name\":\"Anzu_MetricSet\",\"address\":\"EXTERNAL:00000001\"},{\"name\":\"setFrequency\",\"address\":\"EXTERNAL:00000002\",\"original_imported_name\":\"?setFrequency@Channel@FMOD@@QEAA?AW4FMOD_RESULT@@M@Z\"},{\"name\":\"WSAAsyncSelect\",\"address\":\"EXTERNAL:00000003\",\"original_imported_name\":\"Ordinal_101\"},{\"name\":\"DirectInput8Create\",\"address\":\"EXTERNAL:00000004\"},{\"name\":\"timeBeginPeriod\",\"address\":\"EXTERNAL:00000005\"},{\"name\":\"CertFreeCertificateContext\",\"address\":\"EXTERNAL:00000006\"},{\"name\":\"GetVersionExA\",\"address\":\"EXTERNAL:00000007\"},{\"name\":\"GetWindowRect\",\"address\":\"EXTERNAL:00000008\"},{\"name\":\"SetPixelFormat\",\"address\":\"EXTERNAL:00000009\"},{\"name\":\"ExtractIconA\",\"address\":\"EXTERNAL:0000000a\"},{\"name\":\"CoTaskMemFree\",\"address\":\"EXTERNAL:0000000b\"},{\"name\":\"AllocateAndInitializeSid\",\"address\":\"EXTERNAL:0000000c\"},{\"name\":\"PathCombineW\",\"address\":\"EXTERNAL:0000000d\"},{\"name\":\"VerQueryValueA\",\"address\":\"EXTERNAL:0000000e\"},{\"name\":\"GetAdaptersAddresses\",\"address\":\"EXTERNAL:0000000f\"},{\"name\":\"FT_Get_Char_Index\",\"address\":\"EXTERNAL:00000010\"},{\"name\":\"BCryptGenRandom\",\"address\":\"EXTERNAL:00000011\"}],\"count\":17,\"offset\":0,\"total\":17}"
+      }
+    ],
+    "structuredContent": {
+      "result": "{\"imports\":[{\"name\":\"Anzu_MetricSet\",\"address\":\"EXTERNAL:00000001\"},{\"name\":\"setFrequency\",\"address\":\"EXTERNAL:00000002\",\"original_imported_name\":\"?setFrequency@Channel@FMOD@@QEAA?AW4FMOD_RESULT@@M@Z\"},{\"name\":\"WSAAsyncSelect\",\"address\":\"EXTERNAL:00000003\",\"original_imported_name\":\"Ordinal_101\"},{\"name\":\"DirectInput8Create\",\"address\":\"EXTERNAL:00000004\"},{\"name\":\"timeBeginPeriod\",\"address\":\"EXTERNAL:00000005\"},{\"name\":\"CertFreeCertificateContext\",\"address\":\"EXTERNAL:00000006\"},{\"name\":\"GetVersionExA\",\"address\":\"EXTERNAL:00000007\"},{\"name\":\"GetWindowRect\",\"address\":\"EXTERNAL:00000008\"},{\"name\":\"SetPixelFormat\",\"address\":\"EXTERNAL:00000009\"},{\"name\":\"ExtractIconA\",\"address\":\"EXTERNAL:0000000a\"},{\"name\":\"CoTaskMemFree\",\"address\":\"EXTERNAL:0000000b\"},{\"name\":\"AllocateAndInitializeSid\",\"address\":\"EXTERNAL:0000000c\"},{\"name\":\"PathCombineW\",\"address\":\"EXTERNAL:0000000d\"},{\"name\":\"VerQueryValueA\",\"address\":\"EXTERNAL:0000000e\"},{\"name\":\"GetAdaptersAddresses\",\"address\":\"EXTERNAL:0000000f\"},{\"name\":\"FT_Get_Char_Index\",\"address\":\"EXTERNAL:00000010\"},{\"name\":\"BCryptGenRandom\",\"address\":\"EXTERNAL:00000011\"}],\"count\":17,\"offset\":0,\"total\":17}"
+    },
+    "isError": false
+  }
+}

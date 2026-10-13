@@ -1,0 +1,15 @@
+{
+  "status": "fulfilled",
+  "value": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"functions\":[],\"count\":0,\"offset\":0,\"limit\":20,\"total\":0}"
+      }
+    ],
+    "structuredContent": {
+      "result": "{\"functions\":[],\"count\":0,\"offset\":0,\"limit\":20,\"total\":0}"
+    },
+    "isError": false
+  }
+}

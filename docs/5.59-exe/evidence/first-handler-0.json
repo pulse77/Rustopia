@@ -1,0 +1,15 @@
+{
+  "status": "fulfilled",
+  "value": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"error\":\"No function found for 0x142fbf3d5\"}"
+      }
+    ],
+    "structuredContent": {
+      "result": "{\"error\":\"No function found for 0x142fbf3d5\"}"
+    },
+    "isError": false
+  }
+}

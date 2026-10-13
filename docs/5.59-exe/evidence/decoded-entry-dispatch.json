@@ -1,0 +1,25 @@
+{
+  "authority": "static Windows file bytes plus focused assembly",
+  "target_sha256": "ff625e60b9ef38d9c56b3d7bdc0d83a3560341627ea67b7cc0b482855d1544ea",
+  "image_base": "0x140000000",
+  "seed": "0x686244e",
+  "seed_file_offset": 6170734,
+  "stream_va": "0x1431226f1",
+  "stream_rva": "0x31226f1",
+  "stream_file_offset": 4320497,
+  "encoded_dword": "0x5700aa66",
+  "xor_constant": "0xe134068c",
+  "decoded_relative_offset": "0x2a23b3",
+  "handler_anchor_va": "0x142d1d022",
+  "first_handler_va": "0x142fbf3d5",
+  "first_handler_rva": "0x2fbf3d5",
+  "first_handler_file_offset": 2865621,
+  "first_handler_bytes": "bf12dd3ded400fb6cf488b84ce70ffffff0fbfdf0fbed1410fb67c49dc4132f8",
+  "next_stream_va": "0x1431226f5",
+  "rolling_key_after_first_dispatch": "0x143380542",
+  "limitations": [
+    "No live execution, unpacked code, complete VM instruction semantics, or networking recovery.",
+    "Assumes the verified normal entry branch and pre-dispatch register/flag folding described in README.md.",
+    "Addresses are static analysis VAs, not live process addresses."
+  ]
+}

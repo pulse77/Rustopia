@@ -1,0 +1,15 @@
+{
+  "status": "fulfilled",
+  "value": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"instructions\":[{\"address\":\"1432e2f9b\",\"instruction\":\"PUSH RDI\"},{\"address\":\"1432e2f9c\",\"instruction\":\"PUSHFQ\"},{\"address\":\"1432e2f9d\",\"instruction\":\"MOV RDI,-0x7ee717c691e142f3\"},{\"address\":\"1432e2fa7\",\"instruction\":\"AND RDI,0x49967db5\"},{\"address\":\"1432e2fae\",\"instruction\":\"LEA RDI,[RDI + RDI*0x4 + 0x461fefab]\"},{\"address\":\"1432e2fb6\",\"instruction\":\"CALL 0x1432b2853\"},{\"address\":\"1432e2fbb\",\"instruction\":\"FMUL float ptr [RDX + 0x15]\"},{\"address\":\"1432e2fbe\",\"instruction\":\"MOV ESI,0xbeb91dc9\"}],\"count\":8}"
+      }
+    ],
+    "structuredContent": {
+      "result": "{\"instructions\":[{\"address\":\"1432e2f9b\",\"instruction\":\"PUSH RDI\"},{\"address\":\"1432e2f9c\",\"instruction\":\"PUSHFQ\"},{\"address\":\"1432e2f9d\",\"instruction\":\"MOV RDI,-0x7ee717c691e142f3\"},{\"address\":\"1432e2fa7\",\"instruction\":\"AND RDI,0x49967db5\"},{\"address\":\"1432e2fae\",\"instruction\":\"LEA RDI,[RDI + RDI*0x4 + 0x461fefab]\"},{\"address\":\"1432e2fb6\",\"instruction\":\"CALL 0x1432b2853\"},{\"address\":\"1432e2fbb\",\"instruction\":\"FMUL float ptr [RDX + 0x15]\"},{\"address\":\"1432e2fbe\",\"instruction\":\"MOV ESI,0xbeb91dc9\"}],\"count\":8}"
+    },
+    "isError": false
+  }
+}
