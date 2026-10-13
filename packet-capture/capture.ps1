@@ -44,6 +44,7 @@ public static class Gt559Native {
  [DllImport("kernel32.dll",SetLastError=true)] public static extern IntPtr VirtualAllocEx(IntPtr process,IntPtr address,UIntPtr size,uint type,uint protect);
  [DllImport("kernel32.dll",SetLastError=true)] public static extern bool VirtualFreeEx(IntPtr process,IntPtr address,UIntPtr size,uint type);
  [DllImport("kernel32.dll",SetLastError=true)] public static extern bool WriteProcessMemory(IntPtr process,IntPtr address,byte[] buffer,UIntPtr size,out UIntPtr written);
+ [DllImport("kernel32.dll",SetLastError=true)] public static extern bool VirtualProtectEx(IntPtr process,IntPtr address,UIntPtr size,uint protect,out uint oldProtect);
  [DllImport("kernel32.dll",SetLastError=true)] public static extern IntPtr CreateRemoteThread(IntPtr process,IntPtr attributes,UIntPtr stack,IntPtr entry,IntPtr argument,uint flags,out uint threadId);
  [DllImport("kernel32.dll",SetLastError=true)] public static extern uint WaitForSingleObject(IntPtr handle,uint milliseconds);
  [DllImport("kernel32.dll",SetLastError=true)] public static extern bool GetExitCodeThread(IntPtr thread,out uint result);
@@ -139,7 +140,40 @@ try {
         $export = [Gt559Native]::GetProcAddress($localDll,$exportName)
         if ($export -eq [IntPtr]::Zero) { throw 'Observer control export missing.' }
         $remoteExport = [IntPtr]($resident[0].baseAddress.ToInt64()+$export.ToInt64()-$localDll.ToInt64())
-        $code = Remote-Call $process $remoteExport ([IntPtr]::Zero)
+        # Own a short, reversible protection transition from this verified
+        # external process. MinHook skips its denied redundant call on RWX pages.
+        $transitions = New-Object 'Collections.Generic.List[object]'
+        $controlPending = $false
+        try {
+            foreach ($hook in $profile.hooks) {
+                $address = [IntPtr]($base+[Convert]::ToInt64($hook.rva,16))
+                [uint32]$oldProtection = 0
+                if (![Gt559Native]::VirtualProtectEx($process,$address,[UIntPtr]::new([uint64]5),0x40,[ref]$oldProtection)) {
+                    throw ('External protection change failed: '+$hook.name+'; error='+[Runtime.InteropServices.Marshal]::GetLastWin32Error())
+                }
+                $transitions.Add(@{address=$address;protection=$oldProtection})
+            }
+            $controlPending = $true
+            $code = Remote-Call $process $remoteExport ([IntPtr]::Zero)
+            $controlPending = $false
+        } finally {
+            # A timed-out remote call may still write code. Retain the temporary
+            # protections in that exceptional state rather than racing its writes.
+            if ($controlPending) {
+                Write-Warning 'Control call did not finish; temporary page protections retained. Preserve the process for inspection.'
+            } else {
+                $restoreErrors = @()
+                for ($index=$transitions.Count-1; $index -ge 0; $index--) {
+                    [uint32]$ignoredProtection = 0
+                    $transition = $transitions[$index]
+                    if (![Gt559Native]::VirtualProtectEx($process,$transition.address,[UIntPtr]::new([uint64]5),$transition.protection,[ref]$ignoredProtection)) {
+                        $restoreErrors += [Runtime.InteropServices.Marshal]::GetLastWin32Error()
+                    }
+                }
+                if ($restoreErrors.Count) { throw ('External protection restoration failed: '+($restoreErrors -join ', ')) }
+                Write-Output 'Temporary hook-page protections restored.'
+            }
+        }
         if ($code -ne 0) { throw ('Observer '+$Action+' returned '+$code+'. Preserve the client and logs; do not unload the DLL.') }
     } finally { [Gt559Native]::FreeLibrary($localDll) | Out-Null }
     Write-Output ('Observer '+$Action+' completed. DLL remains resident until client exit.')

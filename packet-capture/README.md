@@ -54,7 +54,7 @@ adjacent manifest when `-DllPath` is provided.
 
 `admin-diagnostics.ps1` performs one-shot elevated read-only checks.
 `admin-capture.ps1 -Action Check|Start|Stop` invokes only the capture controller
-using `build-api\gt559_logger.dll`. Launch these through normal Windows
+using `build-external\gt559_logger.dll`. Launch these through normal Windows
 UAC with `Start-Process -Verb RunAs`; they save transcripts below
 `%LOCALAPPDATA%\GrowtopiaRewrite\analysis\5.59-admin` and exit. There is no
 persistent elevated command listener. A fresh elevated process is needed for
@@ -98,7 +98,9 @@ may contain login data; publish aggregate findings rather than raw captures.
 Own source is MIT licensed. Vendored MinHook v1.3.4 is pinned to commit
 `c3fcafdc10146beb5919319d0683e44e3c30d537`; its BSD license and HDE notices are
 retained in `vendor/minhook`. The local `hook.c` adaptation uses
-`VirtualProtectEx(GetCurrentProcess(), ...)` for patch protection and restoration;
+`VirtualProtectEx(GetCurrentProcess(), ...)` for patch protection and restoration,
+and skips that call when the external controller already owns a verified RWX
+transition. The controller restores the previous protections after control;
 see `docs/5.59-exe/networking/protection-probe.md` for evidence and verification.
 MinGW builds link GCC runtime libraries statically;
 their distribution terms include the GCC Runtime Library Exception. Windows

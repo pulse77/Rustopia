@@ -33,3 +33,28 @@ API semantics were checked against Microsoft's
 and
 [GetProcessMitigationPolicy documentation](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-getprocessmitigationpolicy),
 with enum values and field widths corroborated by installed Windows headers.
+
+## Explicit-process API inside the client
+
+The user restarted the client at the main menu. On verified PID 16456, the
+`build-api` DLL using `VirtualProtectEx(GetCurrentProcess(), ...)` still failed
+with MinHook `MH_ERROR_MEMORY_PROTECT` and recorded last-error 5. The session
+ended with zero records. External success therefore did not transfer to this
+in-process call path. Attribution remains unresolved.
+
+## External ownership of the protection transition
+
+The next controller revision makes the three verified five-byte hook ranges
+temporarily RWX through external `VirtualProtectEx`, calls the observer control
+export, and restores protections in reverse order after completion. Reverse
+order also handles the two receive entries sharing one page. On a remote-call
+timeout, protections are retained for inspection to avoid racing a pending code
+write. No process mitigation or supplied executable file is changed.
+
+The local MinHook adaptation skips a protection API call only when
+`VirtualQuery` verifies the whole patch range is already committed and exactly
+RWX. Otherwise it uses its normal explicit-process protection call. The fixture
+now has `--external-protection` coverage for the former branch, including hook
+activation, packet copies, hook removal and verification that original page
+protections were restored. Both fixture modes and Windows PowerShell 5.1 native
+controller smoke checks pass. Live attachment remains outstanding.

@@ -10,6 +10,6 @@ Start-Transcript -LiteralPath $log | Out-Null
 try {
     $principal = New-Object Security.Principal.WindowsPrincipal ([Security.Principal.WindowsIdentity]::GetCurrent())
     if (!$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Administrator token required.' }
-    & (Join-Path $PSScriptRoot 'capture.ps1') -Action $Action -DllPath (Join-Path $PSScriptRoot 'build-api\gt559_logger.dll')
+    & (Join-Path $PSScriptRoot 'capture.ps1') -Action $Action -DllPath (Join-Path $PSScriptRoot 'build-external\gt559_logger.dll')
 } catch { Write-Output ($_ | Out-String); exit 1 }
 finally { Stop-Transcript | Out-Null }

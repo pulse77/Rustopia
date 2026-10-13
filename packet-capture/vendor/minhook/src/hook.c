@@ -396,6 +396,8 @@ static MH_STATUS EnableHookLL(UINT pos, BOOL enable)
     DWORD  oldProtect;
     SIZE_T patchSize    = sizeof(JMP_REL);
     LPBYTE pPatchTarget = (LPBYTE)pHook->pTarget;
+    MEMORY_BASIC_INFORMATION memory;
+    BOOL externalWritable;
 
     if (pHook->patchAbove)
     {
@@ -403,10 +405,14 @@ static MH_STATUS EnableHookLL(UINT pos, BOOL enable)
         patchSize    += sizeof(JMP_REL_SHORT);
     }
 
-    // Local project adaptation: use the explicit-process Windows API. An
-    // elevated external probe succeeded while the original VirtualProtect
-    // call path failed in this target. This does not change process mitigations.
-    if (!VirtualProtectEx(GetCurrentProcess(), pPatchTarget, patchSize, PAGE_EXECUTE_READWRITE, &oldProtect))
+    // Local project adaptation: the verified external controller can own the
+    // temporary RWX transition. Skip a redundant in-process protection API
+    // call only if the complete patch range is already committed and RWX.
+    externalWritable = VirtualQuery(pPatchTarget, &memory, sizeof(memory)) == sizeof(memory)
+        && memory.State == MEM_COMMIT && memory.Protect == PAGE_EXECUTE_READWRITE
+        && (ULONG_PTR)pPatchTarget >= (ULONG_PTR)memory.BaseAddress
+        && (ULONG_PTR)pPatchTarget + patchSize <= (ULONG_PTR)memory.BaseAddress + memory.RegionSize;
+    if (!externalWritable && !VirtualProtectEx(GetCurrentProcess(), pPatchTarget, patchSize, PAGE_EXECUTE_READWRITE, &oldProtect))
         return MH_ERROR_MEMORY_PROTECT;
 
     if (enable)
@@ -430,7 +436,8 @@ static MH_STATUS EnableHookLL(UINT pos, BOOL enable)
             memcpy(pPatchTarget, pHook->backup, sizeof(JMP_REL));
     }
 
-    VirtualProtectEx(GetCurrentProcess(), pPatchTarget, patchSize, oldProtect, &oldProtect);
+    if (!externalWritable)
+        VirtualProtectEx(GetCurrentProcess(), pPatchTarget, patchSize, oldProtect, &oldProtect);
 
     // Just-in-case measure.
     FlushInstructionCache(GetCurrentProcess(), pPatchTarget, patchSize);

@@ -32,15 +32,45 @@ static Packet559 make_packet(const std::vector<std::uint8_t>& bytes,std::uint32_
     if(!bytes.empty()) { packet.data=new std::uint8_t[bytes.size()]; std::memcpy(packet.data,bytes.data(),bytes.size()); }
     return packet;
 }
-int main() {
+template<class F> static DWORD control(F call,bool external) {
+    if(!external) return call();
+    struct Page { void* address; DWORD old; };
+    std::vector<Page> pages;
+    void* targets[]={reinterpret_cast<void*>(FixtureSend),reinterpret_cast<void*>(FixtureService),reinterpret_cast<void*>(FixtureCheck)};
+    auto restore=[&] {
+        bool good=true;
+        for(auto it=pages.rbegin();it!=pages.rend();++it) {
+            DWORD ignored=0; good=VirtualProtectEx(GetCurrentProcess(),it->address,4096,it->old,&ignored)&&good;
+        }
+        return good;
+    };
+    for(auto target:targets) {
+        auto page=reinterpret_cast<void*>(reinterpret_cast<std::uintptr_t>(target)&~std::uintptr_t(4095));
+        bool seen=false; for(auto entry:pages) if(entry.address==page) seen=true;
+        if(seen) continue;
+        DWORD old=0;
+        if(!VirtualProtectEx(GetCurrentProcess(),page,4096,PAGE_EXECUTE_READWRITE,&old)) { restore(); throw std::runtime_error("Fixture protection transition failed"); }
+        pages.push_back({page,old});
+    }
+    DWORD result;
+    try { result=call(); } catch(...) { restore(); throw; }
+    require(restore(),"Fixture protection restoration failed");
+    for(auto entry:pages) {
+        MEMORY_BASIC_INFORMATION info{};
+        require(VirtualQuery(entry.address,&info,sizeof(info))==sizeof(info)&&info.Protect==entry.old,"Fixture protection was not restored");
+    }
+    return result;
+}
+int main(int argc,char** argv) {
     try {
+        const bool external=argc>1 && std::strcmp(argv[1],"--external-protection")==0;
         auto library=LoadLibraryW(L"gt559_logger.dll"); require(library!=nullptr,"DLL could not be loaded");
         auto start=reinterpret_cast<DWORD(WINAPI*)(FixtureConfig559*)>(GetProcAddress(library,"Gt559StartFixture"));
         auto stop=reinterpret_cast<DWORD(WINAPI*)(void*)>(GetProcAddress(library,"Gt559Stop"));
         auto path=reinterpret_cast<DWORD(WINAPI*)(wchar_t*)>(GetProcAddress(library,"Gt559FixturePath"));
         require(start && stop && path,"Missing DLL export");
         FixtureConfig559 config{FixtureMagic559,FixtureSend,FixtureService,FixtureCheck};
-        require(start(&config)==0,"Hooks did not start");
+        require(control([&]{return start(&config);},external)==0,"Hooks did not start");
         std::uint8_t peer[0x40]{}; const std::uint32_t connect_id=123;
         std::memcpy(peer+0x1c,&connect_id,4); peer[0x24]=127; peer[0x27]=1;
         const std::uint16_t port=17091; std::memcpy(peer+0x28,&port,2);
@@ -64,11 +94,12 @@ int main() {
         delete[] static_cast<std::uint8_t*>(incoming.data); incoming.data=nullptr;
         require(check(peer,&event)==1 && event.type==2,"Disconnect changed");
         require(service(peer,&event,0)==0,"Empty service changed");
-        Sleep(200); require(stop(nullptr)==0,"Stop failed");
+        Sleep(200); require(control([&]{return stop(nullptr);},external)==0,"Stop failed");
         auto after=make_packet(tx,1); require(send(peer,0,&after)==0,"Original send was not restored");
         wchar_t output[1024]{}; require(path(output)==0,"Capture path missing");
         std::wcout<<L"FIXTURE_CAPTURE="<<output<<L"\n";
         std::cout<<"Fixture passed: copied before free, accepted/rejected/empty sends, nested receive, events, last-error and stop.\n";
+        if(external) std::cout<<"External protection ownership and restoration passed.\n";
         // DLL and trampolines remain resident until exit, matching production.
         return 0;
     } catch(const std::exception& error) { std::cerr<<error.what()<<'\n'; return 1; }
