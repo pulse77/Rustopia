@@ -58,3 +58,26 @@ now has `--external-protection` coverage for the former branch, including hook
 activation, packet copies, hook removal and verification that original page
 protections were restored. Both fixture modes and Windows PowerShell 5.1 native
 controller smoke checks pass. Live attachment remains outstanding.
+
+## Live activation succeeded
+
+After another user-operated restart, the exact client was reverified as PID
+35708, module base `0x140000000`. The external-transition controller returned
+`Observer Start completed` and `Temporary hook-page protections restored` at
+2026-10-13 21:09:49 UTC. This verifies the controller's activation and restoration
+calls succeeded; it does not independently identify why the in-process calls
+were denied. Initial idle statistics were zero written/dropped/invalid/errors.
+The capture session is `20261013T210949611Z-pid35708` in the local analysis
+directory. User-operated login/world traffic validation is the next acceptance
+step; activation alone does not establish complete packet coverage.
+
+The user attempted login, reported that login failed, and deferred gameplay
+validation to another day. The active logger recorded 13 records: five TX
+packets (two application type 2, three type 3), six RX packets (two type 1,
+four type 3), and two connection events. Counters showed zero dropped records,
+invalid records or write errors. This confirms real bidirectional capture at
+the recovered boundaries, including plausible application-type values.
+Successful login, world entry, movement and tile interactions remain untested.
+The user attributes the login failure to the server; this capture has not yet
+independently established the cause. Clean Stop verification is pending the
+administrator UAC prompt. Raw payloads remain outside Git.

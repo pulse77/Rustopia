@@ -11,7 +11,13 @@ functions. It does not modify packet payloads. Receive packets are copied
 after ENet returns an event, before the game can destroy its packet. A shared
 thread-local depth guard avoids duplicate events when the receive APIs nest.
 
-## Current verification and blocker
+## Current verification
+
+Live hook activation succeeded on verified PID 35708 with the external
+protection controller. Its Start call completed and all temporary protections
+were restored. Initial idle counters were zero. Login/world packet capture and
+clean Stop validation remain outstanding; activation alone does not establish
+traffic coverage. See `docs/5.59-exe/networking/protection-probe.md`.
 
 The synthetic native fixture passes actual MinHook installation, accepted and
 rejected sends, empty packets, copying before payload destruction, a 300,000-byte
@@ -31,8 +37,9 @@ instrumentation of the individual Windows API call inside MinHook.
 An explicitly elevated read-only diagnostic verified that all three original
 fingerprints remained intact after the first failure. Their pages were committed
 image mappings with protection `0x20` (execute/read). This protection alone is
-not proof of VMProtect or the reason a protection change was refused. No live
-packet-capture success, protocol completeness or protection bypass is claimed.
+not proof of VMProtect or the reason a protection change was refused. These
+failures preceded the successful external-transition activation. Complete
+protocol coverage remains unverified.
 
 ## Build and local fixture
 
@@ -64,7 +71,7 @@ For manual control in Administrator PowerShell:
 
 ```powershell
 & .\packet-capture\capture.ps1 -Action Check
-# Start is currently blocked by the protection error described above.
+# Use the matching manifest/DLL; the tested external build is build-external.
 & .\packet-capture\capture.ps1 -Action Start
 & .\packet-capture\capture.ps1 -Action Stop
 ```

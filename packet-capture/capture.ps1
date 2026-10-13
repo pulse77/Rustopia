@@ -175,6 +175,14 @@ try {
             }
         }
         if ($code -ne 0) { throw ('Observer '+$Action+' returned '+$code+'. Preserve the client and logs; do not unload the DLL.') }
+        if ($Action -eq 'Stop') {
+            foreach ($hook in $profile.hooks) {
+                $bytes = Read-Bytes $process ([IntPtr]($base+[Convert]::ToInt64($hook.rva,16))) 32
+                $actual = ([BitConverter]::ToString($bytes)).Replace('-','').ToLowerInvariant()
+                if ($actual -ne $hook.prefix_hex) { throw ('Original hook bytes were not restored: '+$hook.name) }
+            }
+            Write-Output 'All three original hook fingerprints restored.'
+        }
     } finally { [Gt559Native]::FreeLibrary($localDll) | Out-Null }
     Write-Output ('Observer '+$Action+' completed. DLL remains resident until client exit.')
     Write-Output ('Logs: '+(Join-Path $env:LOCALAPPDATA 'GrowtopiaRewrite\analysis\5.59-packets'))

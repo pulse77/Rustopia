@@ -47,13 +47,15 @@ The packet allocator requests 0x30 bytes and writes the fields above. Event
 dispatch and peer-receive instructions corroborate event offsets, assembled
 packet ownership and channel storage. Host-connect copies the eight-byte
 address into peer+0x24. These are static Windows findings; live payload and
-endpoint validation remains outstanding because inline-hook activation failed.
+endpoint validation remains outstanding after successful hook activation.
 
-`packet-capture/README.md` records observer tests and the exact runtime blocker.
+`packet-capture/README.md` records observer tests and runtime verification.
 The first live preflight validated all three function fingerprints. Two Start
 attempts returned observer status 17 and no packets. The diagnostic retry
 established MinHook `MH_ERROR_MEMORY_PROTECT`, with Windows last-error 5 recorded
 after the API. Administrator control is available through normal UAC, and an
 elevated read-only diagnostic found original bytes still intact after the first
-failure. Attribution to VMProtect is unproven. Next investigation must determine
-why the protection change failed or establish an alternative observable boundary.
+failure. A later in-process explicit-API attempt also failed, but external
+protection transitions enabled successful Start on PID 35708 with restoration
+of temporary protections. Attribution to VMProtect is unproven. Live traffic
+and clean Stop validation are the next acceptance steps; see protection-probe.md.
