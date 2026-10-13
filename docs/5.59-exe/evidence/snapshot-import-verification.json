@@ -1,0 +1,62 @@
+[
+  {
+    "status": "fulfilled",
+    "value": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"name\":\"Growtopia-5.59-runtime-20261013.analysis.bin\",\"path\":\"/RuntimeSnapshots/Growtopia-5.59-runtime-20261013.analysis.bin\",\"executable_path\":\"/%LOCALAPPDATA%/GrowtopiaRewrite/analysis/5.59-runtime/snapshot-20261013T201111498Z/Growtopia-5.59-runtime-20261013.analysis.bin\",\"executable_format\":\"Portable Executable (PE)\",\"language\":\"x86:LE:64:default\",\"compiler\":\"windows\",\"address_size\":64,\"image_base\":\"140000000\",\"min_address\":\"140000000\",\"max_address\":\"1442101ff\",\"memory_size\":69245952,\"function_count\":0,\"symbol_count\":1,\"data_type_count\":23,\"creation_date\":\"Tue Oct 13 21:22:48 BST 2026\",\"memory_block_count\":12,\"address_spaces\":[{\"name\":\"ram\",\"start\":\"00000000\",\"end\":\"ffffffffffffffff\",\"size\":9223372036854775807,\"addressable_unit_size\":1,\"size_bytes\":9223372036854775807,\"address_size_bits\":64,\"is_default\":true,\"is_overlay\":false}],\"has_multiple_address_spaces\":false,\"has_overlay_spaces\":false,\"overlay_space_count\":0}"
+        }
+      ],
+      "structuredContent": {
+        "result": "{\"name\":\"Growtopia-5.59-runtime-20261013.analysis.bin\",\"path\":\"/RuntimeSnapshots/Growtopia-5.59-runtime-20261013.analysis.bin\",\"executable_path\":\"/%LOCALAPPDATA%/GrowtopiaRewrite/analysis/5.59-runtime/snapshot-20261013T201111498Z/Growtopia-5.59-runtime-20261013.analysis.bin\",\"executable_format\":\"Portable Executable (PE)\",\"language\":\"x86:LE:64:default\",\"compiler\":\"windows\",\"address_size\":64,\"image_base\":\"140000000\",\"min_address\":\"140000000\",\"max_address\":\"1442101ff\",\"memory_size\":69245952,\"function_count\":0,\"symbol_count\":1,\"data_type_count\":23,\"creation_date\":\"Tue Oct 13 21:22:48 BST 2026\",\"memory_block_count\":12,\"address_spaces\":[{\"name\":\"ram\",\"start\":\"00000000\",\"end\":\"ffffffffffffffff\",\"size\":9223372036854775807,\"addressable_unit_size\":1,\"size_bytes\":9223372036854775807,\"address_size_bits\":64,\"is_default\":true,\"is_overlay\":false}],\"has_multiple_address_spaces\":false,\"has_overlay_spaces\":false,\"overlay_space_count\":0}"
+      },
+      "isError": false
+    }
+  },
+  {
+    "status": "fulfilled",
+    "value": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"segments\":[{\"name\":\"Headers\",\"start\":\"140000000\",\"end\":\"1400003ff\",\"size\":1024,\"readable\":true,\"writable\":false,\"executable\":false,\"initialized\":true},{\"name\":\".text\",\"start\":\"140001000\",\"end\":\"141c211ff\",\"size\":29491712,\"readable\":true,\"writable\":false,\"executable\":true,\"initialized\":true},{\"name\":\".rdata\",\"start\":\"141c22000\",\"end\":\"1422119ff\",\"size\":6224384,\"readable\":true,\"writable\":false,\"executable\":false,\"initialized\":true},{\"name\":\".data\",\"start\":\"142212000\",\"end\":\"142547fff\",\"size\":3366912,\"readable\":true,\"writable\":true,\"executable\":false,\"initialized\":true},{\"name\":\".pdata\",\"start\":\"142548000\",\"end\":\"14266a1ff\",\"size\":1188352,\"readable\":true,\"writable\":false,\"executable\":false,\"initialized\":true},{\"name\":\"minATL\",\"start\":\"14266b000\",\"end\":\"14266b1ff\",\"size\":512,\"readable\":true,\"writable\":false,\"executable\":false,\"initialized\":true},{\"name\":\"_RDATA\",\"start\":\"14266c000\",\"end\":\"14266c1ff\",\"size\":512,\"readable\":true,\"writable\":false,\"executable\":false,\"initialized\":true},{\"name\":\".fptable\",\"start\":\"14266d000\",\"end\":\"14266d1ff\",\"size\":512,\"readable\":true,\"writable\":true,\"executable\":false,\"initialized\":true},{\"name\":\".xps0\",\"start\":\"14266e000\",\"end\":\"142d02fff\",\"size\":6901760,\"readable\":true,\"writable\":false,\"executable\":true,\"initialized\":true},{\"name\":\".xps1\",\"start\":\"142d03000\",\"end\":\"142d031ff\",\"size\":512,\"readable\":true,\"writable\":true,\"executable\":false,\"initialized\":true},{\"name\":\".xps2\",\"start\":\"142d04000\",\"end\":\"144207fff\",\"size\":22036480,\"readable\":true,\"writable\":false,\"executable\":true,\"initialized\":true},{\"name\":\".rsrc\",\"start\":\"144208000\",\"end\":\"1442101ff\",\"size\":33280,\"readable\":true,\"writable\":false,\"executable\":false,\"initialized\":true}],\"count\":12,\"offset\":0,\"total\":12}"
+        }
+      ],
+      "structuredContent": {
+        "result": "{\"segments\":[{\"name\":\"Headers\",\"start\":\"140000000\",\"end\":\"1400003ff\",\"size\":1024,\"readable\":true,\"writable\":false,\"executable\":false,\"initialized\":true},{\"name\":\".text\",\"start\":\"140001000\",\"end\":\"141c211ff\",\"size\":29491712,\"readable\":true,\"writable\":false,\"executable\":true,\"initialized\":true},{\"name\":\".rdata\",\"start\":\"141c22000\",\"end\":\"1422119ff\",\"size\":6224384,\"readable\":true,\"writable\":false,\"executable\":false,\"initialized\":true},{\"name\":\".data\",\"start\":\"142212000\",\"end\":\"142547fff\",\"size\":3366912,\"readable\":true,\"writable\":true,\"executable\":false,\"initialized\":true},{\"name\":\".pdata\",\"start\":\"142548000\",\"end\":\"14266a1ff\",\"size\":1188352,\"readable\":true,\"writable\":false,\"executable\":false,\"initialized\":true},{\"name\":\"minATL\",\"start\":\"14266b000\",\"end\":\"14266b1ff\",\"size\":512,\"readable\":true,\"writable\":false,\"executable\":false,\"initialized\":true},{\"name\":\"_RDATA\",\"start\":\"14266c000\",\"end\":\"14266c1ff\",\"size\":512,\"readable\":true,\"writable\":false,\"executable\":false,\"initialized\":true},{\"name\":\".fptable\",\"start\":\"14266d000\",\"end\":\"14266d1ff\",\"size\":512,\"readable\":true,\"writable\":true,\"executable\":false,\"initialized\":true},{\"name\":\".xps0\",\"start\":\"14266e000\",\"end\":\"142d02fff\",\"size\":6901760,\"readable\":true,\"writable\":false,\"executable\":true,\"initialized\":true},{\"name\":\".xps1\",\"start\":\"142d03000\",\"end\":\"142d031ff\",\"size\":512,\"readable\":true,\"writable\":true,\"executable\":false,\"initialized\":true},{\"name\":\".xps2\",\"start\":\"142d04000\",\"end\":\"144207fff\",\"size\":22036480,\"readable\":true,\"writable\":false,\"executable\":true,\"initialized\":true},{\"name\":\".rsrc\",\"start\":\"144208000\",\"end\":\"1442101ff\",\"size\":33280,\"readable\":true,\"writable\":false,\"executable\":false,\"initialized\":true}],\"count\":12,\"offset\":0,\"total\":12}"
+      },
+      "isError": false
+    }
+  },
+  {
+    "status": "fulfilled",
+    "value": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"address\":\"140001000\",\"length\":32,\"data\":[64,85,72,141,172,36,192,251,255,255,72,129,236,64,5,0,0,72,139,5,168,11,34,2,72,51,196,72,137,133,48,4],\"hex\":\"4055488dac24c0fbffff4881ec40050000488b05a80b22024833c44889853004\"}"
+        }
+      ],
+      "structuredContent": {
+        "result": "{\"address\":\"140001000\",\"length\":32,\"data\":[64,85,72,141,172,36,192,251,255,255,72,129,236,64,5,0,0,72,139,5,168,11,34,2,72,51,196,72,137,133,48,4],\"hex\":\"4055488dac24c0fbffff4881ec40050000488b05a80b22024833c44889853004\"}"
+      },
+      "isError": false
+    }
+  },
+  {
+    "status": "fulfilled",
+    "value": {
+      "content": [
+        {
+          "type": "text",
+          "text": "{\"address\":\"141d67e68\",\"length\":15,\"data\":[79,110,83,101,110,100,84,111,83,101,114,118,101,114,0],\"hex\":\"4f6e53656e64546f53657276657200\"}"
+        }
+      ],
+      "structuredContent": {
+        "result": "{\"address\":\"141d67e68\",\"length\":15,\"data\":[79,110,83,101,110,100,84,111,83,101,114,118,101,114,0],\"hex\":\"4f6e53656e64546f53657276657200\"}"
+      },
+      "isError": false
+    }
+  }
+]

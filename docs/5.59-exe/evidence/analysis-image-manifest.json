@@ -1,0 +1,268 @@
+{
+  "purpose": "Ghidra analysis container, not runnable PE",
+  "source_path": "%LOCALAPPDATA%\\GrowtopiaRewrite\\analysis\\5.59-runtime\\snapshot-20261013T201111498Z\\growtopia-mapped-image.bin",
+  "source_sha256": "3630c73a0e271510f56a2cad1b90b6d229e8e9004c4b9610512f2b815f214d32",
+  "derived_sha256": "9d0c931c144d2b5c880b1c784111aeb667e8ebd253ce58c4305d3ede65d99ee9",
+  "runtime_base": "0x140000000",
+  "dump_sha256": "e12d27b3b2d31504633bf5af58c517060e1c687c811fb1c2c2ea991f519514a7",
+  "patches": [
+    {
+      "offset": "0xa8",
+      "before": "9b2f2e03",
+      "after": "00000000",
+      "purpose": "Clear packed entry point; original entry is not recovered"
+    },
+    {
+      "offset": "0xd8",
+      "before": "ea8c5101",
+      "after": "00000000",
+      "purpose": "Clear invalidated PE checksum"
+    },
+    {
+      "offset": "0x108",
+      "before": "20192b0388000000",
+      "after": "0000000000000000",
+      "purpose": "Clear loader directory 0; captured bytes retained as section data"
+    },
+    {
+      "offset": "0x110",
+      "before": "a0582e0368010000",
+      "after": "0000000000000000",
+      "purpose": "Clear loader directory 1; captured bytes retained as section data"
+    },
+    {
+      "offset": "0x118",
+      "before": "0080200425800000",
+      "after": "0000000000000000",
+      "purpose": "Clear loader directory 2; captured bytes retained as section data"
+    },
+    {
+      "offset": "0x120",
+      "before": "d0320e04f04b1200",
+      "after": "0000000000000000",
+      "purpose": "Clear loader directory 3; captured bytes retained as section data"
+    },
+    {
+      "offset": "0x128",
+      "before": "00c85001f8390000",
+      "after": "0000000000000000",
+      "purpose": "Clear loader directory 4; captured bytes retained as section data"
+    },
+    {
+      "offset": "0x130",
+      "before": "0000000000000000",
+      "after": "0000000000000000",
+      "purpose": "Clear loader directory 5; captured bytes retained as section data"
+    },
+    {
+      "offset": "0x138",
+      "before": "0000000000000000",
+      "after": "0000000000000000",
+      "purpose": "Clear loader directory 6; captured bytes retained as section data"
+    },
+    {
+      "offset": "0x140",
+      "before": "0000000000000000",
+      "after": "0000000000000000",
+      "purpose": "Clear loader directory 7; captured bytes retained as section data"
+    },
+    {
+      "offset": "0x148",
+      "before": "0000000000000000",
+      "after": "0000000000000000",
+      "purpose": "Clear loader directory 8; captured bytes retained as section data"
+    },
+    {
+      "offset": "0x150",
+      "before": "f81c2d0328000000",
+      "after": "0000000000000000",
+      "purpose": "Clear loader directory 9; captured bytes retained as section data"
+    },
+    {
+      "offset": "0x158",
+      "before": "90310e0440010000",
+      "after": "0000000000000000",
+      "purpose": "Clear loader directory 10; captured bytes retained as section data"
+    },
+    {
+      "offset": "0x160",
+      "before": "0000000000000000",
+      "after": "0000000000000000",
+      "purpose": "Clear loader directory 11; captured bytes retained as section data"
+    },
+    {
+      "offset": "0x168",
+      "before": "0030d00218010000",
+      "after": "0000000000000000",
+      "purpose": "Clear loader directory 12; captured bytes retained as section data"
+    },
+    {
+      "offset": "0x170",
+      "before": "0000000000000000",
+      "after": "0000000000000000",
+      "purpose": "Clear loader directory 13; captured bytes retained as section data"
+    },
+    {
+      "offset": "0x178",
+      "before": "0000000000000000",
+      "after": "0000000000000000",
+      "purpose": "Clear loader directory 14; captured bytes retained as section data"
+    },
+    {
+      "offset": "0x180",
+      "before": "0000000000000000",
+      "after": "0000000000000000",
+      "purpose": "Clear loader directory 15; captured bytes retained as section data"
+    },
+    {
+      "offset": "0x198",
+      "before": "0000000000000000",
+      "after": "0002c20100100000",
+      "purpose": "Map .text file bytes to recorded virtual offset"
+    },
+    {
+      "offset": "0x1c0",
+      "before": "0000000000000000",
+      "after": "00fa5e000020c201",
+      "purpose": "Map .rdata file bytes to recorded virtual offset"
+    },
+    {
+      "offset": "0x1e8",
+      "before": "0000000000000000",
+      "after": "0060330000202102",
+      "purpose": "Map .data file bytes to recorded virtual offset"
+    },
+    {
+      "offset": "0x210",
+      "before": "0000000000000000",
+      "after": "0022120000805402",
+      "purpose": "Map .pdata file bytes to recorded virtual offset"
+    },
+    {
+      "offset": "0x238",
+      "before": "0000000000000000",
+      "after": "0002000000b06602",
+      "purpose": "Map minATL file bytes to recorded virtual offset"
+    },
+    {
+      "offset": "0x260",
+      "before": "0000000000000000",
+      "after": "0002000000c06602",
+      "purpose": "Map _RDATA file bytes to recorded virtual offset"
+    },
+    {
+      "offset": "0x288",
+      "before": "0000000000000000",
+      "after": "0002000000d06602",
+      "purpose": "Map .fptable file bytes to recorded virtual offset"
+    },
+    {
+      "offset": "0x2b0",
+      "before": "0000000000000000",
+      "after": "0050690000e06602",
+      "purpose": "Map .xps0 file bytes to recorded virtual offset"
+    },
+    {
+      "offset": "0x2d8",
+      "before": "0002000000040000",
+      "after": "000200000030d002",
+      "purpose": "Map .xps1 file bytes to recorded virtual offset"
+    },
+    {
+      "offset": "0x300",
+      "before": "0040500100060000",
+      "after": "004050010040d002",
+      "purpose": "Map .xps2 file bytes to recorded virtual offset"
+    },
+    {
+      "offset": "0x328",
+      "before": "0082000000465001",
+      "after": "0082000000802004",
+      "purpose": "Map .rsrc file bytes to recorded virtual offset"
+    }
+  ],
+  "sections": [
+    {
+      "name": ".text",
+      "rva": "0x1000",
+      "raw_offset": 4096,
+      "raw_size": 29491712,
+      "captured_content_sha256": "ad18f82fbb14ff965d556f258ab7f99d09859790ba02108ad692f7b563a34d8f"
+    },
+    {
+      "name": ".rdata",
+      "rva": "0x1c22000",
+      "raw_offset": 29499392,
+      "raw_size": 6224384,
+      "captured_content_sha256": "d0726aed576af2f51bed2a7a17a62d894ea9f0ec7a4c73e7cf717f84525dfe5e"
+    },
+    {
+      "name": ".data",
+      "rva": "0x2212000",
+      "raw_offset": 35725312,
+      "raw_size": 3366912,
+      "captured_content_sha256": "244be59f9e10762c72a08c191c09f58183f3a6b70b042b564627cd8d22136575"
+    },
+    {
+      "name": ".pdata",
+      "rva": "0x2548000",
+      "raw_offset": 39092224,
+      "raw_size": 1188352,
+      "captured_content_sha256": "31e52b7e7e880a93803bef52c521fcb098ee89b5d56c9eb0da73db9074d81780"
+    },
+    {
+      "name": "minATL",
+      "rva": "0x266b000",
+      "raw_offset": 40284160,
+      "raw_size": 512,
+      "captured_content_sha256": "9d908ecfb6b256def8b49a7c504e6c889c4b0e41fe6ce3e01863dd7b61a20aa0"
+    },
+    {
+      "name": "_RDATA",
+      "rva": "0x266c000",
+      "raw_offset": 40288256,
+      "raw_size": 512,
+      "captured_content_sha256": "3b6f9ae9e5076deffb39ef023be31bd09fca66d74f2782aa02dbd45ad86121ad"
+    },
+    {
+      "name": ".fptable",
+      "rva": "0x266d000",
+      "raw_offset": 40292352,
+      "raw_size": 512,
+      "captured_content_sha256": "54833d36dfe21a8f62846f6be1d6a4c041baeba5f24b35eccd6206a458250dab"
+    },
+    {
+      "name": ".xps0",
+      "rva": "0x266e000",
+      "raw_offset": 40296448,
+      "raw_size": 6901760,
+      "captured_content_sha256": "7ae8b1e56992dc1afa9b11b81d6f5d1db4f4be4087d5c94ae497f961d9727f22"
+    },
+    {
+      "name": ".xps1",
+      "rva": "0x2d03000",
+      "raw_offset": 47198208,
+      "raw_size": 512,
+      "captured_content_sha256": "1aa7ceec6890d46cf2003c003d8057acb644c5d1e7bd5bf21ab0a98bd455cbb7"
+    },
+    {
+      "name": ".xps2",
+      "rva": "0x2d04000",
+      "raw_offset": 47202304,
+      "raw_size": 22036480,
+      "captured_content_sha256": "0eec82d96f54899ed8602796f550d9c1edd2db5a4fd3ae4f6e1742532a33ce94"
+    },
+    {
+      "name": ".rsrc",
+      "rva": "0x4208000",
+      "raw_offset": 69238784,
+      "raw_size": 33280,
+      "captured_content_sha256": "3c55ed2cc9e7ef24f512171032938eebcaefe3a183ab63d99573067314500f9a"
+    }
+  ],
+  "limitations": [
+    "Loader metadata is deliberately disabled, not reconstructed.",
+    "No original entry point, relocation repair, import repair, or protection removal is established.",
+    "Initialize analysis from verified code anchors; avoid assuming packed entry/stale unwind data supplies valid roots."
+  ]
+}

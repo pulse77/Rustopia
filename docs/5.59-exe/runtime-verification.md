@@ -83,3 +83,31 @@ Format references used: Microsoft's
 [MINIDUMP_HEADER](https://learn.microsoft.com/en-us/windows/win32/api/minidumpapiset/ns-minidumpapiset-minidump_header),
 [MINIDUMP_MODULE](https://learn.microsoft.com/en-us/windows/win32/api/minidumpapiset/ns-minidumpapiset-minidump_module)
 and [MINIDUMP_MEMORY64_LIST](https://learn.microsoft.com/en-us/windows/win32/api/minidumpapiset/ns-minidumpapiset-minidump_memory64_list).
+
+## Separate Ghidra snapshot import
+
+On 2026-10-13 the snapshot was imported into the existing `Growtopia 5.59`
+project as `/RuntimeSnapshots/Growtopia-5.59-runtime-20261013.analysis.bin`.
+Explicit program name: `Growtopia-5.59-runtime-20261013.analysis.bin`.
+Ghidra reports AMD64 Windows, base `0x140000000`, and 12 initialized memory
+blocks. Initial function count is zero: this is loaded data awaiting focused
+analysis, not a claim that the networking functions have been recovered.
+Automatic analysis was disabled for this import to avoid trusting packed
+startup and opaque unwind metadata as function seeds.
+
+`evidence/build_analysis_image.py` creates a derived PE analysis container
+from the hash-verified mapped image. It changes only the captured PE header:
+section raw offsets/sizes describe the virtual-layout bytes; packed entry,
+checksum and loader data directories are cleared. These directories are
+disabled for import, not reconstructed; their captured bytes remain in the
+sections for subsequent inspection. This derived file is not runnable.
+Section bytes beyond the header are checked against the input, and every
+change is retained in `evidence/analysis-image-manifest.json`. The container
+SHA-256 is `9d0c931c144d2b5c880b1c784111aeb667e8ebd253ce58c4305d3ede65d99ee9`.
+The proprietary container stays beside the mapped image outside Git.
+
+Ghidra reads corroborated the first 32 `.text` bytes at `0x140001000` and
+`OnSendToServer` at `0x141d67e68`; results and initialized block inventory are
+retained in `evidence/snapshot-import-verification.json`. A provenance bookmark
+was added at the snapshot program's image base and that program was saved.
+The original packed program and Android library were preserved unchanged.
