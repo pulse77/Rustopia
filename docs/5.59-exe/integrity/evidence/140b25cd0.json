@@ -1,0 +1,5 @@
+{
+  "name": "FUN_140b25cd0",
+  "address": "140b25cd0",
+  "decompiled": "\r\nvoid FUN_140b25cd0(undefined8 param_1,undefined4 *param_2,undefined4 *param_3,undefined4 param_4,\r\n                  undefined4 param_5)\r\n\r\n{\r\n  longlong lVar1;\r\n  undefined1 uStack_48;\r\n  undefined4 uStack_47;\r\n  undefined2 uStack_43;\r\n  undefined1 uStack_41;\r\n  undefined4 uStack_40;\r\n  undefined8 uStack_3c;\r\n  undefined4 uStack_34;\r\n  undefined4 uStack_30;\r\n  undefined4 uStack_2c;\r\n  undefined4 uStack_28;\r\n  undefined4 uStack_24;\r\n  undefined8 uStack_20;\r\n  undefined8 uStack_18;\r\n  \r\n  FUN_140b1c540(&uStack_48);\r\n  uStack_2c = param_2[1];\r\n  uStack_24 = param_3[1];\r\n  uStack_20 = 0;\r\n  uStack_18 = 0;\r\n  uStack_47 = 0;\r\n  uStack_30 = *param_2;\r\n  uStack_28 = *param_3;\r\n  uStack_43 = 0;\r\n  uStack_41 = 0;\r\n  uStack_3c = 0;\r\n  uStack_40 = param_5;\r\n  uStack_48 = 0x19;\r\n  uStack_34 = param_4;\r\n  lVar1 = FUN_140978910();\r\n  FUN_140c3c9c0(4,&uStack_48,0x38,0,*(undefined8 *)(*(longlong *)(lVar1 + 0xad0) + 0x90),1);\r\n  return;\r\n}\r\n\r\n"
+}

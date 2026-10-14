@@ -1,0 +1,5 @@
+{
+  "name": "FUN_141264f40",
+  "address": "141264f40",
+  "decompiled": "\r\nulonglong FUN_141264f40(byte *param_1,uint param_2)\r\n\r\n{\r\n  byte *pbVar1;\r\n  ulonglong uVar2;\r\n  byte bVar3;\r\n  ulonglong uVar4;\r\n  \r\n  if (param_1 == (byte *)0x0) {\r\n    return 0;\r\n  }\r\n  uVar2 = 0x55555555;\r\n  if (param_2 == 0) {\r\n    bVar3 = *param_1;\r\n    if (*param_1 != 0) {\r\n      do {\r\n        pbVar1 = param_1 + 1;\r\n        param_1 = param_1 + 1;\r\n        uVar2 = (ulonglong)((int)uVar2 * 0x20 + (int)(uVar2 >> 0x1b) + (uint)bVar3);\r\n        bVar3 = *pbVar1;\r\n      } while (*pbVar1 != 0);\r\n      return uVar2;\r\n    }\r\n  }\r\n  else if (0 < (int)param_2) {\r\n    uVar4 = (ulonglong)param_2;\r\n    do {\r\n      bVar3 = *param_1;\r\n      param_1 = param_1 + 1;\r\n      uVar2 = (ulonglong)((int)uVar2 * 0x20 + (int)(uVar2 >> 0x1b) + (uint)bVar3);\r\n      uVar4 = uVar4 - 1;\r\n    } while (uVar4 != 0);\r\n  }\r\n  return uVar2;\r\n}\r\n\r\n"
+}

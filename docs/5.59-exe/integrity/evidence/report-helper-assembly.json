@@ -1,0 +1,181 @@
+{
+  "instructions": [
+    {
+      "address": "140b25cd0",
+      "instruction": "MOV qword ptr [RSP + 0x8],RBX"
+    },
+    {
+      "address": "140b25cd5",
+      "instruction": "MOV qword ptr [RSP + 0x10],RSI"
+    },
+    {
+      "address": "140b25cda",
+      "instruction": "PUSH RDI"
+    },
+    {
+      "address": "140b25cdb",
+      "instruction": "SUB RSP,0x70"
+    },
+    {
+      "address": "140b25cdf",
+      "instruction": "LEA RCX,[RSP + 0x30]"
+    },
+    {
+      "address": "140b25ce4",
+      "instruction": "MOV ESI,R9D"
+    },
+    {
+      "address": "140b25ce7",
+      "instruction": "MOV RDI,R8"
+    },
+    {
+      "address": "140b25cea",
+      "instruction": "MOV RBX,RDX"
+    },
+    {
+      "address": "140b25ced",
+      "instruction": "CALL 0x140b1c540"
+    },
+    {
+      "address": "140b25cf2",
+      "instruction": "MOVSS XMM1,dword ptr [RBX + 0x4]"
+    },
+    {
+      "address": "140b25cf7",
+      "instruction": "XOR EAX,EAX"
+    },
+    {
+      "address": "140b25cf9",
+      "instruction": "XORPS XMM0,XMM0"
+    },
+    {
+      "address": "140b25cfc",
+      "instruction": "MOVSS dword ptr [RSP + 0x4c],XMM1"
+    },
+    {
+      "address": "140b25d02",
+      "instruction": "MOVSS XMM1,dword ptr [RDI + 0x4]"
+    },
+    {
+      "address": "140b25d07",
+      "instruction": "MOVDQU xmmword ptr [RSP + 0x58],XMM0"
+    },
+    {
+      "address": "140b25d0d",
+      "instruction": "MOV dword ptr [RSP + 0x31],EAX"
+    },
+    {
+      "address": "140b25d11",
+      "instruction": "MOVSS XMM0,dword ptr [RBX]"
+    },
+    {
+      "address": "140b25d15",
+      "instruction": "MOVSS dword ptr [RSP + 0x48],XMM0"
+    },
+    {
+      "address": "140b25d1b",
+      "instruction": "MOVSS XMM0,dword ptr [RDI]"
+    },
+    {
+      "address": "140b25d1f",
+      "instruction": "MOV word ptr [RSP + 0x35],AX"
+    },
+    {
+      "address": "140b25d24",
+      "instruction": "MOV byte ptr [RSP + 0x37],AL"
+    },
+    {
+      "address": "140b25d28",
+      "instruction": "MOV qword ptr [RSP + 0x3c],RAX"
+    },
+    {
+      "address": "140b25d2d",
+      "instruction": "MOV EAX,dword ptr [RSP + 0xa0]"
+    },
+    {
+      "address": "140b25d34",
+      "instruction": "MOVSS dword ptr [RSP + 0x50],XMM0"
+    },
+    {
+      "address": "140b25d3a",
+      "instruction": "MOVSS dword ptr [RSP + 0x54],XMM1"
+    },
+    {
+      "address": "140b25d40",
+      "instruction": "MOV dword ptr [RSP + 0x44],ESI"
+    },
+    {
+      "address": "140b25d44",
+      "instruction": "MOV dword ptr [RSP + 0x38],EAX"
+    },
+    {
+      "address": "140b25d48",
+      "instruction": "MOV byte ptr [RSP + 0x30],0x19"
+    },
+    {
+      "address": "140b25d4d",
+      "instruction": "CALL 0x140978910"
+    },
+    {
+      "address": "140b25d52",
+      "instruction": "MOV dword ptr [RSP + 0x28],0x1"
+    },
+    {
+      "address": "140b25d5a",
+      "instruction": "LEA RDX,[RSP + 0x30]"
+    },
+    {
+      "address": "140b25d5f",
+      "instruction": "XOR R9D,R9D"
+    },
+    {
+      "address": "140b25d62",
+      "instruction": "MOV R8D,0x38"
+    },
+    {
+      "address": "140b25d68",
+      "instruction": "MOV ECX,0x4"
+    },
+    {
+      "address": "140b25d6d",
+      "instruction": "MOV RAX,qword ptr [RAX + 0xad0]"
+    },
+    {
+      "address": "140b25d74",
+      "instruction": "MOV RAX,qword ptr [RAX + 0x90]"
+    },
+    {
+      "address": "140b25d7b",
+      "instruction": "MOV qword ptr [RSP + 0x20],RAX"
+    },
+    {
+      "address": "140b25d80",
+      "instruction": "CALL 0x140c3c9c0"
+    },
+    {
+      "address": "140b25d85",
+      "instruction": "LEA R11,[RSP + 0x70]"
+    },
+    {
+      "address": "140b25d8a",
+      "instruction": "MOV RBX,qword ptr [R11 + 0x10]"
+    },
+    {
+      "address": "140b25d8e",
+      "instruction": "MOV RSI,qword ptr [R11 + 0x18]"
+    },
+    {
+      "address": "140b25d92",
+      "instruction": "MOV RSP,R11"
+    },
+    {
+      "address": "140b25d95",
+      "instruction": "POP RDI"
+    },
+    {
+      "address": "140b25d96",
+      "instruction": "RET"
+    }
+  ],
+  "count": 44
+}

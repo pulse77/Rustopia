@@ -1,0 +1,5 @@
+{
+  "name": "FUN_140ada5f0",
+  "address": "140ada5f0",
+  "decompiled": "\r\n/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */\r\n\r\nulonglong FUN_140ada5f0(longlong param_1)\r\n\r\n{\r\n  undefined4 uVar1;\r\n  int iVar2;\r\n  undefined8 uVar3;\r\n  ulonglong uVar4;\r\n  float fVar5;\r\n  \r\n  uVar3 = FUN_140978940();\r\n  uVar1 = FUN_140dca250(uVar3);\r\n  uVar4 = FUN_140dca570(uVar1);\r\n  if ((uint)uVar4 < *(uint *)(param_1 + 0x10c)) {\r\n    return uVar4 & 0xffffffffffffff00;\r\n  }\r\n  fVar5 = _DAT_1422ddfc0 - _DAT_1422ddfcc * 0.5;\r\n  uVar3 = FUN_140978940();\r\n  uVar1 = FUN_140dca250(uVar3);\r\n  iVar2 = FUN_140dca570(uVar1);\r\n  iVar2 = iVar2 + (int)fVar5;\r\n  *(int *)(param_1 + 0x10c) = iVar2;\r\n  return CONCAT71((uint7)(uint3)((uint)iVar2 >> 8),1);\r\n}\r\n\r\n"
+}
