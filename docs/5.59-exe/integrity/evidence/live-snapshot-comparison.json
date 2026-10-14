@@ -1,0 +1,57 @@
+{
+  "captured_at": {
+    "current_time": "2026-10-14 22:44:12 UTC"
+  },
+  "pid": 29384,
+  "module_base": "0x140000000",
+  "comparisons": [
+    {
+      "name": "error49-reference",
+      "rva": "0xb357dc",
+      "length": 7,
+      "equal": true,
+      "live_sha256": "c91ed542c1876d436a7623dbf806ea6473e30b617f1363afa8d7ab09bf46ae5a",
+      "snapshot_sha256": "c91ed542c1876d436a7623dbf806ea6473e30b617f1363afa8d7ab09bf46ae5a"
+    },
+    {
+      "name": "update-function",
+      "rva": "0xb353d0",
+      "length": 1194,
+      "equal": true,
+      "live_sha256": "aab3b33b3675c01aafedef0c24f88c307ee63c091ecf1353f83d700c0eaae672",
+      "snapshot_sha256": "aab3b33b3675c01aafedef0c24f88c307ee63c091ecf1353f83d700c0eaae672"
+    },
+    {
+      "name": "report-helper",
+      "rva": "0xb25cd0",
+      "length": 199,
+      "equal": true,
+      "live_sha256": "0589a50079a13cb08d0168fe75edc3de5afff18342dba5c1f17b3ebd665b32af",
+      "snapshot_sha256": "0589a50079a13cb08d0168fe75edc3de5afff18342dba5c1f17b3ebd665b32af"
+    },
+    {
+      "name": "report-helper-copy",
+      "rva": "0xb3db50",
+      "length": 199,
+      "equal": true,
+      "live_sha256": "d2766bd18572518bca7f66f249cf57b9ae108e041094e630f78bffb2a2f67d7a",
+      "snapshot_sha256": "d2766bd18572518bca7f66f249cf57b9ae108e041094e630f78bffb2a2f67d7a"
+    },
+    {
+      "name": "rolling-hash",
+      "rva": "0x1264f40",
+      "length": 107,
+      "equal": true,
+      "live_sha256": "6d881dbf42a5d7a4fc29184657a26365a8a6aec7cfd3a040ea2b33897d3d17db",
+      "snapshot_sha256": "6d881dbf42a5d7a4fc29184657a26365a8a6aec7cfd3a040ea2b33897d3d17db"
+    },
+    {
+      "name": "protected-wrapper",
+      "rva": "0x2672ead",
+      "length": 90,
+      "equal": true,
+      "live_sha256": "9ee75d8acce85c9c7b752419c61c91ad8e793fc5c6f18b73c0049bf45d51f3dc",
+      "snapshot_sha256": "9ee75d8acce85c9c7b752419c61c91ad8e793fc5c6f18b73c0049bf45d51f3dc"
+    }
+  ]
+}
