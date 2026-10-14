@@ -1,0 +1,1592 @@
+[
+  {
+    "sequence": 4,
+    "event_line": 10,
+    "elapsed": 0.2381343,
+    "qpc": 9117477252508,
+    "direction": "rx",
+    "connection_id": 1,
+    "blob_offset": 526,
+    "captured_length": 177,
+    "callback": "OnSendToServer",
+    "port": 17113,
+    "argument_shapes": [
+      {
+        "index": 0,
+        "tag": 2
+      },
+      {
+        "index": 1,
+        "tag": 9
+      },
+      {
+        "index": 2,
+        "tag": 9
+      },
+      {
+        "index": 3,
+        "tag": 9
+      },
+      {
+        "index": 4,
+        "tag": 2
+      },
+      {
+        "index": 5,
+        "tag": 9
+      },
+      {
+        "index": 6,
+        "tag": 2
+      }
+    ],
+    "slot5": 1
+  },
+  {
+    "sequence": 17,
+    "event_line": 24,
+    "elapsed": 1.6603638,
+    "qpc": 9117491474803,
+    "direction": "tx",
+    "connection_id": 2,
+    "blob_offset": 8429,
+    "captured_length": 23,
+    "application_type": 2,
+    "text": "action|enter_game\n",
+    "last_byte_hex": "00"
+  },
+  {
+    "sequence": 31,
+    "event_line": 39,
+    "elapsed": 2.2805812,
+    "qpc": 9117497676977,
+    "direction": "rx",
+    "connection_id": 2,
+    "blob_offset": 13347,
+    "captured_length": 112,
+    "update": {
+      "subtype": 1,
+      "byte5": 0,
+      "byte6": 0,
+      "byte7": 0,
+      "net_id": -1,
+      "word12": 0,
+      "flags": 8,
+      "float20": 0.0,
+      "data": 0,
+      "x": 0.0,
+      "y": 0.0,
+      "vx": 0.0,
+      "vy": 0.0,
+      "float44": 0.0,
+      "tile_x": 0,
+      "tile_y": 0,
+      "extension_length": 51
+    },
+    "variants": [
+      {
+        "index": 0,
+        "tag": 2,
+        "value": "OnSetBux"
+      },
+      {
+        "index": 1,
+        "tag": 10,
+        "value": 24
+      },
+      {
+        "index": 2,
+        "tag": 9,
+        "value": 1
+      },
+      {
+        "index": 3,
+        "tag": 9,
+        "value": 0
+      },
+      {
+        "index": 4,
+        "tag": 4,
+        "value": [
+          68096.0,
+          0.0,
+          0.0
+        ]
+      }
+    ]
+  },
+  {
+    "sequence": 46,
+    "event_line": 54,
+    "elapsed": 2.3486954,
+    "qpc": 9117498358119,
+    "direction": "rx",
+    "connection_id": 2,
+    "blob_offset": 14911,
+    "captured_length": 132,
+    "callback": "OnSendToServer",
+    "port": 17029,
+    "argument_shapes": [
+      {
+        "index": 0,
+        "tag": 2
+      },
+      {
+        "index": 1,
+        "tag": 9
+      },
+      {
+        "index": 2,
+        "tag": 9
+      },
+      {
+        "index": 3,
+        "tag": 9
+      },
+      {
+        "index": 4,
+        "tag": 2
+      },
+      {
+        "index": 5,
+        "tag": 9
+      }
+    ],
+    "slot5": 2
+  },
+  {
+    "sequence": 58,
+    "event_line": 67,
+    "elapsed": 2.9515153,
+    "qpc": 9117504386318,
+    "direction": "tx",
+    "connection_id": 3,
+    "blob_offset": 22690,
+    "captured_length": 56,
+    "application_type": 2,
+    "text": "action|enter_game\ninvitedWorld|\ncrossplaySetting|0\n",
+    "last_byte_hex": "00"
+  },
+  {
+    "sequence": 65,
+    "event_line": 74,
+    "elapsed": 3.0890452,
+    "qpc": 9117505761617,
+    "direction": "rx",
+    "connection_id": 3,
+    "blob_offset": 26571,
+    "captured_length": 112,
+    "update": {
+      "subtype": 1,
+      "byte5": 0,
+      "byte6": 0,
+      "byte7": 0,
+      "net_id": -1,
+      "word12": 0,
+      "flags": 8,
+      "float20": 0.0,
+      "data": 0,
+      "x": 0.0,
+      "y": 0.0,
+      "vx": 0.0,
+      "vy": 0.0,
+      "float44": 0.0,
+      "tile_x": 0,
+      "tile_y": 0,
+      "extension_length": 51
+    },
+    "variants": [
+      {
+        "index": 0,
+        "tag": 2,
+        "value": "OnSetBux"
+      },
+      {
+        "index": 1,
+        "tag": 10,
+        "value": 24
+      },
+      {
+        "index": 2,
+        "tag": 9,
+        "value": 1
+      },
+      {
+        "index": 3,
+        "tag": 9,
+        "value": 0
+      },
+      {
+        "index": 4,
+        "tag": 4,
+        "value": [
+          68097.0,
+          0.0,
+          0.0
+        ]
+      }
+    ]
+  },
+  {
+    "sequence": 77,
+    "event_line": 86,
+    "elapsed": 3.2226805,
+    "qpc": 9117507097970,
+    "direction": "rx",
+    "connection_id": 3,
+    "blob_offset": 76685,
+    "captured_length": 492,
+    "callback": "OnSpawn",
+    "spawn_fields": {
+      "spawn": "avatar",
+      "netID": "3",
+      "colrect": "0|0|20|30",
+      "posXY": "1440|736",
+      "country": "us",
+      "invis": "0",
+      "mstate": "0",
+      "smstate": "0",
+      "type": "local"
+    },
+    "spawn_field_names": [
+      "spawn",
+      "netID",
+      "userID",
+      "eid",
+      "ip",
+      "colrect",
+      "posXY",
+      "name",
+      "titleIcon",
+      "country",
+      "invis",
+      "mstate",
+      "smstate",
+      "onlineID",
+      "type"
+    ]
+  },
+  {
+    "sequence": 83,
+    "event_line": 92,
+    "elapsed": 3.4889911,
+    "qpc": 9117509761076,
+    "direction": "rx",
+    "connection_id": 3,
+    "blob_offset": 77604,
+    "captured_length": 55,
+    "application_type": 3,
+    "text": "action|play_sfx\nfile|audio/door_open.wav\ndelayMS|0",
+    "last_byte_hex": "00"
+  },
+  {
+    "sequence": 87,
+    "event_line": 96,
+    "elapsed": 3.4890194,
+    "qpc": 9117509761359,
+    "direction": "rx",
+    "connection_id": 3,
+    "blob_offset": 78112,
+    "captured_length": 143,
+    "update": {
+      "subtype": 1,
+      "byte5": 0,
+      "byte6": 0,
+      "byte7": 0,
+      "net_id": 3,
+      "word12": 0,
+      "flags": 8,
+      "float20": 0.0,
+      "data": 100,
+      "x": 0.0,
+      "y": 0.0,
+      "vx": 0.0,
+      "vy": 0.0,
+      "float44": 0.0,
+      "tile_x": 0,
+      "tile_y": 0,
+      "extension_length": 82
+    },
+    "variants": [
+      {
+        "index": 0,
+        "tag": 2,
+        "value": "OnSetClothing"
+      },
+      {
+        "index": 1,
+        "tag": 4,
+        "value": [
+          0.0,
+          0.0,
+          370.0
+        ]
+      },
+      {
+        "index": 2,
+        "tag": 4,
+        "value": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "index": 3,
+        "tag": 4,
+        "value": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "index": 4,
+        "tag": 5,
+        "value": 2190853119
+      },
+      {
+        "index": 5,
+        "tag": 4,
+        "value": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    ]
+  },
+  {
+    "sequence": 95,
+    "event_line": 104,
+    "elapsed": 3.4890645,
+    "qpc": 9117509761810,
+    "direction": "rx",
+    "connection_id": 3,
+    "blob_offset": 80400,
+    "captured_length": 53,
+    "application_type": 3,
+    "text": "action|play_sfx\nfile|audio/choir.wav\ndelayMS|200",
+    "last_byte_hex": "65"
+  },
+  {
+    "sequence": 96,
+    "event_line": 105,
+    "elapsed": 3.4890696,
+    "qpc": 9117509761861,
+    "direction": "rx",
+    "connection_id": 3,
+    "blob_offset": 80453,
+    "captured_length": 6032,
+    "update": {
+      "subtype": 1,
+      "byte5": 0,
+      "byte6": 0,
+      "byte7": 0,
+      "net_id": -1,
+      "word12": 0,
+      "flags": 8,
+      "float20": 0.0,
+      "data": 1000,
+      "x": 0.0,
+      "y": 0.0,
+      "vx": 0.0,
+      "vy": 0.0,
+      "float44": 0.0,
+      "tile_x": 0,
+      "tile_y": 0,
+      "extension_length": 5971
+    },
+    "variants": [
+      {
+        "index": 0,
+        "tag": 2,
+        "value": "OnDialogRequest"
+      },
+      {
+        "index": 1,
+        "tag": 2,
+        "value": "\ufeffset_default_color|`o\nadd_label_with_icon|big|`wThe Growtopia Gazette``|left|5016|\nadd_spacer|small|\nadd_image_button|banner|interface/large/ww_day_03.rttex|bannerlayout||\nadd_spacer|small|\nadd_textbox|`wOctober 14th: `5Wonder Week Day 3: Super Stingers!``|left|\nadd_spacer|small|\nadd_image_button|iotm_layout|interface/large/gazette/gazette_3columns_feature_btn07.rttex|3imageslayout|OPENSTORE|main/super_stingers|\nadd_image_button|iotm_layout|interface/large/gazette/gazette_3columns_feature_btn12.rttex|3imageslayout|OPENSTORE|main/gems_bundle06|\nadd_image_button|iotm_layout|interface/large/gazette/gazette_3columns_feature_btn13.rttex|3imageslayout|OPENSTORE|main/wonder_provider|\nadd_spacer|small|\nadd_textbox|Are you ready to wonder what's in store? It's `2Wonder Week`` and we've got a week full of wonder-ful new items dropping every single day!|left|\nadd_spacer|small|\nadd_textbox|Looking sharp, Growtopians! `2Wonder Week`` strikes again on Day 3 with the `8Super Stingers``! Armed with sharp blades, these wonders will have you making your point in every encounter! Take a stab at greatness, give your foes a prickly reception, and show them you're a cut above the rest! Who knew looking this sharp could sting so much?|left|\nadd_spacer|small|\nadd_textbox|That's not all! Keep the surprises coming with the `8Wonder Provider``! Grab yours from the Store, place it in your world, and punch it every day for a surprise reward from its pool of wonders! Feeling a little nostalgic? Crack open a `8Chest of Wonders`` for a chance to score an item from a past `2Wonder Week``!|left|\nadd_spacer|small|\nadd_textbox|March into the spotlight and conquer the fashion battlefield with the October Grow Pass items!|left|\nadd_spacer|small|\nadd_label_with_icon|small|Item of the Season: `2Domination Armor``|left|24|\nadd_label_with_icon|small|Royal Item of the Season: `2Royal Domination Armor``|left|24|\nadd_label_with_icon|small|Subscriber Item: `8Drape Coat`` chosen by iPlugPlay!|left|24|\nadd_spacer|small|\nadd_textbox|Freebie alert! Complete offers and earn for free!|left|\nadd_url_button|open_store|`wEarn Free Gems with Xsolla``|noflags|OPENSTORE|main/xsollawall|0|0|\nadd_url_button|open_store|`wEarn Free Gems with MyChips``|noflags|OPENSTORE|main/mafwall|0|0|\nadd_spacer|small|\nadd_textbox|The Growtopia survey for the September Update is still open! By completing the survey, you will receive `21 Growtoken`` if you have Advanced Account Protection enabled. Complete the survey and claim your reward on your mobile device to let us know what you think!|left|\nadd_spacer|small|\nadd_url_button|survey|`wGive us your opinion!``|noflags|OPENSURVEY||\nadd_spacer|small|\nadd_textbox|Don't forget to join our `2Official Growtopia Discord Server`` on `2discord.gg/growtopia`` or click the link below!|left|\nadd_spacer|small|\nadd_image_button|iotm_layout|interface/large/gazette/gazette_3columns_community_btn01.rttex|3imageslayout|OPENCOMMUNITY|community_growtorials/TUTORIAL_DOORS|\nadd_image_button|gazette_DiscordServer|interface/large/gazette/gazette_3columns_community_btn04.rttex|3imageslayout|https://discord.gg/growtopia|Would you like to join our Discord Server?|\nadd_image_button|gazette_Youtube|interface/large/gazette/gazette_3columns_community_btn03.rttex|3imageslayout|https://tiktok.com/@growtopia|Would you like to open this in TikTok?|\nadd_spacer|small|\nadd_textbox|Visit our Social Media pages for more Content!|left|\nadd_spacer|small|\nadd_image_button|gazette_DiscordServer|interface/large/gazette/gazette_5columns_social_btn01.rttex|7imageslayout20|https://discord.gg/growtopia|Would you like to join our Discord Server?|\nadd_image_button|gazette_Instagram|interface/large/gazette/gazette_5columns_social_btn02.rttex|7imageslayout20|https://www.instagram.com/growtopia|Would you like to open this in Instagram?|\nadd_image_button|gazette_TikTok|interface/large/gazette/gazette_5columns_social_btn03.rttex|7imageslayout20|https://tiktok.com/@growtopia|Would you like to open this in TikTok?|\nadd_image_button|gazette_Twitch|interface/large/gazette/gazette_5columns_social_btn04.rttex|7imageslayout20|https://www.twitch.tv/growtopiagameofficial|Would you like to open this in Twitch?|\nadd_image_button|gazette_Twitter|interface/large/gazette/gazette_5columns_social_btn06.rttex|7imageslayout20|https://twitter.com/growtopiagame|Would you like to open this in X?|\nadd_image_button|gazette_Youtube|interface/large/gazette/gazette_5columns_btn04.rttex|7imageslayout20|https://www.youtube.com/growtopia_official|Would you like to open this in Youtube?|\nadd_image_button|gazette_Facebook|interface/large/gazette/gazette_5columns_btn05.rttex|7imageslayout20|https://www.facebook.com/growtopia|Would you like to open this in Facebook?|\nadd_spacer|small|\nadd_image_button|gazette_PrivacyPolicy|interface/large/gazette/gazette_3columns_policy_btn02.rttex|3imageslayout|https://legal.ubi.com/privacypolicy/en-INTL|Do you want to read the Privacy Policy?|\nadd_image_button|gazette_GrowtopianCode|interface/large/gazette/gazette_3columns_policy_btn01.rttex|3imageslayout|https://ubisoft-mobile.helpshift.com/hc/en/26-growtopia/section/337-the-growtopian-code/|Do you want to read the Growtopian Code?|\nadd_image_button|gazette_TermsofUse|interface/large/gazette/gazette_3columns_policy_btn03.rttex|3imageslayout|https://legal.ubi.com/termsofuse/en-INTL|Do you want to read the Terms of Use?|\nadd_spacer|small|\nadd_spacer|small|\n\nadd_quick_exit|add_spacer|small|\nadd_url_button|gazette_visitforum|`wVisit Growtopia Forums``|noflags|https://www.growtopiagame.com/forums|Visit the Growtopia forums?|0|0|\nadd_spacer|small|\nadd_url_button||`wWOTD: `1MARYCASTLE`` by `#Perkkaa````|NOFLAGS|OPENWORLD|MARYCASTLE|0|0|\nadd_spacer|small|\nadd_url_button||`wVOTW: `1\"How To Surgery\" Guide!``|NOFLAGS|https://www.youtube.com/watch?v=fPrtaO90ERk|Watch '\"How To Surgery\" Guide!' by WelonFruit on YouTube?|0|0|\nset_survey_enabled|1\nend_dialog|gazette||OK|\n"
+      }
+    ]
+  },
+  {
+    "sequence": 110,
+    "event_line": 124,
+    "elapsed": 8.5121057,
+    "qpc": 9117559992222,
+    "direction": "tx",
+    "connection_id": 3,
+    "blob_offset": 87669,
+    "captured_length": 46,
+    "application_type": 2,
+    "text": "action|dialog_return\ndialog_name|gazette\n",
+    "last_byte_hex": "00"
+  },
+  {
+    "sequence": 267,
+    "event_line": 302,
+    "elapsed": 30.4025821,
+    "qpc": 9117778896986,
+    "direction": "rx",
+    "connection_id": 3,
+    "blob_offset": 97627,
+    "captured_length": 53,
+    "application_type": 3,
+    "text": "action|play_sfx\nfile|audio/success.wav\ndelayMS|0",
+    "last_byte_hex": "30"
+  },
+  {
+    "sequence": 283,
+    "event_line": 321,
+    "elapsed": 33.428251,
+    "qpc": 9117809153675,
+    "direction": "rx",
+    "connection_id": 3,
+    "blob_offset": 99070,
+    "captured_length": 143,
+    "update": {
+      "subtype": 1,
+      "byte5": 0,
+      "byte6": 0,
+      "byte7": 0,
+      "net_id": 3,
+      "word12": 0,
+      "flags": 8,
+      "float20": 0.0,
+      "data": 100,
+      "x": 0.0,
+      "y": 0.0,
+      "vx": 0.0,
+      "vy": 0.0,
+      "float44": 0.0,
+      "tile_x": 0,
+      "tile_y": 0,
+      "extension_length": 82
+    },
+    "variants": [
+      {
+        "index": 0,
+        "tag": 2,
+        "value": "OnSetClothing"
+      },
+      {
+        "index": 1,
+        "tag": 4,
+        "value": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "index": 2,
+        "tag": 4,
+        "value": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "index": 3,
+        "tag": 4,
+        "value": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "index": 4,
+        "tag": 5,
+        "value": 2190853119
+      },
+      {
+        "index": 5,
+        "tag": 4,
+        "value": [
+          0.0,
+          1.0,
+          0.0
+        ]
+      }
+    ]
+  },
+  {
+    "sequence": 293,
+    "event_line": 335,
+    "elapsed": 38.3579561,
+    "qpc": 9117858450726,
+    "direction": "tx",
+    "connection_id": 3,
+    "blob_offset": 99762,
+    "captured_length": 31,
+    "application_type": 2,
+    "text": "action|trash\n|itemID|5028\n",
+    "last_byte_hex": "00"
+  },
+  {
+    "sequence": 297,
+    "event_line": 341,
+    "elapsed": 39.8558998,
+    "qpc": 9117873430163,
+    "direction": "tx",
+    "connection_id": 3,
+    "blob_offset": 100227,
+    "captured_length": 71,
+    "application_type": 2,
+    "text": "action|dialog_return\ndialog_name|trash_item\nitemID|5028|\ncount|01\n",
+    "last_byte_hex": "00"
+  },
+  {
+    "sequence": 300,
+    "event_line": 344,
+    "elapsed": 40.3826921,
+    "qpc": 9117878698086,
+    "direction": "rx",
+    "connection_id": 3,
+    "blob_offset": 100477,
+    "captured_length": 51,
+    "application_type": 3,
+    "text": "action|play_sfx\nfile|audio/trash.wav\ndelayMS|0",
+    "last_byte_hex": "14"
+  },
+  {
+    "sequence": 301,
+    "event_line": 348,
+    "elapsed": 43.4419584,
+    "qpc": 9117909290749,
+    "direction": "tx",
+    "connection_id": 3,
+    "blob_offset": 100528,
+    "captured_length": 29,
+    "application_type": 2,
+    "text": "action|drop\n|itemID|223\n",
+    "last_byte_hex": "00"
+  },
+  {
+    "sequence": 305,
+    "event_line": 354,
+    "elapsed": 45.9079391,
+    "qpc": 9117933950556,
+    "direction": "tx",
+    "connection_id": 3,
+    "blob_offset": 100967,
+    "captured_length": 68,
+    "application_type": 2,
+    "text": "action|dialog_return\ndialog_name|drop_item\nitemID|223|\ncount|1\n",
+    "last_byte_hex": "00"
+  },
+  {
+    "sequence": 309,
+    "event_line": 363,
+    "elapsed": 50.5034113,
+    "qpc": 9117979905278,
+    "direction": "tx",
+    "connection_id": 3,
+    "blob_offset": 101282,
+    "captured_length": 28,
+    "application_type": 2,
+    "text": "action|wrench\n|netid|3\n",
+    "last_byte_hex": "00"
+  },
+  {
+    "sequence": 313,
+    "event_line": 374,
+    "elapsed": 58.834958,
+    "qpc": 9118063220745,
+    "direction": "tx",
+    "connection_id": 3,
+    "blob_offset": 104333,
+    "captured_length": 62,
+    "application_type": 2,
+    "text": "action|dialog_return\ndialog_name|popup\nnetID|3|\nnetID|3|\n",
+    "last_byte_hex": "66"
+  },
+  {
+    "sequence": 322,
+    "event_line": 391,
+    "elapsed": 66.7857918,
+    "qpc": 9118142729083,
+    "direction": "tx",
+    "connection_id": 3,
+    "blob_offset": 105172,
+    "captured_length": 108,
+    "application_type": 2,
+    "text": "action|dialog_return\ndialog_name|sign_edit\ntilex|58|\ntiley|22|\nsign_text|hello world this is a sign!!!\n",
+    "last_byte_hex": "00"
+  },
+  {
+    "sequence": 356,
+    "event_line": 433,
+    "elapsed": 75.7271399,
+    "qpc": 9118232142564,
+    "direction": "rx",
+    "connection_id": 3,
+    "blob_offset": 108541,
+    "captured_length": 50,
+    "application_type": 3,
+    "text": "action|play_sfx\nfile|audio/beep.wav\ndelayMS|0",
+    "last_byte_hex": "00"
+  },
+  {
+    "sequence": 369,
+    "event_line": 456,
+    "elapsed": 85.6570518,
+    "qpc": 9118331441683,
+    "direction": "tx",
+    "connection_id": 3,
+    "blob_offset": 109413,
+    "captured_length": 175,
+    "application_type": 2,
+    "text": "action|dialog_return\ndialog_name|lock_edit\ntilex|45|\ntiley|22|\ncheckbox_public|1\ncheckbox_disable_music|0\ntempo|100\ncheckbox_disable_music_render|0\nminimum_entry_level|1\n",
+    "last_byte_hex": "00"
+  },
+  {
+    "sequence": 383,
+    "event_line": 473,
+    "elapsed": 89.1940253,
+    "qpc": 9118366811418,
+    "direction": "tx",
+    "connection_id": 3,
+    "blob_offset": 111573,
+    "captured_length": 175,
+    "application_type": 2,
+    "text": "action|dialog_return\ndialog_name|lock_edit\ntilex|45|\ntiley|22|\ncheckbox_public|0\ncheckbox_disable_music|0\ntempo|100\ncheckbox_disable_music_render|0\nminimum_entry_level|1\n",
+    "last_byte_hex": "00"
+  },
+  {
+    "sequence": 441,
+    "event_line": 543,
+    "elapsed": 101.8293637,
+    "qpc": 9118493164802,
+    "direction": "tx",
+    "connection_id": 3,
+    "blob_offset": 119331,
+    "captured_length": 20,
+    "application_type": 2,
+    "text": "action|respawn\n",
+    "last_byte_hex": "1e"
+  },
+  {
+    "sequence": 452,
+    "event_line": 561,
+    "elapsed": 109.190399,
+    "qpc": 9118566775155,
+    "direction": "tx",
+    "connection_id": 3,
+    "blob_offset": 120077,
+    "captured_length": 37,
+    "application_type": 2,
+    "text": "action|setSkin\ncolor|2864971775\n",
+    "last_byte_hex": "00"
+  },
+  {
+    "sequence": 453,
+    "event_line": 562,
+    "elapsed": 109.3721456,
+    "qpc": 9118568592621,
+    "direction": "rx",
+    "connection_id": 3,
+    "blob_offset": 120114,
+    "captured_length": 86,
+    "update": {
+      "subtype": 1,
+      "byte5": 0,
+      "byte6": 0,
+      "byte7": 0,
+      "net_id": 3,
+      "word12": 0,
+      "flags": 8,
+      "float20": 0.0,
+      "data": 0,
+      "x": 0.0,
+      "y": 0.0,
+      "vx": 0.0,
+      "vy": 0.0,
+      "float44": 0.0,
+      "tile_x": 0,
+      "tile_y": 0,
+      "extension_length": 25
+    },
+    "variants": [
+      {
+        "index": 0,
+        "tag": 2,
+        "value": "OnChangeSkin"
+      },
+      {
+        "index": 1,
+        "tag": 5,
+        "value": 2864971775
+      }
+    ]
+  },
+  {
+    "sequence": 464,
+    "event_line": 579,
+    "elapsed": 115.2289491,
+    "qpc": 9118627160656,
+    "direction": "tx",
+    "connection_id": 3,
+    "blob_offset": 120810,
+    "captured_length": 38,
+    "application_type": 2,
+    "text": "action|store\nlocation|bottommenu\n",
+    "last_byte_hex": "00"
+  },
+  {
+    "sequence": 465,
+    "event_line": 580,
+    "elapsed": 115.3830038,
+    "qpc": 9118628701203,
+    "direction": "rx",
+    "connection_id": 3,
+    "blob_offset": 120848,
+    "captured_length": 10269,
+    "update": {
+      "subtype": 1,
+      "byte5": 0,
+      "byte6": 0,
+      "byte7": 0,
+      "net_id": -1,
+      "word12": 0,
+      "flags": 8,
+      "float20": 0.0,
+      "data": 0,
+      "x": 0.0,
+      "y": 0.0,
+      "vx": 0.0,
+      "vy": 0.0,
+      "float44": 0.0,
+      "tile_x": 0,
+      "tile_y": 0,
+      "extension_length": 10208
+    },
+    "variants": [
+      {
+        "index": 0,
+        "tag": 2,
+        "value": "OnStoreRequest"
+      },
+      {
+        "index": 1,
+        "tag": 2,
+        "value": "set_description_text|Welcome to the `2Growtopia Store``! Select the item you'd like more info on.`o `wWant to get `5Supporter`` status? Any Gem purchase (or `526000`` Gems earned with free `5Ad`` offers) will make you one. You'll get new skin colors, the `5Recycle`` tool to convert unwanted items into Gems, and more bonuses!\nenable_tabs|1\nadd_tab_button|main_menu|Home|interface/large/btn_shop2.rttex||1|0|0|0||||-1|-1|||0|0|CustomParams:|\nadd_tab_button|locks_menu|Locks And Stuff|interface/large/btn_shop2.rttex||0|1|0|0||||-1|-1|||0|0|CustomParams:|\nadd_tab_button|itempack_menu|Item Packs|interface/large/btn_shop2.rttex||0|3|0|0||||-1|-1|||0|0|CustomParams:|\nadd_tab_button|bigitems_menu|Awesome Items|interface/large/btn_shop2.rttex||0|4|0|0||||-1|-1|||0|0|CustomParams:|\nadd_tab_button|weather_menu|Weather Machines|interface/large/btn_shop2.rttex|Tired of the same sunny sky?  We offer alternatives within...|0|5|0|0||||-1|-1|||0|0|CustomParams:|\nadd_tab_button|token_menu|Growtoken Items|interface/large/btn_shop2.rttex||0|2|0|0||||-1|-1|||0|0|CustomParams:|\nadd_tab_button|vouchers_menu|Voucher Items|interface/large/btn_shop2.rttex||0|6|0|0||||-1|-1|||0|0|CustomParams:|\nadd_banner|interface/large/gui_shop_featured_header.rttex|0|1|\nadd_button|super_stingers|`oSuper Stingers``|interface/large/store_buttons/store_buttons43.rttex|`2You Get:`` 1 Super Stingers<CR><CR>`5Description:`` Stab your foes with the sharp blades of the Super Stingers!|4|3|1250000|0|||-1|-1|interface/large/gui_shop_buybanner5.rttex|2|0||1||||||0|0|CustomParams:|\nadd_button|wonder_provider|`oWonder Provider``|interface/large/store_buttons/store_buttons39.rttex|`2You Get:`` 1 Wonder Provider.<CR><CR>`5Description:`` A wonderous provider that will give wonderful things everyday for 7 days from the time you place it!|1|3|50000|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\nadd_button|rt_grope_battlepass_bundle01|Royal Grow Pass|interface/large/store_buttons/store_buttons37.rttex|https://shop.growtopiagame.com/?hosted_button_id=DGW6WW6RY9FFN&custom=202132610-B9C37BAC6402EE3527AC00D44D11712B|4|2|0||||-1|-1||-1|-1|`2You Get:`` 1 Royal Grow Pass Token.<CR><CR>`5Description:`` Play to earn points and level up your Grow Pass to earn rewards. Consume to earn exclusive `5Royal`` rewards as you level up your Grow Pass as well as unlocking all daily bonuses and exclusive `5Royal Perks`` for the entire month. Upon consuming you will instantly receive `2300 Free`` points towards your pass progress. Note: The token is `#UNTRADEABLE``.|1||||||0|0|CustomParams:|\nadd_button|auction_block|`oAuction Block``|interface/large/store_buttons/store_buttons43.rttex|`2You Get:`` 1 Auction Block.<CR><CR>`5Description: ``Put your items up for auction with this Auction Block. Set the starting price and the duration for the auction. When the auction ends, whatever the final bid is will be the sale price so choose your starting price carefully. While an auction is running you will not be able to edit the world. This block is a one time use, upon a successful sale the block will become unusable.``|0|2|8000|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\nadd_button|pet_battle_pack|`oPet Battle Pack``|interface/large/store_buttons/store_buttons42.rttex|`2You Get:`` 1 Pet Battle Supply Crate, 1 Battle Leash and 1 Battle Pet Cage.<CR><CR>`5Description:`` When a Growtopian plucks up the courage, they can get their own battle pet. This pack contains all the ingredients to create your very own starter Battle Pet and get you ready for your very first Pet Battle. Splicing new battle abilities will cost 10 World Locks per ability, World Locks not included!<CR><CR>`4This pack can only be purchased once.``|1|6|40000|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\nadd_button|rt_grope_supply_bundle05|`oScrolls Value Pack``|interface/large/store_buttons/store_buttons42.rttex|https://shop.growtopiagame.com/?hosted_button_id=HRNA9N92AVSTE&custom=202132610-CD48C7DD6A9E8451AAC26A61FD56EFBC|2|1|0||||-1|-1||-1|-1|OPENDIALOG&showscrollspurchaseui|1||||||0|0|CustomParams:|\nadd_button|rt_grope_supply_bundle04|`oDungeon Pass``|interface/large/store_buttons/store_buttons42.rttex|https://shop.growtopiagame.com/?hosted_button_id=GRL457GT9AYHG&custom=202132610-8815CF05A9B67D3EDC08CC874651C909|1|5|0||||-1|-1||-1|-1|OPENDIALOG&showdungeonpasspurchaseui|1||||||0|0|CustomParams:|\nadd_banner|interface/large/gui_shop_featured_header.rttex|0|2|\nadd_button|gems_glory|Road To Glory|interface/large/store_buttons/store_buttons30.rttex|https://shop.growtopiagame.com/?hosted_button_id=C6SJJ5DGNJZCL&custom=202132610-D39E199FCB972BFBA29DDBBAAD83BA84|0|0|0||||-1|-1|/interface/large/gui_shop_buybanner.rttex|1|0|`2You Get:`` Road To Glory and 1.5M Gems Instantly.<CR>`5Description:`` Earn Gem rewards when you level up. Every 10 levels you will get additional Gem rewards up to Level 50! Claim all rewards instantly if you are over level 50!! 24M Gems in total!!|1||||||0|0|CustomParams:|\nadd_button|gems_bundle06|Gem Abundance|interface/large/store_buttons/store_buttons37.rttex|https://shop.growtopiagame.com/?hosted_button_id=8DYMZNDDSQ2BU&custom=202132610-0404DB98E5CEFEBC240F9FC2838334C0|2|1|0|||interface/large/gui_store_button_overlays9.rttex|1|2||-1|-1|`2You Get:`` 17,500,000 Gems, 3,680 World Locks, 10 Growtokens and 5 Megaphones.<CR><CR>`5Description:`` Get an abundance of gems to add to your wealth. Please note World Locks will be credited as 36 Diamond Locks and 80 World Locks. Please make sure you have room in your inventory to receive these items.<CR><CR>`5Wonder Bonus: +2 Chest of Wonders``|1||||||0|0|CustomParams:|\nadd_button|gems_bundle05|Gem Bounty|interface/large/store_buttons/store_buttons34.rttex|https://shop.growtopiagame.com/?hosted_button_id=9UGSFAQBW25JN&custom=202132610-38A05827293E05CB2588549DB56E872C|0|6|0|||interface/large/gui_store_button_overlays9.rttex|1|1||-1|-1|`2You Get:`` 9,000,000 Gems, 2,100 World Locks, 6 Growtokens and 3 Megaphones.<CR><CR>`5Description:`` Get a plethora of gems to add to your wealth. Please note World Locks will be credited as 21 Diamond Locks. Please make sure you have room in your inventory to receive these items.<CR><CR>`5Wonder Bonus: +1 Chest of Wonders``|1||||||0|0|CustomParams:|\nadd_button|gems_rain|It's Rainin' Gems|interface/large/store_buttons/store_buttons.rttex|https://shop.growtopiagame.com/?hosted_button_id=4LKDNBCBJ6VU2&custom=202132610-3D359F39FCC3B8D1FD92685E798AC301|1|5|0||||-1|-1||-1|-1|`2You Get:`` 2,500,000 Gems, 630 World Locks, 2 Growtokens and 1 Megaphone.<CR><CR>`5Description:`` All the gems you could ever want and more plus 630 World Locks, 2 Growtokens and a Megaphone to tell the whole world about it. Please note World Locks will be credited as 6 Diamond Locks and 30 World Locks. Please make sure you have room in your inventory to receive these items.|1||||||0|0|CustomParams:|\nadd_button|gems_fountain|Gem Fountain|interface/large/store_buttons/store_buttons2.rttex|https://shop.growtopiagame.com/?hosted_button_id=K4TTXUZCXNTEL&custom=202132610-F35A0A7CB976CAE7E6EB6441F2A82319|0|2|0||||-1|-1||-1|-1|`2You Get:`` 900,000 Gems, 260 World Locks and 1 Growtoken.<CR><CR>`5Description:`` Get a pile of Gems to shop to your hearts desire, 260 World Locks and 1 Growtoken. Please note World Locks will be credited as 2 Diamond Locks and 60 World Locks. Please make sure you have room in your inventory to receive these items.|1||||||0|0|CustomParams:|\nadd_button|gems_chest|Chest o' Gems|interface/large/store_buttons/store_buttons.rttex|https://shop.growtopiagame.com/?hosted_button_id=6V37962QW2UCQ&custom=202132610-49177418211BEDC4314F54E3938C97D4|0|5|0||||-1|-1||-1|-1|`2You Get:`` 250,000 Gems and 84 World Locks.<CR><CR>`5Description:`` Get a chest containing gems and 84 World Locks. Please make sure you have room in your inventory to receive these items.|1||||||0|0|CustomParams:|\nadd_button|grow_shop|`oGrowtopia Shop``|interface/large/store_buttons/store_buttons36.rttex|https://xsolla.growtopiagame.com?user-id=demouser1|1|1|0|0|Open Shop||-1|-1|interface/large/gui_shop_buybanner.rttex|0|1|If you can purchase Gem Packs through your telecom provider, then open the Growtopia Shop website here.<CR><CR>Please note, this service is only available in the following countries: `9Brazil``, `9Cambodia``, `9Estonia``, `9Indonesia``, `9Latvia``, `9Lithuania``, `9Malaysia``, `9Philippines``, `9Qatar``, `9Romania``, `9Saudi Arabia``, `9Singapore``, `9Thailand``, `9Turkey``, and `9United Arab Emirates``|1||||||0|0|CustomParams:|\nadd_banner|interface/large/gui_shop_featured_header.rttex|0|3|\nadd_image_button|image_button_battlepass_banner|interface/large/gui_shop_grow_pass.rttex|bannerlayout|OPENDIALOG|battlepasspopup||\nadd_button|365d|`o1-Year Subscription Token``|interface/large/store_buttons/store_buttons22.rttex|https://shop.growtopiagame.com/?hosted_button_id=D97REZNZPDHQE&custom=202132610-B2132B5CC3FA955D1C6A3814F1AE8469|0|5|0||||-1|-1||-1|-1|`2You Get:`` 1x 1-Year Subscription Token , and 33 Growtokens. <CR><CR>`5Description:`` One full year of special treatment AND 33 Growtokens upfront! You'll get 70 season tokens (as long as there's a seasonal clash running), 9600 gems, and 1 World Lock every day and a chance of doubling any XP earned, growtime reduction on all seeds planted and Exclusive Skins!|1||||||0|0|CustomParams:|\nadd_button|rt_grope_battlepass_bundle01|Royal Grow Pass|interface/large/store_buttons/store_buttons37.rttex|https://shop.growtopiagame.com/?hosted_button_id=DGW6WW6RY9FFN&custom=202132610-B9C37BAC6402EE3527AC00D44D11712B|4|2|0||||-1|-1||-1|-1|`2You Get:`` 1 Royal Grow Pass Token.<CR><CR>`5Description:`` Play to earn points and level up your Grow Pass to earn rewards. Consume to earn exclusive `5Royal`` rewards as you level up your Grow Pass as well as unlocking all daily bonuses and exclusive `5Royal Perks`` for the entire month. Upon consuming you will instantly receive `2300 Free`` points towards your pass progress. Note: The token is `#UNTRADEABLE``.|1||||||0|0|CustomParams:|\nadd_button|redeem_code|Redeem Code|interface/large/store_buttons/store_buttons40.rttex|OPENDIALOG&showredeemcodewindow|1|5|0|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\n"
+      }
+    ]
+  },
+  {
+    "sequence": 467,
+    "event_line": 588,
+    "elapsed": 122.2226469,
+    "qpc": 9118697097634,
+    "direction": "tx",
+    "connection_id": 3,
+    "blob_offset": 131178,
+    "captured_length": 27,
+    "application_type": 2,
+    "text": "action|buy\nitem|locks\n",
+    "last_byte_hex": "00"
+  },
+  {
+    "sequence": 468,
+    "event_line": 590,
+    "elapsed": 122.6986066,
+    "qpc": 9118701857231,
+    "direction": "rx",
+    "connection_id": 3,
+    "blob_offset": 131205,
+    "captured_length": 11017,
+    "update": {
+      "subtype": 1,
+      "byte5": 0,
+      "byte6": 0,
+      "byte7": 0,
+      "net_id": -1,
+      "word12": 0,
+      "flags": 8,
+      "float20": 0.0,
+      "data": 0,
+      "x": 0.0,
+      "y": 0.0,
+      "vx": 0.0,
+      "vy": 0.0,
+      "float44": 0.0,
+      "tile_x": 0,
+      "tile_y": 0,
+      "extension_length": 10956
+    },
+    "variants": [
+      {
+        "index": 0,
+        "tag": 2,
+        "value": "OnStoreRequest"
+      },
+      {
+        "index": 1,
+        "tag": 2,
+        "value": "set_description_text|`2Locks And Stuff!``  Select the item you'd like more info on, or BACK to go back.\nenable_tabs|1\nadd_tab_button|main_menu|Home|interface/large/btn_shop2.rttex||0|0|0|0||||-1|-1|||0|0|CustomParams:|\nadd_tab_button|locks_menu|Locks And Stuff|interface/large/btn_shop2.rttex||1|1|0|0||||-1|-1|||0|0|CustomParams:|\nadd_tab_button|itempack_menu|Item Packs|interface/large/btn_shop2.rttex||0|3|0|0||||-1|-1|||0|0|CustomParams:|\nadd_tab_button|bigitems_menu|Awesome Items|interface/large/btn_shop2.rttex||0|4|0|0||||-1|-1|||0|0|CustomParams:|\nadd_tab_button|weather_menu|Weather Machines|interface/large/btn_shop2.rttex|Tired of the same sunny sky?  We offer alternatives within...|0|5|0|0||||-1|-1|||0|0|CustomParams:|\nadd_tab_button|token_menu|Growtoken Items|interface/large/btn_shop2.rttex||0|2|0|0||||-1|-1|||0|0|CustomParams:|\nadd_tab_button|vouchers_menu|Voucher Items|interface/large/btn_shop2.rttex||0|6|0|0||||-1|-1|||0|0|CustomParams:|\nadd_button|upgrade_backpack|`0Upgrade Backpack`` (`w10 Slots``)|interface/large/store_buttons/store_buttons.rttex|`2You Get:`` 10 Additional Backpack Slots.<CR><CR>`5Description:`` Sewing an extra pocket onto your backpack will allow you to store `$10`` additional item types.  How else are you going to fit all those toilets and doors?|0|1|100|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\nadd_button|clothes|`oClothes Pack``|interface/large/store_buttons/store_buttons2.rttex|`2You Get:`` 3 Randomly Wearable Items.<CR><CR>`5Description:`` Why not look the part? Some may even have special powers...|0|0|50|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\nadd_button|rare_clothes|`oRare Clothes Pack``|interface/large/store_buttons/store_buttons2.rttex|`2You Get:`` 3 Randomly Chosen Wearable Items.<CR><CR>`5Description:`` Enjoy the garb of kings! Some may even have special powers...|0|1|500|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\nadd_button|infernal_shades|`oInfernal Shades``|interface/large/store_buttons/store_buttons38.rttex|`2You Get:`` 1 Infernal Shades.<CR><CR>`5Description:`` Head into town with hottest shades out right now... literally. `4Not available any other way!``|0|7|25000|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\nadd_button|tidal_shades|`oTidal Shades``|interface/large/store_buttons/store_buttons38.rttex|`2You Get:`` 1 Tidal Shades.<CR><CR>`5Description:`` Make waves with these tidal shades. `4Not available any other way!``|1|7|25000|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\nadd_button|verdant_shades|`oVerdant Shades``|interface/large/store_buttons/store_buttons38.rttex|`2You Get:`` 1 Verdant Shades.<CR><CR>`5Description:`` Go green and support the environment with these verdant shades. `4Not available any other way!``|2|7|25000|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\nadd_button|transmutation_device|`oTransmutabooth``|interface/large/store_buttons/store_buttons27.rttex|`2You Get:`` 1 Transmutabooth.<CR><CR>`5Description:`` Behold! A wondrous technological achievement from the innovative minds at GrowTech, the Transmutabooth allows you to merge clothing items, transferring the visual appearance of one onto another in the same slot! If you've ever wanted your Cyclopean Visor to look like Shades (while keeping its mod), now you can!|0|7|25000|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\nadd_button|contact_lenses|`oContact Lens Pack``|interface/large/store_buttons/store_buttons22.rttex|`2You Get:`` 20 Random Contact Lens Colors.<CR><CR>`5Description:`` Need a colorful new look? This pack includes 20 random Contact Lens colors (and may include Contact Lens Cleaning Solution, to return to your natural eye color)!|0|7|15000|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\nadd_button|eye_drops|`oEye Drop Pack``|interface/large/store_buttons/store_buttons17.rttex|`2You Get:`` 1 `#Rare Bathroom Mirror`` and 10 random Eye Drop Colors.<CR><CR>`5Description:`` Need a fresh new look?  This pack includes a 10 random Eye Drop Colors (may include Eye Cleaning Solution, to leave your eyes sparkly clean)!|0|6|30000|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\nadd_button|nyan_hat|`oTurtle Hat``|interface/large/store_buttons/store_buttons3.rttex|`2You Get:`` 1 Turtle Hat.<CR><CR>`5Description:`` It's the greatest hat ever. It bloops out bubbles as you run! `4Not available any other way!``|0|2|25000|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\nadd_button|tiny_horsie|`oTiny Horsie``|interface/large/store_buttons/store_buttons3.rttex|`2You Get:`` 1 Tiny Horsie.<CR><CR>`5Description:`` Tired of wearing shoes? Wear a Tiny Horsie instead! Or possibly a large dachshund, we're not sure. Regardless, it lets you run around faster than normal, plus you're on a horse! `4Not available any other way!``|0|5|25000|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\nadd_button|star_ship|`oPleiadian Star Ship``|interface/large/store_buttons/store_buttons4.rttex|`2You Get:`` 1 Pleiadian Star Ship.<CR><CR>`5Description:`` Float on, my brother. It's all groovy. This star ship can't fly, but you can still zoom around in it, leaving a trail of energy rings and moving at enhanced speed. Sponsored by Pleiadian. `4Not available any other way!``|0|3|25000|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\nadd_button|dragon_hand|`oDragon Hand``|interface/large/store_buttons/store_buttons5.rttex|`2You Get:`` 1 Dragon Hand.<CR><CR>`5Description:`` Call forth the dragons of legend!  With the Dragon Hand, you will command your own pet dragon. Instead of punching blocks or players, you can order your dragon to incinerate them! In addition to just being awesome, this also does increased damage, and pushes other players farther. `4Not available any other way!``|0|1|50000|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\nadd_button|corvette|`oLittle Red Corvette``|interface/large/store_buttons/store_buttons6.rttex|`2You Get:`` 1 Little Red Corvette.<CR><CR>`5Description:`` Cruise around the neighborhood in style with this sweet convertible. It moves at enhanced speed and leaves other Growtopians in your dust. `4Not available any other way!``|0|1|25000|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\nadd_button|stick_horse|`oStick Horse``|interface/large/store_buttons/store_buttons6.rttex|`2You Get:`` 1 Stick Horse.<CR><CR>`5Description:`` Nobody looks cooler than a person bouncing along on a stick with a fake horse head attached. NOBODY. `4Not available any other way!``|0|3|25000|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\nadd_button|ambulance|`oAmbulance``|interface/large/store_buttons/store_buttons7.rttex|`2You Get:`` 1 Ambulance.<CR><CR>`5Description:`` Rush to the scene of an accident while lawyers chase you in this speedy rescue vehicle. `4Not available any other way!``|0|3|25000|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\nadd_button|raptor|`oRiding Raptor``|interface/large/store_buttons/store_buttons7.rttex|`2You Get:`` 1 Riding Raptor.<CR><CR>`5Description:`` Long thought to be extinct, it turns out that these dinosaurs are actually alive and easily tamed. And riding one lets you run around faster than normal! `4Not available any other way!``|0|7|25000|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\nadd_button|owl|`oMid-Pacific Owl``|interface/large/store_buttons/store_buttons10.rttex|`2You Get:`` 1 Mid-Pacific Owl.<CR><CR>`5Description:`` This owl is a bit lazy - if you stop moving around, he'll land on your head and fall asleep. Dedicated to the students of the Mid-Pacific Institute. `4Not available any other way!``|0|1|30000|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\nadd_button|unicorn|`oUnicorn Garland``|interface/large/store_buttons/store_buttons10.rttex|`2You Get:`` 1 Unicorn Garland.<CR><CR>`5Description:`` Prance about in the fields with your very own pet unicorn! It shoots `1R`2A`3I`4N`5B`6O`7W`8S``. `4Not available any other way!``|0|4|50000|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\nadd_button|starboard|`oStarBoard``|interface/large/store_buttons/store_buttons11.rttex|`2You Get:`` 1 StarBoard.<CR><CR>`5Description:`` Hoverboards are here at last! Zoom around Growtopia on this brand new model, which is powered by fusion energy (that means stars spit out of the bottom). Moves faster than walking. Sponsored by Miwsky, Chudy, and Dawid. `4Not available any other way!``|0|1|30000|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\nadd_button|motorcycle|`oGrowley Motorcycle``|interface/large/store_buttons/store_buttons11.rttex|`2You Get:`` 1 Growley Motorcycle.<CR><CR>`5Description:`` The coolest motorcycles available are Growley Dennisons. Get a sporty blue one today! It even moves faster than walking, which is pretty good for a motorcycle. `4Not available any other way!``|0|6|50000|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\nadd_button|monkey_on_back|`oMonkey On Your Back``|interface/large/store_buttons/store_buttons13.rttex|`2You Get:`` 1 Monkey On Your Back.<CR><CR>`5Description:`` Most people work really hard to get rid of these, but hey, if you want one, it's available! `4But not available any other way!`` Sponsored by SweGamerHD's subscribers, Kizashi, and Inforced. `#Note: This is a neck item, not a back item. He's grabbing your neck!``|0|2|50000|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\nadd_button|carrot_sword|`oCarrot Sword``|interface/large/store_buttons/store_buttons13.rttex|`2You Get:`` 1 Carrot Sword.<CR><CR>`5Description:`` Razor sharp, yet oddly tasty. This can carve bunny symbols into your foes! `4Not available any other way!`` Sponsored by MrMehMeh.|0|3|15000|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\nadd_button|red_bicycle|`oRed Bicycle``|interface/large/store_buttons/store_buttons13.rttex|`2You Get:`` 1 Red Bicycle.<CR><CR>`5Description:`` It's the environmentally friendly way to get around! Ride this bicycle at high speed hither and zither throughout Growtopia. `4Not available any other way!``|0|5|30000|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\nadd_button|fire_truck|`oFire Truck``|interface/large/store_buttons/store_buttons14.rttex|`2You Get:`` 1 Fire Truck.<CR><CR>`5Description:`` Race to the scene of the fire in this speedy vehicle! `4Not available any other way!``|0|2|50000|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\nadd_button|pet_slime|`oPet Slime``|interface/large/store_buttons/store_buttons14.rttex|`2You Get:`` 1 Pet Slime.<CR><CR>`5Description:`` What could be better than a blob of greasy slime that follows you around? How about a blob of greasy slime that follows you around and spits corrosive acid, melting blocks more quickly than a normal punch? `4Not available any other way!``|0|4|100000|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\nadd_button|dabstep_shoes|`oDabstep Low Top Sneakers``|interface/large/store_buttons/store_buttons21.rttex|`2You Get:`` 1 Dabstep Low Top Sneakers.<CR><CR>`5Description:`` Light up every footfall and move to a better beat with these dabulous shoes! When you're wearing these, the world is your dance floor! `4Not available any other way!``|0|2|30000|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\n"
+      }
+    ]
+  },
+  {
+    "sequence": 472,
+    "event_line": 597,
+    "elapsed": 126.7385328,
+    "qpc": 9118742256493,
+    "direction": "tx",
+    "connection_id": 3,
+    "blob_offset": 142519,
+    "captured_length": 28,
+    "application_type": 2,
+    "text": "action|killstore\nitem|\n",
+    "last_byte_hex": "00"
+  },
+  {
+    "sequence": 475,
+    "event_line": 603,
+    "elapsed": 129.2891471,
+    "qpc": 9118767762636,
+    "direction": "tx",
+    "connection_id": 3,
+    "blob_offset": 142780,
+    "captured_length": 24,
+    "application_type": 3,
+    "text": "action|quit_to_exit",
+    "last_byte_hex": "00"
+  },
+  {
+    "sequence": 477,
+    "event_line": 605,
+    "elapsed": 129.4756765,
+    "qpc": 9118769627930,
+    "direction": "rx",
+    "connection_id": 3,
+    "blob_offset": 142890,
+    "captured_length": 55,
+    "application_type": 3,
+    "text": "action|play_sfx\nfile|audio/door_shut.wav\ndelayMS|0",
+    "last_byte_hex": "71"
+  },
+  {
+    "sequence": 479,
+    "event_line": 607,
+    "elapsed": 129.475726,
+    "qpc": 9118769628425,
+    "direction": "rx",
+    "connection_id": 3,
+    "blob_offset": 143105,
+    "captured_length": 602,
+    "update": {
+      "subtype": 1,
+      "byte5": 0,
+      "byte6": 0,
+      "byte7": 0,
+      "net_id": -1,
+      "word12": 0,
+      "flags": 8,
+      "float20": 0.0,
+      "data": 0,
+      "x": 0.0,
+      "y": 0.0,
+      "vx": 0.0,
+      "vy": 0.0,
+      "float44": 0.0,
+      "tile_x": 0,
+      "tile_y": 0,
+      "extension_length": 541
+    },
+    "variants": [
+      {
+        "index": 0,
+        "tag": 2,
+        "value": "OnRequestWorldSelectMenu"
+      },
+      {
+        "index": 1,
+        "tag": 2,
+        "value": "add_filter|\nadd_heading|Top Worlds<ROW2>|\nadd_floater|START|START|0|0.5|3529161471\nadd_heading|My Worlds<CR>|\nadd_floater|TESTWORLD4000|0|0.5|2147418367\nadd_floater|TESTWORLD|0|0.5|2147418367\nadd_heading|Recently Visited Worlds<CR>|\nadd_floater|TESTWORLD4000|0|0.5|3417414143\nadd_floater|DEMO1|0|0.5|3417414143\nadd_floater|LAB2|0|0.5|3417414143\nadd_floater|TESTAREA03|0|0.5|3417414143\nadd_floater|DEMO04|0|0.5|3417414143\nadd_floater|SAMPLE05|0|0.5|3417414143\nadd_floater|TESTWORLD|0|0.5|3417414143\n"
+      },
+      {
+        "index": 2,
+        "tag": 9,
+        "value": 0
+      }
+    ]
+  },
+  {
+    "sequence": 483,
+    "event_line": 613,
+    "elapsed": 131.6169648,
+    "qpc": 9118791040813,
+    "direction": "tx",
+    "connection_id": 3,
+    "blob_offset": 144022,
+    "captured_length": 55,
+    "application_type": 3,
+    "text": "action|join_request\nname|TESTWORLD\ninvitedWorld|0\n",
+    "last_byte_hex": "00"
+  },
+  {
+    "sequence": 485,
+    "event_line": 616,
+    "elapsed": 132.5351143,
+    "qpc": 9118800222308,
+    "direction": "rx",
+    "connection_id": 3,
+    "blob_offset": 144160,
+    "captured_length": 131,
+    "callback": "OnSendToServer",
+    "port": 17108,
+    "argument_shapes": [
+      {
+        "index": 0,
+        "tag": 2
+      },
+      {
+        "index": 1,
+        "tag": 9
+      },
+      {
+        "index": 2,
+        "tag": 9
+      },
+      {
+        "index": 3,
+        "tag": 9
+      },
+      {
+        "index": 4,
+        "tag": 2
+      },
+      {
+        "index": 5,
+        "tag": 9
+      }
+    ],
+    "slot5": 3
+  },
+  {
+    "sequence": 497,
+    "event_line": 628,
+    "elapsed": 133.0908398,
+    "qpc": 9118805779563,
+    "direction": "tx",
+    "connection_id": 4,
+    "blob_offset": 151928,
+    "captured_length": 56,
+    "application_type": 2,
+    "text": "action|enter_game\ninvitedWorld|\ncrossplaySetting|0\n",
+    "last_byte_hex": "00"
+  },
+  {
+    "sequence": 504,
+    "event_line": 636,
+    "elapsed": 133.2606777,
+    "qpc": 9118807477942,
+    "direction": "rx",
+    "connection_id": 4,
+    "blob_offset": 158004,
+    "captured_length": 112,
+    "update": {
+      "subtype": 1,
+      "byte5": 0,
+      "byte6": 0,
+      "byte7": 0,
+      "net_id": -1,
+      "word12": 0,
+      "flags": 8,
+      "float20": 0.0,
+      "data": 0,
+      "x": 0.0,
+      "y": 0.0,
+      "vx": 0.0,
+      "vy": 0.0,
+      "float44": 0.0,
+      "tile_x": 0,
+      "tile_y": 0,
+      "extension_length": 51
+    },
+    "variants": [
+      {
+        "index": 0,
+        "tag": 2,
+        "value": "OnSetBux"
+      },
+      {
+        "index": 1,
+        "tag": 10,
+        "value": 25
+      },
+      {
+        "index": 2,
+        "tag": 9,
+        "value": 1
+      },
+      {
+        "index": 3,
+        "tag": 9,
+        "value": 0
+      },
+      {
+        "index": 4,
+        "tag": 4,
+        "value": [
+          68227.0,
+          0.0,
+          0.0
+        ]
+      }
+    ]
+  },
+  {
+    "sequence": 532,
+    "event_line": 665,
+    "elapsed": 134.1951475,
+    "qpc": 9118816822640,
+    "direction": "rx",
+    "connection_id": 4,
+    "blob_offset": 160801,
+    "captured_length": 88,
+    "update": {
+      "subtype": 1,
+      "byte5": 0,
+      "byte6": 0,
+      "byte7": 0,
+      "net_id": -1,
+      "word12": 0,
+      "flags": 8,
+      "float20": 0.0,
+      "data": 0,
+      "x": 0.0,
+      "y": 0.0,
+      "vx": 0.0,
+      "vy": 0.0,
+      "float44": 0.0,
+      "tile_x": 0,
+      "tile_y": 0,
+      "extension_length": 27
+    },
+    "variants": [
+      {
+        "index": 0,
+        "tag": 2,
+        "value": "OnFailedToEnterWorld"
+      }
+    ]
+  },
+  {
+    "sequence": 533,
+    "event_line": 666,
+    "elapsed": 134.1951532,
+    "qpc": 9118816822697,
+    "direction": "rx",
+    "connection_id": 4,
+    "blob_offset": 160889,
+    "captured_length": 92,
+    "update": {
+      "subtype": 1,
+      "byte5": 0,
+      "byte6": 0,
+      "byte7": 0,
+      "net_id": -1,
+      "word12": 0,
+      "flags": 8,
+      "float20": 0.0,
+      "data": 0,
+      "x": 0.0,
+      "y": 0.0,
+      "vx": 0.0,
+      "vy": 0.0,
+      "float44": 0.0,
+      "tile_x": 0,
+      "tile_y": 0,
+      "extension_length": 31
+    },
+    "variants": [
+      {
+        "index": 0,
+        "tag": 2,
+        "value": "OnZoomCamera"
+      },
+      {
+        "index": 1,
+        "tag": 1,
+        "value": 10000.0
+      },
+      {
+        "index": 2,
+        "tag": 5,
+        "value": 1000
+      }
+    ]
+  },
+  {
+    "sequence": 583,
+    "event_line": 718,
+    "elapsed": 137.22097,
+    "qpc": 9118847080865,
+    "direction": "tx",
+    "connection_id": 4,
+    "blob_offset": 165375,
+    "captured_length": 55,
+    "application_type": 3,
+    "text": "action|join_request\nname|TESTWORLD\ninvitedWorld|0\n",
+    "last_byte_hex": "00"
+  },
+  {
+    "sequence": 615,
+    "event_line": 752,
+    "elapsed": 138.7172215,
+    "qpc": 9118862043380,
+    "direction": "rx",
+    "connection_id": 4,
+    "blob_offset": 168259,
+    "captured_length": 88,
+    "update": {
+      "subtype": 1,
+      "byte5": 0,
+      "byte6": 0,
+      "byte7": 0,
+      "net_id": -1,
+      "word12": 0,
+      "flags": 8,
+      "float20": 0.0,
+      "data": 0,
+      "x": 0.0,
+      "y": 0.0,
+      "vx": 0.0,
+      "vy": 0.0,
+      "float44": 0.0,
+      "tile_x": 0,
+      "tile_y": 0,
+      "extension_length": 27
+    },
+    "variants": [
+      {
+        "index": 0,
+        "tag": 2,
+        "value": "OnFailedToEnterWorld"
+      }
+    ]
+  },
+  {
+    "sequence": 718,
+    "event_line": 859,
+    "elapsed": 143.4265366,
+    "qpc": 9118909136531,
+    "direction": "tx",
+    "connection_id": 4,
+    "blob_offset": 177425,
+    "captured_length": 34,
+    "application_type": 3,
+    "text": "action|validate_world\nname|P\n",
+    "last_byte_hex": "d0"
+  },
+  {
+    "sequence": 719,
+    "event_line": 861,
+    "elapsed": 143.9870601,
+    "qpc": 9118914741766,
+    "direction": "rx",
+    "connection_id": 4,
+    "blob_offset": 177459,
+    "captured_length": 52,
+    "application_type": 3,
+    "text": "action|world_validated\navailable|0\nworld_name|P",
+    "last_byte_hex": "6c"
+  },
+  {
+    "sequence": 766,
+    "event_line": 913,
+    "elapsed": 149.6994073,
+    "qpc": 9118971865238,
+    "direction": "tx",
+    "connection_id": 4,
+    "blob_offset": 181605,
+    "captured_length": 48,
+    "application_type": 3,
+    "text": "action|validate_world\nname|worldtesting123\n",
+    "last_byte_hex": "00"
+  },
+  {
+    "sequence": 767,
+    "event_line": 914,
+    "elapsed": 149.8180716,
+    "qpc": 9118973051881,
+    "direction": "rx",
+    "connection_id": 4,
+    "blob_offset": 181653,
+    "captured_length": 66,
+    "application_type": 3,
+    "text": "action|world_validated\navailable|1\nworld_name|worldtesting123",
+    "last_byte_hex": "00"
+  },
+  {
+    "sequence": 773,
+    "event_line": 922,
+    "elapsed": 152.0789476,
+    "qpc": 9118995660641,
+    "direction": "tx",
+    "connection_id": 4,
+    "blob_offset": 182164,
+    "captured_length": 61,
+    "application_type": 3,
+    "text": "action|join_request\nname|worldtesting123\ninvitedWorld|0\n",
+    "last_byte_hex": "65"
+  },
+  {
+    "sequence": 775,
+    "event_line": 925,
+    "elapsed": 152.3001024,
+    "qpc": 9118997872189,
+    "direction": "rx",
+    "connection_id": 4,
+    "blob_offset": 182308,
+    "captured_length": 131,
+    "callback": "OnSendToServer",
+    "port": 17186,
+    "argument_shapes": [
+      {
+        "index": 0,
+        "tag": 2
+      },
+      {
+        "index": 1,
+        "tag": 9
+      },
+      {
+        "index": 2,
+        "tag": 9
+      },
+      {
+        "index": 3,
+        "tag": 9
+      },
+      {
+        "index": 4,
+        "tag": 2
+      },
+      {
+        "index": 5,
+        "tag": 9
+      }
+    ],
+    "slot5": 3
+  },
+  {
+    "sequence": 787,
+    "event_line": 937,
+    "elapsed": 152.7843931,
+    "qpc": 9119002715096,
+    "direction": "tx",
+    "connection_id": 5,
+    "blob_offset": 190076,
+    "captured_length": 56,
+    "application_type": 2,
+    "text": "action|enter_game\ninvitedWorld|\ncrossplaySetting|0\n",
+    "last_byte_hex": "00"
+  },
+  {
+    "sequence": 794,
+    "event_line": 944,
+    "elapsed": 152.9885348,
+    "qpc": 9119004756513,
+    "direction": "rx",
+    "connection_id": 5,
+    "blob_offset": 196152,
+    "captured_length": 112,
+    "update": {
+      "subtype": 1,
+      "byte5": 0,
+      "byte6": 0,
+      "byte7": 0,
+      "net_id": -1,
+      "word12": 0,
+      "flags": 8,
+      "float20": 0.0,
+      "data": 0,
+      "x": 0.0,
+      "y": 0.0,
+      "vx": 0.0,
+      "vy": 0.0,
+      "float44": 0.0,
+      "tile_x": 0,
+      "tile_y": 0,
+      "extension_length": 51
+    },
+    "variants": [
+      {
+        "index": 0,
+        "tag": 2,
+        "value": "OnSetBux"
+      },
+      {
+        "index": 1,
+        "tag": 10,
+        "value": 25
+      },
+      {
+        "index": 2,
+        "tag": 9,
+        "value": 1
+      },
+      {
+        "index": 3,
+        "tag": 9,
+        "value": 0
+      },
+      {
+        "index": 4,
+        "tag": 4,
+        "value": [
+          68247.0,
+          0.0,
+          0.0
+        ]
+      }
+    ]
+  },
+  {
+    "sequence": 847,
+    "event_line": 999,
+    "elapsed": 154.3902156,
+    "qpc": 9119018773321,
+    "direction": "rx",
+    "connection_id": 5,
+    "blob_offset": 250035,
+    "captured_length": 492,
+    "callback": "OnSpawn",
+    "spawn_fields": {
+      "spawn": "avatar",
+      "netID": "1",
+      "colrect": "0|0|20|30",
+      "posXY": "2112|736",
+      "country": "us",
+      "invis": "0",
+      "mstate": "0",
+      "smstate": "0",
+      "type": "local"
+    },
+    "spawn_field_names": [
+      "spawn",
+      "netID",
+      "userID",
+      "eid",
+      "ip",
+      "colrect",
+      "posXY",
+      "name",
+      "titleIcon",
+      "country",
+      "invis",
+      "mstate",
+      "smstate",
+      "onlineID",
+      "type"
+    ]
+  },
+  {
+    "sequence": 853,
+    "event_line": 1005,
+    "elapsed": 154.3910602,
+    "qpc": 9119018781767,
+    "direction": "rx",
+    "connection_id": 5,
+    "blob_offset": 250954,
+    "captured_length": 55,
+    "application_type": 3,
+    "text": "action|play_sfx\nfile|audio/door_open.wav\ndelayMS|0",
+    "last_byte_hex": "00"
+  },
+  {
+    "sequence": 856,
+    "event_line": 1008,
+    "elapsed": 154.3910813,
+    "qpc": 9119018781978,
+    "direction": "rx",
+    "connection_id": 5,
+    "blob_offset": 251296,
+    "captured_length": 143,
+    "update": {
+      "subtype": 1,
+      "byte5": 0,
+      "byte6": 0,
+      "byte7": 0,
+      "net_id": 1,
+      "word12": 0,
+      "flags": 8,
+      "float20": 0.0,
+      "data": 100,
+      "x": 0.0,
+      "y": 0.0,
+      "vx": 0.0,
+      "vy": 0.0,
+      "float44": 0.0,
+      "tile_x": 0,
+      "tile_y": 0,
+      "extension_length": 82
+    },
+    "variants": [
+      {
+        "index": 0,
+        "tag": 2,
+        "value": "OnSetClothing"
+      },
+      {
+        "index": 1,
+        "tag": 4,
+        "value": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "index": 2,
+        "tag": 4,
+        "value": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "index": 3,
+        "tag": 4,
+        "value": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "index": 4,
+        "tag": 5,
+        "value": 2864971775
+      },
+      {
+        "index": 5,
+        "tag": 4,
+        "value": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    ]
+  },
+  {
+    "sequence": 880,
+    "event_line": 1038,
+    "elapsed": 161.1511292,
+    "qpc": 9119086382457,
+    "direction": "rx",
+    "connection_id": 5,
+    "blob_offset": 254802,
+    "captured_length": 50,
+    "application_type": 3,
+    "text": "action|play_sfx\nfile|audio/beep.wav\ndelayMS|0",
+    "last_byte_hex": "00"
+  },
+  {
+    "sequence": 881,
+    "event_line": 1043,
+    "elapsed": 165.9123629,
+    "qpc": 9119133994794,
+    "direction": "tx",
+    "connection_id": 5,
+    "blob_offset": 254852,
+    "captured_length": 24,
+    "application_type": 3,
+    "text": "action|quit_to_exit",
+    "last_byte_hex": "00"
+  },
+  {
+    "sequence": 883,
+    "event_line": 1045,
+    "elapsed": 166.0472974,
+    "qpc": 9119135344139,
+    "direction": "rx",
+    "connection_id": 5,
+    "blob_offset": 254962,
+    "captured_length": 55,
+    "application_type": 3,
+    "text": "action|play_sfx\nfile|audio/door_shut.wav\ndelayMS|0",
+    "last_byte_hex": "71"
+  },
+  {
+    "sequence": 884,
+    "event_line": 1046,
+    "elapsed": 166.0473137,
+    "qpc": 9119135344302,
+    "direction": "rx",
+    "connection_id": 5,
+    "blob_offset": 255017,
+    "captured_length": 648,
+    "update": {
+      "subtype": 1,
+      "byte5": 0,
+      "byte6": 0,
+      "byte7": 0,
+      "net_id": -1,
+      "word12": 0,
+      "flags": 8,
+      "float20": 0.0,
+      "data": 0,
+      "x": 0.0,
+      "y": 0.0,
+      "vx": 0.0,
+      "vy": 0.0,
+      "float44": 0.0,
+      "tile_x": 0,
+      "tile_y": 0,
+      "extension_length": 587
+    },
+    "variants": [
+      {
+        "index": 0,
+        "tag": 2,
+        "value": "OnRequestWorldSelectMenu"
+      },
+      {
+        "index": 1,
+        "tag": 2,
+        "value": "add_filter|\nadd_heading|Top Worlds<ROW2>|\nadd_floater|START|START|0|0.5|3529161471\nadd_heading|My Worlds<CR>|\nadd_floater|TESTWORLD4000|0|0.5|2147418367\nadd_floater|TESTWORLD|0|0.5|2147418367\nadd_heading|Recently Visited Worlds<CR>|\nadd_floater|WORLDTESTING123|0|0.5|3417414143\nadd_floater|TESTWORLD4000|0|0.5|3417414143\nadd_floater|DEMO1|0|0.5|3417414143\nadd_floater|LAB2|1|0.46|3417414143\nadd_floater|TESTAREA03|0|0.5|3417414143\nadd_floater|DEMO04|0|0.5|3417414143\nadd_floater|SAMPLE05|0|0.5|3417414143\nadd_floater|TESTWORLD|0|0.5|3417414143\n"
+      },
+      {
+        "index": 2,
+        "tag": 9,
+        "value": 0
+      }
+    ]
+  },
+  {
+    "sequence": 887,
+    "event_line": 1051,
+    "elapsed": 167.5600831,
+    "qpc": 9119150471996,
+    "direction": "tx",
+    "connection_id": 5,
+    "blob_offset": 255891,
+    "captured_length": 16,
+    "application_type": 3,
+    "text": "action|quit",
+    "last_byte_hex": "00"
+  },
+  {
+    "sequence": 888,
+    "event_line": 1052,
+    "elapsed": 167.5616888,
+    "qpc": 9119150488053,
+    "direction": "tx",
+    "connection_id": 5,
+    "blob_offset": 255907,
+    "captured_length": 16,
+    "application_type": 3,
+    "text": "action|quit",
+    "last_byte_hex": "00"
+  }
+]

@@ -1,0 +1,466 @@
+[
+  {
+    "sequence": 31,
+    "qpc": 9117497676977,
+    "elapsed": 2.2805812,
+    "direction": "rx",
+    "blob_offset": 13347,
+    "captured_length": 112,
+    "update": {
+      "subtype": 1,
+      "byte5": 0,
+      "byte6": 0,
+      "byte7": 0,
+      "net_id": -1,
+      "word12": 0,
+      "flags": 8,
+      "float20": 0.0,
+      "data": 0,
+      "x": 0.0,
+      "y": 0.0,
+      "vx": 0.0,
+      "vy": 0.0,
+      "float44": 0.0,
+      "tile_x": 0,
+      "tile_y": 0,
+      "extension_length": 51
+    },
+    "variants": [
+      {
+        "index": 0,
+        "tag": 2,
+        "value": "OnSetBux"
+      },
+      {
+        "index": 1,
+        "tag": 10,
+        "value": 24
+      },
+      {
+        "index": 2,
+        "tag": 9,
+        "value": 1
+      },
+      {
+        "index": 3,
+        "tag": 9,
+        "value": 0
+      },
+      {
+        "index": 4,
+        "tag": 4,
+        "value": [
+          68096.0,
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    "header_hex": "0400000001000000ffffffff000000000800000000000000000000000000000000000000000000000000000000000000000000000000000033000000"
+  },
+  {
+    "sequence": 65,
+    "qpc": 9117505761617,
+    "elapsed": 3.0890452,
+    "direction": "rx",
+    "blob_offset": 26571,
+    "captured_length": 112,
+    "update": {
+      "subtype": 1,
+      "byte5": 0,
+      "byte6": 0,
+      "byte7": 0,
+      "net_id": -1,
+      "word12": 0,
+      "flags": 8,
+      "float20": 0.0,
+      "data": 0,
+      "x": 0.0,
+      "y": 0.0,
+      "vx": 0.0,
+      "vy": 0.0,
+      "float44": 0.0,
+      "tile_x": 0,
+      "tile_y": 0,
+      "extension_length": 51
+    },
+    "variants": [
+      {
+        "index": 0,
+        "tag": 2,
+        "value": "OnSetBux"
+      },
+      {
+        "index": 1,
+        "tag": 10,
+        "value": 24
+      },
+      {
+        "index": 2,
+        "tag": 9,
+        "value": 1
+      },
+      {
+        "index": 3,
+        "tag": 9,
+        "value": 0
+      },
+      {
+        "index": 4,
+        "tag": 4,
+        "value": [
+          68097.0,
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    "header_hex": "0400000001000000ffffffff000000000800000000000000000000000000000000000000000000000000000000000000000000000000000033000000"
+  },
+  {
+    "sequence": 87,
+    "qpc": 9117509761359,
+    "elapsed": 3.4890194,
+    "direction": "rx",
+    "blob_offset": 78112,
+    "captured_length": 143,
+    "update": {
+      "subtype": 1,
+      "byte5": 0,
+      "byte6": 0,
+      "byte7": 0,
+      "net_id": 3,
+      "word12": 0,
+      "flags": 8,
+      "float20": 0.0,
+      "data": 100,
+      "x": 0.0,
+      "y": 0.0,
+      "vx": 0.0,
+      "vy": 0.0,
+      "float44": 0.0,
+      "tile_x": 0,
+      "tile_y": 0,
+      "extension_length": 82
+    },
+    "variants": [
+      {
+        "index": 0,
+        "tag": 2,
+        "value": "OnSetClothing"
+      },
+      {
+        "index": 1,
+        "tag": 4,
+        "value": [
+          0.0,
+          0.0,
+          370.0
+        ]
+      },
+      {
+        "index": 2,
+        "tag": 4,
+        "value": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "index": 3,
+        "tag": 4,
+        "value": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "index": 4,
+        "tag": 5,
+        "value": 2190853119
+      },
+      {
+        "index": 5,
+        "tag": 4,
+        "value": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    "header_hex": "040000000100000003000000000000000800000000000000640000000000000000000000000000000000000000000000000000000000000052000000"
+  },
+  {
+    "sequence": 283,
+    "qpc": 9117809153675,
+    "elapsed": 33.428251,
+    "direction": "rx",
+    "blob_offset": 99070,
+    "captured_length": 143,
+    "update": {
+      "subtype": 1,
+      "byte5": 0,
+      "byte6": 0,
+      "byte7": 0,
+      "net_id": 3,
+      "word12": 0,
+      "flags": 8,
+      "float20": 0.0,
+      "data": 100,
+      "x": 0.0,
+      "y": 0.0,
+      "vx": 0.0,
+      "vy": 0.0,
+      "float44": 0.0,
+      "tile_x": 0,
+      "tile_y": 0,
+      "extension_length": 82
+    },
+    "variants": [
+      {
+        "index": 0,
+        "tag": 2,
+        "value": "OnSetClothing"
+      },
+      {
+        "index": 1,
+        "tag": 4,
+        "value": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "index": 2,
+        "tag": 4,
+        "value": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "index": 3,
+        "tag": 4,
+        "value": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "index": 4,
+        "tag": 5,
+        "value": 2190853119
+      },
+      {
+        "index": 5,
+        "tag": 4,
+        "value": [
+          0.0,
+          1.0,
+          0.0
+        ]
+      }
+    ],
+    "header_hex": "040000000100000003000000000000000800000000000000640000000000000000000000000000000000000000000000000000000000000052000000"
+  },
+  {
+    "sequence": 504,
+    "qpc": 9118807477942,
+    "elapsed": 133.2606777,
+    "direction": "rx",
+    "blob_offset": 158004,
+    "captured_length": 112,
+    "update": {
+      "subtype": 1,
+      "byte5": 0,
+      "byte6": 0,
+      "byte7": 0,
+      "net_id": -1,
+      "word12": 0,
+      "flags": 8,
+      "float20": 0.0,
+      "data": 0,
+      "x": 0.0,
+      "y": 0.0,
+      "vx": 0.0,
+      "vy": 0.0,
+      "float44": 0.0,
+      "tile_x": 0,
+      "tile_y": 0,
+      "extension_length": 51
+    },
+    "variants": [
+      {
+        "index": 0,
+        "tag": 2,
+        "value": "OnSetBux"
+      },
+      {
+        "index": 1,
+        "tag": 10,
+        "value": 25
+      },
+      {
+        "index": 2,
+        "tag": 9,
+        "value": 1
+      },
+      {
+        "index": 3,
+        "tag": 9,
+        "value": 0
+      },
+      {
+        "index": 4,
+        "tag": 4,
+        "value": [
+          68227.0,
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    "header_hex": "0400000001000000ffffffff000000000800000000000000000000000000000000000000000000000000000000000000000000000000000033000000"
+  },
+  {
+    "sequence": 794,
+    "qpc": 9119004756513,
+    "elapsed": 152.9885348,
+    "direction": "rx",
+    "blob_offset": 196152,
+    "captured_length": 112,
+    "update": {
+      "subtype": 1,
+      "byte5": 0,
+      "byte6": 0,
+      "byte7": 0,
+      "net_id": -1,
+      "word12": 0,
+      "flags": 8,
+      "float20": 0.0,
+      "data": 0,
+      "x": 0.0,
+      "y": 0.0,
+      "vx": 0.0,
+      "vy": 0.0,
+      "float44": 0.0,
+      "tile_x": 0,
+      "tile_y": 0,
+      "extension_length": 51
+    },
+    "variants": [
+      {
+        "index": 0,
+        "tag": 2,
+        "value": "OnSetBux"
+      },
+      {
+        "index": 1,
+        "tag": 10,
+        "value": 25
+      },
+      {
+        "index": 2,
+        "tag": 9,
+        "value": 1
+      },
+      {
+        "index": 3,
+        "tag": 9,
+        "value": 0
+      },
+      {
+        "index": 4,
+        "tag": 4,
+        "value": [
+          68247.0,
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    "header_hex": "0400000001000000ffffffff000000000800000000000000000000000000000000000000000000000000000000000000000000000000000033000000"
+  },
+  {
+    "sequence": 856,
+    "qpc": 9119018781978,
+    "elapsed": 154.3910813,
+    "direction": "rx",
+    "blob_offset": 251296,
+    "captured_length": 143,
+    "update": {
+      "subtype": 1,
+      "byte5": 0,
+      "byte6": 0,
+      "byte7": 0,
+      "net_id": 1,
+      "word12": 0,
+      "flags": 8,
+      "float20": 0.0,
+      "data": 100,
+      "x": 0.0,
+      "y": 0.0,
+      "vx": 0.0,
+      "vy": 0.0,
+      "float44": 0.0,
+      "tile_x": 0,
+      "tile_y": 0,
+      "extension_length": 82
+    },
+    "variants": [
+      {
+        "index": 0,
+        "tag": 2,
+        "value": "OnSetClothing"
+      },
+      {
+        "index": 1,
+        "tag": 4,
+        "value": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "index": 2,
+        "tag": 4,
+        "value": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "index": 3,
+        "tag": 4,
+        "value": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      {
+        "index": 4,
+        "tag": 5,
+        "value": 2864971775
+      },
+      {
+        "index": 5,
+        "tag": 4,
+        "value": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    ],
+    "header_hex": "040000000100000001000000000000000800000000000000640000000000000000000000000000000000000000000000000000000000000052000000"
+  }
+]

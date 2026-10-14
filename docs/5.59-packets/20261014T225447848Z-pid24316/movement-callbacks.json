@@ -1,0 +1,167 @@
+[
+  {
+    "sequence": 82,
+    "qpc": 9117509761031,
+    "seconds": 3.4889866,
+    "connection_id": 3,
+    "blob_offset": 77518,
+    "captured_length": 86,
+    "packet_flags": 1,
+    "net_id": 3,
+    "delay": 0,
+    "variants": {
+      "0": "OnSetPos",
+      "1": [
+        1440.0,
+        736.0
+      ]
+    }
+  },
+  {
+    "sequence": 442,
+    "qpc": 9118494862730,
+    "seconds": 101.9991565,
+    "connection_id": 3,
+    "blob_offset": 119351,
+    "captured_length": 90,
+    "packet_flags": 1,
+    "net_id": 3,
+    "delay": 0,
+    "variants": {
+      "0": "OnSetFreezeState",
+      "1": 2
+    }
+  },
+  {
+    "sequence": 443,
+    "qpc": 9118494863085,
+    "seconds": 101.999192,
+    "connection_id": 3,
+    "blob_offset": 119441,
+    "captured_length": 76,
+    "packet_flags": 1,
+    "net_id": 3,
+    "delay": 0,
+    "variants": {
+      "0": "OnKilled"
+    }
+  },
+  {
+    "sequence": 444,
+    "qpc": 9118494863139,
+    "seconds": 101.9991974,
+    "connection_id": 3,
+    "blob_offset": 119517,
+    "captured_length": 86,
+    "packet_flags": 1,
+    "net_id": 3,
+    "delay": 2000,
+    "variants": {
+      "0": "OnSetPos",
+      "1": [
+        1440.0,
+        736.0
+      ]
+    }
+  },
+  {
+    "sequence": 445,
+    "qpc": 9118494863189,
+    "seconds": 101.9992024,
+    "connection_id": 3,
+    "blob_offset": 119603,
+    "captured_length": 108,
+    "packet_flags": 1,
+    "net_id": 3,
+    "delay": 2020,
+    "variants": {
+      "0": "OnPlayPositioned",
+      "1": "audio/teleport.wav"
+    }
+  },
+  {
+    "sequence": 476,
+    "qpc": 9118769627753,
+    "seconds": 129.4756588,
+    "connection_id": 3,
+    "blob_offset": 142804,
+    "captured_length": 86,
+    "packet_flags": 1,
+    "net_id": 3,
+    "delay": 0,
+    "variants": {
+      "0": "OnSetPos",
+      "1": [
+        1440.0,
+        736.0
+      ]
+    }
+  },
+  {
+    "sequence": 533,
+    "qpc": 9118816822697,
+    "seconds": 134.1951532,
+    "connection_id": 4,
+    "blob_offset": 160889,
+    "captured_length": 92,
+    "packet_flags": 1,
+    "net_id": -1,
+    "delay": 0,
+    "variants": {
+      "0": "OnZoomCamera",
+      "1": 10000.0,
+      "2": 1000
+    }
+  },
+  {
+    "sequence": 534,
+    "qpc": 9118816822751,
+    "seconds": 134.1951586,
+    "connection_id": 4,
+    "blob_offset": 160981,
+    "captured_length": 90,
+    "packet_flags": 1,
+    "net_id": 0,
+    "delay": 0,
+    "variants": {
+      "0": "OnSetFreezeState",
+      "1": 0
+    }
+  },
+  {
+    "sequence": 852,
+    "qpc": 9119018781719,
+    "seconds": 154.3910554,
+    "connection_id": 5,
+    "blob_offset": 250868,
+    "captured_length": 86,
+    "packet_flags": 1,
+    "net_id": 1,
+    "delay": 0,
+    "variants": {
+      "0": "OnSetPos",
+      "1": [
+        2112.0,
+        736.0
+      ]
+    }
+  },
+  {
+    "sequence": 882,
+    "qpc": 9119135343964,
+    "seconds": 166.0472799,
+    "connection_id": 5,
+    "blob_offset": 254876,
+    "captured_length": 86,
+    "packet_flags": 1,
+    "net_id": 1,
+    "delay": 0,
+    "variants": {
+      "0": "OnSetPos",
+      "1": [
+        2112.0,
+        736.0
+      ]
+    }
+  }
+]

@@ -59,3 +59,12 @@ failure. A later in-process explicit-API attempt also failed, but external
 protection transitions enabled successful Start on PID 35708 with restoration
 of temporary protections. Attribution to VMProtect is unproven. Live traffic
 and clean Stop validation are the next acceptance steps; see protection-probe.md.
+
+## Later recorded gameplay evidence
+
+The user's separate `20261014T225447848Z-pid24316` recording was analyzed on
+2026-10-15 in [the modern packet interaction reference](../../5.59-packets/20261014T225447848Z-pid24316/README.md).
+It contains 883 retained application packets covering gameplay and world/menu
+flows. This establishes captured traffic at the boundary; the recording reports
+five dropped records and has no clean stop. Earlier preflight limitations above
+remain the historical result of those earlier tests.
