@@ -113,8 +113,11 @@ breakpoint, hook activation, authentication or network request was performed.
 
 REA skill supplied the investigation workflow; behavioral evidence was
 returned by Ghidra MCP and read-only snapshot scripts. New analysis functions
-and verified annotations were saved only in the derived snapshot program.
-The supplied executables, dump and original asset bytes were preserved.
+and verified annotations were applied only in the derived snapshot program.
+Two explicit save attempts returned `Unable to lock due to active transaction`;
+their persistence in the Ghidra project is therefore not confirmed. Raw evidence
+is committed here independently. The supplied executables, dump and original
+asset bytes were preserved.
 
 `scan_snapshot.py` reproduces hash-verified raw anchor searches, RIP-LEA
 candidates, direct calls and renderer-flag reference candidates. Raw results,
