@@ -1,0 +1,81 @@
+{
+  "source": ".\\Growtopia v2-994\\Growtopia.exe",
+  "sha256": "924df8d59c759f61233eb6ee7b154ecbe73cba6be65081a485a26bfe35a006df",
+  "image_base": "0x140000000",
+  "hash_rva_start": "0x1000",
+  "hash_length": 3270656,
+  "hash_rva_end_exclusive": "0x31f800",
+  "sections": [
+    {
+      "name": ".text",
+      "rva": "0x1000",
+      "virtual_size": 3270308,
+      "raw_size": 3270656,
+      "raw_offset": 1024
+    },
+    {
+      "name": ".rdata",
+      "rva": "0x320000",
+      "virtual_size": 903448,
+      "raw_size": 903680,
+      "raw_offset": 3271680
+    },
+    {
+      "name": ".data",
+      "rva": "0x3fd000",
+      "virtual_size": 1115844,
+      "raw_size": 50688,
+      "raw_offset": 4175360
+    },
+    {
+      "name": ".pdata",
+      "rva": "0x50e000",
+      "virtual_size": 94752,
+      "raw_size": 95232,
+      "raw_offset": 4226048
+    },
+    {
+      "name": ".gfids",
+      "rva": "0x526000",
+      "virtual_size": 360,
+      "raw_size": 512,
+      "raw_offset": 4321280
+    },
+    {
+      "name": ".tls",
+      "rva": "0x527000",
+      "virtual_size": 9,
+      "raw_size": 512,
+      "raw_offset": 4321792
+    },
+    {
+      "name": "_RDATA",
+      "rva": "0x528000",
+      "virtual_size": 48,
+      "raw_size": 512,
+      "raw_offset": 4322304
+    },
+    {
+      "name": ".rsrc",
+      "rva": "0x529000",
+      "virtual_size": 32816,
+      "raw_size": 33280,
+      "raw_offset": 4322816
+    },
+    {
+      "name": ".reloc",
+      "rva": "0x532000",
+      "virtual_size": 16684,
+      "raw_size": 16896,
+      "raw_offset": 4356096
+    }
+  ],
+  "existing_debuggable": {
+    "path": ".\\patched\\Growtopia-v2.994-debuggable\\Growtopia.debuggable.exe",
+    "sha256": "fa718d125327c089f17bc07970d10e6dc807d178b34aeca916359fb3720e1a73",
+    "integrity_gate_rva": "0x1abc44",
+    "original_bytes": "0f85ec000000",
+    "patched_bytes": "e9ed00000090",
+    "note": "Existing file only inspected; no patch applied."
+  }
+}

@@ -1,0 +1,122 @@
+[
+  {
+    "address": "1400a2c1f",
+    "instruction": "CALL 0x14009fbf0"
+  },
+  {
+    "address": "1400a2c24",
+    "instruction": "MOV RCX,RAX"
+  },
+  {
+    "address": "1400a2c27",
+    "instruction": "CALL 0x14009fdd8"
+  },
+  {
+    "address": "1400a2c2c",
+    "instruction": "MOV dword ptr [RDI + 0x49c],0x2"
+  },
+  {
+    "address": "1400a2c36",
+    "instruction": "MOV dword ptr [RDI + 0x62c],0x2"
+  },
+  {
+    "address": "1400a2c40",
+    "instruction": "XOR ECX,ECX"
+  },
+  {
+    "address": "1400a2c42",
+    "instruction": "CALL qword ptr [0x140320358]"
+  },
+  {
+    "address": "1400a2c48",
+    "instruction": "MOV RBX,RAX"
+  },
+  {
+    "address": "1400a2c4b",
+    "instruction": "TEST RAX,RAX"
+  },
+  {
+    "address": "1400a2c4e",
+    "instruction": "JZ 0x1400a2c8c"
+  },
+  {
+    "address": "1400a2c50",
+    "instruction": "MOV ECX,0x7530"
+  },
+  {
+    "address": "1400a2c55",
+    "instruction": "CALL 0x14008c41c"
+  },
+  {
+    "address": "1400a2c5a",
+    "instruction": "MOV dword ptr [0x14040a72c],EAX"
+  },
+  {
+    "address": "1400a2c60",
+    "instruction": "ADD dword ptr [0x14040a724],0x27"
+  },
+  {
+    "address": "1400a2c67",
+    "instruction": "MOVSXD RDX,dword ptr [RBX + 0x3c]"
+  },
+  {
+    "address": "1400a2c6b",
+    "instruction": "MOV ECX,dword ptr [RDX + RBX*0x1 + 0x2c]"
+  },
+  {
+    "address": "1400a2c6f",
+    "instruction": "SHR RCX,0x2"
+  },
+  {
+    "address": "1400a2c73",
+    "instruction": "LEA RCX,[RBX + RCX*0x4]"
+  },
+  {
+    "address": "1400a2c77",
+    "instruction": "MOV EDX,dword ptr [RDX + RBX*0x1 + 0x1c]"
+  },
+  {
+    "address": "1400a2c7b",
+    "instruction": "CALL 0x14008c084"
+  },
+  {
+    "address": "1400a2c80",
+    "instruction": "ADD EAX,dword ptr [0x14040a72c]"
+  },
+  {
+    "address": "1400a2c86",
+    "instruction": "MOV dword ptr [0x14040a738],EAX"
+  },
+  {
+    "address": "1400a2c8c",
+    "instruction": "CALL 0x14008fca0"
+  },
+  {
+    "address": "1400a2c91",
+    "instruction": "MOV qword ptr [RBP + -0x80],R12"
+  },
+  {
+    "address": "1400a2c95",
+    "instruction": "MOV qword ptr [RSP + 0x78],R14"
+  },
+  {
+    "address": "1400a2c9a",
+    "instruction": "MOV byte ptr [RSP + 0x68],R14B"
+  },
+  {
+    "address": "1400a2c9f",
+    "instruction": "LEA RCX,[RSP + 0x68]"
+  },
+  {
+    "address": "1400a2ca4",
+    "instruction": "TEST AL,AL"
+  },
+  {
+    "address": "1400a2ca6",
+    "instruction": "JZ 0x1400a2d18"
+  },
+  {
+    "address": "1400a2ca8",
+    "instruction": "MOV R8D,0x26"
+  }
+]

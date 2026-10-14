@@ -1,0 +1,5 @@
+{
+  "name": "FUN_14028569c",
+  "address": "14028569c",
+  "decompiled": "\r\nvoid FUN_14028569c(int param_1,longlong param_2,int param_3,undefined8 param_4,longlong param_5,\r\n                  undefined4 param_6)\r\n\r\n{\r\n  longlong lVar1;\r\n  longlong lVar2;\r\n  \r\n  lVar2 = (longlong)param_3;\r\n  if (param_5 != 0) {\r\n    if ((param_1 == 4) && ((*(byte *)(param_2 + 0xc) & 8) != 0)) {\r\n      lVar1 = FUN_14007036c(0,param_3 + 5 + *(int *)(param_2 + 0x34),param_6);\r\n      DAT_14040bd24 = DAT_14040bd24 + 1;\r\n      **(undefined4 **)(lVar1 + 0x10) = 4;\r\n      FUN_1402c9a10(*(longlong *)(lVar1 + 0x10) + 4,param_2,lVar2);\r\n      FUN_1402c9a10(lVar2 + 4 + *(longlong *)(lVar1 + 0x10),param_4,*(undefined4 *)(param_2 + 0x34))\r\n      ;\r\n    }\r\n    else {\r\n      lVar1 = FUN_14007036c(0,(longlong)(param_3 + 5),param_6);\r\n      **(int **)(lVar1 + 0x10) = param_1;\r\n      FUN_1402c9a10(*(longlong *)(lVar1 + 0x10) + 4,param_2,lVar2);\r\n    }\r\n    FUN_1400705d8(param_5,0,lVar1);\r\n  }\r\n  return;\r\n}\r\n\r\n"
+}
