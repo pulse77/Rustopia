@@ -28,10 +28,12 @@ static_assert(sizeof(Event559)==32 && offsetof(Event559,channel)==16 && offsetof
 using Send559 = int (WINAPI*)(void*,std::uint8_t,Packet559*);
 using Service559 = int (WINAPI*)(void*,Event559*,std::uint32_t);
 using Check559 = int (WINAPI*)(void*,Event559*);
+using Destroy559 = void (WINAPI*)(Packet559*);
 struct FixtureConfig559 {
     std::uint64_t magic;
     Send559 send;
     Service559 service;
     Check559 check;
+    Destroy559 destroy;
 };
-constexpr std::uint64_t FixtureMagic559 = 0x4754353539544553ULL;
+constexpr std::uint64_t FixtureMagic559 = 0x4754353539544554ULL;

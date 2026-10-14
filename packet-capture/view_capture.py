@@ -34,6 +34,8 @@ def render(folder):
             continue
         elapsed = (record['qpc'] - first) / frequency
         prefix = f"#{record['sequence']} +{elapsed:.6f}s {record['direction'].upper()} connection={record['connection_id']}"
+        if record.get('suppressed'):
+            prefix += ' SUPPRESSED_APP_INTEGRITY_FAIL'
         if record['kind'] == 'event':
             output.append(prefix + f" EVENT type={record['event_type']} data={record['event_data']} endpoint={record['ipv4']}:{record['port']}")
             continue

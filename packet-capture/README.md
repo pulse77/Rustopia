@@ -1,17 +1,34 @@
-# Growtopia 5.59 packet observer
+# Growtopia 5.59 packet logger and integrity-report filter
 
-Experimental Windows x64 application-packet observer for the exact executable
+Experimental Windows x64 application-packet interceptor for the exact executable
 SHA256 `ff625e60b9ef38d9c56b3d7bdc0d83a3560341627ea67b7cc0b482855d1544ea`.
 This is separate from the Rust 2.994 reconstruction.
 
-The observer copies packets at the recovered `enet_peer_send`,
+The logger intercepts packets at the recovered `enet_peer_send`,
 `enet_host_service`, and `enet_host_check_events` boundaries. It preserves
 arguments, return values and Windows last-error state and calls the original
-functions. It does not modify packet payloads. Receive packets are copied
+functions for ordinary traffic. **Outgoing type-4/subtype-0x19
+`NET_GAME_PACKET_APP_INTEGRITY_FAIL` packets are suppressed**, for every reason
+code. They are recorded locally with `suppressed:true` and counted separately
+as `suppressed_integrity`; they are not passed to ENet. The hook returns success
+and preserves entry last-error, destroys an unreferenced suppressed packet with
+the recovered native ENet packet destructor, and leaves existing shared packet
+references intact. Classification uses only the readable five-byte prefix and
+continues even if logging fails or the capture queue drops a record. Other
+outgoing types/subtypes and all incoming traffic retain their original behavior.
+Receive packets are copied
 after ENet returns an event, before the game can destroy its packet. A shared
 thread-local depth guard avoids duplicate events when the receive APIs nest.
 
 ## Current verification
+
+2026-10-14: the filtered build in `build-filter/` passes the native hook fixture,
+including all-reason suppression, short/ordinary packet boundaries, native
+ownership handling and restored sender after Stop. This build has not been
+loaded into the live game. This filters one recovered application report family;
+it does not establish absence of other reporting or server-side detection.
+Use `-DllPath` pointing to `build-filter\gt559_logger.dll` for this build; older
+DLLs already loaded into a client do not acquire the filter automatically.
 
 Live hook activation succeeded on verified PID 35708 with the external
 protection controller. Its Start call completed and all temporary protections
@@ -47,7 +64,8 @@ The build uses CMake/Ninja and the installed MSYS2 UCRT64 GCC toolchain:
 
 ```powershell
 & .\packet-capture\build.ps1
-& .\packet-capture\build\gt559_capture_fixture.exe .\packet-capture\build\gt559_logger.dll
+Push-Location .\packet-capture\build-filter
+try { .\gt559_capture_fixture.exe --external-protection } finally { Pop-Location }
 python .\packet-capture\inspect_capture.py '<printed fixture folder>' --fixture
 & "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\packet-capture\smoke-controller.ps1
 ```
@@ -56,12 +74,17 @@ python .\packet-capture\inspect_capture.py '<printed fixture folder>' --fixture
 an earlier DLL remains loaded. Each build writes its DLL hash and exact hook
 fingerprints to an adjacent `capture-profile.json`. The controller reads that
 adjacent manifest when `-DllPath` is provided.
+The current manifest records the suppression policy and the recovered packet
+destructor RVA/fingerprint. The DLL validates that additional fingerprint before
+installing hooks. Destructor provenance: Windows snapshot `1412a08d0`, whose
+body calls the packet free callback and the game's own allocator/free functions;
+the filter avoids freeing packets with existing queued references.
 
 ## Administrator control
 
 `admin-diagnostics.ps1` performs one-shot elevated read-only checks.
 `admin-capture.ps1 -Action Check|Start|Stop` invokes only the capture controller
-using `build-external\gt559_logger.dll`. Launch these through normal Windows
+using `build-filter\gt559_logger.dll`. Launch these through normal Windows
 UAC with `Start-Process -Verb RunAs`; they save transcripts below
 `%LOCALAPPDATA%\GrowtopiaRewrite\analysis\5.59-admin` and exit. There is no
 persistent elevated command listener. A fresh elevated process is needed for
@@ -71,7 +94,7 @@ For manual control in Administrator PowerShell:
 
 ```powershell
 & .\packet-capture\capture.ps1 -Action Check
-# Use the matching manifest/DLL; the tested external build is build-external.
+# Defaults to the filtered build and its matching manifest.
 & .\packet-capture\capture.ps1 -Action Start
 & .\packet-capture\capture.ps1 -Action Stop
 ```

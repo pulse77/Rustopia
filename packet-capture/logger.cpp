@@ -27,7 +27,7 @@ struct Record {
     int result=0;
     unsigned channel=0,port=0;
     std::uint8_t ip[4]{};
-    bool peer_valid=false,packet_valid=false;
+    bool peer_valid=false,packet_valid=false,suppressed=false;
     const char* error="";
     std::vector<std::uint8_t> payload;
 };
@@ -39,6 +39,7 @@ struct State {
     std::atomic<bool> enabled{false},finish{false};
     std::atomic<unsigned> active{0};
     std::atomic<std::uint64_t> dropped{0},invalid{0},written{0},write_errors{0};
+    std::atomic<std::uint64_t> suppressed_integrity{0};
     std::uint64_t queue_bytes=0,sequence=0;
     std::filesystem::path directory;
     std::ofstream metadata,bytes;
@@ -46,6 +47,7 @@ struct State {
     Send559 send=nullptr;
     Service559 service=nullptr;
     Check559 check=nullptr;
+    Destroy559 destroy=nullptr;
     bool ever_started=false;
 };
 // Remains allocated until process exit. The DLL is not unloaded after stop.
@@ -88,13 +90,30 @@ void enqueue(Record&& r) noexcept {
     } catch(...) { state->dropped++; }
 }
 struct Active { Active(){state->active++;} ~Active(){state->active--;} };
+bool is_integrity_report(Packet559* packet,Packet559& snapshot) {
+    // Classification must not depend on capture allocation/queue/disk success.
+    std::uint8_t prefix[5]{};
+    return read_self(packet,&snapshot,sizeof(snapshot)) && snapshot.length>=sizeof(prefix)
+        && read_self(snapshot.data,prefix,sizeof(prefix))
+        && get<std::uint32_t>(prefix,0)==4 && prefix[4]==0x19;
+}
 int WINAPI send_hook(void* peer,std::uint8_t channel,Packet559* packet) {
     const DWORD entry_error=GetLastError(); Active active;
+    Packet559 snapshot{};
+    const bool suppress=is_integrity_report(packet,snapshot);
     Record r; bool captured=false;
     if(state->enabled.load()) try {
         r.direction="tx"; r.site="peer_send"; r.qpc=clock_now(); r.channel=channel;
         peer_info(r,peer); packet_info(r,packet); captured=true;
     } catch(...) { state->dropped++; }
+    if(suppress) {
+        state->suppressed_integrity++;
+        // Emulate successful consumption without queuing an ENet command.
+        // Shared packets still belong to their existing queued references.
+        if(snapshot.reference_count==0) state->destroy(packet);
+        if(captured) { r.result=0; r.suppressed=true; enqueue(std::move(r)); }
+        SetLastError(entry_error); return 0;
+    }
     SetLastError(entry_error);
     const int result=state->send(peer,channel,packet);
     const DWORD result_error=GetLastError();
@@ -130,7 +149,8 @@ int WINAPI check_hook(void* host,Event559* event) {
 void counters(const char* kind) {
     state->metadata<<"{\"kind\":\""<<kind<<"\",\"qpc\":"<<clock_now()
       <<",\"written\":"<<state->written.load()<<",\"dropped\":"<<state->dropped.load()
-      <<",\"invalid\":"<<state->invalid.load()<<",\"write_errors\":"<<state->write_errors.load()<<"}\n";
+      <<",\"invalid\":"<<state->invalid.load()<<",\"write_errors\":"<<state->write_errors.load()
+      <<",\"suppressed_integrity\":"<<state->suppressed_integrity.load()<<"}\n";
     state->metadata.flush(); state->bytes.flush();
 }
 void writer_main() noexcept {
@@ -162,7 +182,8 @@ void writer_main() noexcept {
                   <<"\",\"port\":"<<r.port<<",\"channel\":"<<r.channel<<",\"packet_flags\":"<<r.flags
                   <<",\"event_type\":"<<r.event_type<<",\"event_data\":"<<r.event_data<<",\"result\":"<<r.result
                   <<",\"declared_length\":"<<r.length<<",\"captured_length\":"<<r.payload.size()<<",\"blob_offset\":"<<offset
-                  <<",\"packet_valid\":"<<(r.packet_valid?"true":"false")<<",\"capture_error\":\""<<r.error<<"\",\"application_type\":";
+                  <<",\"packet_valid\":"<<(r.packet_valid?"true":"false")<<",\"suppressed\":"<<(r.suppressed?"true":"false")
+                  <<",\"capture_error\":\""<<r.error<<"\",\"application_type\":";
                 if(r.payload.size()>=4) { std::uint32_t type; std::memcpy(&type,r.payload.data(),4); out<<type; } else out<<"null";
                 out<<"}\n"; offset+=r.payload.size(); state->written++;
                 if(r.event_type==2) connections.erase(key);
@@ -192,6 +213,7 @@ bool initialize_files(bool fixture) {
       <<",\"module_base\":"<<reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr))
       <<",\"qpc_frequency\":"<<frequency.QuadPart<<",\"fixture\":"<<(fixture?"true":"false")
       <<",\"max_packet_bytes\":"<<MaxPacket<<",\"max_queue_bytes\":"<<MaxQueue
+      <<",\"suppress_app_integrity_fail\":true"
       <<",\"profile_executable_sha256\":"<<(fixture?"null":"\"ff625e60b9ef38d9c56b3d7bdc0d83a3560341627ea67b7cc0b482855d1544ea\"")<<"}\n";
     state->metadata.flush(); return state->metadata && state->bytes;
 }
@@ -201,11 +223,12 @@ void hook_failure(const char* operation,MH_STATUS status,DWORD windows_error) {
     diagnostic<<"{\"operation\":\""<<operation<<"\",\"minhook_status\":"<<static_cast<int>(status)
       <<",\"minhook_name\":\""<<MH_StatusToString(status)<<"\",\"windows_last_error\":"<<windows_error<<"}\n";
 }
-DWORD start(void* send,void* service,void* check,bool fixture) {
+DWORD start(void* send,void* service,void* check,Destroy559 destroy,bool fixture) {
     if(!state) state=new State;
     std::lock_guard<std::mutex> lock(state->control);
     if(state->ever_started) return 10;
     state->targets[0]=send; state->targets[1]=service; state->targets[2]=check;
+    state->destroy=destroy;
     if(!initialize_files(fixture)) return 11;
     if(MH_Initialize()!=MH_OK) return 12;
     LPVOID originals[3]{};
@@ -244,13 +267,14 @@ extern "C" __declspec(dllexport) DWORD WINAPI Gt559Start(void*) {
     void* send=reinterpret_cast<void*>(base+0x12a1a90),*service=reinterpret_cast<void*>(base+0x12a2080),*check=reinterpret_cast<void*>(base+0x12a2030);
     if(!match(send,"48895c241055565741544155415641574883ec6083793805498bd8440fb6e248") ||
        !match(service,"48895c240848896c2418488974242057415641574883ec30458bf0488bfa488b") ||
-       !match(check,"4885d27506b8ffffffffc333c089024889420848894218e9640a0000cccccccc")) return 22;
-    try { return start(send,service,check,false); } catch(...) { return 23; }
+       !match(check,"4885d27506b8ffffffffc333c089024889420848894218e9640a0000cccccccc") ||
+       !match(reinterpret_cast<void*>(base+0x12a08d0),"4885c97434534883ec20488b4120488bd94885c07402ffd0f6430804750e488b")) return 22;
+    try { return start(send,service,check,reinterpret_cast<Destroy559>(base+0x12a08d0),false); } catch(...) { return 23; }
 }
 extern "C" __declspec(dllexport) DWORD WINAPI Gt559StartFixture(FixtureConfig559* config) {
     wchar_t path[MAX_PATH]; GetModuleFileNameW(nullptr,path,MAX_PATH);
-    if(std::filesystem::path(path).filename()!=L"gt559_capture_fixture.exe" || !config || config->magic!=FixtureMagic559) return 24;
-    try { return start(reinterpret_cast<void*>(config->send),reinterpret_cast<void*>(config->service),reinterpret_cast<void*>(config->check),true); } catch(...) { return 23; }
+    if(std::filesystem::path(path).filename()!=L"gt559_capture_fixture.exe" || !config || config->magic!=FixtureMagic559 || !config->destroy) return 24;
+    try { return start(reinterpret_cast<void*>(config->send),reinterpret_cast<void*>(config->service),reinterpret_cast<void*>(config->check),config->destroy,true); } catch(...) { return 23; }
 }
 extern "C" __declspec(dllexport) DWORD WINAPI Gt559Stop(void*) {
     if(!state) return 30;

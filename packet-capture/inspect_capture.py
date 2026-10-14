@@ -41,13 +41,20 @@ def inspect(folder, fixture=False):
     if fixture:
         assert records[0]['fixture'], 'Not a fixture capture'
         assert final['dropped']==final['invalid']==0, 'Fixture records lost'
-        assert len(packets)==4 and len(events)==2, 'Missing packets or duplicated nested receive'
+        assert records[0]['suppress_app_integrity_fail'], 'Filter policy missing'
+        assert final['suppressed_integrity']==4, 'Suppression count mismatch'
+        assert len(packets)==11 and len(events)==2, 'Missing packets or duplicated nested receive'
         tx=[(r,p) for r,p in packets if r['direction']=='tx']
         rx=[(r,p) for r,p in packets if r['direction']=='rx']
         expected=bytes([3,0,0,0])+b'action|test\n\0'
-        assert [r['result'] for r,p in tx]==[0,-7,0], 'Send result mismatch'
-        assert [p for r,p in tx]==[expected,expected,b''], 'Copy-before-free failed'
-        assert len(rx)==1 and rx[0][1]==bytes([4,0,0,0])+b'Z'*299996, 'Large receive corrupted'
+        assert [r['result'] for r,p in tx]==[0,-7,0]+[0]*7, 'Send result mismatch'
+        assert [p for r,p in tx[:3]]==[expected,expected,b''], 'Copy-before-free failed'
+        blocked=tx[3:7]
+        assert all(r['suppressed'] and p[:5]==bytes([4,0,0,0,0x19]) for r,p in blocked), 'Integrity attempts not recorded'
+        assert [p[24] for r,p in blocked[:3]]==[10,8,8], 'Report reasons corrupted'
+        assert [p for r,p in tx[7:]]==[bytes([4,0,0,0]),bytes([4,0,0,0,0x18]),bytes([3,0,0,0,0x19])], 'Ordinary traffic changed'
+        assert all(not r['suppressed'] for r,p in tx[:3]+tx[7:]+rx), 'Unrelated/received packet suppressed'
+        assert len(rx)==1 and rx[0][1]==bytes([4,0,0,0,0x19])+b'Z'*299995, 'Large receive corrupted'
         assert [r['event_type'] for r in events]==[1,2], 'Connection events missing'
         assert all(r['ipv4']=='127.0.0.1' and r['port']==17091 for r,p in packets), 'Endpoint layout mismatch'
     return dict(folder=str(folder.resolve()),records=len(packets)+len(events),
@@ -55,6 +62,7 @@ def inspect(folder, fixture=False):
                 directions=dict(Counter(r['direction'] for r,p in packets)),
                 application_types=dict(Counter(str(r['application_type']) for r,p in packets)),
                 dropped=final['dropped'],invalid=final['invalid'],write_errors=final['write_errors'],
+                suppressed_integrity=final.get('suppressed_integrity',0),
                 payload_sha256=hashlib.sha256(raw).hexdigest(),fixture=records[0]['fixture'])
 
 

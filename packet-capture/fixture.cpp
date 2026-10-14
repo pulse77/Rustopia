@@ -12,11 +12,19 @@
 #endif
 static std::vector<Event559> pending;
 static std::size_t pending_index=0;
+static unsigned send_calls=0,destroy_calls=0;
 NOINLINE int WINAPI FixtureSend(void*,std::uint8_t,Packet559* packet) {
+    ++send_calls;
     if(!packet) return -1;
     if(packet->flags & 0x80000000U) { SetLastError(0x5597); return -7; }
     delete[] static_cast<std::uint8_t*>(packet->data);
     packet->data=nullptr; SetLastError(0x5591); return 0;
+}
+static void WINAPI FixtureDestroy(Packet559* packet) {
+    ++destroy_calls;
+    delete[] static_cast<std::uint8_t*>(packet->data);
+    packet->data=nullptr;
+    SetLastError(0x559f);
 }
 NOINLINE int WINAPI FixtureCheck(void*,Event559* event) {
     if(!event) return -1;
@@ -61,6 +69,14 @@ template<class F> static DWORD control(F call,bool external) {
     }
     return result;
 }
+template<class F> static auto paced(F call) {
+    return [call](auto... args) {
+        const int result=call(args...); const DWORD error=GetLastError();
+        // The production capture queue is intentionally lossy under contention.
+        // Let its writer drain between fixture calls so byte audits are stable.
+        Sleep(5); SetLastError(error); return result;
+    };
+}
 int main(int argc,char** argv) {
     try {
         const bool external=argc>1 && std::strcmp(argv[1],"--external-protection")==0;
@@ -69,12 +85,13 @@ int main(int argc,char** argv) {
         auto stop=reinterpret_cast<DWORD(WINAPI*)(void*)>(GetProcAddress(library,"Gt559Stop"));
         auto path=reinterpret_cast<DWORD(WINAPI*)(wchar_t*)>(GetProcAddress(library,"Gt559FixturePath"));
         require(start && stop && path,"Missing DLL export");
-        FixtureConfig559 config{FixtureMagic559,FixtureSend,FixtureService,FixtureCheck};
+        FixtureConfig559 config{FixtureMagic559,FixtureSend,FixtureService,FixtureCheck,FixtureDestroy};
         require(control([&]{return start(&config);},external)==0,"Hooks did not start");
         std::uint8_t peer[0x40]{}; const std::uint32_t connect_id=123;
         std::memcpy(peer+0x1c,&connect_id,4); peer[0x24]=127; peer[0x27]=1;
         const std::uint16_t port=17091; std::memcpy(peer+0x28,&port,2);
-        volatile Send559 send=FixtureSend; volatile Service559 service=FixtureService; volatile Check559 check=FixtureCheck;
+        volatile Send559 send_target=FixtureSend; volatile Service559 service_target=FixtureService; volatile Check559 check_target=FixtureCheck;
+        auto send=paced(send_target); auto service=paced(service_target); auto check=paced(check_target);
         std::vector<std::uint8_t> tx{3,0,0,0,'a','c','t','i','o','n','|','t','e','s','t','\n',0};
         auto accepted=make_packet(tx,1);
         require(send(peer,2,&accepted)==0 && GetLastError()==0x5591,"Send result/last-error changed");
@@ -83,7 +100,30 @@ int main(int argc,char** argv) {
         require(send(peer,3,&rejected)==-7 && GetLastError()==0x5597,"Rejected send changed");
         delete[] static_cast<std::uint8_t*>(rejected.data);
         auto empty=make_packet({},0); require(send(peer,0,&empty)==0,"Empty send changed");
-        std::vector<std::uint8_t> rx(300000,0x5a); rx[0]=4; rx[1]=rx[2]=rx[3]=0;
+        // Calls go through installed native hooks, not a standalone predicate.
+        std::vector<std::uint8_t> report(61,0); report[0]=4; report[4]=0x19; report[24]=10;
+        const auto calls_before=send_calls;
+        auto blocked=make_packet(report,1);
+        SetLastError(0x559a);
+        require(send(peer,0,&blocked)==0 && GetLastError()==0x559a,"Suppressed send status/last-error changed");
+        require(blocked.data==nullptr && destroy_calls==1,"Suppressed unreferenced packet not consumed");
+        report[24]=8; // Suppress every reason, not just reason10.
+        auto other_reason=make_packet(report,1);
+        require(send(peer,1,&other_reason)==0 && other_reason.data==nullptr,"Other integrity reason escaped");
+        auto shared=make_packet(report,1); shared.reference_count=2;
+        require(send(peer,0,&shared)==0 && shared.data && shared.reference_count==2,"Shared packet ownership changed");
+        delete[] static_cast<std::uint8_t*>(shared.data);
+        auto short_report=make_packet({4,0,0,0,0x19},1);
+        require(send(peer,0,&short_report)==0 && short_report.data==nullptr,"Identifiable short report escaped");
+        require(send_calls==calls_before && destroy_calls==3,"Suppressed packets reached original sender or were double-freed");
+        auto truncated=make_packet({4,0,0,0},1);
+        require(send(peer,0,&truncated)==0 && !truncated.data,"Truncated unrelated packet filtered");
+        auto other_subtype=make_packet({4,0,0,0,0x18},1);
+        require(send(peer,0,&other_subtype)==0 && !other_subtype.data,"Other game subtype filtered");
+        auto other_type=make_packet({3,0,0,0,0x19},1);
+        require(send(peer,0,&other_type)==0 && !other_type.data,"Other application type filtered");
+        require(send_calls==calls_before+3,"Ordinary traffic did not reach sender");
+        std::vector<std::uint8_t> rx(300000,0x5a); rx[0]=4; rx[1]=rx[2]=rx[3]=0; rx[4]=0x19;
         auto incoming=make_packet(rx,1);
         Event559 connected{}; connected.type=1; connected.peer=peer;
         Event559 received{}; received.type=3; received.peer=peer; received.channel=1; received.packet=&incoming;
@@ -95,10 +135,11 @@ int main(int argc,char** argv) {
         require(check(peer,&event)==1 && event.type==2,"Disconnect changed");
         require(service(peer,&event,0)==0,"Empty service changed");
         Sleep(200); require(control([&]{return stop(nullptr);},external)==0,"Stop failed");
-        auto after=make_packet(tx,1); require(send(peer,0,&after)==0,"Original send was not restored");
+        auto after=make_packet(report,1); require(send(peer,0,&after)==0 && send_calls==calls_before+4,"Original send was not restored");
         wchar_t output[1024]{}; require(path(output)==0,"Capture path missing");
         std::wcout<<L"FIXTURE_CAPTURE="<<output<<L"\n";
         std::cout<<"Fixture passed: copied before free, accepted/rejected/empty sends, nested receive, events, last-error and stop.\n";
+        std::cout<<"Integrity filter passed: all reasons, short prefix, shared ownership, receive passthrough and restored sender.\n";
         if(external) std::cout<<"External protection ownership and restoration passed.\n";
         // DLL and trampolines remain resident until exit, matching production.
         return 0;

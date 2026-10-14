@@ -4,7 +4,7 @@
 param(
     [ValidateSet('Start','Stop','Check')][string]$Action = 'Check',
     [int]$ClientProcessId = 0,
-    [string]$DllPath = (Join-Path $PSScriptRoot 'build\gt559_logger.dll')
+    [string]$DllPath = (Join-Path $PSScriptRoot 'build-filter\gt559_logger.dll')
 )
 $ErrorActionPreference = 'Stop'
 if (![Environment]::Is64BitProcess) { throw 'Use 64-bit PowerShell.' }

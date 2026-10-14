@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 [CmdletBinding()]
-param([string]$BuildDirectory = (Join-Path $PSScriptRoot 'build'))
+param([string]$BuildDirectory = (Join-Path $PSScriptRoot 'build-filter'))
 $ErrorActionPreference='Stop'
 $buildFolder=$BuildDirectory
 & cmake -S $PSScriptRoot -B $buildFolder -G Ninja -DCMAKE_BUILD_TYPE=Release `
@@ -14,6 +14,8 @@ $dll=Join-Path $buildFolder 'gt559_logger.dll'
     executable_sha256='ff625e60b9ef38d9c56b3d7bdc0d83a3560341627ea67b7cc0b482855d1544ea'
     dll_sha256=(Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash.ToLowerInvariant()
     minhook_commit='c3fcafdc10146beb5919319d0683e44e3c30d537'
+    suppress_app_integrity_fail=$true
+    packet_destroy=@{rva='12a08d0';prefix_hex='4885c97434534883ec20488b4120488bd94885c07402ffd0f6430804750e488b'}
     hooks=@(
       @{name='enet_peer_send';rva='12a1a90';prefix_hex='48895c241055565741544155415641574883ec6083793805498bd8440fb6e248'},
       @{name='enet_host_service';rva='12a2080';prefix_hex='48895c240848896c2418488974242057415641574883ec30458bf0488bfa488b'},
