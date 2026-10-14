@@ -3,6 +3,7 @@
 #include "MinHook.h"
 #include <shlobj.h>
 #include <atomic>
+#include <algorithm>
 #include <chrono>
 #include <condition_variable>
 #include <cstring>
@@ -43,6 +44,7 @@ struct State {
     std::uint64_t queue_bytes=0,sequence=0;
     std::filesystem::path directory;
     std::ofstream metadata,bytes;
+    HANDLE console=INVALID_HANDLE_VALUE;
     void* targets[3]{};
     Send559 send=nullptr;
     Service559 service=nullptr;
@@ -90,6 +92,54 @@ void enqueue(Record&& r) noexcept {
     } catch(...) { state->dropped++; }
 }
 struct Active { Active(){state->active++;} ~Active(){state->active--;} };
+bool initialize_console() {
+    // An inherited/pseudoconsole can exist without a visible console HWND.
+    const bool created=!GetConsoleWindow() && AllocConsole();
+    SetConsoleTitleW(L"Growtopia 5.59 packet logger");
+    // Closing a console normally terminates its attached process (the game).
+    if(created) if(auto window=GetConsoleWindow())
+        if(auto menu=GetSystemMenu(window,FALSE)) DeleteMenu(menu,SC_CLOSE,MF_BYCOMMAND);
+    state->console=CreateFileW(L"CONOUT$",GENERIC_READ|GENERIC_WRITE,
+        FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,OPEN_EXISTING,0,nullptr);
+    if(state->console==INVALID_HANDLE_VALUE) return false;
+    DWORD mode=0;
+    if(GetConsoleMode(state->console,&mode))
+        SetConsoleMode(state->console,(mode|ENABLE_PROCESSED_OUTPUT)&~ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+    return true;
+}
+void console_write(const std::string& text) noexcept {
+    DWORD written=0;
+    if(state->console!=INVALID_HANDLE_VALUE)
+        WriteFile(state->console,text.data(),static_cast<DWORD>(text.size()),&written,nullptr);
+}
+void console_record(const Record& r) {
+    std::ostringstream out;
+    out<<'#'<<r.sequence<<' '<<r.direction<<" channel="<<r.channel<<" bytes="<<r.length;
+    if(r.suppressed) out<<" SUPPRESSED_APP_INTEGRITY_FAIL";
+    if(std::strcmp(r.kind,"event")==0) out<<" event="<<r.event_type;
+    else if(r.payload.size()>=4) {
+        const auto type=get<std::uint32_t>(r.payload.data(),0);
+        out<<" type="<<type;
+        if(type==4 && r.payload.size()>4) out<<" subtype="<<unsigned(r.payload[4]);
+        out<<" result="<<r.result<<"\r\n  ";
+        // Bounded preview; exact complete packet bytes remain in packets.bin.
+        const auto end=std::min<std::size_t>(r.payload.size(),4+512);
+        if(type==2 || type==3) {
+            for(std::size_t i=4;i<end;i++) {
+                const auto c=r.payload[i];
+                if(c=='\n') out<<"\r\n  ";
+                else if(c>=32 && c<127) out<<char(c);
+                else if(c!=0 && c!='\r') out<<"\\x"<<std::hex<<std::setw(2)<<std::setfill('0')<<unsigned(c)<<std::dec;
+            }
+        } else {
+            out<<std::hex<<std::setfill('0');
+            for(std::size_t i=4;i<end;i++) out<<std::setw(2)<<unsigned(r.payload[i])<<' ';
+        }
+        if(r.payload.size()>end) out<<"... [preview truncated; full payload in packets.bin]";
+    }
+    if(!r.packet_valid && std::strcmp(r.kind,"packet")==0) out<<" capture_error="<<r.error;
+    out<<"\r\n"; console_write(out.str());
+}
 bool is_integrity_report(Packet559* packet,Packet559& snapshot) {
     // Classification must not depend on capture allocation/queue/disk success.
     std::uint8_t prefix[5]{};
@@ -186,6 +236,7 @@ void writer_main() noexcept {
                   <<",\"capture_error\":\""<<r.error<<"\",\"application_type\":";
                 if(r.payload.size()>=4) { std::uint32_t type; std::memcpy(&type,r.payload.data(),4); out<<type; } else out<<"null";
                 out<<"}\n"; offset+=r.payload.size(); state->written++;
+                console_record(r);
                 if(r.event_type==2) connections.erase(key);
                 if(!out || !state->bytes) { state->write_errors++; state->enabled=false; }
             }
@@ -194,6 +245,7 @@ void writer_main() noexcept {
             }
         }
         counters("stop"); state->metadata.close(); state->bytes.close();
+        console_write("[logger stopped]\r\n");
     } catch(...) { state->write_errors++; state->enabled=false; }
 }
 bool initialize_files(bool fixture) {
@@ -229,7 +281,9 @@ DWORD start(void* send,void* service,void* check,Destroy559 destroy,bool fixture
     if(state->ever_started) return 10;
     state->targets[0]=send; state->targets[1]=service; state->targets[2]=check;
     state->destroy=destroy;
+    if(!initialize_console()) return 25;
     if(!initialize_files(fixture)) return 11;
+    console_write("[packet logger started; TX/RX previews, integrity reports suppressed]\r\nCapture: "+state->directory.string()+"\r\n");
     if(MH_Initialize()!=MH_OK) return 12;
     LPVOID originals[3]{};
     void* detours[3]={reinterpret_cast<void*>(send_hook),reinterpret_cast<void*>(service_hook),reinterpret_cast<void*>(check_hook)};

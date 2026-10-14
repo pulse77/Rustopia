@@ -8,7 +8,7 @@ add_library(minhook STATIC vendor/minhook/src/buffer.c vendor/minhook/src/hook.c
   vendor/minhook/src/trampoline.c vendor/minhook/src/hde/hde64.c)
 target_include_directories(minhook PUBLIC vendor/minhook/include)
 add_library(gt559_logger SHARED logger.cpp)
-target_link_libraries(gt559_logger PRIVATE minhook shell32 ole32 uuid)
+target_link_libraries(gt559_logger PRIVATE minhook shell32 ole32 uuid user32)
 target_compile_definitions(gt559_logger PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
 add_executable(gt559_capture_fixture fixture.cpp)
 target_compile_definitions(gt559_capture_fixture PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)

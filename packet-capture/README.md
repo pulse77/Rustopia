@@ -22,6 +22,14 @@ thread-local depth guard avoids duplicate events when the receive APIs nest.
 
 ## Current verification
 
+The logger opens a console on Start (or reuses an attached console). Each captured
+RX/TX packet is printed by the writer thread, with direction, channel, size,
+application type, game subtype and a text or hexadecimal body preview of up to
+512 bytes. Complete payloads remain in `packets.bin`. Suppressed integrity reports
+are labeled `SUPPRESSED_APP_INTEGRITY_FAIL`. Stop prints a status line; use the
+controller to stop capture. The close menu is disabled on a console created by
+the logger because closing the game's console can terminate the attached game.
+
 2026-10-14: the filtered build in `build-filter/` passes the native hook fixture,
 including all-reason suppression, short/ordinary packet boundaries, native
 ownership handling and restored sender after Stop. This build has not been

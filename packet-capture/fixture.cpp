@@ -86,7 +86,8 @@ int main(int argc,char** argv) {
         auto path=reinterpret_cast<DWORD(WINAPI*)(wchar_t*)>(GetProcAddress(library,"Gt559FixturePath"));
         require(start && stop && path,"Missing DLL export");
         FixtureConfig559 config{FixtureMagic559,FixtureSend,FixtureService,FixtureCheck,FixtureDestroy};
-        require(control([&]{return start(&config);},external)==0,"Hooks did not start");
+        const DWORD start_result=control([&]{return start(&config);},external);
+        if(start_result!=0) throw std::runtime_error("Hooks did not start: "+std::to_string(start_result));
         std::uint8_t peer[0x40]{}; const std::uint32_t connect_id=123;
         std::memcpy(peer+0x1c,&connect_id,4); peer[0x24]=127; peer[0x27]=1;
         const std::uint16_t port=17091; std::memcpy(peer+0x28,&port,2);
@@ -135,6 +136,17 @@ int main(int argc,char** argv) {
         require(check(peer,&event)==1 && event.type==2,"Disconnect changed");
         require(service(peer,&event,0)==0,"Empty service changed");
         Sleep(200); require(control([&]{return stop(nullptr);},external)==0,"Stop failed");
+        auto console=CreateFileW(L"CONOUT$",GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,OPEN_EXISTING,0,nullptr);
+        require(console!=INVALID_HANDLE_VALUE,"Logger console missing");
+        CONSOLE_SCREEN_BUFFER_INFO screen{};
+        require(GetConsoleScreenBufferInfo(console,&screen)!=0,"Console buffer unavailable");
+        std::string visible(static_cast<std::size_t>(screen.dwSize.X)*(screen.dwCursorPosition.Y+1),' ');
+        DWORD visible_size=0;
+        require(ReadConsoleOutputCharacterA(console,visible.data(),static_cast<DWORD>(visible.size()),{0,0},&visible_size)!=0,"Console output unreadable");
+        CloseHandle(console); visible.resize(visible_size);
+        require(visible.find("SUPPRESSED_APP_INTEGRITY_FAIL")!=std::string::npos,"Console missing suppression marker");
+        require(visible.find("rx channel=1 bytes=300000")!=std::string::npos,"Console missing received packet");
+        require(visible.find("action|test")!=std::string::npos && visible.find("[logger stopped]")!=std::string::npos,"Console missing text or stop status");
         auto after=make_packet(report,1); require(send(peer,0,&after)==0 && send_calls==calls_before+4,"Original send was not restored");
         wchar_t output[1024]{}; require(path(output)==0,"Capture path missing");
         std::wcout<<L"FIXTURE_CAPTURE="<<output<<L"\n";
