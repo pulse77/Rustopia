@@ -32,10 +32,16 @@ special poses remain incomplete. Evidence and coverage are in
 On the Play Online connect screen, enter the private server's `IP:port` in
 **Server (IP:port)**, then click **Connect**. IPv6 uses `[IP]:port`, for example
 `[::1]:17091`. `--server IP:PORT` prefills this editable field; no launch argument
-is required for interactive connections. Tab cycles through Name, Server and
+is required for interactive connections. The default is `127.0.0.1:17091`.
+Tab cycles through Name, Server and
 any enabled GrowID fields. Invalid or empty addresses show a message before
 connecting. This is a custom convenience feature. The address stays in memory
 for the current run and is not written to the original game's save.
+
+Workspace-root launchers: `run-server-only.bat` starts or reuses the private
+capture server, `run-rust-only.bat` opens the packaged Rust client, and
+`run-native-only.bat` opens the patched native 2.994 client (or reuses its
+existing instance). Each launcher starts only its named component.
 
 ## Server traffic capture
 

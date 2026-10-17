@@ -1025,7 +1025,7 @@ pub fn run() -> Result<(), String> {
         server_address: opts
             .server
             .map(|endpoint| endpoint.to_string())
-            .unwrap_or_default(),
+            .unwrap_or_else(|| "127.0.0.1:17091".into()),
         connection_options: opts.connection_options.clone(),
         connection: None,
         selector: crate::world_view::Selector::default(),
