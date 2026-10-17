@@ -32,6 +32,7 @@ fn scene() -> (World, ItemDatabase, Players, Inventory, std::path::PathBuf) {
         world_lock: Some(2349),
         objects: vec![],
         last_object_uid: 0,
+        serialization: None,
         environment: None,
     };
     for y in 25..60 {
@@ -54,6 +55,7 @@ fn scene() -> (World, ItemDatabase, Players, Inventory, std::path::PathBuf) {
         owner: 701,
         access: vec![],
         guild: None,
+        modern_tail: None,
     }));
     let mut players = Players::default();
     players.spawn(b"spawn|avatar\nnetID|1\nuserID|701\nname|Probe\ntype|local\ninvis|0\nmstate|0\nsmstate|0\nposXY|1639|770\ncolrect|0|0|20|30\n").unwrap();

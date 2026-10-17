@@ -396,6 +396,7 @@ mod map_tests {
                 ],
                 objects: vec![],
                 last_object_uid: 0,
+                serialization: None,
                 world_lock: None,
                 environment: None,
             },

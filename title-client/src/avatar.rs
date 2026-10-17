@@ -1,7 +1,7 @@
 //! Recovered ordinary Windows controller and player state. See docs/avatar-implementation.md.
 //! Ordinary movement timing remains approximate; access-door endpoints were checked
 //! against live Windows state. See docs/door-collision-research/README.md.
-use crate::{items::ItemDatabase, world::World};
+use crate::{items::ItemDatabase, protocol::ProtocolVersion, world::World};
 use std::{collections::BTreeMap, time::Duration};
 
 #[derive(Clone, Copy, Default)]
@@ -70,6 +70,9 @@ pub struct Player {
     next_send: Duration,
     previous_packet: Vec<u8>,
     force_send: bool,
+    modern_idle_repeated: bool,
+    modern_idle_next: Duration,
+    last_packet_reliable: bool,
 }
 impl Player {
     pub fn spawn(bytes: &[u8]) -> Result<Self, String> {
@@ -128,6 +131,9 @@ impl Player {
             next_send: Duration::ZERO,
             previous_packet: Vec::new(),
             force_send: true,
+            modern_idle_repeated: false,
+            modern_idle_next: Duration::ZERO,
+            last_packet_reliable: true,
         })
     }
     pub fn correct(&mut self, position: [f32; 2]) -> Result<(), String> {
@@ -148,6 +154,19 @@ impl Player {
         }
         self.force_send = true;
         // Native OnSetPos does not visibly clear fractional remainder or held/pending jump.
+        Ok(())
+    }
+    /// Modern capture position-reset marker; physics and callback scheduling
+    /// remain the caller's responsibility. Legacy corrections retain their API.
+    pub fn correct_for_profile(
+        &mut self,
+        position: [f32; 2],
+        profile: ProtocolVersion,
+    ) -> Result<(), String> {
+        self.correct(position)?;
+        if self.local && profile == ProtocolVersion::Modern559 {
+            self.pending_flags |= 4;
+        }
         Ok(())
     }
     fn sound(&mut self, name: &'static str) {
@@ -434,7 +453,8 @@ impl Player {
                 if input.jump_pressed && input.jump && (self.grounded || ledge) {
                     self.velocity[1] = -450.;
                     self.pending_flags |= 0x80;
-                    self.force_send = true;
+                    // Modern jump pulses join the next ordinary snapshot in the
+                    // recording. The legacy packet wrapper still sends promptly.
                 }
                 self.sweep(world, items, [self.velocity[0] * dt, self.velocity[1] * dt])?;
                 self.pose.update(
@@ -534,14 +554,31 @@ impl Player {
         }
     }
     pub fn packet(&mut self, now: Duration) -> Option<Vec<u8>> {
-        if !self.local || (!self.force_send && now < self.next_send) {
+        self.packet_for_profile(now, ProtocolVersion::Legacy2994)
+    }
+    /// Transport choice associated with the last returned movement packet.
+    pub fn last_packet_reliable(&self) -> bool {
+        self.last_packet_reliable
+    }
+    pub fn packet_for_profile(
+        &mut self,
+        now: Duration,
+        profile: ProtocolVersion,
+    ) -> Option<Vec<u8>> {
+        let modern = profile == ProtocolVersion::Modern559;
+        let immediate = self.force_send || (!modern && self.pending_flags & 0x80 != 0);
+        if !self.local || (!immediate && now < self.next_send) {
             return None;
         }
         let mut b = vec![0; 61];
         b[..4].copy_from_slice(&4u32.to_le_bytes());
         let flags = self.pending_flags
             | if self.facing_left { 0x10 } else { 0 }
-            | if self.grounded { 0x20 } else { 0 };
+            | if self.grounded && (!modern || self.velocity[1] >= 0.) {
+                0x20
+            } else {
+                0
+            };
         b[16..20].copy_from_slice(&flags.to_le_bytes());
         // Native avatar+224 -> movement header+14: the item used by OnBuild.
         b[24..28].copy_from_slice(&u32::from(self.hand_item).to_le_bytes());
@@ -560,18 +597,43 @@ impl Player {
         };
         b[48..52].copy_from_slice(&tile[0].to_le_bytes());
         b[52..56].copy_from_slice(&tile[1].to_le_bytes());
+        let unchanged = b == self.previous_packet;
+        if modern && unchanged && self.modern_idle_repeated && now < self.modern_idle_next {
+            // Keep checking state on following frames: movement/input can change
+            // before the idle resend becomes due.
+            return None;
+        }
         self.pending_flags = 0;
         self.hand_tile = [-1; 2];
         self.hand_item = 0;
         self.force_send = false;
         self.next_send = now + Duration::from_millis(200);
-        if b == self.previous_packet {
+        if !modern && unchanged {
             return None;
+        }
+        if modern {
+            // Capture-derived policy, not a recovered native timer algorithm:
+            // changed state is unreliable; an identical stationary follow-up
+            // is reliable. Repeat idle pairs near a two-second period. Position
+            // reset/death markers carrying bit4 are also reliable in all samples.
+            let stationary = self.velocity == [0., 0.] && flags & !0x30 == 0;
+            let reliable_idle = unchanged && stationary && !self.modern_idle_repeated;
+            self.last_packet_reliable = flags & 4 != 0 || reliable_idle;
+            self.modern_idle_repeated = reliable_idle;
+            if reliable_idle {
+                self.modern_idle_next = now + Duration::from_millis(1800);
+            }
+        } else {
+            self.last_packet_reliable = true;
         }
         self.previous_packet = b.clone();
         Some(b)
     }
 }
+
+#[cfg(test)]
+#[path = "avatar_modern_tests.rs"]
+mod modern_protocol_tests;
 
 #[cfg(test)]
 pub(crate) mod tests {
@@ -705,6 +767,7 @@ pub(crate) mod tests {
             objects: vec![],
             last_object_uid: 0,
             environment: None,
+            serialization: None,
         };
         let player=Player::spawn(b"spawn|avatar\nnetID|1\nname|Probe\ntype|local\ninvis|0\nmstate|0\nsmstate|0\nposXY|32|98\ncolrect|0|0|20|30\n").unwrap();
         (world, items, player)

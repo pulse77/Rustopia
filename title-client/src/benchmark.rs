@@ -86,6 +86,7 @@ impl Scene {
             world_lock: None,
             objects: Vec::new(),
             last_object_uid: 0,
+            serialization: None,
             environment: None,
         };
         // Ordinary dirt/rock with cave gaps and a background layer. Never written to disk/server.

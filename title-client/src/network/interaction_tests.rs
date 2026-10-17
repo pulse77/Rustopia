@@ -94,6 +94,7 @@ fn protected_session(owner: i32, access: Vec<i32>) -> Session {
         owner,
         access,
         guild: None,
+        modern_tail: None,
     }));
     world.refresh_world_lock();
     receive(
@@ -173,6 +174,7 @@ fn area_locks_override_world_access_and_invalid_references_fail_closed() {
         owner: 99,
         access: vec![],
         guild: None,
+        modern_tail: None,
     }));
     world.tiles[26].parent = 11;
     assert!(s.edit_tile([2, 3]).is_err());

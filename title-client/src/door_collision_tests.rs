@@ -34,6 +34,7 @@ fn scene() -> (World, ItemDatabase, Player) {
         world_lock: None,
         objects: vec![],
         last_object_uid: 0,
+        serialization: None,
         environment: None,
     };
     for tile in &mut world.tiles[32..40] {
@@ -64,6 +65,7 @@ fn lock(owner: i32, access: Vec<i32>) -> TileExtra {
         owner,
         access,
         guild: None,
+        modern_tail: None,
     })
 }
 

@@ -1,5 +1,5 @@
 //! Windows 2.994 network world reader. See docs/world-loading-research.md.
-use crate::items::ItemDatabase;
+use crate::{items::ItemDatabase, protocol::ProtocolVersion};
 
 #[derive(Debug, Clone)]
 pub struct World {
@@ -13,7 +13,17 @@ pub struct World {
     pub objects: Vec<WorldObject>,
     pub last_object_uid: u32,
     pub environment: Option<WorldEnvironment>,
+    /// Captured modern fields with no recovered meaning; never interpreted as legacy objects/weather.
+    pub serialization: Option<ModernWorldSerialization>,
 }
+#[derive(Debug, Clone)]
+pub struct ModernWorldSerialization {
+    pub pre_tiles: [u8; 5],
+    pub suffix: [u8; 36],
+    /// False until modern map object-counter boundaries have independent evidence.
+    pub object_counter_verified: bool,
+}
+
 #[derive(Debug, Clone)]
 pub struct Tile {
     pub foreground: u16,
@@ -75,6 +85,8 @@ pub struct GuildData {
 }
 #[derive(Debug, Clone)]
 pub struct LockData {
+    /// Modern extra3 has eight additional captured bytes after the access list.
+    pub modern_tail: Option<[u8; 8]>,
     pub flags: u8,
     pub owner: i32,
     pub access: Vec<i32>,
@@ -104,6 +116,11 @@ pub fn is_world_lock(id: u16) -> bool {
         242 | 1796 | 7188 | 2408 | 2950 | 4428 | 4802 | 5260 | 5814 | 5980 | 8470
     )
 }
+/// Only the captured 5.59 world-wide lock ID is added. Catalog names/categories are not evidence.
+pub fn is_world_lock_for_profile(id: u16, profile: ProtocolVersion) -> bool {
+    is_world_lock(id) || (profile == ProtocolVersion::Modern559 && id == 9640)
+}
+
 #[derive(Debug, Clone)]
 pub struct TreeGrowth {
     pub elapsed: u32,
@@ -175,6 +192,17 @@ impl World {
         items: &ItemDatabase,
         now: std::time::Duration,
     ) -> Result<(), String> {
+        self.replace_tile_for_profile(index, bytes, items, now, ProtocolVersion::Legacy2994)
+    }
+
+    pub fn replace_tile_for_profile(
+        &mut self,
+        index: usize,
+        bytes: &[u8],
+        items: &ItemDatabase,
+        now: std::time::Duration,
+        profile: ProtocolVersion,
+    ) -> Result<(), String> {
         if index >= self.tiles.len() {
             return Err("tile update outside world".into());
         }
@@ -182,7 +210,7 @@ impl World {
             return Err("tile update exceeds limit".into());
         }
         let mut reader = Reader { bytes, pos: 0 };
-        let mut tile = read_tile(&mut reader, items, index)?;
+        let mut tile = read_tile(&mut reader, items, index, profile)?;
         if reader.pos != bytes.len() {
             return Err("trailing tile update bytes".into());
         }
@@ -197,7 +225,7 @@ impl World {
         // Commit only after complete parsing; malformed replies cannot partially edit permissions.
         let was_world_lock = self.world_lock == Some(index);
         self.tiles[index] = tile;
-        if is_world_lock(self.tiles[index].foreground)
+        if is_world_lock_for_profile(self.tiles[index].foreground, profile)
             && matches!(self.tiles[index].extra, Some(TileExtra::Lock(_)))
         {
             self.world_lock = Some(index);
@@ -207,9 +235,19 @@ impl World {
         Ok(())
     }
     pub fn refresh_world_lock(&mut self) {
+        self.refresh_world_lock_for_profile(ProtocolVersion::Legacy2994);
+    }
+    pub fn refresh_world_lock_for_profile(&mut self, profile: ProtocolVersion) {
         self.world_lock = self.tiles.iter().rposition(|tile| {
-            is_world_lock(tile.foreground) && matches!(tile.extra, Some(TileExtra::Lock(_)))
+            is_world_lock_for_profile(tile.foreground, profile)
+                && matches!(tile.extra, Some(TileExtra::Lock(_)))
         });
+    }
+    /// Modern map tails are opaque: zero placeholder must not allocate object UIDs silently.
+    pub fn object_counter_verified(&self) -> bool {
+        self.serialization
+            .as_ref()
+            .is_none_or(|info| info.object_counter_verified)
     }
     /// Windows1402928b8 resolves own lock, parent lock, then world lock.
     pub fn can_edit(&self, index: usize, user_id: Option<i32>) -> Result<bool, String> {
@@ -235,12 +273,23 @@ impl World {
         Ok(extra.permits_user(user_id, lock.flags))
     }
     pub fn parse(bytes: &[u8], items: &ItemDatabase) -> Result<Self, String> {
+        Self::parse_for_profile(bytes, items, ProtocolVersion::Legacy2994)
+    }
+    pub fn parse_for_profile(
+        bytes: &[u8],
+        items: &ItemDatabase,
+        profile: ProtocolVersion,
+    ) -> Result<Self, String> {
         if bytes.len() > 16 * 1024 * 1024 {
             return Err("world exceeds 16 MiB limit".into());
         }
         let mut r = Reader { bytes, pos: 0 };
         let version = r.u16()?;
-        if !(1..=11).contains(&version) {
+        let supported = match profile {
+            ProtocolVersion::Legacy2994 => (1..=11).contains(&version),
+            ProtocolVersion::Modern559 => version == 27,
+        };
+        if !supported {
             return Err(format!("unsupported world version {version}"));
         }
         let flags = r.u32()?;
@@ -265,9 +314,49 @@ impl World {
                 Err(format!("world item {id} is outside loaded item database"))
             }
         };
+        let modern_pre_tiles = if profile == ProtocolVersion::Modern559 {
+            Some(<[u8; 5]>::try_from(r.take(5)?).unwrap())
+        } else {
+            None
+        };
         let mut tiles = Vec::with_capacity(count);
         for index in 0..count {
-            tiles.push(read_tile(&mut r, items, index)?);
+            tiles.push(read_tile(&mut r, items, index, profile)?);
+        }
+        if let Some(pre_tiles) = modern_pre_tiles {
+            // Only the two captured version27 maps establish these boundaries.
+            // Reject other tail sizes explicitly; no assumed modern object/weather layout.
+            let suffix: [u8; 36] = r.take(36)?.try_into().unwrap();
+            if r.pos != bytes.len() {
+                return Err(
+                    "unsupported modern map suffix layout (expected 36 opaque bytes)".into(),
+                );
+            }
+            if suffix[12..20].iter().any(|byte| *byte != 0) {
+                return Err("unsupported modern object table: captured empty-world candidate fields are nonzero".into());
+            }
+            let mut world = Self {
+                version,
+                flags,
+                name,
+                width,
+                height,
+                tiles,
+                world_lock: None,
+                // Capture-bounded zero origin: first spawn is later collected as UID1,
+                // then the third/fourth spawns as UID3/4. This is an inference, not
+                // an independently recovered modern tail layout (flag stays false).
+                objects: Vec::new(),
+                last_object_uid: 0,
+                environment: None,
+                serialization: Some(ModernWorldSerialization {
+                    pre_tiles,
+                    suffix,
+                    object_counter_verified: false,
+                }),
+            };
+            world.refresh_world_lock_for_profile(profile);
+            return Ok(world);
         }
         let object_count = r.u32()? as usize;
         let last_object_uid = r.u32()?;
@@ -319,12 +408,18 @@ impl World {
             objects,
             last_object_uid,
             environment,
+            serialization: None,
         };
         world.refresh_world_lock();
         Ok(world)
     }
 }
-fn read_tile(r: &mut Reader<'_>, items: &ItemDatabase, index: usize) -> Result<Tile, String> {
+fn read_tile(
+    r: &mut Reader<'_>,
+    items: &ItemDatabase,
+    index: usize,
+    profile: ProtocolVersion,
+) -> Result<Tile, String> {
     let valid_item = |id: u16| -> Result<(), String> {
         if (id as usize) < items.records.len() {
             Ok(())
@@ -343,6 +438,11 @@ fn read_tile(r: &mut Reader<'_>, items: &ItemDatabase, index: usize) -> Result<T
     }
     let mut extra = if flags & 1 != 0 {
         let kind = r.u8()?;
+        if profile == ProtocolVersion::Modern559 && !matches!(kind, 1 | 2 | 3 | 4 | 42) {
+            return Err(format!(
+                "unsupported modern tile extra {kind} at tile {index}; no layout guessed"
+            ));
+        }
         if kind == 1 {
             Some(TileExtra::Door {
                 label: r.string()?,
@@ -364,7 +464,13 @@ fn read_tile(r: &mut Reader<'_>, items: &ItemDatabase, index: usize) -> Result<T
                 .chunks_exact(4)
                 .map(|bytes| i32::from_le_bytes(bytes.try_into().unwrap()))
                 .collect();
+            let modern_tail = if profile == ProtocolVersion::Modern559 {
+                Some(r.take(8)?.try_into().unwrap())
+            } else {
+                None
+            };
             Some(TileExtra::Lock(LockData {
+                modern_tail,
                 flags: lock_flags,
                 owner,
                 access,
@@ -389,6 +495,10 @@ fn read_tile(r: &mut Reader<'_>, items: &ItemDatabase, index: usize) -> Result<T
                 }
                 15 | 27 | 38 | 39 | 41 | 50 => {
                     r.take(4)?;
+                }
+                42 if profile == ProtocolVersion::Modern559 => {
+                    // Captured modern extra42: 22 bytes including discriminator.
+                    r.take(21)?;
                 }
                 16 | 42 | 66 => {
                     r.take(1)?;
@@ -421,10 +531,11 @@ fn read_tile(r: &mut Reader<'_>, items: &ItemDatabase, index: usize) -> Result<T
     // ItemInfo+0x74 is v9 word0, distinct from the initial u16 item flags.
     // Windows14029404c shared tail is present even on the network branch.
     if let Some(extra) = &mut extra {
-        if items.records[foreground as usize]
-            .extension_v9
-            .as_ref()
-            .is_some_and(|words| words[0] & 0x200 != 0)
+        if profile == ProtocolVersion::Legacy2994
+            && items.records[foreground as usize]
+                .extension_v9
+                .as_ref()
+                .is_some_and(|words| words[0] & 0x200 != 0)
         {
             let start = r.pos;
             let guild_flags = if foreground == 5814 {
@@ -654,3 +765,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "modern_reader_tests.rs"]
+mod modern_reader_tests;

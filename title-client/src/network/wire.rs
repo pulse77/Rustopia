@@ -1,5 +1,7 @@
-//! Windows 2.994 application envelope and VariantList reader.
+//! Profiled Windows application envelope and VariantList reader.
 //! Provenance: 14028582c, 140099300, 1401a66b8; docs/evidence/server-connection.
+//! Modern framing: docs/5.59-packets/20261014T225447848Z-pid24316/wire-format.md.
+use crate::protocol::ProtocolVersion;
 pub const MAX_PACKET: usize = 16 * 1024 * 1024; // Rewrite resource limit, not a recovered constant.
 
 fn u32_at(bytes: &[u8], offset: usize) -> Result<u32, String> {
@@ -25,12 +27,30 @@ pub struct Update<'a> {
 }
 
 pub fn decode(bytes: &[u8]) -> Result<Message<'_>, String> {
+    decode_for_profile(bytes, ProtocolVersion::Legacy2994)
+}
+
+pub fn decode_for_profile(bytes: &[u8], profile: ProtocolVersion) -> Result<Message<'_>, String> {
     if bytes.len() > MAX_PACKET {
         return Err("application packet exceeds limit".into());
     }
     Ok(match u32_at(bytes, 0)? {
         1 => Message::Hello,
-        3 => Message::Text(&bytes[4..]),
+        3 => {
+            // Modern captures retain an allocation byte even when it is nonzero.
+            // Strip exactly one byte; trimming NULs would leave trailers such as
+            // the 0x71 captured after a sound filename in sequence 477.
+            let end = if profile == ProtocolVersion::Modern559 {
+                bytes
+                    .len()
+                    .checked_sub(1)
+                    .filter(|n| *n >= 4)
+                    .ok_or("modern text packet missing allocation byte")?
+            } else {
+                bytes.len()
+            };
+            Message::Text(&bytes[4..end])
+        }
         4 => {
             if bytes.len() < 60 {
                 return Err("truncated 56-byte update header".into());
@@ -73,6 +93,9 @@ pub enum Variant {
     UInt(u32),
     Rect([f32; 4]),
     Int(i32),
+    /// Eight-byte tag 10 projection. Modern capture values establish width,
+    /// not signedness; retain every bit without narrowing the value.
+    UInt64(u64),
 }
 
 struct Reader<'a> {
@@ -101,19 +124,32 @@ impl<'a> Reader<'a> {
 }
 
 pub fn variants(bytes: &[u8]) -> Result<[Option<Variant>; 6], String> {
+    let mut slots = variants_for_profile(bytes, ProtocolVersion::Legacy2994)?;
+    Ok(std::array::from_fn(|index| slots[index].take()))
+}
+
+pub fn variants_for_profile(
+    bytes: &[u8],
+    profile: ProtocolVersion,
+) -> Result<[Option<Variant>; 7], String> {
     // Cap retained callback data independently of future item/world packet payloads.
     if bytes.len() > 64 * 1024 {
         return Err("variant payload exceeds 64 KiB limit".into());
     }
     let mut r = Reader { bytes, position: 0 };
     let count = r.byte()?;
-    if count > 6 {
-        return Err("variant count exceeds six slots".into());
+    let limit = if profile == ProtocolVersion::Modern559 {
+        7
+    } else {
+        6
+    };
+    if usize::from(count) > limit {
+        return Err("variant count exceeds profile slot limit".into());
     }
     let mut slots = std::array::from_fn(|_| None);
     for _ in 0..count {
         let index = r.byte()? as usize;
-        if index >= 6 || slots[index].is_some() {
+        if index >= limit || slots[index].is_some() {
             return Err("invalid or duplicate variant slot".into());
         }
         let value = match r.byte()? {
@@ -127,6 +163,9 @@ pub fn variants(bytes: &[u8]) -> Result<[Option<Variant>; 6], String> {
             5 => Variant::UInt(r.uint()?),
             8 => Variant::Rect([r.float()?, r.float()?, r.float()?, r.float()?]),
             9 => Variant::Int(r.uint()? as i32),
+            10 if profile == ProtocolVersion::Modern559 => {
+                Variant::UInt64(u64::from_le_bytes(r.take(8)?.try_into().unwrap()))
+            }
             _ => return Err("unknown variant type".into()),
         };
         slots[index] = Some(value);
@@ -142,6 +181,10 @@ pub fn field<'a>(text: &'a [u8], key: &[u8]) -> Option<&'a [u8]> {
         (&line[..split] == key).then_some(&line[split + 1..])
     })
 }
+
+#[cfg(test)]
+#[path = "wire_modern_tests.rs"]
+mod modern_tests;
 
 #[cfg(test)]
 mod tests {

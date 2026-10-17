@@ -351,6 +351,7 @@ mod tests {
             world_lock: None,
             objects: vec![],
             last_object_uid: 0,
+            serialization: None,
             environment: None,
         };
         let db = ItemDatabase {

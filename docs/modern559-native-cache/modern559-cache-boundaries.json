@@ -1,0 +1,267 @@
+{
+  "source": "%LOCALAPPDATA%\\Growtopia\\cache\\items.dat",
+  "size": 5748732,
+  "version": 27,
+  "count": 16434,
+  "sha256": "eff775961cc8d62fd7e523990a0ecbc9421d34fda210c32bf954b2383e31d921",
+  "native_hash": 966734738,
+  "captured_session_advertised_hash": 1125432991,
+  "same_as_advertised": false,
+  "baseline_decoder_sha256": "2d0952d7871ecd1ee27d029c0902a2fc3404a26fabe4ce1eacf05257b30c2592",
+  "fixed_2byte_hypothesis": {
+    "accepted": false,
+    "failed_expected_id": 16259,
+    "observed_id": 4162358,
+    "record_offset": 5687374
+  },
+  "u16_length_bytes_hypothesis": {
+    "accepted": true,
+    "sequential_records": 16434,
+    "consumed_bytes": 5748732,
+    "trailing_bytes": 0
+  },
+  "nonempty_v27_records": [
+    {
+      "id": 16258,
+      "name": "Immortal Swordfish Sword",
+      "record_start": 5686804,
+      "record_end": 5687375,
+      "v27_offset": 5687372,
+      "v27_hex": "36"
+    },
+    {
+      "id": 16259,
+      "name": "Immortal Swordfish Sword Seed",
+      "record_start": 5687375,
+      "record_end": 5687689,
+      "v27_offset": 5687686,
+      "v27_hex": "36"
+    },
+    {
+      "id": 16260,
+      "name": "Immortal Dirt",
+      "record_start": 5687689,
+      "record_end": 5688097,
+      "v27_offset": 5688094,
+      "v27_hex": "36"
+    },
+    {
+      "id": 16261,
+      "name": "Immortal Dirt Seed",
+      "record_start": 5688097,
+      "record_end": 5688401,
+      "v27_offset": 5688398,
+      "v27_hex": "36"
+    },
+    {
+      "id": 16262,
+      "name": "Immortal Da Vinci Wings",
+      "record_start": 5688401,
+      "record_end": 5688980,
+      "v27_offset": 5688977,
+      "v27_hex": "36"
+    },
+    {
+      "id": 16263,
+      "name": "Immortal Da Vinci Wings Seed",
+      "record_start": 5688980,
+      "record_end": 5689290,
+      "v27_offset": 5689287,
+      "v27_hex": "36"
+    },
+    {
+      "id": 16264,
+      "name": "Immortal Alaskan King Crab Crown",
+      "record_start": 5689290,
+      "record_end": 5689757,
+      "v27_offset": 5689754,
+      "v27_hex": "36"
+    },
+    {
+      "id": 16265,
+      "name": "Immortal Alaskan King Crab Crown Seed",
+      "record_start": 5689757,
+      "record_end": 5690076,
+      "v27_offset": 5690073,
+      "v27_hex": "36"
+    },
+    {
+      "id": 16340,
+      "name": "Immortal Night Vision Goggles",
+      "record_start": 5716374,
+      "record_end": 5716937,
+      "v27_offset": 5716934,
+      "v27_hex": "36"
+    },
+    {
+      "id": 16341,
+      "name": "Immortal Night Vision Goggles Seed",
+      "record_start": 5716937,
+      "record_end": 5717253,
+      "v27_offset": 5717250,
+      "v27_hex": "36"
+    },
+    {
+      "id": 16426,
+      "name": "Immortal Pickaxe",
+      "record_start": 5745488,
+      "record_end": 5746036,
+      "v27_offset": 5746033,
+      "v27_hex": "36"
+    },
+    {
+      "id": 16427,
+      "name": "Immortal Pickaxe Seed",
+      "record_start": 5746036,
+      "record_end": 5746339,
+      "v27_offset": 5746336,
+      "v27_hex": "36"
+    },
+    {
+      "id": 16428,
+      "name": "Immortal Sonic Buster Katana",
+      "record_start": 5746339,
+      "record_end": 5746930,
+      "v27_offset": 5746927,
+      "v27_hex": "36"
+    },
+    {
+      "id": 16429,
+      "name": "Immortal Sonic Buster Katana Seed",
+      "record_start": 5746930,
+      "record_end": 5747248,
+      "v27_offset": 5747245,
+      "v27_hex": "36"
+    },
+    {
+      "id": 16430,
+      "name": "Immortal Title",
+      "record_start": 5747248,
+      "record_end": 5747593,
+      "v27_offset": 5747590,
+      "v27_hex": "36"
+    },
+    {
+      "id": 16431,
+      "name": "Immortal Title Seed",
+      "record_start": 5747593,
+      "record_end": 5747889,
+      "v27_offset": 5747886,
+      "v27_hex": "36"
+    },
+    {
+      "id": 16432,
+      "name": "Immortal Puppy Leash",
+      "record_start": 5747889,
+      "record_end": 5748425,
+      "v27_offset": 5748422,
+      "v27_hex": "36"
+    },
+    {
+      "id": 16433,
+      "name": "Immortal Puppy Leash Seed",
+      "record_start": 5748425,
+      "record_end": 5748732,
+      "v27_offset": 5748729,
+      "v27_hex": "36"
+    }
+  ],
+  "selected_records": [
+    {
+      "id": 0,
+      "name": "Blank",
+      "record_start": 6,
+      "record_end": 286,
+      "v27_offset": 284,
+      "v27_hex": ""
+    },
+    {
+      "id": 1,
+      "name": "Blank Seed",
+      "record_start": 286,
+      "record_end": 571,
+      "v27_offset": 569,
+      "v27_hex": ""
+    },
+    {
+      "id": 2,
+      "name": "Dirt",
+      "record_start": 571,
+      "record_end": 893,
+      "v27_offset": 891,
+      "v27_hex": ""
+    },
+    {
+      "id": 3,
+      "name": "Dirt Seed",
+      "record_start": 893,
+      "record_end": 1177,
+      "v27_offset": 1175,
+      "v27_hex": ""
+    },
+    {
+      "id": 15,
+      "name": "Cave Background Seed",
+      "record_start": 4639,
+      "record_end": 4934,
+      "v27_offset": 4932,
+      "v27_hex": ""
+    },
+    {
+      "id": 20,
+      "name": "Sign",
+      "record_start": 6202,
+      "record_end": 6557,
+      "v27_offset": 6555,
+      "v27_hex": ""
+    },
+    {
+      "id": 21,
+      "name": "Sign Seed",
+      "record_start": 6557,
+      "record_end": 6841,
+      "v27_offset": 6839,
+      "v27_hex": ""
+    },
+    {
+      "id": 370,
+      "name": "Cargo Shorts",
+      "record_start": 115460,
+      "record_end": 115778,
+      "v27_offset": 115776,
+      "v27_hex": ""
+    },
+    {
+      "id": 381,
+      "name": "Lava Rock Seed",
+      "record_start": 118830,
+      "record_end": 119119,
+      "v27_offset": 119117,
+      "v27_hex": ""
+    },
+    {
+      "id": 9640,
+      "name": "My First World Lock",
+      "record_start": 3423005,
+      "record_end": 3423492,
+      "v27_offset": 3423490,
+      "v27_hex": ""
+    },
+    {
+      "id": 16258,
+      "name": "Immortal Swordfish Sword",
+      "record_start": 5686804,
+      "record_end": 5687375,
+      "v27_offset": 5687372,
+      "v27_hex": "36"
+    },
+    {
+      "id": 16433,
+      "name": "Immortal Puppy Leash Seed",
+      "record_start": 5748425,
+      "record_end": 5748732,
+      "v27_offset": 5748729,
+      "v27_hex": "36"
+    }
+  ]
+}

@@ -3,7 +3,7 @@
 //! Equipment flags are retained here; applying clothing to an avatar is separate.
 use std::collections::BTreeMap;
 
-use crate::items::ItemDatabase;
+use crate::{items::ItemDatabase, protocol::ProtocolVersion};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Stack {
@@ -34,11 +34,27 @@ impl Inventory {
     /// Read the subtype-9 extension, excluding the 56-byte tank header.
     /// The first byte is opaque: Windows skips it rather than testing a version.
     pub fn read(bytes: &[u8], items: &ItemDatabase) -> Result<Self, String> {
-        if bytes.len() < 6 {
+        Self::read_for_profile(bytes, items, ProtocolVersion::Legacy2994)
+    }
+
+    /// The captured 5.59 subtype9 extension uses a u16 stack count, unlike 2.994.
+    pub fn read_for_profile(
+        bytes: &[u8],
+        items: &ItemDatabase,
+        profile: ProtocolVersion,
+    ) -> Result<Self, String> {
+        let header = match profile {
+            ProtocolVersion::Legacy2994 => 6,
+            ProtocolVersion::Modern559 => 7,
+        };
+        if bytes.len() < header {
             return Err("inventory snapshot header is truncated".into());
         }
-        let count = bytes[5] as usize;
-        let expected = 6 + count * 4;
+        let count = match profile {
+            ProtocolVersion::Legacy2994 => bytes[5] as usize,
+            ProtocolVersion::Modern559 => u16::from_le_bytes([bytes[5], bytes[6]]) as usize,
+        };
+        let expected = header + count * 4;
         if bytes.len() != expected {
             return Err(format!(
                 "inventory snapshot has {} bytes; expected {expected} for {count} stacks",
@@ -50,7 +66,7 @@ impl Inventory {
             ready: true,
             ..Self::default()
         };
-        for record in bytes[6..].chunks_exact(4) {
+        for record in bytes[header..].chunks_exact(4) {
             let signed_id = i16::from_le_bytes([record[0], record[1]]);
             if signed_id < 0 {
                 return Err(format!(

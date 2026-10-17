@@ -65,7 +65,7 @@ pub struct ItemInfo {
     pub extension_v9: Option<[u32; 16]>,
     pub extension_v10: Option<[u32; 2]>,
     pub extension_v11: Option<Vec<u8>>,
-    /// Modern offline v12..26 suffix, retained byte-for-byte; semantics are not inferred.
+    /// Modern v12..27 suffix, retained byte-for-byte; semantics are not inferred.
     pub modern_extensions: Vec<u8>,
 }
 
@@ -73,6 +73,15 @@ impl ItemDatabase {
     /// Parse the recovered Windows v1..11 prefix and modern v12..26 suffix.
     /// Modern gates follow the supplied server's items/modern.hpp decoder (MIT grow-items provenance).
     pub fn parse_network(bytes: &[u8]) -> Result<Self, ItemError> {
+        Self::parse_for_profile(bytes, crate::protocol::ProtocolVersion::Legacy2994)
+    }
+
+    /// Modern cache27 boundaries are verified across all 16,434 sequential records
+    /// and exact EOF. The v27 length-prefixed bytes remain semantically opaque.
+    pub fn parse_for_profile(
+        bytes: &[u8],
+        profile: crate::protocol::ProtocolVersion,
+    ) -> Result<Self, ItemError> {
         if bytes.len() > MAX_DATABASE_BYTES {
             return Err(ItemError(
                 "item database exceeds 64 MiB safety limit".into(),
@@ -80,9 +89,13 @@ impl ItemDatabase {
         }
         let mut r = Reader { bytes, pos: 0 };
         let version = r.u16()?;
-        if !(1..=26).contains(&version) {
+        let maximum = match profile {
+            crate::protocol::ProtocolVersion::Legacy2994 => 26,
+            crate::protocol::ProtocolVersion::Modern559 => 27,
+        };
+        if !(1..=maximum).contains(&version) {
             return Err(ItemError(format!(
-                "unsupported item version {version}; supported range is 1..=26"
+                "unsupported item version {version}; supported range is 1..={maximum}"
             )));
         }
         let count = r.u32()? as usize;
@@ -223,6 +236,9 @@ impl ItemDatabase {
             if version >= 26 {
                 r.take(1)?;
             }
+            if version >= 27 {
+                r.string()?;
+            }
             let modern_extensions = bytes[modern_start..r.pos].to_vec();
             records.push(ItemInfo {
                 id,
@@ -328,7 +344,7 @@ mod tests {
         out.extend_from_slice(&(value.len() as u16).to_le_bytes());
         out.extend_from_slice(value);
     }
-    fn fixture(version: u16) -> Vec<u8> {
+    pub(super) fn fixture(version: u16) -> Vec<u8> {
         let mut out = version.to_le_bytes().to_vec();
         out.extend_from_slice(&2u32.to_le_bytes());
         for id in 0u32..2 {
@@ -498,3 +514,7 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "modern559_item_tests.rs"]
+mod modern559_item_tests;
