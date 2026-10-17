@@ -9,6 +9,8 @@ pub use multiplayer_probe::run as multiplayer_probe;
 mod interaction_tests;
 mod media_job;
 mod session;
+#[cfg(test)]
+mod splicing_live_tests;
 pub(crate) mod wire;
 pub use media_job::MediaConfig;
 pub use media_job::default_cache as default_media_cache;

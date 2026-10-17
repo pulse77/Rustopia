@@ -1,10 +1,10 @@
 @echo off
 setlocal
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\start-hazard-server.ps1"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\start-splicing-server.ps1"
 if errorlevel 1 (
     echo Could not start the gameplay server. See the error above.
     pause
     exit /b 1
 )
-"%~dp0dist\growtopia-rs.exe" --server 127.0.0.1:17330 --assets "%~dp0..\Growtopia v2-994" --items "%~dp0..\Growtopia v2-994\items.dat"
+"%~dp0dist\growtopia-rs.exe" --server 127.0.0.1:17340 --assets "%~dp0..\Growtopia v2-994" --items "%~dp0..\Growtopia v2-994\items.dat"
 endlocal

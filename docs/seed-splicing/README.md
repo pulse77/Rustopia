@@ -1,4 +1,59 @@
-# Client seed splicing
+# Seed splicing
+
+## Local server update (2026-10-17)
+
+The local server now supports the captured recipe in either order:
+**Lava Seed5 + Cave Background Seed15 -> Lava Rock Seed381**.
+This is an explicit recipe table, not a complete official recipe database.
+Other pairs receive an explanatory rejection without consuming seeds.
+
+Run the normal `run-rust-2.994.bat` launcher. It starts/reuses the updated
+`GrowtopiaServer/server/login-listener-splicing.exe` on **127.0.0.1:17340**
+(media17341), and launches the already rebuilt Rust client against it.
+`title-client/run-seed-test.cmd` uses the same current listener now.
+An already open client on17330 must reconnect by relaunching with the updated
+launcher. The old listener on17330 was left running so its in-memory world and
+inventories are retained;17340 has a separate fresh TEST world.
+
+To try the supported recipe in TEST, send `/give 5 1` and `/give 15 1` in chat.
+Plant either seed above solid ground, then select the other and use it on that
+tree before it matures (the two input seeds have31-second catalog growth).
+The resulting Lava Rock tree uses the catalog's68-second duration.
+
+The changes are applied to the supplied server source and retained as
+`title-client/server-patches/splicing.patch`; the original stage is backed up
+under `title-client/validation/splicing-before/`. The startup script applies the
+patch idempotently, checks build freshness, runs the self-test, and refuses to
+discard an older running splice server's in-memory state.
+
+The handler validates access, tree identity, recipe/result metadata, growth
+state and inventory before mutation. It consumes only the second seed, resets
+age/damage, broadcasts a subtype5 tree replacement, and sends subtype13 removal
+only to the actor. The existing full inventory snapshot reconciles the result.
+Rejoin serialization and subsequent growth/harvesting use the replaced seed ID.
+Four fruit matches the captured splice; rejecting mature trees and deterministic
+harvest rewards are fixture policies, not recovered official server simulation.
+
+The main modern `Growtopia v2-994/items.dat` was decoded directly: version26,
+SHA256 `0482dec215c2a579e1dab182016d0d11c7fe24ec73f53243e871795a66230b2a`.
+All ingredient words in that catalog are zero, so no recipe was inferred from
+them. The recipe is instead bound to captured modern TX264/RX268-269. This does
+not establish that every modern recipe exists in2.994.
+
+Server self-tests pass both input orders, consumption and routing, result tile
+bytes, growth reset/maturity/rejoin, repeat attempts, missing seeds/metadata,
+locked tiles and mature/non-tree rejection. The explicit isolated Rust test
+`splicing_live_two_clients_and_rejoin` passed over ENet on17342: planting,
+unsupported-recipe rejection without consumption, successful splicing, both
+clients seeing the result, the observer retaining their own seeds, and age and
+inventory surviving leave/rejoin. Production media validation is deliberately
+outside this headless protocol test. Server logs are retained locally under
+`GrowtopiaServer/server/logs/session-2026-10-17T11-23-12.681Z-pid1760/`.
+The Rust suite passes178 tests with5 opt-in tests ignored. The existing Rust
+release needs no runtime code change for this server update; the new Rust test
+is compiled only in test builds. Native runtime parity remains pending.
+
+## Client implementation
 
 Updated 2026-10-17. The default Rust 2.994 profile now permits action19 seeds
 on a tile with a typed Tree extra, matching the existing modern-profile path.

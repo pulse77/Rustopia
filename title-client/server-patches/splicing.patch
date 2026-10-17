@@ -1,0 +1,119 @@
+--- a/gameplay.hpp
++++ b/gameplay.hpp
+@@ -45,6 +45,7 @@
+ };
+ struct Result {
+     std::vector<wire::Bytes> packets;
++    std::vector<wire::Bytes> personal_packets; // Inventory deltas belong only to the actor.
+     std::vector<std::string> messages;
+     std::string event;
+     bool inventory_changed=false;
+@@ -61,6 +62,9 @@
+     std::vector<uint32_t> item_reset_seconds;
+     std::vector<uint32_t> item_grow_seconds;
+     std::vector<uint8_t> item_collision;
++    // Explicit unordered seed pairs; items.dat contains no recipe data.
++    // Captured modern TX264/RX268-269: Lava + Cave Background -> Lava Rock.
++    std::map<std::pair<uint16_t,uint16_t>,uint16_t> splice_recipes{{{5,15},381}};
+     struct FixtureTile { uint16_t flags=0,parent=0; wire::Bytes extra; };
+     // Authoritative serialized extras/parents; also used by the controlled door fixture.
+     std::map<size_t,FixtureTile> fixture_tiles;
+@@ -268,6 +272,38 @@
+                 r.event="PLACE world lock owner="+std::to_string(user); return r;
+             }
+             if(action==19) {
++                if(fg) {
++                    const auto planted=trees.find(index);
++                    if(planted==trees.end() || fixture_tiles.count(index)) {
++                        r.event="REJECT splice: target is not an ordinary tree"; return r;
++                    }
++                    if(tree_age(planted->second,now)>=planted->second.duration) {
++                        r.event="REJECT splice: mature tree";
++                        r.messages.push_back("This tree is already mature; harvest it first."); return r;
++                    }
++                    const auto key=std::make_pair(std::min(fg,uint16_t(item)),std::max(fg,uint16_t(item)));
++                    const auto recipe=splice_recipes.find({key.first,key.second});
++                    if(recipe==splice_recipes.end()) {
++                        r.event="REJECT splice: unknown recipe";
++                        r.messages.push_back("These seeds do not have a supported splice recipe on this test server."); return r;
++                    }
++                    const auto result=recipe->second;
++                    if(result>=item_actions.size() || item_actions[result]!=19 || result>=item_grow_seconds.size()) {
++                        r.event="REJECT splice: result metadata missing"; return r;
++                    }
++                    if(!inventory.remove(uint16_t(item),1)) { r.event="REJECT splice: missing inventory"; return r; }
++                    const auto first=fg;
++                    fg=result;
++                    planted->second=Tree{now,item_grow_seconds[result],4,false};
++                    damage.erase(index);
++                    auto delta=tile_change(13,0,0,item); delta[6]=1;
++                    r.personal_packets.push_back(delta);
++                    r.packets.push_back(lock_update(index,now));
++                    r.inventory_changed=true;
++                    r.messages.push_back("The seeds spliced into a new tree!");
++                    r.event="SPLICE seeds="+std::to_string(first)+","+std::to_string(item)+" result="+std::to_string(result);
++                    return r;
++                }
+                 if(fg || y>=59 || item>=item_grow_seconds.size() || item>=item_collision.size()) {
+                     r.event="REJECT seed: occupied tile or missing metadata"; return r;
+                 }
+--- a/session.hpp
++++ b/session.hpp
+@@ -343,6 +343,7 @@
+         }
+         for(const auto& message:result.messages) say(peer,message);
+         log("GAMEPLAY "+endpoint(peer)+" "+result.event+" dirt="+std::to_string(s.inventory.dirt)+" reach-check=off");
++        for(const auto& packet:result.personal_packets) send_bytes(peer,packet);
+         for(const auto& packet:result.packets) for(const auto& player:world_players)
+             if(player.first->state==ENET_PEER_STATE_CONNECTED) send_bytes(player.first,packet);
+         // Full authoritative snapshot prevents drift if a client ignored a delta.
+--- a/self_test.hpp
++++ b/self_test.hpp
+@@ -177,6 +177,47 @@
+         check(crops.drops.at(1).item==2 && crops.drops.at(1).amount==3 && crops.drops.at(2).item==3 && crops.drops.at(2).amount==1,"deterministic fixture harvest rewards");
+         check(crops.edit(49,24,18,seeds,7,4000).packets.empty() && crops.drops.size()==2,"repeat harvest cannot duplicate drops");
+         check(crops.collect(1,seeds,7).inventory_changed && crops.collect(2,seeds,7).inventory_changed && seeds.quantity(2)==3 && seeds.quantity(3)==3,"collect fruit and returned seed");
++        for(bool reversed:{false,true}) {
++            gameplay::World splices; gameplay::Inventory bag;
++            splices.item_actions.resize(382,255); splices.item_grow_seconds.assign(382,68);
++            splices.item_collision.assign(382,0); splices.item_collision[2]=1;
++            for(auto id:{5,15,381}) splices.item_actions[id]=19;
++            const uint16_t first=reversed?15:5, second=reversed?5:15;
++            check(bag.add(first,1) && bag.add(second,2),"splice seeds inventory");
++            check(splices.edit(49,24,first,bag,7,1000).inventory_changed,"plant splice parent");
++            splices.damage[2449]={6,99999};
++            const auto result=splices.edit(49,24,second,bag,7,2000);
++            check(result.inventory_changed && bag.quantity(second)==1 && !bag.quantity(first),"splice consumes only second seed");
++            check(result.personal_packets.size()==1 && result.personal_packets[0][4]==13 && result.personal_packets[0][6]==1
++                && wire::at32(result.personal_packets[0].data()+24)==second,"splice inventory delta only to actor");
++            check(result.packets.size()==1 && result.packets[0][4]==5 && splices.foreground[2449]==381
++                && splices.trees.at(2449).planted==2000 && splices.trees.at(2449).duration==68
++                && splices.trees.at(2449).fruit==4 && !splices.damage.count(2449),"splice replaces tree and resets growth/damage");
++            wire::Reader tile(result.packets[0].data()+60,result.packets[0].size()-60);
++            check(tile.u16()==381 && tile.u16()==0 && tile.u16()==0 && tile.u16()==0x11
++                && tile.u8()==4 && tile.u32()==0 && tile.u8()==4,"splice tile serialization");
++            check(splices.edit(49,24,second,bag,7,2001).packets.empty() && bag.quantity(second)==1,"repeated splice cannot duplicate result");
++            auto joined=splices.serialize(5000); wire::Reader map(joined); map.skip(24+2449*8);
++            check(map.u16()==381 && map.u16()==0 && map.u16()==0 && map.u16()==0x11
++                && map.u8()==4 && map.u32()==3 && map.u8()==4,"spliced age preserved on rejoin");
++            check(splices.tick(69999).packets.empty() && splices.tick(70000).packets.size()==1,"spliced tree uses result grow duration");
++        }
++        {
++            gameplay::World splices; gameplay::Inventory bag;
++            splices.item_actions.resize(382,255); splices.item_grow_seconds.assign(382,68);
++            for(auto id:{5,15,381}) splices.item_actions[id]=19;
++            splices.foreground[2449]=5; splices.trees[2449]={1000,68,3,false};
++            check(splices.edit(49,24,15,bag,7,2000).packets.empty() && splices.foreground[2449]==5,"missing seed splice rejected");
++            check(bag.add(15,2),"rejection seed inventory");
++            splices.set_lock(2448,242,99);
++            check(splices.edit(49,24,15,bag,7,2000).packets.empty() && bag.quantity(15)==2,"locked splice rejected");
++            splices.fixture_tiles.erase(2448); splices.foreground[2448]=0;
++            check(splices.edit(49,24,15,bag,7,69000).packets.empty() && bag.quantity(15)==2,"mature splice rejected");
++            splices.item_actions[381]=255;
++            check(splices.edit(49,24,15,bag,7,2000).packets.empty() && bag.quantity(15)==2,"missing result metadata rejected");
++            splices.item_actions[381]=19; splices.trees.clear();
++            check(splices.edit(49,24,15,bag,7,2000).packets.empty() && bag.quantity(15)==2,"seed-looking non-tree rejected");
++        }
+         rejects([&]{items.validate();});
+         log("SELF-TEST PASS: golden wire bytes, hash vectors, bounds/truncation and complete TEST world structure."); return 0;
+     } catch(const std::exception& e) { log(std::string("SELF-TEST FAIL: ")+e.what()); return 1; }

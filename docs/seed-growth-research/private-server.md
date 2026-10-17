@@ -1,5 +1,10 @@
 # Private fixture seed support
 
+Update2026-10-17: the current seed/gameplay launchers use the splicing listener
+on17340, with the captured Lava + Cave Background -> Lava Rock recipe.
+The historical listener and deterministic growth/harvest scope below remain
+documented for provenance. See [current splicing server](../seed-splicing/README.md).
+
 The user authorized extending the supplied private server on2026-10-10.
 Its source previously rejected action19. Changes are applied to
 `GrowtopiaServer/server`, with a reviewable/reapplicable patch retained at
