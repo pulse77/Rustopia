@@ -7,6 +7,15 @@ block interactions. It uses the original game's asset and save formats. These
 features have limited private-fixture validation; full native-client parity is
 still in progress.
 
+## GUI launcher
+
+Double-click `GrowtopiaLauncher.exe` or `run-launcher.bat` in the workspace root.
+The GUI launches the Rust client, patched native client and private server
+separately, with editable Rust save/assets paths, IP:port, protocol, window size,
+server ports and log paths. Settings persist between runs. See
+[launcher/README.md](launcher/README.md) for defaults, native limitations and build
+instructions.
+
 ## Run the server and client
 
 From this workspace root in PowerShell, start the supplied server:
