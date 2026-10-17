@@ -58,9 +58,11 @@ for starting/stopping sessions, format details and verification limits.
 fields are masked, form submissions retain the raw input, and account settings
 change only after the server's recovered confirmation callbacks. The online
 menu can also send explicit GrowID credentials using the 2.994 login fields.
-The supplied capture listener is guest-only and ignores registration requests,
-so it cannot create an account; after 10 seconds without a form, the Rust client
-shows a server-support hint. See [GrowID evidence and verification limits](../docs/growid/README.md).
+The account-enabled local fixture is documented in
+[`GrowtopiaServer/server/README.md`](../GrowtopiaServer/server/README.md). Its
+accounts are case-insensitive, remain in server memory until shutdown, and do
+not persist world inventory. Passwords are masked in local traffic captures.
+See [GrowID implementation and limits](../docs/growid/README.md).
 
 ## Chat
 
