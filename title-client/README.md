@@ -101,11 +101,12 @@ and the complete native harvest loop remain pending; see
 The private seed fixture now supports a tested planting/growth/harvest loop;
 open `run-seed-test.cmd`, join TEST and use `/give 3 5` to obtain Dirt Seeds.
 See [private seed server](../docs/seed-growth-research/private-server.md).
-The current gameplay launcher uses the updated splicing listener on17340.
-It supports Lava Seed5 + Cave Background Seed15 -> Lava Rock Seed381 in either
-order. Use `/give 5 1` and `/give 15 1`; plant one and apply the other before
-the first tree matures. Other recipes remain unsupported. The older17330
-listener is preserved with its separate in-memory state. See
+The current gameplay launcher uses the wiki-recipe listener on17350, with748
+unambiguous seed pairings in either order. For Grass, use `/give 3 1` and
+`/give 11 1`; plant one and apply the other before the first tree matures.
+The33 unresolved/conditional source rows are reported separately. Earlier
+listeners are preserved with their separate in-memory state. See
+[recipe import](../docs/splicing-recipes/README.md) and
 [splicing setup and validation](../docs/seed-splicing/README.md).
 Seed inventory/quickbar icons use the original two-layer seed atlas and green
 slots. Nearby placement cells show the original tile grid; walking over a tree

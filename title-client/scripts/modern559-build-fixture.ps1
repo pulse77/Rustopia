@@ -9,7 +9,7 @@ if (Test-Path -LiteralPath $outputRoot) {throw 'Use a new output directory; this
 $serverRoot=Join-Path $workspaceRoot 'GrowtopiaServer/server'
 $sourceRoot=Join-Path $outputRoot 'fixture-source'
 New-Item -ItemType Directory -Path $sourceRoot | Out-Null
-foreach($file in @('main.cpp','protocol.hpp','items.hpp','gameplay.hpp','session.hpp','self_test.hpp','traffic_log.hpp')) {Copy-Item -LiteralPath (Join-Path $serverRoot $file) -Destination (Join-Path $sourceRoot $file)}
+foreach($file in @('main.cpp','protocol.hpp','items.hpp','gameplay.hpp','session.hpp','self_test.hpp','traffic_log.hpp','splice-recipes.hpp')) {Copy-Item -LiteralPath (Join-Path $serverRoot $file) -Destination (Join-Path $sourceRoot $file)}
 Copy-Item -LiteralPath (Join-Path $serverRoot 'items') -Destination (Join-Path $sourceRoot 'items') -Recurse
 python (Join-Path $PSScriptRoot 'modern559-patch-fixture.py') $sourceRoot
 if($LASTEXITCODE -ne 0){throw 'Modern fixture patch failed'}

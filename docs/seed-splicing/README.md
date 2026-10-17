@@ -1,5 +1,11 @@
 # Seed splicing
 
+Update2026-10-17: the current server now loads748 wiki-mapped seed pairings,
+with33 unresolved/conditional rows retained for review. The launcher uses17350;
+17340 is the preserved older one-recipe listener. See
+[recipe import and current usage](../splicing-recipes/README.md). The original
+single-recipe stage below is retained as historical evidence.
+
 ## Local server update (2026-10-17)
 
 The local server now supports the captured recipe in either order:

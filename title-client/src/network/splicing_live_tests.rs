@@ -44,9 +44,13 @@ fn connect(name: &str) -> Connection {
 }
 
 fn edit(c: &mut Connection, seed: u16) {
+    edit_at(c, seed, [49, 24]);
+}
+
+fn edit_at(c: &mut Connection, seed: u16, tile: [i32; 2]) {
     assert!(c.session.inventory.select(seed));
     let deadline = Instant::now() + Duration::from_secs(3);
-    while !c.session.edit_tile([49, 24]).unwrap() {
+    while !c.session.edit_tile(tile).unwrap() {
         assert!(Instant::now() < deadline, "edit cooldown");
         c.poll();
         std::thread::sleep(Duration::from_millis(20));
@@ -58,29 +62,26 @@ fn edit(c: &mut Connection, seed: u16) {
 fn splicing_live_two_clients_and_rejoin() {
     let mut actor = connect("SpliceActor");
     let mut observer = connect("SpliceObserver");
-    actor.session.send_chat("/give 5 1").unwrap();
+    actor.session.send_chat("/give 5 2").unwrap();
     actor.session.send_chat("/give 15 1").unwrap();
-    actor.session.send_chat("/give 3 1").unwrap();
     observer.session.send_chat("/give 15 2").unwrap();
     wait(&mut actor, "actor seeds", |s| {
-        s.inventory.quantity(5) == 1
-            && s.inventory.quantity(15) == 1
-            && s.inventory.quantity(3) == 1
+        s.inventory.quantity(5) == 2 && s.inventory.quantity(15) == 1
     });
     wait(&mut observer, "observer seeds", |s| {
         s.inventory.quantity(15) == 2
     });
     edit(&mut actor, 5);
     wait(&mut actor, "plant", |s| {
-        s.world.as_ref().unwrap().tiles[2449].foreground == 5 && s.inventory.quantity(5) == 0
+        s.world.as_ref().unwrap().tiles[2449].foreground == 5 && s.inventory.quantity(5) == 1
     });
-    edit(&mut actor, 3);
+    edit(&mut actor, 5);
     wait(&mut actor, "unsupported recipe feedback", |s| {
         s.console
             .iter()
             .any(|line| line.contains("supported splice recipe"))
     });
-    assert_eq!(actor.session.inventory.quantity(3), 1);
+    assert_eq!(actor.session.inventory.quantity(5), 1);
     assert_eq!(
         actor.session.world.as_ref().unwrap().tiles[2449].foreground,
         5
@@ -123,6 +124,32 @@ fn splicing_live_two_clients_and_rejoin() {
     assert!(tree.elapsed >= 2);
     assert_eq!(tree.fruit_count, 4);
     assert_eq!(actor.session.inventory.quantity(15), 0);
+    // Exercise newly imported basic/reversed/high-tier recipes over the actual
+    // server transport, not only against the generated server table in memory.
+    for (a, b, result, tile) in [
+        (3, 11, 17, [48, 24]),        // Dirt + Rock -> Grass
+        (15, 3, 13, [51, 24]),        // Cave Background + Dirt -> Door (reverse order)
+        (1347, 1349, 1351, [52, 24]), // Tier17 Mini Mammoth Leash
+    ] {
+        actor.session.send_chat(&format!("/give {a} 1")).unwrap();
+        actor.session.send_chat(&format!("/give {b} 1")).unwrap();
+        wait(&mut actor, "wiki input seeds", |s| {
+            s.inventory.quantity(a) == 1 && s.inventory.quantity(b) == 1
+        });
+        edit_at(&mut actor, a, tile);
+        let index = tile[1] as usize * 100 + tile[0] as usize;
+        wait(&mut actor, "wiki first seed planted", |s| {
+            s.world.as_ref().unwrap().tiles[index].foreground == a && s.inventory.quantity(a) == 0
+        });
+        edit_at(&mut actor, b, tile);
+        wait(&mut actor, "wiki splice accepted", |s| {
+            s.world.as_ref().unwrap().tiles[index].foreground == result
+                && s.inventory.quantity(b) == 0
+        });
+        wait(&mut observer, "wiki splice broadcast", |s| {
+            s.world.as_ref().unwrap().tiles[index].foreground == result
+        });
+    }
     eprintln!(
         "live splice passed: plant, rejected recipe, seed consumption, two-client tree broadcast, private inventory delta, growth and rejoin"
     );

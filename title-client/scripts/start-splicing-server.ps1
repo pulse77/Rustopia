@@ -1,14 +1,14 @@
-param([int]$Port=17340,[int]$HttpPort=17341)
+param([int]$Port=17350,[int]$HttpPort=17351)
 $ErrorActionPreference='Stop'
 $clientRoot=Split-Path $PSScriptRoot -Parent
 $workspaceRoot=Split-Path $clientRoot -Parent
 $serverRoot=Join-Path $workspaceRoot 'GrowtopiaServer/server'
-$exe=Join-Path $serverRoot 'login-listener-splicing.exe'
-& (Join-Path $PSScriptRoot 'apply-splicing-server.ps1')
+$exe=Join-Path $serverRoot 'login-listener-recipes.exe'
+& (Join-Path $PSScriptRoot 'apply-wiki-recipes-server.ps1')
 $stale=!(Test-Path -LiteralPath $exe)
 if (!$stale) {
     $built=(Get-Item -LiteralPath $exe).LastWriteTimeUtc
-    $stale=@('main.cpp','session.hpp','gameplay.hpp','protocol.hpp','items.hpp','self_test.hpp' | Where-Object { (Get-Item -LiteralPath (Join-Path $serverRoot $_)).LastWriteTimeUtc -gt $built }).Count -gt 0
+    $stale=@('main.cpp','session.hpp','gameplay.hpp','protocol.hpp','items.hpp','self_test.hpp','splice-recipes.hpp' | Where-Object { (Get-Item -LiteralPath (Join-Path $serverRoot $_)).LastWriteTimeUtc -gt $built }).Count -gt 0
 }
 $bound=Get-NetUDPEndpoint -LocalPort $Port -ErrorAction SilentlyContinue
 if ($bound) {
@@ -18,7 +18,7 @@ if ($bound) {
     Write-Output "Splicing server already running on 127.0.0.1:$Port"; return
 }
 # Never replace an executable used by a listener on another port.
-if ($stale -and (Get-Process -Name 'login-listener-splicing' -ErrorAction SilentlyContinue)) { throw 'An older splicing build is running. Preserve that session before replacing its executable.' }
+if ($stale -and (Get-Process -Name 'login-listener-recipes' -ErrorAction SilentlyContinue)) { throw 'An older recipe build is running. Preserve that session before replacing its executable.' }
 if ($stale) { & (Join-Path $serverRoot 'build.ps1') -OutputPath $exe }
 & $exe --self-test
 if ($LASTEXITCODE -ne 0) { throw 'Splicing server self-test failed' }

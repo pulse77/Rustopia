@@ -1,0 +1,79 @@
+--- a/gameplay.hpp
++++ b/gameplay.hpp
+@@ -7,6 +7,7 @@
+ #include <optional>
+ #include <cmath>
+ #include "protocol.hpp"
++#include "splice-recipes.hpp"
+ 
+ // Android 2.37 readers provide the initial wire evidence; gameplay policy is
+ // deliberately small and deterministic. Damage packet/reset semantics recovered
+@@ -65,6 +66,23 @@
+     // Explicit unordered seed pairs; items.dat contains no recipe data.
+     // Captured modern TX264/RX268-269: Lava + Cave Background -> Lava Rock.
+     std::map<std::pair<uint16_t,uint16_t>,uint16_t> splice_recipes{{{5,15},381}};
++    void load_wiki_splice_recipes(const std::vector<std::string>& names) {
++        decltype(splice_recipes) loaded;
++        for(const auto& recipe:wiki_splicing::recipes) {
++            for(const auto& expected:{std::make_pair(recipe.first,recipe.first_name),
++                                     std::make_pair(recipe.second,recipe.second_name),
++                                     std::make_pair(recipe.result,recipe.result_name)}) {
++                const auto id=expected.first;
++                if(id>=names.size() || id>=item_actions.size() || item_actions[id]!=19
++                    || names[id]!=expected.second || id>=item_grow_seconds.size())
++                    throw std::runtime_error("Wiki splice catalog mismatch for "+std::string(expected.second));
++            }
++            const auto key=std::minmax(recipe.first,recipe.second);
++            if(!loaded.emplace(std::make_pair(key.first,key.second),recipe.result).second)
++                throw std::runtime_error("Duplicate wiki splice seed pair");
++        }
++        splice_recipes=std::move(loaded); // Commit only after the complete table validates.
++    }
+     struct FixtureTile { uint16_t flags=0,parent=0; wire::Bytes extra; };
+     // Authoritative serialized extras/parents; also used by the controlled door fixture.
+     std::map<size_t,FixtureTile> fixture_tiles;
+--- a/main.cpp
++++ b/main.cpp
+@@ -595,6 +595,8 @@
+             test_game.item_reset_seconds=items.reset_seconds;
+             test_game.item_grow_seconds=items.grow_seconds;
+             test_game.item_collision=items.collision;
++            test_game.load_wiki_splice_recipes(items.names);
++            log("SPLICE_RECIPES loaded="+std::to_string(test_game.splice_recipes.size())+" source=wiki-mapped-modern-catalog");
+             // Windows 2.42 default avatar fetches ID 832.
+             if(options.join_stage=="all" && items.count<=832)
+                 throw std::runtime_error("Avatar entry requires item ID 832 (at least 833 records); use --join-stage inventory for diagnostics");
+--- a/self_test.hpp
++++ b/self_test.hpp
+@@ -218,6 +218,31 @@
+             splices.item_actions[381]=19; splices.trees.clear();
+             check(splices.edit(49,24,15,bag,7,2000).packets.empty() && bag.quantity(15)==2,"seed-looking non-tree rejected");
+         }
++        {
++            gameplay::World wiki;
++            std::vector<std::string> names(32768);
++            wiki.item_actions.assign(32768,255); wiki.item_grow_seconds.assign(32768,68);
++            for(const auto& recipe:wiki_splicing::recipes) {
++                for(const auto& item:{std::make_pair(recipe.first,recipe.first_name),
++                    std::make_pair(recipe.second,recipe.second_name),std::make_pair(recipe.result,recipe.result_name)}) {
++                    names[item.first]=item.second; wiki.item_actions[item.first]=19;
++                }
++            }
++            wiki.load_wiki_splice_recipes(names);
++            check(wiki.splice_recipes.size()==sizeof(wiki_splicing::recipes)/sizeof(wiki_splicing::recipes[0]),"all wiki recipes loaded");
++            for(const auto& recipe:wiki_splicing::recipes) for(bool reverse:{false,true}) {
++                const auto first=reverse?recipe.second:recipe.first, second=reverse?recipe.first:recipe.second;
++                gameplay::Inventory bag; check(bag.add(second,1),"wiki seed available");
++                wiki.foreground[2449]=first; wiki.trees[2449]={1000,68,3,false};
++                const auto result=wiki.edit(49,24,second,bag,7,2000);
++                check(result.inventory_changed && !bag.quantity(second) && wiki.foreground[2449]==recipe.result
++                    && result.personal_packets.size()==1 && result.packets.size()==1 && result.packets[0][4]==5,"wiki recipe in both orders");
++            }
++            const auto count=wiki.splice_recipes.size();
++            names[wiki_splicing::recipes[0].first]="wrong catalog item";
++            rejects([&]{wiki.load_wiki_splice_recipes(names);});
++            check(wiki.splice_recipes.size()==count,"failed recipe load is atomic");
++        }
+         rejects([&]{items.validate();});
+         log("SELF-TEST PASS: golden wire bytes, hash vectors, bounds/truncation and complete TEST world structure."); return 0;
+     } catch(const std::exception& e) { log(std::string("SELF-TEST FAIL: ")+e.what()); return 1; }

@@ -9,7 +9,7 @@ $fixtureRoot=Join-Path (Join-Path $clientRoot 'target') $FixtureName
 $exe=Join-Path $fixtureRoot 'login-listener-doors.exe'
 if (Get-CimInstance Win32_Process -Filter "Name='login-listener-doors.exe'" | Where-Object ExecutablePath -IEQ $exe) {throw 'Stop the door fixture before rebuilding'}
 New-Item -ItemType Directory -Force -Path $fixtureRoot | Out-Null
-foreach ($file in @('main.cpp','session.hpp','protocol.hpp','gameplay.hpp','items.hpp','self_test.hpp','traffic_log.hpp','build.ps1')) {
+foreach ($file in @('main.cpp','session.hpp','protocol.hpp','gameplay.hpp','items.hpp','self_test.hpp','traffic_log.hpp','build.ps1','splice-recipes.hpp')) {
     Copy-Item -LiteralPath (Join-Path $sourceRoot $file) -Destination (Join-Path $fixtureRoot $file) -Force
 }
 Copy-Item -LiteralPath (Join-Path $sourceRoot 'items') -Destination $fixtureRoot -Recurse -Force

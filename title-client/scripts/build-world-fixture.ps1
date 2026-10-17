@@ -8,7 +8,7 @@ $outputRoot = [IO.Path]::GetFullPath($OutputDirectory)
 if (!$outputRoot.StartsWith($validationRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw 'Fixture outputs must be below title-client/validation' }
 $sourceRoot = Join-Path $outputRoot 'fixture-source'
 New-Item -ItemType Directory -Path $sourceRoot | Out-Null
-foreach ($file in @('main.cpp', 'protocol.hpp', 'items.hpp', 'gameplay.hpp', 'session.hpp', 'self_test.hpp')) {
+foreach ($file in @('main.cpp', 'protocol.hpp', 'items.hpp', 'gameplay.hpp', 'session.hpp', 'self_test.hpp', 'splice-recipes.hpp')) {
     Copy-Item -LiteralPath (Join-Path $serverRoot $file) -Destination (Join-Path $sourceRoot $file)
 }
 Copy-Item -LiteralPath (Join-Path $serverRoot 'items') -Destination (Join-Path $sourceRoot 'items') -Recurse

@@ -9,7 +9,7 @@ if (Get-CimInstance Win32_Process -Filter "Name='login-listener-dialogs.exe'" | 
     throw 'Stop the running dialog fixture before rebuilding it'
 }
 New-Item -ItemType Directory -Force -Path $fixtureRoot | Out-Null
-foreach ($file in @('main.cpp','session.hpp','protocol.hpp','gameplay.hpp','items.hpp','self_test.hpp','traffic_log.hpp','build.ps1')) {
+foreach ($file in @('main.cpp','session.hpp','protocol.hpp','gameplay.hpp','items.hpp','self_test.hpp','traffic_log.hpp','build.ps1','splice-recipes.hpp')) {
     Copy-Item -LiteralPath (Join-Path $sourceRoot $file) -Destination (Join-Path $fixtureRoot $file) -Force
 }
 New-Item -ItemType Directory -Force -Path (Join-Path $fixtureRoot 'vendor') | Out-Null
