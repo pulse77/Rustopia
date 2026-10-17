@@ -27,6 +27,16 @@ and a silhouette shadow, with recovered idle/walk/air animation. Equipment and
 special poses remain incomplete. Evidence and coverage are in
 [`docs/avatar-rendering-research/README.md`](../docs/avatar-rendering-research/README.md).
 
+## Server address
+
+On the Play Online connect screen, enter the private server's `IP:port` in
+**Server (IP:port)**, then click **Connect**. IPv6 uses `[IP]:port`, for example
+`[::1]:17091`. `--server IP:PORT` prefills this editable field; no launch argument
+is required for interactive connections. Tab cycles through Name, Server and
+any enabled GrowID fields. Invalid or empty addresses show a message before
+connecting. This is a custom convenience feature. The address stays in memory
+for the current run and is not written to the original game's save.
+
 ## Server traffic capture
 
 Run `..\run-server-2.994.bat` to start or reuse the logging server and open the

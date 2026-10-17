@@ -452,6 +452,7 @@ fn find_assets() -> Option<PathBuf> {
 #[derive(Resource)]
 struct Client {
     endpoint: Option<std::net::SocketAddr>,
+    server_address: String,
     connection_options: crate::network::ConnectionOptions,
     connection: Option<crate::network::Connection>,
     selector: crate::world_view::Selector,
@@ -497,6 +498,7 @@ impl Client {
         View {
             page: self.page,
             settings: &self.settings,
+            server_address: &self.server_address,
             profile: &self.profile,
             time: time - self.start,
             scroll: self.scroll,
@@ -737,7 +739,7 @@ impl Client {
             }
             Action::GrowId => {
                 self.settings.use_grow_id = !self.settings.use_grow_id;
-                if !self.settings.use_grow_id && self.focused != Some(0) {
+                if !self.settings.use_grow_id && matches!(self.focused, Some(1 | 2)) {
                     self.focused = None;
                 }
             }
@@ -750,7 +752,15 @@ impl Client {
                         .map(|connection| connection.status());
                 } else if self.settings.use_grow_id && !self.connection_options.profile.modern() {
                     self.message = Some("The private-server milestone supports guest login. Disable GrowID to connect.".into());
-                } else if let Some(endpoint) = self.endpoint {
+                } else {
+                    let endpoint = match self.server_address.trim().parse::<std::net::SocketAddr>()
+                    {
+                        Ok(endpoint) => endpoint,
+                        Err(_) => {
+                            self.message = Some("Enter a server as IP:port, for example 127.0.0.1:17091 (IPv6: [::1]:17091).".into());
+                            return false;
+                        }
+                    };
                     match crate::network::Connection::connect_with_options(
                         endpoint,
                         &self.settings.name,
@@ -772,11 +782,6 @@ impl Client {
                         }
                         Err(error) => self.message = Some(error),
                     }
-                } else {
-                    self.message = Some(
-                        "Choose a private server with --server IP:PORT when launching the client."
-                            .into(),
-                    );
                 }
             }
             Action::Toggle(i) => {
@@ -1017,6 +1022,10 @@ pub fn run() -> Result<(), String> {
     let fullscreen = settings.fullscreen;
     let client = Client {
         endpoint: opts.server,
+        server_address: opts
+            .server
+            .map(|endpoint| endpoint.to_string())
+            .unwrap_or_default(),
         connection_options: opts.connection_options.clone(),
         connection: None,
         selector: crate::world_view::Selector::default(),
@@ -1739,8 +1748,16 @@ fn input(
         client.dragging = None;
     }
     if keys.just_pressed(KeyCode::Tab) && client.page == Page::Online {
-        let count = if client.settings.use_grow_id { 3 } else { 1 };
-        client.focused = Some((client.focused.unwrap_or(count - 1) + 1) % count);
+        let fields: &[usize] = if client.settings.use_grow_id {
+            &[0, 6, 1, 2]
+        } else {
+            &[0, 6]
+        };
+        let next = client
+            .focused
+            .and_then(|field| fields.iter().position(|&i| i == field))
+            .map_or(0, |index| (index + 1) % fields.len());
+        client.focused = Some(fields[next]);
         client.selected = true;
         client.dirty = true;
     }
@@ -1802,6 +1819,7 @@ fn input(
                 2 => &mut client.settings.password,
                 3 => &mut client.secondary.personal_password,
                 5 => &mut client.selector.name,
+                6 => &mut client.server_address,
                 _ => &mut client.secondary.confirmation,
             };
             if matches!(ev.logical_key, Key::Backspace | Key::Delete) {
@@ -1817,7 +1835,9 @@ fn input(
                 client.dirty = true;
             } else if let Key::Character(text) = &ev.logical_key {
                 if !ctrl {
-                    let max = if i == 5 {
+                    let max = if i == 6 {
+                        64
+                    } else if i == 5 {
                         32
                     } else if i == 0 {
                         10
@@ -2077,11 +2097,50 @@ fn smoke(
                 client.settings.name == "TestUser",
                 "keyboard text event was not applied"
             );
-            if !client.settings.use_grow_id {
-                client.action(Action::GrowId, t);
-            }
+            client.settings.use_grow_id = false;
+            let original = client.server_address.clone();
+            client.server_address = "invalid".into();
+            client.action(Action::Toggle(99), t);
+            assert!(client.connection.is_none());
+            assert!(
+                client
+                    .message
+                    .as_deref()
+                    .is_some_and(|message| message.contains("IP:port"))
+            );
+            client.message = None;
+            client.server_address = original;
+            client.action(Action::GrowId, t);
+            assert!(
+                frame
+                    .canvas
+                    .hits
+                    .iter()
+                    .any(|h| h.action == Action::Field(6))
+            );
+            client.action(Action::Field(6), t);
+            client.selected = true;
+            keyboard.write(KeyboardInput {
+                key_code: KeyCode::Digit1,
+                logical_key: Key::Character("[::1]:17091".into()),
+                state: bevy::input::ButtonState::Pressed,
+                text: Some("[::1]:17091".into()),
+                repeat: false,
+                window: *window,
+            });
         }
         4 => {
+            assert_eq!(client.server_address, "[::1]:17091");
+            assert!(
+                client
+                    .server_address
+                    .parse::<std::net::SocketAddr>()
+                    .is_ok()
+            );
+            client.server_address = client
+                .endpoint
+                .map(|endpoint| endpoint.to_string())
+                .unwrap_or_default();
             assert!(
                 frame
                     .canvas

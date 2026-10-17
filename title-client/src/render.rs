@@ -661,6 +661,7 @@ impl Canvas {
 pub struct View<'a> {
     pub page: Page,
     pub settings: &'a TitleSettings,
+    pub server_address: &'a str,
     pub profile: &'a str,
     pub time: f32,
     pub scroll: f32,
@@ -849,6 +850,24 @@ pub fn compose(
                     h: height + y(5.),
                 };
                 draw_field(c, res, v, 0, field, &v.settings.name, height, true);
+                // Custom convenience field; this is not part of the native 2.994 menu.
+                let server_y = top + y(88.);
+                c.text(f, "Server (IP:port):", labelx, server_y, s, WHITE, false);
+                draw_field(
+                    c,
+                    res,
+                    v,
+                    6,
+                    Rect {
+                        x: labelx,
+                        y: server_y + y(55.),
+                        w: x(420.),
+                        h: height + y(5.),
+                    },
+                    v.server_address,
+                    height,
+                    true,
+                );
                 let check = Rect {
                     x: x(512.),
                     y: top,
