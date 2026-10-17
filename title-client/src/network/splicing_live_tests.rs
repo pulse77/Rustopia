@@ -20,9 +20,13 @@ fn wait(c: &mut Connection, label: &str, ready: impl Fn(&session::Session) -> bo
 }
 
 fn connect(name: &str) -> Connection {
+    connect_at(name, "127.0.0.1:17342")
+}
+
+fn connect_at(name: &str, endpoint: &str) -> Connection {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     let mut c = Connection::connect(
-        "127.0.0.1:17342".parse().unwrap(),
+        endpoint.parse().unwrap(),
         name,
         Some(&root.join("Growtopia v2-994/items.dat")),
         None,
@@ -41,6 +45,52 @@ fn connect(name: &str) -> Connection {
         s.state == State::WorldLoaded && s.inventory.ready && s.avatars.local().is_some()
     });
     c
+}
+
+#[test]
+#[ignore = "requires fresh isolated fertilizer listener on127.0.0.1:17362; changes TEST"]
+fn fertilizer_live_matures_broadcasts_rejoins_and_harvests() {
+    let mut actor = connect_at("FertilizerActor", "127.0.0.1:17362");
+    let mut observer = connect_at("FertilizerObserver", "127.0.0.1:17362");
+    actor.session.send_chat("/give 3 1").unwrap();
+    actor.session.send_chat("/give 228 2").unwrap();
+    observer.session.send_chat("/give 228 2").unwrap();
+    wait(&mut actor, "fertilizer and seed", |s| {
+        s.inventory.quantity(3) == 1 && s.inventory.quantity(228) == 2
+    });
+    wait(&mut observer, "observer fertilizer", |s| {
+        s.inventory.quantity(228) == 2
+    });
+    edit(&mut actor, 3);
+    wait(&mut actor, "planted tree", |s| {
+        s.world.as_ref().unwrap().tiles[2449].foreground == 3 && s.inventory.quantity(3) == 0
+    });
+    edit(&mut actor, 228);
+    let mature = |s: &session::Session| {
+        matches!(&s.world.as_ref().unwrap().tiles[2449].extra,
+            Some(crate::world::TileExtra::Tree(tree)) if tree.elapsed >= s.items.as_ref().unwrap().records[3].grow_time)
+    };
+    wait(&mut actor, "mature and consumed", |s| {
+        mature(s) && s.inventory.quantity(228) == 1
+    });
+    wait(&mut observer, "broadcast maturity", mature);
+    assert_eq!(observer.session.inventory.quantity(228), 2);
+    actor.session.leave_world().unwrap();
+    wait(&mut actor, "leave", |s| s.state == State::WorldSelectReady);
+    actor.session.join_world("TEST").unwrap();
+    wait(&mut actor, "rejoin", |s| {
+        s.state == State::WorldLoaded && s.inventory.ready && s.avatars.local().is_some()
+    });
+    assert!(mature(&actor.session));
+    assert_eq!(actor.session.inventory.quantity(228), 1);
+    edit(&mut actor, 18);
+    wait(&mut actor, "harvest", |s| {
+        s.world.as_ref().unwrap().tiles[2449].foreground == 0
+            && s.world.as_ref().unwrap().objects.len() == 2
+    });
+    wait(&mut observer, "broadcast harvest", |s| {
+        s.world.as_ref().unwrap().tiles[2449].foreground == 0
+    });
 }
 
 fn edit(c: &mut Connection, seed: u16) {

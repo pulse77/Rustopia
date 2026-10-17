@@ -981,11 +981,13 @@ impl Session {
             .and_then(|db| db.records.get(id as usize))
             .ok_or("selected item missing metadata")?;
         let wrench = id == 32;
+        let fertilizer = crate::interaction::instant_fertilizer(id, item.action);
         // Only the special items captured in this session; replies remain unimplemented.
         let special_request = matches!((id, item.action), (242, 3) | (1404, 8));
         if id != 18
             && !wrench
             && !special_request
+            && !fertilizer
             && item.action != 19
             && !crate::interaction::ordinary(item.action)
         {
@@ -1003,6 +1005,22 @@ impl Session {
         {
             return Err("Move closer to this tile.".into());
         }
+        if fertilizer {
+            let target = &world.tiles[i];
+            let Some(crate::world::TileExtra::Tree(tree)) = &target.extra else {
+                return Err("Use fertilizer on a growing tree.".into());
+            };
+            let seed = self
+                .items
+                .as_ref()
+                .unwrap()
+                .records
+                .get(target.foreground as usize)
+                .ok_or("tree missing metadata")?;
+            if seed.action != 19 || tree.elapsed >= seed.grow_time {
+                return Err("This tree is already mature or cannot be fertilized.".into());
+            }
+        }
         if id != 18 && !wrench {
             let existing = &world.tiles[i];
             if (if crate::interaction::background(item.action) {
@@ -1012,7 +1030,7 @@ impl Session {
             }) != 0
                 // Windows1401bb140 permits seed-on-tree attempts via1401ab618/14028f024.
                 // The server decides the recipe and sends inventory/tile replacements.
-                && !(item.action == 19
+                && !((item.action == 19 || fertilizer)
                     && matches!(existing.extra, Some(crate::world::TileExtra::Tree(_))))
             {
                 // Ordinary block attempts present the hand. Seed planting takes a separate route.

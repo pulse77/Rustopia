@@ -69,6 +69,9 @@ Ordinary splicing requests now work in both protocol profiles; see
 [splicing coverage](seed-splicing/README.md). Native splicing comparison, full
 support-rule recovery, tree damage and full harvesting remain open. Permission
 gates are implemented. Continue other tile/item categories as separate slices.
+Grow sprays also have a user-requested instant-maturity private fixture shortcut;
+see [fertilizer shortcut](fertilizer-shortcut.md). Native fertilizer rules remain
+unrecovered.
 
 1. **Connection and application handshake.** Recover endpoint selection, ENet
    host/peer configuration, event handling, application greeting, login payload,

@@ -432,6 +432,58 @@ fn seed_placement_is_authoritative_and_occupied_foreground_is_ignored() {
 }
 
 #[test]
+fn fertilizer_requests_wait_for_server_and_reject_invalid_targets() {
+    let mut s = session();
+    let db = Arc::make_mut(s.items.as_mut().unwrap());
+    db.records[3].action = 19;
+    db.records[3].grow_time = 3600;
+    db.records.resize(229, db.records[0].clone());
+    db.records[228].id = 228;
+    db.records[228].action = 8;
+    receive(&mut s, &inventory_packet(&[(18, 1, 0), (228, 2, 0)]));
+    s.inventory.select(228);
+    for foreground in [0, 2, 3] {
+        s.world.as_mut().unwrap().tiles[26].foreground = foreground;
+        assert!(s.edit_tile([2, 3]).unwrap_err().contains("growing tree"));
+        assert!(s.take_outgoing().is_none());
+    }
+    let tile = &mut s.world.as_mut().unwrap().tiles[26];
+    tile.flags = 0x11;
+    tile.extra = Some(crate::world::TileExtra::Tree(
+        crate::world::TreeGrowth::new(10, 4, Duration::ZERO),
+    ));
+    assert!(s.edit_tile([2, 3]).unwrap());
+    let request = s.take_outgoing().unwrap();
+    assert_eq!(request[4], 3);
+    assert_eq!(crate::interaction::integer(&request[4..], 20).unwrap(), 228);
+    assert_eq!(s.inventory.quantity(228), 2);
+    let Some(crate::world::TileExtra::Tree(tree)) = &s.world.as_ref().unwrap().tiles[26].extra
+    else {
+        panic!("tree")
+    };
+    assert_eq!(tree.elapsed, 10, "no predicted instant growth");
+    assert!(!s.edit_tile([2, 3]).unwrap(), "cooldown");
+    let mut update = tile_packet(-1, 4, [2, 3]);
+    update[4] = 12;
+    update[7] = 1;
+    integer(&mut update, 8, 3600);
+    s.receive(&update, Duration::from_millis(250)).unwrap();
+    let mut delta = tile_packet(1, 228, [0, 0]);
+    delta[4] = 13;
+    delta[6] = 1;
+    s.receive(&delta, Duration::from_millis(250)).unwrap();
+    assert_eq!(s.inventory.quantity(228), 1);
+    let Some(crate::world::TileExtra::Tree(tree)) = &s.world.as_ref().unwrap().tiles[26].extra
+    else {
+        panic!("tree")
+    };
+    assert_eq!((tree.elapsed, tree.fruit_count), (3600, 4));
+    s.tick(Duration::from_millis(300)).unwrap();
+    assert!(s.edit_tile([2, 3]).unwrap_err().contains("already mature"));
+    assert!(s.take_outgoing().is_none());
+}
+
+#[test]
 fn seed_splice_waits_for_independent_server_updates_in_either_order() {
     for inventory_first in [false, true] {
         let mut s = session();

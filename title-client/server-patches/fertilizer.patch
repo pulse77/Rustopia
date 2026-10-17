@@ -1,0 +1,76 @@
+--- a/gameplay.hpp
++++ b/gameplay.hpp
+@@ -158,10 +158,10 @@
+         Result r; r.event="REJECT "+action+": locked tile";
+         r.messages.push_back("This tile is locked: you do not have access."); return r;
+     }
+-    struct Tree { uint64_t planted; uint32_t duration; uint8_t fruit=3; bool mature_sent=false; };
++    struct Tree { uint64_t planted; uint32_t duration; uint8_t fruit=3; bool mature_sent=false; uint32_t initial_age=0; };
+     std::map<size_t,Tree> trees;
+     static uint32_t tree_age(const Tree& tree,uint64_t now) {
+-        return uint32_t(std::min<uint64_t>(UINT32_MAX,now>=tree.planted?(now-tree.planted)/1000:0));
++        return uint32_t(std::min<uint64_t>(UINT32_MAX,uint64_t(tree.initial_age)+(now>=tree.planted?(now-tree.planted)/1000:0)));
+     }
+     static wire::Bytes tree_update(int x,int y,int32_t age,uint8_t fruit) {
+         auto b=tile_change(12,x,y,fruit);
+@@ -282,6 +282,28 @@
+                 r.event="REJECT place: invalid or protected item"; return r;
+             }
+             const auto action=item_actions[item];
++            // Deliberately simplified private fixture: all four grow sprays mature instantly.
++            // IDs/actions come from the selected modern catalog, not native behavior recovery.
++            if(action==8 && (item==228 || item==1062 || item==1778 || item==10672)) {
++                const auto planted=trees.find(index);
++                if(planted==trees.end() || fixture_tiles.count(index) || fg>=item_actions.size() || item_actions[fg]!=19) {
++                    r.event="REJECT fertilizer: not an ordinary tree";
++                    r.messages.push_back("Use fertilizer on a growing tree."); return r;
++                }
++                auto& tree=planted->second;
++                if(tree_age(tree,now)>=tree.duration || tree.duration>uint32_t(INT32_MAX)) {
++                    r.event="REJECT fertilizer: mature or unsupported tree";
++                    r.messages.push_back("This tree is already mature or cannot be fertilized."); return r;
++                }
++                if(!inventory.remove(uint16_t(item),1)) { r.event="REJECT fertilizer: missing inventory"; return r; }
++                tree.initial_age=tree.duration; tree.planted=now; tree.mature_sent=true;
++                auto delta=tile_change(13,0,0,item); delta[6]=1;
++                r.personal_packets.push_back(delta);
++                r.packets.push_back(tree_update(x,y,int32_t(tree.duration),tree.fruit));
++                r.inventory_changed=true;
++                r.event="FERTILIZE item="+std::to_string(item)+" tile="+std::to_string(x)+","+std::to_string(y);
++                return r;
++            }
+             if(action==3 && item==242) {
+                 if(fg || world_lock()) { r.event="REJECT lock: occupied tile or world already locked"; return r; }
+                 if(!inventory.remove(uint16_t(item),1)) { r.event="REJECT lock: missing inventory"; return r; }
+--- a/self_test.hpp
++++ b/self_test.hpp
+@@ -177,6 +177,29 @@
+         check(crops.drops.at(1).item==2 && crops.drops.at(1).amount==3 && crops.drops.at(2).item==3 && crops.drops.at(2).amount==1,"deterministic fixture harvest rewards");
+         check(crops.edit(49,24,18,seeds,7,4000).packets.empty() && crops.drops.size()==2,"repeat harvest cannot duplicate drops");
+         check(crops.collect(1,seeds,7).inventory_changed && crops.collect(2,seeds,7).inventory_changed && seeds.quantity(2)==3 && seeds.quantity(3)==3,"collect fruit and returned seed");
++        for(auto spray:{228,1062,1778,10672}) {
++            gameplay::World garden; gameplay::Inventory bag;
++            garden.item_actions.resize(10673,255); garden.item_actions[3]=19; garden.item_actions[spray]=8;
++            garden.foreground[2449]=3; garden.trees[2449]={1000,3600,4,false};
++            check(garden.edit(49,24,spray,bag,7,1001).packets.empty(),"fertilizer requires inventory");
++            check(bag.add(uint16_t(spray),2),"fertilizer inventory");
++            check(garden.edit(48,24,spray,bag,7,1001).packets.empty() && bag.quantity(spray)==2,"fertilizer rejects empty tile");
++            check(garden.edit(49,25,spray,bag,7,1001).packets.empty() && bag.quantity(spray)==2,"fertilizer rejects blocks");
++            garden.set_lock(2448,242,99);
++            check(garden.edit(49,24,spray,bag,7,1001).packets.empty() && bag.quantity(spray)==2,"fertilizer respects locks");
++            garden.fixture_tiles.erase(2448); garden.foreground[2448]=0;
++            const auto fertilized=garden.edit(49,24,spray,bag,7,1001);
++            check(fertilized.inventory_changed && bag.quantity(spray)==1 && garden.foreground[2449]==3,"fertilizer consumes one without replacing tree");
++            check(fertilized.packets.size()==1 && fertilized.packets[0][4]==12
++                && wire::at32(fertilized.packets[0].data()+12)==3600 && fertilized.packets[0][24]==4,"fertilizer broadcasts mature age and unchanged fruit");
++            check(fertilized.personal_packets.size()==1 && fertilized.personal_packets[0][4]==13
++                && fertilized.personal_packets[0][6]==1 && wire::at32(fertilized.personal_packets[0].data()+24)==uint32_t(spray),"fertilizer debit is actor only");
++            check(garden.tick(1001).packets.empty(),"fertilizer suppresses duplicate maturity broadcast");
++            check(garden.edit(49,24,spray,bag,7,1002).packets.empty() && bag.quantity(spray)==1,"fertilizer rejects already mature tree");
++            auto rejoined=garden.serialize(2001); wire::Reader map(rejoined); map.skip(24+2449*8+9);
++            check(map.u32()==3601 && map.u8()==4,"fertilized age survives rejoin even near clock origin");
++            check(garden.edit(49,24,18,bag,7,1002).packets.size()==3 && garden.trees.empty(),"fertilized tree harvests immediately");
++        }
+         for(bool reversed:{false,true}) {
+             gameplay::World splices; gameplay::Inventory bag;
+             splices.item_actions.resize(382,255); splices.item_grow_seconds.assign(382,68);

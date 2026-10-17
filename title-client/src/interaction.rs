@@ -37,6 +37,12 @@ pub fn ordinary(action: u8) -> bool {
     )
 }
 
+/// Explicit private-fixture shortcut; these sprays all instantly mature a tree.
+/// This is not the recovered native fertilizer rule or a generic consumable handler.
+pub fn instant_fertilizer(id: u16, action: u8) -> bool {
+    action == 8 && matches!(id, 228 | 1062 | 1778 | 10672)
+}
+
 pub fn tile_change_at(
     world: &mut World,
     db: &ItemDatabase,

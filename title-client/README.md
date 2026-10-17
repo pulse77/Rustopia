@@ -95,14 +95,20 @@ timing, and render the original tree layers and mature fruit. Seed placement
 requests and confirmed planting/tree-update/removal responses are supported.
 Seed-on-tree splicing requests and authoritative replacement/inventory updates
 are supported in both protocol profiles; recipes require a capable server.
-See [splicing coverage](../docs/seed-splicing/README.md). Fertilizer, tree damage
+See [splicing coverage](../docs/seed-splicing/README.md). Grow sprays now have a
+simple private-server rule: consume one spray to instantly mature a growing tree.
+Use `/give 228 5`, select Grow Spray Fertilizer, and click a nearby growing tree.
+The normal launcher uses the fertilizer listener on 17360 (media 17361); relaunch
+an already open client to use it. Earlier listeners retain their in-memory state.
+See [fertilizer shortcut](../docs/fertilizer-shortcut.md) for supported sprays and
+validation. Native fertilizer behavior, tree damage
 and the complete native harvest loop remain pending; see
 [seed growth recovery](../docs/seed-growth-research/README.md).
 The private seed fixture now supports a tested planting/growth/harvest loop;
 open `run-seed-test.cmd`, join TEST and use `/give 3 5` to obtain Dirt Seeds.
 See [private seed server](../docs/seed-growth-research/private-server.md).
-The current gameplay launcher uses the wiki-recipe listener on17350, with748
-unambiguous seed pairings in either order. For Grass, use `/give 3 1` and
+The current gameplay launcher includes 748 unambiguous wiki-recipe seed
+pairings in either order. For Grass, use `/give 3 1` and
 `/give 11 1`; plant one and apply the other before the first tree matures.
 The33 unresolved/conditional source rows are reported separately. Earlier
 listeners are preserved with their separate in-memory state. See
