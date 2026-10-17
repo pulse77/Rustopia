@@ -66,3 +66,9 @@ Modern redirects use slot6 (#4), so the 2.994 reconstruction's six-slot cap cann
 | 7 | 0 | 4 | Five-byte control messages: trailing00 three times and01 once |
 
 Counts sum to 883. Individual callback counts, including 284 `OnClearItemTransforms`, are retained in [capture-summary.json](evidence/capture-summary.json). Do not mistake initialization callback bursts for individual user actions.
+
+Follow-up implementation,2026-10-16–17: all five TX21 word12 values match the
+existing HashString over the **decimal ASCII RX22 challenge**. The Rust helper
+has five complete captured61-byte reply fixtures. Clock epoch and context-field
+semantics remain inferred; the full native routine was not returned by static
+analysis. See [implementation coverage](../../modern559-implementation.md).

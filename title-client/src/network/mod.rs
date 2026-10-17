@@ -14,6 +14,7 @@ pub use media_job::MediaConfig;
 pub use media_job::default_cache as default_media_cache;
 use rusty_enet::{Event, Host, HostSettings, Packet, PeerID, RangeCoder};
 pub use session::CONSOLE_HISTORY_LIMIT;
+pub use session::ConnectionOptions;
 pub use session::State;
 pub use session::world_name as session_world_name;
 use std::{
@@ -33,6 +34,7 @@ pub struct Connection {
     media_job: Option<media_job::MediaJob>,
     pub media_report: Option<media_job::MediaReport>,
     modern_catalog: Option<std::sync::Arc<crate::items::ItemDatabase>>,
+    media_template: Option<MediaConfig>,
 }
 impl Connection {
     pub fn connect(
@@ -40,6 +42,21 @@ impl Connection {
         name: &str,
         cache: Option<&Path>,
         media_config: Option<MediaConfig>,
+    ) -> Result<Self, String> {
+        Self::connect_with_options(
+            endpoint,
+            name,
+            cache,
+            media_config,
+            ConnectionOptions::default(),
+        )
+    }
+    pub fn connect_with_options(
+        endpoint: SocketAddr,
+        name: &str,
+        cache: Option<&Path>,
+        media_config: Option<MediaConfig>,
+        options: ConnectionOptions,
     ) -> Result<Self, String> {
         if endpoint.port() == 0 || endpoint.ip().is_unspecified() || endpoint.ip().is_multicast() {
             return Err("private server requires a unicast IP address and nonzero port".into());
@@ -62,25 +79,23 @@ impl Connection {
         let modern_catalog = modern_bytes
             .as_ref()
             .map(|b| {
-                crate::items::ItemDatabase::parse_network(b)
+                crate::items::ItemDatabase::parse_for_profile(b, options.profile)
                     .map(std::sync::Arc::new)
                     .map_err(|e| e.to_string())
             })
             .transpose()?
             .filter(|db| db.version >= 12);
         // Modern disk bytes are a gameplay catalog, not a cache of the fixture's adapted wire payload.
-        let wire_cache = if cached_bytes
-            .as_ref()
-            .is_some_and(|b| b.len() >= 2 && u16::from_le_bytes([b[0], b[1]]) >= 12)
+        let wire_cache = if !options.profile.modern()
+            && cached_bytes
+                .as_ref()
+                .is_some_and(|b| b.len() >= 2 && u16::from_le_bytes([b[0], b[1]]) >= 12)
         {
             None
         } else {
             cached_bytes
         };
-        let session = match wire_cache {
-            Some(bytes) => session::Session::with_cache(name, Some(bytes))?,
-            None => session::Session::new(name)?,
-        };
+        let session = session::Session::with_options(name, wire_cache, options)?;
         let socket = UdpSocket::bind(if endpoint.is_ipv4() {
             "0.0.0.0:0"
         } else {
@@ -108,6 +123,7 @@ impl Connection {
             peer,
             session,
             start: Instant::now(),
+            media_template: media_config.clone(),
             media_config,
             media_job: None,
             media_report: None,
@@ -140,6 +156,9 @@ impl Connection {
                 }
                 Some(Event::Receive { packet, .. }) => {
                     self.session.receive(packet.data(), now)?;
+                    if self.session.has_redirect() {
+                        break;
+                    }
                 }
                 None => break,
             }
@@ -194,10 +213,30 @@ impl Connection {
             self.media_report = Some(report);
             self.media_job = None;
         }
-        while let Some(bytes) = self.session.take_outgoing() {
+        self.flush_outgoing()?;
+        if let Some(endpoint) = self.session.take_redirect() {
+            self.host.peer_mut(self.peer).reset();
+            self.peer = self
+                .host
+                .connect(endpoint, 2, 0)
+                .map_err(|e| e.to_string())?
+                .id();
+            self.host.flush();
+            self.media_job = None;
+            self.media_config = self.media_template.clone();
+        }
+        Ok(())
+    }
+    fn flush_outgoing(&mut self) -> Result<(), String> {
+        while let Some(outgoing) = self.session.take_outgoing_packet() {
+            let packet = if outgoing.reliable {
+                Packet::reliable(outgoing.bytes)
+            } else {
+                Packet::unreliable(outgoing.bytes)
+            };
             self.host
                 .peer_mut(self.peer)
-                .send(0, &Packet::reliable(bytes))
+                .send(0, &packet)
                 .map_err(|e| e.to_string())?;
         }
         self.host.flush();
@@ -211,17 +250,9 @@ impl Connection {
             self.session.fail(error);
             return;
         }
-        while let Some(bytes) = self.session.take_outgoing() {
-            if let Err(error) = self
-                .host
-                .peer_mut(self.peer)
-                .send(0, &Packet::reliable(bytes))
-            {
-                self.session.fail(error.to_string());
-                break;
-            }
+        if let Err(error) = self.flush_outgoing() {
+            self.session.fail(error);
         }
-        self.host.flush();
     }
 }
 impl Drop for Connection {
@@ -242,10 +273,10 @@ pub fn read_items(path: &Path) -> Result<Vec<u8>, String> {
     }
     Ok(bytes)
 }
-pub fn check_items(path: &Path) -> Result<(), String> {
+pub fn check_items(path: &Path, profile: crate::protocol::ProtocolVersion) -> Result<(), String> {
     let bytes = read_items(path)?;
-    let database =
-        crate::items::ItemDatabase::parse_network(&bytes).map_err(|error| error.to_string())?;
+    let database = crate::items::ItemDatabase::parse_for_profile(&bytes, profile)
+        .map_err(|error| error.to_string())?;
     println!(
         "items: validated version={} count={} hash={}",
         database.version,
@@ -264,10 +295,12 @@ pub fn probe(
     interactions: bool,
     seeds: bool,
     hazards: bool,
+    options: ConnectionOptions,
 ) -> Result<(), String> {
     let world_goal = media_config.is_some();
     let render_config = media_config.clone();
-    let mut connection = Connection::connect(endpoint, "RewriteProbe", cache, media_config)?;
+    let mut connection =
+        Connection::connect_with_options(endpoint, "RewriteProbe", cache, media_config, options)?;
     let mut validation_sent = false;
     let mut validation_started = None;
     let mut previous = String::new();

@@ -1,0 +1,372 @@
+use super::*;
+
+fn modern() -> Session {
+    let (world, mut db, player) = crate::avatar::tests::scene();
+    let template = db.records[0].clone();
+    for id in db.records.len()..10000 {
+        let mut item = template.clone();
+        item.id = id as u32;
+        item.max_amount = 200;
+        item.action = 17;
+        db.records.push(item);
+    }
+    db.records[18].action = 0;
+    db.records[32].action = 0;
+    db.records[5].action = 19;
+    db.records[15].action = 19;
+    db.records[370].action = 20;
+    let mut s = Session::with_options(
+        "Probe",
+        None,
+        ConnectionOptions {
+            profile: ProtocolVersion::Modern559,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    s.state = State::WorldLoaded;
+    s.items = Some(Arc::new(db));
+    s.world = Some(world);
+    s.avatars.local_id = Some(1);
+    s.avatars.actors.insert(1, player);
+    s.inventory.ready = true;
+    s.inventory.capacity = 16;
+    s
+}
+fn slots(name: &str) -> [Option<Variant>; 7] {
+    let mut slots = std::array::from_fn(|_| None);
+    slots[0] = Some(Variant::String(name.as_bytes().to_vec()));
+    slots
+}
+fn update(subtype: u8, extension: &[u8]) -> Vec<u8> {
+    let mut b = crate::interaction::request(subtype, 0, [0., 0.], [0, 0]);
+    b.truncate(60);
+    b[16..20].copy_from_slice(&8u32.to_le_bytes());
+    b[56..60].copy_from_slice(&(extension.len() as u32).to_le_bytes());
+    b.extend(extension);
+    b.push(0);
+    b
+}
+#[test]
+fn modern_inventory_arrives_before_world_and_survives_world_selection() {
+    let mut s = modern();
+    s.world = None;
+    s.state = State::AwaitWorldSelect;
+    let extension = include_str!("../../test-fixtures/modern559/inventory.hex");
+    let bytes = hex(extension);
+    s.receive(&update(9, &bytes), Duration::ZERO).unwrap();
+    assert_eq!(s.inventory.quantity(2), 133);
+    assert_eq!(s.inventory.stacks.len(), 15);
+    let mut cb = slots("OnRequestWorldSelectMenu");
+    cb[1] = Some(Variant::String(b"add_filter|\n".to_vec()));
+    s.callback_for(-1, cb).unwrap();
+    assert_eq!(s.inventory.quantity(2), 133);
+    s.join_world("worldtesting123").unwrap();
+    assert_eq!(
+        s.take_outgoing().unwrap(),
+        wire::text_packet(
+            3,
+            "action|join_request\nname|worldtesting123\ninvitedWorld|0\n"
+        )
+    );
+    assert_eq!(s.inventory.quantity(2), 133);
+}
+fn hex(s: &str) -> Vec<u8> {
+    let s: String = s.chars().filter(|c| !c.is_whitespace()).collect();
+    (0..s.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
+        .collect()
+}
+#[test]
+fn modern_redirect_retains_sentinel_credentials_and_never_logs_them() {
+    let mut s = modern();
+    s.options.login = Some("protocol|227\ngame_version|5.59\nrequestedName|Probe\n".into());
+    let mut cb = slots("OnSendToServer");
+    cb[1] = Some(Variant::Int(17042));
+    cb[2] = Some(Variant::Int(123));
+    cb[3] = Some(Variant::Int(456));
+    cb[4] = Some(Variant::String(b"127.0.0.1|0|test-uuid".to_vec()));
+    cb[5] = Some(Variant::Int(1));
+    cb[6] = Some(Variant::String(b"Probe".to_vec()));
+    s.callback_for(-1, cb).unwrap();
+    assert_eq!(s.take_outgoing().unwrap()[4], 26);
+    assert_eq!(s.take_redirect().unwrap().port(), 17042);
+    s.connected(Duration::ZERO);
+    s.receive(&[1, 0, 0, 0, 0], Duration::ZERO).unwrap();
+    let login = s.take_outgoing().unwrap();
+    assert_eq!(wire::field(&login[4..], b"token"), Some(&b"123"[..]));
+    let mut cb = slots("OnSendToServer");
+    cb[1] = Some(Variant::Int(17043));
+    cb[2] = Some(Variant::Int(-1));
+    cb[3] = Some(Variant::Int(456));
+    cb[4] = Some(Variant::String(b"127.0.0.1||-1".to_vec()));
+    s.callback_for(-1, cb).unwrap();
+    s.take_outgoing();
+    s.take_redirect();
+    let text = s.login_text().unwrap();
+    assert!(text.contains("token|123\n"));
+    assert!(text.contains("UUIDToken|test-uuid\n"));
+    assert!(!text.contains("doorID|"));
+    assert!(s.console.is_empty());
+}
+#[test]
+fn modern_respawn_delays_position_and_teleport_sound_and_clears_freeze() {
+    let mut s = modern();
+    let old = s.avatars.local().unwrap().position;
+    let mut cb = slots("OnSetFreezeState");
+    cb[1] = Some(Variant::Int(2));
+    s.callback_for(1, cb).unwrap();
+    s.callback_for(1, slots("OnKilled")).unwrap();
+    let mut cb = slots("OnSetPos");
+    cb[1] = Some(Variant::Vec2([1440., 736.]));
+    s.pending.push((Duration::from_millis(2000), 1, cb));
+    let mut cb = slots("OnPlayPositioned");
+    cb[1] = Some(Variant::String(b"audio/teleport.wav".to_vec()));
+    s.pending.push((Duration::from_millis(2020), 1, cb));
+    s.tick(Duration::from_millis(1999)).unwrap();
+    assert_eq!(s.avatars.local().unwrap().position, old);
+    assert!(s.take_sound().is_none());
+    s.tick(Duration::from_millis(2000)).unwrap();
+    let p = s.avatars.local().unwrap();
+    assert_eq!(p.position, [1440., 736.]);
+    assert!(!p.dead && !p.frozen);
+    s.tick(Duration::from_millis(2019)).unwrap();
+    assert!(s.take_sound().is_none());
+    s.tick(Duration::from_millis(2020)).unwrap();
+    assert_eq!(s.take_sound().unwrap().file, "audio/teleport.wav");
+}
+#[test]
+fn modern_skin_balance_and_clothing_requests_are_authoritative() {
+    let mut s = modern();
+    let before = s.avatars.local().unwrap().skin;
+    s.set_skin(2864971775).unwrap();
+    assert_eq!(s.avatars.local().unwrap().skin, before);
+    assert_eq!(
+        s.take_outgoing().unwrap(),
+        wire::text_packet(2, "action|setSkin\ncolor|2864971775\n")
+    );
+    let mut cb = slots("OnChangeSkin");
+    cb[1] = Some(Variant::UInt(2864971775));
+    s.callback_for(1, cb).unwrap();
+    assert_eq!(s.avatars.local().unwrap().skin, 2864971775);
+    let mut cb = slots("OnSetBux");
+    cb[1] = Some(Variant::UInt64(25));
+    s.callback_for(-1, cb).unwrap();
+    assert_eq!(s.gems, 25);
+    s.inventory.add(370, 4, s.items.as_ref().unwrap()).unwrap();
+    let selected = s.inventory.selected;
+    s.select_item(370).unwrap();
+    let p = s.take_outgoing().unwrap();
+    assert_eq!(p[4], 10);
+    assert_eq!(u32::from_le_bytes(p[24..28].try_into().unwrap()), 370);
+    assert_eq!(s.inventory.selected, selected);
+}
+#[test]
+fn modern_gazette_dismissal_and_store_category_use_distinct_requests() {
+    let mut s = modern();
+    let mut cb = slots("OnDialogRequest");
+    cb[1] = Some(Variant::String(
+        include_bytes!("../dialog_fixtures/modern-96.txt").to_vec(),
+    ));
+    s.callback_for(-1, cb).unwrap();
+    assert_eq!(s.take_outgoing().unwrap()[4], 18);
+    s.close_dialog(false);
+    assert_eq!(s.take_outgoing().unwrap()[48], 0);
+    assert_eq!(
+        s.take_outgoing().unwrap(),
+        wire::text_packet(2, "action|dialog_return\ndialog_name|gazette\n")
+    );
+    s.browse_store("locks").unwrap();
+    assert_eq!(
+        s.take_outgoing().unwrap(),
+        wire::text_packet(2, "action|buy\nitem|locks\n")
+    );
+    let mut cb = slots("OnStoreRequest");
+    cb[1]=Some(Variant::String(b"set_description_text|Locks\nenable_tabs|1\nadd_tab_button|locks_menu|Locks|interface/large/btn_shop2.rttex||1|1|0|0||||-1|-1|||0|0|CustomParams:|\n".to_vec()));
+    s.callback_for(-1, cb).unwrap();
+    assert!(s.dialog.as_ref().unwrap().store);
+    s.take_outgoing();
+    s.close_dialog(false);
+    assert_eq!(
+        s.take_outgoing().unwrap(),
+        wire::text_packet(2, "action|killstore\nitem|\n")
+    );
+    assert_eq!(s.take_outgoing().unwrap()[48], 0);
+}
+#[test]
+fn modern_validation_discards_only_the_allocation_byte_and_sound_is_scheduled() {
+    let mut s = modern();
+    s.state = State::WorldSelectReady;
+    let mut b = wire::text_packet(3, "action|world_validated\navailable|0\nworld_name|P");
+    *b.last_mut().unwrap() = b'l';
+    s.receive(&b, Duration::ZERO).unwrap();
+    assert_eq!(s.validation, Some(("P".into(), 0)));
+    let b = wire::text_packet(3, "action|play_sfx\nfile|audio/success.wav\ndelayMS|200");
+    s.receive(&b, Duration::ZERO).unwrap();
+    assert!(s.take_sound().is_none());
+    s.tick(Duration::from_millis(200)).unwrap();
+    assert_eq!(s.take_sound().unwrap().file, "audio/success.wav");
+    assert!(
+        s.queue_sound(b"audio/../../private", Duration::ZERO)
+            .is_err()
+    );
+}
+
+#[test]
+fn modern_ping_uses_latest_actor_parameters_own_clock_and_open_dialog_state() {
+    let mut s = modern();
+    let mut parameters = crate::interaction::request(20, 0, [1200., 200.], [0, 0]);
+    parameters[8..12].copy_from_slice(&1i32.to_le_bytes());
+    parameters[20..24].copy_from_slice(&125f32.to_le_bytes());
+    parameters[36..40].copy_from_slice(&250f32.to_le_bytes());
+    parameters[40..44].copy_from_slice(&1000f32.to_le_bytes());
+    s.receive(&parameters, Duration::ZERO).unwrap();
+    let mut cb = slots("OnDialogRequest");
+    cb[1] = Some(Variant::String(b"end_dialog|popup||Continue|\n".to_vec()));
+    s.callback_for(-1, cb).unwrap();
+    s.take_outgoing();
+    let prompt = crate::interaction::request(22, 992, [0., 0.], [0, 0]);
+    s.receive(&prompt, Duration::from_millis(133995)).unwrap();
+    assert_eq!(
+        s.take_outgoing().unwrap(),
+        modern559_ping::reply(992, 133995, Some([1000., 250.]), true)
+    );
+    s.parameter_blocks.clear();
+    s.dialog = None;
+    s.receive(&prompt, Duration::from_millis(134000)).unwrap();
+    assert_eq!(
+        s.take_outgoing().unwrap(),
+        modern559_ping::reply(992, 134000, None, false)
+    );
+}
+
+#[test]
+fn modern_seed_splice_requests_occupied_tree_and_waits_for_two_authoritative_updates() {
+    let mut s = modern();
+    let tile = &mut s.world.as_mut().unwrap().tiles[3 * 8 + 2];
+    tile.foreground = 5;
+    tile.flags = 0x11;
+    tile.extra = Some(crate::world::TileExtra::Tree(
+        crate::world::TreeGrowth::new(0, 2, Duration::ZERO),
+    ));
+    s.inventory.add(15, 4, s.items.as_ref().unwrap()).unwrap();
+    s.inventory.select(15);
+    assert!(s.edit_tile([2, 3]).unwrap());
+    assert_eq!(
+        s.take_outgoing().unwrap(),
+        crate::interaction::request(3, 15, [32., 98.], [2, 3])
+    );
+    assert_eq!(s.inventory.quantity(15), 4);
+    assert_eq!(s.world.as_ref().unwrap().tiles[26].foreground, 5);
+    let mut delta = crate::interaction::request(13, 15, [0., 0.], [0, 0]);
+    delta[6] = 1;
+    s.receive(&delta, Duration::from_millis(150)).unwrap();
+    assert_eq!(s.inventory.quantity(15), 3);
+    assert_eq!(s.world.as_ref().unwrap().tiles[26].foreground, 5);
+    let bytes = hex(include_str!(
+        "../../test-fixtures/modern559/splice-tile.hex"
+    ));
+    let mut replacement = update(5, &bytes);
+    replacement[48..52].copy_from_slice(&2i32.to_le_bytes());
+    replacement[52..56].copy_from_slice(&3i32.to_le_bytes());
+    s.receive(&replacement, Duration::from_millis(150)).unwrap();
+    assert_eq!(s.world.as_ref().unwrap().tiles[26].foreground, 381);
+    assert_eq!(s.inventory.quantity(15), 3);
+}
+
+#[test]
+fn modern_gem_pickup_uses_uid_checksum_without_creating_an_inventory_stack() {
+    let mut s = modern();
+    s.gems = 24;
+    s.world
+        .as_mut()
+        .unwrap()
+        .objects
+        .push(crate::world::WorldObject {
+            item: 112,
+            x: 32.,
+            y: 105.,
+            amount: 1,
+            flags: 0,
+            uid: 4,
+            spawned_at: None,
+            picked_at: None,
+        });
+    assert!(s.collect_object(4).unwrap());
+    assert_eq!(
+        s.take_outgoing().unwrap(),
+        crate::interaction::request(11, 4, [32., 98.], [134, 0])
+    );
+    let mut removal = crate::interaction::request(14, 4, [0., 0.], [0, 0]);
+    removal[8..12].copy_from_slice(&1i32.to_le_bytes());
+    removal[12..16].copy_from_slice(&(-1i32).to_le_bytes());
+    s.receive(&removal, Duration::from_millis(150)).unwrap();
+    assert!(s.world.as_ref().unwrap().objects.is_empty());
+    assert_eq!(s.inventory.quantity(112), 0);
+    assert_eq!(s.gems, 24);
+    let mut cb = slots("OnSetBux");
+    cb[1] = Some(Variant::UInt64(25));
+    s.callback_for(-1, cb).unwrap();
+    assert_eq!(s.gems, 25);
+}
+
+#[test]
+fn modern_initial_and_transfer_logons_preserve_captured_validation_request_order() {
+    let mut s = modern();
+    s.modern_item_hash = 966734738;
+    s.redirect_count = 1;
+    s.state = State::CheckingMedia;
+    s.media_ready(Duration::ZERO).unwrap();
+    let hash = s.take_outgoing().unwrap();
+    assert_eq!(hash[4], 24);
+    assert_eq!(
+        u32::from_le_bytes(hash[24..28].try_into().unwrap()),
+        1125432991
+    );
+    assert_eq!(
+        s.take_outgoing().unwrap(),
+        wire::text_packet(2, "action|enter_game\n")
+    );
+    assert!(s.take_outgoing().is_none());
+    s.redirect_count = 2;
+    s.modern_validation_sent = false;
+    s.state = State::CheckingMedia;
+    s.media_ready(Duration::ZERO).unwrap();
+    assert_eq!(
+        s.take_outgoing().unwrap(),
+        wire::text_packet(2, "action|enter_game\ninvitedWorld|\ncrossplaySetting|0\n")
+    );
+    assert_eq!(s.take_outgoing().unwrap(), hash);
+    assert!(s.take_outgoing().is_none());
+}
+
+#[test]
+fn modern_transfer_reuses_only_completed_media_validation() {
+    let mut s = modern();
+    s.modern_item_hash = 966734738;
+    s.state = State::AwaitAcceptance;
+    let mut accepted = slots(std::str::from_utf8(ACCEPT).unwrap());
+    accepted[1] = Some(Variant::UInt(966734738));
+    s.callback_for(-1, accepted.clone()).unwrap();
+    // Items alone do not establish media readiness after an interrupted transfer.
+    assert!(matches!(s.state, State::AwaitItems { .. }));
+    s.state = State::CheckingMedia;
+    s.media_ready(Duration::ZERO).unwrap();
+    s.state = State::AwaitAcceptance;
+    s.callback_for(-1, accepted).unwrap();
+    assert_eq!(s.state, State::AwaitWorldSelect);
+}
+
+#[test]
+fn modern_departed_parameter_blocks_do_not_accumulate_across_worlds() {
+    let mut s = modern();
+    s.parameter_blocks.insert(1, [0.; 5]);
+    let mut remove = slots("OnRemove");
+    remove[1] = Some(Variant::String(b"netID|1".to_vec()));
+    s.callback_for(-1, remove).unwrap();
+    assert!(!s.parameter_blocks.contains_key(&1));
+    s.parameter_blocks.insert(2, [0.; 5]);
+    s.leave_world().unwrap();
+    assert!(s.parameter_blocks.is_empty());
+}

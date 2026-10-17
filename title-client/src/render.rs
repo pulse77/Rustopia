@@ -668,7 +668,7 @@ pub struct View<'a> {
     pub selected: bool,
     pub hover: Option<Action>,
     pub message: Option<&'a str>,
-    pub pending_link: Option<&'static str>,
+    pub pending_link: Option<&'a str>,
     pub toggles: [bool; 3],
     pub selector: &'a crate::world_view::Selector,
 }

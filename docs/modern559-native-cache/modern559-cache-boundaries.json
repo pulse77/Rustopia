@@ -5,8 +5,8 @@
   "count": 16434,
   "sha256": "eff775961cc8d62fd7e523990a0ecbc9421d34fda210c32bf954b2383e31d921",
   "native_hash": 966734738,
-  "captured_session_advertised_hash": 1125432991,
-  "same_as_advertised": false,
+  "captured_session_advertised_hash": 966734738,
+  "same_as_advertised": true,
   "baseline_decoder_sha256": "2d0952d7871ecd1ee27d029c0902a2fc3404a26fabe4ce1eacf05257b30c2592",
   "fixed_2byte_hypothesis": {
     "accepted": false,

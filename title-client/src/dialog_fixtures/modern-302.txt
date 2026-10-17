@@ -1,0 +1,6 @@
+set_default_color|`o
+add_label_with_icon|big|`wDrop Wooden Table Seed``|left|223|
+add_textbox|How many to drop?|left|
+add_text_input|count||1|5|
+embed_data|itemID|223
+end_dialog|drop_item|Cancel|OK|

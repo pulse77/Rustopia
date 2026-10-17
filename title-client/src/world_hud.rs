@@ -9,6 +9,7 @@ use std::collections::HashMap;
 
 #[derive(Clone)]
 pub struct Hud {
+    pub gems: u64,
     pub inventory_open: bool,
     pub console_open: bool,
     pub menu_open: bool,
@@ -58,6 +59,7 @@ pub struct PanelDrag {
 impl Default for Hud {
     fn default() -> Self {
         Self {
+            gems: 0,
             inventory_open: true,
             console_open: true,
             menu_open: false,
@@ -570,7 +572,15 @@ pub fn draw(
         image(c, res, name, rect(v, r));
         hit(c, rect(v, r), a);
     }
-    c.label(res, "0", 1430. * sx, 426. * sy, 56. * sy, WHITE, true);
+    c.label(
+        res,
+        &hud.gems.to_string(),
+        1430. * sx,
+        426. * sy,
+        56. * sy,
+        WHITE,
+        true,
+    );
     // Original red currency gem, inspected at atlas column24,row1 (item112's
     // database icon is the yellow variant and differs from this HUD icon).
     c.blit(

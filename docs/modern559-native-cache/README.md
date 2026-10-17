@@ -13,13 +13,13 @@ No catalog was replaced, rewritten, adapted, or published.
 |Bytes|5748732|
 |SHA-256|`eff775961cc8d62fd7e523990a0ecbc9421d34fda210c32bf954b2383e31d921`|
 |Native rotate/add hash|966734738|
-|Recorded session's advertised item hash|1125432991|
+|Recorded session's advertised item hash|966734738|
 
-The hash mismatch is material: this current cache cannot be identified as the
-exact catalog used by captured session `20261014T225447848Z-pid24316`. It must not
-be presented as resolving all captured metadata or as a substitute for the
-main modern metadata source. Main catalog version26,23617 records/hash3865452893
-is also distinct from both values above.
+The native cache matches the accepted item hash in all four captured acceptance
+callbacks. Subtype24 carries a separate constant1125432991; its native producer
+and purpose remain unverified. Hash equality is protocol compatibility evidence,
+not a cryptographic proof of identical historical bytes. The main offline catalog
+version26,23617 records/hash3865452893 remains the separate metadata authority.
 
 ## Record boundary evidence
 
@@ -42,8 +42,8 @@ It is retained as bytes,with no requirement that it be UTF-8 or an integer.
 The cache's ID9640 label is **My First World Lock**,agreeing with the captured
 native lock dialog. The separate main modern catalog labels the same ID
 Legendary Golden Gem Lock. This supports keeping native dialog names and the
-selected offline catalog labels distinct; the differing file hashes still
-prevent proving that this cache is the original session's exact metadata.
+selected offline catalog labels distinct. The matching accepted hash additionally
+supports using this cache for captured-session protocol replay.
 
 Exact selected record ranges,v27 extension offsets,the failed candidate and
 source hashes are in [modern559-cache-boundaries.json](modern559-cache-boundaries.json).

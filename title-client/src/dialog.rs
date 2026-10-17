@@ -1,5 +1,6 @@
-//! Verified subset of Windows 2.994's GenericDialog records and return format.
-//! Provenance: docs/dialog-research/static-records.md. Limits are rewrite policy.
+//! Windows 2.994 GenericDialog records and opt-in captured modern 5.59 forms.
+//! Provenance: docs/dialog-research/static-records.md and docs/5.59-packets/
+//! 20261014T225447848Z-pid24316/dialogs-and-locks.md. Limits are rewrite policy.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Record {
     Label {
@@ -21,6 +22,75 @@ pub enum Record {
         name: String,
         text: String,
     },
+    /// Explicitly dispatched by the caller; parsing/rendering never opens a URL.
+    Link {
+        name: String,
+        text: String,
+        action: LinkTarget,
+        image: Option<String>,
+    },
+    Image {
+        path: String,
+        caption: String,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct LinkTarget {
+    pub command: String,
+    pub target: String,
+    pub confirmation: String,
+}
+
+// Captured image-only controls carry identifiers rather than text. Use readable
+// fallback captions without exposing protocol route strings as UI labels.
+fn modern_caption(value: &str) -> String {
+    let known = match value {
+        "open_personlize_profile" => Some("Personalize Profile"),
+        "set_online_status" => Some("Online Status"),
+        "wardrobe_customization" => Some("Wardrobe"),
+        "seed_diary_customization" => Some("Seed Diary"),
+        "notebook_edit" => Some("Notebook"),
+        "goals" => Some("Goals and Quests"),
+        "bonus" => Some("Daily Bonus"),
+        "my_worlds" => Some("My Worlds"),
+        "alist" => Some("Achievements"),
+        "emojis" => Some("Growmojis"),
+        "title_edit" => Some("Title"),
+        "trade_scan" => Some("Trades"),
+        "pets" => Some("Battle Pets"),
+        "wrench_customization" => Some("Wrench Customization"),
+        "open_worldlock_storage" => Some("World Lock Storage"),
+        "banner" => Some("News"),
+        _ => None,
+    };
+    if let Some(label) = known {
+        return label.into();
+    }
+    let value = value.strip_prefix("gazette_").unwrap_or(value);
+    let value = value.rsplit('/').next().unwrap_or(value);
+    let mut label = String::new();
+    let mut uppercase = true;
+    let mut previous_lowercase = false;
+    for ch in value.chars() {
+        if matches!(ch, '_' | '-') {
+            label.push(' ');
+            uppercase = true;
+            previous_lowercase = false;
+            continue;
+        }
+        if ch.is_uppercase() && previous_lowercase {
+            label.push(' ');
+        }
+        if uppercase {
+            label.extend(ch.to_uppercase());
+        } else {
+            label.push(ch);
+        }
+        uppercase = false;
+        previous_lowercase = ch.is_lowercase();
+    }
+    label
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -57,16 +127,34 @@ pub struct Dialog {
     pub cancel: String,
     pub ok: String,
     pub quick_exit: bool,
+    pub store: bool,
+    pub popup_name: Option<String>,
+    /// Retained modern layout hints; currently presented as a scrollable list.
+    pub presentation: Vec<String>,
     embedded: String,
+    optional_inputs: Vec<usize>,
+    modern: bool,
 }
 impl Dialog {
     pub fn parse(bytes: &[u8]) -> Result<Self, String> {
+        Self::parse_for_profile(bytes, crate::protocol::ProtocolVersion::Legacy2994)
+    }
+    pub fn parse_for_profile(
+        bytes: &[u8],
+        profile: crate::protocol::ProtocolVersion,
+    ) -> Result<Self, String> {
+        let modern = profile == crate::protocol::ProtocolVersion::Modern559;
         if bytes.len() > 65536 {
             return Err("dialog exceeds reconstruction size limit".into());
         }
         let text = std::str::from_utf8(bytes)
             .map_err(|_| "dialog text is not UTF-8")?
             .replace('\r', "");
+        let text = if modern {
+            text.trim_start_matches('\u{feff}')
+        } else {
+            &text
+        };
         let mut dialog = Self {
             name: String::new(),
             records: Vec::new(),
@@ -75,7 +163,12 @@ impl Dialog {
             cancel: String::new(),
             ok: String::new(),
             quick_exit: false,
+            store: false,
+            popup_name: None,
+            presentation: Vec::new(),
             embedded: String::new(),
+            optional_inputs: Vec::new(),
+            modern,
         };
         let mut color = "`$";
         let mut ended = false;
@@ -156,6 +249,112 @@ impl Dialog {
                     });
                 }
                 "add_quick_exit" => dialog.quick_exit = true,
+                "add_popup_name" if modern && fields.len() >= 2 => {
+                    dialog.popup_name = Some(fields[1].into());
+                }
+                "set_custom_spacing" | "add_custom_break" | "set_survey_enabled" if modern => {
+                    dialog.presentation.push(line.into());
+                }
+                "add_smalltext" if modern && fields.len() >= 2 => {
+                    dialog.records.push(Record::Textbox {
+                        text: colored(fields[1]),
+                        center: false,
+                    });
+                }
+                "add_player_info" if modern && fields.len() >= 5 => {
+                    dialog.records.push(Record::Label {
+                        big: true,
+                        text: colored(fields[1]),
+                        center: false,
+                        icon: None,
+                    });
+                    dialog.records.push(Record::Textbox {
+                        text: format!("Level {}", fields[2]),
+                        center: false,
+                    });
+                    dialog.presentation.push(line.into());
+                }
+                "add_player_picker" if modern && fields.len() >= 3 => {
+                    if dialog.inputs.len() >= 32 {
+                        return Err("dialog input exceeds reconstruction limit".into());
+                    }
+                    let index = dialog.inputs.len();
+                    dialog.optional_inputs.push(index);
+                    dialog.inputs.push(Input {
+                        name: fields[1].into(),
+                        label: format!("{} (player net ID)", colored(fields[2])),
+                        value: String::new(),
+                        max_length: 10,
+                    });
+                    dialog.records.push(Record::Input(index));
+                }
+                "add_custom_label" if modern && fields.len() >= 3 => {
+                    dialog.records.push(Record::Textbox {
+                        text: colored(fields[1]),
+                        center: false,
+                    });
+                    dialog.presentation.push(line.into());
+                }
+                "add_custom_button" if modern && fields.len() >= 3 => {
+                    let label = modern_caption(fields[1]);
+                    dialog.records.push(Record::Button {
+                        name: fields[1].into(),
+                        text: colored(&label),
+                    });
+                    dialog.presentation.push(line.into());
+                }
+                "add_image_button" if modern && fields.len() >= 5 => {
+                    let command = fields[4];
+                    let target = fields.get(5).copied().unwrap_or("");
+                    if command.is_empty() {
+                        dialog.records.push(Record::Image {
+                            path: fields[2].into(),
+                            caption: modern_caption(fields[1]),
+                        });
+                    } else {
+                        let (command, target, confirmation) =
+                            if command.starts_with("https://") || command.starts_with("http://") {
+                                ("URL", command, target)
+                            } else {
+                                (command, target, "")
+                            };
+                        let label = modern_caption(if command == "URL" || target.is_empty() {
+                            fields[1]
+                        } else {
+                            target
+                        });
+                        dialog.records.push(Record::Link {
+                            name: fields[1].into(),
+                            text: colored(&label),
+                            action: LinkTarget {
+                                command: command.into(),
+                                target: target.into(),
+                                confirmation: confirmation.into(),
+                            },
+                            image: Some(fields[2].into()),
+                        });
+                    }
+                }
+                "add_url_button" if modern && fields.len() >= 6 => {
+                    let command = fields[4];
+                    let target = fields[5];
+                    let (command, target, confirmation) =
+                        if command.starts_with("https://") || command.starts_with("http://") {
+                            ("URL", command, target)
+                        } else {
+                            (command, target, "")
+                        };
+                    dialog.records.push(Record::Link {
+                        name: fields[1].into(),
+                        text: colored(fields[2]),
+                        action: LinkTarget {
+                            command: command.into(),
+                            target: target.into(),
+                            confirmation: confirmation.into(),
+                        },
+                        image: None,
+                    });
+                }
                 "add_spacer" if fields.len() >= 2 => {
                     dialog.records.push(Record::Spacer {
                         big: fields[1] == "big",
@@ -197,6 +396,110 @@ impl Dialog {
         }
         Ok(dialog)
     }
+    pub fn link_target(&self, record: usize) -> Option<&LinkTarget> {
+        match self.records.get(record)? {
+            Record::Link { action, .. } => Some(action),
+            _ => None,
+        }
+    }
+    pub fn is_player_picker(&self, input: usize) -> bool {
+        self.optional_inputs.contains(&input)
+    }
+    /// Only these modern dismissal returns are observed in the retained capture.
+    pub fn cancel_response(&self) -> Option<String> {
+        (self.modern && matches!(self.name.as_str(), "gazette" | "popup")).then(|| self.response())
+    }
+    /// OnStoreRequest has its own grammar and no end_dialog. This adapter exposes
+    /// explicit store routes; it must never submit a generic dialog_return.
+    pub fn parse_store_for_profile(
+        bytes: &[u8],
+        profile: crate::protocol::ProtocolVersion,
+    ) -> Result<Self, String> {
+        if profile != crate::protocol::ProtocolVersion::Modern559 {
+            return Err("store records require the modern protocol profile".into());
+        }
+        if bytes.len() > 65536 {
+            return Err("store exceeds reconstruction size limit".into());
+        }
+        let text = std::str::from_utf8(bytes).map_err(|_| "store text is not UTF-8")?;
+        let mut dialog = Self::parse_for_profile(b"end_dialog|modern_store|Close|", profile)?;
+        dialog.store = true;
+        for (index, line) in text
+            .trim_start_matches('\u{feff}')
+            .lines()
+            .filter(|line| !line.is_empty())
+            .enumerate()
+        {
+            if index >= 256 {
+                return Err("store exceeds reconstruction record limit".into());
+            }
+            let fields: Vec<_> = line.trim_end_matches('\r').split('|').collect();
+            match fields[0] {
+                "set_description_text" if fields.len() >= 2 => {
+                    dialog.records.push(Record::Textbox {
+                        text: fields[1].replace("<CR>", "\n"),
+                        center: false,
+                    })
+                }
+                "enable_tabs" if fields.len() >= 2 => {}
+                "add_banner" if fields.len() >= 2 => dialog.records.push(Record::Image {
+                    path: fields[1].into(),
+                    caption: "Store".into(),
+                }),
+                "add_image_button" if fields.len() >= 5 => {
+                    let image = Self::parse_for_profile(
+                        format!("{line}\nend_dialog|store_image||").as_bytes(),
+                        profile,
+                    )?;
+                    dialog.records.extend(image.records);
+                }
+                "add_tab_button" if fields.len() >= 4 => dialog.records.push(Record::Link {
+                    name: fields[1].into(),
+                    text: fields[2].into(),
+                    image: Some(fields[3].into()),
+                    action: LinkTarget {
+                        command: "STORE_TAB".into(),
+                        target: fields[1].into(),
+                        confirmation: String::new(),
+                    },
+                }),
+                "add_button" if fields.len() >= 8 => {
+                    let is_url =
+                        fields[4].starts_with("https://") || fields[4].starts_with("http://");
+                    let price = fields[7]
+                        .parse::<u64>()
+                        .map_err(|_| "invalid store price")?;
+                    let mut label = fields[2].to_owned();
+                    if !is_url && price > 0 {
+                        label.push_str(&format!(" ({price} Gems)"));
+                    }
+                    dialog.records.push(Record::Link {
+                        name: fields[1].into(),
+                        text: label,
+                        image: Some(fields[3].into()),
+                        action: LinkTarget {
+                            command: if is_url { "URL" } else { "STORE_ITEM" }.into(),
+                            target: if is_url { fields[4] } else { fields[1] }.into(),
+                            confirmation: if is_url {
+                                "Open the store purchase page?".into()
+                            } else {
+                                fields[4].replace("<CR>", "\n")
+                            },
+                        },
+                    });
+                    if !is_url && !fields[4].is_empty() {
+                        dialog.records.push(Record::Textbox {
+                            text: fields[4].replace("<CR>", "\n"),
+                            center: false,
+                        });
+                    }
+                }
+                command => return Err(format!("unsupported or malformed store record: {command}")),
+            }
+            dialog.presentation.push(line.into());
+        }
+        Ok(dialog)
+    }
     pub fn response(&self) -> String {
         self.response_with_button(None)
     }
@@ -223,6 +526,9 @@ impl Dialog {
             match record {
                 Record::Input(index) => {
                     let input = &self.inputs[*index];
+                    if self.optional_inputs.contains(index) && input.value.is_empty() {
+                        continue;
+                    }
                     text.push_str(&input.name);
                     text.push('|');
                     text.push_str(&input.value.replace('|', "["));
@@ -241,6 +547,10 @@ impl Dialog {
         text
     }
 }
+
+#[cfg(test)]
+#[path = "dialog_modern_tests.rs"]
+mod modern_tests;
 
 #[cfg(test)]
 mod tests {

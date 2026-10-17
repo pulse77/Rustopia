@@ -1,0 +1,6 @@
+set_default_color|`o
+add_label_with_icon|big|`4Trash`` `wEarth Essence``|left|5028|
+add_textbox|How many to `4destroy``? (you have 1)|left|
+add_text_input|count||0|5|
+embed_data|itemID|5028
+end_dialog|trash_item|Cancel|OK|

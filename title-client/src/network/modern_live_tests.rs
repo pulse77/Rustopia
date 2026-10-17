@@ -1,0 +1,254 @@
+//! Synthetic loopback integration. Media is explicitly outside this headless test;
+//! production Connection retains its full validation gate. Start the copied fixture
+//! with scripts/modern559-run-fixture.ps1 before explicitly running this ignored test.
+use super::*;
+use crate::network::Connection;
+use std::time::Instant;
+
+fn wait(c: &mut Connection, label: &str, predicate: impl Fn(&Session) -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(8);
+    loop {
+        c.poll();
+        assert!(
+            !matches!(c.session.state, State::Failed(_) | State::Disconnected),
+            "{label}: {:?}",
+            c.session.state
+        );
+        if predicate(&c.session) {
+            return;
+        }
+        assert!(Instant::now() < deadline, "timed out: {label}");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+fn move_to(c: &mut Connection, position: [f32; 2]) {
+    let id = c.session.avatars.local_id.unwrap();
+    c.session
+        .avatars
+        .actors
+        .get_mut(&id)
+        .unwrap()
+        .correct_for_profile(position, ProtocolVersion::Modern559)
+        .unwrap();
+    c.move_players(crate::avatar::Input::default(), 0.);
+    std::thread::sleep(Duration::from_millis(220));
+    c.poll();
+}
+fn edit(c: &mut Connection, tile: [i32; 2]) {
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while !c.session.edit_tile(tile).unwrap() {
+        assert!(Instant::now() < deadline, "edit cooldown did not finish");
+        c.poll();
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+fn dialog(c: &mut Connection, name: &str) {
+    wait(c, name, |s| {
+        s.dialog.as_ref().is_some_and(|d| d.name == name)
+    });
+}
+
+#[test]
+#[ignore = "requires isolated synthetic modern559 listener on127.0.0.1:17236; never target a shared server"]
+fn modern559_live_private_fixture_gameplay() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap();
+    let items = root.join("GrowtopiaServer/GrowtopiaGame/items.dat");
+    let mut c = Connection::connect_with_options(
+        "127.0.0.1:17236".parse().unwrap(),
+        "ModernProbe",
+        Some(&items),
+        None,
+        ConnectionOptions {
+            profile: ProtocolVersion::Modern559,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    wait(&mut c, "cached item gate", |s| {
+        matches!(s.state, State::ItemsValidated { .. })
+    });
+    // Explicit protocol-only test substitution: no claim of complete modern assets.
+    let now = c.start.elapsed();
+    c.session.begin_media(now).unwrap();
+    c.session.media_ready(now).unwrap();
+    wait(&mut c, "selector", |s| s.state == State::WorldSelectReady);
+    c.session.validate_world("TEST").unwrap();
+    wait(&mut c, "validation", |s| s.validation.is_some());
+    c.session.join_world("TEST").unwrap();
+    wait(&mut c, "map inventory spawn", |s| {
+        s.state == State::WorldLoaded && s.inventory.ready && s.avatars.local().is_some()
+    });
+    assert_eq!(c.session.world.as_ref().unwrap().version, 27);
+    assert_eq!(c.session.world.as_ref().unwrap().tiles.len(), 6000);
+    assert_eq!(c.session.world.as_ref().unwrap().world_lock, Some(2449));
+
+    c.session.inventory.select(32);
+    c.session.wrench_self().unwrap();
+    dialog(&mut c, "popup");
+    c.session.close_dialog(false);
+    c.poll();
+    move_to(&mut c, [1644., 738.]);
+    c.session.inventory.select(32);
+    edit(&mut c, [52, 24]);
+    dialog(&mut c, "sign_edit");
+    c.session
+        .dialog
+        .as_mut()
+        .unwrap()
+        .inputs
+        .iter_mut()
+        .find(|i| i.name == "sign_text")
+        .unwrap()
+        .value = "hello world this is a sign!!!".into();
+    c.session.close_dialog(true);
+    wait(
+        &mut c,
+        "sign saved",
+        |s| matches!(&s.world.as_ref().unwrap().tiles[2452].extra,Some(crate::world::TileExtra::Sign{label,..}) if label==b"hello world this is a sign!!!"),
+    );
+
+    move_to(&mut c, [1548., 738.]);
+    for public in [true, false] {
+        c.session.inventory.select(32);
+        edit(&mut c, [49, 24]);
+        dialog(&mut c, "lock_edit");
+        c.session
+            .dialog
+            .as_mut()
+            .unwrap()
+            .checkboxes
+            .iter_mut()
+            .find(|b| b.name == "checkbox_public")
+            .unwrap()
+            .checked = public;
+        c.session.close_dialog(true);
+        wait(&mut c, "lock flags", |s| {
+            (s.world.as_ref().unwrap().tiles[2449].flags & 0x80 != 0) == public
+        });
+    }
+
+    move_to(&mut c, [1610., 738.]);
+    c.session.inventory.select(2);
+    edit(&mut c, [51, 23]);
+    wait(&mut c, "place", |s| {
+        s.world.as_ref().unwrap().tiles[2351].foreground == 2
+    });
+    c.session.inventory.select(18);
+    for _ in 0..12 {
+        edit(&mut c, [51, 23]);
+        c.poll();
+        std::thread::sleep(Duration::from_millis(220));
+        c.poll();
+        if c.session.world.as_ref().unwrap().tiles[2351].foreground == 0 {
+            break;
+        }
+    }
+    assert_eq!(c.session.world.as_ref().unwrap().tiles[2351].foreground, 0);
+
+    // Authoritative drop transaction guarantees a pickup object independently of RNG.
+    c.session.inventory.select(2);
+    let before = c.session.inventory.quantity(2);
+    c.session.hud_request("drop").unwrap();
+    dialog(&mut c, "drop_item");
+    c.session.dialog.as_mut().unwrap().inputs[0].value = "1".into();
+    c.session.close_dialog(true);
+    wait(&mut c, "dropped inventory", |s| {
+        s.inventory.quantity(2) == before - 1
+    });
+    wait(&mut c, "drop object", |s| {
+        s.world
+            .as_ref()
+            .unwrap()
+            .objects
+            .iter()
+            .any(|o| o.item == 2)
+    });
+    let object = c
+        .session
+        .world
+        .as_ref()
+        .unwrap()
+        .objects
+        .iter()
+        .find(|o| o.item == 2)
+        .unwrap()
+        .clone();
+    wait(&mut c, "drop animation maturity", |s| {
+        s.world
+            .as_ref()
+            .unwrap()
+            .objects
+            .iter()
+            .find(|o| o.uid == object.uid)
+            .is_some_and(|o| crate::dropped_items::scale(o, s.clock) == 1.)
+    });
+    move_to(&mut c, [object.x, object.y - 8.]);
+    if c.session
+        .world
+        .as_ref()
+        .unwrap()
+        .objects
+        .iter()
+        .any(|o| o.uid == object.uid)
+        && !c.session.pickup_pending.contains_key(&object.uid)
+    {
+        assert!(c.session.collect_object(object.uid).unwrap());
+    }
+    wait(&mut c, "pickup removed", |s| {
+        !s.world
+            .as_ref()
+            .unwrap()
+            .objects
+            .iter()
+            .any(|o| o.uid == object.uid)
+    });
+
+    c.session.inventory.select(2);
+    let before = c.session.inventory.quantity(2);
+    c.session.hud_request("trash").unwrap();
+    dialog(&mut c, "trash_item");
+    c.session.dialog.as_mut().unwrap().inputs[0].value = "01".into();
+    c.session.close_dialog(true);
+    wait(&mut c, "trash authoritative", |s| {
+        s.inventory.quantity(2) == before - 1
+    });
+
+    let id = c.session.avatars.local_id.unwrap();
+    c.session.avatars.actors.get_mut(&id).unwrap().clothing[2] = 370;
+    c.session.select_item(370).unwrap();
+    wait(&mut c, "clothing", |s| {
+        s.avatars.local().unwrap().clothing == [0; 9]
+    });
+    c.session.hud_request("store").unwrap();
+    wait(&mut c, "store", |s| {
+        s.dialog.as_ref().is_some_and(|d| d.store)
+    });
+    c.session.browse_store("locks").unwrap();
+    c.poll();
+    std::thread::sleep(Duration::from_millis(150));
+    c.poll();
+    assert!(c.session.dialog.as_ref().is_some_and(|d| d.store));
+    c.session.close_dialog(false);
+    c.poll();
+
+    c.session.hud_request("respawn").unwrap();
+    wait(&mut c, "killed", |s| s.avatars.local().unwrap().dead);
+    wait(&mut c, "respawn", |s| {
+        s.avatars.local().is_some_and(|p| !p.dead && !p.frozen)
+    });
+    c.session.leave_world().unwrap();
+    wait(&mut c, "return selector", |s| {
+        s.state == State::WorldSelectReady
+    });
+    c.session.join_world("TEST").unwrap();
+    wait(&mut c, "rejoin", |s| {
+        s.state == State::WorldLoaded && s.avatars.local().is_some()
+    });
+    c.session.quit();
+    c.poll();
+    println!(
+        "modern559 loopback PASS: login/cache, validation, map/inventory/spawn, self/sign/lock, place/break, drop/pickup/trash, clothing/store, respawn, leave/rejoin; explicit headless media substitution; synthetic server, no native parity claim"
+    );
+}

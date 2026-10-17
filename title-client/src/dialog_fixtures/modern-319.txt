@@ -1,0 +1,8 @@
+set_default_color|`o
+add_popup_name|SignEdit|
+add_label_with_icon|big|`wEdit Sign``|left|20|
+add_textbox|What would you like to write on this sign?``|left|
+add_text_input|sign_text||w|128|
+embed_data|tilex|58
+embed_data|tiley|22
+end_dialog|sign_edit|Cancel|OK|

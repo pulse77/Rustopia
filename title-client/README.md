@@ -4,6 +4,14 @@ A standalone Windows client reconstruction with title menus, private-server worl
 window, input, rendering and audio, and reads the original RTTEX, RTFONT and
 VariantDB save formats directly. It never launches or calls Growtopia.exe.
 
+The optional `--protocol 5.59` profile implements the recorded modern interaction
+paths while preserving the default2.994 mode. See
+[5.59 implementation and verification](../docs/modern559-implementation.md) for
+the exact supported flows, private fixture/replay commands and remaining gaps.
+This is captured protocol support, not complete modern-client parity. Production
+asset validation remains enabled; the supplied modern catalog references assets
+that are not all present locally.
+
 The supplied game directory remains separate. No original assets, executable,
 items database or saves are included in this source project.
 

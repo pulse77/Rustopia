@@ -21,6 +21,7 @@ use std::path::PathBuf;
 
 struct Options {
     server: Option<std::net::SocketAddr>,
+    connection_options: crate::network::ConnectionOptions,
     network_probe: bool,
     world_select_probe: bool,
     world_load_probe: Option<String>,
@@ -128,6 +129,7 @@ impl Options {
         let mut smoke = false;
         let mut write_save = None;
         let mut server = None;
+        let mut connection_options = crate::network::ConnectionOptions::default();
         let mut network_probe = false;
         let mut world_select_probe = false;
         let mut world_load_probe = None;
@@ -163,6 +165,31 @@ impl Options {
                         .map_err(|_| "invalid benchmark sample count")?;
                     if !(10..=10000).contains(&benchmark_samples) {
                         return Err("benchmark samples must be between 10 and 10000".into());
+                    }
+                }
+                "--protocol" => {
+                    connection_options.profile = args
+                        .next()
+                        .ok_or("--protocol needs 2.994 or 5.59")?
+                        .parse()?;
+                }
+                "--skin-color" => {
+                    connection_options.skin_color = Some(
+                        args.next()
+                            .ok_or("--skin-color needs a u32 color")?
+                            .parse()
+                            .map_err(|_| "invalid --skin-color u32")?,
+                    );
+                }
+                "--login-file" | "--transfer-login-file" => {
+                    let path = args.next().ok_or("login option needs a path")?;
+                    let text = std::fs::read_to_string(path)
+                        .map_err(|_| "unable to read login template")?
+                        .replace("\r\n", "\n");
+                    if arg == "--login-file" {
+                        connection_options.login = Some(text);
+                    } else {
+                        connection_options.transfer_login = Some(text);
                     }
                 }
                 "--server" => {
@@ -314,7 +341,7 @@ impl Options {
                         "  --world-select-probe  Headless login/items/media/enter_game/world-select response\n  --media-cache DIR     Download overlay (default LocalAppData/GrowtopiaRewrite/media)"
                     );
                     println!(
-                        "  --server IP:PORT  Explicit private ENet endpoint (guest login only)\n  --network-probe   Headless guest login and item validation; requires --server\n  --items FILE      Read-only modern catalog or matching wire cache\n  --check-items FILE Validate an item database (versions 1..26) offline and exit"
+                        "  --server IP:PORT  Explicit ENet endpoint\n  --protocol VERSION  2.994 (default) or 5.59\n  --login-file FILE  Fresh initial modern login fields (never logged)\n  --transfer-login-file FILE  Full login template after token-only authentication\n  --skin-color U32  Send modern skin selection once after spawn\n  --network-probe   Headless guest login and item validation; requires --server\n  --items FILE      Read-only modern catalog or matching wire cache\n  --check-items FILE Validate items offline (1..26; modern profile also 27)"
                     );
                     println!(
                         "Growtopia 2.994 title menus (standalone Rust/Bevy)\n  --assets DIR       Original game asset directory\n  --save FILE        Save to read (default LocalAppData/Growtopia/save.dat)\n  --size WIDTHxHEIGHT\n  --screen title|online|options|about\n  --no-audio\n  --capture FILE.png Render a deterministic menu frame and exit\n  --time SECONDS     Capture animation time (default 3)\n  --smoke-test       Exercise Bevy rendering and menu flow, then exit\n  --write-save FILE  Save local edits to a NEW file on exit\nThe supplied save is read-only; the output save must not exist."
@@ -377,8 +404,10 @@ impl Options {
                 root.display()
             ));
         }
+        connection_options.validate()?;
         Ok(Self {
             server,
+            connection_options,
             network_probe,
             world_select_probe,
             world_load_probe,
@@ -423,6 +452,7 @@ fn find_assets() -> Option<PathBuf> {
 #[derive(Resource)]
 struct Client {
     endpoint: Option<std::net::SocketAddr>,
+    connection_options: crate::network::ConnectionOptions,
     connection: Option<crate::network::Connection>,
     selector: crate::world_view::Selector,
     world_renderer: crate::world_view::WorldRenderer,
@@ -448,7 +478,7 @@ struct Client {
     selected: bool,
     hover: Option<Action>,
     message: Option<String>,
-    pending_link: Option<&'static str>,
+    pending_link: Option<String>,
     dragging: Option<Action>,
     toggles: [bool; 3],
     start: f32,
@@ -474,7 +504,7 @@ impl Client {
             selected: self.selected,
             hover: self.hover,
             message: self.message.as_deref(),
-            pending_link: self.pending_link,
+            pending_link: self.pending_link.as_deref(),
             toggles: self.toggles,
             selector: &self.selector,
         }
@@ -517,7 +547,46 @@ impl Client {
             }
             Action::DialogButton(index) => {
                 if let Some(connection) = &mut self.connection {
-                    connection.session.click_dialog_button(index);
+                    let link = connection
+                        .session
+                        .dialog
+                        .as_ref()
+                        .and_then(|d| d.link_target(index))
+                        .cloned();
+                    if let Some(link) = link {
+                        match link.command.as_str() {
+                            "STORE_TAB" if link.target == "locks_menu" => {
+                                if let Err(error) = connection.session.browse_store("locks") {
+                                    self.message = Some(error);
+                                }
+                            }
+                            "URL"
+                                if link.target.starts_with("https://")
+                                    || link.target.starts_with("http://") =>
+                            {
+                                if !link.target.chars().any(char::is_control) {
+                                    self.message = Some(format!(
+                                        "{}\n\n{}",
+                                        if link.confirmation.is_empty() {
+                                            "Open this website?"
+                                        } else {
+                                            &link.confirmation
+                                        },
+                                        link.target
+                                    ));
+                                    self.pending_link = Some(link.target);
+                                }
+                            }
+                            _ => {
+                                self.message = Some(
+                                    "This store or community action has not been recovered yet."
+                                        .into(),
+                                )
+                            }
+                        }
+                    } else {
+                        connection.session.click_dialog_button(index);
+                    }
                 }
                 self.dialog_view.focus = None;
                 self.dialog_view.selected = false;
@@ -564,7 +633,7 @@ impl Client {
             }
             Action::SelectItem(id) => {
                 if let Some(connection) = &mut self.connection {
-                    if connection.session.inventory.select(id) {
+                    if connection.session.select_item(id).unwrap_or(false) {
                         if let Some((anchor, quick)) = self.hud.selection_source.take() {
                             if !(quick && matches!(id, 18 | 32)) {
                                 if let Some(item) = connection
@@ -648,7 +717,13 @@ impl Client {
                     }
                 }
             }
-            Action::Quit => return true,
+            Action::Quit => {
+                if let Some(connection) = &mut self.connection {
+                    connection.session.quit();
+                    connection.poll();
+                }
+                return true;
+            }
             Action::Page(Page::Title) if self.world_options => {
                 self.world_options = false;
                 self.page = Page::World;
@@ -673,14 +748,15 @@ impl Client {
                         .connection
                         .as_ref()
                         .map(|connection| connection.status());
-                } else if self.settings.use_grow_id {
+                } else if self.settings.use_grow_id && !self.connection_options.profile.modern() {
                     self.message = Some("The private-server milestone supports guest login. Disable GrowID to connect.".into());
                 } else if let Some(endpoint) = self.endpoint {
-                    match crate::network::Connection::connect(
+                    match crate::network::Connection::connect_with_options(
                         endpoint,
                         &self.settings.name,
                         self.items_path.as_deref(),
                         Some(self.media_config.clone()),
+                        self.connection_options.clone(),
                     ) {
                         Ok(connection) => {
                             self.world_renderer = crate::world_view::WorldRenderer::default();
@@ -709,10 +785,10 @@ impl Client {
                 }
             }
             Action::CloseMessage
-                if self
-                    .connection
-                    .as_ref()
-                    .is_some_and(|c| c.session.state == crate::network::State::WorldLoaded) =>
+                if self.connection.as_ref().is_some_and(|c| {
+                    c.session.state == crate::network::State::WorldLoaded
+                        || c.session.dialog.is_some()
+                }) =>
             {
                 self.message = None;
                 self.pending_link = None;
@@ -770,14 +846,14 @@ impl Client {
                 }
             }
             Action::Link(url) => {
-                self.pending_link = Some(url);
+                self.pending_link = Some(url.into());
                 self.message = Some(format!(
                     "Launch your browser to open this website?\n\n{url}"
                 ))
             }
             Action::LaunchLink => {
                 if let Some(url) = self.pending_link.take() {
-                    self.message = launch_link(url).err();
+                    self.message = launch_link(&url).err();
                 }
             }
         }
@@ -857,7 +933,7 @@ pub fn run() -> Result<(), String> {
         );
     }
     if let Some(path) = &opts.check_items {
-        return crate::network::check_items(path);
+        return crate::network::check_items(path, opts.connection_options.profile);
     }
     if opts.network_probe {
         if opts.door_probe {
@@ -920,6 +996,7 @@ pub fn run() -> Result<(), String> {
             opts.interaction_probe,
             opts.seed_probe,
             opts.hazard_probe,
+            opts.connection_options.clone(),
         );
     }
     let resources = Resources::load(&opts.root)?;
@@ -940,6 +1017,7 @@ pub fn run() -> Result<(), String> {
     let fullscreen = settings.fullscreen;
     let client = Client {
         endpoint: opts.server,
+        connection_options: opts.connection_options.clone(),
         connection: None,
         selector: crate::world_view::Selector::default(),
         world_renderer: crate::world_view::WorldRenderer::default(),
@@ -1213,6 +1291,21 @@ fn move_players(
     window: Single<&Window, With<PrimaryWindow>>,
     mut client: ResMut<Client>,
 ) {
+    let no_audio = client.no_audio;
+    let sfx_volume = client.settings.sfx_volume;
+    if let Some(connection) = &mut client.connection {
+        while let Some(sound) = connection.session.take_sound() {
+            if !no_audio {
+                commands.spawn((
+                    AudioPlayer::new(server.load(sound.file)),
+                    PlaybackSettings {
+                        volume: Volume::Linear(sfx_volume),
+                        ..PlaybackSettings::DESPAWN
+                    },
+                ));
+            }
+        }
+    }
     if client.page != Page::World {
         return;
     }
@@ -1308,6 +1401,33 @@ fn input(
     let now = time.elapsed_secs();
     if !mouse.pressed(MouseButton::Left) {
         client.dialog_pointer_blocked = false;
+    }
+    // The rendered message is above a server dialog and must own its input too.
+    if client.message.is_some() {
+        chars.clear();
+        wheel.clear();
+        if !window.focused {
+            return;
+        }
+        if keys.just_pressed(KeyCode::Escape) {
+            client.action(Action::CloseMessage, now);
+        } else if mouse.just_pressed(MouseButton::Left) {
+            client.dialog_pointer_blocked = true;
+            let action = window.cursor_position().and_then(|p| {
+                frame
+                    .canvas
+                    .hits
+                    .iter()
+                    .rev()
+                    .find(|hit| hit.rect.contains(p.x, p.y))
+                    .map(|hit| hit.action)
+            });
+            if let Some(action @ (Action::CloseMessage | Action::LaunchLink)) = action {
+                client.action(action, now);
+            }
+        }
+        client.dirty = true;
+        return;
     }
     if client
         .connection
@@ -1778,6 +1898,7 @@ fn draw(
         &client.secondary,
     );
     if client.page == Page::World {
+        client.hud.gems = client.connection.as_ref().map_or(0, |c| c.session.gems);
         if let Some(connection) = &client.connection {
             if let (Some(world), Some(items)) =
                 (&connection.session.world, &connection.session.items)
@@ -1792,6 +1913,47 @@ fn draw(
                     &client.hud,
                     &client.selector.log,
                 );
+                let camera = crate::world_view::WorldRenderer::camera_with_hud(
+                    world,
+                    items,
+                    &connection.session.avatars,
+                    [frame.canvas.width as f32, frame.canvas.height as f32],
+                    &client.hud,
+                );
+                for bubble in &connection.session.talk_bubbles {
+                    if let Some(player) = connection.session.avatars.actors.get(&bubble.actor) {
+                        let [x, y] = camera.project([
+                            player.position[0] + player.size[0] / 2.,
+                            player.position[1] - 38.,
+                        ]);
+                        let text: String = bubble.text.chars().take(100).collect();
+                        let width = client
+                            .resources
+                            .normal
+                            .text_width(&text, 16. / client.resources.normal.line_height as f32)
+                            .min(frame.canvas.width as f32 - 32.);
+                        let left = (x - width / 2.)
+                            .clamp(8., (frame.canvas.width as f32 - width - 8.).max(8.));
+                        frame.canvas.rect(
+                            render::Rect {
+                                x: left - 5.,
+                                y: y - 4.,
+                                w: width + 10.,
+                                h: 24.,
+                            },
+                            [0, 0, 0, 180],
+                        );
+                        frame.canvas.label(
+                            &client.resources,
+                            &text,
+                            left,
+                            y,
+                            16.,
+                            render::WHITE,
+                            true,
+                        );
+                    }
+                }
                 if !connection.session.interaction_hint.is_empty() {
                     frame.canvas.label(
                         &client.resources,

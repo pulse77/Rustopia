@@ -1,0 +1,20 @@
+set_default_color|`o
+add_label_with_icon|big|`wEdit My First World Lock``|left|9640|
+add_popup_name|LockEdit|
+add_label|small|`wAccess list:``|left
+embed_data|tilex|45
+embed_data|tiley|22
+add_spacer|small|
+add_label|small|Currently, you're the only one with access.``|left
+add_spacer|small|
+add_player_picker|playerNetID|`wAdd``|
+add_checkbox|checkbox_public|Allow anyone to Build and Break|1
+add_checkbox|checkbox_disable_music|Disable Custom Music Blocks|0
+add_text_input|tempo|Music BPM|100|3|
+add_checkbox|checkbox_disable_music_render|Make Custom Music Blocks invisible|0
+add_button|set_as_home_world|Set as Home World|noflags|0|0|
+add_text_input|minimum_entry_level|World Level: |1|3|
+add_smalltext|Set minimum world entry level.|
+add_button|sessionlength_dialog|`wSet World Timer``|noflags|0|0|
+add_button|changecat|`wCategory: None``|noflags|0|0|
+end_dialog|lock_edit|Cancel|OK|

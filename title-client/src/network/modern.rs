@@ -1,0 +1,402 @@
+//! Capture-driven 5.59 session extensions. Authentication templates are caller supplied,
+//! never copied from historical recordings. Unrecovered rules remain explicit errors.
+use super::*;
+use std::net::{IpAddr, SocketAddr};
+
+#[derive(Clone, Default)]
+pub struct ConnectionOptions {
+    pub profile: ProtocolVersion,
+    pub skin_color: Option<u32>,
+    /// Fresh text for the initial login; deliberately no Debug implementation.
+    pub login: Option<String>,
+    /// Full game-server login template when the initial payload is token-only.
+    pub transfer_login: Option<String>,
+}
+impl ConnectionOptions {
+    pub fn validate(&self) -> Result<(), String> {
+        for text in [&self.login, &self.transfer_login].into_iter().flatten() {
+            if text.is_empty()
+                || text.len() > 64 * 1024
+                || text.contains(['\0', '\r'])
+                || text.lines().any(|line| !line.contains('|'))
+            {
+                return Err(
+                    "login template must contain bounded LF-separated key|value lines without NUL"
+                        .into(),
+                );
+            }
+            if text.lines().any(|line| line.starts_with("action|")) {
+                return Err("login template cannot contain actions".into());
+            }
+        }
+        if !self.profile.modern()
+            && (self.login.is_some() || self.transfer_login.is_some() || self.skin_color.is_some())
+        {
+            return Err("login templates and --skin-color require --protocol 5.59".into());
+        }
+        Ok(())
+    }
+}
+pub struct Redirect {
+    pub endpoint: SocketAddr,
+    token: Option<u32>,
+    user: i32,
+    uuid: Option<String>,
+    door: String,
+    name: Option<String>,
+}
+#[derive(Debug, Clone)]
+pub struct SoundEvent {
+    pub file: String,
+    pub at: Duration,
+}
+#[derive(Debug, Clone)]
+pub struct TalkBubble {
+    pub actor: i32,
+    pub text: String,
+    pub expires: Duration,
+    pub flags: [u32; 2],
+}
+
+fn set_field(text: &str, key: &str, value: &str) -> String {
+    let mut found = false;
+    let mut output = String::new();
+    for line in text.lines() {
+        if line.split_once('|').is_some_and(|(k, _)| k == key) {
+            if !found {
+                output.push_str(&format!("{key}|{value}\n"));
+                found = true;
+            }
+        } else {
+            output.push_str(line);
+            output.push('\n');
+        }
+    }
+    if !found {
+        output.push_str(&format!("{key}|{value}\n"));
+    }
+    output
+}
+fn int(value: &Option<Variant>) -> Result<i32, String> {
+    match value {
+        Some(Variant::Int(n)) => Ok(*n),
+        Some(Variant::UInt(n)) => Ok(*n as i32),
+        _ => Err("modern callback requires integer argument".into()),
+    }
+}
+
+impl Session {
+    // Captured subtype-24 validation word; independent of the accepted item hash.
+    // Its native producer is not yet recovered.
+    pub(super) fn send_modern_validation(&mut self) {
+        if self.modern_validation_sent {
+            return;
+        }
+        let mut packet = crate::interaction::request(24, 1125432991, [0., 0.], [0, 0]);
+        packet[8..12].copy_from_slice(&(-1i32).to_le_bytes());
+        self.outgoing.push_back(packet);
+        self.modern_validation_sent = true;
+    }
+    pub fn has_redirect(&self) -> bool {
+        self.redirect.is_some()
+    }
+    pub fn with_options(
+        name: &str,
+        cache: Option<Vec<u8>>,
+        options: ConnectionOptions,
+    ) -> Result<Self, String> {
+        options.validate()?;
+        let mut session = Self::with_cache(name, cache)?;
+        session.profile = options.profile;
+        session.options = options;
+        Ok(session)
+    }
+    pub(super) fn login_text(&self) -> Result<String, String> {
+        let default = format!(
+            "requestedName|{}\nprotocol|{}\ngame_version|{}\ncountry|us\n",
+            self.name,
+            self.profile.number(),
+            self.profile.version()
+        );
+        if !self.profile.modern() {
+            return Ok(default);
+        }
+        let Some(route) = &self.transfer else {
+            return Ok(self.options.login.clone().unwrap_or(default));
+        };
+        let template = self
+            .options
+            .transfer_login
+            .as_ref()
+            .or(self.options.login.as_ref());
+        if template.is_some_and(|s| s.lines().any(|l| l.starts_with("ltoken|")))
+            && self.options.transfer_login.is_none()
+        {
+            return Err("redirect needs a fresh full game login template (--transfer-login-file); token-only login cannot supply device/account fields".into());
+        }
+        let mut text = template.cloned().unwrap_or(default);
+        text = set_field(&text, "protocol", "227");
+        text = set_field(&text, "game_version", "5.59");
+        text = set_field(&text, "user", &route.user.to_string());
+        text = set_field(&text, "f", "1");
+        text = set_field(&text, "requestedName", "");
+        text = set_field(&text, "tankIDPass", "");
+        if let Some(token) = route.token {
+            text = set_field(&text, "token", &token.to_string());
+        }
+        if let Some(uuid) = &route.uuid {
+            text = set_field(&text, "UUIDToken", uuid);
+        }
+        text = set_field(&text, "tankIDName", route.name.as_deref().unwrap_or(""));
+        if !route.door.is_empty() {
+            text = set_field(&text, "doorID", &route.door);
+        } else {
+            text = text
+                .lines()
+                .filter(|l| !l.starts_with("doorID|"))
+                .map(|l| format!("{l}\n"))
+                .collect();
+        }
+        Ok(text)
+    }
+    pub fn take_redirect(&mut self) -> Option<SocketAddr> {
+        let route = self.redirect.take()?;
+        let endpoint = route.endpoint;
+        if self.transfer.is_some() {
+            // -1 means retain the previous authentication token/UUID, as all three
+            // subsequent captured transfers do. No historical secrets are embedded.
+            let old = self.transfer.as_ref().unwrap();
+            let token = route.token.or(old.token);
+            let uuid = route.uuid.clone().or_else(|| old.uuid.clone());
+            self.transfer = Some(Redirect {
+                token,
+                uuid,
+                ..route
+            });
+        } else {
+            self.transfer = Some(route);
+        }
+        self.redirect_count += 1;
+        self.modern_validation_sent = false;
+        self.world = None;
+        self.spawn_position = None;
+        self.avatars = crate::avatar::Players::default();
+        self.pending.clear();
+        self.dialog = None;
+        self.pickup_pending.clear();
+        self.next_edit = Duration::ZERO;
+        self.validation_pending = false;
+        self.talk_bubbles.clear();
+        self.sounds.clear();
+        self.parameter_blocks.clear();
+        self.state = State::Connecting;
+        self.deadline = Some(self.clock + Duration::from_secs(10));
+        Some(endpoint)
+    }
+    pub(super) fn modern_callback(
+        &mut self,
+        net_id: i32,
+        slots: &[Option<Variant>; 7],
+    ) -> Result<bool, String> {
+        if !self.profile.modern() {
+            return Ok(false);
+        }
+        let Some(Variant::String(name)) = &slots[0] else {
+            return Ok(false);
+        };
+        match name.as_slice() {
+            b"OnSendToServer" => {
+                if self.redirect_count >= 32 {
+                    return Err("too many server transfers in one session".into());
+                }
+                let port = u16::try_from(int(&slots[1])?).map_err(|_| "invalid transfer port")?;
+                let token = int(&slots[2])?;
+                let user = int(&slots[3])?;
+                let Some(Variant::String(route)) = &slots[4] else {
+                    return Err("transfer route missing".into());
+                };
+                let route =
+                    std::str::from_utf8(route).map_err(|_| "invalid transfer route encoding")?;
+                let parts: Vec<_> = route.split('|').collect();
+                if !(1..=3).contains(&parts.len())
+                    || route.len() > 2048
+                    || route.chars().any(char::is_control)
+                {
+                    return Err("invalid transfer route".into());
+                }
+                let ip: IpAddr = parts[0]
+                    .parse()
+                    .map_err(|_| "transfer host must be a literal IP address")?;
+                if port == 0 || ip.is_unspecified() || ip.is_multicast() {
+                    return Err("invalid transfer endpoint".into());
+                }
+                let uuid = parts
+                    .get(2)
+                    .filter(|v| **v != "-1" && !v.is_empty())
+                    .map(|s| s.to_string());
+                let name = match &slots[6] {
+                    Some(Variant::String(n)) => Some(
+                        String::from_utf8(n.clone()).map_err(|_| "invalid transfer player name")?,
+                    ),
+                    None => None,
+                    _ => return Err("invalid transfer player name argument".into()),
+                };
+                self.redirect = Some(Redirect {
+                    endpoint: SocketAddr::new(ip, port),
+                    token: (token != -1).then_some(token as u32),
+                    user,
+                    uuid,
+                    door: parts.get(1).unwrap_or(&"").to_string(),
+                    name,
+                });
+                self.outgoing
+                    .push_back(crate::interaction::request(26, 0, [0., 0.], [0, 0]));
+            }
+            b"OnSetBux" => {
+                self.gems = match slots[1] {
+                    Some(Variant::UInt64(v)) => v,
+                    Some(Variant::UInt(v)) => v as u64,
+                    _ => return Err("modern balance requires unsigned integer projection".into()),
+                };
+                self.scene_revision = self.scene_revision.wrapping_add(1);
+            }
+            b"OnChangeSkin" => {
+                let color = match slots[1] {
+                    Some(Variant::UInt(v)) => v,
+                    _ => return Err("skin color needs uint32".into()),
+                };
+                if let Some(player) = self.avatars.actors.get_mut(&net_id) {
+                    player.skin = color;
+                }
+            }
+            b"OnTalkBubble" => {
+                let actor = int(&slots[1])?;
+                let Some(Variant::String(text)) = &slots[2] else {
+                    return Err("talk bubble needs text".into());
+                };
+                let flags = [int(&slots[3])? as u32, int(&slots[4])? as u32];
+                if self.talk_bubbles.len() >= 32 {
+                    self.talk_bubbles.pop_front();
+                }
+                self.talk_bubbles.push_back(TalkBubble {
+                    actor,
+                    text: String::from_utf8_lossy(text).chars().take(2048).collect(),
+                    expires: self.clock + Duration::from_secs(5),
+                    flags,
+                });
+            }
+            b"OnPlayPositioned" => {
+                let Some(Variant::String(file)) = &slots[1] else {
+                    return Err("positioned sound needs filename".into());
+                };
+                self.queue_sound(file, self.clock)?;
+            }
+            b"OnStoreRequest" => {
+                let Some(Variant::String(script)) = &slots[1] else {
+                    return Err("store needs script".into());
+                };
+                let was_open = self.dialog.as_ref().is_some_and(|d| d.store);
+                let dialog = crate::dialog::Dialog::parse_store_for_profile(script, self.profile)?;
+                self.dialog = Some(dialog);
+                self.dialog_revision = self.dialog_revision.wrapping_add(1);
+                if !was_open {
+                    self.dialog_state(2);
+                }
+            }
+            _ => return Ok(false),
+        }
+        Ok(true)
+    }
+    pub(super) fn queue_sound(&mut self, bytes: &[u8], at: Duration) -> Result<(), String> {
+        let file = std::str::from_utf8(bytes)
+            .map_err(|_| "invalid audio path")?
+            .trim_end_matches('\0');
+        if !file.starts_with("audio/")
+            || file.len() > 240
+            || file.contains("..")
+            || file.contains(['\\', ':', '|', '\n'])
+        {
+            return Err("unsupported server audio path".into());
+        }
+        if self.sounds.len() >= 64 {
+            return Err("too many pending server sounds".into());
+        }
+        self.sounds.push_back(SoundEvent {
+            file: file.to_string(),
+            at,
+        });
+        Ok(())
+    }
+    pub(super) fn receive_sound_text(&mut self, text: &[u8]) -> Result<(), String> {
+        let file = wire::field(text, b"file").ok_or("sound instruction missing file")?;
+        let ms = wire::field(text, b"delayMS").unwrap_or(b"0");
+        let ms = std::str::from_utf8(ms)
+            .map_err(|_| "invalid sound delay")?
+            .parse::<u32>()
+            .map_err(|_| "invalid sound delay")?;
+        if ms > 120_000 {
+            return Err("sound delay exceeds limit".into());
+        }
+        self.queue_sound(file, self.clock + Duration::from_millis(ms as u64))
+    }
+    pub fn take_sound(&mut self) -> Option<SoundEvent> {
+        let index = self.sounds.iter().position(|s| s.at <= self.clock)?;
+        self.sounds.remove(index)
+    }
+    pub(super) fn dialog_state(&mut self, state: i32) {
+        if !self.profile.modern() {
+            return;
+        }
+        let Some(id) = self.avatars.local_id else {
+            return;
+        };
+        let mut packet = crate::interaction::request(18, 0, [0., 0.], [state, 0]);
+        packet[8..12].copy_from_slice(&id.to_le_bytes());
+        self.outgoing.push_back(packet);
+    }
+    pub fn set_skin(&mut self, color: u32) -> Result<(), String> {
+        if !self.profile.modern() || self.state != State::WorldLoaded {
+            return Err("skin selection requires modern world session".into());
+        }
+        self.outgoing.push_back(wire::text_packet(
+            2,
+            &format!("action|setSkin\ncolor|{color}\n"),
+        ));
+        Ok(())
+    }
+    pub fn browse_store(&mut self, item: &str) -> Result<(), String> {
+        if !self.profile.modern()
+            || self.state != State::WorldLoaded
+            || item.is_empty()
+            || item.len() > 128
+            || item.contains(['|', '\n', '\r', '\0'])
+        {
+            return Err("invalid store target or state".into());
+        }
+        self.outgoing
+            .push_back(wire::text_packet(2, &format!("action|buy\nitem|{item}\n")));
+        Ok(())
+    }
+    pub fn select_item(&mut self, id: u16) -> Result<bool, String> {
+        if self.profile.modern()
+            && self
+                .items
+                .as_ref()
+                .and_then(|db| db.records.get(id as usize))
+                .is_some_and(|item| item.action == 20)
+        {
+            if self.state != State::WorldLoaded || self.inventory.quantity(id) == 0 {
+                return Ok(false);
+            }
+            self.outgoing
+                .push_back(crate::interaction::request(10, id as u32, [0., 0.], [0, 0]));
+            return Ok(true);
+        }
+        Ok(self.inventory.select(id))
+    }
+    pub fn quit(&mut self) {
+        if !matches!(self.state, State::Disconnected | State::Failed(_)) {
+            self.outgoing.push_back(wire::text_packet(3, "action|quit"));
+        }
+    }
+}

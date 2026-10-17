@@ -1,8 +1,52 @@
 use super::wire::{self, Message, Variant};
 use crate::items::{self, ItemDatabase};
+use crate::protocol::ProtocolVersion;
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
+#[path = "modern.rs"]
+mod modern;
+#[path = "modern559_ping.rs"]
+mod modern559_ping;
+pub use modern::{ConnectionOptions, SoundEvent};
+#[cfg(test)]
+#[path = "modern_capture_tests.rs"]
+mod modern_capture_tests;
+#[cfg(test)]
+#[path = "modern_live_tests.rs"]
+mod modern_live_tests;
+#[cfg(test)]
+#[path = "modern_tests.rs"]
+mod modern_tests;
+
+pub struct OutboundPacket {
+    pub bytes: Vec<u8>,
+    pub reliable: bool,
+}
+#[derive(Default)]
+struct OutgoingQueue(VecDeque<OutboundPacket>);
+impl OutgoingQueue {
+    fn push_back(&mut self, bytes: Vec<u8>) {
+        self.push_movement(bytes, true);
+    }
+    fn push_movement(&mut self, bytes: Vec<u8>, reliable: bool) {
+        self.0.push_back(OutboundPacket { bytes, reliable });
+    }
+    fn pop_front(&mut self) -> Option<Vec<u8>> {
+        self.0.pop_front().map(|p| p.bytes)
+    }
+    fn clear(&mut self) {
+        self.0.clear();
+    }
+    #[cfg(test)]
+    fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+    #[cfg(test)]
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+}
 
 pub const ACCEPT: &[u8] = b"OnSuperMainStartAcceptLogonHrdxs47254722215a";
 // Rewrite resource policy: retain the observed 94-line search burst with headroom.
@@ -42,6 +86,18 @@ pub enum ItemSource {
 }
 
 pub struct Session {
+    pub profile: ProtocolVersion,
+    options: ConnectionOptions,
+    redirect: Option<modern::Redirect>,
+    transfer: Option<modern::Redirect>,
+    redirect_count: usize,
+    modern_item_hash: u32,
+    modern_validation_sent: bool,
+    modern_media_hash: Option<u32>,
+    pub gems: u64,
+    pub talk_bubbles: VecDeque<modern::TalkBubble>,
+    pub sounds: VecDeque<SoundEvent>,
+    pub parameter_blocks: std::collections::BTreeMap<i32, [f32; 5]>,
     pub state: State,
     pub server_message: Option<String>,
     pub items: Option<Arc<ItemDatabase>>,
@@ -62,10 +118,10 @@ pub struct Session {
     pickup_pending: std::collections::BTreeMap<u32, Duration>,
     validation_pending: bool,
     cache: Option<Vec<u8>>,
-    outgoing: VecDeque<Vec<u8>>,
+    outgoing: OutgoingQueue,
     name: String,
     deadline: Option<Duration>,
-    pending: Vec<(Duration, i32, [Option<Variant>; 6])>,
+    pending: Vec<(Duration, i32, [Option<Variant>; 7])>,
     clock: Duration,
 }
 impl Session {
@@ -77,6 +133,18 @@ impl Session {
             return Err("guest name must contain 1..18 ASCII letters or digits".into());
         }
         Ok(Self {
+            profile: ProtocolVersion::Legacy2994,
+            options: ConnectionOptions::default(),
+            redirect: None,
+            transfer: None,
+            redirect_count: 0,
+            modern_item_hash: 0,
+            modern_validation_sent: false,
+            modern_media_hash: None,
+            gems: 0,
+            talk_bubbles: VecDeque::new(),
+            sounds: VecDeque::new(),
+            parameter_blocks: Default::default(),
             state: State::Connecting,
             server_message: None,
             items: None,
@@ -97,7 +165,7 @@ impl Session {
             pickup_pending: std::collections::BTreeMap::new(),
             validation_pending: false,
             cache,
-            outgoing: VecDeque::new(),
+            outgoing: OutgoingQueue::default(),
             name: name.into(),
             deadline: Some(Duration::from_secs(10)),
             pending: Vec::new(),
@@ -113,8 +181,14 @@ impl Session {
         }
     }
     pub fn disconnected(&mut self) {
+        self.sounds.clear();
+        self.talk_bubbles.clear();
+        self.redirect = None;
+        self.transfer = None;
+        self.parameter_blocks.clear();
         self.dialog = None;
         self.avatars = crate::avatar::Players::default();
+        self.parameter_blocks.clear();
         self.inventory = crate::inventory::Inventory::default();
         self.pickup_pending.clear();
         self.next_edit = Duration::ZERO;
@@ -125,8 +199,14 @@ impl Session {
         self.outgoing.clear();
     }
     pub fn fail(&mut self, error: impl Into<String>) {
+        self.sounds.clear();
+        self.talk_bubbles.clear();
+        self.redirect = None;
+        self.transfer = None;
+        self.parameter_blocks.clear();
         self.dialog = None;
         self.avatars = crate::avatar::Players::default();
+        self.parameter_blocks.clear();
         self.inventory = crate::inventory::Inventory::default();
         self.pickup_pending.clear();
         self.next_edit = Duration::ZERO;
@@ -139,6 +219,7 @@ impl Session {
     pub fn tick(&mut self, now: Duration) -> Result<(), String> {
         self.clock = now;
         self.avatars.visual_time = now;
+        self.talk_bubbles.retain(|b| now < b.expires);
         if let Some(world) = &mut self.world {
             crate::dropped_items::expire_pickups(world, now);
             let mut expired = false;
@@ -184,24 +265,22 @@ impl Session {
     pub fn take_outgoing(&mut self) -> Option<Vec<u8>> {
         self.outgoing.pop_front()
     }
+    pub fn take_outgoing_packet(&mut self) -> Option<OutboundPacket> {
+        self.outgoing.0.pop_front()
+    }
     pub fn receive(&mut self, bytes: &[u8], now: Duration) -> Result<(), String> {
         self.clock = now;
         if matches!(self.state, State::Failed(_) | State::Disconnected) {
             return Ok(());
         }
-        match wire::decode(bytes)? {
+        match wire::decode_for_profile(bytes, self.profile)? {
             Message::Hello if self.state == State::AwaitHello => {
                 self.state = State::AwaitAcceptance;
                 self.deadline = Some(now + Duration::from_secs(10));
                 // Protocol/version/name are recovered. Minimal guest identity is a private-fixture
                 // implementation choice: machine/executable hashes and account login remain unported.
-                self.outgoing.push_back(wire::text_packet(
-                    2,
-                    &format!(
-                        "requestedName|{}\nprotocol|63\ngame_version|2.994\ncountry|us\n",
-                        self.name
-                    ),
-                ));
+                let login = self.login_text()?;
+                self.outgoing.push_back(wire::text_packet(2, &login));
                 Ok(())
             }
             Message::Text(text) => {
@@ -234,12 +313,13 @@ impl Session {
                             Some((String::from_utf8_lossy(name).into_owned(), available));
                         self.validation_pending = false;
                     }
+                    Some(b"play_sfx") if self.profile.modern() => self.receive_sound_text(text)?,
                     _ => {}
                 }
                 Ok(())
             }
             Message::Update(update) if update.subtype == 1 => {
-                let slots = wire::variants(update.extension)?;
+                let slots = wire::variants_for_profile(update.extension, self.profile)?;
                 if update.delay > 0 {
                     if self.pending.len() >= 64 {
                         return Err("too many delayed callbacks".into());
@@ -262,14 +342,17 @@ impl Session {
                 Ok(())
             }
             Message::Update(update) if update.subtype == 4 => {
-                if self.state != State::JoiningWorld {
+                if self.state != State::JoiningWorld
+                    && !(self.profile.modern() && self.state == State::AwaitWorldSelect)
+                {
                     return Err("unsolicited world data".into());
                 }
                 let items = self
                     .items
                     .as_ref()
                     .ok_or("world data requires item metadata")?;
-                let mut world = crate::world::World::parse(update.extension, items)?;
+                let mut world =
+                    crate::world::World::parse_for_profile(update.extension, items, self.profile)?;
                 for tile in &mut world.tiles {
                     if let Some(crate::world::TileExtra::Tree(tree)) = &mut tile.extra {
                         tree.rebase(now);
@@ -279,6 +362,52 @@ impl Session {
                 self.world = Some(world);
                 self.state = State::WorldLoaded;
                 self.deadline = None;
+                Ok(())
+            }
+            Message::Update(update) if update.subtype == 20 && self.profile.modern() => {
+                let mut values = [0.; 5];
+                for (index, offset) in [16, 24, 28, 32, 36].into_iter().enumerate() {
+                    let value =
+                        f32::from_bits(crate::interaction::integer(update.payload, offset)? as u32);
+                    if !value.is_finite() || value.abs() > 1_000_000. {
+                        return Err("invalid player parameter block".into());
+                    }
+                    values[index] = value;
+                }
+                if self.parameter_blocks.len() >= 256
+                    && !self.parameter_blocks.contains_key(&update.net_id)
+                {
+                    return Err("player parameter limit".into());
+                }
+                self.parameter_blocks.insert(update.net_id, values);
+                Ok(())
+            }
+            Message::Update(update) if update.subtype == 22 && self.profile.modern() => {
+                let challenge = crate::interaction::integer(update.payload, 20)?;
+                let physics = self
+                    .avatars
+                    .local_id
+                    .and_then(|id| self.parameter_blocks.get(&id))
+                    .map(|p| [p[4], p[3]]);
+                self.outgoing.push_back(modern559_ping::reply(
+                    challenge,
+                    now.as_millis() as u32,
+                    physics,
+                    self.dialog.is_some(),
+                ));
+                Ok(())
+            }
+            Message::Update(update)
+                if update.subtype == 9 && self.profile.modern() && self.items.is_some() =>
+            {
+                let mut inventory = crate::inventory::Inventory::read_for_profile(
+                    update.extension,
+                    self.items.as_ref().unwrap(),
+                    self.profile,
+                )?;
+                inventory.select(self.inventory.selected);
+                self.inventory = inventory;
+                self.scene_revision = self.scene_revision.wrapping_add(1);
                 Ok(())
             }
             Message::Update(update)
@@ -297,7 +426,13 @@ impl Session {
                             crate::interaction::integer(update.payload, 48)?,
                         ];
                         let index = crate::interaction::index(world, tile)?;
-                        world.replace_tile(index, update.extension, items, now)?;
+                        world.replace_tile_for_profile(
+                            index,
+                            update.extension,
+                            items,
+                            now,
+                            self.profile,
+                        )?;
                     }
                     12 => crate::interaction::tree_change(
                         self.world.as_mut().ok_or("tree update requires world")?,
@@ -321,8 +456,11 @@ impl Session {
                     }
                     9 => {
                         let selected = self.inventory.selected;
-                        let mut inventory =
-                            crate::inventory::Inventory::read(update.extension, items)?;
+                        let mut inventory = crate::inventory::Inventory::read_for_profile(
+                            update.extension,
+                            items,
+                            self.profile,
+                        )?;
                         inventory.select(selected);
                         self.inventory = inventory;
                     }
@@ -368,7 +506,11 @@ impl Session {
                         {
                             self.pickup_pending.remove(&object.uid);
                             if self.avatars.local_id == Some(update.net_id) {
-                                self.inventory.add(object.item, object.amount, items)?;
+                                if object.item == 112 && self.profile.modern() {
+                                    // No adjacent balance callback was captured. Await authoritative OnSetBux.
+                                } else {
+                                    self.inventory.add(object.item, object.amount, items)?;
+                                }
                             }
                         }
                     }
@@ -416,10 +558,18 @@ impl Session {
     fn callback(&mut self, slots: [Option<Variant>; 6]) -> Result<(), String> {
         self.callback_for(-1, slots)
     }
-    fn callback_for(&mut self, net_id: i32, slots: [Option<Variant>; 6]) -> Result<(), String> {
+    fn callback_for<const N: usize>(
+        &mut self,
+        net_id: i32,
+        slots: [Option<Variant>; N],
+    ) -> Result<(), String> {
+        let slots: [Option<Variant>; 7] = std::array::from_fn(|i| slots.get(i).cloned().flatten());
         let Some(Variant::String(name)) = &slots[0] else {
             return Err("callback name must be a string in slot zero".into());
         };
+        if self.modern_callback(net_id, &slots)? {
+            return Ok(());
+        }
         if net_id != -1 {
             if let Some(player) = self.avatars.actors.get_mut(&net_id) {
                 match name.as_slice() {
@@ -444,7 +594,10 @@ impl Session {
                         let Some(Variant::Vec2(pos)) = slots[1] else {
                             return Err("OnSetPos needs vec2".into());
                         };
-                        player.correct(pos)?;
+                        if self.profile.modern() && player.dead && player.freeze_state == 2 {
+                            player.set_freeze_state(0);
+                        }
+                        player.correct_for_profile(pos, self.profile)?;
                     }
                     b"OnSetFreezeState" => {
                         let value = match slots[1] {
@@ -470,6 +623,13 @@ impl Session {
                         if let Some(Variant::UInt(color)) = slots[4] {
                             player.skin = color;
                         }
+                        if self.profile.modern() && player.local {
+                            // Captured Cargo Shorts removal: retain other inventory flag bits.
+                            if let Some(stack) = self.inventory.stacks.get_mut(&370) {
+                                stack.flags =
+                                    (stack.flags & !1) | u8::from(player.clothing.contains(&370));
+                            }
+                        }
                     }
                     _ => {}
                 }
@@ -480,6 +640,15 @@ impl Session {
             let Some(Variant::UInt(hash)) = slots[1] else {
                 return Err("acceptance item hash must be uint32 in slot one".into());
             };
+            if self.profile.modern()
+                && self.items.is_some()
+                && self.modern_item_hash == hash
+                && self.modern_media_hash == Some(hash)
+            {
+                self.state = State::CheckingMedia;
+                self.media_ready(self.clock)?;
+                return Ok(());
+            }
             if let (Some(Variant::String(host)), Some(Variant::String(prefix))) =
                 (&slots[2], &slots[3])
             {
@@ -493,7 +662,7 @@ impl Session {
                 .as_deref()
                 .is_some_and(|bytes| items::hash(bytes) == hash)
             {
-                let bytes = self.cache.take().unwrap();
+                let bytes = self.cache.clone().unwrap();
                 self.validate_items(&bytes, hash, ItemSource::Cached)?;
             } else {
                 self.cache = None;
@@ -521,7 +690,10 @@ impl Session {
             self.world = None;
             self.spawn_position = None;
             self.avatars = crate::avatar::Players::default();
-            self.inventory = crate::inventory::Inventory::default();
+            self.parameter_blocks.clear();
+            if !self.profile.modern() {
+                self.inventory = crate::inventory::Inventory::default();
+            }
             self.pickup_pending.clear();
             self.next_edit = Duration::ZERO;
             self.interaction_hint.clear();
@@ -529,8 +701,15 @@ impl Session {
             self.validation_pending = false;
             self.state = State::WorldSelectReady;
             self.deadline = None;
-        } else if name == b"OnFailedToEnterWorld" && self.state == State::JoiningWorld {
+        } else if name == b"OnFailedToEnterWorld"
+            && (self.state == State::JoiningWorld
+                || (self.profile.modern() && self.state == State::AwaitWorldSelect))
+        {
             self.state = State::WorldSelectReady;
+            self.validation_pending = false;
+            if self.world_select.is_none() {
+                self.world_select = Some(b"add_filter|\n".to_vec());
+            }
             self.deadline = None;
         } else if name == b"OnDialogRequest" {
             let Some(Variant::String(payload)) = &slots[1] else {
@@ -538,8 +717,11 @@ impl Session {
             };
             self.dialog = None;
             self.dialog_revision = self.dialog_revision.wrapping_add(1);
-            match crate::dialog::Dialog::parse(payload) {
-                Ok(dialog) => self.dialog = Some(dialog),
+            match crate::dialog::Dialog::parse_for_profile(payload, self.profile) {
+                Ok(dialog) => {
+                    self.dialog = Some(dialog);
+                    self.dialog_state(2);
+                }
                 Err(error) => {
                     self.interaction_hint = format!("Dialog not implemented: {error}");
                     self.console.push_back(self.interaction_hint.clone());
@@ -569,6 +751,11 @@ impl Session {
                     && !(previous_local != self.avatars.local_id && Some(*target) == previous_local)
             });
             self.spawn_position = self.avatars.local().map(|p| p.position);
+            if self.profile.modern() && self.avatars.local_id == Some(id) {
+                if let Some(color) = self.options.skin_color.take() {
+                    self.set_skin(color)?;
+                }
+            }
         } else if name == b"OnRemove" && self.state == State::WorldLoaded {
             let Some(Variant::String(data)) = &slots[1] else {
                 return Err("OnRemove needs a string".into());
@@ -579,9 +766,12 @@ impl Session {
                 .parse()
                 .map_err(|_| "invalid remove ID")?;
             self.avatars.remove(id);
+            self.parameter_blocks.remove(&id);
             self.pending.retain(|(_, target, _)| *target != id);
             self.spawn_position = self.avatars.local().map(|p| p.position);
-        } else if name == b"OnZoomCamera" && self.state == State::WorldLoaded {
+        } else if name == b"OnZoomCamera"
+            && (self.state == State::WorldLoaded || self.profile.modern())
+        {
             if let Some(Variant::Float(scale)) = slots[1] {
                 if !scale.is_finite() || scale <= 0. {
                     return Err("invalid zoom scale".into());
@@ -600,9 +790,18 @@ impl Session {
     }
     pub fn close_dialog(&mut self, submit: bool) {
         if let Some(dialog) = self.dialog.take() {
+            if dialog.store {
+                self.outgoing
+                    .push_back(wire::text_packet(2, "action|killstore\nitem|\n"));
+                self.dialog_state(0);
+                return;
+            }
+            self.dialog_state(0);
             if submit && !dialog.ok.is_empty() {
                 self.outgoing
                     .push_back(wire::text_packet(2, &dialog.response()));
+            } else if let Some(response) = dialog.cancel_response() {
+                self.outgoing.push_back(wire::text_packet(2, &response));
             }
         }
     }
@@ -614,6 +813,7 @@ impl Session {
         else {
             return false;
         };
+        self.dialog_state(0);
         self.outgoing.push_back(wire::text_packet(2, &response));
         self.dialog = None;
         true
@@ -670,8 +870,11 @@ impl Session {
                     &format!("action|respawn_spike\ntileX|{x}\ntileY|{y}\n"),
                 ));
             }
-            if let Some(packet) = player.packet(now) {
-                self.outgoing.push_back(packet);
+            if let Some(packet) = player.packet_for_profile(now, self.profile) {
+                self.outgoing.push_movement(
+                    packet,
+                    !self.profile.modern() || player.last_packet_reliable(),
+                );
             }
         }
         self.spawn_position = self.avatars.local().map(|p| p.position);
@@ -807,6 +1010,9 @@ impl Session {
             } else {
                 existing.foreground
             }) != 0
+                && !(self.profile.modern()
+                    && item.action == 19
+                    && matches!(existing.extra, Some(crate::world::TileExtra::Tree(_))))
             {
                 // Ordinary block attempts present the hand. Seed planting takes a separate route.
                 if item.action != 19 {
@@ -865,7 +1071,7 @@ impl Session {
             .iter()
             .find(|o| o.uid == uid)
             .ok_or("unknown object UID")?;
-        if object.item == 112 {
+        if object.item == 112 && !self.profile.modern() {
             return Ok(false);
         } // Separate gem balance is pending.
         if crate::dropped_items::scale(object, self.clock) != 1. {
@@ -944,12 +1150,22 @@ impl Session {
         }
         self.outgoing.push_back(wire::text_packet(
             3,
-            &format!("action|join_request\nname|{name}\n"),
+            &format!(
+                "action|join_request\nname|{name}\n{}",
+                if self.profile.modern() {
+                    "invitedWorld|0\n"
+                } else {
+                    ""
+                }
+            ),
         ));
         self.world = None;
         self.spawn_position = None;
         self.avatars = crate::avatar::Players::default();
-        self.inventory = crate::inventory::Inventory::default();
+        self.parameter_blocks.clear();
+        if !self.profile.modern() {
+            self.inventory = crate::inventory::Inventory::default();
+        }
         self.pickup_pending.clear();
         self.next_edit = Duration::ZERO;
         self.interaction_hint.clear();
@@ -1014,13 +1230,22 @@ impl Session {
         if self.state != State::WorldLoaded {
             return Err("no loaded world to leave".into());
         }
-        self.outgoing
-            .push_back(wire::text_packet(3, "action|quit_to_exit\n"));
+        self.outgoing.push_back(wire::text_packet(
+            3,
+            if self.profile.modern() {
+                "action|quit_to_exit"
+            } else {
+                "action|quit_to_exit\n"
+            },
+        ));
         self.state = State::AwaitWorldSelect;
         self.world = None;
         self.spawn_position = None;
         self.avatars = crate::avatar::Players::default();
-        self.inventory = crate::inventory::Inventory::default();
+        self.parameter_blocks.clear();
+        if !self.profile.modern() {
+            self.inventory = crate::inventory::Inventory::default();
+        }
         self.pickup_pending.clear();
         self.next_edit = Duration::ZERO;
         self.interaction_hint.clear();
@@ -1037,7 +1262,7 @@ impl Session {
         if items::hash(bytes) != expected_hash {
             return Err("downloaded item database hash does not match server acceptance".into());
         }
-        let database = ItemDatabase::parse_network(bytes)
+        let database = ItemDatabase::parse_for_profile(bytes, self.profile)
             .map_err(|error| format!("invalid item database: {error}"))?;
         self.state = State::ItemsValidated {
             hash: expected_hash,
@@ -1046,6 +1271,13 @@ impl Session {
             source,
         };
         self.items = Some(Arc::new(database));
+        self.modern_item_hash = expected_hash;
+        if self.profile.modern() {
+            self.cache = Some(bytes.to_vec());
+            if self.redirect_count <= 1 {
+                self.send_modern_validation();
+            }
+        }
         self.deadline = None;
         Ok(())
     }
@@ -1061,9 +1293,26 @@ impl Session {
         if self.state != State::CheckingMedia {
             return Err("media completion arrived outside the media gate".into());
         }
+        if self.profile.modern() {
+            self.modern_media_hash = Some(self.modern_item_hash);
+        }
         self.state = State::AwaitWorldSelect;
-        self.outgoing
-            .push_back(wire::text_packet(2, "action|enter_game\n"));
+        // The first captured logon sends subtype24 before enter_game (#16/17).
+        // Later transfers reverse that order (#58/59,497/498,787/788).
+        if self.profile.modern() && self.redirect_count <= 1 {
+            self.send_modern_validation();
+        }
+        self.outgoing.push_back(wire::text_packet(
+            2,
+            if self.profile.modern() && self.redirect_count > 1 {
+                "action|enter_game\ninvitedWorld|\ncrossplaySetting|0\n"
+            } else {
+                "action|enter_game\n"
+            },
+        ));
+        if self.profile.modern() && self.redirect_count > 1 {
+            self.send_modern_validation();
+        }
         self.deadline = Some(now + Duration::from_secs(10));
         Ok(())
     }

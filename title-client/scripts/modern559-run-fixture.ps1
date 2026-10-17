@@ -1,0 +1,30 @@
+param([Parameter(Mandatory)][string]$FixtureDirectory,[switch]$Stop)
+$ErrorActionPreference='Stop'
+$clientRoot=Split-Path $PSScriptRoot -Parent
+$workspaceRoot=Split-Path $clientRoot -Parent
+$fixtureRoot=[IO.Path]::GetFullPath($FixtureDirectory)
+$validationRoot=[IO.Path]::GetFullPath((Join-Path $clientRoot 'validation'))
+if(!$fixtureRoot.StartsWith($validationRoot+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase) -or $fixtureRoot -notmatch 'modern559'){throw 'Expected modern559 fixture below validation'}
+$exe=Join-Path $fixtureRoot 'modern559-listener.exe'
+$pidPath=Join-Path $fixtureRoot 'modern559-owned-process.json'
+if($Stop){
+ if(!(Test-Path -LiteralPath $pidPath)){return}
+ $owned=Get-Content -LiteralPath $pidPath -Raw | ConvertFrom-Json
+ $process=Get-CimInstance Win32_Process -Filter "ProcessId = $($owned.pid)"
+ if($process -and ![String]::Equals($process.ExecutablePath,$exe,[StringComparison]::OrdinalIgnoreCase)){throw 'PID identity changed; will not terminate unrelated process'}
+ if($process){
+  $session=Get-ChildItem -LiteralPath (Join-Path $fixtureRoot 'modern559-logs') -Directory | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+  if($session){New-Item -ItemType File -Path (Join-Path $session.FullName 'stop-request') -Force | Out-Null}
+  if(!(Wait-Process -Id $owned.pid -Timeout 8 -ErrorAction SilentlyContinue)){if(Get-Process -Id $owned.pid -ErrorAction SilentlyContinue){Stop-Process -Id $owned.pid}}
+ }
+ return
+}
+if(!(Test-Path -LiteralPath $exe)){throw 'Build fixture first'}
+foreach($port in @(17236,17237)){
+ if(Get-NetUDPEndpoint -LocalPort $port -ErrorAction SilentlyContinue){throw "UDP $port is occupied"}
+ if(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue){throw "TCP $port is occupied"}
+}
+$arguments=@('--port','17236','--http-port','17237','--items',('"'+(Join-Path $workspaceRoot 'GrowtopiaServer/GrowtopiaGame/items.dat')+'"'),'--assets',('"'+(Join-Path $workspaceRoot 'GrowtopiaServer/GrowtopiaGame')+'"'),'--capture-dir',('"'+(Join-Path $fixtureRoot 'modern559-logs')+'"'))
+$process=Start-Process -FilePath $exe -ArgumentList $arguments -WorkingDirectory $fixtureRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $fixtureRoot 'modern559-listener.stdout.log') -RedirectStandardError (Join-Path $fixtureRoot 'modern559-listener.stderr.log')
+@{pid=$process.Id;executable=$exe;udp_port=17236;http_port=17237;synthetic=$true} | ConvertTo-Json | Set-Content -LiteralPath $pidPath
+$process | Select-Object Id,ProcessName

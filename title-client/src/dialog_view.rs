@@ -8,6 +8,165 @@ use crate::{
 mod tests {
     use super::*;
     #[test]
+    fn captured_modern_dialog_gallery_with_original_assets() {
+        let workspace = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let root = workspace.parent().unwrap().join("Growtopia v2-994");
+        if !root.is_dir() {
+            return;
+        }
+        let mut res = Resources::load(&root).unwrap();
+        let items = crate::items::ItemDatabase::parse_network(
+            &std::fs::read(root.join("items.dat")).unwrap(),
+        )
+        .unwrap();
+        let output = workspace.join("validation/modern-dialog-gallery");
+        std::fs::create_dir_all(&output).unwrap();
+        let mut index = String::from(
+            "# Captured modern dialog gallery\n\nGenerated from sanitized capture scripts using original supplied bitmap fonts and available original textures. Modern custom layouts use the reconstruction's scrollable-list presentation; missing modern banners use visible text. This gallery establishes rendering coverage, not native visual parity.\n\n",
+        );
+        for (name, script, store) in [
+            (
+                "gazette-96",
+                include_str!("dialog_fixtures/modern-96.txt"),
+                false,
+            ),
+            (
+                "trash-294",
+                include_str!("dialog_fixtures/modern-294.txt"),
+                false,
+            ),
+            (
+                "drop-302",
+                include_str!("dialog_fixtures/modern-302.txt"),
+                false,
+            ),
+            (
+                "self-310",
+                include_str!("dialog_fixtures/modern-310.txt"),
+                false,
+            ),
+            (
+                "sign-319",
+                include_str!("dialog_fixtures/modern-319.txt"),
+                false,
+            ),
+            (
+                "lock-private-351",
+                include_str!("dialog_fixtures/modern-351.txt"),
+                false,
+            ),
+            (
+                "lock-public-376",
+                include_str!("dialog_fixtures/modern-376.txt"),
+                false,
+            ),
+            (
+                "store-home-465",
+                include_str!("dialog_fixtures/modern-store-465.txt"),
+                true,
+            ),
+            (
+                "store-locks-468",
+                include_str!("dialog_fixtures/modern-store-468.txt"),
+                true,
+            ),
+        ] {
+            let profile = crate::protocol::ProtocolVersion::Modern559;
+            let dialog = if store {
+                Dialog::parse_store_for_profile(script.as_bytes(), profile)
+            } else {
+                Dialog::parse_for_profile(script.as_bytes(), profile)
+            }
+            .unwrap();
+            for record in &dialog.records {
+                if let Record::Label { icon: Some(id), .. } = record {
+                    if let Some(item) = items.records.get(*id as usize) {
+                        let name = format!("game/{}", String::from_utf8_lossy(&item.texture));
+                        if !res.textures.contains_key(&name) {
+                            if let Ok(texture) = crate::assets::load_texture(root.join(&name)) {
+                                res.textures.insert(name, texture);
+                            }
+                        }
+                    }
+                }
+            }
+            let limit = scroll_limit(&dialog, &res);
+            let pages = (limit / 600.).ceil() as usize + 1;
+            index.push_str(&format!(
+                "## {name}\n\n{} records, {pages} pages.\n\n",
+                dialog.records.len()
+            ));
+            for page in 0..pages {
+                let mut canvas = Canvas::new(1024, 768);
+                canvas.fill([88, 208, 230, 255]);
+                let view = View {
+                    scroll: (page as f32 * 600.).min(limit),
+                    ..Default::default()
+                };
+                draw(&mut canvas, &res, &dialog, &view, 0., |canvas, id, rect| {
+                    if let Some(item) = items.records.get(id as usize) {
+                        crate::tile_visuals::draw_icon(canvas, &res.textures, item, rect);
+                    }
+                });
+                let file = format!("{name}-{page:02}.png");
+                canvas.write_png(&output.join(&file)).unwrap();
+                index.push_str(&format!("![{name} page {page}]({file})\n\n"));
+                assert!(canvas.hits.iter().all(|hit| hit.rect.x >= 0.
+                    && hit.rect.y >= 0.
+                    && hit.rect.x + hit.rect.w <= 1024.
+                    && hit.rect.y + hit.rect.h <= 768.));
+            }
+        }
+        std::fs::write(output.join("README.md"), index).unwrap();
+    }
+    #[test]
+    fn captured_modern_action_rows_remain_reachable_when_scrolled() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap()
+            .join("Growtopia v2-994");
+        if !root.is_dir() {
+            return;
+        }
+        let res = Resources::load(&root).unwrap();
+        for (name, script) in [
+            ("gazette", include_str!("dialog_fixtures/modern-96.txt")),
+            ("self", include_str!("dialog_fixtures/modern-310.txt")),
+            ("sign", include_str!("dialog_fixtures/modern-319.txt")),
+            ("lock", include_str!("dialog_fixtures/modern-351.txt")),
+        ] {
+            let dialog = Dialog::parse_for_profile(
+                script.as_bytes(),
+                crate::protocol::ProtocolVersion::Modern559,
+            )
+            .unwrap();
+            let (rows, _) = layout(&dialog, &res);
+            for row in rows {
+                let expected = match &dialog.records[row.record] {
+                    Record::Button { .. } | Record::Link { .. } => Action::DialogButton(row.record),
+                    Record::Input(index) => Action::DialogInput(*index),
+                    Record::Checkbox(index) => Action::DialogCheckbox(*index),
+                    _ => continue,
+                };
+                let mut canvas = Canvas::new(1024, 768);
+                let view = View {
+                    scroll: (row.y - 12.).clamp(0., scroll_limit(&dialog, &res)),
+                    ..Default::default()
+                };
+                draw(&mut canvas, &res, &dialog, &view, 0., |_, _, _| {});
+                assert!(
+                    canvas.hits.iter().any(|hit| hit.action == expected),
+                    "{name} row {}",
+                    row.record
+                );
+                assert!(canvas.hits.iter().all(|hit| hit.rect.x >= 0.
+                    && hit.rect.y >= 0.
+                    && hit.rect.x + hit.rect.w <= 1024.
+                    && hit.rect.y + hit.rect.h <= 768.));
+            }
+        }
+    }
+    #[test]
     fn recovered_spacers_and_custom_button_border_produce_clickable_confirm() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
@@ -247,7 +406,7 @@ fn layout(dialog: &Dialog, res: &Resources) -> (Vec<Row>, f32) {
                     f32::from(res.normal.line_height)
                 },
             ),
-            Record::Button { text, .. } => {
+            Record::Button { text, .. } | Record::Link { text, .. } => {
                 y += 5.;
                 let text = wrap(res, text, 0.61538464, body_width - 60.);
                 let height = text.lines().count().max(1) as f32 * 49.23077 + 18.;
@@ -262,6 +421,7 @@ fn layout(dialog: &Dialog, res: &Resources) -> (Vec<Row>, f32) {
                 let height = text.lines().count().max(1) as f32 * 38.4;
                 (text, height)
             }
+            Record::Image { caption, .. } => (wrap(res, caption, 0.48, body_width - 17.), 115.),
             Record::Input(index) => {
                 y += 5.;
                 let text = wrap(res, &dialog.inputs[*index].label, 0.48, body_width * 0.5);
@@ -347,7 +507,7 @@ pub fn draw(
         let top = body.y + (row.y - scroll) * s;
         match &dialog.records[row.record] {
             Record::Spacer { .. } => {}
-            Record::Button { .. } => {
+            Record::Button { .. } | Record::Link { .. } => {
                 let budget = body_width - 40.;
                 let scale = 0.61538464
                     * ((budget - 20.) / width(res, &row.text, 0.61538464).max(1.)).min(1.);
@@ -416,6 +576,24 @@ pub fn draw(
                     x
                 };
                 c.text(&res.big, &row.text, left, top, 0.48 * s, WHITE, false);
+            }
+            Record::Image { path, .. } => {
+                if let Some(texture) = res.textures.get(path) {
+                    c.texture(
+                        texture,
+                        Rect {
+                            x,
+                            y: top,
+                            w: (body_width - 30.) * s,
+                            h: 110. * s,
+                        },
+                        WHITE,
+                    );
+                } else {
+                    // Modern server banners may not exist in the supplied legacy
+                    // media pack. Keep the content visible instead of panicking.
+                    c.text(&res.big, &row.text, x, top, 0.48 * s, WHITE, false);
+                }
             }
             Record::Input(index) => {
                 let input = &dialog.inputs[*index];
