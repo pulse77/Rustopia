@@ -37,10 +37,23 @@ pub fn ordinary(action: u8) -> bool {
     )
 }
 
-/// Explicit private-fixture shortcut; these sprays all instantly mature a tree.
-/// This is not the recovered native fertilizer rule or a generic consumable handler.
-pub fn instant_fertilizer(id: u16, action: u8) -> bool {
-    action == 8 && matches!(id, 228 | 1062 | 1778 | 10672)
+/// Windows cursor1401bb140 classifies consumables by ItemInfo action, not ID.
+/// Success, target-specific rules and inventory debits belong to server replies.
+pub fn consumable(action: u8) -> bool {
+    action == 8
+}
+
+/// Windows1401bb140: special ray items extend the ordinary build rectangle.
+/// Equipment getter140246ce0 returns avatar+33c; its +10 is wire clothing slot5.
+/// Other equipment-derived build-range modifiers are not recovered here.
+pub fn consumable_reach(id: u16, clothing: &[u16; 9]) -> Option<f32> {
+    if matches!(id, 0xe78 | 0x10bc | 0x18b6) {
+        None
+    } else if (0x12ec..0x12f1).contains(&id) {
+        Some(if clothing[5] == 0x12e8 { 160. } else { 96. })
+    } else {
+        Some(64.)
+    }
 }
 
 pub fn tile_change_at(
@@ -89,7 +102,9 @@ pub fn tile_change_at(
         ));
         Ok(Some(id))
     } else {
-        if !ordinary(item.action) {
+        // A server subtype3 is explicitly placement, even for an action8 ID.
+        // It is distinct from merely sending a consumable-use request.
+        if !ordinary(item.action) && !consumable(item.action) {
             return Err(format!(
                 "unsupported placement action {} for item {id}",
                 item.action

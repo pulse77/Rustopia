@@ -55,6 +55,15 @@ Console scrolling remains pending native UI verification.
 
 ## Inventory and ordinary block interactions
 
+Consumables (metadata action8) now use the recovered shared2.994 path: select
+an item and click a nearby tile. Empty/occupied targets can send attempts;
+the server decides success and consumption. Spray use emits a puff without
+the ordinary placement hand pose; Water Bucket emits splash droplets/audio.
+The333ms repeat gate is shared across consumable selections. The private
+fixture's instant fertilizer rule is still a server shortcut. See
+[consumable recovery and native verification](../docs/consumables/README.md)
+for coverage and unsupported effects.
+
 The world HUD uses the original framed inventory grid, four-slot quickbar,
 yellow selection corners, action column and right-hand hamburger icon. Click
 the inventory/console handles briefly to fold them, or hold and drag vertically

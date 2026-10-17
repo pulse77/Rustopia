@@ -1,0 +1,12 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"instructions\":[{\"address\":\"1401bc6c8\",\"instruction\":\"PUSH RBX\"},{\"address\":\"1401bc6ca\",\"instruction\":\"SUB RSP,0x20\"},{\"address\":\"1401bc6ce\",\"instruction\":\"INC dword ptr [0x14040b3cc]\"},{\"address\":\"1401bc6d4\",\"instruction\":\"MOV RBX,RCX\"},{\"address\":\"1401bc6d7\",\"instruction\":\"MOV ECX,0x1\"},{\"address\":\"1401bc6dc\",\"instruction\":\"CALL 0x140008a88\"},{\"address\":\"1401bc6e1\",\"instruction\":\"CMP dword ptr [RBX + 0x104],EAX\"},{\"address\":\"1401bc6e7\",\"instruction\":\"JBE 0x1401bc6ed\"},{\"address\":\"1401bc6e9\",\"instruction\":\"XOR AL,AL\"},{\"address\":\"1401bc6eb\",\"instruction\":\"JMP 0x1401bc704\"},{\"address\":\"1401bc6ed\",\"instruction\":\"MOV ECX,0x1\"},{\"address\":\"1401bc6f2\",\"instruction\":\"CALL 0x140008a88\"},{\"address\":\"1401bc6f7\",\"instruction\":\"ADD EAX,0x14d\"},{\"address\":\"1401bc6fc\",\"instruction\":\"MOV dword ptr [RBX + 0x104],EAX\"},{\"address\":\"1401bc702\",\"instruction\":\"MOV AL,0x1\"},{\"address\":\"1401bc704\",\"instruction\":\"ADD RSP,0x20\"},{\"address\":\"1401bc708\",\"instruction\":\"POP RBX\"},{\"address\":\"1401bc709\",\"instruction\":\"RET\"}],\"count\":18}"
+    }
+  ],
+  "structuredContent": {
+    "result": "{\"instructions\":[{\"address\":\"1401bc6c8\",\"instruction\":\"PUSH RBX\"},{\"address\":\"1401bc6ca\",\"instruction\":\"SUB RSP,0x20\"},{\"address\":\"1401bc6ce\",\"instruction\":\"INC dword ptr [0x14040b3cc]\"},{\"address\":\"1401bc6d4\",\"instruction\":\"MOV RBX,RCX\"},{\"address\":\"1401bc6d7\",\"instruction\":\"MOV ECX,0x1\"},{\"address\":\"1401bc6dc\",\"instruction\":\"CALL 0x140008a88\"},{\"address\":\"1401bc6e1\",\"instruction\":\"CMP dword ptr [RBX + 0x104],EAX\"},{\"address\":\"1401bc6e7\",\"instruction\":\"JBE 0x1401bc6ed\"},{\"address\":\"1401bc6e9\",\"instruction\":\"XOR AL,AL\"},{\"address\":\"1401bc6eb\",\"instruction\":\"JMP 0x1401bc704\"},{\"address\":\"1401bc6ed\",\"instruction\":\"MOV ECX,0x1\"},{\"address\":\"1401bc6f2\",\"instruction\":\"CALL 0x140008a88\"},{\"address\":\"1401bc6f7\",\"instruction\":\"ADD EAX,0x14d\"},{\"address\":\"1401bc6fc\",\"instruction\":\"MOV dword ptr [RBX + 0x104],EAX\"},{\"address\":\"1401bc702\",\"instruction\":\"MOV AL,0x1\"},{\"address\":\"1401bc704\",\"instruction\":\"ADD RSP,0x20\"},{\"address\":\"1401bc708\",\"instruction\":\"POP RBX\"},{\"address\":\"1401bc709\",\"instruction\":\"RET\"}],\"count\":18}"
+  },
+  "isError": false
+}

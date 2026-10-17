@@ -115,6 +115,7 @@ pub struct Session {
     pub dialog: Option<crate::dialog::Dialog>,
     pub dialog_revision: u64,
     next_edit: Duration,
+    next_consumable: Duration,
     pickup_pending: std::collections::BTreeMap<u32, Duration>,
     validation_pending: bool,
     cache: Option<Vec<u8>>,
@@ -162,6 +163,7 @@ impl Session {
             dialog: None,
             dialog_revision: 0,
             next_edit: Duration::ZERO,
+            next_consumable: Duration::ZERO,
             pickup_pending: std::collections::BTreeMap::new(),
             validation_pending: false,
             cache,
@@ -192,6 +194,7 @@ impl Session {
         self.inventory = crate::inventory::Inventory::default();
         self.pickup_pending.clear();
         self.next_edit = Duration::ZERO;
+        self.next_consumable = Duration::ZERO;
         self.interaction_hint.clear();
         self.state = State::Disconnected;
         self.deadline = None;
@@ -210,6 +213,7 @@ impl Session {
         self.inventory = crate::inventory::Inventory::default();
         self.pickup_pending.clear();
         self.next_edit = Duration::ZERO;
+        self.next_consumable = Duration::ZERO;
         self.interaction_hint.clear();
         self.state = State::Failed(error.into());
         self.deadline = None;
@@ -536,12 +540,19 @@ impl Session {
                             if movement.flags & 0x400 != 0 {
                                 let id = crate::interaction::integer(update.payload, 20)?;
                                 if let Ok(id) = u16::try_from(id) {
-                                    let seed = self
+                                    let action = self
                                         .items
                                         .as_ref()
                                         .and_then(|db| db.records.get(id as usize))
-                                        .is_some_and(|item| item.action == 19);
-                                    player.begin_build(tile, id, seed, &mut self.avatars.effects);
+                                        .map(|item| item.action);
+                                    if let Some(action) = action {
+                                        player.begin_build_with_action(
+                                            tile,
+                                            id,
+                                            action,
+                                            &mut self.avatars.effects,
+                                        );
+                                    }
                                 }
                             } else {
                                 player.begin_hand(tile, false);
@@ -567,6 +578,41 @@ impl Session {
         let Some(Variant::String(name)) = &slots[0] else {
             return Err("callback name must be a string in slot zero".into());
         };
+        if name == b"OnParticleEffect" {
+            // Windows1401af6a4. Type1 uses slot4 as scale and chooses its own
+            // random rotation; composite36 also chooses its own directions.
+            let effect = match slots[1] {
+                Some(Variant::Int(id)) => id,
+                Some(Variant::UInt(id)) => id as i32,
+                _ => return Err("particle effect needs an integer selector".into()),
+            };
+            let Some(Variant::Vec2(position)) = slots[2] else {
+                return Err("particle effect needs a vec2 position".into());
+            };
+            let scale = match slots[4] {
+                Some(Variant::Float(value)) => value,
+                None => 0.,
+                _ => return Err("particle effect scale needs a float".into()),
+            };
+            if !(0..309).contains(&effect)
+                || position
+                    .iter()
+                    .any(|v| !v.is_finite() || v.abs() > 1_000_000.)
+                || !scale.is_finite()
+                || scale.abs() > 1024.
+            {
+                return Err("invalid particle effect parameters".into());
+            }
+            if self.state == State::WorldLoaded
+                && !self
+                    .avatars
+                    .effects
+                    .emit_native_particle_scaled(effect, position, scale)
+            {
+                self.interaction_hint = format!("Particle effect {effect} is not implemented yet.");
+            }
+            return Ok(());
+        }
         if self.modern_callback(net_id, &slots)? {
             return Ok(());
         }
@@ -696,6 +742,7 @@ impl Session {
             }
             self.pickup_pending.clear();
             self.next_edit = Duration::ZERO;
+            self.next_consumable = Duration::ZERO;
             self.interaction_hint.clear();
             self.pending.clear(); // Do not apply delayed actor callbacks to a later world.
             self.validation_pending = false;
@@ -960,11 +1007,6 @@ impl Session {
         let world = self.world.as_ref().ok_or("no loaded world")?;
         let i = crate::interaction::index(world, tile)?;
         let id = self.inventory.selected;
-        // All modifying tools share the lock check, including seeds and special requests.
-        // Wrench inspection is server mediated; opening a dialog does not edit the map.
-        if id != 32 && !world.can_edit(i, player.user_id)? {
-            return Err("This tile is locked: you do not have access.".into());
-        }
         if id == 18 {
             if let Some(crate::world::TileExtra::Lock(lock)) = &world.tiles[i].extra {
                 if Some(lock.owner) != player.user_id {
@@ -981,13 +1023,22 @@ impl Session {
             .and_then(|db| db.records.get(id as usize))
             .ok_or("selected item missing metadata")?;
         let wrench = id == 32;
-        let fertilizer = crate::interaction::instant_fertilizer(id, item.action);
-        // Only the special items captured in this session; replies remain unimplemented.
-        let special_request = matches!((id, item.action), (242, 3) | (1404, 8));
+        let consumable = crate::interaction::consumable(item.action);
+        if consumable && self.clock < self.next_consumable {
+            return Ok(false);
+        }
+        // Native consumables send use attempts even in another player's world.
+        // The separate no-consumables predicate14029a7e4 returns false in2.994
+        // (verified XOR AL,AL). The server still decides permissions and success.
+        if !wrench && !consumable && !world.can_edit(i, player.user_id)? {
+            return Err("This tile is locked: you do not have access.".into());
+        }
+        // World Lock uses its separate action3 route; action8 shares consumable use.
+        let special_request = matches!((id, item.action), (242, 3));
         if id != 18
             && !wrench
             && !special_request
-            && !fertilizer
+            && !consumable
             && item.action != 19
             && !crate::interaction::ordinary(item.action)
         {
@@ -998,30 +1049,21 @@ impl Session {
         // Ordinary unmodified cursor reach: Windows1401bb140 expands the collider by64.
         let x = tile[0] as f32 * 32.;
         let y = tile[1] as f32 * 32.;
-        if x + 32. <= player.position[0] - 64.
-            || x >= player.position[0] + player.size[0] + 64.
-            || y + 32. <= player.position[1] - 64.
-            || y >= player.position[1] + player.size[1] + 64.
-        {
-            return Err("Move closer to this tile.".into());
-        }
-        if fertilizer {
-            let target = &world.tiles[i];
-            let Some(crate::world::TileExtra::Tree(tree)) = &target.extra else {
-                return Err("Use fertilizer on a growing tree.".into());
-            };
-            let seed = self
-                .items
-                .as_ref()
-                .unwrap()
-                .records
-                .get(target.foreground as usize)
-                .ok_or("tree missing metadata")?;
-            if seed.action != 19 || tree.elapsed >= seed.grow_time {
-                return Err("This tree is already mature or cannot be fertilized.".into());
+        let reach = if consumable {
+            crate::interaction::consumable_reach(id, &player.clothing)
+        } else {
+            Some(64.)
+        };
+        if let Some(reach) = reach {
+            if x + 32. <= player.position[0] - reach
+                || x >= player.position[0] + player.size[0] + reach
+                || y + 32. <= player.position[1] - reach
+                || y >= player.position[1] + player.size[1] + reach
+            {
+                return Err("Move closer to this tile.".into());
             }
         }
-        if id != 18 && !wrench {
+        if id != 18 && !wrench && !consumable {
             let existing = &world.tiles[i];
             if (if crate::interaction::background(item.action) {
                 existing.background
@@ -1030,7 +1072,7 @@ impl Session {
             }) != 0
                 // Windows1401bb140 permits seed-on-tree attempts via1401ab618/14028f024.
                 // The server decides the recipe and sends inventory/tile replacements.
-                && !((item.action == 19 || fertilizer)
+                && !(item.action == 19
                     && matches!(existing.extra, Some(crate::world::TileExtra::Tree(_))))
             {
                 // Ordinary block attempts present the hand. Seed planting takes a separate route.
@@ -1050,8 +1092,12 @@ impl Session {
             packet[16] |= 0x10;
         }
         self.outgoing.push_back(packet);
-        // Base reload0.2 seconds: native initializer1400035f8; equipment modifiers pending.
-        let seed = item.action == 19;
+        if consumable {
+            // Windows1401bc6c8: shared special-use deadline = tick+0x14d.
+            self.next_consumable = self.clock + Duration::from_millis(333);
+        }
+        // Ordinary reload remains0.2 seconds; consumables use their separate gate above.
+        let action = item.action;
         let player = self
             .avatars
             .actors
@@ -1062,10 +1108,10 @@ impl Session {
             if id == 18 {
                 player.begin_hand(tile, false);
             } else {
-                player.begin_build(tile, id, seed, &mut self.avatars.effects);
+                player.begin_build_with_action(tile, id, action, &mut self.avatars.effects);
             }
         }
-        self.next_edit = self.clock + Duration::from_millis(200);
+        self.next_edit = self.clock + Duration::from_millis(if consumable { 80 } else { 200 });
         self.interaction_hint.clear();
         Ok(true)
     }
@@ -1187,6 +1233,7 @@ impl Session {
         }
         self.pickup_pending.clear();
         self.next_edit = Duration::ZERO;
+        self.next_consumable = Duration::ZERO;
         self.interaction_hint.clear();
         self.pending.clear();
         self.state = State::JoiningWorld;
@@ -1267,6 +1314,7 @@ impl Session {
         }
         self.pickup_pending.clear();
         self.next_edit = Duration::ZERO;
+        self.next_consumable = Duration::ZERO;
         self.interaction_hint.clear();
         self.pending.clear();
         self.deadline = Some(self.clock + Duration::from_secs(10));

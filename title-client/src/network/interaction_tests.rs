@@ -113,7 +113,7 @@ fn protected_session(owner: i32, access: Vec<i32>) -> Session {
 }
 
 #[test]
-fn world_permissions_gate_every_modifying_request_without_predicting_changes() {
+fn world_permissions_gate_placement_but_consumable_attempts_are_server_mediated() {
     for user in [Some(77), Some(1), None] {
         for id in [18, 2, 4, 3, 242, 1404] {
             let mut s = protected_session(1, vec![1]); // netID is not userID.
@@ -127,7 +127,7 @@ fn world_permissions_gate_every_modifying_request_without_predicting_changes() {
             }
             let quantity = s.inventory.quantity(id);
             let revision = s.scene_revision;
-            if user == Some(1) {
+            if user == Some(1) || id == 1404 {
                 assert!(s.edit_tile([2, 3]).unwrap(), "owner item {id}");
                 assert!(s.take_outgoing().is_some());
             } else {
@@ -319,6 +319,203 @@ fn receive(session: &mut Session, bytes: &[u8]) {
     session.receive(bytes, Duration::ZERO).unwrap();
 }
 
+fn consumable_callback(s: &mut Session, args: &[wire::Variant]) -> Result<(), String> {
+    let mut extension = vec![args.len() as u8];
+    for (index, value) in args.iter().enumerate() {
+        extension.push(index as u8);
+        match value {
+            wire::Variant::String(text) => {
+                extension.push(2);
+                extension.extend((text.len() as u32).to_le_bytes());
+                extension.extend(text);
+            }
+            wire::Variant::Int(value) => {
+                extension.push(9);
+                extension.extend(value.to_le_bytes());
+            }
+            wire::Variant::Float(value) => {
+                extension.push(1);
+                extension.extend(value.to_le_bytes());
+            }
+            wire::Variant::Vec2(value) => {
+                extension.push(3);
+                for component in value {
+                    extension.extend(component.to_le_bytes());
+                }
+            }
+            _ => panic!("unsupported callback fixture"),
+        }
+    }
+    let mut bytes = packet(1, -1);
+    integer(&mut bytes, 12, 8);
+    integer(&mut bytes, 52, extension.len() as i32);
+    bytes.extend(extension);
+    s.receive(&bytes, Duration::ZERO)
+}
+
+#[test]
+fn consumables_share_repeat_gate_across_item_switches_and_debit_only_on_delta() {
+    let mut s = session();
+    let db = Arc::make_mut(s.items.as_mut().unwrap());
+    for id in [99, 100] {
+        db.records[id].action = 8;
+    }
+    receive(
+        &mut s,
+        &inventory_packet(&[(18, 1, 0), (99, 1, 0), (100, 1, 0)]),
+    );
+    s.world.as_mut().unwrap().tiles[26].foreground = 2;
+    s.inventory.select(99);
+    assert!(
+        s.edit_tile([2, 3]).unwrap(),
+        "generic action8 on occupied tile"
+    );
+    s.take_outgoing().unwrap();
+    assert!(s.avatars.local().unwrap().pose.interaction.is_none());
+    assert_eq!(s.world.as_ref().unwrap().tiles[26].foreground, 2);
+    assert_eq!(s.inventory.quantity(99), 1);
+    s.inventory.select(100);
+    s.tick(Duration::from_millis(332)).unwrap();
+    assert!(!s.edit_tile([2, 3]).unwrap());
+    assert!(s.take_outgoing().is_none());
+    s.tick(Duration::from_millis(333)).unwrap();
+    assert!(s.edit_tile([2, 3]).unwrap());
+    s.take_outgoing().unwrap();
+    assert_eq!(s.inventory.quantity(100), 1);
+    let mut delta = packet(13, -1);
+    delta[6] = 1;
+    integer(&mut delta, 20, 100);
+    s.receive(&delta, Duration::from_millis(334)).unwrap();
+    assert_eq!(s.inventory.quantity(100), 0);
+    assert_eq!(s.inventory.selected, 18);
+    assert_eq!(s.inventory.quantity(99), 1);
+    assert_eq!(s.world.as_ref().unwrap().tiles[26].foreground, 2);
+}
+
+#[test]
+fn authoritative_consumable_tile_placement_retains_native_placement_debit_rules() {
+    for (actor, no_debit) in [(1, 0.), (1, 1.), (2, 0.)] {
+        let mut s = session();
+        Arc::make_mut(s.items.as_mut().unwrap()).records[99].action = 8;
+        s.inventory.add(99, 2, s.items.as_ref().unwrap()).unwrap();
+        let mut update = tile_packet(actor, 99, [2, 3]);
+        float(&mut update, 40, no_debit);
+        receive(&mut s, &update);
+        assert_eq!(s.world.as_ref().unwrap().tiles[26].foreground, 99);
+        assert_eq!(
+            s.inventory.quantity(99),
+            if actor == 1 && no_debit == 0. { 1 } else { 2 }
+        );
+    }
+}
+
+#[test]
+fn native_consumable_feedback_callbacks_work_in_legacy_without_mutating_inventory() {
+    use wire::Variant::{Float, Int, String as Text, Vec2};
+    let mut s = session();
+    let before = s.inventory.clone();
+    consumable_callback(
+        &mut s,
+        &[
+            Text(b"OnTalkBubble".to_vec()),
+            Int(1),
+            Text(b"Can't use here".to_vec()),
+            Int(0),
+            Int(0),
+        ],
+    )
+    .unwrap();
+    assert_eq!(s.talk_bubbles.back().unwrap().text, "Can't use here");
+    consumable_callback(
+        &mut s,
+        &[
+            Text(b"OnTalkBubble".to_vec()),
+            Int(999),
+            Text(b"Missing actor".to_vec()),
+            Int(0),
+            Int(0),
+        ],
+    )
+    .unwrap();
+    assert_eq!(s.talk_bubbles.len(), 1);
+    consumable_callback(
+        &mut s,
+        &[
+            Text(b"OnTalkBubble".to_vec()),
+            Int(1),
+            Text(b"Optional flags".to_vec()),
+        ],
+    )
+    .unwrap();
+    assert_eq!(s.talk_bubbles.back().unwrap().flags, [0, 0]);
+    for selector in [1, 36] {
+        consumable_callback(
+            &mut s,
+            &[
+                Text(b"OnParticleEffect".to_vec()),
+                Int(selector),
+                Vec2([80., 112.]),
+                Float(0.),
+                Float(1.),
+            ],
+        )
+        .unwrap();
+    }
+    consumable_callback(
+        &mut s,
+        &[
+            Text(b"OnParticleEffect".to_vec()),
+            Int(300),
+            Vec2([80., 112.]),
+        ],
+    )
+    .unwrap();
+    assert!(s.interaction_hint.contains("not implemented"));
+    assert!(
+        consumable_callback(
+            &mut s,
+            &[
+                Text(b"OnParticleEffect".to_vec()),
+                Int(1),
+                Vec2([f32::NAN, 0.])
+            ]
+        )
+        .is_err()
+    );
+    assert_eq!(s.inventory, before);
+    assert!(s.take_outgoing().is_none());
+}
+
+#[test]
+fn consumable_extended_reach_and_global_range_exceptions_still_bound_world_coordinates() {
+    for (id, gear, target, allowed) in [
+        (228, 0, [4, 3], false),
+        (0x12ec, 0, [4, 3], true),
+        (0x12ec, 0, [6, 3], false),
+        (0x12ec, 0x12e8, [6, 3], true),
+        (0xe78, 0, [7, 7], true),
+    ] {
+        let mut s = session();
+        let db = Arc::make_mut(s.items.as_mut().unwrap());
+        let mut item = db.records[2].clone();
+        item.id = id;
+        item.action = 8;
+        db.records.resize(id as usize + 1, item.clone());
+        db.records[id as usize] = item;
+        s.inventory.add(id as u16, 1, db).unwrap();
+        s.inventory.select(id as u16);
+        s.avatars.actors.get_mut(&1).unwrap().clothing[5] = gear;
+        assert_eq!(s.edit_tile(target).is_ok(), allowed, "item{id} gear{gear}");
+    }
+    let mut s = session();
+    Arc::make_mut(s.items.as_mut().unwrap()).records[99].action = 8;
+    s.inventory.add(99, 1, s.items.as_ref().unwrap()).unwrap();
+    s.inventory.select(99);
+    assert!(s.edit_tile([-1, 3]).is_err());
+    assert!(s.edit_tile([8, 3]).is_err());
+    assert!(s.take_outgoing().is_none());
+}
+
 #[test]
 fn hand_feedback_precedes_reply_without_predicting_map_or_inventory_and_remote_use_is_visible() {
     let mut s = session();
@@ -432,7 +629,7 @@ fn seed_placement_is_authoritative_and_occupied_foreground_is_ignored() {
 }
 
 #[test]
-fn fertilizer_requests_wait_for_server_and_reject_invalid_targets() {
+fn consumable_requests_allow_all_targets_and_wait_for_independent_server_updates() {
     let mut s = session();
     let db = Arc::make_mut(s.items.as_mut().unwrap());
     db.records[3].action = 19;
@@ -442,10 +639,14 @@ fn fertilizer_requests_wait_for_server_and_reject_invalid_targets() {
     db.records[228].action = 8;
     receive(&mut s, &inventory_packet(&[(18, 1, 0), (228, 2, 0)]));
     s.inventory.select(228);
-    for foreground in [0, 2, 3] {
+    for (attempt, foreground) in [0, 2, 3].into_iter().enumerate() {
         s.world.as_mut().unwrap().tiles[26].foreground = foreground;
-        assert!(s.edit_tile([2, 3]).unwrap_err().contains("growing tree"));
-        assert!(s.take_outgoing().is_none());
+        assert!(s.edit_tile([2, 3]).unwrap());
+        assert!(s.take_outgoing().is_some());
+        assert_eq!(s.inventory.quantity(228), 2);
+        assert_eq!(s.world.as_ref().unwrap().tiles[26].foreground, foreground);
+        s.tick(Duration::from_millis((attempt as u64 + 1) * 333))
+            .unwrap();
     }
     let tile = &mut s.world.as_mut().unwrap().tiles[26];
     tile.flags = 0x11;
@@ -467,20 +668,29 @@ fn fertilizer_requests_wait_for_server_and_reject_invalid_targets() {
     update[4] = 12;
     update[7] = 1;
     integer(&mut update, 8, 3600);
-    s.receive(&update, Duration::from_millis(250)).unwrap();
+    let used_at = Duration::from_millis(999);
+    s.receive(&update, used_at + Duration::from_millis(250))
+        .unwrap();
     let mut delta = tile_packet(1, 228, [0, 0]);
     delta[4] = 13;
     delta[6] = 1;
-    s.receive(&delta, Duration::from_millis(250)).unwrap();
+    s.receive(&delta, used_at + Duration::from_millis(250))
+        .unwrap();
     assert_eq!(s.inventory.quantity(228), 1);
     let Some(crate::world::TileExtra::Tree(tree)) = &s.world.as_ref().unwrap().tiles[26].extra
     else {
         panic!("tree")
     };
     assert_eq!((tree.elapsed, tree.fruit_count), (3600, 4));
-    s.tick(Duration::from_millis(300)).unwrap();
-    assert!(s.edit_tile([2, 3]).unwrap_err().contains("already mature"));
-    assert!(s.take_outgoing().is_none());
+    s.tick(used_at + Duration::from_millis(332)).unwrap();
+    assert!(!s.edit_tile([2, 3]).unwrap());
+    s.tick(used_at + Duration::from_millis(333)).unwrap();
+    assert!(
+        s.edit_tile([2, 3]).unwrap(),
+        "server decides mature-tree eligibility"
+    );
+    assert!(s.take_outgoing().is_some());
+    assert_eq!(s.inventory.quantity(228), 1);
 }
 
 #[test]
@@ -1103,6 +1313,21 @@ fn tile_wrench_targets_occupied_tiles_without_build_flags_or_inventory_changes()
 #[test]
 fn captured_special_item_requests_do_not_predict_successful_placement() {
     for (id, action, position, tile, captured_hex) in [
+        // Current matched2.994 native consumable recording,2026-10-17.
+        (
+            228u16,
+            8,
+            [1772., 770.],
+            [57, 24],
+            "040000000300000000000000000000000000000000000000e40000000080dd440080404400000000000000000000000039000000180000000000000000",
+        ),
+        (
+            822u16,
+            8,
+            [1772., 770.],
+            [56, 23],
+            "040000000300000000000000000000000000000000000000360300000080dd440080404400000000000000000000000038000000170000000000000074",
+        ),
         (
             242u16,
             3,

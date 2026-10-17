@@ -1,0 +1,12 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"instructions\":[{\"address\":\"14029a7e4\",\"instruction\":\"MOVSS XMM0,dword ptr [0x14036bc8c]\"},{\"address\":\"14029a7ec\",\"instruction\":\"COMISS XMM0,dword ptr [0x14050be18]\"},{\"address\":\"14029a7f3\",\"instruction\":\"JBE 0x14029a802\"},{\"address\":\"14029a7f5\",\"instruction\":\"MOVSX EAX,byte ptr [0x14050be10]\"},{\"address\":\"14029a7fc\",\"instruction\":\"SUB dword ptr [0x14050be14],EAX\"},{\"address\":\"14029a802\",\"instruction\":\"XOR AL,AL\"},{\"address\":\"14029a804\",\"instruction\":\"RET\"}],\"count\":7}"
+    }
+  ],
+  "structuredContent": {
+    "result": "{\"instructions\":[{\"address\":\"14029a7e4\",\"instruction\":\"MOVSS XMM0,dword ptr [0x14036bc8c]\"},{\"address\":\"14029a7ec\",\"instruction\":\"COMISS XMM0,dword ptr [0x14050be18]\"},{\"address\":\"14029a7f3\",\"instruction\":\"JBE 0x14029a802\"},{\"address\":\"14029a7f5\",\"instruction\":\"MOVSX EAX,byte ptr [0x14050be10]\"},{\"address\":\"14029a7fc\",\"instruction\":\"SUB dword ptr [0x14050be14],EAX\"},{\"address\":\"14029a802\",\"instruction\":\"XOR AL,AL\"},{\"address\":\"14029a804\",\"instruction\":\"RET\"}],\"count\":7}"
+  },
+  "isError": false
+}

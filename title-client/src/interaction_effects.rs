@@ -18,6 +18,8 @@ struct Particle {
     frame: u32,
     rotation: f32,
     scale: f32,
+    water: bool,
+    velocity: [f32; 2],
 }
 
 #[derive(Clone, Debug)]
@@ -93,6 +95,99 @@ impl Default for InteractionEffects {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn consumables_emit_once_at_center_and_water_expands_native_droplets() {
+        let mut effects = InteractionEffects::default();
+        effects.emit_consumable(228, [48., 80.]);
+        assert_eq!(effects.particles.len(), 1);
+        assert_eq!(effects.particles[0].position, [48., 80.]);
+        assert_eq!(effects.particles[0].scale, 1.);
+        assert!(!effects.particles[0].water);
+        effects.emit_consumable(822, [48., 80.]);
+        assert_eq!(effects.particles.len(), 11);
+        for p in &effects.particles[1..] {
+            assert!(p.water);
+            assert_eq!(p.remaining, 1.);
+            assert!((40. ..=56.).contains(&p.position[0]));
+            assert!((72. ..=88.).contains(&p.position[1]));
+            assert!((p.velocity[0].hypot(p.velocity[1]) - 60.).abs() < 0.001);
+        }
+        let before = effects.particles[1].clone();
+        effects.tick(0.25);
+        let after = &effects.particles[1];
+        assert_eq!(after.remaining, 0.75);
+        assert_eq!(
+            after.position[0],
+            before.position[0] + before.velocity[0] * 0.25
+        );
+        assert_eq!(
+            after.position[1],
+            before.position[1] + before.velocity[1] * 0.25
+        );
+        assert_eq!(after.velocity[1], before.velocity[1] + 30.);
+        effects.tick(0.75);
+        assert!(effects.particles.is_empty());
+    }
+
+    #[test]
+    fn native_particle_callbacks_preserve_type_one_scale_and_reject_unknowns() {
+        let mut effects = InteractionEffects::default();
+        assert!(effects.emit_native_particle_scaled(1, [16.; 2], 0.));
+        assert_eq!(effects.particles[0].scale, 0.);
+        assert!(effects.emit_native_particle_scaled(1, [16.; 2], 2.));
+        assert_eq!(effects.particles[1].scale, 2.);
+        assert!(!effects.emit_native_particle(999, [16.; 2]));
+        assert!(!effects.emit_native_particle(1, [f32::NAN, 16.]));
+        assert_eq!(effects.particles.len(), 2);
+        assert!(effects.emit_native_particle_scaled(36, [16.; 2], 0.));
+        assert_eq!(effects.particles.len(), 12);
+        assert!(
+            effects.particles[2..]
+                .iter()
+                .all(|p| p.water && p.remaining == 1.)
+        );
+    }
+
+    #[test]
+    fn water_draw_uses_cell_seven_two_lifetime_scale_and_alpha() {
+        let mut rgba = vec![0; 512 * 512 * 4];
+        for y in 512 - 96..512 - 64 {
+            for x in 224..256 {
+                rgba[(y * 512 + x) * 4..(y * 512 + x) * 4 + 4].copy_from_slice(&[255; 4]);
+            }
+        }
+        let textures = HashMap::from([(
+            ASSET.into(),
+            TextureData {
+                width: 512,
+                height: 512,
+                original_width: 512,
+                original_height: 512,
+                rgba,
+            },
+        )]);
+        let mut effects = InteractionEffects::default();
+        effects.emit_consumable(822, [32.; 2]);
+        effects.particles.truncate(1);
+        let p = &mut effects.particles[0];
+        p.position = [32.; 2];
+        p.rotation = 0.;
+        p.remaining = 0.5;
+        let mut canvas = Canvas::new(64, 64);
+        effects.draw(
+            &mut canvas,
+            &textures,
+            &Camera {
+                origin: [0.; 2],
+                zoom: 1.,
+            },
+        );
+        // Canvas blends onto its opaque output buffer; white at alpha127 gives RGB127.
+        assert_eq!(canvas.pixels[(32 * 64 + 32) * 4], 127);
+        assert_eq!(canvas.pixels[(32 * 64 + 32) * 4 + 3], 255);
+        assert_eq!(canvas.pixels[(32 * 64 + 20) * 4 + 3], 0);
+    }
 
     #[test]
     fn planting_sprite_uses_seed_layers_moves_and_fades_without_build_puffs() {
@@ -409,7 +504,55 @@ impl InteractionEffects {
         self.emit(position, 2.);
     }
 
-    fn emit(&mut self, position: [f32; 2], scale: f32) {
+    /// Windows OnBuild1400b626c: action8 emits once, before returning without a hand pose.
+    pub fn emit_consumable(&mut self, item: u16, position: [f32; 2]) {
+        self.emit_native_particle(if item == 822 { 36 } else { 1 }, position);
+    }
+
+    /// Supported native ParticleSystem::Add selectors; unknown effects stay explicit.
+    pub fn emit_native_particle(&mut self, effect: i32, position: [f32; 2]) -> bool {
+        self.emit_native_particle_scaled(effect, position, 1.)
+    }
+
+    /// Type1 retains Add's scale argument. Composite type36 supplies child scale0 itself.
+    pub fn emit_native_particle_scaled(
+        &mut self,
+        effect: i32,
+        position: [f32; 2],
+        scale: f32,
+    ) -> bool {
+        if !position.iter().all(|v| v.is_finite()) || !scale.is_finite() {
+            return false;
+        }
+        if effect == 1 {
+            self.emit(position, scale);
+            return true;
+        }
+        if effect != 36 {
+            return false;
+        }
+        // Add14019a410 effect36 expands ten type35 droplets: +/-8 position,
+        // random0..360 direction, speed60. See docs/consumables/animation.md.
+        for _ in 0..10 {
+            let rotation = self.random() * 360.;
+            let point = [
+                position[0] + self.random() * 16. - 8.,
+                position[1] + self.random() * 16. - 8.,
+            ];
+            let slot = self.emit(point, 1.);
+            let particle = self.particles.iter_mut().find(|p| p.slot == slot).unwrap();
+            particle.water = true;
+            particle.remaining = 1.;
+            particle.rotation = rotation;
+            particle.velocity = [
+                rotation.to_radians().cos() * 60.,
+                rotation.to_radians().sin() * 60.,
+            ];
+        }
+        true
+    }
+
+    fn emit(&mut self, position: [f32; 2], scale: f32) -> usize {
         // 14019a410 chooses the first free native slot, then first lowest priority.
         // All ordinary puffs have priority100, so a full pool replaces slot0.
         let slot = if self.particles.len() == LIMIT {
@@ -429,12 +572,15 @@ impl InteractionEffects {
             frame: 0,
             rotation,
             scale,
+            water: false,
+            velocity: [0.; 2],
         };
         if self.particles.len() == LIMIT {
             self.particles[0] = particle;
         } else {
             self.particles.insert(slot, particle);
         }
+        slot
     }
 
     pub fn tick(&mut self, dt: f32) {
@@ -443,8 +589,20 @@ impl InteractionEffects {
         }
         self.seeds.retain_mut(|seed| seed.tick(dt));
         for particle in &mut self.particles {
+            if particle.water {
+                for axis in 0..2 {
+                    particle.position[axis] += particle.velocity[axis] * dt;
+                }
+            }
             particle.remaining -= dt;
             if particle.remaining <= 0. {
+                continue;
+            }
+            if particle.water {
+                particle.velocity[1] += dt * 120.;
+                particle.rotation = particle.velocity[1]
+                    .atan2(particle.velocity[0])
+                    .to_degrees();
                 continue;
             }
             particle.rotation += dt * 360.;
@@ -471,12 +629,21 @@ impl InteractionEffects {
         };
         for particle in &self.particles {
             let center = camera.project(particle.position);
-            let size = 32. * particle.scale * camera.zoom;
+            let size =
+                32. * if particle.water {
+                    particle.remaining
+                } else {
+                    particle.scale
+                } * camera.zoom;
             canvas.blit_rotated(
                 texture,
                 Rect {
-                    x: (particle.frame * 32) as f32,
-                    y: 0.,
+                    x: if particle.water {
+                        7. * 32.
+                    } else {
+                        (particle.frame * 32) as f32
+                    },
+                    y: if particle.water { 2. * 32. } else { 0. },
                     w: 32.,
                     h: 32.,
                 },
@@ -486,7 +653,16 @@ impl InteractionEffects {
                     w: size,
                     h: size,
                 },
-                [255; 4],
+                [
+                    255,
+                    255,
+                    255,
+                    if particle.water {
+                        (particle.remaining * 255.) as u8
+                    } else {
+                        255
+                    },
+                ],
                 false,
                 particle.rotation,
                 center,

@@ -1,0 +1,12 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"name\":\"FUN_1402761e4\",\"address\":\"1402761e4\",\"decompiled\":\"\\r\\nushort FUN_1402761e4(longlong param_1)\\r\\n\\r\\n{\\r\\n  return *(ushort *)(param_1 + 0x72) >> 1 & 1;\\r\\n}\\r\\n\\r\\n\"}"
+    }
+  ],
+  "structuredContent": {
+    "result": "{\"name\":\"FUN_1402761e4\",\"address\":\"1402761e4\",\"decompiled\":\"\\r\\nushort FUN_1402761e4(longlong param_1)\\r\\n\\r\\n{\\r\\n  return *(ushort *)(param_1 + 0x72) >> 1 & 1;\\r\\n}\\r\\n\\r\\n\"}"
+  },
+  "isError": false
+}

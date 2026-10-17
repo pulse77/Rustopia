@@ -1,5 +1,11 @@
 # Instant fertilizer shortcut
 
+Update2026-10-17: the client-side four-ID exception and local growing-tree
+restriction below have been superseded by the recovered shared consumable path
+in [consumable handling](consumables/README.md). The private server's instant
+growth shortcut remains unchanged. Item-specific rejections now come from the
+server; use attempts can still show the native puff/splash without consumption.
+
 Implemented 2026-10-17 at the user's request as a deliberately trivial private
 fixture rule. It is not recovered native fertilizer behavior. No original client
 was launched or inspected for this change.

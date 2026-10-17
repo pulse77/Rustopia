@@ -185,6 +185,7 @@ impl Session {
         self.dialog = None;
         self.pickup_pending.clear();
         self.next_edit = Duration::ZERO;
+        self.next_consumable = Duration::ZERO;
         self.validation_pending = false;
         self.talk_bubbles.clear();
         self.sounds.clear();
@@ -198,12 +199,13 @@ impl Session {
         net_id: i32,
         slots: &[Option<Variant>; 7],
     ) -> Result<bool, String> {
-        if !self.profile.modern() {
-            return Ok(false);
-        }
         let Some(Variant::String(name)) = &slots[0] else {
             return Ok(false);
         };
+        // Windows2.994 also registers OnTalkBubble at1401ad2ec.
+        if !self.profile.modern() && name != b"OnTalkBubble" {
+            return Ok(false);
+        }
         match name.as_slice() {
             b"OnSendToServer" => {
                 if self.redirect_count >= 32 {
@@ -271,10 +273,20 @@ impl Session {
             }
             b"OnTalkBubble" => {
                 let actor = int(&slots[1])?;
+                if !self.profile.modern() && !self.avatars.actors.contains_key(&actor) {
+                    return Ok(true);
+                }
                 let Some(Variant::String(text)) = &slots[2] else {
                     return Err("talk bubble needs text".into());
                 };
-                let flags = [int(&slots[3])? as u32, int(&slots[4])? as u32];
+                let flag = |value: &Option<Variant>| {
+                    if value.is_none() && !self.profile.modern() {
+                        Ok(0)
+                    } else {
+                        int(value).map(|v| v as u32)
+                    }
+                };
+                let flags = [flag(&slots[3])?, flag(&slots[4])?];
                 if self.talk_bubbles.len() >= 32 {
                     self.talk_bubbles.pop_front();
                 }

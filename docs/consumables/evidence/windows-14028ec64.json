@@ -1,0 +1,5 @@
+{
+  "name": "FUN_14028ec64",
+  "address": "14028ec64",
+  "decompiled": "\r\nvoid FUN_14028ec64(longlong param_1)\r\n\r\n{\r\n  ushort uVar1;\r\n  longlong lVar2;\r\n  \r\n  uVar1 = *(ushort *)(param_1 + 4);\r\n  lVar2 = FUN_1400a20d8();\r\n  FUN_1402761e4((ulonglong)uVar1 * 0x378 + *(longlong *)(lVar2 + 8));\r\n  return;\r\n}\r\n\r\n"
+}

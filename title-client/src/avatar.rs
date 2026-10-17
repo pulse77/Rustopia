@@ -524,6 +524,28 @@ impl Player {
         self.record_interaction(tile, build, 0);
     }
     /// Windows OnBuild1400b626c returns before entering the hand pose for seeds.
+    pub fn begin_build_with_action(
+        &mut self,
+        tile: [i32; 2],
+        item: u16,
+        action: u8,
+        effects: &mut crate::interaction_effects::InteractionEffects,
+    ) {
+        if action == 8 {
+            effects.emit_consumable(
+                item,
+                [tile[0] as f32 * 32. + 16., tile[1] as f32 * 32. + 16.],
+            );
+            if item == 822 {
+                self.sound("audio/splash.wav");
+            }
+            self.record_interaction(tile, true, item);
+            return;
+        }
+        self.begin_build(tile, item, action == 19, effects);
+    }
+
+    /// Windows OnBuild1400b626c returns before entering the hand pose for seeds.
     pub fn begin_build(
         &mut self,
         tile: [i32; 2],
@@ -638,6 +660,24 @@ mod modern_protocol_tests;
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    #[test]
+    fn consumable_build_returns_without_hand_pose_for_local_and_remote() {
+        for local in [true, false] {
+            let (_, _, mut player) = scene();
+            player.local = local;
+            let mut effects = crate::interaction_effects::InteractionEffects::default();
+            player.begin_build_with_action([2, 3], 228, 8, &mut effects);
+            assert!(player.pose.interaction.is_none());
+            assert_eq!(player.hand_item, 228);
+            assert_eq!(player.hand_tile, [2, 3]);
+            assert_eq!(player.pending_flags & 0xc00, if local { 0xc00 } else { 0 });
+            assert!(player.pending_sounds.is_empty());
+            player.begin_build_with_action([2, 3], 822, 8, &mut effects);
+            assert!(player.pose.interaction.is_none());
+            assert_eq!(player.pending_sounds.pop_front(), Some("audio/splash.wav"));
+            assert!(effects.seed_flights().next().is_none());
+        }
+    }
     #[test]
     fn lava_bounces_reports_burn_and_does_not_invent_local_health() {
         let (world, mut items, mut player) = scene();

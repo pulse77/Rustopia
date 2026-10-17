@@ -1,0 +1,12 @@
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\"140246ce0\":\"\\r\\nlonglong FUN_140246ce0(longlong param_1)\\r\\n\\r\\n{\\r\\n  return param_1 + 0x33c;\\r\\n}\\r\\n\\r\\n\",\"1401aa8f4\":\"\\r\\nfloat FUN_1401aa8f4(longlong param_1)\\r\\n\\r\\n{\\r\\n  return (float)(*(int *)(param_1 + 0x230) + 2) * 32.0;\\r\\n}\\r\\n\\r\\n\"}"
+    }
+  ],
+  "structuredContent": {
+    "result": "{\"140246ce0\":\"\\r\\nlonglong FUN_140246ce0(longlong param_1)\\r\\n\\r\\n{\\r\\n  return param_1 + 0x33c;\\r\\n}\\r\\n\\r\\n\",\"1401aa8f4\":\"\\r\\nfloat FUN_1401aa8f4(longlong param_1)\\r\\n\\r\\n{\\r\\n  return (float)(*(int *)(param_1 + 0x230) + 2) * 32.0;\\r\\n}\\r\\n\\r\\n\"}"
+  },
+  "isError": false
+}
