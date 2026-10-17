@@ -597,6 +597,7 @@ pub fn draw(
             }
             Record::Input(index) => {
                 let input = &dialog.inputs[*index];
+                let displayed = input.display_value();
                 let label = width(res, &row.text, 0.48);
                 c.text(&res.big, &row.text, x, top + 5. * s, 0.48 * s, WHITE, false);
                 let left = (label + 25.).min(body_width - 50.);
@@ -630,7 +631,7 @@ pub fn draw(
                         Rect {
                             x: r.x + 8. * s,
                             y: r.y + 3. * s,
-                            w: width(res, &input.value, 0.48) * s,
+                            w: width(res, &displayed, 0.48) * s,
                             h: 38.4 * s,
                         },
                         [45, 123, 175, 200],
@@ -638,7 +639,7 @@ pub fn draw(
                 }
                 c.text(
                     &res.big,
-                    &input.value,
+                    &displayed,
                     r.x + 8. * s,
                     r.y + 3. * s,
                     0.48 * s,
@@ -648,7 +649,7 @@ pub fn draw(
                 if view.focus == Some(*index) && (time * 2.).fract() < 0.5 {
                     c.rect(
                         Rect {
-                            x: r.x + (8. + width(res, &input.value, 0.48)) * s,
+                            x: r.x + (8. + width(res, &displayed, 0.48)) * s,
                             y: r.y + 4. * s,
                             w: s,
                             h: 40. * s,

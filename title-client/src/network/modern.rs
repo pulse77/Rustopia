@@ -7,6 +7,8 @@ use std::net::{IpAddr, SocketAddr};
 pub struct ConnectionOptions {
     pub profile: ProtocolVersion,
     pub skin_color: Option<u32>,
+    /// Explicit 2.994 credentials. Kept out of Debug and status messages.
+    pub grow_id: Option<(String, String)>,
     /// Fresh text for the initial login; deliberately no Debug implementation.
     pub login: Option<String>,
     /// Full game-server login template when the initial payload is token-only.
@@ -14,6 +16,24 @@ pub struct ConnectionOptions {
 }
 impl ConnectionOptions {
     pub fn validate(&self) -> Result<(), String> {
+        if let Some((name, password)) = &self.grow_id {
+            if self.profile.modern() {
+                return Err("GrowID fields require the 2.994 profile; modern authentication uses a login template".into());
+            }
+            if name.is_empty()
+                || password.is_empty()
+                || name.len() > 1024
+                || password.len() > 1024
+                || [name, password]
+                    .iter()
+                    .any(|s| s.bytes().any(|b| b.is_ascii_control() || b == b'|'))
+            {
+                return Err(
+                    "Enter a GrowID and password without protocol delimiters or control characters"
+                        .into(),
+                );
+            }
+        }
         for text in [&self.login, &self.transfer_login].into_iter().flatten() {
             if text.is_empty()
                 || text.len() > 64 * 1024
@@ -119,7 +139,12 @@ impl Session {
             self.profile.version()
         );
         if !self.profile.modern() {
-            return Ok(default);
+            return Ok(match &self.options.grow_id {
+                Some((name, password)) => {
+                    format!("tankIDName|{name}\ntankIDPass|{password}\n{default}")
+                }
+                None => default,
+            });
         }
         let Some(route) = &self.transfer else {
             return Ok(self.options.login.clone().unwrap_or(default));

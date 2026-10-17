@@ -750,8 +750,6 @@ impl Client {
                         .connection
                         .as_ref()
                         .map(|connection| connection.status());
-                } else if self.settings.use_grow_id && !self.connection_options.profile.modern() {
-                    self.message = Some("The private-server milestone supports guest login. Disable GrowID to connect.".into());
                 } else {
                     let endpoint = match self.server_address.trim().parse::<std::net::SocketAddr>()
                     {
@@ -761,12 +759,21 @@ impl Client {
                             return false;
                         }
                     };
+                    let mut options = self.connection_options.clone();
+                    if !options.profile.modern() {
+                        options.grow_id = self.settings.use_grow_id.then(|| {
+                            (
+                                self.settings.grow_id.clone(),
+                                self.settings.password.clone(),
+                            )
+                        });
+                    }
                     match crate::network::Connection::connect_with_options(
                         endpoint,
                         &self.settings.name,
                         self.items_path.as_deref(),
                         Some(self.media_config.clone()),
-                        self.connection_options.clone(),
+                        options,
                     ) {
                         Ok(connection) => {
                             self.world_renderer = crate::world_view::WorldRenderer::default();
@@ -1138,6 +1145,16 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
         return;
     };
     connection.poll();
+    if let Some((name, password)) = connection.session.account_update.take() {
+        client.settings.grow_id = name;
+        client.edited_fields[1] = true;
+        if let Some(password) = password {
+            client.settings.password = password;
+            client.settings.use_grow_id = true;
+            client.edited_fields[2] = true;
+        }
+        client.dirty = true;
+    }
     if client.dialog_view.revision != connection.session.dialog_revision {
         let icons = connection
             .session
@@ -1919,6 +1936,10 @@ fn draw(
     );
     if client.page == Page::World {
         client.hud.gems = client.connection.as_ref().map_or(0, |c| c.session.gems);
+        client.hud.has_grow_id = client
+            .connection
+            .as_ref()
+            .is_some_and(|c| c.session.has_grow_id);
         if let Some(connection) = &client.connection {
             if let (Some(world), Some(items)) =
                 (&connection.session.world, &connection.session.items)

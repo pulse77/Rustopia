@@ -52,6 +52,16 @@ queued replies, decoded fields and diagnostics in its own
 chat bytes and remain local. See [capture workflow](../docs/server-traffic-capture.md)
 for starting/stopping sessions, format details and verification limits.
 
+## GrowID registration and login
+
+**Get GrowID** requests the connected server's registration form. Generic password
+fields are masked, form submissions retain the raw input, and account settings
+change only after the server's recovered confirmation callbacks. The online
+menu can also send explicit GrowID credentials using the 2.994 login fields.
+The supplied capture listener is guest-only and ignores registration requests,
+so it cannot create an account; after 10 seconds without a form, the Rust client
+shows a server-support hint. See [GrowID evidence and verification limits](../docs/growid/README.md).
+
 ## Chat
 
 In a world, press Enter or click the chat bubble to open chat. Type a message

@@ -10,6 +10,7 @@ use std::collections::HashMap;
 #[derive(Clone)]
 pub struct Hud {
     pub gems: u64,
+    pub has_grow_id: bool,
     pub inventory_open: bool,
     pub console_open: bool,
     pub menu_open: bool,
@@ -60,6 +61,7 @@ impl Default for Hud {
     fn default() -> Self {
         Self {
             gems: 0,
+            has_grow_id: false,
             inventory_open: true,
             console_open: true,
             menu_open: false,
@@ -775,14 +777,18 @@ pub fn draw(
             ("Exit World", Action::LeaveWorld),
             ("Respawn", Action::WorldRespawn),
             ("Options", Action::WorldOptions),
-            ("Get GrowID (`5It's free!``)", Action::WorldGrowId),
+            if hud.has_grow_id {
+                ("Store", Action::InventoryStore)
+            } else {
+                ("Get GrowID (`5It's free!``)", Action::WorldGrowId)
+            },
             ("Back", Action::WorldMenuBack),
         ]
         .into_iter()
         .enumerate()
         {
             let r = rect(v, [260., 140. + 123. * i as f32, 1018., 105.]);
-            if i == 3 {
+            if i == 3 && !hud.has_grow_id {
                 let height = 108. * sy;
                 let scale = height / res.big.line_height as f32;
                 let parts = [

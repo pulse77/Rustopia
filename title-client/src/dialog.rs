@@ -100,14 +100,33 @@ pub struct Checkbox {
     pub checked: bool,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct Input {
     pub name: String,
     pub label: String,
     pub value: String,
     pub max_length: usize,
+    pub password: bool,
+}
+impl std::fmt::Debug for Input {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Input")
+            .field("name", &self.name)
+            .field("label", &self.label)
+            .field("value", &self.display_value())
+            .field("max_length", &self.max_length)
+            .field("password", &self.password)
+            .finish()
+    }
 }
 impl Input {
+    pub fn display_value(&self) -> String {
+        if self.password {
+            "*".repeat(self.value.len())
+        } else {
+            self.value.clone()
+        }
+    }
     pub fn append(&mut self, text: &str) {
         for byte in text.bytes().filter(|b| (0x20..=0x7e).contains(b)) {
             if self.value.len() >= self.max_length {
@@ -203,7 +222,7 @@ impl Dialog {
                     text: colored(fields[1]),
                     center: fields[2] == "center",
                 }),
-                "add_text_input" if fields.len() >= 5 => {
+                "add_text_input" | "add_text_input_password" if fields.len() >= 5 => {
                     let max_length = fields[4]
                         .parse::<usize>()
                         .map_err(|_| "invalid dialog input length")?;
@@ -215,6 +234,7 @@ impl Dialog {
                         label: colored(fields[2]),
                         value: String::new(),
                         max_length,
+                        password: fields[0] == "add_text_input_password",
                     };
                     // Native paste truncates bytes before printable-ASCII filtering.
                     input.value.extend(
@@ -285,6 +305,7 @@ impl Dialog {
                         label: format!("{} (player net ID)", colored(fields[2])),
                         value: String::new(),
                         max_length: 10,
+                        password: false,
                     });
                     dialog.records.push(Record::Input(index));
                 }
@@ -591,6 +612,7 @@ mod tests {
             label: String::new(),
             value: String::new(),
             max_length: 3,
+            password: false,
         };
         input.append("a|\n2\u{e9}z");
         assert_eq!(input.value, "a|2");

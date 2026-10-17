@@ -55,6 +55,9 @@ pub const CONSOLE_HISTORY_LIMIT: usize = 512;
 #[path = "dialog_tests.rs"]
 mod dialog_tests;
 #[cfg(test)]
+#[path = "growid_tests.rs"]
+mod growid_tests;
+#[cfg(test)]
 #[path = "player_tests.rs"]
 mod player_tests;
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -86,6 +89,10 @@ pub enum ItemSource {
 }
 
 pub struct Session {
+    pub has_grow_id: bool,
+    /// Server-confirmed credentials awaiting application to the local settings.
+    pub account_update: Option<(String, Option<String>)>,
+    grow_id_deadline: Option<Duration>,
     pub profile: ProtocolVersion,
     options: ConnectionOptions,
     redirect: Option<modern::Redirect>,
@@ -134,6 +141,9 @@ impl Session {
             return Err("guest name must contain 1..18 ASCII letters or digits".into());
         }
         Ok(Self {
+            has_grow_id: false,
+            account_update: None,
+            grow_id_deadline: None,
             profile: ProtocolVersion::Legacy2994,
             options: ConnectionOptions::default(),
             redirect: None,
@@ -183,6 +193,7 @@ impl Session {
         }
     }
     pub fn disconnected(&mut self) {
+        self.grow_id_deadline = None;
         self.sounds.clear();
         self.talk_bubbles.clear();
         self.redirect = None;
@@ -202,6 +213,7 @@ impl Session {
         self.outgoing.clear();
     }
     pub fn fail(&mut self, error: impl Into<String>) {
+        self.grow_id_deadline = None;
         self.sounds.clear();
         self.talk_bubbles.clear();
         self.redirect = None;
@@ -222,6 +234,17 @@ impl Session {
     }
     pub fn tick(&mut self, now: Duration) -> Result<(), String> {
         self.clock = now;
+        if self
+            .grow_id_deadline
+            .is_some_and(|deadline| now >= deadline)
+        {
+            self.grow_id_deadline = None;
+            self.interaction_hint = "The server did not send a GrowID form. This server may not support account creation.".into();
+            self.console.push_back(self.interaction_hint.clone());
+            if self.console.len() > CONSOLE_HISTORY_LIMIT {
+                self.console.pop_front();
+            }
+        }
         self.avatars.visual_time = now;
         self.talk_bubbles.retain(|b| now < b.expires);
         if let Some(world) = &mut self.world {
@@ -578,6 +601,44 @@ impl Session {
         let Some(Variant::String(name)) = &slots[0] else {
             return Err("callback name must be a string in slot zero".into());
         };
+        if name == b"SetHasGrowID" || name == b"GrowIDChanged" {
+            // Windows1401adbec /1401ade94, NetGame+0x1f4. Read all arguments
+            // before changing state so malformed callbacks cannot partially commit.
+            let enabled = match slots[1] {
+                Some(Variant::Int(v)) => v != 0,
+                Some(Variant::UInt(v)) => v != 0,
+                _ => return Err("GrowID callback needs an integer flag".into()),
+            };
+            let update = if enabled {
+                let Some(Variant::String(id)) = &slots[2] else {
+                    return Err("GrowID callback needs an account name".into());
+                };
+                let id = String::from_utf8(id.clone()).map_err(|_| "invalid GrowID encoding")?;
+                let password = if name == b"SetHasGrowID" {
+                    let Some(Variant::String(password)) = &slots[3] else {
+                        return Err("SetHasGrowID needs a password string".into());
+                    };
+                    Some(
+                        String::from_utf8(password.clone())
+                            .map_err(|_| "invalid password encoding")?,
+                    )
+                } else {
+                    None
+                };
+                Some((id, password))
+            } else {
+                None
+            };
+            self.has_grow_id = enabled;
+            if let Some((id, password)) = update {
+                // A following rename in the same network poll must not discard
+                // the password supplied by SetHasGrowID just before it.
+                let password = password.or_else(|| self.account_update.take().and_then(|(_, p)| p));
+                self.account_update = Some((id, password));
+            }
+            self.grow_id_deadline = None;
+            return Ok(());
+        }
         if name == b"OnParticleEffect" {
             // Windows1401af6a4. Type1 uses slot4 as scale and chooses its own
             // random rotation; composite36 also chooses its own directions.
@@ -759,6 +820,7 @@ impl Session {
             }
             self.deadline = None;
         } else if name == b"OnDialogRequest" {
+            self.grow_id_deadline = None;
             let Some(Variant::String(payload)) = &slots[1] else {
                 return Err("OnDialogRequest needs a string in slot one".into());
             };
@@ -1270,7 +1332,17 @@ impl Session {
                 }
                 "action|respawn\n".into()
             }
-            "growid" => "action|growid\n".into(),
+            "growid" => {
+                if self.has_grow_id {
+                    return Err("This player already has a GrowID.".into());
+                }
+                if self.grow_id_deadline.is_some() {
+                    return Ok(());
+                }
+                // Rewrite feedback policy; the native client waits silently.
+                self.grow_id_deadline = Some(self.clock + Duration::from_secs(10));
+                "action|growid\n".into()
+            }
             "friends" => "action|friends\n".into(),
             "store" => "action|store\nlocation|bottommenu\n".into(),
             "gem_store" => "action|store\nlocation|gem\n".into(),
@@ -1390,7 +1462,7 @@ impl Session {
             State::AwaitAcceptance => self
                 .server_message
                 .clone()
-                .unwrap_or("Guest login sent; waiting for acceptance...".into()),
+                .unwrap_or("Login sent; waiting for acceptance...".into()),
             State::AwaitItems { .. } => "Login accepted; downloading item database...".into(),
             State::ItemsValidated {
                 count,
