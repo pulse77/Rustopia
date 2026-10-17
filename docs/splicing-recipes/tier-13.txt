@@ -1,0 +1,79 @@
+Growtopia Wiki - Splicing - Tier 13
+Source: https://growtopia.fandom.com/wiki/Guide:Splicing/Recipe_T11
+Retrieved (UTC): 2026-10-17T11:40:54+00:00
+Attribution: Growtopia Wiki contributors; see source page history.
+Source license: CC-BY-SA (https://www.fandom.com/licensing)
+Export: wiki markup removed; recipe conditions retained.
+Community reference; not verified for Windows 2.994.
+Entries: 70
+
+Action Hero Stubble | Splicing Movie Screen Seed + Tiger Block Seed.
+Adventure Brazier | Splicing Campfire Seed + Torch Seed.
+Adventure Idol Gate | Splicing Dragon Gate Seed + Yellow Block Seed.
+Apron | Splicing Stove Seed + Checker Wallpaper Seed.
+Art Deco Block | Splicing Time-Space Rupture Seed + Grey Block Seed.
+Blueberry Pie | Splicing Stove Seed + Blueberry Seed.
+Blue Hardhat | Splicing Beehive Seed + Pastel Blue Wallpaper Seed.
+Blue Headband | Splicing Golden Halo Seed + Race Start Flag Seed.
+Bulletin Board | Splicing Lattice Background Seed + Chalkboard Seed.
+Caveman Hair | Splicing Skeleton Seed + Terracotta Pot Seed.
+Cavewoman Hair | Splicing Skeleton Seed + Wheat Seed.
+Chef Hat | Splicing Stove Seed + Mushroom Seed.
+Cigar | Splicing Time-Space Rupture Seed + Lava Rock Seed.
+Clouds Background | Splicing Dark Grey Wallpaper Seed + Clouds Seed.
+Command - Long Shot | Splicing Compu Panel Seed + Exclamation Sign Seed.
+Cow | Splicing Refrigerator Seed + Brown Block Seed.
+Dame's Fedora | Splicing Time-Space Rupture Seed + Poppy Seed.
+Dark Walnut Block | Splicing Dark Brown Wallpaper Seed + Dark Brown Block Seed.
+Dark Walnut Ladders | Splicing Dark Brown Wallpaper Seed + Starship Deck Ladders Seed.
+Dark Walnut Wall | Splicing Dark Brown Wallpaper Seed + Red Wood Wall Seed.
+Dinosaur Wallpaper | Splicing Dark Green Wallpaper Seed + Prehistoric Palm Seed.
+Director's Chair | Splicing Theater Curtain Seed + Wooden Chair Seed.
+Eyepatch | Splicing Cannon Seed + Cuzco Wall Mount Seed.
+E-Z Cook Oven | Splicing Stove Seed + Pastel Pink Block Seed.
+Fedora | Splicing Time-Space Rupture Seed + Black Block Seed.
+Fish Medicine | Splicing Lemon Seed + Seaweed Seed.
+Flaming Skull Mask | Splicing Skeleton Seed + Torch Seed.
+Flapper Dress | Splicing Time-Space Rupture Seed + Lava Seed.
+Flapper Headband | Splicing Time-Space Rupture Seed + Daisy Seed.
+Fossil Brush | Splicing Adventure Item - Torch Seed + Rice Seed.
+Fountain | Splicing Fire Hydrant Seed + Gargoyle Seed.
+Game Block | Splicing Slot Machine Seed + Roulette Wheel Seed.
+Goatee | Splicing Evil Brick Background Seed + Cuzco Wall Mount Seed.
+Headsman's Axe | Splicing Pencil Seed + Dragon Gate Seed.
+Holiday Gift Box | Splicing Slot Machine Seed + Treasure Chest Seed.
+Hoop Earrings | Splicing Golden Halo Seed + Poppy Seed.
+Laboratory | Splicing Refrigerator Seed + Biohazard Sign Seed.
+Lazy Cobra | Splicing Great White Shark Seed + Sand Seed.
+Mannequin | Splicing Skeleton Seed + Barrel Seed.
+Neutron Pack | Splicing Flatscreen TV Seed + Military Radio Seed.
+Oxygen Mask | Splicing Fish Tank Seed + Air Vent Seed.
+Parasol | Splicing Clouds Seed + Fire Hydrant Seed.
+Pinstripe Pants | Splicing Time-Space Rupture Seed + Stripey Wallpaper Seed.
+Pinstripe Suit | Splicing Time-Space Rupture Seed + Rose Seed.
+Pirate Hat | Splicing Cannon Seed + Mushroom Seed.
+Pocket Lighter | Splicing Adventure Item - Torch Seed + Aqua Block Seed.
+Red Brimmed Hat | Splicing Dark Red Wallpaper Seed + Sheet Music: Sharp Sax Seed.
+Red Formal Dress | Splicing Dark Red Wallpaper Seed + Sheet Music: Flat Sax Seed.
+Ripper Wings | Splicing Chandelier Seed + Devil Horns Seed.
+Rock N' Roll Wallpaper | Splicing Flowery Wallpaper Seed + Campfire Seed.
+Roshambo Block | Splicing Dice Block Seed + Boulder Seed.
+Skull Wallpaper | Splicing Dark Grey Wallpaper Seed + Skeleton Seed.
+Space Pants | Splicing Dice Block Seed + Grey Block Seed.
+Spatula | Splicing Stove Seed + Picket Fence Seed.
+Spring Crown | Splicing Magic Egg + Golden Halo Seed.
+Stadium | Splicing Open Sign Seed + Dark Grey Block Seed.
+Starship Mess Hall Stool | Splicing Dark Aqua Wallpaper Seed + Starship Wall Seed.
+Starship Mess Hall Table | Splicing Dark Aqua Wallpaper Seed + Starship Light Wall Seed.
+Statue Mouth | Splicing Dragon Gate Seed + Ancient Block Seed.
+Steam Crank | Splicing Fire Hydrant Seed + Steam Tubes Seed.
+Steam Scrambler | Splicing Dice Block Seed + Steam Tubes Seed.
+Steampunk Trenchcoat | Splicing Steam Vent Seed + Diamond-Encrusted Draped Filigreed Jade Block Seed.
+Steam Stomper | Splicing Gothic Building Seed + Big Old Down Arrow Seed.
+Straw Hat | Splicing Wheat Seed + Golden Halo Seed.
+Crimefighter Mask Heroic Boots Heroic Tights Muscle Shirt Super Cape Super Eye Mask Superheroine Top Superhero Mask Super Shirt Super Tights | Splicing Gateway To Adventure Seed + Rainbow Block Seed.
+Tombstone | Splicing Skeleton Seed + Granite Block Seed.
+Tommygun | Splicing Time-Space Rupture Seed + Death Spikes Seed.
+Transmog Crystal | Splicing Achievement Block Seed + Purple Block Seed.
+Victrola | Splicing Time-Space Rupture Seed + Olde Timey Radio Seed.
+Yeonnalligi | Splicing Blue Portal Seed + Orange Portal Seed.

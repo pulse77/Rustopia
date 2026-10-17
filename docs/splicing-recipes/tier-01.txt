@@ -1,0 +1,35 @@
+Growtopia Wiki - Splicing - Tier 1
+Source: https://growtopia.fandom.com/wiki/Guide:Splicing/Recipe_T1
+Retrieved (UTC): 2026-10-17T11:40:54+00:00
+Attribution: Growtopia Wiki contributors; see source page history.
+Source license: CC-BY-SA (https://www.fandom.com/licensing)
+Export: wiki markup removed; recipe conditions retained.
+Community reference; not verified for Windows 2.994.
+Entries: 26
+
+Aqua Cave Crystal | In a Cave-blasted world.
+Boulder | In a Desert-blasted world.
+Cave Background | In a newly-created world.
+Cave Dirt | In a Cave-blasted world.
+Churro Block | From smashing an Ultra Pinata.
+Crystal Block | Its seed is obtained from a Special Event. Can be obtained from Golden Treasure Hoard.
+Dark Cave Background | In a Cave-blasted world.
+Deep Rock | In an Undersea-blasted or Jungle-blasted world.
+Deep Sand | In an Undersea-blasted or Jungle-blasted world.
+Dirt | In a newly-created world.
+Frozen Stone Cliffs | In a Treasure-blasted world.
+Garbage | This item was obtainable in the world GARBAGEMOUNTAIN, which is owned by @HAMUMU. It is also a possible drop from crushing clothes in a Clothing Compactor.
+Happy Unicorn Block | A drop from an Awkward Friendly Unicorn.
+Lava | In a newly-created world.
+Magic Egg | A random drop in a world during Easter Week, or the Easter Basket Pack.
+Mars Rock | In a Mars-blasted world.
+Martian Soil | In a Mars-blasted world.
+Obelisk | In a Desert-blasted world.
+Ocean Rock | In a Beach-blasted or Undersea-blasted world.
+Rock | In a newly-created world.
+Sand | In a Desert-blasted or Beach-blasted world.
+Sandstone Wall | In a Desert-blasted world.
+Starship Floor Tile | In a Starship-blasted world.
+Starship Wall | In a Starship-blasted world.
+Weeping Willow Branch | In a Harvest Moon-blasted world.
+Weeping Willow Foliage | In a Harvest Moon-blasted world.

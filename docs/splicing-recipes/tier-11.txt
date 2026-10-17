@@ -1,0 +1,114 @@
+Growtopia Wiki - Splicing - Tier 11
+Source: https://growtopia.fandom.com/wiki/Guide:Splicing/Recipe_T11
+Retrieved (UTC): 2026-10-17T11:40:54+00:00
+Attribution: Growtopia Wiki contributors; see source page history.
+Source license: CC-BY-SA (https://www.fandom.com/licensing)
+Export: wiki markup removed; recipe conditions retained.
+Community reference; not verified for Windows 2.994.
+Entries: 105
+
+Adventure Checkpoint | Splicing Checkpoint Seed + Happy Joy Plaque Seed.
+Adventure Item - Banana | Splicing Wall Like An Egyptian Seed + Prehistoric Palm Seed.
+Adventure Item - Golden Idol | Splicing Wall Like An Egyptian Seed + Golden Block Seed.
+Adventure Rope Piton | Splicing Adventure Item - Rope Seed + Climbing Wall Seed.
+Air Conditioner | Splicing Air Vent Seed + Solar Panel Seed.
+Air Robinsons | Splicing Race End Flag Seed + Bubble Wrap Seed.
+Aqua Wallpaper | Splicing Aqua Block Seed + Magic Bacon Wallpaper Seed.
+Art Wall | Splicing Magic Bacon Wallpaper Seed + Rainbow Block Seed.
+Audio Rack | Splicing Steam Crossover Seed + Military Radio Seed.
+Backwards Ballcap | Splicing Wooden Platform Seed + Donation Box Seed.
+Baneful Mask | Splicing The Darkness Seed + Plumbing Seed.
+Basketball Hoop | Splicing Adventure Item - Rope Seed + Streetlamp Seed.
+Battle Leash | Splicing Battle Pet Cage Seed + Gem Sign Seed.
+Black Beret | Splicing The Darkness Seed + Jellyfish Seed.
+Black-Rimmed Glasses | Splicing The Darkness Seed + Glass Pane Seed.
+Blackrock Wall | Splicing The Darkness Seed + Lava Rock Seed.
+Black Wallpaper | Splicing Black Block Seed + Magic Bacon Wallpaper Seed.
+Blue Mailbox | Splicing Mailbox Seed + Blue Block Seed.
+Blue Wallpaper | Splicing Blue Block Seed + Magic Bacon Wallpaper Seed.
+Brown Wallpaper | Splicing Brown Block Seed + Magic Bacon Wallpaper Seed.
+Bushy Beard | Splicing Bush Seed + Sequoia Tree Seed.
+Butterfly Hair Pin | Splicing Path Marker Seed + Robot Wants Dubstep Seed.
+Camo Pants | Splicing Prehistoric Palm Seed + Cliffside Seed.
+Cave Entrance | Splicing The Darkness Seed + Cliffside Seed.
+Caveman Club | Splicing Sequoia Tree Seed + Cutaway Building Seed.
+Checkered Dress | Splicing Race End Flag Seed + Checker Wallpaper Seed.
+Chemsynth Solvent | Splicing Chemsynth Tank Seed + Shampoo Seed.
+Chicken | Splicing Rubber Ducky Seed + Clouds Seed.
+Coffee Maker | Splicing Science Station Seed + Exclamation Sign Seed.
+Command - Improved Shot | Splicing Boombox Seed + Military Radio Seed.
+Cybernetic Arm | Splicing Steel Girder Seed + Boombox Seed.
+Diamond Ring | Splicing Golden Block Seed + Crystal Block Seed.
+Disco Ball | Splicing Window Seed + Boombox Seed.
+Display Shelf | Splicing Bookcase Seed + Writing Desk Seed.
+Diving Board Support | Splicing Diving Board Seed + Stage Support Seed.
+Elvish Longbow | Splicing Ladder Seed + Big Old Sideways Arrow Seed.
+Fashionable Dress | Splicing Marquee Block Seed + Jade Block Seed.
+Fire Escape | Splicing Steel Girder Seed + Ladder Seed.
+Fireplace | Splicing Evil Bricks Seed + Golden Block Seed.
+Fishbowl | Splicing Ice Seed + Wooden Window Seed.
+Fishing Rod | Splicing Adventure Item - Rope Seed + Sequoia Tree Seed.
+Fishnet Stockings | Splicing The Darkness Seed + Boombox Seed.
+Flipping Coin | Splicing Golden Block Seed + Sheet Music: Drums Seed.
+Flower Checkpoint | Splicing Flowery Wallpaper Seed + Checkpoint Seed.
+Gold Chain | Splicing Golden Block Seed + Climbing Vine Seed.
+Golden Sword | Splicing Golden Block Seed + Picket Fence Seed.
+Green Wallpaper | Splicing Green Block Seed + Magic Bacon Wallpaper Seed.
+Grey Wallpaper | Splicing Grey Block Seed + Magic Bacon Wallpaper Seed.
+Growbans | Splicing The Darkness Seed + Window Seed.
+GrowBeats Headphones | Splicing Boombox Seed + Note Block Seed.
+Guestbook | Splicing Bookcase Seed + Shop Sign Seed.
+Hanging Guytrap | Splicing Magic Bacon Wallpaper Seed + Rose Seed.
+Happy Sun Shirt | Splicing Solar Panel Seed + Orange Block Seed.
+High Heels | Splicing Stage Support Seed + Jade Block Seed.
+High Tech Block | Splicing Robot Wants Dubstep Seed + Grey Block Seed.
+High Tech Wall | Splicing Robot Wants Dubstep Seed + Black Block Seed.
+Ice Sculptures | Splicing Ice Seed + Glass Block Seed. [Requires Growch heart size 6]
+Jungle Pillar | Splicing Pillar Seed + Ancient Block Seed.
+Knight Helmet | Splicing Grimstone Seed + Steel Girder Seed.
+Locked Adventure Door | Splicing Adventure Item - Key Seed + Barn Door Seed.
+Mega Rock Speaker | Splicing Boombox Seed + Sheet Music: Flat Piano Seed.
+Microwave | Splicing Television Seed + Toxic Waste Barrel Seed.
+Movie Camera | Splicing Porthole Seed + Space Connector Seed.
+Ninja Mask | Splicing The Darkness Seed + Black Block Seed.
+Ninja Slippers | Splicing The Darkness Seed + Brown Block Seed.
+Ninja Tights | Splicing The Darkness Seed + Purple Block Seed.
+Ninja Vest | Splicing The Darkness Seed + Blue Block Seed.
+Orange Wallpaper | Splicing Orange Block Seed + Magic Bacon Wallpaper Seed.
+Pastel Bunny Block | Splicing Magic Egg + Clouds Seed.
+Pastel Tie | Splicing Magic Egg + Ladder Seed.
+Phone Booth | Splicing Password Door Seed + Amber Glass Seed
+Pinball Sproinger | Splicing Pinball Bumper Seed + Mushroom Seed.
+Pith Helmet | Splicing Pillar Seed + Sandstone Seed.
+Puffy Orange Jacket | Splicing Clouds Seed + Orange Stuff Seed.
+Purple Wallpaper | Splicing Purple Block Seed + Magic Bacon Wallpaper Seed.
+Red Sun Dress | Splicing Solar Panel Seed + Red Block Seed.
+Red Wallpaper | Splicing Red Block Seed + Magic Bacon Wallpaper Seed.
+Rhinestone Evening Dress | Splicing Marquee Block Seed + Sandstone Seed.
+Sheet Music: Repeat End | Splicing Sheet Music: Blank Seed + Race End Flag Seed.
+Showgirl Top | Splicing Blue Star Wallpaper Seed + Ice Seed.
+Simple Purple Dress | Splicing Pastel Purple Block Seed + Pastel Purple Flower Block Seed.
+Snowy Rocks | Splicing Ice Seed + Rock Seed.
+Spirit Storage Unit | Splicing Adventure Item - Key Seed + Ancient Stone Gate Seed.
+Sporty Goal | Splicing Adventure Item - Rope Seed + Space Connector Seed.
+Starship Console Panel | Splicing Science Station Seed + Starship Wall Seed.
+Starship Deck Ladders | Splicing Ladder Seed + Starship Floor Tile Seed.
+Starship Floor Grill | Splicing Steel Girder Seed + Starship Floor Tile Seed.
+Starship Light Wall | Splicing Streetlamp Seed + Starship Wall Seed.
+Starship Porthole | Splicing Porthole Seed + Starship Floor Tile Seed.
+Steampunk Corset | Splicing Steam Riser Bellows Seed + Diamond-Encrusted Draped Filigreed Jade Block Seed.
+Steampunk Skirt | Splicing Steam Lifter Piston Seed + Diamond-Encrusted Draped Filigreed Jade Block Seed.
+Steampunk Waistcoat | Splicing Steam Gear Seed + Diamond-Encrusted Draped Filigreed Jade Block Seed.
+Steam Revolver | Splicing Roulette Wheel Seed + Steam Tubes Seed.
+Steam Valve | Splicing Display Block Seed + Big Old Sideways Arrow Seed.
+Sunken Anchor | Splicing Steel Girder Seed + Deep Rock Seed.
+Theater Seat | Splicing Couch Seed + Martian Soil Seed.
+Traffic Barricade | Splicing Table Lamp Seed + Ladder Seed.
+Treasure Chest | Splicing Golden Block Seed + Dresser Seed.
+Undercut Hair | Splicing The Darkness Seed + Death Spikes Seed.
+Venus Guytrap | Splicing Magic Bacon Wallpaper Seed + Daisy Seed.
+Weeping Willow | Splicing Sequoia Tree Seed + Weeping Willow Branch Seed.
+White Wallpaper | Splicing White Block Seed + Magic Bacon Wallpaper Seed.
+Winterfest Checkpoint | Splicing Ice Seed + Checkpoint Seed. [Growch requirement unresolved; source template argument: Witerfest Checkpoint]
+Wizard Hats | Splicing Bookcase Seed + Dreamstone Block Seed.
+Yellow Wallpaper | Splicing Yellow Block Seed + Magic Bacon Wallpaper Seed.

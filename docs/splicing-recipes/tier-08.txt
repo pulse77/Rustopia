@@ -1,0 +1,61 @@
+Growtopia Wiki - Splicing - Tier 8
+Source: https://growtopia.fandom.com/wiki/Guide:Splicing/Recipe_T6
+Retrieved (UTC): 2026-10-17T11:40:54+00:00
+Attribution: Growtopia Wiki contributors; see source page history.
+Source license: CC-BY-SA (https://www.fandom.com/licensing)
+Export: wiki markup removed; recipe conditions retained.
+Community reference; not verified for Windows 2.994.
+Entries: 52
+
+Acid | Splicing Plumbing Seed + Cactus Seed.
+Air Duct | Splicing Dark Grey Block Seed + Grey Block Seed.
+Amphora | Splicing Ancient Stone Gate Seed + Barrel Seed.
+Ancient Block | Splicing Ancient Stone Gate Seed + Mini Blocks Seed.
+Antidote | Splicing Apple Seed + Blueberry Seed.
+Backpack | Splicing Bed Seed + Super Crate Box Seed.
+Big Goofy Teeth | Splicing Magic Egg + Ancient Stone Gate Seed.
+Blue Glass Block | Splicing Blue Block Seed + Glass Block Seed.
+Blue Star Wallpaper | Splicing Blue Block Seed + Amber Glass Seed.
+Checkered Pajamas | Splicing Bed Seed + Checker Wallpaper Seed.
+Cherry | Splicing Dark Red Block Seed + Blueberry Seed.
+Climbing Wall | Splicing Climbing Vine Seed + Cave Column Seed.
+Clown Shoes | Splicing Rubber Ducky Seed + Red Block Seed.
+Copper Plumbing | Splicing Plumbing Seed + Orange Block Seed.
+Coral | Splicing Seaweed Seed + Ocean Rock Seed.
+Dark Blue Block | Splicing Blue Block Seed + Grimstone Seed.
+Das Red Balloon | Splicing Bubble Wrap Seed + Red Block Seed.
+Diving Board | Splicing Sandstone Seed + Wooden Platform Seed.
+Dreamstone Block | Splicing Bed Seed + Orange Block Seed.
+For Sale Sign | Splicing Street Sign Seed + Red Block Seed.
+Gem Sign | Splicing Street Sign Seed + Yellow Block Seed.
+Granite Block | Splicing Sandstone Seed + Stone Wall Seed.
+Iron Bars | Splicing Plumbing Seed + Death Spikes Seed.
+Jade Block | Splicing Dark Aqua Block Seed + Dark Green Block Seed.
+Jodhpurs | Splicing Sandstone Seed + Window Curtains Seed.
+Kansas Curls | Splicing Pastel Yellow Block Seed + Rubber Ducky Seed.
+Long Black Bangs | Splicing Big Old Down Arrow Seed + Black Block Seed.
+Long Blonde Bangs | Splicing Big Old Down Arrow Seed + Sandstone Wall Seed.
+Military Radio | Splicing Sheet Music: Sharp Piano Seed + Biohazard Sign Seed.
+Music Box | Splicing Rubber Ducky Seed + Olde Timey Radio Seed.
+Note Block | Splicing Blue Block Seed + Olde Timey Radio Seed.
+Outie Block | Splicing Bubble Wrap Seed + Pastel Aqua Block Seed.
+Overgrown Vines | Splicing Climbing Vine Seed + Dark Green Block Seed.
+Pastel Blue Block | Splicing Magic Egg + Blue Block Seed.
+Pastel Dress - Orange | Splicing Magic Egg + Pastel Orange Flower Block Seed.
+Peg Leg | Splicing Rubber Ducky Seed + Wooden Table Seed.
+Pitchfork | Splicing Wrought-Iron Fence Seed + Crappy Sign Seed.
+Purple Block | Splicing Blue Block Seed + Red Block Seed.
+Red Sweatpants | Splicing Big Old Down Arrow Seed + White Block Seed.
+Rustic Fence | Splicing Picket Fence Seed + Crappy Sign Seed.
+Screen Door | Splicing Lattice Background Seed + Door Seed.
+Seagull | Splicing Rubber Ducky Seed + Seaweed Seed.
+Secret Of Growtopia | Splicing Secret Passage Seed + Sheet Music: Blank Seed.
+Sheet Music: Bass Note | Splicing Blue Block Seed + Sheet Music: Blank Seed.
+Ski Cap | Splicing Blue Block Seed + Mushroom Seed.
+Sugar Cane | Splicing Happy Joy Plaque Seed + Seaweed Seed.
+Swiss Cheese Block | Splicing Bubble Wrap Seed + Pastel Yellow Block Seed.
+Viney Block | Splicing Dark Green Block Seed + Grass Seed.
+Viney Wallpaper | Splicing Dark Aqua Block Seed + Grass Seed.
+Wall Like An Egyptian | Splicing Sandstone Seed + Mud Glob Seed.
+Western Building | Splicing Tenement Building Seed + Sand Seed.
+Wicker Basket | Splicing Magic Egg + Lattice Background Seed.

@@ -1,0 +1,78 @@
+Growtopia Wiki - Splicing - Tier 7
+Source: https://growtopia.fandom.com/wiki/Guide:Splicing/Recipe_T6
+Retrieved (UTC): 2026-10-17T11:40:54+00:00
+Attribution: Growtopia Wiki contributors; see source page history.
+Source license: CC-BY-SA (https://www.fandom.com/licensing)
+Export: wiki markup removed; recipe conditions retained.
+Community reference; not verified for Windows 2.994.
+Entries: 69
+
+Ancient Stone Gate | Splicing Portcullis Seed + Sandstone Wall Seed.
+Apple | Splicing Blueberry Seed + Red Bricks Seed.
+Aqua Hair | Splicing Happy Unicorn Block Seed + Pastel Aqua Flower Block Seed.
+Arrow Placard | Splicing Big Old Sideways Arrow Seed + Pointy Sign Seed.
+Barky's Mask | Splicing Barrel + Seed Painting: Yerfdog Seed.
+Baseball Bat | Splicing House Entrance Seed + Sign Seed.
+Bed | Splicing Wooden Chair Seed + Mushroom Seed.
+Big Old Down Arrow | Splicing Devil Horns Seed + Pointy Sign Seed.
+Blue Block | Splicing Blueberry Seed + Bricks Seed.
+Brainwave Capacitor | Splicing Olde Timey Radio Seed + Yellow Block Seed.
+Bubble Wrap | Splicing Blueberry Seed + Glass Pane Seed.
+Bunny Ears | Splicing Magic Egg + Polka Dot Block Seed.
+Climbing Vine | Splicing Foliage Seed + Staircase Seed.
+Clown Nose | Splicing Tomato Seed + Happy Joy Plaque Seed.
+Clown Pants | Splicing Happy Joy Plaque Seed + Polka Dot Block Seed.
+Command - Move | Splicing Olde Timey Radio Seed + Pointy Sign Seed.
+Dark Aqua Block | Splicing Grimstone Seed + Aqua Block Seed.
+Dark Brown Block | Splicing Grimstone Seed + Brown Block Seed.
+Dark Green Block | Splicing Grimstone Seed + Green Block Seed.
+Dark Grey Block | Splicing Grimstone Seed + Grey Block Seed.
+Dark Orange Block | Splicing Grimstone Seed + Orange Block Seed.
+Dark Red Block | Splicing Grimstone Seed + Red Block Seed.
+Dark Yellow Block | Splicing Grimstone Seed + Yellow Block Seed.
+Dotted Dress | Splicing Polka Dot Block Seed + Red Royal Wallpaper Seed.
+Gargoyle | Splicing Grimstone Seed + Devil Horns Seed.
+Grey Hair Bun | Splicing Olde Timey Radio Seed + Grey Block Seed.
+Flower Sarong | Splicing Pastel Pink Flower Block Seed + Rose Seed.
+Ice Crust Block | Splicing Water Bucket Seed + Glass Block Seed.
+Just One Boxing Glove | Splicing Blueberry Seed + Red Block Seed.
+Lattice Background | Splicing Wooden Chair Seed + Wooden Background Seed.
+Leaf Block | Splicing Foliage Seed + Pastel Green Flower Block Seed.
+Leopard Leggings | Splicing Pastel Orange Block Seed + Cliffside Seed.
+Long Black Hair | Splicing Portcullis Seed + Black Block Seed.
+Monster Feet | Splicing Devil Horns Seed + Green Block Seed.
+Old-Timey Hat | Splicing Olde Timey Radio Seed + Brown Block Seed.
+Party Polka Shirt | Splicing Polka Dot Block Seed + Blue Royal Wallpaper Seed.
+Pastel Dress - Aqua | Splicing Magic Egg + Pastel Aqua Flower Block Seed.
+Pastel Dress - Green | Splicing Magic Egg + Pastel Green Flower Block Seed.
+Pastel Dress - Pink | Splicing Magic Egg + Pastel Pink Flower Block Seed.
+Pastel Dress - Yellow | Splicing Magic Egg + Pastel Yellow Flower Block Seed.
+Pastel Mondrian Block | Splicing Magic Egg + Grimstone Seed.
+Pastel Orange Flower Block | Splicing Magic Egg + Pastel Orange Block Seed.
+Pickaxe | Splicing Portcullis Seed + Cave Background Seed.
+Picket Fence | Splicing Wooden Chair Seed + White Block Seed.
+Pink Hair | Splicing Happy Unicorn Block Seed + Pastel Pink Flower Block Seed.
+Platinum Blonde Hair | Splicing White Block Seed + Pastel Yellow Flower Block Seed.
+Plumbing | Splicing Bathtub Seed + Green Block Seed.
+Rock Hammer | Splicing Cave Platform Seed + Stalagmite Seed.
+Rubber Ducky | Splicing Bathtub Seed + Painting: Dink Duck Seed.
+Sabertooth-Skin Toga | Splicing Pastel Orange Block Seed + Polka Dot Block Seed.
+Salt Block | Splicing Texas Limestone Seed + Stalactite Seed.
+Sandstone | Splicing Cactus Seed + Dirt Seed.
+School Desk | Splicing Orange Block Seed + Wooden Chair Seed.
+Seaweed | Splicing Bush Seed + Water Bucket Seed.
+Secret Passage | Splicing Big Old Sideways Arrow Seed + Wood Block Seed.
+Sexy Boxers | Splicing Polka Dot Block Seed + Rose Seed.
+Sheet Music: Flat Piano | Splicing Sheet Music: Piano Note Seed + Rock Seed.
+Sheet Music: Flat Sax | Splicing Sheet Music: Sax Note Seed + Rock Seed.
+Sheet Music: Sharp Piano | Splicing Sheet Music: Piano Note Seed + Death Spikes Seed.
+Sheet Music: Sharp Sax | Splicing Sheet Music: Sax Note Seed + Death Spikes Seed.
+Shredded T-Shirt | Splicing Devil Horns Seed + Grey Block Seed.
+Snorkel | Splicing Bathtub Seed + Glass Pane Seed.
+Street Sign | Splicing Pointy Sign Seed + Sidewalk Seed.
+Tangram Block | Splicing Checker Wallpaper Seed + Grey Block Seed.
+Tenement Building | Splicing House Entrance Seed + Garbage Seed.
+Tie Dyed Shirt | Splicing Polka Dot Block Seed + Checker Wallpaper Seed.
+TV Head | Splicing Olde Timey Radio Seed + Wood Block Seed.
+Wrought-Iron Fence | Splicing Portcullis Seed + Pencil Seed.
+Zombie-Stompin' Boots | Splicing Grimstone Seed + Death Spikes Seed.

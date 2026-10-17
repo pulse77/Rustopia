@@ -1,0 +1,25 @@
+Growtopia Wiki - Splicing - Tier 3
+Source: https://growtopia.fandom.com/wiki/Guide:Splicing/Recipe_T1
+Retrieved (UTC): 2026-10-17T11:40:54+00:00
+Attribution: Growtopia Wiki contributors; see source page history.
+Source license: CC-BY-SA (https://www.fandom.com/licensing)
+Export: wiki markup removed; recipe conditions retained.
+Community reference; not verified for Windows 2.994.
+Entries: 16
+
+Amber Glass | Splicing Dirt Seed + Glass Pane Seed.
+Bricks | Splicing Rock Seed + Grass Seed.
+Cargo Shorts | Splicing Dirt Seed + Wood Block Seed.
+Crappy Sign | Splicing Dirt Seed + Door Seed.
+Daisy | Splicing Dirt Seed + Grass Seed.
+Happy Joy Plaque | Splicing Door Seed + Cave Background Seed.
+Mushroom | Splicing Cave Background Seed + Grass Seed.
+Pointy Sign | Splicing Door Seed + Sign Seed.
+Rock Background | Splicing Rock Seed + Door Seed.
+Rose | Splicing Grass Seed + Lava Seed.
+Super Crate Box | Splicing Dirt Seed + Sign Seed.
+Terracotta Pot | Splicing Martian Tree Seed + Martian Soil Seed.
+Torch | Splicing Sign Seed + Lava Seed.
+Wheat | Splicing Grass Seed + Sand Seed.
+Wooden Background | Splicing Grass Seed + Door Seed.
+Wooden Platform | Splicing Wood Block Seed + Grass Seed.

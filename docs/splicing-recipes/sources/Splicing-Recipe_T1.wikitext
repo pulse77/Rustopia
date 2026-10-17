@@ -1,0 +1,417 @@
+__NOTOC__
+==Tier 1==
+{| class="article-table mw-collapsible" border="0" cellpadding="1" cellspacing="1"
+|-
+!Items
+!Obtaining
+|-
+|{{ItemLink|Aqua Cave Crystal}}
+|In a [[Cave Blast|Cave-blasted]] world.
+|-
+|{{ItemLink|Boulder}}
+|In a [[Desert Blast|Desert-blasted]] world.
+|-
+|{{ItemLink|Cave Background}}
+|In a newly-created world.
+|-
+|{{ItemLink|Cave Dirt}}
+|In a [[Cave Blast|Cave-blasted]] world.
+|-
+|{{ItemLink|Churro Block}}
+|From smashing an [[Ultra Pinata]].
+|-
+|{{ItemLink|Crystal Block}}
+|Its seed is obtained from a Special Event. Can be obtained from [[Golden Treasure Hoard]].
+|-
+|{{ItemLink|Dark Cave Background}}
+|In a [[Cave Blast|Cave-blasted]] world.
+|-
+|{{ItemLink|Deep Rock}}
+|In an [[Undersea Blast|Undersea-blasted]] or [[Jungle Blast|Jungle-blasted]] world.
+|-
+|{{ItemLink|Deep Sand}}
+|In an [[Undersea Blast|Undersea-blasted]] or [[Jungle Blast|Jungle-blasted]] world.
+|-
+|{{ItemLink|Dirt}}
+|In a newly-created world.
+|-
+|{{ItemLink|Frozen Stone Cliffs}}
+|In a [[Treasure Blast|Treasure-blasted]] world.
+|-
+|{{ItemLink|Garbage}}
+|This item was obtainable in the world GARBAGEMOUNTAIN, which is owned by @HAMUMU. It is also a possible drop from crushing clothes in a [[Clothing Compactor]].
+|-
+|{{ItemLink|Happy Unicorn Block}}
+|A drop from an [[Awkward Friendly Unicorn]].
+|-
+|{{ItemLink|Lava}}
+|In a newly-created world.
+|-
+|{{ItemLink|Magic Egg}}
+|A random drop in a world during [[Easter Week]], or the [[Easter Basket]] Pack.
+|-
+|{{ItemLink|Mars Rock}}
+|In a [[Mars Blast|Mars-blasted]] world.
+|-
+|{{ItemLink|Martian Soil}}
+|In a [[Mars Blast|Mars-blasted]] world.
+|-
+|{{ItemLink|Obelisk}}
+|In a [[Desert Blast|Desert-blasted]] world.
+|-
+|{{ItemLink|Ocean Rock}}
+|In a [[Beach Blast|Beach-blasted]] or [[Undersea Blast|Undersea-blasted]] world.
+|-
+|{{ItemLink|Rock}}
+|In a newly-created world.
+|-
+|{{ItemLink|Sand}}
+|In a [[Desert Blast|Desert-blasted]] or [[Beach Blast|Beach-blasted]] world.
+|-
+|{{ItemLink|Sandstone Wall}}
+|In a [[Desert Blast|Desert-blasted]] world.
+|-
+|{{ItemLink|Starship Floor Tile}}
+|In a [[Imperial Starship Blast|Starship-blasted]] world.
+|-
+|{{ItemLink|Starship Wall}}
+|In a [[Starship Blast (disambiguation)|Starship-blasted]] world.
+|-
+|{{ItemLink|Weeping Willow Branch}}
+|In a [[Harvest Moon Blast|Harvest Moon-blasted]] world.
+|-
+|{{ItemLink|Weeping Willow Foliage}}
+|In a [[Harvest Moon Blast|Harvest Moon-blasted]] world.
+|}
+
+==Tier 2==
+{| class="article-table mw-collapsible" border="0" cellpadding="1" cellspacing="1"
+|-
+!Items
+!Splicing Recipes
+|-
+|{{ItemLink|Cave Column}}
+|Splicing [[Cave Dirt]] Seed + [[Dark Cave Background]] Seed.
+|-
+|{{ItemLink|Door}}
+|Splicing [[Dirt]] Seed + [[Cave Background]] Seed.
+|-
+|{{ItemLink|Glass Pane}}
+|Splicing [[Rock]] Seed + [[Lava]] Seed.
+|-
+|{{ItemLink|Grass}}
+|Splicing [[Dirt]] Seed + [[Rock]] Seed.
+|-
+|{{ItemLink|Lava Rock}}
+|Splicing [[Cave Background]] Seed + [[Lava]] Seed.
+|-
+|{{ItemLink|Martian Tree}}
+|Splicing [[Martian Soil]] Seed + [[Mars Rock]] Seed.
+|-
+|{{ItemLink|Sign}}
+|Splicing [[Cave Background]] Seed + [[Rock]] Seed.
+|-
+|{{ItemLink|Weeping Willow Streamers}}
+|Splicing [[Weeping Willow Foliage]] Seed + [[Weeping Willow Branch]] Seed.
+|-
+|{{ItemLink|Wood Block}}
+|Splicing [[Dirt]] Seed + [[Lava]] Seed.
+|}
+
+==Tier 3==
+{| class="article-table mw-collapsible" border="0" cellpadding="1" cellspacing="1"
+|-
+!Items
+!Splicing Recipes
+|-
+|{{ItemLink|Amber Glass}}
+|Splicing [[Dirt]] Seed + [[Glass Pane]] Seed.
+|-
+|{{ItemLink|Bricks}}
+|Splicing [[Rock]] Seed + [[Grass]] Seed.
+|-
+|{{ItemLink|Cargo Shorts}}
+|Splicing [[Dirt]] Seed + [[Wood Block]] Seed.
+|-
+|{{ItemLink|Crappy Sign}}
+|Splicing [[Dirt]] Seed + [[Door]] Seed.
+|-
+|{{ItemLink|Daisy}}
+|Splicing [[Dirt]] Seed + [[Grass]] Seed.
+|-
+|{{ItemLink|Happy Joy Plaque}}
+|Splicing [[Door]] Seed + [[Cave Background]] Seed.
+|-
+|{{ItemLink|Mushroom}}
+|Splicing [[Cave Background]] Seed + [[Grass]] Seed.
+|-
+|{{ItemLink|Pointy Sign}}
+|Splicing [[Door]] Seed + [[Sign]] Seed.
+|-
+|{{ItemLink|Rock Background}}
+|Splicing [[Rock]] Seed + [[Door]] Seed.
+|-
+|{{ItemLink|Rose}}
+|Splicing [[Grass]] Seed + [[Lava]] Seed.
+|-
+|{{ItemLink|Super Crate Box}}
+|Splicing [[Dirt]] Seed + [[Sign]] Seed.
+|-
+|{{ItemLink|Terracotta Pot}}
+|Splicing [[Martian Tree]] Seed + [[Martian Soil]] Seed.
+|-
+|{{ItemLink|Torch}}
+|Splicing [[Sign]] Seed + [[Lava]] Seed.
+|-
+|{{ItemLink|Wheat}}
+|Splicing [[Grass]] Seed + [[Sand]] Seed.
+|-
+|{{ItemLink|Wooden Background}}
+|Splicing [[Grass]] Seed + [[Door]] Seed.
+|-
+|{{ItemLink|Wooden Platform}}
+|Splicing [[Wood Block]] Seed + [[Grass]] Seed.
+|}
+
+==Tier 4==
+{| class="article-table mw-collapsible" border="0" cellpadding="1" cellspacing="1"
+|-
+!Items
+!Splicing Recipes
+|-
+|{{ItemLink|Aqua Block}}
+|Splicing [[Bricks]] Seed + [[Glass Pane]] Seed.
+|-
+|{{ItemLink|Black Block}}
+|Splicing [[Bricks]] Seed + [[Cave Background]] Seed.
+|-
+|{{ItemLink|Brown Block}}
+|Splicing [[Bricks]] Seed + [[Dirt]] Seed.
+|-
+|{{ItemLink|Cliffside}}
+|Splicing [[Rock Background]] Seed + [[Boulder]] Seed.
+|-
+|{{ItemLink|Danger Sign}}
+|Splicing [[Lava]] Seed + [[Pointy Sign]] Seed.
+|-
+|{{ItemLink|Flowery Wallpaper}}
+|Splicing [[Wooden Background]] Seed + [[Daisy]] Seed.
+|-
+|{{ItemLink|Green Block}}
+|Splicing [[Bricks]] Seed + [[Grass]] Seed.
+|-
+|{{ItemLink|Grey Block}}
+|Splicing [[Bricks]] Seed + [[Rock]] Seed.
+|-
+|{{ItemLink|Hand Torch}}
+|Splicing [[Torch]] Seed + [[Cave Dirt]] Seed.
+|-
+|{{ItemLink|Messy Brown Hair}}
+|Splicing [[Crappy Sign]] Seed + [[Grass]] Seed.
+|-
+|{{ItemLink|Mini Blocks}}
+|Splicing [[Sandstone Wall]] Seed + [[Terracotta Pot]] Seed.
+|-
+|{{ItemLink|Mud Glob}}
+|Splicing [[Daisy]] Seed + [[Dirt]] Seed.
+|-
+|{{ItemLink|Pastel Bricks}}
+|Splicing [[Magic Egg]] + [[Bricks]] Seed.
+|-
+|{{ItemLink|Pastel Pants}}
+|Splicing [[Magic Egg]] + [[Daisy]] Seed.
+|-
+|{{ItemLink|Poppy}}
+|Splicing [[Rose]] Seed + [[Daisy]] Seed.
+|-
+|{{ItemLink|Red Block}}
+|Splicing [[Bricks]] Seed + [[Lava]] Seed.
+|-
+|{{ItemLink|Shallot Mustache}}
+|Splicing [[Mushroom]] Seed + [[Grass]] Seed.
+|-
+|{{ItemLink|Stinky Socks}}
+|Splicing [[Mushroom]] Seed + [[Dirt]] Seed.
+|-
+|{{ItemLink|Tan Shirt}}
+|Splicing [[Rock Background]] Seed + [[Dirt]] Seed.
+|-
+|{{ItemLink|White Block}}
+|Splicing [[Bricks]] Seed + [[Mushroom]] Seed.
+|-
+|{{ItemLink|Window}}
+|Splicing [[Glass Pane]] Seed + [[Wooden Background]] Seed.
+|-
+|{{ItemLink|Wooden Table}}
+|Splicing [[Wooden Platform]] Seed + [[Wood Block]] Seed.
+|-
+|{{ItemLink|Yellow Block}}
+|Splicing [[Bricks]] Seed + [[Daisy]] Seed.
+|}
+
+==Tier 5==
+{| class="article-table mw-collapsible" border="0" cellpadding="1" cellspacing="1"
+|-
+!Items
+!Splicing Recipes
+|-
+|{{ItemLink|Barn Block}}
+|Splicing [[Super Crate Box]] Seed + [[Red Block]] Seed.
+|-
+|{{ItemLink|Biker Stache}}
+|Splicing [[Brown Block]] Seed + [[Grass]] Seed.
+|-
+|{{ItemLink|Black Pants}}
+|Splicing [[Black Block]] Seed + [[Door]] Seed.
+|-
+|{{ItemLink|Blonde Bombshell}}
+|Splicing [[Yellow Block]] Seed + [[Grass]] Seed.
+|-
+|{{ItemLink|Boots}}
+|Splicing [[Black Block]] Seed + [[Rock]] Seed.
+|-
+|{{ItemLink|Brick Background}}
+|Splicing [[Bricks]] Seed + [[Black Block]] Seed.
+|-
+|{{ItemLink|Brown Hair}}
+|Splicing [[Brown Block]] Seed + [[Dirt]] Seed.
+|-
+|{{ItemLink|Brown Shoes}}
+|Splicing [[Brown Block]] Seed + [[Cave Background]] Seed.
+|-
+|{{ItemLink|Bunny Mask}}
+|Splicing [[Magic Egg]] + [[Flowery Wallpaper]] Seed.
+|-
+|{{ItemLink|Bush}}
+|Splicing [[Poppy]] Seed + [[Rose]] Seed.
+|-
+|{{ItemLink|Cyclopean Visor}}
+|Splicing [[Window]] Seed + [[Red Block]] Seed.
+|-
+|{{ItemLink|Death Spikes}}
+|Splicing [[Danger Sign]] Seed + [[Rock Background]] Seed.
+|-
+|{{ItemLink|Dungeon Door}}
+|Splicing [[Door]] Seed + [[Window]] Seed.
+|-
+|{{ItemLink|Evil Bricks}}
+|Splicing [[Black Block]] Seed + [[Lava]] Seed.
+|-
+|{{ItemLink|Flashlight}}
+|Splicing [[Black Block]] Seed + [[Yellow Block]] Seed.
+|-
+|{{ItemLink|Flower Sarong}}
+|Splicing any [[Pastel Pink Flower Block]] Seed + [[Rose]] Seed.
+|-
+|{{ItemLink|Glass Block}}
+|Splicing [[Aqua Block]] Seed + [[Glass Pane]] Seed.
+|-
+|{{ItemLink|Gold-Rimmed Glasses}}
+|Splicing [[Yellow Block]] Seed + [[Window]] Seed.
+|-
+|{{ItemLink|Green Shirt}}
+|Splicing [[Grass]] Seed + [[Green Block]] Seed.
+|-
+|{{ItemLink|Green Skirt}}
+|Splicing [[Poppy]] Seed + [[Green Block]] Seed.
+|-
+|{{ItemLink|Hot Head}}
+|Splicing [[Red Block]] Seed + [[Lava]] Seed.
+|-
+|{{ItemLink|Jeans}}
+|Splicing [[Aqua Block]] Seed + [[Rock]] Seed.
+|-
+|{{ItemLink|Leopard Leggings}}
+|Splicing [[Cliffside]] Seed + [[Pastel Orange Block]] Seed
+|-
+|{{ItemLink|Long Brown Hair}}
+|Splicing [[Wooden Table]] Seed + [[Grass]] Seed.
+|-
+|{{ItemLink|Lovely Pink Dress}}
+|Splicing [[Flowery Wallpaper]] Seed + [[Mushroom]] Seed.
+|-
+|{{ItemLink|Orange Block}}
+|Splicing [[Bricks]] Seed + [[Poppy]] Seed.
+|-
+|{{ItemLink|Painting: Dink Duck}}
+|Splicing [[Yellow Block]] Seed + [[Wooden Background]] Seed.
+|-
+|{{ItemLink|Painting: Yerfdog}}
+|Splicing [[White Block]] Seed + [[Wooden Background]] Seed.
+|-
+|{{ItemLink|Pastel Aqua Block}}
+|Splicing [[Magic Egg]] + [[Aqua Block]] Seed.
+|-
+|{{ItemLink|Pastel Green Block}}
+|Splicing [[Magic Egg]] + [[Green Block]] Seed.
+|-
+|{{ItemLink|Pastel Pink Block}}
+|Splicing [[Magic Egg]] + [[Red Block]] Seed.
+|-
+|{{ItemLink|Pastel Yellow Block}}
+|Splicing [[Magic Egg]] + [[Yellow Block]] Seed.
+|-
+|{{ItemLink|Pencil}}
+|Splicing [[Yellow Block]] Seed + [[Wood Block]] Seed.
+|-
+|{{ItemLink|Red Bricks}}
+|Splicing [[Red Block]] Seed + [[Bricks]] Seed.
+|-
+|{{ItemLink|Red Hair}}
+|Splicing [[Grass]] Seed + [[Red Block]] Seed.
+|-
+|{{ItemLink|Red Riding Hood}}
+|Splicing [[Red Block]] Seed + [[Mushroom]] Seed.
+|-
+|{{ItemLink|Red Wood Wall}}
+|Splicing [[Red Block]] Seed + [[Wooden Background]] Seed.
+|-
+|{{ItemLink|Referee Shirt}}
+|Splicing [[Black Block]] Seed + [[White Block]] Seed.
+|-
+|{{ItemLink|Rock Platform}}
+|Splicing [[Cliffside]] Seed + [[Mars Rock]] Seed.
+|-
+|{{ItemLink|Rooster Hat}}
+|Splicing [[Yellow Block]] Seed + [[White Block]] Seed.
+|-
+|{{ItemLink|Santa Hat}}
+|Splicing [[Red Block]] Seed + [[White Block]] Seed.
+|-
+|{{ItemLink|Santa Pants}}
+|Splicing [[Lava]] Seed + [[Grey Block]] Seed.
+|-
+|{{ItemLink|Santa Vest}}
+|Splicing [[Lava]] Seed + [[White Block]] Seed.
+|-
+|{{ItemLink|Sheet Music: Blank}}
+|Splicing [[Super Crate Box]] Seed + [[White Block]] Seed.
+|-
+|{{ItemLink|Shades}}
+|Splicing [[Black Block]] Seed + [[Glass Pane]] Seed.
+|-
+|{{ItemLink|Stone Wall}}
+|Splicing [[Grey Block]] Seed + [[Rock]] Seed.
+|-
+|{{ItemLink|Stripey Wallpaper}}
+|Splicing [[Aqua Block]] Seed + [[Green Block]] Seed.
+|-
+|{{ItemLink|Toilet}}
+|Splicing [[Crappy Sign]] Seed + [[Brown Block]] Seed.
+|-
+|{{ItemLink|Top Hat}}
+|Splicing [[Black Block]] Seed + [[Mushroom]] Seed.
+|-
+|{{ItemLink|Tuxedo}}
+|Splicing [[Grey Block]] Seed + [[Rose]] Seed.
+|-
+|{{ItemLink|Wooden Window}}
+|Splicing [[Window]] Seed + [[Wooden Background]] Seed.
+|-
+|{{ItemLink|Worthless Rags}}
+|Splicing [[Dirt]] Seed + [[Mud Glob]] Seed.
+|-
+|{{ItemLink|X-Ray Specs}}
+|Splicing [[Glass Pane]] Seed + [[White Block]] Seed.
+|}
+[[Category:Guides]]

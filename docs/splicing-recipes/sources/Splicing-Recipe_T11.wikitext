@@ -1,0 +1,1060 @@
+__NOTOC__
+==Tier 11==
+{| class="article-table mw-collapsible" border="0" cellpadding="1" cellspacing="1"
+|-
+!Items
+!Obtaining
+|-
+|{{ItemLink|Adventure Checkpoint}}
+|Splicing [[Checkpoint]] Seed + [[Happy Joy Plaque]] Seed.
+|-
+|{{ItemLink|Adventure Item - Banana}}
+|Splicing [[Wall Like An Egyptian]] Seed + [[Prehistoric Palm]] Seed.
+|-
+|{{ItemLink|Adventure Item - Golden Idol}}
+|Splicing [[Wall Like An Egyptian]] Seed + [[Golden Block]] Seed.
+|-
+|{{ItemLink|Adventure Rope Piton}}
+|Splicing [[Adventure Item - Rope]] Seed + [[Climbing Wall]] Seed.
+|-
+|{{ItemLink|Air Conditioner}}
+|Splicing [[Air Vent]] Seed + [[Solar Panel]] Seed.
+|-
+|{{ItemLink|Air Robinsons}}
+|Splicing [[Race End Flag]] Seed + [[Bubble Wrap]] Seed.
+|-
+|{{ItemLink|Aqua Wallpaper}}
+|Splicing [[Aqua Block]] Seed + [[Magic Bacon Wallpaper]] Seed.
+|-
+|{{ItemLink|Art Wall}}
+|Splicing [[Magic Bacon Wallpaper]] Seed + [[Rainbow Block]] Seed.
+|-
+|{{ItemLink|Audio Rack}}
+|Splicing [[Steam Crossover]] Seed + [[Military Radio]] Seed.
+|-
+|{{ItemLink|Backwards Ballcap}}
+|Splicing [[Wooden Platform]] Seed + [[Donation Box]] Seed.
+|-
+|{{ItemLink|Baneful Mask}}
+|Splicing [[The Darkness]] Seed + [[Plumbing]] Seed.
+|-
+|{{ItemLink|Basketball Hoop}}
+|Splicing [[Adventure Item - Rope]] Seed + [[Streetlamp]] Seed.
+|-
+|{{ItemLink|Battle Leash}}
+|Splicing [[Battle Pet Cage]] Seed + [[Gem Sign]] Seed.
+|-
+|{{ItemLink|Black Beret}}
+|Splicing [[The Darkness]] Seed + [[Jellyfish]] Seed.
+|-
+|{{ItemLink|Black-Rimmed Glasses}}
+|Splicing [[The Darkness]] Seed + [[Glass Pane]] Seed.
+|-
+|{{ItemLink|Blackrock Wall}}
+|Splicing [[The Darkness]] Seed + [[Lava Rock]] Seed.
+|-
+|{{ItemLink|Black Wallpaper}}
+|Splicing [[Black Block]] Seed + [[Magic Bacon Wallpaper]] Seed.
+|-
+|{{ItemLink|Blue Mailbox}}
+|Splicing [[Mailbox]] Seed + [[Blue Block]] Seed.
+|-
+|{{ItemLink|Blue Wallpaper}}
+|Splicing [[Blue Block]] Seed + [[Magic Bacon Wallpaper]] Seed.
+|-
+|{{ItemLink|Brown Wallpaper}}
+|Splicing [[Brown Block]] Seed + [[Magic Bacon Wallpaper]] Seed.
+|-
+|{{ItemLink|Bushy Beard}}
+|Splicing [[Bush]] Seed + [[Sequoia Tree]] Seed.
+|-
+|{{ItemLink|Butterfly Hair Pin}}
+|Splicing [[Path Marker]] Seed + [[Robot Wants Dubstep]] Seed.
+|-
+|{{ItemLink|Camo Pants}}
+|Splicing [[Prehistoric Palm]] Seed + [[Cliffside]] Seed.
+|-
+|{{ItemLink|Cave Entrance}}
+|Splicing [[The Darkness]] Seed + [[Cliffside]] Seed.
+|-
+|{{ItemLink|Caveman Club}}
+|Splicing [[Sequoia Tree]] Seed + [[Cutaway Building]] Seed.
+|-
+|{{ItemLink|Checkered Dress}}
+|Splicing [[Race End Flag]] Seed + [[Checker Wallpaper]] Seed.
+|-
+|{{ItemLink|Chemsynth Solvent}}
+|Splicing [[Chemsynth Tank]] Seed + [[Shampoo]] Seed.
+|-
+|{{ItemLink|Chicken}}
+|Splicing [[Rubber Ducky]] Seed + [[Clouds]] Seed.
+|-
+|{{ItemLink|Coffee Maker}}
+|Splicing [[Science Station]] Seed + [[Exclamation Sign]] Seed.
+|-
+|{{Sprite|Command - Improved Shot Left}} [[Command - Improved Shot]]
+|Splicing [[Boombox]] Seed + [[Military Radio]] Seed.
+|-
+|{{ItemLink|Cybernetic Arm}}
+|Splicing [[Steel Girder]] Seed + [[Boombox]] Seed.
+|-
+|{{ItemLink|Diamond Ring}}
+|Splicing [[Golden Block]] Seed + [[Crystal Block]] Seed.
+|-
+|{{ItemLink|Disco Ball}}
+|Splicing [[Window]] Seed + [[Boombox]] Seed.
+|-
+|{{ItemLink|Display Shelf}}
+|Splicing [[Bookcase]] Seed + [[Writing Desk]] Seed.
+|-
+|{{ItemLink|Diving Board Support}}
+|Splicing [[Diving Board]] Seed + [[Stage Support]] Seed.
+|-
+|{{ItemLink|Elvish Longbow}}
+|Splicing [[Ladder]] Seed + [[Big Old Sideways Arrow]] Seed.
+|-
+|{{Sprite|Fashionable Dress - Blue}} [[Fashionable Dress (disambiguation)|Fashionable Dress]]
+|Splicing [[Marquee Block]] Seed + [[Jade Block]] Seed.
+|-
+|{{ItemLink|Fire Escape}}
+|Splicing [[Steel Girder]] Seed + [[Ladder]] Seed.
+|-
+|{{ItemLink|Fireplace}}
+|Splicing [[Evil Bricks]] Seed + [[Golden Block]] Seed.
+|-
+|{{ItemLink|Fishbowl}}
+|Splicing [[Ice]] Seed + [[Wooden Window]] Seed.
+|-
+|{{ItemLink|Fishing Rod}}
+|Splicing [[Adventure Item - Rope]] Seed + [[Sequoia Tree]] Seed.
+|-
+|{{ItemLink|Fishnet Stockings}}
+|Splicing [[The Darkness]] Seed + [[Boombox]] Seed.
+|-
+|{{ItemLink|Flipping Coin}}
+|Splicing [[Golden Block]] Seed + [[Sheet Music: Drums]] Seed.
+|-
+|{{ItemLink|Flower Checkpoint}}
+|Splicing [[Flowery Wallpaper]] Seed + [[Checkpoint]] Seed.
+|-
+|{{ItemLink|Gold Chain}}
+|Splicing [[Golden Block]] Seed + [[Climbing Vine]] Seed.
+|-
+|{{ItemLink|Golden Sword}}
+|Splicing [[Golden Block]] Seed + [[Picket Fence]] Seed.
+|-
+|{{ItemLink|Green Wallpaper}}
+|Splicing [[Green Block]] Seed + [[Magic Bacon Wallpaper]] Seed.
+|-
+|{{ItemLink|Grey Wallpaper}}
+|Splicing [[Grey Block]] Seed + [[Magic Bacon Wallpaper]] Seed.
+|-
+|{{ItemLink|Growbans}}
+|Splicing [[The Darkness]] Seed + [[Window]] Seed.
+|-
+|{{ItemLink|GrowBeats Headphones}}
+|Splicing [[Boombox]] Seed + [[Note Block]] Seed.
+|-
+|{{ItemLink|Guestbook}}
+|Splicing [[Bookcase]] Seed + [[Shop Sign]] Seed.
+|-
+|{{ItemLink|Hanging Guytrap}}
+|Splicing [[Magic Bacon Wallpaper]] Seed + [[Rose]] Seed.
+|-
+|{{ItemLink|Happy Sun Shirt}}
+|Splicing [[Solar Panel]] Seed + [[Orange Block]] Seed.
+|-
+|{{Sprite|High Heels - Blue}} [[High Heels (disambiguation)|High Heels]]
+|Splicing [[Stage Support]] Seed + [[Jade Block]] Seed.
+|-
+|{{ItemLink|High Tech Block}}
+|Splicing [[Robot Wants Dubstep]] Seed + [[Grey Block]] Seed.
+|-
+|{{ItemLink|High Tech Wall}}
+|Splicing [[Robot Wants Dubstep]] Seed + [[Black Block]] Seed.
+|-
+|{{ItemLink|Ice Sculptures}}
+|Splicing [[Ice]] Seed + [[Glass Block]] Seed. {{TableRequireGrowch|Ice Sculptures}}
+|-
+|{{ItemLink|Jungle Pillar}}
+|Splicing [[Pillar]] Seed + [[Ancient Block]] Seed.
+|-
+|{{ItemLink|Knight Helmet}}
+|Splicing [[Grimstone]] Seed + [[Steel Girder]] Seed.
+|-
+|{{ItemLink|Locked Adventure Door}}
+|Splicing [[Adventure Item - Key]] Seed + [[Barn Door]] Seed.
+|-
+|{{ItemLink|Mega Rock Speaker}}
+|Splicing [[Boombox]] Seed + [[Sheet Music: Flat Piano]] Seed.
+|-
+|{{ItemLink|Microwave}}
+|Splicing [[Television]] Seed + [[Toxic Waste Barrel]] Seed.
+|-
+|{{ItemLink|Movie Camera}}
+|Splicing [[Porthole]] Seed + [[Space Connector]] Seed.
+|-
+|{{ItemLink|Ninja Mask}}
+|Splicing [[The Darkness]] Seed + [[Black Block]] Seed.
+|-
+|{{ItemLink|Ninja Slippers}}
+|Splicing [[The Darkness]] Seed + [[Brown Block]] Seed.
+|-
+|{{ItemLink|Ninja Tights}}
+|Splicing [[The Darkness]] Seed + [[Purple Block]] Seed.
+|-
+|{{ItemLink|Ninja Vest}}
+|Splicing [[The Darkness]] Seed + [[Blue Block]] Seed.
+|-
+|{{ItemLink|Orange Wallpaper}}
+|Splicing [[Orange Block]] Seed + [[Magic Bacon Wallpaper]] Seed.
+|-
+|{{ItemLink|Pastel Bunny Block}}
+|Splicing [[Magic Egg]] + [[Clouds]] Seed.
+|-
+|{{ItemLink|Pastel Tie}}
+|Splicing [[Magic Egg]] + [[Ladder]] Seed.
+|-
+|{{ItemLink|Phone Booth}}
+|Splicing [[Password Door]] Seed + [[Amber Glass]] Seed
+|-
+|{{ItemLink|Pinball Sproinger}}
+|Splicing [[Pinball Bumper]] Seed + [[Mushroom]] Seed.
+|-
+|{{ItemLink|Pith Helmet}}
+|Splicing [[Pillar]] Seed + [[Sandstone]] Seed.
+|-
+|{{ItemLink|Puffy Orange Jacket}}
+|Splicing [[Clouds]] Seed + [[Orange Stuff]] Seed.
+|-
+|{{ItemLink|Purple Wallpaper}}
+|Splicing [[Purple Block]] Seed + [[Magic Bacon Wallpaper]] Seed.
+|-
+|{{ItemLink|Red Sun Dress}}
+|Splicing [[Solar Panel]] Seed + [[Red Block]] Seed.
+|-
+|{{ItemLink|Red Wallpaper}}
+|Splicing [[Red Block]] Seed + [[Magic Bacon Wallpaper]] Seed.
+|-
+|{{ItemLink|Rhinestone Evening Dress}}
+|Splicing [[Marquee Block]] Seed + [[Sandstone]] Seed.
+|-
+|{{ItemLink|Sheet Music: Repeat End}}
+|Splicing [[Sheet Music: Blank]] Seed + [[Race End Flag]] Seed.
+|-
+|{{ItemLink|Showgirl Top}}
+|Splicing [[Blue Star Wallpaper]] Seed + [[Ice]] Seed.
+|-
+|{{ItemLink|Simple Purple Dress}}
+|Splicing [[Pastel Purple Block]] Seed + [[Pastel Purple Flower Block]] Seed.
+|-
+|{{ItemLink|Snowy Rocks}}
+|Splicing [[Ice]] Seed + [[Rock]] Seed.
+|-
+|{{ItemLink|Spirit Storage Unit}}
+|Splicing [[Adventure Item - Key]] Seed + [[Ancient Stone Gate]] Seed.
+|-
+|{{ItemLink|Sporty Goal}}
+|Splicing [[Adventure Item - Rope]] Seed + [[Space Connector]] Seed.
+|-
+|{{ItemLink|Starship Console Panel}}
+|Splicing [[Science Station]] Seed + [[Starship Wall]] Seed.
+|-
+|{{ItemLink|Starship Deck Ladders}}
+|Splicing [[Ladder]] Seed + [[Starship Floor Tile]] Seed.
+|-
+|{{ItemLink|Starship Floor Grill}}
+|Splicing [[Steel Girder]] Seed + [[Starship Floor Tile]] Seed.
+|-
+|{{ItemLink|Starship Light Wall}}
+|Splicing [[Streetlamp]] Seed + [[Starship Wall]] Seed.
+|-
+|{{ItemLink|Starship Porthole}}
+|Splicing [[Porthole]] Seed + [[Starship Floor Tile]] Seed.
+|-
+|{{ItemLink|Steampunk Corset}}
+|Splicing [[Steam Riser Bellows]] Seed + [[Diamond-Encrusted Draped Filigreed Jade Block]] Seed.
+|-
+|{{ItemLink|Steampunk Skirt}}
+|Splicing [[Steam Lifter Piston]] Seed + [[Diamond-Encrusted Draped Filigreed Jade Block]] Seed.
+|-
+|{{ItemLink|Steampunk Waistcoat}}
+|Splicing [[Steam Gear]] Seed + [[Diamond-Encrusted Draped Filigreed Jade Block]] Seed.
+|-
+|{{ItemLink|Steam Revolver}}
+|Splicing [[Roulette Wheel]] Seed + [[Steam Tubes]] Seed.
+|-
+|{{ItemLink|Steam Valve}}
+|Splicing [[Display Block]] Seed + [[Big Old Sideways Arrow]] Seed.
+|-
+|{{ItemLink|Sunken Anchor}}
+|Splicing [[Steel Girder ]] Seed + [[Deep Rock]] Seed.
+|-
+|{{ItemLink|Theater Seat}}
+|Splicing [[Couch]] Seed + [[Martian Soil]] Seed.
+|-
+|{{ItemLink|Traffic Barricade}}
+|Splicing [[Table Lamp]] Seed + [[Ladder]] Seed.
+|-
+|{{ItemLink|Treasure Chest}}
+|Splicing [[Golden Block]] Seed + [[Dresser]] Seed.
+|-
+|{{ItemLink|Undercut Hair}}
+|Splicing [[The Darkness]] Seed + [[Death Spikes]] Seed.
+|-
+|{{ItemLink|Venus Guytrap}}
+|Splicing [[Magic Bacon Wallpaper]] Seed + [[Daisy]] Seed.
+|-
+|{{ItemLink|Weeping Willow}}
+|Splicing [[Sequoia Tree]] Seed + [[Weeping Willow Branch]] Seed.
+|-
+|{{ItemLink|White Wallpaper}}
+|Splicing [[White Block]] Seed + [[Magic Bacon Wallpaper]] Seed.
+|-
+|{{ItemLink|Winterfest Checkpoint}}
+|Splicing [[Ice]] Seed + [[Checkpoint]] Seed. {{TableRequireGrowch|Witerfest Checkpoint}}
+|-
+|{{Sprite|Wizard Hat}} [[Wizard Hats]]
+|Splicing [[Bookcase]] Seed + [[Dreamstone Block]] Seed.
+|-
+|{{ItemLink|Yellow Wallpaper}}
+|Splicing [[Yellow Block]] Seed + [[Magic Bacon Wallpaper]] Seed.
+|}
+
+== Tier 12==
+{| class="article-table mw-collapsible" border="0" cellpadding="1" cellspacing="1"
+|-
+!Items
+!Obtaining
+|-
+|{{ItemLink|Achievement Block}}
+|Splicing [[Art Wall]] Seed + [[Wood Block]] Seed.
+|-
+|{{ItemLink|Adventure Item - Crystal Goblet}}
+|Splicing [[Wall Like An Egyptian]] Seed + [[Fishbowl]] Seed.
+|-
+|{{ItemLink|Adventure Item - Torch}}
+|Splicing [[Wall Like An Egyptian]] Seed + [[Fireplace]] Seed.
+|-
+|{{ItemLink|Adventure Pedestal}}
+|Splicing [[Adventure Item - Golden Idol]] Seed + [[Cave Platform]] Seed.
+|-
+|{{ItemLink|Adventure's End}}
+|Splicing [[Adventure Checkpoint]] Seed + [[Race End Flag]] Seed.
+|-
+|{{ItemLink|Angry Adventure Gorilla}}
+|Splicing [[Adventure Item - Banana]] Seed + [[Stalagmite]] Seed.
+|-
+|{{ItemLink|Astronaut Pack}}
+|Splicing [[Traffic Barricade]] Seed + [[Super Crate Box]] Seed.
+|-
+|{{ItemLink|Audio Gear}}
+|Splicing [[Mega Rock Speaker]] Seed + [[Military Radio]] Seed.
+|-
+|{{ItemLink|Beehive}}
+|Splicing [[Hanging Guytrap]] Seed + [[Pastel Orange Flower Block]] Seed.
+|-
+|{{ItemLink|Blue Portal}}
+|Splicing [[High Tech Block]] Seed + [[Blue Block]] Seed.
+|-
+|{{ItemLink|Campfire}}
+|Splicing [[Fireplace]] Seed + [[Cactus]] Seed.
+|-
+|{{ItemLink|Cannon}}
+|Splicing [[Fireplace]] Seed + [[Black Block]] Seed.
+|-
+|{{ItemLink|Cardboard Box}}
+|Splicing [[Brown Wallpaper]] Seed + [[Happy Joy Plaque]] Seed.
+|-
+|{{ItemLink|Chalkboard}}
+|Splicing [[Grey Wallpaper]] Seed + [[Painting: Yerfdog]] Seed.
+|-
+|{{ItemLink|Chandelier}}
+|Splicing [[Fireplace]] Seed + [[Golden Block]] Seed.
+|-
+|{{ItemLink|Chemsynth Stirrer}}
+|Splicing [[Chemsynth Tank]] Seed + [[Steam Revolver]] Seed.
+|-
+|{{ItemLink|Clapboard}}
+|Splicing [[Traffic Barricade]] Seed +[[Checker Wallpaper]] Seed.
+|-
+|{{ItemLink|Combat Vest}}
+|Splicing [[Green Wallpaper]] Seed + [[Aqua Wallpaper]] Seed.
+|-
+|{{ItemLink|Compu Panel}}
+|Splicing [[High Tech Block]] Seed + [[Neon Lights]] Seed.
+|-
+|{{ItemLink|Crimson Eagle Wings}}
+|Splicing [[Red Wallpaper]] Seed + [[Blue Wallpaper]] Seed.
+|-
+|{{ItemLink|Cuddly Bunny}}
+| colspan="1" rowspan="2" |Splicing [[Magic Egg]] + [[Fishbowl]] Seed.
+|-
+|{{ItemLink|Psychotic Bunny}}
+|-
+|{{ItemLink|Curly Hair}}
+|Splicing [[Stone Wall]] Seed + [[Blackrock Wall]] Seed.
+|-
+|{{ItemLink|Dark Aqua Wallpaper}}
+|Splicing [[Black Wallpaper]] Seed + [[Aqua Wallpaper]] Seed.
+|-
+|{{ItemLink|Dark Blue Wallpaper}}
+|Splicing [[Blackrock Wall]] Seed + [[Dark Blue Block]] Seed.
+|-
+|{{ItemLink|Dark Brown Wallpaper}}
+|Splicing [[Black Wallpaper]] Seed + [[Brown Wallpaper]] Seed.
+|-
+|{{ItemLink|Dark Green Wallpaper}}
+|Splicing [[Blackrock Wall]] Seed + [[Dark Green Block]] Seed.
+|-
+|{{ItemLink|Dark Grey Wallpaper}}
+|Splicing [[Black Wallpaper]] Seed + [[Grey Wallpaper]] Seed.
+|-
+|{{ItemLink|Dark Orange Wallpaper}}
+|Splicing [[Black Wallpaper]] Seed + [[Orange Wallpaper]] Seed.
+|-
+|{{ItemLink|Dark Purple Wallpaper}}
+|Splicing [[Black Wallpaper]] Seed + [[Purple Wallpaper]] Seed.
+|-
+|{{ItemLink|Dark Red Wallpaper}}
+|Splicing [[Blackrock Wall]] Seed + [[Red Wallpaper]] Seed.
+|-
+|{{ItemLink|Dark Yellow Wallpaper}}
+|Splicing [[Black Wallpaper]] Seed + [[Yellow Wallpaper]] Seed.
+|-
+|{{ItemLink|Dice Block}}
+|Splicing [[Art Wall]] Seed + [[Grey Block]] Seed.
+|-
+|{{ItemLink|Diving Bell}}
+|Splicing [[Fishbowl]] Seed + [[Steel Block]] Seed.
+|-
+|{{ItemLink|Dragon Gate}}
+|Splicing [[Venus Guytrap]] Seed + [[Portcullis]] Seed.
+|-
+|{{ItemLink|Evil Brick Background}}
+|Splicing [[Evil Bricks]] Seed + [[Red Wallpaper]] Seed.
+|-
+|{{ItemLink|Explorer's Shovel}}
+|Splicing [[Sunken Anchor]] Seed + [[Pencil]] Seed.
+|-
+|{{ItemLink|Fairy Crown}}
+|Splicing [[Grass]] Seed + [[Disco Ball]] Seed.
+|-
+|{{ItemLink|Fairy Dress}}
+|Splicing [[Aqua Block]] Seed + [[Disco Ball]] Seed.
+|-
+|{{ItemLink|Fairy Skirt}}
+|Splicing [[Daisy]] Seed + [[Disco Ball]] Seed.
+|-
+|{{ItemLink|Fairy Slippers}}
+|Splicing [[Poppy]] Seed + [[Disco Ball]] Seed.
+|-
+|{{ItemLink|Fairy Wand}}
+|Splicing [[Wood Block]] Seed + [[Disco Ball]] Seed.
+|-
+|{{ItemLink|Fairy Wings}}
+|Splicing [[Flowery Wallpaper]] Seed + [[Disco Ball]] Seed.
+|-
+|{{Sprite|Fashion Purse - Blue}} [[Fashion Purse (disambiguation)|Fashion Purse]]
+|Splicing [[Cave Entrance]] Seed + [[Jade Block]] Seed.
+|-
+|{{ItemLink|Fire Hydrant}}
+|Splicing [[Red Wallpaper]] Seed + [[Water Bucket]] Seed.
+|-
+|{{ItemLink|Fish Tank}}
+|Splicing [[Fishbowl]] Seed + [[Glass Pane]] Seed.
+|-
+|{{ItemLink|Flatscreen TV}}
+|Splicing [[Black Wallpaper]] Seed + [[Television]] Seed.
+|-
+|{{ItemLink|Foam Finger}}
+|Splicing [[White Wallpaper]] Seed +[[Pointy Sign| Pointy Sign]] Seed.
+|-
+|{{ItemLink|Gateway To Adventure}}
+|Splicing [[Aqua Wallpaper]] Seed + [[Ancient Stone Gate]] Seed.
+|-
+|{{ItemLink|Giant Clam}}
+|Splicing [[Treasure Chest]] Seed + [[Deep Sand]] Seed.
+|-
+|{{ItemLink|Giant Red Bow}}
+|Splicing [[Red Wallpaper]] Seed + [[Velvet Rope]] Seed.
+|-
+|{{ItemLink|Golden Halo}}
+|Splicing [[Yellow Block]] Seed + [[Disco Ball]] Seed.
+|-
+|{{ItemLink|Golf Pants}}
+|Splicing [[Purple Wallpaper]] Seed + [[Checker Wallpaper]] Seed.
+|-
+|{{ItemLink|Gothic Building}}
+|Splicing [[Orange Wallpaper]] Seed + [[Blackrock Wall]] Seed.
+|-
+|{{ItemLink|Great White Shark}}
+|Splicing [[White Wallpaper]] Seed + [[Venus Guytrap]] Seed.
+|-
+|{{ItemLink|Growies Cap}}
+|Splicing [[Blue Mailbox]] Seed + [[Devilfruit]] Seed.
+|-
+|{{Sprite|Gummy Bear Block - Red}} [[Gummy Bear Block]]
+|Splicing [[Sugar Cane]] Seed + [[Fireplace]] Seed.
+|-
+|{{ItemLink|Hammer Pants}}
+|Splicing [[Purple Wallpaper]] Seed + [[Tangram Block]] Seed.
+|-
+|{{ItemLink|Hanging Snake}}
+|Splicing [[Venus Guytrap]] Seed + [[Overgrown Vines]] Seed.
+|-
+|{{ItemLink|Lemon}}
+|Splicing [[Yellow Wallpaper]] Seed + [[Pastel Yellow Block]] Seed.
+|-
+|{{ItemLink|Man U Jersey}}
+|Splicing [[Adventure Item - Banana]] Seed + [[Red Bricks]] Seed.
+|-
+|{{ItemLink|Meaty Apron}}
+|Splicing [[Chicken]] Seed + [[Brick Background]] Seed.
+|-
+|{{ItemLink|Moon Boots}}
+|Splicing [[Pinball Sproinger]] Seed + [[Grey Block]] Seed.
+|-
+|{{ItemLink|Movie Screen}}
+|Splicing [[Television]] Seed +[[Grey Wallpaper]] Seed.
+|-
+|{{ItemLink|Mystery Block}}
+|Splicing [[Steel Block]] Seed + [[Disco Ball]] Seed.
+|-
+|{{ItemLink|Neat Bun Hair}}
+|Splicing [[Grimstone]] Seed + [[Disco Ball]] Seed.
+|-
+|{{ItemLink|Neutron Gun}}
+|Splicing [[Steam Collector]] Seed + [[Transmatter Field]] Seed.
+|-
+|{{ItemLink|Open Present Block}}
+|Splicing [[Red Wallpaper]] Seed + [[Super Crate Box]] Seed.
+|-
+|{{ItemLink|Open Sign}}
+|Splicing [[Street Sign]] Seed + [[White Wallpaper]] Seed.
+|-
+|{{ItemLink|Orange Portal}}
+|Splicing [[High Tech Wall]] Seed + [[Orange Block]] Seed.
+|-
+|{{ItemLink|Orange Shirt}}
+|Splicing [[Orange Wallpaper]] Seed + [[Poppy]] Seed.
+|-
+|{{ItemLink|Overalls}}
+|Splicing [[Barrel]] Seed + [[Blue Wallpaper]] Seed.
+|-
+|{{ItemLink|Pink Pageboy}}
+|Splicing [[Guestbook]] Seed + [[Pastel Pink Block]] Seed.
+|-
+|{{ItemLink|Plain White Tee}}
+|Splicing [[White Wallpaper]] Seed + [[White Block]] Seed.
+|-
+|{{ItemLink|Rainbow Wig}}
+|Splicing [[Rainbow Block]] Seed + [[Fireplace]] Seed.
+|-
+|{{ItemLink|Refrigerator}}
+|Splicing [[Ice]] Seed + [[Treasure Chest]] Seed.
+|-
+|{{ItemLink|Ruby Slippers}}
+|Splicing [[Red Block]] Seed + [[Disco Ball]] Seed.
+|-
+|{{ItemLink|Sack O' Joy}}
+|Splicing [[Note Block]] Seed + [[Disco Ball]] Seed.
+|-
+|{{ItemLink|Sarong}}
+|Splicing [[Purple Wallpaper]] Seed + [[Golden Block]] Seed.
+|-
+|{{ItemLink|Saturday Night Vest}}
+|Splicing [[Golden Block]] Seed + [[Disco Ball]] Seed.
+|-
+|{{ItemLink|Sewing Machine}}
+|Splicing [[Movie Camera]] Seed + [[Cash Register]] Seed.
+|-
+|{{ItemLink|Smarty Pants}}
+|Splicing [[White Wallpaper]] Seed + [[Rainbow Block]] Seed.
+|-
+|{{ItemLink|Snowmobile}}
+|Splicing [[Mega Rock Speaker]] Seed + [[Orange Stuff]] Seed.
+|-
+|{{ItemLink|Skeleton}}
+|Splicing [[Grey Wallpaper]] Seed + [[Ice]] Seed.
+|-
+|{{ItemLink|Slot Machine}}
+|Splicing [[Roulette Wheel]] Seed + [[Yellow Wallpaper]] Seed.
+|-
+|{{ItemLink|Space Helmet}}
+|Splicing [[Fishbowl]] Seed + [[Checkpoint]] Seed.
+|-
+|{{ItemLink|Sproingy Eyes}}
+|Splicing [[Apple]] Seed + [[Pinball Sproinger]] Seed.
+|-
+|{{Sprite|Tactical Drone}} [[Star Tool]]
+|Splicing [[Starship Console Panel]] Seed + [[Teeny Blocks]] Seed.
+|-
+|{{ItemLink|Steam Launcher}}
+|Splicing [[Pinball Sproinger]] Seed + [[Steam Tubes]] Seed.
+|-
+|{{ItemLink|Steam Organ}}
+|Splicing [[Drumkit]] Seed + [[Steam Tubes]] Seed.
+|-
+|{{ItemLink|Steam Vent}}
+|Splicing [[Air Conditioner]] Seed + [[Steam Tubes]] Seed.
+|-
+|{{ItemLink|Stove}}
+|Splicing [[Lava Rock]] Seed + [[High Tech Block]] Seed.
+|-
+|{{Sprite|Stylin' Dress - Blue}} [[Stylin' Dress (disambiguation)| Stylin' Dress]]
+|Splicing [[Flower Checkpoint]] Seed + [[Jade Block]] Seed.
+|-
+|{{Sprite|Surgical Sponge}} [[Surgical Tool]]
+|Splicing [[High Tech Wall]] Seed + [[Biohazard Sign]] Seed.
+|-
+|{{ItemLink|The Adventure Begins}}
+|Splicing [[Adventure Checkpoint]] Seed + [[Race Start Flag]] Seed.
+|-
+|{{ItemLink|Theater Curtain}}
+|Splicing [[Red Wallpaper]] Seed + [[Window Curtains]] Seed.
+|-
+|{{ItemLink|Time-Space Rupture}}
+|Splicing [[High Tech Wall]] Seed + [[House Entrance]] Seed.
+|-
+|{{ItemLink|War Paint}}
+|Splicing [[Tomato]] Seed + [[Fire Escape]] Seed.
+|-
+|{{ItemLink|Wetsuit Pants}}
+|Splicing [[Black Wallpaper]] Seed + [[Yellow Block]] Seed.
+|-
+|{{ItemLink|Wetsuit Top}}
+|Splicing [[Black Wallpaper]] Seed + [[Swiss Cheese Block]] Seed.
+|-
+|{{ItemLink|White Bellbottoms}}
+|Splicing [[White Block]] Seed + [[Disco Ball]] Seed.
+|-
+|{{ItemLink|Winter Scarf}}
+|Splicing [[Snowy Rocks]] Seed + [[Aqua Block]] Seed.
+|-
+|{{ItemLink|Wizard's Robe}}
+|Splicing [[Purple Wallpaper]] Seed + [[Happy Joy Plaque]] Seed.
+|-
+|{{ItemLink|Zeta Reticulant Mask}}
+|Splicing [[Military Radio]] Seed + [[Grey Wallpaper]] Seed.
+|}
+
+== Tier 13==
+{| class="article-table mw-collapsible" border="0" cellpadding="1" cellspacing="1"
+|-
+!Items
+!Obtaining
+|-
+|{{ItemLink|Action Hero Stubble}}
+|Splicing [[Movie Screen]] Seed + [[Tiger Block]] Seed.
+|-
+|{{ItemLink|Adventure Brazier}}
+|Splicing [[Campfire]] Seed + [[Torch]] Seed.
+|-
+|{{ItemLink|Adventure Idol Gate}}
+|Splicing [[Dragon Gate]] Seed + [[Yellow Block]] Seed.
+|-
+|{{ItemLink|Apron}}
+|Splicing [[Stove]] Seed + [[Checker Wallpaper]] Seed.
+|-
+|{{ItemLink|Art Deco Block}}
+|Splicing [[Time-Space Rupture]] Seed + [[Grey Block]] Seed.
+|-
+|{{ItemLink|Blueberry Pie}}
+|Splicing [[Stove]] Seed + [[Blueberry]] Seed.
+|-
+|{{ItemLink|Blue Hardhat}}
+|Splicing [[Beehive]] Seed + [[Pastel Blue Wallpaper]] Seed.
+|-
+|{{ItemLink|Blue Headband}}
+|Splicing [[Golden Halo]] Seed + [[Race Start Flag]] Seed.
+|-
+|{{ItemLink|Bulletin Board}}
+|Splicing [[Lattice Background]] Seed + [[Chalkboard]] Seed.
+|-
+|{{ItemLink|Caveman Hair}}
+|Splicing [[Skeleton]] Seed + [[Terracotta Pot]] Seed.
+|-
+|{{ItemLink|Cavewoman Hair}}
+|Splicing [[Skeleton]] Seed + [[Wheat]] Seed.
+|-
+|{{ItemLink|Chef Hat}}
+|Splicing [[Stove]] Seed + [[Mushroom]] Seed.
+|-
+|{{ItemLink|Cigar}}
+|Splicing [[Time-Space Rupture ]] Seed + [[Lava Rock]] Seed.
+|-
+|{{ItemLink|Clouds Background}}
+|Splicing [[Dark Grey Wallpaper]] Seed + [[Clouds]] Seed.
+|-
+|{{Sprite|Command - Long Shot Left}} [[Command - Long Shot]]
+|Splicing [[Compu Panel]] Seed + [[Exclamation Sign]] Seed.
+|-
+|{{ItemLink|Cow}}
+|Splicing [[Refrigerator]] Seed + [[Brown Block]] Seed.
+|-
+|{{ItemLink|Dame's Fedora}}
+|Splicing [[Time-Space Rupture]] Seed + [[Poppy]] Seed.
+|-
+|{{ItemLink|Dark Walnut Block}}
+|Splicing [[Dark Brown Wallpaper]] Seed + [[Dark Brown Block]] Seed.
+|-
+|{{ItemLink|Dark Walnut Ladders}}
+|Splicing [[Dark Brown Wallpaper]] Seed + [[Starship Deck Ladders]] Seed.
+|-
+|{{ItemLink|Dark Walnut Wall}}
+|Splicing [[Dark Brown Wallpaper]] Seed + [[Red Wood Wall]] Seed.
+|-
+|{{ItemLink|Dinosaur Wallpaper}}
+|Splicing [[Dark Green Wallpaper]] Seed + [[Prehistoric Palm]] Seed.
+|-
+|{{ItemLink|Director's Chair}}
+|Splicing [[Theater Curtain]] Seed + [[Wooden Chair]] Seed.
+|-
+|{{ItemLink|Eyepatch}}
+|Splicing [[Cannon]] Seed + [[Cuzco Wall Mount]] Seed.
+|-
+|{{ItemLink|E-Z Cook Oven}}
+|Splicing [[Stove]] Seed + [[Pastel Pink Block]] Seed.
+|-
+|{{ItemLink|Fedora}}
+|Splicing [[Time-Space Rupture]] Seed + [[Black Block]] Seed.
+|-
+|{{ItemLink|Fish Medicine}}
+|Splicing [[Lemon]] Seed + [[Seaweed]] Seed.
+|-
+|{{ItemLink|Flaming Skull Mask}}
+|Splicing [[Skeleton]] Seed + [[Torch]] Seed.
+|-
+|{{ItemLink|Flapper Dress}}
+|Splicing [[Time-Space Rupture]] Seed + [[Lava]] Seed.
+|-
+|{{ItemLink|Flapper Headband}}
+|Splicing [[Time-Space Rupture]] Seed + [[Daisy]] Seed.
+|-
+|{{ItemLink|Fossil Brush}}
+|Splicing [[Adventure Item - Torch]] Seed + [[Rice]] Seed.
+|-
+|{{ItemLink|Fountain}}
+|Splicing [[Fire Hydrant]] Seed + [[Gargoyle]] Seed.
+|-
+|{{ItemLink|Game Block}}
+|Splicing [[Slot Machine]] Seed + [[Roulette Wheel]] Seed.
+|-
+|{{ItemLink|Goatee}}
+|Splicing [[Evil Brick Background]] Seed + [[Cuzco Wall Mount]] Seed.
+|-
+|{{ItemLink|Headsman's Axe}}
+|Splicing [[Pencil]] Seed + [[Dragon Gate]] Seed.
+|-
+|{{ItemLink|Holiday Gift Box}}
+|Splicing [[Slot Machine]] Seed + [[Treasure Chest]] Seed.
+|-
+|{{ItemLink|Hoop Earrings}}
+|Splicing [[Golden Halo]] Seed + [[Poppy]] Seed.
+|-
+|{{ItemLink|Laboratory}}
+|Splicing [[Refrigerator]] Seed + [[Biohazard Sign]] Seed.
+|-
+|{{ItemLink|Lazy Cobra}}
+|Splicing [[Great White Shark]] Seed + [[Sand]] Seed.
+|-
+|{{ItemLink|Mannequin}}
+|Splicing [[Skeleton]] Seed + [[Barrel]] Seed.
+|-
+|{{ItemLink|Neutron Pack}}
+|Splicing [[Flatscreen TV]] Seed + [[Military Radio]] Seed.
+|-
+|{{ItemLink|Oxygen Mask}}
+|Splicing [[Fish Tank]] Seed + [[Air Vent]] Seed.
+|-
+|{{ItemLink|Parasol}}
+|Splicing [[Clouds]] Seed + [[Fire Hydrant]] Seed.
+|-
+|{{ItemLink|Pinstripe Pants}}
+|Splicing [[Time-Space Rupture ]] Seed + [[Stripey Wallpaper]] Seed.
+|-
+|{{ItemLink|Pinstripe Suit}}
+|Splicing [[Time-Space Rupture ]] Seed + [[Rose]] Seed.
+|-
+|{{ItemLink|Pirate Hat}}
+|Splicing [[Cannon]] Seed + [[Mushroom]] Seed.
+|-
+|{{ItemLink|Pocket Lighter}}
+|Splicing [[Adventure Item - Torch]] Seed + [[Aqua Block]] Seed.
+|-
+|{{ItemLink|Red Brimmed Hat}}
+|Splicing [[Dark Red Wallpaper]] Seed + [[Sheet Music: Sharp Sax]] Seed.
+|-
+|{{ItemLink|Red Formal Dress}}
+|Splicing [[Dark Red Wallpaper]] Seed + [[Sheet Music: Flat Sax]] Seed.
+|-
+|{{ItemLink|Ripper Wings}}
+|Splicing [[Chandelier]] Seed + [[Devil Horns]] Seed.
+|-
+|{{ItemLink|Rock N' Roll Wallpaper}}
+|Splicing [[Flowery Wallpaper]] Seed + [[Campfire]] Seed.
+|-
+|{{ItemLink|Roshambo Block}}
+|Splicing [[Dice Block]] Seed + [[Boulder]] Seed.
+|-
+|{{ItemLink|Skull Wallpaper}}
+|Splicing [[Dark Grey Wallpaper]] Seed + [[Skeleton]] Seed.
+|-
+|{{ItemLink|Space Pants}}
+|Splicing [[Dice Block]] Seed + [[Grey Block]] Seed.
+|-
+|{{ItemLink|Spatula}}
+|Splicing [[Stove]] Seed + [[Picket Fence]] Seed.
+|-
+|{{ItemLink|Spring Crown}}
+|Splicing [[Magic Egg]] + [[Golden Halo]] Seed.
+|-
+|{{ItemLink|Stadium}}
+|Splicing [[Open Sign]] Seed + [[Dark Grey Block]] Seed.
+|-
+|{{ItemLink|Starship Mess Hall Stool}}
+|Splicing [[Dark Aqua Wallpaper]] Seed + [[Starship Wall]] Seed.
+|-
+|{{ItemLink|Starship Mess Hall Table}}
+|Splicing [[Dark Aqua Wallpaper]] Seed + [[Starship Light Wall]] Seed.
+|-
+|{{ItemLink|Statue Mouth}}
+|Splicing [[Dragon Gate]] Seed + [[Ancient Block]] Seed.
+|-
+|{{ItemLink|Steam Crank}}
+|Splicing [[Fire Hydrant]] Seed + [[Steam Tubes]] Seed.
+|-
+|{{ItemLink|Steam Scrambler}}
+|Splicing [[Dice Block]] Seed + [[Steam Tubes]] Seed.
+|-
+|{{ItemLink|Steampunk Trenchcoat}}
+|Splicing [[Steam Vent]] Seed + [[Diamond-Encrusted Draped Filigreed Jade Block]] Seed.
+|-
+|{{ItemLink|Steam Stomper}}
+|Splicing [[Gothic Building]] Seed + [[Big Old Down Arrow]] Seed.
+|-
+|{{ItemLink|Straw Hat}}
+|Splicing [[Wheat]] Seed + [[Golden Halo]] Seed.
+|-
+|{{Sprite|Crimefighter Mask - Red}} [[Crimefighter Mask (disambiguation)|Crimefighter Mask]]
+
+{{Sprite|Heroic Boots - Red}} [[Heroic Boots (disambiguation)|Heroic Boots]]
+
+{{Sprite|Heroic Tights - Red}} [[Heroic Tights (disambiguation)|Heroic Tights]]
+
+{{Sprite|Muscle Shirt - Red}} [[Muscle Shirt (disambiguation)|Muscle Shirt]]
+
+{{Sprite|Super Cape - Red}} [[Super Cape (disambiguation)|Super Cape]]
+
+{{Sprite|Super Eye Mask - Red}} [[Super Eye Mask (disambiguation)|Super Eye Mask]]
+
+{{Sprite|Superheroine Top - Red}} [[Superheroine Top (disambiguation)|Superheroine Top]]
+
+{{Sprite|Superhero Mask - Red}} [[Superhero Mask (disambiguation)|Superhero Mask]]
+
+{{Sprite|Super Shirt - Red}} [[Super Shirt (disambiguation)|Super Shirt]]
+
+{{Sprite|Super Tights - Red}} [[Super Tights (disambiguation)|Super Tights]]
+|Splicing [[Gateway To Adventure]] Seed + [[Rainbow Block]] Seed.
+|-
+|{{ItemLink|Tombstone}}
+|Splicing [[Skeleton]] Seed + [[Granite Block]] Seed.
+|-
+|{{ItemLink|Tommygun}}
+|Splicing [[Time-Space Rupture]] Seed + [[Death Spikes]] Seed.
+|-
+|{{ItemLink|Transmog Crystal}}
+|Splicing [[Achievement Block]] Seed + [[Purple Block]] Seed.
+|-
+|{{ItemLink|Victrola}}
+|Splicing [[Time-Space Rupture]] Seed + [[Olde Timey Radio]] Seed.
+|-
+|{{ItemLink|Yeonnalligi}}
+|Splicing [[Blue Portal]] Seed + [[Orange Portal]] Seed.
+|}
+
+== Tier 14==
+{| class="article-table mw-collapsible" border="0" cellpadding="1" cellspacing="1"
+|-
+!Items
+!Obtaining
+|-
+|{{ItemLink|Chemsynth Centrifuge}}
+|Splicing [[Chemsynth Tank]] Seed + [[Steam Crank]] Seed.
+|-
+|{{ItemLink|Clouds Wallpaper}}
+|Splicing [[Clouds Background]] Seed + [[Cloudstone Block]] Seed.
+|-
+|{{ItemLink|Cow Cube}}
+|Splicing [[Cow]] Seed + [[Barn Door]] Seed.
+|-
+|{{ItemLink|Crowded Stadium}}
+|Splicing [[Stadium]] Seed + [[Pastel Orange Flower Block]] Seed.
+|-
+|{{ItemLink|Field Grass}}
+|Splicing [[Stadium]] Seed + [[Grass]] Seed.
+|-
+|{{ItemLink|Fire Hose}}
+|Splicing [[Lazy Cobra]] Seed + [[Toilet]] Seed.
+|-
+|{{ItemLink|Flamethrower}}
+|Splicing [[Rock N' Roll Wallpaper]] Seed + [[Lava Cube]] Seed.
+|-
+|{{ItemLink|Game Flag}}
+|Splicing [[Game Block]] Seed + [[Race Start Flag]] Seed.
+|-
+|{{ItemLink|Game Goal}}
+|Splicing [[Game Block]] Seed + [[Race End Flag]] Seed.
+|-
+|{{ItemLink|Game Grave}}
+|Splicing [[Game Block]] Seed + [[Tombstone]] Seed.
+|-
+|{{ItemLink|Heartcastle Gate}}
+|Splicing [[Adventure Idol Gate]] Seed + [[Heartcastle Stone]] Seed.
+|-
+|{{ItemLink|Home Oven}}
+|Splicing [[Pocket Lighter]] Seed + [[Air Duct]] Seed.
+|-
+|{{ItemLink|Leather Jacket}}
+|Splicing [[Cow]] Seed + [[Deep Rock]] Seed.
+|-
+|{{ItemLink|LOL Mannequin}}
+|Splicing [[Mannequin]] Seed + [[Happy Joy Plaque]] Seed.
+|-
+|{{ItemLink|Magic Bell}}
+|Splicing [[Magic Egg]] + [[Victrola]] Seed.
+|-
+|{{ItemLink|Minotaur Mask}}
+|Splicing [[Buffalo]] Seed + [[Deep Sand]] Seed.
+|-
+|{{ItemLink|Mystery Door}}
+|Splicing [[Roshambo Block]] Seed + [[Saloon Doors]] Seed.
+|-
+|{{ItemLink|OMG Mannequin}}
+|Splicing [[Mannequin]] Seed + [[Pointy Sign]] Seed.
+|-
+|{{ItemLink|Pinstripe Pants}}
+|Splicing [[Time-Space Rupture]] Seed + [[Stripey Wallpaper]] Seed.
+|-
+|{{ItemLink|Rocket Thruster}}
+|Splicing [[E-Z Cook Oven]] Seed + [[Big Old Up Arrow]] Seed.
+|-
+|{{ItemLink|SAD Mannequin}}
+|Splicing [[Mannequin]] Seed + [[Crappy Sign]] Seed.
+|-
+|{{ItemLink|Scoreboard}}
+|Splicing [[Table Lamp]] Seed + [[Bulletin Board]] Seed.
+|-
+|{{ItemLink|Staging Platform}}
+|Splicing [[Game Block]] Seed + [[Mannequin]] Seed.
+|-
+|{{ItemLink|Steam Engine}}
+|Splicing [[E-Z Cook Oven]] Seed + [[Steam Tubes]] Seed.
+|-
+|{{ItemLink|Steampunk Leggings}}
+|Splicing [[Steam Stomper]] Seed + [[Diamond-Encrusted Draped Filigreed Jade Block]] Seed.
+|-
+|{{ItemLink|Tavern Sign}}
+|Splicing [[Art Deco Block]] Seed + [[Sign]] Seed.
+|-
+|{{ItemLink|Toasted Face Smudges}}
+|Splicing [[Pocket Lighter]] Seed + [[Mud Glob]] Seed.
+|-
+|{{ItemLink|Toasted Village Background}}
+|Splicing [[Pocket Lighter]] Seed + [[Red Wood Wall]] Seed.
+|-
+|{{ItemLink|Toasted Village Door}}
+|Splicing [[Pocket Lighter]] Seed + [[Barn Door]] Seed.
+|-
+|{{ItemLink|Toasted Village Fence}}
+|Splicing [[Pocket Lighter]] Seed + [[Rustic Fence]] Seed.
+|-
+|{{ItemLink|Toasted Villager Hat}}
+|Splicing [[Pocket Lighter]] Seed + [[Terracotta Pot]] Seed.
+|-
+|{{ItemLink|Toasted Villager Pants}}
+|Splicing [[Pocket Lighter]] Seed + [[Super Crate Box]] Seed.
+|-
+|{{ItemLink|Toasted Village Roof}}
+|Splicing [[Pocket Lighter]] Seed + [[Wooden Platform]] Seed.
+|-
+|{{ItemLink|Toasted Villager Shirt}}
+|Splicing [[Pocket Lighter]] Seed + [[Happy Joy Plaque]] Seed.
+|-
+|{{ItemLink|Toasted Villager Shoes}}
+|Splicing [[Pocket Lighter]] Seed + [[Crappy Sign]] Seed.
+|-
+|{{ItemLink|Toasted Village Wall}}
+|Splicing [[Pocket Lighter]] Seed + [[Barn Block]] Seed.
+|-
+|{{ItemLink|Toasted Village Window}}
+|Splicing [[Pocket Lighter]] Seed + [[Wooden Window]] Seed.
+|-
+|{{ItemLink|TROLL Mannequin}}
+|Splicing [[Mannequin]] Seed + [[Danger Sign]] Seed.
+|-
+|{{ItemLink|Whatchamacallit}}
+|Splicing [[Laboratory]] Seed + [[Compu Panel]] Seed.
+|}
+
+== Tier 15==
+{| class="article-table mw-collapsible" border="0" cellpadding="1" cellspacing="1"
+|-
+!Items
+!Splicing Recipes
+|-
+|{{ItemLink|Chemsynth Replicator}}
+|Splicing [[Chemsynth Tank]] Seed + [[Crowded Stadium]] Seed.
+|-
+|{{ItemLink|Halfling House}}
+|Splicing [[Magic Egg]] Seed + [[Toasted Village Wall]] Seed. 
+|-
+|{{ItemLink|Halfling House Door}}
+|Splicing [[Magic Egg]] Seed + [[Toasted Village Door]] Seed. 
+|-
+|{{ItemLink|Halfling House Roof}}
+|Splicing [[Magic Egg]] Seed + [[Toasted Village Roof]] Seed.
+|-
+|{{ItemLink|Ice Cube}}
+|Splicing [[Cow Cube]] Seed + [[Ice]] Seed.
+|-
+|{{ItemLink|Forge}}
+|Splicing [[Rocket Thruster]] Seed + [[Evil Brick Background]] Seed.
+|-
+|{{ItemLink|Wooden Sword}}
+|Splicing [[Tavern Sign]] Seed + [[Happy Flower Grass]] Seed.
+|-
+|{{ItemLink|Ye Olde Tavern Door}}
+|Splicing [[Toasted Village Door]] Seed + [[Green Block]] Seed. 
+|}
+
+==Tier 16 ==
+{| class="article-table mw-collapsible" border="0" cellpadding="1" cellspacing="1"
+|-
+!Items
+!Splicing Recipes
+|-
+|{{ItemLink|Frozen DNA Fragment A}}
+|Splicing [[Ice Cube]] Seed + [[Cuzco Wall Mount]] Seed.
+|-
+|{{ItemLink|Frozen DNA Fragment B}}
+|Splicing [[Ice Cube]] Seed + [[Buffalo]] Seed.
+|-
+|{{ItemLink|Ice Calf Leash}}
+|Splicing [[Ice Cube]] Seed + [[Cow Cube]] Seed.
+|-
+|{{ItemLink|Steel Axe Handle}}
+|Splicing [[Ice Cube]] Seed + [[Lazy Cobra]] Seed.
+|}
+
+==Tier 17==
+{| class="article-table mw-collapsible" border="0" cellpadding="1" cellspacing="1"
+|-
+!Items
+!Splicing Recipes
+|-
+|{{ItemLink|Mini Mammoth Leash}}
+|Splicing [[Frozen DNA Fragment A]] Seed + [[Frozen DNA Fragment B]] Seed.
+|}
+[[Category:Guides]]

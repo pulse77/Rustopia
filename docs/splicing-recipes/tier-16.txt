@@ -1,0 +1,13 @@
+Growtopia Wiki - Splicing - Tier 16
+Source: https://growtopia.fandom.com/wiki/Guide:Splicing/Recipe_T11
+Retrieved (UTC): 2026-10-17T11:40:54+00:00
+Attribution: Growtopia Wiki contributors; see source page history.
+Source license: CC-BY-SA (https://www.fandom.com/licensing)
+Export: wiki markup removed; recipe conditions retained.
+Community reference; not verified for Windows 2.994.
+Entries: 4
+
+Frozen DNA Fragment A | Splicing Ice Cube Seed + Cuzco Wall Mount Seed.
+Frozen DNA Fragment B | Splicing Ice Cube Seed + Buffalo Seed.
+Ice Calf Leash | Splicing Ice Cube Seed + Cow Cube Seed.
+Steel Axe Handle | Splicing Ice Cube Seed + Lazy Cobra Seed.

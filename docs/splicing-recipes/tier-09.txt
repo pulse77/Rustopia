@@ -1,0 +1,83 @@
+Growtopia Wiki - Splicing - Tier 9
+Source: https://growtopia.fandom.com/wiki/Guide:Splicing/Recipe_T6
+Retrieved (UTC): 2026-10-17T11:40:54+00:00
+Attribution: Growtopia Wiki contributors; see source page history.
+Source license: CC-BY-SA (https://www.fandom.com/licensing)
+Export: wiki markup removed; recipe conditions retained.
+Community reference; not verified for Windows 2.994.
+Entries: 74
+
+Air Vent | Splicing Air Duct Seed + Window Seed.
+Antler Hat | Splicing Das Red Balloon Seed + Cuzco Wall Mount Seed.
+Big Old Up Arrow | Splicing Das Red Balloon Seed + Pointy Sign Seed.
+Blue Skirt | Splicing Blue Block Seed + Pastel Blue Block Seed.
+Blue Star Shoes | Splicing Blue Star Wallpaper Seed + Obelisk Seed.
+Bubble Gum | Splicing Das Red Balloon Seed + Pastel Pink Block Seed.
+Cutaway Building | Splicing Western Building Seed + Tenement Building Seed.
+Card Block | Splicing Tangram Block Seed + Das Red Balloon Seed.
+Cash Register | Splicing Military Radio Seed + Gargoyle Seed.
+Chocolate Cherry Block | Splicing Cherry Seed + Dark Chocolate Block Seed.
+Cloudstone Block | Splicing Dreamstone Block Seed + Aqua Block Seed.
+Cutaway Building | Splicing Western Building Seed + Tenement Building Seed.
+Cutting Board | Splicing Diving Board Seed + Wooden Table Seed.
+Dark Purple Block | Splicing Grimstone Seed + Purple Block Seed.
+Display Box | Splicing Glass Block Seed + Music Box Seed.
+Dress with Smock | Splicing Stripey Wallpaper Seed + Diamond-Encrusted Draped Filigreed Jade Block Seed.
+Ducky Pajama Pants | Splicing Rubber Ducky Seed + Dreamstone Block Seed.
+Easter Island Head | Splicing Magic Egg + Granite Block Seed.
+Emerald Block | Splicing Acid Seed + Crystal Block Seed.
+Face Bandana | Splicing Polka Dot Block Seed + Pastel Blue Block Seed.
+Fuzzy Bikini Top | Splicing Brown Block Seed + Outie Block Seed.
+Ghost Jar | Splicing Amphora Seed + Aqua Cave Crystal Seed.
+Hippie Sandals | Splicing Magic Egg + Wall Like An Egyptian Seed.
+Hospital Bed | Splicing Bed Seed + Screen Door Seed.
+Igneous Rock | Splicing Ocean Rock Seed + Swiss Cheese Block Seed.
+Innie Block | Splicing Bubble Wrap Seed + Pastel Blue Block Seed.
+Jail Door | Splicing Iron Bars Seed + Portcullis Seed.
+Kansas Pigtails | Splicing Pigtails Seed + Kansas Curls Seed.
+Lollipop | Splicing Purple Block Seed + Blueberry Seed.
+Lollipop Garden | Splicing Poppy Seed + Sugar Cane Seed.
+Long Full Bangs | Splicing Long Black Hair Seed + Long Black Bangs Seed.
+Marble Block | Splicing Granite Block Seed + Dreamstone Block Seed.
+Monocle | Splicing Music Box Seed + Window Seed.
+Neon Lights | Splicing Glass Block Seed + Purple Block Seed.
+Number Block | Splicing Exclamation Sign Seed + Pastel Blue Block Seed.
+Number | Splicing Deep Rock Seed + Blue Glass Block Seed.
+Orange Stuff | Splicing Coral Seed + Orange Block Seed.
+Palm Tree | Splicing Wall Like An Egyptian Seed + Pastel Green Block Seed.
+Pastel Blue Flower Block | Splicing Magic Egg + Pastel Blue Block Seed.
+Pastel Purple Block | Splicing Magic Egg + Purple Block Seed.
+Path Marker | Splicing Rustic Fence Seed + Exclamation Sign Seed.
+Ponytail | Splicing Rustic Fence Seed + School Desk Seed.
+Poodle Skirt | Splicing Das Red Balloon Seed + Dreamstone Block Seed.
+Potted Daisy | Splicing Amphora Seed + Daisy Seed.
+Purple Bikini Top | Splicing Purple Block Seed + Rose Seed.
+Purple Mohawk | Splicing Picket Fence Seed + Purple Block Seed.
+Purple Stuff | Splicing Coral Seed + Purple Block Seed.
+Purple Thong | Splicing Purple Block Seed + Danger Sign Seed.
+Puzzle Brick | Splicing Outie Block Seed + Evil Bricks Seed.
+Race Start Flag | Splicing Blue Star Wallpaper Seed + Pointy Sign Seed.
+Rainbow Block | Splicing Purple Block Seed + Orange Block Seed.
+Rice | Splicing Hedge Seed + Viney Block Seed.
+Ruby Block | Splicing Dreamstone Block Seed + Crystal Block Seed.
+Saloon Doors | Splicing Western Building Seed + Door Seed.
+Sheet Music: Sharp Bass | Splicing Sheet Music: Bass Note Seed + Death Spikes Seed.
+Sheet Music: Flat Bass | Splicing Sheet Music: Bass Note Seed + Rock Seed.
+Showgirl Headdress | Splicing Blue Star Wallpaper Seed + Portcullis Seed.
+Showgirl Leggings | Splicing Blue Star Wallpaper Seed + Lattice Background Seed.
+Sorcerer Stone | Splicing Granite Block Seed + Googly-Eyed Diamond-Encrusted Draped Filigreed Jade Block Seed.
+Space Connector | Splicing Copper Plumbing Seed + Gargoyle Seed.
+Starchild Makeup | Splicing Blue Star Wallpaper Seed + Checker Wallpaper Seed.
+Statue | Splicing Tangram Block Seed + Ancient Block Seed.
+Steam Door | Splicing Draped Filigreed Jade Block Seed + Barn Door Seed.
+Steam Tubes | Splicing Filigreed Jade Block Seed + Mission Block Seed.
+Steam Bellows | Splicing Filigreed Jade Block Seed + Leaf Block Seed.
+Steel Block | Splicing Purple Block Seed + Portcullis Seed.
+Stinky Bucket | Splicing Swiss Cheese Block Seed + Barrel Seed.
+Table Lamp | Splicing Blue Star Wallpaper Seed + Wooden Table Seed.
+Telephone | Splicing Music Box Seed + Black Block Seed.
+Toxic Waste Barrel | Splicing Acid Seed + Barrel Seed.
+Velvet Rope | Splicing Copper Plumbing Seed + Big Old Sideways Arrow Seed.
+Water Balloon | Splicing Das Red Balloon Seed + Water Bucket Seed.
+Western Banner | Splicing Western Building Seed + Sign Seed.
+3D Glasses | Splicing Red Glass Block Seed + Blue Glass Block Seed.

@@ -1,0 +1,62 @@
+Growtopia Wiki - Splicing - Tier 5
+Source: https://growtopia.fandom.com/wiki/Guide:Splicing/Recipe_T1
+Retrieved (UTC): 2026-10-17T11:40:54+00:00
+Attribution: Growtopia Wiki contributors; see source page history.
+Source license: CC-BY-SA (https://www.fandom.com/licensing)
+Export: wiki markup removed; recipe conditions retained.
+Community reference; not verified for Windows 2.994.
+Entries: 53
+
+Barn Block | Splicing Super Crate Box Seed + Red Block Seed.
+Biker Stache | Splicing Brown Block Seed + Grass Seed.
+Black Pants | Splicing Black Block Seed + Door Seed.
+Blonde Bombshell | Splicing Yellow Block Seed + Grass Seed.
+Boots | Splicing Black Block Seed + Rock Seed.
+Brick Background | Splicing Bricks Seed + Black Block Seed.
+Brown Hair | Splicing Brown Block Seed + Dirt Seed.
+Brown Shoes | Splicing Brown Block Seed + Cave Background Seed.
+Bunny Mask | Splicing Magic Egg + Flowery Wallpaper Seed.
+Bush | Splicing Poppy Seed + Rose Seed.
+Cyclopean Visor | Splicing Window Seed + Red Block Seed.
+Death Spikes | Splicing Danger Sign Seed + Rock Background Seed.
+Dungeon Door | Splicing Door Seed + Window Seed.
+Evil Bricks | Splicing Black Block Seed + Lava Seed.
+Flashlight | Splicing Black Block Seed + Yellow Block Seed.
+Flower Sarong | Splicing any Pastel Pink Flower Block Seed + Rose Seed.
+Glass Block | Splicing Aqua Block Seed + Glass Pane Seed.
+Gold-Rimmed Glasses | Splicing Yellow Block Seed + Window Seed.
+Green Shirt | Splicing Grass Seed + Green Block Seed.
+Green Skirt | Splicing Poppy Seed + Green Block Seed.
+Hot Head | Splicing Red Block Seed + Lava Seed.
+Jeans | Splicing Aqua Block Seed + Rock Seed.
+Leopard Leggings | Splicing Cliffside Seed + Pastel Orange Block Seed
+Long Brown Hair | Splicing Wooden Table Seed + Grass Seed.
+Lovely Pink Dress | Splicing Flowery Wallpaper Seed + Mushroom Seed.
+Orange Block | Splicing Bricks Seed + Poppy Seed.
+Painting: Dink Duck | Splicing Yellow Block Seed + Wooden Background Seed.
+Painting: Yerfdog | Splicing White Block Seed + Wooden Background Seed.
+Pastel Aqua Block | Splicing Magic Egg + Aqua Block Seed.
+Pastel Green Block | Splicing Magic Egg + Green Block Seed.
+Pastel Pink Block | Splicing Magic Egg + Red Block Seed.
+Pastel Yellow Block | Splicing Magic Egg + Yellow Block Seed.
+Pencil | Splicing Yellow Block Seed + Wood Block Seed.
+Red Bricks | Splicing Red Block Seed + Bricks Seed.
+Red Hair | Splicing Grass Seed + Red Block Seed.
+Red Riding Hood | Splicing Red Block Seed + Mushroom Seed.
+Red Wood Wall | Splicing Red Block Seed + Wooden Background Seed.
+Referee Shirt | Splicing Black Block Seed + White Block Seed.
+Rock Platform | Splicing Cliffside Seed + Mars Rock Seed.
+Rooster Hat | Splicing Yellow Block Seed + White Block Seed.
+Santa Hat | Splicing Red Block Seed + White Block Seed.
+Santa Pants | Splicing Lava Seed + Grey Block Seed.
+Santa Vest | Splicing Lava Seed + White Block Seed.
+Sheet Music: Blank | Splicing Super Crate Box Seed + White Block Seed.
+Shades | Splicing Black Block Seed + Glass Pane Seed.
+Stone Wall | Splicing Grey Block Seed + Rock Seed.
+Stripey Wallpaper | Splicing Aqua Block Seed + Green Block Seed.
+Toilet | Splicing Crappy Sign Seed + Brown Block Seed.
+Top Hat | Splicing Black Block Seed + Mushroom Seed.
+Tuxedo | Splicing Grey Block Seed + Rose Seed.
+Wooden Window | Splicing Window Seed + Wooden Background Seed.
+Worthless Rags | Splicing Dirt Seed + Mud Glob Seed.
+X-Ray Specs | Splicing Glass Pane Seed + White Block Seed.

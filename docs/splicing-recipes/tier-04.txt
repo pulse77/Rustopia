@@ -1,0 +1,32 @@
+Growtopia Wiki - Splicing - Tier 4
+Source: https://growtopia.fandom.com/wiki/Guide:Splicing/Recipe_T1
+Retrieved (UTC): 2026-10-17T11:40:54+00:00
+Attribution: Growtopia Wiki contributors; see source page history.
+Source license: CC-BY-SA (https://www.fandom.com/licensing)
+Export: wiki markup removed; recipe conditions retained.
+Community reference; not verified for Windows 2.994.
+Entries: 23
+
+Aqua Block | Splicing Bricks Seed + Glass Pane Seed.
+Black Block | Splicing Bricks Seed + Cave Background Seed.
+Brown Block | Splicing Bricks Seed + Dirt Seed.
+Cliffside | Splicing Rock Background Seed + Boulder Seed.
+Danger Sign | Splicing Lava Seed + Pointy Sign Seed.
+Flowery Wallpaper | Splicing Wooden Background Seed + Daisy Seed.
+Green Block | Splicing Bricks Seed + Grass Seed.
+Grey Block | Splicing Bricks Seed + Rock Seed.
+Hand Torch | Splicing Torch Seed + Cave Dirt Seed.
+Messy Brown Hair | Splicing Crappy Sign Seed + Grass Seed.
+Mini Blocks | Splicing Sandstone Wall Seed + Terracotta Pot Seed.
+Mud Glob | Splicing Daisy Seed + Dirt Seed.
+Pastel Bricks | Splicing Magic Egg + Bricks Seed.
+Pastel Pants | Splicing Magic Egg + Daisy Seed.
+Poppy | Splicing Rose Seed + Daisy Seed.
+Red Block | Splicing Bricks Seed + Lava Seed.
+Shallot Mustache | Splicing Mushroom Seed + Grass Seed.
+Stinky Socks | Splicing Mushroom Seed + Dirt Seed.
+Tan Shirt | Splicing Rock Background Seed + Dirt Seed.
+White Block | Splicing Bricks Seed + Mushroom Seed.
+Window | Splicing Glass Pane Seed + Wooden Background Seed.
+Wooden Table | Splicing Wooden Platform Seed + Wood Block Seed.
+Yellow Block | Splicing Bricks Seed + Daisy Seed.

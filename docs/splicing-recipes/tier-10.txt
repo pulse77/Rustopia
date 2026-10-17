@@ -1,0 +1,103 @@
+Growtopia Wiki - Splicing - Tier 10
+Source: https://growtopia.fandom.com/wiki/Guide:Splicing/Recipe_T6
+Retrieved (UTC): 2026-10-17T11:40:54+00:00
+Attribution: Growtopia Wiki contributors; see source page history.
+Source license: CC-BY-SA (https://www.fandom.com/licensing)
+Export: wiki markup removed; recipe conditions retained.
+Community reference; not verified for Windows 2.994.
+Entries: 94
+
+Adventure Item - Key | Splicing Wall Like An Egyptian Seed + Jail Door Seed.
+Adventure Item - Rope | Splicing Wall Like An Egyptian Seed + Velvet Rope Seed.
+Battle Pet Cage | Splicing Steam Door Seed + Iron Bars Seed.
+Bee Hair Pin | Splicing Path Marker Seed + Tiger Block Seed.
+Blue Wristband | Splicing Race Start Flag Seed + Blueberry Seed.
+Bookcase | Splicing Rainbow Block Seed + Dresser Seed.
+Boombox | Splicing Steel Block Seed + Black Block Seed.
+Buzz Cut Hair | Splicing Black Block Seed + Cutting Board Seed.
+Cardboard Egg | Splicing Magic Egg + Igneous Rock Seed.
+Checkpoint | Splicing Cloudstone Block Seed + Bubble Wrap Seed.
+Chemsynth Tank | Splicing Ghost Jar Seed + Water Balloon Seed.
+Clouds | Splicing Cloudstone Block Seed + Glass Block Seed.
+Cottage Doorway | Splicing Jail Door Seed + Green Block Seed.
+Couch | Splicing Hospital Bed Seed + Stripey Wallpaper Seed.
+Cowboy Hat | Splicing Sand Seed + Big Old Up Arrow Seed.
+Crazy Purple Hair | Splicing Sheet Music: Sharp Bass Seed + Coral Seed.
+Date | Splicing Palm Tree Seed + Sugar Cane Seed.
+Display Block | Splicing Display Box Seed + Steel Block Seed.
+Donation Box | Splicing Display Box Seed + Pastel Purple Block Seed.
+Drumkit | Splicing Toxic Waste Barrel Seed + Sheet Music: Drums Seed.
+Ducky Pajama Top | Splicing Rubber Ducky Seed + Cloudstone Block Seed.
+Emerald Necklace | Splicing Emerald Block Seed + Climbing Vine Seed.
+Fairy Bread Block | Splicing Rainbow Block Seed + Wheat Seed.
+Farmgirl Hair | Splicing Velvet Rope Seed + Poppy Seed.
+Fire Superpower Card | Splicing Card Block Seed + Red Block Seed.
+Fuzzy Bikini Bottom | Splicing Brown Block Seed + Innie Block Seed.
+Ghost Trap | Splicing Ghost Jar Seed + Military Radio Seed.
+Glowy Block | Splicing Neon Lights Seed + Cutaway Building Seed.
+Golden Block | Splicing Steel Block Seed + Yellow Block Seed.
+g-Virus Info Sign | Splicing Number Block Seed + Telephone Seed.
+Growsaber | Splicing Crystal Block Seed + Neon Lights Seed.
+Hot Pink Highlights | Splicing Neon Lights Seed + Black Block Seed.
+Ice | Splicing Cloudstone Block Seed + Glass Pane Seed.
+Ice Superpower Card | Splicing Card Block Seed + Aqua Block Seed.
+Jellyfish | Splicing Neon Lights Seed + Climbing Vine Seed.
+Jetpack | Splicing Lava Seed + Steel Block Seed.
+Jungle Fern | Splicing Palm Tree Seed + Dark Green Block Seed.
+Ladder | Splicing Big Old Up Arrow Seed + Wooden Platform Seed.
+Lightning Superpower Card | Splicing Card Block Seed + Yellow Block Seed.
+Magic Bacon Wallpaper | Splicing Rainbow Block Seed + House Entrance Seed.
+Mailbox | Splicing Steel Block Seed + Big Old Up Arrow Seed.
+Makeup | Splicing Purple Stuff Seed + Pastel Pink Flower Block Seed.
+Marquee Block | Splicing Gem Sign Seed + Neon Lights Seed.
+Med-A-Check | Splicing Toxic Waste Barrel Seed + Screen Door Seed.
+Muscle Suit | Splicing Western Banner Seed + Pastel Yellow Flower Block Seed.
+Muscle Superpower Card | Splicing Card Block Seed + Green Block Seed.
+Pacifier | Splicing Happy Unicorn Block Seed + Pastel Blue Flower Block Seed.
+Paint Bucket | Splicing Dark Purple Block Seed + Dark Yellow Block Seed.
+Password Door | Splicing Jail Door Seed + Steel Block Seed.
+Pastel Dress - Blue | Splicing Magic Egg + Pastel Blue Flower Block Seed.
+Pastel Purple Flower Block | Splicing Magic Egg + Pastel Purple Block Seed.
+Pepper Tree | Splicing Palm Tree Seed + Apple Seed.
+Pillar | Splicing Marble Block Seed + Ancient Stone Gate Seed.
+Pinball Bumper | Splicing Blue Star Wallpaper Seed + Steel Block Seed.
+Pink Hair Bow | Splicing Pastel Pink Flower Block Seed + Bubble Gum Seed.
+Plate Mail | Splicing Portcullis Seed + Steel Block Seed.
+Porthole | Splicing Space Connector Seed + Window Seed.
+Prehistoric Palm | Splicing Palm Tree Seed + Cactus Seed.
+Preppy Blonde Hair | Splicing Churro Block Seed + Number Block Seed.
+Race End Flag | Splicing Race Start Flag Seed + Checker Wallpaper Seed.
+Rainbow Wings | Splicing Ruby Block Seed + Emerald Block Seed.
+Red Sportsball Jersey | Splicing Big Old Up Arrow Seed + White Block Seed.
+Robot Wants Dubstep | Splicing Note Block Seed + Steel Block Seed.
+Rockin' Headband | Splicing Velvet Rope Seed + Sheet Music: Sharp Bass Seed.
+Roulette Wheel | Splicing Card Block Seed + Cuzco Wall Mount Seed.
+Safari Jacket | Splicing Window Curtains Seed + Path Marker Seed.
+Science Station | Splicing Toxic Waste Barrel Seed + Military Radio Seed.
+Sequoia Tree | Splicing Palm Tree Seed + Wooden Background Seed.
+Sheet Music: Repeat Begin | Splicing Sheet Music: Blank Seed + Race Start Flag Seed.
+Sheriff's Vest | Splicing Jail Door Seed + Blue Star Wallpaper Seed.
+Shop Sign | Splicing Western Banner Seed + Pastel Blue Block Seed.
+Soda Jetpack | Splicing Bubble Wrap Seed + Toxic Waste Barrel Seed.
+Solar Panel | Splicing Potted Daisy Seed + Glass Pane Seed.
+Space Suit | Splicing Innie Block Seed + Outie Block Seed.
+Spirit Board | Splicing Puzzle Brick Seed + Cutting Board Seed.
+Sports Bra | Splicing Race Start Flag Seed + Outie Block Seed.
+Stage Support | Splicing Sheet Music: Flat Bass Seed + Wrought-Iron Fence Seed.
+Steam Collector | Splicing Barrel Seed + Steam Tubes Seed.
+Steam Crossover | Splicing Lattice Background Seed + Steam Tubes Seed.
+Steam Funnel | Splicing Big Old Sideways Arrow Seed + Steam Tubes Seed.
+Steam Funnel - Down | Splicing Big Old Down Arrow Seed + Steam Tubes Seed.
+Steam Funnel - Up | Splicing Big Old Up Arrow Seed + Steam Tubes Seed.
+Steam Gear | Splicing Asteroid Seed + Steam Tubes Seed.
+Steam Lifter Piston | Splicing Viney Wallpaper Seed + Steam Tubes Seed.
+Steam Pipe | Splicing Copper Plumbing Seed + Steam Tubes Seed.
+Steam Piston | Splicing Viney Block Seed + Steam Tubes Seed.
+Steam Riser Bellows | Splicing Steam Bellows Seed + Big Old Up Arrow Seed.
+Steel Girder | Splicing Steel Block Seed + Lattice Background Seed.
+Streetlamp | Splicing Neon Lights Seed + Plumbing Seed.
+Surg-E | Splicing Puzzle Brick Seed + Hospital Bed Seed.
+Tank Top | Splicing Stone Wall Seed + Jail Door Seed.
+Television | Splicing Olde Timey Radio Seed + Saloon Doors Seed.
+The Darkness | Splicing Steel Block Seed + Evil Bricks Seed.
+Writing Desk | Splicing Cutting Board Seed + Pencil Seed.

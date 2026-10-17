@@ -1,0 +1,104 @@
+{
+  "retrieved_utc": "2026-10-17T11:40:54+00:00",
+  "rights": {
+    "url": "https://www.fandom.com/licensing",
+    "text": "CC-BY-SA"
+  },
+  "sources": [
+    {
+      "page": "Template:TableRequireGrowch",
+      "url": "https://growtopia.fandom.com/wiki/Template:TableRequireGrowch",
+      "page_id": 53504,
+      "sha256": "8eb7ef5702f386136f63acead6389d4feed36417f00640d02836a58d15053279"
+    },
+    {
+      "page": "Guide:Splicing/Recipe_T1",
+      "url": "https://growtopia.fandom.com/wiki/Guide:Splicing/Recipe_T1",
+      "page_id": 25172,
+      "sha256": "ec65dac80c8b4d30ee11e69fb1a3e8f54eebc4131b1c6076156c7f3ac3b0e8b8"
+    },
+    {
+      "page": "Guide:Splicing/Recipe_T6",
+      "url": "https://growtopia.fandom.com/wiki/Guide:Splicing/Recipe_T6",
+      "page_id": 25173,
+      "sha256": "6c9fb4c5a8f301bf6c2283e8a76624471640d60461a9f0abae8d7dd23f8dd0aa"
+    },
+    {
+      "page": "Guide:Splicing/Recipe_T11",
+      "url": "https://growtopia.fandom.com/wiki/Guide:Splicing/Recipe_T11",
+      "page_id": 25174,
+      "sha256": "3a73b015571ecb1b8a0d1bc9f5dea504aa2d097df1473215a50babe6b290dd18"
+    }
+  ],
+  "tiers": [
+    {
+      "file": "tier-01.txt",
+      "entries": 26
+    },
+    {
+      "file": "tier-02.txt",
+      "entries": 9
+    },
+    {
+      "file": "tier-03.txt",
+      "entries": 16
+    },
+    {
+      "file": "tier-04.txt",
+      "entries": 23
+    },
+    {
+      "file": "tier-05.txt",
+      "entries": 53
+    },
+    {
+      "file": "tier-06.txt",
+      "entries": 63
+    },
+    {
+      "file": "tier-07.txt",
+      "entries": 69
+    },
+    {
+      "file": "tier-08.txt",
+      "entries": 52
+    },
+    {
+      "file": "tier-09.txt",
+      "entries": 74
+    },
+    {
+      "file": "tier-10.txt",
+      "entries": 94
+    },
+    {
+      "file": "tier-11.txt",
+      "entries": 105
+    },
+    {
+      "file": "tier-12.txt",
+      "entries": 104
+    },
+    {
+      "file": "tier-13.txt",
+      "entries": 70
+    },
+    {
+      "file": "tier-14.txt",
+      "entries": 39
+    },
+    {
+      "file": "tier-15.txt",
+      "entries": 8
+    },
+    {
+      "file": "tier-16.txt",
+      "entries": 4
+    },
+    {
+      "file": "tier-17.txt",
+      "entries": 1
+    }
+  ],
+  "total_entries": 810
+}

@@ -1,0 +1,48 @@
+Growtopia Wiki - Splicing - Tier 14
+Source: https://growtopia.fandom.com/wiki/Guide:Splicing/Recipe_T11
+Retrieved (UTC): 2026-10-17T11:40:54+00:00
+Attribution: Growtopia Wiki contributors; see source page history.
+Source license: CC-BY-SA (https://www.fandom.com/licensing)
+Export: wiki markup removed; recipe conditions retained.
+Community reference; not verified for Windows 2.994.
+Entries: 39
+
+Chemsynth Centrifuge | Splicing Chemsynth Tank Seed + Steam Crank Seed.
+Clouds Wallpaper | Splicing Clouds Background Seed + Cloudstone Block Seed.
+Cow Cube | Splicing Cow Seed + Barn Door Seed.
+Crowded Stadium | Splicing Stadium Seed + Pastel Orange Flower Block Seed.
+Field Grass | Splicing Stadium Seed + Grass Seed.
+Fire Hose | Splicing Lazy Cobra Seed + Toilet Seed.
+Flamethrower | Splicing Rock N' Roll Wallpaper Seed + Lava Cube Seed.
+Game Flag | Splicing Game Block Seed + Race Start Flag Seed.
+Game Goal | Splicing Game Block Seed + Race End Flag Seed.
+Game Grave | Splicing Game Block Seed + Tombstone Seed.
+Heartcastle Gate | Splicing Adventure Idol Gate Seed + Heartcastle Stone Seed.
+Home Oven | Splicing Pocket Lighter Seed + Air Duct Seed.
+Leather Jacket | Splicing Cow Seed + Deep Rock Seed.
+LOL Mannequin | Splicing Mannequin Seed + Happy Joy Plaque Seed.
+Magic Bell | Splicing Magic Egg + Victrola Seed.
+Minotaur Mask | Splicing Buffalo Seed + Deep Sand Seed.
+Mystery Door | Splicing Roshambo Block Seed + Saloon Doors Seed.
+OMG Mannequin | Splicing Mannequin Seed + Pointy Sign Seed.
+Pinstripe Pants | Splicing Time-Space Rupture Seed + Stripey Wallpaper Seed.
+Rocket Thruster | Splicing E-Z Cook Oven Seed + Big Old Up Arrow Seed.
+SAD Mannequin | Splicing Mannequin Seed + Crappy Sign Seed.
+Scoreboard | Splicing Table Lamp Seed + Bulletin Board Seed.
+Staging Platform | Splicing Game Block Seed + Mannequin Seed.
+Steam Engine | Splicing E-Z Cook Oven Seed + Steam Tubes Seed.
+Steampunk Leggings | Splicing Steam Stomper Seed + Diamond-Encrusted Draped Filigreed Jade Block Seed.
+Tavern Sign | Splicing Art Deco Block Seed + Sign Seed.
+Toasted Face Smudges | Splicing Pocket Lighter Seed + Mud Glob Seed.
+Toasted Village Background | Splicing Pocket Lighter Seed + Red Wood Wall Seed.
+Toasted Village Door | Splicing Pocket Lighter Seed + Barn Door Seed.
+Toasted Village Fence | Splicing Pocket Lighter Seed + Rustic Fence Seed.
+Toasted Villager Hat | Splicing Pocket Lighter Seed + Terracotta Pot Seed.
+Toasted Villager Pants | Splicing Pocket Lighter Seed + Super Crate Box Seed.
+Toasted Village Roof | Splicing Pocket Lighter Seed + Wooden Platform Seed.
+Toasted Villager Shirt | Splicing Pocket Lighter Seed + Happy Joy Plaque Seed.
+Toasted Villager Shoes | Splicing Pocket Lighter Seed + Crappy Sign Seed.
+Toasted Village Wall | Splicing Pocket Lighter Seed + Barn Block Seed.
+Toasted Village Window | Splicing Pocket Lighter Seed + Wooden Window Seed.
+TROLL Mannequin | Splicing Mannequin Seed + Danger Sign Seed.
+Whatchamacallit | Splicing Laboratory Seed + Compu Panel Seed.
