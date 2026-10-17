@@ -432,6 +432,105 @@ fn seed_placement_is_authoritative_and_occupied_foreground_is_ignored() {
 }
 
 #[test]
+fn seed_splice_waits_for_independent_server_updates_in_either_order() {
+    for inventory_first in [false, true] {
+        let mut s = session();
+        let db = Arc::make_mut(s.items.as_mut().unwrap());
+        for id in [3, 5, 7] {
+            db.records[id].action = 19;
+        }
+        receive(&mut s, &inventory_packet(&[(18, 1, 0), (3, 1, 0)]));
+        s.inventory.select(3);
+        let tile = &mut s.world.as_mut().unwrap().tiles[26];
+        tile.foreground = 5;
+        tile.flags = 0x11;
+        tile.extra = Some(crate::world::TileExtra::Tree(
+            crate::world::TreeGrowth::new(10, 2, Duration::ZERO),
+        ));
+        assert!(s.edit_tile([2, 3]).unwrap());
+        let request = s.take_outgoing().unwrap();
+        assert_eq!(request[4], 3);
+        assert_eq!(crate::interaction::integer(&request[4..], 20).unwrap(), 3);
+        assert_eq!(crate::interaction::integer(&request[4..], 44).unwrap(), 2);
+        assert_eq!(crate::interaction::integer(&request[4..], 48).unwrap(), 3);
+        assert_eq!(s.inventory.quantity(3), 1);
+        assert_eq!(s.world.as_ref().unwrap().tiles[26].foreground, 5);
+        assert_eq!(s.avatars.effects.seed_flights().next().unwrap().item, 3);
+        assert!(!s.edit_tile([2, 3]).unwrap()); // reload still applies
+        assert!(s.take_outgoing().is_none());
+
+        let mut delta = tile_packet(1, 3, [0, 0]);
+        delta[4] = 13;
+        delta[6] = 1;
+        // Synthetic legacy tile serialization, not a captured recipe or modern fixture.
+        let mut replacement = tile_packet(-1, 0, [2, 3]);
+        replacement[4] = 5;
+        let body = [7, 0, 0, 0, 0, 0, 0x11, 0, 4, 0, 0, 0, 0, 4];
+        integer(&mut replacement, 12, 8);
+        integer(&mut replacement, 52, body.len() as i32);
+        replacement.extend_from_slice(&body);
+        let (first, second) = if inventory_first {
+            (&delta, &replacement)
+        } else {
+            (&replacement, &delta)
+        };
+        s.receive(first, Duration::from_millis(100)).unwrap();
+        assert_eq!(s.inventory.quantity(3), if inventory_first { 0 } else { 1 });
+        assert_eq!(
+            s.world.as_ref().unwrap().tiles[26].foreground,
+            if inventory_first { 5 } else { 7 }
+        );
+        s.receive(second, Duration::from_millis(150)).unwrap();
+        assert_eq!(s.inventory.quantity(3), 0);
+        assert_eq!(s.inventory.selected, 18);
+        let tile = &s.world.as_ref().unwrap().tiles[26];
+        assert_eq!(tile.foreground, 7);
+        let Some(crate::world::TileExtra::Tree(tree)) = &tile.extra else {
+            panic!("missing spliced tree");
+        };
+        assert_eq!((tree.elapsed, tree.fruit_count), (0, 4));
+    }
+}
+
+#[test]
+fn seed_splice_preserves_state_without_acceptance_and_rejects_non_trees() {
+    let mut s = protected_session(77, vec![]);
+    s.inventory.select(3);
+    let tile = &mut s.world.as_mut().unwrap().tiles[26];
+    tile.foreground = 3;
+    tile.flags = 0x11;
+    tile.extra = Some(crate::world::TileExtra::Tree(
+        crate::world::TreeGrowth::new(10, 2, Duration::ZERO),
+    ));
+    // Recipe eligibility, including same-seed attempts, belongs to the server.
+    assert!(s.edit_tile([2, 3]).unwrap());
+    s.take_outgoing().unwrap();
+    s.tick(Duration::from_millis(200)).unwrap();
+    assert_eq!(s.inventory.quantity(3), 5);
+    assert_eq!(s.world.as_ref().unwrap().tiles[26].foreground, 3);
+    // Existing reach and access checks must also gate occupied-tree attempts.
+    s.avatars.actors.get_mut(&1).unwrap().position = [1000., 1000.];
+    assert!(s.edit_tile([2, 3]).unwrap_err().contains("closer"));
+    s.avatars.actors.get_mut(&1).unwrap().position = [32., 98.];
+    let Some(crate::world::TileExtra::Lock(lock)) = &mut s.world.as_mut().unwrap().tiles[10].extra
+    else {
+        panic!("lock");
+    };
+    lock.owner = 99;
+    assert!(s.edit_tile([2, 3]).unwrap_err().contains("locked"));
+    s.world.as_mut().unwrap().world_lock = None;
+    for foreground in [2, 3] {
+        let tile = &mut s.world.as_mut().unwrap().tiles[26];
+        tile.foreground = foreground;
+        tile.extra = None; // An odd seed ID alone is not a planted tree.
+        assert!(!s.edit_tile([2, 3]).unwrap());
+        s.tick(Duration::from_millis(400)).unwrap();
+    }
+    assert_eq!(s.inventory.quantity(3), 5);
+    assert!(s.take_outgoing().is_none());
+}
+
+#[test]
 fn remote_seed_build_uses_packet_item_and_world_leave_clears_flight() {
     let mut s = session();
     Arc::make_mut(s.items.as_mut().unwrap()).records[3].action = 19;

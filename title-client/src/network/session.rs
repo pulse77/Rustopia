@@ -1010,8 +1010,9 @@ impl Session {
             } else {
                 existing.foreground
             }) != 0
-                && !(self.profile.modern()
-                    && item.action == 19
+                // Windows1401bb140 permits seed-on-tree attempts via1401ab618/14028f024.
+                // The server decides the recipe and sends inventory/tile replacements.
+                && !(item.action == 19
                     && matches!(existing.extra, Some(crate::world::TileExtra::Tree(_))))
             {
                 // Ordinary block attempts present the hand. Seed planting takes a separate route.

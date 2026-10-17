@@ -93,8 +93,11 @@ Crystal15. Pickaxe damage bonuses remain unverified and are not implemented.
 Ordinary planted trees now decode their age/fruit data, grow using whole-second
 timing, and render the original tree layers and mature fruit. Seed placement
 requests and confirmed planting/tree-update/removal responses are supported.
-Splicing, fertilizer, tree damage and the complete harvest loop remain pending;
-see [seed growth recovery](../docs/seed-growth-research/README.md).
+Seed-on-tree splicing requests and authoritative replacement/inventory updates
+are supported in both protocol profiles; recipes require a capable server.
+See [splicing coverage](../docs/seed-splicing/README.md). Fertilizer, tree damage
+and the complete native harvest loop remain pending; see
+[seed growth recovery](../docs/seed-growth-research/README.md).
 The private seed fixture now supports a tested planting/growth/harvest loop;
 open `run-seed-test.cmd`, join TEST and use `/give 3 5` to obtain Dirt Seeds.
 See [private seed server](../docs/seed-growth-research/private-server.md).

@@ -50,7 +50,7 @@ Public-door dialogs and World Lock permissions are implemented with bounded
 native checks. The [inventory dialog completion](inventory-dialog-completion/README.md)
 now exercises Drop/Trash/Info authoritative replies, confirmation/cancel, spacers
 and named buttons. The old capture queue below is historical. Next gameplay slices
-are seed splicing/harvesting, equipment effects and poses, and unexplained packet
+are native seed splicing/harvesting validation, equipment effects and poses, and unexplained packet
 subtypes18/24/25. Exact generic-dialog autosizing and full native text editing
 remain separate parity gaps.
 
@@ -65,8 +65,10 @@ the next implementation slice.
 The first seeds/growth slice is implemented. See
 [seed growth recovery](seed-growth-research/README.md) for Windows provenance,
 typed tree state, growth rendering and authoritative planting/tree updates.
-Splicing, support/permissions, tree damage, full harvesting and original-runtime
-comparison remain open. Continue the other tile/item categories as separate slices.
+Ordinary splicing requests now work in both protocol profiles; see
+[splicing coverage](seed-splicing/README.md). Native splicing comparison, full
+support-rule recovery, tree damage and full harvesting remain open. Permission
+gates are implemented. Continue other tile/item categories as separate slices.
 
 1. **Connection and application handshake.** Recover endpoint selection, ENet
    host/peer configuration, event handling, application greeting, login payload,

@@ -77,6 +77,12 @@ Existing unused-field warnings remain. No native/runtime server parity is inferr
 
 ## Next acceptance slice
 
+Update 2026-10-17: ordinary seed-on-tree requests are now enabled for the default
+2.994 profile as well as modern mode. Server-authoritative inventory/remapped
+tree responses are covered in both orders. See [splicing](../seed-splicing/README.md)
+for Windows cursor provenance and the pending native comparison. The earlier
+pending-splicing statements above describe the original growth milestone.
+
 Follow-up: the user subsequently authorized seed support in the private server.
 The reconstructed-client planting/rejoin/natural-growth/harvest/pickup loop
 now passes against that fixture. See [private server slice](private-server.md)
