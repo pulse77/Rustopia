@@ -275,9 +275,9 @@ pub fn read_items(path: &Path) -> Result<Vec<u8>, String> {
     }
     Ok(bytes)
 }
-pub fn check_items(path: &Path, profile: crate::protocol::ProtocolVersion) -> Result<(), String> {
+pub fn check_items(path: &Path) -> Result<(), String> {
     let bytes = read_items(path)?;
-    let database = crate::items::ItemDatabase::parse_for_profile(&bytes, profile)
+    let database = crate::items::ItemDatabase::parse_offline(&bytes)
         .map_err(|error| error.to_string())?;
     println!(
         "items: validated version={} count={} hash={}",

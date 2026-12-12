@@ -395,11 +395,14 @@ From `title-client`, run the longer headless check:
 Use `--items FILE` for an explicit read-only network/cache database. The GUI
 otherwise considers `items.dat` in the asset directory if present. A differing
 hash causes refresh before parsing that candidate. The headless probe defaults
-to no cache. The recovered reader supports network versions 1–11; modern
-offline version 26 is explicitly rejected. Inspect a file without networking:
+to no cache. The standalone item checker supports database versions 1–27
+without a protocol flag. Version 27 adds a little-endian 16-bit length and
+that many opaque bytes after each record's version-26 suffix. For network
+play, version-27 catalogs use the 5.59 profile (`--protocol 5.59`).
+Inspect a file without networking:
 
 ```powershell
-.\target\debug\growtopia-rs.exe --check-items '..\GrowtopiaServer\GrowtopiaGame\items-legacy-avatar.dat'
+.\target\debug\growtopia-rs.exe --check-items '..\gameFiles\items-5.59.dat'
 .\target\debug\growtopia-rs.exe --network-probe --server 127.0.0.1:17091 --items '..\GrowtopiaServer\GrowtopiaGame\items-legacy-avatar.dat'
 ```
 

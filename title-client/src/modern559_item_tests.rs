@@ -16,6 +16,7 @@ fn synthetic_v27() -> Vec<u8> {
 fn modern559_catalog27_variable_byte_string_retained_and_profile_bounded() {
     let bytes = synthetic_v27();
     let db = ItemDatabase::parse_for_profile(&bytes, ProtocolVersion::Modern559).unwrap();
+    assert_eq!(ItemDatabase::parse_offline(&bytes).unwrap(), db);
     assert_eq!(db.version, 27);
     assert_eq!(db.records.len(), 2);
     assert!(db.records[0].modern_extensions.ends_with(&[26, 0, 0]));
@@ -27,6 +28,7 @@ fn modern559_catalog27_variable_byte_string_retained_and_profile_bounded() {
     assert!(ItemDatabase::parse_network(&bytes).is_err());
     let mut unknown = bytes.clone();
     unknown[..2].copy_from_slice(&28u16.to_le_bytes());
+    assert!(ItemDatabase::parse_offline(&unknown).is_err());
     assert!(ItemDatabase::parse_for_profile(&unknown, ProtocolVersion::Modern559).is_err());
     for end in 0..bytes.len() {
         assert!(

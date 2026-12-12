@@ -341,7 +341,7 @@ impl Options {
                         "  --world-select-probe  Headless login/items/media/enter_game/world-select response\n  --media-cache DIR     Download overlay (default LocalAppData/GrowtopiaRewrite/media)"
                     );
                     println!(
-                        "  --server IP:PORT  Explicit ENet endpoint\n  --protocol VERSION  2.994 (default) or 5.59\n  --login-file FILE  Fresh initial modern login fields (never logged)\n  --transfer-login-file FILE  Full login template after token-only authentication\n  --skin-color U32  Send modern skin selection once after spawn\n  --network-probe   Headless guest login and item validation; requires --server\n  --items FILE      Read-only modern catalog or matching wire cache\n  --check-items FILE Validate items offline (1..26; modern profile also 27)"
+                        "  --server IP:PORT  Explicit ENet endpoint\n  --protocol VERSION  2.994 (default) or 5.59\n  --login-file FILE  Fresh initial modern login fields (never logged)\n  --transfer-login-file FILE  Full login template after token-only authentication\n  --skin-color U32  Send modern skin selection once after spawn\n  --network-probe   Headless guest login and item validation; requires --server\n  --items FILE      Read-only modern catalog or matching wire cache\n  --check-items FILE Validate items offline (versions 1..27)"
                     );
                     println!(
                         "Growtopia 2.994 title menus (standalone Rust/Bevy)\n  --assets DIR       Original game asset directory\n  --save FILE        Save to read (default LocalAppData/Growtopia/save.dat)\n  --size WIDTHxHEIGHT\n  --screen title|online|options|about\n  --no-audio\n  --capture FILE.png Render a deterministic menu frame and exit\n  --time SECONDS     Capture animation time (default 3)\n  --smoke-test       Exercise Bevy rendering and menu flow, then exit\n  --write-save FILE  Save local edits to a NEW file on exit\nThe supplied save is read-only; the output save must not exist."
@@ -945,7 +945,7 @@ pub fn run() -> Result<(), String> {
         );
     }
     if let Some(path) = &opts.check_items {
-        return crate::network::check_items(path, opts.connection_options.profile);
+        return crate::network::check_items(path);
     }
     if opts.network_probe {
         if opts.door_probe {

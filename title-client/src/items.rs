@@ -1,4 +1,4 @@
-//! Checked Windows ItemInfo prefix and supplied modern decoder's v12..26 extensions.
+//! Checked Windows ItemInfo prefix and modern v12..27 extensions.
 //! Provenance: docs/items-recovery.md and docs/modern-items-integration.md.
 //! Byte strings and uninterpreted modern suffixes remain bytes.
 use std::fmt;
@@ -76,12 +76,24 @@ impl ItemDatabase {
         Self::parse_for_profile(bytes, crate::protocol::ProtocolVersion::Legacy2994)
     }
 
+    /// Validate a disk catalog independently of the selected network protocol.
+    pub fn parse_offline(bytes: &[u8]) -> Result<Self, ItemError> {
+        Self::parse(bytes, 27)
+    }
+
     /// Modern cache27 boundaries are verified across all 16,434 sequential records
     /// and exact EOF. The v27 length-prefixed bytes remain semantically opaque.
     pub fn parse_for_profile(
         bytes: &[u8],
         profile: crate::protocol::ProtocolVersion,
     ) -> Result<Self, ItemError> {
+        match profile {
+            crate::protocol::ProtocolVersion::Legacy2994 => Self::parse(bytes, 26),
+            crate::protocol::ProtocolVersion::Modern559 => Self::parse_offline(bytes),
+        }
+    }
+
+    fn parse(bytes: &[u8], maximum: u16) -> Result<Self, ItemError> {
         if bytes.len() > MAX_DATABASE_BYTES {
             return Err(ItemError(
                 "item database exceeds 64 MiB safety limit".into(),
@@ -89,10 +101,6 @@ impl ItemDatabase {
         }
         let mut r = Reader { bytes, pos: 0 };
         let version = r.u16()?;
-        let maximum = match profile {
-            crate::protocol::ProtocolVersion::Legacy2994 => 26,
-            crate::protocol::ProtocolVersion::Modern559 => 27,
-        };
         if !(1..=maximum).contains(&version) {
             return Err(ItemError(format!(
                 "unsupported item version {version}; supported range is 1..={maximum}"
