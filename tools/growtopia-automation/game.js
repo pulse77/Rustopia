@@ -65,24 +65,68 @@ function press(rows,name,parent) {
     return fire(button);
 }
 
-function buttons(rows) {
+function property(db,key) {
+    const v=variable(db,key);
+    if (v.isNull()) return null;
+    const data=v.add(16);
+    switch(v.readU32()) {
+        case 1: return data.readFloat();
+        case 3: return [data.readFloat(),data.add(4).readFloat()];
+        case 5: return data.readU32();
+        case 9: return data.readS32();
+        default: return null;
+    }
+}
+
+function buttons(rows, detailed=false) {
     const find = call(0x06a5e4,P,[P,P]);
     const get = call(0x06a6c8,P,[P,P]);
     const signal = str('OnButtonSelected');
     const disabled = str('disabled');
     const controls = [];
-    const reserved = rows.some(r=>/^(LegalMenu|OnlineMenu)$|password|authentication|registration|growidmenu/i.test(r.name));
+    const reserved = rows.some(r=>/^(LegalMenu|OnlineMenu)$|password|authentication|registration|growidmenu|privacymenu|securitymenu|accountmenu/i.test(r.name));
+    const hidden=[];
+    const overlay=['ConsoleInputBG','PauseMenu'].find(name=>rows.some(r=>r.name===name));
     for (const [index,row] of rows.entries()) {
+        const db=row.p.add(0x88);
+        hidden[index]=!!hidden[row.parent] || property(db,'visible')===0 || property(db,'alpha')===0;
         const part = row.parts.find(c=>c.name==='Button2D');
-        if (!part) continue;
+        const input=row.parts.find(c=>c.name==='InputTextRender');
+        const slider=row.parts.find(c=>/Slider/i.test(c.name));
+        const label=row.parts.find(c=>/^(TextRender|TextBoxRender)$/.test(c.name));
+        const drag=row.parts.find(c=>c.name==='TouchDrag');
+        if (!part && !(detailed && (input || slider || label || drag))) continue;
         const path = [];
         for(let node=row;node;node=rows[node.parent]) path.unshift(node.name);
-        const flag=get(part.p.add(0x48),disabled);
-        const inactive=!flag.isNull() && flag.add(16).readU32()!==0;
-        const bound=!find(row.p.add(0x88),signal).isNull();
+        const flag=part ? get(part.p.add(0x48),disabled) : NULL;
+        const inactive=hidden[index] || (!!overlay && path.includes('GameMenu') && !path.includes(overlay)) ||
+            (!flag.isNull() && flag.add(16).readU32()!==0);
+        const bound=!!part && !find(db,signal).isNull();
         const identity=JSON.stringify([Process.id,row.p.toString(),index,path]);
         const id=Checksum.compute('sha256',identity).slice(0,24);
-        controls.push({id,index,name:row.name,path,disabled:inactive,bound,reserved});
+        const control={id,index,name:row.name,path,disabled:inactive,bound,reserved};
+        if (detailed) {
+            control.components=row.parts.map(p=>p.name);
+            control.position=property(db,'pos2d');
+            control.size=property(db,'size2d');
+            if (drag) control.tap_enabled=!!drag.p.add(0x138).readU8();
+            if (!reserved) {
+                control.checked=property(db,'checked');
+                if (slider) control.progress=property(slider.p.add(0x48),'progress');
+                if (input) {
+                    control.max_length=property(input.p.add(0x48),'inputLengthMax');
+                    control.editable=!inactive && !property(input.p.add(0x48),'disabled') &&
+                        (row.name==='ConsoleInputBox' && path.includes('ConsoleInputBG') ||
+                         row.name==='name_input_box' && path.includes('WorldSelectMenu'));
+                }
+                if (label && !input && !path.some(s=>/console|chat|password|token|email|user|player/i.test(s))) {
+                    const v=variable(label.p.add(0x48),'text');
+                    if (!v.isNull() && v.readU32()===2 && v.add(48).readU64().toNumber()<=256)
+                        control.label=stringAt(v.add(32));
+                }
+            }
+        }
+        controls.push(control);
     }
     return controls;
 }
@@ -109,15 +153,83 @@ function avatar() {
     return p;
 }
 
+function variable(db,key) {
+    return call(0x06a6c8,P,[P,P])(db,str(key));
+}
+
+function guestState(rows) {
+    const db=app().add(0x1088);
+    const setting=(key,type)=>{
+        const v=variable(db,key);
+        return !v.isNull() && v.readU32()===type ? v.add(16).readS32() : null;
+    };
+    const name=variable(db,'name');
+    const gdpr=setting('GDPR',9), age=setting('player_age',9);
+    return {
+        title:rows.some(r=>r.name==='MainMenu') && !rows.some(r=>['LegalMenu','OnlineMenu','InitConnection','OptionsMenu'].includes(r.name)),
+        saved_guest:setting('tankid_checkbox',5)===0 && !name.isNull() && name.readU32()===2 && name.add(48).readU64().toNumber()>0,
+        setup_complete:gdpr>0 && age>0,
+        loaded:gdpr===app().add(0x1380).readS32() && age===app().add(0x1384).readS32()
+    };
+}
+
 function dispatch(action, arg, controller) {
     const rows = tree();
     if (action === 'tree') return snapshot(rows);
-    if (action === 'buttons') return buttons(rows);
+    if (action === 'guestState') return guestState(rows);
+    if (action === 'guestConnect') {
+        const state=guestState(rows);
+        if (!state.title || !state.saved_guest || !state.setup_complete)
+            throw Error('Requires an already configured guest at the title screen');
+        const menu=one(rows,'MainMenu');
+        const net=ref(app(),0x1010);
+        if (net.isNull() || net.add(0x125).readU8() || rows.some(r=>r.name==='GameMenu' || r.name==='WorldSelectMenu'))
+            throw Error('Client not idle');
+        // Replay the two saved settings loads from 207ff4 unchanged. Never
+        // accept supplied values, synthesize defaults, or edit the profile.
+        const db=app().add(0x1088);
+        for (const [key,off] of [['GDPR',0x1380],['player_age',0x1384]]) {
+            const saved=variable(db,key).add(16).readS32();
+            const current=app().add(off).readS32();
+            if (saved<=0 || (current>0 && current!==saved)) throw Error('Profile state mismatch');
+        }
+        for (const [key,off] of [['GDPR',0x1380],['player_age',0x1384]])
+            app().add(off).writeS32(variable(db,key).add(16).readS32());
+        if (!guestState(rows).loaded) throw Error('Profile changed');
+        // Let Windows handle OutputDebugStringA's continuable debug event
+        // inside 20a070 instead of translating it into an RPC exception.
+        new NativeFunction(at(0x2c3c54),'void',[],{exceptions:'propagate'})();
+        call(0x026198,'void',[P,'int','int'])(menu.p,1,0);
+        return {requested:'guest'};
+    }
+    if (action === 'buttons' || action === 'controls') return buttons(rows,action==='controls');
+    if (action === 'setText') {
+        const control=buttons(rows,true).find(c=>c.id===arg.id);
+        if (!control?.editable || !/^[a-zA-Z0-9 ]{0,32}$/.test(arg.value) ||
+            (control.max_length>0 && arg.value.length>control.max_length))
+            throw Error('Stale, unsupported or invalid text field');
+        const part=one(rows[control.index].parts,'InputTextRender');
+        const text=variable(part.p.add(0x48),'text');
+        if (text.isNull() || text.readU32()!==2) throw Error('Invalid text variant');
+        if (control.name==='ConsoleInputBox' && arg.value && stringAt(text.add(32)))
+            throw Error('Draft already occupied');
+        call(0x0985f0,'void',[P,P])(text,str(arg.value));
+        return {updated:stringAt(text.add(32))===arg.value,field:control.name};
+    }
     if (action === 'button') {
         const control=buttons(rows).find(b=>b.id===arg);
         if (!control || control.disabled || !control.bound || control.reserved ||
-            /^(Quit|Accept|check_tankid)$|password|growid|privacy|security/i.test(control.name))
+            /^(Accept|check_tankid)$|password|growid|privacy|security/i.test(control.name))
             throw Error('Stale, disabled, reserved or unsupported button');
+        if (control.path.includes('PauseMenu')) {
+            if (control.name==='Back') return dispatch('resume','',controller);
+            if (control.name==='Quit') throw Error('Use gt_exit_world after resuming');
+        }
+        if (control.name==='Quit') throw Error('Client shutdown is unsupported');
+        if (control.name==='CHAT' && control.path.includes('GameMenu'))
+            return dispatch('openChat','',controller);
+        if (control.name==='Start' && control.path.includes('WorldSelectMenu'))
+            throw Error('Use gt_enter_world for the private TEST fixture');
         return fire(rows[control.index]);
     }
     if (action === 'worldName') {
@@ -143,6 +255,25 @@ function dispatch(action, arg, controller) {
     if (stringAt(ref(logic,0x128).add(0x68)).toUpperCase() !== 'TEST')
         throw Error('Expected TEST');
     one(rows,'GameMenu');
+    if (action === 'camera') return {zoom:ref(logic,0x138).readFloat()};
+    if (action === 'panel' || action === 'toggleInventory') {
+        const panel=one(rows,'ItemsParent');
+        const handle=one(rows,'InventoryGrab');
+        const drag=one(handle.parts,'TouchDrag').p;
+        if (rows[handle.parent]!==panel || !ref(drag,0x40).equals(handle.p) ||
+            !drag.add(0x138).readU8()) throw Error('Unexpected inventory handle');
+        const position=property(panel.p.add(0x88),'pos2d');
+        if (!Array.isArray(position)) throw Error('No panel position');
+        const state={expanded_target:!!drag.add(0x139).readU8(),y:position[1]};
+        if (action==='panel') return state;
+        if (rows.some(r=>r.name==='PauseMenu' || r.name==='ConsoleInputBG'))
+            throw Error('Close overlay first');
+        const args=Memory.alloc(6*0x48);
+        args.writeU32(6);
+        args.add(8).writePointer(drag);
+        call(0x201430,'void',[P])(args);
+        return state;
+    }
     if (action === 'resume') {
         call(0x21dd18,'void',[P])(one(rows,'PauseMenu').p);
         return {closing:'PauseMenu'};

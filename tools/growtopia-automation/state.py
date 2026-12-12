@@ -59,6 +59,55 @@ class Snapshot:
             "grounded": bool(grounded),
         }
 
+    def stacks(self):
+        scene = self.world()
+        if not scene:
+            raise RuntimeError("World unavailable")
+        app = self.pointer(self.base + 0x40A730)
+        db = self.pointer(app + 0xB10) + 0x1B0
+        head, count = self.unpack(db + 0x20, "QQ")
+        (selected,) = self.unpack(db + 0x30, "H")
+        (capacity,) = self.unpack(db + 0x38, "I")
+        if not head or count > 250:
+            raise ValueError("Invalid stack list")
+        node = self.pointer(head)
+        seen = set()
+        stacks = []
+        for _ in range(count):
+            if not node or node == head or node in seen:
+                raise ValueError("Broken stack list")
+            seen.add(node)
+            item, amount, flags = self.unpack(node + 0x10, "HBB")
+            stacks.append(
+                {
+                    "item": item,
+                    "amount": amount,
+                    "flags": flags,
+                    "equipped": bool(flags & 1),
+                }
+            )
+            node = self.pointer(node)
+        if (
+            node != head
+            or scene != self.world()
+            or (head, count) != self.unpack(db + 0x20, "QQ")
+        ):
+            raise RuntimeError("Inventory changed during sample")
+        return {"selected": selected, "capacity": capacity, "stacks": stacks}
+
+    def tile(self, x, y):
+        scene = self.world()
+        if not scene:
+            raise RuntimeError("World unavailable")
+        world, _, width, height = scene
+        if not (0 <= x < width and 0 <= y < height):
+            raise ValueError("Outside world")
+        tiles = self.pointer(world + 0x28)
+        fg, bg, flags = self.unpack(tiles + (y * width + x) * 0x80 + 4, "HHH")
+        if self.world() != scene or self.pointer(world + 0x28) != tiles:
+            raise RuntimeError("World changed during sample")
+        return {"x": x, "y": y, "foreground": fg, "background": bg, "flags": flags}
+
     def inventory(self):
         gui = self.pointer(self.base + 0x40B3B0)
         if not gui:

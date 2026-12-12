@@ -90,3 +90,46 @@ the check before dispatch and checks only channel zero, exact type, length,
 thread and chat text at 0705d8. Its live correction of a nonzero terminator
 remains unverified. The per-process smoke-run marker was reconciled with
 the verified retry receipt and another call returned it without resending.
+
+## Saved guest and dynamic UI verification, 2026-12-12
+
+The Windows OnlineMenu path uses 20f64c and 20ee5c to consume the form.
+For an already configured guest, the dispatcher checks the saved guest flag,
+name presence and prior setup. It mirrors the saved setting loads in 207ff4
+into app +1380 and +1384 unchanged, calls 2c3c54 from title and schedules
+title removal with 026198. No new values are supplied for age or consent.
+20a070 raises a normal OutputDebugStringA event, so the connection call
+lets Windows handle exceptions. Bookmarks saved for 20ee5c, 2c3c54 and 289590.
+
+Fresh process 16836 (base 0x7ff6b3890000) ran gt_test_world_chat using
+the previously configured profile. Listener 7280, connection 12, recorded
+the TEST join at 3905, exact NUL-terminated hello world at 3956 and queued
+echo at 3963. [Filtered capture](evidence/guest-chat.jsonl) excludes raw
+payloads and account data. The terminator observer still reported false.
+The server receipt proves delivery to the fixture. Echo display was not tested.
+
+A second launch, PID 16080, base 0x7ff769c90000, listener 12172, reached
+WorldSelectMenu unattended. The selector name_input_box accepted TEST via
+the InputTextRender text variant setter 0985f0. After joining, ConsoleInputBox
+accepted and cleared a probe without sending. OnButtonSelected opened MENU.
+Generic Back raised a system error. Routing the discovered Back ID to 21dd18
+restored GameMenu. [Live samples](evidence/native-controls.json) include
+the pause labels, panel transitions, jump and landing. IDs are ephemeral.
+
+The inventory callback at base +201430 receives a type-6 variant referencing
+InventoryGrab's TouchDrag. See [panel research](../world-hud-research/panel-drag.md).
+Tap target byte +139 and actual ItemsParent pos2d can diverge during layout.
+Inventory stack data uses game +1b0, list head/count +20/+28, selected +30,
+capacity +38, and HBB records at node +10 (hex offsets, see 289590).
+Tile fields start at +4 in each 0x80-byte row-major record. Camera scale
+comes from the pointer at game +138. The observed two stacks were 18 and
+32, one each. Equipment bits still need a live equipped-item comparison.
+
+### Remaining work
+
+* Validate sliders, toggles, focus and modal occlusion across additional menus.
+  Discovery alone does not guarantee that a callback can be invoked safely.
+* Recover selection, equip, drop confirmation, punch, placement and planting
+  callbacks. Compare stack and tile changes against fixture acknowledgements.
+* Extend controller movement tests to obstacles and timed traversal, then
+  inspect plant growth and tile extras alongside movement and camera samples.

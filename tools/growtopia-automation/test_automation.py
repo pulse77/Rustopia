@@ -33,6 +33,28 @@ class NativeData(unittest.TestCase):
     def put(self, addr, fmt, *values):
         self.mem[addr] = struct.pack("<" + fmt, *values)
 
+    def test_stacks(self):
+        self.put(0x201D0, "QQ", 0x60000, 1)
+        self.put(0x201E0, "H", 18)
+        self.put(0x201E8, "I", 16)
+        self.put(0x60000, "Q", 0x60100)
+        self.put(0x60100, "Q", 0x60000)
+        self.put(0x60110, "HBB", 18, 5, 1)
+        result = self.snap.stacks()
+        self.assertEqual(
+            result["stacks"], [{"item": 18, "amount": 5, "flags": 1, "equipped": True}]
+        )
+        self.put(0x60100, "Q", 0x60100)
+        with self.assertRaises(RuntimeError):
+            self.snap.stacks()
+
+    def test_tile(self):
+        self.put(0x50004 + (24 * 100 + 50) * 128, "HHH", 6, 0, 1)
+        self.assertEqual(self.snap.tile(50, 24)["foreground"], 6)
+        for point in [(-1, 0), (0, 60), (100, 0)]:
+            with self.assertRaises(ValueError):
+                self.snap.tile(*point)
+
     def test_scene(self):
         self.assertEqual(
             self.snap.player(),
@@ -72,6 +94,40 @@ class NativeData(unittest.TestCase):
 
 
 class NativeActions(unittest.TestCase):
+    def test_guest(self):
+        with (
+            patch("server.session"),
+            patch("server.check_guest_endpoint") as check,
+            patch("server.perform") as dispatch,
+            patch("server.gt_screen", return_value={"screen": "title"}),
+            patch("server.wait_screen", return_value={"screen": "world_selector"}),
+        ):
+            for key in ("saved_guest", "setup_complete", "title"):
+                dispatch.return_value = {
+                    "title": True,
+                    "setup_complete": True,
+                    "saved_guest": True,
+                    key: False,
+                }
+                self.assertTrue(server.gt_guest_connect()["user_action_required"])
+                dispatch.assert_called_once_with("guestState")
+                dispatch.reset_mock()
+            dispatch.return_value = {
+                "title": True,
+                "setup_complete": True,
+                "saved_guest": True,
+            }
+            self.assertEqual(server.gt_guest_connect()["screen"], "world_selector")
+            dispatch.assert_called_with("guestConnect")
+            self.assertEqual(check.call_count, 4)
+
+    def test_field_validation(self):
+        with patch("server.perform") as dispatch:
+            for name, value in [("bad", "A"), ("a" * 24, "A" * 33), ("a" * 24, "/cmd")]:
+                with self.assertRaises(ValueError):
+                    server.gt_set_text(name, value)
+            dispatch.assert_not_called()
+
     def test_workflow_stops_for_user(self):
         for screen in ["account", "legal"]:
             with (
@@ -214,6 +270,13 @@ class Ownership(unittest.TestCase):
             self.assertTrue(
                 {
                     "gt_ui_tree",
+                    "gt_inventory_panel",
+                    "gt_toggle_inventory",
+                    "gt_get_tile",
+                    "gt_get_stacks",
+                    "gt_list_controls",
+                    "gt_set_text",
+                    "gt_guest_connect",
                     "gt_chat",
                     "gt_exit_world",
                     "gt_enter_world",

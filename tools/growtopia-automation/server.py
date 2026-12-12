@@ -9,7 +9,7 @@ from typing import Literal
 from mcp.server.fastmcp import FastMCP, Image
 
 from client import Session, records, references
-from fixture import channel, fixture, receipt
+from fixture import channel, check_guest_endpoint, fixture, receipt
 from native import invoke
 from profiles import instance_dir, profile_dir
 
@@ -73,6 +73,7 @@ def describe(rows):
         ("PauseMenu", "pause"),
         ("WorldSelectMenu", "world_selector"),
         ("LegalMenu", "legal"),
+        ("InitConnection", "connecting"),
         ("OnlineMenu", "account"),
         ("OptionsMenu", "options"),
         ("MainMenu", "title"),
@@ -109,6 +110,19 @@ def gt_title_button(button: Literal["play", "options"]) -> dict:
     """Invoke a title action by entity. Stop at the user-operated account screen."""
     perform(button)
     return wait_screen("account" if button == "play" else "options")
+
+
+@mcp.tool()
+def gt_guest_connect() -> dict:
+    """Connect an already configured local guest directly from title. No account form or new profile setup."""
+    if not session.running() or not session.profile:
+        raise RuntimeError("Select a private client first")
+    check_guest_endpoint()
+    state = perform("guestState")
+    if not state["title"] or not state["saved_guest"] or not state["setup_complete"]:
+        return {"screen": gt_screen()["screen"], "user_action_required": True}
+    perform("guestConnect")
+    return wait_screen("world_selector", 20)
 
 
 @mcp.tool()
@@ -164,6 +178,24 @@ def gt_exit_world() -> dict:
     perform("exit")
     gt_wait_for_state("no_valid_world")
     return wait_screen("world_selector")
+
+
+@mcp.tool()
+def gt_list_controls() -> dict:
+    """Enumerate native buttons, labels, sliders and fields with local geometry. Input contents are omitted."""
+    return invoke(session, "controls")
+
+
+@mcp.tool()
+def gt_set_text(control_id: str, value: str) -> dict:
+    """Set an editable field from gt_list_controls without submitting. Empty string clears."""
+    if not re.fullmatch("[a-f0-9]{24}", control_id) or not re.fullmatch(
+        "[A-Za-z0-9 ]{0,32}", value
+    ):
+        raise ValueError(
+            "Expected a current control ID and up to 32 plain letters, spaces or digits"
+        )
+    return perform("setText", {"id": control_id, "value": value})
 
 
 @mcp.tool()
@@ -254,12 +286,15 @@ def gt_test_world_chat(profile_id: str | None = None) -> dict:
             )
         gt_launch(profile_id=profile_id)
         wait_screen("title", 12)
-    elif profile_id and not (session.profile or "").endswith(profile_id):
+    elif profile_id and Path(session.profile or "").name != profile_id:
         raise RuntimeError("Select the intended instance first")
     pid = session.child.pid
     screen = gt_screen()["screen"]
     if screen == "title":
-        screen = gt_title_button("play")["screen"]
+        guest = gt_guest_connect()
+        screen = guest["screen"]
+        if screen == "title" and guest.get("user_action_required"):
+            screen = gt_title_button("play")["screen"]
     if screen in ("legal", "account"):
         return {"pid": pid, "screen": screen, "user_action_required": True}
     if screen == "world_selector":
@@ -358,7 +393,7 @@ def gt_launch(new_instance: bool = False, profile_id: str | None = None) -> dict
     """Launch and select an isolated client. Set new_instance=true to add another alongside the selected one."""
     global session
     if not new_instance and session.running():
-        if profile_id and not (session.profile or "").endswith(profile_id):
+        if profile_id and Path(session.profile or "").name != profile_id:
             raise RuntimeError("Use new_instance=true for a different profile")
         return session.status()
     session = Session()
@@ -385,6 +420,38 @@ def gt_get_player() -> dict:
 def gt_get_inventory() -> dict:
     """Read inventory GUI records. These are layout entries, not stack quantities."""
     return session.target()[1].inventory()
+
+
+@mcp.tool()
+def gt_inventory_panel() -> dict:
+    """Read the inventory tap target and actual panel Y. Dragging may override the target."""
+    return invoke(session, "panel")["result"]
+
+
+@mcp.tool()
+def gt_toggle_inventory() -> dict:
+    """Invoke the TEST inventory handle callback once and sample its animation."""
+    before = perform("toggleInventory")
+    time.sleep(0.35)
+    return {"before": before, "after": gt_inventory_panel()}
+
+
+@mcp.tool()
+def gt_get_stacks() -> dict:
+    """Read selected item, capacity, stack amounts and equipment flags."""
+    return session.target()[1].stacks()
+
+
+@mcp.tool()
+def gt_get_tile(x: int, y: int) -> dict:
+    """Read foreground, background and raw flags at zero-based map coordinates."""
+    return session.target()[1].tile(x, y)
+
+
+@mcp.tool()
+def gt_get_camera() -> dict:
+    """Read native TEST camera scale without changing it."""
+    return invoke(session, "camera")["result"]
 
 
 @mcp.tool()

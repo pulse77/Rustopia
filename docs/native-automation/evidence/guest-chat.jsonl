@@ -1,0 +1,3 @@
+{"seq": 3905, "utc": "2026-12-12T17:49:23.991Z", "cause_rx": 0, "direction": "rx", "connection_id": 12, "application_type": 3, "trailing_nul": true, "verified": "join TEST"}
+{"seq": 3956, "utc": "2026-12-12T17:49:25.120Z", "cause_rx": 0, "direction": "rx", "connection_id": 12, "application_type": 2, "trailing_nul": true, "verified": "hello world"}
+{"seq": 3963, "utc": "2026-12-12T17:49:25.121Z", "cause_rx": 3956, "direction": "tx_queued", "connection_id": 12, "application_type": 3, "trailing_nul": true}

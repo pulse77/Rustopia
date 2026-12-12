@@ -1,0 +1,164 @@
+{
+  "utc": "2026-12-12T22:23:53.119672+00:00",
+  "pid": 16080,
+  "base": "0x7ff769c90000",
+  "menu": {
+    "id": "bc7615c8880ab7d6f68f6b5f",
+    "index": 28,
+    "name": "MENU",
+    "path": [
+      "root",
+      "GUI",
+      "WorldSpecificGUI",
+      "GameMenu",
+      "MENU"
+    ],
+    "disabled": false,
+    "bound": true,
+    "reserved": false,
+    "components": [
+      "OverlayRender",
+      "TouchHandler",
+      "Button2D"
+    ],
+    "position": [
+      944,
+      10
+    ],
+    "size": [
+      70,
+      68.51063537597656
+    ],
+    "checked": null
+  },
+  "activate": {
+    "pressed": "MENU",
+    "after": {
+      "screen": "pause",
+      "buttons": [
+        "INFO",
+        "DROP",
+        "STORE",
+        "TRASH",
+        "MENU",
+        "CHAT",
+        "FRIENDS",
+        "GemTouch",
+        "Quit",
+        "Respawn",
+        "Options",
+        "growID",
+        "Back"
+      ]
+    }
+  },
+  "pause_buttons": [
+    [
+      "Quit",
+      "Exit World",
+      false
+    ],
+    [
+      "Respawn",
+      "Respawn",
+      false
+    ],
+    [
+      "Options",
+      "Options",
+      false
+    ],
+    [
+      "growID",
+      "Get GrowID (`#It's free!``)",
+      false
+    ],
+    [
+      "Back",
+      "Back",
+      false
+    ]
+  ],
+  "back": {
+    "screen": "world_loaded"
+  },
+  "stack": {
+    "selected": 18,
+    "capacity": 16,
+    "stacks": [
+      {
+        "item": 18,
+        "amount": 1,
+        "flags": 0,
+        "equipped": false
+      },
+      {
+        "item": 32,
+        "amount": 1,
+        "flags": 0,
+        "equipped": false
+      }
+    ]
+  },
+  "tile": {
+    "x": 50,
+    "y": 24,
+    "foreground": 6,
+    "background": 0,
+    "flags": 1
+  },
+  "camera": {
+    "zoom": 2
+  },
+  "panel": [
+    {
+      "before": {
+        "expanded_target": false,
+        "y": 770.625
+      },
+      "after": {
+        "expanded_target": true,
+        "y": 368
+      }
+    },
+    {
+      "before": {
+        "expanded_target": true,
+        "y": 368
+      },
+      "after": {
+        "expanded_target": false,
+        "y": 668
+      }
+    }
+  ],
+  "jump": {
+    "beforeY": 770,
+    "y": 729,
+    "grounded": false
+  },
+  "player": {
+    "state": "world_loaded",
+    "width": 100,
+    "height": 60,
+    "x": 1600.0,
+    "y": 770.0,
+    "grounded": true
+  },
+  "back_by_id": {
+    "closing": "PauseMenu",
+    "after": {
+      "screen": "world_loaded",
+      "buttons": [
+        "INFO",
+        "DROP",
+        "STORE",
+        "TRASH",
+        "MENU",
+        "CHAT",
+        "FRIENDS",
+        "GemTouch"
+      ]
+    }
+  }
+}

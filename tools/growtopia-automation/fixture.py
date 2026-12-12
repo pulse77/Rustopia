@@ -1,12 +1,29 @@
 """Check the local capture fixture and correlate fresh chat packets to this client."""
 
 import json
+import socket
 import time
 from pathlib import Path
 
 import psutil
 
 ROOT = Path(__file__).resolve().parents[2] / "GrowtopiaServer/server"
+
+
+def check_guest_endpoint():
+    log = fixture()
+    listeners = {
+        c.pid
+        for c in psutil.net_connections(kind="tcp4")
+        if c.laddr == ("127.0.0.1", 80) and c.status == psutil.CONN_LISTEN
+    }
+    if len(listeners) != 1 or not log.parent.name.endswith(
+        f"-pid{next(iter(listeners))}"
+    ):
+        raise RuntimeError("Private HTTP and game listeners must match")
+    for host in ("growtopia1.com", "growtopia2.com"):
+        if {r[4][0] for r in socket.getaddrinfo(host, 80)} != {"127.0.0.1"}:
+            raise RuntimeError("Discovery is not loopback-only")
 
 
 def fixture():

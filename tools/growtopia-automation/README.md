@@ -9,8 +9,11 @@ does not start a game.
 
 For the TEST smoke run, choose a previously used private profile from
 gt_list_profiles() and call gt_test_world_chat(profile_id="..."). The tool
-launches or resumes that profile, opens Play, and returns at legal or account
-screens. After the user connects, repeat the same call. It joins TEST and
+launches or resumes that profile. From title, gt_guest_connect() starts native
+discovery when the saved profile has completed setup, contains a guest name
+and has GrowID unchecked. Both discovery hosts must resolve only to loopback
+and the capture process must own both listeners. First-run and account forms
+return control to the user. After manual setup, repeat the call. It joins TEST and
 submits hello world. A per-process marker prevents duplicate attempts by this
 workflow. Check the fixture log before retrying an uncertain submission.
 Direct gt_chat calls are independent. Omit the profile when continuing on the
@@ -29,14 +32,22 @@ selected instance. A new profile has its own first-run state.
    disabled flag, callback presence and instance-specific ID. gt_press_button
    prioritizes mapped actions and falls back to unique navigation controls.
    gt_activate_button(button_id) rechecks the live control before invoking
-   its signal. Reinspect the screen afterwards. Do not invoke unknown,
+   its signal or a mapped native handler. gt_list_controls() adds local
+   geometry, label text where available, drag handles, sliders, and input
+   metadata. Use gt_set_text(control_id, value) on an editable world name
+   or empty chat draft. It does not submit. Clear a draft with an empty
+   string before using gt_chat. IDs may change after any transition.
+   Reinspect the screen afterwards. Do not invoke unknown,
    destructive, transactional or consent actions. Online and Options belong to title, Start to selector,
    CHAT and MENU to world, Quit and Back to pause. Quit only leaves the world.
    Fresh profiles can show LegalMenu after Play. The user handles legal, age
    and authentication screens. No tool enters credentials.
 3. With the private listener on 127.0.0.1 UDP 17091 and guest connected, call
    gt_enter_world("TEST"). gt_get_player, gt_get_inventory, gt_get_objects and
-   gt_record_state sample live memory. Inventory gives GUI layout, not quantities.
+   gt_record_state sample live memory. gt_get_inventory gives GUI layout.
+   gt_get_stacks returns amounts and selection. gt_get_tile(x,y) returns
+   foreground, background and flags. gt_get_camera reads zoom. Use
+   gt_inventory_panel and gt_toggle_inventory to observe and animate the panel.
 4. Use gt_jump(), gt_move("left", 150), gt_zoom(1), gt_pause() and gt_back().
    Check measured results. The controller may legitimately reject a jump or
    encounter an obstacle. gt_exit_world waits for the server-driven selector.
