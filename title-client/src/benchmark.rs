@@ -319,6 +319,21 @@ pub fn run(
         times,
         hash(&canvas.pixels),
     )?;
+    let mut target = None;
+    let times = measure(
+        |_| {
+            canvas.copy_pixels_to(&mut target);
+            black_box(&target);
+        },
+        count,
+    );
+    row(
+        &mut output,
+        "image_reuse",
+        size,
+        times,
+        hash(target.as_ref().unwrap()),
+    )?;
     Ok(())
 }
 
@@ -496,7 +511,7 @@ fn window_frame(
     let compose_ms = compose.elapsed().as_secs_f64() * 1000.;
     let upload = Instant::now();
     if let Some(image) = images.get_mut(&b.image) {
-        image.data = Some(b.canvas.pixels.clone());
+        b.canvas.copy_pixels_to(&mut image.data);
     }
     let image_update_ms = upload.elapsed().as_secs_f64() * 1000.;
     if b.frame >= 60 {

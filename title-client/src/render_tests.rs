@@ -167,3 +167,54 @@ fn sampling_preserves_pixels_for_filtering_flip_tint_padding_and_fractional_clip
         }
     }
 }
+
+#[test]
+fn uniform_and_transparent_taps_match_the_reference() {
+    let rect = Rect {
+        x: 0.,
+        y: 0.,
+        w: 2.,
+        h: 2.,
+    };
+    let dst = Rect {
+        x: 0.,
+        y: 0.,
+        w: 17.,
+        h: 23.,
+    };
+    for rgba in [
+        [55, 240, 112, 127].repeat(4),
+        [137, 49, 3, 255].repeat(4),
+        vec![0, 20, 50, 0, 255, 0, 0, 0, 35, 90, 255, 0, 254, 99, 99, 0],
+    ] {
+        let t = TextureData {
+            width: 2,
+            height: 2,
+            original_width: 2,
+            original_height: 2,
+            rgba,
+        };
+        for tint in [WHITE, [201, 81, 43, 178]] {
+            let mut actual = Canvas::new(17, 23);
+            let mut expected = Canvas::new(17, 23);
+            actual.fill([11, 13, 17, 255]);
+            expected.fill([11, 13, 17, 255]);
+            reference(&mut expected, &t, rect, dst, tint, true, false);
+            actual.blit(&t, rect, dst, tint, true);
+            assert_eq!(actual.pixels, expected.pixels);
+        }
+    }
+}
+
+#[test]
+fn presenter_keeps_buffer_and_refreshes_every_pixel() {
+    let mut target = None;
+    let mut canvas = Canvas::new(17, 23);
+    canvas.copy_pixels_to(&mut target);
+    let address = target.as_ref().unwrap().as_ptr();
+    canvas.fill([1, 2, 3, 255]);
+    canvas.copy_pixels_to(&mut target);
+    let pixels = target.unwrap();
+    assert_eq!(address, pixels.as_ptr());
+    assert_eq!(canvas.pixels, pixels);
+}

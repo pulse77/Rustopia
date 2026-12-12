@@ -899,8 +899,17 @@ impl WorldRenderer {
             }
             self.textures.insert(name.into(), texture);
         }
+        // Validate paths once per distinct ID, preserving first-use order and
+        // the existing errors for invalid IDs. Start fresh on every world load.
+        let mut loaded = std::collections::HashSet::new();
+        let mut load_once = |id: u16| -> Result<(), String> {
+            if loaded.insert(id) {
+                self.load_item(id, db, root, cache)?;
+            }
+            Ok(())
+        };
         if db.records.get(250).is_some_and(|i| !i.texture.is_empty()) {
-            self.load_item(250, db, root, cache)?;
+            load_once(250)?;
         }
         for tile in &world.tiles {
             if matches!(tile.extra, Some(crate::world::TileExtra::Tree(_)))
@@ -912,15 +921,15 @@ impl WorldRenderer {
             }
             for id in [tile.background, tile.foreground] {
                 if id != 0 {
-                    self.load_item(id, db, root, cache)?;
+                    load_once(id)?;
                 }
             }
             if matches!(tile.extra, Some(crate::world::TileExtra::Tree(_))) && tile.foreground > 0 {
-                self.load_item(tile.foreground - 1, db, root, cache)?;
+                load_once(tile.foreground - 1)?;
             }
         }
         for object in &world.objects {
-            self.load_item(object.item, db, root, cache)?;
+            load_once(object.item)?;
         }
         Ok(())
     }
@@ -931,20 +940,18 @@ impl WorldRenderer {
         viewport: [f32; 2],
         hud: &crate::world_hud::Hud,
     ) -> crate::avatar::Camera {
-        let base = camera(world, db, players, viewport);
-        let default = crate::world_hud::edges(viewport, &Default::default());
         let live = crate::world_hud::edges(viewport, hud);
-        let mut origin = base.origin;
-        // Repeat native follow math with actual panel positions before clamping.
-        let center = players.local().map(|p| {
-            [
+        if let Some(p) = players.local() {
+            let center = [
                 p.position[0] + p.size[0] * 0.5,
                 p.position[1] + p.size[1] * 0.5,
-            ]
-        });
-        if let Some(center) = center {
+            ];
             return crate::avatar::Camera::follow(world, center, viewport, players.zoom, live);
         }
+        // Before the local spawn, preserve the door fallback and its post-clamp shift.
+        let base = camera(world, db, players, viewport);
+        let default = crate::world_hud::edges(viewport, &Default::default());
+        let mut origin = base.origin;
         origin[1] += (default[0] + default[1] - live[0] - live[1]) * 0.5 / base.zoom;
         crate::avatar::Camera { origin, ..base }
     }
@@ -986,6 +993,7 @@ impl WorldRenderer {
         };
         self.draw_with_hud(c, res, world, db, players, inventory, &hud, &[]);
     }
+    /// Return the frame camera so overlays use the identical projection.
     pub fn draw_with_hud(
         &self,
         c: &mut Canvas,
@@ -996,7 +1004,7 @@ impl WorldRenderer {
         inventory: &crate::inventory::Inventory,
         hud: &crate::world_hud::Hud,
         console: &[String],
-    ) {
+    ) -> crate::avatar::Camera {
         let w = c.width as f32;
         let h = c.height as f32;
         let scale = players.zoom;
@@ -1019,6 +1027,19 @@ impl WorldRenderer {
             .clamp(0, world.width as i32) as usize;
         let y1 = (((camera.origin[1] + h / camera.zoom) / 32.).ceil() as i32 + 1)
             .clamp(0, world.height as i32) as usize;
+        // Selection and eligibility are constant across all empty cells in this frame.
+        let placement = players.local().and_then(|player| {
+            let selected = db.records.get(inventory.selected as usize)?;
+            (!hud.menu_open
+                && (crate::interaction::ordinary(selected.action) || selected.action == 19)
+                && inventory.quantity(inventory.selected) > 0)
+                .then(|| (player, crate::interaction::background(selected.action)))
+        });
+        // Adjacent tiles commonly share one atlas. Keep this borrowed lookup local
+        // to the draw so world changes and texture reloads never need invalidation.
+        let mut last_id = 0;
+        let mut atlas = None;
+        let mut path = String::new();
         for background in [true, false] {
             if !background {
                 crate::dropped_items::draw(
@@ -1046,10 +1067,8 @@ impl WorldRenderer {
                         tile.foreground
                     };
                     if id == 0 {
-                        if !background && !hud.menu_open {
-                            if let (Some(player), Some(selected)) =
-                                (players.local(), db.records.get(inventory.selected as usize))
-                            {
+                        if !background {
+                            if let Some((player, places_background)) = placement {
                                 let tx = column as f32 * 32.;
                                 let ty = row as f32 * 32.;
                                 let within = tx + 32. > player.position[0] - 64.
@@ -1062,11 +1081,7 @@ impl WorldRenderer {
                                     && ty < player.position[1] + player.size[1];
                                 if within
                                     && !overlaps
-                                    && inventory.quantity(inventory.selected) > 0
-                                    && (crate::interaction::ordinary(selected.action)
-                                        || selected.action == 19)
-                                    && (!crate::interaction::background(selected.action)
-                                        || tile.background == 0)
+                                    && (!places_background || tile.background == 0)
                                 {
                                     let [gx, gy] = camera.project([tx, ty]);
                                     c.blit(
@@ -1091,10 +1106,7 @@ impl WorldRenderer {
                         }
                         continue;
                     }
-                    let [x, y] = camera.project([
-                        (i as u32 % world.width) as f32 * 32.,
-                        (i as u32 / world.width) as f32 * 32.,
-                    ]);
+                    let [x, y] = camera.project([column as f32 * 32., row as f32 * 32.]);
                     if x + size < 0. || y + size < 0. || x > w || y > h {
                         continue;
                     }
@@ -1105,9 +1117,15 @@ impl WorldRenderer {
                             continue;
                         }
                     }
-                    let frame = crate::tile_visuals::world_frame(world, db, i, background);
-                    let path = format!("game/{}", String::from_utf8_lossy(&item.texture));
-                    if let Some(texture) = self.textures.get(&path) {
+                    if last_id != id {
+                        path.clear();
+                        path.push_str("game/");
+                        path.push_str(&String::from_utf8_lossy(&item.texture));
+                        atlas = self.textures.get(&path);
+                        last_id = id;
+                    }
+                    if let Some(texture) = atlas {
+                        let frame = crate::tile_visuals::world_frame(world, db, i, background);
                         c.blit(
                             texture,
                             Rect {
@@ -1325,6 +1343,7 @@ impl WorldRenderer {
             console,
             &self.textures,
         );
+        camera
     }
 }
 

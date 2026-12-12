@@ -168,3 +168,47 @@ environment, executable hash, items hash and Git state beside the CSVs under
 run directly with `--benchmark NEW.csv --benchmark-samples 120 --size 1024x768`;
 window mode uses `--benchmark-window NEW.csv`. Both exit automatically and use
 synthetic state without opening the native save or connecting to a server.
+## December 12 engine review
+
+The Update chain in runtime.rs runs input, network polling, player movement,
+smoke checks, drawing and exit persistence in order. Several systems mutate the
+same Client resource. Keeping this ordering preserves same-frame responses
+and input. CPU rasterization dominates the measured cases. Splitting systems
+alone would still leave that work on the frame path.
+
+The release CPU benchmark uses a synthetic world and original assets. From
+title-client run growtopia-rs.exe with --assets "..\Growtopia v2-994"
+--benchmark NEW.csv --benchmark-samples 35. The five files in
+[evidence/engine-dec12](evidence/engine-dec12) are in run order before,
+after, control, repeat, final. Before and control use the previously packaged
+9bf34a9 renderer. After and repeat include the sampler, atlas and buffer
+changes. Final also reuses the scene camera for bubbles and defers connection
+status formatting. Each number is a median in milliseconds at 1024 by 768.
+External machine load varied. The runs measure combined changes, without
+isolating the time saved by individual sampler or tile optimizations.
+
+| CPU operation | Before | Control | After | Repeat | Final |
+|---|---:|---:|---:|---:|---:|
+| Title |48.59|37.72|15.25|18.33|15.52|
+| Online |38.90|24.91|6.11|7.01|5.63|
+| Gameplay 100x60 zoom 2 |49.42|51.81|19.54|24.80|18.21|
+| Gameplay 100x60 zoom 1 |47.79|47.95|22.06|28.55|17.81|
+| Gameplay 250x250 zoom 2 |47.74|48.17|18.83|25.91|17.19|
+
+All common image hashes matched. The final same-size image copy took 0.114 ms
+versus 0.730 ms for a fresh clone in the same run. This covers CPU memory
+only. No GPU frame times, native runtime or network throughput were measured.
+The 100x60 zoom 2 p95 of 21.24 ms still exceeds a 60 Hz budget before upload.
+
+Rendering now skips transparent and uniform straight-alpha filter taps.
+The world pass caches a tile atlas only across consecutive matching IDs,
+and validates each distinct item once per load. HUD and talk bubbles share
+one camera projection. The benchmark and presenter use the same buffer
+update method. Resize still recreates the image.
+
+Next measure the live presentation path separately from composition. A useful
+boundary for further changes is an immutable per-frame scene containing
+camera, actor poses and HUD state. Keep network and physics updates independent
+of whether a frame is presented. Track dirty tile regions and animation clocks
+before skipping any draws. The current full redraw still covers moving clouds,
+avatar animation, particles, timers and overlays.

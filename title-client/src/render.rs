@@ -323,6 +323,11 @@ impl Canvas {
             samples: Vec::new(),
         }
     }
+    /// Shared by the production presenter and window benchmark.
+    pub fn copy_pixels_to(&self, target: &mut Option<Vec<u8>>) {
+        target.get_or_insert_with(Vec::new).clone_from(&self.pixels);
+    }
+
     pub fn fill(&mut self, c: [u8; 4]) {
         for p in self.pixels.chunks_exact_mut(4) {
             p.copy_from_slice(&c);
@@ -493,20 +498,36 @@ impl Canvas {
                     .chunks_exact_mut(4)
                     .zip(&self.samples)
                 {
+                    // Flat areas and transparent padding dominate the large sky
+                    // textures. Keep the four taps intact for filtered edges.
+                    let texel = |base: usize| -> [u8; 4] {
+                        t.rgba[base..base + 4].try_into().unwrap()
+                    };
+                    let taps = [
+                        texel(top + s.lo),
+                        texel(top + s.hi),
+                        texel(bottom + s.lo),
+                        texel(bottom + s.hi),
+                    ];
+                    if !PREMULTIPLY {
+                        if taps.iter().all(|t| t[3] == 0) {
+                            continue;
+                        }
+                        if taps[1..].iter().all(|t| *t == taps[0]) {
+                            Self::blend(pixel, Self::tinted(taps[0], tint));
+                            continue;
+                        }
+                    }
                     let mut color = [0; 4];
                     for k in 0..4 {
-                        let sample = |base: usize| {
-                            let value = t.rgba[base + k] as f32;
+                        let [a, b, c, d] = taps.map(|tap| {
+                            let value = tap[k] as f32;
                             if PREMULTIPLY && k < 3 {
-                                (value * t.rgba[base + 3] as f32 / 255.).round()
+                                (value * tap[3] as f32 / 255.).round()
                             } else {
                                 value
                             }
-                        };
-                        let a = sample(top + s.lo);
-                        let b = sample(top + s.hi);
-                        let c = sample(bottom + s.lo);
-                        let d = sample(bottom + s.hi);
+                        });
                         let fx = s.fraction;
                         color[k] = ((a * (1. - fx) + b * fx) * (1. - fy)
                             + (c * (1. - fx) + d * fx) * fy)

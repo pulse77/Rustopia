@@ -1198,7 +1198,6 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
         client.hud.panel_drag = None;
         client.dirty = true;
     }
-    let status = connection.status();
     let finished = matches!(
         connection.session.state,
         crate::network::State::Failed(_) | crate::network::State::Disconnected
@@ -1287,12 +1286,12 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
             }
         }
         client.dirty = true;
-    } else if client.page != Page::WorldSelect
-        && client.page != Page::World
-        && client.message.as_deref() != Some(&status)
-    {
-        client.message = Some(status);
-        client.dirty = true;
+    } else if !matches!(client.page, Page::WorldSelect | Page::World) {
+        let status = connection.status();
+        if client.message.as_deref() != Some(&status) {
+            client.message = Some(status);
+            client.dirty = true;
+        }
     }
     while let Some(line) = connection.session.console.pop_front() {
         client.selector.log.push(line);
@@ -1949,7 +1948,7 @@ fn draw(
             if let (Some(world), Some(items)) =
                 (&connection.session.world, &connection.session.items)
             {
-                client.world_renderer.draw_with_hud(
+                let camera = client.world_renderer.draw_with_hud(
                     &mut frame.canvas,
                     &client.resources,
                     world,
@@ -1958,13 +1957,6 @@ fn draw(
                     &connection.session.inventory,
                     &client.hud,
                     &client.selector.log,
-                );
-                let camera = crate::world_view::WorldRenderer::camera_with_hud(
-                    world,
-                    items,
-                    &connection.session.avatars,
-                    [frame.canvas.width as f32, frame.canvas.height as f32],
-                    &client.hud,
                 );
                 for bubble in &connection.session.talk_bubbles {
                     if let Some(player) = connection.session.avatars.actors.get(&bubble.actor) {
@@ -2048,7 +2040,7 @@ fn draw(
             );
             image.sampler = ImageSampler::linear();
         } else {
-            image.data = Some(frame.canvas.pixels.clone());
+            frame.canvas.copy_pixels_to(&mut image.data);
         }
     }
     sprite.custom_size = Some(Vec2::new(window.width(), window.height()));
