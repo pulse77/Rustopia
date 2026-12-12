@@ -327,6 +327,40 @@ mod tests {
         canvas
             .write_png(Path::new("target/reference-view.png"))
             .unwrap();
+        hud.inventory_y = 966.;
+        hud.console_y = 230.4;
+        let actor = players.actors.get_mut(&players.local_id.unwrap()).unwrap();
+        actor.position[0] = 1600.;
+        actor.facing_left = false;
+        for (zoom, x, y, path) in [
+            (2., 1354., 570.6, "target/hud-normal.png"),
+            (2.42, 1398.4298, 607.80994, "target/hud-zoom.png"),
+        ] {
+            players.zoom = zoom;
+            let camera = WorldRenderer::camera_with_hud(&world, &db, &players, [1024., 768.], &hud);
+            assert!((camera.origin[0] - x).abs() < 0.01);
+            assert!((camera.origin[1] - y).abs() < 0.01);
+            let mut canvas = Canvas::new(1024, 768);
+            renderer.draw_with_hud(
+                &mut canvas,
+                &res,
+                &world,
+                &db,
+                &players,
+                &inventory,
+                &hud,
+                &[],
+            );
+            // Left console edge in the captured 1024x768 OpenGL frame.
+            // Allow one color level for the difference in blend rounding.
+            for (x, expected) in [(1, [135, 184, 203]), (4, [85, 115, 127]), (5, [1, 1, 1])] {
+                let start = (64 * 1024 + x) * 4;
+                for (actual, target) in canvas.pixels[start..start + 3].iter().zip(expected) {
+                    assert!(actual.abs_diff(target) <= 1);
+                }
+            }
+            canvas.write_png(Path::new(path)).unwrap();
+        }
     }
 
     #[test]

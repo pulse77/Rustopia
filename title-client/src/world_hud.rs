@@ -342,6 +342,60 @@ fn panel(c: &mut Canvas, res: &Resources, r: Rect, fill: [u8; 4], scale: f32) {
     c.rect(r, fill);
     frame(c, res.tex("game/gui_box.rttex"), r, WHITE, scale);
 }
+// Eight independently sampled 10px border pieces, followed by an inset fill.
+// See the native glDrawArrays captures in evidence/hud-sampling.
+fn hud_panel(c: &mut Canvas, res: &Resources, r: Rect, quick: bool) {
+    let (texture, tint) = if quick {
+        ("game/gui_box.rttex", [253, 253, 253, 254])
+    } else {
+        ("game/gui_box_white.rttex", [134, 183, 202, 254])
+    };
+    let x = r.x.round();
+    let y = r.y.round();
+    let w = (r.x + r.w).round() - x;
+    let h = (r.y + r.h).round() - y;
+    let edge = 10_f32.min(w * 0.5).min(h * 0.5);
+    if edge <= 0. {
+        return;
+    }
+    let xs = [x, x + edge, x + w - edge, x + w];
+    let ys = [y, y + edge, y + h - edge, y + h];
+    for row in 0..3 {
+        for col in 0..3 {
+            if row == 1 && col == 1 {
+                continue;
+            }
+            c.blit(
+                res.tex(texture),
+                Rect {
+                    x: col as f32 * 10.,
+                    y: row as f32 * 10.,
+                    w: 10.,
+                    h: 10.,
+                },
+                Rect {
+                    x: xs[col],
+                    y: ys[row],
+                    w: xs[col + 1] - xs[col],
+                    h: ys[row + 1] - ys[row],
+                },
+                tint,
+                true,
+            );
+        }
+    }
+    if w > 15. && h > 16. {
+        c.rect(
+            Rect {
+                x: x + 7.,
+                y: y + 8.,
+                w: w - 15.,
+                h: h - 16.,
+            },
+            [39, 125, 158, 159],
+        );
+    }
+}
 fn centered(
     c: &mut Canvas,
     res: &Resources,
@@ -472,8 +526,8 @@ pub fn draw(
     if (hud.console_open || hud.chat_open) && !hud.menu_open {
         let bottom = hud.console_bottom();
         let log_height = bottom - if hud.chat_open { 56. } else { 0. };
-        let r = rect(v, [0., 0., 1401., log_height.round()]);
-        panel(c, res, r, [24, 105, 134, 64], sx);
+        let r = rect(v, [0., 0., 1401., log_height]);
+        hud_panel(c, res, r, false);
         c.clip = Some(rect(v, [14., 15., 1360., (log_height - 21.).max(0.)]));
         for (i, line) in console
             .iter()
@@ -572,7 +626,7 @@ pub fn draw(
             Action::WorldSocial,
         ),
     ] {
-        image(c, res, name, rect(v, r));
+        c.hud_button(res.tex(name), rect(v, r));
         hit(c, rect(v, r), a);
     }
     c.label(
@@ -622,13 +676,7 @@ pub fn draw(
             handle,
         );
         hit(c, handle, Action::ToggleInventory);
-        panel(
-            c,
-            res,
-            inv_rect([513., 488., 510., 146.]),
-            [26, 65, 75, 220],
-            sx,
-        );
+        hud_panel(c, res, inv_rect([513., 488., 510., 150.]), true);
         for (i, id) in hud.quick.iter().enumerate() {
             slot(
                 c,

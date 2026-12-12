@@ -426,6 +426,30 @@ impl Canvas {
         linear: bool,
         flipped: bool,
     ) {
+        self.sample_quad::<false>(t, src, dst, tint, linear, flipped);
+    }
+
+    /// HUD draw calls use GL_ONE, GL_ONE_MINUS_SRC_ALPHA and linear filtering.
+    /// Premultiply the original straight-alpha RTTEX samples before interpolation.
+    pub(crate) fn hud_button(&mut self, t: &TextureData, dst: Rect) {
+        let src = Rect {
+            x: 0.,
+            y: 0.,
+            w: t.original_width as f32,
+            h: t.original_height as f32,
+        };
+        self.sample_quad::<true>(t, src, dst, [253, 253, 253, 254], true, false);
+    }
+
+    fn sample_quad<const PREMULTIPLY: bool>(
+        &mut self,
+        t: &TextureData,
+        src: Rect,
+        dst: Rect,
+        tint: [u8; 4],
+        linear: bool,
+        flipped: bool,
+    ) {
         if dst.w <= 0. || dst.h <= 0. || src.w <= 0. || src.h <= 0. {
             return;
         }
@@ -471,16 +495,34 @@ impl Canvas {
                 {
                     let mut color = [0; 4];
                     for k in 0..4 {
-                        let a = t.rgba[top + s.lo + k] as f32;
-                        let b = t.rgba[top + s.hi + k] as f32;
-                        let c = t.rgba[bottom + s.lo + k] as f32;
-                        let d = t.rgba[bottom + s.hi + k] as f32;
+                        let sample = |base: usize| {
+                            let value = t.rgba[base + k] as f32;
+                            if PREMULTIPLY && k < 3 {
+                                (value * t.rgba[base + 3] as f32 / 255.).round()
+                            } else {
+                                value
+                            }
+                        };
+                        let a = sample(top + s.lo);
+                        let b = sample(top + s.hi);
+                        let c = sample(bottom + s.lo);
+                        let d = sample(bottom + s.hi);
                         let fx = s.fraction;
                         color[k] = ((a * (1. - fx) + b * fx) * (1. - fy)
                             + (c * (1. - fx) + d * fx) * fy)
                             .round() as u8;
                     }
-                    Self::blend(pixel, Self::tinted(color, tint));
+                    let color = Self::tinted(color, tint);
+                    if PREMULTIPLY {
+                        let inverse = 255 - color[3] as u16;
+                        for k in 0..3 {
+                            let background = (pixel[k] as u16 * inverse + 127) / 255;
+                            pixel[k] = color[k].saturating_add(background as u8);
+                        }
+                        pixel[3] = 255;
+                    } else {
+                        Self::blend(pixel, color);
+                    }
                 }
             } else {
                 let row = row(sy.round() as u32);

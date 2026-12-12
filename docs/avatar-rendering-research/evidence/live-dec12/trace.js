@@ -30,6 +30,12 @@ Interceptor.attach(game.base.add(0x12d6dc),function(args) {
     send({hill:args[1].toInt32(),layout:[40,44,48].map(o=>bg.add(o).readFloat()),
           offset:[0,4].map(o=>args[2].add(o).readFloat()),variant:bg.add(0x108).readU8()});
 });
+let uv=null;
+const texParam=new NativeFunction(gl.getExportByName("glGetTexParameteriv"),"void",["uint","uint","pointer"]);
+const getFloat=new NativeFunction(gl.getExportByName("glGetFloatv"),"void",["uint","pointer"]);
+Interceptor.attach(gl.getExportByName("glTexCoordPointer"),function(a){
+    if(frames===3)uv=[a[0].toInt32(),a[1].toInt32(),a[2].toInt32(),a[3]];
+});
 let pos=null;
 Interceptor.attach(gl.getExportByName("glVertexPointer"),function(a){
     if(frames===3)pos=[a[0].toInt32(),a[1].toInt32(),a[2].toInt32(),a[3]];
@@ -43,7 +49,21 @@ Interceptor.attach(gl.getExportByName("glDrawArrays"),function(a){
         const p=pos[3].add((i+a[1].toInt32())*stride);
         verts.push([p.readFloat(),p.add(4).readFloat()]);
     }
-    send({count:n,verts});
+    const state=Memory.alloc(16);
+    const integer=k=>{get(k,state);return state.readS32()};
+    const texture=integer(0x8069);
+    const filter=k=>{texParam(0xde1,k,state);return state.readS32()};
+    const coords=[];
+    if(uv && uv[1]===0x1406 && !uv[3].isNull()){
+        for(let i=0;i<Math.min(n,4);i++){
+            const p=uv[3].add((i+a[1].toInt32())*(uv[2]||uv[0]*4));
+            coords.push([p.readFloat(),p.add(4).readFloat()]);
+        }
+    }
+    getFloat(0xb00,state);
+    const color=[0,4,8,12].map(i=>Math.round(state.add(i).readFloat()*255));
+    send({count:n,verts,texture,coords,color,filters:texture?[filter(0x2801),filter(0x2800)]:[],
+        blend:[integer(0xbe1),integer(0xbe0)]});
 });
 
 Interceptor.attach(game.base.add(0x12a488),function(args){
