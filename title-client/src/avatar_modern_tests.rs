@@ -115,14 +115,21 @@ fn modern_jump_pulse_waits_for_snapshot_and_does_not_become_airborne_boolean() {
 }
 
 #[test]
-fn legacy_keeps_immediate_jump_and_unchanged_state_suppression() {
+fn legacy_spawn_settle_and_immediate_jump_follow_capture_reliability() {
     let (world, items, mut player) = tests::scene();
-    player.packet(Duration::ZERO).unwrap();
-    assert!(
-        player
-            .packet_for_profile(Duration::from_millis(200), Legacy2994)
-            .is_none()
-    );
+    player.grounded = false;
+    player.velocity = [0., 17.];
+    let first = player.packet(Duration::ZERO).unwrap();
+    assert_eq!(&first[16..20], &4u32.to_le_bytes());
+    assert!(player.last_packet_reliable());
+    player.grounded = true;
+    player.velocity = [0., 0.];
+    let landed = player.packet(Duration::from_millis(200)).unwrap();
+    assert_eq!(&landed[16..20], &0x20u32.to_le_bytes());
+    assert!(!player.last_packet_reliable());
+    assert_eq!(player.packet(Duration::from_millis(400)).unwrap(), landed);
+    assert!(player.last_packet_reliable());
+    assert!(player.packet(Duration::from_millis(600)).is_none());
     player
         .step(
             Input {
@@ -133,11 +140,11 @@ fn legacy_keeps_immediate_jump_and_unchanged_state_suppression() {
             &world,
             &items,
             1. / 60.,
-            Duration::from_millis(210),
+            Duration::from_millis(610),
         )
         .unwrap();
-    assert!(player.packet(Duration::from_millis(210)).is_some());
-    assert!(player.last_packet_reliable());
+    assert!(player.packet(Duration::from_millis(610)).is_some());
+    assert!(!player.last_packet_reliable());
 }
 
 #[test]

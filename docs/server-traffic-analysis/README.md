@@ -321,3 +321,29 @@ The probe sent refresh_item_data before enter_game and validate_world before
 join_request. Recheck with matched cache state and selector dwell time before
 changing either request. Subtype 24 still needs producer evidence. This was
 an offline comparison to an archive, with no fresh native run.
+
+## 2.994 movement delivery, 2026-12-12
+
+Run `python movement.py PATH_TO_TRAFFIC_JSONL CONNECTION_ID` for a numeric
+view of client movement at the server. Times are receive gaps in microseconds.
+The output excludes login, chat, addresses and raw payloads.
+
+Both October 11 logs (server PIDs 22228 and 35008, connection 1) have the
+same first three movement frames. Seq 80 is reliable with flags 0x4 at
+(1600,768), velocity (0,17). Seq 86 settles at (1600,770) with flags 0x20
+and no reliability, 118126 and 118522 us later respectively. Seq 91 repeats
+the settled state reliably after 204447 and 203733 us. Jump flags 0x80 and
+0x90 were unreliable. The new policy associates 0x4 with the first local
+movement after spawn. Its exact native trigger remains inferred.
+
+The December 12 server PID 7280 received the old Rust probe on connection 2
+(seq 125–171, all reliable with initial flags zero). Release probes after the
+change used connections 3 and 4. Seq 232 and 334 matched the archived initial
+state. Seq 253 and 360 were unreliable jumps. Both finished grounded at
+(1870,770) with reliable 0x20 (seq 273 and 380). Neither server trace includes
+the preceding unreliable landing state. Connection 3 also has a longer gap
+before jumping. Receive logs cannot establish where the updates went missing.
+Both probes walked before the second sample. The original 118 ms initial
+gap, periodic behavior, respawn markers and matched live inputs need follow-up.
+The Rust test checks the sender's settle pair and immediate jump independently.
+The modern profile retains its periodic idle behavior.

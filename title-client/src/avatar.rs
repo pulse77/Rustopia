@@ -70,8 +70,8 @@ pub struct Player {
     next_send: Duration,
     previous_packet: Vec<u8>,
     force_send: bool,
-    modern_idle_repeated: bool,
-    modern_idle_next: Duration,
+    idle_repeated: bool,
+    idle_next: Duration,
     last_packet_reliable: bool,
 }
 impl Player {
@@ -131,8 +131,8 @@ impl Player {
             next_send: Duration::ZERO,
             previous_packet: Vec::new(),
             force_send: true,
-            modern_idle_repeated: false,
-            modern_idle_next: Duration::ZERO,
+            idle_repeated: false,
+            idle_next: Duration::ZERO,
             last_packet_reliable: true,
         })
     }
@@ -594,7 +594,10 @@ impl Player {
         }
         let mut b = vec![0; 61];
         b[..4].copy_from_slice(&4u32.to_le_bytes());
+        // 2.994 capture seq 80: first local state after OnSpawn has bit 4.
+        let spawn = !modern && self.previous_packet.is_empty();
         let flags = self.pending_flags
+            | if spawn { 4 } else { 0 }
             | if self.facing_left { 0x10 } else { 0 }
             | if self.grounded && (!modern || self.velocity[1] >= 0.) {
                 0x20
@@ -620,7 +623,7 @@ impl Player {
         b[48..52].copy_from_slice(&tile[0].to_le_bytes());
         b[52..56].copy_from_slice(&tile[1].to_le_bytes());
         let unchanged = b == self.previous_packet;
-        if modern && unchanged && self.modern_idle_repeated && now < self.modern_idle_next {
+        if unchanged && self.idle_repeated && (!modern || now < self.idle_next) {
             // Keep checking state on following frames: movement/input can change
             // before the idle resend becomes due.
             return None;
@@ -630,23 +633,17 @@ impl Player {
         self.hand_item = 0;
         self.force_send = false;
         self.next_send = now + Duration::from_millis(200);
-        if !modern && unchanged {
+        // 2.994 seq 86/91 in both October 11 traces: one reliable duplicate after settling.
+        // Only the modern profile has a confirmed periodic idle resend here.
+        let stationary = self.velocity == [0., 0.] && flags & !0x30 == 0;
+        if !modern && unchanged && !stationary {
             return None;
         }
-        if modern {
-            // Capture-derived policy, not a recovered native timer algorithm:
-            // changed state is unreliable; an identical stationary follow-up
-            // is reliable. Repeat idle pairs near a two-second period. Position
-            // reset/death markers carrying bit4 are also reliable in all samples.
-            let stationary = self.velocity == [0., 0.] && flags & !0x30 == 0;
-            let reliable_idle = unchanged && stationary && !self.modern_idle_repeated;
-            self.last_packet_reliable = flags & 4 != 0 || reliable_idle;
-            self.modern_idle_repeated = reliable_idle;
-            if reliable_idle {
-                self.modern_idle_next = now + Duration::from_millis(1800);
-            }
-        } else {
-            self.last_packet_reliable = true;
+        let reliable_idle = unchanged && stationary && !self.idle_repeated;
+        self.last_packet_reliable = flags & 4 != 0 || reliable_idle;
+        self.idle_repeated = reliable_idle;
+        if modern && reliable_idle {
+            self.idle_next = now + Duration::from_millis(1800);
         }
         self.previous_packet = b.clone();
         Some(b)

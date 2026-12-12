@@ -980,10 +980,8 @@ impl Session {
                 ));
             }
             if let Some(packet) = player.packet_for_profile(now, self.profile) {
-                self.outgoing.push_movement(
-                    packet,
-                    !self.profile.modern() || player.last_packet_reliable(),
-                );
+                self.outgoing
+                    .push_movement(packet, player.last_packet_reliable());
             }
         }
         self.spawn_position = self.avatars.local().map(|p| p.position);
