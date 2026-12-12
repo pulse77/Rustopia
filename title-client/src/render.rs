@@ -101,6 +101,101 @@ pub struct Cloud {
     speed: f32,
     mirror: bool,
 }
+// World cloud coordinates are pre-divided by depth. See Windows 14012a058,
+// 14012a208 and 14012a488. The seed is local, not native RNG state.
+pub(crate) struct WorldSky {
+    clouds: Vec<Cloud>,
+    seed: u64,
+    width: f32,
+    height: f32,
+    pub detail: f32,
+}
+
+impl Default for WorldSky {
+    fn default() -> Self {
+        Self {
+            clouds: Vec::new(),
+            seed: 2994,
+            width: 0.,
+            height: 0.,
+            detail: 1.,
+        }
+    }
+}
+
+impl WorldSky {
+    fn generate(seed: &mut u64, width: f32, height: f32) -> Cloud {
+        let mut random = || {
+            *seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+            ((*seed >> 32) as u32) as f32 / u32::MAX as f32
+        };
+        let depth = 0.1 + random() * 0.9;
+        Cloud {
+            depth,
+            mirror: random() < 0.5,
+            x: random() * width / depth,
+            y: random() * height * 0.5 / depth,
+            speed: -0.05 - 0.95 * random(),
+        }
+    }
+
+    pub fn reset(&mut self, width: u32, height: u32) {
+        self.width = width as f32 * 32.;
+        self.height = height as f32 * 32.;
+        self.clouds = (0..50)
+            .map(|_| Self::generate(&mut self.seed, self.width, self.height))
+            .collect();
+        self.clouds.sort_by(|a, b| a.depth.total_cmp(&b.depth));
+    }
+
+    pub fn advance(&mut self, dt: f32, detail: f32) {
+        self.detail = detail;
+        let mut reset = false;
+        for cloud in &mut self.clouds {
+            cloud.x += cloud.speed * dt * 50.;
+            if cloud.x < -197. || cloud.x * cloud.depth > self.width * 1.4 {
+                *cloud = Self::generate(&mut self.seed, self.width, self.height);
+                cloud.x = self.width * 1.2 / cloud.depth;
+                reset = true;
+            }
+        }
+        if reset {
+            self.clouds.sort_by(|a, b| a.depth.total_cmp(&b.depth));
+        }
+    }
+}
+
+#[cfg(test)]
+mod sky_tests {
+    use super::*;
+
+    #[test]
+    fn world_clouds_advance_in_depth_space_and_reenter_sorted() {
+        let mut sky = WorldSky::default();
+        sky.reset(100, 60);
+        assert_eq!(sky.clouds.len(), 50);
+        let first = &mut sky.clouds[0];
+        first.x = 8080.1499;
+        first.speed = -0.7736839;
+        for _ in 0..7 {
+            sky.advance(0.017, 1.);
+        }
+        assert!((sky.clouds[0].x - 8075.546).abs() < 0.01);
+        sky.clouds[0].x = -198.;
+        sky.advance(0.017, 1.);
+        assert!(
+            sky.clouds
+                .iter()
+                .any(|c| (c.x * c.depth - 3840.).abs() < 0.01)
+        );
+        assert!(
+            sky.clouds
+                .windows(2)
+                .all(|pair| pair[0].depth <= pair[1].depth)
+        );
+    }
+}
+
 pub struct Resources {
     pub textures: HashMap<String, TextureData>,
     pub normal: BitmapFont,
@@ -141,6 +236,19 @@ impl Resources {
                 name.to_string(),
                 assets::load_texture(root.join(name)).map_err(|e| format!("{name}: {e}"))?,
             );
+        }
+        // Optional local flags. Spawn records never supply a filesystem path.
+        if let Ok(flags) = std::fs::read_dir(root.join("interface/flags")) {
+            for entry in flags.flatten() {
+                let file = entry.file_name().to_string_lossy().to_ascii_lowercase();
+                if let Some(code) = file.strip_suffix(".rttex")
+                    && code.len() == 2
+                    && code.bytes().all(|c| c.is_ascii_alphabetic())
+                    && let Ok(texture) = assets::load_texture(entry.path())
+                {
+                    textures.insert(format!("interface/flags/{file}"), texture);
+                }
+            }
         }
         let original = &textures["game/cloud.rttex"];
         let mut mirror = original.clone();
@@ -674,6 +782,113 @@ pub struct View<'a> {
     pub selector: &'a crate::world_view::Selector,
 }
 
+pub(crate) fn default_background(
+    c: &mut Canvas,
+    res: &Resources,
+    time: f32,
+    detail: f32,
+    world: Option<(&WorldSky, [f32; 2])>,
+) {
+    let w = c.width as f32;
+    let h = c.height as f32;
+    c.fill(if world.is_some() {
+        [96, 213, 240, 255]
+    } else {
+        [96, 215, 242, 255]
+    });
+    let sun = res.tex("game/sun.rttex");
+    let s = w / 161. / 6.;
+    if detail > 0.1 {
+        c.texture(
+            sun,
+            Rect {
+                x: (w * 0.7).round(),
+                y: (h * 0.1).round(),
+                w: (161. * s).round(),
+                h: (159. * s).round(),
+            },
+            WHITE,
+        );
+    }
+    // Original depth bands alternate clouds and three hills, drifting horizontally.
+    for band in 0..4 {
+        for cloud in world.map_or(&res.clouds, |(sky, _)| &sky.clouds) {
+            let (lo, hi) = match band {
+                0 => (0., 0.2),
+                1 => (0.2, 0.4),
+                2 => (0.4, 0.6),
+                _ => (0.6, 1.),
+            };
+            if cloud.depth < lo || cloud.depth >= hi || detail <= 0.4 {
+                continue;
+            }
+            let (cx, cy, cw, ch) = if let Some((_, origin)) = world {
+                let x = cloud.x * cloud.depth - origin[0];
+                let y = cloud.y * cloud.depth - origin[1];
+                let cw = 197. * cloud.depth;
+                let ch = 111. * cloud.depth;
+                if x + cw <= 0. || y + ch <= 0. || x >= w || y >= h {
+                    continue;
+                }
+                (
+                    x.round(),
+                    y.round(),
+                    (x + cw).round() - x.round(),
+                    (y + ch).round() - y.round(),
+                )
+            } else {
+                let cw = 197. * cloud.depth * w / 1024.;
+                let ch = 111. * cloud.depth * h / 1024.;
+                let cx = (cloud.x * w + time * cloud.speed * 30. * cloud.depth + cw)
+                    .rem_euclid(w + cw)
+                    - cw;
+                (cx, cloud.y * h, cw, ch)
+            };
+            c.texture(
+                res.tex(if cloud.mirror {
+                    "cloud-mirrored"
+                } else {
+                    "game/cloud.rttex"
+                }),
+                Rect {
+                    x: cx,
+                    y: cy,
+                    w: cw,
+                    h: ch,
+                },
+                [255, 255, 255, (cloud.depth * 255.) as u8],
+            );
+        }
+        if band < 3 && detail > 0.1 {
+            let (name, offset, depth) = match band {
+                0 => ("game/hills3.rttex", -46., 0.2),
+                1 => ("game/hills2.rttex", 60., 0.4),
+                _ => ("game/hills1.rttex", 0., 0.6),
+            };
+            let t = res.tex(name);
+            let scale = w / 512.;
+            let top = h + 2. + offset * scale - t.original_height as f32 * scale;
+            // Windows 14012d6dc floors the parallax shift before wrapping.
+            let start = match world {
+                Some((_, [x, _])) => -(x * depth).ceil().rem_euclid(w),
+                None => -(time * 12. * depth).rem_euclid(w),
+            };
+            for ix in 0..2 {
+                c.texture(
+                    t,
+                    Rect {
+                        x: start + ix as f32 * w,
+                        y: top,
+                        w,
+                        h: t.original_height as f32 * scale,
+                    },
+                    WHITE,
+                );
+            }
+        }
+    }
+}
+
 pub fn compose(
     c: &mut Canvas,
     res: &Resources,
@@ -692,77 +907,7 @@ pub fn compose(
     let x = |n: f32| n * xs;
     let y = |n: f32| n * ys;
     if v.page == Page::Title {
-        c.fill([96, 215, 242, 255]);
-        let sun = res.tex("game/sun.rttex");
-        let s = w / 161. / 6.;
-        if v.settings.graphic_detail > 0.1 {
-            c.texture(
-                sun,
-                Rect {
-                    x: w * 0.7,
-                    y: h * 0.1,
-                    w: 161. * s,
-                    h: 159. * s,
-                },
-                WHITE,
-            );
-        }
-        // Original depth bands alternate clouds and three hills, drifting horizontally.
-        for band in 0..4 {
-            for cloud in &res.clouds {
-                let (lo, hi) = match band {
-                    0 => (0., 0.2),
-                    1 => (0.2, 0.4),
-                    2 => (0.4, 0.6),
-                    _ => (0.6, 1.),
-                };
-                if cloud.depth < lo || cloud.depth >= hi || v.settings.graphic_detail <= 0.4 {
-                    continue;
-                }
-                let cw = 197. * cloud.depth * w / 1024.;
-                let ch = 111. * cloud.depth * h / 1024.;
-                let cx = (cloud.x * w + v.time * cloud.speed * 30. * cloud.depth + cw)
-                    .rem_euclid(w + cw)
-                    - cw;
-                c.texture(
-                    res.tex(if cloud.mirror {
-                        "cloud-mirrored"
-                    } else {
-                        "game/cloud.rttex"
-                    }),
-                    Rect {
-                        x: cx,
-                        y: cloud.y * h,
-                        w: cw,
-                        h: ch,
-                    },
-                    [255, 255, 255, (cloud.depth * 255.) as u8],
-                );
-            }
-            if band < 3 && v.settings.graphic_detail > 0.1 {
-                let (name, offset, depth) = match band {
-                    0 => ("game/hills3.rttex", -46., 0.2),
-                    1 => ("game/hills2.rttex", 60., 0.4),
-                    _ => ("game/hills1.rttex", 0., 0.6),
-                };
-                let t = res.tex(name);
-                let scale = w / 512.;
-                let top = h + 2. + offset * scale - t.original_height as f32 * scale;
-                let start = -(v.time * 12. * depth).rem_euclid(w);
-                for ix in 0..2 {
-                    c.texture(
-                        t,
-                        Rect {
-                            x: start + ix as f32 * w,
-                            y: top,
-                            w,
-                            h: t.original_height as f32 * scale,
-                        },
-                        WHITE,
-                    );
-                }
-            }
-        }
+        default_background(c, res, v.time, v.settings.graphic_detail, None);
         let logo = res.tex("interface/large/game_title.rttex");
         let scale = (w * 0.7 / 717.).min(h * 0.4 / 302.);
         let bob = if v.time >= 1.7 {

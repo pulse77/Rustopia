@@ -258,7 +258,8 @@ pub fn rect(v: [f32; 2], r: [f32; 4]) -> Rect {
 pub fn edges(v: [f32; 2], hud: &Hud) -> [f32; 2] {
     [
         if hud.inventory_open && !hud.menu_open {
-            v[1] * (hud.inventory_y + 186.).min(1152.) / 1152.
+            // The live camera saw 801 on a 768px viewport with the bar lowered.
+            v[1] * (hud.inventory_y + 186.) / 1152.
         } else {
             v[1]
         },
@@ -291,7 +292,7 @@ pub fn blocks_point(v: [f32; 2], hud: &Hud, p: [f32; 2]) -> bool {
     }
     if hud.inventory_open {
         boxes.extend([
-            [512., hud.inventory_y, 506., 180.],
+            [513., hud.inventory_y, 510., 180.],
             [
                 46.,
                 hud.inventory_y + 186.,
@@ -471,8 +472,8 @@ pub fn draw(
     if (hud.console_open || hud.chat_open) && !hud.menu_open {
         let bottom = hud.console_bottom();
         let log_height = bottom - if hud.chat_open { 56. } else { 0. };
-        let r = rect(v, [0., 4., 1400., (log_height - 6.).max(0.)]);
-        panel(c, res, r, [24, 105, 134, 60], sx);
+        let r = rect(v, [0., 0., 1401., log_height.round()]);
+        panel(c, res, r, [24, 105, 134, 64], sx);
         c.clip = Some(rect(v, [14., 15., 1360., (log_height - 21.).max(0.)]));
         for (i, line) in console
             .iter()
@@ -489,7 +490,7 @@ pub fn draw(
                 16. * sx,
                 (18. + 38. * i as f32) * sy,
                 36. * sy,
-                [235, 215, 160, 255],
+                [252, 230, 186, 255],
                 false,
             );
         }
@@ -497,7 +498,7 @@ pub fn draw(
         if hud.chat_open {
             let input_y = bottom - 56.;
             let r = rect(v, [0., input_y, 1400., 56.]);
-            panel(c, res, r, [24, 105, 134, 60], sx);
+            panel(c, res, r, [24, 105, 134, 64], sx);
             let field = rect(v, [14., input_y + 8., 1372., 40.]);
             c.clip = Some(field);
             let text = if hud.chat_text.is_empty() {
@@ -528,7 +529,7 @@ pub fn draw(
                         w: 2. * sx,
                         h: 32. * sy,
                     },
-                    [235, 215, 160, 255],
+                    [252, 230, 186, 255],
                 );
             }
             c.clip = None;
@@ -557,17 +558,17 @@ pub fn draw(
     for (name, r, a) in [
         (
             "interface/large/menu_button.rttex",
-            [1410., 18., 118., 116.],
+            [1416., 15., 105., 103.5],
             Action::WorldMenu,
         ),
         (
             "interface/large/chat_button.rttex",
-            [1410., 152., 122., 95.],
+            [1408.5, 148.5, 120., 93.],
             Action::WorldChat,
         ),
         (
             "interface/large/friend_button.rttex",
-            [1410., 286., 118., 116.],
+            [1408.5, 271.5, 120., 118.5],
             Action::WorldSocial,
         ),
     ] {
@@ -593,7 +594,7 @@ pub fn draw(
             w: 32.,
             h: 32.,
         },
-        rect(v, [1470., 420., 50., 50.]),
+        rect(v, [1470., 420., 51., 52.5]),
         WHITE,
         false,
     );
@@ -608,21 +609,23 @@ pub fn draw(
             }
             rect(v, r)
         };
+        let lowered = hud.inventory_y + 186. >= 1152.;
+        let handle = inv_rect([681., if lowered { 455. } else { 452. }, 176., 38.]);
         image(
             c,
             res,
-            "interface/handle_down.rttex",
-            inv_rect([680., 452., 176., 38.]),
+            if lowered {
+                "interface/handle_up.rttex"
+            } else {
+                "interface/handle_down.rttex"
+            },
+            handle,
         );
-        hit(
-            c,
-            inv_rect([680., 452., 176., 38.]),
-            Action::ToggleInventory,
-        );
+        hit(c, handle, Action::ToggleInventory);
         panel(
             c,
             res,
-            inv_rect([512., 487., 506., 146.]),
+            inv_rect([513., 488., 510., 146.]),
             [26, 65, 75, 220],
             sx,
         );
@@ -634,7 +637,7 @@ pub fn draw(
                 inventory,
                 textures,
                 *id,
-                inv_rect([526. + 120. * i as f32, 503., 120., 120.]),
+                inv_rect([528. + 120. * i as f32, 503., 120., 120.]),
                 true,
             );
         }

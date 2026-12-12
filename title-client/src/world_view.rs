@@ -267,6 +267,69 @@ mod tests {
             .unwrap();
     }
     #[test]
+    fn test_world_reference_view() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../Growtopia v2-994");
+        if !root.join("items.dat").is_file() {
+            return;
+        }
+        let db =
+            ItemDatabase::parse_network(&std::fs::read(root.join("items.dat")).unwrap()).unwrap();
+        let res = Resources::load(&root).unwrap();
+        let (mut world, _, mut player) = crate::avatar::tests::scene();
+        world.width = 100;
+        world.height = 60;
+        world.tiles = vec![world.tiles[0].clone(); 6000];
+        for tile in &mut world.tiles[2500..] {
+            tile.foreground = 2;
+            tile.background = 14;
+        }
+        let mut renderer = WorldRenderer::default();
+        renderer
+            .load(&world, &db, &root, Path::new("target/no-cache"))
+            .unwrap();
+        let mut inventory = crate::inventory::Inventory::default();
+        inventory.ready = true;
+        inventory.stacks.insert(
+            18,
+            crate::inventory::Stack {
+                amount: 1,
+                flags: 0,
+            },
+        );
+        renderer
+            .load_inventory(&inventory, &db, &root, Path::new("target/no-cache"))
+            .unwrap();
+        let mut players = crate::avatar::Players::default();
+        players.zoom = 1.6105101;
+        player.position = [2094., 770.];
+        player.country = Some("gb".into());
+        player.grounded = true;
+        player.facing_left = true;
+        players.local_id = Some(player.net_id);
+        players.actors.insert(player.net_id, player);
+        let mut hud = crate::world_hud::Hud::default();
+        hud.inventory_y = 1015.5;
+        hud.console_y = 281.4;
+        let camera = WorldRenderer::camera_with_hud(&world, &db, &players, [1024., 768.], &hud);
+        assert!((camera.origin[0] - 1786.0884).abs() < 0.01);
+        assert!((camera.origin[1] - 497.9481).abs() < 0.01);
+        let mut canvas = Canvas::new(1024, 768);
+        renderer.draw_with_hud(
+            &mut canvas,
+            &res,
+            &world,
+            &db,
+            &players,
+            &inventory,
+            &hud,
+            &[],
+        );
+        canvas
+            .write_png(Path::new("target/reference-view.png"))
+            .unwrap();
+    }
+
+    #[test]
     fn original_crack_atlas_changes_partial_damage_and_restores_clean_pixels() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../Growtopia v2-994");
         if !root.join("items.dat").is_file() {
@@ -538,6 +601,7 @@ pub fn selector(c: &mut Canvas, res: &Resources, v: &View) {
 
 #[derive(Default)]
 pub struct WorldRenderer {
+    pub(crate) sky: crate::render::WorldSky,
     textures: HashMap<String, TextureData>,
 }
 
@@ -760,6 +824,7 @@ impl WorldRenderer {
         root: &Path,
         cache: &Path,
     ) -> Result<(), String> {
+        self.sky.reset(world.width, world.height);
         if world
             .tiles
             .iter()
@@ -898,12 +963,18 @@ impl WorldRenderer {
         hud: &crate::world_hud::Hud,
         console: &[String],
     ) {
-        c.fill([96, 215, 242, 255]);
         let w = c.width as f32;
         let h = c.height as f32;
         let scale = players.zoom;
         let size = 32. * scale;
         let camera = Self::camera_with_hud(world, db, players, [w, h], hud);
+        crate::render::default_background(
+            c,
+            res,
+            players.visual_time.as_secs_f32(),
+            self.sky.detail,
+            Some((&self.sky, camera.origin)),
+        );
         // Conservative one-tile padding preserves fractional edge coverage. Row
         // order and world indices remain unchanged for atlas neighbor lookups.
         let x0 =
@@ -1094,17 +1165,36 @@ impl WorldRenderer {
             crate::avatar_render::draw_pass(c, &self.textures, &camera, player, db, false);
             let label = camera.project([
                 player.position[0] + player.size[0] * 0.5,
-                player.position[1] - 12.,
+                player.position[1] - 22.,
             ]);
+            let flag = player
+                .country
+                .as_ref()
+                .and_then(|code| res.textures.get(&format!("interface/flags/{code}.rttex")));
+            let height = 10. * scale;
             let label_width = res
                 .normal
-                .text_width(&player.name, 12. * scale / res.normal.line_height as f32);
+                .text_width(&player.name, height / res.normal.line_height as f32);
+            let lead = if flag.is_some() { 18. * scale } else { 0. };
+            let left = (label[0] - (label_width + lead) * 0.5).round();
+            if let Some(texture) = flag {
+                c.texture(
+                    texture,
+                    Rect {
+                        x: left,
+                        y: label[1],
+                        w: (13. * scale).round(),
+                        h: (9. * scale).round(),
+                    },
+                    WHITE,
+                );
+            }
             c.label(
                 res,
                 &player.name,
-                label[0] - label_width * 0.5,
+                left + lead,
                 label[1],
-                12. * scale,
+                height,
                 WHITE,
                 true,
             );

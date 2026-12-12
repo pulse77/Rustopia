@@ -44,6 +44,7 @@ pub struct Player {
     pub net_id: i32,
     pub user_id: Option<i32>,
     pub name: String,
+    pub country: Option<String>,
     pub position: [f32; 2],
     pub size: [f32; 2],
     pub velocity: [f32; 2],
@@ -105,6 +106,9 @@ impl Player {
                 crate::network::wire::field(bytes, b"name").unwrap_or(b""),
             )
             .into_owned(),
+            country: crate::network::wire::field(bytes, b"country")
+                .filter(|code| code.len() == 2 && code.iter().all(u8::is_ascii_alphabetic))
+                .map(|code| String::from_utf8_lossy(code).to_ascii_lowercase()),
             position: [position[0], position[1]],
             size,
             velocity: [0.; 2],

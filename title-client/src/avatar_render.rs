@@ -236,7 +236,7 @@ pub fn draw_pass(
         let anchor = camera.project(layer.anchor);
         let w = src.w * layer.scale[0] * camera.zoom;
         let h = src.h * layer.scale[1] * camera.zoom;
-        let dst = match layer.alignment {
+        let mut dst = match layer.alignment {
             2 => Rect {
                 x: anchor[0] - w * 0.5,
                 y: anchor[1] - h,
@@ -256,6 +256,14 @@ pub fn draw_pass(
                 h,
             },
         };
+        // Measured base body and face quads span 51 pixels at zoom 1.61051.
+        // Anchor the integral sprite height at the feet before sampling.
+        if layer.alignment == 2 && layer.angle == 0. {
+            dst.w = w.floor().max(1.);
+            dst.h = h.floor().max(1.);
+            dst.x = (anchor[0] - dst.w * 0.5).round();
+            dst.y = anchor[1] - dst.h;
+        }
         let pivot = [
             anchor[0] + layer.pivot_offset[0] * camera.zoom,
             anchor[1] + layer.pivot_offset[1] * camera.zoom,

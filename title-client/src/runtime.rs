@@ -1935,6 +1935,11 @@ fn draw(
         &client.secondary,
     );
     if client.page == Page::World {
+        let detail = client.settings.graphic_detail;
+        client
+            .world_renderer
+            .sky
+            .advance((now - frame.last_time).clamp(0., 0.1), detail);
         client.hud.gems = client.connection.as_ref().map_or(0, |c| c.session.gems);
         client.hud.has_grow_id = client
             .connection

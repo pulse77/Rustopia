@@ -216,7 +216,9 @@ impl PlayerAnimation {
             self.idle(grounded, vx, vy, dt);
             return;
         }
-        self.approach_bob(vx.abs() * dt * 20.0 / 400.0);
+        // Render state +135c is 250 in the live unequipped TEST scene.
+        // The constructor's 400 is overwritten before the first walk.
+        self.approach_bob(vx.abs() * dt * 20.0 / 250.0);
         self.body_frame = 0;
         if !self.descending_second && self.bob[0] <= self.targets[0] {
             self.descending_second = true;
@@ -298,6 +300,28 @@ fn approach_angle(value: &mut f32, target: f32, limit: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_walk_jump_replay() {
+        let mut pose = PlayerAnimation::default();
+        let trace =
+            include_str!("../../docs/avatar-rendering-research/evidence/live-dec12/walk-jump.tsv");
+        for (i, line) in trace.lines().enumerate() {
+            let v: Vec<f32> = line
+                .split_whitespace()
+                .map(|x| x.parse().unwrap())
+                .collect();
+            pose.update(v[1] != 0., v[2], v[3], v[0]);
+            assert_eq!(pose.state as u8, v[4] as u8, "state at {i}");
+            assert_eq!(pose.body_frame, v[5] as u8, "body at {i}");
+            for (actual, expected) in pose.bob.into_iter().chain(pose.angles).zip(&v[6..]) {
+                assert!(
+                    (actual - expected).abs() < 0.001,
+                    "sample {i}: {actual} expected {expected}"
+                );
+            }
+        }
+    }
 
     #[test]
     fn hand_extends_to_target_retracts_and_build_expires_without_stopping_walk() {
