@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$FixtureDirectory,[switch]$Stop)
+param([Parameter(Mandatory)][string]$FixtureDirectory,[switch]$Stop,[string]$Items,[string]$Assets)
 $ErrorActionPreference='Stop'
 $clientRoot=Split-Path $PSScriptRoot -Parent
 $workspaceRoot=Split-Path $clientRoot -Parent
@@ -24,7 +24,11 @@ foreach($port in @(17236,17237)){
  if(Get-NetUDPEndpoint -LocalPort $port -ErrorAction SilentlyContinue){throw "UDP $port is occupied"}
  if(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue){throw "TCP $port is occupied"}
 }
-$arguments=@('--port','17236','--http-port','17237','--items',('"'+(Join-Path $workspaceRoot 'GrowtopiaServer/GrowtopiaGame/items.dat')+'"'),'--assets',('"'+(Join-Path $workspaceRoot 'GrowtopiaServer/GrowtopiaGame')+'"'),'--capture-dir',('"'+(Join-Path $fixtureRoot 'modern559-logs')+'"'))
+if (!$Items) { $Items = Join-Path $workspaceRoot 'GrowtopiaServer/GrowtopiaGame/items.dat' }
+if (!$Assets) { $Assets = Join-Path $workspaceRoot 'GrowtopiaServer/GrowtopiaGame' }
+$itemsPath = (Get-Item -LiteralPath $Items).FullName
+$assetsPath = (Get-Item -LiteralPath $Assets).FullName.TrimEnd('\','/')
+$arguments=@('--port','17236','--http-port','17237','--items',('"'+$itemsPath+'"'),'--assets',('"'+$assetsPath+'"'),'--capture-dir',('"'+(Join-Path $fixtureRoot 'modern559-logs')+'"'))
 $process=Start-Process -FilePath $exe -ArgumentList $arguments -WorkingDirectory $fixtureRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $fixtureRoot 'modern559-listener.stdout.log') -RedirectStandardError (Join-Path $fixtureRoot 'modern559-listener.stderr.log')
 @{pid=$process.Id;executable=$exe;udp_port=17236;http_port=17237;synthetic=$true} | ConvertTo-Json | Set-Content -LiteralPath $pidPath
 $process | Select-Object Id,ProcessName

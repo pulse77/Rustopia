@@ -24,6 +24,11 @@ a='''        w.u32(uint32_t(drops.size())); w.u32(last_uid);
 edit('gameplay.hpp',a,'''        if(!drops.empty() || last_uid) throw std::runtime_error("modern559 fixture map requires reset empty object ledger");
         for(int i=0;i<9;++i) w.u32(0); // captured 36-byte shape; meanings unresolved
         return w.data;''')
+edit('items/modern.hpp', 'if(v<11 || v>26) throw std::runtime_error("modern reader supports versions 11..26 only");',
+     'if(v<11 || v>27) throw std::runtime_error("modern reader supports versions 11..27 only");')
+edit('items/modern.hpp', 'if(v>=26) r.skip(1);', 'if(v>=26) r.skip(1);\n        if(v>=27) r.str16();')
+edit('items.hpp', 'source_version<=26', 'source_version<=27')
+edit('items.hpp', 'modern offline v11..26', 'modern offline v11..27')
 edit('items.hpp','''            return;
         } else throw''','''            // Synthetic listener speaks raw modern catalog; gameplay metadata above remains decoded.
             bytes=std::move(source); version=source_version; checksum=hash(bytes); converted=false;

@@ -39,6 +39,15 @@ That is intentionally distinct from the native captured catalog's advertised
 hash966734738. Required-media validation must use the selected catalog's real
 assets; this fixture does not disable the Rust media gate or substitute hashes.
 
+A newly built fixture also accepts version 27. Pass `-Items` and `-Assets`
+to the runner to select the catalog and server media root. For example,
+`-Items ./gameFiles/items-5.59.dat -Assets "$env:LOCALAPPDATA/Growtopia"`
+serves the workspace v27 catalog (16,434 records, hash966734738). Use
+protocol 5.59 and that same item file in the Rust client. The sampled v27
+setup passed item validation but stalled on media validation. Its matching
+archived texture and weather files got the probe as far as the missing
+`audio/mp3/choir2.mp3`, which the local listener returned as HTTP 404.
+
 ## Source changes and synthetic policies
 
 - Guest login advertises5.59/protocol227 on the Rust side. The listener accepts
