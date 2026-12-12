@@ -78,7 +78,7 @@ internal sealed class Launcher : Form
         Buttons(native, new[] { Button("Launch native client", LaunchNative), Button("Open native save folder", delegate { OpenFolder(Path.Combine(local, "Growtopia")); }) });
 
         var server = Page(tabs, "Private server");
-        Note(server, "Start or reuse the supplied capture server. Starting a client is always a separate action.\nStop the server before changing its settings; closing this launcher leaves games and server running.");
+        Note(server, "Server uses the Protocol selected on the Rust client tab. Starting a client is always a separate action.\nStop the server before changing its settings; closing this launcher leaves games and server running.");
         Field(server, "port", "Game UDP port", "17091", null);
         Field(server, "http", "Discovery HTTP port", "80", null);
         Field(server, "serverAssets", "Server game folder", Path.Combine(root, "Growtopia v2-994"), "folder");
@@ -339,6 +339,7 @@ internal sealed class Launcher : Form
         string items = stop ? Value("serverItems") : FilePath("serverItems", true);
         if (Value("logs").Length == 0) throw new InvalidOperationException("Choose a capture/log folder.");
         var args = new List<string> { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Path.Combine(root, "launcher", "server.ps1"), "-Port", port.ToString(), "-HttpPort", http.ToString(), "-Assets", assets, "-CaptureDirectory", Path.GetFullPath(Value("logs")) };
+        args.Add("-Protocol"); args.Add(Value("protocol"));
         if (items.Length > 0) { args.Add("-Items"); args.Add(items); }
         if (stop) args.Add("-Stop"); if (rebuild) args.Add("-Rebuild");
         SaveSettings();
