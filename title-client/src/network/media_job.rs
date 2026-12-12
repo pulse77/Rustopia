@@ -65,10 +65,9 @@ impl MediaJob {
                             }
                         }
                     }
-                    if cdn
-                        .as_ref()
-                        .is_some_and(|(host, _)| host.starts_with("127.0.0.1:"))
-                    {
+                    if cdn.as_ref().is_some_and(|(host, _)| {
+                        host == "127.0.0.1" || host.starts_with("127.0.0.1:")
+                    }) {
                         requirements.retain(|req| {
                             if req.path.starts_with("audio/mp3/")
                                 && req.path.ends_with(".mp3")
