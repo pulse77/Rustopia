@@ -39,6 +39,22 @@ if ($Port -lt 1 -or $Port -gt 65535 -or $HttpPort -lt 0 -or $HttpPort -gt 65535)
 if ($HttpPort -and (Get-NetTCPConnection -LocalPort $HttpPort -State Listen -ErrorAction SilentlyContinue)) {
     throw "TCP port $HttpPort is occupied; no listener replaced"
 }
+$assets = [IO.Path]::GetFullPath($Assets)
+if (!(Test-Path -LiteralPath $assets -PathType Container)) { throw "Server game folder does not exist: $assets" }
+$itemSource = if ($Items) { [IO.Path]::GetFullPath($Items) } else { Join-Path $assets 'items.dat' }
+if (!(Test-Path -LiteralPath $itemSource -PathType Leaf)) {
+    throw "Items database not found at $itemSource. Set Items override or choose a server game folder containing items.dat."
+}
+$itemFile = [IO.File]::OpenRead($itemSource)
+try {
+    $low = $itemFile.ReadByte()
+    $high = $itemFile.ReadByte()
+} finally { $itemFile.Dispose() }
+if ($high -lt 0) { throw "Items database header is truncated: $itemSource" }
+$itemVersion = $low + 256 * $high
+if (($itemVersion -lt 1) -or ($itemVersion -gt 3 -and $itemVersion -lt 11) -or ($itemVersion -gt 26)) {
+    throw "The bundled 2.994 server cannot load item database version $itemVersion. It accepts versions 1-3 and 11-26. For protocol 5.59, use a compatible server instead of this listener."
+}
 & (Join-Path $supportScripts 'apply-traffic-capture-server.ps1')
 $sources = @('main.cpp','session.hpp','protocol.hpp','gameplay.hpp','items.hpp','traffic_log.hpp','build.ps1')
 $stale = !(Test-Path -LiteralPath $exe)
@@ -48,15 +64,12 @@ if (!$stale) {
 }
 if ($Rebuild -or $stale) { & (Join-Path $serverRoot 'build.ps1') -OutputPath $exe }
 New-Item -ItemType Directory -Force -Path $logs | Out-Null
-$assets = [IO.Path]::GetFullPath($Assets)
-if (!(Test-Path -LiteralPath (Join-Path $assets 'items.dat') -PathType Leaf)) { throw 'Asset folder must contain items.dat' }
-if ($Items -and !(Test-Path -LiteralPath $Items -PathType Leaf)) { throw 'Items file does not exist' }
 function Quote-Path([string]$Value) {
     if ($Value.Contains('"')) { throw 'A path cannot contain a double quote' }
     return '"' + [regex]::Replace($Value, '(\\+)$', '$1$1') + '"'
 }
 $arguments = @('--port', "$Port", '--http-port', "$HttpPort", '--gameDir', (Quote-Path $assets), '--capture-dir', (Quote-Path $logs))
-if ($Items) { $arguments += @('--items', (Quote-Path ([IO.Path]::GetFullPath($Items)))) }
+if ($Items) { $arguments += @('--items', (Quote-Path $itemSource)) }
 $stamp = [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfffZ')
 $process = Start-Process -FilePath $exe -WorkingDirectory $serverRoot -ArgumentList $arguments -WindowStyle Hidden -RedirectStandardOutput (Join-Path $logs "launcher-$stamp.stdout.log") -RedirectStandardError (Join-Path $logs "launcher-$stamp.stderr.log") -PassThru
 $deadline = [DateTime]::UtcNow.AddSeconds(10)
@@ -72,7 +85,7 @@ $manifest = [ordered]@{
     pid = $process.Id
     port = $Port
     http_port = $HttpPort
-    inputs = @($exe, $(if ($Items) { $Items } else { Join-Path $assets 'items.dat' })) + @($sources | ForEach-Object { Join-Path $serverRoot $_ }) | ForEach-Object {
+    inputs = @($exe, $itemSource) + @($sources | ForEach-Object { Join-Path $serverRoot $_ }) | ForEach-Object {
         $file = Get-Item -LiteralPath $_
         [ordered]@{ path = $file.FullName; bytes = $file.Length; sha256 = (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash }
     }
