@@ -3,6 +3,8 @@
 import ctypes
 import hashlib
 import io
+import json
+import os
 import subprocess
 import time
 from pathlib import Path
@@ -13,8 +15,6 @@ import win32con as wc
 import win32event
 import win32gui as gui
 import win32process as proc
-import win32ui
-from PIL import Image
 
 from state import Snapshot
 
@@ -23,12 +23,23 @@ EXE = (
     / "patched/Growtopia-v2.994-debuggable/Growtopia.debuggable.exe"
 )
 DIGEST = "fa718d125327c089f17bc07970d10e6dc807d178b34aeca916359fb3720e1a73"
-KEYS = {
-    "left": wc.VK_LEFT,
-    "right": wc.VK_RIGHT,
-    "jump": wc.VK_UP,
-    "back": wc.VK_ESCAPE,
-}
+MARKER = Path(__file__).parent / ".venv" / "native-session.json"
+
+
+class RecoveredChild(psutil.Process):
+    def poll(self):
+        return None if self.is_running() else 1
+
+
+def identify(pid):
+    return [pid, psutil.Process(pid).create_time()]
+
+
+def remember(pid):
+    MARKER.parent.mkdir(exist_ok=True)
+    MARKER.write_text(
+        json.dumps({"game": identify(pid), "owner": identify(os.getpid())})
+    )
 
 
 def references():
@@ -71,6 +82,30 @@ class Session:
     def running(self):
         return self.child is not None and self.child.poll() is None
 
+    def recover(self):
+        if self.running():
+            return self.status()
+        mutex = win32event.CreateMutex(None, False, r"Local\GrowtopiaAutomation2994")
+        if win32event.WaitForSingleObject(mutex, 0) not in (0, 128):
+            raise RuntimeError("Another session is starting")
+        try:
+            marker = json.loads(MARKER.read_text())
+            owner = marker["owner"][0]
+            if psutil.pid_exists(owner) and identify(owner) == marker["owner"]:
+                raise RuntimeError("Original server is still running")
+            pid = marker["game"][0]
+            if references() != [pid] or identify(pid) != marker["game"]:
+                raise RuntimeError("Original automation client is gone")
+            child = RecoveredChild(pid)
+            if Path(child.exe()) != EXE or child.create_time() != marker["game"][1]:
+                raise RuntimeError("Wrong game process")
+            verify_file()
+            remember(pid)
+            self.child = child
+        finally:
+            win32event.ReleaseMutex(mutex)
+        return self.status()
+
     def launch(self):
         if self.running():
             return self.status()
@@ -94,6 +129,7 @@ class Session:
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
+            remember(self.child.pid)
         finally:
             win32event.ReleaseMutex(mutex)
         deadline = time.monotonic() + 12
@@ -141,65 +177,6 @@ class Session:
             info.update(state="unknown", reason=str(exc))
         return info
 
-    def send(self, hwnd, message, wparam, lparam):
-        if (
-            not self.running()
-            or proc.GetWindowThreadProcessId(hwnd)[1] != self.child.pid
-        ):
-            raise RuntimeError("Lost target")
-        gui.PostMessage(hwnd, message, wparam, lparam)
-
-    def key(self, name, ms):
-        if not 20 <= ms <= 2000:
-            raise ValueError("Expected 20..2000 ms")
-        hwnd, snap = self.target()
-        if name in ("jump", "left", "right") and not snap.world():
-            raise RuntimeError("World required")
-        vk = KEYS[name]
-        code = 1 | (win32api.MapVirtualKey(vk, 0) << 16)
-        if vk in (wc.VK_LEFT, wc.VK_RIGHT, wc.VK_UP):
-            code |= 1 << 24
-        self.send(hwnd, wc.WM_KEYDOWN, vk, code)
-        try:
-            time.sleep(ms / 1000)
-        finally:
-            self.send(hwnd, wc.WM_KEYUP, vk, code - 0x40000000)
-        return self.after()
-
-    def click(self, x, y, width, height):
-        hwnd, _ = self.target()
-        if gui.IsIconic(hwnd) or gui.GetClientRect(hwnd)[2:] != (width, height):
-            raise RuntimeError("Minimized or resized. Capture a new frame.")
-        if not (0 <= x < width <= 32767 and 0 <= y < height <= 32767):
-            raise ValueError("Outside client")
-        point = x | y << 16
-        self.send(hwnd, wc.WM_MOUSEMOVE, 0, point)
-        self.send(hwnd, wc.WM_LBUTTONDOWN, wc.MK_LBUTTON, point)
-        try:
-            time.sleep(0.06)
-        finally:
-            self.send(hwnd, wc.WM_LBUTTONUP, 0, point)
-        return self.after()
-
-    def zoom(self, steps):
-        if not 1 <= abs(steps) <= 8:
-            raise ValueError("Use 1..8 signed wheel steps")
-        hwnd, snap = self.target()
-        if not snap.world() or gui.IsIconic(hwnd):
-            raise RuntimeError("Visible world required")
-        w, h = gui.GetClientRect(hwnd)[2:]
-        x, y = gui.ClientToScreen(hwnd, (w // 2, h // 2))
-        point = x & 0xFFFF | ((y & 0xFFFF) << 16)
-        delta = (120 if steps > 0 else -120) << 16
-        for _ in range(abs(steps)):
-            self.send(hwnd, wc.WM_MOUSEWHEEL, delta, point)
-            time.sleep(0.05)
-        return self.after()
-
-    def after(self):
-        time.sleep(0.12)
-        return {"delivery": "posted", "after": self.status()}
-
     def screenshot(self):
         hwnd, _ = self.target()
         if gui.IsIconic(hwnd):
@@ -207,43 +184,8 @@ class Session:
         w, h = gui.GetClientRect(hwnd)[2:]
         if not 0 < w * h <= 16_777_216:
             raise RuntimeError("Invalid capture size")
-        dc = gui.GetDC(hwnd)
-        source = win32ui.CreateDCFromHandle(dc)
-        dest = source.CreateCompatibleDC()
-        bitmap = win32ui.CreateBitmap()
-        try:
-            bitmap.CreateCompatibleBitmap(source, w, h)
-            old = dest.SelectObject(bitmap)
-            try:
-                # PW_CLIENTONLY | PW_RENDERFULLCONTENT. Never fall back to desktop pixels.
-                if not ctypes.windll.user32.PrintWindow(
-                    ctypes.c_void_p(hwnd), ctypes.c_void_p(dest.GetSafeHdc()), 3
-                ):
-                    raise RuntimeError("PrintWindow failed")
-                frame = Image.frombytes(
-                    "RGB", (w, h), bitmap.GetBitmapBits(True), "raw", "BGRX"
-                )
-                if all(a == b for a, b in frame.getextrema()):
-                    gui.SendMessageTimeout(
-                        hwnd,
-                        wc.WM_PRINTCLIENT,
-                        dest.GetSafeHdc(),
-                        4,
-                        wc.SMTO_ABORTIFHUNG,
-                        500,
-                    )
-                    frame = Image.frombytes(
-                        "RGB", (w, h), bitmap.GetBitmapBits(True), "raw", "BGRX"
-                    )
-            finally:
-                dest.SelectObject(old)
-        finally:
-            dest.DeleteDC()
-            gui.ReleaseDC(hwnd, dc)
-            if bitmap.GetHandle():
-                gui.DeleteObject(bitmap.GetHandle())
-        if all(a == b for a, b in frame.getextrema()):
-            raise RuntimeError("Blank or mismatched window capture")
+        from capture import capture_client
+
         out = io.BytesIO()
-        frame.save(out, "PNG")
+        capture_client(hwnd).save(out, "PNG")
         return out.getvalue()

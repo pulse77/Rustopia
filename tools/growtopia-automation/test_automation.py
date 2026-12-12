@@ -5,16 +5,14 @@ import struct
 import sys
 import unittest
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
-import win32api
-import win32con as wc
-import win32gui as gui
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
-from PIL import Image
 
 import client
+import server
+from fixture import receipt
 from state import Snapshot
 
 
@@ -73,6 +71,53 @@ class NativeData(unittest.TestCase):
             self.snap.inventory()
 
 
+class NativeActions(unittest.TestCase):
+    def test_recorded_screens(self):
+        root = Path(__file__).resolve().parents[2] / "docs/native-automation/evidence"
+        snapshots = [
+            json.loads(line) for line in (root / "live.jsonl").read_text().splitlines()
+        ]
+        screens = [
+            server.describe(row["result"]) for row in snapshots if row["op"] == "tree"
+        ]
+        self.assertEqual(
+            {s["screen"] for s in screens},
+            {"pause", "chat", "world_selector", "world_loaded"},
+        )
+        self.assertIn("Quit", screens[0]["buttons"])
+
+    def test_receipt(self):
+        path = (
+            Path(__file__).resolve().parents[2]
+            / "docs/native-automation/evidence/fixture.jsonl"
+        )
+        data = path.read_bytes()
+        self.assertTrue(receipt(io.BytesIO(data), 8, "hello world")["echo_queued"])
+        wrong = data.replace(b'"cause_rx":2809', b'"cause_rx":1000')
+        self.assertFalse(
+            receipt(io.BytesIO(wrong), 8, "hello world", 0.01)["echo_queued"]
+        )
+        self.assertFalse(receipt(io.BytesIO(data), 9, "hello world", 0.01)["received"])
+
+    def test_wrong_menu(self):
+        with (
+            patch(
+                "server.gt_screen",
+                return_value={"screen": "title", "buttons": ["Quit"]},
+            ),
+            patch("server.perform") as dispatch,
+        ):
+            with self.assertRaises(RuntimeError):
+                server.gt_press_button("Quit")
+            dispatch.assert_not_called()
+
+    def test_invalid_action(self):
+        with self.assertRaises(ValueError):
+            server.gt_chat("/drop 2")
+        with self.assertRaises(ValueError):
+            server.gt_enter_world("OTHER")
+
+
 class Ownership(unittest.TestCase):
     def test_protect(self):
         session = client.Session()
@@ -85,60 +130,7 @@ class Ownership(unittest.TestCase):
                 session.launch()
             start.assert_not_called()
         with self.assertRaisesRegex(RuntimeError, "No client"):
-            session.click(10, 10, 100, 100)
-
-    def test_window(self):
-        received = []
-
-        def handler(hwnd, msg, wp, lp):
-            if msg in (wc.WM_KEYDOWN, wc.WM_KEYUP, wc.WM_LBUTTONDOWN, wc.WM_LBUTTONUP):
-                received.append((msg, wp, lp))
-            if msg in (wc.WM_PRINT, wc.WM_PRINTCLIENT):
-                gui.FillRect(wp, (0, 0, 120, 80), gui.GetStockObject(wc.WHITE_BRUSH))
-                gui.FillRect(wp, (0, 0, 30, 20), gui.GetStockObject(wc.BLACK_BRUSH))
-                return 0
-            return gui.DefWindowProc(hwnd, msg, wp, lp)
-
-        cls = gui.WNDCLASS()
-        cls.hInstance = win32api.GetModuleHandle(None)
-        cls.lpszClassName = "AutomationTestOnly"
-        cls.lpfnWndProc = handler
-        atom = gui.RegisterClass(cls)
-        hwnd = gui.CreateWindow(
-            atom, "Synthetic", wc.WS_POPUP, 0, 0, 120, 80, 0, 0, cls.hInstance, None
-        )
-        self.addCleanup(gui.UnregisterClass, atom, cls.hInstance)
-        self.addCleanup(gui.DestroyWindow, hwnd)
-        session = client.Session()
-        session.child = Mock(pid=win32api.GetCurrentProcessId())
-        session.child.poll.return_value = None
-        with patch.object(
-            session,
-            "target",
-            return_value=(
-                hwnd,
-                Mock(base=1, player=Mock(return_value={"state": "world_loaded"})),
-            ),
-        ):
-            with self.assertRaises(RuntimeError):
-                session.click(12, 18, 121, 80)
-            session.click(12, 18, 120, 80)
-            session.key("jump", 30)
-            gui.PumpWaitingMessages()
-            self.assertEqual(
-                [m[0] for m in received],
-                [wc.WM_LBUTTONDOWN, wc.WM_LBUTTONUP, wc.WM_KEYDOWN, wc.WM_KEYUP],
-            )
-            self.assertEqual(received[0][2], 12 | 18 << 16)
-            self.assertEqual(received[2][1], wc.VK_UP)
-            session.child.pid += 1
-            with self.assertRaisesRegex(RuntimeError, "Lost target"):
-                session.key("back", 30)
-            session.child.pid -= 1
-            frame = Image.open(io.BytesIO(session.screenshot()))
-            self.assertEqual(frame.size, (120, 80))
-            self.assertEqual(frame.getpixel((80, 50)), (255, 255, 255))
-            self.assertEqual(frame.getpixel((5, 5)), (0, 0, 0))
+            session.target()
 
     def test_transport(self):
         asyncio.run(self.transport())
@@ -151,6 +143,17 @@ class Ownership(unittest.TestCase):
             await mcp.initialize()
             names = [tool.name for tool in (await mcp.list_tools()).tools]
             self.assertIn("gt_screenshot", names)
+            self.assertTrue(
+                {
+                    "gt_ui_tree",
+                    "gt_chat",
+                    "gt_exit_world",
+                    "gt_enter_world",
+                    "gt_press_button",
+                }
+                <= set(names)
+            )
+            self.assertNotIn("gt_click", names)
             result = await mcp.call_tool("gt_status", {})
             self.assertFalse(json.loads(result.content[0].text)["owned"])
             print(len(names), "tools", result.content[0].text)

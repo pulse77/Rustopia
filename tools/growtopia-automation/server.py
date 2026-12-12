@@ -1,15 +1,200 @@
-"""Local stdio MCP for the patched Windows 2.994 private test client."""
+"""Session-owned Windows 2.994 native automation over stdio."""
 
-import ctypes
+import re
 import time
 from typing import Literal
 
 from mcp.server.fastmcp import FastMCP, Image
 
 from client import Session
+from fixture import channel, fixture, receipt
+from native import invoke
 
 mcp = FastMCP("Growtopia 2.994")
 session = Session()
+
+
+def perform(action, arg=""):
+    if not session.running():
+        raise RuntimeError("No owned client")
+    fixture()
+    return invoke(session, action, arg)["result"]
+
+
+@mcp.tool()
+def gt_ui_tree() -> dict:
+    """Read native entity names, parent indices and component names. No input values."""
+    return invoke(session, "tree")
+
+
+def describe(rows):
+    names = {r["name"] for r in rows}
+    buttons = [r["name"] for r in rows if "Button2D" in r["components"]]
+    for entity, screen in [
+        ("ConsoleInputBox", "chat"),
+        ("PauseMenu", "pause"),
+        ("WorldSelectMenu", "world_selector"),
+        ("OnlineMenu", "account"),
+        ("OptionsMenu", "options"),
+        ("MainMenu", "title"),
+        ("GameMenu", "world_loaded"),
+    ]:
+        if entity in names:
+            return {"screen": screen, "buttons": buttons}
+    return {"screen": "unknown", "buttons": buttons}
+
+
+@mcp.tool()
+def gt_screen() -> dict:
+    """Classify active native entities and list instantiated buttons, including hidden ones."""
+    if not session.running():
+        return {"screen": "not_owned"}
+    return describe(gt_ui_tree()["result"])
+
+
+def wait_screen(expected, seconds=5):
+    deadline = time.monotonic() + seconds
+    while True:
+        state = gt_screen()
+        if state["screen"] == expected:
+            return {"screen": expected}
+        if time.monotonic() > deadline:
+            raise TimeoutError(f"Expected {expected}, saw {state['screen']}")
+        time.sleep(0.1)
+
+
+@mcp.tool()
+def gt_title_button(button: Literal["play", "options"]) -> dict:
+    """Invoke a title action by entity. Stop at the user-operated account screen."""
+    perform(button)
+    return wait_screen("account" if button == "play" else "options")
+
+
+@mcp.tool()
+def gt_enter_world(name: str = "TEST") -> dict:
+    """Call the native world request and wait for a loaded map on the private TEST fixture."""
+    if name.upper() != "TEST":
+        raise ValueError("This fixture only hosts TEST")
+    perform("join", "TEST")
+    info = gt_wait_for_state("world_loaded", 15000)
+    wait_screen("world_loaded")
+    if invoke(session, "worldName")["result"].upper() != "TEST":
+        raise RuntimeError("Unexpected native world name")
+    channel(session.child.pid)
+    return {
+        "world": "TEST",
+        "state": info["state"],
+        "dimensions": [info["width"], info["height"]],
+    }
+
+
+@mcp.tool()
+def gt_open_chat() -> dict:
+    """Create the game's native console input entity."""
+    perform("openChat")
+    return wait_screen("chat")
+
+
+@mcp.tool()
+def gt_pause() -> dict:
+    """Fire the MENU button's native OnButtonSelected signal."""
+    perform("pause")
+    return wait_screen("pause")
+
+
+@mcp.tool()
+def gt_back() -> dict:
+    """Close chat or resume from pause using the native cleanup function."""
+    screen = gt_screen()["screen"]
+    if screen not in ("pause", "chat"):
+        raise RuntimeError("Only chat and pause can be dismissed")
+    perform("resume" if screen == "pause" else "closeChat")
+    return wait_screen("world_loaded")
+
+
+@mcp.tool()
+def gt_exit_world() -> dict:
+    """Request native world exit and wait for the server-driven selector."""
+    if not session.running():
+        raise RuntimeError("No owned client")
+    channel(session.child.pid)
+    if gt_screen()["screen"] == "pause":
+        gt_back()
+    perform("exit")
+    gt_wait_for_state("no_valid_world")
+    return wait_screen("world_selector")
+
+
+@mcp.tool()
+def gt_press_button(
+    name: Literal["Online", "Options", "Start", "CHAT", "MENU", "Quit", "Back"],
+) -> dict:
+    """Resolve a supported Button2D by name and current screen. Quit only leaves TEST from pause."""
+    state = gt_screen()
+    if name not in state["buttons"]:
+        raise RuntimeError("Button not present in native tree")
+    actions = {
+        ("title", "Online"): lambda: gt_title_button("play"),
+        ("title", "Options"): lambda: gt_title_button("options"),
+        ("world_selector", "Start"): gt_enter_world,
+        ("world_loaded", "CHAT"): gt_open_chat,
+        ("world_loaded", "MENU"): gt_pause,
+        ("pause", "Back"): gt_back,
+        ("pause", "Quit"): gt_exit_world,
+    }
+    action = actions.get((state["screen"], name))
+    if action is None:
+        raise RuntimeError("Unsupported button on this screen")
+    return action()
+
+
+@mcp.tool()
+def gt_chat(message: str) -> dict:
+    """Submit one plain TEST chat message. Check server receipt. Never retry uncertain delivery."""
+    if (
+        not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9 .,!?'-]{0,47}", message)
+        or message != message.strip()
+    ):
+        raise ValueError("Expected 1..48 plain ASCII characters, no commands")
+    if not session.running():
+        raise RuntimeError("No owned client")
+    path, connection = channel(session.child.pid)
+    if gt_screen()["screen"] == "world_loaded":
+        gt_open_chat()
+    if channel(session.child.pid) != (path, connection):
+        raise RuntimeError("Fixture connection changed")
+    with path.open("rb") as f:
+        f.seek(0, 2)
+        result = perform("chat", message)
+        return {"world": "TEST", **result, **receipt(f, connection, message)}
+
+
+@mcp.tool()
+def gt_move(direction: Literal["left", "right"], duration_ms: int = 200) -> dict:
+    """Hold the controller direction for 20..1500 game milliseconds. Returns measured X."""
+    if not 20 <= duration_ms <= 1500:
+        raise ValueError("Expected 20..1500 game milliseconds")
+    return perform(direction, duration_ms)
+
+
+@mcp.tool()
+def gt_jump() -> dict:
+    """Request an avatar jump and report Y and grounded state after the hold."""
+    return perform("jump")
+
+
+@mcp.tool()
+def gt_zoom(steps: int) -> dict:
+    """Apply 1..8 signed native proportional camera steps. Returns actual scale."""
+    if not 1 <= abs(steps) <= 8:
+        raise ValueError("Expected 1..8 signed steps")
+    return perform("zoom", steps)
+
+
+@mcp.tool()
+def gt_recover_session() -> dict:
+    """Explicitly reclaim only this project's last launched game after its server has exited."""
+    return session.recover()
 
 
 @mcp.tool()
@@ -26,7 +211,7 @@ def gt_launch() -> dict:
 
 @mcp.tool()
 def gt_screenshot() -> Image:
-    """Return an owned client-area PNG. Inspect before input. Never automate authentication."""
+    """Optional visual diagnostic only. Actions and screen state never use this image."""
     return Image(data=session.screenshot(), format="png")
 
 
@@ -83,50 +268,5 @@ def gt_record_state(duration_ms: int = 1000, interval_ms: int = 50) -> dict:
     return {"samples": samples}
 
 
-@mcp.tool()
-def gt_move(direction: Literal["left", "right"], duration_ms: int = 200) -> dict:
-    """Post an arrow key for 20..2000 ms. Check position afterwards for actual movement."""
-    return session.key(direction, duration_ms)
-
-
-@mcp.tool()
-def gt_jump() -> dict:
-    """Post an Up arrow tap in a loaded world. Check grounded state afterwards."""
-    return session.key("jump", 80)
-
-
-@mcp.tool()
-def gt_zoom(steps: int) -> dict:
-    """Post signed wheel steps at the center of the game. Verify zoom with a screenshot."""
-    return session.zoom(steps)
-
-
-@mcp.tool()
-def gt_title_button(
-    button: Literal["play", "options"], width: int, height: int
-) -> dict:
-    """Only after visually confirming the settled title menu. Use current PNG dimensions."""
-    if session.target()[1].world():
-        raise RuntimeError("World loaded, refusing title action")
-    # MainMenu button layout in title-client/src/render.rs. No login form interaction.
-    y = 420 / 768 + 0.5 / 11
-    if button == "options":
-        y += 1 / 11 + 15 / 768
-    return session.click(width // 2, round(height * y), width, height)
-
-
-@mcp.tool()
-def gt_back() -> dict:
-    """Post Escape once. Inspect the next frame to verify the result."""
-    return session.key("back", 60)
-
-
-@mcp.tool()
-def gt_click(x: int, y: int, width: int, height: int) -> dict:
-    """Post one click using the latest PNG's client pixels and dimensions. No authentication."""
-    return session.click(x, y, width, height)
-
-
 if __name__ == "__main__":
-    ctypes.windll.user32.SetProcessDpiAwarenessContext(-4)
     mcp.run(transport="stdio")

@@ -1,0 +1,1 @@
+{"name":"FUN_140008a50","address":"140008a50","decompiled":"\r\nlonglong FUN_140008a50(void)\r\n\r\n{\r\n  longlong lVar1;\r\n  \r\n  lVar1 = FUN_1400a2050();\r\n  return lVar1 + 0x908;\r\n}\r\n\r\n"}

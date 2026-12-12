@@ -1,0 +1,1 @@
+{"name":"FUN_1400a6e70","address":"1400a6e70","decompiled":"\r\nundefined8 FUN_1400a6e70(void)\r\n\r\n{\r\n  return *(undefined8 *)(DAT_14040a730 + 0xb10);\r\n}\r\n\r\n"}

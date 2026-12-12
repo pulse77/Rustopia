@@ -1,0 +1,1 @@
+{"name":"FUN_140020590","address":"140020590","decompiled":"\r\nundefined1 * FUN_140020590(longlong param_1,undefined1 *param_2)\r\n\r\n{\r\n  *(undefined8 *)(param_2 + 0x18) = 0xf;\r\n  *(undefined8 *)(param_2 + 0x10) = 0;\r\n  *param_2 = 0;\r\n  FUN_140004d38(param_2,param_1 + 0x20,0,0xffffffffffffffff,0);\r\n  return param_2;\r\n}\r\n\r\n"}

@@ -1,0 +1,1 @@
+{"name":"FUN_140242990","address":"140242990","decompiled":"\r\nvoid FUN_140242990(longlong param_1,undefined1 param_2)\r\n\r\n{\r\n  *(undefined1 *)(param_1 + 0x248) = param_2;\r\n  return;\r\n}\r\n\r\n"}
