@@ -858,7 +858,8 @@ impl WorldRenderer {
         root: &Path,
         cache: &Path,
     ) -> Result<(), String> {
-        self.sky.reset(world.width, world.height);
+        self.sky
+            .ensure_world(&world.name, world.width, world.height);
         if world
             .tiles
             .iter()

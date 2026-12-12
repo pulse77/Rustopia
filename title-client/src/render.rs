@@ -105,6 +105,7 @@ pub struct Cloud {
 // 14012a208 and 14012a488. The seed is local, not native RNG state.
 pub(crate) struct WorldSky {
     clouds: Vec<Cloud>,
+    world_name: Vec<u8>,
     seed: u64,
     width: f32,
     height: f32,
@@ -115,6 +116,7 @@ impl Default for WorldSky {
     fn default() -> Self {
         Self {
             clouds: Vec::new(),
+            world_name: Vec::new(),
             seed: 2994,
             width: 0.,
             height: 0.,
@@ -139,7 +141,17 @@ impl WorldSky {
         }
     }
 
-    pub fn reset(&mut self, width: u32, height: u32) {
+    pub fn ensure_world(&mut self, name: &[u8], width: u32, height: u32) {
+        // Scene revisions include punch damage and its expiry. Keep cloud drift intact.
+        if !self.clouds.is_empty()
+            && self.world_name == name
+            && self.width == width as f32 * 32.
+            && self.height == height as f32 * 32.
+        {
+            return;
+        }
+        self.world_name.clear();
+        self.world_name.extend_from_slice(name);
         self.width = width as f32 * 32.;
         self.height = height as f32 * 32.;
         self.clouds = (0..50)
@@ -170,9 +182,24 @@ mod sky_tests {
     use super::*;
 
     #[test]
+    fn scene_refresh_preserves_drifting_clouds_until_world_changes() {
+        let mut sky = WorldSky::default();
+        sky.ensure_world(b"TEST", 100, 60);
+        sky.advance(0.1, 1.);
+        let positions = |sky: &WorldSky| sky.clouds.iter().map(|c| (c.x, c.y)).collect::<Vec<_>>();
+        let before = positions(&sky);
+        sky.ensure_world(b"TEST", 100, 60);
+        assert_eq!(positions(&sky), before);
+        sky.ensure_world(b"OTHER", 100, 60);
+        assert_ne!(positions(&sky), before);
+        sky.ensure_world(b"OTHER", 50, 30);
+        assert_eq!((sky.width, sky.height), (1600., 960.));
+    }
+
+    #[test]
     fn world_clouds_advance_in_depth_space_and_reenter_sorted() {
         let mut sky = WorldSky::default();
-        sky.reset(100, 60);
+        sky.ensure_world(b"TEST", 100, 60);
         assert_eq!(sky.clouds.len(), 50);
         let first = &mut sky.clouds[0];
         first.x = 8080.1499;
