@@ -8,6 +8,15 @@ $patch = Join-Path $clientRoot 'server-patches\traffic-capture.patch'
 $header = Join-Path $clientRoot 'server-support\traffic_log.hpp'
 if (!(Test-Path -LiteralPath (Join-Path $sourceRoot 'main.cpp') -PathType Leaf)) { throw 'Missing server main.cpp' }
 $headerDestination = Join-Path $sourceRoot 'traffic_log.hpp'
+# The supplied GrowID fixture already captures rx/tx and masks credentials.
+# Its main.cpp has diverged from the original patch. Accept only the verified
+# pair, leaving both files intact and retaining the guards for unknown edits.
+if ((Test-Path -LiteralPath $headerDestination -PathType Leaf) -and
+    (Get-FileHash -LiteralPath $headerDestination).Hash -eq '6A359C513EEDFE4950B37A45CE61E9C989865F4DFCAE3C1EE0ED10BA7E49FD1B' -and
+    (Get-FileHash -LiteralPath (Join-Path $sourceRoot 'main.cpp')).Hash -eq 'A8881AE78CDABC1B018AF929C360F7BB19A607410EB0F0CE0CBD43F176642718') {
+    Write-Output "GrowID traffic capture source ready: $sourceRoot"
+    return
+}
 if ((Test-Path -LiteralPath $headerDestination) -and
     (Get-FileHash -LiteralPath $headerDestination).Hash -ne (Get-FileHash -LiteralPath $header).Hash) {
     throw 'Server traffic_log.hpp differs from the maintained capture header; preserve and reconcile it before applying.'
