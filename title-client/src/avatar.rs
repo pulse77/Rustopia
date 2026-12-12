@@ -356,7 +356,9 @@ impl Player {
             } else {
                 0.
             };
-            let steps = (dt / (1. / 60.)).ceil().max(1.) as usize;
+            // Keep observed 17-19 ms TEST updates intact (December 12 capture).
+            // Splitting it changes cap drag and applies gravity on the jump frame.
+            let steps = (dt / 0.019).ceil().max(1.) as usize;
             let dt = dt / steps as f32;
             for step in 0..steps {
                 let input = Input {
@@ -599,7 +601,7 @@ impl Player {
         let flags = self.pending_flags
             | if spawn { 4 } else { 0 }
             | if self.facing_left { 0x10 } else { 0 }
-            | if self.grounded && (!modern || self.velocity[1] >= 0.) {
+            | if self.grounded && self.velocity[1] >= 0. {
                 0x20
             } else {
                 0
@@ -809,6 +811,32 @@ pub(crate) mod tests {
         let player=Player::spawn(b"spawn|avatar\nnetID|1\nname|Probe\ntype|local\ninvis|0\nmstate|0\nsmstate|0\nposXY|32|98\ncolrect|0|0|20|30\n").unwrap();
         (world, items, player)
     }
+    #[test]
+    fn native_test_walk_and_jump_samples_at_17_ms() {
+        let (world, items, mut p) = scene();
+        for frame in 1..=15 {
+            p.step(Input { right: true, ..Default::default() }, &world, &items,
+                0.017, Duration::from_millis(frame * 17)).unwrap();
+            if frame == 3 {
+                assert!((p.velocity[0] - 61.2).abs() < 0.001);
+            }
+        }
+        assert_eq!(p.velocity[0], 250.);
+        // Lower the floor two rows so the jump clears the test map ceiling.
+        let (mut world, _, mut p) = scene();
+        world.tiles.rotate_right(16);
+        p.position[1] += 64.;
+        let start_y = p.position[1];
+        for frame in 1..=27 {
+            p.step(Input { jump: true, jump_pressed: frame == 1, ..Default::default() },
+                &world, &items, 0.017, Duration::from_millis(frame * 17)).unwrap();
+            if matches!(frame, 3 | 15 | 27) {
+                assert!((p.velocity[1] - (-450. + (frame - 1) as f32 * 17.)).abs() < 0.001);
+            }
+        }
+        assert_eq!(p.position[1], start_y - 105.);
+    }
+
     #[test]
     fn walk_cap_drag_and_wall_sweep_do_not_tunnel() {
         let (mut world, items, mut p) = scene();
@@ -1130,7 +1158,7 @@ pub(crate) mod tests {
         assert_eq!(bytes[60], 0);
         let state = Movement::read(&bytes[4..]).unwrap();
         assert_eq!(state.velocity[1], -450.);
-        assert_ne!(state.flags & 0x80, 0);
+        assert_eq!(state.flags & 0xa0, 0x80);
         assert!(p.packet(Duration::from_millis(10)).is_none());
         let mut remote = p.clone();
         remote.local = false;
