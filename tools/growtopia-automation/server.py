@@ -6,12 +6,47 @@ from typing import Literal
 
 from mcp.server.fastmcp import FastMCP, Image
 
-from client import Session
+from client import Session, records, references
 from fixture import channel, fixture, receipt
 from native import invoke
 
 mcp = FastMCP("Growtopia 2.994")
 session = Session()
+clients = {}
+
+
+@mcp.tool()
+def gt_list_instances() -> dict:
+    """List local game PIDs without selecting, attaching or sending input."""
+    known = records()
+    live = references()
+    return {
+        "selected": session.child.pid if session.running() else None,
+        "instances": [
+            {
+                "pid": pid,
+                "managed": pid in clients and clients[pid].running(),
+                "automation_record": pid in known,
+                "profile": known.get(pid, {}).get("profile"),
+            }
+            for pid in live
+        ],
+    }
+
+
+@mcp.tool()
+def gt_select_instance(pid: int) -> dict:
+    """Select a managed PID for subsequent calls. A failed selection leaves no target."""
+    global session
+    session = Session()
+    candidate = clients.get(pid)
+    if not candidate or not candidate.running():
+        raise RuntimeError(
+            "Unmanaged instance. Use gt_recover_session for an abandoned automation client."
+        )
+    status = candidate.status()
+    session = candidate
+    return status
 
 
 def perform(action, arg=""):
@@ -34,6 +69,7 @@ def describe(rows):
         ("ConsoleInputBox", "chat"),
         ("PauseMenu", "pause"),
         ("WorldSelectMenu", "world_selector"),
+        ("LegalMenu", "legal"),
         ("OnlineMenu", "account"),
         ("OptionsMenu", "options"),
         ("MainMenu", "title"),
@@ -56,6 +92,8 @@ def wait_screen(expected, seconds=5):
     deadline = time.monotonic() + seconds
     while True:
         state = gt_screen()
+        if expected == "account" and state["screen"] == "legal":
+            return {"screen": "legal", "user_action_required": True}
         if state["screen"] == expected:
             return {"screen": expected}
         if time.monotonic() > deadline:
@@ -192,21 +230,42 @@ def gt_zoom(steps: int) -> dict:
 
 
 @mcp.tool()
-def gt_recover_session() -> dict:
-    """Explicitly reclaim only this project's last launched game after its server has exited."""
-    return session.recover()
+def gt_recover_session(pid: int | None = None) -> dict:
+    """Claim an automation PID after its previous server exited. Supply PID if multiple exist."""
+    global session
+    if pid is None and session.running():
+        return session.status()
+    session = Session()
+    if pid is None:
+        choices = list(records())
+        if len(choices) != 1:
+            raise RuntimeError("Specify one PID from gt_list_instances")
+        pid = choices[0]
+    if pid in clients and clients[pid].running():
+        return gt_select_instance(pid)
+    result = session.recover(pid)
+    clients[pid] = session
+    return result
 
 
 @mcp.tool()
 def gt_status() -> dict:
-    """Discover protected clients or report this server's owned client and world state."""
+    """Report the selected client. Use gt_list_instances to see other games."""
     return session.status()
 
 
 @mcp.tool()
-def gt_launch() -> dict:
-    """Start the pinned patched client only when no reference is running. Reuses own child."""
-    return session.launch()
+def gt_launch(new_instance: bool = False) -> dict:
+    """Launch and select an isolated client. Set new_instance=true to add another alongside the selected one."""
+    global session
+    if not new_instance and session.running():
+        return session.status()
+    session = Session()
+    try:
+        return session.launch()
+    finally:
+        if session.running():
+            clients[session.child.pid] = session
 
 
 @mcp.tool()

@@ -53,3 +53,19 @@ The user had already connected as guest. The native title Online path
 No credential handling, complete visibility model, arbitrary dialog activation,
 or public-server support is claimed. The first live controller trials and
 native chat used an isolated test harness before the MCP wrapper was finalized.
+
+## Concurrent clients, 2026-12-12
+
+New MCP launches use the same pinned executable with separate copied working
+assets and per-launch Windows profiles. The profile-only instrumentation lasts
+until game exit so an MCP restart cannot revert a running game to the ordinary
+save path. The instruction following the local AppData lookup at 14009fc4b
+uses the buffer prepared at 14009fc30. See evidence/09fbf0.json, d09fbf0.json
+and x09fbf0.json. This isolates that game's save helper, not every possible
+filesystem access by external libraries.
+
+Live stdio validation used PID 6824 and PID 1708 while unrelated PID 15244
+remained unmanaged. The first client moved from MainMenu to LegalMenu via
+Online. Selecting the second still returned MainMenu. Reselecting the first
+returned LegalMenu. Separate profile logs were created. No age screen was
+submitted and simultaneous authenticated gameplay remains untested.

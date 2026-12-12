@@ -122,15 +122,45 @@ class Ownership(unittest.TestCase):
     def test_protect(self):
         session = client.Session()
         with (
-            patch("client.references", return_value=[123]),
-            patch("client.verify_file"),
-            patch("client.subprocess.Popen") as start,
+            patch("client.records", return_value={}),
+            self.assertRaisesRegex(RuntimeError, "No automation"),
         ):
-            with self.assertRaisesRegex(RuntimeError, "protected"):
-                session.launch()
-            start.assert_not_called()
+            session.recover(123)
         with self.assertRaisesRegex(RuntimeError, "No client"):
             session.target()
+
+    def test_independent_selection(self):
+        from unittest.mock import Mock
+
+        a, b = Mock(), Mock()
+        a.status.return_value = {"pid": 10}
+        b.status.return_value = {"pid": 20}
+        with (
+            patch.object(server, "session", a),
+            patch.object(server, "clients", {10: a, 20: b}),
+        ):
+            for pid in (20, 10, 20):
+                self.assertEqual(server.gt_select_instance(pid)["pid"], pid)
+                self.assertEqual(server.gt_status()["pid"], pid)
+            with self.assertRaises(RuntimeError):
+                server.gt_select_instance(123)
+            self.assertFalse(server.session.running())
+
+    def test_launch_new(self):
+        from unittest.mock import Mock
+
+        a, b = Mock(), Mock()
+        b.child.pid = 20
+        with (
+            patch.object(server, "session", a),
+            patch.object(server, "clients", {10: a}),
+            patch.object(server, "Session", return_value=b),
+        ):
+            server.gt_launch()
+            b.launch.assert_not_called()
+            server.gt_launch(new_instance=True)
+            b.launch.assert_called_once()
+            self.assertEqual(server.clients, {10: a, 20: b})
 
     def test_transport(self):
         asyncio.run(self.transport())

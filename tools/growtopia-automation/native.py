@@ -22,8 +22,11 @@ def invoke(session, action, arg=""):
         return snapshot.unpack(app + 0x2EC, "I")[0]
 
     before = tick()
-    time.sleep(0.09)
-    if before == tick():
+    for _ in range(20):
+        time.sleep(0.09)
+        if before != tick():
+            break
+    else:
         raise RuntimeError("Game clock stalled")
     target = frida.attach(pid)
     try:

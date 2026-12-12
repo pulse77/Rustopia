@@ -5,7 +5,6 @@ import hashlib
 import io
 import json
 import os
-import subprocess
 import time
 from pathlib import Path
 
@@ -16,6 +15,7 @@ import win32event
 import win32gui as gui
 import win32process as proc
 
+from profiles import launch_private
 from state import Snapshot
 
 EXE = (
@@ -35,11 +35,35 @@ def identify(pid):
     return [pid, psutil.Process(pid).create_time()]
 
 
-def remember(pid):
+def marker_path(pid):
+    return MARKER.with_name(f"native-session-{pid}.json")
+
+
+def remember(pid, profile):
     MARKER.parent.mkdir(exist_ok=True)
-    MARKER.write_text(
-        json.dumps({"game": identify(pid), "owner": identify(os.getpid())})
+    marker = marker_path(pid)
+    temp = marker.with_suffix(".tmp")
+    temp.write_text(
+        json.dumps(
+            {"game": identify(pid), "owner": identify(os.getpid()), "profile": profile}
+        )
     )
+    temp.replace(marker)
+
+
+def records():
+    result = {}
+    for path in [MARKER, *MARKER.parent.glob("native-session-*.json")]:
+        if not path.is_file():
+            continue
+        marker = json.loads(path.read_text())
+        pid = marker["game"][0]
+        try:
+            if identify(pid) == marker["game"]:
+                result[pid] = marker
+        except psutil.NoSuchProcess:
+            continue
+    return result
 
 
 def references():
@@ -78,29 +102,33 @@ def game_window(pid):
 class Session:
     def __init__(self):
         self.child = None
+        self.profile = None
 
     def running(self):
         return self.child is not None and self.child.poll() is None
 
-    def recover(self):
+    def recover(self, pid):
         if self.running():
             return self.status()
         mutex = win32event.CreateMutex(None, False, r"Local\GrowtopiaAutomation2994")
         if win32event.WaitForSingleObject(mutex, 0) not in (0, 128):
             raise RuntimeError("Another session is starting")
         try:
-            marker = json.loads(MARKER.read_text())
+            marker = records().get(pid)
+            if not marker:
+                raise RuntimeError("No automation launch record for this PID")
             owner = marker["owner"][0]
             if psutil.pid_exists(owner) and identify(owner) == marker["owner"]:
                 raise RuntimeError("Original server is still running")
             pid = marker["game"][0]
-            if references() != [pid] or identify(pid) != marker["game"]:
+            if pid not in references() or identify(pid) != marker["game"]:
                 raise RuntimeError("Original automation client is gone")
             child = RecoveredChild(pid)
             if Path(child.exe()) != EXE or child.create_time() != marker["game"][1]:
                 raise RuntimeError("Wrong game process")
             verify_file()
-            remember(pid)
+            self.profile = marker.get("profile")
+            remember(pid, self.profile)
             self.child = child
         finally:
             win32event.ReleaseMutex(mutex)
@@ -114,29 +142,28 @@ class Session:
         if win32event.WaitForSingleObject(mutex, 0) not in (0, 128):
             raise RuntimeError("Another launch in progress")
         try:
-            if references():
-                raise RuntimeError(
-                    "Existing reference protected. No launch or attachment."
-                )
-            startup = subprocess.STARTUPINFO()
-            startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-            startup.wShowWindow = wc.SW_SHOWNOACTIVATE
-            self.child = subprocess.Popen(
-                [str(EXE)],
-                cwd=EXE.parent,
-                startupinfo=startup,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-            remember(self.child.pid)
+            pid, root = launch_private(EXE)
+            self.child = RecoveredChild(pid)
+            self.profile = str(root)
+            remember(pid, self.profile)
         finally:
             win32event.ReleaseMutex(mutex)
         deadline = time.monotonic() + 12
         while time.monotonic() < deadline and self.running():
             try:
-                game_window(self.child.pid)
-            except RuntimeError:
+                _hwnd, snap = self.target()
+                if not (root / "Growtopia" / "log.txt").is_file():
+                    raise RuntimeError("Waiting for private profile")
+                app = snap.pointer(snap.base + 0x40A730)
+                if not app or not snap.pointer(app + 0x908 + 0x68):
+                    raise RuntimeError("Waiting for UI")
+                tick = snap.unpack(app + 0x2EC, "I")
+                time.sleep(0.1)
+                if tick == snap.unpack(app + 0x2EC, "I"):
+                    raise RuntimeError("Waiting for game loop")
+                if self.status()["state"] == "unknown":
+                    raise RuntimeError("Waiting for state initialization")
+            except RuntimeError, ValueError, win32api.error:
                 time.sleep(0.15)
             else:
                 return self.status()
@@ -166,6 +193,7 @@ class Session:
         hwnd, snap = self.target()
         info = {
             "owned": True,
+            "profile": self.profile,
             "pid": self.child.pid,
             "base": hex(snap.base),
             "size": gui.GetClientRect(hwnd)[2:],

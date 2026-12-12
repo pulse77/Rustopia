@@ -7,17 +7,20 @@ does not start a game.
 
 ## Using the tools
 
-1. Check gt_status. Use gt_launch for a fresh session. The tool refuses to launch
-   while another reference game is running. A server restart can reclaim its last
-   child through gt_recover_session if the previous owner has exited. A project-local
-   marker in .venv records both PIDs and creation times. An existing external game
-   is never selected by title alone.
+1. Use gt_list_instances() to discover PIDs. gt_launch() starts a new client
+   if nothing is selected. gt_launch(new_instance=true) always adds and selects
+   a fresh client. gt_select_instance(pid) switches subsequent actions in this
+   server session. Check gt_status() before acting. A failed selection clears
+   the target. gt_recover_session(pid) can reclaim a surviving automation game
+   when its original server has exited. Per-PID markers in .venv include process
+   creation times. External clients remain protected.
 2. Use gt_screen for the current menu and button names. gt_ui_tree gives entity
    names, zero-based parent indices (-1 at root) and component names. A Button2D
    can be instantiated while hidden. gt_press_button accepts only mapped actions
    in the matching screen. Online and Options belong to title, Start to selector,
    CHAT and MENU to world, Quit and Back to pause. Quit only leaves the world.
-   The user handles authentication dialogs. No tool enters credentials.
+   Fresh profiles can show LegalMenu after Play. The user handles legal, age
+   and authentication screens. No tool enters credentials.
 3. With the private listener on 127.0.0.1 UDP 17091 and guest connected, call
    gt_enter_world("TEST"). gt_get_player, gt_get_inventory, gt_get_objects and
    gt_record_state sample live memory. Inventory gives GUI layout, not quantities.
@@ -28,6 +31,11 @@ does not start a game.
    submit handler. It rejects commands and occupied drafts. Check received and
    echo_queued separately. Do not repeat a submission on a timeout. The receipt
    reader requires a recent TEST join in the last 4 MB of the matching fixture log.
+
+New launches use separate work and profile directories under
+%LOCALAPPDATA%/GrowtopiaRewrite/instances/<id>. Each copy uses about 110 MiB.
+The profile redirect stays active in that process until it exits. Local profile
+data persists on disk. The listener and world are shared between players.
 
 No action depends on screenshots, OCR, mouse coordinates, or keyboard messages.
 gt_screenshot remains an optional visual diagnostic. The old coordinate gt_click
