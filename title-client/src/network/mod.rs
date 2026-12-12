@@ -81,7 +81,7 @@ impl Connection {
         let modern_catalog = modern_bytes
             .as_ref()
             .map(|b| {
-                crate::items::ItemDatabase::parse_for_profile(b, options.profile)
+                crate::items::ItemDatabase::parse_offline(b)
                     .map(std::sync::Arc::new)
                     .map_err(|e| e.to_string())
             })
@@ -199,10 +199,10 @@ impl Connection {
                             || a.collision_type != b.collision_type
                     })
                 {
-                    return Err(
-                        "modern local catalog does not correspond to the server item catalog"
-                            .into(),
-                    );
+                    return Err(format!(
+                        "Local item catalog v{} ({} items) differs from the server catalog v{} ({} items). Select the item file used by this server.",
+                        modern.version, modern.records.len(), wire.version, wire.records.len()
+                    ));
                 }
                 println!(
                     "Modern gameplay catalog: version={} records={} (server wire validation retained)",

@@ -397,8 +397,11 @@ otherwise considers `items.dat` in the asset directory if present. A differing
 hash causes refresh before parsing that candidate. The headless probe defaults
 to no cache. The standalone item checker supports database versions 1–27
 without a protocol flag. Version 27 adds a little-endian 16-bit length and
-that many opaque bytes after each record's version-26 suffix. For network
-play, version-27 catalogs use the 5.59 profile (`--protocol 5.59`).
+that many opaque bytes after each record's version-26 suffix. A local
+version-27 catalog can be used with either profile when it matches the
+server's catalog. Receiving version 27 on the wire requires the 5.59 profile
+(`--protocol 5.59`). The supplied 2.994 server fixture reads catalog files
+through version 26.
 Inspect a file without networking:
 
 ```powershell
