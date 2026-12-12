@@ -305,3 +305,19 @@ requests and correlated replies/diagnostics, handles leading-pipe nested keys,
 and decodes the selected modern metadata through the supplied parser. It does
 not implement a protocol engine or replay raw logins. Its optional metadata
 inspection currently selects the eight item IDs relevant to this session.
+
+## Guest join comparison, 2026-12-12
+
+Run `python compare_join.py REFERENCE.jsonl CANDIDATE.jsonl` from this directory.
+Use separate single-client server logs. This checks the first outbound join
+request sequence and guest key sets only. Unknown action names are grouped
+as other. No login values are printed.
+
+Compared the archived October 11 session (PID 22228, seq 24–66) with the
+release Rust world-load probe (PID 7280 server, seq 20–55). Rust loaded TEST
+100×60. Its four guest keys were a subset of the 20 observed in the archive.
+The archive sent type 4 subtype 24 between enter_game and join_request.
+The probe sent refresh_item_data before enter_game and validate_world before
+join_request. Recheck with matched cache state and selector dwell time before
+changing either request. Subtype 24 still needs producer evidence. This was
+an offline comparison to an archive, with no fresh native run.
