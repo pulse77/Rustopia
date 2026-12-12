@@ -9,7 +9,7 @@ from typing import Literal
 from mcp.server.fastmcp import FastMCP, Image
 
 from client import Session, records, references
-from fixture import channel, check_guest_endpoint, fixture, receipt
+from fixture import channel, check_guest_endpoint, fixture, receipt, tile_receipt
 from native import invoke
 from profiles import instance_dir, profile_dir
 
@@ -199,6 +199,34 @@ def gt_set_text(control_id: str, value: str) -> dict:
 
 
 @mcp.tool()
+def gt_set_slider(control_id: str, value: float) -> dict:
+    """Set a native Options slider by live ID and normalized progress."""
+    if not 0 <= value <= 1:
+        raise ValueError("Expected progress from 0 to 1")
+    return change_option("slider", control_id, value, "progress")
+
+
+@mcp.tool()
+def gt_set_checkbox(control_id: str, checked: bool) -> dict:
+    """Change an Options checkbox only when its current state differs."""
+    return change_option("checkbox", control_id, checked, "checked")
+
+
+def change_option(action, control_id, value, key):
+    result = perform(action, {"id": control_id, "value": value})
+    time.sleep(0.35)
+    control = next(
+        (c for c in gt_list_controls()["result"] if c["id"] == control_id), {}
+    )
+    after = control.get(key)
+    return {
+        **result,
+        "after": after,
+        "verified": after is not None and abs(after - value) < 1e-5,
+    }
+
+
+@mcp.tool()
 def gt_list_buttons() -> dict:
     """Inspect native Button2D controls by entity path. Presence does not guarantee visibility."""
     return invoke(session, "buttons")
@@ -319,6 +347,128 @@ def gt_test_world_chat(profile_id: str | None = None) -> dict:
     result = gt_chat("hello world")
     marker.write_text(json.dumps(result))
     return {"pid": pid, **result}
+
+
+@mcp.tool()
+def gt_select_item(item_id: int) -> dict:
+    """Select an owned stack through the native game and inventory callbacks."""
+    return perform("select", item_id)
+
+
+def quantity(item_id):
+    return next(
+        (r["amount"] for r in gt_get_stacks()["stacks"] if r["item"] == item_id), 0
+    )
+
+
+@mcp.tool()
+def gt_drop_item(item_id: int, amount: int = 1) -> dict:
+    """Drop once at the avatar via the private TEST fixture's /drop. Auto-pickup may be immediate."""
+    if item_id in (18, 32) or not 1 <= item_id <= 32767 or not 1 <= amount <= 200:
+        raise ValueError("Expected a non-tool stack and quantity 1..200")
+    if not session.running():
+        raise RuntimeError("No owned client")
+    path, connection = channel(session.child.pid)
+    before = quantity(item_id)
+    if before < amount:
+        raise ValueError("Insufficient stack")
+    with path.open("rb") as stream:
+        stream.seek(0, 2)
+        result = perform("drop", {"item": item_id, "amount": amount})
+        command = f"action|input\n|text|/drop {item_id} {amount}".encode()
+        ack = f"drop: item {item_id} x{amount}.".encode()
+        result.update(drop_receipt(stream, connection, command, ack))
+    return {**result, "before": before, "after": quantity(item_id)}
+
+
+def drop_receipt(stream, connection, command, ack, timeout=2):
+    deadline = time.monotonic() + timeout
+    rx = None
+    while time.monotonic() < deadline:
+        offset = stream.tell()
+        line = stream.readline()
+        if not line.endswith(b"\n"):
+            stream.seek(offset)
+            time.sleep(0.04)
+            continue
+        row = json.loads(line)
+        if row.get("connection_id") != connection:
+            continue
+        body = bytes.fromhex(row.get("raw_hex", ""))[4:].rstrip(b"\0\n")
+        if row.get("direction") == "rx" and body == command:
+            rx = row["seq"]
+        elif (
+            rx
+            and row.get("direction") == "tx_queued"
+            and row.get("cause_rx") == rx
+            and ack in body
+        ):
+            return {"verified": True, "rx": rx, "tx": row["seq"]}
+    return {"verified": False, "rx": rx}
+
+
+def interact(action, item, x, y):
+    if not session.running():
+        raise RuntimeError("No owned client")
+    path, connection = channel(session.child.pid)
+    before = gt_get_tile(x, y)
+    with path.open("rb") as stream:
+        stream.seek(0, 2)
+        result = perform(action, {"item": item, "x": x, "y": y})
+        result.update(tile_receipt(stream, connection, x, y, item))
+    deadline = time.monotonic() + (0.35 if action == "punch" else 1.5)
+    while True:
+        time.sleep(0.08)
+        after = gt_get_tile(x, y)
+        changed = any(before[k] != after[k] for k in ("foreground", "background"))
+        if changed or time.monotonic() >= deadline:
+            break
+    layer = "background" if result["type"] == 18 else "foreground"
+    return {
+        **result,
+        "before": before,
+        "after": after,
+        "layer_changed": changed,
+        "placed": None if action == "punch" else changed and after[layer] == item,
+    }
+
+
+@mcp.tool()
+def gt_punch(x: int, y: int) -> dict:
+    """Send one native fist interaction at a reachable TEST tile. Damage may leave layers unchanged."""
+    return interact("punch", 18, x, y)
+
+
+@mcp.tool()
+def gt_place(item_id: int, x: int, y: int) -> dict:
+    """Select and place one ordinary block on a nearby free TEST layer."""
+    return interact("place", item_id, x, y)
+
+
+@mcp.tool()
+def gt_plant(seed_id: int, x: int, y: int) -> dict:
+    """Plant a seed in a nearby vacant TEST tile above ground. No splicing."""
+    return interact("plant", seed_id, x, y)
+
+
+@mcp.tool()
+def gt_walk_to(x: int, auto_jump: bool = True, timeout_ms: int = 1400) -> dict:
+    """Move horizontally toward an avatar pixel X. Jump on obstruction. Report settled error."""
+    if not 100 <= timeout_ms <= 1700:
+        raise ValueError("Expected timeout 100..1700ms")
+    if not 0 <= x < gt_get_player().get("width", 0) * 32:
+        raise ValueError("Outside current world")
+    result = perform("walk", {"x": x, "ms": timeout_ms, "jump": auto_jump})
+    time.sleep(0.32)
+    end = gt_get_player()
+    if end["state"] != "world_loaded":
+        raise RuntimeError("World changed")
+    return {
+        **result,
+        "target": x,
+        "settled_x": end["x"],
+        "reached": abs(x - end["x"]) <= 5,
+    }
 
 
 @mcp.tool()

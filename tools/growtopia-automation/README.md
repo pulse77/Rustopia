@@ -5,6 +5,28 @@ Open the trusted repository root. The project configuration starts the server wi
 uv and Python 3.14. Reload the MCP server after source updates. Starting the server
 does not start a game.
 
+## Native actions
+
+* gt_walk_to(x, auto_jump=True, timeout_ms=1400) targets avatar pixel X.
+  It samples movement each frame, releases early for coasting and tries
+  up to two jumps if blocked. Check reached and settled_x after each leg.
+  The 100–1700 ms budget bounds each leg. There is no global route planner.
+* gt_select_item(item_id) uses the inventory selection callbacks. Check
+  gt_get_stacks().selected. gt_drop_item(item_id, amount=1) submits a
+  fixed /drop command through the native transport of the local capture
+  fixture. It rejects equipped items and permanent tools. The server may
+  return the stack immediately through automatic pickup.
+* gt_place(item_id,x,y), gt_plant(seed_id,x,y) and gt_punch(x,y) each
+  request a single native interaction. Coordinates are tile indices.
+  Check verified for a matching fixture update, placed for observed
+  placement, and layer_changed for a break. A damage update can leave
+  the layer intact. Inspect the tile before any retry. Only ordinary
+  supported block types and seeds above ground are covered.
+* In Options, use gt_list_controls() and pass the Slider entity ID
+  (progress and label) to gt_set_slider(control_id,value) in [0,1].
+  gt_set_checkbox(control_id,checked) takes a check_ button ID and a
+  boolean. Both resample the control. Reacquire IDs after menu changes.
+
 ## Using the tools
 
 For the TEST smoke run, choose a previously used private profile from

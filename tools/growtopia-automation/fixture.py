@@ -2,6 +2,7 @@
 
 import json
 import socket
+import struct
 import time
 from pathlib import Path
 
@@ -74,6 +75,55 @@ def channel(pid):
                 "Cannot confirm this client's TEST join on the private fixture"
             )
     return path, joined
+
+
+def tile_receipt(stream, connection, x, y, item, timeout=0.55):
+    """Correlate the exact native tile request and causal fixture update."""
+    deadline = time.monotonic() + timeout
+    rx = None
+    while time.monotonic() < deadline:
+        pos = stream.tell()
+        line = stream.readline()
+        if not line.endswith(b"\n"):
+            stream.seek(pos)
+            time.sleep(0.025)
+            continue
+        row = json.loads(line)
+        if row.get("connection_id") != connection:
+            continue
+        data = bytes.fromhex(row.get("raw_hex", ""))
+        if (
+            len(data) < 60
+            or data[:4] != b"\x04\0\0\0"
+            or struct.unpack_from("<ii", data, 48) != (x, y)
+        ):
+            continue
+        kind = data[4]
+        value = struct.unpack_from("<i", data, 24)[0]
+        if row.get("direction") == "rx" and kind == 3 and value == item:
+            rx = row["seq"]
+        elif (
+            rx
+            and row.get("direction") == "tx_queued"
+            and row.get("cause_rx") == rx
+            and (
+                (kind == 8 and item == 18)
+                or (kind == 3 and value == item)
+                or (
+                    kind == 12
+                    and item == 18
+                    and struct.unpack_from("<i", data, 12)[0] == -1
+                )
+            )
+        ):
+            return {
+                "rx": rx,
+                "tx": row["seq"],
+                "verified": True,
+                "update_type": kind,
+                "update_value": value,
+            }
+    return {"rx": rx, "verified": False}
 
 
 def receipt(stream, connection, message, timeout=3):

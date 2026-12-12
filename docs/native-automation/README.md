@@ -119,17 +119,49 @@ the pause labels, panel transitions, jump and landing. IDs are ephemeral.
 The inventory callback at base +201430 receives a type-6 variant referencing
 InventoryGrab's TouchDrag. See [panel research](../world-hud-research/panel-drag.md).
 Tap target byte +139 and actual ItemsParent pos2d can diverge during layout.
-Inventory stack data uses game +1b0, list head/count +20/+28, selected +30,
+Inventory stack data uses game +1b0, list head/count +20/+28, selected +40,
 capacity +38, and HBB records at node +10 (hex offsets, see 289590).
 Tile fields start at +4 in each 0x80-byte row-major record. Camera scale
 comes from the pointer at game +138. The observed two stacks were 18 and
 32, one each. Equipment bits still need a live equipped-item comparison.
 
-### Remaining work
+### Inventory, control and movement verification
 
-* Validate sliders, toggles, focus and modal occlusion across additional menus.
-  Discovery alone does not guarantee that a callback can be invoked safely.
-* Recover selection, equip, drop confirmation, punch, placement and planting
-  callbacks. Compare stack and tile changes against fixture acknowledgements.
-* Extend controller movement tests to obstacles and timed traversal, then
-  inspect plant growth and tile extras alongside movement and camera samples.
+Patched PID 16080 at 0x7ff769c90000, capture PID 12172, connection 1.
+The Windows Ghidra bridge returned the decompilations in evidence. Saved
+bookmarks for 1a9860, 1b6dbc and 1a9668. The first selection read used
+inventory +30, which 28a300 identifies as quickbar slot zero. 1a9860 sets
+game +1f0, read by 1bb140. 1b7ec8 follows selection with 1b6dbc, updating
+GUI +104 and emitting OnItemClicked. Selecting 32 and 18 verified both.
+
+Pause callback 21df00 logs the selected name. Letting Windows process its
+debug event enabled the Options path. In 216720 the Slider progress variant
+uses float +10 and change signal +40 via 00b018. Live Music volume changed
+from 1 to 0.75 and back. check_rememberZoom changed 0 to 1 to 0 via
+OnButtonSelected. Only the Options controls were tested. Other menus,
+visibility behind arbitrary overlays and persistence across restarts remain
+unverified.
+
+The private server implements /drop and lacks the standard drop dialog.
+Two test-material requests through the stock chat sender had stray trailing
+characters and were rejected. For numeric drops the bridge uses 28503c's
+native allocation and queue routines 07036c and 0705d8 with the final NUL
+included in the copy. The fixture supplied three dirt and one dirt seed
+for testing. Dropping one dirt produced RX 672, spawn 677 and confirmation
+680, followed by pickup 693/698. No generic command tool is exposed.
+
+[Live results](evidence/actions.jsonl) and [filtered request/response pairs](evidence/tile-ack.jsonl)
+retain the first 60 application bytes for each sampled tile packet. 1a9668
+takes the logic object, tile pointer and item. 1aa994 and 1aa8f4 provide
+reach. The bridge applies a conservative avatar rectangle and uses native
+item records at app +b28, stride 378, action +4. Special gameplay items,
+equipping, splicing and complex tile extras remain outside these tools.
+
+At (53,24) the client placed dirt, jumped over it once, settled at X 1740,
+broke it in three hits and planted seed 3. Harvest restored empty foreground
+with flags 16. The first receipt matcher missed harvest 838/843, now covered
+by a replay test for subtype 12 with age -1. The final stdio pass placed
+and broke a temporary block at (51,24), observed each damage reply and
+walked both ways. Movement uses 254c28 and 24294c with per-frame feedback.
+Stopping distance and the five-pixel tolerance are empirical. Slopes, long
+routes, gear and moving obstacles have no general traversal guarantee.

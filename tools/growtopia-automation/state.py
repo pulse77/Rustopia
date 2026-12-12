@@ -66,7 +66,7 @@ class Snapshot:
         app = self.pointer(self.base + 0x40A730)
         db = self.pointer(app + 0xB10) + 0x1B0
         head, count = self.unpack(db + 0x20, "QQ")
-        (selected,) = self.unpack(db + 0x30, "H")
+        (selected,) = self.unpack(db + 0x40, "I")
         (capacity,) = self.unpack(db + 0x38, "I")
         if not head or count > 250:
             raise ValueError("Invalid stack list")

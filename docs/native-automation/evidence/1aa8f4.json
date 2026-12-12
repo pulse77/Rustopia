@@ -1,0 +1,1 @@
+{"name":"FUN_1401aa8f4","address":"1401aa8f4","decompiled":"\r\nfloat FUN_1401aa8f4(longlong param_1)\r\n\r\n{\r\n  return (float)(*(int *)(param_1 + 0x230) + 2) * 32.0;\r\n}\r\n\r\n"}

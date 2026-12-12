@@ -1,0 +1,1 @@
+{"name":"FUN_1400a20d8","address":"1400a20d8","decompiled":"\r\nlonglong FUN_1400a20d8(void)\r\n\r\n{\r\n  return DAT_14040a730 + 0xb20;\r\n}\r\n\r\n"}

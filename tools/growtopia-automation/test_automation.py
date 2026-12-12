@@ -12,7 +12,7 @@ from mcp.client.stdio import stdio_client
 
 import client
 import server
-from fixture import receipt
+from fixture import receipt, tile_receipt
 from state import Snapshot
 
 
@@ -35,12 +35,14 @@ class NativeData(unittest.TestCase):
 
     def test_stacks(self):
         self.put(0x201D0, "QQ", 0x60000, 1)
-        self.put(0x201E0, "H", 18)
+        self.put(0x201E0, "H", 32)
+        self.put(0x201F0, "I", 18)
         self.put(0x201E8, "I", 16)
         self.put(0x60000, "Q", 0x60100)
         self.put(0x60100, "Q", 0x60000)
         self.put(0x60110, "HBB", 18, 5, 1)
         result = self.snap.stacks()
+        self.assertEqual(result["selected"], 18)
         self.assertEqual(
             result["stacks"], [{"item": 18, "amount": 5, "flags": 1, "equipped": True}]
         )
@@ -94,6 +96,69 @@ class NativeData(unittest.TestCase):
 
 
 class NativeActions(unittest.TestCase):
+    def test_recorded_tile_responses(self):
+        path = (
+            Path(__file__).resolve().parents[2]
+            / "docs/native-automation/evidence/tile-ack.jsonl"
+        )
+        data = path.read_bytes()
+        stream = io.BytesIO(data)
+        for item, kind, seq in [(2, 3, 689), (18, 8, 779), (3, 3, 807), (18, 12, 843)]:
+            result = tile_receipt(stream, 1, 53, 24, item)
+            self.assertEqual((result["tx"], result["update_type"]), (seq, kind))
+        for connection, x in [(2, 53), (1, 54)]:
+            self.assertFalse(
+                tile_receipt(io.BytesIO(data), connection, x, 24, 2, 0.01)["verified"]
+            )
+        other = data.replace(b'"cause_rx": 684', b'"cause_rx": 685')
+        self.assertFalse(
+            tile_receipt(io.BytesIO(other), 1, 53, 24, 2, 0.01)["verified"]
+        )
+
+    def test_drop_guard_and_receipt(self):
+        for item, amount in [(18, 1), (32, 1), (0, 2), (2, 201), (3, 0)]:
+            with self.assertRaises(ValueError):
+                server.gt_drop_item(item, amount)
+        command = b"action|input\n|text|/drop 2 1"
+        ack = b"drop: item 2 x1."
+
+        def line(seq, direction, body, cause):
+            return (
+                json.dumps(
+                    {
+                        "connection_id": 5,
+                        "seq": seq,
+                        "direction": direction,
+                        "raw_hex": (bytes(4) + body).hex(),
+                        "cause_rx": cause,
+                    }
+                ).encode()
+                + b"\n"
+            )
+
+        data = line(10, "rx", command, 0) + line(11, "tx_queued", ack, 9)
+        self.assertFalse(
+            server.drop_receipt(io.BytesIO(data), 5, command, ack, 0.01)["verified"]
+        )
+        data += line(12, "tx_queued", ack, 10)
+        self.assertEqual(
+            server.drop_receipt(io.BytesIO(data), 5, command, ack)["tx"], 12
+        )
+
+    def test_movement_and_option_limits(self):
+        with patch("server.perform") as dispatch:
+            for level in [-0.1, 1.1, float("nan")]:
+                with self.assertRaises(ValueError):
+                    server.gt_set_slider("a" * 24, level)
+            with self.assertRaises(ValueError):
+                server.gt_walk_to(20, timeout_ms=2000)
+            with (
+                patch("server.gt_get_player", return_value={"width": 100}),
+                self.assertRaises(ValueError),
+            ):
+                server.gt_walk_to(3200)
+            dispatch.assert_not_called()
+
     def test_guest(self):
         with (
             patch("server.session"),
@@ -270,6 +335,14 @@ class Ownership(unittest.TestCase):
             self.assertTrue(
                 {
                     "gt_ui_tree",
+                    "gt_select_item",
+                    "gt_place",
+                    "gt_punch",
+                    "gt_plant",
+                    "gt_drop_item",
+                    "gt_walk_to",
+                    "gt_set_slider",
+                    "gt_set_checkbox",
                     "gt_inventory_panel",
                     "gt_toggle_inventory",
                     "gt_get_tile",
