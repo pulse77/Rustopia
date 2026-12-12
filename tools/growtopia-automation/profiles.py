@@ -9,22 +9,35 @@ from pathlib import Path
 import frida
 
 
-def launch_private(exe):
-    root = (
-        Path(os.environ["LOCALAPPDATA"])
-        / "GrowtopiaRewrite"
-        / "instances"
-        / uuid.uuid4().hex
-    )
+def instance_dir():
+    return Path(os.environ["LOCALAPPDATA"]) / "GrowtopiaRewrite" / "instances"
+
+
+def profile_dir(profile_id):
+    if uuid.UUID(hex=profile_id).hex != profile_id:
+        raise ValueError("Use a profile ID from gt_list_profiles")
+    root = instance_dir() / profile_id
+    if root.resolve() != root or not (root / "Growtopia" / "save.dat").is_file():
+        raise ValueError("Missing saved private profile")
+    for name in ("Growtopia", "work"):
+        folder = root / name
+        if folder.resolve() != folder or not folder.is_dir():
+            raise ValueError("Invalid profile folder")
+    return root
+
+
+def launch_private(exe, profile_id=None):
+    root = profile_dir(profile_id) if profile_id else instance_dir() / uuid.uuid4().hex
     if not str(root).isascii() or len(str(root)) > 180:
         raise RuntimeError("Profile requires a short ANSI-compatible path")
-    (root / "Growtopia").mkdir(parents=True)
     work = root / "work"
-    work.mkdir()
-    for folder in ("audio", "interface", "game"):
-        shutil.copytree(exe.parent / folder, work / folder)
-    for file in exe.parent.glob("*.dat"):
-        shutil.copy2(file, work / file.name)
+    if not profile_id:
+        (root / "Growtopia").mkdir(parents=True)
+        work.mkdir()
+        for folder in ("audio", "interface", "game"):
+            shutil.copytree(exe.parent / folder, work / folder)
+        for file in exe.parent.glob("*.dat"):
+            shutil.copy2(file, work / file.name)
 
     # Start only the pinned game, before its first save-path lookup.
     pid = frida.spawn([str(exe)], cwd=str(work))

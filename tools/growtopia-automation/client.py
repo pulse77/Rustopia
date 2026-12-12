@@ -134,7 +134,7 @@ class Session:
             win32event.ReleaseMutex(mutex)
         return self.status()
 
-    def launch(self):
+    def launch(self, profile_id=None):
         if self.running():
             return self.status()
         verify_file()
@@ -142,7 +142,13 @@ class Session:
         if win32event.WaitForSingleObject(mutex, 0) not in (0, 128):
             raise RuntimeError("Another launch in progress")
         try:
-            pid, root = launch_private(EXE)
+            if profile_id and any(
+                Path(m["profile"]).name == profile_id
+                for m in records().values()
+                if m.get("profile")
+            ):
+                raise RuntimeError("Profile already in use")
+            pid, root = launch_private(EXE, profile_id)
             self.child = RecoveredChild(pid)
             self.profile = str(root)
             remember(pid, self.profile)

@@ -1,7 +1,9 @@
 """Session-owned Windows 2.994 native automation over stdio."""
 
+import json
 import re
 import time
+from pathlib import Path
 from typing import Literal
 
 from mcp.server.fastmcp import FastMCP, Image
@@ -9,6 +11,7 @@ from mcp.server.fastmcp import FastMCP, Image
 from client import Session, records, references
 from fixture import channel, fixture, receipt
 from native import invoke
+from profiles import instance_dir, profile_dir
 
 mcp = FastMCP("Growtopia 2.994")
 session = Session()
@@ -164,8 +167,24 @@ def gt_exit_world() -> dict:
 
 
 @mcp.tool()
+def gt_list_buttons() -> dict:
+    """Inspect native Button2D controls by entity path. Presence does not guarantee visibility."""
+    return invoke(session, "buttons")
+
+
+@mcp.tool()
+def gt_activate_button(button_id: str) -> dict:
+    """Invoke one registered navigation callback by current gt_list_buttons ID. Never use for authentication, consent or destructive actions."""
+    if not re.fullmatch("[a-f0-9]{24}", button_id):
+        raise ValueError("Expected an ID from gt_list_buttons")
+    pressed = perform("button", button_id)
+    time.sleep(0.55)
+    return {**pressed, "after": gt_screen()}
+
+
+@mcp.tool()
 def gt_press_button(
-    name: Literal["Online", "Options", "Start", "CHAT", "MENU", "Quit", "Back"],
+    name: str,
 ) -> dict:
     """Resolve a supported Button2D by name and current screen. Quit only leaves TEST from pause."""
     state = gt_screen()
@@ -182,7 +201,14 @@ def gt_press_button(
     }
     action = actions.get((state["screen"], name))
     if action is None:
-        raise RuntimeError("Unsupported button on this screen")
+        if name == "Quit":
+            raise RuntimeError("Quit only leaves TEST from pause")
+        buttons = [b for b in gt_list_buttons()["result"] if b["name"] == name]
+        if len(buttons) != 1:
+            raise RuntimeError(
+                "Ambiguous button. Use gt_list_buttons and gt_activate_button."
+            )
+        return gt_activate_button(buttons[0]["id"])
     return action()
 
 
@@ -205,6 +231,59 @@ def gt_chat(message: str) -> dict:
         f.seek(0, 2)
         result = perform("chat", message)
         return {"world": "TEST", **result, **receipt(f, connection, message)}
+
+
+@mcp.tool()
+def gt_test_world_chat(profile_id: str | None = None) -> dict:
+    """Launch if needed or continue from the current screen. Send hello world once per process via this workflow. Return at manual screens."""
+    if not session.running():
+        live = records()
+        matches = [
+            pid
+            for pid, entry in live.items()
+            if entry.get("profile")
+            and profile_id
+            and Path(entry["profile"]).name == profile_id
+        ]
+        if matches:
+            gt_recover_session(matches[0])
+            return gt_test_world_chat(profile_id)
+        if not profile_id and live:
+            raise RuntimeError(
+                "Select or recover an existing automation PID, or specify a saved profile_id"
+            )
+        gt_launch(profile_id=profile_id)
+        wait_screen("title", 12)
+    elif profile_id and not (session.profile or "").endswith(profile_id):
+        raise RuntimeError("Select the intended instance first")
+    pid = session.child.pid
+    screen = gt_screen()["screen"]
+    if screen == "title":
+        screen = gt_title_button("play")["screen"]
+    if screen in ("legal", "account"):
+        return {"pid": pid, "screen": screen, "user_action_required": True}
+    if screen == "world_selector":
+        screen = gt_enter_world()["state"]
+    if screen != "world_loaded":
+        return {"pid": pid, "screen": screen, "status": "navigation_required"}
+    if not session.profile:
+        raise RuntimeError("An isolated automation profile is required")
+    marker = (
+        Path(session.profile)
+        / f"hello-{pid}-{int(session.child.create_time() * 1000)}.json"
+    )
+    if marker.exists():
+        return {
+            "pid": pid,
+            "repeated": False,
+            "previous": json.loads(marker.read_text()),
+        }
+    channel(pid)
+    with marker.open("x") as f:
+        json.dump({"status": "submission_unconfirmed"}, f)
+    result = gt_chat("hello world")
+    marker.write_text(json.dumps(result))
+    return {"pid": pid, **result}
 
 
 @mcp.tool()
@@ -255,14 +334,36 @@ def gt_status() -> dict:
 
 
 @mcp.tool()
-def gt_launch(new_instance: bool = False) -> dict:
+def gt_list_profiles() -> dict:
+    """Saved private profiles, newest first. No save contents are returned."""
+    live = {m.get("profile"): pid for pid, m in records().items()}
+    profiles = []
+    for save in instance_dir().glob("*/Growtopia/save.dat"):
+        try:
+            root = profile_dir(save.parents[1].name)
+        except ValueError:
+            continue
+        profiles.append(
+            {
+                "profile_id": root.name,
+                "pid": live.get(str(root)),
+                "modified": save.stat().st_mtime,
+            }
+        )
+    return {"profiles": sorted(profiles, key=lambda p: p["modified"], reverse=True)}
+
+
+@mcp.tool()
+def gt_launch(new_instance: bool = False, profile_id: str | None = None) -> dict:
     """Launch and select an isolated client. Set new_instance=true to add another alongside the selected one."""
     global session
     if not new_instance and session.running():
+        if profile_id and not (session.profile or "").endswith(profile_id):
+            raise RuntimeError("Use new_instance=true for a different profile")
         return session.status()
     session = Session()
     try:
-        return session.launch()
+        return session.launch(profile_id) if profile_id else session.launch()
     finally:
         if session.running():
             clients[session.child.pid] = session

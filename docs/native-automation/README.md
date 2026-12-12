@@ -69,3 +69,24 @@ remained unmanaged. The first client moved from MainMenu to LegalMenu via
 Online. Selecting the second still returned MainMenu. Reselecting the first
 returned LegalMenu. Separate profile logs were created. No age screen was
 submitted and simultaneous authenticated gameplay remains untested.
+
+## Saved-profile navigation and chat, 2026-12-12
+
+Reopened the previous automation profile from PID 18560 in fresh PID 21124
+(module base 0x7ff6b3890000). Native Online reached OnlineMenu without
+another LegalMenu. The user clicked Connect as guest. The agent observed
+WorldSelectMenu, joined TEST and sent hello world. A live dynamic MENU
+control under root/GUI/WorldSpecificGUI/GameMenu opened PauseMenu and the
+native resume function closed it. Button enumeration reads disabled from
+the Button2D database (02e84c) and checks OnButtonSelected (06a5e4).
+This does not establish visibility or that every possible signal is safe.
+
+See evidence/profile-chat.jsonl from capture listener PID 7280, connection 10.
+The first message ended in 0b and was rejected. Windows 28503c copies the
+payload but leaves the spare byte from 07036c uninitialized. The explicit
+retry was received at 3433 and echoed at 3438. The initial terminator hook
+did not report a match on that accepted retry. The final version installs
+the check before dispatch and checks only channel zero, exact type, length,
+thread and chat text at 0705d8. Its live correction of a nonzero terminator
+remains unverified. The per-process smoke-run marker was reconciled with
+the verified retry receipt and another call returned it without resending.

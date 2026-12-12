@@ -62,6 +62,33 @@ function one(rows,name) {
 
 function press(rows,name,parent) {
     const button = one(rows.filter(r=>rows[r.parent]?.name===parent),name);
+    return fire(button);
+}
+
+function buttons(rows) {
+    const find = call(0x06a5e4,P,[P,P]);
+    const get = call(0x06a6c8,P,[P,P]);
+    const signal = str('OnButtonSelected');
+    const disabled = str('disabled');
+    const controls = [];
+    const reserved = rows.some(r=>/^(LegalMenu|OnlineMenu)$|password|authentication|registration|growidmenu/i.test(r.name));
+    for (const [index,row] of rows.entries()) {
+        const part = row.parts.find(c=>c.name==='Button2D');
+        if (!part) continue;
+        const path = [];
+        for(let node=row;node;node=rows[node.parent]) path.unshift(node.name);
+        const flag=get(part.p.add(0x48),disabled);
+        const inactive=!flag.isNull() && flag.add(16).readU32()!==0;
+        const bound=!find(row.p.add(0x88),signal).isNull();
+        const identity=JSON.stringify([Process.id,row.p.toString(),index,path]);
+        const id=Checksum.compute('sha256',identity).slice(0,24);
+        controls.push({id,index,name:row.name,path,disabled:inactive,bound,reserved});
+    }
+    return controls;
+}
+
+function fire(button) {
+    const name=button.name;
     one(button.parts,'Button2D');
     const db = button.p.add(0x88);
     const signal = str('OnButtonSelected');
@@ -85,6 +112,14 @@ function avatar() {
 function dispatch(action, arg, controller) {
     const rows = tree();
     if (action === 'tree') return snapshot(rows);
+    if (action === 'buttons') return buttons(rows);
+    if (action === 'button') {
+        const control=buttons(rows).find(b=>b.id===arg);
+        if (!control || control.disabled || !control.bound || control.reserved ||
+            /^(Quit|Accept|check_tankid)$|password|growid|privacy|security/i.test(control.name))
+            throw Error('Stale, disabled, reserved or unsupported button');
+        return fire(rows[control.index]);
+    }
     if (action === 'worldName') {
         avatar();
         return stringAt(ref(ref(app(),0xb10),0x128).add(0x68));
@@ -140,7 +175,7 @@ function dispatch(action, arg, controller) {
         args.writeU32(6);
         args.add(8).writePointer(input);
         call(0x1dfbdc,'void',[P])(args);
-        return {submitted:true};
+        return {submitted:true,terminator_checked:chatObserved};
     }
     if (rows.some(r=>r.name==='ConsoleInputBG')) throw Error('Chat editor open');
     if (action === 'openChat') {
@@ -186,6 +221,27 @@ function dispatch(action, arg, controller) {
     throw Error('Unknown action');
 }
 
+let chatObserved = false;
+function observeChat(thread,arg) {
+        // 28503c allocates text.length + 5 but only copies type and text.
+        // Initialize the spare terminator only on this exact outgoing TEST line.
+        const expected = 'action|input\n|text|' + arg;
+        
+        
+        const send = Interceptor.attach(at(0x0705d8), {
+            onEnter(params) {
+                if (this.threadId !== thread || chatObserved || (params[1].toInt32() & 255) !== 0) return;
+                const packet = params[2];
+                if (packet.add(0x18).readU64().toNumber() !== expected.length+5) return;
+                const data = ref(packet,0x10);
+                if (data.readU32() !== 2 || data.add(4).readUtf8String(expected.length) !== expected) return;
+                data.add(4+expected.length).writeU8(0);
+                chatObserved = true;
+            }
+        });
+        return send;
+}
+
 rpc.exports = {
     execute(expectedBase, thread, action, arg) {
         if (game.name.toLowerCase() !== 'growtopia.debuggable.exe' ||
@@ -194,6 +250,7 @@ rpc.exports = {
         return new Promise((resolve,reject)=>{
             let done = false, release = null, start, wallStart;
             let controller;
+            const chat = action==='chat' && observeChat(thread,arg);
             const movement = action==='left' || action==='right';
             const update = movement && Interceptor.attach(at(0x254e7c), {
                 onEnter(args) {
@@ -206,6 +263,7 @@ rpc.exports = {
                 done = true;
                 hook.detach();
                 if (update) update.detach();
+                if (chat) chat.detach();
                 reject(Error(release ? 'Game thread stalled during hold; release unconfirmed' : 'No matching game frame'));
             },2500);
             const hook = Interceptor.attach(present, {
@@ -220,7 +278,7 @@ rpc.exports = {
                         done = true;
                         resolve({start,tick:tick(),result});
                     } catch (e) {done = true; reject(Error(e.stack || String(e)));}
-                    finally {if (done) {clearTimeout(timer); hook.detach(); if(update) update.detach();}}
+                    finally {if (done) {clearTimeout(timer); hook.detach(); if(update) update.detach(); if(chat) chat.detach();}}
                 }
             });
         });

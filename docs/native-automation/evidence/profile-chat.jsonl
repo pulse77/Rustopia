@@ -1,0 +1,4 @@
+{"seq": 3389, "utc": "2026-12-12T17:40:56.708Z", "connection_id": 10, "cause_rx": 0, "direction": "rx", "application_type": 2, "raw_hex": "02000000616374696f6e7c696e7075740a7c746578747c68656c6c6f20776f726c640b"}
+{"seq": 3394, "utc": "2026-12-12T17:40:56.709Z", "connection_id": 10, "cause_rx": 3389, "direction": "tx_queued", "application_type": 3, "raw_hex": "03000000616374696f6e7c6c6f670a6d73677c43686174206d65737361676520697320746f6f206c6f6e67206f7220636f6e7461696e7320696e76616c696420636861726163746572732e0a00"}
+{"seq": 3433, "utc": "2026-12-12T17:42:05.228Z", "connection_id": 10, "cause_rx": 0, "direction": "rx", "application_type": 2, "raw_hex": "02000000616374696f6e7c696e7075740a7c746578747c68656c6c6f20776f726c6400"}
+{"seq": 3438, "utc": "2026-12-12T17:42:05.228Z", "connection_id": 10, "cause_rx": 3433, "direction": "tx_queued", "application_type": 3, "raw_hex": "03000000616374696f6e7c6c6f670a6d73677c42616e616e61427265723a2068656c6c6f20776f726c640a00"}

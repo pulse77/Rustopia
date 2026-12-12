@@ -7,6 +7,15 @@ does not start a game.
 
 ## Using the tools
 
+For the TEST smoke run, choose a previously used private profile from
+gt_list_profiles() and call gt_test_world_chat(profile_id="..."). The tool
+launches or resumes that profile, opens Play, and returns at legal or account
+screens. After the user connects, repeat the same call. It joins TEST and
+submits hello world. A per-process marker prevents duplicate attempts by this
+workflow. Check the fixture log before retrying an uncertain submission.
+Direct gt_chat calls are independent. Omit the profile when continuing on the
+selected instance. A new profile has its own first-run state.
+
 1. Use gt_list_instances() to discover PIDs. gt_launch() starts a new client
    if nothing is selected. gt_launch(new_instance=true) always adds and selects
    a fresh client. gt_select_instance(pid) switches subsequent actions in this
@@ -16,8 +25,12 @@ does not start a game.
    creation times. External clients remain protected.
 2. Use gt_screen for the current menu and button names. gt_ui_tree gives entity
    names, zero-based parent indices (-1 at root) and component names. A Button2D
-   can be instantiated while hidden. gt_press_button accepts only mapped actions
-   in the matching screen. Online and Options belong to title, Start to selector,
+   can be instantiated while hidden. gt_list_buttons() returns each path,
+   disabled flag, callback presence and instance-specific ID. gt_press_button
+   prioritizes mapped actions and falls back to unique navigation controls.
+   gt_activate_button(button_id) rechecks the live control before invoking
+   its signal. Reinspect the screen afterwards. Do not invoke unknown,
+   destructive, transactional or consent actions. Online and Options belong to title, Start to selector,
    CHAT and MENU to world, Quit and Back to pause. Quit only leaves the world.
    Fresh profiles can show LegalMenu after Play. The user handles legal, age
    and authentication screens. No tool enters credentials.

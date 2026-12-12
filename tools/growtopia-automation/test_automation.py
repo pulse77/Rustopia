@@ -72,6 +72,44 @@ class NativeData(unittest.TestCase):
 
 
 class NativeActions(unittest.TestCase):
+    def test_workflow_stops_for_user(self):
+        for screen in ["account", "legal"]:
+            with (
+                patch("server.session") as active,
+                patch("server.gt_screen", return_value={"screen": screen}),
+                patch("server.gt_chat") as chat,
+            ):
+                active.child.pid = 42
+                self.assertEqual(
+                    server.gt_test_world_chat(),
+                    {"pid": 42, "screen": screen, "user_action_required": True},
+                )
+                chat.assert_not_called()
+
+    def test_dynamic_button_names_require_unique_match(self):
+        with (
+            patch(
+                "server.gt_screen",
+                return_value={"screen": "unknown", "buttons": ["Next"]},
+            ),
+            patch(
+                "server.gt_list_buttons",
+                return_value={"result": [{"name": "Next"}] * 2},
+            ),
+            patch("server.gt_activate_button") as activate,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "Ambiguous"):
+                server.gt_press_button("Next")
+            activate.assert_not_called()
+
+    def test_chat_receipt_after_rejected_packet(self):
+        path = (
+            Path(__file__).resolve().parents[2]
+            / "docs/native-automation/evidence/profile-chat.jsonl"
+        )
+        result = receipt(io.BytesIO(path.read_bytes()), 10, "hello world")
+        self.assertEqual((result["rx"], result["tx"]), (3433, 3438))
+
     def test_recorded_screens(self):
         root = Path(__file__).resolve().parents[2] / "docs/native-automation/evidence"
         snapshots = [
