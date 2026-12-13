@@ -83,7 +83,19 @@ fn drive_action(session: &mut Session, packet: &[u8], seq: u32) -> bool {
                     checkbox.checked = value == b"1";
                 }
             }
-            // These seven recorded returns have no clicked button. Exercise the
+            if let Some(button) = wire::field(text, b"buttonClicked") {
+                let index = dialog.records.iter().position(|record| {
+                    matches!(record, crate::dialog::Record::Button { name, .. } if name.as_bytes() == button)
+                }).expect("missing captured button");
+                assert_eq!(
+                    dialog.button_response(index).unwrap().as_bytes(),
+                    text,
+                    "TX{seq} button"
+                );
+                assert!(session.click_dialog_button(index));
+                return true;
+            }
+            // Returns without clicked buttons exercise the
             // same parser/serializer and close path used by the client UI.
             assert_eq!(
                 dialog.response().as_bytes(),
@@ -93,6 +105,8 @@ fn drive_action(session: &mut Session, packet: &[u8], seq: u32) -> bool {
             session.close_dialog(true);
             return true;
         }
+        b"complete_seeddiary_tutorial" => session.close_dialog(true),
+        b"storenavigate" => session.hud_request("featured_gems").unwrap(),
         b"killstore" => session.close_dialog(false),
         b"validate_world" => {
             session.validate_world(text_value(text, b"name")).unwrap();
@@ -112,6 +126,11 @@ fn drive_action(session: &mut Session, packet: &[u8], seq: u32) -> bool {
                 session.wrench_self().unwrap(),
                 "TX{seq}: self wrench request unavailable"
             );
+        }
+        b"input" => assert!(session.send_chat(text_value(text, b"text")).unwrap()),
+        b"friends" => session.hud_request("friends").unwrap(),
+        b"store" if wire::field(text, b"location") == Some(b"gem") => {
+            session.hud_request("gem_store").unwrap()
         }
         b"store" => session.hud_request("store").unwrap(),
         b"setSkin" => session
@@ -157,8 +176,15 @@ fn modern_full_capture_replay() {
     let catalog_bytes = reader.take(catalog_size);
     let catalog = ItemDatabase::parse_for_profile(catalog_bytes, ProtocolVersion::Modern559)
         .expect("matching native cache");
-    assert_eq!((catalog.version, catalog.records.len()), (27, 16434));
-    assert_eq!(items::hash(catalog_bytes), 966734738);
+    let december = count == 2326;
+    if december {
+        assert_eq!((catalog.version, catalog.records.len()), (27, 16606));
+    }
+    let expected_hash = items::hash(catalog_bytes);
+    if !december {
+        assert_eq!((catalog.version, catalog.records.len()), (27, 16434));
+        assert_eq!(items::hash(catalog_bytes), 966734738);
+    }
     let mut session = Session::with_options(
         "Replay",
         Some(catalog_bytes.to_vec()),
@@ -168,6 +194,8 @@ fn modern_full_capture_replay() {
         },
     )
     .unwrap();
+    let mut purchase_before = [0; 2];
+    let mut checked_actions = 0;
     let mut rx = 0;
     let mut maps = 0;
     let mut inventory = 0;
@@ -230,6 +258,11 @@ fn modern_full_capture_replay() {
                 }
             } else {
                 submitted += usize::from(drive_action(&mut session, packet, seq));
+                checked_actions += 1;
+                if december && seq == 1157 {
+                    assert_eq!(session.gems, 25);
+                    purchase_before = [12, 20].map(|id| session.inventory.quantity(id));
+                }
             }
         } else {
             assert_eq!(direction, 1);
@@ -247,10 +280,10 @@ fn modern_full_capture_replay() {
                         let Some(Variant::UInt(hash)) = values[1] else {
                             panic!("accept hash")
                         };
-                        assert_eq!(hash, 966734738);
+                        assert_eq!(hash, expected_hash);
                         accepts += 1;
                     }
-                    if name == b"OnSetPos" && update.delay == 2000 {
+                    if !december && name == b"OnSetPos" && update.delay == 2000 {
                         assert_eq!(session.avatars.local().unwrap().position, [563., 578.]);
                         delayed_position_seen = true;
                     }
@@ -292,6 +325,58 @@ fn modern_full_capture_replay() {
             if name == b"OnStoreRequest" {
                 stores += 1;
                 assert!(session.dialog.as_ref().is_some_and(|dialog| dialog.store));
+            }
+            if december {
+                match seq {
+                    69 => {
+                        let world = session.world.as_ref().unwrap();
+                        assert_eq!(
+                            (
+                                world.objects.len(),
+                                world.objects[0].item,
+                                world.last_object_uid
+                            ),
+                            (1, 223, 1)
+                        );
+                    }
+                    95 => assert_eq!(
+                        session
+                            .world
+                            .as_ref()
+                            .unwrap()
+                            .serialization
+                            .as_ref()
+                            .unwrap()
+                            .tracks
+                            .len(),
+                        13
+                    ),
+                    1172 => {
+                        assert_eq!(
+                            [12, 20].map(|id| session.inventory.quantity(id)),
+                            purchase_before.map(|n| n + 1)
+                        );
+                        assert!(session.console.back().unwrap().contains("Received"));
+                    }
+                    2083 => assert!(session.avatars.local().unwrap().dead),
+                    2516 => {
+                        let player = session.avatars.local().unwrap();
+                        assert!(!player.dead && !player.frozen);
+                        assert!(
+                            session
+                                .talk_bubbles
+                                .iter()
+                                .any(|b| b.text == "good bye mate!!!!")
+                        );
+                    }
+                    _ => {}
+                }
+                if session.take_redirect().is_some() {
+                    redirects += 1;
+                }
+                while session.take_outgoing().is_some() {}
+                while session.take_sound().is_some() {}
+                continue;
             }
             if let Message::Update(update) = message {
                 if update.subtype == 4 {
@@ -368,6 +453,27 @@ fn modern_full_capture_replay() {
         while session.take_sound().is_some() {}
     }
     assert_eq!(reader.at, bytes.len());
+    if december {
+        eprintln!(
+            "December RX {rx} maps {maps} inventory {inventory} dialogs {dialogs} stores {stores} accepts {accepts} redirects {redirects}"
+        );
+        assert_eq!(
+            (
+                rx,
+                maps,
+                inventory,
+                dialogs,
+                stores,
+                accepts,
+                redirects,
+                checked_actions
+            ),
+            (1804, 1, 1, 7, 20, 2, 2, 37)
+        );
+        assert_eq!(submitted, 5);
+        assert_eq!(session.gems, 10);
+        return;
+    }
     assert_eq!(
         (
             rx, maps, inventory, dialogs, submitted, stores, accepts, redirects

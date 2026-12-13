@@ -140,11 +140,15 @@ fn modern559_unrecovered_layouts_are_explicit_errors() {
     let mut objects = bytes.clone();
     let at = objects.len() - 36 + 12;
     objects[at] = 1;
-    assert!(
-        World::parse_for_profile(&objects, &items, ProtocolVersion::Modern559)
-            .unwrap_err()
-            .contains("unsupported modern object table")
-    );
+    assert!(World::parse_for_profile(&objects, &items, ProtocolVersion::Modern559).is_err());
+    objects[at + 4] = 1;
+    let record = [223, 0, 0, 192, 243, 68, 0, 192, 48, 68, 1, 0, 1, 0, 0, 0];
+    objects.splice(at + 8..at + 8, record);
+    let populated = World::parse_for_profile(&objects, &items, ProtocolVersion::Modern559).unwrap();
+    assert_eq!(populated.last_object_uid, 1);
+    assert_eq!(populated.objects[0].item, 223);
+    objects[at + 4] = 0;
+    assert!(World::parse_for_profile(&objects, &items, ProtocolVersion::Modern559).is_err());
     let mut tail = bytes.clone();
     tail.push(0);
     assert!(World::parse_for_profile(&tail, &items, ProtocolVersion::Modern559).is_err());

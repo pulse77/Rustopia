@@ -172,7 +172,9 @@ pub fn tile_damage(
         .records
         .get(id as usize)
         .ok_or("damaged item outside catalog")?;
-    if !ordinary(item.action) || tile.extra.is_some() {
+    // December RX692/713 damage special tiles too. Apply the visual counter
+    // only. Destruction or replacement still requires an authoritative update.
+    if world.serialization.is_none() && (!ordinary(item.action) || tile.extra.is_some()) {
         return Err(format!("unsupported damage behavior for item {id}"));
     }
     if item.break_hits == 0 {

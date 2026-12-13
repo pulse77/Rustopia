@@ -347,7 +347,21 @@ impl Session {
                         int(value).map(|v| v as u32)
                     }
                 };
-                let flags = [flag(&slots[3])?, flag(&slots[4])?];
+                // December RX81 and RX2516 omit the queue flag.
+                let flags = [
+                    flag(&slots[3])?,
+                    if slots[4].is_none() {
+                        0
+                    } else {
+                        flag(&slots[4])?
+                    },
+                ];
+                let text = if self.profile.modern() {
+                    text.strip_prefix(b"CP:0_PL:0_OID:_player_chat=")
+                        .unwrap_or(text)
+                } else {
+                    text.as_slice()
+                };
                 let text: String = String::from_utf8_lossy(text).chars().take(2048).collect();
                 if text.is_empty() {
                     return Ok(true);
@@ -392,6 +406,25 @@ impl Session {
                     return Err("positioned sound needs filename".into());
                 };
                 self.queue_sound(file, self.clock)?;
+            }
+            b"OnDialogRequestRML" if matches!(&slots[1],Some(Variant::String(route)) if route==b"show_seed_diary_ui") =>
+            {
+                // RX885 supplies a route only. Use local controls until the layout is known.
+                self.dialog=Some(crate::dialog::Dialog::parse_for_profile(
+                    b"add_label|big|Seed Diary|left|\nadd_textbox|Plant seeds and try splicing two different seeds to discover new items.|left|\nend_dialog|seed_diary_tutorial|Close|Done|\n",
+                    self.profile)?);
+                self.dialog_revision = self.dialog_revision.wrapping_add(1);
+            }
+            b"OnStorePurchaseResult" => {
+                let Some(Variant::String(receipt)) = &slots[1] else {
+                    return Err("store receipt needs text".into());
+                };
+                self.interaction_hint =
+                    String::from_utf8_lossy(receipt).chars().take(512).collect();
+                self.console.push_back(self.interaction_hint.clone());
+                if self.console.len() > CONSOLE_HISTORY_LIMIT {
+                    self.console.pop_front();
+                }
             }
             b"OnStoreRequest" => {
                 let Some(Variant::String(script)) = &slots[1] else {

@@ -56,7 +56,12 @@ fn modern559_live_private_fixture_gameplay() {
         .unwrap();
     let items = root.join("GrowtopiaServer/GrowtopiaGame/items.dat");
     let mut c = Connection::connect_with_options(
-        "127.0.0.1:17236".parse().unwrap(),
+        std::net::SocketAddr::from((
+            [127, 0, 0, 1],
+            std::env::var("GT_FIXTURE_PORT")
+                .map(|v| v.parse::<u16>().expect("numeric fixture port"))
+                .unwrap_or(17236),
+        )),
         "ModernProbe",
         Some(&items),
         None,
@@ -87,10 +92,41 @@ fn modern559_live_private_fixture_gameplay() {
     c.session.inventory.select(32);
     c.session.wrench_self().unwrap();
     dialog(&mut c, "popup");
+    let click = |c: &mut Connection, name: &str| {
+        let index = c
+            .session
+            .dialog
+            .as_ref()
+            .unwrap()
+            .records
+            .iter()
+            .position(|r| matches!(r,crate::dialog::Record::Button{name:n,..} if n==name))
+            .unwrap();
+        assert!(c.session.click_dialog_button(index));
+    };
+    click(&mut c, "seed_diary_customization");
+    dialog(&mut c, "seed_diary_tutorial");
+    c.session.close_dialog(true);
+    wait(&mut c, "diary completion", |s| {
+        s.console
+            .iter()
+            .any(|line| line.contains("tutorial completed"))
+    });
+    c.session.hud_request("friends").unwrap();
+    dialog(&mut c, "socialportal");
+    click(&mut c, "showfriend");
+    dialog(&mut c, "friends");
     c.session.close_dialog(false);
     c.poll();
     move_to(&mut c, [1644., 738.]);
     c.session.inventory.select(32);
+    edit(&mut c, [53, 24]);
+    dialog(&mut c, "boombox_edit");
+    c.session.dialog.as_mut().unwrap().checkboxes[0].checked = true;
+    c.session.close_dialog(true);
+    wait(&mut c, "boombox public", |s| {
+        s.world.as_ref().unwrap().tiles[2453].flags & 0x80 != 0
+    });
     edit(&mut c, [52, 24]);
     dialog(&mut c, "sign_edit");
     c.session
@@ -146,6 +182,30 @@ fn modern559_live_private_fixture_gameplay() {
         }
     }
     assert_eq!(c.session.world.as_ref().unwrap().tiles[2351].foreground, 0);
+
+    let tracks = &c
+        .session
+        .world
+        .as_ref()
+        .unwrap()
+        .serialization
+        .as_ref()
+        .unwrap()
+        .tracks;
+    assert_eq!(tracks[&0].to, [1500., 650.]);
+    for (x, first, second, result) in [(51, 5, 3, 101), (48, 11, 15, 21)] {
+        move_to(&mut c, [x as f32 * 32., 738.]);
+        for (id, expected) in [(first, first), (second, result)] {
+            assert!(c.session.inventory.select(id));
+            edit(&mut c, [x, 24]);
+            wait(&mut c, "captured splice", |s| {
+                let tile = &s.world.as_ref().unwrap().tiles[2400 + x as usize];
+                tile.foreground == expected
+                    && matches!(tile.extra, Some(crate::world::TileExtra::Tree(_)))
+            });
+        }
+    }
+    move_to(&mut c, [1610., 738.]);
 
     // Authoritative drop transaction guarantees a pickup object independently of RNG.
     c.session.inventory.select(2);
@@ -230,6 +290,29 @@ fn modern559_live_private_fixture_gameplay() {
     std::thread::sleep(Duration::from_millis(150));
     c.poll();
     assert!(c.session.dialog.as_ref().is_some_and(|d| d.store));
+    assert_eq!(c.session.gems, 25);
+    let before = [12, 20].map(|id| c.session.inventory.quantity(id));
+    c.session.browse_store("itempack").unwrap();
+    wait(&mut c, "pack offer", |s| {
+        s.dialog.as_ref().is_some_and(|d| {
+            d.presentation
+                .iter()
+                .any(|l| l.starts_with("add_button|door_pack|"))
+        })
+    });
+    c.session.browse_store("door_pack").unwrap();
+    wait(&mut c, "pack purchase", |s| {
+        s.gems == 10 && s.console.iter().any(|l| l.starts_with("Bought Door"))
+    });
+    c.session.browse_store("door_pack").unwrap();
+    wait(&mut c, "declined purchase", |s| {
+        s.console.iter().any(|l| l == "Not enough gems.")
+    });
+    assert_eq!(c.session.gems, 10);
+    assert_eq!(
+        [12, 20].map(|id| c.session.inventory.quantity(id)),
+        before.map(|n| n + 1)
+    );
     c.session.close_dialog(false);
     c.poll();
 

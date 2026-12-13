@@ -19,9 +19,60 @@ pub struct World {
 #[derive(Debug, Clone)]
 pub struct ModernWorldSerialization {
     pub pre_tiles: [u8; 5],
+    /// Fixed bytes before and after the variable object records.
     pub suffix: [u8; 36],
+    pub tracks: std::collections::BTreeMap<u8, MotionTrack>,
     /// False until modern map object-counter boundaries have independent evidence.
     pub object_counter_verified: bool,
+}
+
+/// RX95 and 1294 subsequent subtype-34 segments. Not player movement.
+/// Type, endpoints and scalar are observed. Sprite identity and speed units are unknown.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MotionTrack {
+    pub kind: u8,
+    pub from: [f32; 2],
+    pub to: [f32; 2],
+    pub scalar: f32,
+}
+
+impl ModernWorldSerialization {
+    pub fn update_tracks(&mut self, header: &[u8], extension: &[u8]) -> Result<(), String> {
+        fn segment(kind: u8, data: &[u8], scalar: usize) -> Result<MotionTrack, String> {
+            let read = |i: usize| {
+                let value = f32::from_le_bytes(data[i..i + 4].try_into().unwrap());
+                value
+                    .is_finite()
+                    .then_some(value)
+                    .ok_or("invalid motion coordinate")
+            };
+            Ok(MotionTrack {
+                kind,
+                from: [read(0)?, read(4)?],
+                to: [read(8)?, read(12)?],
+                scalar: read(scalar)?,
+            })
+        }
+        if let Some((&count, rows)) = extension.split_first() {
+            if rows.len() != usize::from(count) * 30 {
+                return Err("invalid motion table size".into());
+            }
+            let mut tracks = std::collections::BTreeMap::new();
+            for row in rows.chunks_exact(30) {
+                if tracks
+                    .insert(row[1], segment(row[0], &row[2..], 24)?)
+                    .is_some()
+                {
+                    return Err("duplicate motion track".into());
+                }
+            }
+            self.tracks = tracks;
+        } else if header.get(3) == Some(&3) {
+            let data = header.get(24..44).ok_or("truncated motion segment")?;
+            self.tracks.insert(header[2], segment(header[1], data, 16)?);
+        }
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -323,40 +374,10 @@ impl World {
         for index in 0..count {
             tiles.push(read_tile(&mut r, items, index, profile)?);
         }
-        if let Some(pre_tiles) = modern_pre_tiles {
-            // Only the two captured version27 maps establish these boundaries.
-            // Reject other tail sizes explicitly; no assumed modern object/weather layout.
-            let suffix: [u8; 36] = r.take(36)?.try_into().unwrap();
-            if r.pos != bytes.len() {
-                return Err(
-                    "unsupported modern map suffix layout (expected 36 opaque bytes)".into(),
-                );
-            }
-            if suffix[12..20].iter().any(|byte| *byte != 0) {
-                return Err("unsupported modern object table: captured empty-world candidate fields are nonzero".into());
-            }
-            let mut world = Self {
-                version,
-                flags,
-                name,
-                width,
-                height,
-                tiles,
-                world_lock: None,
-                // Capture-bounded zero origin: first spawn is later collected as UID1,
-                // then the third/fourth spawns as UID3/4. This is an inference, not
-                // an independently recovered modern tail layout (flag stays false).
-                objects: Vec::new(),
-                last_object_uid: 0,
-                environment: None,
-                serialization: Some(ModernWorldSerialization {
-                    pre_tiles,
-                    suffix,
-                    object_counter_verified: false,
-                }),
-            };
-            world.refresh_world_lock_for_profile(profile);
-            return Ok(world);
+        // RX69: 12 opaque bytes, count/counter, 16 bytes per drop, 16 opaque bytes.
+        let table_start = r.pos;
+        if modern_pre_tiles.is_some() {
+            r.take(12)?;
         }
         let object_count = r.u32()? as usize;
         let last_object_uid = r.u32()?;
@@ -383,7 +404,27 @@ impl World {
                 picked_at: None,
             });
         }
-        let environment = if version > 2 {
+        let serialization = if let Some(pre_tiles) = modern_pre_tiles {
+            let mut suffix = [0; 36];
+            suffix[..20].copy_from_slice(&bytes[table_start..table_start + 20]);
+            suffix[20..].copy_from_slice(r.take(16)?);
+            let mut seen = std::collections::HashSet::new();
+            if objects
+                .iter()
+                .any(|o| o.uid == 0 || o.uid > last_object_uid || !seen.insert(o.uid))
+            {
+                return Err("invalid modern object UID".into());
+            }
+            Some(ModernWorldSerialization {
+                pre_tiles,
+                suffix,
+                tracks: Default::default(),
+                object_counter_verified: false,
+            })
+        } else {
+            None
+        };
+        let environment = if serialization.is_none() && version > 2 {
             Some(WorldEnvironment {
                 fields: [r.u16()?, r.u16()?, r.u16()?, r.u16()?],
                 value: r.u32()?,
@@ -408,9 +449,9 @@ impl World {
             objects,
             last_object_uid,
             environment,
-            serialization: None,
+            serialization,
         };
-        world.refresh_world_lock();
+        world.refresh_world_lock_for_profile(profile);
         Ok(world)
     }
 }

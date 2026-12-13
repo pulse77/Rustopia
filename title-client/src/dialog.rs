@@ -462,7 +462,14 @@ impl Dialog {
                         center: false,
                     })
                 }
-                "enable_tabs" if fields.len() >= 2 => {}
+                // Preserve the selected bundle and overlay parameters in presentation.
+                "enable_tabs" | "select_item" if fields.len() >= 2 => {}
+                "add_custom_button"
+                    if fields.len() >= 3 && fields[1].starts_with("limiterTimeBG_") => {}
+                "add_label" if fields.len() >= 3 => dialog.records.push(Record::Textbox {
+                    text: fields[1].into(),
+                    center: false,
+                }),
                 "add_banner" if fields.len() >= 2 => dialog.records.push(Record::Image {
                     path: fields[1].into(),
                     caption: "Store".into(),
@@ -488,18 +495,27 @@ impl Dialog {
                     let is_url =
                         fields[4].starts_with("https://") || fields[4].starts_with("http://");
                     let price = fields[7]
-                        .parse::<u64>()
+                        .parse::<i64>()
                         .map_err(|_| "invalid store price")?;
                     let mut label = fields[2].to_owned();
                     if !is_url && price > 0 {
                         label.push_str(&format!(" ({price} Gems)"));
+                    } else if !is_url && price < 0 {
+                        label.push_str(&format!(" ({} alternate currency)", price.unsigned_abs()));
                     }
                     dialog.records.push(Record::Link {
                         name: fields[1].into(),
                         text: label,
                         image: Some(fields[3].into()),
                         action: LinkTarget {
-                            command: if is_url { "URL" } else { "STORE_ITEM" }.into(),
+                            command: if is_url {
+                                "URL"
+                            } else if fields[1] == "door_pack" && price != 15 {
+                                "UNKNOWN_PRICE"
+                            } else {
+                                "STORE_ITEM"
+                            }
+                            .into(),
                             target: if is_url { fields[4] } else { fields[1] }.into(),
                             confirmation: if is_url {
                                 "Open the store purchase page?".into()

@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$FixtureDirectory,[switch]$Stop,[string]$Items,[string]$Assets)
+param([Parameter(Mandatory)][string]$FixtureDirectory,[switch]$Stop,[string]$Items,[string]$Assets,[ValidateRange(1024,65534)][int]$GamePort=17236)
 $ErrorActionPreference='Stop'
 $clientRoot=Split-Path $PSScriptRoot -Parent
 $workspaceRoot=Split-Path $clientRoot -Parent
@@ -20,7 +20,8 @@ if($Stop){
  return
 }
 if(!(Test-Path -LiteralPath $exe)){throw 'Build fixture first'}
-foreach($port in @(17236,17237)){
+$httpPort=$GamePort+1
+foreach($port in @($GamePort,$httpPort)){
  if(Get-NetUDPEndpoint -LocalPort $port -ErrorAction SilentlyContinue){throw "UDP $port is occupied"}
  if(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue){throw "TCP $port is occupied"}
 }
@@ -28,7 +29,7 @@ if (!$Items) { $Items = Join-Path $workspaceRoot 'GrowtopiaServer/GrowtopiaGame/
 if (!$Assets) { $Assets = Join-Path $workspaceRoot 'GrowtopiaServer/GrowtopiaGame' }
 $itemsPath = (Get-Item -LiteralPath $Items).FullName
 $assetsPath = (Get-Item -LiteralPath $Assets).FullName.TrimEnd('\','/')
-$arguments=@('--port','17236','--http-port','17237','--items',('"'+$itemsPath+'"'),'--assets',('"'+$assetsPath+'"'),'--capture-dir',('"'+(Join-Path $fixtureRoot 'modern559-logs')+'"'))
+$arguments=@('--port',[string]$GamePort,'--http-port',[string]$httpPort,'--items',('"'+$itemsPath+'"'),'--assets',('"'+$assetsPath+'"'),'--capture-dir',('"'+(Join-Path $fixtureRoot 'modern559-logs')+'"'))
 $process=Start-Process -FilePath $exe -ArgumentList $arguments -WorkingDirectory $fixtureRoot -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $fixtureRoot 'modern559-listener.stdout.log') -RedirectStandardError (Join-Path $fixtureRoot 'modern559-listener.stderr.log')
-@{pid=$process.Id;executable=$exe;udp_port=17236;http_port=17237;synthetic=$true} | ConvertTo-Json | Set-Content -LiteralPath $pidPath
+@{pid=$process.Id;executable=$exe;udp_port=$GamePort;http_port=$httpPort;synthetic=$true} | ConvertTo-Json | Set-Content -LiteralPath $pidPath
 $process | Select-Object Id,ProcessName

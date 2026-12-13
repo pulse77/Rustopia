@@ -527,9 +527,8 @@ impl Canvas {
                 {
                     // Flat areas and transparent padding dominate the large sky
                     // textures. Keep the four taps intact for filtered edges.
-                    let texel = |base: usize| -> [u8; 4] {
-                        t.rgba[base..base + 4].try_into().unwrap()
-                    };
+                    let texel =
+                        |base: usize| -> [u8; 4] { t.rgba[base..base + 4].try_into().unwrap() };
                     let taps = [
                         texel(top + s.lo),
                         texel(top + s.hi),
@@ -1398,7 +1397,11 @@ pub fn message_overlay(c: &mut Canvas, res: &Resources, v: &View) {
         if v.pending_link.is_some() {
             c.button(
                 res,
-                "Launch",
+                if v.pending_link == Some("store:door_pack") {
+                    "Buy"
+                } else {
+                    "Launch"
+                },
                 w * 0.65,
                 h * 0.55,
                 h / 14.,

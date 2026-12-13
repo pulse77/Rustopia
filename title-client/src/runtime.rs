@@ -557,10 +557,28 @@ impl Client {
                         .cloned();
                     if let Some(link) = link {
                         match link.command.as_str() {
-                            "STORE_TAB" if link.target == "locks_menu" => {
-                                if let Err(error) = connection.session.browse_store("locks") {
+                            "STORE_TAB" => {
+                                let page =
+                                    link.target.strip_suffix("_menu").unwrap_or(&link.target);
+                                if !matches!(
+                                    page,
+                                    "main"
+                                        | "locks"
+                                        | "itempack"
+                                        | "bigitems"
+                                        | "weather"
+                                        | "token"
+                                        | "vouchers"
+                                ) {
+                                    self.message = Some("Unknown store category.".into());
+                                } else if let Err(error) = connection.session.browse_store(page) {
                                     self.message = Some(error);
                                 }
+                            }
+                            "STORE_ITEM" if link.target == "door_pack" => {
+                                self.message =
+                                    Some("Buy one Door and one Sign for 15 Gems?".into());
+                                self.pending_link = Some("store:door_pack".into());
                             }
                             "URL"
                                 if link.target.starts_with("https://")
@@ -865,7 +883,17 @@ impl Client {
             }
             Action::LaunchLink => {
                 if let Some(url) = self.pending_link.take() {
-                    self.message = launch_link(&url).err();
+                    if url == "store:door_pack" {
+                        self.message = self
+                            .connection
+                            .as_mut()
+                            .filter(|c| c.session.dialog.as_ref().is_some_and(|d| d.store))
+                            .ok_or_else(|| "Store closed".to_string())
+                            .and_then(|c| c.session.browse_store("door_pack"))
+                            .err();
+                    } else {
+                        self.message = launch_link(&url).err();
+                    }
                 }
             }
         }
@@ -1964,7 +1992,9 @@ fn draw(
                             player.position[0] + player.size[0] / 2.,
                             player.position[1],
                         ]);
-                        frame.canvas.talk_bubble(&client.resources, anchor, &text, style, alpha);
+                        frame
+                            .canvas
+                            .talk_bubble(&client.resources, anchor, &text, style, alpha);
                     }
                 }
                 if !connection.session.interaction_hint.is_empty() {

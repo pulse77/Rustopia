@@ -391,6 +391,12 @@ impl Session {
                 self.deadline = None;
                 Ok(())
             }
+            Message::Update(update) if update.subtype == 34 && self.profile.modern() => {
+                if let Some(info) = self.world.as_mut().and_then(|w| w.serialization.as_mut()) {
+                    info.update_tracks(update.payload, update.extension)?;
+                }
+                Ok(())
+            }
             Message::Update(update) if update.subtype == 20 && self.profile.modern() => {
                 let mut values = [0.; 5];
                 for (index, offset) in [16, 24, 28, 32, 36].into_iter().enumerate() {
@@ -841,6 +847,13 @@ impl Session {
             }
         } else if name == b"OnConsoleMessage" {
             if let Some(Variant::String(message)) = &slots[1] {
+                let message = if self.profile.modern() {
+                    message
+                        .strip_prefix(b"CP:0_PL:0_OID:_CT:")
+                        .unwrap_or(message)
+                } else {
+                    message.as_slice()
+                };
                 self.console.push_back(
                     String::from_utf8_lossy(&message[..message.len().min(512)]).into_owned(),
                 );
@@ -899,6 +912,13 @@ impl Session {
     }
     pub fn close_dialog(&mut self, submit: bool) {
         if let Some(dialog) = self.dialog.take() {
+            if self.profile.modern() && dialog.name == "seed_diary_tutorial" {
+                if submit {
+                    self.outgoing
+                        .push_back(wire::text_packet(2, "action|complete_seeddiary_tutorial\n"));
+                }
+                return;
+            }
             if dialog.store {
                 self.outgoing
                     .push_back(wire::text_packet(2, "action|killstore\nitem|\n"));
@@ -1341,8 +1361,12 @@ impl Session {
                 self.grow_id_deadline = Some(self.clock + Duration::from_secs(10));
                 "action|growid\n".into()
             }
+            "friends" if self.profile.modern() => "action|friends\ndelay|0\n".into(),
             "friends" => "action|friends\n".into(),
             "store" => "action|store\nlocation|bottommenu\n".into(),
+            "featured_gems" if self.profile.modern() => {
+                "action|storenavigate\nitem|main\nselection|gems_bundle06\n".into()
+            }
             "gem_store" => "action|store\nlocation|gem\n".into(),
             "drop" | "trash" | "info" => {
                 if count == 0 {
