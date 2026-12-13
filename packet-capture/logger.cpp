@@ -46,10 +46,10 @@ struct State {
     std::ofstream metadata,bytes;
     HANDLE console=INVALID_HANDLE_VALUE;
     void* targets[3]{};
-    Send559 send=nullptr;
-    Service559 service=nullptr;
-    Check559 check=nullptr;
-    Destroy559 destroy=nullptr;
+    Send562 send=nullptr;
+    Service562 service=nullptr;
+    Check562 check=nullptr;
+    Destroy562 destroy=nullptr;
     bool ever_started=false;
 };
 // Remains allocated until process exit. The DLL is not unloaded after stop.
@@ -69,8 +69,8 @@ void peer_info(Record& r,void* peer) {
         std::memcpy(r.ip,fields+0x24,4); r.port=get<std::uint16_t>(fields,0x28);
     }
 }
-void packet_info(Record& r,Packet559* packet) {
-    Packet559 snapshot{};
+void packet_info(Record& r,Packet562* packet) {
+    Packet562 snapshot{};
     if(!read_self(packet,&snapshot,sizeof(snapshot))) { r.error="packet_header_unreadable"; state->invalid++; return; }
     r.flags=snapshot.flags; r.length=snapshot.length;
     if(r.length>MaxPacket) { r.error="packet_over_capture_limit"; state->invalid++; return; }
@@ -95,7 +95,7 @@ struct Active { Active(){state->active++;} ~Active(){state->active--;} };
 bool initialize_console() {
     // An inherited/pseudoconsole can exist without a visible console HWND.
     const bool created=!GetConsoleWindow() && AllocConsole();
-    SetConsoleTitleW(L"Growtopia 5.59 packet logger");
+    SetConsoleTitleW(L"Growtopia 5.62 packet logger");
     // Closing a console normally terminates its attached process (the game).
     if(created) if(auto window=GetConsoleWindow())
         if(auto menu=GetSystemMenu(window,FALSE)) DeleteMenu(menu,SC_CLOSE,MF_BYCOMMAND);
@@ -140,16 +140,16 @@ void console_record(const Record& r) {
     if(!r.packet_valid && std::strcmp(r.kind,"packet")==0) out<<" capture_error="<<r.error;
     out<<"\r\n"; console_write(out.str());
 }
-bool is_integrity_report(Packet559* packet,Packet559& snapshot) {
+bool is_integrity_report(Packet562* packet,Packet562& snapshot) {
     // Classification must not depend on capture allocation/queue/disk success.
     std::uint8_t prefix[5]{};
     return read_self(packet,&snapshot,sizeof(snapshot)) && snapshot.length>=sizeof(prefix)
         && read_self(snapshot.data,prefix,sizeof(prefix))
         && get<std::uint32_t>(prefix,0)==4 && prefix[4]==0x19;
 }
-int WINAPI send_hook(void* peer,std::uint8_t channel,Packet559* packet) {
+int WINAPI send_hook(void* peer,std::uint8_t channel,Packet562* packet) {
     const DWORD entry_error=GetLastError(); Active active;
-    Packet559 snapshot{};
+    Packet562 snapshot{};
     const bool suppress=is_integrity_report(packet,snapshot);
     Record r; bool captured=false;
     if(state->enabled.load()) try {
@@ -170,10 +170,10 @@ int WINAPI send_hook(void* peer,std::uint8_t channel,Packet559* packet) {
     if(captured) { r.result=result; enqueue(std::move(r)); }
     SetLastError(result_error); return result;
 }
-void received(void* host,Event559* event,int result,const char* site) noexcept {
+void received(void* host,Event562* event,int result,const char* site) noexcept {
     if(result!=1 || !state->enabled.load()) return;
     try {
-        Event559 snapshot{};
+        Event562 snapshot{};
         if(!read_self(event,&snapshot,sizeof(snapshot))) { state->invalid++; return; }
         if(snapshot.type<1 || snapshot.type>3) { state->invalid++; return; }
         Record r; r.kind=snapshot.type==3?"packet":"event"; r.site=site;
@@ -184,13 +184,13 @@ void received(void* host,Event559* event,int result,const char* site) noexcept {
         enqueue(std::move(r));
     } catch(...) { state->dropped++; }
 }
-int WINAPI service_hook(void* host,Event559* event,std::uint32_t timeout) {
+int WINAPI service_hook(void* host,Event562* event,std::uint32_t timeout) {
     Active active; const bool outer=receive_depth++==0;
     const int result=state->service(host,event,timeout); const DWORD result_error=GetLastError();
     if(outer) received(host,event,result,"host_service");
     --receive_depth; SetLastError(result_error); return result;
 }
-int WINAPI check_hook(void* host,Event559* event) {
+int WINAPI check_hook(void* host,Event562* event) {
     Active active; const bool outer=receive_depth++==0;
     const int result=state->check(host,event); const DWORD result_error=GetLastError();
     if(outer) received(host,event,result,"host_check_events");
@@ -275,7 +275,7 @@ void hook_failure(const char* operation,MH_STATUS status,DWORD windows_error) {
     diagnostic<<"{\"operation\":\""<<operation<<"\",\"minhook_status\":"<<static_cast<int>(status)
       <<",\"minhook_name\":\""<<MH_StatusToString(status)<<"\",\"windows_last_error\":"<<windows_error<<"}\n";
 }
-DWORD start(void* send,void* service,void* check,Destroy559 destroy,bool fixture) {
+DWORD start(void* send,void* service,void* check,Destroy562 destroy,bool fixture) {
     if(!state) state=new State;
     std::lock_guard<std::mutex> lock(state->control);
     if(state->ever_started) return 10;
@@ -290,9 +290,9 @@ DWORD start(void* send,void* service,void* check,Destroy559 destroy,bool fixture
     for(unsigned i=0;i<3;i++) {
         if(MH_CreateHook(state->targets[i],detours[i],&originals[i])!=MH_OK) { MH_Uninitialize(); return 13+i; }
     }
-    state->send=reinterpret_cast<Send559>(originals[0]);
-    state->service=reinterpret_cast<Service559>(originals[1]);
-    state->check=reinterpret_cast<Check559>(originals[2]);
+    state->send=reinterpret_cast<Send562>(originals[0]);
+    state->service=reinterpret_cast<Service562>(originals[1]);
+    state->check=reinterpret_cast<Check562>(originals[2]);
     state->ever_started=true;
     state->writer=std::thread(writer_main);
     for(auto target:state->targets) if(MH_QueueEnableHook(target)!=MH_OK) {
@@ -314,7 +314,7 @@ bool match(void* target,const char* hex) {
 }
 }
 
-extern "C" __declspec(dllexport) DWORD WINAPI Gt559Start(void*) {
+extern "C" __declspec(dllexport) DWORD WINAPI Gt562Start(void*) {
     auto base=reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
     IMAGE_DOS_HEADER dos{}; if(!read_self(reinterpret_cast<void*>(base),&dos,sizeof(dos)) || dos.e_magic!=IMAGE_DOS_SIGNATURE) return 20;
     IMAGE_NT_HEADERS64 nt{}; if(!read_self(reinterpret_cast<void*>(base+dos.e_lfanew),&nt,sizeof(nt)) || nt.FileHeader.Machine!=IMAGE_FILE_MACHINE_AMD64 || nt.OptionalHeader.SizeOfImage!=72552448) return 21;
@@ -323,14 +323,14 @@ extern "C" __declspec(dllexport) DWORD WINAPI Gt559Start(void*) {
        !match(service,"48895c240848896c2418488974242057415641574883ec30458bf0488bfa488b") ||
        !match(check,"4885d27506b8ffffffffc333c089024889420848894218e9640a0000cccccccc") ||
        !match(reinterpret_cast<void*>(base+0x12fb560),"4885c97434534883ec20488b4120488bd94885c07402ffd0f6430804750e488b")) return 22;
-    try { return start(send,service,check,reinterpret_cast<Destroy559>(base+0x12fb560),false); } catch(...) { return 23; }
+    try { return start(send,service,check,reinterpret_cast<Destroy562>(base+0x12fb560),false); } catch(...) { return 23; }
 }
-extern "C" __declspec(dllexport) DWORD WINAPI Gt559StartFixture(FixtureConfig559* config) {
+extern "C" __declspec(dllexport) DWORD WINAPI Gt562StartFixture(FixtureConfig562* config) {
     wchar_t path[MAX_PATH]; GetModuleFileNameW(nullptr,path,MAX_PATH);
-    if(std::filesystem::path(path).filename()!=L"gt559_capture_fixture.exe" || !config || config->magic!=FixtureMagic559 || !config->destroy) return 24;
+    if(std::filesystem::path(path).filename()!=L"gt562_capture_fixture.exe" || !config || config->magic!=FixtureMagic562 || !config->destroy) return 24;
     try { return start(reinterpret_cast<void*>(config->send),reinterpret_cast<void*>(config->service),reinterpret_cast<void*>(config->check),config->destroy,true); } catch(...) { return 23; }
 }
-extern "C" __declspec(dllexport) DWORD WINAPI Gt559Stop(void*) {
+extern "C" __declspec(dllexport) DWORD WINAPI Gt562Stop(void*) {
     if(!state) return 30;
     std::lock_guard<std::mutex> lock(state->control);
     state->enabled=false;
@@ -343,7 +343,7 @@ extern "C" __declspec(dllexport) DWORD WINAPI Gt559Stop(void*) {
     // Retain trampolines and DLL until process exit; do not race late entries.
     return state->write_errors.load()?34:0;
 }
-extern "C" __declspec(dllexport) DWORD WINAPI Gt559FixturePath(wchar_t* destination) {
+extern "C" __declspec(dllexport) DWORD WINAPI Gt562FixturePath(wchar_t* destination) {
     if(!state || !destination) return 1;
     auto path=state->directory.wstring(); if(path.size()>=1024) return 2;
     std::memcpy(destination,path.c_str(),(path.size()+1)*sizeof(wchar_t)); return 0;

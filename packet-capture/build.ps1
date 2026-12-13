@@ -8,7 +8,7 @@ $buildFolder=$BuildDirectory
 if($LASTEXITCODE -ne 0) { throw 'CMake configuration failed.' }
 & cmake --build $buildFolder
 if($LASTEXITCODE -ne 0) { throw 'Build failed.' }
-$dll=Join-Path $buildFolder 'gt559_logger.dll'
+$dll=Join-Path $buildFolder 'gt562_logger.dll'
 @{
     format=1
     executable_sha256='04b009110c620db5e935744ddb7b94834bd0683f1a2630d8f6fee71817771321'

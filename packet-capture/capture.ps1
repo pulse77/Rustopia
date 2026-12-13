@@ -4,7 +4,7 @@
 param(
     [ValidateSet('Start','Stop','Check')][string]$Action = 'Check',
     [int]$ClientProcessId = 0,
-    [string]$DllPath = (Join-Path $PSScriptRoot 'build-filter\gt559_logger.dll')
+    [string]$DllPath = (Join-Path $PSScriptRoot 'build-filter\gt562_logger.dll')
 )
 $ErrorActionPreference = 'Stop'
 if (![Environment]::Is64BitProcess) { throw 'Use 64-bit PowerShell.' }
@@ -22,12 +22,12 @@ $profile = Get-Content -LiteralPath (Join-Path (Split-Path -Parent $DllPath) 'ca
 if ((Get-FileHash -LiteralPath $DllPath -Algorithm SHA256).Hash -ne $profile.dll_sha256) {
     throw 'Logger DLL hash differs from the verified build manifest.'
 }
-if (!('Gt559Native' -as [type])) {
+if (!('Gt562Native' -as [type])) {
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
-public static class Gt559Native {
+public static class Gt562Native {
  [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
  public struct Module {
   public uint size, moduleId, processId, globalUsage, processUsage;
@@ -58,43 +58,43 @@ public static class Gt559Native {
 '@
 }
 function Modules([uint32]$PidValue) {
-    $snapshot = [Gt559Native]::CreateToolhelp32Snapshot(0x18,$PidValue)
+    $snapshot = [Gt562Native]::CreateToolhelp32Snapshot(0x18,$PidValue)
     if ($snapshot.ToInt64() -eq -1) { throw 'Module enumeration denied. Use Administrator PowerShell.' }
     try {
-        $module = New-Object Gt559Native+Module
+        $module = New-Object Gt562Native+Module
         $module.size = [Runtime.InteropServices.Marshal]::SizeOf($module)
-        if (![Gt559Native]::Module32FirstW($snapshot,[ref]$module)) { throw 'Module enumeration failed.' }
-        do { $module } while ([Gt559Native]::Module32NextW($snapshot,[ref]$module))
-    } finally { [Gt559Native]::CloseHandle($snapshot) | Out-Null }
+        if (![Gt562Native]::Module32FirstW($snapshot,[ref]$module)) { throw 'Module enumeration failed.' }
+        do { $module } while ([Gt562Native]::Module32NextW($snapshot,[ref]$module))
+    } finally { [Gt562Native]::CloseHandle($snapshot) | Out-Null }
 }
 function Read-Bytes([IntPtr]$Handle,[IntPtr]$Address,[int]$Length) {
     $bytes = New-Object byte[] $Length
     $read = [UIntPtr]::Zero
-    if (![Gt559Native]::ReadProcessMemory($Handle,$Address,$bytes,[UIntPtr]::new([uint64]$Length),[ref]$read) -or $read.ToUInt64() -ne $Length) {
+    if (![Gt562Native]::ReadProcessMemory($Handle,$Address,$bytes,[UIntPtr]::new([uint64]$Length),[ref]$read) -or $read.ToUInt64() -ne $Length) {
         throw 'Target memory read denied or incomplete.'
     }
     return ,$bytes
 }
 function Remote-Call([IntPtr]$Handle,[IntPtr]$Entry,[IntPtr]$Argument) {
     [uint32]$threadId = 0
-    $thread = [Gt559Native]::CreateRemoteThread($Handle,[IntPtr]::Zero,[UIntPtr]::Zero,$Entry,$Argument,0,[ref]$threadId)
+    $thread = [Gt562Native]::CreateRemoteThread($Handle,[IntPtr]::Zero,[UIntPtr]::Zero,$Entry,$Argument,0,[ref]$threadId)
     if ($thread -eq [IntPtr]::Zero) { throw 'Unable to start observer control call.' }
     try {
-        if ([Gt559Native]::WaitForSingleObject($thread,30000) -ne 0) { throw 'Observer control timed out. Do not unload the DLL or free its pending argument; inspect before retrying.' }
+        if ([Gt562Native]::WaitForSingleObject($thread,30000) -ne 0) { throw 'Observer control timed out. Do not unload the DLL or free its pending argument; inspect before retrying.' }
         [uint32]$code = 0
-        if (![Gt559Native]::GetExitCodeThread($thread,[ref]$code)) { throw 'Observer control result unavailable.' }
+        if (![Gt562Native]::GetExitCodeThread($thread,[ref]$code)) { throw 'Observer control result unavailable.' }
         return $code
-    } finally { [Gt559Native]::CloseHandle($thread) | Out-Null }
+    } finally { [Gt562Native]::CloseHandle($thread) | Out-Null }
 }
 $access = if ($Action -eq 'Check') { 0x410 } else { 0x43a }
-$process = [Gt559Native]::OpenProcess($access,$false,$client.ProcessId)
+$process = [Gt562Native]::OpenProcess($access,$false,$client.ProcessId)
 if ($process -eq [IntPtr]::Zero) { throw 'Process access denied. Use Administrator PowerShell.' }
 try {
     $modules = @(Modules $client.ProcessId)
     $main = @($modules | Where-Object { $_.path -eq $expectedExe })
     if ($main.Count -ne 1 -or $main[0].baseSize -ne 72552448) { throw 'Runtime main-module identity mismatch.' }
     $base = $main[0].baseAddress.ToInt64()
-    $resident = @($modules | Where-Object { $_.name -eq 'gt559_logger.dll' })
+    $resident = @($modules | Where-Object { $_.name -eq 'gt562_logger.dll' })
     if ($resident.Count -gt 1 -or ($resident.Count -eq 1 -and $resident[0].path -ne $DllPath)) { throw 'Different logger DLL is already loaded; do not replace it in a running client.' }
     if ($resident.Count -eq 0) {
         foreach ($hook in $profile.hooks) {
@@ -108,36 +108,36 @@ try {
     if ($Action -eq 'Start' -and $resident.Count -ne 0) { throw 'Logger already resident. Stop it if active; a fresh capture requires a fresh client process.' }
     if ($Action -eq 'Stop' -and $resident.Count -eq 0) { throw 'No logger is loaded in this process.' }
     if ($resident.Count -eq 0) {
-        $kernel = [Gt559Native]::GetModuleHandleW('kernel32.dll')
-        $load = [Gt559Native]::GetProcAddress($kernel,'LoadLibraryW')
+        $kernel = [Gt562Native]::GetModuleHandleW('kernel32.dll')
+        $load = [Gt562Native]::GetProcAddress($kernel,'LoadLibraryW')
         $owner = [IntPtr]::Zero
-        if (![Gt559Native]::GetModuleHandleExW(6,$load,[ref]$owner)) { throw 'Loader address owner could not be verified.' }
+        if (![Gt562Native]::GetModuleHandleExW(6,$load,[ref]$owner)) { throw 'Loader address owner could not be verified.' }
         $ownerPath = New-Object Text.StringBuilder 32768
-        [Gt559Native]::GetModuleFileNameW($owner,$ownerPath,32768) | Out-Null
+        [Gt562Native]::GetModuleFileNameW($owner,$ownerPath,32768) | Out-Null
         $ownerName = [IO.Path]::GetFileName($ownerPath.ToString())
         $remoteOwner = @($modules | Where-Object { $_.name -eq $ownerName })
         if ($remoteOwner.Count -ne 1) { throw 'Target loader module is ambiguous.' }
         $remoteLoad = [IntPtr]($remoteOwner[0].baseAddress.ToInt64()+$load.ToInt64()-$owner.ToInt64())
         $argument = [Text.Encoding]::Unicode.GetBytes($DllPath+[char]0)
-        $allocation = [Gt559Native]::VirtualAllocEx($process,[IntPtr]::Zero,[UIntPtr]::new([uint64]$argument.Length),0x3000,4)
+        $allocation = [Gt562Native]::VirtualAllocEx($process,[IntPtr]::Zero,[UIntPtr]::new([uint64]$argument.Length),0x3000,4)
         if ($allocation -eq [IntPtr]::Zero) { throw 'Unable to allocate observer path.' }
         $written = [UIntPtr]::Zero
-        if (![Gt559Native]::WriteProcessMemory($process,$allocation,$argument,[UIntPtr]::new([uint64]$argument.Length),[ref]$written) -or $written.ToUInt64() -ne $argument.Length) {
-            [Gt559Native]::VirtualFreeEx($process,$allocation,[UIntPtr]::Zero,0x8000) | Out-Null
+        if (![Gt562Native]::WriteProcessMemory($process,$allocation,$argument,[UIntPtr]::new([uint64]$argument.Length),[ref]$written) -or $written.ToUInt64() -ne $argument.Length) {
+            [Gt562Native]::VirtualFreeEx($process,$allocation,[UIntPtr]::Zero,0x8000) | Out-Null
             throw 'Observer path write failed.'
         }
         # On timeout, leave this small argument allocation intact for the pending call.
         $loadCode = Remote-Call $process $remoteLoad $allocation
-        [Gt559Native]::VirtualFreeEx($process,$allocation,[UIntPtr]::Zero,0x8000) | Out-Null
+        [Gt562Native]::VirtualFreeEx($process,$allocation,[UIntPtr]::Zero,0x8000) | Out-Null
         $resident = @(Modules $client.ProcessId | Where-Object { $_.path -eq $DllPath })
         if ($resident.Count -ne 1) { throw ('DLL did not load; loader returned '+$loadCode+'.') }
     }
     # Map exports locally without executing DllMain; translate RVA to verified target base.
-    $localDll = [Gt559Native]::LoadLibraryExW($DllPath,[IntPtr]::Zero,1)
+    $localDll = [Gt562Native]::LoadLibraryExW($DllPath,[IntPtr]::Zero,1)
     if ($localDll -eq [IntPtr]::Zero) { throw 'Unable to inspect observer exports.' }
     try {
-        $exportName = if ($Action -eq 'Start') { 'Gt559Start' } else { 'Gt559Stop' }
-        $export = [Gt559Native]::GetProcAddress($localDll,$exportName)
+        $exportName = if ($Action -eq 'Start') { 'Gt562Start' } else { 'Gt562Stop' }
+        $export = [Gt562Native]::GetProcAddress($localDll,$exportName)
         if ($export -eq [IntPtr]::Zero) { throw 'Observer control export missing.' }
         $remoteExport = [IntPtr]($resident[0].baseAddress.ToInt64()+$export.ToInt64()-$localDll.ToInt64())
         # Own a short, reversible protection transition from this verified
@@ -148,7 +148,7 @@ try {
             foreach ($hook in $profile.hooks) {
                 $address = [IntPtr]($base+[Convert]::ToInt64($hook.rva,16))
                 [uint32]$oldProtection = 0
-                if (![Gt559Native]::VirtualProtectEx($process,$address,[UIntPtr]::new([uint64]5),0x40,[ref]$oldProtection)) {
+                if (![Gt562Native]::VirtualProtectEx($process,$address,[UIntPtr]::new([uint64]5),0x40,[ref]$oldProtection)) {
                     throw ('External protection change failed: '+$hook.name+'; error='+[Runtime.InteropServices.Marshal]::GetLastWin32Error())
                 }
                 $transitions.Add(@{address=$address;protection=$oldProtection})
@@ -166,7 +166,7 @@ try {
                 for ($index=$transitions.Count-1; $index -ge 0; $index--) {
                     [uint32]$ignoredProtection = 0
                     $transition = $transitions[$index]
-                    if (![Gt559Native]::VirtualProtectEx($process,$transition.address,[UIntPtr]::new([uint64]5),$transition.protection,[ref]$ignoredProtection)) {
+                    if (![Gt562Native]::VirtualProtectEx($process,$transition.address,[UIntPtr]::new([uint64]5),$transition.protection,[ref]$ignoredProtection)) {
                         $restoreErrors += [Runtime.InteropServices.Marshal]::GetLastWin32Error()
                     }
                 }
@@ -183,7 +183,7 @@ try {
             }
             Write-Output 'All three original hook fingerprints restored.'
         }
-    } finally { [Gt559Native]::FreeLibrary($localDll) | Out-Null }
+    } finally { [Gt562Native]::FreeLibrary($localDll) | Out-Null }
     Write-Output ('Observer '+$Action+' completed. DLL remains resident until client exit.')
     Write-Output ('Logs: '+(Join-Path $env:LOCALAPPDATA 'GrowtopiaRewrite\analysis\5.59-packets'))
-} finally { [Gt559Native]::CloseHandle($process) | Out-Null }
+} finally { [Gt562Native]::CloseHandle($process) | Out-Null }

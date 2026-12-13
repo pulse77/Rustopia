@@ -23,7 +23,7 @@ thread-local depth guard avoids duplicate events when the receive APIs nest.
 
 ## Current verification
 
-2026-12-13: the current `build-filter/` DLL, SHA256
+2026-12-13: the pre-rename `build-filter/gt559_logger.dll`, SHA256
 `bdea55fbaf3c326797f1dc40ad93a571a571b1c5a1813bf8eb508d670ebb8cd3`,
 passed the native fixture and a live Start/traffic/Stop session on PID 25072.
 The session retained 67 real packets (55 RX, 12 TX) and five connection events,
@@ -32,18 +32,23 @@ protections and all three original hook fingerprints; Cheat Engine independently
 confirmed the restored bytes. See
 `docs/5.59-exe/networking/current-build-validation.md`.
 
+The subsequent source/artifact rename produces `build-filter/gt562_logger.dll`,
+SHA256 `d360ac4110ea3bc41a739048381d9e10485fe8b802d66147f917123aa5ca0972`.
+All six variants were rebuilt and their manifests verified. The renamed filtered
+fixture and PowerShell 5.1 controller checks passed; the renamed DLL has not
+been live-retested.
+
 No subtype-0x19 packet occurred in that live session, so live suppression was
 not exercised. The fixture covers all-reason suppression, short/ordinary packet
 boundaries, native ownership handling and restored sender after Stop. This
 filters one recovered application report family; it does not establish absence
 of other reporting or server-side detection.
 
-Current instructions re-verified every `Packet559`, `Event559` and selected peer
-field used by the logger. No `capture_abi.h` layout change was needed. All six
-existing build directories were regenerated with the current profile; only
-`build-filter` was injected. Use `-DllPath` pointing to
-`build-filter\gt559_logger.dll`; older DLLs already loaded into a client do not
-acquire the current targets or filter automatically.
+Current instructions re-verified every `Packet562`, `Event562` and selected peer
+field used by the logger. No layout change was needed. All six existing build
+directories were regenerated with the 5.62 names. Use `-DllPath` pointing to
+`build-filter\gt562_logger.dll`; older DLLs already loaded into a client do not
+acquire the current targets, names or filter automatically.
 
 The logger opens a console on Start (or reuses an attached console). Each captured
 RX/TX packet is printed by the writer thread, with direction, channel, size,
@@ -72,7 +77,7 @@ The build uses CMake/Ninja and the installed MSYS2 UCRT64 GCC toolchain:
 ```powershell
 & .\packet-capture\build.ps1
 Push-Location .\packet-capture\build-filter
-try { .\gt559_capture_fixture.exe --external-protection } finally { Pop-Location }
+try { .\gt562_capture_fixture.exe --external-protection } finally { Pop-Location }
 python .\packet-capture\inspect_capture.py '<printed fixture folder>' --fixture
 & "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\packet-capture\smoke-controller.ps1
 ```
@@ -91,7 +96,7 @@ the filter avoids freeing packets with existing queued references.
 
 `admin-diagnostics.ps1` performs one-shot elevated read-only checks.
 `admin-capture.ps1 -Action Check|Start|Stop` invokes only the capture controller
-using `build-filter\gt559_logger.dll`. Launch these through normal Windows
+using `build-filter\gt562_logger.dll`. Launch these through normal Windows
 UAC with `Start-Process -Verb RunAs`; they save transcripts below
 `%LOCALAPPDATA%\GrowtopiaRewrite\analysis\5.59-admin` and exit. There is no
 persistent elevated command listener. A fresh elevated process is needed for

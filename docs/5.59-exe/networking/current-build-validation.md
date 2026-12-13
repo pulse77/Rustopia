@@ -4,8 +4,10 @@ Validation date: 2026-12-13. Target PID 25072,
 `%LOCALAPPDATA%\Growtopia\Growtopia.exe`, module base
 `0x140000000`, image size 72,552,448, SHA256
 `04b009110c620db5e935744ddb7b94834bd0683f1a2630d8f6fee71817771321`.
-The tested `build-filter/gt559_logger.dll` SHA256 is
+The pre-rename `build-filter/gt559_logger.dll` tested in this session had SHA256
 `bdea55fbaf3c326797f1dc40ad93a571a571b1c5a1813bf8eb508d670ebb8cd3`.
+The later source/artifact rename produces `gt562_logger.dll`; that renamed
+binary passed the fixture but was not live-retested.
 Cheat Engine MCP supplied read-only live disassembly and memory reads. The
 existing elevated capture controller performed the explicitly requested DLL
 Start and Stop. No executable file was patched.

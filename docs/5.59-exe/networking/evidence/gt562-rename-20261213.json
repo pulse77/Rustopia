@@ -1,0 +1,40 @@
+{
+  "date_utc": "2026-12-13",
+  "rename": {
+    "dll": "gt562_logger.dll",
+    "fixture": "gt562_capture_fixture.exe",
+    "cmake_project": "gt562_packet_capture",
+    "exports": ["Gt562Start", "Gt562StartFixture", "Gt562Stop", "Gt562FixturePath"],
+    "layout_names": ["Packet562", "Event562"],
+    "layouts_changed": false,
+    "controller_references_updated": true
+  },
+  "builds": {
+    "build": "4441df9373d181afc58b31ea9696b4b0f22576f0ea4124d62b243d39a8172da6",
+    "build-api": "be0bb0ec44e99b73ea13c87ba50769d1539773911e44326390e4cedb8f87bedf",
+    "build-console": "7ad9d448b171de9c97ae2813b25bb4e734c7cc676e4b9f84e0f025387cb000fa",
+    "build-diagnostic": "17c9729c4ba0541d6c048e9cf350ea2c68cc42446f510a9e39d0555a9653dc7c",
+    "build-external": "7feecef0946fb9012d1ff6357dd4331db3f26dde2ed5eaf63930ca34dc17cbc3",
+    "build-filter": "d360ac4110ea3bc41a739048381d9e10485fe8b802d66147f917123aa5ca0972"
+  },
+  "all_manifest_hashes_verified": true,
+  "fixture": {
+    "session": "20261213T043933900Z-pid9788-fixture",
+    "passed": true,
+    "records": 13,
+    "packets": 11,
+    "events": 2,
+    "dropped": 0,
+    "invalid": 0,
+    "write_errors": 0,
+    "suppressed_integrity": 4,
+    "payload_sha256": "cbb6018d7a688fad30fb24728e7e1b533233951be4f35d8c5e41e025e3092626"
+  },
+  "powershell_5_1_controller_smoke_passed": true,
+  "renamed_dll_live_retested": false,
+  "prior_live_artifact": {
+    "name": "gt559_logger.dll",
+    "sha256": "bdea55fbaf3c326797f1dc40ad93a571a571b1c5a1813bf8eb508d670ebb8cd3",
+    "validation": "current-build-validation-20261213.json"
+  }
+}

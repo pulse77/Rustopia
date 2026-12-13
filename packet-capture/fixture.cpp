@@ -10,33 +10,33 @@
 #else
 #define NOINLINE __declspec(noinline)
 #endif
-static std::vector<Event559> pending;
+static std::vector<Event562> pending;
 static std::size_t pending_index=0;
 static unsigned send_calls=0,destroy_calls=0;
-NOINLINE int WINAPI FixtureSend(void*,std::uint8_t,Packet559* packet) {
+NOINLINE int WINAPI FixtureSend(void*,std::uint8_t,Packet562* packet) {
     ++send_calls;
     if(!packet) return -1;
     if(packet->flags & 0x80000000U) { SetLastError(0x5597); return -7; }
     delete[] static_cast<std::uint8_t*>(packet->data);
     packet->data=nullptr; SetLastError(0x5591); return 0;
 }
-static void WINAPI FixtureDestroy(Packet559* packet) {
+static void WINAPI FixtureDestroy(Packet562* packet) {
     ++destroy_calls;
     delete[] static_cast<std::uint8_t*>(packet->data);
     packet->data=nullptr;
     SetLastError(0x559f);
 }
-NOINLINE int WINAPI FixtureCheck(void*,Event559* event) {
+NOINLINE int WINAPI FixtureCheck(void*,Event562* event) {
     if(!event) return -1;
     if(pending_index>=pending.size()) { event->type=0; return 0; }
     *event=pending[pending_index++]; SetLastError(0x5592); return 1;
 }
-NOINLINE int WINAPI FixtureService(void* host,Event559* event,std::uint32_t) {
+NOINLINE int WINAPI FixtureService(void* host,Event562* event,std::uint32_t) {
     const int result=FixtureCheck(host,event); SetLastError(0x5593); return result;
 }
 static void require(bool condition,const char* message) { if(!condition) throw std::runtime_error(message); }
-static Packet559 make_packet(const std::vector<std::uint8_t>& bytes,std::uint32_t flags) {
-    Packet559 packet{}; packet.flags=flags; packet.length=bytes.size();
+static Packet562 make_packet(const std::vector<std::uint8_t>& bytes,std::uint32_t flags) {
+    Packet562 packet{}; packet.flags=flags; packet.length=bytes.size();
     if(!bytes.empty()) { packet.data=new std::uint8_t[bytes.size()]; std::memcpy(packet.data,bytes.data(),bytes.size()); }
     return packet;
 }
@@ -80,18 +80,18 @@ template<class F> static auto paced(F call) {
 int main(int argc,char** argv) {
     try {
         const bool external=argc>1 && std::strcmp(argv[1],"--external-protection")==0;
-        auto library=LoadLibraryW(L"gt559_logger.dll"); require(library!=nullptr,"DLL could not be loaded");
-        auto start=reinterpret_cast<DWORD(WINAPI*)(FixtureConfig559*)>(GetProcAddress(library,"Gt559StartFixture"));
-        auto stop=reinterpret_cast<DWORD(WINAPI*)(void*)>(GetProcAddress(library,"Gt559Stop"));
-        auto path=reinterpret_cast<DWORD(WINAPI*)(wchar_t*)>(GetProcAddress(library,"Gt559FixturePath"));
+        auto library=LoadLibraryW(L"gt562_logger.dll"); require(library!=nullptr,"DLL could not be loaded");
+        auto start=reinterpret_cast<DWORD(WINAPI*)(FixtureConfig562*)>(GetProcAddress(library,"Gt562StartFixture"));
+        auto stop=reinterpret_cast<DWORD(WINAPI*)(void*)>(GetProcAddress(library,"Gt562Stop"));
+        auto path=reinterpret_cast<DWORD(WINAPI*)(wchar_t*)>(GetProcAddress(library,"Gt562FixturePath"));
         require(start && stop && path,"Missing DLL export");
-        FixtureConfig559 config{FixtureMagic559,FixtureSend,FixtureService,FixtureCheck,FixtureDestroy};
+        FixtureConfig562 config{FixtureMagic562,FixtureSend,FixtureService,FixtureCheck,FixtureDestroy};
         const DWORD start_result=control([&]{return start(&config);},external);
         if(start_result!=0) throw std::runtime_error("Hooks did not start: "+std::to_string(start_result));
         std::uint8_t peer[0x40]{}; const std::uint32_t connect_id=123;
         std::memcpy(peer+0x1c,&connect_id,4); peer[0x24]=127; peer[0x27]=1;
         const std::uint16_t port=17091; std::memcpy(peer+0x28,&port,2);
-        volatile Send559 send_target=FixtureSend; volatile Service559 service_target=FixtureService; volatile Check559 check_target=FixtureCheck;
+        volatile Send562 send_target=FixtureSend; volatile Service562 service_target=FixtureService; volatile Check562 check_target=FixtureCheck;
         auto send=paced(send_target); auto service=paced(service_target); auto check=paced(check_target);
         std::vector<std::uint8_t> tx{3,0,0,0,'a','c','t','i','o','n','|','t','e','s','t','\n',0};
         auto accepted=make_packet(tx,1);
@@ -126,10 +126,10 @@ int main(int argc,char** argv) {
         require(send_calls==calls_before+3,"Ordinary traffic did not reach sender");
         std::vector<std::uint8_t> rx(300000,0x5a); rx[0]=4; rx[1]=rx[2]=rx[3]=0; rx[4]=0x19;
         auto incoming=make_packet(rx,1);
-        Event559 connected{}; connected.type=1; connected.peer=peer;
-        Event559 received{}; received.type=3; received.peer=peer; received.channel=1; received.packet=&incoming;
-        Event559 disconnected{}; disconnected.type=2; disconnected.peer=peer; disconnected.data=7;
-        pending={connected,received,disconnected}; Event559 event{};
+        Event562 connected{}; connected.type=1; connected.peer=peer;
+        Event562 received{}; received.type=3; received.peer=peer; received.channel=1; received.packet=&incoming;
+        Event562 disconnected{}; disconnected.type=2; disconnected.peer=peer; disconnected.data=7;
+        pending={connected,received,disconnected}; Event562 event{};
         require(check(peer,&event)==1 && event.type==1 && GetLastError()==0x5592,"Check-event changed");
         require(service(peer,&event,0)==1 && event.type==3 && GetLastError()==0x5593,"Nested receive changed");
         delete[] static_cast<std::uint8_t*>(incoming.data); incoming.data=nullptr;

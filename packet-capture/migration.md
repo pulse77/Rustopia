@@ -9,7 +9,14 @@ This is a retrospective of the packet-capture retarget, not a deployment guide. 
 3. **Checked the data layouts independently.** Compared the current instructions that populate and consume packet, event, and selected peer fields against `capture_abi.h`. The observed sizes and offsets agreed, so the header did not change.
 4. **Updated the version-dependent configuration.** Synchronized the executable identity and target metadata in the logger, build manifest generator, and controller checks. Rebuilt all six existing build directories and regenerated their manifests. Independently hashed the selected DLL to identify the exact artifact tested.
 5. **Validated in stages.** The native fixture and PowerShell controller smoke checks passed. The recorded live session then showed 67 packets (55 RX, 12 TX) and five connection events with zero reported drops, invalid records, or write errors. After Stop, all three original hook fingerprints were independently rechecked. This was one session on one build, not full protocol coverage.
-6. **Corrected the version label.** Updated current-build documentation to 5.62. Historical 5.59 references and filenames such as `gt559_logger.dll` were retained; the documentation correction did not change the binary.
+6. **Corrected the version label.** Updated current-build documentation to 5.62. This first correction changed documentation only and did not rename or rebuild the binary.
+7. **Renamed and rebuilt the actual artifacts.** Renamed the CMake targets,
+   `gt562_logger.dll`, `gt562_capture_fixture.exe`, exported `Gt562*` entry
+   points, internal `*562` layout/type names, fixture handshake, console title,
+   and controller/diagnostic references. Rebuilt all six variants and verified
+   every manifest hash. The renamed filtered fixture and PowerShell 5.1
+   controller checks passed. The pre-rename DLL remains the artifact covered by
+   the recorded live session; the renamed DLL was not live-retested.
 
 ## How the packet-capture offsets were recovered
 
@@ -48,8 +55,9 @@ are relative to the report body, which is different.
 | `Event` | Host service `0x1412fcd10` and event-check `0x1412fccc0` clear the type, peer, and packet fields. Event dispatch `0x1412fd740` populates type `+0x00`, peer `+0x08`, event data `+0x14`, and packet `+0x18`. Peer-receive `0x1412fc2d0` writes the channel through event `+0x10`. Together these established a 32-byte event with type `+0x00`, peer `+0x08`, channel `+0x10`, data `+0x14`, and packet `+0x18`. |
 | Selected `Peer` fields | Host-connect `0x1412fad70` copies the eight-byte address record to peer `+0x24` and writes connect ID at `+0x1c`. The first four address bytes are the recorded IPv4 value; the port is a host-order 16-bit value at `+0x28`. Peer-send's state and channel-count accesses corroborated `+0x38` and `+0x48`. These are selected offsets, not a claim to have recovered the entire peer structure. |
 
-The resulting definitions are in `packet-capture/capture_abi.h`. Despite the
-historical `Packet559`/`Event559` names, no layout change was needed for 5.62.
+The resulting definitions are in `packet-capture/capture_abi.h`. The original
+`Packet559`/`Event559` names became `Packet562`/`Event562` during the artifact
+rename; the layouts themselves did not change.
 
 The logger's use follows directly from those instructions. On TX, the send
 boundary supplies the packet object. On RX, the service/event boundary supplies
