@@ -34,7 +34,7 @@ fn modern() -> Session {
     s
 }
 fn slots(name: &str) -> [Option<Variant>; 7] {
-    let mut slots = std::array::from_fn(|_| None);
+    let mut slots: [Option<Variant>; 7] = std::array::from_fn(|_| None);
     slots[0] = Some(Variant::String(name.as_bytes().to_vec()));
     slots
 }
@@ -417,4 +417,103 @@ fn current_profile_login_version_and_token_shape() {
     assert_eq!(s.login_text().unwrap(), "protocol|228\ngame_version|5.62\n");
     s.options.login = Some("protocol|227\nltoken|example\n".into());
     assert_eq!(s.login_text().unwrap(), "protocol|228\nltoken|example\n");
+}
+
+#[test]
+fn modern_auth_session_uses_ltoken_and_builds_native_transfer_login() {
+    use crate::network::auth::{AccountInfo, AuthSession, SessionToken};
+    let session = AuthSession {
+        token: SessionToken::new("fixture-token"),
+        account: AccountInfo::new("TestOne", "growtopia", 2),
+        expires_in: Duration::from_secs(120),
+    };
+    let mut s = Session::with_options(
+        "Guest",
+        None,
+        ConnectionOptions {
+            profile: ProtocolVersion::Modern562,
+            auth_session: Some(session),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        s.login_text().unwrap(),
+        "protocol|228\nltoken|fixture-token\nplatformID|0\nadc|0\n"
+    );
+    assert!(!s.status().contains("fixture-token"));
+    let mut slots: [Option<Variant>; 7] = std::array::from_fn(|_| None);
+    slots[0] = Some(Variant::String(b"OnSendToServer".to_vec()));
+    slots[1] = Some(Variant::Int(17236));
+    slots[2] = Some(Variant::Int(7));
+    slots[3] = Some(Variant::Int(42));
+    slots[4] = Some(Variant::String(b"127.0.0.1|door-1|uuid-1".to_vec()));
+    slots[6] = Some(Variant::String(b"TestOne".to_vec()));
+    s.callback_for(-1, slots).unwrap();
+    let endpoint = s.take_redirect().unwrap();
+    assert_eq!(endpoint.port(), 17236);
+    let transfer = s.login_text().unwrap();
+    for expected in [
+        "tankIDName|TestOne\n",
+        "tankIDPass|\n",
+        "user|42\n",
+        "token|7\n",
+        "UUIDToken|uuid-1\n",
+        "doorID|door-1\n",
+        "game_version|5.62\n",
+    ] {
+        assert!(
+            transfer.contains(expected),
+            "missing {expected:?} in {transfer:?}"
+        );
+    }
+    assert!(!transfer.contains("ltoken|"));
+}
+
+#[test]
+fn account_session_cannot_be_combined_with_legacy_fields_or_templates() {
+    use crate::network::auth::{AccountInfo, AuthSession, SessionToken};
+    let session = || AuthSession {
+        token: SessionToken::new("token"),
+        account: AccountInfo::new("TestOne", "growtopia", 2),
+        expires_in: Duration::from_secs(120),
+    };
+    let mut options = ConnectionOptions {
+        profile: ProtocolVersion::Modern562,
+        auth_session: Some(session()),
+        ..Default::default()
+    };
+    assert!(options.validate().is_ok());
+    options.login = Some("protocol|228\n".into());
+    assert!(options.validate().is_err());
+    options.login = None;
+    options.grow_id = Some(("Name".into(), "pw".into()));
+    assert!(options.validate().is_err());
+    let legacy = ConnectionOptions {
+        auth_session: Some(session()),
+        ..Default::default()
+    };
+    assert!(legacy.validate().is_err());
+}
+
+#[test]
+fn modern_redirect_rejects_public_transfer_endpoints() {
+    let mut s = Session::with_options(
+        "Probe",
+        None,
+        ConnectionOptions {
+            profile: ProtocolVersion::Modern562,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let mut slots: [Option<Variant>; 7] = std::array::from_fn(|_| None);
+    slots[0] = Some(Variant::String(b"OnSendToServer".to_vec()));
+    slots[1] = Some(Variant::Int(17091));
+    slots[2] = Some(Variant::Int(7));
+    slots[3] = Some(Variant::Int(42));
+    slots[4] = Some(Variant::String(b"8.8.8.8||uuid".to_vec()));
+    slots[6] = Some(Variant::String(b"Probe".to_vec()));
+    let error = s.callback_for(-1, slots).unwrap_err();
+    assert!(error.contains("non-private"), "{error}");
 }

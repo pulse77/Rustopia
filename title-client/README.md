@@ -73,6 +73,37 @@ See [GrowID implementation and limits](../docs/growid/README.md) and the
 complete [login and authentication flow](../docs/login-flow/README.md) for
 discovery, credential processing, token boundaries and fixture validation.
 
+## 5.62 account authentication (private synthetic provider)
+
+The modern profile now has an explicit account/guest choice. Account mode sends
+the Grow ID and password only to a **loopback** authentication provider and
+sends only the issued `ltoken` to the game server. Use:
+
+```powershell
+.\target\debug\growtopia-rs.exe --protocol 5.62 --server 127.0.0.1:17491 `
+  --auth-server http://127.0.0.1:17492/mock-auth --auth-mode account `
+  --assets $env:LOCALAPPDATA\Growtopia --items "$env:LOCALAPPDATA\Growtopia\cache\items.dat"
+```
+
+Enable **Sign in with Grow ID**, enter a synthetic fixture account
+(`test1`/`testpass` or `test2`/`testpass`), and press Connect. The client shows
+authentication progress, rejection/retry, `Signed in as …`, **Log out**, and
+requires an explicit game-server `SetHasGrowID` identity confirmation before it
+reports `Authenticated`. Guest mode remains separate and never claims an
+account. Expired/revoked sessions return to the login panel; they do not fall
+back to guest.
+
+The auth provider and game endpoint must be loopback/private. The fixture is
+built with `scripts/modern559-build-fixture.ps1 -Auth` and run with
+`scripts/modern559-run-fixture.ps1`; see
+[the implementation milestone](../docs/login-flow/5.62-auth-implementation.md).
+This does not reproduce the native WebView2 page, production HTTPS identity
+service, captcha, or Google/Apple/Ubisoft identity providers.
+
+`--auth-smoke` and `--auth-cancel-smoke` are automated window checks for
+account entry, world entry, logout, account switching, reconnection and
+cancellation. They use only the synthetic fixture accounts.
+
 ## Chat
 
 In a world, press Enter or click the chat bubble to open chat. Type a message

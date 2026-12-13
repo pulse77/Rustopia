@@ -176,7 +176,17 @@ pub fn run(
     let settings = TitleSettings::default();
     let selector = Selector::default();
     let secondary = SecondaryState::new(&Save::default());
+    let auth_state = crate::network::auth::AuthState::LoggedOut;
+    let auth = crate::render::AuthView {
+        account_mode: false,
+        username: "",
+        password: "",
+        server: "",
+        state: &auth_state,
+    };
     let mut view = View {
+        login_mode: crate::render::LoginMode::Legacy,
+        auth,
         page: Page::Title,
         settings: &settings,
         profile: "benchmark",
@@ -487,7 +497,17 @@ fn window_frame(
             time.elapsed(),
         )
         .unwrap();
+    let auth_state = crate::network::auth::AuthState::LoggedOut;
+    let auth = crate::render::AuthView {
+        account_mode: false,
+        username: "",
+        password: "",
+        server: "",
+        state: &auth_state,
+    };
     let view = View {
+        login_mode: crate::render::LoginMode::Legacy,
+        auth,
         page: Page::World,
         settings: &b.settings,
         profile: "benchmark",

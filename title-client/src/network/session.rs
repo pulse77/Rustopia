@@ -102,6 +102,12 @@ pub struct Session {
     social: social::Social,
     trade: Option<trade::Trade>,
     pub has_grow_id: bool,
+    /// Account name explicitly confirmed by the game server. Runtime must not
+    /// treat transport acceptance alone as authenticated.
+    pub confirmed_account: Option<String>,
+    /// Set when the game server sends logon_fail/logoff. The runtime uses this
+    /// to distinguish an expired/revoked account session from a transport error.
+    pub logon_rejected: bool,
     /// Server-confirmed credentials awaiting application to the local settings.
     pub account_update: Option<(String, Option<String>)>,
     grow_id_deadline: Option<Duration>,
@@ -157,6 +163,8 @@ impl Session {
             social: Default::default(),
             trade: None,
             has_grow_id: false,
+            confirmed_account: None,
+            logon_rejected: false,
             account_update: None,
             grow_id_deadline: None,
             profile: ProtocolVersion::Legacy2994,
@@ -210,6 +218,8 @@ impl Session {
         }
     }
     pub fn disconnected(&mut self) {
+        self.confirmed_account = None;
+        self.logon_rejected = false;
         self.grow_id_deadline = None;
         self.sounds.clear();
         self.talk_bubbles.clear();
@@ -234,6 +244,7 @@ impl Session {
     }
     pub fn fail(&mut self, error: impl Into<String>) {
         self.grow_id_deadline = None;
+        self.confirmed_account = None;
         self.sounds.clear();
         self.talk_bubbles.clear();
         self.redirect = None;
@@ -351,6 +362,7 @@ impl Session {
             Message::Text(text) => {
                 match wire::field(text, b"action") {
                     Some(b"logon_fail" | b"logoff") => {
+                        self.logon_rejected = true;
                         self.fail("server rejected login or logged off")
                     }
                     Some(b"log") => {
@@ -666,13 +678,17 @@ impl Session {
                 };
                 let id = String::from_utf8(id.clone()).map_err(|_| "invalid GrowID encoding")?;
                 let password = if name == b"SetHasGrowID" {
-                    let Some(Variant::String(password)) = &slots[3] else {
-                        return Err("SetHasGrowID needs a password string".into());
-                    };
-                    Some(
-                        String::from_utf8(password.clone())
-                            .map_err(|_| "invalid password encoding")?,
-                    )
+                    match &slots[3] {
+                        Some(Variant::String(password)) => Some(
+                            String::from_utf8(password.clone())
+                                .map_err(|_| "invalid password encoding")?,
+                        ),
+                        // Modern 5.62 authenticates through the identity provider;
+                        // the game callback may confirm only the name and must not
+                        // overwrite the issued session with a legacy password field.
+                        None if self.profile.modern() => None,
+                        _ => return Err("SetHasGrowID needs a password string".into()),
+                    }
                 } else {
                     None
                 };
@@ -682,10 +698,13 @@ impl Session {
             };
             self.has_grow_id = enabled;
             if let Some((id, password)) = update {
+                self.confirmed_account = Some(id.clone());
                 // A following rename in the same network poll must not discard
                 // the password supplied by SetHasGrowID just before it.
                 let password = password.or_else(|| self.account_update.take().and_then(|(_, p)| p));
                 self.account_update = Some((id, password));
+            } else {
+                self.confirmed_account = None;
             }
             self.grow_id_deadline = None;
             return Ok(());

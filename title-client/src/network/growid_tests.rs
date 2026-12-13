@@ -165,7 +165,7 @@ fn legacy_login_includes_explicit_credentials_and_guest_login_omits_them() {
 
 #[test]
 fn legacy_login_forwards_consent_records_and_discovery_meta() {
-    let mut s = Session::with_options(
+    let s = Session::with_options(
         "Pulse",
         None,
         ConnectionOptions {
@@ -194,4 +194,29 @@ fn legacy_login_forwards_consent_records_and_discovery_meta() {
         };
         assert!(options.validate().is_err());
     }
+}
+
+#[test]
+fn modern_identity_confirmation_sets_account_without_a_legacy_password() {
+    let mut s = Session::with_options(
+        "Probe",
+        None,
+        ConnectionOptions {
+            profile: crate::protocol::ProtocolVersion::Modern562,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    s.callback_for(
+        -1,
+        [
+            Some(Variant::String(b"SetHasGrowID".to_vec())),
+            Some(Variant::Int(1)),
+            Some(Variant::String(b"TestOne".to_vec())),
+        ],
+    )
+    .unwrap();
+    assert!(s.has_grow_id);
+    assert_eq!(s.confirmed_account.as_deref(), Some("TestOne"));
+    assert_eq!(s.account_update, Some(("TestOne".into(), None)));
 }

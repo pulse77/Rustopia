@@ -20,7 +20,8 @@ Related material: [server connection research](../server-connection-research.md)
 [GrowID recovery](../growid/README.md), [GrowID static callbacks](../growid/static-callbacks.md),
 [title save recovery](../title-save.md), the
 [5.62 sign-in capture report](../5.59-packets/20261213T130214163Z-pid23456/README.md),
-and the [5.62 authentication knowledge transfer](5.62-authentication-knowledge-transfer.md).
+the [5.62 authentication knowledge transfer](5.62-authentication-knowledge-transfer.md),
+and the [5.62 authentication implementation milestone](5.62-auth-implementation.md).
 
 ## 1. From typing credentials to Connect
 
@@ -181,10 +182,13 @@ a **WebView2 page** at `login.growtopiagame.com/player/login/dashboard`, the pag
 handles the Grow ID/password and returns an opaque token through the JS bridge
 (`pagecontent`/`?token=`), and the client sends that token as `ltoken|`. See
 [the 5.62 authentication knowledge transfer](5.62-authentication-knowledge-transfer.md).
-The Rust client still requires caller-supplied `--login-file` /
-`--transfer-login-file` templates for 5.62 and does not implement the page/token
-stage yet; no claim is made about producing a valid `ltoken` until that stage is
-implemented and tested against a controlled identity service.
+The current Rust milestone implements a **native account panel and a loopback
+synthetic identity provider** with an explicit token/confirmation lifecycle; it
+does not yet embed the native WebView2 page or the production HTTPS identity
+service. See the [implementation milestone](5.62-auth-implementation.md) for the
+state machine, fixture contract, validation results and remaining gaps. The
+`--login-file`/`--transfer-login-file` options remain explicit investigation
+escape hatches, not the normal private-login path.
 
 The `PLAYER.AUTHENTICATION` analytics event (`eventType|102_...`) reports the
 outcome; it does not grant access.
@@ -264,13 +268,15 @@ The opt-in tests are
 - **2.994 server redirects.** `OnSendToServer` parsing and transfer login remain
   modern-profile only. The supplied 2.994 fixture never redirects, so the
   transfer field set for 2.994 is unverified.
-- **5.62 token acquisition.** Examined: the login screen is WebView2-hosted at
-  `login.growtopiagame.com/player/login/dashboard`, the page returns
-  `status`/`message`/`token`/`url`/`accountType`/`accountAge` and the client uses
-  `ltoken|`. The exact page POST schema, token-delivery precedence,
-  expiry/refresh semantics and 5.62 function addresses remain unrecovered. No
-  mock identity service has been implemented yet, so 5.62 login still requires
-  captured templates and fresh-token issuance is not claimed.
+- **5.62 token acquisition.** Native behavior examined: the login screen is
+  WebView2-hosted at `login.growtopiagame.com/player/login/dashboard`, the page
+  returns `status`/`message`/`token`/`url`/`accountType`/`accountAge` and the
+  client uses `ltoken|`. The [implementation milestone](5.62-auth-implementation.md)
+  now provides a native panel and a loopback synthetic identity provider with
+  token issuance, expiry, revocation, confirmation, cancellation and logout.
+  The exact native page POST schema, token-delivery precedence, refresh
+  semantics and production identity contracts remain unrecovered, and the
+  provider behavior is explicitly synthetic.
 - **Transport security.** Only the ENet application boundary and the local
   plain-HTTP discovery request are covered. TLS/certificate behavior of the
   original HTTP component is not recovered.

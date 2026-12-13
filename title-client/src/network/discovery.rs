@@ -195,6 +195,11 @@ pub fn parse_response(bytes: &[u8]) -> Result<Located, String> {
                 .all(|b| b.is_ascii_graphic() && b != b'|' && b != b'\\')
     });
     let endpoint = resolve(&server, port)?;
+    if !crate::network::is_private_endpoint(endpoint) {
+        return Err(
+            "discovery returned a public endpoint; private-fixture policy blocks it".into(),
+        );
+    }
     Ok(Located {
         endpoint,
         server,
@@ -344,6 +349,12 @@ mod tests {
                 .unwrap_err()
                 .contains("port 0")
         );
+    }
+
+    #[test]
+    fn public_discovered_endpoints_are_rejected() {
+        let error = parse_response(b"server|8.8.8.8\nport|17091\n").unwrap_err();
+        assert!(error.contains("public endpoint"), "{error}");
     }
 
     #[test]

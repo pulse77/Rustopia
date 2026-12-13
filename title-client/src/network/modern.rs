@@ -18,6 +18,9 @@ pub struct ConnectionOptions {
     pub gdpr: Option<i32>,
     /// `meta` value returned by `server_data.php` for this connection.
     pub meta: Option<String>,
+    /// Identity-provider session for 5.62. Only the opaque token enters the
+    /// game login; the password is never stored here.
+    pub auth_session: Option<crate::network::auth::AuthSession>,
 }
 impl ConnectionOptions {
     pub fn validate(&self) -> Result<(), String> {
@@ -68,6 +71,30 @@ impl ConnectionOptions {
             {
                 return Err("server meta must be 1..=256 printable bytes without | or \\.".into());
             }
+        }
+        if let Some(session) = &self.auth_session {
+            if !self.profile.modern() {
+                return Err("account sessions require --protocol 5.62".into());
+            }
+            if session.token.is_empty() || session.token.as_str().len() > 4096 {
+                return Err("account session has an invalid token".into());
+            }
+            if session.account.name.is_empty()
+                || session.account.name.len() > 18
+                || !session
+                    .account
+                    .name
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric())
+            {
+                return Err("account session name must be 1..18 ASCII letters or digits".into());
+            }
+            if self.login.is_some() {
+                return Err("choose either --login-file or an account session, not both".into());
+            }
+        }
+        if self.auth_session.is_some() && self.grow_id.is_some() {
+            return Err("account sessions and legacy GrowID fields cannot be combined".into());
         }
         Ok(())
     }
@@ -210,6 +237,15 @@ impl Session {
             return Ok(text);
         }
         let Some(route) = &self.transfer else {
+            if let Some(session) = &self.options.auth_session {
+                // Captured 5.62 initial token packet: protocol, ltoken,
+                // platformID and adc, with no game_version or requestedName.
+                return Ok(format!(
+                    "protocol|{}\nltoken|{}\nplatformID|0\nadc|0\n",
+                    self.profile.number(),
+                    session.token.as_str()
+                ));
+            }
             let Some(initial) = &self.options.login else {
                 return Ok(default);
             };
@@ -230,7 +266,30 @@ impl Session {
         {
             return Err("redirect needs a fresh full game login template (--transfer-login-file); token-only login cannot supply device/account fields".into());
         }
-        let mut text = template.cloned().unwrap_or(default);
+        let native_transfer = self.options.transfer_login.is_none()
+            && (self.options.auth_session.is_some() || self.options.login.is_none());
+        let mut text = if native_transfer {
+            if let Some(session) = &self.options.auth_session {
+                format!(
+                    "tankIDName|{}\ntankIDPass|\nrequestedName|{}\nprotocol|{}\ngame_version|{}\nuser|{}\nf|1\n",
+                    session.account.name,
+                    self.name,
+                    self.profile.number(),
+                    self.profile.version(),
+                    route.user
+                )
+            } else {
+                format!(
+                    "requestedName|{}\nprotocol|{}\ngame_version|{}\nuser|{}\nf|1\n",
+                    self.name,
+                    self.profile.number(),
+                    self.profile.version(),
+                    route.user
+                )
+            }
+        } else {
+            template.cloned().unwrap_or(default)
+        };
         text = set_field(&text, "protocol", &self.profile.number().to_string());
         text = set_field(&text, "game_version", self.profile.version());
         text = set_field(&text, "user", &route.user.to_string());
@@ -329,8 +388,12 @@ impl Session {
                 let ip: IpAddr = parts[0]
                     .parse()
                     .map_err(|_| "transfer host must be a literal IP address")?;
-                if port == 0 || ip.is_unspecified() || ip.is_multicast() {
-                    return Err("invalid transfer endpoint".into());
+                if port == 0
+                    || ip.is_unspecified()
+                    || ip.is_multicast()
+                    || !crate::network::is_private_ip(ip)
+                {
+                    return Err("invalid or non-private transfer endpoint".into());
                 }
                 let uuid = parts
                     .get(2)

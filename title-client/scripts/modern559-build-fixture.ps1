@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$OutputDirectory,[switch]$Legacy)
+param([Parameter(Mandatory)][string]$OutputDirectory,[switch]$Legacy,[switch]$Auth)
 $ErrorActionPreference='Stop'
 $clientRoot=Split-Path $PSScriptRoot -Parent
 $workspaceRoot=Split-Path $clientRoot -Parent
@@ -13,8 +13,13 @@ foreach($file in @('main.cpp','protocol.hpp','items.hpp','gameplay.hpp','session
 Copy-Item -LiteralPath (Join-Path $serverRoot 'items') -Destination (Join-Path $sourceRoot 'items') -Recurse
 $options = @()
 if ($Legacy) { $options += '--legacy' }
+if ($Auth) { Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'mock_auth.hpp') -Destination (Join-Path $sourceRoot 'mock_auth.hpp') }
 python (Join-Path $PSScriptRoot 'modern559-patch-fixture.py') $sourceRoot @options
 if($LASTEXITCODE -ne 0){throw 'Modern fixture patch failed'}
+if ($Auth) {
+    python (Join-Path $PSScriptRoot 'modern562-auth-patch.py') $sourceRoot
+    if($LASTEXITCODE -ne 0){throw 'Auth fixture patch failed'}
+}
 $enetRoot=Join-Path $serverRoot 'vendor/enet'
 $buildRoot=Join-Path $outputRoot 'fixture-build'
 New-Item -ItemType Directory -Path $buildRoot | Out-Null

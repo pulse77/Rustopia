@@ -1,3 +1,19 @@
+pub(crate) mod auth;
+
+/// Private-fixture policy: game and discovery endpoints must be loopback or
+/// RFC1918/ULA/link-local. This prevents a discovered public host from
+/// receiving credentials or an issued session token.
+pub fn is_private_ip(ip: std::net::IpAddr) -> bool {
+    match ip {
+        std::net::IpAddr::V4(ip) => ip.is_loopback() || ip.is_private() || ip.is_link_local(),
+        std::net::IpAddr::V6(ip) => {
+            ip.is_loopback() || ip.is_unique_local() || ip.is_unicast_link_local()
+        }
+    }
+}
+pub fn is_private_endpoint(endpoint: std::net::SocketAddr) -> bool {
+    is_private_ip(endpoint.ip())
+}
 pub(crate) mod dialog_probe;
 pub(crate) mod discovery;
 pub(crate) mod door_probe;
@@ -63,6 +79,12 @@ impl Connection {
     ) -> Result<Self, String> {
         if endpoint.port() == 0 || endpoint.ip().is_unspecified() || endpoint.ip().is_multicast() {
             return Err("private server requires a unicast IP address and nonzero port".into());
+        }
+        if !is_private_endpoint(endpoint) {
+            return Err(
+                "This milestone only connects to loopback or private game endpoints; public endpoints are blocked."
+                    .into(),
+            );
         }
         let cached_bytes = cache.map(read_items).transpose()?;
         let modern_bytes = match cached_bytes
@@ -202,7 +224,10 @@ impl Connection {
                 {
                     return Err(format!(
                         "Local item catalog v{} ({} items) differs from the server catalog v{} ({} items). Select the item file used by this server.",
-                        modern.version, modern.records.len(), wire.version, wire.records.len()
+                        modern.version,
+                        modern.records.len(),
+                        wire.version,
+                        wire.records.len()
                     ));
                 }
                 println!(
@@ -278,8 +303,8 @@ pub fn read_items(path: &Path) -> Result<Vec<u8>, String> {
 }
 pub fn check_items(path: &Path) -> Result<(), String> {
     let bytes = read_items(path)?;
-    let database = crate::items::ItemDatabase::parse_offline(&bytes)
-        .map_err(|error| error.to_string())?;
+    let database =
+        crate::items::ItemDatabase::parse_offline(&bytes).map_err(|error| error.to_string())?;
     println!(
         "items: validated version={} count={} hash={}",
         database.version,

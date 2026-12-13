@@ -1,4 +1,5 @@
 use crate::links::launch as launch_link;
+use crate::network::auth::{AuthProvider, AuthState, HttpAuthProvider};
 use crate::secondary::{PERSONAL_MASKS, SecondaryState};
 use crate::{
     render::{self, Action, Canvas, Page, Resources, View},
@@ -50,6 +51,10 @@ struct Options {
     smoke: bool,
     write_save: Option<PathBuf>,
     discover: Option<(String, u16)>,
+    auth_server: String,
+    auth_account_mode: bool,
+    auth_smoke: bool,
+    auth_cancel_smoke: bool,
 }
 
 fn edit_chat_text(draft: &mut String, event: &KeyboardInput, ctrl: bool) {
@@ -131,6 +136,10 @@ impl Options {
         let mut write_save = None;
         let mut server = None;
         let mut discover = None;
+        let mut auth_server = "http://127.0.0.1:17092/mock-auth".to_string();
+        let mut auth_account_mode = false;
+        let mut auth_smoke = false;
+        let mut auth_cancel_smoke = false;
         let mut connection_options = crate::network::ConnectionOptions::default();
         let mut growid = None;
         let mut growid_password = None;
@@ -217,6 +226,24 @@ impl Options {
                         crate::network::discovery::DEFAULT_PORT,
                     )?)
                 }
+                "--auth-server" => {
+                    auth_server = args
+                        .next()
+                        .ok_or("--auth-server needs a loopback URL such as http://127.0.0.1:17092/mock-auth")?;
+                }
+                "--auth-mode" => {
+                    auth_account_mode = match args
+                        .next()
+                        .ok_or("--auth-mode needs guest or account")?
+                        .as_str()
+                    {
+                        "guest" => false,
+                        "account" => true,
+                        _ => return Err("--auth-mode must be guest or account".into()),
+                    };
+                }
+                "--auth-smoke" => auth_smoke = true,
+                "--auth-cancel-smoke" => auth_cancel_smoke = true,
                 "--network-probe" => network_probe = true,
                 "--multiplayer-probe" => {
                     multiplayer_probe = true;
@@ -448,9 +475,27 @@ impl Options {
             }
             _ => return Err("--growid and --growid-password-file must be used together".into()),
         }
+        if auth_smoke || auth_cancel_smoke {
+            if !connection_options.profile.modern() {
+                return Err("auth smoke modes require --protocol 5.62".into());
+            }
+            auth_account_mode = true;
+            smoke = true;
+            crate::network::auth::HttpAuthProvider::new(&auth_server)?;
+        }
+        if auth_account_mode {
+            if !connection_options.profile.modern() {
+                return Err("--auth-mode account requires --protocol 5.62".into());
+            }
+            crate::network::auth::HttpAuthProvider::new(&auth_server)?;
+        }
         Ok(Self {
             server,
             discover,
+            auth_server,
+            auth_account_mode,
+            auth_smoke,
+            auth_cancel_smoke,
             connection_options,
             network_probe,
             world_select_probe,
@@ -501,6 +546,16 @@ struct Client {
     discovery_job: Option<crate::network::discovery::Job>,
     discovered_meta: Option<String>,
     connection_options: crate::network::ConnectionOptions,
+    auth: crate::network::auth::AuthState,
+    auth_job: Option<crate::network::auth::AuthJob>,
+    auth_account_mode: bool,
+    auth_username: String,
+    auth_password: String,
+    auth_server: String,
+    auth_attempt: u64,
+    auth_smoke: bool,
+    auth_cancel_smoke: bool,
+    auth_confirm_deadline: Option<std::time::Instant>,
     connection: Option<crate::network::Connection>,
     selector: crate::world_view::Selector,
     world_renderer: crate::world_view::WorldRenderer,
@@ -544,6 +599,14 @@ struct Client {
 impl Client {
     fn view(&self, time: f32) -> View<'_> {
         View {
+            login_mode: crate::render::LoginMode::from_options(&self.connection_options),
+            auth: crate::render::AuthView {
+                account_mode: self.auth_account_mode,
+                username: &self.auth_username,
+                password: &self.auth_password,
+                server: &self.auth_server,
+                state: &self.auth,
+            },
             page: self.page,
             settings: &self.settings,
             server_address: &self.server_address,
@@ -560,6 +623,9 @@ impl Client {
         }
     }
     fn navigate(&mut self, page: Page, time: f32) {
+        if page != Page::Online {
+            self.cancel_auth();
+        }
         if !self.world_options {
             self.connection = None;
         }
@@ -641,7 +707,27 @@ impl Client {
     }
     fn connect_endpoint(&mut self, endpoint: std::net::SocketAddr, _time: f32) {
         let mut options = self.connection_options.clone();
-        if !options.profile.modern() {
+        if options.profile.modern() {
+            if self.auth_account_mode {
+                if self.auth.is_expired(std::time::Instant::now()) {
+                    self.auth = AuthState::Expired {
+                        message: "Session expired. Sign in again.".into(),
+                    };
+                    self.message = Some("Session expired. Sign in again.".into());
+                    return;
+                }
+                let Some(session) = self.auth.session() else {
+                    self.message =
+                        Some("Sign in with a Grow ID before connecting as an account.".into());
+                    return;
+                };
+                options.auth_session = Some(session);
+            } else {
+                options.auth_session = None;
+                self.auth = AuthState::Guest;
+            }
+            options.meta = self.discovered_meta.clone();
+        } else {
             options.grow_id = self.settings.use_grow_id.then(|| {
                 (
                     self.settings.grow_id.clone(),
@@ -658,9 +744,25 @@ impl Client {
             self.message = Some(error);
             return;
         }
+        let session_name = if options.profile.modern() && self.auth_account_mode {
+            let Some(account) = self.auth.account() else {
+                self.message = Some("Sign in before connecting as an account.".into());
+                return;
+            };
+            account.name.clone()
+        } else {
+            let name = self.settings.name.trim();
+            if name.is_empty() {
+                self.message = Some(
+                    "Enter a guest name, or enable Grow ID sign-in to use an account name.".into(),
+                );
+                return;
+            }
+            name.to_string()
+        };
         match crate::network::Connection::connect_with_options(
             endpoint,
-            &self.settings.name,
+            &session_name,
             self.items_path.as_deref(),
             Some(self.media_config.clone()),
             options,
@@ -681,6 +783,127 @@ impl Client {
             }
             Err(error) => self.message = Some(error),
         }
+    }
+    fn begin_auth(&mut self) {
+        self.auth_confirm_deadline = None;
+        let provider = match HttpAuthProvider::new(&self.auth_server) {
+            Ok(provider) => provider,
+            Err(error) => {
+                self.auth = AuthState::Rejected {
+                    message: error.clone(),
+                };
+                self.message = Some(error);
+                return;
+            }
+        };
+        let username = self.auth_username.trim().to_string();
+        let password = self.auth_password.clone();
+        match provider.begin(&username, &password) {
+            Ok(job) => {
+                self.auth_attempt = self.auth_attempt.wrapping_add(1);
+                self.auth = AuthState::Authenticating {
+                    attempt: self.auth_attempt,
+                };
+                self.auth_job = Some(job);
+                self.message = Some("Signing in...".into());
+                self.dirty = true;
+            }
+            Err(error) => {
+                self.auth = AuthState::Rejected {
+                    message: error.clone(),
+                };
+                self.message = Some(error);
+                self.dirty = true;
+            }
+        }
+    }
+    fn poll_auth(&mut self, time: f32) {
+        if let Some(job) = self.auth_job.as_mut()
+            && let Some(result) = job.poll()
+        {
+            self.auth_job = None;
+            match result {
+                Ok(session) => {
+                    self.auth = AuthState::AwaitingGameServer {
+                        account: session.account.clone(),
+                        token: session.token.clone(),
+                        expires_at: session.expires_at(),
+                    };
+                    self.auth_confirm_deadline =
+                        Some(std::time::Instant::now() + std::time::Duration::from_secs(10));
+                    self.message = Some(format!(
+                        "Signed in as {}; connecting to the game server...",
+                        session.account.name
+                    ));
+                    self.begin_connect(time);
+                }
+                Err(error) => {
+                    let message = error.message();
+                    self.auth_confirm_deadline = None;
+                    self.auth = if error.is_expired() {
+                        AuthState::Expired {
+                            message: message.clone(),
+                        }
+                    } else {
+                        AuthState::Rejected {
+                            message: message.clone(),
+                        }
+                    };
+                    self.message = Some(message);
+                }
+            }
+            self.dirty = true;
+        }
+        if self.auth.is_expired(std::time::Instant::now()) {
+            let message = "Session expired. Sign in again.".to_string();
+            let connected = self.connection.is_some();
+            self.auth = AuthState::Expired {
+                message: message.clone(),
+            };
+            self.auth_job = None;
+            self.auth_confirm_deadline = None;
+            self.message = Some(message);
+            if connected {
+                self.connection = None;
+                self.navigate(Page::Online, time);
+            }
+            self.dirty = true;
+        }
+    }
+    fn cancel_auth(&mut self) {
+        self.auth_confirm_deadline = None;
+        if let Some(mut job) = self.auth_job.take() {
+            job.cancel();
+            if matches!(
+                self.auth,
+                AuthState::Authenticating { .. } | AuthState::AwaitingGameServer { .. }
+            ) {
+                self.auth = AuthState::Cancelled;
+            }
+            self.dirty = true;
+        }
+    }
+    fn logout(&mut self, time: f32) {
+        let token = self.auth.token().cloned();
+        if let Some(token) = token
+            && let Ok(provider) = HttpAuthProvider::new(&self.auth_server)
+        {
+            provider.logout(&token);
+        }
+        self.cancel_auth();
+        if let Some(connection) = &mut self.connection {
+            connection.session.quit();
+            connection.poll();
+        }
+        self.connection = None;
+        self.auth = AuthState::LoggedOut;
+        self.auth_job = None;
+        self.auth_confirm_deadline = None;
+        self.auth_username.clear();
+        self.auth_password.clear();
+        self.message = Some("Logged out.".into());
+        self.dirty = true;
+        self.navigate(Page::Online, time);
     }
     fn action(&mut self, action: Action, time: f32) -> bool {
         self.dirty = true;
@@ -955,9 +1178,26 @@ impl Client {
                 self.selected = false;
             }
             Action::GrowId => {
-                self.settings.use_grow_id = !self.settings.use_grow_id;
-                if !self.settings.use_grow_id && matches!(self.focused, Some(1 | 2)) {
-                    self.focused = None;
+                if self.connection_options.profile.modern() {
+                    if self.auth.is_busy() || self.auth.is_authenticated() {
+                        self.message =
+                            Some("Cancel sign-in or log out before changing account mode.".into());
+                        return false;
+                    }
+                    self.auth_account_mode = !self.auth_account_mode;
+                    self.auth = if self.auth_account_mode {
+                        AuthState::LoggedOut
+                    } else {
+                        AuthState::Guest
+                    };
+                    if !self.auth_account_mode && matches!(self.focused, Some(0 | 1 | 2 | 7)) {
+                        self.focused = None;
+                    }
+                } else {
+                    self.settings.use_grow_id = !self.settings.use_grow_id;
+                    if !self.settings.use_grow_id && matches!(self.focused, Some(1 | 2)) {
+                        self.focused = None;
+                    }
                 }
             }
             Action::Toggle(99) => {
@@ -967,11 +1207,58 @@ impl Client {
                         .connection
                         .as_ref()
                         .map(|connection| connection.status());
-                } else if self.discovery_job.is_some() {
+                    return false;
+                }
+                if self.discovery_job.is_some() {
                     self.message = Some("Still locating the server...".into());
+                    return false;
+                }
+                if self.connection_options.profile.modern() {
+                    if self.auth_account_mode {
+                        if self.auth.is_expired(std::time::Instant::now()) {
+                            self.auth = AuthState::Expired {
+                                message: "Session expired. Sign in again.".into(),
+                            };
+                        }
+                        match &self.auth {
+                            AuthState::Authenticated { .. }
+                            | AuthState::AwaitingGameServer { .. } => {
+                                self.begin_connect(time);
+                            }
+                            AuthState::Authenticating { .. } => {
+                                self.message = Some("Signing in...".into());
+                            }
+                            _ => self.begin_auth(),
+                        }
+                    } else {
+                        self.auth = AuthState::Guest;
+                        self.begin_connect(time);
+                    }
                 } else {
                     self.begin_connect(time);
                 }
+            }
+            Action::AuthCancel => {
+                let waiting = matches!(
+                    self.auth,
+                    AuthState::AwaitingGameServer { .. } | AuthState::Authenticating { .. }
+                );
+                self.cancel_auth();
+                if self.connection.is_some() {
+                    if let Some(connection) = &mut self.connection {
+                        connection.session.quit();
+                        connection.poll();
+                    }
+                    self.connection = None;
+                }
+                if waiting {
+                    self.auth = AuthState::Cancelled;
+                    self.navigate(Page::Online, time);
+                }
+                self.message = Some("Sign-in cancelled.".into());
+            }
+            Action::Logout => {
+                self.logout(time);
             }
             Action::Toggle(i) => {
                 if i < 3 {
@@ -988,6 +1275,7 @@ impl Client {
                 self.pending_link = None;
             }
             Action::CloseMessage => {
+                self.cancel_auth();
                 self.connection = None;
                 self.discovery_job = None;
                 self.message = None;
@@ -1227,6 +1515,20 @@ pub fn run() -> Result<(), String> {
             .map(|endpoint| endpoint.to_string())
             .unwrap_or_else(|| "127.0.0.1:17091".into()),
         connection_options: opts.connection_options.clone(),
+        auth: if opts.connection_options.profile.modern() && !opts.auth_account_mode {
+            crate::network::auth::AuthState::Guest
+        } else {
+            crate::network::auth::AuthState::LoggedOut
+        },
+        auth_job: None,
+        auth_account_mode: opts.auth_account_mode,
+        auth_username: String::new(),
+        auth_password: String::new(),
+        auth_server: opts.auth_server,
+        auth_attempt: 0,
+        auth_smoke: opts.auth_smoke,
+        auth_cancel_smoke: opts.auth_cancel_smoke,
+        auth_confirm_deadline: None,
         connection: None,
         selector: crate::world_view::Selector::default(),
         world_renderer: crate::world_view::WorldRenderer::default(),
@@ -1338,6 +1640,7 @@ pub fn run() -> Result<(), String> {
     Ok(())
 }
 fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
+    client.poll_auth(time.elapsed_secs());
     if client.connection.is_none() {
         client.poll_discovery(time.elapsed_secs());
     }
@@ -1346,6 +1649,75 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
     };
     let was_trading = connection.session.trading();
     connection.poll();
+    if client.connection_options.profile.modern() {
+        if client.auth_account_mode {
+            let awaiting = if let crate::network::auth::AuthState::AwaitingGameServer {
+                account,
+                token,
+                expires_at,
+            } = &client.auth
+            {
+                Some((account.clone(), token.clone(), *expires_at))
+            } else {
+                None
+            };
+            if let Some((account, token, expires_at)) = awaiting {
+                if connection
+                    .session
+                    .confirmed_account
+                    .as_deref()
+                    .is_some_and(|confirmed| confirmed == account.name)
+                {
+                    client.auth = crate::network::auth::AuthState::Authenticated {
+                        account: account.clone(),
+                        token,
+                        expires_at,
+                    };
+                    client.auth_confirm_deadline = None;
+                    client.message = Some(format!("Signed in as {}", account.name));
+                } else if client
+                    .auth_confirm_deadline
+                    .is_some_and(|deadline| std::time::Instant::now() >= deadline)
+                {
+                    let message = "Game server did not confirm the account identity.".to_string();
+                    client.auth = crate::network::auth::AuthState::Rejected {
+                        message: message.clone(),
+                    };
+                    client.auth_confirm_deadline = None;
+                    client.message = Some(message);
+                    connection.session.quit();
+                    connection.poll();
+                    client.connection = None;
+                    client.navigate(Page::Online, time.elapsed_secs());
+                    return;
+                }
+            }
+            if connection.session.logon_rejected {
+                let message = connection
+                    .session
+                    .server_message
+                    .clone()
+                    .unwrap_or_else(|| "Game server rejected the account session.".into());
+                let lower = message.to_ascii_lowercase();
+                client.auth = if lower.contains("expired") {
+                    crate::network::auth::AuthState::Expired {
+                        message: message.clone(),
+                    }
+                } else {
+                    crate::network::auth::AuthState::Rejected {
+                        message: message.clone(),
+                    }
+                };
+                client.auth_job = None;
+                client.message = Some(message);
+                client.connection = None;
+                client.navigate(Page::Online, time.elapsed_secs());
+                return;
+            }
+        } else if !matches!(client.auth, crate::network::auth::AuthState::Guest) {
+            client.auth = crate::network::auth::AuthState::Guest;
+        }
+    }
     if !was_trading && connection.session.trading() && !client.hud.inventory_open {
         client.hud.inventory_open = true;
         client.hud.inventory_y = 956.;
@@ -2070,7 +2442,15 @@ fn input(
         client.dragging = None;
     }
     if keys.just_pressed(KeyCode::Tab) && client.page == Page::Online {
-        let fields: &[usize] = if client.settings.use_grow_id {
+        let modern_account = client.connection_options.profile.modern()
+            && client.auth_account_mode
+            && !client.auth.is_authenticated()
+            && !client.auth.is_busy();
+        let legacy_account =
+            !client.connection_options.profile.modern() && client.settings.use_grow_id;
+        let fields: &[usize] = if modern_account {
+            &[6, 1, 2, 7]
+        } else if legacy_account {
             &[0, 6, 1, 2]
         } else {
             &[0, 6]
@@ -2135,8 +2515,13 @@ fn input(
             }
             let ctrl = keys.pressed(KeyCode::ControlLeft) || keys.pressed(KeyCode::ControlRight);
             let selected = client.selected;
+            let modern_account =
+                client.connection_options.profile.modern() && client.auth_account_mode;
             let value = match i {
                 0 => &mut client.settings.name,
+                1 if modern_account => &mut client.auth_username,
+                2 if modern_account => &mut client.auth_password,
+                7 if modern_account => &mut client.auth_server,
                 1 => &mut client.settings.grow_id,
                 2 => &mut client.settings.password,
                 3 => &mut client.secondary.personal_password,
@@ -2150,19 +2535,25 @@ fn input(
                 } else {
                     value.pop();
                 }
-                if i < 3 {
+                if i < 3 && !modern_account {
                     client.edited_fields[i] = true;
                 }
                 client.selected = false;
                 client.dirty = true;
             } else if let Key::Character(text) = &ev.logical_key {
                 if !ctrl {
-                    let max = if i == 6 {
+                    let max = if i == 7 {
+                        160
+                    } else if i == 6 {
                         64
                     } else if i == 5 {
                         32
                     } else if i == 0 {
                         10
+                    } else if modern_account && i == 1 {
+                        64
+                    } else if modern_account && i == 2 {
+                        128
                     } else {
                         18
                     };
@@ -2170,17 +2561,24 @@ fn input(
                         value.clear();
                     }
                     for c in text.chars() {
-                        if value.chars().count() < max
-                            && c.is_ascii()
-                            && !c.is_ascii_control()
-                            && ((i >= 2 && i != 5)
-                                || (i == 5 && c != '|')
-                                || c.is_ascii_alphanumeric())
-                        {
+                        let accepted = if i == 7 {
+                            c.is_ascii_alphanumeric() || ":/[]-._~%?&=".contains(c)
+                        } else if modern_account && i == 1 {
+                            c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.')
+                        } else if modern_account && i == 2 {
+                            c.is_ascii() && !c.is_ascii_control() && c != '|'
+                        } else {
+                            c.is_ascii()
+                                && !c.is_ascii_control()
+                                && ((i >= 2 && i != 5)
+                                    || (i == 5 && c != '|')
+                                    || c.is_ascii_alphanumeric())
+                        };
+                        if value.chars().count() < max && accepted {
                             value.push(c);
                         }
                     }
-                    if i < 3 {
+                    if i < 3 && !modern_account {
                         client.edited_fields[i] = true;
                     }
                     client.selected = false;
@@ -2365,6 +2763,210 @@ fn smoke(
     let t = time.elapsed_secs();
     let step = client.smoke_step;
     if t < (step as f32 + 1.) * 1.5 {
+        return;
+    }
+    if client.auth_cancel_smoke {
+        match step {
+            0 => {
+                client.navigate(Page::Online, t);
+                client.auth_account_mode = true;
+                client.auth_username = "test1".into();
+                client.auth_password = "testpass".into();
+                client.settings.name.clear();
+                client.action(Action::Toggle(99), t);
+            }
+            1 => {
+                if matches!(
+                    client.auth,
+                    crate::network::auth::AuthState::Rejected { .. }
+                        | crate::network::auth::AuthState::Expired { .. }
+                ) {
+                    panic!("cancel smoke authentication failed: {:?}", client.auth);
+                }
+                if matches!(
+                    client.auth,
+                    crate::network::auth::AuthState::Authenticating { .. }
+                ) {
+                    client.action(Action::AuthCancel, t);
+                    assert!(client.connection.is_none());
+                    assert_eq!(client.page, Page::Online);
+                    assert_eq!(client.auth, crate::network::auth::AuthState::Cancelled);
+                    println!("Bevy auth cancel smoke: in-flight authentication cancelled");
+                    exit.write(AppExit::Success);
+                } else if client.connection.is_none() && !client.auth.is_authenticated() {
+                    return;
+                } else {
+                    assert!(
+                        client.connection.is_some(),
+                        "expected an in-flight game connection to cancel"
+                    );
+                    client.action(Action::AuthCancel, t);
+                    assert!(client.connection.is_none());
+                    assert_eq!(client.page, Page::Online);
+                    assert_eq!(client.auth, crate::network::auth::AuthState::Cancelled);
+                    println!("Bevy auth cancel smoke: pending game connection cancelled");
+                    exit.write(AppExit::Success);
+                }
+            }
+            _ => {
+                exit.write(AppExit::Success);
+            }
+        }
+        client.smoke_step += 1;
+        return;
+    }
+    if client.auth_smoke {
+        match step {
+            0 => {
+                client.navigate(Page::Online, t);
+                client.auth_account_mode = true;
+                client.auth_username = "test1".into();
+                client.auth_password = "testpass".into();
+                client.settings.name.clear();
+                assert_eq!(client.auth, crate::network::auth::AuthState::LoggedOut);
+            }
+            1 => {
+                assert!(
+                    frame
+                        .canvas
+                        .hits
+                        .iter()
+                        .any(|h| h.action == Action::Field(1))
+                );
+                assert!(
+                    frame
+                        .canvas
+                        .hits
+                        .iter()
+                        .any(|h| h.action == Action::Field(2))
+                );
+                assert!(
+                    frame
+                        .canvas
+                        .hits
+                        .iter()
+                        .any(|h| h.action == Action::Field(7))
+                );
+                client.action(Action::Toggle(99), t);
+                assert!(
+                    client.auth.is_busy() || client.auth.is_authenticated(),
+                    "auth did not start: {:?}",
+                    client.auth
+                );
+            }
+            2 => {
+                if !client.auth.is_authenticated() {
+                    assert!(
+                        !matches!(
+                            client.auth,
+                            crate::network::auth::AuthState::Rejected { .. }
+                                | crate::network::auth::AuthState::Expired { .. }
+                        ),
+                        "auth failed: {:?}",
+                        client.auth
+                    );
+                    return;
+                }
+                println!("Bevy auth smoke: test1 authenticated");
+            }
+            3 => {
+                let ready = client
+                    .connection
+                    .as_ref()
+                    .is_some_and(|c| c.session.state == crate::network::State::WorldSelectReady);
+                if !ready {
+                    return;
+                }
+                assert!(client.auth.is_authenticated());
+                client.selector.name = "TEST".into();
+                client.action(Action::EnterWorld, t);
+            }
+            4 => {
+                let loaded = client
+                    .connection
+                    .as_ref()
+                    .is_some_and(|c| c.session.state == crate::network::State::WorldLoaded);
+                if !loaded {
+                    return;
+                }
+                assert_eq!(client.page, Page::World);
+                println!("Bevy auth smoke: test1 entered TEST");
+            }
+            5 => {
+                client.action(Action::Logout, t);
+                assert!(client.connection.is_none());
+                assert_eq!(client.page, Page::Online);
+                assert_eq!(client.auth, crate::network::auth::AuthState::LoggedOut);
+                assert!(client.auth_username.is_empty() && client.auth_password.is_empty());
+                client.auth_username = "test2".into();
+                client.auth_password = "testpass".into();
+                client.action(Action::Toggle(99), t);
+            }
+            6 => {
+                if !client.auth.is_authenticated() {
+                    assert!(
+                        !matches!(
+                            client.auth,
+                            crate::network::auth::AuthState::Rejected { .. }
+                                | crate::network::auth::AuthState::Expired { .. }
+                        ),
+                        "second auth failed: {:?}",
+                        client.auth
+                    );
+                    return;
+                }
+                assert_eq!(
+                    client.auth.account().map(|a| a.name.as_str()),
+                    Some("TestTwo")
+                );
+                println!("Bevy auth smoke: test2 authenticated after logout");
+            }
+            7 => {
+                let ready = client
+                    .connection
+                    .as_ref()
+                    .is_some_and(|c| c.session.state == crate::network::State::WorldSelectReady);
+                if !ready {
+                    return;
+                }
+                client.selector.name = "TEST".into();
+                client.action(Action::EnterWorld, t);
+            }
+            8 => {
+                let loaded = client
+                    .connection
+                    .as_ref()
+                    .is_some_and(|c| c.session.state == crate::network::State::WorldLoaded);
+                if !loaded {
+                    return;
+                }
+                // Reconnect with the retained issued session (not a guest).
+                client.connection = None;
+                client.navigate(Page::Online, t);
+                assert_eq!(
+                    client.auth.account().map(|a| a.name.as_str()),
+                    Some("TestTwo")
+                );
+                client.action(Action::Toggle(99), t);
+            }
+            9 => {
+                let ready = client
+                    .connection
+                    .as_ref()
+                    .is_some_and(|c| c.session.state == crate::network::State::WorldSelectReady);
+                if !ready {
+                    return;
+                }
+                assert!(client.auth.is_authenticated());
+                println!("Bevy auth smoke: reconnected with retained session");
+                exit.write(AppExit::Success);
+            }
+            _ => {
+                println!("Bevy auth smoke passed");
+                exit.write(AppExit::Success);
+            }
+        }
+        client.smoke_step += 1;
         return;
     }
     match step {

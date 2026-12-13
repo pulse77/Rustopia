@@ -80,6 +80,8 @@ pub enum Action {
     DialogButton(usize),
     DialogSubmit,
     DialogCancel,
+    AuthCancel,
+    Logout,
 }
 #[derive(Clone, Copy, Debug)]
 pub struct Rect {
@@ -859,7 +861,33 @@ impl Canvas {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LoginMode {
+    Legacy,
+    Modern,
+}
+impl LoginMode {
+    pub fn from_options(options: &crate::network::ConnectionOptions) -> Self {
+        if options.profile.modern() {
+            Self::Modern
+        } else {
+            Self::Legacy
+        }
+    }
+}
+
+/// Authentication display data. The token is intentionally absent.
+pub struct AuthView<'a> {
+    pub account_mode: bool,
+    pub username: &'a str,
+    pub password: &'a str,
+    pub server: &'a str,
+    pub state: &'a crate::network::auth::AuthState,
+}
+
 pub struct View<'a> {
+    pub login_mode: LoginMode,
+    pub auth: AuthView<'a>,
     pub page: Page,
     pub settings: &'a TitleSettings,
     pub server_address: &'a str,
@@ -1080,16 +1108,19 @@ pub fn compose(
                 let (f, s) = res.font(height);
                 let labelx = x(45.);
                 let top = y(90.);
-                c.text(f, "Name: ", labelx, top + 2., s, WHITE, false);
-                let field = Rect {
-                    x: labelx + f.text_width("Name: ", s),
-                    y: top,
-                    w: x(280.),
-                    h: height + y(5.),
-                };
-                draw_field(c, res, v, 0, field, &v.settings.name, height, true);
+                let show_name = v.login_mode == LoginMode::Legacy || !v.auth.account_mode;
+                if show_name {
+                    c.text(f, "Name: ", labelx, top + 2., s, WHITE, false);
+                    let field = Rect {
+                        x: labelx + f.text_width("Name: ", s),
+                        y: top,
+                        w: x(280.),
+                        h: height + y(5.),
+                    };
+                    draw_field(c, res, v, 0, field, &v.settings.name, height, true);
+                }
                 // Custom convenience field; this is not part of the native 2.994 menu.
-                let server_y = top + y(88.);
+                let server_y = if show_name { top + y(88.) } else { top + y(8.) };
                 c.text(f, "Server (IP:port):", labelx, server_y, s, WHITE, false);
                 draw_field(
                     c,
@@ -1106,61 +1137,197 @@ pub fn compose(
                     height,
                     true,
                 );
-                let check = Rect {
-                    x: x(512.),
-                    y: top,
-                    w: x(72.),
-                    h: y(72.),
-                };
-                checkbox(c, res, check, v.settings.use_grow_id, true);
-                c.hits.push(Hit {
-                    rect: Rect {
-                        w: x(430.),
-                        ..check
-                    },
-                    action: Action::GrowId,
-                });
-                c.text(
-                    f,
-                    "I have a `$GrowID``",
-                    x(600.),
-                    top + height * 0.13,
-                    s,
-                    WHITE,
-                    false,
-                );
-                let active = v.settings.use_grow_id;
-                let muted = if active { WHITE } else { [255, 255, 255, 90] };
-                let gy = top + y(88.);
-                c.text(f, "GrowID: ", x(512.), gy + 2., s, muted, false);
-                let growrect = Rect {
-                    x: x(512.) + f.text_width("GrowID: ", s),
-                    y: gy,
-                    w: x(280.),
-                    h: height + y(5.),
-                };
-                draw_field(c, res, v, 1, growrect, &v.settings.grow_id, height, active);
-                let py = gy + y(80.);
-                c.text(f, "Password: ", x(512.), py + 2., s, muted, false);
-                let passrect = Rect {
-                    x: x(512.) + f.text_width("Password: ", s),
-                    y: py,
-                    w: x(280.),
-                    h: height + y(5.),
-                };
-                let pass = "*".repeat(v.settings.password.chars().count());
-                draw_field(c, res, v, 2, passrect, &pass, height, active);
-                let explanation = "Enter your name, then click `wConnect`` to go online.\n\nAn optional `$GrowID`` lets you play on multiple devices without losing your stuff.  To get one, `$Connect`` without one, then choose the `$Get GrowID`` option from the pause menu.  It's free!";
-                wrapped(
-                    c,
-                    res,
-                    explanation,
-                    labelx,
-                    py + y(90.),
-                    x(978.),
-                    height,
-                    WHITE,
-                );
+                if v.login_mode == LoginMode::Legacy {
+                    let check = Rect {
+                        x: x(512.),
+                        y: top,
+                        w: x(72.),
+                        h: y(72.),
+                    };
+                    checkbox(c, res, check, v.settings.use_grow_id, true);
+                    c.hits.push(Hit {
+                        rect: Rect {
+                            w: x(430.),
+                            ..check
+                        },
+                        action: Action::GrowId,
+                    });
+                    c.text(
+                        f,
+                        "I have a `$GrowID``",
+                        x(600.),
+                        top + height * 0.13,
+                        s,
+                        WHITE,
+                        false,
+                    );
+                    let active = v.settings.use_grow_id;
+                    let muted = if active { WHITE } else { [255, 255, 255, 90] };
+                    let gy = top + y(88.);
+                    c.text(f, "GrowID: ", x(512.), gy + 2., s, muted, false);
+                    let growrect = Rect {
+                        x: x(512.) + f.text_width("GrowID: ", s),
+                        y: gy,
+                        w: x(280.),
+                        h: height + y(5.),
+                    };
+                    draw_field(c, res, v, 1, growrect, &v.settings.grow_id, height, active);
+                    let py = gy + y(80.);
+                    c.text(f, "Password: ", x(512.), py + 2., s, muted, false);
+                    let passrect = Rect {
+                        x: x(512.) + f.text_width("Password: ", s),
+                        y: py,
+                        w: x(280.),
+                        h: height + y(5.),
+                    };
+                    let pass = "*".repeat(v.settings.password.chars().count());
+                    draw_field(c, res, v, 2, passrect, &pass, height, active);
+                    let explanation = "Enter your name, then click `wConnect`` to go online.\n\nAn optional `$GrowID`` lets you play on multiple devices without losing your stuff.  To get one, `$Connect`` without one, then choose the `$Get GrowID`` option from the pause menu.  It's free!";
+                    wrapped(
+                        c,
+                        res,
+                        explanation,
+                        labelx,
+                        py + y(90.),
+                        x(978.),
+                        height,
+                        WHITE,
+                    );
+                } else {
+                    // 5.62: the identity provider is a separate boundary. The
+                    // native client hosts its login page in WebView2; this
+                    // controlled milestone presents the same account/guest
+                    // choice natively and never sends the password to the game
+                    // server.
+                    let check = Rect {
+                        x: x(512.),
+                        y: top,
+                        w: x(72.),
+                        h: y(72.),
+                    };
+                    checkbox(c, res, check, v.auth.account_mode, true);
+                    c.hits.push(Hit {
+                        rect: Rect {
+                            w: x(420.),
+                            ..check
+                        },
+                        action: Action::GrowId,
+                    });
+                    c.text(
+                        f,
+                        if v.auth.account_mode {
+                            "Sign in with `$Grow ID``"
+                        } else {
+                            "Play as guest"
+                        },
+                        x(600.),
+                        top + height * 0.13,
+                        s,
+                        WHITE,
+                        false,
+                    );
+                    let authenticated = v.auth.state.is_authenticated();
+                    let busy = v.auth.state.is_busy();
+                    let active = v.auth.account_mode && !authenticated && !busy;
+                    let muted = if active { WHITE } else { [255, 255, 255, 90] };
+                    let mut bottom = top + y(70.);
+                    if v.auth.account_mode {
+                        let gy = bottom;
+                        c.text(f, "Grow ID: ", x(512.), gy + 2., s, muted, false);
+                        let growrect = Rect {
+                            x: x(512.) + f.text_width("Grow ID: ", s),
+                            y: gy,
+                            w: x(300.),
+                            h: height + y(5.),
+                        };
+                        draw_field(c, res, v, 1, growrect, v.auth.username, height, active);
+                        let py = gy + y(72.);
+                        c.text(f, "Password: ", x(512.), py + 2., s, muted, false);
+                        let passrect = Rect {
+                            x: x(512.) + f.text_width("Password: ", s),
+                            y: py,
+                            w: x(300.),
+                            h: height + y(5.),
+                        };
+                        let pass = "*".repeat(v.auth.password.chars().count());
+                        draw_field(c, res, v, 2, passrect, &pass, height, active);
+                        let ay = py + y(72.);
+                        c.text(f, "Auth server: ", x(512.), ay + 2., s, muted, false);
+                        let authrect = Rect {
+                            x: x(512.),
+                            y: ay + y(42.),
+                            w: x(400.),
+                            h: height + y(5.),
+                        };
+                        draw_field(c, res, v, 7, authrect, v.auth.server, height, active);
+                        bottom = ay + y(104.);
+                        if authenticated {
+                            if let Some(account) = v.auth.state.account() {
+                                c.text(
+                                    f,
+                                    &format!("Signed in as `5{}``", account.name),
+                                    x(512.),
+                                    bottom,
+                                    s,
+                                    WHITE,
+                                    false,
+                                );
+                            }
+                            c.button(
+                                res,
+                                "Log out",
+                                x(512.),
+                                bottom + y(48.),
+                                h / 12.,
+                                y(20.),
+                                false,
+                                MUTED_BLUE,
+                                Action::Logout,
+                            );
+                            bottom += y(120.);
+                        } else if busy {
+                            c.button(
+                                res,
+                                "Cancel",
+                                x(512.),
+                                bottom + y(48.),
+                                h / 12.,
+                                y(20.),
+                                false,
+                                MUTED_BLUE,
+                                Action::AuthCancel,
+                            );
+                            bottom += y(120.);
+                        }
+                    } else {
+                        bottom += y(20.);
+                    }
+                    if let Some(status) = v.auth.state.status_line() {
+                        wrapped(c, res, &status, x(512.), bottom, x(420.), height, WHITE);
+                        bottom += y(70.);
+                    }
+                    let explanation = if v.auth.account_mode {
+                        "Your Grow ID and password are sent only to the configured authentication provider. The game server receives a temporary token, never your password."
+                    } else {
+                        "Guest mode does not authenticate an account. Enter a guest name, server address and click Connect."
+                    };
+                    let (explanation_y, explanation_w) = if v.auth.account_mode {
+                        (server_y + y(150.), x(430.))
+                    } else {
+                        (server_y + y(120.), x(930.))
+                    };
+                    wrapped(
+                        c,
+                        res,
+                        explanation,
+                        labelx,
+                        explanation_y,
+                        explanation_w,
+                        height,
+                        WHITE,
+                    );
+                    let _ = bottom;
+                }
                 c.button(
                     res,
                     "Back",
