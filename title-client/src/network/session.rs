@@ -4,10 +4,16 @@ use crate::protocol::ProtocolVersion;
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
+#[path = "doors.rs"]
+mod doors;
 #[path = "modern.rs"]
 mod modern;
 #[path = "modern559_ping.rs"]
 mod modern559_ping;
+#[path = "social.rs"]
+mod social;
+#[path = "trade.rs"]
+mod trade;
 pub use modern::{ConnectionOptions, SoundEvent};
 #[cfg(test)]
 #[path = "modern_capture_tests.rs"]
@@ -89,6 +95,9 @@ pub enum ItemSource {
 }
 
 pub struct Session {
+    doors: doors::DoorState,
+    social: social::Social,
+    trade: Option<trade::Trade>,
     pub has_grow_id: bool,
     /// Server-confirmed credentials awaiting application to the local settings.
     pub account_update: Option<(String, Option<String>)>,
@@ -124,7 +133,7 @@ pub struct Session {
     next_edit: Duration,
     next_consumable: Duration,
     pickup_pending: std::collections::BTreeMap<u32, Duration>,
-    validation_pending: bool,
+    validation_pending: Option<String>,
     cache: Option<Vec<u8>>,
     outgoing: OutgoingQueue,
     name: String,
@@ -141,6 +150,9 @@ impl Session {
             return Err("guest name must contain 1..18 ASCII letters or digits".into());
         }
         Ok(Self {
+            doors: Default::default(),
+            social: Default::default(),
+            trade: None,
             has_grow_id: false,
             account_update: None,
             grow_id_deadline: None,
@@ -175,7 +187,7 @@ impl Session {
             next_edit: Duration::ZERO,
             next_consumable: Duration::ZERO,
             pickup_pending: std::collections::BTreeMap::new(),
-            validation_pending: false,
+            validation_pending: None,
             cache,
             outgoing: OutgoingQueue::default(),
             name: name.into(),
@@ -186,6 +198,8 @@ impl Session {
     }
     pub fn connected(&mut self, now: Duration) {
         self.clock = now;
+        self.advance_zoom();
+        self.expire_notice();
         if self.state == State::Connecting {
             self.state = State::AwaitHello;
             // Application deadline is a rewrite policy; native only proves connect timeout.
@@ -200,6 +214,9 @@ impl Session {
         self.transfer = None;
         self.parameter_blocks.clear();
         self.dialog = None;
+        self.trade = None;
+        self.doors = Default::default();
+        self.social = Default::default();
         self.avatars = crate::avatar::Players::default();
         self.parameter_blocks.clear();
         self.inventory = crate::inventory::Inventory::default();
@@ -220,6 +237,9 @@ impl Session {
         self.transfer = None;
         self.parameter_blocks.clear();
         self.dialog = None;
+        self.trade = None;
+        self.doors = Default::default();
+        self.social = Default::default();
         self.avatars = crate::avatar::Players::default();
         self.parameter_blocks.clear();
         self.inventory = crate::inventory::Inventory::default();
@@ -234,6 +254,8 @@ impl Session {
     }
     pub fn tick(&mut self, now: Duration) -> Result<(), String> {
         self.clock = now;
+        self.advance_zoom();
+        self.expire_notice();
         if self
             .grow_id_deadline
             .is_some_and(|deadline| now >= deadline)
@@ -276,11 +298,22 @@ impl Session {
     }
     /// Windows string 140352820 supplies this envelope; commands use the same route.
     pub fn send_chat(&mut self, text: &str) -> Result<bool, String> {
+        // Local shortcut for the observed direct join, not a server chat command.
+        if self.profile.modern()
+            && self.state == State::WorldLoaded
+            && let Some(destination) = text.strip_prefix("/go ")
+        {
+            self.join_world(destination)?;
+            return Ok(true);
+        }
         if self.state != State::WorldLoaded {
             return Err("Enter a world before sending chat.".into());
         }
         if text.len() > 256 || text.chars().any(|c| c.is_control() || c == '|') {
             return Err("Chat supports up to 256 bytes without control characters or |.".into());
+        }
+        if self.profile.modern() && self.trade_command(text)? {
+            return Ok(true);
         }
         if text.trim().is_empty() {
             return Ok(false);
@@ -297,6 +330,8 @@ impl Session {
     }
     pub fn receive(&mut self, bytes: &[u8], now: Duration) -> Result<(), String> {
         self.clock = now;
+        self.advance_zoom();
+        self.expire_notice();
         if matches!(self.state, State::Failed(_) | State::Disconnected) {
             return Ok(());
         }
@@ -336,9 +371,16 @@ impl Session {
                             .map_err(|_| "invalid world availability")?
                             .parse::<i32>()
                             .map_err(|_| "invalid world availability")?;
-                        self.validation =
-                            Some((String::from_utf8_lossy(name).into_owned(), available));
-                        self.validation_pending = false;
+                        let name = String::from_utf8_lossy(name);
+                        if self
+                            .validation_pending
+                            .as_ref()
+                            .is_some_and(|pending| !pending.eq_ignore_ascii_case(&name))
+                        {
+                            return Ok(());
+                        }
+                        self.validation = Some((name.into_owned(), available));
+                        self.validation_pending = None;
                     }
                     Some(b"play_sfx") if self.profile.modern() => self.receive_sound_text(text)?,
                     _ => {}
@@ -680,6 +722,12 @@ impl Session {
             }
             return Ok(());
         }
+        if self.profile.modern() && self.social_callback(net_id, name, &slots)? {
+            return Ok(());
+        }
+        if self.profile.modern() && self.trade_callback(name, &slots)? {
+            return Ok(());
+        }
         if self.modern_callback(net_id, &slots)? {
             return Ok(());
         }
@@ -733,8 +781,12 @@ impl Session {
                                 player.clothing[i * 3 + j] = ids[j] as u16;
                             }
                         }
-                        if let Some(Variant::UInt(color)) = slots[4] {
-                            player.skin = color;
+                        match slots[4] {
+                            Some(Variant::UInt(color)) => player.skin = color,
+                            Some(Variant::Int(color)) if self.profile.modern() => {
+                                player.skin = color as u32
+                            }
+                            _ => {}
                         }
                         if self.profile.modern() && player.local {
                             // Captured Cargo Shorts removal: retain other inventory flag bits.
@@ -798,10 +850,14 @@ impl Session {
                 return Err("world-select callback needs a string in slot one".into());
             };
             self.world_select = Some(payload.clone());
+            self.validation = None;
             self.dialog = None;
             self.menu_revision = self.menu_revision.wrapping_add(1);
             self.world = None;
             self.spawn_position = None;
+            self.trade = None;
+            self.doors = Default::default();
+            self.social = Default::default();
             self.avatars = crate::avatar::Players::default();
             self.parameter_blocks.clear();
             if !self.profile.modern() {
@@ -812,7 +868,7 @@ impl Session {
             self.next_consumable = Duration::ZERO;
             self.interaction_hint.clear();
             self.pending.clear(); // Do not apply delayed actor callbacks to a later world.
-            self.validation_pending = false;
+            self.validation_pending = None;
             self.state = State::WorldSelectReady;
             self.deadline = None;
         } else if name == b"OnFailedToEnterWorld"
@@ -820,7 +876,7 @@ impl Session {
                 || (self.profile.modern() && self.state == State::AwaitWorldSelect))
         {
             self.state = State::WorldSelectReady;
-            self.validation_pending = false;
+            self.validation_pending = None;
             if self.world_select.is_none() {
                 self.world_select = Some(b"add_filter|\n".to_vec());
             }
@@ -848,9 +904,14 @@ impl Session {
         } else if name == b"OnConsoleMessage" {
             if let Some(Variant::String(message)) = &slots[1] {
                 let message = if self.profile.modern() {
-                    message
-                        .strip_prefix(b"CP:0_PL:0_OID:_CT:")
-                        .unwrap_or(message)
+                    if let Some(world) = &mut self.world {
+                        if let Some(info) = &mut world.serialization {
+                            if let Some(flags) = social::entry_flags(message, &world.name) {
+                                info.modifiers = flags;
+                            }
+                        }
+                    }
+                    social::chat_text(message)
                 } else {
                     message.as_slice()
                 };
@@ -866,6 +927,14 @@ impl Session {
                 return Err("OnSpawn needs a string".into());
             };
             let previous_local = self.avatars.local_id;
+            // All 38 remote spawns in pid1240 omit type. Only local has a marker.
+            let remote;
+            let data = if self.profile.modern() && wire::field(data, b"type").is_none() {
+                remote = [data.as_slice(), b"\ntype|remote\n"].concat();
+                &remote
+            } else {
+                data
+            };
             let id = self.avatars.spawn(data)?;
             // Replacement spawns must not inherit callbacks queued for an old actor.
             self.pending.retain(|(_, target, _)| {
@@ -888,6 +957,8 @@ impl Session {
                 .parse()
                 .map_err(|_| "invalid remove ID")?;
             self.avatars.remove(id);
+            self.social.details.remove(&id);
+            self.talk_bubbles.retain(|b| b.actor != id);
             self.parameter_blocks.remove(&id);
             self.pending.retain(|(_, target, _)| *target != id);
             self.spawn_position = self.avatars.local().map(|p| p.position);
@@ -917,6 +988,14 @@ impl Session {
                     self.outgoing
                         .push_back(wire::text_packet(2, "action|complete_seeddiary_tutorial\n"));
                 }
+                return;
+            }
+            if self.profile.modern() && dialog.name == "trade_confirm" {
+                self.dialog_state(0);
+                self.outgoing.push_back(wire::text_packet(
+                    2,
+                    "action|dialog_return\ndialog_name|trade_confirm\nbuttonClicked|back\n\n",
+                ));
                 return;
             }
             if dialog.store {
@@ -1005,6 +1084,7 @@ impl Session {
             }
         }
         self.spawn_position = self.avatars.local().map(|p| p.position);
+        self.checkpoint_contact();
         self.pickup_pending.retain(|_, deadline| now < *deadline);
         if let Some(player) = self.avatars.local() {
             let p = player.position;
@@ -1040,6 +1120,25 @@ impl Session {
         {
             return Err("invalid interaction point".into());
         }
+        if self.profile.modern() && self.inventory.selected == 32 {
+            let target = self
+                .avatars
+                .actors
+                .values()
+                .filter(|p| {
+                    !p.local
+                        && !p.invisible
+                        && (0..2).all(|axis| {
+                            point[axis] >= p.position[axis]
+                                && point[axis] < p.position[axis] + p.size[axis]
+                        })
+                })
+                .map(|p| p.net_id)
+                .min();
+            if let Some(id) = target {
+                return self.wrench_player(id);
+            }
+        }
         if self.inventory.selected == 32
             && self.avatars.local().is_some_and(|player| {
                 point[0] >= player.position[0]
@@ -1056,6 +1155,12 @@ impl Session {
         ])
     }
     pub fn wrench_self(&mut self) -> Result<bool, String> {
+        let Some(id) = self.avatars.local_id else {
+            return Ok(false);
+        };
+        self.wrench_player(id)
+    }
+    fn wrench_player(&mut self, id: i32) -> Result<bool, String> {
         if self.state != State::WorldLoaded
             || !self.inventory.ready
             || self.inventory.selected != 32
@@ -1069,7 +1174,7 @@ impl Session {
         }
         self.outgoing.push_back(wire::text_packet(
             2,
-            &format!("action|wrench\n|netid|{}\n", player.net_id),
+            &format!("action|wrench\n|netid|{id}\n"),
         ));
         self.next_edit = self.clock + Duration::from_millis(200);
         self.interaction_hint.clear();
@@ -1277,22 +1382,30 @@ impl Session {
     }
     pub fn validate_world(&mut self, name: &str) -> Result<bool, String> {
         let name = world_name(name)?;
-        if self.state != State::WorldSelectReady || self.validation_pending {
+        if self.state != State::WorldSelectReady || self.validation_pending.is_some() {
             return Ok(false);
         }
         self.outgoing.push_back(wire::text_packet(
             3,
             &format!("action|validate_world\nname|{name}\n"),
         ));
-        self.validation_pending = true;
+        self.validation_pending = Some(name.to_owned());
         self.validation = None;
         Ok(true)
     }
     pub fn join_world(&mut self, name: &str) -> Result<(), String> {
         let name = world_name(name)?;
-        if self.state != State::WorldSelectReady {
-            return Err("world join requires the world selector".into());
+        // December TX2432 joins a destination directly from a loaded world.
+        if self.state != State::WorldSelectReady
+            && !(self.profile.modern() && self.state == State::WorldLoaded)
+        {
+            return Err("world join requires a selector or loaded modern world".into());
         }
+        self.validation_pending = None;
+        self.validation = None;
+        self.sounds.clear();
+        self.talk_bubbles.clear();
+        self.dialog = None;
         self.outgoing.push_back(wire::text_packet(
             3,
             &format!(
@@ -1306,6 +1419,9 @@ impl Session {
         ));
         self.world = None;
         self.spawn_position = None;
+        self.trade = None;
+        self.doors = Default::default();
+        self.social = Default::default();
         self.avatars = crate::avatar::Players::default();
         self.parameter_blocks.clear();
         if !self.profile.modern() {
@@ -1401,6 +1517,9 @@ impl Session {
         self.state = State::AwaitWorldSelect;
         self.world = None;
         self.spawn_position = None;
+        self.trade = None;
+        self.doors = Default::default();
+        self.social = Default::default();
         self.avatars = crate::avatar::Players::default();
         self.parameter_blocks.clear();
         if !self.profile.modern() {

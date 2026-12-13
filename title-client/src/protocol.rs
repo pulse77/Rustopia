@@ -1,28 +1,28 @@
-//! Explicit protocol selection. Modern evidence: docs/5.59-packets/20261014T225447848Z-pid24316.
+//! Explicit protocol selection. Modern evidence: docs/5.59-packets/20261213T050929569Z-pid1240.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum ProtocolVersion {
     #[default]
     Legacy2994,
-    Modern559,
+    Modern562,
 }
 impl std::str::FromStr for ProtocolVersion {
     type Err = String;
     fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value {
             "2.994" => Ok(Self::Legacy2994),
-            "5.59" => Ok(Self::Modern559),
-            _ => Err("--protocol must be 2.994 or 5.59".into()),
+            "5.62" => Ok(Self::Modern562),
+            _ => Err("--protocol must be 2.994 or 5.62".into()),
         }
     }
 }
 impl ProtocolVersion {
     pub fn modern(self) -> bool {
-        self == Self::Modern559
+        self == Self::Modern562
     }
     pub fn version(self) -> &'static str {
-        if self.modern() { "5.59" } else { "2.994" }
+        if self.modern() { "5.62" } else { "2.994" }
     }
     pub fn number(self) -> u32 {
-        if self.modern() { 227 } else { 63 }
+        if self.modern() { 228 } else { 63 }
     }
 }

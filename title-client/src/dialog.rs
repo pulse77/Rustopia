@@ -162,7 +162,7 @@ impl Dialog {
         bytes: &[u8],
         profile: crate::protocol::ProtocolVersion,
     ) -> Result<Self, String> {
-        let modern = profile == crate::protocol::ProtocolVersion::Modern559;
+        let modern = profile == crate::protocol::ProtocolVersion::Modern562;
         if bytes.len() > 65536 {
             return Err("dialog exceeds reconstruction size limit".into());
         }
@@ -269,6 +269,16 @@ impl Dialog {
                     });
                 }
                 "add_quick_exit" => dialog.quick_exit = true,
+                "add_dual_layer_icon_label" if modern && fields.len() >= 4 => {
+                    dialog.records.push(Record::Textbox {
+                        text: colored(fields[2]),
+                        center: false,
+                    });
+                    dialog.presentation.push(line.into());
+                }
+                "add_achieve" | "add_custom_margin" if modern && fields.len() >= 2 => {
+                    dialog.presentation.push(line.into())
+                }
                 "add_popup_name" if modern && fields.len() >= 2 => {
                     dialog.popup_name = Some(fields[1].into());
                 }
@@ -436,7 +446,7 @@ impl Dialog {
         bytes: &[u8],
         profile: crate::protocol::ProtocolVersion,
     ) -> Result<Self, String> {
-        if profile != crate::protocol::ProtocolVersion::Modern559 {
+        if profile != crate::protocol::ProtocolVersion::Modern562 {
             return Err("store records require the modern protocol profile".into());
         }
         if bytes.len() > 65536 {

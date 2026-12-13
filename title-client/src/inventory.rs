@@ -45,14 +45,14 @@ impl Inventory {
     ) -> Result<Self, String> {
         let header = match profile {
             ProtocolVersion::Legacy2994 => 6,
-            ProtocolVersion::Modern559 => 7,
+            ProtocolVersion::Modern562 => 7,
         };
         if bytes.len() < header {
             return Err("inventory snapshot header is truncated".into());
         }
         let count = match profile {
             ProtocolVersion::Legacy2994 => bytes[5] as usize,
-            ProtocolVersion::Modern559 => u16::from_le_bytes([bytes[5], bytes[6]]) as usize,
+            ProtocolVersion::Modern562 => u16::from_le_bytes([bytes[5], bytes[6]]) as usize,
         };
         let expected = header + count * 4;
         if bytes.len() != expected {

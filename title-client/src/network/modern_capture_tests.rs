@@ -174,9 +174,11 @@ fn modern_full_capture_replay() {
     // implementation; generator checks and reports the hashes before writing.
     let _source_digests = reader.take(96);
     let catalog_bytes = reader.take(catalog_size);
-    let catalog = ItemDatabase::parse_for_profile(catalog_bytes, ProtocolVersion::Modern559)
+    let catalog = ItemDatabase::parse_for_profile(catalog_bytes, ProtocolVersion::Modern562)
         .expect("matching native cache");
-    let december = count == 2326;
+    let multiplayer = count == 2458;
+    let december = count == 2326 || multiplayer;
+    let mut peak = 0;
     if december {
         assert_eq!((catalog.version, catalog.records.len()), (27, 16606));
     }
@@ -189,7 +191,7 @@ fn modern_full_capture_replay() {
         "Replay",
         Some(catalog_bytes.to_vec()),
         ConnectionOptions {
-            profile: ProtocolVersion::Modern559,
+            profile: ProtocolVersion::Modern562,
             ..Default::default()
         },
     )
@@ -257,7 +259,16 @@ fn modern_full_capture_replay() {
                     player.facing_left = movement.flags & 0x10 != 0;
                 }
             } else {
-                submitted += usize::from(drive_action(&mut session, packet, seq));
+                if multiplayer {
+                    let text = &packet[4..packet.len() - 1];
+                    match wire::field(text, b"action").unwrap() {
+                        b"join_request" => session.join_world(text_value(text, b"name")).unwrap(),
+                        b"quit_to_exit" => session.leave_world().unwrap(),
+                        _ => {}
+                    }
+                } else {
+                    submitted += usize::from(drive_action(&mut session, packet, seq));
+                }
                 checked_actions += 1;
                 if december && seq == 1157 {
                     assert_eq!(session.gems, 25);
@@ -303,6 +314,50 @@ fn modern_full_capture_replay() {
                 // advances only the media gate (no media fixtures are embedded).
                 session.begin_media(now).unwrap();
                 session.media_ready(now).unwrap();
+            }
+            if multiplayer {
+                peak = peak.max(session.avatars.actors.len());
+                if name == b"OnDialogRequest" {
+                    dialogs += 1;
+                    if seq == 94 {
+                        assert!(session.pending.iter().any(|(_,_,values)|matches!(&values[0],Some(Variant::String(n)) if n==b"OnDialogRequest")));
+                    } else {
+                        assert!(
+                            session.dialog.is_some(),
+                            "RX{seq} {}",
+                            session.interaction_hint
+                        );
+                    }
+                }
+                if seq == 659 {
+                    assert_eq!(
+                        session
+                            .world
+                            .as_ref()
+                            .unwrap()
+                            .serialization
+                            .as_ref()
+                            .unwrap()
+                            .modifiers
+                            .len(),
+                        5
+                    );
+                }
+                if seq == 1302 {
+                    assert_eq!(session.doors.checkpoint, Some(3355));
+                }
+                if seq == 1470 {
+                    assert!(session.trade.is_some());
+                }
+                if seq == 1808 {
+                    assert!(session.trade.is_none());
+                }
+                if session.take_redirect().is_some() {
+                    redirects += 1;
+                }
+                while session.take_outgoing().is_some() {}
+                while session.take_sound().is_some() {}
+                continue;
             }
             if name == b"OnDialogRequest" {
                 dialogs += 1;
@@ -453,6 +508,12 @@ fn modern_full_capture_replay() {
         while session.take_sound().is_some() {}
     }
     assert_eq!(reader.at, bytes.len());
+    if multiplayer {
+        assert_eq!((rx, maps, redirects, dialogs), (2240, 4, 7, 6));
+        assert!(peak >= 22);
+        eprintln!("Multiplayer replay passed, peak {peak} actors");
+        return;
+    }
     if december {
         eprintln!(
             "December RX {rx} maps {maps} inventory {inventory} dialogs {dialogs} stores {stores} accepts {accepts} redirects {redirects}"

@@ -168,7 +168,7 @@ impl Player {
         profile: ProtocolVersion,
     ) -> Result<(), String> {
         self.correct(position)?;
-        if self.local && profile == ProtocolVersion::Modern559 {
+        if self.local && profile == ProtocolVersion::Modern562 {
             self.pending_flags |= 4;
         }
         Ok(())
@@ -387,8 +387,18 @@ impl Player {
                         self.velocity[1] = 0.;
                     }
                 } else {
+                    // Provisional private-world policy. The capture names the effect but not its strength.
+                    let gravity = if world
+                        .serialization
+                        .as_ref()
+                        .is_some_and(|m| m.modifiers.iter().any(|v| v == "ANTIGRAVITY"))
+                    {
+                        500.
+                    } else {
+                        1000.
+                    };
                     self.velocity[1] = (self.velocity[1]
-                        + (1000.
+                        + (gravity
                             + if self.velocity[1] < 0. && !input.jump {
                                 5000.
                             } else if self.hurt_control {
@@ -593,7 +603,7 @@ impl Player {
         now: Duration,
         profile: ProtocolVersion,
     ) -> Option<Vec<u8>> {
-        let modern = profile == ProtocolVersion::Modern559;
+        let modern = profile == ProtocolVersion::Modern562;
         let immediate = self.force_send || (!modern && self.pending_flags & 0x80 != 0);
         if !self.local || (!immediate && now < self.next_send) {
             return None;
@@ -819,8 +829,17 @@ pub(crate) mod tests {
     fn native_test_walk_and_jump_samples_at_17_ms() {
         let (world, items, mut p) = scene();
         for frame in 1..=15 {
-            p.step(Input { right: true, ..Default::default() }, &world, &items,
-                0.017, Duration::from_millis(frame * 17)).unwrap();
+            p.step(
+                Input {
+                    right: true,
+                    ..Default::default()
+                },
+                &world,
+                &items,
+                0.017,
+                Duration::from_millis(frame * 17),
+            )
+            .unwrap();
             if frame == 3 {
                 assert!((p.velocity[0] - 61.2).abs() < 0.001);
             }
@@ -832,8 +851,18 @@ pub(crate) mod tests {
         p.position[1] += 64.;
         let start_y = p.position[1];
         for frame in 1..=27 {
-            p.step(Input { jump: true, jump_pressed: frame == 1, ..Default::default() },
-                &world, &items, 0.017, Duration::from_millis(frame * 17)).unwrap();
+            p.step(
+                Input {
+                    jump: true,
+                    jump_pressed: frame == 1,
+                    ..Default::default()
+                },
+                &world,
+                &items,
+                0.017,
+                Duration::from_millis(frame * 17),
+            )
+            .unwrap();
             if matches!(frame, 3 | 15 | 27) {
                 assert!((p.velocity[1] - (-450. + (frame - 1) as f32 * 17.)).abs() < 0.001);
             }

@@ -1,0 +1,472 @@
+// SPDX-License-Identifier: MIT
+//! pid1240 RX1470,1594-1741,1808. The confirmation dialog follows a force-end.
+//! No inventory is mutated by offer, acceptance or confirmation callbacks.
+use super::*;
+use std::collections::BTreeMap;
+
+#[derive(Default, Debug, PartialEq)]
+pub struct Offer {
+    slots: BTreeMap<u16, u16>,
+    locked: bool,
+    accepted: bool,
+}
+
+impl Offer {
+    fn read(script: &[u8]) -> Result<(Self, bool), String> {
+        if script.len() > 8192 {
+            return Err("oversized trade offer".into());
+        }
+        let mut offer = Self::default();
+        let mut reset = false;
+        for line in std::str::from_utf8(script)
+            .map_err(|_| "invalid trade status")?
+            .lines()
+        {
+            let mut fields = line.split('|');
+            match fields.next() {
+                Some("add_slot") => {
+                    let mut number = || {
+                        fields
+                            .next()
+                            .and_then(|x| x.parse::<u16>().ok())
+                            .filter(|x| *x > 0)
+                            .ok_or("invalid trade item or count")
+                    };
+                    let id = number()?;
+                    let amount = number()?;
+                    if offer.slots.len() >= 200 || offer.slots.insert(id, amount).is_some() {
+                        return Err("invalid trade slot".into());
+                    }
+                }
+                Some("locked") => offer.locked = fields.next() == Some("1"),
+                Some("accepted") => offer.accepted = fields.next() == Some("1"),
+                Some("reset_locks") => reset = fields.next() == Some("1"),
+                _ => {}
+            }
+        }
+        Ok((offer, reset))
+    }
+    fn summary(&self) -> String {
+        let items = if self.slots.is_empty() {
+            "nothing".to_string()
+        } else {
+            self.slots
+                .iter()
+                .map(|(id, n)| format!("{n} x #{id}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        format!(
+            "{items}{}",
+            if self.accepted {
+                " (accepted)"
+            } else if self.locked {
+                " (locked)"
+            } else {
+                ""
+            }
+        )
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct Trade {
+    partner: i32,
+    mine: Offer,
+    theirs: Offer,
+}
+
+impl Session {
+    pub fn trading(&self) -> bool {
+        self.trade.is_some()
+    }
+
+    fn trade_notice(&mut self, msg: String) {
+        self.interaction_hint = msg.clone();
+        self.console.push_back(msg);
+        if self.console.len() > CONSOLE_HISTORY_LIMIT {
+            self.console.pop_front();
+        }
+    }
+    pub(super) fn trade_callback(
+        &mut self,
+        name: &[u8],
+        slots: &[Option<Variant>; 7],
+    ) -> Result<bool, String> {
+        let id = |v: &Option<Variant>| match v {
+            Some(Variant::UInt(n)) => i32::try_from(*n).map_err(|_| "invalid trader ID"),
+            Some(Variant::Int(n)) if *n >= 0 => Ok(*n),
+            _ => Err("invalid trader ID"),
+        };
+        match name {
+            b"OnForceTradeEnd" => {
+                self.trade = None;
+                if self
+                    .dialog
+                    .as_ref()
+                    .is_some_and(|d| matches!(d.name.as_str(), "trade_item" | "trade_confirm"))
+                {
+                    self.dialog = None;
+                    self.dialog_revision = self.dialog_revision.wrapping_add(1);
+                }
+            }
+            b"OnStartTrade" if self.state == State::WorldLoaded => {
+                let partner = id(&slots[2])?;
+                let Some(Variant::String(player)) = &slots[1] else {
+                    return Err("missing trade partner".into());
+                };
+                if self.avatars.local_id == Some(partner) {
+                    return Err("cannot trade with self".into());
+                }
+                self.trade = Some(Trade {
+                    partner,
+                    ..Default::default()
+                });
+                self.outgoing.push_back(wire::text_packet(
+                    2,
+                    &format!("action|trade_started\nnetid|{partner}\n"),
+                ));
+                self.trade_notice(format!(
+                    "Trade with {}. Use /offer <item ID>, /accept or /cancel.",
+                    String::from_utf8_lossy(&player[..player.len().min(64)])
+                ));
+            }
+            b"OnTradeStatus" => {
+                let Some(trade) = self.trade.as_mut() else {
+                    return Ok(true);
+                };
+                let actor = id(&slots[1])?;
+                if actor != trade.partner && Some(actor) != self.avatars.local_id {
+                    return Ok(true);
+                }
+                let Some(Variant::String(status)) = &slots[4] else {
+                    return Err("missing trade status".into());
+                };
+                let (offer, reset) = Offer::read(status)?;
+                if reset {
+                    for side in [&mut trade.mine, &mut trade.theirs] {
+                        side.accepted = false;
+                        side.locked = false;
+                    }
+                }
+                if actor == trade.partner {
+                    trade.theirs = offer
+                } else {
+                    trade.mine = offer
+                }
+                let msg = format!(
+                    "You give {}. You get {}.",
+                    trade.mine.summary(),
+                    trade.theirs.summary()
+                );
+                self.trade_notice(msg);
+            }
+            _ => return Ok(false),
+        }
+        Ok(true)
+    }
+
+    pub(super) fn trade_command(&mut self, text: &str) -> Result<bool, String> {
+        let mut words = text.split_whitespace();
+        let cmd = words.next().unwrap_or("");
+        if !matches!(cmd, "/trade" | "/offer" | "/accept" | "/cancel") {
+            return Ok(false);
+        }
+        let arg = words.next();
+        if words.next().is_some() {
+            return Err("Unexpected trade command argument.".into());
+        }
+        let request = if cmd == "/trade" {
+            let target = arg
+                .and_then(|x| x.parse::<i32>().ok())
+                .ok_or("Use /trade <player net ID>")?;
+            if self.trade.is_some()
+                || Some(target) == self.avatars.local_id
+                || !self.avatars.actors.contains_key(&target)
+            {
+                return Err("Select another player in this world outside a trade.".into());
+            }
+            // Shortcut for the captured popup response (TX1465).
+            format!(
+                "action|dialog_return\ndialog_name|popup\nnetID|{target}|\nnetID|{target}|\nbuttonClicked|trade\n\n"
+            )
+        } else {
+            if self.trade.is_none() {
+                return Err("No active trade.".into());
+            }
+            match (cmd, arg) {
+                ("/offer", Some(value)) => {
+                    let item = value.parse::<u16>().map_err(|_| "Use /offer <item ID>")?;
+                    if matches!(item, 0 | 18 | 32) || self.inventory.quantity(item) == 0 {
+                        return Err("Item unavailable to offer.".into());
+                    }
+                    format!("action|mod_trade\nitemID|{item}\n")
+                }
+                ("/accept", None) => "action|trade_accept\nstatus|1\n".into(),
+                // Back is observed on the final dialog. The fixture also accepts it mid-trade.
+                ("/cancel", None) => {
+                    "action|dialog_return\ndialog_name|trade_confirm\nbuttonClicked|back\n\n".into()
+                }
+                _ => return Err("Use /offer <item ID>, /accept or /cancel.".into()),
+            }
+        };
+        self.outgoing.push_back(wire::text_packet(2, &request));
+        Ok(true)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn modern_trade_capture_status_reset_and_cancel() {
+        let mut s = Session::new("Test").unwrap();
+        s.profile = ProtocolVersion::Modern562;
+        s.state = State::WorldLoaded;
+        s.avatars.local_id = Some(17);
+        let string = |v: &str| Some(Variant::String(v.as_bytes().to_vec()));
+        s.callback([
+            string("OnStartTrade"),
+            string("Other"),
+            Some(Variant::UInt(126)),
+            None,
+            None,
+            None,
+        ])
+        .unwrap();
+        assert_eq!(
+            s.take_outgoing().unwrap(),
+            wire::text_packet(2, "action|trade_started\nnetid|126\n")
+        );
+        let status = |id, body: &str| {
+            [
+                string("OnTradeStatus"),
+                Some(Variant::UInt(id)),
+                string(""),
+                string("offer"),
+                string(body),
+                None,
+            ]
+        };
+        s.callback(status(126, "locked|0\naccepted|1\n")).unwrap();
+        s.callback(status(
+            17,
+            "add_slot|2|131\nlocked|0\nreset_locks|1\naccepted|0\n",
+        ))
+        .unwrap();
+        let state = s.trade.as_ref().unwrap();
+        assert_eq!(state.mine.slots[&2], 131);
+        assert!(!state.theirs.accepted);
+        assert!(s.callback(status(17, "add_slot|2|bad")).is_err());
+        assert_eq!(s.trade.as_ref().unwrap().mine.slots[&2], 131);
+        s.send_chat("/accept").unwrap();
+        assert_eq!(
+            s.take_outgoing().unwrap(),
+            wire::text_packet(2, "action|trade_accept\nstatus|1\n")
+        );
+        s.callback([string("OnForceTradeEnd"), None, None, None, None, None])
+            .unwrap();
+        assert!(s.trade.is_none() && s.send_chat("/accept").is_err());
+    }
+
+    use crate::network::Connection;
+
+    fn wait_for(c: &mut Connection, label: &str, ready: impl Fn(&Session) -> bool) {
+        let end = std::time::Instant::now() + Duration::from_secs(6);
+        loop {
+            c.poll();
+            if ready(&c.session) {
+                return;
+            }
+            assert!(
+                std::time::Instant::now() < end
+                    && !matches!(c.session.state, State::Failed(_) | State::Disconnected),
+                "trade {label}: {:?} {:?}",
+                c.session.state,
+                c.session.console.back()
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+    fn guest(name: &str) -> Connection {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .unwrap();
+        let items = root.join("GrowtopiaServer/GrowtopiaGame/items.dat");
+        let port = std::env::var("GT_FIXTURE_PORT")
+            .map(|v| v.parse::<u16>().unwrap())
+            .unwrap_or(17236);
+        let mut c = Connection::connect_with_options(
+            ([127, 0, 0, 1], port).into(),
+            name,
+            Some(&items),
+            None,
+            ConnectionOptions {
+                profile: ProtocolVersion::Modern562,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        wait_for(&mut c, "items", |s| {
+            matches!(s.state, State::ItemsValidated { .. })
+        });
+        let now = c.start.elapsed();
+        c.session.begin_media(now).unwrap();
+        c.session.media_ready(now).unwrap();
+        wait_for(&mut c, "selector", |s| s.state == State::WorldSelectReady);
+        c.session.join_world("TEST").unwrap();
+        wait_for(&mut c, "spawn", |s| {
+            s.inventory.ready && s.avatars.local().is_some()
+        });
+        c
+    }
+    fn confirm(c: &mut Connection, button: &str) {
+        let d = c.session.dialog.as_ref().unwrap();
+        let index = d
+            .records
+            .iter()
+            .position(|r| matches!(r,crate::dialog::Record::Button{name,..} if name==button))
+            .unwrap();
+        assert!(c.session.click_dialog_button(index));
+        c.poll();
+    }
+    #[test]
+    #[ignore = "requires dedicated local modern fixture, with media gate bypassed"]
+    fn modern_trade_loopback() {
+        let mut a = guest("TradeA");
+        let mut b = guest("TradeB");
+        let b_id = b.session.avatars.local_id.unwrap();
+        wait_for(&mut a, "other player", |s| {
+            s.avatars.actors.contains_key(&b_id)
+        });
+        b.session.set_skin(0x123456ff).unwrap();
+        b.session.send_chat("Hello world").unwrap();
+        b.poll();
+        wait_for(&mut a, "remote skin and chat", |s| {
+            s.avatars.actors[&b_id].skin == 0x123456ff
+                && s.talk_bubbles.iter().any(|b| b.text == "Hello world")
+        });
+        b.session.send_chat("/omg").unwrap();
+        b.poll();
+        wait_for(&mut a, "emote", |s| {
+            s.talk_bubbles.iter().any(|b| b.text == "OMG!")
+        });
+        let before = [
+            a.session.inventory.quantity(2),
+            b.session.inventory.quantity(2),
+        ];
+        for button in ["back", "accept"] {
+            if button == "back" {
+                a.session.inventory.select(32);
+                let position = a.session.avatars.actors[&b_id].position;
+                assert!(a.session.interact_at(position).unwrap());
+                wait_for(&mut a, "remote popup", |s| {
+                    s.dialog.as_ref().is_some_and(|d| d.name == "popup")
+                });
+                confirm(&mut a, "trade");
+            } else {
+                a.session.send_chat(&format!("/trade {b_id}")).unwrap();
+            }
+            wait_for(&mut a, "start", |s| s.trade.is_some());
+            wait_for(&mut b, "invite", |s| s.trade.is_some());
+            a.session.send_chat("/offer 2").unwrap();
+            wait_for(&mut a, "quantity", |s| {
+                s.dialog.as_ref().is_some_and(|d| d.name == "trade_item")
+            });
+            a.session.dialog.as_mut().unwrap().inputs[0].value = "3".into();
+            a.session.close_dialog(true);
+            wait_for(&mut a, "own offer", |s| {
+                s.trade
+                    .as_ref()
+                    .is_some_and(|t| t.mine.slots.get(&2) == Some(&3))
+            });
+            wait_for(&mut b, "peer offer", |s| {
+                s.trade
+                    .as_ref()
+                    .is_some_and(|t| t.theirs.slots.get(&2) == Some(&3))
+            });
+            a.session.send_chat("/accept").unwrap();
+            b.session.send_chat("/accept").unwrap();
+            a.poll();
+            b.poll();
+            for client in [&mut a, &mut b] {
+                wait_for(client, "confirmation", |s| {
+                    s.dialog.as_ref().is_some_and(|d| d.name == "trade_confirm")
+                });
+            }
+            confirm(&mut a, "accept");
+            wait_for(&mut a, "waiting", |s| {
+                s.console
+                    .back()
+                    .is_some_and(|line| line.contains("waiting for the other player"))
+            });
+            assert_eq!(
+                [
+                    a.session.inventory.quantity(2),
+                    b.session.inventory.quantity(2)
+                ],
+                before
+            );
+            confirm(&mut b, button);
+            for client in [&mut a, &mut b] {
+                wait_for(client, "finish", |s| {
+                    s.console.back().is_some_and(|line| {
+                        line.contains(if button == "back" {
+                            "Trade canceled."
+                        } else {
+                            "Trade complete."
+                        })
+                    })
+                });
+            }
+            if button == "back" {
+                assert_eq!(
+                    [
+                        a.session.inventory.quantity(2),
+                        b.session.inventory.quantity(2)
+                    ],
+                    before
+                );
+            }
+        }
+        wait_for(&mut a, "giver", |s| {
+            s.inventory.quantity(2) == before[0] - 3
+        });
+        wait_for(&mut b, "recipient", |s| {
+            s.inventory.quantity(2) == before[1] + 3
+        });
+        let target = [1536., 768.];
+        b.session
+            .avatars
+            .actors
+            .get_mut(&b_id)
+            .unwrap()
+            .correct_for_profile(target, ProtocolVersion::Modern562)
+            .unwrap();
+        b.move_players(crate::avatar::Input::default(), 0.);
+        let deadline = std::time::Instant::now() + Duration::from_secs(3);
+        while a.session.avatars.actors[&b_id].position != target {
+            a.poll();
+            b.poll();
+            a.move_players(crate::avatar::Input::default(), 0.016);
+            assert!(
+                std::time::Instant::now() < deadline,
+                "remote position never synchronized"
+            );
+            std::thread::sleep(Duration::from_millis(15));
+        }
+        b.session.leave_world().unwrap();
+        b.poll();
+        wait_for(&mut a, "remote removed", |s| {
+            !s.avatars.actors.contains_key(&b_id)
+        });
+        assert!(
+            a.session
+                .talk_bubbles
+                .iter()
+                .all(|bubble| bubble.actor != b_id)
+        );
+        a.session.quit();
+        a.poll();
+    }
+}

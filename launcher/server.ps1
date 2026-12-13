@@ -1,6 +1,6 @@
 # GUI server backend, adapted from title-client/scripts/start-capture-server.ps1.
 param(
-    [ValidateSet('2.994','5.59')][string]$Protocol = '2.994',
+    [ValidateSet('2.994','5.62')][string]$Protocol = '2.994',
     [int]$Port = 17091,
     [int]$HttpPort = 80,
     [switch]$Rebuild,
@@ -18,8 +18,8 @@ $exe = Join-Path $serverRoot 'login-listener-capture.exe'
 if (!$Assets) { $Assets = Join-Path $workspaceRoot 'Growtopia v2-994' }
 if (!$CaptureDirectory) { $CaptureDirectory = Join-Path $serverRoot 'logs' }
 $logs = [IO.Path]::GetFullPath($CaptureDirectory)
-$modern = $Protocol -eq '5.59'
-$modernRoot = Join-Path $clientRoot 'validation\modern559-launcher'
+$modern = $Protocol -eq '5.62'
+$modernRoot = Join-Path $clientRoot 'validation\modern559-launcher562'
 $modernExe = Join-Path $modernRoot 'modern559-listener.exe'
 if ($modern) { $exe = $modernExe }
 $bound = @(Get-NetUDPEndpoint -LocalPort $Port -ErrorAction SilentlyContinue)
@@ -59,21 +59,21 @@ try {
 if ($high -lt 0) { throw "Items database header is truncated: $itemSource" }
 $itemVersion = $low + 256 * $high
 if ($modern) {
-    if ($itemVersion -lt 11 -or $itemVersion -gt 27) { throw '5.59 requires a modern catalog (11-27)' }
+    if ($itemVersion -lt 11 -or $itemVersion -gt 27) { throw '5.62 requires a modern catalog (11-27)' }
     $sources = @('main.cpp','session.hpp','protocol.hpp','gameplay.hpp','items.hpp','items/modern.hpp','traffic_log.hpp')
     $builder = Join-Path $supportScripts 'modern559-build-fixture.ps1'
     $patcher = Join-Path $supportScripts 'modern559-patch-fixture.py'
-    $inputs = @($builder, $patcher) + @($sources | ForEach-Object { Join-Path $serverRoot $_ })
+    $inputs = @($builder, $patcher, (Join-Path $supportScripts 'modern_travel.py')) + @(Get-ChildItem (Join-Path $clientRoot 'server-support/modern_*.hpp') | ForEach-Object { $_.FullName }) + @($sources | ForEach-Object { Join-Path $serverRoot $_ })
     $built = if (Test-Path -LiteralPath $exe) { (Get-Item -LiteralPath $exe).LastWriteTimeUtc } else { [datetime]::MinValue }
     if ($Rebuild -or ($inputs | Where-Object { (Get-Item -LiteralPath $_).LastWriteTimeUtc -gt $built })) {
         $build = Join-Path $modernRoot ([guid]::NewGuid().ToString('N'))
         & $builder -OutputDirectory $build
         Copy-Item -LiteralPath (Join-Path $build 'modern559-listener.exe') -Destination $exe -Force
     }
-    Write-Output "Using 5.59 test server with item version $itemVersion"
+    Write-Output "Using 5.62 test server with item version $itemVersion"
 } else {
     if (($itemVersion -lt 1) -or ($itemVersion -gt 3 -and $itemVersion -lt 11) -or ($itemVersion -gt 26)) {
-        throw "The bundled 2.994 server cannot load item database version $itemVersion. It accepts versions 1-3 and 11-26. Select 5.59 on the Rust client tab."
+        throw "The bundled 2.994 server cannot load item database version $itemVersion. It accepts versions 1-3 and 11-26. Select 5.62 on the Rust client tab."
     }
     & (Join-Path $supportScripts 'apply-traffic-capture-server.ps1')
     $sources = @('main.cpp','session.hpp','protocol.hpp','gameplay.hpp','items.hpp','traffic_log.hpp','build.ps1')

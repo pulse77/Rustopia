@@ -53,6 +53,7 @@ pub enum Action {
     LaunchLink,
     EnterWorld,
     RecentWorld(usize),
+    WorldPage(usize),
     LeaveWorld,
     SelectItem(u16),
     InventoryPage(i32),

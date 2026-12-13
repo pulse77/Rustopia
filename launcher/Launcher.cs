@@ -57,7 +57,7 @@ internal sealed class Launcher : Form
         Field(rust, "assets", "Assets folder", Path.Combine(root, "Growtopia v2-994"), "folder");
         Field(rust, "save", "save.dat", Path.Combine(local, "Growtopia", "save.dat"), "file");
         Field(rust, "endpoint", "Server IP:port", "127.0.0.1:17091", null);
-        Choice(rust, "protocol", "Protocol", new[] { "2.994", "5.59" }, "2.994");
+        Choice(rust, "protocol", "Protocol", new[] { "5.62", "2.994" }, "5.62");
         Field(rust, "size", "Window size", "1024x768", null);
         Choice(rust, "screen", "Start screen", new[] { "title", "online", "options", "about" }, "online");
         Field(rust, "items", "Items database", Path.Combine(root, "Growtopia v2-994", "items.dat"), "file");
@@ -104,7 +104,33 @@ internal sealed class Launcher : Form
         log.Font = new Font("Consolas", 9F);
         log.AccessibleName = "Launcher activity";
         layout.Controls.Add(log, 0, 3);
-        LoadSettings();
+        string classic = Path.Combine(root, "Growtopia v2-994");
+        string modern = Path.Combine(local, "Growtopia");
+        string modernItems = Path.Combine(modern, "cache", "items.dat");
+        if (File.Exists(modernItems) && File.Exists(Path.Combine(modern, "interface", "large", "game_title.rttex"))) {
+            defaults["assets"] = defaults["serverAssets"] = modern;
+            defaults["items"] = defaults["serverItems"] = modernItems;
+            Action applyProfile = delegate {
+                bool useModern = Value("protocol") == "5.62";
+                foreach (string key in new[] { "assets", "serverAssets" }) {
+                    string current = Value(key);
+                    if (current.Equals(classic, StringComparison.OrdinalIgnoreCase) || current.Equals(modern, StringComparison.OrdinalIgnoreCase))
+                        Set(key, useModern ? modern : classic);
+                }
+                foreach (string key in new[] { "items", "serverItems" }) {
+                    string current = Value(key);
+                    string legacy = Path.Combine(classic, "items.dat");
+                    if (current.Equals(legacy, StringComparison.OrdinalIgnoreCase) || current.Equals(modernItems, StringComparison.OrdinalIgnoreCase)
+                        || (key == "serverItems" && current.Length == 0 && Value("serverAssets") == modern))
+                        Set(key, useModern ? modernItems : (key == "items" ? legacy : ""));
+                }
+            };
+            LoadSettings();
+            applyProfile();
+            ((ComboBox)fields["protocol"]).SelectedIndexChanged += delegate { applyProfile(); };
+        } else {
+            LoadSettings();
+        }
         Log("Ready. Settings are saved on launch, on Save settings, and when closing.");
         FormClosing += delegate(object sender, FormClosingEventArgs e) {
             if (serverJob != null && !serverJob.HasExited) {

@@ -1,0 +1,225 @@
+// SPDX-License-Identifier: MIT
+//! Observed pid1240 message envelopes and actor-specific state.
+use super::*;
+use std::collections::HashMap;
+
+#[derive(Default)]
+pub(super) struct Social {
+    pub details: HashMap<i32, ActorDetails>,
+    notice: Option<(String, Duration)>,
+}
+
+#[derive(Default)]
+pub(super) struct ActorDetails {
+    guild: [u32; 4],
+    roles: [u32; 3],
+    billboard: Option<(u32, String, u32, u32)>,
+    transform: Option<u32>,
+    links: String,
+    last_equipped: Option<u32>,
+    owner_friend: bool,
+}
+
+// Strip only structured chat headers, never a prefix inside the user message.
+pub(super) fn chat_text(text: &[u8]) -> &[u8] {
+    let Some(body) = text.strip_prefix(b"CP:") else {
+        return text;
+    };
+    let Some(pl) = body.windows(4).position(|w| w == b"_PL:") else {
+        return text;
+    };
+    let rest = &body[pl + 4..];
+    let Some(oid) = rest.windows(5).position(|w| w == b"_OID:") else {
+        return text;
+    };
+    if !body[..pl]
+        .iter()
+        .chain(&rest[..oid])
+        .all(u8::is_ascii_digit)
+    {
+        return text;
+    }
+    let rest = &rest[oid + 5..];
+    let Some(end) = rest.iter().take(65).position(|b| *b == b'_') else {
+        return text;
+    };
+    let msg = &rest[end + 1..];
+    msg.strip_prefix(b"_CT:")
+        .or_else(|| msg.strip_prefix(b"player_chat="))
+        .or_else(|| msg.strip_prefix(b"CT:"))
+        .unwrap_or(msg)
+}
+
+pub(super) fn entry_flags(text: &[u8], name: &[u8]) -> Option<Vec<String>> {
+    let text = std::str::from_utf8(text)
+        .ok()?
+        .strip_prefix("World ")?
+        .strip_prefix("`w")?
+        .strip_prefix(std::str::from_utf8(name).ok()?)?;
+    let (list, suffix) = text.strip_prefix(" `0[")?.split_once(']')?;
+    if !suffix.starts_with("`` `` entered.") {
+        return None;
+    }
+    let mut flags = Vec::new();
+    for field in list.split(',') {
+        let mut chars = field.chars();
+        let mut plain = String::new();
+        while let Some(c) = chars.next() {
+            if c == '`' {
+                chars.next();
+            } else {
+                plain.push(c);
+            }
+        }
+        let key = plain.trim().to_ascii_uppercase();
+        if matches!(
+            key.as_str(),
+            "TRADE" | "NOPUNCH" | "IMMUNE" | "NOWAR" | "ANTIGRAVITY"
+        ) && !flags.contains(&key)
+        {
+            flags.push(key);
+        }
+    }
+    Some(flags)
+}
+
+impl Session {
+    pub(super) fn expire_notice(&mut self) {
+        if self
+            .social
+            .notice
+            .as_ref()
+            .is_some_and(|(_, end)| self.clock >= *end)
+        {
+            if let Some((text, _)) = self.social.notice.take() {
+                if self.interaction_hint == text {
+                    self.interaction_hint.clear();
+                }
+            }
+        }
+    }
+    pub(super) fn social_callback(
+        &mut self,
+        id: i32,
+        name: &[u8],
+        slots: &[Option<Variant>; 7],
+    ) -> Result<bool, String> {
+        let text = |i: usize| match &slots[i] {
+            Some(Variant::String(s)) => Ok(s.as_slice()),
+            _ => Err("missing social text"),
+        };
+        let number = |i: usize| match slots[i] {
+            Some(Variant::Int(v)) => Ok(v as u32),
+            Some(Variant::UInt(v)) => Ok(v),
+            _ => Err("missing social number"),
+        };
+        match name {
+            b"SetRespawnPos" => self.receive_checkpoint(id, &slots[1])?,
+            b"OnZoomCamera" => {
+                if let Some(Variant::Float(v)) = slots[1] {
+                    self.start_zoom(v, &slots[2])?
+                }
+            }
+            b"OnTextOverlay" | b"OnAddNotification" => {
+                let notification = name == b"OnAddNotification";
+                let msg = String::from_utf8_lossy(text(if notification { 2 } else { 1 })?)
+                    .chars()
+                    .take(256)
+                    .collect::<String>();
+                self.interaction_hint = msg.clone();
+                self.social.notice = Some((msg, self.clock + Duration::from_secs(4)));
+                if notification
+                    && let Ok(file) = text(3)
+                    && !file.is_empty()
+                {
+                    self.queue_sound(file, self.clock)?;
+                }
+            }
+            b"OnAction" if self.avatars.actors.contains_key(&id) => {
+                let action = text(1)?;
+                let label = match action {
+                    b"/omg" => "OMG!",
+                    b"/troll" => "Troll!",
+                    _ => return Ok(false),
+                };
+                let bubble = [
+                    Some(Variant::String(b"OnTalkBubble".to_vec())),
+                    Some(Variant::Int(id)),
+                    Some(Variant::String(label.as_bytes().to_vec())),
+                    Some(Variant::Int(0)),
+                    None,
+                    None,
+                    None,
+                ];
+                self.modern_callback(-1, &bubble)?;
+            }
+            b"OnCountryState" => {
+                if let Some(player) = self.avatars.actors.get_mut(&id) {
+                    let code = text(1)?;
+                    if code.len() == 2 && code.iter().all(u8::is_ascii_alphabetic) {
+                        player.country = Some(String::from_utf8_lossy(code).to_ascii_lowercase());
+                    }
+                }
+            }
+            _ if !self.avatars.actors.contains_key(&id) => return Ok(false),
+            b"OnSetRoleSkinsAndIcons"
+            | b"OnGuildDataChanged"
+            | b"OnSetFriendOfWorldOwner"
+            | b"OnBillboardChange"
+            | b"OnEquipNewItem"
+            | b"OnSetItemTransform"
+            | b"OnClearItemTransforms"
+            | b"OnTransmutateLinkDataModified" => {
+                let detail = self.social.details.entry(id).or_default();
+                match name {
+                    b"OnSetRoleSkinsAndIcons" => {
+                        detail.roles = [number(1)?, number(2)?, number(3)?]
+                    }
+                    b"OnGuildDataChanged" => {
+                        detail.guild = [number(1)?, number(2)?, number(3)?, number(4)?]
+                    }
+                    b"OnSetFriendOfWorldOwner" => detail.owner_friend = number(1)? != 0,
+                    b"OnBillboardChange" => {
+                        detail.billboard = Some((
+                            number(2)?,
+                            String::from_utf8_lossy(text(3)?)
+                                .chars()
+                                .take(128)
+                                .collect(),
+                            number(4)?,
+                            number(5)?,
+                        ))
+                    }
+                    b"OnEquipNewItem" => detail.last_equipped = Some(number(1)?),
+                    b"OnSetItemTransform" => detail.transform = Some(number(1)?),
+                    b"OnClearItemTransforms" => {
+                        detail.transform = None;
+                        detail.links.clear();
+                    }
+                    _ => {
+                        detail.links = String::from_utf8_lossy(text(1)?)
+                            .chars()
+                            .take(512)
+                            .collect()
+                    }
+                }
+            }
+            _ => return Ok(false),
+        }
+        Ok(true)
+    }
+}
+#[test]
+fn envelope_and_modifiers() {
+    assert_eq!(chat_text(b"CP:_PL:2_OID:__CT:hello"), b"hello");
+    assert_eq!(chat_text(b"CP:0_PL:4_OID:_player_chat=test"), b"test");
+    assert_eq!(chat_text(b"CP:other"), b"CP:other");
+    assert_eq!(
+        entry_flags(
+            b"World `wTEST `0[```9Trade``, `2NOPUNCH``, `2ANTIGRAVITY```0]`` `` entered.",
+            b"TEST"
+        )
+        .unwrap(),
+        ["TRADE", "NOPUNCH", "ANTIGRAVITY"]
+    );
+}

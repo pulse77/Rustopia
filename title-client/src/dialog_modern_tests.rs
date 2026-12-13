@@ -1,5 +1,5 @@
 use super::*;
-use crate::protocol::ProtocolVersion::{Legacy2994, Modern559};
+use crate::protocol::ProtocolVersion::{Legacy2994, Modern562};
 
 const FIXTURES: &[(u32, &str)] = &[
     (96, include_str!("dialog_fixtures/modern-96.txt")),
@@ -18,14 +18,14 @@ fn fixture(sequence: u32) -> Dialog {
             .unwrap()
             .1
             .as_bytes(),
-        Modern559,
+        Modern562,
     )
     .unwrap()
 }
 #[test]
 fn all_seven_capture_dialogs_parse_without_losing_action_controls() {
     for (sequence, script) in FIXTURES {
-        let dialog = Dialog::parse_for_profile(script.as_bytes(), Modern559)
+        let dialog = Dialog::parse_for_profile(script.as_bytes(), Modern562)
             .unwrap_or_else(|e| panic!("#{sequence}: {e}"));
         assert!(!dialog.name.is_empty());
         assert!(!dialog.store);
@@ -112,18 +112,18 @@ fn quantity_inputs_and_gazette_dismissal_match_capture() {
 #[test]
 fn modern_support_does_not_loosen_legacy_or_silently_ignore_actions() {
     assert!(Dialog::parse_for_profile(FIXTURES[0].1.as_bytes(), Legacy2994).is_err());
-    assert!(Dialog::parse_for_profile(b"unknown_action|go\nend_dialog|x||OK", Modern559).is_err());
+    assert!(Dialog::parse_for_profile(b"unknown_action|go\nend_dialog|x||OK", Modern562).is_err());
     assert!(
-        Dialog::parse_for_profile(b"add_url_button|missing\nend_dialog|x||OK", Modern559).is_err()
+        Dialog::parse_for_profile(b"add_url_button|missing\nend_dialog|x||OK", Modern562).is_err()
     );
     assert!(
-        Dialog::parse_for_profile(b"add_custom_button|missing\nend_dialog|x||OK", Modern559)
+        Dialog::parse_for_profile(b"add_custom_button|missing\nend_dialog|x||OK", Modern562)
             .is_err()
     );
     assert!(
         Dialog::parse_for_profile(
             b"add_text_input|x||hello|99999\nend_dialog|x||OK",
-            Modern559
+            Modern562
         )
         .is_err()
     );
@@ -133,7 +133,7 @@ fn modern_support_does_not_loosen_legacy_or_silently_ignore_actions() {
 #[test]
 fn store_routes_are_explicit_and_never_generic_button_returns() {
     let source = b"set_description_text|Store\nenable_tabs|1\nadd_tab_button|locks_menu|Locks And Stuff|shop.rttex|\nadd_banner|banner.rttex|0|1|\nadd_image_button|banner_link|banner.rttex|bannerlayout|OPENDIALOG|battlepasspopup||\nadd_button|upgrade_backpack|Upgrade Backpack|shop.rttex|More slots|0|0|100|\nadd_button|external|Purchase|shop.rttex|https://example.invalid/store|0|0|0|\n";
-    let store = Dialog::parse_store_for_profile(source, Modern559).unwrap();
+    let store = Dialog::parse_store_for_profile(source, Modern562).unwrap();
     assert!(store.store);
     assert!(store.ok.is_empty());
     let routes: Vec<_> = store
@@ -156,7 +156,7 @@ fn store_routes_are_explicit_and_never_generic_button_returns() {
         assert_eq!(store.button_response(i), None);
     }
     assert!(Dialog::parse_store_for_profile(source, Legacy2994).is_err());
-    assert!(Dialog::parse_store_for_profile(b"unknown_product|x", Modern559).is_err());
+    assert!(Dialog::parse_store_for_profile(b"unknown_product|x", Modern562).is_err());
 }
 
 #[test]
@@ -173,7 +173,7 @@ fn both_complete_captured_stores_preserve_tabs_products_and_external_routes() {
             27,
         ),
     ] {
-        let store = Dialog::parse_store_for_profile(source.as_bytes(), Modern559).unwrap();
+        let store = Dialog::parse_store_for_profile(source.as_bytes(), Modern562).unwrap();
         assert!(store.store);
         assert_eq!(store.records.iter().filter(|record| matches!(record, Record::Link { action, .. } if action.command == "STORE_TAB")).count(), 7);
         assert_eq!(store.records.iter().filter(|record| matches!(record, Record::Link { action, .. } if action.command == "STORE_ITEM" || action.command == "URL")).count(), products, "store {sequence}");

@@ -14,6 +14,12 @@ edit('session.hpp','if(player.first->state==ENET_PEER_STATE_CONNECTED) say(playe
                 }''')
 if sys.argv[2:] == ['--legacy']:
     raise SystemExit(0)
+# Trade dispatch precedes other popup handlers. Use the process's world membership.
+(root / "modern_trade.hpp").write_bytes((Path(__file__).resolve().parents[1] / "server-support" / "modern_trade.hpp").read_bytes())
+edit('session.hpp','static void leave_players(ENetPeer* peer) {',
+     '#include "modern_trade.hpp"\nstatic void leave_players(ENetPeer* peer) {\n    modern_trade::finish(peer,"Trade canceled. Player left.",true);')
+edit('session.hpp','uint32_t type,const std::map<std::string,std::string>& f) {',
+     'uint32_t type,const std::map<std::string,std::string>& f) {\n    if(modern_trade::handle(peer,s,f)) return;')
 edit('protocol.hpp','float x=0,y=0;','float x=0,y=0,z=0;\n    static Variant vec3(float x,float y,float z) {return {4,{},0,x,y,z};}')
 edit('protocol.hpp','else if(v[i].tag==3) {w.f32(v[i].x);w.f32(v[i].y);}','else if(v[i].tag==3) {w.f32(v[i].x);w.f32(v[i].y); }\n        else if(v[i].tag==4) {w.f32(v[i].x);w.f32(v[i].y);w.f32(v[i].z);}')
 edit('gameplay.hpp','w.u8(uint8_t(items.size()+2+(dirt?1:0)))','w.u16(uint16_t(items.size()+2+(dirt?1:0)))')
@@ -48,22 +54,36 @@ edit('items.hpp','''            return;
             bytes=std::move(source); version=source_version; checksum=hash(bytes); converted=false;
             return;
         } else throw''')
-edit('main.cpp','if (!login_callback_explicit && game_version == "2.994")','if (!login_callback_explicit && (game_version == "2.994" || game_version == "5.59"))')
+edit('main.cpp','if (!login_callback_explicit && game_version == "2.994")','if (!login_callback_explicit && (game_version == "2.994" || game_version == "5.62"))')
 edit('session.hpp','''    s.respawn_at=0;
     s.movement.clear();''','''    s.respawn_at=0;
+    s.checkpoint=2450; s.adventure=false;
+    if(!s.starter) {
+        s.starter=true;
+        s.inventory.add(2,20); s.inventory.add(5,4); s.inventory.add(15,4); s.inventory.add(370,1); s.inventory.add(3,4); s.inventory.add(11,4);
+    }
+    static bool initialized=false;
+    if(!initialized) {
+    initialized=true;
+    for(int idx:{2446,2454}) {
+        wire::Writer door(64); door.u8(1); door.str16(idx==2446?"Portal":"Adventure"); door.u8(0);
+        test_game.foreground[idx]=idx==2446?12:1682;
+        test_game.fixture_tiles[idx]={1,0,door.data};
+    }
+    test_game.foreground[2455]=410;
+    test_game.foreground[2456]=4722;
+    test_game.fixture_tiles[2456]={1,0,{58}};
     test_game.foreground[2453]=696;
     test_game.fixture_tiles[2453]={0x60,0,{}};
-    s.inventory.add(2,20); s.inventory.add(5,4); s.inventory.add(15,4); s.inventory.add(370,1); s.inventory.add(3,4); s.inventory.add(11,4);
     test_game.set_lock(2449,9640,int32_t(s.user_id()));
     wire::Writer sign(64); sign.u8(2); sign.str16("modern559 fixture sign"); sign.u32(UINT32_MAX);
     test_game.foreground[2452]=20; test_game.fixture_tiles[2452]={0x11,0,sign.data};
+    }
     s.movement.clear();''')
 edit('session.hpp','count-width=u8 experimental=2.37','count-width=u16 synthetic=modern559')
-edit('session.hpp','''    if(action=="join_request") {''','''    if(action=="validate_world") {
-        auto name=field(f,"name"); for(char& c:name)c=char(std::toupper(static_cast<unsigned char>(c)));
-        send_text(peer,3,"action|world_validated\\navailable|"+std::string(name=="TEST"?"0":"-1")+"\\nworld_name|"+name+"\\n"); return;
-    }
-    if(action=="join_request") {''')
+sys.dont_write_bytecode = True
+from modern_travel import patch as patch_travel
+patch_travel(root, edit)
 edit('session.hpp','struct Session {','struct Session {\n    unsigned mock_gems=25;')
 edit('session.hpp','    auto inv=wire::update(9,s.inventory.serialize());','''    // Synthetic subtype-34 snapshot followed by a new endpoint pair for track 0.
     wire::Writer track(64); track.u8(1); track.u8(1); track.u8(0);
@@ -84,7 +104,8 @@ edit('session.hpp','''    if(lock_dialog(peer,s,f)) return;''','''    if(s.phase
     if(s.phase==Phase::world && field(f,"action")=="dialog_return" && field(f,"dialog_name")=="sign_edit") {
         auto text=field(f,"sign_text"); if(text.size()>128) return;
         wire::Writer sign(256); sign.u8(2); sign.str16(text); sign.u32(UINT32_MAX);
-        test_game.fixture_tiles[2452]={0x11,0,sign.data}; send_bytes(peer,test_game.lock_update(2452));
+        test_game.fixture_tiles[2452]={0x11,0,sign.data};
+        for(auto& player:world_players) send_bytes(player.first,test_game.lock_update(2452));
         log("MODERN559_SYNTHETIC SIGN_SAVED"); return;
     }
     if(s.phase==Phase::world && (field(f,"action")=="trash" || field(f,"action")=="drop")) {
@@ -96,7 +117,7 @@ edit('session.hpp','''    if(lock_dialog(peer,s,f)) return;''','''    if(s.phase
         auto id=field(f,"itemID"); if(!id.empty() && id.back()=='|') id.pop_back();
         auto cmd=field(f,"dialog_name")=="drop_item"?"/drop ":"/trash ";
         auto result=test_game.command(cmd+id+" "+field(f,"count"),s.inventory,items.count,s.x+8,s.y+8,items.names,int32_t(s.user_id()));
-        for(const auto& packet:result.packets) send_bytes(peer,packet);
+        for(const auto& packet:result.packets) for(auto& player:world_players) send_bytes(player.first,packet);
         if(result.inventory_changed) send_bytes(peer,wire::update(9,s.inventory.serialize()));
         say(peer,result.event); return;
     }
@@ -139,7 +160,8 @@ edit('session.hpp','''    if(lock_dialog(peer,s,f)) return;''','''    if(s.phase
         // Only the both-off response is confirmed. Other bit assignments are mock policy.
         const bool pub=field(f,"checkbox_public")=="1", quiet=field(f,"checkbox_silence")=="1";
         test_game.fixture_tiles[2453].flags=uint16_t(0x60|(pub?0x80:0)|(quiet?0x200:0));
-        send_bytes(peer,test_game.lock_update(2453)); return;
+        for(auto& player:world_players) send_bytes(player.first,test_game.lock_update(2453));
+        return;
     }
     if(action=="killstore") return;
     if(s.phase==Phase::world && action=="dialog_return" && field(f,"dialog_name")=="popup"
@@ -153,7 +175,10 @@ edit('session.hpp','''    if(lock_dialog(peer,s,f)) return;''','''    if(s.phase
         call(peer,{wire::Variant::str("OnDialogRequest"),wire::Variant::str("add_button|showfriend|Friends|noflags|0|0|\\nend_dialog|socialportal|Close||\\n")}); return;
     }
     if(s.phase==Phase::world && action=="dialog_return" && field(f,"dialog_name")=="socialportal") {
-        call(peer,{wire::Variant::str("OnDialogRequest"),wire::Variant::str("add_label|big|No fixture friends|left|\\nend_dialog|friends|Close||\\n")}); return;
+        std::string list;
+        for(const auto& entry:world_players) if(s.friends.count(entry.second->id))
+            list+="add_textbox|"+safe_name(entry.second->name)+"|left|\\n";
+        social::dialog(peer,(list.empty()?"add_label|big|No fixture friends|left|\\n":list)+"end_dialog|friends|Close||\\n"); return;
     }
     }
     if(lock_dialog(peer,s,f)) return;''')
@@ -162,8 +187,18 @@ edit('session.hpp','''    if((subtype==3 || subtype==11) && s.phase==Phase::worl
         const auto script=std::string("add_checkbox|checkbox_public|Public|")+((flags&0x80)?"1":"0")+"|\\nadd_checkbox|checkbox_silence|Silence|"+((flags&0x200)?"1":"0")+"|\\nembed_data|tilex|53\\nembed_data|tiley|24\\nend_dialog|boombox_edit|Cancel|OK|\\n";
         call(peer,{wire::Variant::str("OnDialogRequest"),wire::Variant::str(script)}); return;
     }
+    if(subtype==7 && s.phase==Phase::world && n==60) {
+        const auto x=wire::at32(p+48),y=wire::at32(p+52);
+        if(x==50 && y==24 && social::near_tile(s,x,y)) world_menu(peer,s);
+        else social::activate(peer,s,x,y);
+        return;
+    }
     if(subtype==10 && s.phase==Phase::world && n==60) {
-        call_target(peer,s.id,{wire::Variant::str("OnSetClothing"),wire::Variant::vec3(0,0,0),wire::Variant::vec3(0,0,0),wire::Variant::vec3(0,0,0),wire::Variant::uint(2190853119u),wire::Variant::vec3(0,1,0)}); return;
+        if(wire::at32(p+24)==370 && s.inventory.quantity(370)) {
+            s.shorts=!s.shorts;
+            for(auto& player:world_players) social::appearance(player.first,s);
+        }
+        return;
     }
     if(subtype==3 && s.phase==Phase::world && wire::at32(p+24)==32 && wire::at32(p+48)==52 && wire::at32(p+52)==24) {
         call(peer,{wire::Variant::str("OnDialogRequest"),wire::Variant::str("add_text_input|sign_text|Text|modern559 fixture sign|128|\\nembed_data|tilex|52\\nembed_data|tiley|24\\nend_dialog|sign_edit|Cancel|OK|\\n")}); return;
@@ -171,4 +206,39 @@ edit('session.hpp','''    if((subtype==3 || subtype==11) && s.phase==Phase::worl
     if((subtype==3 || subtype==11) && s.phase==Phase::world && n==60) {''')
 edit('session.hpp','add_checkbox|public|Public building access|','add_checkbox|checkbox_public|Public building access|')
 edit('session.hpp','end_dialog|world_lock_edit|Cancel|Save|','end_dialog|lock_edit|Cancel|Save|')
-print('Patched copied supplied listener for bounded synthetic modern559 validation')
+
+
+# Modern multiplayer fixture additions, applied only after the copied legacy branch exits.
+(root/"modern_social.hpp").write_bytes((Path(__file__).resolve().parents[1]/"server-support"/"modern_social.hpp").read_bytes())
+edit("session.hpp","struct Session {", """#include <set>
+struct Session {
+    unsigned checkpoint=2450;
+    bool adventure=false, starter=false, shorts=true;
+    uint32_t skin=2190853119u;
+    std::set<unsigned> ignored, friends;""")
+edit("session.hpp",'#include "modern_trade.hpp"', '#include "modern_trade.hpp"\n#include "modern_social.hpp"')
+edit("session.hpp","if(modern_trade::handle(peer,s,f)) return;", """if(modern_trade::handle(peer,s,f)) return;
+    if(social::handle(peer,s,f)) return;""")
+edit("session.hpp","s.x=1600; s.y=768; s.movement.clear();",
+     "s.x=float(s.checkpoint%100*32); s.y=float(s.checkpoint/100*32); s.movement.clear();")
+edit("protocol.hpp","static Variant vec2", "static Variant real(float x) { return {1,{},0,x}; }\n    static Variant vec2")
+edit("protocol.hpp","if(v[i].tag==2) w.str32(v[i].text);","if(v[i].tag==1) w.f32(v[i].x); else if(v[i].tag==2) w.str32(v[i].text);")
+edit("session.hpp","send_bytes(peer,player_snapshot(*player.second));","send_bytes(peer,player_snapshot(*player.second)); social::appearance(peer,*player.second);")
+edit("session.hpp","send_bytes(player.first,player_snapshot(s));","send_bytes(player.first,player_snapshot(s)); social::appearance(player.first,s);")
+edit("session.hpp","world_players[peer]=&s;", """world_players[peer]=&s;
+    social::appearance(peer,s);
+    if(travel::world()=="BUYWINGS") call(peer,{wire::Variant::str("OnConsoleMessage"),
+        wire::Variant::str("World `wBUYWINGS `0[```9Trade``, `2NOPUNCH``, `2IMMUNE``, `2NOWAR``, `2ANTIGRAVITY```0]`` `` entered.")});""")
+edit("session.hpp","if(text[0]=='/') {", """if(text=="/omg" || text=="/troll") {
+            for(auto& entry:world_players) if(!entry.second->ignored.count(s.id))
+                call_target(entry.first,s.id,{wire::Variant::str("OnAction"),wire::Variant::str(text)});
+            return;
+        }
+        if(text[0]=='/') {""")
+edit("session.hpp",'say(player.first,s.name+": "+text);','if(player.second->ignored.count(s.id)) continue;\n                    say(player.first,s.name+": "+text);')
+edit("session.hpp","if((subtype==3 || subtype==11) && s.phase==Phase::world && n==60) {", """if(subtype==3 && n==60 && travel::world()=="BUYWINGS" && wire::at32(p+24)==18) {
+        say(peer,"This fixture world has NOPUNCH enabled."); return;
+    }
+    if((subtype==3 || subtype==11) && s.phase==Phase::world && n==60) {""")
+
+print("Patched copied listener for synthetic 5.62 protocol 228 validation")

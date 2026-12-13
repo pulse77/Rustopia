@@ -53,12 +53,15 @@ fn wrench_marker_alpha(now: std::time::Duration) -> u8 {
 pub struct Selector {
     pub name: String,
     pub buttons: Vec<MenuButton>,
+    pub page: usize,
+    pub heading: String,
     pub hint: String,
     pub log: Vec<String>,
     pub waiting: bool,
     pub create: bool,
 }
 pub struct MenuButton {
+    pub category: bool,
     pub label: String,
     pub target: String,
     pub color: [u8; 4],
@@ -66,19 +69,48 @@ pub struct MenuButton {
 impl Selector {
     pub fn apply(&mut self, payload: &[u8]) {
         self.buttons.clear();
+        self.page = 0;
+        self.heading.clear();
         for line in String::from_utf8_lossy(payload).lines().take(256) {
             let f = line.split('|').collect::<Vec<_>>();
             match f.as_slice() {
                 ["default", name, ..] if crate::network::session_world_name(name).is_ok() => {
                     self.name = (*name).into()
                 }
-                ["add_floater", name, _, _, color, ..] => self.buttons.push(MenuButton {
-                    label: (*name).into(),
-                    target: (*name).into(),
-                    color: menu_color(color),
+                // December PID1240 RX239, TX244, RX245. The filter opens the
+                // server category menu. Floater names and menu targets are distinct.
+                ["add_filter", ..] => self.buttons.push(MenuButton {
+                    label: "Categories".into(),
+                    category: true,
+                    target: "_catselect_".into(),
+                    color: [42, 153, 179, 255],
                 }),
+                ["add_heading", label, ..] if self.heading.is_empty() => {
+                    self.heading = label.replace("<CR>", "").replace("<ROW2>", "");
+                }
+                ["add_floater", name, rest @ ..]
+                    if rest.len() >= 3 && crate::network::session_world_name(name).is_ok() =>
+                {
+                    let color = rest
+                        .iter()
+                        .rev()
+                        .find(|part| !part.is_empty())
+                        .copied()
+                        .unwrap_or("");
+                    let label = match rest[0].parse::<u32>() {
+                        Ok(n) if n > 0 => format!("{name} ({n})"),
+                        _ => name.to_string(),
+                    };
+                    self.buttons.push(MenuButton {
+                        label,
+                        category: false,
+                        target: (*name).into(),
+                        color: menu_color(color),
+                    });
+                }
                 ["add_button", label, target, _, color, ..] => self.buttons.push(MenuButton {
                     label: label.replace("<CR>", " "),
+                    category: target.contains('_'),
                     target: (*target).into(),
                     color: menu_color(color),
                 }),
@@ -109,6 +141,23 @@ fn menu_color(s: &str) -> [u8; 4] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn modern_selector_keeps_world_targets_distinct_from_filter_and_categories() {
+        let mut view = Selector::default();
+        view.apply(b"default|TEST\nadd_filter|\nadd_heading|Top Worlds<ROW2>|\nadd_floater|START|START|0|0.5|3529161471\nadd_floater|BUY_WINGS|21|0.5|3417414143\n");
+        assert_eq!(view.heading, "Top Worlds");
+        assert_eq!(view.buttons[0].target, "_catselect_");
+        assert!(view.buttons[0].category);
+        assert_eq!(view.buttons[1].color, 3529161471u32.to_be_bytes());
+        assert_eq!(view.buttons[2].label, "BUY_WINGS (21)");
+        assert!(!view.buttons[2].category);
+        view.page = 1;
+        view.apply(b"add_button|Random|_-5000|0.7|3529161471|\n");
+        assert_eq!(view.page, 0);
+        assert_eq!(view.buttons.len(), 1);
+        assert!(view.buttons[0].category);
+        assert_eq!(view.buttons[0].target, "_-5000");
+    }
     #[test]
     fn seed_icons_grid_and_walkover_info_use_original_assets() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../Growtopia v2-994");
@@ -580,18 +629,86 @@ pub fn selector(c: &mut Canvas, res: &Resources, v: &View) {
             action: Action::Field(5),
         });
     }
-    for (i, button) in v.selector.buttons.iter().take(8).enumerate() {
-        c.button(
+    // Layout is local. Keep all 19 captured category choices reachable even
+    // on narrow displays, with independent hit boxes for long names.
+    const PER_PAGE: usize = 20;
+    let pages = v.selector.buttons.len().div_ceil(PER_PAGE).max(1);
+    let page = v.selector.page.min(pages - 1);
+    if !v.selector.waiting {
+        c.label(
             res,
-            &button.label,
-            (26. + i as f32 * 116.) * sx,
-            274. * sy,
-            25. * sy,
-            10. * sx,
-            false,
-            button.color,
-            Action::RecentWorld(i),
+            &v.selector.heading,
+            42. * sx,
+            265. * sy,
+            28. * sy,
+            WHITE,
+            true,
         );
+        if pages > 1 {
+            c.label(
+                res,
+                &format!("{} / {pages}", page + 1),
+                770. * sx,
+                267. * sy,
+                24. * sy,
+                WHITE,
+                true,
+            );
+            for (index, label, x) in [
+                ((page + pages - 1) % pages, "Prev", 650.),
+                ((page + 1) % pages, "Next", 905.),
+            ] {
+                c.button(
+                    res,
+                    label,
+                    x * sx,
+                    267. * sy,
+                    24. * sy,
+                    10. * sx,
+                    true,
+                    [88, 118, 132, 255],
+                    Action::WorldPage(index),
+                );
+            }
+        }
+        for (i, button) in v
+            .selector
+            .buttons
+            .iter()
+            .enumerate()
+            .skip(page * PER_PAGE)
+            .take(PER_PAGE)
+        {
+            let cell = i % PER_PAGE;
+            let rect = Rect {
+                x: (36. + (cell % 4) as f32 * 240.) * sx,
+                y: (316. + (cell / 4) as f32 * 54.) * sy,
+                w: 230. * sx,
+                h: 46. * sy,
+            };
+            c.nine_slice(
+                res.tex("game/gui_box_upwhite.rttex"),
+                rect,
+                button.color,
+                6. * sx,
+            );
+            c.clip = Some(rect);
+            let size = (24. * sy).min(rect.w * 1.5 / button.label.chars().count().max(1) as f32);
+            c.label(
+                res,
+                &button.label,
+                rect.x + 9. * sx,
+                rect.y + (rect.h - size) * 0.5,
+                size,
+                WHITE,
+                true,
+            );
+            c.clip = None;
+            c.hits.push(Hit {
+                rect,
+                action: Action::RecentWorld(i),
+            });
+        }
     }
     c.button(
         res,

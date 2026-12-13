@@ -19,7 +19,7 @@ fn modern() -> Session {
         "Probe",
         None,
         ConnectionOptions {
-            profile: ProtocolVersion::Modern559,
+            profile: ProtocolVersion::Modern562,
             ..Default::default()
         },
     )
@@ -81,7 +81,7 @@ fn hex(s: &str) -> Vec<u8> {
 #[test]
 fn modern_redirect_retains_sentinel_credentials_and_never_logs_them() {
     let mut s = modern();
-    s.options.login = Some("protocol|227\ngame_version|5.59\nrequestedName|Probe\n".into());
+    s.options.login = Some("protocol|228\ngame_version|5.62\nrequestedName|Probe\n".into());
     let mut cb = slots("OnSendToServer");
     cb[1] = Some(Variant::Int(17042));
     cb[2] = Some(Variant::Int(123));
@@ -369,4 +369,52 @@ fn modern_departed_parameter_blocks_do_not_accumulate_across_worlds() {
     s.parameter_blocks.insert(2, [0.; 5]);
     s.leave_world().unwrap();
     assert!(s.parameter_blocks.is_empty());
+}
+
+#[test]
+fn modern_world_category_validation_and_direct_travel() {
+    let mut s = modern();
+    assert!(s.send_chat("/go AYONGG").unwrap());
+    assert_eq!(
+        s.take_outgoing().unwrap(),
+        wire::text_packet(3, "action|join_request\nname|AYONGG\ninvitedWorld|0\n")
+    );
+    assert!(s.world.is_none());
+    s.callback_for(-1, slots("OnFailedToEnterWorld")).unwrap();
+    assert_eq!(s.state, State::WorldSelectReady);
+    s.world_button("_catselect_").unwrap();
+    assert_eq!(
+        s.take_outgoing().unwrap(),
+        wire::text_packet(3, "action|world_button\nname|_catselect_\n")
+    );
+    assert!(s.validate_world("buyworld").unwrap());
+    s.receive(
+        &wire::text_packet(3, "action|world_validated\navailable|1\nworld_name|old"),
+        Duration::ZERO,
+    )
+    .unwrap();
+    assert!(s.validation.is_none());
+    s.receive(
+        &wire::text_packet(
+            3,
+            "action|world_validated\navailable|0\nworld_name|BUYWORLD",
+        ),
+        Duration::ZERO,
+    )
+    .unwrap();
+    assert_eq!(s.validation, Some(("BUYWORLD".to_owned(), 0)));
+}
+
+#[test]
+fn current_profile_login_version_and_token_shape() {
+    let mut s = modern();
+    assert!(
+        s.login_text()
+            .unwrap()
+            .contains("protocol|228\ngame_version|5.62\n")
+    );
+    s.options.login = Some("protocol|227\ngame_version|5.59\n".into());
+    assert_eq!(s.login_text().unwrap(), "protocol|228\ngame_version|5.62\n");
+    s.options.login = Some("protocol|227\nltoken|example\n".into());
+    assert_eq!(s.login_text().unwrap(), "protocol|228\nltoken|example\n");
 }

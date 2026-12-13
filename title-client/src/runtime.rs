@@ -170,7 +170,7 @@ impl Options {
                 "--protocol" => {
                     connection_options.profile = args
                         .next()
-                        .ok_or("--protocol needs 2.994 or 5.59")?
+                        .ok_or("--protocol needs 2.994 or 5.62")?
                         .parse()?;
                 }
                 "--skin-color" => {
@@ -341,7 +341,7 @@ impl Options {
                         "  --world-select-probe  Headless login/items/media/enter_game/world-select response\n  --media-cache DIR     Download overlay (default LocalAppData/GrowtopiaRewrite/media)"
                     );
                     println!(
-                        "  --server IP:PORT  Explicit ENet endpoint\n  --protocol VERSION  2.994 (default) or 5.59\n  --login-file FILE  Fresh initial modern login fields (never logged)\n  --transfer-login-file FILE  Full login template after token-only authentication\n  --skin-color U32  Send modern skin selection once after spawn\n  --network-probe   Headless guest login and item validation; requires --server\n  --items FILE      Read-only modern catalog or matching wire cache\n  --check-items FILE Validate items offline (versions 1..27)"
+                        "  --server IP:PORT  Explicit ENet endpoint\n  --protocol VERSION  2.994 (default) or 5.62\n  --login-file FILE  Fresh initial modern login fields (never logged)\n  --transfer-login-file FILE  Full login template after token-only authentication\n  --skin-color U32  Send modern skin selection once after spawn\n  --network-probe   Headless guest login and item validation; requires --server\n  --items FILE      Read-only modern catalog or matching wire cache\n  --check-items FILE Validate items offline (versions 1..27)"
                     );
                     println!(
                         "Growtopia 2.994 title menus (standalone Rust/Bevy)\n  --assets DIR       Original game asset directory\n  --save FILE        Save to read (default LocalAppData/Growtopia/save.dat)\n  --size WIDTHxHEIGHT\n  --screen title|online|options|about\n  --no-audio\n  --capture FILE.png Render a deterministic menu frame and exit\n  --time SECONDS     Capture animation time (default 3)\n  --smoke-test       Exercise Bevy rendering and menu flow, then exit\n  --write-save FILE  Save local edits to a NEW file on exit\nThe supplied save is read-only; the output save must not exist."
@@ -634,10 +634,14 @@ impl Client {
                     }
                 }
             }
+            Action::WorldPage(page) => {
+                self.selector.page = page;
+                self.dirty = true;
+            }
             Action::RecentWorld(i) => {
                 if let Some(button) = self.selector.buttons.get(i) {
                     let target = button.target.clone();
-                    if target.contains('_') {
+                    if button.category {
                         if let Some(connection) = self.connection.as_mut() {
                             if let Err(error) = connection.session.world_button(&target) {
                                 self.selector.hint = error;
@@ -1256,8 +1260,10 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
             client.selector.waiting = false;
             client.dirty = true;
         }
-        if let Some((name, available)) = connection.session.validation.take() {
-            client.validated_name = name;
+        if let Some((name, available)) = connection.session.validation.take()
+            && name.eq_ignore_ascii_case(&client.selector.name)
+        {
+            client.validated_name = client.selector.name.clone();
             client.selector.create = available == 1;
             client.selector.hint = match available {
                 -1 => "Invalid world name - please try again!".into(),
@@ -1386,6 +1392,27 @@ fn move_players(
     let no_audio = client.no_audio;
     let sfx_volume = client.settings.sfx_volume;
     if let Some(connection) = &mut client.connection {
+        if active && connection.session.trading() {
+            let request = if keys.just_pressed(KeyCode::F6) {
+                Some(format!("/offer {}", connection.session.inventory.selected))
+            } else if keys.just_pressed(KeyCode::F7) {
+                Some("/accept".into())
+            } else if keys.just_pressed(KeyCode::F8) {
+                Some("/cancel".into())
+            } else {
+                None
+            };
+            if let Some(cmd) = request
+                && let Err(e) = connection.session.send_chat(&cmd)
+            {
+                connection.session.interaction_hint = e;
+            }
+        }
+        if active && keys.just_pressed(KeyCode::KeyE) {
+            if let Err(e) = connection.session.activate_nearby() {
+                connection.session.interaction_hint = e;
+            }
+        }
         connection.move_players(input, time.delta_secs());
         for player in connection.session.avatars.actors.values_mut() {
             while let Some(sound) = player.pending_sounds.pop_front() {
@@ -1585,10 +1612,14 @@ fn input(
         client.dirty = true;
         return;
     }
+    if let Some(c) = &mut client.connection {
+        c.session.camera_viewport(window.width(), false);
+    }
     client.hud.advance_selection(now);
     if client.page == Page::World {
         for event in wheel.read() {
             if let Some(connection) = &mut client.connection {
+                connection.session.camera_viewport(window.width(), true);
                 connection
                     .session
                     .avatars
@@ -1736,7 +1767,7 @@ fn input(
         && window.focused
     {
         if !client.dialog_pointer_blocked
-            && mouse.pressed(MouseButton::Left)
+            && (mouse.pressed(MouseButton::Left) || mouse.just_pressed(MouseButton::Right))
             && hover.is_none()
             && client.hud.panel_drag.is_none()
         {
@@ -1766,7 +1797,14 @@ fn input(
                             p.x / camera.zoom + camera.origin[0],
                             p.y / camera.zoom + camera.origin[1],
                         ];
-                        if let Err(error) = connection.session.interact_at(position) {
+                        let result = if mouse.just_pressed(MouseButton::Right) {
+                            connection
+                                .session
+                                .activate_tile(position.map(|v| (v / 32.).floor() as i32))
+                        } else {
+                            connection.session.interact_at(position)
+                        };
+                        if let Err(error) = result {
                             connection.session.interaction_hint = error;
                         }
                     }
@@ -1916,6 +1954,7 @@ fn input(
                     .trim_matches([' ', '\t', '\r', '\n'])
                     .to_owned();
                 client.world_edit_time = now;
+                client.validated_name.clear();
                 client.selector.create = false;
                 client.selector.hint = if client.selector.name.is_empty() {
                     "Enter a unique name to create a new world!".into()
@@ -1996,6 +2035,17 @@ fn draw(
                             .canvas
                             .talk_bubble(&client.resources, anchor, &text, style, alpha);
                     }
+                }
+                if connection.session.trading() {
+                    frame.canvas.label(
+                        &client.resources,
+                        "Trade   F6 Offer selected item    F7 Approve    F8 Cancel",
+                        16.,
+                        86.,
+                        16.,
+                        render::WHITE,
+                        true,
+                    );
                 }
                 if !connection.session.interaction_hint.is_empty() {
                     frame.canvas.label(
@@ -2474,7 +2524,13 @@ fn smoke(
             assert!(connection.session.world.is_none());
             println!("Bevy loaded world returned to selector");
             assert!(!client.selector.buttons.is_empty());
-            client.action(Action::RecentWorld(0), t);
+            let index = client
+                .selector
+                .buttons
+                .iter()
+                .position(|b| !b.category && b.target == "TEST")
+                .expect("TEST floater");
+            client.action(Action::RecentWorld(index), t);
         }
         19 if client.endpoint.is_some() => {
             let connection = client

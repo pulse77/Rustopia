@@ -1,4 +1,4 @@
-//! Capture-driven 5.59 session extensions. Authentication templates are caller supplied,
+//! Capture-driven 5.62 session extensions. Authentication templates are caller supplied,
 //! never copied from historical recordings. Unrecovered rules remain explicit errors.
 use super::*;
 use std::net::{IpAddr, SocketAddr};
@@ -52,7 +52,7 @@ impl ConnectionOptions {
         if !self.profile.modern()
             && (self.login.is_some() || self.transfer_login.is_some() || self.skin_color.is_some())
         {
-            return Err("login templates and --skin-color require --protocol 5.59".into());
+            return Err("login templates and --skin-color require --protocol 5.62".into());
         }
         Ok(())
     }
@@ -183,7 +183,15 @@ impl Session {
             });
         }
         let Some(route) = &self.transfer else {
-            return Ok(self.options.login.clone().unwrap_or(default));
+            let Some(initial) = &self.options.login else {
+                return Ok(default);
+            };
+            let mut text = set_field(initial, "protocol", &self.profile.number().to_string());
+            // Initial token-only packets omit game_version.
+            if wire::field(initial.as_bytes(), b"game_version").is_some() {
+                text = set_field(&text, "game_version", self.profile.version());
+            }
+            return Ok(text);
         };
         let template = self
             .options
@@ -196,8 +204,8 @@ impl Session {
             return Err("redirect needs a fresh full game login template (--transfer-login-file); token-only login cannot supply device/account fields".into());
         }
         let mut text = template.cloned().unwrap_or(default);
-        text = set_field(&text, "protocol", "227");
-        text = set_field(&text, "game_version", "5.59");
+        text = set_field(&text, "protocol", &self.profile.number().to_string());
+        text = set_field(&text, "game_version", self.profile.version());
         text = set_field(&text, "user", &route.user.to_string());
         text = set_field(&text, "f", "1");
         text = set_field(&text, "requestedName", "");
@@ -239,15 +247,19 @@ impl Session {
         }
         self.redirect_count += 1;
         self.modern_validation_sent = false;
+        self.trade = None;
         self.world = None;
         self.spawn_position = None;
+        self.doors = Default::default();
+        self.social = Default::default();
         self.avatars = crate::avatar::Players::default();
         self.pending.clear();
         self.dialog = None;
         self.pickup_pending.clear();
         self.next_edit = Duration::ZERO;
         self.next_consumable = Duration::ZERO;
-        self.validation_pending = false;
+        self.validation_pending = None;
+        self.validation = None;
         self.talk_bubbles.clear();
         self.sounds.clear();
         self.parameter_blocks.clear();
@@ -326,6 +338,7 @@ impl Session {
             b"OnChangeSkin" => {
                 let color = match slots[1] {
                     Some(Variant::UInt(v)) => v,
+                    Some(Variant::Int(v)) => v as u32,
                     _ => return Err("skin color needs uint32".into()),
                 };
                 if let Some(player) = self.avatars.actors.get_mut(&net_id) {
@@ -357,8 +370,7 @@ impl Session {
                     },
                 ];
                 let text = if self.profile.modern() {
-                    text.strip_prefix(b"CP:0_PL:0_OID:_player_chat=")
-                        .unwrap_or(text)
+                    social::chat_text(text)
                 } else {
                     text.as_slice()
                 };

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 use super::*;
-use ProtocolVersion::{Legacy2994, Modern559};
+use ProtocolVersion::{Legacy2994, Modern562};
 
 #[test]
 fn recorded_modern_jump_header_matches_all_sixty_one_bytes() {
@@ -15,7 +15,7 @@ fn recorded_modern_jump_header_matches_all_sixty_one_bytes() {
     player.grounded = false;
     player.pending_flags = 0x80;
     let packet = player
-        .packet_for_profile(Duration::ZERO, Modern559)
+        .packet_for_profile(Duration::ZERO, Modern562)
         .unwrap();
     assert_eq!(packet, expected);
     assert!(!player.last_packet_reliable());
@@ -25,43 +25,43 @@ fn recorded_modern_jump_header_matches_all_sixty_one_bytes() {
 fn modern_idle_pair_resends_and_reliability_preserve_recorded_shape() {
     let (_, _, mut player) = tests::scene();
     let first = player
-        .packet_for_profile(Duration::ZERO, Modern559)
+        .packet_for_profile(Duration::ZERO, Modern562)
         .unwrap();
     assert_eq!(first.len(), 61);
     assert_eq!(&first[8..16], &[0; 8]);
     assert!(!player.last_packet_reliable());
     assert!(
         player
-            .packet_for_profile(Duration::from_millis(199), Modern559)
+            .packet_for_profile(Duration::from_millis(199), Modern562)
             .is_none()
     );
     assert_eq!(
         player
-            .packet_for_profile(Duration::from_millis(200), Modern559)
+            .packet_for_profile(Duration::from_millis(200), Modern562)
             .unwrap(),
         first
     );
     assert!(player.last_packet_reliable());
     assert!(
         player
-            .packet_for_profile(Duration::from_millis(400), Modern559)
+            .packet_for_profile(Duration::from_millis(400), Modern562)
             .is_none()
     );
     assert!(
         player
-            .packet_for_profile(Duration::from_millis(1999), Modern559)
+            .packet_for_profile(Duration::from_millis(1999), Modern562)
             .is_none()
     );
     assert_eq!(
         player
-            .packet_for_profile(Duration::from_millis(2000), Modern559)
+            .packet_for_profile(Duration::from_millis(2000), Modern562)
             .unwrap(),
         first
     );
     assert!(!player.last_packet_reliable());
     assert_eq!(
         player
-            .packet_for_profile(Duration::from_millis(2200), Modern559)
+            .packet_for_profile(Duration::from_millis(2200), Modern562)
             .unwrap(),
         first
     );
@@ -70,7 +70,7 @@ fn modern_idle_pair_resends_and_reliability_preserve_recorded_shape() {
     player.position[0] += 10.;
     player.velocity[0] = 250.;
     player
-        .packet_for_profile(Duration::from_millis(2400), Modern559)
+        .packet_for_profile(Duration::from_millis(2400), Modern562)
         .unwrap();
     assert!(!player.last_packet_reliable());
 }
@@ -79,7 +79,7 @@ fn modern_idle_pair_resends_and_reliability_preserve_recorded_shape() {
 fn modern_jump_pulse_waits_for_snapshot_and_does_not_become_airborne_boolean() {
     let (world, items, mut player) = tests::scene();
     player
-        .packet_for_profile(Duration::ZERO, Modern559)
+        .packet_for_profile(Duration::ZERO, Modern562)
         .unwrap();
     player
         .step(
@@ -96,11 +96,11 @@ fn modern_jump_pulse_waits_for_snapshot_and_does_not_become_airborne_boolean() {
         .unwrap();
     assert!(
         player
-            .packet_for_profile(Duration::from_millis(10), Modern559)
+            .packet_for_profile(Duration::from_millis(10), Modern562)
             .is_none()
     );
     let jump = player
-        .packet_for_profile(Duration::from_millis(200), Modern559)
+        .packet_for_profile(Duration::from_millis(200), Modern562)
         .unwrap();
     assert_ne!(Movement::read(&jump[4..]).unwrap().flags & 0x80, 0);
     assert_eq!(Movement::read(&jump[4..]).unwrap().flags & 0x20, 0);
@@ -108,7 +108,7 @@ fn modern_jump_pulse_waits_for_snapshot_and_does_not_become_airborne_boolean() {
     player.grounded = false;
     player.position[1] -= 10.;
     let airborne = player
-        .packet_for_profile(Duration::from_millis(400), Modern559)
+        .packet_for_profile(Duration::from_millis(400), Modern562)
         .unwrap();
     assert_eq!(Movement::read(&airborne[4..]).unwrap().flags & 0x80, 0);
     assert_eq!(&airborne[48..56], &[255; 8]);
@@ -151,10 +151,10 @@ fn legacy_spawn_settle_and_immediate_jump_follow_capture_reliability() {
 fn modern_position_reset_marker_and_death_are_reliable() {
     let (_, _, mut player) = tests::scene();
     player
-        .correct_for_profile([1440., 736.], Modern559)
+        .correct_for_profile([1440., 736.], Modern562)
         .unwrap();
     let bytes = player
-        .packet_for_profile(Duration::ZERO, Modern559)
+        .packet_for_profile(Duration::ZERO, Modern562)
         .unwrap();
     let state = Movement::read(&bytes[4..]).unwrap();
     assert_eq!(state.position, [1440., 736.]);
@@ -162,7 +162,7 @@ fn modern_position_reset_marker_and_death_are_reliable() {
     assert!(player.last_packet_reliable());
     player.killed();
     let death = player
-        .packet_for_profile(Duration::from_millis(10), Modern559)
+        .packet_for_profile(Duration::from_millis(10), Modern562)
         .unwrap();
     assert_eq!(Movement::read(&death[4..]).unwrap().flags & 0x904, 0x904);
     assert!(player.last_packet_reliable());

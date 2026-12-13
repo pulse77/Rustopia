@@ -89,7 +89,7 @@ impl ItemDatabase {
     ) -> Result<Self, ItemError> {
         match profile {
             crate::protocol::ProtocolVersion::Legacy2994 => Self::parse(bytes, 26),
-            crate::protocol::ProtocolVersion::Modern559 => Self::parse_offline(bytes),
+            crate::protocol::ProtocolVersion::Modern562 => Self::parse_offline(bytes),
         }
     }
 

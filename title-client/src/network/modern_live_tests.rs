@@ -28,7 +28,7 @@ fn move_to(c: &mut Connection, position: [f32; 2]) {
         .actors
         .get_mut(&id)
         .unwrap()
-        .correct_for_profile(position, ProtocolVersion::Modern559)
+        .correct_for_profile(position, ProtocolVersion::Modern562)
         .unwrap();
     c.move_players(crate::avatar::Input::default(), 0.);
     std::thread::sleep(Duration::from_millis(220));
@@ -66,7 +66,7 @@ fn modern559_live_private_fixture_gameplay() {
         Some(&items),
         None,
         ConnectionOptions {
-            profile: ProtocolVersion::Modern559,
+            profile: ProtocolVersion::Modern562,
             ..Default::default()
         },
     )
@@ -316,11 +316,33 @@ fn modern559_live_private_fixture_gameplay() {
     c.session.close_dialog(false);
     c.poll();
 
+    move_to(&mut c, [46. * 32., 768.]);
+    assert!(c.session.activate_nearby().unwrap());
+    wait(&mut c, "portal", |s| {
+        s.avatars.local().unwrap().position[0] == 54. * 32.
+    });
+    std::thread::sleep(Duration::from_millis(220));
+    c.poll();
+    assert!(c.session.activate_tile([54, 24]).unwrap());
+    dialog(&mut c, "adventure_door");
+    click(&mut c, "button1");
+    wait(&mut c, "adventure return", |s| {
+        s.avatars.local().unwrap().position[0] == 46. * 32.
+    });
+    std::thread::sleep(Duration::from_millis(220));
+    c.poll();
+    move_to(&mut c, [55. * 32., 768.]);
+    wait(&mut c, "checkpoint", |s| s.doors.checkpoint == Some(2455));
+    move_to(&mut c, [50. * 32., 768.]);
     c.session.hud_request("respawn").unwrap();
     wait(&mut c, "killed", |s| s.avatars.local().unwrap().dead);
     wait(&mut c, "respawn", |s| {
         s.avatars.local().is_some_and(|p| !p.dead && !p.frozen)
     });
+    assert_eq!(
+        c.session.avatars.local().unwrap().position,
+        [55. * 32., 768.]
+    );
     c.session.leave_world().unwrap();
     wait(&mut c, "return selector", |s| {
         s.state == State::WorldSelectReady
@@ -334,4 +356,76 @@ fn modern559_live_private_fixture_gameplay() {
     println!(
         "modern559 loopback PASS: login/cache, validation, map/inventory/spawn, self/sign/lock, place/break, drop/pickup/trash, clothing/store, respawn, leave/rejoin; explicit headless media substitution; synthetic server, no native parity claim"
     );
+}
+
+#[test]
+#[ignore = "requires a pair of isolated listeners via modern559-travel-fixture.ps1"]
+fn modern_travel_loopback() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap();
+    let items = root.join("GrowtopiaServer/GrowtopiaGame/items.dat");
+    let port = std::env::var("GT_FIXTURE_PORT")
+        .expect("set GT_FIXTURE_PORT to the TEST listener")
+        .parse::<u16>()
+        .unwrap();
+    let mut c = Connection::connect_with_options(
+        ([127, 0, 0, 1], port).into(),
+        "TravelProbe",
+        Some(&items),
+        None,
+        ConnectionOptions {
+            profile: ProtocolVersion::Modern562,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    wait(&mut c, "items", |s| {
+        matches!(s.state, State::ItemsValidated { .. })
+    });
+    let now = c.start.elapsed();
+    c.session.begin_media(now).unwrap();
+    c.session.media_ready(now).unwrap();
+    wait(&mut c, "selector", |s| s.state == State::WorldSelectReady);
+    for (key, expected) in [("_catselect_", "_-5000"), ("_12", "BUYGRASS")] {
+        let rev = c.session.menu_revision;
+        c.session.world_button(key).unwrap();
+        wait(&mut c, "categories", |s| s.menu_revision != rev);
+        assert!(
+            String::from_utf8_lossy(c.session.world_select.as_ref().unwrap()).contains(expected)
+        );
+    }
+    c.session.validate_world("buyworld").unwrap();
+    wait(&mut c, "validation", |s| s.validation.is_some());
+    assert_eq!(c.session.validation, Some(("buyworld".to_owned(), 0)));
+    c.session.join_world("buyworld").unwrap();
+    wait(&mut c, "denied", |s| s.state == State::WorldSelectReady);
+    assert!(
+        c.session
+            .console
+            .iter()
+            .any(|line| line.contains("level 35"))
+    );
+    for name in ["TEST", "BUYWINGS", "TEST"] {
+        c.session.join_world(name).unwrap();
+        wait(&mut c, "arrive", |s| {
+            s.avatars.local().is_some() && s.state == State::WorldLoaded
+        });
+        assert_eq!(c.session.world.as_ref().unwrap().name, name.as_bytes());
+        if name == "BUYWINGS" {
+            wait(&mut c, "world flags", |s| {
+                s.world
+                    .as_ref()
+                    .unwrap()
+                    .serialization
+                    .as_ref()
+                    .unwrap()
+                    .modifiers
+                    .len()
+                    == 5
+            });
+        }
+    }
+    c.session.quit();
+    c.poll();
 }

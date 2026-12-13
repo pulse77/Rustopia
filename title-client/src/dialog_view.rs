@@ -71,7 +71,7 @@ mod tests {
                 true,
             ),
         ] {
-            let profile = crate::protocol::ProtocolVersion::Modern559;
+            let profile = crate::protocol::ProtocolVersion::Modern562;
             let dialog = if store {
                 Dialog::parse_store_for_profile(script.as_bytes(), profile)
             } else {
@@ -137,7 +137,7 @@ mod tests {
         ] {
             let dialog = Dialog::parse_for_profile(
                 script.as_bytes(),
-                crate::protocol::ProtocolVersion::Modern559,
+                crate::protocol::ProtocolVersion::Modern562,
             )
             .unwrap();
             let (rows, _) = layout(&dialog, &res);

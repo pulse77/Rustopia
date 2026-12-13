@@ -40,7 +40,7 @@ pub fn decode_for_profile(bytes: &[u8], profile: ProtocolVersion) -> Result<Mess
             // Modern captures retain an allocation byte even when it is nonzero.
             // Strip exactly one byte; trimming NULs would leave trailers such as
             // the 0x71 captured after a sound filename in sequence 477.
-            let end = if profile == ProtocolVersion::Modern559 {
+            let end = if profile == ProtocolVersion::Modern562 {
                 bytes
                     .len()
                     .checked_sub(1)
@@ -138,7 +138,7 @@ pub fn variants_for_profile(
     }
     let mut r = Reader { bytes, position: 0 };
     let count = r.byte()?;
-    let limit = if profile == ProtocolVersion::Modern559 {
+    let limit = if profile == ProtocolVersion::Modern562 {
         7
     } else {
         6
@@ -163,7 +163,7 @@ pub fn variants_for_profile(
             5 => Variant::UInt(r.uint()?),
             8 => Variant::Rect([r.float()?, r.float()?, r.float()?, r.float()?]),
             9 => Variant::Int(r.uint()? as i32),
-            10 if profile == ProtocolVersion::Modern559 => {
+            10 if profile == ProtocolVersion::Modern562 => {
                 Variant::UInt64(u64::from_le_bytes(r.take(8)?.try_into().unwrap()))
             }
             _ => return Err("unknown variant type".into()),

@@ -21,6 +21,7 @@ pub struct ModernWorldSerialization {
     pub pre_tiles: [u8; 5],
     /// Fixed bytes before and after the variable object records.
     pub suffix: [u8; 36],
+    pub modifiers: Vec<String>,
     pub tracks: std::collections::BTreeMap<u8, MotionTrack>,
     /// False until modern map object-counter boundaries have independent evidence.
     pub object_counter_verified: bool,
@@ -169,7 +170,7 @@ pub fn is_world_lock(id: u16) -> bool {
 }
 /// Only the captured 5.59 world-wide lock ID is added. Catalog names/categories are not evidence.
 pub fn is_world_lock_for_profile(id: u16, profile: ProtocolVersion) -> bool {
-    is_world_lock(id) || (profile == ProtocolVersion::Modern559 && id == 9640)
+    is_world_lock(id) || (profile == ProtocolVersion::Modern562 && id == 9640)
 }
 
 #[derive(Debug, Clone)]
@@ -338,7 +339,7 @@ impl World {
         let version = r.u16()?;
         let supported = match profile {
             ProtocolVersion::Legacy2994 => (1..=11).contains(&version),
-            ProtocolVersion::Modern559 => version == 27,
+            ProtocolVersion::Modern562 => version == 27,
         };
         if !supported {
             return Err(format!("unsupported world version {version}"));
@@ -365,7 +366,7 @@ impl World {
                 Err(format!("world item {id} is outside loaded item database"))
             }
         };
-        let modern_pre_tiles = if profile == ProtocolVersion::Modern559 {
+        let modern_pre_tiles = if profile == ProtocolVersion::Modern562 {
             Some(<[u8; 5]>::try_from(r.take(5)?).unwrap())
         } else {
             None
@@ -418,6 +419,7 @@ impl World {
             Some(ModernWorldSerialization {
                 pre_tiles,
                 suffix,
+                modifiers: Vec::new(),
                 tracks: Default::default(),
                 object_counter_verified: false,
             })
@@ -479,7 +481,12 @@ fn read_tile(
     }
     let mut extra = if flags & 1 != 0 {
         let kind = r.u8()?;
-        if profile == ProtocolVersion::Modern559 && !matches!(kind, 1 | 2 | 3 | 4 | 42) {
+        if profile == ProtocolVersion::Modern562
+            && !matches!(
+                kind,
+                1 | 2 | 3 | 4 | 14 | 21 | 22 | 23 | 24 | 35 | 40 | 42 | 44 | 47 | 54 | 58
+            )
+        {
             return Err(format!(
                 "unsupported modern tile extra {kind} at tile {index}; no layout guessed"
             ));
@@ -505,7 +512,7 @@ fn read_tile(
                 .chunks_exact(4)
                 .map(|bytes| i32::from_le_bytes(bytes.try_into().unwrap()))
                 .collect();
-            let modern_tail = if profile == ProtocolVersion::Modern559 {
+            let modern_tail = if profile == ProtocolVersion::Modern562 {
                 Some(r.take(8)?.try_into().unwrap())
             } else {
                 None
@@ -527,6 +534,33 @@ fn read_tile(
             let start = r.pos;
             // Only branches whose network=true body is independent of item metadata.
             match kind {
+                // BUYWINGS RX496. Preserve bytes without inferring display behavior.
+                14 | 21 if profile.modern() => {
+                    r.string()?;
+                    r.take(if kind == 14 { 23 } else { 5 })?;
+                }
+                22 | 58 if profile.modern() => {}
+                23 | 40 if profile.modern() => {
+                    r.take(4)?;
+                }
+                24 if profile.modern() => {
+                    r.take(8)?;
+                }
+                35 if profile.modern() => {
+                    r.take(4)?;
+                    r.string()?;
+                }
+                44 if profile.modern() => {
+                    r.take(5)?;
+                    let n = r.u32()? as usize;
+                    r.take(n.checked_mul(4).ok_or("extra44 size overflow")?)?;
+                }
+                47 if profile.modern() => {
+                    r.take(7)?;
+                }
+                54 if profile.modern() => {
+                    r.string()?;
+                }
                 10 | 18 | 26 | 30 => {
                     r.take(5)?;
                 }
@@ -537,7 +571,7 @@ fn read_tile(
                 15 | 27 | 38 | 39 | 41 | 50 => {
                     r.take(4)?;
                 }
-                42 if profile == ProtocolVersion::Modern559 => {
+                42 if profile == ProtocolVersion::Modern562 => {
                     // Captured modern extra42: 22 bytes including discriminator.
                     r.take(21)?;
                 }
@@ -569,6 +603,14 @@ fn read_tile(
     } else {
         None
     };
+    // RX2469 auction block has a length-prefixed payload with no extra flag.
+    if profile.modern() && foreground == 15546 && extra.is_none() {
+        let len = r.u32()? as usize;
+        extra = Some(TileExtra::Known {
+            kind: 0,
+            bytes: r.take(len)?.to_vec(),
+        });
+    }
     // ItemInfo+0x74 is v9 word0, distinct from the initial u16 item flags.
     // Windows14029404c shared tail is present even on the network branch.
     if let Some(extra) = &mut extra {

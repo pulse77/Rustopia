@@ -43,7 +43,7 @@ fn modern559_inventory_exact_capture_and_profile_boundary() {
     let bytes = hex(include_str!("../test-fixtures/modern559/inventory.hex"));
     let items = db();
     let inventory =
-        Inventory::read_for_profile(&bytes, &items, ProtocolVersion::Modern559).unwrap();
+        Inventory::read_for_profile(&bytes, &items, ProtocolVersion::Modern562).unwrap();
     assert_eq!(inventory.capacity, 16);
     assert_eq!(inventory.stacks.len(), 15);
     assert_eq!(inventory.quantity(2), 133);
@@ -53,12 +53,12 @@ fn modern559_inventory_exact_capture_and_profile_boundary() {
     assert!(Inventory::read(&bytes, &items).is_err());
     for end in 0..bytes.len() {
         assert!(
-            Inventory::read_for_profile(&bytes[..end], &items, ProtocolVersion::Modern559).is_err()
+            Inventory::read_for_profile(&bytes[..end], &items, ProtocolVersion::Modern562).is_err()
         );
     }
     let mut trailing = bytes.clone();
     trailing.push(0);
-    assert!(Inventory::read_for_profile(&trailing, &items, ProtocolVersion::Modern559).is_err());
+    assert!(Inventory::read_for_profile(&trailing, &items, ProtocolVersion::Modern562).is_err());
 }
 #[test]
 fn modern559_tiles_align_and_public_lock_updates_atomically() {
@@ -70,7 +70,7 @@ fn modern559_tiles_align_and_public_lock_updates_atomically() {
     let tree = hex(include_str!("../test-fixtures/modern559/splice-tile.hex"));
     let extra42 = hex(include_str!("../test-fixtures/modern559/extra42-tile.hex"));
     let bytes = modern_map(&[lock.clone(), sign, tree, extra42]);
-    let mut world = World::parse_for_profile(&bytes, &items, ProtocolVersion::Modern559).unwrap();
+    let mut world = World::parse_for_profile(&bytes, &items, ProtocolVersion::Modern562).unwrap();
     assert_eq!(world.tiles.len(), 4);
     assert_eq!(world.world_lock, Some(0));
     assert_eq!(world.tiles[0].foreground, 9640);
@@ -99,7 +99,7 @@ fn modern559_tiles_align_and_public_lock_updates_atomically() {
             &public,
             &items,
             Duration::ZERO,
-            ProtocolVersion::Modern559,
+            ProtocolVersion::Modern562,
         )
         .unwrap();
     assert!(world.can_edit(1, None).unwrap());
@@ -114,14 +114,14 @@ fn modern559_tiles_align_and_public_lock_updates_atomically() {
                     &public[..end],
                     &items,
                     Duration::ZERO,
-                    ProtocolVersion::Modern559
+                    ProtocolVersion::Modern562
                 )
                 .is_err()
         );
         assert!(world.can_edit(1, None).unwrap());
     }
     world
-        .replace_tile_for_profile(0, &lock, &items, Duration::ZERO, ProtocolVersion::Modern559)
+        .replace_tile_for_profile(0, &lock, &items, Duration::ZERO, ProtocolVersion::Modern562)
         .unwrap();
     assert!(!world.can_edit(1, None).unwrap());
     assert!(World::parse(&bytes, &items).is_err());
@@ -133,36 +133,36 @@ fn modern559_unrecovered_layouts_are_explicit_errors() {
     let mut wrong_version = bytes.clone();
     wrong_version[..2].copy_from_slice(&28u16.to_le_bytes());
     assert!(
-        World::parse_for_profile(&wrong_version, &items, ProtocolVersion::Modern559)
+        World::parse_for_profile(&wrong_version, &items, ProtocolVersion::Modern562)
             .unwrap_err()
             .contains("unsupported world version")
     );
     let mut objects = bytes.clone();
     let at = objects.len() - 36 + 12;
     objects[at] = 1;
-    assert!(World::parse_for_profile(&objects, &items, ProtocolVersion::Modern559).is_err());
+    assert!(World::parse_for_profile(&objects, &items, ProtocolVersion::Modern562).is_err());
     objects[at + 4] = 1;
     let record = [223, 0, 0, 192, 243, 68, 0, 192, 48, 68, 1, 0, 1, 0, 0, 0];
     objects.splice(at + 8..at + 8, record);
-    let populated = World::parse_for_profile(&objects, &items, ProtocolVersion::Modern559).unwrap();
+    let populated = World::parse_for_profile(&objects, &items, ProtocolVersion::Modern562).unwrap();
     assert_eq!(populated.last_object_uid, 1);
     assert_eq!(populated.objects[0].item, 223);
     objects[at + 4] = 0;
-    assert!(World::parse_for_profile(&objects, &items, ProtocolVersion::Modern559).is_err());
+    assert!(World::parse_for_profile(&objects, &items, ProtocolVersion::Modern562).is_err());
     let mut tail = bytes.clone();
     tail.push(0);
-    assert!(World::parse_for_profile(&tail, &items, ProtocolVersion::Modern559).is_err());
+    assert!(World::parse_for_profile(&tail, &items, ProtocolVersion::Modern562).is_err());
     assert!(
         World::parse_for_profile(
             &bytes[..bytes.len() - 1],
             &items,
-            ProtocolVersion::Modern559
+            ProtocolVersion::Modern562
         )
         .is_err()
     );
     let unknown = modern_map(&[vec![0, 0, 0, 0, 0, 0, 1, 0, 66, 0]]);
     assert!(
-        World::parse_for_profile(&unknown, &items, ProtocolVersion::Modern559)
+        World::parse_for_profile(&unknown, &items, ProtocolVersion::Modern562)
             .unwrap_err()
             .contains("unsupported modern tile extra 66")
     );
@@ -188,7 +188,7 @@ fn modern559_full_original_maps_and_catalog() {
         let world = World::parse_for_profile(
             &capture[offset + 60..offset + 60 + length],
             &items,
-            ProtocolVersion::Modern559,
+            ProtocolVersion::Modern562,
         )
         .unwrap();
         assert_eq!(
