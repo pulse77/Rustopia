@@ -1,4 +1,4 @@
-# Current 5.59 build: live error-49 and report-address update
+# Growtopia 5.62: live error-49 and report-address update
 
 Read-only Cheat Engine MCP verification, 2026-12-13. Attached process: PID
 25072, `%LOCALAPPDATA%\Growtopia\Growtopia.exe`, module base

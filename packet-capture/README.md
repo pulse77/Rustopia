@@ -1,4 +1,4 @@
-# Growtopia 5.59 packet logger and integrity-report filter
+# Growtopia 5.62 packet logger and integrity-report filter
 
 Experimental Windows x64 application-packet interceptor for the exact executable
 SHA256 `04b009110c620db5e935744ddb7b94834bd0683f1a2630d8f6fee71817771321`.

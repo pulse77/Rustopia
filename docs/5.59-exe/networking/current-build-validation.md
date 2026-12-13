@@ -1,4 +1,4 @@
-# Current 5.59 build: ENet layouts and live logger validation
+# Growtopia 5.62: ENet layouts and live logger validation
 
 Validation date: 2026-12-13. Target PID 25072,
 `%LOCALAPPDATA%\Growtopia\Growtopia.exe`, module base
