@@ -1309,7 +1309,7 @@ pub fn compose(
                     } else {
                         bottom += y(20.);
                     }
-                    if let Some(status) = v.auth.state.status_line() {
+                    if v.message.is_none() && let Some(status) = v.auth.state.status_line() {
                         wrapped(c, res, &status, x(512.), bottom, x(420.), height, WHITE);
                         bottom += y(70.);
                     }

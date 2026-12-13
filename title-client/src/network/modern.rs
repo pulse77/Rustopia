@@ -334,6 +334,9 @@ impl Session {
             self.transfer = Some(route);
         }
         self.redirect_count += 1;
+        // Login notices belong to the server that sent them.
+        self.server_message = None;
+        self.logon_rejected = false;
         self.confirmed_account = None;
         self.modern_validation_sent = false;
         self.trade = None;

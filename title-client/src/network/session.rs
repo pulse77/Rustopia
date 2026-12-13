@@ -165,6 +165,8 @@ pub struct Session {
     pending: Vec<(Duration, i32, [Option<Variant>; 7])>,
     clock: Duration,
 }
+const ADMISSION_TIMEOUT: &str = "Waiting for login acceptance timed out";
+
 impl Session {
     pub fn new(name: &str) -> Result<Self, String> {
         Self::with_cache(name, None)
@@ -233,6 +235,10 @@ impl Session {
         }
     }
     pub fn disconnected(&mut self) {
+        // A disconnect queued after a rejection must not erase its cause.
+        if matches!(self.state, State::Failed(_)) {
+            return;
+        }
         self.options.auth_session = None;
         self.account_update = None;
         self.has_grow_id = false;
@@ -342,7 +348,7 @@ impl Session {
             self.fail(match self.state {
                 State::Connecting => "ENet connection timed out before the connect event",
                 State::AwaitHello => "Connected, but waiting for the server hello timed out",
-                State::AwaitAcceptance => "Waiting for login acceptance timed out",
+                State::AwaitAcceptance => ADMISSION_TIMEOUT,
                 State::AwaitItems { .. } => "Item transfer timed out",
                 State::CheckingMedia | State::ItemsValidated { .. } => "Media validation timed out",
                 State::AwaitWorldSelect => "Waiting for world selection timed out",
@@ -384,6 +390,22 @@ impl Session {
     pub fn take_outgoing_packet(&mut self) -> Option<OutboundPacket> {
         self.outgoing.0.pop_front()
     }
+    fn login_notice(&mut self, message: &str) {
+        if self.state != State::AwaitAcceptance || message.trim().is_empty() {
+            return;
+        }
+        let lower = message.to_ascii_lowercase();
+        if lower.contains("advanced account protection") && lower.contains("verification email") {
+            // A manual challenge ends this attempt. Never follow a server-supplied link.
+            let notice = "Account verification required. Check your registered email for the device verification request. After verifying, sign in again.";
+            self.server_message = Some(notice.into());
+            self.logon_rejected = true;
+            self.fail(notice);
+        } else {
+            self.server_message = Some(message.to_owned());
+        }
+    }
+
     pub fn receive(&mut self, bytes: &[u8], now: Duration) -> Result<(), String> {
         if self.expire_account(now) {
             return Ok(());
@@ -407,15 +429,24 @@ impl Session {
             Message::Text(text) => {
                 match wire::field(text, b"action") {
                     Some(b"logon_fail" | b"logoff") => {
+                        if let Some(reason) = wire::field(text, b"msg") {
+                            self.login_notice(&String::from_utf8_lossy(&reason[..reason.len().min(512)]));
+                        }
                         self.logon_rejected = true;
-                        self.fail("server rejected login or logged off")
+                        if !matches!(self.state, State::Failed(_)) {
+                            self.fail("server rejected login or logged off");
+                        }
                     }
                     Some(b"log") => {
                         if let Some(message) = wire::field(text, b"msg") {
                             let message =
                                 String::from_utf8_lossy(&message[..message.len().min(512)])
                                     .into_owned();
-                            self.server_message = Some(message.clone());
+                            if self.state == State::AwaitAcceptance {
+                                self.login_notice(&message);
+                            } else {
+                                self.server_message = Some(message.clone());
+                            }
                             self.console.push_back(message);
                             if self.console.len() > CONSOLE_HISTORY_LIMIT {
                                 self.console.pop_front();
@@ -869,6 +900,7 @@ impl Session {
             return Ok(());
         }
         if name == ACCEPT && self.state == State::AwaitAcceptance {
+            self.server_message = None;
             let Some(Variant::UInt(hash)) = slots[1] else {
                 return Err("acceptance item hash must be uint32 in slot one".into());
             };
@@ -982,9 +1014,9 @@ impl Session {
                 } else {
                     message.as_slice()
                 };
-                self.console.push_back(
-                    String::from_utf8_lossy(&message[..message.len().min(512)]).into_owned(),
-                );
+                let line = String::from_utf8_lossy(&message[..message.len().min(512)]).into_owned();
+                self.login_notice(&line);
+                self.console.push_back(line);
                 if self.console.len() > CONSOLE_HISTORY_LIMIT {
                     self.console.pop_front();
                 }
@@ -1689,7 +1721,16 @@ impl Session {
             State::WorldSelectReady => "World selection received.".into(),
             State::JoiningWorld => "Requesting world...".into(),
             State::WorldLoaded => "World loaded.".into(),
-            State::Disconnected => "Disconnected from private server.".into(),
+            State::Disconnected => "Disconnected from game server.".into(),
+            State::Failed(error) if self.logon_rejected => {
+                self.server_message.clone().unwrap_or_else(|| error.clone())
+            }
+            State::Failed(error) if error == ADMISSION_TIMEOUT => {
+                match self.server_message.as_deref() {
+                    Some(message) => format!("{error}. Last server message: {message}"),
+                    None => error.clone(),
+                }
+            }
             State::Failed(error) => error.clone(),
         }
     }

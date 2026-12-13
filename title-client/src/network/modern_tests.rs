@@ -91,7 +91,9 @@ fn modern_redirect_retains_sentinel_credentials_and_never_logs_them() {
     cb[6] = Some(Variant::String(b"Probe".to_vec()));
     s.callback_for(-1, cb).unwrap();
     assert_eq!(s.take_outgoing().unwrap()[4], 26);
+    s.server_message = Some("Old server".into());
     assert_eq!(s.take_redirect().unwrap().port(), 17042);
+    assert!(s.server_message.is_none());
     s.connected(Duration::ZERO);
     s.receive(&[1, 0, 0, 0, 0], Duration::ZERO).unwrap();
     let login = s.take_outgoing().unwrap();
@@ -592,4 +594,38 @@ fn confirmation_clock_requires_game_admission() {
     ] {
         assert!(state.admitted());
     }
+}
+
+#[test]
+fn verification_ends_pending_login_and_survives_disconnect() {
+    for console in [false, true] {
+        let mut s = modern();
+        s.state = State::AwaitAcceptance;
+        s.deadline = Some(Duration::from_secs(10));
+        let message = "`4Advanced Account Protection:`` A verification email was sent.";
+        if console {
+            let mut cb = slots("OnConsoleMessage");
+            cb[1] = Some(Variant::String(message.as_bytes().to_vec()));
+            s.callback_for(-1, cb).unwrap();
+        } else {
+            s.receive(&wire::text_packet(3, &format!("action|log\nmsg|{message}\n")), Duration::ZERO).unwrap();
+        }
+        s.disconnected();
+        s.tick(Duration::from_secs(11)).unwrap();
+        assert!(s.logon_rejected);
+        assert!(s.status().contains("verification required"));
+        assert!(s.deadline.is_none());
+    }
+}
+
+#[test]
+fn admission_timeout_preserves_notice_without_claiming_rejection() {
+    let mut s = modern();
+    s.state = State::AwaitAcceptance;
+    s.deadline = Some(Duration::from_secs(10));
+    s.receive(&wire::text_packet(3, "action|log\nmsg|Please wait\n"), Duration::ZERO).unwrap();
+    s.tick(Duration::from_secs(11)).unwrap();
+    assert!(s.status().contains("timed out"));
+    assert!(s.status().contains("Please wait"));
+    assert!(!s.logon_rejected);
 }
