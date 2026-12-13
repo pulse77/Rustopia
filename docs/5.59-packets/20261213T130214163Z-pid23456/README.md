@@ -16,3 +16,30 @@ The [capture boundary](../../../packet-capture/README.md) excludes HTTP and TLS.
 ## Evidence
 
 Local source under %LOCALAPPDATA%/GrowtopiaRewrite/analysis/5.59-packets/20261213T130214163Z-pid23456, files events.jsonl and packets.bin. The repository integrity checker reported 73 packets (7 sent and 66 received), two connection events and zero dropped, invalid or write-error records. Payload SHA-256 is 179354a386dc67191a5e49c768e6af277872bce7b6f33e7e52bb43bb12651127.
+
+## Follow-up investigation of the sign-in boundary
+
+The clock below starts at the first recorded ENet connection event. It does not measure time from clicking Connect. Times are rounded from the event counter difference divided by the session counter frequency.
+
+| Elapsed | Observation in PID 23456 |
+| --- | --- |
+| 102 ms | First hello and token-bearing client message |
+| 204 ms | Server redirect |
+| 323 ms | Second connection event |
+| 425 ms | Second hello |
+| 504 ms | Account identity and transfer information sent |
+| 625 ms | Logon acceptance callback and a separate PLAYER.AUTHENTICATION analytics event reporting success |
+| 2,277 ms | Client requests game entry |
+
+The analytics event reports the outcome. There is no evidence that the event itself grants access. The game entry request occurs about 1.65 seconds after acceptance and does not measure password validation time.
+
+The same initial redirect and acceptance pattern appears in four earlier December 13 captures (PIDs 25072, 19468, 9640 and 1240). The latter three report dropped records, so only the observed milestones are compared. The immediately preceding PID 3256 folder contains 34 packet records, no connection event and no clean stop marker. It cannot establish what happened before this login.
+
+### Unresolved stages
+
+- Form entry and submission. The screenshot establishes that a form was displayed. It does not show whether a local component or a hosted page handles submission, or what transformation, if any, is applied to the password.
+- Session creation. A token is already present in the first client message. Fresh issuance, resumption and intermediary authentication remain indistinguishable here.
+- Verification. Neither the verification method nor server-side storage can be inferred from an empty game-protocol password field.
+- Reproduction. The private guest fixture tests gameplay after guest admission. It provides no evidence of legacy password authentication. For a controlled implementation, test fresh sign-in, rejection, session resumption and expiry independently with synthetic accounts and a mock identity service.
+
+Evidence comes from local packet records and the capture logger documentation. No Ghidra or Hydra analysis, live sign-in, or credential replay was performed.
