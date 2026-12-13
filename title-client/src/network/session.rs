@@ -243,6 +243,12 @@ impl Session {
         if matches!(self.state, State::Failed(_)) {
             return;
         }
+        if self.state == State::AwaitAcceptance
+            && let Some(reason) = self.server_message.as_deref().and_then(Self::known_login_notice)
+        {
+            self.fail(reason);
+            return;
+        }
         self.options.auth_session = None;
         self.account_update = None;
         self.has_grow_id = false;
@@ -405,18 +411,32 @@ impl Session {
     pub fn take_outgoing_packet(&mut self) -> Option<OutboundPacket> {
         self.outgoing.0.pop_front()
     }
+    // Fixed UI labels only. Never echo arbitrary generic text or follow links.
+    fn known_login_notice(message: &str) -> Option<&'static str> {
+        let lower = message.to_ascii_lowercase();
+        [
+            ("advanced account protection", "Account verification required. Check your registered email for the device verification request. After verifying, sign in again."),
+            ("server overloaded", "Server overloaded. Try again later."),
+            ("too many people logging in", "Too many people logging in. Try again later."),
+            ("undergoing maintenance", "The server is undergoing maintenance. Try again later."),
+            ("update required", "Update required. Check that the client version is supported."),
+            ("server requesting that you re-logon", "The server asked you to sign in again."),
+            ("the server asked you to sign in again", "The server asked you to sign in again."),
+        ].into_iter().find_map(|(key, label)| lower.contains(key).then_some(label))
+    }
+
     fn login_notice(&mut self, message: &str) {
         if self.state != State::AwaitAcceptance || message.trim().is_empty() {
             return;
         }
-        let lower = message.to_ascii_lowercase();
-        if lower.contains("advanced account protection") && lower.contains("verification email") {
-            // A manual challenge ends this attempt. Never follow a server-supplied link.
-            let notice = "Account verification required. Check your registered email for the device verification request. After verifying, sign in again.";
+        if let Some(notice) = Self::known_login_notice(message) {
             self.server_message = Some(notice.into());
-            self.logon_rejected = true;
-            self.fail(notice);
-        } else {
+            if message.to_ascii_lowercase().contains("advanced account protection") {
+                self.logon_rejected = true;
+                self.fail(notice);
+            }
+        } else if self.server_message.as_deref().and_then(Self::known_login_notice).is_none() {
+            // Keep a specific reason if an unrelated progress line follows it.
             self.server_message = Some(message.to_owned());
         }
     }
@@ -436,6 +456,13 @@ impl Session {
             self.admission_response_seen = true;
         }
         match message {
+            Message::Unknown(2) if self.profile.modern() && self.state == State::AwaitAcceptance => {
+                let text = String::from_utf8_lossy(&bytes[4..bytes.len().min(516)]);
+                if Self::known_login_notice(&text).is_some() {
+                    self.login_notice(&text);
+                }
+                Ok(())
+            }
             Message::Hello if self.state == State::AwaitHello => {
                 self.admission_response_seen = false;
                 self.admission_timeout_detail = None;
