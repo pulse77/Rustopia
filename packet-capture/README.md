@@ -2,7 +2,8 @@
 
 Experimental Windows x64 application-packet interceptor for the exact executable
 SHA256 `04b009110c620db5e935744ddb7b94834bd0683f1a2630d8f6fee71817771321`.
-This is separate from the Rust 2.994 reconstruction.
+This is separate from the Rust 2.994 reconstruction. See [migration.md](migration.md)
+for the 5.59 → 5.62 retarget and validation history.
 
 The logger intercepts packets at the recovered `enet_peer_send`,
 `enet_host_service`, and `enet_host_check_events` boundaries. It preserves
