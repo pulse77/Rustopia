@@ -33,10 +33,15 @@ On the Play Online connect screen, enter the private server's `IP:port` in
 **Server (IP:port)**, then click **Connect**. IPv6 uses `[IP]:port`, for example
 `[::1]:17091`. `--server IP:PORT` prefills this editable field; no launch argument
 is required for interactive connections. The default is `127.0.0.1:17091`.
-Tab cycles through Name, Server and
-any enabled GrowID fields. Invalid or empty addresses show a message before
-connecting. This is a custom convenience feature. The address stays in memory
-for the current run and is not written to the original game's save.
+A hostname such as `growtopia1.com` (or `localhost`) runs the recovered 2.994
+`server_data.php` discovery request first; an empty field does the same against
+`growtopia1.com:80`, matching the native default discovery host. Use
+`--discover HOST[:PORT]` to force discovery. The default discovery dialect is
+limited to 2.994 because the 5.62 protocol word was not recovered. Tab cycles
+through Name, Server and any enabled GrowID fields. Invalid or empty addresses
+show a message before connecting. This is a custom convenience feature. The
+address stays in memory for the current run and is not written to the original
+game's save.
 
 Workspace-root launchers: `run-server-only.bat` starts or reuses the private
 capture server, `run-rust-only.bat` opens the packaged Rust client, and
@@ -58,11 +63,15 @@ for starting/stopping sessions, format details and verification limits.
 fields are masked, form submissions retain the raw input, and account settings
 change only after the server's recovered confirmation callbacks. The online
 menu can also send explicit GrowID credentials using the 2.994 login fields.
-The account-enabled local fixture is documented in
+`--growid NAME --growid-password-file FILE` provides the same credentials to
+headless probes without logging the password. The account-enabled local fixture
+is documented in
 [`GrowtopiaServer/server/README.md`](../GrowtopiaServer/server/README.md). Its
 accounts are case-insensitive, remain in server memory until shutdown, and do
 not persist world inventory. Passwords are masked in local traffic captures.
-See [GrowID implementation and limits](../docs/growid/README.md).
+See [GrowID implementation and limits](../docs/growid/README.md) and the
+complete [login and authentication flow](../docs/login-flow/README.md) for
+discovery, credential processing, token boundaries and fixture validation.
 
 ## Chat
 
@@ -345,9 +354,10 @@ after two seconds; the `world_validated` reply selects the Enter/Create prompt.
 Return or Enter World sends type-3 `join_request`; validation does not gate joining.
 The initial map uses original textures and checked Windows world/tile readers.
 Unknown tile-extra types fail explicitly. Back in the map requests the selector;
-Back in the selector disconnects and returns to login. No default public
-endpoint, HTTP discovery, redirect or automatic reconnect is implemented yet.
-The minimal guest login omits native device identifiers and uses a deterministic
+Back in the selector disconnects and returns to login. Recovered 2.994 HTTP
+endpoint discovery is implemented for hostnames, an empty field or
+`--discover`; redirect and automatic reconnect remain unimplemented. The
+minimal guest login omits native device identifiers and uses a deterministic
 NUL trailer; full native login parity remains unverified. Cancel or Escape
 closes the connection.
 

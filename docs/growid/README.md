@@ -17,7 +17,9 @@ production account service and accounts last only until the server stops.
   settings and optional new-file save export. The original save is not written.
 - Legacy login accepts the online menu's GrowID/password and sends `tankIDName`
   and `tankIDPass` before ordinary fields. Guest login omits both. Input rejects
-  protocol delimiters/control characters; the 1024-byte bound is rewrite policy.
+  protocol delimiters/control characters and enforces the native 18-byte field
+  limit. See the complete [login and authentication flow](../login-flow/README.md),
+  including discovery, consent/meta forwarding and fixture validation.
 - The pause menu replaces Get GrowID with Store when the server sets hasGrowID.
 - The private server now presents a registration form, validates the name and
   password fields, keeps a case-insensitive account map in process memory, and

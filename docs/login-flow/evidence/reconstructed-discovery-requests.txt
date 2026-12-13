@@ -1,0 +1,7 @@
+# Reconstructed client discovery request (byte comparison)
+# Same request line, headers and body as the native sample; Host is the endpoint actually contacted.
+
+session: GrowtopiaServer/server/logs/session-2026-12-13T17-29-13.748Z-pid12680/traffic.jsonl
+utc: 2026-12-13T17:29:17.721Z
+POST /growtopia/server_data.php HTTP/1.0
+body: version=2%2E994&platform=0&protocol=63

@@ -1,0 +1,68 @@
+# Native 2.994 discovery requests observed at the loopback fixture
+# Credentials/tokens are not involved; these are unauthenticated GET/POST bodies.
+# Source: local, ignored GrowtopiaServer/server/logs/*/traffic.jsonl
+
+session: GrowtopiaServer/server/logs/session-2026-10-11T18-04-48.527Z-pid22228/traffic.jsonl
+utc: 2026-10-11T18:09:34.491Z
+POST /growtopia/server_data.php HTTP/1.0
+body: version=2%2E994&platform=0&protocol=63
+
+session: GrowtopiaServer/server/logs/session-2026-10-11T18-54-50.007Z-pid35008/traffic.jsonl
+utc: 2026-10-11T18:54:56.723Z
+POST /growtopia/server_data.php HTTP/1.0
+body: version=2%2E994&platform=0&protocol=63
+
+session: GrowtopiaServer/server/logs/session-2026-10-17T12-10-57.384Z-pid22728/traffic.jsonl
+utc: 2026-10-17T12:11:38.504Z
+POST /growtopia/server_data.php HTTP/1.0
+body: version=2%2E994&platform=0&protocol=63
+
+session: GrowtopiaServer/server/logs/session-2026-10-17T12-30-34.430Z-pid3152/traffic.jsonl
+utc: 2026-10-17T12:30:41.191Z
+POST /growtopia/server_data.php HTTP/1.0
+body: version=2%2E994&platform=0&protocol=63
+
+session: GrowtopiaServer/server/logs/session-2026-10-17T12-31-35.694Z-pid13492/traffic.jsonl
+utc: 2026-10-17T12:31:35.896Z
+POST /growtopia/server_data.php HTTP/1.0
+body: version=2%2E994&platform=0&protocol=63
+
+session: GrowtopiaServer/server/logs/session-2026-10-17T12-35-47.490Z-pid27820/traffic.jsonl
+utc: 2026-10-17T12:35:54.396Z
+POST /growtopia/server_data.php HTTP/1.0
+body: version=2%2E994&platform=0&protocol=63
+
+session: GrowtopiaServer/server/logs/session-2026-10-17T12-36-23.234Z-pid5524/traffic.jsonl
+utc: 2026-10-17T12:36:29.935Z
+POST /growtopia/server_data.php HTTP/1.0
+body: version=2%2E994&platform=0&protocol=63
+
+session: GrowtopiaServer/server/logs/session-2026-10-17T13-00-30.321Z-pid15680/traffic.jsonl
+utc: 2026-10-17T13:00:48.445Z
+POST /growtopia/server_data.php HTTP/1.0
+body: version=2%2E994&platform=0&protocol=63
+
+session: GrowtopiaServer/server/logs/session-2026-10-17T19-32-49.453Z-pid6872/traffic.jsonl
+utc: 2026-10-17T19:32:50.211Z
+POST /growtopia/server_data.php HTTP/1.0
+body: version=2%2E994&platform=0&protocol=63
+
+session: GrowtopiaServer/server/logs/session-2026-12-12T16-08-23.535Z-pid7280/traffic.jsonl
+utc: 2026-12-12T16:20:50.466Z
+POST /growtopia/server_data.php HTTP/1.0
+body: version=2%2E994&platform=0&protocol=63
+
+session: GrowtopiaServer/server/logs/session-2026-12-12T22-22-04.609Z-pid12172/traffic.jsonl
+utc: 2026-12-12T22:22:13.049Z
+POST /growtopia/server_data.php HTTP/1.0
+body: version=2%2E994&platform=0&protocol=63
+
+session: GrowtopiaServer/server/logs/session-2026-12-12T23-27-13.291Z-pid14236/traffic.jsonl
+utc: 2026-12-12T23:30:32.095Z
+POST /growtopia/server_data.php HTTP/1.0
+body: version=2%2E994&platform=0&protocol=63
+
+session: GrowtopiaServer/server/logs/session-2026-12-12T23-32-19.162Z-pid5572/traffic.jsonl
+utc: 2026-12-12T23:32:25.178Z
+POST /growtopia/server_data.php HTTP/1.0
+body: version=2%2E994&platform=0&protocol=63

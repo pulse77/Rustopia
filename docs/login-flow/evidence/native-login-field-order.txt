@@ -1,0 +1,41 @@
+# Native Windows 2.994 login field order (observed), values redacted
+
+Source: a local, ignored fixture session where the supplied Windows client logged
+in as a guest: `GrowtopiaServer/server/logs/session-2026-10-17T12-31-35.694Z-pid13492/traffic.jsonl`.
+The text below is the observed key order. Value bytes for machine identifiers,
+the guest name and the network address were removed on purpose; do not publish
+raw copies of these sessions.
+
+```text
+requestedName|<redacted name>
+f|1
+protocol|63
+game_version|2.994
+fz|-1
+lmode|0
+cbits|1024
+player_age|<int>
+GDPR|<int>
+hash2|<redacted machine value>
+meta|localhost
+fhash|<redacted machine value>
+rid|<redacted machine value>
+platformID|0
+deviceVersion|0
+country|<system country>
+hash|<redacted machine value>
+mac|<redacted machine address>
+reconnect|1
+wk|<redacted machine value>
+zf|<redacted machine value>
+```
+
+Account mode prepends `tankIDName` and `tankIDPass` (static evidence:
+`docs/evidence/server-connection/winlogin-1401c5c08.c`; password read through
+the secure getter, then placed in the text). `player_age` and `GDPR` are
+save-backed (signed i32). `meta` came from the fixture `server_data.php`
+response in this session.
+
+The reconstruction sends only the fixture-verified subset plus the recoverable
+save/discovery values; see `docs/login-flow/README.md` §1 for the exact bytes
+and §6 for the unrecovered machine fields.

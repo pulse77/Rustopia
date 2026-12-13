@@ -1,4 +1,5 @@
 pub(crate) mod dialog_probe;
+pub(crate) mod discovery;
 pub(crate) mod door_probe;
 mod hazard_probe;
 mod interaction_probe;
@@ -307,8 +308,14 @@ pub fn probe(
     let mut validation_started = None;
     let mut previous = String::new();
     let mut spawn_wait = None;
+    let mut account_confirmed = false;
     loop {
         connection.poll();
+        if !account_confirmed && connection.session.account_update.is_some() {
+            // No name or credential bytes are printed; only server confirmation.
+            println!("login: server confirmed GrowID identity");
+            account_confirmed = true;
+        }
         // Local state/item metadata only: no raw server messages, tokens or login payloads.
         let label = match &connection.session.state {
             State::Connecting => "connecting",
@@ -474,7 +481,14 @@ pub fn probe(
                 }
                 return Ok(());
             }
-            State::Failed(error) => return Err(error.clone()),
+            State::Failed(error) => {
+                // The listener's rejection arrives as an `action|log` notice, not
+                // a terminal packet; surface it with the timeout/diagnostic.
+                return Err(match connection.session.server_message.as_deref() {
+                    Some(message) => format!("{error} (server: {message})"),
+                    None => error.clone(),
+                });
+            }
             State::Disconnected => {
                 return Err("server disconnected before item validation completed".into());
             }

@@ -1,0 +1,20 @@
+# Redacted native Growtopia client log excerpts (no credentials or tokens)
+# Source: %LOCALAPPDATA%/Growtopia/log.txt (SHA256 44653121...), session 2026-12-13 17:24-17:27
+# The empty DocName on ConnectionScreen means no RML document was bound to it.
+
+173: [2026-12-13 17:24:26.346] [info] [Controllers] CreateScreen: ConnectionScreen
+192: [2026-12-13 17:24:26.738] [info] Getting server address
+195: [2026-12-13 17:24:27.213] [info] Get external tokens.
+196: [2026-12-13 17:24:27.213] [info] Request login token.
+197: [2026-12-13 17:24:41.650] [info] Error?
+205: [2026-12-13 17:24:43.655] [info] [Controllers] UIController::RemoveScreenView: ConnectionScreen, DocName =
+223: [2026-12-13 17:24:43.661] [info] [Controllers] UIController::RemoveScreenView: ConnectionScreen, DocName =
+248: [2026-12-13 17:24:44.727] [info] [Controllers] CreateScreen: ConnectionScreen
+264: [2026-12-13 17:24:45.118] [info] Getting server address
+270: [2026-12-13 17:24:45.321] [info] Get external tokens.
+271: [2026-12-13 17:24:45.321] [info] Request login token.
+272: [2026-12-13 17:24:56.608] [info] Error?
+
+# Older installed-build log (modern-outdated/log.txt) showing the UbiServices path succeeding:
+# Get external tokens. / Validate token. / Connecting to server. / Error? / Connection succeeded.
+# Version not independently established; retained only as supporting contrast.

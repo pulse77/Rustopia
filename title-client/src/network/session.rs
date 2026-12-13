@@ -16,6 +16,9 @@ mod social;
 mod trade;
 pub use modern::{ConnectionOptions, SoundEvent};
 #[cfg(test)]
+#[path = "login_live_tests.rs"]
+mod login_live_tests;
+#[cfg(test)]
 #[path = "modern_capture_tests.rs"]
 mod modern_capture_tests;
 #[cfg(test)]

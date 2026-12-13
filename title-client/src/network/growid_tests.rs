@@ -150,4 +150,48 @@ fn legacy_login_includes_explicit_credentials_and_guest_login_omits_them() {
         };
         assert!(Session::with_options("Guest", None, options).is_err());
     }
+    // Native input/save limits are 18 bytes for both fields.
+    for (name, password) in [
+        ("N".repeat(19), "secret".to_string()),
+        ("NewID".to_string(), "p".repeat(19)),
+    ] {
+        let options = ConnectionOptions {
+            grow_id: Some((name, password)),
+            ..Default::default()
+        };
+        assert!(options.validate().is_err());
+    }
+}
+
+#[test]
+fn legacy_login_forwards_consent_records_and_discovery_meta() {
+    let mut s = Session::with_options(
+        "Pulse",
+        None,
+        ConnectionOptions {
+            grow_id: Some(("PulseID".into(), "secret".into())),
+            player_age: Some(23),
+            gdpr: Some(1),
+            meta: Some("localhost".into()),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        s.login_text().unwrap(),
+        "tankIDName|PulseID\ntankIDPass|secret\nrequestedName|Pulse\nprotocol|63\ngame_version|2.994\ncountry|us\nplayer_age|23\nGDPR|1\nmeta|localhost\n"
+    );
+    // Absent local records keep the previously verified minimal payload.
+    let plain = Session::new("Pulse").unwrap();
+    assert_eq!(
+        plain.login_text().unwrap(),
+        "requestedName|Pulse\nprotocol|63\ngame_version|2.994\ncountry|us\n"
+    );
+    for meta in ["".to_string(), "a|b".into(), "a\\b".into(), "a\nb".into()] {
+        let options = ConnectionOptions {
+            meta: Some(meta),
+            ..Default::default()
+        };
+        assert!(options.validate().is_err());
+    }
 }

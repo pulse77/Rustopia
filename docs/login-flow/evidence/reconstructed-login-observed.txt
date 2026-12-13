@@ -1,0 +1,67 @@
+# Reconstructed Rust client login exchanges against the GrowID fixture (PID 12680).
+# Credential fields are masked by the fixture. No passwords or tokens are included.
+
+## Login text packets
+
+2026-12-13T17:29:17.744Z rx 'requestedName|RTguest\nprotocol|63\ngame_version|2.994\ncountry|us\n'
+2026-12-13T17:30:09.236Z rx 'requestedName|RTguest\nprotocol|63\ngame_version|2.994\ncountry|us\n'
+2026-12-13T17:30:09.731Z rx 'tankIDName|***********\ntankIDPass|************\nrequestedName|RTaccount\nprotocol|63\ngame_version|2.994\ncountry|us\n'
+2026-12-13T17:30:10.194Z rx 'tankIDName|***********\ntankIDPass|**************\nrequestedName|RTreject\nprotocol|63\ngame_version|2.994\ncountry|us\n'
+2026-12-13T17:31:42.770Z rx 'requestedName|RewriteProbe\nprotocol|63\ngame_version|2.994\ncountry|us\n'
+2026-12-13T17:32:05.964Z rx 'requestedName|RewriteSmoke\nprotocol|63\ngame_version|2.994\ncountry|us\nmeta|localhost\n'
+2026-12-13T17:33:06.004Z rx 'tankIDName|***********\ntankIDPass|************\nrequestedName|RewriteProbe\nprotocol|63\ngame_version|2.994\ncountry|us\n'
+2026-12-13T17:33:08.667Z rx 'tankIDName|***********\ntankIDPass|**************\nrequestedName|RewriteProbe\nprotocol|63\ngame_version|2.994\ncountry|us\n'
+2026-12-13T17:34:35.636Z rx 'requestedName|RTguest\nprotocol|63\ngame_version|2.994\ncountry|us\n'
+2026-12-13T17:34:36.211Z rx 'tankIDName|***********\ntankIDPass|************\nrequestedName|RTaccount\nprotocol|63\ngame_version|2.994\ncountry|us\n'
+2026-12-13T17:34:36.747Z rx 'tankIDName|***********\ntankIDPass|**************\nrequestedName|RTreject\nprotocol|63\ngame_version|2.994\ncountry|us\n'
+2026-12-13T17:35:53.398Z rx 'tankIDName|***********\ntankIDPass|************\nrequestedName|RewriteProbe\nprotocol|63\ngame_version|2.994\ncountry|us\nmeta|localhost\n'
+2026-12-13T17:36:25.012Z rx 'requestedName|RewriteSmoke\nprotocol|63\ngame_version|2.994\ncountry|us\n'
+
+## Server milestones
+
+2026-12-13 17:29:17.721 HTTP POST /growtopia/server_data.php -> discovery 200
+2026-12-13 17:29:17.745 LOGIN candidate detected; game_version=2.994 client_protocol=63
+2026-12-13 17:29:17.746 STATE 127.0.0.1:57754 HELLO -> ACCEPTANCE_SENT guest=RTguest item-hash=2788548286
+2026-12-13 17:29:17.786 STATE 127.0.0.1:57754 ACCEPTANCE_SENT -> ITEMS_SENT refresh_item_data requested
+2026-12-13 17:30:09.214 HTTP POST /growtopia/server_data.php -> discovery 200
+2026-12-13 17:30:09.238 LOGIN candidate detected; game_version=2.994 client_protocol=63
+2026-12-13 17:30:09.239 STATE 127.0.0.1:50072 HELLO -> ACCEPTANCE_SENT guest=RTguest item-hash=2788548286
+2026-12-13 17:30:09.275 STATE 127.0.0.1:50072 ACCEPTANCE_SENT -> ITEMS_SENT refresh_item_data requested
+2026-12-13 17:30:09.698 GROWID_CREATE name=RT215331400 user_id=100000 storage=in-memory
+2026-12-13 17:30:09.732 LOGIN candidate detected; game_version=2.994 client_protocol=63
+2026-12-13 17:30:09.733 STATE 127.0.0.1:50073 HELLO -> ACCEPTANCE_SENT GrowID=RT215331400 item-hash=2788548286
+2026-12-13 17:30:09.771 STATE 127.0.0.1:50073 ACCEPTANCE_SENT -> ITEMS_SENT refresh_item_data requested
+2026-12-13 17:30:10.196 LOGIN candidate detected; game_version=2.994 client_protocol=63
+2026-12-13 17:30:10.196 STATE 127.0.0.1:50074 HELLO -> BLOCKED GrowID authentication failed
+2026-12-13 17:31:42.757 HTTP POST /growtopia/server_data.php -> discovery 200
+2026-12-13 17:31:42.772 LOGIN candidate detected; game_version=2.994 client_protocol=63
+2026-12-13 17:31:42.772 STATE 127.0.0.1:59155 HELLO -> ACCEPTANCE_SENT guest=RewriteProbe item-hash=2788548286
+2026-12-13 17:31:42.804 STATE 127.0.0.1:59155 ACCEPTANCE_SENT -> ITEMS_SENT refresh_item_data requested
+2026-12-13 17:32:05.869 HTTP POST /growtopia/server_data.php -> discovery 200
+2026-12-13 17:32:05.965 LOGIN candidate detected; game_version=2.994 client_protocol=63
+2026-12-13 17:32:05.965 STATE 127.0.0.1:57085 HELLO -> ACCEPTANCE_SENT guest=RewriteSmoke item-hash=2788548286
+2026-12-13 17:32:06.034 STATE 127.0.0.1:57085 ACCEPTANCE_SENT -> ITEMS_SENT refresh_item_data requested
+2026-12-13 17:33:05.992 HTTP POST /growtopia/server_data.php -> discovery 200
+2026-12-13 17:33:06.005 LOGIN candidate detected; game_version=2.994 client_protocol=63
+2026-12-13 17:33:06.006 STATE 127.0.0.1:61866 HELLO -> ACCEPTANCE_SENT GrowID=RT215331400 item-hash=2788548286
+2026-12-13 17:33:06.032 STATE 127.0.0.1:61866 ACCEPTANCE_SENT -> ITEMS_SENT refresh_item_data requested
+2026-12-13 17:33:08.655 HTTP POST /growtopia/server_data.php -> discovery 200
+2026-12-13 17:33:08.668 LOGIN candidate detected; game_version=2.994 client_protocol=63
+2026-12-13 17:33:08.668 STATE 127.0.0.1:61902 HELLO -> BLOCKED GrowID authentication failed
+2026-12-13 17:34:35.613 HTTP POST /growtopia/server_data.php -> discovery 200
+2026-12-13 17:34:35.638 LOGIN candidate detected; game_version=2.994 client_protocol=63
+2026-12-13 17:34:35.638 STATE 127.0.0.1:63840 HELLO -> ACCEPTANCE_SENT guest=RTguest item-hash=2788548286
+2026-12-13 17:34:35.703 STATE 127.0.0.1:63840 ACCEPTANCE_SENT -> ITEMS_SENT refresh_item_data requested
+2026-12-13 17:34:36.177 GROWID_CREATE name=RT615122000 user_id=100001 storage=in-memory
+2026-12-13 17:34:36.213 LOGIN candidate detected; game_version=2.994 client_protocol=63
+2026-12-13 17:34:36.214 STATE 127.0.0.1:61378 HELLO -> ACCEPTANCE_SENT GrowID=RT615122000 item-hash=2788548286
+2026-12-13 17:34:36.271 STATE 127.0.0.1:61378 ACCEPTANCE_SENT -> ITEMS_SENT refresh_item_data requested
+2026-12-13 17:34:36.749 LOGIN candidate detected; game_version=2.994 client_protocol=63
+2026-12-13 17:34:36.749 STATE 127.0.0.1:61379 HELLO -> BLOCKED GrowID authentication failed
+2026-12-13 17:35:53.383 HTTP POST /growtopia/server_data.php -> discovery 200
+2026-12-13 17:35:53.401 LOGIN candidate detected; game_version=2.994 client_protocol=63
+2026-12-13 17:35:53.402 STATE 127.0.0.1:51703 HELLO -> ACCEPTANCE_SENT GrowID=RT215331400 item-hash=2788548286
+2026-12-13 17:35:53.472 STATE 127.0.0.1:51703 ACCEPTANCE_SENT -> ITEMS_SENT refresh_item_data requested
+2026-12-13 17:36:25.013 LOGIN candidate detected; game_version=2.994 client_protocol=63
+2026-12-13 17:36:25.013 STATE 127.0.0.1:53628 HELLO -> ACCEPTANCE_SENT guest=RewriteSmoke item-hash=2788548286
+2026-12-13 17:36:25.071 STATE 127.0.0.1:53628 ACCEPTANCE_SENT -> ITEMS_SENT refresh_item_data requested

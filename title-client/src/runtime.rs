@@ -49,6 +49,7 @@ struct Options {
     no_audio: bool,
     smoke: bool,
     write_save: Option<PathBuf>,
+    discover: Option<(String, u16)>,
 }
 
 fn edit_chat_text(draft: &mut String, event: &KeyboardInput, ctrl: bool) {
@@ -129,7 +130,10 @@ impl Options {
         let mut smoke = false;
         let mut write_save = None;
         let mut server = None;
+        let mut discover = None;
         let mut connection_options = crate::network::ConnectionOptions::default();
+        let mut growid = None;
+        let mut growid_password = None;
         let mut network_probe = false;
         let mut world_select_probe = false;
         let mut world_load_probe = None;
@@ -192,6 +196,13 @@ impl Options {
                         connection_options.transfer_login = Some(text);
                     }
                 }
+                "--growid" => growid = Some(args.next().ok_or("--growid needs the account name")?),
+                "--growid-password-file" => {
+                    let path = args.next().ok_or("password file needs a path")?;
+                    let text = std::fs::read_to_string(path)
+                        .map_err(|_| "unable to read GrowID password file")?;
+                    growid_password = Some(text.trim_end_matches(['\r', '\n']).to_string());
+                }
                 "--server" => {
                     server = Some(
                         args.next()
@@ -199,6 +210,12 @@ impl Options {
                             .parse::<std::net::SocketAddr>()
                             .map_err(|_| "--server needs IP:PORT (IPv6: [IP]:PORT)")?,
                     )
+                }
+                "--discover" => {
+                    discover = Some(crate::network::discovery::parse_host_port(
+                        &args.next().ok_or("--discover needs HOST[:PORT]")?,
+                        crate::network::discovery::DEFAULT_PORT,
+                    )?)
                 }
                 "--network-probe" => network_probe = true,
                 "--multiplayer-probe" => {
@@ -341,7 +358,7 @@ impl Options {
                         "  --world-select-probe  Headless login/items/media/enter_game/world-select response\n  --media-cache DIR     Download overlay (default LocalAppData/GrowtopiaRewrite/media)"
                     );
                     println!(
-                        "  --server IP:PORT  Explicit ENet endpoint\n  --protocol VERSION  2.994 (default) or 5.62\n  --login-file FILE  Fresh initial modern login fields (never logged)\n  --transfer-login-file FILE  Full login template after token-only authentication\n  --skin-color U32  Send modern skin selection once after spawn\n  --network-probe   Headless guest login and item validation; requires --server\n  --items FILE      Read-only modern catalog or matching wire cache\n  --check-items FILE Validate items offline (versions 1..27)"
+                        "  --server IP:PORT  Explicit ENet endpoint\n  --discover HOST[:PORT]  Recovered 2.994 server_data.php endpoint discovery\n  --growid NAME     Account login name (2.994); needs --growid-password-file\n  --growid-password-file FILE  Password bytes minus trailing CR/LF\n  --protocol VERSION  2.994 (default) or 5.62\n  --login-file FILE  Fresh initial modern login fields (never logged)\n  --transfer-login-file FILE  Full login template after token-only authentication\n  --skin-color U32  Send modern skin selection once after spawn\n  --network-probe   Headless guest login and item validation; requires --server or --discover\n  --items FILE      Read-only modern catalog or matching wire cache\n  --check-items FILE Validate items offline (versions 1..27)"
                     );
                     println!(
                         "Growtopia 2.994 title menus (standalone Rust/Bevy)\n  --assets DIR       Original game asset directory\n  --save FILE        Save to read (default LocalAppData/Growtopia/save.dat)\n  --size WIDTHxHEIGHT\n  --screen title|online|options|about\n  --no-audio\n  --capture FILE.png Render a deterministic menu frame and exit\n  --time SECONDS     Capture animation time (default 3)\n  --smoke-test       Exercise Bevy rendering and menu flow, then exit\n  --write-save FILE  Save local edits to a NEW file on exit\nThe supplied save is read-only; the output save must not exist."
@@ -352,7 +369,15 @@ impl Options {
             }
         }
         if network_probe && server.is_none() {
-            return Err("--network-probe requires --server IP:PORT".into());
+            let (host, port) = discover
+                .as_ref()
+                .ok_or("--network-probe requires --server IP:PORT or --discover HOST[:PORT]")?;
+            server = Some({
+                let located = crate::network::discovery::locate(host, *port, "2.994")
+                    .map_err(|error| format!("discovery failed: {error}"))?;
+                connection_options.meta = located.meta;
+                located.endpoint
+            });
         }
         if benchmark.is_some()
             && (network_probe
@@ -405,8 +430,27 @@ impl Options {
             ));
         }
         connection_options.validate()?;
+        if discover.is_some() && connection_options.profile.modern() {
+            return Err(
+                "--discover is limited to the recovered 2.994 protocol; use --server for 5.62"
+                    .into(),
+            );
+        }
+        match (growid, growid_password) {
+            (None, None) => {}
+            (Some(name), Some(password)) => {
+                if connection_options.profile.modern() {
+                    return Err(
+                        "--growid requires the 2.994 protocol; 5.62 uses login templates".into(),
+                    );
+                }
+                connection_options.grow_id = Some((name, password));
+            }
+            _ => return Err("--growid and --growid-password-file must be used together".into()),
+        }
         Ok(Self {
             server,
+            discover,
             connection_options,
             network_probe,
             world_select_probe,
@@ -453,6 +497,9 @@ fn find_assets() -> Option<PathBuf> {
 struct Client {
     endpoint: Option<std::net::SocketAddr>,
     server_address: String,
+    discover: Option<(String, u16)>,
+    discovery_job: Option<crate::network::discovery::Job>,
+    discovered_meta: Option<String>,
     connection_options: crate::network::ConnectionOptions,
     connection: Option<crate::network::Connection>,
     selector: crate::world_view::Selector,
@@ -489,6 +536,7 @@ struct Client {
     smoke_step: usize,
     smoke_walk_start: Option<f32>,
     smoke_tile: Option<[i32; 2]>,
+    smoke_connect_started: bool,
     output: Option<PathBuf>,
     output_written: bool,
     edited_fields: [bool; 3],
@@ -515,6 +563,7 @@ impl Client {
         if !self.world_options {
             self.connection = None;
         }
+        self.discovery_job = None;
         if page == Page::Personal {
             let privacy = self.secondary.privacy;
             self.secondary = SecondaryState::new(&self.source);
@@ -530,6 +579,108 @@ impl Client {
         self.hud.panel_drag = None;
         self.hud.chat_open = false;
         self.dirty = true;
+    }
+    /// Resolves the clarified Connect policy: a literal IP:port connects
+    /// directly, while a hostname (or --discover) runs the recovered endpoint
+    /// discovery request on a worker thread first.
+    fn begin_connect(&mut self, time: f32) {
+        let fallback = self
+            .discover
+            .as_ref()
+            .map(|(host, port)| (host.as_str(), *port));
+        match crate::network::discovery::target(&self.server_address, fallback) {
+            Ok(crate::network::discovery::Target::Direct(endpoint)) => {
+                self.discovered_meta = None;
+                self.connect_endpoint(endpoint, time);
+            }
+            Ok(crate::network::discovery::Target::Discover { host, port }) => {
+                if self.connection_options.profile.modern() {
+                    self.message = Some(
+                        "Automatic discovery is implemented for the recovered 2.994 protocol only; enter the 5.62 server as IP:port."
+                            .into(),
+                    );
+                    return;
+                }
+                self.discovery_job = Some(crate::network::discovery::Job::start(
+                    host.clone(),
+                    port,
+                    self.connection_options.profile.version().to_string(),
+                ));
+                self.message = Some(format!("Locating server at {host}:{port}..."));
+                self.dirty = true;
+            }
+            Err(error) => {
+                // Smoke check expects the IP:port guidance for short typos.
+                self.message = Some(error);
+                return;
+            }
+        }
+    }
+    fn poll_discovery(&mut self, time: f32) {
+        let Some(job) = self.discovery_job.as_mut() else {
+            return;
+        };
+        match job.poll() {
+            None => {}
+            Some(Ok(located)) => {
+                self.discovery_job = None;
+                self.endpoint = Some(located.endpoint);
+                self.discovered_meta = located.meta;
+                self.selector.log = vec![
+                    format!("Located server {}:{}", located.server, located.port),
+                    "Connecting...".into(),
+                ];
+                self.connect_endpoint(located.endpoint, time);
+            }
+            Some(Err(error)) => {
+                self.discovery_job = None;
+                self.message = Some(error);
+                self.dirty = true;
+            }
+        }
+    }
+    fn connect_endpoint(&mut self, endpoint: std::net::SocketAddr, _time: f32) {
+        let mut options = self.connection_options.clone();
+        if !options.profile.modern() {
+            options.grow_id = self.settings.use_grow_id.then(|| {
+                (
+                    self.settings.grow_id.clone(),
+                    self.settings.password.clone(),
+                )
+            });
+            // Native login forwards these local consent records and the
+            // discovery meta value. Machine/executable hashes stay unported.
+            options.player_age = self.source.signed("player_age");
+            options.gdpr = self.source.signed("GDPR");
+            options.meta = self.discovered_meta.clone();
+        }
+        if let Err(error) = options.validate() {
+            self.message = Some(error);
+            return;
+        }
+        match crate::network::Connection::connect_with_options(
+            endpoint,
+            &self.settings.name,
+            self.items_path.as_deref(),
+            Some(self.media_config.clone()),
+            options,
+        ) {
+            Ok(connection) => {
+                self.world_renderer = crate::world_view::WorldRenderer::default();
+                self.hud = Default::default();
+                self.world_options = false;
+                self.menu_revision = 0;
+                if self.selector.log.is_empty() {
+                    self.selector.log = vec!["Located server, connecting...".into()];
+                }
+                self.selector
+                    .log
+                    .push(format!("Logging on [{}]...", self.settings.name));
+                self.message = Some(connection.status());
+                self.connection = Some(connection);
+            }
+            Err(error) => self.message = Some(error),
+        }
     }
     fn action(&mut self, action: Action, time: f32) -> bool {
         self.dirty = true;
@@ -816,45 +967,10 @@ impl Client {
                         .connection
                         .as_ref()
                         .map(|connection| connection.status());
+                } else if self.discovery_job.is_some() {
+                    self.message = Some("Still locating the server...".into());
                 } else {
-                    let endpoint = match self.server_address.trim().parse::<std::net::SocketAddr>()
-                    {
-                        Ok(endpoint) => endpoint,
-                        Err(_) => {
-                            self.message = Some("Enter a server as IP:port, for example 127.0.0.1:17091 (IPv6: [::1]:17091).".into());
-                            return false;
-                        }
-                    };
-                    let mut options = self.connection_options.clone();
-                    if !options.profile.modern() {
-                        options.grow_id = self.settings.use_grow_id.then(|| {
-                            (
-                                self.settings.grow_id.clone(),
-                                self.settings.password.clone(),
-                            )
-                        });
-                    }
-                    match crate::network::Connection::connect_with_options(
-                        endpoint,
-                        &self.settings.name,
-                        self.items_path.as_deref(),
-                        Some(self.media_config.clone()),
-                        options,
-                    ) {
-                        Ok(connection) => {
-                            self.world_renderer = crate::world_view::WorldRenderer::default();
-                            self.hud = Default::default();
-                            self.world_options = false;
-                            self.menu_revision = 0;
-                            self.selector.log = vec![
-                                "Located server, connecting...".into(),
-                                format!("Logging on [{}]...", self.settings.name),
-                            ];
-                            self.message = Some(connection.status());
-                            self.connection = Some(connection);
-                        }
-                        Err(error) => self.message = Some(error),
-                    }
+                    self.begin_connect(time);
                 }
             }
             Action::Toggle(i) => {
@@ -873,6 +989,7 @@ impl Client {
             }
             Action::CloseMessage => {
                 self.connection = None;
+                self.discovery_job = None;
                 self.message = None;
                 self.pending_link = None;
                 if matches!(self.page, Page::World | Page::WorldSelect) {
@@ -1151,9 +1268,13 @@ pub fn run() -> Result<(), String> {
         smoke_step: 0,
         smoke_walk_start: None,
         smoke_tile: None,
+        smoke_connect_started: false,
         output: opts.write_save,
         output_written: false,
         edited_fields: [false; 3],
+        discover: opts.discover,
+        discovery_job: None,
+        discovered_meta: None,
     };
     let mut canvas = Canvas::new(opts.size.0, opts.size.1);
     render::compose(
@@ -1217,6 +1338,9 @@ pub fn run() -> Result<(), String> {
     Ok(())
 }
 fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
+    if client.connection.is_none() {
+        client.poll_discovery(time.elapsed_secs());
+    }
     let Some(mut connection) = client.connection.take() else {
         return;
     };
@@ -2381,12 +2505,23 @@ fn smoke(
         9 => {
             client.navigate(Page::Title, t);
         }
-        10 if client.endpoint.is_some() => {
-            client.navigate(Page::Online, t);
-            client.settings.use_grow_id = false;
-            client.settings.name = "RewriteSmoke".into();
-            client.action(Action::Toggle(99), t);
-            assert!(client.connection.is_some(), "network smoke could not start");
+        10 => {
+            if !client.smoke_connect_started {
+                client.navigate(Page::Online, t);
+                client.settings.use_grow_id = false;
+                client.settings.name = "RewriteSmoke".into();
+                client.action(Action::Toggle(99), t);
+                client.smoke_connect_started = true;
+            }
+            if client.connection.is_none() {
+                // Discovery runs off-thread; hold this step until it resolves.
+                assert!(
+                    client.discovery_job.is_some(),
+                    "network smoke could not start: {:?}",
+                    client.message
+                );
+                return;
+            }
         }
         11 if client.endpoint.is_some() => {
             let connection = client

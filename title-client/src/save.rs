@@ -126,6 +126,13 @@ impl Save {
             .map(u32::from_le_bytes)
             .unwrap_or(default)
     }
+    /// Signed native integer (type 9). Used for records such as `player_age`.
+    pub fn signed(&self, key: &str) -> Option<i32> {
+        self.get(key)
+            .filter(|r| r.type_id == 9)
+            .and_then(|r| r.value.as_slice().try_into().ok())
+            .map(i32::from_le_bytes)
+    }
     pub fn float(&self, key: &str, default: f32) -> f32 {
         self.get(key)
             .filter(|r| r.type_id == 1)
@@ -353,6 +360,17 @@ mod tests {
                 .collect(),
         );
         assert_eq!(save.password().as_bytes(), plain);
+    }
+    #[test]
+    fn signed_records_read_native_int32() {
+        let mut save = Save::default();
+        save.set("player_age", 9, 23i32.to_le_bytes().to_vec());
+        save.set("GDPR", 9, 1i32.to_le_bytes().to_vec());
+        save.set("uint_only", 5, 7u32.to_le_bytes().to_vec());
+        assert_eq!(save.signed("player_age"), Some(23));
+        assert_eq!(save.signed("GDPR"), Some(1));
+        assert_eq!(save.signed("uint_only"), None);
+        assert_eq!(save.signed("missing"), None);
     }
     #[test]
     fn password_edit_migrates_and_reloads_without_touching_other_records() {

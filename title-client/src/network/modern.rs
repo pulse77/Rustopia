@@ -13,6 +13,11 @@ pub struct ConnectionOptions {
     pub login: Option<String>,
     /// Full game-server login template when the initial payload is token-only.
     pub transfer_login: Option<String>,
+    /// Local consent/age records forwarded by the native login builder.
+    pub player_age: Option<i32>,
+    pub gdpr: Option<i32>,
+    /// `meta` value returned by `server_data.php` for this connection.
+    pub meta: Option<String>,
 }
 impl ConnectionOptions {
     pub fn validate(&self) -> Result<(), String> {
@@ -22,14 +27,14 @@ impl ConnectionOptions {
             }
             if name.is_empty()
                 || password.is_empty()
-                || name.len() > 1024
-                || password.len() > 1024
+                || name.len() > 18
+                || password.len() > 18
                 || [name, password]
                     .iter()
                     .any(|s| s.bytes().any(|b| b.is_ascii_control() || b == b'|'))
             {
                 return Err(
-                    "Enter a GrowID and password without protocol delimiters or control characters"
+                    "Enter a GrowID and password of at most 18 characters without protocol delimiters or control characters"
                         .into(),
                 );
             }
@@ -53,6 +58,16 @@ impl ConnectionOptions {
             && (self.login.is_some() || self.transfer_login.is_some() || self.skin_color.is_some())
         {
             return Err("login templates and --skin-color require --protocol 5.62".into());
+        }
+        if let Some(meta) = &self.meta {
+            if meta.is_empty()
+                || meta.len() > 256
+                || meta
+                    .bytes()
+                    .any(|b| !b.is_ascii_graphic() || b == b'|' || b == b'\\')
+            {
+                return Err("server meta must be 1..=256 printable bytes without | or \\.".into());
+            }
         }
         Ok(())
     }
@@ -175,12 +190,24 @@ impl Session {
             self.profile.version()
         );
         if !self.profile.modern() {
-            return Ok(match &self.options.grow_id {
+            let mut text = match &self.options.grow_id {
                 Some((name, password)) => {
                     format!("tankIDName|{name}\ntankIDPass|{password}\n{default}")
                 }
                 None => default,
-            });
+            };
+            // Observed native guest login also carries the local consent records
+            // and the endpoint meta value. Machine/executable hashes stay unported.
+            if let Some(age) = self.options.player_age {
+                text.push_str(&format!("player_age|{age}\n"));
+            }
+            if let Some(gdpr) = self.options.gdpr {
+                text.push_str(&format!("GDPR|{gdpr}\n"));
+            }
+            if let Some(meta) = &self.options.meta {
+                text.push_str(&format!("meta|{meta}\n"));
+            }
+            return Ok(text);
         }
         let Some(route) = &self.transfer else {
             let Some(initial) = &self.options.login else {
