@@ -1958,38 +1958,13 @@ fn draw(
                     &client.hud,
                     &client.selector.log,
                 );
-                for bubble in &connection.session.talk_bubbles {
-                    if let Some(player) = connection.session.avatars.actors.get(&bubble.actor) {
-                        let [x, y] = camera.project([
+                for (actor, text, style, alpha) in connection.session.visible_bubbles() {
+                    if let Some(player) = connection.session.avatars.actors.get(&actor) {
+                        let anchor = camera.project([
                             player.position[0] + player.size[0] / 2.,
-                            player.position[1] - 38.,
+                            player.position[1],
                         ]);
-                        let text: String = bubble.text.chars().take(100).collect();
-                        let width = client
-                            .resources
-                            .normal
-                            .text_width(&text, 16. / client.resources.normal.line_height as f32)
-                            .min(frame.canvas.width as f32 - 32.);
-                        let left = (x - width / 2.)
-                            .clamp(8., (frame.canvas.width as f32 - width - 8.).max(8.));
-                        frame.canvas.rect(
-                            render::Rect {
-                                x: left - 5.,
-                                y: y - 4.,
-                                w: width + 10.,
-                                h: 24.,
-                            },
-                            [0, 0, 0, 180],
-                        );
-                        frame.canvas.label(
-                            &client.resources,
-                            &text,
-                            left,
-                            y,
-                            16.,
-                            render::WHITE,
-                            true,
-                        );
+                        frame.canvas.talk_bubble(&client.resources, anchor, &text, style, alpha);
                     }
                 }
                 if !connection.session.interaction_hint.is_empty() {

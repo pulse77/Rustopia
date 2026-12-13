@@ -1,0 +1,5 @@
+{
+  "name": "FUN_14002f8d4",
+  "address": "14002f8d4",
+  "decompiled": "\r\nundefined8 FUN_14002f8d4(int param_1,undefined8 param_2,float param_3)\r\n\r\n{\r\n  longlong lVar1;\r\n  float fVar2;\r\n  undefined8 uVar3;\r\n  float fVar4;\r\n  undefined4 uVar5;\r\n  \r\n  fVar4 = (float)param_2;\r\n  lVar1 = FUN_1400a2050();\r\n  uVar3 = FUN_14008fc78();\r\n  fVar2 = (float)FUN_14005ef08((longlong)param_1 * 400 + 0x3a0 + lVar1,fVar4);\r\n  fVar2 = (float)uVar3 / fVar2;\r\n  uVar5 = (int)((ulonglong)param_2 >> 0x20);\r\n  if (fVar2 < param_3) {\r\n    fVar4 = fVar2 / param_3;\r\n    uVar5 = (int)((ulonglong)uVar3 >> 0x20);\r\n  }\r\n  return CONCAT44(uVar5,fVar4);\r\n}\r\n\r\n"
+}

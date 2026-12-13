@@ -1,0 +1,5 @@
+{
+  "name": "FUN_1402a4a64",
+  "address": "1402a4a64",
+  "decompiled": "\r\nvoid FUN_1402a4a64(longlong param_1,longlong param_2,undefined4 param_3)\r\n\r\n{\r\n  undefined4 uVar1;\r\n  int iVar2;\r\n  \r\n  if (param_1 != param_2) {\r\n    FUN_140004d38(param_1,param_2,0,0xffffffffffffffff);\r\n  }\r\n  uVar1 = FUN_140008a88(0);\r\n  *(undefined4 *)(param_1 + 0x20) = uVar1;\r\n  iVar2 = FUN_1402a4b7c(param_1,param_2,param_3);\r\n  *(int *)(param_1 + 0x24) = iVar2 + *(int *)(param_1 + 0x20);\r\n  return;\r\n}\r\n\r\n"
+}

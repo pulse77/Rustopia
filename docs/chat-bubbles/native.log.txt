@@ -1,0 +1,8 @@
+2026-12-12 23:32:30.026 TX type=4 subtype=1 callback=OnTalkBubble variants=5 bytes=119 experimental=2.37
+2026-12-12 23:33:21.694   |text|Hello bubble!
+2026-12-12 23:33:21.694 TX type=3 action|log msg=GarTickle: Hello bubble!
+2026-12-12 23:33:21.695 TX type=4 subtype=1 callback=OnTalkBubble variants=5 bytes=116 experimental=2.37
+2026-12-12 23:36:29.820 TX type=4 subtype=1 callback=OnTalkBubble variants=5 bytes=113 experimental=2.37
+2026-12-12 23:37:34.500   |text|Testing timing
+2026-12-12 23:37:34.500 TX type=3 action|log msg=GarTickle: Testing timing
+2026-12-12 23:37:34.501 TX type=4 subtype=1 callback=OnTalkBubble variants=5 bytes=117 experimental=2.37

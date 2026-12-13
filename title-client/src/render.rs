@@ -1557,3 +1557,6 @@ pub(crate) fn wrapped(
         }
     }
 }
+
+#[path = "talk_bubble.rs"]
+mod talk_bubble;

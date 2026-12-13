@@ -1,0 +1,5 @@
+{
+  "name": "FUN_1400910b0",
+  "address": "1400910b0",
+  "decompiled": "\r\nfloat FUN_1400910b0(float param_1)\r\n\r\n{\r\n  return (float)(int)((float)DAT_14040a530 * param_1) / 768.0;\r\n}\r\n\r\n"
+}

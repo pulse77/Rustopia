@@ -74,6 +74,7 @@ pub struct SoundEvent {
 pub struct TalkBubble {
     pub actor: i32,
     pub text: String,
+    pub started: Duration,
     pub expires: Duration,
     pub flags: [u32; 2],
 }
@@ -106,6 +107,41 @@ fn int(value: &Option<Variant>) -> Result<i32, String> {
 }
 
 impl Session {
+    pub fn visible_bubbles(&self) -> impl Iterator<Item = (i32, String, u32, f32)> + '_ {
+        self.talk_bubbles
+            .iter()
+            .enumerate()
+            .filter_map(move |(i, last)| {
+                if self
+                    .talk_bubbles
+                    .iter()
+                    .skip(i + 1)
+                    .any(|b| b.actor == last.actor)
+                {
+                    return None;
+                }
+                let mut start = last.started;
+                let mut end = last.expires;
+                let mut text = String::new();
+                for b in self.talk_bubbles.iter().filter(|b| b.actor == last.actor) {
+                    start = start.min(b.started);
+                    end = end.max(b.expires);
+                    if !text.is_empty() {
+                        text.push('\n');
+                    }
+                    text.push_str(&b.text);
+                }
+                // 1402a4e2c -> 14009186c, discard below 10 percent.
+                let remaining = end.saturating_sub(self.clock).as_secs_f32();
+                let alpha = if remaining < 1.0 {
+                    remaining
+                } else {
+                    (self.clock.saturating_sub(start).as_secs_f32() / 0.3).min(1.0)
+                };
+                (alpha >= 0.1).then_some((last.actor, text, last.flags[0], alpha))
+            })
+    }
+
     // Captured subtype-24 validation word; independent of the accepted item hash.
     // Its native producer is not yet recovered.
     pub(super) fn send_modern_validation(&mut self) {
@@ -298,7 +334,7 @@ impl Session {
             }
             b"OnTalkBubble" => {
                 let actor = int(&slots[1])?;
-                if !self.profile.modern() && !self.avatars.actors.contains_key(&actor) {
+                if !self.avatars.actors.contains_key(&actor) {
                     return Ok(true);
                 }
                 let Some(Variant::String(text)) = &slots[2] else {
@@ -312,13 +348,42 @@ impl Session {
                     }
                 };
                 let flags = [flag(&slots[3])?, flag(&slots[4])?];
+                let text: String = String::from_utf8_lossy(text).chars().take(2048).collect();
+                if text.is_empty() {
+                    return Ok(true);
+                }
+                // Windows 1402a4cfc appends up to four entries. 1402a4c88 replaces.
+                let mut started = self.clock;
+                if flags[1] != 0 {
+                    if let Some(prev) = self
+                        .talk_bubbles
+                        .iter()
+                        .rev()
+                        .find(|b| b.actor == actor && b.expires > self.clock)
+                    {
+                        started = prev.started;
+                    }
+                    self.talk_bubbles.retain(|b| b.actor != actor);
+                } else if self
+                    .talk_bubbles
+                    .iter()
+                    .filter(|b| b.actor == actor)
+                    .count()
+                    >= 4
+                {
+                    if let Some(i) = self.talk_bubbles.iter().position(|b| b.actor == actor) {
+                        self.talk_bubbles.remove(i);
+                    }
+                }
+                let lifetime = Duration::from_millis(4000.max(90 * text.chars().count() as u64));
                 if self.talk_bubbles.len() >= 32 {
                     self.talk_bubbles.pop_front();
                 }
                 self.talk_bubbles.push_back(TalkBubble {
                     actor,
-                    text: String::from_utf8_lossy(text).chars().take(2048).collect(),
-                    expires: self.clock + Duration::from_secs(5),
+                    text,
+                    started,
+                    expires: self.clock + lifetime,
                     flags,
                 });
             }

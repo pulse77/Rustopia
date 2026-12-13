@@ -1,0 +1,9 @@
+2026-12-13 03:24:45.923   |text|Multiplayer hello
+2026-12-13 03:24:45.923 TX type=3 action|log msg=MultiAlpha: Multiplayer hello
+2026-12-13 03:24:45.923 TX type=4 subtype=1 callback=OnTalkBubble variants=5 bytes=120 experimental=2.37
+2026-12-13 03:24:45.923 TX type=3 action|log msg=MultiAlpha: Multiplayer hello
+2026-12-13 03:24:45.923 TX type=4 subtype=1 callback=OnTalkBubble variants=5 bytes=120 experimental=2.37
+growtopia-rs: pickup not queued
+Modern gameplay catalog: version=26 records=16434 (server wire validation retained)
+Modern gameplay catalog: version=26 records=16434 (server wire validation retained)
+multiplayer roster/movement/chat PASS ids=1,2

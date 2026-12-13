@@ -1,0 +1,5 @@
+{
+  "name": "FUN_14009186c",
+  "address": "14009186c",
+  "decompiled": "\r\nfloat FUN_14009186c(int param_1,int param_2,int param_3,int param_4)\r\n\r\n{\r\n  if ((param_1 < 1) || (param_2 <= param_1)) {\r\n    return 0.0;\r\n  }\r\n  if (param_2 - param_4 < param_1) {\r\n    return 1.0 - (float)((param_1 - param_2) + param_4) / (float)param_4;\r\n  }\r\n  if (param_1 < param_3) {\r\n    return (float)param_1 / (float)param_3;\r\n  }\r\n  return 1.0;\r\n}\r\n\r\n"
+}

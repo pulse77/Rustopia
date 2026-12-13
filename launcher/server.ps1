@@ -82,7 +82,13 @@ if ($modern) {
         $built = (Get-Item -LiteralPath $exe).LastWriteTimeUtc
         $stale = @($sources | Where-Object { (Get-Item -LiteralPath (Join-Path $serverRoot $_)).LastWriteTimeUtc -gt $built }).Count -gt 0
     }
-    if ($Rebuild -or $stale) { & (Join-Path $serverRoot 'build.ps1') -OutputPath $exe }
+    $builder = Join-Path $supportScripts 'modern559-build-fixture.ps1'
+    $patcher = Join-Path $supportScripts 'modern559-patch-fixture.py'
+    if ($Rebuild -or $stale -or (Get-Item $patcher).LastWriteTimeUtc -gt $built -or (Get-Item $builder).LastWriteTimeUtc -gt $built) {
+        $build = Join-Path $clientRoot ('validation/modern559-legacy-' + [guid]::NewGuid())
+        & $builder -OutputDirectory $build -Legacy
+        Copy-Item -LiteralPath (Join-Path $build 'modern559-listener.exe') -Destination $exe -Force
+    }
 }
 New-Item -ItemType Directory -Force -Path $logs | Out-Null
 function Quote-Path([string]$Value) {

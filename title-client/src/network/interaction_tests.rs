@@ -1389,3 +1389,48 @@ fn captured_special_item_requests_do_not_predict_successful_placement() {
         assert_eq!(s.scene_revision, revision);
     }
 }
+
+#[test]
+fn talk_bubble_windows_fades_and_history() {
+    use wire::Variant::{Int, String as Text};
+    let mut s = session();
+    let mut send = |text: &str| {
+        consumable_callback(
+            &mut s,
+            &[
+                Text(b"OnTalkBubble".to_vec()),
+                Int(1),
+                Text(text.as_bytes().to_vec()),
+                Int(0),
+                Int(0),
+            ],
+        )
+        .unwrap();
+    };
+    for msg in ["discard", "a", "b", "c", "d", ""] {
+        send(msg);
+    }
+    assert_eq!(s.talk_bubbles.len(), 4);
+    for (ms, alpha) in [
+        (0, 0.),
+        (150, 0.5),
+        (300, 1.),
+        (3000, 1.),
+        (3500, 0.5),
+        (3950, 0.),
+        (4000, 0.),
+    ] {
+        s.tick(Duration::from_millis(ms)).unwrap();
+        let mut visible = s.visible_bubbles();
+        if alpha == 0. {
+            assert!(visible.next().is_none());
+        } else {
+            let (actor, text, _, opacity) = visible.next().unwrap();
+            assert_eq!(actor, 1);
+            assert_eq!(text, "a\nb\nc\nd");
+            assert!((opacity - alpha).abs() < 0.001);
+            assert!(visible.next().is_none());
+        }
+    }
+    assert!(s.talk_bubbles.is_empty());
+}

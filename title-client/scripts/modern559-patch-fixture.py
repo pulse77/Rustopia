@@ -2,11 +2,18 @@
 from pathlib import Path
 import sys
 root=Path(sys.argv[1]).resolve()
-if root.name != 'fixture-source' or 'modern559' not in str(root): raise SystemExit('Expected isolated modern559 fixture-source')
+if root.name != 'fixture-source' or ('modern559' not in str(root) and sys.argv[2:] != ['--legacy']): raise SystemExit('Expected isolated modern559 fixture-source')
 def edit(name, old, new):
  p=root/name;s=p.read_text();n=s.count(old)
  if n!=1:raise SystemExit(f'{name}: expected one insertion, found {n}: {old[:70]}')
  p.write_text(s.replace(old,new))
+edit('session.hpp','if(player.first->state==ENET_PEER_STATE_CONNECTED) say(player.first,s.name+": "+text);','''if(player.first->state==ENET_PEER_STATE_CONNECTED) {
+                    say(player.first,s.name+": "+text);
+                    call(player.first,{wire::Variant::str("OnTalkBubble"),wire::Variant::sint(s.id),
+                        wire::Variant::str(text),wire::Variant::sint(0),wire::Variant::sint(0)});
+                }''')
+if sys.argv[2:] == ['--legacy']:
+    raise SystemExit(0)
 edit('protocol.hpp','float x=0,y=0;','float x=0,y=0,z=0;\n    static Variant vec3(float x,float y,float z) {return {4,{},0,x,y,z};}')
 edit('protocol.hpp','else if(v[i].tag==3) {w.f32(v[i].x);w.f32(v[i].y);}','else if(v[i].tag==3) {w.f32(v[i].x);w.f32(v[i].y); }\n        else if(v[i].tag==4) {w.f32(v[i].x);w.f32(v[i].y);w.f32(v[i].z);}')
 edit('gameplay.hpp','w.u8(uint8_t(items.size()+2+(dirt?1:0)))','w.u16(uint16_t(items.size()+2+(dirt?1:0)))')

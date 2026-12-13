@@ -12,8 +12,15 @@ foreach ($file in @('main.cpp', 'protocol.hpp', 'items.hpp', 'gameplay.hpp', 'se
     Copy-Item -LiteralPath (Join-Path $serverRoot $file) -Destination (Join-Path $sourceRoot $file)
 }
 Copy-Item -LiteralPath (Join-Path $serverRoot 'items') -Destination (Join-Path $sourceRoot 'items') -Recurse
-& (Join-Path $PSScriptRoot 'apply-multiplayer-server.ps1') -SourceDirectory $sourceRoot
-if ($LASTEXITCODE -ne 0) { throw 'Multiplayer fixture patch failed' }
+if (Test-Path (Join-Path $serverRoot 'traffic_log.hpp')) {
+    Copy-Item -LiteralPath (Join-Path $serverRoot 'traffic_log.hpp') -Destination $sourceRoot
+}
+if (!(Select-String -LiteralPath (Join-Path $sourceRoot 'session.hpp') -SimpleMatch 'world_players;' -Quiet)) {
+    & (Join-Path $PSScriptRoot 'apply-multiplayer-server.ps1') -SourceDirectory $sourceRoot
+    if ($LASTEXITCODE -ne 0) { throw 'Multiplayer fixture patch failed' }
+}
+python (Join-Path $PSScriptRoot 'modern559-patch-fixture.py') $sourceRoot --legacy
+if ($LASTEXITCODE -ne 0) { throw 'Chat fixture patch failed' }
 $sessionPath = Join-Path $sourceRoot 'session.hpp'
 $sessionSource = [IO.File]::ReadAllText($sessionPath)
 $needle = '    if(action=="join_request") {'

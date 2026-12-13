@@ -156,6 +156,10 @@ pub fn run(
                 .console
                 .iter()
                 .any(|s| s.contains("MultiAlpha: Multiplayer hello"))
+                && c.session
+                    .talk_bubbles
+                    .iter()
+                    .any(|b| b.actor == a_id && b.text == "Multiplayer hello")
         })
     })?;
     println!("multiplayer roster/movement/chat PASS ids={a_id},{b_id}");
