@@ -1892,6 +1892,44 @@ mod tests {
     }
 
     #[test]
+    fn modern_loopback_hello_reaches_login() {
+        use crate::network::{Connection, ConnectionOptions};
+        use rusty_enet::{Event, Host, HostSettings, Packet, RangeCoder};
+        let socket = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+        let endpoint = socket.local_addr().unwrap();
+        let mut server = Host::new(socket, HostSettings {
+            checksum: Some(Box::new(rusty_enet::crc32)),
+            compressor: Some(Box::new(RangeCoder::new())),
+            ..Default::default()
+        }).unwrap();
+        let options = ConnectionOptions {
+            profile: crate::protocol::ProtocolVersion::Modern562,
+            ..Default::default()
+        };
+        let mut client = Connection::connect_with_options(endpoint, "Probe", None, None, options).unwrap();
+        let start = std::time::Instant::now();
+        let mut sent = false;
+        while start.elapsed() < Duration::from_secs(3) {
+            match server.service().unwrap() {
+                Some(Event::Connect { peer, .. }) => {
+                    peer.send(0, &Packet::reliable(vec![1, 0, 0, 0])).unwrap();
+                    sent = true;
+                }
+                Some(Event::Receive { packet, .. }) => {
+                    assert!(sent);
+                    assert!(packet.data().starts_with(&[2, 0, 0, 0]));
+                    assert_eq!(client.session.state, State::AwaitAcceptance);
+                    return;
+                }
+                _ => {}
+            }
+            client.poll();
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        panic!("local hello sent={sent}, client state={:?}", client.session.state);
+    }
+
+    #[test]
     fn delayed_acceptance_disconnect_rejection_and_timeouts() {
         let mut s = Session::new("Probe").unwrap();
         s.connected(Duration::ZERO);
