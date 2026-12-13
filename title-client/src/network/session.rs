@@ -339,7 +339,16 @@ impl Session {
             }
         }
         if self.deadline.is_some_and(|deadline| now >= deadline) {
-            self.fail("connection, login, item/media transfer or world selection timed out");
+            self.fail(match self.state {
+                State::Connecting => "ENet connection timed out before the connect event",
+                State::AwaitHello => "Connected, but waiting for the server hello timed out",
+                State::AwaitAcceptance => "Waiting for login acceptance timed out",
+                State::AwaitItems { .. } => "Item transfer timed out",
+                State::CheckingMedia | State::ItemsValidated { .. } => "Media validation timed out",
+                State::AwaitWorldSelect => "Waiting for world selection timed out",
+                State::JoiningWorld => "World entry timed out",
+                _ => "Session timed out",
+            });
         }
         Ok(())
     }
@@ -1658,7 +1667,7 @@ impl Session {
     }
     pub fn status(&self) -> String {
         match &self.state {
-            State::Connecting => "Connecting to private server...".into(),
+            State::Connecting => "Connecting to game server...".into(),
             State::AwaitHello => "Connected; waiting for application hello...".into(),
             State::AwaitAcceptance => self
                 .server_message
@@ -1860,6 +1869,29 @@ mod tests {
         assert!(matches!(s.state, State::Failed(_)));
     }
     #[test]
+    fn loopback_enet_connect_without_hello() {
+        use crate::network::Connection;
+        use rusty_enet::{Host, HostSettings, RangeCoder};
+        let socket = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+        let endpoint = socket.local_addr().unwrap();
+        let mut server = Host::new(socket, HostSettings {
+            checksum: Some(Box::new(rusty_enet::crc32)),
+            compressor: Some(Box::new(RangeCoder::new())),
+            ..Default::default()
+        }).unwrap();
+        let mut client = Connection::connect(endpoint, "Probe", None, None).unwrap();
+        let start = std::time::Instant::now();
+        while client.session.state == State::Connecting && start.elapsed() < Duration::from_secs(3) {
+            server.service().unwrap();
+            client.poll();
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert_eq!(client.session.state, State::AwaitHello);
+        client.session.tick(Duration::from_secs(15)).unwrap();
+        assert!(matches!(client.session.state, State::Failed(ref e) if e.contains("server hello")));
+    }
+
+    #[test]
     fn delayed_acceptance_disconnect_rejection_and_timeouts() {
         let mut s = Session::new("Probe").unwrap();
         s.connected(Duration::ZERO);
@@ -1873,7 +1905,7 @@ mod tests {
         assert_eq!(s.state, State::Disconnected);
         let mut s = Session::new("Probe").unwrap();
         s.tick(Duration::from_secs(10)).unwrap();
-        assert!(matches!(s.state, State::Failed(_)));
+        assert!(matches!(s.state, State::Failed(ref e) if e.contains("ENet connection")));
         let mut s = Session::new("Probe").unwrap();
         s.receive(&wire::text_packet(3, "action|logon_fail\n"), Duration::ZERO)
             .unwrap();
