@@ -181,7 +181,7 @@ pub fn run(
         account_mode: false,
         username: "",
         password: "",
-        server: "",
+        server: Some(""),
         state: &auth_state,
     };
     let mut view = View {
@@ -502,7 +502,7 @@ fn window_frame(
         account_mode: false,
         username: "",
         password: "",
-        server: "",
+        server: Some(""),
         state: &auth_state,
     };
     let view = View {

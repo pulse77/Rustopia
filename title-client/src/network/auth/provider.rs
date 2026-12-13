@@ -77,17 +77,13 @@ pub trait AuthProvider: Send + Sync {
 
 /// One in-flight authentication attempt. Polling is non-blocking so the Bevy
 /// loop can keep rendering and handling cancellation.
-pub struct AuthJob {
+pub struct AuthJob<T = AuthSession> {
     id: u64,
     cancel: Arc<AtomicBool>,
-    result: Mutex<Receiver<Result<AuthSession, AuthError>>>,
+    result: Mutex<Receiver<Result<T, AuthError>>>,
 }
-impl AuthJob {
-    pub fn new(
-        id: u64,
-        cancel: Arc<AtomicBool>,
-        result: Receiver<Result<AuthSession, AuthError>>,
-    ) -> Self {
+impl<T> AuthJob<T> {
+    pub fn new(id: u64, cancel: Arc<AtomicBool>, result: Receiver<Result<T, AuthError>>) -> Self {
         Self {
             id,
             cancel,
@@ -97,7 +93,7 @@ impl AuthJob {
     pub fn id(&self) -> u64 {
         self.id
     }
-    pub fn poll(&mut self) -> Option<Result<AuthSession, AuthError>> {
+    pub fn poll(&mut self) -> Option<Result<T, AuthError>> {
         let result = self
             .result
             .get_mut()
@@ -114,7 +110,7 @@ impl AuthJob {
         self.cancel.store(true, Ordering::Relaxed);
     }
 }
-impl Drop for AuthJob {
+impl<T> Drop for AuthJob<T> {
     fn drop(&mut self) {
         self.cancel.store(true, Ordering::Relaxed);
     }
@@ -140,9 +136,14 @@ pub(super) fn validate_credentials(username: &str, password: &str) -> Result<(),
 
 /// Start a worker that is cancellable before it sends its result. The service
 /// call itself must observe `cancel` where practical.
-pub(super) fn spawn_job<F>(id: u64, timeout: Duration, cancel: Arc<AtomicBool>, work: F) -> AuthJob
+pub(super) fn spawn_job<T: Send + 'static, F>(
+    id: u64,
+    timeout: Duration,
+    cancel: Arc<AtomicBool>,
+    work: F,
+) -> AuthJob<T>
 where
-    F: FnOnce(&AtomicBool) -> Result<AuthSession, AuthError> + Send + 'static,
+    F: FnOnce(&AtomicBool) -> Result<T, AuthError> + Send + 'static,
 {
     let (sender, receiver) = mpsc::channel();
     let worker_cancel = cancel.clone();

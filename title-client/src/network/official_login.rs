@@ -17,7 +17,6 @@ const GAME_VERSION: &str = "5.61";
 const PROTOCOL: &str = "225";
 const FHASH: i32 = -716_928_004;
 
-#[derive(Clone, Debug)]
 pub struct OfficialLogin {
     pub endpoint: SocketAddr,
     pub login_url: String,
@@ -127,11 +126,17 @@ impl Http {
         body: &str,
         headers: &[(&str, &str)],
     ) -> Result<HttpResponse, String> {
+        let credential_request = url == VALIDATE_URL;
         let mut method = method.to_string();
         let mut url = url.to_string();
         let mut body = body.to_string();
         for _ in 0..8 {
-            let host = url_host(&url)?;
+            let host = trusted_host(&url)?;
+            if method == "POST" && credential_request
+                && url != VALIDATE_URL
+            {
+                return Err("Refusing to forward account details on redirect.".into());
+            }
             let mut request = self
                 .client
                 .request(method.parse().map_err(|_| "invalid HTTP method")?, &url)
@@ -172,16 +177,15 @@ impl Http {
     }
 }
 
-fn url_host(url: &str) -> Result<String, String> {
-    let rest = url
-        .strip_prefix("https://")
-        .or_else(|| url.strip_prefix("http://"))
-        .ok_or("only HTTP(S) URLs are supported")?;
-    let authority = rest.split(['/', '?']).next().unwrap_or("");
-    let host = authority.rsplit_once(':').map_or(authority, |(host, port)| {
-        if port.bytes().all(|byte| byte.is_ascii_digit()) { host } else { authority }
-    });
-    if host.is_empty() { Err("URL has no host".into()) } else { Ok(host.to_ascii_lowercase()) }
+fn trusted_host(url: &str) -> Result<String, String> {
+    let parsed = reqwest::Url::parse(url).map_err(|_| "Invalid sign-in URL")?;
+    if parsed.scheme() != "https" || parsed.port().is_some()
+        || !parsed.username().is_empty() || parsed.password().is_some()
+        || !matches!(parsed.host_str(), Some("www.growtopia1.com" | "www.growtopia2.com" | "login.growtopiagame.com"))
+    {
+        return Err("Unexpected sign-in destination.".into());
+    }
+    Ok(parsed.host_str().unwrap().to_owned())
 }
 
 fn resolve_url(base: &str, location: &str) -> Result<String, String> {
@@ -316,6 +320,10 @@ fn json_message(body: &str, fallback: &str) -> String {
 }
 
 pub fn probe(account: &str, password: &str) -> Result<OfficialLogin, String> {
+    sign_in(account, password, &std::sync::atomic::AtomicBool::new(false))
+}
+
+pub(crate) fn sign_in(account: &str, password: &str, cancel: &std::sync::atomic::AtomicBool) -> Result<OfficialLogin, String> {
     if account.is_empty() || password.is_empty() {
         return Err("account and password are required".into());
     }
@@ -386,6 +394,9 @@ pub fn probe(account: &str, password: &str) -> Result<OfficialLogin, String> {
     let csrf = csrf_token(&page.body).ok_or_else(|| {
         format!("login page (HTTP {}) has no CSRF token", page.status)
     })?;
+    if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+        return Err("Sign-in cancelled.".into());
+    }
     let validate_body = format!(
         "_token={}&growId={}&password={}",
         form_encode(&csrf),
@@ -402,7 +413,7 @@ pub fn probe(account: &str, password: &str) -> Result<OfficialLogin, String> {
     if validate.body.trim_start().starts_with('{') {
         let json: Value = serde_json::from_str(&validate.body).map_err(|_| "login response was not valid JSON")?;
         let token = json.get("token").and_then(|value| value.as_str()).unwrap_or("").to_string();
-        if !token.is_empty() {
+        if validate.status.is_success() && !token.is_empty() && !token.contains(['|', '\n', '\r', '\0']) {
             return Ok(OfficialLogin {
                 endpoint,
                 login_url,
@@ -423,6 +434,15 @@ pub fn probe(account: &str, password: &str) -> Result<OfficialLogin, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sign_in_destinations_are_restricted() {
+        assert!(trusted_host(VALIDATE_URL).is_ok());
+        for url in ["http://login.growtopiagame.com/", "https://login.growtopiagame.com.evil.invalid/",
+                    "https://login.growtopiagame.com@localhost/", "https://login.growtopiagame.com:444/"] {
+            assert!(trusted_host(url).is_err());
+        }
+    }
 
     #[test]
     fn hashes_have_reference_shape() {

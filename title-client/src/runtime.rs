@@ -51,6 +51,7 @@ struct Options {
     smoke: bool,
     write_save: Option<PathBuf>,
     discover: Option<(String, u16)>,
+    live: bool,
     auth_server: String,
     auth_account_mode: bool,
     auth_smoke: bool,
@@ -140,6 +141,8 @@ impl Options {
         let mut write_save = None;
         let mut server = None;
         let mut discover = None;
+        let mut live = false;
+        let mut custom_auth = false;
         let mut auth_server = "http://127.0.0.1:17092/mock-auth".to_string();
         let mut auth_account_mode = false;
         let mut auth_smoke = false;
@@ -234,7 +237,9 @@ impl Options {
                         crate::network::discovery::DEFAULT_PORT,
                     )?)
                 }
+                "--live" => live = true,
                 "--auth-server" => {
+                    custom_auth = true;
                     auth_server = args
                         .next()
                         .ok_or("--auth-server needs a loopback URL such as http://127.0.0.1:17092/mock-auth")?;
@@ -399,7 +404,7 @@ impl Options {
                         "  --world-select-probe  Headless login/items/media/enter_game/world-select response\n  --media-cache DIR     Download overlay (default LocalAppData/GrowtopiaRewrite/media)"
                     );
                     println!(
-                        "  --server IP:PORT  Explicit ENet endpoint\n  --discover HOST[:PORT]  Recovered 2.994 server_data.php endpoint discovery\n  --growid NAME     Account login name (2.994); needs --growid-password-file\n  --growid-password-file FILE  Password bytes minus trailing CR/LF\n  --protocol VERSION  2.994 (default) or 5.62\n  --login-file FILE  Fresh initial modern login fields (never logged)\n  --transfer-login-file FILE  Full login template after token-only authentication\n  --skin-color U32  Send modern skin selection once after spawn\n  --network-probe   Headless guest login and item validation; requires --server or --discover\n  --items FILE      Read-only modern catalog or matching wire cache\n  --check-items FILE Validate items offline (versions 1..27)"
+                        "  --live            Interactive 5.62 Grow ID with automatic server selection\n  --server IP:PORT  Explicit ENet endpoint\n  --discover HOST[:PORT]  Recovered 2.994 server_data.php endpoint discovery\n  --growid NAME     Account login name (2.994); needs --growid-password-file\n  --growid-password-file FILE  Password bytes minus trailing CR/LF\n  --protocol VERSION  2.994 (default) or 5.62\n  --login-file FILE  Fresh initial modern login fields (never logged)\n  --transfer-login-file FILE  Full login template after token-only authentication\n  --skin-color U32  Send modern skin selection once after spawn\n  --network-probe   Headless guest login and item validation; requires --server or --discover\n  --items FILE      Read-only modern catalog or matching wire cache\n  --check-items FILE Validate items offline (versions 1..27)"
                     );
                     println!(
                         "Growtopia 2.994 title menus (standalone Rust/Bevy)\n  --assets DIR       Original game asset directory\n  --save FILE        Save to read (default LocalAppData/Growtopia/save.dat)\n  --size WIDTHxHEIGHT\n  --screen title|online|options|about\n  --no-audio\n  --capture FILE.png Render a deterministic menu frame and exit\n  --time SECONDS     Capture animation time (default 3)\n  --smoke-test       Exercise Bevy rendering and menu flow, then exit\n  --write-save FILE  Save local edits to a NEW file on exit\nThe supplied save is read-only; the output save must not exist."
@@ -408,6 +413,17 @@ impl Options {
                 }
                 _ => return Err(format!("unknown argument {arg}; use --help")),
             }
+        }
+        if live {
+            if !connection_options.profile.modern() || server.is_some() || discover.is_some()
+                || custom_auth || network_probe || official_login_probe.is_some() || official_login_connect
+                || connection_options.login.is_some() || connection_options.transfer_login.is_some()
+                || smoke || auth_smoke || auth_cancel_smoke || auth_confirm_smoke || auth_dismiss_smoke
+            {
+                return Err("--live requires interactive --protocol 5.62 without server overrides, templates, probes or smoke tests".into());
+            }
+            auth_account_mode = true;
+            auth_server.clear();
         }
         if network_probe && server.is_none() {
             let (host, port) = discover
@@ -497,7 +513,7 @@ impl Options {
             smoke = true;
             crate::network::auth::HttpAuthProvider::new(&auth_server)?;
         }
-        if auth_account_mode {
+        if auth_account_mode && !live {
             if !connection_options.profile.modern() {
                 return Err("--auth-mode account requires --protocol 5.62".into());
             }
@@ -506,6 +522,7 @@ impl Options {
         Ok(Self {
             server,
             discover,
+            live,
             auth_server,
             auth_account_mode,
             auth_smoke,
@@ -565,10 +582,11 @@ struct Client {
     discovered_meta: Option<String>,
     connection_options: crate::network::ConnectionOptions,
     auth: crate::network::auth::AuthState,
-    auth_job: Option<crate::network::auth::AuthJob>,
+    auth_job: Option<crate::network::auth::interactive::Attempt>,
     auth_account_mode: bool,
     auth_username: String,
     auth_password: String,
+    live: bool,
     auth_server: String,
     auth_attempt: u64,
     auth_smoke: bool,
@@ -625,7 +643,7 @@ impl Client {
                 account_mode: self.auth_account_mode,
                 username: &self.auth_username,
                 password: &self.auth_password,
-                server: &self.auth_server,
+                server: (!self.live).then_some(self.auth_server.as_str()),
                 state: &self.auth,
             },
             page: self.page,
@@ -645,6 +663,7 @@ impl Client {
     }
     fn navigate(&mut self, page: Page, time: f32) {
         if page != Page::Online {
+            self.auth_password.clear();
             self.cancel_auth();
         }
         if !self.world_options {
@@ -671,6 +690,14 @@ impl Client {
     /// directly, while a hostname (or --discover) runs the recovered endpoint
     /// discovery request on a worker thread first.
     fn begin_connect(&mut self, time: f32) {
+        if self.live {
+            if let Some(endpoint) = self.endpoint {
+                self.connect_endpoint(endpoint, time);
+            } else {
+                self.message = Some("Sign in to locate the live server.".into());
+            }
+            return;
+        }
         let fallback = self
             .discover
             .as_ref()
@@ -744,6 +771,16 @@ impl Client {
                 };
                 self.auth.require_confirmation();
                 self.auth_confirm_deadline = None;
+                if self.live {
+                    if self.endpoint != Some(endpoint) {
+                        self.message = Some("Live server changed. Sign in again.".into());
+                        return;
+                    }
+                    options.allow_public_endpoint = true;
+                } else if !crate::network::is_private_endpoint(endpoint) {
+                    self.message = Some("Test accounts require a private server.".into());
+                    return;
+                }
                 options.auth_session = Some(session);
             } else {
                 options.auth_session = None;
@@ -809,19 +846,14 @@ impl Client {
     }
     fn begin_auth(&mut self) {
         self.auth_confirm_deadline = None;
-        let provider = match HttpAuthProvider::new(&self.auth_server) {
-            Ok(provider) => provider,
-            Err(error) => {
-                self.auth = AuthState::Rejected {
-                    message: error.clone(),
-                };
-                self.message = Some(error);
-                return;
-            }
-        };
-        let username = self.auth_username.trim().to_string();
-        let password = self.auth_password.clone();
-        match provider.begin(&username, &password) {
+        if self.live {
+            self.endpoint = None;
+            self.discovered_meta = None;
+        }
+        match crate::network::auth::interactive::Attempt::begin(
+            self.live, &self.server_address, &self.auth_server, self.auth_username.trim(),
+            &self.auth_password, self.auth_attempt.wrapping_add(1),
+        ) {
             Ok(job) => {
                 self.auth_attempt = job.id();
                 self.auth = AuthState::Authenticating {
@@ -854,7 +886,12 @@ impl Client {
             self.auth_job = None;
             self.auth_password.clear();
             match result {
-                Ok(session) => {
+                Ok(admission) => {
+                    if let Some((endpoint, meta)) = admission.route {
+                        self.endpoint = Some(endpoint);
+                        self.discovered_meta = (!meta.is_empty()).then_some(meta);
+                    }
+                    let session = admission.session;
                     self.auth = AuthState::AwaitingGameServer {
                         account: session.account.clone(),
                         token: session.token.clone(),
@@ -903,6 +940,7 @@ impl Client {
     fn cancel_auth(&mut self) {
         self.auth_confirm_deadline = None;
         if let Some(mut job) = self.auth_job.take() {
+            self.auth_password.clear();
             job.cancel();
             if matches!(
                 self.auth,
@@ -915,7 +953,7 @@ impl Client {
     }
     fn logout(&mut self, time: f32) {
         let token = self.auth.token().cloned();
-        if let Some(token) = token
+        if !self.live && let Some(token) = token
             && let Ok(provider) = HttpAuthProvider::new(&self.auth_server)
         {
             provider.logout(&token);
@@ -1215,6 +1253,7 @@ impl Client {
                 self.focused = Some(i);
                 self.selected = false;
             }
+            Action::GrowId if self.live => return false,
             Action::GrowId => {
                 if self.connection_options.profile.modern() {
                     if self.auth.is_busy() || self.auth.is_authenticated() {
@@ -1628,6 +1667,7 @@ pub fn run() -> Result<(), String> {
         auth_account_mode: opts.auth_account_mode,
         auth_username: String::new(),
         auth_password: String::new(),
+        live: opts.live,
         auth_server: opts.auth_server,
         auth_attempt: 0,
         auth_smoke: opts.auth_smoke,
@@ -2566,14 +2606,18 @@ fn input(
     if mouse.just_released(MouseButton::Left) {
         client.dragging = None;
     }
-    if keys.just_pressed(KeyCode::Tab) && client.page == Page::Online {
+    if keys.just_pressed(KeyCode::Tab) && client.page == Page::Online
+        && !(client.live && (client.auth.is_busy() || client.auth.is_authenticated()))
+    {
         let modern_account = client.connection_options.profile.modern()
             && client.auth_account_mode
             && !client.auth.is_authenticated()
             && !client.auth.is_busy();
         let legacy_account =
             !client.connection_options.profile.modern() && client.settings.use_grow_id;
-        let fields: &[usize] = if modern_account {
+        let fields: &[usize] = if client.live {
+            &[1, 2]
+        } else if modern_account {
             &[6, 1, 2, 7]
         } else if legacy_account {
             &[0, 6, 1, 2]

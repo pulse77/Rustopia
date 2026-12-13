@@ -881,7 +881,7 @@ pub struct AuthView<'a> {
     pub account_mode: bool,
     pub username: &'a str,
     pub password: &'a str,
-    pub server: &'a str,
+    pub server: Option<&'a str>,
     pub state: &'a crate::network::auth::AuthState,
 }
 
@@ -1121,7 +1121,8 @@ pub fn compose(
                 }
                 // Custom convenience field; this is not part of the native 2.994 menu.
                 let server_y = if show_name { top + y(88.) } else { top + y(8.) };
-                c.text(f, "Server (IP:port):", labelx, server_y, s, WHITE, false);
+                let live = v.auth.server.is_none();
+                c.text(f, if live { "Live game server" } else { "Server (IP:port):" }, labelx, server_y, s, WHITE, false);
                 draw_field(
                     c,
                     res,
@@ -1133,9 +1134,9 @@ pub fn compose(
                         w: x(420.),
                         h: height + y(5.),
                     },
-                    v.server_address,
+                    if live { "Automatic selection" } else { v.server_address },
                     height,
-                    true,
+                    !live,
                 );
                 if v.login_mode == LoginMode::Legacy {
                     let check = Rect {
@@ -1205,14 +1206,16 @@ pub fn compose(
                         w: x(72.),
                         h: y(72.),
                     };
-                    checkbox(c, res, check, v.auth.account_mode, true);
-                    c.hits.push(Hit {
-                        rect: Rect {
-                            w: x(420.),
-                            ..check
-                        },
-                        action: Action::GrowId,
-                    });
+                    if !live {
+                        checkbox(c, res, check, v.auth.account_mode, true);
+                        c.hits.push(Hit {
+                            rect: Rect {
+                                w: x(420.),
+                                ..check
+                            },
+                            action: Action::GrowId,
+                        });
+                    }
                     c.text(
                         f,
                         if v.auth.account_mode {
@@ -1220,7 +1223,7 @@ pub fn compose(
                         } else {
                             "Play as guest"
                         },
-                        x(600.),
+                        if live { x(512.) } else { x(600.) },
                         top + height * 0.13,
                         s,
                         WHITE,
@@ -1252,14 +1255,18 @@ pub fn compose(
                         let pass = "*".repeat(v.auth.password.chars().count());
                         draw_field(c, res, v, 2, passrect, &pass, height, active);
                         let ay = py + y(72.);
-                        c.text(f, "Auth server: ", x(512.), ay + 2., s, muted, false);
-                        let authrect = Rect {
-                            x: x(512.),
-                            y: ay + y(42.),
-                            w: x(400.),
-                            h: height + y(5.),
-                        };
-                        draw_field(c, res, v, 7, authrect, v.auth.server, height, active);
+                        if let Some(server) = v.auth.server {
+                            c.text(f, "Local test provider:", x(512.), ay + 2., s, muted, false);
+                            let authrect = Rect {
+                                x: x(512.),
+                                y: ay + y(42.),
+                                w: x(400.),
+                                h: height + y(5.),
+                            };
+                            draw_field(c, res, v, 7, authrect, server, height, active);
+                        } else {
+                            c.text(f, "login.growtopiagame.com", x(512.), ay, s, WHITE, false);
+                        }
                         bottom = ay + y(104.);
                         if authenticated {
                             if let Some(account) = v.auth.state.account() {
@@ -1306,8 +1313,10 @@ pub fn compose(
                         wrapped(c, res, &status, x(512.), bottom, x(420.), height, WHITE);
                         bottom += y(70.);
                     }
-                    let explanation = if v.auth.account_mode {
-                        "Your Grow ID and password are sent only to the configured authentication provider. The game server receives a temporary token, never your password."
+                    let explanation = if live {
+                        "Connect signs you in over HTTPS and looks up the game server. Live access is experimental."
+                    } else if v.auth.account_mode {
+                        "Private test accounts only. Do not enter a real Grow ID password here."
                     } else {
                         "Guest mode does not authenticate an account. Enter a guest name, server address and click Connect."
                     };

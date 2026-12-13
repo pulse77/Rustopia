@@ -6,6 +6,7 @@
 //! only the token. `HttpAuthProvider` talks to the loopback private fixture.
 //! `mock` is test-only and never contacts a service.
 mod http;
+pub mod interactive;
 #[cfg(test)]
 mod live_tests;
 #[cfg(test)]
