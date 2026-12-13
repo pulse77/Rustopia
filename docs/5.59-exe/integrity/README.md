@@ -1,5 +1,9 @@
 # 5.59 integrity reporting compared with 2.994
 
+Current-build follow-up: [2026-12-13 live address update](current-build-live-verification.md)
+for SHA256 `04b009110c620db5e935744ddb7b94834bd0683f1a2630d8f6fee71817771321`.
+The historical addresses below remain specific to the older `ff625e60...` build.
+
 Investigation: 2026-10-14. The user confirmed **5.59**, correcting “5.994”.
 Ghidra project identity is `Growtopia 5.59`. Explicit Windows source program:
 `Growtopia.exe`; explicit decoded analysis program:
