@@ -162,6 +162,14 @@ impl AuthState {
     pub fn is_authenticated(&self) -> bool {
         matches!(self, Self::Authenticated { .. }) && !self.is_expired(Instant::now())
     }
+    /// The provider job is already gone while the game server is pending.
+    pub fn cancel_pending(&mut self) -> bool {
+        if !self.is_busy() {
+            return false;
+        }
+        *self = Self::Cancelled;
+        true
+    }
     pub fn is_busy(&self) -> bool {
         matches!(
             self,

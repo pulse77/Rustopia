@@ -196,3 +196,19 @@ fn confirmation_timer_starts_only_after_admission_and_resets_on_transport_change
     assert!(auth.session().is_none());
     assert!(timer.is_none());
 }
+
+#[test]
+fn dismissal_after_provider_completion_drops_pending_session_only() {
+    let mut state = AuthState::AwaitingGameServer {
+        account: super::AccountInfo::new("Fixture", "test", 0),
+        token: SessionToken::new("fixture"),
+        expires_at: std::time::Instant::now() + Duration::from_secs(60),
+    };
+    assert!(state.cancel_pending());
+    assert_eq!(state, AuthState::Cancelled);
+    assert!(state.session().is_none());
+    assert!(!state.cancel_pending());
+    let mut guest = AuthState::Guest;
+    assert!(!guest.cancel_pending());
+    assert_eq!(guest, AuthState::Guest);
+}

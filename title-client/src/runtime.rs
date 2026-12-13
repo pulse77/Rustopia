@@ -828,6 +828,9 @@ impl Client {
             options,
         ) {
             Ok(connection) => {
+                if self.live {
+                    crate::network::auth::diagnostics::record("identity accepted, connecting");
+                }
                 self.world_renderer = crate::world_view::WorldRenderer::default();
                 self.hud = Default::default();
                 self.world_options = false;
@@ -841,7 +844,13 @@ impl Client {
                 self.message = Some(connection.status());
                 self.connection = Some(connection);
             }
-            Err(error) => self.message = Some(error),
+            Err(error) => {
+                if self.live {
+                    crate::network::auth::diagnostics::record("connection setup failed");
+                }
+                self.auth.cancel_pending();
+                self.message = Some(error);
+            }
         }
     }
     fn begin_auth(&mut self) {
@@ -942,12 +951,9 @@ impl Client {
         if let Some(mut job) = self.auth_job.take() {
             self.auth_password.clear();
             job.cancel();
-            if matches!(
-                self.auth,
-                AuthState::Authenticating { .. } | AuthState::AwaitingGameServer { .. }
-            ) {
-                self.auth = AuthState::Cancelled;
-            }
+        }
+        if self.auth.cancel_pending() {
+            self.auth_password.clear();
             self.dirty = true;
         }
     }
@@ -1795,7 +1801,11 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
         return;
     };
     let was_trading = connection.session.trading();
+    let previous = crate::network::auth::diagnostics::stage(&connection.session.state);
     connection.poll();
+    if client.live {
+        crate::network::auth::diagnostics::transition(previous, &connection.session.state);
+    }
     if client.connection_options.profile.modern() {
         if client.auth_account_mode {
             // A failed transport is not an identity rejection. Drop this
@@ -1822,11 +1832,17 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
                 std::time::Instant::now(),
             ) {
                 Ok(true) => {
+                    if client.live {
+                        crate::network::auth::diagnostics::record("account confirmed");
+                    }
                     client.message = client.auth.status_line();
                     client.auth_password.clear();
                 }
                 Ok(false) => {}
                 Err(reason) => {
+                    if client.live {
+                        crate::network::auth::diagnostics::record("account confirmation failed");
+                    }
                     client.auth_password.clear();
                     connection.session.quit();
                     connection.poll();
@@ -1836,6 +1852,9 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
                 }
             }
             if connection.session.logon_rejected {
+                if client.live {
+                    crate::network::auth::diagnostics::record("game login rejected");
+                }
                 let message = connection
                     .session
                     .server_message

@@ -5,6 +5,7 @@
 //! provider verifies credentials and issues a token; the game session receives
 //! only the token. `HttpAuthProvider` talks to the loopback private fixture.
 //! `mock` is test-only and never contacts a service.
+pub(crate) mod diagnostics;
 mod http;
 pub mod interactive;
 #[cfg(test)]
