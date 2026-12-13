@@ -52,12 +52,12 @@ impl Attempt {
             Duration::from_secs(90),
             Default::default(),
             move |cancel| {
-                // Raw HTTP errors may contain sensitive URLs or response bodies.
-                let login = official_login::sign_in(&name, &password, cancel).map_err(|_| {
-                    AuthError::Failed(
-                        "Live Grow ID sign-in failed. Check your account or try again later."
-                            .into(),
-                    )
+                let login = official_login::sign_in(&name, &password, cancel).map_err(|failure| {
+                    if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+                        return AuthError::Cancelled;
+                    }
+                    failure.record();
+                    AuthError::Failed(failure.message())
                 })?;
                 admission(login)
             },

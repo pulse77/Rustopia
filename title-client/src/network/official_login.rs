@@ -156,7 +156,11 @@ impl Http {
                     .header("Content-Type", "application/x-www-form-urlencoded")
                     .body(body.clone());
             }
-            let response = request.send().map_err(|error| format!("{method} {url}: {error}"))?;
+            let response = request.send().map_err(|error| {
+                if error.is_timeout() { "timeout" }
+                else if error.is_connect() { "connection" }
+                else { "HTTPS request failed" }
+            })?;
             self.jar.absorb(&host, response.headers());
             let status = response.status();
             let location = response.headers().get(LOCATION).and_then(|value| value.to_str().ok()).map(str::to_string);
@@ -321,9 +325,63 @@ fn json_message(body: &str, fallback: &str) -> String {
 
 pub fn probe(account: &str, password: &str) -> Result<OfficialLogin, String> {
     sign_in(account, password, &std::sync::atomic::AtomicBool::new(false))
+        .map_err(|failure| failure.message())
 }
 
-pub(crate) fn sign_in(account: &str, password: &str, cancel: &std::sync::atomic::AtomicBool) -> Result<OfficialLogin, String> {
+// Only fixed labels and numeric response codes can reach the UI or disk.
+// Never pass through service text, request errors, URLs or headers.
+#[derive(Debug)]
+pub(crate) struct Failure {
+    stage: &'static str,
+    reason: &'static str,
+    status: Option<u16>,
+}
+
+impl Failure {
+    fn at(stage: &'static str) -> Self {
+        Self { stage, reason: "request failed", status: None }
+    }
+
+    fn response(&mut self, response: &HttpResponse, reason: &'static str) {
+        self.status = Some(response.status.as_u16());
+        self.reason = if response.status.is_success() { reason } else { "HTTP error" };
+    }
+
+    pub(crate) fn message(&self) -> String {
+        let code = self.status.map(|s| format!(" (HTTP {s})")).unwrap_or_default();
+        format!("Grow ID - {}{}: {}.", self.stage, code, self.reason)
+    }
+
+    pub(crate) fn record(&self) {
+        use std::io::Write;
+        let Some(root) = std::env::var_os("LOCALAPPDATA") else { return };
+        let dir = std::path::PathBuf::from(root).join("GrowtopiaRewrite").join("logs");
+        if std::fs::create_dir_all(&dir).is_err() { return; }
+        if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true)
+            .open(dir.join("sign-in.log"))
+        {
+            let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
+            let _ = writeln!(file, "{now} pid={} {}", std::process::id(), self.message());
+        }
+    }
+}
+
+pub(crate) fn sign_in(account: &str, password: &str, cancel: &std::sync::atomic::AtomicBool) -> Result<OfficialLogin, Failure> {
+    let mut failure = Failure::at("HTTPS setup");
+    try_sign_in(account, password, cancel, &mut failure).map_err(|error| {
+        match error.as_str() {
+            "Unexpected sign-in destination." => failure.reason = "untrusted destination blocked",
+            "Refusing to forward account details on redirect." => failure.reason = "unsafe redirect blocked",
+            "too many HTTP redirects" => failure.reason = "redirect limit reached",
+            "timeout" => failure.reason = "request timed out",
+            "connection" => failure.reason = "could not establish HTTPS connection",
+            _ => {}
+        }
+        failure
+    })
+}
+
+fn try_sign_in(account: &str, password: &str, cancel: &std::sync::atomic::AtomicBool, failure: &mut Failure) -> Result<OfficialLogin, String> {
     if account.is_empty() || password.is_empty() {
         return Err("account and password are required".into());
     }
@@ -333,12 +391,17 @@ pub(crate) fn sign_in(account: &str, password: &str, cancel: &std::sync::atomic:
     let mut last_error = String::new();
     for host in ["www.growtopia1.com", "www.growtopia2.com"] {
         let url = format!("https://{host}/growtopia/server_data.php");
+        *failure = Failure::at("server discovery");
         match http.post(&url, UBI_AGENT, discovery_body.clone(), &[]) {
             Ok(response) if response.status.is_success() && response.body.contains("server|") => {
+                failure.response(&response, "invalid server information");
                 discovery = Some(response.body);
                 break;
             }
-            Ok(response) => last_error = format!("server_data.php answered HTTP {}", response.status),
+            Ok(response) => {
+                failure.response(&response, "missing game server");
+                last_error = "invalid discovery response".into();
+            }
             Err(error) => last_error = error,
         }
     }
@@ -366,6 +429,7 @@ pub(crate) fn sign_in(account: &str, password: &str, cancel: &std::sync::atomic:
     let server = server.filter(|value| !value.is_empty()).ok_or("discovery did not name a server")?;
     let port = port.filter(|port| *port != 0).ok_or("discovery did not name a valid port")?;
     let login_url = login_url.filter(|value| !value.is_empty()).ok_or("discovery did not name a loginurl")?;
+    *failure = Failure::at("server address lookup");
     let endpoint = format!("{server}:{port}")
         .to_socket_addrs()
         .map_err(|error| format!("resolve game endpoint: {error}"))?
@@ -381,7 +445,9 @@ pub(crate) fn sign_in(account: &str, password: &str, cancel: &std::sync::atomic:
         "tankIDName|\ntankIDPass|\nrequestedName|\nf|1\nprotocol|{PROTOCOL}\ngame_version|{GAME_VERSION}\ncbits|0\nplayer_age|22\nGDPR|1\nFCMToken|\ncategory|_-5100\ntotalPlaytime|0\nklv|{klv}\nmeta|{meta}\nfhash|{FHASH}\nrid|{rid}\nplatformID|2\ndeviceVersion|0\ncountry|us\nhash|{hash}\nmac|02:00:00:00:00:00\nwk|NONE0\n"
     );
     let dashboard_url = format!("https://{login_url}/player/login/dashboard?valKey={VAL_KEY}");
+    *failure = Failure::at("account selection");
     let dashboard = http.post(&dashboard_url, BROWSER_AGENT, dashboard_body, &[])?;
+    failure.response(&dashboard, "missing Grow ID option");
     if dashboard.body.trim_start().starts_with('{') {
         return Err(format!("dashboard returned an error: {}", json_message(&dashboard.body, "unknown dashboard error")));
     }
@@ -390,7 +456,9 @@ pub(crate) fn sign_in(account: &str, password: &str, cancel: &std::sync::atomic:
     })?;
     let grow_url = resolve_url(&dashboard.final_url, &grow_url)?;
 
+    *failure = Failure::at("sign-in page");
     let page = http.get(&grow_url, BROWSER_AGENT)?;
+    failure.response(&page, "missing form data");
     let csrf = csrf_token(&page.body).ok_or_else(|| {
         format!("login page (HTTP {}) has no CSRF token", page.status)
     })?;
@@ -403,6 +471,7 @@ pub(crate) fn sign_in(account: &str, password: &str, cancel: &std::sync::atomic:
         form_encode(account),
         form_encode(password)
     );
+    *failure = Failure::at("account validation");
     let validate = http.post(
         VALIDATE_URL,
         BROWSER_AGENT,
@@ -410,8 +479,10 @@ pub(crate) fn sign_in(account: &str, password: &str, cancel: &std::sync::atomic:
         &[("Origin", "https://login.growtopiagame.com"), ("Referer", &grow_url)],
     )?;
 
+    failure.response(&validate, "unexpected response");
     if validate.body.trim_start().starts_with('{') {
         let json: Value = serde_json::from_str(&validate.body).map_err(|_| "login response was not valid JSON")?;
+        failure.response(&validate, "no usable session returned");
         let token = json.get("token").and_then(|value| value.as_str()).unwrap_or("").to_string();
         if validate.status.is_success() && !token.is_empty() && !token.contains(['|', '\n', '\r', '\0']) {
             return Ok(OfficialLogin {
@@ -434,6 +505,18 @@ pub(crate) fn sign_in(account: &str, password: &str, cancel: &std::sync::atomic:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn diagnostics_exclude_response_body_and_url() {
+        let mut failure = Failure::at("account validation");
+        let response = HttpResponse {
+            status: reqwest::StatusCode::TOO_MANY_REQUESTS,
+            body: "sensitive response".into(),
+            final_url: "https://example.invalid/?token=secret".into(),
+        };
+        failure.response(&response, "unexpected response");
+        assert_eq!(failure.message(), "Grow ID - account validation (HTTP 429): HTTP error.");
+    }
 
     #[test]
     fn sign_in_destinations_are_restricted() {
