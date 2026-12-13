@@ -192,6 +192,9 @@ fn modern_full_capture_replay() {
         Some(catalog_bytes.to_vec()),
         ConnectionOptions {
             profile: ProtocolVersion::Modern562,
+            // Offline Session only. Recorded redirects contain public addresses.
+            // No Connection or socket is created by this replay.
+            allow_public_endpoint: true,
             ..Default::default()
         },
     )
