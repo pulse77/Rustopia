@@ -266,7 +266,7 @@ bool initialize_files(bool fixture) {
       <<",\"qpc_frequency\":"<<frequency.QuadPart<<",\"fixture\":"<<(fixture?"true":"false")
       <<",\"max_packet_bytes\":"<<MaxPacket<<",\"max_queue_bytes\":"<<MaxQueue
       <<",\"suppress_app_integrity_fail\":true"
-      <<",\"profile_executable_sha256\":"<<(fixture?"null":"\"ff625e60b9ef38d9c56b3d7bdc0d83a3560341627ea67b7cc0b482855d1544ea\"")<<"}\n";
+      <<",\"profile_executable_sha256\":"<<(fixture?"null":"\"04b009110c620db5e935744ddb7b94834bd0683f1a2630d8f6fee71817771321\"")<<"}\n";
     state->metadata.flush(); return state->metadata && state->bytes;
 }
 void hook_failure(const char* operation,MH_STATUS status,DWORD windows_error) {
@@ -317,13 +317,13 @@ bool match(void* target,const char* hex) {
 extern "C" __declspec(dllexport) DWORD WINAPI Gt559Start(void*) {
     auto base=reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
     IMAGE_DOS_HEADER dos{}; if(!read_self(reinterpret_cast<void*>(base),&dos,sizeof(dos)) || dos.e_magic!=IMAGE_DOS_SIGNATURE) return 20;
-    IMAGE_NT_HEADERS64 nt{}; if(!read_self(reinterpret_cast<void*>(base+dos.e_lfanew),&nt,sizeof(nt)) || nt.FileHeader.Machine!=IMAGE_FILE_MACHINE_AMD64 || nt.OptionalHeader.SizeOfImage!=69275648) return 21;
-    void* send=reinterpret_cast<void*>(base+0x12a1a90),*service=reinterpret_cast<void*>(base+0x12a2080),*check=reinterpret_cast<void*>(base+0x12a2030);
+    IMAGE_NT_HEADERS64 nt{}; if(!read_self(reinterpret_cast<void*>(base+dos.e_lfanew),&nt,sizeof(nt)) || nt.FileHeader.Machine!=IMAGE_FILE_MACHINE_AMD64 || nt.OptionalHeader.SizeOfImage!=72552448) return 21;
+    void* send=reinterpret_cast<void*>(base+0x12fc720),*service=reinterpret_cast<void*>(base+0x12fcd10),*check=reinterpret_cast<void*>(base+0x12fccc0);
     if(!match(send,"48895c241055565741544155415641574883ec6083793805498bd8440fb6e248") ||
        !match(service,"48895c240848896c2418488974242057415641574883ec30458bf0488bfa488b") ||
        !match(check,"4885d27506b8ffffffffc333c089024889420848894218e9640a0000cccccccc") ||
-       !match(reinterpret_cast<void*>(base+0x12a08d0),"4885c97434534883ec20488b4120488bd94885c07402ffd0f6430804750e488b")) return 22;
-    try { return start(send,service,check,reinterpret_cast<Destroy559>(base+0x12a08d0),false); } catch(...) { return 23; }
+       !match(reinterpret_cast<void*>(base+0x12fb560),"4885c97434534883ec20488b4120488bd94885c07402ffd0f6430804750e488b")) return 22;
+    try { return start(send,service,check,reinterpret_cast<Destroy559>(base+0x12fb560),false); } catch(...) { return 23; }
 }
 extern "C" __declspec(dllexport) DWORD WINAPI Gt559StartFixture(FixtureConfig559* config) {
     wchar_t path[MAX_PATH]; GetModuleFileNameW(nullptr,path,MAX_PATH);

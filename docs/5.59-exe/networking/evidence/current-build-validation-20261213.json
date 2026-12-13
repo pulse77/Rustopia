@@ -1,0 +1,81 @@
+{
+  "date_utc": "2026-12-13",
+  "process": {
+    "pid": 25072,
+    "executable_sha256": "04b009110c620db5e935744ddb7b94834bd0683f1a2630d8f6fee71817771321",
+    "module_base": "0x140000000",
+    "image_size": 72552448
+  },
+  "logger": {
+    "path": "packet-capture/build-filter/gt559_logger.dll",
+    "dll_sha256": "bdea55fbaf3c326797f1dc40ad93a571a571b1c5a1813bf8eb508d670ebb8cd3",
+    "all_six_build_directories_regenerated": true,
+    "fixture_passed": true,
+    "controller_smoke_passed": true
+  },
+  "current_rvas": {
+    "host_connect": "0x12fad70",
+    "packet_create": "0x12fb4b0",
+    "packet_destroy": "0x12fb560",
+    "peer_receive": "0x12fc2d0",
+    "peer_send": "0x12fc720",
+    "host_check_events": "0x12fccc0",
+    "host_service": "0x12fcd10",
+    "event_dispatch": "0x12fd740"
+  },
+  "layouts_reverified": {
+    "packet": {
+      "size": 48,
+      "reference_count": "0x0",
+      "flags": "0x8",
+      "data": "0x10",
+      "length": "0x18",
+      "free_callback": "0x20",
+      "user_data": "0x28"
+    },
+    "event": {
+      "size": 32,
+      "type": "0x0",
+      "peer": "0x8",
+      "channel": "0x10",
+      "data": "0x14",
+      "packet": "0x18"
+    },
+    "peer": {
+      "connect_id": "0x1c",
+      "ipv4": "0x24",
+      "port": "0x28",
+      "state": "0x38",
+      "channel_count": "0x48"
+    },
+    "capture_abi_changes_required": false
+  },
+  "live_capture": {
+    "session": "20261213T042059707Z-pid25072",
+    "start_transcript": "Start-20261213T042058918Z.txt",
+    "stop_transcript": "Stop-20261213T042153380Z.txt",
+    "records": 72,
+    "packets": 67,
+    "events": 5,
+    "rx": 55,
+    "tx": 12,
+    "payload_bytes": 32740,
+    "payload_sha256": "871b4e9332c8e222e3dde8d4fb29532f46ce3a84c4813d8b92600a05895c9cef",
+    "application_types": [1, 2, 3, 4, 6, 7],
+    "readable_peer_identities": 4,
+    "dropped": 0,
+    "invalid": 0,
+    "write_errors": 0,
+    "suppressed_integrity": 0,
+    "integrity_subtype_19_observed": false,
+    "clean_stop": true,
+    "temporary_protections_restored": true,
+    "all_three_original_fingerprints_restored": true,
+    "independent_ce_post_stop_byte_check": true
+  },
+  "limits": [
+    "No live integrity report occurred, so live suppression was not exercised.",
+    "The session does not establish complete protocol coverage or absence of other reporting/detection.",
+    "Raw payloads were not committed."
+  ]
+}

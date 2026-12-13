@@ -9,7 +9,7 @@ param(
 $ErrorActionPreference = 'Stop'
 if (![Environment]::Is64BitProcess) { throw 'Use 64-bit PowerShell.' }
 $expectedExe = '%LOCALAPPDATA%\Growtopia\Growtopia.exe'
-$expectedHash = 'FF625E60B9EF38D9C56B3D7BDC0D83A3560341627EA67B7CC0B482855D1544EA'
+$expectedHash = '04B009110C620DB5E935744DDB7B94834BD0683F1A2630D8F6FEE71817771321'
 $clients = @(Get-CimInstance Win32_Process -Filter "Name='Growtopia.exe'" |
     Where-Object { $_.ExecutablePath -eq $expectedExe -and (!$ClientProcessId -or $_.ProcessId -eq $ClientProcessId) })
 if ($clients.Count -ne 1) { throw 'Run Administrator PowerShell with exactly one matching 5.59 client open.' }
@@ -92,7 +92,7 @@ if ($process -eq [IntPtr]::Zero) { throw 'Process access denied. Use Administrat
 try {
     $modules = @(Modules $client.ProcessId)
     $main = @($modules | Where-Object { $_.path -eq $expectedExe })
-    if ($main.Count -ne 1 -or $main[0].baseSize -ne 69275648) { throw 'Runtime main-module identity mismatch.' }
+    if ($main.Count -ne 1 -or $main[0].baseSize -ne 72552448) { throw 'Runtime main-module identity mismatch.' }
     $base = $main[0].baseAddress.ToInt64()
     $resident = @($modules | Where-Object { $_.name -eq 'gt559_logger.dll' })
     if ($resident.Count -gt 1 -or ($resident.Count -eq 1 -and $resident[0].path -ne $DllPath)) { throw 'Different logger DLL is already loaded; do not replace it in a running client.' }

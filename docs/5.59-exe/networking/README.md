@@ -1,5 +1,10 @@
 # Windows 5.59 ENet boundary research
 
+Current-build follow-up: [2026-12-13 layout and live logger validation](current-build-validation.md)
+for SHA256 `04b009110c620db5e935744ddb7b94834bd0683f1a2630d8f6fee71817771321`.
+It re-verifies every observer layout and records successful real RX/TX capture
+and clean Stop. Historical addresses below remain specific to the older build.
+
 Evidence source: `Growtopia-5.59-runtime-20261013.analysis.bin` in the existing
 Ghidra project `Growtopia 5.59`. Static image base is `0x140000000`. The analysis
 container was built from the user-requested runtime dump, not fully unpacked or

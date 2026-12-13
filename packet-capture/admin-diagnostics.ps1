@@ -48,7 +48,7 @@ public static class Gt559Query {
     try {
         $modules = @(Modules $matching[0].ProcessId)
         $main = @($modules | Where-Object { $_.path -eq $expected })
-        if ($main.Count -ne 1 -or $main[0].baseSize -ne 69275648) { throw 'Module identity mismatch.' }
+        if ($main.Count -ne 1 -or $main[0].baseSize -ne 72552448) { throw 'Module identity mismatch.' }
         [uint32]$policyFlags = 0
         if ([Gt559Query]::GetProcessMitigationPolicy($handle,2,[ref]$policyFlags,[UIntPtr]::new([uint64]4))) {
             Write-Output ('Dynamic code policy flags=0x'+$policyFlags.ToString('x')+' ProhibitDynamicCode='+(($policyFlags -band 1) -ne 0)+' AllowThreadOptOut='+(($policyFlags -band 2) -ne 0)+' AllowRemoteDowngrade='+(($policyFlags -band 4) -ne 0))

@@ -62,7 +62,9 @@
     "primary_direct_call_count": 35,
     "secondary_direct_call_count": 0,
     "immediate_reason_10_observed_in_reviewed_direct_calls": false,
-    "register_or_indirect_reason_call_count": 7,
-    "note": "Direct-call and immediate-argument scans do not exclude indirect calls or register/data-flow-supplied reason 10."
+    "direct_calls_with_reason_resolved": 35,
+    "direct_reason_10_observed": false,
+    "register_reason_call": "0x140B0457E uses EBX=1 from 0x140B0451C",
+    "note": "All 35 direct-call reason arguments were resolved. Indirect calls and separately protected report paths remain outside this proof."
   }
 }

@@ -61,7 +61,10 @@ reads packet data at packet+`0x10`, supporting the logger's inherited
 `Packet559.data` offset.
 
 Direct-call scanning found 35 calls to the primary constructor and zero to the
-secondary constructor, matching the old call counts. Reviewed immediate reason
-arguments include `0x0e`, `0x0f`, `0x10`, `0x11`, `0x12`, `0x14`, `0x15` and
-others, but no immediate reason 10. Seven calls have register/indirect reason
-flow, so this is not an exhaustive proof that reason 10 cannot be emitted.
+secondary constructor, matching the old call counts. A wider follow-up window
+resolved every direct call's reason argument. Six initially unresolved sites
+have immediate reasons outside the first 48-byte window; the remaining
+register-supplied site at `140b0457e` uses `EBX=1`, established at `140b0451c`
+with no intervening assignment. No direct reason-10 call was found. Reasons
+include `0x0e`, `0x0f`, `0x10`, `0x11`, `0x12`, `0x14`, `0x15` and others.
+Indirect calls and separately protected report paths remain outside this proof.

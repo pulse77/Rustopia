@@ -1,7 +1,7 @@
 # Growtopia 5.59 packet logger and integrity-report filter
 
 Experimental Windows x64 application-packet interceptor for the exact executable
-SHA256 `ff625e60b9ef38d9c56b3d7bdc0d83a3560341627ea67b7cc0b482855d1544ea`.
+SHA256 `04b009110c620db5e935744ddb7b94834bd0683f1a2630d8f6fee71817771321`.
 This is separate from the Rust 2.994 reconstruction.
 
 The logger intercepts packets at the recovered `enet_peer_send`,
@@ -22,6 +22,28 @@ thread-local depth guard avoids duplicate events when the receive APIs nest.
 
 ## Current verification
 
+2026-12-13: the current `build-filter/` DLL, SHA256
+`bdea55fbaf3c326797f1dc40ad93a571a571b1c5a1813bf8eb508d670ebb8cd3`,
+passed the native fixture and a live Start/traffic/Stop session on PID 25072.
+The session retained 67 real packets (55 RX, 12 TX) and five connection events,
+with zero dropped, invalid or write-error records. Stop restored temporary page
+protections and all three original hook fingerprints; Cheat Engine independently
+confirmed the restored bytes. See
+`docs/5.59-exe/networking/current-build-validation.md`.
+
+No subtype-0x19 packet occurred in that live session, so live suppression was
+not exercised. The fixture covers all-reason suppression, short/ordinary packet
+boundaries, native ownership handling and restored sender after Stop. This
+filters one recovered application report family; it does not establish absence
+of other reporting or server-side detection.
+
+Current instructions re-verified every `Packet559`, `Event559` and selected peer
+field used by the logger. No `capture_abi.h` layout change was needed. All six
+existing build directories were regenerated with the current profile; only
+`build-filter` was injected. Use `-DllPath` pointing to
+`build-filter\gt559_logger.dll`; older DLLs already loaded into a client do not
+acquire the current targets or filter automatically.
+
 The logger opens a console on Start (or reuses an attached console). Each captured
 RX/TX packet is printed by the writer thread, with direction, channel, size,
 application type, game subtype and a text or hexadecimal body preview of up to
@@ -30,41 +52,17 @@ are labeled `SUPPRESSED_APP_INTEGRITY_FAIL`. Stop prints a status line; use the
 controller to stop capture. The close menu is disabled on a console created by
 the logger because closing the game's console can terminate the attached game.
 
-2026-10-14: the filtered build in `build-filter/` passes the native hook fixture,
-including all-reason suppression, short/ordinary packet boundaries, native
-ownership handling and restored sender after Stop. This build has not been
-loaded into the live game. This filters one recovered application report family;
-it does not establish absence of other reporting or server-side detection.
-Use `-DllPath` pointing to `build-filter\gt559_logger.dll` for this build; older
-DLLs already loaded into a client do not acquire the filter automatically.
+The synthetic native fixture also passes actual MinHook installation, accepted
+and rejected sends, empty packets, copying before payload destruction, a
+300,000-byte receive, nested receive deduplication, connect/disconnect events,
+last-error preservation and stopping/restoring the original functions. Windows
+PowerShell 5.1 self-process controller tests pass.
 
-Live hook activation succeeded on verified PID 35708 with the external
-protection controller. Its Start call completed and all temporary protections
-were restored. Initial idle counters were zero. Login/world packet capture and
-clean Stop validation remain outstanding; activation alone does not establish
-traffic coverage. See `docs/5.59-exe/networking/protection-probe.md`.
-
-The synthetic native fixture passes actual MinHook installation, accepted and
-rejected sends, empty packets, copying before payload destruction, a 300,000-byte
-receive, nested receive deduplication, connect/disconnect events, last-error
-preservation and stopping/restoring the original functions. These checks do
-not establish working attachment to the game.
-
-The real client preflight passes executable identity, module size/base and all
-three original instruction fingerprints. Windows PowerShell 5.1 self-process
-controller tests also pass. The original live attempt on PID 36812 returned
-observer status 17 and captured zero packets. A fresh process, PID 36640, tested
-with the diagnostic build also returned 17. Its `hook-error.json` records
-`MH_ERROR_MEMORY_PROTECT` (10) from `MH_ApplyQueued(enable)`, and last-error 5.
-The last-error field is captured immediately after the MinHook API; it is not
-instrumentation of the individual Windows API call inside MinHook.
-
-An explicitly elevated read-only diagnostic verified that all three original
-fingerprints remained intact after the first failure. Their pages were committed
-image mappings with protection `0x20` (execute/read). This protection alone is
-not proof of VMProtect or the reason a protection change was refused. These
-failures preceded the successful external-transition activation. Complete
-protocol coverage remains unverified.
+Historical 2026-10-14 attempts on the older executable returned observer status
+17 with `MH_ERROR_MEMORY_PROTECT`; the later external-transition controller
+succeeded on PID 35708. Those results and the old-build addresses are retained
+in `docs/5.59-exe/networking/protection-probe.md`. Complete protocol coverage
+remains unverified.
 
 ## Build and local fixture
 
@@ -84,7 +82,7 @@ fingerprints to an adjacent `capture-profile.json`. The controller reads that
 adjacent manifest when `-DllPath` is provided.
 The current manifest records the suppression policy and the recovered packet
 destructor RVA/fingerprint. The DLL validates that additional fingerprint before
-installing hooks. Destructor provenance: Windows snapshot `1412a08d0`, whose
+installing hooks. Destructor provenance: current Windows `1412fb560`, whose
 body calls the packet free callback and the game's own allocator/free functions;
 the filter avoids freeing packets with existing queued references.
 
