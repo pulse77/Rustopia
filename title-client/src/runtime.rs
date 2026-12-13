@@ -1805,6 +1805,9 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
     connection.poll();
     if client.live {
         crate::network::auth::diagnostics::transition(previous, &connection.session.state);
+        if let Some(detail) = connection.session.admission_timeout_detail {
+            crate::network::auth::diagnostics::record(detail);
+        }
     }
     if client.connection_options.profile.modern() {
         if client.auth_account_mode {

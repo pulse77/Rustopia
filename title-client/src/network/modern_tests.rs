@@ -627,5 +627,29 @@ fn admission_timeout_preserves_notice_without_claiming_rejection() {
     s.tick(Duration::from_secs(11)).unwrap();
     assert!(s.status().contains("timed out"));
     assert!(s.status().contains("Please wait"));
+    assert_eq!(s.admission_timeout_detail, Some("Messages arrived without login confirmation."));
     assert!(!s.logon_rejected);
+}
+
+#[test]
+fn redirect_starts_a_fresh_admission_window() {
+    let mut s = modern();
+    s.state = State::AwaitAcceptance;
+    s.deadline = Some(Duration::from_secs(10));
+    s.receive(&wire::text_packet(3, "action|log\nmsg|Previous notice\n"), Duration::from_secs(8)).unwrap();
+    let mut cb = slots("OnSendToServer");
+    cb[1] = Some(Variant::Int(17042));
+    cb[2] = Some(Variant::Int(123));
+    cb[3] = Some(Variant::Int(456));
+    cb[4] = Some(Variant::String(b"127.0.0.1|0|test-uuid".to_vec()));
+    s.callback_for(-1, cb).unwrap();
+    s.take_redirect().unwrap();
+    s.connected(Duration::from_secs(9));
+    s.receive(&[1, 0, 0, 0], Duration::from_secs(11)).unwrap();
+    s.tick(Duration::from_secs(20)).unwrap();
+    assert_eq!(s.state, State::AwaitAcceptance);
+    s.tick(Duration::from_secs(21)).unwrap();
+    assert!(s.status().contains("after transfer"));
+    assert!(s.status().contains("No application message"));
+    assert!(!s.status().contains("Previous notice"));
 }

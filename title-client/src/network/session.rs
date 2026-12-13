@@ -140,6 +140,8 @@ pub struct Session {
     pub parameter_blocks: std::collections::BTreeMap<i32, [f32; 5]>,
     pub state: State,
     pub server_message: Option<String>,
+    admission_response_seen: bool,
+    pub admission_timeout_detail: Option<&'static str>,
     pub items: Option<Arc<ItemDatabase>>,
     pub cdn: Option<(String, String)>,
     pub world_select: Option<Vec<u8>>,
@@ -198,6 +200,8 @@ impl Session {
             parameter_blocks: Default::default(),
             state: State::Connecting,
             server_message: None,
+            admission_response_seen: false,
+            admission_timeout_detail: None,
             items: None,
             cdn: None,
             world_select: None,
@@ -345,6 +349,17 @@ impl Session {
             }
         }
         if self.deadline.is_some_and(|deadline| now >= deadline) {
+            if self.state == State::AwaitAcceptance {
+                self.admission_timeout_detail = Some(if self.pending.iter().any(|(_, _, slots)| {
+                    matches!(&slots[0], Some(Variant::String(name)) if name == ACCEPT)
+                }) {
+                    "Login acceptance was queued but delayed."
+                } else if self.admission_response_seen {
+                    "Messages arrived without login confirmation."
+                } else {
+                    "No application message arrived after the greeting."
+                });
+            }
             self.fail(match self.state {
                 State::Connecting => "ENet connection timed out before the connect event",
                 State::AwaitHello => "Connected, but waiting for the server hello timed out",
@@ -416,8 +431,14 @@ impl Session {
         if matches!(self.state, State::Failed(_) | State::Disconnected) {
             return Ok(());
         }
-        match wire::decode_for_profile(bytes, self.profile)? {
+        let message = wire::decode_for_profile(bytes, self.profile)?;
+        if self.state == State::AwaitAcceptance {
+            self.admission_response_seen = true;
+        }
+        match message {
             Message::Hello if self.state == State::AwaitHello => {
+                self.admission_response_seen = false;
+                self.admission_timeout_detail = None;
                 self.state = State::AwaitAcceptance;
                 self.deadline = Some(now + Duration::from_secs(10));
                 // Protocol/version/name are recovered. Minimal guest identity is a private-fixture
@@ -1728,7 +1749,10 @@ impl Session {
             State::Failed(error) if error == ADMISSION_TIMEOUT => {
                 match self.server_message.as_deref() {
                     Some(message) => format!("{error}. Last server message: {message}"),
-                    None => error.clone(),
+                    None => {
+                        let phase = if self.redirect_count > 0 { " after transfer" } else { "" };
+                        format!("{error}{phase}. {}", self.admission_timeout_detail.unwrap_or(""))
+                    }
                 }
             }
             State::Failed(error) => error.clone(),
