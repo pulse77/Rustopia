@@ -57,6 +57,8 @@ struct Options {
     auth_cancel_smoke: bool,
     auth_confirm_smoke: bool,
     auth_dismiss_smoke: bool,
+    official_login_probe: Option<String>,
+    official_login_connect: bool,
 }
 
 fn edit_chat_text(draft: &mut String, event: &KeyboardInput, ctrl: bool) {
@@ -144,6 +146,8 @@ impl Options {
         let mut auth_cancel_smoke = false;
         let mut auth_confirm_smoke = false;
         let mut auth_dismiss_smoke = false;
+        let mut official_login_probe = None;
+        let mut official_login_connect = false;
         let mut connection_options = crate::network::ConnectionOptions::default();
         let mut growid = None;
         let mut growid_password = None;
@@ -250,6 +254,10 @@ impl Options {
                 "--auth-cancel-smoke" => auth_cancel_smoke = true,
                 "--auth-confirm-smoke" => auth_confirm_smoke = true,
                 "--auth-dismiss-smoke" => auth_dismiss_smoke = true,
+                "--official-login-probe" => {
+                    official_login_probe = Some(args.next().ok_or("--official-login-probe needs a Grow ID")?)
+                }
+                "--official-login-connect" => official_login_connect = true,
                 "--network-probe" => network_probe = true,
                 "--multiplayer-probe" => {
                     multiplayer_probe = true;
@@ -504,6 +512,8 @@ impl Options {
             auth_cancel_smoke,
             auth_confirm_smoke,
             auth_dismiss_smoke,
+            official_login_probe,
+            official_login_connect,
             connection_options,
             network_probe,
             world_select_probe,
@@ -1468,6 +1478,72 @@ pub fn run() -> Result<(), String> {
     }
     if let Some(path) = &opts.check_items {
         return crate::network::check_items(path);
+    }
+    if let Some(account) = &opts.official_login_probe {
+        let password = std::env::var("GT_OFFICIAL_PASSWORD")
+            .map_err(|_| "set GT_OFFICIAL_PASSWORD for the official login probe")?;
+        let login = crate::network::official_login::probe(account, &password)?;
+        println!(
+            "official-login: account={} endpoint={} token_length={} maintenance={:?}",
+            login.account,
+            login.endpoint,
+            login.token.len(),
+            login.maintenance
+        );
+        if opts.official_login_connect {
+            let session = crate::network::auth::AuthSession {
+                token: crate::network::auth::SessionToken::new(login.token.clone()),
+                account: crate::network::auth::AccountInfo::new(
+                    login.account.clone(),
+                    "growtopia",
+                    2,
+                ),
+                expires_in: std::time::Duration::from_secs(3600),
+            };
+            let options = crate::network::ConnectionOptions {
+                profile: crate::protocol::ProtocolVersion::Modern562,
+                auth_session: Some(session),
+                allow_public_endpoint: true,
+                ..Default::default()
+            };
+            let mut connection = crate::network::Connection::connect_with_options(
+                login.endpoint,
+                &login.account,
+                opts.items.as_deref(),
+                None,
+                options,
+            )?;
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+            let mut last = String::new();
+            loop {
+                connection.poll();
+                let label = format!("{:?}", connection.session.state);
+                if label != last {
+                    println!("official-connect: {label}");
+                    last = label;
+                }
+                match &connection.session.state {
+                    crate::network::State::WorldSelectReady
+                    | crate::network::State::WorldLoaded => break,
+                    crate::network::State::Failed(error) => {
+                        return Err(format!("official game connection failed: {error}"))
+                    }
+                    crate::network::State::Disconnected => {
+                        return Err("official game connection disconnected".into())
+                    }
+                    _ => {}
+                }
+                if std::time::Instant::now() > deadline {
+                    return Err("official game connection timed out".into());
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            println!(
+                "official-connect: reached {:?} (no token or credentials printed)",
+                connection.session.state
+            );
+        }
+        return Ok(());
     }
     if opts.network_probe {
         if opts.door_probe {

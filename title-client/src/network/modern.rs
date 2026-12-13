@@ -18,6 +18,8 @@ pub struct ConnectionOptions {
     pub gdpr: Option<i32>,
     /// `meta` value returned by `server_data.php` for this connection.
     pub meta: Option<String>,
+    /// Explicit investigation-only escape from the private endpoint policy.
+    pub allow_public_endpoint: bool,
     /// Identity-provider session for 5.62. Only the opaque token enters the
     /// game login; the password is never stored here.
     pub auth_session: Option<crate::network::auth::AuthSession>,
@@ -392,7 +394,7 @@ impl Session {
                 if port == 0
                     || ip.is_unspecified()
                     || ip.is_multicast()
-                    || !crate::network::is_private_ip(ip)
+                    || (!crate::network::is_private_ip(ip) && !self.options.allow_public_endpoint)
                 {
                     return Err("invalid or non-private transfer endpoint".into());
                 }

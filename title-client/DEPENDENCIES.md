@@ -107,6 +107,7 @@ upstream license texts when distributing source or binary packages.
 | bitflags | 2.13.2 | MIT OR Apache-2.0 | [source](https://github.com/bitflags/bitflags) |
 | blake3 | 1.8.7 | CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception | [source](https://github.com/BLAKE3-team/BLAKE3) |
 | block | 0.1.6 | MIT | [source](http://github.com/SSheldon/rust-block) |
+| block-buffer | 0.10.4 | MIT OR Apache-2.0 | [source](https://github.com/RustCrypto/utils) |
 | block2 | 0.5.1 | MIT | [source](https://github.com/madsmtm/objc2) |
 | block2 | 0.6.2 | MIT | [source](https://github.com/madsmtm/objc2) |
 | blocking | 1.7.0 | Apache-2.0 OR MIT | [source](https://github.com/smol-rs/blocking) |
@@ -152,12 +153,14 @@ upstream license texts when distributing source or binary packages.
 | crossbeam-queue | 0.3.14 | MIT OR Apache-2.0 | [source](https://github.com/crossbeam-rs/crossbeam) |
 | crossbeam-utils | 0.8.23 | MIT OR Apache-2.0 | [source](https://github.com/crossbeam-rs/crossbeam) |
 | crunchy | 0.2.4 | MIT | [source](https://github.com/eira-fransham/crunchy) |
+| crypto-common | 0.1.7 | MIT OR Apache-2.0 | [source](https://github.com/RustCrypto/traits) |
 | ctrlc | 3.5.2 | MIT/Apache-2.0 | [source](https://github.com/Detegr/rust-ctrlc.git) |
 | cursor-icon | 1.2.0 | MIT OR Apache-2.0 OR Zlib | [source](https://github.com/rust-windowing/cursor-icon) |
 | dasp_sample | 0.11.0 | MIT OR Apache-2.0 | [source](https://github.com/rustaudio/sample.git) |
 | data-encoding | 2.11.1 | MIT | [source](https://github.com/ia0/data-encoding) |
 | derive_more | 2.1.1 | MIT | [source](https://github.com/JelteF/derive_more) |
 | derive_more-impl | 2.1.1 | MIT | [source](https://github.com/JelteF/derive_more) |
+| digest | 0.10.7 | MIT OR Apache-2.0 | [source](https://github.com/RustCrypto/traits) |
 | dispatch | 0.2.0 | MIT | [source](http://github.com/SSheldon/rust-dispatch) |
 | dispatch2 | 0.3.1 | Zlib OR Apache-2.0 OR MIT | [source](https://github.com/madsmtm/objc2) |
 | displaydoc | 0.2.7 | MIT OR Apache-2.0 | [source](https://github.com/yaahc/displaydoc) |
@@ -203,6 +206,7 @@ upstream license texts when distributing source or binary packages.
 | futures-sink | 0.3.34 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/futures-rs) |
 | futures-task | 0.3.34 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/futures-rs) |
 | futures-util | 0.3.34 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/futures-rs) |
+| generic-array | 0.14.7 | MIT | [source](https://github.com/fizyk20/generic-array) |
 | gethostname | 1.1.0 | Apache-2.0 | [source](https://codeberg.org/swsnr/gethostname.rs.git) |
 | getrandom | 0.3.4 | MIT OR Apache-2.0 | [source](https://github.com/rust-random/getrandom) |
 | getrandom | 0.4.3 | MIT OR Apache-2.0 | [source](https://github.com/rust-random/getrandom) |
@@ -284,6 +288,7 @@ upstream license texts when distributing source or binary packages.
 | mach2 | 0.4.3 | BSD-2-Clause OR MIT OR Apache-2.0 | [source](https://github.com/JohnTitor/mach2) |
 | malloc_buf | 0.0.6 | MIT | [source](https://github.com/SSheldon/malloc_buf) |
 | matchers | 0.2.0 | MIT | [source](https://github.com/hawkw/matchers) |
+| md-5 | 0.10.6 | MIT OR Apache-2.0 | [source](https://github.com/RustCrypto/hashes) |
 | memchr | 2.8.3 | Unlicense OR MIT | [source](https://github.com/BurntSushi/memchr) |
 | memmap2 | 0.9.11 | MIT OR Apache-2.0 | [source](https://github.com/RazrFalcon/memmap2-rs) |
 | metal | 0.32.0 | MIT OR Apache-2.0 | [source](https://github.com/gfx-rs/metal-rs) |
@@ -474,6 +479,7 @@ upstream license texts when distributing source or binary packages.
 | try-lock | 0.2.5 | MIT | [source](https://github.com/seanmonstar/try-lock) |
 | ttf-parser | 0.25.1 | MIT OR Apache-2.0 | [source](https://github.com/harfbuzz/ttf-parser) |
 | typeid | 1.0.3 | MIT OR Apache-2.0 | [source](https://github.com/dtolnay/typeid) |
+| typenum | 1.20.1 | MIT OR Apache-2.0 | [source](https://github.com/paholg/typenum) |
 | typewit | 1.15.2 | Zlib | [source](https://github.com/rodrimati1992/typewit/) |
 | unicode-bidi | 0.3.18 | MIT OR Apache-2.0 | [source](https://github.com/servo/unicode-bidi) |
 | unicode-ident | 1.0.26 | (MIT OR Apache-2.0) AND Unicode-3.0 | [source](https://github.com/dtolnay/unicode-ident) |

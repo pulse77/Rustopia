@@ -22,7 +22,8 @@ Related material: [server connection research](../server-connection-research.md)
 [5.62 sign-in capture report](../5.59-packets/20261213T130214163Z-pid23456/README.md),
 the [5.62 authentication knowledge transfer](5.62-authentication-knowledge-transfer.md),
 the [5.62 authentication implementation milestone](5.62-auth-implementation.md),
-and the [native 5.62 login baseline](native-5.62-baseline.md).
+the [native 5.62 login baseline](native-5.62-baseline.md), and the
+[verified official Grow ID token probe](official-auth-divergence.md).
 
 ## 1. From typing credentials to Connect
 

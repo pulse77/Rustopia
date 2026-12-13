@@ -1,4 +1,5 @@
 pub(crate) mod auth;
+pub mod official_login;
 
 /// Private-fixture policy: game and discovery endpoints must be loopback or
 /// RFC1918/ULA/link-local. This prevents a discovered public host from
@@ -80,7 +81,7 @@ impl Connection {
         if endpoint.port() == 0 || endpoint.ip().is_unspecified() || endpoint.ip().is_multicast() {
             return Err("private server requires a unicast IP address and nonzero port".into());
         }
-        if !is_private_endpoint(endpoint) {
+        if !is_private_endpoint(endpoint) && !options.allow_public_endpoint {
             return Err(
                 "This milestone only connects to loopback or private game endpoints; public endpoints are blocked."
                     .into(),
