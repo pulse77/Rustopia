@@ -94,6 +94,20 @@ the filter avoids freeing packets with existing queued references.
 
 ## Administrator control
 
+For a complete self-elevating session, start the verified client normally and
+run this from ordinary PowerShell:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\packet-capture\run-capture-admin.ps1
+```
+
+Approve the UAC prompt. The elevated window runs `Check`, then `Start`, and stays
+open while the separate logger console prints live packets. Press Enter in the
+elevated controller window to run `Stop` and restore the original hook bytes.
+Closing the logger console with its X button can terminate Growtopia. The
+wrapper saves a transcript below
+`%LOCALAPPDATA%\GrowtopiaRewrite\analysis\5.59-admin`.
+
 `admin-diagnostics.ps1` performs one-shot elevated read-only checks.
 `admin-capture.ps1 -Action Check|Start|Stop` invokes only the capture controller
 using `build-filter\gt562_logger.dll`. Launch these through normal Windows
