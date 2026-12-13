@@ -11,8 +11,13 @@ The launcher is a small MIT-licensed C# Windows Forms app using the Windows
 
 - **Rust client:** packaged `title-client/dist/growtopia-rs.exe`, original
   `Growtopia v2-994` assets/items, `%LOCALAPPDATA%/Growtopia/save.dat`,
-  `127.0.0.1:17091`, protocol `2.994`, `1024x768`, and the connect screen.
-  Paths, endpoint, protocol, size, start screen and audio are editable.
+  `127.0.0.1:17091`, protocol `5.62` for new settings, `1024x768`, and the connect screen.
+  When the installed client has a catalog and title texture, the 5.62 profile
+  selects `%LOCALAPPDATA%/Growtopia` and its `cache/items.dat` on both tabs.
+  Switching to 2.994 restores the workspace defaults for those standard paths.
+  Custom paths remain editable. Existing saved 2.994 selections are retained.
+  See the [multiplayer guide](../docs/5.59-packets/20261213T050929569Z-pid1240/README.md)
+  for the two-world configuration.
   Advanced fields expose modern login/transfer template paths, skin color,
   a new save export file, and additional Rust command-line arguments.
 - **Native client:** only

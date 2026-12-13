@@ -1,4 +1,6 @@
-# Modern 5.59 packet investigations
+# Modern packet investigations
+
+- [Current 5.62 multiplayer foundation](20261213T050929569Z-pid1240/README.md) covers the new capture, play controls, test results and future work. The directory name predates the protocol update.
 
 - [December gameplay replay and mock server](20261213T045828285Z-pid9640/README.md) covers populated maps, special tile hits, two splices, the Seed Diary route, store purchase, respawn, chat and remaining gaps.
 - [Rust implementation and verification](../modern559-implementation.md): explicit modern profile, capture replay, private-server checks and remaining acceptance gaps.

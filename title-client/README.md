@@ -4,10 +4,10 @@ A standalone Windows client reconstruction with title menus, private-server worl
 window, input, rendering and audio, and reads the original RTTEX, RTFONT and
 VariantDB save formats directly. It never launches or calls Growtopia.exe.
 
-The optional `--protocol 5.59` profile implements the recorded modern interaction
-paths while preserving the default2.994 mode. See
-[5.59 implementation and verification](../docs/modern559-implementation.md) for
-the exact supported flows, private fixture/replay commands and remaining gaps.
+Use `--protocol 5.62` for modern multiplayer (wire protocol 228). The CLI
+defaults to 2.994. The GUI offers 5.62 first for new settings. See the
+[5.62 multiplayer guide](../docs/5.59-packets/20261213T050929569Z-pid1240/README.md)
+for a two-world fixture, controls, catalog provenance and test results.
 This is captured protocol support, not complete modern-client parity. Production
 asset validation remains enabled; the supplied modern catalog references assets
 that are not all present locally.
@@ -399,8 +399,8 @@ to no cache. The standalone item checker supports database versions 1–27
 without a protocol flag. Version 27 adds a little-endian 16-bit length and
 that many opaque bytes after each record's version-26 suffix. A local
 version-27 catalog can be used with either profile when it matches the
-server's catalog. Receiving version 27 on the wire requires the 5.59 profile
-(`--protocol 5.59`). The supplied 2.994 server fixture reads catalog files
+server's catalog. Receiving version 27 on the wire requires the 5.62 profile
+(`--protocol 5.62`). The supplied 2.994 server fixture reads catalog files
 through version 26.
 Inspect a file without networking:
 
