@@ -392,8 +392,23 @@ fn wrap(res: &Resources, text: &str, scale: f32, max: f32) -> String {
     output
 }
 
+// The remote wrench menu in the 1024x768 reference is narrower than
+// ordinary dialogs. The local player also uses the popup dialog name.
+fn body_width(dialog: &Dialog) -> f32 {
+    if dialog.name == "popup"
+        && dialog
+            .records
+            .iter()
+            .any(|record| matches!(record, Record::Button { name, .. } if name == "trade"))
+    {
+        557.3333
+    } else {
+        778.2
+    }
+}
+
 fn layout(dialog: &Dialog, res: &Resources) -> (Vec<Row>, f32) {
-    let body_width = 778.2;
+    let body_width = body_width(dialog);
     let mut y = 5.;
     let mut rows = Vec::new();
     for (index, record) in dialog.records.iter().enumerate() {
@@ -475,14 +490,14 @@ pub fn draw(
 ) {
     // Use the captured 1024x768 logical space; responsive fitting is rewrite policy.
     let s = (c.width as f32 / 1024.).min(c.height as f32 / 768.);
-    let body_width = 778.2;
+    let body_width = body_width(dialog);
     let (rows, button_y) = layout(dialog, res);
     let total = button_y + 67.23079 + 7.;
     let visible = total.min(690.);
     let panel = Rect {
-        x: (c.width as f32 - 808.8666 * s) * 0.5,
+        x: (c.width as f32 - (body_width + 30.6666) * s) * 0.5,
         y: (c.height as f32 - (visible + 22.) * s) * 0.5,
-        w: 808.8666 * s,
+        w: (body_width + 30.6666) * s,
         h: (visible + 22.) * s,
     };
     c.hits.clear();

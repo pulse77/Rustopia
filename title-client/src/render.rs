@@ -55,6 +55,9 @@ pub enum Action {
     RecentWorld(usize),
     WorldPage(usize),
     LeaveWorld,
+    TradeAccept,
+    TradeCancel,
+    TradePanel,
     SelectItem(u16),
     InventoryPage(i32),
     WorldMenu,
@@ -317,7 +320,7 @@ impl Resources {
     pub(crate) fn tex(&self, name: &str) -> &TextureData {
         &self.textures[name]
     }
-    fn font(&self, height: f32) -> (&BitmapFont, f32) {
+    pub(crate) fn font(&self, height: f32) -> (&BitmapFont, f32) {
         let f = if height > self.normal.line_height as f32 {
             &self.big
         } else {

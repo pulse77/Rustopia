@@ -70,10 +70,19 @@ static bool handle(ENetPeer* peer,Session& s,const std::map<std::string,std::str
         const auto name=safe_name(p->name);
         auto embed="embed_data|netID|"+std::to_string(id)+"\n";
         if(action=="wrench") {
-            std::string script=embed+"add_label|big|"+name+"|left|\n"+embed;
-            for(auto key:{"trade|Trade","sendpm|Send Message","friend_add|Add Friend","show_clothes|Show Clothes","ignore_player|Ignore Player","report_player|Report Player"})
-                script+="add_button|"+std::string(key)+"|noflags|0|0|\n";
-            dialog(peer,script+"end_dialog|popup|Close||\n");
+            // PID1240 remote popup. The fixture has no guild or level data.
+            std::string script=embed+"add_label_with_icon|big|"+name+"|left|18|\n"+embed+
+                "add_spacer|small|\n"
+                "add_button|trade|Trade|noflags|0|0|\n"
+                "add_button|sendpm|Send Message|noflags|0|0|\n"
+                "add_textbox|(No Battle Leash equipped)|left|\n"
+                "add_textbox|You need a valid license to battle!|left|\n"
+                "add_button|friend_add|Add as friend|noflags|0|0|\n"
+                "add_button|show_clothes|View worn clothes|noflags|0|0|\n"
+                "add_button|ignore_player|Ignore Player|noflags|0|0|\n"
+                "add_button|report_player|Report Player|noflags|0|0|\n"
+                "add_spacer|small|\nend_dialog|popup||Continue|\nadd_quick_exit|\n";
+            dialog(peer,script);
         } else if(which=="fixture_pm") {
             auto text=field(f,"message");
             if(text.empty() || text.size()>160 || p->ignored.count(s.id)) return true;

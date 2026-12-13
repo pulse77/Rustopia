@@ -54,7 +54,7 @@ pub struct Selector {
     pub name: String,
     pub buttons: Vec<MenuButton>,
     pub page: usize,
-    pub heading: String,
+    pub headings: Vec<(usize, String)>,
     pub hint: String,
     pub log: Vec<String>,
     pub waiting: bool,
@@ -70,7 +70,7 @@ impl Selector {
     pub fn apply(&mut self, payload: &[u8]) {
         self.buttons.clear();
         self.page = 0;
-        self.heading.clear();
+        self.headings.clear();
         for line in String::from_utf8_lossy(payload).lines().take(256) {
             let f = line.split('|').collect::<Vec<_>>();
             match f.as_slice() {
@@ -80,13 +80,16 @@ impl Selector {
                 // December PID1240 RX239, TX244, RX245. The filter opens the
                 // server category menu. Floater names and menu targets are distinct.
                 ["add_filter", ..] => self.buttons.push(MenuButton {
-                    label: "Categories".into(),
+                    label: "Filter World Categories".into(),
                     category: true,
                     target: "_catselect_".into(),
                     color: [42, 153, 179, 255],
                 }),
-                ["add_heading", label, ..] if self.heading.is_empty() => {
-                    self.heading = label.replace("<CR>", "").replace("<ROW2>", "");
+                ["add_heading", label, ..] => {
+                    self.headings.push((
+                        self.buttons.len(),
+                        label.replace("<CR>", "").replace("<ROW2>", ""),
+                    ));
                 }
                 ["add_floater", name, rest @ ..]
                     if rest.len() >= 3 && crate::network::session_world_name(name).is_ok() =>
@@ -145,7 +148,7 @@ mod tests {
     fn modern_selector_keeps_world_targets_distinct_from_filter_and_categories() {
         let mut view = Selector::default();
         view.apply(b"default|TEST\nadd_filter|\nadd_heading|Top Worlds<ROW2>|\nadd_floater|START|START|0|0.5|3529161471\nadd_floater|BUY_WINGS|21|0.5|3417414143\n");
-        assert_eq!(view.heading, "Top Worlds");
+        assert_eq!(view.headings, vec![(1, "Top Worlds".to_owned())]);
         assert_eq!(view.buttons[0].target, "_catselect_");
         assert!(view.buttons[0].category);
         assert_eq!(view.buttons[1].color, 3529161471u32.to_be_bytes());
@@ -153,6 +156,7 @@ mod tests {
         assert!(!view.buttons[2].category);
         view.page = 1;
         view.apply(b"add_button|Random|_-5000|0.7|3529161471|\n");
+        assert!(view.headings.is_empty());
         assert_eq!(view.page, 0);
         assert_eq!(view.buttons.len(), 1);
         assert!(view.buttons[0].category);
@@ -535,10 +539,10 @@ pub fn selector(c: &mut Canvas, res: &Resources, v: &View) {
     // The original generic menu artwork is also the world selector background.
     c.rect(Rect { x: 0., y: 0., w, h }, [0, 35, 48, 150]);
     let panel = Rect {
-        x: 4. * sx,
-        y: 4. * sy,
-        w: w * 0.90,
-        h: 112. * sy,
+        x: 46. * sx,
+        y: 0.,
+        w: 880. * sx,
+        h: 128. * sy,
     };
     c.nine_slice(
         res.tex("game/gui_box_upwhite.rttex"),
@@ -561,7 +565,7 @@ pub fn selector(c: &mut Canvas, res: &Resources, v: &View) {
         c.label(
             res,
             line,
-            10. * sx,
+            panel.x + 10. * sx,
             (9. + 25. * i as f32) * sy,
             22. * sy,
             WHITE,
@@ -574,19 +578,19 @@ pub fn selector(c: &mut Canvas, res: &Resources, v: &View) {
     } else {
         &v.selector.hint
     };
-    c.label(res, hint, 264. * sx, 153. * sy, 25. * sy, WHITE, false);
+    c.label(res, hint, 264. * sx, 141. * sy, 25. * sy, WHITE, false);
     c.label(
         res,
         "World Name:",
         45. * sx,
-        195. * sy,
+        186. * sy,
         38. * sy,
         WHITE,
         false,
     );
     let field = Rect {
         x: 254. * sx,
-        y: 181. * sy,
+        y: 172. * sy,
         w: 630. * sx,
         h: 60. * sy,
     };
@@ -629,79 +633,98 @@ pub fn selector(c: &mut Canvas, res: &Resources, v: &View) {
             action: Action::Field(5),
         });
     }
-    // Layout is local. Keep all 19 captured category choices reachable even
-    // on narrow displays, with independent hit boxes for long names.
-    const PER_PAGE: usize = 20;
-    let pages = v.selector.buttons.len().div_ceil(PER_PAGE).max(1);
-    let page = v.selector.page.min(pages - 1);
     if !v.selector.waiting {
-        c.label(
-            res,
-            &v.selector.heading,
-            42. * sx,
-            265. * sy,
-            28. * sy,
-            WHITE,
-            true,
-        );
-        if pages > 1 {
-            c.label(
-                res,
-                &format!("{} / {pages}", page + 1),
-                770. * sx,
-                267. * sy,
-                24. * sy,
-                WHITE,
-                true,
-            );
-            for (index, label, x) in [
-                ((page + pages - 1) % pages, "Prev", 650.),
-                ((page + 1) % pages, "Next", 905.),
-            ] {
-                c.button(
-                    res,
-                    label,
-                    x * sx,
-                    267. * sy,
-                    24. * sy,
-                    10. * sx,
-                    true,
-                    [88, 118, 132, 255],
-                    Action::WorldPage(index),
-                );
+        // Flow in 1024x768 logical units. Preserve server indices even for
+        // duplicate names in the recent and random world sections.
+        let buttons = &v.selector.buttons;
+        let filter = buttons.iter().position(|b| b.target == "_catselect_");
+        let mut cells = Vec::new();
+        let mut titles = Vec::new();
+        let mut page = 0;
+        let top = if filter.is_some() { 288. } else { 251. };
+        let (mut x, mut y, mut row_height) = (20., top, 0_f32);
+        for (i, button) in buttons.iter().enumerate() {
+            if Some(i) == filter {
+                continue;
+            }
+            let (height, size, gap) = if button.category {
+                (52., 43., 34.)
+            } else {
+                (40., 32., 29.)
+            };
+            let (font, scale) = res.font(size);
+            let width = (font.text_width(&button.label, scale) + 12.).min(982.);
+            let heading = v.selector.headings.iter().find(|(at, _)| *at == i);
+            if x > 20. && (heading.is_some() || x + width > 1004.) {
+                x = 20.;
+                y += row_height;
+                row_height = 0.;
+            }
+            if heading.is_some() && y > top {
+                y += 28.;
+            }
+            if y + height > 569. {
+                page += 1;
+                x = 20.;
+                y = top;
+                row_height = 0.;
+            }
+            if let Some((_, title)) = heading {
+                if y == top && filter.is_none() {
+                    y += 32.;
+                }
+                titles.push((page, y - 29., title));
+            }
+            cells.push((page, i, x, y, width, height, size));
+            row_height = row_height.max(height + if button.category { 18. } else { 13. });
+            x += width + gap;
+        }
+        let active = v.selector.page.min(page);
+        let s = sx.min(sy);
+        for (p, y, title) in titles {
+            if p == active {
+                c.clip = Some(Rect {
+                    x: 25. * sx,
+                    y: y * sy,
+                    w: 740. * sx,
+                    h: 28. * sy,
+                });
+                c.label(res, title, 25. * sx, y * sy, 24. * s, WHITE, false);
+                c.clip = None;
             }
         }
-        for (i, button) in v
-            .selector
-            .buttons
-            .iter()
-            .enumerate()
-            .skip(page * PER_PAGE)
-            .take(PER_PAGE)
-        {
-            let cell = i % PER_PAGE;
+        if let Some(i) = filter {
+            cells.push((active, i, 780., 251., 214., 30., 21.));
+        }
+        for (p, i, x, y, width, height, size) in cells {
+            if p != active {
+                continue;
+            }
+            let button = &buttons[i];
             let rect = Rect {
-                x: (36. + (cell % 4) as f32 * 240.) * sx,
-                y: (316. + (cell / 4) as f32 * 54.) * sy,
-                w: 230. * sx,
-                h: 46. * sy,
+                x: x * sx,
+                y: y * sy,
+                w: width * sx,
+                h: height * sy,
             };
             c.nine_slice(
                 res.tex("game/gui_box_upwhite.rttex"),
                 rect,
                 button.color,
-                6. * sx,
+                6. * s,
             );
             c.clip = Some(rect);
-            let size = (24. * sy).min(rect.w * 1.5 / button.label.chars().count().max(1) as f32);
+            let (font, scale) = res.font(size * s);
+            let text_width = font.text_width(&button.label, scale);
+            let fit = ((rect.w - 10. * s) / text_width.max(1.)).min(1.);
             c.label(
                 res,
                 &button.label,
-                rect.x + 9. * sx,
-                rect.y + (rect.h - size) * 0.5,
-                size,
+                rect.x + (rect.w - text_width * fit) * 0.5,
+                rect.y + (rect.h - size * s * fit) * 0.5,
+                size * s * fit,
                 WHITE,
-                true,
+                false,
             );
             c.clip = None;
             c.hits.push(Hit {
@@ -709,11 +732,38 @@ pub fn selector(c: &mut Canvas, res: &Resources, v: &View) {
                 action: Action::RecentWorld(i),
             });
         }
+        if page > 0 {
+            for (index, label, x) in [
+                ((active + page) % (page + 1), "Prev", 390.),
+                ((active + 1) % (page + 1), "Next", 630.),
+            ] {
+                c.button(
+                    res,
+                    label,
+                    x * sx,
+                    580. * sy,
+                    22. * s,
+                    6. * s,
+                    true,
+                    [88, 118, 132, 255],
+                    Action::WorldPage(index),
+                );
+            }
+            c.label(
+                res,
+                &format!("{} / {}", active + 1, page + 1),
+                470. * sx,
+                580. * sy,
+                22. * s,
+                WHITE,
+                true,
+            );
+        }
     }
     c.button(
         res,
         "Back",
-        100. * sx,
+        42. * sx,
         630. * sy,
         h / 9.,
         22. * sx,

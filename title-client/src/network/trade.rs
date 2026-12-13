@@ -2,6 +2,8 @@
 //! pid1240 RX1470,1594-1741,1808. The confirmation dialog follows a force-end.
 //! No inventory is mutated by offer, acceptance or confirmation callbacks.
 use super::*;
+#[path = "trade_view.rs"]
+mod trade_view;
 use std::collections::BTreeMap;
 
 #[derive(Default, Debug, PartialEq)]
@@ -72,6 +74,7 @@ impl Offer {
 #[derive(Debug, Default)]
 pub struct Trade {
     partner: i32,
+    name: String,
     mine: Offer,
     theirs: Offer,
 }
@@ -120,6 +123,7 @@ impl Session {
                 }
                 self.trade = Some(Trade {
                     partner,
+                    name: String::from_utf8_lossy(&player[..player.len().min(64)]).into_owned(),
                     ..Default::default()
                 });
                 self.outgoing.push_back(wire::text_packet(
@@ -150,6 +154,9 @@ impl Session {
                     }
                 }
                 if actor == trade.partner {
+                    if trade.theirs.slots != offer.slots {
+                        self.scene_revision = self.scene_revision.wrapping_add(1);
+                    }
                     trade.theirs = offer
                 } else {
                     trade.mine = offer

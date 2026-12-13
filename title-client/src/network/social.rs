@@ -84,6 +84,14 @@ pub(super) fn entry_flags(text: &[u8], name: &[u8]) -> Option<Vec<String>> {
 }
 
 impl Session {
+    pub fn trade_banner(&self) -> Option<&str> {
+        self.social
+            .notice
+            .as_ref()
+            .map(|(text, _)| text.as_str())
+            .filter(|text| *text == self.interaction_hint)
+    }
+
     pub(super) fn expire_notice(&mut self) {
         if self
             .social

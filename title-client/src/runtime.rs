@@ -655,7 +655,33 @@ impl Client {
                     self.action(Action::EnterWorld, time);
                 }
             }
+            Action::TradePanel => {}
+            Action::TradeAccept | Action::TradeCancel => {
+                if let Some(connection) = &mut self.connection {
+                    let cmd = if action == Action::TradeAccept {
+                        "/accept"
+                    } else {
+                        "/cancel"
+                    };
+                    if let Err(e) = connection.session.send_chat(cmd) {
+                        connection.session.interaction_hint = e;
+                    }
+                }
+            }
             Action::SelectItem(id) => {
+                if let Some(connection) = &mut self.connection
+                    && connection.session.trading()
+                {
+                    self.hud.selection_source = None;
+                    match connection.session.send_chat(&format!("/offer {id}")) {
+                        Ok(_) => {
+                            connection.session.inventory.selected = id;
+                            self.hud.selected(id);
+                        }
+                        Err(e) => connection.session.interaction_hint = e,
+                    }
+                    return false;
+                }
                 if let Some(connection) = &mut self.connection {
                     if connection.session.select_item(id).unwrap_or(false) {
                         if let Some((anchor, quick)) = self.hud.selection_source.take() {
@@ -1176,7 +1202,12 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
     let Some(mut connection) = client.connection.take() else {
         return;
     };
+    let was_trading = connection.session.trading();
     connection.poll();
+    if !was_trading && connection.session.trading() && !client.hud.inventory_open {
+        client.hud.inventory_open = true;
+        client.hud.inventory_y = 956.;
+    }
     if let Some((name, password)) = connection.session.account_update.take() {
         client.settings.grow_id = name;
         client.edited_fields[1] = true;
@@ -1225,7 +1256,9 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
         client.focused = None;
         client.hud.menu_open = false;
         client.hud.chat_open = false;
-        client.hud.inventory_open = false;
+        if !connection.session.trading() {
+            client.hud.inventory_open = false;
+        }
         client.hud.console_open = false;
         client.hud.panel_drag = None;
         client.dirty = true;
@@ -1287,6 +1320,14 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
         {
             let entering = client.page != Page::World && !client.world_options;
             let config = client.media_config.clone();
+            if let Some(items) = &connection.session.items {
+                for id in connection.session.partner_items() {
+                    let _ =
+                        client
+                            .world_renderer
+                            .load_item(id, items, &config.assets, &config.cache);
+                }
+            }
             let load = client.world_renderer.load(
                 connection.session.world.as_ref().unwrap(),
                 connection.session.items.as_ref().unwrap(),
@@ -2036,18 +2077,18 @@ fn draw(
                             .talk_bubble(&client.resources, anchor, &text, style, alpha);
                     }
                 }
-                if connection.session.trading() {
-                    frame.canvas.label(
+                if connection.session.trading() && !client.hud.menu_open {
+                    connection.session.draw_trade(
+                        &mut frame.canvas,
                         &client.resources,
-                        "Trade   F6 Offer selected item    F7 Approve    F8 Cancel",
-                        16.,
-                        86.,
-                        16.,
-                        render::WHITE,
-                        true,
+                        &client.hud,
+                        &client.world_renderer,
                     );
                 }
-                if !connection.session.interaction_hint.is_empty() {
+                if !connection.session.interaction_hint.is_empty()
+                    && !(connection.session.trading()
+                        && connection.session.trade_banner().is_some())
+                {
                     frame.canvas.label(
                         &client.resources,
                         &connection.session.interaction_hint,

@@ -78,3 +78,11 @@ Separate packaged-client checks used local media validation, rendered the TEST w
 | Auction | Implement listing pagination, sorting, bid validation, close times and results after observing submitted and rejected bids. |
 | Shop, diary and events | Keep the basic pack transaction. Defer full store layouts, Battle Pass, limited offers, alternate currencies, diary collection and reward persistence. |
 | Moving entities and visual effects | Identify subtype 34 sprites, speed units, collision and AI. Recover particle, achievement, onboarding, clothing, sound and event effects. |
+
+## December 13 screenshot follow-up
+
+The first five supplied window captures use a 1024 by 768 client area. The Rust client uses these dimensions for the remote wrench popup, [trade controls](trade.md), selector console, world field and wrapping button rows. The selector keeps packet targets separate from labels and places headings at their packet positions. Extra pages are a local fallback. Home routing remains unknown. The copied listener supplies the six remote actions and static battle notices. It has no player guild, rank or level source.
+
+The crowded world image documents overlapping names, flags, effects and HUD elements. Their exact layering and animation remain open. These screenshots guide layout only. No matched native runtime comparison was made in this pass.
+
+The Rust suite passed 206 tests with nine ignored by default. The separate two-guest trade loopback passed on the rebuilt private listener. A render test checks both trade button positions at two inventory heights and writes target/trade-panels.png when the local reference assets are available.
