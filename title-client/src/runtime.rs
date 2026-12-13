@@ -544,7 +544,17 @@ impl Client {
                 self.dialog_view.selected = false;
             }
             Action::DialogInput(index) => {
-                self.dialog_view.focus = Some(index);
+                if self
+                    .connection
+                    .as_ref()
+                    .and_then(|c| c.session.dialog.as_ref())
+                    .is_some_and(|d| d.is_player_picker(index))
+                {
+                    self.dialog_view.focus = None;
+                    self.dialog_view.picking = Some(index);
+                } else {
+                    self.dialog_view.focus = Some(index);
+                }
                 self.dialog_view.selected = false;
             }
             Action::DialogButton(index) => {
@@ -683,6 +693,14 @@ impl Client {
                     return false;
                 }
                 if let Some(connection) = &mut self.connection {
+                    let id = if matches!(id, 18 | 32)
+                        && self.hud.selection_source.is_some_and(|(_, quick)| quick)
+                        && connection.session.inventory.selected == id
+                    {
+                        if id == 18 { 32 } else { 18 }
+                    } else {
+                        id
+                    };
                     if connection.session.select_item(id).unwrap_or(false) {
                         if let Some((anchor, quick)) = self.hud.selection_source.take() {
                             if !(quick && matches!(id, 18 | 32)) {
@@ -1573,6 +1591,37 @@ fn input(
             .map(|h| h.action);
         if mouse.just_pressed(MouseButton::Left) {
             client.dialog_pointer_blocked = true;
+            if let Some(index) = client.dialog_view.picking {
+                if hover == Some(Action::DialogCancel) {
+                    client.dialog_view.picking = None;
+                } else if let (Some(p), Some(c)) = (point, client.connection.as_ref())
+                    && let (Some(world), Some(items)) = (&c.session.world, &c.session.items)
+                {
+                    let camera = crate::world_view::WorldRenderer::camera_with_hud(
+                        world,
+                        items,
+                        &c.session.avatars,
+                        [window.width(), window.height()],
+                        &client.hud,
+                    );
+                    let pos = [
+                        p.x / camera.zoom + camera.origin[0],
+                        p.y / camera.zoom + camera.origin[1],
+                    ];
+                    if let Some(id) = c.session.remote_at(pos)
+                        && let Some(input) = client
+                            .connection
+                            .as_mut()
+                            .and_then(|c| c.session.dialog.as_mut())
+                            .and_then(|d| d.inputs.get_mut(index))
+                    {
+                        input.value = id.to_string();
+                        client.dialog_view.picking = None;
+                    }
+                }
+                client.dirty = true;
+                return;
+            }
             if let Some(action) = hover.filter(|a| {
                 matches!(
                     a,
@@ -1587,6 +1636,15 @@ fn input(
             } else {
                 client.dialog_view.focus = None;
             }
+        }
+        if client.dialog_view.picking.is_some() {
+            if keys.just_pressed(KeyCode::Escape) {
+                client.dialog_view.picking = None;
+                client.dirty = true;
+            }
+            chars.clear();
+            wheel.clear();
+            return;
         }
         if keys.just_pressed(KeyCode::Escape) {
             client.action(Action::DialogCancel, now);
@@ -1657,6 +1715,23 @@ fn input(
         c.session.camera_viewport(window.width(), false);
     }
     client.hud.advance_selection(now);
+    if window.focused
+        && client.page == Page::World
+        && !client.hud.chat_open
+        && !client.hud.menu_open
+        && keys.just_pressed(KeyCode::Tab)
+        && let Some(c) = client.connection.as_ref()
+        && !c.session.trading()
+    {
+        let id = if c.session.inventory.selected == 32 {
+            18
+        } else {
+            32
+        };
+        client.hud.selection_source = None;
+        client.action(Action::SelectItem(id), now);
+        client.dirty = true;
+    }
     if client.page == Page::World {
         for event in wheel.read() {
             if let Some(connection) = &mut client.connection {

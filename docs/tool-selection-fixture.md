@@ -1,0 +1,9 @@
+# Tool selection and private fixture checks, 2026-12-13
+
+Tab switches tools in world gameplay. The first quick slot remembers the last tool. Clicking it when selected switches tools. A click from another item selects the displayed tool first. Inventory grid entries still select their own tool. The collapsed inventory keeps the four quick slots available.
+
+The modern fixture previously sent raw access IDs and a minimal self menu. Its replacement resolves a selected remote net ID to a connected guest user ID on Save and preserves prior access. Only adding guests and public access are implemented. The fixture uses synthetic level and experience for the self menu. Most button destinations and the modern image assets remain unavailable. The Door at (46,24) supports label and public flag updates. Its existing portal destination is fixed. The supplied images did not show an open door editor.
+
+Catalog inspection used the Rust reader on Growtopia v2-994/items.dat, version 26, SHA-256 0482DEC215C2A579E1DAB182016D0D11C7FE24EC73F53243E871795A66230B2A. Door is 12, Boombox 62 and Torch 696. The supplied game/tiles_page1.rttex has an unlit torch at (21,9) and flames at (22,9) and (23,9). The 125 ms frame period and flag 0x40 are fixture assumptions. The older boombox_edit callback remains available on wrench. Loopback used GrowtopiaServer/GrowtopiaGame/items.dat, version 26, SHA-256 8002E037237735170EBC0D5B6210D8E4904CF9F460006DB38D9494B570CDCE3C.
+
+The ignored modern559_live_private_fixture_gameplay test passed against a newly built isolated 5.62 listener with headless media substitution. It exercised the self menu, torch off/on, door public flag, remote avatar hit testing and lock access retained after clearing public access. This checks protocol and state, not physical keyboard or mouse events. The supplied screenshots guided the layouts and common skin tint. No fresh Ghidra trace or native comparison established these behaviors.

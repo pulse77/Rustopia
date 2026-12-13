@@ -193,6 +193,10 @@ impl Hud {
         }
     }
     pub fn selected(&mut self, id: u16) {
+        if matches!(id, 18 | 32) {
+            self.quick[0] = Some(id);
+            return;
+        }
         if self.quick.contains(&Some(id)) {
             return;
         }
@@ -301,7 +305,7 @@ pub fn blocks_point(v: [f32; 2], hud: &Hud, p: [f32; 2]) -> bool {
             ],
         ]);
     } else {
-        boxes.push([680., 1120., 176., 32.]);
+        boxes.push([513., 952., 510., 200.]);
     }
     boxes.into_iter().any(|r| rect(v, r).contains(p[0], p[1]))
 }
@@ -792,17 +796,24 @@ pub fn draw(
             hit(c, r, Action::InventoryPage(1));
         }
     } else {
-        image(
-            c,
-            res,
-            "interface/handle_up.rttex",
-            rect(v, [680., 1120., 176., 38.]),
-        );
-        hit(
-            c,
-            rect(v, [680., 1120., 176., 32.]),
-            Action::ToggleInventory,
-        );
+        if !hud.menu_open {
+            let handle = rect(v, [732., 952., 72., 50.]);
+            image(c, res, "interface/handle_up.rttex", handle);
+            hit(c, handle, Action::ToggleInventory);
+            hud_panel(c, res, rect(v, [513., 1002., 510., 150.]), true);
+            for (i, id) in hud.quick.iter().enumerate() {
+                slot(
+                    c,
+                    res,
+                    db,
+                    inventory,
+                    textures,
+                    *id,
+                    rect(v, [528. + 120. * i as f32, 1017., 120., 120.]),
+                    true,
+                );
+            }
+        }
     }
     if hud.menu_open {
         c.rect(
@@ -932,6 +943,14 @@ fn draw_selection_labels(c: &mut Canvas, res: &Resources, hud: &Hud) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn tools_share_the_first_slot() {
+        let mut hud = Hud::default();
+        for id in [2, 4, 6, 32, 18, 32] {
+            hud.selected(id);
+        }
+        assert_eq!(hud.quick, [Some(32), Some(2), Some(4), Some(6)]);
+    }
     #[test]
     fn selected_item_label_has_native_rarity_and_fade_schedule() {
         let (_, db, _) = crate::avatar::tests::scene();

@@ -57,10 +57,10 @@ fn modern_caption(value: &str) -> String {
         "alist" => Some("Achievements"),
         "emojis" => Some("Growmojis"),
         "title_edit" => Some("Title"),
-        "trade_scan" => Some("Trades"),
+        "trade_scan" => Some("Trade-Scan"),
         "pets" => Some("Battle Pets"),
         "wrench_customization" => Some("Wrench Customization"),
-        "open_worldlock_storage" => Some("World Lock Storage"),
+        "open_worldlock_storage" => Some("World Lock Bank"),
         "banner" => Some("News"),
         _ => None,
     };
@@ -148,7 +148,7 @@ pub struct Dialog {
     pub quick_exit: bool,
     pub store: bool,
     pub popup_name: Option<String>,
-    /// Retained modern layout hints; currently presented as a scrollable list.
+    /// Modern presentation directives retained alongside actionable records.
     pub presentation: Vec<String>,
     embedded: String,
     optional_inputs: Vec<usize>,
@@ -299,7 +299,7 @@ impl Dialog {
                         icon: None,
                     });
                     dialog.records.push(Record::Textbox {
-                        text: format!("Level {}", fields[2]),
+                        text: format!("Level {}   ({}/{})", fields[2], fields[3], fields[4]),
                         center: false,
                     });
                     dialog.presentation.push(line.into());
@@ -312,7 +312,7 @@ impl Dialog {
                     dialog.optional_inputs.push(index);
                     dialog.inputs.push(Input {
                         name: fields[1].into(),
-                        label: format!("{} (player net ID)", colored(fields[2])),
+                        label: colored(fields[2]),
                         value: String::new(),
                         max_length: 10,
                         password: false,
@@ -320,10 +320,18 @@ impl Dialog {
                     dialog.records.push(Record::Input(index));
                 }
                 "add_custom_label" if modern && fields.len() >= 3 => {
-                    dialog.records.push(Record::Textbox {
-                        text: colored(fields[1]),
-                        center: false,
-                    });
+                    if fields[2].starts_with("target:alist;")
+                        && let Some(Record::Button { name, text }) = dialog.records.last_mut()
+                        && name == "alist"
+                    {
+                        text.push(' ');
+                        text.push_str(fields[1]);
+                    } else {
+                        dialog.records.push(Record::Textbox {
+                            text: colored(fields[1]),
+                            center: false,
+                        });
+                    }
                     dialog.presentation.push(line.into());
                 }
                 "add_custom_button" if modern && fields.len() >= 3 => {

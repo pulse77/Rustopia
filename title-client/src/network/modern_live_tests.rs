@@ -48,9 +48,7 @@ fn dialog(c: &mut Connection, name: &str) {
     });
 }
 
-#[test]
-#[ignore = "requires isolated synthetic modern559 listener on127.0.0.1:17236; never target a shared server"]
-fn modern559_live_private_fixture_gameplay() {
+fn join_guest(name: &str) -> Connection {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .unwrap();
@@ -62,7 +60,7 @@ fn modern559_live_private_fixture_gameplay() {
                 .map(|v| v.parse::<u16>().expect("numeric fixture port"))
                 .unwrap_or(17236),
         )),
-        "ModernProbe",
+        name,
         Some(&items),
         None,
         ConnectionOptions {
@@ -85,6 +83,13 @@ fn modern559_live_private_fixture_gameplay() {
     wait(&mut c, "map inventory spawn", |s| {
         s.state == State::WorldLoaded && s.inventory.ready && s.avatars.local().is_some()
     });
+    c
+}
+
+#[test]
+#[ignore = "requires isolated synthetic modern559 listener on127.0.0.1:17236; never target a shared server"]
+fn modern559_live_private_fixture_gameplay() {
+    let mut c = join_guest("ModernProbe");
     assert_eq!(c.session.world.as_ref().unwrap().version, 27);
     assert_eq!(c.session.world.as_ref().unwrap().tiles.len(), 6000);
     assert_eq!(c.session.world.as_ref().unwrap().world_lock, Some(2449));
@@ -92,6 +97,10 @@ fn modern559_live_private_fixture_gameplay() {
     c.session.inventory.select(32);
     c.session.wrench_self().unwrap();
     dialog(&mut c, "popup");
+    assert_eq!(
+        c.session.dialog.as_ref().unwrap().popup_name.as_deref(),
+        Some("WrenchMenu")
+    );
     let click = |c: &mut Connection, name: &str| {
         let index = c
             .session
@@ -127,6 +136,14 @@ fn modern559_live_private_fixture_gameplay() {
     wait(&mut c, "boombox public", |s| {
         s.world.as_ref().unwrap().tiles[2453].flags & 0x80 != 0
     });
+    c.session.inventory.select(18);
+    for lit in [false, true] {
+        edit(&mut c, [53, 24]);
+        wait(&mut c, "torch toggle", |s| {
+            (s.world.as_ref().unwrap().tiles[2453].flags & 0x40 != 0) == lit
+        });
+    }
+    c.session.inventory.select(32);
     edit(&mut c, [52, 24]);
     dialog(&mut c, "sign_edit");
     c.session
@@ -145,11 +162,32 @@ fn modern559_live_private_fixture_gameplay() {
         |s| matches!(&s.world.as_ref().unwrap().tiles[2452].extra,Some(crate::world::TileExtra::Sign{label,..}) if label==b"hello world this is a sign!!!"),
     );
 
+    move_to(&mut c, [1472., 738.]);
+    edit(&mut c, [46, 24]);
+    dialog(&mut c, "door_edit");
+    c.session.dialog.as_mut().unwrap().checkboxes[0].checked = true;
+    c.session.close_dialog(true);
+    wait(&mut c, "door public", |s| {
+        s.world.as_ref().unwrap().tiles[2446].flags & 128 != 0
+    });
     move_to(&mut c, [1548., 738.]);
+    let mut guest = join_guest("PickerGuest");
+    let guest_id = guest.session.avatars.local_id.unwrap();
+    wait(&mut c, "remote guest", |s| {
+        s.avatars.actors.contains_key(&guest_id)
+    });
+    let player = &c.session.avatars.actors[&guest_id];
+    let user = player.user_id.unwrap();
+    let net = c.session.remote_at(player.position).unwrap();
+    assert_eq!(net, guest_id);
     for public in [true, false] {
         c.session.inventory.select(32);
         edit(&mut c, [49, 24]);
         dialog(&mut c, "lock_edit");
+        assert!(c.session.dialog.as_ref().unwrap().is_player_picker(0));
+        if public {
+            c.session.dialog.as_mut().unwrap().inputs[0].value = net.to_string();
+        }
         c.session
             .dialog
             .as_mut()
@@ -165,6 +203,11 @@ fn modern559_live_private_fixture_gameplay() {
         });
     }
 
+    assert!(
+        matches!(&c.session.world.as_ref().unwrap().tiles[2449].extra,Some(crate::world::TileExtra::Lock(lock)) if lock.access.contains(&user))
+    );
+    guest.session.quit();
+    guest.poll();
     move_to(&mut c, [1610., 738.]);
     c.session.inventory.select(2);
     edit(&mut c, [51, 23]);

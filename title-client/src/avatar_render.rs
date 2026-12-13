@@ -75,7 +75,7 @@ pub fn layers<'a>(
     } else {
         color(player.skin)
     };
-    let white = if shadow { [0, 0, 0, 128] } else { WHITE };
+
     let mut result = Vec::with_capacity(11);
     let mut arm = Layer::base(
         "game/player_arm.rttex",
@@ -101,7 +101,7 @@ pub fn layers<'a>(
         [32, 32],
         [center, bottom],
         2,
-        white,
+        skin,
     ));
     for (i, bob) in [player.pose.bob[1], player.pose.bob[0]]
         .into_iter()
@@ -121,7 +121,7 @@ pub fn layers<'a>(
             [8, 16],
             [x, bottom - 4.],
             0,
-            white,
+            skin,
         );
         leg.cell = [i as u32, 0];
         leg.scale = [1., height];
@@ -160,7 +160,7 @@ pub fn layers<'a>(
                         [32, 32],
                         [center, bottom + player.pose.bob[i]],
                         2,
-                        white,
+                        skin,
                     );
                     foot.cell = [
                         metadata.texture_x as u32,
@@ -295,6 +295,7 @@ mod tests {
             .find(|l| l.asset.ends_with("player_head.rttex"))
             .unwrap();
         assert_eq!(head.cell, [0, 0]);
+        assert_eq!(head.tint, first[0].tint);
         assert!(
             first
                 .iter()

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // In-memory interactions for one isolated world. No external messaging or reports.
 #pragma once
+static bool lock_reach(const Session&,int,int);
 namespace social {
 using V=wire::Variant;
 static void dialog(ENetPeer* peer,const std::string& script) {
@@ -37,9 +38,57 @@ static void appearance(ENetPeer* peer,const Session& s) {
     call_target(peer,s.id,{V::str("OnCountryState"),V::str(s.country)});
     call_target(peer,s.id,{V::str("OnSetClothing"),V::vec3(0,0,s.shorts?370.f:0.f),V::vec3(0,0,0),V::vec3(0,0,0),V::uint(s.skin),V::vec3(0,1,0)});
 }
+static void self_menu(ENetPeer* peer,const Session& s) {
+    dialog(peer,"add_popup_name|WrenchMenu|\nadd_player_info|`2"+safe_name(s.name)+"``|1|0|100|\n"
+        "add_spacer|small|\nadd_button|renew_pvp_license|Get Card Battle License|noflags|0|0|\nadd_spacer|small|\n"
+        "add_custom_button|set_online_status|image:|\n"
+        "add_custom_button|wardrobe_customization|image:|\n"
+        "add_custom_button|seed_diary_customization|image:|\n"
+        "add_custom_button|notebook_edit|image:|\n"
+        "add_custom_button|goals|image:|\n"
+        "add_custom_button|bonus|image:|\n"
+        "add_custom_button|my_worlds|image:|\n"
+        "add_custom_button|alist|image:|\n"
+        "add_custom_button|emojis|image:|\n"
+        "add_custom_button|marvelous_missions|image:|\n"
+        "add_custom_button|title_edit|image:|\n"
+        "add_custom_button|trade_scan|image:|\n"
+        "add_custom_button|pets|image:|\n"
+        "add_custom_button|wrench_customization|image:|\n"
+        "add_custom_button|open_worldlock_storage|image:|\n"
+        "add_spacer|small|\nadd_textbox|Surgeon Level: 0|left|\nend_dialog|popup||Continue|\nadd_quick_exit|\n");
+}
+static std::string door_label="Portal";
+static bool tile_tool(ENetPeer* peer,Session& s,unsigned tool,unsigned x,unsigned y) {
+    if(x>=100 || y>=60) return false;
+    const auto i=x+y*100;
+    auto item=test_game.foreground[i];
+    if(!((tool==18 && item==696)||(tool==32 && item==12))) return false;
+    if(s.respawn_at || !lock_reach(s,x,y) || !test_game.can_edit(i,s.user_id())) return true;
+    if(item==696) {
+        test_game.fixture_tiles[i].flags^=0x40;
+        for(auto& entry:world_players) send_bytes(entry.first,test_game.lock_update(i));
+    } else {
+        dialog(peer,"add_label_with_icon|big|Edit Door|left|12|\nembed_data|tilex|"+std::to_string(x)+"\nembed_data|tiley|"+std::to_string(y)
+            +"\nadd_text_input|label|Label|"+door_label+"|32|\nadd_checkbox|public|Public|"+((test_game.fixture_tiles[i].flags&128)?"1":"0")+"\nend_dialog|door_edit|Cancel|Save|\n");
+        s.edit_door=int(i);
+    }
+    return true;
+}
 static bool handle(ENetPeer* peer,Session& s,const std::map<std::string,std::string>& f) {
     if(s.phase!=Phase::world || !world_players.count(peer)) return false;
     auto action=field(f,"action");
+    if(action=="dialog_return" && field(f,"dialog_name")=="door_edit"){
+        int i=s.edit_door; s.edit_door=-1;
+        auto label=field(f,"label");
+        if(i!=2446 || test_game.foreground[i]!=12 || s.respawn_at || !lock_reach(s,46,24) || !test_game.can_edit(i,s.user_id())
+            || label.size()>32 || label.find_first_of("|\r\n")!=std::string::npos) return true;
+        door_label=label;
+        wire::Writer door(64); door.u8(1); door.str16(label); door.u8(0);
+        test_game.fixture_tiles[i]={uint16_t(field(f,"public")=="1"?129:1),0,door.data};
+        for(auto& entry:world_players) send_bytes(entry.first,test_game.lock_update(i));
+        return true;
+    }
     if(action=="setSkin") {
         auto value=field(f,"color");
         if(value.empty() || value.size()>10 || value.find_first_not_of("0123456789")!=std::string::npos) return true;

@@ -99,6 +99,22 @@ edit('session.hpp','    auto inv=wire::update(9,s.inventory.serialize());','''  
 # All additional dialogs are fixture policy and carry no claim of native-server implementation.
 edit('session.hpp','''    if(lock_dialog(peer,s,f)) return;''','''    if(s.phase==Phase::world && field(f,"action")=="dialog_return" && field(f,"dialog_name")=="lock_edit") {
         auto mapped=f; mapped["dialog_name"]="world_lock_edit"; mapped["public"]=field(f,"checkbox_public");
+        if(s.lock_edit_index<0) return;
+        auto current=test_game.lock_at(size_t(s.lock_edit_index));
+        if(!current) return;
+        std::string access;
+        for(auto user:current->access) access+=(access.empty()?"":",")+std::to_string(user);
+        auto selected=field(f,"playerNetID");
+        if(!selected.empty()) {
+            bool found=false;
+            for(auto& [other,player]:world_players) {
+                if(other==peer || other->state!=ENET_PEER_STATE_CONNECTED || selected!=std::to_string(player->id)) continue;
+                access+=(access.empty()?"":",")+std::to_string(player->user_id());
+                found=true; break;
+            }
+            if(!found){say(peer,"Player unavailable.");return;}
+        }
+        mapped["access"]=access;
         if(lock_dialog(peer,s,mapped)) return;
     }
     if(s.phase==Phase::world && field(f,"action")=="dialog_return" && field(f,"dialog_name")=="sign_edit") {
@@ -122,7 +138,7 @@ edit('session.hpp','''    if(lock_dialog(peer,s,f)) return;''','''    if(s.phase
         say(peer,result.event); return;
     }
     if(s.phase==Phase::world && field(f,"action")=="wrench") {
-        call(peer,{wire::Variant::str("OnDialogRequest"),wire::Variant::str("add_label|big|Synthetic self wrench|left|\\nadd_button|seed_diary_customization|Seed Diary|noflags|0|0|\\nend_dialog|popup||Continue|\\n")}); return;
+        social::self_menu(peer,s); return;
     }
     { const auto action=field(f,"action");
     if(s.phase==Phase::world && (action=="store" || action=="storenavigate" || action=="buy")) {
@@ -204,7 +220,11 @@ edit('session.hpp','''    if((subtype==3 || subtype==11) && s.phase==Phase::worl
         call(peer,{wire::Variant::str("OnDialogRequest"),wire::Variant::str("add_text_input|sign_text|Text|modern559 fixture sign|128|\\nembed_data|tilex|52\\nembed_data|tiley|24\\nend_dialog|sign_edit|Cancel|OK|\\n")}); return;
     }
     if((subtype==3 || subtype==11) && s.phase==Phase::world && n==60) {''')
-edit('session.hpp','add_checkbox|public|Public building access|','add_checkbox|checkbox_public|Public building access|')
+edit('session.hpp','World Permissions|left|','Edit My First World Lock|left|')
+edit('session.hpp','add_textbox|Owner user ID: "+std::to_string(lock->owner)+"|left|','add_label|small|Access list:|left|')
+edit('session.hpp','add_text_input|access|Access user IDs (comma separated)|"+access+"|512|',
+     r'add_spacer|small|\nadd_textbox|"+(access.empty()?"Currently, you are the only one with access.":std::to_string(lock->access.size())+" additional players have access.")+"|left|\nadd_spacer|small|\nadd_player_picker|playerNetID|Add|')
+edit('session.hpp','add_checkbox|public|Public building access|','add_checkbox|checkbox_public|Allow anyone to Build and Break|')
 edit('session.hpp','end_dialog|world_lock_edit|Cancel|Save|','end_dialog|lock_edit|Cancel|Save|')
 
 
@@ -212,6 +232,7 @@ edit('session.hpp','end_dialog|world_lock_edit|Cancel|Save|','end_dialog|lock_ed
 (root/"modern_social.hpp").write_bytes((Path(__file__).resolve().parents[1]/"server-support"/"modern_social.hpp").read_bytes())
 edit("session.hpp","struct Session {", """#include <set>
 struct Session {
+    int edit_door=-1;
     unsigned checkpoint=2450;
     bool adventure=false, starter=false, shorts=true;
     uint32_t skin=2190853119u;
@@ -239,6 +260,7 @@ edit("session.hpp",'say(player.first,s.name+": "+text);','if(player.second->igno
 edit("session.hpp","if((subtype==3 || subtype==11) && s.phase==Phase::world && n==60) {", """if(subtype==3 && n==60 && travel::world()=="BUYWINGS" && wire::at32(p+24)==18) {
         say(peer,"This fixture world has NOPUNCH enabled."); return;
     }
+    if(subtype==3 && n==60 && s.phase==Phase::world && social::tile_tool(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52))) return;
     if((subtype==3 || subtype==11) && s.phase==Phase::world && n==60) {""")
 
 print("Patched copied listener for synthetic 5.62 protocol 228 validation")

@@ -1113,6 +1113,21 @@ impl Session {
         }
         Ok(())
     }
+    pub fn remote_at(&self, point: [f32; 2]) -> Option<i32> {
+        self.avatars
+            .actors
+            .values()
+            .filter(|p| {
+                !p.local
+                    && !p.invisible
+                    && (0..2).all(|axis| {
+                        point[axis] >= p.position[axis]
+                            && point[axis] < p.position[axis] + p.size[axis]
+                    })
+            })
+            .map(|p| p.net_id)
+            .min()
+    }
     pub fn interact_at(&mut self, point: [f32; 2]) -> Result<bool, String> {
         if point
             .iter()
@@ -1121,20 +1136,7 @@ impl Session {
             return Err("invalid interaction point".into());
         }
         if self.profile.modern() && self.inventory.selected == 32 {
-            let target = self
-                .avatars
-                .actors
-                .values()
-                .filter(|p| {
-                    !p.local
-                        && !p.invisible
-                        && (0..2).all(|axis| {
-                            point[axis] >= p.position[axis]
-                                && point[axis] < p.position[axis] + p.size[axis]
-                        })
-                })
-                .map(|p| p.net_id)
-                .min();
+            let target = self.remote_at(point);
             if let Some(id) = target {
                 return self.wrench_player(id);
             }

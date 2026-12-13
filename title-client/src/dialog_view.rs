@@ -339,11 +339,13 @@ mod tests {
 #[derive(Default)]
 pub struct View {
     pub revision: u64,
+    pub picking: Option<usize>,
     pub focus: Option<usize>,
     pub selected: bool,
     pub scroll: f32,
 }
 struct Row {
+    column: Option<usize>,
     record: usize,
     y: f32,
     height: f32,
@@ -395,6 +397,12 @@ fn wrap(res: &Resources, text: &str, scale: f32, max: f32) -> String {
 // The remote wrench menu in the 1024x768 reference is narrower than
 // ordinary dialogs. The local player also uses the popup dialog name.
 fn body_width(dialog: &Dialog) -> f32 {
+    if dialog.name == "lock_edit" {
+        return 688.;
+    }
+    if dialog.popup_name.as_deref() == Some("WrenchMenu") {
+        return 880.;
+    }
     if dialog.name == "popup"
         && dialog
             .records
@@ -411,7 +419,34 @@ fn layout(dialog: &Dialog, res: &Resources) -> (Vec<Row>, f32) {
     let body_width = body_width(dialog);
     let mut y = 5.;
     let mut rows = Vec::new();
+    let mut column = 0;
     for (index, record) in dialog.records.iter().enumerate() {
+        if dialog.popup_name.as_deref() == Some("WrenchMenu")
+            && let Record::Button { name, text } = record
+            && dialog.presentation.iter().any(|line| {
+                line.strip_prefix("add_custom_button|")
+                    .and_then(|s| s.split('|').next())
+                    == Some(name.as_str())
+            })
+        {
+            rows.push(Row {
+                column: Some(column),
+                record: index,
+                y,
+                height: 104.,
+                text: text.clone(),
+            });
+            column += 1;
+            if column == 5 {
+                column = 0;
+                y += 116.;
+            }
+            continue;
+        }
+        if column != 0 {
+            column = 0;
+            y += 116.;
+        }
         let (text, height) = match record {
             Record::Spacer { big } => (
                 String::new(),
@@ -461,6 +496,7 @@ fn layout(dialog: &Dialog, res: &Resources) -> (Vec<Row>, f32) {
             height
         };
         rows.push(Row {
+            column: None,
             record: index,
             y,
             height,
@@ -474,7 +510,7 @@ fn layout(dialog: &Dialog, res: &Resources) -> (Vec<Row>, f32) {
             y += 5.;
         }
     }
-    let button_y = y + 9.;
+    let button_y = y + 9. + if column != 0 { 116. } else { 0. };
     (rows, button_y)
 }
 pub fn scroll_limit(dialog: &Dialog, res: &Resources) -> f32 {
@@ -490,6 +526,37 @@ pub fn draw(
 ) {
     // Use the captured 1024x768 logical space; responsive fitting is rewrite policy.
     let s = (c.width as f32 / 1024.).min(c.height as f32 / 768.);
+    if view.picking.is_some() {
+        c.hits.clear();
+        for (text, y, w, color) in [
+            ("Select a player", 142., 342., [33, 102, 130, 210]),
+            ("Cancel", 608., 166., [225, 0, 0, 255]),
+        ] {
+            let r = Rect {
+                x: (c.width as f32 - w * s) * 0.5,
+                y: y * s,
+                w: w * s,
+                h: 66. * s,
+            };
+            c.rect(r, color);
+            c.text(
+                &res.big,
+                text,
+                r.x + 12. * s,
+                r.y + 6. * s,
+                0.59 * s,
+                WHITE,
+                false,
+            );
+            if text == "Cancel" {
+                c.hits.push(Hit {
+                    rect: r,
+                    action: Action::DialogCancel,
+                });
+            }
+        }
+        return;
+    }
     let body_width = body_width(dialog);
     let (rows, button_y) = layout(dialog, res);
     let total = button_y + 67.23079 + 7.;
@@ -523,6 +590,41 @@ pub fn draw(
         match &dialog.records[row.record] {
             Record::Spacer { .. } => {}
             Record::Button { .. } | Record::Link { .. } => {
+                if let Some(col) = row.column {
+                    let r = Rect {
+                        x: x + col as f32 * 169. * s,
+                        y: top,
+                        w: 158. * s,
+                        h: 104. * s,
+                    };
+                    c.rect(r, WHITE);
+                    c.rect(
+                        Rect {
+                            x: r.x + 3. * s,
+                            y: r.y + 3. * s,
+                            w: r.w - 6. * s,
+                            h: r.h - 6. * s,
+                        },
+                        [33, 181, 213, 255],
+                    );
+                    let scale = 0.32_f32.min(143. / width(res, &row.text, 1.).max(1.));
+                    c.text(
+                        &res.big,
+                        &row.text,
+                        r.x + (r.w - width(res, &row.text, scale) * s) * 0.5,
+                        r.y + 40. * s,
+                        scale * s,
+                        WHITE,
+                        true,
+                    );
+                    if r.y >= body.y && r.y + r.h <= body.y + body.h {
+                        c.hits.push(Hit {
+                            rect: r,
+                            action: Action::DialogButton(row.record),
+                        });
+                    }
+                    continue;
+                }
                 let budget = body_width - 40.;
                 let scale = 0.61538464
                     * ((budget - 20.) / width(res, &row.text, 0.61538464).max(1.)).min(1.);
@@ -585,6 +687,51 @@ pub fn draw(
                 c.text(&res.big, &row.text, left, top, scale * s, WHITE, false);
             }
             Record::Textbox { center, .. } => {
+                if row.text.starts_with("Level ")
+                    && let Some(info) = dialog
+                        .presentation
+                        .iter()
+                        .find(|s| s.starts_with("add_player_info|"))
+                    && let [_, _, level, xp, total, ..] =
+                        info.split('|').collect::<Vec<_>>().as_slice()
+                    && let (Ok(value), Ok(max)) = (xp.parse::<u32>(), total.parse::<u32>())
+                {
+                    let bar = Rect {
+                        x: x + 92. * s,
+                        y: top + 6. * s,
+                        w: 204. * s,
+                        h: 18. * s,
+                    };
+                    c.rect(bar, [0, 0, 0, 255]);
+                    c.rect(
+                        Rect {
+                            x: bar.x + 2. * s,
+                            y: bar.y + 2. * s,
+                            w: 200. * s * value.min(max) as f32 / max.max(1) as f32,
+                            h: 14. * s,
+                        },
+                        WHITE,
+                    );
+                    c.text(
+                        &res.big,
+                        &format!("Level {level}"),
+                        x,
+                        top,
+                        0.35 * s,
+                        WHITE,
+                        false,
+                    );
+                    c.text(
+                        &res.big,
+                        &format!("({value}/{max})"),
+                        x + 304. * s,
+                        top,
+                        0.35 * s,
+                        WHITE,
+                        false,
+                    );
+                    continue;
+                }
                 let left = if *center {
                     body.x + (body.w - width(res, &row.text, 0.48) * s) * 0.5
                 } else {
@@ -612,6 +759,34 @@ pub fn draw(
             }
             Record::Input(index) => {
                 let input = &dialog.inputs[*index];
+                if dialog.is_player_picker(*index) {
+                    let r = Rect {
+                        x,
+                        y: top,
+                        w: 105. * s,
+                        h: 49. * s,
+                    };
+                    c.rect(r, [135, 184, 204, 255]);
+                    c.text(&res.big, &row.text, x + 8. * s, top, 0.55 * s, WHITE, true);
+                    if !input.value.is_empty() {
+                        c.text(
+                            &res.big,
+                            "Player selected",
+                            x + 120. * s,
+                            top,
+                            0.48 * s,
+                            WHITE,
+                            false,
+                        );
+                    }
+                    if body.contains(r.x, r.y) && r.y + r.h <= body.y + body.h {
+                        c.hits.push(Hit {
+                            rect: r,
+                            action: Action::DialogInput(*index),
+                        });
+                    }
+                    continue;
+                }
                 let displayed = input.display_value();
                 let label = width(res, &row.text, 0.48);
                 c.text(&res.big, &row.text, x, top + 5. * s, 0.48 * s, WHITE, false);
