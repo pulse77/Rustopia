@@ -91,6 +91,21 @@ pub enum State {
     Disconnected,
     Failed(String),
 }
+impl State {
+    /// Admission is distinct from transport readiness and account confirmation.
+    pub fn admitted(&self) -> bool {
+        matches!(
+            self,
+            Self::AwaitItems { .. }
+                | Self::ItemsValidated { .. }
+                | Self::CheckingMedia
+                | Self::AwaitWorldSelect
+                | Self::WorldSelectReady
+                | Self::JoiningWorld
+                | Self::WorldLoaded
+        )
+    }
+}
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ItemSource {
     Cached,
@@ -218,6 +233,9 @@ impl Session {
         }
     }
     pub fn disconnected(&mut self) {
+        self.options.auth_session = None;
+        self.account_update = None;
+        self.has_grow_id = false;
         self.confirmed_account = None;
         self.logon_rejected = false;
         self.grow_id_deadline = None;
@@ -243,6 +261,9 @@ impl Session {
         self.outgoing.clear();
     }
     pub fn fail(&mut self, error: impl Into<String>) {
+        self.options.auth_session = None;
+        self.account_update = None;
+        self.has_grow_id = false;
         self.grow_id_deadline = None;
         self.confirmed_account = None;
         self.sounds.clear();
@@ -266,7 +287,19 @@ impl Session {
         self.pending.clear();
         self.outgoing.clear();
     }
+    // Connection-relative time is shared by all transports, including
+    // while waiting for ENet and the application hello.
+    fn expire_account(&mut self, now: Duration) -> bool {
+        if self.options.auth_session.as_ref().is_some_and(|s| now >= s.expires_in) {
+            self.fail("Account session expired. Sign in again.");
+            return true;
+        }
+        false
+    }
     pub fn tick(&mut self, now: Duration) -> Result<(), String> {
+        if self.expire_account(now) {
+            return Ok(());
+        }
         self.clock = now;
         self.advance_zoom();
         self.expire_notice();
@@ -343,6 +376,9 @@ impl Session {
         self.outgoing.0.pop_front()
     }
     pub fn receive(&mut self, bytes: &[u8], now: Duration) -> Result<(), String> {
+        if self.expire_account(now) {
+            return Ok(());
+        }
         self.clock = now;
         self.advance_zoom();
         self.expire_notice();

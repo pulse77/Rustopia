@@ -541,3 +541,55 @@ fn redirect_clears_previous_identity_confirmation() {
     s.take_redirect().unwrap();
     assert!(s.confirmed_account.is_none());
 }
+
+#[test]
+fn account_expiry_during_transport_discards_identity_before_hello() {
+    use crate::network::auth::{AccountInfo, AuthSession, SessionToken};
+    for disconnect in [false, true] {
+        let mut s = Session::with_options(
+            "Guest",
+            None,
+            ConnectionOptions {
+                profile: ProtocolVersion::Modern562,
+                auth_session: Some(AuthSession {
+                    token: SessionToken::new("synthetic"),
+                    account: AccountInfo::new("TestOne", "fixture", 0),
+                    expires_in: Duration::from_millis(50),
+                }),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        s.connected(Duration::ZERO);
+        if disconnect {
+            s.disconnected();
+        } else {
+            s.receive(&[1, 0, 0, 0], Duration::from_millis(50)).unwrap();
+            assert!(matches!(s.state, State::Failed(_)));
+        }
+        assert!(s.options.auth_session.is_none());
+        assert!(s.take_outgoing().is_none());
+        assert!(!s.logon_rejected);
+    }
+}
+
+#[test]
+fn confirmation_clock_requires_game_admission() {
+    for state in [
+        State::Connecting,
+        State::AwaitHello,
+        State::AwaitAcceptance,
+        State::Disconnected,
+        State::Failed("timeout".into()),
+    ] {
+        assert!(!state.admitted());
+    }
+    for state in [
+        State::AwaitItems { hash: 1 },
+        State::CheckingMedia,
+        State::WorldSelectReady,
+        State::WorldLoaded,
+    ] {
+        assert!(state.admitted());
+    }
+}

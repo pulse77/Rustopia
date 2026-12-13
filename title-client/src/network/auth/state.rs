@@ -160,7 +160,7 @@ impl AuthState {
         }
     }
     pub fn is_authenticated(&self) -> bool {
-        matches!(self, Self::Authenticated { .. })
+        matches!(self, Self::Authenticated { .. }) && !self.is_expired(Instant::now())
     }
     pub fn is_busy(&self) -> bool {
         matches!(
@@ -178,6 +178,79 @@ impl AuthState {
             _ => false,
         }
     }
+    /// Invalidate game admission without restarting the identity provider's clock.
+    pub fn require_confirmation(&mut self) {
+        if let Self::Authenticated {
+            account,
+            token,
+            expires_at,
+        } = self
+        {
+            *self = Self::AwaitingGameServer {
+                account: account.clone(),
+                token: token.clone(),
+                expires_at: *expires_at,
+            };
+        }
+    }
+    /// Only admission starts the confirmation clock. Returns true once per
+    /// confirmed connection. The transport and endpoint are deliberately opaque.
+    pub fn observe_admission(
+        &mut self,
+        admitted: bool,
+        confirmed: Option<&str>,
+        deadline: &mut Option<Instant>,
+        now: Instant,
+    ) -> Result<bool, &'static str> {
+        if self.is_expired(now) {
+            let reason = "Session expired. Sign in again.";
+            *self = Self::Expired {
+                message: reason.into(),
+            };
+            *deadline = None;
+            return Err(reason);
+        }
+        if !admitted || confirmed.is_none() {
+            self.require_confirmation();
+        }
+        if !admitted || !self.is_account() {
+            *deadline = None;
+            return Ok(false);
+        }
+        let reason = match confirmed {
+            Some(name)
+                if self
+                    .account()
+                    .is_some_and(|a| name.eq_ignore_ascii_case(&a.name)) =>
+            {
+                *deadline = None;
+                if let Self::AwaitingGameServer {
+                    account,
+                    token,
+                    expires_at,
+                } = self
+                {
+                    *self = Self::Authenticated {
+                        account: account.clone(),
+                        token: token.clone(),
+                        expires_at: *expires_at,
+                    };
+                    return Ok(true);
+                }
+                return Ok(false);
+            }
+            Some(_) => "Game server confirmed a different account identity.",
+            None if now < *deadline.get_or_insert_with(|| now + Duration::from_secs(10)) => {
+                return Ok(false);
+            }
+            None => "Game server did not confirm the account identity.",
+        };
+        *deadline = None;
+        *self = Self::Rejected {
+            message: reason.into(),
+        };
+        Err(reason)
+    }
     /// Reconstruct the provider session for a game connection, preserving the
     /// remaining lifetime. Returns None for guest/rejected states.
     pub fn session(&self) -> Option<AuthSession> {
@@ -192,9 +265,10 @@ impl AuthState {
                 token,
                 expires_at,
             } => {
-                let remaining = expires_at
-                    .saturating_duration_since(Instant::now())
-                    .max(Duration::from_secs(1));
+                let remaining = expires_at.checked_duration_since(Instant::now())?;
+                if remaining.is_zero() {
+                    return None;
+                }
                 Some(AuthSession {
                     token: token.clone(),
                     account: account.clone(),

@@ -742,20 +742,8 @@ impl Client {
                         Some("Sign in with a Grow ID before connecting as an account.".into());
                     return;
                 };
-                if let (Some(account), Some(token)) = (self.auth.account(), self.auth.token()) {
-                    let account = account.clone();
-                    let token = token.clone();
-                    let expires_at = std::time::Instant::now() + session.expires_in;
-                    // A new game connection, including a reconnect with a
-                    // retained token, must obtain a fresh confirmation.
-                    self.auth = AuthState::AwaitingGameServer {
-                        account,
-                        token,
-                        expires_at,
-                    };
-                    self.auth_confirm_deadline =
-                        Some(std::time::Instant::now() + std::time::Duration::from_secs(10));
-                }
+                self.auth.require_confirmation();
+                self.auth_confirm_deadline = None;
                 options.auth_session = Some(session);
             } else {
                 options.auth_session = None;
@@ -872,10 +860,9 @@ impl Client {
                         token: session.token.clone(),
                         expires_at: session.expires_at(),
                     };
-                    self.auth_confirm_deadline =
-                        Some(std::time::Instant::now() + std::time::Duration::from_secs(10));
+                    self.auth_confirm_deadline = None;
                     self.message = Some(format!(
-                        "Signed in as {}; connecting to the game server...",
+                        "Connecting as {}; waiting for game-server confirmation...",
                         session.account.name
                     ));
                     self.begin_connect(time);
@@ -1771,75 +1758,42 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
     connection.poll();
     if client.connection_options.profile.modern() {
         if client.auth_account_mode {
-            let awaiting = if let crate::network::auth::AuthState::AwaitingGameServer {
-                account,
-                token,
-                expires_at,
-            } = &client.auth
+            // A failed transport is not an identity rejection. Drop this
+            // attempt before evaluating the independent confirmation timer.
+            if !connection.session.logon_rejected
+                && matches!(
+                    connection.session.state,
+                    crate::network::State::Failed(_) | crate::network::State::Disconnected
+                )
             {
-                Some((account.clone(), token.clone(), *expires_at))
-            } else {
-                None
-            };
-            if let Some((account, token, expires_at)) = awaiting {
-                if let Some(confirmed) = connection.session.confirmed_account.as_deref() {
-                    if confirmed.eq_ignore_ascii_case(&account.name) {
-                        client.auth = crate::network::auth::AuthState::Authenticated {
-                            account: account.clone(),
-                            token,
-                            expires_at,
-                        };
-                        client.auth_confirm_deadline = None;
-                        client.message = Some(format!("Signed in as {}", account.name));
-                        client.auth_password.clear();
-                    } else {
-                        let message =
-                            "Game server confirmed a different account identity.".to_string();
-                        client.auth = crate::network::auth::AuthState::Rejected {
-                            message: message.clone(),
-                        };
-                        client.auth_confirm_deadline = None;
-                        client.auth_password.clear();
-                        client.message = Some(message);
-                        connection.session.quit();
-                        connection.poll();
-                        client.connection = None;
-                        client.navigate(Page::Online, time.elapsed_secs());
-                        return;
-                    }
-                } else if client
-                    .auth_confirm_deadline
-                    .is_some_and(|deadline| std::time::Instant::now() >= deadline)
-                {
-                    let message = "Game server did not confirm the account identity.".to_string();
-                    client.auth = crate::network::auth::AuthState::Rejected {
-                        message: message.clone(),
-                    };
-                    client.auth_confirm_deadline = None;
-                    client.message = Some(message);
+                client.auth = AuthState::LoggedOut;
+                client.auth_confirm_deadline = None;
+                client.auth_password.clear();
+                client.selector.waiting = false;
+                client.navigate(Page::Online, time.elapsed_secs());
+                client.message = Some(connection.status());
+                return;
+            }
+            let client = &mut *client;
+            match client.auth.observe_admission(
+                connection.session.state.admitted(),
+                connection.session.confirmed_account.as_deref(),
+                &mut client.auth_confirm_deadline,
+                std::time::Instant::now(),
+            ) {
+                Ok(true) => {
+                    client.message = client.auth.status_line();
+                    client.auth_password.clear();
+                }
+                Ok(false) => {}
+                Err(reason) => {
+                    client.auth_password.clear();
                     connection.session.quit();
                     connection.poll();
-                    client.connection = None;
                     client.navigate(Page::Online, time.elapsed_secs());
+                    client.message = Some(reason.into());
                     return;
                 }
-            }
-            if matches!(
-                client.auth,
-                crate::network::auth::AuthState::Authenticated { .. }
-            ) && connection.session.confirmed_account.is_none()
-                && let Some(session) = client.auth.session()
-                && let Some(account) = client.auth.account().cloned()
-                && let Some(token) = client.auth.token().cloned()
-            {
-                client.auth = crate::network::auth::AuthState::AwaitingGameServer {
-                    account,
-                    token,
-                    expires_at: std::time::Instant::now() + session.expires_in,
-                };
-                client.auth_confirm_deadline =
-                    Some(std::time::Instant::now() + std::time::Duration::from_secs(10));
-                client.message = Some("Waiting for account confirmation...".into());
             }
             if connection.session.logon_rejected {
                 let message = connection

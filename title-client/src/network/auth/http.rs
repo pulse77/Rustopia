@@ -150,6 +150,9 @@ impl HttpAuthProvider {
                         .into(),
                 ));
             }
+            if response.expires_in == Some(0) {
+                return Err(AuthError::Expired("Session already expired.".into()));
+            }
             Ok(AuthSession {
                 token: SessionToken::new(token),
                 account: AccountInfo::new(
@@ -289,6 +292,11 @@ mod tests {
             .unwrap();
         assert_eq!(session.account.name, "TestOne");
         assert_eq!(session.expires_in, Duration::from_secs(30));
+        let expired = parse_response(br#"{"status":"success","token":"fixture","expires_in":0,"account":{"name":"TestOne"}}"#).unwrap();
+        assert!(matches!(
+            HttpAuthProvider::new("http://127.0.0.1:1/mock-auth").unwrap().response_session(expired),
+            Err(AuthError::Expired(_))
+        ));
         assert!(!format!("{session:?}").contains("secret-token"));
         let failure = parse_response(
             br#"{"status":"failed","code":"invalid_credentials","message":"Invalid password."}"#,

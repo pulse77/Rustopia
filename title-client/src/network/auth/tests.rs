@@ -112,12 +112,34 @@ fn local_expiry_is_detected_and_supplies_no_live_session() {
         expires_at: std::time::Instant::now() - Duration::from_secs(1),
     };
     assert!(expired.is_expired(std::time::Instant::now()));
-    // session() clips the remaining lifetime to one second; callers must check
-    // is_expired before using it. connect_endpoint/poll_auth do that.
-    assert_eq!(
-        expired.session().unwrap().expires_in,
-        Duration::from_secs(1)
+    assert!(expired.session().is_none());
+    assert!(!expired.is_authenticated());
+    let mut pending = expired;
+    pending.require_confirmation();
+    assert!(pending.session().is_none());
+}
+
+#[test]
+fn reconfirmation_preserves_the_provider_deadline() {
+    let session = wait(
+        MockProvider::success("TestOne")
+            .begin("TestOne", "pw")
+            .unwrap(),
+    )
+    .unwrap();
+    let deadline = std::time::Instant::now() + Duration::from_secs(60);
+    let mut auth = AuthState::Authenticated {
+        account: session.account,
+        token: session.token,
+        expires_at: deadline,
+    };
+    auth.require_confirmation();
+    auth.require_confirmation();
+    assert!(!auth.is_authenticated());
+    assert!(
+        matches!(auth, AuthState::AwaitingGameServer { expires_at, .. } if expires_at == deadline)
     );
+    assert!(auth.is_expired(deadline));
 }
 
 #[test]
@@ -138,4 +160,39 @@ fn public_game_connections_are_rejected_before_any_socket() {
     assert!(crate::network::is_private_ip("127.0.0.1".parse().unwrap()));
     assert!(crate::network::is_private_ip("10.1.2.3".parse().unwrap()));
     assert!(!crate::network::is_private_ip("8.8.8.8".parse().unwrap()));
+}
+
+#[test]
+fn confirmation_timer_starts_only_after_admission_and_resets_on_transport_change() {
+    let session = wait(
+        MockProvider::success("TestOne")
+            .begin("TestOne", "pw")
+            .unwrap(),
+    )
+    .unwrap();
+    let now = std::time::Instant::now();
+    let mut auth = AuthState::AwaitingGameServer {
+        account: session.account,
+        token: session.token,
+        expires_at: now + Duration::from_secs(120),
+    };
+    let mut timer = None;
+    let mut observe = |admitted, name: Option<&str>, seconds| {
+        auth.observe_admission(
+            admitted,
+            name,
+            &mut timer,
+            now + Duration::from_secs(seconds),
+        )
+    };
+    assert_eq!(observe(false, Some("TestOne"), 0), Ok(false));
+    assert_eq!(observe(true, None, 15), Ok(false));
+    assert_eq!(observe(true, Some("TestOne"), 16), Ok(true));
+    assert_eq!(observe(true, Some("TestOne"), 17), Ok(false));
+    assert_eq!(observe(false, None, 20), Ok(false));
+    assert_eq!(observe(true, None, 40), Ok(false));
+    assert_eq!(observe(true, None, 49), Ok(false));
+    assert!(observe(true, None, 50).is_err());
+    assert!(auth.session().is_none());
+    assert!(timer.is_none());
 }
