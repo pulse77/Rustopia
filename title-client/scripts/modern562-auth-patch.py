@@ -125,6 +125,9 @@ edit('session.hpp', r'''        call(peer,{wire::Variant::str(options.login_call
         call(peer,{wire::Variant::str(callback),wire::Variant::uint(items.checksum),
             wire::Variant::str(cdn),wire::Variant::str("/"),wire::Variant::str(""),
             wire::Variant::str("proto="+std::to_string(options.server_protocol)+"|")});
-        if(token_login) call(peer,{wire::Variant::str("SetHasGrowID"),wire::Variant::sint(1),wire::Variant::str(s.name)});
+        if(token_login && !mock_auth_suppress_confirmation().load()) {
+            const std::string confirmed = mock_auth_confirm_mismatch().load() ? "WrongAccount" : s.name;
+            call(peer,{wire::Variant::str("SetHasGrowID"),wire::Variant::sint(1),wire::Variant::str(confirmed)});
+        }
         transition(peer,s,Phase::accepted,std::string(token_login?"token=":(account?"GrowID=":"guest="))+s.name+" item-hash="+std::to_string(items.checksum));''')
 print(f'patched synthetic auth fixture: {root}')

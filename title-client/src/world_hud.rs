@@ -11,6 +11,7 @@ use std::collections::HashMap;
 pub struct Hud {
     pub gems: u64,
     pub has_grow_id: bool,
+    pub authenticated: bool,
     pub inventory_open: bool,
     pub console_open: bool,
     pub menu_open: bool,
@@ -62,6 +63,7 @@ impl Default for Hud {
         Self {
             gems: 0,
             has_grow_id: false,
+            authenticated: false,
             inventory_open: true,
             console_open: true,
             menu_open: false,
@@ -835,7 +837,7 @@ pub fn draw(
             [135, 184, 204, 255],
             sx,
         );
-        for (i, (label, a)) in [
+        let mut rows = vec![
             ("Exit World", Action::LeaveWorld),
             ("Respawn", Action::WorldRespawn),
             ("Options", Action::WorldOptions),
@@ -844,12 +846,16 @@ pub fn draw(
             } else {
                 ("Get GrowID (`5It's free!``)", Action::WorldGrowId)
             },
-            ("Back", Action::WorldMenuBack),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let r = rect(v, [260., 140. + 123. * i as f32, 1018., 105.]);
+        ];
+        if hud.authenticated {
+            rows.push(("Logout", Action::Logout));
+        }
+        rows.push(("Back", Action::WorldMenuBack));
+        let row_count = rows.len();
+        let spacing = if row_count > 5 { 100. } else { 123. };
+        let row_height = if row_count > 5 { 90. } else { 105. };
+        for (i, (label, a)) in rows.into_iter().enumerate() {
+            let r = rect(v, [260., 130. + spacing * i as f32, 1018., row_height]);
             if i == 3 && !hud.has_grow_id {
                 let height = 108. * sy;
                 let scale = height / res.big.line_height as f32;
@@ -868,7 +874,15 @@ pub fn draw(
                     x += res.big.text_width(text, scale);
                 }
             } else {
-                centered(c, res, label, r, 108. * sy, WHITE, true);
+                centered(
+                    c,
+                    res,
+                    label,
+                    r,
+                    if row_count > 5 { 96. } else { 108. } * sy,
+                    WHITE,
+                    true,
+                );
             }
             hit(c, r, a);
         }

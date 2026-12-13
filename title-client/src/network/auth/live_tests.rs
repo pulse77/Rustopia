@@ -331,3 +331,22 @@ fn auth_live_cancel_during_authentication_and_pending_connection() {
     drop(pending);
     control("control", &[("accept_delay_ms", "0")]);
 }
+
+#[test]
+#[ignore = "requires the synthetic auth fixture"]
+fn auth_live_reconnect_requires_a_fresh_identity_confirmation() {
+    let session = login("test1", "testpass");
+    let mut first = connect(Some(session.clone()), "TestOne");
+    assert_eq!(first.session.confirmed_account.as_deref(), Some("TestOne"));
+    drop(first);
+
+    control("control", &[("suppress_confirmation", "1")]);
+    let mut second = connect(Some(session), "TestOne");
+    assert!(
+        second.session.confirmed_account.is_none(),
+        "new connection reused the previous identity confirmation"
+    );
+    assert_eq!(second.session.state, State::WorldSelectReady);
+    drop(second);
+    control("control", &[("suppress_confirmation", "0")]);
+}

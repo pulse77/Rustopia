@@ -517,3 +517,27 @@ fn modern_redirect_rejects_public_transfer_endpoints() {
     let error = s.callback_for(-1, slots).unwrap_err();
     assert!(error.contains("non-private"), "{error}");
 }
+
+#[test]
+fn redirect_clears_previous_identity_confirmation() {
+    let mut s = Session::with_options(
+        "Probe",
+        None,
+        ConnectionOptions {
+            profile: ProtocolVersion::Modern562,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    s.confirmed_account = Some("TestOne".into());
+    let mut slots: [Option<Variant>; 7] = std::array::from_fn(|_| None);
+    slots[0] = Some(Variant::String(b"OnSendToServer".to_vec()));
+    slots[1] = Some(Variant::Int(17236));
+    slots[2] = Some(Variant::Int(7));
+    slots[3] = Some(Variant::Int(42));
+    slots[4] = Some(Variant::String(b"127.0.0.1|door|uuid".to_vec()));
+    slots[6] = Some(Variant::String(b"TestOne".to_vec()));
+    s.callback_for(-1, slots).unwrap();
+    s.take_redirect().unwrap();
+    assert!(s.confirmed_account.is_none());
+}

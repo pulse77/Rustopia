@@ -43,6 +43,8 @@ static std::map<std::string, MockAuthSession>& mock_auth_sessions() {
 static std::atomic<bool>& mock_auth_maintenance() { static std::atomic<bool> value{false}; return value; }
 static std::atomic<unsigned long long>& mock_auth_delay_ms() { static std::atomic<unsigned long long> value{0}; return value; }
 static std::atomic<unsigned long long>& mock_auth_accept_delay_ms() { static std::atomic<unsigned long long> value{0}; return value; }
+static std::atomic<bool>& mock_auth_suppress_confirmation() { static std::atomic<bool> value{false}; return value; }
+static std::atomic<bool>& mock_auth_confirm_mismatch() { static std::atomic<bool> value{false}; return value; }
 static std::atomic<unsigned long long>& mock_auth_counter() { static std::atomic<unsigned long long> value{0}; return value; }
 
 static unsigned long long mock_auth_now_ms() { return GetTickCount64(); }
@@ -247,6 +249,12 @@ static std::string mock_auth_handle(const std::string& method, const std::string
         if (body.find("accept_delay_ms=") != std::string::npos) {
             const auto value = std::strtoull(mock_auth_form_value(body, "accept_delay_ms").c_str(), nullptr, 10);
             mock_auth_accept_delay_ms().store(std::min<unsigned long long>(value, 8000));
+        }
+        if (body.find("suppress_confirmation=") != std::string::npos) {
+            mock_auth_suppress_confirmation().store(mock_auth_form_value(body, "suppress_confirmation") == "1");
+        }
+        if (body.find("confirm_mismatch=") != std::string::npos) {
+            mock_auth_confirm_mismatch().store(mock_auth_form_value(body, "confirm_mismatch") == "1");
         }
         return mock_auth_result("success", "control updated");
     }

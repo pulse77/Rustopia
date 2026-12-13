@@ -332,6 +332,7 @@ impl Session {
             self.transfer = Some(route);
         }
         self.redirect_count += 1;
+        self.confirmed_account = None;
         self.modern_validation_sent = false;
         self.trade = None;
         self.world = None;

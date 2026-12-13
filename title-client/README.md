@@ -87,11 +87,14 @@ sends only the issued `ltoken` to the game server. Use:
 
 Enable **Sign in with Grow ID**, enter a synthetic fixture account
 (`test1`/`testpass` or `test2`/`testpass`), and press Connect. The client shows
-authentication progress, rejection/retry, `Signed in as …`, **Log out**, and
+authentication progress, rejection/retry, `Signed in as ...`, **Log out**, and
 requires an explicit game-server `SetHasGrowID` identity confirmation before it
-reports `Authenticated`. Guest mode remains separate and never claims an
-account. Expired/revoked sessions return to the login panel; they do not fall
-back to guest.
+reports `Authenticated`. Every new game connection, including a retained-token
+reconnect or redirect, must confirm the identity again. World selection and
+Enter World are blocked until that confirmation. Guest mode remains separate
+and never claims an account. Expired/revoked sessions return to the login
+panel; they do not fall back to guest. The authenticated pause menu exposes a
+Logout entry, and Escape/close/Cancel all cancel an in-flight login.
 
 The auth provider and game endpoint must be loopback/private. The fixture is
 built with `scripts/modern559-build-fixture.ps1 -Auth` and run with
@@ -100,9 +103,11 @@ built with `scripts/modern559-build-fixture.ps1 -Auth` and run with
 This does not reproduce the native WebView2 page, production HTTPS identity
 service, captcha, or Google/Apple/Ubisoft identity providers.
 
-`--auth-smoke` and `--auth-cancel-smoke` are automated window checks for
-account entry, world entry, logout, account switching, reconnection and
-cancellation. They use only the synthetic fixture accounts.
+`--auth-smoke`, `--auth-cancel-smoke`, `--auth-dismiss-smoke` and
+`--auth-confirm-smoke` are automated window checks for account entry, world
+entry, logout, account switching, reconnection, cancellation, and
+unconfirmed/mismatched identity rejection. They use only the synthetic fixture
+accounts.
 
 ## Chat
 

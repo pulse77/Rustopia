@@ -1,0 +1,32 @@
+# Redacted native 5.62 login/logout excerpt
+# Source: %LOCALAPPDATA%/Growtopia/log.txt (session PID 22992, 2026-12-13 19:48-19:53).
+# Account names, session ID, game-server address, world name and all credentials/tokens are redacted.
+# The first supplied account was rejected by the page with an email-validity message (see screenshot).
+# The second supplied account authenticated successfully.
+
+19:49:55  Getting server address
+19:49:55  Get external tokens.
+19:49:55  Request login token.
+19:50:37  Connecting to server.
+19:50:37  Error?
+19:50:37  Connection succeeded.
+19:50:38  Connect to server: <session>
+19:50:38  Go to gameserver: server: <game-server>, port: <port>, doorID: 0
+19:50:38  Connection succeeded.
+19:50:38  NET_MESSAGE_CLIENT_LOG_REQUEST
+19:50:38  Processing connection...
+19:50:38  Loading items data.
+19:50:38  [ItemInfoManager] Version = 27, itemCount = 16606
+19:50:38  Loading items data done.
+19:50:39  We'll need to update 0 files.
+19:50:39  EnterGame: Loading base data
+19:50:39  EnterGame: Entering game..
+19:50:39  World::Load: Version 27 ... Name: <world>
+19:50:40  Local Player items: <redacted>
+19:50:40  Player cloth loaded
+19:50:40  Add new avatar.
+
+19:53:29  Clicked button2Action entity at An entity   (logout confirmation accepted)
+19:53:29  Destroy: WorldScreen / WorldUIController / ConsoleController
+19:53:29  CreateScreen: StartScreen
+19:53:30  PlayMusic: 'audio/mp3/theme.mp3' loop=true
