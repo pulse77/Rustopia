@@ -723,3 +723,141 @@ fn log_requests_are_ignored_and_generic_text_cannot_trigger_world_actions() {
     assert_eq!(s.state, State::AwaitAcceptance);
     assert!(s.take_outgoing().is_none());
 }
+
+#[test]
+fn account_transfer_matches_working_reference_field_shape() {
+    use crate::network::auth::{AccountInfo, AuthSession, SessionToken};
+    let mut s = Session::with_options(
+        "Probe",
+        None,
+        ConnectionOptions {
+            profile: ProtocolVersion::Modern562,
+            auth_session: Some(AuthSession {
+                token: SessionToken::new("fixture-token"),
+                account: AccountInfo::new("TestOne", "growtopia", 2),
+                expires_in: Duration::from_secs(120),
+            }),
+            meta: Some("fixture-meta".into()),
+            player_age: Some(22),
+            gdpr: Some(1),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let mut cb = slots("OnSendToServer");
+    cb[1] = Some(Variant::Int(17042));
+    cb[2] = Some(Variant::Int(7));
+    cb[3] = Some(Variant::Int(42));
+    cb[4] = Some(Variant::String(b"127.0.0.1|door-1|uuid-1".to_vec()));
+    cb[5] = Some(Variant::Int(1));
+    cb[6] = Some(Variant::String(b"TestOne".to_vec()));
+    s.callback_for(-1, cb).unwrap();
+    s.take_redirect().unwrap();
+    let text = s.login_text().unwrap();
+    let keys: Vec<_> = text
+        .lines()
+        .map(|line| line.split_once('|').unwrap().0)
+        .collect();
+    assert_eq!(
+        keys,
+        [
+            "tankIDName",
+            "tankIDPass",
+            "requestedName",
+            "f",
+            "protocol",
+            "game_version",
+            "fz",
+            "cbits",
+            "player_age",
+            "GDPR",
+            "FCMToken",
+            "category",
+            "totalPlaytime",
+            "klv",
+            "hash2",
+            "meta",
+            "fhash",
+            "rid",
+            "platformID",
+            "deviceVersion",
+            "country",
+            "hash",
+            "mac",
+            "wk",
+            "zf",
+            "lmode",
+            "user",
+            "token",
+            "UUIDToken",
+            "doorID",
+            "aat",
+        ]
+    );
+    for expected in [
+        "protocol|228\n",
+        "game_version|5.62\n",
+        "platformID|0,1,1\n",
+        "lmode|1\n",
+        "user|42\n",
+        "token|7\n",
+        "UUIDToken|uuid-1\n",
+        "doorID|door-1\n",
+        "aat|2\n",
+        "meta|fixture-meta\n",
+        "player_age|22\n",
+        "GDPR|1\n",
+    ] {
+        assert!(text.contains(expected), "missing {expected:?} in {text:?}");
+    }
+    let klv = text
+        .lines()
+        .find_map(|line| line.strip_prefix("klv|"))
+        .unwrap();
+    assert_eq!(klv.len(), 32);
+    assert!(klv.bytes().all(|b| b.is_ascii_hexdigit()));
+}
+
+#[test]
+fn account_transfer_device_identity_is_stable_across_redirects() {
+    use crate::network::auth::{AccountInfo, AuthSession, SessionToken};
+    let mut s = Session::with_options(
+        "Probe",
+        None,
+        ConnectionOptions {
+            profile: ProtocolVersion::Modern562,
+            auth_session: Some(AuthSession {
+                token: SessionToken::new("fixture-token"),
+                account: AccountInfo::new("TestOne", "growtopia", 2),
+                expires_in: Duration::from_secs(120),
+            }),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let transfer = |s: &mut Session, port: i32, token: i32, route: &[u8]| {
+        let mut cb = slots("OnSendToServer");
+        cb[1] = Some(Variant::Int(port));
+        cb[2] = Some(Variant::Int(token));
+        cb[3] = Some(Variant::Int(42));
+        cb[4] = Some(Variant::String(route.to_vec()));
+        cb[5] = Some(Variant::Int(1));
+        cb[6] = Some(Variant::String(b"TestOne".to_vec()));
+        s.callback_for(-1, cb).unwrap();
+        s.take_redirect().unwrap();
+        s.login_text().unwrap()
+    };
+    let first = transfer(&mut s, 17042, 7, b"127.0.0.1|door|uuid");
+    let second = transfer(&mut s, 17043, -1, b"127.0.0.1||-1");
+    let field = |text: &str, key: &str| {
+        text.lines()
+            .find_map(|line| line.strip_prefix(&format!("{key}|")))
+            .unwrap()
+            .to_string()
+    };
+    for key in ["mac", "hash", "hash2", "wk", "rid", "klv"] {
+        assert_eq!(field(&first, key), field(&second, key), "{key} changed");
+    }
+    assert_eq!(field(&second, "token"), "7");
+    assert_eq!(field(&second, "UUIDToken"), "uuid");
+}

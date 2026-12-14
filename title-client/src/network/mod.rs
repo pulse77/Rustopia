@@ -17,6 +17,7 @@ pub fn is_private_endpoint(endpoint: std::net::SocketAddr) -> bool {
 }
 pub(crate) mod dialog_probe;
 pub(crate) mod discovery;
+mod enet_socket;
 pub(crate) mod door_probe;
 mod hazard_probe;
 mod interaction_probe;
@@ -32,6 +33,7 @@ mod splicing_live_tests;
 pub(crate) mod wire;
 pub use media_job::MediaConfig;
 pub use media_job::default_cache as default_media_cache;
+use enet_socket::NewPacketSocket;
 use rusty_enet::{Event, Host, HostSettings, Packet, PeerID, RangeCoder};
 pub use session::CONSOLE_HISTORY_LIMIT;
 pub use session::ConnectionOptions;
@@ -46,8 +48,9 @@ use std::{
 
 /// Owned transport, polled on the existing Bevy update loop; no background worker.
 pub struct Connection {
-    host: Host<UdpSocket>,
+    host: Host<NewPacketSocket>,
     peer: PeerID,
+    new_packet_for_client: bool,
     pub session: session::Session,
     start: Instant,
     media_config: Option<MediaConfig>,
@@ -127,11 +130,13 @@ impl Connection {
         } else {
             cached_bytes
         };
+        let new_packet_for_client = options.new_packet_for_client;
         let session = session::Session::with_options(name, wire_cache, options)?;
-        let (host, peer) = Self::open_transport(endpoint)?;
+        let (host, peer) = Self::open_transport(endpoint, new_packet_for_client)?;
         Ok(Self {
             host,
             peer,
+            new_packet_for_client,
             session,
             start: Instant::now(),
             media_template: media_config.clone(),
@@ -143,13 +148,15 @@ impl Connection {
     }
     fn open_transport(
         endpoint: SocketAddr,
-    ) -> Result<(Host<UdpSocket>, PeerID), String> {
+        new_packet_for_client: bool,
+    ) -> Result<(Host<NewPacketSocket>, PeerID), String> {
         let socket = UdpSocket::bind(if endpoint.is_ipv4() {
             "0.0.0.0:0"
         } else {
             "[::]:0"
         })
         .map_err(|e| e.to_string())?;
+        let socket = NewPacketSocket::new(socket, new_packet_for_client);
         let mut host = Host::new(
             socket,
             HostSettings {
@@ -172,7 +179,7 @@ impl Connection {
     fn replace_transport(&mut self, endpoint: SocketAddr) -> Result<(), String> {
         // Build before swapping. No peer, compression or queued events cross the hop.
         // Keep the original session clock so redirecting never extends its lifetime.
-        let (host, peer) = Self::open_transport(endpoint)?;
+        let (host, peer) = Self::open_transport(endpoint, self.new_packet_for_client)?;
         self.host = host;
         self.peer = peer;
         self.media_job = None;
@@ -553,4 +560,5 @@ fn transport_replacement_uses_a_new_socket_and_keeps_the_session_clock() {
     let (_, second) = sink.recv_from(&mut buffer).unwrap();
     assert_ne!(first.port(), second.port());
     assert_eq!(client.start, started);
+    assert!(!client.new_packet_for_client);
 }

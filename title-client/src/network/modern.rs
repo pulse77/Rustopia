@@ -3,6 +3,13 @@
 use super::*;
 use std::net::{IpAddr, SocketAddr};
 
+// Values observed in the working 5.62 reference transfer login. These are
+// client metadata, not account or consent choices.
+const TRANSFER_FZ: i32 = 47_142_936;
+const TRANSFER_CBITS: i32 = 1_536;
+const TRANSFER_ZF: i32 = -821_693_372;
+const TRANSFER_FHASH: i32 = -716_928_004;
+
 #[derive(Clone, Default)]
 pub struct ConnectionOptions {
     pub profile: ProtocolVersion,
@@ -20,6 +27,8 @@ pub struct ConnectionOptions {
     pub meta: Option<String>,
     /// Explicit investigation-only escape from the private endpoint policy.
     pub allow_public_endpoint: bool,
+    /// Use the modern client's custom ENet client packet header.
+    pub new_packet_for_client: bool,
     /// Identity-provider session for 5.62. Only the opaque token enters the
     /// game login; the password is never stored here.
     pub auth_session: Option<crate::network::auth::AuthSession>,
@@ -105,9 +114,62 @@ pub struct Redirect {
     pub endpoint: SocketAddr,
     token: Option<u32>,
     user: i32,
+    lmode: i32,
     uuid: Option<String>,
     door: String,
     name: Option<String>,
+}
+/// Stable per-session device values used by the modern transfer login.
+/// The reference client keeps these across a server redirect; a new session
+/// creates a new identity, matching a fresh client launch.
+pub(super) struct DeviceIdentity {
+    pub mac: String,
+    pub hash: i32,
+    pub hash2: i32,
+    pub wk: String,
+    pub rid: String,
+}
+impl DeviceIdentity {
+    pub(super) fn generate() -> Self {
+        let mac = random_mac();
+        let hash = crate::network::official_login::hash_string(&format!("{mac}RT"));
+        let hash2 = crate::network::official_login::hash_string(&format!("{}RT", random_hex(16)));
+        Self {
+            wk: random_hex(32),
+            rid: crate::network::official_login::make_rid(),
+            mac,
+            hash,
+            hash2,
+        }
+    }
+}
+fn random_bytes(count: usize) -> Vec<u8> {
+    let mut state = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos() as u64
+        ^ (std::process::id() as u64).rotate_left(23);
+    (0..count)
+        .map(|_| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state >> 32) as u8
+        })
+        .collect()
+}
+fn random_hex(count: usize) -> String {
+    random_bytes(count)
+        .iter()
+        .map(|byte| format!("{:X}", byte & 0xf))
+        .collect()
+}
+fn random_mac() -> String {
+    let bytes = random_bytes(5);
+    format!(
+        "02:{:02X}:{:02X}:{:02X}:{:02X}:{:02X}",
+        bytes[0], bytes[1], bytes[2], bytes[3], bytes[4]
+    )
 }
 #[derive(Debug, Clone)]
 pub struct SoundEvent {
@@ -268,30 +330,59 @@ impl Session {
         {
             return Err("redirect needs a fresh full game login template (--transfer-login-file); token-only login cannot supply device/account fields".into());
         }
+        let account_transfer = self.options.auth_session.is_some()
+            && self.options.transfer_login.is_none();
         let native_transfer = self.options.transfer_login.is_none()
             && (self.options.auth_session.is_some() || self.options.login.is_none());
-        let mut text = if native_transfer {
-            if let Some(session) = &self.options.auth_session {
-                format!(
-                    "tankIDName|{}\ntankIDPass|\nrequestedName|{}\nprotocol|{}\ngame_version|{}\nuser|{}\nf|1\n",
-                    session.account.name,
-                    self.name,
-                    self.profile.number(),
-                    self.profile.version(),
-                    route.user
-                )
-            } else {
-                format!(
-                    "requestedName|{}\nprotocol|{}\ngame_version|{}\nuser|{}\nf|1\n",
-                    self.name,
-                    self.profile.number(),
-                    self.profile.version(),
-                    route.user
-                )
-            }
+        let mut text = if account_transfer {
+            let session = self.options.auth_session.as_ref().unwrap();
+            let account_name = route
+                .name
+                .as_deref()
+                .filter(|name| !name.is_empty())
+                .unwrap_or(&session.account.name);
+            let token = route
+                .token
+                .map(|token| token.to_string())
+                .unwrap_or_else(|| "-1".into());
+            let uuid = route.uuid.as_deref().unwrap_or("-1");
+            let door = if route.door.is_empty() { "0" } else { &route.door };
+            let meta = self.options.meta.as_deref().unwrap_or("");
+            let age = self.options.player_age.unwrap_or(22);
+            let gdpr = self.options.gdpr.unwrap_or(1);
+            let protocol = self.profile.number().to_string();
+            let version = self.profile.version();
+            let klv = crate::network::official_login::klv(
+                version,
+                &protocol,
+                &self.device.rid,
+                self.device.hash,
+            );
+            // Field order and shape follow the working reference RedirectPacket.
+            format!(
+                "tankIDName|{account_name}\ntankIDPass|\nrequestedName|\nf|1\nprotocol|{protocol}\ngame_version|{version}\nfz|{TRANSFER_FZ}\ncbits|{TRANSFER_CBITS}\nplayer_age|{age}\nGDPR|{gdpr}\nFCMToken|\ncategory|_-5100\ntotalPlaytime|0\nklv|{klv}\nhash2|{}\nmeta|{meta}\nfhash|{TRANSFER_FHASH}\nrid|{}\nplatformID|0,1,1\ndeviceVersion|0\ncountry|ma\nhash|{}\nmac|{}\nwk|{}\nzf|{TRANSFER_ZF}\nlmode|{}\nuser|{}\ntoken|{token}\nUUIDToken|{uuid}\ndoorID|{door}\naat|2\n",
+                self.device.hash2,
+                self.device.rid,
+                self.device.hash,
+                self.device.mac,
+                self.device.wk,
+                route.lmode,
+                route.user
+            )
+        } else if native_transfer {
+            format!(
+                "requestedName|{}\nprotocol|{}\ngame_version|{}\nuser|{}\nf|1\n",
+                self.name,
+                self.profile.number(),
+                self.profile.version(),
+                route.user
+            )
         } else {
             template.cloned().unwrap_or(default)
         };
+        if account_transfer {
+            return Ok(text);
+        }
         text = set_field(&text, "protocol", &self.profile.number().to_string());
         text = set_field(&text, "game_version", self.profile.version());
         text = set_field(&text, "user", &route.user.to_string());
@@ -420,10 +511,12 @@ impl Session {
                     None => None,
                     _ => return Err("invalid transfer player name argument".into()),
                 };
+                let lmode = if slots[5].is_none() { 0 } else { int(&slots[5])? };
                 self.redirect = Some(Redirect {
                     endpoint: SocketAddr::new(ip, port),
                     token: (token != -1).then_some(token as u32),
                     user,
+                    lmode,
                     uuid,
                     door: parts.get(1).unwrap_or(&"").to_string(),
                     name,

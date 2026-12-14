@@ -210,12 +210,12 @@ fn resolve_url(base: &str, location: &str) -> Result<String, String> {
     Ok(format!("{origin}{directory}/{location}"))
 }
 
-fn md5_hex(text: &str) -> String {
+pub(crate) fn md5_hex(text: &str) -> String {
     use md5::{Digest, Md5};
     Md5::digest(text.as_bytes()).iter().map(|byte| format!("{byte:02X}")).collect()
 }
 
-fn hash_string(text: &str) -> i32 {
+pub(crate) fn hash_string(text: &str) -> i32 {
     let mut hash = 0x5555_5555u32;
     let step = |hash: &mut u32, byte: u8| {
         *hash = hash.rotate_left(5).wrapping_add(byte as u32);
@@ -225,7 +225,7 @@ fn hash_string(text: &str) -> i32 {
     hash as i32
 }
 
-fn klv(version: &str, protocol: &str, rid: &str, hash: i32) -> String {
+pub(crate) fn klv(version: &str, protocol: &str, rid: &str, hash: i32) -> String {
     const K1: &str = "832aac071ffbcfc15bfe1d0a7ad15221";
     const K2: &str = "709296ddd04fc4074a7b443ecc0799aa";
     const K3: &str = "623de1e8fff22a2b3e0d7e01593e7c22";
@@ -241,7 +241,7 @@ fn klv(version: &str, protocol: &str, rid: &str, hash: i32) -> String {
     md5_hex(&combined)
 }
 
-fn make_rid() -> String {
+pub(crate) fn make_rid() -> String {
     let nanos = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
     format!("{:016X}{:016X}", 0u64, nanos as u64)
 }

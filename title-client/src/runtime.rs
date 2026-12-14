@@ -263,6 +263,9 @@ impl Options {
                     official_login_probe = Some(args.next().ok_or("--official-login-probe needs a Grow ID")?)
                 }
                 "--official-login-connect" => official_login_connect = true,
+                "--allow-public" => {
+                    connection_options.allow_public_endpoint = true;
+                }
                 "--network-probe" => network_probe = true,
                 "--multiplayer-probe" => {
                     multiplayer_probe = true;
@@ -780,6 +783,7 @@ impl Client {
                         return;
                     }
                     options.allow_public_endpoint = true;
+                    options.new_packet_for_client = true;
                 } else if !crate::network::is_private_endpoint(endpoint) {
                     self.message = Some("Test accounts require a private server.".into());
                     return;
@@ -1542,6 +1546,7 @@ pub fn run() -> Result<(), String> {
                 profile: crate::protocol::ProtocolVersion::Modern562,
                 auth_session: Some(session),
                 allow_public_endpoint: true,
+                new_packet_for_client: true,
                 ..Default::default()
             };
             let mut connection = crate::network::Connection::connect_with_options(
@@ -1711,8 +1716,15 @@ pub fn run() -> Result<(), String> {
             cache: opts.media_cache,
         },
         items_path: opts.items.or_else(|| {
-            let candidate = opts.root.join("items.dat");
-            candidate.is_file().then_some(candidate)
+            // A modern client may keep the decoded wire item database under
+            // cache/items.dat. Prefer it when present; private fixtures still
+            // supply their own item file explicitly.
+            for candidate in [opts.root.join("items.dat"), opts.root.join("cache/items.dat")] {
+                if candidate.is_file() {
+                    return Some(candidate);
+                }
+            }
+            None
         }),
         resources,
         settings,
