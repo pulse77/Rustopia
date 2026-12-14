@@ -200,6 +200,8 @@ pub struct Session {
     name: String,
     deadline: Option<Duration>,
     pending: Vec<(Duration, i32, [Option<Variant>; 7])>,
+    // Conservative until recalculated after dispatch, cancellation or a world change.
+    pending_bytes_upper_bound: usize,
     clock: Duration,
 }
 const VERIFICATION_NOTICE: &str = "Account verification required. Check your registered email for the device verification request. After verifying, sign in again.";
@@ -273,6 +275,7 @@ impl Session {
             name: name.into(),
             deadline: Some(Duration::from_secs(10)),
             pending: Vec::new(),
+            pending_bytes_upper_bound: 0,
             clock: Duration::ZERO,
         })
     }
@@ -658,9 +661,40 @@ impl Session {
                     }
                 }
                 if update.delay > 0 {
-                    if self.pending.len() >= 64 {
-                        return Err("too many delayed callbacks".into());
+                    // Restored worlds can still send actor updates after quit_to_exit.
+                    // Keep global callbacks (including the selector and redirects).
+                    if self.profile.modern() && self.selector_exit_sent
+                        && self.state == State::AwaitWorldSelect && update.net_id > 0
+                        && matches!(&slots[0], Some(Variant::String(name)) if matches!(
+                            name.as_slice(), b"OnSetPos" | b"OnSetClothing" | b"OnSetFreezeState"
+                        ))
+                    {
+                        return Ok(());
                     }
+                    // Multiple delayed events per player can arrive in one poll.
+                    // Bound both queue storage and retained strings independently.
+                    let limit = if self.profile.modern() { 4096 } else { 64 };
+                    let size = update.extension.len();
+                    if self.pending_bytes_upper_bound + size > wire::MAX_PACKET {
+                        self.pending_bytes_upper_bound = self.pending.iter()
+                            .flat_map(|(_, _, values)| values.iter().flatten())
+                            .map(|v| match v {
+                                Variant::String(bytes) => bytes.capacity(),
+                                _ => 0,
+                            }).sum();
+                    }
+                    let depth = self.pending.len();
+                    if depth >= limit || self.pending_bytes_upper_bound + size > wire::MAX_PACKET {
+                        self.log.event(format_args!("delayed callback limit depth={depth} incoming={size}"));
+                        return Err("delayed callback queue exceeded its resource limit".into());
+                    }
+                    if depth >= 64 && depth.is_power_of_two() {
+                        self.log.event(format_args!(
+                            "delayed callback burst depth={depth} delay_ms={} actor={}",
+                            update.delay, update.net_id > 0
+                        ));
+                    }
+                    self.pending_bytes_upper_bound += size;
                     self.pending.push((
                         now + Duration::from_millis(update.delay as u64),
                         update.net_id,

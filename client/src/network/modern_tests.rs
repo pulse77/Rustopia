@@ -974,3 +974,24 @@ fn special_requests_use_the_active_action_and_wait_for_confirmation() {
         assert_eq!(s.world.as_ref().unwrap().tiles[26].foreground, 0);
     }
 }
+
+#[test]
+fn delayed_world_burst_preserves_deadlines_and_arrival_order() {
+    let mut s = modern();
+    let mut packet = update(1, &hex("020002080000004f6e536574506f730103000000420000c442"));
+    packet[8..12].copy_from_slice(&1i32.to_le_bytes());
+    packet[24..28].copy_from_slice(&200i32.to_le_bytes());
+    for i in 0..512 {
+        packet[77..81].copy_from_slice(&(32.0 + i as f32 / 16.).to_le_bytes());
+        s.receive(&packet, Duration::ZERO).unwrap();
+    }
+    assert_eq!(s.pending.len(), 512);
+    s.tick(Duration::from_millis(199)).unwrap();
+    assert_eq!(s.avatars.local().unwrap().position, [32., 98.]);
+    s.tick(Duration::from_millis(200)).unwrap();
+    assert!(s.pending.is_empty());
+    assert_eq!(s.avatars.local().unwrap().position, [32. + 511. / 16., 98.]);
+    s.request_selector();
+    s.receive(&packet, Duration::from_millis(201)).unwrap();
+    assert!(s.pending.is_empty());
+}
