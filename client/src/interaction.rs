@@ -167,12 +167,30 @@ pub fn tree_change(world: &mut World, b: &[u8], now: std::time::Duration) -> Res
 }
 
 /// Ordinary subtype8 increments; Windows14029a1c4 ->14028fcd8.
+// Tile::ApplyDamage (Android 0093c8d4, Windows 14028fcd8).
+// One transition per received hit, independent of the damage magnitude.
+fn switches_on_hit(action: u8, id: u16, first: bool) -> bool {
+    match action {
+        12 | 122 => match id {
+            0x774 => false,
+            0x1314 | 0xe20 | 0x1380 => first,
+            _ => true,
+        },
+        31 | 32 | 39 | 45 => {
+            let adventure = ((0x69e..=0x6a6).contains(&id) && id % 2 == 0)
+                || matches!(id, 0x126c | 0x1282);
+            !adventure && !(action == 45 && matches!(id, 0xebc | 0x1268))
+        }
+        _ => id == 0xeb8,
+    }
+}
+
 pub fn tile_damage(
     world: &mut World,
     db: &ItemDatabase,
     b: &[u8],
     now: std::time::Duration,
-) -> Result<(), String> {
+) -> Result<Option<usize>, String> {
     let i = index(world, [integer(b, 44)?, integer(b, 48)?])?;
     let increment =
         u8::try_from(integer(b, 20)?).map_err(|_| "tile damage increment outside 0..255")?;
@@ -183,28 +201,30 @@ pub fn tile_damage(
         tile.background
     };
     if id == 0 {
-        return Ok(());
+        return Ok(None);
     }
     let item = db
         .records
         .get(id as usize)
         .ok_or("damaged item outside catalog")?;
-    // December RX692/713 damage special tiles too. Apply the visual counter
-    // only. Destruction or replacement still requires an authoritative update.
-    if world.serialization.is_none() && (!ordinary(item.action) || tile.extra.is_some()) {
+    let switch = tile.foreground != 0 && switches_on_hit(item.action, id, true);
+    if world.serialization.is_none() && !switch && (!ordinary(item.action) || tile.extra.is_some()) {
         return Err(format!("unsupported damage behavior for item {id}"));
-    }
-    if item.break_hits == 0 {
-        return Ok(());
     }
     let expires = now
         .checked_add(std::time::Duration::from_secs(item.reset_time as u64))
         .ok_or("tile damage expiry overflow")?;
     tile.damage.expire(now);
+    if switch && switches_on_hit(item.action, id, tile.damage.amount == 0) {
+        tile.flags ^= 0x40;
+    }
+    if item.break_hits == 0 {
+        return Ok(Some(i));
+    }
     tile.damage.amount =
         (tile.damage.amount as u16 + increment as u16).min(item.break_hits as u16) as u8;
     tile.damage.expires = expires;
-    Ok(())
+    Ok(Some(i))
 }
 
 pub fn request(subtype: u8, value: u32, position: [f32; 2], tile: [i32; 2]) -> Vec<u8> {

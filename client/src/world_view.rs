@@ -1428,6 +1428,9 @@ impl WorldRenderer {
                         let mut frame = crate::tile_visuals::timed_world_frame(
                             world, db, i, background, players.visual_time,
                         );
+                        if !background && players.passage_open(i, id) {
+                            frame[0] += 1;
+                        }
                         // Native frame offsets are linear indices into this atlas.
                         let columns = (texture.original_width / 32).max(1);
                         frame[1] += frame[0] / columns;

@@ -1446,6 +1446,8 @@ fn blocked(
 }
 
 pub struct Players {
+    // Tile index -> (foreground, exclusive expiry). Kept separate from server flags.
+    passage_frames: BTreeMap<usize, (u16, Duration)>,
     pub visual_time: Duration,
     pub effects: crate::interaction_effects::InteractionEffects,
     pub actors: BTreeMap<i32, Player>,
@@ -1456,6 +1458,7 @@ impl Default for Players {
     fn default() -> Self {
         Self {
             actors: BTreeMap::new(),
+            passage_frames: BTreeMap::new(),
             visual_time: Duration::ZERO,
             effects: Default::default(),
             local_id: None,
@@ -1464,6 +1467,36 @@ impl Default for Players {
     }
 }
 impl Players {
+    pub fn clear_passages(&mut self) { self.passage_frames.clear(); }
+
+    pub fn update_passages(&mut self, world: &World, db: &ItemDatabase, now: Duration) {
+        self.passage_frames.retain(|&i, entry| {
+            entry.1 > now && world.tiles.get(i).is_some_and(|t| t.foreground == entry.0)
+        });
+        for p in self.actors.values().filter(|p| p.local || !p.invisible) {
+            let start = p.position.map(|v| (v / 32.).floor() as i32);
+            let end: [i32; 2] = std::array::from_fn(|axis| {
+                ((p.position[axis] + p.size[axis]) / 32.).ceil() as i32
+            });
+            for y in start[1].max(0)..end[1].min(world.height as i32) {
+                for x in start[0].max(0)..end[0].min(world.width as i32) {
+                    let i = y as usize * world.width as usize + x as usize;
+                    let id = world.tiles[i].foreground;
+                    if matches!(db.records[id as usize].collision_type, 3 | 6 | 11) {
+                        // Windows 1402be205 refreshes the timer on every contact.
+                        self.passage_frames.insert(i, (id, now + Duration::from_millis(200)));
+                    }
+                }
+            }
+        }
+    }
+
+    pub fn passage_open(&self, index: usize, id: u16) -> bool {
+        self.passage_frames.get(&index).is_some_and(|&(fg, until)| {
+            fg == id && self.visual_time < until
+        })
+    }
+
     pub fn spawn(&mut self, bytes: &[u8]) -> Result<i32, String> {
         let p = Player::spawn(bytes)?;
         if self.actors.len() >= 256 && !self.actors.contains_key(&p.net_id) {

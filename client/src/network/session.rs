@@ -763,6 +763,7 @@ impl Session {
                     self.doors.awaiting_transfer_spawn = true;
                 }
                 self.scene_revision = self.scene_revision.wrapping_add(1);
+                self.avatars.clear_passages();
                 self.world = Some(world);
                 self.state = State::WorldLoaded;
                 self.deadline = None;
@@ -878,15 +879,20 @@ impl Session {
                         now,
                     )?,
                     8 => {
-                        crate::interaction::tile_damage(
-                            self.world.as_mut().ok_or("tile damage requires world")?,
-                            items,
-                            update.payload,
-                            now,
-                        )?;
+                        let world = self.world.as_mut().ok_or("tile damage requires world")?;
+                        let hit = crate::interaction::tile_damage(world, items, update.payload, now)?;
+                        let x = crate::interaction::integer(update.payload, 44)?;
+                        let y = crate::interaction::integer(update.payload, 48)?;
+                        if let Some(i) = hit {
+                            let t = &world.tiles[i];
+                            if !crate::interaction::ordinary(items.records[t.foreground as usize].action) {
+                                self.log.event(format_args!(
+                                    "tile hit tile=[{x}, {y}] foreground={} flags={:#x} damage={}",
+                                    t.foreground, t.flags, t.damage.amount
+                                ));
+                            }
+                        }
                         if self.avatars.actors.contains_key(&update.net_id) {
-                            let x = crate::interaction::integer(update.payload, 44)?;
-                            let y = crate::interaction::integer(update.payload, 48)?;
                             self.avatars
                                 .effects
                                 .emit_punch([x as f32 * 32. + 16., y as f32 * 32. + 16.]);
@@ -1517,6 +1523,7 @@ impl Session {
                     .push_movement(packet, player.last_packet_reliable());
             }
         }
+        self.avatars.update_passages(world, items, now);
         self.spawn_position = self.avatars.local().map(|p| p.position);
         self.activation_contact();
         self.pickup_pending.retain(|_, deadline| now < *deadline);

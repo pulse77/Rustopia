@@ -262,6 +262,8 @@ pub fn timed_world_frame(
                 }
             }
         }
+        39 if active => frame[0] += 1,
+        45 if active && !matches!(item.id, 0xebc | 0x1268) => frame[0] += 1,
         46 => frame[0] += 2 * u32::from(active) + ((ms / 500) & 1),
         62 => return frame,
         92 => frame[0] += (ms / 200) & 3,

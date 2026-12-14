@@ -359,3 +359,114 @@ fn dragon_gate_open_flag_controls_collision() {
     move_right(&mut player, &world, &db);
     assert!(player.position[0] > 96.);
 }
+
+#[test]
+fn confirmed_hits_toggle_loaded_blocks_and_restore_the_original_frame() {
+    let (mut world, db, _) = scene();
+    let mut packet = [0u8; 56];
+    packet[0] = 8;
+    packet[20] = 6;
+    packet[44] = 3;
+    packet[48] = 3;
+    for id in [596, 824, 598, 912, 1226, 226, 1276, 1278, 696] {
+        for flags in [0x20, 0x60] {
+            let tile = &mut world.tiles[27];
+            tile.foreground = id;
+            tile.flags = flags;
+            tile.damage = Default::default();
+            let frame = |w: &World| {
+                crate::tile_visuals::timed_world_frame(w, &db, 27, false, Duration::ZERO)
+            };
+            let initial = frame(&world);
+            crate::interaction::tile_damage(&mut world, &db, &packet, Duration::ZERO).unwrap();
+            assert_eq!(world.tiles[27].flags, flags ^ 64, "{id}");
+            assert_ne!(frame(&world), initial, "{id}");
+            crate::interaction::tile_damage(&mut world, &db, &packet, Duration::from_millis(100))
+                .unwrap();
+            assert_eq!(world.tiles[27].flags, flags, "{id}");
+            assert_eq!(frame(&world), initial, "{id}");
+        }
+    }
+}
+
+#[test]
+fn passage_timer_tracks_overlap_and_expires_without_changing_permissions() {
+    let (mut world, db, mut p) = scene();
+    let mut players = crate::avatar::Players::default();
+    p.position = [80., 98.];
+    players.actors.insert(1, p);
+    for id in [5036, 3798] {
+        players.actors.get_mut(&1).unwrap().position[0] = 80.;
+        world.tiles[27].foreground = id;
+        players.visual_time = Duration::ZERO;
+        players.update_passages(&world, &db, players.visual_time);
+        assert!(players.passage_open(27, id));
+        players.actors.get_mut(&1).unwrap().position[0] = 76.;
+        for ms in [199, 200] {
+            players.visual_time = Duration::from_millis(ms);
+            players.update_passages(&world, &db, players.visual_time);
+            assert_eq!(players.passage_open(27, id), ms < 200);
+        }
+        assert_eq!(world.tiles[27].flags, 0);
+    }
+}
+
+#[test]
+#[ignore = "requires installed Growtopia cache"]
+fn installed_switch_sequence() {
+    use crate::render::{Canvas, Rect};
+    let root =
+        std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap()).join("Growtopia");
+    let db =
+        ItemDatabase::parse_offline(&std::fs::read(root.join("cache/items.dat")).unwrap()).unwrap();
+    let (mut w, _, mut p) = scene();
+    p.position = [96., 98.];
+    let mut players = crate::avatar::Players::default();
+    players.actors.insert(1, p);
+    let mut c = Canvas::new(192, 384);
+    let packet = crate::interaction::request(8, 6, [0., 0.], [3, 3]);
+    for (row, id) in [596, 824, 226, 1276, 598, 5036].into_iter().enumerate() {
+        let item = &db.records[id];
+        let path = format!("game/{}", String::from_utf8_lossy(&item.texture));
+        let t = crate::assets::load_texture(root.join("cache").join(&path))
+            .or_else(|_| crate::assets::load_texture(root.join(&path)))
+            .unwrap();
+        w.tiles[27].foreground = id as u16;
+        w.tiles[27].damage = Default::default();
+        for col in 0..3 {
+            let now = Duration::from_millis(col * 250);
+            if col > 0 {
+                if item.collision_type == 3 {
+                    players.visual_time = now;
+                    players.actors.get_mut(&1).unwrap().position[0] =
+                        if col == 1 { 96. } else { 64. };
+                    players.update_passages(&w, &db, now);
+                } else {
+                    crate::interaction::tile_damage(&mut w, &db, &packet[4..], now).unwrap();
+                }
+            }
+            let mut f = crate::tile_visuals::timed_world_frame(&w, &db, 27, false, now);
+            f[0] += u32::from(players.passage_open(27, id as u16));
+            assert_eq!(f[0] != item.texture_x as u32, col == 1, "{id}");
+            c.blit(
+                &t,
+                Rect {
+                    x: f[0] as f32 * 32.,
+                    y: f[1] as f32 * 32.,
+                    w: 32.,
+                    h: 32.,
+                },
+                Rect {
+                    x: col as f32 * 64.,
+                    y: row as f32 * 64.,
+                    w: 64.,
+                    h: 64.,
+                },
+                [255; 4],
+                false,
+            );
+        }
+    }
+    c.write_png(std::path::Path::new("target/switches.png"))
+        .unwrap();
+}
