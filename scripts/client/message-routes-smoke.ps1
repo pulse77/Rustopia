@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $workspaceRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent; $clientRoot = Join-Path $workspaceRoot 'client'
 if (!$ClientExecutable) { $ClientExecutable = Join-Path $clientRoot 'target\debug\growtopia-rs.exe' }
 $captureExe = Join-Path $workspaceRoot 'GrowtopiaServer\server\login-listener-capture.exe'
-$assets = Join-Path $workspaceRoot 'Growtopia v2-994'
+$assets = Join-Path $workspaceRoot 'gameFiles/Growtopia v2-994'
 foreach ($file in @($ClientExecutable, $captureExe, (Join-Path $assets 'items.dat'))) {
     if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing input: $file" }
 }

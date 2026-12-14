@@ -268,7 +268,7 @@ pub fn decode_font(data: &[u8]) -> Result<BitmapFont, String> {
 mod tests {
     #[test]
     fn original_font_measures_color_records_without_visible_advance() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../Growtopia v2-994");
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../gameFiles/Growtopia v2-994");
         if !root
             .join("interface/font_century_gothicx2.rtfont")
             .is_file()
@@ -289,7 +289,7 @@ mod tests {
     #[test]
     fn original_asset_inventory() {
         // Operator fixtures remain outside the published source tree.
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../Growtopia v2-994");
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../gameFiles/Growtopia v2-994");
         if !root.exists() {
             return;
         }

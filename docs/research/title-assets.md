@@ -28,7 +28,7 @@ not open or close a separate session.
 
 ## Fixture observations and coverage
 
-Read-only scan of all 911 `.rttex` files under the original `Growtopia v2-994`
+Read-only scan of all 911 `.rttex` files under the original `gameFiles/Growtopia v2-994`
 found 627 RGBA and 284 RGB textures, all unsigned-byte format 5121. No GPU
 compressed texture decoder is required by that asset inventory; unsupported
 formats return an explicit error.

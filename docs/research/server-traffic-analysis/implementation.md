@@ -91,7 +91,7 @@ not that the native reference UI accepts the resulting flow.
 
 Per the user's request, UI recovery and native memory/decompilation comparison
 are deferred to the next iteration. Ask the user to open only
-`patched/Growtopia-v2.994-debuggable/Growtopia.debuggable.exe`, log in as a guest,
+`gameFiles/patched/Growtopia-v2.994-debuggable/Growtopia.debuggable.exe`, log in as a guest,
 enter TEST, and supply screenshots of **Drop, Trash and Info** dialogs with a
 known selected item and quantity. The current supplied fixture ignores these
 requests, so first provide recovered, narrowly scoped fixture replies if they

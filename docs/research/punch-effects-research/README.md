@@ -2,7 +2,7 @@
 
 **Corrected after the user's visual rejection:** the initial implementation used the wrong normalized update branch and held the atlas at column0. The authoritative correction is [the lifecycle/renderer audit](../punch-particle-correction/README.md). This report's lifecycle and render interpretation below has been updated; raw earlier evidence/comment-write records remain historical.
 
-Static analysis performed 2026-10-11 in the existing GrowtopiaReversal-v2.994 project. Explicit program `Growtopia.exe` was confirmed at `/WindowsGame/Growtopia v2-994/Growtopia.exe`, x86-64 Windows, base `140000000`; supporting Android calls explicitly used `libgrowtopia.so` (arm64). This worker did not launch a game or inspect process memory. The parent investigation separately observed the patched reference runtime.
+Static analysis performed 2026-10-11 in the existing GrowtopiaReversal-v2.994 project. Explicit program `Growtopia.exe` was confirmed at `/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe`, x86-64 Windows, base `140000000`; supporting Android calls explicitly used `libgrowtopia.so` (arm64). This worker did not launch a game or inspect process memory. The parent investigation separately observed the patched reference runtime.
 
 ## Confirmed ordinary behavior
 

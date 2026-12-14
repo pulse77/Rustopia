@@ -21,7 +21,7 @@ instructions.
 From this workspace root in PowerShell, start the supplied server:
 
 ```powershell
-.\GrowtopiaServer\server\run.cmd --http-port 17092 --gameDir "Growtopia v2-994"
+.\GrowtopiaServer\server\run.cmd --http-port 17092 --gameDir "gameFiles/Growtopia v2-994"
 ```
 
 `--gameDir` selects that folder's modern `items.dat` and assets. The server
@@ -33,7 +33,7 @@ references; it does not establish full gameplay compatibility.
 Keep the server console open, then run the rebuilt client in another console:
 
 ```powershell
-.\client\target\debug\growtopia-rs.exe --server 127.0.0.1:17091 --assets "Growtopia v2-994"
+.\client\target\debug\growtopia-rs.exe --server 127.0.0.1:17091 --assets "gameFiles/Growtopia v2-994"
 ```
 
 Select Play Online, disable GrowID and use a guest name. Build it first if needed

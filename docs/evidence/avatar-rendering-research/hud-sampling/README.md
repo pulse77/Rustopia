@@ -3,7 +3,7 @@
 The native automation MCP launched a fresh patched client with an unused
 profile, connected its guest and joined TEST. Only PID 22212 was instrumented.
 The existing server and other client were left alone. The Ghidra bridge confirmed
-/WindowsGame/Growtopia v2-994/Growtopia.exe and image base 0x140000000.
+/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe and image base 0x140000000.
 No new static function identification was needed. See ../live-dec12 for
 the Windows function mapping and the updated trace.js used by trace.py.
 The verified live base was 0x7ff769c90000. For example the hill function

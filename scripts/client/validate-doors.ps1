@@ -9,7 +9,7 @@ if (Get-NetUDPEndpoint -LocalPort $Port -ErrorAction SilentlyContinue) {throw 'V
 New-Item -ItemType Directory -Path $output -Force | Out-Null
 & (Join-Path $PSScriptRoot 'start-door-fixture.ps1') -Port $Port -HttpPort $HttpPort -FixtureName $FixtureName
 try {
-    $assets=Join-Path $workspace 'Growtopia v2-994'
+    $assets=Join-Path $workspace 'gameFiles/Growtopia v2-994'
     $stdout=Join-Path $output 'stdout.txt'
     $stderr=Join-Path $output 'stderr.txt'
     $args=@('--server',"127.0.0.1:$Port",'--door-probe','TEST','--assets',('"'+$assets+'"'),'--items',('"'+(Join-Path $assets 'items.dat')+'"'),'--media-cache',('"'+(Join-Path $output 'media')+'"'),'--no-audio')

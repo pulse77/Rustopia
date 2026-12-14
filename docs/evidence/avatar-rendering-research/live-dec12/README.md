@@ -4,7 +4,7 @@
 
 Reused the supplied patched Growtopia.debuggable.exe in TEST. Verified the
 path and module base for PID 8080. The SHA256 guard is in trace.py. Ghidra
-HTTP bridge 8089 confirmed /WindowsGame/Growtopia v2-994/Growtopia.exe at
+HTTP bridge 8089 confirmed /WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe at
 0x140000000 in GrowtopiaReversal-v2.994. The JSON decompilations and core.txt
 came from that program. Saved and read back comments for cloud draw, cloud
 step and walk. Runtime probes used local Frida Python 17.31.1, separate from

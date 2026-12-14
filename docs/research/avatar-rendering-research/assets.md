@@ -19,7 +19,7 @@ decoded image is committed: inspection PNGs are under the ignored
 `client/validation/avatar-atlas/` directory.
 
 Ghidra confirmed `Growtopia.exe`, Windows x86-64, base `0x140000000`, path
-`/WindowsGame/Growtopia v2-994/Growtopia.exe`. The loader at `0x1400e1a7c`
+`/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe`. The loader at `0x1400e1a7c`
 is retained by the layers pass in `evidence/layers/1400e1a7c.c`. Windows
 grid helpers `0x1400824b0` (grid counts) and `0x1400824f4` (pixel cell sizes)
 are retained in `evidence/assets/grid-helpers.json`. Android ABI/layout is

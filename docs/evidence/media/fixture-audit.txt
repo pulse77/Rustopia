@@ -10,7 +10,7 @@ REQUIREMENT game/player_handitem.rttex hash=15c033de
 REQUIREMENT game/player_back.rttex hash=188bba93
 REQUIREMENT game/player_face.rttex hash=6f1b20d8
 REQUIREMENT game/tiles_page2.rttex hash=3d6b21db
-ROOT Growtopia v2-994
+ROOT gameFiles/Growtopia v2-994
 MISMATCH game/tiles_page1.rttex expected=ff0cf67f actual=0573af4c
 MISMATCH game/player_feet.rttex expected=320bb070 actual=814cea73
 MISMATCH game/player_handitem.rttex expected=15c033de actual=07e044ec

@@ -54,13 +54,13 @@ internal sealed class Launcher : Form
         Note(rust, "Launch the standalone Rust client. Save data is read-only; optional export creates a new file.");
         Buttons(rust, new[] { Button("Launch Rust client", LaunchRust) });
         Field(rust, "rustExe", "Executable", Path.Combine(root, "client", "dist", "growtopia-rs.exe"), "file");
-        Field(rust, "assets", "Assets folder", Path.Combine(root, "Growtopia v2-994"), "folder");
+        Field(rust, "assets", "Assets folder", Path.Combine(root, "gameFiles/Growtopia v2-994"), "folder");
         Field(rust, "save", "save.dat", Path.Combine(local, "Growtopia", "save.dat"), "file");
         Field(rust, "endpoint", "Server IP:port", "127.0.0.1:17091", null);
         Choice(rust, "protocol", "Protocol", new[] { "5.62", "2.994" }, "5.62");
         Field(rust, "size", "Window size", "1024x768", null);
         Choice(rust, "screen", "Start screen", new[] { "title", "online", "options", "about" }, "online");
-        Field(rust, "items", "Items database", Path.Combine(root, "Growtopia v2-994", "items.dat"), "file");
+        Field(rust, "items", "Items database", Path.Combine(root, "gameFiles/Growtopia v2-994", "items.dat"), "file");
         Field(rust, "media", "Media cache", Path.Combine(local, "GrowtopiaRewrite", "media"), "folder");
         Check(rust, "mute", "Disable audio", false);
         Note(rust, "Advanced options (optional)");
@@ -81,7 +81,7 @@ internal sealed class Launcher : Form
         Note(server, "Server uses the Protocol selected on the Rust client tab. Starting a client is always a separate action.\nStop the server before changing its settings; closing this launcher leaves games and server running.");
         Field(server, "port", "Game UDP port", "17091", null);
         Field(server, "http", "Discovery HTTP port", "80", null);
-        Field(server, "serverAssets", "Server game folder", Path.Combine(root, "Growtopia v2-994"), "folder");
+        Field(server, "serverAssets", "Server game folder", Path.Combine(root, "gameFiles/Growtopia v2-994"), "folder");
         Field(server, "serverItems", "Items override (optional)", "", "file");
         Field(server, "logs", "Capture/log folder", Path.Combine(root, "GrowtopiaServer", "server", "logs"), "folder");
         Note(server, "HTTP 0 disables discovery. The Rust client can connect directly to the UDP port.\nThe native client needs its discovery configuration and compatible HTTP listener.\nChanging the UDP port also updates the local Rust endpoint when you click Use port in Rust.\nCapture logs can include login and chat data; keep them local.");
@@ -104,7 +104,7 @@ internal sealed class Launcher : Form
         log.Font = new Font("Consolas", 9F);
         log.AccessibleName = "Launcher activity";
         layout.Controls.Add(log, 0, 3);
-        string classic = Path.Combine(root, "Growtopia v2-994");
+        string classic = Path.Combine(root, "gameFiles/Growtopia v2-994");
         string modern = Path.Combine(local, "Growtopia");
         string modernItems = Path.Combine(modern, "cache", "items.dat");
         if (File.Exists(modernItems) && File.Exists(Path.Combine(modern, "interface", "large", "game_title.rttex"))) {

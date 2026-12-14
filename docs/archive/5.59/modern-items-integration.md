@@ -1,6 +1,6 @@
 # Modern item database integration
 
-The user requires the supplied modern `Growtopia v2-994/items.dat` as the
+The user requires the supplied modern `gameFiles/Growtopia v2-994/items.dat` as the
 database input and the existing modern decoder as the reference for its
 format. This file's presence beside the Windows 2.994 assets does not make
 its modern header/record layout part of the original 2.994 format.
@@ -71,7 +71,7 @@ does not claim to exercise it.
 ## Validation inputs and preservation
 
 `scripts/client/world-smoke.ps1` and `network-smoke.ps1` now provide
-the supplied `Growtopia v2-994/items.dat` and asset root to both client and
+the supplied `gameFiles/Growtopia v2-994/items.dat` and asset root to both client and
 copied listener. They no longer select a preconverted legacy fixture.
 Downloaded media and listener logs go to isolated ignored validation
 directories. No supplied item file, server source/data or original asset

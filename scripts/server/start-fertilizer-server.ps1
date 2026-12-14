@@ -23,7 +23,7 @@ if ($stale) { & (Join-Path $serverRoot 'build.ps1') -OutputPath $exe }
 if ($LASTEXITCODE -ne 0) { throw 'Fertilizer server self-test failed' }
 $logs=Join-Path $clientRoot ('validation/fertilizer-server-'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $logs | Out-Null
-$process=Start-Process -FilePath $exe -WorkingDirectory $logs -ArgumentList @('--port',"$Port",'--http-port',"$HttpPort",'--gameDir',('"'+(Join-Path $workspaceRoot 'Growtopia v2-994')+'"')) -WindowStyle Normal -PassThru
+$process=Start-Process -FilePath $exe -WorkingDirectory $logs -ArgumentList @('--port',"$Port",'--http-port',"$HttpPort",'--gameDir',('"'+(Join-Path $workspaceRoot 'gameFiles/Growtopia v2-994')+'"')) -WindowStyle Normal -PassThru
 $deadline=[DateTime]::UtcNow.AddSeconds(15)
 do {
     if ($process.HasExited) { throw "Fertilizer listener exited; logs: $logs" }

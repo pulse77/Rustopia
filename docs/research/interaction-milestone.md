@@ -29,7 +29,7 @@ launch, call into, or depend on the reference executable.
 
 ## Source-to-binary provenance
 
-The authoritative Windows target is `/WindowsGame/Growtopia v2-994/Growtopia.exe`
+The authoritative Windows target is `/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe`
 in `GrowtopiaReversal-v2.994`. Android names guided discovery; Windows strings,
 decompilation, constructors and raw initializer bytes establish the transferred
 claims. Full results and uncertainties are retained in

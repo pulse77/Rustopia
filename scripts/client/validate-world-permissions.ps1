@@ -19,7 +19,7 @@ $test=Join-Path $output 'permissions-test.exe'
 if ($LASTEXITCODE -ne 0) {throw 'Permission test compilation failed'}
 & $test
 if ($LASTEXITCODE -ne 0) {throw 'Permission tests failed'}
-$assets=Join-Path $workspace 'Growtopia v2-994'
+$assets=Join-Path $workspace 'gameFiles/Growtopia v2-994'
 $logs=Join-Path $output 'logs'
 $listener=Start-Process -FilePath $server -WorkingDirectory $output -ArgumentList @('--port',"$Port",'--http-port',"$HttpPort",'--gameDir',('"'+$assets+'"'),'--capture-dir',('"'+$logs+'"')) -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $output 'server-stdout.txt') -RedirectStandardError (Join-Path $output 'server-stderr.txt')
 try {

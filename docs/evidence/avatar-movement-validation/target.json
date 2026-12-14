@@ -7,8 +7,8 @@
   },
   "response": {
     "name": "Growtopia.exe",
-    "path": "/WindowsGame/Growtopia v2-994/Growtopia.exe",
-    "executable_path": "Growtopia v2-994/Growtopia.exe",
+    "path": "/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe",
+    "executable_path": "gameFiles/Growtopia v2-994/Growtopia.exe",
     "executable_format": "Portable Executable (PE)",
     "language": "x86:LE:64:default",
     "compiler": "windows",

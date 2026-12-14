@@ -44,7 +44,7 @@ with an idempotent, context-checked application script. Only `session.hpp` and
 ```powershell
 .\scripts/server/apply-multiplayer-server.ps1
 .\GrowtopiaServer\server\build.ps1
-.\GrowtopiaServer\server\run.cmd --http-port 17092 --gameDir "Growtopia v2-994"
+.\GrowtopiaServer\server\run.cmd --http-port 17092 --gameDir "gameFiles/Growtopia v2-994"
 ```
 
 The local server executable was rebuilt. Start two instances of
@@ -85,7 +85,7 @@ run used an isolated compiled source copy. Source patch forward application and
 idempotence were separately verified in an isolated roundtrip. Later production
 binary validation is recorded in the final verification note below.
 
-Metadata came directly from `Growtopia v2-994/items.dat`, modern version26,
+Metadata came directly from `gameFiles/Growtopia v2-994/items.dat`, modern version26,
 16,434 records, SHA256 `0482DEC215C2A579E1DAB182016D0D11C7FE24EC73F53243E871795A66230B2A`.
 The server's existing conversion supplies a compatible network catalog and the
 client retains the checked modern gameplay catalog. No legacy file was used as

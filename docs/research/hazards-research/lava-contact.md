@@ -1,6 +1,6 @@
 # Windows 2.994 lava/contact recovery
 
-Static Ghidra investigation, 2026-10-11, project `GrowtopiaReversal-v2.994`. All Windows calls explicitly targeted `/WindowsGame/Growtopia v2-994/Growtopia.exe`; metadata confirms supplied EXE, x86:LE:64, base140000000. Android named functions supplied discovery and corroboration only. No original client launch, debugger attachment, or live comparison in this pass.
+Static Ghidra investigation, 2026-10-11, project `GrowtopiaReversal-v2.994`. All Windows calls explicitly targeted `/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe`; metadata confirms supplied EXE, x86:LE:64, base140000000. Android named functions supplied discovery and corroboration only. No original client launch, debugger attachment, or live comparison in this pass.
 
 ## Confirmed contact path
 

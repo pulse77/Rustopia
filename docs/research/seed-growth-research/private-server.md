@@ -34,7 +34,7 @@ and starts the listener without replacing the old17091 process.
 
 - Load actions, collision classifications and explicit grow durations directly
   from the modern source database. The adapted wire catalog is kept separate.
-  Source: `Growtopia v2-994/items.dat`, version26, SHA256
+  Source: `gameFiles/Growtopia v2-994/items.dat`, version26, SHA256
   `0482dec215c2a579e1dab182016d0d11c7fe24ec73f53243e871795a66230b2a`.
 - Reject occupied, unsupported, bottom-edge and missing-inventory seed placement
   before inventory mutation. Support policy admits solid/platform/closed-door
@@ -70,7 +70,7 @@ game was launched. Probe and server logs are under
 Run the probe only against a fresh isolated TEST instance:
 
 ```powershell
-.\client\dist\growtopia-rs.exe --seed-probe TEST --server 127.0.0.1:17230 --assets '.\Growtopia v2-994' --items '.\Growtopia v2-994\items.dat' --media-cache '.\client\validation\seed-probe-cache'
+.\client\dist\growtopia-rs.exe --seed-probe TEST --server 127.0.0.1:17230 --assets '.\gameFiles/Growtopia v2-994' --items '.\gameFiles/Growtopia v2-994\items.dat' --media-cache '.\client\validation\seed-probe-cache'
 ```
 
 All86 Rust tests pass; the release build succeeds. Source changes introduce no

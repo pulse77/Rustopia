@@ -3,7 +3,7 @@
   "scope": "Initial Rust client guest handshake through acceptance/item gate",
   "native_reference": {
     "program": "Growtopia.exe",
-    "project_path": "/WindowsGame/Growtopia v2-994/Growtopia.exe",
+    "project_path": "/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe",
     "executed": false,
     "debugger_attached": false,
     "new_static_evidence": "variants-140099300.c",

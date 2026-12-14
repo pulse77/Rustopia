@@ -1,7 +1,7 @@
 # Consumable use feedback
 
 Windows static recovery, 2026-10-17. Program identity was confirmed through
-Ghidra MCP as `/WindowsGame/Growtopia v2-994/Growtopia.exe`, x86-64 Windows,
+Ghidra MCP as `/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe`, x86-64 Windows,
 image base `140000000`. No native runtime observation was performed by this
 worker. Existing OnBuild decompilation is retained separately at
 `../seed-placement-animation/windows-on-build-1400b626c.c`.

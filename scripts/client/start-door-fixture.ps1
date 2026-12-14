@@ -25,7 +25,7 @@ if ($HttpPort -and (Get-NetTCPConnection -LocalPort $HttpPort -State Listen -Err
 New-Item -ItemType Directory -Force -Path $logs | Out-Null
 $launch=Join-Path $logs ('launch-'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $launch | Out-Null
-$assets=Join-Path $workspaceRoot 'Growtopia v2-994'
+$assets=Join-Path $workspaceRoot 'gameFiles/Growtopia v2-994'
 $process=Start-Process -FilePath $exe -WorkingDirectory $fixtureRoot -ArgumentList @('--port',"$Port",'--http-port',"$HttpPort",'--gameDir',('"'+$assets+'"'),'--capture-dir',('"'+$logs+'"')) -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $launch 'stdout.txt') -RedirectStandardError (Join-Path $launch 'stderr.txt')
 $deadline=[DateTime]::UtcNow.AddSeconds(15)
 do {

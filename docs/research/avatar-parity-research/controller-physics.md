@@ -4,7 +4,7 @@ Research date: 2026-10-09. **Static analysis, not observed gameplay parity.** Th
 
 ## Evidence boundary and method
 
-The live Ghidra target was explicitly confirmed as `Growtopia.exe`, Windows x86-64, image base `140000000`, project path `/WindowsGame/Growtopia v2-994/Growtopia.exe` in the existing project. Android `libgrowtopia.so` was used only as a named discovery map. Every field offset and concrete rule below comes from Windows. Addresses are static virtual addresses, not live pointers.
+The live Ghidra target was explicitly confirmed as `Growtopia.exe`, Windows x86-64, image base `140000000`, project path `/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe` in the existing project. Android `libgrowtopia.so` was used only as a named discovery map. Every field offset and concrete rule below comes from Windows. Addresses are static virtual addresses, not live pointers.
 
 The REA skill was read; this agent reused the parent's target/session ownership and existing Ghidra project. Behavioral evidence here was returned by Ghidra decompilation, static byte reads and assembly listings, not by REA runtime tracing. Five verified bookmarks were saved under `Growtopia2.994-AvatarParity`; no speculative structure types or function renames were applied.
 

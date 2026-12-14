@@ -83,7 +83,7 @@ are recorded in `docs/evidence/media/fixture-audit.txt`.
 
 | Asset root | Valid | Missing | Hash mismatch |
 | --- | ---: | ---: | ---: |
-| `Growtopia v2-994` | 6 | 0 | 5 |
+| `gameFiles/Growtopia v2-994` | 6 | 0 | 5 |
 | `GrowtopiaServer/GrowtopiaGame` | 11 | 0 | 0 |
 
 The original 2.994 files mismatching this converted fixture are:

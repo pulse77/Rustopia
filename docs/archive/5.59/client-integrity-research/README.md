@@ -1,7 +1,7 @@
 # Windows 2.994 live-code integrity and packet observer
 
 Static investigation, 2026-10-14. Confirmed Ghidra project
-`GrowtopiaReversal-v2.994`, program `/WindowsGame/Growtopia v2-994/Growtopia.exe`,
+`GrowtopiaReversal-v2.994`, program `/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe`,
 x86-64 Windows, image base `0x140000000`. Source SHA256:
 `924df8d59c759f61233eb6ee7b154ecbe73cba6be65081a485a26bfe35a006df`.
 No client/server was launched or attached and no live memory was read or written.
@@ -78,7 +78,7 @@ or detection outcome in 5.59. Those require analysis of that executable.
 
 The already-existing `tools/patch_debuggable.py` documents skipping this check.
 Read-only byte verification confirms the existing
-`patched/Growtopia-v2.994-debuggable/Growtopia.debuggable.exe` actually contains
+`gameFiles/patched/Growtopia-v2.994-debuggable/Growtopia.debuggable.exe` actually contains
 that skip. No new executable patch was made. Consequently that patched reference
 cannot demonstrate the original checksum-report path unchanged.
 

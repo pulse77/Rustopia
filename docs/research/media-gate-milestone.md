@@ -127,14 +127,14 @@ when hashes differ. For normal use, select the supplied modern database and its
 assets with `--gameDir`; the server converts to network version 3 in memory:
 
 ```powershell
-.\GrowtopiaServer\server\run.cmd --http-port 17092 --gameDir "Growtopia v2-994"
+.\GrowtopiaServer\server\run.cmd --http-port 17092 --gameDir "gameFiles/Growtopia v2-994"
 .\client\target\debug\growtopia-rs.exe --server 127.0.0.1:17091
 ```
 
 For a headless check with an isolated overlay:
 
 ```powershell
-.\client\target\debug\growtopia-rs.exe --world-select-probe --server 127.0.0.1:17091 --assets "$PWD\Growtopia v2-994" --media-cache "$PWD\client\validation\manual-media-cache"
+.\client\target\debug\growtopia-rs.exe --world-select-probe --server 127.0.0.1:17091 --assets "$PWD\gameFiles/Growtopia v2-994" --media-cache "$PWD\client\validation\manual-media-cache"
 ```
 
 Next work: render the recovered world selector, implement its join action, then

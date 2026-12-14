@@ -33,7 +33,7 @@ The movement microbenchmark exercises one ordinary player step; it excludes
 network polling, multiplayer and the complete session update.
 
 Selected metadata authority:
-`Growtopia v2-994\items.dat`,
+`gameFiles/Growtopia v2-994\items.dat`,
 version 26, 16,434 records, SHA-256
 `0482DEC215C2A579E1DAB182016D0D11C7FE24EC73F53243E871795A66230B2A`.
 The file is read directly, with no legacy catalog substitution. Supplied assets,
@@ -177,7 +177,7 @@ and input. CPU rasterization dominates the measured cases. Splitting systems
 alone would still leave that work on the frame path.
 
 The release CPU benchmark uses a synthetic world and original assets. From
-client run growtopia-rs.exe with --assets "..\Growtopia v2-994"
+client run growtopia-rs.exe with --assets "..\gameFiles/Growtopia v2-994"
 --benchmark NEW.csv --benchmark-samples 35. The five files in
 evidence/engine-dec12 are in run order before,
 after, control, repeat, final. Before and control use the previously packaged

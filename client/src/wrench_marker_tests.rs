@@ -10,7 +10,7 @@ fn scene() -> (World, ItemDatabase, Players, Inventory, std::path::PathBuf) {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .unwrap()
-        .join("Growtopia v2-994");
+        .join("gameFiles/Growtopia v2-994");
     let db = ItemDatabase::parse_network(&std::fs::read(root.join("items.dat")).unwrap()).unwrap();
     let mut world = World {
         version: 3,

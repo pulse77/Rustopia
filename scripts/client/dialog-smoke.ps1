@@ -3,7 +3,7 @@ $ErrorActionPreference='Stop'
 $workspaceRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent; $clientRoot = Join-Path $workspaceRoot 'client'
 if (!$ClientExecutable) { $ClientExecutable=Join-Path $clientRoot 'target\release\growtopia-rs.exe' }
 $serverExe=Join-Path $clientRoot 'target\dialog-fixture\login-listener-dialogs.exe'
-$assets=Join-Path $workspaceRoot 'Growtopia v2-994'
+$assets=Join-Path $workspaceRoot 'gameFiles/Growtopia v2-994'
 foreach ($file in @($ClientExecutable,$serverExe)) { if (!(Test-Path -LiteralPath $file)) { throw "Missing $file" } }
 if ((Get-NetUDPEndpoint -LocalPort $Port -ErrorAction SilentlyContinue) -or (Get-NetTCPConnection -LocalPort $HttpPort -State Listen -ErrorAction SilentlyContinue)) { throw 'Test ports occupied; no listener replaced' }
 $output=Join-Path $clientRoot ('validation\dialogs-'+[guid]::NewGuid().ToString('N'))

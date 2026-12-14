@@ -213,7 +213,7 @@ fn remote_avatar_pixels_appear_hide_and_disappear_without_moving_camera() {
         render::{Canvas, Resources},
         world_view::WorldRenderer,
     };
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../Growtopia v2-994");
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../gameFiles/Growtopia v2-994");
     if !root.join("game/player_head.rttex").is_file() {
         return;
     }

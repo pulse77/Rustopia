@@ -6,7 +6,7 @@ runtime is `client`; the rest of the client is outside this milestone.
 
 ## Reference and tool identity
 
-- Windows authoritative reference: `Growtopia v2-994/Growtopia.exe`, x86-64 PE,
+- Windows authoritative reference: `gameFiles/Growtopia v2-994/Growtopia.exe`, x86-64 PE,
   SHA-256 `924df8d59c759f61233eb6ee7b154ecbe73cba6be65081a485a26bfe35a006df`.
   The final hash remains identical to the initial REA `open_binary` identity.
 - Existing Ghidra project: `GrowtopiaReversal-v2.994`; program `Growtopia.exe`.

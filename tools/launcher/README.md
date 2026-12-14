@@ -10,7 +10,7 @@ The launcher is a small MIT-licensed C# Windows Forms app using the Windows
 ## Controls and defaults
 
 - **Rust client:** packaged `client/dist/growtopia-rs.exe`, original
-  `Growtopia v2-994` assets/items, `%LOCALAPPDATA%/Growtopia/save.dat`,
+  `gameFiles/Growtopia v2-994` assets/items, `%LOCALAPPDATA%/Growtopia/save.dat`,
   `127.0.0.1:17091`, protocol `5.62` for new settings, `1024x768`, and the connect screen.
   When the installed client has a catalog and title texture, the 5.62 profile
   selects `%LOCALAPPDATA%/Growtopia` and its `cache/items.dat` on both tabs.
@@ -21,7 +21,7 @@ The launcher is a small MIT-licensed C# Windows Forms app using the Windows
   Advanced fields expose modern login/transfer template paths, skin color,
   a new save export file, and additional Rust command-line arguments.
 - **Native client:** only
-  `patched/Growtopia-v2.994-debuggable/Growtopia.debuggable.exe`, with its own
+  `gameFiles/patched/Growtopia-v2.994-debuggable/Growtopia.debuggable.exe`, with its own
   directory as the working directory. An existing native instance prevents a
   second launch. The displayed native save path is informational: the native
   helper uses the LocalAppData shell folder, as recovered in

@@ -15,7 +15,7 @@ Investigated and implemented 2026-10-11, continuing the [traffic-analysis queue]
 
 ## Evidence
 
-- Ghidra project `GrowtopiaReversal-v2.994`, explicit program `/WindowsGame/Growtopia v2-994/Growtopia.exe`, image base `0x140000000`. [Static grammar, callbacks and provenance](static-records.md), with retained decompilation/assembly and four saved bookmarks.
+- Ghidra project `GrowtopiaReversal-v2.994`, explicit program `/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe`, image base `0x140000000`. [Static grammar, callbacks and provenance](static-records.md), with retained decompilation/assembly and four saved bookmarks.
 - The approved patched reference process was verified as PID17024, exact executable path, module base `0x7ff6193e0000`, size5468160. Each memory probe rechecks identity and module base rather than reusing these historical addresses. App-global address: `0x7ff6193e0000 + (0x14040a730 - 0x140000000) = 0x7ff6197ea730`. App pointer `0x520880`, game pointer `0x900eca0`, selected item at `game+0x1f0` was2. Identity.
 - User prepared TEST with Dirt2 x10. Native Info request independently reported count10. User supplied Drop screenshot. Screenshot and held-open memory snapshot are separate opens of the same fixture payload, not simultaneous/frame-accurate captures.
 - Held-open geometry and styles/input properties were read with `ReadProcessMemory`, without remote writes, suspension or code injection. [Probe source](read-native-dialog.py) reads text only under an explicitly named `probe_*` dialog; an unscoped run collects only basic geometry.

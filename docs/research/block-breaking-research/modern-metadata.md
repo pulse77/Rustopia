@@ -10,7 +10,7 @@ raw record bytes and source hashes are in `modern-item-records.json`.
 | Source | Bytes | Header | Consumed/trailing | Native hash |
 | --- | ---: | --- | --- | --- |
 | `GrowtopiaServer/GrowtopiaGame/items.dat` | 6,685,188 | v26 / 23,617 records | 6,685,188 / 0 | `e666215d` |
-| `Growtopia v2-994/items.dat` | 5,713,975 | v26 / 16,434 records | 5,713,975 / 0 | `42b89694` |
+| `gameFiles/Growtopia v2-994/items.dat` | 5,713,975 | v26 / 16,434 records | 5,713,975 / 0 | `42b89694` |
 
 The probe checks every read, sequential IDs and exact end consumption and
 follows the production Rust reader's common prefix and modern extension gates.

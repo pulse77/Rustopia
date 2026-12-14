@@ -40,7 +40,7 @@ Rejoin serialization and subsequent growth/harvesting use the replaced seed ID.
 Four fruit matches the captured splice; rejecting mature trees and deterministic
 harvest rewards are fixture policies, not recovered official server simulation.
 
-The main modern `Growtopia v2-994/items.dat` was decoded directly: version26,
+The main modern `gameFiles/Growtopia v2-994/items.dat` was decoded directly: version26,
 SHA256 `0482dec215c2a579e1dab182016d0d11c7fe24ec73f53243e871795a66230b2a`.
 All ingredient words in that catalog are zero, so no recipe was inferred from
 them. The recipe is instead bound to captured modern TX264/RX268-269. This does
@@ -77,7 +77,7 @@ Missing/rejected replies leave inventory and tree identity unchanged.
 ## Windows evidence
 
 The existing `GrowtopiaReversal-v2.994` Windows program was confirmed through
-Ghidra MCP on 2026-10-17: `/WindowsGame/Growtopia v2-994/Growtopia.exe`,
+Ghidra MCP on 2026-10-17: `/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe`,
 x86-64 PE, image base `140000000`. The original executable is the authority;
 no Android or 5.59 layout was transferred to this legacy path.
 

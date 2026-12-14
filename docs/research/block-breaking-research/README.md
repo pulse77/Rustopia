@@ -1,7 +1,7 @@
 # Windows 2.994 block breaking research
 
 Static Ghidra research on 2026-10-10 in project `GrowtopiaReversal-v2.994`.
-Windows target `/WindowsGame/Growtopia v2-994/Growtopia.exe`; Android names from
+Windows target `/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe`; Android names from
 `/com.rtsoft.growtopia_2.994.apk/lib/arm64-v8a/libgrowtopia.so` are corroboration.
 No original-client launch, live memory observation or packet capture occurred.
 The supplied server and client gameplay code were not changed by this research.

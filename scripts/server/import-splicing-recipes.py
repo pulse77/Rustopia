@@ -24,7 +24,7 @@ def write_changed(path, text):
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("--items", type=Path, default=ROOT / "Growtopia v2-994/items.dat")
+    cli.add_argument("--items", type=Path, default=ROOT / "gameFiles/Growtopia v2-994/items.dat")
     args = cli.parse_args()
     source = ROOT / "docs/research/splicing-recipes"
     output = ROOT / "server/data"

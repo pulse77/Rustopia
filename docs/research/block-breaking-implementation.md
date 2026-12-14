@@ -49,7 +49,7 @@ The listener was built separately under
 to the ordinary local `GrowtopiaServer/server/login-listener-items.exe`.
 The release client is rebuilt at `client/dist/Growtopia.exe`.
 Restart an already-running private listener to load the changed executable.
-Use the main modern database with `--gameDir ".../Growtopia v2-994"`.
+Use the main modern database with `--gameDir ".../gameFiles/Growtopia v2-994"`.
 
 ## Verification
 

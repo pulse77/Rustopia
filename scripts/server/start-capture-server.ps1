@@ -40,7 +40,7 @@ if (!$stale) {
 }
 if ($Rebuild -or $stale) { & (Join-Path $serverRoot 'build.ps1') -OutputPath $exe }
 New-Item -ItemType Directory -Force -Path $logs | Out-Null
-$assets = Join-Path $workspaceRoot 'Growtopia v2-994'
+$assets = Join-Path $workspaceRoot 'gameFiles/Growtopia v2-994'
 $arguments = @('--port', "$Port", '--http-port', "$HttpPort", '--gameDir', ('"'+$assets+'"'), '--capture-dir', ('"'+$logs+'"'))
 $process = Start-Process -FilePath $exe -WorkingDirectory $serverRoot -ArgumentList $arguments -WindowStyle Normal -PassThru
 $deadline = [DateTime]::UtcNow.AddSeconds(10)

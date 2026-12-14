@@ -586,9 +586,9 @@ impl Options {
 fn find_assets() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?.parent()?.to_path_buf();
     let cwd = std::env::current_dir().ok()?;
-    let mut candidates = vec![exe.clone(), cwd.clone(), cwd.join("Growtopia v2-994")];
+    let mut candidates = vec![exe.clone(), cwd.clone(), cwd.join("gameFiles/Growtopia v2-994")];
     for parent in exe.ancestors().chain(cwd.ancestors()).take(12) {
-        candidates.push(parent.join("Growtopia v2-994"));
+        candidates.push(parent.join("gameFiles/Growtopia v2-994"));
     }
     candidates
         .into_iter()

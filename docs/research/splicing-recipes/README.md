@@ -72,7 +72,7 @@ entries are not recipes. Input ordering is normalized by numeric seed ID, so
 `(Dirt Seed3, Rock Seed11) -> Grass Seed17` works in either order.
 
 The importer uses the existing C++ modern decoder directly on the main
-`Growtopia v2-994/items.dat`, version26, SHA256
+`gameFiles/Growtopia v2-994/items.dat`, version26, SHA256
 `0482dec215c2a579e1dab182016d0d11c7fe24ec73f53243e871795a66230b2a`.
 It matches full item names without case sensitivity, requires action19, and
 uses the actual catalog name/ID rather than assuming seed IDs are block ID+1.

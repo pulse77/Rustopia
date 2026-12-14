@@ -8,7 +8,7 @@ switching to another tool or opening the world menu hides the markers.
 ## Windows Findings
 
 The existing Ghidra project `GrowtopiaReversal-v2.994` and explicit program
-`/WindowsGame/Growtopia v2-994/Growtopia.exe` were reconfirmed, image base
+`/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe` were reconfirmed, image base
 0x140000000. Ghidra MCP returned the new decompilations. Read-only xrefs came
 from the bridge's advertised `/get_xrefs_to`, after current instance/schema
 discovery at127.0.0.1:8089. REA skill supplied the investigation workflow;
@@ -57,7 +57,7 @@ The previous user waiver concerned additional door-dialog checks; none of
 those checks were resumed for this marker investigation.
 
 Modern metadata authority remains the directly decoded
-`Growtopia v2-994/items.dat`, version26,16434records, SHA256
+`gameFiles/Growtopia v2-994/items.dat`, version26,16434records, SHA256
 `0482dec215c2a579e1dab182016d0d11c7fe24ec73f53243e871795a66230b2a`.
 Native loaded flags above are separately recorded, not assumed from that file.
 

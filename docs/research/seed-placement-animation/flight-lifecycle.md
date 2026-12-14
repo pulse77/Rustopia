@@ -1,7 +1,7 @@
 # Seed placement flight lifecycle
 
 These are static Windows 2.994 findings from the explicit Ghidra program
-`/WindowsGame/Growtopia v2-994/Growtopia.exe` in `GrowtopiaReversal-v2.994`.
+`/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe` in `GrowtopiaReversal-v2.994`.
 The supplied executable is unchanged. No original-runtime observation is
 claimed in this pass.
 

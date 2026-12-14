@@ -1,6 +1,6 @@
 # Windows avatar layers and limb composition
 
-This pass is **static Windows 2.994 analysis**, performed on 2026-10-10. No original client or debugger was launched. Existing `GrowtopiaReversal-v2.994` programs were confirmed through Ghidra `list_open_programs`: `Growtopia.exe`, x86-64 Windows, image base `140000000`, supplied authoritative path `/WindowsGame/Growtopia v2-994/Growtopia.exe`. Android names corroborate function identity; no Android field offsets are transferred.
+This pass is **static Windows 2.994 analysis**, performed on 2026-10-10. No original client or debugger was launched. Existing `GrowtopiaReversal-v2.994` programs were confirmed through Ghidra `list_open_programs`: `Growtopia.exe`, x86-64 Windows, image base `140000000`, supplied authoritative path `/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe`. Android names corroborate function identity; no Android field offsets are transferred.
 
 Raw current decompilations are retained in `evidence/layers/`, named by Windows address. Named Android corroboration files are explicitly prefixed `android-`. Previous lifecycle/animation work in `../avatar-parity-research/avatar-state.md` remains applicable. Decompiled extra `DAT_14040a8*` arithmetic is obfuscation noise and does not substitute for pose state.
 

@@ -356,8 +356,8 @@ mod tests {
 
     #[test]
     fn available_original_atlases_render_pose_sheet() {
-        let root = std::path::Path::new("../Growtopia v2-994");
-        let items = std::path::Path::new("../Growtopia v2-994/items.dat");
+        let root = std::path::Path::new("../gameFiles/Growtopia v2-994");
+        let items = std::path::Path::new("../gameFiles/Growtopia v2-994/items.dat");
         if !root.exists() || !items.exists() {
             return;
         }
@@ -448,7 +448,7 @@ mod tests {
 
     #[test]
     fn original_hand_assets_render_both_directions_and_target_heights() {
-        let root = std::path::Path::new("../Growtopia v2-994");
+        let root = std::path::Path::new("../gameFiles/Growtopia v2-994");
         if !root.exists() {
             return;
         }

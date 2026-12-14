@@ -1,5 +1,5 @@
 {
-  "program": "/WindowsGame/Growtopia v2-994/Growtopia.exe",
+  "program": "/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe",
   "date": "2026-10-10",
   "observation": "Static Ghidra analysis; no original runtime launched",
   "response": {

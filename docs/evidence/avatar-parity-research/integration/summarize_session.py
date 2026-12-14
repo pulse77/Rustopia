@@ -30,9 +30,9 @@ def main():
         retained[label]=entry
     # Record reproducible inputs without exporting the save or its backup.
     report={'date':'2026-10-09','session_directory':str(source),
-            'reference_original_sha256':session['protected'][str(ROOT/'Growtopia v2-994/Growtopia.exe')],
+            'reference_original_sha256':session['protected'][str(ROOT/'gameFiles/Growtopia v2-994/Growtopia.exe')],
             'reference_patched_sha256':next(b['sha256'] for b in session['backups'] if b['path'].endswith('Growtopia.debuggable.exe')),
-            'source_items_sha256':session['protected'][str(ROOT/'Growtopia v2-994/items.dat')],
+            'source_items_sha256':session['protected'][str(ROOT/'gameFiles/Growtopia v2-994/items.dat')],
             'listener_sha256':session['protected'][str(ROOT/'GrowtopiaServer/server/login-listener-items.exe')],
             'initial_fixture':'legacy network v3, 834 records, 81127 bytes, rotate/add hash1740554172',
             'second_fixture':'supplied version26 converted in memory to network v3, 16434 records, 1597506 bytes, hash2788548286; 5560 missing nonessential texture omissions',

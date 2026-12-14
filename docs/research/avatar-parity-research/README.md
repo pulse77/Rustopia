@@ -26,9 +26,9 @@ Reports and raw evidence are in this folder. Each specialist owns its report and
 - **Inference/hypothesis:** explicitly marked; never used to fill a missing rule.
 - **Unknown:** an unresolved branch, field, order or measurement. A planned scenario is not an observation.
 
-Static VAs use image base `0x140000000`. Runtime VA is `module_base + static_VA - 0x140000000`. Windows identity confirmed in live project `GrowtopiaReversal-v2.994`, program `/WindowsGame/Growtopia v2-994/Growtopia.exe`, x86-64 Windows. Use explicit program arguments. Android discovery target is the arm64 program under `/com.rtsoft.growtopia_2.994.apk/lib/arm64-v8a/`.
+Static VAs use image base `0x140000000`. Runtime VA is `module_base + static_VA - 0x140000000`. Windows identity confirmed in live project `GrowtopiaReversal-v2.994`, program `/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe`, x86-64 Windows. Use explicit program arguments. Android discovery target is the arm64 program under `/com.rtsoft.growtopia_2.994.apk/lib/arm64-v8a/`.
 
-Only the coordinator may launch the reference client/server; at most one reference process. Only `patched/Growtopia-v2.994-debuggable/Growtopia.debuggable.exe` may run. Supplied binaries, assets, server data and existing uncommitted research are preserved. Fixture changes must be separate and identified as synthetic.
+Only the coordinator may launch the reference client/server; at most one reference process. Only `gameFiles/patched/Growtopia-v2.994-debuggable/Growtopia.debuggable.exe` may run. Supplied binaries, assets, server data and existing uncommitted research are preserved. Fixture changes must be separate and identified as synthetic.
 
 ## Existing knowledge reused
 

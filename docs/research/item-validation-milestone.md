@@ -44,7 +44,7 @@ Cancel, Escape and navigation still close the connection.
 
 See [the recovered reader/schema](items-recovery.md) for detailed fields,
 version gates, XOR names, fixture inspection and Windows/Android correspondence.
-The authoritative Ghidra program is `/WindowsGame/Growtopia v2-994/Growtopia.exe`
+The authoritative Ghidra program is `/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe`
 in `GrowtopiaReversal-v2.994`; calls used explicit program names. Relevant new
 functions/annotations were saved in that project.
 

@@ -16,7 +16,7 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[4]
-PATCHED = ROOT / 'patched/Growtopia-v2.994-debuggable'
+PATCHED = ROOT / 'gameFiles/patched/Growtopia-v2.994-debuggable'
 SAVE = Path(os.environ['LOCALAPPDATA']) / 'Growtopia/save.dat'
 
 def digest(p):
@@ -56,7 +56,7 @@ def main():
         out.mkdir(parents=True)
         manifest = {'directory':str(out), 'started_utc':time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
                     'protected':{}, 'save_path':str(SAVE), 'processes':{}}
-        for base in [ROOT/'Growtopia v2-994', ROOT/'GrowtopiaServer/server', ROOT/'GrowtopiaServer/GrowtopiaGame']:
+        for base in [ROOT/'gameFiles/Growtopia v2-994', ROOT/'GrowtopiaServer/server', ROOT/'GrowtopiaServer/GrowtopiaGame']:
             for p in base.rglob('*'):
                 if p.is_file(): manifest['protected'][str(p)] = digest(p)
         for p in [SAVE, PATCHED/'items.dat', PATCHED/'Growtopia.debuggable.exe']:
@@ -68,7 +68,7 @@ def main():
         SAVE.write_bytes(save_fixture(SAVE.read_bytes()))
         exe = out/'listener.exe'
         shutil.copy2(ROOT/'GrowtopiaServer/server/login-listener-items.exe', exe)
-        items = ROOT/'Growtopia v2-994/items.dat' if '--full-items' in sys.argv else ROOT/'GrowtopiaServer/GrowtopiaGame/items-legacy-avatar.dat'
+        items = ROOT/'gameFiles/Growtopia v2-994/items.dat' if '--full-items' in sys.argv else ROOT/'GrowtopiaServer/GrowtopiaGame/items-legacy-avatar.dat'
         manifest['fixture_items'] = str(items)
         server = subprocess.Popen([str(exe), '--http-port','80','--port','17196','--join-stage','all',
                                    '--items',str(items),

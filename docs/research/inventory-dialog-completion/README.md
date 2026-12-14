@@ -9,7 +9,7 @@ change inventory and world objects.
 ## Windows recovery
 
 Ghidra project `GrowtopiaReversal-v2.994`, explicit Windows program
-`/WindowsGame/Growtopia v2-994/Growtopia.exe`, image base`0x140000000`.
+`/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe`, image base`0x140000000`.
 Static findings link retained function/assembly
 results and font hashes. Verified bookmarks were saved for1401f0658,
 1401ea05c and1401e3714; save_program succeeded.

@@ -63,7 +63,7 @@ Separate packaged-client checks used local media validation, rendered the TEST w
 | --- | --- | --- |
 | %LOCALAPPDATA%/Growtopia/cache/items.dat, capture and packaged checks | 27, 16606 | 672786329ebeee823c8086b0742809ab852c8db7547015bc33064a279abd697b |
 | GrowtopiaServer/GrowtopiaGame/items.dat, headless tests | 26, 23617 | 8002e037237735170ebc0d5b6210d8e4904cf9f460006db38d9494b570cdce3c |
-| Growtopia v2-994/items.dat, older asset check | 26, 16434 | 0482dec215c2a579e1dab182016d0d11c7fe24ec73f53243e871795a66230b2a |
+| gameFiles/Growtopia v2-994/items.dat, older asset check | 26, 16434 | 0482dec215c2a579e1dab182016d0d11c7fe24ec73f53243e871795a66230b2a |
 
 ## Future work
 

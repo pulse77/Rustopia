@@ -1,7 +1,7 @@
 # Chi and gem-drop metadata: Windows 2.994 static findings
 
 2026-10-10. Ghidra identified the open authoritative Windows program as
-`/WindowsGame/Growtopia v2-994/Growtopia.exe`, explicitly targeted as
+`/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe`, explicitly targeted as
 `Growtopia.exe` in every Windows call. Android2.994 arm64 `libgrowtopia.so`
 provided named discovery routines; Windows counterparts were independently
 checked. Raw pseudocode is retained beside this report.

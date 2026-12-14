@@ -1,6 +1,6 @@
 # Ordinary type-1 particle lifecycle correction
 
-Static analysis, 2026-10-11. This audit used the existing Ghidra MCP project `GrowtopiaReversal-v2.994`, explicit program `Growtopia.exe`, confirmed path `/WindowsGame/Growtopia v2-994/Growtopia.exe`, x86-64 Windows PE, base `140000000`. Authoritative artifact: `Growtopia v2-994/Growtopia.exe`, SHA-256 `924df8d59c759f61233eb6ee7b154ecbe73cba6be65081a485a26bfe35a006df`. No game launch, debugger attachment, or process-memory observation occurred in this worker.
+Static analysis, 2026-10-11. This audit used the existing Ghidra MCP project `GrowtopiaReversal-v2.994`, explicit program `Growtopia.exe`, confirmed path `/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe`, x86-64 Windows PE, base `140000000`. Authoritative artifact: `gameFiles/Growtopia v2-994/Growtopia.exe`, SHA-256 `924df8d59c759f61233eb6ee7b154ecbe73cba6be65081a485a26bfe35a006df`. No game launch, debugger attachment, or process-memory observation occurred in this worker.
 
 ## Confirmed correction
 

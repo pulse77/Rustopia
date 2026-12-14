@@ -220,7 +220,7 @@ fn trade_panels_follow_inventory_and_stop_above_quickbar() {
 
 #[test]
 fn trade_controls_follow_both_inventory_positions() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../Growtopia v2-994");
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../gameFiles/Growtopia v2-994");
     if !root.join("items.dat").is_file() {
         return;
     }

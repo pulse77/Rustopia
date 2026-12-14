@@ -5,7 +5,7 @@ import zlib
 import binascii
 
 ROOT = Path(__file__).resolve().parents[2]
-source = ROOT / 'Growtopia v2-994/game/particles.rttex'
+source = ROOT / 'gameFiles/Growtopia v2-994/game/particles.rttex'
 data = source.read_bytes()
 if data.startswith(b'RTPACK'):
     data = zlib.decompress(data[32:])

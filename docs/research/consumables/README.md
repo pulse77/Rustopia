@@ -26,7 +26,7 @@ retain the detailed contracts and remaining effect families.
 
 ## Authority and saved analysis
 
-Authoritative static program: `/WindowsGame/Growtopia v2-994/Growtopia.exe`,
+Authoritative static program: `/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe`,
 x86-64 Windows, image base140000000, project `GrowtopiaReversal-v2.994`.
 Original SHA256 `924df8d59c759f61233eb6ee7b154ecbe73cba6be65081a485a26bfe35a006df`.
 Fresh decompilation and focused assembly are retained in `evidence/windows-*`.
@@ -35,7 +35,7 @@ workflow. No REA dossier or Android layout is claimed. Verified bookmarks were
 saved for the333ms gate, constant-false restriction getter, callbacks and water
 renderer. The original executable and supplied assets were unchanged.
 
-Metadata authority: `Growtopia v2-994/items.dat`, version26,16434 records,
+Metadata authority: `gameFiles/Growtopia v2-994/items.dat`, version26,16434 records,
 SHA256 `0482dec215c2a579e1dab182016d0d11c7fe24ec73f53243e871795a66230b2a`.
 The native fixture adapts this input to a version3 wire database, checksum
 2788548286; modern offline bytes are not assumed native network-compatible.

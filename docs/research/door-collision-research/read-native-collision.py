@@ -44,7 +44,7 @@ def main():
     try:
         path=c.create_unicode_buffer(32768);length=w.DWORD(len(path))
         if not k.QueryFullProcessImageNameW(h,0,path,c.byref(length)):raise c.WinError(c.get_last_error())
-        expected=Path(__file__).resolve().parents[2]/'patched/Growtopia-v2.994-debuggable/Growtopia.debuggable.exe'
+        expected=Path(__file__).resolve().parents[2]/'gameFiles/patched/Growtopia-v2.994-debuggable/Growtopia.debuggable.exe'
         if Path(path.value).resolve()!=expected.resolve():raise RuntimeError('PID is not the approved reference executable')
         snap=k.CreateToolhelp32Snapshot(0x18,args.pid)
         if snap==c.c_void_p(-1).value:raise c.WinError(c.get_last_error())

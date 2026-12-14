@@ -1,6 +1,6 @@
 # Pickaxe and item-effect investigation
 
-Static Ghidra research, 2026-10-10. Authority: `/WindowsGame/Growtopia v2-994/Growtopia.exe` in existing `GrowtopiaReversal-v2.994`. Android supporting map: `/com.rtsoft.growtopia_2.994.apk/lib/arm64-v8a/libgrowtopia.so`. No original-game process, debugger or live memory was used. No gameplay changes were made.
+Static Ghidra research, 2026-10-10. Authority: `/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe` in existing `GrowtopiaReversal-v2.994`. Android supporting map: `/com.rtsoft.growtopia_2.994.apk/lib/arm64-v8a/libgrowtopia.so`. No original-game process, debugger or live memory was used. No gameplay changes were made.
 
 ## Confirmed client boundary
 

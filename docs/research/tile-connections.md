@@ -9,7 +9,7 @@ include plain interior dirt (0), continuous exposed grass (1), isolated dirt
 ## Windows provenance
 
 Read-only Ghidra analysis used project GrowtopiaReversal-v2.994, explicit program
-`/WindowsGame/Growtopia v2-994/Growtopia.exe`. Android named functions guided
+`/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe`. Android named functions guided
 discovery; Windows offsets and branches govern implementation. REA session
 inspection established provider availability, but behavioral evidence came from
 the existing Ghidra bridge. No original game launch or live debugger was used.

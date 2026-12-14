@@ -1,6 +1,6 @@
 # Inventory confirmation dialog static recovery
 
-Recovered 2026-10-12 using Ghidra MCP in project `GrowtopiaReversal-v2.994`, explicit Windows program `/WindowsGame/Growtopia v2-994/Growtopia.exe`, image base `0x140000000`. Identity was checked with `get_current_program_info`: x86-64 Windows PE, original workspace executable. The prior identity/hash record is `../../../dialog-research/evidence/static/target-identity.json`. This pass used the reverse-engineer-anything skill's evidence workflow; Ghidra, not REA, returned these function results. No native process or server was launched or observed by this static pass.
+Recovered 2026-10-12 using Ghidra MCP in project `GrowtopiaReversal-v2.994`, explicit Windows program `/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe`, image base `0x140000000`. Identity was checked with `get_current_program_info`: x86-64 Windows PE, original workspace executable. The prior identity/hash record is `../../../dialog-research/evidence/static/target-identity.json`. This pass used the reverse-engineer-anything skill's evidence workflow; Ghidra, not REA, returned these function results. No native process or server was launched or observed by this static pass.
 
 ## Spacers
 

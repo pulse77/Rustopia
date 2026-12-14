@@ -9,7 +9,7 @@
   "offline_checks": [
     { "fixture": "GrowtopiaServer/GrowtopiaGame/items-legacy-avatar.dat", "exit_code": 0,
       "version": 3, "count": 834, "hash": 1740554172 },
-    { "fixture": "Growtopia v2-994/vanilla-modern-items.dat", "exit_code": 1,
+    { "fixture": "gameFiles/Growtopia v2-994/vanilla-modern-items.dat", "exit_code": 1,
       "reason": "unsupported network item version 26; recovered range is 1..=11" }
   ],
   "isolated_cpp_server": {

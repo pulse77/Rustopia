@@ -10,7 +10,7 @@ out = root / 'client' / 'validation' / 'assets'
 out.mkdir(parents=True, exist_ok=True)
 names = ['interface/large/game_title.rttex','interface/large/generic_menu.rttex','game/sun.rttex','game/hills1.rttex','game/hills2.rttex','game/hills3.rttex','game/cloud.rttex','game/gui_box_upwhite.rttex','game/gui_box_white.rttex','interface/checkbox.rttex','interface/slider_button.rttex']
 for name in names:
-    d = (root / 'Growtopia v2-994' / name).read_bytes()
+    d = (root / 'gameFiles/Growtopia v2-994' / name).read_bytes()
     if d.startswith(b'RTPACK'): d = zlib.decompress(d[32:])
     h,w,fmt,oh,ow = struct.unpack_from('<5I',d,8)
     mode = 'RGBA' if d[28] else 'RGB'

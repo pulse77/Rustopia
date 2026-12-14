@@ -24,7 +24,7 @@ implemented.
 
 ## Finding Ledger
 
-Static target is `/WindowsGame/Growtopia v2-994/Growtopia.exe` in the existing
+Static target is `/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe` in the existing
 `GrowtopiaReversal-v2.994` Ghidra project, image base0x140000000.
 Identity was confirmed. Ghidra supplied the
 decompilation/assembly below; REA's session check reported no open target and
@@ -43,7 +43,7 @@ discovery evidence only. Verified Door Collision bookmarks were saved in Ghidra.
 | Transient door opening presentation | 1402508f8, tile+0x4c | Not implemented |
 
 Modern metadata authority is the directly decoded
-`Growtopia v2-994/items.dat`, version26,16434records,5713975bytes, SHA256
+`gameFiles/Growtopia v2-994/items.dat`, version26,16434records,5713975bytes, SHA256
 `0482dec215c2a579e1dab182016d0d11c7fe24ec73f53243e871795a66230b2a`.
 Catalog contains IDs, category, collision and native
 property flags. `catalog-probe.py` uses the existing checked modern decoder;

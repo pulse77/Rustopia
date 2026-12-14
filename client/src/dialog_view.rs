@@ -10,7 +10,7 @@ mod tests {
     #[test]
     fn captured_modern_dialog_gallery_with_original_assets() {
         let workspace = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-        let root = workspace.parent().unwrap().join("Growtopia v2-994");
+        let root = workspace.parent().unwrap().join("gameFiles/Growtopia v2-994");
         if !root.is_dir() {
             return;
         }
@@ -124,7 +124,7 @@ mod tests {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .unwrap()
-            .join("Growtopia v2-994");
+            .join("gameFiles/Growtopia v2-994");
         if !root.is_dir() {
             return;
         }
@@ -171,7 +171,7 @@ mod tests {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .unwrap()
-            .join("Growtopia v2-994");
+            .join("gameFiles/Growtopia v2-994");
         let res = Resources::load(&root).unwrap();
         let dialog = Dialog::parse(b"add_spacer|small\nadd_button|confirm|Confirm|noflags\nadd_spacer|big\nend_dialog|probe_trash_confirm|Cancel|").unwrap();
         let (rows, _) = layout(&dialog, &res);
@@ -210,7 +210,7 @@ mod tests {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .unwrap()
-            .join("Growtopia v2-994");
+            .join("gameFiles/Growtopia v2-994");
         let res = Resources::load(&root).unwrap();
         let mut dialog = Dialog::parse(b"add_label|big|Door Access|left\nadd_checkbox|public|Public|0\nadd_checkbox|long|Allow access to this unusually long named entrance for every visitor|1\nend_dialog|door_edit|Cancel|Save").unwrap();
         for (w, h) in [(1024, 768), (1536, 1152), (400, 800), (800, 400)] {
@@ -267,7 +267,7 @@ mod tests {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .unwrap()
-            .join("Growtopia v2-994");
+            .join("gameFiles/Growtopia v2-994");
         if !root.is_dir() {
             return;
         }

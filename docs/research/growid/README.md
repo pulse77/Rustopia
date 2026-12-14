@@ -39,7 +39,7 @@ ABI assumptions were used for these callbacks.
 
 Reused the user's already-open patched reference executable. Process inspection
 confirmed PID29228 was running
-`patched/Growtopia-v2.994-debuggable/Growtopia.debuggable.exe`; no additional
+`gameFiles/patched/Growtopia-v2.994-debuggable/Growtopia.debuggable.exe`; no additional
 reference instance was launched. Computer Use showed the native client in TEST
 with guest Pulse. The user pressed Get GrowID and reported no effect in either
 client.

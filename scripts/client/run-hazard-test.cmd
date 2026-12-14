@@ -6,5 +6,5 @@ if errorlevel 1 (
     pause
     exit /b 1
 )
-"%~dp0..\..\client\dist\growtopia-rs.exe" --server 127.0.0.1:17360 --assets "%~dp0..\..\Growtopia v2-994" --items "%~dp0..\..\Growtopia v2-994\items.dat"
+"%~dp0..\..\client\dist\growtopia-rs.exe" --server 127.0.0.1:17360 --assets "%~dp0..\..\gameFiles\Growtopia v2-994" --items "%~dp0..\..\gameFiles\Growtopia v2-994\items.dat"
 endlocal

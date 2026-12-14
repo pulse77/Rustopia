@@ -8,9 +8,9 @@ The final deliverable is an **open-source standalone Windows runtime replacing G
 
 ## References
 
-- **Primary:** `Growtopia v2-994/Growtopia.exe`; Ghidra currently identifies it as x86-64 Windows PE. Verify the embedded version and record hashes before implementation.
+- **Primary:** `gameFiles/Growtopia v2-994/Growtopia.exe`; Ghidra currently identifies it as x86-64 Windows PE. Verify the embedded version and record hashes before implementation.
 - **Supporting:** APK/native libraries in Ghidra project folder `com.rtsoft.growtopia_2.994.apk`. Verify version, architecture, and actual symbol coverage. Use clearer names to guide Windows analysis, confirming matches through strings, constants, call graphs, and behavior.
-- **Optional:** `Growtopia v2-994/vanilla-modern-items.dat`. Its format/version is unverified. It must not determine the reconstructed 2.994 schema.
+- **Optional:** `gameFiles/Growtopia v2-994/vanilla-modern-items.dat`. Its format/version is unverified. It must not determine the reconstructed 2.994 schema.
 - **Tools:** Existing Ghidra MCP project `GrowtopiaReversal-v2.994` for static analysis and annotations; suitable debugger/runtime tracing for dynamic confirmation; a reproducible C++ build and comparison harness.
 
 ## Milestones

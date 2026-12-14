@@ -1,6 +1,6 @@
 # Windows 2.994 GrowID callbacks and password inputs
 
-Static recovery on 2026-10-17, existing Ghidra project `GrowtopiaReversal-v2.994`, explicit program `/WindowsGame/Growtopia v2-994/Growtopia.exe`, image base `0x140000000`. Source hash recorded in existing identity. Addresses here are static VAs, not runtime addresses. This pass did not launch or inspect a running process. The REA skill supplied the workflow; evidence came from Ghidra MCP and the bridge's advertised read-only xref endpoint, discovered using `list_instances` and `/mcp/schema`.
+Static recovery on 2026-10-17, existing Ghidra project `GrowtopiaReversal-v2.994`, explicit program `/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe`, image base `0x140000000`. Source hash recorded in existing identity. Addresses here are static VAs, not runtime addresses. This pass did not launch or inspect a running process. The REA skill supplied the workflow; evidence came from Ghidra MCP and the bridge's advertised read-only xref endpoint, discovered using `list_instances` and `/mcp/schema`.
 
 Raw decompilations, instance identity and focused SetHasGrowID assembly are retained in callback evidence. Three verified bookmarks were added under `GrowID reconstruction` and the Windows program saved.
 

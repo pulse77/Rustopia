@@ -1,6 +1,6 @@
 # Windows 2.994 ordinary interactions
 
-Static investigation on 2026-10-10 using the existing Ghidra project `GrowtopiaReversal-v2.994`. Explicit program `/WindowsGame/Growtopia v2-994/Growtopia.exe` used for every Windows call; Android discovery program `/com.rtsoft.growtopia_2.994.apk/lib/arm64-v8a/libgrowtopia.so`. No original runtime, debugger, live-memory access, or packet capture. REA skill applied; the existing Ghidra MCP and schema-advertised read-only xrefs returned the evidence. No REA dossier or native runtime parity is claimed.
+Static investigation on 2026-10-10 using the existing Ghidra project `GrowtopiaReversal-v2.994`. Explicit program `/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe` used for every Windows call; Android discovery program `/com.rtsoft.growtopia_2.994.apk/lib/arm64-v8a/libgrowtopia.so`. No original runtime, debugger, live-memory access, or packet capture. REA skill applied; the existing Ghidra MCP and schema-advertised read-only xrefs returned the evidence. No REA dossier or native runtime parity is claimed.
 
 All header offsets below are relative to the 56-byte update, after the four-byte application envelope. Raw Ghidra results remain in `evidence/`, including decompiler warnings and unresolved argument recovery. Prior dispatch evidence was copied into `windows-dispatch.c`. Four verified bookmarks under `Growtopia2.994-Interactions` were saved on the Windows program (inventory reader, outgoing interaction, pickup activation, object mutation).
 

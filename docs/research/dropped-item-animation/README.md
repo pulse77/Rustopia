@@ -1,15 +1,15 @@
 # Dropped objects: Windows2.994 recovery
 
-This pass reconstructs ordinary dropped block and seed appearance in the existing Rust client. The authoritative static target is `/WindowsGame/Growtopia v2-994/Growtopia.exe` in Ghidra project `GrowtopiaReversal-v2.994`. Android2.994 names corroborate matching call structure; no Android ABI offsets were transferred. Retained raw tool output and normalized pseudocode are in `evidence/`. This pass used static analysis, the user's native screenshot and reconstructed renderer previews. The patched native window was opened, but live world comparison awaits user login; no native dropped-item runtime observation is claimed.
+This pass reconstructs ordinary dropped block and seed appearance in the existing Rust client. The authoritative static target is `/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe` in Ghidra project `GrowtopiaReversal-v2.994`. Android2.994 names corroborate matching call structure; no Android ABI offsets were transferred. Retained raw tool output and normalized pseudocode are in `evidence/`. This pass used static analysis, the user's native screenshot and reconstructed renderer previews. The patched native window was opened, but live world comparison awaits user login; no native dropped-item runtime observation is claimed.
 
 Source hashes (SHA-256):
 
 | Supplied source | Hash |
 | --- | --- |
-| `Growtopia v2-994/Growtopia.exe` | `924df8d59c759f61233eb6ee7b154ecbe73cba6be65081a485a26bfe35a006df` |
-| Main modern metadata `Growtopia v2-994/items.dat`, format26 | `0482dec215c2a579e1dab182016d0d11c7fe24ec73f53243e871795a66230b2a` |
-| `Growtopia v2-994/game/pickup_box.rttex` | `f0e696bebdfdd676ba72fbca1ef018fc77471478fad8dce6e18ca3ef7c6ca47f` |
-| `Growtopia v2-994/game/seed.rttex` | `78b4ba12c42bbd2eb322d1a77ee65533a0174e155048df9dd13674fe7c190775` |
+| `gameFiles/Growtopia v2-994/Growtopia.exe` | `924df8d59c759f61233eb6ee7b154ecbe73cba6be65081a485a26bfe35a006df` |
+| Main modern metadata `gameFiles/Growtopia v2-994/items.dat`, format26 | `0482dec215c2a579e1dab182016d0d11c7fe24ec73f53243e871795a66230b2a` |
+| `gameFiles/Growtopia v2-994/game/pickup_box.rttex` | `f0e696bebdfdd676ba72fbca1ef018fc77471478fad8dce6e18ca3ef7c6ca47f` |
+| `gameFiles/Growtopia v2-994/game/seed.rttex` | `78b4ba12c42bbd2eb322d1a77ee65533a0174e155048df9dd13674fe7c190775` |
 
 Modern metadata supplies item IDs/actions and seed appearance. Its offline reader is already supported; this is not a claim that its bytes are compatible with the native2.994 network items reader. No legacy database was selected as metadata authority.
 

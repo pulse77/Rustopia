@@ -20,7 +20,7 @@ independently checks permissions, inventory and a growing ordinary tree.
 The explicit supported action 8 IDs are 228 (Grow Spray Fertilizer), 1062 (Ultra
 Grow Spray), 1778 (Deluxe Grow Spray), and 10672 (My First Grow Spray Fertilizer).
 All use the same instant-growth rule. Their names/actions were decoded directly
-from `Growtopia v2-994/items.dat`, version 26, SHA256
+from `gameFiles/Growtopia v2-994/items.dat`, version 26, SHA256
 `0482dec215c2a579e1dab182016d0d11c7fe24ec73f53243e871795a66230b2a`.
 Other consumables remain unsupported.
 

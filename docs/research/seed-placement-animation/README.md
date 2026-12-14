@@ -51,12 +51,12 @@ This is private-fixture interoperability, not original-client runtime parity.
 ## Evidence boundary
 
 Explicit Ghidra project `GrowtopiaReversal-v2.994`, Windows program
-`/WindowsGame/Growtopia v2-994/Growtopia.exe`; Android discovery program
+`/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe`; Android discovery program
 `/com.rtsoft.growtopia_2.994.apk/lib/arm64-v8a/libgrowtopia.so`.
 The Windows EXE SHA256 is
 `924df8d59c759f61233eb6ee7b154ecbe73cba6be65081a485a26bfe35a006df`.
 Rendering/probe metadata uses the original main modern
-`Growtopia v2-994/items.dat`, version26,16434 records, SHA256
+`gameFiles/Growtopia v2-994/items.dat`, version26,16434 records, SHA256
 `0482dec215c2a579e1dab182016d0d11c7fe24ec73f53243e871795a66230b2a`.
 Original binaries/assets and supplied server data were unchanged.
 

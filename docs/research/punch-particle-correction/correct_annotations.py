@@ -6,7 +6,7 @@ import urllib.parse
 
 ROOT = Path(__file__).resolve().parent
 BASE = 'http://127.0.0.1:8089'
-PROGRAM = '/WindowsGame/Growtopia v2-994/Growtopia.exe'
+PROGRAM = '/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe'
 schema = json.load(urllib.request.urlopen(BASE + '/mcp/schema'))
 assert next(t for t in schema['tools'] if t['path'] == '/get_comment')['method'] == 'GET'
 assert next(t for t in schema['tools'] if t['path'] == '/set_comment')['method'] == 'POST'

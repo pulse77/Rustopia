@@ -4,7 +4,7 @@ Date: 2026-10-08. Scope: local input, avatar update, acceleration/gravity/jump, 
 
 ## Evidence and target
 
-The live Ghidra project was `GrowtopiaReversal-v2.994`. Explicit targets were `Growtopia.exe` (Windows x86-64, image base `0x140000000`, `/WindowsGame/Growtopia v2-994/Growtopia.exe`) and `libgrowtopia.so` (Android arm64, image base `0x00100000`, `/com.rtsoft.growtopia_2.994.apk/lib/arm64-v8a/libgrowtopia.so`). All addresses below are Ghidra static virtual addresses. Runtime addresses require module relocation.
+The live Ghidra project was `GrowtopiaReversal-v2.994`. Explicit targets were `Growtopia.exe` (Windows x86-64, image base `0x140000000`, `/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe`) and `libgrowtopia.so` (Android arm64, image base `0x00100000`, `/com.rtsoft.growtopia_2.994.apk/lib/arm64-v8a/libgrowtopia.so`). All addresses below are Ghidra static virtual addresses. Runtime addresses require module relocation.
 
 No original client was launched, attached, or read in this pass. `read_memory` here read Ghidra's static program bytes, including zero-initialized globals; it did **not** read process memory. REA target/session ownership remains with the parent investigation. Behavioral evidence came from the existing Ghidra MCP and its advertised read-only `/get_xrefs_to` HTTP endpoint, discovered through `/mcp/schema` at the connected instance (`http://127.0.0.1:8089`).
 
@@ -193,7 +193,7 @@ Incoming routine `140243228` reads flags at +0c, position at +18/+1c and velocit
 
 Static analysis is sufficient to start an implementation from these routines, but claiming native controller parity requires traces. The unresolved high-impact issues are base player configuration, complete collision callbacks/one-way tiles, jump eligibility and repeat-input semantics, timing/order under different frame rates, remote interpolation, server corrections and equipment modifiers. No known essential static-analysis blocker occurred in this pass.
 
-Use only `patched/Growtopia-v2.994-debuggable/Growtopia.debuggable.exe`, at most one reference instance. The user-provided `GrowtopiaServer/server` is the controlled login/world-entry/block-breaking test harness; server source does not define client physics. A minimal compatible world fixture should include a level floor, wall, ceiling and one-way platform. Test unequipped walking, release-to-stop, simultaneous left/right, held versus tapped jump, ceiling collision, ledge departure and landing before exotic tiles.
+Use only `gameFiles/patched/Growtopia-v2.994-debuggable/Growtopia.debuggable.exe`, at most one reference instance. The user-provided `GrowtopiaServer/server` is the controlled login/world-entry/block-breaking test harness; server source does not define client physics. A minimal compatible world fixture should include a level floor, wall, ceiling and one-way platform. Test unequipped walking, release-to-stop, simultaneous left/right, held versus tapped jump, ceiling collision, ledge departure and landing before exotic tiles.
 
 Record at these relocated Windows addresses:
 

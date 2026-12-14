@@ -99,5 +99,5 @@ def decode(path, selected_ids=(), collision_types=()):
             "first_v9_word_bit_0x40000_first_40_matches": property_bit_matches[:40]}
 
 if __name__ == "__main__":
-    result = [decode(ROOT / p) for p in ["GrowtopiaServer/GrowtopiaGame/items.dat", "Growtopia v2-994/items.dat"]]
+    result = [decode(ROOT / p) for p in ["GrowtopiaServer/GrowtopiaGame/items.dat", "gameFiles/Growtopia v2-994/items.dat"]]
     print(json.dumps(result, indent=2))

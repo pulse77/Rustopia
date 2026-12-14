@@ -3,7 +3,7 @@ $ErrorActionPreference='Stop'
 $workspaceRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent; $clientRoot = Join-Path $workspaceRoot 'client'
 $clientExe=Join-Path $clientRoot 'target\debug\growtopia-rs.exe'
 if ($ClientExecutable) { $clientExe=[IO.Path]::GetFullPath($ClientExecutable) }
-$assets=Join-Path $workspaceRoot 'Growtopia v2-994'
+$assets=Join-Path $workspaceRoot 'gameFiles/Growtopia v2-994'
 $items=Join-Path $assets 'items.dat'
 foreach ($path in @($clientExe,$items)) { if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing input: $path" } }
 if ($Port -lt 1 -or $Port -gt 65535 -or $HttpPort -lt 1 -or $HttpPort -gt 65535) { throw 'Ports must be 1..65535' }

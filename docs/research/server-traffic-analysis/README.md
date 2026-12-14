@@ -44,7 +44,7 @@ remains local and excluded from Git.
 Rust `src/...` references below are relative to `client/`.
 
 Modern offline item metadata was decoded directly from
-`Growtopia v2-994/items.dat`: version26, 16,434 records, SHA-256
+`gameFiles/Growtopia v2-994/items.dat`: version26, 16,434 records, SHA-256
 `0482dec215c2a579e1dab182016d0d11c7fe24ec73f53243e871795a66230b2a`.
 This hash matches the session launcher's `inputs.json`. It is the chosen offline
 metadata authority, not proof of the native client's actual in-memory item
@@ -297,7 +297,7 @@ exercise them. Their broader parity remains governed by their existing evidence.
 Run from the workspace root:
 
 ```powershell
-python docs/research/server-traffic-analysis/analyze_capture.py GrowtopiaServer/server/logs/session-2026-10-11T18-04-48.527Z-pid22228/traffic.jsonl --items "Growtopia v2-994/items.dat" --compact --output docs/evidence/server-traffic-analysis/session-2026-10-11-summary.json
+python docs/research/server-traffic-analysis/analyze_capture.py GrowtopiaServer/server/logs/session-2026-10-11T18-04-48.527Z-pid22228/traffic.jsonl --items "gameFiles/Growtopia v2-994/items.dat" --compact --output docs/evidence/server-traffic-analysis/session-2026-10-11-summary.json
 ```
 
 The helper validates consecutive event IDs and exact packet byte counts, groups

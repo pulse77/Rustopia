@@ -29,7 +29,7 @@ particular test form.
 
 ## Windows Provenance
 
-Target: `/WindowsGame/Growtopia v2-994/Growtopia.exe`, existing project
+Target: `/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe`, existing project
 `GrowtopiaReversal-v2.994`, image base0x140000000. Identity was reconfirmed
 through Ghidra MCP. Ghidra supplied this pass's new decompilations; REA did not
 return these functions. Verified bookmarks were saved under `Door wrench UI`.

@@ -26,7 +26,7 @@
   ],
   "rust": "rustc 1.99.0 (b940084d7 2026-09-28)",
   "executableSha256": "30987806EE7C7B58784B4858F02A77DA2CDD688309D307622EF7F712620C936A",
-  "itemsPath": "Growtopia v2-994\\items.dat",
+  "itemsPath": "gameFiles/Growtopia v2-994\\items.dat",
   "itemsSha256": "0482DEC215C2A579E1DAB182016D0D11C7FE24EC73F53243E871795A66230B2A",
   "window": false
 }

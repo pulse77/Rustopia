@@ -1,7 +1,7 @@
 {
   "program": "Growtopia.exe",
   "project": "GrowtopiaReversal-v2.994",
-  "artifact": "Growtopia v2-994/Growtopia.exe",
+  "artifact": "gameFiles/Growtopia v2-994/Growtopia.exe",
   "sha256": "924df8d59c759f61233eb6ee7b154ecbe73cba6be65081a485a26bfe35a006df",
   "mode": "static analysis",
   "initializer": {

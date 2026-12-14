@@ -191,7 +191,7 @@ mod tests {
 
     #[test]
     fn planting_sprite_uses_seed_layers_moves_and_fades_without_build_puffs() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../Growtopia v2-994");
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../gameFiles/Growtopia v2-994");
         if !root.join("items.dat").is_file() {
             return;
         }
@@ -355,7 +355,7 @@ mod tests {
 
     #[test]
     fn original_atlas_puff_timeline_and_held_build_cloud() {
-        let root = std::path::Path::new("../Growtopia v2-994");
+        let root = std::path::Path::new("../gameFiles/Growtopia v2-994");
         if !root.exists() {
             return;
         }

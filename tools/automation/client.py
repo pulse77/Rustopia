@@ -20,7 +20,7 @@ from state import Snapshot
 
 EXE = (
     Path(__file__).resolve().parents[2]
-    / "patched/Growtopia-v2.994-debuggable/Growtopia.debuggable.exe"
+    / "gameFiles/patched/Growtopia-v2.994-debuggable/Growtopia.debuggable.exe"
 )
 DIGEST = "fa718d125327c089f17bc07970d10e6dc807d178b34aeca916359fb3720e1a73"
 MARKER = Path(__file__).parent / ".venv" / "native-session.json"

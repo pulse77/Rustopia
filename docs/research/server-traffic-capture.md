@@ -10,7 +10,7 @@ new session directory; reconnects within a run get separate connection IDs.
 
 From the workspace root, open `scripts/run-server-2.994.bat`. It starts or reuses the
 capture server on UDP `127.0.0.1:17091`, with discovery/assets on TCP port80,
-then opens only `patched/Growtopia-v2.994-debuggable/Growtopia.debuggable.exe`.
+then opens only `gameFiles/patched/Growtopia-v2.994-debuggable/Growtopia.debuggable.exe`.
 An existing reference-game instance is reused. Log in as a guest and enter TEST.
 Existing listeners on other ports are preserved. An occupied capture/discovery
 port is reported without replacing another listener.

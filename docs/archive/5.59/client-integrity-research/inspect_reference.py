@@ -5,7 +5,7 @@ import struct
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-source = ROOT / 'Growtopia v2-994/Growtopia.exe'
+source = ROOT / 'gameFiles/Growtopia v2-994/Growtopia.exe'
 data = source.read_bytes()
 pe = struct.unpack_from('<I', data, 0x3c)[0]
 opt = pe + 24
@@ -20,7 +20,7 @@ for i in range(struct.unpack_from('<H', data, pe + 6)[0]):
     sections.append({'name': data[pos:pos+8].rstrip(b'\0').decode(),
                      'rva': hex(va), 'virtual_size': vs, 'raw_size': rs,
                      'raw_offset': rp})
-patched = ROOT / 'patched/Growtopia-v2.994-debuggable/Growtopia.debuggable.exe'
+patched = ROOT / 'gameFiles/patched/Growtopia-v2.994-debuggable/Growtopia.debuggable.exe'
 result = {'source': str(source), 'sha256': hashlib.sha256(data).hexdigest(),
           'image_base': hex(base), 'hash_rva_start': hex(code_rva),
           'hash_length': code_size, 'hash_rva_end_exclusive': hex(code_rva + code_size),

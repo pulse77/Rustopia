@@ -6,7 +6,7 @@ User direction, 2026-10-10: proceed with implementation from recovered evidence.
 
 ## Actual runtime work
 
-Only `patched/Growtopia-v2.994-debuggable/Growtopia.debuggable.exe` ran. At most one reference client was present; attempts were sequential. The authoritative unpatched binary was used for static analysis and hashing. The reference SHA-256 values were:
+Only `gameFiles/patched/Growtopia-v2.994-debuggable/Growtopia.debuggable.exe` ran. At most one reference client was present; attempts were sequential. The authoritative unpatched binary was used for static analysis and hashing. The reference SHA-256 values were:
 
 | Artifact | SHA-256 |
 |---|---|
@@ -49,7 +49,7 @@ On continuation after the session interruption, both owned processes were absent
 
 Shared noncredential records are under evidence/integration: runtime summary, fixture sequence, and six named polling files. Full session logs, save/EXE/items backups and the screenshot remain in the ignored local directory `client/validation/avatar-parity-1791567168672644000`. No save or credential backup is part of the published documentation.
 
-The research helpers runtime_session.py, poll_reference.py and summarize_session.py retain orchestration/polling/summary mechanics. The prepare helper records its owned PIDs and protected hashes; cleanup requires those PIDs to be stopped first. Its initial item fixture reproduces the limited first attempt. The second attempt explicitly restarted the copied listener with `--items` pointing to `Growtopia v2-994/items.dat`, retaining loopback ports, full join stage and patched assets. Do not automatically launch the unpatched client or infer item authenticity from the conversion.
+The research helpers runtime_session.py, poll_reference.py and summarize_session.py retain orchestration/polling/summary mechanics. The prepare helper records its owned PIDs and protected hashes; cleanup requires those PIDs to be stopped first. Its initial item fixture reproduces the limited first attempt. The second attempt explicitly restarted the copied listener with `--items` pointing to `gameFiles/Growtopia v2-994/items.dat`, retaining loopback ports, full join stage and patched assets. Do not automatically launch the unpatched client or infer item authenticity from the conversion.
 
 Before future runs, recheck port availability, no existing reference instance, executable hashes, pointer layout and current schema/tool access. Inputs must target a freshly observed native window. Sustain actual key states or use a functioning debugger/tracer for timed movement; the short-key API calls used here do not provide that validation.
 

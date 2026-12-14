@@ -1,6 +1,6 @@
 param([Parameter(Mandatory)][int]$ClientPid)
 $process=Get-Process -Id $ClientPid
-if($process.Path -ne (Resolve-Path "$PSScriptRoot/../../patched/Growtopia-v2.994-debuggable/Growtopia.debuggable.exe").Path){throw 'Expected patched reference'}
+if($process.Path -ne (Resolve-Path "$PSScriptRoot/../../gameFiles/patched/Growtopia-v2.994-debuggable/Growtopia.debuggable.exe").Path){throw 'Expected patched reference'}
 Add-Type -AssemblyName System.Drawing
 Add-Type 'using System;using System.Runtime.InteropServices;public class CaptureGT{[DllImport("user32.dll")]public static extern bool PrintWindow(IntPtr h, IntPtr dc,uint flags);}'
 $w=$process.MainWindowHandle

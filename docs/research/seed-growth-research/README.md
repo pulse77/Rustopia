@@ -1,7 +1,7 @@
 # Seed and tree growth: first client slice
 
 Recovered on 2026-10-10 in `GrowtopiaReversal-v2.994`, using explicit Windows
-program `/WindowsGame/Growtopia v2-994/Growtopia.exe` and Android discovery
+program `/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe` and Android discovery
 program `/com.rtsoft.growtopia_2.994.apk/lib/arm64-v8a/libgrowtopia.so`.
 REA skill/session check established analysis availability; the existing Ghidra
 MCP returned the behavioral evidence. No REA function dossier is claimed.
@@ -65,9 +65,9 @@ Existing unused-field warnings remain. No native/runtime server parity is inferr
 
 ## Source identities
 
-- Behavior: `Growtopia v2-994/Growtopia.exe`, SHA256
+- Behavior: `gameFiles/Growtopia v2-994/Growtopia.exe`, SHA256
   `924df8d59c759f61233eb6ee7b154ecbe73cba6be65081a485a26bfe35a006df`.
-- Metadata used by the asset-backed render test: `Growtopia v2-994/items.dat`,
+- Metadata used by the asset-backed render test: `gameFiles/Growtopia v2-994/items.dat`,
   header version26, SHA256
   `0482dec215c2a579e1dab182016d0d11c7fe24ec73f53243e871795a66230b2a`.
   Read directly with the existing modern decoder. Modern metadata does not

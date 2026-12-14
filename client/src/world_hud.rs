@@ -1013,7 +1013,7 @@ mod tests {
     }
     #[test]
     fn original_fonts_render_rarity_and_background_fading_together() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../Growtopia v2-994");
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../gameFiles/Growtopia v2-994");
         if !root.join("items.dat").is_file() {
             return;
         }
@@ -1094,7 +1094,7 @@ mod tests {
     }
     #[test]
     fn available_original_hud_art_and_modal_hit_capture() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../Growtopia v2-994");
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../gameFiles/Growtopia v2-994");
         if !root.join("items.dat").is_file() {
             return;
         }

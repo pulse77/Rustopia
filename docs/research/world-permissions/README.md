@@ -34,7 +34,7 @@ Full item-specific permission and native protocol parity are not established.
 
 ## Evidence
 
-Windows authority is `/WindowsGame/Growtopia v2-994/Growtopia.exe` in Ghidra
+Windows authority is `/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe` in Ghidra
 project `GrowtopiaReversal-v2.994`. REA skill guidance was applied; retained
 Ghidra results supplied behavior, not a new REA dossier. Existing Windows
 1402928b8,

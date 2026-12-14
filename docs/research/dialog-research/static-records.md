@@ -1,6 +1,6 @@
 # Windows 2.994 Generic Dialog Records
 
-Static recovery dated 2026-10-11. Target: `/WindowsGame/Growtopia v2-994/Growtopia.exe`, Ghidra project `GrowtopiaReversal-v2.994`, PE x86-64 Windows, image base `0x140000000`. Source SHA-256: `924df8d59c759f61233eb6ee7b154ecbe73cba6be65081a485a26bfe35a006df`. Identity.
+Static recovery dated 2026-10-11. Target: `/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe`, Ghidra project `GrowtopiaReversal-v2.994`, PE x86-64 Windows, image base `0x140000000`. Source SHA-256: `924df8d59c759f61233eb6ee7b154ecbe73cba6be65081a485a26bfe35a006df`. Identity.
 
 This pass used Ghidra MCP decompilation and disassembly. Read-only string xrefs came from the current bridge's advertised `GET /get_xrefs_to` endpoint at `http://127.0.0.1:8089`, discovered through `list_instances` and `/mcp/schema`. REA skill supplied the staged workflow; REA did not return function evidence in this pass. No process, debugger, server or UI was controlled by this pass. Static addresses below are not live addresses.
 

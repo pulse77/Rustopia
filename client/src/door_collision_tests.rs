@@ -10,7 +10,7 @@ fn scene() -> (World, ItemDatabase, Player) {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .unwrap()
-            .join("Growtopia v2-994/items.dat"),
+            .join("gameFiles/Growtopia v2-994/items.dat"),
     )
     .unwrap();
     let items = ItemDatabase::parse_network(&bytes).unwrap();

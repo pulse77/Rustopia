@@ -1,7 +1,7 @@
 # Inventory selection labels, Windows 2.994
 
 Recovered on 2026-10-11 from the explicit Windows Ghidra program
-`/WindowsGame/Growtopia v2-994/Growtopia.exe`, project
+`/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe`, project
 `GrowtopiaReversal-v2.994`. Android's named `BlitLabelOfInventoryItem` at
 00994fec and `BlitLabel` provided discovery; Windows confirms behavior,
 layout, arguments and timing. Raw results and normalized C are retained here.
@@ -79,7 +79,7 @@ the Windows computer-use skill. No authentication dialog was automated.
 
 The original Windows EXE SHA256 is
 `924df8d59c759f61233eb6ee7b154ecbe73cba6be65081a485a26bfe35a006df`.
-Metadata is the main modern `Growtopia v2-994/items.dat`, version26,
+Metadata is the main modern `gameFiles/Growtopia v2-994/items.dat`, version26,
 SHA256 `0482dec215c2a579e1dab182016d0d11c7fe24ec73f53243e871795a66230b2a`.
 Modern bytes are not assumed compatible with the native network reader.
 Original assets, executable and server data were preserved.

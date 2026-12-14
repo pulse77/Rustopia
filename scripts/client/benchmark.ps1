@@ -16,7 +16,7 @@ try {
     $benchmarkDirectory = Join-Path $PWD ('validation/performance/' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff') + '-' + $Profile)
     New-Item -ItemType Directory -Path $benchmarkDirectory | Out-Null
     $benchmarkExecutable = Join-Path $PWD ('target/' + $Profile + '/growtopia-rs.exe')
-    $assetDirectory = (Resolve-Path '../Growtopia v2-994').Path
+    $assetDirectory = (Resolve-Path '../gameFiles/Growtopia v2-994').Path
     $metadata = [ordered]@{
         timestamp = (Get-Date -Format o)
         commit = (git rev-parse HEAD)

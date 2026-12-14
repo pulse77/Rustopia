@@ -6,7 +6,7 @@ Read alongside [shared index](README.md), [existing movement research](../player
 
 ## Target and evidence
 
-Explicit Windows program `Growtopia.exe`, project `GrowtopiaReversal-v2.994`, path `/WindowsGame/Growtopia v2-994/Growtopia.exe`, x86-64 image base `140000000`. Android `libgrowtopia.so` names guided discovery and matched call structure/formulas; no Android offsets were transferred without Windows inspection. All addresses are static virtual addresses; relocate before runtime use.
+Explicit Windows program `Growtopia.exe`, project `GrowtopiaReversal-v2.994`, path `/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe`, x86-64 image base `140000000`. Android `libgrowtopia.so` names guided discovery and matched call structure/formulas; no Android offsets were transferred without Windows inspection. All addresses are static virtual addresses; relocate before runtime use.
 
 Raw results under evidence/camera preserve warnings and incorrect inferred types. The HTTP read-only xref endpoint was discovered from the configured bridge URL and its `/mcp/schema`; initial/followup/network xref JSON records retain the callers. This pass intentionally leaves uncertain types unnamed.
 

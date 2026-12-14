@@ -9,7 +9,7 @@ server or user data was replaced.
 
 | Tool | Work performed |
 | --- | --- |
-| Ghidra MCP | Decompiled Windows DrawObject1402b8488, bob/shadow/scale helpers, the item reader and InventoryComponent renderer1401b7178. Full Windows assembly corroborated seed control flow where pseudocode jumps were consequential. Explicit program was `/WindowsGame/Growtopia v2-994/Growtopia.exe` in `GrowtopiaReversal-v2.994`. |
+| Ghidra MCP | Decompiled Windows DrawObject1402b8488, bob/shadow/scale helpers, the item reader and InventoryComponent renderer1401b7178. Full Windows assembly corroborated seed control flow where pseudocode jumps were consequential. Explicit program was `/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe` in `GrowtopiaReversal-v2.994`. |
 | Android named functions in the same Ghidra project | Located corresponding shared routines and corroborated call structure. No Android offsets or ABI assumptions were used for Windows memory reads. |
 | Windows computer-use `sky`, through node_repl | Observed TEST and opened the inventory, then selected Wrench. Its name-only popup was visible; geometry and typography were compared with the reconstruction. Later unreliable occluded captures were excluded. No authentication UI was automated. |
 | Python ctypes / Windows API | Opened the verified patched PID15560 with read/query rights0x1010 and called `ReadProcessMemory` for specific recovered item, world-object and GUI fields. Handles were closed afterward. No writes, injection, debugger attachment or process suspension occurred. |

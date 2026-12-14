@@ -28,7 +28,7 @@ fn connect_at(name: &str, endpoint: &str) -> Connection {
     let mut c = Connection::connect(
         endpoint.parse().unwrap(),
         name,
-        Some(&root.join("Growtopia v2-994/items.dat")),
+        Some(&root.join("gameFiles/Growtopia v2-994/items.dat")),
         None,
     )
     .unwrap();

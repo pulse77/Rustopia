@@ -3,7 +3,7 @@ setlocal
 
 set "ROOT=%~dp0..\"
 set "SERVER_DIR=%ROOT%GrowtopiaServer\server"
-set "GAME_DIR=%ROOT%patched\Growtopia-v2.994-debuggable"
+set "GAME_DIR=%ROOT%gameFiles\patched\Growtopia-v2.994-debuggable"
 set "GAME_EXE=%GAME_DIR%\Growtopia.debuggable.exe"
 
 rem Start or reuse the instrumented server; every run gets its own logs directory.

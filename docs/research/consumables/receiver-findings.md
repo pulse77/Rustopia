@@ -1,6 +1,6 @@
 # Consumable reply channels — Windows 2.994
 
-Static pass, 2026-10-17. Explicit Ghidra target `/WindowsGame/Growtopia v2-994/Growtopia.exe`, image base `140000000`, in project `GrowtopiaReversal-v2.994`. Ghidra MCP returned the fresh callback decompilations in `evidence/receiver-*.c`. Existing dispatcher and registration evidence is `../interaction-research/evidence/windows-dispatch.c` and `../evidence/server-connection/accept-1401a33a4.c`. This pass did not launch or inspect the original runtime. Decompiler float/int casts are unresolved bit representations where noted.
+Static pass, 2026-10-17. Explicit Ghidra target `/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe`, image base `140000000`, in project `GrowtopiaReversal-v2.994`. Ghidra MCP returned the fresh callback decompilations in `evidence/receiver-*.c`. Existing dispatcher and registration evidence is `../interaction-research/evidence/windows-dispatch.c` and `../evidence/server-connection/accept-1401a33a4.c`. This pass did not launch or inspect the original runtime. Decompiler float/int casts are unresolved bit representations where noted.
 
 ## Inventory and tile updates
 

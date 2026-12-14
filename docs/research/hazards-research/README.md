@@ -25,12 +25,12 @@ Run `scripts/server/start-hazard-server.ps1`, then `client/run-hazard-test.cmd`.
 The destructive automated probe requires a fresh isolated TEST fixture:
 
 ```powershell
-client/target/release/growtopia-rs.exe --hazard-probe TEST --server 127.0.0.1:17330 --assets "Growtopia v2-994" --items "Growtopia v2-994/items.dat"
+client/target/release/growtopia-rs.exe --hazard-probe TEST --server 127.0.0.1:17330 --assets "gameFiles/Growtopia v2-994" --items "gameFiles/Growtopia v2-994/items.dat"
 ```
 
 ## Provenance and gaps
 
-Windows behavior authority: `Growtopia v2-994/Growtopia.exe`, SHA256 `924df8d59c759f61233eb6ee7b154ecbe73cba6be65081a485a26bfe35a006df`. Modern offline item authority used here: `Growtopia v2-994/items.dat`, version26,16434 records, SHA256 `0482dec215c2a579e1dab182016d0d11c7fe24ec73f53243e871795a66230b2a`. The separate main database `GrowtopiaServer/GrowtopiaGame/items.dat` hashes to `8002e037237735170ebc0d5b6210d8e4904cf9f460006db38d9494b570cdce3c`; these files must not be conflated. Network item validation retains the established compatible fixture reader.
+Windows behavior authority: `gameFiles/Growtopia v2-994/Growtopia.exe`, SHA256 `924df8d59c759f61233eb6ee7b154ecbe73cba6be65081a485a26bfe35a006df`. Modern offline item authority used here: `gameFiles/Growtopia v2-994/items.dat`, version26,16434 records, SHA256 `0482dec215c2a579e1dab182016d0d11c7fe24ec73f53243e871795a66230b2a`. The separate main database `GrowtopiaServer/GrowtopiaGame/items.dat` hashes to `8002e037237735170ebc0d5b6210d8e4904cf9f460006db38d9494b570cdce3c`; these files must not be conflated. Network item validation retains the established compatible fixture reader.
 
 No original client or debugger was run in this pass. Static recovery and reconstruction/private-fixture checks establish this limited slice, not native runtime parity. The contact routines contain no local health counter or repeated-lava-hit death threshold. The fixture records burn reports but does not invent such a rule. Official server policy for repeated hurt remains unknown.
 

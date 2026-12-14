@@ -3,7 +3,7 @@ $ErrorActionPreference='Stop'
 $workspaceRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent; $clientRoot = Join-Path $workspaceRoot 'client'
 $serverRoot=Join-Path $workspaceRoot 'GrowtopiaServer\server'
 $exe=Join-Path $serverRoot 'login-listener-seeds.exe'
-$assets=Join-Path $workspaceRoot 'Growtopia v2-994'
+$assets=Join-Path $workspaceRoot 'gameFiles/Growtopia v2-994'
 & (Join-Path $PSScriptRoot 'apply-seed-server.ps1')
 $bound=Get-NetUDPEndpoint -LocalPort $Port -ErrorAction SilentlyContinue
 if ($bound) {

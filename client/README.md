@@ -265,7 +265,7 @@ only visible tiles. See [performance measurements and remaining work](../docs/re
 
 ```powershell
 .\dist\growtopia-rs.exe
-.\dist\growtopia-rs.exe --assets '..\Growtopia v2-994'
+.\dist\growtopia-rs.exe --assets '..\gameFiles/Growtopia v2-994'
 .\dist\growtopia-rs.exe --save '..\GrowtopiaServer\GrowtopiaGame\save.dat'
 ```
 
@@ -406,7 +406,7 @@ The server needs HTTP asset serving for mismatched media. From the workspace
 root, use `--gameDir` to select the modern database and its matching asset folder:
 
 ```powershell
-.\GrowtopiaServer\server\run.cmd --http-port 17092 --gameDir "Growtopia v2-994"
+.\GrowtopiaServer\server\run.cmd --http-port 17092 --gameDir "gameFiles/Growtopia v2-994"
 ```
 
 The server converts modern `items.dat` to backward-compatible network version 3
@@ -428,7 +428,7 @@ the recommended normal launch configuration.
 In a second console at the workspace root, run the client:
 
 ```powershell
-.\client\target\debug\growtopia-rs.exe --server 127.0.0.1:17091 --assets "Growtopia v2-994"
+.\client\target\debug\growtopia-rs.exe --server 127.0.0.1:17091 --assets "gameFiles/Growtopia v2-994"
 ```
 
 Download targets are confined to `%LOCALAPPDATA%/GrowtopiaRewrite/media` by
@@ -439,8 +439,8 @@ inflated for hashing. The original asset directory is read-only.
 From `client`, run the longer headless check:
 
 ```powershell
-.\target\debug\growtopia-rs.exe --world-select-probe --server 127.0.0.1:17091 --assets '..\Growtopia v2-994' --media-cache validation/manual-media-cache
-.\target\debug\growtopia-rs.exe --world-load-probe TEST --server 127.0.0.1:17091 --assets '..\Growtopia v2-994' --world-capture validation/new-world.png
+.\target\debug\growtopia-rs.exe --world-select-probe --server 127.0.0.1:17091 --assets '..\gameFiles/Growtopia v2-994' --media-cache validation/manual-media-cache
+.\target\debug\growtopia-rs.exe --world-load-probe TEST --server 127.0.0.1:17091 --assets '..\gameFiles/Growtopia v2-994' --world-capture validation/new-world.png
 ```
 
 Use `--items FILE` for an explicit read-only network/cache database. The GUI

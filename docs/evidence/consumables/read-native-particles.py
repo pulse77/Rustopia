@@ -43,7 +43,7 @@ try:
     name, length = ctypes.create_unicode_buffer(32768), wintypes.DWORD(32768)
     if not k.QueryFullProcessImageNameW(h,0,name,ctypes.byref(length)):
         raise ctypes.WinError(ctypes.get_last_error())
-    expected = Path(__file__).resolve().parents[3] / 'patched/Growtopia-v2.994-debuggable/Growtopia.debuggable.exe'
+    expected = Path(__file__).resolve().parents[3] / 'gameFiles/patched/Growtopia-v2.994-debuggable/Growtopia.debuggable.exe'
     if Path(name.value).resolve() != expected.resolve():
         raise RuntimeError('unexpected reference executable')
     if read(base,2) != b'MZ':

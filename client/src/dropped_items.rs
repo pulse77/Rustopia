@@ -245,7 +245,7 @@ mod tests {
     fn original_assets_render_box_seed_shadow_and_bob() {
         use crate::assets;
         use std::path::Path;
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../Growtopia v2-994");
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../gameFiles/Growtopia v2-994");
         if !root.join("items.dat").is_file() {
             return;
         }

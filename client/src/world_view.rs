@@ -164,7 +164,7 @@ mod tests {
     }
     #[test]
     fn seed_icons_grid_and_walkover_info_use_original_assets() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../Growtopia v2-994");
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../gameFiles/Growtopia v2-994");
         if !root.join("items.dat").is_file() {
             return;
         }
@@ -267,7 +267,7 @@ mod tests {
     }
     #[test]
     fn original_tree_layers_change_with_growth_and_preserve_bottom_anchor() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../Growtopia v2-994");
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../gameFiles/Growtopia v2-994");
         if !root.join("items.dat").is_file() {
             return;
         }
@@ -321,7 +321,7 @@ mod tests {
     }
     #[test]
     fn test_world_reference_view() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../Growtopia v2-994");
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../gameFiles/Growtopia v2-994");
         if !root.join("items.dat").is_file() {
             return;
         }
@@ -418,7 +418,7 @@ mod tests {
 
     #[test]
     fn original_crack_atlas_changes_partial_damage_and_restores_clean_pixels() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../Growtopia v2-994");
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../gameFiles/Growtopia v2-994");
         if !root.join("items.dat").is_file() {
             return;
         }

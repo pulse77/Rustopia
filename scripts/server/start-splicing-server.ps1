@@ -23,7 +23,7 @@ if ($stale) { & (Join-Path $serverRoot 'build.ps1') -OutputPath $exe }
 if ($LASTEXITCODE -ne 0) { throw 'Splicing server self-test failed' }
 $logs=Join-Path $clientRoot ('validation/splicing-server-'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $logs | Out-Null
-$process=Start-Process -FilePath $exe -WorkingDirectory $logs -ArgumentList @('--port',"$Port",'--http-port',"$HttpPort",'--gameDir',('"'+(Join-Path $workspaceRoot 'Growtopia v2-994')+'"')) -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $logs 'stdout.txt') -RedirectStandardError (Join-Path $logs 'stderr.txt')
+$process=Start-Process -FilePath $exe -WorkingDirectory $logs -ArgumentList @('--port',"$Port",'--http-port',"$HttpPort",'--gameDir',('"'+(Join-Path $workspaceRoot 'gameFiles/Growtopia v2-994')+'"')) -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $logs 'stdout.txt') -RedirectStandardError (Join-Path $logs 'stderr.txt')
 $deadline=[DateTime]::UtcNow.AddSeconds(15)
 do {
     if ($process.HasExited) { throw "Splicing listener exited; logs: $logs" }

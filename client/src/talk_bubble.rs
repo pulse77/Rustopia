@@ -106,7 +106,7 @@ impl Canvas {
 #[test]
 #[ignore = "requires supplied game files"]
 fn native_chat_sample() {
-    let res = Resources::load(Path::new("../Growtopia v2-994")).unwrap();
+    let res = Resources::load(Path::new("../gameFiles/Growtopia v2-994")).unwrap();
     let mut canvas = Canvas::new(1024, 768);
     canvas.talk_bubble(&res, [512., 394.], "Hello bubble!", 0, 1.);
     println!(

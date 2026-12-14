@@ -7,7 +7,7 @@ reconstruct item gameplay, or prove the fixture contains authentic 2.994 values.
 ## Sources and confidence
 
 The live Ghidra MCP instance identified project `GrowtopiaReversal-v2.994` and
-program `/WindowsGame/Growtopia v2-994/Growtopia.exe`. Every Windows analysis call
+program `/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe`. Every Windows analysis call
 specified `Growtopia.exe`. Raw decompilation is retained in
 `docs/evidence/items/`:
 
@@ -91,8 +91,8 @@ empty-slice hash returns the initial seed as an empty binary-hash convention.
 | --- | ---: | --- | --- | --- |
 | `GrowtopiaServer/GrowtopiaGame/items-legacy-avatar.dat` | 81,127 | 3 / 834 | 0x67bebfbc | Exactly 834 network records, full consumption |
 | `GrowtopiaServer/GrowtopiaGame/items-legacy-test.dat` | 3,121 | 3 / 34 | 0xb13ce7e3 | Exactly 34 network records, full consumption |
-| `Growtopia v2-994/vanilla-modern-items.dat` | 5,713,975 | 26 / 16,434 | 0x42b89694 | Rejected unsupported version |
-| `Growtopia v2-994/items.dat` | 5,713,975 | 26 / 16,434 | 0x42b89694 | Rejected unsupported version |
+| `gameFiles/Growtopia v2-994/vanilla-modern-items.dat` | 5,713,975 | 26 / 16,434 | 0x42b89694 | Rejected unsupported version |
+| `gameFiles/Growtopia v2-994/items.dat` | 5,713,975 | 26 / 16,434 | 0x42b89694 | Rejected unsupported version |
 | `GrowtopiaServer/GrowtopiaGame/items.dat` | 6,685,188 | 26 / 23,617 | 0xe666215d | Rejected unsupported version |
 
 The avatar fixture contains IDs 0 Blank, 2 Dirt, 18 Fist, 32 Wrench and 832 Coral.

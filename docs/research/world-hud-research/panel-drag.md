@@ -6,7 +6,7 @@ debugger attachment, or native gesture recording occurred in this pass.
 ## Evidence identity
 
 Existing Ghidra project `GrowtopiaReversal-v2.994`, explicit Windows program
-`Growtopia.exe` at `/WindowsGame/Growtopia v2-994/Growtopia.exe`, image base
+`Growtopia.exe` at `/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe`, image base
 `0x140000000`. Supplied reference SHA256:
 `924df8d59c759f61233eb6ee7b154ecbe73cba6be65081a485a26bfe35a006df`.
 Android arm64 named functions were discovery support only. All Windows rules

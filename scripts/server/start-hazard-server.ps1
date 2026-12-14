@@ -3,7 +3,7 @@ $ErrorActionPreference='Stop'
 $workspaceRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent; $clientRoot = Join-Path $workspaceRoot 'client'
 $serverRoot=Join-Path $workspaceRoot 'GrowtopiaServer\server'
 $exe=Join-Path $serverRoot 'login-listener-hazards.exe'
-$assets=Join-Path $workspaceRoot 'Growtopia v2-994'
+$assets=Join-Path $workspaceRoot 'gameFiles/Growtopia v2-994'
 # Later source stages can invalidate a historical patch's reverse-check context.
 # The permission patch checks the complete current delta against the supplied
 # seed/hazard/multiplayer baseline rather than reapplying those historical edits.

@@ -47,7 +47,7 @@ cargo test --locked growid_ -- --ignored --nocapture --test-threads=1
 
 # GUI Connect through discovery, then full TEST gameplay smoke
 .\target\debug\growtopia-rs.exe --smoke-test --discover 127.0.0.1:17492 `
-  --assets '..\Growtopia v2-994' --items '..\Growtopia v2-994\items.dat' `
+  --assets '..\gameFiles/Growtopia v2-994' --items '..\gameFiles/Growtopia v2-994\items.dat' `
   --media-cache validation/login-smoke-media --save validation/absent-login-save.dat
 # => Bevy menu Connect reached private-server world selection
 # => Enter World reached loaded TEST map; movement and break/pickup/place passed

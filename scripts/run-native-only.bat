@@ -1,6 +1,6 @@
 @echo off
 setlocal
-set "GAME_DIR=%~dp0..\patched\Growtopia-v2.994-debuggable"
+set "GAME_DIR=%~dp0..\gameFiles\patched\Growtopia-v2.994-debuggable"
 set "GAME_EXE=%GAME_DIR%\Growtopia.debuggable.exe"
 if not exist "%GAME_EXE%" (
     echo Patched native client not found: "%GAME_EXE%"

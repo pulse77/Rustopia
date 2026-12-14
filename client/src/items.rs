@@ -512,7 +512,7 @@ mod tests {
                 assert!(ItemDatabase::parse_network(&bytes[..end]).is_err());
             }
         }
-        let path = std::path::Path::new("../Growtopia v2-994/items.dat");
+        let path = std::path::Path::new("../gameFiles/Growtopia v2-994/items.dat");
         if path.exists() {
             let db = ItemDatabase::parse_network(&std::fs::read(path).unwrap()).unwrap();
             assert_eq!(db.version, 26);

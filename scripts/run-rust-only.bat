@@ -7,5 +7,5 @@ if not exist "%CLIENT_EXE%" (
     pause
     exit /b 1
 )
-start "Growtopia: Rust" /D "%ROOT%client" "%CLIENT_EXE%" --assets "%ROOT%Growtopia v2-994" %*
+start "Growtopia: Rust" /D "%ROOT%client" "%CLIENT_EXE%" --assets "%ROOT%gameFiles\Growtopia v2-994" %*
 endlocal

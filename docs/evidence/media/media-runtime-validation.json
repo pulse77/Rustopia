@@ -11,7 +11,7 @@
     "udp_endpoint": "127.0.0.1:17194", "http_endpoint": "127.0.0.1:17195",
     "items": "GrowtopiaServer/GrowtopiaGame/items-legacy-avatar.dat",
     "served_assets": "GrowtopiaServer/GrowtopiaGame",
-    "local_original_assets": "Growtopia v2-994",
+    "local_original_assets": "gameFiles/Growtopia v2-994",
     "source_files_read_only": true, "owned_server_stopped": true
   },
   "first_media_probe": {

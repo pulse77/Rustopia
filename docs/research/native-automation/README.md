@@ -2,10 +2,10 @@
 
 ## Sources and method
 
-REA opened the supplied Growtopia v2-994/Growtopia.exe and returned the recursive
+REA opened the supplied gameFiles/Growtopia v2-994/Growtopia.exe and returned the recursive
 entity lookup dossier. Retained projection
 includes its SHA-256 and evidence ID. The live Ghidra bridge reported project
-GrowtopiaReversal-v2.994 with /WindowsGame/Growtopia v2-994/Growtopia.exe at
+GrowtopiaReversal-v2.994 with /WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe at
 0x140000000. All bridge requests selected Growtopia.exe explicitly. Eight
 NativeAutomation2994 bookmarks were saved. Evidence filenames use hex RVAs,
 with d for disassembly and x for xrefs. Some function requests use an interior

@@ -28,7 +28,7 @@ output: `client/validation/collision-cleanup/before-results.txt`.
 ## Verified original mechanics
 
 Target confirmed by `get_current_program_info`: `Growtopia.exe`,
-`/WindowsGame/Growtopia v2-994/Growtopia.exe`, x86-64 PE, image base140000000,
+`/WindowsGame/gameFiles/Growtopia v2-994/Growtopia.exe`, x86-64 PE, image base140000000,
 in the existing `GrowtopiaReversal-v2.994` project. All calls specified the
 program explicitly. REA session status reported no open target; behavioral
 evidence here came from the existing Ghidra project, not a REA dossier.
