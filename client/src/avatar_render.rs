@@ -1,4 +1,4 @@
-//! Ordinary unequipped layered Windows avatar. See docs/research/avatar-rendering-research/.
+//! Layered Windows avatar. See docs/research/avatar-rendering-research/.
 use crate::{
     assets::TextureData,
     avatar::{Camera, Player},
@@ -77,6 +77,19 @@ pub fn layers<'a>(
     };
 
     let mut result = Vec::with_capacity(11);
+    let tint = if shadow { skin } else { WHITE };
+    let wearable = |slot: usize| {
+        let id = player.clothing[slot];
+        let item = db.records.get(id as usize)?;
+        let asset = std::str::from_utf8(&item.texture).ok()?;
+        if id == 0 || asset.is_empty() {
+            return None;
+        }
+        let mut layer = Layer::base(asset, [32, 32], [center, bottom], 2, tint);
+        layer.cell = [item.texture_x as u32, item.texture_y as u32];
+        Some(layer)
+    };
+    result.extend(wearable(6));
     let mut arm = Layer::base(
         "game/player_arm.rttex",
         [6, 10],
@@ -127,6 +140,9 @@ pub fn layers<'a>(
         leg.scale = [1., height];
         result.push(leg);
     }
+    for slot in [2, 1, 8] {
+        result.extend(wearable(slot));
+    }
     let expression = player.pose.body_frame as u32;
     let cell = [expression % 8, expression / 8];
     if !shadow {
@@ -149,9 +165,24 @@ pub fn layers<'a>(
         face.cell = [cell[0], cell[1] + 4];
         result.push(face);
     }
+    for slot in [4, 7, 0] {
+        result.extend(wearable(slot));
+    }
     // Native zero-footwear: texture250 + metadata832. Paired feet share a column;
     // the two rows select right/left bare feet. Adjacent columns are DIFFERENT shoes.
-    if let (Some(texture), Some(metadata)) = (db.records.get(250), db.records.get(832)) {
+    if let Some(shoe) = wearable(3) {
+        for i in 0..2 {
+            let mut foot = Layer::base(
+                shoe.asset,
+                [32, 32],
+                [center, bottom + player.pose.bob[i]],
+                2,
+                tint,
+            );
+            foot.cell = [shoe.cell[0], shoe.cell[1] * 2 + 1 - i as u32];
+            result.push(foot);
+        }
+    } else if let (Some(texture), Some(metadata)) = (db.records.get(250), db.records.get(832)) {
         if let Ok(asset) = std::str::from_utf8(&texture.texture) {
             if !asset.is_empty() {
                 for i in 0..2 {
@@ -181,6 +212,7 @@ pub fn layers<'a>(
     arm.angle = (1. - 2. * f) * player.pose.angles[1];
     arm.pivot_offset = [0., 1.];
     result.push(arm);
+    result.extend(wearable(5));
     if player.hurt_flash > 0. && !shadow {
         for layer in &mut result {
             layer.tint[1] = (layer.tint[1] as u16 * 128 / 255) as u8;
@@ -283,6 +315,68 @@ pub fn draw_pass(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn modern_starter_shorts_change_rendered_pixels() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../GrowtopiaServer/GrowtopiaGame");
+        let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../gameFiles/Growtopia v2-994");
+        if !root.join("items.dat").is_file() || !base.is_dir() {
+            return;
+        }
+        let db =
+            ItemDatabase::parse_offline(&std::fs::read(root.join("items.dat")).unwrap()).unwrap();
+        let (_, _, mut player) = crate::avatar::tests::scene();
+        player.position = [16., 14.];
+        let mut textures = HashMap::new();
+        for (name, _) in BASE_ASSETS {
+            textures.insert(
+                name.to_owned(),
+                crate::assets::load_texture(base.join(name)).unwrap(),
+            );
+        }
+        for id in [250, 370] {
+            let name = format!(
+                "game/{}",
+                std::str::from_utf8(&db.records[id].texture).unwrap()
+            );
+            textures.insert(
+                name.clone(),
+                crate::assets::load_texture(root.join(name)).unwrap(),
+            );
+        }
+        let mut canvas = Canvas::new(480, 240);
+        let mut camera = Camera {
+            origin: [0., 0.],
+            zoom: 4.,
+        };
+        draw(&mut canvas, &textures, &camera, &player, &db);
+        player.clothing[2] = 370;
+        camera.origin[0] -= 60.;
+        draw(&mut canvas, &textures, &camera, &player, &db);
+        assert!(
+            canvas
+                .pixels
+                .chunks_exact(480 * 4)
+                .any(|row| row[..240 * 4] != row[240 * 4..])
+        );
+        canvas
+            .write_png(std::path::Path::new("target/shorts-comparison.png"))
+            .unwrap();
+    }
+    #[test]
+    fn equipped_pants_add_a_layer_in_both_passes() {
+        let (_, mut db, mut player) = crate::avatar::tests::scene();
+        db.records[1].texture = b"pants.rttex".to_vec();
+        player.clothing[2] = 1;
+        for shadow in [true, false] {
+            assert!(
+                layers(&player, &db, [0., 0.], shadow)
+                    .iter()
+                    .any(|l| l.asset == "pants.rttex")
+            );
+        }
+    }
     #[test]
     fn limbs_remain_separate_and_head_cell_does_not_animate_clothing() {
         let (_, db, mut player) = crate::avatar::tests::scene();
