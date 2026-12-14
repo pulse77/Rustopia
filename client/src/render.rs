@@ -9,6 +9,9 @@ use std::{collections::HashMap, path::Path};
 #[path = "render_tests.rs"]
 mod tests;
 
+/// Rebuild after changing this. See "Title screen" in client/README.md.
+const CUSTOM_SCREEN: bool = true;
+
 pub const WHITE: [u8; 4] = [255, 255, 255, 255];
 pub const BLUE: [u8; 4] = [165, 227, 251, 255];
 pub const MUTED_BLUE: [u8; 4] = [135, 184, 204, 255];
@@ -273,36 +276,38 @@ impl Resources {
                 assets::load_texture(root.join(name)).map_err(|e| format!("{name}: {e}"))?,
             );
         }
-        // The supplied JPEG uses black for the transparent backdrop.
-        let logo_name = "rustopia_logo_gemini1.jpeg";
-        let bundled = std::env::current_exe()
-            .ok()
-            .and_then(|exe| Some(exe.parent()?.join("assets").join(logo_name)))
-            .filter(|path| path.is_file());
-        let path = bundled.unwrap_or_else(|| {
-            Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../gameFiles/assets")
-                .join(logo_name)
-        });
-        if path.is_file() {
-            let mut logo = image::open(&path).map_err(|e| e.to_string())?.into_rgba8();
-            // TextureData stores rows bottom-up like RTTEX.
-            image::imageops::flip_vertical_in_place(&mut logo);
-            for pixel in logo.pixels_mut() {
-                let brightness = pixel[0].max(pixel[1]).max(pixel[2]);
-                pixel[3] = brightness.saturating_sub(15).saturating_mul(8);
+        if CUSTOM_SCREEN {
+            // The supplied JPEG uses black for the transparent backdrop.
+            let logo_name = "rustopia_logo_gemini1.jpeg";
+            let bundled = std::env::current_exe()
+                .ok()
+                .and_then(|exe| Some(exe.parent()?.join("assets").join(logo_name)))
+                .filter(|path| path.is_file());
+            let path = bundled.unwrap_or_else(|| {
+                Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../gameFiles/assets")
+                    .join(logo_name)
+            });
+            if path.is_file() {
+                let mut logo = image::open(&path).map_err(|e| e.to_string())?.into_rgba8();
+                // TextureData stores rows bottom-up like RTTEX.
+                image::imageops::flip_vertical_in_place(&mut logo);
+                for pixel in logo.pixels_mut() {
+                    let brightness = pixel[0].max(pixel[1]).max(pixel[2]);
+                    pixel[3] = brightness.saturating_sub(15).saturating_mul(8);
+                }
+                let (width, height) = logo.dimensions();
+                textures.insert(
+                    "rustopia_title".into(),
+                    TextureData {
+                        width,
+                        height,
+                        original_width: width,
+                        original_height: height,
+                        rgba: logo.into_raw(),
+                    },
+                );
             }
-            let (width, height) = logo.dimensions();
-            textures.insert(
-                "rustopia_title".into(),
-                TextureData {
-                    width,
-                    height,
-                    original_width: width,
-                    original_height: height,
-                    rgba: logo.into_raw(),
-                },
-            );
         }
         // Optional local flags. Spawn records never supply a filesystem path.
         if let Ok(flags) = std::fs::read_dir(root.join("interface/flags")) {
@@ -1064,13 +1069,21 @@ pub fn compose(
     let y = |n: f32| n * ys;
     if v.page == Page::Title {
         default_background(c, res, v.time, v.settings.graphic_detail, None);
-        // Align the Rustopia lettering with the original wordmark below the tree.
-        let (logo, top) = match res.textures.get("rustopia_title") {
-            Some(logo) => (logo, y(20.) + h * 0.035),
-            None => (res.tex("interface/large/game_title.rttex"), y(20.)),
+        let original = res.tex("interface/large/game_title.rttex");
+        let (logo, lw, lh, top) = if CUSTOM_SCREEN {
+            let (logo, offset) = match res.textures.get("rustopia_title") {
+                Some(logo) => (logo, h * 0.035),
+                None => (original, 0.),
+            };
+            (
+                logo,
+                logo.original_width as f32,
+                logo.original_height as f32,
+                y(20.) + offset,
+            )
+        } else {
+            (original, 717., 302., y(20.))
         };
-        let lw = logo.original_width as f32;
-        let lh = logo.original_height as f32;
         let scale = (w * 0.7 / lw).min(h * 0.4 / lh);
         let bob = if v.time >= 1.7 {
             y(3.) * (std::f32::consts::PI * (v.time - 1.7)).sin()
@@ -1125,7 +1138,7 @@ pub fn compose(
             );
         }
         let (f, s) = res.font(h / 20.);
-        let text = "1.0";
+        let text = if CUSTOM_SCREEN { "1.0" } else { "V2.994" };
         c.text(
             f,
             text,

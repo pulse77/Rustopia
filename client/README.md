@@ -280,6 +280,23 @@ files are refused. Untouched credential bytes/checksums and unknown records are
 preserved. Privacy consent currently changes only in memory, matching the
 recovered callback; its broader original persistence path remains unverified.
 
+## Title screen
+
+Set `const CUSTOM_SCREEN: bool` near the top of `src/render.rs` and rebuild
+with `cargo build --release --bin growtopia-rs` from `client/`. Run the new
+executable in `target/release/` or copy it to `dist/`.
+
+- `true` (default) shows the adjusted Rustopia logo and `1.0`. The client looks
+  for `assets/rustopia_logo_gemini1.jpeg` beside the executable first, then in
+  the build workspace under `gameFiles/assets/`. If absent, the original logo
+  appears with the custom version label.
+- `false` skips custom asset loading and restores the original logo, its
+  717 × 302 layout and the `V2.994` label.
+
+Both modes use the existing animated RTTEX scenery. The additional landscape
+images in `gameFiles/assets/` are unused. This switch only affects the title
+screen and leaves network version negotiation unchanged.
+
 ## Build and verify
 
 Run repeatable performance checks (no original client, server or save is opened):
