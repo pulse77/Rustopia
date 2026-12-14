@@ -304,6 +304,11 @@ fn modern_full_capture_replay() {
                 }
                 if update.subtype == 4 {
                     maps += 1;
+                    // The recordings follow restored worlds. Opt into decoding those
+                    // maps for replay only. Production skips them before selection.
+                    if session.state == State::AwaitWorldSelect {
+                        session.world_requested = true;
+                    }
                 }
                 if update.subtype == 9 {
                     inventory += 1;

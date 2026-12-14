@@ -62,11 +62,14 @@ fn modern559_inventory_exact_capture_and_profile_boundary() {
 }
 #[test]
 fn modern_howler_has_no_payload_and_preserves_next_tile() {
-    let mut tiles = vec![vec![0;8];348];
-    tiles.push(vec![2,0,0,0,0,0,1,0,52]);
-    tiles.push(vec![4,0,0,0,0,0,0,0]);
-    let map = World::parse_for_profile(&modern_map(&tiles), &db(), ProtocolVersion::Modern562).unwrap();
-    assert!(matches!(&map.tiles[348].extra, Some(TileExtra::Known { kind: 52, bytes }) if bytes.is_empty()));
+    let mut tiles = vec![vec![0; 8]; 348];
+    tiles.push(vec![2, 0, 0, 0, 0, 0, 1, 0, 52]);
+    tiles.push(vec![4, 0, 0, 0, 0, 0, 0, 0]);
+    let map =
+        World::parse_for_profile(&modern_map(&tiles), &db(), ProtocolVersion::Modern562).unwrap();
+    assert!(
+        matches!(&map.tiles[348].extra, Some(TileExtra::Known { kind: 52, bytes }) if bytes.is_empty())
+    );
     assert_eq!(map.tiles[349].foreground, 4);
 }
 #[test]
@@ -79,8 +82,17 @@ fn heart_monitor_preserves_owner_and_checks_name_length() {
         Some(TileExtra::HeartMonitor { owner: 77, name }) if name == b"ABC"));
     assert_eq!(world.tiles[1].foreground, 2);
     monitor.pop();
-    assert!(world.replace_tile_for_profile(0, &monitor, &items, Duration::ZERO,
-        ProtocolVersion::Modern562).is_err());
+    assert!(
+        world
+            .replace_tile_for_profile(
+                0,
+                &monitor,
+                &items,
+                Duration::ZERO,
+                ProtocolVersion::Modern562
+            )
+            .is_err()
+    );
     assert!(matches!(&world.tiles[0].extra,
         Some(TileExtra::HeartMonitor { owner: 77, name }) if name == b"ABC"));
 }
@@ -184,11 +196,11 @@ fn modern559_unrecovered_layouts_are_explicit_errors() {
         )
         .is_err()
     );
-    let unknown = modern_map(&[vec![0, 0, 0, 0, 0, 0, 1, 0, 66, 0]]);
+    let unknown = modern_map(&[vec![0, 0, 0, 0, 0, 0, 1, 0, 255, 0]]);
     assert!(
         World::parse_for_profile(&unknown, &items, ProtocolVersion::Modern562)
             .unwrap_err()
-            .contains("unsupported modern tile extra 66")
+            .contains("unsupported modern tile extra 255")
     );
 }
 #[test]
@@ -233,4 +245,261 @@ fn modern559_full_original_maps_and_catalog() {
             );
         }
     }
+}
+
+// Independently specified lengths. Exercise the map and replacement paths
+// with a non-empty object table after a sentinel tile.
+#[test]
+fn modern_extra_boundaries_and_replacements() {
+    let mut items = db();
+    items.records.resize(10657, items.records[2].clone());
+    let mut cases = vec![];
+    for (kinds, size) in [
+        (&[17, 22, 33, 34, 45, 51, 52, 58, 59, 74][..], 0),
+        (&[8, 16, 66], 1),
+        (&[20, 54], 2),
+        (&[9, 15, 23, 27, 32, 38, 39, 40, 41, 50, 57, 73, 79], 4),
+        (&[10, 18, 25, 26, 30, 60], 5),
+        (&[28, 35, 56, 75], 6),
+        (&[21, 47], 7),
+        (&[24, 53, 67, 77, 80, 81], 8),
+        (&[44, 49], 9),
+        (&[37], 10),
+        (&[63, 68, 72], 12),
+        (&[36, 62], 14),
+        (&[43, 69], 16),
+        (&[65], 17),
+        (&[19], 18),
+        (&[55], 20),
+        (&[42], 21),
+        (&[14], 25),
+        (&[48], 28),
+        (&[31], 32),
+        (&[61], 35),
+    ] {
+        for &kind in kinds {
+            cases.push((2u16, kind, vec![0; size]));
+        }
+    }
+    assert_eq!(cases.len(), 64);
+    let mut portrait = vec![0; 28];
+    portrait[20..22].copy_from_slice(&12958u16.to_le_bytes());
+    portrait.extend([2, 0, 0xff, 0]);
+    cases.extend([
+        (2, 48, portrait),
+        (3394, 33, hex("02005553")),
+        (10656, 9, vec![5; 8]),
+        (2, 75, hex("02000000ffffff")),
+        (2, 25, hex("01020000000200000004000000")),
+        (2, 47, hex("03004142430200000004")),
+        (2, 81, hex("010000000000010004000000")),
+        (2, 24, hex("02000000fdffffff")),
+        (2, 43, hex("02000000040000000600000008000000")),
+    ]);
+    let profile = ProtocolVersion::Modern562;
+    for (fg, kind, body) in cases {
+        let mut wire = fg.to_le_bytes().to_vec();
+        wire.extend([0, 0, 0, 0, 1, 0, kind]);
+        wire.extend(&body);
+        let mut map = modern_map(&[wire.clone(), hex("0400000000000000")]);
+        let at = map.len() - 24;
+        map[at] = 1;
+        map[at + 4] = 1;
+        map.splice(at + 8..at + 8, hex("02000000000000000000010001000000"));
+        let mut w = World::parse_for_profile(&map, &items, profile)
+            .unwrap_or_else(|e| panic!("{kind}: {e}"));
+        assert_eq!(w.tiles[1].foreground, 4);
+        assert_eq!(w.objects[0].uid, 1);
+        w.replace_tile_for_profile(1, &wire, &items, Duration::ZERO, profile)
+            .unwrap();
+        for end in 0..wire.len() {
+            assert!(
+                w.replace_tile_for_profile(1, &wire[..end], &items, Duration::ZERO, profile)
+                    .is_err(),
+                "{kind} {end}"
+            );
+        }
+        for tile in &w.tiles {
+            let Some(extra @ TileExtra::Known { kind: k, bytes }) = &tile.extra else {
+                panic!()
+            };
+            assert_eq!((*k, bytes), (kind, &body));
+            if kind == 24 && body[0] == 2 {
+                assert_eq!(extra.vending_price(), Some(-3));
+            }
+            if kind == 43 && body[0] == 2 {
+                assert_eq!(extra.displayed_items(), [2, 4, 6, 8]);
+            }
+        }
+    }
+    let mut w = World::parse_for_profile(&modern_map(&[vec![0; 8]]), &items, profile).unwrap();
+    for bad in ["20ffffffff", "19000100000000000000", "3fffffffff", "420100"] {
+        let mut wire = hex("0200000000000100");
+        wire.extend(hex(bad));
+        assert!(
+            w.replace_tile_for_profile(0, &wire, &items, Duration::ZERO, profile)
+                .is_err()
+        );
+        assert_eq!(w.tiles[0].foreground, 0);
+    }
+}
+
+#[test]
+#[ignore = "requires supplied offline catalog"]
+fn report_item_routes() {
+    let path = "../GrowtopiaServer/GrowtopiaGame/items.dat";
+    let offline = audit_catalog(path, "item-coverage");
+    if let Some(path) = std::env::var_os("GT_AUDIT_CATALOG") {
+        let current = audit_catalog(path.to_str().unwrap(), "current-coverage");
+        let mut diff = String::from(
+            "id,offline_action,current_action,collision_changed,flags_changed,texture_type_changed\n",
+        );
+        let mut changed = 0;
+        for (a, b) in offline.records.iter().zip(&current.records) {
+            assert_eq!(a.id, b.id);
+            if a.action != b.action {
+                changed += 1;
+            }
+            if (a.action, a.collision_type, a.flags, a.texture_type)
+                != (b.action, b.collision_type, b.flags, b.texture_type)
+            {
+                diff.push_str(&format!(
+                    "{},{},{},{},{},{}\n",
+                    a.id,
+                    a.action,
+                    b.action,
+                    a.collision_type != b.collision_type,
+                    a.flags != b.flags,
+                    a.texture_type != b.texture_type
+                ));
+            }
+        }
+        println!(
+            "{changed} changed actions across {} shared IDs",
+            offline.records.len().min(current.records.len())
+        );
+        std::fs::write("target/item-differences.csv", diff).unwrap();
+    }
+}
+
+fn audit_catalog(path: &str, output: &str) -> ItemDatabase {
+    use crate::interaction::placeable;
+    use std::collections::BTreeMap;
+    let data = std::fs::read(path).unwrap();
+    let items = ItemDatabase::parse_offline(&data).unwrap();
+    let mut groups = BTreeMap::new();
+    let mut routes = BTreeMap::new();
+    let mut actions = std::collections::BTreeSet::new();
+    for i in &items.records {
+        let a = i.action;
+        actions.insert(a);
+        let route = match a {
+            0 | 1 if matches!(i.id, 18 | 32) => "tool",
+            0 | 1 => "other_or_reserved",
+            23 => "modern_background",
+            8 => "consumable",
+            20 => "wearable",
+            19 => "seed",
+            _ if placeable(a, false) => "ordinary",
+            _ if placeable(a, true) => "modern_special",
+            _ => "unclassified",
+        };
+        *groups
+            .entry((a, i.collision_type, i.flags, i.texture_type, route))
+            .or_insert(0usize) += 1;
+        *routes.entry(route).or_insert(0usize) += 1;
+    }
+    let mut csv = String::from("action,collision,flags,texture_type,request_route,records\n");
+    for ((a, c, f, t, r), n) in groups {
+        csv.push_str(&format!("{a},{c},{f},{t},{r},{n}\n"));
+    }
+    std::fs::create_dir_all("target").unwrap();
+    std::fs::write(format!("target/{output}.csv"), csv).unwrap();
+    println!(
+        "{path} v{} hash {:08x} {} items {} actions {routes:?}",
+        items.version,
+        crate::items::hash(&data),
+        items.records.len(),
+        actions.len()
+    );
+    items
+}
+
+// Test-only inverse of the modern extra reader, exercised on captured maps too.
+// The client sends an interaction request, never a synthesized tile.
+pub(super) fn encode_extra(extra: Option<&TileExtra>) -> Vec<u8> {
+    fn text(out: &mut Vec<u8>, value: &[u8]) {
+        out.extend(u16::try_from(value.len()).unwrap().to_le_bytes());
+        out.extend(value);
+    }
+    let mut out = Vec::new();
+    match extra {
+        None => {}
+        Some(TileExtra::Door { label, flags, .. }) => {
+            out.push(1);
+            text(&mut out, label);
+            out.push(*flags);
+        }
+        Some(TileExtra::Sign { label, owner, .. }) => {
+            out.push(2);
+            text(&mut out, label);
+            out.extend(owner.to_le_bytes());
+        }
+        Some(TileExtra::Lock(lock)) => {
+            out.extend([3, lock.flags]);
+            out.extend(lock.owner.to_le_bytes());
+            out.extend((lock.access.len() as u32).to_le_bytes());
+            for id in &lock.access {
+                out.extend(id.to_le_bytes());
+            }
+            out.extend(lock.modern_tail.unwrap());
+        }
+        Some(TileExtra::Tree(tree)) => {
+            out.push(4);
+            out.extend(tree.elapsed.to_le_bytes());
+            out.push(tree.fruit_count);
+        }
+        Some(TileExtra::HeartMonitor { owner, name }) => {
+            out.push(11);
+            out.extend(owner.to_le_bytes());
+            text(&mut out, name);
+        }
+        Some(TileExtra::Known { kind, bytes }) => {
+            if *kind == 0 {
+                out.extend((bytes.len() as u32).to_le_bytes());
+            } else {
+                out.push(*kind);
+            }
+            out.extend(bytes);
+        }
+    }
+    out
+}
+
+#[test]
+fn modern_placement_and_display_state() {
+    use crate::interaction::placeable;
+    for action in [3, 23, 34, 46, 49, 56, 61, 62, 83, 91, 103, 116, 134, 145] {
+        assert!(placeable(action, true));
+        assert!(!placeable(action, false));
+    }
+    for action in [0, 1, 4, 8, 13, 15, 20, 37, 44, 64, 112, 114, 255] {
+        assert!(!placeable(action, true));
+    }
+    let mut body = hex("03004142430000000000");
+    for id in 1u16..=9 {
+        body.extend(id.to_le_bytes());
+    }
+    let stand = TileExtra::Known {
+        kind: 14,
+        bytes: body,
+    };
+    assert_eq!(stand.outfit(), Some([1, 2, 3, 4, 5, 6, 7, 8, 9]));
+    assert_eq!(stand.item_label().as_deref(), Some("ABC"));
+    let sucker = TileExtra::Known {
+        kind: 62,
+        bytes: hex("02000000e8030000000088130000"),
+    };
+    assert_eq!(sucker.item_label().as_deref(), Some("1000 / 5000"));
+    assert_eq!(sucker.displayed_items()[0], 2);
 }

@@ -48,7 +48,17 @@ fn modern559_catalog27_variable_byte_string_retained_and_profile_bounded() {
 #[ignore = "requires original local native cache; never copy cache into published tests"]
 fn modern559_catalog27_full_native_cache() {
     let local = std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap());
-    let bytes = std::fs::read(local.join("Growtopia/cache/items.dat")).unwrap();
+    // Prefer the pinned catalog embedded in the historical replay when
+    // the installed native cache has moved to a newer revision.
+    let replay = local.join("GrowtopiaRewrite/analysis/5.59-packets/replay-20261014T225447848Z-pid24316.bin");
+    let bytes = if replay.exists() {
+        let bytes = std::fs::read(replay).unwrap();
+        assert_eq!(&bytes[..8], b"GT559RP1");
+        let len = u32::from_le_bytes(bytes[20..24].try_into().unwrap()) as usize;
+        bytes[120..120 + len].to_vec()
+    } else {
+        std::fs::read(local.join("Growtopia/cache/items.dat")).unwrap()
+    };
     assert_eq!(bytes.len(), 5_748_732);
     assert_eq!(hash(&bytes), 966_734_738);
     let db = ItemDatabase::parse_for_profile(&bytes, ProtocolVersion::Modern562).unwrap();

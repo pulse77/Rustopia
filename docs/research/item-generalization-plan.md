@@ -1,5 +1,7 @@
 # Generalizing item support for live Growtopia 5.62
 
+See the [implementation results and automation gap](item-coverage.md).
+
 ## Decision and baseline
 
 Use the existing Rust ItemDatabase in client/src/items.rs. No items.db file was found in the workspace. If a persistent items.db becomes useful for research, generate it from the catalog and invalidate it on source hash, profile or decoder revision changes. Keep runtime lookup by numeric item ID. Translation keys and localized names belong in the UI. Renaming or translating an item must leave its behavior and packet bytes unchanged.

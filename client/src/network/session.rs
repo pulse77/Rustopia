@@ -707,6 +707,7 @@ impl Session {
                 let parsed = crate::world::World::parse_for_profile(update.extension, items, self.profile);
                 let mut world = match parsed {
                     Err(error) if self.profile.modern() && error.starts_with("unsupported modern tile extra ") => {
+                        self.log.event(format_args!("map rejected: {error}"));
                         self.world_entry_error = Some(error);
                         self.request_selector();
                         return Ok(());
@@ -795,13 +796,21 @@ impl Session {
                             crate::interaction::integer(update.payload, 48)?,
                         ];
                         let index = crate::interaction::index(world, tile)?;
-                        world.replace_tile_for_profile(
+                        if let Err(error) = world.replace_tile_for_profile(
                             index,
                             update.extension,
                             items,
                             now,
                             self.profile,
-                        )?;
+                        ) {
+                            if self.profile.modern() && error.starts_with("unsupported modern tile extra ") {
+                                self.log.event(format_args!("tile update {tile:?}: {error}"));
+                                self.world_entry_error = Some(error);
+                                self.request_selector();
+                                return Ok(());
+                            }
+                            return Err(error);
+                        }
                         let updated = &world.tiles[index];
                         if items
                             .records
@@ -809,8 +818,9 @@ impl Session {
                             .is_some_and(|fg| crate::interaction::special_foreground(fg.action))
                         {
                             self.log.event(format_args!(
-                                "tile update tile={tile:?} foreground={} flags={:#x}",
-                                updated.foreground, updated.flags
+                                "tile update tile={tile:?} foreground={} action={} extra={:?} flags={:#x}",
+                                updated.foreground, items.records[updated.foreground as usize].action,
+                                updated.extra.as_ref().map(crate::world::TileExtra::kind), updated.flags
                             ));
                         }
                     }
@@ -1584,14 +1594,12 @@ impl Session {
             return Err("This tile is locked: you do not have access.".into());
         }
         // World Lock uses its separate action3 route; action8 shares consumable use.
-        let special_request = matches!((id, item.action), (242, 3))
-            || (self.profile.modern() && crate::interaction::special_foreground(item.action));
+        let special_request = matches!((id, item.action), (242, 3));
         if id != 18
             && !wrench
             && !special_request
             && !consumable
-            && item.action != 19
-            && !crate::interaction::ordinary(item.action)
+            && !crate::interaction::placeable(item.action, self.profile.modern())
         {
             return Err(
                 "This item needs a special interaction that is not implemented yet.".into(),
@@ -1647,8 +1655,8 @@ impl Session {
                     .is_some_and(|fg| crate::interaction::special_foreground(fg.action))
         {
             self.log.event(format_args!(
-                "tile edit queued tile={tile:?} item={id} foreground={}",
-                world.tiles[i].foreground
+                "tile edit queued tile={tile:?} item={id} action={} foreground={}",
+                item.action, world.tiles[i].foreground
             ));
         }
         let mut packet = crate::interaction::request(3, id as u32, player.position, tile);

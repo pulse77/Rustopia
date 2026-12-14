@@ -79,11 +79,11 @@ fn restored_login_map_is_skipped_until_player_chooses_a_world() {
     s.receive(&update(4, &map), Duration::ZERO).unwrap();
     assert_eq!(s.state, State::WorldLoaded);
     s.join_world("OTHER").unwrap();
-    map[kind_offset] = 66;
+    map[kind_offset] = 255;
     s.receive(&update(4, &map), Duration::ZERO).unwrap();
     assert_eq!(s.state, State::AwaitWorldSelect);
     assert!(s.world.is_none());
-    assert!(s.world_entry_error.as_deref().unwrap().contains("extra 66"));
+    assert!(s.world_entry_error.as_deref().unwrap().contains("extra 255"));
     let mut menu = slots("OnRequestWorldSelectMenu");
     menu[1] = Some(Variant::String(b"add_filter|\n".to_vec()));
     s.callback_for(-1, menu).unwrap();
@@ -940,4 +940,37 @@ fn account_transfer_device_identity_is_stable_across_redirects() {
     }
     assert_eq!(field(&second, "token"), "7");
     assert_eq!(field(&second, "UUIDToken"), "uuid");
+}
+
+#[test]
+fn unknown_modern_replacement_returns_to_selection() {
+    let mut s = modern();
+    s.receive(&update(5, &[2, 0, 0, 0, 0, 0, 1, 0, 255]), Duration::ZERO)
+        .unwrap();
+    assert_eq!(s.state, State::AwaitWorldSelect);
+    assert!(s.world.is_none());
+    assert!(
+        s.world_entry_error
+            .unwrap()
+            .contains("extra 255 at tile 0; item 2")
+    );
+}
+
+#[test]
+fn special_requests_use_the_active_action_and_wait_for_confirmation() {
+    for action in [23, 34, 49, 61, 62, 83, 91, 103, 116] {
+        let mut s = modern();
+        let db = Arc::make_mut(s.items.as_mut().unwrap());
+        db.records[900].action = action;
+        db.records[900].name = b"Translated".to_vec();
+        s.inventory.add(900, 2, db).unwrap();
+        s.inventory.select(900);
+        assert!(s.edit_tile([2, 3]).unwrap());
+        assert_eq!(
+            s.take_outgoing().unwrap(),
+            crate::interaction::request(3, 900, [32., 98.], [2, 3])
+        );
+        assert_eq!(s.inventory.quantity(900), 2);
+        assert_eq!(s.world.as_ref().unwrap().tiles[26].foreground, 0);
+    }
 }

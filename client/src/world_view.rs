@@ -266,6 +266,48 @@ mod tests {
         assert_eq!(harvest_countdown(12), "12 secs to harvest");
     }
     #[test]
+    fn shelf_draws_only_the_assigned_quadrants() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../gameFiles/Growtopia v2-994");
+        if !root.join("items.dat").is_file() {
+            return;
+        }
+        let db =
+            ItemDatabase::parse_network(&std::fs::read(root.join("items.dat")).unwrap()).unwrap();
+        let mut renderer = WorldRenderer::default();
+        renderer
+            .load_item(2, &db, &root, Path::new("target/missing-tree-cache"))
+            .unwrap();
+        let mut canvas = Canvas::new(64, 64);
+        canvas.fill([0; 4]);
+        let extra = crate::world::TileExtra::Known {
+            kind: 43,
+            bytes: [2u32, 0, 0, 2]
+                .into_iter()
+                .flat_map(u32::to_le_bytes)
+                .collect(),
+        };
+        renderer.draw_contents(
+            &mut canvas,
+            &db,
+            &extra,
+            Rect {
+                x: 0.,
+                y: 0.,
+                w: 64.,
+                h: 64.,
+            },
+        );
+        for (x, y, visible) in [
+            (16, 16, true),
+            (48, 16, false),
+            (16, 48, false),
+            (48, 48, true),
+        ] {
+            assert_eq!(canvas.pixels[(y * 64 + x) * 4 + 3] != 0, visible);
+        }
+    }
+
+    #[test]
     fn original_tree_layers_change_with_growth_and_preserve_bottom_anchor() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../gameFiles/Growtopia v2-994");
         if !root.join("items.dat").is_file() {
@@ -928,6 +970,65 @@ impl WorldRenderer {
             }
         }
     }
+    fn draw_contents(
+        &self,
+        c: &mut Canvas,
+        db: &ItemDatabase,
+        extra: &crate::world::TileExtra,
+        r: Rect,
+    ) {
+        let shelf = matches!(extra, crate::world::TileExtra::Known { kind: 43, .. });
+        for (slot, id) in extra.displayed_items().into_iter().enumerate() {
+            if id == 0 {
+                continue;
+            }
+            let edge = r.w * if shelf { 0.4 } else { 0.65 };
+            let inset = if shelf { 0.05 } else { 0.175 };
+            self.draw_item(
+                c,
+                db,
+                id,
+                Rect {
+                    x: r.x + r.w * (inset + 0.5 * (slot % 2) as f32),
+                    y: r.y + r.h * (inset + 0.5 * (slot / 2) as f32),
+                    w: edge,
+                    h: edge,
+                },
+            );
+        }
+        let Some(outfit) = extra.outfit() else { return };
+        // Approximate static outfit on the base tile using the avatar atlas order.
+        for slot in [6, 3, 2, 1, 8, 4, 7, 0, 5] {
+            let Some(item) = db.records.get(outfit[slot] as usize) else {
+                continue;
+            };
+            if item.action != 20 {
+                continue;
+            }
+            let path = format!("game/{}", String::from_utf8_lossy(&item.texture));
+            let Some(texture) = self.textures.get(&path) else {
+                continue;
+            };
+            let mut dst = r;
+            if matches!(slot, 0 | 7) {
+                dst.y -= r.h * 0.5;
+            }
+            let rows = if slot == 3 { 2 } else { 1 };
+            for row in 0..rows {
+                let src = Rect {
+                    x: item.texture_x as f32 * 32.,
+                    y: (item.texture_y as u32 * rows + row) as f32 * 32.,
+                    w: 32.,
+                    h: 32.,
+                };
+                if src.x + 32. <= texture.original_width as f32
+                    && src.y + 32. <= texture.original_height as f32
+                {
+                    c.blit(texture, src, dst, WHITE, false);
+                }
+            }
+        }
+    }
     pub(crate) fn draw_item(&self, c: &mut Canvas, db: &ItemDatabase, id: u16, r: Rect) {
         if let Some(item) = db.records.get(id as usize) {
             crate::tile_visuals::draw_icon(c, &self.textures, item, r);
@@ -1099,6 +1200,16 @@ impl WorldRenderer {
         for object in &world.objects {
             load_once(object.item)?;
         }
+        // Missing decorative textures must not prevent the world from opening.
+        // Resolve required assets first so a failed optional load cannot mask one.
+        for extra in world.tiles.iter().filter_map(|tile| tile.extra.as_ref()) {
+            let clothes = extra.outfit().into_iter().flatten();
+            for id in extra.displayed_items().into_iter().chain(clothes) {
+                if id != 0 && (id as usize) < db.records.len() {
+                    let _ = load_once(id);
+                }
+            }
+        }
         Ok(())
     }
     pub fn camera_with_hud(
@@ -1199,10 +1310,7 @@ impl WorldRenderer {
         let placement = players.local().and_then(|player| {
             let selected = db.records.get(inventory.selected as usize)?;
             (!hud.menu_open
-                && (crate::interaction::ordinary(selected.action)
-                    || selected.action == 19
-                    || (world.serialization.is_some()
-                        && crate::interaction::special_foreground(selected.action)))
+                && crate::interaction::placeable(selected.action, world.serialization.is_some())
                 && inventory.quantity(inventory.selected) > 0)
                 .then(|| (player, crate::interaction::background(selected.action)))
         });
@@ -1336,6 +1444,9 @@ impl WorldRenderer {
                             !background && id == 1240 && tile.flags & 0x20 != 0,
                         );
                     }
+                    if !background && let Some(extra) = &tile.extra {
+                        self.draw_contents(c, db, extra, Rect { x, y, w: size, h: size });
+                    }
                     // Damage belongs to foreground when present, otherwise background.
                     if (!background || tile.foreground == 0) && item.action != 35 {
                         if let Some(frame) = tile.damage.crack_frame(item.break_hits) {
@@ -1379,6 +1490,9 @@ impl WorldRenderer {
                 if let Ok(i) = crate::interaction::index(world, [tx, ty]) {
                     let tile = &world.tiles[i];
                     let label = match &tile.extra {
+                        Some(extra @ crate::world::TileExtra::Known { .. }) => {
+                            extra.item_label().unwrap_or_default()
+                        }
                         Some(crate::world::TileExtra::Door { label, .. })
                         | Some(crate::world::TileExtra::Sign { label, .. }) => {
                             String::from_utf8_lossy(label).into_owned()

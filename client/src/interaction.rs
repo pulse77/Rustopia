@@ -29,7 +29,7 @@ pub fn index(world: &World, tile: [i32; 2]) -> Result<usize, String> {
 pub fn background(action: u8) -> bool {
     matches!(action, 18 | 22 | 23 | 28)
 }
-// This milestone only places ordinary tiles without serialized extras/equipment rules.
+// These actions use ordinary placement on both profiles.
 pub fn ordinary(action: u8) -> bool {
     matches!(
         action,
@@ -37,10 +37,20 @@ pub fn ordinary(action: u8) -> bool {
     )
 }
 
-/// Modern doors, writable signs, switches and heart monitors. Their full
-/// configuration is supplied separately by the server's tile update.
+pub fn door_or_portal(action: u8) -> bool {
+    matches!(action, 2 | 26)
+}
+
+/// Catalog action families with a tile target. The server owns their state.
+/// Exclude tools, rewards, ingredients, wearables, reserved and unknown actions.
 pub fn special_foreground(action: u8) -> bool {
-    matches!(action, 2 | 10 | 12 | 26 | 31 | 46)
+    door_or_portal(action) || matches!(action, 3 | 5 | 10..=12 | 27 | 31..=36 | 38..=43 | 45..=47
+        | 49..=63 | 65..=106 | 108..=111
+        | 113 | 116..=118 | 120 | 122..=128 | 130..=132 | 134..=135 | 138 | 140..=142 | 144..=145)
+}
+
+pub fn placeable(action: u8, modern: bool) -> bool {
+    ordinary(action) || action == 19 || (modern && (action == 23 || special_foreground(action)))
 }
 
 /// Windows cursor1401bb140 classifies consumables by ItemInfo action, not ID.
@@ -111,10 +121,7 @@ pub fn tile_change_at(
     } else {
         // A server subtype3 is explicitly placement, even for an action8 ID.
         // It is distinct from merely sending a consumable-use request.
-        if !ordinary(item.action)
-            && !consumable(item.action)
-            && !(modern && special_foreground(item.action))
-        {
+        if !placeable(item.action, modern) && !consumable(item.action) {
             return Err(format!(
                 "unsupported placement action {} for item {id}",
                 item.action

@@ -667,3 +667,37 @@ fn gates_and_walk_in_portals() {
         s.avatars.local().unwrap().position[0] == 1536.
     });
 }
+
+#[test]
+#[ignore = "requires fresh isolated modern listener"]
+fn catalog_special_tiles() {
+    let mut c = join_guest("Catalog");
+    for (name, kind, x, y) in [
+        ("Display Block", 23, 49, 23),
+        ("Vending Machine", 24, 51, 24),
+        ("Mannequin", 14, 48, 24),
+        ("Display Shelf", 43, 51, 23),
+        ("GrowScan 9000", 66, 50, 23),
+    ] {
+        let id = c
+            .session
+            .items
+            .as_ref()
+            .unwrap()
+            .records
+            .iter()
+            .find(|i| i.name == name.as_bytes())
+            .expect(name)
+            .id as u16;
+        c.session.send_chat(&format!("/give {id} 1")).unwrap();
+        wait(&mut c, name, |s| s.inventory.quantity(id) == 1);
+        c.session.inventory.select(id);
+        edit(&mut c, [x, y]);
+        wait(&mut c, name, |s| {
+            let t = &s.world.as_ref().unwrap().tiles[(x + y * 100) as usize];
+            t.foreground == id
+                && matches!(t.extra,Some(crate::world::TileExtra::Known{kind:k,..}) if k==kind)
+                && s.inventory.quantity(id) == 0
+        });
+    }
+}

@@ -26,6 +26,18 @@ static void write_special(unsigned i) {
     if(action==2 || action==26) { body.u8(1); body.str16(info.label); body.u8(0); }
     if(action==10) { body.u8(2); body.str16(info.label); body.u32(info.owner); }
     if(action==46) { body.u8(11); body.u32(info.owner); body.str16(info.label); }
+    // Empty state only. Populated containers require server-owned transactions.
+    switch(action) {
+        case 36: body.u8(8); body.u8(0); break;
+        case 49: body.u8(14); body.str16(""); for(int n=0;n<23;n++) body.u8(0); break;
+        case 55: body.u8(19); for(int n=0;n<18;n++) body.u8(0); break;
+        case 59: body.u8(22); break;
+        case 61: body.u8(23); body.u32(0); break;
+        case 62: body.u8(24); body.u32(0); body.u32(0); break;
+        case 83: body.u8(43); for(int n=0;n<4;n++) body.u32(0); break;
+        case 93: body.u8(52); break;
+        case 116: body.u8(66); body.u8(0); break;
+    }
     tile.extra=body.data;
     if(!tile.extra.empty()) tile.flags|=1;
     publish(i);
@@ -113,6 +125,10 @@ static bool tile_tool(ENetPeer* peer,Session& s,unsigned tool,unsigned x,unsigne
     }
     auto action=action_of(tool);
     bool place=action==2 || action==10 || action==12 || action==26 || action==31 || action==46;
+    switch(action) {
+        case 36: case 49: case 55: case 59: case 61: case 62: case 83: case 93: case 116:
+            place=true; break;
+    }
     bool wrench=tool==32 && (door_item(fg) || action_of(fg)==10);
     bool toggle=tool==18 && (action_of(fg)==12 || action_of(fg)==31);
     if(!place && !wrench && !toggle) return false;

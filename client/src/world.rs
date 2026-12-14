@@ -149,6 +149,17 @@ pub struct LockData {
     pub guild: Option<GuildData>,
 }
 impl TileExtra {
+    pub fn kind(&self) -> u8 {
+        match self {
+            Self::Door { .. } => 1,
+            Self::Sign { .. } => 2,
+            Self::Lock(_) => 3,
+            Self::Tree(_) => 4,
+            Self::HeartMonitor { .. } => 11,
+            Self::Known { kind, .. } => *kind,
+        }
+    }
+
     /// Windows1402972f0: public tile, owner, then exact user-ID membership.
     /// Guild membership/rank is not inferred from a netID or the lock owner.
     pub fn permits_user(&self, user_id: Option<i32>, tile_flags: u16) -> bool {
@@ -461,6 +472,9 @@ impl World {
         Ok(world)
     }
 }
+#[path = "modern_extra.rs"]
+mod modern_extra;
+
 fn read_tile(
     r: &mut Reader<'_>,
     items: &ItemDatabase,
@@ -483,18 +497,10 @@ fn read_tile(
     if flags & 2 != 0 {
         parent = r.u16()?;
     }
+    #[cfg(test)]
+    let extra_start = r.pos;
     let mut extra = if flags & 1 != 0 {
         let kind = r.u8()?;
-        if profile == ProtocolVersion::Modern562
-            && !matches!(
-                kind,
-                1 | 2 | 3 | 4 | 11 | 14 | 21 | 22 | 23 | 24 | 35 | 40 | 42 | 44 | 47 | 52 | 54 | 58
-            )
-        {
-            return Err(format!(
-                "unsupported modern tile extra {kind} at tile {index}; no layout guessed"
-            ));
-        }
         if kind == 1 {
             Some(TileExtra::Door {
                 label: r.string()?,
@@ -542,68 +548,39 @@ fn read_tile(
             )))
         } else {
             let start = r.pos;
-            // Only branches whose network=true body is independent of item metadata.
-            match kind {
-                // BUYWINGS RX496. Preserve bytes without inferring display behavior.
-                14 | 21 if profile.modern() => {
-                    r.string()?;
-                    r.take(if kind == 14 { 23 } else { 5 })?;
-                }
-                // Bundled World.hpp / World.cpp: HOWLER (52) has no body.
-                22 | 52 | 58 if profile.modern() => {}
-                23 | 40 if profile.modern() => {
-                    r.take(4)?;
-                }
-                24 if profile.modern() => {
-                    r.take(8)?;
-                }
-                35 if profile.modern() => {
-                    r.take(4)?;
-                    r.string()?;
-                }
-                44 if profile.modern() => {
-                    r.take(5)?;
-                    let n = r.u32()? as usize;
-                    r.take(n.checked_mul(4).ok_or("extra44 size overflow")?)?;
-                }
-                47 if profile.modern() => {
-                    r.take(7)?;
-                }
-                54 if profile.modern() => {
-                    r.string()?;
-                }
-                10 | 18 | 26 | 30 => {
-                    r.take(5)?;
-                }
-                11 => {
-                    r.take(4)?;
-                    r.string()?;
-                }
-                15 | 27 | 38 | 39 | 41 | 50 => {
-                    r.take(4)?;
-                }
-                42 if profile == ProtocolVersion::Modern562 => {
-                    // Captured modern extra42: 22 bytes including discriminator.
-                    r.take(21)?;
-                }
-                16 | 42 | 66 => {
-                    r.take(1)?;
-                }
-                19 => {
-                    r.take(18)?;
-                }
-                20 | 64 => {
-                    r.string()?;
-                }
-                25 => {
-                    r.take(1)?;
-                    let n = r.u32()? as usize;
-                    r.take(n.checked_mul(4).ok_or("extra list overflow")?)?;
-                }
-                _ => {
-                    return Err(format!(
-                        "unsupported tile extra {kind} at tile {index}; no layout guessed"
-                    ));
+            if profile.modern() {
+                modern_extra::consume(r, kind, foreground, index)?;
+            } else {
+                match kind {
+                    10 | 18 | 26 | 30 => {
+                        r.take(5)?;
+                    }
+                    11 => {
+                        r.take(4)?;
+                        r.string()?;
+                    }
+                    15 | 27 | 38 | 39 | 41 | 50 => {
+                        r.take(4)?;
+                    }
+                    16 | 42 | 66 => {
+                        r.take(1)?;
+                    }
+                    19 => {
+                        r.take(18)?;
+                    }
+                    20 | 64 => {
+                        r.string()?;
+                    }
+                    25 => {
+                        r.take(1)?;
+                        let n = r.u32()? as usize;
+                        r.take(n.checked_mul(4).ok_or("extra list overflow")?)?;
+                    }
+                    _ => {
+                        return Err(format!(
+                            "unsupported tile extra {kind} at tile {index}; no layout guessed"
+                        ));
+                    }
                 }
             }
             Some(TileExtra::Known {
@@ -662,6 +639,13 @@ fn read_tile(
                 }
             }
         }
+    }
+    #[cfg(test)]
+    if profile.modern() {
+        assert_eq!(
+            modern_reader_tests::encode_extra(extra.as_ref()),
+            &r.bytes[extra_start..r.pos]
+        );
     }
     Ok(Tile {
         foreground,

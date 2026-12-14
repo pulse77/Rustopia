@@ -1,0 +1,200 @@
+// SPDX-License-Identifier: MIT
+//! Modern wire boundaries. See docs/research/item-coverage.md for evidence.
+//! Keep the original body in Known, including fields with unknown semantics.
+use super::{Reader, TileExtra};
+
+fn text(r: &mut Reader<'_>) -> Result<(), String> {
+    let n = r.u16()? as usize;
+    r.take(n)?;
+    Ok(())
+}
+fn list(r: &mut Reader<'_>, stride: usize, paired: bool) -> Result<(), String> {
+    let n = r.u32()? as usize;
+    if paired && n % 2 != 0 {
+        return Err("unpaired item data".into());
+    }
+    r.take(n.checked_mul(stride).ok_or("tile list overflow")?)?;
+    Ok(())
+}
+
+pub(super) fn consume(r: &mut Reader<'_>, kind: u8, fg: u16, index: usize) -> Result<(), String> {
+    let start = r.pos;
+    let tail = match kind {
+        17 | 22 | 34 | 45 | 51 | 52 | 58 | 59 | 74 => 0,
+        8 | 16 | 66 => 1,
+        9 if fg == 10656 => 8,
+        9 | 15 | 23 | 27 | 38..=41 | 50 | 57 | 73 | 79 => 4,
+        10 | 18 | 26 | 30 | 60 => 5,
+        28 => 6,
+        24 | 53 | 80 => 8,
+        49 => 9,
+        72 => 12,
+        62 => 14,
+        43 | 69 => 16,
+        65 => 17,
+        19 => 18,
+        42 => 21,
+        61 => 35,
+        14 | 20 | 21 | 36 | 47 | 54 | 56 => {
+            text(r)?;
+            match kind {
+                14 => 23,
+                21 | 47 => 5,
+                36 => 12,
+                56 => 4,
+                _ => 0,
+            }
+        }
+        25 | 55 => {
+            r.take(if kind == 25 { 1 } else { 4 })?;
+            list(r, 4, true)?;
+            if kind == 55 { 12 } else { 0 }
+        }
+        31 => {
+            r.take(1)?;
+            text(r)?;
+            29
+        }
+        32 | 44 | 67 | 77 => {
+            r.take(match kind {
+                32 => 0,
+                44 => 5,
+                _ => 4,
+            })?;
+            list(r, 4, false)?;
+            0
+        }
+        33 => {
+            if fg == 3394 {
+                text(r)?;
+            }
+            0
+        }
+        35 => {
+            r.take(4)?;
+            text(r)?;
+            0
+        }
+        37 => {
+            text(r)?;
+            list(r, 4, false)?;
+            4
+        }
+        48 => {
+            text(r)?;
+            r.take(18)?;
+            let hat = r.u16()?;
+            r.take(6)?;
+            if hat == 12958 {
+                text(r)?;
+            }
+            0
+        }
+        63 => {
+            list(r, 15, false)?;
+            8
+        }
+        68 => {
+            r.take(4)?;
+            text(r)?;
+            text(r)?;
+            list(r, 4, false)?;
+            0
+        }
+        75 => {
+            let state = r.u32()?;
+            if state == 2 { 3 } else { 2 }
+        }
+        81 => {
+            r.take(6)?;
+            usize::from(r.u16()?) * 4
+        }
+        _ => {
+            return Err(format!(
+                "unsupported modern tile extra {kind} at tile {index}; item {fg}, byte {}",
+                start - 1
+            ));
+        }
+    };
+    r.take(tail)?;
+    Ok(())
+}
+
+impl TileExtra {
+    /// Length and byte order are validated before exposing any embedded item ID.
+    pub fn displayed_items(&self) -> [u16; 4] {
+        let mut ids = [0; 4];
+        let Self::Known { kind, bytes } = self else {
+            return ids;
+        };
+        if *kind == 47 && bytes.len() >= 7 {
+            let end = bytes.len() - 1;
+            ids[0] = u16::try_from(u32::from_le_bytes(bytes[end - 4..end].try_into().unwrap()))
+                .unwrap_or(0);
+            return ids;
+        }
+        if *kind == 69 && bytes.len() == 16 {
+            ids[0] =
+                u16::try_from(u32::from_le_bytes(bytes[8..12].try_into().unwrap())).unwrap_or(0);
+            return ids;
+        }
+        let count = match kind {
+            23 | 24 | 35 | 62 => 1,
+            43 => 4,
+            _ => 0,
+        };
+        for (slot, word) in ids.iter_mut().take(count).zip(bytes.chunks_exact(4)) {
+            *slot = u16::try_from(u32::from_le_bytes(word.try_into().unwrap())).unwrap_or(0);
+        }
+        ids
+    }
+    /// Hat, shirt, pants, shoes, face, hand, back, hair and neck.
+    pub fn outfit(&self) -> Option<[u16; 9]> {
+        let Self::Known { kind, bytes } = self else {
+            return None;
+        };
+        let start = match kind {
+            14 => 7 + usize::from(u16::from_le_bytes(bytes.get(..2)?.try_into().ok()?)),
+            19 => 0,
+            _ => return None,
+        };
+        let mut ids = [0; 9];
+        for (id, word) in ids
+            .iter_mut()
+            .zip(bytes.get(start..start + 18)?.chunks_exact(2))
+        {
+            *id = u16::from_le_bytes(word.try_into().unwrap());
+        }
+        Some(ids)
+    }
+
+    pub fn item_label(&self) -> Option<String> {
+        let Self::Known { kind, bytes } = self else {
+            return None;
+        };
+        match kind {
+            14 | 36 | 37 | 47 | 48 => {
+                let n = usize::from(u16::from_le_bytes(bytes.get(..2)?.try_into().ok()?));
+                Some(String::from_utf8_lossy(bytes.get(2..2 + n)?).into_owned())
+            }
+            24 => match self.vending_price()? {
+                0 => None,
+                price if price < 0 => Some(format!("{} per World Lock", price.unsigned_abs())),
+                1 => Some("1 World Lock each".into()),
+                price => Some(format!("{price} World Locks each")),
+            },
+            62 => {
+                let amount = u32::from_le_bytes(bytes.get(4..8)?.try_into().ok()?);
+                let limit = u32::from_le_bytes(bytes.get(10..14)?.try_into().ok()?);
+                Some(format!("{amount} / {limit}"))
+            }
+            _ => None,
+        }
+    }
+    pub fn vending_price(&self) -> Option<i32> {
+        let Self::Known { kind: 24, bytes } = self else {
+            return None;
+        };
+        Some(i32::from_le_bytes(bytes.get(4..8)?.try_into().ok()?))
+    }
+}

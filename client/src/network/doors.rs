@@ -20,7 +20,7 @@ struct Zoom {
 }
 
 fn usable(tile: &crate::world::Tile, action: u8) -> bool {
-    matches!(action, 2 | 26)
+    crate::interaction::door_or_portal(action)
         || matches!(tile.foreground, 6 | 12 | 410 | 1682 | 4722 | 11136)
         || matches!(tile.extra, Some(crate::world::TileExtra::Door { .. }))
 }
@@ -207,7 +207,7 @@ impl Session {
         // Even when standing between tiles, TX729 and TX777 send zero position.
         self.outgoing
             .push_back(crate::interaction::request(7, 0, [0.; 2], tile));
-        if matches!(self.tile_action(&world.tiles[i]), 2 | 26) || world.tiles[i].foreground == 6 {
+        if crate::interaction::door_or_portal(self.tile_action(&world.tiles[i])) || world.tiles[i].foreground == 6 {
             self.doors.pending = Some((tile, self.clock));
         }
         self.doors.next_use = self.clock + Duration::from_millis(200);
