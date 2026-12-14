@@ -54,6 +54,9 @@ pub struct Player {
     pub local: bool,
     pub invisible: bool,
     pub state: [u32; 2],
+    // Subtype 20 is authoritative. Clothing slots are cosmetic inputs here.
+    air_jump: bool,
+    movement: Option<MovementParameters>,
     pub clothing: [u16; 9],
     /// Until the first appearance callback the inventory may arrive on its own.
     pub clothing_received: bool,
@@ -77,7 +80,26 @@ pub struct Player {
     idle_next: Duration,
     last_packet_reliable: bool,
 }
+#[derive(Debug, Clone, Copy)]
+struct MovementParameters {
+    acceleration: f32,
+    speed_limit: f32,
+    gravity: f32,
+}
+
 impl Player {
+    // Windows 1402468c8, Android 00a9d4a0. Spawning with a back item alone
+    // does not grant any abilities. Landing re-arms bit 1 (140242268).
+    pub fn apply_character_state(&mut self, state: [u32; 2], values: [f32; 5]) {
+        self.state = state;
+        self.air_jump = false;
+        self.movement = Some(MovementParameters {
+            acceleration: values[1],
+            speed_limit: values[3].max(0.01),
+            gravity: values[4],
+        });
+    }
+
     pub fn spawn(bytes: &[u8]) -> Result<Self, String> {
         let field =
             |key| crate::network::wire::field(bytes, key).ok_or("spawn missing required field");
@@ -120,6 +142,8 @@ impl Player {
             local: field(b"type")? == b"local",
             invisible: integer(b"invis")? != 0,
             state: [integer(b"mstate")? as u32, integer(b"smstate")? as u32],
+            air_jump: false,
+            movement: None,
             clothing: [0; 9],
             clothing_received: false,
             skin: 0xe6e6e6ff,
@@ -196,6 +220,7 @@ impl Player {
     }
     pub fn respawned(&mut self) {
         self.dead = false;
+        self.air_jump = false;
         self.pose.respawned();
         self.hurt_flash = 0.;
         self.hurt_control = false;
@@ -365,6 +390,13 @@ impl Player {
             };
             // Keep observed 17-19 ms TEST updates intact (December 12 capture).
             // Splitting it changes cap drag and applies gravity on the jump frame.
+            let params = self.movement.unwrap_or(MovementParameters {
+                acceleration: 1200.,
+                speed_limit: 250.,
+                gravity: 1000.,
+            });
+            // Only the targeted character-state packet can authorize this path.
+            let phase = self.movement.is_some() && self.state[0] & 1 != 0;
             let steps = (dt / 0.019).ceil().max(1.) as usize;
             let dt = dt / steps as f32;
             for step in 0..steps {
@@ -385,6 +417,7 @@ impl Player {
                     )?;
                 let ledge = previous_ground && !self.grounded;
                 if self.grounded {
+                    self.air_jump = self.state[0] & 2 != 0;
                     self.hurt_control = false;
                     if self.velocity[1] > 0. {
                         self.velocity[1] = 0.;
@@ -396,9 +429,9 @@ impl Player {
                         .as_ref()
                         .is_some_and(|m| m.modifiers.iter().any(|v| v == "ANTIGRAVITY"))
                     {
-                        500.
+                        params.gravity * 0.5
                     } else {
-                        1000.
+                        params.gravity
                     };
                     self.velocity[1] = (self.velocity[1]
                         + (gravity
@@ -420,26 +453,26 @@ impl Player {
                         1.
                     };
                     if input.left {
-                        acceleration -= 1200. * reverse;
+                        acceleration -= params.acceleration * reverse;
                         self.facing_left = reverse > 0.;
                     }
                     if input.right {
-                        acceleration += 1200. * reverse;
+                        acceleration += params.acceleration * reverse;
                         self.facing_left = reverse < 0.;
                     }
                 }
                 if self.hurt_control {
                     acceleration *= 0.15;
                 }
-                if acceleration > 0. && self.velocity[0] < 250. {
-                    self.velocity[0] = (self.velocity[0] + acceleration * dt).min(250.);
-                } else if acceleration < 0. && self.velocity[0] > -250. {
-                    self.velocity[0] = (self.velocity[0] + acceleration * dt).max(-250.);
+                if acceleration > 0. && self.velocity[0] < params.speed_limit {
+                    self.velocity[0] = (self.velocity[0] + acceleration * dt).min(params.speed_limit);
+                } else if acceleration < 0. && self.velocity[0] > -params.speed_limit {
+                    self.velocity[0] = (self.velocity[0] + acceleration * dt).max(-params.speed_limit);
                 } else {
                     acceleration = 0.;
                 }
                 if acceleration == 0. && !self.hurt_control {
-                    self.velocity[0] = approach(self.velocity[0], 1200. * dt);
+                    self.velocity[0] = approach(self.velocity[0], params.acceleration.abs() * dt);
                 }
                 // Horizontal ordinary contact can cancel vx. Native vertical preflight
                 // changes vy only for special tiles; a solid ceiling instead blocks
@@ -457,7 +490,7 @@ impl Player {
                     self.pose.update(false, 0., 0., dt);
                     return Ok(());
                 }
-                if blocked(
+                if !phase && blocked(
                     world,
                     items,
                     self.position,
@@ -469,13 +502,31 @@ impl Player {
                 {
                     self.velocity[0] = 0.;
                 }
-                if input.jump_pressed && input.jump && (self.grounded || ledge) {
+                // ProcessJumpKey consumes a press once. OnJump clears only an
+                // airborne charge, so a normal first jump keeps it available.
+                let from_support = self.grounded || ledge;
+                if input.jump_pressed && input.jump && (from_support || self.air_jump || phase) {
+                    if !from_support {
+                        self.air_jump = false;
+                    }
+                    self.grounded = false;
                     self.velocity[1] = -450.;
                     self.pending_flags |= 0x80;
                     // Modern jump pulses join the next ordinary snapshot in the
                     // recording. The legacy packet wrapper still sends promptly.
                 }
-                self.sweep(world, items, [self.velocity[0] * dt, self.velocity[1] * dt])?;
+                let mut delta = [self.velocity[0] * dt, self.velocity[1] * dt];
+                if phase {
+                    // Windows 14023e024 bypasses horizontal collision, and
+                    // vertical collision while jump is held. Retain map bounds.
+                    for axis in 0..if input.jump { 2 } else { 1 } {
+                        let limit = [world.width, world.height][axis] as f32 * 32. - self.size[axis];
+                        self.position[axis] = (self.position[axis] + delta[axis]).clamp(0., limit.max(0.));
+                        self.remainder[axis] = 0.;
+                        delta[axis] = 0.;
+                    }
+                }
+                self.sweep(world, items, delta)?;
                 self.pose.update(
                     self.grounded && self.velocity[1] >= 0.,
                     self.velocity[0],
@@ -828,6 +879,58 @@ pub(crate) mod tests {
         let player=Player::spawn(b"spawn|avatar\nnetID|1\nname|Probe\ntype|local\ninvis|0\nmstate|0\nsmstate|0\nposXY|32|98\ncolrect|0|0|20|30\n").unwrap();
         (world, items, player)
     }
+    #[test]
+    fn one_air_jump_per_landing_requires_a_new_press_and_server_flag() {
+        let (mut world, items, mut p) = scene();
+        world.tiles.rotate_right(16);
+        p.position[1] += 64.;
+        let params = [125., 1200., 200., 310., 700.];
+        let tick = |p: &mut Player, pressed| {
+            p.step(Input { jump: true, jump_pressed: pressed, ..Default::default() },
+                &world, &items, 0.017, Duration::ZERO).unwrap();
+        };
+        p.clothing[6] = 370;
+        let mut ordinary = p.clone();
+        tick(&mut ordinary, true);
+        tick(&mut ordinary, true);
+        assert!(ordinary.velocity[1] > -450.);
+        p.apply_character_state([0x01000002, 0], params);
+        tick(&mut p, true);
+        assert!(p.air_jump);
+        tick(&mut p, false);
+        assert!((p.velocity[1] + 438.1).abs() < 0.01);
+        p.pending_flags = 0;
+        tick(&mut p, true);
+        assert_eq!(p.velocity[1], -450.);
+        assert_eq!(p.pending_flags & 0x80, 0x80);
+        assert!(!p.air_jump);
+        tick(&mut p, true);
+        assert!(p.velocity[1] > -450.);
+        for _ in 0..140 { tick(&mut p, false); }
+        assert!(p.grounded && p.air_jump);
+        tick(&mut p, true);
+        p.apply_character_state([0, 0], params);
+        tick(&mut p, true);
+        assert!(p.velocity[1] > -450.);
+    }
+
+    #[test]
+    fn server_state_controls_phase_and_reversed_input() {
+        let (mut world, items, mut p) = scene();
+        world.tiles[3 * 8 + 3].foreground = 1;
+        let params = [125., 1200., 200., 310., 1000.];
+        p.apply_character_state([1, 1 << 11], params);
+        let mut peak = 0f32;
+        for _ in 0..23 {
+            p.step(Input { left: true, ..Default::default() }, &world, &items,
+                0.017, Duration::ZERO).unwrap();
+            peak = peak.max(p.velocity[0]);
+        }
+        assert!(p.position[0] > 96.);
+        // Cap equality enters the drag branch on the next step.
+        assert_eq!(peak, 310.);
+    }
+
     #[test]
     fn native_test_walk_and_jump_samples_at_17_ms() {
         let (world, items, mut p) = scene();

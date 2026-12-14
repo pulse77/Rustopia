@@ -780,6 +780,11 @@ impl Session {
                 {
                     return Err("player parameter limit".into());
                 }
+                if let Some(actor) = self.avatars.actors.get_mut(&update.net_id) {
+                    let primary = crate::interaction::integer(update.payload, 20)? as u32;
+                    let secondary = crate::interaction::integer(update.payload, 12)? as u32;
+                    actor.apply_character_state([primary, secondary], values);
+                }
                 self.parameter_blocks.insert(update.net_id, values);
                 Ok(())
             }

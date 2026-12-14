@@ -1072,3 +1072,22 @@ fn confirmed_checkpoint_moves_glow_and_plays_sound_once() {
     assert_eq!(frame(&s, 26, 399), base + 2);
     assert_eq!(frame(&s, 26, 400), base + 1);
 }
+
+#[test]
+fn modern_character_state_targets_the_actor_and_validates_before_applying() {
+    let mut s = modern();
+    let mut packet = crate::interaction::request(20, 0x01000002, [1200., 200.], [0, 0]);
+    packet[8..12].copy_from_slice(&2i32.to_le_bytes());
+    packet[16..20].copy_from_slice(&0x00040000u32.to_le_bytes());
+    packet[36..40].copy_from_slice(&310f32.to_le_bytes());
+    packet[40..44].copy_from_slice(&700f32.to_le_bytes());
+    s.receive(&packet, Duration::ZERO).unwrap();
+    assert_eq!(s.avatars.local().unwrap().state, [0, 0]);
+    packet[8..12].copy_from_slice(&1i32.to_le_bytes());
+    s.receive(&packet, Duration::ZERO).unwrap();
+    assert_eq!(s.avatars.local().unwrap().state, [0x01000002, 0x40000]);
+    packet[24..28].fill(0);
+    packet[40..44].copy_from_slice(&f32::NAN.to_le_bytes());
+    assert!(s.receive(&packet, Duration::ZERO).is_err());
+    assert_eq!(s.avatars.local().unwrap().state, [0x01000002, 0x40000]);
+}
