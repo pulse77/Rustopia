@@ -1473,9 +1473,30 @@ impl Session {
             }
         }
     }
+    pub fn picking_item(&self) -> bool {
+        self.dialog.as_ref().is_some_and(|d| d.picking_item())
+    }
+
+    // InventoryComponent::SetChosenItemID routes OnItemClicked to the picker.
+    pub fn pick_inventory_item(&mut self, id: u16) -> bool {
+        let Some(item) = self.items.as_ref().and_then(|db| db.records.get(id as usize)) else {
+            return false;
+        };
+        if matches!(item.action, 0 | 1) || self.inventory.quantity(id) == 0 {
+            return false;
+        }
+        let Some(reply) = self.dialog.as_ref().and_then(|d| d.picker_response(id)) else {
+            return false;
+        };
+        self.dialog_state(0);
+        self.outgoing.push_back(wire::text_packet(2, &reply));
+        self.dialog = None;
+        self.dialog_revision = self.dialog_revision.wrapping_add(1);
+        true
+    }
+
     pub fn click_dialog_button(&mut self, record: usize) -> bool {
-        if let (Some(dialog), Some(db)) = (&mut self.dialog, &self.items)
-            && dialog.open_picker(record, &self.inventory, db)
+        if self.dialog.as_mut().is_some_and(|d| d.open_picker(record))
         {
             self.dialog_revision = self.dialog_revision.wrapping_add(1);
             return true;

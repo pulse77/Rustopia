@@ -1107,10 +1107,18 @@ fn picker_preserves_vending_context_and_back_is_local() {
     s.close_dialog(false);
     assert_eq!(s.dialog, Some(d));
     assert!(s.click_dialog_button(i));
-    let reply = s.dialog.as_ref().unwrap().button_response(0).unwrap();
+    assert!(s.picking_item());
+    assert!(!s.pick_inventory_item(999));
+    assert!(!s.pick_inventory_item(18));
+    assert!(s.take_outgoing().is_none());
+    let selected = s.inventory.selected;
+    let reply = s.dialog.as_ref().unwrap().picker_response(370).unwrap();
     assert!(reply.contains("tilex|7") && reply.contains("tiley|41") && reply.ends_with("itemID|370\n"), "{reply}");
     assert!(!reply.contains("buttonClicked"));
-    assert!(s.click_dialog_button(0));
+    assert!(s.pick_inventory_item(370));
+    assert!(!s.pick_inventory_item(370));
+    assert!(!s.picking_item());
+    assert_eq!(s.inventory.selected, selected);
     assert_eq!(s.inventory.quantity(370), 3);
 }
 

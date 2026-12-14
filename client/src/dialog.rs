@@ -152,7 +152,7 @@ pub struct Dialog {
     pub presentation: Vec<String>,
     embedded: String,
     picker_fields: Vec<(usize, String)>,
-    picker: Option<(Box<Dialog>, String, Vec<u16>)>,
+    picker: Option<usize>,
     optional_inputs: Vec<usize>,
     modern: bool,
 }
@@ -569,42 +569,29 @@ impl Dialog {
     pub fn response(&self) -> String {
         self.response_with_button(None)
     }
-    /// Windows1401e8c00 appends buttonClicked to embed_data before input rows.
-    pub fn open_picker(&mut self, record: usize, inv: &crate::inventory::Inventory, db: &crate::items::ItemDatabase) -> bool {
-        let Some((_, field)) = self.picker_fields.iter().find(|(i, _)| *i == record) else { return false };
-        let parent = Box::new(self.clone());
-        let field = field.clone();
-        self.records.clear();
-        self.inputs.clear();
-        self.checkboxes.clear();
-        self.picker_fields.clear();
-        self.ok.clear();
-        self.cancel = "Back".into();
-        let mut ids = Vec::new();
-        for (&id, stack) in &inv.stacks {
-            let Some(item) = db.records.get(id as usize) else { continue };
-            if stack.amount == 0 || matches!(item.action, 0 | 1) { continue; }
-            ids.push(id);
-            self.records.push(Record::Button {
-                name: String::new(),
-                text: format!("{} (x{})", String::from_utf8_lossy(&item.name), stack.amount),
-            });
+    pub fn open_picker(&mut self, record: usize) -> bool {
+        if self.picker_fields.iter().any(|(i, _)| *i == record) {
+            self.picker = Some(record);
+            return true;
         }
-        self.picker = Some((parent, field, ids));
-        true
+        false
+    }
+    pub fn picking_item(&self) -> bool {
+        self.picker.is_some()
     }
     pub fn back_from_picker(&mut self) -> bool {
-        let Some((parent, _, _)) = self.picker.take() else { return false };
-        *self = *parent;
-        true
+        self.picker.take().is_some()
     }
+    pub fn picker_response(&self, id: u16) -> Option<String> {
+        let record = self.picker?;
+        let (_, field) = self.picker_fields.iter().find(|(i, _)| *i == record)?;
+        let mut response = self.response_with_button(None);
+        response.push_str(&format!("{field}|{id}\n"));
+        Some(response)
+    }
+    /// Windows1401e8c00 appends buttonClicked to embed_data before input rows.
     pub fn button_response(&self, record: usize) -> Option<String> {
-        if let Some((parent, field, ids)) = &self.picker {
-            let id = ids.get(record)?;
-            let mut response = parent.response_with_button(None);
-            response.push_str(&format!("{field}|{id}\n"));
-            return Some(response);
-        }
+        if self.picking_item() { return None; }
         if self.picker_fields.iter().any(|(i, _)| *i == record) { return None; }
         let Record::Button { name, .. } = self.records.get(record)? else {
             return None;

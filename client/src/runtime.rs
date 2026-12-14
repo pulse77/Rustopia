@@ -1992,7 +1992,13 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
         client.focused = None;
         client.hud.menu_open = false;
         client.hud.chat_open = false;
-        if !connection.session.trading() {
+        if connection.session.picking_item() {
+            client.hud.inventory_open = true;
+            client.hud.inventory_y = 452.;
+            client.hud.selection_source = None;
+            client.hud.inventory_page = 0;
+            client.inventory_page = 0;
+        } else if !connection.session.trading() {
             client.hud.inventory_open = false;
         }
         client.hud.console_open = false;
@@ -2346,6 +2352,37 @@ fn input(
                 client.action(action, now);
             }
         }
+        client.dirty = true;
+        return;
+    }
+    if client.connection.as_ref().is_some_and(|c| c.session.picking_item()) {
+        chars.clear();
+        if !window.focused {
+            wheel.clear();
+            return;
+        }
+        let hover = window.cursor_position().and_then(|p| {
+            frame.canvas.hits.iter().rev().find(|hit| hit.rect.contains(p.x, p.y))
+                .map(|hit| hit.action)
+        });
+        let clicked = mouse.just_pressed(MouseButton::Left);
+        if keys.just_pressed(KeyCode::Escape) || clicked && hover == Some(Action::ToggleInventory) {
+            client.connection.as_mut().unwrap().session.close_dialog(false);
+        } else if clicked {
+            match hover {
+                Some(Action::SelectItem(id)) => {
+                    client.connection.as_mut().unwrap().session.pick_inventory_item(id);
+                }
+                Some(action @ Action::InventoryPage(_)) => { client.action(action, now); }
+                _ => {}
+            }
+        }
+        for event in wheel.read() {
+            if event.y != 0. {
+                client.action(Action::InventoryPage(if event.y < 0. { 1 } else { -1 }), now);
+            }
+        }
+        client.dialog_pointer_blocked |= clicked;
         client.dirty = true;
         return;
     }
@@ -3044,7 +3081,12 @@ fn draw(
         }
     }
     if client.login_screen.is_none() && let Some(connection) = &client.connection {
-        if let Some(dialog) = &connection.session.dialog {
+        if connection.session.picking_item() {
+            frame.canvas.label(
+                &client.resources, "Select an item from your inventory  -  Esc to go back",
+                16., 92., 20., render::WHITE, true,
+            );
+        } else if let Some(dialog) = &connection.session.dialog {
             crate::dialog_view::draw(
                 &mut frame.canvas,
                 &client.resources,
