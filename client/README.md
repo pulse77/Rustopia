@@ -293,6 +293,9 @@ executable in `target/release/` or copy it to `dist/`.
 - `false` skips custom asset loading and restores the original logo, its
   717 × 302 layout and the `V2.994` label.
 
+The custom title draws copper-trimmed buttons with hover feedback in code.
+The complete scenery set also enables the gradient sky and sun glow.
+
 With the switch enabled, place `hills1.png`, `hills2.png`, `hills3.png`,
 `sun.png` and `clouds.png` alongside the custom logo. Each file uses the same
 search order as the logo. The PNG hills run from far to near. If any layer

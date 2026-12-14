@@ -9,6 +9,9 @@ use std::{collections::HashMap, path::Path};
 #[path = "render_tests.rs"]
 mod tests;
 
+#[path = "cove.rs"]
+mod cove;
+
 /// Rebuild after changing this. See "Title screen" in client/README.md.
 const CUSTOM_SCREEN: bool = true;
 
@@ -988,13 +991,13 @@ pub(crate) fn default_background(
     let w = c.width as f32;
     let h = c.height as f32;
     let custom = CUSTOM_SCREEN && world.is_none() && res.textures.contains_key("sun.png");
-    c.fill(if custom {
-        [145, 214, 208, 255]
+    if custom {
+        cove::sky(c, detail > 0.1);
     } else if world.is_some() {
-        [96, 213, 240, 255]
+        c.fill([96, 213, 240, 255]);
     } else {
-        [96, 215, 242, 255]
-    });
+        c.fill([96, 215, 242, 255]);
+    }
     let sun = res.tex(if custom { "sun.png" } else { "game/sun.rttex" });
     let s = w / 161. / if custom { 10. } else { 6. };
     if detail > 0.1 {
@@ -1175,6 +1178,10 @@ pub fn compose(
             let delay = 0.1 + i as f32 * 0.3;
             let progress = ((v.time - delay) / 0.5).clamp(0., 1.);
             let bx = w / 2. - w * (1. - progress).powi(2);
+            if CUSTOM_SCREEN {
+                cove::button(c, res, i, name, action, bx, v.hover == Some(action));
+                continue;
+            }
             let color = if v.hover == Some(action) {
                 [185, 240, 255, 255]
             } else {
@@ -1192,7 +1199,7 @@ pub fn compose(
                 action,
             );
         }
-        let (f, s) = res.font(h / 20.);
+        let (f, s) = res.font(if CUSTOM_SCREEN { h / 29. } else { h / 20. });
         let text = if CUSTOM_SCREEN { "1.0" } else { "V2.994" };
         c.text(
             f,
@@ -1200,8 +1207,8 @@ pub fn compose(
             w - w * 5. / 480. - f.text_width(text, s),
             h - y(6.) - h / 20.,
             s,
-            WHITE,
-            false,
+            if CUSTOM_SCREEN { [255, 238, 191, 255] } else { WHITE },
+            CUSTOM_SCREEN,
         );
     } else {
         c.texture(
