@@ -277,17 +277,52 @@ impl Resources {
             );
         }
         if CUSTOM_SCREEN {
+            let bundled = std::env::current_exe().ok();
+            let asset = |name: &str| {
+                bundled
+                    .as_deref()
+                    .and_then(Path::parent)
+                    .map(|dir| dir.join("assets").join(name))
+                    .filter(|path| path.is_file())
+                    .unwrap_or_else(|| {
+                        Path::new(env!("CARGO_MANIFEST_DIR"))
+                            .join("../gameFiles/assets")
+                            .join(name)
+                    })
+            };
+            // Keep a complete set separate from the world textures. Generated
+            // hills are numbered from far to near, opposite the RTTEX files.
+            let layers = [
+                "hills1.png",
+                "hills2.png",
+                "hills3.png",
+                "sun.png",
+                "clouds.png",
+            ];
+            if layers.iter().all(|name| asset(name).is_file()) {
+                for name in layers {
+                    let img = image::open(asset(name))
+                        .map_err(|e| format!("{name}: {e}"))?
+                        .flipv();
+                    let (width, height) = (img.width(), img.height());
+                    let texture = |rgba| TextureData {
+                        width,
+                        height,
+                        original_width: width,
+                        original_height: height,
+                        rgba,
+                    };
+                    if name == "clouds.png" {
+                        textures.insert(
+                            "clouds-mirrored".into(),
+                            texture(img.fliph().into_rgba8().into_raw()),
+                        );
+                    }
+                    textures.insert(name.into(), texture(img.into_rgba8().into_raw()));
+                }
+            }
             // The supplied JPEG uses black for the transparent backdrop.
-            let logo_name = "rustopia_logo_gemini1.jpeg";
-            let bundled = std::env::current_exe()
-                .ok()
-                .and_then(|exe| Some(exe.parent()?.join("assets").join(logo_name)))
-                .filter(|path| path.is_file());
-            let path = bundled.unwrap_or_else(|| {
-                Path::new(env!("CARGO_MANIFEST_DIR"))
-                    .join("../gameFiles/assets")
-                    .join(logo_name)
-            });
+            let path = asset("rustopia_logo_gemini1.jpeg");
             if path.is_file() {
                 let mut logo = image::open(&path).map_err(|e| e.to_string())?.into_rgba8();
                 // TextureData stores rows bottom-up like RTTEX.
@@ -952,18 +987,21 @@ pub(crate) fn default_background(
 ) {
     let w = c.width as f32;
     let h = c.height as f32;
-    c.fill(if world.is_some() {
+    let custom = CUSTOM_SCREEN && world.is_none() && res.textures.contains_key("sun.png");
+    c.fill(if custom {
+        [145, 214, 208, 255]
+    } else if world.is_some() {
         [96, 213, 240, 255]
     } else {
         [96, 215, 242, 255]
     });
-    let sun = res.tex("game/sun.rttex");
-    let s = w / 161. / 6.;
+    let sun = res.tex(if custom { "sun.png" } else { "game/sun.rttex" });
+    let s = w / 161. / if custom { 10. } else { 6. };
     if detail > 0.1 {
         c.texture(
             sun,
             Rect {
-                x: (w * 0.7).round(),
+                x: (w * if custom { 0.837 } else { 0.7 }).round(),
                 y: (h * 0.1).round(),
                 w: (161. * s).round(),
                 h: (159. * s).round(),
@@ -1006,7 +1044,13 @@ pub(crate) fn default_background(
                 (cx, cloud.y * h, cw, ch)
             };
             c.texture(
-                res.tex(if cloud.mirror {
+                res.tex(if custom {
+                    if cloud.mirror {
+                        "clouds-mirrored"
+                    } else {
+                        "clouds.png"
+                    }
+                } else if cloud.mirror {
                     "cloud-mirrored"
                 } else {
                     "game/cloud.rttex"
@@ -1026,13 +1070,24 @@ pub(crate) fn default_background(
                 1 => ("game/hills2.rttex", 60., 0.4),
                 _ => ("game/hills1.rttex", 0., 0.6),
             };
-            let t = res.tex(name);
+            // Layout in 512-wide design units, independent of PNG resolution.
+            let (t, offset, height, phase) = if custom {
+                let (file, bottom, height, phase) = [
+                    ("hills1.png", 22., 210., 0.),
+                    ("hills2.png", 39., 224., 0.27),
+                    ("hills3.png", 0., 82., 0.),
+                ][band];
+                (res.tex(file), bottom, height, phase)
+            } else {
+                let t = res.tex(name);
+                (t, offset, t.original_height as f32, 0.)
+            };
             let scale = w / 512.;
-            let top = h + 2. + offset * scale - t.original_height as f32 * scale;
+            let top = h + 2. + offset * scale - height * scale;
             // Windows 14012d6dc floors the parallax shift before wrapping.
             let start = match world {
                 Some((_, [x, _])) => -(x * depth).ceil().rem_euclid(w),
-                None => -(time * 12. * depth).rem_euclid(w),
+                None => -(time * 12. * depth + phase * w).rem_euclid(w),
             };
             for ix in 0..2 {
                 c.texture(
@@ -1041,7 +1096,7 @@ pub(crate) fn default_background(
                         x: start + ix as f32 * w,
                         y: top,
                         w,
-                        h: t.original_height as f32 * scale,
+                        h: height * scale,
                     },
                     WHITE,
                 );

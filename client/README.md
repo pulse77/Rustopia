@@ -293,9 +293,11 @@ executable in `target/release/` or copy it to `dist/`.
 - `false` skips custom asset loading and restores the original logo, its
   717 × 302 layout and the `V2.994` label.
 
-Both modes use the existing animated RTTEX scenery. The additional landscape
-images in `gameFiles/assets/` are unused. This switch only affects the title
-screen and leaves network version negotiation unchanged.
+With the switch enabled, place `hills1.png`, `hills2.png`, `hills3.png`,
+`sun.png` and `clouds.png` alongside the custom logo. Each file uses the same
+search order as the logo. The PNG hills run from far to near. If any layer
+is missing, the title falls back to the complete animated RTTEX scenery.
+The switch leaves gameplay scenery and network version negotiation unchanged.
 
 ## Build and verify
 
