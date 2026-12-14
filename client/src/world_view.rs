@@ -7,6 +7,9 @@ use crate::{
 };
 use std::{collections::HashMap, path::Path};
 
+#[path = "tile_prompt.rs"]
+mod tile_prompt;
+
 #[cfg(test)]
 #[path = "wrench_marker_tests.rs"]
 mod wrench_marker_tests;
@@ -1484,42 +1487,6 @@ impl WorldRenderer {
         );
         if !hud.menu_open {
             if let Some(player) = players.local() {
-                // Only show a label for the tile under the local avatar.
-                let tx = ((player.position[0] + player.size[0] * 0.5) / 32.).floor() as i32;
-                let ty = ((player.position[1] + player.size[1] * 0.5) / 32.).floor() as i32;
-                if let Ok(i) = crate::interaction::index(world, [tx, ty]) {
-                    let tile = &world.tiles[i];
-                    let label = match &tile.extra {
-                        Some(extra @ crate::world::TileExtra::Known { .. }) => {
-                            extra.item_label().unwrap_or_default()
-                        }
-                        Some(crate::world::TileExtra::Door { label, .. })
-                        | Some(crate::world::TileExtra::Sign { label, .. }) => {
-                            String::from_utf8_lossy(label).into_owned()
-                        }
-                        Some(crate::world::TileExtra::HeartMonitor { name, .. }) => {
-                            format!(
-                                "{} ({})",
-                                String::from_utf8_lossy(name),
-                                if tile.flags & 64 != 0 {
-                                    "online"
-                                } else {
-                                    "offline"
-                                }
-                            )
-                        }
-                        _ => String::new(),
-                    };
-                    if !label.is_empty() {
-                        let [x, y] = camera.project([tx as f32 * 32. + 16., ty as f32 * 32. - 38.]);
-                        let h = 10. * scale;
-                        let w = res
-                            .normal
-                            .text_width(&label, h / res.normal.line_height as f32);
-                        let fit = (c.width as f32 * 0.9 / w.max(1.)).min(1.);
-                        c.label(res, &label, x - w * fit * 0.5, y, h * fit, WHITE, true);
-                    }
-                }
                 for index in wrench_marker_indices(world, db, player, inventory.selected) {
                     let [x, y] = camera.project([
                         (index as u32 % world.width) as f32 * 32.,
@@ -1602,6 +1569,10 @@ impl WorldRenderer {
                 let ty = ((player.position[1] + player.size[1] * 0.5) / 32.).floor() as i32;
                 if let Ok(index) = crate::interaction::index(world, [tx, ty]) {
                     let tile = &world.tiles[index];
+                    if let Some(prompt) = tile_prompt::underfoot(world, index, db, player.user_id) {
+                        let anchor = camera.project([tx as f32 * 32. + 16., ty as f32 * 32.]);
+                        prompt.draw(c, res, anchor, scale);
+                    }
                     if let Some(crate::world::TileExtra::Tree(tree)) = &tile.extra {
                         if let Some(seed) = db.records.get(tile.foreground as usize) {
                             let base = tile

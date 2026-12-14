@@ -1,0 +1,174 @@
+// SPDX-License-Identifier: MIT
+//! See docs/research/tile-prompts.md for the 2.994 branches and 5.62 references.
+use super::{Canvas, ItemDatabase, Rect, Resources, WHITE, World};
+use crate::world::TileExtra;
+
+pub(super) struct Prompt {
+    text: String,
+    colors: (u32, u32),
+}
+
+const MACHINE: (u32, u32) = (0x1e1e1eff, 0xc8c8c8ff);
+const DOOR: (u32, u32) = (0x7e1e84ff, 0xd733e1ff);
+const RESTRICTED: (u32, u32) = (0x5245b5ff, 0x1a05b9ff);
+const SIGN: (u32, u32) = (0x22364aff, 0x598fc4ff);
+
+fn vending(name: Option<&[u8]>, price: i32) -> String {
+    let Some(name) = name.filter(|n| !n.is_empty() && price != 0) else {
+        return "`2Vending Machine``\n`wOUT OF ORDER``".into();
+    };
+    let rate = if price < 0 {
+        format!("{} per World Lock", price.unsigned_abs())
+    } else {
+        format!("{price} World Locks each")
+    };
+    format!(
+        "`2{} Vending Machine``\n`w{rate}``",
+        String::from_utf8_lossy(name)
+    )
+}
+
+pub(super) fn underfoot(
+    world: &World,
+    index: usize,
+    db: &ItemDatabase,
+    user: Option<i32>,
+) -> Option<Prompt> {
+    let tile = world.tiles.get(index)?;
+    let extra = tile.extra.as_ref()?;
+    let (text, colors) = match extra {
+        TileExtra::Door { label, flags, .. } => {
+            let locked = flags & 8 != 0 && !world.can_edit(index, user).unwrap_or(false);
+            (
+                String::from_utf8_lossy(label).into_owned(),
+                if locked { RESTRICTED } else { DOOR },
+            )
+        }
+        TileExtra::Sign { label, .. } => (
+            String::from_utf8_lossy(label).into_owned(),
+            if tile.foreground == 0x1176 {
+                (0x3b5b3aff, 0x42e48bff)
+            } else {
+                SIGN
+            },
+        ),
+        TileExtra::Known { kind: 24, .. } => {
+            let id = extra.displayed_items()[0];
+            let name = db
+                .records
+                .get(id as usize)
+                .filter(|_| id != 0)
+                .map(|i| i.name.as_slice());
+            (vending(name, extra.vending_price()?), MACHINE)
+        }
+        TileExtra::HeartMonitor { name, .. } => (
+            format!(
+                "{} ({})",
+                String::from_utf8_lossy(name),
+                if tile.flags & 64 != 0 {
+                    "online"
+                } else {
+                    "offline"
+                }
+            ),
+            SIGN,
+        ),
+        _ => (extra.item_label()?, MACHINE),
+    };
+    (!text.is_empty()).then_some(Prompt { text, colors })
+}
+
+impl Prompt {
+    pub(super) fn draw(&self, c: &mut Canvas, res: &Resources, [cx, top]: [f32; 2], zoom: f32) {
+        // Fixed UI text size. Only the attachment point moves with the world camera.
+        let unit = (c.width as f32 / 940.)
+            .min(c.height as f32 / 600.)
+            .clamp(0.5, 2.);
+        let h = 30. * unit;
+        let (font, scale) = res.font(h);
+        let lines: Vec<_> = self.text.lines().take(8).collect();
+        let width = lines
+            .iter()
+            .map(|s| font.text_width(s, scale))
+            .fold(0., f32::max);
+        if width <= 0. {
+            return;
+        }
+        let fit = ((c.width as f32 - 30. * unit) / width).clamp(0.01, 1.);
+        let line = h * fit;
+        let w = width * fit + 28. * unit;
+        let height = line * lines.len() as f32 + 22. * unit;
+        let r = Rect {
+            x: (cx - w * 0.5)
+                .clamp(0., (c.width as f32 - w).max(0.))
+                .round(),
+            y: (top - 22. * zoom - 20. * unit - height)
+                .clamp(0., (c.height as f32 - height).max(0.))
+                .round(),
+            w,
+            h: height,
+        };
+        let color = crate::tile_visuals::item_color;
+        let pad = 5. * unit;
+        c.rect(
+            Rect {
+                x: r.x + pad,
+                y: r.y + pad,
+                w: w - 2. * pad,
+                h: height - 2. * pad,
+            },
+            color(self.colors.0),
+        );
+        crate::world_hud::frame(
+            c,
+            res.tex("game/gui_box_white.rttex"),
+            r,
+            color(self.colors.1),
+            unit,
+        );
+        for (i, s) in lines.iter().enumerate() {
+            let x = r.x + (w - font.text_width(s, scale * fit)) * 0.5;
+            c.text(
+                font,
+                s,
+                x.round(),
+                (r.y + 9. * unit + i as f32 * line).round(),
+                scale * fit,
+                WHITE,
+                false,
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn vending_state_and_price_direction() {
+        assert_eq!(vending(None, 5), vending(Some(b"Dirt"), 0));
+        assert!(vending(None, 0).contains("OUT OF ORDER"));
+        assert!(vending(Some(b"Dirt"), -3).contains("Dirt Vending Machine``\n`w3 per World Lock"));
+        assert!(vending(Some(b"Dirt"), 2).contains("2 World Locks each"));
+    }
+    #[test]
+    fn render_prompt_examples() {
+        let root = std::path::Path::new("../gameFiles/Growtopia v2-994");
+        if !root.is_dir() {
+            return;
+        }
+        let res = Resources::load(root).unwrap();
+        let mut c = Canvas::new(940, 600);
+        c.fill([111, 204, 240, 255]);
+        for (top, text, colors) in [
+            (200., "`pRS`6P `2SHOP `4here! go".to_string(), DOOR),
+            (350., vending(None, 0), MACHINE),
+            (500., vending(Some(b"Dirt"), -3), MACHINE),
+        ] {
+            Prompt { text, colors }.draw(&mut c, &res, [470., top], 1.5);
+        }
+        assert!(c.pixels.chunks_exact(4).any(|p| p == [30, 30, 30, 255]));
+        c.write_png(std::path::Path::new("target/tile-prompts.png"))
+            .unwrap();
+    }
+}

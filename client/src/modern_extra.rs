@@ -177,12 +177,6 @@ impl TileExtra {
                 let n = usize::from(u16::from_le_bytes(bytes.get(..2)?.try_into().ok()?));
                 Some(String::from_utf8_lossy(bytes.get(2..2 + n)?).into_owned())
             }
-            24 => match self.vending_price()? {
-                0 => None,
-                price if price < 0 => Some(format!("{} per World Lock", price.unsigned_abs())),
-                1 => Some("1 World Lock each".into()),
-                price => Some(format!("{price} World Locks each")),
-            },
             62 => {
                 let amount = u32::from_le_bytes(bytes.get(4..8)?.try_into().ok()?);
                 let limit = u32::from_le_bytes(bytes.get(10..14)?.try_into().ok()?);
