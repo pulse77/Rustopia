@@ -27,7 +27,18 @@ pub(crate) fn transition(previous: &'static str, current: &State) {
     }
 }
 
+pub(crate) fn admission_summary(traffic: &crate::network::session::AdmissionTraffic) {
+    let summary = traffic.summary();
+    if !summary.is_empty() {
+        write_entry(&format!("admission traffic: {summary}"));
+    }
+}
+
 pub(crate) fn record(label: &'static str) {
+    write_entry(label);
+}
+
+fn write_entry(label: &str) {
     let Some(root) = std::env::var_os("LOCALAPPDATA") else {
         return;
     };

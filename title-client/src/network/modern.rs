@@ -338,6 +338,14 @@ impl Session {
         self.server_message = None;
         self.logon_rejected = false;
         self.confirmed_account = None;
+        self.account_update = None;
+        self.has_grow_id = false;
+        self.grow_id_deadline = None;
+        self.world_select = None;
+        self.cdn = None;
+        self.interaction_hint.clear();
+        self.admission_timeout_detail = None;
+        self.admission = Default::default();
         self.modern_validation_sent = false;
         self.trade = None;
         self.world = None;

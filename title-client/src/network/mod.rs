@@ -122,6 +122,22 @@ impl Connection {
             cached_bytes
         };
         let session = session::Session::with_options(name, wire_cache, options)?;
+        let (host, peer) = Self::open_transport(endpoint)?;
+        Ok(Self {
+            host,
+            peer,
+            session,
+            start: Instant::now(),
+            media_template: media_config.clone(),
+            media_config,
+            media_job: None,
+            media_report: None,
+            modern_catalog,
+        })
+    }
+    fn open_transport(
+        endpoint: SocketAddr,
+    ) -> Result<(Host<UdpSocket>, PeerID), String> {
         let socket = UdpSocket::bind(if endpoint.is_ipv4() {
             "0.0.0.0:0"
         } else {
@@ -144,18 +160,21 @@ impl Connection {
             .map_err(|e| e.to_string())?
             .id();
         host.flush();
-        Ok(Self {
-            host,
-            peer,
-            session,
-            start: Instant::now(),
-            media_template: media_config.clone(),
-            media_config,
-            media_job: None,
-            media_report: None,
-            modern_catalog,
-        })
+        Ok((host, peer))
     }
+
+    fn replace_transport(&mut self, endpoint: SocketAddr) -> Result<(), String> {
+        // Build before swapping. No peer, compression or queued events cross the hop.
+        // Keep the original session clock so redirecting never extends its lifetime.
+        let (host, peer) = Self::open_transport(endpoint)?;
+        self.host = host;
+        self.peer = peer;
+        self.media_job = None;
+        self.media_report = None;
+        self.media_config = self.media_template.clone();
+        Ok(())
+    }
+
     pub fn poll(&mut self) {
         if matches!(self.session.state, State::Failed(_) | State::Disconnected) {
             return;
@@ -182,7 +201,7 @@ impl Connection {
                 }
                 Some(Event::Receive { packet, .. }) => {
                     self.session.receive(packet.data(), now)?;
-                    if self.session.has_redirect() {
+                    if self.session.has_redirect() || matches!(self.session.state, State::Failed(_)) {
                         break;
                     }
                 }
@@ -244,15 +263,7 @@ impl Connection {
         }
         self.flush_outgoing()?;
         if let Some(endpoint) = self.session.take_redirect() {
-            self.host.peer_mut(self.peer).reset();
-            self.peer = self
-                .host
-                .connect(endpoint, 2, 0)
-                .map_err(|e| e.to_string())?
-                .id();
-            self.host.flush();
-            self.media_job = None;
-            self.media_config = self.media_template.clone();
+            self.replace_transport(endpoint)?;
         }
         Ok(())
     }
@@ -521,4 +532,19 @@ pub fn probe(
             _ => std::thread::sleep(std::time::Duration::from_millis(5)),
         }
     }
+}
+
+#[test]
+fn transport_replacement_uses_a_new_socket_and_keeps_the_session_clock() {
+    let sink = UdpSocket::bind("127.0.0.1:0").unwrap();
+    sink.set_read_timeout(Some(std::time::Duration::from_secs(2))).unwrap();
+    let address = sink.local_addr().unwrap();
+    let mut client = Connection::connect(address, "Fixture", None, None).unwrap();
+    let started = client.start;
+    let mut buffer = [0u8; 2048];
+    let (_, first) = sink.recv_from(&mut buffer).unwrap();
+    client.replace_transport(address).unwrap();
+    let (_, second) = sink.recv_from(&mut buffer).unwrap();
+    assert_ne!(first.port(), second.port());
+    assert_eq!(client.start, started);
 }

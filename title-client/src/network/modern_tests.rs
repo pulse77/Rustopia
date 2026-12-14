@@ -532,6 +532,10 @@ fn redirect_clears_previous_identity_confirmation() {
     )
     .unwrap();
     s.confirmed_account = Some("TestOne".into());
+    s.account_update = Some(("TestOne".into(), None));
+    s.has_grow_id = true;
+    s.world_select = Some(vec![0]);
+    s.admission.note("tracking");
     let mut slots: [Option<Variant>; 7] = std::array::from_fn(|_| None);
     slots[0] = Some(Variant::String(b"OnSendToServer".to_vec()));
     slots[1] = Some(Variant::Int(17236));
@@ -542,6 +546,10 @@ fn redirect_clears_previous_identity_confirmation() {
     s.callback_for(-1, slots).unwrap();
     s.take_redirect().unwrap();
     assert!(s.confirmed_account.is_none());
+    assert!(s.account_update.is_none());
+    assert!(!s.has_grow_id);
+    assert!(s.world_select.is_none());
+    assert!(s.admission.summary().is_empty());
 }
 
 #[test]
@@ -652,4 +660,20 @@ fn redirect_starts_a_fresh_admission_window() {
     assert!(s.status().contains("after transfer"));
     assert!(s.status().contains("No application message"));
     assert!(!s.status().contains("Previous notice"));
+}
+
+#[test]
+fn admission_summary_is_bounded_and_does_not_include_payloads() {
+    let mut s = modern();
+    s.state = State::AwaitAcceptance;
+    for tag in [2, 6, 6, 99] {
+        s.receive(&wire::text_packet(tag, "sensitive"), Duration::ZERO).unwrap();
+    }
+    assert_eq!(s.admission.summary(), "generic text=1, tracking=2, unknown=1");
+    assert!(s.server_message.is_none());
+    let mut notice = slots("OnAddNotification");
+    notice[2] = Some(Variant::String(b"SERVER OVERLOADED sensitive".to_vec()));
+    s.callback_for(-1, notice).unwrap();
+    assert_eq!(s.status(), "Server overloaded. Try again later.");
+    assert_eq!(s.state, State::AwaitAcceptance);
 }

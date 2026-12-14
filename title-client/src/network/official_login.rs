@@ -13,8 +13,7 @@ const UBI_AGENT: &str = "UbiServices_SDK_2022.Release.9_PC64_ansi_static";
 const BROWSER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)";
 const VAL_KEY: &str = "40db4045f2d8c572efe8c4a060605726";
 const VALIDATE_URL: &str = "https://login.growtopiagame.com/player/growid/login/validate";
-const GAME_VERSION: &str = "5.61";
-const PROTOCOL: &str = "225";
+use crate::protocol::ProtocolVersion;
 const FHASH: i32 = -716_928_004;
 
 pub struct OfficialLogin {
@@ -386,7 +385,10 @@ fn try_sign_in(account: &str, password: &str, cancel: &std::sync::atomic::Atomic
         return Err("account and password are required".into());
     }
     let mut http = Http::new()?;
-    let discovery_body = format!("platform=0&protocol={PROTOCOL}&version={GAME_VERSION}");
+    let profile = ProtocolVersion::Modern562;
+    let game_version = profile.version();
+    let protocol = profile.number().to_string();
+    let discovery_body = format!("platform=0&protocol={protocol}&version={game_version}");
     let mut discovery = None;
     let mut last_error = String::new();
     for host in ["www.growtopia1.com", "www.growtopia2.com"] {
@@ -440,9 +442,9 @@ fn try_sign_in(account: &str, password: &str, cancel: &std::sync::atomic::Atomic
     // ampersand-separated form despite the historical Content-Type header.
     let rid = make_rid();
     let hash = hash_string("RT");
-    let klv = klv(GAME_VERSION, PROTOCOL, &rid, hash);
+    let klv = klv(game_version, &protocol, &rid, hash);
     let dashboard_body = format!(
-        "tankIDName|\ntankIDPass|\nrequestedName|\nf|1\nprotocol|{PROTOCOL}\ngame_version|{GAME_VERSION}\ncbits|0\nplayer_age|22\nGDPR|1\nFCMToken|\ncategory|_-5100\ntotalPlaytime|0\nklv|{klv}\nmeta|{meta}\nfhash|{FHASH}\nrid|{rid}\nplatformID|2\ndeviceVersion|0\ncountry|us\nhash|{hash}\nmac|02:00:00:00:00:00\nwk|NONE0\n"
+        "tankIDName|\ntankIDPass|\nrequestedName|\nf|1\nprotocol|{protocol}\ngame_version|{game_version}\ncbits|0\nplayer_age|22\nGDPR|1\nFCMToken|\ncategory|_-5100\ntotalPlaytime|0\nklv|{klv}\nmeta|{meta}\nfhash|{FHASH}\nrid|{rid}\nplatformID|2\ndeviceVersion|0\ncountry|us\nhash|{hash}\nmac|02:00:00:00:00:00\nwk|NONE0\n"
     );
     let dashboard_url = format!("https://{login_url}/player/login/dashboard?valKey={VAL_KEY}");
     *failure = Failure::at("account selection");
@@ -530,7 +532,7 @@ mod tests {
     #[test]
     fn hashes_have_reference_shape() {
         assert_eq!(hash_string("RT"), -1_431_569_110);
-        assert_eq!(klv("5.61", "225", "00000000000000000000000000000001", 1).len(), 32);
+        assert_eq!(klv("5.62", "228", "00000000000000000000000000000001", 1).len(), 32);
     }
 
     #[test]

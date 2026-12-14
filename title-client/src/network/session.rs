@@ -112,6 +112,25 @@ pub enum ItemSource {
     Downloaded,
 }
 
+// Admission diagnostics contain no packet bytes, callback names or user data.
+#[derive(Default)]
+pub(crate) struct AdmissionTraffic {
+    counts: std::collections::BTreeMap<&'static str, u32>,
+}
+
+impl AdmissionTraffic {
+    fn note(&mut self, kind: &'static str) {
+        let count = self.counts.entry(kind).or_default();
+        *count = count.saturating_add(1);
+    }
+
+    pub(crate) fn summary(&self) -> String {
+        self.counts.iter()
+            .map(|(label, count)| format!("{label}={count}"))
+            .collect::<Vec<_>>().join(", ")
+    }
+}
+
 pub struct Session {
     doors: doors::DoorState,
     social: social::Social,
@@ -140,7 +159,7 @@ pub struct Session {
     pub parameter_blocks: std::collections::BTreeMap<i32, [f32; 5]>,
     pub state: State,
     pub server_message: Option<String>,
-    admission_response_seen: bool,
+    pub(crate) admission: AdmissionTraffic,
     pub admission_timeout_detail: Option<&'static str>,
     pub items: Option<Arc<ItemDatabase>>,
     pub cdn: Option<(String, String)>,
@@ -200,7 +219,7 @@ impl Session {
             parameter_blocks: Default::default(),
             state: State::Connecting,
             server_message: None,
-            admission_response_seen: false,
+            admission: Default::default(),
             admission_timeout_detail: None,
             items: None,
             cdn: None,
@@ -360,7 +379,7 @@ impl Session {
                     matches!(&slots[0], Some(Variant::String(name)) if name == ACCEPT)
                 }) {
                     "Login acceptance was queued but delayed."
-                } else if self.admission_response_seen {
+                } else if !self.admission.counts.is_empty() {
                     "Messages arrived without login confirmation."
                 } else {
                     "No application message arrived after the greeting."
@@ -453,7 +472,16 @@ impl Session {
         }
         let message = wire::decode_for_profile(bytes, self.profile)?;
         if self.state == State::AwaitAcceptance {
-            self.admission_response_seen = true;
+            match &message {
+                Message::Hello => self.admission.note("greeting"),
+                Message::Unknown(2) => self.admission.note("generic text"),
+                Message::Text(_) => self.admission.note("game text"),
+                Message::Unknown(6) => self.admission.note("tracking"),
+                Message::Update(update) if update.subtype == 22 => self.admission.note("keepalive"),
+                Message::Update(update) if update.subtype == 1 => {}
+                Message::Update(_) => self.admission.note("update"),
+                Message::Unknown(_) => self.admission.note("unknown"),
+            }
         }
         match message {
             Message::Unknown(2) if self.profile.modern() && self.state == State::AwaitAcceptance => {
@@ -464,7 +492,7 @@ impl Session {
                 Ok(())
             }
             Message::Hello if self.state == State::AwaitHello => {
-                self.admission_response_seen = false;
+                self.admission = Default::default();
                 self.admission_timeout_detail = None;
                 self.state = State::AwaitAcceptance;
                 self.deadline = Some(now + Duration::from_secs(10));
@@ -528,6 +556,21 @@ impl Session {
             }
             Message::Update(update) if update.subtype == 1 => {
                 let slots = wire::variants_for_profile(update.extension, self.profile)?;
+                if self.state == State::AwaitAcceptance {
+                    let kind = match slots[0].as_ref() {
+                        Some(Variant::String(name)) => match name.as_slice() {
+                            b"OnDialogRequest" | b"OnDialogRequestRML" => "dialog",
+                            b"SetHasGrowID" | b"GrowIDChanged" => "account",
+                            b"OnConsoleMessage" | b"OnTextOverlay" | b"OnAddNotification" => "notice",
+                            b"OnRequestWorldSelectMenu" => "world menu",
+                            b"OnSendToServer" => "transfer",
+                            _ if name == ACCEPT => "acceptance",
+                            _ => "other callback",
+                        },
+                        _ => "unknown",
+                    };
+                    self.admission.note(kind);
+                }
                 if update.delay > 0 {
                     if self.pending.len() >= 64 {
                         return Err("too many delayed callbacks".into());
@@ -788,6 +831,21 @@ impl Session {
         let Some(Variant::String(name)) = &slots[0] else {
             return Err("callback name must be a string in slot zero".into());
         };
+        if self.state == State::AwaitAcceptance
+            && matches!(name.as_slice(), b"OnTextOverlay" | b"OnAddNotification")
+        {
+            // Only show recognized fixed labels. Never display arbitrary callback data.
+            for value in slots[1..].iter().flatten() {
+                if let Variant::String(bytes) = value {
+                    let text = String::from_utf8_lossy(&bytes[..bytes.len().min(512)]);
+                    if Self::known_login_notice(&text).is_some() {
+                        self.login_notice(&text);
+                        break;
+                    }
+                }
+            }
+            return Ok(());
+        }
         if name == b"SetHasGrowID" || name == b"GrowIDChanged" {
             // Windows1401adbec /1401ade94, NetGame+0x1f4. Read all arguments
             // before changing state so malformed callbacks cannot partially commit.

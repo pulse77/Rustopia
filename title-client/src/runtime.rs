@@ -414,6 +414,9 @@ impl Options {
                 _ => return Err(format!("unknown argument {arg}; use --help")),
             }
         }
+        if official_login_connect && (server.is_some() || discover.is_some()) {
+            return Err("Account connections require the server returned by discovery.".into());
+        }
         if live {
             if !connection_options.profile.modern() || server.is_some() || discover.is_some()
                 || custom_auth || network_probe || official_login_probe.is_some() || official_login_connect
@@ -1807,6 +1810,7 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
         crate::network::auth::diagnostics::transition(previous, &connection.session.state);
         if let Some(detail) = connection.session.admission_timeout_detail {
             crate::network::auth::diagnostics::record(detail);
+            crate::network::auth::diagnostics::admission_summary(&connection.session.admission);
         }
     }
     if client.connection_options.profile.modern() {
