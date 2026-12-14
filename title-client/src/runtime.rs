@@ -264,7 +264,7 @@ impl Options {
                 }
                 "--official-login-connect" => official_login_connect = true,
                 "--allow-public" => {
-                    connection_options.allow_public_endpoint = true;
+                    connection_options.transport = crate::network::TransportMode::StandardPublic;
                 }
                 "--network-probe" => network_probe = true,
                 "--multiplayer-probe" => {
@@ -775,8 +775,7 @@ impl Client {
                         self.message = Some("Live server changed. Sign in again.".into());
                         return;
                     }
-                    options.allow_public_endpoint = true;
-                    options.new_packet_for_client = true;
+                    options.transport = crate::network::TransportMode::ModernLive;
                 } else if !crate::network::is_private_endpoint(endpoint) {
                     self.message = Some("Test accounts require a private server.".into());
                     return;
@@ -1238,11 +1237,7 @@ impl Client {
                 }
                 if self.connection_options.profile.modern() {
                     if self.auth_account_mode {
-                        if self.auth.state.is_expired(std::time::Instant::now()) {
-                            self.auth.state = AuthState::Expired {
-                                message: "Session expired. Sign in again.".into(),
-                            };
-                        }
+                        let _ = self.auth.expire_if_due(std::time::Instant::now());
                         match &self.auth.state {
                             AuthState::Authenticated { .. }
                             | AuthState::AwaitingGameServer { .. } => {
@@ -1475,8 +1470,7 @@ pub fn run() -> Result<(), String> {
             let options = crate::network::ConnectionOptions {
                 profile: crate::protocol::ProtocolVersion::Modern562,
                 auth_session: Some(session),
-                allow_public_endpoint: true,
-                new_packet_for_client: true,
+                transport: crate::network::TransportMode::ModernLive,
                 ..Default::default()
             };
             let mut connection = crate::network::Connection::connect_with_options(

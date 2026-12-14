@@ -36,7 +36,8 @@ pub use media_job::default_cache as default_media_cache;
 use enet_socket::NewPacketSocket;
 use rusty_enet::{Event, Host, HostSettings, Packet, PeerID, RangeCoder};
 pub use session::CONSOLE_HISTORY_LIMIT;
-pub use session::ConnectionOptions;
+mod config;
+pub use config::{ConnectionOptions, TransportMode};
 pub use session::State;
 pub use session::world_name as session_world_name;
 use std::{
@@ -50,7 +51,7 @@ use std::{
 pub struct Connection {
     host: Host<NewPacketSocket>,
     peer: PeerID,
-    new_packet_for_client: bool,
+    transport: TransportMode,
     pub session: session::Session,
     start: Instant,
     media_config: Option<MediaConfig>,
@@ -84,31 +85,29 @@ impl Connection {
         if endpoint.port() == 0 || endpoint.ip().is_unspecified() || endpoint.ip().is_multicast() {
             return Err("private server requires a unicast IP address and nonzero port".into());
         }
-        if !is_private_endpoint(endpoint) && !options.allow_public_endpoint {
+        if !is_private_endpoint(endpoint) && !options.transport.permits_public() {
             return Err(
                 "This milestone only connects to loopback or private game endpoints; public endpoints are blocked."
                     .into(),
             );
         }
-        let cached_bytes = cache.map(read_items).transpose()?;
+        let mut wire_cache = cache.map(read_items).transpose()?;
         // Modern sessions already parse the hash-validated catalog. A stale disk
         // copy must never replace a refreshed download during media completion.
         let modern_bytes = if options.profile.modern() {
             None
         } else {
-            match cached_bytes
-                .as_ref()
-                .filter(|b| b.len() >= 2 && u16::from_le_bytes([b[0], b[1]]) >= 12)
-            {
-                Some(bytes) => Some(bytes.clone()),
-                None => match media_config
-                    .as_ref()
+            if wire_cache.as_deref().is_some_and(|b| {
+                b.len() >= 2 && u16::from_le_bytes([b[0], b[1]]) >= 12
+            }) {
+                // The legacy fixture adapts its wire database separately.
+                wire_cache.take()
+            } else {
+                media_config.as_ref()
                     .map(|c| c.assets.join("items.dat"))
                     .filter(|p| p.is_file())
-                {
-                    Some(path) => Some(read_items(&path)?),
-                    None => None,
-                },
+                    .map(|p| read_items(&p))
+                    .transpose()?
             }
         };
         let modern_catalog = modern_bytes
@@ -120,23 +119,13 @@ impl Connection {
             })
             .transpose()?
             .filter(|db| db.version >= 12);
-        // Modern disk bytes are a gameplay catalog, not a cache of the fixture's adapted wire payload.
-        let wire_cache = if !options.profile.modern()
-            && cached_bytes
-                .as_ref()
-                .is_some_and(|b| b.len() >= 2 && u16::from_le_bytes([b[0], b[1]]) >= 12)
-        {
-            None
-        } else {
-            cached_bytes
-        };
-        let new_packet_for_client = options.new_packet_for_client;
+        let transport = options.transport;
         let session = session::Session::with_options(name, wire_cache, options)?;
-        let (host, peer) = Self::open_transport(endpoint, new_packet_for_client)?;
+        let (host, peer) = Self::open_transport(endpoint, transport)?;
         Ok(Self {
             host,
             peer,
-            new_packet_for_client,
+            transport,
             session,
             start: Instant::now(),
             media_template: media_config.clone(),
@@ -148,7 +137,7 @@ impl Connection {
     }
     fn open_transport(
         endpoint: SocketAddr,
-        new_packet_for_client: bool,
+        transport: TransportMode,
     ) -> Result<(Host<NewPacketSocket>, PeerID), String> {
         let socket = UdpSocket::bind(if endpoint.is_ipv4() {
             "0.0.0.0:0"
@@ -156,7 +145,7 @@ impl Connection {
             "[::]:0"
         })
         .map_err(|e| e.to_string())?;
-        let socket = NewPacketSocket::new(socket, new_packet_for_client);
+        let socket = NewPacketSocket::new(socket, transport);
         let mut host = Host::new(
             socket,
             HostSettings {
@@ -179,7 +168,7 @@ impl Connection {
     fn replace_transport(&mut self, endpoint: SocketAddr) -> Result<(), String> {
         // Build before swapping. No peer, compression or queued events cross the hop.
         // Keep the original session clock so redirecting never extends its lifetime.
-        let (host, peer) = Self::open_transport(endpoint, self.new_packet_for_client)?;
+        let (host, peer) = Self::open_transport(endpoint, self.transport)?;
         self.host = host;
         self.peer = peer;
         self.media_job = None;
@@ -560,5 +549,5 @@ fn transport_replacement_uses_a_new_socket_and_keeps_the_session_clock() {
     let (_, second) = sink.recv_from(&mut buffer).unwrap();
     assert_ne!(first.port(), second.port());
     assert_eq!(client.start, started);
-    assert!(!client.new_packet_for_client);
+    assert_eq!(client.transport, TransportMode::Private);
 }

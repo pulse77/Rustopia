@@ -16,7 +16,8 @@ mod modern559_ping;
 mod social;
 #[path = "trade.rs"]
 mod trade;
-pub use modern::{ConnectionOptions, SoundEvent};
+use super::ConnectionOptions;
+pub use modern::SoundEvent;
 #[cfg(test)]
 #[path = "login_live_tests.rs"]
 mod login_live_tests;

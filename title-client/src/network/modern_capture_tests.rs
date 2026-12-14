@@ -194,7 +194,7 @@ fn modern_full_capture_replay() {
             profile: ProtocolVersion::Modern562,
             // Offline Session only. Recorded redirects contain public addresses.
             // No Connection or socket is created by this replay.
-            allow_public_endpoint: true,
+            transport: crate::network::TransportMode::StandardPublic,
             ..Default::default()
         },
     )

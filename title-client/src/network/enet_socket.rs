@@ -6,14 +6,18 @@
 //! private and changes only the datagram boundary for an explicitly enabled
 //! client connection. Server packets remain in the standard format, matching
 //! the local reference client's `usingNewPacketForServer = 0` client setup.
-use rusty_enet::{Compressor, PacketReceived, RangeCoder, Socket, SocketOptions, MTU_MAX};
+use rusty_enet::{Compressor, MTU_MAX, PacketReceived, RangeCoder, Socket, SocketOptions};
 use std::io;
 use std::net::{SocketAddr, UdpSocket};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub(crate) struct NewPacketSocket {
     socket: UdpSocket,
-    enabled: bool,
+    encoder: Option<Encoder>,
+}
+
+struct Encoder {
+    output: Vec<u8>,
     remote: Option<SocketAddr>,
     connect_id: u32,
     random: u64,
@@ -21,15 +25,23 @@ pub(crate) struct NewPacketSocket {
 }
 
 impl NewPacketSocket {
-    pub(crate) fn new(socket: UdpSocket, enabled: bool) -> Self {
+    pub(crate) fn new(socket: UdpSocket, mode: super::TransportMode) -> Self {
+        Self {
+            socket,
+            encoder: (mode == super::TransportMode::ModernLive).then(Encoder::new),
+        }
+    }
+}
+
+impl Encoder {
+    fn new() -> Self {
         let seed = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
             .as_nanos() as u64
             ^ (std::process::id() as u64).rotate_left(21);
         Self {
-            socket,
-            enabled,
+            output: Vec::with_capacity(MTU_MAX + 6),
             remote: None,
             connect_id: 0,
             random: seed,
@@ -64,14 +76,20 @@ impl NewPacketSocket {
         }
     }
 
-    fn transform(&mut self, address: SocketAddr, buffer: &[u8]) -> Result<Vec<u8>, io::Error> {
+    fn transform(&mut self, address: SocketAddr, buffer: &[u8]) -> Result<&[u8], io::Error> {
         let Some(header_len) = Self::standard_header_len(buffer) else {
-            return Err(io::Error::new(io::ErrorKind::InvalidData, "short ENet header"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "short ENet header",
+            ));
         };
         // This adapter is used with rusty_enet's CRC32 enabled. Four checksum
         // bytes follow the ordinary header in the input datagram.
         if buffer.len() < header_len + 4 {
-            return Err(io::Error::new(io::ErrorKind::InvalidData, "short ENet checksum"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "short ENet checksum",
+            ));
         }
         let peer = u16::from_be_bytes([buffer[0], buffer[1]]);
         let wire_payload = &buffer[header_len + 4..];
@@ -79,7 +97,10 @@ impl NewPacketSocket {
         let payload = if peer & 0x4000 != 0 {
             let size = self.decoder.decompress(wire_payload, &mut decoded);
             if size == 0 {
-                return Err(io::Error::new(io::ErrorKind::InvalidData, "invalid ENet compressed payload"));
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "invalid ENet compressed payload",
+                ));
             }
             &decoded[..size]
         } else {
@@ -99,7 +120,8 @@ impl NewPacketSocket {
         let integrity1 = integrity0 ^ address.port();
         let integrity2 = ((self.next_random() as u16) & 0xf3df) | 0x920d;
 
-        let mut output = Vec::with_capacity(buffer.len() + 6);
+        let output = &mut self.output;
+        output.clear();
         output.extend_from_slice(&integrity0.to_be_bytes());
         output.extend_from_slice(&integrity1.to_be_bytes());
         output.extend_from_slice(&integrity2.to_be_bytes());
@@ -114,11 +136,7 @@ impl NewPacketSocket {
         // rusty_enet::crc32 returns the same byte order used by its internal
         // checksum writer; to_ne_bytes therefore reproduces the wire bytes.
         let initial = connect_id.to_ne_bytes();
-        let crc = rusty_enet::crc32(&[
-            &output[..checksum_at],
-            &initial,
-            payload,
-        ]);
+        let crc = rusty_enet::crc32(&[&output[..checksum_at], &initial, payload]);
         output[checksum_at..checksum_at + 4].copy_from_slice(&crc.to_ne_bytes());
         Ok(output)
     }
@@ -133,11 +151,11 @@ impl Socket for NewPacketSocket {
     }
 
     fn send(&mut self, address: SocketAddr, buffer: &[u8]) -> Result<usize, Self::Error> {
-        if !self.enabled {
-            return Socket::send(&mut self.socket, address, buffer);
-        }
-        let output = self.transform(address, buffer)?;
-        Socket::send(&mut self.socket, address, &output)
+        let bytes = match &mut self.encoder {
+            Some(encoder) => encoder.transform(address, buffer)?,
+            None => buffer,
+        };
+        Socket::send(&mut self.socket, address, bytes)
     }
 
     fn receive(
@@ -145,5 +163,22 @@ impl Socket for NewPacketSocket {
         buffer: &mut [u8; MTU_MAX],
     ) -> Result<Option<(SocketAddr, PacketReceived)>, Self::Error> {
         self.socket.receive(buffer)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn rejects_short_input_and_reuses_storage() {
+        let mut encoder = Encoder::new();
+        let addr = "127.0.0.1:1234".parse().unwrap();
+        assert!(encoder.transform(addr, &[]).is_err());
+        let ptr = encoder.output.as_ptr();
+        for size in [20, 12, 18] {
+            let output = encoder.transform(addr, &vec![0; size]).unwrap();
+            assert_eq!(output.len(), size + 6);
+            assert_eq!(output.as_ptr(), ptr);
+        }
     }
 }

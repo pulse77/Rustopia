@@ -10,106 +10,6 @@ const TRANSFER_CBITS: i32 = 1_536;
 const TRANSFER_ZF: i32 = -821_693_372;
 const TRANSFER_FHASH: i32 = -716_928_004;
 
-#[derive(Clone, Default)]
-pub struct ConnectionOptions {
-    pub profile: ProtocolVersion,
-    pub skin_color: Option<u32>,
-    /// Explicit 2.994 credentials. Kept out of Debug and status messages.
-    pub grow_id: Option<(String, String)>,
-    /// Fresh text for the initial login; deliberately no Debug implementation.
-    pub login: Option<String>,
-    /// Full game-server login template when the initial payload is token-only.
-    pub transfer_login: Option<String>,
-    /// Local consent/age records forwarded by the native login builder.
-    pub player_age: Option<i32>,
-    pub gdpr: Option<i32>,
-    /// `meta` value returned by `server_data.php` for this connection.
-    pub meta: Option<String>,
-    /// Explicit investigation-only escape from the private endpoint policy.
-    pub allow_public_endpoint: bool,
-    /// Use the modern client's custom ENet client packet header.
-    pub new_packet_for_client: bool,
-    /// Identity-provider session for 5.62. Only the opaque token enters the
-    /// game login; the password is never stored here.
-    pub auth_session: Option<crate::network::auth::AuthSession>,
-}
-impl ConnectionOptions {
-    pub fn validate(&self) -> Result<(), String> {
-        if let Some((name, password)) = &self.grow_id {
-            if self.profile.modern() {
-                return Err("GrowID fields require the 2.994 profile; modern authentication uses a login template".into());
-            }
-            if name.is_empty()
-                || password.is_empty()
-                || name.len() > 18
-                || password.len() > 18
-                || [name, password]
-                    .iter()
-                    .any(|s| s.bytes().any(|b| b.is_ascii_control() || b == b'|'))
-            {
-                return Err(
-                    "Enter a GrowID and password of at most 18 characters without protocol delimiters or control characters"
-                        .into(),
-                );
-            }
-        }
-        for text in [&self.login, &self.transfer_login].into_iter().flatten() {
-            if text.is_empty()
-                || text.len() > 64 * 1024
-                || text.contains(['\0', '\r'])
-                || text.lines().any(|line| !line.contains('|'))
-            {
-                return Err(
-                    "login template must contain bounded LF-separated key|value lines without NUL"
-                        .into(),
-                );
-            }
-            if text.lines().any(|line| line.starts_with("action|")) {
-                return Err("login template cannot contain actions".into());
-            }
-        }
-        if !self.profile.modern()
-            && (self.login.is_some() || self.transfer_login.is_some() || self.skin_color.is_some())
-        {
-            return Err("login templates and --skin-color require --protocol 5.62".into());
-        }
-        if let Some(meta) = &self.meta {
-            if meta.is_empty()
-                || meta.len() > 256
-                || meta
-                    .bytes()
-                    .any(|b| !b.is_ascii_graphic() || b == b'|' || b == b'\\')
-            {
-                return Err("server meta must be 1..=256 printable bytes without | or \\.".into());
-            }
-        }
-        if let Some(session) = &self.auth_session {
-            if !self.profile.modern() {
-                return Err("account sessions require --protocol 5.62".into());
-            }
-            if session.token.is_empty() || session.token.as_str().len() > 4096 {
-                return Err("account session has an invalid token".into());
-            }
-            if session.account.name.is_empty()
-                || session.account.name.len() > 18
-                || !session
-                    .account
-                    .name
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric())
-            {
-                return Err("account session name must be 1..18 ASCII letters or digits".into());
-            }
-            if self.login.is_some() {
-                return Err("choose either --login-file or an account session, not both".into());
-            }
-        }
-        if self.auth_session.is_some() && self.grow_id.is_some() {
-            return Err("account sessions and legacy GrowID fields cannot be combined".into());
-        }
-        Ok(())
-    }
-}
 pub struct Redirect {
     pub endpoint: SocketAddr,
     token: Option<u32>,
@@ -320,22 +220,9 @@ impl Session {
             }
             return Ok(text);
         };
-        let template = self
-            .options
-            .transfer_login
-            .as_ref()
-            .or(self.options.login.as_ref());
-        if template.is_some_and(|s| s.lines().any(|l| l.starts_with("ltoken|")))
-            && self.options.transfer_login.is_none()
-        {
-            return Err("redirect needs a fresh full game login template (--transfer-login-file); token-only login cannot supply device/account fields".into());
-        }
-        let account_transfer = self.options.auth_session.is_some()
-            && self.options.transfer_login.is_none();
-        let native_transfer = self.options.transfer_login.is_none()
-            && (self.options.auth_session.is_some() || self.options.login.is_none());
-        let mut text = if account_transfer {
-            let session = self.options.auth_session.as_ref().unwrap();
+        use crate::network::config::TransferSource;
+        let source = self.options.transfer_source()?;
+        if let TransferSource::Account(session) = source {
             let account_name = route
                 .name
                 .as_deref()
@@ -359,7 +246,7 @@ impl Session {
                 self.device.hash,
             );
             // Field order and shape follow the working reference RedirectPacket.
-            format!(
+            return Ok(format!(
                 "tankIDName|{account_name}\ntankIDPass|\nrequestedName|\nf|1\nprotocol|{protocol}\ngame_version|{version}\nfz|{TRANSFER_FZ}\ncbits|{TRANSFER_CBITS}\nplayer_age|{age}\nGDPR|{gdpr}\nFCMToken|\ncategory|_-5100\ntotalPlaytime|0\nklv|{klv}\nhash2|{}\nmeta|{meta}\nfhash|{TRANSFER_FHASH}\nrid|{}\nplatformID|0,1,1\ndeviceVersion|0\ncountry|ma\nhash|{}\nmac|{}\nwk|{}\nzf|{TRANSFER_ZF}\nlmode|{}\nuser|{}\ntoken|{token}\nUUIDToken|{uuid}\ndoorID|{door}\naat|2\n",
                 self.device.hash2,
                 self.device.rid,
@@ -368,8 +255,11 @@ impl Session {
                 self.device.wk,
                 route.lmode,
                 route.user
-            )
-        } else if native_transfer {
+            ));
+        }
+        let mut text = if let TransferSource::Template(template) = source {
+            template.to_owned()
+        } else {
             format!(
                 "requestedName|{}\nprotocol|{}\ngame_version|{}\nuser|{}\nf|1\n",
                 self.name,
@@ -377,12 +267,7 @@ impl Session {
                 self.profile.version(),
                 route.user
             )
-        } else {
-            template.cloned().unwrap_or(default)
         };
-        if account_transfer {
-            return Ok(text);
-        }
         text = set_field(&text, "protocol", &self.profile.number().to_string());
         text = set_field(&text, "game_version", self.profile.version());
         text = set_field(&text, "user", &route.user.to_string());
@@ -496,7 +381,7 @@ impl Session {
                 if port == 0
                     || ip.is_unspecified()
                     || ip.is_multicast()
-                    || (!crate::network::is_private_ip(ip) && !self.options.allow_public_endpoint)
+                    || (!crate::network::is_private_ip(ip) && !self.options.transport.permits_public())
                 {
                     return Err("invalid or non-private transfer endpoint".into());
                 }
