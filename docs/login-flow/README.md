@@ -241,7 +241,7 @@ map. It is not an official service and stores plaintext passwords in RAM only.
 
 Run on 2026-12-13 with an isolated instance (UDP 17491, HTTP 17492; PID 12680).
 Commands and outputs are recorded in
-[the evidence index](evidence/README.md). Results:
+the evidence index. Results:
 
 | Check | Result |
 | --- | --- |

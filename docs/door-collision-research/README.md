@@ -26,26 +26,26 @@ implemented.
 
 Static target is `/WindowsGame/Growtopia v2-994/Growtopia.exe` in the existing
 `GrowtopiaReversal-v2.994` Ghidra project, image base0x140000000.
-[Identity](evidence/static/identity.json) was confirmed. Ghidra supplied the
+Identity was confirmed. Ghidra supplied the
 decompilation/assembly below; REA's session check reported no open target and
 was not the provider of these behavioral results. Android names are supporting
 discovery evidence only. Verified Door Collision bookmarks were saved in Ghidra.
 
 | Finding | Windows evidence | Status |
 | --- | --- | --- |
-| Access-door and VIP predicates | [14028e780](evidence/static/14028e780.c), predicate-assembly.json | Implemented; native denied/owner endpoints checked |
-| Own/parent/world permission precedence | [1402928b8](evidence/static/1402928b8.c), access-assembly.json | Implemented; parsed/synthetic tests |
-| Public tile, owner and exact access list | [1402972f0](evidence/static/1402972f0.c) | Implemented; five-mode network probe |
-| Actor argument is userID+0x1e4 | avatar-update-assembly.json, [140242268](evidence/static/140242268.c), [140255e28](evidence/static/140255e28.c) | Implemented; native IDs read |
-| World lock IDs and registration | [14027c04c](evidence/static/14027c04c.c), [14029bb88](evidence/static/14029bb88.c) | Exact ID predicate retained; last registered lock wins |
-| Extra2/3 and guild tail layout | [14029404c](evidence/static/14029404c.c), prior items reader1402753f4 | Implemented parser; signed lists/truncation/tail tests |
-| Adventure/team/guild collision | [14028e780](evidence/static/14028e780.c) | Partially researched, not implemented |
-| Transient door opening presentation | [1402508f8](evidence/static/1402508f8.c), tile+0x4c | Not implemented |
+| Access-door and VIP predicates | 14028e780, predicate-assembly.json | Implemented; native denied/owner endpoints checked |
+| Own/parent/world permission precedence | 1402928b8, access-assembly.json | Implemented; parsed/synthetic tests |
+| Public tile, owner and exact access list | 1402972f0 | Implemented; five-mode network probe |
+| Actor argument is userID+0x1e4 | avatar-update-assembly.json, 140242268, 140255e28 | Implemented; native IDs read |
+| World lock IDs and registration | 14027c04c, 14029bb88 | Exact ID predicate retained; last registered lock wins |
+| Extra2/3 and guild tail layout | 14029404c, prior items reader1402753f4 | Implemented parser; signed lists/truncation/tail tests |
+| Adventure/team/guild collision | 14028e780 | Partially researched, not implemented |
+| Transient door opening presentation | 1402508f8, tile+0x4c | Not implemented |
 
 Modern metadata authority is the directly decoded
 `Growtopia v2-994/items.dat`, version26,16434records,5713975bytes, SHA256
 `0482dec215c2a579e1dab182016d0d11c7fe24ec73f53243e871795a66230b2a`.
-[Catalog](evidence/catalog.json) contains IDs, category, collision and native
+Catalog contains IDs, category, collision and native
 property flags. `catalog-probe.py` uses the existing checked modern decoder;
 no legacy file was used as metadata authority. Modern values do not establish
 compatibility with the native network item reader.
@@ -57,7 +57,7 @@ were unchanged. `read-native-collision.py` verifies the executable path,
 PID/module identity and fresh ASLR base on every read. It uses only
 QueryFullProcessImageName/Toolhelp/ReadProcessMemory, no writes or injection.
 
-[Raw snapshots](evidence/runtime-pid30168/) contain UTC timestamps, module hash,
+Raw snapshots contain UTC timestamps, module hash,
 PID30168, module base0x7ff6f2e50000 and raw128-byte tile records. These are
 historical addresses, not constants for future probes. For example:
 app global RVA0x40a730 =0x14040a730-0x140000000;
@@ -136,7 +136,7 @@ The native comparison listener remains on UDP17091/HTTP80 for the user's scene.
 Raw session logs remain under `title-client/target/door-fixture/logs/`:
 native `session-2026-10-11T22-58-55.657Z-pid33816` and isolated final probe
 `session-2026-10-11T23-11-48.304Z-pid17660`. Each has traffic payloads and
-input hashes. Retained probe output/manifest is [evidence/validation](evidence/validation/).
+input hashes. Retained probe output/manifest is evidence/validation.
 
 Final verification:127 tests passed with `cargo test --locked --no-default-features`;
 release build/package succeeded and the packaged executable passed all five

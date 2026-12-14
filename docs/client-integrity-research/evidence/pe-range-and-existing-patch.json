@@ -1,5 +1,5 @@
 {
-  "source": ".\\Growtopia v2-994\\Growtopia.exe",
+  "source": "Growtopia v2-994\\Growtopia.exe",
   "sha256": "924df8d59c759f61233eb6ee7b154ecbe73cba6be65081a485a26bfe35a006df",
   "image_base": "0x140000000",
   "hash_rva_start": "0x1000",
@@ -71,7 +71,7 @@
     }
   ],
   "existing_debuggable": {
-    "path": ".\\patched\\Growtopia-v2.994-debuggable\\Growtopia.debuggable.exe",
+    "path": "patched\\Growtopia-v2.994-debuggable\\Growtopia.debuggable.exe",
     "sha256": "fa718d125327c089f17bc07970d10e6dc807d178b34aeca916359fb3720e1a73",
     "integrity_gate_rva": "0x1abc44",
     "original_bytes": "0f85ec000000",

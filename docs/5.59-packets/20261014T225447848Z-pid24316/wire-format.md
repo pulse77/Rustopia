@@ -28,7 +28,7 @@ Application type 4 has a 56-byte update header at +4, with extension beginning a
 | 56 | u32 | Extension byte length when flag `0x8` is present |
 | 60 onward | Bytes | Bounded extension, followed by observed trailer bytes |
 
-The decoder verifies extension bounds. All 813 headers are indexed in [update-headers.json](evidence/update-headers.json). A header-only interpretation is inappropriate for map, tile-extra and inventory extensions.
+The decoder verifies extension bounds. All 813 headers are indexed in update-headers.json. A header-only interpretation is inappropriate for map, tile-extra and inventory extensions.
 
 ## VariantList callbacks
 
@@ -65,7 +65,7 @@ Modern redirects use slot6 (#4), so the 2.994 reconstruction's six-slot cap cann
 | 6 | 0 | 17 | Textual event/analytics instructions, not user chat |
 | 7 | 0 | 4 | Five-byte control messages: trailing00 three times and01 once |
 
-Counts sum to 883. Individual callback counts, including 284 `OnClearItemTransforms`, are retained in [capture-summary.json](evidence/capture-summary.json). Do not mistake initialization callback bursts for individual user actions.
+Counts sum to 883. Individual callback counts, including 284 `OnClearItemTransforms`, are retained in capture-summary.json. Do not mistake initialization callback bursts for individual user actions.
 
 Follow-up implementation,2026-10-16–17: all five TX21 word12 values match the
 existing HashString over the **decimal ASCII RX22 challenge**. The Rust helper

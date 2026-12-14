@@ -1,6 +1,6 @@
 # Windows 2.994 server connection research
 
-Static investigation, 2026-10-08. This maps a bounded connection path for the next Rust/Bevy milestone. No original runtime was launched, no live-memory reading, and no network requests or credentials sent. The first playable target is a controlled/private server compatible with 2.994. The user identifies `./GrowtopiaServer/server` as a limited working test server supporting login, world entry and block breaking, and authorizes later launch for validation. This pass did not run or independently verify it. The original Windows binary remains protocol authority; server behavior is a practical test fixture, not evidence of full client compatibility.
+Static investigation, 2026-10-08. This maps a bounded connection path for the next Rust/Bevy milestone. No original runtime was launched, no live-memory reading, and no network requests or credentials sent. The first playable target is a controlled/private server compatible with 2.994. The user identifies `GrowtopiaServer/server` as a limited working test server supporting login, world entry and block breaking, and authorizes later launch for validation. This pass did not run or independently verify it. The original Windows binary remains protocol authority; server behavior is a practical test fixture, not evidence of full client compatibility.
 
 ## Evidence and confidence
 

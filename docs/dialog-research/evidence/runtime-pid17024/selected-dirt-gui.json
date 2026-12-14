@@ -1,7 +1,7 @@
 {
   "utc": "2026-10-11T19:04:51.080011+00:00",
   "pid": 17024,
-  "executable": ".\\patched\\Growtopia-v2.994-debuggable\\Growtopia.debuggable.exe",
+  "executable": "patched\\Growtopia-v2.994-debuggable\\Growtopia.debuggable.exe",
   "module_base": "0x7ff6193e0000",
   "module_size": 5468160,
   "sha256": "fa718d125327c089f17bc07970d10e6dc807d178b34aeca916359fb3720e1a73",

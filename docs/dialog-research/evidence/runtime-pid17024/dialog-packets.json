@@ -1,5 +1,5 @@
 {
-  "source": ".\\title-client\\target\\dialog-fixture\\logs\\session-2026-10-11T19-09-41.836Z-pid25120\\traffic.jsonl",
+  "source": "title-client\\target\\dialog-fixture\\logs\\session-2026-10-11T19-09-41.836Z-pid25120\\traffic.jsonl",
   "snapshot_sha256": "66e9feaac61ab0bd2cef0904126db87aeba1d3ddb28ed731b2b717e1b0bbe161",
   "source_event_count_at_snapshot": 516,
   "packets": [

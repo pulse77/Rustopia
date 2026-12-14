@@ -16,11 +16,11 @@ Investigated and implemented 2026-10-11, continuing the [traffic-analysis queue]
 ## Evidence
 
 - Ghidra project `GrowtopiaReversal-v2.994`, explicit program `/WindowsGame/Growtopia v2-994/Growtopia.exe`, image base `0x140000000`. [Static grammar, callbacks and provenance](static-records.md), with retained decompilation/assembly and four saved bookmarks.
-- The approved patched reference process was verified as PID17024, exact executable path, module base `0x7ff6193e0000`, size5468160. Each memory probe rechecks identity and module base rather than reusing these historical addresses. App-global address: `0x7ff6193e0000 + (0x14040a730 - 0x140000000) = 0x7ff6197ea730`. App pointer `0x520880`, game pointer `0x900eca0`, selected item at `game+0x1f0` was2. [Identity](evidence/runtime-pid17024/identity.json).
-- User prepared TEST with Dirt2 x10. Native Info request independently reported count10. User supplied [Drop screenshot](evidence/runtime-pid17024/user-drop-open.png). Screenshot and held-open memory snapshot are separate opens of the same fixture payload, not simultaneous/frame-accurate captures.
-- [Held-open geometry](evidence/runtime-pid17024/drop-open.json) and [styles/input properties](evidence/runtime-pid17024/drop-styles.json) were read with `ReadProcessMemory`, without remote writes, suspension or code injection. [Probe source](read-native-dialog.py) reads text only under an explicitly named `probe_*` dialog; an unscoped run collects only basic geometry.
+- The approved patched reference process was verified as PID17024, exact executable path, module base `0x7ff6193e0000`, size5468160. Each memory probe rechecks identity and module base rather than reusing these historical addresses. App-global address: `0x7ff6193e0000 + (0x14040a730 - 0x140000000) = 0x7ff6197ea730`. App pointer `0x520880`, game pointer `0x900eca0`, selected item at `game+0x1f0` was2. Identity.
+- User prepared TEST with Dirt2 x10. Native Info request independently reported count10. User supplied Drop screenshot. Screenshot and held-open memory snapshot are separate opens of the same fixture payload, not simultaneous/frame-accurate captures.
+- Held-open geometry and styles/input properties were read with `ReadProcessMemory`, without remote writes, suspension or code injection. [Probe source](read-native-dialog.py) reads text only under an explicitly named `probe_*` dialog; an unscoped run collects only basic geometry.
 - Sky was initialized through the Windows computer-use skill but exposed only Brave windows, not Growtopia. No automated native clicks or screenshots were obtained. The user performed native actions and supplied the image; shell process inspection was used for identity, not as a screenshot/UI-automation substitute. REA reported available Ghidra support but returned no behavioral dossier; Ghidra provided the actual function evidence.
-- [Sanitized native packets](evidence/runtime-pid17024/dialog-packets.json) retain only fixture dialog payloads and inventory action requests. Native Drop submission seq176 is type2 with `dialog_name|probe_drop`, `itemID|2|`, `count|1`; ordinary OK has no `buttonClicked`. Info submission seq254 has no count field. Native allocations included an ignored extra byte, including nonzero garbage on Info; reconstruction sends deterministic framing instead.
+- Sanitized native packets retain only fixture dialog payloads and inventory action requests. Native Drop submission seq176 is type2 with `dialog_name|probe_drop`, `itemID|2|`, `count|1`; ordinary OK has no `buttonClicked`. Info submission seq254 has no count field. Native allocations included an ignored extra byte, including nonzero garbage on Info; reconstruction sends deterministic framing instead.
 
 ### Settled Drop Measurements
 
@@ -38,7 +38,7 @@ Coordinates below are native logical1024x768, relative to each entity's parent. 
 | cancel / OK borders | 15,209.7969 /223.3077,209.7969 | 168.3077 x67.2308 /156 x67.2308 |
 | quick exit | 776.8666,-12 | 45 square |
 
-Windows input constructor `1401ef618` measures lowercase `w` at `14035382c`, not uppercase W. [Static literal](evidence/static/input-width-literal.json), [font helper recovery](evidence/static/font-sizing.json), and native width agree. Parser size tokens are initial selectors; layout helpers can choose the actual font, as the measured font1 textbox/input illustrates.
+Windows input constructor `1401ef618` measures lowercase `w` at `14035382c`, not uppercase W. Static literal, font helper recovery, and native width agree. Parser size tokens are initial selectors; layout helpers can choose the actual font, as the measured font1 textbox/input illustrates.
 
 ## Implemented
 

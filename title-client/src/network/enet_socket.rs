@@ -1,11 +1,10 @@
 //! Growtopia's optional ENet client packet header.
 //!
-//! The reference client library sets `usingNewPacketForClient` for modern live
-//! connections. Its wire header is integrity[3], peerID, sentTime rather than
-//! the usual peerID, sentTime. This adapter keeps rusty_enet's state machine
-//! private and changes only the datagram boundary for an explicitly enabled
-//! client connection. Server packets remain in the standard format, matching
-//! the local reference client's `usingNewPacketForServer = 0` client setup.
+//! Modern live connections use an alternate client wire header:
+//! integrity[3], peerID, sentTime rather than the usual peerID, sentTime.
+//! This adapter keeps rusty_enet's state machine private and changes only the
+//! datagram boundary for an explicitly enabled client connection. Server
+//! packets remain in the standard format.
 use rusty_enet::{Compressor, MTU_MAX, PacketReceived, RangeCoder, Socket, SocketOptions};
 use std::io;
 use std::net::{SocketAddr, UdpSocket};

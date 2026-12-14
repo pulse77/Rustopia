@@ -12,7 +12,7 @@ Windows x86-64, image base 140000000. Static decompilation of 1401dfbdc
 reads the text draft, clears the input field, concatenates `action|input\n|text|`
 (string 140352820; reference 1401dfe7f), and calls 14028503c with application
 type 2 when connected. No command-specific branch was observed in this routine.
-Raw decompilation is retained in [evidence](evidence/chat-send-windows.json);
+Raw decompilation is retained in evidence;
 the verified source mapping is also saved as a Ghidra bookmark.
 
 `Session::send_chat` uses that envelope for ordinary text and intact slash

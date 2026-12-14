@@ -200,9 +200,9 @@ artifact. Neither runtime access nor an unpacked image was established here.
 
 ```powershell
 python docs/5.59-exe/evidence/inspect_pe.py `
-  '%LOCALAPPDATA%\Growtopia\Growtopia.exe'
+  "$env:LOCALAPPDATA\Growtopia\Growtopia.exe"
 python docs/5.59-exe/evidence/decode_entry_dispatch.py `
-  '%LOCALAPPDATA%\Growtopia\Growtopia.exe'
+  "$env:LOCALAPPDATA\Growtopia\Growtopia.exe"
 ```
 
 Both scripts only read the target. `--output` optionally writes the requested

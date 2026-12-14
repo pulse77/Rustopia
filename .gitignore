@@ -1,12 +1,23 @@
 # Original game assets and reference binaries are supplied separately.
 /Growtopia v2-994/
 /patched/
+/references/
 *.exe
 *.dll
 *.apk
 *.so
 *.pdb
+*.obj
 *.dat
+
+# Screenshots can capture local paths, account names or chat; they are not
+# published. Generated images belong under the ignored build/validation dirs.
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.bmp
+*.webp
 
 # Local decoded saves can contain credentials.
 /tools/*.decoded.json

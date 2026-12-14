@@ -60,6 +60,7 @@ pub enum Action {
     TradeAccept,
     TradeCancel,
     TradePanel,
+    RemoveOffer(u16),
     SelectItem(u16),
     InventoryPage(i32),
     WorldMenu,

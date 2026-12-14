@@ -8,7 +8,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 if (![Environment]::Is64BitProcess) { throw 'Use 64-bit PowerShell.' }
-$expectedExe = '%LOCALAPPDATA%\Growtopia\Growtopia.exe'
+$expectedExe = Join-Path $env:LOCALAPPDATA 'Growtopia\Growtopia.exe'
 $expectedHash = '04B009110C620DB5E935744DDB7B94834BD0683F1A2630D8F6FEE71817771321'
 $clients = @(Get-CimInstance Win32_Process -Filter "Name='Growtopia.exe'" |
     Where-Object { $_.ExecutablePath -eq $expectedExe -and (!$ClientProcessId -or $_.ProcessId -eq $ClientProcessId) })

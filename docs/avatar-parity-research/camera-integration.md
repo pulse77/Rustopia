@@ -8,7 +8,7 @@ Read alongside [shared index](README.md), [existing movement research](../player
 
 Explicit Windows program `Growtopia.exe`, project `GrowtopiaReversal-v2.994`, path `/WindowsGame/Growtopia v2-994/Growtopia.exe`, x86-64 image base `140000000`. Android `libgrowtopia.so` names guided discovery and matched call structure/formulas; no Android offsets were transferred without Windows inspection. All addresses are static virtual addresses; relocate before runtime use.
 
-Raw results under [evidence/camera](evidence/camera/) preserve warnings and incorrect inferred types. The HTTP read-only xref endpoint was discovered from the configured bridge URL and its `/mcp/schema`; initial/followup/network xref JSON records retain the callers. This pass intentionally leaves uncertain types unnamed.
+Raw results under evidence/camera preserve warnings and incorrect inferred types. The HTTP read-only xref endpoint was discovered from the configured bridge URL and its `/mcp/schema`; initial/followup/network xref JSON records retain the callers. This pass intentionally leaves uncertain types unnamed.
 
 | Role | Windows | Android discovery | Raw evidence |
 |---|---|---|---|
@@ -127,7 +127,7 @@ Apply `140243228` ordinarily stores sample-position minus avatar-position at ava
 
 Coordinated avatar-agent recovery separately establishes `OnSetPos 140243b90` (avatar evidence `windows-correction-manager.json`): direct vec2 copy to avatar +8/+c; zero both encoded velocities; refresh +0x304 from current tile's u16+0xc or -2; clear +0x185/+0x186 and +0x1d9; set visual state +0x165c to2; force sender +0x8c when present; run local integrity/controller reset `140254880` when receiver is absent. It does **not visibly clear fractional remainders +0x134/+0x138**, jump-held/pending or grounded in the callback. There is no explicit camera-snap call there; the subsequent camera update follows the newly assigned position. Audit helper effects and runtime ordering before expanding this to a complete correction contract.
 
-Coordinator follow-up: [overview](overview.md) and [Windows reconciliation evidence](evidence/integration/windows-remote-consumption.json) now close part of the displacement-consumption gap. Receiver sampling occurs at avatar-update entry. Remote offscreen/low-threshold motion adds displacement directly; the overlapping enabled path resets fractional remainders, then uses either direct bit0 movement or collision filtering of the received displacement. This is static recovery, not remote-runtime acceptance. Explicit local OnSetPos is separately traced in the avatar report.
+Coordinator follow-up: [overview](overview.md) and Windows reconciliation evidence now close part of the displacement-consumption gap. Receiver sampling occurs at avatar-update entry. Remote offscreen/low-threshold motion adds displacement directly; the overlapping enabled path resets fractional remainders, then uses either direct bit0 movement or collision filtering of the received displacement. This is static recovery, not remote-runtime acceptance. Explicit local OnSetPos is separately traced in the avatar report.
 
 ## Spawn integration and unresolved boundaries
 

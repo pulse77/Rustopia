@@ -84,8 +84,8 @@ no Android or 5.59 layout was transferred to this legacy path.
 - `1401bb140`: the occupied-foreground branch checks seed predicate
   `1401ab618` and planted-tree predicate `14028f024`, then reaches local build
   `140244d94` when the reload check permits it. See the retained raw
-  [cursor decompilation](../interaction-research/evidence/windows-cursor-interaction.json)
-  and the [focused excerpt](evidence/windows-cursor-interaction.c).
+  cursor decompilation
+  and the focused excerpt.
 - `1401ab618`: fresh Ghidra decompilation confirms action `0x13` (19), plus
   a separate action112 seed-carrying sucker branch. This implementation covers
   ordinary seeds; sucker interactions remain outside this slice.

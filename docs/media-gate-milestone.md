@@ -127,7 +127,7 @@ when hashes differ. For normal use, select the supplied modern database and its
 assets with `--gameDir`; the server converts to network version 3 in memory:
 
 ```powershell
-.\GrowtopiaServer\server\run.cmd --http-port 17092 --gameDir ".\Growtopia v2-994"
+.\GrowtopiaServer\server\run.cmd --http-port 17092 --gameDir "Growtopia v2-994"
 .\title-client\target\debug\growtopia-rs.exe --server 127.0.0.1:17091
 ```
 

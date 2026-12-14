@@ -4,11 +4,10 @@
 use super::*;
 #[path = "trade_view.rs"]
 mod trade_view;
-use std::collections::BTreeMap;
 
 #[derive(Default, Debug, PartialEq)]
 pub struct Offer {
-    slots: BTreeMap<u16, u16>,
+    slots: Vec<(u16, u16)>,
     locked: bool,
     accepted: bool,
 }
@@ -36,9 +35,10 @@ impl Offer {
                     };
                     let id = number()?;
                     let amount = number()?;
-                    if offer.slots.len() >= 200 || offer.slots.insert(id, amount).is_some() {
+                    if offer.slots.len() >= 200 || offer.slots.iter().any(|&(key, _)| key == id) {
                         return Err("invalid trade slot".into());
                     }
+                    offer.slots.push((id, amount));
                 }
                 Some("locked") => offer.locked = fields.next() == Some("1"),
                 Some("accepted") => offer.accepted = fields.next() == Some("1"),
@@ -262,10 +262,10 @@ mod tests {
         ))
         .unwrap();
         let state = s.trade.as_ref().unwrap();
-        assert_eq!(state.mine.slots[&2], 131);
+        assert_eq!(state.mine.slots[0].1, 131);
         assert!(!state.theirs.accepted);
         assert!(s.callback(status(17, "add_slot|2|bad")).is_err());
-        assert_eq!(s.trade.as_ref().unwrap().mine.slots[&2], 131);
+        assert_eq!(s.trade.as_ref().unwrap().mine.slots[0].1, 131);
         s.send_chat("/accept").unwrap();
         assert_eq!(
             s.take_outgoing().unwrap(),
@@ -374,6 +374,16 @@ mod tests {
             } else {
                 a.session.send_chat(&format!("/trade {b_id}")).unwrap();
             }
+            a.poll();
+            wait_for(&mut b, "request", |s| {
+                s.console.iter().any(|m| m.contains("wants to trade"))
+            });
+            assert!(!b.session.trading() && !a.session.trading());
+            b.session.console.clear();
+            b.session
+                .send_chat(&format!("/trade {}", a.session.avatars.local_id.unwrap()))
+                .unwrap();
+            b.poll();
             wait_for(&mut a, "start", |s| s.trade.is_some());
             wait_for(&mut b, "invite", |s| s.trade.is_some());
             a.session.send_chat("/offer 2").unwrap();
@@ -383,15 +393,17 @@ mod tests {
             a.session.dialog.as_mut().unwrap().inputs[0].value = "3".into();
             a.session.close_dialog(true);
             wait_for(&mut a, "own offer", |s| {
-                s.trade
-                    .as_ref()
-                    .is_some_and(|t| t.mine.slots.get(&2) == Some(&3))
+                s.trade.as_ref().is_some_and(|t| t.mine.slots == [(2, 3)])
             });
             wait_for(&mut b, "peer offer", |s| {
-                s.trade
-                    .as_ref()
-                    .is_some_and(|t| t.theirs.slots.get(&2) == Some(&3))
+                s.trade.as_ref().is_some_and(|t| t.theirs.slots == [(2, 3)])
             });
+            if button == "back" {
+                a.session.send_chat("/offer 2").unwrap();
+                wait_for(&mut a, "remove", |s| {
+                    s.trade.as_ref().unwrap().mine.slots.is_empty()
+                });
+            }
             a.session.send_chat("/accept").unwrap();
             b.session.send_chat("/accept").unwrap();
             a.poll();

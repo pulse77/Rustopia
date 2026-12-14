@@ -1,17 +1,25 @@
 // SPDX-License-Identifier: MIT
-// Single-threaded private listener. One stack per side, no escrow. Inventory
+// Single-threaded private listener. Four ordered stacks per side, no escrow. Inventory
 // stays authoritative until two distinct players confirm the same snapshot.
 #pragma once
 namespace modern_trade {
 using V=wire::Variant;
 struct Side {
     ENetPeer* partner=nullptr;
-    uint16_t item=0;
-    unsigned count=0;
+    std::vector<std::pair<uint16_t,unsigned>> slots;
+    unsigned pending=0;
     bool accepted=false, confirmed=false;
     uint64_t confirmation=0;
 };
 static std::map<ENetPeer*,Side> sides;
+struct Request { ENetPeer* target; enet_uint32 sent; };
+static std::map<ENetPeer*,Request> requests;
+static void clear_requests(ENetPeer* peer) {
+    for(auto it=requests.begin();it!=requests.end();) {
+        if(it->first==peer || it->second.target==peer) it=requests.erase(it);
+        else ++it;
+    }
+}
 static uint64_t sequence=0;
 
 static std::string clean(std::string value) {
@@ -29,6 +37,7 @@ static unsigned number(std::string value) {
     return n;
 }
 static void finish(ENetPeer* peer,const std::string& message, bool leaving=false) {
+    clear_requests(peer);
     auto it=sides.find(peer);
     if(it==sides.end()) return;
     auto partner=it->second.partner;
@@ -47,7 +56,7 @@ static void status(ENetPeer* peer,bool reset) {
         auto& side=sides.at(who);
         auto& actor=*world_players.at(who);
         std::string script;
-        if(side.count) script="add_slot|"+std::to_string(side.item)+"|"+std::to_string(side.count)+"\n";
+        for(auto [item,count]:side.slots) script+="add_slot|"+std::to_string(item)+"|"+std::to_string(count)+"\n";
         script+="locked|0\n";
         if(reset) script+="reset_locks|1\n";
         script+=side.accepted?"accepted|1\n":"accepted|0\n";
@@ -56,7 +65,12 @@ static void status(ENetPeer* peer,bool reset) {
     }
 }
 static std::string describe(const Side& side) {
-    return side.count?std::to_string(side.count)+" x item #"+std::to_string(side.item):"nothing";
+    std::string result;
+    for(auto [item,count]:side.slots) {
+        if(!result.empty()) result+=", ";
+        result+=std::to_string(count)+" x item #"+std::to_string(item);
+    }
+    return result.empty()?"nothing":result;
 }
 static void confirmation(ENetPeer* peer) {
     auto& mine=sides.at(peer);
@@ -67,7 +81,7 @@ static void confirmation(ENetPeer* peer) {
         auto& get=sides.at(give.partner);
         std::string script="add_label|big|Confirm trade with "+safe_name(world_players.at(give.partner)->name)+"|left|\n";
         script+="add_textbox|You give "+describe(give)+". You receive "+describe(get)+".|left|\n";
-        if(!get.count) script+="add_textbox|Warning! You will receive nothing.|left|\n";
+        if(get.slots.empty()) script+="add_textbox|Warning! You will receive nothing.|left|\n";
         // Fixture-specific revision prevents a stale accept from authorizing a different exchange.
         script+="embed_data|trade_revision|"+std::to_string(give.confirmation)+"\n";
         script+="add_button|accept|Do The Trade!|noflags|0|0|\nadd_button|back|Cancel|noflags|0|0|\nend_dialog|trade_confirm|||\n";
@@ -84,6 +98,18 @@ static bool handle(ENetPeer* peer,Session& player,const std::map<std::string,std
         for(auto& [other,target]:world_players) {
             if(other==peer || target->id!=id || target->phase!=Phase::world || other->state!=ENET_PEER_STATE_CONNECTED) continue;
             if(sides.count(peer)||sides.count(other)) break;
+            auto reverse=requests.find(other);
+            auto now=enet_time_get();
+            if(reverse==requests.end() || reverse->second.target!=peer || now-reverse->second.sent>=30000) {
+                requests[peer]={other,now};
+                auto msg=safe_name(player.name)+" wants to trade. Select Trade on them within 30 seconds.";
+                say(other,msg);
+                call(other,{V::str("OnTextOverlay"),V::str(msg)});
+                say(peer,"Trade request sent.");
+                return true;
+            }
+            clear_requests(peer);
+            clear_requests(other);
             sides.emplace(peer,Side{other});
             sides.emplace(other,Side{peer});
             call(peer,{V::str("OnStartTrade"),V::str(target->name),V::sint(target->id)});
@@ -116,10 +142,15 @@ static bool handle(ENetPeer* peer,Session& player,const std::map<std::string,std
             return true;
         }
         auto a=player.inventory, b=other.inventory;
-        if((mine.count && !a.remove(mine.item,mine.count)) ||
-           (theirs.count && !b.remove(theirs.item,theirs.count)) ||
-           (mine.count && !b.add(mine.item,mine.count)) ||
-           (theirs.count && !a.add(theirs.item,theirs.count))) {
+        auto remove=[](auto& bag,const Side& side) {
+            for(auto [item,count]:side.slots) if(!bag.remove(item,count)) return false;
+            return true;
+        };
+        auto add=[](auto& bag,const Side& side) {
+            for(auto [item,count]:side.slots) if(!bag.add(item,count)) return false;
+            return true;
+        };
+        if(!remove(a,mine) || !remove(b,theirs) || !add(b,mine) || !add(a,theirs)) {
             finish(peer,"Trade canceled. Check stacks and inventory space.");
             return true;
         }
@@ -142,23 +173,32 @@ static bool handle(ENetPeer* peer,Session& player,const std::map<std::string,std
         return true;
     }
     const auto id=number(get("itemID"));
-    if(!id || id>65535 || id==18 || id==32 || !player.inventory.quantity(uint16_t(id))) {
-        say(peer,"Cannot offer that item.");
-        return true;
+    auto slot=mine.slots.begin();
+    while(slot!=mine.slots.end() && slot->first!=id) ++slot;
+    bool select=action=="mod_trade";
+    if(!select && mine.pending!=id) return true;
+    mine.pending=0;
+    if(select && slot!=mine.slots.end()) {
+        mine.slots.erase(slot);
+    } else {
+        if(!id || id>65535 || id==18 || id==32 || slot!=mine.slots.end() || mine.slots.size()>=4) {
+            say(peer,"Cannot offer that item. Check your four slots.");
+            return true;
+        }
+        const auto available=player.inventory.quantity(uint16_t(id));
+        if(select && available>1) {
+            mine.pending=id;
+            auto script="add_label|big|Offer item #"+std::to_string(id)+"|left|\nadd_text_input|count|Amount|"+std::to_string(available)+"|5|\nembed_data|itemID|"+std::to_string(id)+"\nend_dialog|trade_item|Cancel|OK|\n";
+            call(peer,{V::str("OnDialogRequest"),V::str(script)});
+            return true;
+        }
+        auto amount=select?1u:number(get("count"));
+        if(!amount || amount>available) {
+            say(peer,"Invalid trade amount.");
+            return true;
+        }
+        mine.slots.emplace_back(uint16_t(id),amount);
     }
-    const auto available=player.inventory.quantity(uint16_t(id));
-    if(action=="mod_trade") {
-        auto script="add_label|big|Offer item #"+std::to_string(id)+"|left|\nadd_text_input|count|Amount|"+std::to_string(available)+"|5|\nembed_data|itemID|"+std::to_string(id)+"\nend_dialog|trade_item|Cancel|OK|\n";
-        call(peer,{V::str("OnDialogRequest"),V::str(script)});
-        return true;
-    }
-    auto amount=number(get("count"));
-    if(!amount || amount>available) {
-        say(peer,"Invalid trade amount.");
-        return true;
-    }
-    mine.item=uint16_t(id);
-    mine.count=amount;
     mine.accepted=theirs.accepted=false;
     status(peer,true);
     for(auto p:{peer,partner}) call(p,{V::str("OnTextOverlay"),V::str("The deal has changed")});

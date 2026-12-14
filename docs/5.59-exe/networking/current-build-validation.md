@@ -13,7 +13,7 @@ existing elevated capture controller performed the explicitly requested DLL
 Start and Stop. No executable file was patched.
 
 Aggregate results are retained in
-[evidence/current-build-validation-20261213.json](evidence/current-build-validation-20261213.json).
+evidence/current-build-validation-20261213.json.
 Raw payloads remain outside Git beneath `%LOCALAPPDATA%\GrowtopiaRewrite\analysis`.
 
 ## Current ENet addresses

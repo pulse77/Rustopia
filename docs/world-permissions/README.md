@@ -37,21 +37,21 @@ Full item-specific permission and native protocol parity are not established.
 Windows authority is `/WindowsGame/Growtopia v2-994/Growtopia.exe` in Ghidra
 project `GrowtopiaReversal-v2.994`. REA skill guidance was applied; retained
 Ghidra results supplied behavior, not a new REA dossier. Existing Windows
-[1402928b8](../door-collision-research/evidence/static/1402928b8.c),
-[1402972f0](../door-collision-research/evidence/static/1402972f0.c), and
-[14027c04c](../door-collision-research/evidence/static/14027c04c.c) establish
+1402928b8,
+1402972f0, and
+14027c04c establish
 permission precedence, signed owner/public/access membership and lock IDs.
 Android ABI offsets were not transferred. Three verified permission/reconnect
 bookmarks were saved on that explicit Windows program; see
-[annotation results](evidence/ghidra-annotations.json).
+annotation results.
 
-The user's [green-key screenshot](evidence/native-owner-green-key.png) was an
-owner scene. [Server lines](evidence/native-owner-server-log.txt) record
+The user's green-key screenshot was an
+owner scene. Server lines record
 owner702=user702 and an accepted dirt break, explaining that observation.
 
 Only patched `Growtopia.debuggable.exe` was used for live comparison. The
 read-only helper verifies process path, module identity and fresh ASLR base.
-[Native denied snapshot](evidence/native-denied-state-after-user-test.json)
+Native denied snapshot
 records PID33040, base0x7ff747520000, user704, owner999, empty access, and public
 flag0x80 on the second vent. These addresses are historical, not constants.
 App global RVA0x40a730=0x14040a730-0x140000000; runtime global0x7ff74792a730.
@@ -61,8 +61,8 @@ checked by `docs/door-collision-research/read-native-collision.py`.
 The user confirmed that only the public second vent allowed passage, and
 reported reconnecting after denied punches. Refusal traces contain no malformed
 packet errors or explicit application kicks. New schema-discovered Ghidra HTTP
-decompilation is retained for [1401c8860](evidence/1401c8860.c) and
-[1401c5c08](evidence/1401c5c08.c). The existing event loop1401c5778 schedules
+decompilation is retained for 1401c8860 and
+1401c5c08. The existing event loop1401c5778 schedules
 2000ms **reconnection after a disconnect event**. This does not prove a two-second
 per-edit response timeout. The underlying cause of the earlier disconnect is
 not established by these static routines.
@@ -72,11 +72,11 @@ entered the already-authenticated TEST selector, punched dirt49,25 twice, gave
 five Dirt blocks via the local fixture command, selected Dirt and tried placing
 at49,24. Physical key events were needed for the native custom chat field;
 Unicode `type_text` did not insert text. No authentication dialog was automated.
-[Final frame](evidence/native-denied-after-reconciliation.png) shows the red key,
-refusal, empty target and stack5. [Live raw state](evidence/native-denied-final.json)
+Final frame shows the red key,
+refusal, empty target and stack5. Live raw state
 confirms user701, owner999, unchanged dirt49,25=2 and empty49,24=0. The helper's
 new bounded `--tile X,Y` option adds those exact targets to the existing probe.
-[Server trace](evidence/native-reconciliation-server-log.txt) records both
+Server trace records both
 refused punches and the placement, unchanged-state replies and further packets
 on the same endpoint56191 through20:55:32 local server log time, over40seconds
 after placement20:54:51. No disconnect/reconnect occurred in this tested slice.
@@ -92,12 +92,12 @@ refuses both placement and breaking, with no disconnect after punching a block.
   `title-client/dist/growtopia-rs.exe` was refreshed.
 - C++ policy checks pass for forged IDs, atomic denial, both layers, seeds,
   harvesting, pickup/drop, malformed references and lock lifecycle.
-- [Two-peer result](evidence/network-result.json) and
-  [stdout](evidence/network-stdout.txt) cover normal lock placement, forged
+- Two-peer result and
+  stdout cover normal lock placement, forged
   edit/pickup/dialog rejection, grant/revoke/public, owner-only removal and
   unlock broadcasts against an isolated regular supplied server.
-- [Door result](evidence/door-probe-result.json) and
-  [stdout](evidence/door-probe-stdout.txt) cover all five modes and direct
+- Door result and
+  stdout cover all five modes and direct
   packets bypassing Rust's guard. These establish fixture interoperability.
 
 Run against fresh disposable listeners:

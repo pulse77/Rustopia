@@ -1,6 +1,6 @@
 # Worlds, connections, chat coverage and other recorded actions
 
-Evidence is [the complete packet index](evidence/packet-index.csv), [selected exact action/callback payloads](evidence/worlds-and-other-actions.json) and [map structural projections](evidence/world-structure.json). Sequence numbers include connection events. Elapsed times use QPC frequency10000000 and first event9117474871165. All requests below are recorded modern5.59 behavior; no network requests were replayed.
+Evidence is the complete packet index, selected exact action/callback payloads and map structural projections. Sequence numbers include connection events. Elapsed times use QPC frequency10000000 and first event9117474871165. All requests below are recorded modern5.59 behavior; no network requests were replayed.
 
 ## Connection and initial world lifecycle
 

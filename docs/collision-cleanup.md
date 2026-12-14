@@ -35,7 +35,7 @@ evidence here came from the existing Ghidra project, not a REA dossier.
 Reference executable SHA256:
 `924df8d59c759f61233eb6ee7b154ecbe73cba6be65081a485a26bfe35a006df`.
 
-Raw tool results are retained in [the collision evidence](evidence/collision-cleanup/).
+Raw tool results are retained in the collision evidence.
 
 - `14023e024` performs support/controller updates, predictive contacts, jump
   processing, then the actual X/Y movement sweep. Assembly at14023f1ff calls

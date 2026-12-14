@@ -1116,6 +1116,13 @@ impl Client {
                 }
             }
             Action::TradePanel => {}
+            Action::RemoveOffer(id) => {
+                if let Some(connection) = &mut self.connection
+                    && let Err(e) = connection.session.send_chat(&format!("/offer {id}"))
+                {
+                    connection.session.interaction_hint = e;
+                }
+            }
             Action::TradeAccept | Action::TradeCancel => {
                 if let Some(connection) = &mut self.connection {
                     let cmd = if action == Action::TradeAccept {

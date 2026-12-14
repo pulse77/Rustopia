@@ -3,7 +3,7 @@
 ## Sources and method
 
 REA opened the supplied Growtopia v2-994/Growtopia.exe and returned the recursive
-entity lookup dossier. [Retained projection](evidence/rea-entity-lookup.json)
+entity lookup dossier. Retained projection
 includes its SHA-256 and evidence ID. The live Ghidra bridge reported project
 GrowtopiaReversal-v2.994 with /WindowsGame/Growtopia v2-994/Growtopia.exe at
 0x140000000. All bridge requests selected Growtopia.exe explicitly. Eight
@@ -37,9 +37,9 @@ or executable patch is installed. The source is in
 
 ## Validation limits
 
-[Snapshots](evidence/live.jsonl) include native timestamps, hierarchy and
-measurements, including the earlier unsuccessful direction trials. [Fixture
-events](evidence/fixture.jsonl) are selected fields from the private listener
+Snapshots include native timestamps, hierarchy and
+measurements, including the earlier unsuccessful direction trials. Fixture
+events are selected fields from the private listener
 session-2026-12-12T16-08-23.535Z-pid7280 traffic.jsonl. Connection 8
 received hello world at seq 2809 and queued the corresponding echo at 2814.
 This was a separate native submission after the earlier keyboard experiment.
@@ -104,7 +104,7 @@ lets Windows handle exceptions. Bookmarks saved for 20ee5c, 2c3c54 and 289590.
 Fresh process 16836 (base 0x7ff6b3890000) ran gt_test_world_chat using
 the previously configured profile. Listener 7280, connection 12, recorded
 the TEST join at 3905, exact NUL-terminated hello world at 3956 and queued
-echo at 3963. [Filtered capture](evidence/guest-chat.jsonl) excludes raw
+echo at 3963. Filtered capture excludes raw
 payloads and account data. The terminator observer still reported false.
 The server receipt proves delivery to the fixture. Echo display was not tested.
 
@@ -113,7 +113,7 @@ WorldSelectMenu unattended. The selector name_input_box accepted TEST via
 the InputTextRender text variant setter 0985f0. After joining, ConsoleInputBox
 accepted and cleared a probe without sending. OnButtonSelected opened MENU.
 Generic Back raised a system error. Routing the discovered Back ID to 21dd18
-restored GameMenu. [Live samples](evidence/native-controls.json) include
+restored GameMenu. Live samples include
 the pause labels, panel transitions, jump and landing. IDs are ephemeral.
 
 The inventory callback at base +201430 receives a type-6 variant referencing
@@ -150,7 +150,7 @@ included in the copy. The fixture supplied three dirt and one dirt seed
 for testing. Dropping one dirt produced RX 672, spawn 677 and confirmation
 680, followed by pickup 693/698. No generic command tool is exposed.
 
-[Live results](evidence/actions.jsonl) and [filtered request/response pairs](evidence/tile-ack.jsonl)
+Live results and filtered request/response pairs
 retain the first 60 application bytes for each sampled tile packet. 1a9668
 takes the logic object, tile pointer and item. 1aa994 and 1aa8f4 provide
 reach. The bridge applies a conservative avatar rectangle and uses native

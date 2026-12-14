@@ -8,7 +8,7 @@ The live Ghidra project was `GrowtopiaReversal-v2.994`. Explicit targets were `G
 
 No original client was launched, attached, or read in this pass. `read_memory` here read Ghidra's static program bytes, including zero-initialized globals; it did **not** read process memory. REA target/session ownership remains with the parent investigation. Behavioral evidence came from the existing Ghidra MCP and its advertised read-only `/get_xrefs_to` HTTP endpoint, discovered through `/mcp/schema` at the connected instance (`http://127.0.0.1:8089`).
 
-Raw output is retained in [evidence/player-movement](evidence/player-movement/). JSON files contain Ghidra responses or address-keyed decompilation text. Five corroborated Windows matches received `Growtopia2.994-Movement` bookmarks and the Windows program was saved. No speculative types or renames were applied.
+Raw output is retained in evidence/player-movement. JSON files contain Ghidra responses or address-keyed decompilation text. Five corroborated Windows matches received `Growtopia2.994-Movement` bookmarks and the Windows program was saved. No speculative types or renames were applied.
 
 ## Function map
 

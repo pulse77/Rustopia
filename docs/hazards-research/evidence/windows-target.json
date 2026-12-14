@@ -2,11 +2,11 @@
   "content": [
     {
       "type": "text",
-      "text": "{\"program_name\":\"Growtopia.exe\",\"executable_path\":\"/./Growtopia v2-994/Growtopia.exe\",\"architecture\":\"x86\",\"compiler\":\"windows\",\"language\":\"x86:LE:64:default\",\"endian\":\"little\",\"address_size_bits\":64,\"base_address\":\"140000000\",\"memory_blocks\":11,\"total_memory_size\":5444372,\"function_count\":19543,\"symbol_count\":71682}"
+      "text": "{\"program_name\":\"Growtopia.exe\",\"executable_path\":\"Growtopia v2-994/Growtopia.exe\",\"architecture\":\"x86\",\"compiler\":\"windows\",\"language\":\"x86:LE:64:default\",\"endian\":\"little\",\"address_size_bits\":64,\"base_address\":\"140000000\",\"memory_blocks\":11,\"total_memory_size\":5444372,\"function_count\":19543,\"symbol_count\":71682}"
     }
   ],
   "structuredContent": {
-    "result": "{\"program_name\":\"Growtopia.exe\",\"executable_path\":\"/./Growtopia v2-994/Growtopia.exe\",\"architecture\":\"x86\",\"compiler\":\"windows\",\"language\":\"x86:LE:64:default\",\"endian\":\"little\",\"address_size_bits\":64,\"base_address\":\"140000000\",\"memory_blocks\":11,\"total_memory_size\":5444372,\"function_count\":19543,\"symbol_count\":71682}"
+    "result": "{\"program_name\":\"Growtopia.exe\",\"executable_path\":\"Growtopia v2-994/Growtopia.exe\",\"architecture\":\"x86\",\"compiler\":\"windows\",\"language\":\"x86:LE:64:default\",\"endian\":\"little\",\"address_size_bits\":64,\"base_address\":\"140000000\",\"memory_blocks\":11,\"total_memory_size\":5444372,\"function_count\":19543,\"symbol_count\":71682}"
   },
   "isError": false
 }

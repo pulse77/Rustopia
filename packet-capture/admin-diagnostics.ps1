@@ -29,7 +29,7 @@ public static class Gt562Query {
  [DllImport("kernel32.dll",SetLastError=true)] public static extern bool VirtualProtectEx(IntPtr process,IntPtr address,UIntPtr size,uint protect,out uint oldProtect);
 }
 '@
-    $expected = '%LOCALAPPDATA%\Growtopia\Growtopia.exe'
+    $expected = Join-Path $env:LOCALAPPDATA 'Growtopia\Growtopia.exe'
     $matching = @(Get-CimInstance Win32_Process -Filter "Name='Growtopia.exe'" | Where-Object { $_.ExecutablePath -eq $expected })
     if ($matching.Count -ne 1) { throw 'Exactly one verified client required.' }
     # Reuse the controller's checked module enumeration and memory-read helpers.

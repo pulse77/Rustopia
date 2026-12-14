@@ -1,12 +1,12 @@
 # Windows 2.994 Generic Dialog Records
 
-Static recovery dated 2026-10-11. Target: `/WindowsGame/Growtopia v2-994/Growtopia.exe`, Ghidra project `GrowtopiaReversal-v2.994`, PE x86-64 Windows, image base `0x140000000`. Source SHA-256: `924df8d59c759f61233eb6ee7b154ecbe73cba6be65081a485a26bfe35a006df`. [Identity](evidence/static/target-identity.json).
+Static recovery dated 2026-10-11. Target: `/WindowsGame/Growtopia v2-994/Growtopia.exe`, Ghidra project `GrowtopiaReversal-v2.994`, PE x86-64 Windows, image base `0x140000000`. Source SHA-256: `924df8d59c759f61233eb6ee7b154ecbe73cba6be65081a485a26bfe35a006df`. Identity.
 
 This pass used Ghidra MCP decompilation and disassembly. Read-only string xrefs came from the current bridge's advertised `GET /get_xrefs_to` endpoint at `http://127.0.0.1:8089`, discovered through `list_instances` and `/mcp/schema`. REA skill supplied the staged workflow; REA did not return function evidence in this pass. No process, debugger, server or UI was controlled by this pass. Static addresses below are not live addresses.
 
 ## Confirmed Record Grammar
 
-The parser is [1401e51a4](evidence/static/1401e51a4.c). It splits on newline, removes carriage returns, then splits each nonempty line on pipe. [Splitter](evidence/static/14008d238.c) retains empty fields, including the last field after a trailing delimiter. There is no recovered escape syntax. Command matching is exact.
+The parser is 1401e51a4. It splits on newline, removes carriage returns, then splits each nonempty line on pipe. Splitter retains empty fields, including the last field after a trailing delimiter. There is no recovered escape syntax. Command matching is exact.
 
 Fields below include the command in the field count.
 
@@ -21,19 +21,19 @@ Fields below include the command in the field count.
 | `end_dialog\|name\|cancel_label\|ok_label` | 4 | Sets scroll-child property `returnName`; creates cancel/OK buttons only for nonempty labels. Extra trailing fields are ignored. |
 | `add_quick_exit` | 1 | Creates cross image `interface/cross.rttex`, entity `button_quick_exit`, with the same button callback. |
 
-The ordinary icon label is confirmed by assembly `1401e55e6..1401e56a5` in [parser assembly](evidence/static/parser-1401e51a4-assembly.json). The separate eight-field `add_dual_layer_icon_label` branch must not be confused with it.
+The ordinary icon label is confirmed by assembly `1401e55e6..1401e56a5` in parser assembly. The separate eight-field `add_dual_layer_icon_label` branch must not be confused with it.
 
 Default color is bytes 0x60,0x24; `set_default_color` changes the prefix applied to visible labels/text. Visible string constructors concatenate the selected default prefix, record text, and color reset bytes 0x60,0x60. Color-code parsing remains the existing font renderer's responsibility. Spacers and many other records are present in the parser but are outside this focused recovery.
 
 ### Input Filtering
 
-Generic `add_text_input` is **not numeric-only**. [Constructor](evidence/static/1401ef618.c) sets `inputType=3`, `filtering=1`, `truncateTextIfNeeded=1` and `inputLengthMax=maxlength`. [OnInput](evidence/static/140037c78.c) calls [filter](evidence/static/14008e540.c) with `filtering==0`. With this false argument the [byte predicate](evidence/static/14008e608.c) admits ASCII bytes `0x20..0x7e`. Native keyboard inputType 3 is forwarded by [ActivateKeyboard](evidence/static/140037230.c); the platform-specific meaning was not recovered here.
+Generic `add_text_input` is **not numeric-only**. Constructor sets `inputType=3`, `filtering=1`, `truncateTextIfNeeded=1` and `inputLengthMax=maxlength`. OnInput calls filter with `filtering==0`. With this false argument the byte predicate admits ASCII bytes `0x20..0x7e`. Native keyboard inputType 3 is forwarded by ActivateKeyboard; the platform-specific meaning was not recovered here.
 
 Keyboard Backspace removes one byte; Enter finalizes text and closes keyboard focus. Character input respects maxlength before appending. Pasted text is truncated before filtering. Do not force all generic input fields to numbers merely because drop/trash use a quantity field.
 
 ## Confirmed Submission
 
-[Submit1401e82e8](evidence/static/1401e82e8.c) traverses descendants of the scroll child in pre-order and emits:
+Submit1401e82e8 traverses descendants of the scroll child in pre-order and emits:
 
 ```text
 action|dialog_return
@@ -67,7 +67,7 @@ A trailing pipe on the embed_data source record produces another trailing pipe i
 
 ## Confirmed Button Behavior
 
-[Constructor1401f2a1c](evidence/static/1401f2a1c.c) registers [callback1401e8c00](evidence/static/1401e8c00.c) for end-dialog buttons. [Quick-exit constructor](evidence/static/1401f27d8.c) registers the same callback. [Assembly](evidence/static/callback-1401e8c00-assembly.json) resolves a missing decompiler string argument to `button_quick_exit` at `1401e9221`.
+Constructor1401f2a1c registers callback1401e8c00 for end-dialog buttons. Quick-exit constructor registers the same callback. Assembly resolves a missing decompiler string argument to `button_quick_exit` at `1401e9221`.
 
 - Ordinary OK calls close `1401e2a48(scroll_child,0,0)`, then submit `1401e82e8`.
 - Ordinary Cancel calls close `1401e2a48(scroll_child,1,1)` and sends no return.
@@ -75,11 +75,11 @@ A trailing pipe on the embed_data source record produces another trailing pipe i
 - `give_ring`, `check_ring`, `crime_edit`, `prezgob`, `surgery` receive special `buttonClicked|button_ok\n` or `buttonClicked|button_cancel\n` embedded rows. Cancel for the first two explicitly submits after close; cancel for the latter three submits inside close. Quick exit also reaches the latter-three close special case, but no appended buttonClicked row is recovered for that path.
 - Custom `_button_` names with no URL append `buttonClicked|BUTTON_NAME\n`, close and submit. This is a different flow from ordinary end-dialog OK, which does not automatically add buttonClicked.
 
-[Close1401e2a48](evidence/static/1401e2a48.c) disables interaction, renames the top entity `GenericDialogClosing`, schedules shrink operations of 500 ms and 450 ms and deletion after 500 ms, and plays close/cancel audio. [Embed append1401e34a4](evidence/static/1401e34a4.c) appends rows to `scroll_child.embed_data`.
+Close1401e2a48 disables interaction, renames the top entity `GenericDialogClosing`, schedules shrink operations of 500 ms and 450 ms and deletion after 500 ms, and plays close/cancel audio. Embed append1401e34a4 appends rows to `scroll_child.embed_data`.
 
 ## Runtime Probe Layout
 
-Recovered exclusively from Windows routines [named lookup](evidence/static/14001dc6c.c), [descendant traversal](evidence/static/14001f544.c), [Variant lookup](evidence/static/14006a64c.c), [input setup](evidence/static/140035724.c), and submission. Verify live bounds and pointers before use.
+Recovered exclusively from Windows routines named lookup, descendant traversal, Variant lookup, input setup, and submission. Verify live bounds and pointers before use.
 
 | Object | Field | Static recovered offset |
 | --- | --- | --- |

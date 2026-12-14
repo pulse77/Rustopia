@@ -15,7 +15,7 @@ impl Session {
     pub fn partner_items(&self) -> impl Iterator<Item = u16> + '_ {
         self.trade
             .iter()
-            .flat_map(|t| t.theirs.slots.keys().copied().take(4))
+            .flat_map(|t| t.theirs.slots.iter().map(|&(id, _)| id).take(4))
     }
 
     pub fn draw_trade(&self, c: &mut Canvas, res: &Resources, hud: &Hud, renderer: &WorldRenderer) {
@@ -63,7 +63,13 @@ impl Session {
                     WHITE,
                     false,
                 );
-                if let Some((&id, &qty)) = slots.next() {
+                if let Some(&(id, qty)) = slots.next() {
+                    if mine {
+                        c.hits.push(Hit {
+                            rect: r(dx, 17., 78., 78.),
+                            action: Action::RemoveOffer(id),
+                        });
+                    }
                     if let Some(db) = &self.items {
                         renderer.draw_item(c, db, id, r(dx + 8., 25., 62., 62.));
                     }

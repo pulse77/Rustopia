@@ -1,5 +1,5 @@
 {
-  "source": ".\\GrowtopiaServer\\server\\logs\\session-2026-10-17T12-10-57.384Z-pid22728\\traffic.jsonl",
+  "source": "GrowtopiaServer\\server\\logs\\session-2026-10-17T12-10-57.384Z-pid22728\\traffic.jsonl",
   "source_prefix_bytes": 5135449,
   "source_prefix_sha256": "97190b4fc194dfe050c8269f6414c18f3d4f070fde5bd284c87b5a8aba876146",
   "selection": "RX item3/228/822 subtype3 and their causal binary3/5/12/13 replies",

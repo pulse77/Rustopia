@@ -52,7 +52,7 @@ binary was built as `login-listener-growid.exe` and is running on the same local
 address/ports with the in-memory registry enabled. The earlier session log was
 left intact.
 
-[Minimal capture extract](evidence/guest-listener-growid.jsonl) retains only
+Minimal capture extract retains only
 these request/diagnostic records. Original session:
 `GrowtopiaServer/server/logs/session-2026-10-17T19-32-49.453Z-pid6872/traffic.jsonl`,
 sequences340/345,365/369,401/406,414/418. That old listener did not receive

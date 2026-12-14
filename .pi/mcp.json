@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "growtopia_native": {
+      "command": "uv",
+      "args": ["run", "--directory", "tools/growtopia-automation", "--locked", "--python", "3.14", "server.py"]
+    }
+  }
+}

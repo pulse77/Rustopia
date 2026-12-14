@@ -37,7 +37,7 @@ new debugger identity verification was performed in this analysis.
 
 Packet references below use JSON `seq`, **not file line offsets in server.log**.
 `cause_rx` connects synchronous replies/diagnostics to their requests. The
-[sanitized summary](evidence/session-2026-10-11-summary.json) retains counts,
+sanitized summary retains counts,
 selected binary headers, request parameters, metadata and rejection evidence.
 Login identifiers, credentials and chat prose are omitted; the raw capture
 remains local and excluded from Git.

@@ -12,6 +12,9 @@ edit('session.hpp','if(player.first->state==ENET_PEER_STATE_CONNECTED) say(playe
                     call(player.first,{wire::Variant::str("OnTalkBubble"),wire::Variant::sint(s.id),
                         wire::Variant::str(text),wire::Variant::sint(0),wire::Variant::sint(0)});
                 }''')
+# Object transfers use independent bounds/inventory checks. Keep tile edits protected.
+edit("gameplay.hpp", 'if(!can_edit(size_t(int((drop.y+8)/32)*100+int((drop.x+8)/32)),user_id.value_or(int32_t(actor)))) return denied("pickup");', '')
+edit("gameplay.hpp", '|| !can_edit(size_t(int((y+8)/32)*100+int((x+8)/32)),*user_id)', '')
 if sys.argv[2:] == ['--legacy']:
     raise SystemExit(0)
 # Trade dispatch precedes other popup handlers. Use the process's world membership.

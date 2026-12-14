@@ -1,3 +1,8 @@
+tldr:
+admin-capture.ps1 -Action Start
+or
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\packet-capture\run-capture-admin.ps1
+
 # Growtopia 5.62 packet logger and integrity-report filter
 
 Experimental Windows x64 application-packet interceptor for the exact executable

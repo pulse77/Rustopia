@@ -79,7 +79,7 @@ Observed request spacing is compatible with the static333ms gate; input and
 network scheduling prevent deriving an exact gate from arrival timestamps.
 
 The final particle probe captured active type1 and35 records. See
-[numeric runtime acceptance](evidence/animation-live-acceptance.md), the raw
+numeric runtime acceptance, the raw
 `native-particles-repeat.jsonl`, and the retained bounded read-only helper.
 Earlier idle probes did not capture active particles and do not count as
 positive effect acceptance. Runtime game/renderer/pool pointers can change

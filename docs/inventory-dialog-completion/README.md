@@ -10,7 +10,7 @@ change inventory and world objects.
 
 Ghidra project `GrowtopiaReversal-v2.994`, explicit Windows program
 `/WindowsGame/Growtopia v2-994/Growtopia.exe`, image base`0x140000000`.
-[Static findings](evidence/static/findings.md) link retained function/assembly
+Static findings link retained function/assembly
 results and font hashes. Verified bookmarks were saved for1401f0658,
 1401ea05c and1401e3714; save_program succeeded.
 
@@ -22,7 +22,7 @@ results and font hashes. Verified bookmarks were saved for1401f0658,
 - Callback1401e8c00 appends `buttonClicked|NAME\n\n` to embedded data before
   serializing input controls. Ordinary footer OK adds no buttonClicked;
   Cancel/cross send no return. Unsupported URL/special records remain explicit.
-- [Local submit side-effect handler1401e3714](evidence/static/1401e3714.c)
+- Local submit side-effect handler1401e3714
   branches on world/player reports, with no Drop/Trash/Info inventory branch.
 
 The existing item snapshot/delta and dropped-object handlers perform the
@@ -70,19 +70,19 @@ Entity/Variant/control layouts reuse the existing Windows dialog provenance.
 No account dialog was automated or credential memory read.
 
 The user prepared the native scene and confirmed successful Drop and Trash.
-[Drop held-open state](evidence/native-drop-open.json) measured panel
+Drop held-open state measured panel
 811.6667x344.4277 at106.1667,211.7862 in logical1024x768. The first Drop3
 return was correctly formatted but rejected after48 seconds because the initial
 30-second **fixture** timer expired while the form was measured. The timer was
 extended, with the expired-form unit check retained.
 
-[Trash confirmation state](evidence/native-trash-confirm-open.json) measured
+Trash confirmation state measured
 804.6667x249.1077 at109.6667,259.4462. Its
-[observed screenshot](evidence/native-trash-confirm-open.jpg) is retained.
+observed screenshot is retained.
 These differing native widths confirm dynamic autosizing remains beyond the
 renderer's fixed logical width policy.
 
-[Sanitized comparison packets](evidence/native-comparison-capture.json)
+Sanitized comparison packets
 retain only fixture forms/returns and inventory/object/pickup messages, with
 source path/hash. In connection1, Drop3 returnsseq159/262 created objects and
 reduced Dirt200->197, immediately followed by native pickupseq173/276 and
@@ -101,41 +101,41 @@ retained separately in `native-first-capture.json`. Raw logs remain local.
   Trash4, cancellation at both stages, custom Info, invalid quantities, replay,
   inventory changed at either stage, World Lock guest rejection, full-stack
   removal and selection reset. Right/left positions are explicitly asserted.
-  [Sanitized directional packets](evidence/directional-smoke-packets.json) and
-  [state/assertion record](evidence/directional-smoke-state.json) retain hashes.
+  Sanitized directional packets and
+  state/assertion record retain hashes.
 - Four CPU renderer sizes passed bounded modal controls; the1024x768 custom
   confirmation capture was visually inspected. These are not GPU snapshots.
 - Windows Computer Use opened Drop, focused/edited its quantity, cancelled,
   opened Info and clicked Acknowledge in an actual Rust Bevy window.
-  [Rust Info screenshot](evidence/rust-info-window.jpg) and comparison capture
+  Rust Info screenshot and comparison capture
   retain that interaction. Custom return used the expected doubled LF.
   This discovered a quick Ctrl+A chord appending `a`, and a held close-button
   click reaching gameplay. Dialog input now consumes modifier events in order
   and blocks the mouse until release after modal interaction.
 
 The final user-prepared native Info scene was inspected live and retained in
-[native Info state](evidence/native-info-open.json) and
-[screenshot](evidence/native-info-open.jpg). Its panel was804.6667x390.9692;
+native Info state and
+screenshot. Its panel was804.6667x390.9692;
 `_button_ack_info` text entity was at25,219.2769, size284.3077x50.4615,
 scale0.6153846. Computer Use clicked Acknowledge; native returnseq1178 in
-[final comparison packets](evidence/native-final-capture.json) exactly contains
+final comparison packets exactly contains
 `buttonClicked|ack_info\n\n`, and the fixture acknowledged without mutation.
 The native framing trailer included nonzero allocator residue, so the sanitizer
 excludes that known final byte before decoding text.
 
 The rebuilt Rust window recheck used the actual fast Ctrl+A chord followed by
 physical3: the field became3, rather than13 or1a3. Retained
-[quantity screenshot](evidence/rust-quantity-replaced.jpg). Dropseq1229 reduced
+quantity screenshot. Dropseq1229 reduced
 Dirt186->183 and left stack3 ahead of the actor, visible in
-[authoritative result](evidence/rust-directional-drop-inventory.jpg). No subtype3
+authoritative result. No subtype3
 edit followed that modal submit in the scoped traffic interval. Existing old
 interaction-hint text is not evidence of a new edit. The final native run also
 included directional drops; packet results do not establish a complete official
 placement algorithm.
 
-After fresh [process/module verification](evidence/native-final-identity.json),
+After fresh process/module verification,
 the existing read-only `dropped-item-animation/evidence/read-native-items.py`
-probe reread live catalog and object pointers. [Final object state](evidence/native-final-objects.json)
+probe reread live catalog and object pointers. Final object state
 confirms real native Dirt objects uid3/amount13 at1875,778 and uid4/amount3
 at1882,778, both with pickup_tick0. Catalog stored IDs2/3/8 matched the0x378
 stride checks. These corroborate actual rendering/state, not just server logs;

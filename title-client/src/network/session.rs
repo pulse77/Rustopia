@@ -1487,7 +1487,7 @@ impl Session {
         // Native consumables send use attempts even in another player's world.
         // The separate no-consumables predicate14029a7e4 returns false in2.994
         // (verified XOR AL,AL). The server still decides permissions and success.
-        if !wrench && !consumable && !world.can_edit(i, player.user_id)? {
+        if id != 18 && !wrench && !consumable && !world.can_edit(i, player.user_id)? {
             return Err("This tile is locked: you do not have access.".into());
         }
         // World Lock uses its separate action3 route; action8 shares consumable use.
@@ -1613,9 +1613,6 @@ impl Session {
             ((object.y + 8.) / 32.) as i32,
         ];
         let tile_index = crate::interaction::index(world, tile)?;
-        if !world.can_edit(tile_index, player.user_id)? {
-            return Ok(false);
-        }
         if db.records[world.tiles[tile_index].foreground as usize].collision_type != 0 {
             return Ok(false);
         }

@@ -5,7 +5,7 @@ Read-only Cheat Engine MCP verification, 2026-12-13. Attached process: PID
 `0x140000000`, size 72,552,448. Disk SHA256:
 `04b009110c620db5e935744ddb7b94834bd0683f1a2630d8f6fee71817771321`.
 No memory writes, patches, breakpoints, injection, login or network send were
-performed. Raw findings are in [evidence/current-build-ce-20261213.json](evidence/current-build-ce-20261213.json).
+performed. Raw findings are in evidence/current-build-ce-20261213.json.
 
 This pass follows the earlier [2.994 integrity research](../../client-integrity-research/README.md)
 and the [old-5.59 comparison](README.md). It updates addresses for the current

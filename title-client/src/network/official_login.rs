@@ -1,5 +1,5 @@
-//! Minimal Grow ID HTTPS token flow ported from the local reference client's
-//! `Login::FetchServerData` and `Login::LegacyToken` paths.
+//! Minimal Grow ID HTTPS token flow: discovery request, dashboard redirect
+//! chain, and the opaque-token validate exchange.
 //!
 //! The password is submitted only to the official Grow ID validate endpoint.
 //! The returned opaque token is kept in memory and is never printed.

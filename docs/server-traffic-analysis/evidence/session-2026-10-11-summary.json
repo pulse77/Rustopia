@@ -1,5 +1,5 @@
 {
-  "source_path": ".\\GrowtopiaServer\\server\\logs\\session-2026-10-11T18-04-48.527Z-pid22228\\traffic.jsonl",
+  "source_path": "GrowtopiaServer\\server\\logs\\session-2026-10-11T18-04-48.527Z-pid22228\\traffic.jsonl",
   "sha256": "a0906abf47b908d20c78d696d4884078b0dad5bc9ade7571444b8f2f19cd5a1c",
   "bytes": 932615,
   "records": 1931,
@@ -2672,7 +2672,7 @@
     }
   ],
   "modern_offline_metadata": {
-    "source_path": ".\\Growtopia v2-994\\items.dat",
+    "source_path": "Growtopia v2-994\\items.dat",
     "version": 26,
     "count": 16434,
     "sha256": "0482dec215c2a579e1dab182016d0d11c7fe24ec73f53243e871795a66230b2a",

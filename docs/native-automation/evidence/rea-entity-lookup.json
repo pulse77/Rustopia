@@ -9,7 +9,7 @@
       "architecture": "x86_64"
     },
     "name": "Growtopia.exe",
-    "local_path": ".\\Growtopia v2-994\\Growtopia.exe"
+    "local_path": "Growtopia v2-994\\Growtopia.exe"
   },
   "provider": {
     "id": "ghidra",

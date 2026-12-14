@@ -44,7 +44,7 @@ with an idempotent, context-checked application script. Only `session.hpp` and
 ```powershell
 .\title-client\scripts\apply-multiplayer-server.ps1
 .\GrowtopiaServer\server\build.ps1
-.\GrowtopiaServer\server\run.cmd --http-port 17092 --gameDir ".\Growtopia v2-994"
+.\GrowtopiaServer\server\run.cmd --http-port 17092 --gameDir "Growtopia v2-994"
 ```
 
 The local server executable was rebuilt. Start two instances of

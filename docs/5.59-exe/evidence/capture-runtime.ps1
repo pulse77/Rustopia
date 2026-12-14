@@ -2,7 +2,7 @@
 # Capture the already-running, hash-verified client. Does not launch the game.
 [CmdletBinding()]
 param(
-    [string]$ProcDumpPath = '%USERPROFILE%\Downloads\Procdump\procdump64.exe',
+    [string]$ProcDumpPath = (Join-Path $env:USERPROFILE 'Downloads\Procdump\procdump64.exe'),
     [switch]$CheckOnly,
     [string]$ValidateDump
 )
@@ -67,7 +67,7 @@ if ($ValidateDump) {
     return
 }
 
-$expectedPath = '%LOCALAPPDATA%\Growtopia\Growtopia.exe'
+$expectedPath = Join-Path $env:LOCALAPPDATA 'Growtopia\Growtopia.exe'
 $expectedHash = 'FF625E60B9EF38D9C56B3D7BDC0D83A3560341627EA67B7CC0B482855D1544EA'
 $signature = Get-AuthenticodeSignature -LiteralPath $ProcDumpPath
 if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation,') {

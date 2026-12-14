@@ -406,7 +406,7 @@ The server needs HTTP asset serving for mismatched media. From the workspace
 root, use `--gameDir` to select the modern database and its matching asset folder:
 
 ```powershell
-.\GrowtopiaServer\server\run.cmd --http-port 17092 --gameDir ".\Growtopia v2-994"
+.\GrowtopiaServer\server\run.cmd --http-port 17092 --gameDir "Growtopia v2-994"
 ```
 
 The server converts modern `items.dat` to backward-compatible network version 3
@@ -428,7 +428,7 @@ the recommended normal launch configuration.
 In a second console at the workspace root, run the client:
 
 ```powershell
-.\title-client\target\debug\growtopia-rs.exe --server 127.0.0.1:17091 --assets ".\Growtopia v2-994"
+.\title-client\target\debug\growtopia-rs.exe --server 127.0.0.1:17091 --assets "Growtopia v2-994"
 ```
 
 Download targets are confined to `%LOCALAPPDATA%/GrowtopiaRewrite/media` by

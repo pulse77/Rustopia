@@ -36,12 +36,12 @@ return these functions. Verified bookmarks were saved under `Door wrench UI`.
 
 | Contract | Evidence |
 | --- | --- |
-| Named checkbox record/construction | Existing parser1401e51a4, [constructor1401f2570](evidence/static/1401f2570.c) |
-| Initial state is string != literal `0` | [1401f34a4](evidence/static/1401f34a4.c), static bytes at1403534fc=`30 00` |
-| Checkbox texture, checked Variant, label child | [140022b38](evidence/static/140022b38.c) |
-| Checked state getter | [140023060](evidence/static/140023060.c) |
-| Boolean0/1 submission | Existing submit1401e82e8 (`input_checkbox\|`), [1401ddacc](evidence/static/1401ddacc.c) |
-| Subtype5 normal tile reader | Existing [dispatch](../interaction-research/evidence/windows-dispatch.c), [14028e2cc](evidence/static/14028e2cc.c) |
+| Named checkbox record/construction | Existing parser1401e51a4, constructor1401f2570 |
+| Initial state is string != literal `0` | 1401f34a4, static bytes at1403534fc=`30 00` |
+| Checkbox texture, checked Variant, label child | 140022b38 |
+| Checked state getter | 140023060 |
+| Boolean0/1 submission | Existing submit1401e82e8 (`input_checkbox\|`), 1401ddacc |
+| Subtype5 normal tile reader | Existing dispatch, 14028e2cc |
 
 Subtype5 reads payload+0x2c/+0x30 as coordinates; its extension is foreground,
 background, parent, flags, optional duplicate parent(bit1), extra(bit0) and
@@ -62,7 +62,7 @@ duplicated in Rust. Guild-only grants and unknown extras retain the earlier
   A deliberately different userID was simulated against the received maps:
   private vent stop1708, public vent passage then next private door stop1836.
   This is not a second live native player comparison.
-- CPU modal captures are retained in [evidence/validation](evidence/validation/).
+- CPU modal captures are retained in evidence/validation.
   These are not Bevy GPU screenshots. A separate Bevy window smoke timed out
   during focus-dependent movement setup before reaching the checkbox. Its
   optional new smoke path was removed; no window-input pass is claimed.

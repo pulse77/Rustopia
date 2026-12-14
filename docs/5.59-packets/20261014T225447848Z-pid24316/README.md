@@ -38,10 +38,10 @@ python docs/5.59-packets/20261014T225447848Z-pid24316/analyze.py
 python docs/5.59-packets/20261014T225447848Z-pid24316/retain_evidence.py
 python docs/5.59-packets/20261014T225447848Z-pid24316/dialogs-retain.py
 python docs/5.59-packets/20261014T225447848Z-pid24316/tiles-decode.py
-python docs/5.59-packets/20261014T225447848Z-pid24316/movement-evidence.py '%LOCALAPPDATA%\GrowtopiaRewrite\analysis\5.59-packets\20261014T225447848Z-pid24316' 'docs/5.59-packets/20261014T225447848Z-pid24316'
+python docs/5.59-packets/20261014T225447848Z-pid24316/movement-evidence.py "$env:LOCALAPPDATA\GrowtopiaRewrite\analysis\5.59-packets\20261014T225447848Z-pid24316" "docs/5.59-packets/20261014T225447848Z-pid24316"
 ```
 
-[capture-summary.json](evidence/capture-summary.json) retains identity, hashes, counters and family counts. [packet-index.csv](evidence/packet-index.csv) indexes **all 889 records** by sequence, original JSONL line, QPC, elapsed time, direction, connection, blob offset, length, type/subtype, callback/action, transport flags, result and packet digest. [update-headers.json](evidence/update-headers.json) contains every **813** binary update header. [world-structure.json](evidence/world-structure.json) retains the bounded modern map structure and extra-bearing tiles. Feature reports link their more specific evidence.
+capture-summary.json retains identity, hashes, counters and family counts. packet-index.csv indexes **all 889 records** by sequence, original JSONL line, QPC, elapsed time, direction, connection, blob offset, length, type/subtype, callback/action, transport flags, result and packet digest. update-headers.json contains every **813** binary update header. world-structure.json retains the bounded modern map structure and extra-bearing tiles. Feature reports link their more specific evidence.
 
 Raw login credentials, redirect tokens, encrypted spawn identifiers, account-derived strings and unrelated chat prose remain in the user's original local capture. The optional `--local-output` decoder output contains private raw text and callbacks and must not be published. Committed evidence contains structural projections and selected interaction payloads; supplied inputs remain unchanged. The scripts are MIT licensed reconstruction source. This investigation used local packet parsing and existing source/static-analysis notes; REA/Ghidra did not return new decompilation evidence in this pass.
 

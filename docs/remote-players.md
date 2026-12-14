@@ -25,7 +25,7 @@ updates and closes correction and callback lifetime gaps.
 ## Windows provenance and limits
 
 Ghidra confirmed the authoritative target `/WindowsGame/Growtopia v2-994/Growtopia.exe`
-at image base `140000000`. [Retained static responses](evidence/remote-player-callbacks.json)
+at image base `140000000`. Retained static responses
 contain `14024c878` (name change), `140251398` (invisibility byte at avatar+0x220),
 `140243b90` (position correction), and `14023c47c` (remote packet receipt). A focused
 follow-up also verified the name-copy helper `1401b59a8`. Name/visibility bookmarks

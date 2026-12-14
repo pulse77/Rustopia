@@ -17,14 +17,14 @@ bookmark at1402478d4 was saved.
 
 | Contract | Evidence |
 | --- | --- |
-| Selected category1, nearby tiles, foreground predicate and frame2 | [1402478d4](evidence/static/1402478d4.c) |
-| Foreground item lookup | [14028ec64](evidence/static/14028ec64.c) |
-| Wrenchability is initial item flags bit1 (`flags & 2`), not collision type | [1402761e4](evidence/static/1402761e4.c), native ItemInfo+0x72 |
-| Original sheet,32x32 cells, unfiltered | [140252b00](evidence/static/140252b00.c), [texture xrefs](evidence/static/texture-xrefs.txt) |
-| Avatar rectangle and normal reach | [140255c84](evidence/static/140255c84.c), [1401aa8f4](evidence/static/1401aa8f4.c) |
-| Tile range truncation including right/bottom-1 | [1402a020c](evidence/static/1402a020c.c) |
-| Local overlay/menu gate before avatar body | [14023dda8](evidence/static/14023dda8.c) |
-| Opacity190+60*sin(2*pi*(clock%1000)/1000) | [14009045c](evidence/static/14009045c.c), [sine implementation](evidence/static/1402d0260.c) |
+| Selected category1, nearby tiles, foreground predicate and frame2 | 1402478d4 |
+| Foreground item lookup | 14028ec64 |
+| Wrenchability is initial item flags bit1 (`flags & 2`), not collision type | 1402761e4, native ItemInfo+0x72 |
+| Original sheet,32x32 cells, unfiltered | 140252b00, texture xrefs |
+| Avatar rectangle and normal reach | 140255c84, 1401aa8f4 |
+| Tile range truncation including right/bottom-1 | 1402a020c |
+| Local overlay/menu gate before avatar body | 14023dda8 |
+| Opacity190+60*sin(2*pi*(clock%1000)/1000) | 14009045c, sine implementation |
 
 The hint does **not** check lock access, public flags or pending wrench requests.
 Being wrenchable is not permission to change somebody else's door. This pass
@@ -33,13 +33,13 @@ does not alter server rules, collision permissions or request handling.
 ## Evidence And Verification
 
 The user's original-client screenshots are retained unchanged:
-[near vents](evidence/native-vents.png), [near lock](evidence/native-lock.png).
+near vents, near lock.
 They show two nearby vent markers in one scene and the lock marker after
 moving back toward spawn. The second image includes an OS screenshot notice;
 it is not game UI and was not reconstructed.
 
 A focused read-only probe reused the existing approved original-client
-instance after fresh PID/path/module verification. [Raw snapshot](evidence/native-pid30168.json)
+instance after fresh PID/path/module verification. Raw snapshot
 records PID30168, patched executable hash, base0x7ff6f2e50000 and timestamp.
 These are historical addresses, not values to reuse in a later run.
 Global app RVA0x40a730=(0x14040a730-0x140000000), runtime address
@@ -65,7 +65,7 @@ Three new tests cover selection gating, metadata versus collision/permissions,
 the right-edge fractional boundary, one-second pulse values, menu suppression
 and actual original-sheet pixels at1536x1152,1024x768,400x800 and800x400.
 Synthetic position1759,770 gives the two vent markers;1639,770 gives the lock.
-Generated [render captures](evidence/render/) are CPU-compositor tests,
+Generated render captures are CPU-compositor tests,
 not new Bevy window captures. The desktop vent and portrait lock renders were
 visually inspected. The full Rust suite passed134 tests; release/package
 build succeeded. Supplied assets/binaries/server data were unchanged.

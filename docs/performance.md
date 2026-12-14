@@ -33,7 +33,7 @@ The movement microbenchmark exercises one ordinary player step; it excludes
 network polling, multiplayer and the complete session update.
 
 Selected metadata authority:
-`.\Growtopia v2-994\items.dat`,
+`Growtopia v2-994\items.dat`,
 version 26, 16,434 records, SHA-256
 `0482DEC215C2A579E1DAB182016D0D11C7FE24EC73F53243E871795A66230B2A`.
 The file is read directly, with no legacy catalog substitution. Supplied assets,
@@ -81,7 +81,7 @@ from composition. The 1536×1152 harness still exceeds the 16.67 ms budget for
 that all resolutions now reach 60 FPS.
 
 Raw retained CSVs and optimized-run machine/executable metadata are in
-[`evidence/performance/`](evidence/performance/). The preserved baseline window
+`evidence/performance/`. The preserved baseline window
 executable SHA-256 is
 `E73FFA0175615D698816FB224696F02A3B43E268CC87A71755BAE09D7AF99817`;
 optimized release SHA-256 is
@@ -179,7 +179,7 @@ alone would still leave that work on the frame path.
 The release CPU benchmark uses a synthetic world and original assets. From
 title-client run growtopia-rs.exe with --assets "..\Growtopia v2-994"
 --benchmark NEW.csv --benchmark-samples 35. The five files in
-[evidence/engine-dec12](evidence/engine-dec12) are in run order before,
+evidence/engine-dec12 are in run order before,
 after, control, repeat, final. Before and control use the previously packaged
 9bf34a9 renderer. After and repeat include the sampler, atlas and buffer
 changes. Final also reuses the scene camera for bubbles and defers connection

@@ -1,5 +1,5 @@
 """MIT licensed. Read-only v27 cache boundary probe; emit selected metadata, never full cache."""
-import argparse, hashlib, json, struct
+import argparse, hashlib, json, os, struct
 from pathlib import Path
 REPO=Path(__file__).resolve().parents[2]
 BASE=REPO/'docs/block-breaking-research/decode_modern_items.py'
@@ -18,7 +18,7 @@ def probe(path, mode):
     return namespace['decode'](path)
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser();parser.add_argument('--source',type=Path,default=Path(r'%LOCALAPPDATA%\Growtopia\cache\items.dat'));args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('--source',type=Path,default=Path(os.environ['LOCALAPPDATA'])/'Growtopia/cache/items.dat');args=parser.parse_args()
     raw=args.source.read_bytes();version,count=struct.unpack_from('<HI',raw)
     assert version==27
     try:probe(args.source,'fixed2');fixed={'accepted':True}

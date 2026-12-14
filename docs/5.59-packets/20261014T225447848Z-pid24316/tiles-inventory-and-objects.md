@@ -49,7 +49,7 @@ RX30 has subtype9, flags8, extension length67. Its extension is `01` (version/op
 |370|Cargo Shorts|4|1|
 |223|Wooden Table Seed|1|0|
 
-Catalog labels were decoded directly from `.\GrowtopiaServer\GrowtopiaGame\items.dat`, version26,23617 records,SHA-256 `8002e037237735170ebc0d5b6210d8e4904cf9f460006db38d9494b570cdce3c`, using the existing `docs/block-breaking-research/decode_modern_items.py`. These labels do not prove that the native client loaded that exact file. Packet IDs and server descriptions are the primary evidence here.
+Catalog labels were decoded directly from `GrowtopiaServer\GrowtopiaGame\items.dat`, version26,23617 records,SHA-256 `8002e037237735170ebc0d5b6210d8e4904cf9f460006db38d9494b570cdce3c`, using the existing `docs/block-breaking-research/decode_modern_items.py`. These labels do not prove that the native client loaded that exact file. Packet IDs and server descriptions are the primary evidence here.
 
 Only three explicit subtype13 deltas were captured:
 

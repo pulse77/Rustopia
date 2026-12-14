@@ -41,19 +41,17 @@ if (!$stale) {
 }
 if ($Rebuild -or $stale) { & (Join-Path $serverRoot 'build.ps1') -OutputPath $exe }
 New-Item -ItemType Directory -Force -Path $logs | Out-Null
-$launch = Join-Path $logs ('launch-'+[guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Path $launch | Out-Null
 $assets = Join-Path $workspaceRoot 'Growtopia v2-994'
 $arguments = @('--port', "$Port", '--http-port', "$HttpPort", '--gameDir', ('"'+$assets+'"'), '--capture-dir', ('"'+$logs+'"'))
-$process = Start-Process -FilePath $exe -WorkingDirectory $serverRoot -ArgumentList $arguments -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $launch 'stdout.txt') -RedirectStandardError (Join-Path $launch 'stderr.txt')
+$process = Start-Process -FilePath $exe -WorkingDirectory $serverRoot -ArgumentList $arguments -WindowStyle Normal -PassThru
 $deadline = [DateTime]::UtcNow.AddSeconds(10)
 do {
-    if ($process.HasExited) { throw "Capture server exited: $(Get-Content -LiteralPath (Join-Path $launch 'stdout.txt'),(Join-Path $launch 'stderr.txt') -Raw)" }
+    if ($process.HasExited) { throw 'Capture server exited during startup; inspect its visible console output.' }
     $session = Get-ChildItem -LiteralPath $logs -Directory | Where-Object Name -match ('-pid'+$process.Id+'(-\d+)?$') | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
     $ready = $session -and (Select-String -LiteralPath (Join-Path $session.FullName 'server.log') -SimpleMatch 'Ready.' -Quiet -ErrorAction SilentlyContinue)
     if (!$ready) { Start-Sleep -Milliseconds 100 }
 } while (!$ready -and [DateTime]::UtcNow -lt $deadline)
-if (!$ready) { throw "Capture server readiness timed out; inspect $launch" }
+if (!$ready) { throw "Capture server readiness timed out; inspect $logs" }
 $manifest = [ordered]@{
     utc = [DateTime]::UtcNow.ToString('o')
     pid = $process.Id

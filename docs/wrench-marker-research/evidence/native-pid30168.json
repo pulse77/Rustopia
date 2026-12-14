@@ -1,6 +1,6 @@
 {
   "pid": 30168,
-  "executable": ".\\patched\\Growtopia-v2.994-debuggable\\Growtopia.debuggable.exe",
+  "executable": "patched\\Growtopia-v2.994-debuggable\\Growtopia.debuggable.exe",
   "module_base": "0x7ff6f2e50000",
   "module_size": 5468160,
   "sha256": "fa718d125327c089f17bc07970d10e6dc807d178b34aeca916359fb3720e1a73",

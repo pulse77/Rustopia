@@ -8,7 +8,7 @@ The live Ghidra target was explicitly confirmed as `Growtopia.exe`, Windows x86-
 
 The REA skill was read; this agent reused the parent's target/session ownership and existing Ghidra project. Behavioral evidence here was returned by Ghidra decompilation, static byte reads and assembly listings, not by REA runtime tracing. Five verified bookmarks were saved under `Growtopia2.994-AvatarParity`; no speculative structure types or function renames were applied.
 
-Raw evidence in [evidence/physics](evidence/physics/) is address-keyed pseudocode except the assembly and constants captures. The retained old [movement evidence](../evidence/player-movement/) remains the source for input, gravity, acceleration, jump and CheckMove assembly. The constructor evidence used by the avatar agent is [retained constructor evidence](evidence/avatar/windows-construction-reused.json).
+Raw evidence in evidence/physics is address-keyed pseudocode except the assembly and constants captures. The retained old movement evidence remains the source for input, gravity, acceleration, jump and CheckMove assembly. The constructor evidence used by the avatar agent is retained constructor evidence.
 
 ## Findings that resolve earlier gaps
 

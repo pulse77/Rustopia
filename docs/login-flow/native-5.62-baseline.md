@@ -9,7 +9,7 @@ This was a UI/log baseline on the installed 5.62 client. The supplied test
 accounts were entered manually through the official WebView2 page. No packet
 capture, browser session, password or token is retained in this directory.
 The redacted log extract is
-[native-5.62-login-excerpt.txt](evidence/native-5.62-login-excerpt.txt).
+native-5.62-login-excerpt.txt.
 Account names, session IDs, game-server addresses and the player's world name
 are redacted below. The first supplied account was rejected by the identity
 service with an email-validity message; the second supplied account
@@ -38,7 +38,7 @@ authenticated successfully. The exact account names are intentionally omitted.
 
 Native UI (screenshot):
 
-![Native 5.62 account selection](evidence/native-5.62-account-selection.png)
+
 
 Text/controls:
 
@@ -61,7 +61,7 @@ document.
 
 Clicking **Growtopia Login** opens the hosted form:
 
-![Native 5.62 Grow ID form](evidence/native-5.62-growid-form.png)
+
 
 ```text
 Log in with your Grow ID
@@ -76,7 +76,7 @@ Cancel
   `Your email address is not valid. Please contact support.` in the
   ConnectionScreen console area, repeated for the attempted requests. The form
   closed and no game connection was established.
-  See [rejection capture](evidence/native-5.62-growid-rejection.png).
+  See rejection capture.
 - The second supplied account was accepted; the page closed and the client
   proceeded to the game connection.
 
@@ -155,7 +155,7 @@ loads the last world.
 - The native pause menu contains **Logout** between Support and Back.
 - Logout opens a confirmation:
 
-![Native 5.62 logout confirmation](evidence/native-5.62-logout-confirmation.png)
+
 
 ```text
 Are you sure you want to logout from current account?

@@ -5,12 +5,13 @@ Offsets in update dictionaries are absolute application packet offsets.
 """
 import argparse
 from collections import Counter
+import os
 import hashlib
 import json
 from pathlib import Path
 import struct
 
-DEFAULT = Path(r'%LOCALAPPDATA%\GrowtopiaRewrite\analysis\5.59-packets\20261014T225447848Z-pid24316')
+DEFAULT = Path(os.environ['LOCALAPPDATA']) / 'GrowtopiaRewrite/analysis/5.59-packets/20261014T225447848Z-pid24316'
 
 def variants(data):
     pos = 1

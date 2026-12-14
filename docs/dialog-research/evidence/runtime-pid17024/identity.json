@@ -1,7 +1,7 @@
 {
   "utc": "2026-10-11T19:01:40.3072392Z",
   "pid": 17024,
-  "path": ".\\patched\\Growtopia-v2.994-debuggable\\Growtopia.debuggable.exe",
+  "path": "patched\\Growtopia-v2.994-debuggable\\Growtopia.debuggable.exe",
   "runtime_base": "0x7FF6193E0000",
   "module_size": 5468160,
   "ghidra_program": "/WindowsGame/Growtopia v2-994/Growtopia.exe",

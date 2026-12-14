@@ -1,21 +1,21 @@
 [
   {
-    "path": ".\\Growtopia v2-994\\interface\\font_century_gothic.rtfont",
+    "path": "Growtopia v2-994\\interface\\font_century_gothic.rtfont",
     "sha256": "21da7863323d76a597083794b626854ab2871702ba71a5e5c0d1cf59ed18917f",
     "line_height": 23
   },
   {
-    "path": ".\\Growtopia v2-994\\interface\\font_century_gothicx2.rtfont",
+    "path": "Growtopia v2-994\\interface\\font_century_gothicx2.rtfont",
     "sha256": "67932249c412a656150c082eb773b3ae6ad440bc73da908de5cb4e11e7576314",
     "line_height": 30
   },
   {
-    "path": ".\\Growtopia v2-994\\interface\\font_century_gothic_big.rtfont",
+    "path": "Growtopia v2-994\\interface\\font_century_gothic_big.rtfont",
     "sha256": "0f78d51a9991e058c88b9fe2e5d2f7613813578ebd6da7a11a63335fe22b0cf8",
     "line_height": 36
   },
   {
-    "path": ".\\Growtopia v2-994\\interface\\font_century_gothic_bigx2.rtfont",
+    "path": "Growtopia v2-994\\interface\\font_century_gothic_bigx2.rtfont",
     "sha256": "48bf85a908e7f5b0e18ade407a3a7d82855ac7068039a11f99baa41157621202",
     "line_height": 80
   }
