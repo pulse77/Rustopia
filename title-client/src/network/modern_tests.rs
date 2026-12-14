@@ -677,3 +677,49 @@ fn admission_summary_is_bounded_and_does_not_include_payloads() {
     assert_eq!(s.status(), "Server overloaded. Try again later.");
     assert_eq!(s.state, State::AwaitAcceptance);
 }
+
+#[test]
+fn generic_notice_and_rejection_are_handled_without_echoing_payloads() {
+    let mut s = modern();
+    s.state = State::AwaitAcceptance;
+    s.receive(&wire::text_packet(2, "action|log\r\nmsg|SERVER OVERLOADED private-data\r\n"), Duration::ZERO).unwrap();
+    assert_eq!(s.status(), "Server overloaded. Try again later.");
+    assert!(s.console.iter().all(|line| !line.contains("private-data")));
+    s.receive(&wire::text_packet(2, "action|logon_fail\r\nmsg|private-data\r\n"), Duration::ZERO).unwrap();
+    assert!(s.logon_rejected);
+    assert!(matches!(s.state, State::Failed(_)));
+    assert_eq!(s.status(), "Server overloaded. Try again later.");
+}
+
+#[test]
+fn tracking_is_informational_and_preserves_last_good_values() {
+    let mut s = modern();
+    s.state = State::AwaitAcceptance;
+    for text in [
+        "eventName|100_MOBILE.START\r\nLevel| 6 \r\nGlobal_Playtime|121\nAwesomeness|42",
+        "eventName|player_progression_level\nlevel|7",
+        "eventName|player_progression_level\nlevel|4294967296",
+        "eventName|102_PLAYER.AUTHENTICATION\nAuthentication_error|1",
+        "Level|invalid\nGlobal_Playtime|-3",
+    ] {
+        s.receive(&wire::text_packet(6, text), Duration::ZERO).unwrap();
+    }
+    assert_eq!(s.stats.level, Some(7));
+    assert_eq!(s.stats.global_playtime, Some(121));
+    assert_eq!(s.stats.awesomeness, Some(42));
+    assert_eq!(s.state, State::AwaitAcceptance);
+    assert!(!s.logon_rejected);
+    assert!(s.admission.summary().contains("authentication warning=1"));
+    assert_eq!(s.console.iter().filter(|line| line.starts_with("Level up!")).count(), 1);
+}
+
+#[test]
+fn log_requests_are_ignored_and_generic_text_cannot_trigger_world_actions() {
+    let mut s = modern();
+    s.state = State::AwaitAcceptance;
+    s.receive(&wire::text_packet(7, "private"), Duration::ZERO).unwrap();
+    s.receive(&wire::text_packet(2, "action|ignored\0action|logon_fail"), Duration::ZERO).unwrap();
+    assert_eq!(s.admission.summary(), "generic text=1, log request=1");
+    assert_eq!(s.state, State::AwaitAcceptance);
+    assert!(s.take_outgoing().is_none());
+}

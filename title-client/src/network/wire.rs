@@ -13,6 +13,9 @@ fn u32_at(bytes: &[u8], offset: usize) -> Result<u32, String> {
 pub enum Message<'a> {
     Hello,
     Text(&'a [u8]),
+    Generic(&'a [u8]),
+    Tracking(&'a [u8]),
+    ClientLogRequest,
     Update(Update<'a>),
     Unknown(u32),
 }
@@ -36,6 +39,12 @@ pub fn decode_for_profile(bytes: &[u8], profile: ProtocolVersion) -> Result<Mess
     }
     Ok(match u32_at(bytes, 0)? {
         1 => Message::Hello,
+        kind @ (2 | 6) if profile.modern() => {
+            let body = &bytes[4..];
+            let text = body.split(|&b| b == 0).next().unwrap_or_default();
+            if kind == 2 { Message::Generic(text) } else { Message::Tracking(text) }
+        }
+        7 if profile.modern() => Message::ClientLogRequest,
         3 => {
             // Modern captures retain an allocation byte even when it is nonzero.
             // Strip exactly one byte; trimming NULs would leave trailers such as
@@ -178,7 +187,8 @@ pub fn field<'a>(text: &'a [u8], key: &[u8]) -> Option<&'a [u8]> {
     let text = text.split(|b| *b == 0).next()?;
     text.split(|b| *b == b'\n').find_map(|line| {
         let split = line.iter().position(|b| *b == b'|')?;
-        (&line[..split] == key).then_some(&line[split + 1..])
+        let value = &line[split + 1..];
+        (&line[..split] == key).then_some(value.strip_suffix(b"\r").unwrap_or(value))
     })
 }
 

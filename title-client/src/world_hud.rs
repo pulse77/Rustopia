@@ -10,6 +10,7 @@ use std::collections::HashMap;
 #[derive(Clone)]
 pub struct Hud {
     pub gems: u64,
+    pub level: Option<u32>,
     pub has_grow_id: bool,
     pub authenticated: bool,
     pub inventory_open: bool,
@@ -62,6 +63,7 @@ impl Default for Hud {
     fn default() -> Self {
         Self {
             gems: 0,
+            level: None,
             has_grow_id: false,
             authenticated: false,
             inventory_open: true,
@@ -644,6 +646,9 @@ pub fn draw(
         WHITE,
         true,
     );
+    if let Some(level) = hud.level {
+        c.label(res, &format!("Lv. {level}"), 1440. * sx, 485. * sy, 32. * sy, WHITE, true);
+    }
     // Original red currency gem, inspected at atlas column24,row1 (item112's
     // database icon is the yellow variant and differs from this HUD icon).
     c.blit(

@@ -1828,7 +1828,11 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
                 client.auth_password.clear();
                 client.selector.waiting = false;
                 client.navigate(Page::Online, time.elapsed_secs());
-                client.message = Some(connection.status());
+                let mut status = connection.status();
+                if client.live && connection.session.state == crate::network::State::Disconnected {
+                    status.push_str(" Sign in again to reconnect.");
+                }
+                client.message = Some(status);
                 return;
             }
             let client = &mut *client;
@@ -2840,6 +2844,7 @@ fn draw(
             .sky
             .advance((now - frame.last_time).clamp(0., 0.1), detail);
         client.hud.gems = client.connection.as_ref().map_or(0, |c| c.session.gems);
+        client.hud.level = client.connection.as_ref().and_then(|c| c.session.stats.level);
         client.hud.has_grow_id = client
             .connection
             .as_ref()

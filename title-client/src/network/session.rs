@@ -131,6 +131,9 @@ impl AdmissionTraffic {
     }
 }
 
+#[path = "player_stats.rs"]
+mod player_stats;
+
 pub struct Session {
     doors: doors::DoorState,
     social: social::Social,
@@ -154,6 +157,7 @@ pub struct Session {
     modern_validation_sent: bool,
     modern_media_hash: Option<u32>,
     pub gems: u64,
+    pub stats: player_stats::PlayerStats,
     pub talk_bubbles: VecDeque<modern::TalkBubble>,
     pub sounds: VecDeque<SoundEvent>,
     pub parameter_blocks: std::collections::BTreeMap<i32, [f32; 5]>,
@@ -186,6 +190,7 @@ pub struct Session {
     pending: Vec<(Duration, i32, [Option<Variant>; 7])>,
     clock: Duration,
 }
+const VERIFICATION_NOTICE: &str = "Account verification required. Check your registered email for the device verification request. After verifying, sign in again.";
 const ADMISSION_TIMEOUT: &str = "Waiting for login acceptance timed out";
 
 impl Session {
@@ -214,6 +219,7 @@ impl Session {
             modern_validation_sent: false,
             modern_media_hash: None,
             gems: 0,
+            stats: Default::default(),
             talk_bubbles: VecDeque::new(),
             sounds: VecDeque::new(),
             parameter_blocks: Default::default(),
@@ -434,7 +440,8 @@ impl Session {
     fn known_login_notice(message: &str) -> Option<&'static str> {
         let lower = message.to_ascii_lowercase();
         [
-            ("advanced account protection", "Account verification required. Check your registered email for the device verification request. After verifying, sign in again."),
+            ("advanced account protection", VERIFICATION_NOTICE),
+            ("account verification required", VERIFICATION_NOTICE),
             ("server overloaded", "Server overloaded. Try again later."),
             ("too many people logging in", "Too many people logging in. Try again later."),
             ("undergoing maintenance", "The server is undergoing maintenance. Try again later."),
@@ -444,13 +451,50 @@ impl Session {
         ].into_iter().find_map(|(key, label)| lower.contains(key).then_some(label))
     }
 
+    fn push_console_line(&mut self, line: String) {
+        self.console.push_back(line);
+        if self.console.len() > CONSOLE_HISTORY_LIMIT {
+            self.console.pop_front();
+        }
+    }
+
+    fn receive_notice_action(&mut self, text: &[u8], generic: bool) -> bool {
+        let action = wire::field(text, b"action").map(|v| v.trim_ascii());
+        let rejected = matches!(action, Some(b"logon_fail" | b"logoff"));
+        if !rejected && action != Some(b"log") {
+            return false;
+        }
+        if let Some(bytes) = wire::field(text, b"msg") {
+            let line = String::from_utf8_lossy(&bytes[..bytes.len().min(512)]);
+            // Generic text may contain private fields. Only use fixed labels there.
+            let safe = if generic { Self::known_login_notice(&line) } else { Some(line.as_ref()) };
+            if let Some(message) = safe {
+                if self.state == State::AwaitAcceptance {
+                    self.login_notice(message);
+                } else if !generic {
+                    self.server_message = Some(message.to_owned());
+                }
+                if !rejected {
+                    self.push_console_line(message.to_owned());
+                }
+            }
+        }
+        if rejected {
+            self.logon_rejected = true;
+            if !matches!(self.state, State::Failed(_)) {
+                self.fail("server rejected login or logged off");
+            }
+        }
+        true
+    }
+
     fn login_notice(&mut self, message: &str) {
         if self.state != State::AwaitAcceptance || message.trim().is_empty() {
             return;
         }
         if let Some(notice) = Self::known_login_notice(message) {
             self.server_message = Some(notice.into());
-            if message.to_ascii_lowercase().contains("advanced account protection") {
+            if notice == VERIFICATION_NOTICE {
                 self.logon_rejected = true;
                 self.fail(notice);
             }
@@ -474,9 +518,10 @@ impl Session {
         if self.state == State::AwaitAcceptance {
             match &message {
                 Message::Hello => self.admission.note("greeting"),
-                Message::Unknown(2) => self.admission.note("generic text"),
+                Message::Generic(_) => self.admission.note("generic text"),
                 Message::Text(_) => self.admission.note("game text"),
-                Message::Unknown(6) => self.admission.note("tracking"),
+                Message::Tracking(_) => self.admission.note("tracking"),
+                Message::ClientLogRequest => self.admission.note("log request"),
                 Message::Update(update) if update.subtype == 22 => self.admission.note("keepalive"),
                 Message::Update(update) if update.subtype == 1 => {}
                 Message::Update(_) => self.admission.note("update"),
@@ -484,10 +529,29 @@ impl Session {
             }
         }
         match message {
-            Message::Unknown(2) if self.profile.modern() && self.state == State::AwaitAcceptance => {
-                let text = String::from_utf8_lossy(&bytes[4..bytes.len().min(516)]);
-                if Self::known_login_notice(&text).is_some() {
-                    self.login_notice(&text);
+            Message::Tracking(text) => {
+                let previous = self.stats.level;
+                if self.stats.update(text) && self.state == State::AwaitAcceptance {
+                    self.admission.note("authentication warning");
+                    if self.server_message.is_none() {
+                        self.server_message = Some("Server reported an authentication error.".into());
+                    }
+                }
+                if let Some(level) = self.stats.level
+                    && previous.is_some_and(|old| level > old)
+                {
+                    self.push_console_line(format!("Level up! Level {level}"));
+                }
+                Ok(())
+            }
+            // The client never uploads local logs in response to a remote request.
+            Message::ClientLogRequest => Ok(()),
+            Message::Generic(text) => {
+                if !self.receive_notice_action(text, true) && self.state == State::AwaitAcceptance {
+                    let line = String::from_utf8_lossy(&text[..text.len().min(512)]);
+                    if Self::known_login_notice(&line).is_some() {
+                        self.login_notice(&line);
+                    }
                 }
                 Ok(())
             }
@@ -503,32 +567,10 @@ impl Session {
                 Ok(())
             }
             Message::Text(text) => {
+                if self.receive_notice_action(text, false) {
+                    return Ok(());
+                }
                 match wire::field(text, b"action") {
-                    Some(b"logon_fail" | b"logoff") => {
-                        if let Some(reason) = wire::field(text, b"msg") {
-                            self.login_notice(&String::from_utf8_lossy(&reason[..reason.len().min(512)]));
-                        }
-                        self.logon_rejected = true;
-                        if !matches!(self.state, State::Failed(_)) {
-                            self.fail("server rejected login or logged off");
-                        }
-                    }
-                    Some(b"log") => {
-                        if let Some(message) = wire::field(text, b"msg") {
-                            let message =
-                                String::from_utf8_lossy(&message[..message.len().min(512)])
-                                    .into_owned();
-                            if self.state == State::AwaitAcceptance {
-                                self.login_notice(&message);
-                            } else {
-                                self.server_message = Some(message.clone());
-                            }
-                            self.console.push_back(message);
-                            if self.console.len() > CONSOLE_HISTORY_LIMIT {
-                                self.console.pop_front();
-                            }
-                        }
-                    }
                     Some(b"world_validated") if self.state == State::WorldSelectReady => {
                         let name = wire::field(text, b"world_name")
                             .ok_or("world validation missing name")?;
