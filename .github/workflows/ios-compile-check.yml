@@ -29,8 +29,8 @@ jobs:
         run: |
           set -euo pipefail
           binary=target/aarch64-apple-ios/release/growtopia-rs
-          xcrun lipo -verify_arch arm64 "$binary"
-          xcrun vtool -show-build "$binary" | grep -Eq 'platform[[:space:]]+IOS$'
+          xcrun lipo "$binary" -verify_arch arm64
+          xcrun vtool -show-build "$binary" | awk '$1 == "platform" && ($2 == "IOS" || $2 == "2") { ok = 1 } END { exit !ok }'
           python3 ../scripts/package-ios.py "$binary" "$RUNNER_TEMP/GrowtopiaRewrite.ipa"
           unzip -t "$RUNNER_TEMP/GrowtopiaRewrite.ipa"
       - name: Upload private IPA artifact
