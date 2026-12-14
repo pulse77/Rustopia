@@ -608,6 +608,7 @@ struct Client {
     auth_account_mode: bool,
     auth_username: String,
     auth_password: String,
+    pending_live_login: Option<(String, String)>,
     live: bool,
     auth_server: String,
     auth_smoke: bool,
@@ -865,12 +866,24 @@ impl Client {
                 if self.live {
                     crate::network::auth::diagnostics::record("connection setup failed");
                 }
+                self.pending_live_login = None;
                 self.auth.state.cancel_pending();
                 self.message = Some(error);
             }
         }
     }
+    fn restore_live_login(&mut self) {
+        #[cfg(windows)]
+        if self.live && !self.smoke {
+            match crate::live_credentials::LIVE.load() {
+                Ok(Some(login)) => (self.auth_username, self.auth_password) = login,
+                Ok(None) => {}
+                Err(_) => self.message = Some("Could not read the saved Grow ID.".into()),
+            }
+        }
+    }
     fn begin_auth(&mut self) {
+        self.pending_live_login = None;
         if self.live {
             self.endpoint = None;
             self.discovered_meta = None;
@@ -879,7 +892,15 @@ impl Client {
             self.live, &self.server_address, &self.auth_server,
             &self.auth_username, &self.auth_password,
         ) {
-            Ok(()) => "Signing in...".into(),
+            Ok(()) => {
+                if self.live {
+                    self.pending_live_login = Some((
+                        self.auth_username.trim().to_owned(),
+                        self.auth_password.clone(),
+                    ));
+                }
+                "Signing in...".into()
+            }
             Err(error) => error,
         });
         self.dirty = true;
@@ -895,11 +916,15 @@ impl Client {
                     self.message = Some(ready.message);
                     self.begin_connect(time);
                 }
-                Err(message) => self.message = Some(message),
+                Err(message) => {
+                    self.pending_live_login = None;
+                    self.message = Some(message);
+                }
             }
             self.dirty = true;
         }
         if let Some(message) = self.auth.expire_if_due(std::time::Instant::now()) {
+            self.pending_live_login = None;
             let connected = self.connection.is_some();
             self.message = Some(message);
             if connected {
@@ -910,6 +935,7 @@ impl Client {
         }
     }
     fn cancel_auth(&mut self) {
+        self.pending_live_login = None;
         if self.auth.cancel() {
             self.dirty = true;
         }
@@ -932,6 +958,10 @@ impl Client {
         self.auth_username.clear();
         self.auth_password.clear();
         self.message = Some("Logged out.".into());
+        #[cfg(windows)]
+        if self.live && crate::live_credentials::LIVE.forget().is_err() {
+            self.message = Some("Logged out. Remove growtopia-rs/live/GrowID in Windows Credential Manager.".into());
+        }
         self.dirty = true;
         self.navigate(Page::Online, time);
     }
@@ -953,6 +983,7 @@ impl Client {
         self.selected = false;
         self.message = None;
         self.live = live;
+        self.restore_live_login();
         self.auth_account_mode = live;
         if live {
             let options = crate::network::ConnectionOptions {
@@ -1667,7 +1698,7 @@ pub fn run() -> Result<(), String> {
         return Err("--write-save output already exists; choose a new path".into());
     }
     let fullscreen = settings.fullscreen;
-    let client = Client {
+    let mut client = Client {
         endpoint: opts.server,
         target_open: false,
         custom_options: None,
@@ -1684,6 +1715,7 @@ pub fn run() -> Result<(), String> {
         auth_account_mode: opts.auth_account_mode,
         auth_username: String::new(),
         auth_password: String::new(),
+        pending_live_login: None,
         live: opts.live,
         auth_server: opts.auth_server,
         auth_smoke: opts.auth_smoke,
@@ -1748,6 +1780,9 @@ pub fn run() -> Result<(), String> {
         discovery_job: None,
         discovered_meta: None,
     };
+    if opts.capture.is_none() {
+        client.restore_live_login();
+    }
     let mut canvas = Canvas::new(opts.size.0, opts.size.1);
     render::compose(
         &mut canvas,
@@ -1838,8 +1873,15 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
             Progress::Pending => {}
             Progress::Confirmed => {
                 client.message = client.auth.state.status_line();
+                #[cfg(windows)]
+                if live && let Some((name, password)) = client.pending_live_login.take()
+                    && crate::live_credentials::LIVE.save(&name, &password).is_err()
+                {
+                    client.message = Some("Signed in, but Windows could not save the Grow ID.".into());
+                }
             }
             Progress::Ended(message) => {
+                client.pending_live_login = None;
                 client.selector.waiting = false;
                 client.navigate(Page::Online, time.elapsed_secs());
                 client.message = Some(message);

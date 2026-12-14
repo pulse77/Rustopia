@@ -8,7 +8,12 @@ VariantDB save formats directly. It never launches or calls Growtopia.exe.
 
 Opening the EXE directly defaults to silent **Live** mode on 5.62 (wire protocol 228).
 In the Online menu, open **Server** and choose **Custom** to enter an IP and port.
-Switching clears sign-in details and keeps the custom address for this run.
+After the live game server confirms sign-in, Windows Credential Manager stores
+the last Grow ID and password under `growtopia-rs/live/GrowID`. Opening Live
+again fills both fields. You still press Connect to sign in. Switching to Custom
+clears the fields and keeps the custom address for this run. To forget the saved
+login, log out in Live or remove the entry in Windows Credential Manager.
+Anyone using your Windows account can use the remembered login.
 Explicit server and protocol arguments keep their original behavior. For the
 legacy fixture, launch with `--protocol 2.994 --no-audio`. See the
 [5.62 multiplayer guide](../docs/archive/5.59/5.59-packets/20261213T050929569Z-pid1240/README.md)

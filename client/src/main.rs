@@ -14,6 +14,8 @@ mod interaction_effects;
 mod inventory;
 mod items;
 mod links;
+#[cfg(windows)]
+mod live_credentials;
 mod media;
 mod network;
 mod protocol;
