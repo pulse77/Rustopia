@@ -7,6 +7,9 @@ use crate::{
 };
 use std::{collections::HashMap, path::Path};
 
+#[path = "vending_render.rs"]
+mod vending_render;
+
 #[path = "tile_prompt.rs"]
 mod tile_prompt;
 
@@ -1414,7 +1417,14 @@ impl WorldRenderer {
                         atlas = self.textures.get(&path);
                         last_id = id;
                     }
-                    if let Some(texture) = atlas {
+                    let vending = if !background && item.action == 62 {
+                        tile.vending()
+                    } else {
+                        None
+                    };
+                    if let (Some(texture), Some(state)) = (atlas, vending) {
+                        self.draw_vending(c, db, texture, item, state, Rect { x, y, w: size, h: size });
+                    } else if let Some(texture) = atlas {
                         let mut frame = crate::tile_visuals::world_frame(world, db, i, background);
                         // Torch atlas has two flame cells immediately after the unlit cell.
                         if !background && id == 696 && world.tiles[i].flags & 0x40 != 0 {
@@ -1447,7 +1457,7 @@ impl WorldRenderer {
                             !background && id == 1240 && tile.flags & 0x20 != 0,
                         );
                     }
-                    if !background && let Some(extra) = &tile.extra {
+                    if !background && vending.is_none() && let Some(extra) = &tile.extra {
                         self.draw_contents(c, db, extra, Rect { x, y, w: size, h: size });
                     }
                     // Damage belongs to foreground when present, otherwise background.

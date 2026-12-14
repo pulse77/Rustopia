@@ -53,13 +53,13 @@ pub(super) fn underfoot(
             },
         ),
         TileExtra::Known { kind: 24, .. } => {
-            let id = extra.displayed_items()[0];
+            let state = tile.vending()?;
             let name = db
                 .records
-                .get(id as usize)
-                .filter(|_| id != 0)
+                .get(state.item as usize)
+                .filter(|_| !state.out_of_order())
                 .map(|i| i.name.as_slice());
-            (vending(name, extra.vending_price()?), MACHINE)
+            (vending(name, state.price), MACHINE)
         }
         TileExtra::HeartMonitor { name, .. } => (
             format!(

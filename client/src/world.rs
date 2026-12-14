@@ -86,6 +86,33 @@ pub struct Tile {
     /// Runtime damage is not serialized in the network map.
     pub damage: TileDamage,
 }
+/// A view of the authoritative extra and foreground flags, never cached across updates.
+#[derive(Debug, Clone, Copy)]
+pub struct VendingState {
+    pub item: u16,
+    pub price: i32,
+    pub show_lock: bool,
+    pub cabinet: u32,
+}
+
+impl VendingState {
+    pub fn out_of_order(self) -> bool {
+        self.item == 0 || self.price == 0
+    }
+}
+
+impl Tile {
+    pub fn vending(&self) -> Option<VendingState> {
+        let extra = self.extra.as_ref()?;
+        Some(VendingState {
+            price: extra.vending_price()?,
+            item: extra.displayed_items()[0],
+            show_lock: self.flags & 0x200 != 0,
+            cabinet: u32::from(self.flags & 0x40 == 0),
+        })
+    }
+}
+
 #[derive(Debug, Clone, Copy, Default)]
 pub struct TileDamage {
     pub amount: u8,
