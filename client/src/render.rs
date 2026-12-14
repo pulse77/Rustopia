@@ -294,7 +294,7 @@ impl Resources {
             }
             let (width, height) = logo.dimensions();
             textures.insert(
-                "interface/large/game_title.rttex".into(),
+                "rustopia_title".into(),
                 TextureData {
                     width,
                     height,
@@ -1064,7 +1064,11 @@ pub fn compose(
     let y = |n: f32| n * ys;
     if v.page == Page::Title {
         default_background(c, res, v.time, v.settings.graphic_detail, None);
-        let logo = res.tex("interface/large/game_title.rttex");
+        // Align the Rustopia lettering with the original wordmark below the tree.
+        let (logo, top) = match res.textures.get("rustopia_title") {
+            Some(logo) => (logo, y(20.) + h * 0.035),
+            None => (res.tex("interface/large/game_title.rttex"), y(20.)),
+        };
         let lw = logo.original_width as f32;
         let lh = logo.original_height as f32;
         let scale = (w * 0.7 / lw).min(h * 0.4 / lh);
@@ -1074,9 +1078,9 @@ pub fn compose(
             0.
         };
         let slide = if v.time < 0.5 {
-            -(lh * scale + y(20.))
+            -(lh * scale + top)
         } else if v.time < 1.5 {
-            -(lh * scale + y(20.)) * (1. - ((v.time - 0.5).clamp(0., 1.)).powi(3))
+            -(lh * scale + top) * (1. - ((v.time - 0.5).clamp(0., 1.)).powi(3))
         } else {
             0.
         };
@@ -1084,7 +1088,7 @@ pub fn compose(
             logo,
             Rect {
                 x: (w - lw * scale) / 2.,
-                y: y(20.) + bob + slide,
+                y: top + bob + slide,
                 w: lw * scale,
                 h: lh * scale,
             },
