@@ -25,7 +25,12 @@ pub struct MediaConfig {
 
 impl MediaConfig {
     fn needs_file(&self, path: &str) -> bool {
-        !self.no_audio || !path.split('/').next().unwrap_or_default().eq_ignore_ascii_case("audio")
+        !self.no_audio
+            || !path
+                .split('/')
+                .next()
+                .unwrap_or_default()
+                .eq_ignore_ascii_case("audio")
     }
 }
 #[derive(Debug, Clone, Default)]
@@ -49,52 +54,13 @@ impl MediaJob {
         std::thread::spawn(move || {
             let value = media::collect(&database).and_then(|mut requirements| {
                 requirements.retain(|req| config.needs_file(&req.path));
-                if database.version == 27 {
-                    prepare_cache(&config)?;
-                    let installed = config.assets.join("cache");
-                    for requirement in &requirements {
-                        cancelled(&worker_cancel)?;
-                        if matches!(
-                            media::validate_local(requirement, &config.assets, &config.cache)?,
-                            MediaStatus::Valid { .. }
-                        ) {
-                            continue;
-                        }
-                        if installed.is_dir() {
-                            let path = media::safe_cache_path(&installed, &requirement.path)?;
-                            if path.is_file()
-                                && fs::metadata(&path).map_err(|e| e.to_string())?.len()
-                                    <= media::MAX_MEDIA_BYTES as u64
-                            {
-                                let bytes = fs::read(path).map_err(|e| e.to_string())?;
-                                if media::validate_bytes(requirement, &bytes).is_ok() {
-                                    publish(&config, requirement, &bytes, &worker_cancel)?;
-                                }
-                            }
-                        }
-                    }
-                    if cdn.as_ref().is_some_and(|(host, _)| {
-                        host == "127.0.0.1" || host.starts_with("127.0.0.1:")
-                    }) {
-                        requirements.retain(|req| {
-                            if req.path.starts_with("audio/mp3/")
-                                && req.path.ends_with(".mp3")
-                                && matches!(
-                                    media::validate_local(req, &config.assets, &config.cache),
-                                    Ok(MediaStatus::Missing)
-                                )
-                            {
-                                eprintln!(
-                                    "Local v27 fixture: optional audio unavailable: {}",
-                                    req.path
-                                );
-                                return false;
-                            }
-                            true
-                        });
-                    }
-                }
-                run(&requirements, &config, cdn.as_ref(), &worker_cancel)
+                resolve(
+                    &requirements,
+                    &config,
+                    cdn.as_ref(),
+                    &worker_cancel,
+                    database.version == 27,
+                )
             });
             let _ = sender.send(value);
         });
@@ -211,12 +177,28 @@ fn asset_url(cdn: &(String, String), requirement: &MediaRequirement) -> Result<U
     }
     Ok(url)
 }
+#[cfg(test)]
 fn run(
     requirements: &[MediaRequirement],
     config: &MediaConfig,
     cdn: Option<&(String, String)>,
     cancel: &AtomicBool,
 ) -> Result<MediaReport, String> {
+    resolve(requirements, config, cdn, cancel, false)
+}
+
+fn resolve(
+    requirements: &[MediaRequirement],
+    config: &MediaConfig,
+    cdn: Option<&(String, String)>,
+    cancel: &AtomicBool,
+    modern: bool,
+) -> Result<MediaReport, String> {
+    let installed = config.assets.join("cache");
+    let try_installed = modern && installed.is_dir();
+    let fixture = modern
+        && cdn.is_some_and(|(host, _)| host == "127.0.0.1" || host.starts_with("127.0.0.1:"));
+    let mut selected = Vec::with_capacity(requirements.len());
     cancelled(cancel)?;
     prepare_cache(config)?;
     let client = Client::builder()
@@ -230,7 +212,31 @@ fn run(
     // Native consumes the update queue from the back. Local hashes remain exact.
     for requirement in requirements.iter().rev() {
         cancelled(cancel)?;
-        match media::validate_local(requirement, &config.assets, &config.cache)? {
+        let status = media::validate_local(requirement, &config.assets, &config.cache)?;
+        if !matches!(status, MediaStatus::Valid { .. }) {
+            if try_installed {
+                let path = media::safe_cache_path(&installed, &requirement.path)?;
+                if path.is_file()
+                    && fs::metadata(&path).map_err(|e| e.to_string())?.len()
+                        <= media::MAX_MEDIA_BYTES as u64
+                {
+                    let bytes = fs::read(path).map_err(|e| e.to_string())?;
+                    if media::validate_bytes(requirement, &bytes).is_ok() {
+                        publish(config, requirement, &bytes, cancel)?;
+                        selected.push(requirement);
+                        continue;
+                    }
+                }
+            }
+            if fixture
+                && matches!(status, MediaStatus::Missing)
+                && requirement.path.starts_with("audio/mp3/")
+                && requirement.path.ends_with(".mp3")
+            {
+                continue;
+            }
+        }
+        match status {
             MediaStatus::Valid { .. } => {}
             MediaStatus::Missing | MediaStatus::Mismatch { .. } => {
                 let cdn =
@@ -264,10 +270,11 @@ fn run(
                 report.downloaded += 1;
             }
         }
-        report.files += 1;
+        selected.push(requirement);
     }
     // Revalidate all selected paths after publication before reporting readiness.
-    for requirement in requirements {
+    report.files = selected.len();
+    for requirement in selected {
         cancelled(cancel)?;
         if !matches!(
             media::validate_local(requirement, &config.assets, &config.cache)?,

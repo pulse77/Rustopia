@@ -645,7 +645,11 @@ impl Session {
                     return Err("unsolicited item database".into());
                 };
                 let bytes = item_download::decode(update.extension, update.delay as u32)?;
-                self.validate_items(&bytes, hash, ItemSource::Downloaded)?;
+                let actual = items::hash(&bytes);
+                if actual != hash {
+                    return Err(format!("Item database mismatch ({} bytes, expected {hash:08x}, got {actual:08x})", bytes.len()));
+                }
+                self.install_items(bytes, hash, ItemSource::Downloaded)?;
                 Ok(())
             }
             Message::Update(update) if update.subtype == 4 => {
@@ -1083,15 +1087,9 @@ impl Session {
                     String::from_utf8(prefix.clone()).map_err(|_| "CDN prefix is not UTF-8")?,
                 ));
             }
-            if self
-                .cache
-                .as_deref()
-                .is_some_and(|bytes| items::hash(bytes) == hash)
-            {
-                let bytes = self.cache.clone().unwrap();
-                self.validate_items(&bytes, hash, ItemSource::Cached)?;
+            if let Some(bytes) = self.cache.take().filter(|bytes| items::hash(bytes) == hash) {
+                self.install_items(bytes.into(), hash, ItemSource::Cached)?;
             } else {
-                self.cache = None;
                 self.state = State::AwaitItems { hash };
                 self.outgoing
                     .push_back(wire::text_packet(2, "action|refresh_item_data\n"));
@@ -1796,20 +1794,15 @@ impl Session {
         self.deadline = Some(self.clock + Duration::from_secs(10));
         Ok(())
     }
-    fn validate_items(
+    // Both sources have already matched the acceptance hash. Move owned
+    // storage back into the cache after parsing instead of copying it.
+    fn install_items(
         &mut self,
-        bytes: &[u8],
+        bytes: std::borrow::Cow<'_, [u8]>,
         expected_hash: u32,
         source: ItemSource,
     ) -> Result<(), String> {
-        let actual = items::hash(bytes);
-        if actual != expected_hash {
-            return Err(format!(
-                "Item database mismatch ({} bytes, expected {expected_hash:08x}, got {actual:08x})",
-                bytes.len()
-            ));
-        }
-        let database = ItemDatabase::parse_for_profile(bytes, self.profile)
+        let database = ItemDatabase::parse_for_profile(&bytes, self.profile)
             .map_err(|error| format!("invalid item database: {error}"))?;
         self.state = State::ItemsValidated {
             hash: expected_hash,
@@ -1820,7 +1813,7 @@ impl Session {
         self.items = Some(Arc::new(database));
         self.modern_item_hash = expected_hash;
         if self.profile.modern() {
-            self.cache = Some(bytes.to_vec());
+            self.cache = Some(bytes.into_owned());
             if self.redirect_count <= 1 {
                 self.send_modern_validation();
             }

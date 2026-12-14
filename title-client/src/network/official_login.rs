@@ -86,19 +86,20 @@ struct HttpResponse {
     final_url: String,
 }
 
-struct Http {
+struct Http<'a> {
+    cancel: &'a std::sync::atomic::AtomicBool,
     client: Client,
     jar: Jar,
 }
 
-impl Http {
-    fn new() -> Result<Self, String> {
+impl<'a> Http<'a> {
+    fn new(cancel: &'a std::sync::atomic::AtomicBool) -> Result<Self, String> {
         let client = Client::builder()
             .timeout(Duration::from_secs(20))
             .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(|error| error.to_string())?;
-        Ok(Self { client, jar: Jar::default() })
+        Ok(Self { cancel, client, jar: Jar::default() })
     }
 
     fn get(&mut self, url: &str, agent: &str) -> Result<HttpResponse, String> {
@@ -130,6 +131,9 @@ impl Http {
         let mut url = url.to_string();
         let mut body = body.to_string();
         for _ in 0..8 {
+            if self.cancel.load(std::sync::atomic::Ordering::Relaxed) {
+                return Err("Sign-in cancelled.".into());
+            }
             let host = trusted_host(&url)?;
             if method == "POST" && credential_request
                 && url != VALIDATE_URL
@@ -173,11 +177,27 @@ impl Http {
                     continue;
                 }
             }
-            let text = response.text().map_err(|error| error.to_string())?;
+            let text = read_response(response)?;
             return Ok(HttpResponse { status, body: text, final_url: url });
         }
         Err("too many HTTP redirects".into())
     }
+}
+
+fn read_response(reader: impl std::io::Read) -> Result<String, String> {
+    use std::io::Read;
+    const LIMIT: u64 = 4 * 1024 * 1024;
+    let mut bytes = Vec::new();
+    reader.take(LIMIT + 1).read_to_end(&mut bytes).map_err(|_| "Response read failed")?;
+    if bytes.len() as u64 > LIMIT {
+        return Err("Sign-in response too large".into());
+    }
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+#[test]
+fn oversized_response_is_rejected() {
+    assert!(read_response(std::io::repeat(0)).is_err());
 }
 
 fn trusted_host(url: &str) -> Result<String, String> {
@@ -352,16 +372,7 @@ impl Failure {
     }
 
     pub(crate) fn record(&self) {
-        use std::io::Write;
-        let Some(root) = std::env::var_os("LOCALAPPDATA") else { return };
-        let dir = std::path::PathBuf::from(root).join("GrowtopiaRewrite").join("logs");
-        if std::fs::create_dir_all(&dir).is_err() { return; }
-        if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true)
-            .open(dir.join("sign-in.log"))
-        {
-            let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs();
-            let _ = writeln!(file, "{now} pid={} {}", std::process::id(), self.message());
-        }
+        super::auth::diagnostics::record_failure(self);
     }
 }
 
@@ -384,7 +395,7 @@ fn try_sign_in(account: &str, password: &str, cancel: &std::sync::atomic::Atomic
     if account.is_empty() || password.is_empty() {
         return Err("account and password are required".into());
     }
-    let mut http = Http::new()?;
+    let mut http = Http::new(cancel)?;
     let profile = ProtocolVersion::Modern562;
     let game_version = profile.version();
     let protocol = profile.number().to_string();

@@ -38,6 +38,10 @@ pub(crate) fn record(label: &'static str) {
     write_entry(label);
 }
 
+pub(crate) fn record_failure(failure: &crate::network::official_login::Failure) {
+    write_entry(&failure.message());
+}
+
 fn write_entry(label: &str) {
     let Some(root) = std::env::var_os("LOCALAPPDATA") else {
         return;

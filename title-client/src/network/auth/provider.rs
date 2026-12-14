@@ -80,20 +80,21 @@ pub trait AuthProvider: Send + Sync {
 pub struct AuthJob<T = AuthSession> {
     id: u64,
     cancel: Arc<AtomicBool>,
+    deadline: std::time::Instant,
     result: Mutex<Receiver<Result<T, AuthError>>>,
 }
 impl<T> AuthJob<T> {
-    pub fn new(id: u64, cancel: Arc<AtomicBool>, result: Receiver<Result<T, AuthError>>) -> Self {
-        Self {
-            id,
-            cancel,
-            result: Mutex::new(result),
-        }
-    }
     pub fn id(&self) -> u64 {
         self.id
     }
     pub fn poll(&mut self) -> Option<Result<T, AuthError>> {
+        if self.cancel.load(Ordering::Relaxed) {
+            return Some(Err(AuthError::Cancelled));
+        }
+        if std::time::Instant::now() >= self.deadline {
+            self.cancel();
+            return Some(Err(AuthError::Timeout));
+        }
         let result = self
             .result
             .get_mut()
@@ -146,25 +147,32 @@ where
     F: FnOnce(&AtomicBool) -> Result<T, AuthError> + Send + 'static,
 {
     let (sender, receiver) = mpsc::channel();
+    let deadline = std::time::Instant::now() + timeout;
     let worker_cancel = cancel.clone();
     std::thread::spawn(move || {
-        let started = std::time::Instant::now();
-        if worker_cancel.load(Ordering::Relaxed) {
-            let _ = sender.send(Err(AuthError::Cancelled));
-            return;
-        }
-        let result = work(&worker_cancel);
-        if started.elapsed() > timeout && !worker_cancel.load(Ordering::Relaxed) {
-            // The service exceeded the caller budget; report a recoverable
-            // timeout even if the worker eventually returned data.
-            let _ = sender.send(Err(AuthError::Timeout));
-            return;
-        }
-        if worker_cancel.load(Ordering::Relaxed) {
-            let _ = sender.send(Err(AuthError::Cancelled));
-        } else {
-            let _ = sender.send(result);
+        if !worker_cancel.load(Ordering::Relaxed) {
+            let result = work(&worker_cancel);
+            if !worker_cancel.load(Ordering::Relaxed) {
+                let _ = sender.send(result);
+            }
         }
     });
-    AuthJob::new(id, cancel, receiver)
+    AuthJob {
+        id,
+        cancel,
+        deadline,
+        result: Mutex::new(receiver),
+    }
+}
+
+#[test]
+fn poll_expires_even_if_worker_is_still_blocked() {
+    let (tx, rx) = mpsc::channel::<()>();
+    let mut job = spawn_job(1, Duration::ZERO, Default::default(), move |_| {
+        let _ = rx.recv();
+        Ok(())
+    });
+    assert!(matches!(job.poll(), Some(Err(AuthError::Timeout))));
+    assert!(job.cancel.load(Ordering::Relaxed));
+    drop(tx);
 }

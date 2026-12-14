@@ -318,11 +318,11 @@ pub fn read_items(path: &Path) -> Result<Vec<u8>, String> {
     let file = std::fs::File::open(path)
         .map_err(|error| format!("cannot read item cache {}: {error}", path.display()))?;
     let mut bytes = Vec::new();
-    file.take((wire::MAX_PACKET + 1) as u64)
+    file.take((crate::items::MAX_DATABASE_BYTES + 1) as u64)
         .read_to_end(&mut bytes)
         .map_err(|error| error.to_string())?;
-    if bytes.len() > wire::MAX_PACKET {
-        return Err("item cache exceeds 16 MiB limit".into());
+    if bytes.len() > crate::items::MAX_DATABASE_BYTES {
+        return Err("item cache exceeds 64 MiB limit".into());
     }
     Ok(bytes)
 }
