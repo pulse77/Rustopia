@@ -1,0 +1,219 @@
+//! Own the sign-in attempt, confirmation clock and game admission transitions.
+//! Presentation, page navigation and input buffers stay in the UI.
+use super::{AuthState, diagnostics, interactive::Attempt};
+use crate::network::{Connection, State};
+use std::{net::SocketAddr, time::Instant};
+
+pub struct Controller {
+    pub state: AuthState,
+    attempt: u64,
+    job: Option<Attempt>,
+    confirmation: Option<Instant>,
+}
+
+pub struct Ready {
+    pub route: Option<(SocketAddr, String)>,
+    pub message: String,
+}
+
+pub enum Progress {
+    Pending,
+    Confirmed,
+    Ended(String),
+}
+
+impl Controller {
+    pub fn new(state: AuthState) -> Self {
+        Self {
+            state,
+            attempt: 0,
+            job: None,
+            confirmation: None,
+        }
+    }
+
+    pub fn begin(
+        &mut self,
+        live: bool,
+        server: &str,
+        provider: &str,
+        name: &str,
+        password: &str,
+    ) -> Result<(), String> {
+        self.cancel();
+        let job = Attempt::begin(
+            live,
+            server,
+            provider,
+            name.trim(),
+            password,
+            self.attempt.wrapping_add(1),
+        )
+        .inspect_err(|message| {
+            self.state = AuthState::Rejected {
+                message: message.clone(),
+            }
+        })?;
+        self.attempt = job.id();
+        self.state = AuthState::Authenticating {
+            attempt: self.attempt,
+        };
+        self.job = Some(job);
+        if live {
+            diagnostics::record("sign-in started");
+        }
+        Ok(())
+    }
+
+    pub fn poll(&mut self) -> Option<Result<Ready, String>> {
+        let job = self.job.as_mut()?;
+        let result = job.poll()?;
+        let id = job.id();
+        self.job = None;
+        if !matches!(self.state, AuthState::Authenticating { attempt } if attempt == id) {
+            return None;
+        }
+        Some(match result {
+            Ok(admission) => {
+                let session = admission.session;
+                let message = format!(
+                    "Connecting as {}; waiting for game-server confirmation...",
+                    session.account.name
+                );
+                self.state = AuthState::AwaitingGameServer {
+                    expires_at: session.expires_at(),
+                    account: session.account,
+                    token: session.token,
+                };
+                Ok(Ready {
+                    route: admission.route,
+                    message,
+                })
+            }
+            Err(error) => {
+                let message = error.message();
+                self.state = if error.is_expired() {
+                    AuthState::Expired {
+                        message: message.clone(),
+                    }
+                } else {
+                    AuthState::Rejected {
+                        message: message.clone(),
+                    }
+                };
+                Err(message)
+            }
+        })
+    }
+
+    pub fn cancel(&mut self) -> bool {
+        self.confirmation = None;
+        let job = self.job.take();
+        let pending = self.state.cancel_pending();
+        if let Some(mut job) = job {
+            job.cancel();
+            return true;
+        }
+        pending
+    }
+
+    pub fn expire_if_due(&mut self, now: Instant) -> Option<String> {
+        if !self.state.is_expired(now) {
+            return None;
+        }
+        self.cancel();
+        let message = "Session expired. Sign in again.".to_owned();
+        self.state = AuthState::Expired {
+            message: message.clone(),
+        };
+        Some(message)
+    }
+
+    pub fn require_confirmation(&mut self) {
+        self.state.require_confirmation();
+        self.confirmation = None;
+    }
+
+    pub fn observe(
+        &mut self,
+        connection: &mut Connection,
+        live: bool,
+        account: bool,
+        now: Instant,
+    ) -> Progress {
+        if !account {
+            self.state = AuthState::Guest;
+            return Progress::Pending;
+        }
+        let session = &connection.session;
+        if session.logon_rejected {
+            if live {
+                diagnostics::record("game login rejected");
+            }
+            self.cancel();
+            let message = session
+                .server_message
+                .clone()
+                .unwrap_or_else(|| "Game server rejected the account session.".into());
+            self.state = match session.rejection_reason() {
+                crate::network::session::Rejection::Expired => AuthState::Expired {
+                    message: message.clone(),
+                },
+                crate::network::session::Rejection::Rejected => AuthState::Rejected {
+                    message: message.clone(),
+                },
+            };
+            return Progress::Ended(message);
+        }
+        if matches!(session.state, State::Failed(_) | State::Disconnected) {
+            self.cancel();
+            self.state = AuthState::LoggedOut;
+            let mut status = connection.status();
+            if live && session.state == State::Disconnected {
+                status.push_str(" Sign in again to reconnect.");
+            }
+            return Progress::Ended(status);
+        }
+        match self.state.observe_admission(
+            session.state.admitted(),
+            session.confirmed_account.as_deref(),
+            &mut self.confirmation,
+            now,
+        ) {
+            Ok(true) => {
+                if live {
+                    diagnostics::record("account confirmed");
+                }
+                Progress::Confirmed
+            }
+            Ok(false) => Progress::Pending,
+            Err(reason) => {
+                if live {
+                    diagnostics::record("account confirmation failed");
+                }
+                connection.session.quit();
+                connection.poll();
+                Progress::Ended(reason.into())
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn invalid_attempt_and_cancel_leave_no_pending_work() {
+        let mut controller = Controller::new(AuthState::LoggedOut);
+        assert!(controller.begin(false, "", "", "", "").is_err());
+        assert!(matches!(controller.state, AuthState::Rejected { .. }));
+        assert!(controller.poll().is_none());
+        controller.state = AuthState::Authenticating { attempt: 1 };
+        controller.confirmation = Some(Instant::now());
+        assert!(controller.cancel());
+        assert!(controller.confirmation.is_none());
+        assert_eq!(controller.state, AuthState::Cancelled);
+        assert!(!controller.cancel());
+    }
+}

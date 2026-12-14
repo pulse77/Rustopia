@@ -464,6 +464,16 @@ impl Session {
         }
     }
 
+    // The server supplies free text for some rejections. Keep this legacy
+    // fallback isolated from UI state transitions.
+    pub(super) fn rejection_reason(&self) -> Rejection {
+        if self.server_message.as_deref().is_some_and(|s| s.to_ascii_lowercase().contains("expired")) {
+            Rejection::Expired
+        } else {
+            Rejection::Rejected
+        }
+    }
+
     fn receive_notice_action(&mut self, text: &[u8], generic: bool) -> bool {
         let action = wire::field(text, b"action").map(|v| v.trim_ascii());
         let rejected = matches!(action, Some(b"logon_fail" | b"logoff"));
@@ -2283,3 +2293,5 @@ mod tests {
         }
     }
 }
+
+pub(super) enum Rejection { Expired, Rejected }
