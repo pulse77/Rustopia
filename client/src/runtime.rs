@@ -1,3 +1,5 @@
+#[path = "login_screen.rs"]
+mod login_screen;
 use crate::links::launch as launch_link;
 use crate::network::auth::{AuthProvider, AuthState, HttpAuthProvider};
 use crate::secondary::{PERSONAL_MASKS, SecondaryState};
@@ -609,6 +611,7 @@ struct Client {
     auth_username: String,
     auth_password: String,
     pending_live_login: Option<(String, String)>,
+    login_screen: Option<login_screen::Screen>,
     live: bool,
     auth_server: String,
     auth_smoke: bool,
@@ -894,6 +897,9 @@ impl Client {
         ) {
             Ok(()) => {
                 if self.live {
+                    self.focused = None;
+                    self.login_screen.get_or_insert_with(Default::default)
+                        .log("Getting `wserver address``...");
                     self.pending_live_login = Some((
                         self.auth_username.trim().to_owned(),
                         self.auth_password.clone(),
@@ -901,11 +907,17 @@ impl Client {
                 }
                 "Signing in...".into()
             }
-            Err(error) => error,
+            Err(error) => {
+                self.login_screen = None;
+                error
+            }
         });
         self.dirty = true;
     }
     fn poll_auth(&mut self, time: f32) {
+        if self.login_screen.as_mut().is_some_and(|screen| screen.due(time)) {
+            self.begin_auth();
+        }
         if let Some(result) = self.auth.poll() {
             match result {
                 Ok(ready) => {
@@ -913,17 +925,34 @@ impl Client {
                         self.endpoint = Some(endpoint);
                         self.discovered_meta = (!meta.is_empty()).then_some(meta);
                     }
+                    if let Some(screen) = &mut self.login_screen {
+                        screen.log("Located server, connecting...");
+                        screen.log(&format!("Logging on `w{}``...", self.auth_username.trim()));
+                    }
                     self.message = Some(ready.message);
                     self.begin_connect(time);
+                    if self.connection.is_none() {
+                        self.login_screen = None;
+                    }
                 }
-                Err(message) => {
+                Err(error) => {
+                    use crate::network::auth::AuthError;
                     self.pending_live_login = None;
-                    self.message = Some(message);
+                    if let Some(screen) = &mut self.login_screen
+                        && matches!(error, AuthError::Timeout | AuthError::Unavailable(_))
+                    {
+                        screen.retry(time, &error.message());
+                        self.message = None;
+                    } else {
+                        self.login_screen = None;
+                        self.message = Some(error.message());
+                    }
                 }
             }
             self.dirty = true;
         }
         if let Some(message) = self.auth.expire_if_due(std::time::Instant::now()) {
+            self.login_screen = None;
             self.pending_live_login = None;
             let connected = self.connection.is_some();
             self.message = Some(message);
@@ -935,6 +964,7 @@ impl Client {
         }
     }
     fn cancel_auth(&mut self) {
+        self.login_screen = None;
         self.pending_live_login = None;
         if self.auth.cancel() {
             self.dirty = true;
@@ -1365,7 +1395,7 @@ impl Client {
                 }
             }
             Action::AuthCancel => {
-                let waiting = matches!(
+                let waiting = self.login_screen.is_some() || matches!(
                     self.auth.state,
                     AuthState::AwaitingGameServer { .. } | AuthState::Authenticating { .. }
                 );
@@ -1723,6 +1753,7 @@ pub fn run() -> Result<(), String> {
         auth_username: String::new(),
         auth_password: String::new(),
         pending_live_login: None,
+        login_screen: None,
         live: opts.live,
         auth_server: opts.auth_server,
         auth_smoke: opts.auth_smoke,
@@ -1890,6 +1921,19 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
             Progress::Ended(message) => {
                 client.pending_live_login = None;
                 client.selector.waiting = false;
+                let transient = !connection.session.logon_rejected
+                    && match &connection.session.state {
+                        crate::network::State::Disconnected => true,
+                        crate::network::State::Failed(reason) => reason.contains("timed out"),
+                        _ => false,
+                    };
+                if transient && let Some(screen) = &mut client.login_screen {
+                    screen.retry(time.elapsed_secs(), "Game connection interrupted.");
+                    client.message = None;
+                    client.dirty = true;
+                    return;
+                }
+                client.login_screen = None;
                 client.navigate(Page::Online, time.elapsed_secs());
                 client.message = Some(message);
                 return;
@@ -1971,6 +2015,7 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
             return;
         }
         client.world_options = false;
+        client.login_screen = None;
         client.hud.menu_open = false;
         if client.page != Page::WorldSelect {
             client.page = Page::WorldSelect;
@@ -2025,6 +2070,7 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
         if (client.page != Page::World && !client.world_options)
             || client.scene_revision != connection.session.scene_revision
         {
+            client.login_screen = None;
             let entering = client.page != Page::World && !client.world_options;
             let config = client.media_config.clone();
             if let Some(items) = &connection.session.items {
@@ -2084,6 +2130,9 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
         }
     }
     while let Some(line) = connection.session.console.pop_front() {
+        if let Some(screen) = &mut client.login_screen {
+            screen.log(&line);
+        }
         client.selector.log.push(line);
         if client.selector.log.len() > crate::network::CONSOLE_HISTORY_LIMIT {
             client.selector.log.remove(0);
@@ -2248,6 +2297,30 @@ fn input(
     let now = time.elapsed_secs();
     if !mouse.pressed(MouseButton::Left) {
         client.dialog_pointer_blocked = false;
+    }
+    if client.login_screen.is_some() {
+        chars.clear();
+        if !window.focused {
+            wheel.clear();
+            return;
+        }
+        let cancel = keys.just_pressed(KeyCode::Escape)
+            || mouse.just_pressed(MouseButton::Left) && window.cursor_position().is_some_and(|p| {
+                frame.canvas.hits.iter().any(|hit| {
+                    hit.action == Action::AuthCancel && hit.rect.contains(p.x, p.y)
+                })
+            });
+        if cancel {
+            client.action(Action::AuthCancel, now);
+            client.message = None;
+        } else if !wheel.is_empty() {
+            client.dirty = true;
+            let screen = client.login_screen.as_mut().unwrap();
+            for ev in wheel.read() {
+                screen.scroll = (screen.scroll as i32 + ev.y.signum() as i32 * 3).clamp(0, 64) as usize;
+            }
+        }
+        return;
     }
     // The rendered message is above a server dialog and must own its input too.
     if client.message.is_some() {
@@ -2897,12 +2970,16 @@ fn draw(
         frame.canvas.hits.clear();
         frame.canvas.clip = None;
     }
-    render::compose(
-        &mut frame.canvas,
-        &client.resources,
-        &client.view(now),
-        &client.secondary,
-    );
+    if let Some(screen) = &client.login_screen {
+        screen.draw(&mut frame.canvas, &client.resources);
+    } else {
+        render::compose(
+            &mut frame.canvas,
+            &client.resources,
+            &client.view(now),
+            &client.secondary,
+        );
+    }
     if client.page == Page::World {
         let detail = client.settings.graphic_detail;
         client
@@ -2966,7 +3043,7 @@ fn draw(
             }
         }
     }
-    if let Some(connection) = &client.connection {
+    if client.login_screen.is_none() && let Some(connection) = &client.connection {
         if let Some(dialog) = &connection.session.dialog {
             crate::dialog_view::draw(
                 &mut frame.canvas,

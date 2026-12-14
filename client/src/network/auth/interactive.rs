@@ -57,7 +57,11 @@ impl Attempt {
                         return AuthError::Cancelled;
                     }
                     failure.record();
-                    AuthError::Failed(failure.message())
+                    if failure.retryable() {
+                        AuthError::Unavailable(failure.message())
+                    } else {
+                        AuthError::Failed(failure.message())
+                    }
                 })?;
                 admission(login)
             },

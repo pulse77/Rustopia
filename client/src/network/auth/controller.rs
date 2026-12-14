@@ -65,7 +65,7 @@ impl Controller {
         Ok(())
     }
 
-    pub fn poll(&mut self) -> Option<Result<Ready, String>> {
+    pub fn poll(&mut self) -> Option<Result<Ready, super::AuthError>> {
         let job = self.job.as_mut()?;
         let result = job.poll()?;
         let id = job.id();
@@ -101,7 +101,7 @@ impl Controller {
                         message: message.clone(),
                     }
                 };
-                Err(message)
+                Err(error)
             }
         })
     }

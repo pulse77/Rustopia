@@ -1,0 +1,11 @@
+# Live connection chat
+
+2026-12-14, Windows. The reverse-engineer-anything skill guided static analysis. The existing Ghidra bridge returned the xrefs and decompilations from GrowtopiaReversal-v2.994, with explicit program selection and the Windows plate annotation saved.
+
+- Android ARM64 libgrowtopia.so address 009a188c is InitConnection. Address 009a18ec references 011217dd. The body runs InitLog, logs the server-address message with LogToConsole and creates the Cancel text button and hotkey.
+- Windows Growtopia.exe address 1402c3c54 references the matching string 14036f9d0 at 1402c3cf7. The body also uses InitConnection and Cancel. See [xref evidence](../../evidence/login-chat/). The local raw C files use the function addresses.
+- The supplied modern screenshot establishes the console position and bottom-left Cancel button. The in-client test uses the original menu background, frame, handle and bitmap fonts. Run cargo test login_screen from client to render target/login-chat.png. The screenshot test uses synthetic messages. Timestamps are UTC. The handle is decorative and the wheel scrolls history.
+
+The local sign-in log showed intermittent HTTP 200 failures during account selection, before the credential submission. A literal handler search could miss HTML entities, whitespace or alternate quotes. The old missing-option label also covered JSON dashboard errors. Without the response bodies the exact upstream cause remains unknown. No account traffic was generated in this investigation.
+
+The Live UI now uses a single retry timer for unavailable dashboards, selected temporary HTTP failures, network timeouts and admission disconnects. The delay progresses through 3, 6, 12, 24 and 30 seconds and stays at 30. This is an implementation choice. Cancel and Escape discard the screen and timer, signal job cancellation and close a pending game connection. Credential rejections, rate limits, unsafe redirects and identity mismatches return to the form. The authentication provider and destination checks remain mandatory. Existing fixture and command-line flows retain their own state transitions. Live confirmation of the transient error response and the visual match remains open.

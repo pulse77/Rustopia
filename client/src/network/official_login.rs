@@ -300,8 +300,17 @@ fn attribute(tag: &str, name: &str) -> Option<String> {
 }
 
 fn grow_link(html: &str) -> Option<String> {
-    let at = html.find("optionChose('Grow')")?;
-    attribute(enclosing_tag(html, at)?, "href").filter(|link| !link.is_empty())
+    // Dashboard variants use different quote styles and HTML entities.
+    html.match_indices("optionChose").find_map(|(at, _)| {
+        let tag = enclosing_tag(html, at)?;
+        let handler = html_decode(tag);
+        let call = handler.split_once("optionChose")?.1.trim_start().strip_prefix('(')?;
+        let argument = call.split_once(')')?.0.trim();
+        if !matches!(argument, "'Grow'" | "\"Grow\"") {
+            return None;
+        }
+        attribute(tag, "href").filter(|link| !link.trim().is_empty())
+    })
 }
 
 fn csrf_token(html: &str) -> Option<String> {
@@ -369,6 +378,14 @@ impl Failure {
     pub(crate) fn message(&self) -> String {
         let code = self.status.map(|s| format!(" (HTTP {s})")).unwrap_or_default();
         format!("Grow ID - {}{}: {}.", self.stage, code, self.reason)
+    }
+
+    pub(crate) fn retryable(&self) -> bool {
+        matches!(self.status, Some(408 | 500 | 502 | 503 | 504))
+            || matches!(self.reason, "request timed out" | "could not establish HTTPS connection")
+            || (self.status.is_none() && self.stage == "server address lookup" && self.reason == "request failed")
+            || (self.stage == "account selection" && self.status == Some(200)
+                && matches!(self.reason, "missing Grow ID option" | "dashboard unavailable"))
     }
 
     pub(crate) fn record(&self) {
@@ -460,13 +477,15 @@ fn try_sign_in(account: &str, password: &str, cancel: &std::sync::atomic::Atomic
     let dashboard_url = format!("https://{login_url}/player/login/dashboard?valKey={VAL_KEY}");
     *failure = Failure::at("account selection");
     let dashboard = http.post(&dashboard_url, BROWSER_AGENT, dashboard_body, &[])?;
-    failure.response(&dashboard, "missing Grow ID option");
+    failure.response(&dashboard, "dashboard unavailable");
     if dashboard.body.trim_start().starts_with('{') {
         return Err(format!("dashboard returned an error: {}", json_message(&dashboard.body, "unknown dashboard error")));
     }
+    failure.response(&dashboard, "missing Grow ID option");
     let grow_url = grow_link(&dashboard.body).ok_or_else(|| {
         format!("dashboard (HTTP {}) has no GrowID login link", dashboard.status)
     })?;
+    failure.response(&dashboard, "invalid sign-in link");
     let grow_url = resolve_url(&dashboard.final_url, &grow_url)?;
 
     *failure = Failure::at("sign-in page");
@@ -537,6 +556,25 @@ mod tests {
         for url in ["http://login.growtopiagame.com/", "https://login.growtopiagame.com.evil.invalid/",
                     "https://login.growtopiagame.com@localhost/", "https://login.growtopiagame.com:444/"] {
             assert!(trusted_host(url).is_err());
+        }
+    }
+
+    #[test]
+    fn dashboard_variants_and_retry_classification() {
+        for call in ["optionChose('Grow')", "optionChose( &quot;Grow&quot; )", "optionChose (&#39;Grow&#39;)"] {
+            assert_eq!(grow_link(&format!("<a onclick=\"{call}\" href='/grow'>")).as_deref(), Some("/grow"));
+        }
+        assert!(grow_link("<a onclick=\"optionChose('Other')\" href='/other'>").is_none());
+        let mut f = Failure::at("account selection");
+        f.status = Some(200);
+        f.reason = "missing Grow ID option";
+        assert!(f.retryable());
+        f.reason = "invalid sign-in link";
+        assert!(!f.retryable());
+        f.stage = "account validation";
+        for status in [200, 400, 401, 403, 429] {
+            f.status = Some(status);
+            assert!(!f.retryable());
         }
     }
 
