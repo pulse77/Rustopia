@@ -1,5 +1,7 @@
 # Growtopia 2.994 client — Rust / Bevy
 
+See the [5.62 connection milestone and remaining gameplay gaps](../docs/login-flow/5.62-connection-milestone.md) for the December 2026 silent-mode result.
+
 A standalone Windows client reconstruction with title menus, private-server world loading, a playable avatar/controller, and an ordinary inventory/block interaction loop. It uses Bevy 0.18.1 for the
 window, input, rendering and audio, and reads the original RTTEX, RTFONT and
 VariantDB save formats directly. It never launches or calls Growtopia.exe.

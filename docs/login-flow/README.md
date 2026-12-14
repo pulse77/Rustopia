@@ -1,5 +1,7 @@
 # Windows 2.994 login and authentication flow
 
+See the [5.62 connection milestone and remaining gameplay gaps](5.62-connection-milestone.md) for the December 2026 silent-mode result.
+
 This report documents what the supplied Windows client does from the Online
 menu's Connect button through an authenticated session, and what the Rust
 reconstruction now implements and validates against the supplied private
