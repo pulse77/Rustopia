@@ -115,6 +115,6 @@ fn native_chat_sample() {
         res.normal.line_height
     );
     canvas
-        .write_png(Path::new("../docs/chat-bubbles/rust.png"))
+        .write_png(Path::new("target/talk-bubble.png"))
         .unwrap();
 }

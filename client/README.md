@@ -1,6 +1,6 @@
 # Growtopia 2.994 client — Rust / Bevy
 
-See the [5.62 connection milestone and remaining gameplay gaps](../docs/login-flow/5.62-connection-milestone.md) for the December 2026 silent-mode result.
+See the [5.62 connection milestone and remaining gameplay gaps](../docs/research/login-flow/5.62-connection-milestone.md) for the December 2026 silent-mode result.
 
 A standalone Windows client reconstruction with title menus, private-server world loading, a playable avatar/controller, and an ordinary inventory/block interaction loop. It uses Bevy 0.18.1 for the
 window, input, rendering and audio, and reads the original RTTEX, RTFONT and
@@ -11,7 +11,7 @@ In the Online menu, open **Server** and choose **Custom** to enter an IP and por
 Switching clears sign-in details and keeps the custom address for this run.
 Explicit server and protocol arguments keep their original behavior. For the
 legacy fixture, launch with `--protocol 2.994 --no-audio`. See the
-[5.62 multiplayer guide](../docs/5.59-packets/20261213T050929569Z-pid1240/README.md)
+[5.62 multiplayer guide](../docs/archive/5.59/5.59-packets/20261213T050929569Z-pid1240/README.md)
 for a two-world fixture, controls, catalog provenance and test results.
 This is captured protocol support, not complete modern-client parity. Production
 asset validation remains enabled; the supplied modern catalog references assets
@@ -25,12 +25,12 @@ header version26), with versions through26 supported using the supplied modern
 decoder's format gates. `--items FILE` can select an explicit modern catalog.
 The private listener's wire adaptation remains a separate compatibility step;
 the full modern catalog is retained for gameplay after correspondence checks.
-See [modern item integration](../docs/modern-items-integration.md).
+See [modern item integration](../docs/archive/5.59/modern-items-integration.md).
 
 The ordinary unequipped avatar now composes separate arms, legs, facial layers
 and a silhouette shadow, with recovered idle/walk/air animation. Equipment and
 special poses remain incomplete. Evidence and coverage are in
-[`docs/avatar-rendering-research/README.md`](../docs/avatar-rendering-research/README.md).
+[`docs/research/avatar-rendering-research/README.md`](../docs/research/avatar-rendering-research/README.md).
 
 ## Server address
 
@@ -59,7 +59,7 @@ Run `..\scripts/run-server-2.994.bat` to start or reuse the logging server and o
 patched native client. Each server run saves full incoming application packets,
 queued replies, decoded fields and diagnostics in its own
 `GrowtopiaServer/server/logs/session-.../` directory. Captures include login and
-chat bytes and remain local. See [capture workflow](../docs/server-traffic-capture.md)
+chat bytes and remain local. See [capture workflow](../docs/research/server-traffic-capture.md)
 for starting/stopping sessions, format details and verification limits.
 
 ## GrowID registration and login
@@ -74,8 +74,8 @@ is documented in
 [`GrowtopiaServer/server/README.md`](../GrowtopiaServer/server/README.md). Its
 accounts are case-insensitive, remain in server memory until shutdown, and do
 not persist world inventory. Passwords are masked in local traffic captures.
-See [GrowID implementation and limits](../docs/growid/README.md) and the
-complete [login and authentication flow](../docs/login-flow/README.md) for
+See [GrowID implementation and limits](../docs/research/growid/README.md) and the
+complete [login and authentication flow](../docs/research/login-flow/README.md) for
 discovery, credential processing, token boundaries and fixture validation.
 
 ## 5.62 account authentication (private synthetic provider)
@@ -104,7 +104,7 @@ Logout entry, and Escape/close/Cancel all cancel an in-flight login.
 The auth provider and game endpoint must be loopback/private. The fixture is
 built with `scripts/modern559-build-fixture.ps1 -Auth` and run with
 `scripts/modern559-run-fixture.ps1`; see
-[the implementation milestone](../docs/login-flow/5.62-auth-implementation.md).
+[the implementation milestone](../docs/research/login-flow/5.62-auth-implementation.md).
 This does not reproduce the native WebView2 page, production HTTPS identity
 service, captcha, or Google/Apple/Ubisoft identity providers.
 
@@ -126,7 +126,7 @@ responses appear in the console, with no speculative local echo.
 Commands are handled by the connected server. Drafts allow up to 256 UTF-8
 bytes; protocol delimiters and control characters are excluded. The editor is
 append/backspace only; clipboard, IME, scrolling and avatar speech bubbles
-remain pending. See [chat evidence](../docs/chat-implementation.md).
+remain pending. See [chat evidence](../docs/research/chat-implementation.md).
 Incoming console messages and displayed history now retain up to 512 lines,
 including the observed 94-result search burst; this is a rewrite resource limit.
 Console scrolling remains pending native UI verification.
@@ -139,7 +139,7 @@ the server decides success and consumption. Spray use emits a puff without
 the ordinary placement hand pose; Water Bucket emits splash droplets/audio.
 The333ms repeat gate is shared across consumable selections. The private
 fixture's instant fertilizer rule is still a server shortcut. See
-[consumable recovery and native verification](../docs/consumables/README.md)
+[consumable recovery and native verification](../docs/research/consumables/README.md)
 for coverage and unsupported effects.
 
 The world HUD uses the original framed inventory grid, four-slot quickbar,
@@ -149,7 +149,7 @@ to show more or less of each panel. Click the hamburger icon or press
 Escape for Exit World, Respawn, Options, Get GrowID and Back. Options returns to
 the world without disconnecting. A bounded server-driven generic-dialog flow is
 now implemented; social behavior and other dialog records remain pending.
-See [HUD coverage](../docs/world-hud.md).
+See [HUD coverage](../docs/research/world-hud.md).
 
 After joining a private world, click a confirmed inventory slot to select it.
 Hold the left mouse button over a nearby tile to punch with Fist (18), or place
@@ -164,13 +164,13 @@ Only a lock's owner can remove it or change its permissions. The private server
 also enforces these checks against other clients and forged packets.
 Use `/give 242 1`, place the World Lock, then wrench it to grant access by user ID
 or enable public building. This fixture uses temporary guest identities and
-in-memory worlds; see [permission coverage](../docs/world-permissions/README.md).
+in-memory worlds; see [permission coverage](../docs/research/world-permissions/README.md).
 
 Dirt surfaces now use the original grass-topped connected frames, with edges
 and corners selected from neighboring tiles. Covered dirt joins into the dirt
 mass; inventory and dropped dirt use the grass-topped representative frame.
 Horizontal, vertical, outer-edge and cave connection modes are also supported.
-See [tile connection recovery](../docs/tile-connections.md) for evidence and limits.
+See [tile connection recovery](../docs/research/tile-connections.md) for evidence and limits.
 
 The base punch interval and ordinary reach come from Windows static evidence.
 Ordinary blocks now show the original four-frame damage cracks from subtype8
@@ -182,42 +182,42 @@ timing, and render the original tree layers and mature fruit. Seed placement
 requests and confirmed planting/tree-update/removal responses are supported.
 Seed-on-tree splicing requests and authoritative replacement/inventory updates
 are supported in both protocol profiles; recipes require a capable server.
-See [splicing coverage](../docs/seed-splicing/README.md). Grow sprays now have a
+See [splicing coverage](../docs/research/seed-splicing/README.md). Grow sprays now have a
 simple private-server rule: consume one spray to instantly mature a growing tree.
 Use `/give 228 5`, select Grow Spray Fertilizer, and click a nearby growing tree.
 The normal launcher uses the fertilizer listener on 17360 (media 17361); relaunch
 an already open client to use it. Earlier listeners retain their in-memory state.
-See [fertilizer shortcut](../docs/fertilizer-shortcut.md) for supported sprays and
+See [fertilizer shortcut](../docs/research/fertilizer-shortcut.md) for supported sprays and
 validation. Native fertilizer behavior, tree damage
 and the complete native harvest loop remain pending; see
-[seed growth recovery](../docs/seed-growth-research/README.md).
+[seed growth recovery](../docs/research/seed-growth-research/README.md).
 The private seed fixture now supports a tested planting/growth/harvest loop;
 open `run-seed-test.cmd`, join TEST and use `/give 3 5` to obtain Dirt Seeds.
-See [private seed server](../docs/seed-growth-research/private-server.md).
+See [private seed server](../docs/research/seed-growth-research/private-server.md).
 The current gameplay launcher includes 748 unambiguous wiki-recipe seed
 pairings in either order. For Grass, use `/give 3 1` and
 `/give 11 1`; plant one and apply the other before the first tree matures.
 The33 unresolved/conditional source rows are reported separately. Earlier
 listeners are preserved with their separate in-memory state. See
-[recipe import](../docs/splicing-recipes/README.md) and
-[splicing setup and validation](../docs/seed-splicing/README.md).
+[recipe import](../docs/research/splicing-recipes/README.md) and
+[splicing setup and validation](../docs/research/seed-splicing/README.md).
 Seed inventory/quickbar icons use the original two-layer seed atlas and green
 slots. Nearby placement cells show the original tile grid; walking over a tree
-shows its name and harvest countdown. See [seed UI](../docs/seed-growth-research/seed-ui.md).
+shows its name and harvest countdown. See [seed UI](../docs/research/seed-growth-research/seed-ui.md).
 With Wrench selected, clicking the local actor sends the captured self-wrench
 request; clicking a tile sends the captured tile-wrench request. The existing
 friends button and currency gem send their observed requests. World Lock and
 Door Mover attempts also reach the server without predicting world/inventory
 changes. The supplied fixture rejects these special requests or ignores their
 dialog requests, so their menus and successful special-item behavior are pending.
-See [captured request implementation](../docs/server-traffic-analysis/implementation.md).
+See [captured request implementation](../docs/research/server-traffic-analysis/implementation.md).
 
 Other tile extras, equipment-specific rules, gem balance,
 punch animation/audio and exact native inventory layout remain pending.
 This is limited private-fixture interoperability, not original-runtime parity.
-See [interaction milestone](../docs/interaction-milestone.md) and
-[Windows recovery](../docs/interaction-research/README.md).
-See [progressive breaking](../docs/block-breaking-implementation.md) for the
+See [interaction milestone](../docs/research/interaction-milestone.md) and
+[Windows recovery](../docs/research/interaction-research/README.md).
+See [progressive breaking](../docs/research/block-breaking-implementation.md) for the
 recovered behavior, server patch and validation.
 
 From this directory, verify the isolated server loop:
@@ -247,8 +247,8 @@ disposable dialog fixture now exercises authoritative Drop objects/inventory,
 two-stage Trash, cancellation, Info, invalid quantities, stale returns and lock
 permissions. Its wording and confirmation policy are test-authored. Spacers and
 named custom submit buttons are supported; URL/special buttons remain unsupported.
-See [inventory dialog completion](../docs/inventory-dialog-completion/README.md)
-and [earlier dialog recovery](../docs/dialog-research/README.md).
+See [inventory dialog completion](../docs/research/inventory-dialog-completion/README.md)
+and [earlier dialog recovery](../docs/research/dialog-research/README.md).
 
 ## Run the built client
 
@@ -261,7 +261,7 @@ executable if you manually replace it.
 
 `package.ps1` builds the optimized release profile for normal play. The CPU
 renderer now avoids the covered menu background, reuses sampling work and visits
-only visible tiles. See [performance measurements and remaining work](../docs/performance.md).
+only visible tiles. See [performance measurements and remaining work](../docs/research/performance.md).
 
 ```powershell
 .\dist\growtopia-rs.exe
@@ -341,9 +341,9 @@ window:
   Local physics subdivides slow rendering frames into updates no longer than
   1/60 second to prevent predictive wall checks from trapping the avatar short
   of a block. This timing policy and native collision evidence are recorded in
-  [collision cleanup](../docs/collision-cleanup.md).
+  [collision cleanup](../docs/research/collision-cleanup.md).
   This initial slice has explicit equipment, rendering, remote-action and timing gaps;
-  see [implementation coverage](../docs/avatar-implementation.md). Direct native recordings
+  see [implementation coverage](../docs/research/avatar-implementation.md). Direct native recordings
   are deferred to a later date and exact gameplay parity is not claimed.
 
 Run the reconstruction-only private-fixture movement check from this directory:
@@ -366,7 +366,7 @@ startup splash screens and some account-dependent menu branches remain gaps.
 The current renderer composes a CPU RGBA canvas and presents it through Bevy;
 it does not reconstruct Proton's original OpenGL component architecture.
 
-Static evidence and verification are recorded in `../docs/title-reconstruction.md`.
+Static evidence and verification are recorded in `../docs/research/title-reconstruction.md`.
 The source is MIT licensed; dependency license metadata is in
 `DEPENDENCIES.md`. Original game assets retain their original ownership/licensing.
 
@@ -418,7 +418,7 @@ The multiplayer fixture now exchanges remote players, movement and departures;
 clients in TEST share chat, block edits and dropped objects. The server changes
 are retained as `server/patches/multiplayer.patch`; apply them with
 `scripts/apply-multiplayer-server.ps1` and rebuild the server when using a fresh
-copy of the supplied server. See [live multiplayer](../docs/multiplayer-milestone.md).
+copy of the supplied server. See [live multiplayer](../docs/research/multiplayer-milestone.md).
 Run `scripts/multiplayer-smoke.ps1` for focused gameplay validation with three
 live connections and no menu UI checks. `-ServerExecutable` reuses a compiled
 server by copying it into the isolated smoke directory.
@@ -484,11 +484,11 @@ The GUI follows the recovered single in-flight request behavior without that tim
 The legacy fixture's serialized format agrees
 with the Windows 2.994 network reader; its converted item values are not an
 authentic 2.994 database. Original-client runtime comparison remains pending.
-See `../docs/media-gate-milestone.md` and `../docs/media-recovery.md` for current
+See `../docs/research/media-gate-milestone.md` and `../docs/research/media-recovery.md` for current
 coverage. The item/handshake milestone reports record the earlier slices.
-World coverage and limits are in `../docs/world-loading-milestone.md`; static
-contracts and provenance are in `../docs/world-selection-research.md` and
-`../docs/world-loading-research.md`. Initial tile rendering, camera and selector
+World coverage and limits are in `../docs/research/world-loading-milestone.md`; static
+contracts and provenance are in `../docs/research/world-selection-research.md` and
+`../docs/research/world-loading-research.md`. Initial tile rendering, camera and selector
 floater placement remain approximate. No original runtime parity is claimed.
 
 ## Door Collisions
@@ -498,25 +498,25 @@ permissions using userID, including parent and world locks. VIP Entrances use
 their own permissions. Native denied and owner collision endpoints match the
 reconstruction. Run `scripts/validate-doors.ps1` after building the copied door
 fixture with `scripts/build-door-fixture.ps1`. See
-[door evidence and special-door limitations](../docs/door-collision-research/README.md).
+[door evidence and special-door limitations](../docs/research/door-collision-research/README.md).
 
 Door wrench dialogs now support a Public checkbox, Save and Cancel. Confirmed
 single-tile updates change access collision immediately; checkbox edits alone
 do not alter permissions. The copied door fixture supplies this workflow and
-refuses unauthorized edits. See [wrench evidence and validation limits](../docs/door-wrench-research/README.md).
+refuses unauthorized edits. See [wrench evidence and validation limits](../docs/research/door-wrench-research/README.md).
 
 Selecting Wrench also marks nearby wrenchable foreground items using the
 original pulsing overlay artwork. Eligibility uses item flags, not lock access
-or collision type. See [marker rules and evidence](../docs/wrench-marker-research/README.md).
+or collision type. See [marker rules and evidence](../docs/research/wrench-marker-research/README.md).
 
 ## Lava and death
 
-Ordinary punch/build hand animation and particles are implemented using the original `player_puncharm.rttex` and `particles.rttex`. Hand feedback starts on local interaction; successful server damage/break replies produce hit puffs. Building emits smaller puffs while the hand reaches toward the target. Remote hand actions are supported. See [implementation and remaining parity gaps](../docs/punch-effects-implementation.md).
+Ordinary punch/build hand animation and particles are implemented using the original `player_puncharm.rttex` and `particles.rttex`. Hand feedback starts on local interaction; successful server damage/break replies produce hit puffs. Building emits smaller puffs while the hand reaches toward the target. Remote hand actions are supported. See [implementation and remaining parity gaps](../docs/research/punch-effects-implementation.md).
 
-Seeds use a separate native animation: the seed sprite flies from the avatar toward the planting spot, then shrinks and fades. Local and remote planting carry the seed item ID in movement packets; planting skips the ordinary extended hand and build puffs. See [the Windows trace and timing limits](../docs/seed-placement-animation/README.md).
+Seeds use a separate native animation: the seed sprite flies from the avatar toward the planting spot, then shrinks and fades. Local and remote planting carry the seed item ID in movement packets; planting skips the ordinary extended hand and build puffs. See [the Windows trace and timing limits](../docs/research/seed-placement-animation/README.md).
 
-Dropped blocks and seeds now bob and grow into view using the original pickup artwork, shadows and quantity placement. Pickup presentation respects the recovered spawn/retry timing. Selecting an inventory item shows its name and rarity above the clicked slot, fading in for300ms and disappearing after2.5 seconds. See [dropped-item evidence](../docs/dropped-item-animation/README.md) and [selection-label evidence](../docs/item-selection-popup/README.md).
+Dropped blocks and seeds now bob and grow into view using the original pickup artwork, shadows and quantity placement. Pickup presentation respects the recovered spawn/retry timing. Selecting an inventory item shows its name and rarity above the clicked slot, fading in for300ms and disappearing after2.5 seconds. See [dropped-item evidence](../docs/research/dropped-item-animation/README.md) and [selection-label evidence](../docs/research/item-selection-popup/README.md).
 
 The client now handles lava burn feedback/knockback, deadly tile contact, and server death/respawn callbacks. Run `scripts/start-hazard-server.ps1` (seed-patched fixture required), then `run-hazard-test.cmd` to connect on UDP17330. Join TEST; `/give 4 5` grants lava and `/give 162 5` grants Death Spikes. Select, place and walk into them. Menu Respawn is also supported.
 
-The incremental fixture source is preserved in `server/patches/hazards.patch`. A fresh isolated TEST can be checked with `--hazard-probe TEST`. See `../docs/hazards-research/README.md` for static provenance, verification and remaining gaps. Lava hurts and bounces; the recovered client has no local lava health counter. The one-second fixture respawn delay is explicit test policy.
+The incremental fixture source is preserved in `server/patches/hazards.patch`. A fresh isolated TEST can be checked with `--hazard-probe TEST`. See `../docs/research/hazards-research/README.md` for static provenance, verification and remaining gaps. Lava hurts and bounces; the recovered client has no local lava health counter. The one-second fixture respawn delay is explicit test policy.

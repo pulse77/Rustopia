@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <cstddef>
 
-// Recovered Windows layouts, re-verified on 5.62; evidence is in docs/5.59-exe/networking/.
+// Recovered Windows layouts, re-verified on 5.62; evidence is in docs/archive/5.59/5.59-exe/networking/.
 struct Packet562 {
     std::uint64_t reference_count;
     std::uint32_t flags;

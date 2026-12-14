@@ -1,4 +1,4 @@
-//! In-world HUD recovered assets and screenshot-calibrated layout. See docs/world-hud.md.
+//! In-world HUD recovered assets and screenshot-calibrated layout. See docs/research/world-hud.md.
 use crate::{
     assets::TextureData,
     inventory::Inventory,

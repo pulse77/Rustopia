@@ -91,7 +91,7 @@ The instrumentation is pinned to the verified debug build and runs on the window
 thread at frame presentation. The game must continue rendering. A stall during a
 hold can leave release unconfirmed. Each call detaches its instrumentation. There
 is no general-purpose script, address or arbitrary callback argument in the MCP.
-See [research, live observations and limits](../../docs/native-automation/README.md).
+See [research, live observations and limits](../../docs/research/native-automation/README.md).
 
 Run the isolated checks from the repository root with
 

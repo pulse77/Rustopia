@@ -35,7 +35,7 @@ The session retained 67 real packets (55 RX, 12 TX) and five connection events,
 with zero dropped, invalid or write-error records. Stop restored temporary page
 protections and all three original hook fingerprints; Cheat Engine independently
 confirmed the restored bytes. See
-`docs/5.59-exe/networking/current-build-validation.md`.
+`docs/archive/5.59/5.59-exe/networking/current-build-validation.md`.
 
 The subsequent source/artifact rename produces `build-filter/gt562_logger.dll`,
 SHA256 `d360ac4110ea3bc41a739048381d9e10485fe8b802d66147f917123aa5ca0972`.
@@ -72,7 +72,7 @@ PowerShell 5.1 self-process controller tests pass.
 Historical 2026-10-14 attempts on the older executable returned observer status
 17 with `MH_ERROR_MEMORY_PROTECT`; the later external-transition controller
 succeeded on PID 35708. Those results and the old-build addresses are retained
-in `docs/5.59-exe/networking/protection-probe.md`. Complete protocol coverage
+in `docs/archive/5.59/5.59-exe/networking/protection-probe.md`. Complete protocol coverage
 remains unverified.
 
 ## Build and local fixture
@@ -162,7 +162,7 @@ retained in `vendor/minhook`. The local `hook.c` adaptation uses
 `VirtualProtectEx(GetCurrentProcess(), ...)` for patch protection and restoration,
 and skips that call when the external controller already owns a verified RWX
 transition. The controller restores the previous protections after control;
-see `docs/5.59-exe/networking/protection-probe.md` for evidence and verification.
+see `docs/archive/5.59/5.59-exe/networking/protection-probe.md` for evidence and verification.
 MinGW builds link GCC runtime libraries statically;
 their distribution terms include the GCC Runtime Library Exception. Windows
 system DLLs remain runtime dependencies.

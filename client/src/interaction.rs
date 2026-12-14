@@ -1,4 +1,4 @@
-//! Checked ordinary interaction state. Windows provenance: docs/interaction-research.
+//! Checked ordinary interaction state. Windows provenance: docs/research/interaction-research.
 use crate::{
     items::ItemDatabase,
     world::{World, WorldObject},

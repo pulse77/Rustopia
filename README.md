@@ -42,7 +42,7 @@ window title is `Growtopia: Rust`; the packaged executable is
 `client/dist/growtopia-rs.exe`.
 
 See [client/README.md](client/README.md) for build, run and verification
-instructions, and [docs/title-reconstruction.md](docs/title-reconstruction.md)
+instructions, and [docs/research/title-reconstruction.md](docs/research/title-reconstruction.md)
 for binary provenance, completed checks and remaining compatibility gaps.
 
 Original game binaries, assets and saves are supplied separately and excluded

@@ -1,5 +1,5 @@
 //! Checked Windows ItemInfo prefix and modern v12..27 extensions.
-//! Provenance: docs/items-recovery.md and docs/modern-items-integration.md.
+//! Provenance: docs/research/items-recovery.md and docs/archive/5.59/modern-items-integration.md.
 //! Byte strings and uninterpreted modern suffixes remain bytes.
 use std::fmt;
 

@@ -1,5 +1,5 @@
 //! Original-client item media requirements and raw-file hashes.
-//! See docs/media-recovery.md; all filesystem operations here are read-only.
+//! See docs/research/media-recovery.md; all filesystem operations here are read-only.
 use crate::items::{self, ItemDatabase};
 use std::{
     collections::HashMap,

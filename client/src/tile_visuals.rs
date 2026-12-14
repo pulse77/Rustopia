@@ -1,4 +1,4 @@
-//! Windows 2.994 connected tile frames. Provenance: docs/tile-connections.md.
+//! Windows 2.994 connected tile frames. Provenance: docs/research/tile-connections.md.
 use crate::{
     items::{ItemDatabase, ItemInfo},
     world::{Tile, World},

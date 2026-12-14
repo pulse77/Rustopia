@@ -1,0 +1,22 @@
+{
+  "program": "/WindowsGame/Growtopia v2-994/Growtopia.exe",
+  "before": {
+    "address": "140163b38",
+    "plate": null,
+    "pre": null,
+    "eol": null,
+    "post": null,
+    "repeatable": null,
+    "comment": null,
+    "has_comment": false
+  },
+  "request": {
+    "address": "140163b38",
+    "comment": "2026-10-11 CORRECTION: Windows type1 maps through byte table140169d38[0]=0 to normalized case0 at140167f1a (not decompiler case1/type2). Remaining life+28-=dt, rotation+1c+=360*dt with one wrap, frame+34=8-trunc(remaining*16), clear type+8 when remaining<=0. Scale+20 unchanged; +24 untouched. Initial frame0 progresses1..8. See docs/research/punch-particle-correction/lifecycle-audit.md.",
+    "type": "repeatable"
+  },
+  "response": {
+    "status": "success",
+    "message": "Set comment at 140163b38"
+  }
+}

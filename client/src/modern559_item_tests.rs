@@ -1,4 +1,4 @@
-// MIT licensed. v27 boundary evidence: docs/modern559-native-cache.
+// MIT licensed. v27 boundary evidence: docs/archive/5.59/modern559-native-cache.
 use super::*;
 use crate::protocol::ProtocolVersion;
 fn synthetic_v27() -> Vec<u8> {

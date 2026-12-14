@@ -99,7 +99,7 @@ class NativeActions(unittest.TestCase):
     def test_recorded_tile_responses(self):
         path = (
             Path(__file__).resolve().parents[2]
-            / "docs/native-automation/evidence/tile-ack.jsonl"
+            / "docs/evidence/native-automation/tile-ack.jsonl"
         )
         data = path.read_bytes()
         stream = io.BytesIO(data)
@@ -226,13 +226,13 @@ class NativeActions(unittest.TestCase):
     def test_chat_receipt_after_rejected_packet(self):
         path = (
             Path(__file__).resolve().parents[2]
-            / "docs/native-automation/evidence/profile-chat.jsonl"
+            / "docs/evidence/native-automation/profile-chat.jsonl"
         )
         result = receipt(io.BytesIO(path.read_bytes()), 10, "hello world")
         self.assertEqual((result["rx"], result["tx"]), (3433, 3438))
 
     def test_recorded_screens(self):
-        root = Path(__file__).resolve().parents[2] / "docs/native-automation/evidence"
+        root = Path(__file__).resolve().parents[2] / "docs/evidence/native-automation"
         snapshots = [
             json.loads(line) for line in (root / "live.jsonl").read_text().splitlines()
         ]
@@ -248,7 +248,7 @@ class NativeActions(unittest.TestCase):
     def test_receipt(self):
         path = (
             Path(__file__).resolve().parents[2]
-            / "docs/native-automation/evidence/fixture.jsonl"
+            / "docs/evidence/native-automation/fixture.jsonl"
         )
         data = path.read_bytes()
         self.assertTrue(receipt(io.BytesIO(data), 8, "hello world")["echo_queued"])

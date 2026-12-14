@@ -1,4 +1,4 @@
-//! Offline title submenus recovered from Windows 2.994; docs/title-secondary-menus.md.
+//! Offline title submenus recovered from Windows 2.994; docs/research/title-secondary-menus.md.
 use crate::{
     render::{
         Action, BLUE, Canvas, Hit, MUTED_BLUE, Page, Rect, Resources, View, WHITE, checkbox,

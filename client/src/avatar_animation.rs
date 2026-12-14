@@ -1,7 +1,7 @@
 //! Unequipped dry avatar pose recovery from the Windows 2.994 client.
 //!
 //! Provenance and remaining special-pose/equipment gaps:
-//! docs/avatar-rendering-research/animation.md. The native update uses delta
+//! docs/research/avatar-rendering-research/animation.md. The native update uses delta
 //! milliseconds / 1000; dt here is seconds supplied by the caller. This module
 //! introduces no timestep cap. The caller's physics timing policy is separate.
 
@@ -305,7 +305,7 @@ mod tests {
     fn native_walk_jump_replay() {
         let mut pose = PlayerAnimation::default();
         let trace =
-            include_str!("../../docs/avatar-rendering-research/evidence/live-dec12/walk-jump.tsv");
+            include_str!("../../docs/evidence/avatar-rendering-research/live-dec12/walk-jump.tsv");
         for (i, line) in trace.lines().enumerate() {
             let v: Vec<f32> = line
                 .split_whitespace()

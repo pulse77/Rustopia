@@ -1,5 +1,5 @@
 //! Interaction puffs and flying seed sprites recovered from Windows 2.994.
-//! See docs/punch-effects-research and docs/seed-placement-animation for provenance and limits.
+//! See docs/research/punch-effects-research and docs/research/seed-placement-animation for provenance and limits.
 use crate::{
     assets::TextureData,
     avatar::Camera,
@@ -532,7 +532,7 @@ impl InteractionEffects {
             return false;
         }
         // Add14019a410 effect36 expands ten type35 droplets: +/-8 position,
-        // random0..360 direction, speed60. See docs/consumables/animation.md.
+        // random0..360 direction, speed60. See docs/research/consumables/animation.md.
         for _ in 0..10 {
             let rotation = self.random() * 360.;
             let point = [

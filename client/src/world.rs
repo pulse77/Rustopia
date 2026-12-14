@@ -1,4 +1,4 @@
-//! Windows 2.994 network world reader. See docs/world-loading-research.md.
+//! Windows 2.994 network world reader. See docs/research/world-loading-research.md.
 use crate::{items::ItemDatabase, protocol::ProtocolVersion};
 
 #[derive(Debug, Clone)]

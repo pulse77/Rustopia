@@ -1,5 +1,5 @@
 //! Windows 2.994 GenericDialog records and opt-in captured modern 5.59 forms.
-//! Provenance: docs/dialog-research/static-records.md and docs/5.59-packets/
+//! Provenance: docs/research/dialog-research/static-records.md and docs/archive/5.59/5.59-packets/
 //! 20261014T225447848Z-pid24316/dialogs-and-locks.md. Limits are rewrite policy.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Record {

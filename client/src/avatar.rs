@@ -1,6 +1,6 @@
-//! Recovered ordinary Windows controller and player state. See docs/avatar-implementation.md.
+//! Recovered ordinary Windows controller and player state. See docs/research/avatar-implementation.md.
 //! Ordinary movement timing remains approximate; access-door endpoints were checked
-//! against live Windows state. See docs/door-collision-research/README.md.
+//! against live Windows state. See docs/research/door-collision-research/README.md.
 use crate::{items::ItemDatabase, protocol::ProtocolVersion, world::World};
 use std::{collections::BTreeMap, time::Duration};
 

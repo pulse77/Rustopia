@@ -1,4 +1,4 @@
-//! Original Proton RTPACK / RTTXTR / RTFONT readers. See docs/title-assets.md.
+//! Original Proton RTPACK / RTTXTR / RTFONT readers. See docs/research/title-assets.md.
 use std::{collections::HashMap, fs, io::Read, path::Path};
 
 const MAX_ASSET: usize = 256 * 1024 * 1024;

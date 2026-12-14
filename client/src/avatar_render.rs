@@ -1,4 +1,4 @@
-//! Ordinary unequipped layered Windows avatar. See docs/avatar-rendering-research/.
+//! Ordinary unequipped layered Windows avatar. See docs/research/avatar-rendering-research/.
 use crate::{
     assets::TextureData,
     avatar::{Camera, Player},

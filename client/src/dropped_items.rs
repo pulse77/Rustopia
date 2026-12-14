@@ -1,4 +1,4 @@
-//! Windows 2.994 dropped object appearance. See docs/dropped-item-animation.
+//! Windows 2.994 dropped object appearance. See docs/research/dropped-item-animation.
 use crate::{
     assets::TextureData,
     avatar::Camera,

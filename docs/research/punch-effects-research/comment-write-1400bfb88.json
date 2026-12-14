@@ -1,0 +1,11 @@
+{
+  "request": {
+    "address": "1400bfb88",
+    "comment": "2026-10-11 verified ordinary build particle path: UpdateBuild(state 5). Emits old-style type 1 at target +/-16 px independently X/Y, scale 1, every 0.05 s; accumulator capped 0.2 s; build state clears after >0.5 s. Suppression byte this+0x1266. Corroborated Android AvatarRenderData::UpdateBuild 00ac3684. See docs/research/punch-effects-research/README.md.",
+    "type": "repeatable"
+  },
+  "response": {
+    "status": "success",
+    "message": "Set comment at 1400bfb88"
+  }
+}

@@ -1,6 +1,6 @@
 //! Profiled Windows application envelope and VariantList reader.
 //! Provenance: 14028582c, 140099300, 1401a66b8; docs/evidence/server-connection.
-//! Modern framing: docs/5.59-packets/20261014T225447848Z-pid24316/wire-format.md.
+//! Modern framing: docs/archive/5.59/5.59-packets/20261014T225447848Z-pid24316/wire-format.md.
 use crate::protocol::ProtocolVersion;
 pub const MAX_PACKET: usize = 16 * 1024 * 1024; // Rewrite resource limit, not a recovered constant.
 

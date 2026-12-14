@@ -610,4 +610,4 @@ The modern v12..26 record boundaries in `src/items.rs` follow the supplied
 `GrowtopiaServer/server/items/modern.hpp` decoder. That decoder records MIT
 `grow-items` 1.3.5 `Items.ts` as its format provenance. This is a source-format
 reference, not an added runtime dependency; see
-[`docs/modern-items-integration.md`](../docs/modern-items-integration.md).
+[`docs/archive/5.59/modern-items-integration.md`](../docs/archive/5.59/modern-items-integration.md).

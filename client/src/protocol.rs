@@ -1,4 +1,4 @@
-//! Explicit protocol selection. Modern evidence: docs/5.59-packets/20261213T050929569Z-pid1240.
+//! Explicit protocol selection. Modern evidence: docs/archive/5.59/5.59-packets/20261213T050929569Z-pid1240.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum ProtocolVersion {
     #[default]

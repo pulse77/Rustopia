@@ -6,7 +6,7 @@
     " M package.ps1",
     " M src/render.rs",
     " M src/world_view.rs",
-    "?? ../docs/performance.md",
+    "?? ../docs/research/performance.md",
     "?? src/render_tests.rs"
   ],
   "profile": "release",

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //! Capture-derived modern type22 -> type21 response.
 //!
-//! Source: docs/5.59-packets/20261014T225447848Z-pid24316/wire-format.md,
+//! Source: docs/archive/5.59/5.59-packets/20261014T225447848Z-pid24316/wire-format.md,
 //! original retained sequences43/44,101/102,470/471,517/518,841/842.
 //! All five word12 replies equal HashString(decimal ASCII challenge). Mapping
 //! uptime/physics/dialog state is inferred from those captures, not a recovered

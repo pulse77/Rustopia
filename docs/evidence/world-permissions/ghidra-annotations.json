@@ -1,0 +1,28 @@
+{
+  "program": "/WindowsGame/Growtopia v2-994/Growtopia.exe",
+  "save": {
+    "success": true,
+    "program": "Growtopia.exe",
+    "message": "Program saved successfully"
+  },
+  "bookmarks": [
+    {
+      "success": true,
+      "address": "1402928b8",
+      "category": "Growtopia2.994-WorldPermissions",
+      "comment": "Own lock extra type3, otherwise parent ushort tile+0x5c, otherwise world lock pointer world+0x138. Delegates user-ID access to 1402972f0. Existing Windows evidence reused for client and private-server permission gates; see docs/research/world-permissions/README.md."
+    },
+    {
+      "success": true,
+      "address": "1402972f0",
+      "category": "Growtopia2.994-WorldPermissions",
+      "comment": "Public tile flag0x80, signed owner extra+0xc, then exact i32 access vector extra+0x98/+0xa0. Guild rank branch remains separate/unimplemented. Native denied capture: user701 versus owner999, no access; requests refused on fixture with unchanged subtype5/9 state replies."
+    },
+    {
+      "success": true,
+      "address": "1401c8860",
+      "category": "Growtopia2.994-WorldPermissions",
+      "comment": "Schedules OnReconnect using argument3 delay. Caller1401c5778 passes2000ms after ENet disconnect event. This is reconnect delay, not evidence of an edit-response timeout. No root cause of prior denied-punch disconnect inferred from this routine."
+    }
+  ]
+}

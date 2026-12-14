@@ -129,7 +129,7 @@ def parse(text, growch):
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("--output", type=Path, default=Path(__file__).resolve().parents[2] / "docs/splicing-recipes")
+    cli.add_argument("--output", type=Path, default=Path(__file__).resolve().parents[2] / "docs/research/splicing-recipes")
     cli.add_argument("--offline", action="store_true", help="Rebuild text files from saved wikitext without network access")
     args = cli.parse_args()
     sources = args.output / "sources"

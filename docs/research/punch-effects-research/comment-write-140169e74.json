@@ -1,0 +1,11 @@
+{
+  "request": {
+    "address": "140169e74",
+    "comment": "2026-10-11 verified ordinary particle render case1 via jump table14017785c->14016a484: 32px atlas cell(0,0), white, scales=this+0x20, rotation=this+0x1c, center alignment1. Stored function body omits switch ranges; full decompilation times out. Focused160-byte disassembly at14016a484 retained. See docs/research/punch-effects-research/README.md.",
+    "type": "repeatable"
+  },
+  "response": {
+    "status": "success",
+    "message": "Set comment at 140169e74"
+  }
+}

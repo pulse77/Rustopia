@@ -128,4 +128,4 @@ coverage, or a server-side consequence.
 
 - No live integrity-report packet was observed. The session validates RX/TX capture and Stop, not live suppression or the absence of other reporting paths.
 - The retarget and validation were recorded in `826b10c`; the 5.62 label correction was recorded in `9111c6b`.
-- See [current-build validation](../../docs/5.59-exe/networking/current-build-validation.md) for the 5.62 evidence, [older 5.59 networking research](../../docs/5.59-exe/networking/README.md) for the original layouts, and [integrity reporting research](../../docs/5.59-exe/integrity/README.md) for the original report-identification chain.
+- See [current-build validation](../../docs/archive/5.59/5.59-exe/networking/current-build-validation.md) for the 5.62 evidence, [older 5.59 networking research](../../docs/archive/5.59/5.59-exe/networking/README.md) for the original layouts, and [integrity reporting research](../../docs/archive/5.59/5.59-exe/integrity/README.md) for the original report-identification chain.

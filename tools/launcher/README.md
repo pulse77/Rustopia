@@ -16,7 +16,7 @@ The launcher is a small MIT-licensed C# Windows Forms app using the Windows
   selects `%LOCALAPPDATA%/Growtopia` and its `cache/items.dat` on both tabs.
   Switching to 2.994 restores the workspace defaults for those standard paths.
   Custom paths remain editable. Existing saved 2.994 selections are retained.
-  See the [multiplayer guide](../../docs/5.59-packets/20261213T050929569Z-pid1240/README.md)
+  See the [multiplayer guide](../../docs/archive/5.59/5.59-packets/20261213T050929569Z-pid1240/README.md)
   for the two-world configuration.
   Advanced fields expose modern login/transfer template paths, skin color,
   a new save export file, and additional Rust command-line arguments.
@@ -25,7 +25,7 @@ The launcher is a small MIT-licensed C# Windows Forms app using the Windows
   directory as the working directory. An existing native instance prevents a
   second launch. The displayed native save path is informational: the native
   helper uses the LocalAppData shell folder, as recovered in
-  [title-save.md](../../docs/title-save.md). No native custom-save or endpoint flag
+  [title-save.md](../../docs/research/title-save.md). No native custom-save or endpoint flag
   has been established. Native discovery uses the existing native configuration.
 - **Private server:** UDP `17091`, HTTP `80`, original game assets/items and
   `GrowtopiaServer/server/logs`. HTTP `0` disables discovery. The server assets,

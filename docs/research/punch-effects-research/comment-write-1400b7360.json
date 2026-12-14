@@ -1,0 +1,11 @@
+{
+  "request": {
+    "address": "1400b7360",
+    "comment": "2026-10-11 verified tile-damage feedback: called by actor wrapper1402457e8 from GameLogic type8 dispatch after map update. Ordinary branch emits type1 tile center(tx*32+16,ty*32+16), scale2; equipment and action0x23 branches differ. Suppression this+0x1266. See docs/research/punch-effects-research/README.md.",
+    "type": "repeatable"
+  },
+  "response": {
+    "status": "success",
+    "message": "Set comment at 1400b7360"
+  }
+}
