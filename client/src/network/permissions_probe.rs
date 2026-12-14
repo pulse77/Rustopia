@@ -173,15 +173,10 @@ pub fn run(endpoint: SocketAddr, items: Option<&Path>, config: MediaConfig) -> R
         s.world.as_ref().unwrap().tiles[2449].damage.amount > 0
     })?;
     settle(&mut guest);
-    if !guest
-        .session
-        .edit_tile([49, 23])
-        .is_err_and(|e| e.contains("Only the owner"))
-    {
-        return Err("access user could remove lock".into());
-    }
     guest.session.server_message = None;
-    raw(&mut guest, 3, 18, [49, 23], owner_id)?;
+    if !guest.session.edit_tile([49, 23])? {
+        return Err("lock punch not queued".into());
+    }
     wait(&mut guest, "server protects lock owner", |s| {
         s.server_message
             .as_ref()

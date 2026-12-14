@@ -36,7 +36,8 @@ static void activate(ENetPeer* peer,Session& s,unsigned x,unsigned y) {
 static void appearance(ENetPeer* peer,const Session& s) {
     call_target(peer,s.id,{V::str("OnChangeSkin"),V::uint(s.skin)});
     call_target(peer,s.id,{V::str("OnCountryState"),V::str(s.country)});
-    call_target(peer,s.id,{V::str("OnSetClothing"),V::vec3(0,0,s.shorts?370.f:0.f),V::vec3(0,0,0),V::vec3(0,0,0),V::uint(s.skin),V::vec3(0,1,0)});
+    const auto& c=s.clothing;
+    call_target(peer,s.id,{V::str("OnSetClothing"),V::vec3(c[0],c[1],c[2]),V::vec3(c[3],c[4],c[5]),V::vec3(c[6],c[7],c[8]),V::uint(s.skin),V::vec3(0,1,0)});
 }
 static void self_menu(ENetPeer* peer,const Session& s) {
     dialog(peer,"add_popup_name|WrenchMenu|\nadd_player_info|`2"+safe_name(s.name)+"``|1|0|100|\n"
@@ -146,7 +147,9 @@ static bool handle(ENetPeer* peer,Session& s,const std::map<std::string,std::str
             if(s.ignored.erase(id)) say(peer,"Unignored "+name);
             else {s.ignored.insert(id);say(peer,"Ignored "+name);}
         } else if(button=="show_clothes") {
-            dialog(peer,"add_label|big|"+name+"|left|\nadd_textbox|"+(p->shorts?"Cargo Shorts":"No fixture clothing equipped")+"|left|\nend_dialog|clothes|Close||\n");
+            std::string clothes;
+            for(auto id:p->clothing) if(id) clothes+=id==370?"Cargo Shorts ":"Item #"+std::to_string(id)+" ";
+            dialog(peer,"add_label|big|"+name+"|left|\nadd_textbox|"+(clothes.empty()?"No clothing equipped":clothes)+"|left|\nend_dialog|clothes|Close||\n");
         } else if(button=="report_player") say(peer,"Reporting is unavailable on the private fixture.");
         return true;
     }

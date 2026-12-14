@@ -228,6 +228,10 @@ fn trade_controls_follow_both_inventory_positions() {
     let mut session = Session::new("Test").unwrap();
     session.trade = Some(super::Trade {
         name: "Partner".into(),
+        mine: super::Offer {
+            slots: vec![(370,1), (2,3)],
+            ..Default::default()
+        },
         ..Default::default()
     });
     let renderer = WorldRenderer::default();
@@ -237,6 +241,11 @@ fn trade_controls_follow_both_inventory_positions() {
         hud.inventory_y = y;
         let mut c = Canvas::new(1024, 768);
         session.draw_trade(&mut c, &res, &hud, &renderer);
+        let actions: Vec<_> = c.hits.iter().filter_map(|hit| match hit.action {
+            Action::RemoveOffer(id) => Some(id),
+            _ => None,
+        }).collect();
+        assert_eq!(actions, [370,2]);
         for (action, x) in [(Action::TradeAccept, 830.), (Action::TradeCancel, 194.)] {
             let rect = c.hits.iter().find(|h| h.action == action).unwrap().rect;
             assert_eq!((rect.x + rect.w / 2., rect.y), (x, expected));

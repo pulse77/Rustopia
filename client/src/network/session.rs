@@ -790,6 +790,13 @@ impl Session {
                             self.profile,
                         )?;
                         inventory.select(selected);
+                        if self.profile.modern() && let Some(player) = self.avatars.local() {
+                            for id in player.clothing {
+                                if id != 0 && let Some(stack) = inventory.stacks.get_mut(&id) {
+                                    stack.flags |= 1;
+                                }
+                            }
+                        }
                         self.inventory = inventory;
                     }
                     13 => self.inventory.apply_delta(update.payload, items)?,
@@ -1045,6 +1052,7 @@ impl Session {
                     }
                     b"OnKilled" => player.killed(),
                     b"OnSetClothing" => {
+                        let mut clothing = [0; 9];
                         for i in 0..3 {
                             let Some(Variant::Vec3(ids)) = slots[i + 1] else {
                                 return Err("clothing needs three vec3 slots".into());
@@ -1053,7 +1061,7 @@ impl Session {
                                 if !ids[j].is_finite() || ids[j] < 0. || ids[j] > u16::MAX as f32 {
                                     return Err("invalid clothing ID".into());
                                 }
-                                player.clothing[i * 3 + j] = ids[j] as u16;
+                                clothing[i * 3 + j] = ids[j] as u16;
                             }
                         }
                         match slots[4] {
@@ -1064,11 +1072,16 @@ impl Session {
                             _ => {}
                         }
                         if self.profile.modern() && player.local {
-                            // Captured Cargo Shorts removal: retain other inventory flag bits.
-                            if let Some(stack) = self.inventory.stacks.get_mut(&370) {
-                                stack.flags =
-                                    (stack.flags & !1) | u8::from(player.clothing.contains(&370));
+                            for (&id, stack) in &mut self.inventory.stacks {
+                                if player.clothing.contains(&id) || clothing.contains(&id) {
+                                    stack.flags =
+                                        (stack.flags & !1) | u8::from(clothing.contains(&id));
+                                }
                             }
+                        }
+                        if player.clothing != clothing {
+                            player.clothing = clothing;
+                            self.scene_revision = self.scene_revision.wrapping_add(1);
                         }
                     }
                     _ => {}
@@ -1464,13 +1477,6 @@ impl Session {
         let world = self.world.as_ref().ok_or("no loaded world")?;
         let i = crate::interaction::index(world, tile)?;
         let id = self.inventory.selected;
-        if id == 18 {
-            if let Some(crate::world::TileExtra::Lock(lock)) = &world.tiles[i].extra {
-                if Some(lock.owner) != player.user_id {
-                    return Err("Only the owner can remove this lock.".into());
-                }
-            }
-        }
         if self.inventory.quantity(id) == 0 {
             return Err("Select an item from your inventory.".into());
         }

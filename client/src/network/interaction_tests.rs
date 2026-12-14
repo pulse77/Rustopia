@@ -127,7 +127,7 @@ fn world_permissions_gate_placement_but_consumable_attempts_are_server_mediated(
             }
             let quantity = s.inventory.quantity(id);
             let revision = s.scene_revision;
-            if user == Some(1) || id == 1404 {
+            if user == Some(1) || matches!(id, 18 | 1404) {
                 assert!(s.edit_tile([2, 3]).unwrap(), "owner item {id}");
                 assert!(s.take_outgoing().is_some());
             } else {
@@ -177,6 +177,7 @@ fn area_locks_override_world_access_and_invalid_references_fail_closed() {
         modern_tail: None,
     }));
     world.tiles[26].parent = 11;
+    s.inventory.select(2);
     assert!(s.edit_tile([2, 3]).is_err());
     s.world.as_mut().unwrap().tiles[26].parent = 63;
     assert!(s.edit_tile([2, 3]).is_err());
@@ -194,19 +195,10 @@ fn area_locks_override_world_access_and_invalid_references_fail_closed() {
 }
 
 #[test]
-fn locked_pickups_wait_for_access_and_authoritative_replies() {
+fn locked_pickups_only_wait_for_authoritative_replies() {
     let mut s = protected_session(99, vec![]);
     receive(&mut s, &object_packet(-1, 2, 3., [32., 98.], 99));
     s.tick(Duration::from_millis(630)).unwrap();
-    assert!(!s.collect_object(1).unwrap());
-    assert!(s.take_outgoing().is_none());
-    assert!(s.world.as_ref().unwrap().objects[0].picked_at.is_none());
-    assert_eq!(s.inventory.quantity(2), 5);
-    let Some(crate::world::TileExtra::Lock(lock)) = &mut s.world.as_mut().unwrap().tiles[10].extra
-    else {
-        panic!("lock");
-    };
-    lock.access.push(77);
     assert!(s.collect_object(1).unwrap());
     assert!(s.take_outgoing().is_some());
     assert_eq!(s.inventory.quantity(2), 5);
@@ -215,22 +207,22 @@ fn locked_pickups_wait_for_access_and_authoritative_replies() {
 }
 
 #[test]
-fn access_and_public_users_cannot_remove_the_lock_itself() {
+fn punching_a_lock_animates_without_predicting_removal() {
     for public in [false, true] {
         let mut s = protected_session(99, vec![77]);
         if public {
             s.world.as_mut().unwrap().tiles[10].flags |= 0x80;
         }
-        assert!(s.edit_tile([2, 1]).unwrap_err().contains("Only the owner"));
-        assert!(s.take_outgoing().is_none());
-        s.avatars.actors.get_mut(&1).unwrap().user_id = Some(99);
         assert!(s.edit_tile([2, 1]).unwrap());
+        assert!(s.avatars.local().unwrap().pose.interaction.is_some());
+        assert_eq!(s.world.as_ref().unwrap().tiles[10].foreground, 242);
     }
 }
 
 #[test]
 fn permission_replies_take_effect_immediately_and_wrench_inspection_stays_available() {
     let mut s = protected_session(99, vec![]);
+    s.inventory.select(2);
     assert!(s.edit_tile([2, 3]).is_err());
     // A checked subtype5 reply grants access without rejoining.
     let mut extra = vec![3, 0];

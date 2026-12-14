@@ -26,7 +26,9 @@ edit('session.hpp','uint32_t type,const std::map<std::string,std::string>& f) {'
 edit('protocol.hpp','float x=0,y=0;','float x=0,y=0,z=0;\n    static Variant vec3(float x,float y,float z) {return {4,{},0,x,y,z};}')
 edit('protocol.hpp','else if(v[i].tag==3) {w.f32(v[i].x);w.f32(v[i].y);}','else if(v[i].tag==3) {w.f32(v[i].x);w.f32(v[i].y); }\n        else if(v[i].tag==4) {w.f32(v[i].x);w.f32(v[i].y);w.f32(v[i].z);}')
 edit('gameplay.hpp','w.u8(uint8_t(items.size()+2+(dirt?1:0)))','w.u16(uint16_t(items.size()+2+(dirt?1:0)))')
-edit('protocol.hpp','w.u32(16); w.u8(2);','w.u32(16); w.u16(2);')
+edit('protocol.hpp','w.u32(16); w.u8(2);','w.u32(100); w.u16(2);')
+edit('gameplay.hpp','items.size()+2+(dirt?1:0)>=16','items.size()+2+(dirt?1:0)>=100')
+edit('gameplay.hpp','wire::Writer w(128); w.u8(1); w.u32(16);','wire::Writer w(407); w.u8(1); w.u32(100);')
 # Drop an entire incompatible recipe, never substitute an ID based on its name.
 edit('gameplay.hpp','for(const auto& recipe:wiki_splicing::recipes) {',
      'for(const auto& recipe:wiki_splicing::recipes) {\n            bool compatible=true;')
@@ -213,8 +215,10 @@ edit('session.hpp','''    if((subtype==3 || subtype==11) && s.phase==Phase::worl
         return;
     }
     if(subtype==10 && s.phase==Phase::world && n==60) {
-        if(wire::at32(p+24)==370 && s.inventory.quantity(370)) {
-            s.shorts=!s.shorts;
+        auto id=wire::at32(p+24);
+        if(id<=65535 && id<clothing_slots.size() && clothing_slots[id]<9 && s.inventory.quantity(uint16_t(id))) {
+            auto& equipped=s.clothing[clothing_slots[id]];
+            equipped=equipped==id?0:uint16_t(id);
             for(auto& player:world_players) social::appearance(player.first,s);
         }
         return;
@@ -231,13 +235,21 @@ edit('session.hpp','add_checkbox|public|Public building access|','add_checkbox|c
 edit('session.hpp','end_dialog|world_lock_edit|Cancel|Save|','end_dialog|lock_edit|Cancel|Save|')
 
 
+# The common primary prefix stores clothing type immediately after reset_time.
+edit("items.hpp", "std::vector<uint8_t> actions;", "std::vector<uint8_t> actions, clothing;")
+edit("items.hpp", "for(const auto& item:modern.records) {", """clothing.clear();
+            for(const auto& item:modern.records) {
+                clothing.push_back(item.action==20?item.primary.at(19):255);""")
+edit("session.hpp","static gameplay::World test_game;", "static std::vector<uint8_t> clothing_slots;\nstatic gameplay::World test_game;")
+edit("main.cpp","test_game.item_actions=items.actions;", "test_game.item_actions=items.actions; clothing_slots=items.clothing;")
 # Modern multiplayer fixture additions, applied only after the copied legacy branch exits.
 (root/"modern_social.hpp").write_bytes((Path(__file__).resolve().parents[2]/"server"/"support"/"modern_social.hpp").read_bytes())
 edit("session.hpp","struct Session {", """#include <set>
 struct Session {
     int edit_door=-1;
     unsigned checkpoint=2450;
-    bool adventure=false, starter=false, shorts=true;
+    bool adventure=false, starter=false;
+    uint16_t clothing[9]={0,0,370};
     uint32_t skin=2190853119u;
     std::set<unsigned> ignored, friends;""")
 edit("session.hpp",'#include "modern_trade.hpp"', '#include "modern_trade.hpp"\n#include "modern_social.hpp"')
@@ -266,4 +278,17 @@ edit("session.hpp","if((subtype==3 || subtype==11) && s.phase==Phase::world && n
     if(subtype==3 && n==60 && s.phase==Phase::world && social::tile_tool(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52))) return;
     if((subtype==3 || subtype==11) && s.phase==Phase::world && n==60) {""")
 
+# A final copy leaving the bag also takes the item off the avatar.
+edit("session.hpp", '#include "modern_trade.hpp"', """static void refresh_equipment(Session& s);
+#include "modern_trade.hpp" """)
+edit("session.hpp", '#include "modern_social.hpp"', """#include "modern_social.hpp"
+static void refresh_equipment(Session& s) {
+    bool changed=false;
+    for(auto& id:s.clothing) if(id && !s.inventory.quantity(id)) { id=0; changed=true; }
+    if(changed) for(auto& entry:world_players) social::appearance(entry.first,s);
+}""")
+session=root/"session.hpp"
+session.write_text(session.read_text().replace(
+    'if(result.inventory_changed) send_bytes(peer,wire::update(9,s.inventory.serialize()));',
+    'if(result.inventory_changed) { refresh_equipment(s); send_bytes(peer,wire::update(9,s.inventory.serialize())); }'))
 print("Patched copied listener for synthetic 5.62 protocol 228 validation")

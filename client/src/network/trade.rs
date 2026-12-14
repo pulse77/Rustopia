@@ -346,6 +346,42 @@ mod tests {
         wait_for(&mut a, "other player", |s| {
             s.avatars.actors.contains_key(&b_id)
         });
+        let a_id = a.session.avatars.local_id.unwrap();
+        for expected in [0, 370] {
+            assert!(a.session.select_item(370).unwrap());
+            wait_for(&mut a, "wear shorts", |s| {
+                s.avatars.local().unwrap().clothing[2] == expected
+            });
+            wait_for(&mut b, "remote shorts", |s| {
+                s.avatars.actors[&a_id].clothing[2] == expected
+            });
+            assert_eq!(
+                a.session.inventory.stacks[&370].flags & 1,
+                u8::from(expected != 0)
+            );
+        }
+        let shirt = a
+            .session
+            .items
+            .as_ref()
+            .unwrap()
+            .records
+            .iter()
+            .position(|i| i.action == 20 && i.clothing_type == 1 && !i.texture.is_empty())
+            .unwrap() as u16;
+        a.session.send_chat(&format!("/give {shirt} 1")).unwrap();
+        wait_for(&mut a, "new shirt", |s| s.inventory.quantity(shirt) == 1);
+        assert!(a.session.select_item(shirt).unwrap());
+        wait_for(&mut a, "wear shirt", |s| {
+            s.avatars.local().unwrap().clothing[1..3] == [shirt, 370]
+        });
+        wait_for(&mut b, "remote shirt", |s| {
+            s.avatars.actors[&a_id].clothing[1] == shirt
+        });
+        a.session.send_chat(&format!("/trash {shirt} 1")).unwrap();
+        wait_for(&mut a, "shirt removed", |s| {
+            s.avatars.local().unwrap().clothing[1] == 0 && s.inventory.quantity(shirt) == 0
+        });
         b.session.set_skin(0x123456ff).unwrap();
         b.session.send_chat("Hello world").unwrap();
         b.poll();
@@ -399,7 +435,26 @@ mod tests {
                 s.trade.as_ref().is_some_and(|t| t.theirs.slots == [(2, 3)])
             });
             if button == "back" {
-                a.session.send_chat("/offer 2").unwrap();
+                a.session.send_chat("/offer 370").unwrap();
+                wait_for(&mut a, "single", |s| {
+                    s.trade.as_ref().unwrap().mine.slots == [(2, 3), (370, 1)]
+                });
+                for id in [15, 5] {
+                    a.session.send_chat(&format!("/offer {id}")).unwrap();
+                    wait_for(&mut a, "stack", |s| s.dialog.is_some());
+                    a.session.dialog.as_mut().unwrap().inputs[0].value = "1".into();
+                    a.session.close_dialog(true);
+                    wait_for(&mut a, "added", |s| {
+                        s.trade.as_ref().unwrap().mine.slots.last() == Some(&(id, 1))
+                    });
+                }
+                assert_eq!(
+                    a.session.trade.as_ref().unwrap().mine.slots,
+                    [(2, 3), (370, 1), (15, 1), (5, 1)]
+                );
+                for id in [370, 15, 5, 2] {
+                    a.session.send_chat(&format!("/offer {id}")).unwrap();
+                }
                 wait_for(&mut a, "remove", |s| {
                     s.trade.as_ref().unwrap().mine.slots.is_empty()
                 });

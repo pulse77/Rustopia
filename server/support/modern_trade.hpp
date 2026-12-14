@@ -6,7 +6,7 @@ namespace modern_trade {
 using V=wire::Variant;
 struct Side {
     ENetPeer* partner=nullptr;
-    std::vector<std::pair<uint16_t,unsigned>> slots;
+    std::vector<std::pair<uint16_t,unsigned>> slots{};
     unsigned pending=0;
     bool accepted=false, confirmed=false;
     uint64_t confirmation=0;
@@ -156,6 +156,8 @@ static bool handle(ENetPeer* peer,Session& player,const std::map<std::string,std
         }
         player.inventory=std::move(a);
         other.inventory=std::move(b);
+        refresh_equipment(player);
+        refresh_equipment(other);
         finish(peer,"Trade complete.");
         send_bytes(peer,wire::update(9,player.inventory.serialize()));
         send_bytes(partner,wire::update(9,other.inventory.serialize()));

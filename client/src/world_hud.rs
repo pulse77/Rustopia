@@ -125,6 +125,15 @@ impl Hud {
             _ => {}
         }
     }
+    pub fn last_inventory_row(&self, inventory: &Inventory) -> usize {
+        let rows = (inventory.capacity as usize)
+            .max(inventory.stacks.len())
+            .div_ceil(10);
+        let visible = ((1152. - self.inventory_y - 210.) / 120.)
+            .floor()
+            .clamp(1., 4.) as usize;
+        rows.saturating_sub(visible)
+    }
     pub fn inventory_top(&self) -> f32 {
         if self.inventory_open && !self.menu_open {
             self.inventory_y
@@ -504,6 +513,17 @@ fn slot(
                 false,
             );
         }
+        if inventory.stacks.get(&id).is_some_and(|s| s.flags & 1 != 0) {
+            c.label(
+                res,
+                "E",
+                r.x + r.w * 0.1,
+                r.y + r.h * 0.1,
+                r.h * 0.25,
+                [120, 255, 140, 255],
+                true,
+            );
+        }
         if inventory.quantity(id) > 1 {
             c.label(
                 res,
@@ -735,10 +755,10 @@ pub fn draw(
             )
             .collect::<Vec<_>>();
         let capacity = (inventory.capacity as usize).max(ids.len()).min(65536);
-        let pages = capacity.div_ceil(40).max(1);
+        let pages = hud.last_inventory_row(inventory) + 1;
         let page = hud.inventory_page.min(pages - 1);
-        for i in 0..capacity.saturating_sub(page * 40).min(40) {
-            let id = ids.get(page * 40 + i).copied();
+        for i in 0..capacity.saturating_sub(page * 10).min(40) {
+            let id = ids.get(page * 10 + i).copied();
             slot(
                 c,
                 res,
@@ -1091,6 +1111,17 @@ mod tests {
             h.end_panel_drag(0.2);
         }
         assert!(h.inventory_open && h.console_open);
+    }
+    #[test]
+    fn scrolling_reaches_last_row_at_different_panel_heights() {
+        let mut hud = Hud::default();
+        let mut bag = Inventory::default();
+        bag.capacity = 101;
+        assert_eq!(hud.last_inventory_row(&bag), 7);
+        hud.inventory_y = 800.;
+        assert_eq!(hud.last_inventory_row(&bag), 10);
+        bag.capacity = 10;
+        assert_eq!(hud.last_inventory_row(&bag), 0);
     }
     #[test]
     fn available_original_hud_art_and_modal_hit_capture() {

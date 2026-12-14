@@ -1176,7 +1176,15 @@ impl Client {
                 }
             }
             Action::InventoryPage(delta) => {
-                self.inventory_page = self.inventory_page.saturating_add_signed(delta as isize);
+                let Some(c) = &self.connection else {
+                    return false;
+                };
+                let limit = self.hud.last_inventory_row(&c.session.inventory);
+                self.inventory_page = self
+                    .inventory_page
+                    .min(limit)
+                    .saturating_add_signed(delta as isize)
+                    .min(limit);
                 self.hud.inventory_page = self.inventory_page;
             }
             Action::WorldMenu => {
@@ -1966,7 +1974,15 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
             let entering = client.page != Page::World && !client.world_options;
             let config = client.media_config.clone();
             if let Some(items) = &connection.session.items {
-                for id in connection.session.partner_items() {
+                for id in connection.session.partner_items().chain(
+                    connection
+                        .session
+                        .avatars
+                        .actors
+                        .values()
+                        .flat_map(|p| p.clothing)
+                        .filter(|&id| id != 0),
+                ) {
                     let _ =
                         client
                             .world_renderer
@@ -2361,6 +2377,22 @@ fn input(
     }
     if client.page == Page::World {
         for event in wheel.read() {
+            if event.y == 0. {
+                continue;
+            }
+            if client.hud.inventory_open
+                && !client.hud.menu_open
+                && window
+                    .cursor_position()
+                    .is_some_and(|p| p.y * 1152. / window.height() >= client.hud.inventory_y + 186.)
+            {
+                client.action(
+                    Action::InventoryPage(if event.y < 0. { 1 } else { -1 }),
+                    now,
+                );
+                client.dirty = true;
+                continue;
+            }
             if let Some(connection) = &mut client.connection {
                 connection.session.camera_viewport(window.width(), true);
                 connection
