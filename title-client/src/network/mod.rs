@@ -88,19 +88,25 @@ impl Connection {
             );
         }
         let cached_bytes = cache.map(read_items).transpose()?;
-        let modern_bytes = match cached_bytes
-            .as_ref()
-            .filter(|b| b.len() >= 2 && u16::from_le_bytes([b[0], b[1]]) >= 12)
-        {
-            Some(bytes) => Some(bytes.clone()),
-            None => match media_config
+        // Modern sessions already parse the hash-validated catalog. A stale disk
+        // copy must never replace a refreshed download during media completion.
+        let modern_bytes = if options.profile.modern() {
+            None
+        } else {
+            match cached_bytes
                 .as_ref()
-                .map(|c| c.assets.join("items.dat"))
-                .filter(|p| p.is_file())
+                .filter(|b| b.len() >= 2 && u16::from_le_bytes([b[0], b[1]]) >= 12)
             {
-                Some(path) => Some(read_items(&path)?),
-                None => None,
-            },
+                Some(bytes) => Some(bytes.clone()),
+                None => match media_config
+                    .as_ref()
+                    .map(|c| c.assets.join("items.dat"))
+                    .filter(|p| p.is_file())
+                {
+                    Some(path) => Some(read_items(&path)?),
+                    None => None,
+                },
+            }
         };
         let modern_catalog = modern_bytes
             .as_ref()

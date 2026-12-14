@@ -6,6 +6,8 @@ use std::sync::Arc;
 use std::time::Duration;
 #[path = "doors.rs"]
 mod doors;
+#[path = "item_download.rs"]
+mod item_download;
 #[path = "modern.rs"]
 mod modern;
 #[path = "modern559_ping.rs"]
@@ -640,7 +642,8 @@ impl Session {
                 let State::AwaitItems { hash } = self.state else {
                     return Err("unsolicited item database".into());
                 };
-                self.validate_items(update.extension, hash, ItemSource::Downloaded)?;
+                let bytes = item_download::decode(update.extension, update.delay as u32)?;
+                self.validate_items(&bytes, hash, ItemSource::Downloaded)?;
                 Ok(())
             }
             Message::Update(update) if update.subtype == 4 => {
@@ -1797,8 +1800,12 @@ impl Session {
         expected_hash: u32,
         source: ItemSource,
     ) -> Result<(), String> {
-        if items::hash(bytes) != expected_hash {
-            return Err("downloaded item database hash does not match server acceptance".into());
+        let actual = items::hash(bytes);
+        if actual != expected_hash {
+            return Err(format!(
+                "Item database mismatch ({} bytes, expected {expected_hash:08x}, got {actual:08x})",
+                bytes.len()
+            ));
         }
         let database = ItemDatabase::parse_for_profile(bytes, self.profile)
             .map_err(|error| format!("invalid item database: {error}"))?;
