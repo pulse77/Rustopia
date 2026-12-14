@@ -183,6 +183,42 @@ fn modern_respawn_delays_position_and_teleport_sound_and_clears_freeze() {
     assert_eq!(s.take_sound().unwrap().file, "audio/teleport.wav");
 }
 #[test]
+fn outfit_replaces_stale_flags_even_after_inventory_refresh() {
+    let mut s = modern();
+    let db = Arc::make_mut(s.items.as_mut().unwrap());
+    for id in [122, 1206, 98, 1470, 44] {
+        db.records[id].action = 20;
+    }
+    let snapshot = update(
+        9,
+        &[
+            1, 16, 0, 0, 0, 4, 0, 122, 0, 1, 2, 44, 0, 1, 1, 182, 4, 59, 0, 18, 0, 1, 1,
+        ],
+    );
+    s.receive(&snapshot, Duration::ZERO).unwrap();
+    assert_eq!(s.inventory.stacks[&44].flags, 1);
+    let mut cb = slots("OnSetClothing");
+    cb[1] = Some(Variant::Vec3([122., 0., 0.]));
+    cb[2] = Some(Variant::Vec3([0., 0., 98.]));
+    cb[3] = Some(Variant::Vec3([1206., 0., 1470.]));
+    s.callback_for(1, cb.clone()).unwrap();
+    assert_eq!(
+        s.avatars.local().unwrap().clothing,
+        [122, 0, 0, 0, 0, 98, 1206, 0, 1470]
+    );
+    assert_eq!(s.inventory.stacks[&44].flags, 0);
+    assert_eq!(s.inventory.stacks[&122].flags, 3);
+    s.receive(&snapshot, Duration::ZERO).unwrap();
+    assert_eq!(s.inventory.stacks[&1206].flags, 1);
+    assert_eq!(s.inventory.stacks[&44].flags, 0);
+    assert_eq!(s.inventory.stacks[&18].flags, 1);
+    cb[1] = Some(Variant::Vec3([0.; 3]));
+    s.callback_for(1, cb).unwrap();
+    assert_eq!(s.inventory.stacks[&122].flags, 2);
+    assert_eq!(s.inventory.stacks[&1206].amount, 59);
+}
+
+#[test]
 fn modern_skin_balance_and_clothing_requests_are_authoritative() {
     let mut s = modern();
     let before = s.avatars.local().unwrap().skin;

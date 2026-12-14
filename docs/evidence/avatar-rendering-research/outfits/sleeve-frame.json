@@ -1,0 +1,46 @@
+[
+  {
+    "address": "1400e1b4a",
+    "instruction": "MOV R13D,0x20"
+  },
+  {
+    "address": "1400e24b3",
+    "instruction": "MOV RCX,qword ptr [RDI + 0xe0]"
+  },
+  {
+    "address": "1400e24ba",
+    "instruction": "CALL 0x140080d10"
+  },
+  {
+    "address": "1400e24bf",
+    "instruction": "MOVSX ECX,byte ptr [0x14040a8a8]"
+  },
+  {
+    "address": "1400e24c6",
+    "instruction": "CVTTSS2SI EAX,dword ptr [0x14040a8b0]"
+  },
+  {
+    "address": "1400e24ce",
+    "instruction": "ADD ECX,EAX"
+  },
+  {
+    "address": "1400e24d0",
+    "instruction": "SUB dword ptr [0x14040a8ac],ECX"
+  },
+  {
+    "address": "1400e24d6",
+    "instruction": "MOV R8D,R13D"
+  },
+  {
+    "address": "1400e24d9",
+    "instruction": "MOV EDX,R13D"
+  },
+  {
+    "address": "1400e24dc",
+    "instruction": "MOV RCX,qword ptr [RDI + 0xe0]"
+  },
+  {
+    "address": "1400e24e3",
+    "instruction": "CALL 0x1400824f4"
+  }
+]

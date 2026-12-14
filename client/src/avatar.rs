@@ -55,6 +55,8 @@ pub struct Player {
     pub invisible: bool,
     pub state: [u32; 2],
     pub clothing: [u16; 9],
+    /// Until the first appearance callback the inventory may arrive on its own.
+    pub clothing_received: bool,
     pub skin: u32,
     pub pose: crate::avatar_animation::PlayerAnimation,
     pub frozen: bool,
@@ -119,6 +121,7 @@ impl Player {
             invisible: integer(b"invis")? != 0,
             state: [integer(b"mstate")? as u32, integer(b"smstate")? as u32],
             clothing: [0; 9],
+            clothing_received: false,
             skin: 0xe6e6e6ff,
             pose: crate::avatar_animation::PlayerAnimation::default(),
             frozen: false,

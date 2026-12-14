@@ -112,6 +112,20 @@ impl Inventory {
         }
     }
 
+    /// A local appearance callback is a complete replacement, including empty slots.
+    pub fn sync_clothing(&mut self, clothing: &[u16; 9], items: &ItemDatabase) {
+        for (&id, stack) in &mut self.stacks {
+            if id != 0
+                && items
+                    .records
+                    .get(id as usize)
+                    .is_some_and(|item| item.action == 20 && item.clothing_type < 9)
+            {
+                stack.flags = (stack.flags & !1) | u8::from(clothing.contains(&id));
+            }
+        }
+    }
+
     pub fn select(&mut self, id: u16) -> bool {
         if !self.ready || self.quantity(id) == 0 {
             return false;

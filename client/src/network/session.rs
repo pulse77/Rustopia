@@ -772,6 +772,9 @@ impl Session {
                     self.profile,
                 )?;
                 inventory.select(self.inventory.selected);
+                if let Some(player) = self.avatars.local().filter(|p| p.clothing_received) {
+                    inventory.sync_clothing(&player.clothing, self.items.as_ref().unwrap());
+                }
                 self.inventory = inventory;
                 self.scene_revision = self.scene_revision.wrapping_add(1);
                 Ok(())
@@ -839,16 +842,16 @@ impl Session {
                             self.profile,
                         )?;
                         inventory.select(selected);
-                        if self.profile.modern() && let Some(player) = self.avatars.local() {
-                            for id in player.clothing {
-                                if id != 0 && let Some(stack) = inventory.stacks.get_mut(&id) {
-                                    stack.flags |= 1;
-                                }
-                            }
-                        }
                         self.inventory = inventory;
                     }
-                    13 => self.inventory.apply_delta(update.payload, items)?,
+                    13 => {
+                        self.inventory.apply_delta(update.payload, items)?;
+                        if self.profile.modern()
+                            && let Some(player) = self.avatars.local().filter(|p| p.clothing_received)
+                        {
+                            self.inventory.sync_clothing(&player.clothing, items);
+                        }
+                    }
                     3 => {
                         let world = self.world.as_mut().ok_or("tile change requires world")?;
                         let tile = [
@@ -1124,7 +1127,11 @@ impl Session {
                                 return Err("clothing needs three vec3 slots".into());
                             };
                             for j in 0..3 {
-                                if !ids[j].is_finite() || ids[j] < 0. || ids[j] > u16::MAX as f32 {
+                                if !ids[j].is_finite()
+                                    || ids[j].fract() != 0.
+                                    || ids[j] < 0.
+                                    || ids[j] > u16::MAX as f32
+                                {
                                     return Err("invalid clothing ID".into());
                                 }
                                 clothing[i * 3 + j] = ids[j] as u16;
@@ -1137,13 +1144,12 @@ impl Session {
                             }
                             _ => {}
                         }
-                        if self.profile.modern() && player.local {
-                            for (&id, stack) in &mut self.inventory.stacks {
-                                if player.clothing.contains(&id) || clothing.contains(&id) {
-                                    stack.flags =
-                                        (stack.flags & !1) | u8::from(clothing.contains(&id));
-                                }
-                            }
+                        player.clothing_received = true;
+                        if self.profile.modern()
+                            && player.local
+                            && let Some(items) = &self.items
+                        {
+                            self.inventory.sync_clothing(&clothing, items);
                         }
                         if player.clothing != clothing {
                             player.clothing = clothing;

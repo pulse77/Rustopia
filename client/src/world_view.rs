@@ -1225,7 +1225,15 @@ impl WorldRenderer {
                 );
                 // Native world pass1402a8484 draws manager shadow slot+8 before foreground tiles.
                 for player in players.actors.values().filter(|p| !p.invisible || p.local) {
-                    crate::avatar_render::draw_pass(c, &self.textures, &camera, player, db, true);
+                    crate::avatar_render::draw_pass(
+                        c,
+                        &self.textures,
+                        &camera,
+                        player,
+                        db,
+                        true,
+                        players.visual_time,
+                    );
                 }
             }
             for row in y0..y1 {
@@ -1427,7 +1435,15 @@ impl WorldRenderer {
             if (player.invisible && !player.local) || (player.dead && player.pose.death_time > 1.) {
                 continue;
             }
-            crate::avatar_render::draw_pass(c, &self.textures, &camera, player, db, false);
+            crate::avatar_render::draw_pass(
+                c,
+                &self.textures,
+                &camera,
+                player,
+                db,
+                false,
+                players.visual_time,
+            );
             let label = camera.project([
                 player.position[0] + player.size[0] * 0.5,
                 player.position[1] - 22.,

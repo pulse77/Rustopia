@@ -7,11 +7,12 @@ use crate::{
 };
 use std::collections::HashMap;
 
-pub const BASE_ASSETS: [(&str, [u32; 2]); 8] = [
+pub const BASE_ASSETS: [(&str, [u32; 2]); 9] = [
     ("game/player_puncharm.rttex", [200, 48]),
     ("game/particles.rttex", [288, 32]),
     ("game/player_head.rttex", [128, 64]),
     ("game/player_arm.rttex", [6, 10]),
+    ("game/player_sleeve.rttex", [128, 128]),
     ("game/player_extraleg.rttex", [16, 16]),
     ("game/player_face.rttex", [256, 256]),
     ("game/player_eyes.rttex", [256, 256]),
@@ -23,7 +24,7 @@ pub struct Layer<'a> {
     pub cell: [u32; 2],
     pub size: [u32; 2],
     pub anchor: [f32; 2],
-    /// 0 top left, 2 center bottom, 5 center top (Windows alignment enum).
+    /// 0 top left, 1 center, 2 center bottom, 5 center top (Windows alignment enum).
     pub alignment: u8,
     pub scale: [f32; 2],
     pub tint: [u8; 4],
@@ -58,11 +59,22 @@ fn color(value: u32) -> [u8; 4] {
     [b[1], b[2], b[3], b[0]]
 }
 
-pub fn layers<'a>(
+#[cfg(test)]
+fn layers<'a>(
     player: &Player,
     db: &'a ItemDatabase,
     offset: [f32; 2],
     shadow: bool,
+) -> Vec<Layer<'a>> {
+    outfit_layers(player, db, offset, shadow, 0)
+}
+
+fn outfit_layers<'a>(
+    player: &Player,
+    db: &'a ItemDatabase,
+    offset: [f32; 2],
+    shadow: bool,
+    phase: u32,
 ) -> Vec<Layer<'a>> {
     if player.dead && player.pose.death_time > 1. {
         return Vec::new();
@@ -87,7 +99,63 @@ pub fn layers<'a>(
         }
         let mut layer = Layer::base(asset, [32, 32], [center, bottom], 2, tint);
         layer.cell = [item.texture_x as u32, item.texture_y as u32];
+        // Windows 1400eb55c (hair), 1400ebc04 (hat), 1400eaff4 (face),
+        // 1400ea728 (chest). The atlas includes transparent padding.
+        let effect = item.visual_effect;
+        layer.anchor[1] -= match (slot, effect) {
+            (7, 12 | 17) => 0.,
+            (7, 47 | 48) => 6.,
+            (0 | 7, _) | (4 | 8, 23 | 24) => 16.,
+            _ => 0.,
+        };
+        if !shadow && effect == 14 && matches!(slot, 2 | 4) {
+            layer.tint = skin;
+        }
+        // Common two-frame animations use the shared 200 ms clock.
+        layer.cell[0] += match (slot, effect) {
+            (0..=4 | 6..=8, 4 | 7) | (4 | 8, 24) | (7, 16) => phase,
+            (6, 22) => phase * 2,
+            _ => 0,
+        };
         Some(layer)
+    };
+    // 1400e0e6c and 1400e4a9c use the shirt material as a linear sleeve
+    // index. 14027d68c selects which materials have a second colored cell.
+    let push_arm = |result: &mut Vec<Layer<'a>>, arm: Layer<'a>| {
+        let anchor = arm.anchor;
+        let angle = arm.angle;
+        let ordinary = arm.asset == "game/player_arm.rttex";
+        result.push(arm);
+        let id = player.clothing[1] as usize;
+        if shadow || !ordinary || id == 0 {
+            return;
+        }
+        let (Some(shirt), Some(seed)) = (db.records.get(id), db.records.get(id + 1)) else {
+            return;
+        };
+        let index = u32::from(shirt.material);
+        if index == 1 || index >= 16 {
+            return;
+        }
+        for (cell, value) in [
+            (index, seed.seed_color),
+            (index + 1, seed.seed_overlay_color),
+        ] {
+            let mut sleeve = Layer::base(
+                "game/player_sleeve.rttex",
+                [32, 32],
+                anchor,
+                1,
+                color(value),
+            );
+            sleeve.cell = [cell % 4, cell / 4];
+            sleeve.angle = angle;
+            sleeve.pivot_offset = [0., 1.];
+            result.push(sleeve);
+            if !matches!(index, 0 | 2 | 4 | 6 | 10) {
+                break;
+            }
+        }
     };
     result.extend(wearable(6));
     let mut arm = Layer::base(
@@ -107,15 +175,17 @@ pub fn layers<'a>(
         // Native special arm passes the absolute angle directly, unlike ordinary limbs.
         arm.angle = player.pose.angles[0];
     }
-    result.push(arm);
-    // Clothing combinations are *not* walking frames. This common path uses the unequipped cell.
-    result.push(Layer::base(
+    push_arm(&mut result, arm);
+    // 1400e60c8 selects the exposed skin by shirt and pants presence.
+    let mut body = Layer::base(
         "game/player_head.rttex",
         [32, 32],
         [center, bottom],
         2,
         skin,
-    ));
+    );
+    body.cell[0] = u32::from(player.clothing[1] != 0) | (u32::from(player.clothing[2] != 0) << 1);
+    result.push(body);
     for (i, bob) in [player.pose.bob[1], player.pose.bob[0]]
         .into_iter()
         .enumerate()
@@ -140,9 +210,6 @@ pub fn layers<'a>(
         leg.scale = [1., height];
         result.push(leg);
     }
-    for slot in [2, 1, 8] {
-        result.extend(wearable(slot));
-    }
     let expression = player.pose.body_frame as u32;
     let cell = [expression % 8, expression / 8];
     if !shadow {
@@ -165,9 +232,8 @@ pub fn layers<'a>(
         face.cell = [cell[0], cell[1] + 4];
         result.push(face);
     }
-    for slot in [4, 7, 0] {
-        result.extend(wearable(slot));
-    }
+    result.extend(wearable(1));
+    result.extend(wearable(2));
     // Native zero-footwear: texture250 + metadata832. Paired feet share a column;
     // the two rows select right/left bare feet. Adjacent columns are DIFFERENT shoes.
     if let Some(shoe) = wearable(3) {
@@ -202,6 +268,16 @@ pub fn layers<'a>(
             }
         }
     }
+    result.extend(wearable(8));
+    // 1400da838 puts glasses above ordinary hair for effects 15..17.
+    let hair_over_face = !db
+        .records
+        .get(player.clothing[7] as usize)
+        .is_some_and(|item| matches!(item.visual_effect, 15..=17));
+    let order = if hair_over_face { [4, 7, 0] } else { [7, 4, 0] };
+    for slot in order {
+        result.extend(wearable(slot));
+    }
     let mut arm = Layer::base(
         "game/player_arm.rttex",
         [6, 10],
@@ -211,8 +287,16 @@ pub fn layers<'a>(
     );
     arm.angle = (1. - 2. * f) * player.pose.angles[1];
     arm.pivot_offset = [0., 1.];
-    result.push(arm);
-    result.extend(wearable(5));
+    // 1400ec798 ordinary held item shares the front arm's top pivot.
+    let held = wearable(5).map(|mut layer| {
+        layer.anchor = arm.anchor;
+        layer.alignment = arm.alignment;
+        layer.angle = arm.angle;
+        layer.pivot_offset = arm.pivot_offset;
+        layer
+    });
+    push_arm(&mut result, arm);
+    result.extend(held);
     if player.hurt_flash > 0. && !shadow {
         for layer in &mut result {
             layer.tint[1] = (layer.tint[1] as u16 * 128 / 255) as u8;
@@ -232,7 +316,15 @@ pub fn draw(
 ) {
     // Native14023dc70 silhouette offset(-4,+4), followed by the ordinary OnRender pass.
     for shadow in [true, false] {
-        draw_pass(c, textures, camera, player, db, shadow);
+        draw_pass(
+            c,
+            textures,
+            camera,
+            player,
+            db,
+            shadow,
+            std::time::Duration::ZERO,
+        );
     }
 }
 
@@ -243,9 +335,11 @@ pub fn draw_pass(
     player: &Player,
     db: &ItemDatabase,
     shadow: bool,
+    time: std::time::Duration,
 ) {
     let offset = if shadow { [-4., 4.] } else { [0., 0.] };
-    for layer in layers(player, db, offset, shadow) {
+    let phase = ((time.as_millis() / 200) & 1) as u32;
+    for layer in outfit_layers(player, db, offset, shadow, phase) {
         let name = if layer.asset.starts_with("game/") {
             layer.asset.to_owned()
         } else {
@@ -269,6 +363,12 @@ pub fn draw_pass(
         let w = src.w * layer.scale[0] * camera.zoom;
         let h = src.h * layer.scale[1] * camera.zoom;
         let mut dst = match layer.alignment {
+            1 => Rect {
+                x: anchor[0] - w * 0.5,
+                y: anchor[1] - h * 0.5,
+                w,
+                h,
+            },
             2 => Rect {
                 x: anchor[0] - w * 0.5,
                 y: anchor[1] - h,
@@ -319,8 +419,8 @@ mod tests {
     fn modern_starter_shorts_change_rendered_pixels() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../GrowtopiaServer/GrowtopiaGame");
-        let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../gameFiles/Growtopia v2-994");
+        let base =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../gameFiles/Growtopia v2-994");
         if !root.join("items.dat").is_file() || !base.is_dir() {
             return;
         }
@@ -364,6 +464,90 @@ mod tests {
             .write_png(std::path::Path::new("target/shorts-comparison.png"))
             .unwrap();
     }
+    #[test]
+    fn modern_outfit_uses_head_shoulder_and_back_anchors() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../GrowtopiaServer/GrowtopiaGame");
+        if !root.join("items.dat").is_file() {
+            return;
+        }
+        let db =
+            ItemDatabase::parse_offline(&std::fs::read(root.join("items.dat")).unwrap()).unwrap();
+        let root = std::env::var_os("LOCALAPPDATA")
+            .map(|v| std::path::PathBuf::from(v).join("Growtopia"))
+            .filter(|v| v.join("game/player_eyes.rttex").is_file())
+            .unwrap_or_else(|| root.join("../../gameFiles/Growtopia v2-994"));
+        let (_, _, mut player) = crate::avatar::tests::scene();
+        let mut textures = HashMap::new();
+        for (name, _) in BASE_ASSETS {
+            textures.insert(
+                name.to_owned(),
+                crate::assets::load_texture(root.join(name)).unwrap(),
+            );
+        }
+        for id in [122, 98, 1206, 1470, 250, 370, 44, 362, 38, 40, 34] {
+            let name = format!(
+                "game/{}",
+                std::str::from_utf8(&db.records[id].texture).unwrap()
+            );
+            textures.insert(
+                name.clone(),
+                crate::assets::load_texture(root.join(name)).unwrap(),
+            );
+        }
+        let mut canvas = Canvas::new(768, 192);
+        player.skin = 0x8295c3ff;
+        let camera = Camera {
+            origin: [0.; 2],
+            zoom: 4.,
+        };
+        for i in 0..4 {
+            player.position = [14. + 48. * i as f32, 6.];
+            player.facing_left = i % 2 == 1;
+            player.clothing = if i < 2 {
+                [122, 0, 0, 0, 0, 98, 1206, 0, 1470]
+            } else {
+                [0, 38, 370, 40, 34, 0, 362, 44, 0]
+            };
+            for shadow in [true, false] {
+                let list = outfit_layers(&player, &db, [0.; 2], shadow, 1);
+                let body = list
+                    .iter()
+                    .find(|l| l.asset.ends_with("player_head.rttex"))
+                    .unwrap();
+                assert_eq!(body.cell[0], if i < 2 { 0 } else { 3 });
+                assert_eq!(list[0].cell, if i < 2 { [6, 2] } else { [1, 1] });
+                let hair = list
+                    .iter()
+                    .find(|l| l.asset.starts_with("player_hair"))
+                    .unwrap();
+                assert_eq!(hair.anchor[1], body.anchor[1] - 16.);
+                let sleeves = list
+                    .iter()
+                    .filter(|l| l.asset.ends_with("player_sleeve.rttex"))
+                    .count();
+                assert_eq!(sleeves, if i >= 2 && !shadow { 4 } else { 0 });
+                if i < 2 {
+                    let held = list.last().unwrap();
+                    assert_eq!(held.anchor, list[list.len() - 2].anchor);
+                    assert_eq!(held.alignment, 5);
+                }
+                draw_pass(
+                    &mut canvas,
+                    &textures,
+                    &camera,
+                    &player,
+                    &db,
+                    shadow,
+                    std::time::Duration::from_millis(200 * (i % 2)),
+                );
+            }
+        }
+        canvas
+            .write_png(std::path::Path::new("target/outfits.png"))
+            .unwrap();
+    }
+
     #[test]
     fn equipped_pants_add_a_layer_in_both_passes() {
         let (_, mut db, mut player) = crate::avatar::tests::scene();
