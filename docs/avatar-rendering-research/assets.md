@@ -7,7 +7,7 @@ runtime parity verification.
 ## Provenance and reproduction
 
 `evidence/assets/inspect_atlases.py` mirrors the established RTTXTR/RTPACK
-reader in `title-client/src/assets.rs`: zlib payload from RTPACK offset 32,
+reader in `client/src/assets.rs`: zlib payload from RTPACK offset 32,
 texture dimensions at 8/12, original dimensions at 20/24, first mip at 124.
 Stored image rows have OpenGL lower-left origin; contact sheets flip them to
 top-left display coordinates, matching `Canvas::blit`.
@@ -16,7 +16,7 @@ top-left display coordinates, matching `Canvas::blit`.
 dimensions, per-cell alpha bounding boxes, and decoded-cell SHA-256. Bounding
 boxes are `[left, top, right-exclusive, bottom-exclusive]`. No proprietary
 decoded image is committed: inspection PNGs are under the ignored
-`title-client/validation/avatar-atlas/` directory.
+`client/validation/avatar-atlas/` directory.
 
 Ghidra confirmed `Growtopia.exe`, Windows x86-64, base `0x140000000`, path
 `/WindowsGame/Growtopia v2-994/Growtopia.exe`. The loader at `0x1400e1a7c`

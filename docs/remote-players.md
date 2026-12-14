@@ -45,7 +45,7 @@ remain incomplete. No original client, server or debugger was launched in this p
 ## Verification
 
 `cargo test --locked`: 77 tests passed, including four new multiplayer packet fixtures
-in `title-client/src/network/player_tests.rs`. Fixtures encode actual application
+in `client/src/network/player_tests.rs`. Fixtures encode actual application
 envelopes and VariantLists and run the normal `Session::receive`, player stepping
 and renderer paths. They cover existing remote players arriving before local spawn,
 multiple independent actors, interpolation, warp, facing/grounded/animation state,
@@ -54,7 +54,7 @@ visibility, removal, replacement, netID reuse and world-exit cleanup.
 
 The original-asset render test compares pixels before join, after join, hidden,
 visible again and after removal, and checks the local camera does not move. Its
-generated capture is `title-client/target/remote-player-join.png` (excluded from
+generated capture is `client/target/remote-player-join.png` (excluded from
 published source). It passed with supplied assets available and the two-avatar
 capture was visually inspected. These are reconstruction fixture checks, not
 measured original-client parity or an ENet multiplayer acceptance run.

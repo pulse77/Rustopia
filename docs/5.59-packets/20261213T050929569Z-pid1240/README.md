@@ -16,7 +16,7 @@ Choose 5.62 in the launcher. Existing saved 2.994 choices are respected. With th
 | Chat and emote | Send normal chat or try `/omg` and `/troll`. The fixture sends actor-targeted actions. The Rust effect is a short speech bubble. |
 | Shop | Open Store, select Item Packs, then Door and Sign. The 25-gem starter balance covers one 15-gem pack. The server checks funds and inventory space. |
 
-Run from title-client in PowerShell. The two isolated processes use ports 19364 to 19367. Each has its own map, players, inventory and currency. Transfer creates a new guest on the destination. It does not transport possessions or trade state. Never use these mocks for real transactions.
+Run from client in PowerShell. The two isolated processes use ports 19364 to 19367. Each has its own map, players, inventory and currency. Transfer creates a new guest on the destination. It does not transport possessions or trade state. Never use these mocks for real transactions.
 
 ```powershell
 $fixture = "$PWD/validation/modern559-$([guid]::NewGuid())"

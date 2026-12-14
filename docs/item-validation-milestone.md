@@ -105,7 +105,7 @@ match is not presented as readiness to enter a world.
   and modern original `items.dat`
   (`0482dec215c2a579e1dab182016d0d11c7fe24ec73f53243e871795a66230b2a`).
 
-Logs are ignored local outputs under `title-client/validation/`; a sanitized
+Logs are ignored local outputs under `client/validation/`; a sanitized
 summary is retained in `evidence/items/item-validation-runtime.json`. The
 validation script does not start/stop the user's existing server or overwrite
 its logs/data. The supplied Windows reference executable's SHA-256 still matches

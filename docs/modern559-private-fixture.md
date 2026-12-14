@@ -1,7 +1,7 @@
 # Synthetic modern 5.59 private-server validation fixture
 
-`title-client/scripts/modern559-build-fixture.ps1` copies the supplied C++ listener's
-source and item-decoder headers into a **new** `title-client/validation/modern559-*`
+`scripts/server/modern559-build-fixture.ps1` copies the supplied C++ listener's
+source and item-decoder headers into a **new** `client/validation/modern559-*`
 directory. `modern559-patch-fixture.py` checks each insertion point occurs exactly
 once and only accepts that isolated `fixture-source` path. It does not modify
 `GrowtopiaServer/server`, its data, either original client, or either catalog.
@@ -17,10 +17,10 @@ patched modern dialect; their fixed legacy expectations deliberately differ.
 From the workspace root in PowerShell:
 
 ```powershell
-./title-client/scripts/modern559-build-fixture.ps1 -OutputDirectory "$PWD/title-client/validation/modern559-my-run"
-./title-client/scripts/modern559-run-fixture.ps1 -FixtureDirectory "$PWD/title-client/validation/modern559-my-run"
+./scripts/server/modern559-build-fixture.ps1 -OutputDirectory "$PWD/client/validation/modern559-my-run"
+./scripts/server/modern559-run-fixture.ps1 -FixtureDirectory "$PWD/client/validation/modern559-my-run"
 # Later, stop only that script's verified executable/PID:
-./title-client/scripts/modern559-run-fixture.ps1 -FixtureDirectory "$PWD/title-client/validation/modern559-my-run" -Stop
+./scripts/server/modern559-run-fixture.ps1 -FixtureDirectory "$PWD/client/validation/modern559-my-run" -Stop
 ```
 
 The listener binds UDP127.0.0.1:17236 and HTTP127.0.0.1:17237, with CRC and ENet

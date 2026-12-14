@@ -25,7 +25,7 @@ KEYS={'A':0x41,'D':0x44,'W':0x57,'S':0x53,'Space':0x20,'Left':0x25,'Right':0x27,
 
 def main():
     out=Path(sys.argv[1]).resolve()
-    assert out.is_relative_to((ROOT/'title-client/validation').resolve())
+    assert out.is_relative_to((ROOT/'client/validation').resolve())
     session=json.loads((out/'session.json').read_text())
     pid=session['processes']['client']
     snap=K32.CreateToolhelp32Snapshot(0x18,pid)

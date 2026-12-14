@@ -8,8 +8,8 @@ documented for provenance. See [current splicing server](../seed-splicing/README
 The user authorized extending the supplied private server on2026-10-10.
 Its source previously rejected action19. Changes are applied to
 `GrowtopiaServer/server`, with a reviewable/reapplicable patch retained at
-`title-client/server-patches/seeds.patch`. Original source snapshots are under
-`title-client/validation/seed-server-original`; supplied assets, databases and
+`server/patches/seeds.patch`. Original source snapshots are under
+`client/validation/seed-server-original`; supplied assets, databases and
 existing server processes were preserved. This is a validation-fixture change,
 not a rewrite of the official server.
 
@@ -20,13 +20,13 @@ inventories are in memory and survive leave/rejoin, but not server restart.
 
 ## Try planting
 
-Open `title-client/run-seed-test.cmd` to launch the rebuilt Rust client against
+Open `client/run-seed-test.cmd` to launch the rebuilt Rust client against
 the seed server. Join TEST, press Enter, send `/give 3 5`, and select Dirt Seed
 from the inventory. Click an empty cell immediately above solid ground within
 reach. Dirt Seed grows for31 seconds according to the selected modern catalog.
 Select Fist and punch the mature tree, then walk over the dropped rewards.
 
-If the seed listener is stopped, run `title-client/scripts/start-seed-server.ps1`.
+If the seed listener is stopped, run `scripts/server/start-seed-server.ps1`.
 It applies the retained patch idempotently, builds if the executable is absent,
 and starts the listener without replacing the old17091 process.
 
@@ -65,12 +65,12 @@ The rebuilt Rust executable passed a live ENet probe against the seed listener:
 `/give` -> plant -> leave/rejoin with age preserved -> natural31-second growth
 -> harvest -> walk into rewards -> collect three dirt and one seed. No original
 game was launched. Probe and server logs are under
-`title-client/validation/seed-server-live`.
+`client/validation/seed-server-live`.
 
 Run the probe only against a fresh isolated TEST instance:
 
 ```powershell
-.\title-client\dist\growtopia-rs.exe --seed-probe TEST --server 127.0.0.1:17230 --assets '.\Growtopia v2-994' --items '.\Growtopia v2-994\items.dat' --media-cache '.\title-client\validation\seed-probe-cache'
+.\client\dist\growtopia-rs.exe --seed-probe TEST --server 127.0.0.1:17230 --assets '.\Growtopia v2-994' --items '.\Growtopia v2-994\items.dat' --media-cache '.\client\validation\seed-probe-cache'
 ```
 
 All86 Rust tests pass; the release build succeeds. Source changes introduce no

@@ -152,8 +152,8 @@ location was initially wrong in the fixture and has synthetic directional
 validation; that is not proof of the official server's exact placement algorithm.
 
 ```powershell
-./title-client/scripts/build-dialog-fixture.ps1
-./title-client/scripts/dialog-smoke.ps1
-./title-client/scripts/start-dialog-fixture.ps1
+./scripts/client/build-dialog-fixture.ps1
+./scripts/client/dialog-smoke.ps1
+./scripts/client/start-dialog-fixture.ps1
 # Native comparison UDP17091 / HTTP80; automated smoke UDP17350 / HTTP17351.
 ```

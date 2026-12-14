@@ -7,7 +7,7 @@
     "image_size": 72552448
   },
   "logger": {
-    "path": "packet-capture/build-filter/gt559_logger.dll",
+    "path": "tools/packet-capture/build-filter/gt559_logger.dll",
     "dll_sha256": "bdea55fbaf3c326797f1dc40ad93a571a571b1c5a1813bf8eb508d670ebb8cd3",
     "all_six_build_directories_regenerated": true,
     "fixture_passed": true,

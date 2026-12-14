@@ -1,6 +1,6 @@
 # Item media validation and native download sequencing
 
-`title-client/src/media.rs` collects item media requirements and validates
+`client/src/media.rs` collects item media requirements and validates
 local files without writing to supplied assets. Its pure byte/hash and confined
 filesystem APIs support the parent network worker's download lifecycle.
 
@@ -106,7 +106,7 @@ aliases/zero hashes, raw RTPACK-looking byte hashing, filesystem and URL path
 rejection, local cache precedence, missing/mismatch outcomes, and preservation
 of the bundled fixture. Together with the four item-reader tests, the
 standalone probe ran eight passing tests. Generated probes/executables remain
-under `title-client/target/`; no proprietary files are copied into tests.
+under `client/target/`; no proprietary files are copied into tests.
 
 No original-client launch or live-memory observation occurred in this pass.
 Static recovery and reconstructed-reader execution support these conclusions;

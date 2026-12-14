@@ -52,7 +52,7 @@ def main():
         names = subprocess.check_output(['tasklist', '/FO', 'CSV', '/NH'], text=True)
         if any('growtopia' in line.lower() for line in names.splitlines()):
             raise RuntimeError('An existing Growtopia process must be handled first')
-        out = ROOT / 'title-client/validation' / ('avatar-parity-' + str(time.time_ns()))
+        out = ROOT / 'client/validation' / ('avatar-parity-' + str(time.time_ns()))
         out.mkdir(parents=True)
         manifest = {'directory':str(out), 'started_utc':time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
                     'protected':{}, 'save_path':str(SAVE), 'processes':{}}
@@ -85,7 +85,7 @@ def main():
         print(json.dumps({'directory':str(out),'processes':manifest['processes']}))
     elif sys.argv[1] == 'cleanup':
         out = Path(sys.argv[2]).resolve()
-        assert out.is_relative_to((ROOT/'title-client/validation').resolve())
+        assert out.is_relative_to((ROOT/'client/validation').resolve())
         manifest = json.loads((out/'session.json').read_text())
         # Caller stops owned processes before restoration; refuse while alive.
         names = subprocess.check_output(['tasklist','/FO','CSV','/NH'],text=True)

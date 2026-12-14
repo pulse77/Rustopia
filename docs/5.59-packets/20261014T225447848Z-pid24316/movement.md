@@ -31,7 +31,7 @@ end-to-end network latency.
 - [movement-evidence.py](movement-evidence.py) regenerates these scoped extracts.
   The independent [analyze.py](analyze.py) decoder corroborated the respawn records.
 
-The Rust `title-client/src/avatar.rs` and `network/wire.rs` readers supplied
+The Rust `client/src/avatar.rs` and `network/wire.rs` readers supplied
 candidate field names/layouts. Those files document 2.994 research. Here the
 modern bytes independently establish numeric values and framing; semantic names
 such as velocity, grounded and facing are explicitly assessed below rather than

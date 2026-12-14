@@ -11,7 +11,7 @@ The screenshot shows the Grow ID form. The capture starts showing authentication
 
 The initial token passes strict Base64 decoding. This only identifies its outer representation. It does not establish that the token contains a password, how credentials were submitted, how the server verified them, or whether this session reused a previous sign-in. The readable name was observed at the application boundary. Transport protection cannot be inferred from this alone. The local save format is a separate issue.
 
-The [capture boundary](../../../packet-capture/README.md) excludes HTTP and TLS. Establishing the form encoding would require separate evidence from the sign-in component, such as a redacted request schema with field names and content type. No credential or token values are included here.
+The [capture boundary](../../../tools/packet-capture/README.md) excludes HTTP and TLS. Establishing the form encoding would require separate evidence from the sign-in component, such as a redacted request schema with field names and content type. No credential or token values are included here.
 
 ## Evidence
 

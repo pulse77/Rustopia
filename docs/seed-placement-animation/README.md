@@ -37,13 +37,13 @@ route. Ordinary block placement and punching retain their existing hand poses.
 All 103 Rust tests passed, including local/remote seed routing, movement item
 serialization/reset, authoritative inventory/tree updates and actual-asset
 flight movement/fade rendering. The reconstructed 0/100/200/300ms render sheet
-is `title-client/target/seed-placement-flight.png`; it is not a native screenshot.
-The release executable was rebuilt at `title-client/dist/growtopia-rs.exe`.
+is `client/target/seed-placement-flight.png`; it is not a native screenshot.
+The release executable was rebuilt at `client/dist/growtopia-rs.exe`.
 
 The rebuilt release also passed a fresh isolated copied seed-listener fixture:
 give -> flying sprite/arrival fade -> authoritative planting -> rejoin ->
 31-second natural growth -> harvest -> collect. Logs and map capture are in
-`title-client/validation/seed-animation-506f6d5256b94e57a2dca6f899e9669d/`.
+`client/validation/seed-animation-506f6d5256b94e57a2dca6f899e9669d/`.
 The initial connection attempt preceded the listener's UDP bind; retrying
 after verifying its owned port passed. The harness stopped its own listener.
 This is private-fixture interoperability, not original-client runtime parity.

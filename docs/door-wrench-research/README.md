@@ -66,7 +66,7 @@ duplicated in Rust. Guild-only grants and unknown extras retain the earlier
   These are not Bevy GPU screenshots. A separate Bevy window smoke timed out
   during focus-dependent movement setup before reaching the checkbox. Its
   optional new smoke path was removed; no window-input pass is claimed.
-  Failed logs remain in `title-client/target/door-validation/window-*.txt` and
+  Failed logs remain in `client/target/door-validation/window-*.txt` and
   `target/door-fixture-wrench/logs/session-2026-10-11T23-32-19.988Z-pid36512`.
 - The user confirmed that the requested original-client wrench dialog works
   and explicitly declined further checks. No new matched native checkbox
@@ -83,7 +83,7 @@ original EXEs and existing server data were unchanged. This implements the
 bounded checkbox/tile-update workflow, not complete native dialog parity or
 every door's official settings form.
 
-Final release/package build succeeded. Updated `title-client/dist/growtopia-rs.exe`
+Final release/package build succeeded. Updated `client/dist/growtopia-rs.exe`
 SHA256:`5fbe557ae39bb9f02edd092e3e5c1f85b303c5fc8a7a078fb596b3ed2366fe5d`.
 The final damage-preservation follow-up is Windows-static evidence, not a newly
 recorded runtime comparison; checks were not rerun after the user declined more.
@@ -91,7 +91,7 @@ recorded runtime comparison; checks were not rerun after the user declined more.
 Repeatable checks, when further validation is requested:
 
 ```powershell
-cd title-client
+cd client
 cargo test --locked --no-default-features
 cargo build --release --locked
 ./scripts/build-door-fixture.ps1 -FixtureName door-fixture-wrench

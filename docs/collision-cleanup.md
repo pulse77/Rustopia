@@ -11,7 +11,7 @@ controller integrated one Bevy rendering-frame delta, capped at 100 ms, and
 used the full resulting displacement in its predictive contact query.
 
 A regression harness compiled the **pre-change HEAD avatar source** separately
-under `title-client/validation/collision-cleanup/`. With a 20x30 collider at
+under `client/validation/collision-cleanup/`. With a 20x30 collider at
 x=98, y=98, rightward speed 250 and a solid wall beginning at x=128, five
 seconds of held-right input at 100 ms/frame left the old controller at x=98:
 **10 pixels short of the wall**. Prediction first cancelled speed250; later
@@ -23,7 +23,7 @@ A second old-source regression placed a right-blocking type5 wall at x=128.
 Starting at x=106 and speed200 with a 1/60-second update stopped at x=106.
 The native directional sweep permits the two free pixels to x=108.
 The old-source harness failed both assertions as expected. Retained generated
-output: `title-client/validation/collision-cleanup/before-results.txt`.
+output: `client/validation/collision-cleanup/before-results.txt`.
 
 ## Verified original mechanics
 
@@ -71,7 +71,7 @@ Verified bookmarks were saved under `Growtopia2.994-CollisionCleanup` at
 
 ## Implementation and timing distinction
 
-`title-client/src/avatar.rs` now subdivides each finite, capped render delta
+`client/src/avatar.rs` now subdivides each finite, capped render delta
 into equal local updates no longer than1/60 second. Every substep runs support,
 gravity, acceleration/drag, native ordinary horizontal prediction, jump,
 X-then-Y pixel movement and animation. A jump press is consumed only on the
@@ -104,7 +104,7 @@ positions remain fractional as in the recovered discrete sweep.
 The release `world-smoke.ps1 -MovementProbe` passed against an isolated copy of
 the supplied server: TEST100x60/6000tiles, x1600->1870, apex y672, final y770,
 grounded=true. Logs and generated world capture:
-`title-client/validation/world-7062184f77734372b7cade6b225c0de5/`.
+`client/validation/world-7062184f77734372b7cade6b225c0de5/`.
 
 The first window smoke timed out at45 seconds; a90-second retry established
 that this was an outdated smoke assumption, not merely slow rendering. Both
@@ -112,21 +112,21 @@ reached TEST and confirmed keyboard movement, then sent only one punch at dirt
 (damage6/18) and waited indefinitely for pickup. The smoke-only stage15 in
 `runtime.rs` now repeats the ordinary cooldown/request path while that tile
 still exists, matching the current multi-hit fixture. Initial logs:
-`title-client/validation/network-cec2b8bf51d141b6a3f2e67ed3f8922a/` and
-`title-client/validation/network-138c4f7d396d4030b28cdaace69fd633/`.
+`client/validation/network-cec2b8bf51d141b6a3f2e67ed3f8922a/` and
+`client/validation/network-138c4f7d396d4030b28cdaace69fd633/`.
 After repeating punches, the next window run confirmed BREAK and PICKUP but
 hit a second stale smoke assertion: it checked the inventory hit regions in
 the same update that the network awarded the stack, before draw had rebuilt
 the HUD. Stage15 now waits for the actual selectable slot on a subsequent
 frame, still bounded by the window smoke timeout. This is a smoke ordering
 fix, not a change to inventory or interaction behavior. That failed run is
-retained at `title-client/validation/network-b913cf8bfe824a29b1a3e6da13278650/`.
+retained at `client/validation/network-b913cf8bfe824a29b1a3e6da13278650/`.
 
 With both smoke fixes, the final release window check passed at the original
 45-second timeout: item/media gates, TEST entry, world HUD/options, held keyboard
 movement, inventory selection, break/pickup/place, return to selector and rejoin.
-Logs: `title-client/validation/network-b09c9f633cd044cdaaa33ca78ac73bcc/`.
-`title-client/dist/growtopia-rs.exe` was refreshed from the final release output;
+Logs: `client/validation/network-b09c9f633cd044cdaaa33ca78ac73bcc/`.
+`client/dist/growtopia-rs.exe` was refreshed from the final release output;
 SHA256 `3b1d9d7ffa42bb97acb9685dcb30e571de9faef980aa6821a47d42cfbdb98749`.
 
 Update: ordinary access-door collision3 and VIP collision6 are now implemented

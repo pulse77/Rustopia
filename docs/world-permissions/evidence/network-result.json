@@ -3,11 +3,11 @@
   "result": "PASS",
   "inputs": [
     {
-      "path": "title-client\\target\\release\\growtopia-rs.exe",
+      "path": "client\\target\\release\\growtopia-rs.exe",
       "sha256": "8F3439156775A4E42F5EBD722ECF61C80B96BE4AA5622441F65B09EDB7048D69"
     },
     {
-      "path": "title-client\\validation\\permissions-8bd4b557268c4169ab0666646317afa5\\login-listener-permissions.exe",
+      "path": "client\\validation\\permissions-8bd4b557268c4169ab0666646317afa5\\login-listener-permissions.exe",
       "sha256": "F27D9EEF2386B16CE3EFB23D67AE752A16788F4FFE4D79D936BFC3F40E7881C1"
     },
     {

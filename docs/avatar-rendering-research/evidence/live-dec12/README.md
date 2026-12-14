@@ -60,8 +60,8 @@ clipping and frame pacing have not been verified.
 ## Local reproduction
 
 Run cargo test --locked --bin growtopia-rs test_world_reference_view in
-title-client for target/reference-view.png. The native and Rust images and
-compare.html stay local in title-client/validation/render-dec12-d. compare.py
+client for target/reference-view.png. The native and Rust images and
+compare.html stay local in client/validation/render-dec12-d. compare.py
 takes a native image and one or more Rust PNGs. Columns below are mean
 absolute RGB error on a 0–255 scale and percent of exactly equal RGB pixels.
 The crop boundaries are in compare.py. Offline comparison used Pillow 13

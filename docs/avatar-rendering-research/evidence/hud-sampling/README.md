@@ -25,7 +25,7 @@ observations. Quick slots used nearest filtering and retain that path.
 
 The Rust test test_world_reference_view reconstructs the flat area at
 (1600,770) with two camera origins matching native to 0.01. Run compare.py
-from this directory with the local captures still in title-client/validation.
+from this directory with the local captures still in client/validation.
 Mean absolute RGB errors use the same crop before and after.
 
 | Zoom | Console | 10px border | Quick bar | Buttons |

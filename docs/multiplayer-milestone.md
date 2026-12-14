@@ -37,18 +37,18 @@ previous limitations. No original Growtopia client was launched in this pass.
 ## Source and normal launch
 
 `GrowtopiaServer/server` is supplied separately and excluded from Git. The authored
-server changes are retained in `title-client/server-patches/multiplayer.patch`,
+server changes are retained in `server/patches/multiplayer.patch`,
 with an idempotent, context-checked application script. Only `session.hpp` and
 `main.cpp` are patched; server data are not reset. Fresh-checkout setup:
 
 ```powershell
-.\title-client\scripts\apply-multiplayer-server.ps1
+.\scripts/server/apply-multiplayer-server.ps1
 .\GrowtopiaServer\server\build.ps1
 .\GrowtopiaServer\server\run.cmd --http-port 17092 --gameDir "Growtopia v2-994"
 ```
 
 The local server executable was rebuilt. Start two instances of
-`title-client/dist/Growtopia.exe` with `--server 127.0.0.1:17091 --assets` pointing
+`client/dist/Growtopia.exe` with `--server 127.0.0.1:17091 --assets` pointing
 at the supplied game folder, use distinct guest names, and join TEST. They see
 each other and share ordinary world edits, drops and chat.
 
@@ -61,7 +61,7 @@ Necessary login, item and media gates still execute. Use only a fresh isolated
 fixture because the probe deliberately changes TEST terrain:
 
 ```powershell
-.\title-client\scripts\multiplayer-smoke.ps1 -ClientExecutable .\title-client\dist\Growtopia.exe -ServerExecutable .\GrowtopiaServer\server\login-listener-items.exe
+.\scripts/client/multiplayer-smoke.ps1 -ClientExecutable .\client\dist\Growtopia.exe -ServerExecutable .\GrowtopiaServer\server\login-listener-items.exe
 ```
 
 Omit `-ServerExecutable` to build an isolated patched source copy. With an explicit
@@ -79,7 +79,7 @@ Interpolation is stepped after transport polling, as in the real client. Only
 interaction setup uses deterministic local position corrections; these are
 test setup, not native movement observations. The capture uses original assets.
 
-Completed live validation: `title-client/validation/multiplayer-82cc2e15f11e4daeb44db810348176e0/`
+Completed live validation: `client/validation/multiplayer-82cc2e15f11e4daeb44db810348176e0/`
 reported all three PASS markers and its three-avatar frame was inspected. That
 run used an isolated compiled source copy. Source patch forward application and
 idempotence were separately verified in an isolated roundtrip. Later production
@@ -94,8 +94,8 @@ live fixture checks do not claim original runtime parity.
 
 Final verification: all 77 Rust tests passed; the release client and normal
 server both built. The copied production server's `--self-test` passed. The
-packaged `title-client/dist/Growtopia.exe` and copied normal server executable
+packaged `client/dist/Growtopia.exe` and copied normal server executable
 passed the complete focused smoke in
-`title-client/validation/multiplayer-85697bad40bb4484a408c503f26c5a08/`.
+`client/validation/multiplayer-85697bad40bb4484a408c503f26c5a08/`.
 This second run used the normal listener without the synthetic validation reply;
 the probe enters TEST directly and never waits for selector validation.

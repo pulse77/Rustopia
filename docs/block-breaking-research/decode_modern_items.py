@@ -1,4 +1,4 @@
-"""Read-only modern catalog probe; follows title-client/src/items.rs boundaries.
+"""Read-only modern catalog probe; follows client/src/items.rs boundaries.
 
 Offsets are serialized absolute byte positions, not native object offsets.
 This script records raw fields; field vocabulary does not prove game semantics.

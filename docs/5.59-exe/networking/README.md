@@ -54,7 +54,7 @@ packet ownership and channel storage. Host-connect copies the eight-byte
 address into peer+0x24. These are static Windows findings; live payload and
 endpoint validation remains outstanding after successful hook activation.
 
-`packet-capture/README.md` records observer tests and runtime verification.
+`tools/packet-capture/README.md` records observer tests and runtime verification.
 The first live preflight validated all three function fingerprints. Two Start
 attempts returned observer status 17 and no packets. The diagnostic retry
 established MinHook `MH_ERROR_MEMORY_PROTECT`, with Windows last-error 5 recorded

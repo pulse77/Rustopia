@@ -2,7 +2,7 @@
 
 This session follows the user's explicit Rust/Bevy title-only request, overriding
 the older C++ language preference for this bounded milestone. The standalone
-runtime is `title-client`; the rest of the client is outside this milestone.
+runtime is `client`; the rest of the client is outside this milestone.
 
 ## Reference and tool identity
 
@@ -78,7 +78,7 @@ empty backdrop region (x=1330..1480, y=0..85), RGB mean absolute channel error w
 (29,59)-(395,140), reconstructed (30,59)-(396,140); version text bounds were
 reference (1367,1097)-(1518,1132), reconstructed (1365,1097)-(1518,1133).
 These are localized checks, not a whole-screen pixel-equivalence claim. Images
-and side-by-side comparisons are generated under ignored `title-client/validation`.
+and side-by-side comparisons are generated under ignored `client/validation`.
 Native DPI scaling makes actual window captures softer than direct high-resolution
 canvas output, matching the reference's general presentation.
 
@@ -109,4 +109,4 @@ canvas output, matching the reference's general presentation.
 This is a working bounded title-menu runtime, not a complete client rewrite or a
 claim of pixel-perfect compatibility. Proprietary assets/binaries remain outside
 the source deliverable. New source is MIT licensed; Cargo license metadata is
-recorded in `title-client/DEPENDENCIES.md`.
+recorded in `client/DEPENDENCIES.md`.

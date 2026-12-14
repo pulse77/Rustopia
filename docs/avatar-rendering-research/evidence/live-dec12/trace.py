@@ -8,8 +8,8 @@ root = Path(__file__).resolve().parents[4]
 exe = root/'patched/Growtopia-v2.994-debuggable/Growtopia.debuggable.exe'
 assert hashlib.sha256(exe.read_bytes()).hexdigest() == 'fa718d125327c089f17bc07970d10e6dc807d178b34aeca916359fb3720e1a73'
 pid = int(sys.argv[1])
-out = root/'title-client/validation'/sys.argv[2]
-assert out.resolve().is_relative_to((root/'title-client/validation').resolve())
+out = root/'client/validation'/sys.argv[2]
+assert out.resolve().is_relative_to((root/'client/validation').resolve())
 out.mkdir()
 done = threading.Event()
 def receive(msg, data):

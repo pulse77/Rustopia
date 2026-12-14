@@ -9,7 +9,7 @@ ROOT=Path(__file__).resolve().parents[4]
 
 def main():
     source=Path(sys.argv[1]).resolve()
-    assert source.is_relative_to((ROOT/'title-client/validation').resolve())
+    assert source.is_relative_to((ROOT/'client/validation').resolve())
     dest=Path(__file__).resolve().parent
     session=json.loads((source/'session.json').read_text())
     retained={}

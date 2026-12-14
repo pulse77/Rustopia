@@ -33,7 +33,7 @@ Raw Windows decompilation, including warnings, is retained in
 
 ## Scope and verification
 
-`title-client/src/tile_visuals.rs` implements types 2,3,5,7,8, including native
+`client/src/tile_visuals.rs` implements types 2,3,5,7,8, including native
 boundary/neighbor exceptions and flip-aware connection matching. World foreground
 and background use these frames; inventory, quickbar and ordinary dropped items
 use representative GUI frames. Supplied binaries/assets/data remain unchanged.
@@ -44,7 +44,7 @@ outer edges, cross-item matching and flip matching. All 65 Rust tests passed.
 The isolated supplied-server interaction probe passed loading, breaking,
 pickup and placement. Its rendered capture was inspected and has continuous
 grass and the newly exposed grass inside the dug hole. Capture and logs:
-`title-client/validation/world-6368333ee3694d63aeb1402ab65b16be/`.
+`client/validation/world-6368333ee3694d63aeb1402ab65b16be/`.
 
 This is static recovery plus reconstructed-runtime/private-fixture verification,
 not original-runtime parity. Types 4/9 collision-oriented selection, type 6

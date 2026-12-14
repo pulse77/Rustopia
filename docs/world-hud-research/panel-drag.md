@@ -82,13 +82,13 @@ Bounded differences from native:
 Regression checks cover click-on-release, fast drag without toggle, long hold,
 drag outside the handle, clamping and immediate reversal, panel overlap,
 collapse/reopen, moving hit regions, world-edit exclusion and camera inversion.
-The original-asset fixture writes `title-client/validation/hud-reference/dragged-panels.png`
+The original-asset fixture writes `client/validation/hud-reference/dragged-panels.png`
 with inventory Y800 and console Y300. These are Rust reconstruction checks,
 not native runtime parity measurements.
 
 `cargo test --locked`: 70 passed, zero failures. `cargo build --release --locked`
 succeeded. The resized original-asset frame was inspected and the generated
-standalone executable refreshed at `title-client/dist/Growtopia.exe`.
+standalone executable refreshed at `client/dist/Growtopia.exe`.
 Actual OS mouse delivery and original-client runtime comparison remain untested
 in this pass. Other in-progress block-damage changes were present in the tested
 workspace and excluded from this handle-work commit.

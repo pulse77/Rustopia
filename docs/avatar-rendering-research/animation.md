@@ -148,7 +148,7 @@ These findings give semantic state identities and partial behavior; they do **no
 
 ## Implementation and tests
 
-[avatar_animation.rs](../../title-client/src/avatar_animation.rs) implements the dry unequipped idle/walk/air branch with explicit state, paired values, prior targets, persistent phase and degree helper. update takes grounded,vx,vy,dt seconds; no animation-specific timestep cap is introduced. It is independent of Bevy APIs and leaves collision/controller timing to the caller.
+[avatar_animation.rs](../../client/src/avatar_animation.rs) implements the dry unequipped idle/walk/air branch with explicit state, paired values, prior targets, persistent phase and degree helper. update takes grounded,vx,vy,dt seconds; no animation-specific timestep cap is introduced. It is independent of Bevy APIs and leaves collision/controller timing to the caller.
 
 Two standalone Rust sequence tests passed: rising→apex→falling→landing→settledidle (including first-frame old-target behavior), and opposed walking limbs/speed-dependent cadence for left/right plus moving landing. These are reconstruction tests only, not original-runtime comparison.
 

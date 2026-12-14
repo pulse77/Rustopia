@@ -8,7 +8,7 @@ new session directory; reconnects within a run get separate connection IDs.
 
 ## Play And Record
 
-From the workspace root, open `run-server-2.994.bat`. It starts or reuses the
+From the workspace root, open `scripts/run-server-2.994.bat`. It starts or reuses the
 capture server on UDP `127.0.0.1:17091`, with discovery/assets on TCP port80,
 then opens only `patched/Growtopia-v2.994-debuggable/Growtopia.debuggable.exe`.
 An existing reference-game instance is reused. Log in as a guest and enter TEST.
@@ -18,7 +18,7 @@ port is reported without replacing another listener.
 Alternatively, start only the server:
 
 ```powershell
-.\title-client\scripts\start-capture-server.ps1
+.\scripts/server/start-capture-server.ps1
 ```
 
 Play normally: chat, punch foreground/background tiles, collect objects,
@@ -36,7 +36,7 @@ follow-up requests that require a server reply the fixture does not implement.
 Stop the recording cleanly and keep all files:
 
 ```powershell
-.\title-client\scripts\start-capture-server.ps1 -Stop
+.\scripts/server/start-capture-server.ps1 -Stop
 ```
 
 Starting it again begins a new server session and a new log directory. Restarting
@@ -114,8 +114,8 @@ are not automatically deleted or rotated during a run.
 
 ## Source And Verification
 
-The reusable integration is `title-client/server-patches/traffic-capture.patch`
-plus the MIT-licensed `title-client/server-support/traffic_log.hpp`.
+The reusable integration is `server/patches/traffic-capture.patch`
+plus the MIT-licensed `server/support/traffic_log.hpp`.
 `apply-traffic-capture-server.ps1` applies the patch to the supplied source and
 copies the header, checking applicability and respecting already applied edits.
 The patch targets the current multiplayer/seed/hazard fixture. Source drift
@@ -131,7 +131,7 @@ Validation on 2026-10-11:
 
 ```powershell
 .\GrowtopiaServer\server\build.ps1 -OutputPath "$PWD\GrowtopiaServer\server\login-listener-capture.exe"
-python .\title-client\scripts\test-traffic-capture.py
+python .\scripts/server/test-traffic-capture.py
 ```
 
 The existing server self-tests passed. Two independent synthetic server runs
@@ -148,7 +148,7 @@ These are synthetic fixture tests;
 no native reference client was launched for this instrumentation verification.
 
 After a native play session, analyze its actions, subtype/flag combinations,
-variants and correlated responses against `title-client/src/network/`. Treat
+variants and correlated responses against `client/src/network/`. Treat
 captured Windows 2.994 requests as observed native behavior, and supplied-server
 replies as fixture behavior. Recover missing interpretations from the Windows
 binary and arrange matched native/Rust runtime checks before claiming parity.

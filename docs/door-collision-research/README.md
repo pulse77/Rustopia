@@ -118,7 +118,7 @@ coverage. Keep these permission scopes distinct when implementing overlays.
 From the workspace:
 
 ```powershell
-cd title-client
+cd client
 cargo test --locked --no-default-features
 cargo build --release --locked
 ./scripts/build-door-fixture.ps1
@@ -133,14 +133,14 @@ requires fixture item IDs and deliberately distinct user/net identities.
 This is client validation against controlled test policy, not a server rewrite.
 The native comparison listener remains on UDP17091/HTTP80 for the user's scene.
 
-Raw session logs remain under `title-client/target/door-fixture/logs/`:
+Raw session logs remain under `client/target/door-fixture/logs/`:
 native `session-2026-10-11T22-58-55.657Z-pid33816` and isolated final probe
 `session-2026-10-11T23-11-48.304Z-pid17660`. Each has traffic payloads and
 input hashes. Retained probe output/manifest is evidence/validation.
 
 Final verification:127 tests passed with `cargo test --locked --no-default-features`;
 release build/package succeeded and the packaged executable passed all five
-network-probe modes. `title-client/dist/growtopia-rs.exe` SHA256 is
+network-probe modes. `client/dist/growtopia-rs.exe` SHA256 is
 `43f4255e1ae380a7f35e9573a5effa5f3341974c1ce48d12df18980d70d81c75`.
 Compilation/tests do not establish native coverage beyond the two endpoint
 comparisons above.

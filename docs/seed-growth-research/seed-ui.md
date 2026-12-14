@@ -46,5 +46,5 @@ dependencies or inventory IDs were replaced.
 Validation includes a fixture using original textures/fonts, different block
 and seed icons, native Dirt Seed color, grid pixels in the world area, tree
 information and the12-second countdown. Preview artifacts are
-`title-client/target/seed-ui-preview.png` and `seed-icons-preview.png`.
+`client/target/seed-ui-preview.png` and `seed-icons-preview.png`.
 They are reconstructed synthetic fixtures, not original-game captures.

@@ -16,7 +16,7 @@ Local simulation now subdivides rendering frames into updates no longer than
 
 ## Scope and provenance
 
-The existing Rust/Bevy client now owns local and remote player state rather than using only a spawn coordinate. `title-client/src/avatar.rs` supplies checked spawn geometry/identity, movement state, ordinary local controller, pixel collision sweep, sender and camera transforms. Session dispatch connects this to the existing world reader and private ENet connection. Rendering continues through the existing CPU canvas presented by Bevy, using the original `player_head.rttex` and `player_face.rttex` assets; no generated artwork or proprietary assets are included in source.
+The existing Rust/Bevy client now owns local and remote player state rather than using only a spawn coordinate. `client/src/avatar.rs` supplies checked spawn geometry/identity, movement state, ordinary local controller, pixel collision sweep, sender and camera transforms. Session dispatch connects this to the existing world reader and private ENet connection. Rendering continues through the existing CPU canvas presented by Bevy, using the original `player_head.rttex` and `player_face.rttex` assets; no generated artwork or proprietary assets are included in source.
 
 Source-to-binary references remain in [avatar state](avatar-parity-research/avatar-state.md), [controller/physics](avatar-parity-research/controller-physics.md), [camera/integration](avatar-parity-research/camera-integration.md), and [input follow-up](avatar-movement-validation/README.md). This is a bounded implementation of the normal branch, not full native parity.
 
@@ -57,14 +57,14 @@ These distinctions must remain visible in future coverage notes. Compiling and p
 
 Deterministic fixtures cover walking/drag/cap equality, wall sweeps, held versus released jump, landing, one-way support, camera bounds when viewport exceeds world, correction/remainder preservation, packet layout/action gating and remote interpolation. Session tests cover targeted delayed corrections and removal. The existing asset, save, item, media and world tests remain required.
 
-`--movement-probe TEST` performs login/items/media/selector/join, waits for a real local spawn from the copied private fixture, runs scripted walking and held/released jumping, checks displacement/apex/landing, sends movement records and can capture the resulting composed frame. `title-client/scripts/world-smoke.ps1 -MovementProbe` isolates server executable/logs/cache and stops only its owned processes. This is reconstruction-only validation. Original binaries, assets, supplied server data and saves remain separate.
+`--movement-probe TEST` performs login/items/media/selector/join, waits for a real local spawn from the copied private fixture, runs scripted walking and held/released jumping, checks displacement/apex/landing, sends movement records and can capture the resulting composed frame. `scripts/client/world-smoke.ps1 -MovementProbe` isolates server executable/logs/cache and stops only its owned processes. This is reconstruction-only validation. Original binaries, assets, supplied server data and saves remain separate.
 
 Completed checks on 2026-10-10:
 
 - `cargo test --locked`: 38 passed, zero failures.
-- `cargo build --release --locked`: succeeded; generated standalone binary refreshed at `title-client/dist/Growtopia.exe`.
-- Packaged release `world-smoke.ps1 -MovementProbe`: TEST decoded as 100x60 / 6000 tiles; local ID1 moved x1600 ->1867, apex y671, final y770, grounded true. Movement packets were sent. Retained local logs/capture: `title-client/validation/world-82099a4099f3459095692fd626a402ee/` (generated, excluded from published source).
-- `network-smoke.ps1 -WindowSmoke`: download/cache item and media gates passed. The actual Bevy window reached TEST, a held D keyboard message moved the local actor, then exit/rejoin passed. This exercises Bevy's input/event path, not physical keyboard timing in the original client. Logs: `title-client/validation/network-3f374c11b6b0495cb6a94dccf1cf9b71/`.
+- `cargo build --release --locked`: succeeded; generated standalone binary refreshed at `client/dist/Growtopia.exe`.
+- Packaged release `world-smoke.ps1 -MovementProbe`: TEST decoded as 100x60 / 6000 tiles; local ID1 moved x1600 ->1867, apex y671, final y770, grounded true. Movement packets were sent. Retained local logs/capture: `client/validation/world-82099a4099f3459095692fd626a402ee/` (generated, excluded from published source).
+- `network-smoke.ps1 -WindowSmoke`: download/cache item and media gates passed. The actual Bevy window reached TEST, a held D keyboard message moved the local actor, then exit/rejoin passed. This exercises Bevy's input/event path, not physical keyboard timing in the original client. Logs: `client/validation/network-3f374c11b6b0495cb6a94dccf1cf9b71/`.
 - Inspected the release frame: base avatar, name and controls rendered; feet aligned to the fixture floor after accounting for transparent atlas padding. This asset-derived anchor is provisional and does not prove native animation geometry.
 
 Direct original-client measurements/recordings are deferred to a later date by user direction. Retain the [validation matrix](avatar-parity-research/validation.md), particularly physical input delivery, frame timing, corners/ceilings/platform permissions, remote actions/corrections, equipment combinations and exact visual/camera comparisons. Do not restart the debugger or request manual native recordings to gate this implementation.

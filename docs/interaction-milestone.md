@@ -1,6 +1,6 @@
 # Ordinary inventory and block interaction milestone
 
-Date: 2026-10-10. Continues the existing Rust/Bevy runtime in `title-client/`.
+Date: 2026-10-10. Continues the existing Rust/Bevy runtime in `client/`.
 The standalone executable still reads separate original assets; it does not
 launch, call into, or depend on the reference executable.
 
@@ -58,15 +58,15 @@ supplied listener: TEST100x60,6000tiles; break49,25 -> walk into drop -> one dir
 pickup -> select dirt -> place49,24 -> quantity0. Server logs independently
 record BREAK, PICKUP and PLACE. Full authoritative snapshots after pickup/place
 did not duplicate the inventory award/debit. Logs and inspected frame:
-`title-client/validation/world-725702c14732412e9341711967d42f30/` (generated).
+`client/validation/world-725702c14732412e9341711967d42f30/` (generated).
 
 `cargo build --release --locked` succeeded. The release Bevy window smoke
 passed; item/media gates, keyboard walking, the interaction loop, exit and rejoin
-are recorded under `title-client/validation/network-2a57e7c17a2e4849934a3c69ebf79faf/`.
+are recorded under `client/validation/network-2a57e7c17a2e4849934a3c69ebf79faf/`.
 
 The acknowledged Bevy frame was inspected, including the placed block, local
 avatar and inventory panel. It is retained as `bevy-interaction.png` in the same
-validation directory. `title-client/dist/Growtopia.exe` was refreshed from this
+validation directory. `client/dist/Growtopia.exe` was refreshed from this
 release build and its SHA256 matches the build output:
 `dc676d75b3e8561ef0299edac638eb561bfdc8ac60caadc0eb35e631042e41d4`.
 

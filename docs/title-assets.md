@@ -1,7 +1,7 @@
 # Title asset format evidence (2.994)
 
 The replacement reads the supplied assets without modifying or exporting them.
-`title-client/src/assets.rs` implements the formats as data readers; it does not
+`client/src/assets.rs` implements the formats as data readers; it does not
 execute the original client. All offsets below are file offsets, not C++ object
 layout assumptions.
 

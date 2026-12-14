@@ -1,6 +1,6 @@
 """Read supplied RTTEX only; write decoded contact sheets to ignored validation output.
 
-Format mirrors title-client/src/assets.rs; images use top-left display coordinates,
+Format mirrors client/src/assets.rs; images use top-left display coordinates,
 unlike stored lower-left RTTXTR rows. Requires Pillow from workspace dependencies.
 """
 import argparse, hashlib, json, struct, zlib

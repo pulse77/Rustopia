@@ -1,0 +1,522 @@
+# Growtopia 2.994 client — Rust / Bevy
+
+See the [5.62 connection milestone and remaining gameplay gaps](../docs/login-flow/5.62-connection-milestone.md) for the December 2026 silent-mode result.
+
+A standalone Windows client reconstruction with title menus, private-server world loading, a playable avatar/controller, and an ordinary inventory/block interaction loop. It uses Bevy 0.18.1 for the
+window, input, rendering and audio, and reads the original RTTEX, RTFONT and
+VariantDB save formats directly. It never launches or calls Growtopia.exe.
+
+Opening the EXE directly defaults to silent **Live** mode on 5.62 (wire protocol 228).
+In the Online menu, open **Server** and choose **Custom** to enter an IP and port.
+Switching clears sign-in details and keeps the custom address for this run.
+Explicit server and protocol arguments keep their original behavior. For the
+legacy fixture, launch with `--protocol 2.994 --no-audio`. See the
+[5.62 multiplayer guide](../docs/5.59-packets/20261213T050929569Z-pid1240/README.md)
+for a two-world fixture, controls, catalog provenance and test results.
+This is captured protocol support, not complete modern-client parity. Production
+asset validation remains enabled; the supplied modern catalog references assets
+that are not all present locally.
+
+The supplied game directory remains separate. No original assets, executable,
+items database or saves are included in this source project.
+
+Gameplay reads the modern `items.dat` beside the selected assets (currently
+header version26), with versions through26 supported using the supplied modern
+decoder's format gates. `--items FILE` can select an explicit modern catalog.
+The private listener's wire adaptation remains a separate compatibility step;
+the full modern catalog is retained for gameplay after correspondence checks.
+See [modern item integration](../docs/modern-items-integration.md).
+
+The ordinary unequipped avatar now composes separate arms, legs, facial layers
+and a silhouette shadow, with recovered idle/walk/air animation. Equipment and
+special poses remain incomplete. Evidence and coverage are in
+[`docs/avatar-rendering-research/README.md`](../docs/avatar-rendering-research/README.md).
+
+## Server address
+
+On the Play Online connect screen, enter the private server's `IP:port` in
+**Server (IP:port)**, then click **Connect**. IPv6 uses `[IP]:port`, for example
+`[::1]:17091`. `--server IP:PORT` prefills this editable field; no launch argument
+is required for interactive connections. The default is `127.0.0.1:17091`.
+A hostname such as `growtopia1.com` (or `localhost`) runs the recovered 2.994
+`server_data.php` discovery request first; an empty field does the same against
+`growtopia1.com:80`, matching the native default discovery host. Use
+`--discover HOST[:PORT]` to force discovery. The default discovery dialect is
+limited to 2.994 because the 5.62 protocol word was not recovered. Tab cycles
+through Name, Server and any enabled GrowID fields. Invalid or empty addresses
+show a message before connecting. This is a custom convenience feature. The
+address stays in memory for the current run and is not written to the original
+game's save.
+
+Workspace-root launchers: `scripts/run-server-only.bat` starts or reuses the private
+capture server, `scripts/run-rust-only.bat` opens the packaged Rust client, and
+`scripts/run-native-only.bat` opens the patched native 2.994 client (or reuses its
+existing instance). Each launcher starts only its named component.
+
+## Server traffic capture
+
+Run `..\scripts/run-server-2.994.bat` to start or reuse the logging server and open the
+patched native client. Each server run saves full incoming application packets,
+queued replies, decoded fields and diagnostics in its own
+`GrowtopiaServer/server/logs/session-.../` directory. Captures include login and
+chat bytes and remain local. See [capture workflow](../docs/server-traffic-capture.md)
+for starting/stopping sessions, format details and verification limits.
+
+## GrowID registration and login
+
+**Get GrowID** requests the connected server's registration form. Generic password
+fields are masked, form submissions retain the raw input, and account settings
+change only after the server's recovered confirmation callbacks. The online
+menu can also send explicit GrowID credentials using the 2.994 login fields.
+`--growid NAME --growid-password-file FILE` provides the same credentials to
+headless probes without logging the password. The account-enabled local fixture
+is documented in
+[`GrowtopiaServer/server/README.md`](../GrowtopiaServer/server/README.md). Its
+accounts are case-insensitive, remain in server memory until shutdown, and do
+not persist world inventory. Passwords are masked in local traffic captures.
+See [GrowID implementation and limits](../docs/growid/README.md) and the
+complete [login and authentication flow](../docs/login-flow/README.md) for
+discovery, credential processing, token boundaries and fixture validation.
+
+## 5.62 account authentication (private synthetic provider)
+
+The modern profile now has an explicit account/guest choice. Account mode sends
+the Grow ID and password only to a **loopback** authentication provider and
+sends only the issued `ltoken` to the game server. Use:
+
+```powershell
+.\target\debug\growtopia-rs.exe --protocol 5.62 --server 127.0.0.1:17491 `
+  --auth-server http://127.0.0.1:17492/mock-auth --auth-mode account `
+  --assets $env:LOCALAPPDATA\Growtopia --items "$env:LOCALAPPDATA\Growtopia\cache\items.dat"
+```
+
+Enable **Sign in with Grow ID**, enter a synthetic fixture account
+(`test1`/`testpass` or `test2`/`testpass`), and press Connect. The client shows
+authentication progress, rejection/retry, `Signed in as ...`, **Log out**, and
+requires an explicit game-server `SetHasGrowID` identity confirmation before it
+reports `Authenticated`. Every new game connection, including a retained-token
+reconnect or redirect, must confirm the identity again. World selection and
+Enter World are blocked until that confirmation. Guest mode remains separate
+and never claims an account. Expired/revoked sessions return to the login
+panel; they do not fall back to guest. The authenticated pause menu exposes a
+Logout entry, and Escape/close/Cancel all cancel an in-flight login.
+
+The auth provider and game endpoint must be loopback/private. The fixture is
+built with `scripts/modern559-build-fixture.ps1 -Auth` and run with
+`scripts/modern559-run-fixture.ps1`; see
+[the implementation milestone](../docs/login-flow/5.62-auth-implementation.md).
+This does not reproduce the native WebView2 page, production HTTPS identity
+service, captcha, or Google/Apple/Ubisoft identity providers.
+
+`--auth-smoke`, `--auth-cancel-smoke`, `--auth-dismiss-smoke` and
+`--auth-confirm-smoke` are automated window checks for account entry, world
+entry, logout, account switching, reconnection, cancellation, and
+unconfirmed/mismatched identity rejection. They use only the synthetic fixture
+accounts.
+
+## Chat
+
+In a world, press Enter or click the chat bubble to open chat. Type a message
+and press Enter to send. The input sits at the bottom of the console, above
+its drag handle. Press `/` to start a command directly; `/help`
+shows the private server's supported commands. Escape closes the draft without
+sending. Typing suppresses movement and tile editing. Messages and command
+responses appear in the console, with no speculative local echo.
+
+Commands are handled by the connected server. Drafts allow up to 256 UTF-8
+bytes; protocol delimiters and control characters are excluded. The editor is
+append/backspace only; clipboard, IME, scrolling and avatar speech bubbles
+remain pending. See [chat evidence](../docs/chat-implementation.md).
+Incoming console messages and displayed history now retain up to 512 lines,
+including the observed 94-result search burst; this is a rewrite resource limit.
+Console scrolling remains pending native UI verification.
+
+## Inventory and ordinary block interactions
+
+Consumables (metadata action8) now use the recovered shared2.994 path: select
+an item and click a nearby tile. Empty/occupied targets can send attempts;
+the server decides success and consumption. Spray use emits a puff without
+the ordinary placement hand pose; Water Bucket emits splash droplets/audio.
+The333ms repeat gate is shared across consumable selections. The private
+fixture's instant fertilizer rule is still a server shortcut. See
+[consumable recovery and native verification](../docs/consumables/README.md)
+for coverage and unsupported effects.
+
+The world HUD uses the original framed inventory grid, four-slot quickbar,
+yellow selection corners, action column and right-hand hamburger icon. Click
+the inventory/console handles briefly to fold them, or hold and drag vertically
+to show more or less of each panel. Click the hamburger icon or press
+Escape for Exit World, Respawn, Options, Get GrowID and Back. Options returns to
+the world without disconnecting. A bounded server-driven generic-dialog flow is
+now implemented; social behavior and other dialog records remain pending.
+See [HUD coverage](../docs/world-hud.md).
+
+After joining a private world, click a confirmed inventory slot to select it.
+Hold the left mouse button over a nearby tile to punch with Fist (18), or place
+an ordinary block from the selected stack. Walk over a dropped item to request
+pickup. The world and quantities change on server replies. Inventory paging,
+quantities and item icons use the loaded catalog and original textures.
+
+World locks gate breaking, placement, planting and pickup using user IDs and
+the controlling lock's owner/access list. Parent locks take precedence over
+the world lock. Public doors permit passage without granting building access.
+Only a lock's owner can remove it or change its permissions. The private server
+also enforces these checks against other clients and forged packets.
+Use `/give 242 1`, place the World Lock, then wrench it to grant access by user ID
+or enable public building. This fixture uses temporary guest identities and
+in-memory worlds; see [permission coverage](../docs/world-permissions/README.md).
+
+Dirt surfaces now use the original grass-topped connected frames, with edges
+and corners selected from neighboring tiles. Covered dirt joins into the dirt
+mass; inventory and dropped dirt use the grass-topped representative frame.
+Horizontal, vertical, outer-edge and cave connection modes are also supported.
+See [tile connection recovery](../docs/tile-connections.md) for evidence and limits.
+
+The base punch interval and ordinary reach come from Windows static evidence.
+Ordinary blocks now show the original four-frame damage cracks from subtype8
+updates and recover after their catalog reset time. The private server uses
+catalog durability with a fixture fist increment6: Dirt3 hits, Rock10 and
+Crystal15. Pickaxe damage bonuses remain unverified and are not implemented.
+Ordinary planted trees now decode their age/fruit data, grow using whole-second
+timing, and render the original tree layers and mature fruit. Seed placement
+requests and confirmed planting/tree-update/removal responses are supported.
+Seed-on-tree splicing requests and authoritative replacement/inventory updates
+are supported in both protocol profiles; recipes require a capable server.
+See [splicing coverage](../docs/seed-splicing/README.md). Grow sprays now have a
+simple private-server rule: consume one spray to instantly mature a growing tree.
+Use `/give 228 5`, select Grow Spray Fertilizer, and click a nearby growing tree.
+The normal launcher uses the fertilizer listener on 17360 (media 17361); relaunch
+an already open client to use it. Earlier listeners retain their in-memory state.
+See [fertilizer shortcut](../docs/fertilizer-shortcut.md) for supported sprays and
+validation. Native fertilizer behavior, tree damage
+and the complete native harvest loop remain pending; see
+[seed growth recovery](../docs/seed-growth-research/README.md).
+The private seed fixture now supports a tested planting/growth/harvest loop;
+open `run-seed-test.cmd`, join TEST and use `/give 3 5` to obtain Dirt Seeds.
+See [private seed server](../docs/seed-growth-research/private-server.md).
+The current gameplay launcher includes 748 unambiguous wiki-recipe seed
+pairings in either order. For Grass, use `/give 3 1` and
+`/give 11 1`; plant one and apply the other before the first tree matures.
+The33 unresolved/conditional source rows are reported separately. Earlier
+listeners are preserved with their separate in-memory state. See
+[recipe import](../docs/splicing-recipes/README.md) and
+[splicing setup and validation](../docs/seed-splicing/README.md).
+Seed inventory/quickbar icons use the original two-layer seed atlas and green
+slots. Nearby placement cells show the original tile grid; walking over a tree
+shows its name and harvest countdown. See [seed UI](../docs/seed-growth-research/seed-ui.md).
+With Wrench selected, clicking the local actor sends the captured self-wrench
+request; clicking a tile sends the captured tile-wrench request. The existing
+friends button and currency gem send their observed requests. World Lock and
+Door Mover attempts also reach the server without predicting world/inventory
+changes. The supplied fixture rejects these special requests or ignores their
+dialog requests, so their menus and successful special-item behavior are pending.
+See [captured request implementation](../docs/server-traffic-analysis/implementation.md).
+
+Other tile extras, equipment-specific rules, gem balance,
+punch animation/audio and exact native inventory layout remain pending.
+This is limited private-fixture interoperability, not original-runtime parity.
+See [interaction milestone](../docs/interaction-milestone.md) and
+[Windows recovery](../docs/interaction-research/README.md).
+See [progressive breaking](../docs/block-breaking-implementation.md) for the
+recovered behavior, server patch and validation.
+
+From this directory, verify the isolated server loop:
+
+```powershell
+cargo test --locked
+cargo build --locked
+.\scripts\world-smoke.ps1 -InteractionProbe
+.\scripts\network-smoke.ps1 -WindowSmoke
+```
+
+`--interaction-probe TEST` changes tiles and inventory and requires a fresh
+isolated supplied-server fixture; the script copies the server executable and
+keeps its logs, media cache and captures under `validation/`.
+
+## Server Dialogs
+
+The client handles the recovered ordinary label/icon/text/input records from
+`OnDialogRequest`, displays a modal using original fonts/artwork, and sends
+the server-provided dialog name, embedded data and named input fields on OK.
+Ordinary Cancel and the cross close without submitting. Unsupported records
+are reported rather than submitted as incomplete forms. Item quantities and
+world objects remain authoritative server state.
+
+The supplied server ignores Drop/Trash/Info by default. An opt-in, separate
+disposable dialog fixture now exercises authoritative Drop objects/inventory,
+two-stage Trash, cancellation, Info, invalid quantities, stale returns and lock
+permissions. Its wording and confirmation policy are test-authored. Spacers and
+named custom submit buttons are supported; URL/special buttons remain unsupported.
+See [inventory dialog completion](../docs/inventory-dialog-completion/README.md)
+and [earlier dialog recovery](../docs/dialog-research/README.md).
+
+## Run the built client
+
+`dist/growtopia-rs.exe` is the built executable. Its window title is
+`Growtopia: Rust`. Run it from this workspace, or
+place a copy alongside the original `interface`, `game`, and `audio` directories.
+The executable searches its own directory first, so the working directory is
+irrelevant when it is deployed with the assets. Keep a backup of the original
+executable if you manually replace it.
+
+`package.ps1` builds the optimized release profile for normal play. The CPU
+renderer now avoids the covered menu background, reuses sampling work and visits
+only visible tiles. See [performance measurements and remaining work](../docs/performance.md).
+
+```powershell
+.\dist\growtopia-rs.exe
+.\dist\growtopia-rs.exe --assets '..\Growtopia v2-994'
+.\dist\growtopia-rs.exe --save '..\GrowtopiaServer\GrowtopiaGame\save.dat'
+```
+
+The default save path matches the Windows client:
+`%LOCALAPPDATA%\Growtopia\save.dat`. Missing saves use defaults; corrupt or
+unsupported saves produce an error. Loaded credentials are masked and never
+logged. Machine-bound password checksums are validated using the native rules.
+
+Original saves are read-only. Changes last for the session. To export compatible
+settings to a **new** file on exit, pass `--write-save NEW_PATH`. Existing output
+files are refused. Untouched credential bytes/checksums and unknown records are
+preserved. Privacy consent currently changes only in memory, matching the
+recovered callback; its broader original persistence path remains unverified.
+
+## Build and verify
+
+Run repeatable performance checks (no original client, server or save is opened):
+
+```powershell
+.\scripts\benchmark.ps1
+.\scripts\benchmark.ps1 -Window -Sizes 1024x768,1536x1152
+```
+
+The first command builds release and measures CPU composition for title/login,
+ordinary synthetic worlds at two zoom levels, movement and full-frame copying.
+Each case has 10 warmups and 120 measured samples; CSVs include mean, p50, p95,
+p99 and a deterministic pixel hash. Asset/item loading and PNG encoding are
+excluded. The window mode instead runs the same world through a real Bevy
+window and image upload, with 60 warmup frames and 120 measured frames. It
+reports update cadence, CPU composition and CPU image-update duration; these
+are not GPU timestamps or confirmed presentation FPS. Default VSync is retained.
+Results and machine/item/executable metadata go under `validation/performance/`.
+Use `-Profile debug`, `-Samples N` or `-SkipBuild` for comparisons. Both modes
+use synthetic guest/player state and refuse to overwrite an existing CSV.
+
+Use Rust's Windows MSVC toolchain and Visual Studio C++ Build Tools.
+
+```powershell
+cargo build --locked
+cargo test --locked
+.\target\debug\growtopia-rs.exe --smoke-test
+.\target\debug\growtopia-rs.exe --smoke-audio
+```
+
+`--smoke-test` runs a real Bevy window, captures the GPU frame to
+`validation/bevy-window.png`, exercises a keyboard text event and menu/settings
+actions, and exits. `--smoke-audio` additionally loads the original theme and
+requires a live Bevy audio sink. These are scripted integration checks; they do
+not substitute for manual native mouse/input acceptance.
+
+For reproducible image comparison, render the same composer without opening a
+window:
+
+```powershell
+.\target\debug\growtopia-rs.exe --capture validation/title.png --size 1536x1152
+.\target\debug\growtopia-rs.exe --screen online --capture validation/online.png --size 1536x1152
+.\target\debug\growtopia-rs.exe --screen options --capture validation/options.png --size 1536x1152
+```
+
+## Implemented scope
+
+- Title logo, sun, three hill layers, 20 depth-sorted drifting clouds, four menu
+  buttons, version label, entry motion and logo bob.
+- Play Online form with saved name/GrowID/password, GrowID checkbox, disabled
+  credential fields, masking, input limits, Tab, Ctrl+A, Backspace/Delete.
+- Options sliders, scrolling, profile ID, touch/Enter/zoom preference checkboxes.
+- Original About credits and links with Cancel/Launch confirmation.
+- Local Personal Settings password gate, confirmation and preference flags;
+  Privacy explanation and marketing checkbox.
+- Local/remote avatar lifecycle, original base character artwork, ordinary walking/jumping,
+  solid and directional tile collision, movement packets, position corrections and camera/zoom.
+  Use A/D or arrows to move, W/Up/Space to jump and the wheel to zoom.
+  Local physics subdivides slow rendering frames into updates no longer than
+  1/60 second to prevent predictive wall checks from trapping the avatar short
+  of a block. This timing policy and native collision evidence are recorded in
+  [collision cleanup](../docs/collision-cleanup.md).
+  This initial slice has explicit equipment, rendering, remote-action and timing gaps;
+  see [implementation coverage](../docs/avatar-implementation.md). Direct native recordings
+  are deferred to a later date and exact gameplay parity is not claimed.
+
+Run the reconstruction-only private-fixture movement check from this directory:
+
+```powershell
+.\scripts\world-smoke.ps1 -MovementProbe
+```
+
+The new `--movement-probe TEST` option also accepts the existing `--server`, `--assets`,
+`--items`, `--media-cache` and `--world-capture` options. It waits for OnSpawn and checks
+scripted walking, jump height and landing while sending state packets.
+- Original OGG theme and WAV click audio, volume control, resizing, and Quit.
+
+Connect now supports the first private-server networking slice described below.
+The world selector validates names, requests worlds, parses supported tile data
+and renders the initial map. Avatar rendering, movement, inventory UI and block
+interactions are still pending. Pixel-perfect parity is not yet
+claimed: cloud RNG/velocity/easing, full text-editing behavior, scrolling inertia,
+startup splash screens and some account-dependent menu branches remain gaps.
+The current renderer composes a CPU RGBA canvas and presents it through Bevy;
+it does not reconstruct Proton's original OpenGL component architecture.
+
+Static evidence and verification are recorded in `../docs/title-reconstruction.md`.
+The source is MIT licensed; dependency license metadata is in
+`DEPENDENCIES.md`. Original game assets retain their original ownership/licensing.
+
+## Private-server login, item/media validation and world-select response
+
+The packaged `dist/growtopia-rs.exe` includes the current gameplay reconstruction.
+Launch with an explicit IP endpoint, select Play
+Online, disable GrowID, enter an ASCII guest name and press Connect:
+
+```powershell
+.\target\debug\growtopia-rs.exe --server 127.0.0.1:17091
+.\target\debug\growtopia-rs.exe --network-probe --server 127.0.0.1:17091
+```
+
+The probe needs no assets or save and exits zero only after item validation.
+It exits nonzero on rejection, disconnect, hash mismatch, malformed supported
+packets or timeout. It sends a fixed synthetic guest name and logs local state
+labels plus item version/count/hash/source. It never reads account credentials.
+After acceptance, a matching cache is parsed; absent/stale caches cause
+`refresh_item_data`, followed by validation of the subtype-16 response.
+Downloaded records remain in memory and no supplied database is overwritten.
+The item-only probe stops there. GUI Connect continues through the media gate,
+updates missing/mismatched files in a separate cache, sends `enter_game` and
+opens the world-selection screen. Editing a name sends type-3 `validate_world`
+after two seconds; the `world_validated` reply selects the Enter/Create prompt.
+Return or Enter World sends type-3 `join_request`; validation does not gate joining.
+The initial map uses original textures and checked Windows world/tile readers.
+Unknown tile-extra types fail explicitly. Back in the map requests the selector;
+Back in the selector disconnects and returns to login. Recovered 2.994 HTTP
+endpoint discovery is implemented for hostnames, an empty field or
+`--discover`; redirect and automatic reconnect remain unimplemented. The
+minimal guest login omits native device identifiers and uses a deterministic
+NUL trailer; full native login parity remains unverified. Cancel or Escape
+closes the connection.
+
+The server needs HTTP asset serving for mismatched media. From the workspace
+root, use `--gameDir` to select the modern database and its matching asset folder:
+
+```powershell
+.\GrowtopiaServer\server\run.cmd --http-port 17092 --gameDir "Growtopia v2-994"
+```
+
+The server converts modern `items.dat` to backward-compatible network version 3
+in memory and serves assets from the same folder. Supplied files are unchanged;
+explicit `--items`/`--assets` override these defaults. A conversion-only check
+passed for this folder (version 26 -> 3, 16,434 records, 5,560 texture omissions).
+
+The multiplayer fixture now exchanges remote players, movement and departures;
+clients in TEST share chat, block edits and dropped objects. The server changes
+are retained as `server/patches/multiplayer.patch`; apply them with
+`scripts/apply-multiplayer-server.ps1` and rebuild the server when using a fresh
+copy of the supplied server. See [live multiplayer](../docs/multiplayer-milestone.md).
+Run `scripts/multiplayer-smoke.ps1` for focused gameplay validation with three
+live connections and no menu UI checks. `-ServerExecutable` reuses a compiled
+server by copying it into the isolated smoke directory.
+The smaller preconverted database remains a repeatable test fixture, rather than
+the recommended normal launch configuration.
+
+In a second console at the workspace root, run the client:
+
+```powershell
+.\client\target\debug\growtopia-rs.exe --server 127.0.0.1:17091 --assets "Growtopia v2-994"
+```
+
+Download targets are confined to `%LOCALAPPDATA%/GrowtopiaRewrite/media` by
+default. `--media-cache DIR` selects another overlay outside the supplied assets.
+Each download's raw-file hash is checked before publication; RTPACK data is not
+inflated for hashing. The original asset directory is read-only.
+
+From `client`, run the longer headless check:
+
+```powershell
+.\target\debug\growtopia-rs.exe --world-select-probe --server 127.0.0.1:17091 --assets '..\Growtopia v2-994' --media-cache validation/manual-media-cache
+.\target\debug\growtopia-rs.exe --world-load-probe TEST --server 127.0.0.1:17091 --assets '..\Growtopia v2-994' --world-capture validation/new-world.png
+```
+
+Use `--items FILE` for an explicit read-only network/cache database. The GUI
+otherwise considers `items.dat` in the asset directory if present. A differing
+hash causes refresh before parsing that candidate. The headless probe defaults
+to no cache. The standalone item checker supports database versions 1–27
+without a protocol flag. Version 27 adds a little-endian 16-bit length and
+that many opaque bytes after each record's version-26 suffix. A local
+version-27 catalog can be used with either profile when it matches the
+server's catalog. Receiving version 27 on the wire requires the 5.62 profile
+(`--protocol 5.62`). The supplied 2.994 server fixture reads catalog files
+through version 26.
+Inspect a file without networking:
+
+```powershell
+.\target\debug\growtopia-rs.exe --check-items '..\gameFiles\items-5.59.dat'
+.\target\debug\growtopia-rs.exe --network-probe --server 127.0.0.1:17091 --items '..\GrowtopiaServer\GrowtopiaGame\items-legacy-avatar.dat'
+```
+
+With the supplied local fixture available, validate against an isolated server
+copy (both CRC and range coding enabled):
+
+```powershell
+cargo build --locked
+.\scripts\network-smoke.ps1
+.\scripts\network-smoke.ps1 -WindowSmoke
+.\scripts\world-smoke.ps1
+.\scripts\world-smoke.ps1 -ValidationFixture
+```
+
+The script uses separate loopback UDP/HTTP ports, copies the server executable
+to a new validation directory, tests item paths, five required media downloads,
+warm cache reuse and the world-select response, and stops only the server it
+created. `-WindowSmoke` exercises menu Connect, world selection, TEST map loading
+and return to the selector in a real Bevy window. `world-smoke` parses/captures
+the supplied fixture's 100x60 map. The supplied listener ignores validation;
+`-ValidationFixture` compiles a separate copied fixture with the recovered reply
+shape, leaving supplied source/data untouched. The headless probe waits up to
+two seconds for validation before joining; this fallback is a probe policy.
+The GUI follows the recovered single in-flight request behavior without that timeout.
+The legacy fixture's serialized format agrees
+with the Windows 2.994 network reader; its converted item values are not an
+authentic 2.994 database. Original-client runtime comparison remains pending.
+See `../docs/media-gate-milestone.md` and `../docs/media-recovery.md` for current
+coverage. The item/handshake milestone reports record the earlier slices.
+World coverage and limits are in `../docs/world-loading-milestone.md`; static
+contracts and provenance are in `../docs/world-selection-research.md` and
+`../docs/world-loading-research.md`. Initial tile rendering, camera and selector
+floater placement remain approximate. No original runtime parity is claimed.
+
+## Door Collisions
+
+Air Vents and ordinary access doors now obey unowned/public/owner/access-list
+permissions using userID, including parent and world locks. VIP Entrances use
+their own permissions. Native denied and owner collision endpoints match the
+reconstruction. Run `scripts/validate-doors.ps1` after building the copied door
+fixture with `scripts/build-door-fixture.ps1`. See
+[door evidence and special-door limitations](../docs/door-collision-research/README.md).
+
+Door wrench dialogs now support a Public checkbox, Save and Cancel. Confirmed
+single-tile updates change access collision immediately; checkbox edits alone
+do not alter permissions. The copied door fixture supplies this workflow and
+refuses unauthorized edits. See [wrench evidence and validation limits](../docs/door-wrench-research/README.md).
+
+Selecting Wrench also marks nearby wrenchable foreground items using the
+original pulsing overlay artwork. Eligibility uses item flags, not lock access
+or collision type. See [marker rules and evidence](../docs/wrench-marker-research/README.md).
+
+## Lava and death
+
+Ordinary punch/build hand animation and particles are implemented using the original `player_puncharm.rttex` and `particles.rttex`. Hand feedback starts on local interaction; successful server damage/break replies produce hit puffs. Building emits smaller puffs while the hand reaches toward the target. Remote hand actions are supported. See [implementation and remaining parity gaps](../docs/punch-effects-implementation.md).
+
+Seeds use a separate native animation: the seed sprite flies from the avatar toward the planting spot, then shrinks and fades. Local and remote planting carry the seed item ID in movement packets; planting skips the ordinary extended hand and build puffs. See [the Windows trace and timing limits](../docs/seed-placement-animation/README.md).
+
+Dropped blocks and seeds now bob and grow into view using the original pickup artwork, shadows and quantity placement. Pickup presentation respects the recovered spawn/retry timing. Selecting an inventory item shows its name and rarity above the clicked slot, fading in for300ms and disappearing after2.5 seconds. See [dropped-item evidence](../docs/dropped-item-animation/README.md) and [selection-label evidence](../docs/item-selection-popup/README.md).
+
+The client now handles lava burn feedback/knockback, deadly tile contact, and server death/respawn callbacks. Run `scripts/start-hazard-server.ps1` (seed-patched fixture required), then `run-hazard-test.cmd` to connect on UDP17330. Join TEST; `/give 4 5` grants lava and `/give 162 5` grants Death Spikes. Select, place and walk into them. Menu Respawn is also supported.
+
+The incremental fixture source is preserved in `server/patches/hazards.patch`. A fresh isolated TEST can be checked with `--hazard-probe TEST`. See `../docs/hazards-research/README.md` for static provenance, verification and remaining gaps. Lava hurts and bounces; the recovered client has no local lava health counter. The one-second fixture respawn delay is explicit test policy.

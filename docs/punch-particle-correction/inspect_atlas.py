@@ -24,7 +24,7 @@ for y in range(out_height):
 def chunk(kind, payload):
     return struct.pack('>I', len(payload)) + kind + payload + struct.pack('>I', binascii.crc32(kind + payload) & 0xffffffff)
 scan = b''.join(b'\0' + pixels[y * out_width * 4:(y + 1) * out_width * 4] for y in range(out_height))
-target = ROOT / 'title-client/validation/punch-particle-correction/native-puff-atlas.png'
+target = ROOT / 'client/validation/punch-particle-correction/native-puff-atlas.png'
 target.parent.mkdir(parents=True, exist_ok=True)
 target.write_bytes(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', out_width, out_height, 8, 6, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(scan)) + chunk(b'IEND', b''))
 print(f'{source}: {width}x{height}, original {original_width}x{original_height}; row0 columns0..8 -> {target}')

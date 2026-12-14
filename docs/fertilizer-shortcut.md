@@ -10,7 +10,7 @@ Implemented 2026-10-17 at the user's request as a deliberately trivial private
 fixture rule. It is not recovered native fertilizer behavior. No original client
 was launched or inspected for this change.
 
-Relaunch `run-rust-2.994.bat`, join TEST, and use `/give 3 1` and `/give 228 5`.
+Relaunch `scripts/run-rust-2.994.bat`, join TEST, and use `/give 3 1` and `/give 228 5`.
 Plant the Dirt Seed above ground, select Grow Spray Fertilizer, and click the
 nearby growing tree. One spray is consumed and the tree becomes harvestable
 immediately. Invalid targets and already mature trees consume nothing. Existing
@@ -31,7 +31,7 @@ the user receives the inventory debit. An initial-age field preserves the
 result in serialization without subtracting from an unsigned clock near zero.
 Further elapsed time and harvesting follow the existing fixture logic.
 
-`title-client/server-patches/fertilizer.patch` retains the delta against the
+`server/patches/fertilizer.patch` retains the delta against the
 current wiki-recipe server source. `apply-fertilizer-server.ps1` checks/applies it
 idempotently. `start-fertilizer-server.ps1` builds a separate executable and
 starts/reuses 127.0.0.1:17360 (media 17361), refusing to replace an older running
@@ -50,7 +50,7 @@ Validation:
   `fertilizer_live_matures_broadcasts_rejoins_and_harvests` passed on 17362:
   planting, use, actor consumption, observer maturity without observer
   consumption, leave/rejoin, immediate harvest and observer removal.
-  Logs: `title-client/validation/fertilizer-server-1ab4a90635cf4c2c814cd417dd78ff2c/`.
+  Logs: `client/validation/fertilizer-server-1ab4a90635cf4c2c814cd417dd78ff2c/`.
   The isolated test listener was stopped after validation.
 
 Native spray timing, animation, limits and official fertilizer rules remain

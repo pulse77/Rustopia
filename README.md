@@ -9,11 +9,11 @@ still in progress.
 
 ## GUI launcher
 
-Double-click `GrowtopiaLauncher.exe` or `run-launcher.bat` in the workspace root.
+Double-click `GrowtopiaLauncher.exe` or `scripts/run-launcher.bat` in the workspace root.
 The GUI launches the Rust client, patched native client and private server
 separately, with editable Rust save/assets paths, IP:port, protocol, window size,
 server ports and log paths. Settings persist between runs. See
-[launcher/README.md](launcher/README.md) for defaults, native limitations and build
+[tools/launcher/README.md](tools/launcher/README.md) for defaults, native limitations and build
 instructions.
 
 ## Run the server and client
@@ -33,21 +33,21 @@ references; it does not establish full gameplay compatibility.
 Keep the server console open, then run the rebuilt client in another console:
 
 ```powershell
-.\title-client\target\debug\growtopia-rs.exe --server 127.0.0.1:17091 --assets "Growtopia v2-994"
+.\client\target\debug\growtopia-rs.exe --server 127.0.0.1:17091 --assets "Growtopia v2-994"
 ```
 
 Select Play Online, disable GrowID and use a guest name. Build it first if needed
-with `cargo build --locked --manifest-path .\title-client\Cargo.toml`. The
+with `cargo build --locked --manifest-path .\client\Cargo.toml`. The
 window title is `Growtopia: Rust`; the packaged executable is
-`title-client/dist/growtopia-rs.exe`.
+`client/dist/growtopia-rs.exe`.
 
-See [title-client/README.md](title-client/README.md) for build, run and verification
+See [client/README.md](client/README.md) for build, run and verification
 instructions, and [docs/title-reconstruction.md](docs/title-reconstruction.md)
 for binary provenance, completed checks and remaining compatibility gaps.
 
 Original game binaries, assets and saves are supplied separately and excluded
 from this source milestone. The reconstructed source is MIT licensed; dependency
-license metadata is recorded in [title-client/DEPENDENCIES.md](title-client/DEPENDENCIES.md).
+license metadata is recorded in [client/DEPENDENCIES.md](client/DEPENDENCIES.md).
 
 Research evidence (decompiler output, assembly and packet dumps, decoder inputs,
 screenshots) and the local third-party reference checkout are kept on the local

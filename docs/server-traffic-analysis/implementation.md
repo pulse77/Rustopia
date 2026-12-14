@@ -67,7 +67,7 @@ line through the current viewport.
   Mover sends. Server capture verified exact text envelopes and 61-byte binary
   frames; expected fixture rejection/ignored-action diagnostics were present.
 - Raw verification output is local under
-  `title-client/validation/message-routes-f5a61ed4f08743b688b59aae3f7b8d9b/`.
+  `client/validation/message-routes-f5a61ed4f08743b688b59aae3f7b8d9b/`.
   Original server data/assets and other listeners were preserved; the owned
   validation listener was stopped cleanly.
 - Release packaging succeeded; `dist/growtopia-rs.exe` matches the freshly
@@ -77,10 +77,10 @@ line through the current viewport.
 Run from the workspace root after building the client and capture listener:
 
 ```powershell
-cargo test --locked --manifest-path title-client/Cargo.toml
-cargo build --locked --manifest-path title-client/Cargo.toml
-.\title-client\scripts\message-routes-smoke.ps1
-.\title-client\package.ps1
+cargo test --locked --manifest-path client/Cargo.toml
+cargo build --locked --manifest-path client/Cargo.toml
+.\scripts/client/message-routes-smoke.ps1
+.\client\package.ps1
 ```
 
 The smoke helper requires a fresh isolated TEST fixture and changes only that

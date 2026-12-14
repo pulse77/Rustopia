@@ -24,7 +24,7 @@ Started with:
 
 ```powershell
 # Unit + integration suite
-cd title-client
+cd client
 cargo test --locked
 # => 215 passed; 0 failed; 11 ignored
 

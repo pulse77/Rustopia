@@ -2,6 +2,7 @@
 /Growtopia v2-994/
 /patched/
 /references/
+/GrowtopiaServer/
 *.exe
 *.dll
 *.apk
@@ -19,13 +20,20 @@
 *.bmp
 *.webp
 
-# Local decoded saves can contain credentials.
-/tools/*.decoded.json
+# Python caches and local decoded saves.
 **/__pycache__/
-/GrowtopiaServer/GrowtopiaGame
-/GrowtopiaServer/server
-/GrowtopiaServer
-/tools
-*-2.994.bat
-!/run-rust-2.994.bat
-!/run-server-2.994.bat
+/tools/**/*.decoded.json
+/tools/automation/.venv/
+/tools/automation/.ruff_cache/
+
+# Stale pre-restructure client build/validation cache, held open by another
+# process at migration time. Safe to delete once nothing locks it.
+/title-client/
+
+# Local-only 2.994 launcher variants.
+/scripts/run-*-2.994.bat
+!/scripts/run-rust-2.994.bat
+!/scripts/run-server-2.994.bat
+
+# Local proprietary-binary patch helpers kept out of published source.
+/tools/*.py

@@ -7,7 +7,7 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parents[2]
 server = root / 'GrowtopiaServer/server'
-client = root / 'title-client'
+client = root / 'client'
 before = client / 'target/world-permissions-source-before'
 
 def diff(name, old, new):

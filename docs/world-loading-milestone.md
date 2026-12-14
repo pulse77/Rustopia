@@ -68,15 +68,15 @@ runtime equivalence or authenticity of the converted item values.
 Bevy window checks passed menu/settings/keyboard behavior, private login through
 selection, Enter World through loaded TEST and map Back through a fresh selector.
 The world button then joined TEST again successfully. The release executable was
-built, copied to `title-client/dist/Growtopia.exe`, and passed the same headless
+built, copied to `client/dist/Growtopia.exe`, and passed the same headless
 validation/reply/join/map/capture check against the isolated validation fixture.
 Validation scripts stop only their own processes and write generated artifacts
-under ignored `title-client/validation`. Supplied binaries, assets, data and saves
+under ignored `client/validation`. Supplied binaries, assets, data and saves
 were preserved. Dependency set/licenses are unchanged.
 
 ## Reproduce
 
-From `title-client`, build and run `scripts/network-smoke.ps1 -WindowSmoke`,
+From `client`, build and run `scripts/network-smoke.ps1 -WindowSmoke`,
 `scripts/world-smoke.ps1`, and `scripts/world-smoke.ps1 -ValidationFixture`.
 The latter uses existing MinGW tools/vendored server ENet to build its isolated
 fixture. `--world-load-probe NAME` runs the shared session headlessly;

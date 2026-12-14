@@ -154,7 +154,7 @@ rendering lag, since rendering—not the isolated controller—dominated these c
 
 ## Reproduce
 
-From `title-client/`:
+From `client/`:
 
 ```powershell
 .\scripts\benchmark.ps1
@@ -177,7 +177,7 @@ and input. CPU rasterization dominates the measured cases. Splitting systems
 alone would still leave that work on the frame path.
 
 The release CPU benchmark uses a synthetic world and original assets. From
-title-client run growtopia-rs.exe with --assets "..\Growtopia v2-994"
+client run growtopia-rs.exe with --assets "..\Growtopia v2-994"
 --benchmark NEW.csv --benchmark-samples 35. The five files in
 evidence/engine-dec12 are in run order before,
 after, control, repeat, final. Before and control use the previously packaged

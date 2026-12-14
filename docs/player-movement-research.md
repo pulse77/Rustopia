@@ -1,6 +1,6 @@
 # Player movement: first static recovery pass
 
-Date: 2026-10-08. Scope: local input, avatar update, acceleration/gravity/jump, collision stepping, and movement packet construction. This is research for extending `title-client/`, not an implemented or validated controller.
+Date: 2026-10-08. Scope: local input, avatar update, acceleration/gravity/jump, collision stepping, and movement packet construction. This is research for extending `client/`, not an implemented or validated controller.
 
 ## Evidence and target
 

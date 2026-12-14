@@ -20,7 +20,7 @@ Applied to the working tree (not yet committed):
   no longer listed);
 - third-party reference names and the comparison notes that named them were
   removed from documentation and source comments;
-- `title-client/crc_reference.obj` and `title-client/enet_reference_probe.obj`
+- `client/crc_reference.obj` and `client/enet_reference_probe.obj`
   were unstaged and deleted, and `*.obj` was added to `.gitignore`;
 - verified afterwards: the profile name, the account names, the reference
   project name, and absolute home paths no longer appear in the tree or in the

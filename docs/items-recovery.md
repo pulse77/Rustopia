@@ -1,7 +1,7 @@
 # Windows 2.994 network item database recovery
 
 This milestone implements a checked reader for the **network/cache** layout in
-`title-client/src/items.rs`. It does not load modern offline item databases,
+`client/src/items.rs`. It does not load modern offline item databases,
 reconstruct item gameplay, or prove the fixture contains authentic 2.994 values.
 
 ## Sources and confidence
@@ -110,7 +110,7 @@ unsupported versions, and hash vectors. Synthetic records cover all version
 boundaries, including v6's unchanged network schema. An independent temporary
 Rust probe parsed the supplied fixtures with the production reader and printed
 the results above. The probe and compiled test executable are generated under
-`title-client/target/`.
+`client/target/`.
 
 These observations are static analysis and reconstructed-reader execution.
 They do not claim original-client runtime observation. Remaining work includes

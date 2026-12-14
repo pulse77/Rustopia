@@ -6,7 +6,7 @@
   "fixture": "controlled door/access scene; default denied",
   "inputs": [
     {
-      "path": "title-client\\target\\door-fixture-wrench\\login-listener-doors.exe",
+      "path": "client\\target\\door-fixture-wrench\\login-listener-doors.exe",
       "sha256": "B7B13B27A9C7ADA87EDBF0D66FF56D0F8D57E8A09745CEEACCEBC3C093E0A97D"
     },
     {
@@ -14,19 +14,19 @@
       "sha256": "0482DEC215C2A579E1DAB182016D0D11C7FE24EC73F53243E871795A66230B2A"
     },
     {
-      "path": "title-client\\target\\door-fixture-wrench\\main.cpp",
+      "path": "client\\target\\door-fixture-wrench\\main.cpp",
       "sha256": "5BE01F5D6D3776B01165F3420EFDB02971BB514EA08A0361A067BADDF5B0FCFC"
     },
     {
-      "path": "title-client\\target\\door-fixture-wrench\\gameplay.hpp",
+      "path": "client\\target\\door-fixture-wrench\\gameplay.hpp",
       "sha256": "9D2E523E383CA286FE40512B30407F8698FE233A158B8C6260941C26B716DFEC"
     },
     {
-      "path": "title-client\\target\\door-fixture-wrench\\session.hpp",
+      "path": "client\\target\\door-fixture-wrench\\session.hpp",
       "sha256": "8214187D198F7DB6352BE7709EB4BDC2F8AAF707C0F307A11C03325BCD6535C8"
     },
     {
-      "path": "title-client\\target\\door-fixture-wrench\\door_fixture.hpp",
+      "path": "client\\target\\door-fixture-wrench\\door_fixture.hpp",
       "sha256": "65719805153BD8D6B26DF061CBD3B1B64E6B4CE3A596FB5D56ABD0F50ECC4E69"
     }
   ]

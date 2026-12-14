@@ -24,7 +24,7 @@ Native render function `140169e74` is large and its existing Ghidra body omitted
 
 ## Reconstruction API
 
-`title-client/src/interaction_effects.rs` provides `InteractionEffects` (`Default`, `Clone`, `Debug`), `jitter()`, `emit_build(position)`, `emit_punch(position)`, `tick(dt)`, and `draw(canvas,textures,camera)`. `ASSET` names the native atlas. Build emission expects the caller to apply `jitter()` to the target before emission. Punch emission expects exact target center. The corrected ordinary512-slot pool reuses the first free slot, otherwise first equal-priority slot, and renders in slot order. The xorshift generator preserves random ranges but does not reproduce native RNG sequence. Rendering uses the existing Canvas sprite rotation implementation.
+`client/src/interaction_effects.rs` provides `InteractionEffects` (`Default`, `Clone`, `Debug`), `jitter()`, `emit_build(position)`, `emit_punch(position)`, `tick(dt)`, and `draw(canvas,textures,camera)`. `ASSET` names the native atlas. Build emission expects the caller to apply `jitter()` to the target before emission. Punch emission expects exact target center. The corrected ordinary512-slot pool reuses the first free slot, otherwise first equal-priority slot, and renders in slot order. The xorshift generator preserves random ranges but does not reproduce native RNG sequence. Rendering uses the existing Canvas sprite rotation implementation.
 
 ## Remaining validation
 

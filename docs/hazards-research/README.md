@@ -8,24 +8,24 @@ Item action16 (Lava) burns on projected tile contact, reflects horizontal veloci
 
 Item action6 (including Death Spikes) enters freeze state2, starts the original dead face/limb pose and scream, and sends `action|respawn_spike` with tile coordinates. Dead actors cannot move, place, break or collect items. Targeted `OnKilled`, `OnSetPos`, `OnSetFreezeState` and remote movement death/respawn/burn flags are handled. Position correction alone does not revive; freeze2->0 resets the pose and reports local movement flags0x2800.
 
-The fixture validates spike coordinates against a lethal item near the last reported player position, freezes the actor, and broadcasts death and respawn callbacks. Menu `action|respawn` uses the same lifecycle. It ignores movement/edits/pickups while awaiting respawn. Its **one-second delay and TEST spawn[1600,768] are fixture policy**, not recovered official server timing. Existing seed behavior remains; ignored server source is retained as the incremental `title-client/server-patches/hazards.patch`, applied after the seed slice.
+The fixture validates spike coordinates against a lethal item near the last reported player position, freezes the actor, and broadcasts death and respawn callbacks. Menu `action|respawn` uses the same lifecycle. It ignores movement/edits/pickups while awaiting respawn. Its **one-second delay and TEST spawn[1600,768] are fixture policy**, not recovered official server timing. Existing seed behavior remains; ignored server source is retained as the incremental `server/patches/hazards.patch`, applied after the seed slice.
 
 ## Verification
 
 All91 Rust tests passed, including horizontal/vertical lava contact, immunity flags, lethal contact, correction without revival, and targeted/remote lifecycle packets. The supplied server self-test passed. The release executable passed `--hazard-probe TEST` against an isolated fixture on UDP17330/HTTP17331: inventory grant and placement, lava burn/knockback, spike death, attempted movement while dead, server correction/unfreeze, and menu respawn. Server logs show burn reporting, `respawn_spike`, and both completed respawns. The headless probe checks state/packets; it does not play audio.
 
-The original player atlases rendered idle, walking, air, burn tint, death, hidden death and revived poses in `title-client/validation/avatar-atlas/reconstructed-poses.png`; the sheet was visually inspected. Sound names are queued and wired to the existing Bevy SFX playback path, respecting volume; audible comparison has not been performed. Generated binaries, images and live logs remain ignored validation outputs.
+The original player atlases rendered idle, walking, air, burn tint, death, hidden death and revived poses in `client/validation/avatar-atlas/reconstructed-poses.png`; the sheet was visually inspected. Sound names are queued and wired to the existing Bevy SFX playback path, respecting volume; audible comparison has not been performed. Generated binaries, images and live logs remain ignored validation outputs.
 
 ## Try it
 
-The workspace's `run-rust-2.994.bat` delegates to the gameplay launcher below. It starts/checks the hazard server and connects to17330. The earlier launcher still connected to the old17091 listener, which rejected `respawn_spike` and left the client dead. This launcher mismatch was corrected after the user's report. Existing old listeners and their in-memory worlds are preserved; already-running clients need to close and reopen through the corrected launcher.
+The workspace's `scripts/run-rust-2.994.bat` delegates to the gameplay launcher below. It starts/checks the hazard server and connects to17330. The earlier launcher still connected to the old17091 listener, which rejected `respawn_spike` and left the client dead. This launcher mismatch was corrected after the user's report. Existing old listeners and their in-memory worlds are preserved; already-running clients need to close and reopen through the corrected launcher.
 
-Run `title-client/scripts/start-hazard-server.ps1`, then `title-client/run-hazard-test.cmd`. Join TEST. `/give 4 5` grants Lava; `/give 162 5` grants Death Spikes. Select and place them, then walk into them. The world menu's Respawn action also works. UDP17330 is separate from the existing seed server on17230; existing fixture worlds were preserved.
+Run `scripts/server/start-hazard-server.ps1`, then `client/run-hazard-test.cmd`. Join TEST. `/give 4 5` grants Lava; `/give 162 5` grants Death Spikes. Select and place them, then walk into them. The world menu's Respawn action also works. UDP17330 is separate from the existing seed server on17230; existing fixture worlds were preserved.
 
 The destructive automated probe requires a fresh isolated TEST fixture:
 
 ```powershell
-title-client/target/release/growtopia-rs.exe --hazard-probe TEST --server 127.0.0.1:17330 --assets "Growtopia v2-994" --items "Growtopia v2-994/items.dat"
+client/target/release/growtopia-rs.exe --hazard-probe TEST --server 127.0.0.1:17330 --assets "Growtopia v2-994" --items "Growtopia v2-994/items.dat"
 ```
 
 ## Provenance and gaps

@@ -13,7 +13,7 @@ Subsequent correction: the first implementation still selected adjacent feet-atl
 
 Windows program `/WindowsGame/Growtopia v2-994/Growtopia.exe` in the existing `GrowtopiaReversal-v2.994` project is authoritative. Addresses are static VAs at base `0x140000000`. Workers retained raw tool responses and pseudocode under `animation/` and `evidence/{assets,layers,render}/`; parent pseudocode is explicitly Windows unless named Android. Android names guided discovery and corroboration only. New Ghidra bookmarks at `1400e60c8` and `14008297c` were saved in the existing program; original executable bytes were not edited. REA live session reported no open target; the existing Ghidra bridge supplied behavioral evidence. No duplicate REA analysis project was opened.
 
-Source entry points: `title-client/src/avatar_animation.rs`, `avatar_render.rs`, the post-movement call in `avatar.rs`, `world_view.rs` and the rotated sprite primitive in `render.rs`.
+Source entry points: `client/src/avatar_animation.rs`, `avatar_render.rs`, the post-movement call in `avatar.rs`, `world_view.rs` and the rotated sprite primitive in `render.rs`.
 
 ## Reconciled ordinary draw
 
@@ -80,9 +80,9 @@ Next acceptance scenarios: matched-zoom idle facing both directions; walk start/
 Final checks after the common shadow-pass ordering adjustment:
 
 - `cargo test --locked`: **43 passed**, zero failures. Includes walking cadence, jump/apex/landing settle, separate body/limb cells, clockwise rotation/flip around a pivot and an optional supplied-atlas pose-sheet render.
-- `cargo build --release --locked`: succeeded. Refreshed `title-client/dist/Growtopia.exe` from that release build.
-- Packaged `world-smoke.ps1 -MovementProbe`: local ID1 walked x1600 ->1867, reached minimum y671, landed at y770 and reported grounded true; TEST100x60/6000 tiles decoded. Generated logs and inspected frame: `title-client/validation/world-f57306706ac444c99150a786bc9ce381/`.
-- Packaged `network-smoke.ps1 -WindowSmoke -ClientExecutable title-client/dist/Growtopia.exe`: item/media download and cached gates passed; the visible Bevy client entered TEST, moved using held D keyboard messages, left, and rejoined. Logs: `title-client/validation/network-d864392039704cf3a4c8c51c7c042b0b/`.
+- `cargo build --release --locked`: succeeded. Refreshed `client/dist/Growtopia.exe` from that release build.
+- Packaged `world-smoke.ps1 -MovementProbe`: local ID1 walked x1600 ->1867, reached minimum y671, landed at y770 and reported grounded true; TEST100x60/6000 tiles decoded. Generated logs and inspected frame: `client/validation/world-f57306706ac444c99150a786bc9ce381/`.
+- Packaged `network-smoke.ps1 -WindowSmoke -ClientExecutable client/dist/Growtopia.exe`: item/media download and cached gates passed; the visible Bevy client entered TEST, moved using held D keyboard messages, left, and rejoined. Logs: `client/validation/network-d864392039704cf3a4c8c51c7c042b0b/`.
 - Inspected idle/facing/walk/rise/fall pose sheet and world frame. Corrected the discovered split pants metadata before final packaging. The shadow now falls behind foreground ground tiles; arms and legs are present and do not change clothing cells while walking.
 
-The generated sheet is ignored at `title-client/validation/avatar-atlas/reconstructed-poses.png`; it is reconstruction output using proprietary assets and is not part of published source. These tests/screenshots verify the reconstruction and fixture flow, not equivalence to native timed recordings. Existing unused-world-field compiler warnings remain; no new failed checks remain.
+The generated sheet is ignored at `client/validation/avatar-atlas/reconstructed-poses.png`; it is reconstruction output using proprietary assets and is not part of published source. These tests/screenshots verify the reconstruction and fixture flow, not equivalence to native timed recordings. Existing unused-world-field compiler warnings remain; no new failed checks remain.

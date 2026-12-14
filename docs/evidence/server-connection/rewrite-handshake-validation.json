@@ -11,7 +11,7 @@
   },
   "fixture": {
     "server_source": "GrowtopiaServer/server/login-listener-items.exe",
-    "execution": "Separate executable copy in ignored title-client/validation directory",
+    "execution": "Separate executable copy in ignored client/validation directory",
     "endpoint": "127.0.0.1:17194",
     "http_enabled": false,
     "crc32_enabled": true,

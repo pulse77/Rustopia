@@ -70,7 +70,7 @@ not new Bevy window captures. The desktop vent and portrait lock renders were
 visually inspected. The full Rust suite passed134 tests; release/package
 build succeeded. Supplied assets/binaries/server data were unchanged.
 
-Packaged `title-client/dist/growtopia-rs.exe` SHA256:
+Packaged `client/dist/growtopia-rs.exe` SHA256:
 `6189aa731fe7da88ac0d4f2136086f427d23a6919e5e3fa380cbb472c0080317`.
 
 ## Limits

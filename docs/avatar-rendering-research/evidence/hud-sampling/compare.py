@@ -3,7 +3,7 @@ import gzip
 import numpy as np
 from PIL import Image
 
-root = Path(__file__).resolve().parents[4] / "title-client"
+root = Path(__file__).resolve().parents[4] / "client"
 def rgb(p):
     with Image.open(p) as im:
         return np.asarray(im.convert("RGB"), dtype=np.int16)

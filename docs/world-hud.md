@@ -52,12 +52,12 @@ that the limited supplied server implements the requested dialogs or respawn.
 61 current workspace tests passed, including modal hit isolation, camera
 targeting, native request forms, preservation of item counts, and original-asset
 captures. Inspected reference-sized outputs are retained locally in
-`title-client/validation/hud-reference/inventory-v2.png` and `menu-v2.png`.
+`client/validation/hud-reference/inventory-v2.png` and `menu-v2.png`.
 The release `network-smoke.ps1 -WindowSmoke` also passed menu opening,
 inventory toggling, Options return without disconnect, walking, block
 interaction, exit and rejoin. Logs are in
-`title-client/validation/network-7f91ffd389904ab2afad13f136315c9d/`.
-The standalone build was refreshed at `title-client/dist/Growtopia.exe` and
+`client/validation/network-7f91ffd389904ab2afad13f136315c9d/`.
+The standalone build was refreshed at `client/dist/Growtopia.exe` and
 its SHA256 matches the tested release:
 `774b9f898d97afdf43b38759291613b8406399c5c723af68f10140167531e729`.
 

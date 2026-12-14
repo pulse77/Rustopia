@@ -64,7 +64,7 @@ uniquely identify a code-integrity violation.
 
 ## Relation to this repository's listener and patched reference
 
-`packet-capture/` explicitly targets **5.59**, SHA256
+`tools/packet-capture/` explicitly targets **5.59**, SHA256
 `ff625e60b9ef38d9c56b3d7bdc0d83a3560341627ea67b7cc0b482855d1544ea`.
 `logger.cpp` creates/enables three MinHook hooks for ENet send/service/check.
 `vendor/minhook/src/hook.c::EnableHookLL` writes executable jump instructions;

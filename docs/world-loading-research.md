@@ -1,6 +1,6 @@
 # Windows 2.994 world loading
 
-Static investigation, 2026-10-09. This pass did not launch the original client or inspect live memory. Windows is authoritative; the supplied private server corroborates only its limited TEST fixture. `title-client/src/world.rs` implements a checked network reader from these findings.
+Static investigation, 2026-10-09. This pass did not launch the original client or inspect live memory. Windows is authoritative; the supplied private server corroborates only its limited TEST fixture. `client/src/world.rs` implements a checked network reader from these findings.
 
 The existing Ghidra instance reports project `GrowtopiaReversal-v2.994`, Windows program `/WindowsGame/Growtopia v2-994/Growtopia.exe`, and Android arm64 `/com.rtsoft.growtopia_2.994.apk/lib/arm64-v8a/libgrowtopia.so`. All calls used explicit program paths. REA skill was read; direct existing Ghidra tools supplied this evidence. No REA dossier was claimed. A verified WorldLoading bookmark was saved at Windows `140299d74`.
 

@@ -1,6 +1,6 @@
 # Outgoing integrity-report filter
 
-Implemented 2026-10-14 in `packet-capture/`. While the send hook is installed,
+Implemented 2026-10-14 in `tools/packet-capture/`. While the send hook is installed,
 an outgoing packet with readable little-endian outer type4 and byte subtype19
 is suppressed before original `enet_peer_send`, regardless of report reason.
 This rule includes identifiable five-byte prefixes. Packets shorter than five
@@ -34,7 +34,7 @@ drops/invalid records/write errors. Blob SHA256:
 `cbb6018d7a688fad30fb24728e7e1b533233951be4f35d8c5e41e025e3092626`.
 Raw captures remain under `%LOCALAPPDATA%/GrowtopiaRewrite/analysis/5.59-packets`.
 
-Build output: `packet-capture/build-filter/gt559_logger.dll`; generated manifest
+Build output: `tools/packet-capture/build-filter/gt559_logger.dll`; generated manifest
 records its hash, suppression policy and native destructor fingerprint. Build,
 standard capture controller and administrator capture wrapper default to this
 directory. Existing loaded DLLs are unchanged. This pass ran only the synthetic

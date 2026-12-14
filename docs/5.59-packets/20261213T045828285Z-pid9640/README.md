@@ -32,7 +32,7 @@ The decoded replay uses the native cache at %LOCALAPPDATA%/Growtopia/cache/items
 $id = '20261213T045828285Z-pid9640'
 $capture = "$env:LOCALAPPDATA/GrowtopiaRewrite/analysis/5.59-packets/$id"
 python "docs/5.59-packets/$id/summarize.py" $capture
-Set-Location title-client
+Set-Location client
 $env:GT_MODERN559_REPLAY = "$capture/replay.bin"
 python scripts/modern559-prepare-replay.py --capture $capture --output $env:GT_MODERN559_REPLAY
 cargo test --locked modern_full_capture_replay -- --ignored --nocapture

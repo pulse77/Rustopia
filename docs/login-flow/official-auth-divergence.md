@@ -79,7 +79,7 @@ The earlier probe did not faithfully reproduce this flow. Its failure did
 
 ## Running the probe
 
-From `title-client/`, supply the password through the environment and the Grow
+From `client/`, supply the password through the environment and the Grow
 ID as the argument. Successful output contains only the account, discovered
 endpoint, token length, and maintenance text:
 
@@ -89,4 +89,4 @@ $env:GT_OFFICIAL_PASSWORD = '<password>'
 Remove-Item Env:GT_OFFICIAL_PASSWORD
 ```
 
-Implementation: `title-client/src/network/official_login.rs`.
+Implementation: `client/src/network/official_login.rs`.

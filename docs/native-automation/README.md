@@ -21,7 +21,7 @@ the PID, path, hash, game clock and window thread. For example, static
 The one-shot SwapBuffers hook on the window thread schedules work. It does
 not read rendered pixels. Timed holds span multiple frames. No permanent hook
 or executable patch is installed. The source is in
-[game.js](../../tools/growtopia-automation/game.js) and [native.py](../../tools/growtopia-automation/native.py).
+[game.js](../../tools/automation/game.js) and [native.py](../../tools/automation/native.py).
 
 ## Verified mappings
 

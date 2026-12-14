@@ -42,7 +42,7 @@ Windows input constructor `1401ef618` measures lowercase `w` at `14035382c`, not
 
 ## Implemented
 
-`title-client/src/dialog.rs` parses the verified subset: default color, ordinary label/icon label, wrapped textbox, named text input, ordered embed_data, quick exit and end_dialog. Submission preserves trailing embedded pipes, precedes inputs with embedded rows, replaces input pipes with `[`, and sends type2. Generic input admits printable ASCII, not just digits. Ordinary Cancel/quick exit close without a return; known special cancel-flow names are rejected until their full side effects are reconstructed.
+`client/src/dialog.rs` parses the verified subset: default color, ordinary label/icon label, wrapped textbox, named text input, ordered embed_data, quick exit and end_dialog. Submission preserves trailing embedded pipes, precedes inputs with embedded rows, replaces input pipes with `[`, and sends type2. Generic input admits printable ASCII, not just digits. Ordinary Cancel/quick exit close without a return; known special cancel-flow names are rejected until their full side effects are reconstructed.
 
 `network/session.rs` consumes OnDialogRequest, replaces prior dialogs, clears on disconnect/failure/world-menu transition, and queues replies without predicting inventory/world mutations. Unsupported/malformed records are reported instead of producing partial forms or failing the entire connection. UTF-8,64KiB,256-record,32-input and4096-byte input bounds are reconstruction policies, stricter than some native parser cases.
 
@@ -50,20 +50,20 @@ Windows input constructor `1401ef618` measures lowercase `w` at `14035382c`, not
 
 ## Verification And Limits
 
-- C++ fixture assertions and existing listener self-test passed. Fixture is copied under ignored `title-client/target/dialog-fixture/`; supplied server source/data and original executable/assets were not edited in this pass.
+- C++ fixture assertions and existing listener self-test passed. Fixture is copied under ignored `client/target/dialog-fixture/`; supplied server source/data and original executable/assets were not edited in this pass.
 - Rust suite passed120 tests, including seven new parser/session/render checks. Four generated render sizes had nonblank pixels and bounded modal hit regions. These are CPU-compositor captures, **not a new Bevy input/window smoke or a frame-timing comparison**.
-- Real Rust ENet exchange passed against a separate listener on UDP17350/HTTP17351. Drop count3, Trash count4 and Info returns were checked byte-for-byte; Trash Cancel sent no return; inventory stayed10 in the intentionally read-only fixture. Local output: `title-client/validation/dialogs-ea039ea12b6e4c34b0a85e3c4bd6a1dd/`. The owned listener shut down cleanly. This is reconstruction/fixture interoperability, not evidence that official drop/trash gameplay succeeded.
+- Real Rust ENet exchange passed against a separate listener on UDP17350/HTTP17351. Drop count3, Trash count4 and Info returns were checked byte-for-byte; Trash Cancel sent no return; inventory stayed10 in the intentionally read-only fixture. Local output: `client/validation/dialogs-ea039ea12b6e4c34b0a85e3c4bd6a1dd/`. The owned listener shut down cleanly. This is reconstruction/fixture interoperability, not evidence that official drop/trash gameplay succeeded.
 - Final build includes additional layout/scroll/long-label safeguards after that automated run. Further native Trash/Info measurements and confirmation/cancel experiments were skipped at the user's explicit request. No further native UI actions were performed.
-- Release packaged successfully at `title-client/dist/growtopia-rs.exe`, SHA-256 `dce73df70324c22418b5054ed29d12764ef6885b9d085bebae0b8ecd53010f82`.
+- Release packaged successfully at `client/dist/growtopia-rs.exe`, SHA-256 `dce73df70324c22418b5054ed29d12764ef6885b9d085bebae0b8ecd53010f82`.
 - Remaining: official/server-specific wording and confirmation stages; all other dialog records, checkboxes/custom buttons/special returns; local handler `1401e3714` side effects; exact dynamic native autosizing and viewport adaptation; open/close animation/audio; full caret/selection/clipboard/IME/scrollbar behavior; matched native Trash/Info geometry and Rust Bevy event-flow verification. This is a usable bounded generic-dialog implementation, not complete 1:1 dialog parity.
 
 ## Fixture Workflow
 
 ```powershell
-.\title-client\scripts\build-dialog-fixture.ps1
-.\title-client\scripts\start-dialog-fixture.ps1 -ReplaceCapture
-.\title-client\scripts\dialog-smoke.ps1
-.\title-client\scripts\start-dialog-fixture.ps1 -Stop
+.\scripts/client/build-dialog-fixture.ps1
+.\scripts/client/start-dialog-fixture.ps1 -ReplaceCapture
+.\scripts/client/dialog-smoke.ps1
+.\scripts/client/start-dialog-fixture.ps1 -Stop
 ```
 
 The visible native fixture uses UDP17091/HTTP80 and stays running for the user's current client. Drop/Trash/Info display explicitly labeled probe content; Submit only logs a return and never changes items. Existing normal capture listener PID35008 was shut down orderly, retaining its per-session log. The separate hazards listener was preserved. No second reference-game instance was launched.

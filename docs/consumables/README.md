@@ -19,7 +19,7 @@ or map changes. Per-item success rules are server decisions.
 | Server feedback |1401af6a4,1401ad2ec | OnParticleEffect selectors1/36 render their recovered visuals; unknown selectors are explicitly reported without substitution. OnTalkBubble also works in legacy mode, with absent optional flags default0. |
 | Consumption/state |Inventory140289e74/140289cac; dispatch1401a66b8; tile14029a1c4 | Independent subtype13 inventory,12 tree and5 tile replacement updates remain authoritative. Actual subtype3 responses are placement, even with action8, and retain native placement/debit semantics. They are not invented for successful use. |
 
-Implementation is in `title-client/src/interaction.rs`, `avatar.rs`,
+Implementation is in `client/src/interaction.rs`, `avatar.rs`,
 `interaction_effects.rs`, `network/session.rs` and `network/modern.rs`.
 [Animation recovery](animation.md) and [receiver findings](receiver-findings.md)
 retain the detailed contracts and remaining effect families.
@@ -89,7 +89,7 @@ between world entries; the successful sampler rereads them each iteration.
 
 Final checks: `cargo test --locked --quiet` passed187 tests, with6 opt-in
 tests ignored; `cargo build --release --locked` passed. The generated standalone
-executable is refreshed in `title-client/dist/growtopia-rs.exe` for the existing
+executable is refreshed in `client/dist/growtopia-rs.exe` for the existing
 launcher. No dependency or supplied asset change was needed.
 
 The Rust suite covers arbitrary action8 targeting, shared repeat timing across

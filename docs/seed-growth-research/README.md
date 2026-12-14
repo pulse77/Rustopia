@@ -55,12 +55,12 @@ Meaningful checks cover serialized age/fruit and following-tile alignment,
 truncated extras, fractional timer boundaries, rebasing, server-confirmed
 placement/inventory consumption, occupied-tree updates, subtype12 age/flag/count
 replacement, invalid coordinates, removal, and original-atlas growth/fruit pixels.
-The three-stage reconstructed render is `title-client/target/tree-growth-stages.png`.
+The three-stage reconstructed render is `client/target/tree-growth-stages.png`.
 It is a synthetic rendering fixture, not a screenshot from the original game.
 
-Validation: `cargo test --manifest-path title-client/Cargo.toml` passed all86
-tests. `cargo build --release --manifest-path title-client/Cargo.toml` succeeded;
-the release executable was copied to `title-client/dist/growtopia-rs.exe`.
+Validation: `cargo test --manifest-path client/Cargo.toml` passed all86
+tests. `cargo build --release --manifest-path client/Cargo.toml` succeeded;
+the release executable was copied to `client/dist/growtopia-rs.exe`.
 Existing unused-field warnings remain. No native/runtime server parity is inferred.
 
 ## Source identities

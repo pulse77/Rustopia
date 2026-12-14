@@ -2,7 +2,7 @@
 
 Implementation and verification: 2026-10-16–17. Source recording:
 [20261014T225447848Z-pid24316](5.59-packets/20261014T225447848Z-pid24316/README.md).
-This extends the existing `title-client` runtime. The default remains2.994;
+This extends the existing `client` runtime. The default remains2.994;
 modern framing and behavior are selected explicitly with `--protocol 5.59`.
 
 ## Implemented paths
@@ -29,14 +29,14 @@ modern framing and behavior are selected explicitly with `--protocol 5.59`.
 | Sound/feedback | Bounded delayed sounds, console messages and talk bubbles. Bubble duration/layout is reconstruction policy, not recovered native geometry. |
 | Type22→21 | All five replies match `HashString(decimal ASCII challenge)` in word12. Golden61-byte replies use captured clock/context; runtime uses its own millisecond clock and latest player-parameter block. Context mappings remain inferred. |
 
-Primary files, relative to `title-client/`: `src/protocol.rs`,
+Primary files, relative to `client/`: `src/protocol.rs`,
 `src/network/{modern.rs,session.rs,wire.rs,mod.rs,modern559_ping.rs}`,
 `src/{world.rs,inventory.rs,items.rs,avatar.rs,dialog.rs,runtime.rs,world_hud.rs}`.
 
 ## Running and verification
 
-Build normally or run `title-client/package.ps1` for the standalone release.
-From `title-client/`, select an explicit modern private endpoint:
+Build normally or run `client/package.ps1` for the standalone release.
+From `client/`, select an explicit modern private endpoint:
 
 ```powershell
 ./dist/growtopia-rs.exe --protocol 5.59 --server 127.0.0.1:17236 --assets ../GrowtopiaServer/GrowtopiaGame --items ../GrowtopiaServer/GrowtopiaGame/items.dat
@@ -55,7 +55,7 @@ validation stopped at missing `game/rainbow_phoenix_crown_23614_v2.rttex`, and
 the fixture HTTP request returned404. No gate was disabled to claim a successful
 interactive modern-world result.
 
-Regression and private replay commands, from `title-client/`:
+Regression and private replay commands, from `client/`:
 
 ```powershell
 cargo test --locked
@@ -89,7 +89,7 @@ scene setup, not native physics validation. Fixture dialogs/timing, opaque field
 and reset-on-join empty object ledger are synthetic policies.
 
 Dialog tests generated38 paginated local PNGs at
-`title-client/validation/modern-dialog-gallery/`, covering all seven dialogs and
+`client/validation/modern-dialog-gallery/`, covering all seven dialogs and
 both stores. Available original fonts/assets and scrollable controls are used;
 custom native layout, player selection and missing modern artwork differ.
 No proprietary textures, complete maps/databases, account credentials or raw
@@ -131,10 +131,10 @@ existing Windows research, not the library docs.
 - `cargo test --locked -- --ignored --nocapture`:all four passed, covering the
   full private replay, both captured maps, cache27 and loopback gameplay.
 - `cargo fmt --all --check`:passed. `package.ps1`:release built and copied to
-  `title-client/dist/growtopia-rs.exe` (compiler dead-code warnings remain).
+  `client/dist/growtopia-rs.exe` (compiler dead-code warnings remain).
 - Packaged release, default2.994 profile:TEST load, chat, break/pickup/place and
   request-route probes passed against an existing isolated legacy listener.
-  Evidence:`title-client/validation/modern559-legacy-regression-3de3ae1bb28a4bc3be6d47415552627b/`.
+  Evidence:`client/validation/modern559-legacy-regression-3de3ae1bb28a4bc3be6d47415552627b/`.
   The old `world-smoke.ps1 -ValidationFixture` builder could not apply its
   historical multiplayer patch to the current supplied source; the regression
   reused a previously built fixture executable in a new output directory.

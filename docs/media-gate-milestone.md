@@ -89,7 +89,7 @@ checks. The native completion path directly advances; HTTPS/TLS behavior and
 all original URL normalization remain unverified. The reqwest API was checked
 through Context7 `/seanmonstar/reqwest` and downloaded 0.13.5 source. Reqwest
 0.13.5 uses blocking/native-tls-no-alpn features here; resolved dependency/license
-metadata was regenerated in `title-client/DEPENDENCIES.md`.
+metadata was regenerated in `client/DEPENDENCIES.md`.
 
 ## Verification
 
@@ -128,13 +128,13 @@ assets with `--gameDir`; the server converts to network version 3 in memory:
 
 ```powershell
 .\GrowtopiaServer\server\run.cmd --http-port 17092 --gameDir "Growtopia v2-994"
-.\title-client\target\debug\growtopia-rs.exe --server 127.0.0.1:17091
+.\client\target\debug\growtopia-rs.exe --server 127.0.0.1:17091
 ```
 
 For a headless check with an isolated overlay:
 
 ```powershell
-.\title-client\target\debug\growtopia-rs.exe --world-select-probe --server 127.0.0.1:17091 --assets "$PWD\Growtopia v2-994" --media-cache "$PWD\title-client\validation\manual-media-cache"
+.\client\target\debug\growtopia-rs.exe --world-select-probe --server 127.0.0.1:17091 --assets "$PWD\Growtopia v2-994" --media-cache "$PWD\client\validation\manual-media-cache"
 ```
 
 Next work: render the recovered world selector, implement its join action, then

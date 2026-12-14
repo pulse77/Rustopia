@@ -6,7 +6,7 @@ This report documents what the supplied Windows client does from the Online
 menu's Connect button through an authenticated session, and what the Rust
 reconstruction now implements and validates against the supplied private
 GrowID fixture. Windows 2.994 remains the behavior authority. The Rust client
-in `title-client/` is the implementation being extended; a server rewrite is
+in `client/` is the implementation being extended; a server rewrite is
 not in scope.
 
 Evidence classes are labelled below:
@@ -152,7 +152,7 @@ reduced payload. Field order is preserved for the fields that are sent.
   machine (volume serial / serial hash). A checksum is stored in
   `tankid_password_chk` (legacy) or `tankid_password_chk2` (migrated,
   `pass_update`). A failed checksum yields an empty password, and the original
-  record must not be overwritten. `title-client/src/save.rs` implements this
+  record must not be overwritten. `client/src/save.rs` implements this
   read/decode path and never writes the source save.
 - **Input limits.** The password input and secure save path use an 18-byte
   limit; the Online menu fields are capped at 18 characters. The reconstruction
@@ -199,7 +199,7 @@ outcome; it does not grant access.
 
 ## 4. What the reconstruction now implements
 
-`title-client/src/network/discovery.rs` (new):
+`client/src/network/discovery.rs` (new):
 
 - Reproduces the observed `POST /growtopia/server_data.php HTTP/1.0` request
   byte-for-byte, with the recovered `version=<v>&platform=0&protocol=63` body.
@@ -256,7 +256,7 @@ the evidence index. Results:
 | Rust suite | `cargo test --locked`: 215 passed, 0 failed, 11 ignored (opt-in live/private fixtures) |
 
 The opt-in tests are
-`title-client/src/network/login_live_tests.rs`:
+`client/src/network/login_live_tests.rs`:
 `growid_discovery_returns_the_configured_game_endpoint` and
 `growid_registration_then_credential_login_and_rejection`.
 

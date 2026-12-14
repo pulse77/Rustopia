@@ -8,7 +8,7 @@ The existing parser `../../../dialog-research/evidence/static/1401e51a4.c` dispa
 
 `spacer-1401ea05c.json` shows that the helper only adds `font_line_height(selector, 1.0)` to cursor Y. `line-height-14005ef08.json` reads signed short font-object+0x12 and multiplies by its scale. Font objects are at app+0x3a0+400*selector. The helper creates no entity and adds no horizontal offset or other padding.
 
-The unchanged supplied font files decode to raw line heights: normal=23, normalx2=30, big=36, bigx2=80. Reader: `title-client/src/assets.rs` (RTPACK zlib bytes from offset32, RTFONT line-height ushort at offset10). The reconstruction loads the x2 pair. **For that loaded pair a spacer adds 30 logical pixels for non-big and 80 for big, with scale1; there is no screen-height-dependent multiplier in the spacer helper.** Native current font-slot identity remains a runtime acceptance check; the static helper itself is confirmed.
+The unchanged supplied font files decode to raw line heights: normal=23, normalx2=30, big=36, bigx2=80. Reader: `client/src/assets.rs` (RTPACK zlib bytes from offset32, RTFONT line-height ushort at offset10). The reconstruction loads the x2 pair. **For that loaded pair a spacer adds 30 logical pixels for non-big and 80 for big, with scale1; there is no screen-height-dependent multiplier in the spacer helper.** Native current font-slot identity remains a runtime acceptance check; the static helper itself is confirmed.
 
 ## Custom buttons
 

@@ -35,15 +35,15 @@ this fixes the previously over-wide centered popup and its background.
 
 The original metadata, font palettes, glyph metrics and assets supply all
 artwork. Actual-asset rendering is checked at1536x1152, generating
-`title-client/target/item-selection-popup.png`. That image is a reconstructed
+`client/target/item-selection-popup.png`. That image is a reconstructed
 render, not a native screenshot. Tests cover rarity999 suppression, variant
 base names, fade boundaries, concurrent-label expiry, color measurement and
 text/background fading together. The seven focused HUD tests passed after
 the final text-height correction; the preceding complete suite passed110 tests.
-The standalone executable was rebuilt in `title-client/dist/growtopia-rs.exe`.
+The standalone executable was rebuilt in `client/dist/growtopia-rs.exe`.
 The isolated copied-listener break/pickup/place probe also passed with the
 new dropped-object spawn/pickup timing. Outputs are in
-`title-client/validation/world-68c5a83e626546dfbec931dea1f4d133/`.
+`client/validation/world-68c5a83e626546dfbec931dea1f4d133/`.
 The supplied source/data were untouched; the harness stopped its own listener.
 This verifies private-fixture interoperability rather than native parity.
 

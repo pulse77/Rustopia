@@ -11,7 +11,7 @@ implementation.
 
 ## Implemented behavior
 
-`title-client/src/network/mod.rs` owns an ENet host using `rusty_enet` 0.4.0
+`client/src/network/mod.rs` owns an ENet host using `rusty_enet` 0.4.0
 (upstream ENet 1.3.18 port, MIT). It configures one peer, two channels, unlimited
 bandwidth, CRC32, range coding and connect data zero. Bevy polls nonblocking
 service events, with a maximum of 64 events per frame. RAII releases packets,
@@ -97,7 +97,7 @@ fully interchangeable with the bundled Windows transport. The server is not
 the original-client protocol authority. The original server directory, data
 and logs were not modified: a separate executable copy writes validation logs.
 
-`title-client/scripts/network-smoke.ps1` repeats the isolated C++ fixture check
+`scripts/client/network-smoke.ps1` repeats the isolated C++ fixture check
 and optionally exercises menu Connect in a Bevy window. It uses synthetic guest
 names, a new validation directory, an occupied-port guard and cleanup of only
 the process it created. Logs are ignored build/validation outputs; the concise

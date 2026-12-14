@@ -45,12 +45,12 @@ key distinction. These checks do not claim native-runtime UI or OS keyboard pari
 - Earlier `cargo test --locked`: 72 tests passed, including exact chat/command packet
   encoding, invalid input/state rejection, bounded text-log reception, HUD
   Send hit targets and suppression of world targeting during chat.
-- Original-asset rendering inspected in `title-client/validation/hud-reference/chat.png`.
+- Original-asset rendering inspected in `client/validation/hud-reference/chat.png`.
 - `scripts/world-smoke.ps1 -InteractionProbe`: passed against an isolated copy
   of the supplied listener. Added checks sent `/help`, received its command list,
   sent `ChatProbe hello`, and observed the server broadcast in console history.
   Existing break/pickup/place checks also passed. Retained logs:
-  `title-client/validation/world-d13e61cf919146cb954cac9581f7de39`.
+  `client/validation/world-d13e61cf919146cb954cac9581f7de39`.
 - Debug and release builds are standalone. No original client was launched in
   this pass; private-fixture interoperability and static evidence do not prove
   original-runtime chat UI parity. Live keyboard/mouse editor behavior has not

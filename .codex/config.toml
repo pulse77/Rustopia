@@ -1,4 +1,4 @@
 [mcp_servers.growtopia_native]
 command = "uv"
-args = ["run", "--directory", "tools/growtopia-automation", "--locked", "--python", "3.14", "server.py"]
+args = ["run", "--directory", "tools/automation", "--locked", "--python", "3.14", "server.py"]
 startup_timeout_sec = 30

@@ -6,7 +6,7 @@
   "fixture": "controlled door/access scene; default denied",
   "inputs": [
     {
-      "path": "title-client\\target\\door-fixture\\login-listener-doors.exe",
+      "path": "client\\target\\door-fixture\\login-listener-doors.exe",
       "sha256": "FD82039726EECED1DEAF3468094C3013EE9A099733D3CFCD08E0D3C1B738847A"
     },
     {
@@ -14,19 +14,19 @@
       "sha256": "0482DEC215C2A579E1DAB182016D0D11C7FE24EC73F53243E871795A66230B2A"
     },
     {
-      "path": "title-client\\target\\door-fixture\\main.cpp",
+      "path": "client\\target\\door-fixture\\main.cpp",
       "sha256": "5BE01F5D6D3776B01165F3420EFDB02971BB514EA08A0361A067BADDF5B0FCFC"
     },
     {
-      "path": "title-client\\target\\door-fixture\\gameplay.hpp",
+      "path": "client\\target\\door-fixture\\gameplay.hpp",
       "sha256": "9D2E523E383CA286FE40512B30407F8698FE233A158B8C6260941C26B716DFEC"
     },
     {
-      "path": "title-client\\target\\door-fixture\\session.hpp",
+      "path": "client\\target\\door-fixture\\session.hpp",
       "sha256": "F8515E94A18A97D6DDA1487C3AE847302F89731C6CB4075A4F7B5CD2EA875592"
     },
     {
-      "path": "title-client\\target\\door-fixture\\door_fixture.hpp",
+      "path": "client\\target\\door-fixture\\door_fixture.hpp",
       "sha256": "F10AF2CF51FC4A60DCAA52F6D6071AFED0BCFD04B324406288331899CF64C3B9"
     }
   ]

@@ -45,9 +45,9 @@ Its hunks include the production handler, metadata plumbing, wire probe and
 deterministic regression checks; no supplied database/assets are embedded.
 
 The listener was built separately under
-`title-client/validation/block-breaking-build/listener.exe`, tested and copied
+`client/validation/block-breaking-build/listener.exe`, tested and copied
 to the ordinary local `GrowtopiaServer/server/login-listener-items.exe`.
-The release client is rebuilt at `title-client/dist/Growtopia.exe`.
+The release client is rebuilt at `client/dist/Growtopia.exe`.
 Restart an already-running private listener to load the changed executable.
 Use the main modern database with `--gameDir ".../Growtopia v2-994"`.
 
@@ -58,13 +58,13 @@ Use the main modern database with `--gameDir ".../Growtopia v2-994"`.
   expiry equality, removal/placement clearing and no predicted map/inventory edits.
 - Original-asset rendering checks distinguish first/second damage pixels and
   require expiry to restore exactly the clean canvas. Captures are generated
-  at `title-client/target/dirt-crack-first.png` and `dirt-crack-second.png`.
+  at `client/target/dirt-crack-first.png` and `dirt-crack-second.png`.
 - C++ self-tests cover Dirt3, Rock10, Crystal15 hit thresholds, ordered final
   damage/removal/drop packets, no premature drops, timed recovery and layers.
 - Production item startup check decodes modern v26/16,434 records and adapts its
   client-facing payload successfully.
 - Isolated TCP/ENet interaction validation at
-  `title-client/validation/world-8f592bf1d9384ac2a0d50fcadeb47dbf` logged
+  `client/validation/world-8f592bf1d9384ac2a0d50fcadeb47dbf` logged
   Dirt6/18 then12/18 then third-hit removal, followed by successful movement,
   pickup, selection and placement. Inputs were the main modern `items.dat`;
   fixture validation replies were added only to a copied server source.

@@ -70,7 +70,7 @@ does not claim to exercise it.
 
 ## Validation inputs and preservation
 
-`title-client/scripts/world-smoke.ps1` and `network-smoke.ps1` now provide
+`scripts/client/world-smoke.ps1` and `network-smoke.ps1` now provide
 the supplied `Growtopia v2-994/items.dat` and asset root to both client and
 copied listener. They no longer select a preconverted legacy fixture.
 Downloaded media and listener logs go to isolated ignored validation
@@ -91,7 +91,7 @@ must be recorded separately from native runtime parity evidence.
 ## Completed checks
 
 - `cargo test --locked`:44 passed, including every modern suffix gate through26 and complete parsing of the supplied version26/16,434-record database.
-- Release build succeeded; `title-client/dist/Growtopia.exe` refreshed.
-- Modern-input world/movement fixture passed: runtime reported modern version26/16,434 records, TEST100x60/6000 tiles, walking/jumping/landing passed. Logs/frame: `title-client/validation/world-cacaf27a58844c04a841cf59966148c7/`.
-- Modern-input network/window checks passed, including correspondence of modern gameplay records with the wire catalog, held input, leave/rejoin, and84 media files validated with zero downloads on the cached pass. Logs: `title-client/validation/network-703f58a5a1e94568a78e1f5a2586c3f7/`.
-- Inspected the rebuilt pose sheet: two bare feet at idle in both facings, no brown shoe. Generated preview remains ignored at `title-client/validation/avatar-atlas/reconstructed-poses.png`.
+- Release build succeeded; `client/dist/Growtopia.exe` refreshed.
+- Modern-input world/movement fixture passed: runtime reported modern version26/16,434 records, TEST100x60/6000 tiles, walking/jumping/landing passed. Logs/frame: `client/validation/world-cacaf27a58844c04a841cf59966148c7/`.
+- Modern-input network/window checks passed, including correspondence of modern gameplay records with the wire catalog, held input, leave/rejoin, and84 media files validated with zero downloads on the cached pass. Logs: `client/validation/network-703f58a5a1e94568a78e1f5a2586c3f7/`.
+- Inspected the rebuilt pose sheet: two bare feet at idle in both facings, no brown shoe. Generated preview remains ignored at `client/validation/avatar-atlas/reconstructed-poses.png`.

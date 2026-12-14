@@ -41,7 +41,7 @@ sanitized summary retains counts,
 selected binary headers, request parameters, metadata and rejection evidence.
 Login identifiers, credentials and chat prose are omitted; the raw capture
 remains local and excluded from Git.
-Rust `src/...` references below are relative to `title-client/`.
+Rust `src/...` references below are relative to `client/`.
 
 Modern offline item metadata was decoded directly from
 `Growtopia v2-994/items.dat`: version26, 16,434 records, SHA-256

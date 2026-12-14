@@ -13,10 +13,10 @@ The local server now supports the captured recipe in either order:
 This is an explicit recipe table, not a complete official recipe database.
 Other pairs receive an explanatory rejection without consuming seeds.
 
-Run the normal `run-rust-2.994.bat` launcher. It starts/reuses the updated
+Run the normal `scripts/run-rust-2.994.bat` launcher. It starts/reuses the updated
 `GrowtopiaServer/server/login-listener-splicing.exe` on **127.0.0.1:17340**
 (media17341), and launches the already rebuilt Rust client against it.
-`title-client/run-seed-test.cmd` uses the same current listener now.
+`client/run-seed-test.cmd` uses the same current listener now.
 An already open client on17330 must reconnect by relaunching with the updated
 launcher. The old listener on17330 was left running so its in-memory world and
 inventories are retained;17340 has a separate fresh TEST world.
@@ -27,8 +27,8 @@ tree before it matures (the two input seeds have31-second catalog growth).
 The resulting Lava Rock tree uses the catalog's68-second duration.
 
 The changes are applied to the supplied server source and retained as
-`title-client/server-patches/splicing.patch`; the original stage is backed up
-under `title-client/validation/splicing-before/`. The startup script applies the
+`server/patches/splicing.patch`; the original stage is backed up
+under `client/validation/splicing-before/`. The startup script applies the
 patch idempotently, checks build freshness, runs the self-test, and refuses to
 discard an older running splice server's in-memory state.
 
@@ -134,12 +134,12 @@ elapsed age0 and fruit count4. These are modern observations, not a legacy recip
 
 Validation on 2026-10-17:
 
-- `cargo test --manifest-path title-client/Cargo.toml`: 178 passed,4 ignored.
-- `cargo test --manifest-path title-client/Cargo.toml modern_full_capture_replay -- --ignored --nocapture`:
+- `cargo test --manifest-path client/Cargo.toml`: 178 passed,4 ignored.
+- `cargo test --manifest-path client/Cargo.toml modern_full_capture_replay -- --ignored --nocapture`:
   passed with the existing private replay in the analysis directory:562 receive
   packets,2 worlds and the recorded planting/splice tree assertions.
-- `cargo build --release --manifest-path title-client/Cargo.toml`: succeeded;
-  copied the resulting executable to `title-client/dist/growtopia-rs.exe`.
+- `cargo build --release --manifest-path client/Cargo.toml`: succeeded;
+  copied the resulting executable to `client/dist/growtopia-rs.exe`.
 
 Existing unused-code warnings remain. The replay opens no network connection
 and does not validate native authentication, media or local physics.

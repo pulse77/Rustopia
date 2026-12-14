@@ -3,7 +3,7 @@
 Implemented 2026-10-12 in the existing Rust client and, at the user's explicit
 request, its supplied private-server fixture. Original game binaries/assets
 and supplied data files are unchanged. Server edits are retained in
-`title-client/server-patches/world-permissions.patch`, since supplied server
+`server/patches/world-permissions.patch`, since supplied server
 source is excluded from the repository. The runtime remains standalone Rust.
 
 ## Implemented rules
@@ -89,7 +89,7 @@ refuses both placement and breaking, with no disconnect after punching a block.
 ## Checks and workflow
 
 - `cargo test --locked`: 139 passed. Release build passed and
-  `title-client/dist/growtopia-rs.exe` was refreshed.
+  `client/dist/growtopia-rs.exe` was refreshed.
 - C++ policy checks pass for forged IDs, atomic denial, both layers, seeds,
   harvesting, pickup/drop, malformed references and lock lifecycle.
 - Two-peer result and
@@ -103,11 +103,11 @@ refuses both placement and breaking, with no disconnect after punching a block.
 Run against fresh disposable listeners:
 
 ```powershell
-cargo test --locked --manifest-path title-client/Cargo.toml
-cargo build --release --locked --manifest-path title-client/Cargo.toml
-./title-client/scripts/validate-world-permissions.ps1
-./title-client/scripts/build-door-fixture.ps1 -FixtureName door-fixture-permissions
-./title-client/scripts/validate-doors.ps1 -FixtureName door-fixture-permissions
+cargo test --locked --manifest-path client/Cargo.toml
+cargo build --release --locked --manifest-path client/Cargo.toml
+./scripts/client/validate-world-permissions.ps1
+./scripts/client/build-door-fixture.ps1 -FixtureName door-fixture-permissions
+./scripts/client/validate-doors.ps1 -FixtureName door-fixture-permissions
 ```
 
 Native scene listener is at127.0.0.1:17091; regular gameplay listener is at

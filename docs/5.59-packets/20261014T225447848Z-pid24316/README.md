@@ -27,7 +27,7 @@ There are **889 sequenced records: 883 packets (321 TX, 562 RX) and six connecti
 
 The final record is **stats, not stop**. It reports 889 written, **five dropped**, zero invalid, zero write errors and zero suppressed integrity reports. The capture policy enabled suppression, but no suppressed report is recorded. The first nonzero drop counter appears after sequence 447 at QPC 9118497076732, about +102.2205567 s. Missing records have no assigned retained sequence, so contiguous sequence numbers do not negate dropped traffic. The final stats clock is +170.6288799 s; the last retained connection event is +167.6850728 s. This is a valid retained prefix, not a cleanly completed or lossless session.
 
-The existing strict `packet-capture/inspect_capture.py` deliberately rejects this recording because it requires a stop record. [analyze.py](analyze.py) validates the retained prefix without relaxing the byte/sequence checks or hiding this limitation.
+The existing strict `tools/packet-capture/inspect_capture.py` deliberately rejects this recording because it requires a stop record. [analyze.py](analyze.py) validates the retained prefix without relaxing the byte/sequence checks or hiding this limitation.
 
 ## Reproducible evidence
 

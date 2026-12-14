@@ -17,13 +17,13 @@ records retrieval time, page IDs, source SHA256s, licensing and row counts.
 From the repository root, using Python3 with no extra dependencies:
 
 ```powershell
-python title-client/scripts/scrape-splicing-wiki.py
+python scripts/server/scrape-splicing-wiki.py
 ```
 
 Rebuild from the saved sources without accessing the network:
 
 ```powershell
-python title-client/scripts/scrape-splicing-wiki.py --offline
+python scripts/server/scrape-splicing-wiki.py --offline
 ```
 
 Use `--output DIRECTORY` for another destination. Online refresh replaces the
@@ -84,11 +84,11 @@ conditions are excluded for review rather than guessed.
 Refresh the mapping after refreshing the wiki export:
 
 ```powershell
-python title-client/scripts/import-splicing-recipes.py
+python scripts/server/import-splicing-recipes.py
 ```
 
 This requires `g++` and the supplied server source. It generates the JSON audit
-report and `title-client/server-data/splice-recipes.hpp`. The server uses that
+report and `server/data/splice-recipes.hpp`. The server uses that
 compiled table at runtime; it does not parse the scraped text files or JSON.
 Startup validates every referenced seed name/action/ID against the loaded
 catalog before replacing the recipe map. A mismatched catalog fails startup
@@ -97,11 +97,11 @@ instead of silently applying recipes to different IDs.
 The current gameplay launcher starts/reuses `login-listener-recipes.exe` on
 **127.0.0.1:17350**, with media on17351. Earlier listeners on17330/17340 are
 left intact with their separate in-memory worlds/inventories. Relaunch using
-`run-rust-2.994.bat` to connect to the new server. For Grass, use `/give 3 1`
+`scripts/run-rust-2.994.bat` to connect to the new server. For Grass, use `/give 3 1`
 and `/give 11 1`, plant either and splice the other before maturity.
 
 The wiki integration patch is retained in
-`title-client/server-patches/wiki-recipes.patch`, applied after the previous
+`server/patches/wiki-recipes.patch`, applied after the previous
 splicing stage; the generated header is copied into the supplied server source
 by `apply-wiki-recipes-server.ps1`. Input assets/databases remain unchanged.
 All748 recipes passed server handler tests in both input orders; startup also
