@@ -215,6 +215,11 @@ fn strip(first: bool, second: bool) -> u16 {
     }
 }
 
+/// Windows DrawTile 1402aed48 checks ItemInfo+0x72 before applying orientation.
+pub fn mirrored(item: &ItemInfo, tile: &Tile) -> bool {
+    tile.flags & 0x20 != 0 && (item.flags & 1 != 0 || matches!(item.id, 0xe02 | 0x125c))
+}
+
 /// Compute from current map each draw; no stale adjacency cache after tile updates.
 pub fn timed_world_frame(
     world: &World,
@@ -225,14 +230,54 @@ pub fn timed_world_frame(
 ) -> [u32; 2] {
     let mut frame = world_frame(world, db, index, background);
     let tile = &world.tiles[index];
-    if !background && tile.flags & 0x40 != 0 {
-        let item = &db.records[tile.foreground as usize];
-        // Windows 1402bd8e4 action 27 uses ItemInfo+0x10c as milliseconds.
-        // The same serialized field has other meanings for other actions.
-        if item.action == 27 && item.audio_volume != 0 {
-            let phase = now.as_millis() / u128::from(item.audio_volume);
-            frame[0] += if phase & 1 == 0 { 2 } else { 1 };
+    if background {
+        return frame;
+    }
+    let item = &db.records[tile.foreground as usize];
+    let active = tile.flags & 0x40 != 0;
+    let ms = now.as_millis() as u32;
+    // Windows 2.994 1402bd8e4. ItemInfo+0x10c doubles as a frame interval.
+    let phase = || ms.checked_div(item.audio_volume).unwrap_or(0) & 1;
+    match item.action {
+        12 if active && item.id == 4380 => {
+            frame[0] += match ms % 800 {
+                75..=174 => 3,
+                250.. => 1,
+                _ => 2,
+            };
         }
+        12 | 27 if active && item.audio_volume != 0 => frame[0] += 2 - phase(),
+        21 => frame[0] += phase(),
+        31 | 32 if active && !matches!(item.id, 0x1262 | 0x1266 | 0x1288) => {
+            frame[usize::from(matches!(item.texture_type, 3 | 7))] += 1;
+            if item.visual_effect == 4 {
+                frame[0] += phase();
+            }
+        }
+        33 | 47 | 48 | 75 if active => frame[0] += 1,
+        36 => {
+            if let Some(crate::world::TileExtra::Known { kind: 8, bytes }) = &tile.extra {
+                if let Some(&face) = bytes.first().filter(|&&v| v < 6) {
+                    frame[0] += u32::from(face);
+                }
+            }
+        }
+        46 => frame[0] += 2 * u32::from(active) + ((ms / 500) & 1),
+        62 => return frame,
+        92 => frame[0] += (ms / 200) & 3,
+        94 => frame[0] += if active { 2 } else { phase() },
+        95 if active => frame[0] += 1 + ((ms / 200) & 1),
+        _ => {}
+    }
+    // Common effect pass follows action and neighbour selection.
+    match item.visual_effect {
+        42 if active => frame[0] += 1,
+        4 | 10 if !matches!(item.action, 11 | 39) => match item.texture_type {
+            3 | 4 | 7..=9 => frame[1] += phase(),
+            5 => frame[1] += 2 * phase(),
+            _ => frame[0] += phase(),
+        },
+        _ => {}
     }
     frame
 }
@@ -427,6 +472,126 @@ mod map_tests {
             },
         )
     }
+    #[test]
+    fn tile_orientation_requires_mirror_support() {
+        let (mut w, mut db) = fixture();
+        let item = &mut db.records[2];
+        item.flags = 1;
+        assert!(!mirrored(item, &w.tiles[12]));
+        w.tiles[12].flags = 0x20;
+        assert!(mirrored(item, &w.tiles[12]));
+        item.flags = 0;
+        assert!(!mirrored(item, &w.tiles[12]));
+        item.id = 0xe02;
+        assert!(mirrored(item, &w.tiles[12]));
+    }
+
+    #[test]
+    fn dynamic_frames_compose_with_connections() {
+        let (mut w, mut db) = fixture();
+        w.tiles[12].flags = 64;
+        let sample = |db: &ItemDatabase, ms| {
+            timed_world_frame(&w, db, 12, false, std::time::Duration::from_millis(ms))
+        };
+        for (action, interval, expected) in [
+            (12, 100, [2, 1]),
+            (27, 150, [2, 1]),
+            (21, 200, [0, 1]),
+            (46, 500, [2, 3]),
+            (92, 200, [0, 1]),
+            (31, 400, [1, 1]),
+            (33, 400, [1, 1]),
+            (94, 150, [2, 2]),
+            (95, 200, [1, 2]),
+        ] {
+            db.records[2].action = action;
+            db.records[2].audio_volume = interval;
+            let [x, y] = world_frame(&w, &db, 12, false);
+            for (ms, offset) in [(interval - 1, expected[0]), (interval, expected[1])] {
+                assert_eq!(sample(&db, ms.into()), [x + offset, y]);
+            }
+        }
+        db.records[2].action = 0;
+        db.records[2].visual_effect = 4;
+        db.records[2].audio_volume = 400;
+        for (kind, dx, dy) in [(1, 1, 0), (3, 0, 1), (5, 0, 2), (7, 0, 1), (9, 0, 1)] {
+            db.records[2].texture_type = kind;
+            let [x, y] = world_frame(&w, &db, 12, false);
+            assert_eq!(sample(&db, 400), [x + dx, y + dy]);
+            db.records[2].audio_volume = 0;
+            assert_eq!(sample(&db, 400), [x, y]);
+            db.records[2].audio_volume = 400;
+        }
+    }
+
+    #[test]
+    #[ignore = "requires installed Growtopia cache"]
+    fn installed_dynamic_frames() {
+        use crate::render::{Canvas, Rect};
+        let root =
+            std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap()).join("Growtopia");
+        let db = ItemDatabase::parse_offline(&std::fs::read(root.join("cache/items.dat")).unwrap())
+            .unwrap();
+        let (mut w, _) = fixture();
+        let mut c = Canvas::new(256, 768);
+        for (row, (id, step)) in [
+            (696, 100),
+            (1276, 150),
+            (1240, 500),
+            (598, 400),
+            (248, 200),
+            (4380, 100),
+            (4368, 150),
+            (4430, 200),
+            (1362, 500),
+            (1372, 300),
+            (1598, 400),
+            (454, 300),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let item = &db.records[id];
+            let path = format!("game/{}", String::from_utf8_lossy(&item.texture));
+            let t = crate::assets::load_texture(root.join("cache").join(&path))
+                .or_else(|_| crate::assets::load_texture(root.join(&path)))
+                .unwrap();
+            w.tiles[12].foreground = id as u16;
+            for col in 0..4 {
+                w.tiles[12].flags = if col >= 2 { 64 } else { 0 };
+                let f = timed_world_frame(
+                    &w,
+                    &db,
+                    12,
+                    false,
+                    std::time::Duration::from_millis((col % 2) * step),
+                );
+                assert!(
+                    (f[0] + 1) * 32 <= t.original_width && (f[1] + 1) * 32 <= t.original_height
+                );
+                c.blit(
+                    &t,
+                    Rect {
+                        x: f[0] as f32 * 32.,
+                        y: f[1] as f32 * 32.,
+                        w: 32.,
+                        h: 32.,
+                    },
+                    Rect {
+                        x: col as f32 * 64.,
+                        y: row as f32 * 64.,
+                        w: 64.,
+                        h: 64.,
+                    },
+                    [255; 4],
+                    false,
+                );
+            }
+        }
+        c.write_png(std::path::Path::new("target/dynamic-frames.png"))
+            .unwrap();
+    }
+
     #[test]
     fn grass_reappears_after_break_and_disappears_after_placement() {
         let (mut w, db) = fixture();

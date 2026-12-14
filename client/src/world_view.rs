@@ -1428,15 +1428,10 @@ impl WorldRenderer {
                         let mut frame = crate::tile_visuals::timed_world_frame(
                             world, db, i, background, players.visual_time,
                         );
-                        // Torch atlas has two flame cells immediately after the unlit cell.
-                        if !background && id == 696 && world.tiles[i].flags & 0x40 != 0 {
-                            frame[0] += 1 + ((players.visual_time.as_millis() / 125) % 2) as u32;
-                        } else if !background
-                            && matches!(id, 598 | 1240 | 1276 | 1278 | 4352 | 5032)
-                            && tile.flags & 64 != 0
-                        {
-                            frame[0] += 1;
-                        }
+                        // Native frame offsets are linear indices into this atlas.
+                        let columns = (texture.original_width / 32).max(1);
+                        frame[1] += frame[0] / columns;
+                        frame[0] %= columns;
                         c.blit(
                             texture,
                             Rect {
@@ -1456,7 +1451,7 @@ impl WorldRenderer {
                             } else {
                                 WHITE
                             },
-                            !background && id == 1240 && tile.flags & 0x20 != 0,
+                            !background && crate::tile_visuals::mirrored(item, tile),
                         );
                     }
                     if !background && vending.is_none() && let Some(extra) = &tile.extra {
