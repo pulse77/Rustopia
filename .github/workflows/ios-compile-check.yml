@@ -1,0 +1,27 @@
+name: iPhone compile check
+on:
+  push:
+    branches: [ci-ios-compile-check]
+    paths: ['.github/workflows/ios-compile-check.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: client
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Check Xcode and add the iPhone target
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+          rustc --version
+          rustup target add aarch64-apple-ios
+      - name: Compile unsigned iPhone executable
+        run: cargo build --locked --release --target aarch64-apple-ios
