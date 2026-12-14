@@ -6,6 +6,7 @@ use super::*;
 pub(super) struct DoorState {
     pub checkpoint: Option<usize>,
     contact: Option<usize>,
+    pub(super) awaiting_transfer_spawn: bool,
     pending: Option<([i32; 2], Duration)>,
     next_use: Duration,
     zoom: Option<Zoom>,
@@ -31,6 +32,14 @@ fn usable(tile: &crate::world::Tile, action: u8) -> bool {
 }
 
 impl Session {
+    pub(super) fn awaiting_activation_map(&self, now: Duration) -> bool {
+        self.profile.modern()
+            && self.state == State::WorldLoaded
+            && self.doors.pending.is_some_and(|(_, sent)| {
+                now.saturating_sub(sent) < Duration::from_secs(4)
+            })
+    }
+
     fn tile_action(&self, tile: &crate::world::Tile) -> u8 {
         self.items
             .as_ref()

@@ -729,9 +729,13 @@ impl Session {
                     }
                     return Ok(());
                 }
-                if self.state != State::JoiningWorld
+                // A door can deliver a destination map directly, without a join_request.
+                let transfer = self.awaiting_activation_map(now);
+                if !transfer && self.state != State::JoiningWorld
                     && !(self.profile.modern() && self.state == State::AwaitWorldSelect)
                 {
+                    self.log.event(format_args!("map rejected: unsolicited world data state={}",
+                        super::auth::diagnostics::stage(&self.state)));
                     return Err("unsolicited world data".into());
                 }
                 let items = self
@@ -752,6 +756,11 @@ impl Session {
                     if let Some(crate::world::TileExtra::Tree(tree)) = &mut tile.extra {
                         tree.rebase(now);
                     }
+                }
+                if transfer {
+                    self.activation_reply("map");
+                    self.reset_for_world_entry();
+                    self.doors.awaiting_transfer_spawn = true;
                 }
                 self.scene_revision = self.scene_revision.wrapping_add(1);
                 self.world = Some(world);
@@ -1351,6 +1360,12 @@ impl Session {
             });
             self.spawn_position = self.avatars.local().map(|p| p.position);
             if self.profile.modern() && self.avatars.local_id == Some(id) {
+                if std::mem::take(&mut self.doors.awaiting_transfer_spawn) {
+                    // Landing on a portal must not immediately send us back.
+                    if let Some(pos) = self.spawn_position {
+                        self.arrived_at(pos);
+                    }
+                }
                 if let Some(color) = self.options.skin_color.take() {
                     self.set_skin(color)?;
                 }
@@ -1830,11 +1845,7 @@ impl Session {
         {
             return Err("world join requires a selector or loaded modern world".into());
         }
-        self.validation_pending = None;
-        self.validation = None;
-        self.sounds.clear();
-        self.talk_bubbles.clear();
-        self.dialog = None;
+        self.reset_for_world_entry();
         self.outgoing.push_back(wire::text_packet(
             3,
             &format!(
@@ -1846,6 +1857,16 @@ impl Session {
                 }
             ),
         ));
+        self.state = State::JoiningWorld;
+        self.deadline = Some(self.clock + Duration::from_secs(30));
+        Ok(())
+    }
+    fn reset_for_world_entry(&mut self) {
+        self.validation_pending = None;
+        self.validation = None;
+        self.sounds.clear();
+        self.talk_bubbles.clear();
+        self.dialog = None;
         self.world = None;
         self.spawn_position = None;
         self.trade = None;
@@ -1861,12 +1882,10 @@ impl Session {
         self.next_consumable = Duration::ZERO;
         self.interaction_hint.clear();
         self.pending.clear();
+        self.pending_bytes_upper_bound = 0;
         self.world_entry_error = None;
         self.world_requested = true;
         self.selector_exit_sent = false;
-        self.state = State::JoiningWorld;
-        self.deadline = Some(self.clock + Duration::from_secs(30));
-        Ok(())
     }
     pub fn world_button(&mut self, target: &str) -> Result<(), String> {
         if self.state != State::WorldSelectReady {
