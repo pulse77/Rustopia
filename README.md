@@ -1,11 +1,12 @@
-# Growtopia 2.994 reconstruction
+# Growtopia Windows client reconstruction
 
-Standalone Growtopia 2.994 Windows client reconstruction in Rust and Bevy. The
-runtime includes the title/menu flow, private-server guest login, item/media
-validation, world selection and loading, avatar movement, inventory, and ordinary
-block interactions. It uses the original game's asset and save formats. These
-features have limited private-fixture validation; full native-client parity is
-still in progress.
+The primary target is **Growtopia 5.62 on live servers**. This standalone
+Rust/Bevy client implements login, item and media validation, world selection,
+movement, inventory and block interactions. Live support is experimental.
+
+Windows 2.994 remains a historical reference and secondary compatibility
+target. Private server tests help catch regressions. Live compatibility
+requires separate verification against 5.62.
 
 ## GUI launcher
 
@@ -16,7 +17,7 @@ server ports and log paths. Settings persist between runs. See
 [tools/launcher/README.md](tools/launcher/README.md) for defaults, native limitations and build
 instructions.
 
-## Run the server and client
+## Run the private 2.994 test setup
 
 From this workspace root in PowerShell, start the supplied server:
 
