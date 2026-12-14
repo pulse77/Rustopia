@@ -13,7 +13,7 @@ static unsigned revision=0;
 static unsigned action_of(unsigned item) {
     return item<test_game.item_actions.size()?test_game.item_actions[item]:0;
 }
-static bool door_item(unsigned item) { return action_of(item)==2 && item!=1682; }
+static bool door_item(unsigned item) { return (action_of(item)==2 && item!=1682) || action_of(item)==26; }
 static void publish(unsigned index) {
     auto packet=test_game.lock_update(index);
     for(auto& entry:world_players) send_bytes(entry.first,packet);
@@ -23,7 +23,7 @@ static void write_special(unsigned i) {
     auto& info=special.at(i);
     auto action=action_of(test_game.foreground[i]);
     wire::Writer body(256);
-    if(action==2) { body.u8(1); body.str16(info.label); body.u8(0); }
+    if(action==2 || action==26) { body.u8(1); body.str16(info.label); body.u8(0); }
     if(action==10) { body.u8(2); body.str16(info.label); body.u32(info.owner); }
     if(action==46) { body.u8(11); body.u32(info.owner); body.str16(info.label); }
     tile.extra=body.data;
@@ -61,6 +61,14 @@ static void use_door(ENetPeer* peer,Session& s,unsigned i) {
     auto split=info.target.find(':');
     auto world=info.target.substr(0,split);
     auto id=split==std::string::npos?std::string():info.target.substr(split+1);
+    // Prefer an actual world name. Also accept an unambiguous bare local door ID.
+    if(split==std::string::npos && world!=travel::world() && world!=travel::other()) {
+        for(const auto& [index,other]:special) {
+            if(other.id==world && door_item(test_game.foreground[index])) {
+                id=world; world.clear(); break;
+            }
+        }
+    }
     if(!world.empty() && world!=travel::world()) {
         if(world==travel::other() && travel::other_port()) {
             call(peer,{V::str("OnSendToServer"),V::sint(travel::other_port()),V::sint(-1),
@@ -104,9 +112,9 @@ static bool tile_tool(ENetPeer* peer,Session& s,unsigned tool,unsigned x,unsigne
         return true;
     }
     auto action=action_of(tool);
-    bool place=action==2 || action==10 || action==12 || action==46;
+    bool place=action==2 || action==10 || action==12 || action==26 || action==31 || action==46;
     bool wrench=tool==32 && (door_item(fg) || action_of(fg)==10);
-    bool toggle=tool==18 && action_of(fg)==12;
+    bool toggle=tool==18 && (action_of(fg)==12 || action_of(fg)==31);
     if(!place && !wrench && !toggle) return false;
     if(s.respawn_at || !lock_reach(s,x,y) || !test_game.can_edit(i,s.user_id())) {
         if(toggle) return false;
@@ -127,6 +135,7 @@ static bool tile_tool(ENetPeer* peer,Session& s,unsigned tool,unsigned x,unsigne
     if(toggle) {
         tile.flags^=64;
         publish(i);
+        if(fg==598) say(peer,(tile.flags&64)?"Dragon Gate opened.":"Dragon Gate closed.");
         if(fg==1276) {
             for(auto& p:world_players) say(p.first,(tile.flags&64)?"Punch Jammer activated.":"Punch Jammer disabled.");
         }
@@ -137,7 +146,8 @@ static bool tile_tool(ENetPeer* peer,Session& s,unsigned tool,unsigned x,unsigne
     s.edit_door=int(i); s.edit_revision=info.revision;
     std::string script="embed_data|tilex|"+std::to_string(x)+"\nembed_data|tiley|"+std::to_string(y)+"\n";
     if(door_item(fg)) {
-        dialog(peer,"add_label_with_icon|big|Edit Door|left|"+std::to_string(fg)+"|\n"+script+
+        auto title=action_of(fg)==26?"Edit Portal":"Edit Door";
+        dialog(peer,std::string("add_label_with_icon|big|")+title+"|left|"+std::to_string(fg)+"|\n"+script+
             "add_text_input|label|Label|"+info.label+"|32|\nadd_text_input|destination|Destination|"+info.target+
             "|49|\nadd_textbox|Use WORLD:ID or :ID for this world.|left|\nadd_text_input|door_id|Door ID|"+info.id+
             "|24|\nadd_checkbox|public|Public|"+((tile.flags&128)?"1":"0")+"\nend_dialog|door_edit|Cancel|Save|\n");

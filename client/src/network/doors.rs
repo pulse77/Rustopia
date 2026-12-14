@@ -6,6 +6,7 @@ use super::*;
 pub(super) struct DoorState {
     pub checkpoint: Option<usize>,
     contact: Option<usize>,
+    pending: Option<([i32; 2], Duration)>,
     next_use: Duration,
     zoom: Option<Zoom>,
     wide: bool,
@@ -18,12 +19,105 @@ struct Zoom {
     to: f32,
 }
 
-fn usable(tile: &crate::world::Tile) -> bool {
-    matches!(tile.foreground, 6 | 12 | 410 | 1682 | 4722 | 11136)
+fn usable(tile: &crate::world::Tile, action: u8) -> bool {
+    matches!(action, 2 | 26)
+        || matches!(tile.foreground, 6 | 12 | 410 | 1682 | 4722 | 11136)
         || matches!(tile.extra, Some(crate::world::TileExtra::Door { .. }))
 }
 
 impl Session {
+    fn tile_action(&self, tile: &crate::world::Tile) -> u8 {
+        self.items
+            .as_ref()
+            .and_then(|db| db.records.get(tile.foreground as usize))
+            .map_or(0, |i| i.action)
+    }
+
+    fn standing_tile(&self) -> Option<([i32; 2], usize)> {
+        let p = self.avatars.local()?;
+        let tile = std::array::from_fn(|axis| {
+            ((p.position[axis] + p.size[axis] * 0.5) / 32.).floor() as i32
+        });
+        Some((
+            tile,
+            crate::interaction::index(self.world.as_ref()?, tile).ok()?,
+        ))
+    }
+
+    pub fn standing_door(&self) -> Option<[i32; 2]> {
+        if !self.profile.modern() {
+            return None;
+        }
+        let (pos, i) = self.standing_tile()?;
+        let tile = &self.world.as_ref()?.tiles[i];
+        (usable(tile, self.tile_action(tile)) && !matches!(tile.foreground, 410 | 4722))
+            .then_some(pos)
+    }
+
+    pub(super) fn arrived_at(&mut self, pos: [f32; 2]) {
+        if self.doors.pending.is_some() {
+            self.log.event(format_args!(
+                "activation position x={} y={}",
+                pos[0], pos[1]
+            ));
+        }
+        self.activation_reply("position");
+        // A teleport onto another portal is an arrival, not a new walk-in.
+        if let Some((_, i)) = self.standing_tile()
+            && self.tile_action(&self.world.as_ref().unwrap().tiles[i]) == 26
+        {
+            self.doors.contact = Some(i);
+        }
+    }
+
+    pub(super) fn activation_reply(&mut self, kind: &'static str) {
+        if let Some((tile, when)) = self.doors.pending.take() {
+            self.log.event(format_args!(
+                "activation reply={kind} tile={tile:?} elapsed_ms={}",
+                self.clock.saturating_sub(when).as_millis()
+            ));
+        }
+    }
+
+    pub(super) fn activation_notice(&mut self, text: &[u8]) {
+        if self.doors.pending.is_none() {
+            return;
+        }
+        let msg = String::from_utf8_lossy(&text[..text.len().min(512)]).to_ascii_lowercase();
+        for (key, hint) in [
+            ("door is private", "This door is private."),
+            (
+                "destination door not found",
+                "Destination door ID was not found.",
+            ),
+            (
+                "destination world unavailable",
+                "Destination world is unavailable.",
+            ),
+            ("set a destination", "Wrench the door to set a destination."),
+            ("door is locked", "This door is locked."),
+            ("door leads nowhere", "This door leads nowhere."),
+        ] {
+            if msg.contains(key) {
+                self.activation_reply(hint);
+                self.interaction_hint = hint.into();
+                return;
+            }
+        }
+        self.log
+            .event(format_args!("notice during activation (contents omitted)"));
+    }
+
+    pub(super) fn check_activation_timeout(&mut self, now: Duration) {
+        if self
+            .doors
+            .pending
+            .is_some_and(|(_, t)| now.saturating_sub(t) >= Duration::from_secs(4))
+        {
+            self.activation_reply("no position, dialog or transfer after 4s");
+            self.interaction_hint = "No door response. Check the destination and access.".into();
+        }
+    }
     /// E uses the nearest door in the immediate neighborhood. Right-click
     /// addresses a specific tile. Neither input predicts a destination.
     pub fn activate_nearby(&mut self) -> Result<bool, String> {
@@ -47,7 +141,7 @@ impl Session {
                 let Ok(i) = crate::interaction::index(world, [x, y]) else {
                     continue;
                 };
-                if !usable(&world.tiles[i]) {
+                if !usable(&world.tiles[i], self.tile_action(&world.tiles[i])) {
                     continue;
                 }
                 let distance = (x as f32 * 32. + 16. - cx).hypot(y as f32 * 32. + 16. - cy);
@@ -57,10 +151,36 @@ impl Session {
                 }
             }
         }
-        self.activate_tile(nearest.ok_or("Move closer to a door or checkpoint.")?)
+        let Some(tile) = nearest else {
+            self.log.event(format_args!(
+                "activate nearby rejected: no usable tile at [{tx},{ty}]"
+            ));
+            return Err("Move closer to a door or checkpoint.".into());
+        };
+        self.activate_tile(tile)
     }
 
     pub fn activate_tile(&mut self, tile: [i32; 2]) -> Result<bool, String> {
+        let result = self.queue_activation(tile);
+        let fg = self.world.as_ref().and_then(|w| {
+            crate::interaction::index(w, tile)
+                .ok()
+                .map(|i| w.tiles[i].foreground)
+        });
+        let status = match &result {
+            Ok(true) => "queued",
+            Ok(false) if self.clock < self.doors.next_use => "cooldown",
+            Ok(false) if self.dialog.is_some() => "dialog open",
+            Ok(false) => "ineligible tile or player",
+            Err(_) => "out of range or invalid",
+        };
+        self.log.event(format_args!(
+            "activate tile={tile:?} foreground={fg:?} status={status}"
+        ));
+        result
+    }
+
+    fn queue_activation(&mut self, tile: [i32; 2]) -> Result<bool, String> {
         if !self.profile.modern()
             || self.state != State::WorldLoaded
             || self.clock < self.doors.next_use
@@ -74,7 +194,7 @@ impl Session {
         }
         let world = self.world.as_ref().ok_or("No world loaded.")?;
         let i = crate::interaction::index(world, tile)?;
-        if !usable(&world.tiles[i]) {
+        if !usable(&world.tiles[i], self.tile_action(&world.tiles[i])) {
             return Ok(false);
         }
         for axis in 0..2 {
@@ -87,31 +207,32 @@ impl Session {
         // Even when standing between tiles, TX729 and TX777 send zero position.
         self.outgoing
             .push_back(crate::interaction::request(7, 0, [0.; 2], tile));
+        if matches!(self.tile_action(&world.tiles[i]), 2 | 26) || world.tiles[i].foreground == 6 {
+            self.doors.pending = Some((tile, self.clock));
+        }
         self.doors.next_use = self.clock + Duration::from_millis(200);
         self.interaction_hint.clear();
         Ok(true)
     }
 
-    pub(super) fn checkpoint_contact(&mut self) {
+    pub(super) fn activation_contact(&mut self) {
         if !self.profile.modern() {
             return;
         }
-        let (Some(world), Some(player)) = (&self.world, self.avatars.local()) else {
+        let Some((tile, i)) = self.standing_tile() else {
             return;
         };
-        let tile = std::array::from_fn(|axis| {
-            ((player.position[axis] + player.size[axis] * 0.5) / 32.).floor() as i32
-        });
-        let index = crate::interaction::index(world, tile)
-            .ok()
-            .filter(|i| world.tiles[*i].foreground == 410);
-        if index.is_none() {
+        let target = &self.world.as_ref().unwrap().tiles[i];
+        if target.foreground != 410 && self.tile_action(target) != 26 {
             self.doors.contact = None;
-        } else if index != self.doors.contact
-            && index != self.doors.checkpoint
+        } else if self.doors.contact != Some(i)
+            && (target.foreground != 410 || self.doors.checkpoint != Some(i))
+            && self.clock >= self.doors.next_use
+            && self.dialog.is_none()
+            && self.avatars.local().is_some_and(|p| !p.dead && !p.frozen)
             && self.activate_tile(tile) == Ok(true)
         {
-            self.doors.contact = index;
+            self.doors.contact = Some(i);
         }
     }
 

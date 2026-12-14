@@ -347,3 +347,15 @@ fn duct_background_and_toggle_doors_preserve_distinct_collision_rules() {
         assert_eq!(p.position[0] > 160., passes, "item{id} flags{flag}");
     }
 }
+
+#[test]
+fn dragon_gate_open_flag_controls_collision() {
+    let (mut world, db, mut player) = scene();
+    assert_eq!(db.records[598].collision_type, 4);
+    world.tiles[27].foreground = 598;
+    move_right(&mut player, &world, &db);
+    assert!(player.position[0] + player.size[0] <= 96.);
+    world.tiles[27].flags |= 64;
+    move_right(&mut player, &world, &db);
+    assert!(player.position[0] > 96.);
+}

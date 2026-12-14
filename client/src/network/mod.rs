@@ -120,7 +120,8 @@ impl Connection {
             .transpose()?
             .filter(|db| db.version >= 12);
         let transport = options.transport;
-        let session = session::Session::with_options(name, wire_cache, options)?;
+        let mut session = session::Session::with_options(name, wire_cache, options)?;
+        session.start_log();
         let (host, peer) = Self::open_transport(endpoint, transport)?;
         Ok(Self {
             host,
@@ -184,6 +185,7 @@ impl Connection {
         if let Err(error) = self.poll_inner() {
             self.session.fail(error);
         }
+        self.session.log.state(&self.session.state);
         if matches!(self.session.state, State::Failed(_)) {
             self.host.peer_mut(self.peer).reset();
         }
@@ -271,6 +273,7 @@ impl Connection {
     }
     fn flush_outgoing(&mut self) -> Result<(), String> {
         while let Some(outgoing) = self.session.take_outgoing_packet() {
+            let activation = outgoing.bytes.starts_with(&[4, 0, 0, 0, 7]);
             let packet = if outgoing.reliable {
                 Packet::reliable(outgoing.bytes)
             } else {
@@ -280,6 +283,12 @@ impl Connection {
                 .peer_mut(self.peer)
                 .send(0, &packet)
                 .map_err(|e| e.to_string())?;
+            if activation {
+                self.session.log.event(format_args!(
+                    "activation submitted subtype=7 reliable={}",
+                    outgoing.reliable
+                ));
+            }
         }
         self.host.flush();
         Ok(())

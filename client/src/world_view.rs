@@ -1301,7 +1301,7 @@ impl WorldRenderer {
                         if !background && id == 696 && world.tiles[i].flags & 0x40 != 0 {
                             frame[0] += 1 + ((players.visual_time.as_millis() / 125) % 2) as u32;
                         } else if !background
-                            && matches!(id, 1240 | 1276 | 1278)
+                            && matches!(id, 598 | 1240 | 1276 | 1278 | 4352 | 5032)
                             && tile.flags & 64 != 0
                         {
                             frame[0] += 1;

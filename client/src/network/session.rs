@@ -137,7 +137,10 @@ impl AdmissionTraffic {
 #[path = "player_stats.rs"]
 mod player_stats;
 
+#[path = "session_log.rs"]
+mod session_log;
 pub struct Session {
+    pub(super) log: session_log::SessionLog,
     doors: doors::DoorState,
     social: social::Social,
     trade: Option<trade::Trade>,
@@ -203,6 +206,11 @@ const VERIFICATION_NOTICE: &str = "Account verification required. Check your reg
 const ADMISSION_TIMEOUT: &str = "Waiting for login acceptance timed out";
 
 impl Session {
+    pub(super) fn start_log(&mut self) {
+        self.log = session_log::SessionLog::open();
+        self.log.event(format_args!("profile={:?}", self.profile));
+        self.log.state(&self.state);
+    }
     pub fn new(name: &str) -> Result<Self, String> {
         Self::with_cache(name, None)
     }
@@ -211,6 +219,7 @@ impl Session {
             return Err("guest name must contain 1..18 ASCII letters or digits".into());
         }
         Ok(Self {
+            log: Default::default(),
             doors: Default::default(),
             social: Default::default(),
             trade: None,
@@ -356,6 +365,7 @@ impl Session {
             return Ok(());
         }
         self.clock = now;
+        self.check_activation_timeout(now);
         self.advance_zoom();
         self.expire_notice();
         if self
@@ -489,6 +499,9 @@ impl Session {
             return false;
         }
         if let Some(bytes) = wire::field(text, b"msg") {
+            if !generic && !rejected && self.state == State::WorldLoaded {
+                self.activation_notice(bytes);
+            }
             let line = String::from_utf8_lossy(&bytes[..bytes.len().min(512)]);
             // Generic text may contain private fields. Only use fixed labels there.
             let safe = if generic { Self::known_login_notice(&line) } else { Some(line.as_ref()) };
@@ -786,6 +799,17 @@ impl Session {
                             now,
                             self.profile,
                         )?;
+                        let updated = &world.tiles[index];
+                        if items
+                            .records
+                            .get(updated.foreground as usize)
+                            .is_some_and(|fg| crate::interaction::special_foreground(fg.action))
+                        {
+                            self.log.event(format_args!(
+                                "tile update tile={tile:?} foreground={} flags={:#x}",
+                                updated.foreground, updated.flags
+                            ));
+                        }
                     }
                     12 => crate::interaction::tree_change(
                         self.world.as_mut().ok_or("tree update requires world")?,
@@ -949,6 +973,20 @@ impl Session {
             }
             return Ok(());
         }
+        if self.state == State::WorldLoaded {
+            match name.as_slice() {
+                b"OnSendToServer" => self.activation_reply("redirect"),
+                b"OnRequestWorldSelectMenu" => self.activation_reply("selector"),
+                b"OnFailedToEnterWorld" => self.activation_reply("entry denied"),
+                b"OnDialogRequest" => self.activation_reply("dialog"),
+                b"OnConsoleMessage" | b"OnTextOverlay" => {
+                    if let Some(Variant::String(text)) = &slots[1] {
+                        self.activation_notice(text);
+                    }
+                }
+                _ => {}
+            }
+        }
         if name == b"SetHasGrowID" || name == b"GrowIDChanged" {
             // Windows1401adbec /1401ade94, NetGame+0x1f4. Read all arguments
             // before changing state so malformed callbacks cannot partially commit.
@@ -1066,6 +1104,9 @@ impl Session {
                             player.set_freeze_state(0);
                         }
                         player.correct_for_profile(pos, self.profile)?;
+                        if player.local {
+                            self.arrived_at(pos);
+                        }
                     }
                     b"OnSetFreezeState" => {
                         let value = match slots[1] {
@@ -1295,6 +1336,17 @@ impl Session {
     }
     pub fn close_dialog(&mut self, submit: bool) {
         if let Some(dialog) = self.dialog.take() {
+            if matches!(dialog.name.as_str(), "door_edit" | "portal_edit") {
+                let destination = dialog
+                    .inputs
+                    .iter()
+                    .find(|v| matches!(v.name.as_str(), "destination" | "target"));
+                self.log.event(format_args!(
+                    "door dialog submit={submit} destination_set={} has_separator={}",
+                    destination.is_some_and(|i| !i.value.is_empty()),
+                    destination.is_some_and(|i| i.value.contains(':'))
+                ));
+            }
             if self.profile.modern() && dialog.name == "seed_diary_tutorial" {
                 if submit {
                     self.outgoing
@@ -1396,7 +1448,7 @@ impl Session {
             }
         }
         self.spawn_position = self.avatars.local().map(|p| p.position);
-        self.checkpoint_contact();
+        self.activation_contact();
         self.pickup_pending.retain(|_, deadline| now < *deadline);
         if let Some(player) = self.avatars.local() {
             let p = player.position;
@@ -1579,6 +1631,19 @@ impl Session {
                 self.next_edit = self.clock + Duration::from_millis(200);
                 return Ok(false);
             }
+        }
+        if crate::interaction::special_foreground(item.action)
+            || matches!(id, 18 | 32)
+                && self
+                    .items
+                    .as_ref()
+                    .and_then(|db| db.records.get(world.tiles[i].foreground as usize))
+                    .is_some_and(|fg| crate::interaction::special_foreground(fg.action))
+        {
+            self.log.event(format_args!(
+                "tile edit queued tile={tile:?} item={id} foreground={}",
+                world.tiles[i].foreground
+            ));
         }
         let mut packet = crate::interaction::request(3, id as u32, player.position, tile);
         if x + 16. < player.position[0] + player.size[0] * 0.5 {

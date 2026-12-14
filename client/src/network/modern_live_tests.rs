@@ -601,3 +601,69 @@ fn door_between_fixture_worlds() {
         s.avatars.local().unwrap().position[0] == 51. * 32.
     });
 }
+
+#[test]
+#[ignore = "requires fresh isolated modern listener"]
+fn gates_and_walk_in_portals() {
+    let mut c = join_guest("GateProbe");
+    for (id, x, y) in [(598, 49, 23), (544, 51, 24), (546, 48, 24), (12, 51, 23)] {
+        c.session.send_chat(&format!("/give {id} 1")).unwrap();
+        wait(&mut c, "give", |s| s.inventory.quantity(id) == 1);
+        c.session.inventory.select(id);
+        edit(&mut c, [x, y]);
+        wait(&mut c, "placement", |s| {
+            s.world.as_ref().unwrap().tiles[(x + y * 100) as usize].foreground == id
+                && s.inventory.quantity(id) == 0
+        });
+    }
+    c.session.inventory.select(18);
+    assert!(c.session.activate_tile([51, 23]).unwrap());
+    wait(&mut c, "unset door feedback", |s| {
+        s.interaction_hint.contains("set a destination")
+    });
+    for open in [true, false] {
+        edit(&mut c, [49, 23]);
+        wait(&mut c, "gate toggle", |s| {
+            let t = &s.world.as_ref().unwrap().tiles[2349];
+            t.foreground == 598 && (t.flags & 64 != 0) == open
+        });
+    }
+    c.session.inventory.select(32);
+    for (x, y, id, target) in [
+        (51, 24, "ORANGE", ":BLUE"),
+        (48, 24, "BLUE", ":ORANGE"),
+        (51, 23, "DOOR", "BLUE"),
+    ] {
+        edit(&mut c, [x, y]);
+        dialog(&mut c, "door_edit");
+        let d = c.session.dialog.as_mut().unwrap();
+        for (key, value) in [("door_id", id), ("destination", target)] {
+            d.inputs.iter_mut().find(|i| i.name == key).unwrap().value = value.into();
+        }
+        d.checkboxes[0].checked = true;
+        c.session.close_dialog(true);
+        wait(&mut c, "portal saved", |s| {
+            s.world.as_ref().unwrap().tiles[(x + y * 100) as usize].flags & 128 != 0
+        });
+    }
+    move_to(&mut c, [1632., 768.]);
+    wait(&mut c, "walk through orange", |s| {
+        s.avatars.local().unwrap().position[0] == 1536.
+    });
+    c.move_players(crate::avatar::Input::default(), 0.);
+    std::thread::sleep(Duration::from_millis(250));
+    c.poll();
+    assert_eq!(c.session.avatars.local().unwrap().position[0], 1536.);
+    move_to(&mut c, [1600., 768.]);
+    move_to(&mut c, [1536., 768.]);
+    wait(&mut c, "re-enter blue", |s| {
+        s.avatars.local().unwrap().position[0] == 1632.
+    });
+    move_to(&mut c, [1632., 736.]);
+    let tile = c.session.standing_door().unwrap();
+    assert_eq!(tile, [51, 23]);
+    assert!(c.session.activate_tile(tile).unwrap());
+    wait(&mut c, "bare local ID", |s| {
+        s.avatars.local().unwrap().position[0] == 1536.
+    });
+}

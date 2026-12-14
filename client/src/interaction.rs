@@ -40,7 +40,7 @@ pub fn ordinary(action: u8) -> bool {
 /// Modern doors, writable signs, switches and heart monitors. Their full
 /// configuration is supplied separately by the server's tile update.
 pub fn special_foreground(action: u8) -> bool {
-    matches!(action, 2 | 10 | 12 | 46)
+    matches!(action, 2 | 10 | 12 | 26 | 31 | 46)
 }
 
 /// Windows cursor1401bb140 classifies consumables by ItemInfo action, not ID.

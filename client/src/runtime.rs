@@ -2083,10 +2083,14 @@ fn move_players(
             .connection
             .as_ref()
             .is_some_and(|c| c.session.dialog.is_some());
+    let door = client
+        .connection
+        .as_ref()
+        .and_then(|c| c.session.standing_door());
+    let up_pressed = keys.just_pressed(KeyCode::KeyW) || keys.just_pressed(KeyCode::ArrowUp);
     let jump = active
-        && (keys.pressed(KeyCode::KeyW)
-            || keys.pressed(KeyCode::ArrowUp)
-            || keys.pressed(KeyCode::Space));
+        && (keys.pressed(KeyCode::Space)
+            || (door.is_none() && (keys.pressed(KeyCode::KeyW) || keys.pressed(KeyCode::ArrowUp))));
     let input = crate::avatar::Input {
         left: active && (keys.pressed(KeyCode::KeyA) || keys.pressed(KeyCode::ArrowLeft)),
         right: active && (keys.pressed(KeyCode::KeyD) || keys.pressed(KeyCode::ArrowRight)),
@@ -2115,7 +2119,14 @@ fn move_players(
                 connection.session.interaction_hint = e;
             }
         }
-        if active && keys.just_pressed(KeyCode::KeyE) {
+        if active
+            && up_pressed
+            && let Some(tile) = door
+        {
+            if let Err(e) = connection.session.activate_tile(tile) {
+                connection.session.interaction_hint = e;
+            }
+        } else if active && keys.just_pressed(KeyCode::KeyE) {
             if let Err(e) = connection.session.activate_nearby() {
                 connection.session.interaction_hint = e;
             }
