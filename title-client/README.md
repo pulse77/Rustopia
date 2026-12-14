@@ -6,8 +6,11 @@ A standalone Windows client reconstruction with title menus, private-server worl
 window, input, rendering and audio, and reads the original RTTEX, RTFONT and
 VariantDB save formats directly. It never launches or calls Growtopia.exe.
 
-Use `--protocol 5.62` for modern multiplayer (wire protocol 228). The CLI
-defaults to 2.994. The GUI offers 5.62 first for new settings. See the
+Opening the EXE directly defaults to silent **Live** mode on 5.62 (wire protocol 228).
+In the Online menu, open **Server** and choose **Custom** to enter an IP and port.
+Switching clears sign-in details and keeps the custom address for this run.
+Explicit server and protocol arguments keep their original behavior. For the
+legacy fixture, launch with `--protocol 2.994 --no-audio`. See the
 [5.62 multiplayer guide](../docs/5.59-packets/20261213T050929569Z-pid1240/README.md)
 for a two-world fixture, controls, catalog provenance and test results.
 This is captured protocol support, not complete modern-client parity. Production

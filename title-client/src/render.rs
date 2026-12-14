@@ -38,6 +38,8 @@ impl Page {
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Action {
+    TargetMenu,
+    SelectTarget(bool),
     Page(Page),
     Quit,
     Field(usize),
@@ -878,6 +880,7 @@ impl LoginMode {
 
 /// Authentication display data. The token is intentionally absent.
 pub struct AuthView<'a> {
+    pub target_open: bool,
     pub account_mode: bool,
     pub username: &'a str,
     pub password: &'a str,
@@ -1119,25 +1122,15 @@ pub fn compose(
                     };
                     draw_field(c, res, v, 0, field, &v.settings.name, height, true);
                 }
-                // Custom convenience field; this is not part of the native 2.994 menu.
-                let server_y = if show_name { top + y(88.) } else { top + y(8.) };
                 let live = v.auth.server.is_none();
-                c.text(f, if live { "Live game server" } else { "Server (IP:port):" }, labelx, server_y, s, WHITE, false);
-                draw_field(
-                    c,
-                    res,
-                    v,
-                    6,
-                    Rect {
-                        x: labelx,
-                        y: server_y + y(55.),
-                        w: x(420.),
-                        h: height + y(5.),
-                    },
-                    if live { "Automatic selection" } else { v.server_address },
-                    height,
-                    !live,
-                );
+                let server_y = if show_name { top + y(88.) } else { top + y(8.) };
+                if !live {
+                    c.text(f, "Server (IP:port):", labelx, server_y, s, WHITE, false);
+                    let field = Rect {
+                        x: labelx, y: server_y + y(55.), w: x(420.), h: height + y(5.),
+                    };
+                    draw_field(c, res, v, 6, field, v.server_address, height, true);
+                }
                 if v.login_mode == LoginMode::Legacy {
                     let check = Rect {
                         x: x(512.),
@@ -1320,7 +1313,9 @@ pub fn compose(
                     } else {
                         "Guest mode does not authenticate an account. Enter a guest name, server address and click Connect."
                     };
-                    let (explanation_y, explanation_w) = if v.auth.account_mode {
+                    let (explanation_y, explanation_w) = if live {
+                        (top + y(10.), x(425.))
+                    } else if v.auth.account_mode {
                         (server_y + y(150.), x(430.))
                     } else {
                         (server_y + y(120.), x(930.))
@@ -1359,6 +1354,36 @@ pub fn compose(
                     MUTED_BLUE,
                     Action::Toggle(99),
                 );
+                // Draw last so menu rows cover underlying fields and win hit testing.
+                let enabled = !v.auth.state.is_busy() && !v.auth.state.is_authenticated();
+                let header = Rect { x: labelx, y: y(18.), w: x(420.), h: y(58.) };
+                let (font, scale) = res.font(y(34.));
+                let color = if enabled { WHITE } else { [190, 210, 220, 200] };
+                c.rect(header, [15, 57, 78, 255]);
+                c.outline(header, color, 2.);
+                c.text(font, if live { "Server: Live" } else { "Server: Custom" },
+                    labelx + x(14.), y(28.), scale, color, false);
+                for row in 0..7 {
+                    let n = row as f32;
+                    c.rect(Rect { x: labelx + x(379. + n * 2.), y: y(40. + n * 2.),
+                        w: x(28. - n * 4.), h: y(2.5) }, color);
+                }
+                if enabled {
+                    c.hits.push(Hit { rect: header, action: Action::TargetMenu });
+                    if v.auth.target_open {
+                        for (index, value, label) in [(0., true, "Live"), (1., false, "Custom")] {
+                            let row = Rect { y: y(76. + index * 58.), ..header };
+                            let action = Action::SelectTarget(value);
+                            let bg = if v.hover == Some(action) { [44, 143, 179, 255] }
+                                else { [22, 77, 103, 255] };
+                            c.rect(row, bg);
+                            c.outline(row, [147, 202, 226, 255], 1.);
+                            c.text(font, label, labelx + x(14.), row.y + y(10.), scale,
+                                if live == value { [255, 232, 147, 255] } else { WHITE }, false);
+                            c.hits.push(Hit { rect: row, action });
+                        }
+                    }
+                }
             }
             Page::Options => {
                 let scroll = v.scroll * ys;

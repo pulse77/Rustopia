@@ -173,7 +173,9 @@ impl Options {
         let mut benchmark_window = false;
         let mut benchmark_samples = 120;
         let mut args = std::env::args().skip(1);
+        let mut desktop_defaults = true;
         while let Some(arg) = args.next() {
+            desktop_defaults &= matches!(arg.as_str(), "--screen" | "--size" | "--no-audio" | "--assets" | "--save" | "--time");
             match arg.as_str() {
                 "--benchmark" | "--benchmark-window" => {
                     benchmark_window = arg == "--benchmark-window";
@@ -420,6 +422,14 @@ impl Options {
         if official_login_connect && (server.is_some() || discover.is_some()) {
             return Err("Account connections require the server returned by discovery.".into());
         }
+        // A plain desktop launch uses the live menu. Explicit CLI profiles,
+        // fixtures and probes retain their existing defaults.
+        if desktop_defaults {
+            // Match the verified silent desktop path, including media selection.
+            no_audio = true;
+            live = true;
+            connection_options.profile = crate::protocol::ProtocolVersion::Modern562;
+        }
         if live {
             if !connection_options.profile.modern() || server.is_some() || discover.is_some()
                 || custom_auth || network_probe || official_login_probe.is_some() || official_login_connect
@@ -429,7 +439,7 @@ impl Options {
                 return Err("--live requires interactive --protocol 5.62 without server overrides, templates, probes or smoke tests".into());
             }
             auth_account_mode = true;
-            auth_server.clear();
+
         }
         if network_probe && server.is_none() {
             let (host, port) = discover
@@ -475,6 +485,11 @@ impl Options {
                 || items.is_some())
         {
             return Err("--check-items is a standalone offline check".into());
+        }
+        if root.is_none() && live {
+            root = std::env::var_os("LOCALAPPDATA")
+                .map(|base| PathBuf::from(base).join("Growtopia"))
+                .filter(|p| p.join("interface/large/game_title.rttex").is_file());
         }
         let root = match root {
             Some(p) => p,
@@ -583,6 +598,8 @@ fn find_assets() -> Option<PathBuf> {
 struct Client {
     endpoint: Option<std::net::SocketAddr>,
     server_address: String,
+    target_open: bool,
+    custom_options: Option<crate::network::ConnectionOptions>,
     discover: Option<(String, u16)>,
     discovery_job: Option<crate::network::discovery::Job>,
     discovered_meta: Option<String>,
@@ -643,6 +660,7 @@ impl Client {
         View {
             login_mode: crate::render::LoginMode::from_options(&self.connection_options),
             auth: crate::render::AuthView {
+                target_open: self.target_open,
                 account_mode: self.auth_account_mode,
                 username: &self.auth_username,
                 password: &self.auth_password,
@@ -665,6 +683,7 @@ impl Client {
         }
     }
     fn navigate(&mut self, page: Page, time: f32) {
+        self.target_open = false;
         if page != Page::Online {
             self.auth_password.clear();
             self.cancel_auth();
@@ -919,9 +938,48 @@ impl Client {
         self.dirty = true;
         self.navigate(Page::Online, time);
     }
+    fn select_target(&mut self, live: bool) {
+        self.target_open = false;
+        if self.live == live || self.auth.state.is_busy() || self.auth.state.is_authenticated() {
+            return;
+        }
+        self.cancel_auth();
+        self.discovery_job = None;
+        self.connection = None;
+        self.endpoint = None;
+        self.discovered_meta = None;
+        self.auth_username.clear();
+        self.auth_password.clear();
+        self.settings.use_grow_id = false;
+        self.settings.password.clear();
+        self.focused = None;
+        self.selected = false;
+        self.message = None;
+        self.live = live;
+        self.auth_account_mode = live;
+        if live {
+            let options = crate::network::ConnectionOptions {
+                profile: crate::protocol::ProtocolVersion::Modern562,
+                ..Default::default()
+            };
+            self.custom_options = Some(std::mem::replace(&mut self.connection_options, options));
+            self.auth.state = AuthState::LoggedOut;
+        } else {
+            if let Some(options) = self.custom_options.take() {
+                self.connection_options = options;
+            }
+            self.auth.state = AuthState::Guest;
+        }
+    }
+
     fn action(&mut self, action: Action, time: f32) -> bool {
         self.dirty = true;
         match action {
+            Action::TargetMenu => {
+                self.focused = None;
+                self.target_open = !self.target_open;
+            }
+            Action::SelectTarget(live) => self.select_target(live),
             Action::DialogCancel | Action::DialogSubmit => {
                 if let Some(connection) = &mut self.connection {
                     connection
@@ -1599,6 +1657,8 @@ pub fn run() -> Result<(), String> {
     let fullscreen = settings.fullscreen;
     let client = Client {
         endpoint: opts.server,
+        target_open: false,
+        custom_options: None,
         server_address: opts
             .server
             .map(|endpoint| endpoint.to_string())
@@ -2322,6 +2382,19 @@ fn input(
     if client.hover != hover {
         client.hover = hover;
         client.dirty = true;
+    }
+    if client.target_open {
+        if keys.just_pressed(KeyCode::Escape) {
+            client.target_open = false;
+            client.dirty = true;
+        } else if mouse.just_pressed(MouseButton::Left) {
+            match hover {
+                Some(Action::SelectTarget(live)) => client.select_target(live),
+                _ => client.target_open = false,
+            }
+            client.dirty = true;
+        }
+        return;
     }
     if keys.just_pressed(KeyCode::Escape) {
         if client.page == Page::Online
@@ -3227,6 +3300,28 @@ fn smoke(
                     .iter()
                     .any(|h| h.action == Action::Field(0))
             );
+            let fixture_endpoint = client.endpoint;
+            let profile = client.connection_options.profile;
+            let address = client.server_address.clone();
+            let menu_hits = |client: &Client| {
+                let mut canvas = Canvas::new(1024, 768);
+                render::compose(&mut canvas, &client.resources, &client.view(t), &client.secondary);
+                canvas.hits
+            };
+            assert!(menu_hits(&client).iter().any(|hit| hit.action == Action::TargetMenu));
+            client.action(Action::TargetMenu, t);
+            assert!(menu_hits(&client).iter().any(|hit| hit.action == Action::SelectTarget(true)));
+            client.action(Action::SelectTarget(true), t);
+            assert!(client.live && client.connection_options.profile.modern());
+            assert!(!menu_hits(&client).iter().any(|hit| matches!(hit.action, Action::Field(6 | 7))));
+            client.auth_password = "smoke-only".into();
+            client.action(Action::TargetMenu, t);
+            client.action(Action::SelectTarget(false), t);
+            assert!(!client.live && client.auth_password.is_empty());
+            assert_eq!(client.connection_options.profile, profile);
+            assert_eq!(client.server_address, address);
+            client.endpoint = fixture_endpoint;
+            assert!(menu_hits(&client).iter().any(|hit| hit.action == Action::Field(6)));
             client.action(Action::Field(0), t);
             client.selected = true;
             keyboard.write(KeyboardInput {
@@ -3338,7 +3433,7 @@ fn smoke(
         9 => {
             client.navigate(Page::Title, t);
         }
-        10 => {
+        10 if client.endpoint.is_some() || client.discover.is_some() => {
             if !client.smoke_connect_started {
                 client.navigate(Page::Online, t);
                 client.settings.use_grow_id = false;

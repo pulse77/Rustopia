@@ -178,6 +178,7 @@ pub fn run(
     let secondary = SecondaryState::new(&Save::default());
     let auth_state = crate::network::auth::AuthState::LoggedOut;
     let auth = crate::render::AuthView {
+        target_open: false,
         account_mode: false,
         username: "",
         password: "",
@@ -499,6 +500,7 @@ fn window_frame(
         .unwrap();
     let auth_state = crate::network::auth::AuthState::LoggedOut;
     let auth = crate::render::AuthView {
+        target_open: false,
         account_mode: false,
         username: "",
         password: "",
