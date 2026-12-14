@@ -27,6 +27,8 @@
 
 ## What helped most during reverse engineering
 
+- Analysis runs through the `reverse-engineer-anything` skill and the Ghidra project; the reference split and the repeatable loop are documented in `docs/research/reverse-engineering-workflow.md`. In short: the target is **5.62**, but the readable evidence comes from older builds — Android `libgrowtopia.so` for named functions and dense strings (discovery map), Windows 2.994 `Growtopia.exe` for the logic closest to the modern Windows client (behavior reference) — and 5.62 captures, logs, `items.dat` and assets stay the authority. Android offsets and names are never Windows layout evidence; always pass the explicit program name to Ghidra.
+
 - Use Android's named functions as a discovery map. Names such as `MainMenuCreate`, `OnlineMenuCreate`, `Background_Default`, `Surface::LoadRTTexture` and `RTFont::Load` substantially accelerated identification of the corresponding Windows routines. Android naming is supporting evidence, not proof of Windows behavior.
 - Corroborate each match in Windows using strings and their cross-references, constants, call structure, asset filenames, and file bytes. Most title behavior was established through Ghidra decompilation, with focused assembly checks and asset inspection where needed.
 - Reuse the existing analyzed Ghidra project and saved annotations. Confirm program identity; always specify the program explicitly. Save verified annotations and retain raw results and source-to-binary mappings under `docs/evidence/`.

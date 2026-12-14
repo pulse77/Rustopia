@@ -14,5 +14,9 @@ Paths inside documents are repository-relative. Screenshots are not published;
 see the root `.gitignore` for the reason and for the build/validation directories
 where generated images belong.
 
+Start with `research/reverse-engineering-workflow.md` for how behavior is
+recovered: the target is 5.62 live, while the readable evidence comes from the
+Android 2.994 library and the Windows 2.994 executable, via REA and Ghidra.
+
 The client lives in `client/`, the server fixture material in `server/`, helper
 tooling in `tools/`, and the runnable entry points in `scripts/`.

@@ -8,6 +8,12 @@ Windows 2.994 remains a historical reference and secondary compatibility
 target. Private server tests help catch regressions. Live compatibility
 requires separate verification against 5.62.
 
+Recovered behavior is traced with the `reverse-engineer-anything` skill and
+Ghidra over the Android 2.994 library and the Windows 2.994 executable, because
+those builds are far easier to read than the live one; 5.62 captures, logs and
+assets remain the authority. The process and its reporting rules are in
+[docs/research/reverse-engineering-workflow.md](docs/research/reverse-engineering-workflow.md).
+
 ## GUI launcher
 
 Double-click `GrowtopiaLauncher.exe` or `scripts/run-launcher.bat` in the workspace root.
