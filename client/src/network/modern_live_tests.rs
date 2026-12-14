@@ -42,6 +42,19 @@ fn edit(c: &mut Connection, tile: [i32; 2]) {
         std::thread::sleep(Duration::from_millis(20));
     }
 }
+fn click(c: &mut Connection, name: &str) {
+    let index = c
+        .session
+        .dialog
+        .as_ref()
+        .unwrap()
+        .records
+        .iter()
+        .position(|r| matches!(r,crate::dialog::Record::Button{name:n,..} if n==name))
+        .unwrap();
+    assert!(c.session.click_dialog_button(index));
+}
+
 fn dialog(c: &mut Connection, name: &str) {
     wait(c, name, |s| {
         s.dialog.as_ref().is_some_and(|d| d.name == name)
@@ -101,18 +114,6 @@ fn modern559_live_private_fixture_gameplay() {
         c.session.dialog.as_ref().unwrap().popup_name.as_deref(),
         Some("WrenchMenu")
     );
-    let click = |c: &mut Connection, name: &str| {
-        let index = c
-            .session
-            .dialog
-            .as_ref()
-            .unwrap()
-            .records
-            .iter()
-            .position(|r| matches!(r,crate::dialog::Record::Button{name:n,..} if n==name))
-            .unwrap();
-        assert!(c.session.click_dialog_button(index));
-    };
     click(&mut c, "seed_diary_customization");
     dialog(&mut c, "seed_diary_tutorial");
     c.session.close_dialog(true);
@@ -700,4 +701,24 @@ fn catalog_special_tiles() {
                 && s.inventory.quantity(id) == 0
         });
     }
+}
+
+#[test]
+#[ignore = "requires fresh isolated modern listener"]
+fn adventure_door_primary_click() {
+    let mut c = join_guest("DoorClick");
+    move_to(&mut c, [46. * 32., 768.]);
+    assert!(c.session.activate_nearby().unwrap());
+    wait(&mut c, "portal", |s| {
+        s.avatars.local().unwrap().position[0] == 54. * 32.
+    });
+    std::thread::sleep(Duration::from_millis(220));
+    c.poll();
+    c.session.inventory.select(18);
+    assert!(c.session.primary_pointer([54. * 32. + 16., 784.], true).unwrap());
+    dialog(&mut c, "adventure_door");
+    click(&mut c, "button1");
+    wait(&mut c, "adventure return", |s| {
+        s.avatars.local().unwrap().position[0] == 46. * 32.
+    });
 }

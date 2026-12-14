@@ -2660,7 +2660,10 @@ fn input(
                                 .session
                                 .activate_tile(position.map(|v| (v / 32.).floor() as i32))
                         } else {
-                            connection.session.interact_at(position)
+                            connection.session.primary_pointer(
+                                position,
+                                mouse.just_pressed(MouseButton::Left),
+                            )
                         };
                         if let Err(error) = result {
                             connection.session.interaction_hint = error;

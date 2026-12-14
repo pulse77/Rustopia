@@ -995,3 +995,18 @@ fn delayed_world_burst_preserves_deadlines_and_arrival_order() {
     s.receive(&packet, Duration::from_millis(201)).unwrap();
     assert!(s.pending.is_empty());
 }
+
+#[test]
+fn standing_door_pointer_sends_one_activation_instead_of_punching() {
+    for id in [1682, 12, 11136] {
+        let mut s = modern();
+        s.inventory.selected = 18;
+        s.world.as_mut().unwrap().tiles[25].foreground = id;
+        assert_eq!(s.standing_door(), Some([1, 3]));
+        assert!(s.primary_pointer([48., 112.], true).unwrap());
+        assert_eq!(s.take_outgoing().unwrap(), crate::interaction::request(7, 0, [0.; 2], [1, 3]));
+        s.tick(Duration::from_millis(300)).unwrap();
+        assert!(!s.primary_pointer([48., 112.], false).unwrap());
+        assert!(s.take_outgoing().is_none());
+    }
+}

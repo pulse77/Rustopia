@@ -1542,6 +1542,19 @@ impl Session {
             .map(|p| p.net_id)
             .min()
     }
+    /// Primary pointer input repeats while held for ordinary edits. Enter the
+    /// door underfoot only on the press, never falling through to a punch.
+    pub fn primary_pointer(&mut self, point: [f32; 2], pressed: bool) -> Result<bool, String> {
+        if self.inventory.selected == 18
+            && let Some(tile) = self.standing_door()
+            && point.iter().all(|v| v.is_finite())
+            && point.map(|v| (v / 32.).floor() as i32) == tile
+        {
+            return if pressed { self.activate_tile(tile) } else { Ok(false) };
+        }
+        self.interact_at(point)
+    }
+
     pub fn interact_at(&mut self, point: [f32; 2]) -> Result<bool, String> {
         if point
             .iter()
