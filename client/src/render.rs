@@ -273,6 +273,37 @@ impl Resources {
                 assets::load_texture(root.join(name)).map_err(|e| format!("{name}: {e}"))?,
             );
         }
+        // The supplied JPEG uses black for the transparent backdrop.
+        let logo_name = "rustopia_logo_gemini1.jpeg";
+        let bundled = std::env::current_exe()
+            .ok()
+            .and_then(|exe| Some(exe.parent()?.join("assets").join(logo_name)))
+            .filter(|path| path.is_file());
+        let path = bundled.unwrap_or_else(|| {
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../gameFiles/assets")
+                .join(logo_name)
+        });
+        if path.is_file() {
+            let mut logo = image::open(&path).map_err(|e| e.to_string())?.into_rgba8();
+            // TextureData stores rows bottom-up like RTTEX.
+            image::imageops::flip_vertical_in_place(&mut logo);
+            for pixel in logo.pixels_mut() {
+                let brightness = pixel[0].max(pixel[1]).max(pixel[2]);
+                pixel[3] = brightness.saturating_sub(15).saturating_mul(8);
+            }
+            let (width, height) = logo.dimensions();
+            textures.insert(
+                "interface/large/game_title.rttex".into(),
+                TextureData {
+                    width,
+                    height,
+                    original_width: width,
+                    original_height: height,
+                    rgba: logo.into_raw(),
+                },
+            );
+        }
         // Optional local flags. Spawn records never supply a filesystem path.
         if let Ok(flags) = std::fs::read_dir(root.join("interface/flags")) {
             for entry in flags.flatten() {
@@ -1034,26 +1065,28 @@ pub fn compose(
     if v.page == Page::Title {
         default_background(c, res, v.time, v.settings.graphic_detail, None);
         let logo = res.tex("interface/large/game_title.rttex");
-        let scale = (w * 0.7 / 717.).min(h * 0.4 / 302.);
+        let lw = logo.original_width as f32;
+        let lh = logo.original_height as f32;
+        let scale = (w * 0.7 / lw).min(h * 0.4 / lh);
         let bob = if v.time >= 1.7 {
             y(3.) * (std::f32::consts::PI * (v.time - 1.7)).sin()
         } else {
             0.
         };
         let slide = if v.time < 0.5 {
-            -(302. * scale + y(20.))
+            -(lh * scale + y(20.))
         } else if v.time < 1.5 {
-            -(302. * scale + y(20.)) * (1. - ((v.time - 0.5).clamp(0., 1.)).powi(3))
+            -(lh * scale + y(20.)) * (1. - ((v.time - 0.5).clamp(0., 1.)).powi(3))
         } else {
             0.
         };
         c.texture(
             logo,
             Rect {
-                x: (w - 717. * scale) / 2.,
+                x: (w - lw * scale) / 2.,
                 y: y(20.) + bob + slide,
-                w: 717. * scale,
-                h: 302. * scale,
+                w: lw * scale,
+                h: lh * scale,
             },
             WHITE,
         );
@@ -1088,7 +1121,7 @@ pub fn compose(
             );
         }
         let (f, s) = res.font(h / 20.);
-        let text = "V2.994";
+        let text = "1.0";
         c.text(
             f,
             text,
