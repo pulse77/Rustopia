@@ -19,9 +19,14 @@ struct Zoom {
     to: f32,
 }
 
+fn checkpoint(tile: &crate::world::Tile, action: u8) -> bool {
+    action == 27 || tile.foreground == 410
+}
+
 fn usable(tile: &crate::world::Tile, action: u8) -> bool {
     crate::interaction::door_or_portal(action)
-        || matches!(tile.foreground, 6 | 12 | 410 | 1682 | 4722 | 11136)
+        || checkpoint(tile, action)
+        || matches!(tile.foreground, 6 | 12 | 1682 | 4722 | 11136)
         || matches!(tile.extra, Some(crate::world::TileExtra::Door { .. }))
 }
 
@@ -50,7 +55,8 @@ impl Session {
         }
         let (pos, i) = self.standing_tile()?;
         let tile = &self.world.as_ref()?.tiles[i];
-        (usable(tile, self.tile_action(tile)) && !matches!(tile.foreground, 410 | 4722))
+        let action = self.tile_action(tile);
+        (usable(tile, action) && !checkpoint(tile, action) && tile.foreground != 4722)
             .then_some(pos)
     }
 
@@ -183,7 +189,6 @@ impl Session {
     fn queue_activation(&mut self, tile: [i32; 2]) -> Result<bool, String> {
         if !self.profile.modern()
             || self.state != State::WorldLoaded
-            || self.clock < self.doors.next_use
             || self.dialog.is_some()
         {
             return Ok(false);
@@ -194,7 +199,19 @@ impl Session {
         }
         let world = self.world.as_ref().ok_or("No world loaded.")?;
         let i = crate::interaction::index(world, tile)?;
-        if !usable(&world.tiles[i], self.tile_action(&world.tiles[i])) {
+        let target = &world.tiles[i];
+        let action = self.tile_action(target);
+        let is_checkpoint = checkpoint(target, action);
+        if !usable(target, action) {
+            return Ok(false);
+        }
+        // TX1298 activates the checkpoint, RX1302 confirms the spawn index.
+        // One request per contact, independent of the portal's use timer.
+        if is_checkpoint {
+            if self.doors.checkpoint == Some(i) || self.doors.contact == Some(i) {
+                return Ok(false);
+            }
+        } else if self.clock < self.doors.next_use {
             return Ok(false);
         }
         for axis in 0..2 {
@@ -207,10 +224,17 @@ impl Session {
         // Even when standing between tiles, TX729 and TX777 send zero position.
         self.outgoing
             .push_back(crate::interaction::request(7, 0, [0.; 2], tile));
-        if crate::interaction::door_or_portal(self.tile_action(&world.tiles[i])) || world.tiles[i].foreground == 6 {
-            self.doors.pending = Some((tile, self.clock));
+        if is_checkpoint {
+            if self.standing_tile() == Some((tile, i)) {
+                self.doors.contact = Some(i);
+            }
+            self.log.event(format_args!("checkpoint requested index={i} tile={tile:?}"));
+        } else {
+            if crate::interaction::door_or_portal(action) || target.foreground == 6 {
+                self.doors.pending = Some((tile, self.clock));
+            }
+            self.doors.next_use = self.clock + Duration::from_millis(200);
         }
-        self.doors.next_use = self.clock + Duration::from_millis(200);
         self.interaction_hint.clear();
         Ok(true)
     }
@@ -223,11 +247,13 @@ impl Session {
             return;
         };
         let target = &self.world.as_ref().unwrap().tiles[i];
-        if target.foreground != 410 && self.tile_action(target) != 26 {
+        let action = self.tile_action(target);
+        let is_checkpoint = checkpoint(target, action);
+        if !is_checkpoint && action != 26 {
             self.doors.contact = None;
         } else if self.doors.contact != Some(i)
-            && (target.foreground != 410 || self.doors.checkpoint != Some(i))
-            && self.clock >= self.doors.next_use
+            && (!is_checkpoint || self.doors.checkpoint != Some(i))
+            && (is_checkpoint || self.clock >= self.doors.next_use)
             && self.dialog.is_none()
             && self.avatars.local().is_some_and(|p| !p.dead && !p.frozen)
             && self.activate_tile(tile) == Ok(true)
@@ -254,6 +280,7 @@ impl Session {
             return Err("checkpoint index outside map".into());
         }
         self.doors.checkpoint = Some(i);
+        self.log.event(format_args!("checkpoint confirmed index={i}"));
         self.interaction_hint = format!(
             "Checkpoint set at ({}, {}).",
             i % world.width as usize,

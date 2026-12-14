@@ -1010,3 +1010,31 @@ fn standing_door_pointer_sends_one_activation_instead_of_punching() {
         assert!(s.take_outgoing().is_none());
     }
 }
+
+#[test]
+fn checkpoint_contact_waits_for_local_confirmation_and_ignores_portal_cooldown() {
+    let mut s = modern();
+    Arc::make_mut(s.items.as_mut().unwrap()).records[1770].action = 27;
+    let tiles = &mut s.world.as_mut().unwrap().tiles;
+    tiles[25].foreground = 1770;
+    tiles[26].foreground = 410;
+    tiles[24].foreground = 12;
+    assert!(s.activate_tile([0, 3]).unwrap());
+    s.take_outgoing().unwrap();
+    assert_eq!(s.standing_door(), None);
+    s.activation_contact();
+    s.activation_contact();
+    assert_eq!(s.take_outgoing().unwrap(), crate::interaction::request(7, 0, [0.; 2], [1, 3]));
+    assert!(s.take_outgoing().is_none());
+    assert_eq!(s.doors.checkpoint, None);
+    let mut reply = slots("SetRespawnPos");
+    reply[1] = Some(Variant::UInt(25));
+    s.callback_for(2, reply.clone()).unwrap();
+    assert_eq!(s.doors.checkpoint, None);
+    s.callback_for(1, reply).unwrap();
+    assert_eq!(s.doors.checkpoint, Some(25));
+    s.avatars.actors.get_mut(&1).unwrap().position[0] = 64.;
+    s.activation_contact();
+    assert_eq!(s.take_outgoing().unwrap(), crate::interaction::request(7, 0, [0.; 2], [2, 3]));
+    assert_eq!(s.doors.checkpoint, Some(25));
+}
