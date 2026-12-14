@@ -1,4 +1,4 @@
-name: iPhone compile check
+name: iPhone IPA
 on:
   push:
     branches: [ci-ios-compile-check]
@@ -23,5 +23,21 @@ jobs:
           xcrun --sdk iphoneos --show-sdk-path
           rustc --version
           rustup target add aarch64-apple-ios
-      - name: Compile unsigned iPhone executable
+      - name: Compile iPhone executable
         run: cargo build --locked --release --target aarch64-apple-ios
+      - name: Package and validate unsigned IPA
+        run: |
+          set -euo pipefail
+          binary=target/aarch64-apple-ios/release/growtopia-rs
+          xcrun lipo -verify_arch arm64 "$binary"
+          xcrun vtool -show-build "$binary" | grep -Eq 'platform[[:space:]]+IOS$'
+          python3 ../scripts/package-ios.py "$binary" "$RUNNER_TEMP/GrowtopiaRewrite.ipa"
+          unzip -t "$RUNNER_TEMP/GrowtopiaRewrite.ipa"
+      - name: Upload private IPA artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: GrowtopiaRewrite-unsigned-iPhone-IPA
+          path: ${{ runner.temp }}/GrowtopiaRewrite.ipa
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0

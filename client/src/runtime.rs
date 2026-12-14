@@ -131,7 +131,7 @@ mod chat_input_tests {
     }
 }
 impl Options {
-    fn parse() -> Result<Self, String> {
+    fn parse(mut args: impl Iterator<Item = String>) -> Result<Self, String> {
         let mut root = None;
         let mut save = None;
         let mut page = Page::Title;
@@ -174,8 +174,7 @@ impl Options {
         let mut benchmark = None;
         let mut benchmark_window = false;
         let mut benchmark_samples = 120;
-        let mut args = std::env::args().skip(1);
-        let mut desktop_defaults = true;
+        let mut desktop_defaults = !cfg!(target_os = "ios");
         while let Some(arg) = args.next() {
             desktop_defaults &= matches!(arg.as_str(), "--screen" | "--size" | "--no-audio" | "--assets" | "--save" | "--time");
             match arg.as_str() {
@@ -1561,8 +1560,8 @@ struct Frame {
 struct Screen;
 #[derive(Component)]
 struct Music;
-pub fn run() -> Result<(), String> {
-    let opts = Options::parse()?;
+pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let opts = Options::parse(args)?;
     if let Some(output) = &opts.benchmark {
         if opts.benchmark_window {
             return crate::benchmark::run_window(
