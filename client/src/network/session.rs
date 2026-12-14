@@ -157,6 +157,9 @@ pub struct Session {
     redirect: Option<modern::Redirect>,
     transfer: Option<modern::Redirect>,
     redirect_count: usize,
+    // Survives server redirects, unlike the previous selector payload.
+    world_requested: bool,
+    selector_exit_sent: bool,
     modern_item_hash: u32,
     modern_validation_sent: bool,
     modern_media_hash: Option<u32>,
@@ -173,6 +176,7 @@ pub struct Session {
     pub items: Option<Arc<ItemDatabase>>,
     pub cdn: Option<(String, String)>,
     pub world_select: Option<Vec<u8>>,
+    pub world_entry_error: Option<String>,
     pub menu_revision: u64,
     pub world: Option<crate::world::World>,
     pub validation: Option<(String, i32)>,
@@ -221,6 +225,8 @@ impl Session {
             redirect: None,
             transfer: None,
             redirect_count: 0,
+            world_requested: false,
+            selector_exit_sent: false,
             modern_item_hash: 0,
             modern_validation_sent: false,
             modern_media_hash: None,
@@ -237,6 +243,7 @@ impl Session {
             items: None,
             cdn: None,
             world_select: None,
+            world_entry_error: None,
             menu_revision: 0,
             world: None,
             validation: None,
@@ -664,6 +671,17 @@ impl Session {
                 Ok(())
             }
             Message::Update(update) if update.subtype == 4 => {
+                // A server may restore the last world before the first menu.
+                // Don't decode or install its map. Wait for the real selector callback.
+                if self.profile.modern()
+                    && self.state == State::AwaitWorldSelect
+                    && !self.world_requested
+                {
+                    if !self.selector_exit_sent {
+                        self.request_selector();
+                    }
+                    return Ok(());
+                }
                 if self.state != State::JoiningWorld
                     && !(self.profile.modern() && self.state == State::AwaitWorldSelect)
                 {
@@ -673,8 +691,15 @@ impl Session {
                     .items
                     .as_ref()
                     .ok_or("world data requires item metadata")?;
-                let mut world =
-                    crate::world::World::parse_for_profile(update.extension, items, self.profile)?;
+                let parsed = crate::world::World::parse_for_profile(update.extension, items, self.profile);
+                let mut world = match parsed {
+                    Err(error) if self.profile.modern() && error.starts_with("unsupported modern tile extra ") => {
+                        self.world_entry_error = Some(error);
+                        self.request_selector();
+                        return Ok(());
+                    }
+                    result => result?,
+                };
                 for tile in &mut world.tiles {
                     if let Some(crate::world::TileExtra::Tree(tree)) = &mut tile.extra {
                         tree.rebase(now);
@@ -1152,12 +1177,16 @@ impl Session {
             self.interaction_hint.clear();
             self.pending.clear(); // Do not apply delayed actor callbacks to a later world.
             self.validation_pending = None;
+            self.world_requested = false;
+            self.selector_exit_sent = false;
             self.state = State::WorldSelectReady;
             self.deadline = None;
         } else if name == b"OnFailedToEnterWorld"
             && (self.state == State::JoiningWorld
                 || (self.profile.modern() && self.state == State::AwaitWorldSelect))
         {
+            self.world_requested = false;
+            self.selector_exit_sent = false;
             self.state = State::WorldSelectReady;
             self.validation_pending = None;
             if self.world_select.is_none() {
@@ -1707,6 +1736,9 @@ impl Session {
         self.next_consumable = Duration::ZERO;
         self.interaction_hint.clear();
         self.pending.clear();
+        self.world_entry_error = None;
+        self.world_requested = true;
+        self.selector_exit_sent = false;
         self.state = State::JoiningWorld;
         self.deadline = Some(self.clock + Duration::from_secs(30));
         Ok(())
@@ -1781,6 +1813,12 @@ impl Session {
         if self.state != State::WorldLoaded {
             return Err("no loaded world to leave".into());
         }
+        self.request_selector();
+        Ok(())
+    }
+    fn request_selector(&mut self) {
+        self.world_requested = false;
+        self.selector_exit_sent = true;
         self.outgoing.push_back(wire::text_packet(
             3,
             if self.profile.modern() {
@@ -1806,7 +1844,6 @@ impl Session {
         self.interaction_hint.clear();
         self.pending.clear();
         self.deadline = Some(self.clock + Duration::from_secs(10));
-        Ok(())
     }
     // Both sources have already matched the acceptance hash. Move owned
     // storage back into the cache after parsing instead of copying it.

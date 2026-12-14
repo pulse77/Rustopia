@@ -484,7 +484,7 @@ fn read_tile(
         if profile == ProtocolVersion::Modern562
             && !matches!(
                 kind,
-                1 | 2 | 3 | 4 | 14 | 21 | 22 | 23 | 24 | 35 | 40 | 42 | 44 | 47 | 54 | 58
+                1 | 2 | 3 | 4 | 14 | 21 | 22 | 23 | 24 | 35 | 40 | 42 | 44 | 47 | 52 | 54 | 58
             )
         {
             return Err(format!(
@@ -539,7 +539,8 @@ fn read_tile(
                     r.string()?;
                     r.take(if kind == 14 { 23 } else { 5 })?;
                 }
-                22 | 58 if profile.modern() => {}
+                // Bundled World.hpp / World.cpp: HOWLER (52) has no body.
+                22 | 52 | 58 if profile.modern() => {}
                 23 | 40 if profile.modern() => {
                     r.take(4)?;
                 }

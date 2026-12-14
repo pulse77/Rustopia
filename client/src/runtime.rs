@@ -1958,6 +1958,11 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
             };
             client.dirty = true;
         }
+        if let Some(error) = connection.session.world_entry_error.take() {
+            client.selector.hint = format!("Cannot load world: {error}");
+            client.validated_name = client.selector.name.clone();
+            client.dirty = true;
+        }
         if time.elapsed_secs() - client.world_edit_time >= 2.
             && client.validated_name != client.selector.name
             && !client.selector.name.is_empty()

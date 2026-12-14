@@ -48,6 +48,50 @@ fn update(subtype: u8, extension: &[u8]) -> Vec<u8> {
     b
 }
 #[test]
+fn restored_login_map_is_skipped_until_player_chooses_a_world() {
+    let mut s = modern();
+    s.state = State::AwaitWorldSelect;
+    s.world = None;
+    for _ in 0..2 {
+        s.receive(&update(4, b"unreadable restored map"), Duration::ZERO).unwrap();
+    }
+    assert_eq!(s.state, State::AwaitWorldSelect);
+    assert!(s.world.is_none() && s.avatars.local().is_none());
+    assert_eq!(s.take_outgoing().unwrap(), wire::text_packet(3, "action|quit_to_exit"));
+    assert!(s.take_outgoing().is_none());
+    let mut menu = slots("OnRequestWorldSelectMenu");
+    menu[1] = Some(Variant::String(b"add_filter|\n".to_vec()));
+    s.callback_for(-1, menu).unwrap();
+    assert_eq!(s.state, State::WorldSelectReady);
+    s.join_world("TEST").unwrap();
+    // Media completion after a transfer returns to AwaitWorldSelect.
+    s.state = State::AwaitWorldSelect;
+    let mut map = 27u16.to_le_bytes().to_vec();
+    map.extend(64u32.to_le_bytes());
+    map.extend(b"\x04\x00TEST");
+    for _ in 0..3 {
+        map.extend(1u32.to_le_bytes());
+    }
+    map.extend([0; 5]);
+    map.extend([0, 0, 0, 0, 0, 0, 1, 0, 52]);
+    let kind_offset = map.len() - 1;
+    map.extend([0; 36]);
+    s.receive(&update(4, &map), Duration::ZERO).unwrap();
+    assert_eq!(s.state, State::WorldLoaded);
+    s.join_world("OTHER").unwrap();
+    map[kind_offset] = 66;
+    s.receive(&update(4, &map), Duration::ZERO).unwrap();
+    assert_eq!(s.state, State::AwaitWorldSelect);
+    assert!(s.world.is_none());
+    assert!(s.world_entry_error.as_deref().unwrap().contains("extra 66"));
+    let mut menu = slots("OnRequestWorldSelectMenu");
+    menu[1] = Some(Variant::String(b"add_filter|\n".to_vec()));
+    s.callback_for(-1, menu).unwrap();
+    assert_eq!(s.state, State::WorldSelectReady);
+    s.join_world("TEST").unwrap();
+    assert!(s.world_entry_error.is_none());
+}
+#[test]
 fn modern_inventory_arrives_before_world_and_survives_world_selection() {
     let mut s = modern();
     s.world = None;

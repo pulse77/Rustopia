@@ -61,6 +61,15 @@ fn modern559_inventory_exact_capture_and_profile_boundary() {
     assert!(Inventory::read_for_profile(&trailing, &items, ProtocolVersion::Modern562).is_err());
 }
 #[test]
+fn modern_howler_has_no_payload_and_preserves_next_tile() {
+    let mut tiles = vec![vec![0;8];348];
+    tiles.push(vec![2,0,0,0,0,0,1,0,52]);
+    tiles.push(vec![4,0,0,0,0,0,0,0]);
+    let map = World::parse_for_profile(&modern_map(&tiles), &db(), ProtocolVersion::Modern562).unwrap();
+    assert!(matches!(&map.tiles[348].extra, Some(TileExtra::Known { kind: 52, bytes }) if bytes.is_empty()));
+    assert_eq!(map.tiles[349].foreground, 4);
+}
+#[test]
 fn modern559_tiles_align_and_public_lock_updates_atomically() {
     let items = db();
     let lock = hex(include_str!(
