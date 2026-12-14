@@ -56,8 +56,8 @@ fn write_entry(label: &str) {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default()
-            .as_secs();
-        let _ = writeln!(file, "{now} pid={} game: {label}", std::process::id());
+            .as_millis();
+        let _ = writeln!(file, "{now}ms pid={} game: {label}", std::process::id());
     }
 }
 

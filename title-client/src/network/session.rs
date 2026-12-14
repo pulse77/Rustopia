@@ -164,6 +164,7 @@ pub struct Session {
     pub state: State,
     pub server_message: Option<String>,
     pub(crate) admission: AdmissionTraffic,
+    pub(crate) admission_events: VecDeque<&'static str>,
     pub admission_timeout_detail: Option<&'static str>,
     pub items: Option<Arc<ItemDatabase>>,
     pub cdn: Option<(String, String)>,
@@ -226,6 +227,7 @@ impl Session {
             state: State::Connecting,
             server_message: None,
             admission: Default::default(),
+            admission_events: Default::default(),
             admission_timeout_detail: None,
             items: None,
             cdn: None,
@@ -606,12 +608,19 @@ impl Session {
                             b"OnConsoleMessage" | b"OnTextOverlay" | b"OnAddNotification" => "notice",
                             b"OnRequestWorldSelectMenu" => "world menu",
                             b"OnSendToServer" => "transfer",
+                            b"OnSetNpcXMLIndexes" => "npc settings",
+                            b"OnOverrideGDPRFromServer" => "privacy settings",
+                            b"OnSetRoleSkinsAndTitles" => "role settings",
                             _ if name == ACCEPT => "acceptance",
                             _ => "other callback",
                         },
                         _ => "unknown",
                     };
                     self.admission.note(kind);
+                    // Preserve callback arrival order even if a redirect clears the summary.
+                    if self.admission_events.len() < 64 {
+                        self.admission_events.push_back(kind);
+                    }
                 }
                 if update.delay > 0 {
                     if self.pending.len() >= 64 {

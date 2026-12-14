@@ -868,6 +868,9 @@ impl Client {
         ) {
             Ok(job) => {
                 self.auth_attempt = job.id();
+                if self.live {
+                    crate::network::auth::diagnostics::record("sign-in started");
+                }
                 self.auth = AuthState::Authenticating {
                     attempt: self.auth_attempt,
                 };
@@ -1807,6 +1810,9 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
     let previous = crate::network::auth::diagnostics::stage(&connection.session.state);
     connection.poll();
     if client.live {
+        for label in connection.session.admission_events.drain(..) {
+            crate::network::auth::diagnostics::record(label);
+        }
         crate::network::auth::diagnostics::transition(previous, &connection.session.state);
         if let Some(detail) = connection.session.admission_timeout_detail {
             crate::network::auth::diagnostics::record(detail);
