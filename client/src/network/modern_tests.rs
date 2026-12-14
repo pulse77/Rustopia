@@ -1038,3 +1038,37 @@ fn checkpoint_contact_waits_for_local_confirmation_and_ignores_portal_cooldown()
     assert_eq!(s.take_outgoing().unwrap(), crate::interaction::request(7, 0, [0.; 2], [2, 3]));
     assert_eq!(s.doors.checkpoint, Some(25));
 }
+
+#[test]
+fn confirmed_checkpoint_moves_glow_and_plays_sound_once() {
+    let mut s = modern();
+    let db = Arc::make_mut(s.items.as_mut().unwrap());
+    for id in [410, 1770] {
+        let item = &mut db.records[id];
+        item.action = 27;
+        item.audio_volume = if id == 410 { 100 } else { 400 };
+        item.extra_file = b"audio/teleport.wav".to_vec();
+    }
+    let tiles = &mut s.world.as_mut().unwrap().tiles;
+    tiles[25].foreground = 410;
+    tiles[26].foreground = 1770;
+    let frame = |s: &Session, index, ms| {
+        crate::tile_visuals::timed_world_frame(
+            s.world.as_ref().unwrap(), s.items.as_ref().unwrap(), index, false,
+            Duration::from_millis(ms),
+        )[0]
+    };
+    let base = frame(&s, 25, 0);
+    let mut reply = slots("SetRespawnPos");
+    reply[1] = Some(Variant::UInt(25));
+    s.callback_for(1, reply.clone()).unwrap();
+    assert_eq!(frame(&s, 25, 99), base + 2);
+    assert_eq!(frame(&s, 25, 100), base + 1);
+    s.callback_for(1, reply.clone()).unwrap();
+    assert_eq!(s.sounds.len(), 1);
+    reply[1] = Some(Variant::UInt(26));
+    s.callback_for(1, reply).unwrap();
+    assert_eq!(frame(&s, 25, 200), base);
+    assert_eq!(frame(&s, 26, 399), base + 2);
+    assert_eq!(frame(&s, 26, 400), base + 1);
+}

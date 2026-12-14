@@ -1,0 +1,8 @@
+# Server-confirmed checkpoint glow
+
+REA open_binary identified the supplied Windows 2.994 Growtopia.exe as PE x86-64, SHA-256 924df8d59c759f61233eb6ee7b154ecbe73cba6be65081a485a26bfe35a006df. The attached Ghidra project GrowtopiaReversal-v2.994 supplied the actual decompilation. Raw outputs android.c and windows-frame.c stay local in this directory.
+
+- Android arm64 libgrowtopia.so 00a8996c NetAvatar::SetRespawnPos compares the previous index before updating. For the local character it clears tile flag 0x40 on the previous checkpoint, sets it on the new tile and plays an item-specific sound when present. The Rust client limits flag changes to checkpoint tiles so it cannot toggle an unrelated replacement.
+- Windows Growtopia.exe 1402bd8e4 lines 779–798 select action 27 and test flag 0x40. An active tile uses base plus 2 on even intervals and base plus 1 on odd intervals. The interval is ItemInfo word 0x43 at offset 0x10c. Windows reader 1402753f4 lines 185–200 maps it to the word after the extra file hash, called audio_volume in the Rust reader. Its meaning depends on action.
+- Installed Windows v27 cache at %LOCALAPPDATA%/Growtopia/cache/items.dat, SHA-256 672786329EBEEE823C8086B0742809AB852C8DB7547015BC33064A279ABD697B. Action 27 includes 27 records with 100, 200, 300 or 400 ms intervals. The ordinary checkpoint is 100 ms. Flower and Sunflower use 400 ms. A zero interval leaves the base frame unchanged.
+- December 5.62 TX1298 and RX1302 establish subtype 7 and the SetRespawnPos response. The renderer uses the existing visual clock. Frame boundaries, sound deduplication and clearing the old tile are tested in confirmed_checkpoint_moves_glow_and_plays_sound_once. No matched modern runtime timing or spatial sound comparison was performed.

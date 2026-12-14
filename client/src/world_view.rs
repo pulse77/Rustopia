@@ -1425,7 +1425,9 @@ impl WorldRenderer {
                     if let (Some(texture), Some(state)) = (atlas, vending) {
                         self.draw_vending(c, db, texture, item, state, Rect { x, y, w: size, h: size });
                     } else if let Some(texture) = atlas {
-                        let mut frame = crate::tile_visuals::world_frame(world, db, i, background);
+                        let mut frame = crate::tile_visuals::timed_world_frame(
+                            world, db, i, background, players.visual_time,
+                        );
                         // Torch atlas has two flame cells immediately after the unlit cell.
                         if !background && id == 696 && world.tiles[i].flags & 0x40 != 0 {
                             frame[0] += 1 + ((players.visual_time.as_millis() / 125) % 2) as u32;

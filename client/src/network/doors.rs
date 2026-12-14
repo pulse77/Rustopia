@@ -275,9 +275,32 @@ impl Session {
             Some(Variant::Int(v)) if *v >= 0 => *v as usize,
             _ => return Err("SetRespawnPos requires a tile index".into()),
         };
-        let world = self.world.as_ref().ok_or("checkpoint without a map")?;
+        if self.doors.checkpoint == Some(i) {
+            return Ok(());
+        }
+        let world = self.world.as_mut().ok_or("checkpoint without a map")?;
         if i >= world.tiles.len() {
             return Err("checkpoint index outside map".into());
+        }
+        // Android NetAvatar::SetRespawnPos 00a8996c. Only mutate checkpoint
+        // tiles. A former checkpoint may already have been replaced by a switch.
+        let catalog = self.items.as_ref();
+        let metadata = |tile: &crate::world::Tile| {
+            catalog.and_then(|db| db.records.get(tile.foreground as usize))
+        };
+        let is_checkpoint = |tile: &crate::world::Tile| {
+            checkpoint(tile, metadata(tile).map_or(0, |item| item.action))
+        };
+        if let Some(previous) = self.doors.checkpoint.and_then(|old| world.tiles.get_mut(old))
+            && is_checkpoint(previous)
+        {
+            previous.flags &= !0x40;
+        }
+        let tile = &mut world.tiles[i];
+        let mut sound = None;
+        if is_checkpoint(tile) {
+            tile.flags |= 0x40;
+            sound = metadata(tile).map(|item| item.extra_file.clone());
         }
         self.doors.checkpoint = Some(i);
         self.log.event(format_args!("checkpoint confirmed index={i}"));
@@ -286,6 +309,11 @@ impl Session {
             i % world.width as usize,
             i / world.width as usize
         );
+        if let Some(file) = sound.filter(|file| !file.is_empty()) {
+            // Optional media must not invalidate a confirmed respawn.
+            let _ = self.queue_sound(&file, self.clock);
+        }
+        self.scene_revision = self.scene_revision.wrapping_add(1);
         Ok(())
     }
 

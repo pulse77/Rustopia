@@ -216,6 +216,27 @@ fn strip(first: bool, second: bool) -> u16 {
 }
 
 /// Compute from current map each draw; no stale adjacency cache after tile updates.
+pub fn timed_world_frame(
+    world: &World,
+    db: &ItemDatabase,
+    index: usize,
+    background: bool,
+    now: std::time::Duration,
+) -> [u32; 2] {
+    let mut frame = world_frame(world, db, index, background);
+    let tile = &world.tiles[index];
+    if !background && tile.flags & 0x40 != 0 {
+        let item = &db.records[tile.foreground as usize];
+        // Windows 1402bd8e4 action 27 uses ItemInfo+0x10c as milliseconds.
+        // The same serialized field has other meanings for other actions.
+        if item.action == 27 && item.audio_volume != 0 {
+            let phase = now.as_millis() / u128::from(item.audio_volume);
+            frame[0] += if phase & 1 == 0 { 2 } else { 1 };
+        }
+    }
+    frame
+}
+
 pub fn world_frame(world: &World, db: &ItemDatabase, index: usize, background: bool) -> [u32; 2] {
     let tile = &world.tiles[index];
     let id = if background {
