@@ -14,6 +14,8 @@ Attach background-1920x1080.png for composition and rustopia_logo_gemini1.jpeg f
 
 ## Second pass — generate independent pieces
 
+For separate chats with just one uploaded sprite, use the [five self-contained prompts](copper-cove-independent-prompts.md). The workflow below assumes an approved concept image.
+
 Attach the approved concept for lighting and the single matching PNG for shape. Start a fresh generation for each piece. Paste the common prompt plus one asset prompt below.
 
 > Produce ONE production sprite for a side-scrolling 2D game. Use the concept only for color and material. Match the supplied sprite's canvas proportion, silhouette, margins and occupied area. Preserve its orientation and framing. Use clean antialiased edges, real alpha transparency outside the shape, no matte, no checkerboard, no text, no cast shadow on the canvas and no other layers. Light from above. Make the forms readable when reduced to the reference size.
