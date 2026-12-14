@@ -685,7 +685,6 @@ impl Client {
     fn navigate(&mut self, page: Page, time: f32) {
         self.target_open = false;
         if page != Page::Online {
-            self.auth_password.clear();
             self.cancel_auth();
         }
         if !self.world_options {
@@ -887,7 +886,6 @@ impl Client {
     }
     fn poll_auth(&mut self, time: f32) {
         if let Some(result) = self.auth.poll() {
-            self.auth_password.clear();
             match result {
                 Ok(ready) => {
                     if let Some((endpoint, meta)) = ready.route {
@@ -913,7 +911,6 @@ impl Client {
     }
     fn cancel_auth(&mut self) {
         if self.auth.cancel() {
-            self.auth_password.clear();
             self.dirty = true;
         }
     }
@@ -1826,10 +1823,8 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
             Progress::Pending => {}
             Progress::Confirmed => {
                 client.message = client.auth.state.status_line();
-                client.auth_password.clear();
             }
             Progress::Ended(message) => {
-                client.auth_password.clear();
                 client.selector.waiting = false;
                 client.navigate(Page::Online, time.elapsed_secs());
                 client.message = Some(message);
