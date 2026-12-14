@@ -122,13 +122,6 @@ edit('session.hpp','''    if(lock_dialog(peer,s,f)) return;''','''    if(s.phase
         mapped["access"]=access;
         if(lock_dialog(peer,s,mapped)) return;
     }
-    if(s.phase==Phase::world && field(f,"action")=="dialog_return" && field(f,"dialog_name")=="sign_edit") {
-        auto text=field(f,"sign_text"); if(text.size()>128) return;
-        wire::Writer sign(256); sign.u8(2); sign.str16(text); sign.u32(UINT32_MAX);
-        test_game.fixture_tiles[2452]={0x11,0,sign.data};
-        for(auto& player:world_players) send_bytes(player.first,test_game.lock_update(2452));
-        log("MODERN559_SYNTHETIC SIGN_SAVED"); return;
-    }
     if(s.phase==Phase::world && (field(f,"action")=="trash" || field(f,"action")=="drop")) {
         auto id=field(f,"itemID"); if(id.empty() && field(f,"").rfind("itemID|",0)==0) id=field(f,"").substr(7);
         const auto action=field(f,"action");
@@ -223,9 +216,6 @@ edit('session.hpp','''    if((subtype==3 || subtype==11) && s.phase==Phase::worl
         }
         return;
     }
-    if(subtype==3 && s.phase==Phase::world && wire::at32(p+24)==32 && wire::at32(p+48)==52 && wire::at32(p+52)==24) {
-        call(peer,{wire::Variant::str("OnDialogRequest"),wire::Variant::str("add_text_input|sign_text|Text|modern559 fixture sign|128|\\nembed_data|tilex|52\\nembed_data|tiley|24\\nend_dialog|sign_edit|Cancel|OK|\\n")}); return;
-    }
     if((subtype==3 || subtype==11) && s.phase==Phase::world && n==60) {''')
 edit('session.hpp','World Permissions|left|','Edit My First World Lock|left|')
 edit('session.hpp','add_textbox|Owner user ID: "+std::to_string(lock->owner)+"|left|','add_label|small|Access list:|left|')
@@ -242,11 +232,17 @@ edit("items.hpp", "for(const auto& item:modern.records) {", """clothing.clear();
                 clothing.push_back(item.action==20?item.primary.at(19):255);""")
 edit("session.hpp","static gameplay::World test_game;", "static std::vector<uint8_t> clothing_slots;\nstatic gameplay::World test_game;")
 edit("main.cpp","test_game.item_actions=items.actions;", "test_game.item_actions=items.actions; clothing_slots=items.clothing;")
+# A full map of edited signs can exceed the old fixed 16 bytes per tile.
+edit("gameplay.hpp","wire::Writer w(65536+6000*16);","wire::Writer w(65536+6000*160);")
+edit("gameplay.hpp","wire::Writer data(64); write_tile(data,index,now);","wire::Writer data(512); write_tile(data,index,now);")
+(root/"modern_special.hpp").write_bytes((Path(__file__).resolve().parents[2]/"server"/"support"/"modern_special.hpp").read_bytes())
+edit("session.hpp","world_players.erase(found);","world_players.erase(found); social::refresh_monitors();")
 # Modern multiplayer fixture additions, applied only after the copied legacy branch exits.
 (root/"modern_social.hpp").write_bytes((Path(__file__).resolve().parents[2]/"server"/"support"/"modern_social.hpp").read_bytes())
 edit("session.hpp","struct Session {", """#include <set>
 struct Session {
     int edit_door=-1;
+    unsigned edit_revision=0;
     unsigned checkpoint=2450;
     bool adventure=false, starter=false;
     uint16_t clothing[9]={0,0,370};
@@ -263,6 +259,7 @@ edit("session.hpp","send_bytes(peer,player_snapshot(*player.second));","send_byt
 edit("session.hpp","send_bytes(player.first,player_snapshot(s));","send_bytes(player.first,player_snapshot(s)); social::appearance(player.first,s);")
 edit("session.hpp","world_players[peer]=&s;", """world_players[peer]=&s;
     social::appearance(peer,s);
+    social::refresh_monitors();
     if(travel::world()=="BUYWINGS") call(peer,{wire::Variant::str("OnConsoleMessage"),
         wire::Variant::str("World `wBUYWINGS `0[```9Trade``, `2NOPUNCH``, `2IMMUNE``, `2NOWAR``, `2ANTIGRAVITY```0]`` `` entered.")});""")
 edit("session.hpp","if(text[0]=='/') {", """if(text=="/omg" || text=="/troll") {
@@ -275,7 +272,7 @@ edit("session.hpp",'say(player.first,s.name+": "+text);','if(player.second->igno
 edit("session.hpp","if((subtype==3 || subtype==11) && s.phase==Phase::world && n==60) {", """if(subtype==3 && n==60 && travel::world()=="BUYWINGS" && wire::at32(p+24)==18) {
         say(peer,"This fixture world has NOPUNCH enabled."); return;
     }
-    if(subtype==3 && n==60 && s.phase==Phase::world && social::tile_tool(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52))) return;
+    if(subtype==3 && n==60 && s.phase==Phase::world && social::tile_tool(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52),wire::at32(p+16)&16)) return;
     if((subtype==3 || subtype==11) && s.phase==Phase::world && n==60) {""")
 
 # A final copy leaving the bag also takes the item off the avatar.

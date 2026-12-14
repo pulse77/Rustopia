@@ -1199,7 +1199,10 @@ impl WorldRenderer {
         let placement = players.local().and_then(|player| {
             let selected = db.records.get(inventory.selected as usize)?;
             (!hud.menu_open
-                && (crate::interaction::ordinary(selected.action) || selected.action == 19)
+                && (crate::interaction::ordinary(selected.action)
+                    || selected.action == 19
+                    || (world.serialization.is_some()
+                        && crate::interaction::special_foreground(selected.action)))
                 && inventory.quantity(inventory.selected) > 0)
                 .then(|| (player, crate::interaction::background(selected.action)))
         });
@@ -1297,6 +1300,11 @@ impl WorldRenderer {
                         // Torch atlas has two flame cells immediately after the unlit cell.
                         if !background && id == 696 && world.tiles[i].flags & 0x40 != 0 {
                             frame[0] += 1 + ((players.visual_time.as_millis() / 125) % 2) as u32;
+                        } else if !background
+                            && matches!(id, 1240 | 1276 | 1278)
+                            && tile.flags & 64 != 0
+                        {
+                            frame[0] += 1;
                         }
                         c.blit(
                             texture,
@@ -1317,7 +1325,7 @@ impl WorldRenderer {
                             } else {
                                 WHITE
                             },
-                            false,
+                            !background && id == 1240 && tile.flags & 0x20 != 0,
                         );
                     }
                     // Damage belongs to foreground when present, otherwise background.
@@ -1357,6 +1365,39 @@ impl WorldRenderer {
         );
         if !hud.menu_open {
             if let Some(player) = players.local() {
+                // Only show a label for the tile under the local avatar.
+                let tx = ((player.position[0] + player.size[0] * 0.5) / 32.).floor() as i32;
+                let ty = ((player.position[1] + player.size[1] * 0.5) / 32.).floor() as i32;
+                if let Ok(i) = crate::interaction::index(world, [tx, ty]) {
+                    let tile = &world.tiles[i];
+                    let label = match &tile.extra {
+                        Some(crate::world::TileExtra::Door { label, .. })
+                        | Some(crate::world::TileExtra::Sign { label, .. }) => {
+                            String::from_utf8_lossy(label).into_owned()
+                        }
+                        Some(crate::world::TileExtra::HeartMonitor { name, .. }) => {
+                            format!(
+                                "{} ({})",
+                                String::from_utf8_lossy(name),
+                                if tile.flags & 64 != 0 {
+                                    "online"
+                                } else {
+                                    "offline"
+                                }
+                            )
+                        }
+                        _ => String::new(),
+                    };
+                    if !label.is_empty() {
+                        let [x, y] = camera.project([tx as f32 * 32. + 16., ty as f32 * 32. - 38.]);
+                        let h = 10. * scale;
+                        let w = res
+                            .normal
+                            .text_width(&label, h / res.normal.line_height as f32);
+                        let fit = (c.width as f32 * 0.9 / w.max(1.)).min(1.);
+                        c.label(res, &label, x - w * fit * 0.5, y, h * fit, WHITE, true);
+                    }
+                }
                 for index in wrench_marker_indices(world, db, player, inventory.selected) {
                     let [x, y] = camera.project([
                         (index as u32 % world.width) as f32 * 32.,

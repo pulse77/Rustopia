@@ -8,21 +8,30 @@ def patch(root, edit):
     shutil.copyfile(support / "modern_travel.hpp", root / "modern_travel.hpp")
     edit("main.cpp", '#include "gameplay.hpp"', '#include "modern_travel.hpp"\n#include "gameplay.hpp"')
     edit("gameplay.hpp", 'w.str16("TEST");', 'w.str16(travel::world());')
-    edit("session.hpp", 'struct Session {', 'struct Session {\n    bool travel_arrival=false;')
+    edit("session.hpp", 'struct Session {', 'struct Session {\n    bool travel_arrival=false; std::string arrival_id;')
     edit("session.hpp", r'wire::Variant::str("default|TEST\nadd_floater|TEST|0|0.5|3529161471\n")',
          'wire::Variant::str(travel::menu())')
     edit("session.hpp", 'else s.name=safe_name(field(f,"requestedName"));', '''else {
             s.name=safe_name(field(f,"requestedName"));
             auto door=field(f,"doorID"), prefix=travel::world()+":";
             if(travel::other_port() && door.rfind(prefix,0)==0) {
-                s.name=safe_name(door.substr(prefix.size()));
+                auto split=door.find(':',prefix.size());
+                s.name=safe_name(door.substr(prefix.size(),split-prefix.size()));
+                if(split!=std::string::npos) s.arrival_id=door.substr(split+1);
                 s.travel_arrival=true;
             }
         }''')
     edit("session.hpp", 'if(action=="enter_game") {', '''if(action=="enter_game") {
         if(s.travel_arrival && (s.phase==Phase::accepted || s.phase==Phase::items_sent)) {
             s.travel_arrival=false;
-            join_test(peer,s,options); return;
+            join_test(peer,s,options);
+            if(!s.arrival_id.empty()) {
+                for(auto& [i,info]:social::special) if(info.id==s.arrival_id && social::door_item(test_game.foreground[i])) {
+                    social::warp(s,i%100,i/100); break;
+                }
+                s.arrival_id.clear();
+            }
+            return;
         }''')
     edit("session.hpp", '    if(action=="join_request") {', r'''    if(action=="world_button" && s.phase==Phase::menu) {
         call(peer,{wire::Variant::str("OnRequestWorldSelectMenu"),

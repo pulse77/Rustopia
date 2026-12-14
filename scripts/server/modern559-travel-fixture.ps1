@@ -3,6 +3,7 @@
 param([Parameter(Mandatory)][string]$FixtureDirectory,
       [ValidateRange(1024,65532)][int]$GamePort=19380, [switch]$InstalledMedia,[switch]$Stop)
 $ErrorActionPreference='Stop'
+$clientRoot=Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) 'client'
 $root=[IO.Path]::GetFullPath($FixtureDirectory)
 $validation=[IO.Path]::GetFullPath((Join-Path $clientRoot 'validation'))
 if(!$root.StartsWith($validation+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase) -or $root -notmatch 'modern559'){

@@ -124,6 +124,10 @@ pub enum TileExtra {
         guild: Option<GuildData>,
     },
     Lock(LockData),
+    HeartMonitor {
+        owner: u32,
+        name: Vec<u8>,
+    },
     /// Complete serialized body, excluding the type byte. Meanings remain unresolved.
     Known {
         kind: u8,
@@ -484,7 +488,7 @@ fn read_tile(
         if profile == ProtocolVersion::Modern562
             && !matches!(
                 kind,
-                1 | 2 | 3 | 4 | 14 | 21 | 22 | 23 | 24 | 35 | 40 | 42 | 44 | 47 | 52 | 54 | 58
+                1 | 2 | 3 | 4 | 11 | 14 | 21 | 22 | 23 | 24 | 35 | 40 | 42 | 44 | 47 | 52 | 54 | 58
             )
         {
             return Err(format!(
@@ -502,6 +506,12 @@ fn read_tile(
                 label: r.string()?,
                 owner: r.u32()? as i32,
                 guild: None,
+            })
+        } else if kind == 11 && profile.modern() {
+            // World.cpp HEART_MONITOR: player ID followed by a length-prefixed name.
+            Some(TileExtra::HeartMonitor {
+                owner: r.u32()?,
+                name: r.string()?,
             })
         } else if kind == 3 {
             let lock_flags = r.u8()?;
@@ -647,8 +657,8 @@ fn read_tile(
                     *target = guild
                 }
                 TileExtra::Known { bytes, .. } => bytes.extend_from_slice(&r.bytes[start..r.pos]),
-                TileExtra::Tree(_) => {
-                    return Err("guild metadata on tree extra is not implemented".into());
+                TileExtra::Tree(_) | TileExtra::HeartMonitor { .. } => {
+                    return Err("guild metadata on this extra is not implemented".into());
                 }
             }
         }

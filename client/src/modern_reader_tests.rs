@@ -70,6 +70,21 @@ fn modern_howler_has_no_payload_and_preserves_next_tile() {
     assert_eq!(map.tiles[349].foreground, 4);
 }
 #[test]
+fn heart_monitor_preserves_owner_and_checks_name_length() {
+    let items = db();
+    let mut monitor = hex("d8040000000041000b4d0000000300414243");
+    let bytes = modern_map(&[monitor.clone(), hex("0200000000000000")]);
+    let mut world = World::parse_for_profile(&bytes, &items, ProtocolVersion::Modern562).unwrap();
+    assert!(matches!(&world.tiles[0].extra,
+        Some(TileExtra::HeartMonitor { owner: 77, name }) if name == b"ABC"));
+    assert_eq!(world.tiles[1].foreground, 2);
+    monitor.pop();
+    assert!(world.replace_tile_for_profile(0, &monitor, &items, Duration::ZERO,
+        ProtocolVersion::Modern562).is_err());
+    assert!(matches!(&world.tiles[0].extra,
+        Some(TileExtra::HeartMonitor { owner: 77, name }) if name == b"ABC"));
+}
+#[test]
 fn modern559_tiles_align_and_public_lock_updates_atomically() {
     let items = db();
     let lock = hex(include_str!(

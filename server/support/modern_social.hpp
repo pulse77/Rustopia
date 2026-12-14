@@ -14,6 +14,7 @@ static void warp(Session& s,int x,int y) {
 static bool near_tile(const Session& s,unsigned x,unsigned y) {
     return !s.respawn_at && x<100 && y<60 && std::abs(s.x+10-(x*32+16))<=48 && std::abs(s.y+15-(y*32+16))<=48;
 }
+#include "modern_special.hpp"
 static void activate(ENetPeer* peer,Session& s,unsigned x,unsigned y) {
     if(!near_tile(s,x,y)) return;
     unsigned index=x+y*100;
@@ -21,9 +22,8 @@ static void activate(ENetPeer* peer,Session& s,unsigned x,unsigned y) {
     if(item==410) {
         s.checkpoint=int(index);
         call_target(peer,s.id,{V::str("SetRespawnPos"),V::uint(index)});
-    } else if(index==2446 && item==12) {
-        warp(s,54,24);
-        call(peer,{V::str("OnZoomCamera"),V::real(10000.f),V::uint(1000)});
+    } else if(door_item(item)) {
+        use_door(peer,s,index);
     } else if(index==2454 && item==1682) {
         s.adventure=true;
         std::string script="add_label|big|Adventure Door|left|\nembed_data|tilex|54\nembed_data|tiley|24\n";
@@ -59,37 +59,10 @@ static void self_menu(ENetPeer* peer,const Session& s) {
         "add_custom_button|open_worldlock_storage|image:|\n"
         "add_spacer|small|\nadd_textbox|Surgeon Level: 0|left|\nend_dialog|popup||Continue|\nadd_quick_exit|\n");
 }
-static std::string door_label="Portal";
-static bool tile_tool(ENetPeer* peer,Session& s,unsigned tool,unsigned x,unsigned y) {
-    if(x>=100 || y>=60) return false;
-    const auto i=x+y*100;
-    auto item=test_game.foreground[i];
-    if(!((tool==18 && item==696)||(tool==32 && item==12))) return false;
-    if(s.respawn_at || !lock_reach(s,x,y) || !test_game.can_edit(i,s.user_id())) return true;
-    if(item==696) {
-        test_game.fixture_tiles[i].flags^=0x40;
-        for(auto& entry:world_players) send_bytes(entry.first,test_game.lock_update(i));
-    } else {
-        dialog(peer,"add_label_with_icon|big|Edit Door|left|12|\nembed_data|tilex|"+std::to_string(x)+"\nembed_data|tiley|"+std::to_string(y)
-            +"\nadd_text_input|label|Label|"+door_label+"|32|\nadd_checkbox|public|Public|"+((test_game.fixture_tiles[i].flags&128)?"1":"0")+"\nend_dialog|door_edit|Cancel|Save|\n");
-        s.edit_door=int(i);
-    }
-    return true;
-}
 static bool handle(ENetPeer* peer,Session& s,const std::map<std::string,std::string>& f) {
     if(s.phase!=Phase::world || !world_players.count(peer)) return false;
     auto action=field(f,"action");
-    if(action=="dialog_return" && field(f,"dialog_name")=="door_edit"){
-        int i=s.edit_door; s.edit_door=-1;
-        auto label=field(f,"label");
-        if(i!=2446 || test_game.foreground[i]!=12 || s.respawn_at || !lock_reach(s,46,24) || !test_game.can_edit(i,s.user_id())
-            || label.size()>32 || label.find_first_of("|\r\n")!=std::string::npos) return true;
-        door_label=label;
-        wire::Writer door(64); door.u8(1); door.str16(label); door.u8(0);
-        test_game.fixture_tiles[i]={uint16_t(field(f,"public")=="1"?129:1),0,door.data};
-        for(auto& entry:world_players) send_bytes(entry.first,test_game.lock_update(i));
-        return true;
-    }
+    if(action=="dialog_return" && finish_tile_edit(peer,s,f)) return true;
     if(action=="setSkin") {
         auto value=field(f,"color");
         if(value.empty() || value.size()>10 || value.find_first_not_of("0123456789")!=std::string::npos) return true;

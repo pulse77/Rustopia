@@ -37,6 +37,12 @@ pub fn ordinary(action: u8) -> bool {
     )
 }
 
+/// Modern doors, writable signs, switches and heart monitors. Their full
+/// configuration is supplied separately by the server's tile update.
+pub fn special_foreground(action: u8) -> bool {
+    matches!(action, 2 | 10 | 12 | 46)
+}
+
 /// Windows cursor1401bb140 classifies consumables by ItemInfo action, not ID.
 /// Success, target-specific rules and inventory debits belong to server replies.
 pub fn consumable(action: u8) -> bool {
@@ -68,6 +74,7 @@ pub fn tile_change_at(
         .records
         .get(id as usize)
         .ok_or("tile change item outside catalog")?;
+    let modern = world.serialization.is_some();
     let tile = &mut world.tiles[i];
     // 14029f630 branches on action type zero; fist18 and blank0 both clear.
     if item.action == 0 {
@@ -104,7 +111,10 @@ pub fn tile_change_at(
     } else {
         // A server subtype3 is explicitly placement, even for an action8 ID.
         // It is distinct from merely sending a consumable-use request.
-        if !ordinary(item.action) && !consumable(item.action) {
+        if !ordinary(item.action)
+            && !consumable(item.action)
+            && !(modern && special_foreground(item.action))
+        {
             return Err(format!(
                 "unsupported placement action {} for item {id}",
                 item.action

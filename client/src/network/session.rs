@@ -1526,7 +1526,8 @@ impl Session {
             return Err("This tile is locked: you do not have access.".into());
         }
         // World Lock uses its separate action3 route; action8 shares consumable use.
-        let special_request = matches!((id, item.action), (242, 3));
+        let special_request = matches!((id, item.action), (242, 3))
+            || (self.profile.modern() && crate::interaction::special_foreground(item.action));
         if id != 18
             && !wrench
             && !special_request

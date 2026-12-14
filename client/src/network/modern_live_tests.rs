@@ -472,3 +472,132 @@ fn modern_travel_loopback() {
     c.session.quit();
     c.poll();
 }
+
+#[test]
+#[ignore = "requires a fresh isolated modern listener"]
+fn placed_special_tiles_loopback() {
+    let mut c = join_guest("Builder");
+    for (id, n) in [(12, 2), (20, 1), (1240, 1), (1276, 1)] {
+        c.session.send_chat(&format!("/give {id} {n}")).unwrap();
+        wait(&mut c, "given", |s| s.inventory.quantity(id) == n);
+    }
+    for (id, x, y) in [
+        (12, 51, 24),
+        (12, 48, 24),
+        (20, 51, 23),
+        (1240, 50, 23),
+        (1276, 49, 23),
+    ] {
+        let before = c.session.inventory.quantity(id);
+        assert!(c.session.inventory.select(id));
+        edit(&mut c, [x, y]);
+        wait(&mut c, "placed", |s| {
+            s.world.as_ref().unwrap().tiles[(x + y * 100) as usize].foreground == id
+                && s.inventory.quantity(id) == before - 1
+        });
+    }
+    assert!(
+        matches!(&c.session.world.as_ref().unwrap().tiles[2350].extra,
+        Some(crate::world::TileExtra::HeartMonitor { name, .. }) if name == b"Builder")
+    );
+    c.session.inventory.select(32);
+    for (x, label, id, target) in [(48, "West", "W", ""), (51, "East", "E", ":W")] {
+        edit(&mut c, [x, 24]);
+        dialog(&mut c, "door_edit");
+        let d = c.session.dialog.as_mut().unwrap();
+        for (key, value) in [("label", label), ("door_id", id), ("destination", target)] {
+            d.inputs.iter_mut().find(|i| i.name == key).unwrap().value = value.into();
+        }
+        d.checkboxes[0].checked = true;
+        c.session.close_dialog(true);
+        wait(&mut c, "door saved", |s| {
+            matches!(&s.world.as_ref().unwrap().tiles[2400+x as usize].extra,
+            Some(crate::world::TileExtra::Door{label:l,..}) if l==label.as_bytes())
+        });
+    }
+    edit(&mut c, [51, 23]);
+    dialog(&mut c, "sign_edit");
+    c.session.dialog.as_mut().unwrap().inputs[0].value = "A".repeat(100);
+    c.session.close_dialog(true);
+    wait(&mut c, "sign saved", |s| {
+        matches!(&s.world.as_ref().unwrap().tiles[2351].extra,
+        Some(crate::world::TileExtra::Sign{label,..}) if label.len()==100)
+    });
+    c.session.inventory.select(18);
+    edit(&mut c, [49, 23]);
+    wait(&mut c, "jammer enabled", |s| {
+        s.world.as_ref().unwrap().tiles[2349].flags & 64 != 0
+    });
+    assert!(c.session.activate_tile([51, 24]).unwrap());
+    wait(&mut c, "arrived", |s| {
+        s.avatars.local().unwrap().position[0] == 48. * 32.
+    });
+    let mut guest = join_guest("Visitor");
+    wait(&mut guest, "monitor online", |s| {
+        s.world.as_ref().unwrap().tiles[2350].flags & 64 != 0
+    });
+    move_to(&mut c, [1600., 768.]);
+    move_to(&mut guest, [1632., 704.]);
+    edit(&mut c, [51, 22]);
+    wait(&mut c, "punch blocked", |s| {
+        s.console.iter().any(|m| m.contains("punches are jammed"))
+    });
+    guest.poll();
+    assert_eq!(guest.session.avatars.local().unwrap().position[0], 1632.);
+    edit(&mut c, [49, 23]);
+    wait(&mut c, "jammer off", |s| {
+        s.world.as_ref().unwrap().tiles[2349].flags & 64 == 0
+    });
+    edit(&mut c, [51, 22]);
+    c.poll();
+    wait(&mut guest, "punch moves player", |s| {
+        s.avatars.local().unwrap().position[0] == 1664.
+    });
+    c.session.leave_world().unwrap();
+    c.poll();
+    wait(&mut guest, "monitor offline", |s| {
+        s.world.as_ref().unwrap().tiles[2350].flags & 64 == 0
+    });
+}
+
+#[test]
+#[ignore = "requires fresh paired TEST and BUYWINGS listeners"]
+fn door_between_fixture_worlds() {
+    let mut c = join_guest("Traveler");
+    for (world, target) in [("BUYWINGS", "BUYWINGS"), ("TEST", "TEST:HOME")] {
+        c.session.send_chat("/give 12 1").unwrap();
+        wait(&mut c, "door given", |s| s.inventory.quantity(12) == 1);
+        c.session.inventory.select(12);
+        edit(&mut c, [51, 24]);
+        wait(&mut c, "door placed", |s| {
+            s.world.as_ref().unwrap().tiles[2451].foreground == 12
+        });
+        c.session.inventory.select(32);
+        edit(&mut c, [51, 24]);
+        dialog(&mut c, "door_edit");
+        let d = c.session.dialog.as_mut().unwrap();
+        d.inputs
+            .iter_mut()
+            .find(|i| i.name == "destination")
+            .unwrap()
+            .value = target.into();
+        d.inputs
+            .iter_mut()
+            .find(|i| i.name == "door_id")
+            .unwrap()
+            .value = "HOME".into();
+        d.checkboxes[0].checked = true;
+        c.session.close_dialog(true);
+        wait(&mut c, "door configured", |s| {
+            s.world.as_ref().unwrap().tiles[2451].flags & 128 != 0
+        });
+        assert!(c.session.activate_tile([51, 24]).unwrap());
+        wait(&mut c, "world changed", |s| {
+            s.world.as_ref().is_some_and(|w| w.name == world.as_bytes())
+                && s.avatars.local().is_some()
+        });
+    }
+    wait(&mut c, "arrival at HOME", |s| {
+        s.avatars.local().unwrap().position[0] == 51. * 32.
+    });
+}
