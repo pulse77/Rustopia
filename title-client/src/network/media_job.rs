@@ -18,8 +18,15 @@ use std::{
 
 #[derive(Clone)]
 pub struct MediaConfig {
+    pub no_audio: bool,
     pub assets: PathBuf,
     pub cache: PathBuf,
+}
+
+impl MediaConfig {
+    fn needs_file(&self, path: &str) -> bool {
+        !self.no_audio || !path.split('/').next().unwrap_or_default().eq_ignore_ascii_case("audio")
+    }
 }
 #[derive(Debug, Clone, Default)]
 pub struct MediaReport {
@@ -41,6 +48,7 @@ impl MediaJob {
         let (sender, result) = mpsc::channel();
         std::thread::spawn(move || {
             let value = media::collect(&database).and_then(|mut requirements| {
+                requirements.retain(|req| config.needs_file(&req.path));
                 if database.version == 27 {
                     prepare_cache(&config)?;
                     let installed = config.assets.join("cache");
@@ -354,6 +362,7 @@ mod tests {
             let assets = parent.join("original");
             fs::create_dir(&assets).unwrap();
             let config = MediaConfig {
+                no_audio: false,
                 assets,
                 cache: parent.join("overlay"),
             };
@@ -454,10 +463,22 @@ mod tests {
         assert!(run(&[], &roots.config, None, &AtomicBool::new(true)).is_err());
         assert!(!roots.config.cache.exists());
         let overlap = MediaConfig {
+            no_audio: false,
             assets: roots.config.assets.clone(),
             cache: roots.config.assets.join("cache"),
         };
         assert!(prepare_cache(&overlap).is_err());
         assert!(!overlap.cache.exists());
+    }
+
+    #[test]
+    fn silent_mode_only_excludes_audio_directory() {
+        let mut roots = TestRoots::new();
+        assert!(roots.config.needs_file("audio/mp3/choir2.mp3"));
+        roots.config.no_audio = true;
+        assert!(!roots.config.needs_file("audio/mp3/choir2.mp3"));
+        assert!(!roots.config.needs_file("Audio/ogg/choir2.ogg"));
+        assert!(roots.config.needs_file("game/audio.rttex"));
+        assert!(roots.config.needs_file("audiofx/icon.rttex"));
     }
 }

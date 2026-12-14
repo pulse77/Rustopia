@@ -1592,6 +1592,7 @@ pub fn run() -> Result<(), String> {
                 opts.server.unwrap(),
                 opts.items.as_deref(),
                 crate::network::MediaConfig {
+                    no_audio: opts.no_audio,
                     assets: opts.root.clone(),
                     cache: opts.media_cache.clone(),
                 },
@@ -1602,6 +1603,7 @@ pub fn run() -> Result<(), String> {
                 opts.server.unwrap(),
                 opts.items.as_deref(),
                 crate::network::MediaConfig {
+                    no_audio: opts.no_audio,
                     assets: opts.root.clone(),
                     cache: opts.media_cache.clone(),
                 },
@@ -1612,6 +1614,7 @@ pub fn run() -> Result<(), String> {
                 opts.server.unwrap(),
                 opts.items.as_deref(),
                 crate::network::MediaConfig {
+                    no_audio: opts.no_audio,
                     assets: opts.root.clone(),
                     cache: opts.media_cache.clone(),
                 },
@@ -1622,6 +1625,7 @@ pub fn run() -> Result<(), String> {
                 opts.server.unwrap(),
                 opts.items.as_deref(),
                 crate::network::MediaConfig {
+                    no_audio: opts.no_audio,
                     assets: opts.root.clone(),
                     cache: opts.media_cache.clone(),
                 },
@@ -1631,6 +1635,7 @@ pub fn run() -> Result<(), String> {
         let media = opts
             .world_select_probe
             .then(|| crate::network::MediaConfig {
+                no_audio: opts.no_audio,
                 assets: opts.root.clone(),
                 cache: opts.media_cache.clone(),
             });
@@ -1701,6 +1706,7 @@ pub fn run() -> Result<(), String> {
         validated_name: String::new(),
         menu_revision: 0,
         media_config: crate::network::MediaConfig {
+            no_audio: opts.no_audio,
             assets: opts.root.clone(),
             cache: opts.media_cache,
         },
