@@ -607,18 +607,31 @@ impl Session {
         Ok(())
     }
     pub fn select_item(&mut self, id: u16) -> Result<bool, String> {
-        if self.profile.modern()
-            && self
-                .items
-                .as_ref()
-                .and_then(|db| db.records.get(id as usize))
-                .is_some_and(|item| item.action == 20)
-        {
-            if self.state != State::WorldLoaded || self.inventory.quantity(id) == 0 {
+        if !self.profile.modern() { return Ok(self.inventory.select(id)); }
+        if self.state != State::WorldLoaded || self.inventory.quantity(id) == 0 {
+            return Ok(false);
+        }
+        let Some(item) = self.items.as_ref().and_then(|db| db.records.get(id as usize)) else {
+            return Ok(false);
+        };
+        let now = self.avatars.visual_time;
+        // InventoryComponent::OnTouchEnd, Android 2.994, call at 009945a8.
+        // Activation is a second selection. The timer limits sends, not click spacing.
+        let repeat_use = item.action == 107 || matches!(id,
+            242 | 980 | 1796 | 7188 | 0x5ce | 0x18c0 | 0x1912 | 0x1a92 | 0x1a4e
+            | 0x10ca | 0x10cc | 0x1102 | 0x1104 | 0x1162 | 0x1164 | 0x1204 | 0x1206
+            | 0x12ec | 0x12ee | 0x12f0 | 0x12f2 | 0x12f4 | 0x12f6);
+        // Preserve the existing live single-click clothing shortcut.
+        if item.action == 20 || (repeat_use && self.inventory.selected == id) {
+            if repeat_use && now < self.next_activation {
                 return Ok(false);
             }
             self.outgoing
                 .push_back(crate::interaction::request(10, id as u32, [0., 0.], [0, 0]));
+            if repeat_use {
+                self.next_activation = now + Duration::from_millis(333);
+                self.inventory.select(18);
+            }
             return Ok(true);
         }
         Ok(self.inventory.select(id))

@@ -161,6 +161,7 @@ pub struct Session {
     transfer: Option<modern::Redirect>,
     redirect_count: usize,
     // Survives server redirects, unlike the previous selector payload.
+    pending_destination: Option<String>,
     world_requested: bool,
     selector_exit_sent: bool,
     modern_item_hash: u32,
@@ -202,6 +203,7 @@ pub struct Session {
     pending: Vec<(Duration, i32, [Option<Variant>; 7])>,
     // Conservative until recalculated after dispatch, cancellation or a world change.
     pending_bytes_upper_bound: usize,
+    pub(super) next_activation: Duration,
     clock: Duration,
 }
 const VERIFICATION_NOTICE: &str = "Account verification required. Check your registered email for the device verification request. After verifying, sign in again.";
@@ -236,6 +238,7 @@ impl Session {
             redirect: None,
             transfer: None,
             redirect_count: 0,
+            pending_destination: None,
             world_requested: false,
             selector_exit_sent: false,
             modern_item_hash: 0,
@@ -276,6 +279,7 @@ impl Session {
             deadline: Some(Duration::from_secs(10)),
             pending: Vec::new(),
             pending_bytes_upper_bound: 0,
+            next_activation: Duration::ZERO,
             clock: Duration::ZERO,
         })
     }
@@ -764,6 +768,7 @@ impl Session {
                 }
                 self.scene_revision = self.scene_revision.wrapping_add(1);
                 self.avatars.clear_passages();
+                self.pending_destination = None;
                 self.world = Some(world);
                 self.state = State::WorldLoaded;
                 self.deadline = None;
@@ -1268,6 +1273,11 @@ impl Session {
             let Some(Variant::String(payload)) = &slots[1] else {
                 return Err("world-select callback needs a string in slot one".into());
             };
+            // A new host may return its selector instead of the requested map.
+            // Consume the explicit destination once, never during a fresh login.
+            let resume = self.profile.modern() && self.state == State::AwaitWorldSelect
+                && self.world_requested && !self.selector_exit_sent;
+            let destination = self.pending_destination.take();
             self.world_select = Some(payload.clone());
             self.validation = None;
             self.dialog = None;
@@ -1292,10 +1302,16 @@ impl Session {
             self.selector_exit_sent = false;
             self.state = State::WorldSelectReady;
             self.deadline = None;
+            if resume && let Some(name) = destination {
+                self.log.event(format_args!("resuming explicit world join after transfer selector"));
+                self.join_world(&name)?;
+                self.pending_destination = None;
+            }
         } else if name == b"OnFailedToEnterWorld"
             && (self.state == State::JoiningWorld
                 || (self.profile.modern() && self.state == State::AwaitWorldSelect))
         {
+            self.pending_destination = None;
             self.world_requested = false;
             self.selector_exit_sent = false;
             self.state = State::WorldSelectReady;
@@ -1411,6 +1427,10 @@ impl Session {
         Ok(())
     }
     pub fn close_dialog(&mut self, submit: bool) {
+        if self.dialog.as_mut().is_some_and(|d| d.back_from_picker()) {
+            self.dialog_revision = self.dialog_revision.wrapping_add(1);
+            return;
+        }
         if let Some(dialog) = self.dialog.take() {
             if matches!(dialog.name.as_str(), "door_edit" | "portal_edit") {
                 let destination = dialog
@@ -1454,6 +1474,12 @@ impl Session {
         }
     }
     pub fn click_dialog_button(&mut self, record: usize) -> bool {
+        if let (Some(dialog), Some(db)) = (&mut self.dialog, &self.items)
+            && dialog.open_picker(record, &self.inventory, db)
+        {
+            self.dialog_revision = self.dialog_revision.wrapping_add(1);
+            return true;
+        }
         let Some(response) = self
             .dialog
             .as_ref()
@@ -1864,11 +1890,13 @@ impl Session {
                 }
             ),
         ));
+        self.pending_destination = Some(name.to_owned());
         self.state = State::JoiningWorld;
         self.deadline = Some(self.clock + Duration::from_secs(30));
         Ok(())
     }
     fn reset_for_world_entry(&mut self) {
+        self.next_activation = Duration::ZERO;
         self.validation_pending = None;
         self.validation = None;
         self.sounds.clear();
@@ -1968,6 +1996,7 @@ impl Session {
         Ok(())
     }
     fn request_selector(&mut self) {
+        self.pending_destination = None;
         self.world_requested = false;
         self.selector_exit_sent = true;
         self.outgoing.push_back(wire::text_packet(

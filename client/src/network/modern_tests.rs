@@ -1091,3 +1091,59 @@ fn modern_character_state_targets_the_actor_and_validates_before_applying() {
     assert!(s.receive(&packet, Duration::ZERO).is_err());
     assert_eq!(s.avatars.local().unwrap().state, [0x01000002, 0x40000]);
 }
+
+#[test]
+fn picker_preserves_vending_context_and_back_is_local() {
+    let mut s = modern();
+    s.inventory.add(370, 3, s.items.as_ref().unwrap()).unwrap();
+    let d = crate::dialog::Dialog::parse_for_profile(
+        b"embed_data|tilex|7\nembed_data|tiley|41\nadd_item_picker|itemID|Select Item|Select an item|\nend_dialog|vending|Cancel||",
+        ProtocolVersion::Modern562,
+    ).unwrap();
+    let i = d.records.len() - 1;
+    s.dialog = Some(d.clone());
+    assert!(s.click_dialog_button(i));
+    assert!(s.take_outgoing().is_none());
+    s.close_dialog(false);
+    assert_eq!(s.dialog, Some(d));
+    assert!(s.click_dialog_button(i));
+    let reply = s.dialog.as_ref().unwrap().button_response(0).unwrap();
+    assert!(reply.contains("tilex|7") && reply.contains("tiley|41") && reply.ends_with("itemID|370\n"), "{reply}");
+    assert!(!reply.contains("buttonClicked"));
+    assert!(s.click_dialog_button(0));
+    assert_eq!(s.inventory.quantity(370), 3);
+}
+
+#[test]
+fn lock_double_click_requests_one_activation_and_waits_for_server() {
+    let mut s = modern();
+    for id in [242, 1796, 7188] {
+        Arc::make_mut(s.items.as_mut().unwrap()).records[id as usize].action = 3;
+        s.inventory.add(id, 100, s.items.as_ref().unwrap()).unwrap();
+        s.select_item(id).unwrap();
+        s.avatars.visual_time += Duration::from_secs(1);
+        assert!(s.take_outgoing().is_none());
+        s.select_item(id).unwrap();
+        assert_eq!(s.take_outgoing().unwrap(), crate::interaction::request(10, id.into(), [0.,0.], [0,0]));
+        assert_eq!(s.inventory.quantity(id), 100);
+        s.select_item(id).unwrap();
+        assert!(s.take_outgoing().is_none());
+    }
+}
+
+#[test]
+fn explicit_join_survives_one_transfer_selector_only() {
+    let mut s = modern();
+    s.join_world("TEST").unwrap();
+    let request = s.take_outgoing().unwrap();
+    let mut menu = slots("OnRequestWorldSelectMenu");
+    menu[1] = Some(Variant::String(b"add_filter|\n".to_vec()));
+    s.state = State::AwaitWorldSelect;
+    s.callback_for(-1, menu.clone()).unwrap();
+    assert_eq!(s.state, State::JoiningWorld);
+    assert_eq!(s.take_outgoing().unwrap(), request);
+    s.state = State::AwaitWorldSelect;
+    s.callback_for(-1, menu).unwrap();
+    assert_eq!(s.state, State::WorldSelectReady);
+    assert!(s.take_outgoing().is_none());
+}
