@@ -1166,6 +1166,13 @@ impl Client {
                     }
                 }
             }
+            Action::WrenchPlayer(id) => {
+                if let Some(connection) = &mut self.connection
+                    && let Err(e) = connection.session.wrench_player(id)
+                {
+                    connection.session.interaction_hint = e;
+                }
+            }
             Action::SelectItem(id) => {
                 if let Some(connection) = &mut self.connection
                     && connection.session.trading()
@@ -2468,7 +2475,7 @@ fn input(
             .hits
             .iter()
             .rev()
-            .find(|hit| hit.rect.contains(p.x, p.y))
+            .find(|hit| hit.contains(p.x, p.y))
     });
     let hover = hover_hit.map(|hit| hit.action);
     if client.hover != hover {
@@ -2569,6 +2576,11 @@ fn input(
             });
         client.dragging = hover.filter(|action| matches!(action, Action::Slider(_)));
         if let Some(action) = hover {
+            if matches!(action, Action::WrenchPlayer(_)) {
+                // Consume the gesture even if the pointer subsequently leaves
+                // the icon before release or the dialog reply arrives late.
+                client.dialog_pointer_blocked = true;
+            }
             if client.page == Page::World
                 && client.message.is_none()
                 && !client.hud.menu_open

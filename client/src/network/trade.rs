@@ -401,8 +401,7 @@ mod tests {
         for button in ["back", "accept"] {
             if button == "back" {
                 a.session.inventory.select(32);
-                let position = a.session.avatars.actors[&b_id].position;
-                assert!(a.session.interact_at(position).unwrap());
+                assert!(a.session.wrench_player(b_id).unwrap());
                 wait_for(&mut a, "remote popup", |s| {
                     s.dialog.as_ref().is_some_and(|d| d.name == "popup")
                 });

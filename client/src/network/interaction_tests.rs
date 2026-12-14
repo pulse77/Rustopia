@@ -1251,14 +1251,19 @@ fn wrench_self_is_a_text_request_and_never_edits_the_world() {
         player.position[0] + player.size[0] * 0.5,
         player.position[1] + player.size[1] * 0.5,
     ];
-    assert!(s.interact_at(point).unwrap());
+    assert!(s.wrench_player(1).unwrap());
     assert_eq!(
         s.take_outgoing().unwrap(),
         wire::text_packet(2, "action|wrench\n|netid|1\n")
     );
-    assert!(!s.interact_at(point).unwrap());
+    assert!(!s.wrench_player(1).unwrap());
     assert!(s.take_outgoing().is_none());
     s.tick(Duration::from_millis(200)).unwrap();
+    assert!(!s.wrench_player(999).unwrap());
+    assert!(s.interact_at(point).unwrap());
+    let body = s.take_outgoing().unwrap();
+    assert_eq!(body[4], 3, "body clicks should target the underlying tile");
+    s.tick(Duration::from_millis(400)).unwrap();
     s.avatars.actors.get_mut(&1).unwrap().frozen = true;
     assert!(!s.wrench_self().unwrap());
     s.avatars.actors.get_mut(&1).unwrap().frozen = false;

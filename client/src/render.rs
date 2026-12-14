@@ -68,6 +68,7 @@ pub enum Action {
     TradePanel,
     RemoveOffer(u16),
     SelectItem(u16),
+    WrenchPlayer(i32),
     InventoryPage(i32),
     WorldMenu,
     WorldMenuBack,
@@ -107,6 +108,19 @@ impl Rect {
 pub struct Hit {
     pub rect: Rect,
     pub action: Action,
+}
+
+impl Hit {
+    pub fn contains(&self, x: f32, y: f32) -> bool {
+        if matches!(self.action, Action::WrenchPlayer(_)) {
+            // Windows 140243aec tests distance to the saved screen center.
+            let dx = x - (self.rect.x + self.rect.w * 0.5);
+            let dy = y - (self.rect.y + self.rect.h * 0.5);
+            dx * dx + dy * dy < 20. * 20.
+        } else {
+            self.rect.contains(x, y)
+        }
+    }
 }
 
 pub struct Cloud {

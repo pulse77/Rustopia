@@ -1562,22 +1562,8 @@ impl Session {
         {
             return Err("invalid interaction point".into());
         }
-        if self.profile.modern() && self.inventory.selected == 32 {
-            let target = self.remote_at(point);
-            if let Some(id) = target {
-                return self.wrench_player(id);
-            }
-        }
-        if self.inventory.selected == 32
-            && self.avatars.local().is_some_and(|player| {
-                point[0] >= player.position[0]
-                    && point[0] < player.position[0] + player.size[0]
-                    && point[1] >= player.position[1]
-                    && point[1] < player.position[1] + player.size[1]
-            })
-        {
-            return self.wrench_self();
-        }
+        // Nameplate wrench hits are consumed in screen space. Body clicks
+        // target the underlying world, including wrenchable foreground tiles.
         self.edit_tile([
             (point[0] / 32.).floor() as i32,
             (point[1] / 32.).floor() as i32,
@@ -1589,7 +1575,14 @@ impl Session {
         };
         self.wrench_player(id)
     }
-    fn wrench_player(&mut self, id: i32) -> Result<bool, String> {
+    pub(crate) fn wrench_player(&mut self, id: i32) -> Result<bool, String> {
+        // The clicked marker came from the previous frame. The actor may
+        // already have left, become hidden or entered a death animation.
+        if !self.avatars.actors.get(&id).is_some_and(|p| {
+            (p.local || !p.invisible) && !p.dead
+        }) {
+            return Ok(false);
+        }
         if self.state != State::WorldLoaded
             || !self.inventory.ready
             || self.inventory.selected != 32

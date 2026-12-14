@@ -199,3 +199,53 @@ fn original_wrench_bitmap_renders_on_targets_only_and_menu_hides_it() {
     // World pixels above the HUD remain identical with the menu open.
     assert_eq!(&off.pixels[..1024 * 500 * 4], &on.pixels[..1024 * 500 * 4]);
 }
+
+#[test]
+fn player_wrench_uses_visible_nameplate_center_and_strict_screen_radius() {
+    let (world, db, mut players, mut inventory, root) = scene();
+    let res = Resources::load(&root).unwrap();
+    players.spawn(b"spawn|avatar\nnetID|2\nuserID|702\nname|Peer\ntype|remote\ninvis|0\nmstate|0\nsmstate|0\nposXY|1690|770\ncolrect|0|0|20|30\n").unwrap();
+    let mut renderer = WorldRenderer::default();
+    renderer
+        .load(&world, &db, &root, std::path::Path::new("target/no-cache"))
+        .unwrap();
+    let hud = crate::world_hud::Hud {
+        inventory_open: false,
+        console_open: false,
+        ..Default::default()
+    };
+    for (selected, hide, ids) in [
+        (32, false, vec![1, 2]),
+        (32, true, vec![1]),
+        (18, false, vec![]),
+    ] {
+        inventory.selected = selected;
+        players.actors.get_mut(&2).unwrap().invisible = hide;
+        let mut canvas = Canvas::new(1024, 768);
+        let camera = renderer.draw_with_hud(
+            &mut canvas,
+            &res,
+            &world,
+            &db,
+            &players,
+            &inventory,
+            &hud,
+            &[],
+        );
+        let mut actual = Vec::new();
+        for hit in &canvas.hits {
+            if let Action::WrenchPlayer(id) = hit.action {
+                actual.push(id);
+                let r = hit.rect;
+                let (x, y) = (r.x + r.w * 0.5, r.y + r.h * 0.5);
+                assert!(hit.contains(x + 19., y));
+                assert!(!hit.contains(x + 20., y));
+                assert!(!hit.contains(x + 15., y + 15.));
+                let [px, py] = camera.project(players.actors[&id].position);
+                assert!(y < py && x > px);
+                assert!(!hit.contains(px, py));
+            }
+        }
+        assert_eq!(actual, ids);
+    }
+}

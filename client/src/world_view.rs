@@ -1572,6 +1572,28 @@ impl WorldRenderer {
                 WHITE,
                 true,
             );
+            // NetAvatar::DrawPlayerNameLabel. Keep the hit and the displayed
+            // sprite on the same frame even when zoom or camera origin changes.
+            if !hud.menu_open && !hud.chat_open && !player.dead && inventory.selected == 32
+            {
+                let edge = height * 1.2;
+                let rect = Rect {
+                    x: left + lead + label_width + 5.,
+                    y: label[1],
+                    w: edge,
+                    h: edge,
+                };
+                if rect.x < w && rect.x + edge > 0. && rect.y < h && rect.y + edge > 0. {
+                    c.blit(
+                        res.tex("game/tile_grid_overlay.rttex"),
+                        Rect { x: 64., y: 0., w: 32., h: 32. },
+                        rect,
+                        [255, 255, 255, wrench_marker_alpha(players.visual_time)],
+                        false,
+                    );
+                    c.hits.push(Hit { rect, action: Action::WrenchPlayer(player.net_id) });
+                }
+            }
         }
         players.effects.draw(c, &self.textures, &camera);
         players.effects.draw_seeds(c, &self.textures, &camera, db);
