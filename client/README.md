@@ -1,8 +1,12 @@
-# Growtopia 2.994 client â€” Rust / Bevy
+# Growtopia Windows client - Rust / Bevy
 
-See the [5.62 connection milestone and remaining gameplay gaps](../docs/research/login-flow/5.62-connection-milestone.md) for the December 2026 silent-mode result.
+The primary target is live **5.62**. Windows 2.994 remains the historical
+reference and private regression target. See the [current roadmap](../docs/research/next-client-milestones.md)
+and [reported silent-mode connection](../docs/research/login-flow/5.62-connection-milestone.md).
+Live gameplay on the current build still needs verification.
 
-A standalone Windows client reconstruction with title menus, private-server world loading, a playable avatar/controller, and an ordinary inventory/block interaction loop. It uses Bevy 0.18.1 for the
+The standalone client includes menus, world loading, avatar movement,
+inventory and ordinary block interactions. It uses Bevy 0.18.1 for the
 window, input, rendering and audio, and reads the original RTTEX, RTFONT and
 VariantDB save formats directly. It never launches or calls Growtopia.exe.
 
@@ -25,9 +29,10 @@ that are not all present locally.
 The supplied game directory remains separate. No original assets, executable,
 items database or saves are included in this source project.
 
-Gameplay reads the modern `items.dat` beside the selected assets (currently
-header version26), with versions through26 supported using the supplied modern
-decoder's format gates. `--items FILE` can select an explicit modern catalog.
+Live gameplay uses the session's validated catalog. The modern reader supports
+versions through 27. The supplied v26 file and installed v27 cache differ in
+action for 381 shared IDs in the [catalog audit](../docs/research/item-coverage.md).
+Use `--items FILE` to select an explicit catalog for controlled tests.
 The private listener's wire adaptation remains a separate compatibility step;
 the full modern catalog is retained for gameplay after correspondence checks.
 See [modern item integration](../docs/archive/5.59/modern-items-integration.md).
@@ -39,19 +44,11 @@ special poses remain incomplete. Evidence and coverage are in
 
 ## Server address
 
-On the Play Online connect screen, enter the private server's `IP:port` in
-**Server (IP:port)**, then click **Connect**. IPv6 uses `[IP]:port`, for example
-`[::1]:17091`. `--server IP:PORT` prefills this editable field; no launch argument
-is required for interactive connections. The default is `127.0.0.1:17091`.
-A hostname such as `growtopia1.com` (or `localhost`) runs the recovered 2.994
-`server_data.php` discovery request first; an empty field does the same against
-`growtopia1.com:80`, matching the native default discovery host. Use
-`--discover HOST[:PORT]` to force discovery. The default discovery dialect is
-limited to 2.994 because the 5.62 protocol word was not recovered. Tab cycles
-through Name, Server and any enabled GrowID fields. Invalid or empty addresses
-show a message before connecting. This is a custom convenience feature. The
-address stays in memory for the current run and is not written to the original
-game's save.
+For a private server choose **Custom** and enter an IP and port, or pass
+`--server 127.0.0.1:17091`. IPv6 uses brackets as in `[::1]:17091`.
+Use `--protocol 2.994` for the legacy fixture. The recovered
+`--discover HOST[:PORT]` option uses 2.994 HTTP discovery. For a custom
+5.62 endpoint use `--protocol 5.62 --server IP:PORT`. Live selects its own server.
 
 Workspace-root launchers: `scripts/run-server-only.bat` starts or reuses the private
 capture server, `scripts/run-rust-only.bat` opens the packaged Rust client, and
@@ -85,7 +82,7 @@ discovery, credential processing, token boundaries and fixture validation.
 
 ## 5.62 account authentication (private synthetic provider)
 
-The modern profile now has an explicit account/guest choice. Account mode sends
+In this private fixture, account mode sends
 the Grow ID and password only to a **loopback** authentication provider and
 sends only the issued `ltoken` to the game server. Use:
 
@@ -130,8 +127,8 @@ responses appear in the console, with no speculative local echo.
 
 Commands are handled by the connected server. Drafts allow up to 256 UTF-8
 bytes; protocol delimiters and control characters are excluded. The editor is
-append/backspace only; clipboard, IME, scrolling and avatar speech bubbles
-remain pending. See [chat evidence](../docs/research/chat-implementation.md).
+append/backspace only. See [chat evidence](../docs/research/chat-implementation.md)
+and [server-driven speech bubbles](../docs/research/chat-bubbles/README.md).
 Incoming console messages and displayed history now retain up to 512 lines,
 including the observed 94-result search burst; this is a rewrite resource limit.
 Console scrolling remains pending native UI verification.
@@ -209,17 +206,17 @@ listeners are preserved with their separate in-memory state. See
 Seed inventory/quickbar icons use the original two-layer seed atlas and green
 slots. Nearby placement cells show the original tile grid; walking over a tree
 shows its name and harvest countdown. See [seed UI](../docs/research/seed-growth-research/seed-ui.md).
-With Wrench selected, clicking the local actor sends the captured self-wrench
-request; clicking a tile sends the captured tile-wrench request. The existing
-friends button and currency gem send their observed requests. World Lock and
-Door Mover attempts also reach the server without predicting world/inventory
-changes. The supplied fixture rejects these special requests or ignores their
-dialog requests, so their menus and successful special-item behavior are pending.
-See [captured request implementation](../docs/research/server-traffic-analysis/implementation.md).
+With Wrench selected, use the [nameplate markers](../docs/research/player-wrench.md)
+for self and remote player requests. Tile requests remain separate. See
+[World Lock permissions](../docs/research/world-permissions/README.md) and
+[inventory dialogs](../docs/research/inventory-dialog-completion/README.md)
+for fixture coverage. Select clothing and activate it again to request a change.
+A [dialog item picker](../docs/research/vending-inventory-activation.md) uses
+the backpack grid. Its submission format still needs a matched live check.
 
-Other tile extras, equipment-specific rules, gem balance,
-punch animation/audio and exact native inventory layout remain pending.
-This is limited private-fixture interoperability, not original-runtime parity.
+Ordinary [punch and build effects](../docs/research/punch-effects-implementation.md)
+are implemented. Specialized effects, equipment rules and exact inventory
+geometry remain open.
 See [interaction milestone](../docs/research/interaction-milestone.md) and
 [Windows recovery](../docs/research/interaction-research/README.md).
 See [progressive breaking](../docs/research/block-breaking-implementation.md) for the
@@ -296,7 +293,7 @@ executable in `target/release/` or copy it to `dist/`.
   the build workspace under `gameFiles/assets/`. If absent, the original logo
   appears with the custom version label.
 - `false` skips custom asset loading and restores the original logo, its
-  717 × 302 layout and the `V2.994` label.
+  717 x 302 layout and the `V2.994` label.
 
 The custom title draws copper-trimmed buttons with hover feedback in code.
 The complete scenery set also enables the gradient sky and sun glow.
@@ -369,9 +366,7 @@ window:
   1/60 second to prevent predictive wall checks from trapping the avatar short
   of a block. This timing policy and native collision evidence are recorded in
   [collision cleanup](../docs/research/collision-cleanup.md).
-  This initial slice has explicit equipment, rendering, remote-action and timing gaps;
-  see [implementation coverage](../docs/research/avatar-implementation.md). Direct native recordings
-  are deferred to a later date and exact gameplay parity is not claimed.
+  See [avatar coverage](../docs/research/avatar-implementation.md) for timing and rendering limits.
 
 Run the reconstruction-only private-fixture movement check from this directory:
 
@@ -384,12 +379,9 @@ The new `--movement-probe TEST` option also accepts the existing `--server`, `--
 scripted walking, jump height and landing while sending state packets.
 - Original OGG theme and WAV click audio, volume control, resizing, and Quit.
 
-Connect now supports the first private-server networking slice described below.
-The world selector validates names, requests worlds, parses supported tile data
-and renders the initial map. Avatar rendering, movement, inventory UI and block
-interactions are still pending. Pixel-perfect parity is not yet
-claimed: cloud RNG/velocity/easing, full text-editing behavior, scrolling inertia,
-startup splash screens and some account-dependent menu branches remain gaps.
+The selector, avatar, inventory UI and block interactions are implemented.
+Remaining title and menu gaps include cloud RNG/velocity/easing, full text-editing behavior, scrolling inertia,
+startup splash screens and some account-dependent menu branches.
 The current renderer composes a CPU RGBA canvas and presents it through Bevy;
 it does not reconstruct Proton's original OpenGL component architecture.
 
@@ -424,7 +416,7 @@ The initial map uses original textures and checked Windows world/tile readers.
 Unknown tile-extra types fail explicitly. Back in the map requests the selector;
 Back in the selector disconnects and returns to login. Recovered 2.994 HTTP
 endpoint discovery is implemented for hostnames, an empty field or
-`--discover`; redirect and automatic reconnect remain unimplemented. The
+`--discover`. For modern connection retries see [live connection chat](../docs/research/login-flow/login-chat.md). The
 minimal guest login omits native device identifiers and uses a deterministic
 NUL trailer; full native login parity remains unverified. Cancel or Escape
 closes the connection.

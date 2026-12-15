@@ -1,5 +1,7 @@
 # Windows 2.994 login and authentication flow
 
+> Historical 2.994 scope. See the [Windows 5.62 roadmap](../next-client-milestones.md) for current priorities.
+
 See the [5.62 connection milestone and remaining gameplay gaps](5.62-connection-milestone.md) for the December 2026 silent-mode result.
 
 This report documents what the supplied Windows client does from the Online

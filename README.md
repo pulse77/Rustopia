@@ -8,6 +8,10 @@ Windows 2.994 remains a historical reference and secondary compatibility
 target. Private server tests help catch regressions. Live compatibility
 requires separate verification against 5.62.
 
+See the [current milestones and acceptance checks](docs/research/next-client-milestones.md)
+for live verification priorities and the [item coverage report](docs/research/item-coverage.md)
+for supported map layouts and device limitations.
+
 Recovered behavior is traced with the `reverse-engineer-anything` skill and
 Ghidra over the Android 2.994 library and the Windows 2.994 executable, because
 those builds are far easier to read than the live one; 5.62 captures, logs and
@@ -50,7 +54,7 @@ window title is `Growtopia: Rust`; the packaged executable is
 
 See [client/README.md](client/README.md) for build, run and verification
 instructions, and [docs/research/title-reconstruction.md](docs/research/title-reconstruction.md)
-for binary provenance, completed checks and remaining compatibility gaps.
+for title-screen provenance and remaining menu gaps.
 
 Original game binaries, assets and saves are supplied separately and excluded
 from this source milestone. The reconstructed source is MIT licensed; dependency

@@ -6,7 +6,7 @@ See the [implementation results and automation gap](item-coverage.md).
 
 Use the existing Rust ItemDatabase in client/src/items.rs. No items.db file was found in the workspace. If a persistent items.db becomes useful for research, generate it from the catalog and invalidate it on source hash, profile or decoder revision changes. Keep runtime lookup by numeric item ID. Translation keys and localized names belong in the UI. Renaming or translating an item must leave its behavior and packet bytes unchanged.
 
-The planning audit decoded GrowtopiaServer/GrowtopiaGame/items.dat directly with the supplied modern decoder on 2026-12-14. Version 26, SHA-256 8002E037237735170EBC0D5B6210D8E4904CF9F460006DB38D9494B570CDCE3C. It contains 23,617 records across 137 action values. These counts describe this offline file only. Repeat the audit against the catalog actually loaded by the live client and report differences before transferring conclusions.
+The planning audit decoded GrowtopiaServer/GrowtopiaGame/items.dat directly with the supplied modern decoder on 2026-12-14. Version 26, SHA-256 8002E037237735170EBC0D5B6210D8E4904CF9F460006DB38D9494B570CDCE3C. It contains 23,617 records across 137 action values. These counts describe this offline file only. The [follow-up audit](item-coverage.md) compared the installed v27 cache. Repeat the comparison if the session catalog hash changes.
 
 Three identifiers serve different purposes. An item ID identifies the object, its catalog action suggests the interaction family, and the tile-extra discriminator selects the serialized state layout. Heart Monitor illustrates this distinction with item 1240, action 46 and extra 11. A shared action can have different effects, as Torch and Punch Jammer show. A successful placement does not establish complete support.
 
@@ -52,6 +52,13 @@ For each family retain a sanitized Windows 5.62 example, catalog fingerprint, la
 
 Run truncation, oversized-count, trailing-byte, duplicate-update and denied-access tests. Replay known maps and test two peers through placement, interaction, removal and rejoin. Compare matched 5.62 observations separately from synthetic fixtures. Use 2.994 only as a discovery aid for the live target. Publish remaining unsupported combinations with each coverage report.
 
-## First deliverable
+## Follow-up after the first implementation
 
-Produce the catalog report, migrate the existing door and portal rules, and add paired full-map and update tests for Heart Monitor before enabling a new family. Then implement Display Block as the first new vertical slice. A second verified variant sharing a rule should require no new item-ID branch. Unknown formats must continue failing safely.
+The catalog report, modern extra readers and empty Display Block fixture now
+exist. See [measured coverage](item-coverage.md) for the exact scope. The
+original sequence above remains a checklist for each family.
+
+Next compare a populated Display Block on initial join, after a server update
+and on rejoin. Verify the displayed item ID, owner and visitor dialog behavior,
+and cancellation. Include a second variant before generalizing the rule.
+[Live world entry failures](next-client-milestones.md) take precedence.

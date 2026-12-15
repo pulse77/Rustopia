@@ -1,5 +1,7 @@
 # Growtopia 2.994 decompilation plan
 
+> Historical 2.994 scope. See the [Windows 5.62 roadmap](next-client-milestones.md) for current priorities.
+
 ## Outcome and language
 
 Recover a buildable Rust implementation of the Windows 2.994 client using Bevy, with equivalent observable behavior. This follows the user's current language/engine choice in AGENTS.md and supersedes the earlier C++ preference. Recovered native signatures, classes and layouts remain analysis evidence; do not assume Rust or Bevy objects share the original ABI. This is a source reconstruction; binary identity is not required. Server implementation is outside scope. The v1 title/menu milestone and its remaining gaps are recorded in docs/research/title-reconstruction.md.
