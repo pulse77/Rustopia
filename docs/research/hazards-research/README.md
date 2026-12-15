@@ -35,3 +35,30 @@ Windows behavior authority: `gameFiles/Growtopia v2-994/Growtopia.exe`, SHA256 `
 No original client or debugger was run in this pass. Static recovery and reconstruction/private-fixture checks establish this limited slice, not native runtime parity. The contact routines contain no local health counter or repeated-lava-hit death threshold. The fixture records burn reports but does not invent such a rule. Official server policy for repeated hurt remains unknown.
 
 Ordinary unequipped positive-gravity behavior is covered. Equipment immunities beyond existing avatar state bits, reverse gravity, flag-dependent special hazards, ordinary ouch hazards, native hurt particles, positioned sound, respawn growth effects and full death timing remain incomplete. Native rendering returns to idle after2.5seconds independently of physical revival; the reconstruction keeps a dead actor hidden after1second until server revival. The fixture revives after1second, so the late native visual branch is not exercised here.
+
+## Timer-driven tile hazards (Laser Grid)
+
+Implemented 2026-12-14 in `client/src/hazards.rs`. Item 5666 `Laser Grid` has
+item `action` 17, so the action-category contact dispatch above never sees it.
+The native client instead runs
+`NetAvatar::ProcessTileWeAreDirectlyOverForTileEffects` (Windows `FUN_1402508f8`,
+Android `00a95ff8`) over the tile under the avatar's collision-rect centre, with
+a per-tile 3000 ms effect deadline that the client arms itself. See
+[the recovered mechanism and gap history](laser-grid.md) for the decompiled
+constants, the item-ID sites, the atlas frame math and the ownership of
+`Tile+0x3c` / `Tile+0x4c`.
+
+Implemented: the 3000 ms cycle, the 1001..=1999 ms hot window, the strict rect
+overlap gate, the local `action|respawn_spike` report with tile coordinates,
+freeze state 2 plus the existing dead pose/scream, the non-local 1500 ms re-arm
+inside 1001..=1020 ms, the 8-step heat frames (`row 3`, `column 7 - phase/188`)
+and the item's `extra_file` state-change sound gated on viewport visibility.
+Not implemented: the other family members (Looming Shadows/Triffid/Pineapple,
+Bountiful Looming Plant, Vapor Vent, Murder Hole Tar, Dunking Bucket, Locked
+Adventure Door), and a matched native runtime comparison.
+
+The original stash reported 309 passing Rust tests, including eight `hazards` tests (both band boundaries, no
+overlap, dead local actor, remote re-arm, a two-cycle simulation and the heat
+ramp), a tile-draw test and a session-level test that asserts one
+`respawn_spike` for the tile under the player and none without overlap. No
+original client, debugger or private fixture was run for this slice.

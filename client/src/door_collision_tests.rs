@@ -27,7 +27,8 @@ fn scene() -> (World, ItemDatabase, Player) {
                 parent: 0,
                 flags: 0,
                 extra: None,
-                damage: Default::default()
+                damage: Default::default(),
+                effect_timer: std::time::Duration::ZERO
             };
             64
         ],

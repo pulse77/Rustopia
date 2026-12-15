@@ -85,6 +85,10 @@ pub struct Tile {
     pub extra: Option<TileExtra>,
     /// Runtime damage is not serialized in the network map.
     pub damage: TileDamage,
+    /// Native `Tile+0x3c`: absolute deadline of the timer-driven effect cycle.
+    /// Never serialized or received; the client arms it itself
+    /// (`Tile::SetEffectTimer`). See docs/research/hazards-research/laser-grid.md.
+    pub effect_timer: std::time::Duration,
 }
 /// A view of the authoritative extra and foreground flags, never cached across updates.
 #[derive(Debug, Clone, Copy)]
@@ -681,6 +685,7 @@ fn read_tile(
         flags,
         extra,
         damage: TileDamage::default(),
+        effect_timer: std::time::Duration::ZERO,
     })
 }
 

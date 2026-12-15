@@ -2191,10 +2191,11 @@ fn move_players(
         .connection
         .as_ref()
         .and_then(|c| c.session.standing_door());
-    let up_pressed = keys.just_pressed(KeyCode::KeyW) || keys.just_pressed(KeyCode::ArrowUp);
+    let up_pressed = keys.just_pressed(KeyCode::ArrowUp);
     let jump = active
         && (keys.pressed(KeyCode::Space)
-            || (door.is_none() && (keys.pressed(KeyCode::KeyW) || keys.pressed(KeyCode::ArrowUp))));
+            || keys.pressed(KeyCode::KeyW)
+            || (door.is_none() && keys.pressed(KeyCode::ArrowUp)));
     let input = crate::avatar::Input {
         left: active && (keys.pressed(KeyCode::KeyA) || keys.pressed(KeyCode::ArrowLeft)),
         right: active && (keys.pressed(KeyCode::KeyD) || keys.pressed(KeyCode::ArrowRight)),
@@ -2204,6 +2205,7 @@ fn move_players(
                 || keys.just_pressed(KeyCode::ArrowUp)
                 || keys.just_pressed(KeyCode::Space)),
     };
+    let client = &mut *client;
     let no_audio = client.no_audio;
     let sfx_volume = client.settings.sfx_volume;
     if let Some(connection) = &mut client.connection {
@@ -2236,6 +2238,37 @@ fn move_players(
             }
         }
         connection.move_players(input, time.delta_secs());
+        // Timer-driven tile state changes play the item's own audio. The native
+        // draw pass only reaches tiles inside the viewport, so gate on the same
+        // camera projection the renderer uses.
+        let tile_sounds = connection.session.take_tile_sounds();
+        if !tile_sounds.is_empty()
+            && !no_audio
+            && let (Some(world), Some(items)) =
+                (&connection.session.world, &connection.session.items)
+        {
+            let viewport = [window.width(), window.height()];
+            let camera =
+                crate::world_view::WorldRenderer::camera_with_hud(
+                    world, items, &connection.session.avatars, viewport, &client.hud,
+                );
+            for sound in tile_sounds {
+                let at = camera.project([sound.at[0] + 16., sound.at[1] + 16.]);
+                if at[0] >= 0.
+                    && at[1] >= 0.
+                    && at[0] <= viewport[0]
+                    && at[1] <= viewport[1]
+                {
+                    commands.spawn((
+                        AudioPlayer::new(server.load(sound.file)),
+                        PlaybackSettings {
+                            volume: Volume::Linear(sfx_volume),
+                            ..PlaybackSettings::DESPAWN
+                        },
+                    ));
+                }
+            }
+        }
         for player in connection.session.avatars.actors.values_mut() {
             while let Some(sound) = player.pending_sounds.pop_front() {
                 if !no_audio {
@@ -2573,7 +2606,7 @@ fn input(
                 connection
                     .session
                     .avatars
-                    .zoom_by(event.y.signum() * 0.1, window.width());
+                    .zoom_by(event.y.signum() * 0.1);
                 client.dirty = true;
             }
         }

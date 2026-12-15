@@ -171,6 +171,8 @@ pub struct Session {
     pub stats: player_stats::PlayerStats,
     pub talk_bubbles: VecDeque<modern::TalkBubble>,
     pub sounds: VecDeque<SoundEvent>,
+    /// Positioned tile state-change audio queued by the timer-driven hazards.
+    pub tile_sounds: VecDeque<crate::hazards::TileSound>,
     pub parameter_blocks: std::collections::BTreeMap<i32, [f32; 5]>,
     pub state: State,
     pub server_message: Option<String>,
@@ -248,6 +250,7 @@ impl Session {
             stats: Default::default(),
             talk_bubbles: VecDeque::new(),
             sounds: VecDeque::new(),
+            tile_sounds: VecDeque::new(),
             parameter_blocks: Default::default(),
             state: State::Connecting,
             server_message: None,
@@ -311,6 +314,7 @@ impl Session {
         self.logon_rejected = false;
         self.grow_id_deadline = None;
         self.sounds.clear();
+        self.tile_sounds.clear();
         self.talk_bubbles.clear();
         self.redirect = None;
         self.transfer = None;
@@ -338,6 +342,7 @@ impl Session {
         self.grow_id_deadline = None;
         self.confirmed_account = None;
         self.sounds.clear();
+        self.tile_sounds.clear();
         self.talk_bubbles.clear();
         self.redirect = None;
         self.transfer = None;
@@ -1515,6 +1520,9 @@ impl Session {
         self.dialog = None;
         true
     }
+    pub fn take_tile_sounds(&mut self) -> Vec<crate::hazards::TileSound> {
+        self.tile_sounds.drain(..).collect()
+    }
     pub fn step_players(
         &mut self,
         input: crate::avatar::Input,
@@ -1524,12 +1532,10 @@ impl Session {
         if self.state != State::WorldLoaded {
             return Ok(());
         }
-        if let Some(world) = self.world.as_mut() {
-            crate::dropped_items::expire_pickups(world, now);
-        }
-        let (Some(world), Some(items)) = (&self.world, &self.items) else {
+        let (Some(world), Some(items)) = (&mut self.world, &self.items) else {
             return Ok(());
         };
+        crate::dropped_items::expire_pickups(world, now);
         self.avatars.visual_time = now;
         self.avatars.effects.tick(dt);
         for player in self.avatars.actors.values_mut() {
@@ -1561,6 +1567,7 @@ impl Session {
             ) {
                 self.avatars.effects.emit_build(point);
             }
+            crate::hazards::process_center_tile(world, items, player, now, &mut self.tile_sounds);
             if let Some([x, y]) = player.contact_death.take() {
                 self.outgoing.push_back(wire::text_packet(
                     2,
@@ -1923,6 +1930,7 @@ impl Session {
         self.validation_pending = None;
         self.validation = None;
         self.sounds.clear();
+        self.tile_sounds.clear();
         self.talk_bubbles.clear();
         self.dialog = None;
         self.world = None;

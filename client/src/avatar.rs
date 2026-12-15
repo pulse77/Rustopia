@@ -856,7 +856,8 @@ pub(crate) mod tests {
                 parent: 0,
                 flags: 0,
                 extra: None,
-                damage: Default::default()
+                damage: Default::default(),
+                effect_timer: std::time::Duration::ZERO
             };
             64
         ];
@@ -1524,9 +1525,9 @@ impl Players {
             self.local_id = None;
         }
     }
-    pub fn zoom_by(&mut self, delta: f32, width: f32) {
-        let best = if width > 1600. { 4. } else { 2. };
-        self.zoom = (self.zoom + self.zoom * delta).clamp(best * 0.5, 8.8);
+    pub fn zoom_by(&mut self, delta: f32) {
+        // Original minimum: 1x (2x above 1600px). Allow zoom-out to the projection floor.
+        self.zoom = (self.zoom + self.zoom * delta).clamp(Camera::MIN_ZOOM, 8.8);
     }
 }
 #[derive(Clone, Copy, Debug)]
@@ -1535,6 +1536,7 @@ pub struct Camera {
     pub zoom: f32,
 }
 impl Camera {
+    const MIN_ZOOM: f32 = 0.01;
     pub fn follow(
         world: &World,
         center: [f32; 2],
@@ -1542,7 +1544,7 @@ impl Camera {
         zoom: f32,
         ui_edges: [f32; 2],
     ) -> Self {
-        let zoom = zoom.max(0.01);
+        let zoom = zoom.max(Self::MIN_ZOOM);
         let span = [viewport[0] / zoom, viewport[1] / zoom];
         let mut origin = [
             center[0] - span[0] * 0.5,

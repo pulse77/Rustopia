@@ -90,6 +90,7 @@ pub fn tile_change_at(
     if item.action == 0 {
         tile.damage = Default::default();
         if tile.foreground != 0 {
+            tile.effect_timer = Default::default();
             tile.foreground = 0;
             tile.extra = None;
             if world.world_lock == Some(i) {
@@ -131,6 +132,7 @@ pub fn tile_change_at(
         if background(item.action) {
             tile.background = id;
         } else {
+            tile.effect_timer = Default::default();
             tile.foreground = id;
             tile.extra = None;
             tile.flags &= !1;

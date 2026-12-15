@@ -234,6 +234,12 @@ pub fn timed_world_frame(
         return frame;
     }
     let item = &db.records[tile.foreground as usize];
+    if item.id == u32::from(crate::hazards::LASER_GRID) {
+        // Timer-driven hazard family (Windows FUN_1402aed48, Android DrawTile):
+        // the heat cell comes from the tile's own effect deadline, never from
+        // tile flags, and replaces the catalog cell.
+        return crate::hazards::laser_grid_frame(tile, now);
+    }
     let active = tile.flags & 0x40 != 0;
     let ms = now.as_millis() as u32;
     // Windows 2.994 1402bd8e4. ItemInfo+0x10c doubles as a frame interval.
@@ -458,7 +464,8 @@ mod map_tests {
                         parent: 0,
                         flags: 0,
                         extra: None,
-                        damage: Default::default()
+                        damage: Default::default(),
+                        effect_timer: std::time::Duration::ZERO
                     };
                     25
                 ],
@@ -524,6 +531,39 @@ mod map_tests {
             assert_eq!(sample(&db, 400), [x, y]);
             db.records[2].audio_volume = 400;
         }
+    }
+
+    #[test]
+    fn laser_grid_heat_frames_come_from_the_tile_effect_timer() {
+        let (mut w, mut db) = fixture();
+        db.records[2].id = u32::from(crate::hazards::LASER_GRID);
+        db.records[2].action = 17;
+        w.tiles[12].foreground = 2;
+        let sample = |w: &World, ms: u64| {
+            timed_world_frame(
+                w,
+                &db,
+                12,
+                false,
+                std::time::Duration::from_millis(ms),
+            )
+        };
+        // Unarmed tile: the restarted cycle sits at the coolest cell.
+        assert_eq!(sample(&w, 4_000), [7, 3]);
+        for (deadline, expected) in [
+            (7_000, 7),
+            (6_812, 6),
+            (6_500, 5),
+            (5_500, 0),
+            (5_000, 2),
+            (4_000, 7),
+        ] {
+            w.tiles[12].effect_timer = std::time::Duration::from_millis(deadline);
+            assert_eq!(sample(&w, 4_000), [expected, 3], "deadline {deadline}");
+        }
+        // Flags never drive the laser grid: 0x40 (IS_ON) is not part of it.
+        w.tiles[12].flags = 0x40;
+        assert_eq!(sample(&w, 4_000), [7, 3]);
     }
 
     #[test]

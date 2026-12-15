@@ -273,3 +273,86 @@ fn remote_avatar_pixels_appear_hide_and_disappear_without_moving_camera() {
         .write_png(std::path::Path::new("target/remote-player-join.png"))
         .unwrap();
 }
+
+fn laser_grid_session() -> Session {
+    let (mut world, _, _) = crate::avatar::tests::scene();
+    // Only (1,3), the tile under the default spawn centre, is a laser grid.
+    world.tiles[25].foreground = crate::hazards::LASER_GRID;
+    let mut s = Session::new("Probe").unwrap();
+    s.state = State::WorldLoaded;
+    s.deadline = None;
+    s.world = Some(world);
+    s.items = Some(Arc::new(crate::hazards::tests::database(
+        u32::from(crate::hazards::LASER_GRID) + 1,
+    )));
+    s
+}
+
+fn respawn_requests(s: &mut Session) -> Vec<String> {
+    let mut found = Vec::new();
+    while let Some(packet) = s.outgoing.pop_front() {
+        let text = String::from_utf8_lossy(&packet).into_owned();
+        if text.contains("action|respawn_spike") {
+            found.push(text);
+        }
+    }
+    found
+}
+
+/// A Laser Grid has `action` 17, so it never reaches the contact dispatch in
+/// `avatar.rs`. Its cycle, hot window and death report belong to the per-frame
+/// tile-effect pass; see docs/research/hazards-research/laser-grid.md.
+#[test]
+fn laser_grid_hot_window_reports_the_tile_under_the_player() {
+    let mut s = laser_grid_session();
+    spawn(&mut s, 1, true, 32.);
+    assert!(!s.avatars.actors[&1].dead);
+
+    // First update arms the 3 s cycle and queues the state-change sound once.
+    s.step_players(
+        crate::avatar::Input::default(),
+        0.,
+        Duration::from_millis(1_000),
+    )
+    .unwrap();
+    assert!(!s.avatars.actors[&1].dead);
+    let sounds = s.take_tile_sounds();
+    assert_eq!(sounds.len(), 1);
+    assert_eq!(sounds[0].file, "audio/switch2.wav");
+    assert_eq!(sounds[0].at, [32., 96.]);
+    assert!(respawn_requests(&mut s).is_empty());
+
+    // 1.5 s into the cycle the tile is 1.5 s from its deadline: hot.
+    s.step_players(
+        crate::avatar::Input::default(),
+        0.,
+        Duration::from_millis(2_500),
+    )
+    .unwrap();
+    let local = &s.avatars.actors[&1];
+    assert!(local.dead);
+    assert_eq!(local.freeze_state, 2);
+    let requests = respawn_requests(&mut s);
+    assert_eq!(requests.len(), 1, "one death report");
+    assert!(requests[0].contains("tileX|1"), "{}", requests[0]);
+    assert!(requests[0].contains("tileY|3"), "{}", requests[0]);
+
+    // A hot tile that is not overlapped never kills, even in the same window.
+    let mut s = laser_grid_session();
+    spawn(&mut s, 1, true, 32.);
+    s.step_players(
+        crate::avatar::Input::default(),
+        0.,
+        Duration::from_millis(1_000),
+    )
+    .unwrap();
+    s.avatars.actors.get_mut(&1).unwrap().position = [200., 98.];
+    s.step_players(
+        crate::avatar::Input::default(),
+        0.,
+        Duration::from_millis(2_500),
+    )
+    .unwrap();
+    assert!(!s.avatars.actors[&1].dead);
+    assert!(respawn_requests(&mut s).is_empty());
+}

@@ -107,6 +107,7 @@ impl Scene {
                     flags: 0,
                     extra: None,
                     damage: Default::default(),
+                    effect_timer: std::time::Duration::ZERO,
                 });
             }
         }
