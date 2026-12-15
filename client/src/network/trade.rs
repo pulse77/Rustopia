@@ -348,6 +348,9 @@ mod tests {
         });
         let a_id = a.session.avatars.local_id.unwrap();
         for expected in [0, 370] {
+            if a.session.inventory.selected != 370 {
+                assert!(a.session.select_item(370).unwrap());
+            }
             assert!(a.session.select_item(370).unwrap());
             wait_for(&mut a, "wear shorts", |s| {
                 s.avatars.local().unwrap().clothing[2] == expected
@@ -371,6 +374,9 @@ mod tests {
             .unwrap() as u16;
         a.session.send_chat(&format!("/give {shirt} 1")).unwrap();
         wait_for(&mut a, "new shirt", |s| s.inventory.quantity(shirt) == 1);
+        if a.session.inventory.selected != shirt {
+            assert!(a.session.select_item(shirt).unwrap());
+        }
         assert!(a.session.select_item(shirt).unwrap());
         wait_for(&mut a, "wear shirt", |s| {
             s.avatars.local().unwrap().clothing[1..3] == [shirt, 370]

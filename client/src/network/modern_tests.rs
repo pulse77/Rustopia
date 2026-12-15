@@ -90,6 +90,10 @@ fn restored_login_map_is_skipped_until_player_chooses_a_world() {
     assert_eq!(s.state, State::WorldSelectReady);
     s.join_world("TEST").unwrap();
     assert!(s.world_entry_error.is_none());
+    s.receive(&update(4, &map[..12]), Duration::ZERO).unwrap();
+    assert_eq!(s.state, State::AwaitWorldSelect);
+    assert!(s.world_entry_error.is_some());
+    assert!(!s.logon_rejected);
 }
 #[test]
 fn modern_inventory_arrives_before_world_and_survives_world_selection() {
@@ -237,8 +241,12 @@ fn modern_skin_balance_and_clothing_requests_are_authoritative() {
     s.callback_for(-1, cb).unwrap();
     assert_eq!(s.gems, 25);
     s.inventory.add(370, 4, s.items.as_ref().unwrap()).unwrap();
-    let selected = s.inventory.selected;
-    s.select_item(370).unwrap();
+    let selected = 370;
+    assert_ne!(s.inventory.selected, selected);
+    assert!(s.select_item(selected).unwrap());
+    assert_eq!(s.inventory.selected, selected);
+    assert!(s.take_outgoing().is_none());
+    assert!(s.select_item(selected).unwrap());
     let p = s.take_outgoing().unwrap();
     assert_eq!(p[4], 10);
     assert_eq!(u32::from_le_bytes(p[24..28].try_into().unwrap()), 370);

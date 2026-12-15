@@ -621,8 +621,7 @@ impl Session {
             242 | 980 | 1796 | 7188 | 0x5ce | 0x18c0 | 0x1912 | 0x1a92 | 0x1a4e
             | 0x10ca | 0x10cc | 0x1102 | 0x1104 | 0x1162 | 0x1164 | 0x1204 | 0x1206
             | 0x12ec | 0x12ee | 0x12f0 | 0x12f2 | 0x12f4 | 0x12f6);
-        // Preserve the existing live single-click clothing shortcut.
-        if item.action == 20 || (repeat_use && self.inventory.selected == id) {
+        if (item.action == 20 || repeat_use) && self.inventory.selected == id {
             if repeat_use && now < self.next_activation {
                 return Ok(false);
             }

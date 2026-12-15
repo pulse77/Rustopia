@@ -514,13 +514,11 @@ fn slot(
             );
         }
         if inventory.stacks.get(&id).is_some_and(|s| s.flags & 1 != 0) {
-            c.label(
+            crate::render::checkbox(
+                c,
                 res,
-                "E",
-                r.x + r.w * 0.1,
-                r.y + r.h * 0.1,
-                r.h * 0.25,
-                [120, 255, 140, 255],
+                Rect { x: r.x, y: r.y, w: r.w * 0.4, h: r.h * 0.4 },
+                true,
                 true,
             );
         }

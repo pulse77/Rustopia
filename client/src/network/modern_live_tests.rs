@@ -321,6 +321,9 @@ fn modern559_live_private_fixture_gameplay() {
 
     let id = c.session.avatars.local_id.unwrap();
     c.session.avatars.actors.get_mut(&id).unwrap().clothing[2] = 370;
+    if c.session.inventory.selected != 370 {
+        c.session.select_item(370).unwrap();
+    }
     c.session.select_item(370).unwrap();
     wait(&mut c, "clothing", |s| {
         s.avatars.local().unwrap().clothing == [0; 9]

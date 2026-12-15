@@ -748,8 +748,10 @@ impl Session {
                     .ok_or("world data requires item metadata")?;
                 let parsed = crate::world::World::parse_for_profile(update.extension, items, self.profile);
                 let mut world = match parsed {
-                    Err(error) if self.profile.modern() && error.starts_with("unsupported modern tile extra ") => {
-                        self.log.event(format_args!("map rejected: {error}"));
+                    Err(error) if self.profile.modern() => {
+                        // A bad destination map does not invalidate the authenticated session.
+                        self.activation_reply("map rejected");
+                        self.log.event(format_args!("map rejected: bytes={}", update.extension.len()));
                         self.world_entry_error = Some(error);
                         self.request_selector();
                         return Ok(());
