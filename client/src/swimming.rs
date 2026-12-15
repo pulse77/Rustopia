@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 //! Underwater controller support. See docs/research/swimming.md.
-use super::{Camera, Player, World};
-use crate::render::{Canvas, Rect};
-use std::time::Duration;
+use super::{Player, World};
 
 pub fn center_tile<'a>(world: &'a World, player: &Player) -> Option<&'a crate::world::Tile> {
     let center =
@@ -154,41 +152,14 @@ pub fn buoyant(worn: &[u16; 9]) -> bool {
     matches!(worn[NECK], 1666 | 7516) || matches!(worn[HAND], 1668 | 6320)
 }
 
-/// Approximate rising air from the avatar. Presentation only, no RNG or network state.
-pub fn draw_bubbles(c: &mut Canvas, camera: &Camera, player: &Player, now: Duration) {
-    let [x, y] = camera.project([
-        player.position[0] + player.size[0] * 0.5,
-        player.position[1] + 7.,
-    ]);
-    let z = camera.zoom;
-    for i in 0..4 {
-        let phase = (now.as_secs_f32() * 1.25 + i as f32 * 0.25).fract();
-        let left = x + z
-            * ((phase * 5. + i as f32 * 1.9).sin() * 4.
-                + if player.facing_left { -5. } else { 5. });
-        let top = y - z * phase * 22.;
-        let r = z * (0.9 + phase);
-        for (dx, dy) in [(0., -1.), (-1., 0.), (1., 0.), (0., 1.)] {
-            c.rect(
-                Rect {
-                    x: left + dx * r,
-                    y: top + dy * r,
-                    w: r,
-                    h: r,
-                },
-                [209, 244, 255, ((1. - phase) * 190.) as u8],
-            );
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::avatar::{Input, Players};
-    use crate::render::Resources;
+    use crate::render::{Canvas, Resources};
     use crate::tile_visuals::WATER;
     use std::path::Path;
+    use std::time::Duration;
     fn pool() -> (World, crate::items::ItemDatabase, Player) {
         let (mut w, db, mut p) = crate::avatar::tests::scene();
         for (i, t) in w.tiles.iter_mut().enumerate() {
@@ -208,6 +179,36 @@ mod tests {
             ..Default::default()
         }
     }
+    #[test]
+    fn splashes_match_the_recorded_native_ones() {
+        let data: serde_json::Value =
+            serde_json::from_str(include_str!("../../docs/evidence/swim-animation/native-splash.json")).unwrap();
+        let mut count = 0;
+        for event in data.as_object().unwrap().values().flat_map(|v| v.as_array().unwrap()) {
+            let (_, _, mut p) = pool();
+            let num = |v: &serde_json::Value| v.as_f64().unwrap() as f32;
+            let wet = event["leaving"] == 0;
+            p.in_water = !wet;
+            p.velocity = [num(&event["v"][0]), num(&event["v"][1])];
+            p.position = [0, 1].map(|i| num(&event["tile"][i]) * 32. + 16. - p.size[i] * 0.5);
+            p.splash_quiet = num(&event["busy"]);
+            p.cross_water(wet, 0.);
+            let drops = event["drops"].as_array().unwrap();
+            assert_eq!(p.splash.is_some(), !drops.is_empty(), "{event}");
+            let Some((point, angle)) = p.splash else { continue };
+            assert_eq!(p.pending_sounds.is_empty(), num(&event["busy"]) > 0.);
+            count += 1;
+            for drop in drops {
+                for i in 0..2 {
+                    assert!((num(&drop[3 + i]) - point[i]).abs() <= 8., "{point:?} {event}");
+                }
+                let gap = (num(&drop[7]) - angle + 540.).rem_euclid(360.) - 180.;
+                assert!(gap.abs() <= 80.01, "{angle} {event}");
+            }
+        }
+        assert_eq!(count, 9);
+    }
+
     #[test]
     fn midwater_stroke_is_edge_triggered_and_dry_air_stays_dry() {
         let (mut w, db, mut p) = pool();

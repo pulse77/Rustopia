@@ -1,4 +1,4 @@
-//! Unequipped dry avatar pose recovery from the Windows 2.994 client.
+//! Unequipped avatar pose recovery from the Windows 2.994 client.
 //!
 //! Provenance and remaining special-pose/equipment gaps:
 //! docs/research/avatar-rendering-research/animation.md. The native update uses delta
@@ -12,11 +12,27 @@ pub enum AnimationState {
     Walk,
     Air,
     Dead,
+    /// Native state 14: afloat in water (1400bec2c).
+    Swim,
+}
+
+/// What the pose handlers read about the avatar's surroundings.
+#[derive(Clone, Copy, Debug)]
+pub struct Medium {
+    pub wet: bool,
+    /// Horizontal speed cap, +135c. Limb cadence is speed relative to this.
+    pub limit: f32,
+}
+impl Default for Medium {
+    fn default() -> Self {
+        Self { wet: false, limit: 250. }
+    }
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct PlayerAnimation {
     pub state: AnimationState,
+    pub medium: Medium,
     /// Native render-relative +12b4/+12bc, not sprite-frame counters.
     pub bob: [f32; 2],
     /// Native render-relative +12c4/+12c8, degrees.
@@ -51,6 +67,7 @@ impl PlayerAnimation {
             AnimationState::Idle => self.idle(grounded, vx, vy, dt),
             AnimationState::Walk => self.walk(grounded, vx, vy, dt),
             AnimationState::Air => self.air(grounded, vx, vy, dt),
+            AnimationState::Swim => self.swim(grounded, vx, vy, dt),
             AnimationState::Dead => {
                 self.body_frame = 5;
                 self.death_time += dt;
@@ -59,6 +76,10 @@ impl PlayerAnimation {
                 self.angles[0] = (self.angles[0] + 720. * dt).rem_euclid(360.);
                 self.angles[1] = (self.angles[1] - 720. * dt).rem_euclid(360.);
             }
+        }
+        // 1400aada0: standing and walking under water keep the swimming face.
+        if self.medium.wet && self.body_frame == 0 {
+            self.body_frame = SWIM_FACE;
         }
     }
     pub fn killed(&mut self) {
@@ -216,10 +237,42 @@ impl PlayerAnimation {
             self.idle(grounded, vx, vy, dt);
             return;
         }
-        // Render state +135c is 250 in the live unequipped TEST scene.
-        // The constructor's 400 is overwritten before the first walk.
-        self.approach_bob(vx.abs() * dt * 20.0 / 250.0);
+        // +135c follows the speed cap: 250 dry and 125 in water in the live traces.
+        self.approach_bob(vx.abs() * dt * 20.0 / self.medium.limit);
         self.body_frame = 0;
+        self.alternate();
+        for (angle, bob) in self.angles.iter_mut().zip(self.bob) {
+            let mut target = (bob + 1.0) * 20.0;
+            if target < 0.0 {
+                target += 360.0;
+            }
+            approach_angle(angle, target, dt * 900.0);
+        }
+    }
+
+    /// 1400bec2c: both arms turn full circles half a turn apart, at a rate set by the
+    /// total speed, while the legs kick as in walking.
+    fn swim(&mut self, grounded: bool, vx: f32, vy: f32, dt: f32) {
+        if grounded {
+            self.state = AnimationState::Idle;
+            self.idle(grounded, vx, vy, dt);
+            return;
+        }
+        if !self.medium.wet {
+            self.state = AnimationState::Air;
+            self.air(grounded, vx, vy, dt);
+            return;
+        }
+        let kick = dt * 20.0 * vx.hypot(vy) / self.medium.limit;
+        self.approach_bob(kick);
+        self.body_frame = SWIM_FACE;
+        self.alternate();
+        let wrap = |v: f32| if v >= 360.0 { v - 360.0 } else { v };
+        self.angles[0] = wrap(self.angles[0] + kick * 30.0);
+        self.angles[1] = wrap(self.angles[0] + 180.0);
+    }
+
+    fn alternate(&mut self) {
         if !self.descending_second && self.bob[0] <= self.targets[0] {
             self.descending_second = true;
             self.next_step = true;
@@ -231,19 +284,17 @@ impl PlayerAnimation {
             self.bob[1] = self.targets[1];
             self.targets = [-2.0, 1.0];
         }
-        for (angle, bob) in self.angles.iter_mut().zip(self.bob) {
-            let mut target = (bob + 1.0) * 20.0;
-            if target < 0.0 {
-                target += 360.0;
-            }
-            approach_angle(angle, target, dt * 900.0);
-        }
     }
 
     fn air(&mut self, grounded: bool, vx: f32, vy: f32, dt: f32) {
         if grounded {
             self.state = AnimationState::Idle;
             self.idle(grounded, vx, vy, dt);
+            return;
+        }
+        if self.medium.wet {
+            self.state = AnimationState::Swim;
+            self.swim(grounded, vx, vy, dt);
             return;
         }
         // As in idle, the previous targets are approached first (1400bf68c).
@@ -272,6 +323,9 @@ impl PlayerAnimation {
         }
     }
 }
+
+/// Open-mouthed underwater expression, cell (4, 3) of the face sheets.
+const SWIM_FACE: u8 = 28;
 
 /// 14008bba4: native degree approach, preserving its raw-distance step rule.
 /// A conventional shortest-arc lerp would differ for large steps across zero.
@@ -348,6 +402,58 @@ mod tests {
         pose.interact([55., 18.], false);
         pose.killed();
         assert!(pose.interaction.is_none());
+    }
+
+    #[test]
+    fn native_swim_replay() {
+        // Every update restarts from the recorded native state, so errors cannot hide.
+        let data: serde_json::Value =
+            serde_json::from_str(include_str!("../../docs/evidence/swim-animation/native.json")).unwrap();
+        let names: Vec<_> = data["columns"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
+        let (mut updates, mut swims, mut chained) = (0, 0, 0);
+        for (name, trace) in data["traces"].as_object().unwrap() {
+            // The start state omits the five input columns.
+            let mut last: Option<Vec<f32>> = None;
+            for (n, row) in trace["rows"].as_array().unwrap().iter().enumerate() {
+                let v: Vec<f32> = row.as_array().unwrap().iter().map(|v| v.as_f64().unwrap() as f32).collect();
+                let at = |v: &[f32], key: &str| v[names.iter().position(|k| *k == key).unwrap()];
+                let get = |key| at(&v, key);
+                if let Some(old) = last.replace(v.clone()) {
+                    let old = |key| at(&old, key);
+                    let mut pose = PlayerAnimation {
+                        state: match old("state") as u8 {
+                            0 => AnimationState::Idle,
+                            1 => AnimationState::Walk,
+                            2 => AnimationState::Air,
+                            14 => AnimationState::Swim,
+                            s => panic!("{name} {n}: state {s}"),
+                        },
+                        medium: Medium { wet: get("wet") != 0., limit: get("cadence") },
+                        bob: [old("a"), old("b")],
+                        targets: [old("ta"), old("tb")],
+                        angles: [old("ra"), old("rb")],
+                        body_frame: old("face") as u8,
+                        descending_second: old("phase") != 0.,
+                        next_step: old("step") != 0.,
+                        ..Default::default()
+                    };
+                    pose.update(get("grounded") != 0., get("vx"), get("vy"), get("pdt"));
+                    let state = if pose.state == AnimationState::Swim { 14 } else { pose.state as u8 };
+                    assert_eq!((state, pose.body_frame), (get("state") as u8, get("face") as u8), "{name} {n}");
+                    assert_eq!(pose.descending_second, get("phase") != 0., "{name} {n}");
+                    for (actual, key) in pose.bob.into_iter().chain(pose.targets).chain(pose.angles).zip(["a", "b", "ta", "tb", "ra", "rb"]) {
+                        let gap = (actual - get(key)).abs();
+                        assert!(gap.min((gap - 360.).abs()) < 0.01, "{name} {n} {key}: {actual} expected {}", get(key));
+                    }
+                    swims += usize::from(state == 14);
+                    chained += 1;
+                }
+                updates += 1;
+            }
+        }
+        assert_eq!((updates, chained), (1440, 1432));
+        assert!(swims > 900, "{swims}");
+        println!("{chained} native updates, {swims} swimming");
     }
 
     #[test]

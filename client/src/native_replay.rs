@@ -113,6 +113,7 @@ fn controller_matches_every_recorded_native_update() {
 
 /// Draws a fixture command list exactly as the native client shows it: 1024x768, zoom 2,
 /// camera on the player. `SCENE` is the command file; `WX=1,2` repeats it per weather.
+/// `POSE` is a file written by swim-animation/frames.py and poses the avatar.
 #[test]
 #[ignore = "requires the supplied game installation"]
 fn parity_scene() {
@@ -135,6 +136,15 @@ fn parity_scene() {
     apply(&mut w, &traces["setup"]);
     apply(&mut w, &commands);
     p.position = [1600., 770.];
+    if let Ok(path) = std::env::var("POSE") {
+        let v: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        let f = |key: &str| v[key].as_f64().unwrap() as f32;
+        p.position = [f("x"), f("y")];
+        p.grounded = f("grounded") != 0.;
+        p.pose.bob = [f("a"), f("b")];
+        p.pose.angles = [f("ra"), f("rb")];
+        p.pose.body_frame = f("face") as u8;
+    }
     let mut players = Players::default();
     players.zoom = 2.;
     players.local_id = Some(1);

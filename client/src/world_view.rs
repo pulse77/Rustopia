@@ -1676,31 +1676,15 @@ impl WorldRenderer {
             if (player.invisible && !player.local) || (player.dead && player.pose.death_time > 1.) {
                 continue;
             }
-            // Visual-only stroke. Keep network movement and collision authoritative.
-            let submerged = !player.dead && crate::avatar::swimming::center_tile(world, player)
-                .is_some_and(|tile| tile.flags & crate::tile_visuals::WATER != 0);
-            let mut swimmer;
-            let pose_player = if submerged && player.pose.interaction.is_none() {
-                swimmer = player.clone();
-                let phase = players.visual_time.as_secs_f32() * 6.;
-                swimmer.pose.angles = [phase.sin() * 65., -phase.sin() * 65.];
-                swimmer.pose.bob = [phase.cos() * 2., -phase.cos() * 2.];
-                &swimmer
-            } else {
-                player
-            };
             crate::avatar_render::draw_pass(
                 c,
                 &self.textures,
                 &camera,
-                pose_player,
+                player,
                 db,
                 false,
                 players.visual_time,
             );
-            if submerged {
-                crate::avatar::swimming::draw_bubbles(c, &camera, player, players.visual_time);
-            }
         }
         // Water covers submerged bodies, while player labels and prompts remain legible.
         if let Some(water) = self.textures.get("game/water.rttex") {

@@ -218,7 +218,7 @@ def pack(folder, target):
         if columns not in (None, names):
             raise SystemExit("Traces use different fields; pack them separately")
         columns = names
-        values = lambda s: [round(s[n], 5) if isinstance(s[n], float) else s[n] for n in names]
+        values = lambda s: [float(f"{s[n]:.9g}") if isinstance(s[n], float) else s[n] for n in names]  # exact f32: ties decide branches
         held, rows = dict(left=0, right=0, jump=0), []
         for r in d["rows"]:
             pressed = 0

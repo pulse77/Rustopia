@@ -1587,6 +1587,9 @@ impl Session {
                 dt,
                 now,
             )?;
+            if let Some((point, angle)) = player.splash.take().filter(|_| !player.invisible) {
+                self.avatars.effects.emit_splash(point, angle);
+            }
             let center = player.position[0] + player.size[0] * 0.5;
             let bottom = player.position[1] + player.size[1];
             let jitter = self.avatars.effects.jitter();

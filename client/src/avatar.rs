@@ -60,6 +60,10 @@ pub struct Player {
     // Subtype 20 is authoritative. Clothing slots are cosmetic inputs here.
     air_jump: bool,
     footing: swimming::Footing,
+    in_water: bool,
+    splash_quiet: f32,
+    /// Water surface point and spray direction, taken by the effect owner.
+    pub splash: Option<([f32; 2], f32)>,
     movement: Option<MovementParameters>,
     pub clothing: [u16; 9],
     /// Until the first appearance callback the inventory may arrive on its own.
@@ -161,6 +165,9 @@ impl Player {
             hurt_flash: 0.,
             hurt_control: false,
             pending_sounds: Default::default(),
+            in_water: false,
+            splash_quiet: 0.,
+            splash: None,
             contact_death: None,
             pending_flags: 0,
             hand_tile: [-1; 2],
@@ -211,6 +218,29 @@ impl Player {
         if self.pending_sounds.len() < 16 {
             self.pending_sounds.push_back(name);
         }
+    }
+    /// Windows 14024b4bc / 1400b7ca4. Measured cases: swim-animation/native-splash.json.
+    fn cross_water(&mut self, wet: bool, dt: f32) {
+        self.splash_quiet -= dt;
+        if std::mem::replace(&mut self.in_water, wet) == wet {
+            return;
+        }
+        let velocity = self.velocity;
+        if velocity[0].hypot(velocity[1]) < 100. {
+            return;
+        }
+        // The spray starts on the side of the new tile that was crossed.
+        let axis = usize::from(velocity[1].abs() > velocity[0].abs());
+        let mut point = [0, 1].map(|i| ((self.position[i] + self.size[i] * 0.5) / 32.).floor() * 32. + 16.);
+        point[axis] -= 16. * velocity[axis].signum();
+        // Entering sprays back where the avatar came from, leaving sprays onward.
+        let forward = velocity[axis] > 0.;
+        let angle = axis as f32 * 90. + if forward == wet { 180. } else { 0. };
+        self.splash = Some((point, angle));
+        if self.splash_quiet <= 0. {
+            self.sound("audio/splash.wav");
+        }
+        self.splash_quiet = 0.2;
     }
     pub fn killed(&mut self) {
         if self.dead {
@@ -419,6 +449,7 @@ impl Player {
                 let reduced = wet || center.is_some_and(|t| t.foreground == 0x1f10);
                 let floaty = jammed || center.is_some_and(|t| t.foreground == 0x1a5c);
                 let previous_ground = self.grounded;
+                self.cross_water(wet, dt);
                 self.footing.enter_water(wet, previous_ground, &self.clothing, dt);
                 let support = if self.velocity[1] >= 0. {
                     contact(
@@ -597,6 +628,10 @@ impl Player {
                     }
                 }
                 self.sweep(world, items, delta)?;
+                self.pose.medium = crate::avatar_animation::Medium {
+                    wet,
+                    limit: if wet { params.swim_limit } else { params.speed_limit },
+                };
                 self.pose.update(
                     self.grounded && self.velocity[1] >= 0.,
                     self.velocity[0],
@@ -606,6 +641,9 @@ impl Player {
             }
             return Ok(());
         }
+        let wet = swimming::center_tile(world, self).is_some_and(|t| t.flags & crate::tile_visuals::WATER != 0);
+        self.cross_water(wet, dt);
+        self.pose.medium = crate::avatar_animation::Medium { wet, limit: if wet { 125. } else { 250. } };
         self.pose.update(
             self.grounded && self.velocity[1] >= 0.,
             self.velocity[0],

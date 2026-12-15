@@ -533,8 +533,18 @@ impl InteractionEffects {
         }
         // Add14019a410 effect36 expands ten type35 droplets: +/-8 position,
         // random0..360 direction, speed60. See docs/research/consumables/animation.md.
+        self.emit_droplets(position, 0., 360.);
+        true
+    }
+
+    /// Effect 34: the same ten droplets within 80 degrees of `angle` (screen degrees).
+    pub fn emit_splash(&mut self, position: [f32; 2], angle: f32) {
+        self.emit_droplets(position, angle - 80., 160.);
+    }
+
+    fn emit_droplets(&mut self, position: [f32; 2], first: f32, spread: f32) {
         for _ in 0..10 {
-            let rotation = self.random() * 360.;
+            let rotation = (first + self.random() * spread).rem_euclid(360.);
             let point = [
                 position[0] + self.random() * 16. - 8.,
                 position[1] + self.random() * 16. - 8.,
@@ -549,7 +559,6 @@ impl InteractionEffects {
                 rotation.to_radians().sin() * 60.,
             ];
         }
-        true
     }
 
     fn emit(&mut self, position: [f32; 2], scale: f32) -> usize {
