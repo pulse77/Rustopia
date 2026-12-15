@@ -19,6 +19,8 @@ pub struct Hud {
     pub chat_open: bool,
     pub chat_text: String,
     pub inventory_page: usize,
+    pub history_offset: usize,
+    pub(crate) scroll_drag: Option<(bool, f32)>,
     pub quick: [Option<u16>; 4],
     // Positions in the existing 1536x1152 layout coordinate system.
     pub inventory_y: f32,
@@ -72,6 +74,8 @@ impl Default for Hud {
             chat_open: false,
             chat_text: String::new(),
             inventory_page: 0,
+            history_offset: 0,
+            scroll_drag: None,
             quick: [Some(18), None, None, None],
             inventory_y: 452.,
             console_y: 226.,
@@ -82,6 +86,98 @@ impl Default for Hud {
         }
     }
 }
+#[derive(Clone, Copy)]
+struct ScrollBar {
+    track: Rect,
+    thumb: Rect,
+    limit: usize,
+}
+
+impl ScrollBar {
+    fn new(track: Rect, rows: usize, visible: usize, first: usize) -> Option<Self> {
+        let limit = rows.saturating_sub(visible);
+        if limit == 0 || visible == 0 || track.h < 32. {
+            return None;
+        }
+        let h = (track.h * visible as f32 / rows as f32).max(24.);
+        let y = track.y + (track.h - h) * first.min(limit) as f32 / limit as f32;
+        Some(Self { track, thumb: Rect { y, h, ..track }, limit })
+    }
+
+    fn draw(self, c: &mut Canvas, v: [f32; 2]) {
+        for (r, color) in [(self.track, [8, 36, 55, 190]), (self.thumb, [163, 236, 255, 255])] {
+            c.rect(rect(v, [r.x + 4., r.y, r.w - 8., r.h]), color);
+        }
+    }
+
+    fn index(self, y: f32, grab: f32) -> usize {
+        let fraction = (y - self.track.y - grab) / (self.track.h - self.thumb.h);
+        (fraction.clamp(0., 1.) * self.limit as f32).round() as usize
+    }
+}
+
+impl Hud {
+    fn history_rows(&self) -> usize {
+        let input = if self.chat_open { 56. } else { 0. };
+        ((self.console_bottom() - input - 21.).max(0.) / 38.) as usize
+    }
+
+    fn history_bar(&self, rows: usize) -> Option<ScrollBar> {
+        let visible = self.history_rows();
+        let first = rows.saturating_sub(visible).saturating_sub(self.history_offset);
+        ScrollBar::new(Rect {
+            x: 1371., y: 14., w: 24., h: visible as f32 * 38.,
+        }, rows, visible, first)
+    }
+
+    fn bag_bar(&self, bag: &Inventory) -> Option<ScrollBar> {
+        if !self.inventory_open || self.menu_open {
+            return None;
+        }
+        let rows = (bag.capacity as usize).max(bag.stacks.len()).div_ceil(10);
+        let y = self.inventory_y + 210.;
+        ScrollBar::new(Rect {
+            x: 1264., y, w: 26., h: (1142. - y).min(480.),
+        }, rows, rows - self.last_inventory_row(bag), self.inventory_page)
+    }
+
+    pub fn history_changed(&mut self, rows: usize) {
+        if self.history_offset > 0 {
+            self.history_offset = (self.history_offset + 1).min(rows.saturating_sub(self.history_rows()));
+        }
+    }
+
+    pub fn scroll_history(&mut self, rows: usize, delta: isize) {
+        let limit = rows.saturating_sub(self.history_rows());
+        self.history_offset = self.history_offset.min(limit).saturating_add_signed(delta).min(limit);
+    }
+
+    pub fn scroll_pointer(&mut self, bag: &Inventory, rows: usize, point: [f32; 2], start: bool) -> bool {
+        let [x, y] = point;
+        for (history, bar) in [(true, self.history_bar(rows)), (false, self.bag_bar(bag))] {
+            let Some(bar) = bar else { continue };
+            if start && bar.track.contains(x, y) {
+                let grab = if bar.thumb.contains(x, y) { y - bar.thumb.y } else { bar.thumb.h / 2. };
+                self.scroll_drag = Some((history, grab));
+            }
+            if let Some((active, grab)) = self.scroll_drag && active == history {
+                let first = bar.index(y, grab);
+                if history {
+                    self.history_offset = bar.limit - first;
+                } else {
+                    self.inventory_page = first;
+                }
+                return true;
+            }
+        }
+        false
+    }
+
+    pub fn stop_scroll(&mut self) {
+        self.scroll_drag = None;
+    }
+}
+
 impl Hud {
     pub fn advance_selection(&mut self, now: f32) {
         self.selection_clock = now;
@@ -558,7 +654,8 @@ pub fn draw(
         for (i, line) in console
             .iter()
             .rev()
-            .take(((log_height - 21.).max(0.) / 38.) as usize)
+            .skip(hud.history_offset.min(console.len().saturating_sub(hud.history_rows())))
+            .take(hud.history_rows())
             .collect::<Vec<_>>()
             .into_iter()
             .rev()
@@ -575,6 +672,9 @@ pub fn draw(
             );
         }
         c.clip = None;
+        if let Some(bar) = hud.history_bar(console.len()) {
+            bar.draw(c, v);
+        }
         if hud.chat_open {
             let input_y = bottom - 56.;
             let r = rect(v, [0., input_y, 1400., 56.]);
@@ -807,6 +907,9 @@ pub fn draw(
             );
             hit(c, r, a);
         }
+        if let Some(bar) = hud.bag_bar(inventory) {
+            bar.draw(c, v);
+        }
         if !lowered && page > 0 {
             let r = inv_rect([528., 457., 90., 28.]);
             centered(c, res, "Prev", r, 24. * sy, WHITE, false);
@@ -977,6 +1080,30 @@ fn draw_selection_labels(c: &mut Canvas, res: &Resources, hud: &Hud) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn scroll_tracks_clamp_and_history_stays_anchored() {
+        let mut hud = Hud::default();
+        let mut bag = Inventory::default();
+        assert!(hud.history_bar(5).is_none());
+        hud.history_changed(24);
+        assert_eq!(hud.history_offset, 0);
+        assert!(hud.scroll_pointer(&bag, 24, [1380., 15.], true));
+        assert_eq!(hud.history_offset, 19);
+        assert!(hud.scroll_pointer(&bag, 24, [0., 400.], false));
+        assert_eq!(hud.history_offset, 0);
+        hud.stop_scroll();
+        hud.scroll_history(24, 4);
+        hud.history_changed(25);
+        assert_eq!(hud.history_offset, 5);
+        bag.capacity = 100;
+        assert!(hud.scroll_pointer(&bag, 25, [1275., 1140.], true));
+        assert_eq!(hud.inventory_page, 6);
+        assert!(hud.scroll_pointer(&bag, 25, [0., 0.], false));
+        assert_eq!(hud.inventory_page, 0);
+        hud.stop_scroll();
+        assert!(!hud.scroll_pointer(&bag, 25, [1275., 900.], false));
+    }
+
     #[test]
     fn closed_console_retains_resize_when_inventory_opens() {
         let mut hud = Hud::default();
@@ -1219,6 +1346,23 @@ mod tests {
             "Logging on [SolidSmile]...".into(),
         ];
         let mut hud = Hud::default();
+        let history: Vec<_> = (1..=24)
+            .map(|i| format!("Message {i:02}   |   Inventory test session"))
+            .collect();
+        let mut bag = inventory.clone();
+        bag.capacity = 100;
+        let mut preview = Canvas::new(1536, 1152);
+        renderer.draw_with_hud(
+            &mut preview, &res, &world, &db, &players, &bag, &hud, &history,
+        );
+        preview.write_png(&output.join("scroll-latest.png")).unwrap();
+        let mut older = hud.clone();
+        older.scroll_history(history.len(), 10);
+        older.inventory_page = 3;
+        renderer.draw_with_hud(
+            &mut preview, &res, &world, &db, &players, &bag, &older, &history,
+        );
+        preview.write_png(&output.join("scroll-older.png")).unwrap();
         let mut c = Canvas::new(1536, 1152);
         renderer.draw_with_hud(
             &mut c, &res, &world, &db, &players, &inventory, &hud, &console,
