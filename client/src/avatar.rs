@@ -405,6 +405,8 @@ impl Player {
             let phase = self.movement.is_some() && self.state[0] & 1 != 0;
             let steps = (dt / 0.019).ceil().max(1.) as usize;
             let dt = dt / steps as f32;
+            let jammed = swimming::antigravity(world);
+            let mars = crate::world_view::active_weather(world) == 7;
             for step in 0..steps {
                 let input = Input {
                     jump_pressed: input.jump_pressed && step == 0,
@@ -413,6 +415,7 @@ impl Player {
                 let center = swimming::center_tile(world, self);
                 let wet = center.is_some_and(|t| t.flags & crate::tile_visuals::WATER != 0);
                 let reduced = wet || center.is_some_and(|t| t.foreground == 0x1f10);
+                let floaty = jammed || center.is_some_and(|t| t.foreground == 0x1a5c);
                 // Windows 140240ecc substitutes the +280 speed cap before acceleration.
                 let speed_limit = if wet && !phase { params.swim_limit } else { params.speed_limit };
                 let previous_ground = self.grounded;
@@ -434,16 +437,15 @@ impl Player {
                         self.velocity[1] = 0.;
                     }
                 } else {
-                    // Provisional private-world policy. The capture names the effect but not its strength.
-                    let gravity = if world
-                        .serialization
-                        .as_ref()
-                        .is_some_and(|m| m.modifiers.iter().any(|v| v == "ANTIGRAVITY"))
-                    {
-                        params.gravity * 0.5
-                    } else {
-                        params.gravity
-                    };
+                    // Windows 1402418a4: antigravity replaces, rather than stacks with, Mars.
+                    let gravity = params.gravity
+                        * if floaty {
+                            0.375
+                        } else if mars {
+                            0.75
+                        } else {
+                            1.
+                        };
                     let vertical_scale = if reduced { 0.3 } else { 1.0 };
                     self.velocity[1] = (self.velocity[1]
                         + (gravity
@@ -519,9 +521,13 @@ impl Player {
                 let from_support = self.grounded || ledge;
                 // A fresh underwater press is independent of floor and double-jump charges.
                 // Android ProcessJumpKey / Windows 14024bcd8. Only real water sends bit 20.
-                let stroke = wet && self.velocity[1] > 0.;
+                let stroke = (wet || floaty) && self.velocity[1] > 0.;
                 if input.jump_pressed && input.jump && (from_support || self.air_jump || phase || stroke) {
-                    if !from_support && !stroke {
+                    // 14024bec9 grants the extra jump before OnJump consumes an airborne one.
+                    if floaty || center.is_some_and(|t| t.foreground == 0x1f10) {
+                        self.air_jump = true;
+                    }
+                    if !from_support && (!stroke || !wet) {
                         self.air_jump = false;
                     }
                     self.grounded = false;

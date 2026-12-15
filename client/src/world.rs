@@ -483,8 +483,9 @@ impl World {
             }
             Some(ModernWorldSerialization {
                 pre_tiles,
-                base_weather: 0,
-                current_weather: 0,
+                // Second and third u16 pairs of the trailer; callbacks replace them later.
+                base_weather: u16::from_le_bytes([suffix[20], suffix[21]]),
+                current_weather: u16::from_le_bytes([suffix[24], suffix[25]]),
                 suffix,
                 modifiers: Vec::new(),
                 tracks: Default::default(),

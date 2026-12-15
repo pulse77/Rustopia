@@ -58,3 +58,12 @@ flowchart TD
 - Other controller dependencies include glue bit 11 without a background, support category 0x80, conveyors, gravity jammers, gliding, phasing, knockback and extra-jump grants. This pass retains existing behavior for these interactions. It does not assign weather names or clothing to unverified state bits.
 - Run cargo test --locked --offline swimming from client. The synthetic 8x8 pool exercises mid-water restrokes, release, dry transition, gravity and speed caps. The real Rust renderer writes target/swimming.png with supplied assets at 768x540 and zoom 3. The avatar starts at y=155 above the floor and is captured after ten 17 ms steps. The image shows appearance, while the velocity assertions check motion.
 - The private listener TEST scene available during this pass had no water. Native profile enumeration succeeded but there was no matching pool for a native trajectory. No native runtime measurements or 5.62 packet validation are claimed. A matched trace needs a pool several tiles deep, identical entry speed and gear, press/hold/release timings, center flags, velocities and outbound movement snapshots at the waterline and while submerged.
+
+## Low gravity
+
+Adjacent dry-air movement, from the same routines:
+
+* Windows 1402418a4 multiplies gravity by 0.375 when the antigravity generator (4992) has tile bit 0x40 or the avatar's center tile is 6748 (0x1a5c). Otherwise Mars weather (7) multiplies it by 0.75. They do not stack.
+* Windows 14024bcd8 lets either low-gravity source jump again in mid-air while falling. It grants the extra jump (+0x284) just before OnJump, which spends it when already airborne. The impulse stays -450 and the packet carries no swim bit.
+* Center item 0x1f10 also grants the extra jump but gives no falling-jump eligibility.
+* Rust falls back to the ANTIGRAVITY entry banner only when the map has no generator tile. The former provisional 0.5 factor is gone.

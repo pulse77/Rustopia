@@ -90,6 +90,23 @@ fn restored_login_map_is_skipped_until_player_chooses_a_world() {
         let state = s.world.as_ref().unwrap().serialization.as_ref().unwrap();
         assert_eq!(state.active_weather(), expected);
     }
+    // Only a changed or refreshable current weather plays the terraform effect.
+    let mut weather = |callback: &str, value: i32| {
+        s.sounds.clear();
+        let revision = s.scene_revision;
+        let mut cb = slots(callback);
+        cb[1] = Some(Variant::Int(value));
+        s.callback_for(-1, cb).unwrap();
+        (s.scene_revision != revision, s.sounds.len())
+    };
+    assert_eq!(weather("OnSetCurrentWeather", 28), (true, 1));
+    assert_eq!(weather("OnSetCurrentWeather", 28), (true, 1));
+    assert_eq!(weather("OnSetCurrentWeather", 11), (true, 1));
+    assert_eq!(weather("OnSetCurrentWeather", 11), (false, 0));
+    assert_eq!(weather("OnSetBaseWeather", 0), (false, 0));
+    assert_eq!(weather("OnSetCurrentWeather", 0), (true, 1));
+    assert_eq!(weather("OnSetCurrentWeather", 4), (true, 0));
+    assert_eq!(weather("OnSetBaseWeather", 3), (false, 0));
     s.join_world("OTHER").unwrap();
     map[kind_offset] = 255;
     s.receive(&update(4, &map), Duration::ZERO).unwrap();

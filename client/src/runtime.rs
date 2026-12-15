@@ -1876,6 +1876,7 @@ pub fn run() -> Result<(), String> {
                 smoke,
                 draw,
                 persist_on_exit,
+                weather_ambience,
             )
                 .chain(),
         )
@@ -3052,10 +3053,7 @@ fn draw(
     }
     if client.page == Page::World {
         let detail = client.settings.graphic_detail;
-        client
-            .world_renderer
-            .sky
-            .advance((now - frame.last_time).clamp(0., 0.1), detail);
+        let dt = (now - frame.last_time).clamp(0., 0.1);
         client.hud.gems = client.connection.as_ref().map_or(0, |c| c.session.gems);
         client.hud.level = client.connection.as_ref().and_then(|c| c.session.stats.level);
         client.hud.has_grow_id = client
@@ -3063,10 +3061,21 @@ fn draw(
             .as_ref()
             .is_some_and(|c| c.session.has_grow_id);
         client.hud.authenticated = client.auth_account_mode && client.auth.state.is_authenticated();
+        // Split the resource borrow so weather can step beside the session.
+        let client = &mut *client;
         if let Some(connection) = &client.connection {
             if let (Some(world), Some(items)) =
                 (&connection.session.world, &connection.session.items)
             {
+                let size = [frame.canvas.width as f32, frame.canvas.height as f32];
+                let camera = crate::world_view::WorldRenderer::camera_with_hud(
+                    world,
+                    items,
+                    &connection.session.avatars,
+                    size,
+                    &client.hud,
+                );
+                client.world_renderer.advance_sky(dt, detail, world, &camera, size);
                 let camera = client.world_renderer.draw_with_hud(
                     &mut frame.canvas,
                     &client.resources,
@@ -3164,6 +3173,33 @@ fn persist_on_exit(mut exit: MessageReader<AppExit>, mut client: ResMut<Client>)
         if let Err(error) = client.persist() {
             eprintln!("{error}");
         }
+    }
+}
+/// Rain, wind and the optional machine music follow the weather shown in the world.
+fn weather_ambience(
+    mut commands: Commands,
+    server: Res<AssetServer>,
+    client: Res<Client>,
+    mut playing: Local<Option<(&'static str, Entity)>>,
+    mut sinks: Query<&mut AudioSink>,
+) {
+    let wanted = (!client.no_audio && client.page == Page::World)
+        .then_some(())
+        .and(client.connection.as_ref())
+        .and_then(|c| c.session.world.as_ref())
+        .and_then(|w| crate::weather::ambience(w, crate::world_view::active_weather(w)));
+    let volume = Volume::Linear(client.settings.sfx_volume);
+    if playing.map(|p| p.0) != wanted {
+        if let Some((_, entity)) = playing.take() {
+            commands.entity(entity).despawn();
+        }
+        *playing = wanted.map(|file| {
+            let sound = AudioPlayer::new(server.load(file));
+            let settings = PlaybackSettings { volume, ..PlaybackSettings::LOOP };
+            (file, commands.spawn((sound, settings)).id())
+        });
+    } else if let Some(mut sink) = playing.and_then(|(_, entity)| sinks.get_mut(entity).ok()) {
+        sink.set_volume(volume);
     }
 }
 fn smoke(

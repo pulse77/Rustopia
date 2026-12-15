@@ -12,6 +12,18 @@ pub fn center_tile<'a>(world: &'a World, player: &Player) -> Option<&'a crate::w
         .get(crate::interaction::index(world, center).ok()?)
 }
 
+/// `World::GetGravityJammerTile` with its toggle bit. The entry banner only covers
+/// worlds whose generator is not among the parsed tiles.
+pub fn antigravity(world: &World) -> bool {
+    match world.tiles.iter().find(|t| t.foreground == 4992) {
+        Some(tile) => tile.flags & 0x40 != 0,
+        None => world
+            .serialization
+            .as_ref()
+            .is_some_and(|m| m.modifiers.iter().any(|v| v == "ANTIGRAVITY")),
+    }
+}
+
 /// Approximate rising air from the avatar. Presentation only, no RNG or network state.
 pub fn draw_bubbles(c: &mut Canvas, camera: &Camera, player: &Player, now: Duration) {
     let [x, y] = camera.project([
@@ -92,6 +104,39 @@ mod tests {
         p.velocity[1] = 0.;
         p.step(jump(true), &w, &db, 0.017, Duration::ZERO).unwrap();
         assert_eq!(p.velocity[1], 17.);
+    }
+    #[test]
+    fn low_gravity_allows_repeated_falling_jumps_and_mars_does_not() {
+        let (mut w, db, mut p) = pool();
+        for tile in &mut w.tiles {
+            tile.flags = 0;
+        }
+        let fall = |w: &World, p: &mut Player| {
+            p.velocity[1] = 0.;
+            p.air_jump = false;
+            p.step(Input::default(), w, &db, 0.016, Duration::ZERO).unwrap();
+            (p.velocity[1] * 100.).round() / 100.
+        };
+        assert_eq!(fall(&w, &mut p), 16.);
+        w.environment = Some(crate::world::WorldEnvironment { fields: [7, 0, 0, 0], value: 0 });
+        assert_eq!(fall(&w, &mut p), 12.);
+        p.step(jump(true), &w, &db, 0.016, Duration::ZERO).unwrap();
+        assert!(p.velocity[1] > 0.);
+        // A switched-off generator changes nothing; an active one overrides Mars.
+        w.tiles[0].foreground = 4992;
+        assert_eq!(fall(&w, &mut p), 12.);
+        w.tiles[0].flags = 0x40;
+        assert_eq!(fall(&w, &mut p), 6.);
+        for _ in 0..2 {
+            p.velocity[1] = 5.;
+            p.step(jump(true), &w, &db, 0.016, Duration::ZERO).unwrap();
+            assert_eq!(p.velocity[1], -450.);
+            assert_eq!(p.pending_flags & 0x100000, 0);
+            assert!(!p.air_jump);
+            // Still rising: the charge was spent, so another press is ignored.
+            p.step(jump(true), &w, &db, 0.016, Duration::ZERO).unwrap();
+            assert!(p.velocity[1] > -450.);
+        }
     }
     #[test]
     fn water_cap_and_character_gravity() {

@@ -851,6 +851,7 @@ pub fn selector(c: &mut Canvas, res: &Resources, v: &View) {
 #[derive(Default)]
 pub struct WorldRenderer {
     pub(crate) sky: crate::render::WorldSky,
+    pub(crate) weather: crate::weather::Sim,
     textures: HashMap<String, TextureData>,
 }
 
@@ -909,19 +910,14 @@ pub fn target(
         .then_some(tile)
 }
 
-fn weather_layers(id: u16) -> &'static [&'static str] {
-    match id {
-        1 => &["game/sunset.rttex"],
-        2 | 16 | 17 => &["game/night_back.rttex"],
-        3 => &["game/desert_sky.rttex", "game/desert_hills2.rttex", "game/desert_hills.rttex"],
-        5 => &["game/city_sky.rttex", "game/city_skyline.rttex"],
-        7 => &["game/mars_back.rttex"],
-        _ => &[],
+/// Active weather ID: the current override, else the world's base.
+pub(crate) fn active_weather(world: &World) -> u16 {
+    match (&world.serialization, &world.environment) {
+        (Some(map), _) => map.active_weather(),
+        (None, Some(env)) if env.fields[2] != 0 => env.fields[2],
+        (None, Some(env)) => env.fields[0],
+        _ => 0,
     }
-}
-
-fn active_weather(world: &World) -> u16 {
-    world.serialization.as_ref().map_or(0, |map| map.active_weather())
 }
 
 impl WorldRenderer {
@@ -1171,7 +1167,7 @@ impl WorldRenderer {
         }
         // Load independently of foreground IDs so a bucket update can reveal water.
         for name in std::iter::once("game/water.rttex")
-            .chain(weather_layers(active_weather(world)).iter().copied())
+            .chain(crate::weather::textures(crate::weather::effective(world, active_weather(world))))
         {
             if self.textures.contains_key(name) {
                 continue;
@@ -1233,6 +1229,11 @@ impl WorldRenderer {
         }
         for object in &world.objects {
             load_once(object.item)?;
+        }
+        for id in crate::weather::items(world, active_weather(world)) {
+            if (id as usize) < db.records.len() {
+                let _ = load_once(id);
+            }
         }
         // Missing decorative textures must not prevent the world from opening.
         // Resolve required assets first so a failed optional load cannot mask one.
@@ -1306,6 +1307,22 @@ impl WorldRenderer {
         };
         self.draw_with_hud(c, res, world, db, players, inventory, &hud, &[]);
     }
+    fn weather_view(&self, size: [f32; 2], camera: &crate::avatar::Camera) -> crate::weather::View {
+        crate::weather::View { size, origin: camera.origin, zoom: camera.zoom, detail: self.sky.detail }
+    }
+    /// Step clouds and weather once per presented frame, before drawing it.
+    pub(crate) fn advance_sky(
+        &mut self,
+        dt: f32,
+        detail: f32,
+        world: &World,
+        camera: &crate::avatar::Camera,
+        size: [f32; 2],
+    ) {
+        self.sky.advance(dt, detail);
+        let view = self.weather_view(size, camera);
+        self.weather.advance(dt, world, active_weather(world), view);
+    }
     /// Return the frame camera so overlays use the identical projection.
     pub fn draw_with_hud(
         &self,
@@ -1324,15 +1341,16 @@ impl WorldRenderer {
         let size = 32. * scale;
         let camera = Self::camera_with_hud(world, db, players, [w, h], hud);
         let weather = active_weather(world);
-        let layers = weather_layers(weather);
-        if weather == 10 {
-            c.fill([0, 0, 0, 255]);
-        } else if !layers.is_empty() && layers.iter().all(|key| self.textures.contains_key(*key)) {
-            c.fill([0, 0, 0, 255]);
-            for &key in layers {
-                c.texture(&self.textures[key], Rect { x: 0., y: 0., w, h }, WHITE);
-            }
-        } else {
+        let scene = crate::weather::Draw {
+            sim: &self.weather,
+            world,
+            db,
+            res,
+            textures: &self.textures,
+            sky: &self.sky,
+            view: self.weather_view([w, h], &camera),
+        };
+        if !scene.render(c, weather, false) {
             crate::render::default_background(
                 c,
                 res,
@@ -1341,6 +1359,7 @@ impl WorldRenderer {
                 Some((&self.sky, camera.origin)),
             );
         }
+        scene.fade(c);
         // Conservative one-tile padding preserves fractional edge coverage. Row
         // order and world indices remain unchanged for atlas neighbor lookups.
         let x0 =
@@ -1617,6 +1636,8 @@ impl WorldRenderer {
                 }
             }
         }
+        // Snow, fog and ferns cover the world, while labels and the HUD stay legible.
+        scene.render(c, weather, true);
         for player in players.actors.values() {
             if (player.invisible && !player.local) || (player.dead && player.pose.death_time > 1.) {
                 continue;

@@ -124,11 +124,11 @@ impl Hit {
 }
 
 pub struct Cloud {
-    depth: f32,
-    x: f32,
-    y: f32,
+    pub(crate) depth: f32,
+    pub(crate) x: f32,
+    pub(crate) y: f32,
     speed: f32,
-    mirror: bool,
+    pub(crate) mirror: bool,
 }
 // World cloud coordinates are pre-divided by depth. See Windows 14012a058,
 // 14012a208 and 14012a488. The seed is local, not native RNG state.
@@ -168,6 +168,10 @@ impl WorldSky {
             y: random() * height * 0.5 / depth,
             speed: -0.05 - 0.95 * random(),
         }
+    }
+
+    pub(crate) fn clouds(&self) -> &[Cloud] {
+        &self.clouds
     }
 
     pub fn ensure_world(&mut self, name: &[u8], width: u32, height: u32) {
@@ -609,18 +613,18 @@ impl Canvas {
             s.lo = s.lo.min((t.width - 1) as usize) * 4;
             s.hi = s.hi.min((t.width - 1) as usize) * 4;
         }
-        for y in y0..y1 {
+        let samples = &self.samples;
+        let draw_row = |y: usize, pixels: &mut [u8]| {
             let sy = (src.y + ((y as f32 + 0.5 - dst.y) / dst.h) * src.h - 0.5).clamp(src.y, y_max);
-            let start = (y * self.width as usize + x0) * 4;
-            let end = (y * self.width as usize + x1) * 4;
+            let pixels = &mut pixels[x0 * 4..x1 * 4];
             let row = |sy: u32| ((t.height - 1 - sy.min(t.height - 1)) * t.width) as usize * 4;
             if linear {
                 let top = row(sy.floor() as u32);
                 let bottom = row(sy.ceil() as u32);
                 let fy = sy.fract();
-                for (pixel, s) in self.pixels[start..end]
+                for (pixel, s) in pixels
                     .chunks_exact_mut(4)
-                    .zip(&self.samples)
+                    .zip(samples)
                 {
                     // Flat areas and transparent padding dominate the large sky
                     // textures. Keep the four taps intact for filtered edges.
@@ -670,15 +674,42 @@ impl Canvas {
                 }
             } else {
                 let row = row(sy.round() as u32);
-                for (pixel, s) in self.pixels[start..end]
+                for (pixel, s) in pixels
                     .chunks_exact_mut(4)
-                    .zip(&self.samples)
+                    .zip(samples)
                 {
                     let color = t.rgba[row + s.lo..row + s.lo + 4].try_into().unwrap();
                     Self::blend(pixel, Self::tinted(color, tint));
                 }
             }
+        };
+        let stride = self.width as usize * 4;
+        let rows = &mut self.pixels[y0 * stride..y1 * stride];
+        // Full-screen skies and fog dominate weather frames. Rows are independent, so
+        // large draws share them between threads; the pixels are the same either way.
+        let height = y1 - y0;
+        let threads = if (x1 - x0) * height < 24_000 {
+            1
+        } else {
+            std::thread::available_parallelism().map_or(1, |n| n.get().min(8))
+        };
+        if threads == 1 {
+            for (i, row) in rows.chunks_exact_mut(stride).enumerate() {
+                draw_row(y0 + i, row);
+            }
+            return;
         }
+        let part = height.div_ceil(threads);
+        std::thread::scope(|scope| {
+            for (n, rows) in rows.chunks_mut(part * stride).enumerate() {
+                let draw_row = &draw_row;
+                scope.spawn(move || {
+                    for (i, row) in rows.chunks_exact_mut(stride).enumerate() {
+                        draw_row(y0 + n * part + i, row);
+                    }
+                });
+            }
+        });
     }
     pub fn texture(&mut self, t: &TextureData, dst: Rect, tint: [u8; 4]) {
         self.blit(
