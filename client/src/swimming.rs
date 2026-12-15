@@ -24,6 +24,136 @@ pub fn antigravity(world: &World) -> bool {
     }
 }
 
+/// Contact state kept between updates (+185, +186, +162f and +14c in Windows 2.994).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Footing {
+    pub slick: bool,
+    pub sticky: bool,
+    water_time: Option<f32>,
+    board: bool,
+    board_lasts: bool,
+}
+
+const HAT: usize = 0;
+const SHIRT: usize = 1;
+const PANTS: usize = 2;
+const FEET: usize = 3;
+const FACE: usize = 4;
+const HAND: usize = 5;
+const BACK: usize = 6;
+const HAIR: usize = 7;
+const NECK: usize = 8;
+
+impl Footing {
+    /// Windows 140242268: both flags last until the next landing, so they also apply in the air.
+    pub fn land(&mut self, tile: &crate::world::Tile, items: &crate::items::ItemDatabase, worn: &[u16; 9]) {
+        let action = items.records.get(tile.foreground as usize).map_or(0, |i| i.action);
+        self.slick = (action == 29
+            || tile.foreground == 5602
+            || (worn[SHIRT] == 7408 && worn[HAT] == 7410)
+            || worn[NECK] == 8374)
+            && worn[FEET] != 5418;
+        self.sticky = action == 128;
+    }
+    /// Windows 14024b4bc: boards hold the player at the surface for three seconds after
+    /// entering water; dinghies and jet skis have no time limit. Touching ground ends it.
+    pub fn enter_water(&mut self, wet: bool, grounded: bool, worn: &[u16; 9], dt: f32) {
+        if grounded {
+            self.board = false;
+        }
+        if !wet {
+            self.water_time = None;
+            return;
+        }
+        let board = |id| matches!(id, 4822 | 4824 | 4826 | 4828 | 6996);
+        if self.water_time.is_none() {
+            self.board |= board(worn[HAND]) || board(worn[FEET]) || matches!(worn[FEET], 7518 | 7530);
+        }
+        let elapsed = self.water_time.map_or(0., |t| t + dt);
+        self.water_time = Some(elapsed);
+        self.board_lasts = worn.iter().any(|id| matches!(id, 6996 | 7518 | 7530));
+        if elapsed > 3. && !self.board_lasts {
+            self.board = false;
+        }
+    }
+    pub fn floating(&self) -> bool {
+        self.board && self.water_time.is_some()
+    }
+}
+
+/// Windows 140240ecc speed cap: sticky ground 60%, glue without a background 50%, ghosts 330.
+pub fn speed_limit(limit: f32, ghost: bool, sticky: bool, center: Option<&crate::world::Tile>) -> f32 {
+    if ghost {
+        return 330.;
+    }
+    limit
+        * if sticky { 0.6 } else { 1. }
+        * if center.is_some_and(|t| t.flags & 0x800 != 0 && t.background == 0) { 0.5 } else { 1. }
+}
+
+/// Action 60 (fans and conveyors): full speed along the arrow, at most 100 against it.
+pub fn conveyor(
+    vx: f32,
+    limit: f32,
+    center: Option<&crate::world::Tile>,
+    items: &crate::items::ItemDatabase,
+) -> f32 {
+    let Some(tile) = center else { return vx };
+    if items.records.get(tile.foreground as usize).is_none_or(|i| i.action != 60) {
+        return vx;
+    }
+    let side = if tile.flags & 0x20 == 0 { 1. } else { -1. };
+    let along = vx * side;
+    let pushed = if along < -100. {
+        -100.
+    } else if (0. ..1000.).contains(&along) {
+        1000.
+    } else {
+        along
+    };
+    pushed.min(limit) * side
+}
+
+/// Hay and Snow Blocks weaken jumps; Snowshoes cancel the snow. Windows 140246228 prefers
+/// the middle of the feet, then the left and right edges.
+pub fn soft_ground(
+    world: &World,
+    items: &crate::items::ItemDatabase,
+    player: &Player,
+) -> Result<bool, String> {
+    let y = player.position[1] + player.size[1] + 1.;
+    let x = player.position[0];
+    let mut below = None;
+    for at in [x + player.size[0] * 0.5, x, x + player.size[0] - 1.] {
+        let cell = [(at / 32.).floor() as i32, (y / 32.).floor() as i32];
+        let Ok(index) = crate::interaction::index(world, cell) else { continue };
+        let tile = &world.tiles[index];
+        let solid = items.records.get(tile.foreground as usize).is_some_and(|i| i.collision_type != 0);
+        if solid {
+            below = Some(tile.foreground);
+            break;
+        }
+    }
+    Ok(below == Some(5108) || (below == Some(5396) && player.clothing[FEET] != 5420))
+}
+
+/// Equipment that slows a fall while jump is held (Windows 1402418a4).
+pub fn glides(worn: &[u16; 9]) -> bool {
+    matches!(worn[HAND], 1020 | 1876 | 7034 | 7696)
+        || matches!(worn[FEET], 3074 | 6372 | 7144)
+        || matches!(worn[HAT], 5278 | 5322)
+        || matches!(worn[BACK], 1762 | 1784 | 4880 | 5206 | 6758 | 8286 | 8552)
+        || worn[PANTS] == 4946
+        || matches!(worn[FACE], 7836..=7842)
+        || worn[HAIR] == 5482
+        || worn[NECK] == 5200
+}
+
+/// Floaties and water wings push the wearer back to the surface.
+pub fn buoyant(worn: &[u16; 9]) -> bool {
+    matches!(worn[NECK], 1666 | 7516) || matches!(worn[HAND], 1668 | 6320)
+}
+
 /// Approximate rising air from the avatar. Presentation only, no RNG or network state.
 pub fn draw_bubbles(c: &mut Canvas, camera: &Camera, player: &Player, now: Duration) {
     let [x, y] = camera.project([

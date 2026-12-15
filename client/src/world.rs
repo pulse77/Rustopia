@@ -389,6 +389,27 @@ impl World {
         }
         Ok(extra.permits_user(user_id, lock.flags))
     }
+    /// Windows 14028e780 for the collision types that do not depend on direction.
+    /// One-way types 2, 5 and 7 are the caller's business.
+    ///
+    /// Not modelled because the client lacks the state: adventure-item progress (type 8),
+    /// team membership (10), guild rank (11) and the Storm Cloud counter (12). Each uses
+    /// the native result for a player without that state.
+    pub fn solid_for(&self, index: usize, collision: u8, user_id: Option<i32>) -> Result<bool, String> {
+        let tile = self.tiles.get(index).ok_or("collision tile outside world")?;
+        let open = tile.flags & 0x40 != 0;
+        let public = tile.flags & 0x80 != 0;
+        Ok(match collision {
+            0 => false,
+            3 | 10 => !public && !self.can_edit(index, user_id)?,
+            4 => !open,
+            6 => !tile.extra.as_ref().is_some_and(|e| e.permits_user(user_id, tile.flags)),
+            8 => !(open && matches!(tile.foreground, 4706 | 4710 | 4744)),
+            9 => open,
+            11 => tile.extra.is_none() || (!public && !self.can_edit(index, user_id)?),
+            _ => true,
+        })
+    }
     pub fn parse(bytes: &[u8], items: &ItemDatabase) -> Result<Self, String> {
         Self::parse_for_profile(bytes, items, ProtocolVersion::Legacy2994)
     }

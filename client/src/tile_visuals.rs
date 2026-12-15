@@ -319,19 +319,12 @@ fn attachment(world: &World, db: &ItemDatabase, x: i32, y: i32, background: bool
         }
         // IsCollidable uses user zero and ignores platforms on all but the bottom probe.
         let solid = match item.collision_type {
-            0 | 5 => false,
+            5 => false,
             2 | 7 => dy == 1,
-            3 | 10 | 11 => {
+            kind => {
                 let index = (y + dy) as usize * world.width as usize + (x + dx) as usize;
-                tile.flags & 0x80 == 0 && !world.can_edit(index, Some(0)).unwrap_or(false)
+                world.solid_for(index, kind, Some(0)).unwrap_or(true)
             }
-            4 => tile.flags & 0x40 == 0,
-            6 => !tile
-                .extra
-                .as_ref()
-                .is_some_and(|extra| extra.permits_user(Some(0), tile.flags)),
-            9 => tile.flags & 0x40 != 0,
-            _ => true,
         };
         if solid {
             return frame;
@@ -533,6 +526,49 @@ mod map_tests {
             },
         )
     }
+    /// Frames returned by the running Windows 2.994 client for one random layout.
+    #[test]
+    fn attachments_match_native_picks() {
+        let v: serde_json::Value = serde_json::from_str(include_str!(
+            "../../docs/evidence/parity-2994/native-attachments.json"
+        ))
+        .unwrap();
+        let n = |v: &serde_json::Value, i: usize| v[i].as_i64().unwrap();
+        let (mut w, mut db) = fixture();
+        db.records = (0..17000).map(|i| item(i, 1)).collect();
+        for (id, it) in v["items"].as_object().unwrap() {
+            let r = &mut db.records[id.parse::<usize>().unwrap()];
+            (r.action, r.collision_type, r.texture_type) =
+                (n(it, 0) as u8, n(it, 1) as u8, n(it, 2) as u8);
+        }
+        let empty = Tile { foreground: 0, background: 0, flags: 0, ..w.tiles[0].clone() };
+        (w.width, w.height) = (100, 60);
+        w.tiles = vec![empty; 6000];
+        for t in v["tiles"].as_array().unwrap() {
+            let tile = &mut w.tiles[(n(t, 1) * 100 + n(t, 0)) as usize];
+            (tile.foreground, tile.background, tile.flags) =
+                (n(t, 2) as u16, n(t, 3) as u16, n(t, 4) as u16);
+        }
+        let mut misses = vec![];
+        let frames = v["frames"].as_array().unwrap();
+        for f in frames {
+            let background = n(f, 2) != 0;
+            let id = if background { n(f, 4) } else { n(f, 3) } as usize;
+            let kind = db.records[id].texture_type;
+            let got = attachment(&w, &db, n(f, 0) as i32, n(f, 1) as i32, background, kind);
+            if got as i64 != n(f, 6) {
+                let near: Vec<_> = [(0, 1), (0, -1), (-1, 0), (1, 0)]
+                    .map(|(dx, dy)| {
+                        let t = tile_at(&w, (n(f, 0) + dx) as i32, (n(f, 1) + dy) as i32).unwrap();
+                        (t.foreground, t.background, t.flags)
+                    })
+                    .into();
+                misses.push(format!("{f} rust {got} below/above/left/right {near:?}"));
+            }
+        }
+        assert!(misses.is_empty(), "{} of {}:\n{}", misses.len(), frames.len(), misses.join("\n"));
+    }
+
     #[test]
     fn attachment_tracks_support_priority_and_changes() {
         let (mut w, mut db) = fixture();
