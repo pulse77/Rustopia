@@ -19,6 +19,9 @@ pub struct World {
 #[derive(Debug, Clone)]
 pub struct ModernWorldSerialization {
     pub pre_tiles: [u8; 5],
+    // Callback state only. Keep the opaque map suffix intact.
+    pub base_weather: u16,
+    pub current_weather: u16,
     /// Fixed bytes before and after the variable object records.
     pub suffix: [u8; 36],
     pub modifiers: Vec<String>,
@@ -38,6 +41,10 @@ pub struct MotionTrack {
 }
 
 impl ModernWorldSerialization {
+    pub fn active_weather(&self) -> u16 {
+        if self.current_weather == 0 { self.base_weather } else { self.current_weather }
+    }
+
     pub fn update_tracks(&mut self, header: &[u8], extension: &[u8]) -> Result<(), String> {
         fn segment(kind: u8, data: &[u8], scalar: usize) -> Result<MotionTrack, String> {
             let read = |i: usize| {
@@ -106,6 +113,13 @@ impl VendingState {
 }
 
 impl Tile {
+    pub fn egg_size(&self) -> Option<u32> {
+        let TileExtra::Known { kind: 15, bytes } = self.extra.as_ref()? else {
+            return None;
+        };
+        Some(u32::from_le_bytes(bytes.get(..4)?.try_into().ok()?).min(1000))
+    }
+
     pub fn vending(&self) -> Option<VendingState> {
         let extra = self.extra.as_ref()?;
         Some(VendingState {
@@ -144,6 +158,7 @@ impl TileDamage {
 pub enum TileExtra {
     /// Windows extra type4: elapsed whole seconds followed by fruit count.
     Tree(TreeGrowth),
+    Provider(TreeGrowth),
     Door {
         label: Vec<u8>,
         flags: u8,
@@ -186,6 +201,7 @@ impl TileExtra {
             Self::Sign { .. } => 2,
             Self::Lock(_) => 3,
             Self::Tree(_) => 4,
+            Self::Provider(_) => 9,
             Self::HeartMonitor { .. } => 11,
             Self::Known { kind, .. } => *kind,
         }
@@ -312,7 +328,7 @@ impl World {
         if reader.pos != bytes.len() {
             return Err("trailing tile update bytes".into());
         }
-        if let Some(TileExtra::Tree(tree)) = &mut tile.extra {
+        if let Some(TileExtra::Tree(tree) | TileExtra::Provider(tree)) = &mut tile.extra {
             tree.rebase(now);
         }
         // Windows subtype5 preserves damage when the foreground/background pair is unchanged.
@@ -464,6 +480,8 @@ impl World {
             }
             Some(ModernWorldSerialization {
                 pre_tiles,
+                base_weather: 0,
+                current_weather: 0,
                 suffix,
                 modifiers: Vec::new(),
                 tracks: Default::default(),
@@ -571,6 +589,10 @@ fn read_tile(
                 access,
                 guild: None,
             }))
+        } else if kind == 9 && foreground != 10656 {
+            Some(TileExtra::Provider(TreeGrowth::new(
+                r.u32()?, 0, std::time::Duration::ZERO,
+            )))
         } else if kind == 4 {
             Some(TileExtra::Tree(TreeGrowth::new(
                 r.u32()?,
@@ -665,7 +687,7 @@ fn read_tile(
                     *target = guild
                 }
                 TileExtra::Known { bytes, .. } => bytes.extend_from_slice(&r.bytes[start..r.pos]),
-                TileExtra::Tree(_) | TileExtra::HeartMonitor { .. } => {
+                TileExtra::Tree(_) | TileExtra::Provider(_) | TileExtra::HeartMonitor { .. } => {
                     return Err("guild metadata on this extra is not implemented".into());
                 }
             }

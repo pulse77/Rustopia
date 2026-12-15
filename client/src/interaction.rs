@@ -86,6 +86,11 @@ pub fn tile_change_at(
         .ok_or("tile change item outside catalog")?;
     let modern = world.serialization.is_some();
     let tile = &mut world.tiles[i];
+    // Only apply confirmed bucket changes. A full tile refresh replaces the flag directly.
+    if modern && id == 822 && item.action == 8 {
+        tile.flags ^= crate::tile_visuals::WATER;
+        return Ok(Some(id));
+    }
     // 14029f630 branches on action type zero; fist18 and blank0 both clear.
     if item.action == 0 {
         tile.damage = Default::default();

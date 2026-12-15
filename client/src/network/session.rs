@@ -398,7 +398,7 @@ impl Session {
             let mut expired = false;
             for tile in &mut world.tiles {
                 expired |= tile.damage.expire(now);
-                if let Some(crate::world::TileExtra::Tree(tree)) = &mut tile.extra {
+                if let Some(crate::world::TileExtra::Tree(tree) | crate::world::TileExtra::Provider(tree)) = &mut tile.extra {
                     expired |= tree.advance(now);
                 }
             }
@@ -764,7 +764,7 @@ impl Session {
                     result => result?,
                 };
                 for tile in &mut world.tiles {
-                    if let Some(crate::world::TileExtra::Tree(tree)) = &mut tile.extra {
+                    if let Some(crate::world::TileExtra::Tree(tree) | crate::world::TileExtra::Provider(tree)) = &mut tile.extra {
                         tree.rebase(now);
                     }
                 }
@@ -1054,6 +1054,27 @@ impl Session {
         }
         if self.state == State::WorldLoaded {
             match name.as_slice() {
+                b"OnSetCurrentWeather" | b"OnSetBaseWeather" => {
+                    let value = match slots[1] {
+                        Some(Variant::Int(v)) => u16::try_from(v).ok(),
+                        Some(Variant::UInt(v)) => u16::try_from(v).ok(),
+                        _ => None,
+                    };
+                    if let (Some(value), Some(map)) = (value, self.world.as_mut()
+                        .and_then(|world| world.serialization.as_mut()))
+                    {
+                        let previous = map.active_weather();
+                        if name == b"OnSetCurrentWeather" {
+                            map.current_weather = value;
+                        } else {
+                            map.base_weather = value;
+                        }
+                        if previous != map.active_weather() {
+                            self.scene_revision = self.scene_revision.wrapping_add(1);
+                        }
+                    }
+                    return Ok(());
+                }
                 b"OnSendToServer" => self.activation_reply("redirect"),
                 b"OnRequestWorldSelectMenu" => self.activation_reply("selector"),
                 b"OnFailedToEnterWorld" => self.activation_reply("entry denied"),

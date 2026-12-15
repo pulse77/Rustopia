@@ -909,6 +909,21 @@ pub fn target(
         .then_some(tile)
 }
 
+fn weather_layers(id: u16) -> &'static [&'static str] {
+    match id {
+        1 => &["game/sunset.rttex"],
+        2 | 16 | 17 => &["game/night_back.rttex"],
+        3 => &["game/desert_sky.rttex", "game/desert_hills2.rttex", "game/desert_hills.rttex"],
+        5 => &["game/city_sky.rttex", "game/city_skyline.rttex"],
+        7 => &["game/mars_back.rttex"],
+        _ => &[],
+    }
+}
+
+fn active_weather(world: &World) -> u16 {
+    world.serialization.as_ref().map_or(0, |map| map.active_weather())
+}
+
 impl WorldRenderer {
     /// Windows1402ba2ac, with bottom-center alignment2 (14008b718).
     fn draw_tree(
@@ -1154,6 +1169,19 @@ impl WorldRenderer {
                     .insert(name.into(), assets::load_texture(file)?);
             }
         }
+        // Load independently of foreground IDs so a bucket update can reveal water.
+        for name in std::iter::once("game/water.rttex")
+            .chain(weather_layers(active_weather(world)).iter().copied())
+        {
+            if self.textures.contains_key(name) {
+                continue;
+            }
+            let cached = cache.join(name);
+            let file = if cached.is_file() { cached } else { root.join(name) };
+            if file.is_file() {
+                self.textures.insert(name.into(), assets::load_texture(file)?);
+            }
+        }
         // Original base character layers. Exact native atlas/limb choreography is still partial.
         for (name, minimum) in crate::avatar_render::BASE_ASSETS {
             if self.textures.contains_key(name) {
@@ -1295,13 +1323,24 @@ impl WorldRenderer {
         let scale = players.zoom;
         let size = 32. * scale;
         let camera = Self::camera_with_hud(world, db, players, [w, h], hud);
-        crate::render::default_background(
-            c,
-            res,
-            players.visual_time.as_secs_f32(),
-            self.sky.detail,
-            Some((&self.sky, camera.origin)),
-        );
+        let weather = active_weather(world);
+        let layers = weather_layers(weather);
+        if weather == 10 {
+            c.fill([0, 0, 0, 255]);
+        } else if !layers.is_empty() && layers.iter().all(|key| self.textures.contains_key(*key)) {
+            c.fill([0, 0, 0, 255]);
+            for &key in layers {
+                c.texture(&self.textures[key], Rect { x: 0., y: 0., w, h }, WHITE);
+            }
+        } else {
+            crate::render::default_background(
+                c,
+                res,
+                players.visual_time.as_secs_f32(),
+                self.sky.detail,
+                Some((&self.sky, camera.origin)),
+            );
+        }
         // Conservative one-tile padding preserves fractional edge coverage. Row
         // order and world indices remain unchanged for atlas neighbor lookups.
         let x0 =
@@ -1435,6 +1474,12 @@ impl WorldRenderer {
                         let columns = (texture.original_width / 32).max(1);
                         frame[1] += frame[0] / columns;
                         frame[0] %= columns;
+                        // Windows 2.994 DrawTile 1402aed48, action 0x33, bottom-center pivot.
+                        let edge = if !background && item.action == 51 {
+                            size * (0.3 + 1.2 * tile.egg_size().unwrap_or(0) as f32 / 1000.)
+                        } else {
+                            size
+                        };
                         c.blit(
                             texture,
                             Rect {
@@ -1444,10 +1489,10 @@ impl WorldRenderer {
                                 h: 32.,
                             },
                             Rect {
-                                x,
-                                y,
-                                w: size,
-                                h: size,
+                                x: x + (size - edge) * 0.5,
+                                y: y + size - edge,
+                                w: edge,
+                                h: edge,
                             },
                             if background {
                                 [180, 180, 180, 255]
@@ -1522,15 +1567,51 @@ impl WorldRenderer {
                 }
             }
         }
+        if let Some(water) = self.textures.get("game/water.rttex") {
+            for row in y0..y1 {
+                for column in x0..x1 {
+                    let tile = &world.tiles[row * world.width as usize + column];
+                    if tile.flags & crate::tile_visuals::WATER == 0 {
+                        continue;
+                    }
+                    let frame = crate::tile_visuals::water_frame(world, column as i32, row as i32);
+                    let [x, y] = camera.project([column as f32 * 32., row as f32 * 32.]);
+                    c.blit(
+                        water,
+                        Rect { x: (frame % 8) as f32 * 32., y: (frame / 8) as f32 * 32., w: 32., h: 32. },
+                        Rect { x, y, w: size, h: size },
+                        [255, 255, 255, 170],
+                        false,
+                    );
+                }
+            }
+        }
         for player in players.actors.values() {
             if (player.invisible && !player.local) || (player.dead && player.pose.death_time > 1.) {
                 continue;
             }
+            // Visual-only stroke. Keep network movement and collision authoritative.
+            let center = [0, 1].map(|axis| {
+                ((player.position[axis] + player.size[axis] * 0.5) / 32.).floor() as i32
+            });
+            let mut swimmer;
+            let pose_player = if !player.dead && player.pose.interaction.is_none()
+                && crate::interaction::index(world, center)
+                    .is_ok_and(|i| world.tiles[i].flags & crate::tile_visuals::WATER != 0)
+            {
+                swimmer = player.clone();
+                let phase = players.visual_time.as_secs_f32() * 6.;
+                swimmer.pose.angles = [phase.sin() * 65., -phase.sin() * 65.];
+                swimmer.pose.bob = [phase.cos() * 2., -phase.cos() * 2.];
+                &swimmer
+            } else {
+                player
+            };
             crate::avatar_render::draw_pass(
                 c,
                 &self.textures,
                 &camera,
-                player,
+                pose_player,
                 db,
                 false,
                 players.visual_time,

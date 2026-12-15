@@ -37,6 +37,20 @@ pub(super) fn underfoot(
     let tile = world.tiles.get(index)?;
     let extra = tile.extra.as_ref()?;
     let (text, colors) = match extra {
+        TileExtra::Provider(clock) => {
+            let item = db.records.get(tile.foreground as usize)?;
+            let name = String::from_utf8_lossy(&item.name);
+            let remaining = item.grow_time.saturating_sub(clock.elapsed);
+            let detail = if remaining == 0 {
+                "(`wPunch to collect``)".to_owned()
+            } else {
+                format!("Ready in {}h {}m {}s", remaining / 3600, remaining / 60 % 60, remaining % 60)
+            };
+            (format!("{name}\n{detail}"), MACHINE)
+        }
+        TileExtra::Known { kind: 15, .. } if tile.foreground == 610 => {
+            (format!("Bunny Egg\n{}% of maximum size", tile.egg_size()? / 10), MACHINE)
+        }
         TileExtra::Door { label, flags, .. } => {
             let locked = flags & 8 != 0 && !world.can_edit(index, user).unwrap_or(false);
             (

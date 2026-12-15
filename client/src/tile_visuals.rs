@@ -157,6 +157,16 @@ fn connects(
 }
 
 /// E, SE, S, SW, W, NW, N, NE; Windows 1402a2228.
+pub const WATER: u16 = 0x400;
+
+pub fn water_frame(world: &World, x: i32, y: i32) -> u16 {
+    // DrawWater uses the flag atlas even on tiles with no foreground.
+    let neighbors = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)];
+    smart_edge(neighbors.map(|(dx, dy)| {
+        tile_at(world, x + dx, y + dy).is_none_or(|tile| tile.flags & WATER != 0)
+    }))
+}
+
 fn smart_edge(n: [bool; 8]) -> u16 {
     let [e, se, s, sw, w, nw, north, ne] = n;
     let card = e as u8 | (s as u8) << 1 | (w as u8) << 2 | (north as u8) << 3;

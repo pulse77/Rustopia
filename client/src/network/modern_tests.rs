@@ -78,6 +78,18 @@ fn restored_login_map_is_skipped_until_player_chooses_a_world() {
     map.extend([0; 36]);
     s.receive(&update(4, &map), Duration::ZERO).unwrap();
     assert_eq!(s.state, State::WorldLoaded);
+    for (callback, value, expected) in [
+        ("OnSetBaseWeather", 3, 3),
+        ("OnSetCurrentWeather", 2, 2),
+        ("OnSetBaseWeather", 5, 2),
+        ("OnSetCurrentWeather", 0, 5),
+    ] {
+        let mut cb = slots(callback);
+        cb[1] = Some(Variant::Int(value));
+        s.callback_for(-1, cb).unwrap();
+        let state = s.world.as_ref().unwrap().serialization.as_ref().unwrap();
+        assert_eq!(state.active_weather(), expected);
+    }
     s.join_world("OTHER").unwrap();
     map[kind_offset] = 255;
     s.receive(&update(4, &map), Duration::ZERO).unwrap();

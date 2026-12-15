@@ -320,6 +320,11 @@ fn modern_extra_boundaries_and_replacements() {
             );
         }
         for tile in &w.tiles {
+            if let Some(TileExtra::Provider(clock)) = &tile.extra {
+                assert_eq!(kind, 9);
+                assert_eq!(clock.elapsed.to_le_bytes().as_slice(), body.as_slice());
+                continue;
+            }
             let Some(extra @ TileExtra::Known { kind: k, bytes }) = &tile.extra else {
                 panic!()
             };
@@ -454,6 +459,10 @@ pub(super) fn encode_extra(extra: Option<&TileExtra>) -> Vec<u8> {
             }
             out.extend(lock.modern_tail.unwrap());
         }
+        Some(TileExtra::Provider(clock)) => {
+            out.push(9);
+            out.extend(clock.elapsed.to_le_bytes());
+        }
         Some(TileExtra::Tree(tree)) => {
             out.push(4);
             out.extend(tree.elapsed.to_le_bytes());
@@ -502,4 +511,29 @@ fn modern_placement_and_display_state() {
     };
     assert_eq!(sucker.item_label().as_deref(), Some("1000 / 5000"));
     assert_eq!(sucker.displayed_items()[0], 2);
+}
+
+#[test]
+fn bucket_confirmation_preserves_provider_and_background() {
+    let mut items = db();
+    items.records[822].action = 8;
+    let mut tiles = vec![vec![0; 8]; 9];
+    tiles[4] = hex("a003020000000100093c000000");
+    let mut map = modern_map(&tiles);
+    map[12..16].copy_from_slice(&3u32.to_le_bytes());
+    map[16..20].copy_from_slice(&3u32.to_le_bytes());
+    let mut world = World::parse_for_profile(&map, &items, ProtocolVersion::Modern562).unwrap();
+    let mut payload = [0u8; 52];
+    payload[20..24].copy_from_slice(&822u32.to_le_bytes());
+    payload[44] = 1;
+    payload[48] = 1;
+    for expected in [0x401, 1] {
+        crate::interaction::tile_change_at(&mut world, &items, &payload, Duration::ZERO).unwrap();
+        let tile = &world.tiles[4];
+        assert_eq!((tile.foreground, tile.background, tile.flags), (928, 2, expected));
+        assert!(matches!(&tile.extra, Some(TileExtra::Provider(clock)) if clock.elapsed == 60));
+    }
+    assert_eq!(crate::tile_visuals::water_frame(&world, 1, 1), 12);
+    world.tiles[5].flags |= 0x400;
+    assert_eq!(crate::tile_visuals::water_frame(&world, 1, 1), 29);
 }
