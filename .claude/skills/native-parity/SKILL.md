@@ -49,6 +49,17 @@ For a function other than the avatar update, set these in the scenario module:
 * `FIELDS`: dicts of `name`, `root` (`this`, `app`, `logic`, `avatar`, `world`, `renderer`, `module`), optional pointer `path`, `off`, and `type` (`f32 f64 u8 u16 u32 i32 ptr enc`). `pack` then writes those columns.
 * `CALLS`: dicts of `rva`, `name`, `args` count. Logs integer and pointer arguments and the return value. Floats in XMM registers are not captured.
 
+## Frida or a debugger
+
+Frida is not a breakpoint debugger. It runs our code inside the live game when a function is called, without pausing it. Use it first: timing stays real, so traces can be replayed.
+
+Use a real debugger when a trace shows *that* something differs but not *why*: which branch was taken, what an XMM float held mid-function, or what wrote to a field (hardware write breakpoint). Options are the ghidra-mcp `debugger_*` tools, the Cheat Engine MCP, or x64dbg/WinDbg. None has been tested with this skill yet, so check that one attaches before relying on it.
+
+* Attach only to your own instance's client: `parity status` prints its PID.
+* Address = live module base + RVA. The base changes between launches.
+* Prefer hardware breakpoints. Software ones modify code, which the game's integrity check can notice.
+* A pause distorts frame time and can drop the connection. Never use a trace recorded while stopping at breakpoints as parity evidence. Find the cause, detach, then record again with Frida.
+
 ## Traps
 
 * **Storage noise.** Native physics numbers (`enc`) are stored against a random key chosen at launch. 0.3 can read as 0.2998, and about one capped update in forty skips friction. Confirm a suspicious constant in the binary or in a second launch before copying it.
