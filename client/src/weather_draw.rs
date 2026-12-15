@@ -34,6 +34,12 @@ pub(super) fn sky_color(color: u32, invert: bool) -> [f32; 3] {
         (if invert { 255 - v } else { v }) as f32
     })
 }
+/// Left edge of a hill or cloud strip, floored as in Windows 14012d6dc. Measured in
+/// native 2.994: only the snow scenes scale parallax by zoom.
+pub(super) fn strip_x(id: u16, camera: f32, par: f32, zoom: f32, drift: f32) -> f32 {
+    let follow = if matches!(id, 11 | 12 | 13 | 20) { zoom } else { 1. };
+    -(camera * par * follow + drift).ceil()
+}
 fn cell(x: usize, y: usize, size: f32) -> Rect {
     Rect { x: x as f32 * size, y: y as f32 * size, w: size, h: size }
 }
@@ -152,9 +158,15 @@ impl Draw<'_> {
                 let width = w * span;
                 let height = th * width / tw;
                 // Windows 14012d6dc floors the (negative) parallax shift before wrapping.
-                let x = -(origin[0] * par * zoom + drift * s * time).ceil();
+                let x = strip_x(id, origin[0], par, zoom, drift * s * time);
                 let y = if top { off * s } else { h + 2. + off * s - height };
-                self.tiled(c, t, [x, y], [width, height], item_color(tint));
+                // Half-width art (44) still repeats once per screen.
+                let step = width.max(w);
+                let mut x = x.rem_euclid(step) - step;
+                while x < w {
+                    c.texture(t, Rect { x, y, w: width, h: height }, item_color(tint));
+                    x += step;
+                }
             }
             Op::Ground(t, y, speed, tint) => {
                 let Some(t) = self.tex(t) else { return };
@@ -231,8 +243,13 @@ impl Draw<'_> {
         let Some(t) = names.first().and_then(|n| self.tex(n)) else { return };
         match kind {
             Stars(variant) => {
-                for i in 0..200 {
-                    let f = 1 + (hash(i, 1) * 6.99) as usize;
+                // Native picks type 0..7 and skips 0; comet nights keep half the pool for the tail.
+                for i in 0..if matches!(variant, 16 | 17) { 100 } else { 200 } {
+                    let f = (hash(i, 1) * 7.99) as usize;
+                    if f == 0 && id != 7 {
+                        continue;
+                    }
+                    let f = f.max(1);
                     let scale = span(i, 2, 0.2, 2.);
                     let at = [span(i, 3, -8., w + 8.), span(i, 4, -8., h + 8.)];
                     let rot = hash(i, 5) * 360. + span(i, 6, -30., 30.) * time;
@@ -298,7 +315,7 @@ impl Draw<'_> {
                     let width = [1024., 512.][i] * k;
                     let height = th * width / tw;
                     let y = h + 2. - h * [0.25, 0.125][i];
-                    let x = -(origin[0] * [0.2, 0.4][i] * zoom).ceil();
+                    let x = -(origin[0] * [0.2, 0.4][i]).ceil();
                     self.tiled(c, t, [x, y - height], [width, height], WHITE);
                     let color = [if id == 8 { 0x090b_08ff } else { 0xff }, 0x0c18_10ff][i];
                     c.rect(Rect { x: 0., y: (y - k).floor(), w, h }, item_color(color));
@@ -479,7 +496,7 @@ impl Draw<'_> {
                 let rot = if i == 0 { 195. - 6. * pulse(time, 11000.) } else { 5. * pulse(time, 7500.) };
                 let tint = if i == 0 { [0, 0, 0, 255] } else { WHITE };
                 let y = h + 2. + [-264., -206.][i] * s;
-                let mut x = -(origin[0] * [0.2, 0.4][i] * zoom).rem_euclid(w) - w;
+                let mut x = -(origin[0] * [0.2, 0.4][i]).rem_euclid(w) - w;
                 while x < w * 2. {
                     let at = [x + [60., 490.][i] * s, y];
                     c.blit_rotated(t, whole(t), Rect { x: at[0] - tw * 0.6, y: at[1] - th, w: tw, h: th }, tint, false, rot, at);
@@ -574,7 +591,7 @@ impl Draw<'_> {
     }
     /// The skyline stands halfway through the rear haze; half the haze covers the world.
     fn hazes(&self, c: &mut Canvas, id: u16, set: &Settings, front: bool) {
-        let View { size: [w, h], origin, zoom, detail } = self.view;
+        let View { size: [w, h], origin, detail, .. } = self.view;
         if !front {
             let [r, g, b] = set.color.map(|v| v / 2);
             c.fill([r, g, b, 255]);
@@ -593,7 +610,7 @@ impl Draw<'_> {
         }
         if let (false, Some(city)) = (front, self.tex("game/city2_skyline.rttex")) {
             let height = size(city)[1] * w / size(city)[0];
-            let x = -(origin[0] * 0.8 * zoom).ceil();
+            let x = -(origin[0] * 0.8).ceil();
             self.tiled(c, city, [x, h + 2. - height], [w, height], WHITE);
         }
         for q in near {

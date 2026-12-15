@@ -236,3 +236,17 @@ fn weather_sheet() {
     }
     sheet.write_png(std::path::Path::new("target/weather-sheet.png")).unwrap();
 }
+
+/// Offsets recorded from the native 2.994 client at two camera positions and zooms.
+#[test]
+fn parallax_offsets_match_native_recordings() {
+    let native = [
+        (2, 1354., 0.2, 2., -271.), (2, 1354., 0.4, 2., -542.), (2, 1354., 0.6, 2., -813.),
+        (7, 1292.09, 0.6, 1.61051, -776.), (30, 1892.09, 0.4, 1.61051, -757.),
+        (11, 1292.09, 0.2, 1.61051, -417.), (13, 1892.09, 0.2, 1.61051, -610.), (20, 1292.09, 0.4, 1.61051, -833.),
+    ];
+    for (id, x, par, zoom, expected) in native {
+        let at = draw::strip_x(id, x, par, zoom, 0.).rem_euclid(1024.) - 1024.;
+        assert_eq!(at, expected, "{id} {x} {par} {zoom}");
+    }
+}

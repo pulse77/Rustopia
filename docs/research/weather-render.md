@@ -114,7 +114,7 @@ Punching a machine sends an ordinary punch. The server decides and replies with 
 
 `client/src/weather.rs` holds state and settings, `weather_scenes.rs` the back-to-front scene tables, `weather_sim.rs` the integrating particles and `weather_draw.rs` the drawing.
 
-* Units: s = width/512 for hill strips, S = width/1024 for sprites. Strips wrap at -(camera.x * depth * zoom), rounded as in Windows 14012d6dc. RenderObject layers move at speed/60 of the camera.
+* Units: s = width/512 for hill strips, S = width/1024 for sprites. Strips wrap at -(camera.x * depth), times zoom only in snow scenes 11, 12, 13 and 20, rounded as in Windows 14012d6dc. RenderObject layers move at speed/60 of the camera.
 * Hills: offsets -46, +60, 0 and depths 0.2, 0.4, 0.6. Clouds are drawn between them by depth band.
 * Native particle budgets are kept: 250 flakes and 100 items scale with detail * min(1, 2/zoom); 200 raindrops, 200 stars, 50 bats, 30 rays, 20 hazes, 200 + 30 digit strings, 64 balloons or hearts, 256 ash flakes.
 * Foreground pass: snow (11, 12, 13, 20), half the haze (24-28, 31), jungle fog and ferns, autumn leaves, eight shamrocks, ash, half the mascot items.
@@ -124,8 +124,27 @@ Punching a machine sends an ordinary punch. The server decides and replies with 
 
 ## Accuracy and gaps
 
-* Static analysis and Rust tests only. No matched run of the original client was made, so nothing here is a parity claim for 2.994 or 5.62.
+* Scenes 0-46 except 34 were recorded in the patched 2.994 client; see Native comparison below. Only strip offsets are checked so far. Nothing here is a parity claim for 5.62.
 * 0-46 follow the decompiled classes, but these parts are simplified: closed-form motion for stars, balloons, hearts, shamrocks, leaves, ash, smoke and islands; comet trail; aurora hue; jungle plant and fern placement; Mist alpha in 44; Maw's particle types 0x36/0x38; Haze and Party random streams; Growch2's extra particles.
 * 47 and above have no readable renderer. Art sets are identified by file name and content; layer positions, parallax, speeds and effects are arranged by eye.
 * 500 Infinity shows the default sky. Its cycle list is stored in an undecoded tile extra. The server may instead send each ID in turn, which already works.
 * CheckWeatherCycle (00946d2c), the timed 38/39/40 rotation, is not implemented.
+
+## Native comparison (patched 2.994, private server)
+
+Raw data in docs/evidence/parity-2994: `native-weather-draws.json` (every sprite per frame), `native-weather-camera*.json` (three camera/zoom states), `native-weather-walk.json` (before and after walking). Scripts are in `harness/`.
+
+Observed and implemented:
+* Strip offsets ignore zoom, except in 11, 12, 13 and 20. `parallax_offsets_match_native_recordings` checks this.
+* Scene 44's half-width mountains repeat once per screen.
+* Star type 0 is invisible; 16 and 17 have 100 fixed stars and a 100-particle tail.
+
+Observed, not implemented yet:
+* Object scenes (33, 35-40) scroll by walking only: shift = dt * speed * camera delta, ignored when the delta exceeds 100 px. Ours uses the absolute camera position, so layers start at the wrong offset. Balloon and heart speeds are 33..49, width 0.2..0.8 at random.
+* Stars are drawn as large discs in ours; native glyphs are small.
+* 24-28, 31: native haze colours vary per channel between half and full colour. 31 also clamps green and blue to red, giving grey smoke; ours is solid green.
+* 32: sky art is 3.33 x 1.875 screens. Plant row n follows at 0.4 + 0.01 * n (tenth of that vertically); the zigarat is first and at 0.4. Ours is hashed.
+* 38 aurora: 60 strips, hue-cycled, alpha 96..128, much brighter than ours. 39 ash is 16-32 px wide at 1024.
+* 44 mist: three bands with maximum alpha 0.5, 0.3 and 0.3, lower on screen than ours.
+* 45: hills scroll at 0.1, 0.25 and 0.15 of the camera. Ours has hill 1 and 2 fixed.
+* Not recorded: 34 (the hook could not attach). Not yet tested natively: machine punch/toggle, rejoin state, settings machines.
