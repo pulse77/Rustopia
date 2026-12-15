@@ -190,6 +190,7 @@ pub(crate) mod tests {
                 flags: 0,
                 extra: None,
                 damage: TileDamage::default(),
+                received_at: std::time::Duration::ZERO,
                 effect_timer: Duration::ZERO,
             };
             64

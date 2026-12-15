@@ -475,6 +475,7 @@ mod map_tests {
                         flags: 0,
                         extra: None,
                         damage: Default::default(),
+                        received_at: std::time::Duration::ZERO,
                         effect_timer: std::time::Duration::ZERO
                     };
                     25

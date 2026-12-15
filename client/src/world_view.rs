@@ -1681,81 +1681,11 @@ impl WorldRenderer {
                 let tx = ((player.position[0] + player.size[0] * 0.5) / 32.).floor() as i32;
                 let ty = ((player.position[1] + player.size[1] * 0.5) / 32.).floor() as i32;
                 if let Ok(index) = crate::interaction::index(world, [tx, ty]) {
-                    let tile = &world.tiles[index];
-                    if let Some(prompt) = tile_prompt::underfoot(world, index, db, player.user_id) {
+                    if let Some(prompt) = tile_prompt::underfoot(
+                        world, index, db, player.user_id, players.visual_time,
+                    ) {
                         let anchor = camera.project([tx as f32 * 32. + 16., ty as f32 * 32.]);
                         prompt.draw(c, res, anchor, scale);
-                    }
-                    if let Some(crate::world::TileExtra::Tree(tree)) = &tile.extra {
-                        if let Some(seed) = db.records.get(tile.foreground as usize) {
-                            let base = tile
-                                .foreground
-                                .checked_sub(1)
-                                .and_then(|id| db.records.get(id as usize));
-                            let name = base
-                                .map(|item| String::from_utf8_lossy(&item.name).into_owned())
-                                .unwrap_or_else(|| {
-                                    String::from_utf8_lossy(&seed.name)
-                                        .trim_end_matches(" Seed")
-                                        .into()
-                                });
-                            let title = format!("{name} Tree");
-                            let remaining = seed.grow_time.saturating_sub(tree.elapsed);
-                            let detail = if remaining == 0 {
-                                "(Punch to harvest)".into()
-                            } else {
-                                harvest_countdown(remaining)
-                            };
-                            let font = 12. * scale;
-                            let width = [title.as_str(), detail.as_str()]
-                                .into_iter()
-                                .map(|s| {
-                                    res.normal
-                                        .text_width(s, font / res.normal.line_height as f32)
-                                })
-                                .fold(0., f32::max)
-                                + 8. * scale;
-                            let [cx, cy] = camera.project([tx as f32 * 32. + 16., ty as f32 * 32.]);
-                            let rect = Rect {
-                                x: (cx - width * 0.5).clamp(0., (w - width).max(0.)),
-                                y: cy - 62. * scale,
-                                w: width,
-                                h: 36. * scale,
-                            };
-                            c.rect(
-                                Rect {
-                                    x: rect.x + 3. * scale,
-                                    y: rect.y + 3. * scale,
-                                    w: rect.w - 6. * scale,
-                                    h: rect.h - 6. * scale,
-                                },
-                                [65, 95, 52, 255],
-                            );
-                            crate::world_hud::frame(
-                                c,
-                                res.tex("game/gui_box_white.rttex"),
-                                rect,
-                                [104, 161, 78, 255],
-                                0.4 * scale,
-                            );
-                            for (text, color, y) in [
-                                (&title, [255, 240, 112, 255], rect.y + 5. * scale),
-                                (&detail, WHITE, rect.y + 20. * scale),
-                            ] {
-                                let tw = res
-                                    .normal
-                                    .text_width(text, font / res.normal.line_height as f32);
-                                c.label(
-                                    res,
-                                    text,
-                                    rect.x + (rect.w - tw) * 0.5,
-                                    y,
-                                    font,
-                                    color,
-                                    false,
-                                );
-                            }
-                        }
                     }
                 }
             }

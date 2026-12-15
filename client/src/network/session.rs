@@ -764,6 +764,7 @@ impl Session {
                     result => result?,
                 };
                 for tile in &mut world.tiles {
+                    tile.received_at = now;
                     if let Some(crate::world::TileExtra::Tree(tree) | crate::world::TileExtra::Provider(tree)) = &mut tile.extra {
                         tree.rebase(now);
                     }

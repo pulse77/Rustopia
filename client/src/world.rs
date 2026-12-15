@@ -90,6 +90,8 @@ pub struct Tile {
     pub parent: u16,
     pub flags: u16,
     pub extra: Option<TileExtra>,
+    /// Session clock at map receipt or last complete tile replacement.
+    pub received_at: std::time::Duration,
     /// Runtime damage is not serialized in the network map.
     pub damage: TileDamage,
     /// Native `Tile+0x3c`: absolute deadline of the timer-driven effect cycle.
@@ -328,6 +330,7 @@ impl World {
         if reader.pos != bytes.len() {
             return Err("trailing tile update bytes".into());
         }
+        tile.received_at = now;
         if let Some(TileExtra::Tree(tree) | TileExtra::Provider(tree)) = &mut tile.extra {
             tree.rebase(now);
         }
@@ -707,6 +710,7 @@ fn read_tile(
         flags,
         extra,
         damage: TileDamage::default(),
+        received_at: std::time::Duration::ZERO,
         effect_timer: std::time::Duration::ZERO,
     })
 }

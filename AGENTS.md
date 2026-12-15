@@ -75,5 +75,9 @@ Do not use it for refactoring, scripts written from scratch, business-logic debu
 3. Use `query-docs` with the selected ID and the full question, scoped to one concept. Query distinct concepts separately unless their interaction is the question.
 4. Use the fetched documentation in the answer.
 
+## Feature coverage
+
+- Audit the full feature family whenever implementing or fixing behavior. Follow the shared native dispatcher and its related branches, item families, conditions and exceptions. Compare those paths against the client, reuse common logic, add representative regression tests, and explicitly record any unresolved cases before claiming coverage.
+
 # Repository
 Periodically stage and commit stages to the repository for version control.
