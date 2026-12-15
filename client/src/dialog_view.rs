@@ -8,6 +8,23 @@ use crate::{
 mod tests {
     use super::*;
     #[test]
+    fn opening_moves_checkbox_hits_with_panel_and_settles() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../gameFiles/Growtopia v2-994");
+        let res = Resources::load(&root).unwrap();
+        let dialog = Dialog::parse(b"add_checkbox|public|Public|0\nend_dialog|edit|Cancel|Save").unwrap();
+        let position = |opened_at, time| {
+            let mut c = Canvas::new(1024, 768);
+            let view = View { opened_at, ..Default::default() };
+            draw(&mut c, &res, &dialog, &view, time, |_, _, _| {});
+            c.hits.iter().find(|h| h.action == Action::DialogCheckbox(0)).unwrap().rect.y
+        };
+        let settled = position(None, 0.);
+        assert!((position(Some(0.), 0.) - settled - 24.).abs() < 0.001);
+        assert!((position(Some(0.), 0.08) - settled - 6.).abs() < 0.001);
+        assert_eq!(position(Some(0.), 0.16), settled);
+    }
+
+    #[test]
     fn captured_modern_dialog_gallery_with_original_assets() {
         let workspace = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         let root = workspace.parent().unwrap().join("gameFiles/Growtopia v2-994");
@@ -339,6 +356,7 @@ mod tests {
 #[derive(Default)]
 pub struct View {
     pub revision: u64,
+    pub opened_at: Option<f32>,
     pub picking: Option<usize>,
     pub focus: Option<usize>,
     pub selected: bool,
@@ -516,6 +534,15 @@ fn layout(dialog: &Dialog, res: &Resources) -> (Vec<Row>, f32) {
 pub fn scroll_limit(dialog: &Dialog, res: &Resources) -> f32 {
     (layout(dialog, res).1 + 67.23079 + 7. - 690.).max(0.)
 }
+impl View {
+    // Local presentation choice. Static previews use the settled position.
+    pub(crate) fn entry_offset(&self, time: f32) -> f32 {
+        let Some(start) = self.opened_at else { return 0. };
+        let remaining = 1. - ((time - start) / 0.16).clamp(0., 1.);
+        24. * remaining * remaining
+    }
+}
+
 pub fn draw(
     c: &mut Canvas,
     res: &Resources,
@@ -563,7 +590,7 @@ pub fn draw(
     let visible = total.min(690.);
     let panel = Rect {
         x: (c.width as f32 - (body_width + 30.6666) * s) * 0.5,
-        y: (c.height as f32 - (visible + 22.) * s) * 0.5,
+        y: (c.height as f32 - (visible + 22.) * s) * 0.5 + view.entry_offset(time) * s,
         w: (body_width + 30.6666) * s,
         h: (visible + 22.) * s,
     };
@@ -884,9 +911,11 @@ pub fn draw(
                     WHITE,
                     false,
                 );
-                if body.contains(r.x, r.y) && r.y + r.h <= body.y + body.h {
+                let top = r.y.max(body.y);
+                let bottom = (r.y + r.h).min(body.y + body.h);
+                if bottom > top {
                     c.hits.push(Hit {
-                        rect: r,
+                        rect: Rect { y: top, h: bottom - top, ..r },
                         action: Action::DialogCheckbox(*index),
                     });
                 }

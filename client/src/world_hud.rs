@@ -108,7 +108,7 @@ impl Hud {
                     if self.inventory_y > 1082. {
                         self.inventory_y = 452.;
                     }
-                    self.console_y = self.console_bottom().min((self.inventory_y - 76.).max(0.));
+                    self.console_y = self.console_y.min((self.inventory_y - 76.).max(0.));
                 }
             }
             Action::ToggleConsole => {
@@ -170,7 +170,7 @@ impl Hud {
                     self.inventory_y = (self.inventory_top() + delta).clamp(452., 1120.);
                     self.inventory_open = true;
                     let limit = (self.inventory_y - 76.).max(0.);
-                    self.console_y = self.console_bottom().min(limit);
+                    self.console_y = self.console_y.min(limit);
                 }
                 Action::ToggleConsole => {
                     self.console_y = (self.console_bottom() + delta)
@@ -586,28 +586,20 @@ pub fn draw(
             } else {
                 &hud.chat_text
             };
-            let visible: String = text
-                .chars()
-                .rev()
-                .take(64)
-                .collect::<String>()
-                .chars()
-                .rev()
-                .collect();
-            c.label(res, &visible, field.x, field.y, 32. * sy, WHITE, false);
+            let height = 32. * sy;
+            let (font, scale) = res.font(height);
+            let width = font.text_width(text, scale);
+            let caret = (2. * sx).max(1.);
+            // Scroll the run as a whole so inline colors and kerning survive clipping.
+            let origin = field.x + (field.w - caret - width).min(0.);
+            c.label(res, text, origin, field.y, height, WHITE, false);
             if !hud.chat_text.is_empty() {
-                let font = if 32. * sy > res.normal.line_height as f32 {
-                    &res.big
-                } else {
-                    &res.normal
-                };
-                let width = font.text_width(&visible, 32. * sy / font.line_height as f32);
                 c.rect(
                     Rect {
-                        x: field.x + width,
+                        x: origin + width,
                         y: field.y,
-                        w: 2. * sx,
-                        h: 32. * sy,
+                        w: caret,
+                        h: height,
                     },
                     [252, 230, 186, 255],
                 );
@@ -655,17 +647,18 @@ pub fn draw(
         c.hud_button(res.tex(name), rect(v, r));
         hit(c, rect(v, r), a);
     }
-    c.label(
-        res,
-        &hud.gems.to_string(),
-        1430. * sx,
-        426. * sy,
-        56. * sy,
-        WHITE,
-        true,
-    );
+    let balance = hud.gems.to_string();
+    let (font, scale) = res.font(56. * sy);
+    let right = 1460. * sx;
+    let scale = scale.min((right - 16. * sx) / font.text_width(&balance, 1.).max(1.));
+    let left = right - font.text_width(&balance, scale);
+    c.text(font, &balance, left, 446. * sy - font.line_height as f32 * scale * 0.5,
+        scale, WHITE, true);
     if let Some(level) = hud.level {
-        c.label(res, &format!("Lv. {level}"), 1440. * sx, 485. * sy, 32. * sy, WHITE, true);
+        let label = format!("Lv. {level}");
+        let (font, scale) = res.font(32. * sy);
+        c.text(font, &label, 1521. * sx - font.text_width(&label, scale),
+            485. * sy, scale, WHITE, true);
     }
     // Original red currency gem, inspected at atlas column24,row1 (item112's
     // database icon is the yellow variant and differs from this HUD icon).
@@ -681,14 +674,18 @@ pub fn draw(
         WHITE,
         false,
     );
-    hit(c, rect(v, [1410., 412., 118., 74.]), Action::GemStore);
+    let store_left = left.min(1410. * sx);
+    hit(c, Rect {
+        x: store_left,
+        y: 412. * sy,
+        w: 1528. * sx - store_left,
+        h: 74. * sy,
+    }, Action::GemStore);
     if hud.inventory_open && !hud.menu_open {
         let inv_rect = |mut r: [f32; 4]| {
-            if r[1] != 1120. {
-                r[1] += hud.inventory_y - 452.;
-                if r[0] == 46. && r[2] == 1250. {
-                    r[3] = (1152. - r[1]).max(0.);
-                }
+            r[1] += hud.inventory_y - 452.;
+            if r[0] == 46. && r[2] == 1250. {
+                r[3] = (1152. - r[1]).max(0.);
             }
             rect(v, r)
         };
@@ -810,13 +807,13 @@ pub fn draw(
             );
             hit(c, r, a);
         }
-        if page > 0 {
-            let r = inv_rect([60., 1120., 90., 28.]);
+        if !lowered && page > 0 {
+            let r = inv_rect([528., 457., 90., 28.]);
             centered(c, res, "Prev", r, 24. * sy, WHITE, false);
             hit(c, r, Action::InventoryPage(-1));
         }
-        if page + 1 < pages {
-            let r = inv_rect([1150., 1120., 120., 28.]);
+        if !lowered && page + 1 < pages {
+            let r = inv_rect([885., 457., 120., 28.]);
             centered(c, res, "Next", r, 24. * sy, WHITE, false);
             hit(c, r, Action::InventoryPage(1));
         }
@@ -981,6 +978,44 @@ fn draw_selection_labels(c: &mut Canvas, res: &Resources, hud: &Hud) {
 mod tests {
     use super::*;
     #[test]
+    fn closed_console_retains_resize_when_inventory_opens() {
+        let mut hud = Hud::default();
+        hud.console_y = 310.;
+        hud.toggle_panel(Action::ToggleConsole);
+        hud.toggle_panel(Action::ToggleInventory);
+        hud.toggle_panel(Action::ToggleInventory);
+        hud.toggle_panel(Action::ToggleConsole);
+        assert_eq!(hud.console_bottom(), 310.);
+    }
+
+    #[test]
+    fn long_balance_and_chat_stay_visible_and_paging_clears_slots() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../gameFiles/Growtopia v2-994");
+        let res = Resources::load(&root).unwrap();
+        let (_, db, _) = crate::avatar::tests::scene();
+        let mut bag = Inventory::default();
+        bag.capacity = 80;
+        let mut hud = Hud::default();
+        hud.chat_open = true;
+        hud.chat_text = "W".repeat(120);
+        hud.gems = u64::MAX;
+        for (w, h) in [(1536, 1152), (1280, 720), (480, 800)] {
+            let mut c = Canvas::new(w, h);
+            draw(&mut c, &res, &bag, &db, &hud, "", &[], &HashMap::new());
+            let hit = |action| c.hits.iter().find(|h| h.action == action).unwrap().rect;
+            let store = hit(Action::GemStore);
+            assert!(store.x > 0. && store.x < w as f32 * 0.9);
+            let next = hit(Action::InventoryPage(1));
+            assert!(next.y + next.h < h as f32 * 662. / 1152.);
+            let field = hit(Action::WorldChat);
+            let x = (field.x + field.w).ceil() as usize - 1;
+            let y = field.y.ceil() as usize + 2;
+            let offset = (y * w as usize + x) * 4;
+            assert_eq!(&c.pixels[offset..offset + 3], &[252, 230, 186]);
+        }
+    }
+
+    #[test]
     fn tools_share_the_first_slot() {
         let mut hud = Hud::default();
         for id in [2, 4, 6, 32, 18, 32] {
@@ -1052,6 +1087,7 @@ mod tests {
         assert_ne!(images[0].pixels, images[1].pixels);
         assert_ne!(images[1].pixels, images[2].pixels);
         assert_eq!(images[1].pixels, images[3].pixels);
+        std::fs::create_dir_all("target").unwrap();
         images[2]
             .write_png(std::path::Path::new("target/item-selection-popup.png"))
             .unwrap();

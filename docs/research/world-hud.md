@@ -82,3 +82,22 @@ still displays zero. Chat sending and slash commands are implemented; see
 [chat coverage](chat-implementation.md). Unsupported social controls show a dismissible
 message; item/menu requests wait for server behavior rather than inventing
 local results. No native runtime parity is claimed.
+## Rust UI follow-up, December 2026
+
+The earlier zero-balance description is historical. The modern session updates
+the balance and the runtime passes it to the HUD. The HUD now measures the
+balance with the selected bitmap font and aligns its right edge before the gem.
+Chat input scrolls by rendered width, preserving inline formatting. Inventory
+paging controls sit beside the handle so they do not cover the last row.
+Opening the bag preserves a collapsed console's saved height up to the overlap
+limit.
+
+The generic dialog renderer, including server-provided Drop dialogs, slides
+up 24 logical pixels over 160 ms with quadratic ease-out. This is a local
+design choice. Drawing and hit testing use the same animated panel origin.
+Scrolled checkbox rows accept clicks only within their visible portion.
+
+The focused Rust HUD and dialog suite passed 17 tests on Windows with external
+assets. This pass compared zero native updates. Native timing, panel transitions,
+chat history layout, checkbox artwork, and pickaxe icon and equipped appearance
+remain unverified. These checks establish no 2.994 or live 5.62 parity.

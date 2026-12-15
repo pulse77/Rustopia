@@ -1988,6 +1988,7 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
         }
         client.dialog_view = crate::dialog_view::View {
             revision: connection.session.dialog_revision,
+            opened_at: Some(time.elapsed_secs()),
             ..Default::default()
         };
         client.focused = None;
@@ -3166,7 +3167,8 @@ fn draw(
     }
     sprite.custom_size = Some(Vec2::new(window.width(), window.height()));
     frame.last_time = now;
-    client.dirty = false;
+    // Request the final settled frame even when the world is idle.
+    client.dirty = client.dialog_view.entry_offset(now) > 0.;
 }
 fn persist_on_exit(mut exit: MessageReader<AppExit>, mut client: ResMut<Client>) {
     if exit.read().next().is_some() {
