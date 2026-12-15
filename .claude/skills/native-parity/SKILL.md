@@ -53,11 +53,11 @@ For a function other than the avatar update, set these in the scenario module:
 
 Frida is not a breakpoint debugger. It runs our code inside the live game when a function is called, without pausing it. Use it first: timing stays real, so traces can be replayed.
 
-Use a real debugger when a trace shows *that* something differs but not *why*: which branch was taken, what an XMM float held mid-function, or what wrote to a field (hardware write breakpoint). Options are the ghidra-mcp `debugger_*` tools, the Cheat Engine MCP, or x64dbg/WinDbg. None has been tested with this skill yet, so check that one attaches before relying on it.
+Use a real debugger when a trace shows *that* something differs but not *why*: which branch was taken, what an XMM float held mid-function, or what wrote to a field (hardware write breakpoint). Options are the ghidra-mcp `debugger_*` tools, the Cheat Engine MCP, or x64dbg/WinDbg. Windows debugger attach and detach has been verified on the patched build, but none of these tools has been tested with this skill yet.
 
 * Attach only to your own instance's client: `parity status` prints its PID.
 * Address = live module base + RVA. The base changes between launches.
-* Prefer hardware breakpoints. Software ones modify code, which the game's integrity check can notice.
+* The patched build allows attaching and has its debugger and code checks disabled (`docs/research/debugger-patch.md`). Software and hardware breakpoints are both options.
 * A pause distorts frame time and can drop the connection. Never use a trace recorded while stopping at breakpoints as parity evidence. Find the cause, detach, then record again with Frida.
 
 ## Traps
