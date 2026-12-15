@@ -300,6 +300,46 @@ pub fn timed_world_frame(
     frame
 }
 
+// Windows 1402bd8e4 / Android PickVisualOnTheFly, separate from ChooseVisual.
+// Probe the current map on every draw, including after support removal.
+fn attachment(world: &World, db: &ItemDatabase, x: i32, y: i32, background: bool, kind: u8) -> u16 {
+    let mut backing = None;
+    for (dx, dy, frame) in [(0, 1, 3), (0, -1, 1), (-1, 0, 0), (1, 0, 2)] {
+        let Some(tile) = tile_at(world, x + dx, y + dy) else {
+            continue;
+        };
+        if background && tile.background != 0 {
+            backing.get_or_insert(frame);
+        }
+        let Some(item) = db.records.get(tile.foreground as usize) else {
+            continue;
+        };
+        if tile.foreground == 0 || item.action == 6 {
+            continue;
+        }
+        // IsCollidable uses user zero and ignores platforms on all but the bottom probe.
+        let solid = match item.collision_type {
+            0 | 5 => false,
+            2 | 7 => dy == 1,
+            3 | 10 | 11 => {
+                let index = (y + dy) as usize * world.width as usize + (x + dx) as usize;
+                tile.flags & 0x80 == 0 && !world.can_edit(index, Some(0)).unwrap_or(false)
+            }
+            4 => tile.flags & 0x40 == 0,
+            6 => !tile
+                .extra
+                .as_ref()
+                .is_some_and(|extra| extra.permits_user(Some(0), tile.flags)),
+            9 => tile.flags & 0x40 != 0,
+            _ => true,
+        };
+        if solid {
+            return frame;
+        }
+    }
+    backing.unwrap_or(if background || kind == 4 { 4 } else { 3 })
+}
+
 pub fn world_frame(world: &World, db: &ItemDatabase, index: usize, background: bool) -> [u32; 2] {
     let tile = &world.tiles[index];
     let id = if background {
@@ -317,6 +357,7 @@ pub fn world_frame(world: &World, db: &ItemDatabase, index: usize, background: b
     let c =
         |dx, dy, direction| connects(world, db, x + dx, y + dy, id, background, direction, flip);
     let variant = match item.texture_type {
+        4 | 9 => attachment(world, db, x, y, background, item.texture_type),
         2 => smart_edge([
             c(1, 0, 0),
             c(1, 1, 0),
@@ -375,7 +416,7 @@ pub fn world_frame(world: &World, db: &ItemDatabase, index: usize, background: b
     let base = [item.texture_x as u32, item.texture_y as u32];
     match item.texture_type {
         2 | 5 => [base[0] + variant % 8, base[1] + variant / 8],
-        3 | 7 | 8 => [base[0] + variant, base[1]],
+        3 | 4 | 7 | 8 | 9 => [base[0] + variant, base[1]],
         _ => base,
     }
 }
@@ -492,6 +533,103 @@ mod map_tests {
             },
         )
     }
+    #[test]
+    fn attachment_tracks_support_priority_and_changes() {
+        let (mut w, mut db) = fixture();
+        db.records[1].texture_type = 4;
+        db.records[1].action = 6;
+        w.tiles[12].foreground = 1;
+        for mask in 0..16 {
+            for (bit, i) in [17, 7, 11, 13].into_iter().enumerate() {
+                w.tiles[i].foreground = if mask & (1 << bit) != 0 { 2 } else { 1 };
+            }
+            let frame = [3, 1, 0, 2, 4][(mask | 16u32).trailing_zeros() as usize];
+            assert_eq!(world_frame(&w, &db, 12, false), [8 + frame, 20]);
+        }
+        for kind in [2, 7] {
+            db.records[2].collision_type = kind;
+            assert_eq!(world_frame(&w, &db, 12, false), [11, 20]);
+            w.tiles[17].foreground = 0;
+            assert_eq!(world_frame(&w, &db, 12, false), [12, 20]);
+            w.tiles[17].foreground = 2;
+        }
+        db.records[2].collision_type = 5;
+        db.records[1].texture_type = 9;
+        assert_eq!(world_frame(&w, &db, 12, false), [11, 20]);
+        w.tiles[12].background = 1;
+        w.tiles[13].background = 1;
+        assert_eq!(world_frame(&w, &db, 12, true), [10, 20]);
+        db.records[2].collision_type = 4;
+        w.tiles[17].flags = 64;
+        assert_eq!(world_frame(&w, &db, 12, true), [9, 20]);
+    }
+
+    #[test]
+    #[ignore = "uses installed modern assets"]
+    fn spike_support_preview() {
+        use crate::render::{Canvas, Resources};
+        let root =
+            std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap()).join("Growtopia");
+        let db = ItemDatabase::parse_offline(&std::fs::read(root.join("cache/items.dat")).unwrap())
+            .unwrap();
+        let res = Resources::load(&root).unwrap();
+        let (mut w, _) = fixture();
+        w.width = 20;
+        w.height = 12;
+        w.tiles.resize(240, w.tiles[0].clone());
+        for t in &mut w.tiles {
+            t.foreground = 0;
+        }
+        // Isolated cluster, diagonal contacts, wall, ceiling and floor.
+        for (x, y) in [
+            (3, 5),
+            (4, 5),
+            (3, 6),
+            (4, 6),
+            (6, 4),
+            (7, 5),
+            (8, 6),
+            (10, 5),
+            (16, 5),
+            (12, 6),
+            (13, 6),
+            (14, 6),
+            (5, 7),
+            (6, 7),
+            (15, 7),
+            (16, 7),
+            (17, 7),
+        ] {
+            w.tiles[y * 20 + x].foreground = 162;
+        }
+        for i in 0..20 {
+            w.tiles[160 + i].foreground = 2;
+        }
+        for i in 11..16 {
+            w.tiles[100 + i].foreground = 2;
+        }
+        let mut renderer = crate::world_view::WorldRenderer::default();
+        renderer.load(&w, &db, &root, &root.join("cache")).unwrap();
+        let mut players = crate::avatar::Players::default();
+        players.zoom = 1.5;
+        let mut hud = crate::world_hud::Hud::default();
+        hud.inventory_y = 900.;
+        hud.console_open = false;
+        let mut c = Canvas::new(960, 576);
+        renderer.draw_with_hud(
+            &mut c,
+            &res,
+            &w,
+            &db,
+            &players,
+            &Default::default(),
+            &hud,
+            &[],
+        );
+        c.write_png(std::path::Path::new("target/spike-support.png"))
+            .unwrap();
+    }
+
     #[test]
     fn tile_orientation_requires_mirror_support() {
         let (mut w, mut db) = fixture();
