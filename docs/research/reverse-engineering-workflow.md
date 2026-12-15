@@ -63,6 +63,22 @@ from.
 
 ## Tooling
 
+**Which tool to use.** Default to the Ghidra MCP bridge for the Growtopia
+binaries, because it reads the analyzed project with its saved names and
+comments. Use REA for work outside that project.
+
+- **Ghidra MCP bridge (`ghidra-mcp`), first choice.** Wraps the plugin server
+  inside the open Ghidra GUI (`http://127.0.0.1:8089`). Ghidra must be running
+  with the target program open. Verified annotations are saved here.
+- **Direct HTTP to the same plugin, fallback.** Use it when the bridge tools are
+  not loaded in the session. Read `/mcp/schema` for the current endpoints.
+- **REA, second choice.** It analyzes the raw file in its own headless Ghidra,
+  so it sees none of the project's names or comments, and on Windows its Ghidra
+  edits do not survive closing the target. Use it for triage and hashes, an
+  independent second opinion, APKs, file comparison and packet captures.
+
+How each has been used in this project:
+
 - **REA (`reverse-engineer-anything` skill).** Used for artifact triage:
   `open_binary` returns kind, format, architecture and SHA-256, which is how
   targets are admitted into a pass and how hashes above were obtained.
@@ -80,9 +96,12 @@ from.
 
 ### Tool quirks worth remembering
 
-- The REA executable has failed to start under the installed Node version; the
-  attached Ghidra bridge was used directly as the fallback for the actual
-  decompilation.
+- REA once failed to start under the installed Node version. That is resolved:
+  on 2026-12-15 REA 7.1.0 opened the 2.994 Windows executable and decompiled it
+  with Ghidra 12.2. If it fails again, run `npx rea-agents doctor`.
+- The `ghidra-mcp` bridge runs from its own `.venv`. If it closes on startup,
+  check that the Python named in `.venv/pyvenv.cfg` still exists; `uv sync`
+  in the `ghidra-mcp` checkout rebuilds it.
 - If a dynamically loaded Ghidra tool is missing from the callable tools, read
   the bridge schema for the current read-only HTTP endpoint instead of assuming
   an old port.
