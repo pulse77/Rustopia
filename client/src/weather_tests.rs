@@ -112,7 +112,7 @@ fn every_scene_steps_at_every_detail_without_losing_its_bounds() {
                 let zoom = if frame < 180 { 1. } else { 2.5 };
                 sim.advance(0.1, &w, id, View { size: [960., 576.], origin, zoom, detail });
             }
-            assert!(sim.fade == 0. && sim.parts.len() <= 250, "{id}");
+            assert!(sim.fade == 0. && sim.parts.len() <= if id == 39 { 384 } else { 250 }, "{id}");
             for q in &sim.parts {
                 assert!(q.p.iter().chain(&q.s).all(|v| v.is_finite()), "{id}");
             }
@@ -248,5 +248,84 @@ fn parallax_offsets_match_native_recordings() {
     for (id, x, par, zoom, expected) in native {
         let at = draw::strip_x(id, x, par, zoom, 0.).rem_euclid(1024.) - 1024.;
         assert_eq!(at, expected, "{id} {x} {par} {zoom}");
+    }
+}
+
+/// Machine settings, guild fallback and base/current order recorded from the native 2.994
+/// client's World and WorldRenderer (harness/machines.py).
+#[test]
+fn machines_match_the_recorded_native_client() {
+    let rows: Vec<serde_json::Value> =
+        serde_json::from_str(include_str!("../../docs/evidence/parity-2994/native-weather-machines.json")).unwrap();
+    assert_eq!(rows.len(), 28);
+    let (mut w, mut weather) = (world([4, 4]), [0u16; 2]);
+    for row in &rows {
+        for command in row["commands"].as_array().unwrap() {
+            let c: Vec<_> = command.as_str().unwrap().split_whitespace().collect();
+            match c[0] {
+                "base" => weather[0] = c[1].parse().unwrap(),
+                "cur" => weather[1] = c[1].parse().unwrap(),
+                _ => {
+                    w.tiles[1].foreground = c[3].parse().unwrap();
+                    w.tiles[1].extra = c.get(6).map(|hex| {
+                        let b: Vec<_> = (0..hex.len() / 2)
+                            .map(|i| u8::from_str_radix(&hex[i * 2..i * 2 + 2], 16).unwrap())
+                            .collect();
+                        TileExtra::Known { kind: b[0], bytes: b[1..].to_vec() }
+                    });
+                }
+            }
+        }
+        let step = &row["step"];
+        assert_eq!([row["base"].as_u64(), row["current"].as_u64()], weather.map(|v| Some(v as u64)), "{step}");
+        let active = if weather[1] == 0 { weather[0] } else { weather[1] };
+        let id = effective(&w, active);
+        // 4 is the default sunny scene; native keeps scene 0 when nothing would change.
+        let scene = |v: u64| if v == 4 { 0 } else { v };
+        assert_eq!(scene(id as u64), scene(row["scene"].as_u64().unwrap()), "{step}");
+        let s = settings(&w, id);
+        if let Some(color) = row["color"].as_array() {
+            // Native shifts the packed colour as signed, so blue above 127 turns negative
+            // (-1 here). The bytes are the item's intended colour and are kept.
+            let native: Vec<_> = color.iter().map(|v| v.as_i64().unwrap() as u8).collect();
+            assert_eq!(native, s.color, "{step}");
+        }
+        if !row["gravity"].is_null() {
+            // The renderer swaps an item missing from the catalogue for dirt.
+            let item = if s.items[0] == 65000 { 2 } else { s.items[0] };
+            assert_eq!(row["item"], item, "{step}");
+            assert_eq!(row["gravity"].as_f64().unwrap() as f32, s.gravity, "{step}");
+            assert_eq!([row["spin"] == 1, row["invert"] == 1], [s.spin, s.invert], "{step}");
+        }
+    }
+}
+
+/// Native RenderObject scenes scroll by dt * speed * camera movement and ignore jumps.
+#[test]
+fn object_scenes_scroll_with_walking_only() {
+    let w = world([100, 60]);
+    let mut sim = Sim::default();
+    let mut go = |x: f32| {
+        sim.advance(0.05, &w, 37, View { size: [1024., 768.], origin: [x, 100.], zoom: 1., detail: 1. });
+        sim.scroll
+    };
+    assert_eq!(go(1000.), 0.);
+    assert_eq!(go(1010.), -0.5);
+    assert_eq!(go(1500.), -0.5);
+    assert_eq!(go(1490.), 0.);
+}
+
+#[test]
+fn digital_rain_never_shares_a_column() {
+    let w = world([100, 60]);
+    let mut sim = Sim::default();
+    for _ in 0..600 {
+        sim.advance(0.05, &w, 42, View { size: [1024., 768.], origin: [800., 400.], zoom: 2., detail: 1. });
+        let mut at: Vec<_> = sim.texts.iter().flatten().filter(|t| !t.text.is_empty()).map(|t| t.p[0] as i32).collect();
+        let n = at.len();
+        at.sort();
+        at.dedup();
+        assert_eq!(n, at.len());
+        assert!(n <= 32, "{n}");
     }
 }

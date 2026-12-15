@@ -118,7 +118,8 @@ pub(crate) fn items(world: &World, active: u16) -> Vec<u16> {
     let id = effective(world, active);
     match id {
         34 => vec![settings(world, id).items[0], 14],
-        19 | 29 | 41 | 71 => settings(world, id).items.into_iter().filter(|&i| i != 0).collect(),
+        29 => vec![settings(world, id).items[0], 2],
+        19 | 41 | 71 => settings(world, id).items.into_iter().filter(|&i| i != 0).collect(),
         _ => vec![],
     }
 }
@@ -129,6 +130,7 @@ pub(crate) fn textures(id: u16) -> Vec<&'static str> {
     for op in recipe(id) {
         match op {
             Op::Sky(t, ..) | Op::Ground(t, ..) | Op::Clouds(_, _, t) | Op::Alternate(t, ..) => names.push(t),
+            Op::Slide(t, ..) | Op::Wide(t) => names.push(t),
             Op::Strip { t, .. } | Op::Pic { t, .. } | Op::Art { t, .. } => names.push(t),
             Op::Kind(k) => names.extend(kind_textures(k)),
             Op::Fill(_) | Op::Front => {}

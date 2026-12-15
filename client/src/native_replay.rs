@@ -151,6 +151,10 @@ fn parity_scene() {
     players.actors.insert(1, p);
     let mut hud = crate::world_hud::Hud::default();
     (hud.inventory_y, hud.console_y) = (1004., 527.);
+    if std::env::var("WX").is_ok() {
+        // Uncover the sky: hide the panels but keep the camera between the same edges.
+        (hud.console_open, hud.inventory_y) = (false, 1531.);
+    }
     let ids = std::env::var("WX").unwrap_or_default();
     for id in ids.split(',') {
         if let Ok(id) = id.parse() {

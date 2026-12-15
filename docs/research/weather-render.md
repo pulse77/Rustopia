@@ -124,8 +124,8 @@ Punching a machine sends an ordinary punch. The server decides and replies with 
 
 ## Accuracy and gaps
 
-* Scenes 0-46 except 34 were recorded in the patched 2.994 client; see Native comparison below. Only strip offsets are checked so far. Nothing here is a parity claim for 5.62.
-* 0-46 follow the decompiled classes, but these parts are simplified: closed-form motion for stars, balloons, hearts, shamrocks, leaves, ash, smoke and islands; comet trail; aurora hue; jungle plant and fern placement; Mist alpha in 44; Maw's particle types 0x36/0x38; Haze and Party random streams; Growch2's extra particles.
+* Scenes 0-46 except 34 were recorded in the patched 2.994 client; see Native comparison below. Automatic checks cover strip offsets, walking scroll, rain columns and machine state; the rest was compared by eye, in frozen pictures. Nothing here is a parity claim for 5.62.
+* 0-46 follow the decompiled classes. Placement and motion of random objects use our own random stream, so individual clouds, plants, leaves and hazes sit elsewhere than in a given native session. Still approximate: cloud sizes and drift in 33-37, sway curves, aurora phase and hue timing, smoke lifetime, jungle plant order, Party's random stream, Growch2's extra particles.
 * 47 and above have no readable renderer. Art sets are identified by file name and content; layer positions, parallax, speeds and effects are arranged by eye.
 * 500 Infinity shows the default sky. Its cycle list is stored in an undecoded tile extra. The server may instead send each ID in turn, which already works.
 * CheckWeatherCycle (00946d2c), the timed 38/39/40 rotation, is not implemented.
@@ -139,12 +139,20 @@ Observed and implemented:
 * Scene 44's half-width mountains repeat once per screen.
 * Star type 0 is invisible; 16 and 17 have 100 fixed stars and a 100-particle tail.
 
-Observed, not implemented yet:
-* Object scenes (33, 35-40) scroll by walking only: shift = dt * speed * camera delta, ignored when the delta exceeds 100 px. Ours uses the absolute camera position, so layers start at the wrong offset. Balloon and heart speeds are 33..49, width 0.2..0.8 at random.
-* Stars are drawn as large discs in ours; native glyphs are small.
-* 24-28, 31: native haze colours vary per channel between half and full colour. 31 also clamps green and blue to red, giving grey smoke; ours is solid green.
-* 32: sky art is 3.33 x 1.875 screens. Plant row n follows at 0.4 + 0.01 * n (tenth of that vertically); the zigarat is first and at 0.4. Ours is hashed.
-* 38 aurora: 60 strips, hue-cycled, alpha 96..128, much brighter than ours. 39 ash is 16-32 px wide at 1024.
-* 44 mist: three bands with maximum alpha 0.5, 0.3 and 0.3, lower on screen than ours.
-* 45: hills scroll at 0.1, 0.25 and 0.15 of the camera. Ours has hill 1 and 2 fixed.
-* Not recorded: 34 (the hook could not attach). Not yet tested natively: machine punch/toggle, rejoin state, settings machines.
+* Object scenes (33, 35-40) scroll by walking only: shift = dt * speed * camera delta, ignored when the delta exceeds 100 px. Balloons and hearts have speeds 33..49 and widths 0.2..0.8.
+* Star glyphs are types 0..6. A star spinning backwards stops at angle 0. Colours per scene are in `star_tint`.
+* Comet (16, 17; Android 00afc87c, 00afcfd0, 00afd31c): 100 additive particles steering toward a point ahead of the head. The orbit uses the game clock: a day for 16, two minutes for 17. That clock counts from zero when the game starts until the server sets it (00991128, 0098f4f0). The message that sets it is not identified, so ours always counts from start.
+* Colour haze (24-28, 31): channels vary independently between half and full. Back hazes cover the sky. Front hazes add light: in the native pixels the grey avatar turns white while the dirt stripes keep their contrast. The hooked GL blend state did not show this, so it is inferred from pixels.
+* 32, 38, 39, 40, 44, 45 use recorded positions, speeds and sizes. 22 draws wolves in front of the hills, with the moon cut by the top edge.
+* Digital rain (42; 00c01f20, 00c0320c): all strings share 16 px columns, one string per column; a string without a free column waits. Front strings fade over their own length after the head leaves the bottom.
+* 34: smart-edged items use their surrounded frame, so the wallpaper has no seams. Compared by screenshot only; the draw hook could not attach.
+
+* Black hole (9): 20 swirls a second spiral into (width / 2, height / 4) of the world, with a tentacle for every fifth, drawn over the tiles (Android 00b051c8, 00951b24, 009561d8). Desert (3): the sun is 3.0-3.1 times its art and ignores zoom.
+
+### Machines
+
+`harness/machines.py` drove the native client through 28 steps and read World +8c/+90 and the scene built by the renderer (+c0); result in `native-weather-machines.json`, replayed by `machines_match_the_recorded_native_client`.
+
+* Confirmed: current overrides base, clearing it returns to base, a base change under an active machine stays hidden, both survive leaving and rejoining, 41 without a guild mascot builds scene 0, and the settings of 3694 and 3832 decode as listed above. An unknown item in 3832 becomes dirt.
+* Native reads the packed 3694 colour as signed: blue above 127 turns negative. Ours keeps the intended blue. Whether 5.62 still has this is unknown.
+* Not covered: the punch itself came from server commands, not a click in the native client. For 5000, 6280 and 6854 only the built scene was read, not the setting. Nothing was compared with live 5.62.

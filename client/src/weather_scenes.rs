@@ -3,7 +3,9 @@
 //! eye from shipped art because no readable renderer exists for those machines.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Kind {
-    Stars(u8),
+    Stars,
+    /// RenderObject clouds standing in the given slot between the hills.
+    Cloud(u8),
     Comet,
     SunsetWater,
     Flakes,
@@ -57,6 +59,11 @@ pub(super) enum Op {
     Kind(Kind),
     /// Approximate modern layer: design width, top fraction, parallax, drift px/s.
     Art { t: &'static str, base: f32, y: f32, par: f32, drift: f32 },
+    /// Surgery hills: one screen wide, left edge in design pixels, parallax, repeat
+    /// in screens (0: drawn once).
+    Slide(&'static str, f32, f32, f32),
+    /// Digital-rain sky: twice the screen width, ten design pixels above it.
+    Wide(&'static str),
     /// Every second tile of a two-sheet ridge; `bool` selects the odd sheet.
     Alternate(&'static str, f32, f32, f32, bool),
     /// Everything after this is drawn over the world.
@@ -134,7 +141,7 @@ pub(super) fn recipe(id: u16) -> Vec<Op> {
             v.extend([
                 Op::Fill(fill),
                 Op::Sky(back, -1.5 / 38., 32. / 38., tint),
-                Op::Kind(Stars(id as u8)),
+                Op::Kind(Stars),
             ]);
             match id {
                 2 => v.push(pic(MOON, 0.1, 0.1, DISC / 6., W)),
@@ -183,7 +190,7 @@ pub(super) fn recipe(id: u16) -> Vec<Op> {
             Op::Kind(Fences),
             cover("game/city_clouds1.rttex", 0.6, 30., 0xc8ff_b4ff),
         ]),
-        9 => v.extend([Op::Fill(0xff), Op::Kind(Twirl), Op::Kind(Maw)]),
+        9 => v.extend([Op::Fill(0xff), Op::Kind(Twirl), Op::Front, Op::Kind(Maw)]),
         10 => v.push(Op::Fill(0x1414_00ff)),
         11 | 13 => {
             v.push(Op::Fill(0xefce_3dff));
@@ -198,10 +205,12 @@ pub(super) fn recipe(id: u16) -> Vec<Op> {
         12 => {
             v.extend([
                 sky("game/city_sky.rttex"),
+                strip(SNOW[0], -46., 0.2, W),
                 cover("game/city_clouds3.rttex", 0.2, 25., W),
                 cover("game/city_clouds2.rttex", 0.4, 50., W),
+                strip(SNOW[1], 60., 0.4, W),
+                strip(SNOW[2], 0., 0.6, W),
             ]);
-            hills(&mut v, SNOW, W, None);
             v.extend([
                 Op::Front,
                 Op::Kind(Growch(false)),
@@ -222,17 +231,17 @@ pub(super) fn recipe(id: u16) -> Vec<Op> {
             v.extend([
                 Op::Fill(0x0122_c8ff),
                 sky("game/new_sky.rttex"),
-                Op::Kind(Stars(22)),
-                Op::Pic { t: MOON, at: [0.5, 0.1], k: DISC / 4., align: [0.5, 0.], tint: W, spin: 0. },
-                Op::Kind(Wolves),
+                Op::Kind(Stars),
+                Op::Pic { t: MOON, at: [0.5, -0.0646], k: DISC / 4., align: [0.5, 0.], tint: W, spin: 0. },
             ]);
             hills(&mut v, HILLS, 0xff, None);
+            v.push(Op::Kind(Wolves));
         }
         24..=28 | 31 => v.extend([Op::Kind(Haze(false)), Op::Front, Op::Kind(Haze(true))]),
         30 => v.extend([
             Op::Fill(0x443c_0fff),
             Op::Sky("game/sky_pg.rttex", 0., 32. / 40., W),
-            Op::Kind(Stars(30)),
+            Op::Kind(Stars),
             pic(MOON, 0.1, 0.1, DISC / 6., W),
             strip("game/hills3_pg.rttex", -46., 0.2, W),
             strip("game/hills2_pg.rttex", 0., 0.4, W),
@@ -241,9 +250,7 @@ pub(super) fn recipe(id: u16) -> Vec<Op> {
         32 => v.extend([
             Op::Fill(0xf2d7_60ff),
             sky("game/jungle_sky.rttex"),
-            wide("game/jungle_hills.rttex", 2.5, -60., 0.2, W),
             Op::Kind(Plants),
-            wide("game/jungle_hills2.rttex", 2.5, 420., 0.9, W),
             Op::Front,
             Op::Kind(JungleFog),
             Op::Kind(Ferns),
@@ -251,19 +258,21 @@ pub(super) fn recipe(id: u16) -> Vec<Op> {
         33 => v.extend([
             Op::Fill(0xffdf_80ff),
             mid(SUN, 0.75, 0.25, 1., W),
-            Op::Clouds(0., 2., CLOUD),
+            Op::Kind(Cloud(1)),
             Op::Kind(Balloons),
         ]),
         34 => v.push(Op::Kind(Blocks)),
         35 => v.extend([
             Op::Fill(W),
-            Op::Sky("game/autumnsunset.rttex", 0., 1., W),
+            Op::Sky("game/autumnsunset.rttex", 0., 0.5, W),
             mid(SUN, 0.75, 0.25, 1., W),
-            Op::Clouds(0., 0.3, RED),
+            Op::Kind(Cloud(1)),
             Op::Ground("game/hills2.rttex", 0.9, 10., 0x266b_c5ff),
+            Op::Kind(Cloud(2)),
             Op::Ground("game/hills3.rttex", 0.95, 30., 0x3ea2_c8ff),
-            Op::Clouds(0.3, 0.5, RED),
+            Op::Kind(Cloud(3)),
             Op::Ground("game/hills1.rttex", 1., 50., 0x104f_bfff),
+            Op::Kind(Cloud(4)),
             Op::Front,
             Op::Kind(Leaves),
             strip("game/autumn_front.rttex", 4., 0., W),
@@ -272,17 +281,20 @@ pub(super) fn recipe(id: u16) -> Vec<Op> {
             Op::Fill(0xcc99_ccff),
             sky("game/a_heartbg.rttex"),
             mid(SUN, 0.75, 0.98, 1., W),
-            Op::Clouds(0., 0.5, RED),
+            Op::Kind(Cloud(1)),
             Op::Kind(Hearts),
         ]),
         37 => v.extend([
-            sky("game/b_skybg.rttex"),
+            Op::Sky("game/b_skybg.rttex", -0.4, 1., W),
             mid(SUN, 0.85, 0.15, 1., W),
-            Op::Clouds(0., 0.4, CLOUD),
-            Op::Kind(Shamrocks(false)),
-            Op::Ground("game/green_hills3.rttex", 0.85, 10., W),
+            Op::Kind(Cloud(1)),
+            Op::Ground("game/green_hills3.rttex", 0.75, 10., W),
+            Op::Kind(Cloud(2)),
             Op::Ground("game/green_hills2.rttex", 1., 30., W),
+            Op::Kind(Cloud(3)),
+            Op::Kind(Shamrocks(false)),
             Op::Ground("game/green_hills1.rttex", 1.01, 50., W),
+            Op::Kind(Cloud(4)),
             Op::Front,
             Op::Kind(Shamrocks(true)),
         ]),
@@ -295,23 +307,23 @@ pub(super) fn recipe(id: u16) -> Vec<Op> {
         ]),
         39 => v.extend([
             sky("game/mtn_skybg.rttex"),
-            Op::Kind(Smoke),
             Op::Ground("game/mtn_vulbg1.rttex", 0.9, 20., W),
             Op::Ground("game/mtn_vulbg2.rttex", 0.9, 30., W),
             Op::Ground("game/mtn_vulbg3.rttex", 1.15, 50., W),
             Op::Ground("game/mtn_vulbg4.rttex", 1.1, 70., W),
+            Op::Kind(Smoke),
             Op::Front,
-            Op::Strip { t: "game/mtn_clouds1.rttex", span: 1., off: 0., par: 0.2, drift: 10., tint: W, top: true },
+            Op::Strip { t: "game/mtn_clouds1.rttex", span: 1., off: 0., par: 0., drift: 0., tint: W, top: true },
             Op::Kind(Ash),
         ]),
         40 => v.extend([
             sky("game/float_skybg.rttex"),
+            Op::Ground("game/float_clouds12.rttex", 1.12, 5., W),
             Op::Kind(Islands),
-            Op::Ground("game/float_clouds12.rttex", 1.1, 5., W),
         ]),
         41 => v.extend([Op::Kind(Stuff(false)), Op::Front, Op::Kind(Stuff(true))]),
         42 | 82 => v.extend([
-            sky(if id == 42 { "game/drain_skybg.rttex" } else { "game/bg_black_digital_rain.rttex" }),
+            if id == 42 { Op::Wide("game/drain_skybg.rttex") } else { sky("game/bg_black_digital_rain.rttex") },
             Op::Kind(Digits(false)),
             Op::Kind(Digits(true)),
         ]),
@@ -336,23 +348,26 @@ pub(super) fn recipe(id: u16) -> Vec<Op> {
             .enumerate()
             {
                 let d = i as f32 * 0.2;
-                v.extend([
-                    Op::Clouds(d, d + 0.2, CLOUD),
-                    Op::Kind(Mist(i as u8)),
-                    wide(t, span, off, d + 0.2, W),
-                ]);
+                v.push(Op::Clouds(d, d + 0.2, CLOUD));
+                if i == 0 {
+                    v.push(Op::Kind(Mist(0)));
+                }
+                v.push(wide(t, span, off, d + 0.2, W));
+                if i > 0 {
+                    v.push(Op::Kind(Mist(i as u8)));
+                }
             }
             v.push(Op::Clouds(0.6, 2., CLOUD));
         }
         45 => v.extend([
             sky("game/su_skybg.rttex"),
-            Op::Pic { t: "game/su_skyline2.rttex", at: [0.5, 0.1], k: 0.75, align: [0.5, 0.], tint: W, spin: 0. },
+            Op::Pic { t: "game/su_skyline2.rttex", at: [0.501, 0.], k: 0.7314, align: [0.5, 0.], tint: W, spin: 0. },
             Op::Clouds(0., 0.3, CLOUD),
             strip("game/su_skyline1.rttex", 0., 0.1, W),
             Op::Clouds(0.3, 0.6, CLOUD),
-            Op::Pic { t: "game/su_hill2.rttex", at: [0.27, 1.], k: 1., align: [0., 1.], tint: W, spin: 0. },
-            Op::Pic { t: "game/su_hill1.rttex", at: [-0.09, 1.], k: 1., align: [0., 1.], tint: W, spin: 0. },
-            strip("game/su_hill3.rttex", 0., 0.6, W),
+            Op::Slide("game/su_hill3.rttex", 276.5, 0.15, 0.),
+            Op::Slide("game/su_hill2.rttex", -92.2, 0.25, 0.),
+            Op::Slide("game/su_hill1.rttex", 0., 0.1, 0.6),
         ]),
         46 => {
             v.extend([Op::Fill(0xefae_00ff), pic(SUN, 0.7, 0.1, DISC / 6., W)]);
@@ -373,7 +388,7 @@ fn modern(id: u16, v: &mut Vec<Op>) {
             v.extend([
                 Op::Fill(0x6a01_00ff),
                 Op::Sky("game/night_back.rttex", 0., 1., W),
-                Op::Kind(Stars(17)),
+                Op::Kind(Stars),
                 Op::Kind(Comet),
             ]);
             hills(v, HILLS, 0x2020_00ff, None);
@@ -590,7 +605,8 @@ pub(super) fn kind_textures(kind: Kind) -> Vec<&'static str> {
     const STARS: &str = "game/stars.rttex";
     const PARTICLES: &str = "game/particles.rttex";
     match kind {
-        Stars(_) | Warp => vec![STARS],
+        Stars | Warp => vec![STARS],
+        Cloud(_) => vec![CLOUD, RED],
         Comet => vec![STARS, MOON],
         SunsetWater => vec!["game/sunset_water.rttex"],
         Flakes | Rain(_) | Bats | Maw | Leaves => vec![PARTICLES],
@@ -606,14 +622,14 @@ pub(super) fn kind_textures(kind: Kind) -> Vec<&'static str> {
         Twirl => vec!["game/sky_twirl.rttex"],
         Haze(_) => vec!["game/haze.rttex", "game/city2_skyline.rttex", "game/sunset.rttex"],
         Mist(_) => vec!["game/haze.rttex"],
-        JungleFog => vec!["game/haze.rttex", "game/jungle_forground.rttex"],
+        JungleFog => vec!["game/haze.rttex"],
         Wolves => vec!["game/sky_wlf.rttex"],
         Balloons => BALLOONS.to_vec(),
         Hearts => HEARTS.to_vec(),
         Shamrocks(_) => SHAMROCKS.to_vec(),
         Smoke => vec!["game/mtn_cloud_01.rttex"],
         Aurora => vec!["game/icebg_aora.rttex"],
-        Plants => vec!["game/jungle_zigarat.rttex", "game/jungle_tree.rttex", "game/jungle_tree02.rttex"],
+        Plants => vec!["game/jungle_zigarat.rttex", "game/jungle_tree.rttex", "game/jungle_tree02.rttex", "game/jungle_hills.rttex", "game/jungle_hills2.rttex"],
         Ferns => vec!["game/jungle_fern.rttex"],
         Islands => ISLANDS
             .iter()

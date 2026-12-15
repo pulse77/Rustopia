@@ -1,9 +1,9 @@
 //! Draws the scene tables and particles onto the world canvas.
 use super::{
     Settings, View, effective,
-    scenes::{self, BALLOONS, HEARTS, ISLANDS, Kind, Op, SHAMROCKS, SHARDS, kind_textures, recipe},
+    scenes::{self, ISLANDS, Kind, Op, SHARDS, kind_textures, recipe},
     settings,
-    sim::{P, Sim, hash, line_height, span, star_tint, wrap},
+    sim::{COMET, P, WOLF, Sim, comet, hash, line_height, span, wrap},
     textures,
 };
 use crate::{
@@ -79,7 +79,11 @@ impl Draw<'_> {
         if !front {
             c.fill([0, 0, 0, 255]);
         }
-        let set = settings(self.world, id);
+        let mut set = settings(self.world, id);
+        // An item this catalogue does not know becomes dirt (Windows 140145528).
+        if id == 29 && self.db.records.get(set.items[0] as usize).is_none() {
+            set.items[0] = 2;
+        }
         for op in if front { &ops[split..] } else { &ops[..split] } {
             let essential = matches!(op, Op::Fill(_) | Op::Sky(..) | Op::Kind(Stuff(_) | Haze(_) | Party | Blocks));
             // The lowest detail keeps only the sky, as each native Render does.
@@ -172,13 +176,33 @@ impl Draw<'_> {
                 let Some(t) = self.tex(t) else { return };
                 let [tw, th] = size(t);
                 let height = th * w / tw;
-                self.tiled(c, t, [-origin[0] * speed / 60., y * h - height], [w, height], item_color(tint));
+                self.tiled(c, t, [self.sim.scroll * speed, y * h - height], [w, height], item_color(tint));
             }
             Op::Pic { t, at, k: scale, align, tint, spin } => {
                 let Some(image) = self.tex(t) else { return };
                 let q = size(image).map(|v| v * scale * k);
                 let p = [at[0] * w + (0.5 - align[0]) * q[0], at[1] * h + (0.5 - align[1]) * q[1]];
                 self.image(c, t, p, scale * k, if spin == 0. { 0. } else { spin * time + 0.01 }, item_color(tint));
+            }
+            Op::Slide(t, x, par, step) => {
+                let Some(t) = self.tex(t) else { return };
+                let height = size(t)[1] * w / size(t)[0];
+                let mut x = x * k - origin[0] * par;
+                if step > 0. {
+                    x = x.rem_euclid(step * w) - step * w;
+                }
+                while x < w {
+                    c.texture(t, Rect { x, y: h - height, w, h: height }, WHITE);
+                    if step == 0. {
+                        break;
+                    }
+                    x += step * w;
+                }
+            }
+            Op::Wide(t) => {
+                if let Some(t) = self.tex(t) {
+                    c.texture(t, Rect { x: 0., y: -10. * k, w: 2. * w, h }, WHITE);
+                }
             }
             Op::Alternate(t, base, y, par, odd) => {
                 let Some(t) = self.tex(t) else { return };
@@ -242,40 +266,21 @@ impl Draw<'_> {
         }
         let Some(t) = names.first().and_then(|n| self.tex(n)) else { return };
         match kind {
-            Stars(variant) => {
-                // Native picks type 0..7 and skips 0; comet nights keep half the pool for the tail.
-                for i in 0..if matches!(variant, 16 | 17) { 100 } else { 200 } {
-                    let f = (hash(i, 1) * 7.99) as usize;
-                    if f == 0 && id != 7 {
-                        continue;
-                    }
-                    let f = f.max(1);
-                    let scale = span(i, 2, 0.2, 2.);
-                    let at = [span(i, 3, -8., w + 8.), span(i, 4, -8., h + 8.)];
-                    let rot = hash(i, 5) * 360. + span(i, 6, -30., 30.) * time;
-                    self.sprite(c, t, cell(f % 4, f / 4, 16.), at, 16. * scale * k, rot, star_tint(variant, i, scale), false);
+            Stars => {
+                for q in parts.iter().filter(|q| q.state < COMET) {
+                    let f = q.state as usize;
+                    self.sprite(c, t, cell(f % 4, f / 4, 16.), q.p, 16. * q.s[0], q.rot, q.tint, false);
                 }
             }
             Comet => {
-                // Native derives the orbit from seconds since midnight (16: a day, 17: two minutes).
-                let day = std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map_or(0., |d| (d.as_millis() % 86_400_000) as f64 / 1000.);
-                let turn = if id == 16 { day / 86400. } else { day % 120. / 120. } as f32;
-                let e = (turn * 180. + 180.).to_radians();
-                let at = [0.5 * w * (e.cos() + 1.), h / 3. + 0.25 * h * e.sin()];
-                for i in 0..60 {
-                    let age = (time * 0.6 + hash(i, 7)).fract();
-                    let p = [
-                        at[0] - age * w * 0.12 + span(i, 9, -20., 20.) * k,
-                        at[1] + age * h * 0.03 + span(i, 10, -5., 5.) * k,
-                    ];
-                    let mut tint = star_tint(if id == 16 { 16 } else { 17 }, i, 1.);
-                    tint[3] = ((1. - age) * 100.) as u8;
-                    self.sprite(c, t, cell(3, 1, 16.), p, 16. * k * span(i, 8, 3., 4.) * (1. - age), 0., tint, false);
-                }
+                let (at, _) = comet(id, [w, h]);
                 let tint = item_color(if id == 16 { 0x64ff_0aff } else { 0xffff_32ff });
                 self.image(c, names[1], at, w / 161. / 20., 0., tint);
+                c.additive = true;
+                for q in parts.iter().filter(|q| q.state == COMET) {
+                    self.sprite(c, t, cell(3, 1, 16.), q.p, 16. * q.s[0], 0.01, q.tint, false);
+                }
+                c.additive = false;
             }
             SunsetWater => {
                 let y = h * 0.5 - 4. * s;
@@ -334,24 +339,10 @@ impl Draw<'_> {
                 }
             }
             Twirl => self.image(c, names[0], [w * 0.5, h * 0.5], w.max(h) / 512. * 1.25, time * 45. + 0.01, WHITE),
-            // Native adds world particle types 0x36/0x38; this only marks their density.
             Maw => {
-                for i in 0..40 {
-                    let age = (time * 0.5 + hash(i, 1)).fract();
-                    let at = [self.world.width as f32 * 32. * hash(i, 2), self.world.height as f32 * 32. * hash(i, 3)];
-                    let tint = [200, 160, 255, ((1. - age) * 160.) as u8];
-                    self.sprite(c, t, cell(15, 3, 32.), self.screen(at), 16. * zoom * (1. - age), age * 180., tint, false);
-                }
-            }
-            JungleFog => {
-                for i in 0..4 {
-                    let sway = pulse(time + i as f32, 9000. + i as f32 * 1700.) * w * 0.05;
-                    let tint = item_color(if i == 3 { 0xc8c8_c8af } else { 0xc8c8_c832 });
-                    self.tiled(c, t, [sway - origin[0] * 1.2 * zoom, i as f32 * 0.25 * h], [w, h * 0.3], tint);
-                }
-                if let Some(t) = self.tex(names[1]) {
-                    let height = size(t)[1] * s;
-                    self.tiled(c, t, [-origin[0] * 1.5 * zoom, h + 2. - height], [w, height], WHITE);
+                for q in parts {
+                    let frame = if q.state == 0 { 8 } else { 10 + q.state as usize };
+                    self.sprite(c, t, cell(frame, 3, 32.), self.screen(q.p), 32. * zoom * q.s[0], q.rot + 0.01, WHITE, false);
                 }
             }
             Mist(band) => {
@@ -360,109 +351,97 @@ impl Draw<'_> {
                 }
             }
             Wolves => {
-                for q in parts {
+                for q in parts.iter().filter(|q| q.state >= WOLF) {
                     let at = [k * q.p[0], h / 1024. * q.p[1]];
                     self.sprite(c, t, whole(t), at, size(t)[0] * k * q.s[0], 0., fade(q.a), q.flip);
                 }
             }
-            Hearts | Balloons => {
-                for i in 0..64 {
-                    let hearts = kind == Hearts;
-                    let order = i as f32 / 63.;
-                    let speed = if hearts { span(i, 1, 20., 50.) } else { span(i, 1, 10., 50.) * k };
-                    let m = 96. * k;
-                    let y = wrap(span(i, 2, 0., h) - speed * time, -m, h + m);
-                    let sway = if hearts { pulse(time, span(i, 3, 2250., 3000.)) * 14. * k } else { 0. };
-                    // Later, larger objects are nearer and follow the camera more closely.
-                    let par = (33. + i as f32 / 4.) / 60.;
-                    let x = wrap((i * 37 % 64) as f32 / 64. * (w + 2. * m) + sway - origin[0] * par, -m, w + m);
-                    let name = if hearts { HEARTS } else { BALLOONS }[i % 6];
-                    self.image(c, name, [x, y], (0.2 + 0.6 * order) * k, span(i, 4, -30., 30.), WHITE);
+            Cloud(slot) => {
+                let Some(t) = self.tex(if id == 37 || id == 33 { names[0] } else { names[1] }) else { return };
+                let [tw, th] = size(t);
+                for q in parts.iter().filter(|q| q.group == slot) {
+                    c.texture(t, Rect { x: q.p[0], y: q.p[1] - th * q.s[1] * 0.5, w: tw * q.s[0], h: th * q.s[1] }, fade(q.a));
                 }
             }
-            Shamrocks(front) => {
-                let (range, par, grow) = if front { (32..40, 1., 1.5) } else { (0..32, 0.3, 1.) };
-                let m = 64. * k;
-                for i in range {
-                    let y = wrap(hash(i, 1) * h + span(i, 2, 20., 50.) * time, -m, h + m);
-                    let sway = pulse(time, span(i, 4, 2250., 3000.)) * 14. * k;
-                    let x = wrap(hash(i, 3) * w + sway - origin[0] * par, -m, w + m);
-                    let rot = hash(i, 6) * 360. + 45. * time;
-                    self.image(c, SHAMROCKS[i % 6], [x, y], span(i, 5, 0.2, 0.3) * k * grow, rot, WHITE);
+            Hearts | Balloons | Shamrocks(_) => {
+                let group = if kind == Shamrocks(true) { 9 } else { 8 };
+                for q in parts.iter().filter(|q| q.group == group) {
+                    let sway = if kind == Balloons { 0. } else { pulse(time + q.depth, q.t) * 14. * k };
+                    self.image(c, names[q.state as usize], [q.p[0] + sway, q.p[1]], q.s[0], q.rot + 0.01, WHITE);
                 }
             }
             Leaves => {
-                for i in 0..32 {
-                    let swing = pulse(time + i as f32, span(i, 3, 2000., 3000.));
-                    let y = wrap(hash(i, 1) * h + span(i, 2, 25., 50.) * k * time, -32., h + 32.);
-                    let x = wrap(hash(i, 4) * w + swing * 20. * k - origin[0], -32., w + 32.);
-                    self.sprite(c, t, cell(1 + i % 5, 5, 32.), [x, y], 32. * k, swing * 45., WHITE, false);
+                for q in parts.iter().filter(|q| q.group == 9) {
+                    let x = q.p[0] + pulse(time + q.depth, q.t) * 20. * k;
+                    let rot = pulse(time + q.depth * 1.7, q.t) * 15.;
+                    self.sprite(c, t, cell(q.state as usize, 5, 32.), [x, q.p[1]], 32. * q.s[0], rot, WHITE, false);
                 }
             }
             Ash => {
-                for i in 0..256 {
-                    let vx = span(i, 1, 5., 10.) * if i % 2 == 0 { 1. } else { -1. };
-                    let y = wrap(hash(i, 2) * h + span(i, 3, 25., 50.) * time, -16., h + 16.);
-                    let x = wrap(hash(i, 4) * w + vx * time - origin[0], -16., w + 16.);
-                    self.sprite(c, t, cell(3, 0, 32.), [x, y], 16. * span(i, 5, 0.5, 1.) * k, hash(i, 6) * 360., WHITE, false);
+                for q in parts.iter().filter(|q| q.group == 9) {
+                    self.sprite(c, t, cell(3, 0, 32.), q.p, 32. * q.s[0], q.rot, WHITE, false);
                 }
             }
             Smoke => {
-                let Some(hill) = self.tex("game/mtn_vulbg1.rttex") else { return };
-                let height = size(hill)[1] * w / size(hill)[0];
-                for tile in -1..2 {
-                    let x = (-origin[0] * 20. / 60.).rem_euclid(w) + (tile as f32 + 0.475) * w;
-                    if x < -w * 0.3 || x > w * 1.3 {
-                        continue;
-                    }
-                    for i in 0..64 {
-                        let age = (time + hash(i, 1) * 3.) % 3.;
-                        let at = [x + span(i, 2, -50., 50.) * k * age, 0.9 * h - 0.775 * height - 100. * k * age];
-                        let width = size(t)[0] * (0.5 + age * 0.5) * k;
-                        self.sprite(c, t, whole(t), at, width, 0., fade(0.5 * (1. - age / 3.)), false);
+                // The crater belongs to the first mountain layer (speed 20).
+                let crater = [(0.475 * w + self.sim.scroll * 20.).rem_euclid(w), 0.365 * h];
+                for q in parts.iter().filter(|q| q.group == 0 && q.t >= 0.) {
+                    let [tw, th] = size(t).map(|v| v * q.s[0]);
+                    let [x, y] = [crater[0] + q.p[0], crater[1] + q.p[1]];
+                    if y + th * 0.5 > 0. {
+                        c.texture(t, Rect { x: x - tw * 0.5, y: y - th * 0.5, w: tw, h: th }, fade(0.5));
                     }
                 }
             }
             Aurora => {
-                for row in 0..2 {
-                    for i in 0..30 {
-                        let x = row as f32 * w * 0.5 + i as f32 * w / 60.;
-                        let phase = 0.01 / k * x + time * 0.3;
-                        let wave = if row == 0 { phase.sin() } else { phase.cos() };
-                        let y = [0.2, 0.34][row] * h + wave * 0.045 * h;
-                        let blue = (235. + 10. * pulse(time + i as f32 * 0.1, 2000.)) as u8;
-                        let alpha = (112. + 16. * pulse(time + i as f32 * 0.2, 4000.)) as u8;
-                        let height = size(t)[1] * k * 0.6;
-                        let dst = Rect { x: x - 64. * k, y: y - height * 0.5, w: 128. * k, h: height };
-                        c.texture(t, dst, [40, 255, blue, alpha]);
-                    }
+                // Strips alternate between the two halves; each has its own slow phase.
+                for i in 0..60 {
+                    let (n, odd) = ((i / 2) as f32, i % 2 == 1);
+                    let phase = i as f32 * time / 100.;
+                    let wave = 27. * ((n - 3.) * TAU / 16.).sin() + 6. * phase.sin();
+                    let x = n * w / 60. + if odd { 0.5 * w } else { 0. };
+                    let y = [-171., -97.][odd as usize] * k + wave * k;
+                    let hue = pulse(time + span(i, 1, 0., 4.), span(i, 2, 1500., 4000.));
+                    let tint = [0, byte(1. - 0.157 * hue.max(0.)), byte(1. + 0.12 * hue.min(0.)), (112. + 16. * phase.sin()) as u8];
+                    let height = size(t)[1] * k;
+                    c.texture(t, Rect { x: x - 64. * k, y: y - height * 0.5, w: 128. * k, h: height }, tint);
                 }
             }
             Plants => {
-                // Rows are sorted by height, so nearer plants overlap further ones.
-                for i in 0..96 {
-                    let row = i as f32 / 95.;
-                    let (name, scale, x) = if i == 0 {
-                        (names[0], 1.2, 0.75 * w)
-                    } else {
-                        (names[1 + i % 2], span(i, 1, 0.35, 0.6), hash(i, 2) * w * 2.5)
-                    };
-                    let Some(t) = self.tex(name) else { continue };
-                    let [tw, th] = size(t).map(|v| v * scale * k);
-                    let x = wrap(x - origin[0] * (0.4 + row * 0.5) * zoom, -tw, w * 2.5 - tw);
-                    let bottom = h * (0.62 + row * 0.5) - (origin[1] * 0.1).min(h * 0.1);
-                    if x < w {
-                        c.texture(t, Rect { x, y: bottom - th, w: tw, h: th }, WHITE);
+                let place = |c: &mut Canvas, name: &str, size: [f32; 2], at: [f32; 2], follow: [f32; 2], flip: bool| {
+                    let Some(t) = self.tex(name) else { return };
+                    let dst = Rect { x: at[0] - origin[0] * follow[0], y: at[1] - origin[1] * follow[1], w: size[0], h: size[1] };
+                    if dst.x < w && dst.x + dst.w > 0. && dst.y < h {
+                        c.blit_oriented(t, whole(t), dst, WHITE, true, flip);
                     }
+                };
+                let hill = [w * 10. / 3., h * 1.875];
+                place(c, "game/jungle_hills.rttex", hill, [0., -0.3375 * h], [0.4, 0.05], false);
+                place(c, "game/jungle_hills2.rttex", hill, [0., -0.3367 * h], [0.4, 0.04], false);
+                place(c, names[0], [497. * k; 2], [0.75 * w, 0.0966 * h], [0.4, 0.04], false);
+                // 95 rows, nearer ones lower and faster; they do not repeat.
+                for i in 0..95 {
+                    let tree = if hash(i, 1) < 0.58 { (names[1], [271., 430.]) } else { (names[2], [374., 415.]) };
+                    let y = (0.137 + 0.78 * (i as f32 + hash(i, 3)) / 95.) * h;
+                    let par = 0.4 + 0.01 * i as f32;
+                    place(c, tree.0, tree.1.map(|v| v * k), [hash(i, 2) * w * 4., y], [par, par * 0.1], hash(i, 4) < 0.5);
+                }
+            }
+            JungleFog => {
+                for i in 0..4 {
+                    let scale = (3. + pulse(time + i as f32, 8000.) * 0.075) * k;
+                    let tint = item_color(if i == 3 { 0xc8c8_c8af } else { 0xc8c8_c832 });
+                    let [tw, th] = size(t).map(|v| v * scale);
+                    c.texture(t, Rect { x: 0., y: i as f32 * 0.25 * h, w: tw, h: th }, tint);
                 }
             }
             Ferns => {
                 for i in 0..256 {
-                    let [tw, th] = size(t).map(|v| v * span(i, 1, 0.3, 0.7) * k);
-                    let x = wrap(i as f32 / 256. * w * 4. - origin[0] * 2.5, -tw, w * 4. - tw);
-                    if x < w {
-                        let dst = Rect { x, y: h - th * span(i, 2, 0.4, 0.8), w: tw, h: th };
-                        c.blit_oriented(t, whole(t), dst, WHITE, true, i % 2 == 0);
+                    let tw = span(i, 1, 97., 223.) * k;
+                    let x = (i as f32 * 128. - 512. + span(i, 3, -40., 40.)) * k - origin[0] * 2.9;
+                    if x < w && x + tw > 0. {
+                        let dst = Rect { x, y: h + span(i, 2, 0., 8.) * k - tw * 0.5, w: tw, h: tw * 0.5 };
+                        c.blit_oriented(t, whole(t), dst, WHITE, true, hash(i, 4) < 0.5);
                     }
                 }
             }
@@ -473,19 +452,24 @@ impl Draw<'_> {
                     let Some(t) = self.tex(island.land) else { continue };
                     let [tw, th] = size(t).map(|v| v * q);
                     let left = -128. * q;
-                    let x = wrap(left + island.at[0] * total - origin[0] * 5. / 60., left - tw, left + total);
-                    let y = island.at[1] * h + pulse(time + n as f32, 6000.) * 5. * k;
+                    let x = wrap(left + island.at[0] * total + self.sim.scroll * 5., left - tw, left + total);
+                    // Every island and cloud bobs on its own phase, 12 pixels each way.
+                    let bob = |i: usize| {
+                        let phase = hash(i, 9) * TAU;
+                        12. * k * (phase.cos() - (time + phase).cos())
+                    };
+                    let y = island.at[1] * h + bob(n * 4);
                     c.texture(t, Rect { x, y, w: tw, h: th }, WHITE);
-                    for &(cloud, dx, dy) in island.clouds {
+                    for (m, &(cloud, dx, dy)) in island.clouds.iter().enumerate() {
                         if let Some(t) = self.tex(cloud) {
                             let [cw, ch] = size(t).map(|v| v * q);
-                            c.texture(t, Rect { x: x + dx * q, y: y + dy * th, w: cw, h: ch }, WHITE);
+                            c.texture(t, Rect { x: x + dx * q, y: island.at[1] * h + bob(n * 4 + m + 1) + dy * th, w: cw, h: ch }, WHITE);
                         }
                     }
                 }
             }
             Desert(0) => {
-                let scale = zoom * 3. + pulse(time, 4000.) * 0.1;
+                let scale = (3. + pulse(time, 4000.) * 0.1) * k;
                 self.image(c, names[0], [w, 0.05 * h], scale, 0., item_color(0x96c8_ffc8));
             }
             Desert(step) => {
@@ -586,7 +570,13 @@ impl Draw<'_> {
         let mut tint = q.tint;
         tint[3] = byte(q.a);
         if tint[3] > 0 {
-            self.tiled(c, t, q.p, [size(t)[0] * q.s[0], size(t)[1] * q.s[1]], tint);
+            let [w, h] = [size(t)[0] * q.s[0], size(t)[1] * q.s[1]];
+            let mut x = q.p[0].rem_euclid(w) - w;
+            while x < self.view.size[0] {
+                let (a, b) = (x.round(), (x + w).round());
+                c.blit_oriented(t, whole(t), Rect { x: a, y: q.p[1], w: b - a, h }, tint, true, q.flip);
+                x += w;
+            }
         }
     }
     /// The skyline stands halfway through the rear haze; half the haze covers the world.
@@ -605,10 +595,12 @@ impl Draw<'_> {
         let Some(t) = self.tex("game/haze.rttex") else { return };
         let list: Vec<_> = self.sim.parts.iter().filter(|q| (q.state == 1) == front).collect();
         let (far, near) = list.split_at(if front { 0 } else { list.len() / 2 });
+        // Back hazes cover the sky; native pixels show the front ones adding light instead.
+        c.additive = front;
         for q in far {
             self.haze(c, t, q);
         }
-        if let (false, Some(city)) = (front, self.tex("game/city2_skyline.rttex")) {
+        if let (false, 31, Some(city)) = (front, id, self.tex("game/city2_skyline.rttex")) {
             let height = size(city)[1] * w / size(city)[0];
             let x = -(origin[0] * 0.8).ceil();
             self.tiled(c, city, [x, h + 2. - height], [w, height], WHITE);
@@ -616,6 +608,7 @@ impl Draw<'_> {
         for q in near {
             self.haze(c, t, q);
         }
+        c.additive = false;
     }
 
     fn stuff(&self, c: &mut Canvas, id: u16, set: &Settings, front: bool) {
@@ -688,7 +681,6 @@ impl Draw<'_> {
         let scale = if front { 0.7 } else { 0.4 } * self.view.zoom;
         let [w, h] = self.view.size;
         for text in &self.sim.texts[front as usize] {
-            let n = text.text.len() as f32;
             for (i, ch) in text.text.iter().enumerate() {
                 let p = self.screen([text.p[0], text.p[1] - i as f32 * line_height(front)]);
                 if p[0] < -32. || p[0] > w || p[1] < -32. || p[1] > h {
@@ -697,11 +689,13 @@ impl Draw<'_> {
                 let mut tint = match (front, i) {
                     (false, 0) => item_color(0x51bc_5bff),
                     (false, _) => item_color(0x0a5f_06ff),
-                    (true, 0) => [240, 255, 240, 255],
-                    (true, _) => [70, 210, 90, 255],
+                    (true, 0) => [240; 4],
+                    (true, _) => [0, 218, 62, 255],
                 };
+                // Front strings fade as their head leaves the bottom, over their own length.
                 if front {
-                    tint[3] = byte(1. - i as f32 / n);
+                    let past = self.screen(text.p)[1] - h;
+                    tint[3] = byte(1. - past / (text.text.len() as f32 * line_height(true) * self.view.zoom));
                 }
                 let mut buffer = [0; 4];
                 let glyph = char::from(*ch).encode_utf8(&mut buffer);
@@ -723,7 +717,14 @@ impl Draw<'_> {
             while x < w {
                 let (a, b) = (x.round(), y.round());
                 let dst = Rect { x: a, y: b, w: (x + side).round() - a, h: (y + side).round() - b };
-                crate::tile_visuals::draw_icon(c, self.textures, item, dst);
+                // Smart-edged items show their fully surrounded frame, so the sky is seamless.
+                let sheet = self.textures.get(&format!("game/{}", String::from_utf8_lossy(&item.texture)));
+                match sheet {
+                    Some(t) if matches!(item.texture_type, 2 | 5) => {
+                        c.blit(t, cell(item.texture_x as usize, item.texture_y as usize, 32.), dst, WHITE, false);
+                    }
+                    _ => crate::tile_visuals::draw_icon(c, self.textures, item, dst),
+                }
                 x += side;
             }
             y += side;

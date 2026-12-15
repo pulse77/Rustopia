@@ -433,6 +433,8 @@ pub struct Canvas {
     pub pixels: Vec<u8>,
     pub hits: Vec<Hit>,
     pub clip: Option<Rect>,
+    /// Textures add their light instead of covering (native blend mode 1).
+    pub additive: bool,
     samples: Vec<SampleX>,
 }
 struct SampleX {
@@ -448,6 +450,7 @@ impl Canvas {
             pixels: vec![0; w as usize * h as usize * 4],
             hits: Vec::new(),
             clip: None,
+            additive: false,
             samples: Vec::new(),
         }
     }
@@ -469,7 +472,7 @@ impl Canvas {
             return;
         }
         let i = (y as usize * self.width as usize + x as usize) * 4;
-        Self::blend(&mut self.pixels[i..i + 4], c);
+        Self::mix(&mut self.pixels[i..i + 4], c, self.additive);
     }
     #[inline]
     fn blend(pixel: &mut [u8], c: [u8; 4]) {
@@ -546,6 +549,15 @@ impl Canvas {
             c,
         );
     }
+    #[inline]
+    fn mix(dst: &mut [u8], c: [u8; 4], additive: bool) {
+        if !additive {
+            return Self::blend(dst, c);
+        }
+        for k in 0..3 {
+            dst[k] = dst[k].saturating_add((c[k] as u16 * c[3] as u16 / 255) as u8);
+        }
+    }
     // RTTEX storage has the OpenGL lower-left origin. Crop in logical top-left coordinates.
     pub fn blit(&mut self, t: &TextureData, src: Rect, dst: Rect, tint: [u8; 4], linear: bool) {
         self.blit_oriented(t, src, dst, tint, linear, false);
@@ -589,6 +601,7 @@ impl Canvas {
         let Some([x0, x1, y0, y1]) = self.bounds(dst) else {
             return;
         };
+        let additive = self.additive;
         self.samples.clear();
         let x_max = (src.x + src.w - 1.).max(src.x);
         let y_max = (src.y + src.h - 1.).max(src.y);
@@ -641,7 +654,7 @@ impl Canvas {
                             continue;
                         }
                         if taps[1..].iter().all(|t| *t == taps[0]) {
-                            Self::blend(pixel, Self::tinted(taps[0], tint));
+                            Self::mix(pixel, Self::tinted(taps[0], tint), additive);
                             continue;
                         }
                     }
@@ -669,7 +682,7 @@ impl Canvas {
                         }
                         pixel[3] = 255;
                     } else {
-                        Self::blend(pixel, color);
+                        Self::mix(pixel, color, additive);
                     }
                 }
             } else {
@@ -679,7 +692,7 @@ impl Canvas {
                     .zip(samples)
                 {
                     let color = t.rgba[row + s.lo..row + s.lo + 4].try_into().unwrap();
-                    Self::blend(pixel, Self::tinted(color, tint));
+                    Self::mix(pixel, Self::tinted(color, tint), additive);
                 }
             }
         };
