@@ -4,6 +4,9 @@
 use crate::{items::ItemDatabase, protocol::ProtocolVersion, world::World};
 use std::{collections::BTreeMap, time::Duration};
 
+#[path = "swimming.rs"]
+pub(crate) mod swimming;
+
 #[derive(Clone, Copy, Default)]
 pub struct Input {
     pub left: bool,
@@ -84,6 +87,7 @@ pub struct Player {
 struct MovementParameters {
     acceleration: f32,
     speed_limit: f32,
+    swim_limit: f32,
     gravity: f32,
 }
 
@@ -95,6 +99,7 @@ impl Player {
         self.air_jump = false;
         self.movement = Some(MovementParameters {
             acceleration: values[1],
+            swim_limit: values[0].clamp(0.01, 1000.),
             speed_limit: values[3].max(0.01),
             gravity: values[4],
         });
@@ -393,6 +398,7 @@ impl Player {
             let params = self.movement.unwrap_or(MovementParameters {
                 acceleration: 1200.,
                 speed_limit: 250.,
+                swim_limit: 125.,
                 gravity: 1000.,
             });
             // Only the targeted character-state packet can authorize this path.
@@ -404,6 +410,11 @@ impl Player {
                     jump_pressed: input.jump_pressed && step == 0,
                     ..input
                 };
+                let center = swimming::center_tile(world, self);
+                let wet = center.is_some_and(|t| t.flags & crate::tile_visuals::WATER != 0);
+                let reduced = wet || center.is_some_and(|t| t.foreground == 0x1f10);
+                // Windows 140240ecc substitutes the +280 speed cap before acceleration.
+                let speed_limit = if wet && !phase { params.swim_limit } else { params.speed_limit };
                 let previous_ground = self.grounded;
                 self.grounded = self.velocity[1] >= 0.
                     && blocked(
@@ -433,6 +444,7 @@ impl Player {
                     } else {
                         params.gravity
                     };
+                    let vertical_scale = if reduced { 0.3 } else { 1.0 };
                     self.velocity[1] = (self.velocity[1]
                         + (gravity
                             + if self.velocity[1] < 0. && !input.jump {
@@ -442,8 +454,8 @@ impl Player {
                             } else {
                                 0.
                             })
-                            * dt)
-                        .min(400.);
+                            * vertical_scale * dt)
+                        .min(400. * vertical_scale);
                 }
                 let mut acceleration = 0.;
                 if self.state[0] & (1 << 11) == 0 {
@@ -464,10 +476,10 @@ impl Player {
                 if self.hurt_control {
                     acceleration *= 0.15;
                 }
-                if acceleration > 0. && self.velocity[0] < params.speed_limit {
-                    self.velocity[0] = (self.velocity[0] + acceleration * dt).min(params.speed_limit);
-                } else if acceleration < 0. && self.velocity[0] > -params.speed_limit {
-                    self.velocity[0] = (self.velocity[0] + acceleration * dt).max(-params.speed_limit);
+                if acceleration > 0. && self.velocity[0] < speed_limit {
+                    self.velocity[0] = (self.velocity[0] + acceleration * dt).min(speed_limit);
+                } else if acceleration < 0. && self.velocity[0] > -speed_limit {
+                    self.velocity[0] = (self.velocity[0] + acceleration * dt).max(-speed_limit);
                 } else {
                     acceleration = 0.;
                 }
@@ -505,12 +517,18 @@ impl Player {
                 // ProcessJumpKey consumes a press once. OnJump clears only an
                 // airborne charge, so a normal first jump keeps it available.
                 let from_support = self.grounded || ledge;
-                if input.jump_pressed && input.jump && (from_support || self.air_jump || phase) {
-                    if !from_support {
+                // A fresh underwater press is independent of floor and double-jump charges.
+                // Android ProcessJumpKey / Windows 14024bcd8. Only real water sends bit 20.
+                let stroke = wet && self.velocity[1] > 0.;
+                if input.jump_pressed && input.jump && (from_support || self.air_jump || phase || stroke) {
+                    if !from_support && !stroke {
                         self.air_jump = false;
                     }
                     self.grounded = false;
-                    self.velocity[1] = -450.;
+                    self.velocity[1] = if reduced { -270. } else { -450. };
+                    if wet {
+                        self.pending_flags |= 0x100000;
+                    }
                     self.pending_flags |= 0x80;
                     // Modern jump pulses join the next ordinary snapshot in the
                     // recording. The legacy packet wrapper still sends promptly.
