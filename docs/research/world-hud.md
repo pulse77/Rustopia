@@ -82,3 +82,45 @@ still displays zero. Chat sending and slash commands are implemented; see
 [chat coverage](chat-implementation.md). Unsupported social controls show a dismissible
 message; item/menu requests wait for server behavior rather than inventing
 local results. No native runtime parity is claimed.
+## Rust UI follow-up, December 2026
+
+The earlier zero-balance description is historical. The modern session updates
+the balance and the runtime passes it to the HUD. The HUD now measures the
+balance with the selected bitmap font and aligns its right edge before the gem.
+Chat input scrolls by rendered width, preserving inline formatting. Inventory
+paging controls sit beside the handle so they do not cover the last row.
+Opening the bag preserves a collapsed console's saved height up to the overlap
+limit.
+
+The generic dialog renderer, including server-provided Drop dialogs, slides
+up 24 logical pixels over 160 ms with quadratic ease-out. This is a local
+design choice. Drawing and hit testing use the same animated panel origin.
+Scrolled checkbox rows accept clicks only within their visible portion.
+
+The focused Rust HUD and dialog suite passed 17 tests on Windows with external
+assets. This pass compared zero native updates. Native timing, panel transitions,
+chat history layout, checkbox artwork, and pickaxe icon and equipped appearance
+remain unverified. These checks establish no 2.994 or live 5.62 parity.
+
+## HUD scrolling checks on Windows
+
+In 6f796fb the world HUD took the newest lines from the selector log and
+the wheel fell through to camera zoom over the console. The inventory already
+accepted row-based wheel and Prev/Next input. Both panels now show proportional
+draggable scrollbars when content overflows. Chat preserves the reading
+position as session messages arrive. The inventory picker shares the normal
+bag track. The normal dialog body still has wheel input only.
+
+The Rust test available_original_hud_art_and_modal_hit_capture renders a
+1536 by 1152 scene with 24 numbered messages and 100 bag slots. Compare
+scroll-latest.png (messages 20–24, first inventory row) and scroll-older.png
+(messages 10–14, fourth inventory row) in client/validation/hud-reference.
+These are directly set test states. scroll_tracks_clamp_and_history_stays_anchored
+exercises the pointer controller separately. The [test log](../evidence/hud-scroll/scroll-tests.log)
+records the focused suite. No live Bevy mouse events were replayed.
+
+The [existing panel notes](world-hud-research/panel-drag.md) concern panel
+gestures. The [dialog study](dialog-research/README.md) covers a held-open
+dialog. Neither establishes Drop entry timing. No new native decompilation,
+traces or native updates were collected. The 160 ms local dialog animation
+is unchanged. The new scrollbars are independent UI choices.
