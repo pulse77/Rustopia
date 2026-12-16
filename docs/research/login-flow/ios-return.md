@@ -99,3 +99,23 @@ The diagnostic requests an ephemeral browser session. Allowing shared
 cookies may reduce repeated account entry but cannot change the return
 destination. Keep isolation for the diagnostic until a supported handoff
 is available.
+
+## Third diagnostic: catch the existing return address
+
+This build supersedes the callback settings described above. The session now
+asks for the grow scheme, because it is the only scheme the original app
+registers and that app opened after sign-in. This is still an inference until
+a device catches the address.
+
+- The scheme is session-scoped and is not added to Info.plist. Links opened
+  outside the sheet should still reach the original app. Delivery while that
+  app is installed needs a device check.
+- The session shares Safari cookies so the provider can remember the account.
+- The result panel lists field names and value lengths. It never shows or logs
+  values. Unnamed text is only counted, because it may be the token itself.
+- No token is kept and no game session is created.
+
+Open questions for the device test: whether the callback is caught, whether it
+carries a token, a code or only a notification, and whether the Windows
+dashboard profile affects it. The same profile ended in a JSON page on
+Windows, so browser detection by the server is a hypothesis.

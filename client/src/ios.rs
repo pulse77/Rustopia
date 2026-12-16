@@ -100,3 +100,26 @@ pub extern "C" fn rustopia_prepare_provider(attempt: u64, apple: i32) {
         unsafe { rustopia_link_ready(attempt, std::ptr::null(), 7) }
     }
 }
+
+/// Writes a value-free description of the sign-in callback as a C string.
+///
+/// # Safety
+/// `url` must be null or a C string; `out` must be writable for `capacity`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rustopia_describe_callback(
+    url: *const std::ffi::c_char,
+    out: *mut std::ffi::c_char,
+    capacity: usize,
+) {
+    if url.is_null() || out.is_null() || capacity == 0 {
+        return;
+    }
+    let url = unsafe { std::ffi::CStr::from_ptr(url) }.to_string_lossy();
+    // The description is ASCII, so truncation cannot split a character.
+    let text = crate::network::official_login::callback_shape(&url);
+    let length = text.len().min(capacity - 1);
+    unsafe {
+        std::ptr::copy_nonoverlapping(text.as_ptr(), out.cast::<u8>(), length);
+        *out.add(length) = 0;
+    }
+}

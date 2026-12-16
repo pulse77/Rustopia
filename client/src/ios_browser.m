@@ -3,6 +3,7 @@
 #import <AuthenticationServices/AuthenticationServices.h>
 
 extern void rustopia_prepare_provider(uint64_t attempt, int32_t apple);
+extern void rustopia_describe_callback(const char *url, char *out, size_t capacity);
 
 // Main queue only. Never print an NSURL, NSError, dashboard or account value.
 @interface RustopiaBrowser : NSObject <ASWebAuthenticationPresentationContextProviding>
@@ -41,21 +42,27 @@ static UIAlertController *panel(NSString *title, NSString *text) {
 
 - (void)open:(NSURL *)url {
     __weak RustopiaBrowser *weakSelf = self;
-    // A session-scoped callback only. No global registration or claim on
-    // the original application's scheme. A URL is never proof of identity.
+    // Catches the website's existing return address inside this session only.
+    // The scheme is not registered in Info.plist, so links opened elsewhere
+    // still reach the original application. A URL is never proof of identity.
     self.session = [[ASWebAuthenticationSession alloc] initWithURL:url
-        callbackURLScheme:@"personal.growtopia.rewrite"
+        callbackURLScheme:@"grow"
         completionHandler:^(NSURL *callback, NSError *error) {
             BOOL returned = callback != nil && error == nil;
             BOOL cancelled = [error.domain isEqualToString:ASWebAuthenticationSessionErrorDomain]
                 && error.code == ASWebAuthenticationSessionErrorCodeCanceledLogin;
+            // Reduce the URL to its field names here; the URL goes no further.
+            char shape[1024] = "";
+            if (returned) rustopia_describe_callback(callback.absoluteString.UTF8String, shape, sizeof(shape));
+            NSString *caught = [NSString stringWithFormat:@"App callback caught\n%@",
+                [NSString stringWithUTF8String:shape] ?: @"Could not describe it"];
             dispatch_async(dispatch_get_main_queue(), ^{
-                [weakSelf finish:returned ? @"App callback received (unverified)"
+                [weakSelf finish:returned ? caught
                     : cancelled ? @"Cancelled or closed without a callback" : @"Browser session failed"];
             });
         }];
     self.session.presentationContextProvider = self;
-    self.session.prefersEphemeralWebBrowserSession = YES;
+    self.session.prefersEphemeralWebBrowserSession = NO;
     self.started = [self.session start];
     if (!self.started) [self finish:@"iOS declined the browser session"];
     else NSLog(@"Rustopia browser test started");
@@ -103,7 +110,7 @@ void rustopia_link_ready(uint64_t attempt, const char *link, int32_t error) {
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, seconds * (int64_t)NSEC_PER_SEC),
                     dispatch_get_main_queue(), ^{
                         if (active != test || attempt != generation) return;
-                        test.progress.message = @"Requesting the login page again…";
+                        test.progress.message = @"Requesting the login page againâ€¦";
                         rustopia_prepare_provider(attempt, [test.provider isEqualToString:@"Apple"]);
                     });
                 return;
@@ -134,7 +141,7 @@ void rustopia_browser_test(void) {
         }
         if (!window.rootViewController || window.rootViewController.presentedViewController) return;
         UIAlertController *menu = panel(@"Browser diagnostics",
-            @"Test the official provider page. Close it before entering credentials. This build cannot complete game sign-in.");
+            @"Sign in on the official page. The test then shows which fields came back, never their values. It does not log you into the game yet.");
         for (NSString *provider in @[@"Google", @"Apple"]) {
             [menu addAction:[UIAlertAction actionWithTitle:provider style:UIAlertActionStyleDefault
                 handler:^(UIAlertAction *action) {

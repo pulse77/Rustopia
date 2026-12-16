@@ -715,6 +715,82 @@ fn dashboard_provider(body: &str, apple: bool) -> Result<String, i32> {
     provider_link(body, apple).ok_or(3)
 }
 
+/// Describes a sign-in callback by its field names and value lengths. Values
+/// never appear: text that is not clearly a field name is only counted.
+#[cfg(any(test, target_os = "ios"))]
+pub(crate) fn callback_shape(url: &str) -> String {
+    const ROUTE_WORDS: [&str; 16] = [
+        "login", "logon", "token", "google", "apple", "callback", "auth", "success",
+        "validate", "close", "player", "growid", "logon-name", "dashboard", "link", "app",
+    ];
+    fn name(text: &str) -> Option<&str> {
+        (!text.is_empty() && text.len() <= 24
+            && text.bytes().all(|b| b.is_ascii_alphabetic() || b == b'_' || b == b'-'))
+            .then_some(text)
+    }
+    fn size(value: &str) -> String {
+        match value.chars().count() {
+            0 => "empty".into(),
+            count => format!("{count} characters"),
+        }
+    }
+    fn list(lines: &mut Vec<String>, label: &str, text: &str) {
+        for part in text.split('&').filter(|part| !part.is_empty()) {
+            let mut scratch = reqwest::Url::parse("http://x.invalid/").unwrap();
+            scratch.set_query(Some(part));
+            let (key, value) = scratch.query_pairs().next().unwrap_or_default();
+            // Without '=' the whole part may be the secret itself.
+            if !part.contains('=') {
+                lines.push(format!("{label}: unnamed, {}", size(&key)));
+                continue;
+            }
+            let key = name(&key).unwrap_or("(unrecognized name)");
+            lines.push(format!("{label}: {key}, {}", size(&value)));
+            if let Ok(Value::Object(fields)) = serde_json::from_str::<Value>(&value) {
+                for (inner, value) in &fields {
+                    let inner = name(inner).unwrap_or("(unrecognized name)");
+                    let text = value.as_str().map_or_else(|| value.to_string(), str::to_owned);
+                    lines.push(format!("  inside {key}: {inner}, {}", size(&text)));
+                }
+            }
+        }
+    }
+    let Ok(url) = reqwest::Url::parse(url) else {
+        return "Unreadable address".into();
+    };
+    let mut lines = vec![format!("Address type: {}", if url.scheme() == "grow" { "grow" } else { "other" })];
+    let path = url.path().split('/');
+    for part in url.host_str().into_iter().chain(path).filter(|part| !part.is_empty()) {
+        lines.push(match ROUTE_WORDS.iter().find(|word| part.eq_ignore_ascii_case(word)) {
+            Some(word) => format!("Path: {word}"),
+            None => format!("Path: unnamed, {}", size(part)),
+        });
+    }
+    list(&mut lines, "Field", url.query().unwrap_or_default());
+    list(&mut lines, "Fragment", url.fragment().unwrap_or_default());
+    if lines.len() == 1 {
+        lines.push("Nothing else in the address".into());
+    }
+    lines.join("\n")
+}
+
+#[test]
+fn ios_callback_shape_never_shows_values() {
+    assert_eq!(callback_shape("grow://login?token=SECRET%2B1&status=success#code=SECRET"),
+        "Address type: grow\nPath: login\nField: token, 8 characters\nField: status, 7 characters\nFragment: code, 6 characters");
+    assert_eq!(callback_shape("grow://"), "Address type: grow\nNothing else in the address");
+    let nested = callback_shape("grow://x?data=%7B%22token%22%3A%22SECRET%22%2C%22accountAge%22%3A2%7D");
+    assert!(nested.contains("inside data: token, 6 characters"), "{nested}");
+    for url in ["grow://SECRET", "grow://login/SECRET", "grow:SECRET", "grow://?SECRET", "grow://?SECRET=",
+        "grow://login#SECRET", "grow://?SECRET9=x", "grow://SECRET@login", "SECRET://x", "SECRET",
+        "grow://?SECRET&token=SECRET", "grow://?d=%7B%22a%22%3A%7B%22SECRET%22%3A1%7D%7D"] {
+        let shape = callback_shape(url);
+        // A short alphabetic key with '=' is a field name by definition.
+        assert_eq!(shape.contains("SECRET"), url == "grow://?SECRET=", "{url}: {shape}");
+        assert!(shape.is_ascii());
+    }
+}
+
 #[test]
 fn ios_browser_retry_only_before_provider_selection() {
     assert_eq!(dashboard_provider(r#"{"status":"failed","message":"Please try login again."}"#, false), Err(8));
