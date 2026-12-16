@@ -56,6 +56,7 @@ pub(super) struct Pad {
     previous: Option<f32>,
     pending: bool,
     deadline: f32,
+    tapped: [bool; 4],
 }
 
 fn playing(c: &Client) -> bool {
@@ -81,6 +82,40 @@ fn buttons(c: &Client, w: f32) -> [render::Rect; 4] {
 }
 
 pub(super) fn paint(canvas: &mut Canvas, c: &Client, pad: &Pad) {
+    // Keep the active value visible even if UIKit covers the original field.
+    if c.message.is_none() && c.login_screen.is_none() {
+        let text = match c.focused {
+            Some(1) => Some(c.auth_username.clone()),
+            Some(2) => Some("*".repeat(c.auth_password.chars().count())),
+            Some(5) => Some(c.selector.name.clone()),
+            _ if c.hud.chat_open => Some(c.hud.chat_text.clone()),
+            _ => None,
+        };
+        if let Some(value) = text {
+            let w = canvas.width as f32;
+            let start = value.chars().count().saturating_sub((w / 30.) as usize);
+            let tail: String = value.chars().skip(start).collect();
+            canvas.rect(
+                render::Rect {
+                    x: 0.,
+                    y: 0.,
+                    w,
+                    h: 64.,
+                },
+                [10, 30, 54, 255],
+            );
+            canvas.label(&c.resources, &tail, 12., 14., 28., render::WHITE, true);
+            canvas.label(
+                &c.resources,
+                "Done",
+                w - 104.,
+                14.,
+                28.,
+                render::WHITE,
+                true,
+            );
+        }
+    }
     if !playing(c) {
         return;
     }
@@ -110,6 +145,9 @@ impl Pad {
     fn update(&mut self, id: u64, phase: TouchPhase, p: Vec2, button: Option<usize>) {
         match phase {
             TouchPhase::Started => {
+                if let Some(i) = button {
+                    self.tapped[i] = true;
+                }
                 self.fingers.insert(id, (p, button));
             }
             TouchPhase::Moved => {
@@ -125,7 +163,7 @@ impl Pad {
 
     fn sample(&mut self, now: f32) -> Option<f32> {
         let jump = self.held[3];
-        self.held = [false; 4];
+        self.held = std::mem::take(&mut self.tapped);
         let mut free = Vec::new();
         for &(p, b) in self.fingers.values() {
             if let Some(i) = b {
@@ -190,6 +228,18 @@ pub(super) fn touches(
             .flatten();
         if e.phase == TouchPhase::Started {
             if p.min_element() < 0. || p.x >= view.width() || p.y >= view.height() {
+                continue;
+            }
+            if p.y < 64.
+                && c.message.is_none()
+                && c.login_screen.is_none()
+                && (matches!(c.focused, Some(1 | 2 | 5)) || c.hud.chat_open)
+            {
+                if p.x >= view.width() - 120. {
+                    c.focused = None;
+                    c.hud.chat_open = false;
+                    c.dirty = true;
+                }
                 continue;
             }
             if b.is_none() {
@@ -300,6 +350,16 @@ mod tests {
         p.sample(0.);
         assert!(!p.mouse.pressed(MouseButton::Left));
         assert!(p.held[0]);
+    }
+    #[test]
+    fn quick_jump_between_frames_has_one_edge() {
+        let mut p = Pad::default();
+        p.update(1, TouchPhase::Started, Vec2::ZERO, Some(3));
+        p.update(1, TouchPhase::Ended, Vec2::ZERO, None);
+        p.sample(0.);
+        assert!(p.jump_edge && p.held[3]);
+        p.sample(0.);
+        assert!(!p.jump_edge && !p.held[3]);
     }
     #[test]
     fn short_tap_survives_one_frame() {

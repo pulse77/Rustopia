@@ -909,10 +909,13 @@ impl Client {
                     self.focused = None;
                     self.login_screen.get_or_insert_with(Default::default)
                         .log("Getting `wserver address``...");
-                    self.pending_live_login = Some((
-                        self.auth_username.trim().to_owned(),
-                        self.auth_password.clone(),
-                    ));
+                    #[cfg(windows)]
+                    {
+                        self.pending_live_login = Some((
+                            self.auth_username.trim().to_owned(),
+                            self.auth_password.clone(),
+                        ));
+                    }
                 }
                 "Signing in...".into()
             }

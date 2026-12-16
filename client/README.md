@@ -539,3 +539,16 @@ Dropped blocks and seeds now bob and grow into view using the original pickup ar
 The client now handles lava burn feedback/knockback, deadly tile contact, and server death/respawn callbacks. Run `scripts/start-hazard-server.ps1` (seed-patched fixture required), then `run-hazard-test.cmd` to connect on UDP17330. Join TEST; `/give 4 5` grants lava and `/give 162 5` grants Death Spikes. Select, place and walk into them. Menu Respawn is also supported.
 
 The incremental fixture source is preserved in `server/patches/hazards.patch`. A fresh isolated TEST can be checked with `--hazard-probe TEST`. See `../docs/research/hazards-research/README.md` for static provenance, verification and remaining gaps. Lava hurts and bounces; the recovered client has no local lava health counter. The one-second fixture respawn delay is explicit test policy.
+
+## iPhone playability branch
+
+The unsigned iPhone workflow builds on pushes to `codex/ios-playability` that change client source, Cargo files, packaging or the workflow. It requires the macOS runner and Apple SDK. Signing and installation are separate. Keep the same bundle identifier and app container to retain imported files. The IPA contains no game assets. Import your own files into Files > On My iPhone > Growtopia Rewrite > GrowtopiaAssets and reopen the app.
+
+The iPhone build uses the interactive 5.62 path with audio disabled. Tap a field to open the keyboard. Return advances from account name to password, enters the typed world or sends chat. Done dismisses editing without submitting. The Windows credential store is unavailable on iOS.
+
+### Device checks still required
+
+1. Rotate both landscape directions. Check title size, edge clearance, menu hit positions and the home indicator. The centered canvas uses estimated margins in window points, not device-specific UIKit inset queries.
+2. Verify keyboard appearance, deletion, password masking and dismissal. Confirm sign-in and world entry only during an authorized live test.
+3. Check chat, inventory opening, panel dragging and item selection. Tap tiles at different zoom levels. Hold movement while jumping and punching. Punch targets one tile ahead and restores the selected tool.
+4. Pinch with two fingers, lift one, then both. Check that no tile changes during the gesture. A second finger arriving after the 90 ms tap delay can follow an already dispatched tile action. Background and resume while moving to check cancellation.
