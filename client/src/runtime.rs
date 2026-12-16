@@ -940,8 +940,12 @@ impl Client {
                     if let Some(screen) = &mut self.login_screen
                         && matches!(error, AuthError::Timeout | AuthError::Unavailable(_))
                     {
-                        screen.retry(time, &error.message());
-                        self.message = None;
+                        if !screen.retry(time, &error.message()) {
+                            self.login_screen = None;
+                            self.message = Some(error.message());
+                        } else {
+                            self.message = None;
+                        }
                     } else {
                         self.login_screen = None;
                         self.message = Some(error.message());
@@ -1561,7 +1565,17 @@ struct Screen;
 #[derive(Component)]
 struct Music;
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let opts = Options::parse(args)?;
+    let mut args: Vec<_> = args.collect();
+    let probe = args.first().is_some_and(|arg| arg == "--check-live-menu");
+    if probe {
+        args.remove(0);
+        if !cfg!(windows) || args.chunks(2).any(|pair| pair.len()!=2 ||
+            !matches!(pair[0].as_str(), "--assets" | "--items" | "--media-cache")) {
+            return Err("--check-live-menu supports Windows and optional asset, item and media paths only".into());
+        }
+        args.extend(["--live", "--protocol", "5.62", "--no-audio"].map(String::from));
+    }
+    let opts = Options::parse(args.into_iter())?;
     if let Some(output) = &opts.benchmark {
         if opts.benchmark_window {
             return crate::benchmark::run_window(
@@ -1836,6 +1850,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         return Ok(());
     }
     App::new()
+        .insert_resource(MenuCheck::new(probe))
         .insert_resource(client)
         .insert_resource(Frame {
             canvas,
@@ -1869,11 +1884,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .add_systems(
             Update,
             (
-                input,
+                input.run_if(|check: Res<MenuCheck>| check.started.is_none()),
                 poll_network,
                 move_players,
                 smoke,
                 draw,
+                check_live_menu,
                 persist_on_exit,
                 weather_ambience,
             )
@@ -1882,7 +1898,52 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .run();
     Ok(())
 }
-fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
+#[derive(Resource)]
+struct MenuCheck {
+    started: Option<std::time::Instant>,
+    step: u8,
+}
+
+impl MenuCheck {
+    fn new(enabled: bool) -> Self {
+        Self { started: enabled.then(std::time::Instant::now), step: 0 }
+    }
+}
+
+// Drive the same visible actions as input(). Never read account fields, submit
+// an external prompt, select a world, or include free-form messages in output.
+fn check_live_menu(
+    mut check: ResMut<MenuCheck>, mut client: ResMut<Client>, frame: Res<Frame>,
+    time: Res<Time>, mut exit: MessageWriter<AppExit>,
+) {
+    let Some(started) = check.started else { return };
+    let now = time.elapsed_secs();
+    let visible = |action| frame.canvas.hits.iter().any(|h| h.action == action);
+    let result = if client.page == Page::WorldSelect && client.auth.state.is_authenticated() {
+        "world selection ready"
+    } else if started.elapsed().as_secs() >= 1000 || (check.step < 2 && started.elapsed().as_secs() >= 25) {
+        "deadline exceeded"
+    } else if client.message.is_some() && client.login_screen.is_none() && client.connection.is_none() {
+        "login stopped"
+    } else if check.step == 0 && now >= 1.7 && visible(Action::Page(Page::Online)) {
+        println!("menu-check: Play Online");
+        client.action(Action::Page(Page::Online), now);
+        check.step = 1;
+        return;
+    } else if check.step == 1 && client.page == Page::Online && visible(Action::Toggle(99)) {
+        println!("menu-check: Connect");
+        client.action(Action::Toggle(99), now);
+        check.step = 2;
+        return;
+    } else if check.step == 2 && client.login_screen.is_none() && client.connection.is_none() {
+        "connection ended"
+    } else { return };
+    println!("menu-check: {result} after {}ms", started.elapsed().as_millis());
+    check.started = None;
+    exit.write(AppExit::Success);
+}
+
+fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuCheck>) {
     client.poll_auth(time.elapsed_secs());
     if client.connection.is_none() {
         client.poll_discovery(time.elapsed_secs());
@@ -1913,6 +1974,7 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
                 client.message = client.auth.state.status_line();
                 #[cfg(windows)]
                 if live && let Some((name, password)) = client.pending_live_login.take()
+                    && check.started.is_none()
                     && crate::live_credentials::LIVE.save(&name, &password).is_err()
                 {
                     client.message = Some("Signed in, but Windows could not save the Grow ID.".into());
@@ -1927,8 +1989,8 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
                         crate::network::State::Failed(reason) => reason.contains("timed out"),
                         _ => false,
                     };
-                if transient && let Some(screen) = &mut client.login_screen {
-                    screen.retry(time.elapsed_secs(), "Game connection interrupted.");
+                if transient && check.started.is_none() && let Some(screen) = &mut client.login_screen
+                    && screen.retry(time.elapsed_secs(), "Game connection interrupted.") {
                     client.message = None;
                     client.dirty = true;
                     return;

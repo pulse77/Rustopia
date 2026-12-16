@@ -9,6 +9,7 @@ pub(super) struct Screen {
     retries: u32,
     retry_at: Option<f32>,
     pub(super) scroll: usize,
+    pub(super) progress: Option<String>,
 }
 
 fn stamp() -> String {
@@ -34,11 +35,14 @@ impl Screen {
         self.scroll = 0;
     }
 
-    pub(super) fn retry(&mut self, now: f32, reason: &str) {
+    pub(super) fn retry(&mut self, now: f32, reason: &str) -> bool {
+        self.progress = None;
+        if self.retries >= 2 { return false; }
         let delay = (3u32 << self.retries.min(4)).min(30);
         self.retries = self.retries.saturating_add(1);
         self.log(&format!("{reason} Retrying in {delay}s..."));
         self.retry_at = Some(now + delay as f32);
+        true
     }
 
     pub(super) fn due(&mut self, now: f32) -> bool {
@@ -135,6 +139,14 @@ impl Screen {
             },
             render::WHITE,
         );
+        if let Some(progress) = &self.progress {
+            for (i, line) in progress.lines().take(3).enumerate() {
+                let (font, scale) = res.font(27. * unit);
+                let fit = (0.9 * w / font.text_width(line, scale).max(1.)).min(1.);
+                c.text(font, line, 45. * sx, (415. + 38. * i as f32) * sy,
+                    scale * fit, render::WHITE, true);
+            }
+        }
         c.button(
             res,
             "Cancel",
@@ -155,14 +167,15 @@ mod tests {
     #[test]
     fn retry_schedule_is_bounded_and_single_shot() {
         let mut s = Screen::default();
-        for n in 0..80 {
-            s.retry(0., "Network unavailable.");
+        for n in 0..2 {
+            assert!(s.retry(0., "Network unavailable."));
             let wait = (3u32 << n.min(4)).min(30) as f32;
             assert!(!s.due(wait - 0.01));
             assert!(s.due(wait));
             assert!(!s.due(wait + 1.));
         }
-        assert_eq!(s.lines.len(), 64);
+        assert!(!s.retry(0., "Network unavailable."));
+        assert!(!s.due(120.));
     }
     #[test]
     fn login_chat_renders_cancel() {
