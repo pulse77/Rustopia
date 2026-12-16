@@ -29,8 +29,17 @@ mod weather;
 mod world;
 mod world_hud;
 mod world_view;
+#[cfg(target_os = "ios")]
+mod ios;
+
+#[cfg(target_os = "ios")]
 fn main() {
-    if let Err(error) = runtime::run() {
+    ios::launch();
+}
+
+#[cfg(not(target_os = "ios"))]
+fn main() {
+    if let Err(error) = runtime::run(std::env::args().skip(1)) {
         eprintln!("growtopia-rs: {error}");
         std::process::exit(1);
     }
