@@ -38,9 +38,10 @@ const LOAD_LIMIT: Duration = Duration::from_secs(40);
 const USER_LIMIT: Duration = Duration::from_secs(600);
 
 type Outcome = Result<(SessionToken, AccountInfo), AuthError>;
-/// Called for every page that is not a sign-in result. Tests use it to drive
-/// the window; the client passes a no-op.
-type PageHook = fn(&ICoreWebView2, &str);
+/// Called before the first request with an empty URL, then for every page that
+/// is not a sign-in result. Returning true at the start replaces the dashboard
+/// request. Tests use it to drive the window; the client never intervenes.
+type PageHook = fn(&ICoreWebView2, &str) -> bool;
 
 /// Session from the official page together with its discovered game server.
 pub(super) fn sign_in(cancel: &AtomicBool) -> Result<(Route, AuthSession), AuthError> {
@@ -54,7 +55,7 @@ pub(super) fn sign_in(cancel: &AtomicBool) -> Result<(Route, AuthSession), AuthE
     })?;
     let profile = profile_dir()
         .ok_or_else(|| AuthError::Failed("Windows did not name a local data folder.".into()))?;
-    let (token, account) = open(&route, &profile, |_, _| {}, cancel)?;
+    let (token, account) = open(&route, &profile, |_, _| false, cancel)?;
     Ok((
         route,
         AuthSession {
@@ -138,10 +139,11 @@ fn page_result(text: &str) -> Option<PageResult> {
 }
 
 /// Only Growtopia's own HTTPS pages may supply a result. The native client
-/// tests for the substring alone, which any site could satisfy.
+/// looks for "validate" anywhere in the URL, but a Google sign-in answers on
+/// `/player/growid/logon-name/...`, so the path is no guide. `page_result`
+/// accepts a page only if its whole text is the result JSON.
 fn may_hold_result(url: &str) -> bool {
     official_login::trusted_host(url).is_ok_and(|host| host == LOGIN_HOST)
-        && reqwest::Url::parse(url).is_ok_and(|url| url.path().contains("validate"))
 }
 
 /// Host plus fixed route words. Encrypted path segments, queries and every
@@ -590,7 +592,9 @@ fn session(
             })),
             &mut token,
         )?;
-        post(&environment, &webview, &dashboard, &flow.login_text)?;
+        if !hook(&webview, "") {
+            post(&environment, &webview, &dashboard, &flow.login_text)?;
+        }
 
         SetTimer(Some(hwnd), 1, 100, None);
         let started = Instant::now();

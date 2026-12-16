@@ -35,11 +35,14 @@ fn native_statuses_are_parsed() {
 
 #[test]
 fn only_the_login_server_can_supply_a_result() {
-    assert!(may_hold_result(
-        "https://login.growtopiagame.com/player/validate/close"
-    ));
     for url in [
-        "https://login.growtopiagame.com/google/callback?next=validate",
+        "https://login.growtopiagame.com/player/validate/close",
+        // Observed for a Google account; the last segment is encrypted.
+        "https://login.growtopiagame.com/player/growid/logon-name/eyJpdiI6",
+    ] {
+        assert!(may_hold_result(url), "{url}");
+    }
+    for url in [
         "http://login.growtopiagame.com/player/validate/close",
         "https://accounts.google.com/validate",
         "https://www.growtopia1.com/validate",
@@ -96,6 +99,9 @@ fn live(name: &str, hook: PageHook) -> Outcome {
 fn live_google_page_then_cancel() {
     thread_local!(static GOOGLE: Cell<bool> = const { Cell::new(false) });
     let outcome = live("cancel", |webview, url| unsafe {
+        if url.is_empty() {
+            return false;
+        }
         println!("{}", page_label(url));
         let host = reqwest::Url::parse(url)
             .unwrap()
@@ -124,24 +130,25 @@ fn live_google_page_then_cancel() {
                 )
                 .unwrap();
         }
+        true
     });
     assert!(GOOGLE.get(), "{outcome:?}");
     assert_eq!(outcome, Err(AuthError::Cancelled));
 }
 
-/// Serves a synthetic result on the login host inside the window, to prove the
-/// browser-to-token path without an account.
-#[test]
-#[ignore = "opens a window and contacts the live login page"]
-fn live_window_reads_a_success_page() {
-    let outcome = live("success", |webview, _| unsafe {
-        let dir = temp("page");
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(
-            dir.join("validate.html"),
-            r#"{"status":"success","token":"synthetic+a&amp;b=","accountType":"google","accountAge":4}"#,
-        )
-        .unwrap();
+/// Serves the reply observed for a Google account, with a synthetic token, on
+/// the same path of the login host inside the window.
+fn serve_result(webview: &ICoreWebView2, file: &str) -> bool {
+    let dir = temp("page");
+    let folder = dir.join("player/growid/logon-name");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(
+        folder.join(file),
+        r#"{"status":"success","message":"Account Validated.","token":"synthetic+a/b=","url":"","accountType":"google","accountAge":2}"#,
+    )
+    .unwrap();
+    let url = format!("https://login.growtopiagame.com/player/growid/logon-name/{file}");
+    unsafe {
         webview
             .cast::<ICoreWebView2_3>()
             .unwrap()
@@ -151,11 +158,30 @@ fn live_window_reads_a_success_page() {
                 COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_ALLOW,
             )
             .unwrap();
-        webview
-            .Navigate(w!("https://login.growtopiagame.com/validate.html"))
-            .unwrap();
-    });
-    let (token, account) = outcome.unwrap();
-    assert_eq!(token.as_str(), "synthetic+a&b=");
-    assert_eq!(account, AccountInfo::new("", "google", 4));
+        webview.Navigate(&HSTRING::from(url)).unwrap();
+    }
+    true
+}
+
+/// As a web page and as a JSON document, which the browser displays itself.
+/// Offline: `cargo test window_reads -- --ignored --nocapture`
+#[test]
+#[ignore = "needs a desktop session and the WebView2 runtime"]
+fn window_reads_a_success_page() {
+    let route = Route {
+        endpoint: "192.0.2.1:17091".parse().unwrap(),
+        login_url: LOGIN_HOST.into(),
+        meta: String::new(),
+        maintenance: None,
+    };
+    let cancel = AtomicBool::new(false);
+    let hooks: [PageHook; 2] = [
+        |webview, _| serve_result(webview, "result.html"),
+        |webview, _| serve_result(webview, "result.json"),
+    ];
+    for hook in hooks {
+        let (token, account) = open(&route, &temp("success"), hook, &cancel).unwrap();
+        assert_eq!(token.as_str(), "synthetic+a/b=");
+        assert_eq!(account, AccountInfo::new("", "google", 2));
+    }
 }

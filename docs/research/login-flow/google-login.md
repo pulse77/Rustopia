@@ -1,7 +1,7 @@
 # Google (and Apple) sign-in on Windows
 
-**Date:** 2026-12-16. Investigated, then implemented in the Rust client the same day. No Google account has been
-signed in yet, so the last step is unverified.
+**Date:** 2026-12-16. Investigated, then implemented in the Rust client the same day. A real Google account
+has completed the web part. The game server accepting its token is still unverified.
 
 ## Result
 
@@ -15,8 +15,8 @@ POST https://login.growtopiagame.com/player/login/dashboard?valKey=40db...   log
 GET  https://login.growtopiagame.com/google/redirect?token=<session>         "Continue with Google"
 302  https://accounts.google.com/o/oauth2/auth                               user signs in
 302  https://login.growtopiagame.com/google/callback?code=...&state=...      server exchanges the code
-302  a login.growtopiagame.com URL containing "validate"                     JSON body
-     {"status":"success","token":"...","accountType":"google","accountAge":N,...}
+302  https://login.growtopiagame.com/player/growid/logon-name/<encrypted>     JSON body
+     {"status":"success","message":"Account Validated.","token":"...","url":"","accountType":"google","accountAge":2}
 ENet protocol|228 / ltoken|<token> / platformID|0 / adc|0
 ```
 
@@ -65,8 +65,10 @@ The decoded image contains no string that sets a custom WebView2 user agent.
 Windows only). Connect keeps the HTTP-only Grow ID path unchanged.
 
 - Discovery runs as for Grow ID. The WebView POSTs the same login text with `platformID|0`, so it owns the cookies.
-- Only an HTTPS page on `login.growtopiagame.com` whose path contains `validate` can supply a result. The native
-  substring test would also match other sites.
+- Any HTTPS page on `login.growtopiagame.com` can supply a result, if its whole text is the result JSON. The first
+  version also required `validate` in the path, as the native test suggests, and so missed the real Google reply:
+  the window stayed open on the JSON. Whether the encrypted segment or query of the native URL contains that word
+  was not determined.
 - `success` yields the token and goes to the same discovered server as `ltoken|`. `close` or closing the window
   cancels. `failed` before any page was shown is retried with the usual backoff; later it ends the attempt.
 - `unlinked` repeats the dashboard POST without `valKey`, as native `0x14107BAE0` ("Request linking account.")
@@ -87,16 +89,18 @@ must then be toggled visible or it stays paused and blank.
 
 - `cargo test web_login -- --ignored --nocapture --test-threads=1` (live, opens a window): the dashboard loads, the
   Google link reaches Google's visible "Sign in" page in our WebView2, and `/player/validate/close` cancels.
-- The second live test serves a synthetic `success` page on the login host inside the window; the token is read intact.
+- The user signed in with a Google account through the window. Growtopia answered with the JSON above on
+  `/player/growid/logon-name/`, directly after Google and without a `validate` page.
+- An offline window test serves that reply with a synthetic token on the same path, as HTML and as a JSON document;
+  the token is read intact both ways.
 - The real client opened the window from the menu action, retried two throttled attempts and handled closing it.
 - The dashboard's "Please try login again." follows closely spaced requests and clears within about a minute, which
   fits throttling. Its exact rule is unknown.
 
 ## Not verified
 
-- A real Google sign-in: its `validate` URL and JSON, and the game server accepting that token.
+- The game server accepting a Google token and naming the account.
 - Extra pages for a first-time account (`onnameselection` and `unlinked` suggest name and linking steps). If the game
   server does not name such an account within 10 seconds, the client ends the attempt.
-- Google can still refuse embedded browsers after an email is entered. The official client relies on it working.
 - Apple's pages. They use the same route but were not opened.
 - 5.62 function addresses. The live 5.62 page matches the recovered 5.59 contract.
