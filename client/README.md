@@ -546,9 +546,13 @@ The unsigned iPhone workflow builds on pushes to `codex/ios-playability` that ch
 
 The iPhone build uses the interactive 5.62 path with audio disabled. Tap a field to open the keyboard. Return advances from account name to password, enters the typed world or sends chat. Done dismisses editing without submitting. The Windows credential store is unavailable on iOS.
 
+Tap **Info** at the top right of the title to toggle viewport diagnostics. The overlay stays enabled across pages until toggled again or the app closes. It shows physical pixels, logical window points, scale, canvas size, visible sprite size in points, safe insets in left/top/right/bottom order and keyboard top in points. It contains no account or chat data.
+
+The main and import windows use the primary screen in borderless mode. The game reads safe insets and the docked keyboard layout guide from its UIKit view. It fits the canvas to the safe area and pans only the visible portion when a focused field would be covered. Touch positions use the same crop. Pinching with two free fingers in gameplay changes the world camera independently of this layout.
+
 ### Device checks still required
 
-1. Rotate both landscape directions. Check title size, edge clearance, menu hit positions and the home indicator. The centered canvas uses estimated margins in window points, not device-specific UIKit inset queries.
-2. Verify keyboard appearance, deletion, password masking and dismissal. Confirm sign-in and world entry only during an authorized live test.
+1. Rotate both landscape directions. Check title size, edge clearance, menu hit positions and the home indicator. For a 2778×1284 display at 3×, expect 926×428 points. Verify the full title and both login modes including Back and Connect. Check that the viewport follows any changes to safe insets.
+2. Verify keyboard appearance, deletion, password masking and dismissal. Check that the selected field stays visible and the full viewport returns after dismissal. Confirm sign-in and world entry only during an authorized live test.
 3. Check chat, inventory opening, panel dragging and item selection. Tap tiles at different zoom levels. Hold movement while jumping and punching. Punch targets one tile ahead and restores the selected tool.
 4. Pinch with two fingers, lift one, then both. Check that no tile changes during the gesture. A second finger arriving after the 90 ms tap delay can follow an already dispatched tile action. Background and resume while moving to check cancellation.

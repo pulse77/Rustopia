@@ -55,6 +55,21 @@ fn bevel(c: &mut Canvas, r: Rect, radius: f32, top: Color, bottom: Color) {
     }
 }
 
+fn landscape_scale(w: f32, h: f32) -> f32 {
+    // Fit the 316-unit stack and leave space between the logo and buttons.
+    (h / 390.).min(w / 860.)
+}
+
+#[test]
+fn landscape_title_stack_fits() {
+    for w in [768., 1025., 1177., 1242.] {
+        let u = landscape_scale(w, 576.);
+        assert!(w * 0.79 - 160. * u > w * 0.58);
+        assert!(w * 0.79 + 160. * u < w);
+        assert!(316. * u < 576.);
+    }
+}
+
 pub(super) fn button(
     c: &mut Canvas,
     res: &Resources,
@@ -67,7 +82,7 @@ pub(super) fn button(
     let h = c.height as f32;
     let u = (h / 768.).min(c.width as f32 / 430.);
     let split = cfg!(target_os = "ios") && c.width as f32 >= 1.2 * h;
-    let u = if split { (h / 420.).min(c.width as f32 / 860.) } else { u };
+    let u = if split { landscape_scale(c.width as f32, h) } else { u };
     let primary = index == 0;
     let width = if primary { 320. } else { 252. };
     let height = if primary { 80. } else { 66. };

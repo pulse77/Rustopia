@@ -1122,6 +1122,12 @@ pub(crate) fn default_background(
     }
 }
 
+// Align the account fields to a shared right edge across phone and tablet widths.
+fn account_field(width: f32, left: f32, y: f32, height: f32, mobile: bool) -> Rect {
+    let w = if mobile { width * 0.96 - left } else { 300. * (width / 1024.) };
+    Rect { x: left, y, w, h: height }
+}
+
 pub fn compose(
     c: &mut Canvas,
     res: &Resources,
@@ -1363,21 +1369,17 @@ pub fn compose(
                     if v.auth.account_mode {
                         let gy = bottom;
                         c.text(f, "Grow ID: ", x(512.), gy + 2., s, muted, false);
-                        let growrect = Rect {
-                            x: x(512.) + f.text_width("Grow ID: ", s),
-                            y: gy,
-                            w: x(300.),
-                            h: height + y(5.),
-                        };
+                        let growrect = account_field(
+                            w, x(512.) + f.text_width("Grow ID: ", s),
+                            gy, height + y(5.), cfg!(target_os = "ios"),
+                        );
                         draw_field(c, res, v, 1, growrect, v.auth.username, height, active);
                         let py = gy + y(72.);
                         c.text(f, "Password: ", x(512.), py + 2., s, muted, false);
-                        let passrect = Rect {
-                            x: x(512.) + f.text_width("Password: ", s),
-                            y: py,
-                            w: x(300.),
-                            h: height + y(5.),
-                        };
+                        let passrect = account_field(
+                            w, x(512.) + f.text_width("Password: ", s),
+                            py, height + y(5.), cfg!(target_os = "ios"),
+                        );
                         let pass = "*".repeat(v.auth.password.chars().count());
                         draw_field(c, res, v, 2, passrect, &pass, height, active);
                         let ay = py + y(72.);
@@ -1391,7 +1393,11 @@ pub fn compose(
                             };
                             draw_field(c, res, v, 7, authrect, server, height, active);
                         } else {
-                            c.text(f, "login.growtopiagame.com", x(512.), ay, s, WHITE, false);
+                            let host = "login.growtopiagame.com";
+                            let scale = if cfg!(target_os = "ios") {
+                                s * (w * 0.46 / f.text_width(host, s).max(1.)).min(1.)
+                            } else { s };
+                            c.text(f, host, x(512.), ay, scale, WHITE, false);
                         }
                         bottom = ay + y(104.);
                         if authenticated {
@@ -1901,3 +1907,14 @@ pub(crate) fn wrapped(
 
 #[path = "talk_bubble.rs"]
 mod talk_bubble;
+
+#[test]
+fn phone_account_fields_fit_both_columns() {
+    for w in [768., 1025., 1177., 1242.] {
+        for (label_width, y) in [(125., 120.), (150., 174.)] {
+            let r = account_field(w, w * 0.5 + label_width, y, 36., true);
+            assert!(r.w >= 180. && r.x + r.w <= w);
+            assert!(r.y + r.h < 576.);
+        }
+    }
+}
