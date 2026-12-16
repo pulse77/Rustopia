@@ -236,3 +236,23 @@ fn updates_do_not_spend_the_identity_budget() {
     assert!(confirmation_ready(&State::AwaitWorldSelect, false));
     assert!(confirmation_ready(&State::WorldSelectReady, false));
 }
+
+#[test]
+fn updater_wait_keeps_expiry_and_identity_checks() {
+    use super::state::{AccountInfo, SessionToken};
+    let now=Instant::now();
+    let waiting=|| AuthState::AwaitingGameServer {
+        account:AccountInfo::new("Fixture","test",0),
+        token:SessionToken::new("fixture"),
+        expires_at:now+std::time::Duration::from_secs(120),
+    };
+    let mut timer=None;
+    let mut auth=waiting();
+    for seconds in [0,11,80] {
+        assert_eq!(auth.observe_admission(confirmation_ready(&State::CheckingMedia,false),None,&mut timer,now+std::time::Duration::from_secs(seconds)),Ok(false));
+        assert!(timer.is_none());
+    }
+    assert_eq!(auth.observe_admission(true,Some("Fixture"),&mut timer,now+std::time::Duration::from_secs(81)),Ok(true));
+    assert!(waiting().observe_admission(confirmation_ready(&State::CheckingMedia,true),Some("Other"),&mut timer,now).is_err());
+    assert!(waiting().observe_admission(false,None,&mut timer,now+std::time::Duration::from_secs(121)).is_err());
+}

@@ -1954,6 +1954,13 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
     let was_trading = connection.session.trading();
     let previous = crate::network::auth::diagnostics::stage(&connection.session.state);
     connection.poll();
+    if let Some(screen) = &mut client.login_screen {
+        let progress = connection.update_progress();
+        if screen.progress != progress {
+            screen.progress = progress;
+            client.dirty = true;
+        }
+    }
     if client.live {
         for label in connection.session.admission_events.drain(..) {
             crate::network::auth::diagnostics::record(label);

@@ -56,6 +56,7 @@ pub struct Connection {
     start: Instant,
     media_config: Option<MediaConfig>,
     media_job: Option<media_job::MediaJob>,
+    next_media_log: std::time::Duration,
     pub media_report: Option<media_job::MediaReport>,
     modern_catalog: Option<std::sync::Arc<crate::items::ItemDatabase>>,
     media_template: Option<MediaConfig>,
@@ -121,6 +122,9 @@ impl Connection {
             .filter(|db| db.version >= 12);
         let transport = options.transport;
         let mut session = session::Session::with_options(name, wire_cache, options)?;
+        if session.profile.modern() {
+            session.updater = media_config.clone();
+        }
         session.start_log();
         let (host, peer) = Self::open_transport(endpoint, transport)?;
         Ok(Self {
@@ -132,6 +136,7 @@ impl Connection {
             media_template: media_config.clone(),
             media_config,
             media_job: None,
+            next_media_log: std::time::Duration::ZERO,
             media_report: None,
             modern_catalog,
         })
@@ -222,16 +227,31 @@ impl Connection {
                 .clone()
                 .ok_or("validated item database missing")?;
             self.session.begin_media(self.start.elapsed())?;
+            self.next_media_log = std::time::Duration::ZERO;
             self.media_job = Some(media_job::MediaJob::start(
                 items,
                 config,
                 self.session.cdn.clone(),
             ));
         }
+        if let Some(job) = &self.media_job && self.start.elapsed() >= self.next_media_log {
+            self.next_media_log = self.start.elapsed() + std::time::Duration::from_secs(3);
+            let summary = job.summary();
+            self.session.log.event(format_args!("{summary}"));
+            auth::diagnostics::update(&summary);
+        }
         if let Some(job) = &self.media_job
             && let Some(result) = job.poll()
         {
-            let report = result?;
+            let report = result.map_err(|error| {
+                let summary = format!("media failed {}", job.summary());
+                self.session.log.event(format_args!("{summary}"));
+                auth::diagnostics::update(&summary);
+                error
+            })?;
+            let summary = format!("media ready files={} downloaded={} {}",report.files,report.downloaded,job.summary());
+            self.session.log.event(format_args!("{summary}"));
+            auth::diagnostics::update(&summary);
             if let Some(modern) = self.modern_catalog.take() {
                 let wire = self
                     .session
@@ -292,6 +312,14 @@ impl Connection {
         }
         self.host.flush();
         Ok(())
+    }
+    pub fn update_progress(&self) -> Option<String> {
+        match self.session.state {
+            State::AwaitItems { .. } => Some("Downloading item catalog...".into()),
+            State::CheckingMedia => self.media_job.as_ref().map(|job|job.status()),
+            State::AwaitWorldSelect => Some("Media ready. Waiting for world selection...".into()),
+            _ => None,
+        }
     }
     pub fn status(&self) -> String {
         self.session.status()
