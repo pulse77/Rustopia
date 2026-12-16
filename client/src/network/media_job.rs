@@ -38,7 +38,39 @@ pub struct MediaReport {
     pub files: usize,
     pub downloaded: usize,
 }
+#[derive(Clone, Default)]
+struct Progress {
+    phase: &'static str,
+    done: usize,
+    total: usize,
+    file: String,
+    changed: Option<std::time::Instant>,
+    retries: usize,
+    // No server-supplied names or paths are exported.
+    issue: Option<(&'static str, u16)>,
+}
+
+type Shared = Mutex<Progress>;
+impl Progress {
+    fn begin(&mut self, phase: &'static str, total: usize) {
+        self.phase = phase;
+        self.total = total;
+        self.done = 0;
+        self.file.clear();
+        self.changed = Some(std::time::Instant::now());
+    }
+    fn finished(&mut self) {
+        self.done += 1;
+        self.changed = Some(std::time::Instant::now());
+    }
+    fn stalled(&self, now: std::time::Instant) -> bool {
+        self.changed
+            .is_some_and(|then| now.saturating_duration_since(then) >= Duration::from_secs(75))
+    }
+}
+
 pub struct MediaJob {
+    progress: Arc<Shared>,
     cancel: Arc<AtomicBool>,
     result: Mutex<Receiver<Result<MediaReport, String>>>,
 }
@@ -50,6 +82,9 @@ impl MediaJob {
     ) -> Self {
         let cancel = Arc::new(AtomicBool::new(false));
         let worker_cancel = cancel.clone();
+        let progress = Arc::new(Shared::default());
+        progress.lock().unwrap().begin("Collecting", 0);
+        let worker_progress = progress.clone();
         let (sender, result) = mpsc::channel();
         std::thread::spawn(move || {
             let value = media::collect(&database).and_then(|mut requirements| {
@@ -60,14 +95,36 @@ impl MediaJob {
                     cdn.as_ref(),
                     &worker_cancel,
                     database.version == 27,
+                    &worker_progress,
                 )
             });
             let _ = sender.send(value);
         });
         Self {
             cancel,
+            progress,
             result: Mutex::new(result),
         }
+    }
+    pub fn status(&self) -> String {
+        let p = self.progress.lock().unwrap();
+        format!(
+            "{} media: {}/{} ({} remaining) - retries {}\n{}",
+            p.phase,
+            p.done,
+            p.total,
+            p.total.saturating_sub(p.done),
+            p.retries,
+            p.file
+        )
+    }
+    pub fn summary(&self) -> String {
+        let p = self.progress.lock().unwrap();
+        let (reason, code) = p.issue.unwrap_or(("none", 0));
+        format!(
+            "media phase={} completed={} total={} retries={} issue={} http={}",
+            p.phase, p.done, p.total, p.retries, reason, code
+        )
     }
     pub fn poll(&self) -> Option<Result<MediaReport, String>> {
         let Ok(receiver) = self.result.lock() else {
@@ -75,7 +132,15 @@ impl MediaJob {
         };
         match receiver.try_recv() {
             Ok(value) => Some(value),
-            Err(mpsc::TryRecvError::Empty) => None,
+            Err(mpsc::TryRecvError::Empty) => {
+                let p = self.progress.lock().unwrap();
+                p.stalled(std::time::Instant::now()).then(|| {
+                    Err(format!(
+                        "Media stalled for 75 seconds while {} {}/{}: {}",
+                        p.phase, p.done, p.total, p.file
+                    ))
+                })
+            }
             Err(mpsc::TryRecvError::Disconnected) => {
                 Some(Err("media worker ended without a result".into()))
             }
@@ -184,7 +249,7 @@ fn run(
     cdn: Option<&(String, String)>,
     cancel: &AtomicBool,
 ) -> Result<MediaReport, String> {
-    resolve(requirements, config, cdn, cancel, false)
+    resolve(requirements, config, cdn, cancel, false, &Shared::default())
 }
 
 fn resolve(
@@ -193,6 +258,7 @@ fn resolve(
     cdn: Option<&(String, String)>,
     cancel: &AtomicBool,
     modern: bool,
+    progress: &Shared,
 ) -> Result<MediaReport, String> {
     let installed = config.assets.join("cache");
     let try_installed = modern && installed.is_dir();
@@ -209,10 +275,17 @@ fn resolve(
         .build()
         .map_err(|_| "cannot create media HTTP client")?;
     let mut report = MediaReport::default();
+    let mut missing = Vec::new();
+    progress
+        .lock()
+        .unwrap()
+        .begin("Checking", requirements.len());
     // Native consumes the update queue from the back. Local hashes remain exact.
     for requirement in requirements.iter().rev() {
         cancelled(cancel)?;
+        progress.lock().unwrap().file.clone_from(&requirement.path);
         let status = media::validate_local(requirement, &config.assets, &config.cache)?;
+        progress.lock().unwrap().finished();
         if !matches!(status, MediaStatus::Valid { .. }) {
             if try_installed {
                 let path = media::safe_cache_path(&installed, &requirement.path)?;
@@ -236,55 +309,173 @@ fn resolve(
                 continue;
             }
         }
-        match status {
-            MediaStatus::Valid { .. } => {}
-            MediaStatus::Missing | MediaStatus::Mismatch { .. } => {
-                let cdn =
-                    cdn.ok_or("required media needs an update, but acceptance supplied no CDN")?;
-                let url = asset_url(cdn, requirement)?;
-                let response = client
-                    .get(url)
-                    .send()
-                    .map_err(|_| format!("media download failed for {}", requirement.path))?;
-                if !response.status().is_success() {
-                    return Err(format!(
-                        "media download returned HTTP {} for {}",
-                        response.status().as_u16(),
-                        requirement.path
-                    ));
-                }
-                if response
-                    .content_length()
-                    .is_some_and(|length| length > media::MAX_MEDIA_BYTES as u64)
-                {
-                    return Err("media HTTP body exceeds size limit".into());
-                }
-                let mut bytes = Vec::new();
-                response
-                    .take((media::MAX_MEDIA_BYTES + 1) as u64)
-                    .read_to_end(&mut bytes)
-                    .map_err(|_| format!("media download body failed for {}", requirement.path))?;
-                cancelled(cancel)?;
-                media::validate_bytes(requirement, &bytes)?;
-                publish(config, requirement, &bytes, cancel)?;
-                report.downloaded += 1;
-            }
+        if !matches!(status, MediaStatus::Valid { .. }) {
+            missing.push(requirement);
         }
         selected.push(requirement);
     }
+    if !missing.is_empty() {
+        let cdn = cdn.ok_or_else(|| {
+            format!(
+                "No CDN for {} missing media files, starting with {}",
+                missing.len(),
+                missing[0].path
+            )
+        })?;
+        progress.lock().unwrap().begin("Downloading", missing.len());
+        download_all(&client, config, cdn, &missing, cancel, progress)?;
+        report.downloaded = missing.len();
+    }
     // Revalidate all selected paths after publication before reporting readiness.
     report.files = selected.len();
+    progress.lock().unwrap().begin("Verifying", selected.len());
     for requirement in selected {
+        progress.lock().unwrap().file.clone_from(&requirement.path);
         cancelled(cancel)?;
         if !matches!(
             media::validate_local(requirement, &config.assets, &config.cache)?,
             MediaStatus::Valid { .. }
         ) {
-            return Err("media changed during validation".into());
+            return Err(format!(
+                "Media changed during verification: {}",
+                requirement.path
+            ));
         }
+        progress.lock().unwrap().finished();
     }
     Ok(report)
 }
+// Two concurrent bodies cap resident download bytes while overlapping CDN
+// latency. collect() deduplicates confined paths before this queue is built.
+fn download_all(
+    client: &Client,
+    config: &MediaConfig,
+    cdn: &(String, String),
+    files: &[&MediaRequirement],
+    cancel: &AtomicBool,
+    progress: &Shared,
+) -> Result<(), String> {
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let failure = Mutex::new(None);
+    std::thread::scope(|scope| {
+        for _ in 0..files.len().min(2) {
+            scope.spawn(|| {
+                while !cancel.load(Ordering::Relaxed) && failure.lock().unwrap().is_none() {
+                    let Some(&file) = files.get(next.fetch_add(1, Ordering::Relaxed)) else {
+                        break;
+                    };
+                    progress.lock().unwrap().file.clone_from(&file.path);
+                    match fetch(client, config, cdn, file, cancel, progress) {
+                        Ok(()) => progress.lock().unwrap().finished(),
+                        Err(error) => {
+                            failure.lock().unwrap().get_or_insert(error);
+                            break;
+                        }
+                    }
+                }
+            });
+        }
+    });
+    if let Some(error) = failure.into_inner().unwrap() {
+        return Err(error);
+    }
+    cancelled(cancel)
+}
+
+fn retry_http(code: u16) -> bool {
+    matches!(code, 408 | 429 | 500 | 502 | 503 | 504)
+}
+
+fn fetch(
+    client: &Client,
+    config: &MediaConfig,
+    cdn: &(String, String),
+    file: &MediaRequirement,
+    cancel: &AtomicBool,
+    progress: &Shared,
+) -> Result<(), String> {
+    let url = asset_url(cdn, file)?;
+    for attempt in 1..=3 {
+        cancelled(cancel)?;
+        let (kind, code, transient) = match client.get(url.clone()).send() {
+            Err(e) => (
+                if e.is_timeout() {
+                    "timeout"
+                } else {
+                    "transport"
+                },
+                0,
+                e.is_timeout() || e.is_connect() || e.is_request(),
+            ),
+            Ok(response) if !response.status().is_success() => {
+                let code = response.status().as_u16();
+                ("HTTP", code, retry_http(code))
+            }
+            Ok(response) => {
+                if response
+                    .content_length()
+                    .is_some_and(|n| n > media::MAX_MEDIA_BYTES as u64)
+                {
+                    progress.lock().unwrap().issue = Some(("oversize", 0));
+                    return Err(format!("Media body exceeds size limit: {}", file.path));
+                }
+                let mut bytes = Vec::new();
+                if response
+                    .take((media::MAX_MEDIA_BYTES + 1) as u64)
+                    .read_to_end(&mut bytes)
+                    .is_ok()
+                {
+                    cancelled(cancel)?;
+                    media::validate_bytes(file, &bytes).inspect_err(|_| {
+                        progress.lock().unwrap().issue = Some(("validation", 0))
+                    })?;
+                    return publish(config, file, &bytes, cancel).map_err(|e| {
+                        progress.lock().unwrap().issue = Some(("publish", 0));
+                        format!("Could not publish {}: {e}", file.path)
+                    });
+                }
+                ("interrupted body", 0, true)
+            }
+        };
+        progress.lock().unwrap().issue = Some((kind, code));
+        if !transient || attempt == 3 {
+            let status = if code == 0 {
+                String::new()
+            } else {
+                format!(" {code}")
+            };
+            return Err(format!(
+                "Media {kind}{status} for {} after {attempt} attempt(s)",
+                file.path
+            ));
+        }
+        progress.lock().unwrap().retries += 1;
+        for _ in 0..(attempt * 5) {
+            cancelled(cancel)?;
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+    unreachable!()
+}
+
+// Reuse only the exact server-requested catalog, never a version guess.
+// Normal session parsing is still required before installing these bytes.
+pub(super) fn catalog(config: &MediaConfig, hash: u32) -> Option<Vec<u8>> {
+    let path = media::safe_cache_path(&config.cache, &format!("catalog/{hash:08x}.dat")).ok()?;
+    let bytes = super::read_items(&path).ok()?;
+    (crate::items::hash(&bytes) == hash).then_some(bytes)
+}
+
+pub(super) fn save_catalog(config: &MediaConfig, hash: u32, bytes: &[u8]) -> Result<(), String> {
+    prepare_cache(config)?;
+    let file = MediaRequirement {
+        path: format!("catalog/{hash:08x}.dat"),
+        hash,
+    };
+    media::validate_bytes(&file, bytes)?;
+    publish(config, &file, bytes, &AtomicBool::new(false))
+}
+
 static TEMP_SERIAL: AtomicU64 = AtomicU64::new(0);
 fn publish(
     config: &MediaConfig,
@@ -487,5 +678,82 @@ mod tests {
         assert!(!roots.config.needs_file("Audio/ogg/choir2.ogg"));
         assert!(roots.config.needs_file("game/audio.rttex"));
         assert!(roots.config.needs_file("audiofx/icon.rttex"));
+    }
+
+    #[test]
+    fn catalog_overlay_is_hash_bound_and_rejects_corruption() {
+        let roots = TestRoots::new();
+        let data = b"validated wire catalog";
+        let hash = crate::items::hash(data);
+        assert!(save_catalog(&roots.config, hash, b"bad").is_err());
+        save_catalog(&roots.config, hash, data).unwrap();
+        assert_eq!(
+            catalog(&roots.config, hash).as_deref(),
+            Some(data.as_slice())
+        );
+        assert!(catalog(&roots.config, hash ^ 1).is_none());
+        fs::write(
+            roots.config.cache.join(format!("catalog/{hash:08x}.dat")),
+            b"broken",
+        )
+        .unwrap();
+        assert!(catalog(&roots.config, hash).is_none());
+    }
+
+    #[test]
+    fn watchdog_tracks_completed_files_and_summary_omits_paths() {
+        let mut p = Progress::default();
+        p.begin("Downloading", 4);
+        p.file = "private-path".into();
+        let since = p.changed.unwrap();
+        assert!(!p.stalled(since + Duration::from_secs(74)));
+        assert!(p.stalled(since + Duration::from_secs(75)));
+        p.finished();
+        let (_tx, rx) = mpsc::channel();
+        let job = MediaJob {
+            progress: Arc::new(Mutex::new(p)),
+            result: Mutex::new(rx),
+            cancel: Arc::new(AtomicBool::new(false)),
+        };
+        assert!(job.status().contains("3 remaining"));
+        assert!(job.status().contains("private-path"));
+        assert!(!job.summary().contains("private-path"));
+    }
+
+    #[test]
+    fn transient_http_retries_then_publishes_only_verified_bytes() {
+        let roots = TestRoots::new();
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let cdn = (listener.local_addr().unwrap().to_string(), "/".into());
+        let worker = std::thread::spawn(move || {
+            for status in ["503 Unavailable", "200 OK"] {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut request = [0; 2048];
+                stream.read(&mut request).unwrap();
+                write!(
+                    stream,
+                    "HTTP/1.1 {status}\r\nContent-Length: 4\r\nConnection: close\r\n\r\ngood"
+                )
+                .unwrap();
+            }
+        });
+        let req = MediaRequirement {
+            path: "game/test.rttex".into(),
+            hash: crate::items::hash(b"good"),
+        };
+        let progress = Shared::default();
+        let result = resolve(
+            &[req],
+            &roots.config,
+            Some(&cdn),
+            &AtomicBool::new(false),
+            false,
+            &progress,
+        )
+        .unwrap();
+        worker.join().unwrap();
+        assert_eq!(result.downloaded, 1);
+        assert_eq!(progress.lock().unwrap().retries, 1);
+        assert!(!retry_http(404));
     }
 }

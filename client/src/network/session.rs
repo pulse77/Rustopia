@@ -199,6 +199,7 @@ pub struct Session {
     pickup_pending: std::collections::BTreeMap<u32, Duration>,
     validation_pending: Option<String>,
     cache: Option<Vec<u8>>,
+    pub(super) updater: Option<super::MediaConfig>,
     outgoing: OutgoingQueue,
     name: String,
     deadline: Option<Duration>,
@@ -277,6 +278,7 @@ impl Session {
             pickup_pending: std::collections::BTreeMap::new(),
             validation_pending: None,
             cache,
+            updater: None,
             outgoing: OutgoingQueue::default(),
             name: name.into(),
             deadline: Some(Duration::from_secs(10)),
@@ -1280,7 +1282,8 @@ impl Session {
                     String::from_utf8(prefix.clone()).map_err(|_| "CDN prefix is not UTF-8")?,
                 ));
             }
-            if let Some(bytes) = self.cache.take().filter(|bytes| items::hash(bytes) == hash) {
+            if let Some(bytes) = self.cache.take().filter(|bytes| items::hash(bytes) == hash)
+                .or_else(||self.updater.as_ref().and_then(|cfg| super::media_job::catalog(cfg,hash))) {
                 self.install_items(bytes.into(), hash, ItemSource::Cached)?;
             } else {
                 self.state = State::AwaitItems { hash };
@@ -2087,6 +2090,14 @@ impl Session {
     ) -> Result<(), String> {
         let database = ItemDatabase::parse_for_profile(&bytes, self.profile)
             .map_err(|error| format!("invalid item database: {error}"))?;
+        let info = format!("items validated source={source:?} version={} count={} bytes={}",
+            database.version, database.records.len(), bytes.len());
+        self.log.event(format_args!("{info}"));
+        super::auth::diagnostics::update(&info);
+        if source == ItemSource::Downloaded && let Some(config) = &self.updater
+            && super::media_job::save_catalog(config,expected_hash,&bytes).is_err() {
+            super::auth::diagnostics::record("catalog cache write failed");
+        }
         self.state = State::ItemsValidated {
             hash: expected_hash,
             version: database.version,
@@ -2109,7 +2120,8 @@ impl Session {
             return Err("media validation requires validated items".into());
         }
         self.state = State::CheckingMedia;
-        self.deadline = Some(now + Duration::from_secs(120));
+        // A separate worker watchdog handles no-progress stalls.
+        self.deadline = Some(now + Duration::from_secs(900));
         Ok(())
     }
     pub fn media_ready(&mut self, now: Duration) -> Result<(), String> {
@@ -2549,6 +2561,17 @@ mod tests {
         assert_eq!(s.world_select.as_deref(), Some(&b"default|TEST\n"[..]));
         s.tick(Duration::from_secs(1000)).unwrap();
         assert_eq!(s.state, State::WorldSelectReady);
+    }
+    #[test]
+    fn media_gate_has_a_hard_limit_independent_of_confirmation() {
+        let bytes = fixture();
+        let mut s = login(Some(bytes.clone()), items::hash(&bytes));
+        s.begin_media(Duration::ZERO).unwrap();
+        s.tick(Duration::from_secs(121)).unwrap();
+        assert_eq!(s.state,State::CheckingMedia);
+        s.tick(Duration::from_secs(900)).unwrap();
+        assert!(matches!(s.state,State::Failed(_)));
+        assert!(s.media_ready(Duration::from_secs(901)).is_err());
     }
     #[test]
     fn cancelled_or_failed_media_never_enters_game() {
