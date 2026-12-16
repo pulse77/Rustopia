@@ -175,7 +175,7 @@ impl Controller {
             return Progress::Ended(status);
         }
         match self.state.observe_admission(
-            session.state.admitted(),
+            confirmation_ready(&session.state, session.confirmed_account.is_some()),
             session.confirmed_account.as_deref(),
             &mut self.confirmation,
             now,
@@ -216,4 +216,23 @@ mod tests {
         assert_eq!(controller.state, AuthState::Cancelled);
         assert!(!controller.cancel());
     }
+}
+
+
+// The updater has its own deadlines. Validate an early identity immediately,
+// including a mismatched name, but don't charge downloads to the identity timer.
+fn confirmation_ready(state: &State, identity_received: bool) -> bool {
+    state.admitted() && (identity_received || !matches!(state,
+        State::AwaitItems { .. } | State::ItemsValidated { .. } | State::CheckingMedia))
+}
+
+#[test]
+fn updates_do_not_spend_the_identity_budget() {
+    for state in [State::AwaitItems { hash: 1 }, State::CheckingMedia] {
+        assert!(!confirmation_ready(&state, false));
+        assert!(confirmation_ready(&state, true));
+    }
+    assert!(!confirmation_ready(&State::AwaitAcceptance, true));
+    assert!(confirmation_ready(&State::AwaitWorldSelect, false));
+    assert!(confirmation_ready(&State::WorldSelectReady, false));
 }
