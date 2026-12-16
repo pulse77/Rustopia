@@ -964,7 +964,8 @@ impl Client {
                     if let Some(screen) = &mut self.login_screen
                         && matches!(error, AuthError::Timeout | AuthError::Unavailable(_))
                     {
-                        if !screen.retry(time, &error.message()) {
+                        let limit = if self.auth_web { login_screen::WEB_RETRIES } else { login_screen::RETRIES };
+                        if !screen.retry(time, &error.message(), limit) {
                             self.login_screen = None;
                             self.message = Some(error.message());
                         } else {
@@ -2047,7 +2048,7 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
                 // Retrying a web sign-in would reopen its window unasked.
                 if transient && check.started.is_none() && !client.auth_web
                     && let Some(screen) = &mut client.login_screen
-                    && screen.retry(time.elapsed_secs(), "Game connection interrupted.") {
+                    && screen.retry(time.elapsed_secs(), "Game connection interrupted.", login_screen::RETRIES) {
                     client.message = None;
                     client.dirty = true;
                     return;

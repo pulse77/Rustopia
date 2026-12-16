@@ -267,7 +267,9 @@ fn resolve(
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(Duration::from_secs(5))
-        .timeout(Duration::from_secs(20))
+        // Parallel files share the line, so a large one needs longer. Stay below
+        // the 75-second stall watchdog.
+        .timeout(Duration::from_secs(60))
         .build()
         .map_err(|_| "cannot create media HTTP client")?;
     let mut report = MediaReport::default();
@@ -341,8 +343,10 @@ fn resolve(
     }
     Ok(report)
 }
-// Two concurrent bodies cap resident download bytes while overlapping CDN
-// latency. collect() deduplicates confined paths before this queue is built.
+// Most files are small, so CDN latency dominates and overlapping requests pay
+// off. Each worker holds one body, at most MAX_MEDIA_BYTES. collect()
+// deduplicates confined paths before this queue is built.
+const DOWNLOAD_WORKERS: usize = 8;
 fn download_all(
     client: &Client,
     config: &MediaConfig,
@@ -354,7 +358,7 @@ fn download_all(
     let next = std::sync::atomic::AtomicUsize::new(0);
     let failure = Mutex::new(None);
     std::thread::scope(|scope| {
-        for _ in 0..files.len().min(2) {
+        for _ in 0..files.len().min(DOWNLOAD_WORKERS) {
             scope.spawn(|| {
                 while !cancel.load(Ordering::Relaxed) && failure.lock().unwrap().is_none() {
                     let Some(&file) = files.get(next.fetch_add(1, Ordering::Relaxed)) else {
@@ -781,6 +785,57 @@ mod tests {
         assert!(job.status().contains("3 remaining"));
         assert!(job.status().contains("private-path"));
         assert!(!job.summary().contains("private-path"));
+    }
+
+    /// Run with --nocapture for the elapsed time. The delay and size resemble
+    /// the official CDN: about 90 ms a request, median file 18 KB.
+    #[test]
+    fn downloads_overlap_up_to_the_worker_limit() {
+        const FILES: usize = 96;
+        let roots = TestRoots::new();
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let cdn = (listener.local_addr().unwrap().to_string(), "/".into());
+        let body = vec![7; 18 * 1024];
+        let requirements: Vec<_> = (0..FILES)
+            .map(|n| MediaRequirement {
+                path: format!("game/file{n}.rttex"),
+                hash: crate::items::hash(&body),
+            })
+            .collect();
+        let active = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let peak = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let (seen, served) = (active.clone(), peak.clone());
+        std::thread::spawn(move || {
+            for stream in listener.incoming().take(FILES) {
+                let (mut stream, body) = (stream.unwrap(), body.clone());
+                let (active, peak) = (seen.clone(), served.clone());
+                std::thread::spawn(move || {
+                    let mut request = [0; 2048];
+                    let _ = stream.read(&mut request).unwrap();
+                    peak.fetch_max(active.fetch_add(1, Ordering::SeqCst) + 1, Ordering::SeqCst);
+                    std::thread::sleep(Duration::from_millis(90));
+                    active.fetch_sub(1, Ordering::SeqCst);
+                    write!(
+                        stream,
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        body.len()
+                    )
+                    .unwrap();
+                    stream.write_all(&body).unwrap();
+                });
+            }
+        });
+        let start = std::time::Instant::now();
+        let report = run(
+            &requirements,
+            &roots.config,
+            Some(&cdn),
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+        println!("{FILES} files in {} ms", start.elapsed().as_millis());
+        assert_eq!((report.files, report.downloaded), (FILES, FILES));
+        assert_eq!(peak.load(Ordering::SeqCst), DOWNLOAD_WORKERS);
     }
 
     #[test]

@@ -1,7 +1,7 @@
 # Google (and Apple) sign-in on Windows
 
 **Date:** 2026-12-16. Investigated, then implemented in the Rust client the same day. A real Google account
-has completed the web part. The game server accepting its token is still unverified.
+has completed the whole login, through to the world list and a world.
 
 ## Result
 
@@ -70,7 +70,7 @@ Windows only). Connect keeps the HTTP-only Grow ID path unchanged.
   the window stayed open on the JSON. Whether the encrypted segment or query of the native URL contains that word
   was not determined.
 - `success` yields the token and goes to the same discovered server as `ltoken|`. `close` or closing the window
-  cancels. `failed` before any page was shown is retried with the usual backoff; later it ends the attempt.
+  cancels. `failed` before any page was shown is retried after 3, 6, 12, 24 and 30 seconds; later it ends the attempt.
 - `unlinked` repeats the dashboard POST without `valKey`, as native `0x14107BAE0` ("Request linking account.")
   does. That `unlinked` triggers this function is inferred from the code, not observed.
 - The login page names no account. `AccountInfo::adopt_name` takes the first name the game server confirms; a later
@@ -96,10 +96,11 @@ must then be toggled visible or it stays paused and blank.
 - The real client opened the window from the menu action, retried two throttled attempts and handled closing it.
 - The dashboard's "Please try login again." follows closely spaced requests and clears within about a minute, which
   fits throttling. Its exact rule is unknown.
+- The live server accepted the Google token and confirmed the account. World selection, joining a world and a later
+  reconnect all worked in that run.
 
 ## Not verified
 
-- The game server accepting a Google token and naming the account.
 - Extra pages for a first-time account (`onnameselection` and `unlinked` suggest name and linking steps). If the game
   server does not name such an account within 10 seconds, the client ends the attempt.
 - Apple's pages. They use the same route but were not opened.

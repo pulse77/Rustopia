@@ -3,6 +3,11 @@
 use crate::render::{self, Action, Canvas, Rect, Resources};
 use std::collections::VecDeque;
 
+pub(super) const RETRIES: u32 = 2;
+/// The official login page throttles closely spaced requests for up to a
+/// minute. Five retries wait 3, 6, 12, 24 and 30 seconds.
+pub(super) const WEB_RETRIES: u32 = 5;
+
 #[derive(Default)]
 pub(super) struct Screen {
     lines: VecDeque<String>,
@@ -35,9 +40,9 @@ impl Screen {
         self.scroll = 0;
     }
 
-    pub(super) fn retry(&mut self, now: f32, reason: &str) -> bool {
+    pub(super) fn retry(&mut self, now: f32, reason: &str, limit: u32) -> bool {
         self.progress = None;
-        if self.retries >= 2 { return false; }
+        if self.retries >= limit { return false; }
         let delay = (3u32 << self.retries.min(4)).min(30);
         self.retries = self.retries.saturating_add(1);
         self.log(&format!("{reason} Retrying in {delay}s..."));
@@ -167,15 +172,17 @@ mod tests {
     #[test]
     fn retry_schedule_is_bounded_and_single_shot() {
         let mut s = Screen::default();
-        for n in 0..2 {
-            assert!(s.retry(0., "Network unavailable."));
-            let wait = (3u32 << n.min(4)).min(30) as f32;
-            assert!(!s.due(wait - 0.01));
-            assert!(s.due(wait));
-            assert!(!s.due(wait + 1.));
+        for (limit, waits) in [(RETRIES, &[3., 6.][..]), (WEB_RETRIES, &[3., 6., 12., 24., 30.])] {
+            s = Screen::default();
+            for &wait in waits {
+                assert!(s.retry(0., "Network unavailable.", limit));
+                assert!(!s.due(wait - 0.01));
+                assert!(s.due(wait));
+                assert!(!s.due(wait + 1.));
+            }
+            assert!(!s.retry(0., "Network unavailable.", limit));
+            assert!(!s.due(120.));
         }
-        assert!(!s.retry(0., "Network unavailable."));
-        assert!(!s.due(120.));
     }
     #[test]
     fn login_chat_renders_cancel() {
@@ -189,7 +196,7 @@ mod tests {
         s.log("Getting `wserver address``...");
         s.log("Located server, connecting...");
         s.log("Logging on `wPlayer``...");
-        s.retry(0., "The server did not respond.");
+        s.retry(0., "The server did not respond.", RETRIES);
         s.draw(&mut c, &res);
         assert_eq!(c.hits.len(), 1);
         assert_eq!(c.hits[0].action, Action::AuthCancel);
