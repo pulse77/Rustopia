@@ -1494,7 +1494,7 @@ pub fn compose(
                                 Action::AuthCancel,
                             );
                             bottom += y(120.);
-                        } else if live && cfg!(windows) {
+                        } else if live && cfg!(any(windows, target_os = "ios")) {
                             c.button(
                                 res,
                                 "Google / Apple",
@@ -1520,7 +1520,9 @@ pub fn compose(
                             bottom += y(70.);
                         }
                     }
-                    let explanation = if live {
+                    let explanation = if live && cfg!(target_os = "ios") {
+                        "Google / Apple tests the system browser only. It cannot sign you into the game yet."
+                    } else if live {
                         "Connect signs you in over HTTPS and looks up the game server. Google / Apple opens the official login page. Live access is experimental."
                     } else if v.auth.account_mode {
                         "Private test accounts only. Do not enter a real Grow ID password here."

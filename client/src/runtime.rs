@@ -1464,8 +1464,16 @@ impl Client {
             }
             Action::WebSignIn => {
                 if self.live && !self.auth.state.is_busy() && !self.auth.state.is_authenticated() {
-                    self.auth_web = true;
-                    self.begin_auth();
+                    #[cfg(target_os = "ios")]
+                    {
+                        self.focused = None;
+                        crate::ios::browser_test();
+                    }
+                    #[cfg(windows)]
+                    {
+                        self.auth_web = true;
+                        self.begin_auth();
+                    }
                 }
             }
             Action::Logout => {

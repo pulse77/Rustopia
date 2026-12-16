@@ -71,3 +71,32 @@ fn show_setup(message: &'static str) {
         })
         .run();
 }
+
+unsafe extern "C" {
+    fn rustopia_browser_test();
+    fn rustopia_link_ready(attempt: u64, url: *const std::ffi::c_char, error: i32);
+}
+
+pub fn browser_test() {
+    // The bridge dispatches UIKit operations to the main queue.
+    unsafe { rustopia_browser_test() }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn rustopia_prepare_provider(attempt: u64, apple: i32) {
+    let start = std::thread::Builder::new().spawn(move || {
+        let result = crate::network::official_login::diagnostic_link(apple != 0)
+            .and_then(|url| std::ffi::CString::new(url).map_err(|_| 3));
+        // Objective-C copies the URL before returning. No credentials or
+        // callback data cross this interface.
+        unsafe {
+            match result {
+                Ok(url) => rustopia_link_ready(attempt, url.as_ptr(), 0),
+                Err(code) => rustopia_link_ready(attempt, std::ptr::null(), code),
+            }
+        }
+    });
+    if start.is_err() {
+        unsafe { rustopia_link_ready(attempt, std::ptr::null(), 1) }
+    }
+}

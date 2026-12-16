@@ -39,3 +39,20 @@ cancellation and server-confirmed account state separately on a device.
 A 110-second USB log check on the paired iPhone retained only fixed
 event labels. Only the game name matched. No sign-in action was confirmed
 during that window. This result cannot exclude any return mechanism.
+
+## Diagnostic branch
+
+On iOS, choose Live, Google / Apple, then a provider. The diagnostic uses
+the desktop discovery and dashboard profile as a control. It starts an
+ephemeral ASWebAuthenticationSession at the dashboard's validated provider
+link. Safari does not inherit the dashboard HTTP client's cookies. A failure
+may therefore indicate a session boundary or platform difference.
+
+Close the provider sheet before entering credentials. Check the result
+panel, then repeat with the other provider. The system watches only for the
+personal.growtopia.rewrite scheme during this session. Nothing asks the
+service to redirect there. No callback payload is consumed or recorded.
+Check that cancelling dashboard loading cannot reopen the sheet, that
+Custom mode hides the button, and that ordinary Grow ID remains separate.
+The unsigned IPA keeps the iOS branch's original identifier. Reuse the
+existing signing team and signing tool settings when installing an update.

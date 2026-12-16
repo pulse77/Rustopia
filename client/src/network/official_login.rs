@@ -624,3 +624,55 @@ mod tests {
         assert_eq!(resolve_url("https://example.com/a/b?x=1", "c").unwrap(), "https://example.com/a/c");
     }
 }
+
+// Only accept the official dashboard's provider launch links. Never forward
+// custom schemes, arbitrary hosts, or a return URL supplied by the user.
+#[cfg(any(test, target_os = "ios"))]
+fn provider_link(html: &str, apple: bool) -> Option<String> {
+    let path = if apple { "/apple/redirect" } else { "/google/redirect" };
+    html.match_indices("<a ").find_map(|(at, _)| {
+        let tag = html[at..].split_once('>')?.0;
+        let href = attribute(tag, "href")?;
+        let url = reqwest::Url::parse(&href).ok()?;
+        if trusted_host(&href).ok()? != "login.growtopiagame.com"
+            || url.path() != path || url.fragment().is_some() {
+            return None;
+        }
+        let mut pairs = url.query_pairs();
+        let (key, value) = pairs.next()?;
+        (key == "token" && !value.is_empty() && pairs.next().is_none()).then_some(href)
+    })
+}
+
+#[cfg(target_os = "ios")]
+pub(crate) fn diagnostic_link(apple: bool) -> Result<String, i32> {
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let mut http = Http::new(&cancel).map_err(|_| 1)?;
+    let route = discover(&mut http, &mut Failure::at("discovery")).map_err(|_| 1)?;
+    if route.login_url != "login.growtopiagame.com" || route.maintenance.is_some() {
+        return Err(1);
+    }
+    // Keep the known desktop web profile as a control until iOS is observed.
+    let page = http.post(&dashboard_url(&route.login_url), BROWSER_AGENT,
+        dashboard_body(&route.meta, 0), &[]).map_err(|_| 2)?;
+    if !page.status.is_success() || trusted_host(&page.final_url).ok().as_deref() != Some("login.growtopiagame.com") {
+        return Err(2);
+    }
+    provider_link(&page.body, apple).ok_or(3)
+}
+
+#[test]
+fn ios_browser_links() {
+    let root = "https://login.growtopiagame.com";
+    for (name, apple) in [("google", false), ("apple", true)] {
+        let good = format!("{root}/{name}/redirect?token=synthetic");
+        let html = format!("<a class='provider' href='{good}'>Continue</a>");
+        assert_eq!(provider_link(&html, apple), Some(good.clone()));
+        assert_eq!(provider_link(&html, !apple), None);
+        for bad in [good.replace("https:", "http:"), good.replace(".com", ".com.invalid"),
+            good.replace("redirect", "callback"), good.replace("synthetic", ""),
+            format!("{good}&amp;next=other"), format!("{good}#fragment")] {
+            assert!(provider_link(&format!("<a href='{bad}'>"), apple).is_none());
+        }
+    }
+}
