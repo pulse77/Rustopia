@@ -80,4 +80,6 @@ Do not use it for refactoring, scripts written from scratch, business-logic debu
 - Audit the full feature family whenever implementing or fixing behavior. Follow the shared native dispatcher and its related branches, item families, conditions and exceptions. Compare those paths against the client, reuse common logic, add representative regression tests, and explicitly record any unresolved cases before claiming coverage.
 
 # Repository
+Before committing or publishing, check all changes, including logs, captures, screenshots and redaction scripts, for personal paths, usernames, machine identifiers, credentials and tokens. Replace sensitive values with relative paths or synthetic data, or keep the files private.
+
 Periodically stage and commit stages to the repository for version control.
