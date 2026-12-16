@@ -3,7 +3,10 @@ use crate::{
     assets::{self, BitmapFont, TextureData},
     save::TitleSettings,
 };
-use std::{collections::HashMap, path::Path};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+};
 
 #[cfg(test)]
 #[path = "render_tests.rs"]
@@ -258,6 +261,23 @@ pub struct Resources {
     pub big: BitmapFont,
     clouds: Vec<Cloud>,
 }
+/// Custom title artwork: beside the executable, then in the game asset folder
+/// (how iPhone users import it), then in the build workspace.
+fn custom_art(root: &Path, name: &str) -> PathBuf {
+    let bundled = std::env::current_exe().ok();
+    bundled
+        .as_deref()
+        .and_then(Path::parent)
+        .into_iter()
+        .chain([root])
+        .map(|dir| dir.join("assets").join(name))
+        .find(|path| path.is_file())
+        .unwrap_or_else(|| {
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../gameFiles/assets")
+                .join(name)
+        })
+}
 impl Resources {
     pub fn load(root: &Path) -> Result<Self, String> {
         let mut textures = HashMap::new();
@@ -297,19 +317,7 @@ impl Resources {
             );
         }
         if CUSTOM_SCREEN {
-            let bundled = std::env::current_exe().ok();
-            let asset = |name: &str| {
-                bundled
-                    .as_deref()
-                    .and_then(Path::parent)
-                    .map(|dir| dir.join("assets").join(name))
-                    .filter(|path| path.is_file())
-                    .unwrap_or_else(|| {
-                        Path::new(env!("CARGO_MANIFEST_DIR"))
-                            .join("../gameFiles/assets")
-                            .join(name)
-                    })
-            };
+            let asset = |name: &str| custom_art(root, name);
             // Keep a complete set separate from the world textures. Generated
             // hills are numbered from far to near, opposite the RTTEX files.
             let layers = [
@@ -1921,5 +1929,21 @@ fn phone_account_fields_fit_both_columns() {
             assert!(r.w >= 180. && r.x + r.w <= w);
             assert!(r.y + r.h < 576.);
         }
+    }
+}
+
+#[cfg(test)]
+mod custom_art_tests {
+    #[test]
+    fn artwork_is_found_in_the_imported_asset_folder() {
+        let root = std::env::temp_dir().join(format!("rustopia-art-{}", std::process::id()));
+        let name = "custom-art-lookup-test.png";
+        assert!(!super::custom_art(&root, name).is_file());
+        std::fs::create_dir_all(root.join("assets")).unwrap();
+        let file = root.join("assets").join(name);
+        std::fs::write(&file, b"art").unwrap();
+        let found = super::custom_art(&root, name);
+        std::fs::remove_dir_all(&root).unwrap();
+        assert_eq!(found, file);
     }
 }

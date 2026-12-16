@@ -290,7 +290,9 @@ executable in `target/release/` or copy it to `dist/`.
 
 - `true` (default) shows the adjusted Rustopia logo and `1.0`. The client looks
   for `assets/rustopia_logo_gemini1.jpeg` beside the executable first, then in
-  the build workspace under `gameFiles/assets/`. If absent, the original logo
+  `assets/` inside the game asset directory (on iPhone,
+  `GrowtopiaAssets/assets/`), then in the build workspace under
+  `gameFiles/assets/`. If absent, the original logo
   appears with the custom version label.
 - `false` skips custom asset loading and restores the original logo, its
   717 x 302 layout and the `V2.994` label.
