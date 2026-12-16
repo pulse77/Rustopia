@@ -23,3 +23,7 @@ opt-level = 3
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Security_Credentials"] }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+raw-window-handle = "0.6.2"
+objc2-ui-kit = { version = "0.2.2", default-features = false, features = ["std", "UIView", "UIGeometry", "UIKeyboardLayoutGuide", "UILayoutGuide", "UITrackingLayoutGuide"] }

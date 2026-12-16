@@ -2182,12 +2182,12 @@ fn move_players(
     server: Res<AssetServer>,
     time: Res<Time>,
     keys: Res<ButtonInput<KeyCode>>,
-    window: Single<&Window, With<PrimaryWindow>>,
+    #[cfg(not(target_os = "ios"))] window: Single<&Window, With<PrimaryWindow>>,
     mut client: ResMut<Client>,
     #[cfg(target_os = "ios")] pad: Res<mobile::Pad>,
 ) {
     #[cfg(target_os = "ios")]
-    let window = mobile::View::new(&window, pad.point);
+    let window = pad.view.with_point(pad.point);
     let no_audio = client.no_audio;
     let sfx_volume = client.settings.sfx_volume;
     if let Some(connection) = &mut client.connection {
@@ -2355,7 +2355,7 @@ fn input(
     time: Res<Time>,
     mut client: ResMut<Client>,
     frame: Res<Frame>,
-    window: Single<&Window, With<PrimaryWindow>>,
+    #[cfg(not(target_os = "ios"))] window: Single<&Window, With<PrimaryWindow>>,
     keys: Res<ButtonInput<KeyCode>>,
     #[cfg(not(target_os = "ios"))] mouse: Res<ButtonInput<MouseButton>>,
     mut chars: MessageReader<KeyboardInput>,
@@ -2366,7 +2366,7 @@ fn input(
     #[cfg(target_os = "ios")] pad: Res<mobile::Pad>,
 ) {
     #[cfg(target_os = "ios")]
-    let window = mobile::View::new(&window, pad.point);
+    let window = pad.view.with_point(pad.point);
     #[cfg(target_os = "ios")]
     let mouse = &pad.mouse;
     let now = time.elapsed_secs();
@@ -3067,15 +3067,16 @@ fn input(
 }
 fn draw(
     time: Res<Time>,
-    window: Single<&Window, With<PrimaryWindow>>,
+    #[cfg(not(target_os = "ios"))] window: Single<&Window, With<PrimaryWindow>>,
     mut client: ResMut<Client>,
     mut frame: ResMut<Frame>,
     mut images: ResMut<Assets<Image>>,
     mut sprite: Single<&mut Sprite, With<Screen>>,
+    #[cfg(target_os = "ios")] mut transform: Single<&mut Transform, With<Screen>>,
     #[cfg(target_os = "ios")] pad: Res<mobile::Pad>,
 ) {
     #[cfg(target_os = "ios")]
-    let window = mobile::View::new(&window, pad.point);
+    let window = pad.view.with_point(pad.point);
     let now = time.elapsed_secs();
     let w = window.width().round().clamp(1., 3840.) as u32;
     let h = window.height().round().clamp(1., 2160.) as u32;
@@ -3208,7 +3209,7 @@ fn draw(
         }
     }
     #[cfg(target_os = "ios")]
-    { sprite.custom_size = Some(window.size); }
+    window.present(&mut sprite, &mut transform);
     #[cfg(not(target_os = "ios"))]
     { sprite.custom_size = Some(Vec2::new(window.width(), window.height())); }
     frame.last_time = now;

@@ -2,37 +2,95 @@ use super::*;
 use bevy::input::touch::{TouchInput, TouchPhase};
 use std::collections::BTreeMap;
 
-// Keep the canvas in landscape design units, independent of Retina density.
+#[derive(Clone, Copy, Default, PartialEq)]
+struct Metrics {
+    screen: Vec2,
+    scale: f32,
+    // UIKit points, left/top/right/bottom
+    insets: [f32; 4],
+    keyboard: f32,
+}
+
+#[cfg(target_os = "ios")]
+fn native_metrics(entity: Entity, metrics: &mut Metrics) {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    bevy::winit::WINIT_WINDOWS.with(|windows| {
+        let windows = windows.borrow();
+        let Some(window) = windows.get_window(entity) else {
+            return;
+        };
+        let Ok(handle) = window.window_handle() else {
+            return;
+        };
+        let RawWindowHandle::UiKit(handle) = handle.as_raw() else {
+            return;
+        };
+        // SAFETY: touches is main-thread only. The borrowed winit window
+        // owns this UIView throughout the call. Deployment minimum is iOS 16.
+        unsafe {
+            let view = handle.ui_view.cast::<objc2_ui_kit::UIView>().as_ref();
+            let i = view.safeAreaInsets();
+            metrics.insets = [i.left as f32, i.top as f32, i.right as f32, i.bottom as f32];
+            let frame = view.keyboardLayoutGuide().layoutFrame();
+            if frame.size.height > 0. && frame.origin.y > 0. {
+                metrics.keyboard = frame.origin.y as f32;
+            }
+        }
+    });
+}
+
+// Sprite cropping and touch inversion use the same source rectangle.
+// Keyboard movement never changes the canvas or the gameplay camera.
+#[derive(Default, Clone, Copy, PartialEq)]
 pub(super) struct View {
     pub focused: bool,
-    pub size: Vec2,
+    metrics: Metrics,
+    size: Vec2,
     logical: Vec2,
     offset: Vec2,
+    crop: f32,
+    visible: f32,
     pointer: Option<Vec2>,
 }
 
 impl View {
-    pub fn new(window: &Window, pointer: Option<Vec2>) -> Self {
-        let physical = window.size().max(Vec2::ONE);
-        // Conservative symmetric margins for either notch orientation and home indicator.
-        let pad = if physical.x > physical.y * 2.0 {
-            64.
-        } else {
-            8.
-        };
-        let height = (physical.y - 44.).max(1.);
-        let width = (physical.x - pad * 2.).clamp(1., height * 1.8);
-        let size = Vec2::new(width, height);
+    fn layout(metrics: Metrics, field_bottom: Option<f32>, focused: bool) -> Self {
+        let [l, t, r, b] = metrics.insets;
+        let size = (metrics.screen - Vec2::new(l + r, t + b)).max(Vec2::ONE);
+        let logical = Vec2::new((576. * size.x / size.y).round().clamp(1., 3840.), 576.);
+        let visible = ((metrics.keyboard - t) / size.y * logical.y).clamp(1., logical.y);
+        let crop = (field_bottom.unwrap_or(0.) + 12. - visible).clamp(0., logical.y - visible);
         Self {
-            focused: window.focused,
+            focused,
+            metrics,
             size,
-            logical: Vec2::new((576. * width / height).round().max(1.), 576.),
-            offset: (physical - size) / 2.,
-            pointer,
+            logical,
+            offset: Vec2::new(l, t),
+            crop,
+            visible,
+            pointer: None,
         }
     }
+    pub fn with_point(mut self, point: Option<Vec2>) -> Self {
+        self.pointer = point;
+        self
+    }
     fn map(&self, p: Vec2) -> Vec2 {
-        (p - self.offset) * self.logical / self.size
+        (p - self.offset) * self.logical / self.size + Vec2::Y * self.crop
+    }
+    fn displayed(&self) -> Vec2 {
+        Vec2::new(self.size.x, self.size.y * self.visible / self.logical.y)
+    }
+    pub fn present(&self, sprite: &mut Sprite, transform: &mut Transform) {
+        sprite.custom_size = Some(self.displayed());
+        sprite.rect = Some(bevy::math::Rect::new(
+            0.,
+            self.crop,
+            self.logical.x,
+            self.crop + self.visible,
+        ));
+        let delta = self.offset + (self.displayed() - self.metrics.screen) * 0.5;
+        transform.translation = Vec3::new(delta.x, -delta.y, 0.);
     }
     pub fn width(&self) -> f32 {
         self.logical.x
@@ -47,6 +105,8 @@ impl View {
 
 #[derive(Default, Resource)]
 pub(super) struct Pad {
+    pub view: View,
+    diagnostics: bool,
     fingers: BTreeMap<u64, (Vec2, Option<usize>)>,
     pub held: [bool; 4],
     pub jump_edge: bool,
@@ -82,39 +142,68 @@ fn buttons(c: &Client, w: f32) -> [render::Rect; 4] {
 }
 
 pub(super) fn paint(canvas: &mut Canvas, c: &Client, pad: &Pad) {
-    // Keep the active value visible even if UIKit covers the original field.
-    if c.message.is_none() && c.login_screen.is_none() {
-        let text = match c.focused {
-            Some(1) => Some(c.auth_username.clone()),
-            Some(2) => Some("*".repeat(c.auth_password.chars().count())),
-            Some(5) => Some(c.selector.name.clone()),
-            _ if c.hud.chat_open => Some(c.hud.chat_text.clone()),
-            _ => None,
-        };
-        if let Some(value) = text {
-            let w = canvas.width as f32;
-            let start = value.chars().count().saturating_sub((w / 30.) as usize);
-            let tail: String = value.chars().skip(start).collect();
-            canvas.rect(
-                render::Rect {
-                    x: 0.,
-                    y: 0.,
-                    w,
-                    h: 64.,
-                },
-                [10, 30, 54, 255],
-            );
-            canvas.label(&c.resources, &tail, 12., 14., 28., render::WHITE, true);
-            canvas.label(
-                &c.resources,
-                "Done",
-                w - 104.,
-                14.,
-                28.,
-                render::WHITE,
-                true,
-            );
-        }
+    let v = pad.view;
+    let w = v.width();
+    if pad.diagnostics {
+        let m = v.metrics;
+        let px = m.screen * m.scale;
+        let d = v.displayed();
+        let [l, t, r, b] = m.insets;
+        canvas.rect(
+            render::Rect {
+                x: 0.,
+                y: v.crop,
+                w: w - 125.,
+                h: 58.,
+            },
+            [0, 0, 0, 225],
+        );
+        canvas.label(
+            &c.resources,
+            &format!(
+                "{:.0}x{:.0}px  {:.0}x{:.0}pt  {:.2}x  canvas {:.0}x576",
+                px.x, px.y, m.screen.x, m.screen.y, m.scale, w
+            ),
+            6.,
+            v.crop + 3.,
+            18.,
+            render::WHITE,
+            false,
+        );
+        canvas.label(
+            &c.resources,
+            &format!(
+                "view {:.0}x{:.0}  LTRB {l:.0} {t:.0} {r:.0} {b:.0}  keyboard y {:.0}",
+                d.x, d.y, m.keyboard
+            ),
+            6.,
+            v.crop + 29.,
+            18.,
+            render::WHITE,
+            false,
+        );
+    }
+    if editing(c) {
+        canvas.rect(
+            render::Rect {
+                x: w - 120.,
+                y: v.crop,
+                w: 120.,
+                h: 60.,
+            },
+            [10, 30, 54, 255],
+        );
+        canvas.label(
+            &c.resources,
+            "Done",
+            w - 100.,
+            v.crop + 13.,
+            28.,
+            render::WHITE,
+            true,
+        );
+    } else if c.page == Page::Title {
+        canvas.label(&c.resources, "Info", w - 68., 10., 22., render::WHITE, true);
     }
     if !playing(c) {
         return;
@@ -147,6 +236,12 @@ impl Pad {
             TouchPhase::Started => {
                 if let Some(i) = button {
                     self.tapped[i] = true;
+                }
+                if button.is_none() && self.fingers.values().any(|(_, b)| b.is_none()) {
+                    // Preserve gesture ownership even if both touches end before sample().
+                    self.pinch = true;
+                    self.pending = false;
+                    self.point = None;
                 }
                 self.fingers.insert(id, (p, button));
             }
@@ -203,19 +298,69 @@ impl Pad {
     }
 }
 
+fn editing(c: &Client) -> bool {
+    c.message.is_none()
+        && c.login_screen.is_none()
+        && (c.focused.is_some()
+            || c.hud.chat_open
+            || (c.dialog_view.focus.is_some()
+                && c.connection
+                    .as_ref()
+                    .is_some_and(|x| x.session.dialog.is_some())))
+}
+
 pub(super) fn touches(
+    #[cfg(target_os = "ios")] _main: bevy::ecs::system::NonSendMarker,
+    frame: Res<Frame>,
+    #[cfg(target_os = "ios")] entity: Single<Entity, With<PrimaryWindow>>,
     mut pad: ResMut<Pad>,
     mut events: MessageReader<TouchInput>,
     window: Single<&Window, With<PrimaryWindow>>,
     mut c: ResMut<Client>,
     time: Res<Time>,
 ) {
+    let metrics = Metrics {
+        screen: window.size(),
+        scale: window.scale_factor(),
+        keyboard: window.height(),
+        ..default()
+    };
+    #[cfg(target_os = "ios")]
+    let metrics = {
+        let mut next = metrics;
+        native_metrics(*entity, &mut next);
+        next
+    };
+    let field = if editing(&c) {
+        frame
+            .canvas
+            .hits
+            .iter()
+            .filter(|hit| match hit.action {
+                Action::Field(i) => c.focused == Some(i),
+                Action::DialogInput(i) => c.dialog_view.focus == Some(i),
+                Action::WorldChat => c.hud.chat_open,
+                _ => false,
+            })
+            .max_by(|a, b| a.rect.w.total_cmp(&b.rect.w))
+            .map(|hit| hit.rect.y + hit.rect.h)
+    } else {
+        None
+    };
+    let view = View::layout(metrics, field, window.focused);
+    if view != pad.view {
+        *pad = Pad {
+            view,
+            diagnostics: pad.diagnostics,
+            ..default()
+        };
+        c.hud.panel_drag = None;
+        c.dirty = true;
+    }
     if !window.focused {
-        *pad = Pad::default();
         events.clear();
         return;
     }
-    let view = View::new(&window, None);
     let game = playing(&c);
     for e in events.read() {
         let p = view.map(e.position);
@@ -227,20 +372,22 @@ pub(super) fn touches(
             })
             .flatten();
         if e.phase == TouchPhase::Started {
-            if p.min_element() < 0. || p.x >= view.width() || p.y >= view.height() {
+            if p.x < 0. || p.x >= view.width() || p.y < view.crop || p.y >= view.crop + view.visible
+            {
                 continue;
             }
-            if p.y < 64.
-                && c.message.is_none()
-                && c.login_screen.is_none()
-                && (matches!(c.focused, Some(1 | 2 | 5)) || c.hud.chat_open)
-            {
-                if p.x >= view.width() - 120. {
+            if p.y < view.crop + 60. && p.x >= view.width() - 120. {
+                if editing(&c) {
                     c.focused = None;
                     c.hud.chat_open = false;
+                    c.dialog_view.focus = None;
                     c.dirty = true;
+                    continue;
+                } else if c.page == Page::Title {
+                    pad.diagnostics = !pad.diagnostics;
+                    c.dirty = true;
+                    continue;
                 }
-                continue;
             }
             if b.is_none() {
                 pad.point = Some(p);
@@ -250,7 +397,11 @@ pub(super) fn touches(
             }
         }
         if e.phase == TouchPhase::Canceled {
-            *pad = Pad::default();
+            *pad = Pad {
+                view,
+                diagnostics: pad.diagnostics,
+                ..default()
+            };
             c.hud.panel_drag = None;
             continue;
         }
@@ -292,15 +443,7 @@ pub(super) fn touches(
 }
 
 pub(super) fn keyboard(mut window: Single<&mut Window, With<PrimaryWindow>>, c: Res<Client>) {
-    let enabled = window.focused
-        && c.message.is_none()
-        && c.login_screen.is_none()
-        && (c.focused.is_some()
-            || c.hud.chat_open
-            || (c.dialog_view.focus.is_some()
-                && c.connection
-                    .as_ref()
-                    .is_some_and(|x| x.session.dialog.is_some())));
+    let enabled = window.focused && editing(&c);
     if window.ime_enabled != enabled {
         window.ime_enabled = enabled;
     }
@@ -315,19 +458,36 @@ pub(super) fn enter(e: &KeyboardInput) -> bool {
 mod tests {
     use super::*;
     #[test]
-    fn centered_canvas_round_trip() {
-        for (w, h) in [(852, 393), (1024, 768), (667, 375)] {
-            let window = Window {
-                resolution: WindowResolution::new(w, h),
-                ..default()
-            };
-            let v = View::new(&window, None);
-            for f in [Vec2::ZERO, Vec2::splat(0.5), Vec2::ONE] {
-                assert!(v.map(v.offset + f * v.size).distance(f * v.logical) < 0.001);
-            }
-            assert!(v.offset.y >= 21.);
-            if w == 852 {
-                assert!(v.offset.x >= 64.);
+    fn safe_canvas_round_trip() {
+        for (w, h, l, r, b) in [
+            (926., 428., 47., 47., 21.),
+            (852., 393., 59., 59., 21.),
+            (1024., 768., 0., 0., 20.),
+            (667., 375., 0., 0., 0.),
+            (926., 428., 47., 0., 21.),
+        ] {
+            for keyboard in [h, 180.] {
+                let m = Metrics {
+                    screen: Vec2::new(w, h),
+                    scale: 3.,
+                    insets: [l, 0., r, b],
+                    keyboard,
+                };
+                let v = View::layout(m, Some(370.), true);
+                let mut sprite = Sprite::default();
+                let mut transform = Transform::default();
+                v.present(&mut sprite, &mut transform);
+                let d = sprite.custom_size.unwrap();
+                let origin =
+                    (m.screen - d) * 0.5 + transform.translation.truncate() * Vec2::new(1., -1.);
+                assert!(origin.distance(Vec2::new(l, 0.)) < 0.001);
+                assert!((d.x - (w - l - r)).abs() < 0.001);
+                assert!((d.y - keyboard.min(h - b)).abs() < 0.001);
+                let rect = sprite.rect.unwrap();
+                assert!(rect.min.y <= 330. && rect.max.y >= 370.);
+                for f in [Vec2::ZERO, Vec2::splat(0.5), Vec2::ONE] {
+                    assert!(v.map(origin + f * d).distance(rect.min + rect.size() * f) < 0.001);
+                }
             }
         }
     }
@@ -350,6 +510,43 @@ mod tests {
         p.sample(0.);
         assert!(!p.mouse.pressed(MouseButton::Left));
         assert!(p.held[0]);
+    }
+    #[test]
+    fn keyboard_and_rotation_leave_camera_units_stable() {
+        let m = Metrics {
+            screen: Vec2::new(926., 428.),
+            scale: 3.,
+            insets: [47., 0., 47., 21.],
+            keyboard: 428.,
+        };
+        let full = View::layout(m, None, true);
+        assert_eq!(full.logical, Vec2::new(1177., 576.));
+        for y in [350., 240., 156., 428.] {
+            let v = View::layout(Metrics { keyboard: y, ..m }, Some(540.), true);
+            assert_eq!(v.logical, full.logical);
+            assert!(v.crop + v.visible >= 540.);
+            if y == 428. {
+                assert_eq!(v.crop, 0.);
+            }
+        }
+        for insets in [[47., 0., 0., 21.], [0., 0., 47., 21.]] {
+            let v = View::layout(Metrics { insets, ..m }, None, true);
+            assert_eq!(v.map(Vec2::new(insets[0], 0.)), Vec2::ZERO);
+        }
+    }
+    #[test]
+    fn completed_pinch_never_becomes_a_tap() {
+        let mut pad = Pad::default();
+        for i in [0, 1] {
+            pad.pending = true;
+            pad.update(i, TouchPhase::Started, Vec2::X * i as f32, None);
+        }
+        for i in [0, 1] {
+            pad.update(i, TouchPhase::Ended, Vec2::ZERO, None);
+        }
+        pad.sample(1.);
+        assert!(!pad.mouse.pressed(MouseButton::Left));
+        assert!(!pad.pinch);
     }
     #[test]
     fn quick_jump_between_frames_has_one_edge() {
