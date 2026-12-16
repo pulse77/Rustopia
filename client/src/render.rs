@@ -1156,7 +1156,13 @@ pub fn compose(
         } else {
             (original, 717., 302., y(20.))
         };
-        let scale = (w * 0.7 / lw).min(h * 0.4 / lh);
+        let split = cfg!(target_os = "ios") && CUSTOM_SCREEN && w >= 1.2 * h;
+        let (scale, top, center) = if split {
+            let scale = (w * 0.56 / lw).min(h * 0.82 / lh);
+            (scale, (h - lh * scale) * 0.5, w * 0.30)
+        } else {
+            ((w * 0.7 / lw).min(h * 0.4 / lh), top, w * 0.5)
+        };
         let bob = if v.time >= 1.7 {
             y(3.) * (std::f32::consts::PI * (v.time - 1.7)).sin()
         } else {
@@ -1172,7 +1178,7 @@ pub fn compose(
         c.texture(
             logo,
             Rect {
-                x: (w - lw * scale) / 2.,
+                x: center - lw * scale * 0.5,
                 y: top + bob + slide,
                 w: lw * scale,
                 h: lh * scale,
@@ -1191,7 +1197,7 @@ pub fn compose(
         {
             let delay = 0.1 + i as f32 * 0.3;
             let progress = ((v.time - delay) / 0.5).clamp(0., 1.);
-            let bx = w / 2. - w * (1. - progress).powi(2);
+            let bx = w * (if split { 0.79 } else { 0.5 }) - w * (1. - progress).powi(2);
             if CUSTOM_SCREEN {
                 cove::button(c, res, i, name, action, bx, v.hover == Some(action));
                 continue;

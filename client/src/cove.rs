@@ -66,10 +66,12 @@ pub(super) fn button(
 ) {
     let h = c.height as f32;
     let u = (h / 768.).min(c.width as f32 / 430.);
+    let split = cfg!(target_os = "ios") && c.width as f32 >= 1.2 * h;
+    let u = if split { (h / 420.).min(c.width as f32 / 860.) } else { u };
     let primary = index == 0;
     let width = if primary { 320. } else { 252. };
     let height = if primary { 80. } else { 66. };
-    let top = h * 0.525 + [0., 94., 172., 250.][index] * u;
+    let top = (if split { (h - 316. * u) * 0.5 } else { h * 0.525 }) + [0., 94., 172., 250.][index] * u;
     let rect = Rect {
         x: cx - width * u / 2.,
         y: top,

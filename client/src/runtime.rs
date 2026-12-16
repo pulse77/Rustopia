@@ -1,3 +1,7 @@
+#[cfg(any(target_os = "ios", test))]
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+#[path = "mobile.rs"]
+mod mobile;
 #[path = "login_screen.rs"]
 mod login_screen;
 use crate::links::launch as launch_link;
@@ -62,6 +66,12 @@ struct Options {
     auth_dismiss_smoke: bool,
     official_login_probe: Option<String>,
     official_login_connect: bool,
+}
+
+fn is_return(event: &KeyboardInput) -> bool {
+    #[cfg(target_os = "ios")]
+    if mobile::enter(event) { return true; }
+    event.key_code == KeyCode::Enter
 }
 
 fn edit_chat_text(draft: &mut String, event: &KeyboardInput, ctrl: bool) {
@@ -1835,8 +1845,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         println!("Rendered {:?}: {}", opts.page, path.display());
         return Ok(());
     }
-    App::new()
-        .insert_resource(client)
+    let mut app = App::new();
+    #[cfg(target_os = "ios")]
+    app.init_resource::<mobile::Pad>();
+    app.insert_resource(client)
         .insert_resource(Frame {
             canvas,
             image: Handle::default(),
@@ -1869,7 +1881,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .add_systems(
             Update,
             (
+                #[cfg(target_os = "ios")]
+                mobile::touches,
                 input,
+                #[cfg(target_os = "ios")]
+                mobile::keyboard,
                 poll_network,
                 move_players,
                 smoke,
@@ -2025,7 +2041,7 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
         if client.page != Page::WorldSelect {
             client.page = Page::WorldSelect;
             client.message = None;
-            client.focused = Some(5);
+            client.focused = (!cfg!(target_os = "ios")).then_some(5);
             client.selected = true;
             client.selector.waiting = false;
             client.world_edit_time = time.elapsed_secs() - 2.;
@@ -2115,6 +2131,8 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>) {
                 if entering {
                     client.inventory_page = 0;
                     client.hud = Default::default();
+                    #[cfg(target_os = "ios")]
+                    { client.hud.inventory_open = false; }
                 }
                 if !client.world_options {
                     client.page = Page::World;
@@ -2159,7 +2177,10 @@ fn move_players(
     keys: Res<ButtonInput<KeyCode>>,
     window: Single<&Window, With<PrimaryWindow>>,
     mut client: ResMut<Client>,
+    #[cfg(target_os = "ios")] pad: Res<mobile::Pad>,
 ) {
+    #[cfg(target_os = "ios")]
+    let window = mobile::View::new(&window, pad.point);
     let no_audio = client.no_audio;
     let sfx_volume = client.settings.sfx_volume;
     if let Some(connection) = &mut client.connection {
@@ -2190,17 +2211,21 @@ fn move_players(
         .connection
         .as_ref()
         .and_then(|c| c.session.standing_door());
+    #[cfg(target_os = "ios")]
+    let (left, right, jump_hold, jump_edge) = (pad.held[0], pad.held[1], pad.held[3], pad.jump_edge);
+    #[cfg(not(target_os = "ios"))]
+    let (left, right, jump_hold, jump_edge) = (false, false, false, false);
     let up_pressed = keys.just_pressed(KeyCode::ArrowUp);
     let jump = active
-        && (keys.pressed(KeyCode::Space)
+        && (jump_hold || keys.pressed(KeyCode::Space)
             || keys.pressed(KeyCode::KeyW)
             || (door.is_none() && keys.pressed(KeyCode::ArrowUp)));
     let input = crate::avatar::Input {
-        left: active && (keys.pressed(KeyCode::KeyA) || keys.pressed(KeyCode::ArrowLeft)),
-        right: active && (keys.pressed(KeyCode::KeyD) || keys.pressed(KeyCode::ArrowRight)),
+        left: active && (left || keys.pressed(KeyCode::KeyA) || keys.pressed(KeyCode::ArrowLeft)),
+        right: active && (right || keys.pressed(KeyCode::KeyD) || keys.pressed(KeyCode::ArrowRight)),
         jump,
         jump_pressed: jump
-            && (keys.just_pressed(KeyCode::KeyW)
+            && (jump_edge || keys.just_pressed(KeyCode::KeyW)
                 || keys.just_pressed(KeyCode::ArrowUp)
                 || keys.just_pressed(KeyCode::Space)),
     };
@@ -2325,13 +2350,18 @@ fn input(
     frame: Res<Frame>,
     window: Single<&Window, With<PrimaryWindow>>,
     keys: Res<ButtonInput<KeyCode>>,
-    mouse: Res<ButtonInput<MouseButton>>,
+    #[cfg(not(target_os = "ios"))] mouse: Res<ButtonInput<MouseButton>>,
     mut chars: MessageReader<KeyboardInput>,
     mut wheel: MessageReader<MouseWheel>,
     mut exit: MessageWriter<AppExit>,
     server: Res<AssetServer>,
     mut sinks: Query<&mut AudioSink, With<Music>>,
+    #[cfg(target_os = "ios")] pad: Res<mobile::Pad>,
 ) {
+    #[cfg(target_os = "ios")]
+    let window = mobile::View::new(&window, pad.point);
+    #[cfg(target_os = "ios")]
+    let mouse = &pad.mouse;
     let now = time.elapsed_secs();
     if !mouse.pressed(MouseButton::Left) {
         client.dialog_pointer_blocked = false;
@@ -2528,7 +2558,7 @@ fn input(
                 client.dialog_view.selected = true;
                 continue;
             }
-            if event.key_code == KeyCode::Enter {
+            if is_return(event) {
                 client.dialog_view.focus = None;
                 continue;
             }
@@ -2889,7 +2919,7 @@ fn input(
             if event.key_code == KeyCode::Escape {
                 continue;
             }
-            if event.key_code == KeyCode::Enter {
+            if is_return(event) {
                 if event.repeat {
                     continue;
                 }
@@ -2921,6 +2951,17 @@ fn input(
                 continue;
             }
             let ctrl = keys.pressed(KeyCode::ControlLeft) || keys.pressed(KeyCode::ControlRight);
+            #[cfg(target_os = "ios")]
+            if mobile::enter(ev) {
+                client.focused = None;
+                client.dirty = true;
+                match i {
+                    1 => client.focused = Some(2),
+                    5 => { client.action(Action::EnterWorld, now); }
+                    _ => {}
+                }
+                break;
+            }
             let selected = client.selected;
             let modern_account =
                 client.connection_options.profile.modern() && client.auth_account_mode;
@@ -3024,7 +3065,10 @@ fn draw(
     mut frame: ResMut<Frame>,
     mut images: ResMut<Assets<Image>>,
     mut sprite: Single<&mut Sprite, With<Screen>>,
+    #[cfg(target_os = "ios")] pad: Res<mobile::Pad>,
 ) {
+    #[cfg(target_os = "ios")]
+    let window = mobile::View::new(&window, pad.point);
     let now = time.elapsed_secs();
     let w = window.width().round().clamp(1., 3840.) as u32;
     let h = window.height().round().clamp(1., 2160.) as u32;
@@ -3136,6 +3180,8 @@ fn draw(
     if client.page == Page::World {
         render::message_overlay(&mut frame.canvas, &client.resources, &client.view(now));
     }
+    #[cfg(target_os = "ios")]
+    mobile::paint(&mut frame.canvas, &client, &pad);
     if let Some(image) = images.get_mut(&frame.image) {
         if resized {
             *image = Image::new(
@@ -3154,7 +3200,10 @@ fn draw(
             frame.canvas.copy_pixels_to(&mut image.data);
         }
     }
-    sprite.custom_size = Some(Vec2::new(window.width(), window.height()));
+    #[cfg(target_os = "ios")]
+    { sprite.custom_size = Some(window.size); }
+    #[cfg(not(target_os = "ios"))]
+    { sprite.custom_size = Some(Vec2::new(window.width(), window.height())); }
     frame.last_time = now;
     client.dirty = false;
 }
