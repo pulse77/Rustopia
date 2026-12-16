@@ -97,6 +97,6 @@ pub extern "C" fn rustopia_prepare_provider(attempt: u64, apple: i32) {
         }
     });
     if start.is_err() {
-        unsafe { rustopia_link_ready(attempt, std::ptr::null(), 1) }
+        unsafe { rustopia_link_ready(attempt, std::ptr::null(), 7) }
     }
 }

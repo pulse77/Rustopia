@@ -56,3 +56,18 @@ Check that cancelling dashboard loading cannot reopen the sheet, that
 Custom mode hides the button, and that ordinary Grow ID remains separate.
 The unsigned IPA keeps the iOS branch's original identifier. Reuse the
 existing signing team and signing tool settings when installing an update.
+
+## First device test and discovery fix
+
+The first iPhone test reported "Server lookup unavailable" before browser
+presentation. That build mapped multiple failures to one label. Windows
+5.62 discovery returned HTTP 200 with a commented #maint notice, which
+the diagnostic incorrectly treated as an outage. Only a nonempty maint
+field should stop discovery. The browser no longer resolves the game
+socket. The dashboard also intermittently returned a retry request with
+HTTP 200. Retry only that explicit pre-selection response, with the same
+delays as Windows and cancellation between attempts.
+
+The Windows-hosted ios_browser_live_dashboard test subsequently resolved
+both official links without opening them. This does not establish Safari
+presentation or callback behavior on iPhone.

@@ -427,7 +427,7 @@ pub(crate) fn route(cancel: &std::sync::atomic::AtomicBool) -> Result<Route, Fai
         .map_err(|error| failure.classify(&error))
 }
 
-fn discover(http: &mut Http, failure: &mut Failure) -> Result<Route, String> {
+fn discovery_text(http: &mut Http, failure: &mut Failure) -> Result<String, String> {
     let profile = ProtocolVersion::Modern562;
     let game_version = profile.version();
     let protocol = profile.number().to_string();
@@ -438,7 +438,7 @@ fn discover(http: &mut Http, failure: &mut Failure) -> Result<Route, String> {
         let url = format!("https://{host}/growtopia/server_data.php");
         *failure = Failure::at("server discovery");
         match http.post(&url, UBI_AGENT, discovery_body.clone(), &[]) {
-            Ok(response) if response.status.is_success() && response.body.contains("server|") => {
+            Ok(response) if response.status.is_success() && (response.body.contains("server|") || active_maintenance(&response.body).is_some()) => {
                 failure.response(&response, "invalid server information");
                 discovery = Some(response.body);
                 break;
@@ -450,24 +450,38 @@ fn discover(http: &mut Http, failure: &mut Failure) -> Result<Route, String> {
             Err(error) => last_error = error,
         }
     }
-    let discovery = discovery.ok_or_else(|| {
+    discovery.ok_or_else(|| {
         if last_error.is_empty() { "server_data.php did not return a server".into() } else { last_error }
-    })?;
+    })
+}
 
+fn fields(text: &str) -> impl Iterator<Item = (&str, &str)> {
+    text.lines().take_while(|line| !line.starts_with("RTENDMARKERBS1001"))
+        .filter_map(|line| line.split_once('|'))
+        .map(|(key, value)| (key.trim(), value.trim()))
+}
+
+fn active_maintenance(text: &str) -> Option<&str> {
+    fields(text).find_map(|(key, value)| (key == "maint" && !value.is_empty()).then_some(value))
+}
+
+fn discover(http: &mut Http, failure: &mut Failure) -> Result<Route, String> {
+    let discovery = discovery_text(http, failure)?;
+    if active_maintenance(&discovery).is_some() {
+        failure.reason = "server under maintenance";
+        return Err("Server maintenance".into());
+    }
     let mut server = None;
     let mut port = None;
     let mut login_url = None;
     let mut meta = String::new();
-    let mut maintenance = None;
-    for line in discovery.lines() {
-        if line.starts_with("RTENDMARKERBS1001") { break; }
-        let Some((key, value)) = line.split_once('|') else { continue };
+    let maintenance = None;
+    for (key, value) in fields(&discovery) {
         match key.trim() {
             "server" => server = Some(value.trim().to_string()),
             "port" => port = Some(value.trim().parse::<u16>().map_err(|_| "invalid discovery port")?),
             "loginurl" => login_url = Some(value.trim().to_string()),
             "meta" => meta = value.trim().to_string(),
-            "#maint" => maintenance = Some(value.trim().to_string()),
             _ => {}
         }
     }
@@ -630,7 +644,10 @@ mod tests {
 #[cfg(any(test, target_os = "ios"))]
 fn provider_link(html: &str, apple: bool) -> Option<String> {
     let path = if apple { "/apple/redirect" } else { "/google/redirect" };
-    html.match_indices("<a ").find_map(|(at, _)| {
+    html.match_indices("<a").find_map(|(at, _)| {
+        if !html.as_bytes().get(at + 2)?.is_ascii_whitespace() {
+            return None;
+        }
         let tag = html[at..].split_once('>')?.0;
         let href = attribute(tag, "href")?;
         let url = reqwest::Url::parse(&href).ok()?;
@@ -644,21 +661,83 @@ fn provider_link(html: &str, apple: bool) -> Option<String> {
     })
 }
 
-#[cfg(target_os = "ios")]
+#[cfg(any(test, target_os = "ios"))]
+fn browser_route(text: &str) -> Result<(&str, &str), i32> {
+    if active_maintenance(text).is_some() {
+        return Err(5);
+    }
+    let mut login = "";
+    let mut meta = "";
+    for (key, value) in fields(text) {
+        match key {
+            "loginurl" => login = value,
+            "meta" => meta = value,
+            _ => {}
+        }
+    }
+    if login != "login.growtopiagame.com" {
+        return Err(6);
+    }
+    Ok((login, meta))
+}
+
+#[cfg(any(test, target_os = "ios"))]
 pub(crate) fn diagnostic_link(apple: bool) -> Result<String, i32> {
     let cancel = std::sync::atomic::AtomicBool::new(false);
     let mut http = Http::new(&cancel).map_err(|_| 1)?;
-    let route = discover(&mut http, &mut Failure::at("discovery")).map_err(|_| 1)?;
-    if route.login_url != "login.growtopiagame.com" || route.maintenance.is_some() {
-        return Err(1);
+    let mut failure = Failure::at("discovery");
+    let text = discovery_text(&mut http, &mut failure).map_err(|_| {
+        failure.status.map_or(4, |status| 1000 + i32::from(status))
+    })?;
+    // The browser test needs no game socket or game server DNS lookup.
+    let (login, meta) = browser_route(&text)?;
+    let page = http.post(&dashboard_url(login), BROWSER_AGENT,
+        dashboard_body(meta, 0), &[]).map_err(|_| 2)?;
+    if !page.status.is_success() {
+        return Err(2000 + i32::from(page.status.as_u16()));
     }
-    // Keep the known desktop web profile as a control until iOS is observed.
-    let page = http.post(&dashboard_url(&route.login_url), BROWSER_AGENT,
-        dashboard_body(&route.meta, 0), &[]).map_err(|_| 2)?;
-    if !page.status.is_success() || trusted_host(&page.final_url).ok().as_deref() != Some("login.growtopiagame.com") {
-        return Err(2);
+    if trusted_host(&page.final_url).ok().as_deref() != Some("login.growtopiagame.com") {
+        return Err(6);
     }
-    provider_link(&page.body, apple).ok_or(3)
+    dashboard_provider(&page.body, apple)
+}
+
+#[cfg(any(test, target_os = "ios"))]
+fn dashboard_provider(body: &str, apple: bool) -> Result<String, i32> {
+    if let Ok(json) = serde_json::from_str::<Value>(body) {
+        return Err(if json["status"] == "failed" && json["message"].as_str()
+            .is_some_and(|text| text.to_ascii_lowercase().contains("try login again")) {
+            8
+        } else {
+            9
+        });
+    }
+    provider_link(body, apple).ok_or(3)
+}
+
+#[test]
+fn ios_browser_retry_only_before_provider_selection() {
+    assert_eq!(dashboard_provider(r#"{"status":"failed","message":"Please try login again."}"#, false), Err(8));
+    assert_eq!(dashboard_provider(r#"{"status":"failed","message":"Denied"}"#, false), Err(9));
+    assert_eq!(dashboard_provider("<html></html>", true), Err(3));
+}
+
+#[test]
+fn ios_browser_maintenance() {
+    let base = "server|unresolved.invalid\nloginurl|login.growtopiagame.com\nmeta|sample\n";
+    for line in ["#maint|inactive", "maint|  ", "RTENDMARKERBS1001\nmaint|ignored"] {
+        assert_eq!(browser_route(&format!("{base}{line}")), Ok(("login.growtopiagame.com", "sample")));
+    }
+    assert_eq!(browser_route("maint|offline"), Err(5));
+    assert_eq!(browser_route("loginurl|other.invalid"), Err(6));
+}
+
+#[test]
+#[ignore = "contacts official discovery and dashboard without opening provider links"]
+fn ios_browser_live_dashboard() {
+    for apple in [false, true] {
+        assert_eq!(diagnostic_link(apple).map(|_| ()), Ok(()));
+    }
 }
 
 #[test]
