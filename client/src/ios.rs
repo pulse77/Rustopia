@@ -20,7 +20,7 @@ pub fn launch() {
         return;
     }
 
-    let support = home.join("Library").join("Application Support").join("Rustopia");
+    let support = home.join("Library").join("Application Support").join("GrowtopiaRewrite");
     if let Err(error) = std::fs::create_dir_all(&support) {
         eprintln!("Cannot create the app's save folder: {error}");
         show_setup("Could not create the app's save folder.");
@@ -31,7 +31,7 @@ pub fn launch() {
     let args = [
         "--assets".into(), path(assets),
         "--save".into(), path(support.join("save.dat")),
-        "--media-cache".into(), path(support.join("media")),
+        "--media-cache".into(), path(support.join("cache")),
         "--no-audio".into(),
     ];
     if let Err(error) = crate::runtime::run(args.into_iter()) {

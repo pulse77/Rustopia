@@ -24,6 +24,7 @@ mod render;
 mod runtime;
 mod save;
 mod secondary;
+mod storage;
 mod tile_visuals;
 mod weather;
 mod world;

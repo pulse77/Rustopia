@@ -6,6 +6,7 @@ use crate::secondary::{PERSONAL_MASKS, SecondaryState};
 use crate::{
     render::{self, Action, Canvas, Page, Resources, View},
     save::{self, Save, TitleSettings},
+    storage,
 };
 use bevy::{
     asset::RenderAssetUsages,
@@ -44,7 +45,8 @@ struct Options {
     benchmark_window: bool,
     benchmark_samples: usize,
     root: PathBuf,
-    save: PathBuf,
+    /// Explicit `--save`; None selects this client's own save.
+    save: Option<PathBuf>,
     page: Page,
     capture: Option<PathBuf>,
     time: f32,
@@ -407,13 +409,13 @@ impl Options {
                         "  --world-load-probe NAME  Login, validate, request and parse a world\n  --movement-probe NAME    Also check local spawn, walking, jumping and landing\n  --world-capture FILE.png Capture the world or movement probe\n  --screen world-select  Offline selector layout preview"
                     );
                     println!(
-                        "  --world-select-probe  Headless login/items/media/enter_game/world-select response\n  --media-cache DIR     Download overlay (default LocalAppData/GrowtopiaRewrite/media)"
+                        "  --world-select-probe  Headless login/items/media/enter_game/world-select response\n  --media-cache DIR     Download overlay (default LocalAppData/GrowtopiaRewrite/cache)"
                     );
                     println!(
                         "  --live            Interactive 5.62 Grow ID with automatic server selection\n  --server IP:PORT  Explicit ENet endpoint\n  --discover HOST[:PORT]  Recovered 2.994 server_data.php endpoint discovery\n  --growid NAME     Account login name (2.994); needs --growid-password-file\n  --growid-password-file FILE  Password bytes minus trailing CR/LF\n  --protocol VERSION  2.994 (default) or 5.62\n  --login-file FILE  Fresh initial modern login fields (never logged)\n  --transfer-login-file FILE  Full login template after token-only authentication\n  --skin-color U32  Send modern skin selection once after spawn\n  --network-probe   Headless guest login and item validation; requires --server or --discover\n  --items FILE      Read-only modern catalog or matching wire cache\n  --check-items FILE Validate items offline (versions 1..27)"
                     );
                     println!(
-                        "Growtopia 2.994 title menus (standalone Rust/Bevy)\n  --assets DIR       Original game asset directory\n  --save FILE        Save to read (default LocalAppData/Growtopia/save.dat)\n  --size WIDTHxHEIGHT\n  --screen title|online|options|about\n  --no-audio\n  --capture FILE.png Render a deterministic menu frame and exit\n  --time SECONDS     Capture animation time (default 3)\n  --smoke-test       Exercise Bevy rendering and menu flow, then exit\n  --write-save FILE  Save local edits to a NEW file on exit\nThe supplied save is read-only; the output save must not exist."
+                        "Growtopia 2.994 title menus (standalone Rust/Bevy)\n  --assets DIR       Original game asset directory\n  --save FILE        Read this save and never change it (default: own settings in LocalAppData/GrowtopiaRewrite/save.dat)\n  --size WIDTHxHEIGHT\n  --screen title|online|options|about\n  --no-audio\n  --capture FILE.png Render a deterministic menu frame and exit\n  --time SECONDS     Capture animation time (default 3)\n  --smoke-test       Exercise Bevy rendering and menu flow, then exit\n  --write-save FILE  Also export this session's settings to a NEW file on exit\nThe original game's save is only read, to import settings on first launch."
                     );
                     std::process::exit(0);
                 }
@@ -573,7 +575,7 @@ impl Options {
             benchmark_window,
             benchmark_samples,
             root: root.canonicalize().map_err(|e| e.to_string())?,
-            save: save.unwrap_or_else(save::default_save_path),
+            save,
             page,
             capture,
             time,
@@ -656,6 +658,7 @@ struct Client {
     smoke_connect_started: bool,
     output: Option<PathBuf>,
     output_written: bool,
+    auto_save: Option<storage::AutoSave>,
     edited_fields: [bool; 3],
 }
 impl Client {
@@ -1511,22 +1514,17 @@ impl Client {
         }
         false
     }
-    fn persist(&mut self) -> Result<(), String> {
-        if self.output_written {
-            return Ok(());
-        }
-        let Some(path) = self.output.as_ref() else {
-            return Ok(());
-        };
+    /// The loaded records with this session's settings applied. A typed password
+    /// is included only for an explicit export.
+    fn collect(&self, with_password: bool) -> Result<Save, String> {
+        let mut save = self.source.clone();
         if self.edited_fields[0] {
-            self.source
-                .set("name", 2, self.settings.name.as_bytes().to_vec());
+            save.set("name", 2, self.settings.name.as_bytes().to_vec());
         }
         if self.edited_fields[1] {
-            self.source
-                .set("tankid_name", 2, self.settings.grow_id.as_bytes().to_vec());
+            save.set("tankid_name", 2, self.settings.grow_id.as_bytes().to_vec());
         }
-        self.source.set(
+        save.set(
             "tankid_checkbox",
             5,
             (self.settings.use_grow_id as u32).to_le_bytes().to_vec(),
@@ -1536,18 +1534,25 @@ impl Client {
             ("sfx_vol", self.settings.sfx_volume),
             ("graphic_detail", self.settings.graphic_detail),
         ] {
-            self.source.set(key, 1, value.to_le_bytes().to_vec());
+            save.set(key, 1, value.to_le_bytes().to_vec());
         }
         for (key, value) in ["touch", "enter", "rememberZoom"].iter().zip(self.toggles) {
-            self.source
-                .set(key, 5, (value as u32).to_le_bytes().to_vec());
+            save.set(key, 5, (value as u32).to_le_bytes().to_vec());
         }
-        if self.edited_fields[2] {
-            self.source
-                .set_password(&self.settings.password)
+        if with_password && self.edited_fields[2] {
+            save.set_password(&self.settings.password)
                 .map_err(|e| e.to_string())?;
         }
-        self.source
+        Ok(save)
+    }
+    fn export(&mut self) -> Result<(), String> {
+        if self.output_written {
+            return Ok(());
+        }
+        let Some(path) = self.output.as_ref() else {
+            return Ok(());
+        };
+        self.collect(true)?
             .write_new(path)
             .map_err(|e| format!("cannot write {}: {e}", path.display()))?;
         self.output_written = true;
@@ -1575,7 +1580,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         args.extend(["--live", "--protocol", "5.62", "--no-audio"].map(String::from));
     }
-    let opts = Options::parse(args.into_iter())?;
+    let mut opts = Options::parse(args.into_iter())?;
     if let Some(output) = &opts.benchmark {
         if opts.benchmark_window {
             return crate::benchmark::run_window(
@@ -1663,6 +1668,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         return Ok(());
     }
+    if opts.capture.is_none() {
+        opts.media_cache = storage::adopt_cache(opts.media_cache);
+    }
     if opts.network_probe {
         if opts.door_probe {
             if opts.world_load_probe.as_deref() != Some("TEST") {
@@ -1733,11 +1741,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         );
     }
     let resources = Resources::load(&opts.root)?;
-    let source = match Save::read(&opts.save) {
-        Ok(s) => s,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Save::default(),
-        Err(e) => return Err(format!("cannot read save {}: {e}", opts.save.display())),
-    };
+    // Scripted runs edit settings as part of their checks; never store those.
+    let scripted = probe || opts.smoke || opts.capture.is_some();
+    let storage::Loaded { save: source, auto } = storage::load(opts.save, !scripted)?;
     let settings = source.settings();
     let toggles = [
         source.integer("touch", 0) != 0,
@@ -1826,10 +1832,15 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         smoke_connect_started: false,
         output: opts.write_save,
         output_written: false,
+        auto_save: None,
         edited_fields: [false; 3],
         discover: opts.discover,
         discovery_job: None,
         discovered_meta: None,
+    };
+    client.auto_save = match auto {
+        Some(path) => Some(storage::AutoSave::new(path, &client.collect(false)?)),
+        None => None,
     };
     if opts.capture.is_none() {
         client.restore_live_login();
@@ -1890,11 +1901,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 smoke,
                 draw,
                 check_live_menu,
-                persist_on_exit,
                 weather_ambience,
             )
                 .chain(),
         )
+        // Closing the window emits AppExit in PostUpdate of the final frame.
+        .add_systems(Last, persist)
         .run();
     Ok(())
 }
@@ -3236,11 +3248,28 @@ fn draw(
     frame.last_time = now;
     client.dirty = false;
 }
-fn persist_on_exit(mut exit: MessageReader<AppExit>, mut client: ResMut<Client>) {
-    if exit.read().next().is_some() {
-        if let Err(error) = client.persist() {
-            eprintln!("{error}");
+/// Stores changed settings shortly after the edit, because iOS can end the app
+/// without notice. `--write-save` still exports on exit.
+fn persist(
+    mut exit: MessageReader<AppExit>,
+    mut client: ResMut<Client>,
+    time: Res<Time<Real>>,
+    mut next: Local<f32>,
+) {
+    let exiting = exit.read().next().is_some();
+    if !exiting && time.elapsed_secs() < *next {
+        return;
+    }
+    *next = time.elapsed_secs() + 0.5;
+    if let Some(mut auto) = client.auto_save.take() {
+        match client.collect(false) {
+            Ok(save) => auto.tick(&save, exiting),
+            Err(error) => eprintln!("{error}"),
         }
+        client.auto_save = Some(auto);
+    }
+    if exiting && let Err(error) = client.export() {
+        eprintln!("{error}");
     }
 }
 /// Rain, wind and the optional machine music follow the weather shown in the world.

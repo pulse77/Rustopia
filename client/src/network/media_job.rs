@@ -154,11 +154,7 @@ impl Drop for MediaJob {
 }
 
 pub fn default_cache() -> PathBuf {
-    std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir)
-        .join("GrowtopiaRewrite")
-        .join("media")
+    crate::storage::root().join("cache")
 }
 fn cancelled(cancel: &AtomicBool) -> Result<(), String> {
     if cancel.load(Ordering::Relaxed) {
@@ -463,7 +459,41 @@ fn fetch(
 pub(super) fn catalog(config: &MediaConfig, hash: u32) -> Option<Vec<u8>> {
     let path = media::safe_cache_path(&config.cache, &format!("catalog/{hash:08x}.dat")).ok()?;
     let bytes = super::read_items(&path).ok()?;
-    (crate::items::hash(&bytes) == hash).then_some(bytes)
+    if crate::items::hash(&bytes) != hash {
+        return None;
+    }
+    // Last use, not download time, decides which copies are kept.
+    let _ = fs::File::options()
+        .write(true)
+        .open(&path)
+        .and_then(|file| file.set_modified(std::time::SystemTime::now()));
+    prune_catalogs(config, hash);
+    Some(bytes)
+}
+
+const KEPT_CATALOGS: usize = 3;
+/// Keeps the most recently used catalogs, always including `current`.
+fn prune_catalogs(config: &MediaConfig, current: u32) {
+    let Ok(entries) = fs::read_dir(config.cache.join("catalog")) else {
+        return;
+    };
+    let mut others: Vec<_> = entries
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name();
+            let digits = name.to_str()?.strip_suffix(".dat")?;
+            let hash = u32::from_str_radix(digits, 16).ok()?;
+            let data = entry.metadata().ok()?;
+            if digits.len() != 8 || hash == current || !data.is_file() {
+                return None;
+            }
+            Some((data.modified().ok()?, entry.path()))
+        })
+        .collect();
+    others.sort();
+    for (_, path) in others.iter().rev().skip(KEPT_CATALOGS - 1) {
+        let _ = fs::remove_file(path);
+    }
 }
 
 pub(super) fn save_catalog(config: &MediaConfig, hash: u32, bytes: &[u8]) -> Result<(), String> {
@@ -473,7 +503,9 @@ pub(super) fn save_catalog(config: &MediaConfig, hash: u32, bytes: &[u8]) -> Res
         hash,
     };
     media::validate_bytes(&file, bytes)?;
-    publish(config, &file, bytes, &AtomicBool::new(false))
+    publish(config, &file, bytes, &AtomicBool::new(false))?;
+    prune_catalogs(config, hash);
+    Ok(())
 }
 
 static TEMP_SERIAL: AtomicU64 = AtomicU64::new(0);
@@ -698,6 +730,37 @@ mod tests {
         )
         .unwrap();
         assert!(catalog(&roots.config, hash).is_none());
+    }
+
+    #[test]
+    fn catalog_cleanup_keeps_three_recent_copies_and_the_one_in_use() {
+        let roots = TestRoots::new();
+        let folder = roots.config.cache.join("catalog");
+        let blobs: Vec<_> = (0..5u8).map(|i| vec![i; 8]).collect();
+        let hashes: Vec<_> = blobs.iter().map(|b| crate::items::hash(b)).collect();
+        let path = |i: usize| folder.join(format!("{:08x}.dat", hashes[i]));
+        let set_time = |i: usize, time| {
+            let file = fs::File::options().write(true).open(path(i)).unwrap();
+            file.set_modified(time).unwrap();
+        };
+        let kept = || (0..5).filter(|&i| path(i).exists()).collect::<Vec<_>>();
+        let now = std::time::SystemTime::now();
+        for i in 0..3 {
+            save_catalog(&roots.config, hashes[i], &blobs[i]).unwrap();
+            set_time(i, now - Duration::from_secs(1000 - i as u64));
+        }
+        fs::write(folder.join("notes.dat"), b"unrelated").unwrap();
+        // Reading the oldest copy makes it the most recent one.
+        assert!(catalog(&roots.config, hashes[0]).is_some());
+        save_catalog(&roots.config, hashes[3], &blobs[3]).unwrap();
+        assert_eq!(kept(), [0, 2, 3]);
+        // The copy in use survives even when every other file looks newer.
+        for i in [0, 2, 3] {
+            set_time(i, now + Duration::from_secs(1000 + i as u64));
+        }
+        save_catalog(&roots.config, hashes[4], &blobs[4]).unwrap();
+        assert_eq!(kept(), [2, 3, 4]);
+        assert!(folder.join("notes.dat").exists());
     }
 
     #[test]
