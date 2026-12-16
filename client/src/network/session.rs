@@ -1140,6 +1140,10 @@ impl Session {
             self.has_grow_id = enabled;
             if let Some((id, password)) = update {
                 self.confirmed_account = Some(id.clone());
+                // A web sign-in learns its name here; transfers then send it.
+                if let Some(session) = &mut self.options.auth_session {
+                    session.account.adopt_name(&id);
+                }
                 // A following rename in the same network poll must not discard
                 // the password supplied by SetHasGrowID just before it.
                 let password = password.or_else(|| self.account_update.take().and_then(|(_, p)| p));

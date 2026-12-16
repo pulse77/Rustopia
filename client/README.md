@@ -18,6 +18,16 @@ again fills both fields. You still press Connect to sign in. Switching to Custom
 clears the fields and keeps the custom address for this run. To forget the saved
 login, log out in Live or remove the entry in Windows Credential Manager.
 Anyone using your Windows account can use the remembered login.
+
+**Google / Apple** opens Growtopia's official login page in its own window, the
+way the original client does. It needs the Microsoft Edge WebView2 Runtime, which
+Windows 11 includes. You type your details into the provider's page; this client
+only receives the game token. The window's title names the site you are on.
+Google may remember you in `%LOCALAPPDATA%\GrowtopiaRewrite\sign-in-browser`;
+logging out in Live deletes that folder. The token itself is never saved, so you
+sign in again after a restart. See
+[Google sign-in](../docs/research/login-flow/google-login.md).
+
 Explicit server and protocol arguments keep their original behavior. For the
 legacy fixture, launch with `--protocol 2.994 --no-audio`. See the
 [5.62 multiplayer guide](../docs/archive/5.59/5.59-packets/20261213T050929569Z-pid1240/README.md)

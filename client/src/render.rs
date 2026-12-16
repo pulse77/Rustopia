@@ -91,6 +91,8 @@ pub enum Action {
     DialogSubmit,
     DialogCancel,
     AuthCancel,
+    /// Open the official login page: Google, Apple or Grow ID.
+    WebSignIn,
     Logout,
 }
 #[derive(Clone, Copy, Debug)]
@@ -1469,16 +1471,34 @@ pub fn compose(
                                 Action::AuthCancel,
                             );
                             bottom += y(120.);
+                        } else if live && cfg!(windows) {
+                            c.button(
+                                res,
+                                "Google / Apple",
+                                x(512.),
+                                bottom + y(48.),
+                                h / 12.,
+                                y(20.),
+                                false,
+                                MUTED_BLUE,
+                                Action::WebSignIn,
+                            );
+                            bottom += y(120.);
                         }
                     } else {
                         bottom += y(20.);
                     }
                     if v.message.is_none() && let Some(status) = v.auth.state.status_line() {
-                        wrapped(c, res, &status, x(512.), bottom, x(420.), height, WHITE);
-                        bottom += y(70.);
+                        if live && !busy && !authenticated {
+                            // The sign-in button occupies the right column.
+                            wrapped(c, res, &status, labelx, y(430.), x(425.), height, WHITE);
+                        } else {
+                            wrapped(c, res, &status, x(512.), bottom, x(420.), height, WHITE);
+                            bottom += y(70.);
+                        }
                     }
                     let explanation = if live {
-                        "Connect signs you in over HTTPS and looks up the game server. Live access is experimental."
+                        "Connect signs you in over HTTPS and looks up the game server. Google / Apple opens the official login page. Live access is experimental."
                     } else if v.auth.account_mode {
                         "Private test accounts only. Do not enter a real Grow ID password here."
                     } else {

@@ -94,15 +94,11 @@ impl ConnectionOptions {
             if session.token.is_empty() || session.token.as_str().len() > 4096 {
                 return Err("account session has an invalid token".into());
             }
-            if session.account.name.is_empty()
-                || session.account.name.len() > 18
-                || !session
-                    .account
-                    .name
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric())
-            {
-                return Err("account session name must be 1..18 ASCII letters or digits".into());
+            // Empty until the game server names a web sign-in. Grow ID entry has
+            // its own stricter check; this one protects the login text.
+            let name = &session.account.name;
+            if name.len() > 64 || name.chars().any(|c| c.is_control() || c == '|') {
+                return Err("account session has an invalid name".into());
             }
             if self.login.is_some() {
                 return Err("choose either --login-file or an account session, not both".into());

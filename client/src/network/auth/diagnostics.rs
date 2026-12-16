@@ -48,6 +48,12 @@ pub(in crate::network) fn update(summary: &str) {
     write_entry(summary);
 }
 
+/// Sign-in window progress. Callers pass fixed words, host names and counts.
+#[cfg(windows)]
+pub(crate) fn record_web(label: &str) {
+    write_entry(&format!("sign-in window: {label}"));
+}
+
 fn write_entry(label: &str) {
     #[cfg(target_os="ios")]
     let Some(dir) = std::env::home_dir().map(|home| home.join("Documents/Diagnostics")) else {return;};

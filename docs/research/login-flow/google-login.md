@@ -1,6 +1,7 @@
 # Google (and Apple) sign-in on Windows
 
-**Date:** 2026-12-16. Investigation only; no client code was changed and no Google account was signed in.
+**Date:** 2026-12-16. Investigated, then implemented in the Rust client the same day. No Google account has been
+signed in yet, so the last step is unverified.
 
 ## Result
 
@@ -58,21 +59,44 @@ Ghidra; decompilations are in `docs/evidence/login-flow/ghidra/webview/`.
 
 The decoded image contains no string that sets a custom WebView2 user agent.
 
-## What the Rust client needs
+## Implementation in the Rust client
 
-1. A WebView2 window on Windows. Google login cannot use the current HTTP-only approach (it needs Google's
-   real page), nor the system browser (the result returns to Growtopia's URL, not to a local address).
-2. Discovery and the dashboard request as today, with the dashboard POST issued by the WebView so it owns
-   the cookies. Send `platformID|0`; `official_login.rs` currently sends `2`.
-3. On a `login.growtopiagame.com` page whose path contains `validate`, read the JSON body and handle the four
-   statuses. Check the host, because the native substring test would also match other sites.
-4. Feed the token into the existing `ltoken|` login.
-5. Relax the identity gate: `AuthState::observe_admission` requires the confirmed name to equal the typed Grow
-   ID, and Google sign-in has no typed name. Adopt the server-confirmed name instead.
+**Google / Apple** on the Live Online menu opens the official page (`client/src/network/auth/web_login.rs`,
+Windows only). Connect keeps the HTTP-only Grow ID path unchanged.
+
+- Discovery runs as for Grow ID. The WebView POSTs the same login text with `platformID|0`, so it owns the cookies.
+- Only an HTTPS page on `login.growtopiagame.com` whose path contains `validate` can supply a result. The native
+  substring test would also match other sites.
+- `success` yields the token and goes to the same discovered server as `ltoken|`. `close` or closing the window
+  cancels. `failed` before any page was shown is retried with the usual backoff; later it ends the attempt.
+- `unlinked` repeats the dashboard POST without `valKey`, as native `0x14107BAE0` ("Request linking account.")
+  does. That `unlinked` triggers this function is inferred from the code, not observed.
+- The login page names no account. `AccountInfo::adopt_name` takes the first name the game server confirms; a later
+  different name is still rejected. World selection stays blocked until then.
+- The token is kept in memory only. An interrupted connection does not reopen the window by itself. The native
+  saved-session path (`checktoken`) is not implemented, so each start needs a new sign-in.
+- The browser profile is `%LOCALAPPDATA%\GrowtopiaRewrite\sign-in-browser`; logging out in Live deletes it.
+- `sign-in.log` records host names, fixed route words and result kinds. It never records queries, encrypted path
+  segments, page text or tokens.
+
+Two presentation details matter. Growtopia's pages are transparent with white text, so the window paints a dark
+background behind them and white behind other sites. The window stays hidden until a page is ready, and the browser
+must then be toggled visible or it stays paused and blank.
+
+## Verified 2026-12-16
+
+- `cargo test web_login -- --ignored --nocapture --test-threads=1` (live, opens a window): the dashboard loads, the
+  Google link reaches Google's visible "Sign in" page in our WebView2, and `/player/validate/close` cancels.
+- The second live test serves a synthetic `success` page on the login host inside the window; the token is read intact.
+- The real client opened the window from the menu action, retried two throttled attempts and handled closing it.
+- The dashboard's "Please try login again." follows closely spaced requests and clears within about a minute, which
+  fits throttling. Its exact rule is unknown.
 
 ## Not verified
 
-- The success response of a real Google sign-in: its exact `validate` URL and any extra page for a first-time
-  account (`onnameselection` and `unlinked` suggest name and linking steps).
-- That Google accepts our embedded WebView2. The official client relies on it, but it was not tested here.
+- A real Google sign-in: its `validate` URL and JSON, and the game server accepting that token.
+- Extra pages for a first-time account (`onnameselection` and `unlinked` suggest name and linking steps). If the game
+  server does not name such an account within 10 seconds, the client ends the attempt.
+- Google can still refuse embedded browsers after an email is entered. The official client relies on it working.
+- Apple's pages. They use the same route but were not opened.
 - 5.62 function addresses. The live 5.62 page matches the recovered 5.59 contract.

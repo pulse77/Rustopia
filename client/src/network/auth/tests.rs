@@ -212,3 +212,23 @@ fn dismissal_after_provider_completion_drops_pending_session_only() {
     assert!(!guest.cancel_pending());
     assert_eq!(guest, AuthState::Guest);
 }
+
+#[test]
+fn web_sign_in_adopts_the_first_confirmed_name_only() {
+    use super::{AccountInfo, AuthState, SessionToken};
+    use std::time::{Duration, Instant};
+    let now = Instant::now();
+    let mut state = AuthState::AwaitingGameServer {
+        account: AccountInfo::new("", "google", 1),
+        token: SessionToken::new("token"),
+        expires_at: now + Duration::from_secs(60),
+    };
+    let mut deadline = None;
+    // An empty confirmation names nobody.
+    assert_eq!(state.observe_admission(true, Some(""), &mut deadline, now), Ok(false));
+    assert!(!state.is_authenticated());
+    assert_eq!(state.observe_admission(true, Some("Player_1"), &mut deadline, now), Ok(true));
+    assert_eq!(state.account().unwrap().name, "Player_1");
+    state.require_confirmation();
+    assert!(state.observe_admission(true, Some("Other"), &mut deadline, now).is_err());
+}

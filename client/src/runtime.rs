@@ -612,6 +612,8 @@ struct Client {
     auth_username: String,
     auth_password: String,
     pending_live_login: Option<(String, String)>,
+    /// The current attempt uses the official login page, not the typed Grow ID.
+    auth_web: bool,
     login_screen: Option<login_screen::Screen>,
     live: bool,
     auth_server: String,
@@ -832,7 +834,12 @@ impl Client {
                 self.message = Some("Sign in before connecting as an account.".into());
                 return;
             };
-            account.name.clone()
+            // Only guest login text carries this name; a web sign-in has none yet.
+            if account.name.is_empty() || !account.name.bytes().all(|b| b.is_ascii_alphanumeric()) || account.name.len() > 18 {
+                "Player".to_owned()
+            } else {
+                account.name.clone()
+            }
         } else {
             let name = self.settings.name.trim();
             if name.is_empty() {
@@ -893,6 +900,16 @@ impl Client {
             self.endpoint = None;
             self.discovered_meta = None;
         }
+        #[cfg(windows)]
+        if self.auth_web {
+            self.auth.begin_web();
+            self.focused = None;
+            self.message = None;
+            self.login_screen.get_or_insert_with(Default::default)
+                .log("Opening the sign-in window...");
+            self.dirty = true;
+            return;
+        }
         self.message = Some(match self.auth.begin(
             self.live, &self.server_address, &self.auth_server,
             &self.auth_username, &self.auth_password,
@@ -929,7 +946,11 @@ impl Client {
                     }
                     if let Some(screen) = &mut self.login_screen {
                         screen.log("Located server, connecting...");
-                        screen.log(&format!("Logging on `w{}``...", self.auth_username.trim()));
+                        if self.auth_web {
+                            screen.log("Logging on...");
+                        } else {
+                            screen.log(&format!("Logging on `w{}``...", self.auth_username.trim()));
+                        }
                     }
                     self.message = Some(ready.message);
                     self.begin_connect(time);
@@ -997,6 +1018,11 @@ impl Client {
         #[cfg(windows)]
         if self.live && crate::live_credentials::LIVE.forget().is_err() {
             self.message = Some("Logged out. Remove growtopia-rs/live/GrowID in Windows Credential Manager.".into());
+        }
+        // Otherwise the next person could pick the same Google account.
+        #[cfg(windows)]
+        if self.live && !crate::network::auth::web_login::forget_profile() {
+            self.message = Some("Logged out. Windows kept the sign-in browser data; log out again to remove it.".into());
         }
         self.dirty = true;
         self.navigate(Page::Online, time);
@@ -1390,7 +1416,10 @@ impl Client {
                             AuthState::Authenticating { .. } => {
                                 self.message = Some("Signing in...".into());
                             }
-                            _ => self.begin_auth(),
+                            _ => {
+                                self.auth_web = false;
+                                self.begin_auth();
+                            }
                         }
                     } else {
                         self.auth.state = AuthState::Guest;
@@ -1418,6 +1447,12 @@ impl Client {
                     self.navigate(Page::Online, time);
                 }
                 self.message = Some("Sign-in cancelled.".into());
+            }
+            Action::WebSignIn => {
+                if self.live && !self.auth.state.is_busy() && !self.auth.state.is_authenticated() {
+                    self.auth_web = true;
+                    self.begin_auth();
+                }
             }
             Action::Logout => {
                 self.logout(time);
@@ -1772,6 +1807,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         auth_username: String::new(),
         auth_password: String::new(),
         pending_live_login: None,
+        auth_web: false,
         login_screen: None,
         live: opts.live,
         auth_server: opts.auth_server,
@@ -2008,7 +2044,9 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
                         crate::network::State::Failed(reason) => reason.contains("timed out"),
                         _ => false,
                     };
-                if transient && check.started.is_none() && let Some(screen) = &mut client.login_screen
+                // Retrying a web sign-in would reopen its window unasked.
+                if transient && check.started.is_none() && !client.auth_web
+                    && let Some(screen) = &mut client.login_screen
                     && screen.retry(time.elapsed_secs(), "Game connection interrupted.") {
                     client.message = None;
                     client.dirty = true;

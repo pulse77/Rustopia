@@ -17,6 +17,8 @@ mod provider;
 pub mod state;
 #[cfg(test)]
 mod tests;
+#[cfg(windows)]
+pub(crate) mod web_login;
 
 pub use http::HttpAuthProvider;
 pub use provider::{AuthError, AuthJob, AuthProvider};

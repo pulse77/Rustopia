@@ -200,7 +200,7 @@ fn oversized_response_is_rejected() {
     assert!(read_response(std::io::repeat(0)).is_err());
 }
 
-fn trusted_host(url: &str) -> Result<String, String> {
+pub(crate) fn trusted_host(url: &str) -> Result<String, String> {
     let parsed = reqwest::Url::parse(url).map_err(|_| "Invalid sign-in URL")?;
     if parsed.scheme() != "https" || parsed.port().is_some()
         || !parsed.username().is_empty() || parsed.password().is_some()
@@ -375,6 +375,18 @@ impl Failure {
         self.reason = if response.status.is_success() { reason } else { "HTTP error" };
     }
 
+    fn classify(mut self, error: &str) -> Self {
+        match error {
+            "Unexpected sign-in destination." => self.reason = "untrusted destination blocked",
+            "Refusing to forward account details on redirect." => self.reason = "unsafe redirect blocked",
+            "too many HTTP redirects" => self.reason = "redirect limit reached",
+            "timeout" => self.reason = "request timed out",
+            "connection" => self.reason = "could not establish HTTPS connection",
+            _ => {}
+        }
+        self
+    }
+
     pub(crate) fn message(&self) -> String {
         let code = self.status.map(|s| format!(" (HTTP {s})")).unwrap_or_default();
         format!("Grow ID - {}{}: {}.", self.stage, code, self.reason)
@@ -395,24 +407,27 @@ impl Failure {
 
 pub(crate) fn sign_in(account: &str, password: &str, cancel: &std::sync::atomic::AtomicBool) -> Result<OfficialLogin, Failure> {
     let mut failure = Failure::at("HTTPS setup");
-    try_sign_in(account, password, cancel, &mut failure).map_err(|error| {
-        match error.as_str() {
-            "Unexpected sign-in destination." => failure.reason = "untrusted destination blocked",
-            "Refusing to forward account details on redirect." => failure.reason = "unsafe redirect blocked",
-            "too many HTTP redirects" => failure.reason = "redirect limit reached",
-            "timeout" => failure.reason = "request timed out",
-            "connection" => failure.reason = "could not establish HTTPS connection",
-            _ => {}
-        }
-        failure
-    })
+    try_sign_in(account, password, cancel, &mut failure).map_err(|error| failure.classify(&error))
 }
 
-fn try_sign_in(account: &str, password: &str, cancel: &std::sync::atomic::AtomicBool, failure: &mut Failure) -> Result<OfficialLogin, String> {
-    if account.is_empty() || password.is_empty() {
-        return Err("account and password are required".into());
-    }
-    let mut http = Http::new(cancel)?;
+/// Where the login page and game server are for this attempt. One discovery
+/// response supplies both, so a token is never sent to another route.
+pub(crate) struct Route {
+    pub endpoint: SocketAddr,
+    pub login_url: String,
+    pub meta: String,
+    pub maintenance: Option<String>,
+}
+
+#[cfg(windows)]
+pub(crate) fn route(cancel: &std::sync::atomic::AtomicBool) -> Result<Route, Failure> {
+    let mut failure = Failure::at("HTTPS setup");
+    Http::new(cancel)
+        .and_then(|mut http| discover(&mut http, &mut failure))
+        .map_err(|error| failure.classify(&error))
+}
+
+fn discover(http: &mut Http, failure: &mut Failure) -> Result<Route, String> {
     let profile = ProtocolVersion::Modern562;
     let game_version = profile.version();
     let protocol = profile.number().to_string();
@@ -465,16 +480,35 @@ fn try_sign_in(account: &str, password: &str, cancel: &std::sync::atomic::Atomic
         .map_err(|error| format!("resolve game endpoint: {error}"))?
         .next()
         .ok_or("game endpoint resolved to no address")?;
+    Ok(Route { endpoint, login_url, meta, maintenance })
+}
 
-    // Exact LegacyToken dashboard field shape: pipe/newline records, not an
-    // ampersand-separated form despite the historical Content-Type header.
+/// Exact LegacyToken dashboard field shape: pipe/newline records, not an
+/// ampersand-separated form despite the historical Content-Type header.
+pub(crate) fn dashboard_body(meta: &str, platform: u8) -> String {
+    let profile = ProtocolVersion::Modern562;
+    let game_version = profile.version();
+    let protocol = profile.number().to_string();
     let rid = make_rid();
     let hash = hash_string("RT");
     let klv = klv(game_version, &protocol, &rid, hash);
-    let dashboard_body = format!(
-        "tankIDName|\ntankIDPass|\nrequestedName|\nf|1\nprotocol|{protocol}\ngame_version|{game_version}\ncbits|0\nplayer_age|22\nGDPR|1\nFCMToken|\ncategory|_-5100\ntotalPlaytime|0\nklv|{klv}\nmeta|{meta}\nfhash|{FHASH}\nrid|{rid}\nplatformID|2\ndeviceVersion|0\ncountry|us\nhash|{hash}\nmac|02:00:00:00:00:00\nwk|NONE0\n"
-    );
-    let dashboard_url = format!("https://{login_url}/player/login/dashboard?valKey={VAL_KEY}");
+    format!(
+        "tankIDName|\ntankIDPass|\nrequestedName|\nf|1\nprotocol|{protocol}\ngame_version|{game_version}\ncbits|0\nplayer_age|22\nGDPR|1\nFCMToken|\ncategory|_-5100\ntotalPlaytime|0\nklv|{klv}\nmeta|{meta}\nfhash|{FHASH}\nrid|{rid}\nplatformID|{platform}\ndeviceVersion|0\ncountry|us\nhash|{hash}\nmac|02:00:00:00:00:00\nwk|NONE0\n"
+    )
+}
+
+pub(crate) fn dashboard_url(login_url: &str) -> String {
+    format!("https://{login_url}/player/login/dashboard?valKey={VAL_KEY}")
+}
+
+fn try_sign_in(account: &str, password: &str, cancel: &std::sync::atomic::AtomicBool, failure: &mut Failure) -> Result<OfficialLogin, String> {
+    if account.is_empty() || password.is_empty() {
+        return Err("account and password are required".into());
+    }
+    let mut http = Http::new(cancel)?;
+    let Route { endpoint, login_url, meta, maintenance } = discover(&mut http, failure)?;
+    let dashboard_body = dashboard_body(&meta, 2);
+    let dashboard_url = dashboard_url(&login_url);
     *failure = Failure::at("account selection");
     let dashboard = http.post(&dashboard_url, BROWSER_AGENT, dashboard_body, &[])?;
     failure.response(&dashboard, "dashboard unavailable");
