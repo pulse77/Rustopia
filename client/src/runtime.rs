@@ -655,7 +655,7 @@ struct Client {
     message: Option<String>,
     pending_link: Option<String>,
     dragging: Option<Action>,
-    toggles: [bool; 3],
+    toggles: [bool; 4],
     start: f32,
     dirty: bool,
     no_audio: bool,
@@ -1433,7 +1433,7 @@ impl Client {
                 self.logout(time);
             }
             Action::Toggle(i) => {
-                if i < 3 {
+                if i < self.toggles.len() {
                     self.toggles[i] = !self.toggles[i]
                 }
             }
@@ -1551,7 +1551,7 @@ impl Client {
         ] {
             self.source.set(key, 1, value.to_le_bytes().to_vec());
         }
-        for (key, value) in ["touch", "enter", "rememberZoom"].iter().zip(self.toggles) {
+        for (key, value) in ["touch", "enter", "rememberZoom", "addJump"].iter().zip(self.toggles) {
             self.source
                 .set(key, 5, (value as u32).to_le_bytes().to_vec());
         }
@@ -1753,9 +1753,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     };
     let settings = source.settings();
     let toggles = [
-        source.integer("touch", 0) != 0,
+        // A save copied from a PC has this off, which would leave a phone without controls.
+        cfg!(target_os = "ios") || source.integer("touch", 0) != 0,
         source.integer("enter", 0) != 0,
         source.integer("rememberZoom", 0) != 0,
+        source.integer("addJump", 0) != 0,
     ];
     if opts.write_save.as_ref().is_some_and(|p| p.exists()) {
         return Err("--write-save output already exists; choose a new path".into());
@@ -2288,7 +2290,7 @@ fn move_players(
         .as_ref()
         .and_then(|c| c.session.standing_door());
     #[cfg(target_os = "ios")]
-    let (left, right, jump_hold, jump_edge) = (pad.held[0], pad.held[1], pad.held[3], pad.jump_edge);
+    let (left, right, jump_hold, jump_edge) = (pad.held[0], pad.held[1], pad.jumping(), pad.jump_edge);
     #[cfg(not(target_os = "ios"))]
     let (left, right, jump_hold, jump_edge) = (false, false, false, false);
     let up_pressed = keys.just_pressed(KeyCode::ArrowUp);
@@ -2416,6 +2418,15 @@ fn setup(
             },
             Music,
         ));
+    }
+}
+fn scroll_max(page: Page) -> f32 {
+    match page {
+        Page::Options => 400.,
+        Page::About => 2100.,
+        Page::Personal => 650.,
+        Page::Privacy => 400.,
+        _ => 0.,
     }
 }
 #[allow(clippy::too_many_arguments)]
@@ -2794,13 +2805,7 @@ fn input(
             }
         }
     }
-    let scroll_max = match client.page {
-        Page::Options => 400.,
-        Page::About => 2100.,
-        Page::Personal => 650.,
-        Page::Privacy => 400.,
-        _ => 0.,
-    };
+    let scroll_max = scroll_max(client.page);
     if scroll_max > 0. {
         for ev in wheel.read() {
             client.scroll = (client.scroll - ev.y * 40.).clamp(0., scroll_max);

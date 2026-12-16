@@ -1709,7 +1709,64 @@ impl Session {
         self.interaction_hint.clear();
         Ok(true)
     }
+    /// The on-screen punch button. Native OnPressedPunchButton (Android 00a9cda8) uses a
+    /// door underfoot, otherwise hits the first occupied tile one or two ahead with the
+    /// fist, whatever item is selected. With nothing to hit it only swings.
+    pub fn punch_ahead(&mut self, pressed: bool) -> Result<bool, String> {
+        if let Some(tile) = self.standing_door() {
+            return if pressed { self.activate_tile(tile) } else { Ok(false) };
+        }
+        if self.state != State::WorldLoaded
+            || !self.inventory.ready
+            || self.clock < self.next_edit
+            || self.inventory.quantity(18) == 0
+        {
+            return Ok(false);
+        }
+        let player = self.avatars.local().ok_or("no local avatar")?;
+        if player.frozen || player.dead {
+            return Ok(false);
+        }
+        let world = self.world.as_ref().ok_or("no loaded world")?;
+        let (mut last, mut occupied) = (None, None);
+        for distance in [32., 64.] {
+            // Native probes from the avatar's top-left corner, not its centre.
+            let x = player.position[0] + if player.facing_left { -distance } else { distance };
+            let tile = [x, player.position[1]].map(|v| (v / 32.).floor() as i32);
+            last = None;
+            let Ok(i) = crate::interaction::index(world, tile) else {
+                continue;
+            };
+            if world.tiles[i].foreground != 0 || world.tiles[i].background != 0 {
+                return self.edit_tile_with(tile, 18);
+            }
+            last = Some(tile);
+            let someone = self.avatars.actors.values().any(|p| {
+                !p.local
+                    && (0..2).all(|a| {
+                        let edge = tile[a] as f32 * 32.;
+                        p.position[a] < edge + 32. && p.position[a] + p.size[a] > edge
+                    })
+            });
+            occupied = occupied.or(someone.then_some(tile));
+        }
+        let Some(tile) = occupied.or(last) else {
+            return Ok(false);
+        };
+        if let Some(player) = self
+            .avatars
+            .local_id
+            .and_then(|id| self.avatars.actors.get_mut(&id))
+        {
+            player.begin_hand(tile, false);
+        }
+        self.next_edit = self.clock + Duration::from_millis(200);
+        Ok(false)
+    }
     pub fn edit_tile(&mut self, tile: [i32; 2]) -> Result<bool, String> {
+        self.edit_tile_with(tile, self.inventory.selected)
+    }
+    fn edit_tile_with(&mut self, tile: [i32; 2], id: u16) -> Result<bool, String> {
         if self.state != State::WorldLoaded || !self.inventory.ready || self.clock < self.next_edit
         {
             return Ok(false);
@@ -1720,7 +1777,6 @@ impl Session {
         }
         let world = self.world.as_ref().ok_or("no loaded world")?;
         let i = crate::interaction::index(world, tile)?;
-        let id = self.inventory.selected;
         if self.inventory.quantity(id) == 0 {
             return Err("Select an item from your inventory.".into());
         }

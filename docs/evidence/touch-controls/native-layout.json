@@ -1,0 +1,301 @@
+{
+ "client": "Windows 2.994 debuggable",
+ "screen": [
+  1024,
+  768
+ ],
+ "addJumpOn": [
+  {
+   "name": "TouchControlsBG",
+   "pos2d": [
+    0,
+    0
+   ],
+   "size2d": [
+    0,
+    0
+   ],
+   "alignment": 0,
+   "alpha": 0.5,
+   "visible": null,
+   "touchPadding": null
+  },
+  {
+   "name": "TouchLeft",
+   "pos2d": [
+    30,
+    657.29833984375
+   ],
+   "size2d": [
+    126,
+    88.66667175292969
+   ],
+   "alignment": 0,
+   "alpha": 0.5,
+   "visible": 1,
+   "touchPadding": [
+    63,
+    63,
+    15,
+    63
+   ]
+  },
+  {
+   "name": "TouchRight",
+   "pos2d": [
+    312,
+    657.29833984375
+   ],
+   "size2d": [
+    126,
+    88.66667175292969
+   ],
+   "alignment": 3,
+   "alpha": 0.5,
+   "visible": 1,
+   "touchPadding": [
+    15,
+    63,
+    63,
+    63
+   ]
+  },
+  {
+   "name": "JumpWideButton",
+   "pos2d": [
+    171,
+    635.2633666992188
+   ],
+   "size2d": [
+    252,
+    44.085105895996094
+   ],
+   "alignment": 2,
+   "alpha": 0.5,
+   "visible": 1,
+   "touchPadding": [
+    36,
+    25.200000762939453,
+    36,
+    0
+   ]
+  },
+  {
+   "name": "JumpButton",
+   "pos2d": [
+    767.5,
+    635.2633666992188
+   ],
+   "size2d": [
+    136.8000030517578,
+    132.73663330078125
+   ],
+   "alignment": 5,
+   "alpha": 0.5,
+   "visible": 1,
+   "touchPadding": [
+    0,
+    34.20000076293945,
+    0,
+    68.4000015258789
+   ]
+  },
+  {
+   "name": "PunchButton",
+   "pos2d": [
+    938.5,
+    635.2633666992188
+   ],
+   "size2d": [
+    136.8000030517578,
+    134.0640106201172
+   ],
+   "alignment": 5,
+   "alpha": 0.5,
+   "visible": 1,
+   "touchPadding": [
+    0,
+    34.20000076293945,
+    0,
+    68.4000015258789
+   ]
+  },
+  {
+   "name": "ItemsParent",
+   "pos2d": [
+    0,
+    668
+   ],
+   "size2d": [
+    0,
+    0
+   ],
+   "alignment": 0,
+   "alpha": null,
+   "visible": null,
+   "touchPadding": null
+  },
+  {
+   "name": "ToolSelectMenu",
+   "pos2d": [
+    342,
+    0
+   ],
+   "size2d": [
+    340,
+    100
+   ],
+   "alignment": 0,
+   "alpha": 1,
+   "visible": null,
+   "touchPadding": null
+  }
+ ],
+ "addJumpOff": [
+  {
+   "name": "TouchControlsBG",
+   "pos2d": [
+    0,
+    0
+   ],
+   "size2d": [
+    0,
+    0
+   ],
+   "alignment": 0,
+   "alpha": 0.5,
+   "visible": null,
+   "touchPadding": null
+  },
+  {
+   "name": "TouchLeft",
+   "pos2d": [
+    30,
+    657.29833984375
+   ],
+   "size2d": [
+    126,
+    88.66667175292969
+   ],
+   "alignment": 0,
+   "alpha": 0.5,
+   "visible": 1,
+   "touchPadding": [
+    63,
+    12.600000381469727,
+    15,
+    63
+   ]
+  },
+  {
+   "name": "TouchRight",
+   "pos2d": [
+    312,
+    657.29833984375
+   ],
+   "size2d": [
+    126,
+    88.66667175292969
+   ],
+   "alignment": 3,
+   "alpha": 0.5,
+   "visible": 1,
+   "touchPadding": [
+    15,
+    12.600000381469727,
+    63,
+    63
+   ]
+  },
+  {
+   "name": "JumpWideButton",
+   "pos2d": [
+    171,
+    635.2633666992188
+   ],
+   "size2d": [
+    252,
+    44.085105895996094
+   ],
+   "alignment": 2,
+   "alpha": 0.5,
+   "visible": 0,
+   "touchPadding": [
+    36,
+    25.200000762939453,
+    36,
+    0
+   ]
+  },
+  {
+   "name": "JumpButton",
+   "pos2d": [
+    767.5,
+    635.2633666992188
+   ],
+   "size2d": [
+    136.8000030517578,
+    132.73663330078125
+   ],
+   "alignment": 5,
+   "alpha": 0.5,
+   "visible": 1,
+   "touchPadding": [
+    0,
+    34.20000076293945,
+    0,
+    68.4000015258789
+   ]
+  },
+  {
+   "name": "PunchButton",
+   "pos2d": [
+    938.5,
+    635.2633666992188
+   ],
+   "size2d": [
+    136.8000030517578,
+    134.0640106201172
+   ],
+   "alignment": 5,
+   "alpha": 0.5,
+   "visible": 1,
+   "touchPadding": [
+    0,
+    34.20000076293945,
+    0,
+    68.4000015258789
+   ]
+  },
+  {
+   "name": "ItemsParent",
+   "pos2d": [
+    0,
+    668
+   ],
+   "size2d": [
+    0,
+    0
+   ],
+   "alignment": 0,
+   "alpha": null,
+   "visible": null,
+   "touchPadding": null
+  },
+  {
+   "name": "ToolSelectMenu",
+   "pos2d": [
+    342,
+    0
+   ],
+   "size2d": [
+    340,
+    100
+   ],
+   "alignment": 0,
+   "alpha": 1,
+   "visible": null,
+   "touchPadding": null
+  }
+ ]
+}

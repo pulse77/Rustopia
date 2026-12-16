@@ -550,9 +550,11 @@ Tap **Info** at the top right of the title to toggle viewport diagnostics. The o
 
 The main and import windows use the primary screen in borderless mode. The game reads safe insets and the docked keyboard layout guide from its UIKit view. It fits the canvas to the safe area and pans only the visible portion when a focused field would be covered. Touch positions use the same crop. Pinching with two free fingers in gameplay changes the world camera independently of this layout.
 
+Gameplay uses the original arrow, jump and punch artwork from your own game files, with the original layout and touch rules. Options has **Enable touch controls** and **Add jump button to the left too**. Drag to scroll Options and dialogs. See [touch-controls.md](../docs/research/touch-controls.md) for what was compared and what is still open.
+
 ### Device checks still required
 
 1. Rotate both landscape directions. Check title size, edge clearance, menu hit positions and the home indicator. For a 2778×1284 display at 3×, expect 926×428 points. Verify the full title and both login modes including Back and Connect. Check that the viewport follows any changes to safe insets.
 2. Verify keyboard appearance, deletion, password masking and dismissal. Check that the selected field stays visible and the full viewport returns after dismissal. Confirm sign-in and world entry only during an authorized live test.
-3. Check chat, inventory opening, panel dragging and item selection. Tap tiles at different zoom levels. Hold movement while jumping and punching. Punch targets one tile ahead and restores the selected tool.
-4. Pinch with two fingers, lift one, then both. Check that no tile changes during the gesture. A second finger arriving after the 90 ms tap delay can follow an already dispatched tile action. Background and resume while moving to check cancellation.
+3. Check chat, inventory opening, panel dragging and item selection. Tap tiles at different zoom levels. Hold movement while jumping and punching. Slide one finger between the arrows, and from an arrow onto jump. Punch hits the nearest tile up to two ahead and leaves the selected tool alone.
+4. Pinch with two fingers, lift one, then both. The first finger acts on contact, as in the original, so it can hit a tile before the pinch begins. No tile should change while zooming. Background and resume while moving to check cancellation.

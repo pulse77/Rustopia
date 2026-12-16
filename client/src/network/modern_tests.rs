@@ -1175,3 +1175,69 @@ fn explicit_join_survives_one_transfer_selector_only() {
     assert_eq!(s.state, State::WorldSelectReady);
     assert!(s.take_outgoing().is_none());
 }
+
+/// Cases recorded from the 2.994 punch button: nearest occupied tile one or two ahead,
+/// backgrounds included, measured from the avatar's left edge.
+#[test]
+fn punch_button_hits_first_occupied_tile_ahead_with_the_fist() {
+    let cases: &[(f32, bool, &[(usize, u16, u16)], Option<i32>)] = &[
+        (96., false, &[], None),
+        (96., false, &[(4, 2, 0)], Some(4)),
+        (96., false, &[(5, 2, 0)], Some(5)),
+        (96., false, &[(6, 2, 0)], None),
+        (96., false, &[(4, 0, 14), (5, 2, 0)], Some(4)),
+        (96., true, &[(2, 2, 0)], Some(2)),
+        (96., true, &[(1, 2, 0)], Some(1)),
+        (106., false, &[(4, 2, 0), (5, 2, 0)], Some(4)),
+        (106., true, &[(2, 2, 0), (1, 2, 0)], Some(2)),
+    ];
+    for &(x, left, tiles, expected) in cases {
+        let mut s = modern();
+        let world = s.world.as_mut().unwrap();
+        let row = 3 * world.width as usize;
+        for tile in &mut world.tiles[row..row + world.width as usize] {
+            tile.foreground = 0;
+            tile.background = 0;
+        }
+        for &(column, foreground, background) in tiles {
+            world.tiles[row + column].foreground = foreground;
+            world.tiles[row + column].background = background;
+        }
+        let player = s.avatars.actors.get_mut(&1).unwrap();
+        player.position = [x, 98.];
+        player.facing_left = left;
+        for id in [2, 18] {
+            s.inventory.stacks.insert(id, crate::inventory::Stack { amount: 1, flags: 0 });
+        }
+        s.inventory.selected = 2;
+        let sent = s.punch_ahead(true).unwrap();
+        assert_eq!(sent, expected.is_some(), "x={x} left={left} {tiles:?}");
+        let packet = s.take_outgoing();
+        if let Some(column) = expected {
+            let mut wanted = crate::interaction::request(3, 18, [x, 98.], [column, 3]);
+            if left {
+                wanted[16] |= 0x10;
+            }
+            assert_eq!(packet.unwrap(), wanted);
+        } else {
+            assert!(packet.is_none());
+        }
+        assert_eq!(s.inventory.selected, 2);
+        // Hits and empty swings share the ordinary cadence.
+        assert!(!s.punch_ahead(false).unwrap());
+        s.tick(Duration::from_millis(201)).unwrap();
+        assert_eq!(s.punch_ahead(false).unwrap(), expected.is_some());
+    }
+}
+
+#[test]
+fn punch_button_uses_the_door_underfoot_once() {
+    let mut s = modern();
+    s.world.as_mut().unwrap().tiles[25].foreground = 12;
+    s.inventory.stacks.insert(18, crate::inventory::Stack { amount: 1, flags: 0 });
+    assert!(s.punch_ahead(true).unwrap());
+    assert_eq!(s.take_outgoing().unwrap(), crate::interaction::request(7, 0, [0.; 2], [1, 3]));
+    s.tick(Duration::from_millis(300)).unwrap();
+    assert!(!s.punch_ahead(false).unwrap());
+    assert!(s.take_outgoing().is_none());
+}

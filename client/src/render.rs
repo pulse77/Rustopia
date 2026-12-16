@@ -287,7 +287,10 @@ impl Resources {
             "interface/large/menu_button.rttex",
             "interface/large/chat_button.rttex",
             "interface/large/friend_button.rttex",
-        ] {
+        ]
+        .into_iter()
+        .chain(crate::touch_controls::ART.map(|(name, _)| name))
+        {
             textures.insert(
                 name.to_string(),
                 assets::load_texture(root.join(name)).map_err(|e| format!("{name}: {e}"))?,
@@ -991,7 +994,7 @@ pub struct View<'a> {
     pub hover: Option<Action>,
     pub message: Option<&'a str>,
     pub pending_link: Option<&'a str>,
-    pub toggles: [bool; 3],
+    pub toggles: [bool; 4],
     pub selector: &'a crate::world_view::Selector,
 }
 
@@ -1635,7 +1638,9 @@ pub fn compose(
                         "Allow <ENTER> to default to yes in menus (dangerous!)",
                         850.,
                     ),
-                    ("Remember Zoom Through Doors", 920.),
+                    ("Remember Zoom Through Doors", 990.),
+                    // Toggle 3, shown third as in the original list.
+                    ("Add jump button to the left too", 920.),
                 ]
                 .into_iter()
                 .enumerate()
