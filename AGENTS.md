@@ -54,8 +54,8 @@
 
 ## Recovered foundations and verification limits
 
-- The ordinary Windows save location is `%LOCALAPPDATA%\Growtopia\save.dat`, not necessarily the executable directory. The runtime supports an explicit save path for fixtures. Native save records, setting defaults, password encoding/checksums and machine-bound key derivation were recovered from Windows.
-- Preserve unknown save records and untouched native byte strings/credential bytes. In particular, an unreadable machine-bound password must not be replaced by an empty password during an unrelated settings export. The reconstruction reads original saves without overwriting them; optional export requires a new output file.
+- The original Windows client's save location is `%LOCALAPPDATA%\Growtopia\save.dat`, not necessarily the executable directory. The Rust client has its own `%LOCALAPPDATA%\GrowtopiaRewrite\save.dat` and `cache/` (`client/src/storage.rs`), imports settings from the original save once, and never writes to the original game's folder. An explicit `--save` path is for fixtures and stays read-only. Native save records, setting defaults, password encoding/checksums and machine-bound key derivation were recovered from Windows.
+- Preserve unknown save records and untouched native byte strings/credential bytes. In particular, an unreadable machine-bound password must not be replaced by an empty password during an unrelated settings export. The reconstruction reads original saves without overwriting them. Its own save must never contain password records; `--write-save` export requires a new output file.
 - The Options label `UbiServices Profile ID` is derived by this client from a local disk volume serial. It was not recovered as a save record or fetched account identifier.
 - Local Personal Settings flags/password checks and the Privacy checkbox callback were recovered. The Privacy callback changes app memory; its broader original persistence lifecycle remains unverified. Do not invent a save key for it.
 - All 911 supplied standalone textures and five bitmap fonts passed parsing checks. Six tests covered the readers, malformed input, native save variants, credential algorithms and fixture round trips. Windows Bevy smoke checks covered GPU rendering, a keyboard text event, menu/settings flow and original theme audio. An export check verified edits while preserving untouched credential records and the source save.
@@ -75,5 +75,11 @@ Do not use it for refactoring, scripts written from scratch, business-logic debu
 3. Use `query-docs` with the selected ID and the full question, scoped to one concept. Query distinct concepts separately unless their interaction is the question.
 4. Use the fetched documentation in the answer.
 
+## Feature coverage
+
+- Audit the full feature family whenever implementing or fixing behavior. Follow the shared native dispatcher and its related branches, item families, conditions and exceptions. Compare those paths against the client, reuse common logic, add representative regression tests, and explicitly record any unresolved cases before claiming coverage.
+
 # Repository
+Before committing or publishing, check all changes, including logs, captures, screenshots and redaction scripts, for personal paths, usernames, machine identifiers, credentials and tokens. Replace sensitive values with relative paths or synthetic data, or keep the files private.
+
 Periodically stage and commit stages to the repository for version control.

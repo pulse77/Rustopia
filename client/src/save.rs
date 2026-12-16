@@ -158,6 +158,21 @@ impl Save {
             });
         }
     }
+    /// Drops the Grow ID password with its checksums and the Personal Settings
+    /// password. Returns whether any were present.
+    pub fn remove_passwords(&mut self) -> bool {
+        let count = self.records.len();
+        self.records.retain(|r| {
+            !matches!(
+                r.key.as_slice(),
+                b"tankid_password"
+                    | b"tankid_password_chk"
+                    | b"tankid_password_chk2"
+                    | b"parentalpass"
+            )
+        });
+        self.records.len() != count
+    }
     pub fn settings(&self) -> TitleSettings {
         TitleSettings {
             name: self.text("name"),
@@ -270,7 +285,8 @@ impl Default for TitleSettings {
     }
 }
 
-pub fn default_save_path() -> PathBuf {
+/// The original Windows game's save. Read it, never write it.
+pub fn original_save_path() -> PathBuf {
     std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .map(|p| p.join("Growtopia").join("save.dat"))
@@ -397,7 +413,7 @@ mod tests {
         let fixtures = [
             PathBuf::from(env!("CARGO_MANIFEST_DIR"))
                 .join("../GrowtopiaServer/GrowtopiaGame/save.dat"),
-            default_save_path(),
+            original_save_path(),
         ];
         for path in fixtures {
             if !path.is_file() {

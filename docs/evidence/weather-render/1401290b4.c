@@ -1,0 +1,124 @@
+undefined8 * FUN_1401290b4(undefined8 *param_1)
+
+{
+  undefined8 uVar1;
+  undefined8 *puVar2;
+  undefined8 *puVar3;
+  undefined4 uVar4;
+  undefined1 local_f8 [16];
+  undefined8 local_e8;
+  undefined8 local_e0;
+  undefined1 local_d8 [16];
+  undefined8 local_c8;
+  undefined8 local_c0;
+  undefined1 local_b8 [16];
+  undefined8 local_a8;
+  undefined8 local_a0;
+  undefined1 local_98 [16];
+  undefined8 local_88;
+  undefined8 local_80;
+  undefined8 local_78;
+  undefined1 *local_70;
+  undefined1 local_60 [40];
+
+  local_78 = 0xfffffffffffffffe;
+  FUN_1401248d4();
+  *param_1 = Background_City::vftable;
+  FUN_14007fdf8(param_1 + 0x22);
+  puVar2 = param_1 + 0x32;
+  FUN_14007fdf8(puVar2);
+  puVar3 = (undefined8 *)0x0;
+  param_1[0x44] = 0;
+  param_1[0x45] = 0;
+  param_1[0x46] = 0;
+  *(undefined1 *)(param_1 + 4) = 0;
+  *(undefined4 *)((longlong)param_1 + 0x1cc) = 0;
+  FUN_140080d10(puVar2,1);
+  DAT_14040af54 = DAT_14040af54 + 1;
+  local_e0 = 0xf;
+  local_e8 = 0;
+  local_f8[0] = 0;
+  FUN_140004e60(local_f8,"game/city_sky.rttex",0x13);
+  uVar1 = FUN_1400a6e18();
+  uVar1 = FUN_1400a5b5c(uVar1,local_d8,local_f8);
+  FUN_140080178(puVar2,uVar1,0);
+  *(undefined4 *)((longlong)param_1 + 0x14c) = 2;
+  local_e0 = 0xf;
+  local_e8 = 0;
+  local_f8[0] = 0;
+  FUN_140004e60(local_f8,"game/city_skyline.rttex",0x17);
+  uVar1 = FUN_1400a6e18();
+  uVar1 = FUN_1400a5b5c(uVar1,local_d8,local_f8);
+  FUN_140080178(param_1 + 0x22,uVar1,0);
+  puVar2 = operator_new(0x188);
+  if (puVar2 != (undefined8 *)0x0) {
+    *puVar2 = 3;
+    puVar3 = puVar2 + 1;
+    _eh_vector_constructor_iterator_(puVar3,0x80,3,FUN_14007fdf8,FUN_1400800fc);
+  }
+  param_1[0x21] = puVar3;
+  *(undefined4 *)((longlong)puVar3 + 0x3c) = 2;
+  *(undefined4 *)(param_1[0x21] + 0xbc) = 2;
+  *(undefined4 *)(param_1[0x21] + 0x13c) = 2;
+  local_e0 = 0xf;
+  local_e8 = 0;
+  local_f8[0] = 0;
+  FUN_140004e60(local_f8,"game/city_clouds3.rttex",0x17);
+  uVar1 = FUN_1400a6e18();
+  uVar1 = FUN_1400a5b5c(uVar1,local_d8,local_f8);
+  FUN_140080178(param_1[0x21],uVar1,0);
+  local_e0 = 0xf;
+  local_e8 = 0;
+  local_f8[0] = 0;
+  FUN_140004e60(local_f8,"game/city_clouds2.rttex",0x17);
+  uVar1 = FUN_1400a6e18();
+  uVar1 = FUN_1400a5b5c(uVar1,local_d8,local_f8);
+  FUN_140080178(param_1[0x21] + 0x80,uVar1,0);
+  local_e0 = 0xf;
+  local_e8 = 0;
+  local_f8[0] = 0;
+  FUN_140004e60(local_f8,"game/city_clouds1.rttex",0x17);
+  uVar1 = FUN_1400a6e18();
+  uVar1 = FUN_1400a5b5c(uVar1,local_d8,local_f8);
+  FUN_140080178(param_1[0x21] + 0x100,uVar1,0);
+  if (DAT_14040af58 < 183.742) {
+    DAT_14040af54 = DAT_14040af54 - DAT_14040af50;
+  }
+  *(undefined4 *)(param_1 + 6) = 0x3f800000;
+  *(undefined4 *)((longlong)param_1 + 0x34) = 0x3f800000;
+  DAT_14040af58 = DAT_14040af58 + 0.0;
+  *(undefined4 *)((longlong)param_1 + 0x24) = 0x3f800000;
+  uVar4 = FUN_14008c478(0,0x44000000);
+  *(undefined4 *)(param_1 + 0x42) = uVar4;
+  if (DAT_14040af58 < 193.265) {
+    DAT_14040af54 = DAT_14040af54 - DAT_14040af50;
+  }
+  uVar4 = FUN_14008c478(0,0x44000000);
+  *(undefined4 *)((longlong)param_1 + 0x214) = uVar4;
+  DAT_14040af58 = DAT_14040af58 + 2.0;
+  uVar4 = FUN_14008c478(0,0x44000000);
+  *(undefined4 *)(param_1 + 0x43) = uVar4;
+  local_70 = local_98;
+  local_e0 = 0xf;
+  local_e8 = 0;
+  local_f8[0] = 0;
+  FUN_140004e60(local_f8,"audio/rain_loop.wav",0x13);
+  uVar1 = FUN_1400a6e18();
+  uVar1 = FUN_1400a5b5c(uVar1,local_60,local_f8);
+  local_a0 = 0xf;
+  local_a8 = 0;
+  local_b8[0] = 0;
+  FUN_140004e60(local_b8,&DAT_140343e49,0);
+  local_80 = 0xf;
+  local_88 = 0;
+  local_98[0] = 0;
+  FUN_140004e60(local_98,&DAT_140343e4a,0);
+  local_c0 = 0xf;
+  local_c8 = 0;
+  local_d8[0] = 0;
+  FUN_140004e60(local_d8,&DAT_140343e4b,0);
+  FUN_140005f6c(param_1 + 9,local_d8,local_98,local_b8,uVar1,0);
+  DAT_14040af54 = DAT_14040af54 - ((int)DAT_14040af50 + (int)DAT_14040af58);
+  FUN_140124bb8(param_1,0x3f800000);
+  return param_1;
+}

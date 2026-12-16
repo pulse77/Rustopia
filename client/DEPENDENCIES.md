@@ -6,6 +6,10 @@ claim that every listed package is linked into the Windows executable.
 License identifiers are Cargo package metadata. Consult each dependency's
 upstream license texts when distributing source or binary packages.
 
+`webview2-com-sys` also bundles Microsoft's prebuilt WebView2 loader, which is
+linked into the Windows executable. It comes from the Microsoft.Web.WebView2
+SDK and carries that package's own license, not the crate's MIT license.
+
 | Package | Version | Declared license | Upstream |
 |---|---|---|---|
 | ab_glyph | 0.2.32 | Apache-2.0 | [source](https://github.com/alexheretic/ab-glyph) |
@@ -516,6 +520,9 @@ upstream license texts when distributing source or binary packages.
 | wayland-sys | 0.31.11 | MIT | [source](https://github.com/smithay/wayland-rs) |
 | web-sys | 0.3.106 | MIT OR Apache-2.0 | [source](https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/web-sys) |
 | web-time | 1.1.0 | MIT OR Apache-2.0 | [source](https://github.com/daxpedda/web-time) |
+| webview2-com | 0.39.1 | MIT | [source](https://github.com/wravery/webview2-rs) |
+| webview2-com-macros | 0.8.1 | MIT | [source](https://github.com/wravery/webview2-rs) |
+| webview2-com-sys | 0.39.1 | MIT | [source](https://github.com/wravery/webview2-rs) |
 | wgpu | 27.0.1 | MIT OR Apache-2.0 | [source](https://github.com/gfx-rs/wgpu) |
 | wgpu-core | 27.0.3 | MIT OR Apache-2.0 | [source](https://github.com/gfx-rs/wgpu) |
 | wgpu-core-deps-apple | 27.0.0 | MIT OR Apache-2.0 | [source](https://github.com/gfx-rs/wgpu) |

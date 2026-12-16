@@ -1,0 +1,37 @@
+w| to harvest``|`9|`w Level 4``|`w Level 3``|`w Level 2``|`w Level 1``|`w (Inactive)``|
+`w(Punch to harvest root)``|% Decorated| (`wPunch to nab a gift!``)| to gift!|`7Giving Tree|`4Forge``
+| degrees``|`4Steam Engine``
+|Bunny Egg
+|Biggest egg in the world!|% of maximum size|`7| the Silkworm``|
+`7R.I.P.``|
+`7Died at | days of |old age.``|illness.``|neglect.``|thirst.``|starvation.``|
+`2Feeling ill.``|
+`5Hungry!``|
+`1Thirsty!``|
+`5Stuffed full!``|
+`1Bloated!``|
+`9(Punch to collect silk)``|Current project:
+|
+straight stitched to
+|
+locking stitched to
+|
+triple stretch stitched to
+|
+zigzag stitched to
+|
+overcasting stitched to
+|
+saddle stitched to
+|
+blind stitched to
+|Solar Collector
+|Fully charged!|% charged|`4Disabled.``
+|`1Only works when splicing``
+|`1Only works when planting``
+| (`wPunch to collect``)|
+Ready in |`2Spirit Storage``
+`4|% of Capacity``
+`4RISK OF EXPLOSION``|`2Spirit Storage``
+|% of Capacity|A |"
+The |`9Real Nice`` |`9Perfect |`9Massive |lb.`` |`wCooking on Low``|`wCooking on ```9Medium``|`wCooking on ```4High``|`3Raw |`7Cold |`0Uncooked |`9Underdone |`6Cooked |`8Perfect |`4Well-Done |`#Overcooked |`bBurnt

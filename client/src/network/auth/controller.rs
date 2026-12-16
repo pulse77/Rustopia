@@ -54,15 +54,27 @@ impl Controller {
                 message: message.clone(),
             }
         })?;
+        self.start(job);
+        if live {
+            diagnostics::record("sign-in started");
+        }
+        Ok(())
+    }
+
+    /// Sign in on the official login page, with Google for example.
+    #[cfg(windows)]
+    pub fn begin_web(&mut self) {
+        self.cancel();
+        self.start(Attempt::begin_web(self.attempt.wrapping_add(1)));
+        diagnostics::record("web sign-in started");
+    }
+
+    fn start(&mut self, job: Attempt) {
         self.attempt = job.id();
         self.state = AuthState::Authenticating {
             attempt: self.attempt,
         };
         self.job = Some(job);
-        if live {
-            diagnostics::record("sign-in started");
-        }
-        Ok(())
     }
 
     pub fn poll(&mut self) -> Option<Result<Ready, super::AuthError>> {
@@ -76,10 +88,12 @@ impl Controller {
         Some(match result {
             Ok(admission) => {
                 let session = admission.session;
-                let message = format!(
-                    "Connecting as {}; waiting for game-server confirmation...",
-                    session.account.name
-                );
+                let name = match session.account.name.as_str() {
+                    "" => String::new(),
+                    name => format!(" as {name}"),
+                };
+                let message =
+                    format!("Connecting{name}; waiting for game-server confirmation...");
                 self.state = AuthState::AwaitingGameServer {
                     expires_at: session.expires_at(),
                     account: session.account,

@@ -94,6 +94,8 @@ pub enum Action {
     DialogSubmit,
     DialogCancel,
     AuthCancel,
+    /// Open the official login page: Google, Apple or Grow ID.
+    WebSignIn,
     Logout,
 }
 #[derive(Clone, Copy, Debug)]
@@ -127,11 +129,11 @@ impl Hit {
 }
 
 pub struct Cloud {
-    depth: f32,
-    x: f32,
-    y: f32,
+    pub(crate) depth: f32,
+    pub(crate) x: f32,
+    pub(crate) y: f32,
     speed: f32,
-    mirror: bool,
+    pub(crate) mirror: bool,
 }
 // World cloud coordinates are pre-divided by depth. See Windows 14012a058,
 // 14012a208 and 14012a488. The seed is local, not native RNG state.
@@ -171,6 +173,10 @@ impl WorldSky {
             y: random() * height * 0.5 / depth,
             speed: -0.05 - 0.95 * random(),
         }
+    }
+
+    pub(crate) fn clouds(&self) -> &[Cloud] {
+        &self.clouds
     }
 
     pub fn ensure_world(&mut self, name: &[u8], width: u32, height: u32) {
@@ -440,6 +446,8 @@ pub struct Canvas {
     pub pixels: Vec<u8>,
     pub hits: Vec<Hit>,
     pub clip: Option<Rect>,
+    /// Textures add their light instead of covering (native blend mode 1).
+    pub additive: bool,
     samples: Vec<SampleX>,
 }
 struct SampleX {
@@ -455,6 +463,7 @@ impl Canvas {
             pixels: vec![0; w as usize * h as usize * 4],
             hits: Vec::new(),
             clip: None,
+            additive: false,
             samples: Vec::new(),
         }
     }
@@ -476,7 +485,7 @@ impl Canvas {
             return;
         }
         let i = (y as usize * self.width as usize + x as usize) * 4;
-        Self::blend(&mut self.pixels[i..i + 4], c);
+        Self::mix(&mut self.pixels[i..i + 4], c, self.additive);
     }
     #[inline]
     fn blend(pixel: &mut [u8], c: [u8; 4]) {
@@ -553,6 +562,15 @@ impl Canvas {
             c,
         );
     }
+    #[inline]
+    fn mix(dst: &mut [u8], c: [u8; 4], additive: bool) {
+        if !additive {
+            return Self::blend(dst, c);
+        }
+        for k in 0..3 {
+            dst[k] = dst[k].saturating_add((c[k] as u16 * c[3] as u16 / 255) as u8);
+        }
+    }
     // RTTEX storage has the OpenGL lower-left origin. Crop in logical top-left coordinates.
     pub fn blit(&mut self, t: &TextureData, src: Rect, dst: Rect, tint: [u8; 4], linear: bool) {
         self.blit_oriented(t, src, dst, tint, linear, false);
@@ -596,6 +614,7 @@ impl Canvas {
         let Some([x0, x1, y0, y1]) = self.bounds(dst) else {
             return;
         };
+        let additive = self.additive;
         self.samples.clear();
         let x_max = (src.x + src.w - 1.).max(src.x);
         let y_max = (src.y + src.h - 1.).max(src.y);
@@ -620,18 +639,18 @@ impl Canvas {
             s.lo = s.lo.min((t.width - 1) as usize) * 4;
             s.hi = s.hi.min((t.width - 1) as usize) * 4;
         }
-        for y in y0..y1 {
+        let samples = &self.samples;
+        let draw_row = |y: usize, pixels: &mut [u8]| {
             let sy = (src.y + ((y as f32 + 0.5 - dst.y) / dst.h) * src.h - 0.5).clamp(src.y, y_max);
-            let start = (y * self.width as usize + x0) * 4;
-            let end = (y * self.width as usize + x1) * 4;
+            let pixels = &mut pixels[x0 * 4..x1 * 4];
             let row = |sy: u32| ((t.height - 1 - sy.min(t.height - 1)) * t.width) as usize * 4;
             if linear {
                 let top = row(sy.floor() as u32);
                 let bottom = row(sy.ceil() as u32);
                 let fy = sy.fract();
-                for (pixel, s) in self.pixels[start..end]
+                for (pixel, s) in pixels
                     .chunks_exact_mut(4)
-                    .zip(&self.samples)
+                    .zip(samples)
                 {
                     // Flat areas and transparent padding dominate the large sky
                     // textures. Keep the four taps intact for filtered edges.
@@ -648,7 +667,7 @@ impl Canvas {
                             continue;
                         }
                         if taps[1..].iter().all(|t| *t == taps[0]) {
-                            Self::blend(pixel, Self::tinted(taps[0], tint));
+                            Self::mix(pixel, Self::tinted(taps[0], tint), additive);
                             continue;
                         }
                     }
@@ -676,20 +695,47 @@ impl Canvas {
                         }
                         pixel[3] = 255;
                     } else {
-                        Self::blend(pixel, color);
+                        Self::mix(pixel, color, additive);
                     }
                 }
             } else {
                 let row = row(sy.round() as u32);
-                for (pixel, s) in self.pixels[start..end]
+                for (pixel, s) in pixels
                     .chunks_exact_mut(4)
-                    .zip(&self.samples)
+                    .zip(samples)
                 {
                     let color = t.rgba[row + s.lo..row + s.lo + 4].try_into().unwrap();
-                    Self::blend(pixel, Self::tinted(color, tint));
+                    Self::mix(pixel, Self::tinted(color, tint), additive);
                 }
             }
+        };
+        let stride = self.width as usize * 4;
+        let rows = &mut self.pixels[y0 * stride..y1 * stride];
+        // Full-screen skies and fog dominate weather frames. Rows are independent, so
+        // large draws share them between threads; the pixels are the same either way.
+        let height = y1 - y0;
+        let threads = if (x1 - x0) * height < 24_000 {
+            1
+        } else {
+            std::thread::available_parallelism().map_or(1, |n| n.get().min(8))
+        };
+        if threads == 1 {
+            for (i, row) in rows.chunks_exact_mut(stride).enumerate() {
+                draw_row(y0 + i, row);
+            }
+            return;
         }
+        let part = height.div_ceil(threads);
+        std::thread::scope(|scope| {
+            for (n, rows) in rows.chunks_mut(part * stride).enumerate() {
+                let draw_row = &draw_row;
+                scope.spawn(move || {
+                    for (i, row) in rows.chunks_exact_mut(stride).enumerate() {
+                        draw_row(y0 + n * part + i, row);
+                    }
+                });
+            }
+        });
     }
     pub fn texture(&mut self, t: &TextureData, dst: Rect, tint: [u8; 4]) {
         self.blit(
@@ -1448,16 +1494,34 @@ pub fn compose(
                                 Action::AuthCancel,
                             );
                             bottom += y(120.);
+                        } else if live && cfg!(windows) {
+                            c.button(
+                                res,
+                                "Google / Apple",
+                                x(512.),
+                                bottom + y(48.),
+                                h / 12.,
+                                y(20.),
+                                false,
+                                MUTED_BLUE,
+                                Action::WebSignIn,
+                            );
+                            bottom += y(120.);
                         }
                     } else {
                         bottom += y(20.);
                     }
                     if v.message.is_none() && let Some(status) = v.auth.state.status_line() {
-                        wrapped(c, res, &status, x(512.), bottom, x(420.), height, WHITE);
-                        bottom += y(70.);
+                        if live && !busy && !authenticated {
+                            // The sign-in button occupies the right column.
+                            wrapped(c, res, &status, labelx, y(430.), x(425.), height, WHITE);
+                        } else {
+                            wrapped(c, res, &status, x(512.), bottom, x(420.), height, WHITE);
+                            bottom += y(70.);
+                        }
                     }
                     let explanation = if live {
-                        "Connect signs you in over HTTPS and looks up the game server. Live access is experimental."
+                        "Connect signs you in over HTTPS and looks up the game server. Google / Apple opens the official login page. Live access is experimental."
                     } else if v.auth.account_mode {
                         "Private test accounts only. Do not enter a real Grow ID password here."
                     } else {

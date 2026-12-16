@@ -2,6 +2,8 @@
 //! See docs/research/tile-prompts.md for the 2.994 branches and 5.62 references.
 use super::{Canvas, ItemDatabase, Rect, Resources, WHITE, World};
 use crate::world::TileExtra;
+#[path = "special_prompts.rs"]
+mod special;
 
 pub(super) struct Prompt {
     text: String,
@@ -33,28 +35,49 @@ pub(super) fn underfoot(
     index: usize,
     db: &ItemDatabase,
     user: Option<i32>,
+    now: std::time::Duration,
 ) -> Option<Prompt> {
     let tile = world.tiles.get(index)?;
+    if let Some(result) = special::caption(world, index, db, user, now) {
+        return result;
+    }
     let extra = tile.extra.as_ref()?;
     let (text, colors) = match extra {
         TileExtra::Provider(clock) => {
             let item = db.records.get(tile.foreground as usize)?;
             let name = String::from_utf8_lossy(&item.name);
             let remaining = item.grow_time.saturating_sub(clock.elapsed);
-            let detail = if remaining == 0 {
-                "(`wPunch to collect``)".to_owned()
+            let text = if remaining > 0 {
+                format!(
+                    "{name}\nReady in {}h {}m {}s",
+                    remaining / 3600,
+                    remaining / 60 % 60,
+                    remaining % 60
+                )
+            } else if world.can_edit(index, user).unwrap_or(false) {
+                format!("{name} (`wPunch to collect``)")
             } else {
-                format!("Ready in {}h {}m {}s", remaining / 3600, remaining / 60 % 60, remaining % 60)
+                name.into_owned()
             };
-            (format!("{name}\n{detail}"), MACHINE)
+            (text, (0x404040ff, 0x969696ff))
         }
         TileExtra::Known { kind: 15, .. } if tile.foreground == 610 => {
-            (format!("Bunny Egg\n{}% of maximum size", tile.egg_size()? / 10), MACHINE)
+            let size = tile.egg_size()?;
+            let detail = if size == 1000 {
+                "Biggest egg in the world!".into()
+            } else {
+                format!("{}% of maximum size", size / 10)
+            };
+            (format!("Bunny Egg\n{detail}"), (0x000064ff, 0x6464ffff))
         }
         TileExtra::Door { label, flags, .. } => {
             let locked = flags & 8 != 0 && !world.can_edit(index, user).unwrap_or(false);
             (
-                String::from_utf8_lossy(label).into_owned(),
+                if locked && label.is_empty() {
+                    "`w<Locked>``".into()
+                } else {
+                    String::from_utf8_lossy(label).into_owned()
+                },
                 if locked { RESTRICTED } else { DOOR },
             )
         }
@@ -77,15 +100,15 @@ pub(super) fn underfoot(
         }
         TileExtra::HeartMonitor { name, .. } => (
             format!(
-                "{} ({})",
+                "{}\nStatus: {}",
                 String::from_utf8_lossy(name),
                 if tile.flags & 64 != 0 {
-                    "online"
+                    "Online"
                 } else {
-                    "offline"
+                    "`4Offline``"
                 }
             ),
-            SIGN,
+            (0x1d6b21ff, 0x23b12aff),
         ),
         _ => (extra.item_label()?, MACHINE),
     };

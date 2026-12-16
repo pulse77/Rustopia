@@ -83,7 +83,7 @@ fn outfit_layers<'a>(
     let bottom = (player.position[1] + player.size[1]).floor() + offset[1];
     let f = u32::from(player.facing_left) as f32;
     let skin = if shadow {
-        [0, 0, 0, 128]
+        [0, 0, 0, 255]
     } else {
         color(player.skin)
     };
@@ -329,6 +329,46 @@ pub fn draw(
 }
 
 pub fn draw_pass(
+    c: &mut Canvas,
+    textures: &HashMap<String, TextureData>,
+    camera: &Camera,
+    player: &Player,
+    db: &ItemDatabase,
+    shadow: bool,
+    time: std::time::Duration,
+) {
+    if !shadow {
+        return draw_layers(c, textures, camera, player, db, false, time);
+    }
+    // Native frames show one even tone where limbs overlap: the silhouette is blended
+    // once, at half opacity. Draw it solid on white, then darken the saved background.
+    let center = camera.project([player.position[0] + player.size[0] * 0.5, player.position[1] + player.size[1] * 0.5]);
+    let reach = 64. * camera.zoom;
+    let (w, h) = (c.width as f32, c.height as f32);
+    let [x0, x1] = [center[0] - reach, center[0] + reach].map(|v| v.clamp(0., w) as usize);
+    let [y0, y1] = [center[1] - reach, center[1] + reach].map(|v| v.clamp(0., h) as usize);
+    if x0 >= x1 || y0 >= y1 {
+        return;
+    }
+    let stride = c.width as usize * 4;
+    let rows: Vec<_> = (y0..y1).map(|y| y * stride + x0 * 4..y * stride + x1 * 4).collect();
+    let saved: Vec<u8> = rows.iter().flat_map(|row| c.pixels[row.clone()].iter().copied()).collect();
+    for row in &rows {
+        c.pixels[row.clone()].fill(255);
+    }
+    draw_layers(c, textures, camera, player, db, true, time);
+    for (row, old) in rows.into_iter().zip(saved.chunks_exact((x1 - x0) * 4)) {
+        for (pixel, old) in c.pixels[row].chunks_exact_mut(4).zip(old.chunks_exact(4)) {
+            let keep = 255 * 255 - 128 * (255 - u32::from(pixel[0]));
+            for i in 0..3 {
+                pixel[i] = (u32::from(old[i]) * keep / (255 * 255)) as u8;
+            }
+            pixel[3] = old[3];
+        }
+    }
+}
+
+fn draw_layers(
     c: &mut Canvas,
     textures: &HashMap<String, TextureData>,
     camera: &Camera,

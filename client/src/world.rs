@@ -90,6 +90,8 @@ pub struct Tile {
     pub parent: u16,
     pub flags: u16,
     pub extra: Option<TileExtra>,
+    /// Session clock at map receipt or last complete tile replacement.
+    pub received_at: std::time::Duration,
     /// Runtime damage is not serialized in the network map.
     pub damage: TileDamage,
     /// Native `Tile+0x3c`: absolute deadline of the timer-driven effect cycle.
@@ -328,6 +330,7 @@ impl World {
         if reader.pos != bytes.len() {
             return Err("trailing tile update bytes".into());
         }
+        tile.received_at = now;
         if let Some(TileExtra::Tree(tree) | TileExtra::Provider(tree)) = &mut tile.extra {
             tree.rebase(now);
         }
@@ -385,6 +388,27 @@ impl World {
             return Err("referenced tile is not a lock".into());
         }
         Ok(extra.permits_user(user_id, lock.flags))
+    }
+    /// Windows 14028e780 for the collision types that do not depend on direction.
+    /// One-way types 2, 5 and 7 are the caller's business.
+    ///
+    /// Not modelled because the client lacks the state: adventure-item progress (type 8),
+    /// team membership (10), guild rank (11) and the Storm Cloud counter (12). Each uses
+    /// the native result for a player without that state.
+    pub fn solid_for(&self, index: usize, collision: u8, user_id: Option<i32>) -> Result<bool, String> {
+        let tile = self.tiles.get(index).ok_or("collision tile outside world")?;
+        let open = tile.flags & 0x40 != 0;
+        let public = tile.flags & 0x80 != 0;
+        Ok(match collision {
+            0 => false,
+            3 | 10 => !public && !self.can_edit(index, user_id)?,
+            4 => !open,
+            6 => !tile.extra.as_ref().is_some_and(|e| e.permits_user(user_id, tile.flags)),
+            8 => !(open && matches!(tile.foreground, 4706 | 4710 | 4744)),
+            9 => open,
+            11 => tile.extra.is_none() || (!public && !self.can_edit(index, user_id)?),
+            _ => true,
+        })
     }
     pub fn parse(bytes: &[u8], items: &ItemDatabase) -> Result<Self, String> {
         Self::parse_for_profile(bytes, items, ProtocolVersion::Legacy2994)
@@ -480,8 +504,9 @@ impl World {
             }
             Some(ModernWorldSerialization {
                 pre_tiles,
-                base_weather: 0,
-                current_weather: 0,
+                // Second and third u16 pairs of the trailer; callbacks replace them later.
+                base_weather: u16::from_le_bytes([suffix[20], suffix[21]]),
+                current_weather: u16::from_le_bytes([suffix[24], suffix[25]]),
                 suffix,
                 modifiers: Vec::new(),
                 tracks: Default::default(),
@@ -707,6 +732,7 @@ fn read_tile(
         flags,
         extra,
         damage: TileDamage::default(),
+        received_at: std::time::Duration::ZERO,
         effect_timer: std::time::Duration::ZERO,
     })
 }

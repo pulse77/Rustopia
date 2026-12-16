@@ -1,0 +1,442 @@
+[
+  {
+    "address": "1401a4ce0",
+    "instruction": "NOP"
+  },
+  {
+    "address": "1401a4ce1",
+    "instruction": "LEA RCX,[RSP + 0x70]"
+  },
+  {
+    "address": "1401a4ce6",
+    "instruction": "CALL 0x14009f5a8"
+  },
+  {
+    "address": "1401a4ceb",
+    "instruction": "NOP"
+  },
+  {
+    "address": "1401a4cec",
+    "instruction": "LEA RCX,[RBP + 0x2c0]"
+  },
+  {
+    "address": "1401a4cf3",
+    "instruction": "CALL 0x140012d98"
+  },
+  {
+    "address": "1401a4cf8",
+    "instruction": "LEA RAX,[0x1401b11dc]"
+  },
+  {
+    "address": "1401a4cff",
+    "instruction": "MOV qword ptr [RSP + 0x30],RAX"
+  },
+  {
+    "address": "1401a4d04",
+    "instruction": "MOV dword ptr [RSP + 0x38],R14D"
+  },
+  {
+    "address": "1401a4d09",
+    "instruction": "MOVUPS XMM0,xmmword ptr [RSP + 0x30]"
+  },
+  {
+    "address": "1401a4d0e",
+    "instruction": "MOVDQU xmmword ptr [RSP + 0x30],XMM0"
+  },
+  {
+    "address": "1401a4d14",
+    "instruction": "MOV qword ptr [RSP + 0x40],RBX"
+  },
+  {
+    "address": "1401a4d19",
+    "instruction": "LEA RDX,[RSP + 0x30]"
+  },
+  {
+    "address": "1401a4d1e",
+    "instruction": "LEA RCX,[RBP + 0x288]"
+  },
+  {
+    "address": "1401a4d25",
+    "instruction": "CALL 0x1401b4ecc"
+  },
+  {
+    "address": "1401a4d2a",
+    "instruction": "NOP"
+  },
+  {
+    "address": "1401a4d2b",
+    "instruction": "MOV dword ptr [RSP + 0x30],R15D"
+  },
+  {
+    "address": "1401a4d30",
+    "instruction": "LEA RDX,[0x14034a6e8]"
+  },
+  {
+    "address": "1401a4d37",
+    "instruction": "LEA RCX,[RSP + 0x70]"
+  },
+  {
+    "address": "1401a4d3c",
+    "instruction": "CALL 0x1400197d0"
+  },
+  {
+    "address": "1401a4d41",
+    "instruction": "NOP"
+  },
+  {
+    "address": "1401a4d42",
+    "instruction": "LEA RDX,[RSP + 0x70]"
+  },
+  {
+    "address": "1401a4d47",
+    "instruction": "MOV RCX,RDI"
+  },
+  {
+    "address": "1401a4d4a",
+    "instruction": "CALL 0x14006a564"
+  },
+  {
+    "address": "1401a4d4f",
+    "instruction": "MOV dword ptr [RSP + 0x20],R14D"
+  },
+  {
+    "address": "1401a4d54",
+    "instruction": "LEA R9,[RBP + 0x288]"
+  },
+  {
+    "address": "1401a4d5b",
+    "instruction": "LEA R8,[RSP + 0x30]"
+  },
+  {
+    "address": "1401a4d60",
+    "instruction": "LEA RDX,[RSP + 0x48]"
+  },
+  {
+    "address": "1401a4d65",
+    "instruction": "MOV RCX,RAX"
+  },
+  {
+    "address": "1401a4d68",
+    "instruction": "CALL 0x1400152b4"
+  },
+  {
+    "address": "1401a4d6d",
+    "instruction": "LEA RCX,[RSP + 0x48]"
+  },
+  {
+    "address": "1401a4d72",
+    "instruction": "CALL 0x140082dac"
+  },
+  {
+    "address": "1401a4d77",
+    "instruction": "NOP"
+  },
+  {
+    "address": "1401a4d78",
+    "instruction": "LEA RCX,[RSP + 0x70]"
+  },
+  {
+    "address": "1401a4d7d",
+    "instruction": "CALL 0x14009f5a8"
+  },
+  {
+    "address": "1401a4d82",
+    "instruction": "NOP"
+  },
+  {
+    "address": "1401a4d83",
+    "instruction": "LEA RCX,[RBP + 0x288]"
+  },
+  {
+    "address": "1401a4d8a",
+    "instruction": "CALL 0x140012d98"
+  },
+  {
+    "address": "1401a4d8f",
+    "instruction": "LEA RAX,[0x1401b1350]"
+  },
+  {
+    "address": "1401a4d96",
+    "instruction": "MOV qword ptr [RSP + 0x30],RAX"
+  },
+  {
+    "address": "1401a4d9b",
+    "instruction": "MOV dword ptr [RSP + 0x38],R14D"
+  },
+  {
+    "address": "1401a4da0",
+    "instruction": "MOVUPS XMM0,xmmword ptr [RSP + 0x30]"
+  },
+  {
+    "address": "1401a4da5",
+    "instruction": "MOVDQU xmmword ptr [RSP + 0x30],XMM0"
+  },
+  {
+    "address": "1401a4dab",
+    "instruction": "MOV qword ptr [RSP + 0x40],RBX"
+  },
+  {
+    "address": "1401a4db0",
+    "instruction": "LEA RDX,[RSP + 0x30]"
+  },
+  {
+    "address": "1401a4db5",
+    "instruction": "LEA RCX,[RBP + 0x250]"
+  },
+  {
+    "address": "1401a4dbc",
+    "instruction": "CALL 0x1401b4ecc"
+  },
+  {
+    "address": "1401a4dc1",
+    "instruction": "NOP"
+  },
+  {
+    "address": "1401a4dc2",
+    "instruction": "MOV dword ptr [RSP + 0x30],R15D"
+  },
+  {
+    "address": "1401a4dc7",
+    "instruction": "LEA RDX,[0x14034a700]"
+  },
+  {
+    "address": "1401a4dce",
+    "instruction": "LEA RCX,[RSP + 0x70]"
+  },
+  {
+    "address": "1401a4dd3",
+    "instruction": "CALL 0x1400197d0"
+  },
+  {
+    "address": "1401a4dd8",
+    "instruction": "NOP"
+  },
+  {
+    "address": "1401a4dd9",
+    "instruction": "LEA RDX,[RSP + 0x70]"
+  },
+  {
+    "address": "1401a4dde",
+    "instruction": "MOV RCX,RDI"
+  },
+  {
+    "address": "1401a4de1",
+    "instruction": "CALL 0x14006a564"
+  },
+  {
+    "address": "1401a4de6",
+    "instruction": "MOV dword ptr [RSP + 0x20],R14D"
+  },
+  {
+    "address": "1401a4deb",
+    "instruction": "LEA R9,[RBP + 0x250]"
+  },
+  {
+    "address": "1401a4df2",
+    "instruction": "LEA R8,[RSP + 0x30]"
+  },
+  {
+    "address": "1401a4df7",
+    "instruction": "LEA RDX,[RSP + 0x48]"
+  },
+  {
+    "address": "1401a4dfc",
+    "instruction": "MOV RCX,RAX"
+  },
+  {
+    "address": "1401a4dff",
+    "instruction": "CALL 0x1400152b4"
+  },
+  {
+    "address": "1401a4e04",
+    "instruction": "LEA RCX,[RSP + 0x48]"
+  },
+  {
+    "address": "1401a4e09",
+    "instruction": "CALL 0x140082dac"
+  },
+  {
+    "address": "1401a4e0e",
+    "instruction": "NOP"
+  },
+  {
+    "address": "1401a4e0f",
+    "instruction": "LEA RCX,[RSP + 0x70]"
+  },
+  {
+    "address": "1401a4e14",
+    "instruction": "CALL 0x14009f5a8"
+  },
+  {
+    "address": "1401a4e19",
+    "instruction": "NOP"
+  },
+  {
+    "address": "1401a4e1a",
+    "instruction": "LEA RCX,[RBP + 0x250]"
+  },
+  {
+    "address": "1401a4e21",
+    "instruction": "CALL 0x140012d98"
+  },
+  {
+    "address": "1401a4e26",
+    "instruction": "LEA RAX,[0x1401aaeb8]"
+  },
+  {
+    "address": "1401a4e2d",
+    "instruction": "MOV qword ptr [RSP + 0x30],RAX"
+  },
+  {
+    "address": "1401a4e32",
+    "instruction": "MOV dword ptr [RSP + 0x38],R14D"
+  },
+  {
+    "address": "1401a4e37",
+    "instruction": "MOVUPS XMM0,xmmword ptr [RSP + 0x30]"
+  },
+  {
+    "address": "1401a4e3c",
+    "instruction": "MOVDQU xmmword ptr [RSP + 0x30],XMM0"
+  },
+  {
+    "address": "1401a4e42",
+    "instruction": "MOV qword ptr [RSP + 0x40],RBX"
+  },
+  {
+    "address": "1401a4e47",
+    "instruction": "LEA RDX,[RSP + 0x30]"
+  },
+  {
+    "address": "1401a4e4c",
+    "instruction": "LEA RCX,[RBP + 0x218]"
+  },
+  {
+    "address": "1401a4e53",
+    "instruction": "CALL 0x1401b4ecc"
+  },
+  {
+    "address": "1401a4e58",
+    "instruction": "NOP"
+  },
+  {
+    "address": "1401a4e59",
+    "instruction": "MOV dword ptr [RSP + 0x30],R15D"
+  },
+  {
+    "address": "1401a4e5e",
+    "instruction": "LEA RDX,[0x14034a718]"
+  },
+  {
+    "address": "1401a4e65",
+    "instruction": "LEA RCX,[RSP + 0x70]"
+  },
+  {
+    "address": "1401a4e6a",
+    "instruction": "CALL 0x1400197d0"
+  },
+  {
+    "address": "1401a4e6f",
+    "instruction": "NOP"
+  },
+  {
+    "address": "1401a4e70",
+    "instruction": "LEA RDX,[RSP + 0x70]"
+  },
+  {
+    "address": "1401a4e75",
+    "instruction": "MOV RCX,RDI"
+  },
+  {
+    "address": "1401a4e78",
+    "instruction": "CALL 0x14006a564"
+  },
+  {
+    "address": "1401a4e7d",
+    "instruction": "MOV dword ptr [RSP + 0x20],R14D"
+  },
+  {
+    "address": "1401a4e82",
+    "instruction": "LEA R9,[RBP + 0x218]"
+  },
+  {
+    "address": "1401a4e89",
+    "instruction": "LEA R8,[RSP + 0x30]"
+  },
+  {
+    "address": "1401a4e8e",
+    "instruction": "LEA RDX,[RSP + 0x48]"
+  },
+  {
+    "address": "1401a4e93",
+    "instruction": "MOV RCX,RAX"
+  },
+  {
+    "address": "1401a4e96",
+    "instruction": "CALL 0x1400152b4"
+  },
+  {
+    "address": "1401a4e9b",
+    "instruction": "LEA RCX,[RSP + 0x48]"
+  },
+  {
+    "address": "1401a4ea0",
+    "instruction": "CALL 0x140082dac"
+  },
+  {
+    "address": "1401a4ea5",
+    "instruction": "NOP"
+  },
+  {
+    "address": "1401a4ea6",
+    "instruction": "LEA RCX,[RSP + 0x70]"
+  },
+  {
+    "address": "1401a4eab",
+    "instruction": "CALL 0x14009f5a8"
+  },
+  {
+    "address": "1401a4eb0",
+    "instruction": "NOP"
+  },
+  {
+    "address": "1401a4eb1",
+    "instruction": "LEA RCX,[RBP + 0x218]"
+  },
+  {
+    "address": "1401a4eb8",
+    "instruction": "CALL 0x140012d98"
+  },
+  {
+    "address": "1401a4ebd",
+    "instruction": "MOVSX ECX,byte ptr [0x14040b378]"
+  },
+  {
+    "address": "1401a4ec4",
+    "instruction": "CVTTSS2SI EAX,dword ptr [0x14040b380]"
+  },
+  {
+    "address": "1401a4ecc",
+    "instruction": "ADD ECX,EAX"
+  },
+  {
+    "address": "1401a4ece",
+    "instruction": "SUB dword ptr [0x14040b37c],ECX"
+  },
+  {
+    "address": "1401a4ed4",
+    "instruction": "LEA RAX,[0x1401b0a74]"
+  },
+  {
+    "address": "1401a4edb",
+    "instruction": "MOV qword ptr [RSP + 0x30],RAX"
+  },
+  {
+    "address": "1401a4ee0",
+    "instruction": "MOV dword ptr [RSP + 0x38],R14D"
+  },
+  {
+    "address": "1401a4ee5",
+    "instruction": "MOVUPS XMM0,xmmword ptr [RSP + 0x30]"
+  }
+]

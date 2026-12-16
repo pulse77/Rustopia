@@ -80,6 +80,7 @@ mod tests {
             parent: 0,
             flags: flags | 1,
             damage: Default::default(),
+            received_at: std::time::Duration::ZERO,
             effect_timer: std::time::Duration::ZERO,
             extra: Some(TileExtra::Known { kind: 24, bytes }),
         }

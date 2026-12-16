@@ -49,7 +49,7 @@ the callback's string only in AwaitWorldSelect, retains its byte payload and
 shows completion in the existing message panel. Premature callbacks cannot
 skip the media gate. The native world-selection layout is not yet rendered.
 
-The GUI uses `%LOCALAPPDATA%/GrowtopiaRewrite/media` by default (temporary-folder
+The GUI uses `%LOCALAPPDATA%/GrowtopiaRewrite/cache` by default (temporary-folder
 fallback if LOCALAPPDATA is unavailable). `--media-cache DIR` selects a separate
 overlay. Closing the connection cooperatively cancels work; an HTTP request
 already in progress can take its bounded timeout to finish, but cannot send a

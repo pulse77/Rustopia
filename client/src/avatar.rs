@@ -4,6 +4,9 @@
 use crate::{items::ItemDatabase, protocol::ProtocolVersion, world::World};
 use std::{collections::BTreeMap, time::Duration};
 
+#[path = "swimming.rs"]
+pub(crate) mod swimming;
+
 #[derive(Clone, Copy, Default)]
 pub struct Input {
     pub left: bool,
@@ -56,6 +59,11 @@ pub struct Player {
     pub state: [u32; 2],
     // Subtype 20 is authoritative. Clothing slots are cosmetic inputs here.
     air_jump: bool,
+    footing: swimming::Footing,
+    in_water: bool,
+    splash_quiet: f32,
+    /// Water surface point and spray direction, taken by the effect owner.
+    pub splash: Option<([f32; 2], f32)>,
     movement: Option<MovementParameters>,
     pub clothing: [u16; 9],
     /// Until the first appearance callback the inventory may arrive on its own.
@@ -84,6 +92,7 @@ pub struct Player {
 struct MovementParameters {
     acceleration: f32,
     speed_limit: f32,
+    swim_limit: f32,
     gravity: f32,
 }
 
@@ -95,6 +104,7 @@ impl Player {
         self.air_jump = false;
         self.movement = Some(MovementParameters {
             acceleration: values[1],
+            swim_limit: values[0].clamp(0.01, 1000.),
             speed_limit: values[3].max(0.01),
             gravity: values[4],
         });
@@ -143,6 +153,7 @@ impl Player {
             invisible: integer(b"invis")? != 0,
             state: [integer(b"mstate")? as u32, integer(b"smstate")? as u32],
             air_jump: false,
+            footing: Default::default(),
             movement: None,
             clothing: [0; 9],
             clothing_received: false,
@@ -154,6 +165,9 @@ impl Player {
             hurt_flash: 0.,
             hurt_control: false,
             pending_sounds: Default::default(),
+            in_water: false,
+            splash_quiet: 0.,
+            splash: None,
             contact_death: None,
             pending_flags: 0,
             hand_tile: [-1; 2],
@@ -204,6 +218,29 @@ impl Player {
         if self.pending_sounds.len() < 16 {
             self.pending_sounds.push_back(name);
         }
+    }
+    /// Windows 14024b4bc / 1400b7ca4. Measured cases: swim-animation/native-splash.json.
+    fn cross_water(&mut self, wet: bool, dt: f32) {
+        self.splash_quiet -= dt;
+        if std::mem::replace(&mut self.in_water, wet) == wet {
+            return;
+        }
+        let velocity = self.velocity;
+        if velocity[0].hypot(velocity[1]) < 100. {
+            return;
+        }
+        // The spray starts on the side of the new tile that was crossed.
+        let axis = usize::from(velocity[1].abs() > velocity[0].abs());
+        let mut point = [0, 1].map(|i| ((self.position[i] + self.size[i] * 0.5) / 32.).floor() * 32. + 16.);
+        point[axis] -= 16. * velocity[axis].signum();
+        // Entering sprays back where the avatar came from, leaving sprays onward.
+        let forward = velocity[axis] > 0.;
+        let angle = axis as f32 * 90. + if forward == wet { 180. } else { 0. };
+        self.splash = Some((point, angle));
+        if self.splash_quiet <= 0. {
+            self.sound("audio/splash.wav");
+        }
+        self.splash_quiet = 0.2;
     }
     pub fn killed(&mut self) {
         if self.dead {
@@ -393,20 +430,29 @@ impl Player {
             let params = self.movement.unwrap_or(MovementParameters {
                 acceleration: 1200.,
                 speed_limit: 250.,
+                swim_limit: 125.,
                 gravity: 1000.,
             });
             // Only the targeted character-state packet can authorize this path.
             let phase = self.movement.is_some() && self.state[0] & 1 != 0;
             let steps = (dt / 0.019).ceil().max(1.) as usize;
             let dt = dt / steps as f32;
+            let jammed = swimming::antigravity(world);
+            let mars = crate::world_view::active_weather(world) == 7;
             for step in 0..steps {
                 let input = Input {
                     jump_pressed: input.jump_pressed && step == 0,
                     ..input
                 };
+                let center = swimming::center_tile(world, self);
+                let wet = center.is_some_and(|t| t.flags & crate::tile_visuals::WATER != 0);
+                let reduced = wet || center.is_some_and(|t| t.foreground == 0x1f10);
+                let floaty = jammed || center.is_some_and(|t| t.foreground == 0x1a5c);
                 let previous_ground = self.grounded;
-                self.grounded = self.velocity[1] >= 0.
-                    && blocked(
+                self.cross_water(wet, dt);
+                self.footing.enter_water(wet, previous_ground, &self.clothing, dt);
+                let support = if self.velocity[1] >= 0. {
+                    contact(
                         world,
                         items,
                         self.position,
@@ -414,7 +460,20 @@ impl Player {
                         [0., 1.],
                         CollisionQuery::Support,
                         self.user_id,
-                    )?;
+                    )?
+                } else {
+                    None
+                };
+                self.grounded = support.is_some();
+                if let Some(tile) = support {
+                    self.footing.land(&world.tiles[tile], items, &self.clothing);
+                }
+                let speed_limit = swimming::speed_limit(
+                    if wet && !phase { params.swim_limit } else { params.speed_limit },
+                    phase,
+                    self.footing.sticky,
+                    center,
+                );
                 let ledge = previous_ground && !self.grounded;
                 if self.grounded {
                     self.air_jump = self.state[0] & 2 != 0;
@@ -423,27 +482,51 @@ impl Player {
                         self.velocity[1] = 0.;
                     }
                 } else {
-                    // Provisional private-world policy. The capture names the effect but not its strength.
-                    let gravity = if world
-                        .serialization
-                        .as_ref()
-                        .is_some_and(|m| m.modifiers.iter().any(|v| v == "ANTIGRAVITY"))
-                    {
-                        params.gravity * 0.5
+                    // Windows 1402418a4: antigravity replaces, rather than stacks with, Mars.
+                    // Both scale the early-release and hurt terms too (parity-2994 traces).
+                    let low_gravity = if floaty {
+                        0.375
+                    } else if mars {
+                        0.75
                     } else {
-                        params.gravity
+                        1.
                     };
-                    self.velocity[1] = (self.velocity[1]
-                        + (gravity
-                            + if self.velocity[1] < 0. && !input.jump {
-                                5000.
-                            } else if self.hurt_control {
-                                4250.
-                            } else {
-                                0.
-                            })
-                            * dt)
-                        .min(400.);
+                    let vertical_scale = if reduced { 0.3 } else { 1.0 };
+                    let glide = if params.gravity > 0.
+                        && !wet
+                        && self.velocity[1] > 0.
+                        && input.jump
+                        && self.state[0] & (1 << 16) == 0
+                        && (self.state[1] & (1 << 18) != 0 || swimming::glides(&self.clothing))
+                    {
+                        0.3
+                    } else {
+                        1.
+                    };
+                    let mut gravity = (params.gravity
+                        + if self.velocity[1] < 0. && !input.jump {
+                            5000.
+                        } else if self.hurt_control {
+                            4250.
+                        } else {
+                            0.
+                        })
+                        * glide
+                        * low_gravity
+                        * vertical_scale;
+                    let mut fall_limit = 400. * vertical_scale;
+                    if wet && self.footing.floating() {
+                        (gravity, fall_limit) = (0., 0.);
+                    }
+                    if wet && swimming::buoyant(&self.clothing) {
+                        // Sinking is braked to 40 and pushed up; otherwise drift upwards.
+                        gravity = if self.velocity[1] > 0. { -320. } else { -12. };
+                        self.velocity[1] = self.velocity[1].min(40.);
+                    }
+                    self.velocity[1] = (self.velocity[1] + gravity * dt).min(fall_limit);
+                    if gravity < 0. {
+                        self.velocity[1] = self.velocity[1].max(-fall_limit);
+                    }
                 }
                 let mut acceleration = 0.;
                 if self.state[0] & (1 << 11) == 0 {
@@ -464,16 +547,21 @@ impl Player {
                 if self.hurt_control {
                     acceleration *= 0.15;
                 }
-                if acceleration > 0. && self.velocity[0] < params.speed_limit {
-                    self.velocity[0] = (self.velocity[0] + acceleration * dt).min(params.speed_limit);
-                } else if acceleration < 0. && self.velocity[0] > -params.speed_limit {
-                    self.velocity[0] = (self.velocity[0] + acceleration * dt).max(-params.speed_limit);
+                if self.footing.slick && self.velocity[1] <= 0. {
+                    acceleration *= 0.15;
+                }
+                if acceleration > 0. && self.velocity[0] < speed_limit {
+                    self.velocity[0] = (self.velocity[0] + acceleration * dt).min(speed_limit);
+                } else if acceleration < 0. && self.velocity[0] > -speed_limit {
+                    self.velocity[0] = (self.velocity[0] + acceleration * dt).max(-speed_limit);
                 } else {
                     acceleration = 0.;
                 }
-                if acceleration == 0. && !self.hurt_control {
-                    self.velocity[0] = approach(self.velocity[0], params.acceleration.abs() * dt);
+                if acceleration == 0. && !self.hurt_control && !self.footing.slick {
+                    // Windows 140240ecc uses the default 1200 here, not the player's own rate.
+                    self.velocity[0] = approach(self.velocity[0], 1200. * dt);
                 }
+                self.velocity[0] = swimming::conveyor(self.velocity[0], speed_limit, center, items);
                 // Horizontal ordinary contact can cancel vx. Native vertical preflight
                 // changes vy only for special tiles; a solid ceiling instead blocks
                 // upward position steps in the sweep while preserving negative vy.
@@ -505,12 +593,26 @@ impl Player {
                 // ProcessJumpKey consumes a press once. OnJump clears only an
                 // airborne charge, so a normal first jump keeps it available.
                 let from_support = self.grounded || ledge;
-                if input.jump_pressed && input.jump && (from_support || self.air_jump || phase) {
-                    if !from_support {
+                // A fresh underwater press is independent of floor and double-jump charges.
+                // Android ProcessJumpKey / Windows 14024bcd8. Only real water sends bit 20.
+                let stroke = (wet || floaty) && (self.velocity[1] > 0. || self.footing.floating());
+                if input.jump_pressed && input.jump && (from_support || self.air_jump || phase || stroke) {
+                    // 14024bec9 grants the extra jump before OnJump consumes an airborne one.
+                    if floaty || center.is_some_and(|t| t.foreground == 0x1f10) {
+                        self.air_jump = true;
+                    }
+                    // 140244ee0 spends the charge on every airborne jump, strokes and ledges included.
+                    if !self.grounded {
                         self.air_jump = false;
                     }
                     self.grounded = false;
-                    self.velocity[1] = -450.;
+                    let weak = reduced
+                        || self.footing.sticky
+                        || swimming::soft_ground(world, items, self)?;
+                    self.velocity[1] = if weak { -270. } else { -450. };
+                    if wet {
+                        self.pending_flags |= 0x100000;
+                    }
                     self.pending_flags |= 0x80;
                     // Modern jump pulses join the next ordinary snapshot in the
                     // recording. The legacy packet wrapper still sends promptly.
@@ -522,11 +624,14 @@ impl Player {
                     for axis in 0..if input.jump { 2 } else { 1 } {
                         let limit = [world.width, world.height][axis] as f32 * 32. - self.size[axis];
                         self.position[axis] = (self.position[axis] + delta[axis]).clamp(0., limit.max(0.));
-                        self.remainder[axis] = 0.;
                         delta[axis] = 0.;
                     }
                 }
                 self.sweep(world, items, delta)?;
+                self.pose.medium = crate::avatar_animation::Medium {
+                    wet,
+                    limit: if wet { params.swim_limit } else { params.speed_limit },
+                };
                 self.pose.update(
                     self.grounded && self.velocity[1] >= 0.,
                     self.velocity[0],
@@ -536,6 +641,9 @@ impl Player {
             }
             return Ok(());
         }
+        let wet = swimming::center_tile(world, self).is_some_and(|t| t.flags & crate::tile_visuals::WATER != 0);
+        self.cross_water(wet, dt);
+        self.pose.medium = crate::avatar_animation::Medium { wet, limit: if wet { 125. } else { 250. } };
         self.pose.update(
             self.grounded && self.velocity[1] >= 0.,
             self.velocity[0],
@@ -721,6 +829,9 @@ impl Player {
 }
 
 #[cfg(test)]
+#[path = "native_replay.rs"]
+mod native_replay;
+#[cfg(test)]
 #[path = "avatar_modern_tests.rs"]
 mod modern_protocol_tests;
 
@@ -857,6 +968,7 @@ pub(crate) mod tests {
                 flags: 0,
                 extra: None,
                 damage: Default::default(),
+                received_at: std::time::Duration::ZERO,
                 effect_timer: std::time::Duration::ZERO
             };
             64
@@ -929,7 +1041,7 @@ pub(crate) mod tests {
         }
         assert!(p.position[0] > 96.);
         // Cap equality enters the drag branch on the next step.
-        assert_eq!(peak, 310.);
+        assert_eq!(peak, 330.);
     }
 
     #[test]
@@ -1382,6 +1494,19 @@ fn blocked(
     query: CollisionQuery,
     user_id: Option<i32>,
 ) -> Result<bool, String> {
+    Ok(contact(world, items, pos, size, offset, query, user_id)?.is_some())
+}
+
+/// The first colliding tile, in map order.
+fn contact(
+    world: &World,
+    items: &ItemDatabase,
+    pos: [f32; 2],
+    size: [f32; 2],
+    offset: [f32; 2],
+    query: CollisionQuery,
+    user_id: Option<i32>,
+) -> Result<Option<usize>, String> {
     let p = [pos[0] + offset[0], pos[1] + offset[1]];
     let x0 = (p[0] / 32.).floor() as i32;
     let y0 = (p[1] / 32.).floor() as i32;
@@ -1402,17 +1527,6 @@ fn blocked(
                 continue;
             }
             let hit = match item.collision_type {
-                0 => false,
-                1 => true,
-                3 => {
-                    tile.flags & 0x80 == 0
-                        && !world
-                            .can_edit(y as usize * world.width as usize + x as usize, user_id)?
-                }
-                6 => !tile
-                    .extra
-                    .as_ref()
-                    .is_some_and(|extra| extra.permits_user(user_id, tile.flags)),
                 2 => {
                     matches!(query, CollisionQuery::Support | CollisionQuery::Sweep(1))
                         && offset[1] > 0.
@@ -1429,21 +1543,16 @@ fn blocked(
                     matches!(query, CollisionQuery::Sweep(0))
                         && (offset[0] > 0.) == (tile.flags & (1 << 5) != 0)
                 }
-                4 => tile.flags & (1 << 6) == 0,
-                9 => tile.flags & (1 << 6) != 0,
                 kind => {
-                    return Err(format!(
-                        "unsupported player collision type {kind} for item {}",
-                        tile.foreground
-                    ));
+                    world.solid_for(y as usize * world.width as usize + x as usize, kind, user_id)?
                 }
             };
             if hit {
-                return Ok(true);
+                return Ok(Some(y as usize * world.width as usize + x as usize));
             }
         }
     }
-    Ok(false)
+    Ok(None)
 }
 
 pub struct Players {

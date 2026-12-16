@@ -27,6 +27,8 @@ impl fmt::Debug for SessionToken {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AccountInfo {
+    /// Empty after a Google, Apple or other web sign-in until the game server
+    /// names the account: the login page never does.
     pub name: String,
     pub account_type: String,
     pub age: i32,
@@ -38,6 +40,13 @@ impl AccountInfo {
             name: name.into(),
             account_type: account_type.into(),
             age,
+        }
+    }
+    /// Take the server-confirmed name when the provider supplied none. A known
+    /// name is never replaced, so a later mismatch is still rejected.
+    pub fn adopt_name(&mut self, confirmed: &str) {
+        if self.name.is_empty() {
+            self.name = confirmed.to_owned();
         }
     }
 }
@@ -225,7 +234,14 @@ impl AuthState {
             *deadline = None;
             return Ok(false);
         }
-        let reason = match confirmed {
+        if let (
+            Some(name),
+            Self::AwaitingGameServer { account, .. } | Self::Authenticated { account, .. },
+        ) = (confirmed.filter(|name| !name.is_empty()), &mut *self)
+        {
+            account.adopt_name(name);
+        }
+        let reason = match confirmed.filter(|name| !name.is_empty()) {
             Some(name)
                 if self
                     .account()

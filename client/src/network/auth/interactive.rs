@@ -68,6 +68,21 @@ impl Attempt {
         )))
     }
 
+    /// Google, Apple or Grow ID on the official page. The user may take minutes,
+    /// so the window enforces its own limits inside this deadline.
+    #[cfg(windows)]
+    pub fn begin_web(id: u64) -> Self {
+        Self::Live(spawn_job(
+            id,
+            Duration::from_secs(900),
+            Default::default(),
+            |cancel| {
+                let (route, session) = super::web_login::sign_in(cancel)?;
+                live_admission(route.endpoint, route.meta, session)
+            },
+        ))
+    }
+
     pub fn id(&self) -> u64 {
         match self {
             Self::Private(job) => job.id(),
@@ -96,23 +111,35 @@ impl Attempt {
 }
 
 fn admission(login: official_login::OfficialLogin) -> Result<Admission, AuthError> {
-    if crate::network::is_private_endpoint(login.endpoint)
-        || login.endpoint.ip().is_unspecified()
-        || login.endpoint.ip().is_multicast()
-        || login.endpoint.port() == 0
+    live_admission(
+        login.endpoint,
+        login.meta,
+        AuthSession {
+            token: SessionToken::new(login.token),
+            account: AccountInfo::new(login.account, "growtopia", 2),
+            // Same local session budget as the CLI, not an issuer-provided TTL.
+            expires_in: Duration::from_secs(3600),
+        },
+    )
+}
+
+fn live_admission(
+    endpoint: SocketAddr,
+    meta: String,
+    session: AuthSession,
+) -> Result<Admission, AuthError> {
+    if crate::network::is_private_endpoint(endpoint)
+        || endpoint.ip().is_unspecified()
+        || endpoint.ip().is_multicast()
+        || endpoint.port() == 0
     {
         return Err(AuthError::Failed(
             "Invalid live game server address.".into(),
         ));
     }
     Ok(Admission {
-        route: Some((login.endpoint, login.meta)),
-        session: AuthSession {
-            token: SessionToken::new(login.token),
-            account: AccountInfo::new(login.account, "growtopia", 2),
-            // Same local session budget as the CLI, not an issuer-provided TTL.
-            expires_in: Duration::from_secs(3600),
-        },
+        route: Some((endpoint, meta)),
+        session,
     })
 }
 

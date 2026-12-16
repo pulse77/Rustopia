@@ -1,0 +1,330 @@
+[
+ {
+  "step": "start",
+  "commands": [
+   "base 0",
+   "cur 0"
+  ],
+  "base": 0,
+  "current": 0,
+  "scene": 0,
+  "vtable": "0x3442e8"
+ },
+ {
+  "step": "night machine on",
+  "commands": [
+   "tile 47 23 934 0 64 ",
+   "cur 2"
+  ],
+  "base": 0,
+  "current": 2,
+  "scene": 2,
+  "vtable": "0x345bd8"
+ },
+ {
+  "step": "night machine off",
+  "commands": [
+   "tile 47 23 934 0 0 ",
+   "cur 0"
+  ],
+  "base": 0,
+  "current": 0,
+  "scene": 0,
+  "vtable": "0x3442e8"
+ },
+ {
+  "step": "base arctic",
+  "commands": [
+   "base 3"
+  ],
+  "base": 3,
+  "current": 0,
+  "scene": 3,
+  "vtable": "0x3443f8"
+ },
+ {
+  "step": "machine over base",
+  "commands": [
+   "cur 11"
+  ],
+  "base": 3,
+  "current": 11,
+  "scene": 11,
+  "vtable": "0x346058"
+ },
+ {
+  "step": "machine off returns to base",
+  "commands": [
+   "cur 0"
+  ],
+  "base": 3,
+  "current": 0,
+  "scene": 3,
+  "vtable": "0x3443f8"
+ },
+ {
+  "step": "sunny over base",
+  "commands": [
+   "cur 4"
+  ],
+  "base": 3,
+  "current": 4,
+  "scene": 4,
+  "vtable": "0x3442e8"
+ },
+ {
+  "step": "base changes under a machine",
+  "commands": [
+   "cur 2",
+   "base 5"
+  ],
+  "base": 5,
+  "current": 2,
+  "scene": 2,
+  "vtable": "0x345bd8"
+ },
+ {
+  "step": "off again",
+  "commands": [
+   "cur 0"
+  ],
+  "base": 5,
+  "current": 0,
+  "scene": 5,
+  "vtable": "0x343f40"
+ },
+ {
+  "step": "base cleared",
+  "commands": [
+   "base 0"
+  ],
+  "base": 0,
+  "current": 0,
+  "scene": 0,
+  "vtable": "0x3442e8"
+ },
+ {
+  "step": "sunny with no base",
+  "commands": [
+   "cur 4"
+  ],
+  "base": 0,
+  "current": 4,
+  "scene": 0,
+  "vtable": "0x3442e8"
+ },
+ {
+  "step": "clear",
+  "commands": [
+   "cur 0"
+  ],
+  "base": 0,
+  "current": 0,
+  "scene": 0,
+  "vtable": "0x3442e8"
+ },
+ {
+  "step": "28 without machine",
+  "commands": [
+   "cur 28"
+  ],
+  "base": 0,
+  "current": 28,
+  "scene": 28,
+  "vtable": "0x3450d0",
+  "color": [
+   255,
+   128,
+   64
+  ]
+ },
+ {
+  "step": "28 color 2040c0ff",
+  "commands": [
+   "tile 47 23 3694 0 65 28ffc04020",
+   "cur 28"
+  ],
+  "base": 0,
+  "current": 28,
+  "scene": 28,
+  "vtable": "0x3450d0",
+  "color": [
+   192,
+   64,
+   32
+  ]
+ },
+ {
+  "step": "28 color ff1080ff",
+  "commands": [
+   "tile 47 23 3694 0 65 28ff8010ff",
+   "cur 28"
+  ],
+  "base": 0,
+  "current": 28,
+  "scene": 28,
+  "vtable": "0x3450d0",
+  "color": [
+   128,
+   16,
+   -1
+  ]
+ },
+ {
+  "step": "clear",
+  "commands": [
+   "cur 0"
+  ],
+  "base": 0,
+  "current": 0,
+  "scene": 0,
+  "vtable": "0x3442e8"
+ },
+ {
+  "step": "29 without machine",
+  "commands": [
+   "cur 29"
+  ],
+  "base": 0,
+  "current": 29,
+  "scene": 29,
+  "vtable": "0x345f48",
+  "item": 2,
+  "spin": 1,
+  "invert": 0,
+  "gravity": 50
+ },
+ {
+  "step": "29 item 14 gravity 300 flags 1",
+  "commands": [
+   "tile 47 23 3832 0 65 310e0000002c01000001",
+   "cur 29"
+  ],
+  "base": 0,
+  "current": 29,
+  "scene": 29,
+  "vtable": "0x345f48",
+  "item": 14,
+  "spin": 1,
+  "invert": 0,
+  "gravity": 300
+ },
+ {
+  "step": "29 item 2 gravity -120 flags 2",
+  "commands": [
+   "tile 47 23 3832 0 65 310200000088ffffff02",
+   "cur 29"
+  ],
+  "base": 0,
+  "current": 29,
+  "scene": 29,
+  "vtable": "0x345f48",
+  "item": 2,
+  "spin": 0,
+  "invert": 1,
+  "gravity": -120
+ },
+ {
+  "step": "29 item 0 gravity 50 flags 3",
+  "commands": [
+   "tile 47 23 3832 0 65 31000000003200000003",
+   "cur 29"
+  ],
+  "base": 0,
+  "current": 29,
+  "scene": 29,
+  "vtable": "0x345f48",
+  "item": 2,
+  "spin": 1,
+  "invert": 1,
+  "gravity": 50
+ },
+ {
+  "step": "29 item 65000 gravity 0 flags 0",
+  "commands": [
+   "tile 47 23 3832 0 65 31e8fd00000000000000",
+   "cur 29"
+  ],
+  "base": 0,
+  "current": 29,
+  "scene": 29,
+  "vtable": "0x345f48",
+  "item": 2,
+  "spin": 0,
+  "invert": 0,
+  "gravity": 0
+ },
+ {
+  "step": "34",
+  "commands": [
+   "tile 47 23 5000 0 65 280e000000",
+   "cur 34"
+  ],
+  "base": 0,
+  "current": 34,
+  "scene": 34,
+  "vtable": "0x343cc0"
+ },
+ {
+  "step": "41 without a guild lock",
+  "commands": [
+   "tile 47 23 6280 0 65 31000000003200000001",
+   "cur 41"
+  ],
+  "base": 0,
+  "current": 41,
+  "scene": 0,
+  "vtable": "0x3442e8"
+ },
+ {
+  "step": "42 music",
+  "commands": [
+   "tile 47 23 6854 0 65 2801000000",
+   "cur 42"
+  ],
+  "base": 0,
+  "current": 42,
+  "scene": 42,
+  "vtable": "0x344718"
+ },
+ {
+  "step": "before rejoin",
+  "commands": [
+   "tile 47 23 0 0 0 ",
+   "base 3",
+   "cur 11"
+  ],
+  "base": 3,
+  "current": 11,
+  "scene": 11,
+  "vtable": "0x346058"
+ },
+ {
+  "step": "after rejoin",
+  "commands": [],
+  "base": 3,
+  "current": 11,
+  "scene": 11,
+  "vtable": "0x346058"
+ },
+ {
+  "step": "machine off after rejoin",
+  "commands": [
+   "cur 0"
+  ],
+  "base": 3,
+  "current": 0,
+  "scene": 3,
+  "vtable": "0x3443f8"
+ },
+ {
+  "step": "reset",
+  "commands": [
+   "base 0"
+  ],
+  "base": 0,
+  "current": 0,
+  "scene": 0,
+  "vtable": "0x3442e8"
+ }
+]

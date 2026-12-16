@@ -10,6 +10,7 @@ use crate::secondary::{PERSONAL_MASKS, SecondaryState};
 use crate::{
     render::{self, Action, Canvas, Page, Resources, View},
     save::{self, Save, TitleSettings},
+    storage,
 };
 use bevy::{
     asset::RenderAssetUsages,
@@ -48,7 +49,8 @@ struct Options {
     benchmark_window: bool,
     benchmark_samples: usize,
     root: PathBuf,
-    save: PathBuf,
+    /// Explicit `--save`; None selects this client's own save.
+    save: Option<PathBuf>,
     page: Page,
     capture: Option<PathBuf>,
     time: f32,
@@ -417,13 +419,13 @@ impl Options {
                         "  --world-load-probe NAME  Login, validate, request and parse a world\n  --movement-probe NAME    Also check local spawn, walking, jumping and landing\n  --world-capture FILE.png Capture the world or movement probe\n  --screen world-select  Offline selector layout preview"
                     );
                     println!(
-                        "  --world-select-probe  Headless login/items/media/enter_game/world-select response\n  --media-cache DIR     Download overlay (default LocalAppData/GrowtopiaRewrite/media)"
+                        "  --world-select-probe  Headless login/items/media/enter_game/world-select response\n  --media-cache DIR     Download overlay (default LocalAppData/GrowtopiaRewrite/cache)"
                     );
                     println!(
                         "  --live            Interactive 5.62 Grow ID with automatic server selection\n  --server IP:PORT  Explicit ENet endpoint\n  --discover HOST[:PORT]  Recovered 2.994 server_data.php endpoint discovery\n  --growid NAME     Account login name (2.994); needs --growid-password-file\n  --growid-password-file FILE  Password bytes minus trailing CR/LF\n  --protocol VERSION  2.994 (default) or 5.62\n  --login-file FILE  Fresh initial modern login fields (never logged)\n  --transfer-login-file FILE  Full login template after token-only authentication\n  --skin-color U32  Send modern skin selection once after spawn\n  --network-probe   Headless guest login and item validation; requires --server or --discover\n  --items FILE      Read-only modern catalog or matching wire cache\n  --check-items FILE Validate items offline (versions 1..27)"
                     );
                     println!(
-                        "Growtopia 2.994 title menus (standalone Rust/Bevy)\n  --assets DIR       Original game asset directory\n  --save FILE        Save to read (default LocalAppData/Growtopia/save.dat)\n  --size WIDTHxHEIGHT\n  --screen title|online|options|about\n  --no-audio\n  --capture FILE.png Render a deterministic menu frame and exit\n  --time SECONDS     Capture animation time (default 3)\n  --smoke-test       Exercise Bevy rendering and menu flow, then exit\n  --write-save FILE  Save local edits to a NEW file on exit\nThe supplied save is read-only; the output save must not exist."
+                        "Growtopia 2.994 title menus (standalone Rust/Bevy)\n  --assets DIR       Original game asset directory\n  --save FILE        Read this save and never change it (default: own settings in LocalAppData/GrowtopiaRewrite/save.dat)\n  --size WIDTHxHEIGHT\n  --screen title|online|options|about\n  --no-audio\n  --capture FILE.png Render a deterministic menu frame and exit\n  --time SECONDS     Capture animation time (default 3)\n  --smoke-test       Exercise Bevy rendering and menu flow, then exit\n  --write-save FILE  Also export this session's settings to a NEW file on exit\nThe original game's save is only read, to import settings on first launch."
                     );
                     std::process::exit(0);
                 }
@@ -583,7 +585,7 @@ impl Options {
             benchmark_window,
             benchmark_samples,
             root: root.canonicalize().map_err(|e| e.to_string())?,
-            save: save.unwrap_or_else(save::default_save_path),
+            save,
             page,
             capture,
             time,
@@ -620,6 +622,8 @@ struct Client {
     auth_username: String,
     auth_password: String,
     pending_live_login: Option<(String, String)>,
+    /// The current attempt uses the official login page, not the typed Grow ID.
+    auth_web: bool,
     login_screen: Option<login_screen::Screen>,
     live: bool,
     auth_server: String,
@@ -666,6 +670,7 @@ struct Client {
     smoke_connect_started: bool,
     output: Option<PathBuf>,
     output_written: bool,
+    auto_save: Option<storage::AutoSave>,
     edited_fields: [bool; 3],
 }
 impl Client {
@@ -839,7 +844,12 @@ impl Client {
                 self.message = Some("Sign in before connecting as an account.".into());
                 return;
             };
-            account.name.clone()
+            // Only guest login text carries this name; a web sign-in has none yet.
+            if account.name.is_empty() || !account.name.bytes().all(|b| b.is_ascii_alphanumeric()) || account.name.len() > 18 {
+                "Player".to_owned()
+            } else {
+                account.name.clone()
+            }
         } else {
             let name = self.settings.name.trim();
             if name.is_empty() {
@@ -900,6 +910,16 @@ impl Client {
             self.endpoint = None;
             self.discovered_meta = None;
         }
+        #[cfg(windows)]
+        if self.auth_web {
+            self.auth.begin_web();
+            self.focused = None;
+            self.message = None;
+            self.login_screen.get_or_insert_with(Default::default)
+                .log("Opening the sign-in window...");
+            self.dirty = true;
+            return;
+        }
         self.message = Some(match self.auth.begin(
             self.live, &self.server_address, &self.auth_server,
             &self.auth_username, &self.auth_password,
@@ -939,7 +959,11 @@ impl Client {
                     }
                     if let Some(screen) = &mut self.login_screen {
                         screen.log("Located server, connecting...");
-                        screen.log(&format!("Logging on `w{}``...", self.auth_username.trim()));
+                        if self.auth_web {
+                            screen.log("Logging on...");
+                        } else {
+                            screen.log(&format!("Logging on `w{}``...", self.auth_username.trim()));
+                        }
                     }
                     self.message = Some(ready.message);
                     self.begin_connect(time);
@@ -953,7 +977,8 @@ impl Client {
                     if let Some(screen) = &mut self.login_screen
                         && matches!(error, AuthError::Timeout | AuthError::Unavailable(_))
                     {
-                        if !screen.retry(time, &error.message()) {
+                        let limit = if self.auth_web { login_screen::WEB_RETRIES } else { login_screen::RETRIES };
+                        if !screen.retry(time, &error.message(), limit) {
                             self.login_screen = None;
                             self.message = Some(error.message());
                         } else {
@@ -1007,6 +1032,11 @@ impl Client {
         #[cfg(windows)]
         if self.live && crate::live_credentials::LIVE.forget().is_err() {
             self.message = Some("Logged out. Remove growtopia-rs/live/GrowID in Windows Credential Manager.".into());
+        }
+        // Otherwise the next person could pick the same Google account.
+        #[cfg(windows)]
+        if self.live && !crate::network::auth::web_login::forget_profile() {
+            self.message = Some("Logged out. Windows kept the sign-in browser data; log out again to remove it.".into());
         }
         self.dirty = true;
         self.navigate(Page::Online, time);
@@ -1400,7 +1430,10 @@ impl Client {
                             AuthState::Authenticating { .. } => {
                                 self.message = Some("Signing in...".into());
                             }
-                            _ => self.begin_auth(),
+                            _ => {
+                                self.auth_web = false;
+                                self.begin_auth();
+                            }
                         }
                     } else {
                         self.auth.state = AuthState::Guest;
@@ -1428,6 +1461,12 @@ impl Client {
                     self.navigate(Page::Online, time);
                 }
                 self.message = Some("Sign-in cancelled.".into());
+            }
+            Action::WebSignIn => {
+                if self.live && !self.auth.state.is_busy() && !self.auth.state.is_authenticated() {
+                    self.auth_web = true;
+                    self.begin_auth();
+                }
             }
             Action::Logout => {
                 self.logout(time);
@@ -1524,22 +1563,17 @@ impl Client {
         }
         false
     }
-    fn persist(&mut self) -> Result<(), String> {
-        if self.output_written {
-            return Ok(());
-        }
-        let Some(path) = self.output.as_ref() else {
-            return Ok(());
-        };
+    /// The loaded records with this session's settings applied. A typed password
+    /// is included only for an explicit export.
+    fn collect(&self, with_password: bool) -> Result<Save, String> {
+        let mut save = self.source.clone();
         if self.edited_fields[0] {
-            self.source
-                .set("name", 2, self.settings.name.as_bytes().to_vec());
+            save.set("name", 2, self.settings.name.as_bytes().to_vec());
         }
         if self.edited_fields[1] {
-            self.source
-                .set("tankid_name", 2, self.settings.grow_id.as_bytes().to_vec());
+            save.set("tankid_name", 2, self.settings.grow_id.as_bytes().to_vec());
         }
-        self.source.set(
+        save.set(
             "tankid_checkbox",
             5,
             (self.settings.use_grow_id as u32).to_le_bytes().to_vec(),
@@ -1549,18 +1583,25 @@ impl Client {
             ("sfx_vol", self.settings.sfx_volume),
             ("graphic_detail", self.settings.graphic_detail),
         ] {
-            self.source.set(key, 1, value.to_le_bytes().to_vec());
+            save.set(key, 1, value.to_le_bytes().to_vec());
         }
         for (key, value) in ["touch", "enter", "rememberZoom", "addJump"].iter().zip(self.toggles) {
-            self.source
-                .set(key, 5, (value as u32).to_le_bytes().to_vec());
+            save.set(key, 5, (value as u32).to_le_bytes().to_vec());
         }
-        if self.edited_fields[2] {
-            self.source
-                .set_password(&self.settings.password)
+        if with_password && self.edited_fields[2] {
+            save.set_password(&self.settings.password)
                 .map_err(|e| e.to_string())?;
         }
-        self.source
+        Ok(save)
+    }
+    fn export(&mut self) -> Result<(), String> {
+        if self.output_written {
+            return Ok(());
+        }
+        let Some(path) = self.output.as_ref() else {
+            return Ok(());
+        };
+        self.collect(true)?
             .write_new(path)
             .map_err(|e| format!("cannot write {}: {e}", path.display()))?;
         self.output_written = true;
@@ -1588,7 +1629,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         args.extend(["--live", "--protocol", "5.62", "--no-audio"].map(String::from));
     }
-    let opts = Options::parse(args.into_iter())?;
+    let mut opts = Options::parse(args.into_iter())?;
     if let Some(output) = &opts.benchmark {
         if opts.benchmark_window {
             return crate::benchmark::run_window(
@@ -1676,6 +1717,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         return Ok(());
     }
+    if opts.capture.is_none() {
+        opts.media_cache = storage::adopt_cache(opts.media_cache);
+    }
     if opts.network_probe {
         if opts.door_probe {
             if opts.world_load_probe.as_deref() != Some("TEST") {
@@ -1746,15 +1790,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         );
     }
     let resources = Resources::load(&opts.root)?;
-    let source = match Save::read(&opts.save) {
-        Ok(s) => s,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Save::default(),
-        Err(e) => return Err(format!("cannot read save {}: {e}", opts.save.display())),
-    };
+    // Scripted runs edit settings as part of their checks; never store those.
+    let scripted = probe || opts.smoke || opts.capture.is_some();
+    let storage::Loaded { save: source, auto } = storage::load(opts.save, !scripted)?;
     let settings = source.settings();
     let toggles = [
-        // A save copied from a PC has this off, which would leave a phone without controls.
-        cfg!(target_os = "ios") || source.integer("touch", 0) != 0,
+        source.integer("touch", cfg!(target_os = "ios").into()) != 0,
         source.integer("enter", 0) != 0,
         source.integer("rememberZoom", 0) != 0,
         source.integer("addJump", 0) != 0,
@@ -1782,6 +1823,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         auth_username: String::new(),
         auth_password: String::new(),
         pending_live_login: None,
+        auth_web: false,
         login_screen: None,
         live: opts.live,
         auth_server: opts.auth_server,
@@ -1842,10 +1884,15 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         smoke_connect_started: false,
         output: opts.write_save,
         output_written: false,
+        auto_save: None,
         edited_fields: [false; 3],
         discover: opts.discover,
         discovery_job: None,
         discovered_meta: None,
+    };
+    client.auto_save = match auto {
+        Some(path) => Some(storage::AutoSave::new(path, &client.collect(false)?)),
+        None => None,
     };
     if opts.capture.is_none() {
         client.restore_live_login();
@@ -1915,10 +1962,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 smoke,
                 draw,
                 check_live_menu,
-                persist_on_exit,
+                weather_ambience,
             )
                 .chain(),
         )
+        // Closing the window emits AppExit in PostUpdate of the final frame.
+        .add_systems(Last, persist)
         .run();
     Ok(())
 }
@@ -2020,8 +2069,10 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
                         crate::network::State::Failed(reason) => reason.contains("timed out"),
                         _ => false,
                     };
-                if transient && check.started.is_none() && let Some(screen) = &mut client.login_screen
-                    && screen.retry(time.elapsed_secs(), "Game connection interrupted.") {
+                // Retrying a web sign-in would reopen its window unasked.
+                if transient && check.started.is_none() && !client.auth_web
+                    && let Some(screen) = &mut client.login_screen
+                    && screen.retry(time.elapsed_secs(), "Game connection interrupted.", login_screen::RETRIES) {
                     client.message = None;
                     client.dirty = true;
                     return;
@@ -3177,10 +3228,7 @@ fn draw(
     }
     if client.page == Page::World {
         let detail = client.settings.graphic_detail;
-        client
-            .world_renderer
-            .sky
-            .advance((now - frame.last_time).clamp(0., 0.1), detail);
+        let dt = (now - frame.last_time).clamp(0., 0.1);
         client.hud.gems = client.connection.as_ref().map_or(0, |c| c.session.gems);
         client.hud.level = client.connection.as_ref().and_then(|c| c.session.stats.level);
         client.hud.has_grow_id = client
@@ -3188,10 +3236,21 @@ fn draw(
             .as_ref()
             .is_some_and(|c| c.session.has_grow_id);
         client.hud.authenticated = client.auth_account_mode && client.auth.state.is_authenticated();
+        // Split the resource borrow so weather can step beside the session.
+        let client = &mut *client;
         if let Some(connection) = &client.connection {
             if let (Some(world), Some(items)) =
                 (&connection.session.world, &connection.session.items)
             {
+                let size = [frame.canvas.width as f32, frame.canvas.height as f32];
+                let camera = crate::world_view::WorldRenderer::camera_with_hud(
+                    world,
+                    items,
+                    &connection.session.avatars,
+                    size,
+                    &client.hud,
+                );
+                client.world_renderer.advance_sky(dt, detail, world, &camera, size);
                 let camera = client.world_renderer.draw_with_hud(
                     &mut frame.canvas,
                     &client.resources,
@@ -3289,11 +3348,55 @@ fn draw(
     frame.last_time = now;
     client.dirty = false;
 }
-fn persist_on_exit(mut exit: MessageReader<AppExit>, mut client: ResMut<Client>) {
-    if exit.read().next().is_some() {
-        if let Err(error) = client.persist() {
-            eprintln!("{error}");
+/// Stores changed settings shortly after the edit, because iOS can end the app
+/// without notice. `--write-save` still exports on exit.
+fn persist(
+    mut exit: MessageReader<AppExit>,
+    mut client: ResMut<Client>,
+    time: Res<Time<Real>>,
+    mut next: Local<f32>,
+) {
+    let exiting = exit.read().next().is_some();
+    if !exiting && time.elapsed_secs() < *next {
+        return;
+    }
+    *next = time.elapsed_secs() + 0.5;
+    if let Some(mut auto) = client.auto_save.take() {
+        match client.collect(false) {
+            Ok(save) => auto.tick(&save, exiting),
+            Err(error) => eprintln!("{error}"),
         }
+        client.auto_save = Some(auto);
+    }
+    if exiting && let Err(error) = client.export() {
+        eprintln!("{error}");
+    }
+}
+/// Rain, wind and the optional machine music follow the weather shown in the world.
+fn weather_ambience(
+    mut commands: Commands,
+    server: Res<AssetServer>,
+    client: Res<Client>,
+    mut playing: Local<Option<(&'static str, Entity)>>,
+    mut sinks: Query<&mut AudioSink>,
+) {
+    let wanted = (!client.no_audio && client.page == Page::World)
+        .then_some(())
+        .and(client.connection.as_ref())
+        .and_then(|c| c.session.world.as_ref())
+        .and_then(|w| crate::weather::ambience(w, crate::world_view::active_weather(w)));
+    let volume = Volume::Linear(client.settings.sfx_volume);
+    if playing.map(|p| p.0) != wanted {
+        if let Some((_, entity)) = playing.take() {
+            commands.entity(entity).despawn();
+        }
+        *playing = wanted.map(|file| {
+            let sound = AudioPlayer::new(server.load(file));
+            let settings = PlaybackSettings { volume, ..PlaybackSettings::LOOP };
+            (file, commands.spawn((sound, settings)).id())
+        });
+    } else if let Some(mut sink) = playing.and_then(|(_, entity)| sinks.get_mut(entity).ok()) {
+        sink.set_volume(volume);
     }
 }
 fn smoke(

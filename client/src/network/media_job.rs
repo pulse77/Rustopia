@@ -154,11 +154,7 @@ impl Drop for MediaJob {
 }
 
 pub fn default_cache() -> PathBuf {
-    std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir)
-        .join("GrowtopiaRewrite")
-        .join("media")
+    crate::storage::root().join("cache")
 }
 fn cancelled(cancel: &AtomicBool) -> Result<(), String> {
     if cancel.load(Ordering::Relaxed) {
@@ -271,7 +267,9 @@ fn resolve(
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(Duration::from_secs(5))
-        .timeout(Duration::from_secs(20))
+        // Parallel files share the line, so a large one needs longer. Stay below
+        // the 75-second stall watchdog.
+        .timeout(Duration::from_secs(60))
         .build()
         .map_err(|_| "cannot create media HTTP client")?;
     let mut report = MediaReport::default();
@@ -345,8 +343,10 @@ fn resolve(
     }
     Ok(report)
 }
-// Two concurrent bodies cap resident download bytes while overlapping CDN
-// latency. collect() deduplicates confined paths before this queue is built.
+// Most files are small, so CDN latency dominates and overlapping requests pay
+// off. Each worker holds one body, at most MAX_MEDIA_BYTES. collect()
+// deduplicates confined paths before this queue is built.
+const DOWNLOAD_WORKERS: usize = 8;
 fn download_all(
     client: &Client,
     config: &MediaConfig,
@@ -358,7 +358,7 @@ fn download_all(
     let next = std::sync::atomic::AtomicUsize::new(0);
     let failure = Mutex::new(None);
     std::thread::scope(|scope| {
-        for _ in 0..files.len().min(2) {
+        for _ in 0..files.len().min(DOWNLOAD_WORKERS) {
             scope.spawn(|| {
                 while !cancel.load(Ordering::Relaxed) && failure.lock().unwrap().is_none() {
                     let Some(&file) = files.get(next.fetch_add(1, Ordering::Relaxed)) else {
@@ -463,7 +463,41 @@ fn fetch(
 pub(super) fn catalog(config: &MediaConfig, hash: u32) -> Option<Vec<u8>> {
     let path = media::safe_cache_path(&config.cache, &format!("catalog/{hash:08x}.dat")).ok()?;
     let bytes = super::read_items(&path).ok()?;
-    (crate::items::hash(&bytes) == hash).then_some(bytes)
+    if crate::items::hash(&bytes) != hash {
+        return None;
+    }
+    // Last use, not download time, decides which copies are kept.
+    let _ = fs::File::options()
+        .write(true)
+        .open(&path)
+        .and_then(|file| file.set_modified(std::time::SystemTime::now()));
+    prune_catalogs(config, hash);
+    Some(bytes)
+}
+
+const KEPT_CATALOGS: usize = 3;
+/// Keeps the most recently used catalogs, always including `current`.
+fn prune_catalogs(config: &MediaConfig, current: u32) {
+    let Ok(entries) = fs::read_dir(config.cache.join("catalog")) else {
+        return;
+    };
+    let mut others: Vec<_> = entries
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name();
+            let digits = name.to_str()?.strip_suffix(".dat")?;
+            let hash = u32::from_str_radix(digits, 16).ok()?;
+            let data = entry.metadata().ok()?;
+            if digits.len() != 8 || hash == current || !data.is_file() {
+                return None;
+            }
+            Some((data.modified().ok()?, entry.path()))
+        })
+        .collect();
+    others.sort();
+    for (_, path) in others.iter().rev().skip(KEPT_CATALOGS - 1) {
+        let _ = fs::remove_file(path);
+    }
 }
 
 pub(super) fn save_catalog(config: &MediaConfig, hash: u32, bytes: &[u8]) -> Result<(), String> {
@@ -473,7 +507,9 @@ pub(super) fn save_catalog(config: &MediaConfig, hash: u32, bytes: &[u8]) -> Res
         hash,
     };
     media::validate_bytes(&file, bytes)?;
-    publish(config, &file, bytes, &AtomicBool::new(false))
+    publish(config, &file, bytes, &AtomicBool::new(false))?;
+    prune_catalogs(config, hash);
+    Ok(())
 }
 
 static TEMP_SERIAL: AtomicU64 = AtomicU64::new(0);
@@ -701,6 +737,37 @@ mod tests {
     }
 
     #[test]
+    fn catalog_cleanup_keeps_three_recent_copies_and_the_one_in_use() {
+        let roots = TestRoots::new();
+        let folder = roots.config.cache.join("catalog");
+        let blobs: Vec<_> = (0..5u8).map(|i| vec![i; 8]).collect();
+        let hashes: Vec<_> = blobs.iter().map(|b| crate::items::hash(b)).collect();
+        let path = |i: usize| folder.join(format!("{:08x}.dat", hashes[i]));
+        let set_time = |i: usize, time| {
+            let file = fs::File::options().write(true).open(path(i)).unwrap();
+            file.set_modified(time).unwrap();
+        };
+        let kept = || (0..5).filter(|&i| path(i).exists()).collect::<Vec<_>>();
+        let now = std::time::SystemTime::now();
+        for i in 0..3 {
+            save_catalog(&roots.config, hashes[i], &blobs[i]).unwrap();
+            set_time(i, now - Duration::from_secs(1000 - i as u64));
+        }
+        fs::write(folder.join("notes.dat"), b"unrelated").unwrap();
+        // Reading the oldest copy makes it the most recent one.
+        assert!(catalog(&roots.config, hashes[0]).is_some());
+        save_catalog(&roots.config, hashes[3], &blobs[3]).unwrap();
+        assert_eq!(kept(), [0, 2, 3]);
+        // The copy in use survives even when every other file looks newer.
+        for i in [0, 2, 3] {
+            set_time(i, now + Duration::from_secs(1000 + i as u64));
+        }
+        save_catalog(&roots.config, hashes[4], &blobs[4]).unwrap();
+        assert_eq!(kept(), [2, 3, 4]);
+        assert!(folder.join("notes.dat").exists());
+    }
+
+    #[test]
     fn watchdog_tracks_completed_files_and_summary_omits_paths() {
         let mut p = Progress::default();
         p.begin("Downloading", 4);
@@ -718,6 +785,57 @@ mod tests {
         assert!(job.status().contains("3 remaining"));
         assert!(job.status().contains("private-path"));
         assert!(!job.summary().contains("private-path"));
+    }
+
+    /// Run with --nocapture for the elapsed time. The delay and size resemble
+    /// the official CDN: about 90 ms a request, median file 18 KB.
+    #[test]
+    fn downloads_overlap_up_to_the_worker_limit() {
+        const FILES: usize = 96;
+        let roots = TestRoots::new();
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let cdn = (listener.local_addr().unwrap().to_string(), "/".into());
+        let body = vec![7; 18 * 1024];
+        let requirements: Vec<_> = (0..FILES)
+            .map(|n| MediaRequirement {
+                path: format!("game/file{n}.rttex"),
+                hash: crate::items::hash(&body),
+            })
+            .collect();
+        let active = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let peak = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let (seen, served) = (active.clone(), peak.clone());
+        std::thread::spawn(move || {
+            for stream in listener.incoming().take(FILES) {
+                let (mut stream, body) = (stream.unwrap(), body.clone());
+                let (active, peak) = (seen.clone(), served.clone());
+                std::thread::spawn(move || {
+                    let mut request = [0; 2048];
+                    let _ = stream.read(&mut request).unwrap();
+                    peak.fetch_max(active.fetch_add(1, Ordering::SeqCst) + 1, Ordering::SeqCst);
+                    std::thread::sleep(Duration::from_millis(90));
+                    active.fetch_sub(1, Ordering::SeqCst);
+                    write!(
+                        stream,
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        body.len()
+                    )
+                    .unwrap();
+                    stream.write_all(&body).unwrap();
+                });
+            }
+        });
+        let start = std::time::Instant::now();
+        let report = run(
+            &requirements,
+            &roots.config,
+            Some(&cdn),
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+        println!("{FILES} files in {} ms", start.elapsed().as_millis());
+        assert_eq!((report.files, report.downloaded), (FILES, FILES));
+        assert_eq!(peak.load(Ordering::SeqCst), DOWNLOAD_WORKERS);
     }
 
     #[test]

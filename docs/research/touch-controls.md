@@ -62,6 +62,6 @@ A scratch Windows build with the iPhone input path switched on ran against the p
 * The controls disappear at once when a menu, chat or trade opens. Native has a fade function whose callers were not found.
 * Minimum zoom keeps this client's existing limit instead of the native one.
 * The door under the avatar is used once per press. Native asks on every update.
-* `touch` starts on for iPhone, whatever the imported save says, because a PC save would leave a phone without controls. It can be turned off in Options for the session.
+* `touch` defaults to on for iPhone. The choice in Options is saved. The native default on phones was not recovered.
 * Lists and dialogs scroll by dragging. A drag that starts on a slider moves the slider instead. Their native touch scrolling, including momentum, was not investigated.
 * The Windows build saves these options but does not draw the buttons.

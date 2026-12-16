@@ -343,7 +343,7 @@ mod tests {
             let tree = crate::world::TreeGrowth::new(age, 3, std::time::Duration::ZERO);
             let mut canvas = Canvas::new(100, 100);
             canvas.fill([96, 215, 242, 255]);
-            renderer.draw_tree(&mut canvas, &db, item, &tile, &tree, 34., 34., 1.);
+            renderer.draw_tree(&mut canvas, &db, item, &tile, &tree, 34., 34., 1., false);
             stages.push(canvas.pixels);
             renderer.draw_tree(
                 &mut sheet,
@@ -353,7 +353,7 @@ mod tests {
                 &tree,
                 20. + i as f32 * 70.,
                 30.,
-                1.,
+                1., false,
             );
         }
         assert_ne!(stages[0], stages[1]);
@@ -361,7 +361,7 @@ mod tests {
         let mut without_fruit = Canvas::new(100, 100);
         without_fruit.fill([96, 215, 242, 255]);
         let mature = crate::world::TreeGrowth::new(item.grow_time, 0, std::time::Duration::ZERO);
-        renderer.draw_tree(&mut without_fruit, &db, item, &tile, &mature, 34., 34., 1.);
+        renderer.draw_tree(&mut without_fruit, &db, item, &tile, &mature, 34., 34., 1., false);
         assert_ne!(without_fruit.pixels, stages[2]);
         sheet
             .write_png(Path::new("target/tree-growth-stages.png"))
@@ -851,7 +851,23 @@ pub fn selector(c: &mut Canvas, res: &Resources, v: &View) {
 #[derive(Default)]
 pub struct WorldRenderer {
     pub(crate) sky: crate::render::WorldSky,
+    pub(crate) weather: crate::weather::Sim,
     textures: HashMap<String, TextureData>,
+    /// Which 32x32 cells of each item atlas have no transparent pixel.
+    opaque: HashMap<String, Vec<bool>>,
+}
+
+fn opaque_cells(t: &TextureData) -> Vec<bool> {
+    let (columns, rows) = (t.original_width / 32, t.original_height / 32);
+    (0..columns * rows)
+        .map(|cell| {
+            let (x, y) = ((cell % columns * 32) as usize, (cell / columns * 32) as usize);
+            (y..y + 32).all(|y| {
+                let row = (y * t.width as usize + x) * 4;
+                t.rgba[row..row + 128].chunks_exact(4).all(|p| p[3] == 255)
+            })
+        })
+        .collect()
 }
 
 pub fn camera(
@@ -909,19 +925,22 @@ pub fn target(
         .then_some(tile)
 }
 
-fn weather_layers(id: u16) -> &'static [&'static str] {
-    match id {
-        1 => &["game/sunset.rttex"],
-        2 | 16 | 17 => &["game/night_back.rttex"],
-        3 => &["game/desert_sky.rttex", "game/desert_hills2.rttex", "game/desert_hills.rttex"],
-        5 => &["game/city_sky.rttex", "game/city_skyline.rttex"],
-        7 => &["game/mars_back.rttex"],
-        _ => &[],
-    }
+#[derive(Clone, Copy, PartialEq)]
+enum TilePass {
+    Background,
+    Shadow,
+    Foreground,
 }
+const SHADOW: [u8; 4] = [0, 0, 0, 128];
 
-fn active_weather(world: &World) -> u16 {
-    world.serialization.as_ref().map_or(0, |map| map.active_weather())
+/// Active weather ID: the current override, else the world's base.
+pub(crate) fn active_weather(world: &World) -> u16 {
+    match (&world.serialization, &world.environment) {
+        (Some(map), _) => map.active_weather(),
+        (None, Some(env)) if env.fields[2] != 0 => env.fields[2],
+        (None, Some(env)) => env.fields[0],
+        _ => 0,
+    }
 }
 
 impl WorldRenderer {
@@ -936,6 +955,7 @@ impl WorldRenderer {
         x: f32,
         y: f32,
         zoom: f32,
+        shadow: bool,
     ) {
         let Some(texture) = self.textures.get("game/tiles_page1.rttex") else {
             return;
@@ -965,11 +985,11 @@ impl WorldRenderer {
                     h: 32.,
                 },
                 dst,
-                crate::tile_visuals::item_color(color),
+                if shadow { SHADOW } else { crate::tile_visuals::item_color(color) },
                 false,
             );
         }
-        if tree.fraction(item.grow_time) >= 1. {
+        if !shadow && tree.fraction(item.grow_time) >= 1. {
             if let Some(fruit) = item.id.checked_sub(1).and_then(|id| u16::try_from(id).ok()) {
                 let offsets = [[10., 3.], [22., 3.], [4., 14.], [15., 14.], [28., 14.]];
                 // DrawObject1402b8488 halves DrawTree's0.6 scale and centers each fruit.
@@ -1114,10 +1134,9 @@ impl WorldRenderer {
             Some(p) => p,
             None => crate::media::safe_cache_path(root, &path)?,
         };
-        self.textures.insert(
-            path,
-            assets::load_texture(&file).map_err(|e| format!("item texture {name}: {e}"))?,
-        );
+        let texture = assets::load_texture(&file).map_err(|e| format!("item texture {name}: {e}"))?;
+        self.opaque.insert(path.clone(), opaque_cells(&texture));
+        self.textures.insert(path, texture);
         Ok(())
     }
     pub fn load_inventory(
@@ -1171,7 +1190,7 @@ impl WorldRenderer {
         }
         // Load independently of foreground IDs so a bucket update can reveal water.
         for name in std::iter::once("game/water.rttex")
-            .chain(weather_layers(active_weather(world)).iter().copied())
+            .chain(crate::weather::textures(crate::weather::effective(world, active_weather(world))))
         {
             if self.textures.contains_key(name) {
                 continue;
@@ -1233,6 +1252,11 @@ impl WorldRenderer {
         }
         for object in &world.objects {
             load_once(object.item)?;
+        }
+        for id in crate::weather::items(world, active_weather(world)) {
+            if (id as usize) < db.records.len() {
+                let _ = load_once(id);
+            }
         }
         // Missing decorative textures must not prevent the world from opening.
         // Resolve required assets first so a failed optional load cannot mask one.
@@ -1306,6 +1330,22 @@ impl WorldRenderer {
         };
         self.draw_with_hud(c, res, world, db, players, inventory, &hud, &[]);
     }
+    fn weather_view(&self, size: [f32; 2], camera: &crate::avatar::Camera) -> crate::weather::View {
+        crate::weather::View { size, origin: camera.origin, zoom: camera.zoom, detail: self.sky.detail }
+    }
+    /// Step clouds and weather once per presented frame, before drawing it.
+    pub(crate) fn advance_sky(
+        &mut self,
+        dt: f32,
+        detail: f32,
+        world: &World,
+        camera: &crate::avatar::Camera,
+        size: [f32; 2],
+    ) {
+        self.sky.advance(dt, detail);
+        let view = self.weather_view(size, camera);
+        self.weather.advance(dt, world, active_weather(world), view);
+    }
     /// Return the frame camera so overlays use the identical projection.
     pub fn draw_with_hud(
         &self,
@@ -1324,15 +1364,16 @@ impl WorldRenderer {
         let size = 32. * scale;
         let camera = Self::camera_with_hud(world, db, players, [w, h], hud);
         let weather = active_weather(world);
-        let layers = weather_layers(weather);
-        if weather == 10 {
-            c.fill([0, 0, 0, 255]);
-        } else if !layers.is_empty() && layers.iter().all(|key| self.textures.contains_key(*key)) {
-            c.fill([0, 0, 0, 255]);
-            for &key in layers {
-                c.texture(&self.textures[key], Rect { x: 0., y: 0., w, h }, WHITE);
-            }
-        } else {
+        let scene = crate::weather::Draw {
+            sim: &self.weather,
+            world,
+            db,
+            res,
+            textures: &self.textures,
+            sky: &self.sky,
+            view: self.weather_view([w, h], &camera),
+        };
+        if !scene.render(c, weather, false) {
             crate::render::default_background(
                 c,
                 res,
@@ -1341,6 +1382,7 @@ impl WorldRenderer {
                 Some((&self.sky, camera.origin)),
             );
         }
+        scene.fade(c);
         // Conservative one-tile padding preserves fractional edge coverage. Row
         // order and world indices remain unchanged for atlas neighbor lookups.
         let x0 =
@@ -1359,13 +1401,62 @@ impl WorldRenderer {
                 && inventory.quantity(inventory.selected) > 0)
                 .then(|| (player, crate::interaction::background(selected.action)))
         });
+        // Foreground cells that hide everything beneath them, so shadows and backgrounds
+        // under solid ground cost nothing.
+        let stride = x1 - x0;
+        let mut solid = vec![false; stride * (y1 - y0)];
+        let mut sheet: (u16, Option<(&Vec<bool>, u32)>) = (0, None);
+        for (cell, solid) in solid.iter_mut().enumerate() {
+            let i = (y0 + cell / stride) * world.width as usize + x0 + cell % stride;
+            let tile = &world.tiles[i];
+            let id = tile.foreground;
+            let item = &db.records[id as usize];
+            if id == 0
+                || matches!(item.action, 51 | 62)
+                || matches!(tile.extra, Some(crate::world::TileExtra::Tree(_)))
+            {
+                continue;
+            }
+            if sheet.0 != id {
+                let path = format!("game/{}", String::from_utf8_lossy(&item.texture));
+                sheet = (id, self.opaque.get(&path).and_then(|cells| {
+                    Some((cells, (self.textures.get(&path)?.original_width / 32).max(1)))
+                }));
+            }
+            if let Some((cells, columns)) = sheet.1 {
+                let mut frame =
+                    crate::tile_visuals::timed_world_frame(world, db, i, false, players.visual_time);
+                if players.passage_open(i, id) {
+                    frame[0] += 1;
+                }
+                *solid = cells.get((frame[1] * columns + frame[0]) as usize) == Some(&true);
+            }
+        }
+        // Inclusive cell ranges relative to one tile; off-screen cells count as open.
+        let hidden = |column: usize, row: usize, xs: [i32; 2], ys: [i32; 2]| {
+            (ys[0]..=ys[1]).all(|dy| {
+                (xs[0]..=xs[1]).all(|dx| {
+                    let (x, y) = (column as i32 + dx - x0 as i32, row as i32 + dy - y0 as i32);
+                    x >= 0
+                        && (x as usize) < stride
+                        && y >= 0
+                        && solid.get(y as usize * stride + x as usize) == Some(&true)
+                })
+            })
+        };
         // Adjacent tiles commonly share one atlas. Keep this borrowed lookup local
         // to the draw so world changes and texture reloads never need invalidation.
         let mut last_id = 0;
         let mut atlas = None;
         let mut path = String::new();
-        for background in [true, false] {
-            if !background {
+        for pass in [TilePass::Background, TilePass::Shadow, TilePass::Foreground] {
+            let background = pass == TilePass::Background;
+            let shadow = pass == TilePass::Shadow;
+            // Windows 1402a8484 skips every shadow at reduced detail.
+            if shadow && self.sky.detail <= 0.5 {
+                continue;
+            }
+            if shadow {
                 crate::dropped_items::draw(
                     c,
                     res,
@@ -1376,6 +1467,8 @@ impl WorldRenderer {
                     players.visual_time,
                     true,
                 );
+            }
+            if pass == TilePass::Foreground && self.sky.detail > 0.5 {
                 // Native world pass1402a8484 draws manager shadow slot+8 before foreground tiles.
                 for player in players.actors.values().filter(|p| !p.invisible || p.local) {
                     crate::avatar_render::draw_pass(
@@ -1399,7 +1492,7 @@ impl WorldRenderer {
                         tile.foreground
                     };
                     if id == 0 {
-                        if !background {
+                        if pass == TilePass::Foreground {
                             if let Some((player, places_background)) = placement {
                                 let tx = column as f32 * 32.;
                                 let ty = row as f32 * 32.;
@@ -1438,14 +1531,23 @@ impl WorldRenderer {
                         }
                         continue;
                     }
-                    let [x, y] = camera.project([column as f32 * 32., row as f32 * 32.]);
+                    // Fractional zooms let a sprite bleed one pixel into its neighbours.
+                    if background && hidden(column, row, [-1, 1], [-1, 1])
+                        || shadow && hidden(column, row, [-1, 0], [0, 1])
+                    {
+                        continue;
+                    }
+                    // 1402aeac8 redraws each foreground sprite in half-black, down and to the left.
+                    let offset = if shadow { 4. } else { 0. };
+                    let [x, y] = camera
+                        .project([column as f32 * 32. - offset, row as f32 * 32. + offset]);
                     if x + size < 0. || y + size < 0. || x > w || y > h {
                         continue;
                     }
                     let item = &db.records[id as usize];
                     if !background {
                         if let Some(crate::world::TileExtra::Tree(tree)) = &tile.extra {
-                            self.draw_tree(c, db, item, tile, tree, x, y, scale);
+                            self.draw_tree(c, db, item, tile, tree, x, y, scale, shadow);
                             continue;
                         }
                     }
@@ -1456,7 +1558,7 @@ impl WorldRenderer {
                         atlas = self.textures.get(&path);
                         last_id = id;
                     }
-                    let vending = if !background && item.action == 62 {
+                    let vending = if pass == TilePass::Foreground && item.action == 62 {
                         tile.vending()
                     } else {
                         None
@@ -1494,13 +1596,16 @@ impl WorldRenderer {
                                 w: edge,
                                 h: edge,
                             },
-                            if background {
-                                [180, 180, 180, 255]
-                            } else {
-                                WHITE
+                            match pass {
+                                TilePass::Background => [180, 180, 180, 255],
+                                TilePass::Shadow => SHADOW,
+                                TilePass::Foreground => WHITE,
                             },
                             !background && crate::tile_visuals::mirrored(item, tile),
                         );
+                    }
+                    if shadow {
+                        continue;
                     }
                     if !background && vending.is_none() && let Some(extra) = &tile.extra {
                         self.draw_contents(c, db, extra, Rect { x, y, w: size, h: size });
@@ -1567,6 +1672,21 @@ impl WorldRenderer {
                 }
             }
         }
+        for player in players.actors.values() {
+            if (player.invisible && !player.local) || (player.dead && player.pose.death_time > 1.) {
+                continue;
+            }
+            crate::avatar_render::draw_pass(
+                c,
+                &self.textures,
+                &camera,
+                player,
+                db,
+                false,
+                players.visual_time,
+            );
+        }
+        // Water covers submerged bodies, while player labels and prompts remain legible.
         if let Some(water) = self.textures.get("game/water.rttex") {
             for row in y0..y1 {
                 for column in x0..x1 {
@@ -1586,36 +1706,12 @@ impl WorldRenderer {
                 }
             }
         }
+        // Snow, fog and ferns cover the world, while labels and the HUD stay legible.
+        scene.render(c, weather, true);
         for player in players.actors.values() {
             if (player.invisible && !player.local) || (player.dead && player.pose.death_time > 1.) {
                 continue;
             }
-            // Visual-only stroke. Keep network movement and collision authoritative.
-            let center = [0, 1].map(|axis| {
-                ((player.position[axis] + player.size[axis] * 0.5) / 32.).floor() as i32
-            });
-            let mut swimmer;
-            let pose_player = if !player.dead && player.pose.interaction.is_none()
-                && crate::interaction::index(world, center)
-                    .is_ok_and(|i| world.tiles[i].flags & crate::tile_visuals::WATER != 0)
-            {
-                swimmer = player.clone();
-                let phase = players.visual_time.as_secs_f32() * 6.;
-                swimmer.pose.angles = [phase.sin() * 65., -phase.sin() * 65.];
-                swimmer.pose.bob = [phase.cos() * 2., -phase.cos() * 2.];
-                &swimmer
-            } else {
-                player
-            };
-            crate::avatar_render::draw_pass(
-                c,
-                &self.textures,
-                &camera,
-                pose_player,
-                db,
-                false,
-                players.visual_time,
-            );
             let label = camera.project([
                 player.position[0] + player.size[0] * 0.5,
                 player.position[1] - 22.,
@@ -1681,81 +1777,11 @@ impl WorldRenderer {
                 let tx = ((player.position[0] + player.size[0] * 0.5) / 32.).floor() as i32;
                 let ty = ((player.position[1] + player.size[1] * 0.5) / 32.).floor() as i32;
                 if let Ok(index) = crate::interaction::index(world, [tx, ty]) {
-                    let tile = &world.tiles[index];
-                    if let Some(prompt) = tile_prompt::underfoot(world, index, db, player.user_id) {
+                    if let Some(prompt) = tile_prompt::underfoot(
+                        world, index, db, player.user_id, players.visual_time,
+                    ) {
                         let anchor = camera.project([tx as f32 * 32. + 16., ty as f32 * 32.]);
                         prompt.draw(c, res, anchor, scale);
-                    }
-                    if let Some(crate::world::TileExtra::Tree(tree)) = &tile.extra {
-                        if let Some(seed) = db.records.get(tile.foreground as usize) {
-                            let base = tile
-                                .foreground
-                                .checked_sub(1)
-                                .and_then(|id| db.records.get(id as usize));
-                            let name = base
-                                .map(|item| String::from_utf8_lossy(&item.name).into_owned())
-                                .unwrap_or_else(|| {
-                                    String::from_utf8_lossy(&seed.name)
-                                        .trim_end_matches(" Seed")
-                                        .into()
-                                });
-                            let title = format!("{name} Tree");
-                            let remaining = seed.grow_time.saturating_sub(tree.elapsed);
-                            let detail = if remaining == 0 {
-                                "(Punch to harvest)".into()
-                            } else {
-                                harvest_countdown(remaining)
-                            };
-                            let font = 12. * scale;
-                            let width = [title.as_str(), detail.as_str()]
-                                .into_iter()
-                                .map(|s| {
-                                    res.normal
-                                        .text_width(s, font / res.normal.line_height as f32)
-                                })
-                                .fold(0., f32::max)
-                                + 8. * scale;
-                            let [cx, cy] = camera.project([tx as f32 * 32. + 16., ty as f32 * 32.]);
-                            let rect = Rect {
-                                x: (cx - width * 0.5).clamp(0., (w - width).max(0.)),
-                                y: cy - 62. * scale,
-                                w: width,
-                                h: 36. * scale,
-                            };
-                            c.rect(
-                                Rect {
-                                    x: rect.x + 3. * scale,
-                                    y: rect.y + 3. * scale,
-                                    w: rect.w - 6. * scale,
-                                    h: rect.h - 6. * scale,
-                                },
-                                [65, 95, 52, 255],
-                            );
-                            crate::world_hud::frame(
-                                c,
-                                res.tex("game/gui_box_white.rttex"),
-                                rect,
-                                [104, 161, 78, 255],
-                                0.4 * scale,
-                            );
-                            for (text, color, y) in [
-                                (&title, [255, 240, 112, 255], rect.y + 5. * scale),
-                                (&detail, WHITE, rect.y + 20. * scale),
-                            ] {
-                                let tw = res
-                                    .normal
-                                    .text_width(text, font / res.normal.line_height as f32);
-                                c.label(
-                                    res,
-                                    text,
-                                    rect.x + (rect.w - tw) * 0.5,
-                                    y,
-                                    font,
-                                    color,
-                                    false,
-                                );
-                            }
-                        }
                     }
                 }
             }

@@ -43,7 +43,7 @@ pub fn launch() {
     let args = [
         "--assets".into(), path(assets),
         "--save".into(), path(support.join("save.dat")),
-        "--media-cache".into(), path(support.join("media")),
+        "--media-cache".into(), path(support.join("cache")),
         "--protocol".into(), "5.62".into(),
         "--live".into(),
         "--no-audio".into(),

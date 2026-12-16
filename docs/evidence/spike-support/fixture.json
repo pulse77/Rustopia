@@ -1,0 +1,9 @@
+{
+  "launch": "{\n  \"owned\": true,\n  \"profile\": \"%LOCALAPPDATA%/GrowtopiaRewrite/instances/<INSTANCE_ID>\",\n  \"pid\": 22540,\n  \"base\": \"0x7ff67a4b0000\",\n  \"size\": [\n    1024,\n    768\n  ],\n  \"minimized\": false,\n  \"state\": \"no_valid_world\"\n}",
+  "guest_connect": "{\n  \"screen\": \"world_selector\"\n}",
+  "enter_world": "{\n  \"world\": \"TEST\",\n  \"state\": \"world_loaded\",\n  \"dimensions\": [\n    100,\n    60\n  ]\n}",
+  "get_player": "{\n  \"state\": \"world_loaded\",\n  \"width\": 100,\n  \"height\": 60,\n  \"x\": 1600.0,\n  \"y\": 770.0,\n  \"grounded\": true\n}",
+  "get_inventory": "{\n  \"available\": true,\n  \"position\": [\n    0.0,\n    0.0\n  ],\n  \"record_count\": 16,\n  \"records\": [\n    {\n      \"index\": 0,\n      \"item\": 18,\n      \"center_x\": 78.0,\n      \"icon_top_y\": 792.0\n    },\n    {\n      \"index\": 1,\n      \"item\": 32,\n      \"center_x\": 158.0,\n      \"icon_top_y\": 792.0\n    }\n  ]\n}",
+  "get_tile": "{\n  \"x\": 51,\n  \"y\": 24,\n  \"foreground\": 0,\n  \"background\": 0,\n  \"flags\": 0\n}",
+  "chat": "Error executing tool gt_chat: Expected 1..48 plain ASCII characters, no commands"
+}

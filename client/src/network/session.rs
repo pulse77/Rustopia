@@ -766,6 +766,7 @@ impl Session {
                     result => result?,
                 };
                 for tile in &mut world.tiles {
+                    tile.received_at = now;
                     if let Some(crate::world::TileExtra::Tree(tree) | crate::world::TileExtra::Provider(tree)) = &mut tile.extra {
                         tree.rebase(now);
                     }
@@ -1062,18 +1063,33 @@ impl Session {
                         Some(Variant::UInt(v)) => u16::try_from(v).ok(),
                         _ => None,
                     };
+                    let mut sound = false;
                     if let (Some(value), Some(map)) = (value, self.world.as_mut()
                         .and_then(|world| world.serialization.as_mut()))
                     {
+                        // Windows 1401b1350 (current) and 1401b11dc (base).
+                        let current = name == b"OnSetCurrentWeather";
                         let previous = map.active_weather();
-                        if name == b"OnSetCurrentWeather" {
+                        if current {
                             map.current_weather = value;
                         } else {
                             map.base_weather = value;
                         }
-                        if previous != map.active_weather() {
+                        let active = map.active_weather();
+                        let refreshed = previous == active
+                            && current
+                            && crate::weather::refreshes(active);
+                        // 0 and 4 share one background when the base is ordinary.
+                        let silent = !current
+                            || map.base_weather == 0 && matches!((previous, active), (0, 4) | (4, 0));
+                        if previous != active || refreshed {
                             self.scene_revision = self.scene_revision.wrapping_add(1);
+                            sound = !silent;
                         }
+                    }
+                    if sound {
+                        // A full queue only loses the effect, never the weather change.
+                        let _ = self.queue_sound(b"audio/terraform.wav", self.clock);
                     }
                     return Ok(());
                 }
@@ -1124,6 +1140,10 @@ impl Session {
             self.has_grow_id = enabled;
             if let Some((id, password)) = update {
                 self.confirmed_account = Some(id.clone());
+                // A web sign-in learns its name here; transfers then send it.
+                if let Some(session) = &mut self.options.auth_session {
+                    session.account.adopt_name(&id);
+                }
                 // A following rename in the same network poll must not discard
                 // the password supplied by SetHasGrowID just before it.
                 let password = password.or_else(|| self.account_update.take().and_then(|(_, p)| p));
@@ -1574,6 +1594,9 @@ impl Session {
                 dt,
                 now,
             )?;
+            if let Some((point, angle)) = player.splash.take().filter(|_| !player.invisible) {
+                self.avatars.effects.emit_splash(point, angle);
+            }
             let center = player.position[0] + player.size[0] * 0.5;
             let bottom = player.position[1] + player.size[1];
             let jitter = self.avatars.effects.jitter();

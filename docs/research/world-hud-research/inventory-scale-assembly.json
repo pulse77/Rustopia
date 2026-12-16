@@ -1,0 +1,165 @@
+{
+  "instructions": [
+    {
+      "address": "1401ff190",
+      "instruction": "PUSH RBX"
+    },
+    {
+      "address": "1401ff192",
+      "instruction": "SUB RSP,0x40"
+    },
+    {
+      "address": "1401ff196",
+      "instruction": "MOVAPS xmmword ptr [RSP + 0x30],XMM6"
+    },
+    {
+      "address": "1401ff19b",
+      "instruction": "MOVSS XMM6,dword ptr [0x140322900]"
+    },
+    {
+      "address": "1401ff1a3",
+      "instruction": "MOVAPS xmmword ptr [RSP + 0x20],XMM7"
+    },
+    {
+      "address": "1401ff1a8",
+      "instruction": "CALL 0x1400918f0"
+    },
+    {
+      "address": "1401ff1ad",
+      "instruction": "MOVSS XMM7,dword ptr [0x140322904]"
+    },
+    {
+      "address": "1401ff1b5",
+      "instruction": "MOV EBX,EAX"
+    },
+    {
+      "address": "1401ff1b7",
+      "instruction": "CMP EAX,0x112"
+    },
+    {
+      "address": "1401ff1bc",
+      "instruction": "JGE 0x1401ff1ca"
+    },
+    {
+      "address": "1401ff1be",
+      "instruction": "CALL 0x14008fca0"
+    },
+    {
+      "address": "1401ff1c3",
+      "instruction": "TEST AL,AL"
+    },
+    {
+      "address": "1401ff1c5",
+      "instruction": "JZ 0x1401ff1ca"
+    },
+    {
+      "address": "1401ff1c7",
+      "instruction": "MOVAPS XMM6,XMM7"
+    },
+    {
+      "address": "1401ff1ca",
+      "instruction": "MOVD XMM0,EBX"
+    },
+    {
+      "address": "1401ff1ce",
+      "instruction": "CVTDQ2PS XMM0,XMM0"
+    },
+    {
+      "address": "1401ff1d1",
+      "instruction": "DIVSS XMM0,dword ptr [0x140356fbc]"
+    },
+    {
+      "address": "1401ff1d9",
+      "instruction": "MULSS XMM6,XMM0"
+    },
+    {
+      "address": "1401ff1dd",
+      "instruction": "CALL 0x14008fc8c"
+    },
+    {
+      "address": "1401ff1e2",
+      "instruction": "MOVAPS XMM1,XMM0"
+    },
+    {
+      "address": "1401ff1e5",
+      "instruction": "MOVSS XMM0,dword ptr [0x140333488]"
+    },
+    {
+      "address": "1401ff1ed",
+      "instruction": "COMISS XMM0,XMM1"
+    },
+    {
+      "address": "1401ff1f0",
+      "instruction": "JBE 0x1401ff1f9"
+    },
+    {
+      "address": "1401ff1f2",
+      "instruction": "MINSS XMM7,XMM6"
+    },
+    {
+      "address": "1401ff1f6",
+      "instruction": "MOVAPS XMM6,XMM7"
+    },
+    {
+      "address": "1401ff1f9",
+      "instruction": "CALL 0x14008fc8c"
+    },
+    {
+      "address": "1401ff1fe",
+      "instruction": "COMISS XMM0,dword ptr [0x140356fd4]"
+    },
+    {
+      "address": "1401ff205",
+      "instruction": "JBE 0x1401ff222"
+    },
+    {
+      "address": "1401ff207",
+      "instruction": "CALL 0x1400a15f4"
+    },
+    {
+      "address": "1401ff20c",
+      "instruction": "TEST AL,AL"
+    },
+    {
+      "address": "1401ff20e",
+      "instruction": "JNZ 0x1401ff21a"
+    },
+    {
+      "address": "1401ff210",
+      "instruction": "MOVSS XMM6,dword ptr [0x1403485b0]"
+    },
+    {
+      "address": "1401ff218",
+      "instruction": "JMP 0x1401ff222"
+    },
+    {
+      "address": "1401ff21a",
+      "instruction": "MOVSS XMM6,dword ptr [0x140356fa4]"
+    },
+    {
+      "address": "1401ff222",
+      "instruction": "MOVAPS XMM7,xmmword ptr [RSP + 0x20]"
+    },
+    {
+      "address": "1401ff227",
+      "instruction": "MOVAPS XMM0,XMM6"
+    },
+    {
+      "address": "1401ff22a",
+      "instruction": "MOVAPS XMM6,xmmword ptr [RSP + 0x30]"
+    },
+    {
+      "address": "1401ff22f",
+      "instruction": "ADD RSP,0x40"
+    },
+    {
+      "address": "1401ff233",
+      "instruction": "POP RBX"
+    },
+    {
+      "address": "1401ff234",
+      "instruction": "RET"
+    }
+  ],
+  "count": 40
+}

@@ -18,6 +18,16 @@ again fills both fields. You still press Connect to sign in. Switching to Custom
 clears the fields and keeps the custom address for this run. To forget the saved
 login, log out in Live or remove the entry in Windows Credential Manager.
 Anyone using your Windows account can use the remembered login.
+
+**Google / Apple** opens Growtopia's official login page in its own window, the
+way the original client does. It needs the Microsoft Edge WebView2 Runtime, which
+Windows 11 includes. You type your details into the provider's page; this client
+only receives the game token. The window's title names the site you are on.
+Google may remember you in `%LOCALAPPDATA%\GrowtopiaRewrite\sign-in-browser`;
+logging out in Live deletes that folder. The token itself is never saved, so you
+sign in again after a restart. See
+[Google sign-in](../docs/research/login-flow/google-login.md).
+
 Explicit server and protocol arguments keep their original behavior. For the
 legacy fixture, launch with `--protocol 2.994 --no-audio`. See the
 [5.62 multiplayer guide](../docs/archive/5.59/5.59-packets/20261213T050929569Z-pid1240/README.md)
@@ -271,16 +281,57 @@ only visible tiles. See [performance measurements and remaining work](../docs/re
 .\dist\growtopia-rs.exe --save '..\GrowtopiaServer\GrowtopiaGame\save.dat'
 ```
 
-The default save path matches the Windows client:
-`%LOCALAPPDATA%\Growtopia\save.dat`. Missing saves use defaults; corrupt or
-unsupported saves produce an error. Loaded credentials are masked and never
-logged. Machine-bound password checksums are validated using the native rules.
+### Saved settings and cache
 
-Original saves are read-only. Changes last for the session. To export compatible
-settings to a **new** file on exit, pass `--write-save NEW_PATH`. Existing output
-files are refused. Untouched credential bytes/checksums and unknown records are
-preserved. Privacy consent currently changes only in memory, matching the
-recovered callback; its broader original persistence path remains unverified.
+This client keeps its own files in `%LOCALAPPDATA%\GrowtopiaRewrite` on Windows
+and `Library/Application Support/GrowtopiaRewrite` on iPhone. It never writes to
+the original game's folder.
+
+| Path | Contents |
+| --- | --- |
+| `save.dat` | Settings, in the original VariantDB format |
+| `cache/` | Downloaded media and `catalog/<fingerprint>.dat` item databases |
+
+- **First launch.** On Windows, if there is no save of our own, settings are
+  copied once from `%LOCALAPPDATA%\Growtopia\save.dat`. Later changes in either
+  client do not reach the other.
+- **Saving.** Settings are stored about a second after the last change, and on
+  exit. Each write goes to a temporary file that then replaces the save in one
+  step. If several clients run at once, the last one to change a setting wins.
+- **Passwords.** Our save never holds the Grow ID password, its checksums or the
+  Personal Settings password. The live login stays in Windows Credential
+  Manager. The 2.994 password must be typed each session, and a Personal
+  Settings password locks that page only until the client closes. The Personal
+  Settings choices themselves are kept. All other records, including unknown
+  ones, are preserved.
+- **Damaged save.** It is renamed to `save.dat.unreadable-<time>` and the client
+  starts as if on a first launch.
+- **Item databases.** The three most recently used copies are kept, always
+  including the current one, so live and private servers do not replace each
+  other's.
+- **Older builds** used `media/` instead of `cache/`. It is renamed on launch. If
+  both exist, missing files are moved into `cache/` and differing old versions
+  stay in `media/`. If the folder is in use, the client keeps using `media/` and
+  tries again on the next launch.
+
+`--save FILE` reads that file instead and never changes it, because it may be an
+original or fixture save; changes then last for the session. The one exception is
+the default path of our own save, spelled in full. On iPhone the app itself
+supplies the paths, so they are treated as ours. A missing file uses defaults; a
+corrupt or unsupported one produces an error. Loaded credentials are masked and
+never logged. Machine-bound password checksums are validated using the native
+rules.
+
+`--write-save NEW_PATH` additionally exports the session's settings to a **new**
+file on exit. Existing output files are refused. Combined with `--save FILE`, the
+export preserves that file's untouched credential bytes, checksums and unknown
+records. It is the only output that can contain a password.
+
+`--capture`, smoke tests, probes, benchmarks and `--check-live-menu` never write a
+save and do not store the first-launch import.
+
+Privacy consent currently changes only in memory, matching the recovered
+callback; its broader original persistence path remains unverified.
 
 ## Title screen
 
@@ -452,7 +503,7 @@ In a second console at the workspace root, run the client:
 .\client\target\debug\growtopia-rs.exe --server 127.0.0.1:17091 --assets "gameFiles/Growtopia v2-994"
 ```
 
-Download targets are confined to `%LOCALAPPDATA%/GrowtopiaRewrite/media` by
+Download targets are confined to `%LOCALAPPDATA%/GrowtopiaRewrite/cache` by
 default. `--media-cache DIR` selects another overlay outside the supplied assets.
 Each download's raw-file hash is checked before publication; RTPACK data is not
 inflated for hashing. The original asset directory is read-only.
