@@ -32,6 +32,8 @@ pub fn launch() {
         "--assets".into(), path(assets),
         "--save".into(), path(support.join("save.dat")),
         "--media-cache".into(), path(support.join("media")),
+        "--protocol".into(), "5.62".into(),
+        "--live".into(),
         "--no-audio".into(),
     ];
     if let Err(error) = crate::runtime::run(args.into_iter()) {
