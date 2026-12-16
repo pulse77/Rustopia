@@ -71,3 +71,31 @@ delays as Windows and cancellation between attempts.
 The Windows-hosted ios_browser_live_dashboard test subsequently resolved
 both official links without opening them. This does not establish Safari
 presentation or callback behavior on iPhone.
+
+## Second device test and supported return options
+
+On build d02335b the user reported that after Google sign-in iOS offered
+to open Growtopia. Accepting opened the original app. With that app removed
+the handoff failed. The supplied screen showed the diagnostic started the
+browser and ended with cancellation and no matching callback. This is
+consistent with the original app's registered scheme, but neither the exact
+URL nor its payload was observed. No screenshot or account data is retained.
+
+The [Windows observations](google-login.md) identify a provider-to-website
+callback. They do not describe the later website-to-iPhone handoff.
+The saved-session check requires an existing refresh token. It cannot
+establish the first session from just a browser dismissal. The native
+Google callback reference in Windows does not prove iOS invokes it.
+
+The [official login guide](https://ubisoft-mobile.helpshift.com/hc/en/26-growtopia/faq/2187-how-do-i-log-in-to-growtopia-google-apple-id-or-grow-id/)
+covers the game UI. The public material reviewed did not identify
+third-party callback registration, an independent client completion API,
+or whether the app receives a code or a notification. Ask
+[Growtopia support](https://www.ubisoft.com/en-gb/help/connectivity-and-performance/article/support-for-growtopia/000098124)
+whether independent clients can register a return URL or use a documented
+session exchange. Do not treat a browser close as proof of login.
+
+The diagnostic requests an ephemeral browser session. Allowing shared
+cookies may reduce repeated account entry but cannot change the return
+destination. Keep isolation for the diagnostic until a supported handoff
+is available.
