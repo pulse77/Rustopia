@@ -1746,6 +1746,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if opts.write_save.as_ref().is_some_and(|p| p.exists()) {
         return Err("--write-save output already exists; choose a new path".into());
     }
+    #[cfg(not(target_os = "ios"))]
     let fullscreen = settings.fullscreen;
     let mut client = Client {
         endpoint: opts.server,
@@ -1861,6 +1862,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .add_plugins(
             DefaultPlugins
                 .set(WindowPlugin {
+                    #[cfg(target_os = "ios")]
+                    primary_window: Some(crate::ios::window()),
+                    #[cfg(not(target_os = "ios"))]
                     primary_window: Some(Window {
                         title: "Growtopia: Rust".into(),
                         resolution: WindowResolution::new(opts.size.0, opts.size.1),

@@ -1,6 +1,18 @@
 use bevy::prelude::*;
 use std::path::PathBuf;
 
+// Windowed mode passes a desktop inner size to UIKit. Borderless lets
+// winit construct the UIWindow and its view from the main screen bounds.
+pub fn window() -> Window {
+    Window {
+        title: "Growtopia: Rust".into(),
+        mode: bevy::window::WindowMode::BorderlessFullscreen(
+            bevy::window::MonitorSelection::Primary,
+        ),
+        ..default()
+    }
+}
+
 pub fn launch() {
     let Some(home) = std::env::home_dir() else {
         show_setup("Could not locate the app's Documents folder.");
@@ -45,7 +57,10 @@ pub fn launch() {
 fn show_setup(message: &'static str) {
     let mut app = App::new();
     app.insert_resource(ClearColor(Color::srgb(0.07, 0.11, 0.17)))
-        .add_plugins(DefaultPlugins)
+        .add_plugins(DefaultPlugins.set(WindowPlugin {
+            primary_window: Some(window()),
+            ..default()
+        }))
         .add_systems(Startup, move |mut commands: Commands| {
             commands.spawn(Camera2d);
             commands.spawn((
