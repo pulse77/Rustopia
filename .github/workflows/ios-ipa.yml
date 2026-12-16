@@ -11,6 +11,7 @@ permissions:
   contents: read
 jobs:
   build:
+    name: Build iOS arm64 IPA
     runs-on: macos-15
     timeout-minutes: 20
     defaults:
@@ -27,6 +28,7 @@ jobs:
           xcrun --sdk iphoneos --show-sdk-path
           rustc --version
           rustup target add aarch64-apple-ios
+          cargo --version
       - name: Compile iPhone executable
         run: cargo build --locked --release --target aarch64-apple-ios
       - name: Package and validate unsigned IPA
