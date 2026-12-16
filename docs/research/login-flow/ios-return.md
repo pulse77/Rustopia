@@ -1,0 +1,41 @@
+# iPhone browser sign-in investigation
+
+On 2026-12-16 the Windows host inspected the App Store Growtopia 5.62
+build 439 IPA (SHA-256
+`e151c511220688987bdbb3531b2ed5c91baaabe3bcb65bb115bf3db1cf0cc582`).
+The ZIP integrity check passed. Python zipfile, plistlib and struct supplied
+the evidence. No decryption or Ghidra decompilation was performed.
+
+## What the package establishes
+
+- The main Info.plist registers only the grow scheme. The signed XML
+  entitlements in LC_CODE_SIGNATURE slot 5 include Apple sign-in (Default)
+  and omit associated domains. Neither identifies the Google completion path.
+- The main arm64 executable has LC_ENCRYPTION_INFO_64 cryptid 1 over
+  [16384, 41828352). This includes __text, __cstring and __objc_methname.
+  Readable class references include SFSafariViewController, WKWebView and
+  ASAuthorizationAppleIDProvider. SDK code can account for these references.
+- Searching decompressed Payload files for literal ASCII and UTF-16LE
+  grow://, login.growtopiagame.com, google/callback, apple/callback,
+  onloginselection and ASWebAuthenticationSession found no matches.
+  Encrypted or dynamically constructed strings remain unknown.
+- The supplied image shows Safari controls. The user observed automatic
+  dismissal after success. Neither observation reveals the return channel.
+
+## Integration decision
+
+Keep the Windows-only button gated until a supported iOS completion path
+is established. The [Windows flow](google-login.md) consumes a response
+body. [Safari's sheet](https://developer.apple.com/documentation/safariservices/sfsafariviewcontroller)
+does not expose that body. A provider callback to the game's website and
+a subsequent return to a native app are separate steps.
+
+Confirm whether the service supports an app-specific return URL or a
+documented session completion check for an independent client. Do not
+register the official app's scheme. A cancellation test can identify UI
+components but cannot establish successful delivery. Verify success,
+cancellation and server-confirmed account state separately on a device.
+
+A 110-second USB log check on the paired iPhone retained only fixed
+event labels. Only the game name matched. No sign-in action was confirmed
+during that window. This result cannot exclude any return mechanism.
