@@ -53,9 +53,7 @@ pub(super) fn sign_in(cancel: &AtomicBool) -> Result<(Route, AuthSession), AuthE
             AuthError::Failed(failure.message())
         }
     })?;
-    let profile = profile_dir()
-        .ok_or_else(|| AuthError::Failed("Windows did not name a local data folder.".into()))?;
-    let (token, account) = open(&route, &profile, |_, _| false, cancel)?;
+    let (token, account) = open(&route, &profile_dir(), |_, _| false, cancel)?;
     Ok((
         route,
         AuthSession {
@@ -67,17 +65,14 @@ pub(super) fn sign_in(cancel: &AtomicBool) -> Result<(Route, AuthSession), AuthE
     ))
 }
 
-fn profile_dir() -> Option<PathBuf> {
-    let root = PathBuf::from(std::env::var_os("LOCALAPPDATA")?);
-    Some(root.join("GrowtopiaRewrite").join("sign-in-browser"))
+fn profile_dir() -> PathBuf {
+    crate::storage::root().join("sign-in-browser")
 }
 
 /// Remove the window's browser profile, which holds the provider's cookies.
 /// Returns false if Windows still has it open.
 pub(crate) fn forget_profile() -> bool {
-    let Some(dir) = profile_dir() else {
-        return true;
-    };
+    let dir = profile_dir();
     // The browser process releases its files shortly after the window closes.
     for _ in 0..10 {
         match std::fs::remove_dir_all(&dir) {
