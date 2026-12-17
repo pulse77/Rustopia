@@ -1316,7 +1316,8 @@ mod tests {
                 extra: None,
                 damage: Default::default(),
                 received_at: std::time::Duration::ZERO,
-                effect_timer: std::time::Duration::ZERO
+                effect_timer: std::time::Duration::ZERO,
+                popped_until: std::time::Duration::ZERO,
             };
             6000
         ];

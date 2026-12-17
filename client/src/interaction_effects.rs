@@ -18,8 +18,15 @@ struct Particle {
     frame: u32,
     rotation: f32,
     scale: f32,
-    water: bool,
+    kind: Kind,
     velocity: [f32; 2],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Kind {
+    Puff,
+    Water,
+    Ouch,
 }
 
 #[derive(Clone, Debug)]
@@ -103,11 +110,11 @@ mod tests {
         assert_eq!(effects.particles.len(), 1);
         assert_eq!(effects.particles[0].position, [48., 80.]);
         assert_eq!(effects.particles[0].scale, 1.);
-        assert!(!effects.particles[0].water);
+        assert_eq!(effects.particles[0].kind, Kind::Puff);
         effects.emit_consumable(822, [48., 80.]);
         assert_eq!(effects.particles.len(), 11);
         for p in &effects.particles[1..] {
-            assert!(p.water);
+            assert_eq!(p.kind, Kind::Water);
             assert_eq!(p.remaining, 1.);
             assert!((40. ..=56.).contains(&p.position[0]));
             assert!((72. ..=88.).contains(&p.position[1]));
@@ -145,10 +152,24 @@ mod tests {
         assert!(
             effects.particles[2..]
                 .iter()
-                .all(|p| p.water && p.remaining == 1.)
+                .all(|p| p.kind == Kind::Water && p.remaining == 1.)
         );
     }
 
+    #[test]
+    fn ouch_scatters_eight_shrinking_particles() {
+        let mut effects = InteractionEffects::default();
+        effects.emit_ouch([50., 60.]);
+        assert_eq!(effects.particles.len(), 8);
+        effects.tick(0.25);
+        for p in &effects.particles {
+            assert_eq!(p.kind, Kind::Ouch);
+            assert!(((p.position[0] - 50.).hypot(p.position[1] - 60.) - 15.).abs() < 0.01);
+            assert!((p.velocity[0].hypot(p.velocity[1]) - 45.).abs() < 0.01);
+        }
+        effects.tick(0.25);
+        assert!(effects.particles.is_empty());
+    }
     #[test]
     fn water_draw_uses_cell_seven_two_lifetime_scale_and_alpha() {
         let mut rgba = vec![0; 512 * 512 * 4];
@@ -542,6 +563,19 @@ impl InteractionEffects {
         self.emit_droplets(position, angle - 80., 160.);
     }
 
+    /// Eight type 9 particles, as Windows 1400b6114 adds them when an avatar is hurt.
+    pub fn emit_ouch(&mut self, position: [f32; 2]) {
+        for _ in 0..8 {
+            let rotation = self.random() * 360.;
+            let slot = self.emit(position, 1.);
+            let particle = self.particles.iter_mut().find(|p| p.slot == slot).unwrap();
+            particle.kind = Kind::Ouch;
+            particle.rotation = rotation;
+            let angle = rotation.to_radians();
+            particle.velocity = [angle.cos() * 60., angle.sin() * 60.];
+        }
+    }
+
     fn emit_droplets(&mut self, position: [f32; 2], first: f32, spread: f32) {
         for _ in 0..10 {
             let rotation = (first + self.random() * spread).rem_euclid(360.);
@@ -551,7 +585,7 @@ impl InteractionEffects {
             ];
             let slot = self.emit(point, 1.);
             let particle = self.particles.iter_mut().find(|p| p.slot == slot).unwrap();
-            particle.water = true;
+            particle.kind = Kind::Water;
             particle.remaining = 1.;
             particle.rotation = rotation;
             particle.velocity = [
@@ -581,7 +615,7 @@ impl InteractionEffects {
             frame: 0,
             rotation,
             scale,
-            water: false,
+            kind: Kind::Puff,
             velocity: [0.; 2],
         };
         if self.particles.len() == LIMIT {
@@ -598,16 +632,19 @@ impl InteractionEffects {
         }
         self.seeds.retain_mut(|seed| seed.tick(dt));
         for particle in &mut self.particles {
-            if particle.water {
-                for axis in 0..2 {
-                    particle.position[axis] += particle.velocity[axis] * dt;
-                }
+            for axis in 0..2 {
+                particle.position[axis] += particle.velocity[axis] * dt;
             }
             particle.remaining -= dt;
             if particle.remaining <= 0. {
                 continue;
             }
-            if particle.water {
+            if particle.kind == Kind::Ouch {
+                particle.rotation = (particle.rotation - dt * 720.).rem_euclid(360.);
+                particle.velocity = particle.velocity.map(|v| v * (1. - dt));
+                continue;
+            }
+            if particle.kind == Kind::Water {
                 particle.velocity[1] += dt * 120.;
                 particle.rotation = particle.velocity[1]
                     .atan2(particle.velocity[0])
@@ -638,21 +675,18 @@ impl InteractionEffects {
         };
         for particle in &self.particles {
             let center = camera.project(particle.position);
-            let size =
-                32. * if particle.water {
-                    particle.remaining
-                } else {
-                    particle.scale
-                } * camera.zoom;
+            let (cell, scale) = match particle.kind {
+                Kind::Puff => ([particle.frame, 0], particle.scale),
+                Kind::Water => ([7, 2], particle.remaining),
+                // Render case 14016c88d: shrinks to half size over its half second.
+                Kind::Ouch => ([1, 1], particle.remaining + 0.5),
+            };
+            let size = 32. * scale * camera.zoom;
             canvas.blit_rotated(
                 texture,
                 Rect {
-                    x: if particle.water {
-                        7. * 32.
-                    } else {
-                        (particle.frame * 32) as f32
-                    },
-                    y: if particle.water { 2. * 32. } else { 0. },
+                    x: (cell[0] * 32) as f32,
+                    y: (cell[1] * 32) as f32,
                     w: 32.,
                     h: 32.,
                 },
@@ -666,7 +700,7 @@ impl InteractionEffects {
                     255,
                     255,
                     255,
-                    if particle.water {
+                    if particle.kind == Kind::Water {
                         (particle.remaining * 255.) as u8
                     } else {
                         255

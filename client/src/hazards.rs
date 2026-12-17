@@ -20,19 +20,41 @@ use std::{collections::VecDeque, time::Duration};
 /// Catalog ID of `Laser Grid`.
 pub const LASER_GRID: u16 = 5666;
 
-/// Cycle length re-armed by `Tile::SetEffectTimer` (Windows `FUN_140292ab0`).
-const CYCLE_MS: u64 = 3000;
-/// Lethal band of the laser grid cycle. Native tests are `remaining > 1999`
-/// (safe) and `remaining < 1001` (safe), so the band is 1001..=1999.
-const LETHAL_LOW_MS: i64 = 1001;
-const LETHAL_HIGH_MS: i64 = 1999;
+/// The kind of cycle a tile under the avatar's centre runs, by foreground item.
+/// Windows 1402508f8 and 5.62 140b0ab70; the numbers are milliseconds still remaining.
+struct Cycle {
+    length: u64,
+    /// The band is exclusive in the native tests (`> 1000`, `< 2000`).
+    lethal: std::ops::Range<i64>,
+}
+
+fn cycle(id: u16) -> Option<Cycle> {
+    let (length, lethal) = match id {
+        LASER_GRID => (3000, 1001..2000),
+        // Looming Shadows, Triffid, Vapor Vent, Pineapple and Growtopian-Eating Plant.
+        LOOMING_SHADOWS | 6402 | 7116 | 8526 | 8712 => (3000, 1001..1500),
+        // Morbid Hand, 5.62 only.
+        MORBID_HAND => (1500, 501..750),
+        // Hanging Bats only animate.
+        5240 => (3000, 0..0),
+        _ => return None,
+    };
+    Some(Cycle { length, lethal })
+}
+const LOOMING_SHADOWS: u16 = 5238;
+const DEMENTED_COWL: u16 = 5234;
+const MORBID_HAND: u16 = 10208;
+/// Both pour onto the tile below them, and are triggered by an avatar standing there.
+const MURDER_HOLE: u16 = 7286;
+const DUNKING_BUCKET: u16 = 7524;
+const POUR_MS: u64 = 2000;
+const POUR_LETHAL: std::ops::Range<i64> = 251..1250;
+const MAIN_DOOR: u16 = 6;
+
 /// Avatars that cannot request a death locally re-arm inside 1001..=1020.
 const FOREIGN_REARM_MAX_MS: i64 = 1020;
 const FOREIGN_REARM_MS: u64 = 1500;
 
-/// Heat frames live in row 3 of the tile atlas, stepping left from column 7.
-pub const LASER_GRID_ROW: u32 = 3;
-pub const LASER_GRID_BASE_COLUMN: i64 = 7;
 /// Phase boundary and step of the heat ramp (native `0x5dd` and `/188`).
 const HEAT_INVERT_MS: i64 = 1501;
 const HEAT_STEP_MS: i64 = 188;
@@ -77,47 +99,106 @@ fn overlaps_tile(position: [f32; 2], size: [f32; 2], tile: [i32; 2]) -> bool {
         && position[1] < top + 32.
 }
 
-/// Heat frame of an armed laser grid: the native `phase` ramps up to the middle
-/// of the cycle (`remaining` 3000..1500) and back down afterwards.
-pub fn laser_grid_frame(tile: &Tile, now: Duration) -> [u32; 2] {
+/// Atlas cell of a tile that animates with its own effect timer, replacing the catalog cell.
+/// Windows 1402aed48, 5.62 140a55894 to 140a560b7.
+pub fn timed_frame(tile: &Tile, now: Duration) -> Option<[u32; 2]> {
     let remaining = remaining_ms(tile, now);
-    let phase = if remaining < HEAT_INVERT_MS {
-        remaining
-    } else {
-        (CYCLE_MS as i64 - remaining).max(0)
+    let (column, row) = match tile.foreground {
+        LOOMING_SHADOWS | LASER_GRID => (0, 3),
+        6402 => (8, 2),
+        7116 | 8712 => (8, 3),
+        8526 => (4, 0),
+        MORBID_HAND => {
+            let elapsed = if remaining > 0 { 1500 - remaining } else { 0 };
+            return Some([(14 - elapsed / 187).max(7) as u32, 31]);
+        }
+        MURDER_HOLE => return Some([pour_column(remaining), 13]),
+        DUNKING_BUCKET if remaining > 0 => return Some([pour_column(remaining), 9]),
+        _ => return None,
     };
-    let column = (LASER_GRID_BASE_COLUMN - phase / HEAT_STEP_MS).clamp(0, LASER_GRID_BASE_COLUMN);
-    [column as u32, LASER_GRID_ROW]
+    // The phase ramps up to the middle of the cycle and back down afterwards.
+    let phase = if remaining < HEAT_INVERT_MS { remaining } else { (3000 - remaining).max(0) };
+    Some([column + (7 - phase / HEAT_STEP_MS).clamp(0, 7) as u32, row])
 }
 
-/// Laser grid branch of the native pass.
+fn pour_column(remaining: i64) -> u32 {
+    let elapsed = if remaining > 0 { POUR_MS as i64 - remaining } else { 0 };
+    (7 - elapsed / 251).clamp(0, 7) as u32
+}
+
+/// Second cell of a pouring tile, drawn over the tile below it.
+pub fn spill_frame(tile: &Tile, now: Duration) -> Option<[u32; 2]> {
+    matches!(tile.foreground, MURDER_HOLE | DUNKING_BUCKET)
+        .then(|| timed_frame(tile, now))
+        .flatten()
+        .map(|[column, row]| [column, row + 1])
+}
+
+/// One native pass over the tile under the avatar's centre.
 ///
-/// Returns `(restarted, lethal)`: the cycle restarted (the draw pass then plays
-/// the item's state-change sound) and this avatar must request death now.
-fn laser_grid(
-    tile: &mut Tile,
-    now: Duration,
-    local: bool,
-    dead: bool,
-    overlapping: bool,
-) -> (bool, bool) {
+/// Returns `(restarted, lethal)`: the cycle restarted (the draw pass then plays the
+/// item's state-change sound) and this avatar must request death now.
+fn run_cycle(tile: &mut Tile, cycle: &Cycle, now: Duration, can_die: bool) -> (bool, bool) {
     let remaining = remaining_ms(tile, now);
-    if remaining != 0 {
-        if remaining > LETHAL_HIGH_MS || remaining < LETHAL_LOW_MS {
-            return (false, false);
-        }
-        if local {
-            // The native request self-guards on the death state.
-            return (false, overlapping && !dead);
-        }
-        // Only local avatars own the death request; others nudge the deadline.
-        if remaining <= FOREIGN_REARM_MAX_MS {
-            set_effect_timer(tile, FOREIGN_REARM_MS, now);
-        }
+    if remaining == 0 {
+        set_effect_timer(tile, cycle.length, now);
+        return (true, false);
+    }
+    if !cycle.lethal.contains(&remaining) {
         return (false, false);
     }
-    set_effect_timer(tile, CYCLE_MS, now);
-    (true, false)
+    if can_die {
+        return (false, true);
+    }
+    // Only avatars that can die own the request; the others nudge the deadline.
+    // The shorter Morbid Hand cycle has the same branch with bounds that never meet.
+    if cycle.length == 3000 && remaining <= FOREIGN_REARM_MAX_MS {
+        set_effect_timer(tile, FOREIGN_REARM_MS, now);
+    }
+    (false, false)
+}
+
+/// Effects of a bumper or spring bounce (Windows 1402504f0, 5.62 140b03240). Returns true
+/// when the local avatar used up an open Steam Launcher, which the server must be told.
+pub fn spring(
+    world: &mut World,
+    items: &ItemDatabase,
+    player: &mut crate::avatar::Player,
+    (at, id): ([i32; 2], u32),
+    now: Duration,
+    sounds: &mut VecDeque<TileSound>,
+    effects: &mut crate::interaction_effects::InteractionEffects,
+) -> bool {
+    let (Ok(index), Some(item)) = (crate::interaction::index(world, at), items.records.get(id as usize)) else {
+        return false;
+    };
+    let tile = &mut world.tiles[index];
+    if player.local && id == u32::from(crate::avatar::STEAM_LAUNCHER) {
+        tile.flags &= !0x40;
+        return true;
+    }
+    if !matches!(item.action, 7 | 24 | 108) {
+        return false;
+    }
+    // The sound repeats at most every 150 ms per avatar.
+    if player.spring_sound_at <= now {
+        player.spring_sound_at = now + Duration::from_millis(150);
+        if !item.extra_file.is_empty() && sounds.len() < 16 {
+            sounds.push_back(TileSound {
+                file: String::from_utf8_lossy(&item.extra_file).into_owned(),
+                at: player.position,
+            });
+        }
+    }
+    if u32::from(tile.foreground) == id {
+        set_effect_timer(tile, item.audio_volume.into(), now);
+        if matches!(id, 1002 | 7882) {
+            let y = at[1] as f32 * 32. + 16.;
+            effects.emit_splash([at[0] as f32 * 32. + 6., y], 180.);
+            effects.emit_splash([at[0] as f32 * 32. + 26., y], 0.);
+        }
+    }
+    false
 }
 
 /// Run after movement, before the avatar reports contact death and movement.
@@ -129,35 +210,92 @@ pub fn process_center_tile(
     sounds: &mut VecDeque<TileSound>,
 ) {
     let Some(index) = center_tile(world, player.position, player.size) else {
+        player.last_center = None;
         return;
     };
-    let tile = &mut world.tiles[index];
-    if tile.foreground != LASER_GRID {
-        return;
-    }
-    let tile_position = [
+    let at = [
         (index % world.width as usize) as i32,
         (index / world.width as usize) as i32,
     ];
-    let overlapping = overlaps_tile(player.position, player.size, tile_position);
-    let (restarted, lethal) = laser_grid(tile, now, player.local, player.dead, overlapping);
-    if restarted {
-        if let Some(item) = items.records.get(LASER_GRID as usize)
+    let mut play = |id: u16| {
+        if let Some(item) = items.records.get(id as usize)
             && !item.extra_file.is_empty()
             && sounds.len() < 16
         {
             sounds.push_back(TileSound {
                 file: String::from_utf8_lossy(&item.extra_file).into_owned(),
-                at: [tile_position[0] as f32 * 32., tile_position[1] as f32 * 32.],
+                at: at.map(|v| v as f32 * 32.),
             });
         }
+    };
+    let mut lethal = false;
+    let tile = &mut world.tiles[index];
+    let centre = tile.foreground;
+    if let Some(cycle) = cycle(centre) {
+        // Demented Cowl (hair) makes its wearer welcome among the Looming Shadows.
+        let welcome = centre == LOOMING_SHADOWS && player.clothing[7] == DEMENTED_COWL;
+        let (restarted, kills) = run_cycle(tile, &cycle, now, player.local && !welcome);
+        lethal = kills;
+        // Only the Laser Grid's item names a state-change sound.
+        if restarted {
+            play(centre);
+        }
     }
-    if lethal {
+    // The tile above the avatar's head, half its height up from the top edge.
+    let above = [player.position[0], player.position[1] - player.size[1]];
+    if let Some(above) = center_tile(world, above, player.size) {
+        let tile = &mut world.tiles[above];
+        let remaining = remaining_ms(tile, now);
+        match tile.foreground {
+            MURDER_HOLE if remaining == 0 => set_effect_timer(tile, POUR_MS, now),
+            MURDER_HOLE if POUR_LETHAL.contains(&remaining) => {
+                // 5.62 spares an avatar in the Main Door and stops the pour instead.
+                if centre != MAIN_DOOR {
+                    lethal |= player.local;
+                } else if remaining <= 400 {
+                    tile.effect_timer = Duration::ZERO;
+                }
+            }
+            DUNKING_BUCKET if remaining == 0 && tile.flags & 0x40 != 0 => {
+                set_effect_timer(tile, POUR_MS, now);
+            }
+            _ => {}
+        }
+    }
+    // Bubble Wrap, chocolate and Zen Garden backgrounds react to whoever stands in them.
+    // Windows 1402bf59e, 5.62 140a65fc9: gardens on entry, the others on every update.
+    let tile = &mut world.tiles[index];
+    if tile.background != 0
+        && let Some(item) = items.records.get(tile.background as usize)
+        && item.action == 22
+    {
+        if item.texture_type == 5 {
+            if player.last_center != Some(index) {
+                tile.flags |= TRODDEN;
+                play(tile.background);
+            }
+        } else {
+            if tile.popped_until <= now {
+                play(tile.background);
+            }
+            tile.popped_until = now + Duration::from_millis(item.audio_volume.into());
+        }
+    }
+    player.last_center = Some(index);
+    // The native request checks the overlap and the avatar's own death state.
+    if lethal && !player.dead && overlaps_tile(player.position, player.size, at) {
         player.set_freeze_state(2);
         player.killed();
-        player.contact_death = Some(tile_position);
+        player.contact_death = Some(at);
     }
 }
+
+/// Tile flag the client itself sets on a Zen Garden that somebody walked through.
+pub const TRODDEN: u16 = 0x100;
+
+#[cfg(test)]
+#[path = "hazard_replay.rs"]
+mod hazard_replay;
 
 #[cfg(test)]
 pub(crate) mod tests {
@@ -179,6 +317,20 @@ pub(crate) mod tests {
         db
     }
 
+    pub(crate) fn empty_tile() -> Tile {
+        Tile {
+            foreground: 0,
+            background: 0,
+            parent: 0,
+            flags: 0,
+            extra: None,
+            damage: TileDamage::default(),
+            received_at: Duration::ZERO,
+            effect_timer: Duration::ZERO,
+            popped_until: Duration::ZERO,
+        }
+    }
+
     /// 8x8 map whose row 3 is a laser grid under a 20x30 avatar at (32, 98).
     fn scene() -> (World, ItemDatabase, Players) {
         let items = database(LASER_GRID as u32 + 1);
@@ -192,6 +344,7 @@ pub(crate) mod tests {
                 damage: TileDamage::default(),
                 received_at: std::time::Duration::ZERO,
                 effect_timer: Duration::ZERO,
+                popped_until: Duration::ZERO,
             };
             64
         ];
@@ -239,6 +392,43 @@ pub(crate) mod tests {
         let x = (spawn[0] + 20. * 0.5).div_euclid(32.) as usize;
         let y = (spawn[1] + 30. * 0.5).div_euclid(32.) as usize;
         y * 8 + x
+    }
+
+    #[test]
+    fn springs_animate_their_tile_and_repeat_their_sound_every_150_ms() {
+        let (mut world, mut items, mut avatars) = scene();
+        let mut spring_item = |id: usize, action, volume| {
+            items.records[id].id = id as u32;
+            items.records[id].action = action;
+            items.records[id].audio_volume = volume;
+            items.records[id].extra_file = b"audio/boing.wav".to_vec();
+        };
+        spring_item(1002, 7, 200);
+        spring_item(3498, 17, 0);
+        world.tiles[9].foreground = 1002;
+        (world.tiles[10].foreground, world.tiles[10].flags) = (3498, 0x40);
+        let player = avatars.actors.get_mut(&1).unwrap();
+        let mut sounds = VecDeque::new();
+        let mut effects = Default::default();
+        let mut bounce = |at, id, ms, world: &mut World, player: &mut crate::avatar::Player| {
+            spring(world, &items, player, (at, id), Duration::from_millis(ms), &mut sounds, &mut effects)
+                .then_some(0)
+                .unwrap_or(sounds.len())
+        };
+        assert_eq!(bounce([1, 1], 1002, 1000, &mut world, player), 1);
+        assert_eq!(remaining_ms(&world.tiles[9], Duration::from_millis(1000)), 200);
+        assert_eq!(bounce([1, 1], 1002, 1100, &mut world, player), 1);
+        assert_eq!(bounce([1, 1], 1002, 1150, &mut world, player), 2);
+        // Tiles outside the world and items that do not bounce are ignored.
+        assert_eq!(bounce([-1, 1], 1002, 2000, &mut world, player), 2);
+        assert_eq!(bounce([1, 1], 1, 2000, &mut world, player), 2);
+        // Only the local avatar uses up an open Steam Launcher.
+        player.local = false;
+        assert_eq!(bounce([2, 1], 3498, 2000, &mut world, player), 2);
+        assert_eq!(world.tiles[10].flags, 0x40);
+        player.local = true;
+        assert_eq!(bounce([2, 1], 3498, 2000, &mut world, player), 0);
+        assert_eq!(world.tiles[10].flags, 0);
     }
 
     #[test]
@@ -365,13 +555,13 @@ pub(crate) mod tests {
         let index = tile_index([32., 98.]);
         let mut frame = |remaining: u64| {
             world.tiles[index].effect_timer = Duration::from_millis(10_000 + remaining);
-            laser_grid_frame(&world.tiles[index], Duration::from_secs(10))
+            timed_frame(&world.tiles[index], Duration::from_secs(10)).unwrap()
         };
-        assert_eq!(frame(3000), [7, LASER_GRID_ROW]);
-        assert_eq!(frame(2812), [6, LASER_GRID_ROW]);
-        assert_eq!(frame(2000), [2, LASER_GRID_ROW]);
-        assert_eq!(frame(1500), [0, LASER_GRID_ROW]);
-        assert_eq!(frame(1000), [2, LASER_GRID_ROW]);
-        assert_eq!(frame(0), [7, LASER_GRID_ROW]);
+        assert_eq!(frame(3000), [7, 3]);
+        assert_eq!(frame(2812), [6, 3]);
+        assert_eq!(frame(2000), [2, 3]);
+        assert_eq!(frame(1500), [0, 3]);
+        assert_eq!(frame(1000), [2, 3]);
+        assert_eq!(frame(0), [7, 3]);
     }
 }

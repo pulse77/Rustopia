@@ -55,5 +55,8 @@ Item: id +0, action +4, name +0x10, collision +0x6c.
 | 14024294c, 140254c28 | native jump and direction setters used as input |
 | 1402bd8e4 | draw-time tile visual choice |
 | 1401b1350, 1401b11dc | current and base weather callbacks |
+| 1402508f8 | tile under the avatar's centre: timed hazards, pours from the tile above |
+| 140243f2c | climbing gear check |
+| 1402451f4 | mid-air jump press (ghosts only raise flag 0x80) |
 
 Add to these tables when a new function or field is confirmed at runtime.

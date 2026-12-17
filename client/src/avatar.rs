@@ -14,11 +14,14 @@ pub struct Input {
     pub jump: bool,
     pub jump_pressed: bool,
 }
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct Movement {
     pub position: [f32; 2],
     pub velocity: [f32; 2],
     pub flags: u32,
+    /// Item and tile of the interaction or spring named by `flags`.
+    pub item: u32,
+    pub tile: [i32; 2],
 }
 impl Movement {
     pub fn read(b: &[u8]) -> Result<Self, String> {
@@ -30,6 +33,8 @@ impl Movement {
             position: [f(24), f(28)],
             velocity: [f(32), f(36)],
             flags: u32::from_le_bytes(b[12..16].try_into().unwrap()),
+            item: u32::from_le_bytes(b[20..24].try_into().unwrap()),
+            tile: [44, 48].map(|o| i32::from_le_bytes(b[o..o + 4].try_into().unwrap())),
         };
         if result
             .position
@@ -75,6 +80,24 @@ pub struct Player {
     pub dead: bool,
     pub hurt_flash: f32,
     hurt_control: bool,
+    /// A bumper drops the held jump until the next press (+1d8 in Windows 2.994).
+    jump_dropped: bool,
+    /// Share of gravity a Lemon Jelly bounce still cancels (+1c04).
+    jelly: f32,
+    /// Vertical speed at the end of the previous update, as the renderer last saw it (+1604).
+    shown_fall: f32,
+    /// Time a Conveyor Belt has carried this avatar since its last whole-pixel push.
+    belt_time: f32,
+    /// Ghost Block under the local avatar, taken by the session.
+    pub ghost_block: Option<[i32; 2]>,
+    pub ghost_block_at: Duration,
+    /// Background tile the centre was last in, for effects that start on entry.
+    pub last_center: Option<usize>,
+    /// Tiles that bounced this avatar, taken by `hazards::spring`.
+    pub springs: Vec<([i32; 2], u32)>,
+    pub spring_sound_at: Duration,
+    /// Centre of an "ouch" hit, taken by the effect owner.
+    pub ouch: Option<[f32; 2]>,
     pub pending_sounds: std::collections::VecDeque<&'static str>,
     pub contact_death: Option<[i32; 2]>,
     pending_flags: u32,
@@ -95,6 +118,16 @@ struct MovementParameters {
     swim_limit: f32,
     gravity: f32,
 }
+
+/// The movement flag each kind of hurt reports.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Hurt {
+    Fire = 0x40,
+    Ouch = 0x10000,
+    /// 5.62 only: 2.994 treats Acid as an ordinary block.
+    Acid = 0x10000000,
+}
+pub const STEAM_LAUNCHER: u16 = 3498;
 
 impl Player {
     // Windows 1402468c8, Android 00a9d4a0. Spawning with a back item alone
@@ -164,6 +197,16 @@ impl Player {
             dead: false,
             hurt_flash: 0.,
             hurt_control: false,
+            jump_dropped: false,
+            jelly: 0.,
+            shown_fall: 0.,
+            belt_time: 0.,
+            ghost_block: None,
+            ghost_block_at: Duration::ZERO,
+            last_center: None,
+            springs: Vec::new(),
+            spring_sound_at: Duration::ZERO,
+            ouch: None,
             pending_sounds: Default::default(),
             in_water: false,
             splash_quiet: 0.,
@@ -274,88 +317,203 @@ impl Player {
             self.respawned();
         }
     }
-    fn hurt_visual(&mut self, fire: bool) {
+    fn hurt_visual(&mut self, hurt: Hurt) {
         if self.dead {
             return;
         }
         self.hurt_flash = 0.4;
-        self.sound(if fire {
-            "audio/burn.wav"
+        if hurt == Hurt::Fire {
+            self.sound("audio/burn.wav");
         } else {
-            "audio/ouch.wav"
-        });
+            self.sound("audio/ouch.wav");
+            self.ouch = Some(self.center());
+        }
     }
-    /// Ordinary Windows140243f2c/1402442fc contact effects precede geometric blocking.
-    fn hazard_contact(
+    fn center(&self) -> [f32; 2] {
+        [0, 1].map(|i| self.position[i] + self.size[i] * 0.5)
+    }
+    /// Windows 140255f80: every tile the predicted rectangle overlaps reacts in turn,
+    /// column by column, until one of them replaces the velocity.
+    fn touch_tiles(
         &mut self,
         world: &World,
         items: &ItemDatabase,
         offset: [f32; 2],
         vertical: bool,
-    ) -> Result<bool, String> {
-        if self.state[0] & 1 != 0 || self.frozen {
-            return Ok(false);
+    ) -> Result<(), String> {
+        if self.state[0] & (1 | 1 << 11) != 0 || self.frozen {
+            return Ok(());
         }
         let pos = [self.position[0] + offset[0], self.position[1] + offset[1]];
-        for y in ((pos[1] / 32.).floor() as i32).max(0)
-            ..(((pos[1] + self.size[1]) / 32.).ceil() as i32).min(world.height as i32)
-        {
-            for x in ((pos[0] / 32.).floor() as i32).max(0)
-                ..(((pos[0] + self.size[0]) / 32.).ceil() as i32).min(world.width as i32)
-            {
+        let first = pos.map(|v| ((v / 32.).floor() as i32).max(0));
+        let end = [0, 1].map(|i| {
+            (((pos[i] + self.size[i]) / 32.).ceil() as i32).min([world.width, world.height][i] as i32)
+        });
+        for x in first[0]..end[0] {
+            for y in first[1]..end[1] {
                 let tile = &world.tiles[y as usize * world.width as usize + x as usize];
-                let item = items
-                    .records
-                    .get(tile.foreground as usize)
-                    .ok_or("hazard item missing metadata")?;
-                if tile.foreground == 0
-                    || pos[0] + self.size[0] <= x as f32 * 32.
-                    || pos[0] >= x as f32 * 32. + 32.
-                    || pos[1] + self.size[1] <= y as f32 * 32.
-                    || pos[1] >= y as f32 * 32. + 32.
+                if (tile.foreground != 0 || tile.flags & crate::tile_visuals::FIRE != 0)
+                    && !self.touch_tile(world, items, [x, y], vertical)?
                 {
-                    continue;
-                }
-                if item.action == 6 && self.state[0] & (1 << 10) == 0 {
-                    self.set_freeze_state(2);
-                    self.killed();
-                    self.contact_death = Some([x, y]);
-                    return Ok(true);
-                }
-                if item.action == 16 && self.state[0] & (1 << 9) == 0 {
-                    if vertical {
-                        self.velocity[1] = if self.velocity[1] >= 0. {
-                            -800.
-                        } else {
-                            -self.velocity[1]
-                        };
-                        let sign = if self.velocity[0] == 0. {
-                            if self.facing_left { -1. } else { 1. }
-                        } else {
-                            self.velocity[0].signum()
-                        };
-                        self.velocity[0] = sign * self.velocity[0].abs().max(300.);
-                        self.grounded = false;
-                        self.hurt_control = true;
-                    } else {
-                        self.velocity[0] = -self.velocity[0];
-                        if !self.hurt_control {
-                            let sign = if self.velocity[0] == 0. {
-                                if self.facing_left { 1. } else { -1. }
-                            } else {
-                                self.velocity[0].signum()
-                            };
-                            self.velocity[0] = sign * self.velocity[0].abs().max(300.);
-                        }
-                    }
-                    self.hurt_visual(true);
-                    self.pending_flags |= 0x40;
-                    self.force_send = true;
-                    return Ok(true);
+                    return Ok(());
                 }
             }
         }
-        Ok(false)
+        Ok(())
+    }
+    /// Windows 140243f2c / 1402442fc and 5.62 140b01f10 / 140b02460. Returns false when the
+    /// tile ends this axis. See docs/research/hazards-research/knockback-tiles.md.
+    fn touch_tile(
+        &mut self,
+        world: &World,
+        items: &ItemDatabase,
+        at: [i32; 2],
+        vertical: bool,
+    ) -> Result<bool, String> {
+        let index = at[1] as usize * world.width as usize + at[0] as usize;
+        let tile = &world.tiles[index];
+        let item = items
+            .records
+            .get(tile.foreground as usize)
+            .ok_or("contact item missing metadata")?;
+        let active = tile.flags & 0x40 != 0;
+        let trap = item.extension_v9.is_some_and(|words| words[0] & 0x8000 != 0);
+        if (item.action == 6 || active && (item.action == 45 || trap)) && self.state[0] & (1 << 10) == 0 {
+            if !self.dead {
+                self.set_freeze_state(2);
+                self.killed();
+                self.contact_death = Some(at);
+            }
+            return Ok(true);
+        }
+        let hurt = if item.action == 16 || tile.flags & crate::tile_visuals::FIRE != 0 {
+            Some(Hurt::Fire)
+        } else if item.action == 136 {
+            Some(Hurt::Acid)
+        } else if item.action == 25 || active && matches!(item.action, 70 | 126) {
+            Some(Hurt::Ouch)
+        } else {
+            None
+        };
+        if let Some(hurt) = hurt.filter(|_| self.state[0] & (1 << 9) == 0) {
+            self.knock_back(hurt, vertical);
+            return Ok(false);
+        }
+        let gravity = self.movement.map_or(1000., |m| m.gravity);
+        if item.action == 24 {
+            let center = self.center();
+            let away = (center[1] - (at[1] as f32 * 32. + 16.)).atan2(center[0] - (at[0] as f32 * 32. + 16.));
+            self.velocity = [away.cos() * 500., away.sin() * 500.];
+            self.bounced(at, item);
+            self.pending_flags |= 0x20000;
+            self.footing.slick = true;
+            self.jump_dropped = true;
+            return Ok(false);
+        }
+        if vertical {
+            let spring = matches!(item.action, 7 | 108) || active && tile.foreground == STEAM_LAUNCHER;
+            if !spring
+                || gravity <= 0.
+                || self.velocity[1] < 0.
+                || self.position[1] + self.size[1] > at[1] as f32 * 32.
+            {
+                return Ok(true);
+            }
+            self.velocity[1] = -800.;
+            if item.action == 108 {
+                // The bounce grows with the square of the last displayed fall speed.
+                self.jelly = (self.shown_fall / 400.).powi(2);
+                self.velocity[1] = (self.jelly * 1.5 * -800.).min(-531.25);
+            }
+            self.bounced(at, item);
+            return Ok(false);
+        }
+        // 14028e780 without one-way tiles; those only act in the sweep.
+        if !matches!(item.collision_type, 2 | 5 | 7) && world.solid_for(index, item.collision_type, self.user_id)? {
+            self.velocity[0] *= if self.hurt_control {
+                -0.01
+            } else if self.footing.slick {
+                -0.7
+            } else {
+                0.
+            };
+            // A climber holds on while falling past a wall, and may jump from there.
+            let climbing = swimming::center_tile(world, self)
+                .and_then(|t| items.records.get(t.foreground as usize))
+                .is_some_and(|i| i.action == 145);
+            if climbing
+                && !self.grounded
+                && self.velocity[1] >= 0.
+                && swimming::climbs(items, &self.clothing, self.state[1])
+            {
+                self.velocity = [0.; 2];
+                self.grounded = true;
+            }
+        }
+        Ok(true)
+    }
+    /// 5.62 140b06b40: the tile that carries the avatar acts before the landing is applied.
+    fn stand_on(&mut self, world: &World, items: &ItemDatabase, index: usize, dt: f32) -> Result<(), String> {
+        let tile = &world.tiles[index];
+        let action = items.records.get(tile.foreground as usize).map_or(0, |i| i.action);
+        if action == 135 {
+            self.ghost_block = Some([index as i32 % world.width as i32, index as i32 / world.width as i32]);
+        }
+        if action == 144 {
+            let push = swimming::belt_step(tile, &mut self.belt_time, dt);
+            let side = [push.signum() as f32, 0.];
+            for _ in 0..push.abs() {
+                // Native pushes without looking. An avatar inside a solid tile cannot move
+                // at all, so the belt stops at walls and at the edge of the world here.
+                let x = self.position[0] + side[0];
+                if x < 0.
+                    || x + self.size[0] > world.width as f32 * 32.
+                    || blocked(world, items, self.position, self.size, side, CollisionQuery::Sweep(0), self.user_id)?
+                {
+                    break;
+                }
+                self.position[0] = x;
+            }
+        }
+        self.footing.land(tile, items, &self.clothing);
+        Ok(())
+    }
+    /// Windows 1402447dc (side) and 14024465c (above or below).
+    fn knock_back(&mut self, hurt: Hurt, vertical: bool) {
+        if vertical {
+            self.velocity[1] = if self.movement.is_some_and(|m| m.gravity <= 0.) {
+                -50.
+            } else if self.velocity[1] < 0. {
+                -self.velocity[1]
+            } else {
+                -800.
+            };
+            self.grounded = false;
+            if self.velocity[0] == 0. {
+                self.velocity[0] = if self.facing_left { -1. } else { 1. };
+            }
+        } else {
+            self.velocity[0] = -self.velocity[0];
+        }
+        if vertical || !self.hurt_control {
+            let side = if self.velocity[0] < 0. { -1. } else { 1. };
+            self.velocity[0] = side * self.velocity[0].abs().max(300.);
+        }
+        self.hurt_control |= vertical;
+        self.hurt_visual(hurt);
+        self.pending_flags |= hurt as u32;
+        self.force_send = true;
+    }
+    /// Windows 1402504f0: the shared bounce of bumpers and springs.
+    fn bounced(&mut self, at: [i32; 2], item: &crate::items::ItemInfo) {
+        self.grounded = false;
+        self.springs.push((at, item.id));
+        if matches!(item.action, 7 | 24 | 108) {
+            self.pending_flags |= 0x8000;
+            self.hand_item = item.id as u16;
+            self.hand_tile = at;
+            self.force_send = true;
+        }
     }
     pub fn receive(&mut self, packet: Movement, now: Duration) {
         if self.local {
@@ -367,13 +525,18 @@ impl Player {
         if packet.flags & 0x2000 != 0 {
             self.respawned();
         }
-        if packet.flags & 0x40 != 0 {
-            self.hurt_visual(true);
+        for hurt in [Hurt::Fire, Hurt::Ouch, Hurt::Acid] {
+            if packet.flags & hurt as u32 != 0 {
+                self.hurt_visual(hurt);
+            }
+        }
+        if packet.flags & 0x8000 != 0 && self.springs.len() < 16 {
+            self.springs.push((packet.tile, packet.item));
         }
         let start = Movement {
             position: self.position,
             velocity: self.velocity,
-            flags: packet.flags,
+            ..packet
         };
         if packet.flags & (4 | 0x100) != 0 {
             self.position = packet.position;
@@ -440,10 +603,14 @@ impl Player {
             let jammed = swimming::antigravity(world);
             let mars = crate::world_view::active_weather(world) == 7;
             for step in 0..steps {
+                let pressed = input.jump_pressed && step == 0;
+                self.jump_dropped &= input.jump && !pressed;
                 let input = Input {
-                    jump_pressed: input.jump_pressed && step == 0,
+                    jump: input.jump && !self.jump_dropped,
+                    jump_pressed: pressed,
                     ..input
                 };
+                self.shown_fall = self.velocity[1];
                 let center = swimming::center_tile(world, self);
                 let wet = center.is_some_and(|t| t.flags & crate::tile_visuals::WATER != 0);
                 let reduced = wet || center.is_some_and(|t| t.foreground == 0x1f10);
@@ -466,7 +633,7 @@ impl Player {
                 };
                 self.grounded = support.is_some();
                 if let Some(tile) = support {
-                    self.footing.land(&world.tiles[tile], items, &self.clothing);
+                    self.stand_on(world, items, tile, dt)?;
                 }
                 let speed_limit = swimming::speed_limit(
                     if wet && !phase { params.swim_limit } else { params.speed_limit },
@@ -474,7 +641,7 @@ impl Player {
                     self.footing.sticky,
                     center,
                 );
-                let ledge = previous_ground && !self.grounded;
+                let mut ledge = previous_ground && !self.grounded;
                 if self.grounded {
                     self.air_jump = self.state[0] & 2 != 0;
                     self.hurt_control = false;
@@ -503,6 +670,9 @@ impl Player {
                     } else {
                         1.
                     };
+                    if self.velocity[1] >= 0. {
+                        self.jelly = 0.;
+                    }
                     let mut gravity = (params.gravity
                         + if self.velocity[1] < 0. && !input.jump {
                             5000.
@@ -511,9 +681,11 @@ impl Player {
                         } else {
                             0.
                         })
+                        * (1. - self.jelly)
                         * glide
                         * low_gravity
                         * vertical_scale;
+                    self.jelly *= 0.5625;
                     let mut fall_limit = 400. * vertical_scale;
                     if wet && self.footing.floating() {
                         (gravity, fall_limit) = (0., 0.);
@@ -562,34 +734,24 @@ impl Player {
                     self.velocity[0] = approach(self.velocity[0], 1200. * dt);
                 }
                 self.velocity[0] = swimming::conveyor(self.velocity[0], speed_limit, center, items);
-                // Horizontal ordinary contact can cancel vx. Native vertical preflight
-                // changes vy only for special tiles; a solid ceiling instead blocks
-                // upward position steps in the sweep while preserving negative vy.
+                // Contact changes the velocity before the sweep. An ordinary ceiling does not:
+                // it only blocks the position steps, preserving negative vy.
                 let predicted_x = (self.velocity[0] * dt).clamp(-32., 32.);
                 let x_steps = (predicted_x + self.remainder[0] + 0.5).floor();
-                let hurt_x = self.hazard_contact(world, items, [x_steps, 0.], false)?;
                 let mut dy =
                     ((self.velocity[1] * dt).clamp(-32., 1.) + self.remainder[1] + 0.5).floor();
                 if dy == 0. && self.grounded {
                     dy = 1.;
                 }
-                self.hazard_contact(world, items, [0., dy], true)?;
+                self.touch_tiles(world, items, [x_steps, 0.], false)?;
+                self.touch_tiles(world, items, [0., dy], true)?;
                 if self.dead {
+                    // Native finishes the movement of the update that killed the avatar.
+                    self.sweep(world, items, self.velocity.map(|v| v * dt))?;
                     self.pose.update(false, 0., 0., dt);
                     return Ok(());
                 }
-                if !phase && blocked(
-                    world,
-                    items,
-                    self.position,
-                    self.size,
-                    [x_steps, 0.],
-                    CollisionQuery::HorizontalContact,
-                    self.user_id,
-                )? && !hurt_x
-                {
-                    self.velocity[0] = 0.;
-                }
+                ledge &= !self.jump_dropped;
                 // ProcessJumpKey consumes a press once. OnJump clears only an
                 // airborne charge, so a normal first jump keeps it available.
                 let from_support = self.grounded || ledge;
@@ -601,15 +763,19 @@ impl Player {
                     if floaty || center.is_some_and(|t| t.foreground == 0x1f10) {
                         self.air_jump = true;
                     }
-                    // 140244ee0 spends the charge on every airborne jump, strokes and ledges included.
-                    if !self.grounded {
-                        self.air_jump = false;
+                    // 1402451f4: a ghost's press in mid-air reports a jump without lifting it.
+                    // Moderators are the exception (avatar+221, +222), which the client does not track.
+                    if from_support || self.air_jump || stroke {
+                        // 140244ee0 spends the charge on every airborne jump, strokes and ledges included.
+                        if !self.grounded {
+                            self.air_jump = false;
+                        }
+                        self.grounded = false;
+                        let weak = reduced
+                            || self.footing.sticky
+                            || swimming::soft_ground(world, items, self)?;
+                        self.velocity[1] = if weak { -270. } else { -450. };
                     }
-                    self.grounded = false;
-                    let weak = reduced
-                        || self.footing.sticky
-                        || swimming::soft_ground(world, items, self)?;
-                    self.velocity[1] = if weak { -270. } else { -450. };
                     if wet {
                         self.pending_flags |= 0x100000;
                     }
@@ -793,7 +959,7 @@ impl Player {
         ] {
             b[off..off + 4].copy_from_slice(&value.to_le_bytes());
         }
-        let tile = if flags & 0xe00 != 0 {
+        let tile = if flags & 0x8e00 != 0 {
             self.hand_tile
         } else {
             [-1; 2]
@@ -832,6 +998,9 @@ impl Player {
 #[path = "native_replay.rs"]
 mod native_replay;
 #[cfg(test)]
+#[path = "knockback_replay.rs"]
+mod knockback_replay;
+#[cfg(test)]
 #[path = "avatar_modern_tests.rs"]
 mod modern_protocol_tests;
 
@@ -861,35 +1030,23 @@ pub(crate) mod tests {
         let (world, mut items, mut player) = scene();
         items.records[1].action = 16;
         player.velocity = [0., 10.];
-        assert!(
-            player
-                .hazard_contact(&world, &items, [0., 1.], true)
-                .unwrap()
-        );
+        player.touch_tiles(&world, &items, [0., 1.], true).unwrap();
         assert_eq!(player.velocity, [300., -800.]);
         assert!(!player.grounded);
         assert!(player.hurt_control);
         assert_eq!(player.hurt_flash, 0.4);
         assert_eq!(player.pending_sounds.pop_front(), Some("audio/burn.wav"));
+        assert!(player.ouch.is_none());
         let packet = player.packet(Duration::ZERO).unwrap();
-        assert_ne!(
-            u32::from_le_bytes(packet[16..20].try_into().unwrap()) & 0x40,
-            0
-        );
+        assert_eq!(Movement::read(&packet[4..]).unwrap().flags & 0x10010040, 0x40);
         for _ in 0..10 {
-            player
-                .hazard_contact(&world, &items, [0., 1.], true)
-                .unwrap();
+            player.touch_tiles(&world, &items, [0., 1.], true).unwrap();
         }
         assert!(!player.dead);
         assert_eq!(player.freeze_state, 0);
         player.state[0] |= 1 << 9;
         player.velocity = [12., 34.];
-        assert!(
-            !player
-                .hazard_contact(&world, &items, [0., 1.], true)
-                .unwrap()
-        );
+        player.touch_tiles(&world, &items, [0., 1.], true).unwrap();
         assert_eq!(player.velocity, [12., 34.]);
     }
     #[test]
@@ -899,28 +1056,95 @@ pub(crate) mod tests {
         world.tiles[26].foreground = 1;
         player.position = [44., 98.];
         player.velocity = [40., 10.];
-        assert!(
-            !player
-                .hazard_contact(&world, &items, [0., 0.], false)
-                .unwrap()
-        );
-        assert!(
-            player
-                .hazard_contact(&world, &items, [1., 0.], false)
-                .unwrap()
-        );
+        player.touch_tiles(&world, &items, [0., 0.], false).unwrap();
+        assert_eq!(player.velocity, [40., 10.]);
+        player.touch_tiles(&world, &items, [1., 0.], false).unwrap();
         assert_eq!(player.velocity, [-300., 10.]);
         assert!(!player.hurt_control);
+    }
+    /// Walks right from one tile away and returns the avatar after it touched `item`.
+    fn walk_into(action: u8, flags: u16, trap: bool, state: u32) -> Player {
+        let (mut world, mut items, mut player) = scene();
+        let mut item = items.records[1].clone();
+        (item.id, item.action) = (2, action);
+        item.extension_v9 = Some(std::array::from_fn(|i| if i == 0 && trap { 0x8000 } else { 0 }));
+        items.records.push(item);
+        (world.tiles[3 * 8 + 3].foreground, world.tiles[3 * 8 + 3].flags) = (2, flags);
+        player.state[0] = state;
+        for i in 0..60 {
+            let input = Input { right: true, ..Default::default() };
+            player.step(input, &world, &items, 0.017, Duration::from_millis(i * 17)).unwrap();
+            if player.pending_flags != 0 || player.velocity[0] < 0. {
+                break;
+            }
+        }
+        player
+    }
+    #[test]
+    fn acid_hurts_and_reports_its_own_flag() {
+        let mut p = walk_into(136, 0, false, 0);
+        assert_eq!(p.velocity[0], -300.);
+        assert_eq!(p.pending_sounds.pop_front(), Some("audio/ouch.wav"));
+        assert!(p.ouch.is_some() && p.hurt_flash > 0. && !p.dead);
+        let packet = p.packet_for_profile(Duration::from_secs(2), ProtocolVersion::Modern562).unwrap();
+        assert_eq!(Movement::read(&packet[4..]).unwrap().flags & 0x10010040, 0x10000000);
+        // Standing on it throws the avatar up as well.
+        let (world, mut items, mut p) = scene();
+        items.records[1].action = 136;
+        p.step(Input::default(), &world, &items, 0.017, Duration::ZERO).unwrap();
+        assert_eq!(p.velocity, [300., -800.]);
+        assert!(p.hurt_control);
+        // Immunity bit 9 leaves an ordinary wall.
+        let p = walk_into(136, 0, false, 1 << 9);
+        assert_eq!((p.velocity[0], p.pending_flags), (0., 0));
+    }
+    #[test]
+    fn contact_family_follows_action_and_toggle() {
+        // (action, tile flags, property bit 15) -> movement flag, or None for death.
+        for (action, flags, trap, want) in [
+            (16, 0, false, Some(0x40)),
+            (25, 0, false, Some(0x10000)),
+            (17, crate::tile_visuals::FIRE, false, Some(0x40)),
+            (70, 0x40, false, Some(0x10000)),
+            (70, 0, false, Some(0)),
+            (126, 0x40, false, Some(0x10000)),
+            (126, 0, false, Some(0)),
+            (24, 0, false, Some(0x28000)),
+            (7, 0, false, Some(0)),
+            (6, 0, false, None),
+            (45, 0x40, false, None),
+            (45, 0, false, Some(0)),
+            (17, 0x40, true, None),
+            (17, 0, true, Some(0)),
+        ] {
+            let p = walk_into(action, flags, trap, 0);
+            assert_eq!(p.dead, want.is_none(), "action {action} flags {flags:x}");
+            if let Some(want) = want {
+                assert_eq!(p.pending_flags & 0x10038040, want, "action {action} flags {flags:x}");
+            }
+        }
+        assert!(!walk_into(6, 0, false, 1 << 10).dead);
+    }
+    #[test]
+    fn bounces_name_their_tile_and_play_for_everyone() {
+        let mut p = walk_into(24, 0, false, 0);
+        assert!(p.footing.slick && !p.grounded && p.velocity[0] < -400.);
+        let packet = p.packet(Duration::from_secs(2)).unwrap();
+        let sent = Movement::read(&packet[4..]).unwrap();
+        assert_eq!((sent.flags & 0x28000, sent.item, sent.tile), (0x28000, 2, [3, 3]));
+
+        let (_, _, mut remote) = scene();
+        remote.local = false;
+        remote.receive(Movement { flags: sent.flags | 0x10010000, ..sent }, Duration::ZERO);
+        assert_eq!(remote.springs, [([3, 3], 2)]);
+        assert_eq!(remote.pending_sounds, ["audio/ouch.wav"; 2]);
+        assert!(remote.ouch.is_some());
     }
     #[test]
     fn lethal_contact_waits_for_server_freeze_transition_after_position_correction() {
         let (world, mut items, mut player) = scene();
         items.records[1].action = 6;
-        assert!(
-            player
-                .hazard_contact(&world, &items, [0., 1.], true)
-                .unwrap()
-        );
+        player.touch_tiles(&world, &items, [0., 1.], true).unwrap();
         assert!(player.dead && player.frozen);
         assert_eq!(player.freeze_state, 2);
         assert_eq!(player.contact_death.take(), Some([1, 4]));
@@ -969,7 +1193,8 @@ pub(crate) mod tests {
                 extra: None,
                 damage: Default::default(),
                 received_at: std::time::Duration::ZERO,
-                effect_timer: std::time::Duration::ZERO
+                effect_timer: std::time::Duration::ZERO,
+                popped_until: std::time::Duration::ZERO,
             };
             64
         ];
@@ -992,6 +1217,62 @@ pub(crate) mod tests {
         let player=Player::spawn(b"spawn|avatar\nnetID|1\nname|Probe\ntype|local\ninvis|0\nmstate|0\nsmstate|0\nposXY|32|98\ncolrect|0|0|20|30\n").unwrap();
         (world, items, player)
     }
+    /// Stands the probe on a Conveyor Belt (action 144) row and returns its x after `frames`.
+    fn ride(flags: u16, dt: f32, frames: usize, wall: bool) -> f32 {
+        let (mut world, mut items, mut p) = scene();
+        items.records[1].action = 144;
+        for tile in &mut world.tiles[32..40] {
+            tile.flags = flags;
+        }
+        if wall {
+            world.tiles[30].foreground = 1;
+        }
+        p.position = [96., 98.];
+        for _ in 0..frames {
+            p.step(Input::default(), &world, &items, dt, Duration::ZERO).unwrap();
+        }
+        p.position[0]
+    }
+
+    #[test]
+    fn conveyor_belts_push_whole_pixels_with_the_mirror_flag_and_stop_at_walls() {
+        // About one pixel per 17 ms update, whatever the refresh rate.
+        assert_eq!(ride(0, 0.017, 60, false), 96. + 60. * 2.);
+        assert_eq!(ride(0, 0.0085, 120, false), ride(0, 0.017, 60, false));
+        assert_eq!(ride(0x20, 0.017, 30, false), 96. - 30. * 2.);
+        // A wall at x 192 holds a 20 px avatar at 172.
+        assert_eq!(ride(0, 0.017, 200, true), 172.);
+    }
+
+    #[test]
+    fn standing_on_a_ghost_block_names_it_for_the_server() {
+        let (world, mut items, mut p) = scene();
+        items.records[1].action = 135;
+        p.step(Input::default(), &world, &items, 0.017, Duration::ZERO).unwrap();
+        assert_eq!(p.ghost_block, Some([1, 4]));
+        let request = crate::interaction::request(46, 3728, [0.; 2], [1, 4]);
+        assert_eq!((request[4], &request[24..28], &request[48..56]), (46, &3728u32.to_le_bytes()[..], &[1, 0, 0, 0, 4, 0, 0, 0][..]));
+    }
+
+    #[test]
+    fn climbing_gear_and_its_power() {
+        let (_, mut items, _) = scene();
+        let mut worn = [0; 9];
+        assert!(!swimming::climbs(&items, &worn, 0));
+        for (slot, id) in [(5, 3588), (5, 8042), (3, 3590), (3, 5440), (3, 7094), (3, 8018), (3, 9034)] {
+            worn = [0; 9];
+            worn[slot] = id;
+            assert!(swimming::climbs(&items, &worn, 0), "{id}");
+        }
+        worn = [0; 9];
+        worn[7] = 5712;
+        assert!(!swimming::climbs(&items, &worn, 0) && swimming::climbs(&items, &worn, 0x100));
+        // Newer gear says so in the catalog.
+        worn = [1, 0, 0, 0, 0, 0, 0, 0, 0];
+        items.records[1].climbing = true;
+        assert!(swimming::climbs(&items, &worn, 0));
+    }
+
     #[test]
     fn one_air_jump_per_landing_requires_a_new_press_and_server_flag() {
         let (mut world, items, mut p) = scene();
@@ -1421,6 +1702,7 @@ pub(crate) mod tests {
                 position: [52., 98.],
                 velocity: [20., 0.],
                 flags: 0x20,
+                ..Default::default()
             },
             Duration::ZERO,
         );
@@ -1482,7 +1764,6 @@ fn approach(value: f32, step: f32) -> f32 {
 #[derive(Clone, Copy)]
 enum CollisionQuery {
     Support,
-    HorizontalContact,
     Sweep(usize),
 }
 fn blocked(

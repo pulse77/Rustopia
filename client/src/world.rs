@@ -98,6 +98,8 @@ pub struct Tile {
     /// Never serialized or received; the client arms it itself
     /// (`Tile::SetEffectTimer`). See docs/research/hazards-research/laser-grid.md.
     pub effect_timer: std::time::Duration,
+    /// Native `Tile+0x50`: how long a stepped-on background looks popped. Client-local too.
+    pub popped_until: std::time::Duration,
 }
 /// A view of the authoritative extra and foreground flags, never cached across updates.
 #[derive(Debug, Clone, Copy)]
@@ -401,6 +403,9 @@ impl World {
         let public = tile.flags & 0x80 != 0;
         Ok(match collision {
             0 => false,
+            // Type 13 (Friends Entrance, 5.62 140c85090) also admits listed friends, guild members
+            // and sometimes the world owner. Its extra data is not decoded here.
+            13 => !public,
             3 | 10 => !public && !self.can_edit(index, user_id)?,
             4 => !open,
             6 => !tile.extra.as_ref().is_some_and(|e| e.permits_user(user_id, tile.flags)),
@@ -734,6 +739,7 @@ fn read_tile(
         damage: TileDamage::default(),
         received_at: std::time::Duration::ZERO,
         effect_timer: std::time::Duration::ZERO,
+        popped_until: std::time::Duration::ZERO,
     })
 }
 

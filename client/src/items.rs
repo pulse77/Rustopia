@@ -67,6 +67,36 @@ pub struct ItemInfo {
     pub extension_v11: Option<Vec<u8>>,
     /// Modern v12..27 suffix, retained byte-for-byte; semantics are not inferred.
     pub modern_extensions: Vec<u8>,
+    /// Modern v24 (5.62 ItemInfo +7cc): 1 makes the wearer slide, 2 prevents sliding.
+    pub traction: u8,
+    /// Modern v26 (5.62 ItemInfo +7d0): wearing the item allows climbing.
+    pub climbing: bool,
+    /// Atlas cells the tile steps through every `audio_volume` ms while on, and while off.
+    pub on_frames: Vec<[u32; 2]>,
+    pub off_frames: Vec<[u32; 2]>,
+    /// Modern v19 (5.62 ItemInfo +6f0, +6f4): cells to add for the tile's second look.
+    pub second_look: u32,
+}
+
+/// Windows 5.62 140a65967 and 140a66cf0: "column,row|" cells. Bit 0 of the flags enables the
+/// "on" list, bit 5 the "off" list, and bit 1 plays either one back and forth.
+fn frame_list(cells: &[u8], reverse: bool) -> Vec<[u32; 2]> {
+    let number = |text: &[u8]| {
+        text.iter().take_while(|c| c.is_ascii_digit()).fold(0u32, |n, c| n.saturating_mul(10).saturating_add(u32::from(c - b'0')))
+    };
+    let mut parts: Vec<&[u8]> = cells.split(|&c| c == b'|').collect();
+    // Native drops what follows the last separator.
+    parts.pop();
+    let mut frames: Vec<_> = parts
+        .iter()
+        .filter_map(|part| part.iter().position(|&c| c == b',').map(|at| [number(&part[..at]), number(&part[at + 1..])]))
+        .collect();
+    if reverse && frames.len() > 1 {
+        frames.extend_from_within(..frames.len() - 1);
+        let turn = frames.len().div_ceil(2);
+        frames[turn..].reverse();
+    }
+    frames
 }
 
 impl ItemDatabase {
@@ -222,8 +252,12 @@ impl ItemDatabase {
             if version >= 18 {
                 r.take(4)?;
             }
+            let mut second_look = 0;
             if version >= 19 {
-                r.take(9)?;
+                let enabled = r.u8()? != 0;
+                let cells = r.u32()?;
+                r.take(4)?;
+                second_look = if enabled { cells } else { 0 };
             }
             if version >= 21 {
                 r.take(2)?;
@@ -234,20 +268,22 @@ impl ItemDatabase {
             if version >= 23 {
                 r.take(4)?;
             }
-            if version >= 24 {
-                r.take(1)?;
-            }
+            let traction = if version >= 24 { r.u8()? } else { 0 };
             if version >= 25 {
                 r.string()?;
                 r.take(4)?;
             }
-            if version >= 26 {
-                r.take(1)?;
-            }
+            let climbing = version >= 26 && r.u8()? != 0;
             if version >= 27 {
                 r.string()?;
             }
             let modern_extensions = bytes[modern_start..r.pos].to_vec();
+            let (frame_flags, on) = extension_v7.as_ref().map_or((0, &[][..]), |(flags, on)| (*flags, on.as_slice()));
+            let off = extension_v8.as_ref().map_or(&[][..], |(_, off, _)| off.as_slice());
+            let frames = |bit: u32, cells| {
+                if frame_flags & bit != 0 { frame_list(cells, frame_flags & 2 != 0) } else { Vec::new() }
+            };
+            let (on_frames, off_frames) = (frames(1, on), frames(0x20, off));
             records.push(ItemInfo {
                 id,
                 flags,
@@ -287,6 +323,11 @@ impl ItemDatabase {
                 extension_v10,
                 extension_v11,
                 modern_extensions,
+                traction,
+                climbing,
+                on_frames,
+                off_frames,
+                second_look,
             });
         }
         if r.pos != bytes.len() {
@@ -464,6 +505,14 @@ mod tests {
                 assert_eq!(item.extension_v8.as_ref().unwrap().0, b"v8-first");
             }
         }
+    }
+    #[test]
+    fn frame_lists_follow_the_native_split_and_play_back_and_forth() {
+        assert_eq!(frame_list(b"8,14|9,14|", false), [[8, 14], [9, 14]]);
+        // What follows the last separator is dropped; atoi stops at the first other character.
+        assert_eq!(frame_list(b"8,9)|9,9|10", false), [[8, 9], [9, 9]]);
+        assert_eq!(frame_list(b"1,0|2,0|3,0|", true), [[1, 0], [2, 0], [3, 0], [2, 0], [1, 0]]);
+        assert!(frame_list(b"", true).is_empty());
     }
     #[test]
     fn rejects_every_truncated_prefix_trailing_bytes_and_invalid_ids() {

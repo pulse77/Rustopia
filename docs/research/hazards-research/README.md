@@ -1,5 +1,7 @@
 # Lava hurt and death slice
 
+Update 2026-12-17: [knockback-tiles.md](knockback-tiles.md) extends this to Acid, cactus-like blocks, bumpers, springs, switched traps and burning tiles, with native 2.994 recordings. It supersedes the gaps listed below for flag-dependent hazards, "ouch" hazards and hurt particles.
+
 Implemented 2026-10-11 in the existing Rust client and supplied private-server fixture. See [the recovery report](lava-contact.md) and its retained Ghidra results for Windows addresses and confidence. Verified annotations were saved in `GrowtopiaReversal-v2.994` on the explicit Windows program.
 
 ## Implemented behavior
@@ -62,3 +64,6 @@ overlap, dead local actor, remote re-arm, a two-cycle simulation and the heat
 ramp), a tile-draw test and a session-level test that asserts one
 `respawn_spike` for the tile under the player and none without overlap. No
 original client, debugger or private fixture was run for this slice.
+
+Update 2026-12-17: the rest of the family is implemented and replayed against 3,000 native updates;
+see [action gaps](../action-gaps.md). The Locked Adventure Door still needs adventure state.

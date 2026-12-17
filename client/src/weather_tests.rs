@@ -24,6 +24,7 @@ fn world(size: [u32; 2]) -> World {
         received_at: Default::default(),
         damage: Default::default(),
         effect_timer: Default::default(),
+        popped_until: Default::default(),
     };
     World {
         version: 27,
