@@ -665,6 +665,7 @@ mod map_tests {
                 height: 5,
                 tiles: vec![
                     Tile {
+                        component: None,
                         foreground: 2,
                         background: 0,
                         parent: 0,

@@ -319,6 +319,7 @@ pub(crate) mod tests {
 
     pub(crate) fn empty_tile() -> Tile {
         Tile {
+            component: None,
             foreground: 0,
             background: 0,
             parent: 0,
@@ -336,6 +337,7 @@ pub(crate) mod tests {
         let items = database(LASER_GRID as u32 + 1);
         let mut tiles = vec![
             Tile {
+                component: None,
                 foreground: 0,
                 background: 0,
                 parent: 0,

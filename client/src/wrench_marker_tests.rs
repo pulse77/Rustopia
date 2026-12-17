@@ -20,6 +20,7 @@ fn scene() -> (World, ItemDatabase, Players, Inventory, std::path::PathBuf) {
         height: 60,
         tiles: vec![
             Tile {
+                component: None,
                 foreground: 0,
                 background: 0,
                 parent: 0,

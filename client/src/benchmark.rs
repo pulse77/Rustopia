@@ -93,6 +93,7 @@ impl Scene {
         for y in 0..height {
             for x in 0..width {
                 world.tiles.push(Tile {
+                    component: None,
                     foreground: if y < height / 2 {
                         0
                     } else if (x + y) % 13 == 0 {

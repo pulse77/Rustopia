@@ -1289,6 +1289,7 @@ pub(crate) mod tests {
         items.records[1].collision_type = 1;
         let mut tiles = vec![
             crate::world::Tile {
+                component: None,
                 foreground: 0,
                 background: 0,
                 parent: 0,

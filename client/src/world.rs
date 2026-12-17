@@ -93,6 +93,9 @@ pub struct Tile {
     pub parent: u16,
     pub flags: u16,
     pub extra: Option<TileExtra>,
+    /// Modern (world version 21+) component body: CBOR after a u32 length.
+    /// Kept opaque; see [`has_component`].
+    pub component: Option<Vec<u8>>,
     /// Session clock at map receipt or last complete tile replacement.
     pub received_at: std::time::Duration,
     /// Runtime damage is not serialized in the network map.
@@ -564,6 +567,23 @@ impl World {
 #[path = "modern_extra.rs"]
 mod modern_extra;
 
+/// items.dat flags2 `GUILD_ITEM` (0x200): these tiles carry the guild trailer.
+pub(crate) fn is_guild_item(items: &ItemDatabase, id: u16) -> bool {
+    items
+        .records
+        .get(id as usize)
+        .and_then(|item| item.extension_v9.as_ref())
+        .is_some_and(|words| words[0] & 0x200 != 0)
+}
+
+/// Foregrounds whose component the server sends (5.60 `0x145a0bc`; all minimum
+/// versions are at most 25, below every modern world). Offering Table and
+/// Reception Desk components are saved-copy only and never on the wire.
+pub(crate) fn has_component(id: u16) -> bool {
+    matches!(id, 3548 | 14662 | 14666 | 15376 | 15546 | 16094)
+        || (8624..=8714).contains(&id) && (id - 8624) % 6 == 0
+}
+
 fn read_tile(
     r: &mut Reader<'_>,
     items: &ItemDatabase,
@@ -629,7 +649,7 @@ fn read_tile(
                 access,
                 guild: None,
             }))
-        } else if kind == 9 && foreground != 10656 {
+        } else if kind == 9 && foreground != 10656 && foreground != 5318 {
             Some(TileExtra::Provider(TreeGrowth::new(
                 r.u32()?, 0, std::time::Duration::ZERO,
             )))
@@ -642,7 +662,8 @@ fn read_tile(
         } else {
             let start = r.pos;
             if profile.modern() {
-                modern_extra::consume(r, kind, foreground, index)?;
+                let action = items.records[foreground as usize].action;
+                modern_extra::consume(r, kind, foreground, action, index)?;
             } else {
                 match kind {
                     10 | 18 | 26 | 30 => {
@@ -684,23 +705,11 @@ fn read_tile(
     } else {
         None
     };
-    // RX2469 auction block has a length-prefixed payload with no extra flag.
-    if profile.modern() && foreground == 15546 && extra.is_none() {
-        let len = r.u32()? as usize;
-        extra = Some(TileExtra::Known {
-            kind: 0,
-            bytes: r.take(len)?.to_vec(),
-        });
-    }
     // ItemInfo+0x74 is v9 word0, distinct from the initial u16 item flags.
-    // Windows14029404c shared tail is present even on the network branch.
+    // Windows14029404c shared tail is present even on the network branch; the
+    // 5.60 TileExtra_Serialize reads the same trailer on modern worlds.
     if let Some(extra) = &mut extra {
-        if profile == ProtocolVersion::Legacy2994
-            && items.records[foreground as usize]
-                .extension_v9
-                .as_ref()
-                .is_some_and(|words| words[0] & 0x200 != 0)
-        {
+        if is_guild_item(items, foreground) {
             let start = r.pos;
             let guild_flags = if foreground == 5814 {
                 match extra {
@@ -733,10 +742,26 @@ fn read_tile(
             }
         }
     }
+    // Data Starship Hull: six words, then one more from world version 15.
+    if profile.modern() && foreground == 6546 && !is_guild_item(items, foreground) {
+        if let Some(TileExtra::Known { bytes, .. }) = &mut extra {
+            bytes.extend_from_slice(r.take(28)?);
+        } else if extra.is_some() {
+            return Err("starship data on this extra is not implemented".into());
+        }
+    }
+    // Version 21+ component, read whether or not the tile has an extra
+    // (RX2469 auction block: length-prefixed payload with no extra flag).
+    let component = if profile.modern() && has_component(foreground) {
+        let len = r.u32()? as usize;
+        Some(r.take(len)?.to_vec())
+    } else {
+        None
+    };
     #[cfg(test)]
     if profile.modern() {
         assert_eq!(
-            modern_reader_tests::encode_extra(extra.as_ref()),
+            modern_reader_tests::encode_tile_tail(foreground, extra.as_ref(), component.as_deref(), items),
             &r.bytes[extra_start..r.pos]
         );
     }
@@ -746,6 +771,7 @@ fn read_tile(
         parent,
         flags,
         extra,
+        component,
         damage: TileDamage::default(),
         received_at: std::time::Duration::ZERO,
         effect_timer: std::time::Duration::ZERO,

@@ -16,6 +16,7 @@ const MACHINES: &[(usize, u16)] = &[
 
 fn world(size: [u32; 2]) -> World {
     let tile = crate::world::Tile {
+        component: None,
         foreground: 0,
         background: 0,
         parent: 0,

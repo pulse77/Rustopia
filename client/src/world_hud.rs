@@ -1309,6 +1309,7 @@ mod tests {
         world.height = 60;
         world.tiles = vec![
             crate::world::Tile {
+                component: None,
                 foreground: 0,
                 background: 0,
                 parent: 0,

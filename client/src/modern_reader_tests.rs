@@ -273,11 +273,12 @@ fn modern_extra_boundaries_and_replacements() {
     items.records.resize(10657, items.records[2].clone());
     let mut cases = vec![];
     for (kinds, size) in [
-        (&[17, 22, 33, 34, 45, 51, 52, 58, 59, 74][..], 0),
+        (&[5, 17, 22, 29, 33, 34, 45, 46, 51, 52, 58, 59, 65, 74, 76, 82][..], 0),
         (&[8, 16, 66], 1),
-        (&[20, 54], 2),
-        (&[9, 15, 23, 27, 32, 38, 39, 40, 41, 50, 57, 73, 79], 4),
+        (&[20, 54, 64], 2),
+        (&[9, 15, 23, 27, 32, 38, 39, 40, 41, 50, 57, 73, 78, 79], 4),
         (&[10, 18, 25, 26, 30, 60], 5),
+        (&[6, 7, 12, 13], 7),
         (&[28, 35, 56, 75], 6),
         (&[21, 47], 7),
         (&[24, 53, 67, 77, 80, 81], 8),
@@ -285,11 +286,11 @@ fn modern_extra_boundaries_and_replacements() {
         (&[37], 10),
         (&[63, 68, 72], 12),
         (&[36, 62], 14),
-        (&[43, 69], 16),
-        (&[65], 17),
+        (&[43, 69, 70], 16),
         (&[19], 18),
         (&[55], 20),
         (&[42], 21),
+        (&[71], 24),
         (&[14], 25),
         (&[48], 28),
         (&[31], 32),
@@ -299,7 +300,7 @@ fn modern_extra_boundaries_and_replacements() {
             cases.push((2u16, kind, vec![0; size]));
         }
     }
-    assert_eq!(cases.len(), 64);
+    assert_eq!(cases.len(), 77);
     let mut portrait = vec![0; 28];
     portrait[20..22].copy_from_slice(&12958u16.to_le_bytes());
     portrait.extend([2, 0, 0xff, 0]);
@@ -307,7 +308,23 @@ fn modern_extra_boundaries_and_replacements() {
         (2, 48, portrait),
         (3394, 33, hex("02005553")),
         (10656, 9, vec![5; 8]),
-        (2, 75, hex("02000000ffffff")),
+        (2, 75, hex("02000000010037")),
+        // Winterfest Calendar - 2017 reads a second provider word.
+        (5318, 9, vec![5; 8]),
+        // Mailbox: three strings and a flag byte.
+        (2, 6, hex("01004102004243000001")),
+        (2, 64, hex("0300414243")),
+        // Robot: one command with a non-empty string, then two words.
+        (2, 63, hex(concat!("01000000", "12000000", "00", "00000000", "00000000", "02004142", "00000000", "01000000"))),
+        // Mannequin holding Will of the Wild adds two state words.
+        (2, 14, {
+            let mut m = hex("0000");
+            m.extend([0; 5]);
+            m.extend(5712u16.to_le_bytes());
+            m.extend([0; 16]);
+            m.extend([7; 8]);
+            m
+        }),
         (2, 25, hex("01020000000200000004000000")),
         (2, 47, hex("03004142430200000004")),
         (2, 81, hex("010000000000010004000000")),
@@ -450,7 +467,35 @@ fn audit_catalog(path: &str, output: &str) -> ItemDatabase {
 
 // Test-only inverse of the modern extra reader, exercised on captured maps too.
 // The client sends an interaction request, never a synthesized tile.
-pub(super) fn encode_extra(extra: Option<&TileExtra>) -> Vec<u8> {
+/// Test writer for everything after a tile's flags: extra, guild trailer and component.
+pub(super) fn encode_tile_tail(
+    foreground: u16,
+    extra: Option<&TileExtra>,
+    component: Option<&[u8]>,
+    items: &ItemDatabase,
+) -> Vec<u8> {
+    let mut out = encode_extra(extra);
+    let guild = match extra {
+        Some(TileExtra::Door { guild, .. } | TileExtra::Sign { guild, .. }) => guild.as_ref(),
+        Some(TileExtra::Lock(lock)) => lock.guild.as_ref(),
+        _ => None,
+    };
+    if let Some(guild) = guild.filter(|_| is_guild_item(items, foreground)) {
+        if foreground != 5814 {
+            out.push(guild.flags);
+        }
+        for field in guild.fields {
+            out.extend(field.to_le_bytes());
+        }
+    }
+    if let Some(component) = component {
+        out.extend((component.len() as u32).to_le_bytes());
+        out.extend(component);
+    }
+    out
+}
+
+fn encode_extra(extra: Option<&TileExtra>) -> Vec<u8> {
     fn text(out: &mut Vec<u8>, value: &[u8]) {
         out.extend(u16::try_from(value.len()).unwrap().to_le_bytes());
         out.extend(value);
@@ -492,11 +537,7 @@ pub(super) fn encode_extra(extra: Option<&TileExtra>) -> Vec<u8> {
             text(&mut out, name);
         }
         Some(TileExtra::Known { kind, bytes }) => {
-            if *kind == 0 {
-                out.extend((bytes.len() as u32).to_le_bytes());
-            } else {
-                out.push(*kind);
-            }
+            out.push(*kind);
             out.extend(bytes);
         }
     }
@@ -554,4 +595,130 @@ fn bucket_confirmation_preserves_provider_and_background() {
     assert_eq!(crate::tile_visuals::water_frame(&world, 1, 1), 12);
     world.tiles[5].flags |= 0x400;
     assert_eq!(crate::tile_visuals::water_frame(&world, 1, 1), 29);
+}
+
+/// Parses every saved live map against the matching native catalog and reports
+/// extra kinds, guild items and component items. Files can hold world and player
+/// names; they stay under LocalAppData and are never committed.
+#[test]
+#[ignore = "requires saved live maps and the native items.dat; run explicitly"]
+fn live_saved_maps_report() {
+    let local = std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap());
+    let catalog = std::env::var_os("GT_LIVE_CATALOG")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| local.join("Growtopia/cache/items.dat"));
+    let dir = std::env::var_os("GT_LIVE_MAPS")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| local.join("GrowtopiaRewrite/logs/rejected-maps"));
+    let items = ItemDatabase::parse_for_profile(&std::fs::read(catalog).unwrap(), ProtocolVersion::Modern562)
+        .unwrap();
+    let mut failures = 0;
+    let mut paths: Vec<_> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()).collect();
+    paths.sort();
+    for path in paths {
+        let bytes = std::fs::read(&path).unwrap();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        match World::parse_for_profile(&bytes, &items, ProtocolVersion::Modern562) {
+            Err(e) => {
+                failures += 1;
+                println!("{name}: FAIL {e}");
+            }
+            Ok(w) => {
+                let mut kinds = std::collections::BTreeMap::<u8, usize>::new();
+                let (mut guild, mut components) = (0, 0);
+                for tile in &w.tiles {
+                    if let Some(extra) = &tile.extra {
+                        *kinds.entry(extra.kind()).or_default() += 1;
+                    }
+                    if tile.component.is_some() {
+                        components += 1;
+                    }
+                    if is_guild_item(&items, tile.foreground) {
+                        guild += 1;
+                    }
+                }
+                println!(
+                    "{name}: ok v{} {}x{} kinds={kinds:?} guild_items={guild} components={components}",
+                    w.version, w.width, w.height
+                );
+            }
+        }
+    }
+    assert_eq!(failures, 0);
+}
+
+/// 5.60 TileExtra_Serialize trailers and version 21+ components, each followed
+/// by a sentinel tile so a wrong length shows up as a misread neighbour.
+#[test]
+fn modern_guild_starship_and_component_boundaries() {
+    let mut items = db();
+    items.records.resize(10657, items.records[2].clone());
+    let mut guild = [0u32; 16];
+    guild[0] = 0x200;
+    for id in [5814, 5816] {
+        items.records[id].extension_v9 = Some(guild);
+    }
+    let trailer = hex("0b000000020000000300000004000000");
+    let tile = |fg: u16, flags: u16, tail: &[u8]| {
+        let mut wire = fg.to_le_bytes().to_vec();
+        wire.extend([0, 0, 0, 0]);
+        wire.extend(flags.to_le_bytes());
+        wire.extend(tail);
+        wire
+    };
+    // Guild door: door body, flag byte, four words.
+    let mut door = hex("010200455800");
+    door.push(9);
+    door.extend(&trailer);
+    // Guild Lock: lock body, modern tail, four words without the flag byte.
+    let mut lock = hex("030700000000000000000000000000000000");
+    lock.extend(&trailer);
+    // Data Starship Hull: bedrock body plus seven words.
+    let mut hull = vec![42];
+    hull.extend([0; 21]);
+    hull.extend([1; 28]);
+    // Root (no extra) and Battle Pet Cage (extra 36) with components.
+    let root = hex("03000000a1f5ff");
+    let mut cage = vec![36];
+    cage.extend(hex("0000"));
+    cage.extend([0; 12]);
+    cage.extend(hex("02000000a0f4"));
+    let cases = [
+        (5816, 1, door),
+        (5814, 1, lock),
+        (6546, 1, hull),
+        (8624, 0, root),
+        (8630, 0, hex("00000000")),
+        (3548, 1, cage),
+    ];
+    let profile = ProtocolVersion::Modern562;
+    for (fg, flags, tail) in cases {
+        let wire = tile(fg, flags, &tail);
+        let map = modern_map(&[wire.clone(), hex("0400000000000000")]);
+        let mut w = World::parse_for_profile(&map, &items, profile)
+            .unwrap_or_else(|e| panic!("{fg}: {e}"));
+        assert_eq!(w.tiles[1].foreground, 4, "{fg}");
+        let t = &w.tiles[0];
+        match fg {
+            5816 => assert!(
+                matches!(&t.extra, Some(TileExtra::Door { guild: Some(g), .. }) if g.flags == 9 && g.fields == [11, 2, 3, 4])
+            ),
+            5814 => assert!(
+                matches!(&t.extra, Some(TileExtra::Lock(l)) if l.flags == 7 && l.guild.as_ref().is_some_and(|g| g.fields[0] == 11))
+            ),
+            6546 => assert!(matches!(&t.extra, Some(TileExtra::Known { kind: 42, bytes }) if bytes.len() == 49)),
+            8624 => assert_eq!(t.component.as_deref(), Some(&hex("a1f5ff")[..])),
+            8630 => assert_eq!(t.component.as_deref(), Some(&[][..])),
+            _ => {
+                assert!(matches!(&t.extra, Some(TileExtra::Known { kind: 36, .. })));
+                assert_eq!(t.component.as_deref(), Some(&hex("a0f4")[..]));
+            }
+        }
+        w.replace_tile_for_profile(0, &wire, &items, Duration::ZERO, profile).unwrap();
+        for end in 0..wire.len() {
+            assert!(w.replace_tile_for_profile(0, &wire[..end], &items, Duration::ZERO, profile).is_err());
+        }
+    }
+    // A non-component foreground never reads a length.
+    assert!(!has_component(8625) && has_component(8714) && !has_component(8720));
 }

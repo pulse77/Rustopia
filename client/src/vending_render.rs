@@ -75,6 +75,7 @@ mod tests {
         let mut bytes = id.to_le_bytes().to_vec();
         bytes.extend(price.to_le_bytes());
         Tile {
+            component: None,
             foreground: 2978,
             background: 0,
             parent: 0,

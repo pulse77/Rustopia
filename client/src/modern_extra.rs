@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
-//! Modern wire boundaries. See docs/research/item-coverage.md for evidence.
-//! Keep the original body in Known, including fields with unknown semantics.
+//! Modern wire boundaries. See docs/research/item-coverage.md for evidence and
+//! docs/research/gtps-guide-crossref.md for the 5.60 parser layouts used for kinds
+//! without a capture. Keep the original body in Known, including fields with
+//! unknown semantics.
 use super::{Reader, TileExtra};
 
 fn text(r: &mut Reader<'_>) -> Result<(), String> {
@@ -17,28 +19,58 @@ fn list(r: &mut Reader<'_>, stride: usize, paired: bool) -> Result<(), String> {
     Ok(())
 }
 
-pub(super) fn consume(r: &mut Reader<'_>, kind: u8, fg: u16, index: usize) -> Result<(), String> {
+/// Will of the Wild and Golem's Gift add two state words to a mannequin or portrait.
+fn has_look_state(ids: &[u16]) -> bool {
+    ids.iter().any(|id| matches!(id, 5712 | 10044))
+}
+
+/// `action` is the foreground's item action type. A few kinds read a sub-object
+/// that the client only creates for one action type (5.60 TileExtra_Serialize).
+pub(super) fn consume(
+    r: &mut Reader<'_>,
+    kind: u8,
+    fg: u16,
+    action: u8,
+    index: usize,
+) -> Result<(), String> {
     let start = r.pos;
     let tail = match kind {
-        17 | 22 | 34 | 45 | 51 | 52 | 58 | 59 | 74 => 0,
+        // 65 is the fallback type for items with no extra of their own; guild
+        // items add the shared guild trailer after it (read by the caller).
+        5 | 17 | 22 | 29 | 34 | 45 | 46 | 51 | 52 | 58 | 59 | 65 | 74 | 82 => 0,
         8 | 16 | 66 => 1,
-        9 if fg == 10656 => 8,
-        9 | 15 | 23 | 27 | 38..=41 | 50 | 57 | 73 | 79 => 4,
+        // Well of Love and Winterfest Calendar - 2017 read a second word.
+        9 if fg == 10656 || fg == 5318 => 8,
+        9 | 15 | 23 | 27 | 38..=41 | 50 | 57 | 73 | 78 | 79 => 4,
         10 | 18 | 26 | 30 | 60 => 5,
         28 => 6,
         24 | 53 | 80 => 8,
         49 => 9,
         72 => 12,
         62 => 14,
-        43 | 69 => 16,
-        65 => 17,
+        43 | 69 | 70 => 16,
         19 => 18,
         42 => 21,
         61 => 35,
-        14 | 20 | 21 | 36 | 47 | 54 | 56 => {
+        6 | 7 | 12 | 13 => {
+            text(r)?;
+            text(r)?;
+            text(r)?;
+            1
+        }
+        14 => {
+            text(r)?;
+            r.take(5)?;
+            let clothes = r.take(18)?;
+            let ids: Vec<u16> = clothes
+                .chunks_exact(2)
+                .map(|w| u16::from_le_bytes([w[0], w[1]]))
+                .collect();
+            if has_look_state(&ids) { 8 } else { 0 }
+        }
+        20 | 21 | 36 | 47 | 54 | 56 | 64 => {
             text(r)?;
             match kind {
-                14 => 23,
                 21 | 47 => 5,
                 36 => 12,
                 56 => 4,
@@ -82,16 +114,29 @@ pub(super) fn consume(r: &mut Reader<'_>, kind: u8, fg: u16, index: usize) -> Re
         }
         48 => {
             text(r)?;
-            r.take(18)?;
+            r.take(16)?;
+            let face = r.u16()?;
             let hat = r.u16()?;
-            r.take(6)?;
+            let hair = r.u16()?;
+            if has_look_state(&[face, hat, hair]) {
+                r.take(8)?;
+            }
+            r.take(4)?;
             if hat == 12958 {
                 text(r)?;
             }
             0
         }
         63 => {
-            list(r, 15, false)?;
+            // Each command: item, u8, two words and a length-prefixed string.
+            let n = r.u32()? as usize;
+            if n > r.bytes.len() {
+                return Err("robot command count overflow".into());
+            }
+            for _ in 0..n {
+                r.take(13)?;
+                text(r)?;
+            }
             8
         }
         68 => {
@@ -101,9 +146,28 @@ pub(super) fn consume(r: &mut Reader<'_>, kind: u8, fg: u16, index: usize) -> Re
             list(r, 4, false)?;
             0
         }
+        71 => {
+            r.take(16)?;
+            // Storage words exist only for AUTO_ACTION_HARVEST_SUCK foregrounds.
+            if action == 125 {
+                r.take(10)?;
+            }
+            8
+        }
         75 => {
-            let state = r.u32()?;
-            if state == 2 { 3 } else { 2 }
+            r.take(4)?;
+            text(r)?;
+            0
+        }
+        76 => {
+            // PvE NPC: three forms, only for PVE_NPC foregrounds.
+            if action == 133 {
+                for _ in 0..3 {
+                    r.take(100)?;
+                    list(r, 8, false)?;
+                }
+            }
+            0
         }
         81 => {
             r.take(6)?;

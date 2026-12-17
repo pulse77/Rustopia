@@ -22,6 +22,7 @@ fn scene() -> (World, ItemDatabase, Player) {
         height: 8,
         tiles: vec![
             Tile {
+                component: None,
                 foreground: 0,
                 background: 0,
                 parent: 0,
