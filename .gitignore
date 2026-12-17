@@ -1,5 +1,15 @@
 # Original game assets and reference binaries are supplied separately.
 /gameFiles/
+/gameFiles.zip
+*.dmp
+*.mdmp
+*.pcap
+*.pcapng
+*.bundle
+packets.bin
+.env
+.env.local
+privacy-local.json
 /references/
 /GrowtopiaServer/
 *.exe

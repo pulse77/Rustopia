@@ -93,7 +93,7 @@ def load(folder=DEFAULT):
     assert offset == len(raw)
     final = records[-1]
     assert final['written'] == len(packets)
-    summary = dict(source_path=str(folder), session=session, final=final,
+    summary = dict(source_path=folder.name, session=session, final=final,
         source_hashes={name:hashlib.sha256(data).hexdigest() for name,data in [('events.jsonl',event_bytes),('packets.bin',raw)]},
         source_sizes={'events.jsonl':len(event_bytes),'packets.bin':len(raw)},
         clean_stop=final['kind']=='stop', records=len(packets),
