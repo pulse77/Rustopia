@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+while read -r local_ref local_sha remote_ref remote_sha; do
+    case "$local_sha" in *[!0]*) ;; *) continue ;; esac
+    range=$local_sha
+    if git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+        range="$remote_sha..$local_sha"
+    fi
+    python3 scripts/privacy/check.py history "$range" "$remote_ref"
+    gitleaks git --log-opts="$range" --redact --no-banner </dev/null
+done
