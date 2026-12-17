@@ -83,3 +83,7 @@ Do not use it for refactoring, scripts written from scratch, business-logic debu
 Before committing or publishing, check all changes, including logs, captures, screenshots and redaction scripts, for personal paths, usernames, machine identifiers, credentials and tokens. Replace sensitive values with relative paths or synthetic data, or keep the files private.
 
 Periodically stage and commit stages to the repository for version control.
+
+# iPhone builds
+
+Installing on the user's iPhone is automated; AltStore is not needed. After pushing client changes meant for the phone, run `tools/ios/install-ios.ps1` in the background. It waits for the `iPhone IPA` workflow to build HEAD, then downloads, signs and installs the IPA on the USB-connected iPhone. Add `-DispatchBranch <branch>` when the push did not trigger a build. The Apple sign-in (`-Login`) is the user's to do; never read that terminal, because the password is visible. See `tools/ios/README.md`.

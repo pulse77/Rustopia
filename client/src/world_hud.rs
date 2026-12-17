@@ -19,6 +19,8 @@ pub struct Hud {
     pub chat_open: bool,
     pub chat_text: String,
     pub inventory_page: usize,
+    pub history_offset: usize,
+    pub(crate) scroll_drag: Option<(bool, f32)>,
     pub quick: [Option<u16>; 4],
     // Positions in the existing 1536x1152 layout coordinate system.
     pub inventory_y: f32,
@@ -74,6 +76,8 @@ impl Default for Hud {
             chat_open: false,
             chat_text: String::new(),
             inventory_page: 0,
+            history_offset: 0,
+            scroll_drag: None,
             quick: [Some(18), None, None, None],
             inventory_y: 452.,
             console_y: 226.,
@@ -85,6 +89,98 @@ impl Default for Hud {
         }
     }
 }
+#[derive(Clone, Copy)]
+struct ScrollBar {
+    track: Rect,
+    thumb: Rect,
+    limit: usize,
+}
+
+impl ScrollBar {
+    fn new(track: Rect, rows: usize, visible: usize, first: usize) -> Option<Self> {
+        let limit = rows.saturating_sub(visible);
+        if limit == 0 || visible == 0 || track.h < 32. {
+            return None;
+        }
+        let h = (track.h * visible as f32 / rows as f32).max(24.);
+        let y = track.y + (track.h - h) * first.min(limit) as f32 / limit as f32;
+        Some(Self { track, thumb: Rect { y, h, ..track }, limit })
+    }
+
+    fn draw(self, c: &mut Canvas, v: [f32; 2]) {
+        for (r, color) in [(self.track, [8, 36, 55, 190]), (self.thumb, [163, 236, 255, 255])] {
+            c.rect(rect(v, [r.x + 4., r.y, r.w - 8., r.h]), color);
+        }
+    }
+
+    fn index(self, y: f32, grab: f32) -> usize {
+        let fraction = (y - self.track.y - grab) / (self.track.h - self.thumb.h);
+        (fraction.clamp(0., 1.) * self.limit as f32).round() as usize
+    }
+}
+
+impl Hud {
+    fn history_rows(&self) -> usize {
+        let input = if self.chat_open { 56. } else { 0. };
+        ((self.console_bottom() - input - 21.).max(0.) / 38.) as usize
+    }
+
+    fn history_bar(&self, rows: usize) -> Option<ScrollBar> {
+        let visible = self.history_rows();
+        let first = rows.saturating_sub(visible).saturating_sub(self.history_offset);
+        ScrollBar::new(Rect {
+            x: 1371., y: 14., w: 24., h: visible as f32 * 38.,
+        }, rows, visible, first)
+    }
+
+    fn bag_bar(&self, bag: &Inventory) -> Option<ScrollBar> {
+        if !self.inventory_open || self.menu_open {
+            return None;
+        }
+        let rows = (bag.capacity as usize).max(bag.stacks.len()).div_ceil(10);
+        let y = self.inventory_y + 210.;
+        ScrollBar::new(Rect {
+            x: 1264., y, w: 26., h: (1142. - y).min(480.),
+        }, rows, rows - self.last_inventory_row(bag), self.inventory_page)
+    }
+
+    pub fn history_changed(&mut self, rows: usize) {
+        if self.history_offset > 0 {
+            self.history_offset = (self.history_offset + 1).min(rows.saturating_sub(self.history_rows()));
+        }
+    }
+
+    pub fn scroll_history(&mut self, rows: usize, delta: isize) {
+        let limit = rows.saturating_sub(self.history_rows());
+        self.history_offset = self.history_offset.min(limit).saturating_add_signed(delta).min(limit);
+    }
+
+    pub fn scroll_pointer(&mut self, bag: &Inventory, rows: usize, point: [f32; 2], start: bool) -> bool {
+        let [x, y] = point;
+        for (history, bar) in [(true, self.history_bar(rows)), (false, self.bag_bar(bag))] {
+            let Some(bar) = bar else { continue };
+            if start && bar.track.contains(x, y) {
+                let grab = if bar.thumb.contains(x, y) { y - bar.thumb.y } else { bar.thumb.h / 2. };
+                self.scroll_drag = Some((history, grab));
+            }
+            if let Some((active, grab)) = self.scroll_drag && active == history {
+                let first = bar.index(y, grab);
+                if history {
+                    self.history_offset = bar.limit - first;
+                } else {
+                    self.inventory_page = first;
+                }
+                return true;
+            }
+        }
+        false
+    }
+
+    pub fn stop_scroll(&mut self) {
+        self.scroll_drag = None;
+    }
+}
+
 impl Hud {
     pub fn advance_selection(&mut self, now: f32) {
         self.selection_clock = now;
@@ -111,7 +207,7 @@ impl Hud {
                     if self.inventory_y > 1082. {
                         self.inventory_y = 452.;
                     }
-                    self.console_y = self.console_bottom().min((self.inventory_y - 76.).max(0.));
+                    self.console_y = self.console_y.min((self.inventory_y - 76.).max(0.));
                 }
             }
             Action::ToggleConsole => {
@@ -173,7 +269,7 @@ impl Hud {
                     self.inventory_y = (self.inventory_top() + delta).clamp(452., 1120.);
                     self.inventory_open = true;
                     let limit = (self.inventory_y - 76.).max(0.);
-                    self.console_y = self.console_bottom().min(limit);
+                    self.console_y = self.console_y.min(limit);
                 }
                 Action::ToggleConsole => {
                     self.console_y = (self.console_bottom() + delta)
@@ -470,7 +566,12 @@ fn slot(
     quick: bool,
 ) {
     let occupied = id.filter(|id| inventory.quantity(*id) > 0);
-    let src = if occupied
+    let equipped = occupied
+        .and_then(|id| inventory.stacks.get(&id))
+        .is_some_and(|stack| stack.flags & 1 != 0);
+    let src = if equipped {
+        [0., 80.]
+    } else if occupied
         .and_then(|id| db.records.get(id as usize))
         .is_some_and(|i| i.action == 19)
     {
@@ -525,13 +626,19 @@ fn slot(
                 false,
             );
         }
-        if inventory.stacks.get(&id).is_some_and(|s| s.flags & 1 != 0) {
-            crate::render::checkbox(
-                c,
-                res,
-                Rect { x: r.x, y: r.y, w: r.w * 0.4, h: r.h * 0.4 },
-                true,
-                true,
+        if equipped {
+            // Windows 2.994 FUN_140234710 offsets the padded tick by 4px from the icon.
+            c.blit(
+                res.tex("game/tiles_page1.rttex"),
+                Rect { x: 640., y: 32., w: 32., h: 32. },
+                Rect {
+                    x: r.x + r.w * 0.2,
+                    y: r.y + r.h * 0.2,
+                    w: r.w * 0.8,
+                    h: r.h * 0.8,
+                },
+                WHITE,
+                false,
             );
         }
         if inventory.quantity(id) > 1 {
@@ -571,7 +678,8 @@ pub fn draw(
         for (i, line) in console
             .iter()
             .rev()
-            .take(((log_height - 21.).max(0.) / 38.) as usize)
+            .skip(hud.history_offset.min(console.len().saturating_sub(hud.history_rows())))
+            .take(hud.history_rows())
             .collect::<Vec<_>>()
             .into_iter()
             .rev()
@@ -588,6 +696,9 @@ pub fn draw(
             );
         }
         c.clip = None;
+        if let Some(bar) = hud.history_bar(console.len()) {
+            bar.draw(c, v);
+        }
         if hud.chat_open {
             let input_y = bottom - 56.;
             let r = rect(v, [0., input_y, 1400., 56.]);
@@ -599,28 +710,20 @@ pub fn draw(
             } else {
                 &hud.chat_text
             };
-            let visible: String = text
-                .chars()
-                .rev()
-                .take(64)
-                .collect::<String>()
-                .chars()
-                .rev()
-                .collect();
-            c.label(res, &visible, field.x, field.y, 32. * sy, WHITE, false);
+            let height = 32. * sy;
+            let (font, scale) = res.font(height);
+            let width = font.text_width(text, scale);
+            let caret = (2. * sx).max(1.);
+            // Scroll the run as a whole so inline colors and kerning survive clipping.
+            let origin = field.x + (field.w - caret - width).min(0.);
+            c.label(res, text, origin, field.y, height, WHITE, false);
             if !hud.chat_text.is_empty() {
-                let font = if 32. * sy > res.normal.line_height as f32 {
-                    &res.big
-                } else {
-                    &res.normal
-                };
-                let width = font.text_width(&visible, 32. * sy / font.line_height as f32);
                 c.rect(
                     Rect {
-                        x: field.x + width,
+                        x: origin + width,
                         y: field.y,
-                        w: 2. * sx,
-                        h: 32. * sy,
+                        w: caret,
+                        h: height,
                     },
                     [252, 230, 186, 255],
                 );
@@ -668,17 +771,18 @@ pub fn draw(
         c.hud_button(res.tex(name), rect(v, r));
         hit(c, rect(v, r), a);
     }
-    c.label(
-        res,
-        &hud.gems.to_string(),
-        1430. * sx,
-        426. * sy,
-        56. * sy,
-        WHITE,
-        true,
-    );
+    let balance = hud.gems.to_string();
+    let (font, scale) = res.font(56. * sy);
+    let right = 1460. * sx;
+    let scale = scale.min((right - 16. * sx) / font.text_width(&balance, 1.).max(1.));
+    let left = right - font.text_width(&balance, scale);
+    c.text(font, &balance, left, 446. * sy - font.line_height as f32 * scale * 0.5,
+        scale, WHITE, true);
     if let Some(level) = hud.level {
-        c.label(res, &format!("Lv. {level}"), 1440. * sx, 485. * sy, 32. * sy, WHITE, true);
+        let label = format!("Lv. {level}");
+        let (font, scale) = res.font(32. * sy);
+        c.text(font, &label, 1521. * sx - font.text_width(&label, scale),
+            485. * sy, scale, WHITE, true);
     }
     // Original red currency gem, inspected at atlas column24,row1 (item112's
     // database icon is the yellow variant and differs from this HUD icon).
@@ -694,14 +798,18 @@ pub fn draw(
         WHITE,
         false,
     );
-    hit(c, rect(v, [1410., 412., 118., 74.]), Action::GemStore);
+    let store_left = left.min(1410. * sx);
+    hit(c, Rect {
+        x: store_left,
+        y: 412. * sy,
+        w: 1528. * sx - store_left,
+        h: 74. * sy,
+    }, Action::GemStore);
     if hud.inventory_open && !hud.menu_open {
         let inv_rect = |mut r: [f32; 4]| {
-            if r[1] != 1120. {
-                r[1] += hud.inventory_y - 452.;
-                if r[0] == 46. && r[2] == 1250. {
-                    r[3] = (1152. - r[1]).max(0.);
-                }
+            r[1] += hud.inventory_y - 452.;
+            if r[0] == 46. && r[2] == 1250. {
+                r[3] = (1152. - r[1]).max(0.);
             }
             rect(v, r)
         };
@@ -823,13 +931,16 @@ pub fn draw(
             );
             hit(c, r, a);
         }
-        if page > 0 {
-            let r = inv_rect([60., 1120., 90., 28.]);
+        if let Some(bar) = hud.bag_bar(inventory) {
+            bar.draw(c, v);
+        }
+        if !lowered && page > 0 {
+            let r = inv_rect([528., 457., 90., 28.]);
             centered(c, res, "Prev", r, 24. * sy, WHITE, false);
             hit(c, r, Action::InventoryPage(-1));
         }
-        if page + 1 < pages {
-            let r = inv_rect([1150., 1120., 120., 28.]);
+        if !lowered && page + 1 < pages {
+            let r = inv_rect([885., 457., 120., 28.]);
             centered(c, res, "Next", r, 24. * sy, WHITE, false);
             hit(c, r, Action::InventoryPage(1));
         }
@@ -994,6 +1105,68 @@ fn draw_selection_labels(c: &mut Canvas, res: &Resources, hud: &Hud) {
 mod tests {
     use super::*;
     #[test]
+    fn scroll_tracks_clamp_and_history_stays_anchored() {
+        let mut hud = Hud::default();
+        let mut bag = Inventory::default();
+        assert!(hud.history_bar(5).is_none());
+        hud.history_changed(24);
+        assert_eq!(hud.history_offset, 0);
+        assert!(hud.scroll_pointer(&bag, 24, [1380., 15.], true));
+        assert_eq!(hud.history_offset, 19);
+        assert!(hud.scroll_pointer(&bag, 24, [0., 400.], false));
+        assert_eq!(hud.history_offset, 0);
+        hud.stop_scroll();
+        hud.scroll_history(24, 4);
+        hud.history_changed(25);
+        assert_eq!(hud.history_offset, 5);
+        bag.capacity = 100;
+        assert!(hud.scroll_pointer(&bag, 25, [1275., 1140.], true));
+        assert_eq!(hud.inventory_page, 6);
+        assert!(hud.scroll_pointer(&bag, 25, [0., 0.], false));
+        assert_eq!(hud.inventory_page, 0);
+        hud.stop_scroll();
+        assert!(!hud.scroll_pointer(&bag, 25, [1275., 900.], false));
+    }
+
+    #[test]
+    fn closed_console_retains_resize_when_inventory_opens() {
+        let mut hud = Hud::default();
+        hud.console_y = 310.;
+        hud.toggle_panel(Action::ToggleConsole);
+        hud.toggle_panel(Action::ToggleInventory);
+        hud.toggle_panel(Action::ToggleInventory);
+        hud.toggle_panel(Action::ToggleConsole);
+        assert_eq!(hud.console_bottom(), 310.);
+    }
+
+    #[test]
+    fn long_balance_and_chat_stay_visible_and_paging_clears_slots() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../gameFiles/Growtopia v2-994");
+        let res = Resources::load(&root).unwrap();
+        let (_, db, _) = crate::avatar::tests::scene();
+        let mut bag = Inventory::default();
+        bag.capacity = 80;
+        let mut hud = Hud::default();
+        hud.chat_open = true;
+        hud.chat_text = "W".repeat(120);
+        hud.gems = u64::MAX;
+        for (w, h) in [(1536, 1152), (1280, 720), (480, 800)] {
+            let mut c = Canvas::new(w, h);
+            draw(&mut c, &res, &bag, &db, &hud, "", &[], &HashMap::new());
+            let hit = |action| c.hits.iter().find(|h| h.action == action).unwrap().rect;
+            let store = hit(Action::GemStore);
+            assert!(store.x > 0. && store.x < w as f32 * 0.9);
+            let next = hit(Action::InventoryPage(1));
+            assert!(next.y + next.h < h as f32 * 662. / 1152.);
+            let field = hit(Action::WorldChat);
+            let x = (field.x + field.w).ceil() as usize - 1;
+            let y = field.y.ceil() as usize + 2;
+            let offset = (y * w as usize + x) * 4;
+            assert_eq!(&c.pixels[offset..offset + 3], &[252, 230, 186]);
+        }
+    }
+
+    #[test]
     fn tools_share_the_first_slot() {
         let mut hud = Hud::default();
         for id in [2, 4, 6, 32, 18, 32] {
@@ -1065,6 +1238,7 @@ mod tests {
         assert_ne!(images[0].pixels, images[1].pixels);
         assert_ne!(images[1].pixels, images[2].pixels);
         assert_eq!(images[1].pixels, images[3].pixels);
+        std::fs::create_dir_all("target").unwrap();
         images[2]
             .write_png(std::path::Path::new("target/item-selection-popup.png"))
             .unwrap();
@@ -1196,6 +1370,23 @@ mod tests {
             "Logging on [SolidSmile]...".into(),
         ];
         let mut hud = Hud::default();
+        let history: Vec<_> = (1..=24)
+            .map(|i| format!("Message {i:02}   |   Inventory test session"))
+            .collect();
+        let mut bag = inventory.clone();
+        bag.capacity = 100;
+        let mut preview = Canvas::new(1536, 1152);
+        renderer.draw_with_hud(
+            &mut preview, &res, &world, &db, &players, &bag, &hud, &history,
+        );
+        preview.write_png(&output.join("scroll-latest.png")).unwrap();
+        let mut older = hud.clone();
+        older.scroll_history(history.len(), 10);
+        older.inventory_page = 3;
+        renderer.draw_with_hud(
+            &mut preview, &res, &world, &db, &players, &bag, &older, &history,
+        );
+        preview.write_png(&output.join("scroll-older.png")).unwrap();
         let mut c = Canvas::new(1536, 1152);
         renderer.draw_with_hud(
             &mut c, &res, &world, &db, &players, &inventory, &hud, &console,

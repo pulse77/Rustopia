@@ -1,0 +1,21 @@
+running 18 tests
+test world_hud::tests::closed_console_retains_resize_when_inventory_opens ... ok
+test world_hud::tests::hud_blocks_panels_and_modal_but_preserves_world_gap ... ok
+test world_hud::tests::long_stationary_press_does_not_toggle_panels ... ok
+test world_hud::tests::panel_click_drag_release_and_overlap ... ok
+test world_hud::tests::scroll_tracks_clamp_and_history_stays_anchored ... ok
+test world_hud::tests::selected_item_label_has_native_rarity_and_fade_schedule ... ok
+test world_hud::tests::scrolling_reaches_last_row_at_different_panel_heights ... ok
+test world_hud::tests::tools_share_the_first_slot ... ok
+test world_hud::tests::selection_base_name_uses_verified_seed_family_flag_and_retains_specific_block_name ... ok
+test dialog_view::tests::opening_moves_checkbox_hits_with_panel_and_settles ... ok
+test dialog_view::tests::recovered_spacers_and_custom_button_border_produce_clickable_confirm ... ok
+test dialog_view::tests::checkbox_rows_have_stable_click_regions_and_distinct_checked_pixels ... ok
+test world_hud::tests::original_fonts_render_rarity_and_background_fading_together ... ok
+test world_hud::tests::long_balance_and_chat_stay_visible_and_paging_clears_slots ... ok
+test dialog_view::tests::dialog_render_has_bounded_modal_controls_and_native_dirt_fixture_capture ... ok
+test dialog_view::tests::captured_modern_action_rows_remain_reachable_when_scrolled ... ok
+test world_hud::tests::available_original_hud_art_and_modal_hit_capture ... ok
+test dialog_view::tests::captured_modern_dialog_gallery_with_original_assets ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 345 filtered out; finished in 1.00s

@@ -2134,6 +2134,7 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
         }
         client.dialog_view = crate::dialog_view::View {
             revision: connection.session.dialog_revision,
+            opened_at: Some(time.elapsed_secs()),
             ..Default::default()
         };
         client.focused = None;
@@ -2150,6 +2151,7 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
         }
         client.hud.console_open = false;
         client.hud.panel_drag = None;
+        client.hud.stop_scroll();
         client.dirty = true;
     }
     let finished = matches!(
@@ -2292,6 +2294,8 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
         if client.selector.log.len() > crate::network::CONSOLE_HISTORY_LIMIT {
             client.selector.log.remove(0);
         }
+        let rows = client.selector.log.len();
+        client.hud.history_changed(rows);
         client.dirty = true;
     }
     if finished || matches!(connection.session.state, crate::network::State::Failed(_)) {
@@ -2504,6 +2508,9 @@ fn input(
     #[cfg(target_os = "ios")]
     let mouse = &pad.mouse;
     let now = time.elapsed_secs();
+    if !window.focused || !mouse.pressed(MouseButton::Left) || client.hud.menu_open {
+        client.hud.stop_scroll();
+    }
     if !mouse.pressed(MouseButton::Left) {
         client.dialog_pointer_blocked = false;
     }
@@ -2557,6 +2564,27 @@ fn input(
         }
         client.dirty = true;
         return;
+    }
+    let pointer = window.cursor_position().map(|p| {
+        [p.x * 1536. / window.width(), p.y * 1152. / window.height()]
+    });
+    let rows = client.selector.log.len();
+    let interactive = client.page == Page::World && window.focused && !client.hud.menu_open && client.message.is_none()
+        && !client.target_open && client.hud.panel_drag.is_none();
+    if interactive && mouse.pressed(MouseButton::Left) && let Some(point) = pointer {
+        let state = &mut *client;
+        if let Some(connection) = &state.connection
+            && (connection.session.dialog.is_none() || connection.session.picking_item())
+            && state.hud.scroll_pointer(
+                &connection.session.inventory, rows, point, mouse.just_pressed(MouseButton::Left),
+            )
+        {
+            state.inventory_page = state.hud.inventory_page;
+            state.dialog_pointer_blocked = true;
+            state.dirty = true;
+            wheel.clear();
+            return;
+        }
     }
     if client.connection.as_ref().is_some_and(|c| c.session.picking_item()) {
         chars.clear();
@@ -2756,6 +2784,11 @@ fn input(
     if client.page == Page::World {
         for event in wheel.read() {
             if event.y == 0. {
+                continue;
+            }
+            if interactive && pointer.is_some_and(|[x, y]| x < 1401. && y < client.hud.console_bottom()) {
+                client.hud.scroll_history(rows, if event.y > 0. { 1 } else { -1 });
+                client.dirty = true;
                 continue;
             }
             if client.hud.inventory_open
@@ -3349,7 +3382,8 @@ fn draw(
     #[cfg(not(target_os = "ios"))]
     { sprite.custom_size = Some(Vec2::new(window.width(), window.height())); }
     frame.last_time = now;
-    client.dirty = false;
+    // Request the final settled frame even when the world is idle.
+    client.dirty = client.dialog_view.entry_offset(now) > 0.;
 }
 /// Stores changed settings shortly after the edit, because iOS can end the app
 /// without notice. `--write-save` still exports on exit.

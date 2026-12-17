@@ -402,6 +402,13 @@ window:
 .\target\debug\growtopia-rs.exe --screen options --capture validation/options.png --size 1536x1152
 ```
 
+## Install on an iPhone
+
+`tools/ios/install-ios.ps1` automates the whole step after a push: it waits for
+the `iPhone IPA` GitHub workflow, downloads the unsigned IPA, signs it with your
+Apple ID and installs it over USB. Setup and options are in
+[`tools/ios/README.md`](../tools/ios/README.md).
+
 ## Implemented scope
 
 - Title logo, sun, three hill layers, 20 depth-sorted drifting clouds, four menu
