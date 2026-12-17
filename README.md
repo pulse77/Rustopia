@@ -18,10 +18,22 @@ The top row shows the private 2.994 server’s TEST world. The bottom row shows 
 
 ## Features
 
-- Log in, select a world and chat with other players.
-- Walk, jump and interact with blocks.
+### Signing in
+
+- Sign in with a GrowID, or with Google through Growtopia's official login page. Apple sign-in is included but untested.
+- On Windows, the last GrowID login can be remembered in Windows Credential Manager.
+
+### Gameplay
+
+- Select a world and chat with other players.
+- Walk, jump, swim and interact with blocks, doors and portals.
 - Collect items, manage inventory and equip clothing.
 - Plant seeds and track how long trees have left to grow.
+- Trade with other players.
+- See vending machine stock and prices.
+- Avoid spikes, lava and other hazards.
+- See animated weather, from sunsets and snow to city rain.
+- Scroll back through chat and inventory with draggable scrollbars.
 
 ## Getting started
 
