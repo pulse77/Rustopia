@@ -81,27 +81,6 @@ impl Flag {
             Flag::RecordLoop => "Loop playback",
         }
     }
-    /// Features that change what the server receives. These only run on private servers.
-    pub fn server_facing(self) -> bool {
-        matches!(
-            self,
-            Flag::Fly
-                | Flag::Noclip
-                | Flag::InfiniteJumps
-                | Flag::IgnoreWater
-                | Flag::IgnoreSlippery
-                | Flag::IgnoreSticky
-                | Flag::IgnoreConveyors
-                | Flag::IgnoreReversed
-                | Flag::IgnoreFreeze
-                | Flag::GodMode
-                | Flag::AntiKnockback
-                | Flag::AntiBumpers
-                | Flag::AntiSprings
-                | Flag::AutoHarvest
-                | Flag::AutoFarm
-        )
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

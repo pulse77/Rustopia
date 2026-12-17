@@ -186,37 +186,34 @@ impl Painter<'_> {
         }
         self.y += ROW - 2.;
     }
-    pub fn toggle(&mut self, flag: Flag, on: bool, locked: bool) {
+    pub fn toggle(&mut self, flag: Flag, on: bool) {
         let r = Rect { x: self.x, y: self.y, w: self.w, h: ROW };
         if self.visible(r) {
-            if self.hovered(Widget::Flag(flag)) && !locked {
+            if self.hovered(Widget::Flag(flag)) {
                 self.c.rect(r, ROW_HOVER);
             }
             let bx = Rect { x: r.x + 2., y: r.y + 4., w: 14., h: 14. };
-            self.c.outline(bx, if locked { DIM } else { ACCENT }, 1.);
+            self.c.outline(bx, ACCENT, 1.);
             if on {
-                self.c.rect(Rect { x: bx.x + 3., y: bx.y + 3., w: 8., h: 8. }, if locked { DIM } else { ON });
+                self.c.rect(Rect { x: bx.x + 3., y: bx.y + 3., w: 8., h: 8. }, ON);
             }
-            let label = if locked { format!("{}  (private servers)", flag.label()) } else { flag.label().into() };
-            let fitted = self.fit(&label, self.w - 26.);
-            self.print(&fitted, r.x + 24., r.y + 1., if locked { DIM } else { TEXT });
+            let fitted = self.fit(flag.label(), self.w - 26.);
+            self.print(&fitted, r.x + 24., r.y + 1., TEXT);
         }
-        if !locked {
-            self.hit(r, Widget::Flag(flag));
-        }
+        self.hit(r, Widget::Flag(flag));
         self.y += ROW;
     }
-    pub fn slider(&mut self, knob: Knob, value: f32, default: f32, locked: bool) {
+    pub fn slider(&mut self, knob: Knob, value: f32, default: f32) {
         let spec = knob.spec();
         let r = Rect { x: self.x, y: self.y, w: self.w, h: ROW };
         let label_w = 200.;
         let track = Rect { x: r.x + label_w, y: r.y + 3., w: self.w - label_w - 26., h: ROW - 6. };
         if self.visible(r) {
             let fitted = self.fit(spec.label, label_w - 6.);
-            self.print(&fitted, r.x, r.y + 1., if locked { DIM } else { TEXT });
+            self.print(&fitted, r.x, r.y + 1., TEXT);
             self.c.rect(track, [36, 44, 60, 255]);
             let f = ((value - spec.min) / (spec.max - spec.min)).clamp(0., 1.);
-            self.c.rect(Rect { w: track.w * f, ..track }, if locked { [70, 70, 70, 255] } else { [60, 110, 180, 255] });
+            self.c.rect(Rect { w: track.w * f, ..track }, [60, 110, 180, 255]);
             let d = ((default - spec.min) / (spec.max - spec.min)).clamp(0., 1.);
             self.c.rect(Rect { x: track.x + track.w * d - 1., w: 2., ..track }, [255, 255, 255, 110]);
             if self.hovered(Widget::Knob(knob)) {
@@ -229,14 +226,10 @@ impl Painter<'_> {
                 let reset = Rect { x: track.x + track.w + 4., y: r.y + 2., w: 20., h: ROW - 4. };
                 self.c.rect(reset, if self.hovered(Widget::KnobReset(knob)) { BUTTON_HOVER } else { BUTTON });
                 self.print("R", reset.x + 5., r.y + 1., WARN);
-                if !locked {
-                    self.hit(reset, Widget::KnobReset(knob));
-                }
+                self.hit(reset, Widget::KnobReset(knob));
             }
         }
-        if !locked {
-            self.hit(track, Widget::Knob(knob));
-        }
+        self.hit(track, Widget::Knob(knob));
         self.y += ROW;
     }
     /// A row of buttons; returns nothing, clicks arrive as `Widget::Cmd`.

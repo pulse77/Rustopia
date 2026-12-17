@@ -292,8 +292,7 @@ native replay tests run unchanged with the menu idle.
   incoming packets, simulated latency/jitter/loss, server-correction (desync)
   view, pause/step/time scale and native trace replay.
 
-Everything that changes what the server sees is enabled only on private or
-loopback endpoints. Settings are saved to `%LOCALAPPDATA%\GrowtopiaRewrite\mods.json`.
+Everything here applies immediately, on private servers and on live servers alike. Settings are saved to `%LOCALAPPDATA%\GrowtopiaRewrite\mods.json`.
 
 ## Run the built client
 

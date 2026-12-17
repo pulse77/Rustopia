@@ -4,8 +4,7 @@
 //! The game code knows nothing about this module. It reads neutral settings
 //! (`avatar::controls::Controls`, `diagnostics::InteractionTuning`, `LinkConditions`) and
 //! offers neutral hooks (traffic log, journal, corrections, camera focus); the runtime
-//! wires this menu to them. Features that change what the server receives only run when
-//! the game server is on a loopback or private address.
+//! wires this menu to them. The menu runs against any game server, live or private.
 pub mod automation;
 pub mod keys;
 pub mod netdebug;
@@ -118,7 +117,6 @@ pub struct ModMenu {
     drag_panel: Option<[f32; 2]>,
     drag_knob: Option<(Knob, Rect)>,
     area_drag: Option<[i32; 2]>,
-    allowed: bool,
     held: [bool; 4],
     route: Route,
     auto: automation::Automation,
@@ -188,7 +186,6 @@ impl ModMenu {
             drag_panel: None,
             drag_knob: None,
             area_drag: None,
-            allowed: false,
             held: [false; 4],
             route: Route::default(),
             auto: Default::default(),
@@ -226,14 +223,11 @@ impl ModMenu {
     }
 
     fn on(&self, flag: Flag) -> bool {
-        self.settings.on(flag) && (self.allowed || !flag.server_facing())
+        self.settings.on(flag)
     }
 
     /// The controls for the local avatar this frame.
     pub fn controls(&self) -> Controls {
-        if !self.allowed {
-            return Controls::default();
-        }
         let s = &self.settings;
         let mut c = Controls { tuning: s.tuning, ..Controls::default() };
         c.contact.lethal = !s.on(Flag::GodMode);
@@ -259,7 +253,6 @@ impl ModMenu {
     }
 
     fn sync(&mut self, connection: &mut Connection) {
-        self.allowed = crate::network::is_private_endpoint(connection.endpoint());
         connection.conditions = self.settings.link;
         let capture = self.settings.on(Flag::CaptureTraffic);
         if capture && connection.traffic.is_none() {
@@ -314,10 +307,6 @@ impl ModMenu {
     }
 
     fn flip(&mut self, flag: Flag) {
-        if flag.server_facing() && !self.allowed {
-            self.say("That feature only works on a private server.");
-            return;
-        }
         let on = !self.settings.on(flag);
         self.settings.set(flag, on);
         if flag == Flag::Freecam && !on {
@@ -510,17 +499,7 @@ impl ModMenu {
         self.fields.get(&id).cloned().unwrap_or_default()
     }
 
-    fn gate(&mut self) -> bool {
-        if !self.allowed {
-            self.say("That feature only works on a private server.");
-        }
-        self.allowed
-    }
-
     fn teleport_to(&mut self, connection: &mut Connection, position: [f32; 2]) {
-        if !self.gate() {
-            return;
-        }
         self.cancel_route();
         if let Some(player) = connection.session.avatars.local_mut() {
             match player.correct(position) {
@@ -549,9 +528,6 @@ impl ModMenu {
     }
 
     fn start_route(&mut self, connection: &mut Connection, target: [i32; 2]) {
-        if !self.gate() {
-            return;
-        }
         self.route = Route { target: Some(target), mode: self.settings.path_mode, ..Route::default() };
         self.plan_route(connection);
     }
@@ -632,16 +608,12 @@ impl ModMenu {
                 self.auto.reset_farm();
             }
             Cmd::Pause => {
-                if self.paused || self.gate() {
-                    self.paused = !self.paused;
-                    self.say(if self.paused { "Simulation paused." } else { "Simulation resumed." });
-                }
+                self.paused = !self.paused;
+                self.say(if self.paused { "Simulation paused." } else { "Simulation resumed." });
             }
             Cmd::StepOnce => {
-                if self.gate() {
-                    self.paused = true;
-                    self.step_once = true;
-                }
+                self.paused = true;
+                self.step_once = true;
             }
             Cmd::SearchClear => self.found.clear(),
             Cmd::TrafficPause => {
@@ -747,16 +719,8 @@ impl ModMenu {
                     }
                 }
             }
-            Cmd::Record => {
-                if self.recorder.recording() || self.gate() {
-                    self.recorder.toggle_record(c);
-                }
-            }
-            Cmd::Play => {
-                if self.recorder.playing() || self.gate() {
-                    self.recorder.toggle_play(c);
-                }
-            }
+            Cmd::Record => self.recorder.toggle_record(c),
+            Cmd::Play => self.recorder.toggle_play(c),
             Cmd::SaveRecording => {
                 match serde_json::to_vec_pretty(&self.recorder.recording).map_err(|e| e.to_string()).and_then(|b| write_file("mods-recording.json", &b)) {
                     Ok(path) => self.say(format!("Saved to {}", path.display())),
@@ -811,9 +775,6 @@ impl ModMenu {
                 }
             }
             Cmd::SendRaw => {
-                if !self.gate() {
-                    return;
-                }
                 match netdebug::raw_packet(&self.field(FieldId::Raw)) {
                     Ok((bytes, reliable)) => {
                         c.send_raw(bytes, reliable);
@@ -834,9 +795,6 @@ impl ModMenu {
             Cmd::CorrectionsClear => c.session.corrections.clear(),
             Cmd::TraceGhost | Cmd::TraceDrive => {
                 let drive = cmd == Cmd::TraceDrive;
-                if drive && !self.gate() {
-                    return;
-                }
                 if self.traces.is_empty() {
                     self.run(Cmd::TraceLoad, Some(c));
                 }
@@ -909,8 +867,8 @@ impl ModMenu {
         self.sync(connection);
         let mut controls = self.controls();
         let mut input = keyboard;
-        let mut dt = if self.allowed { dt * self.settings.time_scale } else { dt };
-        if self.paused && self.allowed {
+        let mut dt = dt * self.settings.time_scale;
+        if self.paused {
             if !self.step_once {
                 self.apply(connection, controls);
                 return None;
@@ -989,7 +947,7 @@ impl ModMenu {
             }
         }
         // Automation.
-        if self.allowed && (self.settings.on(Flag::AutoHarvest) || self.settings.on(Flag::AutoFarm)) {
+        if self.settings.on(Flag::AutoHarvest) || self.settings.on(Flag::AutoFarm) {
             let farm = self.settings.on(Flag::AutoFarm).then_some((self.settings.farm_mode, self.settings.on(Flag::FarmMove)));
             if let Some(automation::Request::Route(tile)) =
                 self.auto.tick(connection, self.settings.on(Flag::AutoHarvest), farm, self.route.active())
@@ -1002,7 +960,7 @@ impl ModMenu {
     }
 
     fn apply(&self, connection: &mut Connection, controls: Controls) {
-        connection.session.interaction = if self.allowed { self.settings.interaction } else { Default::default() };
+        connection.session.interaction = self.settings.interaction;
         if let Some(player) = connection.session.avatars.local_mut() {
             player.controls = controls;
         }
@@ -1176,22 +1134,20 @@ impl ModMenu {
                 active.push(name);
             }
         }
-        if self.allowed {
-            if self.settings.tuning != Default::default() || self.settings.interaction != Default::default() {
-                active.push("Physics");
-            }
-            if self.settings.air_jumps > 0. && !self.settings.on(Flag::InfiniteJumps) {
-                active.push("Air jumps");
-            }
-            if self.settings.time_scale != 1. {
-                active.push("Time");
-            }
-            if [Flag::IgnoreWater, Flag::IgnoreSlippery, Flag::IgnoreSticky, Flag::IgnoreConveyors, Flag::IgnoreReversed]
-                .iter()
-                .any(|f| self.settings.on(*f))
-            {
-                active.push("Surfaces");
-            }
+        if self.settings.tuning != Default::default() || self.settings.interaction != Default::default() {
+            active.push("Physics");
+        }
+        if self.settings.air_jumps > 0. && !self.settings.on(Flag::InfiniteJumps) {
+            active.push("Air jumps");
+        }
+        if self.settings.time_scale != 1. {
+            active.push("Time");
+        }
+        if [Flag::IgnoreWater, Flag::IgnoreSlippery, Flag::IgnoreSticky, Flag::IgnoreConveyors, Flag::IgnoreReversed]
+            .iter()
+            .any(|f| self.settings.on(*f))
+        {
+            active.push("Surfaces");
         }
         if !self.settings.link.is_clear() {
             active.push("Lag sim");
@@ -1241,11 +1197,7 @@ impl ModMenu {
         ];
         self.settings.panel = at;
         let mut hits = std::mem::take(&mut self.hits);
-        let title = if self.allowed || connection.is_none() {
-            "Admin menu"
-        } else {
-            "Admin menu - public server: view-only tools"
-        };
+        let title = "Admin menu";
         let body = ui::frame(c, res, &mut hits, at, size, self.tab, self.hover, title);
         let i = self.tab.index();
         let previous_clip = c.clip;
@@ -1268,27 +1220,23 @@ impl ModMenu {
     }
 
     fn draw_tab(&mut self, p: &mut ui::Painter, connection: Option<&Connection>) {
-        let locked = |s: &Self, flag: Flag| flag.server_facing() && !s.allowed;
         let blink = (self.time * 2.) as i32 % 2 == 0;
         let toggles = |s: &Self, p: &mut ui::Painter, flags: &[Flag]| {
             for flag in flags {
-                p.toggle(*flag, s.settings.on(*flag), locked(s, *flag));
+                p.toggle(*flag, s.settings.on(*flag));
             }
         };
         let session = connection.map(|c| &c.session);
         let local = session.and_then(|s| s.avatars.local());
         match self.tab {
             Tab::Movement => {
-                if !self.allowed && connection.is_some() {
-                    p.line("Movement changes run on private servers only.", ui::WARN);
-                }
                 p.heading("Movement");
                 toggles(self, p, &[Flag::Fly]);
-                p.slider(Knob::FlySpeed, self.settings.fly_speed, 400., locked(self, Flag::Fly));
+                p.slider(Knob::FlySpeed, self.settings.fly_speed, 400.);
                 toggles(self, p, &[Flag::Noclip, Flag::InfiniteJumps]);
-                p.slider(Knob::AirJumps, self.settings.air_jumps, 0., locked(self, Flag::InfiniteJumps));
+                p.slider(Knob::AirJumps, self.settings.air_jumps, 0.);
                 toggles(self, p, &[Flag::Freecam]);
-                p.slider(Knob::FreecamSpeed, self.settings.freecam_speed, 900., false);
+                p.slider(Knob::FreecamSpeed, self.settings.freecam_speed, 900.);
                 p.heading("Ignore surfaces");
                 toggles(
                     self,
@@ -1304,7 +1252,7 @@ impl ModMenu {
                     PathMode::Walk => "Mode: walk and jump",
                 };
                 p.buttons(&[(Cmd::CyclePathMode, mode), (Cmd::CancelRoute, "Cancel route")]);
-                p.slider(Knob::PathSpeed, self.settings.path_speed, 500., !self.allowed);
+                p.slider(Knob::PathSpeed, self.settings.path_speed, 500.);
                 if let Some(t) = self.route.target {
                     let state = if let Some(planner) = &self.route.planner {
                         format!("planning ({} spots searched)", planner.expanded)
@@ -1347,7 +1295,7 @@ impl ModMenu {
                 toggles(self, p, &[Flag::GodMode]);
                 p.line("Server kills still apply: the server decides those.", ui::DIM);
                 toggles(self, p, &[Flag::AntiKnockback]);
-                p.toggle(Flag::ReportHurt, self.settings.on(Flag::ReportHurt), !self.allowed);
+                p.toggle(Flag::ReportHurt, self.settings.on(Flag::ReportHurt));
                 p.heading("Anti-bounce");
                 toggles(self, p, &[Flag::AntiBumpers, Flag::AntiSprings]);
             }
@@ -1356,7 +1304,7 @@ impl ModMenu {
                 p.buttons(&[(Cmd::ResetPhysics, "Reset all to native")]);
                 for knob in Knob::PHYSICS {
                     let value = self.settings.knob(knob);
-                    p.slider(knob, value, ModSettings::default_knob(knob), !self.allowed);
+                    p.slider(knob, value, ModSettings::default_knob(knob));
                 }
                 p.line("Ranges count blocks beyond your hitbox: punch for the fist,", ui::DIM);
                 p.line("build for placing, wrench and other items (native 2).", ui::DIM);
@@ -1476,7 +1424,7 @@ impl ModMenu {
                         p.line(line, color);
                     }
                 }
-                p.heading("Send raw packet (private servers)");
+                p.heading("Send raw packet");
                 p.line(netdebug::RAW_HELP, ui::DIM);
                 p.field(FieldId::Raw, &self.field(FieldId::Raw), "command, Enter sends", self.focus == Some(FieldId::Raw), blink);
                 p.buttons(&[(Cmd::SendRaw, "Send")]);
@@ -1485,9 +1433,9 @@ impl ModMenu {
                 p.field(FieldId::Inject, &self.field(FieldId::Inject), "e.g. call OnConsoleMessage \"hi\"", self.focus == Some(FieldId::Inject), blink);
                 p.buttons(&[(Cmd::Inject, "Inject")]);
                 p.heading("Simulated bad network");
-                p.slider(Knob::Latency, self.settings.link.latency_ms as f32, 0., false);
-                p.slider(Knob::Jitter, self.settings.link.jitter_ms as f32, 0., false);
-                p.slider(Knob::Loss, self.settings.link.loss_percent, 0., false);
+                p.slider(Knob::Latency, self.settings.link.latency_ms as f32, 0.);
+                p.slider(Knob::Jitter, self.settings.link.jitter_ms as f32, 0.);
+                p.slider(Knob::Loss, self.settings.link.loss_percent, 0.);
                 p.heading("Desync (server position corrections)");
                 toggles(self, p, &[Flag::DesyncView]);
                 p.buttons(&[(Cmd::CorrectionsClear, "Clear")]);
@@ -1505,7 +1453,7 @@ impl ModMenu {
             }
             Tab::Debug => {
                 p.heading("Time");
-                p.slider(Knob::TimeScale, self.settings.time_scale, 1., !self.allowed);
+                p.slider(Knob::TimeScale, self.settings.time_scale, 1.);
                 let pause = if self.paused { "Resume" } else { "Pause" };
                 p.buttons(&[(Cmd::Pause, pause), (Cmd::StepOnce, "Step one update")]);
                 p.heading("Native trace overlay");
@@ -1568,14 +1516,13 @@ mod tests {
     fn default_menu_leaves_native_controls() {
         let mut menu = ModMenu::default();
         assert!(menu.controls().is_native());
-        menu.allowed = true;
-        assert!(menu.controls().is_native(), "default settings must not change physics");
         menu.settings.set(Flag::GodMode, true);
         menu.settings.set(Flag::Fly, true);
         let c = menu.controls();
         assert!(!c.contact.lethal && c.fly == Some(400.));
-        menu.allowed = false;
-        assert!(menu.controls().is_native(), "public servers always get native controls");
+        menu.settings.set(Flag::GodMode, false);
+        menu.settings.set(Flag::Fly, false);
+        assert!(menu.controls().is_native(), "turning everything off restores native controls");
     }
 
     #[test]
