@@ -287,6 +287,7 @@ impl Resources {
             "game/crack.rttex",
             "game/seed.rttex",
             "game/tile_grid_overlay.rttex",
+            "game/lock_outline.rttex",
             "interface/handle_down.rttex",
             "interface/handle_up.rttex",
             "interface/handle_horizontal.rttex",

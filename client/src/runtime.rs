@@ -1626,12 +1626,38 @@ struct Music;
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut args: Vec<_> = args.collect();
     let probe = args.first().is_some_and(|arg| arg == "--check-live-menu");
+    let mut check = MenuCheck::new(probe);
     if probe {
         args.remove(0);
         if !cfg!(windows) || args.chunks(2).any(|pair| pair.len()!=2 ||
-            !matches!(pair[0].as_str(), "--assets" | "--items" | "--media-cache")) {
-            return Err("--check-live-menu supports Windows and optional asset, item and media paths only".into());
+            !matches!(pair[0].as_str(), "--assets" | "--items" | "--media-cache" | "--world" | "--screenshot" | "--stay")) {
+            return Err("--check-live-menu supports Windows, optional asset, item and media paths, and --world NAME [--screenshot NEW.png] [--stay SECONDS]".into());
         }
+        let mut rest = Vec::new();
+        for pair in args.chunks(2) {
+            match pair[0].as_str() {
+                "--world" => {
+                    crate::network::session_world_name(&pair[1])?;
+                    check.world = Some(pair[1].clone());
+                }
+                "--screenshot" => {
+                    let path = PathBuf::from(&pair[1]);
+                    if path.exists() {
+                        return Err("--screenshot output must be a new file".into());
+                    }
+                    check.screenshot = Some(path);
+                }
+                "--stay" => {
+                    check.stay = pair[1].parse::<f32>().ok().filter(|s| (0.0..=600.0).contains(s))
+                        .ok_or("--stay needs seconds between 0 and 600")?;
+                }
+                _ => rest.extend(pair.iter().cloned()),
+            }
+        }
+        if check.world.is_none() && (check.screenshot.is_some() || check.stay != 3.) {
+            return Err("--screenshot and --stay need --world".into());
+        }
+        args = rest;
         args.extend(["--live", "--protocol", "5.62", "--no-audio"].map(String::from));
     }
     let mut opts = Options::parse(args.into_iter())?;
@@ -1922,7 +1948,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     app.insert_resource(crate::mod_menu::ModMenu::load())
         .add_systems(Update, mod_menu_input.before(input).before(move_players));
     app
-        .insert_resource(MenuCheck::new(probe))
+        .insert_resource(check)
         .insert_resource(client)
         .insert_resource(Frame {
             canvas,
@@ -1975,24 +2001,62 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 struct MenuCheck {
     started: Option<std::time::Instant>,
     step: u8,
+    /// Optional world to enter after sign-in, given with --world.
+    world: Option<String>,
+    screenshot: Option<PathBuf>,
+    /// Seconds to stay in the world before the screenshot and exit.
+    stay: f32,
+    entered_at: Option<f32>,
 }
 
 impl MenuCheck {
     fn new(enabled: bool) -> Self {
-        Self { started: enabled.then(std::time::Instant::now), step: 0 }
+        Self {
+            started: enabled.then(std::time::Instant::now),
+            step: 0,
+            world: None,
+            screenshot: None,
+            stay: 3.,
+            entered_at: None,
+        }
     }
 }
 
 // Drive the same visible actions as input(). Never read account fields, submit
-// an external prompt, select a world, or include free-form messages in output.
+// an external prompt, or include free-form messages in output. A world is entered
+// only when --world names it.
 fn check_live_menu(
     mut check: ResMut<MenuCheck>, mut client: ResMut<Client>, frame: Res<Frame>,
-    time: Res<Time>, mut exit: MessageWriter<AppExit>,
+    time: Res<Time>, mut exit: MessageWriter<AppExit>, mut commands: Commands,
 ) {
     let Some(started) = check.started else { return };
     let now = time.elapsed_secs();
     let visible = |action| frame.canvas.hits.iter().any(|h| h.action == action);
-    let result = if client.page == Page::WorldSelect && client.auth.state.is_authenticated() {
+    let ready = client.page == Page::WorldSelect && client.auth.state.is_authenticated();
+    let result = if ready && check.world.is_some() && check.step == 2 {
+        let name = check.world.clone().unwrap();
+        println!("menu-check: world selection ready, entering {name}");
+        client.selector.name = name;
+        client.action(Action::EnterWorld, now);
+        check.step = 3;
+        return;
+    } else if check.step == 3 && client.page == Page::World {
+        let entered = *check.entered_at.get_or_insert(now);
+        if now - entered < check.stay {
+            return;
+        }
+        if let Some(path) = check.screenshot.take() {
+            println!("menu-check: screenshot {}", path.display());
+            commands
+                .spawn(bevy::render::view::screenshot::Screenshot::primary_window())
+                .observe(bevy::render::view::screenshot::save_to_disk(path));
+            check.entered_at = Some(now - check.stay + 1.);
+            return;
+        }
+        "world entered"
+    } else if check.step == 3 && client.connection.is_none() {
+        "connection ended"
+    } else if ready && check.world.is_none() {
         "world selection ready"
     } else if started.elapsed().as_secs() >= 1000 || (check.step < 2 && started.elapsed().as_secs() >= 25) {
         "deadline exceeded"

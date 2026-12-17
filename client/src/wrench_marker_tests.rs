@@ -253,3 +253,46 @@ fn player_wrench_uses_visible_nameplate_center_and_strict_screen_radius() {
         assert_eq!(actual, ids);
     }
 }
+
+/// DrawLockAreas outlines the outer sides of a small-lock area, colours them by key and
+/// public flag, and leaves the world lock and unlocked tiles alone.
+#[test]
+fn lock_area_edges_follow_native_draw_lock_areas() {
+    let (mut world, db, _, _, _) = scene();
+    assert_eq!(db.records[202].action, 3, "Small Lock is a lock item");
+    // Small Lock at (10,10) covering (11,10) and (11,11).
+    let lock = 10 * 100 + 10;
+    world.tiles[lock].foreground = 202;
+    world.tiles[lock].extra = Some(TileExtra::Lock(LockData {
+        flags: 0,
+        owner: 701,
+        access: vec![702],
+        guild: None,
+        modern_tail: None,
+    }));
+    for index in [10 * 100 + 11, 11 * 100 + 11] {
+        world.tiles[index].parent = lock as u16;
+        world.tiles[index].flags |= 2;
+    }
+    let edges = |world: &World, user| lock_area_edges(world, &db, user, 0..100, 0..60);
+    let sides = |edges: &[LockEdge], index| {
+        edges.iter().filter(|e| e.index == index).map(|e| e.side).collect::<Vec<_>>()
+    };
+    let all = edges(&world, Some(701));
+    // Lock: right is in the area; below, left and above are outside.
+    assert_eq!(sides(&all, lock), vec![1, 2, 3]);
+    // (11,10): its left neighbour is the lock itself and (11,11) below shares the lock.
+    assert_eq!(sides(&all, 10 * 100 + 11), vec![0, 3]);
+    assert_eq!(sides(&all, 11 * 100 + 11), vec![0, 1, 2]);
+    assert_eq!(all.len(), 8, "the world lock at 2349 draws nothing");
+    assert!(all.iter().all(|e| e.color == 0x00ff_00ff), "owner has the key");
+    assert!(edges(&world, Some(702)).iter().all(|e| e.color == 0x00ff_00ff), "access list");
+    assert!(edges(&world, Some(5)).iter().all(|e| e.color == 0x0000_ffff), "no key");
+    assert!(edges(&world, None).iter().all(|e| e.color == 0x0000_ffff));
+    world.tiles[lock].flags |= 0x80;
+    assert!(edges(&world, Some(701)).iter().all(|e| e.color == 0x00ff_ffff), "public");
+    // Red, green and yellow in the native packed tint order.
+    assert_eq!(crate::tile_visuals::item_color(0x0000_ffff), [255, 0, 0, 255]);
+    assert_eq!(crate::tile_visuals::item_color(0x00ff_00ff), [0, 255, 0, 255]);
+    assert_eq!(crate::tile_visuals::item_color(0x00ff_ffff), [255, 255, 0, 255]);
+}

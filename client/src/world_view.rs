@@ -17,6 +17,77 @@ mod tile_prompt;
 #[path = "wrench_marker_tests.rs"]
 mod wrench_marker_tests;
 
+/// One `game/lock_outline.rttex` cell: tile, side column (0 right, 1 below, 2 left,
+/// 3 above) and native packed tint.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct LockEdge {
+    pub index: usize,
+    pub side: u8,
+    pub color: u32,
+}
+
+/// WorldRenderer::DrawLockAreas: Android 4.13 `0114e2d8`, Windows 2.994 `1402ad584`,
+/// 5.63 inlined in `14046d1c0`. Every drawn tile belongs to a non-world lock: the lock
+/// itself, or a tile whose parent is that lock. Each side whose neighbour is in the
+/// world, is not the lock and does not have the lock as parent gets one outline cell.
+/// The tint is red without a key, green with one (owner or access list, the native
+/// HasKeyToLock with no tile), and yellow for a public lock (tile flag 0x80).
+pub(crate) fn lock_area_edges(
+    world: &World,
+    db: &ItemDatabase,
+    user_id: Option<i32>,
+    columns: std::ops::Range<usize>,
+    rows: std::ops::Range<usize>,
+) -> Vec<LockEdge> {
+    let width = world.width as usize;
+    let is_lock = |index: usize| {
+        let fg = world.tiles[index].foreground;
+        db.records.get(fg as usize).is_some_and(|item| item.action == 3)
+    };
+    let mut edges = Vec::new();
+    for row in rows {
+        for column in columns.clone() {
+            let index = row * width + column;
+            let tile = &world.tiles[index];
+            let owner = if is_lock(index) {
+                index
+            } else if tile.parent != 0 {
+                tile.parent as usize
+            } else {
+                continue;
+            };
+            if tile.parent == 0
+                && (crate::world::is_world_lock(tile.foreground) || world.world_lock == Some(index))
+            {
+                continue;
+            }
+            let Some(lock) = world.tiles.get(owner) else {
+                continue;
+            };
+            let key = matches!(&lock.extra, Some(crate::world::TileExtra::Lock(l))
+                if user_id.is_some_and(|id| l.owner == id || l.access.contains(&id)));
+            let color = if lock.flags & 0x80 != 0 {
+                0x00ff_ffff
+            } else if key {
+                0x00ff_00ff
+            } else {
+                0x0000_ffff
+            };
+            for (side, [dx, dy]) in [[1i32, 0], [0, 1], [-1, 0], [0, -1]].into_iter().enumerate() {
+                let (x, y) = (column as i32 + dx, row as i32 + dy);
+                if x < 0 || y < 0 || x >= width as i32 || y >= world.height as i32 {
+                    continue;
+                }
+                let neighbour = y as usize * width + x as usize;
+                if neighbour != owner && world.tiles[neighbour].parent as usize != owner {
+                    edges.push(LockEdge { index, side: side as u8, color });
+                }
+            }
+        }
+    }
+    edges
+}
+
 fn wrench_marker_indices<'a>(
     world: &'a World,
     db: &'a ItemDatabase,
@@ -1723,6 +1794,23 @@ impl WorldRenderer {
                     );
                 }
             }
+        }
+        // Native OnRender draws lock areas after water and before the selected tile.
+        // GetTick(0) / 200 picks one of four rows of the animated outline.
+        let outline_row = (players.visual_time.as_millis() / 200 % 4) as f32;
+        let user_id = players.local().and_then(|player| player.user_id);
+        for edge in lock_area_edges(world, db, user_id, x0..x1, y0..y1) {
+            let [x, y] = camera.project([
+                (edge.index % world.width as usize) as f32 * 32.,
+                (edge.index / world.width as usize) as f32 * 32.,
+            ]);
+            c.blit(
+                res.tex("game/lock_outline.rttex"),
+                Rect { x: edge.side as f32 * 32., y: outline_row * 32., w: 32., h: 32. },
+                Rect { x, y, w: size, h: size },
+                crate::tile_visuals::item_color(edge.color),
+                false,
+            );
         }
         // Snow, fog and ferns cover the world, while labels and the HUD stay legible.
         scene.render(c, weather, true);

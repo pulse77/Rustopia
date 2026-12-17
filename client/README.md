@@ -359,6 +359,11 @@ file on exit. Existing output files are refused. Combined with `--save FILE`, th
 export preserves that file's untouched credential bytes, checksums and unknown
 records. It is the only output that can contain a password.
 
+`--check-live-menu [--world NAME [--stay SECONDS] [--screenshot NEW.png]]` drives the
+visible Live menu: Play Online, then Connect with the saved login. With `--world` it also
+enters that world, waits `--stay` seconds (default 3), saves a window screenshot to a new
+file and exits. Use it to check live gameplay without driving the window by hand.
+
 `--capture`, smoke tests, probes, benchmarks and `--check-live-menu` never write a
 save and do not store the first-launch import.
 
