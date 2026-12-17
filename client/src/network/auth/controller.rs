@@ -62,7 +62,7 @@ impl Controller {
     }
 
     /// Sign in on the official login page, with Google for example.
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "ios"))]
     pub fn begin_web(&mut self) {
         self.cancel();
         self.start(Attempt::begin_web(self.attempt.wrapping_add(1)));

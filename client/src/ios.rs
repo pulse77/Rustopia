@@ -1,5 +1,8 @@
+use crate::network::auth::ios_login::Browser;
 use bevy::prelude::*;
+use std::ffi::{CStr, CString};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 // Windowed mode passes a desktop inner size to UIKit. Borderless lets
 // winit construct the UIWindow and its view from the main screen bounds.
@@ -73,53 +76,71 @@ fn show_setup(message: &'static str) {
 }
 
 unsafe extern "C" {
-    fn rustopia_browser_test();
-    fn rustopia_link_ready(attempt: u64, url: *const std::ffi::c_char, error: i32);
+    fn rustopia_browser_open(
+        attempt: u64,
+        google: *const std::ffi::c_char,
+        apple: *const std::ffi::c_char,
+    );
+    fn rustopia_browser_cancel(attempt: u64);
 }
 
-pub fn browser_test() {
-    // The bridge dispatches UIKit operations to the main queue.
-    unsafe { rustopia_browser_test() }
+type BrowserReply = std::sync::mpsc::Sender<Browser>;
+static BROWSER: std::sync::Mutex<(u64, Option<BrowserReply>)> = std::sync::Mutex::new((0, None));
+
+fn browser_slot() -> std::sync::MutexGuard<'static, (u64, Option<BrowserReply>)> {
+    BROWSER.lock().unwrap_or_else(|error| error.into_inner())
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn rustopia_prepare_provider(attempt: u64, apple: i32) {
-    let start = std::thread::Builder::new().spawn(move || {
-        let result = crate::network::official_login::diagnostic_link(apple != 0)
-            .and_then(|url| std::ffi::CString::new(url).map_err(|_| 3));
-        // Objective-C copies the URL before returning. No credentials or
-        // callback data cross this interface.
-        unsafe {
-            match result {
-                Ok(url) => rustopia_link_ready(attempt, url.as_ptr(), 0),
-                Err(code) => rustopia_link_ready(attempt, std::ptr::null(), code),
-            }
+/// Show the provider chooser and sign-in sheet. Blocks the sign-in worker, not
+/// the game, until the sheet ends or the attempt is cancelled.
+pub fn browse(google: Option<&str>, apple: Option<&str>, cancel: &AtomicBool) -> Browser {
+    let text = |link: Option<&str>| link.and_then(|link| CString::new(link).ok());
+    let (google, apple) = (text(google), text(apple));
+    let pointer = |link: &Option<CString>| link.as_ref().map_or(std::ptr::null(), |link| link.as_ptr());
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let attempt = {
+        let mut slot = browser_slot();
+        slot.0 += 1;
+        slot.1 = Some(sender);
+        slot.0
+    };
+    // Objective-C copies both links before returning.
+    unsafe { rustopia_browser_open(attempt, pointer(&google), pointer(&apple)) };
+    loop {
+        match receiver.recv_timeout(std::time::Duration::from_millis(100)) {
+            Ok(result) => return result,
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return Browser::Failed,
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
         }
-    });
-    if start.is_err() {
-        unsafe { rustopia_link_ready(attempt, std::ptr::null(), 7) }
+        if cancel.load(Ordering::Relaxed) {
+            unsafe { rustopia_browser_cancel(attempt) };
+            return Browser::Cancelled;
+        }
     }
 }
 
-/// Writes a value-free description of the sign-in callback as a C string.
+/// Status 0 carries the returned address, 1 is a cancel, anything else failed.
 ///
 /// # Safety
-/// `url` must be null or a C string; `out` must be writable for `capacity`.
+/// `url` must be null or a C string valid for this call.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn rustopia_describe_callback(
+pub unsafe extern "C" fn rustopia_browser_result(
+    attempt: u64,
+    status: i32,
     url: *const std::ffi::c_char,
-    out: *mut std::ffi::c_char,
-    capacity: usize,
 ) {
-    if url.is_null() || out.is_null() || capacity == 0 {
-        return;
-    }
-    let url = unsafe { std::ffi::CStr::from_ptr(url) }.to_string_lossy();
-    // The description is ASCII, so truncation cannot split a character.
-    let text = crate::network::official_login::callback_shape(&url);
-    let length = text.len().min(capacity - 1);
-    unsafe {
-        std::ptr::copy_nonoverlapping(text.as_ptr(), out.cast::<u8>(), length);
-        *out.add(length) = 0;
+    let result = match status {
+        0 if !url.is_null() => {
+            Browser::Returned(unsafe { CStr::from_ptr(url) }.to_string_lossy().into_owned())
+        }
+        1 => Browser::Cancelled,
+        _ => Browser::Failed,
+    };
+    let mut slot = browser_slot();
+    // A late answer from an abandoned sheet belongs to nobody.
+    if slot.0 == attempt
+        && let Some(sender) = slot.1.take()
+    {
+        let _ = sender.send(result);
     }
 }

@@ -1521,7 +1521,7 @@ pub fn compose(
                         }
                     }
                     let explanation = if live && cfg!(target_os = "ios") {
-                        "Google / Apple tests the system browser only. It cannot sign you into the game yet."
+                        "Google / Apple opens the official sign-in page. Grow ID uses the fields on the right. Live access is experimental."
                     } else if live {
                         "Connect signs you in over HTTPS and looks up the game server. Google / Apple opens the official login page. Live access is experimental."
                     } else if v.auth.account_mode {

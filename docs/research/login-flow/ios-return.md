@@ -119,3 +119,42 @@ Open questions for the device test: whether the callback is caught, whether it
 carries a token, a code or only a notification, and whether the Windows
 dashboard profile affects it. The same profile ended in a JSON page on
 Windows, so browser detection by the server is a hypothesis.
+
+## Third device result and the token exchange
+
+On build da44daa the user completed Google sign-in and the session caught a
+grow address: a 9 character host, then google, a 6 character segment and
+callback, with the fields info (1448 characters) and token (1168 characters).
+Only names and lengths were recorded. The host and the 6 character segment
+are probably growtopia and native; neither was read.
+
+Windows has a matching route. "Send native token." (5.59 `0x14107D2D0`)
+percent-encodes two values and requests
+`google/native/callback?code={}&token={}` on the login host, then shows the
+loading state of the ordinary login page. Both strings are also in the decoded
+5.62 snapshot at RVA 0x1DCD6F8 and 0x1DCD710. No info field was found in the
+5.62 or 5.59 Windows images. Android 5.59 registers grow and forwards the
+whole address to native code, which was not analyzed.
+
+The live route accepts POST and answers GET with HTTP 405. With synthetic
+values, both info and code end in a failed result. That does not show which
+name is right.
+
+The iPhone client now signs in with `client/src/network/auth/ios_login.rs`:
+
+- One HTTP session requests the dashboard, offers its Google and Apple links,
+  and posts the returned values to `/<provider>/native/callback`. It tries info
+  first, then code. Values go only to the login host.
+- The reply uses the same parser as the Windows window. A token continues as
+  the Windows `ltoken` login to the server from the same discovery response.
+- The address, its values and the reply are never shown or logged. Errors name
+  the field tried and a fixed reason.
+- The token stays in memory. Each app start needs a new sign-in.
+
+Not verified: a real exchange, whether the values allow a second attempt, the
+Apple return address, and game admission with an iPhone token. An account
+without a linked Growtopia account is told to link it in the original game.
+
+Reproduce the synthetic check with
+`cargo test live_route_refuses -- --ignored`. Closely spaced runs get the
+dashboard's retry reply.

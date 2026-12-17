@@ -2,156 +2,112 @@
 #import <UIKit/UIKit.h>
 #import <AuthenticationServices/AuthenticationServices.h>
 
-extern void rustopia_prepare_provider(uint64_t attempt, int32_t apple);
-extern void rustopia_describe_callback(const char *url, char *out, size_t capacity);
+// Status 0 returns the address, 1 means cancelled, 2 means failed.
+extern void rustopia_browser_result(uint64_t attempt, int32_t status, const char *url);
 
-// Main queue only. Never print an NSURL, NSError, dashboard or account value.
+// Main queue only. Never print an NSURL, NSError or account value.
 @interface RustopiaBrowser : NSObject <ASWebAuthenticationPresentationContextProviding>
+@property(nonatomic) uint64_t attempt;
 @property(nonatomic, weak) UIWindow *window;
-@property(nonatomic, strong) UIAlertController *progress;
+@property(nonatomic, strong) UIAlertController *menu;
 @property(nonatomic, strong) ASWebAuthenticationSession *session;
-@property(nonatomic, copy) NSString *provider;
-@property(nonatomic) BOOL started;
-@property(nonatomic) NSUInteger retries;
 @end
 
 static RustopiaBrowser *active;
-static uint64_t generation;
-
-static UIAlertController *panel(NSString *title, NSString *text) {
-    return [UIAlertController alertControllerWithTitle:title message:text
-        preferredStyle:UIAlertControllerStyleAlert];
-}
 
 @implementation RustopiaBrowser
 - (ASPresentationAnchor)presentationAnchorForWebAuthenticationSession:(ASWebAuthenticationSession *)session {
     return self.window;
 }
 
-- (void)finish:(NSString *)event {
+- (void)finish:(int32_t)status url:(NSURL *)url {
     if (active != self) return;
-    self.session = nil;
-    NSString *summary = [NSString stringWithFormat:@"%@\n%@\n%@\n\nNo game session created.",
-        self.provider, self.started ? @"Dashboard ready • Browser started" : @"Browser did not start", event];
-    NSLog(@"Rustopia browser test %@", summary);
-    UIAlertController *result = panel(@"Browser diagnostics", summary);
-    [result addAction:[UIAlertAction actionWithTitle:@"Done" style:UIAlertActionStyleDefault handler:nil]];
-    [self.window.rootViewController presentViewController:result animated:YES completion:nil];
     active = nil;
+    self.session = nil;
+    self.menu = nil;
+    rustopia_browser_result(self.attempt, status, url.absoluteString.UTF8String);
 }
 
 - (void)open:(NSURL *)url {
+    if (active != self) return;
+    self.menu = nil;
     __weak RustopiaBrowser *weakSelf = self;
     // Catches the website's existing return address inside this session only.
     // The scheme is not registered in Info.plist, so links opened elsewhere
-    // still reach the original application. A URL is never proof of identity.
+    // still reach the original application.
     self.session = [[ASWebAuthenticationSession alloc] initWithURL:url
         callbackURLScheme:@"grow"
         completionHandler:^(NSURL *callback, NSError *error) {
             BOOL returned = callback != nil && error == nil;
             BOOL cancelled = [error.domain isEqualToString:ASWebAuthenticationSessionErrorDomain]
                 && error.code == ASWebAuthenticationSessionErrorCodeCanceledLogin;
-            // Reduce the URL to its field names here; the URL goes no further.
-            char shape[1024] = "";
-            if (returned) rustopia_describe_callback(callback.absoluteString.UTF8String, shape, sizeof(shape));
-            NSString *caught = [NSString stringWithFormat:@"App callback caught\n%@",
-                [NSString stringWithUTF8String:shape] ?: @"Could not describe it"];
             dispatch_async(dispatch_get_main_queue(), ^{
-                [weakSelf finish:returned ? caught
-                    : cancelled ? @"Cancelled or closed without a callback" : @"Browser session failed"];
+                [weakSelf finish:returned ? 0 : cancelled ? 1 : 2 url:returned ? callback : nil];
             });
         }];
     self.session.presentationContextProvider = self;
+    // Shared cookies let the provider remember the account.
     self.session.prefersEphemeralWebBrowserSession = NO;
-    self.started = [self.session start];
-    if (!self.started) [self finish:@"iOS declined the browser session"];
-    else NSLog(@"Rustopia browser test started");
+    if (![self.session start]) [self finish:2 url:nil];
 }
 
-- (void)prepare:(BOOL)apple {
-    self.provider = apple ? @"Apple" : @"Google";
-    self.progress = panel(@"Browser diagnostics", @"Looking up the server and requesting the login page…");
-    [self.progress addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel
-        handler:^(UIAlertAction *action) { active = nil; }]];
-    [self.window.rootViewController presentViewController:self.progress animated:YES completion:^{
-        if (active == self) rustopia_prepare_provider(generation, apple);
-    }];
+- (void)choose:(NSURL *)google apple:(NSURL *)apple {
+    self.menu = [UIAlertController alertControllerWithTitle:@"Sign in to Growtopia"
+        message:@"Your account is checked on the official sign-in page."
+        preferredStyle:UIAlertControllerStyleAlert];
+    if (google) [self.menu addAction:[UIAlertAction actionWithTitle:@"Google"
+        style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self open:google]; }]];
+    if (apple) [self.menu addAction:[UIAlertAction actionWithTitle:@"Apple"
+        style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) { [self open:apple]; }]];
+    [self.menu addAction:[UIAlertAction actionWithTitle:@"Cancel"
+        style:UIAlertActionStyleCancel handler:^(UIAlertAction *action) { [self finish:1 url:nil]; }]];
+    [self.window.rootViewController presentViewController:self.menu animated:YES completion:nil];
 }
 @end
 
-static NSString *failureLabel(int32_t error) {
-    switch (error) {
-        case 1: return @"HTTPS setup failed";
-        case 2: return @"Dashboard connection failed";
-        case 3: return @"Provider link missing. Retry later.";
-        case 4: return @"Discovery connection failed";
-        case 5: return @"Server maintenance";
-        case 6: return @"Missing or unexpected login host";
-        case 7: return @"Could not start lookup task";
-        case 8: return @"The service still asks to retry. Try again later.";
-        case 9: return @"Dashboard returned a status instead of provider options";
-        default: return [NSString stringWithFormat:@"%@ failed (HTTP %d)",
-            error >= 2000 ? @"Dashboard" : @"Discovery", error % 1000];
+static UIWindow *currentWindow(void) {
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if (scene.activationState != UISceneActivationStateForegroundActive ||
+            ![scene isKindOfClass:UIWindowScene.class]) continue;
+        UIWindow *window = ((UIWindowScene *)scene).keyWindow;
+        if (window) return window;
     }
+    for (UIWindow *window in UIApplication.sharedApplication.windows)
+        if (window.isKeyWindow) return window;
+    return nil;
 }
 
-void rustopia_link_ready(uint64_t attempt, const char *link, int32_t error) {
+static void dismiss(RustopiaBrowser *browser) {
+    [browser.session cancel];
+    [browser.menu dismissViewControllerAnimated:YES completion:nil];
+    browser.session = nil;
+    browser.menu = nil;
+}
+
+void rustopia_browser_open(uint64_t attempt, const char *google, const char *apple) {
     @autoreleasepool {
-        NSURL *url = link ? [NSURL URLWithString:[NSString stringWithUTF8String:link]] : nil;
+        NSURL *googleURL = google ? [NSURL URLWithString:[NSString stringWithUTF8String:google]] : nil;
+        NSURL *appleURL = apple ? [NSURL URLWithString:[NSString stringWithUTF8String:apple]] : nil;
         dispatch_async(dispatch_get_main_queue(), ^{
-            RustopiaBrowser *test = active;
-            if (!test || attempt != generation) return;
-            const int delays[] = {3, 6, 12, 24, 30};
-            if (error == 8 && test.retries < sizeof(delays) / sizeof(delays[0])) {
-                int seconds = delays[test.retries++];
-                test.progress.message = [NSString stringWithFormat:
-                    @"Login service requested a retry. Attempt %lu of 5 in %d seconds.",
-                    (unsigned long)test.retries, seconds];
-                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, seconds * (int64_t)NSEC_PER_SEC),
-                    dispatch_get_main_queue(), ^{
-                        if (active != test || attempt != generation) return;
-                        test.progress.message = @"Requesting the login page again…";
-                        rustopia_prepare_provider(attempt, [test.provider isEqualToString:@"Apple"]);
-                    });
+            UIWindow *window = currentWindow();
+            if (active || (!googleURL && !appleURL) || !window.rootViewController
+                || window.rootViewController.presentedViewController) {
+                rustopia_browser_result(attempt, 2, NULL);
                 return;
             }
-            [test.progress dismissViewControllerAnimated:YES completion:^{
-                if (active != test) return;
-                test.progress = nil;
-                if (url) [test open:url];
-                else [test finish:failureLabel(error)];
-            }];
+            active = [RustopiaBrowser new];
+            active.attempt = attempt;
+            active.window = window;
+            [active choose:googleURL apple:appleURL];
         });
     }
 }
 
-void rustopia_browser_test(void) {
+void rustopia_browser_cancel(uint64_t attempt) {
     dispatch_async(dispatch_get_main_queue(), ^{
-        if (active) return;
-        UIWindow *window = nil;
-        for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
-            if (scene.activationState != UISceneActivationStateForegroundActive ||
-                ![scene isKindOfClass:UIWindowScene.class]) continue;
-            window = ((UIWindowScene *)scene).keyWindow;
-            if (window) break;
-        }
-        if (!window) {
-            for (UIWindow *candidate in UIApplication.sharedApplication.windows)
-                if (candidate.isKeyWindow) { window = candidate; break; }
-        }
-        if (!window.rootViewController || window.rootViewController.presentedViewController) return;
-        UIAlertController *menu = panel(@"Browser diagnostics",
-            @"Sign in on the official page. The test then shows which fields came back, never their values. It does not log you into the game yet.");
-        for (NSString *provider in @[@"Google", @"Apple"]) {
-            [menu addAction:[UIAlertAction actionWithTitle:provider style:UIAlertActionStyleDefault
-                handler:^(UIAlertAction *action) {
-                    generation++;
-                    active = [RustopiaBrowser new];
-                    active.window = window;
-                    [active prepare:[provider isEqualToString:@"Apple"]];
-                }]];
-        }
-        [menu addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
-        [window.rootViewController presentViewController:menu animated:YES completion:nil];
+        RustopiaBrowser *browser = active;
+        if (!browser || browser.attempt != attempt) return;
+        active = nil;
+        dismiss(browser);
     });
 }

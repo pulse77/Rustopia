@@ -17,8 +17,12 @@ mod provider;
 pub mod state;
 #[cfg(test)]
 mod tests;
+#[cfg(any(test, target_os = "ios"))]
+pub(crate) mod ios_login;
 #[cfg(windows)]
 pub(crate) mod web_login;
+#[cfg(any(windows, target_os = "ios"))]
+mod web_result;
 
 pub use http::HttpAuthProvider;
 pub use provider::{AuthError, AuthJob, AuthProvider};

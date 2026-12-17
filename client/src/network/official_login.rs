@@ -661,58 +661,53 @@ fn provider_link(html: &str, apple: bool) -> Option<String> {
     })
 }
 
+/// One dashboard request and the cookies that belong to it, kept for the
+/// exchange after the provider returns.
 #[cfg(any(test, target_os = "ios"))]
-fn browser_route(text: &str) -> Result<(&str, &str), i32> {
-    if active_maintenance(text).is_some() {
-        return Err(5);
+pub(crate) struct ProviderLogin<'a> {
+    pub route: Route,
+    pub google: Option<String>,
+    pub apple: Option<String>,
+    http: Http<'a>,
+}
+
+#[cfg(any(test, target_os = "ios"))]
+impl<'a> ProviderLogin<'a> {
+    pub(crate) fn start(cancel: &'a std::sync::atomic::AtomicBool) -> Result<Self, Failure> {
+        let mut failure = Failure::at("HTTPS setup");
+        Self::open(cancel, &mut failure).map_err(|error| failure.classify(&error))
     }
-    let mut login = "";
-    let mut meta = "";
-    for (key, value) in fields(text) {
-        match key {
-            "loginurl" => login = value,
-            "meta" => meta = value,
-            _ => {}
+
+    fn open(cancel: &'a std::sync::atomic::AtomicBool, failure: &mut Failure) -> Result<Self, String> {
+        let mut http = Http::new(cancel)?;
+        let route = discover(&mut http, failure)?;
+        *failure = Failure::at("account selection");
+        let page = http.post(&dashboard_url(&route.login_url), BROWSER_AGENT,
+            dashboard_body(&route.meta, 0), &[])?;
+        trusted_host(&page.final_url)?;
+        let google = provider_link(&page.body, false);
+        let apple = provider_link(&page.body, true);
+        if google.is_none() && apple.is_none() {
+            // Includes the intermittent "Please try login again." reply, which
+            // clears on a later attempt.
+            failure.response(&page, "dashboard unavailable");
+            return Err("no provider link".into());
         }
+        Ok(Self { route, google, apple, http })
     }
-    if login != "login.growtopiagame.com" {
-        return Err(6);
-    }
-    Ok((login, meta))
-}
 
-#[cfg(any(test, target_os = "ios"))]
-pub(crate) fn diagnostic_link(apple: bool) -> Result<String, i32> {
-    let cancel = std::sync::atomic::AtomicBool::new(false);
-    let mut http = Http::new(&cancel).map_err(|_| 1)?;
-    let mut failure = Failure::at("discovery");
-    let text = discovery_text(&mut http, &mut failure).map_err(|_| {
-        failure.status.map_or(4, |status| 1000 + i32::from(status))
-    })?;
-    // The browser test needs no game socket or game server DNS lookup.
-    let (login, meta) = browser_route(&text)?;
-    let page = http.post(&dashboard_url(login), BROWSER_AGENT,
-        dashboard_body(meta, 0), &[]).map_err(|_| 2)?;
-    if !page.status.is_success() {
-        return Err(2000 + i32::from(page.status.as_u16()));
+    /// Port of "Send native token." (5.59 `0x14107D2D0`): an empty POST whose
+    /// redirects end on the sign-in result.
+    pub(crate) fn post(&mut self, url: &str) -> Result<String, Failure> {
+        let mut failure = Failure::at("token exchange");
+        let page = self.http.post(url, BROWSER_AGENT, String::new(), &[])
+            .map_err(|error| Failure::at("token exchange").classify(&error))?;
+        if !page.status.is_success() {
+            failure.response(&page, "HTTP error");
+            return Err(failure);
+        }
+        Ok(page.body)
     }
-    if trusted_host(&page.final_url).ok().as_deref() != Some("login.growtopiagame.com") {
-        return Err(6);
-    }
-    dashboard_provider(&page.body, apple)
-}
-
-#[cfg(any(test, target_os = "ios"))]
-fn dashboard_provider(body: &str, apple: bool) -> Result<String, i32> {
-    if let Ok(json) = serde_json::from_str::<Value>(body) {
-        return Err(if json["status"] == "failed" && json["message"].as_str()
-            .is_some_and(|text| text.to_ascii_lowercase().contains("try login again")) {
-            8
-        } else {
-            9
-        });
-    }
-    provider_link(body, apple).ok_or(3)
 }
 
 /// Describes a sign-in callback by its field names and value lengths. Values
@@ -792,28 +787,11 @@ fn ios_callback_shape_never_shows_values() {
 }
 
 #[test]
-fn ios_browser_retry_only_before_provider_selection() {
-    assert_eq!(dashboard_provider(r#"{"status":"failed","message":"Please try login again."}"#, false), Err(8));
-    assert_eq!(dashboard_provider(r#"{"status":"failed","message":"Denied"}"#, false), Err(9));
-    assert_eq!(dashboard_provider("<html></html>", true), Err(3));
-}
-
-#[test]
-fn ios_browser_maintenance() {
-    let base = "server|unresolved.invalid\nloginurl|login.growtopiagame.com\nmeta|sample\n";
+fn commented_maintenance_is_inactive() {
     for line in ["#maint|inactive", "maint|  ", "RTENDMARKERBS1001\nmaint|ignored"] {
-        assert_eq!(browser_route(&format!("{base}{line}")), Ok(("login.growtopiagame.com", "sample")));
+        assert_eq!(active_maintenance(line), None);
     }
-    assert_eq!(browser_route("maint|offline"), Err(5));
-    assert_eq!(browser_route("loginurl|other.invalid"), Err(6));
-}
-
-#[test]
-#[ignore = "contacts official discovery and dashboard without opening provider links"]
-fn ios_browser_live_dashboard() {
-    for apple in [false, true] {
-        assert_eq!(diagnostic_link(apple).map(|_| ()), Ok(()));
-    }
+    assert_eq!(active_maintenance("maint|offline"), Some("offline"));
 }
 
 #[test]

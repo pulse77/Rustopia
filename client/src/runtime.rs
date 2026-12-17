@@ -910,7 +910,7 @@ impl Client {
             self.endpoint = None;
             self.discovered_meta = None;
         }
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "ios"))]
         if self.auth_web {
             self.auth.begin_web();
             self.focused = None;
@@ -1464,12 +1464,7 @@ impl Client {
             }
             Action::WebSignIn => {
                 if self.live && !self.auth.state.is_busy() && !self.auth.state.is_authenticated() {
-                    #[cfg(target_os = "ios")]
-                    {
-                        self.focused = None;
-                        crate::ios::browser_test();
-                    }
-                    #[cfg(windows)]
+                    #[cfg(any(windows, target_os = "ios"))]
                     {
                         self.auth_web = true;
                         self.begin_auth();
