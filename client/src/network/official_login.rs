@@ -696,12 +696,11 @@ impl<'a> ProviderLogin<'a> {
         Ok(Self { route, google, apple, http })
     }
 
-    /// Port of "Send native token." (5.59 `0x14107D2D0`): an empty POST whose
-    /// redirects end on the sign-in result.
-    pub(crate) fn post(&mut self, url: &str) -> Result<String, Failure> {
-        let mut failure = Failure::at("token exchange");
-        let page = self.http.post(url, BROWSER_AGENT, String::new(), &[])
-            .map_err(|error| Failure::at("token exchange").classify(&error))?;
+    /// Open a page in the dashboard's HTTP session and return its final text.
+    pub(crate) fn get(&mut self, url: &str) -> Result<String, Failure> {
+        let mut failure = Failure::at("sign-in result");
+        let page = self.http.get(url, BROWSER_AGENT)
+            .map_err(|error| Failure::at("sign-in result").classify(&error))?;
         if !page.status.is_success() {
             failure.response(&page, "HTTP error");
             return Err(failure);

@@ -142,13 +142,13 @@ name is right.
 
 The iPhone client now signs in with `client/src/network/auth/ios_login.rs`:
 
-- One HTTP session requests the dashboard, offers its Google and Apple links,
-  and posts the returned values to `/<provider>/native/callback`. It tries info
-  first, then code. Values go only to the login host.
+- One HTTP session requests the dashboard and offers its Google and Apple links.
+  The first version posted the returned values to `/<provider>/native/callback`.
+  That was wrong; see the next section.
 - The reply uses the same parser as the Windows window. A token continues as
   the Windows `ltoken` login to the server from the same discovery response.
-- The address, its values and the reply are never shown or logged. Errors name
-  the field tried and a fixed reason.
+- The address, its values and the reply are never shown or logged. Errors use
+  fixed reasons.
 - The token stays in memory. Each app start needs a new sign-in.
 
 Not verified: a real exchange, whether the values allow a second attempt, the
@@ -158,3 +158,31 @@ without a linked Growtopia account is told to link it in the original game.
 Reproduce the synthetic check with
 `cargo test live_route_refuses -- --ignored`. Closely spaced runs get the
 dashboard's retry reply.
+
+## Correction: the official client opens the address as a page
+
+On build eca02af the live service refused both native/callback requests with
+real values. The native route belongs to the Google SDK sign-in, whose code is
+an ID token. It is unrelated to the browser return.
+
+Android 5.59 shows the browser return
+([disassembly](../../evidence/login-flow/android-5.59-deeplink.txt)):
+
+1. `Main.HandleDeeplink` passes the address without its scheme to
+   `NativeAppInterface.OnDeepLinkProcess`.
+2. `ConnectionScreenController` handles it as `OnGetDeeplinkData` (0x1B71C98)
+   while its state field is 1. It prefixes `https:` and parses the address.
+3. It builds `https://`, the discovered login host, `/` and the parsed path
+   with its query.
+4. It opens that address with the web view's plain load call, not the separate
+   POST call. The ordinary page reader then takes the result JSON.
+
+The client now does the same for a `/<google|apple>/<word>/callback` address,
+keeping the path and query unchanged and using only the login host. The 6
+character segment is probably mobile: with synthetic values, GET
+`/google/mobile/callback` answers HTTP 500, while GET on the native route
+answers 405. The client does not depend on that word.
+
+This is Android 5.59 evidence. The iOS 5.62 executable is encrypted, so its
+handling is inferred. A real sign-in result and game admission on iPhone are
+still unverified.
