@@ -4,6 +4,8 @@ mod avatar;
 mod avatar_animation;
 mod avatar_render;
 mod benchmark;
+mod control;
+mod mcp;
 mod dialog;
 mod dialog_view;
 #[cfg(test)]
@@ -43,6 +45,15 @@ fn main() {
 
 #[cfg(not(target_os = "ios"))]
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("mcp") {
+        std::process::exit(match mcp::serve() {
+            Ok(()) => 0,
+            Err(error) => {
+                eprintln!("growtopia-rs mcp: {error}");
+                1
+            }
+        });
+    }
     if let Err(error) = runtime::run(std::env::args().skip(1)) {
         eprintln!("growtopia-rs: {error}");
         std::process::exit(1);

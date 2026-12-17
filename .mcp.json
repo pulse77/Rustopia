@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "growtopia-rs": {
+      "command": "client/target/debug/growtopia-rs.exe",
+      "args": ["mcp"]
+    }
+  }
+}

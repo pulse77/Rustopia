@@ -52,6 +52,7 @@ struct Options {
     time: f32,
     size: (u32, u32),
     no_audio: bool,
+    control: bool,
     smoke: bool,
     write_save: Option<PathBuf>,
     discover: Option<(String, u16)>,
@@ -146,6 +147,7 @@ impl Options {
         let mut server = None;
         let mut discover = None;
         let mut live = false;
+        let mut control = false;
         let mut custom_auth = false;
         let mut auth_server = "http://127.0.0.1:17092/mock-auth".to_string();
         let mut auth_account_mode = false;
@@ -179,7 +181,7 @@ impl Options {
         let mut benchmark_samples = 120;
         let mut desktop_defaults = !cfg!(target_os = "ios");
         while let Some(arg) = args.next() {
-            desktop_defaults &= matches!(arg.as_str(), "--screen" | "--size" | "--no-audio" | "--assets" | "--save" | "--time");
+            desktop_defaults &= matches!(arg.as_str(), "--screen" | "--size" | "--no-audio" | "--assets" | "--save" | "--time" | "--control");
             match arg.as_str() {
                 "--benchmark" | "--benchmark-window" => {
                     benchmark_window = arg == "--benchmark-window";
@@ -244,6 +246,7 @@ impl Options {
                     )?)
                 }
                 "--live" => live = true,
+                "--control" => control = true,
                 "--game-version" => {
                     game_version = Some(args.next().ok_or("--game-version needs a value such as 5.63")?)
                 }
@@ -594,6 +597,7 @@ impl Options {
             time,
             size,
             no_audio,
+            control,
             smoke,
             write_save,
         })
@@ -1944,6 +1948,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         return Ok(());
     }
     let mut app = App::new();
+    if opts.control {
+        app.insert_resource(crate::control::start()?);
+    }
     #[cfg(feature = "mod-menu")]
     app.insert_resource(crate::mod_menu::ModMenu::load())
         .add_systems(Update, mod_menu_input.before(input).before(move_players));
@@ -1984,6 +1991,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             (
                 input.run_if(|check: Res<MenuCheck>| check.started.is_none()),
                 poll_network,
+                control,
                 move_players,
                 smoke,
                 draw,
@@ -2078,6 +2086,210 @@ fn check_live_menu(
     println!("menu-check: {result} after {}ms", started.elapsed().as_millis());
     check.started = None;
     exit.write(AppExit::Success);
+}
+
+/// Answers `--control` requests on the game thread. See control.rs and mcp.rs.
+fn control(
+    channel: Option<ResMut<crate::control::Channel>>,
+    mut client: ResMut<Client>,
+    time: Res<Time>,
+    mut commands: Commands,
+    mut exit: MessageWriter<AppExit>,
+) {
+    let Some(mut channel) = channel else { return };
+    let pending: Vec<_> = channel.requests.lock().unwrap().try_iter().collect();
+    for crate::control::Pending { request, reply } in pending {
+        let now = time.elapsed_secs();
+        let answer = match control_command(&mut client, &mut channel.held, &request, now, &mut commands) {
+            Ok(Some(value)) => value,
+            Ok(None) => {
+                let _ = reply.send(serde_json::json!({ "ok": true, "quitting": true }));
+                exit.write(AppExit::Success);
+                continue;
+            }
+            Err(error) => serde_json::json!({ "ok": false, "error": error }),
+        };
+        let _ = reply.send(answer);
+    }
+}
+
+fn control_command(
+    client: &mut Client,
+    held: &mut crate::control::Held,
+    request: &serde_json::Value,
+    now: f32,
+    commands: &mut Commands,
+) -> Result<Option<serde_json::Value>, String> {
+    use serde_json::json;
+    let int = |key: &str| request[key].as_i64().ok_or(format!("{key} is required"));
+    let tile = || -> Result<[i32; 2], String> { Ok([int("x")? as i32, int("y")? as i32]) };
+    let seconds = request["seconds"].as_f64().unwrap_or(0.5).clamp(0.05, 10.) as f32;
+    let cmd = request["cmd"].as_str().ok_or("cmd is required")?;
+    client.dirty = true;
+    if cmd == "quit" {
+        client.action(Action::Quit, now);
+        return Ok(None);
+    }
+    if cmd == "screenshot" {
+        let path = std::path::PathBuf::from(request["path"].as_str().ok_or("path is required")?);
+        if path.extension().and_then(|e| e.to_str()) != Some("png") {
+            return Err("screenshot path must end in .png".into());
+        }
+        if path.exists() {
+            return Err("screenshot output must be a new file".into());
+        }
+        commands
+            .spawn(bevy::render::view::screenshot::Screenshot::primary_window())
+            .observe(bevy::render::view::screenshot::save_to_disk(path.clone()));
+        return Ok(Some(json!({ "ok": true, "path": path })));
+    }
+    if cmd == "connect" {
+        if client.connection.is_some() {
+            return Err("already connected".into());
+        }
+        if client.page != Page::Online {
+            client.action(Action::Page(Page::Online), now);
+        }
+        client.action(Action::Toggle(99), now);
+        return Ok(Some(json!({ "ok": true, "note": "signing in with the saved login; poll status" })));
+    }
+    if cmd == "status" {
+        let mut out = json!({
+            "ok": true,
+            "page": format!("{:?}", client.page),
+            "message": client.message,
+            "authenticated": client.auth.state.is_authenticated(),
+            "signing_in": client.auth.state.is_busy() || client.login_screen.is_some(),
+            "connected": client.connection.is_some(),
+        });
+        if let Some(c) = &client.connection {
+            let s = &c.session;
+            out["state"] = json!(format!("{:?}", s.state));
+            out["hint"] = json!(s.interaction_hint);
+            if let Some(w) = &s.world {
+                out["world"] = json!({
+                    "name": String::from_utf8_lossy(&w.name),
+                    "width": w.width,
+                    "height": w.height,
+                });
+            }
+            if let Some(p) = s.avatars.local() {
+                out["player"] = json!({
+                    "name": p.name,
+                    "position": p.position,
+                    "tile": [((p.position[0] + p.size[0] / 2.) / 32.).floor(), ((p.position[1] + p.size[1] / 2.) / 32.).floor()],
+                    "dead": p.dead,
+                });
+            }
+            out["selected_item"] = json!(s.inventory.selected);
+        }
+        return Ok(Some(out));
+    }
+    if cmd == "console" {
+        let n = request["lines"].as_u64().unwrap_or(20).min(200) as usize;
+        let log = &client.selector.log;
+        return Ok(Some(json!({ "ok": true, "lines": log[log.len().saturating_sub(n)..] })));
+    }
+    match cmd {
+        "move" => {
+            let (left, right) = match request["direction"].as_str() {
+                Some("left") => (true, false),
+                Some("right") => (false, true),
+                _ => return Err("direction must be left or right".into()),
+            };
+            let jump = request["jump"].as_bool().unwrap_or(false);
+            *held = crate::control::Held {
+                input: crate::avatar::Input { left, right, jump, jump_pressed: jump },
+                until: now + seconds,
+            };
+            return Ok(Some(json!({ "ok": true, "seconds": seconds })));
+        }
+        "jump" => {
+            *held = crate::control::Held {
+                input: crate::avatar::Input { jump: true, jump_pressed: true, ..Default::default() },
+                until: now + seconds,
+            };
+            return Ok(Some(json!({ "ok": true, "seconds": seconds })));
+        }
+        "stop" => {
+            *held = Default::default();
+            return Ok(Some(json!({ "ok": true })));
+        }
+        "join" => {
+            let name = request["world"].as_str().ok_or("world is required")?;
+            crate::network::session_world_name(name)?;
+            if client.page != Page::WorldSelect {
+                return Err(format!("join needs the world selector, page is {:?}", client.page));
+            }
+            client.selector.name = name.to_string();
+            client.action(Action::EnterWorld, now);
+            return Ok(Some(json!({ "ok": true, "note": "joining; poll status" })));
+        }
+        "leave" => {
+            client.action(Action::LeaveWorld, now);
+            return Ok(Some(json!({ "ok": true })));
+        }
+        "select" => {
+            let id = int("item")? as u16;
+            client.action(Action::SelectItem(id), now);
+            let selected = client.connection.as_ref().map(|c| c.session.inventory.selected);
+            return Ok(Some(json!({ "ok": selected == Some(id), "selected_item": selected })));
+        }
+        _ => {}
+    }
+    let connection = client.connection.as_mut().ok_or("not connected")?;
+    let session = &mut connection.session;
+    match cmd {
+        "use_tile" => {
+            if let Some(id) = request["item"].as_u64() {
+                session.inventory.selected = id as u16;
+            }
+            let at = tile()?;
+            let sent = session.edit_tile(at)?;
+            Ok(Some(json!({ "ok": true, "sent": sent, "item": session.inventory.selected, "hint": session.interaction_hint })))
+        }
+        "activate" => {
+            let sent = session.activate_tile(tile()?)?;
+            Ok(Some(json!({ "ok": true, "sent": sent })))
+        }
+        "chat" => {
+            let text = request["text"].as_str().ok_or("text is required")?;
+            let sent = session.send_chat(text)?;
+            Ok(Some(json!({ "ok": true, "sent": sent })))
+        }
+        "inventory" => {
+            let items = session.items.clone();
+            let name = |id: u16| {
+                items.as_ref().and_then(|db| db.records.get(id as usize))
+                    .map(|r| String::from_utf8_lossy(&r.name).into_owned())
+            };
+            let stacks: Vec<_> = session.inventory.stacks.iter()
+                .map(|(id, s)| json!({ "item": id, "name": name(*id), "amount": s.amount }))
+                .collect();
+            Ok(Some(json!({ "ok": true, "selected_item": session.inventory.selected, "items": stacks })))
+        }
+        "tile" => {
+            let world = session.world.as_ref().ok_or("no loaded world")?;
+            let index = crate::interaction::index(world, tile()?)?;
+            let t = &world.tiles[index];
+            let name = |id: u16| {
+                session.items.as_ref().and_then(|db| db.records.get(id as usize))
+                    .map(|r| String::from_utf8_lossy(&r.name).into_owned())
+            };
+            let mut extra = t.extra.as_ref().map(|e| format!("{e:?}")).unwrap_or_default();
+            extra.truncate(400);
+            Ok(Some(json!({
+                "ok": true,
+                "index": index,
+                "foreground": t.foreground, "foreground_name": name(t.foreground),
+                "background": t.background, "background_name": name(t.background),
+                "parent": t.parent,
+                "flags": format!("0x{:04x}", t.flags),
+                "extra": extra,
+            })))
+        }
+        other => Err(format!("unknown command {other}")),
+    }
 }
 
 fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuCheck>) {
@@ -2412,6 +2624,7 @@ fn move_players(
     keys: Res<ButtonInput<KeyCode>>,
     window: Single<&Window, With<PrimaryWindow>>,
     mut client: ResMut<Client>,
+    control: Option<ResMut<crate::control::Channel>>,
     #[cfg(feature = "mod-menu")] mut mods: ResMut<crate::mod_menu::ModMenu>,
 ) {
     let no_audio = client.no_audio;
@@ -2444,19 +2657,29 @@ fn move_players(
         .connection
         .as_ref()
         .and_then(|c| c.session.standing_door());
+    // --control movement ignores window focus, so an automated client keeps moving
+    // in the background. Menus, chat and dialogs still block it.
+    let held = control.map_or_else(Default::default, |mut c| c.held.input(time.elapsed_secs()));
+    let held_ok = client.message.is_none()
+        && !client.hud.menu_open
+        && !client.hud.chat_open
+        && !client.connection.as_ref().is_some_and(|c| c.session.dialog.is_some());
     let up_pressed = keys.just_pressed(KeyCode::ArrowUp);
     let jump = active
         && (keys.pressed(KeyCode::Space)
             || keys.pressed(KeyCode::KeyW)
             || (door.is_none() && keys.pressed(KeyCode::ArrowUp)));
     let input = crate::avatar::Input {
-        left: active && (keys.pressed(KeyCode::KeyA) || keys.pressed(KeyCode::ArrowLeft)),
-        right: active && (keys.pressed(KeyCode::KeyD) || keys.pressed(KeyCode::ArrowRight)),
-        jump,
+        left: active && (keys.pressed(KeyCode::KeyA) || keys.pressed(KeyCode::ArrowLeft))
+            || held_ok && held.left,
+        right: active && (keys.pressed(KeyCode::KeyD) || keys.pressed(KeyCode::ArrowRight))
+            || held_ok && held.right,
+        jump: jump || held_ok && held.jump,
         jump_pressed: jump
             && (keys.just_pressed(KeyCode::KeyW)
                 || keys.just_pressed(KeyCode::ArrowUp)
-                || keys.just_pressed(KeyCode::Space)),
+                || keys.just_pressed(KeyCode::Space))
+            || held_ok && held.jump_pressed,
     };
     let client = &mut *client;
     let no_audio = client.no_audio;

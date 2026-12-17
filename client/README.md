@@ -359,6 +359,20 @@ file on exit. Existing output files are refused. Combined with `--save FILE`, th
 export preserves that file's untouched credential bytes, checksums and unknown
 records. It is the only output that can contain a password.
 
+## Automated control (MCP)
+
+`growtopia-rs --control` opens a local control channel: a random 127.0.0.1 port and token,
+written to `%LOCALAPPDATA%\GrowtopiaRewrite\control.json`. `growtopia-rs mcp` is a Model
+Context Protocol server on stdio that drives that client. The workspace `.mcp.json` registers
+it for Claude Code as `growtopia-rs` (build with `cargo build` first).
+
+Tools: `launch`, `status`, `connect`, `join_world`, `leave_world`, `move`, `jump`, `stop`,
+`select_item`, `use_tile`, `activate_tile`, `read_tile`, `inventory`, `console`, `chat`,
+`screenshot` and `quit`. They use the same calls as the menus and keys, and movement works
+while the window is in the background. `connect` uses only the login saved in Windows
+Credential Manager and never types a password. On the live server, `chat` and placing items
+act on the real account.
+
 `--check-live-menu [--world NAME [--stay SECONDS] [--screenshot NEW.png]]` drives the
 visible Live menu: Play Online, then Connect with the saved login. With `--world` it also
 enters that world, waits `--stay` seconds (default 3), saves a window screenshot to a new
