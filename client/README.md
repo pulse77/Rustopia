@@ -49,7 +49,8 @@ See [modern item integration](../docs/archive/5.59/modern-items-integration.md).
 
 The ordinary unequipped avatar now composes separate arms, legs, facial layers
 and a silhouette shadow, with recovered idle/walk/air animation. Equipment and
-special poses remain incomplete. Evidence and coverage are in
+special poses, such as instrument dances and sitting on chairs, remain incomplete
+(see the [emote gaps](../docs/research/emotes.md#known-gaps)). Evidence and coverage are in
 [`docs/research/avatar-rendering-research/README.md`](../docs/research/avatar-rendering-research/README.md).
 
 ## Server address

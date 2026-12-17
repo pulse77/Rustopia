@@ -76,19 +76,36 @@ Files are in `docs/evidence/emote-animation/`. The helpers take the automation v
   27 pairs were compared by eye, six of them facing left. This found the thumbs and the dab's missing arm.
   Pictures are not retained; they support layout, not timing.
 
-Not measured: how particles move after their first frame (read from 140163b38, compared only in stills), the
-tear's drawing, sounds, emotes during punching or building, and any emote with clothing worn.
-
 REA 7.1.0 confirmed the executable's hash and function table. Its own Ghidra import exceeded the 330 s limit,
 so the function evidence comes from the project's existing Ghidra database.
 
 ## Known gaps
 
-- Dancing with an instrument: guitars 1570, 1710, 1712, 6044 (1400c1a24), tambourine 1714 (1400c1d14),
-  saxophone 4644 (1400c1f1c), lyres 7246 and 7996 (1400c2338), with note particles 22 and 23.
-- Sparks (particle 163) and lights while dancing with hand 3300, feet 6780 or back 7670, the beat sounds of
-  hand 3594, and the facepalm rockets of shirt 1780.
-- Dancing by itself after 3 s near tile 6300, sitting on chairs after 2 s (14027ba8c, 1400de030) and the pose
-  in a bed (1400dd354).
-- States 3, 17, 19, 20 and 23, spinning hats (+131c) and the bobbing of special equipment (1400ac9f4).
-- Any difference in live 5.62. This needs a capture of `OnAction` and a recording from that client.
+Not implemented. With these items or places our client plays the plain emote, or nothing:
+
+- **Instrument dances:** guitars 1570, 1710, 1712, 6044 (1400c1a24), tambourine 1714 (1400c1d14), saxophone
+  4644 (1400c1f1c), lyres 7246 and 7996 (1400c2338). All but the tambourine add note particles 22 or 23;
+  7996 also sets face 21. 1400d6708 picks the dance from the held item.
+- **Item effects:** sparks (particle 163, 1400d64bc) and lights while dancing or dabbing with hand 3300, feet
+  6780 or back 7670, the beat sounds of hand 3594 (1400d62f8), and the facepalm rockets of shirt 1780.
+- **Automatic poses:** dancing after 3 s near tile 6300, sitting on chairs after 2 s (14027ba8c, 1400de030)
+  and lying in a bed (1400dd354).
+- **States 3, 17, 19, 20 and 23:** not all of their triggers are known.
+- **Equipment motion:** spinning hats (+131c) and the bobbing of special equipment (1400ac9f4).
+
+Implemented from the code, but not measured against the running client:
+
+- **Particle movement** after the first frame (140163b38), compared only in stills.
+- **Tears:** their timing and start are measured, their drawing is not.
+- **Sounds** of /fp and /furious.
+- **Clothes:** every recording used an avatar without clothes. The sleeve color of the thumbs, head offsets
+  of hats and face items, and the held-item rules for /dab and /fp are unconfirmed.
+- **Punching and building:** we cancel the emote, because they are states 4 and 5. No recording.
+- **Other players:** they use the same code, and `network/trade.rs` has one test. Native was recorded for the
+  local avatar only.
+
+Live 5.62 is unchecked. Timing, drawing and item effects may differ, and emotes it starts by another route
+would have been missed. This needs a capture of `OnAction` and a recording from that client.
+
+Suggested order: instrument dances and chairs first. Their native functions are known, so they can be recorded
+with `record.py` and replayed like the others.
