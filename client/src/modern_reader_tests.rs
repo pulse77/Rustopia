@@ -97,6 +97,24 @@ fn heart_monitor_preserves_owner_and_checks_name_length() {
         Some(TileExtra::HeartMonitor { owner: 77, name }) if name == b"ABC"));
 }
 #[test]
+fn world_version_28_reads_the_v27_layout_and_six_trailing_bytes() {
+    let items = db();
+    let sign = hex(include_str!("../test-fixtures/modern559/sign-tile.hex"));
+    let mut bytes = modern_map(&[sign]);
+    bytes[..2].copy_from_slice(&28u16.to_le_bytes());
+    // v27 layout must not accept a v28 map without its tail, and vice versa.
+    assert!(World::parse_for_profile(&bytes, &items, ProtocolVersion::Modern562).is_err());
+    bytes.extend_from_slice(&[0, 0, 0xb0, 0x0e, 0, 0]);
+    let world = World::parse_for_profile(&bytes, &items, ProtocolVersion::Modern562).unwrap();
+    assert_eq!(world.version, 28);
+    assert_eq!(world.serialization.as_ref().unwrap().v28_tail, Some([0, 0, 0xb0, 0x0e, 0, 0]));
+    bytes[..2].copy_from_slice(&27u16.to_le_bytes());
+    assert!(World::parse_for_profile(&bytes, &items, ProtocolVersion::Modern562).is_err());
+    bytes[..2].copy_from_slice(&29u16.to_le_bytes());
+    assert!(World::parse_for_profile(&bytes, &items, ProtocolVersion::Modern562).is_err());
+}
+
+#[test]
 fn modern559_tiles_align_and_public_lock_updates_atomically() {
     let items = db();
     let lock = hex(include_str!(
@@ -167,7 +185,7 @@ fn modern559_unrecovered_layouts_are_explicit_errors() {
     let items = db();
     let bytes = modern_map(&[vec![0; 8]]);
     let mut wrong_version = bytes.clone();
-    wrong_version[..2].copy_from_slice(&28u16.to_le_bytes());
+    wrong_version[..2].copy_from_slice(&29u16.to_le_bytes());
     assert!(
         World::parse_for_profile(&wrong_version, &items, ProtocolVersion::Modern562)
             .unwrap_err()

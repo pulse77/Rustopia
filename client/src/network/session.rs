@@ -772,7 +772,8 @@ impl Session {
                     Err(error) if self.profile.modern() => {
                         // A bad destination map does not invalidate the authenticated session.
                         self.activation_reply("map rejected");
-                        self.log.event(format_args!("map rejected: bytes={}", update.extension.len()));
+                        self.log.event(format_args!("map rejected: bytes={} error={error}", update.extension.len()));
+                        save_rejected_map(update.extension);
                         self.world_entry_error = Some(error);
                         self.request_selector();
                         return Ok(());
@@ -2655,3 +2656,20 @@ mod tests {
 }
 
 pub(super) enum Rejection { Expired, Rejected }
+
+/// Keeps a rejected world map in this user's own LocalAppData for offline
+/// diagnosis. Maps can contain world and player names, so the files stay
+/// private and are never uploaded or committed.
+fn save_rejected_map(bytes: &[u8]) {
+    if cfg!(test) {
+        return;
+    }
+    let dir = crate::storage::root().join("logs/rejected-maps");
+    let ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis();
+    if std::fs::create_dir_all(&dir).is_ok() {
+        let _ = std::fs::write(dir.join(format!("map-{ms}.bin")), bytes);
+    }
+}

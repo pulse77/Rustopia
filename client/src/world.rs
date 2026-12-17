@@ -24,6 +24,9 @@ pub struct ModernWorldSerialization {
     pub current_weather: u16,
     /// Fixed bytes before and after the variable object records.
     pub suffix: [u8; 36],
+    /// World version 28 (live 5.63) appends six bytes after the suffix. Their
+    /// meaning is unknown; two live maps both carried `00 00 b0 0e 00 00`.
+    pub v28_tail: Option<[u8; 6]>,
     pub modifiers: Vec<String>,
     pub tracks: std::collections::BTreeMap<u8, MotionTrack>,
     /// False until modern map object-counter boundaries have independent evidence.
@@ -430,7 +433,8 @@ impl World {
         let version = r.u16()?;
         let supported = match profile {
             ProtocolVersion::Legacy2994 => (1..=11).contains(&version),
-            ProtocolVersion::Modern562 => version == 27,
+            // 5.63 sends 28: the v27 layout plus six trailing bytes.
+            ProtocolVersion::Modern562 => version == 27 || version == 28,
         };
         if !supported {
             return Err(format!("unsupported world version {version}"));
@@ -500,6 +504,11 @@ impl World {
             let mut suffix = [0; 36];
             suffix[..20].copy_from_slice(&bytes[table_start..table_start + 20]);
             suffix[20..].copy_from_slice(r.take(16)?);
+            let v28_tail = if version >= 28 {
+                Some(<[u8; 6]>::try_from(r.take(6)?).unwrap())
+            } else {
+                None
+            };
             let mut seen = std::collections::HashSet::new();
             if objects
                 .iter()
@@ -513,6 +522,7 @@ impl World {
                 base_weather: u16::from_le_bytes([suffix[20], suffix[21]]),
                 current_weather: u16::from_le_bytes([suffix[24], suffix[25]]),
                 suffix,
+                v28_tail,
                 modifiers: Vec::new(),
                 tracks: Default::default(),
                 object_counter_verified: false,
