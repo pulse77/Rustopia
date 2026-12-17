@@ -1597,6 +1597,15 @@ impl Session {
             if let Some((point, angle)) = player.splash.take().filter(|_| !player.invisible) {
                 self.avatars.effects.emit_splash(point, angle);
             }
+            if let Some(point) = player.ouch.take().filter(|_| !player.invisible) {
+                self.avatars.effects.emit_ouch(point);
+            }
+            for bounce in std::mem::take(&mut player.springs) {
+                let effects = &mut self.avatars.effects;
+                if crate::hazards::spring(world, items, player, bounce, now, &mut self.tile_sounds, effects) {
+                    self.outgoing.push_back(crate::interaction::request(7, 0, [0.; 2], bounce.0));
+                }
+            }
             let center = player.position[0] + player.size[0] * 0.5;
             let bottom = player.position[1] + player.size[1];
             let jitter = self.avatars.effects.jitter();

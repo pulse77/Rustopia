@@ -158,6 +158,8 @@ fn connects(
 
 /// E, SE, S, SW, W, NW, N, NE; Windows 1402a2228.
 pub const WATER: u16 = 0x400;
+/// Burning tiles hurt on contact, whatever their foreground.
+pub const FIRE: u16 = 0x1000;
 
 pub fn water_frame(world: &World, x: i32, y: i32) -> u16 {
     // DrawWater uses the flag atlas even on tiles with no foreground.
@@ -270,7 +272,11 @@ pub fn timed_world_frame(
                 frame[0] += phase();
             }
         }
-        33 | 47 | 48 | 75 if active => frame[0] += 1,
+        // 1402bf30a: bumpers and springs show their hit frame until the effect timer ends.
+        7 | 24 | 108 if crate::hazards::remaining_ms(tile, now) > 0 => {
+            frame[0] += if item.visual_effect == 20 { 2 } else { 1 };
+        }
+        33 | 47 | 48 | 70 | 75 if active => frame[0] += 1,
         36 => {
             if let Some(crate::world::TileExtra::Known { kind: 8, bytes }) = &tile.extra {
                 if let Some(&face) = bytes.first().filter(|&&v| v < 6) {
@@ -716,6 +722,26 @@ mod map_tests {
             assert_eq!(sample(&db, 400), [x, y]);
             db.records[2].audio_volume = 400;
         }
+    }
+
+    #[test]
+    fn bounced_tiles_show_their_hit_frame_until_the_timer_ends() {
+        let (mut w, mut db) = fixture();
+        w.tiles[12].foreground = 2;
+        let [x, y] = world_frame(&w, &db, 12, false);
+        w.tiles[12].effect_timer = std::time::Duration::from_millis(1200);
+        let mut sample = |action, effect, flags, ms| {
+            (db.records[2].action, db.records[2].visual_effect) = (action, effect);
+            w.tiles[12].flags = flags;
+            let frame = timed_world_frame(&w, &db, 12, false, std::time::Duration::from_millis(ms));
+            assert_eq!(frame[1], y);
+            frame[0] - x
+        };
+        for action in [7, 24, 108] {
+            assert_eq!([sample(action, 0, 0, 1000), sample(action, 0, 0, 1200)], [1, 0]);
+            assert_eq!(sample(action, 20, 0, 1000), 2);
+        }
+        assert_eq!([sample(70, 0, 0x40, 1000), sample(70, 0, 0, 1000)], [1, 0]);
     }
 
     #[test]

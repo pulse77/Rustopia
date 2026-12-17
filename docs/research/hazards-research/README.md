@@ -1,5 +1,7 @@
 # Lava hurt and death slice
 
+Update 2026-12-17: [knockback-tiles.md](knockback-tiles.md) extends this to Acid, cactus-like blocks, bumpers, springs, switched traps and burning tiles, with native 2.994 recordings. It supersedes the gaps listed below for flag-dependent hazards, "ouch" hazards and hurt particles.
+
 Implemented 2026-10-11 in the existing Rust client and supplied private-server fixture. See [the recovery report](lava-contact.md) and its retained Ghidra results for Windows addresses and confidence. Verified annotations were saved in `GrowtopiaReversal-v2.994` on the explicit Windows program.
 
 ## Implemented behavior
