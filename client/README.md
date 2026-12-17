@@ -267,6 +267,34 @@ named custom submit buttons are supported; URL/special buttons remain unsupporte
 See [inventory dialog completion](../docs/research/inventory-dialog-completion/README.md)
 and [earlier dialog recovery](../docs/research/dialog-research/README.md).
 
+## Admin menu (mod menu)
+
+F1 opens a developer/admin panel (cargo feature `mod-menu`, on by default; build
+with `--no-default-features` to leave it out). Its source is `src/mod_menu/`; the
+game only exposes neutral hooks (`avatar::controls`, `network::diagnostics`,
+`Players::camera_focus`) whose defaults are the recovered native values, so the
+native replay tests run unchanged with the menu idle.
+
+- **Move:** fly (arrows/WASD, S or Down descends), noclip, extra or infinite air
+  jumps, surface overrides, freecam, teleport (Shift+click), the pathfinder
+  (Ctrl+click; fly routes or simulated walk/jump routes) and per-world waypoints.
+- **Combat:** god mode ignores only the client's own contact deaths; server kills
+  (OnKilled, freeze state 2) still apply. Anti-knockback can still report hurt to
+  the server. Anti-bounce covers bumpers and springs/launchers separately.
+- **Physics:** sliders for every movement constant, the movement packet gap,
+  interaction reach (punch/place/wrench distance, native 64px) and an extra
+  dropped-item pickup margin.
+- **Vision:** grid, collision, hazard and edit-rights overlays, hitboxes, tile
+  inspector, item/player info, layer and weather hiding, minimap and tile search.
+- **Auto:** auto-harvest, auto-farm over an Alt+dragged area, and a recorder that
+  stores game actions (movement input, edits, activations, chat), not mouse clicks.
+- **Network/Debug:** packet viewer with credential redaction, raw packets, fake
+  incoming packets, simulated latency/jitter/loss, server-correction (desync)
+  view, pause/step/time scale and native trace replay.
+
+Everything that changes what the server sees is enabled only on private or
+loopback endpoints. Settings are saved to `%LOCALAPPDATA%\GrowtopiaRewrite\mods.json`.
+
 ## Run the built client
 
 `dist/growtopia-rs.exe` is the built executable. Its window title is

@@ -6,8 +6,10 @@ use std::{collections::BTreeMap, time::Duration};
 
 #[path = "swimming.rs"]
 pub(crate) mod swimming;
+#[path = "avatar_controls.rs"]
+pub mod controls;
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Input {
     pub left: bool,
     pub right: bool,
@@ -101,6 +103,10 @@ pub struct Player {
     pub pending_sounds: std::collections::VecDeque<&'static str>,
     pub contact_death: Option<[i32; 2]>,
     pending_flags: u32,
+    /// Settings this controller reads for the local avatar; defaults are native.
+    pub controls: controls::Controls,
+    /// Air jumps from `controls.air_jumps` left until the next landing.
+    bonus_jumps: u8,
     hand_tile: [i32; 2],
     hand_item: u16,
     remote: Option<(Movement, Movement, Duration)>,
@@ -213,6 +219,8 @@ impl Player {
             splash: None,
             contact_death: None,
             pending_flags: 0,
+            controls: Default::default(),
+            bonus_jumps: 0,
             hand_tile: [-1; 2],
             hand_item: 0,
             remote: None,
@@ -341,7 +349,7 @@ impl Player {
         offset: [f32; 2],
         vertical: bool,
     ) -> Result<(), String> {
-        if self.state[0] & (1 | 1 << 11) != 0 || self.frozen {
+        if self.state[0] & (1 | 1 << 11) != 0 || self.frozen || self.controls.noclip {
             return Ok(());
         }
         let pos = [self.position[0] + offset[0], self.position[1] + offset[1]];
@@ -378,7 +386,12 @@ impl Player {
             .ok_or("contact item missing metadata")?;
         let active = tile.flags & 0x40 != 0;
         let trap = item.extension_v9.is_some_and(|words| words[0] & 0x8000 != 0);
-        if (item.action == 6 || active && (item.action == 45 || trap)) && self.state[0] & (1 << 10) == 0 {
+        let contact = self.controls.contact;
+        let tuning = self.controls.tuning;
+        if (item.action == 6 || active && (item.action == 45 || trap))
+            && self.state[0] & (1 << 10) == 0
+            && contact.lethal
+        {
             if !self.dead {
                 self.set_freeze_state(2);
                 self.killed();
@@ -396,14 +409,28 @@ impl Player {
             None
         };
         if let Some(hurt) = hurt.filter(|_| self.state[0] & (1 << 9) == 0) {
-            self.knock_back(hurt, vertical);
-            return Ok(false);
+            match contact.hurt {
+                controls::HurtResponse::Apply => {
+                    self.knock_back(hurt, vertical);
+                    return Ok(false);
+                }
+                // No knockback: report the hurt once per flash and treat the tile as a block.
+                controls::HurtResponse::Absorb => {
+                    if self.hurt_flash <= 0. && !self.dead {
+                        self.hurt_visual(hurt);
+                        self.pending_flags |= hurt as u32;
+                        self.force_send = true;
+                    }
+                }
+                controls::HurtResponse::Ignore => {}
+            }
         }
         let gravity = self.movement.map_or(1000., |m| m.gravity);
-        if item.action == 24 {
+        if item.action == 24 && contact.bumpers {
             let center = self.center();
             let away = (center[1] - (at[1] as f32 * 32. + 16.)).atan2(center[0] - (at[0] as f32 * 32. + 16.));
-            self.velocity = [away.cos() * 500., away.sin() * 500.];
+            let speed = tuning.bumper_speed;
+            self.velocity = [away.cos() * speed, away.sin() * speed];
             self.bounced(at, item);
             self.pending_flags |= 0x20000;
             self.footing.slick = true;
@@ -411,7 +438,8 @@ impl Player {
             return Ok(false);
         }
         if vertical {
-            let spring = matches!(item.action, 7 | 108) || active && tile.foreground == STEAM_LAUNCHER;
+            let spring = (matches!(item.action, 7 | 108) || active && tile.foreground == STEAM_LAUNCHER)
+                && contact.springs;
             if !spring
                 || gravity <= 0.
                 || self.velocity[1] < 0.
@@ -419,11 +447,12 @@ impl Player {
             {
                 return Ok(true);
             }
-            self.velocity[1] = -800.;
+            let spring_speed = tuning.spring_speed;
+            self.velocity[1] = -spring_speed;
             if item.action == 108 {
                 // The bounce grows with the square of the last displayed fall speed.
                 self.jelly = (self.shown_fall / 400.).powi(2);
-                self.velocity[1] = (self.jelly * 1.5 * -800.).min(-531.25);
+                self.velocity[1] = (self.jelly * 1.5 * -spring_speed).min(-531.25 * spring_speed / 800.);
             }
             self.bounced(at, item);
             return Ok(false);
@@ -459,7 +488,7 @@ impl Player {
         if action == 135 {
             self.ghost_block = Some([index as i32 % world.width as i32, index as i32 / world.width as i32]);
         }
-        if action == 144 {
+        if action == 144 && !self.controls.surfaces.ignore_conveyors {
             let push = swimming::belt_step(tile, &mut self.belt_time, dt);
             let side = [push.signum() as f32, 0.];
             for _ in 0..push.abs() {
@@ -476,17 +505,21 @@ impl Player {
             }
         }
         self.footing.land(tile, items, &self.clothing);
+        let surfaces = self.controls.surfaces;
+        self.footing.slick &= !surfaces.ignore_slippery;
+        self.footing.sticky &= !surfaces.ignore_sticky;
         Ok(())
     }
     /// Windows 1402447dc (side) and 14024465c (above or below).
     fn knock_back(&mut self, hurt: Hurt, vertical: bool) {
+        let tuning = self.controls.tuning;
         if vertical {
             self.velocity[1] = if self.movement.is_some_and(|m| m.gravity <= 0.) {
                 -50.
             } else if self.velocity[1] < 0. {
                 -self.velocity[1]
             } else {
-                -800.
+                -tuning.knockback_lift
             };
             self.grounded = false;
             if self.velocity[0] == 0. {
@@ -497,7 +530,7 @@ impl Player {
         }
         if vertical || !self.hurt_control {
             let side = if self.velocity[0] < 0. { -1. } else { 1. };
-            self.velocity[0] = side * self.velocity[0].abs().max(300.);
+            self.velocity[0] = side * self.velocity[0].abs().max(tuning.knockback_speed);
         }
         self.hurt_control |= vertical;
         self.hurt_visual(hurt);
@@ -583,7 +616,12 @@ impl Player {
                     self.facing_left = end.flags & 0x10 != 0;
                 }
             }
-        } else if !self.frozen {
+        } else if !self.frozen || self.controls.surfaces.ignore_freeze {
+            let controls = self.controls;
+            let tuning = controls.tuning;
+            if let Some(speed) = controls.fly {
+                return self.fly(input, world, items, dt, speed);
+            }
             // Keep native per-update prediction from growing with the CPU renderer's
             // frame time. This subdivision is a rewrite timing policy, not evidence
             // that the original runs at a fixed 60 Hz. Sending stays once per frame.
@@ -600,9 +638,17 @@ impl Player {
                 swim_limit: 125.,
                 gravity: 1000.,
             });
+            let params = MovementParameters {
+                acceleration: params.acceleration * tuning.acceleration_scale,
+                speed_limit: params.speed_limit * tuning.speed_scale,
+                swim_limit: params.swim_limit * tuning.swim_speed_scale,
+                gravity: params.gravity * tuning.gravity_scale,
+            };
             // Only the targeted character-state packet can authorize this path.
             let phase = self.movement.is_some() && self.state[0] & 1 != 0;
-            let steps = (dt / 0.019).ceil().max(1.) as usize;
+            // Noclip passes walls the same way, without the ghost's speed and jump rules.
+            let free = phase || controls.noclip;
+            let steps = (dt / tuning.step_seconds).ceil().max(1.) as usize;
             let dt = dt / steps as f32;
             let jammed = swimming::antigravity(world);
             let mars = crate::world_view::active_weather(world) == 7;
@@ -616,7 +662,8 @@ impl Player {
                 };
                 self.shown_fall = self.velocity[1];
                 let center = swimming::center_tile(world, self);
-                let wet = center.is_some_and(|t| t.flags & crate::tile_visuals::WATER != 0);
+                let wet = center.is_some_and(|t| t.flags & crate::tile_visuals::WATER != 0)
+                    && !controls.surfaces.ignore_water;
                 let reduced = wet || center.is_some_and(|t| t.foreground == 0x1f10);
                 let floaty = jammed || center.is_some_and(|t| t.foreground == 0x1a5c);
                 let previous_ground = self.grounded;
@@ -648,6 +695,7 @@ impl Player {
                 let mut ledge = previous_ground && !self.grounded;
                 if self.grounded {
                     self.air_jump = self.state[0] & 2 != 0;
+                    self.bonus_jumps = controls.air_jumps;
                     self.hurt_control = false;
                     if self.velocity[1] > 0. {
                         self.velocity[1] = 0.;
@@ -656,13 +704,13 @@ impl Player {
                     // Windows 1402418a4: antigravity replaces, rather than stacks with, Mars.
                     // Both scale the early-release and hurt terms too (parity-2994 traces).
                     let low_gravity = if floaty {
-                        0.375
+                        tuning.antigravity_scale
                     } else if mars {
-                        0.75
+                        tuning.mars_scale
                     } else {
                         1.
                     };
-                    let vertical_scale = if reduced { 0.3 } else { 1.0 };
+                    let vertical_scale = if reduced { tuning.water_scale } else { 1.0 };
                     let glide = if params.gravity > 0.
                         && !wet
                         && self.velocity[1] > 0.
@@ -670,7 +718,7 @@ impl Player {
                         && self.state[0] & (1 << 16) == 0
                         && (self.state[1] & (1 << 18) != 0 || swimming::glides(&self.clothing))
                     {
-                        0.3
+                        tuning.glide_scale
                     } else {
                         1.
                     };
@@ -679,9 +727,9 @@ impl Player {
                     }
                     let mut gravity = (params.gravity
                         + if self.velocity[1] < 0. && !input.jump {
-                            5000.
+                            tuning.release_gravity
                         } else if self.hurt_control {
-                            4250.
+                            tuning.hurt_gravity
                         } else {
                             0.
                         })
@@ -690,7 +738,7 @@ impl Player {
                         * low_gravity
                         * vertical_scale;
                     self.jelly *= 0.5625;
-                    let mut fall_limit = 400. * vertical_scale;
+                    let mut fall_limit = tuning.fall_limit * vertical_scale;
                     if wet && self.footing.floating() {
                         (gravity, fall_limit) = (0., 0.);
                     }
@@ -706,7 +754,9 @@ impl Player {
                 }
                 let mut acceleration = 0.;
                 if self.state[0] & (1 << 11) == 0 {
-                    let reverse = if self.state[1] & (1 << 11) != 0 {
+                    let reverse = if self.state[1] & (1 << 11) != 0
+                        && !controls.surfaces.ignore_reversed_controls
+                    {
                         -1.
                     } else {
                         1.
@@ -735,9 +785,11 @@ impl Player {
                 }
                 if acceleration == 0. && !self.hurt_control && !self.footing.slick {
                     // Windows 140240ecc uses the default 1200 here, not the player's own rate.
-                    self.velocity[0] = approach(self.velocity[0], 1200. * dt);
+                    self.velocity[0] = approach(self.velocity[0], tuning.friction * dt);
                 }
-                self.velocity[0] = swimming::conveyor(self.velocity[0], speed_limit, center, items);
+                if !controls.surfaces.ignore_conveyors {
+                    self.velocity[0] = swimming::conveyor(self.velocity[0], speed_limit, center, items);
+                }
                 // Contact changes the velocity before the sweep. An ordinary ceiling does not:
                 // it only blocks the position steps, preserving negative vy.
                 let predicted_x = (self.velocity[0] * dt).clamp(-32., 32.);
@@ -762,24 +814,32 @@ impl Player {
                 // A fresh underwater press is independent of floor and double-jump charges.
                 // Android ProcessJumpKey / Windows 14024bcd8. Only real water sends bit 20.
                 let stroke = (wet || floaty) && (self.velocity[1] > 0. || self.footing.floating());
-                if input.jump_pressed && input.jump && (from_support || self.air_jump || phase || stroke) {
+                // Extra air jumps from the controls, used only when no native jump applies.
+                let bonus = !from_support && !self.air_jump && !stroke && self.bonus_jumps > 0;
+                if input.jump_pressed && input.jump && (from_support || self.air_jump || phase || stroke || bonus) {
                     // 14024bec9 grants the extra jump before OnJump consumes an airborne one.
                     if floaty || center.is_some_and(|t| t.foreground == 0x1f10) {
                         self.air_jump = true;
                     }
                     // 1402451f4: a ghost's press in mid-air reports a jump without lifting it.
                     // Moderators are the exception (avatar+221, +222), which the client does not track.
-                    if from_support || self.air_jump || stroke {
+                    if from_support || self.air_jump || stroke || bonus {
                         // 140244ee0 spends the charge on every airborne jump, strokes and ledges included.
                         if !self.grounded {
-                            self.air_jump = false;
+                            if bonus {
+                                if self.bonus_jumps != controls::UNLIMITED_AIR_JUMPS {
+                                    self.bonus_jumps -= 1;
+                                }
+                            } else {
+                                self.air_jump = false;
+                            }
                         }
                         self.grounded = false;
                         self.pose.jumped();
                         let weak = reduced
                             || self.footing.sticky
                             || swimming::soft_ground(world, items, self)?;
-                        self.velocity[1] = if weak { -270. } else { -450. };
+                        self.velocity[1] = if weak { -tuning.weak_jump_speed } else { -tuning.jump_speed };
                     }
                     if wet {
                         self.pending_flags |= 0x100000;
@@ -789,7 +849,7 @@ impl Player {
                     // recording. The legacy packet wrapper still sends promptly.
                 }
                 let mut delta = [self.velocity[0] * dt, self.velocity[1] * dt];
-                if phase {
+                if free {
                     // Windows 14023e024 bypasses horizontal collision, and
                     // vertical collision while jump is held. Retain map bounds.
                     for axis in 0..if input.jump { 2 } else { 1 } {
@@ -811,6 +871,46 @@ impl Player {
         self.cross_water(wet, dt);
         self.pose.medium = crate::avatar_animation::Medium { wet, limit: if wet { 125. } else { 250. } };
         self.animate(self.grounded && self.velocity[1] >= 0., dt);
+        Ok(())
+    }
+    /// Free flight: no gravity, the velocity comes from `controls.steer` (or the movement
+    /// keys) and the avatar stays where it is without one. Walls still block unless noclip.
+    fn fly(&mut self, input: Input, world: &World, items: &ItemDatabase, dt: f32, speed: f32) -> Result<(), String> {
+        let dt = if dt.is_finite() { dt.clamp(0., 0.1) } else { 0. };
+        let velocity = self.controls.steer.unwrap_or_else(|| {
+            let x = (input.right as i32 - input.left as i32) as f32;
+            let y = -(input.jump as i32 as f32);
+            let length = x.hypot(y).max(1.);
+            [x / length * speed, y / length * speed]
+        });
+        self.velocity = velocity;
+        self.grounded = false;
+        self.air_jump = false;
+        self.jelly = 0.;
+        self.hurt_control = false;
+        if velocity[0] != 0. {
+            self.facing_left = velocity[0] < 0.;
+        }
+        let wet = swimming::center_tile(world, self).is_some_and(|t| t.flags & crate::tile_visuals::WATER != 0);
+        self.cross_water(wet, dt);
+        let delta = [velocity[0] * dt, velocity[1] * dt];
+        if self.controls.noclip {
+            for axis in 0..2 {
+                let limit = [world.width, world.height][axis] as f32 * 32. - self.size[axis];
+                self.position[axis] = (self.position[axis] + delta[axis]).clamp(0., limit.max(0.));
+            }
+        } else {
+            let step = [delta[0].clamp(-32., 32.), delta[1].clamp(-32., 32.)];
+            self.touch_tiles(world, items, [step[0].round(), 0.], false)?;
+            self.touch_tiles(world, items, [0., step[1].round()], true)?;
+            if !self.dead {
+                // Contact may have bounced the avatar; flight keeps its own course.
+                self.velocity = velocity;
+            }
+            self.sweep(world, items, delta)?;
+        }
+        self.pose.medium = crate::avatar_animation::Medium { wet, limit: self.controls.tuning.speed_scale * 250. };
+        self.animate(false, dt);
         Ok(())
     }
     fn animate(&mut self, grounded: bool, dt: f32) {
@@ -979,7 +1079,7 @@ impl Player {
         self.hand_tile = [-1; 2];
         self.hand_item = 0;
         self.force_send = false;
-        self.next_send = now + Duration::from_millis(200);
+        self.next_send = now + Duration::from_millis(self.controls.tuning.send_interval_ms);
         // 2.994 seq 86/91 in both October 11 traces: one reliable duplicate after settling.
         // Only the modern profile has a confirmed periodic idle resend here.
         let stationary = self.velocity == [0., 0.] && flags & !0x30 == 0;
@@ -1761,6 +1861,51 @@ fn numbers(b: &[u8], count: usize) -> Result<Vec<f32>, String> {
     }
     Ok(v)
 }
+/// How a tile's contact treats an avatar, by the rules of `Player::touch_tile`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Danger {
+    None,
+    /// Spikes, active death traps: the avatar dies.
+    Lethal,
+    /// Fire, lava, acid, thorns: knockback.
+    Hurt,
+    /// Springs, bumpers and launchers.
+    Bounce,
+}
+
+/// Classifies the foreground of tile `index` the way contact does.
+pub fn tile_danger(world: &World, items: &ItemDatabase, index: usize) -> Danger {
+    let Some(tile) = world.tiles.get(index) else { return Danger::None };
+    let Some(item) = items.records.get(tile.foreground as usize) else { return Danger::None };
+    let active = tile.flags & 0x40 != 0;
+    let trap = item.extension_v9.is_some_and(|words| words[0] & 0x8000 != 0);
+    if tile.foreground != 0 && (item.action == 6 || active && (item.action == 45 || trap)) {
+        Danger::Lethal
+    } else if tile.flags & crate::tile_visuals::FIRE != 0
+        || tile.foreground != 0
+            && (matches!(item.action, 16 | 136 | 25) || active && matches!(item.action, 70 | 126))
+    {
+        Danger::Hurt
+    } else if tile.foreground != 0
+        && (matches!(item.action, 7 | 24 | 108) || active && tile.foreground == STEAM_LAUNCHER)
+    {
+        Danger::Bounce
+    } else {
+        Danger::None
+    }
+}
+
+/// Whether an avatar rectangle at `pos` overlaps a tile that blocks it.
+pub fn overlaps_solid(
+    world: &World,
+    items: &ItemDatabase,
+    pos: [f32; 2],
+    size: [f32; 2],
+    user_id: Option<i32>,
+) -> Result<bool, String> {
+    blocked(world, items, pos, size, [0., 0.], CollisionQuery::Support, user_id)
+}
+
 fn approach(value: f32, step: f32) -> f32 {
     value.signum() * (value.abs() - step).max(0.)
 }
@@ -1847,6 +1992,8 @@ pub struct Players {
     pub actors: BTreeMap<i32, Player>,
     pub local_id: Option<i32>,
     pub zoom: f32,
+    /// When set, the camera centres here instead of on the local avatar.
+    pub camera_focus: Option<[f32; 2]>,
 }
 impl Default for Players {
     fn default() -> Self {
@@ -1857,6 +2004,7 @@ impl Default for Players {
             effects: Default::default(),
             local_id: None,
             zoom: 2.,
+            camera_focus: None,
         }
     }
 }
@@ -1911,6 +2059,9 @@ impl Players {
     }
     pub fn local(&self) -> Option<&Player> {
         self.local_id.and_then(|id| self.actors.get(&id))
+    }
+    pub fn local_mut(&mut self) -> Option<&mut Player> {
+        self.local_id.and_then(|id| self.actors.get_mut(&id))
     }
     pub fn remove(&mut self, id: i32) {
         self.actors.remove(&id);

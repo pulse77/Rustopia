@@ -37,6 +37,7 @@ use enet_socket::NewPacketSocket;
 use rusty_enet::{Event, Host, HostSettings, Packet, PeerID, RangeCoder};
 pub use session::CONSOLE_HISTORY_LIMIT;
 mod config;
+pub mod diagnostics;
 pub use config::{ConnectionOptions, TransportMode};
 pub use session::State;
 pub use session::world_name as session_world_name;
@@ -60,6 +61,14 @@ pub struct Connection {
     pub media_report: Option<media_job::MediaReport>,
     modern_catalog: Option<std::sync::Arc<crate::items::ItemDatabase>>,
     media_template: Option<MediaConfig>,
+    endpoint: SocketAddr,
+    /// Packet capture in both directions; None (off) by default.
+    pub traffic: Option<diagnostics::TrafficLog>,
+    /// Simulated latency and loss; clear by default.
+    pub conditions: diagnostics::LinkConditions,
+    delayed_in: std::collections::VecDeque<(std::time::Duration, Vec<u8>)>,
+    delayed_out: std::collections::VecDeque<(std::time::Duration, session::OutboundPacket)>,
+    rng: u64,
 }
 impl Connection {
     pub fn connect(
@@ -139,7 +148,37 @@ impl Connection {
             next_media_log: std::time::Duration::ZERO,
             media_report: None,
             modern_catalog,
+            endpoint,
+            traffic: None,
+            conditions: Default::default(),
+            delayed_in: Default::default(),
+            delayed_out: Default::default(),
+            rng: 0x9e37_79b9_7f4a_7c15,
         })
+    }
+    /// The game server this connection currently talks to.
+    pub fn endpoint(&self) -> SocketAddr {
+        self.endpoint
+    }
+    /// Time since the connection started, the clock the session uses.
+    pub fn clock(&self) -> std::time::Duration {
+        self.start.elapsed()
+    }
+    /// Runs `bytes` through the session as if the server had sent them. Errors are
+    /// returned instead of failing the session.
+    pub fn inject_incoming(&mut self, bytes: &[u8]) -> Result<(), String> {
+        let now = self.start.elapsed();
+        if let Some(log) = &mut self.traffic {
+            log.push(now, false, true, bytes);
+        }
+        self.session.receive(bytes, now)
+    }
+    /// Queues an application packet for the server as is.
+    pub fn send_raw(&mut self, bytes: Vec<u8>, reliable: bool) {
+        self.session.queue_raw(bytes, reliable);
+        if let Err(error) = self.flush_outgoing() {
+            self.session.fail(error);
+        }
     }
     fn open_transport(
         endpoint: SocketAddr,
@@ -177,6 +216,9 @@ impl Connection {
         let (host, peer) = Self::open_transport(endpoint, self.transport)?;
         self.host = host;
         self.peer = peer;
+        self.endpoint = endpoint;
+        self.delayed_in.clear();
+        self.delayed_out.clear();
         self.media_job = None;
         self.media_report = None;
         self.media_config = self.media_template.clone();
@@ -209,13 +251,31 @@ impl Connection {
                     break;
                 }
                 Some(Event::Receive { packet, .. }) => {
-                    self.session.receive(packet.data(), now)?;
+                    if let Some(log) = &mut self.traffic {
+                        log.push(now, false, false, packet.data());
+                    }
+                    if self.conditions.is_clear() && self.delayed_in.is_empty() {
+                        self.session.receive(packet.data(), now)?;
+                    } else {
+                        // Delivery order is kept: a packet never overtakes an earlier one.
+                        let due = (now + self.conditions.delay(&mut self.rng))
+                            .max(self.delayed_in.back().map_or(now, |d| d.0));
+                        self.delayed_in.push_back((due, packet.data().to_vec()));
+                    }
                     if self.session.has_redirect() || matches!(self.session.state, State::Failed(_)) {
                         break;
                     }
                 }
                 None => break,
             }
+        }
+        while let Some((due, _)) = self.delayed_in.front() {
+            let now = self.start.elapsed();
+            if *due > now || self.session.has_redirect() || matches!(self.session.state, State::Failed(_)) {
+                break;
+            }
+            let (_, bytes) = self.delayed_in.pop_front().unwrap();
+            self.session.receive(&bytes, now)?;
         }
         self.session.tick(self.start.elapsed())?;
         if matches!(self.session.state, State::ItemsValidated { .. })
@@ -292,25 +352,46 @@ impl Connection {
         Ok(())
     }
     fn flush_outgoing(&mut self) -> Result<(), String> {
+        let now = self.start.elapsed();
         while let Some(outgoing) = self.session.take_outgoing_packet() {
-            let activation = outgoing.bytes.starts_with(&[4, 0, 0, 0, 7]);
-            let packet = if outgoing.reliable {
-                Packet::reliable(outgoing.bytes)
-            } else {
-                Packet::unreliable(outgoing.bytes)
-            };
-            self.host
-                .peer_mut(self.peer)
-                .send(0, &packet)
-                .map_err(|e| e.to_string())?;
-            if activation {
-                self.session.log.event(format_args!(
-                    "activation submitted subtype=7 reliable={}",
-                    outgoing.reliable
-                ));
+            if let Some(log) = &mut self.traffic {
+                log.push(now, true, false, &outgoing.bytes);
             }
+            if !outgoing.reliable && self.conditions.drops(&mut self.rng) {
+                continue;
+            }
+            if !self.conditions.is_clear() || !self.delayed_out.is_empty() {
+                let due = (now + self.conditions.delay(&mut self.rng))
+                    .max(self.delayed_out.back().map_or(now, |d| d.0));
+                self.delayed_out.push_back((due, outgoing));
+                continue;
+            }
+            self.send(outgoing)?;
+        }
+        while self.delayed_out.front().is_some_and(|d| d.0 <= now) {
+            let (_, outgoing) = self.delayed_out.pop_front().unwrap();
+            self.send(outgoing)?;
         }
         self.host.flush();
+        Ok(())
+    }
+    fn send(&mut self, outgoing: session::OutboundPacket) -> Result<(), String> {
+        let activation = outgoing.bytes.starts_with(&[4, 0, 0, 0, 7]);
+        let packet = if outgoing.reliable {
+            Packet::reliable(outgoing.bytes)
+        } else {
+            Packet::unreliable(outgoing.bytes)
+        };
+        self.host
+            .peer_mut(self.peer)
+            .send(0, &packet)
+            .map_err(|e| e.to_string())?;
+        if activation {
+            self.session.log.event(format_args!(
+                "activation submitted subtype=7 reliable={}",
+                outgoing.reliable
+            ));
+        }
         Ok(())
     }
     pub fn update_progress(&self) -> Option<String> {

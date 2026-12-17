@@ -177,6 +177,9 @@ impl Session {
 
     pub fn activate_tile(&mut self, tile: [i32; 2]) -> Result<bool, String> {
         let result = self.queue_activation(tile);
+        if matches!(result, Ok(true)) {
+            self.record(self.clock, super::super::diagnostics::GameAction::Activate { tile });
+        }
         let fg = self.world.as_ref().and_then(|w| {
             crate::interaction::index(w, tile)
                 .ok()

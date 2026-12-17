@@ -678,6 +678,8 @@ struct Client {
     output_written: bool,
     auto_save: Option<storage::AutoSave>,
     edited_fields: [bool; 3],
+    /// The admin menu used this frame's mouse wheel.
+    mods_wheel: bool,
 }
 impl Client {
     fn view(&self, time: f32) -> View<'_> {
@@ -1888,6 +1890,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         output_written: false,
         auto_save: None,
         edited_fields: [false; 3],
+        mods_wheel: false,
         discover: opts.discover,
         discovery_job: None,
         discovered_meta: None,
@@ -1914,7 +1917,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         println!("Rendered {:?}: {}", opts.page, path.display());
         return Ok(());
     }
-    App::new()
+    let mut app = App::new();
+    #[cfg(feature = "mod-menu")]
+    app.insert_resource(crate::mod_menu::ModMenu::load())
+        .add_systems(Update, mod_menu_input.before(input).before(move_players));
+    app
         .insert_resource(MenuCheck::new(probe))
         .insert_resource(client)
         .insert_resource(Frame {
@@ -2336,6 +2343,7 @@ fn move_players(
     keys: Res<ButtonInput<KeyCode>>,
     window: Single<&Window, With<PrimaryWindow>>,
     mut client: ResMut<Client>,
+    #[cfg(feature = "mod-menu")] mut mods: ResMut<crate::mod_menu::ModMenu>,
 ) {
     let no_audio = client.no_audio;
     let sfx_volume = client.settings.sfx_volume;
@@ -2413,7 +2421,13 @@ fn move_players(
                 connection.session.interaction_hint = e;
             }
         }
-        connection.move_players(input, time.delta_secs());
+        #[cfg(feature = "mod-menu")]
+        let step = mods.before_step(connection, input, time.delta_secs());
+        #[cfg(not(feature = "mod-menu"))]
+        let step = Some((input, time.delta_secs()));
+        if let Some((input, dt)) = step {
+            connection.move_players(input, dt);
+        }
         // Timer-driven tile state changes play the item's own audio. The native
         // draw pass only reaches tiles inside the viewport, so gate on the same
         // camera projection the renderer uses.
@@ -2460,6 +2474,100 @@ fn move_players(
         }
     }
     client.dirty = true;
+}
+/// Hands this frame's pointer, keys and text to the admin menu before the game sees them.
+#[cfg(feature = "mod-menu")]
+#[allow(clippy::too_many_arguments)]
+fn mod_menu_input(
+    time: Res<Time>,
+    window: Single<&Window, With<PrimaryWindow>>,
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut mouse: ResMut<ButtonInput<MouseButton>>,
+    mut events: MessageReader<KeyboardInput>,
+    mut wheel: MessageReader<MouseWheel>,
+    mut client: ResMut<Client>,
+    mut mods: ResMut<crate::mod_menu::ModMenu>,
+) {
+    use crate::mod_menu::{FrameInput, TextEvent};
+    let ctrl = keys.pressed(KeyCode::ControlLeft) || keys.pressed(KeyCode::ControlRight);
+    let text: Vec<TextEvent> = events
+        .read()
+        .filter(|e| e.state.is_pressed())
+        .filter_map(|e| match (&e.logical_key, e.key_code) {
+            (_, KeyCode::Backspace) => Some(TextEvent::Backspace),
+            (_, KeyCode::Enter | KeyCode::NumpadEnter) => Some(TextEvent::Enter),
+            (_, KeyCode::Escape) => Some(TextEvent::Escape),
+            (Key::Space, _) | (_, KeyCode::Space) => Some(TextEvent::Char(" ".into())),
+            (Key::Character(t), _) if !ctrl => Some(TextEvent::Char(t.to_string())),
+            _ => None,
+        })
+        .collect();
+    let wheel_y: f32 = wheel.read().map(|e| e.y.signum()).sum();
+    let dialog = client.connection.as_ref().is_some_and(|c| c.session.dialog.is_some());
+    let in_world = window.focused
+        && client.page == Page::World
+        && client.login_screen.is_none()
+        && client.message.is_none()
+        && !client.hud.menu_open
+        && !dialog;
+    let typing = client.hud.chat_open;
+    let camera = (client.page == Page::World)
+        .then_some(client.connection.as_ref())
+        .flatten()
+        .and_then(|c| {
+            let (world, items) = (c.session.world.as_ref()?, c.session.items.as_ref()?);
+            Some(crate::world_view::WorldRenderer::camera_with_hud(
+                world,
+                items,
+                &c.session.avatars,
+                [window.width(), window.height()],
+                &client.hud,
+            ))
+        });
+    let free = in_world && !typing;
+    let held = |codes: &[KeyCode]| free && codes.iter().any(|k| keys.pressed(*k));
+    let frame = FrameInput {
+        cursor: window.cursor_position().map(|p| [p.x, p.y]),
+        left_down: mouse.pressed(MouseButton::Left),
+        left_pressed: mouse.just_pressed(MouseButton::Left),
+        left_released: mouse.just_released(MouseButton::Left),
+        right_pressed: mouse.just_pressed(MouseButton::Right),
+        wheel: wheel_y,
+        ctrl,
+        shift: keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight),
+        alt: keys.pressed(KeyCode::AltLeft) || keys.pressed(KeyCode::AltRight),
+        keys: if window.focused { keys.get_just_pressed().copied().collect() } else { Vec::new() },
+        held: [
+            held(&[KeyCode::ArrowLeft, KeyCode::KeyA]),
+            held(&[KeyCode::ArrowRight, KeyCode::KeyD]),
+            held(&[KeyCode::ArrowUp, KeyCode::KeyW, KeyCode::Space]),
+            held(&[KeyCode::ArrowDown, KeyCode::KeyS]),
+        ],
+        text,
+        in_world,
+        typing_elsewhere: typing,
+        camera,
+        dt: time.delta_secs(),
+        time: time.elapsed_secs(),
+    };
+    let was_open = mods.is_open();
+    let client = &mut *client;
+    let consumed = mods.handle_input(&frame, client.connection.as_mut());
+    if consumed.pointer {
+        mouse.clear_just_pressed(MouseButton::Left);
+        mouse.clear_just_pressed(MouseButton::Right);
+        client.dialog_pointer_blocked = true;
+    }
+    if consumed.keyboard {
+        keys.reset_all();
+    }
+    client.mods_wheel = consumed.wheel;
+    if mods.is_open() || was_open {
+        client.dirty = true;
+    }
+    if was_open && !mods.is_open() {
+        mods.save();
+    }
 }
 fn setup(
     mut commands: Commands,
@@ -2782,6 +2890,9 @@ fn input(
         client.hud.selection_source = None;
         client.action(Action::SelectItem(id), now);
         client.dirty = true;
+    }
+    if client.mods_wheel {
+        wheel.clear();
     }
     if client.page == Page::World {
         for event in wheel.read() {
@@ -3230,6 +3341,7 @@ fn draw(
     mut frame: ResMut<Frame>,
     mut images: ResMut<Assets<Image>>,
     mut sprite: Single<&mut Sprite, With<Screen>>,
+    #[cfg(feature = "mod-menu")] mut mods: ResMut<crate::mod_menu::ModMenu>,
 ) {
     let now = time.elapsed_secs();
     let w = window.width().round().clamp(1., 3840.) as u32;
@@ -3271,6 +3383,10 @@ fn draw(
             if let (Some(world), Some(items)) =
                 (&connection.session.world, &connection.session.items)
             {
+                #[cfg(feature = "mod-menu")]
+                let shown = mods.view_world(world);
+                #[cfg(feature = "mod-menu")]
+                let world = &*shown;
                 let size = [frame.canvas.width as f32, frame.canvas.height as f32];
                 let camera = crate::world_view::WorldRenderer::camera_with_hud(
                     world,
@@ -3290,6 +3406,8 @@ fn draw(
                     &client.hud,
                     &client.selector.log,
                 );
+                #[cfg(feature = "mod-menu")]
+                mods.draw_world(&mut frame.canvas, &client.resources, connection, camera);
                 for (actor, text, style, alpha) in connection.session.visible_bubbles() {
                     if let Some(player) = connection.session.avatars.actors.get(&actor) {
                         let anchor = camera.project([
@@ -3350,6 +3468,13 @@ fn draw(
     if client.page == Page::World {
         render::message_overlay(&mut frame.canvas, &client.resources, &client.view(now));
     }
+    #[cfg(feature = "mod-menu")]
+    mods.draw_panel(
+        &mut frame.canvas,
+        &client.resources,
+        client.connection.as_ref(),
+        client.page == Page::World && client.login_screen.is_none(),
+    );
     if let Some(image) = images.get_mut(&frame.image) {
         if resized {
             *image = Image::new(
@@ -3380,8 +3505,13 @@ fn persist(
     mut client: ResMut<Client>,
     time: Res<Time<Real>>,
     mut next: Local<f32>,
+    #[cfg(feature = "mod-menu")] mods: Res<crate::mod_menu::ModMenu>,
 ) {
     let exiting = exit.read().next().is_some();
+    #[cfg(feature = "mod-menu")]
+    if exiting {
+        mods.save();
+    }
     if !exiting && time.elapsed_secs() < *next {
         return;
     }

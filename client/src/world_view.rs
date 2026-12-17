@@ -1278,6 +1278,9 @@ impl WorldRenderer {
         hud: &crate::world_hud::Hud,
     ) -> crate::avatar::Camera {
         let live = crate::world_hud::edges(viewport, hud);
+        if let Some(center) = players.camera_focus {
+            return crate::avatar::Camera::follow(world, center, viewport, players.zoom, live);
+        }
         if let Some(p) = players.local() {
             let center = [
                 p.position[0] + p.size[0] * 0.5,

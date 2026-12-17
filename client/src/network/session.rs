@@ -211,6 +211,12 @@ pub struct Session {
     pending_bytes_upper_bound: usize,
     pub(super) next_activation: Duration,
     clock: Duration,
+    /// Client-side reach and pickup limits; defaults are native.
+    pub interaction: super::diagnostics::InteractionTuning,
+    /// When set, local game actions are recorded here.
+    pub journal: Option<super::diagnostics::Journal>,
+    /// Recent server corrections of the local avatar's position.
+    pub corrections: VecDeque<super::diagnostics::Correction>,
 }
 const VERIFICATION_NOTICE: &str = "Account verification required. Check your registered email for the device verification request. After verifying, sign in again.";
 const ADMISSION_TIMEOUT: &str = "Waiting for login acceptance timed out";
@@ -290,7 +296,19 @@ impl Session {
             pending_bytes_upper_bound: 0,
             next_activation: Duration::ZERO,
             clock: Duration::ZERO,
+            interaction: Default::default(),
+            journal: None,
+            corrections: VecDeque::new(),
         })
+    }
+    /// Queues an application packet as is.
+    pub fn queue_raw(&mut self, bytes: Vec<u8>, reliable: bool) {
+        self.outgoing.push_movement(bytes, reliable);
+    }
+    fn record(&mut self, at: Duration, action: super::diagnostics::GameAction) {
+        if let Some(journal) = &mut self.journal {
+            journal.push(at, action);
+        }
     }
     pub fn connected(&mut self, now: Duration) {
         self.clock = now;
@@ -468,6 +486,7 @@ impl Session {
         if text.trim().is_empty() {
             return Ok(false);
         }
+        self.record(self.clock, super::diagnostics::GameAction::Chat(text.into()));
         self.outgoing
             .push_back(wire::text_packet(2, &format!("action|input\n|text|{text}")));
         Ok(true)
@@ -1240,8 +1259,13 @@ impl Session {
                         if self.profile.modern() && player.dead && player.freeze_state == 2 {
                             player.set_freeze_state(0);
                         }
+                        let from = player.position;
                         player.correct_for_profile(pos, self.profile)?;
                         if player.local {
+                            if self.corrections.len() >= 256 {
+                                self.corrections.pop_front();
+                            }
+                            self.corrections.push_back(super::diagnostics::Correction { at: self.clock, from, to: pos });
                             self.arrived_at(pos);
                         }
                     }
@@ -1591,6 +1615,9 @@ impl Session {
         if self.state != State::WorldLoaded {
             return Ok(());
         }
+        if let Some(journal) = &mut self.journal {
+            journal.push(now, super::diagnostics::GameAction::Input(input));
+        }
         let (Some(world), Some(items)) = (&mut self.world, &self.items) else {
             return Ok(());
         };
@@ -1673,8 +1700,9 @@ impl Session {
         self.activation_contact();
         self.pickup_pending.retain(|_, deadline| now < *deadline);
         if let Some(player) = self.avatars.local() {
-            let p = player.position;
-            let size = player.size;
+            let margin = self.interaction.pickup_margin;
+            let p = [player.position[0] - margin, player.position[1] - margin];
+            let size = [player.size[0] + margin * 2., player.size[1] + margin * 2.];
             let nearby = self
                 .world
                 .as_ref()
@@ -1783,9 +1811,11 @@ impl Session {
         if player.frozen || player.dead {
             return Ok(false);
         }
+        let id = self.inventory.selected;
+        self.record(self.clock, super::diagnostics::GameAction::Edit { tile, item: id });
+        let player = self.avatars.local().ok_or("no local avatar")?;
         let world = self.world.as_ref().ok_or("no loaded world")?;
         let i = crate::interaction::index(world, tile)?;
-        let id = self.inventory.selected;
         if self.inventory.quantity(id) == 0 {
             return Err("Select an item from your inventory.".into());
         }
@@ -1823,7 +1853,7 @@ impl Session {
         let reach = if consumable {
             crate::interaction::consumable_reach(id, &player.clothing)
         } else {
-            Some(64.)
+            Some(self.interaction.reach)
         };
         if let Some(reach) = reach {
             if x + 32. <= player.position[0] - reach

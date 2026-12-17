@@ -19,6 +19,8 @@ mod links;
 #[cfg(windows)]
 mod live_credentials;
 mod media;
+#[cfg(feature = "mod-menu")]
+mod mod_menu;
 mod network;
 mod protocol;
 mod render;

@@ -283,7 +283,7 @@ pub fn process_center_tile(
     }
     player.last_center = Some(index);
     // The native request checks the overlap and the avatar's own death state.
-    if lethal && !player.dead && overlaps_tile(player.position, player.size, at) {
+    if lethal && player.controls.contact.lethal && !player.dead && overlaps_tile(player.position, player.size, at) {
         player.set_freeze_state(2);
         player.killed();
         player.contact_death = Some(at);

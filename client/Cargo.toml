@@ -5,6 +5,11 @@ edition = "2024"
 license = "MIT"
 description = "Standalone Rust reconstruction of the Growtopia 2.994 Windows client"
 
+[features]
+default = ["mod-menu"]
+# Developer and admin tools (F1). Build without them: --no-default-features.
+mod-menu = []
+
 [dependencies]
 bevy = { version = "0.18", default-features = false, features = ["2d", "audio", "wav", "vorbis"] }
 flate2 = "1"
