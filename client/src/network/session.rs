@@ -1847,13 +1847,14 @@ impl Session {
                 "This item needs a special interaction that is not implemented yet.".into(),
             );
         }
-        // Ordinary unmodified cursor reach: Windows1401bb140 expands the collider by64.
+        // Windows1401bb140 expands the collider by the fist's punch range or the build
+        // range (both 2 blocks = 64px without modifiers).
         let x = tile[0] as f32 * 32.;
         let y = tile[1] as f32 * 32.;
         let reach = if consumable {
-            crate::interaction::consumable_reach(id, &player.clothing)
+            crate::interaction::consumable_reach(id, &player.clothing, self.interaction.build_reach())
         } else {
-            Some(self.interaction.reach)
+            Some(self.interaction.reach_for(id))
         };
         if let Some(reach) = reach {
             if x + 32. <= player.position[0] - reach

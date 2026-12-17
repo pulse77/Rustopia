@@ -59,16 +59,16 @@ pub fn consumable(action: u8) -> bool {
     action == 8
 }
 
-/// Windows1401bb140: special ray items extend the ordinary build rectangle.
-/// Equipment getter140246ce0 returns avatar+33c; its +10 is wire clothing slot5.
-/// Other equipment-derived build-range modifiers are not recovered here.
-pub fn consumable_reach(id: u16, clothing: &[u16; 9]) -> Option<f32> {
+/// Windows1401bb140: special ray items extend the build rectangle (`build`, native 64)
+/// by 32, or 96 with clothing 0x12e8. Equipment getter140246ce0 returns avatar+33c;
+/// its +10 is wire clothing slot5. Build-range modifiers come from the caller.
+pub fn consumable_reach(id: u16, clothing: &[u16; 9], build: f32) -> Option<f32> {
     if matches!(id, 0xe78 | 0x10bc | 0x18b6) {
         None
     } else if (0x12ec..0x12f1).contains(&id) {
-        Some(if clothing[5] == 0x12e8 { 160. } else { 96. })
+        Some(build + if clothing[5] == 0x12e8 { 96. } else { 32. })
     } else {
-        Some(64.)
+        Some(build)
     }
 }
 

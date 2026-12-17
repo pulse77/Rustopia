@@ -60,15 +60,34 @@ impl Correction {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct InteractionTuning {
-    /// Ordinary cursor reach beyond the avatar's collision box (Windows 1401bb140: 64).
-    pub reach: f32,
+    /// Fist range in blocks. Windows 1401aa994 returns (modifier + 2) * 32 pixels.
+    pub punch_range: f32,
+    /// Range in blocks for everything else (placing, wrench, consumables).
+    /// Windows 1401aa8f4 returns (modifier + 2) * 32 pixels.
+    pub build_range: f32,
     /// Extra margin around the avatar for collecting dropped items (native 0).
     pub pickup_margin: f32,
 }
 
 impl Default for InteractionTuning {
     fn default() -> Self {
-        Self { reach: 64., pickup_margin: 0. }
+        Self { punch_range: 2., build_range: 2., pickup_margin: 0. }
+    }
+}
+
+impl InteractionTuning {
+    /// Pixels the avatar's collision box grows on each side for the fist.
+    pub fn punch_reach(&self) -> f32 {
+        self.punch_range * 32.
+    }
+    /// Pixels the avatar's collision box grows on each side for other items.
+    pub fn build_reach(&self) -> f32 {
+        self.build_range * 32.
+    }
+    /// Windows 1401bb140 picks the getter by selected item: the fist uses the punch range,
+    /// everything else the build range.
+    pub fn reach_for(&self, item: u16) -> f32 {
+        if item == 18 { self.punch_reach() } else { self.build_reach() }
     }
 }
 
@@ -176,5 +195,22 @@ mod tests {
             assert!((50..=70).contains(&d));
             assert!(!link.drops(&mut rng));
         }
+    }
+}
+
+#[cfg(test)]
+mod reach_tests {
+    use super::InteractionTuning;
+
+    #[test]
+    fn native_ranges_are_two_blocks_and_split_by_item() {
+        let mut t = InteractionTuning::default();
+        assert_eq!((t.reach_for(18), t.reach_for(2)), (64., 64.));
+        t.punch_range = 5.;
+        assert_eq!((t.reach_for(18), t.reach_for(32), t.reach_for(2)), (160., 64., 64.));
+        assert_eq!(crate::interaction::consumable_reach(0x12ec, &[0; 9], t.build_reach()), Some(96.));
+        // Settings saved before the split still load with native ranges.
+        let old: InteractionTuning = serde_json::from_str(r#"{"reach":64.0,"pickup_margin":8.0}"#).unwrap();
+        assert_eq!((old.punch_range, old.build_range, old.pickup_margin), (2., 2., 8.));
     }
 }

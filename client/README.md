@@ -282,8 +282,8 @@ native replay tests run unchanged with the menu idle.
   (OnKilled, freeze state 2) still apply. Anti-knockback can still report hurt to
   the server. Anti-bounce covers bumpers and springs/launchers separately.
 - **Physics:** sliders for every movement constant, the movement packet gap,
-  interaction reach (punch/place/wrench distance, native 64px) and an extra
-  dropped-item pickup margin.
+  punch range (fist) and build range (placing, wrench, other items) in blocks
+  beyond the hitbox (native 2 each), and an extra dropped-item pickup margin.
 - **Vision:** grid, collision, hazard and edit-rights overlays, hitboxes, tile
   inspector, item/player info, layer and weather hiding, minimap and tile search.
 - **Auto:** auto-harvest, auto-farm over an Alt+dragged area, and a recorder that

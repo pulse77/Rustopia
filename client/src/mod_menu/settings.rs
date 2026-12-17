@@ -195,7 +195,8 @@ pub enum Knob {
     Glide,
     StepSeconds,
     SendInterval,
-    Reach,
+    PunchRange,
+    BuildRange,
     PickupMargin,
     Latency,
     Jitter,
@@ -210,7 +211,7 @@ pub struct KnobSpec {
 }
 
 impl Knob {
-    pub const PHYSICS: [Knob; 22] = [
+    pub const PHYSICS: [Knob; 23] = [
         Knob::Gravity,
         Knob::Acceleration,
         Knob::Speed,
@@ -231,7 +232,8 @@ impl Knob {
         Knob::Glide,
         Knob::StepSeconds,
         Knob::SendInterval,
-        Knob::Reach,
+        Knob::PunchRange,
+        Knob::BuildRange,
         Knob::PickupMargin,
     ];
     pub fn spec(self) -> KnobSpec {
@@ -261,7 +263,8 @@ impl Knob {
             Knob::Glide => ("Glide gravity share", 0., 2., 2),
             Knob::StepSeconds => ("Physics step (s)", 0.002, 0.1, 3),
             Knob::SendInterval => ("Movement packet gap (ms)", 16., 1000., 0),
-            Knob::Reach => ("Interaction reach (px)", 0., 1024., 0),
+            Knob::PunchRange => ("Punch range (blocks)", 0., 32., 0),
+            Knob::BuildRange => ("Build range (blocks)", 0., 32., 0),
             Knob::PickupMargin => ("Pickup radius (px)", 0., 512., 0),
             Knob::Latency => ("Added latency (ms)", 0., 2000., 0),
             Knob::Jitter => ("Jitter (ms)", 0., 1000., 0),
@@ -396,7 +399,8 @@ impl ModSettings {
             Knob::Water => &mut t.water_scale,
             Knob::Glide => &mut t.glide_scale,
             Knob::StepSeconds => &mut t.step_seconds,
-            Knob::Reach => &mut self.interaction.reach,
+            Knob::PunchRange => &mut self.interaction.punch_range,
+            Knob::BuildRange => &mut self.interaction.build_range,
             Knob::PickupMargin => &mut self.interaction.pickup_margin,
             Knob::Loss => &mut self.link.loss_percent,
             Knob::SendInterval | Knob::Latency | Knob::Jitter => unreachable!(),

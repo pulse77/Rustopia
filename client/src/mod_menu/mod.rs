@@ -1358,7 +1358,8 @@ impl ModMenu {
                     let value = self.settings.knob(knob);
                     p.slider(knob, value, ModSettings::default_knob(knob), !self.allowed);
                 }
-                p.line("Reach: how far from your body you can punch, place or wrench.", ui::DIM);
+                p.line("Ranges count blocks beyond your hitbox: punch for the fist,", ui::DIM);
+                p.line("build for placing, wrench and other items (native 2).", ui::DIM);
                 p.line("Pickup radius: extra margin for collecting dropped items.", ui::DIM);
                 if let (Some(s), Some(l)) = (session, local) {
                     p.heading("Live state");
