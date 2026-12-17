@@ -554,7 +554,12 @@ fn slot(
     quick: bool,
 ) {
     let occupied = id.filter(|id| inventory.quantity(*id) > 0);
-    let src = if occupied
+    let equipped = occupied
+        .and_then(|id| inventory.stacks.get(&id))
+        .is_some_and(|stack| stack.flags & 1 != 0);
+    let src = if equipped {
+        [0., 80.]
+    } else if occupied
         .and_then(|id| db.records.get(id as usize))
         .is_some_and(|i| i.action == 19)
     {
@@ -609,13 +614,19 @@ fn slot(
                 false,
             );
         }
-        if inventory.stacks.get(&id).is_some_and(|s| s.flags & 1 != 0) {
-            crate::render::checkbox(
-                c,
-                res,
-                Rect { x: r.x, y: r.y, w: r.w * 0.4, h: r.h * 0.4 },
-                true,
-                true,
+        if equipped {
+            // Windows 2.994 FUN_140234710 offsets the padded tick by 4px from the icon.
+            c.blit(
+                res.tex("game/tiles_page1.rttex"),
+                Rect { x: 640., y: 32., w: 32., h: 32. },
+                Rect {
+                    x: r.x + r.w * 0.2,
+                    y: r.y + r.h * 0.2,
+                    w: r.w * 0.8,
+                    h: r.h * 0.8,
+                },
+                WHITE,
+                false,
             );
         }
         if inventory.quantity(id) > 1 {
