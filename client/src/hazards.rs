@@ -120,6 +120,49 @@ fn laser_grid(
     (true, false)
 }
 
+/// Effects of a bumper or spring bounce (Windows 1402504f0, 5.62 140b03240). Returns true
+/// when the local avatar used up an open Steam Launcher, which the server must be told.
+pub fn spring(
+    world: &mut World,
+    items: &ItemDatabase,
+    player: &mut crate::avatar::Player,
+    (at, id): ([i32; 2], u32),
+    now: Duration,
+    sounds: &mut VecDeque<TileSound>,
+    effects: &mut crate::interaction_effects::InteractionEffects,
+) -> bool {
+    let (Ok(index), Some(item)) = (crate::interaction::index(world, at), items.records.get(id as usize)) else {
+        return false;
+    };
+    let tile = &mut world.tiles[index];
+    if player.local && id == u32::from(crate::avatar::STEAM_LAUNCHER) {
+        tile.flags &= !0x40;
+        return true;
+    }
+    if !matches!(item.action, 7 | 24 | 108) {
+        return false;
+    }
+    // The sound repeats at most every 150 ms per avatar.
+    if player.spring_sound_at <= now {
+        player.spring_sound_at = now + Duration::from_millis(150);
+        if !item.extra_file.is_empty() && sounds.len() < 16 {
+            sounds.push_back(TileSound {
+                file: String::from_utf8_lossy(&item.extra_file).into_owned(),
+                at: player.position,
+            });
+        }
+    }
+    if u32::from(tile.foreground) == id {
+        set_effect_timer(tile, item.audio_volume.into(), now);
+        if matches!(id, 1002 | 7882) {
+            let y = at[1] as f32 * 32. + 16.;
+            effects.emit_splash([at[0] as f32 * 32. + 6., y], 180.);
+            effects.emit_splash([at[0] as f32 * 32. + 26., y], 0.);
+        }
+    }
+    false
+}
+
 /// Run after movement, before the avatar reports contact death and movement.
 pub fn process_center_tile(
     world: &mut World,
@@ -239,6 +282,43 @@ pub(crate) mod tests {
         let x = (spawn[0] + 20. * 0.5).div_euclid(32.) as usize;
         let y = (spawn[1] + 30. * 0.5).div_euclid(32.) as usize;
         y * 8 + x
+    }
+
+    #[test]
+    fn springs_animate_their_tile_and_repeat_their_sound_every_150_ms() {
+        let (mut world, mut items, mut avatars) = scene();
+        let mut spring_item = |id: usize, action, volume| {
+            items.records[id].id = id as u32;
+            items.records[id].action = action;
+            items.records[id].audio_volume = volume;
+            items.records[id].extra_file = b"audio/boing.wav".to_vec();
+        };
+        spring_item(1002, 7, 200);
+        spring_item(3498, 17, 0);
+        world.tiles[9].foreground = 1002;
+        (world.tiles[10].foreground, world.tiles[10].flags) = (3498, 0x40);
+        let player = avatars.actors.get_mut(&1).unwrap();
+        let mut sounds = VecDeque::new();
+        let mut effects = Default::default();
+        let mut bounce = |at, id, ms, world: &mut World, player: &mut crate::avatar::Player| {
+            spring(world, &items, player, (at, id), Duration::from_millis(ms), &mut sounds, &mut effects)
+                .then_some(0)
+                .unwrap_or(sounds.len())
+        };
+        assert_eq!(bounce([1, 1], 1002, 1000, &mut world, player), 1);
+        assert_eq!(remaining_ms(&world.tiles[9], Duration::from_millis(1000)), 200);
+        assert_eq!(bounce([1, 1], 1002, 1100, &mut world, player), 1);
+        assert_eq!(bounce([1, 1], 1002, 1150, &mut world, player), 2);
+        // Tiles outside the world and items that do not bounce are ignored.
+        assert_eq!(bounce([-1, 1], 1002, 2000, &mut world, player), 2);
+        assert_eq!(bounce([1, 1], 1, 2000, &mut world, player), 2);
+        // Only the local avatar uses up an open Steam Launcher.
+        player.local = false;
+        assert_eq!(bounce([2, 1], 3498, 2000, &mut world, player), 2);
+        assert_eq!(world.tiles[10].flags, 0x40);
+        player.local = true;
+        assert_eq!(bounce([2, 1], 3498, 2000, &mut world, player), 0);
+        assert_eq!(world.tiles[10].flags, 0);
     }
 
     #[test]
