@@ -49,7 +49,8 @@ See [modern item integration](../docs/archive/5.59/modern-items-integration.md).
 
 The ordinary unequipped avatar now composes separate arms, legs, facial layers
 and a silhouette shadow, with recovered idle/walk/air animation. Equipment and
-special poses remain incomplete. Evidence and coverage are in
+special poses, such as instrument dances and sitting on chairs, remain incomplete
+(see the [emote gaps](../docs/research/emotes.md#known-gaps)). Evidence and coverage are in
 [`docs/research/avatar-rendering-research/README.md`](../docs/research/avatar-rendering-research/README.md).
 
 ## Server address
@@ -589,6 +590,8 @@ or collision type. See [marker rules and evidence](../docs/research/wrench-marke
 ## Lava and death
 
 Ordinary punch/build hand animation and particles are implemented using the original `player_puncharm.rttex` and `particles.rttex`. Hand feedback starts on local interaction; successful server damage/break replies produce hit puffs. Building emits smaller puffs while the hand reaches toward the target. Remote hand actions are supported. See [implementation and remaining parity gaps](../docs/research/punch-effects-implementation.md).
+
+Chat emotes (`/dance`, `/love`, `/fp` and the rest), smileys in speech, blinking and their particles follow the recorded native client. See [emotes](../docs/research/emotes.md) for coverage and gaps.
 
 Seeds use a separate native animation: the seed sprite flies from the avatar toward the planting spot, then shrinks and fades. Local and remote planting carry the seed item ID in movement packets; planting skips the ordinary extended hand and build puffs. See [the Windows trace and timing limits](../docs/research/seed-placement-animation/README.md).
 

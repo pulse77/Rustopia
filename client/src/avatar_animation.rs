@@ -14,6 +14,21 @@ pub enum AnimationState {
     Dead,
     /// Native state 14: afloat in water (1400bec2c).
     Swim,
+    Emote(crate::emotes::Emote),
+}
+impl AnimationState {
+    /// The native state byte, R+1294.
+    #[cfg(test)]
+    pub fn native(self) -> u8 {
+        match self {
+            Self::Idle => 0,
+            Self::Walk => 1,
+            Self::Air => 2,
+            Self::Dead => 6,
+            Self::Swim => 14,
+            Self::Emote(emote) => emote as u8,
+        }
+    }
 }
 
 /// What the pose handlers read about the avatar's surroundings.
@@ -39,11 +54,33 @@ pub struct PlayerAnimation {
     pub angles: [f32; 2],
     /// Native pose selector +12d0: ordinary idle/walk 0, rising 1, falling 2.
     pub body_frame: u8,
-    targets: [f32; 2],
-    descending_second: bool,
-    next_step: bool,
+    pub(crate) targets: [f32; 2],
+    /// +12d1: walking and swimming use zero and one, emotes their own steps.
+    pub(crate) phase: u8,
+    pub(crate) next_step: bool,
     pub death_time: f32,
     pub interaction: Option<HandAction>,
+    /// Emote timer +129c, repeat counter +12d2 and secondary timer or height +12d8.
+    pub(crate) timer: f32,
+    pub(crate) sub: u8,
+    pub(crate) aux: f32,
+    /// Head offset +12ac/+12b0 and whole-body offset +1254, in pixels.
+    pub head: [f32; 2],
+    pub lift: f32,
+    /// Eyes are shut while this is at least 1 (+1324).
+    pub blink: f32,
+    pub mood: crate::emotes::Mood,
+    /// Seconds since the face last made a heart or tear (+12d4), and whose turn it is (+12ec).
+    pub(crate) emit: f32,
+    pub(crate) emit_side: bool,
+    /// Whether the avatar faces left, as input to the update.
+    pub left: bool,
+    /// Dances turn the avatar around by themselves.
+    pub facing: Option<bool>,
+    /// Application clock in milliseconds.
+    pub clock: u64,
+    pub effects: Vec<crate::emotes::EmoteEffect>,
+    pub(crate) rand: crate::emotes::Rand,
 }
 
 #[derive(Clone, Debug)]
@@ -58,9 +95,12 @@ pub struct HandAction {
 
 impl PlayerAnimation {
     pub fn update(&mut self, grounded: bool, vx: f32, vy: f32, dt: f32) {
+        self.facing = None;
+        self.expression(dt);
         // 1400aada0 clamps these before dispatching the state handler.
         self.bob.iter_mut().for_each(|v| *v = v.clamp(-2.0, 1.0));
         if self.interaction.is_some() {
+            self.face_particles(dt);
             return;
         }
         match self.state {
@@ -68,6 +108,7 @@ impl PlayerAnimation {
             AnimationState::Walk => self.walk(grounded, vx, vy, dt),
             AnimationState::Air => self.air(grounded, vx, vy, dt),
             AnimationState::Swim => self.swim(grounded, vx, vy, dt),
+            AnimationState::Emote(emote) => self.update_emote(emote, vx, vy, dt),
             AnimationState::Dead => {
                 self.body_frame = 5;
                 self.death_time += dt;
@@ -77,10 +118,16 @@ impl PlayerAnimation {
                 self.angles[1] = (self.angles[1] - 720. * dt).rem_euclid(360.);
             }
         }
+        // 1400abbd5 keeps the head offset only in these states.
+        use crate::emotes::Emote::*;
+        if !matches!(self.state, AnimationState::Emote(Dance | Yes | No | Facepalm | Shrug | Fold | Dab)) {
+            self.head = [0.; 2];
+        }
         // 1400aada0: standing and walking under water keep the swimming face.
         if self.medium.wet && self.body_frame == 0 {
             self.body_frame = SWIM_FACE;
         }
+        self.face_particles(dt);
     }
     pub fn killed(&mut self) {
         self.interaction = None;
@@ -93,6 +140,10 @@ impl PlayerAnimation {
     }
 
     pub fn interact(&mut self, target: [f32; 2], build: bool) {
+        // Punching and building are states of their own (4 and 5), so they end any emote.
+        if self.emote().is_some() {
+            self.state = AnimationState::Idle;
+        }
         self.interaction = Some(HandAction {
             build,
             target,
@@ -212,14 +263,14 @@ impl PlayerAnimation {
         }
     }
 
-    fn enter_walk(&mut self) {
+    pub(crate) fn enter_walk(&mut self) {
         // 1400c4fb4 preserves the step flag between separate walking bouts.
         self.state = AnimationState::Walk;
         if self.next_step {
-            self.descending_second = false;
+            self.phase = 0;
             self.targets = [-2.0, 0.0];
         } else {
-            self.descending_second = true;
+            self.phase = 1;
             self.targets = [0.0, -2.0];
         }
         self.bob = self.targets;
@@ -273,13 +324,13 @@ impl PlayerAnimation {
     }
 
     fn alternate(&mut self) {
-        if !self.descending_second && self.bob[0] <= self.targets[0] {
-            self.descending_second = true;
+        if self.phase == 0 && self.bob[0] <= self.targets[0] {
+            self.phase = 1;
             self.next_step = true;
             self.bob[0] = self.targets[0];
             self.targets = [1.0, -2.0];
-        } else if self.descending_second && self.bob[1] <= self.targets[1] {
-            self.descending_second = false;
+        } else if self.phase != 0 && self.bob[1] <= self.targets[1] {
+            self.phase = 0;
             self.next_step = false;
             self.bob[1] = self.targets[1];
             self.targets = [-2.0, 1.0];
@@ -313,7 +364,7 @@ impl PlayerAnimation {
         }
     }
 
-    fn approach_bob(&mut self, step: f32) {
+    pub(crate) fn approach_bob(&mut self, step: f32) {
         for (value, target) in self.bob.iter_mut().zip(self.targets) {
             if *value <= target {
                 *value = (*value + step).min(target);
@@ -329,7 +380,7 @@ const SWIM_FACE: u8 = 28;
 
 /// 14008bba4: native degree approach, preserving its raw-distance step rule.
 /// A conventional shortest-arc lerp would differ for large steps across zero.
-fn approach_angle(value: &mut f32, target: f32, limit: f32) {
+pub(crate) fn approach_angle(value: &mut f32, target: f32, limit: f32) {
     let distance = (target - *value).abs();
     let step = distance.min(limit);
     if distance >= 180.0 {
@@ -366,7 +417,7 @@ mod tests {
                 .map(|x| x.parse().unwrap())
                 .collect();
             pose.update(v[1] != 0., v[2], v[3], v[0]);
-            assert_eq!(pose.state as u8, v[4] as u8, "state at {i}");
+            assert_eq!(pose.state.native(), v[4] as u8, "state at {i}");
             assert_eq!(pose.body_frame, v[5] as u8, "body at {i}");
             for (actual, expected) in pose.bob.into_iter().chain(pose.angles).zip(&v[6..]) {
                 assert!(
@@ -433,14 +484,14 @@ mod tests {
                         targets: [old("ta"), old("tb")],
                         angles: [old("ra"), old("rb")],
                         body_frame: old("face") as u8,
-                        descending_second: old("phase") != 0.,
+                        phase: old("phase") as u8,
                         next_step: old("step") != 0.,
                         ..Default::default()
                     };
                     pose.update(get("grounded") != 0., get("vx"), get("vy"), get("pdt"));
-                    let state = if pose.state == AnimationState::Swim { 14 } else { pose.state as u8 };
+                    let state = pose.state.native();
                     assert_eq!((state, pose.body_frame), (get("state") as u8, get("face") as u8), "{name} {n}");
-                    assert_eq!(pose.descending_second, get("phase") != 0., "{name} {n}");
+                    assert_eq!(pose.phase, get("phase") as u8, "{name} {n}");
                     for (actual, key) in pose.bob.into_iter().chain(pose.targets).chain(pose.angles).zip(["a", "b", "ta", "tb", "ra", "rb"]) {
                         let gap = (actual - get(key)).abs();
                         assert!(gap.min((gap - 360.).abs()) < 0.01, "{name} {n} {key}: {actual} expected {}", get(key));
@@ -495,13 +546,13 @@ mod tests {
         let mut slow_turns = 0;
         let mut greatest_separation = 0.0_f32;
         for _ in 0..120 {
-            let old_fast = fast.descending_second;
-            let old_slow = slow.descending_second;
+            let old_fast = fast.phase;
+            let old_slow = slow.phase;
             fast.update(true, 250.0, 0.0, 1.0 / 60.0);
             slow.update(true, 100.0, 0.0, 1.0 / 60.0);
             left.update(true, -250.0, 0.0, 1.0 / 60.0);
-            fast_turns += usize::from(old_fast != fast.descending_second);
-            slow_turns += usize::from(old_slow != slow.descending_second);
+            fast_turns += usize::from(old_fast != fast.phase);
+            slow_turns += usize::from(old_slow != slow.phase);
             greatest_separation = greatest_separation.max((fast.bob[0] - fast.bob[1]).abs());
             assert_eq!(fast.bob, left.bob);
             assert_eq!(fast.angles, left.angles);

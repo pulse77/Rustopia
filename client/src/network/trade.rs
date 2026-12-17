@@ -398,7 +398,7 @@ mod tests {
         b.session.send_chat("/omg").unwrap();
         b.poll();
         wait_for(&mut a, "emote", |s| {
-            s.talk_bubbles.iter().any(|b| b.text == "OMG!")
+            s.avatars.actors[&b_id].pose.emote() == Some(crate::emotes::Emote::Omg)
         });
         let before = [
             a.session.inventory.quantity(2),

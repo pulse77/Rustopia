@@ -9,6 +9,7 @@ mod dialog_view;
 #[cfg(test)]
 mod door_collision_tests;
 mod dropped_items;
+mod emotes;
 mod hazards;
 mod interaction;
 mod interaction_effects;
