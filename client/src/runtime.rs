@@ -2051,7 +2051,12 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
         match client.auth.observe(&mut connection, live, account, std::time::Instant::now()) {
             Progress::Pending => {}
             Progress::Confirmed => {
-                client.message = client.auth.state.status_line();
+                // Every game-server hop (world joins included) confirms the
+                // account again. Announce only the sign-in itself, which still
+                // shows its login screen.
+                if client.login_screen.is_some() {
+                    client.message = client.auth.state.status_line();
+                }
                 // Remember a version the live server accepted after an update notice.
                 let version = crate::protocol::modern_version();
                 if live && check.started.is_none() && version != crate::protocol::DEFAULT_MODERN_VERSION
