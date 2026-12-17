@@ -86,6 +86,13 @@ pub struct Player {
     jelly: f32,
     /// Vertical speed at the end of the previous update, as the renderer last saw it (+1604).
     shown_fall: f32,
+    /// Time a Conveyor Belt has carried this avatar since its last whole-pixel push.
+    belt_time: f32,
+    /// Ghost Block under the local avatar, taken by the session.
+    pub ghost_block: Option<[i32; 2]>,
+    pub ghost_block_at: Duration,
+    /// Background tile the centre was last in, for effects that start on entry.
+    pub last_center: Option<usize>,
     /// Tiles that bounced this avatar, taken by `hazards::spring`.
     pub springs: Vec<([i32; 2], u32)>,
     pub spring_sound_at: Duration,
@@ -193,6 +200,10 @@ impl Player {
             jump_dropped: false,
             jelly: 0.,
             shown_fall: 0.,
+            belt_time: 0.,
+            ghost_block: None,
+            ghost_block_at: Duration::ZERO,
+            last_center: None,
             springs: Vec::new(),
             spring_sound_at: Duration::ZERO,
             ouch: None,
@@ -426,8 +437,46 @@ impl Player {
             } else {
                 0.
             };
+            // A climber holds on while falling past a wall, and may jump from there.
+            let climbing = swimming::center_tile(world, self)
+                .and_then(|t| items.records.get(t.foreground as usize))
+                .is_some_and(|i| i.action == 145);
+            if climbing
+                && !self.grounded
+                && self.velocity[1] >= 0.
+                && swimming::climbs(items, &self.clothing, self.state[1])
+            {
+                self.velocity = [0.; 2];
+                self.grounded = true;
+            }
         }
         Ok(true)
+    }
+    /// 5.62 140b06b40: the tile that carries the avatar acts before the landing is applied.
+    fn stand_on(&mut self, world: &World, items: &ItemDatabase, index: usize, dt: f32) -> Result<(), String> {
+        let tile = &world.tiles[index];
+        let action = items.records.get(tile.foreground as usize).map_or(0, |i| i.action);
+        if action == 135 {
+            self.ghost_block = Some([index as i32 % world.width as i32, index as i32 / world.width as i32]);
+        }
+        if action == 144 {
+            let push = swimming::belt_step(tile, &mut self.belt_time, dt);
+            let side = [push.signum() as f32, 0.];
+            for _ in 0..push.abs() {
+                // Native pushes without looking. An avatar inside a solid tile cannot move
+                // at all, so the belt stops at walls and at the edge of the world here.
+                let x = self.position[0] + side[0];
+                if x < 0.
+                    || x + self.size[0] > world.width as f32 * 32.
+                    || blocked(world, items, self.position, self.size, side, CollisionQuery::Sweep(0), self.user_id)?
+                {
+                    break;
+                }
+                self.position[0] = x;
+            }
+        }
+        self.footing.land(tile, items, &self.clothing);
+        Ok(())
     }
     /// Windows 1402447dc (side) and 14024465c (above or below).
     fn knock_back(&mut self, hurt: Hurt, vertical: bool) {
@@ -584,7 +633,7 @@ impl Player {
                 };
                 self.grounded = support.is_some();
                 if let Some(tile) = support {
-                    self.footing.land(&world.tiles[tile], items, &self.clothing);
+                    self.stand_on(world, items, tile, dt)?;
                 }
                 let speed_limit = swimming::speed_limit(
                     if wet && !phase { params.swim_limit } else { params.speed_limit },
@@ -714,15 +763,19 @@ impl Player {
                     if floaty || center.is_some_and(|t| t.foreground == 0x1f10) {
                         self.air_jump = true;
                     }
-                    // 140244ee0 spends the charge on every airborne jump, strokes and ledges included.
-                    if !self.grounded {
-                        self.air_jump = false;
+                    // 1402451f4: a ghost's press in mid-air reports a jump without lifting it.
+                    // Moderators are the exception (avatar+221, +222), which the client does not track.
+                    if from_support || self.air_jump || stroke {
+                        // 140244ee0 spends the charge on every airborne jump, strokes and ledges included.
+                        if !self.grounded {
+                            self.air_jump = false;
+                        }
+                        self.grounded = false;
+                        let weak = reduced
+                            || self.footing.sticky
+                            || swimming::soft_ground(world, items, self)?;
+                        self.velocity[1] = if weak { -270. } else { -450. };
                     }
-                    self.grounded = false;
-                    let weak = reduced
-                        || self.footing.sticky
-                        || swimming::soft_ground(world, items, self)?;
-                    self.velocity[1] = if weak { -270. } else { -450. };
                     if wet {
                         self.pending_flags |= 0x100000;
                     }
@@ -1140,7 +1193,8 @@ pub(crate) mod tests {
                 extra: None,
                 damage: Default::default(),
                 received_at: std::time::Duration::ZERO,
-                effect_timer: std::time::Duration::ZERO
+                effect_timer: std::time::Duration::ZERO,
+                popped_until: std::time::Duration::ZERO,
             };
             64
         ];
@@ -1163,6 +1217,62 @@ pub(crate) mod tests {
         let player=Player::spawn(b"spawn|avatar\nnetID|1\nname|Probe\ntype|local\ninvis|0\nmstate|0\nsmstate|0\nposXY|32|98\ncolrect|0|0|20|30\n").unwrap();
         (world, items, player)
     }
+    /// Stands the probe on a Conveyor Belt (action 144) row and returns its x after `frames`.
+    fn ride(flags: u16, dt: f32, frames: usize, wall: bool) -> f32 {
+        let (mut world, mut items, mut p) = scene();
+        items.records[1].action = 144;
+        for tile in &mut world.tiles[32..40] {
+            tile.flags = flags;
+        }
+        if wall {
+            world.tiles[30].foreground = 1;
+        }
+        p.position = [96., 98.];
+        for _ in 0..frames {
+            p.step(Input::default(), &world, &items, dt, Duration::ZERO).unwrap();
+        }
+        p.position[0]
+    }
+
+    #[test]
+    fn conveyor_belts_push_whole_pixels_with_the_mirror_flag_and_stop_at_walls() {
+        // About one pixel per 17 ms update, whatever the refresh rate.
+        assert_eq!(ride(0, 0.017, 60, false), 96. + 60. * 2.);
+        assert_eq!(ride(0, 0.0085, 120, false), ride(0, 0.017, 60, false));
+        assert_eq!(ride(0x20, 0.017, 30, false), 96. - 30. * 2.);
+        // A wall at x 192 holds a 20 px avatar at 172.
+        assert_eq!(ride(0, 0.017, 200, true), 172.);
+    }
+
+    #[test]
+    fn standing_on_a_ghost_block_names_it_for_the_server() {
+        let (world, mut items, mut p) = scene();
+        items.records[1].action = 135;
+        p.step(Input::default(), &world, &items, 0.017, Duration::ZERO).unwrap();
+        assert_eq!(p.ghost_block, Some([1, 4]));
+        let request = crate::interaction::request(46, 3728, [0.; 2], [1, 4]);
+        assert_eq!((request[4], &request[24..28], &request[48..56]), (46, &3728u32.to_le_bytes()[..], &[1, 0, 0, 0, 4, 0, 0, 0][..]));
+    }
+
+    #[test]
+    fn climbing_gear_and_its_power() {
+        let (_, mut items, _) = scene();
+        let mut worn = [0; 9];
+        assert!(!swimming::climbs(&items, &worn, 0));
+        for (slot, id) in [(5, 3588), (5, 8042), (3, 3590), (3, 5440), (3, 7094), (3, 8018), (3, 9034)] {
+            worn = [0; 9];
+            worn[slot] = id;
+            assert!(swimming::climbs(&items, &worn, 0), "{id}");
+        }
+        worn = [0; 9];
+        worn[7] = 5712;
+        assert!(!swimming::climbs(&items, &worn, 0) && swimming::climbs(&items, &worn, 0x100));
+        // Newer gear says so in the catalog.
+        worn = [1, 0, 0, 0, 0, 0, 0, 0, 0];
+        items.records[1].climbing = true;
+        assert!(swimming::climbs(&items, &worn, 0));
+    }
+
     #[test]
     fn one_air_jump_per_landing_requires_a_new_press_and_server_flag() {
         let (mut world, items, mut p) = scene();

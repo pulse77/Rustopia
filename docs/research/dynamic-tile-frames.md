@@ -38,3 +38,9 @@ Ghidra Android 2.994 Tile::ApplyDamage at 0093c8d4 increments the crack counter 
 Android ProcessSpecialTilesWereTouching at 00a9e8fc gathers overlapping tiles. Windows 1402bd8e4 lines 368–421 consume a contact flag and select the next frame for collision classes 3, 6 and 11. Windows assembly 1402be205 loads 200 ms before calling 140292ab0, which stores tick plus interval at tile+0x3c. Rust approximates the contact flag with visible avatar bounds and keeps deadlines per world and foreground. This is independent of permissions. Ordinary action 2 destination doors have collision 0. In the installed database Door 12 at (14,1) has Rock 10 at (15,1), so blindly advancing this family would be incorrect. A separate destination-door effect, special adventure variants, sound, and exact 5.62 contact timing remain unverified.
 
 The local Android exports are in docs/evidence/tile-prompts. Run cargo test installed_switch_sequence -- --ignored from client for target/switches.png. Columns show initial, first hit and second hit for Treasure Chest, Refrigerator, Signal Jammer, Punch Jammer and Dragon Gate. Hidden Door uses outside, overlap and departure. This uses synthetic incoming payloads and the installed modern database. It does not establish live packet ordering or closed chest object visibility.
+
+## 5.62 machine states (2026-12-17)
+
+Locks, weather machines, providers, ovens, chemsynth tanks, catalog frame lists, the v19 second look and
+the other machine looks were added from the 5.62 resolver `140a64df8`/`140a657b0`. The list of rules,
+what each needs from the tile extra and what stays unresolved is in [action gaps](action-gaps.md).

@@ -64,3 +64,6 @@ overlap, dead local actor, remote re-arm, a two-cycle simulation and the heat
 ramp), a tile-draw test and a session-level test that asserts one
 `respawn_spike` for the tile under the player and none without overlap. No
 original client, debugger or private fixture was run for this slice.
+
+Update 2026-12-17: the rest of the family is implemented and replayed against 3,000 native updates;
+see [action gaps](../action-gaps.md). The Locked Adventure Door still needs adventure state.

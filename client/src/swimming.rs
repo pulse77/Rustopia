@@ -46,11 +46,17 @@ impl Footing {
     /// Windows 140242268: both flags last until the next landing, so they also apply in the air.
     pub fn land(&mut self, tile: &crate::world::Tile, items: &crate::items::ItemDatabase, worn: &[u16; 9]) {
         let action = items.records.get(tile.foreground as usize).map_or(0, |i| i.action);
+        let traction = |kind| worn.iter().any(|&id| items.records.get(id as usize).is_some_and(|i| i.traction == kind));
+        // 5.62 140b06b40 adds the coat, the penguin, the chucks and the catalog's own traction byte.
         self.slick = (action == 29
             || tile.foreground == 5602
             || (worn[SHIRT] == 7408 && worn[HAT] == 7410)
-            || worn[NECK] == 8374)
-            && worn[FEET] != 5418;
+            || worn[NECK] == 8374
+            || worn[SHIRT] == 9078
+            || matches!(worn[FEET], 10404 | 14076)
+            || traction(1))
+            && worn[FEET] != 5418
+            && !traction(2);
         self.sticky = action == 128;
     }
     /// Windows 14024b4bc: boards hold the player at the surface for three seconds after
@@ -110,6 +116,26 @@ pub fn conveyor(
         along
     };
     pushed.min(limit) * side
+}
+
+/// Belts move whole pixels once per native update (about 17 ms), 100 pixels per second.
+/// `time` carries shorter frames over, so the speed does not depend on the refresh rate.
+pub fn belt_step(tile: &crate::world::Tile, time: &mut f32, dt: f32) -> i32 {
+    *time += dt;
+    if *time < 0.0155 {
+        return 0;
+    }
+    let pixels = (std::mem::take(time) * 100.).round() as i32;
+    if tile.flags & 0x20 == 0 { pixels } else { -pixels }
+}
+
+/// Items that hold on to a climbing wall (Windows 140243f2c, 5.62 140b01f10).
+/// Will of the Wild also needs its power, which the server grants in the second state mask.
+pub fn climbs(items: &crate::items::ItemDatabase, worn: &[u16; 9], powers: u32) -> bool {
+    matches!(worn[HAND], 3588 | 8042)
+        || matches!(worn[FEET], 3590 | 5440 | 7094 | 8018 | 9034)
+        || (worn[HAIR] == 5712 && powers & 0x100 != 0)
+        || worn.iter().any(|&id| items.records.get(id as usize).is_some_and(|i| i.climbing))
 }
 
 /// Hay and Snow Blocks weaken jumps; Snowshoes cancel the snow. Windows 140246228 prefers

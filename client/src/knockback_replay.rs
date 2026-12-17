@@ -1,19 +1,18 @@
 // SPDX-License-Identifier: MIT
 //! Replays Windows 2.994 traces of hurting, bouncing and deadly tiles
-//! (docs/evidence/knockback-tiles) through the Rust controller, one native update at a time.
+//! (docs/evidence/knockback-tiles) and of climbing (docs/evidence/action-gaps) through the Rust controller, one native update at a time.
 use super::*;
 use serde_json::Value;
 
 /// Contact bits of the movement flags that 2.994 can report.
 const CONTACT: u32 = 0x40 | 0x10000 | 0x8000 | 0x20000;
 
-fn load() -> Value {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../docs/evidence/knockback-tiles/native.json");
+fn load(file: &str) -> Value {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/evidence").join(file);
     serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
 }
 
-fn world_for(before: &[Value]) -> World {
+fn world_for<'a>(commands: impl Iterator<Item = &'a Value>) -> World {
     let (mut w, _, _) = super::tests::scene();
     let empty = crate::world::Tile { foreground: 0, flags: 0, ..w.tiles[0].clone() };
     (w.width, w.height) = (100, 60);
@@ -22,7 +21,7 @@ fn world_for(before: &[Value]) -> World {
         tile.foreground = 2;
     }
     w.environment = Some(crate::world::WorldEnvironment { fields: [0; 4], value: 0 });
-    for command in before {
+    for command in commands {
         let words: Vec<&str> = command.as_str().unwrap().split(' ').collect();
         match words[..] {
             ["tile", x, y, fg, _, flags] => {
@@ -40,7 +39,21 @@ fn world_for(before: &[Value]) -> World {
 
 #[test]
 fn contact_tiles_match_every_recorded_native_update() {
-    let file = load();
+    let [updates, contacts, ..] = replay("knockback-tiles/native.json");
+    assert!(std::env::var("TRACE").is_ok() || (updates > 6000 && contacts > 60));
+}
+
+#[test]
+fn climbing_matches_every_recorded_native_update() {
+    let [updates, _, climbs] = replay("action-gaps/native-movement.json");
+    assert!(std::env::var("TRACE").is_ok() || (updates > 2500 && climbs > 400), "{updates} {climbs}");
+}
+
+/// Returns the updates compared, and those that reported a contact or held on to a wall.
+fn replay(name: &str) -> [u32; 3] {
+    let file = load(name);
+    let none = vec![];
+    let setup = file["setup"].as_array().unwrap_or(&none);
     let columns: Vec<&str> = file["columns"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
     let (_, mut items, template) = super::tests::scene();
     let blank = items.records[0].clone();
@@ -55,18 +68,21 @@ fn contact_tiles_match_every_recorded_native_update() {
     // The catalog already calls Acid action 136, which the 2.994 executable does not know.
     items.records[726].action = 17;
     let only = std::env::var("TRACE").ok();
-    let (mut failures, mut updates, mut contacts, mut cap_noise, mut long) = (vec![], 0, 0, 0, 0);
+    let (mut failures, mut updates, mut contacts, mut climbs, mut cap_noise, mut long) = (vec![], 0, 0, 0, 0, 0);
     let mut counts = std::collections::BTreeMap::new();
     for (name, trace) in file["traces"].as_object().unwrap() {
         if only.as_ref().is_some_and(|o| !name.contains(o.as_str())) {
             continue;
         }
-        let mut world = world_for(trace["before"].as_array().unwrap());
+        let mut world = world_for(setup.iter().chain(trace["before"].as_array().unwrap()));
         // Rows start with five input columns; "left" is both a key and the facing state.
         let get = |row: &Value, key: &str, skip: usize| {
             row[columns.iter().rposition(|c| *c == key).unwrap() - skip].as_f64().unwrap() as f32
         };
         let mut p = template.clone();
+        for (slot, id) in trace["worn"].as_array().unwrap_or(&none).iter().enumerate() {
+            p.clothing[slot] = id.as_u64().unwrap() as u16;
+        }
         let mut before = (&trace["start"], 5);
         for (i, row) in trace["rows"].as_array().unwrap().iter().enumerate() {
             let b = |key| get(before.0, key, before.1);
@@ -116,6 +132,11 @@ fn contact_tiles_match_every_recorded_native_update() {
             let tolerance = [0.004, 0.004, 0.01, 0.1, 0.001, 0., 0., 0., 0., 0., 0.];
             let raised = a("flags") as u32 & !(b("flags") as u32) & CONTACT;
             contacts += u32::from(raised != 0);
+            // A climber is supported inside a climbing tile with no floor below.
+            let centre = |x: f32, y: f32| world.tiles.get((y / 32.) as usize * 100 + (x / 32.) as usize);
+            let tile = centre(a("x") + 10., a("y") + 15.).map_or(0, |t| t.foreground);
+            let floor = centre(a("x") + 10., a("y") + 34.).map_or(0, |t| t.foreground);
+            climbs += u32::from(a("ground") != 0. && floor != 2 && items.records[tile as usize].action == 145);
             let steering = f32::from(on(2)) - f32::from(on(1));
             let mut differs: Vec<usize> = (0..11).filter(|&n| (got[n] - want[n]).abs() > tolerance[n]).collect();
             // Native re-encodes the cap with a random key on every call, so a player exactly at
@@ -142,8 +163,9 @@ fn contact_tiles_match_every_recorded_native_update() {
             before = (row, 0);
         }
     }
-    eprintln!("{updates} native updates replayed, {contacts} reporting a contact, {cap_noise} with cap rounding, {long} long frames skipped");
+    eprintln!("{name}: {updates} native updates replayed, {contacts} reporting a contact, {climbs} climbing, {cap_noise} with cap rounding, {long} long frames skipped");
     failures.truncate(30);
     assert!(failures.is_empty(), "{counts:?} of {updates} updates differ:\n{}", failures.join("\n"));
-    assert!(only.is_some() || (updates > 6000 && contacts > 60 && cap_noise * 100 < updates && long * 50 < updates));
+    assert!(only.is_some() || (cap_noise * 100 < updates && long * 50 < updates));
+    [updates, contacts, climbs]
 }

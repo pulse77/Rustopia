@@ -1606,6 +1606,14 @@ impl Session {
                     self.outgoing.push_back(crate::interaction::request(7, 0, [0.; 2], bounce.0));
                 }
             }
+            if let Some(at) = player.ghost_block.take()
+                && player.ghost_block_at <= now
+            {
+                // 5.62 140b57120 asks on every update while the avatar stands there. The server
+                // decides whether the Ectoplasm Sample (3728) opens the block.
+                player.ghost_block_at = now + Duration::from_millis(16);
+                self.outgoing.push_back(crate::interaction::request(46, 3728, [0.; 2], at));
+            }
             let center = player.position[0] + player.size[0] * 0.5;
             let bottom = player.position[1] + player.size[1];
             let jitter = self.avatars.effects.jitter();
