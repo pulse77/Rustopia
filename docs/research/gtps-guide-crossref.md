@@ -16,8 +16,8 @@ Its license allows unmodified redistribution only, so this note records facts an
 ## Status
 
 The world parser fix (2026-12-17) applied the tile extra, guild trailer, starship and component findings below;
-see item-coverage.md for evidence status. The ping reply, packet 0x14 reach, unhandled packets and
-functions are still open.
+see item-coverage.md for evidence status. The ping reply and packet 0x14 reach were applied the same day
+(see "Ping reply status"). Unhandled packets and functions are still open.
 
 ## Findings that fill our gaps
 
@@ -79,6 +79,24 @@ Guide's decompiled 0x16 handler disagrees with our capture-derived reply:
 | speedX / speedY | last 0x14 speedY / speedX | same (agrees) |
 
 Our five captures probably all had zero air jumps and default reach, so they could not separate these.
+
+#### Ping reply status (2026-12-17)
+
+Implemented in `client/src/network/modern559_ping.rs` and `session.rs`: byte 2 is the avatar's air-jump record
+(`Player::air_jump_record`), byte 3 an integrity code (always 0 here), netID the local avatar's state bits, and
+posX/posY (server modifier + 2) × 32. Checked against the October 2026 capture (pid24316):
+
+- Both type-20 packets for the local avatar (seq 79, 849) carry header bytes 2 and 3 = 0x80 and itemID 0. All five
+  replies have netID 0 and reach 64/64, which agrees.
+- **Unresolved:** the reply at seq 471 has byte 2 = 1 while a store dialog was open (OnStoreRequest at 465/468).
+  No jump in the movement packets clearly starts in mid-air before it. This was the basis of the old
+  `dialog_open` reading; under the guide's reading the native client must have counted one jump that our rule
+  does not (a ledge or coyote jump is a candidate). The 5.63 Windows handler has not been located: Ghidra
+  scripting is disabled and the runtime snapshot is unnamed. Confirm with a fresh capture that jumps off a
+  ledge with no dialog open, and one with a dialog open and no jumps.
+- Counting rule used (5.60, `0x13045d4`/`0x12f9fd0`): a jump that starts off the ground and off a ledge, is not a
+  water stroke, is not granted by state bit 2 (worn double-jump items) or a reset block, adds to the run; landing
+  keeps the maximum. Jumps added by the mod menu's extra air jumps are counted, as the native client would.
 
 ### Packet 0x14 (set character state) reach bytes
 

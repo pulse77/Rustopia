@@ -70,13 +70,12 @@ impl Automation {
         };
         let player = session.avatars.local()?;
         let (position, size) = (player.position, player.size);
-        let interaction = session.interaction;
         let mut job: Option<([i32; 2], u16)> = None;
         let mut far: Option<[i32; 2]> = None;
         if harvest {
             let mut trees = ready_trees(world, &items, now);
             trees.sort_by(|a, b| distance(position, *a).total_cmp(&distance(position, *b)));
-            let reach = interaction.reach_for(FIST);
+            let reach = session.reach_for(FIST);
             if let Some(tree) = trees.iter().find(|t| in_reach(position, size, **t, reach)) {
                 job = Some((*tree, FIST));
                 self.status = format!("Harvesting tree at {},{}", tree[0], tree[1]);
@@ -132,7 +131,7 @@ impl Automation {
                 }
             }
             candidates.sort_by(|a, b| distance(position, *a).total_cmp(&distance(position, *b)));
-            let reach = interaction.reach_for(item);
+            let reach = session.reach_for(item);
             if let Some(tile) = candidates.iter().find(|t| in_reach(position, size, **t, reach)) {
                 job = Some((*tile, item));
                 self.status = format!("Farming {},{} ({} left)", tile[0], tile[1], candidates.len());

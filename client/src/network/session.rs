@@ -213,6 +213,10 @@ pub struct Session {
     clock: Duration,
     /// Client-side reach and pickup limits; defaults are native.
     pub interaction: super::diagnostics::InteractionTuning,
+    /// Server reach modifiers in blocks [fist, everything else] from the local
+    /// avatar's last type20 header bytes 3 and 2, each minus 0x80. Native adds
+    /// them to the 2-block base (Windows 1401aa994/1401aa8f4, 5.60 0x13131f8).
+    pub reach_bonus: [f32; 2],
     /// When set, local game actions are recorded here.
     pub journal: Option<super::diagnostics::Journal>,
     /// Recent server corrections of the local avatar's position.
@@ -222,6 +226,17 @@ const VERIFICATION_NOTICE: &str = "Account verification required. Check your reg
 const ADMISSION_TIMEOUT: &str = "Waiting for login acceptance timed out";
 
 impl Session {
+    /// Build reach in pixels: the client setting plus the server modifier.
+    pub fn build_reach(&self) -> f32 {
+        self.interaction.build_reach() + self.reach_bonus[1] * 32.
+    }
+
+    /// Reach for `item` in pixels (fist uses the punch range), plus the server modifier.
+    pub fn reach_for(&self, item: u16) -> f32 {
+        let bonus = if item == 18 { self.reach_bonus[0] } else { self.reach_bonus[1] };
+        self.interaction.reach_for(item) + bonus * 32.
+    }
+
     pub(super) fn start_log(&mut self) {
         self.log = session_log::SessionLog::open();
         self.log.event(format_args!("profile={:?}", self.profile));
@@ -297,6 +312,7 @@ impl Session {
             next_activation: Duration::ZERO,
             clock: Duration::ZERO,
             interaction: Default::default(),
+            reach_bonus: [0.; 2],
             journal: None,
             corrections: VecDeque::new(),
         })
@@ -839,6 +855,11 @@ impl Session {
                 {
                     return Err("player parameter limit".into());
                 }
+                if self.avatars.local_id == Some(update.net_id) {
+                    // Header byte 3 is the fist modifier, byte 2 the build modifier.
+                    let modifier = |byte: u8| f32::from(byte) - 128.;
+                    self.reach_bonus = [modifier(update.payload[3]), modifier(update.payload[2])];
+                }
                 if let Some(actor) = self.avatars.actors.get_mut(&update.net_id) {
                     let primary = crate::interaction::integer(update.payload, 20)? as u32;
                     let secondary = crate::interaction::integer(update.payload, 12)? as u32;
@@ -854,11 +875,21 @@ impl Session {
                     .local_id
                     .and_then(|id| self.parameter_blocks.get(&id))
                     .map(|p| [p[4], p[3]]);
+                // Native reports its own server-given values, not client settings.
+                let state = modern559_ping::PingState {
+                    punch_reach: (self.reach_bonus[0] + 2.) * 32.,
+                    build_reach: (self.reach_bonus[1] + 2.) * 32.,
+                    avatar: self.avatars.local().map(|player| modern559_ping::PingAvatar {
+                        state_bits: player.state[0],
+                        max_air_jumps: player.air_jump_record,
+                        integrity_code: 0,
+                        physics,
+                    }),
+                };
                 self.outgoing.push_back(modern559_ping::reply(
                     challenge,
                     now.as_millis() as u32,
-                    physics,
-                    self.dialog.is_some(),
+                    state,
                 ));
                 Ok(())
             }
@@ -1852,9 +1883,9 @@ impl Session {
         let x = tile[0] as f32 * 32.;
         let y = tile[1] as f32 * 32.;
         let reach = if consumable {
-            crate::interaction::consumable_reach(id, &player.clothing, self.interaction.build_reach())
+            crate::interaction::consumable_reach(id, &player.clothing, self.build_reach())
         } else {
-            Some(self.interaction.reach_for(id))
+            Some(self.reach_for(id))
         };
         if let Some(reach) = reach {
             if x + 32. <= player.position[0] - reach

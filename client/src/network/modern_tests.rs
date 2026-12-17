@@ -333,31 +333,48 @@ fn modern_validation_discards_only_the_allocation_byte_and_sound_is_scheduled() 
 }
 
 #[test]
-fn modern_ping_uses_latest_actor_parameters_own_clock_and_open_dialog_state() {
+fn modern_ping_reports_server_reach_state_bits_and_air_jump_record() {
     let mut s = modern();
     let mut parameters = crate::interaction::request(20, 0, [1200., 200.], [0, 0]);
+    // Header byte 2 = build modifier, byte 3 = fist modifier, both biased by 0x80.
+    parameters[6] = 0x81;
+    parameters[7] = 0x83;
     parameters[8..12].copy_from_slice(&1i32.to_le_bytes());
     parameters[20..24].copy_from_slice(&125f32.to_le_bytes());
+    // itemID: the character state bits the ping echoes back.
+    parameters[24..28].copy_from_slice(&0x40u32.to_le_bytes());
     parameters[36..40].copy_from_slice(&250f32.to_le_bytes());
     parameters[40..44].copy_from_slice(&1000f32.to_le_bytes());
     s.receive(&parameters, Duration::ZERO).unwrap();
+    assert_eq!(s.reach_bonus, [3., 1.]);
+    assert_eq!((s.reach_for(18), s.reach_for(2)), (160., 96.));
+    s.avatars.local_mut().unwrap().air_jump_record = 2;
+    // An open dialog no longer changes the reply.
     let mut cb = slots("OnDialogRequest");
     cb[1] = Some(Variant::String(b"end_dialog|popup||Continue|\n".to_vec()));
     s.callback_for(-1, cb).unwrap();
     s.take_outgoing();
     let prompt = crate::interaction::request(22, 992, [0., 0.], [0, 0]);
     s.receive(&prompt, Duration::from_millis(133995)).unwrap();
-    assert_eq!(
-        s.take_outgoing().unwrap(),
-        modern559_ping::reply(992, 133995, Some([1000., 250.]), true)
-    );
+    let avatar = modern559_ping::PingAvatar {
+        state_bits: 0x40,
+        max_air_jumps: 2,
+        integrity_code: 0,
+        physics: Some([1000., 250.]),
+    };
+    let state = modern559_ping::PingState {
+        punch_reach: 160.,
+        build_reach: 96.,
+        avatar: Some(avatar),
+    };
+    assert_eq!(s.take_outgoing().unwrap(), modern559_ping::reply(992, 133995, state));
     s.parameter_blocks.clear();
-    s.dialog = None;
     s.receive(&prompt, Duration::from_millis(134000)).unwrap();
-    assert_eq!(
-        s.take_outgoing().unwrap(),
-        modern559_ping::reply(992, 134000, None, false)
-    );
+    let state = modern559_ping::PingState {
+        avatar: Some(modern559_ping::PingAvatar { physics: None, ..avatar }),
+        ..state
+    };
+    assert_eq!(s.take_outgoing().unwrap(), modern559_ping::reply(992, 134000, state));
 }
 
 #[test]

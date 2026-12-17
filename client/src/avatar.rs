@@ -107,6 +107,12 @@ pub struct Player {
     pub controls: controls::Controls,
     /// Air jumps from `controls.air_jumps` left until the next landing.
     bonus_jumps: u8,
+    /// Jumps started in mid-air since the last landing that no worn item or
+    /// reset block granted (5.60 avatar+0xc0).
+    air_jump_run: u8,
+    /// Most such jumps between two landings since this avatar spawned (5.60
+    /// avatar+0xcc). The ping reply reports it.
+    pub air_jump_record: u8,
     hand_tile: [i32; 2],
     hand_item: u16,
     remote: Option<(Movement, Movement, Duration)>,
@@ -192,6 +198,8 @@ impl Player {
             invisible: integer(b"invis")? != 0,
             state: [integer(b"mstate")? as u32, integer(b"smstate")? as u32],
             air_jump: false,
+            air_jump_run: 0,
+            air_jump_record: 0,
             footing: Default::default(),
             movement: None,
             clothing: [0; 9],
@@ -694,6 +702,9 @@ impl Player {
                 );
                 let mut ledge = previous_ground && !self.grounded;
                 if self.grounded {
+                    // 5.60 0x12f9fd0: landing keeps the record and clears the run.
+                    self.air_jump_record = self.air_jump_record.max(self.air_jump_run);
+                    self.air_jump_run = 0;
                     self.air_jump = self.state[0] & 2 != 0;
                     self.bonus_jumps = controls.air_jumps;
                     self.hurt_control = false;
@@ -818,8 +829,20 @@ impl Player {
                 let bonus = !from_support && !self.air_jump && !stroke && self.bonus_jumps > 0;
                 if input.jump_pressed && input.jump && (from_support || self.air_jump || phase || stroke || bonus) {
                     // 14024bec9 grants the extra jump before OnJump consumes an airborne one.
-                    if floaty || center.is_some_and(|t| t.foreground == 0x1f10) {
+                    let reset_block = floaty || center.is_some_and(|t| t.foreground == 0x1f10);
+                    if reset_block {
                         self.air_jump = true;
+                    }
+                    // 5.60 0x13045d4 counts jumps that start in the air unless a worn
+                    // item allows extra jumps or the block resets them. Water strokes
+                    // are left out (not traced).
+                    if !from_support
+                        && !reset_block
+                        && !stroke
+                        && self.state[0] & 2 == 0
+                        && (self.air_jump || bonus)
+                    {
+                        self.air_jump_run = self.air_jump_run.saturating_add(1);
                     }
                     // 1402451f4: a ghost's press in mid-air reports a jump without lifting it.
                     // Moderators are the exception (avatar+221, +222), which the client does not track.
@@ -1406,6 +1429,8 @@ pub(crate) mod tests {
         assert!(p.velocity[1] > -450.);
         for _ in 0..140 { tick(&mut p, false); }
         assert!(p.grounded && p.air_jump);
+        // A jump granted by worn wings (state bit 2) is not an air-jump record.
+        assert_eq!(p.air_jump_record, 0);
         tick(&mut p, true);
         p.apply_character_state([0, 0], params);
         tick(&mut p, true);

@@ -288,6 +288,13 @@ mod tests {
             }
         }
         assert_eq!(jumps, 2);
+        // Ungranted mid-air jumps become the ping's record once the avatar lands.
+        assert_eq!(p.air_jump_record, 0);
+        for _ in 0..200 {
+            step(&mut p, Input::default(), &world, &items, 0.017);
+        }
+        assert!(p.grounded);
+        assert_eq!(p.air_jump_record, 2);
     }
 
     #[test]
