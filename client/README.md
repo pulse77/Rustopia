@@ -10,7 +10,11 @@ inventory and ordinary block interactions. It uses Bevy 0.18.1 for the
 window, input, rendering and audio, and reads the original RTTEX, RTFONT and
 VariantDB save formats directly. It never launches or calls Growtopia.exe.
 
-Opening the EXE directly defaults to silent **Live** mode on 5.62 (wire protocol 228).
+Opening the EXE directly defaults to silent **Live** mode, sending game version 5.63
+(wire protocol 228; the recovered behavior is from 5.62). If the server answers
+"update required" with a newer version, the client retries once with it and saves
+the accepted version in `%LOCALAPPDATA%\GrowtopiaRewrite\game-version.txt`.
+`--game-version V` overrides both.
 In the Online menu, open **Server** and choose **Custom** to enter an IP and port.
 After the live game server confirms sign-in, Windows Credential Manager stores
 the last Grow ID and password under `growtopia-rs/live/GrowID`. Opening Live
@@ -49,7 +53,8 @@ See [modern item integration](../docs/archive/5.59/modern-items-integration.md).
 
 The ordinary unequipped avatar now composes separate arms, legs, facial layers
 and a silhouette shadow, with recovered idle/walk/air animation. Equipment and
-special poses remain incomplete. Evidence and coverage are in
+special poses, such as instrument dances and sitting on chairs, remain incomplete
+(see the [emote gaps](../docs/research/emotes.md#known-gaps)). Evidence and coverage are in
 [`docs/research/avatar-rendering-research/README.md`](../docs/research/avatar-rendering-research/README.md).
 
 ## Server address
@@ -591,6 +596,8 @@ or collision type. See [marker rules and evidence](../docs/research/wrench-marke
 ## Lava and death
 
 Ordinary punch/build hand animation and particles are implemented using the original `player_puncharm.rttex` and `particles.rttex`. Hand feedback starts on local interaction; successful server damage/break replies produce hit puffs. Building emits smaller puffs while the hand reaches toward the target. Remote hand actions are supported. See [implementation and remaining parity gaps](../docs/research/punch-effects-implementation.md).
+
+Chat emotes (`/dance`, `/love`, `/fp` and the rest), smileys in speech, blinking and their particles follow the recorded native client. See [emotes](../docs/research/emotes.md) for coverage and gaps.
 
 Seeds use a separate native animation: the seed sprite flies from the avatar toward the planting spot, then shrinks and fades. Local and remote planting carry the seed item ID in movement packets; planting skips the ordinary extended hand and build puffs. See [the Windows trace and timing limits](../docs/research/seed-placement-animation/README.md).
 

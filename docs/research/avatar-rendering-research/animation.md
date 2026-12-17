@@ -1,5 +1,7 @@
 # Windows avatar animation recovery
 
+Chat emotes were later measured in the running client and implemented; [emotes.md](../emotes.md) supersedes the emote notes below.
+
 Research date: 2026-10-10. **Static Windows findings**, plus tests of the reconstructed animation module. No original client, server or debugger was launched by this worker. Direct original-client measurements and recordings remain deferred at the user's request.
 
 The incomplete Rust avatar's walking atlas-frame counter is not the recovered ordinary animation mechanism. Windows keeps two scalar limb displacement values, two targets, two angles, a pose selector and state/step flags. Rendering consumes those independently; sprite selection alone cannot restore limbs.
@@ -157,7 +159,7 @@ Two standalone Rust sequence tests passed: rising→apex→falling→landing→s
 - Match each scalar/angle/selector to exact native draw transforms and atlas cells; this report does not invent limb origins.
 - Trace all equipment predicates and cadence denominator overrides before equipped-animation parity.
 - Recover producer semantics for1260,1263,1267 and active temporary effect16bc.
-- Complete state3/4/5/6/17/19/20/23 triggers and render/effect behavior, plus all mapped emote handlers and equipment subhandlers.
+- Complete state3/4/5/6/17/19/20/23 triggers and render/effect behavior, plus the equipment subhandlers. The emote handlers are done; [emotes.md](../emotes.md#known-gaps) lists what is left.
 - Trace packet sender/receiver action bits, local input and OnAction dispatch into appropriate state entry rather than merely rendering a pose.
-- Recover blink, expression, transient scale/offset and particles together withbodyanimation; their timers are not interchangeable.
+- Blink, expression and emote particles are done. Recover the remaining transient scale/offset together with body animation; their timers are not interchangeable.
 - Later native recordings: matched dt/speed walking start-stop and reversal, rising/apex/falling/landing (idle andmoving), zero-velocity remote packets, correction duringmotion, both facings, swimming/sliding/modifier bits, each emote interruption, and representative equipped variants. Retain frame field snapshots alongside images; decompilation alone does not establish full avatar parity.

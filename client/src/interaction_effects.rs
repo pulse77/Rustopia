@@ -18,15 +18,182 @@ struct Particle {
     frame: u32,
     rotation: f32,
     scale: f32,
-    water: bool,
+    kind: Kind,
     velocity: [f32; 2],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Kind {
+    Puff,
+    Water,
+    Ouch,
 }
 
 #[derive(Clone, Debug)]
 pub struct InteractionEffects {
+    emotes: Vec<EmoteParticle>,
     particles: Vec<Particle>,
     seeds: Vec<SeedFlight>,
     random: u32,
+    rand: crate::emotes::Rand,
+}
+
+/// Particles of the chat emotes: 4 tear, 5 sleeping Z, 6 love sparkle, 7 heart, 8 soap bubble, 11 slap flash, 20 shower and
+/// stomping puffs, 57 steam from the ears. Fields follow the native struct (+14..+28).
+/// Initializer 14015f718, update 140163b38, drawing 140169e74; see docs/research/emotes.md.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EmoteParticle {
+    pub kind: i32,
+    pub position: [f32; 2],
+    pub velocity: [f32; 2],
+    pub rotation: f32,
+    /// +20 and +24: size and opacity, or type-specific state.
+    pub values: [f32; 2],
+    pub life: f32,
+}
+impl EmoteParticle {
+    pub fn new(kind: i32, position: [f32; 2], angle: f32, scale: f32, rand: &mut crate::emotes::Rand) -> Option<Self> {
+        let mut p = Self { kind, position, velocity: [0.; 2], rotation: 0., values: [scale, 0.], life: 0. };
+        match kind {
+            4 => {
+                p.life = 1.;
+                p.values[0] = 1.;
+                p.velocity[1] = 3.;
+            }
+            6 => {
+                p.life = 0.3;
+                p.values = [1., 0.1];
+            }
+            7 => {
+                p.life = 2.;
+                p.rotation = rand.float(0., 360.);
+                p.values = [rand.float(-720., 720.), rand.float(0.5, 2.)];
+                p.steer();
+                p.position[0] += p.velocity[0] / 6.;
+                p.position[1] += p.velocity[1] / 6.;
+            }
+            5 => {
+                p.life = 3.;
+                p.values[0] = rand.float(0.8, 1.);
+                p.rotation = rand.float(-10., 10.);
+                p.values[1] = rand.float(-60., 60.);
+                p.velocity[0] = if angle == 0. { rand.float(6., 16.) } else { rand.float(-16., -6.) };
+                p.velocity[1] = rand.float(-25., -15.);
+            }
+            8 => {
+                p.life = 2.5;
+                p.values = [if scale == 1. { 0.2 } else { 0.05 }, position[0]];
+                p.velocity[0] = rand.float(-10., 10.);
+            }
+            11 => {
+                p.rotation = rand.float(0., 360.);
+                p.life = 0.3;
+            }
+            20 => {
+                p.life = 1.;
+                p.rotation = rand.float(0., 360.);
+                p.values = [0., 0.1];
+                let (sin, cos) = angle.to_radians().sin_cos();
+                p.velocity = [cos * 20., sin * 20.];
+            }
+            57 => {
+                p.rotation = rand.float(0., 360.);
+                p.values = [0.1, 1.];
+                p.life = 0.4;
+                let (sin, cos) = (angle + rand.float(-5., 5.)).to_radians().sin_cos();
+                p.velocity = [cos, sin].map(|v| rand.float(-20., 20.) + v * scale / 0.2);
+            }
+            _ => return None,
+        }
+        Some(p)
+    }
+    /// Hearts fly where they point.
+    fn steer(&mut self) {
+        let (sin, cos) = self.rotation.to_radians().sin_cos();
+        self.velocity = [cos * 60., sin * 60.];
+    }
+    pub fn tick(&mut self, dt: f32) -> bool {
+        for axis in 0..2 {
+            self.position[axis] += self.velocity[axis] * dt;
+        }
+        self.life -= dt;
+        match self.kind {
+            4 => {
+                self.velocity[1] += dt * 50.;
+                self.values[0] -= dt;
+            }
+            6 => {
+                self.values[0] = if self.life >= 0.1 { 1. } else { self.values[0] - dt * 5. };
+                self.values[1] += dt * 5.;
+            }
+            7 => {
+                self.rotation = (self.rotation + dt * self.values[0]).rem_euclid(360.);
+                self.steer();
+                self.values[1] -= dt;
+                if self.values[1] <= 0.1 {
+                    return false;
+                }
+            }
+            5 => {
+                self.values[0] -= dt / 3.;
+                self.rotation += self.values[1] * dt;
+                if self.values[0] <= 0. {
+                    return false;
+                }
+            }
+            8 => {
+                self.values[0] += dt * 0.15;
+                self.velocity[1] -= dt * 20.;
+                self.velocity[0] += if self.values[1] <= self.position[0] { -dt } else { dt } * 12.;
+            }
+            11 => {
+                self.rotation += dt * 360.;
+                self.values[0] -= dt * 6.;
+                if self.values[0] < 0. {
+                    return false;
+                }
+            }
+            20 => {
+                for v in &mut self.velocity {
+                    *v -= v.clamp(-dt * 10., dt * 10.);
+                }
+                if self.life > 0.5 {
+                    self.values = [(self.values[0] + dt).min(1.), self.values[1] + dt * 2.];
+                } else {
+                    self.values = self.values.map(|v| v - dt);
+                    if self.values[0] < 0. {
+                        return false;
+                    }
+                }
+                self.rotation += dt * 180.;
+            }
+            _ => {
+                self.rotation += dt * 720.;
+                self.values = [self.values[0] + dt * 5., self.values[1] - dt * 2.5];
+                if self.values[1] < 0. {
+                    return false;
+                }
+                if self.life < 0.2 {
+                    self.velocity = [0., -60.];
+                }
+            }
+        }
+        self.life > 0.
+    }
+    /// Atlas cell, size, opacity, mirrored, additive.
+    fn look(&self) -> ([f32; 2], f32, f32, bool, bool) {
+        let [a, b] = self.values;
+        match self.kind {
+            4 => ([13., 0.], a, a, false, false),
+            6 => ([15., 0.], b, a, false, false),
+            7 => ([15., 0.], b, self.life.min(1.), false, false),
+            5 => ([14., 0.], a, a, false, false),
+            8 => ([0., 1.], a, if self.life < 0.3 { self.life * 0.33 } else { 1. }, false, false),
+            11 => ([3., 1.], 1., a.min(1.), false, true),
+            20 => ([8., 1.], b, a, true, false),
+            _ => ([8., 1.], a, b, false, true),
+        }
+    }
 }
 
 /// Windows FlyingObject type2, created by OnBuild for action19.
@@ -85,9 +252,11 @@ impl SeedFlight {
 impl Default for InteractionEffects {
     fn default() -> Self {
         Self {
+            emotes: Vec::new(),
             particles: Vec::new(),
             seeds: Vec::new(),
             random: 0x0009_9450,
+            rand: Default::default(),
         }
     }
 }
@@ -103,11 +272,11 @@ mod tests {
         assert_eq!(effects.particles.len(), 1);
         assert_eq!(effects.particles[0].position, [48., 80.]);
         assert_eq!(effects.particles[0].scale, 1.);
-        assert!(!effects.particles[0].water);
+        assert_eq!(effects.particles[0].kind, Kind::Puff);
         effects.emit_consumable(822, [48., 80.]);
         assert_eq!(effects.particles.len(), 11);
         for p in &effects.particles[1..] {
-            assert!(p.water);
+            assert_eq!(p.kind, Kind::Water);
             assert_eq!(p.remaining, 1.);
             assert!((40. ..=56.).contains(&p.position[0]));
             assert!((72. ..=88.).contains(&p.position[1]));
@@ -145,10 +314,24 @@ mod tests {
         assert!(
             effects.particles[2..]
                 .iter()
-                .all(|p| p.water && p.remaining == 1.)
+                .all(|p| p.kind == Kind::Water && p.remaining == 1.)
         );
     }
 
+    #[test]
+    fn ouch_scatters_eight_shrinking_particles() {
+        let mut effects = InteractionEffects::default();
+        effects.emit_ouch([50., 60.]);
+        assert_eq!(effects.particles.len(), 8);
+        effects.tick(0.25);
+        for p in &effects.particles {
+            assert_eq!(p.kind, Kind::Ouch);
+            assert!(((p.position[0] - 50.).hypot(p.position[1] - 60.) - 15.).abs() < 0.01);
+            assert!((p.velocity[0].hypot(p.velocity[1]) - 45.).abs() < 0.01);
+        }
+        effects.tick(0.25);
+        assert!(effects.particles.is_empty());
+    }
     #[test]
     fn water_draw_uses_cell_seven_two_lifetime_scale_and_alpha() {
         let mut rgba = vec![0; 512 * 512 * 4];
@@ -537,9 +720,33 @@ impl InteractionEffects {
         true
     }
 
+    #[cfg(test)]
+    pub fn set_emotes(&mut self, emotes: Vec<EmoteParticle>) {
+        self.emotes = emotes;
+    }
+
+    pub fn emit_emote(&mut self, kind: i32, position: [f32; 2], angle: f32, scale: f32) {
+        if self.emotes.len() < LIMIT {
+            self.emotes.extend(EmoteParticle::new(kind, position, angle, scale, &mut self.rand));
+        }
+    }
+
     /// Effect 34: the same ten droplets within 80 degrees of `angle` (screen degrees).
     pub fn emit_splash(&mut self, position: [f32; 2], angle: f32) {
         self.emit_droplets(position, angle - 80., 160.);
+    }
+
+    /// Eight type 9 particles, as Windows 1400b6114 adds them when an avatar is hurt.
+    pub fn emit_ouch(&mut self, position: [f32; 2]) {
+        for _ in 0..8 {
+            let rotation = self.random() * 360.;
+            let slot = self.emit(position, 1.);
+            let particle = self.particles.iter_mut().find(|p| p.slot == slot).unwrap();
+            particle.kind = Kind::Ouch;
+            particle.rotation = rotation;
+            let angle = rotation.to_radians();
+            particle.velocity = [angle.cos() * 60., angle.sin() * 60.];
+        }
     }
 
     fn emit_droplets(&mut self, position: [f32; 2], first: f32, spread: f32) {
@@ -551,7 +758,7 @@ impl InteractionEffects {
             ];
             let slot = self.emit(point, 1.);
             let particle = self.particles.iter_mut().find(|p| p.slot == slot).unwrap();
-            particle.water = true;
+            particle.kind = Kind::Water;
             particle.remaining = 1.;
             particle.rotation = rotation;
             particle.velocity = [
@@ -581,7 +788,7 @@ impl InteractionEffects {
             frame: 0,
             rotation,
             scale,
-            water: false,
+            kind: Kind::Puff,
             velocity: [0.; 2],
         };
         if self.particles.len() == LIMIT {
@@ -597,17 +804,21 @@ impl InteractionEffects {
             return;
         }
         self.seeds.retain_mut(|seed| seed.tick(dt));
+        self.emotes.retain_mut(|p| p.tick(dt));
         for particle in &mut self.particles {
-            if particle.water {
-                for axis in 0..2 {
-                    particle.position[axis] += particle.velocity[axis] * dt;
-                }
+            for axis in 0..2 {
+                particle.position[axis] += particle.velocity[axis] * dt;
             }
             particle.remaining -= dt;
             if particle.remaining <= 0. {
                 continue;
             }
-            if particle.water {
+            if particle.kind == Kind::Ouch {
+                particle.rotation = (particle.rotation - dt * 720.).rem_euclid(360.);
+                particle.velocity = particle.velocity.map(|v| v * (1. - dt));
+                continue;
+            }
+            if particle.kind == Kind::Water {
                 particle.velocity[1] += dt * 120.;
                 particle.rotation = particle.velocity[1]
                     .atan2(particle.velocity[0])
@@ -636,23 +847,31 @@ impl InteractionEffects {
         let Some(texture) = textures.get(ASSET) else {
             return;
         };
+        for p in &self.emotes {
+            let ([x, y], size, alpha, mirrored, additive) = p.look();
+            let center = camera.project(p.position);
+            let size = size * 32. * camera.zoom;
+            let src = Rect { x: x * 32., y: y * 32., w: 32., h: 32. };
+            let dst = Rect { x: center[0] - size * 0.5, y: center[1] - size * 0.5, w: size, h: size };
+            let tint = [255, 255, 255, (alpha.clamp(0., 1.) * 255.) as u8];
+            canvas.additive = additive;
+            canvas.blit_rotated(texture, src, dst, tint, mirrored, p.rotation, center);
+        }
+        canvas.additive = false;
         for particle in &self.particles {
             let center = camera.project(particle.position);
-            let size =
-                32. * if particle.water {
-                    particle.remaining
-                } else {
-                    particle.scale
-                } * camera.zoom;
+            let (cell, scale) = match particle.kind {
+                Kind::Puff => ([particle.frame, 0], particle.scale),
+                Kind::Water => ([7, 2], particle.remaining),
+                // Render case 14016c88d: shrinks to half size over its half second.
+                Kind::Ouch => ([1, 1], particle.remaining + 0.5),
+            };
+            let size = 32. * scale * camera.zoom;
             canvas.blit_rotated(
                 texture,
                 Rect {
-                    x: if particle.water {
-                        7. * 32.
-                    } else {
-                        (particle.frame * 32) as f32
-                    },
-                    y: if particle.water { 2. * 32. } else { 0. },
+                    x: (cell[0] * 32) as f32,
+                    y: (cell[1] * 32) as f32,
                     w: 32.,
                     h: 32.,
                 },
@@ -666,7 +885,7 @@ impl InteractionEffects {
                     255,
                     255,
                     255,
-                    if particle.water {
+                    if particle.kind == Kind::Water {
                         (particle.remaining * 255.) as u8
                     } else {
                         255

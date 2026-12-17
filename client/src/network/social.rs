@@ -143,23 +143,13 @@ impl Session {
                     self.queue_sound(file, self.clock)?;
                 }
             }
-            b"OnAction" if self.avatars.actors.contains_key(&id) => {
+            b"OnAction" => {
+                // 14024fde8. Unknown words do nothing.
                 let action = text(1)?;
-                let label = match action {
-                    b"/omg" => "OMG!",
-                    b"/troll" => "Troll!",
-                    _ => return Ok(false),
+                let Some(player) = self.avatars.actors.get_mut(&id) else {
+                    return Ok(false);
                 };
-                let bubble = [
-                    Some(Variant::String(b"OnTalkBubble".to_vec())),
-                    Some(Variant::Int(id)),
-                    Some(Variant::String(label.as_bytes().to_vec())),
-                    Some(Variant::Int(0)),
-                    None,
-                    None,
-                    None,
-                ];
-                self.modern_callback(-1, &bubble)?;
+                return Ok(player.pose.act(action));
             }
             b"OnCountryState" => {
                 if let Some(player) = self.avatars.actors.get_mut(&id) {

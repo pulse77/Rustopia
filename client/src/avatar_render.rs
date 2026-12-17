@@ -2,16 +2,18 @@
 use crate::{
     assets::TextureData,
     avatar::{Camera, Player},
+    emotes::Emote,
     items::ItemDatabase,
     render::{Canvas, Rect, WHITE},
 };
 use std::collections::HashMap;
 
-pub const BASE_ASSETS: [(&str, [u32; 2]); 9] = [
+pub const BASE_ASSETS: [(&str, [u32; 2]); 10] = [
     ("game/player_puncharm.rttex", [200, 48]),
     ("game/particles.rttex", [288, 32]),
     ("game/player_head.rttex", [128, 64]),
     ("game/player_arm.rttex", [6, 10]),
+    ("game/player_arm_thumbsup.rttex", [16, 10]),
     ("game/player_sleeve.rttex", [128, 128]),
     ("game/player_extraleg.rttex", [16, 16]),
     ("game/player_face.rttex", [256, 256]),
@@ -80,10 +82,15 @@ fn outfit_layers<'a>(
         return Vec::new();
     }
     let center = (player.position[0] + player.size[0] * 0.5).floor() + offset[0];
-    let bottom = (player.position[1] + player.size[1]).floor() + offset[1];
+    let bottom = (player.position[1] + player.size[1]).floor() + offset[1] + player.pose.lift;
+    let emote = player.pose.emote();
+    let head = player.pose.head;
     let f = u32::from(player.facing_left) as f32;
     let skin = if shadow {
         [0, 0, 0, 255]
+    } else if emote == Some(Emote::Furious) {
+        // 1400da540 replaces the skin color with 0x6464ffff.
+        [255, 100, 100, 255]
     } else {
         color(player.skin)
     };
@@ -108,6 +115,14 @@ fn outfit_layers<'a>(
             (0 | 7, _) | (4 | 8, 23 | 24) => 16.,
             _ => 0.,
         };
+        // Face items move with the face, hair and hats half as far.
+        let share = match slot {
+            4 => 1.,
+            0 | 7 => 0.5,
+            _ => 0.,
+        };
+        layer.anchor[0] += head[0] * share;
+        layer.anchor[1] += head[1] * share;
         if !shadow && effect == 14 && matches!(slot, 2 | 4) {
             layer.tint = skin;
         }
@@ -124,7 +139,8 @@ fn outfit_layers<'a>(
     let push_arm = |result: &mut Vec<Layer<'a>>, arm: Layer<'a>| {
         let anchor = arm.anchor;
         let angle = arm.angle;
-        let ordinary = arm.asset == "game/player_arm.rttex";
+        let scale = arm.scale;
+        let ordinary = arm.asset != "game/player_puncharm.rttex";
         result.push(arm);
         let id = player.clothing[1] as usize;
         if shadow || !ordinary || id == 0 {
@@ -150,6 +166,7 @@ fn outfit_layers<'a>(
             );
             sleeve.cell = [cell % 4, cell / 4];
             sleeve.angle = angle;
+            sleeve.scale = scale;
             sleeve.pivot_offset = [0., 1.];
             result.push(sleeve);
             if !matches!(index, 0 | 2 | 4 | 6 | 10) {
@@ -175,7 +192,34 @@ fn outfit_layers<'a>(
         // Native special arm passes the absolute angle directly, unlike ordinary limbs.
         arm.angle = player.pose.angles[0];
     }
-    push_arm(&mut result, arm);
+    if let Some(thumb @ (Emote::Yes | Emote::No)) = emote {
+        // 1400e4a9c: thumbs up or down, in the color of a long sleeve.
+        arm.asset = "game/player_arm_thumbsup.rttex";
+        arm.size = [8, 10];
+        (arm.cell, arm.pivot_offset) =
+            if thumb == Emote::Yes { ([0, 0], [2. * f - 1., 1.]) } else { ([1, 0], [0., 2.]) };
+        let shirt = player.clothing[1] as usize;
+        if let (false, Some(2), Some(seed)) =
+            (shadow, db.records.get(shirt).map(|shirt| shirt.material), db.records.get(shirt + 1))
+        {
+            arm.tint = color(seed.seed_overlay_color);
+        }
+    }
+    // Raised shoulders: a shrug lifts both arms, folding draws them in and in front.
+    let (raise, inward) = match emote {
+        Some(Emote::Shrug) => (head[1] * -4., 0.),
+        Some(Emote::Fold) => (head[1], (1. - 2. * f) * 2. * head[1]),
+        _ => (0., 0.),
+    };
+    arm.anchor = [arm.anchor[0] - inward, arm.anchor[1] + raise];
+    // 1400efe28: folding and dabbing cross this arm over the chest. Guitars hide a dab.
+    let guitar = matches!(player.clothing[5], 1570 | 1710 | 1712 | 6044);
+    let folded = if emote == Some(Emote::Fold) || emote == Some(Emote::Dab) && !guitar {
+        Some(arm)
+    } else {
+        push_arm(&mut result, arm);
+        None
+    };
     // 1400e60c8 selects the exposed skin by shirt and pants presence.
     let mut body = Layer::base(
         "game/player_head.rttex",
@@ -210,27 +254,50 @@ fn outfit_layers<'a>(
         leg.scale = [1., height];
         result.push(leg);
     }
-    let expression = player.pose.body_frame as u32;
+    let mut expression = player.pose.face_cell(player.pose.clock);
+    if player.pose.mood.kind == 0 && emote != Some(Emote::Sleep) && player.pose.body_frame != 5 {
+        // 1400e6794: these face items bring their own expression.
+        expression = match player.clothing[4] {
+            1170 => 23,
+            1336 => 24,
+            2698 => 7,
+            _ => expression,
+        };
+    }
     let cell = [expression % 8, expression / 8];
+    let face_at = [center + head[0], bottom + head[1]];
     if !shadow {
         for (asset, tint) in [
             ("game/player_eyes.rttex", WHITE),
             ("game/player_face.rttex", WHITE),
             ("game/player_eyes2.rttex", [0, 0, 0, 255]),
         ] {
-            let mut face = Layer::base(asset, [32, 32], [center, bottom], 2, tint);
+            let mut face = Layer::base(asset, [32, 32], face_at, 2, tint);
             face.cell = cell;
             result.push(face);
+            if expression == 30 {
+                // Pupils circle once every two seconds.
+                let (sin, cos) = (-player.pose.timer * std::f32::consts::PI).sin_cos();
+                let at = [face_at[0] + 2. * cos * (1. - 2. * f), face_at[1] + 2. * sin];
+                let mut pupils = Layer::base(asset, [32, 32], at, 2, tint);
+                pupils.cell = [7, cell[1]];
+                result.push(pupils);
+            }
         }
         let mut face = Layer::base(
             "game/player_face.rttex",
             [32, 32],
-            [center, bottom],
+            face_at,
             2,
             skin,
         );
         face.cell = [cell[0], cell[1] + 4];
         result.push(face);
+        if expression == 0 && player.pose.blink >= 1. {
+            let mut lids = Layer::base("game/player_face.rttex", [32, 32], face_at, 2, skin);
+            lids.cell = [5, 3];
+            result.push(lids);
+        }
     }
     result.extend(wearable(1));
     result.extend(wearable(2));
@@ -281,12 +348,16 @@ fn outfit_layers<'a>(
     let mut arm = Layer::base(
         "game/player_arm.rttex",
         [6, 10],
-        [center - 7. + 14. * f, bottom - 14.],
+        [center - 7. + 14. * f + inward, bottom - 14. + raise],
         5,
         skin,
     );
     arm.angle = (1. - 2. * f) * player.pose.angles[1];
     arm.pivot_offset = [0., 1.];
+    if emote == Some(Emote::Facepalm) && !guitar && !matches!(player.clothing[5], 2890 | 4278 | 4644 | 6308 | 7246 | 7996) {
+        // 1400ec798 enlarges the hand in front of the face, unless it holds an instrument.
+        arm.scale = [1.8; 2];
+    }
     // 1400ec798 ordinary held item shares the front arm's top pivot.
     let held = wearable(5).map(|mut layer| {
         layer.anchor = arm.anchor;
@@ -295,8 +366,15 @@ fn outfit_layers<'a>(
         layer.pivot_offset = arm.pivot_offset;
         layer
     });
+    let hand_scale = arm.scale;
     push_arm(&mut result, arm);
-    result.extend(held);
+    result.extend(held.map(|mut layer| {
+        layer.scale = hand_scale;
+        layer
+    }));
+    if let Some(arm) = folded {
+        push_arm(&mut result, arm);
+    }
     if player.hurt_flash > 0. && !shadow {
         for layer in &mut result {
             layer.tint[1] = (layer.tint[1] as u16 * 128 / 255) as u8;

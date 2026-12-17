@@ -113,7 +113,8 @@ fn controller_matches_every_recorded_native_update() {
 
 /// Draws a fixture command list exactly as the native client shows it: 1024x768, zoom 2,
 /// camera on the player. `SCENE` is the command file; `WX=1,2` repeats it per weather.
-/// `POSE` is a file written by swim-animation/frames.py and poses the avatar.
+/// `POSE` is a file written by swim-animation/frames.py or emote-animation/frames.py and poses
+/// the avatar. `OUT` names the picture.
 #[test]
 #[ignore = "requires the supplied game installation"]
 fn parity_scene() {
@@ -136,6 +137,7 @@ fn parity_scene() {
     apply(&mut w, &traces["setup"]);
     apply(&mut w, &commands);
     p.position = [1600., 770.];
+    let mut emotes = Vec::new();
     if let Ok(path) = std::env::var("POSE") {
         let v: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
         let f = |key: &str| v[key].as_f64().unwrap() as f32;
@@ -144,11 +146,16 @@ fn parity_scene() {
         p.pose.bob = [f("a"), f("b")];
         p.pose.angles = [f("ra"), f("rb")];
         p.pose.body_frame = f("face") as u8;
+        if v.get("particles").is_some() {
+            emotes = p.pose.load_native(&v);
+            p.facing_left = f("left") != 0.;
+        }
     }
     let mut players = Players::default();
     players.zoom = 2.;
     players.local_id = Some(1);
     players.actors.insert(1, p);
+    players.effects.set_emotes(emotes);
     let mut hud = crate::world_hud::Hud::default();
     (hud.inventory_y, hud.console_y) = (1004., 527.);
     if std::env::var("WX").is_ok() {
@@ -169,6 +176,7 @@ fn parity_scene() {
         }
         let mut c = crate::render::Canvas::new(1024, 768);
         renderer.draw_with_hud(&mut c, &res, &w, &db, &players, &Default::default(), &hud, &[]);
-        c.write_png(std::path::Path::new(&format!("target/parity-scene{id}.png"))).unwrap();
+        let out = std::env::var("OUT").unwrap_or(format!("target/parity-scene{id}.png"));
+        c.write_png(std::path::Path::new(&out)).unwrap();
     }
 }

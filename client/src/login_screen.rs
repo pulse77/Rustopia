@@ -50,6 +50,12 @@ impl Screen {
         true
     }
 
+    /// Schedules an immediate attempt that does not count toward `RETRIES`.
+    pub(super) fn retry_now(&mut self, now: f32) {
+        self.progress = None;
+        self.retry_at = Some(now);
+    }
+
     pub(super) fn due(&mut self, now: f32) -> bool {
         if self.retry_at.is_some_and(|at| now >= at) {
             self.retry_at = None;

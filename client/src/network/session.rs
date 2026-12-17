@@ -151,6 +151,9 @@ pub struct Session {
     /// Set when the game server sends logon_fail/logoff. The runtime uses this
     /// to distinguish an expired/revoked account session from a transport error.
     pub logon_rejected: bool,
+    /// The game version named by a server "update required" notice. Only the
+    /// validated `MAJOR.MINOR` token is kept, never the free text.
+    pub required_version: Option<String>,
     /// Server-confirmed credentials awaiting application to the local settings.
     pub account_update: Option<(String, Option<String>)>,
     grow_id_deadline: Option<Duration>,
@@ -233,6 +236,7 @@ impl Session {
             has_grow_id: false,
             confirmed_account: None,
             logon_rejected: false,
+            required_version: None,
             account_update: None,
             grow_id_deadline: None,
             profile: ProtocolVersion::Legacy2994,
@@ -517,6 +521,7 @@ impl Session {
                 self.activation_notice(bytes);
             }
             let line = String::from_utf8_lossy(&bytes[..bytes.len().min(512)]);
+            self.note_required_version(&line);
             // Generic text may contain private fields. Only use fixed labels there.
             let safe = if generic { Self::known_login_notice(&line) } else { Some(line.as_ref()) };
             if let Some(message) = safe {
@@ -539,10 +544,19 @@ impl Session {
         true
     }
 
+    fn note_required_version(&mut self, message: &str) {
+        if self.state == State::AwaitAcceptance
+            && let Some(version) = crate::protocol::required_version(message)
+        {
+            self.required_version = Some(version);
+        }
+    }
+
     fn login_notice(&mut self, message: &str) {
         if self.state != State::AwaitAcceptance || message.trim().is_empty() {
             return;
         }
+        self.note_required_version(message);
         if let Some(notice) = Self::known_login_notice(message) {
             self.server_message = Some(notice.into());
             if notice == VERIFICATION_NOTICE {
@@ -758,7 +772,8 @@ impl Session {
                     Err(error) if self.profile.modern() => {
                         // A bad destination map does not invalidate the authenticated session.
                         self.activation_reply("map rejected");
-                        self.log.event(format_args!("map rejected: bytes={}", update.extension.len()));
+                        self.log.event(format_args!("map rejected: bytes={} error={error}", update.extension.len()));
+                        save_rejected_map(update.extension);
                         self.world_entry_error = Some(error);
                         self.request_selector();
                         return Ok(());
@@ -1597,8 +1612,35 @@ impl Session {
             if let Some((point, angle)) = player.splash.take().filter(|_| !player.invisible) {
                 self.avatars.effects.emit_splash(point, angle);
             }
+            if let Some(point) = player.ouch.take().filter(|_| !player.invisible) {
+                self.avatars.effects.emit_ouch(point);
+            }
+            for bounce in std::mem::take(&mut player.springs) {
+                let effects = &mut self.avatars.effects;
+                if crate::hazards::spring(world, items, player, bounce, now, &mut self.tile_sounds, effects) {
+                    self.outgoing.push_back(crate::interaction::request(7, 0, [0.; 2], bounce.0));
+                }
+            }
+            if let Some(at) = player.ghost_block.take()
+                && player.ghost_block_at <= now
+            {
+                // 5.62 140b57120 asks on every update while the avatar stands there. The server
+                // decides whether the Ectoplasm Sample (3728) opens the block.
+                player.ghost_block_at = now + Duration::from_millis(16);
+                self.outgoing.push_back(crate::interaction::request(46, 3728, [0.; 2], at));
+            }
             let center = player.position[0] + player.size[0] * 0.5;
             let bottom = player.position[1] + player.size[1];
+            for effect in std::mem::take(&mut player.pose.effects) {
+                use crate::emotes::EmoteEffect;
+                match effect {
+                    EmoteEffect::Sound(name) => player.sound(name),
+                    EmoteEffect::Particle { kind, point: [x, y], angle, scale } if !player.invisible => {
+                        self.avatars.effects.emit_emote(kind, [center + x, bottom + y], angle, scale);
+                    }
+                    _ => {}
+                }
+            }
             let jitter = self.avatars.effects.jitter();
             let bob = self
                 .avatars
@@ -2670,3 +2712,20 @@ mod tests {
 }
 
 pub(super) enum Rejection { Expired, Rejected }
+
+/// Keeps a rejected world map in this user's own LocalAppData for offline
+/// diagnosis. Maps can contain world and player names, so the files stay
+/// private and are never uploaded or committed.
+fn save_rejected_map(bytes: &[u8]) {
+    if cfg!(test) {
+        return;
+    }
+    let dir = crate::storage::root().join("logs/rejected-maps");
+    let ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis();
+    if std::fs::create_dir_all(&dir).is_ok() {
+        let _ = std::fs::write(dir.join(format!("map-{ms}.bin")), bytes);
+    }
+}

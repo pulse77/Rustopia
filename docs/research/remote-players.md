@@ -41,6 +41,7 @@ The existing [avatar research](avatar-parity-research/avatar-state.md) and
 removal, interpolation and callback dispatch provenance. Native packet age, remote
 collision filtering, special action replay, equipment effects and privilege visibility
 remain incomplete. No original client, server or debugger was launched in this pass.
+Remote players now play [emotes](emotes.md), but only the local avatar's were compared with native.
 
 ## Verification
 

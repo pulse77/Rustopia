@@ -24,6 +24,9 @@ pub struct ModernWorldSerialization {
     pub current_weather: u16,
     /// Fixed bytes before and after the variable object records.
     pub suffix: [u8; 36],
+    /// World version 28 (live 5.63) appends six bytes after the suffix. Their
+    /// meaning is unknown; two live maps both carried `00 00 b0 0e 00 00`.
+    pub v28_tail: Option<[u8; 6]>,
     pub modifiers: Vec<String>,
     pub tracks: std::collections::BTreeMap<u8, MotionTrack>,
     /// False until modern map object-counter boundaries have independent evidence.
@@ -98,6 +101,8 @@ pub struct Tile {
     /// Never serialized or received; the client arms it itself
     /// (`Tile::SetEffectTimer`). See docs/research/hazards-research/laser-grid.md.
     pub effect_timer: std::time::Duration,
+    /// Native `Tile+0x50`: how long a stepped-on background looks popped. Client-local too.
+    pub popped_until: std::time::Duration,
 }
 /// A view of the authoritative extra and foreground flags, never cached across updates.
 #[derive(Debug, Clone, Copy)]
@@ -401,6 +406,9 @@ impl World {
         let public = tile.flags & 0x80 != 0;
         Ok(match collision {
             0 => false,
+            // Type 13 (Friends Entrance, 5.62 140c85090) also admits listed friends, guild members
+            // and sometimes the world owner. Its extra data is not decoded here.
+            13 => !public,
             3 | 10 => !public && !self.can_edit(index, user_id)?,
             4 => !open,
             6 => !tile.extra.as_ref().is_some_and(|e| e.permits_user(user_id, tile.flags)),
@@ -425,7 +433,8 @@ impl World {
         let version = r.u16()?;
         let supported = match profile {
             ProtocolVersion::Legacy2994 => (1..=11).contains(&version),
-            ProtocolVersion::Modern562 => version == 27,
+            // 5.63 sends 28: the v27 layout plus six trailing bytes.
+            ProtocolVersion::Modern562 => version == 27 || version == 28,
         };
         if !supported {
             return Err(format!("unsupported world version {version}"));
@@ -495,6 +504,11 @@ impl World {
             let mut suffix = [0; 36];
             suffix[..20].copy_from_slice(&bytes[table_start..table_start + 20]);
             suffix[20..].copy_from_slice(r.take(16)?);
+            let v28_tail = if version >= 28 {
+                Some(<[u8; 6]>::try_from(r.take(6)?).unwrap())
+            } else {
+                None
+            };
             let mut seen = std::collections::HashSet::new();
             if objects
                 .iter()
@@ -508,6 +522,7 @@ impl World {
                 base_weather: u16::from_le_bytes([suffix[20], suffix[21]]),
                 current_weather: u16::from_le_bytes([suffix[24], suffix[25]]),
                 suffix,
+                v28_tail,
                 modifiers: Vec::new(),
                 tracks: Default::default(),
                 object_counter_verified: false,
@@ -734,6 +749,7 @@ fn read_tile(
         damage: TileDamage::default(),
         received_at: std::time::Duration::ZERO,
         effect_timer: std::time::Duration::ZERO,
+        popped_until: std::time::Duration::ZERO,
     })
 }
 

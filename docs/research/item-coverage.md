@@ -48,3 +48,8 @@ The test-only writer reconstructs typed extras and copies bounded opaque bodies 
 ## Automation gap
 
 The installed Growtopia MCP launcher in tools/automation/client.py pins the patched Windows 2.994 executable and hash. The modern Rust fixture uses a separate protocol profile. No modern native client was launched in this pass. Add a separate Windows 5.62 automation profile later with build verification, isolated session data, user-handled login and consent, and repeatable screenshot and state comparisons. Keep the 2.994 profile available for historical checks.
+
+## Action table
+
+The per-action status for the 5.62 catalog (done, server-side or partial, with what is missing) is kept in
+[action gaps](action-gaps.md).

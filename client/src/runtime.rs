@@ -165,6 +165,7 @@ impl Options {
         let mut auth_dismiss_smoke = false;
         let mut official_login_probe = None;
         let mut official_login_connect = false;
+        let mut game_version = None;
         let mut connection_options = crate::network::ConnectionOptions::default();
         let mut growid = None;
         let mut growid_password = None;
@@ -253,6 +254,9 @@ impl Options {
                     )?)
                 }
                 "--live" => live = true,
+                "--game-version" => {
+                    game_version = Some(args.next().ok_or("--game-version needs a value such as 5.63")?)
+                }
                 "--auth-server" => {
                     custom_auth = true;
                     auth_server = args
@@ -422,7 +426,7 @@ impl Options {
                         "  --world-select-probe  Headless login/items/media/enter_game/world-select response\n  --media-cache DIR     Download overlay (default LocalAppData/GrowtopiaRewrite/cache)"
                     );
                     println!(
-                        "  --live            Interactive 5.62 Grow ID with automatic server selection\n  --server IP:PORT  Explicit ENet endpoint\n  --discover HOST[:PORT]  Recovered 2.994 server_data.php endpoint discovery\n  --growid NAME     Account login name (2.994); needs --growid-password-file\n  --growid-password-file FILE  Password bytes minus trailing CR/LF\n  --protocol VERSION  2.994 (default) or 5.62\n  --login-file FILE  Fresh initial modern login fields (never logged)\n  --transfer-login-file FILE  Full login template after token-only authentication\n  --skin-color U32  Send modern skin selection once after spawn\n  --network-probe   Headless guest login and item validation; requires --server or --discover\n  --items FILE      Read-only modern catalog or matching wire cache\n  --check-items FILE Validate items offline (versions 1..27)"
+                        "  --live            Interactive 5.62 Grow ID with automatic server selection\n  --game-version V  Modern game_version to send (default 5.63; live mode follows server update notices)\n  --server IP:PORT  Explicit ENet endpoint\n  --discover HOST[:PORT]  Recovered 2.994 server_data.php endpoint discovery\n  --growid NAME     Account login name (2.994); needs --growid-password-file\n  --growid-password-file FILE  Password bytes minus trailing CR/LF\n  --protocol VERSION  2.994 (default) or 5.62\n  --login-file FILE  Fresh initial modern login fields (never logged)\n  --transfer-login-file FILE  Full login template after token-only authentication\n  --skin-color U32  Send modern skin selection once after spawn\n  --network-probe   Headless guest login and item validation; requires --server or --discover\n  --items FILE      Read-only modern catalog or matching wire cache\n  --check-items FILE Validate items offline (versions 1..27)"
                     );
                     println!(
                         "Growtopia 2.994 title menus (standalone Rust/Bevy)\n  --assets DIR       Original game asset directory\n  --save FILE        Read this save and never change it (default: own settings in LocalAppData/GrowtopiaRewrite/save.dat)\n  --size WIDTHxHEIGHT\n  --screen title|online|options|about\n  --no-audio\n  --capture FILE.png Render a deterministic menu frame and exit\n  --time SECONDS     Capture animation time (default 3)\n  --smoke-test       Exercise Bevy rendering and menu flow, then exit\n  --write-save FILE  Also export this session's settings to a NEW file on exit\nThe original game's save is only read, to import settings on first launch."
@@ -453,6 +457,15 @@ impl Options {
             }
             auth_account_mode = true;
 
+        }
+        // An explicit version wins; otherwise live mode resumes the version the
+        // live server last accepted after an update notice.
+        if let Some(version) = &game_version {
+            crate::protocol::set_modern_version(version)?;
+        } else if live
+            && let Some(version) = crate::storage::load_game_version()
+        {
+            let _ = crate::protocol::set_modern_version(&version);
         }
         if network_probe && server.is_none() {
             let (host, port) = discover
@@ -622,6 +635,9 @@ struct Client {
     auth_username: String,
     auth_password: String,
     pending_live_login: Option<(String, String)>,
+    /// The version this client already retried after an "update required"
+    /// notice, so a second rejection stops instead of looping.
+    version_retry: Option<String>,
     /// The current attempt uses the official login page, not the typed Grow ID.
     auth_web: bool,
     login_screen: Option<login_screen::Screen>,
@@ -1826,6 +1842,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         auth_username: String::new(),
         auth_password: String::new(),
         pending_live_login: None,
+        version_retry: None,
         auth_web: false,
         login_screen: None,
         live: opts.live,
@@ -2055,6 +2072,14 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
             Progress::Pending => {}
             Progress::Confirmed => {
                 client.message = client.auth.state.status_line();
+                // Remember a version the live server accepted after an update notice.
+                let version = crate::protocol::modern_version();
+                if live && check.started.is_none() && version != crate::protocol::DEFAULT_MODERN_VERSION
+                    && crate::storage::load_game_version().as_deref() != Some(version)
+                {
+                    let _ = crate::storage::save_game_version(version);
+                }
+                client.version_retry = None;
                 #[cfg(windows)]
                 if live && let Some((name, password)) = client.pending_live_login.take()
                     && check.started.is_none()
@@ -2066,6 +2091,32 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
             Progress::Ended(message) => {
                 client.pending_live_login = None;
                 client.selector.waiting = false;
+                let current = crate::protocol::modern_version();
+                if let Some(required) = connection.session.required_version.clone() {
+                    let newer = crate::protocol::version_key(&required) > crate::protocol::version_key(current);
+                    let retried = client.version_retry.as_deref() == Some(required.as_str());
+                    if live && newer && !retried && check.started.is_none()
+                        && client.login_screen.is_some()
+                        && crate::protocol::set_modern_version(&required).is_ok()
+                    {
+                        client.version_retry = Some(required.clone());
+                        if let Some(screen) = &mut client.login_screen {
+                            // Reconnect at once: a version change, not a transport backoff.
+                            screen.log(&format!("Server requires version {required}; this client sent {current}. Updating..."));
+                            screen.retry_now(time.elapsed_secs());
+                        }
+                        client.message = None;
+                        client.dirty = true;
+                        return;
+                    }
+                    client.version_retry = None;
+                    client.login_screen = None;
+                    client.navigate(Page::Online, time.elapsed_secs());
+                    client.message = Some(format!(
+                        "Update required: the server asks for version {required}; this client sent {current}."
+                    ));
+                    return;
+                }
                 let transient = !connection.session.logon_rejected
                     && match &connection.session.state {
                         crate::network::State::Disconnected => true,
@@ -2080,6 +2131,7 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
                     client.dirty = true;
                     return;
                 }
+                client.version_retry = None;
                 client.login_screen = None;
                 client.navigate(Page::Online, time.elapsed_secs());
                 client.message = Some(message);

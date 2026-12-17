@@ -1401,6 +1401,19 @@ impl WorldRenderer {
                 && inventory.quantity(inventory.selected) > 0)
                 .then(|| (player, crate::interaction::background(selected.action)))
         });
+        let user = players.local().and_then(|player| player.user_id);
+        let sprite = |i: usize, background: bool| {
+            let mut frame =
+                crate::tile_visuals::timed_world_frame(world, db, i, background, players.visual_time);
+            let tile = &world.tiles[i];
+            if !background {
+                frame[0] += u32::from(players.passage_open(i, tile.foreground));
+                if db.records[tile.foreground as usize].action == 3 {
+                    frame[0] += crate::tile_visuals::lock_look(tile, user);
+                }
+            }
+            frame
+        };
         // Foreground cells that hide everything beneath them, so shadows and backgrounds
         // under solid ground cost nothing.
         let stride = x1 - x0;
@@ -1424,11 +1437,7 @@ impl WorldRenderer {
                 }));
             }
             if let Some((cells, columns)) = sheet.1 {
-                let mut frame =
-                    crate::tile_visuals::timed_world_frame(world, db, i, false, players.visual_time);
-                if players.passage_open(i, id) {
-                    frame[0] += 1;
-                }
+                let frame = sprite(i, false);
                 *solid = cells.get((frame[1] * columns + frame[0]) as usize) == Some(&true);
             }
         }
@@ -1566,12 +1575,7 @@ impl WorldRenderer {
                     if let (Some(texture), Some(state)) = (atlas, vending) {
                         self.draw_vending(c, db, texture, item, state, Rect { x, y, w: size, h: size });
                     } else if let Some(texture) = atlas {
-                        let mut frame = crate::tile_visuals::timed_world_frame(
-                            world, db, i, background, players.visual_time,
-                        );
-                        if !background && players.passage_open(i, id) {
-                            frame[0] += 1;
-                        }
+                        let mut frame = sprite(i, background);
                         // Native frame offsets are linear indices into this atlas.
                         let columns = (texture.original_width / 32).max(1);
                         frame[1] += frame[0] / columns;
@@ -1601,8 +1605,19 @@ impl WorldRenderer {
                                 TilePass::Shadow => SHADOW,
                                 TilePass::Foreground => WHITE,
                             },
-                            !background && crate::tile_visuals::mirrored(item, tile),
+                            !background && crate::tile_visuals::mirrored(world, db, i),
                         );
+                        if !background
+                            && let Some([column, row]) = crate::hazards::spill_frame(tile, players.visual_time)
+                        {
+                            c.blit(
+                                texture,
+                                Rect { x: column as f32 * 32., y: row as f32 * 32., w: 32., h: 32. },
+                                Rect { x, y: y + size, w: size, h: size },
+                                if shadow { SHADOW } else { WHITE },
+                                false,
+                            );
+                        }
                     }
                     if shadow {
                         continue;

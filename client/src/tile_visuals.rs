@@ -158,6 +158,8 @@ fn connects(
 
 /// E, SE, S, SW, W, NW, N, NE; Windows 1402a2228.
 pub const WATER: u16 = 0x400;
+/// Burning tiles hurt on contact, whatever their foreground.
+pub const FIRE: u16 = 0x1000;
 
 pub fn water_frame(world: &World, x: i32, y: i32) -> u16 {
     // DrawWater uses the flag atlas even on tiles with no foreground.
@@ -226,7 +228,12 @@ fn strip(first: bool, second: bool) -> u16 {
 }
 
 /// Windows DrawTile 1402aed48 checks ItemInfo+0x72 before applying orientation.
-pub fn mirrored(item: &ItemInfo, tile: &Tile) -> bool {
+pub fn mirrored(world: &World, db: &ItemDatabase, index: usize) -> bool {
+    let tile = &world.tiles[index];
+    let item = &db.records[tile.foreground as usize];
+    if item.action == 145 {
+        return climbing_sides(world, db, index)[0];
+    }
     tile.flags & 0x20 != 0 && (item.flags & 1 != 0 || matches!(item.id, 0xe02 | 0x125c))
 }
 
@@ -241,19 +248,52 @@ pub fn timed_world_frame(
     let mut frame = world_frame(world, db, index, background);
     let tile = &world.tiles[index];
     if background {
+        let item = &db.records[tile.background as usize];
+        if item.action == 22 && (now < tile.popped_until || tile.flags & crate::hazards::TRODDEN != 0) {
+            // Zen Garden names its footprint cell directly; the others have it next to them.
+            if item.texture_type == 5 {
+                return [item.audio_volume, 0];
+            }
+            frame[0] += 1;
+        }
+        if tile.flags & 0x100 != 0 {
+            // 5.62 140a65df4: cave and stone walls have a second look, and lit Art Walls animate.
+            frame[0] += item.second_look
+                + match item.id {
+                    3556 => 0x20,
+                    7458 | 9382 | 9722 | 9724 => 0x40,
+                    _ => 0,
+                };
+            if item.action == 23 {
+                frame[0] += 2 - (now.as_millis() as u32).checked_div(item.audio_volume).unwrap_or(0) % 2;
+            }
+        }
+        // Field Grass alternates in pairs of columns.
+        if item.id == 6668 {
+            frame[0] += (index as u32 % world.width >> 1) & 1;
+        }
         return frame;
     }
     let item = &db.records[tile.foreground as usize];
-    if item.id == u32::from(crate::hazards::LASER_GRID) {
-        // Timer-driven hazard family (Windows FUN_1402aed48, Android DrawTile):
-        // the heat cell comes from the tile's own effect deadline, never from
-        // tile flags, and replaces the catalog cell.
-        return crate::hazards::laser_grid_frame(tile, now);
+    // Timer-driven hazards: the cell comes from the tile's own effect deadline,
+    // never from tile flags, and replaces the catalog cell.
+    if let Some(frame) = crate::hazards::timed_frame(tile, now) {
+        return frame;
     }
     let active = tile.flags & 0x40 != 0;
     let ms = now.as_millis() as u32;
-    // Windows 2.994 1402bd8e4. ItemInfo+0x10c doubles as a frame interval.
-    let phase = || ms.checked_div(item.audio_volume).unwrap_or(0) & 1;
+    // Windows 2.994 1402bd8e4, 5.62 140a64df8. ItemInfo+0x10c doubles as a frame interval.
+    let step = ms.checked_div(item.audio_volume).unwrap_or(0);
+    let phase = step & 1;
+    let blink = |interval: u32| (ms / interval) & 1;
+    let timer = crate::hazards::remaining_ms(tile, now);
+    // Tall and wide families keep their second state on the next row.
+    let next = usize::from(matches!(item.texture_type, 3 | 7 | 10));
+    let listed = if active { &item.on_frames } else { &item.off_frames };
+    let listed = (item.texture_type == 1 && !listed.is_empty() && (active || item.action == 122))
+        .then(|| listed[step as usize % listed.len()]);
+    frame = listed.unwrap_or(frame);
+    frame[0] += switched_look(tile, item.id) + if active { item.second_look } else { 0 };
     match item.action {
         12 if active && item.id == 4380 => {
             frame[0] += match ms % 800 {
@@ -262,42 +302,159 @@ pub fn timed_world_frame(
                 _ => 2,
             };
         }
-        12 | 27 if active && item.audio_volume != 0 => frame[0] += 2 - phase(),
-        21 => frame[0] += phase(),
-        31 | 32 if active && !matches!(item.id, 0x1262 | 0x1266 | 0x1288) => {
-            frame[usize::from(matches!(item.texture_type, 3 | 7))] += 1;
+        12 | 27 if active && item.audio_volume != 0 => frame[0] += 2 - phase,
+        122 if active && listed.is_none() => frame[0] += 2 - phase,
+        21 => frame[0] += phase,
+        31 | 32 | 39 if active && !matches!(item.id, 0x1262 | 0x1266 | 0x1288) => {
+            frame[next] += 1;
             if item.visual_effect == 4 {
-                frame[0] += phase();
+                frame[0] += phase;
             }
         }
-        33 | 47 | 48 | 75 if active => frame[0] += 1,
+        // 1402bf30a: bumpers and springs show their hit frame until the effect timer ends.
+        7 | 24 | 108 if timer > 0 => {
+            if item.visual_effect == 20 { frame[0] += 2 } else { frame[next] += 1 }
+        }
+        11 if timer > 0 => frame[0] += if item.visual_effect == 4 { 1 + blink(200) } else { 1 },
+        33 | 47 | 48 | 70 | 75 | 110 | 119 if active => frame[0] += 1,
         36 => {
-            if let Some(crate::world::TileExtra::Known { kind: 8, bytes }) = &tile.extra {
-                if let Some(&face) = bytes.first().filter(|&&v| v < 6) {
-                    frame[0] += u32::from(face);
-                }
+            if timer > 0 {
+                frame[0] += (timer / 400 % 6) as u32;
+            } else if let Some(face) = extra_bytes(tile, 8).and_then(|b| b.first()).filter(|&&v| v < 6) {
+                frame[0] += u32::from(*face);
             }
         }
-        39 if active => frame[0] += 1,
-        45 if active && !matches!(item.id, 0xebc | 0x1268) => frame[0] += 1,
-        46 => frame[0] += 2 * u32::from(active) + ((ms / 500) & 1),
+        // Animals and other providers: busy, then ready to collect.
+        38 => {
+            let ready = matches!(&tile.extra, Some(crate::world::TileExtra::Provider(clock)) if clock.fraction(item.grow_time) >= 1.);
+            frame[0] += if timer > 0 { 1 } else if ready { 2 } else { 0 };
+        }
+        // The weather machine that is in charge lights up. Two machines keep their own state.
+        41 | 81 | 89 | 134 => {
+            let weather = u32::from(crate::world_view::active_weather(world));
+            let on = match item.id {
+                5958 | 10058 => active,
+                _ => weather == item.audio_volume || (weather == 0 && item.audio_volume == 4),
+            };
+            if on {
+                frame[0] += 1 + blink(300);
+            }
+        }
+        // Cracked Stone Slab, 1402be47d. Its open state is also its broken look.
+        127 if active && item.id == 7394 => frame[0] += 1,
+        145 if climbing_sides(world, db, index) == [true; 2] => frame[0] += 1,
+        // The Angry Adventure Gorilla calms down when it is off.
+        45 if item.id == 0x1268 => frame[0] += blink(400) + if active { 0 } else { 2 },
+        45 if active && item.id != 0xebc => frame[0] += 1,
+        46 => frame[0] += 2 * u32::from(active) + blink(500),
         62 => return frame,
+        // Solar Collector: ripe after a day.
+        65 if extra_age(tile, 26, 1, now).is_some_and(|age| age >= 86_400) => frame[0] += 1,
+        71 | 82 if timer > 0 => frame[0] += 1,
+        90 if active => frame[0] += 16,
+        // Fossil Prep Station counts down while it works.
+        91 if active => {
+            if let Some(left) = extra_word(tile, 50, 0) {
+                let passed = now.saturating_sub(tile.received_at).as_secs();
+                frame[0] += if u64::from(left) > passed { 2 - blink(500) } else { 3 };
+            }
+        }
         92 => frame[0] += (ms / 200) & 3,
-        94 => frame[0] += if active { 2 } else { phase() },
-        95 if active => frame[0] += 1 + ((ms / 200) & 1),
+        93 if item.id == 8020 => frame[0] += if active { 1 + blink(500) } else { 0 },
+        93 => frame[0] += match timer {
+            0 => 0,
+            401..=950 => 2,
+            _ => 1,
+        },
+        94 => frame[0] += if active { 2 } else { phase },
+        95 if active => frame[0] += 1 + blink(200),
+        // Chemsynth Tank: being changed, or holding the right chemical.
+        96 if active => frame[0] += 1,
+        96 => {
+            let [target, held] = [0, 4].map(|at| extra_word(tile, 53, at).unwrap_or(0));
+            frame[0] += if held != 0 && held == target { 2 } else { 0 };
+        }
+        98 if extra_word(tile, 55, 0).is_some_and(|heat| heat as i32 > 0) => frame[0] += 1,
+        // Geiger Charger flickers more often the fuller it is.
+        100 if active => {
+            let age = extra_age(tile, 57, 0, now).unwrap_or(0).min(3600);
+            let full = ms.wrapping_mul(0x9e37_79b1) >> 16;
+            frame[0] += if age == 3600 || full % 100 < age / 36 { 2 } else { 1 };
+        }
+        103 => frame[0] += extra_bytes(tile, 60).and_then(|b| b.get(4)).map_or(0, |&team| team.into()),
+        113 if extra_bytes(tile, 63).and_then(|b| b.last_chunk::<4>()).is_some_and(|b| i32::from_le_bytes(*b) > 0) => {
+            frame[0] += 2;
+        }
         _ => {}
     }
     // Common effect pass follows action and neighbour selection.
     match item.visual_effect {
         42 if active => frame[0] += 1,
         4 | 10 if !matches!(item.action, 11 | 39) => match item.texture_type {
-            3 | 4 | 7..=9 => frame[1] += phase(),
-            5 => frame[1] += 2 * phase(),
-            _ => frame[0] += phase(),
+            3 | 4 | 7..=9 => frame[1] += phase,
+            5 => frame[1] += 2 * phase,
+            _ => frame[0] += phase,
         },
         _ => {}
     }
     frame
+}
+
+fn extra_bytes(tile: &Tile, wanted: u8) -> Option<&[u8]> {
+    match &tile.extra {
+        Some(crate::world::TileExtra::Known { kind, bytes }) if *kind == wanted => Some(bytes),
+        _ => None,
+    }
+}
+fn extra_word(tile: &Tile, kind: u8, at: usize) -> Option<u32> {
+    Some(u32::from_le_bytes(extra_bytes(tile, kind)?.get(at..at + 4)?.try_into().ok()?))
+}
+/// Seconds on a tile clock that the server last reported and the client keeps counting.
+fn extra_age(tile: &Tile, kind: u8, at: usize, now: std::time::Duration) -> Option<u32> {
+    let passed = now.saturating_sub(tile.received_at).as_secs() as u32;
+    Some(extra_word(tile, kind, at)?.saturating_add(passed))
+}
+
+/// Atlas cells added for items whose tile flags select another look (5.62 140a66290 onwards).
+/// The adventure brazier and pedestal, the Turkey Fight Entrance and the Sungate depend on
+/// player or world progress that the client does not track; they keep their plain look.
+fn switched_look(tile: &Tile, id: u32) -> u32 {
+    let on = |flag: u16, cells: u32| if tile.flags & flag != 0 { cells } else { 0 };
+    match id {
+        3564 => on(0x40, 0x20),
+        3768 | 3770 => on(0x40, 1),
+        7866 | 9030 | 9200 => on(0x100, 1) + on(0x200, 2),
+        9270 => on(0x20, 1) + 1 - on(0x40, 1),
+        9346 => extra_word(tile, 75, 0).unwrap_or(0),
+        9380 => on(0x100, 0x40),
+        _ => 0,
+    }
+}
+
+/// Atlas cells added to a lock: 5.62 140a66a10. Yours, one you have access to, or someone else's.
+/// A lock that only a guild rank opens still looks closed, as the client lacks that data.
+pub fn lock_look(tile: &Tile, user: Option<i32>) -> u32 {
+    let Some(crate::world::TileExtra::Lock(lock)) = &tile.extra else {
+        return 2;
+    };
+    let look = match user {
+        Some(user) if lock.owner == user => 3,
+        Some(user) if lock.access.contains(&user) => 1,
+        _ => 2,
+    };
+    // A Builder's Lock that restricts building has its own row.
+    look + if tile.foreground == 4994 && lock.flags & 0x40 != 0 { 16 } else { 0 }
+}
+
+/// Whether the tiles left and right of a climbing tile are solid (5.62 140a660d1). Its holds
+/// face the left one if there is one, and a double-sided cell fills a shaft.
+fn climbing_sides(world: &World, db: &ItemDatabase, index: usize) -> [bool; 2] {
+    let width = world.width as usize;
+    let solid = |index: usize| {
+        let kind = db.records[world.tiles[index].foreground as usize].collision_type;
+        !matches!(kind, 0 | 2 | 5 | 7) && world.solid_for(index, kind, Some(0)).unwrap_or(true)
+    };
+    [index % width > 0 && solid(index - 1), index % width + 1 < width && solid(index + 1)]
 }
 
 // Windows 1402bd8e4 / Android PickVisualOnTheFly, separate from ChooseVisual.
@@ -491,6 +648,11 @@ mod map_tests {
             extension_v10: None,
             extension_v11: None,
             modern_extensions: vec![],
+            traction: 0,
+            climbing: false,
+            on_frames: vec![],
+            off_frames: vec![],
+            second_look: 0,
         }
     }
     fn fixture() -> (World, ItemDatabase) {
@@ -510,7 +672,8 @@ mod map_tests {
                         extra: None,
                         damage: Default::default(),
                         received_at: std::time::Duration::ZERO,
-                        effect_timer: std::time::Duration::ZERO
+                        effect_timer: std::time::Duration::ZERO,
+                        popped_until: std::time::Duration::ZERO,
                     };
                     25
                 ],
@@ -540,6 +703,10 @@ mod map_tests {
             let r = &mut db.records[id.parse::<usize>().unwrap()];
             (r.action, r.collision_type, r.texture_type) =
                 (n(it, 0) as u8, n(it, 1) as u8, n(it, 2) as u8);
+            // 2.994 does not know type 13 and treats its Friends Entrances as plain solid tiles.
+            if r.collision_type == 13 {
+                r.collision_type = 1;
+            }
         }
         let empty = Tile { foreground: 0, background: 0, flags: 0, ..w.tiles[0].clone() };
         (w.width, w.height) = (100, 60);
@@ -669,15 +836,50 @@ mod map_tests {
     #[test]
     fn tile_orientation_requires_mirror_support() {
         let (mut w, mut db) = fixture();
-        let item = &mut db.records[2];
-        item.flags = 1;
-        assert!(!mirrored(item, &w.tiles[12]));
+        w.tiles[12].foreground = 2;
+        db.records[2].flags = 1;
+        assert!(!mirrored(&w, &db, 12));
         w.tiles[12].flags = 0x20;
-        assert!(mirrored(item, &w.tiles[12]));
-        item.flags = 0;
-        assert!(!mirrored(item, &w.tiles[12]));
-        item.id = 0xe02;
-        assert!(mirrored(item, &w.tiles[12]));
+        assert!(mirrored(&w, &db, 12));
+        db.records[2].flags = 0;
+        assert!(!mirrored(&w, &db, 12));
+        db.records[2].id = 0xe02;
+        assert!(mirrored(&w, &db, 12));
+    }
+
+    #[test]
+    fn climbing_tiles_face_the_wall_beside_them() {
+        let (mut w, mut db) = fixture();
+        w.tiles[12].foreground = 2;
+        (db.records[2].action, db.records[2].flags) = (145, 1);
+        for (id, kind) in [0, 1, 0].into_iter().enumerate() {
+            db.records[id].collision_type = kind;
+        }
+        // The server's own mirror flag does not matter.
+        w.tiles[12].flags = 0x20;
+        (w.tiles[11].foreground, w.tiles[13].foreground) = (0, 0);
+        let base = world_frame(&w, &db, 12, false);
+        for (left, right, flip, step) in [(0, 0, false, 0), (1, 0, true, 0), (0, 1, false, 0), (1, 1, true, 1)] {
+            (w.tiles[11].foreground, w.tiles[13].foreground) = (left, right);
+            assert_eq!(mirrored(&w, &db, 12), flip, "{left} {right}");
+            let frame = timed_world_frame(&w, &db, 12, false, std::time::Duration::ZERO);
+            assert_eq!(frame, [base[0] + step, base[1]], "{left} {right}");
+        }
+    }
+
+    #[test]
+    fn stepped_on_backgrounds_look_popped() {
+        let (mut w, mut db) = fixture();
+        (w.tiles[12].foreground, w.tiles[12].background) = (0, 2);
+        (db.records[2].action, db.records[2].texture_type, db.records[2].audio_volume) = (22, 1, 24);
+        let ms = std::time::Duration::from_millis;
+        let base = world_frame(&w, &db, 12, true);
+        w.tiles[12].popped_until = ms(500);
+        assert_eq!(timed_world_frame(&w, &db, 12, true, ms(499)), [base[0] + 1, base[1]]);
+        assert_eq!(timed_world_frame(&w, &db, 12, true, ms(500)), base);
+        db.records[2].texture_type = 5;
+        w.tiles[12].flags = crate::hazards::TRODDEN;
+        assert_eq!(timed_world_frame(&w, &db, 12, true, ms(900)), [24, 0]);
     }
 
     #[test]
@@ -719,11 +921,89 @@ mod map_tests {
     }
 
     #[test]
-    fn laser_grid_heat_frames_come_from_the_tile_effect_timer() {
+    fn bounced_tiles_show_their_hit_frame_until_the_timer_ends() {
         let (mut w, mut db) = fixture();
-        db.records[2].id = u32::from(crate::hazards::LASER_GRID);
-        db.records[2].action = 17;
         w.tiles[12].foreground = 2;
+        let [x, y] = world_frame(&w, &db, 12, false);
+        w.tiles[12].effect_timer = std::time::Duration::from_millis(1200);
+        let mut sample = |action, effect, flags, ms| {
+            (db.records[2].action, db.records[2].visual_effect) = (action, effect);
+            w.tiles[12].flags = flags;
+            let frame = timed_world_frame(&w, &db, 12, false, std::time::Duration::from_millis(ms));
+            assert_eq!(frame[1], y);
+            frame[0] - x
+        };
+        for action in [7, 24, 108] {
+            assert_eq!([sample(action, 0, 0, 1000), sample(action, 0, 0, 1200)], [1, 0]);
+            assert_eq!(sample(action, 20, 0, 1000), 2);
+        }
+        assert_eq!([sample(70, 0, 0x40, 1000), sample(70, 0, 0, 1000)], [1, 0]);
+    }
+
+    #[test]
+    fn machines_show_their_state() {
+        let (mut w, mut db) = fixture();
+        w.tiles[12].foreground = 2;
+        let at = |w: &World, db: &ItemDatabase, ms: u64| timed_world_frame(w, db, 12, false, std::time::Duration::from_millis(ms));
+        let base = world_frame(&w, &db, 12, false);
+        let set = |db: &mut ItemDatabase, action: u8, volume: u32| {
+            (db.records[2].action, db.records[2].audio_volume, db.records[2].texture_type) = (action, volume, 1);
+        };
+        // A device that was just used, and an animal that is ready.
+        set(&mut db, 38, 1000);
+        db.records[2].grow_time = 60;
+        w.tiles[12].effect_timer = std::time::Duration::from_secs(5);
+        assert_eq!(at(&w, &db, 4000)[0], base[0] + 1);
+        w.tiles[12].effect_timer = Default::default();
+        w.tiles[12].extra = Some(crate::world::TileExtra::Provider(crate::world::TreeGrowth::new(60, 0, Default::default())));
+        assert_eq!(at(&w, &db, 4000)[0], base[0] + 2);
+        // The machine of the weather in charge lights up and blinks every 300 ms.
+        set(&mut db, 41, 5);
+        w.tiles[12].extra = None;
+        assert_eq!(at(&w, &db, 0), base);
+        w.environment = Some(crate::world::WorldEnvironment { fields: [0, 0, 5, 0], value: 0 });
+        assert_eq!([at(&w, &db, 0)[0], at(&w, &db, 300)[0]], [base[0] + 1, base[0] + 2]);
+        // An oven that is lit, a balloon machine's team and a ripe solar collector.
+        let known = |kind, bytes: &[u8]| Some(crate::world::TileExtra::Known { kind, bytes: bytes.to_vec() });
+        set(&mut db, 98, 100);
+        w.tiles[12].extra = known(55, &[3, 0, 0, 0]);
+        assert_eq!(at(&w, &db, 0)[0], base[0] + 1);
+        set(&mut db, 103, 400);
+        w.tiles[12].extra = known(60, &[0, 0, 0, 0, 2]);
+        assert_eq!(at(&w, &db, 0)[0], base[0] + 2);
+        set(&mut db, 65, 400);
+        w.tiles[12].extra = known(26, &[0, 0x7f, 0x51, 1, 0]);
+        assert_eq!(at(&w, &db, 0)[0], base[0]);
+        assert_eq!(at(&w, &db, 1000)[0], base[0] + 1);
+        // Listed cells replace the catalog cell, while on and, for action 122, while off.
+        set(&mut db, 122, 200);
+        w.tiles[12].extra = None;
+        (db.records[2].on_frames, db.records[2].off_frames) = (vec![[1, 1], [2, 1]], vec![[5, 5]]);
+        assert_eq!(at(&w, &db, 200), [5, 5]);
+        w.tiles[12].flags = 0x40;
+        assert_eq!([at(&w, &db, 0), at(&w, &db, 200)], [[1, 1], [2, 1]]);
+    }
+
+    #[test]
+    fn locks_show_whose_they_are() {
+        let lock = |owner, access: Vec<i32>, flags| crate::world::TileExtra::Lock(crate::world::LockData {
+            modern_tail: None, flags, owner, access, guild: None,
+        });
+        let (mut w, _) = fixture();
+        let tile = &mut w.tiles[12];
+        tile.extra = Some(lock(7, vec![9], 0));
+        assert_eq!([Some(7), Some(9), Some(8), None].map(|user| lock_look(tile, user)), [3, 1, 2, 2]);
+        tile.foreground = 4994;
+        tile.extra = Some(lock(7, vec![], 0x40));
+        assert_eq!(lock_look(tile, Some(7)), 19);
+    }
+
+    #[test]
+    fn laser_grid_heat_frames_come_from_the_tile_effect_timer() {
+        let (mut w, _) = fixture();
+        let db = crate::hazards::tests::database(u32::from(crate::hazards::LASER_GRID) + 1);
+        w.tiles.iter_mut().for_each(|tile| (tile.foreground, tile.background) = (0, 0));
+        w.tiles[12].foreground = crate::hazards::LASER_GRID;
         let sample = |w: &World, ms: u64| {
             timed_world_frame(
                 w,
