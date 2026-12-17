@@ -129,8 +129,12 @@ flag 0x02 on). A bad index rejects the whole packet. Both run on both profiles; 
 
 Live check, 2026-12-17, live 5.63 server, this client: BUYWINGS (about 30 players, 60 s), START (sent to START3)
 and the user's world-locked JJNYO all loaded with no parser errors and no rejected maps. Neither packet arrived
-during those visits, so the handlers have synthetic-test evidence only. 0x0f should follow placing a Small Lock
-in an unlocked world; no lock was placed, because that spends an item on the live account.
+during those visits. 0x06 still has synthetic-test evidence only.
+
+0x0f confirmed live the same day: the user placed a Small Lock (202) in a new unlocked world, and the client
+logged `lock placed tile=[93, 22] item=202 area=10` with no error and stayed in the world. A Small Lock covers
+10 tiles, which matches the area count. The native client then draws a border around the locked area
+(Android 4.13 symbol `WorldRenderer::DrawLockAreas(std::vector<Tile*>&)`); this client has no such drawing yet.
 
 ### Server functions, actions, dialogs, text commands
 
