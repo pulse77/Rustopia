@@ -334,10 +334,118 @@ impl World {
             return Err("tile update exceeds limit".into());
         }
         let mut reader = Reader { bytes, pos: 0 };
-        let mut tile = read_tile(&mut reader, items, index, profile)?;
+        let tile = read_tile(&mut reader, items, index, profile)?;
         if reader.pos != bytes.len() {
             return Err("trailing tile update bytes".into());
         }
+        self.commit_tile(index, tile, now, profile);
+        Ok(())
+    }
+
+    /// Type 6 (5.60 SEND_TILE_UPDATE_DATA_MULTIPLE): `i32 x, i32 y, tile record`
+    /// repeated until `x == -1`, each record replaced as in type 5. The native
+    /// loop has no count and reads an out-of-world record from the wrong place,
+    /// so every position must be inside the world and the list must end with -1.
+    /// Everything is parsed before anything is committed. Returns the indices
+    /// in packet order.
+    pub fn replace_tiles_for_profile(
+        &mut self,
+        bytes: &[u8],
+        items: &ItemDatabase,
+        now: std::time::Duration,
+        profile: ProtocolVersion,
+    ) -> Result<Vec<usize>, String> {
+        if bytes.len() > 16 * 1024 * 1024 {
+            return Err("tile update exceeds limit".into());
+        }
+        let mut reader = Reader { bytes, pos: 0 };
+        let mut parsed = Vec::new();
+        loop {
+            let x = reader.u32().map_err(|_| "tile list has no -1 terminator")? as i32;
+            if x == -1 {
+                break;
+            }
+            let y = reader.u32()? as i32;
+            if x < 0 || y < 0 || x as u32 >= self.width || y as u32 >= self.height {
+                return Err(format!("tile list position ({x}, {y}) outside world"));
+            }
+            let index = y as usize * self.width as usize + x as usize;
+            parsed.push((index, read_tile(&mut reader, items, index, profile)?));
+        }
+        if reader.pos != bytes.len() {
+            return Err("trailing tile list bytes".into());
+        }
+        let indices = parsed.iter().map(|(index, _)| *index).collect();
+        for (index, tile) in parsed {
+            self.commit_tile(index, tile, now, profile);
+        }
+        Ok(indices)
+    }
+
+    /// Type 15 (5.60 SEND_LOCK, handler 0x1625a28): puts `item` on the lock tile
+    /// with `owner` unless it already holds a lock with that owner, releases every
+    /// tile whose parent is this lock, then gives each listed tile this lock as
+    /// parent with tile flag 0x02. Native does not bounds-check the list; here
+    /// a bad index rejects the whole packet before anything changes.
+    pub fn apply_lock_for_profile(
+        &mut self,
+        index: usize,
+        item: u16,
+        owner: i32,
+        area: &[usize],
+        items: &ItemDatabase,
+        profile: ProtocolVersion,
+    ) -> Result<(), String> {
+        if index >= self.tiles.len() {
+            return Err("lock tile outside world".into());
+        }
+        if area.iter().any(|&i| i >= self.tiles.len()) {
+            return Err("lock area index outside world".into());
+        }
+        let parent = u16::try_from(index).map_err(|_| "lock index exceeds u16")?;
+        let same_owner = matches!(&self.tiles[index].extra, Some(TileExtra::Lock(lock)) if lock.owner == owner);
+        if !same_owner {
+            if (item as usize) >= items.records.len() {
+                return Err(format!("lock item {item} is outside loaded item database"));
+            }
+            let tile = &mut self.tiles[index];
+            tile.foreground = item;
+            tile.flags |= 1;
+            tile.damage = TileDamage::default();
+            tile.component = None;
+            tile.extra = Some(TileExtra::Lock(LockData {
+                modern_tail: (profile == ProtocolVersion::Modern562).then_some([0; 8]),
+                flags: 0,
+                owner,
+                access: Vec::new(),
+                guild: None,
+            }));
+        }
+        for tile in &mut self.tiles {
+            if tile.parent == parent {
+                tile.parent = 0;
+                tile.flags &= !2;
+            }
+        }
+        for &i in area {
+            self.tiles[i].parent = parent;
+            self.tiles[i].flags |= 2;
+        }
+        if is_world_lock_for_profile(self.tiles[index].foreground, profile) {
+            self.world_lock = Some(index);
+        } else if self.world_lock == Some(index) {
+            self.world_lock = None;
+        }
+        Ok(())
+    }
+
+    fn commit_tile(
+        &mut self,
+        index: usize,
+        mut tile: Tile,
+        now: std::time::Duration,
+        profile: ProtocolVersion,
+    ) {
         tile.received_at = now;
         if let Some(TileExtra::Tree(tree) | TileExtra::Provider(tree)) = &mut tile.extra {
             tree.rebase(now);
@@ -357,7 +465,6 @@ impl World {
         } else if was_world_lock {
             self.world_lock = None;
         }
-        Ok(())
     }
     pub fn refresh_world_lock(&mut self) {
         self.refresh_world_lock_for_profile(ProtocolVersion::Legacy2994);

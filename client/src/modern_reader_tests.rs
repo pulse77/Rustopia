@@ -722,3 +722,71 @@ fn modern_guild_starship_and_component_boundaries() {
     // A non-component foreground never reads a length.
     assert!(!has_component(8625) && has_component(8714) && !has_component(8720));
 }
+
+/// Type 6 tile lists and type 15 lock placement (5.60 handlers described in
+/// references/gtps-guide; see docs/research/gtps-guide-crossref.md).
+#[test]
+fn tile_list_and_lock_placement() {
+    let mut items = db();
+    items.records[242].action = 3;
+    let profile = ProtocolVersion::Modern562;
+    let mut map = modern_map(&vec![vec![0; 8]; 9]);
+    map[12..16].copy_from_slice(&3u32.to_le_bytes());
+    map[16..20].copy_from_slice(&3u32.to_le_bytes());
+    let mut w = World::parse_for_profile(&map, &items, profile).unwrap();
+    let record = |fg: u16, bg: u16| {
+        let mut b = fg.to_le_bytes().to_vec();
+        b.extend(bg.to_le_bytes());
+        b.extend([0, 0, 0, 0]);
+        b
+    };
+    let mut list = Vec::new();
+    for (x, y, fg) in [(1i32, 0i32, 2u16), (2, 2, 4)] {
+        list.extend(x.to_le_bytes());
+        list.extend(y.to_le_bytes());
+        list.extend(record(fg, 14));
+    }
+    list.extend((-1i32).to_le_bytes());
+    assert_eq!(w.replace_tiles_for_profile(&list, &items, Duration::ZERO, profile).unwrap(), vec![1, 8]);
+    assert_eq!((w.tiles[1].foreground, w.tiles[8].foreground, w.tiles[8].background), (2, 4, 14));
+    // Missing terminator, outside position, truncation and trailing bytes change nothing.
+    let before: Vec<u16> = w.tiles.iter().map(|t| t.foreground).collect();
+    let mut outside = 3i32.to_le_bytes().to_vec();
+    outside.extend(0i32.to_le_bytes());
+    outside.extend(record(6, 0));
+    outside.extend((-1i32).to_le_bytes());
+    let mut changed_then_bad = list[..16].to_vec();
+    changed_then_bad[8] = 6;
+    let mut trailing = list.clone();
+    trailing.push(0);
+    for bad in [&list[..list.len() - 4], &outside[..], &changed_then_bad[..], &trailing[..], &[][..]] {
+        assert!(w.replace_tiles_for_profile(bad, &items, Duration::ZERO, profile).is_err());
+        assert_eq!(w.tiles.iter().map(|t| t.foreground).collect::<Vec<_>>(), before);
+    }
+
+    // Lock at index 4 owned by user 77 covering 0, 1 and 3.
+    w.apply_lock_for_profile(4, 242, 77, &[0, 1, 3], &items, profile).unwrap();
+    let lock = &w.tiles[4];
+    assert_eq!(lock.foreground, 242);
+    assert!(matches!(&lock.extra, Some(TileExtra::Lock(l)) if l.owner == 77 && l.modern_tail == Some([0; 8])));
+    for i in [0, 1, 3] {
+        assert_eq!((w.tiles[i].parent, w.tiles[i].flags & 2), (4, 2));
+    }
+    assert!(!w.can_edit(1, Some(5)).unwrap());
+    assert!(w.can_edit(1, Some(77)).unwrap());
+    // Same owner: the area moves, the lock's access list is kept.
+    if let Some(TileExtra::Lock(l)) = &mut w.tiles[4].extra {
+        l.access.push(5);
+    }
+    w.apply_lock_for_profile(4, 242, 77, &[5], &items, profile).unwrap();
+    assert!(matches!(&w.tiles[4].extra, Some(TileExtra::Lock(l)) if l.access == [5]));
+    assert_eq!((w.tiles[0].parent, w.tiles[0].flags & 2), (0, 0));
+    assert_eq!((w.tiles[5].parent, w.tiles[5].flags & 2), (4, 2));
+    // A bad index rejects the packet before the old area is released.
+    assert!(w.apply_lock_for_profile(4, 242, 77, &[2, 9], &items, profile).is_err());
+    assert_eq!(w.tiles[5].parent, 4);
+    // New owner replaces the lock extra.
+    w.apply_lock_for_profile(4, 242, 88, &[], &items, profile).unwrap();
+    assert!(matches!(&w.tiles[4].extra, Some(TileExtra::Lock(l)) if l.owner == 88 && l.access.is_empty()));
+    assert_eq!(w.tiles[5].parent, 0);
+}

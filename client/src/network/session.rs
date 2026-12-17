@@ -911,7 +911,7 @@ impl Session {
             }
             Message::Update(update)
                 if self.state == State::WorldLoaded
-                    && matches!(update.subtype, 3 | 5 | 8 | 9 | 12 | 13 | 14) =>
+                    && matches!(update.subtype, 3 | 5 | 6 | 8 | 9 | 12 | 13 | 14 | 15) =>
             {
                 let items = self
                     .items
@@ -952,6 +952,48 @@ impl Session {
                                 updated.extra.as_ref().map(crate::world::TileExtra::kind), updated.flags
                             ));
                         }
+                    }
+                    6 => {
+                        let world = self.world.as_mut().ok_or("tile update requires world")?;
+                        match world.replace_tiles_for_profile(update.extension, items, now, self.profile) {
+                            Ok(indices) => self
+                                .log
+                                .event(format_args!("tile list updated {} tiles", indices.len())),
+                            Err(error) => {
+                                if self.profile.modern() && error.starts_with("unsupported modern tile extra ") {
+                                    self.log.event(format_args!("tile list: {error}"));
+                                    self.world_entry_error = Some(error);
+                                    self.request_selector();
+                                    return Ok(());
+                                }
+                                return Err(error);
+                            }
+                        }
+                    }
+                    15 => {
+                        let world = self.world.as_mut().ok_or("lock update requires world")?;
+                        let tile = [
+                            crate::interaction::integer(update.payload, 44)?,
+                            crate::interaction::integer(update.payload, 48)?,
+                        ];
+                        let index = crate::interaction::index(world, tile)?;
+                        let item = u16::try_from(crate::interaction::integer(update.payload, 20)?)
+                            .map_err(|_| "lock item outside u16")?;
+                        let count = usize::try_from(crate::interaction::integer(update.payload, 8)?)
+                            .map_err(|_| "negative lock area count")?;
+                        let area: Vec<usize> = update
+                            .extension
+                            .get(..count.checked_mul(2).ok_or("lock area overflow")?)
+                            .ok_or("truncated lock area")?
+                            .chunks_exact(2)
+                            .map(|w| usize::from(u16::from_le_bytes([w[0], w[1]])))
+                            .collect();
+                        world.apply_lock_for_profile(index, item, update.net_id, &area, items, self.profile)?;
+                        self.log.event(format_args!(
+                            "lock placed tile={tile:?} item={item} owner={} area={}",
+                            update.net_id,
+                            area.len()
+                        ));
                     }
                     12 => crate::interaction::tree_change(
                         self.world.as_mut().ok_or("tree update requires world")?,

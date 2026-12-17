@@ -17,7 +17,8 @@ Its license allows unmodified redistribution only, so this note records facts an
 
 The world parser fix (2026-12-17) applied the tile extra, guild trailer, starship and component findings below;
 see item-coverage.md for evidence status. The ping reply and packet 0x14 reach were applied the same day
-(see "Ping reply status"). Unhandled packets and functions are still open.
+(see "Ping reply status"). Packets 0x06 and 0x0f were added the same day (see "Tile list and lock
+status"). The other unhandled packets and functions are still open.
 
 ## Findings that fill our gaps
 
@@ -116,6 +117,20 @@ We handle 0, 1, 3, 4, 5, 8, 9, 12, 13, 14, 16, 20, 22, 34. The guide documents h
 - **0x22** is NPC control (ghosts, beach enemies, XML NPCs; commands 0-11). This likely identifies our
   unidentified "subtype-34 motion tracks" in `world.rs`.
 - Client-sent: **0x17** (another player's punch hit you), **0x2e** (landing on a Ghost Block, action 135).
+
+#### Tile list and lock status (2026-12-17)
+
+`World::replace_tiles_for_profile` (0x06) parses every `x, y, tile record` up to `x = -1` before committing any
+of them and rejects out-of-world positions, a missing terminator and trailing bytes. Native has no such checks
+and would desync or freeze. `World::apply_lock_for_profile` (0x0f) replaces the lock extra only when the owner
+differs, releases the lock's old area (parent 0, flag 0x02 off) and claims the listed u16 indices (parent = lock,
+flag 0x02 on). A bad index rejects the whole packet. Both run on both profiles; the session logs
+`tile list updated` and `lock placed` events.
+
+Live check, 2026-12-17, live 5.63 server, this client: BUYWINGS (about 30 players, 60 s), START (sent to START3)
+and the user's world-locked JJNYO all loaded with no parser errors and no rejected maps. Neither packet arrived
+during those visits, so the handlers have synthetic-test evidence only. 0x0f should follow placing a Small Lock
+in an unlocked world; no lock was placed, because that spends an item on the live account.
 
 ### Server functions, actions, dialogs, text commands
 
