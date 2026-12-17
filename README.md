@@ -1,6 +1,6 @@
 # Rustopia
 
-Rustopia is an open-source rewrite of the Growtopia Windows client, built with **Rust** and **Bevy**. It reads the original game assets directly and runs without `Growtopia.exe`.
+Rustopia is an open-source rewrite of the Growtopia Windows client, built with **Rust** and **Bevy**. It reads the original game assets directly and runs without `Growtopia.exe`. This branch also has an experimental iPhone version.
 
 ![Rustopia title screen with the Play Online, Options, About and Quit buttons](docs/images/title.png)
 
@@ -15,6 +15,10 @@ Rustopia is an open-source rewrite of the Growtopia Windows client, built with *
 | ![Player on grass with the quickbar visible](docs/images/gameplay.png) | ![Lava Tree harvest countdown above the player and seed counts in the quickbar](docs/images/harvesting.png) |
 
 The top row shows the private 2.994 server’s TEST world. The bottom row shows scenes from the client’s rendering tests. The title screen uses optional Rustopia artwork.
+
+### iPhone
+
+![Rustopia on an iPhone in a busy world, with the original touch buttons](docs/images/iphone.png)
 
 ## Features
 
@@ -35,6 +39,13 @@ The top row shows the private 2.994 server’s TEST world. The bottom row shows 
 - See animated weather, from sunsets and snow to city rain.
 - Scroll back through chat and inventory with draggable scrollbars.
 
+### iPhone (experimental)
+
+- Sign in with Google and play using the original on-screen buttons.
+- Pinch to zoom.
+- Import your own Growtopia files through the Files app.
+- Sound is not available on iPhone yet.
+
 ## Getting started
 
 On Windows, install the [Rust toolchain](https://rustup.rs/) and locate your Growtopia assets. Use the folder containing `interface`, `game` and `audio`. Game files are supplied separately.
@@ -46,6 +57,10 @@ cargo run --release --locked --manifest-path .\client\Cargo.toml -- --assets "C:
 ```
 
 This opens the title screen. See the [client guide](client/README.md) for connection options or the [private server guide](docs/private-server.md) for the local TEST world.
+
+### iPhone
+
+GitHub Actions builds an unsigned app from this branch. From Windows, one script downloads it, signs it with your Apple ID and installs it over USB. See the [iPhone install guide](tools/ios/README.md), then the [iPhone notes](client/README.md#iphone-playability-branch) for importing your game files.
 
 ## Project structure
 
