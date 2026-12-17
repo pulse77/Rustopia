@@ -530,10 +530,10 @@ fn current_profile_login_version_and_token_shape() {
     assert!(
         s.login_text()
             .unwrap()
-            .contains("protocol|228\ngame_version|5.62\n")
+            .contains("protocol|228\ngame_version|5.63\n")
     );
     s.options.login = Some("protocol|227\ngame_version|5.59\n".into());
-    assert_eq!(s.login_text().unwrap(), "protocol|228\ngame_version|5.62\n");
+    assert_eq!(s.login_text().unwrap(), "protocol|228\ngame_version|5.63\n");
     s.options.login = Some("protocol|227\nltoken|example\n".into());
     assert_eq!(s.login_text().unwrap(), "protocol|228\nltoken|example\n");
 }
@@ -579,7 +579,7 @@ fn modern_auth_session_uses_ltoken_and_builds_native_transfer_login() {
         "token|7\n",
         "UUIDToken|uuid-1\n",
         "doorID|door-1\n",
-        "game_version|5.62\n",
+        "game_version|5.63\n",
     ] {
         assert!(
             transfer.contains(expected),
@@ -809,6 +809,31 @@ fn generic_notice_and_rejection_are_handled_without_echoing_payloads() {
 }
 
 #[test]
+fn update_notice_keeps_only_the_required_version() {
+    for packet in [
+        "action|log\r\nmsg|`4UPDATE REQUIRED!`` : The `$V5.63`` update is now available. private-data\r\n",
+        "action|logon_fail\r\nmsg|`4UPDATE REQUIRED!`` : The `$V5.63`` update is now available.\r\n",
+    ] {
+        let mut s = modern();
+        s.state = State::AwaitAcceptance;
+        s.receive(&wire::text_packet(2, packet), Duration::ZERO).unwrap();
+        assert_eq!(s.required_version.as_deref(), Some("5.63"));
+        assert!(s.console.iter().all(|line| !line.contains("private-data")));
+    }
+    let mut s = modern();
+    s.state = State::AwaitAcceptance;
+    let mut notice = slots("OnAddNotification");
+    notice[2] = Some(Variant::String(b"Update required: get V5.64 now".to_vec()));
+    s.callback_for(-1, notice).unwrap();
+    assert_eq!(s.required_version.as_deref(), Some("5.64"));
+    // Outside admission a notice never changes the version.
+    let mut s = modern();
+    s.state = State::WorldLoaded;
+    s.receive(&wire::text_packet(2, "action|log\r\nmsg|Update required V5.70\r\n"), Duration::ZERO).unwrap();
+    assert_eq!(s.required_version, None);
+}
+
+#[test]
 fn tracking_is_informational_and_preserves_last_good_values() {
     let mut s = modern();
     s.state = State::AwaitAcceptance;
@@ -913,7 +938,7 @@ fn account_transfer_matches_working_reference_field_shape() {
     );
     for expected in [
         "protocol|228\n",
-        "game_version|5.62\n",
+        "game_version|5.63\n",
         "platformID|0,1,1\n",
         "lmode|1\n",
         "user|42\n",

@@ -513,3 +513,21 @@ mod tests {
         assert!(old.exists() && !chosen.exists());
     }
 }
+
+const GAME_VERSION_FILE: &str = "game-version.txt";
+
+/// The modern game version the live server last accepted after an update
+/// notice. Ignored unless it is newer than this build's default.
+pub fn load_game_version() -> Option<String> {
+    let text = fs::read_to_string(root().join(GAME_VERSION_FILE)).ok()?;
+    let version = crate::protocol::parse_game_version(&text)?;
+    (crate::protocol::version_key(&version)
+        > crate::protocol::version_key(crate::protocol::DEFAULT_MODERN_VERSION))
+    .then_some(version)
+}
+
+pub fn save_game_version(version: &str) -> io::Result<()> {
+    let dir = root();
+    fs::create_dir_all(&dir)?;
+    fs::write(dir.join(GAME_VERSION_FILE), format!("{version}\n"))
+}

@@ -151,6 +151,9 @@ pub struct Session {
     /// Set when the game server sends logon_fail/logoff. The runtime uses this
     /// to distinguish an expired/revoked account session from a transport error.
     pub logon_rejected: bool,
+    /// The game version named by a server "update required" notice. Only the
+    /// validated `MAJOR.MINOR` token is kept, never the free text.
+    pub required_version: Option<String>,
     /// Server-confirmed credentials awaiting application to the local settings.
     pub account_update: Option<(String, Option<String>)>,
     grow_id_deadline: Option<Duration>,
@@ -233,6 +236,7 @@ impl Session {
             has_grow_id: false,
             confirmed_account: None,
             logon_rejected: false,
+            required_version: None,
             account_update: None,
             grow_id_deadline: None,
             profile: ProtocolVersion::Legacy2994,
@@ -517,6 +521,7 @@ impl Session {
                 self.activation_notice(bytes);
             }
             let line = String::from_utf8_lossy(&bytes[..bytes.len().min(512)]);
+            self.note_required_version(&line);
             // Generic text may contain private fields. Only use fixed labels there.
             let safe = if generic { Self::known_login_notice(&line) } else { Some(line.as_ref()) };
             if let Some(message) = safe {
@@ -539,10 +544,19 @@ impl Session {
         true
     }
 
+    fn note_required_version(&mut self, message: &str) {
+        if self.state == State::AwaitAcceptance
+            && let Some(version) = crate::protocol::required_version(message)
+        {
+            self.required_version = Some(version);
+        }
+    }
+
     fn login_notice(&mut self, message: &str) {
         if self.state != State::AwaitAcceptance || message.trim().is_empty() {
             return;
         }
+        self.note_required_version(message);
         if let Some(notice) = Self::known_login_notice(message) {
             self.server_message = Some(notice.into());
             if notice == VERIFICATION_NOTICE {

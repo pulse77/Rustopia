@@ -10,7 +10,11 @@ inventory and ordinary block interactions. It uses Bevy 0.18.1 for the
 window, input, rendering and audio, and reads the original RTTEX, RTFONT and
 VariantDB save formats directly. It never launches or calls Growtopia.exe.
 
-Opening the EXE directly defaults to silent **Live** mode on 5.62 (wire protocol 228).
+Opening the EXE directly defaults to silent **Live** mode, sending game version 5.63
+(wire protocol 228; the recovered behavior is from 5.62). If the server answers
+"update required" with a newer version, the client retries once with it and saves
+the accepted version in `%LOCALAPPDATA%\GrowtopiaRewrite\game-version.txt`.
+`--game-version V` overrides both.
 In the Online menu, open **Server** and choose **Custom** to enter an IP and port.
 After the live game server confirms sign-in, Windows Credential Manager stores
 the last Grow ID and password under `growtopia-rs/live/GrowID`. Opening Live
