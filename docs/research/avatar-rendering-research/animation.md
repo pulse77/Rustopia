@@ -1,5 +1,7 @@
 # Windows avatar animation recovery
 
+Chat emotes were later measured in the running client and implemented; [emotes.md](../emotes.md) supersedes the emote notes below.
+
 Research date: 2026-10-10. **Static Windows findings**, plus tests of the reconstructed animation module. No original client, server or debugger was launched by this worker. Direct original-client measurements and recordings remain deferred at the user's request.
 
 The incomplete Rust avatar's walking atlas-frame counter is not the recovered ordinary animation mechanism. Windows keeps two scalar limb displacement values, two targets, two angles, a pose selector and state/step flags. Rendering consumes those independently; sprite selection alone cannot restore limbs.

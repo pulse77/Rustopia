@@ -456,6 +456,10 @@ impl Session {
                 } else {
                     text.as_slice()
                 };
+                // 1401ad2ec reads the smiley before it adds the bubble.
+                if let Some(player) = self.avatars.actors.get_mut(&actor) {
+                    player.pose.speak(text);
+                }
                 let text: String = String::from_utf8_lossy(text).chars().take(2048).collect();
                 if text.is_empty() {
                     return Ok(true);

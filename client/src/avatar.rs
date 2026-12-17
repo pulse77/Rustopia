@@ -214,7 +214,7 @@ impl Player {
         }
         Ok(())
     }
-    fn sound(&mut self, name: &'static str) {
+    pub fn sound(&mut self, name: &'static str) {
         if self.pending_sounds.len() < 16 {
             self.pending_sounds.push_back(name);
         }
@@ -393,8 +393,9 @@ impl Player {
         now: Duration,
     ) -> Result<(), String> {
         self.hurt_flash = (self.hurt_flash - dt.max(0.)).max(0.);
+        self.pose.clock = now.as_millis() as u64;
         if self.dead {
-            self.pose.update(false, 0., 0., dt.max(0.));
+            self.animate(false, dt.max(0.));
             return Ok(());
         }
         if !self.local {
@@ -414,7 +415,10 @@ impl Player {
                     self.velocity = [end.velocity[0], start.velocity[1]];
                 }
                 self.grounded = end.flags & 0x20 != 0;
-                self.facing_left = end.flags & 0x10 != 0;
+                // Dances turn the avatar between packets.
+                if self.pose.facing.is_none() {
+                    self.facing_left = end.flags & 0x10 != 0;
+                }
             }
         } else if !self.frozen {
             // Keep native per-update prediction from growing with the CPU renderer's
@@ -575,7 +579,7 @@ impl Player {
                 }
                 self.hazard_contact(world, items, [0., dy], true)?;
                 if self.dead {
-                    self.pose.update(false, 0., 0., dt);
+                    self.animate(false, dt);
                     return Ok(());
                 }
                 if !phase && blocked(
@@ -606,6 +610,7 @@ impl Player {
                         self.air_jump = false;
                     }
                     self.grounded = false;
+                    self.pose.jumped();
                     let weak = reduced
                         || self.footing.sticky
                         || swimming::soft_ground(world, items, self)?;
@@ -632,25 +637,23 @@ impl Player {
                     wet,
                     limit: if wet { params.swim_limit } else { params.speed_limit },
                 };
-                self.pose.update(
-                    self.grounded && self.velocity[1] >= 0.,
-                    self.velocity[0],
-                    self.velocity[1],
-                    dt,
-                );
+                self.animate(self.grounded && self.velocity[1] >= 0., dt);
             }
             return Ok(());
         }
         let wet = swimming::center_tile(world, self).is_some_and(|t| t.flags & crate::tile_visuals::WATER != 0);
         self.cross_water(wet, dt);
         self.pose.medium = crate::avatar_animation::Medium { wet, limit: if wet { 125. } else { 250. } };
-        self.pose.update(
-            self.grounded && self.velocity[1] >= 0.,
-            self.velocity[0],
-            self.velocity[1],
-            dt,
-        );
+        self.animate(self.grounded && self.velocity[1] >= 0., dt);
         Ok(())
+    }
+    fn animate(&mut self, grounded: bool, dt: f32) {
+        self.pose.left = self.facing_left;
+        let [vx, vy] = if self.dead { [0.; 2] } else { self.velocity };
+        self.pose.update(grounded, vx, vy, dt);
+        if let Some(left) = self.pose.facing {
+            self.facing_left = left;
+        }
     }
     fn sweep(
         &mut self,

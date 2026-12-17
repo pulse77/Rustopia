@@ -1599,6 +1599,16 @@ impl Session {
             }
             let center = player.position[0] + player.size[0] * 0.5;
             let bottom = player.position[1] + player.size[1];
+            for effect in std::mem::take(&mut player.pose.effects) {
+                use crate::emotes::EmoteEffect;
+                match effect {
+                    EmoteEffect::Sound(name) => player.sound(name),
+                    EmoteEffect::Particle { kind, point: [x, y], angle, scale } if !player.invisible => {
+                        self.avatars.effects.emit_emote(kind, [center + x, bottom + y], angle, scale);
+                    }
+                    _ => {}
+                }
+            }
             let jitter = self.avatars.effects.jitter();
             let bob = self
                 .avatars

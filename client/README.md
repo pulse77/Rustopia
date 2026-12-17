@@ -590,6 +590,8 @@ or collision type. See [marker rules and evidence](../docs/research/wrench-marke
 
 Ordinary punch/build hand animation and particles are implemented using the original `player_puncharm.rttex` and `particles.rttex`. Hand feedback starts on local interaction; successful server damage/break replies produce hit puffs. Building emits smaller puffs while the hand reaches toward the target. Remote hand actions are supported. See [implementation and remaining parity gaps](../docs/research/punch-effects-implementation.md).
 
+Chat emotes (`/dance`, `/love`, `/fp` and the rest), smileys in speech, blinking and their particles follow the recorded native client. See [emotes](../docs/research/emotes.md) for coverage and gaps.
+
 Seeds use a separate native animation: the seed sprite flies from the avatar toward the planting spot, then shrinks and fades. Local and remote planting carry the seed item ID in movement packets; planting skips the ordinary extended hand and build puffs. See [the Windows trace and timing limits](../docs/research/seed-placement-animation/README.md).
 
 Dropped blocks and seeds now bob and grow into view using the original pickup artwork, shadows and quantity placement. Pickup presentation respects the recovered spawn/retry timing. Selecting an inventory item shows its name and rarity above the clicked slot, fading in for300ms and disappearing after2.5 seconds. See [dropped-item evidence](../docs/research/dropped-item-animation/README.md) and [selection-label evidence](../docs/research/item-selection-popup/README.md).
