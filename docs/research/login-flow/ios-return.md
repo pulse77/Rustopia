@@ -184,5 +184,11 @@ character segment is probably mobile: with synthetic values, GET
 answers 405. The client does not depend on that word.
 
 This is Android 5.59 evidence. The iOS 5.62 executable is encrypted, so its
-handling is inferred. A real sign-in result and game admission on iPhone are
-still unverified.
+handling is inferred.
+
+## Verified on iPhone, 2026-12-17
+
+On build 3c5a8c4 the user reported a successful Google login on the iPhone.
+This confirms the address handling above for Google. No log or screenshot was
+kept, and joining a world was not reported separately. Apple sign-in, accounts
+without a linked Growtopia account, and reconnecting remain untested.
