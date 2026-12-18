@@ -101,7 +101,7 @@ pub fn run(c: &mut Connection) -> Result<(), String> {
         s.avatars.local().is_some_and(|p| p.hurt_flash > 0.)
     })?;
     let p = c.session.avatars.local().unwrap();
-    if p.dead || p.velocity[0] <= 0. || !p.pending_sounds.contains(&"audio/burn.wav") {
+    if p.dead || p.velocity[0] <= 0. || !p.pending_sounds.iter().any(|s| s == "audio/burn.wav") {
         return Err("lava did not reflect/burn without local death".into());
     }
     println!("lava contact PASS knockback, hurt tint, burn event; no invented local health");

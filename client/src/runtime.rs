@@ -2751,13 +2751,38 @@ fn move_players(
                 }
             }
         }
+        // Avatar sounds (5.63 NetAvatar::PlayPositioned 0x140516a70) and packet sounds
+        // fade with distance from the view centre (0x140563e90).
+        let view = match (&connection.session.world, &connection.session.items) {
+            (Some(world), Some(items)) => {
+                let viewport = [window.width(), window.height()];
+                let camera = crate::world_view::WorldRenderer::camera_with_hud(
+                    world, items, &connection.session.avatars, viewport, &client.hud,
+                );
+                let zoom = camera.zoom.max(0.01);
+                Some((camera.origin, [viewport[0] / zoom, viewport[1] / zoom]))
+            }
+            _ => None,
+        };
+        let mut positioned: Vec<(std::borrow::Cow<'static, str>, [f32; 2])> = connection
+            .session
+            .take_positioned_sounds()
+            .into_iter()
+            .map(|sound| (sound.file, sound.at))
+            .collect();
         for player in connection.session.avatars.actors.values_mut() {
             while let Some(sound) = player.pending_sounds.pop_front() {
-                if !no_audio {
+                positioned.push((sound, player.position));
+            }
+        }
+        if !no_audio && let Some((origin, size)) = view {
+            for (file, at) in positioned {
+                let volume = crate::sound::positioned_volume(origin, size, at);
+                if volume > 0. {
                     commands.spawn((
-                        AudioPlayer::new(server.load(sound)),
+                        AudioPlayer::new(server.load(file.into_owned())),
                         PlaybackSettings {
-                            volume: Volume::Linear(sfx_volume),
+                            volume: Volume::Linear(sfx_volume * volume),
                             ..PlaybackSettings::DESPAWN
                         },
                     ));
