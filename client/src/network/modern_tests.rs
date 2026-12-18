@@ -1234,3 +1234,52 @@ fn explicit_join_survives_one_transfer_selector_only() {
     assert_eq!(s.state, State::WorldSelectReady);
     assert!(s.take_outgoing().is_none());
 }
+
+/// 5.63 game packet 17 (FUN_140564500 case 17 -> 140569a20) becomes an
+/// OnParticleEffect call built from header fields, delayed by header +0x14.
+#[test]
+fn packet_17_schedules_a_particle_effect_from_header_fields() {
+    fn packet(id_field: i32, delay: i32, float_id: f32) -> Vec<u8> {
+        let mut b = update(17, &[]);
+        b[8..12].copy_from_slice(&id_field.to_le_bytes());
+        b[24..28].copy_from_slice(&delay.to_le_bytes());
+        // Payload +0x18/+0x1c position, +0x20 scale, +0x24 effect (proto >= 44), +0x28.
+        for (offset, value) in [(28, 80f32), (32, 112.), (36, 1.), (40, float_id), (44, 0.)] {
+            b[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+        }
+        b
+    }
+    let mut s = modern();
+    s.receive(&packet(300, 0, 0.), Duration::ZERO).unwrap();
+    assert!(s.interaction_hint.contains("Particle effect 300"), "{}", s.interaction_hint);
+
+    let mut s = modern();
+    s.receive(&packet(300, 250, 0.), Duration::ZERO).unwrap();
+    assert!(s.interaction_hint.is_empty());
+    let (due, net_id, slots) = s.pending.last().unwrap();
+    assert_eq!((*due, *net_id), (Duration::from_millis(250), -1));
+    assert_eq!(slots[1], Some(Variant::UInt(300)));
+    assert_eq!(slots[2], Some(Variant::Vec2([80., 112.])));
+    assert_eq!(slots[4], Some(Variant::Float(1.)));
+
+    // From server_data proto 44 the effect comes from the float at +0x24.
+    let mut s = modern();
+    s.options.server_proto = 44;
+    s.receive(&packet(7, 0, 301.9), Duration::ZERO).unwrap();
+    assert!(s.interaction_hint.contains("Particle effect 301"), "{}", s.interaction_hint);
+}
+
+/// 5.63 packet 20 (140521790) zeroes the packet-45 flags and the jump charge.
+#[test]
+fn character_state_clears_extra_jump_mods() {
+    let mut s = modern();
+    let mut mods = update(45, &[1]);
+    mods[8..12].copy_from_slice(&1i32.to_le_bytes());
+    s.receive(&mods, Duration::ZERO).unwrap();
+    assert!(s.avatars.actors[&1].charge_jump);
+    let mut state = update(20, &[]);
+    state[8..12].copy_from_slice(&1i32.to_le_bytes());
+    state[6..8].copy_from_slice(&[0x80, 0x80]);
+    s.receive(&state, Duration::ZERO).unwrap();
+    assert!(!s.avatars.actors[&1].charge_jump);
+}

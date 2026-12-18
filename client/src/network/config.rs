@@ -29,6 +29,9 @@ pub struct ConnectionOptions {
     pub gdpr: Option<i32>,
     /// `meta` value returned by `server_data.php` for this connection.
     pub meta: Option<String>,
+    /// `proto` value from `server_data.php` (5.63 stores it at NetGame+0xdc0,
+    /// default 0). Packet 17 reads its effect ID differently from 44 on.
+    pub server_proto: u32,
     pub transport: TransportMode,
     /// Identity-provider session for 5.62. Only the opaque token enters the
     /// game login; the password is never stored here.

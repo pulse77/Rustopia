@@ -731,39 +731,36 @@ impl Session {
                     {
                         return Ok(());
                     }
-                    // Multiple delayed events per player can arrive in one poll.
-                    // Bound both queue storage and retained strings independently.
-                    let limit = if self.profile.modern() { 4096 } else { 64 };
-                    let size = update.extension.len();
-                    if self.pending_bytes_upper_bound + size > wire::MAX_PACKET {
-                        self.pending_bytes_upper_bound = self.pending.iter()
-                            .flat_map(|(_, _, values)| values.iter().flatten())
-                            .map(|v| match v {
-                                Variant::String(bytes) => bytes.capacity(),
-                                _ => 0,
-                            }).sum();
-                    }
-                    let depth = self.pending.len();
-                    if depth >= limit || self.pending_bytes_upper_bound + size > wire::MAX_PACKET {
-                        self.log.event(format_args!("delayed callback limit depth={depth} incoming={size}"));
-                        return Err("delayed callback queue exceeded its resource limit".into());
-                    }
-                    if depth >= 64 && depth.is_power_of_two() {
-                        self.log.event(format_args!(
-                            "delayed callback burst depth={depth} delay_ms={} actor={}",
-                            update.delay, update.net_id > 0
-                        ));
-                    }
-                    self.pending_bytes_upper_bound += size;
-                    self.pending.push((
-                        now + Duration::from_millis(update.delay as u64),
-                        update.net_id,
-                        slots,
-                    ));
+                    self.queue_callback(now, update.delay, update.net_id, update.extension.len(), slots)
                 } else {
-                    self.callback_for(update.net_id, slots)?;
+                    self.callback_for(update.net_id, slots)
                 }
-                Ok(())
+            }
+            Message::Update(update) if update.subtype == 17 && self.profile.modern() => {
+                // 5.63 game packet 17 (case 140567cde -> 140569a20) carries no variant
+                // list: the client builds an OnParticleEffect call from header fields and
+                // schedules it with the header delay (+0x14). The effect ID is the net-ID
+                // field, or the float at +0x24 once server_data.php sent proto >= 44.
+                let p = update.payload;
+                let float = |offset| -> Result<f32, String> {
+                    Ok(f32::from_bits(crate::interaction::integer(p, offset)? as u32))
+                };
+                let effect = if self.options.server_proto >= 44 {
+                    float(0x24)? as i32 // cvttss2si
+                } else {
+                    update.net_id
+                };
+                let mut slots: [Option<Variant>; 7] = std::array::from_fn(|_| None);
+                slots[0] = Some(Variant::String(b"OnParticleEffect".to_vec()));
+                slots[1] = Some(Variant::UInt(effect as u32));
+                slots[2] = Some(Variant::Vec2([float(0x18)?, float(0x1c)?]));
+                slots[3] = Some(Variant::Float(float(0x28)?));
+                slots[4] = Some(Variant::Float(float(0x20)?));
+                if update.delay > 0 {
+                    self.queue_callback(now, update.delay, -1, 0, slots)
+                } else {
+                    self.callback_for(-1, slots)
+                }
             }
             Message::Update(update) if update.subtype == 16 => {
                 let State::AwaitItems { hash } = self.state else {
@@ -1142,6 +1139,41 @@ impl Session {
             }
             _ => Ok(()),
         }
+    }
+    /// Schedule a callback `delay` ms from now. Multiple delayed events per player can
+    /// arrive in one poll, so queue depth and retained strings are bounded independently.
+    fn queue_callback<const N: usize>(
+        &mut self,
+        now: Duration,
+        delay: i32,
+        net_id: i32,
+        size: usize,
+        slots: [Option<Variant>; N],
+    ) -> Result<(), String> {
+        let limit = if self.profile.modern() { 4096 } else { 64 };
+        if self.pending_bytes_upper_bound + size > wire::MAX_PACKET {
+            self.pending_bytes_upper_bound = self.pending.iter()
+                .flat_map(|(_, _, values)| values.iter().flatten())
+                .map(|v| match v {
+                    Variant::String(bytes) => bytes.capacity(),
+                    _ => 0,
+                }).sum();
+        }
+        let depth = self.pending.len();
+        if depth >= limit || self.pending_bytes_upper_bound + size > wire::MAX_PACKET {
+            self.log.event(format_args!("delayed callback limit depth={depth} incoming={size}"));
+            return Err("delayed callback queue exceeded its resource limit".into());
+        }
+        if depth >= 64 && depth.is_power_of_two() {
+            self.log.event(format_args!(
+                "delayed callback burst depth={depth} delay_ms={delay} actor={}",
+                net_id > 0
+            ));
+        }
+        self.pending_bytes_upper_bound += size;
+        let slots = std::array::from_fn(|i| slots.get(i).cloned().flatten());
+        self.pending.push((now + Duration::from_millis(delay as u64), net_id, slots));
+        Ok(())
     }
     #[cfg(test)]
     fn callback(&mut self, slots: [Option<Variant>; 6]) -> Result<(), String> {

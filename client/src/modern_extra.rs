@@ -44,7 +44,9 @@ pub(super) fn consume(
         9 | 15 | 23 | 27 | 38..=41 | 50 | 57 | 73 | 78 | 79 => 4,
         10 | 18 | 26 | 30 | 60 => 5,
         28 => 6,
-        24 | 53 | 80 => 8,
+        // 81 Friends Entrance: 5.63 TileExtra::Serialize (1406adc70, case 1406b3329)
+        // writes two u32 fields (+0xc, +0x7c) and nothing else.
+        24 | 53 | 80 | 81 => 8,
         49 => 9,
         72 => 12,
         62 => 14,
@@ -168,10 +170,6 @@ pub(super) fn consume(
                 }
             }
             0
-        }
-        81 => {
-            r.take(6)?;
-            usize::from(r.u16()?) * 4
         }
         _ => {
             return Err(format!(

@@ -1,0 +1,201 @@
+# 5.63 audit: network protocol, game packets and tile extras
+
+Started 2026-12-18. Static analysis of the Ghidra program
+`Growtopia-5.63-runtime-20261217T153153340Z.analysis.bin` (image base `0x140000000`), with
+focused disassembly of the raw dump image (capstone). Status values follow `../5.63-audit.md`.
+No original client was run and no live capture was compared in this pass.
+
+**Evidence labels.** *Decompiled* means the 5.63 logic was read (pseudocode or assembly).
+*Inferred* means a name or purpose taken from call structure, strings or Android names, without
+reading every branch. Android `android-match-*` names are hypotheses.
+
+## Game packet handler
+
+`FUN_140564500` (the type-4 "game packet" handler) first calls `PacketWatcher::OnGamePacket`
+(`0x140841100`), then switches on byte 0 of the 56-byte header (`cmp 0x2d; ja default`, jump
+table at `0x1405683f0`, dword RVAs). Offsets below are relative to the header start, which is the
+client's `Update::payload` (`payload[0]` = type, `+4` net ID, `+8`, `+0xc` flags, `+0x14` delay
+or item, `+0x18..+0x28` floats, `+0x2c/+0x30` tile X/Y, `+0x34` extra-data length).
+
+Types that reach the default label are not handled by this function. Most are client-to-server
+requests (7, 10, 11, 21, 23-26, 30, 43, 44) or the status packet 2. Classic names are given in
+parentheses where the 5.63 logic agrees with them; they are community names, not recovered strings.
+
+| Type | 5.63 target | What 5.63 does | Client | Status |
+| --- | --- | --- | --- | --- |
+| 0 (state) | `1405645bc` | Finds the net object by `+4` (`1405334d0`/`140533530`) and calls its vtable `+0x28` with the packet | `Movement::read`, remote punch/build animation | confirmed dispatch; movement fields not re-read |
+| 1 (call function) | `1405659ca` | `VariantList::SerializeFromMem` over `+0x34` bytes. Logs "Error reading function packet, ignoring" on failure. Drops slot 0 (`140d183f0`, start 1). Net ID −1: delay −1 calls at once, otherwise `CallEntityFunction` (`140cdb750`) with delay `+0x14`. Other net IDs go to that object's component; unknown objects drop the call | `callback_for`, `pending` queue | confirmed; see open question 3 |
+| 2 | default | — | — | not a client packet |
+| 3 (tile change) | `1405650c7` | World `140ed7280` case 3: `WorldTileMap::SetTile(+0x2c,+0x30,item +0x14)`, seed/sapling flag `+0xc & 0x10`; inventory removal (`PlayerItems::RemoveItem`), break and place sounds | `tile_change_at` | confirmed dispatch; sounds missing |
+| 4 (map data) | `140566b6f` | Map load. Logs "MapData is empty!" and "ERROR: Wrong world version: %d, dataSize %d" | `World::parse_for_profile` | confirmed dispatch |
+| 5 (tile update) | `140566229` | `Tile::Serialize` of one tile at `+0x2c/+0x30`; `RobotSystem::Reset`; may emit `OnParticleEffect`; `WorldTileMap::UpdateVisuals` | `replace_tile_for_profile` | confirmed dispatch |
+| 6 (multiple tiles) | `14056695d` | Loop of tile coordinates plus `Tile::Serialize` | `replace_tiles_for_profile` | confirmed dispatch |
+| 8 (tile damage) | `140564932` | World `140ed7280` case 8: damage `+0x14`, flag `+0xc` bit 27, `+8`; item action 0x24 updates the extra with `+3`. Hit sounds and particles | `tile_damage` | confirmed dispatch |
+| 9 (inventory) | `140566e20` | `PlayerItems::Serialize` from extra data | `Inventory::read_for_profile` | confirmed dispatch |
+| 12 (tree state) | `140566057` | `NetAvatar::OnDestroyedTree`; world `140ed7280` case 12: harvest when `+8 == -1`, otherwise fruit count `+0x14`, flags `+2`/`+3`. Logs "Error handling tree state change" | `tree_change` | confirmed dispatch |
+| 13 (modify inventory) | `140565ca9` | `PlayerItems::RemoveItem` / `AddItem` and quick-slot refresh | `Inventory::apply_delta` | confirmed dispatch; byte order not re-read |
+| 14 (object change) | `140566fec` | Dropped objects: world `140ed7280` case 14 → `1406b8e90`. Logs "Bad object change request: %d"; pickup goes to `AddItem`; spawn sound `object_spawn2.wav` | `object_change` | confirmed dispatch |
+| 15 (lock) | `140565f9d` | `140ed7280` → `1406bc560`: lock at `+0x2c/+0x30`, item `+0x14`, owner `+4`; `+8` u16 tile indices in extra data each get the lock reference | `apply_lock_for_profile` | **confirmed** (decompiled) |
+| 16 (item database) | `1405679bd` | `ItemInfoManager::LoadFromMem`, writes `items.dat` | `item_download::decode` | confirmed dispatch |
+| 17 (particle effect) | `140567cde` → `140569a20` | Builds `OnParticleEffect(uint id, vec2 +0x18, float +0x28, float +0x20)` and schedules it with delay `+0x14`. `id` is `+4`, or `(int)` float `+0x24` when `NetGame+0xdc0 >= 44` | Ignored before this audit | **changed**: implemented, test `packet_17_schedules_a_particle_effect_from_header_fields` |
+| 18 (icon state) | `140565fe1` | Avatar `+4`: stores int `+0x2c` at avatar `+0x18c` (`140511e40`) | Ignored | missing (needs typing/icon rendering) |
+| 19 (item effect) | `140567ea3` → `140569590` | Byte `+3 == 7`: schedules `OnItemEffect(uint +3, int +0x2c, int +0x30, vec2 +0x18, string from extra data, int +8)` with delay `+0x14`. Otherwise it calls `140569840` directly | Ignored; no `OnItemEffect` | missing |
+| 20 (character state) | `1405658f2` → `140521790` | See below | `apply_character_state` | **changed**: flag reset added, test `character_state_clears_extra_jump_mods` |
+| 22 (ping request) | `140567613` | Builds a reply from local-player state and `SendPacketRaw` | `modern559_ping::reply` | confirmed dispatch; reply fields not re-read |
+| 27 (battle join) | `140567ebe` | Battle team chat lines ("You joined the …", `BattleTeamName`) | Ignored | missing |
+| 28 (battle event) | `1405682dd` | `GameLogicComponent::HandleBattleEvent` | Ignored | missing |
+| 29 (use door) | `140564636` | Avatar `+4`: position from `+0x18`. For the local player, zoom camera (`GameLogicComponent::OnZoomCamera`). Sound by subtype: 0 `door_open.wav`, 1 `teleport.wav` | Ignored | missing |
+| 31 (fishing) | `1405682f8` → `140550320` | Avatar `+4`: `AvatarRenderData::OnFishing(byte +3 == 0 start / 2 stop, +0x2c, +0x30)` | Ignored | missing |
+| 32 (steam) | `140568313` | `GameLogicComponent::HandleSteamEvent` | Ignored | missing |
+| 33 (pet battle) | `14056832e` | `GameLogicComponent::HandlePetBattleEvent` | Ignored | missing |
+| 34 (NPC) | `140568361` → `140550390` | NPC list, switch on byte `+3` (0-11). 0 loads a list from extra data (`1408228f0`). 1-4, 6, 7 and 9-11 call `ClientNPCList::GotPacket(type +3, id +2, kind +1, from +0x18/+0x1c, to +0x20/+0x24, +0x28, +0x2c, +0x30)`. 5 is an NPC hit on avatar `+0x2c`: particle 0xcc and, for the local player in state 0x1a, `NetAvatar::OnTouchedDeadly`. 8 is ignored | `update_tracks` keeps byte-3 == 3 segments and extra-data tables as "motion tracks" | partly: the client's tracks are NPC records; other NPC types ignored |
+| 35 (special event) | `140568379` | `GameLogicComponent::HandleSpecialEvent` | Ignored | missing |
+| 36 (particle effect V2) | `140567dda` → `140569bc0` | Same shape as 17 with id `+4`: `OnParticleEffectV2(uint, vec2 +0x18, float +0x28, float +0x20)`, delay `+0x14` | Ignored; no `OnParticleEffectV2` | missing |
+| 37 (arrow to item) | `140568391` → `1405502b0` | When `+4 != 0`: stores byte `+1` and `+4` in the world object (`+0x41e8`/`+0x41e4`), then toggles `1406ea020` | Ignored | missing |
+| 38 (select tile index) | `1405683a9` → `140550d90` | World `+0x4240`: `14068d5c0(+4, …, now + 30000)`; with extra data, `14068d520` | Ignored | missing |
+| 39 (player tribute) | `1405677f9` | `PlayerTributeManager::LoadFromMem`, writes `player_tribute.dat` | Ignored | missing |
+| 40 (FTUE quick slot) | `140565ebd` | Item `+0x14`; unless its action is 0x14, puts it in the first empty quick slot 1-3 (`140688750`) | Ignored | missing |
+| 41 (PvE NPC) | `1405683c1` → `140550930` | Byte `+3 == 0`: NPC `+0x14` update (`140625ba0`, `+0x28`, `+0x18/+0x1c`). `== 1`: `PVE_NPC_Manager::ToggleBossSwitch` | Ignored | missing |
+| 42 (PvP card battle) | `140568349` → `1405509a0` | Switch on byte `+3` (0-0x63) into the card-battle UI (`ClientPvpCardVisualsBattle_Init` …) | Ignored | missing |
+| 45 (extra mods) | `140565953` → `140521750` | Jump flags from extra-data byte 0 | `apply_jump_flags` | confirmed earlier (`../jump-5.63.md`) |
+
+### Packet 20 in detail (`0x140521790`, decompiled)
+
+The handler finds the avatar by `+4` and then:
+
+- **Stored fields.** `+0x14` → avatar `+0x190`. `+0xc` flags → `+0x194`; a change of bit 10
+  calls `AvatarRenderData::OnClothingModified`. `+0x10` → `+0x204`, clamped to at least 0.01
+  and at most a constant pair at `0x141b14770`. Floats `+0x18/+0x1c/+0x20/+0x24` set four
+  `A + B/2` parameter pairs. Byte `+1` → `+0x1ac`. `+0x2c`, `+0x30` and `+8` → `+0x19c`,
+  `+0x1a0` and `+0x1a4`. For the local avatar only, bytes `+3`/`+2` minus 0x80 become the punch
+  and build reach modifiers.
+- **Reset.** It zeroes `+0xc8` (jump charge), `+0x1b0` (8 bytes, including the packet-45 flags
+  `+0x1b1`/`+0x1b2`), `+0x1b8..+0x1bb`, `+0x1bc` (8 bytes) and `+0x1c8`. So every packet 20
+  cancels the extra mods of packet 45 until the server resends them. The client now clears
+  `charge_jump` and the jump charge.
+- **Not used by the client.** Byte `+1`, `+8`, `+0x2c` and `+0x30` (meaning not identified), and
+  the upper clamp of `+0x10` (constant not read).
+
+### Packet 17 and `server_data.php` `proto`
+
+The effect ID source depends on `NetGame+0xdc0`, which is 0 at construction (`14038ee18`). Its
+only writer is `14039b820`. That writer is called from the discovery-response parser
+(`140b08c6c`, near "Using beta files"), when the key is the five-byte string `proto`. The private
+discovery path now parses `proto` (`discovery::Located::proto` → `ConnectionOptions::server_proto`).
+The live official-login route does not forward it yet, so live sessions use 0, the native default
+when the key is absent.
+
+## Variant callbacks
+
+Inside a type-1 packet, slot 0 names the function and is dropped before the call. Strings in
+the dump's `.rdata` and `movabs` immediates name about 260 `On…` functions. Many are UI events
+(`OnTouchStart`, `OnOverMove`, …) and not network callbacks. **Inferred:** the list was not split
+by the function map that registers network callbacks.
+
+The client handles these callbacks: `OnSuperMainStartAcceptLogon…`, `OnSendToServer`,
+`OnRequestWorldSelectMenu`, `OnFailedToEnterWorld`, `OnDialogRequest(RML)`, `OnConsoleMessage`,
+`OnTextOverlay`, `OnAddNotification`, `OnTalkBubble`, `OnSpawn`, `OnRemove`, `OnSetPos`,
+`OnSetClothing`, `OnSetFreezeState`, `OnKilled`, `OnInvis`, `OnNameChanged`, `OnChangeSkin`,
+`OnSetCurrentWeather`, `OnSetBaseWeather`, `OnParticleEffect`, `OnPlayPositioned`, `OnZoomCamera`,
+`OnSetBux`, `OnAction`, `OnEquipNewItem`, `OnSetItemTransform`, `OnClearItemTransforms`,
+`OnBillboardChange`, `OnGuildDataChanged`, `OnSetFriendOfWorldOwner`, `OnSetRoleSkinsAndIcons`,
+`OnSetRoleSkinsAndTitles`, `OnSetNpcXMLIndexes`, `OnOverrideGDPRFromServer`, `OnCountryState`,
+`OnTransmutateLinkDataModified`, `OnStartTrade`, `OnTradeStatus`, `OnForceTradeEnd`,
+`OnStoreRequest`, `OnStorePurchaseResult`, `SetHasGrowID`, `GrowIDChanged`.
+
+5.63 names with plausible server origin that the client ignores (**missing**, per-callback
+logic not read): `OnParticleEffectV2`, `OnItemEffect`, `OnSetMissionTimer`, `OnCountdownStart`,
+`OnCountdownEnd`, `OnEndMission`, `OnRaceStart`, `OnRaceEnd`, `OnDisguiseChanged`,
+`OnChangeDeathAnim`, `OnChangeRespawnAnim`, `OnChangePureBeingMode`, `OnChangeRoleIcon`,
+`OnChangeRoleSkin`, `OnEmoticonDataChanged`, `OnFactionDataChanged`, `OnSetFeatureEnableFlags`,
+`OnSetSpikeCheck`, `OnSetPearl`, `OnSetVouchers`, `OnSetDungeonSouls`, `OnSetDungeonToken`,
+`OnSetDungeonWorldInfo`, `OnSetDungeonXMLIndexes`, `OnDungeonRankData`, `OnPersistentNPCMessage`,
+`OnClearNPCMessage`, `OnCorrectNPCPos`, `OnNPCDamageFromServer`, `OnUpdatePVENPC`,
+`OnActivatePVENPCManager`, `OnDeactivatePVENPCManager`, `OnTutorialArrow`,
+`OnClearTutorialArrow`, `OnClearAllTutorialArrows`, `OnStatusUpdate`, `OnTodaysDate`,
+`OnDataConfig`, `OnSDBroadcast`, `OnPlayerLeveledUp`, `OnAchievementCompleted`,
+`OnAchievementProgress`, `OnAchievementListLogon`, `OnWorldLockStorageResponse`,
+`OnRedirectServer`, `OnUpdateRespawnTimeout`, `OnDisabledParticleList`, `OnSetBetaMode`,
+`OnEquipTag`, `OnAddRemoveItemTag`, `OnFavItemUpdated`, `OnSendFavItemsList`,
+`OnWeatherMachineChanged`, `OnPaintTile`, `OnTileBePaintballed`, `OnAvatarBePaintBalled`.
+
+## Tile extras (`TileExtra::Serialize`, `0x1406adc70`, decompiled per case)
+
+The type byte is at extra `+8`. Types above 0x52 log an error. The switch covers `type − 1` in
+0..0x50 (jump table `0x1406b3790`, types 1-81). Type 82 and anything unmapped fall to the
+shared tail. A sixth argument (stack `+0x5d8`) skips server-only fields. Types 34, 45, 51, 52,
+58, 59 and 74 write nothing on the network path, and 20, 24, 37 and 55 write less. That matches
+the client's zero-length network layouts.
+
+Field widths were read from the serializer helpers: `1404da530`/`1404da5c0` u8, `1405474a0` u16,
+`1405474d0`/`140673af0`/`140673b20` u32, `MemorySerialize` u16-length string. Vectors are a u32
+count with elements.
+
+| Type | 5.63 network layout | Client (`modern_extra.rs` / `world.rs`) | Status |
+| --- | --- | --- | --- |
+| 81 Friends Entrance | u32 (`+0xc`) + u32 (`+0x7c`) | u32, 2 bytes, u16-counted u32 list | **changed**: now 8 bytes. Test case updated in `modern_extra_boundaries_and_replacements` |
+| 8, 16, 66 | u8 | 1 | confirmed |
+| 10, 18, 26, 30, 60 | u32 + u8 (order varies) | 5 | confirmed |
+| 15, 23, 27, 38-41, 50, 57, 73, 78, 79 | u32 | 4 | confirmed |
+| 21, 47 | string, u32, u8 | text + 5 | confirmed |
+| 22, 29, 46, 65, 82 | nothing (29 only stamps a time) | 0 | confirmed |
+| 24 | u32 (`+0x70`) + u32 (`+0xc`) | 8 | confirmed |
+| 25 | u8 + u32 vector | 1 + list | confirmed |
+| 28 | u8, u32, u8 | 6 | confirmed |
+| 31 | u8, string, then 29 bytes (u32 ×7, u8) | 1 + text + 29 | confirmed |
+| 32 | u32 vector | list | confirmed |
+| 33 | string only for one foreground | text if fg 3394 | confirmed (item check not re-read) |
+| 34, 45, 51, 52, 58, 59, 74 | nothing on network | 0 | confirmed |
+| 35, 75 | u32 + string | 4 + text | confirmed |
+| 36 | string + 3 × u32 | text + 12 | confirmed |
+| 37 | string, vector, u32; another string only off-network for world > 0x17 | text + list + 4 | confirmed |
+| 42 | u8; then u32 ×3 if world > 18, u32 ×2 if world > 19 (network) | 21 | confirmed for world 27/28 |
+| 43, 69, 70 | 4 × u32 | 16 | confirmed |
+| 44 | u8, u32, vector | 5 + list | confirmed |
+| 49 | u32, u32, u8 | 9 | confirmed |
+| 53, 80 | 2 × u32 | 8 | confirmed |
+| 54, 64 | string | text | confirmed |
+| 56 | string + u32 | text + 4 | confirmed |
+| 61 | u32, u8, u8, u32, 6 × u32, u8 | 35 | confirmed |
+| 62 | Only when the sub-object at `+0xd0` exists: u32, u32, u8, u8, conditional `140663140`, u32 | 14 unconditional | open (which items create the sub-object) |
+| 63 | Vector of {u32, u8, u32, u32, string}, then u32 + u32 | 13 + text per entry, then 8 | confirmed |
+| 67, 77 | u32 + vector | 4 + list | confirmed |
+| 68 | u32, string, string, vector | same | confirmed |
+| 71 | 3 × u32, u32 (world ≥ 8), then u32, u32, u8, u8 only when the sub-object at `+0xd0` exists, then 2 × u32 | 16 + (10 if action 125) + 8 | confirmed; the sub-object gate is modeled as action 125, same open point as 62 |
+| 72 | 3 × u32 | 12 | confirmed |
+| 1, 2, 3, 4, 6, 7, 9, 11-14, 19, 20, 48, 55, 76 | Read in this pass only for widths | `world.rs` / `modern_extra.rs` | open for full field-by-field comparison |
+
+**Shared tail (`0x1406b3384`, decompiled).** For a tile whose item has flag `0x200` (checked by
+`1406ac700`), the guild trailer follows: a u8 (except item 5814), then 4 × u32. Otherwise Data
+Starship Hull 6546 writes 6 × u32 when world > 4, plus one u32 when world > 14; that is 28 bytes
+on v27/v28. A type-42 extra adds `1406aa550` only off-network. Both trailers match the client
+(`world.rs` guild trailer and hull block).
+
+## Open questions
+
+1. **Live `proto`.** Does live `server_data.php` send `proto`, and with what value? If it is
+   44 or more, live packet 17 reads its effect ID from `+0x24`, and the official-login route must
+   forward the key (`official_login::discover` → `Route`).
+2. **Sub-object gate of types 62 and 71.** Both write u32, u32, u8, u8 only when the tile
+   extra's sub-object at `+0xd0` exists. The client models that as action 125 for type 71 and
+   reads type 62 unconditionally. Find where `+0xd0` is allocated (likely by item action) before
+   changing type 62.
+3. **Callback delay semantics.** 5.63 calls a type-1 callback at once only when the delay is
+   −1. Delay 0 is queued for the next message-manager tick. The client calls at once for any
+   delay ≤ 0. A callback for an unknown net ID is dropped in 5.63; the client handles some
+   (e.g. `OnSpawn` for a new actor uses −1 anyway). Not changed: the effect on ordering within
+   one poll was not measured.
+4. **Packet 34 NPC semantics.** The client's "motion tracks" are `ClientNPCList` records. Their
+   rendering and the other NPC subtypes (hit, load list, removal) are not implemented.
+5. **Packet 45 bits 1-2 and packet 20 fields** `+1`, `+8`, `+0x2c`, `+0x30`: still not identified.
+6. **Not re-read in this pass:** movement (type 0) field layout, the ping reply (22), the
+   inventory delta (13) byte order, and tile change (3) side effects (seed flag `+0xc & 0x10`
+   for actions 0x12, 0x16, 0x17 and 0x1c).
+
+## Reproduction
+
+Read the jump tables as dword RVAs added to `0x140000000`. Map virtual addresses to file
+offsets with the PE section headers of the private dump image under
+`%LOCALAPPDATA%\GrowtopiaRewrite\analysis\5.63-runtime\snapshot-20261217T153153340Z\`. Name
+callees from `match\matches-apply.tsv` and `match\round2.tsv`. The scripts used are private
+scratch helpers, not kept in the repository.
