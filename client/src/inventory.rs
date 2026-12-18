@@ -1,5 +1,7 @@
 //! Checked inventory state recovered from the Windows 2.994 client.
 //! Snapshot: 1401a66b8 -> 140289590; add: 140289cac; remove: 140289e74.
+//! 5.63: PlayerItems::AddItem 1406855f0 and RemoveItem 140687f00 (names confirmed by
+//! their log strings), with the currency check 140668800.
 //! Equipment flags are retained here; applying clothing to an avatar is separate.
 use std::collections::BTreeMap;
 
@@ -148,8 +150,13 @@ impl Inventory {
     }
 
     pub fn add(&mut self, id: u16, amount: u8, items: &ItemDatabase) -> Result<(), String> {
+        // 5.63 checks the currencies before looking the item up.
+        if currency(id) || amount == 0 {
+            return Ok(());
+        }
         let maximum = Self::max_amount(id, items)?;
-        if id == 112 || amount == 0 {
+        // 5.63 1406856a2 refuses a new stack once the list holds 477 ("inventory overload").
+        if !self.stacks.contains_key(&id) && self.stacks.len() >= MAX_STACKS {
             return Ok(());
         }
         let maximum = if maximum == 0 && amount == 1 {
@@ -175,8 +182,8 @@ impl Inventory {
     }
 
     pub fn remove(&mut self, id: u16, amount: u8) -> Result<(), String> {
-        // Native removal ignores gems, which use a separate balance.
-        if id == 112 || amount == 0 {
+        // Native removal ignores the currencies, which use separate balances.
+        if currency(id) || amount == 0 {
             return Ok(());
         }
         if let Some(stack) = self.stacks.get_mut(&id) {
@@ -194,6 +201,15 @@ impl Inventory {
             self.selected = 18;
         }
     }
+}
+
+/// Most stacks the native list accepts (5.63 AddItem compares its size with 0x1dd).
+pub const MAX_STACKS: usize = 477;
+
+/// Items kept as separate balances, never as stacks: Gems and, in 5.63, Pearls Currency.
+/// 5.63 140668800 holds the list {112, 12250}; 2.994 140289cac tested Gems alone.
+pub fn currency(id: u16) -> bool {
+    matches!(id, 112 | 12250)
 }
 
 #[cfg(test)]
@@ -319,5 +335,29 @@ mod tests {
         inventory.add(112, 10, &database).unwrap();
         assert_eq!(inventory.quantity(112), 0);
         inventory.remove(112, 255).unwrap();
+    }
+
+    #[test]
+    fn pearls_are_a_currency_and_the_list_stops_at_477_stacks() {
+        // 5.63 140668800 skips Pearls Currency (12250) before the catalog lookup, so the
+        // small test catalog without it is enough.
+        let database = items();
+        let mut inventory = Inventory::read(&snapshot(&[(18, 1, 0)]), &database).unwrap();
+        inventory.add(12250, 5, &database).unwrap();
+        inventory.remove(12250, 5).unwrap();
+        assert_eq!(inventory.quantity(12250), 0);
+        assert!(!inventory.stacks.contains_key(&12250));
+        // AddItem refuses a new stack at 477 but still tops up an existing one.
+        for id in 1..MAX_STACKS as u16 {
+            inventory.stacks.insert(1000 + id, Stack { amount: 1, flags: 0 });
+        }
+        inventory.add(2, 1, &database).unwrap();
+        assert_eq!(inventory.quantity(2), 0);
+        assert_eq!(inventory.stacks.len(), MAX_STACKS);
+        inventory.stacks.remove(&1001);
+        inventory.add(2, 1, &database).unwrap();
+        assert_eq!(inventory.quantity(2), 1);
+        inventory.add(2, 1, &database).unwrap();
+        assert_eq!(inventory.quantity(2), 2);
     }
 }

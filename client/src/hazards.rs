@@ -21,7 +21,8 @@ use std::{collections::VecDeque, time::Duration};
 pub const LASER_GRID: u16 = 5666;
 
 /// The kind of cycle a tile under the avatar's centre runs, by foreground item.
-/// Windows 1402508f8 and 5.62 140b0ab70; the numbers are milliseconds still remaining.
+/// Windows 1402508f8, 5.62 140b0ab70 and 5.63 14051b730 (unchanged); the numbers are
+/// milliseconds still remaining.
 struct Cycle {
     length: u64,
     /// The band is exclusive in the native tests (`> 1000`, `< 2000`).
