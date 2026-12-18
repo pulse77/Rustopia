@@ -341,6 +341,23 @@ mod tests {
     }
 
     #[test]
+    fn negative_gravity_lifts_off_the_ground_without_the_release_term() {
+        // 5.63 140530170: only positive gravity returns early on the ground, and zero or
+        // negative gravity skips the release, hurt, jelly, glide and low-gravity terms.
+        let (world, items, mut p) = scene(0);
+        step(&mut p, Input::default(), &world, &items, 0.017);
+        assert!(p.grounded);
+        p.apply_character_state([0, 0], [150., 1200., 0., 250., -100.]);
+        step(&mut p, Input::default(), &world, &items, 0.017);
+        assert!((p.velocity[1] - -100. * 0.017).abs() < 1e-4, "{}", p.velocity[1]);
+        // Rising with jump released adds no early-release gravity here.
+        p.velocity[1] = -200.;
+        p.grounded = false;
+        step(&mut p, Input::default(), &world, &items, 0.017);
+        assert!((p.velocity[1] - (-200. - 100. * 0.017)).abs() < 1e-3, "{}", p.velocity[1]);
+    }
+
+    #[test]
     fn drop_jump_grants_one_air_jump_then_falls_fifteen_times_faster() {
         // 5.63 packet 45 bit 2: landing sets +0x1b9 (1405176f0), an airborne jump spends it
         // and sets +0x1ba (OnJump 14050e646), and gravity is x15 until landing (140530a2c).

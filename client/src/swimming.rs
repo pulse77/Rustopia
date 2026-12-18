@@ -190,6 +190,9 @@ pub fn glides(worn: &[u16; 9]) -> bool {
         || matches!(worn[NECK], 5200 | 10632 | 10634 | 11318)
 }
 
+/// Leaf Propeller (hat): 5.63 140530170 glides with it even while state bit 16 is set.
+pub const LEAF_PROPELLER: u16 = 13610;
+
 /// Floaties and water wings push the wearer back to the surface.
 pub fn buoyant(worn: &[u16; 9]) -> bool {
     matches!(worn[NECK], 1666 | 7516) || matches!(worn[HAND], 1668 | 6320)

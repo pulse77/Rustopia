@@ -780,10 +780,18 @@ impl Player {
                     if self.velocity[1] > 0. {
                         self.velocity[1] = 0.;
                     }
-                } else {
+                }
+                // 5.63 140530170 returns early on the ground only for positive gravity; zero or
+                // negative gravity still runs the water scaling and integration below.
+                if !self.grounded || params.gravity <= 0. {
+                    // 5.63 140530170: zero or negative gravity skips the release, hurt, jelly,
+                    // glide, Mars and antigravity terms and goes straight to the water step.
+                    let positive = params.gravity > 0.;
                     // Windows 1402418a4: antigravity replaces, rather than stacks with, Mars.
                     // Both scale the early-release and hurt terms too (parity-2994 traces).
-                    let low_gravity = if floaty {
+                    let low_gravity = if !positive {
+                        1.
+                    } else if floaty {
                         tuning.antigravity_scale
                     } else if mars {
                         tuning.mars_scale
@@ -791,35 +799,42 @@ impl Player {
                         1.
                     };
                     let vertical_scale = if reduced { tuning.water_scale } else { 1.0 };
-                    let glide = if params.gravity > 0.
+                    // 5.63 checks the Leaf Propeller hat (0x352a) without the state bit 16 gate.
+                    let glide = if positive
                         && !wet
                         && self.velocity[1] > 0.
                         && input.jump
-                        && self.state[0] & (1 << 16) == 0
-                        && (self.state[1] & (1 << 18) != 0 || swimming::glides(&self.clothing))
+                        && (self.clothing[0] == swimming::LEAF_PROPELLER
+                            || self.state[0] & (1 << 16) == 0
+                                && (self.state[1] & (1 << 18) != 0 || swimming::glides(&self.clothing)))
                     {
                         tuning.glide_scale
                     } else {
                         1.
                     };
-                    if self.velocity[1] >= 0. {
-                        self.jelly = 0.;
-                    }
-                    let mut gravity = (params.gravity
-                        // 5.63 140530170: charged jumps fire on release, so charge mode
-                        // (avatar+0x1b1) is exempt from the early-release term.
-                        + if self.velocity[1] < 0. && !input.jump && !self.charge_jump {
-                            tuning.release_gravity
-                        } else if self.hurt_control {
-                            tuning.hurt_gravity
-                        } else {
-                            0.
-                        })
-                        * (1. - self.jelly)
-                        * glide
-                        * low_gravity
-                        * vertical_scale;
-                    self.jelly *= 0.5625;
+                    let mut gravity = if positive {
+                        if self.velocity[1] >= 0. {
+                            self.jelly = 0.;
+                        }
+                        let g = (params.gravity
+                            // 5.63 140530170: charged jumps fire on release, so charge mode
+                            // (avatar+0x1b1) is exempt from the early-release term.
+                            + if self.velocity[1] < 0. && !input.jump && !self.charge_jump {
+                                tuning.release_gravity
+                            } else if self.hurt_control {
+                                tuning.hurt_gravity
+                            } else {
+                                0.
+                            })
+                            * (1. - self.jelly)
+                            * glide
+                            * low_gravity
+                            * vertical_scale;
+                        self.jelly *= 0.5625;
+                        g
+                    } else {
+                        params.gravity * vertical_scale
+                    };
                     let mut fall_limit = tuning.fall_limit * vertical_scale;
                     if wet && self.footing.floating() {
                         (gravity, fall_limit) = (0., 0.);

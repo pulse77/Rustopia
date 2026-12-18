@@ -218,6 +218,14 @@ pub fn process_center_tile(
         (index % world.width as usize) as i32,
         (index / world.width as usize) as i32,
     ];
+    // The tile above the avatar's head, half its height up from the top edge.
+    let above = [player.position[0], player.position[1] - player.size[1]];
+    // 5.63 14051b730 looks both tiles up first and returns before any effect when either
+    // is outside the world. The last-tile record (+0x36d0) belongs to 14051bc90 and still moves.
+    let Some(above) = center_tile(world, above, player.size) else {
+        player.last_center = Some(index);
+        return;
+    };
     let mut play = |id: u16| {
         if let Some(item) = items.records.get(id as usize)
             && !item.extra_file.is_empty()
@@ -242,9 +250,7 @@ pub fn process_center_tile(
             play(centre);
         }
     }
-    // The tile above the avatar's head, half its height up from the top edge.
-    let above = [player.position[0], player.position[1] - player.size[1]];
-    if let Some(above) = center_tile(world, above, player.size) {
+    {
         let tile = &mut world.tiles[above];
         let remaining = remaining_ms(tile, now);
         match tile.foreground {
@@ -432,6 +438,19 @@ pub(crate) mod tests {
         player.local = true;
         assert_eq!(bounce([2, 1], 3498, 2000, &mut world, player), 0);
         assert_eq!(world.tiles[10].flags, 0);
+    }
+
+    #[test]
+    fn nothing_runs_when_the_tile_above_the_head_is_outside_the_world() {
+        // 5.63 14051b730 returns before any effect when the second lookup fails.
+        let (mut world, items, mut avatars) = scene();
+        world.tiles[1].foreground = LASER_GRID;
+        let player = avatars.actors.get_mut(&1).unwrap();
+        (player.position, player.size) = ([32., 2.], [20., 30.]);
+        let (deaths, sounds) = run(&mut world, &items, &mut avatars, Duration::from_secs(10));
+        assert!(deaths.is_empty() && sounds.is_empty());
+        assert_eq!(world.tiles[1].effect_timer, Duration::ZERO);
+        assert_eq!(avatars.actors[&1].last_center, Some(1));
     }
 
     #[test]
