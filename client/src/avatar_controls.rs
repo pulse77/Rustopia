@@ -317,6 +317,21 @@ mod tests {
         assert!((charge(30) + 450. * 0.51 * 1.25).abs() < 0.05, "{}", charge(30));
         // The charge stops at one second.
         assert_eq!(charge(120), -450. * 1.25);
+        // Released, a charged jump keeps rising: native skips the early-release gravity.
+        let mut p = base.clone();
+        p.apply_jump_flags(1);
+        step(&mut p, press, &world, &items, 0.017);
+        for _ in 1..120 {
+            step(&mut p, hold, &world, &items, 0.017);
+        }
+        step(&mut p, Input::default(), &world, &items, 0.017);
+        assert_eq!(p.velocity[1], -450. * 1.25);
+        for _ in 0..5 {
+            step(&mut p, Input::default(), &world, &items, 0.017);
+        }
+        // Gravity alone (1000) leaves −477.5 after 85 ms; with the release term (6000) it
+        // would already be falling.
+        assert!((p.velocity[1] + 562.5 - 1000. * 0.085).abs() < 0.5, "{}", p.velocity[1]);
         // Bit 0 clear restores the ordinary press jump.
         let mut p = base.clone();
         p.apply_jump_flags(1);

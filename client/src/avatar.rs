@@ -763,7 +763,9 @@ impl Player {
                         self.jelly = 0.;
                     }
                     let mut gravity = (params.gravity
-                        + if self.velocity[1] < 0. && !input.jump {
+                        // 5.63 140530170: charged jumps fire on release, so charge mode
+                        // (avatar+0x1b1) is exempt from the early-release term.
+                        + if self.velocity[1] < 0. && !input.jump && !self.charge_jump {
                             tuning.release_gravity
                         } else if self.hurt_control {
                             tuning.hurt_gravity
