@@ -161,16 +161,20 @@ pub fn soft_ground(
     Ok(below == Some(5108) || (below == Some(5396) && player.clothing[FEET] != 5420))
 }
 
-/// Equipment that slows a fall while jump is held (Windows 1402418a4).
+/// Equipment that slows a fall while jump is held: 5.63 gravity step 140530170
+/// (2.994 1402418a4 had a shorter list). IDs are the 5.63 checks, slot by slot.
 pub fn glides(worn: &[u16; 9]) -> bool {
-    matches!(worn[HAND], 1020 | 1876 | 7034 | 7696)
-        || matches!(worn[FEET], 3074 | 6372 | 7144)
-        || matches!(worn[HAT], 5278 | 5322)
-        || matches!(worn[BACK], 1762 | 1784 | 4880 | 5206 | 6758 | 8286 | 8552)
+    matches!(worn[HAND], 1020 | 1876 | 7034 | 7696 | 9424 | 10186 | 10714 | 11292 | 13694 | 14238)
+        || matches!(worn[FEET], 3074 | 6372 | 7144 | 10666)
+        || matches!(worn[HAT], 5278 | 5322 | 9132 | 13370 | 13610 | 14022)
+        || matches!(
+            worn[BACK],
+            1762 | 1784 | 4880 | 5206 | 6758 | 8286 | 8552 | 9088 | 10718 | 10754
+        )
         || worn[PANTS] == 4946
         || matches!(worn[FACE], 7836..=7842)
         || worn[HAIR] == 5482
-        || worn[NECK] == 5200
+        || matches!(worn[NECK], 5200 | 10632 | 10634 | 11318)
 }
 
 /// Floaties and water wings push the wearer back to the surface.
@@ -186,6 +190,24 @@ mod tests {
     use crate::tile_visuals::WATER;
     use std::path::Path;
     use std::time::Duration;
+
+    #[test]
+    fn glide_items_follow_the_5_63_slot_checks() {
+        let wear = |slot: usize, id: u16| {
+            let mut worn = [0; 9];
+            worn[slot] = id;
+            glides(&worn)
+        };
+        // Older entries still glide.
+        assert!(wear(HAND, 1020) && wear(BACK, 1784) && wear(FACE, 7840));
+        // Added by 5.63: Lace Parasol, Grow Air Balloon, Leaf Propeller,
+        // Grow X Rocket Wings and Silk Scarf.
+        assert!(wear(HAND, 14238) && wear(FEET, 10666) && wear(HAT, 13610));
+        assert!(wear(BACK, 10718) && wear(NECK, 10632));
+        // The slot matters: a parasol in the back slot does not count.
+        assert!(!wear(BACK, 14238) && !wear(FACE, 7843));
+    }
+
     fn pool() -> (World, crate::items::ItemDatabase, Player) {
         let (mut w, db, mut p) = crate::avatar::tests::scene();
         for (i, t) in w.tiles.iter_mut().enumerate() {
