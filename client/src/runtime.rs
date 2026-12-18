@@ -2448,6 +2448,11 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
         client.dialog_view = crate::dialog_view::View {
             revision: connection.session.dialog_revision,
             opened_at: Some(time.elapsed_secs()),
+            focus: connection
+                .session
+                .dialog
+                .as_ref()
+                .and_then(|dialog| dialog.initial_focus()),
             ..Default::default()
         };
         client.focused = None;

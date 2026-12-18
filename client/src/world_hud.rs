@@ -313,7 +313,7 @@ impl Hud {
         self.quick[slot] = Some(id);
     }
 }
-/// Windows ItemInfo::GetBaseName140272220(item,true); flags are reader+72.
+/// Windows ItemInfo::GetBaseName140272220(item,true) (5.63: 14065cdf0); flags are reader+72.
 fn selection_base_name(item: &crate::items::ItemInfo) -> String {
     if item.id & 1 == 0 || item.flags & 0x800 == 0 {
         return String::from_utf8_lossy(&item.name).into_owned();
@@ -353,7 +353,10 @@ fn selection_base_name(item: &crate::items::ItemInfo) -> String {
         (0x1706, 20, "Guild Flag - Peak"),
         (0x171a, 20, "Guild Flag - Shield"),
         (0x1976, 24, "Star Tool"),
-        (0x20c8, 8, "Gross Mixers"),
+        // 5.63 ItemInfo::GetBaseName 14065cdf0 renames this family and adds the last two.
+        (0x20c8, 8, "Mutant Mixers"),
+        (0x2e02, 6, "Gummy Bear Block"),
+        (0x3404, 4, "Denim"),
     ];
     families
         .iter()
@@ -1199,6 +1202,14 @@ mod tests {
         assert_eq!(selection_base_name(&item), "Guild Flag - Arrow Seed");
         item.id = 0x171b;
         assert_eq!(selection_base_name(&item), "Guild Flag - Shield Seed");
+        item.id = 0x20c9;
+        assert_eq!(selection_base_name(&item), "Mutant Mixers Seed");
+        item.id = 0x2e07;
+        assert_eq!(selection_base_name(&item), "Gummy Bear Block Seed");
+        item.id = 0x3407;
+        assert_eq!(selection_base_name(&item), "Denim Seed");
+        item.id = 0x3409;
+        assert_eq!(selection_base_name(&item), "WHAT!?!");
         item.id = 1;
         assert_eq!(selection_base_name(&item), "WHAT!?!");
     }

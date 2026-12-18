@@ -93,6 +93,92 @@ fn modern_caption(value: &str) -> String {
     label
 }
 
+/// 5.63 GenericDialogMenuAddScrollContent (`14073a2b0`) command vocabulary with the minimum
+/// field count (command included) each branch checks before building its control. A short
+/// record logs "Error with ... parms" and is skipped; a command outside this list matches
+/// no branch and is skipped too. Commands that read field 1 without a count check get 2:
+/// native reads past the record there, which the rewrite does not reproduce.
+/// `add_checkbox` reads its initial-state field 3 without checking it, so it gets 4.
+/// Provenance: docs/research/5.63-audit/ui.md.
+fn modern_min_fields(command: &str) -> Option<usize> {
+    Some(match command {
+        "add_quick_exit" | "disable_resize" | "set_survey_enabled" | "add_custom_break"
+        | "start_custom_tabs" | "end_custom_tabs" | "reset_placement_x" | "embed_data" => 1,
+        "set_default_color" | "add_spacer" | "add_layout_spacer" | "set_border_color"
+        | "set_bg_color" | "max_checks" | "min_checks" | "set_labelXMult" | "add_popup_name"
+        | "add_seed_color_icons" | "text_scaling_string" | "add_custom_button"
+        | "add_entity_animation" | "add_custom_image" | "add_custom_margin"
+        | "set_custom_spacing" | "set_custom_start" | "add_custom_spacer" => 2,
+        "add_searchable_item_list" | "add_rating_item" | "add_textbox" | "add_smalltext"
+        | "add_custom_textbox" | "add_smalltext_forced" | "add_player_picker"
+        | "add_adwatch_button" | "dud_checkbox" | "add_custom_label" => 3,
+        "add_image" | "add_label" | "add_inline_label" | "add_label_with_counter"
+        | "add_clock" | "add_smalltext_forced_alpha" | "add_item_picker"
+        | "add_community_button" | "add_button" | "add_inner_image_label_button"
+        | "add_small_font_button" | "end_dialog" | "add_checkbox" => 4,
+        "add_label_with_icon" | "add_achieve" | "add_achieve_button" | "add_player_info"
+        | "add_player_info_small" | "add_progress_bar" | "add_fish_info"
+        | "add_confirm_item_picker" | "add_iap_button" | "add_text_input"
+        | "add_text_input_password" => 5,
+        "add_label_with_icon_button" | "add_label_with_ele_icon" | "add_cmmnty_toptoday_bttn"
+        | "add_cmmnty_toptotal_bttn" | "add_cmmnty_toprated_bttn" | "add_url_button"
+        | "add_image_button" | "add_embedded_url_button" | "add_text_box_input"
+        | "add_button_with_icon" => 6,
+        "add_label_with_icon_button_list" | "add_checkicon" => 7,
+        "add_dual_layer_icon_label" | "add_achieve_custom" | "add_achieve_custom_btn" => 8,
+        "add_friend_image_label_button" => 10,
+        "add_textured_progress_bar" => 13,
+        "add_textured_progress_bar_with_icon" => 15,
+        _ => return None,
+    })
+}
+
+/// 5.63 commands that only change layout or decoration and add no submitted value or click
+/// action. The rewrite keeps them as presentation directives.
+fn modern_presentation_only(command: &str) -> bool {
+    matches!(
+        command,
+        "add_image"
+            | "add_custom_image"
+            | "add_progress_bar"
+            | "add_textured_progress_bar"
+            | "add_textured_progress_bar_with_icon"
+            | "add_layout_spacer"
+            | "add_custom_spacer"
+            | "disable_resize"
+            | "set_border_color"
+            | "set_bg_color"
+            | "set_labelXMult"
+            | "text_scaling_string"
+            | "start_custom_tabs"
+            | "end_custom_tabs"
+            | "set_custom_start"
+            | "reset_placement_x"
+            | "add_entity_animation"
+            | "max_checks"
+            | "min_checks"
+            | "add_achieve"
+            | "add_custom_margin"
+            | "set_custom_spacing"
+            | "add_custom_break"
+            | "set_survey_enabled"
+    )
+}
+
+/// End-dialog names the 5.63 button callback (`140742f30`) special-cases on OK
+/// (`buttonClicked|button_ok`) and, for the first six, on Cancel. Their return flow is not
+/// reconstructed, so these dialogs are refused rather than answered with a plain return.
+const SPECIAL_RETURN_DIALOGS: [&str; 8] = [
+    "give_ring",
+    "check_ring",
+    "crime_edit",
+    "prezgob",
+    "surgery",
+    "mpsuperhero",
+    "dialog_growpedia",
+    "login_page_rules_ui",
+];
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Checkbox {
     pub name: String,
@@ -150,6 +236,9 @@ pub struct Dialog {
     pub popup_name: Option<String>,
     /// Modern presentation directives retained alongside actionable records.
     pub presentation: Vec<String>,
+    /// Modern records 5.63 skips: unknown commands and records below the branch's
+    /// field minimum. Kept for diagnostics only.
+    pub ignored: Vec<String>,
     embedded: String,
     picker_fields: Vec<(usize, String)>,
     picker: Option<usize>,
@@ -187,6 +276,7 @@ impl Dialog {
             store: false,
             popup_name: None,
             presentation: Vec::new(),
+            ignored: Vec::new(),
             embedded: String::new(),
             picker_fields: Vec::new(),
             picker: None,
@@ -201,6 +291,19 @@ impl Dialog {
             }
             let fields: Vec<_> = line.split('|').collect();
             let colored = |value: &str| format!("{color}{value}``");
+            if modern {
+                match modern_min_fields(fields[0]) {
+                    Some(min) if fields.len() >= min => {}
+                    _ => {
+                        dialog.ignored.push(line.into());
+                        continue;
+                    }
+                }
+                if modern_presentation_only(fields[0]) {
+                    dialog.presentation.push(line.into());
+                    continue;
+                }
+            }
             match fields[0] {
                 "set_default_color" if fields.len() >= 2 => color = fields[1],
                 "add_label" | "add_label_with_icon" if fields.len() >= 4 => {
@@ -251,7 +354,7 @@ impl Dialog {
                     dialog.records.push(Record::Input(dialog.inputs.len()));
                     dialog.inputs.push(input);
                 }
-                "embed_data" if fields.len() >= 2 => {
+                "embed_data" if fields.len() >= 2 || modern => {
                     for field in &fields[1..] {
                         dialog.embedded.push_str(field);
                         dialog.embedded.push('|');
@@ -273,27 +376,46 @@ impl Dialog {
                     });
                 }
                 "add_quick_exit" => dialog.quick_exit = true,
-                "add_dual_layer_icon_label" if modern && fields.len() >= 4 => {
+                "add_dual_layer_icon_label" if modern => {
                     dialog.records.push(Record::Textbox {
                         text: colored(fields[2]),
                         center: false,
                     });
                     dialog.presentation.push(line.into());
                 }
-                "add_achieve" | "add_custom_margin" if modern && fields.len() >= 2 => {
-                    dialog.presentation.push(line.into())
-                }
-                "add_popup_name" if modern && fields.len() >= 2 => {
+                "add_popup_name" if modern => {
                     dialog.popup_name = Some(fields[1].into());
                 }
-                "set_custom_spacing" | "add_custom_break" | "set_survey_enabled" if modern => {
-                    dialog.presentation.push(line.into());
-                }
-                "add_smalltext" if modern && fields.len() >= 2 => {
+                // 5.63 add_smalltext (14073de97) and add_smalltext_forced (14073e210):
+                // text 1, alignment 2 ("center" or left). The forced variant's
+                // optional field 3 is kept as presentation.
+                "add_smalltext" | "add_smalltext_forced" if modern => {
                     dialog.records.push(Record::Textbox {
                         text: colored(fields[1]),
-                        center: false,
+                        center: fields[2] == "center",
                     });
+                    if fields[0] == "add_smalltext_forced" {
+                        dialog.presentation.push(line.into());
+                    }
+                }
+                // 5.63 14073e368: text 1, alpha 2 (float), alignment 3.
+                "add_smalltext_forced_alpha" if modern => {
+                    dialog.records.push(Record::Textbox {
+                        text: colored(fields[1]),
+                        center: fields[3] == "center",
+                    });
+                    dialog.presentation.push(line.into());
+                }
+                // 5.63 14073af2e: add_label's size/text/alignment plus an integer field 4
+                // whose meaning is open; it is kept as presentation.
+                "add_inline_label" if modern => {
+                    dialog.records.push(Record::Label {
+                        big: fields[1] == "big",
+                        text: colored(fields[2]),
+                        center: fields[3] == "center",
+                        icon: None,
+                    });
+                    dialog.presentation.push(line.into());
                 }
                 "add_player_info" if modern && fields.len() >= 5 => {
                     dialog.records.push(Record::Label {
@@ -338,7 +460,7 @@ impl Dialog {
                     }
                     dialog.presentation.push(line.into());
                 }
-                "add_custom_button" if modern && fields.len() >= 3 => {
+                "add_custom_button" if modern => {
                     let label = modern_caption(fields[1]);
                     dialog.records.push(Record::Button {
                         name: fields[1].into(),
@@ -425,10 +547,14 @@ impl Dialog {
                     if ended {
                         return Err("repeated end_dialog is not implemented".into());
                     }
-                    if matches!(
-                        fields[1],
-                        "give_ring" | "check_ring" | "crime_edit" | "prezgob" | "surgery"
-                    ) {
+                    // 2.994 1401e8c00 special-cases the first five; 5.63 140742f30 adds
+                    // the last three.
+                    let special = if modern {
+                        &SPECIAL_RETURN_DIALOGS[..]
+                    } else {
+                        &SPECIAL_RETURN_DIALOGS[..5]
+                    };
+                    if special.contains(&fields[1]) {
                         return Err("special dialog return behavior is not implemented".into());
                     }
                     dialog.name = fields[1].into();
@@ -454,6 +580,16 @@ impl Dialog {
     }
     pub fn is_player_picker(&self, input: usize) -> bool {
         self.optional_inputs.contains(&input)
+    }
+    /// 5.63 GenericDialogMenuAddScrollContent counts the text inputs it builds and calls
+    /// ActivateTextInputEntity on the first (`140740883`, `140740a30`, `140740c14`), so the
+    /// first text field has keyboard focus when the dialog opens. Player pickers are a
+    /// separate control there (`1407309f0`) and are not counted.
+    pub fn initial_focus(&self) -> Option<usize> {
+        if !self.modern {
+            return None;
+        }
+        (0..self.inputs.len()).find(|index| !self.optional_inputs.contains(index))
     }
     /// Only these modern dismissal returns are observed in the retained capture.
     pub fn cancel_response(&self) -> Option<String> {

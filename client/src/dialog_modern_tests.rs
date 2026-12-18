@@ -110,16 +110,22 @@ fn quantity_inputs_and_gazette_dismissal_match_capture() {
     assert!(gazette.records.iter().any(|record| matches!(record, Record::Link { action, .. } if action.command == "OPENWORLD" && action.target == "MARYCASTLE")));
 }
 #[test]
-fn modern_support_does_not_loosen_legacy_or_silently_ignore_actions() {
+fn modern_support_does_not_loosen_legacy_or_drop_known_controls() {
     assert!(Dialog::parse_for_profile(FIXTURES[0].1.as_bytes(), Legacy2994).is_err());
-    assert!(Dialog::parse_for_profile(b"unknown_action|go\nend_dialog|x||OK", Modern562).is_err());
-    assert!(
-        Dialog::parse_for_profile(b"add_url_button|missing\nend_dialog|x||OK", Modern562).is_err()
-    );
-    assert!(
-        Dialog::parse_for_profile(b"add_custom_button|missing\nend_dialog|x||OK", Modern562)
-            .is_err()
-    );
+    // Legacy keeps the strict 2.994-era rewrite policy.
+    assert!(Dialog::parse_for_profile(b"unknown_action|go\nend_dialog|x||OK", Legacy2994).is_err());
+    // 5.63 controls that submit values or act on click but are not reconstructed are refused.
+    for text in [
+        "add_text_box_input|note|Note|hi|50|3\nend_dialog|x||OK",
+        "add_checkicon|a|b|c|d|e|f\nend_dialog|x||OK",
+        "dud_checkbox|a|b|0\nend_dialog|x||OK",
+        "add_label_with_icon_button|big|x|left|2|b\nend_dialog|x||OK",
+        "end_dialog|dialog_growpedia||OK",
+        "end_dialog|mpsuperhero|Cancel|OK",
+        "end_dialog|login_page_rules_ui||OK",
+    ] {
+        assert!(Dialog::parse_for_profile(text.as_bytes(), Modern562).is_err(), "{text}");
+    }
     assert!(
         Dialog::parse_for_profile(
             b"add_text_input|x||hello|99999\nend_dialog|x||OK",
@@ -195,4 +201,67 @@ fn both_complete_captured_stores_preserve_tabs_products_and_external_routes() {
             ));
         }
     }
+}
+#[test]
+fn modern_563_skips_unknown_and_short_records_like_the_native_parser() {
+    // 14073a2b0 matches no branch for an unknown command and logs "Error with ... parms"
+    // for a short record; both are skipped and the rest of the dialog is built.
+    let dialog = Dialog::parse_for_profile(
+        b"unknown_action|go\nadd_url_button|missing\nadd_label|big|short\nadd_image_button|a|b|c|d\nadd_smalltext|no alignment\nadd_achieve|1\nadd_label|big|Title|left\nend_dialog|x||OK",
+        Modern562,
+    )
+    .unwrap();
+    assert_eq!(dialog.records.len(), 1);
+    assert_eq!(dialog.ignored.len(), 6);
+    assert_eq!(dialog.ignored[0], "unknown_action|go");
+    assert_eq!(dialog.name, "x");
+    // add_custom_button needs only the name field in 5.63 (14074157d: count < 2).
+    let custom =
+        Dialog::parse_for_profile(b"add_custom_button|wardrobe_customization\nend_dialog|x||OK", Modern562)
+            .unwrap();
+    assert!(matches!(&custom.records[0], Record::Button { name, .. } if name == "wardrobe_customization"));
+}
+#[test]
+fn modern_563_layout_only_commands_are_presentation_not_errors() {
+    let source = "add_image|a.rttex|0|0|\nadd_progress_bar|x|big|Progress|5|10|\nadd_layout_spacer|small\ndisable_resize|\nset_border_color|255,255,255,255\nset_bg_color|0,0,0,255\nset_labelXMult|1\ntext_scaling_string|abc\nstart_custom_tabs|\nend_custom_tabs|\nreset_placement_x|\nmax_checks|2\nmin_checks|1\nadd_custom_spacer|x:1\nadd_textbox|Body|left|\nend_dialog|x||OK";
+    let dialog = Dialog::parse_for_profile(source.as_bytes(), Modern562).unwrap();
+    assert_eq!(dialog.presentation.len(), 14);
+    assert!(dialog.ignored.is_empty());
+    assert_eq!(dialog.records.len(), 1);
+}
+#[test]
+fn modern_563_small_text_and_inline_labels_use_their_alignment_fields() {
+    let dialog = Dialog::parse_for_profile(
+        b"set_default_color|`o\nadd_smalltext|A|center|\nadd_smalltext_forced|B|left|\nadd_smalltext_forced_alpha|C|0.5|center|\nadd_inline_label|big|D|center|0|\nend_dialog|x||OK",
+        Modern562,
+    )
+    .unwrap();
+    assert_eq!(dialog.records[0], Record::Textbox { text: "`oA``".into(), center: true });
+    assert_eq!(dialog.records[1], Record::Textbox { text: "`oB``".into(), center: false });
+    assert_eq!(dialog.records[2], Record::Textbox { text: "`oC``".into(), center: true });
+    assert_eq!(
+        dialog.records[3],
+        Record::Label { big: true, text: "`oD``".into(), center: true, icon: None }
+    );
+}
+#[test]
+fn modern_563_bare_embed_data_appends_an_empty_row() {
+    // 140740c2b: fields after the command are appended with pipes, then "\n" always.
+    let dialog =
+        Dialog::parse_for_profile(b"embed_data\nembed_data|k|v\nend_dialog|x||OK", Modern562).unwrap();
+    assert_eq!(dialog.response(), "action|dialog_return\ndialog_name|x\n\nk|v|\n");
+    assert!(Dialog::parse(b"embed_data\nend_dialog|x||OK").is_err());
+}
+#[test]
+fn modern_563_focuses_the_first_text_input_but_not_player_pickers() {
+    let dialog = Dialog::parse_for_profile(
+        b"add_player_picker|target|Pick|\nadd_text_input|a|A||5\nadd_text_input|b|B||5\nend_dialog|x||OK",
+        Modern562,
+    )
+    .unwrap();
+    assert_eq!(dialog.initial_focus(), Some(1));
+    let none = Dialog::parse_for_profile(b"add_label|big|x|left\nend_dialog|x||OK", Modern562).unwrap();
+    assert_eq!(none.initial_focus(), None);
+    let legacy = Dialog::parse(b"add_text_input|a|A||5\nend_dialog|x||OK").unwrap();
+    assert_eq!(legacy.initial_focus(), None);
 }
