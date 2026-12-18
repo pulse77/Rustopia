@@ -59,8 +59,10 @@ impl Footing {
             && !traction(2);
         self.sticky = action == 128;
     }
-    /// Windows 14024b4bc: boards hold the player at the surface for three seconds after
-    /// entering water; dinghies and jet skis have no time limit. Touching ground ends it.
+    /// Windows 14024b4bc, 5.63 14051c465 in ProcessTileWeAreOverLocalOrNot (14051bc90):
+    /// boards hold the player at the surface for three seconds (5.63 constant 0x141b14790)
+    /// after entering water; dinghies and jet skis on the feet have no time limit.
+    /// Touching ground ends it.
     pub fn enter_water(&mut self, wet: bool, grounded: bool, worn: &[u16; 9], dt: f32) {
         if grounded {
             self.board = false;
@@ -69,13 +71,14 @@ impl Footing {
             self.water_time = None;
             return;
         }
-        let board = |id| matches!(id, 4822 | 4824 | 4826 | 4828 | 6996);
+        let board = |id| floats(id);
         if self.water_time.is_none() {
             self.board |= board(worn[HAND]) || board(worn[FEET]) || matches!(worn[FEET], 7518 | 7530);
         }
         let elapsed = self.water_time.map_or(0., |t| t + dt);
         self.water_time = Some(elapsed);
-        self.board_lasts = worn.iter().any(|id| matches!(id, 6996 | 7518 | 7530));
+        // 5.63 14051c59b checks the feet slot only.
+        self.board_lasts = matches!(worn[FEET], 6996 | 7518 | 7530);
         if elapsed > 3. && !self.board_lasts {
             self.board = false;
         }
@@ -83,6 +86,16 @@ impl Footing {
     pub fn floating(&self) -> bool {
         self.board && self.water_time.is_some()
     }
+}
+
+/// Items that float on water from the hand or feet slot: 5.63 FUN_140669d60. 2.994
+/// 14024b4bc knew only the four Surfboards and the Fishing Dinghy. 5.63 also asks the
+/// item's render object (vtable +0x290), which is not modelled.
+pub fn floats(id: u16) -> bool {
+    matches!(
+        id,
+        4822 | 4824 | 4826 | 4828 | 6996 | 9648 | 10390 | 10688 | 11670 | 12888 | 13322 | 13604
+    )
 }
 
 /// Windows 140240ecc speed cap: sticky ground 60%, glue without a background 50%, ghosts 330.
@@ -190,6 +203,33 @@ mod tests {
     use crate::tile_visuals::WATER;
     use std::path::Path;
     use std::time::Duration;
+
+    #[test]
+    fn boards_follow_the_5_63_list_and_feet_slot() {
+        let mut worn = [0; 9];
+        // Added by 5.63, e.g. Go Anywhere Surfboard and Wind Surfer on the feet.
+        for id in [9648, 13604] {
+            worn[FEET] = id;
+            let mut footing = Footing::default();
+            footing.enter_water(true, false, &worn, 0.017);
+            assert!(footing.floating(), "{id}");
+            // Ordinary boards sink after three seconds.
+            footing.enter_water(true, false, &worn, 3.1);
+            assert!(!footing.floating(), "{id}");
+        }
+        // A Jet Ski on the feet lasts.
+        worn[FEET] = 7518;
+        let mut footing = Footing::default();
+        footing.enter_water(true, false, &worn, 0.017);
+        footing.enter_water(true, false, &worn, 10.);
+        assert!(footing.floating());
+        // Only the hand and feet slots float.
+        worn = [0; 9];
+        worn[BACK] = 9648;
+        let mut footing = Footing::default();
+        footing.enter_water(true, false, &worn, 0.017);
+        assert!(!footing.floating());
+    }
 
     #[test]
     fn glide_items_follow_the_5_63_slot_checks() {

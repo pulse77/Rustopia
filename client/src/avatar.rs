@@ -86,6 +86,12 @@ pub struct Player {
     jump_dropped: bool,
     /// Game packet 45 bit 0 (5.63 avatar+0x1b1): jumps fire on release, scaled by the charge.
     pub charge_jump: bool,
+    /// Game packet 45 bit 2 (5.63 avatar+0x1b8): each landing grants one drop jump.
+    pub drop_jump: bool,
+    /// The granted drop jump is still unused (+0x1b9, set by the landing pass 1405176f0).
+    drop_jump_ready: bool,
+    /// The drop jump was spent: gravity x15 until the avatar lands again (+0x1ba).
+    drop_jump_falling: bool,
     /// Seconds jump was held at rest, at most 1 (5.63 avatar+0xc8, ProcessJumpKey 140517ee0).
     jump_charge: f32,
     /// Launch direction while rising from a Slingshot Block (5.63 avatar+0xe3/+0xe4).
@@ -154,13 +160,15 @@ const SLINGSHOT_SCALE: f32 = 1.5;
 impl Player {
     // Windows 1402468c8, Android 00a9d4a0. Spawning with a back item alone
     // does not grant any abilities. Landing re-arms bit 1 (140242268).
-    /// Game packet 45 (5.63 140521750): bit 0 enables charged jumps. Bits 1 and 2
-    /// (avatar+0x1b2, +0x1b8) are kept in the native object but not modelled here.
+    /// Game packet 45 (5.63 setter 140521790): bit 0 enables charged jumps, bit 2 the drop
+    /// jump. Bit 1 (avatar+0x1b2) is kept in the native object but not modelled here.
+    /// Clearing bit 2 leaves an already granted drop jump in place, as native does.
     pub fn apply_jump_flags(&mut self, flags: u8) {
         self.charge_jump = flags & 1 != 0;
         if !self.charge_jump {
             self.jump_charge = 0.;
         }
+        self.drop_jump = flags & 4 != 0;
     }
 
     pub fn apply_character_state(&mut self, state: [u32; 2], values: [f32; 5]) {
@@ -232,6 +240,9 @@ impl Player {
             hurt_control: false,
             jump_dropped: false,
             charge_jump: false,
+            drop_jump: false,
+            drop_jump_ready: false,
+            drop_jump_falling: false,
             jump_charge: 0.,
             slingshot: None,
             jelly: 0.,
@@ -399,7 +410,8 @@ impl Player {
         }
         Ok(())
     }
-    /// Windows 140243f2c / 1402442fc and 5.62 140b01f10 / 140b02460. Returns false when the
+    /// Windows 140243f2c / 1402442fc, 5.62 140b01f10 / 140b02460 and 5.63 140512ac0 /
+    /// 140513010 (OnTileTouchedHorizontally / Vertically, unchanged). Returns false when the
     /// tile ends this axis. See docs/research/hazards-research/knockback-tiles.md.
     fn touch_tile(
         &mut self,
@@ -732,6 +744,10 @@ impl Player {
                     self.air_jump_record = self.air_jump_record.max(self.air_jump_run);
                     self.air_jump_run = 0;
                     self.air_jump = self.state[0] & 2 != 0;
+                    // 5.63 1405176f0 grants the drop jump on every landing; the gravity
+                    // step 140530170 ends the fast fall once the avatar stands again.
+                    self.drop_jump_ready |= self.drop_jump;
+                    self.drop_jump_falling = false;
                     self.bonus_jumps = controls.air_jumps;
                     self.hurt_control = false;
                     if self.velocity[1] > 0. {
@@ -785,6 +801,11 @@ impl Player {
                         // Sinking is braked to 40 and pushed up; otherwise drift upwards.
                         gravity = if self.velocity[1] > 0. { -320. } else { -12. };
                         self.velocity[1] = self.velocity[1].min(40.);
+                    }
+                    // 5.63 140530a2c: a spent drop jump multiplies the final gravity by 15.
+                    // The fall limit is unchanged.
+                    if self.drop_jump_falling {
+                        gravity *= 15.;
                     }
                     self.velocity[1] = (self.velocity[1] + gravity * dt).min(fall_limit);
                     if gravity < 0. {
@@ -860,7 +881,8 @@ impl Player {
                 // Android ProcessJumpKey / Windows 14024bcd8. Only real water sends bit 20.
                 let stroke = (wet || floaty) && (self.velocity[1] > 0. || self.footing.floating());
                 // Extra air jumps from the controls, used only when no native jump applies.
-                let bonus = !from_support && !self.air_jump && !stroke && self.bonus_jumps > 0;
+                let bonus =
+                    !from_support && !self.air_jump && !self.drop_jump_ready && !stroke && self.bonus_jumps > 0;
                 // 5.63 ProcessJumpKey: holding jump at rest charges for up to a second.
                 if self.charge_jump && input.jump && self.velocity[1] == 0. {
                     self.jump_charge = (self.jump_charge + dt).min(1.);
@@ -876,7 +898,9 @@ impl Player {
                 if trigger {
                     self.jump_charge = 0.;
                 }
-                if trigger && (from_support || self.air_jump || phase || stroke || bonus) {
+                // ProcessJumpKey 140518016 also accepts an unused drop jump (+0x1b9).
+                let drop = self.drop_jump_ready;
+                if trigger && (from_support || self.air_jump || drop || phase || stroke || bonus) {
                     // 14024bec9 grants the extra jump before OnJump consumes an airborne one.
                     let reset_block = floaty || center.is_some_and(|t| t.foreground == 0x1f10);
                     if reset_block {
@@ -895,7 +919,7 @@ impl Player {
                     }
                     // 1402451f4: a ghost's press in mid-air reports a jump without lifting it.
                     // Moderators are the exception (avatar+221, +222), which the client does not track.
-                    if from_support || self.air_jump || stroke || bonus {
+                    if from_support || self.air_jump || drop || stroke || bonus {
                         // 140244ee0 spends the charge on every airborne jump, strokes and ledges included.
                         if !self.grounded {
                             if bonus {
@@ -904,6 +928,10 @@ impl Player {
                                 }
                             } else {
                                 self.air_jump = false;
+                                // OnJump 14050e646: any airborne jump spends the drop jump,
+                                // and spending it starts the fast fall.
+                                self.drop_jump_falling |= self.drop_jump_ready;
+                                self.drop_jump_ready = false;
                             }
                         }
                         self.grounded = false;

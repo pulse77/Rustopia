@@ -202,6 +202,8 @@ pub fn tile_damage(
     let increment =
         u8::try_from(integer(b, 20)?).map_err(|_| "tile damage increment outside 0..255")?;
     let tile = &mut world.tiles[i];
+    // Every hit on an Ultra Pinata counts as one (Android 2.994 ApplyDamage, 5.63 140693dfe).
+    let increment = if tile.foreground == ULTRA_PINATA { 1 } else { increment };
     let id = if tile.foreground != 0 {
         tile.foreground
     } else {
@@ -222,17 +224,57 @@ pub fn tile_damage(
         .checked_add(std::time::Duration::from_secs(item.reset_time as u64))
         .ok_or("tile damage expiry overflow")?;
     tile.damage.expire(now);
-    if switch && switches_on_hit(item.action, id, tile.damage.amount == 0) {
-        tile.flags ^= 0x40;
+    let first = tile.damage.amount == 0;
+    if item.break_hits != 0 {
+        tile.damage.amount =
+            (tile.damage.amount as u16 + increment as u16).min(item.break_hits as u16) as u8;
+        tile.damage.expires = expires;
     }
-    if item.break_hits == 0 {
+    // 5.63 140693f37: these two only switch on the hit that starts the damage, and a later
+    // hit skips the background reactions below as well.
+    if switch && matches!(id, 0x1314 | 0xe20) && i32::from(tile.damage.amount) - i32::from(increment) > 0 {
         return Ok(Some(i));
     }
-    tile.damage.amount =
-        (tile.damage.amount as u16 + increment as u16).min(item.break_hits as u16) as u8;
-    tile.damage.expires = expires;
+    if switch && switches_on_hit(item.action, id, first) {
+        tile.flags ^= 0x40;
+    }
+    if tile.foreground != 0 {
+        match item.action {
+            // Waving Inflatable Arm Guy, new in 5.63 (140693f9f): switch and stamp the time.
+            138 => {
+                tile.flags ^= 0x40;
+                tile.effect_timer = now;
+            }
+            // Toilets and the like (11), dice (36) and providers (38) react at most once per
+            // `audio_volume` ms (Android 2.994 ApplyDamage, 5.63 140694054).
+            11 | 36 | 38 if tile.effect_timer < now => {
+                tile.flags ^= 0x40;
+                let mut wait = u64::from(item.audio_volume);
+                if id == TOTALLY_HARMLESS_DOLL {
+                    // Native adds Random(5000); the client derives it from the clock.
+                    wait += u64::from(now.subsec_nanos() % 5000);
+                }
+                tile.effect_timer = now + std::time::Duration::from_millis(wait);
+            }
+            _ => {}
+        }
+    }
+    // The background reacts too (5.63 1406940d7): an Art Wall (23) switches its look and a
+    // Zen Garden (22, texture type 5) loses its footprint.
+    if tile.background != 0
+        && let Some(back) = db.records.get(tile.background as usize)
+    {
+        if back.action == 23 {
+            tile.flags ^= 0x100;
+        } else if back.action == 22 && back.texture_type == 5 {
+            tile.flags &= !crate::hazards::TRODDEN;
+        }
+    }
     Ok(Some(i))
 }
+
+const ULTRA_PINATA: u16 = 718;
+const TOTALLY_HARMLESS_DOLL: u16 = 5246;
 
 pub fn request(subtype: u8, value: u32, position: [f32; 2], tile: [i32; 2]) -> Vec<u8> {
     // Native sender includes one unwritten framing byte; sanitize it deterministically.
@@ -315,5 +357,90 @@ pub fn object_change(
             .iter()
             .position(|o| o.uid == uid)
             .map(|i| world.objects.remove(i)))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    /// A modern 8x8 world (the hit reactions run on the modern profile) and a catalog.
+    fn scene() -> (World, ItemDatabase) {
+        let (mut world, _, _) = crate::avatar::tests::scene();
+        world.serialization = Some(crate::world::ModernWorldSerialization {
+            pre_tiles: [0; 5],
+            base_weather: 0,
+            current_weather: 0,
+            suffix: [0; 36],
+            v28_tail: None,
+            modifiers: Vec::new(),
+            tracks: Default::default(),
+            object_counter_verified: false,
+        });
+        let mut db = crate::hazards::tests::database(10800);
+        for (id, action, volume) in [(106, 11, 3500), (456, 36, 2800), (866, 38, 1000), (10758, 138, 400), (334, 23, 400), (718, 35, 400)] {
+            let item = &mut db.records[id];
+            (item.action, item.audio_volume, item.break_hits) = (action, volume, 200);
+        }
+        db.records[8].action = 22;
+        db.records[8].texture_type = 5;
+        (world, db)
+    }
+
+    fn hit(world: &mut World, db: &ItemDatabase, increment: u8, now: u64) {
+        let mut packet = [0u8; 56];
+        packet[0] = 8;
+        packet[20] = increment;
+        packet[44] = 2;
+        packet[48] = 2;
+        tile_damage(world, db, &packet, Duration::from_millis(now)).unwrap();
+    }
+
+    #[test]
+    fn timed_hit_reactions_follow_5_63_apply_damage() {
+        let (mut world, db) = scene();
+        let at = 2 * 8 + 2;
+        // Toilets, dice and providers switch at most once per audio_volume ms.
+        for (id, wait) in [(106, 3500), (456, 2800), (866, 1000)] {
+            world.tiles[at].foreground = id;
+            world.tiles[at].flags = 0;
+            world.tiles[at].effect_timer = Duration::ZERO;
+            world.tiles[at].damage = Default::default();
+            hit(&mut world, &db, 6, 1000);
+            assert_eq!(world.tiles[at].flags & 0x40, 0x40, "{id}");
+            hit(&mut world, &db, 6, 1000 + wait);
+            assert_eq!(world.tiles[at].flags & 0x40, 0x40, "{id}: still waiting");
+            hit(&mut world, &db, 6, 1001 + wait);
+            assert_eq!(world.tiles[at].flags & 0x40, 0, "{id}");
+        }
+        // The Waving Inflatable Arm Guy (5.63 only) switches on every hit.
+        world.tiles[at].foreground = 10758;
+        world.tiles[at].flags = 0;
+        hit(&mut world, &db, 6, 9000);
+        hit(&mut world, &db, 6, 9001);
+        hit(&mut world, &db, 6, 9002);
+        assert_eq!(world.tiles[at].flags & 0x40, 0x40);
+        assert_eq!(world.tiles[at].effect_timer, Duration::from_millis(9002));
+        // An Ultra Pinata takes one point per hit, whatever the server reports.
+        world.tiles[at].foreground = 718;
+        world.tiles[at].damage = Default::default();
+        hit(&mut world, &db, 6, 10_000);
+        assert_eq!(world.tiles[at].damage.amount, 1);
+    }
+
+    #[test]
+    fn hits_switch_art_walls_and_clear_zen_garden_footprints() {
+        let (mut world, db) = scene();
+        let at = 2 * 8 + 2;
+        world.tiles[at].background = 334;
+        hit(&mut world, &db, 6, 0);
+        assert_eq!(world.tiles[at].flags & 0x100, 0x100);
+        hit(&mut world, &db, 6, 10);
+        assert_eq!(world.tiles[at].flags & 0x100, 0);
+        world.tiles[at].background = 8;
+        world.tiles[at].flags = crate::hazards::TRODDEN;
+        hit(&mut world, &db, 6, 20);
+        assert_eq!(world.tiles[at].flags & crate::hazards::TRODDEN, 0);
     }
 }

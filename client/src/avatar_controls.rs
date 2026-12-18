@@ -341,6 +341,48 @@ mod tests {
     }
 
     #[test]
+    fn drop_jump_grants_one_air_jump_then_falls_fifteen_times_faster() {
+        // 5.63 packet 45 bit 2: landing sets +0x1b9 (1405176f0), an airborne jump spends it
+        // and sets +0x1ba (OnJump 14050e646), and gravity is x15 until landing (140530a2c).
+        let (world, items, base) = scene(0);
+        let press = Input { jump: true, jump_pressed: true, ..Default::default() };
+        let hold = Input { jump: true, ..Default::default() };
+        let second_jump = |flags: u8| {
+            let mut p = base.clone();
+            p.apply_jump_flags(flags);
+            step(&mut p, Input::default(), &world, &items, 0.017);
+            step(&mut p, press, &world, &items, 0.017);
+            assert_eq!(p.velocity[1], -450., "a ground jump does not spend it");
+            for _ in 0..3 {
+                step(&mut p, hold, &world, &items, 0.017);
+            }
+            assert!(!p.grounded);
+            step(&mut p, press, &world, &items, 0.017);
+            let lift = p.velocity[1];
+            step(&mut p, hold, &world, &items, 0.017);
+            (lift, p.velocity[1], p)
+        };
+        // Without the flag a mid-air press does not lift.
+        let (lift, _, _) = second_jump(0);
+        assert!(lift > -450., "{lift}");
+        let (lift, next, mut p) = second_jump(4);
+        assert_eq!(lift, -450.);
+        assert!((next - (-450. + 1000. * 15. * 0.017)).abs() < 0.01, "{next}");
+        // Only one per landing.
+        step(&mut p, press, &world, &items, 0.017);
+        assert!(p.velocity[1] > -450.);
+        // The fall limit is unchanged, and landing ends the fast fall and re-grants the jump.
+        for _ in 0..200 {
+            step(&mut p, Input::default(), &world, &items, 0.017);
+            assert!(p.velocity[1] <= 400.);
+        }
+        assert!(p.grounded);
+        step(&mut p, press, &world, &items, 0.017);
+        step(&mut p, hold, &world, &items, 0.017);
+        assert!((p.velocity[1] - (-450. + 1000. * 0.017)).abs() < 0.01, "{}", p.velocity[1]);
+    }
+
+    #[test]
     fn slingshot_block_launches_up_and_along_its_facing() {
         let (mut world, _, base) = scene(0);
         // The catalogue must reach the block's ID; every record but the floor is passable.
