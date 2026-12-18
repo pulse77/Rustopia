@@ -1273,13 +1273,13 @@ fn packet_17_schedules_a_particle_effect_from_header_fields() {
 #[test]
 fn character_state_clears_extra_jump_mods() {
     let mut s = modern();
-    let mut mods = update(45, &[1]);
+    let mut mods = update(45, &[5]);
     mods[8..12].copy_from_slice(&1i32.to_le_bytes());
     s.receive(&mods, Duration::ZERO).unwrap();
-    assert!(s.avatars.actors[&1].charge_jump);
+    assert!(s.avatars.actors[&1].charge_jump && s.avatars.actors[&1].drop_jump);
     let mut state = update(20, &[]);
     state[8..12].copy_from_slice(&1i32.to_le_bytes());
     state[6..8].copy_from_slice(&[0x80, 0x80]);
     s.receive(&state, Duration::ZERO).unwrap();
-    assert!(!s.avatars.actors[&1].charge_jump);
+    assert!(!s.avatars.actors[&1].charge_jump && !s.avatars.actors[&1].drop_jump);
 }

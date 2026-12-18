@@ -176,8 +176,12 @@ impl Player {
         self.air_jump = false;
         // 5.63 packet 20 (140521790) zeroes the packet-45 flag bytes (+0x1b0..+0x1bb)
         // and the jump charge (+0xc8): extra mods must be resent after it.
+        // That range also holds the drop jump (+0x1b8), its grant (+0x1b9) and its fast fall (+0x1ba).
         self.charge_jump = false;
         self.jump_charge = 0.;
+        self.drop_jump = false;
+        self.drop_jump_ready = false;
+        self.drop_jump_falling = false;
         self.movement = Some(MovementParameters {
             acceleration: values[1],
             swim_limit: values[0].clamp(0.01, 1000.),
