@@ -467,6 +467,7 @@ impl Options {
             server = Some({
                 let located = crate::network::discovery::locate(host, *port, "2.994")
                     .map_err(|error| format!("discovery failed: {error}"))?;
+                connection_options.server_proto = located.proto;
                 connection_options.meta = located.meta;
                 located.endpoint
             });
@@ -623,6 +624,8 @@ struct Client {
     discover: Option<(String, u16)>,
     discovery_job: Option<crate::network::discovery::Job>,
     discovered_meta: Option<String>,
+    /// `proto` from the private discovery response; live routes keep 0.
+    discovered_proto: u32,
     connection_options: crate::network::ConnectionOptions,
     auth: crate::network::auth::controller::Controller,
     auth_account_mode: bool,
@@ -756,6 +759,7 @@ impl Client {
         match crate::network::discovery::target(&self.server_address, fallback) {
             Ok(crate::network::discovery::Target::Direct(endpoint)) => {
                 self.discovered_meta = None;
+                self.discovered_proto = 0;
                 self.connect_endpoint(endpoint, time);
             }
             Ok(crate::network::discovery::Target::Discover { host, port }) => {
@@ -790,6 +794,7 @@ impl Client {
             Some(Ok(located)) => {
                 self.discovery_job = None;
                 self.endpoint = Some(located.endpoint);
+                self.discovered_proto = located.proto;
                 self.discovered_meta = located.meta;
                 self.selector.log = vec![
                     format!("Located server {}:{}", located.server, located.port),
@@ -834,6 +839,7 @@ impl Client {
                 self.auth.state = AuthState::Guest;
             }
             options.meta = self.discovered_meta.clone();
+            options.server_proto = self.discovered_proto;
         } else {
             options.grow_id = self.settings.use_grow_id.then(|| {
                 (
@@ -846,6 +852,7 @@ impl Client {
             options.player_age = self.source.signed("player_age");
             options.gdpr = self.source.signed("GDPR");
             options.meta = self.discovered_meta.clone();
+            options.server_proto = self.discovered_proto;
         }
         if let Err(error) = options.validate() {
             self.message = Some(error);
@@ -921,6 +928,7 @@ impl Client {
         if self.live {
             self.endpoint = None;
             self.discovered_meta = None;
+            self.discovered_proto = 0;
         }
         #[cfg(windows)]
         if self.auth_web {
@@ -965,6 +973,7 @@ impl Client {
                     if let Some((endpoint, meta)) = ready.route {
                         self.endpoint = Some(endpoint);
                         self.discovered_meta = (!meta.is_empty()).then_some(meta);
+                        self.discovered_proto = 0; // Live discovery does not forward proto yet.
                     }
                     if let Some(screen) = &mut self.login_screen {
                         screen.log("Located server, connecting...");
@@ -1060,6 +1069,7 @@ impl Client {
         self.connection = None;
         self.endpoint = None;
         self.discovered_meta = None;
+        self.discovered_proto = 0;
         self.auth_username.clear();
         self.auth_password.clear();
         self.settings.use_grow_id = false;
@@ -1924,6 +1934,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         discover: opts.discover,
         discovery_job: None,
         discovered_meta: None,
+        discovered_proto: 0,
     };
     client.auto_save = match auto {
         Some(path) => Some(storage::AutoSave::new(path, &client.collect(false)?)),

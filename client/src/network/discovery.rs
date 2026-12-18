@@ -48,6 +48,8 @@ pub struct Located {
     pub server_type: i32,
     /// Server-supplied metadata forwarded to the login payload, if printable.
     pub meta: Option<String>,
+    /// `proto` key (5.63 code at 140b08c6c stores it at NetGame+0xdc0); 0 when absent.
+    pub proto: u32,
 }
 
 /// Percent-encodes everything outside unreserved ASCII, matching the observed
@@ -153,6 +155,7 @@ pub fn parse_response(bytes: &[u8]) -> Result<Located, String> {
     let mut server_type = 0i32;
     let mut maint = None::<String>;
     let mut meta = None::<String>;
+    let mut proto = 0u32;
     for line in text.lines() {
         let line = line.trim_end_matches('\r').trim();
         if line.is_empty() {
@@ -174,6 +177,7 @@ pub fn parse_response(bytes: &[u8]) -> Result<Located, String> {
             "type" => server_type = value.trim().parse().unwrap_or(0),
             "maint" => maint = Some(value.to_string()),
             "meta" => meta = Some(value.trim().to_string()),
+            "proto" => proto = value.trim().parse().unwrap_or(0),
             _ => {}
         }
     }
@@ -206,6 +210,7 @@ pub fn parse_response(bytes: &[u8]) -> Result<Located, String> {
         port,
         server_type,
         meta,
+        proto,
     })
 }
 

@@ -174,6 +174,10 @@ impl Player {
     pub fn apply_character_state(&mut self, state: [u32; 2], values: [f32; 5]) {
         self.state = state;
         self.air_jump = false;
+        // 5.63 packet 20 (140521790) zeroes the packet-45 flag bytes (+0x1b0..+0x1bb)
+        // and the jump charge (+0xc8): extra mods must be resent after it.
+        self.charge_jump = false;
+        self.jump_charge = 0.;
         self.movement = Some(MovementParameters {
             acceleration: values[1],
             swim_limit: values[0].clamp(0.01, 1000.),
