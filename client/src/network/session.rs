@@ -176,6 +176,10 @@ pub struct Session {
     pub sounds: VecDeque<SoundEvent>,
     /// Positioned tile state-change audio queued by the timer-driven hazards.
     pub tile_sounds: VecDeque<crate::hazards::TileSound>,
+    /// Game-packet audio played through 5.63 `PlayPositioned` (0x140563e90).
+    pub positioned_sounds: VecDeque<crate::sound::PositionedSound>,
+    /// End of the shared object spawn/modify sound gap (5.63 0x141b14b48).
+    object_sound_until: Duration,
     pub parameter_blocks: std::collections::BTreeMap<i32, [f32; 5]>,
     pub state: State,
     pub server_message: Option<String>,
@@ -277,6 +281,8 @@ impl Session {
             talk_bubbles: VecDeque::new(),
             sounds: VecDeque::new(),
             tile_sounds: VecDeque::new(),
+            positioned_sounds: VecDeque::new(),
+            object_sound_until: Duration::ZERO,
             parameter_blocks: Default::default(),
             state: State::Connecting,
             server_message: None,
@@ -355,6 +361,7 @@ impl Session {
         self.grow_id_deadline = None;
         self.sounds.clear();
         self.tile_sounds.clear();
+        self.positioned_sounds.clear();
         self.talk_bubbles.clear();
         self.redirect = None;
         self.transfer = None;
@@ -383,6 +390,7 @@ impl Session {
         self.confirmed_account = None;
         self.sounds.clear();
         self.tile_sounds.clear();
+        self.positioned_sounds.clear();
         self.talk_bubbles.clear();
         self.redirect = None;
         self.transfer = None;
@@ -1004,11 +1012,28 @@ impl Session {
                             area.len()
                         ));
                     }
-                    12 => crate::interaction::tree_change(
-                        self.world.as_mut().ok_or("tree update requires world")?,
-                        update.payload,
-                        now,
-                    )?,
+                    12 => {
+                        // 5.63 0x1405660d2: the sound comes before the tree update applies.
+                        let tile = [
+                            crate::interaction::integer(update.payload, 44)?,
+                            crate::interaction::integer(update.payload, 48)?,
+                        ];
+                        match crate::sound::tree(crate::interaction::integer(update.payload, 8)?) {
+                            Some(crate::sound::TreeSound::Hit) => self
+                                .play_at("audio/wood_damage.wav", [tile[0] as f32 * 32., tile[1] as f32 * 32.]),
+                            Some(crate::sound::TreeSound::Harvest) => {
+                                if let Some(player) = self.avatars.actors.get_mut(&update.net_id) {
+                                    player.sound("audio/tree_harvest.wav");
+                                }
+                            }
+                            None => {}
+                        }
+                        crate::interaction::tree_change(
+                            self.world.as_mut().ok_or("tree update requires world")?,
+                            update.payload,
+                            now,
+                        )?
+                    }
                     8 => {
                         let world = self.world.as_mut().ok_or("tile damage requires world")?;
                         let hit = crate::interaction::tile_damage(world, items, update.payload, now)?;
@@ -1016,6 +1041,13 @@ impl Session {
                         let y = crate::interaction::integer(update.payload, 48)?;
                         if let Some(i) = hit {
                             let t = &world.tiles[i];
+                            // 5.63 0x140564a35: no sound unless the punching avatar is known.
+                            if self.avatars.actors.contains_key(&update.net_id) {
+                                let id = if t.foreground != 0 { t.foreground } else { t.background };
+                                for file in crate::sound::tile_hit(&items.records[id as usize], t.flags, t.damage.amount) {
+                                    queue_at(&mut self.positioned_sounds, file, [x as f32 * 32., y as f32 * 32.]);
+                                }
+                            }
                             if !crate::interaction::ordinary(items.records[t.foreground as usize].action) {
                                 self.log.event(format_args!(
                                     "tile hit tile=[{x}, {y}] foreground={} flags={:#x} damage={}",
@@ -1054,6 +1086,7 @@ impl Session {
                             crate::interaction::integer(update.payload, 48)?,
                         ];
                         let old = &world.tiles[crate::interaction::index(world, tile)?];
+                        let before = [old.foreground, old.background];
                         let id = crate::interaction::integer(update.payload, 20)?;
                         let destroyed = (old.foreground != 0 || old.background != 0)
                             && items
@@ -1062,6 +1095,15 @@ impl Session {
                                 .is_some_and(|item| item.action == 0);
                         let placed =
                             crate::interaction::tile_change_at(world, items, update.payload, now)?;
+                        let now_tile = &world.tiles[crate::interaction::index(world, tile)?];
+                        let after = [now_tile.foreground, now_tile.background];
+                        if let Some(file) = u16::try_from(id)
+                            .ok()
+                            .and_then(|id| items.records.get(id as usize))
+                            .and_then(|item| crate::sound::tile_change(items, item, before, after))
+                        {
+                            queue_at(&mut self.positioned_sounds, file, [tile[0] as f32 * 32., tile[1] as f32 * 32.]);
+                        }
                         if destroyed && self.avatars.actors.contains_key(&update.net_id) {
                             self.avatars.effects.emit_punch([
                                 tile[0] as f32 * 32. + 16.,
@@ -1082,6 +1124,18 @@ impl Session {
                         self.interaction_hint.clear();
                     }
                     14 => {
+                        // 5.63 0x140567401: spawns (-1) and changes (-3) share a 150 ms gap.
+                        if matches!(update.net_id, -1 | -3) && self.object_sound_until < self.clock {
+                            let at = [24, 28].map(|offset| {
+                                crate::interaction::integer(update.payload, offset)
+                                    .map(|bits| f32::from_bits(bits as u32))
+                            });
+                            if let [Ok(x), Ok(y)] = at {
+                                queue_at(&mut self.positioned_sounds, "audio/object_spawn2.wav", [x, y]);
+                                self.object_sound_until = self.clock
+                                    + Duration::from_millis(crate::sound::OBJECT_SPAWN_GAP_MS);
+                            }
+                        }
                         let world = self.world.as_mut().ok_or("object change requires world")?;
                         if let Some(object) =
                             crate::interaction::object_change(world, items, update.payload, now)?
@@ -1105,6 +1159,18 @@ impl Session {
                 if let Some(player) = self.avatars.actors.get_mut(&update.net_id) {
                     let movement = crate::avatar::Movement::read(update.payload)?;
                     player.receive(movement, now);
+                    // 5.63 SetVisualState 0x140522b17: a remote jump runs OnJump, sound included.
+                    // Ground contact comes from bit 0x20 (written to +0xe0 just before).
+                    if !player.local
+                        && movement.flags & 0x80 != 0
+                        && let (Some(world), Some(items)) = (&self.world, &self.items)
+                    {
+                        let wet = crate::avatar::swimming::center_tile(world, player)
+                            .is_some_and(|t| t.flags & crate::tile_visuals::WATER != 0);
+                        let grounded = std::mem::replace(&mut player.grounded, movement.flags & 0x20 != 0);
+                        player.jump_sound(items, wet);
+                        player.grounded = grounded;
+                    }
                     if !player.local && !player.dead && movement.flags & 0x600 != 0 {
                         let tile = [
                             crate::interaction::integer(update.payload, 44)?,
@@ -1688,6 +1754,12 @@ impl Session {
     pub fn take_tile_sounds(&mut self) -> Vec<crate::hazards::TileSound> {
         self.tile_sounds.drain(..).collect()
     }
+    pub fn take_positioned_sounds(&mut self) -> Vec<crate::sound::PositionedSound> {
+        self.positioned_sounds.drain(..).collect()
+    }
+    fn play_at(&mut self, file: impl Into<std::borrow::Cow<'static, str>>, at: [f32; 2]) {
+        queue_at(&mut self.positioned_sounds, file, at);
+    }
     pub fn step_players(
         &mut self,
         input: crate::avatar::Input,
@@ -2033,6 +2105,7 @@ impl Session {
             .iter()
             .find(|o| o.uid == uid)
             .ok_or("unknown object UID")?;
+        let object_at = [object.x + 8., object.y + 8.];
         if object.item == 112 && !self.profile.modern() {
             return Ok(false);
         } // Separate gem balance is pending.
@@ -2075,6 +2148,8 @@ impl Session {
         if let Some(player) = self.avatars.actors.get_mut(&self.avatars.local_id.unwrap()) {
             player.mark_pickup();
         }
+        // 5.63 GameLogicComponent::OnActivateObject 0x140553300, once the backpack accepts it.
+        self.play_at("audio/object_collect.wav", object_at);
         self.pickup_pending
             .insert(uid, self.clock + Duration::from_secs(1));
         if let Some(object) = self
@@ -2133,6 +2208,7 @@ impl Session {
         self.validation = None;
         self.sounds.clear();
         self.tile_sounds.clear();
+        self.positioned_sounds.clear();
         self.talk_bubbles.clear();
         self.dialog = None;
         self.world = None;
@@ -2784,5 +2860,16 @@ fn save_rejected_map(bytes: &[u8]) {
         .as_millis();
     if std::fs::create_dir_all(&dir).is_ok() {
         let _ = std::fs::write(dir.join(format!("map-{ms}.bin")), bytes);
+    }
+}
+
+/// Losing an effect is preferable to unbounded growth while audio is off.
+fn queue_at(
+    queue: &mut VecDeque<crate::sound::PositionedSound>,
+    file: impl Into<std::borrow::Cow<'static, str>>,
+    at: [f32; 2],
+) {
+    if queue.len() < 64 {
+        queue.push_back(crate::sound::PositionedSound { file: file.into(), at });
     }
 }

@@ -106,7 +106,7 @@ pub struct Player {
     pub spring_sound_at: Duration,
     /// Centre of an "ouch" hit, taken by the effect owner.
     pub ouch: Option<[f32; 2]>,
-    pub pending_sounds: std::collections::VecDeque<&'static str>,
+    pub pending_sounds: std::collections::VecDeque<std::borrow::Cow<'static, str>>,
     pub contact_death: Option<[i32; 2]>,
     pending_flags: u32,
     /// Settings this controller reads for the local avatar; defaults are native.
@@ -295,9 +295,24 @@ impl Player {
         }
         Ok(())
     }
-    pub fn sound(&mut self, name: &'static str) {
+    pub fn sound(&mut self, name: impl Into<std::borrow::Cow<'static, str>>) {
         if self.pending_sounds.len() < 16 {
-            self.pending_sounds.push_back(name);
+            self.pending_sounds.push_back(name.into());
+        }
+    }
+    /// 5.63 `NetAvatar::OnJump` 0x14050e240 picks a sound for every accepted jump,
+    /// local or remote (remote jumps arrive as movement bit 0x80, 0x140522b17).
+    pub fn jump_sound(&mut self, items: &ItemDatabase, wet: bool) {
+        let jumper = crate::sound::Jumper {
+            shown: &self.clothing,
+            worn: &self.clothing,
+            state: self.state[0],
+            invisible: self.invisible,
+            wet,
+            grounded: self.grounded,
+        };
+        if let Some(file) = crate::sound::jump(jumper, items) {
+            self.sound(file);
         }
     }
     /// Windows 14024b4bc / 1400b7ca4. Measured cases: swim-animation/native-splash.json.
@@ -592,6 +607,10 @@ impl Player {
             if packet.flags & hurt as u32 != 0 {
                 self.hurt_visual(hurt);
             }
+        }
+        // 5.63 SetVisualState 0x140522c4d: another player's pickup.
+        if packet.flags & 0x4000 != 0 {
+            self.sound("audio/object_collect.wav");
         }
         if packet.flags & 0x8000 != 0 && self.springs.len() < 16 {
             self.springs.push((packet.tile, packet.item));
@@ -906,6 +925,7 @@ impl Player {
                                 self.air_jump = false;
                             }
                         }
+                        self.jump_sound(items, wet);
                         self.grounded = false;
                         self.pose.jumped();
                         let weak = reduced
@@ -1206,7 +1226,7 @@ pub(crate) mod tests {
             assert!(player.pending_sounds.is_empty());
             player.begin_build_with_action([2, 3], 822, 8, &mut effects);
             assert!(player.pose.interaction.is_none());
-            assert_eq!(player.pending_sounds.pop_front(), Some("audio/splash.wav"));
+            assert_eq!(player.pending_sounds.pop_front().as_deref(), Some("audio/splash.wav"));
             assert!(effects.seed_flights().next().is_none());
         }
     }
@@ -1220,7 +1240,7 @@ pub(crate) mod tests {
         assert!(!player.grounded);
         assert!(player.hurt_control);
         assert_eq!(player.hurt_flash, 0.4);
-        assert_eq!(player.pending_sounds.pop_front(), Some("audio/burn.wav"));
+        assert_eq!(player.pending_sounds.pop_front().as_deref(), Some("audio/burn.wav"));
         assert!(player.ouch.is_none());
         let packet = player.packet(Duration::ZERO).unwrap();
         assert_eq!(Movement::read(&packet[4..]).unwrap().flags & 0x10010040, 0x40);
@@ -1269,7 +1289,7 @@ pub(crate) mod tests {
     fn acid_hurts_and_reports_its_own_flag() {
         let mut p = walk_into(136, 0, false, 0);
         assert_eq!(p.velocity[0], -300.);
-        assert_eq!(p.pending_sounds.pop_front(), Some("audio/ouch.wav"));
+        assert_eq!(p.pending_sounds.pop_front().as_deref(), Some("audio/ouch.wav"));
         assert!(p.ouch.is_some() && p.hurt_flash > 0. && !p.dead);
         let packet = p.packet_for_profile(Duration::from_secs(2), ProtocolVersion::Modern562).unwrap();
         assert_eq!(Movement::read(&packet[4..]).unwrap().flags & 0x10010040, 0x10000000);
