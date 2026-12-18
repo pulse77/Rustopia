@@ -41,7 +41,7 @@ public class ApplyFunctionMatches extends GhidraScript {
             throw new IllegalStateException("Image base does not match the TSV; wrong program?");
         }
         String choice = getScriptArgs().length > 1 ? getScriptArgs()[1].replace("+", " + ") : askChoice("Apply matches", "Which confidence levels?",
-            Arrays.asList("high", "high + medium"), "high");
+            Arrays.asList("high", "high + medium", "round2"), "high");
         boolean includeMedium = choice.equals("high + medium");
 
         int renamed = 0, skippedManual = 0, missing = 0, lowConfidence = 0, failed = 0;
@@ -54,7 +54,9 @@ public class ApplyFunctionMatches extends GhidraScript {
             Address entry = toAddr(Long.decode(f[0]));
             String androidEntry = f[1], fullName = f[2], confidence = f[3], score = f[4], method = f[5];
             String evidence = f.length > 6 ? f[6] : "";
-            if (!confidence.equals("high") && !(includeMedium && confidence.equals("medium"))) {
+            boolean wanted = choice.equals("round2") ? confidence.equals("round2")
+                : confidence.equals("high") || (includeMedium && confidence.equals("medium"));
+            if (!wanted) {
                 lowConfidence++;
                 continue;
             }

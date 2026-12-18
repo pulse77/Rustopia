@@ -239,6 +239,50 @@ strings, `GameLogicComponent::LogGamePacketCounter` on its packet-log strings, a
 - **TSV fix.** Evidence strings containing line breaks broke `matches.tsv` rows. They are now
   replaced with spaces.
 
+## Accuracy checks and applied names (2026-12-18)
+
+**Call-graph agreement.** For each pair, I checked whether its matched neighbours map to each other.
+
+| Pair class | Neighbour agreement |
+| --- | --- |
+| High anchor | 54% |
+| High propagated | 64% |
+| Medium anchor | 62% |
+| Medium propagated | 47% |
+| Random pairs (baseline) | 1.5% |
+
+- **Contradicted pairs.** 19 pairs have at least 3 checkable neighbours and none of them agree.
+  They were dropped.
+- **Medium propagated pairs** were wrong in 3 of 3 decompiled samples. They had latched onto small
+  shared helpers: a string-length throw, a memory free, and an array index with stride `0x838`.
+  None were applied.
+- **High propagated pairs** were right in 2 of 2 samples: `NetAvatar::RenderBuildGrid` and
+  `AddRoleIcon`.
+
+**Applied, round 1.** `matches-apply.tsv` holds the high-confidence pairs, without contradicted
+pairs, `FUN_` names or `_INIT_` names. `ApplyFunctionMatches.java` renamed 923 functions, tagged
+`android-match-high`. One function with a hand-set name was left alone.
+
+**Round 2 (`match_round2.py`).** This round starts from the 924 applied pairs and works by voting.
+A new pair needs at least 2 distinct matched neighbours that agree, and must beat the runner-up on
+both sides by 2×. Both functions must be at least 48 bytes, with sizes within 3× of each other,
+and must not have conflicting strings.
+
+- **Result.** 150 new pairs over 5 passes. None of the known-wrong helpers were matched again.
+- **Spot checks.** 3 of 3 decompiled samples are correct: `PVESendPlayerDamagePacket` (packet
+  type `0x2b`), `ShowTimer` and `Robot::AllowedToSee`.
+- **Applying.** Use `ApplyFunctionMatches.java` with choice `round2`, which tags them
+  `android-match-round2`.
+
+**Layout data from the comparisons**, Android 4.13 → Windows 5.63:
+
+| Field | Android 4.13 | Windows 5.63 |
+| --- | --- | --- |
+| `ItemInfo` stride | `0x470` | `0x838` |
+| Local player net ID | `+0x104` | `+0x144` |
+| Moderator flags | `+0x129`/`+0x12a` | `+0x181`/`+0x182` |
+| App → ENet peer | `App+0xd28 → +0x88` | `App+0xaf0 → +0x90` |
+
 ## Verdict (preliminary)
 
 Every function sampled has a clean decompilation that maps one-to-one onto the 2.994 function.
