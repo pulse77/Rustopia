@@ -40,7 +40,9 @@ public class ApplyFunctionMatches extends GhidraScript {
         if (expectedBase != currentProgram.getImageBase().getOffset()) {
             throw new IllegalStateException("Image base does not match the TSV; wrong program?");
         }
-        String choice = getScriptArgs().length > 1 ? getScriptArgs()[1].replace("+", " + ") : askChoice("Apply matches", "Which confidence levels?",
+        // A round-2 file (match_round2.py) carries only "round2" rows: apply them without asking.
+        boolean round2File = lines.size() > 0 && lines.get(0).contains(" round2 ");
+        String choice = round2File ? "round2" : getScriptArgs().length > 1 ? getScriptArgs()[1].replace("+", " + ") : askChoice("Apply matches", "Which confidence levels?",
             Arrays.asList("high", "high + medium", "round2"), "high");
         boolean includeMedium = choice.equals("high + medium");
 
