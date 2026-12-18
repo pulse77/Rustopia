@@ -13,6 +13,26 @@ pub fn item_color(color: u32) -> [u8; 4] {
         color as u8,
     ]
 }
+/// Paint from tile flags 0x2000 (red), 0x4000 (green) and 0x8000 (blue): 5.63 `140696d10`.
+/// A set bit gives its channel 0xff and a clear bit 0x3c; all three together give charcoal.
+/// DrawTile (5.63 `14045de50`) uses it for both layers when no explicit color is passed.
+pub fn paint_color(flags: u16) -> Option<[u8; 4]> {
+    if flags & 0xe000 == 0 {
+        return None;
+    }
+    if flags & 0xe000 == 0xe000 {
+        return Some([0x3c, 0x3c, 0x3c, 0xff]);
+    }
+    let channel = |bit: u16| if flags & bit != 0 { 0xff } else { 0x3c };
+    Some([channel(0x2000), channel(0x4000), channel(0x8000), 0xff])
+}
+
+/// Item flag 0x40: DrawTile (5.63 `14045dd6b`) returns early when it is asked for a
+/// translucent tint, which only the shadow pass does, so these items cast no shadow.
+pub fn casts_shadow(item: &ItemInfo) -> bool {
+    item.flags & 0x40 == 0
+}
+
 /// Windows140234710: seeds use two16px layers, not their block texture.
 pub fn draw_icon(
     c: &mut crate::render::Canvas,
@@ -99,7 +119,7 @@ fn tile_at(world: &World, x: i32, y: i32) -> Option<&Tile> {
         .get(y as usize * world.width as usize + x as usize)
 }
 
-/// Native IsThis (1402a2a98); direction 0=ordinary, 1=below, 2=above.
+/// Native IsThis (2.994 1402a2a98, 5.63 `1406c3190`); direction 0=ordinary, 1=below, 2=above.
 fn connects(
     world: &World,
     db: &ItemDatabase,
@@ -151,6 +171,16 @@ fn connects(
         2 => other == 0x13a8,
         0x16c6 | 0x16c8 if direction != 0 => (0x16ca..=0x172c).contains(&other),
         0x1ea6 => other == 0x1eac,
+        // Pairs added after 2.994, read from 5.63 WorldTileMap::IsThis `1406c3190`.
+        0x3f4e => other == 0x3f50,
+        0x3f50 => other == 0x3f4e,
+        0x3a3c => other == 0x3a3e,
+        0x3a3e => other == 0x3a3c,
+        0x22e6 if direction == 2 => other == 0x22e4,
+        0x245c if direction == 2 => other == 0x245a,
+        0x2098 if direction == 2 => other == 0x2342,
+        0x24a4 | 0x24a8 | 0x24aa => matches!(other, 0x24a4 | 0x24a8 | 0x24aa),
+        0x2964 => other == 0x29a8,
         _ => false,
     };
     special || other == id
@@ -387,11 +417,12 @@ pub fn timed_world_frame(
         }
         _ => {}
     }
-    // Common effect pass follows action and neighbour selection.
+    // Common effect pass follows action and neighbour selection. 5.63 PickVisualOnTheFly
+    // `14047099e` steps a row for texture types 3, 4 and 7 to 10 (2.994 stopped at 9).
     match item.visual_effect {
         42 if active => frame[0] += 1,
         4 | 10 if !matches!(item.action, 11 | 39) => match item.texture_type {
-            3 | 4 | 7..=9 => frame[1] += phase,
+            3 | 4 | 7..=10 => frame[1] += phase,
             5 => frame[1] += 2 * phase,
             _ => frame[0] += phase,
         },
@@ -608,6 +639,14 @@ mod tests {
 #[cfg(test)]
 mod map_tests {
     use super::*;
+    #[test]
+    fn no_shadow_flag_follows_563() {
+        let mut record = item(2, 0);
+        assert!(casts_shadow(&record));
+        record.flags = 0x40;
+        assert!(!casts_shadow(&record));
+        assert_eq!(paint_color(0x1fff), None);
+    }
     fn item(id: u32, texture_type: u8) -> ItemInfo {
         ItemInfo {
             id,
@@ -911,7 +950,7 @@ mod map_tests {
         db.records[2].action = 0;
         db.records[2].visual_effect = 4;
         db.records[2].audio_volume = 400;
-        for (kind, dx, dy) in [(1, 1, 0), (3, 0, 1), (5, 0, 2), (7, 0, 1), (9, 0, 1)] {
+        for (kind, dx, dy) in [(1, 1, 0), (3, 0, 1), (5, 0, 2), (7, 0, 1), (9, 0, 1), (10, 0, 1)] {
             db.records[2].texture_type = kind;
             let [x, y] = world_frame(&w, &db, 12, false);
             assert_eq!(sample(&db, 400), [x + dx, y + dy]);
@@ -1159,5 +1198,31 @@ mod map_tests {
         assert!(connects(&w, &db, 2, 2, 2, false, 0, None));
         w.tiles[12].foreground = 19;
         assert!(!connects(&w, &db, 2, 2, 2, false, 0, None));
+    }
+    #[test]
+    fn connection_pairs_added_in_563() {
+        // 5.63 WorldTileMap::IsThis 1406c3190.
+        let (mut w, db) = fixture();
+        let mut joins = |id: u16, other: u16, direction: u8| {
+            w.tiles[12].foreground = other;
+            connects(&w, &db, 2, 2, id, false, direction, None)
+        };
+        assert!(joins(0x3f4e, 0x3f50, 0));
+        assert!(joins(0x3f50, 0x3f4e, 1));
+        assert!(joins(0x3a3c, 0x3a3e, 0));
+        assert!(joins(0x3a3e, 0x3a3c, 2));
+        assert!(joins(0x22e6, 0x22e4, 2));
+        assert!(!joins(0x22e6, 0x22e4, 0));
+        assert!(joins(0x245c, 0x245a, 2));
+        assert!(!joins(0x245c, 0x245a, 1));
+        assert!(joins(0x2098, 0x2342, 2));
+        assert!(!joins(0x2098, 0x2342, 0));
+        for id in [0x24a4, 0x24a8, 0x24aa] {
+            for other in [0x24a4, 0x24a8, 0x24aa] {
+                assert!(joins(id, other, 0));
+            }
+        }
+        assert!(joins(0x2964, 0x29a8, 0));
+        assert!(!joins(0x29a8, 0x2964, 0));
     }
 }

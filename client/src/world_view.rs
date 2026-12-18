@@ -439,6 +439,31 @@ mod tests {
             .unwrap();
     }
     #[test]
+    fn painted_tiles_follow_563() {
+        use super::{TilePass, tile_tint};
+        assert_eq!(tile_tint(TilePass::Foreground, 0), [255; 4]);
+        assert_eq!(tile_tint(TilePass::Foreground, 0x2000), [255, 0x3c, 0x3c, 255]);
+        assert_eq!(tile_tint(TilePass::Foreground, 0x6000), [255, 255, 0x3c, 255]);
+        assert_eq!(tile_tint(TilePass::Foreground, 0xa000), [255, 0x3c, 255, 255]);
+        assert_eq!(tile_tint(TilePass::Foreground, 0xc000), [0x3c, 255, 255, 255]);
+        assert_eq!(tile_tint(TilePass::Foreground, 0xe000), [0x3c, 0x3c, 0x3c, 255]);
+        // Paint also reaches the background layer, through its dimming.
+        assert_eq!(tile_tint(TilePass::Background, 0x8000), [42, 42, 180, 255]);
+        // The shadow keeps its own color.
+        assert_eq!(tile_tint(TilePass::Shadow, 0xe000), [0, 0, 0, 128]);
+    }
+    #[test]
+    fn tree_shadow_scale_follows_563() {
+        // 5.63 DrawTree 140469d50 and the OnRender shadow pass at 14046d73e.
+        assert_eq!(super::tree_scale(0, 0.1, false), 1.);
+        assert_eq!(super::tree_scale(0, 0.1, true), 1.);
+        assert_eq!(super::tree_scale(0x10, 0.1, false), 0.1 + 0.2);
+        assert_eq!(super::tree_scale(0x10, 0.1, true), 0.3);
+        assert_eq!(super::tree_scale(0x10, 0.6, true), 0.6);
+        assert_eq!(super::tree_scale(0x10, 1., false), 1.2);
+        assert_eq!(super::tree_scale(0x10, 1., true), 1.);
+    }
+    #[test]
     fn test_world_reference_view() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../gameFiles/Growtopia v2-994");
         if !root.join("items.dat").is_file() {
@@ -1004,6 +1029,22 @@ enum TilePass {
 }
 const SHADOW: [u8; 4] = [0, 0, 0, 128];
 
+/// Vertex tint for a tile sprite. The shadow is black at alpha 0x80 (5.63 OnRender
+/// `14046d7c2`, offset -4,+4). Paint (5.63 `140696d10`) replaces white on either layer.
+/// The background dimming to 180 is the 2.994 value; no such constant was found in the
+/// 5.63 DrawTile, so it stays as before and the paint is multiplied into it.
+fn tile_tint(pass: TilePass, flags: u16) -> [u8; 4] {
+    let base = match pass {
+        TilePass::Shadow => return SHADOW,
+        TilePass::Background => [180, 180, 180, 255],
+        TilePass::Foreground => WHITE,
+    };
+    let Some(paint) = crate::tile_visuals::paint_color(flags) else {
+        return base;
+    };
+    std::array::from_fn(|i| (u16::from(base[i]) * u16::from(paint[i]) / 255) as u8)
+}
+
 /// Active weather ID: the current override, else the world's base.
 pub(crate) fn active_weather(world: &World) -> u16 {
     match (&world.serialization, &world.environment) {
@@ -1014,8 +1055,22 @@ pub(crate) fn active_weather(world: &World) -> u16 {
     }
 }
 
+/// Size of a tree sprite relative to a tile. A growing tree (tile flag 0x10) is drawn at
+/// its progress plus 0.2 (5.63 DrawTree `140469d50`), but the shadow pass in
+/// WorldRenderer::OnRender (5.63 `14046d73e`) uses `max(progress, 0.3)` instead. A grown or
+/// static tree is full size in both.
+fn tree_scale(flags: u16, progress: f32, shadow: bool) -> f32 {
+    match (flags & 0x10 != 0, shadow) {
+        (false, _) => 1.,
+        (true, false) => progress + 0.2,
+        (true, true) => progress.max(0.3),
+    }
+}
+
 impl WorldRenderer {
-    /// Windows1402ba2ac, with bottom-center alignment2 (14008b718).
+    /// Windows 2.994 1402ba2ac, 5.63 DrawTree `140469d50`: base row 19 then leaves row 18,
+    /// bottom-center alignment 2 (14008b718) at the tile's (16, 32). Fruits use DrawObject
+    /// at scale 0.6 from the five offsets below; all confirmed in 5.63.
     fn draw_tree(
         &self,
         c: &mut Canvas,
@@ -1031,11 +1086,7 @@ impl WorldRenderer {
         let Some(texture) = self.textures.get("game/tiles_page1.rttex") else {
             return;
         };
-        let growth_scale = if tile.flags & 0x10 != 0 {
-            tree.fraction(item.grow_time) + 0.2
-        } else {
-            1.
-        };
+        let growth_scale = tree_scale(tile.flags, tree.fraction(item.grow_time), shadow);
         let size = 32. * zoom * growth_scale;
         let dst = Rect {
             x: x + 16. * zoom - size * 0.5,
@@ -1634,6 +1685,10 @@ impl WorldRenderer {
                             continue;
                         }
                     }
+                    // Trees draw their shadow directly; other tiles go through DrawTile.
+                    if shadow && !crate::tile_visuals::casts_shadow(item) {
+                        continue;
+                    }
                     if last_id != id {
                         path.clear();
                         path.push_str("game/");
@@ -1674,11 +1729,7 @@ impl WorldRenderer {
                                 w: edge,
                                 h: edge,
                             },
-                            match pass {
-                                TilePass::Background => [180, 180, 180, 255],
-                                TilePass::Shadow => SHADOW,
-                                TilePass::Foreground => WHITE,
-                            },
+                            tile_tint(pass, tile.flags),
                             !background && crate::tile_visuals::mirrored(world, db, i),
                         );
                         if !background
