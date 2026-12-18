@@ -868,6 +868,15 @@ impl Session {
                 self.parameter_blocks.insert(update.net_id, values);
                 Ok(())
             }
+            Message::Update(update) if update.subtype == 45 && self.profile.modern() => {
+                // 5.63 game packet 45 (140565953): the first extra byte holds jump flags.
+                if let (Some(&flags), Some(actor)) =
+                    (update.extension.first(), self.avatars.actors.get_mut(&update.net_id))
+                {
+                    actor.apply_jump_flags(flags);
+                }
+                Ok(())
+            }
             Message::Update(update) if update.subtype == 22 && self.profile.modern() => {
                 let challenge = crate::interaction::integer(update.payload, 20)?;
                 let physics = self

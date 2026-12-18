@@ -36,22 +36,66 @@ else:
 standing tile 0x1a5c skips the jump-counter increment at +0xd0
 ```
 
+## Charge and slingshot, traced (2026-12-18)
+
+All addresses are in the 5.63 dump.
+
+**Enabling charged jumps.** Game packet **type 45** carries the flag.
+
+- The packet handler `FUN_140564500` switches on the packet's first byte. Case 45 (`0x140565953`)
+  finds the avatar by the header's net ID, and only proceeds if the packet has extra data.
+- It then calls `0x140521750` with that data. The setter stores the first byte at `+0x1b0` and
+  splits out three bits:
+
+| Bit | Field | Meaning |
+| --- | --- | --- |
+| 0 | `+0x1b1` | Charged jumps |
+| 1 | `+0x1b2` | Not identified |
+| 2 | `+0x1b8` | Not identified |
+
+**`NetAvatar::ProcessJumpKey`** (`0x140517ee0`, round-2 name confirmed by its logic):
+
+- **Charging.** While jump is held (`+0x138`) and vertical speed is 0, the charge at `+0xc8` grows
+  by the frame time in seconds, up to 1.0.
+- **Firing.** With charged jumps off, a press fires as before. With them on, a press does nothing;
+  releasing with a charge above 0 fires the jump.
+- **Reset.** Every attempt sets the charge back to 0, even when the jump itself is refused.
+
+**Slingshot Block**, item 16498, read from installed `items.dat` v27 (SHA-256 prefix `19d38a61529fe774`):
+
+| Property | Value |
+| --- | --- |
+| Action | 17 |
+| Collision | 0 (the avatar stands *inside* it) |
+
+- **Launch.** `OnJump` launches only from the ground (`+0xe0`, cleared by `OnJump`) when the
+  centre tile is the block and the jump is not weak.
+  - Vertical: `−450 × 1.5`.
+  - Horizontal: `speed limit × 1.5`, negated when the tile's mirror flag `0x20` is set.
+  - It records the direction at `+0xe4` and sets `+0xe3`.
+- **Steering.** In `FUN_140516c90`, while `+0xe3` is set and the input points along `+0xe4`, the
+  horizontal speed limit is ×1.5.
+- **End.** `NetControllerLocal::OnUpdate` (`0x140517dc0`) clears `+0xe3` once vertical speed is 0
+  or above. `OnKilled` also clears it.
+
 ## Client status (`client/src/avatar.rs`)
 
 | Behavior | Client | Status |
 | --- | --- | --- |
 | Base velocity 450 | `tuning.jump_speed = 450` | Matches |
 | Weak jump 0.6× (270) | `tuning.weak_jump_speed = 270` | Matches |
-| Charged jump (`+0x1b1`, charge `+0xc8` × 1.25) | Not implemented | **Gap** |
-| Tile `0x4072` launch (1.5× up, 1.5× speed limit sideways by mirror bit) | Not implemented | **Gap** |
+| Packet 45 bit 0 → charged jumps | `Player::apply_jump_flags`, `session.rs` | Implemented |
+| Charge accumulation and fire on release, ×1.25 | `jump_charge`, `trigger` | Implemented, tested |
+| Slingshot launch and 1.5× steering limit | `SLINGSHOT_BLOCK`, `slingshot` | Implemented, tested |
+| Packet 45 bits 1 and 2 | Ignored | Open |
 | Sounds: `lb_sfx1` (item `0x6f4`), `bell` (`0x23ae`), `gunshot`, `chicken2`, thruster | Not checked | Open |
 
 ## Open questions
 
-- **The charge.** Where `+0xc8` accumulates, and what sets `+0x1b1`. The 5.62 note records
-  `deltaMs/1000` clamped to 1.0. Trace this in 5.63 `ProcessJumpKey` or `OnUpdate`, the callers
-  and callees of `FUN_14050e240`.
-- **Item 16498 (`0x4072`).** Its name and action type need decoding from the installed modern
-  `items.dat`.
-- **Native parity.** Neither branch exists in 2.994, so it cannot be traced there. A live 5.63
-  capture is the only runtime check.
+- **Packet 45 sender.** Which items or events send it on live servers. No capture has it yet,
+  and the private server never sends it, so charged jumps are untested end to end.
+- **`+0x1b2` and `+0x1b8`.** What packet 45 bits 1 and 2 control.
+- **Native parity.** Neither feature exists in 2.994, so it cannot be traced at runtime. A live
+  5.63 capture standing on a Slingshot Block is the check.
+- **Jump-key edge cases.** The client reads the held key after bumper drops. Native reads `+0x138`,
+  whose relation to the drop flag was not traced.

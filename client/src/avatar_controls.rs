@@ -298,6 +298,73 @@ mod tests {
     }
 
     #[test]
+    fn charged_jump_waits_for_release_and_scales_with_the_charge() {
+        let (world, items, base) = scene(0);
+        let press = Input { jump: true, jump_pressed: true, ..Default::default() };
+        let hold = Input { jump: true, ..Default::default() };
+        let charge = |frames: usize| {
+            let mut p = base.clone();
+            p.apply_jump_flags(1);
+            step(&mut p, press, &world, &items, 0.017);
+            for _ in 1..frames {
+                step(&mut p, hold, &world, &items, 0.017);
+            }
+            assert_eq!(p.velocity[1], 0., "holding only charges");
+            step(&mut p, Input::default(), &world, &items, 0.017);
+            p.velocity[1]
+        };
+        // 30 held updates at rest charge 0.51 s; OnJump scales by charge × 1.25.
+        assert!((charge(30) + 450. * 0.51 * 1.25).abs() < 0.05, "{}", charge(30));
+        // The charge stops at one second.
+        assert_eq!(charge(120), -450. * 1.25);
+        // Bit 0 clear restores the ordinary press jump.
+        let mut p = base.clone();
+        p.apply_jump_flags(1);
+        p.apply_jump_flags(0);
+        step(&mut p, press, &world, &items, 0.017);
+        assert_eq!(p.velocity[1], -450.);
+    }
+
+    #[test]
+    fn slingshot_block_launches_up_and_along_its_facing() {
+        let (mut world, _, base) = scene(0);
+        // The catalogue must reach the block's ID; every record but the floor is passable.
+        let count = crate::avatar::SLINGSHOT_BLOCK as u32 + 1;
+        let mut bytes = 1u16.to_le_bytes().to_vec();
+        bytes.extend(count.to_le_bytes());
+        for id in 0..count {
+            bytes.extend(id.to_le_bytes());
+            bytes.extend([0; 61]);
+        }
+        let mut items = ItemDatabase::parse_network(&bytes).unwrap();
+        items.records[1].collision_type = 1;
+        let center = [0, 1].map(|a| ((base.position[a] + base.size[a] / 2.) / 32.).floor() as usize);
+        let index = center[1] * world.width as usize + center[0];
+        world.tiles[index].foreground = crate::avatar::SLINGSHOT_BLOCK;
+        let press = Input { jump: true, jump_pressed: true, ..Default::default() };
+        let mut p = base.clone();
+        step(&mut p, press, &world, &items, 0.017);
+        assert_eq!(p.velocity, [250. * 1.5, -450. * 1.5]);
+        // While rising, steering along the launch holds the 1.5× limit (375) instead of
+        // the normal 250; friction and acceleration alternate around it, as in native.
+        let mut steered = p.clone();
+        for _ in 0..10 {
+            step(&mut steered, Input { jump: true, right: true, ..Default::default() }, &world, &items, 0.017);
+            assert!(steered.velocity[0] > 350. && steered.velocity[0] <= 375., "{:?}", steered.velocity);
+        }
+        // Once falling the launch ends and the normal limit returns.
+        for _ in 0..60 {
+            step(&mut steered, Input { right: true, ..Default::default() }, &world, &items, 0.017);
+        }
+        assert!(steered.velocity[0] <= 250., "{:?}", steered.velocity);
+        // A mirrored block launches left.
+        world.tiles[index].flags |= 0x20;
+        let mut p = base.clone();
+        step(&mut p, press, &world, &items, 0.017);
+        assert_eq!(p.velocity[0], -375.);
+    }
+
+    #[test]
     fn tuned_jump_and_send_interval() {
         let (world, items, mut p) = scene(0);
         p.controls.tuning.jump_speed = 900.;

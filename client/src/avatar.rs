@@ -84,6 +84,12 @@ pub struct Player {
     hurt_control: bool,
     /// A bumper drops the held jump until the next press (+1d8 in Windows 2.994).
     jump_dropped: bool,
+    /// Game packet 45 bit 0 (5.63 avatar+0x1b1): jumps fire on release, scaled by the charge.
+    pub charge_jump: bool,
+    /// Seconds jump was held at rest, at most 1 (5.63 avatar+0xc8, ProcessJumpKey 140517ee0).
+    jump_charge: f32,
+    /// Launch direction while rising from a Slingshot Block (5.63 avatar+0xe3/+0xe4).
+    slingshot: Option<f32>,
     /// Share of gravity a Lemon Jelly bounce still cancels (+1c04).
     jelly: f32,
     /// Vertical speed at the end of the previous update, as the renderer last saw it (+1604).
@@ -140,10 +146,23 @@ enum Hurt {
     Acid = 0x10000000,
 }
 pub const STEAM_LAUNCHER: u16 = 3498;
+/// Slingshot Block (items.dat v27). Jumping from inside it launches the avatar.
+pub const SLINGSHOT_BLOCK: u16 = 16498;
+/// Both slingshot multipliers, 5.63 0x141b146c0 and 0x141b146d0.
+const SLINGSHOT_SCALE: f32 = 1.5;
 
 impl Player {
     // Windows 1402468c8, Android 00a9d4a0. Spawning with a back item alone
     // does not grant any abilities. Landing re-arms bit 1 (140242268).
+    /// Game packet 45 (5.63 140521750): bit 0 enables charged jumps. Bits 1 and 2
+    /// (avatar+0x1b2, +0x1b8) are kept in the native object but not modelled here.
+    pub fn apply_jump_flags(&mut self, flags: u8) {
+        self.charge_jump = flags & 1 != 0;
+        if !self.charge_jump {
+            self.jump_charge = 0.;
+        }
+    }
+
     pub fn apply_character_state(&mut self, state: [u32; 2], values: [f32; 5]) {
         self.state = state;
         self.air_jump = false;
@@ -212,6 +231,9 @@ impl Player {
             hurt_flash: 0.,
             hurt_control: false,
             jump_dropped: false,
+            charge_jump: false,
+            jump_charge: 0.,
+            slingshot: None,
             jelly: 0.,
             shown_fall: 0.,
             belt_time: 0.,
@@ -700,6 +722,10 @@ impl Player {
                     self.footing.sticky,
                     center,
                 );
+                // 5.63 NetControllerLocal::OnUpdate 140517dc0 ends the launch once falling.
+                if self.velocity[1] >= 0. {
+                    self.slingshot = None;
+                }
                 let mut ledge = previous_ground && !self.grounded;
                 if self.grounded {
                     // 5.60 0x12f9fd0: landing keeps the record and clears the run.
@@ -787,6 +813,11 @@ impl Player {
                 if self.footing.slick && self.velocity[1] <= 0. {
                     acceleration *= 0.15;
                 }
+                // 5.63 140516e23: steering along the launch raises the limit by 1.5.
+                let speed_limit = match self.slingshot {
+                    Some(direction) if acceleration * direction > 0. => speed_limit * SLINGSHOT_SCALE,
+                    _ => speed_limit,
+                };
                 if acceleration > 0. && self.velocity[0] < speed_limit {
                     self.velocity[0] = (self.velocity[0] + acceleration * dt).min(speed_limit);
                 } else if acceleration < 0. && self.velocity[0] > -speed_limit {
@@ -813,6 +844,7 @@ impl Player {
                 self.touch_tiles(world, items, [x_steps, 0.], false)?;
                 self.touch_tiles(world, items, [0., dy], true)?;
                 if self.dead {
+                    self.slingshot = None;
                     // Native finishes the movement of the update that killed the avatar.
                     self.sweep(world, items, self.velocity.map(|v| v * dt))?;
                     self.animate(false, dt);
@@ -827,7 +859,22 @@ impl Player {
                 let stroke = (wet || floaty) && (self.velocity[1] > 0. || self.footing.floating());
                 // Extra air jumps from the controls, used only when no native jump applies.
                 let bonus = !from_support && !self.air_jump && !stroke && self.bonus_jumps > 0;
-                if input.jump_pressed && input.jump && (from_support || self.air_jump || phase || stroke || bonus) {
+                // 5.63 ProcessJumpKey: holding jump at rest charges for up to a second.
+                if self.charge_jump && input.jump && self.velocity[1] == 0. {
+                    self.jump_charge = (self.jump_charge + dt).min(1.);
+                }
+                // A charged jump fires on release; otherwise on the press.
+                let trigger = if self.charge_jump {
+                    !input.jump && self.jump_charge > 0.
+                } else {
+                    input.jump_pressed && input.jump
+                };
+                // OnJump 14050e240 scales every jump velocity by charge × 1.25.
+                let charge_scale = if self.charge_jump { self.jump_charge * 1.25 } else { 1. };
+                if trigger {
+                    self.jump_charge = 0.;
+                }
+                if trigger && (from_support || self.air_jump || phase || stroke || bonus) {
                     // 14024bec9 grants the extra jump before OnJump consumes an airborne one.
                     let reset_block = floaty || center.is_some_and(|t| t.foreground == 0x1f10);
                     if reset_block {
@@ -862,7 +909,17 @@ impl Player {
                         let weak = reduced
                             || self.footing.sticky
                             || swimming::soft_ground(world, items, self)?;
-                        self.velocity[1] = if weak { -tuning.weak_jump_speed } else { -tuning.jump_speed };
+                        let slingshot =
+                            center.filter(|t| !weak && from_support && t.foreground == SLINGSHOT_BLOCK);
+                        self.velocity[1] = (if weak { -tuning.weak_jump_speed } else { -tuning.jump_speed }) * charge_scale;
+                        if let Some(tile) = slingshot {
+                            // OnJump 14050ebd2: 1.5× up, and 1.5× the speed limit sideways,
+                            // leftwards when the block is mirrored.
+                            let direction = if tile.flags & 0x20 != 0 { -1. } else { 1. };
+                            self.velocity[1] *= SLINGSHOT_SCALE;
+                            self.velocity[0] = params.speed_limit * direction * SLINGSHOT_SCALE;
+                            self.slingshot = Some(direction);
+                        }
                     }
                     if wet {
                         self.pending_flags |= 0x100000;
