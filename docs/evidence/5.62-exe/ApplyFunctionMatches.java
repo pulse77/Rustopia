@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: MIT
+// Applies Android-derived names from match_functions.py (matches.tsv) to the
+// Windows dump program.
+//
+// - Asks which confidence levels to apply (default: high only).
+// - Only renames functions that still have a default name (FUN_...) or a name
+//   this script set earlier; never overwrites a name set by hand.
+// - Recreates the C++ namespace path (NetAvatar::OnJump -> namespace NetAvatar).
+// - Tags each renamed function "android-match-<confidence>" and records the
+//   evidence in its plate comment, so matches stay distinguishable from facts.
+// - Refuses to run if the image base differs from the TSV header.
+//@category GrowtopiaRewrite
+import ghidra.app.script.GhidraScript;
+import ghidra.app.util.NamespaceUtils;
+import ghidra.program.model.address.Address;
+import ghidra.program.model.listing.Function;
+import ghidra.program.model.listing.FunctionTag;
+import ghidra.program.model.symbol.Namespace;
+import ghidra.program.model.symbol.SourceType;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Arrays;
+import java.util.List;
+
+public class ApplyFunctionMatches extends GhidraScript {
+
+    private static final String TAG_PREFIX = "android-match-";
+
+    @Override
+    public void run() throws Exception {
+        File tsv = getScriptArgs().length > 0 ? new File(getScriptArgs()[0])
+            : askFile("Select matches.tsv (from match_functions.py)", "Apply");
+        List<String> lines = Files.readAllLines(tsv.toPath(), StandardCharsets.UTF_8);
+        if (lines.isEmpty() || !lines.get(0).startsWith("# image_base=")) {
+            throw new IllegalArgumentException("Not a matches.tsv file");
+        }
+        long expectedBase = Long.decode(lines.get(0).substring("# image_base=".length()).split(" ")[0]);
+        if (expectedBase != currentProgram.getImageBase().getOffset()) {
+            throw new IllegalStateException("Image base does not match the TSV; wrong program?");
+        }
+        String choice = getScriptArgs().length > 1 ? getScriptArgs()[1].replace("+", " + ") : askChoice("Apply matches", "Which confidence levels?",
+            Arrays.asList("high", "high + medium"), "high");
+        boolean includeMedium = choice.equals("high + medium");
+
+        int renamed = 0, skippedManual = 0, missing = 0, lowConfidence = 0, failed = 0;
+        for (String line : lines) {
+            if (line.isEmpty() || line.startsWith("#")) {
+                continue;
+            }
+            monitor.checkCancelled();
+            String[] f = line.split("\t", -1);
+            Address entry = toAddr(Long.decode(f[0]));
+            String androidEntry = f[1], fullName = f[2], confidence = f[3], score = f[4], method = f[5];
+            String evidence = f.length > 6 ? f[6] : "";
+            if (!confidence.equals("high") && !(includeMedium && confidence.equals("medium"))) {
+                lowConfidence++;
+                continue;
+            }
+            if (fullName.startsWith("FUN_")) {
+                continue;   // the Android side has no name either
+            }
+            Function function = getFunctionAt(entry);
+            if (function == null) {
+                missing++;
+                continue;
+            }
+            boolean ours = function.getTags().stream().anyMatch(t -> t.getName().startsWith(TAG_PREFIX));
+            if (function.getSymbol().getSource() == SourceType.USER_DEFINED && !ours) {
+                skippedManual++;
+                continue;
+            }
+            try {
+                int split = fullName.lastIndexOf("::");
+                String name = split < 0 ? fullName : fullName.substring(split + 2);
+                Namespace namespace = currentProgram.getGlobalNamespace();
+                if (split > 0) {
+                    namespace = NamespaceUtils.createNamespaceHierarchy(fullName.substring(0, split),
+                        currentProgram.getGlobalNamespace(), currentProgram, SourceType.ANALYSIS);
+                }
+                function.setParentNamespace(namespace);
+                function.setName(name, SourceType.ANALYSIS);
+                for (FunctionTag tag : function.getTags()) {
+                    if (tag.getName().startsWith(TAG_PREFIX)) {
+                        function.removeTag(tag.getName());
+                    }
+                }
+                function.addTag(TAG_PREFIX + confidence);
+                function.setComment("Name proposed from Android 4.13 " + androidEntry + " (" + confidence
+                    + ", score " + score + ", " + method + "): " + evidence
+                    + "\nA match, not a confirmed fact; verify before relying on it.");
+                renamed++;
+            } catch (Exception e) {
+                printerr("Failed at " + entry + " -> " + fullName + ": " + e.getMessage());
+                failed++;
+            }
+        }
+        println(String.format("Renamed %d functions; %d hand-named functions left alone; %d entries without a "
+            + "function; %d below the chosen confidence; %d failures.",
+            renamed, skippedManual, missing, lowConfidence, failed));
+    }
+}

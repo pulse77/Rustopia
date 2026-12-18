@@ -6,45 +6,53 @@ evidence comes from older builds and how to reproduce a lookup.
 
 ## Target and reference split
 
+Updated 2026-12-18. The target moved to 5.63, and the 5.63 runtime dump replaced
+2.994 as the logic reference.
+
 | Role | Artifact | Authority |
 | --- | --- | --- |
-| Primary target | Growtopia 5.62 live (Windows, wire protocol 228) | Live behavior, matched captures and session logs |
-| Discovery map | Android `libgrowtopia.so` (2.994 APK) | Named functions, strings, class layout — **supporting only** |
-| Behavior reference | Windows `gameFiles/Growtopia v2-994/Growtopia.exe` (SHA-256 `924df8d59c759f61233eb6ee7b154ecbe73cba6be65081a485a26bfe35a006df`) | Decompiled logic closest to the modern Windows client |
+| Primary target | Growtopia 5.63 live (Windows; EXE SHA-256 `A1CFAE95…D66B2`) | Live behavior, matched captures and session logs |
+| Logic reference | 5.63 runtime memory dump, Ghidra `/Modern/Growtopia-5.63-runtime-*.analysis.bin` | The shipped code itself: unpacked, with import names and protector stubs resolved |
+| Name source | Android 4.13 `libgrowtopia.so` arm64 (build 304), Ghidra `/Android/libgrowtopia-4.13-arm64.so` | Function names, transferred to the dump as `android-match-*` tags. **Supporting only** |
+| Runtime reference | Patched 2.994 `Growtopia.debuggable.exe` | The only client we can trace or inspect live |
 | Local validation | `GrowtopiaServer/server` private fixture, recorded replays | Regression checks, not live parity |
 
-We reconstruct **5.62**, but we read the older binaries. They are chosen for
-readability, not because they are the target:
+How each reference was chosen:
 
-- **Android is easier to read.** `libgrowtopia.so` is arm64 with surviving
-  symbols, so functions keep real names (`NetAvatar::SetRespawnPos`,
-  `Tile::ApplyDamage`, `InventoryComponent::OnTouchEnd`,
-  `Tile::DrawTile`, `ProcessTileWeAreDirectlyOver`). Its strings are dense and
-  searchable, which makes it the fastest way to *find* the function that owns a
-  behavior.
-- **The Windows 2.994 exe is the closest readable Windows build.** It is a
-  stripped x86-64 PE, but its call structure, field offsets, switch tables and
-  rendering passes are close enough to modern 5.62 that a confirmed 2.994
-  function is usually the same shape as the live one.
-- **5.62 stays the judge.** An older match is a *hypothesis about the target*
-  until matched against 5.62 evidence (packet captures, session logs, installed
-  `items.dat`, original textures, user screenshots).
+- **The 5.63 dump is real 5.63 code.** The shipped EXE is packed, so we dump the running client
+  (`docs/evidence/5.62-exe/capture-runtime.ps1`) and analyze the mapped image. Sampled functions
+  decompile cleanly. Import names come from the dump, and the protector's hidden call stubs are
+  resolved by emulation. Of about 137,000 function starts, only one is replaced by protector
+  code. A function found here is the target's own logic, offsets and constants.
+- **Android 4.13 gives names.** It is the newest build that still exports game function names;
+  4.14 and later, including 5.6x, export only library names. `match_functions.py` transfers
+  names to the dump. Names are hypotheses: about 900 high-confidence names are applied and
+  tagged `android-match-high`, each with its evidence in the plate comment. Medium-confidence
+  propagated pairs proved unreliable in spot checks and are not applied.
+- **Android logic is older.** Item IDs, struct sizes and offsets differ between 4.13 and 5.63.
+  For example, the item-info record stride is `0x470` on Android 4.13 and `0x838` on 5.63.
+  Use Android to understand intent, never to read Windows layout.
+- **2.994 is kept for runtime work.** Its debuggable build is the only client we can trace and
+  probe live (`native-parity`). Static analysis of 2.994 is no longer needed when the dump has
+  the function.
+- **5.63 evidence stays the judge.** Captures, session logs, the installed `items.dat`, original
+  textures and screenshots decide what is correct.
 
-Android names and offsets are **not** evidence of Windows layout. Use them to
-locate, then confirm on Windows. Keep every address tied to the build it came
-from.
+Keep every address tied to the build it came from. Dump addresses are valid only for that dump:
+the image base is fixed at `0x140000000`, but each new game version moves every function.
 
 ## The loop we actually run
 
 1. **Collect target evidence first.** Session logs under
    `%LOCALAPPDATA%\GrowtopiaRewrite\logs\sessions`, recorded captures/replays
    and screenshots. This decides what "correct" means.
-2. **Locate on Android** by symbol or string (`search_functions`,
-   `search_strings`). Note the function name, address and the branch that
-   matters.
-3. **Confirm on Windows 2.994** with `decompile_function`, `get_xrefs_to`, and
-   focused assembly where pseudocode is ambiguous. Replace Android offsets with
-   Windows offsets; read the real struct fields through the reader function.
+2. **Locate in the 5.63 dump.** Search for the name (applied Android names), for a string
+   (`search_strings`; MSVC builds short strings from immediates, so also search the Android
+   string's 8-byte pieces), or for a known caller or callee. If the dump has no name, find the
+   Android function first and follow its strings and constants into the dump.
+3. **Read the 5.63 function** with `decompile_function`, plus focused assembly where pseudocode
+   is ambiguous. Treat any `android-match-*` name as unconfirmed until the logic agrees. When
+   it does, rename the function by hand: user names are never overwritten.
 4. **Cross-check the data.** Installed modern `items.dat` (`action`,
    `collision_type`, `texture_*`, visual effect bits, the serialized word at
    `ItemInfo+0x10c`) and original RTTEX frames often settle the branch without
@@ -55,11 +63,16 @@ from.
    work automatically.
 6. **Verify.** Unit tests for the rule, an installed-artwork render check where
    visuals are involved, recorded replays, and the private fixture for
-   networked behavior. Mark live 5.62 parity as unverified unless a matched
-   native comparison was actually done.
+   networked behavior. Use the 2.994 runtime only when timing or state must be
+   observed, after confirming the 2.994 function matches the 5.63 one. Mark
+   live 5.63 parity as unverified unless a matched comparison was actually done.
 7. **Record evidence** in `docs/evidence/<feature>/README.md`: program, hash,
    address, what was observed, what was inferred, raw outputs (gitignored),
    and remaining gaps.
+
+**When the game updates,** recapture and rerun the pipeline. The order and scripts are in
+`docs/evidence/5.62-exe/README.md`: dump → import names → stub emulation → feature export →
+`enrich_features.py` → `match_functions.py` → graph check → `ApplyFunctionMatches.java`.
 
 ## Tooling
 
