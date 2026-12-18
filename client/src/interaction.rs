@@ -180,7 +180,11 @@ fn switches_on_hit(action: u8, id: u16, first: bool) -> bool {
     match action {
         12 | 122 => match id {
             0x774 => false,
-            0x1314 | 0xe20 | 0x1380 => first,
+            // 5.63 140693f37 stops Balloon Jammer and Guardian Pineapple early when the damage
+            // minus this hit is still positive; otherwise they toggle like any switch.
+            0x1314 | 0xe20 => true,
+            // The Antigravity Generator toggles only on the hit that starts the damage.
+            0x1380 => first,
             _ => true,
         },
         31 | 32 | 39 | 45 => {
@@ -427,6 +431,22 @@ mod tests {
         world.tiles[at].damage = Default::default();
         hit(&mut world, &db, 6, 10_000);
         assert_eq!(world.tiles[at].damage.amount, 1);
+    }
+
+    #[test]
+    fn jammers_switch_once_unless_a_capped_hit_leaves_no_earlier_damage() {
+        // 5.63 140693f37: Balloon Jammer returns early while damage minus this hit is positive.
+        let (mut world, mut db) = scene();
+        let at = 2 * 8 + 2;
+        (db.records[4884].action, db.records[4884].break_hits, db.records[4884].reset_time) = (12, 180, 30);
+        world.tiles[at].foreground = 4884;
+        hit(&mut world, &db, 6, 0);
+        assert_eq!(world.tiles[at].flags & 0x40, 0x40, "first hit switches");
+        hit(&mut world, &db, 6, 10);
+        assert_eq!(world.tiles[at].flags & 0x40, 0x40, "later hits do not");
+        // A hit that reaches the cap by itself leaves nothing earlier, so it switches again.
+        hit(&mut world, &db, 180, 20);
+        assert_eq!(world.tiles[at].flags & 0x40, 0);
     }
 
     #[test]

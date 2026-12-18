@@ -151,7 +151,7 @@ impl Inventory {
 
     pub fn add(&mut self, id: u16, amount: u8, items: &ItemDatabase) -> Result<(), String> {
         // 5.63 checks the currencies before looking the item up.
-        if currency(id) || amount == 0 {
+        if currency(id) {
             return Ok(());
         }
         let maximum = Self::max_amount(id, items)?;
@@ -159,25 +159,14 @@ impl Inventory {
         if !self.stacks.contains_key(&id) && self.stacks.len() >= MAX_STACKS {
             return Ok(());
         }
-        let maximum = if maximum == 0 && amount == 1 {
+        // 5.63 AddItem inserts the stack before computing the amount, so it stays listed
+        // even when the result is zero (an add of 0, or an item whose maximum is 0).
+        let stack = self.stacks.entry(id).or_insert(Stack { amount: 0, flags: 0 });
+        stack.amount = if maximum == 0 && amount == 1 {
             1
         } else {
-            maximum
+            (u16::from(stack.amount) + u16::from(amount)).min(u16::from(maximum)) as u8
         };
-        let quantity =
-            (u16::from(self.quantity(id)) + u16::from(amount)).min(u16::from(maximum)) as u8;
-        if quantity != 0 {
-            self.stacks
-                .entry(id)
-                .or_insert(Stack {
-                    amount: 0,
-                    flags: 0,
-                })
-                .amount = quantity;
-        } else {
-            self.stacks.remove(&id);
-            self.reset_missing_selection();
-        }
         Ok(())
     }
 
@@ -335,6 +324,19 @@ mod tests {
         inventory.add(112, 10, &database).unwrap();
         assert_eq!(inventory.quantity(112), 0);
         inventory.remove(112, 255).unwrap();
+    }
+
+    #[test]
+    fn add_lists_the_stack_even_when_its_amount_stays_zero() {
+        // 5.63 AddItem 1406855f0 inserts the stack first; item 10 has a maximum of 0.
+        let database = items();
+        let mut inventory = Inventory::read(&snapshot(&[(18, 1, 0)]), &database).unwrap();
+        inventory.add(10, 2, &database).unwrap();
+        assert_eq!(inventory.stacks.get(&10).map(|s| s.amount), Some(0));
+        inventory.add(10, 1, &database).unwrap();
+        assert_eq!(inventory.quantity(10), 1, "a single item fits a zero maximum");
+        inventory.add(20, 0, &database).unwrap();
+        assert_eq!(inventory.stacks.get(&20).map(|s| s.amount), Some(0));
     }
 
     #[test]
