@@ -23,7 +23,7 @@ parentheses where the 5.63 logic agrees with them; they are community names, not
 
 | Type | 5.63 target | What 5.63 does | Client | Status |
 | --- | --- | --- | --- | --- |
-| 0 (state) | `1405645bc` | Finds the net object by `+4` (`1405334d0`/`140533530`) and calls its vtable `+0x28` with the packet | `Movement::read`, remote punch/build animation | confirmed dispatch; movement fields not re-read |
+| 0 (state) | `1405645bc` | Finds the net object by `+4` (`1405334d0`/`140533530`) and calls its vtable `+0x28` with the packet | `Movement::read`, remote punch/build animation | **changed**: see *Movement in detail* |
 | 1 (call function) | `1405659ca` | `VariantList::SerializeFromMem` over `+0x34` bytes. Logs "Error reading function packet, ignoring" on failure. Drops slot 0 (`140d183f0`, start 1). Net ID −1: delay −1 calls at once, otherwise `CallEntityFunction` (`140cdb750`) with delay `+0x14`. Other net IDs go to that object's component; unknown objects drop the call | `callback_for`, `pending` queue | confirmed; see open question 3 |
 | 2 | default | — | — | not a client packet |
 | 3 (tile change) | `1405650c7` | World `140ed7280` case 3: `WorldTileMap::SetTile(+0x2c,+0x30,item +0x14)`, seed/sapling flag `+0xc & 0x10`; inventory removal (`PlayerItems::RemoveItem`), break and place sounds | `tile_change_at` | confirmed dispatch; sounds missing |
@@ -33,7 +33,7 @@ parentheses where the 5.63 logic agrees with them; they are community names, not
 | 8 (tile damage) | `140564932` | World `140ed7280` case 8: damage `+0x14`, flag `+0xc` bit 27, `+8`; item action 0x24 updates the extra with `+3`. Hit sounds and particles | `tile_damage` | confirmed dispatch |
 | 9 (inventory) | `140566e20` | `PlayerItems::Serialize` from extra data | `Inventory::read_for_profile` | confirmed dispatch |
 | 12 (tree state) | `140566057` | `NetAvatar::OnDestroyedTree`; world `140ed7280` case 12: harvest when `+8 == -1`, otherwise fruit count `+0x14`, flags `+2`/`+3`. Logs "Error handling tree state change" | `tree_change` | confirmed dispatch |
-| 13 (modify inventory) | `140565ca9` | `PlayerItems::RemoveItem` / `AddItem` and quick-slot refresh | `Inventory::apply_delta` | confirmed dispatch; byte order not re-read |
+| 13 (modify inventory) | `140565ca9` | `PlayerItems::RemoveItem` / `AddItem` and quick-slot refresh | `Inventory::apply_delta` | **confirmed**: item `+0x14`, remove count byte 2, add count byte 3; an emptied stack refreshes the inventory UI (`140578530`) |
 | 14 (object change) | `140566fec` | Dropped objects: world `140ed7280` case 14 → `1406b8e90`. Logs "Bad object change request: %d"; pickup goes to `AddItem`; spawn sound `object_spawn2.wav` | `object_change` | confirmed dispatch |
 | 15 (lock) | `140565f9d` | `140ed7280` → `1406bc560`: lock at `+0x2c/+0x30`, item `+0x14`, owner `+4`; `+8` u16 tile indices in extra data each get the lock reference | `apply_lock_for_profile` | **confirmed** (decompiled) |
 | 16 (item database) | `1405679bd` | `ItemInfoManager::LoadFromMem`, writes `items.dat` | `item_download::decode` | confirmed dispatch |
@@ -41,7 +41,7 @@ parentheses where the 5.63 logic agrees with them; they are community names, not
 | 18 (icon state) | `140565fe1` | Avatar `+4`: stores int `+0x2c` at avatar `+0x18c` (`140511e40`) | Ignored | missing (needs typing/icon rendering) |
 | 19 (item effect) | `140567ea3` → `140569590` | Byte `+3 == 7`: schedules `OnItemEffect(uint +3, int +0x2c, int +0x30, vec2 +0x18, string from extra data, int +8)` with delay `+0x14`. Otherwise it calls `140569840` directly | Ignored; no `OnItemEffect` | missing |
 | 20 (character state) | `1405658f2` → `140521790` | See below | `apply_character_state` | **changed**: flag reset added, test `character_state_clears_extra_jump_mods` |
-| 22 (ping request) | `140567613` | Builds a reply from local-player state and `SendPacketRaw` | `modern559_ping::reply` | confirmed dispatch; reply fields not re-read |
+| 22 (ping request) | `140567613` | Builds a reply from local-player state and `SendPacketRaw` | `modern559_ping::reply` | **confirmed**, one clamp fixed; see *Ping reply* |
 | 27 (battle join) | `140567ebe` | Battle team chat lines ("You joined the …", `BattleTeamName`) | Ignored | missing |
 | 28 (battle event) | `1405682dd` | `GameLogicComponent::HandleBattleEvent` | Ignored | missing |
 | 29 (use door) | `140564636` | Avatar `+4`: position from `+0x18`. For the local player, zoom camera (`GameLogicComponent::OnZoomCamera`). Sound by subtype: 0 `door_open.wav`, 1 `teleport.wav` | Ignored | missing |
@@ -73,8 +73,63 @@ The handler finds the avatar by `+4` and then:
   `+0x1b1`/`+0x1b2`), `+0x1b8..+0x1bb`, `+0x1bc` (8 bytes) and `+0x1c8`. So every packet 20
   cancels the extra mods of packet 45 until the server resends them. The client now clears
   `charge_jump` and the jump charge.
-- **Not used by the client.** Byte `+1`, `+8`, `+0x2c` and `+0x30` (meaning not identified), and
-  the upper clamp of `+0x10` (constant not read).
+- **Clamps (re-read).** The constant pair at `0x141b14770` is 9143.66 − 16287.32 / 2 = 1000.
+  `+0x10` and `+0x20` are both kept between 0.01 and 1000. The client capped only `+0x10`; it
+  now caps the speed limit `+0x20` too (`character_state_clamps_speed_and_stops_rising_when_gravity_flips`).
+- **Gravity flip.** When the stored gravity (`+0x1d4`) is positive and the new `+0x24` is
+  negative, an upward velocity (`+0xfc`, the y half of the `+0xec`/`+0xfc` velocity pair) is
+  zeroed. Fixed in the same commit.
+- **Reach.** Bytes `+3`/`+2` update the reach modifiers only for an avatar without a packet
+  receiver (`+0x128`). `OnSpawn` attaches a receiver (`1405223f0`, 0xc8-byte object) only to
+  remote avatars, so this is the local player, as the client assumes.
+- **Not used by the client.** Byte `+1` (stored at `+0x1ac`; `HandleTouchAtWorldCoordinates`
+  treats `+0x1ac == 18` as a special empty-hand touch), `+8`, `+0x2c` and `+0x30`.
+
+### Ping reply (packet 22, `0x140567613`, re-read)
+
+The 0x38-byte reply struct (type 21) holds: `+2` avatar `+0xdc`, the most air jumps, kept as
+`max(+0xdc, +0xd0)` on landing (`0x140517ded`); `+3` avatar `+0x290` when positive; `+4`
+avatar `+0x190`; `+8` the string hash of the decimal challenge `+0x14`; `+0x14` a clock from
+`14081d340`; `+0x18`/`+0x1c` the punch and build reach (`(modifier + 2) * 32`); `+0x20` the
+gravity; `+0x24` the clamped speed limit. The avatar fields stay zero without a local player.
+The client matched all of this except the speed clamp, which is fixed.
+
+### Movement in detail (packet 0 and the local sender, re-read)
+
+- **Receive.** `AvatarPacketReceiver::OnNetPacket` (`1404f1f90`) drops a packet whose type byte
+  is not 0. It stores the packet as the latest state and its arrival time. With flag 4 it also
+  makes the packet the previous state and places the avatar. Otherwise the previous state
+  becomes the avatar's current visual state (`GetVisualState` `14050aea0`, position rounded
+  with `floor(x + 0.5)`), keeping only the packet's flags and tile.
+- **Interpolate.** `AvatarPacketReceiver::OnUpdate` (`1404f2220`) lerps the position from the
+  previous state toward the packet with t = elapsed / 200 ms (100 ms when world `+0x220` is
+  25, `14054e3d0`). Past 100 px or t > 1.2 the previous state becomes the packet (`1404f1c80`).
+  `SetVisualState` (`140522900`) stores the offset to the target in `+0x14c`/`+0x150` and takes
+  the packet's velocity only while the packet is under 1000 ms old.
+- **Move.** At `0x140516196`, a remote avatar whose rectangle overlaps the camera view moves by
+  that offset through the pixel mover (`1405325a0`, sub-pixel remainder cleared first), so walls
+  stop it, and then runs `ProcessTileWeAreDirectlyOverForTileEffects`. Ghosts (state bit 1) and
+  off-screen avatars move by the offset directly.
+- **Client before.** It set the position straight to the lerped value, took the previous
+  y velocity between packets, used the unrounded position and snapped on flag 0x100 as well (5.63
+  places the avatar on 0x100 in `SetVisualState`, so that part was equivalent). **Changed**:
+  remote avatars now follow through `sweep` on screen, with the rounded previous state and the
+  packet velocity (`on_screen_remotes_follow_through_the_pixel_mover`). The session gets the
+  camera rectangle from the runtime each frame.
+- **Send.** `AvatarPacketSender::OnUpdate` (`1404f2600`) waits for the 200 ms slot unless the
+  pending avatar flags hold 0x800 (punch, build, death, respawn) or `+0x8f` is set. It always
+  takes `GetVisualState`, which clears the pending flags, tile and item. An unchanged state
+  without flags 0x40, 0x100, 0x200, 0x400, 0x2000, 0x4000, 0x10000, 0x400000, 0x800000 or
+  0x10000000 is sent once more, reliably, then not again. A changed state is unreliable unless
+  it is the first one (`+0x8c`, set by the constructor `1404f2560`, adds flag 4). `+0x8f` is set
+  by `ProcessTileWeAreOverLocalOrNot` (`0x14051c3e0`) 2000 ms after the last changed state when
+  the item below the centre tile has collision type 0 (ItemInfo `+0x6c`, read by
+  `ItemInfo::Serialize` `140674440`) or action 6, 7, 24 or 108, or the centre tile is 3498 with
+  flag 0x40. **Changed**: the client sent hurt, pickup and spring flags at once, resent
+  unchanged moving states every slot, and resent idle states every 2 s everywhere
+  (`modern_idle_pair_resends_and_reliability_preserve_recorded_shape`,
+  `modern_unchanged_moving_state_is_duplicated_once`).
+
 
 ### Packet 17 and `server_data.php` `proto`
 
@@ -188,9 +243,30 @@ on v27/v28. A type-42 extra adds `1406aa550` only off-network. Both trailers mat
 4. **Packet 34 NPC semantics.** The client's "motion tracks" are `ClientNPCList` records. Their
    rendering and the other NPC subtypes (hit, load list, removal) are not implemented.
 5. **Packet 45 bits 1-2 and packet 20 fields** `+1`, `+8`, `+0x2c`, `+0x30`: still not identified.
-6. **Not re-read in this pass:** movement (type 0) field layout, the ping reply (22), the
-   inventory delta (13) byte order, and tile change (3) side effects (seed flag `+0xc & 0x10`
-   for actions 0x12, 0x16, 0x17 and 0x1c).
+6. **Re-read in the second pass:** movement (0), the ping reply (22), the inventory delta (13)
+   and tile change (3). The "seed flag" `+0xc & 0x10` of packet 3 is the flip bit for flippable
+   items; see `gameplay.md`.
+7. **Movement gaps (not implemented).**
+   - World `+0x220` = 25 halves the interpolation time to 100 ms and disables the local sender
+     (`1405522c0`). The world field is not identified.
+   - When `140552a30` holds, remote packets bypass interpolation (`140522d20`). The condition
+     (`140ed7680`) is not identified.
+   - The on-screen test also requires App `+0xd80` ≥ 0.1. The field is not identified; the
+     client assumes it holds.
+   - Remote avatars do not run tile effects (`ProcessTileWeAreDirectlyOverForTileEffects`
+     `14051b730`), and the client has none of its per-item effect timers (items 4698, 5154,
+     5666, 10208, 6402, 7116, 8526, 8712, 5240, 7286 and 7524).
+   - The 5.62 capture shows a pair of idle states every ~2 s while grounded (`#353..389`). 5.63
+     forces that only over a non-solid or special tile below the avatar. The floor under the
+     captured position is not known, so a live 5.63 capture should confirm the rule.
+   - The sender returns while avatar `+0x1aa` is set and `+0x140` is non-zero; neither field is
+     identified.
+   - Header `+0x10` comes from `140dd0290`, which is 0 unless an input mode and a flag at
+     `+0x8c` of the App sub-object `+0xe88` hold. The client always sends 0.
+   - OnSetPos in the client still sends at once with flag 4. The 5.63 OnSetPos send path was
+     not traced.
+   - Each `ProcessTileWeAreOverLocalOrNot` particle and timer (Display Block 5102 and others) is
+     missing.
 
 ## Reproduction
 
