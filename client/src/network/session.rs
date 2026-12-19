@@ -1144,7 +1144,7 @@ impl Session {
                                 if object.item == 112 && self.profile.modern() {
                                     // No adjacent balance callback was captured. Await authoritative OnSetBux.
                                 } else {
-                                    self.inventory.add(object.item, object.amount, items)?;
+                                    self.inventory.pick_up(object.item, object.amount, items)?;
                                 }
                             }
                         }

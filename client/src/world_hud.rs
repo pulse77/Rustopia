@@ -857,9 +857,8 @@ pub fn draw(
             .filter(|id| inventory.quantity(*id) > 0)
             .chain(
                 inventory
-                    .stacks
-                    .keys()
-                    .copied()
+                    .listed()
+                    .into_iter()
                     .filter(|id| *id != 18 && *id != 32 && inventory.quantity(*id) > 0),
             )
             .collect::<Vec<_>>();

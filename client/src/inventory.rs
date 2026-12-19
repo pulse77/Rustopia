@@ -17,6 +17,9 @@ pub struct Stack {
 pub struct Inventory {
     pub capacity: u32,
     pub stacks: BTreeMap<u16, Stack>,
+    /// Native list order (`PlayerItems+0x40`): sorted after a snapshot or a pickup that
+    /// opens a new stack, otherwise new stacks are appended (AddItem 1406855f0).
+    pub order: Vec<u16>,
     pub selected: u16,
     pub ready: bool,
 }
@@ -26,6 +29,7 @@ impl Default for Inventory {
         Self {
             capacity: 0,
             stacks: BTreeMap::new(),
+            order: Vec::new(),
             selected: 18,
             ready: false,
         }
@@ -84,7 +88,10 @@ impl Inventory {
             if inventory.stacks.insert(id, stack).is_some() {
                 return Err(format!("inventory snapshot repeats item ID {id}"));
             }
+            inventory.order.push(id);
         }
+        // 5.63 packet 9 (0x140566f97) sorts the list after reading it.
+        inventory.sort(items);
         Ok(inventory)
     }
 
@@ -161,6 +168,11 @@ impl Inventory {
         }
         // 5.63 AddItem inserts the stack before computing the amount, so it stays listed
         // even when the result is zero (an add of 0, or an item whose maximum is 0).
+        if !self.stacks.contains_key(&id) {
+            // A new node goes to the back of the list.
+            self.order.retain(|other| *other != id);
+            self.order.push(id);
+        }
         let stack = self.stacks.entry(id).or_insert(Stack { amount: 0, flags: 0 });
         stack.amount = if maximum == 0 && amount == 1 {
             1
@@ -179,9 +191,40 @@ impl Inventory {
             stack.amount = stack.amount.saturating_sub(amount);
             if stack.amount == 0 {
                 self.stacks.remove(&id);
+                self.order.retain(|other| *other != id);
             }
         }
         self.reset_missing_selection();
+        Ok(())
+    }
+
+    /// Stacks in native list order; stacks inserted without the list follow by ID.
+    pub fn listed(&self) -> Vec<u16> {
+        let mut ids: Vec<u16> =
+            self.order.iter().copied().filter(|id| self.stacks.contains_key(id)).collect();
+        ids.extend(self.stacks.keys().copied().filter(|id| !self.order.contains(id)));
+        ids
+    }
+
+    /// 5.63 list sort (1405739f0, a stable merge sort) with comparator 140685510:
+    /// `GetInventorySortPriority`, then the item name byte by byte.
+    pub fn sort(&mut self, items: &ItemDatabase) {
+        let key = |id: &u16| {
+            items.records.get(*id as usize).map(|item| (sort_priority(item), item.name.clone()))
+        };
+        self.order = self.listed();
+        // Native returns "not less" when either item is missing, so those keep their place
+        // relative to known items only approximately; unknown IDs are rejected earlier.
+        self.order.sort_by(|a, b| key(a).cmp(&key(b)));
+    }
+
+    /// A pickup (5.63 packet 14, 0x1405672cd) re-sorts the list when it opens a new stack.
+    pub fn pick_up(&mut self, id: u16, amount: u8, items: &ItemDatabase) -> Result<(), String> {
+        let new = self.quantity(id) == 0;
+        self.add(id, amount, items)?;
+        if new {
+            self.sort(items);
+        }
         Ok(())
     }
 
@@ -190,6 +233,81 @@ impl Inventory {
             self.selected = 18;
         }
     }
+}
+
+/// 5.63 `ItemInfo::GetInventorySortPriority` (140660ea0). Lower sorts first.
+pub fn sort_priority(item: &crate::items::ItemInfo) -> i32 {
+    let id = item.id as i32;
+    let a = item.action as i32;
+    let bit = |base: i32, len: i32, mask: u64| {
+        a >= base && a - base < len && (mask >> ((a - base) & 0x3f)) & 1 != 0
+    };
+    // GetBaseName (14065cdf0) only renames odd (seed) IDs with item flag 0x800; their
+    // base names never start with these words, so the full name decides.
+    let named = |prefix: &[u8]| {
+        !(id & 1 != 0 && item.flags & 0x800 != 0) && item.name.starts_with(prefix)
+    };
+    if named(b"Superpower") {
+        return match id {
+            0x98e => 0x4605,
+            0x9d6 | 0xa44 => 0x4606,
+            0xaa6 => 0x4607,
+            _ => (id - 0x8f4) / 2 + 0x45ec,
+        };
+    }
+    if named(b"Cosmic Power") {
+        return (id - 0xc4c) / 2 + 0x4646;
+    }
+    let mut p = if a == 0x2c { 0x3e9 } else { a * 1000 };
+    if a == 0x70 {
+        p = 5000;
+    } else {
+        if bit(0x15, 0x3e, 0x2485000000000001) || a == 0x5a {
+            p = 17000;
+        }
+        if bit(0x1d, 0x3a, 0x300200000000001) {
+            p = 17000;
+        }
+        if a == 0x2d {
+            p = 6000;
+        } else {
+            if a == 0x88 || a == 0x19 || bit(0x46, 0x39, 0x100000000800001) {
+                p = 16000;
+            }
+            if a == 0x18 || a == 0x6c {
+                p = 7000;
+            }
+            if bit(0x1a, 0x3b, 0x400000000020001) || a == 0x8e {
+                p = 2000;
+            }
+            if a == 0x26 {
+                p = 11000;
+            }
+        }
+    }
+    if id == 0x263 || a == 0x38 {
+        return 18999;
+    }
+    if bit(0x1b, 0x29, 0x1df0e08d331) || bit(0x48, 0x3b, 0x40000206f9a022b) {
+        p = 12000;
+    }
+    if (0x16..0x18).contains(&a) || a == 0x1c {
+        p = 18000;
+    }
+    if a == 0x40 {
+        p = 37000;
+    } else if a == 0x81 {
+        p = 0x1f7e8;
+    } else {
+        if bit(0x21, 0x38, 0xc400000243c003) {
+            p = 10000;
+        }
+        if a == 0x14 {
+            p = 0x23a50;
+        }
+    }
+    p += item.rarity as i32;
+    if id == 0x18c0 { 2000 } else { p }
 }
 
 /// Most stacks the native list accepts (5.63 AddItem compares its size with 0x1dd).
@@ -324,6 +442,44 @@ mod tests {
         inventory.add(112, 10, &database).unwrap();
         assert_eq!(inventory.quantity(112), 0);
         inventory.remove(112, 255).unwrap();
+    }
+
+    #[test]
+    fn the_list_follows_the_5_63_sort_and_append_rules() {
+        let mut database = items();
+        for (id, action, rarity, name) in [
+            (2u16, 17u8, 1u16, &b"Dirt"[..]),
+            (4, 17, 1, b"Apple"),
+            (6, 13, 999, b"Main Door"),
+            (8, 20, 999, b"Hat"),
+            (12, 19, 1, b"Dirt Seed"),
+        ] {
+            let item = &mut database.records[id as usize];
+            (item.action, item.rarity, item.name, item.max_amount) = (action, rarity, name.to_vec(), 200);
+        }
+        // Blocks (action 17) sort as 17000 + rarity, by name on a tie; seeds (19) at
+        // 19000 + rarity; doors (13) at 13000 + rarity; clothing (20) at 146000 + rarity.
+        assert_eq!(sort_priority(&database.records[2]), 17001);
+        assert_eq!(sort_priority(&database.records[12]), 19001);
+        assert_eq!(sort_priority(&database.records[6]), 13999);
+        assert_eq!(sort_priority(&database.records[8]), 146999);
+        let mut inventory = Inventory::default();
+        for id in [8, 12, 2, 6, 4] {
+            inventory.add(id, 1, &database).unwrap();
+        }
+        // Packet 13 appends.
+        assert_eq!(inventory.listed(), [8, 12, 2, 6, 4]);
+        inventory.sort(&database);
+        assert_eq!(inventory.listed(), [6, 4, 2, 12, 8]);
+        // A pickup of a new item re-sorts; of an existing one it does not.
+        inventory.remove(4, 1).unwrap();
+        inventory.add(4, 1, &database).unwrap();
+        assert_eq!(inventory.listed(), [6, 2, 12, 8, 4]);
+        inventory.pick_up(4, 1, &database).unwrap();
+        assert_eq!(inventory.listed(), [6, 2, 12, 8, 4]);
+        inventory.remove(4, 2).unwrap();
+        inventory.pick_up(4, 1, &database).unwrap();
+        assert_eq!(inventory.listed(), [6, 4, 2, 12, 8]);
     }
 
     #[test]
