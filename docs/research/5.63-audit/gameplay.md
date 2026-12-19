@@ -77,6 +77,75 @@ checked separately.
 | — | `140668800` | Currency list | **changed** | {112 Gems, 12250 Pearls Currency}. 2.994 skipped Gems only. Fixed in `inventory::currency`. |
 | `140289590` | — | Snapshot reader | open | |
 
+## Re-verification pass (2026-12-19)
+
+The first pass read most functions as assembly because the Ghidra bridge stopped responding, and
+compared them with 5.62. This pass decompiled them in full, using decompile timeouts of up to
+15 minutes. The decompiled C is kept privately under
+`%LOCALAPPDATA%\GrowtopiaRewrite\analysis\5.63-runtime\decomp\` and is not committed.
+
+| 5.63 | Function | Result |
+| --- | --- | --- |
+| `140699970` | Collision predicate | **Confirmed from decompilation.** `Tile+0x5c` is "collision type is not 0 or 5", and `Tile+0x60` is the item's collision type. Types 4, 9, 3, 6 and the no-state paths of 8, 10, 11 and 13 match `World::solid_for`. Dancing Reindeer 13014 (`0x32b6`) has collision type 0, so its branch is never reached. See the gaps below. |
+| `14051b730` | Timed hazards | **Changed.** It is branch for branch as before, with one exception: both tile lookups happen first, and the function returns before any effect when the tile above the head is outside the world. Fixed in `hazards::process_center_tile`, with a test. |
+| `140530170` | Gravity step | **Changed.** Zero or negative gravity skips the release, hurt, jelly, glide and Mars/antigravity terms, and it still applies on the ground. Only positive gravity returns early there. The Leaf Propeller hat (`0x352a`) glides without the state bit 16 gate. Fixed, with a test. The `+0x3708`/`+0x370c` damper is the client's jelly term (×0.5625 per step while rising). `+0x194 & 0x40000` is the client's `state[1]` bit 18. |
+| `1405134f0` | OnTouchedDeadly | **Confirmed.** It does nothing while frozen, then sets freeze 2 and calls `OnKilled`. It sends `action\|respawn_spike\ntileX\|X\ntileY\|Y\n`, or the bare first line without a tile, which is the same format as the client. It also stamps the GameLogic death time (`+0x314`) and a per-item tile field (`+0x88`); neither is modelled. |
+| `140513df0` | OnTrampoline | **Confirmed.** The splash positions, timer, sound throttle and packet fields (`+0x13c` bits `0x8000` and `0x20000`, item `+0x184`, tile `+0xd4`/`+0xd8`) match. A bumper also clears ledge `+0x148` and jump-held `+0x138`, and sets `+0xe1`. |
+| `140693de0` | Tile hit reactions | **Changed.** Balloon Jammer and Guardian Pineapple toggle whenever they do not return early, including on a hit that reaches the damage cap by itself. The client only toggled on the first hit. Fixed, with a test. The rest matches. `FUN_14062b930` is the adventure-item test, the same as the client's exclusion. |
+| `1406855f0` / `140687f00` / `140668800` | AddItem, RemoveItem, currencies | **Changed.** AddItem inserts the stack before computing its amount, so a result of zero stays listed. Fixed, with a test. RemoveItem and the currency list {112, 12250} match. |
+| `14051bc90` | ProcessTileWeAreOverLocalOrNot | **Water part confirmed.** The board list `140669d60` matches the client exactly. Water entry, the 3000 ms limit and the lasting feet items 6996, 7518 and 7530 match. The function does much more than water; see the gaps below. |
+| `140514910` | NetAvatar::OnUpdate (ghost) | **Changed.** A ghost's x is clamped to [−32, width × 32]. Its y is free with no bound while jump is held, and goes through the move helper otherwise. Fixed for server ghosts, with a test. Client-only noclip keeps the map bounds. |
+
+### Gaps found in this pass (not implemented)
+
+- **Collision state.** The client tracks none of these, so it uses the native result for a player
+  without the state:
+  - Adventure items: Locked Adventure Door 4698 opens with item 1696 in the player's adventure list
+    (`+0x2f0`), and the gates 4706, 4710 and 4744 invert when the player flags `+0x320`, `+0x321`
+    and `+0x322` are set.
+  - Team gates: type 10.
+  - Guild gates: type 11.
+  - Friends Entrance (type 13, `IsAllowedThroughFriendsEntrance` `1406ad990`). It admits the
+    public, guild members with enough rank on protocol version > 35, user IDs in the extra's list
+    `+0x98`, and the world owner when extra `+0x7c` is 1.
+  - The Storm Cloud counter: type 12, extra `+0x140`.
+- **Tile enter and leave.**
+  - Tile components (`Tile+0x40`/`+0x48`) receive enter (0), stay (1) and leave (2) callbacks
+    through `FUN_1409f5c80`.
+  - Entry particles: Leaves 5102, Cherry Blossom Tree 7046, Money Tree 7990, Snow Crust Block 7444
+    and Pile of Hearts 13138.
+  - Burrito Broncho Chair 9614 clears or sets its flag `0x40` by avatar `+0x2a69`.
+  - The Doppelganger Projector 7580 sparkles.
+- **Below-tile reactions.**
+  - Chocolate Sprinkles 5376 shows a landing particle.
+  - **Rolling blocks** with visual effect 37 (Funtime Block, Pineapple Ring, Hour Glass and Wagon
+    Wheel) set or clear mirror flag `0x20` by the direction of travel when the speed is above half
+    the speed limit, and start a 720 ms timer.
+  - Dance floors 5398 and 5470 to 5478 restart their timer from item 5398's `audio_volume`.
+- **"solid" report.** A local, unfrozen avatar that stands on an action-6 tile sends a `solid`
+  action with its position (`FUN_1405328b0`). The packet's exact form was not read.
+- **Safe-position timer.** Avatar `+0x130` is reset after 2000 ms on actions 6, 24, 7 and 108,
+  on an open Steam Launcher, or on a non-colliding tile.
+- **Ghost `+0x1a8`.** While this flag is set, a ghost's y always moves freely and its grounded flag
+  is cleared. The flag's source is unknown.
+- **Timing.** Native integrates with an integer-millisecond frame delta divided by 1000. The client
+  uses float seconds with sub-steps.
+- **Unknown items: no stack.** `AddItem` logs an unknown item ID and adds nothing. The client
+  rejects the packet instead, following its explicit-failure policy.
+- **Quick slots.** `RemoveItem` clears quick slots `+0x50` to `+0x56` when a stack empties. The
+  client has no quick slots.
+
+### Still to re-verify
+
+These need Ghidra, which closed during the pass:
+
+- The move helper `1405325a0`.
+- The touched-tile loop.
+- The tile-change (packet 3) and tree-change (packet 12) handlers.
+- The inventory snapshot reader (packet 9).
+- The equipment getter used for consumable reach.
+- The hazard draw pass, covered in rendering.
+
 ## Tests added
 
 - `avatar_controls::tests::drop_jump_grants_one_air_jump_then_falls_fifteen_times_faster`
@@ -84,6 +153,11 @@ checked separately.
 - `interaction::tests::timed_hit_reactions_follow_5_63_apply_damage`
 - `interaction::tests::hits_switch_art_walls_and_clear_zen_garden_footprints`
 - `inventory::tests::pearls_are_a_currency_and_the_list_stops_at_477_stacks`
+- `hazards::tests::nothing_runs_when_the_tile_above_the_head_is_outside_the_world`
+- `avatar_controls::tests::negative_gravity_lifts_off_the_ground_without_the_release_term`
+- `interaction::tests::jammers_switch_once_unless_a_capped_hit_leaves_no_earlier_damage`
+- `inventory::tests::add_lists_the_stack_even_when_its_amount_stays_zero`
+- `avatar::tests::ghosts_pass_the_map_edges_like_5_63`
 
 ## Open questions
 
