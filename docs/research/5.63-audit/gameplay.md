@@ -174,9 +174,28 @@ compared them with 5.62. This pass decompiled them in full, using decompile time
 - **Quick slots** (`PlayerItems+0x50..+0x56`): the snapshot clearing and refill rules, and the action-112 slot.
 - `FUN_140696020` returns tile `+0xd8` instead of the foreground when `FUN_14046c9c0` holds and the foreground is empty. The meaning of `+0xd8` is unknown.
 
-### Still to re-verify
+### Touched-tile loop and blocking callbacks (re-verified 2026-12-19)
 
-- The touched-tile loop that feeds the blocking callbacks `+0x58`/`+0x60` (`1406bbf10`), against `blocked`.
+- **`1406bbf10` (candidate tiles).** It gathers tiles around the rectangle, then keeps those that
+  strictly overlap `[x, x+w] × [y, y+h]`. A tile is kept when the collision predicate `140699970`
+  says it collides. A tile that does not collide but has no item or collision type 5 is kept by
+  direction `param_8`: > 0 when the flip bit is set, < 0 when it is clear, 0 never. With
+  `param_9 ≥ 0`, collision type 7 is dropped.
+- **Callers (`140532000`, assembly at `0x14053216e` / `0x1405322f8`).** The x sweep passes
+  floats `x + step, y, w, h` with `param_8 = step`, `param_9 = 0`. The y sweep passes
+  `x, y + step, w, h` with `param_8 = 0`, `param_9 = step`. A record `{tile, …, +0x10 step > 0,
+  +0x14 (int)x(+step), +0x18 (int)(y+step)}` goes to the avatar's virtual callback.
+- **NetAvatar vtable `0x1415f6750` `+0x58` = `1405329a0` (x).** Types 2 and 7 never block. Type 5
+  blocks when (moving right) equals the flip bit. Anything else blocks.
+- **`+0x60` = `1405329d0` (y).** Moving up, type 2 does not block and everything else does, type 7
+  included. Moving down, type 7 does not block, and type 2 blocks only when
+  `(int)h + (int)(y + step) == (int)tile+0x68 + 1`. Anything else blocks.
+- **Client (`avatar.rs` `contact`).** Matches on every point. Type 5 is only a candidate in x
+  sweeps, where the step is never 0; type 7 only in upward y sweeps; the type-2 landing test
+  is `trunc(y + step) + trunc(h) == top + 1`. **Gap:** a tile whose foreground has no item
+  record is a candidate in 5.63; the client returns an error instead (unreachable with a
+  validated item database). **Gap:** `tile+0x68` was read as the tile's top in pixels from
+  its use here, not from the tile constructor.
 
 ## Tests added
 
