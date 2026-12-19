@@ -30,6 +30,9 @@ mod modern_live_tests;
 #[cfg(test)]
 #[path = "modern_tests.rs"]
 mod modern_tests;
+#[cfg(test)]
+#[path = "reconnect_tests.rs"]
+mod reconnect_tests;
 
 pub struct OutboundPacket {
     pub bytes: Vec<u8>,
@@ -163,12 +166,23 @@ pub struct Session {
     redirect: Option<modern::Redirect>,
     transfer: Option<modern::Redirect>,
     redirect_count: usize,
+    /// 5.63 ENetClient isLoggedOn (+0xcd): a login acceptance was processed on
+    /// this connection. Only then does a dropped connection reconnect.
+    logged_on: bool,
+    /// 5.63 ENetClient logonMode (+0xf0): 0 for a fresh login, otherwise the
+    /// `OnSendToServer` slot-5 value of the transfer that opened this connection.
+    logon_mode: i32,
+    /// A user quit (`Kill`, `action|quit`) was sent; a later disconnect is final.
+    quitting: bool,
+    /// The transport should disconnect the peer (`logoff`, `Disconnect()`).
+    pub(super) disconnect_requested: bool,
+    /// `DoReconnect` delay. Set once; the runtime reruns the whole login after it.
+    reconnect: Option<Duration>,
     // Survives server redirects, unlike the previous selector payload.
     pending_destination: Option<String>,
     world_requested: bool,
     selector_exit_sent: bool,
     modern_item_hash: u32,
-    modern_validation_sent: bool,
     modern_media_hash: Option<u32>,
     pub gems: u64,
     pub stats: player_stats::PlayerStats,
@@ -228,6 +242,16 @@ pub struct Session {
     /// Recent server corrections of the local avatar's position.
     pub corrections: VecDeque<super::diagnostics::Correction>,
 }
+/// 5.63 `Update` DISCONNECT while logged on (0x140429946) and `Disconnect()`
+/// (0x140428b62): `DoReconnect` posts `OnReconnect` after 2000 ms. Native waits
+/// 15000 ms (0x14042994e) while the store menu or an ad is showing; this client has
+/// neither, so it always uses 2000 ms.
+pub const RECONNECT_DELAY: Duration = Duration::from_millis(2000);
+/// 5.63 connect deadline expiry (0x140429809): `OnReconnect` after 30000 ms.
+pub const CONNECT_TIMEOUT_RECONNECT_DELAY: Duration = Duration::from_millis(30000);
+/// `ConnectOnLogonAccepted` long form (logonMode > 1). The `invitedWorld` and
+/// `crossplaySetting` value sources are not recovered; these are the captured values.
+const LONG_ENTER_GAME: &str = "action|enter_game\ninvitedWorld|\ncrossplaySetting|0\n";
 const VERIFICATION_NOTICE: &str = "Account verification required. Check your registered email for the device verification request. After verifying, sign in again.";
 const ADMISSION_TIMEOUT: &str = "Waiting for login acceptance timed out";
 
@@ -272,11 +296,15 @@ impl Session {
             redirect: None,
             transfer: None,
             redirect_count: 0,
+            logged_on: false,
+            logon_mode: 0,
+            quitting: false,
+            disconnect_requested: false,
+            reconnect: None,
             pending_destination: None,
             world_requested: false,
             selector_exit_sent: false,
             modern_item_hash: 0,
-            modern_validation_sent: false,
             modern_media_hash: None,
             gems: 0,
             stats: Default::default(),
@@ -356,11 +384,19 @@ impl Session {
             self.fail(reason);
             return;
         }
+        // 5.63 `Update` DISCONNECT (0x1404298e0): reconnect only when logged on and
+        // not quitting. Before logon acceptance a disconnect stays final. A `logoff`
+        // received before acceptance keeps `logon_rejected` for the UI.
+        let reconnect = self.profile.modern() && self.logged_on && !self.quitting;
+        self.logged_on = false;
+        self.logon_mode = 0;
+        if reconnect {
+            self.request_reconnect(RECONNECT_DELAY);
+        }
         self.options.auth_session = None;
         self.account_update = None;
         self.has_grow_id = false;
         self.confirmed_account = None;
-        self.logon_rejected = false;
         self.grow_id_deadline = None;
         self.sounds.clear();
         self.tile_sounds.clear();
@@ -413,6 +449,33 @@ impl Session {
         self.deadline = None;
         self.pending.clear();
         self.outgoing.clear();
+    }
+    /// `DoReconnect` (5.63 0x140428ba0): the runtime reruns the whole login (server
+    /// discovery, web token where applicable, then the token login) after this delay.
+    /// A user quit suppresses it. Native has no retry cap or backoff: every drop after
+    /// logon and every connect timeout schedules another attempt with the same delay.
+    /// `reconnect|1` is deliberately not sent: the 5.63 check leaves unresolved
+    /// whether it ever reaches a server (`OnSendToServer` clears the flag first).
+    fn request_reconnect(&mut self, delay: Duration) {
+        if !self.quitting && self.reconnect.is_none() {
+            self.log.event(format_args!("reconnect scheduled delay_ms={}", delay.as_millis()));
+            self.reconnect = Some(delay);
+        }
+    }
+    /// The `DoReconnect` delay once this session ended and must be followed by a
+    /// fresh login, or None when the end is final.
+    pub fn reconnect_delay(&self) -> Option<Duration> {
+        self.reconnect
+            .filter(|_| matches!(self.state, State::Disconnected | State::Failed(_)))
+    }
+    /// 5.63 `Disconnect()` (0x140428b20): disconnect the peer, logonMode 0, loggedOn 0,
+    /// then `DoReconnect` after 2000 ms.
+    fn disconnect_and_reconnect(&mut self) {
+        self.disconnect_requested = true;
+        self.logged_on = false;
+        self.logon_mode = 0;
+        self.request_reconnect(RECONNECT_DELAY);
+        self.disconnected();
     }
     // Connection-relative time is shared by all transports, including
     // while waiting for ENet and the application hello.
@@ -477,6 +540,14 @@ impl Session {
                 } else {
                     "No application message arrived after the greeting."
                 });
+            }
+            // 5.63 `Update` (0x14042975c): the 10 s connect deadline from InitConnection
+            // expired before the ENet CONNECT event; logonMode 0, retry after 30 s.
+            // The later deadlines are rewrite policy and stay final.
+            if self.profile.modern() && self.state == State::Connecting {
+                self.logged_on = false;
+                self.logon_mode = 0;
+                self.request_reconnect(CONNECT_TIMEOUT_RECONNECT_DELAY);
             }
             self.fail(match self.state {
                 State::Connecting => "ENet connection timed out before the connect event",
@@ -595,13 +666,39 @@ impl Session {
                 }
             }
         }
-        if rejected {
+        if rejected && self.profile.modern() {
+            self.receive_logoff(action == Some(b"logon_fail"));
+        } else if rejected {
             self.logon_rejected = true;
             if !matches!(self.state, State::Failed(_)) {
                 self.fail("server rejected login or logged off");
             }
         }
         true
+    }
+
+    /// 5.63 `OnTextGameMessage` (0x140561ba5..0x140561bf5).
+    /// `logon_fail`: logonMode 0 runs `Kill` (type 3 `action|quit`, final); any other
+    /// logonMode runs `Disconnect(false)`, which reconnects after 2000 ms.
+    /// `logoff`: only `enet_peer_disconnect`; the DISCONNECT event that follows
+    /// reconnects when logged on and is final otherwise.
+    fn receive_logoff(&mut self, logon_fail: bool) {
+        if logon_fail && self.logon_mode != 0 {
+            self.log.event(format_args!("logon_fail after transfer lmode={}: reconnecting", self.logon_mode));
+            self.disconnect_and_reconnect();
+        } else if logon_fail {
+            self.logon_rejected = true;
+            if !matches!(self.state, State::Failed(_)) {
+                self.fail("server rejected login");
+            }
+            self.quitting = true;
+            self.outgoing.push_back(wire::text_packet(3, "action|quit"));
+        } else {
+            self.disconnect_requested = true;
+            if !self.logged_on {
+                self.logon_rejected = true;
+            }
+        }
     }
 
     fn note_required_version(&mut self, message: &str) {
@@ -639,7 +736,17 @@ impl Session {
         if matches!(self.state, State::Failed(_) | State::Disconnected) {
             return Ok(());
         }
-        let message = wire::decode_for_profile(bytes, self.profile)?;
+        // 5.63 `ProcessPacket` (0x140429120) logs and drops a packet shorter than 4
+        // bytes ("Bad packet length"), an unknown type and a bad tank packet ("Got bad
+        // tank packet"); none of them ends the connection.
+        let message = match wire::decode_for_profile(bytes, self.profile) {
+            Ok(message) => message,
+            Err(error) if self.profile.modern() => {
+                self.log.event(format_args!("ignored bad packet len={} error={error}", bytes.len()));
+                return Ok(());
+            }
+            Err(error) => return Err(error),
+        };
         if self.state == State::AwaitAcceptance {
             match &message {
                 Message::Hello => self.admission.note("greeting"),
@@ -722,7 +829,18 @@ impl Session {
                 Ok(())
             }
             Message::Update(update) if update.subtype == 1 => {
-                let slots = wire::variants_for_profile(update.extension, self.profile)?;
+                // 5.63 0x1405659fc: "Error reading function packet, ignoring".
+                let slots = match wire::variants_for_profile(update.extension, self.profile) {
+                    Ok(slots) => slots,
+                    Err(error) if self.profile.modern() => {
+                        self.log.event(format_args!(
+                            "ignored unreadable function packet bytes={} error={error}",
+                            update.extension.len()
+                        ));
+                        return Ok(());
+                    }
+                    Err(error) => return Err(error),
+                };
                 if self.state == State::AwaitAcceptance {
                     let kind = match slots[0].as_ref() {
                         Some(Variant::String(name)) => match name.as_slice() {
@@ -1246,6 +1364,11 @@ impl Session {
                 }
                 Ok(())
             }
+            Message::Unknown(kind) => {
+                // 5.63 0x1404295e2: "Got unknown packet type: %d", then ignored.
+                self.log.event(format_args!("ignored unknown packet type {kind}"));
+                Ok(())
+            }
             _ => Ok(()),
         }
     }
@@ -1547,6 +1670,24 @@ impl Session {
             let Some(Variant::UInt(hash)) = slots[1] else {
                 return Err("acceptance item hash must be uint32 in slot one".into());
             };
+            if self.profile.modern() {
+                self.logged_on = true;
+                // 5.63 `ConnectOnLogonAccepted` (0x140b04aa0): `cmp logonMode,1; jle`
+                // selects the item/media check; logonMode > 1 sends the long enter_game
+                // at once. `OnInitialLogonAccepted` then sends packet 24.
+                // This client needs a parsed item database for maps, so without one it
+                // still runs the item check (native always has items.dat on disk).
+                if self.logon_mode > 1 && self.items.is_some() {
+                    self.state = State::AwaitWorldSelect;
+                    self.outgoing.push_back(wire::text_packet(2, LONG_ENTER_GAME));
+                    self.send_app_check(&slots);
+                    self.deadline = Some(self.clock + Duration::from_secs(10));
+                    return Ok(());
+                }
+                // The item/media branch defers enter_game, so packet 24 leaves first
+                // (5.59 capture: TX 24 seq 16, then enter_game seq 17).
+                self.send_app_check(&slots);
+            }
             if self.profile.modern()
                 && self.items.is_some()
                 && self.modern_item_hash == hash
@@ -1984,7 +2125,8 @@ impl Session {
     /// Primary pointer input repeats while held for ordinary edits. Enter the
     /// door underfoot only on the press, never falling through to a punch.
     pub fn primary_pointer(&mut self, point: [f32; 2], pressed: bool) -> Result<bool, String> {
-        if self.inventory.selected == 18
+        // 5.63 14057c3c8: any FIST-type active item (the fist, or no item at all) taps the door.
+        if self.active_item_type() == 0
             && let Some(tile) = self.standing_door()
             && point.iter().all(|v| v.is_finite())
             && point.map(|v| (v / 32.).floor() as i32) == tile
@@ -2042,22 +2184,42 @@ impl Session {
         Ok(true)
     }
     pub fn edit_tile(&mut self, tile: [i32; 2]) -> Result<bool, String> {
-        if self.state != State::WorldLoaded || !self.inventory.ready || self.clock < self.next_edit
+        if self.state != State::WorldLoaded || !self.inventory.ready {
+            return Ok(false);
+        }
+        let player = self.avatars.local().ok_or("no local avatar")?;
+        // 5.63 touch handler 14057c170 gates: open dialog, face item 4260, CanPunchOrBuildNow
+        // (reload, action 10 when killed). No punch power-up state exists yet.
+        let action_state = if player.dead { crate::interaction::AVATAR_ACTION_KILLED } else { 0 };
+        if player.frozen
+            || !crate::interaction::touch_gates_pass(
+                self.dialog.is_some(),
+                self.clock < self.next_edit,
+                false,
+                action_state,
+                &player.clothing,
+            )
         {
             return Ok(false);
         }
-        let player = self.avatars.local().ok_or("no local avatar")?;
-        if player.frozen || player.dead {
+        let world = self.world.as_ref().ok_or("no loaded world")?;
+        let i = crate::interaction::index(world, tile)?;
+        // 5.63 14057c4c1: with no active item, the wrench on an editable tile, else the fist.
+        let active = self.active_item();
+        let id = match self.items.as_ref() {
+            Some(db) if active == 0 => crate::interaction::touch_item(
+                0,
+                crate::interaction::tile_editable(&world.tiles[i], db),
+                self.inventory.quantity(18) > 0,
+            ),
+            _ => active,
+        };
+        if id == 0 {
             return Ok(false);
         }
-        let id = self.inventory.selected;
         self.record(self.clock, super::diagnostics::GameAction::Edit { tile, item: id });
         let player = self.avatars.local().ok_or("no local avatar")?;
         let world = self.world.as_ref().ok_or("no loaded world")?;
-        let i = crate::interaction::index(world, tile)?;
-        if self.inventory.quantity(id) == 0 {
-            return Err("Select an item from your inventory.".into());
-        }
         let item = self
             .items
             .as_ref()
@@ -2106,11 +2268,13 @@ impl Session {
         }
         if id != 18 && !wrench && !consumable {
             let existing = &world.tiles[i];
-            if (if crate::interaction::background(item.action) {
-                existing.background
+            let occupied = if crate::interaction::background(item.action) {
+                existing.background != 0
             } else {
-                existing.foreground
-            }) != 0
+                // 5.63 14057c858: Water Bucket enters the placement route on an occupied tile.
+                !crate::interaction::takes_placement_route(existing.foreground, id)
+            };
+            if occupied
                 // Windows1401bb140 permits seed-on-tree attempts via1401ab618/14028f024.
                 // The server decides the recipe and sends inventory/tile replacements.
                 && !(item.action == 19
@@ -2168,6 +2332,19 @@ impl Session {
         self.next_edit = self.clock + Duration::from_millis(if consumable { 80 } else { 200 });
         self.interaction_hint.clear();
         Ok(true)
+    }
+    /// The selected item while the inventory still holds it, else 0 (no active item).
+    fn active_item(&self) -> u16 {
+        let id = self.inventory.selected;
+        if self.inventory.quantity(id) > 0 { id } else { 0 }
+    }
+    /// Item type of the active item; item 0 (no item) has type 0 like the fist.
+    fn active_item_type(&self) -> u8 {
+        let id = self.active_item();
+        self.items
+            .as_ref()
+            .and_then(|db| db.records.get(id as usize))
+            .map_or(0, |item| item.action)
     }
     pub fn collect_object(&mut self, uid: u32) -> Result<bool, String> {
         if self.state != State::WorldLoaded || !self.inventory.ready {
@@ -2460,9 +2637,6 @@ impl Session {
         self.modern_item_hash = expected_hash;
         if self.profile.modern() {
             self.cache = Some(bytes.into_owned());
-            if self.redirect_count <= 1 {
-                self.send_modern_validation();
-            }
         }
         self.deadline = None;
         Ok(())
@@ -2484,22 +2658,15 @@ impl Session {
             self.modern_media_hash = Some(self.modern_item_hash);
         }
         self.state = State::AwaitWorldSelect;
-        // The first captured logon sends subtype24 before enter_game (#16/17).
-        // Later transfers reverse that order (#58/59,497/498,787/788).
-        if self.profile.modern() && self.redirect_count <= 1 {
-            self.send_modern_validation();
-        }
+        // Packet 24 already went out at acceptance (`OnInitialLogonAccepted`).
         self.outgoing.push_back(wire::text_packet(
             2,
-            if self.profile.modern() && self.redirect_count > 1 {
-                "action|enter_game\ninvitedWorld|\ncrossplaySetting|0\n"
+            if self.profile.modern() && self.logon_mode > 1 {
+                LONG_ENTER_GAME
             } else {
                 "action|enter_game\n"
             },
         ));
-        if self.profile.modern() && self.redirect_count > 1 {
-            self.send_modern_validation();
-        }
         self.deadline = Some(now + Duration::from_secs(10));
         Ok(())
     }

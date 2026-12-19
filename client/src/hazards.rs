@@ -218,6 +218,19 @@ pub fn process_center_tile(
         (index % world.width as usize) as i32,
         (index / world.width as usize) as i32,
     ];
+    // 5.63 ProcessTileWeAreDirectlyOver 1405183f0..1405184b9 (5.43 NetAvatar.c:14114-14125): a
+    // non-ghost avatar whose centre tile collides for it and overlaps its rect is touched
+    // deadly, like a spike. OnTouchedDeadly is a no-op while frozen, so it fires once.
+    if player.local
+        && player.state[0] & 1 == 0
+        && !player.controls.noclip
+        && player.controls.contact.lethal
+        && player.freeze_state == 0
+        && stuck_in(world, items, player, index)
+        && overlaps_tile(player.position, player.size, at)
+    {
+        player.touched_deadly(at);
+    }
     // The tile above the avatar's head, half its height up from the top edge.
     let above = [player.position[0], player.position[1] - player.size[1]];
     // 5.63 14051b730 looks both tiles up first and returns before any effect when either
@@ -290,11 +303,21 @@ pub fn process_center_tile(
     }
     player.last_center = Some(index);
     // The native request checks the overlap and the avatar's own death state.
-    if lethal && player.controls.contact.lethal && !player.dead && overlaps_tile(player.position, player.size, at) {
-        player.set_freeze_state(2);
-        player.killed();
-        player.contact_death = Some(at);
+    if lethal && player.controls.contact.lethal && overlaps_tile(player.position, player.size, at) {
+        player.touched_deadly(at);
     }
+}
+
+/// `Tile::IsCollidable(tile, netID, world, true)` (5.63 140699970) for the centre tile, the
+/// same predicate tile contact uses. A tile without metadata does not kill.
+fn stuck_in(world: &World, items: &ItemDatabase, player: &crate::avatar::Player, index: usize) -> bool {
+    items
+        .records
+        .get(world.tiles[index].foreground as usize)
+        .is_some_and(|item| {
+            crate::avatar::collides_ignoring_one_way(world, index, item.collision_type, player.user_id)
+                .unwrap_or(false)
+        })
 }
 
 /// Tile flag the client itself sets on a Zen Garden that somebody walked through.
@@ -497,6 +520,50 @@ pub(crate) mod tests {
         let (deaths, _) = run(&mut world, &items, &mut avatars, Duration::from_secs(10));
         assert!(deaths.is_empty());
         assert!(!avatars.actors[&1].dead);
+    }
+
+    /// 5.63 1405183f0: an avatar stuck in a collidable centre tile dies once, like a spike.
+    #[test]
+    fn stuck_in_a_solid_block_reports_one_spike_death() {
+        let (mut world, mut items, mut avatars) = scene();
+        items.records[2].collision_type = 1;
+        let at = tile_index([32., 98.]);
+        world.tiles[at].foreground = 2;
+        let mut deaths = Vec::new();
+        for frame in 0..5 {
+            let now = Duration::from_millis(10_000 + frame * 16);
+            deaths.extend(run(&mut world, &items, &mut avatars, now).0);
+        }
+        assert_eq!(deaths, vec![[1, 3]]);
+        let player = &avatars.actors[&1];
+        assert!(player.dead);
+        assert_eq!(player.freeze_state, 2);
+        // The server's respawn clears the freeze; a still-stuck avatar dies again.
+        avatars.actors.get_mut(&1).unwrap().set_freeze_state(0);
+        let (deaths, _) = run(&mut world, &items, &mut avatars, Duration::from_secs(11));
+        assert_eq!(deaths, vec![[1, 3]]);
+    }
+
+    #[test]
+    fn ghosts_one_way_tiles_and_frozen_avatars_are_not_killed_by_a_block() {
+        let cases: [(u16, fn(&mut crate::avatar::Player)); 5] = [
+            (2, |p| p.state[0] |= 1),
+            (2, |p| p.controls.noclip = true),
+            (2, |p| p.set_freeze_state(1)),
+            (2, |p| p.local = false),
+            (3, |_| {}),
+        ];
+        for (case, (id, setup)) in cases.into_iter().enumerate() {
+            let (mut world, mut items, mut avatars) = scene();
+            items.records[2].collision_type = 1;
+            items.records[3].collision_type = 2;
+            let at = tile_index([32., 98.]);
+            setup(avatars.actors.get_mut(&1).unwrap());
+            world.tiles[at].foreground = id;
+            let (deaths, _) = run(&mut world, &items, &mut avatars, Duration::from_secs(10));
+            assert!(deaths.is_empty(), "case {case}");
+            assert!(!avatars.actors[&1].dead, "case {case}");
+        }
     }
 
     #[test]

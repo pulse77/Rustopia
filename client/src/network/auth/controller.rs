@@ -69,6 +69,21 @@ impl Controller {
         diagnostics::record("web sign-in started");
     }
 
+    /// Reconnect after a web sign-in: rerun server discovery and keep the current
+    /// session token, as 5.63 keeps it for its validate-token path. The window is
+    /// not reopened. Fails when no unexpired session token is left.
+    #[cfg(windows)]
+    pub fn begin_reconnect(&mut self) -> Result<(), String> {
+        let session = self
+            .state
+            .session()
+            .ok_or("Session expired. Sign in again.")?;
+        self.cancel();
+        self.start(Attempt::reconnect(self.attempt.wrapping_add(1), session));
+        diagnostics::record("reconnect sign-in started");
+        Ok(())
+    }
+
     fn start(&mut self, job: Attempt) {
         self.attempt = job.id();
         self.state = AuthState::Authenticating {

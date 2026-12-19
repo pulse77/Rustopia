@@ -106,10 +106,15 @@ pub fn compose(c: &mut Canvas, res: &Resources, v: &View, state: &SecondaryState
             let width = x(950.);
             let left = x(5.);
             let mut top = y(95.) - scroll;
+            // 5.63 GetVersionString (140396ba0): "V" + the game version.
+            let heading = format!(
+                "Growtopia V{} ``\n`6(c) 2013 Ubisoft Entertainment. All Rights Reserved. Growtopia logo, Ubisoft and the Ubisoft logo are trademarks of Ubisoft Entertainment in the U.S. and/or other countries``\n\n`6Growtopia created by:\n",
+                crate::protocol::modern_version()
+            );
             top = paragraph(
                 c,
                 res,
-                "Growtopia V2.994 ``\n`6(c) 2013 Ubisoft Entertainment. All Rights Reserved. Growtopia logo, Ubisoft and the Ubisoft logo are trademarks of Ubisoft Entertainment in the U.S. and/or other countries``\n\n`6Growtopia created by:\n",
+                &heading,
                 left,
                 top,
                 width,

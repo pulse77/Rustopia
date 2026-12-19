@@ -654,9 +654,8 @@ impl Draw<'_> {
                 tint[3] = (tint[3] as f32 * alpha) as u8;
                 self.sprite(c, t, cell(column as usize, row, 16.), at, size * 0.5, rot, tint, flip);
             }
-        } else if let Some(t) = self.textures.get(&format!("game/{}", String::from_utf8_lossy(&item.texture))) {
-            let [x, y] = crate::tile_visuals::icon_frame(item);
-            self.sprite(c, t, cell(x as usize, y as usize, 32.), at, size, rot, WHITE, flip);
+        } else if let Some((t, src)) = crate::tile_visuals::icon_source(self.textures, item) {
+            self.sprite(c, t, src, at, size, rot, WHITE, flip);
         }
     }
 
@@ -723,7 +722,13 @@ impl Draw<'_> {
                     Some(t) if matches!(item.texture_type, 2 | 5) => {
                         c.blit(t, cell(item.texture_x as usize, item.texture_y as usize, 32.), dst, WHITE, false);
                     }
-                    _ => crate::tile_visuals::draw_icon(c, self.textures, item, dst),
+                    // 5.43 Background_Blocks::Render is empty and its real draw path is not
+                    // recovered, so this keeps the main sheet rather than the `_icon` sheet.
+                    Some(t) => {
+                        let [x, y] = crate::tile_visuals::icon_frame(item);
+                        c.blit(t, cell(x as usize, y as usize, 32.), dst, WHITE, false);
+                    }
+                    None => {}
                 }
                 x += side;
             }

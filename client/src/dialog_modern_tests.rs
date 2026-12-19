@@ -114,25 +114,31 @@ fn modern_support_does_not_loosen_legacy_or_drop_known_controls() {
     assert!(Dialog::parse_for_profile(FIXTURES[0].1.as_bytes(), Legacy2994).is_err());
     // Legacy keeps the strict 2.994-era rewrite policy.
     assert!(Dialog::parse_for_profile(b"unknown_action|go\nend_dialog|x||OK", Legacy2994).is_err());
-    // 5.63 controls that submit values or act on click but are not reconstructed are refused.
+    // The 5.63-only builders stay unknown (and fatal) under the strict legacy policy.
     for text in [
         "add_text_box_input|note|Note|hi|50|3\nend_dialog|x||OK",
         "add_checkicon|a|b|c|d|e|f\nend_dialog|x||OK",
         "dud_checkbox|a|b|0\nend_dialog|x||OK",
         "add_label_with_icon_button|big|x|left|2|b\nend_dialog|x||OK",
+    ] {
+        assert!(Dialog::parse_for_profile(text.as_bytes(), Legacy2994).is_err(), "{text}");
+        assert!(Dialog::parse_for_profile(text.as_bytes(), Modern562).is_ok(), "{text}");
+    }
+    // Special end-dialog return flows are still not reconstructed.
+    for text in [
         "end_dialog|dialog_growpedia||OK",
         "end_dialog|mpsuperhero|Cancel|OK",
         "end_dialog|login_page_rules_ui||OK",
     ] {
         assert!(Dialog::parse_for_profile(text.as_bytes(), Modern562).is_err(), "{text}");
     }
-    assert!(
-        Dialog::parse_for_profile(
-            b"add_text_input|x||hello|99999\nend_dialog|x||OK",
-            Modern562
-        )
-        .is_err()
-    );
+    // 5.63 reads the length with StringToInt; the rewrite caps it instead of failing.
+    let long = Dialog::parse_for_profile(
+        b"add_text_input|x||hello|99999\nend_dialog|x||OK",
+        Modern562,
+    )
+    .unwrap();
+    assert_eq!(long.inputs[0].max_length, 4096);
     let legacy = Dialog::parse(b"end_dialog|popup||Continue").unwrap();
     assert_eq!(legacy.cancel_response(), None);
 }
@@ -236,7 +242,7 @@ fn modern_563_small_text_and_inline_labels_use_their_alignment_fields() {
         Modern562,
     )
     .unwrap();
-    assert_eq!(dialog.records[0], Record::Textbox { text: "`oA``".into(), center: true });
+    assert_eq!(dialog.records[0], Record::SmallText { text: "`oA``".into(), center: true });
     assert_eq!(dialog.records[1], Record::Textbox { text: "`oB``".into(), center: false });
     assert_eq!(dialog.records[2], Record::Textbox { text: "`oC``".into(), center: true });
     assert_eq!(

@@ -72,6 +72,100 @@ pub fn consumable_reach(id: u16, clothing: &[u16; 9], build: f32) -> Option<f32>
     }
 }
 
+/// AvatarRenderData action byte (5.63 +0x2620, 5.43 +0x25c8) set by OnDamage (7) and
+/// OnKilled (10). 8 and 9 never refuse a punch.
+pub const AVATAR_ACTION_DAMAGED: u8 = 7;
+pub const AVATAR_ACTION_KILLED: u8 = 10;
+
+/// 5.63 `AvatarRenderData::CanPunchOrBuildNow` (1403b8290; 5.43 140a29310). `reloading` is
+/// the punch reload (NetAvatar +0x84) still above 0; a punch power-up (+0x3720) bypasses it.
+/// Then action 7/10 refuse, 8/9 allow, otherwise face item 4260 refuses. The 4260 slot is
+/// `clothingItems[4]` (face; the touch handler 14057c218 tests the same slot).
+pub fn can_punch_or_build_now(
+    reloading: bool,
+    punch_power_up: bool,
+    action: u8,
+    clothing: &[u16; 9],
+) -> bool {
+    if reloading && !punch_power_up {
+        return false;
+    }
+    match action {
+        AVATAR_ACTION_DAMAGED | AVATAR_ACTION_KILLED => false,
+        8 | 9 => true,
+        _ => clothing[4] != 4260,
+    }
+}
+
+/// The early returns of the 5.63 touch handler `HandleTouchAtWorldCoordinates` (14057c170)
+/// that the client models, in native order: an open dialog/menu (DialogIsOpened 14054d1a0:
+/// ControllerDialog, GenericDialog, Store, Help, Ubiclub, Survey, CommunityHub, Daily,
+/// PauseMenu, PuzzleParent) at 14057c1f6; face item 4260 at 14057c218; then
+/// CanPunchOrBuildNow at 14057c252. Not modelled here: no local player, pet battle and
+/// pinching (callers handle the first; the others have no client state).
+pub fn touch_gates_pass(
+    dialog_open: bool,
+    reloading: bool,
+    punch_power_up: bool,
+    action: u8,
+    clothing: &[u16; 9],
+) -> bool {
+    !dialog_open
+        && clothing[4] != 4260
+        && can_punch_or_build_now(reloading, punch_power_up, action, clothing)
+}
+
+/// 5.63 touch handler 14057c3c8: a tap with a FIST-type item (18, or no item: item 0 has
+/// type 0) on the door tile the avatar stands over (GetTileWeAreOver 14050a680) uses the
+/// door (OnUseDoor 1405165d0) instead of punching. `Tile::IsDoor` (14069a0e0) is a type-1
+/// (door) tile extra; Sungate (type 43) is excluded.
+// The session applies this rule through `standing_door` plus the active item type.
+#[cfg(test)]
+pub fn fist_tap_uses_door(
+    tap: bool,
+    item_type: u8,
+    standing_on_tile: bool,
+    tile: &crate::world::Tile,
+    tile_type: u8,
+) -> bool {
+    tap && item_type == 0
+        && standing_on_tile
+        && matches!(tile.extra, Some(crate::world::TileExtra::Door { .. }))
+        && tile_type != 43
+}
+
+/// Water Bucket. 5.63 14057c858: an empty foreground **or** this item enters the
+/// placement branch 14057cec6, so it is not refused on an occupied tile.
+pub const WATER_BUCKET: u16 = 822;
+pub fn takes_placement_route(foreground: u16, item: u16) -> bool {
+    foreground == 0 || item == WATER_BUCKET
+}
+
+/// 5.63 14057c4c1: with no active item, use the wrench (32) on an editable tile
+/// (`Tile::IsEditable` 14069a130), otherwise the fist (18) if the inventory has one, else 0.
+/// The door and repeat-touch tests use the type of the original item (0), not this result.
+pub fn touch_item(active: u16, tile_editable: bool, owns_fist: bool) -> u16 {
+    if active != 0 {
+        active
+    } else if tile_editable {
+        32
+    } else if owns_fist {
+        18
+    } else {
+        0
+    }
+}
+
+/// 5.43 `Tile::IsEditable` (Tile.c:7250; 5.63 14069a130): the foreground item's
+/// `ItemInfo::IsEditable` flag (flags bit 1).
+/// TODO: the operating-table branch (disguised empty tile with OperatingTableData state 1)
+/// is not modelled; the client has no operating-table extra yet.
+pub fn tile_editable(tile: &crate::world::Tile, db: &ItemDatabase) -> bool {
+    db.records
+        .get(tile.foreground as usize)
+        .is_some_and(|item| item.flags & 2 != 0)
+}
+
 /// 5.63 `Tile::Set` (14069c340) gives these actions a default extra and tile flag 1.
 fn creates_extra(item: &ItemInfo) -> bool {
     let id = item.id;

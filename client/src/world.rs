@@ -234,16 +234,40 @@ impl TileExtra {
         }
     }
 }
-/// Windows14027c04c, not a guess based on modern action/category flags.
+/// 5.63 IsWorldLock 14066a950: the 23 IDs of 5.43 IsWorldLock 140c9b5e0 in native compare
+/// order plus 16014 (`cmp ecx,0x3e8e` at 14066aa28). 9640 is unconditional in 5.43 and 5.63.
+/// 2.994 14027c04c checks only the first 11; the later IDs do not exist in 2.994 items.dat.
 pub fn is_world_lock(id: u16) -> bool {
     matches!(
         id,
-        242 | 1796 | 7188 | 2408 | 2950 | 4428 | 4802 | 5260 | 5814 | 5980 | 8470
+        242 | 1796
+            | 7188
+            | 2408
+            | 2950
+            | 4428
+            | 4802
+            | 5260
+            | 5814
+            | 5980
+            | 8470
+            | 9640
+            | 10410
+            | 11072
+            | 11550
+            | 11586
+            | 14296
+            | 14536
+            | 14538
+            | 11902
+            | 12654
+            | 13200
+            | 13636
+            | 16014
     )
 }
-/// Only the captured 5.59 world-wide lock ID is added. Catalog names/categories are not evidence.
-pub fn is_world_lock_for_profile(id: u16, profile: ProtocolVersion) -> bool {
-    is_world_lock(id) || (profile == ProtocolVersion::Modern562 && id == 9640)
+/// The native list is the same for every profile; the profile argument is kept for callers.
+pub fn is_world_lock_for_profile(id: u16, _profile: ProtocolVersion) -> bool {
+    is_world_lock(id)
 }
 
 #[derive(Debug, Clone)]

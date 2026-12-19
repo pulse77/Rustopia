@@ -245,6 +245,14 @@ pub(crate) fn hash_string(text: &str) -> i32 {
     hash as i32
 }
 
+/// Native `HashString(data, len)` with an explicit length (5.63 0x140d076d0): the
+/// same rotate-and-add as [`hash_string`] but without the trailing NUL step. Packet
+/// 24, `fhash` and `zf` use this form; [`hash_string`] gives a different value.
+pub(crate) fn hash_bytes(data: &[u8]) -> u32 {
+    data.iter()
+        .fold(0x5555_5555u32, |hash, &byte| hash.rotate_left(5).wrapping_add(byte as u32))
+}
+
 pub(crate) fn klv(version: &str, protocol: &str, rid: &str, hash: i32) -> String {
     const K1: &str = "832aac071ffbcfc15bfe1d0a7ad15221";
     const K2: &str = "709296ddd04fc4074a7b443ecc0799aa";

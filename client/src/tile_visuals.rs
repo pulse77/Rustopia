@@ -97,22 +97,55 @@ pub fn draw_icon_tinted(
             }
         }
     } else {
-        let frame = icon_frame(item);
-        if let Some(t) = textures.get(&format!("game/{}", String::from_utf8_lossy(&item.texture))) {
-            c.blit(
-                t,
-                Rect {
-                    x: frame[0] as f32 * 32.,
-                    y: frame[1] as f32 * 32.,
-                    w: 32.,
-                    h: 32.,
-                },
-                r,
-                colour,
-                false,
-            );
+        if let Some((t, src)) = icon_source(textures, item) {
+            c.blit(t, src, icon_destination(src, r), colour, false);
         }
     }
+}
+
+/// `game/<stem>_icon.<ext>` for an item sheet name, as 5.63 LoadTileSheetByIDIcon (`14044df30`)
+/// builds it: `"game/" + basename + "_icon" + "." + ext`. `None` without an extension.
+pub fn icon_texture_path(texture: &str) -> Option<String> {
+    let (stem, ext) = texture.rsplit_once('.')?;
+    (!stem.is_empty()).then(|| format!("game/{stem}_icon.{ext}"))
+}
+
+/// Frame size of an item's main sheet (5.63 LoadTileSheetByID `14044dbf0`): 64x64 for items
+/// 5020 and 8306, 64x32 for LONG_HAND_ITEM64x32 (flags2 0x10000), otherwise 32x32.
+pub fn main_frame_size(item: &ItemInfo) -> [f32; 2] {
+    if matches!(item.id, 5020 | 8306) {
+        [64., 64.]
+    } else if item.extension_v9.is_some_and(|v9| v9[0] & 0x10000 != 0) {
+        [64., 32.]
+    } else {
+        [32., 32.]
+    }
+}
+
+/// The sheet and source cell every item icon is drawn from: RenderGUIItem (5.63 `140438d62`)
+/// and WorldRenderer::DrawObject (5.63 `14045aa0d`) call `GetTileSheetByID(id, icon=true)`.
+/// That is `<stem>_icon.<ext>` with 32x32 frames when the file exists, else the main sheet
+/// with its own frame size. Held items, worn clothes and placed tiles use the main sheet.
+pub fn icon_source<'a>(
+    textures: &'a std::collections::HashMap<String, crate::assets::TextureData>,
+    item: &ItemInfo,
+) -> Option<(&'a crate::assets::TextureData, crate::render::Rect)> {
+    let name = std::str::from_utf8(&item.texture).ok()?;
+    let [x, y] = icon_frame(item).map(|v| v as f32);
+    if let Some(t) = icon_texture_path(name).and_then(|path| textures.get(&path)) {
+        let src = crate::render::Rect { x: x * 32., y: y * 32., w: 32., h: 32. };
+        return Some((t, src));
+    }
+    let t = textures.get(&format!("game/{name}"))?;
+    let [w, h] = main_frame_size(item);
+    Some((t, crate::render::Rect { x: x * w, y: y * h, w, h }))
+}
+
+/// A 32x32 icon fills `r`. A larger fallback frame (a long item without an `_icon` sheet) keeps
+/// its proportions about the centre of `r`; the native alignment of that case is unverified.
+pub fn icon_destination(src: crate::render::Rect, r: crate::render::Rect) -> crate::render::Rect {
+    let (w, h) = (r.w * src.w / 32., r.h * src.h / 32.);
+    crate::render::Rect { x: r.x + (r.w - w) * 0.5, y: r.y + (r.h - h) * 0.5, w, h }
 }
 
 /// Tile `+0x56` as 5.63 Tile::SetPos (`1406943d0`) stores it: the u16 tile index y*width+x.
@@ -154,15 +187,27 @@ pub(crate) fn rainbow_color(x: u32, y: u32, clock: std::time::Duration) -> [u8; 
     [byte(r), byte(g), byte(b), 255]
 }
 
-/// Representative inventory/dropped-item frame: Windows 1402367a4.
+/// Icon frame: GetFramesFromItemInfo (5.43 `140aa3670`, inlined in 5.63 RenderGUIItem
+/// `1404383a0` and DrawObject) plus RenderGUIItem's offhand rule. Storage 1/6 -> (x, y);
+/// 2/5 -> (x+4, y+1); 3/7/8/9/10 -> (x+3, y); 4 -> (x+4, y); any other storage -> (0, 0).
+/// Clothes (action 20) worn as shoes (body part 3) double y (5.63 `1404385e4`); visual
+/// effect 30 (OFFHAND) or item 3200 (0xc80) move one cell right (5.63 `140438eb6`).
 pub fn icon_frame(item: &ItemInfo) -> [u32; 2] {
     let [x, y] = [item.texture_x as u32, item.texture_y as u32];
-    match item.texture_type {
+    let [mut x, mut y] = match item.texture_type {
+        1 | 6 => [x, y],
         2 | 5 => [x + 4, y + 1],
-        3 | 7 | 8 | 9 => [x + 3, y],
+        3 | 7 | 8 | 9 | 10 => [x + 3, y],
         4 => [x + 4, y],
-        _ => [x, y],
+        _ => [0, 0],
+    };
+    if item.action == 20 && item.clothing_type == 3 {
+        y *= 2;
     }
+    if item.visual_effect == 30 || item.id == 3200 {
+        x += 1;
+    }
+    [x, y]
 }
 
 fn tile_at(world: &World, x: i32, y: i32) -> Option<&Tile> {
@@ -247,10 +292,17 @@ pub const WATER: u16 = 0x400;
 pub const FIRE: u16 = 0x1000;
 
 pub fn water_frame(world: &World, x: i32, y: i32) -> u16 {
-    // DrawWater uses the flag atlas even on tiles with no foreground.
+    flag_frame(world, x, y, WATER)
+}
+
+/// 5.43 WorldTileMap::ChooseVisual_Flag 140d19560 (WTM.c:700): the 8-neighbour atlas cell of
+/// a tile flag, used by DrawWater for water (0x400) and fire (0x1000). Cells outside the map
+/// count as set only for water. DrawWater uses the flag atlas even on tiles with no foreground.
+pub fn flag_frame(world: &World, x: i32, y: i32, flag: u16) -> u16 {
     let neighbors = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)];
-    smart_edge(neighbors.map(|(dx, dy)| {
-        tile_at(world, x + dx, y + dy).is_none_or(|tile| tile.flags & WATER != 0)
+    smart_edge(neighbors.map(|(dx, dy)| match tile_at(world, x + dx, y + dy) {
+        Some(tile) => tile.flags & flag != 0,
+        None => flag == WATER,
     }))
 }
 
@@ -261,7 +313,8 @@ fn smart_edge(n: [bool; 8]) -> u16 {
         15 => [
             27, 26, 25, 17, 23, 22, 20, 14, 24, 19, 21, 13, 18, 15, 16, 0,
         ][se as usize | (sw as usize) << 1 | (nw as usize) << 2 | (ne as usize) << 3],
-        7 => [37, 38, 39, 1][se as usize | (sw as usize) << 1],
+        // 5.43 ChooseVisual_Flag: no SE gives 39 - SW, SE alone 37 (mirrors the N row 40..42).
+        7 => [39, 37, 38, 1][se as usize | (sw as usize) << 1],
         13 => [42, 41, 40, 2][nw as usize | (ne as usize) << 1],
         11 => [33, 31, 32, 3][se as usize | (ne as usize) << 1],
         14 => [36, 34, 35, 4][sw as usize | (nw as usize) << 1],
@@ -340,7 +393,9 @@ pub fn timed_world_frame(
         if item.action == 22 && (now < tile.popped_until || tile.flags & crate::hazards::TRODDEN != 0) {
             // Zen Garden names its footprint cell directly; the others have it next to them.
             if item.texture_type == 5 {
-                return [item.audio_volume, 0];
+                let mut frame = [item.audio_volume, 0];
+                effect_pass(item, tile.flags & 0x40 != 0, now.as_millis() as u32, &mut frame);
+                return frame;
             }
             frame[0] += 1;
         }
@@ -360,6 +415,9 @@ pub fn timed_world_frame(
         if item.id == 6668 {
             frame[0] += (index as u32 % world.width >> 1) & 1;
         }
+        // 5.43 PickVisualOnTheFly 140ad8700: the background branch also falls through to the
+        // shared effect pass at LAB_140ad9739 (WR.c:12761), with the background item.
+        effect_pass(item, tile.flags & 0x40 != 0, now.as_millis() as u32, &mut frame);
         return frame;
     }
     let item = &db.records[tile.foreground as usize];
@@ -475,8 +533,16 @@ pub fn timed_world_frame(
         }
         _ => {}
     }
-    // Common effect pass follows action and neighbour selection. 5.63 PickVisualOnTheFly
-    // `14047099e` steps a row for texture types 3, 4 and 7 to 10 (2.994 stopped at 9).
+    effect_pass(item, active, ms, &mut frame);
+    frame
+}
+
+/// Common effect pass after action and neighbour selection, shared by foregrounds and
+/// backgrounds (5.43 PVOTF LAB_140ad9739, WR.c:12761-12790). NEXT_FRAME_IF_ON (42) needs tile
+/// flag 0x40; ANIM/WAVEY_ANIM (4/10) skip types 11 and 39. 5.63 PickVisualOnTheFly
+/// `14047099e` steps a row for texture types 3, 4 and 7 to 10 (2.994 stopped at 9).
+fn effect_pass(item: &crate::items::ItemInfo, active: bool, ms: u32, frame: &mut [u32; 2]) {
+    let phase = ms.checked_div(item.audio_volume).unwrap_or(0) & 1;
     match item.visual_effect {
         42 if active => frame[0] += 1,
         4 | 10 if !matches!(item.action, 11 | 39) => match item.texture_type {
@@ -486,7 +552,6 @@ pub fn timed_world_frame(
         },
         _ => {}
     }
-    frame
 }
 
 fn extra_bytes(tile: &Tile, wanted: u8) -> Option<&[u8]> {
@@ -725,6 +790,40 @@ mod tests {
 #[cfg(test)]
 mod map_tests {
     use super::*;
+    /// 5.43 PickVisualOnTheFly 140ad8700: backgrounds reach the shared effect pass.
+    #[test]
+    fn animated_backgrounds_follow_543_effect_pass() {
+        let (mut w, mut db) = fixture();
+        let ms = std::time::Duration::from_millis;
+        w.tiles[12].background = 1;
+        let bg = |w: &World, db: &ItemDatabase, t| timed_world_frame(w, db, 12, true, ms(t));
+        assert_eq!(bg(&w, &db, 0), [8, 20]);
+        // ANIM (4) alternates columns every effect interval.
+        (db.records[1].visual_effect, db.records[1].audio_volume) = (4, 200);
+        assert_eq!(bg(&w, &db, 0), [8, 20]);
+        assert_eq!(bg(&w, &db, 250), [9, 20]);
+        assert_eq!(bg(&w, &db, 450), [8, 20]);
+        // WAVEY_ANIM (10) on a vertical strip steps a row instead.
+        (db.records[1].visual_effect, db.records[1].texture_type) = (10, 7);
+        assert_eq!(bg(&w, &db, 250)[1], bg(&w, &db, 0)[1] + 1);
+        // NEXT_FRAME_IF_ON (42) needs tile flag 0x40.
+        (db.records[1].visual_effect, db.records[1].texture_type) = (42, 1);
+        assert_eq!(bg(&w, &db, 250), [8, 20]);
+        w.tiles[12].flags |= 0x40;
+        assert_eq!(bg(&w, &db, 250), [9, 20]);
+    }
+    /// 5.43 ChooseVisual_Flag 140d19560 / ChooseVisual_SmartEdge 140d19bf0, E+S+W without N.
+    #[test]
+    fn smart_edge_open_top_row_follows_543() {
+        let open_top = |se: bool, sw: bool| smart_edge([true, se, true, sw, true, false, false, false]);
+        assert_eq!(open_top(false, false), 39);
+        assert_eq!(open_top(false, true), 38);
+        assert_eq!(open_top(true, false), 37);
+        assert_eq!(open_top(true, true), 1);
+        // The mirrored open-bottom row (E+W+N without S) that already matched.
+        let open_bottom = |nw: bool, ne: bool| smart_edge([true, false, false, false, true, nw, true, ne]);
+        assert_eq!([open_bottom(false, false), open_bottom(true, false), open_bottom(false, true)], [42, 41, 40]);
+    }
     #[test]
     fn no_shadow_flag_follows_563() {
         let mut record = item(2, 0);
@@ -1334,5 +1433,175 @@ mod map_tests {
         }
         assert!(joins(0x2964, 0x29a8, 0));
         assert!(!joins(0x29a8, 0x2964, 0));
+    }
+
+    fn solid(width: u32, height: u32, rgba: [u8; 4]) -> crate::assets::TextureData {
+        crate::assets::TextureData {
+            width,
+            height,
+            original_width: width,
+            original_height: height,
+            rgba: rgba.repeat((width * height) as usize),
+        }
+    }
+
+    /// RenderGUIItem / GetFramesFromItemInfo icon cells (5.43 `140aa3670`, 5.63 `1404385e4`,
+    /// `140438eb6`).
+    #[test]
+    fn icon_frame_applies_storage_shoe_and_offhand_rules() {
+        let mut it = item(10, 1);
+        (it.texture_x, it.texture_y) = (2, 3);
+        assert_eq!(icon_frame(&it), [2, 3]);
+        it.texture_type = 6;
+        assert_eq!(icon_frame(&it), [2, 3]);
+        it.texture_type = 10;
+        assert_eq!(icon_frame(&it), [5, 3]);
+        it.texture_type = 0;
+        assert_eq!(icon_frame(&it), [0, 0]);
+        it.texture_type = 11;
+        assert_eq!(icon_frame(&it), [0, 0]);
+        // Shoes: clothes (action 20) on body part 3 double the row.
+        it.texture_type = 1;
+        (it.action, it.clothing_type) = (20, 3);
+        assert_eq!(icon_frame(&it), [2, 6]);
+        it.clothing_type = 2;
+        assert_eq!(icon_frame(&it), [2, 3]);
+        // Only clothes double the row.
+        (it.action, it.clothing_type) = (1, 3);
+        assert_eq!(icon_frame(&it), [2, 3]);
+        // Visual effect 30 (OFFHAND) or item 3200 move one cell right.
+        it.visual_effect = 30;
+        assert_eq!(icon_frame(&it), [3, 3]);
+        it.visual_effect = 0;
+        it.id = 3200;
+        assert_eq!(icon_frame(&it), [3, 3]);
+        it.texture_type = 2;
+        assert_eq!(icon_frame(&it), [7, 4]);
+    }
+
+    #[test]
+    fn icon_source_prefers_the_icon_sheet_and_falls_back_to_the_main_sheet() {
+        use crate::render::Rect;
+        let q = |r: Rect| [r.x, r.y, r.w, r.h];
+        let mut pick = item(98, 1);
+        pick.texture = b"player_handitem.rttex".to_vec();
+        (pick.action, pick.clothing_type, pick.texture_x, pick.texture_y) = (20, 5, 4, 0);
+        assert_eq!(
+            icon_texture_path("player_handitem.rttex").as_deref(),
+            Some("game/player_handitem_icon.rttex")
+        );
+        assert_eq!(icon_texture_path("noextension"), None);
+        let mut textures = std::collections::HashMap::new();
+        textures.insert("game/player_handitem.rttex".to_owned(), solid(256, 256, [255, 0, 0, 255]));
+        // No `_icon` file: the main sheet at the same cell.
+        let (t, src) = icon_source(&textures, &pick).unwrap();
+        assert_eq!(t.rgba[..4], [255, 0, 0, 255]);
+        assert_eq!(q(src), [128., 0., 32., 32.]);
+        textures.insert(
+            "game/player_handitem_icon.rttex".to_owned(),
+            solid(256, 256, [0, 0, 255, 255]),
+        );
+        let (t, src) = icon_source(&textures, &pick).unwrap();
+        assert_eq!(t.rgba[..4], [0, 0, 255, 255]);
+        assert_eq!(q(src), [128., 0., 32., 32.]);
+        // draw_icon paints the icon sheet.
+        let mut c = crate::render::Canvas::new(32, 32);
+        draw_icon(&mut c, &textures, &pick, Rect { x: 0., y: 0., w: 32., h: 32. });
+        assert_eq!(c.pixels[16 * 32 * 4 + 16 * 4..][..4], [0, 0, 255, 255]);
+
+        // A long item (flags2 0x10000) without an `_icon` sheet keeps its 64x32 main frames;
+        // with one, the icon sheet's 32x32 frames.
+        let mut long = item(7424, 1);
+        long.texture = b"player_longhanditem1.rttex".to_vec();
+        (long.texture_x, long.texture_y) = (1, 2);
+        let mut v9 = [0; 16];
+        v9[0] = 0x50000;
+        long.extension_v9 = Some(v9);
+        textures.insert("game/player_longhanditem1.rttex".to_owned(), solid(256, 256, [9; 4]));
+        let (_, src) = icon_source(&textures, &long).unwrap();
+        assert_eq!(q(src), [64., 64., 64., 32.]);
+        let dst = icon_destination(src, Rect { x: 0., y: 0., w: 32., h: 32. });
+        assert_eq!(q(dst), [-16., 0., 64., 32.]);
+        textures.insert("game/player_longhanditem1_icon.rttex".to_owned(), solid(256, 256, [7; 4]));
+        let (_, src) = icon_source(&textures, &long).unwrap();
+        assert_eq!(q(src), [32., 64., 32., 32.]);
+        // Items 5020 and 8306 have 64x64 main frames.
+        let mut big = item(5020, 1);
+        big.texture = b"big.rttex".to_vec();
+        (big.texture_x, big.texture_y) = (1, 1);
+        textures.insert("game/big.rttex".to_owned(), solid(256, 256, [5; 4]));
+        assert_eq!(q(icon_source(&textures, &big).unwrap().1), [64., 64., 64., 64.]);
+    }
+
+    /// RenderFrontArm calls GetTileSheetByID(id, false) (5.63 `140412627`): the held item stays
+    /// on the main sheet even when an `_icon` sheet is loaded.
+    #[test]
+    fn held_item_keeps_the_main_sheet() {
+        let (_, _, mut player) = crate::avatar::tests::scene();
+        let mut db = ItemDatabase { version: 11, records: (0..99).map(|i| item(i, 1)).collect() };
+        let pick = &mut db.records[98];
+        pick.texture = b"player_handitem.rttex".to_vec();
+        (pick.action, pick.clothing_type, pick.texture_x, pick.texture_y) = (20, 5, 4, 0);
+        player.clothing = [0; 9];
+        player.clothing[5] = 98;
+        player.position = [16., 14.];
+        let mut textures = std::collections::HashMap::new();
+        textures.insert("game/player_handitem.rttex".to_owned(), solid(256, 256, [255, 0, 0, 255]));
+        textures.insert(
+            "game/player_handitem_icon.rttex".to_owned(),
+            solid(256, 256, [0, 0, 255, 255]),
+        );
+        let mut c = crate::render::Canvas::new(128, 128);
+        let camera = crate::avatar::Camera { origin: [0., 0.], zoom: 2. };
+        crate::avatar_render::draw(&mut c, &textures, &camera, &player, &db);
+        let px = |p: &[u8]| p[..3] == [255, 0, 0] && p[3] > 0;
+        assert!(c.pixels.chunks_exact(4).any(px), "held item drew no main-sheet pixel");
+        assert!(!c.pixels.chunks_exact(4).any(|p| p[2] > 200 && p[0] < 50 && p[3] > 0));
+    }
+
+    /// Installed 5.63 assets (read only): item 98's icon is the upright pick in
+    /// `player_handitem_icon.rttex` cell (4,0), not the held pose of the main sheet.
+    #[test]
+    fn installed_pickaxe_icon_samples_the_icon_sheet() {
+        let Some(root) = std::env::var_os("LOCALAPPDATA")
+            .map(|v| std::path::PathBuf::from(v).join("Growtopia"))
+            .filter(|r| r.join("cache/items.dat").is_file())
+        else {
+            return;
+        };
+        let load = |path: &str| {
+            crate::assets::load_texture(root.join("cache").join(path))
+                .or_else(|_| crate::assets::load_texture(root.join(path)))
+                .ok()
+        };
+        let Some(icon) = load("game/player_handitem_icon.rttex") else { return };
+        let db = ItemDatabase::parse_offline(&std::fs::read(root.join("cache/items.dat")).unwrap())
+            .unwrap();
+        let mut textures = std::collections::HashMap::new();
+        textures.insert("game/player_handitem.rttex".to_owned(), load("game/player_handitem.rttex").unwrap());
+        textures.insert("game/player_handitem_icon.rttex".to_owned(), icon);
+        let bbox = |item: &ItemInfo| {
+            let (t, src) = icon_source(&textures, item).unwrap();
+            assert!(std::ptr::eq(t, &textures["game/player_handitem_icon.rttex"]));
+            let (mut x0, mut y0, mut x1, mut y1) = (32, 32, 0, 0);
+            for y in 0..32 {
+                for x in 0..32 {
+                    // RTTEX rows start at the bottom (OpenGL origin), as Canvas samples them.
+                    let (px, py) = (src.x as usize + x, src.y as usize + y);
+                    let row = t.height as usize - 1 - py;
+                    if t.rgba[(row * t.width as usize + px) * 4 + 3] > 0 {
+                        (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
+                    }
+                }
+            }
+            (src, [x0, y0, x1, y1])
+        };
+        let (src, b) = bbox(&db.records[98]);
+        assert_eq!([src.x, src.y], [128., 0.]);
+        // Opaque box measured in the evidence (results-2026-12-19.txt): (9, 9)-(22, 24).
+        assert_eq!(b, [9, 9, 22, 24]);
+        let (src, b) = bbox(&db.records[1438]);
+        assert_eq!([src.x, src.y], [128., 224.]);
+        assert_eq!(b, [8, 7, 23, 24]);
     }
 }

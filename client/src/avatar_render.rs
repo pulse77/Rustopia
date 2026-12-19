@@ -123,7 +123,9 @@ fn outfit_layers<'a>(
         };
         layer.anchor[0] += head[0] * share;
         layer.anchor[1] += head[1] * share;
-        if !shadow && effect == 14 && matches!(slot, 2 | 4) {
+        // SKINTINT (14): 5.43 RenderShirt 140a8bf40 (AR:16006) and RenderFaceItem 140a803e0
+        // (AR:10391) take the skin colour; RenderPants 140a8a3d0 has no skin parameter.
+        if !shadow && effect == 14 && matches!(slot, 1 | 4) {
             layer.tint = skin;
         }
         // Common two-frame animations use the shared 200 ms clock.
@@ -299,11 +301,9 @@ fn outfit_layers<'a>(
             result.push(lids);
         }
     }
-    result.extend(wearable(1));
-    result.extend(wearable(2));
     // Native zero-footwear: texture250 + metadata832. Paired feet share a column;
     // the two rows select right/left bare feet. Adjacent columns are DIFFERENT shoes.
-    if let Some(shoe) = wearable(3) {
+    let push_shoes = |result: &mut Vec<Layer<'a>>| if let Some(shoe) = wearable(3) {
         for i in 0..2 {
             let mut foot = Layer::base(
                 shoe.asset,
@@ -334,7 +334,22 @@ fn outfit_layers<'a>(
                 }
             }
         }
+    };
+    // 5.43 AvatarRenderer::Render 140a71f70 (AR:4303-4390), ordinary path: shoes unless
+    // IsForeground (item flag 0x2000, 140c992b0), pants, foreground shoes, shirt, then the
+    // chest item. Mount and vehicle shoe special cases are not reproduced.
+    let shoes_in_front = db
+        .records
+        .get(player.clothing[3] as usize)
+        .is_some_and(|item| item.flags & 0x2000 != 0);
+    if !shoes_in_front {
+        push_shoes(&mut result);
     }
+    result.extend(wearable(2));
+    if shoes_in_front {
+        push_shoes(&mut result);
+    }
+    result.extend(wearable(1));
     result.extend(wearable(8));
     // 1400da838 puts glasses above ordinary hair for effects 15..17.
     let hair_over_face = !db
@@ -666,6 +681,66 @@ mod tests {
             .unwrap();
     }
 
+    fn clothing_scene() -> (ItemDatabase, Player) {
+        let (_, mut db, mut player) = crate::avatar::tests::scene();
+        db.records.resize(5, db.records[1].clone());
+        for (id, name) in [(1, "shirt"), (2, "pants"), (3, "shoes"), (4, "face")] {
+            db.records[id].id = id as u32;
+            db.records[id].texture = format!("{name}.rttex").into_bytes();
+        }
+        player.clothing[1] = 1;
+        player.clothing[2] = 2;
+        player.clothing[3] = 3;
+        player.clothing[4] = 4;
+        (db, player)
+    }
+    fn clothing_order(db: &ItemDatabase, player: &Player) -> Vec<String> {
+        let mut order: Vec<String> = Vec::new();
+        for layer in layers(player, db, [0., 0.], false) {
+            if matches!(layer.asset, "shirt.rttex" | "pants.rttex" | "shoes.rttex")
+                && order.last().map(String::as_str) != Some(layer.asset)
+            {
+                order.push(layer.asset.into());
+            }
+        }
+        order
+    }
+    /// 5.43 AvatarRenderer::Render 140a71f70 (AR:4303-4390): shoes, pants, shirt; shoes with
+    /// item flag 0x2000 (IsForeground) move above the pants but stay under the shirt.
+    #[test]
+    fn clothing_layers_follow_543_order() {
+        let (mut db, player) = clothing_scene();
+        assert_eq!(clothing_order(&db, &player), ["shoes.rttex", "pants.rttex", "shirt.rttex"]);
+        db.records[3].flags |= 0x2000;
+        assert_eq!(clothing_order(&db, &player), ["pants.rttex", "shoes.rttex", "shirt.rttex"]);
+        // Both feet are still drawn.
+        let feet = layers(&player, &db, [0., 0.], false)
+            .iter()
+            .filter(|l| l.asset == "shoes.rttex")
+            .count();
+        assert_eq!(feet, 2);
+    }
+    /// SKINTINT (14) colours the shirt (RenderShirt AR:16006) and the face item
+    /// (RenderFaceItem AR:10391), never the pants.
+    #[test]
+    fn skin_tint_effect_colours_shirt_and_face_item_like_543() {
+        let (mut db, mut player) = clothing_scene();
+        player.skin = 0x8295c3ff;
+        let skin = color(player.skin);
+        for id in 1..=4 {
+            db.records[id].visual_effect = 14;
+        }
+        let list = layers(&player, &db, [0., 0.], false);
+        let tint = |asset: &str| list.iter().find(|l| l.asset == asset).unwrap().tint;
+        assert_eq!(tint("shirt.rttex"), skin);
+        assert_eq!(tint("face.rttex"), skin);
+        assert_eq!(tint("pants.rttex"), WHITE);
+        assert_eq!(tint("shoes.rttex"), WHITE);
+        // Without the effect the shirt keeps the plain clothing colour.
+        db.records[1].visual_effect = 0;
+        let list = layers(&player, &db, [0., 0.], false);
+        assert_eq!(list.iter().find(|l| l.asset == "shirt.rttex").unwrap().tint, WHITE);
+    }
     #[test]
     fn equipped_pants_add_a_layer_in_both_passes() {
         let (_, mut db, mut player) = crate::avatar::tests::scene();

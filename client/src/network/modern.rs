@@ -5,6 +5,13 @@ use std::net::{IpAddr, SocketAddr};
 
 // Values observed in the working 5.62 reference transfer login. These are
 // client metadata, not account or consent choices.
+// fz/zf rule (confirmed for 5.63, 0x140814040 / 0x14081628d): fz is the size of
+// Growtopia.exe and zf the no-NUL HashString (`official_login::hash_bytes`) of its
+// bytes, computed by docs/evidence/5.43-audit-5.63-check/networking/fz-zf.py. They
+// change with every client build and MUST be recomputed after each client update.
+// Still the 5.62 values: the 5.63 check computed fz 21217272 / zf -1139911950 from
+// the installed executable at the dump's module path, but could not tie that file to
+// a proven 5.63 build (the packed EXE cannot be byte-matched to the dump).
 const TRANSFER_FZ: i32 = 47_142_936;
 const TRANSFER_CBITS: i32 = 1_536;
 const TRANSFER_ZF: i32 = -821_693_372;
@@ -104,6 +111,28 @@ fn set_field(text: &str, key: &str, value: &str) -> String {
     }
     output
 }
+/// Packet-24 parm1: the space-separated app names of acceptance slot 4, summed as
+/// `HashString(name, 0)` without the NUL step, mod 2^32. An empty token ends the list.
+pub(super) fn app_check_sum(list: &[u8]) -> u32 {
+    list.split(|&b| b == b' ')
+        .take_while(|name| !name.is_empty())
+        .fold(0u32, |sum, name| {
+            sum.wrapping_add(crate::network::official_login::hash_bytes(name))
+        })
+}
+/// The 0x38-byte packet: type 0x18, destNetID (+4) -1 because `IsAppInstalled`
+/// (0x1405ba9d0) always returns false on Windows, parm1 (+0x14) the slot-4 sum.
+pub(super) fn app_check_packet(list: &[u8]) -> Vec<u8> {
+    let mut packet = crate::interaction::request(24, app_check_sum(list), [0., 0.], [0, 0]);
+    packet[8..12].copy_from_slice(&(-1i32).to_le_bytes());
+    packet
+}
+fn remove_field(text: &str, key: &str) -> String {
+    text.lines()
+        .filter(|line| line.split_once('|').is_none_or(|(k, _)| k != key))
+        .map(|line| format!("{line}\n"))
+        .collect()
+}
 fn int(value: &Option<Variant>) -> Result<i32, String> {
     match value {
         Some(Variant::Int(n)) => Ok(*n),
@@ -148,16 +177,13 @@ impl Session {
             })
     }
 
-    // Captured subtype-24 validation word; independent of the accepted item hash.
-    // Its native producer is not yet recovered.
-    pub(super) fn send_modern_validation(&mut self) {
-        if self.modern_validation_sent {
-            return;
+    /// Game packet 24 (app check) from 5.63 `OnInitialLogonAccepted` (0x140b08360),
+    /// sent on every accept right after `ConnectOnLogonAccepted`. Nothing is sent
+    /// unless acceptance slot 4 is a string (0x140b085b9).
+    pub(super) fn send_app_check(&mut self, slots: &[Option<Variant>; 7]) {
+        if let Some(Variant::String(list)) = &slots[4] {
+            self.outgoing.push_back(app_check_packet(list));
         }
-        let mut packet = crate::interaction::request(24, 1125432991, [0., 0.], [0, 0]);
-        packet[8..12].copy_from_slice(&(-1i32).to_le_bytes());
-        self.outgoing.push_back(packet);
-        self.modern_validation_sent = true;
     }
     pub fn has_redirect(&self) -> bool {
         self.redirect.is_some()
@@ -204,8 +230,10 @@ impl Session {
             if let Some(session) = &self.options.auth_session {
                 // Captured 5.62 initial token packet: protocol, ltoken,
                 // platformID and adc, with no game_version or requestedName.
+                // platformID is `GetEmulatedPlatformID`,`Is64BitWindows`,"1": 5.63 token
+                // builder 0x140811990 and dump data give 0,1,1 (5.59 native capture agrees).
                 return Ok(format!(
-                    "protocol|{}\nltoken|{}\nplatformID|0\nadc|0\n",
+                    "protocol|{}\nltoken|{}\nplatformID|0,1,1\nadc|0\n",
                     self.profile.number(),
                     session.token.as_str()
                 ));
@@ -228,12 +256,22 @@ impl Session {
                 .as_deref()
                 .filter(|name| !name.is_empty())
                 .unwrap_or(&session.account.name);
-            let token = route
-                .token
-                .map(|token| token.to_string())
-                .unwrap_or_else(|| "-1".into());
-            let uuid = route.uuid.as_deref().unwrap_or("-1");
-            let door = if route.door.is_empty() { "0" } else { &route.door };
+            // 5.63 transfer builder 0x140812790 writes user and token only when
+            // nonzero (0x140812ada, 0x140812cfb) and UUIDToken and doorID only when
+            // non-empty (0x140812f1e, 0x1408130d8). No -1/0 placeholders.
+            let mut ids = String::new();
+            if route.user != 0 {
+                ids.push_str(&format!("user|{}\n", route.user));
+            }
+            if let Some(token) = route.token.filter(|&token| token != 0) {
+                ids.push_str(&format!("token|{token}\n"));
+            }
+            if let Some(uuid) = route.uuid.as_deref().filter(|uuid| !uuid.is_empty()) {
+                ids.push_str(&format!("UUIDToken|{uuid}\n"));
+            }
+            if !route.door.is_empty() {
+                ids.push_str(&format!("doorID|{}\n", route.door));
+            }
             let meta = self.options.meta.as_deref().unwrap_or("");
             let age = self.options.player_age.unwrap_or(22);
             let gdpr = self.options.gdpr.unwrap_or(1);
@@ -247,14 +285,13 @@ impl Session {
             );
             // Field order and shape follow the working reference RedirectPacket.
             return Ok(format!(
-                "tankIDName|{account_name}\ntankIDPass|\nrequestedName|\nf|1\nprotocol|{protocol}\ngame_version|{version}\nfz|{TRANSFER_FZ}\ncbits|{TRANSFER_CBITS}\nplayer_age|{age}\nGDPR|{gdpr}\nFCMToken|\ncategory|_-5100\ntotalPlaytime|0\nklv|{klv}\nhash2|{}\nmeta|{meta}\nfhash|{TRANSFER_FHASH}\nrid|{}\nplatformID|0,1,1\ndeviceVersion|0\ncountry|ma\nhash|{}\nmac|{}\nwk|{}\nzf|{TRANSFER_ZF}\nlmode|{}\nuser|{}\ntoken|{token}\nUUIDToken|{uuid}\ndoorID|{door}\naat|2\n",
+                "tankIDName|{account_name}\ntankIDPass|\nrequestedName|\nf|1\nprotocol|{protocol}\ngame_version|{version}\nfz|{TRANSFER_FZ}\ncbits|{TRANSFER_CBITS}\nplayer_age|{age}\nGDPR|{gdpr}\nFCMToken|\ncategory|_-5100\ntotalPlaytime|0\nklv|{klv}\nhash2|{}\nmeta|{meta}\nfhash|{TRANSFER_FHASH}\nrid|{}\nplatformID|0,1,1\ndeviceVersion|0\ncountry|ma\nhash|{}\nmac|{}\nwk|{}\nzf|{TRANSFER_ZF}\nlmode|{}\n{ids}aat|2\n",
                 self.device.hash2,
                 self.device.rid,
                 self.device.hash,
                 self.device.mac,
                 self.device.wk,
                 route.lmode,
-                route.user
             ));
         }
         let mut text = if let TransferSource::Template(template) = source {
@@ -270,11 +307,15 @@ impl Session {
         };
         text = set_field(&text, "protocol", &self.profile.number().to_string());
         text = set_field(&text, "game_version", self.profile.version());
-        text = set_field(&text, "user", &route.user.to_string());
+        text = if route.user != 0 {
+            set_field(&text, "user", &route.user.to_string())
+        } else {
+            remove_field(&text, "user")
+        };
         text = set_field(&text, "f", "1");
         text = set_field(&text, "requestedName", "");
         text = set_field(&text, "tankIDPass", "");
-        if let Some(token) = route.token {
+        if let Some(token) = route.token.filter(|&token| token != 0) {
             text = set_field(&text, "token", &token.to_string());
         }
         if let Some(uuid) = &route.uuid {
@@ -284,11 +325,7 @@ impl Session {
         if !route.door.is_empty() {
             text = set_field(&text, "doorID", &route.door);
         } else {
-            text = text
-                .lines()
-                .filter(|l| !l.starts_with("doorID|"))
-                .map(|l| format!("{l}\n"))
-                .collect();
+            text = remove_field(&text, "doorID");
         }
         Ok(text)
     }
@@ -322,7 +359,10 @@ impl Session {
         self.interaction_hint.clear();
         self.admission_timeout_detail = None;
         self.admission = Default::default();
-        self.modern_validation_sent = false;
+        // 5.63 `OnSendToServer` writes slot 5 to logonMode (+0xf0, 0x140b0bb09).
+        // The new connection is not logged on until its own acceptance.
+        self.logon_mode = self.transfer.as_ref().map_or(0, |route| route.lmode);
+        self.logged_on = false;
         self.trade = None;
         self.world = None;
         self.spawn_position = None;
@@ -666,7 +706,10 @@ impl Session {
         }
         Ok(self.inventory.select(id))
     }
+    /// User quit (`Kill`): sends `action|quit`. A later disconnect never reconnects.
     pub fn quit(&mut self) {
+        self.quitting = true;
+        self.reconnect = None;
         if !matches!(self.state, State::Disconnected | State::Failed(_)) {
             self.outgoing.push_back(wire::text_packet(3, "action|quit"));
         }

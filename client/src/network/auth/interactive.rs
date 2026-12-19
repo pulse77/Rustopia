@@ -83,6 +83,31 @@ impl Attempt {
         ))
     }
 
+    /// Reconnect with an existing session: server discovery only, then the same
+    /// token. The route comes from the new discovery response.
+    #[cfg(windows)]
+    pub fn reconnect(id: u64, session: AuthSession) -> Self {
+        Self::Live(spawn_job(
+            id,
+            Duration::from_secs(90),
+            Default::default(),
+            move |cancel| {
+                let route = official_login::route(cancel).map_err(|failure| {
+                    if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+                        return AuthError::Cancelled;
+                    }
+                    failure.record();
+                    if failure.retryable() {
+                        AuthError::Unavailable(failure.message())
+                    } else {
+                        AuthError::Failed(failure.message())
+                    }
+                })?;
+                live_admission(route.endpoint, route.meta, session)
+            },
+        ))
+    }
+
     pub fn id(&self) -> u64 {
         match self {
             Self::Private(job) => job.id(),

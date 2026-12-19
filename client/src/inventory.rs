@@ -30,7 +30,26 @@ pub struct Inventory {
     /// `action|itemfavourite` requests in flight (entry +0x15) and when they were sent
     /// (+0x18, app tick). A request older than 1000 ms no longer blocks another.
     pub favourite_pending: BTreeMap<u16, std::time::Duration>,
+    /// Quick-slot work owed to the HUD, which holds the four slots (native PlayerItems
+    /// +0x50..+0x56). Recorded here because the session replaces or edits this list
+    /// without the HUD; `Hud::sync_quick_slots` drains it once per frame.
+    pub quick_events: Vec<QuickSlotEvent>,
 }
+
+/// Why the quick slots must change (5.63 callers of the PlayerItems quick-slot routines).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum QuickSlotEvent {
+    /// Packet 9 snapshot: sort, RemoveAnyIllegalQuickTools 140687d60, then
+    /// FillBlankQuickToolSlotsWithStuff 140686200 (calls at 140566fad/140566fc3).
+    Snapshot,
+    /// A local pickup (packet 14 path 140567320) runs UpdateQuickSlotsWithUsedItem.
+    PickedUp(u16),
+    /// RemoveItem 140687f00 emptied this stack: clear every slot holding it.
+    Removed(u16),
+}
+
+/// Pending events kept when no HUD drains them (headless probes).
+const MAX_QUICK_EVENTS: usize = 256;
 
 impl Default for Inventory {
     fn default() -> Self {
@@ -43,6 +62,7 @@ impl Default for Inventory {
             favourites: Default::default(),
             favourite_limit: None,
             favourite_pending: BTreeMap::new(),
+            quick_events: Vec::new(),
         }
     }
 }
@@ -148,6 +168,7 @@ impl Inventory {
         }
         // 5.63 packet 9 (0x140566f97) sorts the list after reading it.
         inventory.sort(items);
+        inventory.quick_event(QuickSlotEvent::Snapshot);
         Ok(inventory)
     }
 
@@ -248,6 +269,7 @@ impl Inventory {
             if stack.amount == 0 {
                 self.stacks.remove(&id);
                 self.order.retain(|other| *other != id);
+                self.quick_event(QuickSlotEvent::Removed(id));
             }
         }
         self.reset_missing_selection();
@@ -281,7 +303,16 @@ impl Inventory {
         if new {
             self.sort(items);
         }
+        // 5.63 140567320 (5.43 GameLogicComponent.c:17574): every local pickup.
+        self.quick_event(QuickSlotEvent::PickedUp(id));
         Ok(())
+    }
+
+    fn quick_event(&mut self, event: QuickSlotEvent) {
+        if self.quick_events.len() >= MAX_QUICK_EVENTS {
+            self.quick_events.remove(0);
+        }
+        self.quick_events.push(event);
     }
 
     fn reset_missing_selection(&mut self) {
@@ -373,6 +404,97 @@ pub const MAX_STACKS: usize = 477;
 /// 5.63 140668800 holds the list {112, 12250}; 2.994 140289cac tested Gems alone.
 pub fn currency(id: u16) -> bool {
     matches!(id, 112 | 12250)
+}
+
+/// The four quick-tool slots (PlayerItems +0x50, `i16` each; 0 = empty).
+pub type QuickSlots = [Option<u16>; 4];
+
+/// 5.63 `ItemInfo+4` (item type) for quick-slot rules; `None` for unknown metadata.
+fn item_type(items: Option<&ItemDatabase>, id: u16) -> Option<u8> {
+    items?.records.get(id as usize).map(|item| item.action)
+}
+
+/// 5.63 UpdateQuickSlotsWithUsedItem 140688b10 (5.43 PlayerItems 140cbb4f0). Called on
+/// inventory selection and on a local pickup. `in_ftue` is IsInFTUE (1405522f0), which puts
+/// the fist in slot 0 for 18/32/9638.
+pub fn update_quick_slots_with_used_item(
+    slots: &mut QuickSlots,
+    id: u16,
+    items: Option<&ItemDatabase>,
+    in_ftue: bool,
+) {
+    // Item 0, the currencies (140668800), 980 (Profile) and 9186 (Royal Winter Seal).
+    if id == 0 || currency(id) || matches!(id, 980 | 9186) {
+        return;
+    }
+    // Fist, wrench and the weapon icon 9638 share slot 0; tested before the item lookup.
+    if matches!(id, 18 | 32 | 9638) {
+        slots[0] = Some(if in_ftue { 18 } else { id });
+        return;
+    }
+    let kind = item_type(items, id);
+    // Clothes (20), artifacts (107), Beginner Growpedia (6336), components (37),
+    // commands (114), root cuttings (129) and pet fish (64) never enter a slot.
+    if matches!(kind, Some(20 | 107)) || id == 6336 || matches!(kind, Some(37 | 114 | 129 | 64))
+    {
+        return;
+    }
+    if slots.contains(&Some(id)) {
+        return;
+    }
+    // The first of slots 1-3 that is empty (or already this ID) takes it ...
+    if let Some(slot) = (1..4).find(|&i| slots[i].is_none() || slots[i] == Some(id)) {
+        slots[slot] = Some(id);
+        return;
+    }
+    // ... otherwise the oldest leaves: 1 <- 2 <- 3, and the new item goes to 3.
+    slots[1] = slots[2];
+    slots[2] = slots[3];
+    slots[3] = Some(id);
+}
+
+/// 5.63 FillBlankQuickToolSlotsWithStuff 140686200 (5.43 140cb8bb0). Each empty slot takes
+/// the next listed item; the list walk resumes where the previous slot stopped. Skips
+/// clothes (20), artifacts (107), items already slotted and types 0, 1 and 44. Unknown
+/// metadata reads as item 0 (type 0) natively, so it is skipped too.
+pub fn fill_blank_quick_slots(slots: &mut QuickSlots, inventory: &Inventory, items: &ItemDatabase) {
+    let listed = inventory.listed();
+    let mut walk = listed.iter().copied();
+    for slot in 0..4 {
+        if slots[slot].is_some() {
+            continue;
+        }
+        let found = walk.by_ref().find(|&id| {
+            let kind = item_type(Some(items), id).unwrap_or(0);
+            id != 0xffff
+                && !matches!(kind, 20 | 107)
+                && !slots.contains(&Some(id))
+                && !matches!(kind, 0 | 1 | 44)
+        });
+        match found {
+            Some(id) => slots[slot] = Some(id),
+            None => return,
+        }
+    }
+}
+
+/// 5.63 RemoveAnyIllegalQuickTools 140687d60 (5.43 140cba800): clear each slot whose item
+/// is no longer listed.
+pub fn remove_illegal_quick_slots(slots: &mut QuickSlots, inventory: &Inventory) {
+    for slot in slots.iter_mut() {
+        if slot.is_some_and(|id| id != 0 && !inventory.stacks.contains_key(&id)) {
+            *slot = None;
+        }
+    }
+}
+
+/// 5.63 RemoveItem 140687f00 (140687fcf..140687ffd): an emptied stack leaves every slot.
+pub fn clear_quick_slots(slots: &mut QuickSlots, id: u16) {
+    for slot in slots.iter_mut() {
+        if *slot == Some(id) {
+            *slot = None;
+        }
+    }
 }
 
 #[cfg(test)]

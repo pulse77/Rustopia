@@ -138,6 +138,37 @@ fn serialized_locks_keep_signed_ids_parent_precedence_and_bounds() {
     assert!(World::parse(&wire_map(&[wire_tile(242, 0, 1, &oversized)]), &items).is_err());
 }
 
+/// 5.63 IsWorldLock 14066a950: the 23 IDs of 5.43 140c9b5e0 plus 16014, for every profile.
+#[test]
+fn world_lock_ids_follow_the_5_63_list_for_every_profile() {
+    use crate::protocol::ProtocolVersion;
+    use crate::world::{is_world_lock, is_world_lock_for_profile};
+    let native = [
+        242, 1796, 7188, 2408, 2950, 4428, 4802, 5260, 5814, 5980, 8470, 9640, 10410, 11072,
+        11550, 11586, 14296, 14536, 14538, 11902, 12654, 13200, 13636, 16014,
+    ];
+    assert_eq!((0..=u16::MAX).filter(|&id| is_world_lock(id)).count(), native.len());
+    for id in native {
+        for profile in [ProtocolVersion::Legacy2994, ProtocolVersion::Modern562] {
+            assert!(is_world_lock_for_profile(id, profile), "{id} {profile:?}");
+        }
+    }
+    for id in [202, 4994, 16012, 16016] {
+        assert!(!is_world_lock(id), "{id}");
+    }
+    // A Pax Romana Lock (16014) and a previously missing 10410 become the world lock.
+    let (mut world, _, _) = scene();
+    for (index, id) in [(18, 10410), (20, 16014)] {
+        world.tiles[index].foreground = id;
+        world.tiles[index].extra = Some(lock(99, vec![]));
+    }
+    world.refresh_world_lock();
+    assert_eq!(world.world_lock, Some(20));
+    world.tiles[20].foreground = 202;
+    world.refresh_world_lock_for_profile(ProtocolVersion::Modern562);
+    assert_eq!(world.world_lock, Some(18));
+}
+
 #[test]
 fn guild_network_tail_uses_v9_property_word_not_initial_item_flags() {
     let (_, items, _) = scene();

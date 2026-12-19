@@ -25,6 +25,62 @@ mod tests {
     }
 
     #[test]
+    fn smalltext_uses_27_lines_per_screen_and_forced_variants_keep_20() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../gameFiles/Growtopia v2-994");
+        if !root.is_dir() {
+            return;
+        }
+        let res = Resources::load(&root).unwrap();
+        let dialog = Dialog::parse_for_profile(
+            b"add_smalltext|Small|left|\nadd_smalltext_forced|Forced|left|\nadd_smalltext_forced_alpha|Alpha|0.5|left|\nadd_textbox|Box|left|\nend_dialog|x||OK",
+            crate::protocol::ProtocolVersion::Modern562,
+        )
+        .unwrap();
+        let (rows, _) = layout(&dialog, &res);
+        // 140734970 loads 27.0 lines per screen; 140734110 loads 20.0 (768 logical px).
+        assert!((rows[0].height - 768. / 27.).abs() < 0.001);
+        assert!((rows[0].height - 28.444445).abs() < 0.001);
+        for row in &rows[1..] {
+            assert_eq!(row.height, 38.4);
+        }
+    }
+    #[test]
+    fn new_563_controls_draw_with_reachable_hits() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../gameFiles/Growtopia v2-994");
+        if !root.is_dir() {
+            return;
+        }
+        let res = Resources::load(&root).unwrap();
+        let dialog = Dialog::parse_for_profile(
+            b"add_label_with_icon_button|big|Dirt|left|2|pick|\nadd_rating_item|stars|maxRating:5;defaultRating:2|\nadd_checkicon|tool|Tool|staticBlueFrame|2||0|\nadd_text_box_input|note|Note|a<CR>b|50|3|\nend_dialog|x|Cancel|OK",
+            crate::protocol::ProtocolVersion::Modern562,
+        )
+        .unwrap();
+        let (rows, _) = layout(&dialog, &res);
+        // The five rating icons share one row.
+        let stars: Vec<_> = rows
+            .iter()
+            .filter(|row| matches!(dialog.records[row.record], Record::RatingStar { .. }))
+            .collect();
+        assert_eq!(stars.len(), 5);
+        assert!(stars.iter().all(|row| row.y == stars[0].y));
+        let note = rows.iter().find(|row| matches!(dialog.records[row.record], Record::Input(_))).unwrap();
+        assert!((note.height - (49.92 + 2. * 38.4)).abs() < 0.001);
+        let mut canvas = Canvas::new(1024, 768);
+        let mut icons = Vec::new();
+        draw(&mut canvas, &res, &dialog, &View::default(), 0., |_, id, _| icons.push(id));
+        assert!(icons.contains(&2));
+        for record in [0, 2, 6] {
+            assert!(
+                canvas.hits.iter().any(|hit| hit.action == Action::DialogButton(record)),
+                "record {record}"
+            );
+        }
+        assert!(canvas.hits.iter().any(|hit| hit.action == Action::DialogCheckbox(0)));
+        assert!(canvas.hits.iter().any(|hit| hit.action == Action::DialogInput(0)));
+    }
+
+    #[test]
     fn captured_modern_dialog_gallery_with_original_assets() {
         let workspace = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         let root = workspace.parent().unwrap().join("gameFiles/Growtopia v2-994");
@@ -433,11 +489,27 @@ fn body_width(dialog: &Dialog) -> f32 {
     }
 }
 
+/// 5.63 `add_smalltext` (`140734970`) fits 27 lines per screen where `add_textbox`
+/// (`140734110`) fits 20: 768/27 px per line, font scale 20/27 of the textbox scale.
+const SMALL_TEXT_LINE: f32 = 768. / 27.;
+const SMALL_TEXT_SCALE: f32 = 0.48 * 20. / 27.;
+/// Width reserved for the item icon of an icon button (icon + gap).
+const ICON_BUTTON: f32 = 64.;
+/// Rating icon size and horizontal step (icon + 5.43 default `spacer` 15).
+const RATING_ICON: f32 = 59.076923;
+const RATING_STEP: f32 = RATING_ICON + 15.;
+
+/// Text box height: one 49.92 row, plus 38.4 per extra `add_text_box_input` line.
+fn input_height(dialog: &Dialog, index: usize) -> f32 {
+    49.92 + dialog.input_lines(index).map_or(0., |lines| (lines.max(1) - 1) as f32 * 38.4)
+}
+
 fn layout(dialog: &Dialog, res: &Resources) -> (Vec<Row>, f32) {
     let body_width = body_width(dialog);
     let mut y = 5.;
     let mut rows = Vec::new();
     let mut column = 0;
+    let mut star_y = y;
     for (index, record) in dialog.records.iter().enumerate() {
         if dialog.popup_name.as_deref() == Some("WrenchMenu")
             && let Record::Button { name, text } = record
@@ -465,6 +537,25 @@ fn layout(dialog: &Dialog, res: &Resources) -> (Vec<Row>, f32) {
             column = 0;
             y += 116.;
         }
+        // The rating entity itself only carries the submitted value.
+        if matches!(record, Record::Rating(_)) {
+            continue;
+        }
+        // 5.43 AddRatingItem places the icons in one row, `spacer` (default 15) apart.
+        if let Record::RatingStar { value, .. } = record {
+            if *value == 1 {
+                star_y = y;
+                y += RATING_ICON + 5.;
+            }
+            rows.push(Row {
+                column: Some((*value - 1).max(0) as usize),
+                record: index,
+                y: star_y,
+                height: RATING_ICON,
+                text: String::new(),
+            });
+            continue;
+        }
         let (text, height) = match record {
             Record::Spacer { big } => (
                 String::new(),
@@ -476,7 +567,8 @@ fn layout(dialog: &Dialog, res: &Resources) -> (Vec<Row>, f32) {
             ),
             Record::Button { text, .. } | Record::Link { text, .. } => {
                 y += 5.;
-                let text = wrap(res, text, 0.61538464, body_width - 60.);
+                let icon = if dialog.record_icon(index).is_some() { ICON_BUTTON } else { 0. };
+                let text = wrap(res, text, 0.61538464, body_width - 60. - icon);
                 let height = text.lines().count().max(1) as f32 * 49.23077 + 18.;
                 (text, height)
             }
@@ -489,11 +581,18 @@ fn layout(dialog: &Dialog, res: &Resources) -> (Vec<Row>, f32) {
                 let height = text.lines().count().max(1) as f32 * 38.4;
                 (text, height)
             }
+            Record::SmallText { text, .. } => {
+                let text = wrap(res, text, SMALL_TEXT_SCALE, body_width - 17.);
+                let height = text.lines().count().max(1) as f32 * SMALL_TEXT_LINE;
+                (text, height)
+            }
+            Record::Rating(_) | Record::RatingStar { .. } => unreachable!("handled above"),
             Record::Image { caption, .. } => (wrap(res, caption, 0.48, body_width - 17.), 115.),
             Record::Input(index) => {
                 y += 5.;
                 let text = wrap(res, &dialog.inputs[*index].label, 0.48, body_width * 0.5);
-                let height = (text.lines().count().max(1) as f32 * 38.4 + 10.).max(49.92);
+                let box_height = input_height(dialog, *index);
+                let height = (text.lines().count().max(1) as f32 * 38.4 + 10.).max(box_height);
                 (text, height)
             }
             Record::Checkbox(index) => {
@@ -521,7 +620,7 @@ fn layout(dialog: &Dialog, res: &Resources) -> (Vec<Row>, f32) {
             text,
         });
         y += height;
-        if matches!(record, Record::Textbox { .. }) {
+        if matches!(record, Record::Textbox { .. } | Record::SmallText { .. }) {
             y += 5.;
         }
         if matches!(record, Record::Checkbox(_)) {
@@ -652,14 +751,16 @@ pub fn draw(
                     }
                     continue;
                 }
-                let budget = body_width - 40.;
+                let item = dialog.record_icon(row.record);
+                let icon_width = if item.is_some() { ICON_BUTTON } else { 0. };
+                let budget = body_width - 40. - icon_width;
                 let scale = 0.61538464
                     * ((budget - 20.) / width(res, &row.text, 0.61538464).max(1.)).min(1.);
                 let r = Rect {
                     // Text starts at cursor+(20,5); border subtracts(10,6).
                     x: body.x + 10. * s,
                     y: top - 6. * s,
-                    w: (width(res, &row.text, scale) + 20.) * s,
+                    w: (width(res, &row.text, scale) + 20. + icon_width) * s,
                     h: row.height * s,
                 };
                 c.nine_slice(
@@ -668,10 +769,23 @@ pub fn draw(
                     [135, 184, 204, 255],
                     6. * s,
                 );
+                if let Some(id) = item {
+                    let size = (row.height - 12.).min(ICON_BUTTON - 8.);
+                    icon(
+                        c,
+                        id,
+                        Rect {
+                            x: r.x + 8. * s,
+                            y: r.y + (row.height - size) * 0.5 * s,
+                            w: size * s,
+                            h: size * s,
+                        },
+                    );
+                }
                 c.text(
                     &res.big,
                     &row.text,
-                    r.x + 10. * s,
+                    r.x + (10. + icon_width) * s,
                     r.y + 6. * s,
                     scale * s,
                     WHITE,
@@ -766,6 +880,49 @@ pub fn draw(
                 };
                 c.text(&res.big, &row.text, left, top, 0.48 * s, WHITE, false);
             }
+            Record::SmallText { center, .. } => {
+                let left = if *center {
+                    body.x + (body.w - width(res, &row.text, SMALL_TEXT_SCALE) * s) * 0.5
+                } else {
+                    x
+                };
+                c.text(&res.big, &row.text, left, top, SMALL_TEXT_SCALE * s, WHITE, false);
+            }
+            Record::Rating(_) => {}
+            Record::RatingStar { rating, value } => {
+                let Some(state) = dialog.ratings.get(*rating) else { continue };
+                // RatingComponent::GetIconByIndex: index < selectedRating uses the
+                // selected icon.
+                let selected = *value <= state.selected;
+                let r = Rect {
+                    x: x + row.column.unwrap_or(0) as f32 * RATING_STEP * s,
+                    y: top,
+                    w: RATING_ICON * s,
+                    h: RATING_ICON * s,
+                };
+                match if selected { state.selected_icon } else { state.unselected_icon } {
+                    Some(id) => icon(c, id, r),
+                    None => {
+                        // No icon IDs supplied: a plain marker in place of the item icon.
+                        c.rect(r, WHITE);
+                        c.rect(
+                            Rect {
+                                x: r.x + 3. * s,
+                                y: r.y + 3. * s,
+                                w: r.w - 6. * s,
+                                h: r.h - 6. * s,
+                            },
+                            if selected { [253, 204, 4, 255] } else { [39, 125, 159, 255] },
+                        );
+                    }
+                }
+                if r.y >= body.y && r.y + r.h <= body.y + body.h {
+                    c.hits.push(Hit {
+                        rect: r,
+                        action: Action::DialogButton(row.record),
+                    });
+                }
+            }
             Record::Image { path, .. } => {
                 if let Some(texture) = res.textures.get(path) {
                     c.texture(
@@ -819,14 +976,20 @@ pub fn draw(
                 c.text(&res.big, &row.text, x, top + 5. * s, 0.48 * s, WHITE, false);
                 let left = (label + 25.).min(body_width - 50.);
                 // Windows 1401ef618 measures literal 'w' at14035382c, not 'W'.
-                let w = (res.big.text_width("w", 0.48) * input.max_length as f32 + 10.)
-                    .min(body_width - left - 10.)
-                    .max(30.);
+                let lines = dialog.input_lines(*index);
+                let w = if lines.is_some() {
+                    // add_text_box_input wraps inside the remaining width.
+                    body_width - left - 10.
+                } else {
+                    res.big.text_width("w", 0.48) * input.max_length as f32 + 10.
+                }
+                .min(body_width - left - 10.)
+                .max(30.);
                 let r = Rect {
                     x: body.x + left * s,
                     y: top,
                     w: w * s,
-                    h: 49.92 * s,
+                    h: input_height(dialog, *index) * s,
                 };
                 c.rect(r, [39, 125, 159, 210]);
                 crate::world_hud::frame(
@@ -854,20 +1017,18 @@ pub fn draw(
                         [45, 123, 175, 200],
                     );
                 }
-                c.text(
-                    &res.big,
-                    &displayed,
-                    r.x + 8. * s,
-                    r.y + 3. * s,
-                    0.48 * s,
-                    WHITE,
-                    false,
-                );
+                let mut last = displayed.as_str();
+                let mut line_y = r.y + 3. * s;
+                for (number, text) in displayed.split('\n').enumerate() {
+                    line_y = r.y + (3. + number as f32 * 38.4) * s;
+                    c.text(&res.big, text, r.x + 8. * s, line_y, 0.48 * s, WHITE, false);
+                    last = text;
+                }
                 if view.focus == Some(*index) && (time * 2.).fract() < 0.5 {
                     c.rect(
                         Rect {
-                            x: r.x + (8. + width(res, &displayed, 0.48)) * s,
-                            y: r.y + 4. * s,
+                            x: r.x + (8. + width(res, last, 0.48)) * s,
+                            y: line_y + s,
                             w: s,
                             h: 40. * s,
                         },
@@ -890,18 +1051,33 @@ pub fn draw(
                     w: (body_width - 30.) * s,
                     h: row.height * s,
                 };
-                crate::render::checkbox(
-                    c,
-                    res,
-                    Rect {
+                if let Some(id) = dialog.checkbox_icon(*index) {
+                    // add_checkicon: the item icon itself toggles; 5.43 AddButtonIcon sets
+                    // alpha 1.0 when checked and 0.3 when not (approximated by a dim veil).
+                    let r = Rect {
                         x,
-                        y: top + 5. * s,
-                        w: 38.4 * s,
-                        h: 38.4 * s,
-                    },
-                    checkbox.checked,
-                    true,
-                );
+                        y: top + 2. * s,
+                        w: 44. * s,
+                        h: 44. * s,
+                    };
+                    icon(c, id, r);
+                    if !checkbox.checked {
+                        c.rect(r, [39, 125, 159, 180]);
+                    }
+                } else {
+                    crate::render::checkbox(
+                        c,
+                        res,
+                        Rect {
+                            x,
+                            y: top + 5. * s,
+                            w: 38.4 * s,
+                            h: 38.4 * s,
+                        },
+                        checkbox.checked,
+                        true,
+                    );
+                }
                 c.text(
                     &res.big,
                     &row.text,

@@ -348,6 +348,35 @@ mod tests {
         );
         assert_eq!(harvest_countdown(12), "12 secs to harvest");
     }
+    /// 5.63 LoadTileSheetByIDIcon `14044df30` against the installed client (read only).
+    #[test]
+    fn load_item_also_loads_an_existing_icon_sheet() {
+        let Some(root) = std::env::var_os("LOCALAPPDATA")
+            .map(|v| std::path::PathBuf::from(v).join("Growtopia"))
+            .filter(|r| r.join("cache/items.dat").is_file())
+        else {
+            return;
+        };
+        if !root.join("game/player_handitem_icon.rttex").is_file() {
+            return;
+        }
+        let db = ItemDatabase::parse_offline(&std::fs::read(root.join("cache/items.dat")).unwrap())
+            .unwrap();
+        let cache = root.join("cache");
+        let mut renderer = WorldRenderer::default();
+        renderer.load_item(98, &db, &root, &cache).unwrap();
+        assert!(renderer.textures.contains_key("game/player_handitem.rttex"));
+        assert!(renderer.textures.contains_key("game/player_handitem_icon.rttex"));
+        // Dirt's sheet has no `_icon` sibling: remembered as missing, icons use the main sheet.
+        renderer.load_item(2, &db, &root, &cache).unwrap();
+        let dirt = format!("game/{}", String::from_utf8_lossy(&db.records[2].texture));
+        let icon = crate::tile_visuals::icon_texture_path(&dirt[5..]).unwrap();
+        if !root.join(&icon).is_file() && !cache.join(&icon).is_file() {
+            assert!(renderer.missing_icons.contains(&icon));
+            let (t, _) = crate::tile_visuals::icon_source(&renderer.textures, &db.records[2]).unwrap();
+            assert!(std::ptr::eq(t, &renderer.textures[&dirt]));
+        }
+    }
     #[test]
     fn shelf_draws_only_the_assigned_quadrants() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../gameFiles/Growtopia v2-994");
@@ -453,10 +482,67 @@ mod tests {
         assert_eq!(tile_tint(TilePass::Foreground, 0xa000), [255, 0x3c, 255, 255]);
         assert_eq!(tile_tint(TilePass::Foreground, 0xc000), [0x3c, 255, 255, 255]);
         assert_eq!(tile_tint(TilePass::Foreground, 0xe000), [0x3c, 0x3c, 0x3c, 255]);
-        // Paint also reaches the background layer, through its dimming.
-        assert_eq!(tile_tint(TilePass::Background, 0x8000), [42, 42, 180, 255]);
+        // Paint also reaches the background layer, which 5.43 does not dim.
+        assert_eq!(tile_tint(TilePass::Background, 0x8000), [0x3c, 0x3c, 255, 255]);
         // The shadow keeps its own color.
         assert_eq!(tile_tint(TilePass::Shadow, 0xe000), [0, 0, 0, 128]);
+    }
+    #[test]
+    fn backgrounds_are_white_except_flickering_1606_like_543() {
+        use super::{ScreenColor, TilePass, background_flicker, tile_tint};
+        assert_eq!(tile_tint(TilePass::Background, 0), [255; 4]);
+        let mut screen = ScreenColor::default();
+        assert_eq!(screen.value, 200);
+        assert_eq!(background_flicker([255; 4], &screen), [200, 200, 200, 255]);
+        // The random walk stays in 3..=255; below 200 it gains 3 a step, so it hovers near 200.
+        let mut seen = std::collections::BTreeSet::new();
+        let mut sum = 0i64;
+        for _ in 0..10_000 {
+            screen.step();
+            assert!((3..=255).contains(&screen.value), "{}", screen.value);
+            seen.insert(screen.value);
+            sum += i64::from(screen.value);
+        }
+        assert!(seen.len() > 20);
+        assert!((190..=230).contains(&(sum / 10_000)), "{}", sum / 10_000);
+        screen.value = 255;
+        assert_eq!(background_flicker([255, 0x3c, 0x3c, 255], &screen), [255, 0x3c, 0x3c, 255]);
+    }
+    #[test]
+    fn fire_overlay_follows_543_drawwater() {
+        use crate::tile_visuals::{FIRE, WATER};
+        let (mut world, _, _) = crate::avatar::tests::scene();
+        world.width = 3;
+        world.height = 3;
+        let blank = crate::world::Tile { foreground: 0, background: 0, flags: 0, ..world.tiles[0].clone() };
+        world.tiles = vec![blank; 9];
+        let at = std::time::Duration::ZERO;
+        assert!(super::fire_overlay(&world, 1, 1, at).is_none());
+        world.tiles[4].flags = FIRE;
+        // A lone fire: ChooseVisual_Flag cell 12; the map edge does not count as fire.
+        let (centre, frame) = super::fire_overlay(&world, 1, 1, at).unwrap();
+        assert_eq!(frame, 12);
+        // At tick 0 every SinPulseByMS is 0: tile centre, 5 px up.
+        assert_eq!(centre, [48., 43.]);
+        world.tiles[0].flags = FIRE;
+        assert_eq!(super::fire_overlay(&world, 0, 0, at).unwrap().1, 12);
+        // Water, by contrast, treats the map edge as water: W, N and NW set gives cell 8.
+        assert_eq!(crate::tile_visuals::water_frame(&world, 0, 0), 8);
+        // Right and below burn too.
+        world.tiles[5].flags = FIRE;
+        world.tiles[7].flags = FIRE;
+        assert_eq!(super::fire_overlay(&world, 1, 1, at).unwrap().1, 45);
+        world.tiles[8].flags = FIRE;
+        assert_eq!(super::fire_overlay(&world, 1, 1, at).unwrap().1, 5);
+        // Water puts the fire out.
+        world.tiles[4].flags = FIRE | WATER;
+        assert!(super::fire_overlay(&world, 1, 1, at).is_none());
+        // The jitter is a sum of four pulses: |dx| <= 3 and |dy| <= 4.
+        world.tiles[4].flags = FIRE;
+        for ms in (0..5000).step_by(37) {
+            let (c, _) = super::fire_overlay(&world, 1, 1, std::time::Duration::from_millis(ms)).unwrap();
+            assert!((c[0] - 48.).abs() <= 3.01 && (c[1] - 43.).abs() <= 4.01, "{c:?}");
+        }
     }
     #[test]
     fn egg_scale_follows_563() {
@@ -965,6 +1051,9 @@ pub struct WorldRenderer {
     textures: HashMap<String, TextureData>,
     /// Which 32x32 cells of each item atlas have no transparent pixel.
     opaque: HashMap<String, Vec<bool>>,
+    /// `_icon` sheets already looked for and absent, so the lookup happens once per sheet.
+    missing_icons: std::collections::HashSet<String>,
+    pub(crate) screen_color: ScreenColor,
 }
 
 fn opaque_cells(t: &TextureData) -> Vec<bool> {
@@ -1090,15 +1179,84 @@ fn pulse_layer(
 }
 
 fn tile_tint(pass: TilePass, flags: u16) -> [u8; 4] {
+    // 5.43 DrawBackgroundTiles 140ac2c40 (WR.c:5199) passes tile tint 0, so DrawTile
+    // 140ac7080 (WR.c:17920) keeps the default 0xffffffff for backgrounds too: no dimming.
     let base = match pass {
         TilePass::Shadow => return SHADOW,
-        TilePass::Background => [180, 180, 180, 255],
-        TilePass::Foreground => WHITE,
+        TilePass::Background | TilePass::Foreground => WHITE,
     };
     let Some(paint) = crate::tile_visuals::paint_color(flags) else {
         return base;
     };
     std::array::from_fn(|i| (u16::from(base[i]) * u16::from(paint[i]) / 255) as u8)
+}
+
+/// Background 1606 (0x646) is drawn in `m_screenColor * 0x1010100 + 0xff`, an opaque grey
+/// (5.43 DrawTile WR.c:17926-17928; same constant in 5.63 DrawTile `14045da90`).
+const FLICKER_BACKGROUND: u16 = 0x646;
+
+/// WorldRenderer::m_screenColor: starts at 200 (constructor 140abab80, WR.c:291) and
+/// random-walks once per OnUpdate (5.43 140ad7cb0, WR.c:11120-11135).
+pub(crate) struct ScreenColor {
+    pub(crate) value: i32,
+    seed: u64,
+}
+
+impl Default for ScreenColor {
+    fn default() -> Self {
+        Self { value: 200, seed: 0x646 }
+    }
+}
+
+impl ScreenColor {
+    /// Stand-in for the CRT `rand()` behind Random/RandomRange (MiscUtils 14128e780): 0..=0x7fff.
+    fn rand(&mut self) -> i32 {
+        self.seed = self.seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        ((self.seed >> 33) & 0x7fff) as i32
+    }
+    /// RandomRange(-5, 5) is -5..=4; below 200 (or clamped from below 0) it gains 3; capped
+    /// at 255; one update in 30 (Random(0x1e) == 0) jumps to RandomRange(200, 255).
+    pub(crate) fn step(&mut self) {
+        let mut value = self.value + (self.rand() % 10 - 5);
+        if value < 200 {
+            value = value.max(0) + 3;
+        }
+        value = value.min(255);
+        if self.rand() % 30 == 0 {
+            value = 200 + self.rand() % 55;
+        }
+        self.value = value;
+    }
+    pub(crate) fn tint(&self) -> [u8; 4] {
+        let grey = self.value.clamp(0, 255) as u8;
+        [grey, grey, grey, 255]
+    }
+}
+
+/// Multiply a background tint (white, or paint) by the 1606 grey.
+fn background_flicker(tint: [u8; 4], screen: &ScreenColor) -> [u8; 4] {
+    let grey = screen.tint();
+    std::array::from_fn(|i| (u16::from(tint[i]) * u16::from(grey[i]) / 255) as u8)
+}
+
+/// 5.43 DrawWater 140ad35e0 (WR.c:8540-8555) and the same block inlined in OnRender
+/// (WR.c:10755-10780); 5.63 DrawWater `14046a2e0` (texture set up in ctor `140452a20`) and
+/// Android 4.13 `00a6ed04` give the arguments the 5.43 decompile drops. A burning tile
+/// without water gets `game/fire.rttex` (8x8 cells of 32, additive) at cell
+/// ChooseVisual_Flag(x, y, 0x1000), centred (alignment 1) on the jittered tile centre, at 1.1x
+/// camera scale, colour 0xffffffb4. Returns (world centre, atlas cell).
+fn fire_overlay(world: &World, column: usize, row: usize, now: std::time::Duration) -> Option<([f32; 2], u16)> {
+    let tile = &world.tiles[row * world.width as usize + column];
+    if tile.flags & crate::tile_visuals::WATER != 0 || tile.flags & crate::tile_visuals::FIRE == 0 {
+        return None;
+    }
+    // Tile::m_mapIndex is a u16.
+    let index = (row * world.width as usize + column) as u32 & 0xffff;
+    let pulse = |ms: u32| sin_pulse_by_ms(now, ms as f32);
+    let x = 2. * pulse(700) + column as f32 * 32. + pulse(400 + 23 * (index % 37)) + 16.;
+    let y = row as f32 * 32. + 3. * pulse(810) - 5. + pulse(0x54b - 25 * (index % 41)) + 16.;
+    let frame = crate::tile_visuals::flag_frame(world, column as i32, row as i32, crate::tile_visuals::FIRE);
+    Some(([x, y], frame))
 }
 
 /// Active weather ID: the current override, else the world's base.
@@ -1334,9 +1492,34 @@ impl WorldRenderer {
             std::str::from_utf8(&item.texture).map_err(|_| "item texture path is not UTF-8")?;
         let path = format!("game/{name}");
         crate::media::validate_relative(&path)?;
-        if self.textures.contains_key(&path) {
+        if !self.textures.contains_key(&path) {
+            let overlay = if cache.exists() {
+                Some(crate::media::safe_cache_path(cache, &path)?)
+            } else {
+                None
+            };
+            let file = match overlay.filter(|p| p.is_file()) {
+                Some(p) => p,
+                None => crate::media::safe_cache_path(root, &path)?,
+            };
+            let texture =
+                assets::load_texture(&file).map_err(|e| format!("item texture {name}: {e}"))?;
+            self.opaque.insert(path.clone(), opaque_cells(&texture));
+            self.textures.insert(path, texture);
+        }
+        self.load_icon_sheet(name, root, cache)
+    }
+    /// 5.63 LoadTileSheetByIDIcon (`14044df30`): `game/<stem>_icon.<ext>` when it exists (cache
+    /// overlay first, then the game root, like the main sheet); otherwise icons use the main
+    /// sheet (`tile_visuals::icon_source`).
+    fn load_icon_sheet(&mut self, name: &str, root: &Path, cache: &Path) -> Result<(), String> {
+        let Some(path) = crate::tile_visuals::icon_texture_path(name) else {
+            return Ok(());
+        };
+        if self.textures.contains_key(&path) || self.missing_icons.contains(&path) {
             return Ok(());
         }
+        crate::media::validate_relative(&path)?;
         let overlay = if cache.exists() {
             Some(crate::media::safe_cache_path(cache, &path)?)
         } else {
@@ -1346,8 +1529,12 @@ impl WorldRenderer {
             Some(p) => p,
             None => crate::media::safe_cache_path(root, &path)?,
         };
-        let texture = assets::load_texture(&file).map_err(|e| format!("item texture {name}: {e}"))?;
-        self.opaque.insert(path.clone(), opaque_cells(&texture));
+        if !file.is_file() {
+            self.missing_icons.insert(path);
+            return Ok(());
+        }
+        let texture =
+            assets::load_texture(&file).map_err(|e| format!("item icon texture {path}: {e}"))?;
         self.textures.insert(path, texture);
         Ok(())
     }
@@ -1401,7 +1588,8 @@ impl WorldRenderer {
             }
         }
         // Load independently of foreground IDs so a bucket update can reveal water.
-        for name in std::iter::once("game/water.rttex")
+        for name in ["game/water.rttex", "game/fire.rttex"]
+            .into_iter()
             .chain(crate::weather::textures(crate::weather::effective(world, active_weather(world))))
         {
             if self.textures.contains_key(name) {
@@ -1558,6 +1746,7 @@ impl WorldRenderer {
         size: [f32; 2],
     ) {
         self.sky.advance(dt, detail);
+        self.screen_color.step();
         let view = self.weather_view(size, camera);
         self.weather.advance(dt, world, active_weather(world), view);
     }
@@ -1819,6 +2008,9 @@ impl WorldRenderer {
                             h: 32.,
                         };
                         let mut tint = tile_tint(pass, tile.flags);
+                        if background && id == FLICKER_BACKGROUND {
+                            tint = background_flicker(tint, &self.screen_color);
+                        }
                         // 5.63 DrawTile default colour: effect 36 takes the overlay colour of
                         // item id + 1 (its seed); paint (0xe000) still wins.
                         if !shadow
@@ -2030,6 +2222,28 @@ impl WorldRenderer {
                     );
                 }
             }
+        }
+        // Fire shares the DrawWater loop (tiles with water skip it) and its own additive
+        // batcher; see `fire_overlay`.
+        if let Some(fire) = self.textures.get("game/fire.rttex") {
+            let additive = std::mem::replace(&mut c.additive, true);
+            for row in y0..y1 {
+                for column in x0..x1 {
+                    let Some((centre, frame)) = fire_overlay(world, column, row, players.visual_time) else {
+                        continue;
+                    };
+                    let [x, y] = camera.project(centre);
+                    let edge = size * 1.1;
+                    c.blit(
+                        fire,
+                        Rect { x: (frame % 8) as f32 * 32., y: (frame / 8) as f32 * 32., w: 32., h: 32. },
+                        Rect { x: x - edge * 0.5, y: y - edge * 0.5, w: edge, h: edge },
+                        [255, 255, 255, 0xb4],
+                        false,
+                    );
+                }
+            }
+            c.additive = additive;
         }
         // Native OnRender draws lock areas after water and before the selected tile.
         // GetTick(0) / 200 picks one of four rows of the animated outline.

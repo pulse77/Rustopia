@@ -687,6 +687,11 @@ struct Client {
     edited_fields: [bool; 3],
     /// The admin menu used this frame's mouse wheel.
     mods_wheel: bool,
+    /// 5.63 `OnReconnect` time: the session asked for a reconnect (`DoReconnect`),
+    /// and the whole login runs again at this time. Any navigation cancels it.
+    reconnect_at: Option<f32>,
+    /// The current login attempt is a reconnect; a web sign-in reuses its token.
+    reconnecting: bool,
 }
 impl Client {
     fn view(&self, time: f32) -> View<'_> {
@@ -717,6 +722,9 @@ impl Client {
     }
     fn navigate(&mut self, page: Page, time: f32) {
         self.target_open = false;
+        // Leaving or quitting by hand never reconnects.
+        self.reconnect_at = None;
+        self.reconnecting = false;
         if page != Page::Online {
             self.cancel_auth();
         }
@@ -744,6 +752,7 @@ impl Client {
     /// directly, while a hostname (or --discover) runs the recovered endpoint
     /// discovery request on a worker thread first.
     fn begin_connect(&mut self, time: f32) {
+        self.reconnect_at = None;
         if self.live {
             if let Some(endpoint) = self.endpoint {
                 self.connect_endpoint(endpoint, time);
@@ -932,6 +941,25 @@ impl Client {
         }
         #[cfg(windows)]
         if self.auth_web {
+            // 5.63 reconnects keep the session token: rerun server discovery and
+            // reuse it rather than reopening the sign-in window unasked.
+            if self.reconnecting {
+                self.focused = None;
+                self.dirty = true;
+                match self.auth.begin_reconnect() {
+                    Ok(()) => {
+                        self.message = None;
+                        self.login_screen.get_or_insert_with(Default::default)
+                            .log("Getting `wserver address``...");
+                    }
+                    Err(error) => {
+                        self.reconnecting = false;
+                        self.login_screen = None;
+                        self.message = Some(error);
+                    }
+                }
+                return;
+            }
             self.auth.begin_web();
             self.focused = None;
             self.message = None;
@@ -961,6 +989,40 @@ impl Client {
                 error
             }
         });
+        self.dirty = true;
+    }
+    /// 5.63 `DoReconnect`: the connection ended after logon (or its connect timed
+    /// out). Drop it, show the connection screen and run the login again later.
+    fn schedule_reconnect(&mut self, delay: std::time::Duration, time: f32) {
+        self.connection = None;
+        self.world_options = false;
+        self.navigate(Page::Online, time);
+        self.selector.waiting = false;
+        let line = format!("Disconnected. Reconnecting in {}s...", delay.as_secs());
+        if self.live {
+            self.login_screen.get_or_insert_with(Default::default).log(&line);
+        }
+        self.message = Some(line);
+        self.reconnect_at = Some(time + delay.as_secs_f32());
+        self.dirty = true;
+    }
+    /// 5.63 `OnReconnect` → ConnectionScreenController "Reconnect requested.":
+    /// the normal login sequence again (server discovery, then the account sign-in
+    /// or guest connect). Never a direct re-login to the last sub-server.
+    fn poll_reconnect(&mut self, time: f32) {
+        if !self.reconnect_at.is_some_and(|at| time >= at) {
+            return;
+        }
+        self.reconnect_at = None;
+        self.reconnecting = true;
+        if let Some(screen) = &mut self.login_screen {
+            screen.log("Reconnect requested.");
+        }
+        if self.connection_options.profile.modern() && self.auth_account_mode {
+            self.begin_auth();
+        } else {
+            self.begin_connect(time);
+        }
         self.dirty = true;
     }
     fn poll_auth(&mut self, time: f32) {
@@ -1276,7 +1338,7 @@ impl Client {
                     match connection.session.send_chat(&format!("/offer {id}")) {
                         Ok(_) => {
                             connection.session.inventory.selected = id;
-                            self.hud.selected(id);
+                            self.hud.selected(id, connection.session.items.as_deref());
                         }
                         Err(e) => connection.session.interaction_hint = e,
                     }
@@ -1304,7 +1366,7 @@ impl Client {
                                 }
                             }
                         }
-                        self.hud.selected(id);
+                        self.hud.selected(id, connection.session.items.as_deref());
                     }
                 }
             }
@@ -1933,6 +1995,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         auto_save: None,
         edited_fields: [false; 3],
         mods_wheel: false,
+        reconnect_at: None,
+        reconnecting: false,
         discover: opts.discover,
         discovery_job: None,
         discovered_meta: None,
@@ -2308,6 +2372,7 @@ fn control_command(
 fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuCheck>) {
     client.poll_auth(time.elapsed_secs());
     if client.connection.is_none() {
+        client.poll_reconnect(time.elapsed_secs());
         client.poll_discovery(time.elapsed_secs());
     }
     let Some(mut connection) = client.connection.take() else {
@@ -2322,6 +2387,8 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
     );
     connection.session.set_icon_state(icon);
     connection.poll();
+    // Quick-slot work from snapshots, pickups and emptied stacks (5.63 PlayerItems).
+    client.hud.sync_quick_slots(&mut connection.session.inventory, connection.session.items.as_deref());
     if let Some(screen) = &mut client.login_screen {
         let progress = connection.update_progress();
         if screen.progress != progress {
@@ -2339,6 +2406,19 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
             crate::network::auth::diagnostics::admission_summary(&connection.session.admission);
         }
     }
+    // A drop after logon, `logon_fail` after a transfer, or a connect timeout:
+    // 5.63 reconnects instead of ending the session (`DoReconnect`).
+    if let Some(delay) = connection.session.reconnect_delay() {
+        if client.live {
+            crate::network::auth::diagnostics::record("reconnect scheduled");
+        }
+        while let Some(line) = connection.session.console.pop_front() {
+            client.selector.log.push(line);
+        }
+        drop(connection);
+        client.schedule_reconnect(delay, time.elapsed_secs());
+        return;
+    }
     if client.connection_options.profile.modern() {
         use crate::network::auth::controller::Progress;
         let live = client.live;
@@ -2346,6 +2426,7 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
         match client.auth.observe(&mut connection, live, account, std::time::Instant::now()) {
             Progress::Pending => {}
             Progress::Confirmed => {
+                client.reconnecting = false;
                 // Every game-server hop (world joins included) confirms the
                 // account again. Announce only the sign-in itself, which still
                 // shows its login screen.
@@ -2438,19 +2519,8 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
             .session
             .dialog
             .as_ref()
-            .map(|dialog| {
-                dialog
-                    .records
-                    .iter()
-                    .filter_map(|r| {
-                        if let crate::dialog::Record::Label { icon, .. } = r {
-                            *icon
-                        } else {
-                            None
-                        }
-                    })
-                    .collect::<Vec<_>>()
-            })
+            // Labels, icon buttons, check-icons and rating icons all need their sheets.
+            .map(crate::dialog::Dialog::icon_ids)
             .unwrap_or_default();
         if let Some(items) = &connection.session.items {
             let config = client.media_config.clone();

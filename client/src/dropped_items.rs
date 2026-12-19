@@ -132,24 +132,20 @@ pub fn draw(
                 }
             }
         } else {
-            if let Some(t) =
-                textures.get(&format!("game/{}", String::from_utf8_lossy(&item.texture)))
-            {
-                let frame = crate::tile_visuals::icon_frame(item);
+            // 5.63 DrawObject `14045aa0d`: GetTileSheetByID(id, icon=true).
+            if let Some((t, src)) = crate::tile_visuals::icon_source(textures, item) {
                 c.blit(
                     t,
-                    Rect {
-                        x: frame[0] as f32 * 32.,
-                        y: frame[1] as f32 * 32.,
-                        w: 32.,
-                        h: 32.,
-                    },
-                    Rect {
-                        x: center[0] - size * 0.5,
-                        y: center[1] - size * 0.5,
-                        w: size,
-                        h: size,
-                    },
+                    src,
+                    crate::tile_visuals::icon_destination(
+                        src,
+                        Rect {
+                            x: center[0] - size * 0.5,
+                            y: center[1] - size * 0.5,
+                            w: size,
+                            h: size,
+                        },
+                    ),
                     if shadow { [0, 0, 0, 128] } else { [255; 4] },
                     false,
                 );

@@ -1433,3 +1433,108 @@ fn talk_bubble_windows_fades_and_history() {
     }
     assert!(s.talk_bubbles.is_empty());
 }
+
+// 5.63 tile-touch handler gates (HandleTouchAtWorldCoordinates 14057c170).
+#[test]
+fn touch_gates_follow_dialog_reload_power_up_action_and_face_4260() {
+    use crate::interaction::{AVATAR_ACTION_DAMAGED, AVATAR_ACTION_KILLED, touch_gates_pass};
+    let plain = [0u16; 9];
+    let mut face = plain;
+    face[4] = 4260;
+    // An open dialog/menu (DialogIsOpened 14054d1a0) ignores the touch.
+    assert!(touch_gates_pass(false, false, false, 0, &plain));
+    assert!(!touch_gates_pass(true, false, false, 0, &plain));
+    // Reload (0.2 s) refuses unless a punch power-up is active.
+    assert!(!touch_gates_pass(false, true, false, 0, &plain));
+    assert!(touch_gates_pass(false, true, true, 0, &plain));
+    // Action states: 7 (damaged) and 10 (killed) refuse; 8 and 9 always allow.
+    for action in [AVATAR_ACTION_DAMAGED, AVATAR_ACTION_KILLED] {
+        assert!(!touch_gates_pass(false, false, false, action, &plain));
+        assert!(!touch_gates_pass(false, true, true, action, &plain));
+    }
+    assert!(crate::interaction::can_punch_or_build_now(false, false, 8, &face));
+    assert!(crate::interaction::can_punch_or_build_now(false, false, 9, &face));
+    assert!(!crate::interaction::can_punch_or_build_now(false, false, 0, &face));
+    // The touch handler tests face 4260 before CanPunchOrBuildNow, so 8/9 do not help.
+    assert!(!touch_gates_pass(false, false, false, 8, &face));
+}
+
+#[test]
+fn fist_or_empty_hand_tap_on_own_door_uses_it_except_sungate() {
+    use crate::interaction::fist_tap_uses_door;
+    let mut door = crate::hazards::tests::empty_tile();
+    door.foreground = 12;
+    door.extra = Some(crate::world::TileExtra::Door { label: Vec::new(), flags: 0, guild: None });
+    // Fist (type 0) and no item (item 0 has type 0) both use the door on a tap.
+    assert!(fist_tap_uses_door(true, 0, true, &door, 2));
+    // Not a tap, another item type, another tile, a sungate, or no door extra: punch.
+    assert!(!fist_tap_uses_door(false, 0, true, &door, 2));
+    assert!(!fist_tap_uses_door(true, 17, true, &door, 2));
+    assert!(!fist_tap_uses_door(true, 0, false, &door, 2));
+    assert!(!fist_tap_uses_door(true, 0, true, &door, 43));
+    let mut block = door.clone();
+    block.extra = None;
+    assert!(!fist_tap_uses_door(true, 0, true, &block, 2));
+}
+
+#[test]
+fn water_bucket_takes_the_placement_route_on_an_occupied_tile() {
+    use crate::interaction::{WATER_BUCKET, takes_placement_route};
+    assert!(takes_placement_route(0, 2));
+    assert!(!takes_placement_route(2, 2));
+    assert!(takes_placement_route(2, WATER_BUCKET));
+    // Session: an ordinary block on an occupied tile only animates; 822 sends the request.
+    let mut s = session();
+    let db = Arc::make_mut(s.items.as_mut().unwrap());
+    let template = db.records[2].clone();
+    db.records.resize(WATER_BUCKET as usize + 1, template);
+    db.records[WATER_BUCKET as usize].id = WATER_BUCKET as u32;
+    db.records[WATER_BUCKET as usize].action = 8;
+    receive(&mut s, &inventory_packet(&[(18, 1, 0), (2, 5, 0), (822, 5, 0)]));
+    s.world.as_mut().unwrap().tiles[26].foreground = 2;
+    s.inventory.selected = 2;
+    assert!(!s.edit_tile([2, 3]).unwrap());
+    assert!(s.take_outgoing().is_none());
+    s.tick(Duration::from_millis(400)).unwrap();
+    s.inventory.selected = WATER_BUCKET;
+    assert!(s.edit_tile([2, 3]).unwrap());
+    let sent = s.take_outgoing().unwrap();
+    assert_eq!(sent[4], 3);
+    assert_eq!(u32::from_le_bytes(sent[24..28].try_into().unwrap()), 822);
+}
+
+#[test]
+fn no_active_item_falls_back_to_wrench_on_editable_tiles_then_fist() {
+    use crate::interaction::{tile_editable, touch_item};
+    assert_eq!(touch_item(2, true, true), 2);
+    assert_eq!(touch_item(0, true, false), 32);
+    assert_eq!(touch_item(0, false, true), 18);
+    assert_eq!(touch_item(0, false, false), 0);
+    let mut db = crate::hazards::tests::database(10000);
+    db.records[12].flags = 2; // ItemInfo::IsEditable
+    let mut tile = crate::hazards::tests::empty_tile();
+    tile.foreground = 12;
+    assert!(tile_editable(&tile, &db));
+    tile.foreground = 11;
+    assert!(!tile_editable(&tile, &db));
+}
+
+// 5.63 quick slots: the session records PlayerItems events the HUD applies.
+#[test]
+fn session_inventory_changes_drive_quick_slots() {
+    use crate::inventory::QuickSlotEvent;
+    let mut s = session();
+    assert_eq!(s.inventory.quick_events, [QuickSlotEvent::Snapshot]);
+    let mut hud = crate::world_hud::Hud::default();
+    hud.quick = [None; 4];
+    hud.sync_quick_slots(&mut s.inventory, s.items.as_deref());
+    // Fist (type 0) is skipped by the refill, so items 2 and 4 fill slots 0 and 1.
+    assert_eq!(hud.quick, [Some(2), Some(4), None, None]);
+    // A placement debit that empties a stack (RemoveItem 140687f00) clears its slot.
+    receive(&mut s, &inventory_packet(&[(18, 1, 0), (2, 1, 0), (4, 5, 0)]));
+    hud.sync_quick_slots(&mut s.inventory, s.items.as_deref());
+    receive(&mut s, &tile_packet(1, 2, [2, 3]));
+    assert_eq!(s.inventory.quick_events, [QuickSlotEvent::Removed(2)]);
+    hud.sync_quick_slots(&mut s.inventory, s.items.as_deref());
+    assert_eq!(hud.quick, [None, Some(4), None, None]);
+}

@@ -263,7 +263,9 @@ impl Connection {
                             .max(self.delayed_in.back().map_or(now, |d| d.0));
                         self.delayed_in.push_back((due, packet.data().to_vec()));
                     }
-                    if self.session.has_redirect() || matches!(self.session.state, State::Failed(_)) {
+                    if self.session.has_redirect()
+                        || matches!(self.session.state, State::Failed(_) | State::Disconnected)
+                    {
                         break;
                     }
                 }
@@ -347,6 +349,12 @@ impl Connection {
             self.media_job = None;
         }
         self.flush_outgoing()?;
+        // `logoff` and `Disconnect()` call enet_peer_disconnect after the queued
+        // packets; the DISCONNECT event then decides whether to reconnect.
+        if std::mem::take(&mut self.session.disconnect_requested) {
+            self.host.peer_mut(self.peer).disconnect(0);
+            self.host.flush();
+        }
         if let Some(endpoint) = self.session.take_redirect() {
             self.replace_transport(endpoint)?;
         }

@@ -1271,7 +1271,9 @@ pub fn compose(
             );
         }
         let (f, s) = res.font(if CUSTOM_SCREEN { h / 29. } else { h / 20. });
-        let text = if CUSTOM_SCREEN { "1.0" } else { "V2.994" };
+        // 5.63 GetVersionString (140396ba0) returns "V" + the game version.
+        let version = format!("V{}", crate::protocol::modern_version());
+        let text = if CUSTOM_SCREEN { "1.0" } else { version.as_str() };
         c.text(
             f,
             text,

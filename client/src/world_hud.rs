@@ -301,16 +301,34 @@ impl Hud {
             self.console_open = false;
         }
     }
-    pub fn selected(&mut self, id: u16) {
-        if matches!(id, 18 | 32) {
-            self.quick[0] = Some(id);
-            return;
+    /// Inventory selection (5.63 140577855/140577c81) runs UpdateQuickSlotsWithUsedItem
+    /// 140688b10; see `inventory::update_quick_slots_with_used_item`.
+    pub fn selected(&mut self, id: u16, items: Option<&crate::items::ItemDatabase>) {
+        // TODO: IsInFTUE (1405522f0) is not modelled; the first-time tutorial would put
+        // the fist in slot 0 for 18/32/9638.
+        crate::inventory::update_quick_slots_with_used_item(&mut self.quick, id, items, false);
+    }
+    /// Apply the quick-slot work the inventory recorded since the last frame, in order.
+    pub fn sync_quick_slots(
+        &mut self,
+        inventory: &mut crate::inventory::Inventory,
+        items: Option<&crate::items::ItemDatabase>,
+    ) {
+        use crate::inventory::QuickSlotEvent;
+        for event in std::mem::take(&mut inventory.quick_events) {
+            match event {
+                QuickSlotEvent::Removed(id) => {
+                    crate::inventory::clear_quick_slots(&mut self.quick, id)
+                }
+                QuickSlotEvent::PickedUp(id) => self.selected(id, items),
+                QuickSlotEvent::Snapshot => {
+                    crate::inventory::remove_illegal_quick_slots(&mut self.quick, inventory);
+                    if let Some(items) = items {
+                        crate::inventory::fill_blank_quick_slots(&mut self.quick, inventory, items);
+                    }
+                }
+            }
         }
-        if self.quick.contains(&Some(id)) {
-            return;
-        }
-        let slot = self.quick.iter().position(Option::is_none).unwrap_or(3);
-        self.quick[slot] = Some(id);
     }
 }
 /// Windows ItemInfo::GetBaseName140272220(item,true) (5.63: 14065cdf0); flags are reader+72.
@@ -1178,13 +1196,113 @@ mod tests {
         }
     }
 
+    /// Catalog whose item types (`action`) match the 5.63 quick-slot exclusions.
+    fn quick_db() -> crate::items::ItemDatabase {
+        let mut db = crate::hazards::tests::database(10000);
+        for (id, kind) in [
+            (2, 17), (4, 17), (6, 17), (8, 17), (10, 17), (18, 0), (32, 1), (40, 20),
+            (42, 107), (44, 37), (46, 114), (48, 129), (50, 64), (52, 44), (6336, 17),
+            (980, 17), (9186, 17),
+        ] {
+            db.records[id].action = kind;
+        }
+        db
+    }
+    fn stocked(ids: &[u16]) -> crate::inventory::Inventory {
+        let mut inventory = crate::inventory::Inventory { ready: true, ..Default::default() };
+        for &id in ids {
+            inventory.stacks.insert(id, crate::inventory::Stack { amount: 1, flags: 0 });
+            inventory.order.push(id);
+        }
+        inventory
+    }
+
     #[test]
     fn tools_share_the_first_slot() {
+        let db = quick_db();
         let mut hud = Hud::default();
         for id in [2, 4, 6, 32, 18, 32] {
-            hud.selected(id);
+            hud.selected(id, Some(&db));
         }
         assert_eq!(hud.quick, [Some(32), Some(2), Some(4), Some(6)]);
+        // 5.63 140688b10: the weapon icon 9638 also takes slot 0.
+        hud.selected(9638, Some(&db));
+        assert_eq!(hud.quick[0], Some(9638));
+    }
+    #[test]
+    fn quick_slots_skip_excluded_items() {
+        let db = quick_db();
+        let mut hud = Hud::default();
+        hud.quick = [Some(18), None, None, None];
+        for id in [0, 112, 12250, 980, 9186, 40, 42, 6336, 44, 46, 48, 50] {
+            hud.selected(id, Some(&db));
+        }
+        assert_eq!(hud.quick, [Some(18), None, None, None]);
+    }
+    #[test]
+    fn quick_slots_fill_1_to_3_then_shift_oldest_out() {
+        let db = quick_db();
+        let mut hud = Hud::default();
+        hud.quick = [None, None, None, None];
+        for id in [2, 4, 6] {
+            hud.selected(id, Some(&db));
+        }
+        // Slot 0 belongs to the tools; a non-tool never takes it.
+        assert_eq!(hud.quick, [None, Some(2), Some(4), Some(6)]);
+        // Already slotted: nothing moves.
+        hud.selected(4, Some(&db));
+        assert_eq!(hud.quick, [None, Some(2), Some(4), Some(6)]);
+        // Full: 1 <- 2 <- 3 and the new item goes to 3.
+        hud.selected(8, Some(&db));
+        assert_eq!(hud.quick, [None, Some(4), Some(6), Some(8)]);
+        // A gap in 1-3 is filled first.
+        hud.quick[2] = None;
+        hud.selected(10, Some(&db));
+        assert_eq!(hud.quick, [None, Some(4), Some(10), Some(8)]);
+    }
+    #[test]
+    fn used_up_stack_leaves_every_quick_slot() {
+        let db = quick_db();
+        let mut inventory = stocked(&[18, 2, 4]);
+        let mut hud = Hud::default();
+        hud.quick = [Some(18), Some(2), Some(4), None];
+        inventory.remove(2, 1).unwrap();
+        hud.sync_quick_slots(&mut inventory, Some(&db));
+        assert_eq!(hud.quick, [Some(18), None, Some(4), None]);
+        assert!(inventory.quick_events.is_empty());
+        // A partial removal leaves the slot alone.
+        inventory.stacks.get_mut(&4).unwrap().amount = 3;
+        inventory.remove(4, 1).unwrap();
+        hud.sync_quick_slots(&mut inventory, Some(&db));
+        assert_eq!(hud.quick, [Some(18), None, Some(4), None]);
+    }
+    #[test]
+    fn pickup_updates_quick_slots() {
+        let db = quick_db();
+        let mut inventory = stocked(&[18]);
+        let mut hud = Hud::default();
+        inventory.pick_up(6, 1, &db).unwrap();
+        inventory.pick_up(40, 1, &db).unwrap(); // clothes stay out
+        hud.sync_quick_slots(&mut inventory, Some(&db));
+        assert_eq!(hud.quick, [Some(18), Some(6), None, None]);
+    }
+    #[test]
+    fn snapshot_drops_missing_items_then_refills_blanks() {
+        let db = quick_db();
+        let mut hud = Hud::default();
+        hud.quick = [Some(18), Some(4), Some(8), Some(2)];
+        // Snapshot without 4 and 8. List order: 18 (type 0), 32 (type 1), 40 clothes,
+        // 42 artifact, 52 (type 44), 2 already slotted, then 6 and 10.
+        let mut inventory = stocked(&[18, 32, 40, 42, 52, 2, 6, 10]);
+        inventory.quick_events.push(crate::inventory::QuickSlotEvent::Snapshot);
+        hud.sync_quick_slots(&mut inventory, Some(&db));
+        assert_eq!(hud.quick, [Some(18), Some(6), Some(10), Some(2)]);
+        // An empty slot 0 is not refilled by the tools (types 0 and 1 are skipped).
+        hud.quick = [None, None, None, None];
+        let mut inventory = stocked(&[18, 32, 2]);
+        inventory.quick_events.push(crate::inventory::QuickSlotEvent::Snapshot);
+        hud.sync_quick_slots(&mut inventory, Some(&db));
+        assert_eq!(hud.quick, [Some(2), None, None, None]);
     }
     #[test]
     fn selected_item_label_has_native_rarity_and_fade_schedule() {

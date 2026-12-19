@@ -447,35 +447,7 @@ fn modern_gem_pickup_uses_uid_checksum_without_creating_an_inventory_stack() {
     assert_eq!(s.gems, 25);
 }
 
-#[test]
-fn modern_initial_and_transfer_logons_preserve_captured_validation_request_order() {
-    let mut s = modern();
-    s.modern_item_hash = 966734738;
-    s.redirect_count = 1;
-    s.state = State::CheckingMedia;
-    s.media_ready(Duration::ZERO).unwrap();
-    let hash = s.take_outgoing().unwrap();
-    assert_eq!(hash[4], 24);
-    assert_eq!(
-        u32::from_le_bytes(hash[24..28].try_into().unwrap()),
-        1125432991
-    );
-    assert_eq!(
-        s.take_outgoing().unwrap(),
-        wire::text_packet(2, "action|enter_game\n")
-    );
-    assert!(s.take_outgoing().is_none());
-    s.redirect_count = 2;
-    s.modern_validation_sent = false;
-    s.state = State::CheckingMedia;
-    s.media_ready(Duration::ZERO).unwrap();
-    assert_eq!(
-        s.take_outgoing().unwrap(),
-        wire::text_packet(2, "action|enter_game\ninvitedWorld|\ncrossplaySetting|0\n")
-    );
-    assert_eq!(s.take_outgoing().unwrap(), hash);
-    assert!(s.take_outgoing().is_none());
-}
+// Packet 24 / enter_game ordering moved to reconnect_tests.rs (5.63 accept rules).
 
 #[test]
 fn modern_transfer_reuses_only_completed_media_validation() {
@@ -575,7 +547,7 @@ fn modern_auth_session_uses_ltoken_and_builds_native_transfer_login() {
     .unwrap();
     assert_eq!(
         s.login_text().unwrap(),
-        "protocol|228\nltoken|fixture-token\nplatformID|0\nadc|0\n"
+        "protocol|228\nltoken|fixture-token\nplatformID|0,1,1\nadc|0\n"
     );
     assert!(!s.status().contains("fixture-token"));
     let mut slots: [Option<Variant>; 7] = std::array::from_fn(|_| None);

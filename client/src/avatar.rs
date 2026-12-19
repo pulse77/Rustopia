@@ -405,6 +405,16 @@ impl Player {
             self.force_send = true;
         }
     }
+    /// OnTouchedDeadly (5.63 1405134f0): freeze 2, OnKilled, and the caller sends
+    /// `action|respawn_spike` with this tile. Only the first touch counts until respawn.
+    pub(crate) fn touched_deadly(&mut self, at: [i32; 2]) {
+        if self.dead {
+            return;
+        }
+        self.set_freeze_state(2);
+        self.killed();
+        self.contact_death = Some(at);
+    }
     pub fn set_freeze_state(&mut self, value: u8) {
         let old = self.freeze_state;
         self.freeze_state = value;
@@ -481,11 +491,7 @@ impl Player {
             && self.state[0] & (1 << 10) == 0
             && contact.lethal
         {
-            if !self.dead {
-                self.set_freeze_state(2);
-                self.killed();
-                self.contact_death = Some(at);
-            }
+            self.touched_deadly(at);
             return Ok(true);
         }
         let hurt = if item.action == 16 || tile.flags & crate::tile_visuals::FIRE != 0 {
@@ -547,7 +553,7 @@ impl Player {
             return Ok(false);
         }
         // 14028e780 without one-way tiles; those only act in the sweep.
-        if !matches!(item.collision_type, 2 | 5 | 7) && world.solid_for(index, item.collision_type, self.user_id)? {
+        if collides_ignoring_one_way(world, index, item.collision_type, self.user_id)? {
             self.velocity[0] *= if self.hurt_control {
                 -0.01
             } else if self.footing.slick {
@@ -2301,6 +2307,17 @@ fn approach(value: f32, step: f32) -> f32 {
 enum CollisionQuery {
     Support,
     Sweep(usize),
+}
+/// `Tile::IsCollidable(tile, netID, world, true)` (5.43 140ccc830, 5.63 140699970): with the
+/// last argument set, the jump-through, jump-down and one-way types (2, 5, 7) never collide.
+/// Shared by tile contact and the stuck-in-block death in `hazards.rs`.
+pub(crate) fn collides_ignoring_one_way(
+    world: &World,
+    index: usize,
+    collision_type: u8,
+    user_id: Option<i32>,
+) -> Result<bool, String> {
+    Ok(!matches!(collision_type, 2 | 5 | 7) && world.solid_for(index, collision_type, user_id)?)
 }
 fn blocked(
     world: &World,

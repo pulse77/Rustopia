@@ -13,6 +13,21 @@ pub enum Record {
         text: String,
         center: bool,
     },
+    /// 5.63 `add_smalltext` (`140734970`): the textbox builder fitted to 27 lines per screen
+    /// instead of the 20 of `add_textbox` (`140734110`).
+    SmallText {
+        text: String,
+        center: bool,
+    },
+    /// 5.63 `add_rating_item` entity (`rating_item|NAME`); index into `Dialog::ratings`.
+    /// Draws nothing itself; submit serializes it at this position.
+    Rating(usize),
+    /// One rating icon button (5.43 `AddRatingItem` 140d84b40). Clicking selects `value`
+    /// locally (`RatingComponent::OnButtonSelected`: selectedRating = index + 1).
+    RatingStar {
+        rating: usize,
+        value: i32,
+    },
     Input(usize),
     Checkbox(usize),
     Spacer {
@@ -179,6 +194,76 @@ const SPECIAL_RETURN_DIALOGS: [&str; 8] = [
     "login_page_rules_ui",
 ];
 
+/// 5.43 `RatingComponent`: `maxRating` (default 5) and `selectedRating` (from
+/// `defaultRating`, default -1), plus the item IDs drawn for selected/unselected icons.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Rating {
+    pub name: String,
+    pub max: i32,
+    pub selected: i32,
+    pub selected_icon: Option<u16>,
+    pub unselected_icon: Option<u16>,
+}
+
+/// MSVC `atoi`/`StringToInt` as the native builders read numeric fields: optional leading
+/// whitespace and sign, then digits; anything else yields 0.
+fn native_int(value: &str) -> i64 {
+    let value = value.trim_start();
+    let (sign, digits) = match value.as_bytes().first() {
+        Some(b'-') => (-1, &value[1..]),
+        Some(b'+') => (1, &value[1..]),
+        _ => (1, value),
+    };
+    let mut number: i64 = 0;
+    for byte in digits.bytes().take_while(u8::is_ascii_digit) {
+        number = number.saturating_mul(10).saturating_add(i64::from(byte - b'0'));
+    }
+    sign * number.min(i64::from(i32::MAX))
+}
+
+/// Item icon IDs: native looks the ID up with `GetItemByIDSafe` and draws nothing for 0 or
+/// an out-of-range ID.
+fn icon_id(value: &str) -> Option<u16> {
+    u16::try_from(native_int(value)).ok().filter(|id| *id != 0)
+}
+
+/// NamedParameterMap(`;`, `:`) lookup used by the rating and searchable-list builders.
+fn named_param<'a>(params: &'a str, key: &str) -> Option<&'a str> {
+    params
+        .split(';')
+        .filter_map(|pair| pair.split_once(':'))
+        .find(|(name, _)| *name == key)
+        .map(|(_, value)| value)
+}
+
+/// `sprintf(format, args...)` for the `%s`/`%d` conversions the label-button lists use.
+fn native_format(format: &str, args: &[String]) -> String {
+    let mut output = String::new();
+    let mut args = args.iter();
+    let mut chars = format.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch != '%' {
+            output.push(ch);
+            continue;
+        }
+        match chars.next() {
+            Some('%') => output.push('%'),
+            Some('s' | 'd' | 'i' | 'u') => {
+                output.push_str(args.next().map(String::as_str).unwrap_or(""))
+            }
+            Some(other) => {
+                output.push('%');
+                output.push(other);
+            }
+            None => output.push('%'),
+        }
+    }
+    output
+}
+
+/// Rewrite policy: bound the records a single list command may expand into.
+const MAX_LIST_RECORDS: usize = 1024;
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Checkbox {
     pub name: String,
@@ -239,10 +324,18 @@ pub struct Dialog {
     /// Modern records 5.63 skips: unknown commands and records below the branch's
     /// field minimum. Kept for diagnostics only.
     pub ignored: Vec<String>,
+    /// 5.63 `add_rating_item` state, referenced by `Record::Rating`/`Record::RatingStar`.
+    pub ratings: Vec<Rating>,
     embedded: String,
     picker_fields: Vec<(usize, String)>,
     picker: Option<usize>,
     optional_inputs: Vec<usize>,
+    /// Item icons drawn on button records (record index, item ID).
+    button_icons: Vec<(usize, u16)>,
+    /// `add_checkicon` entries in `checkboxes` (checkbox index, item ID).
+    checkbox_icons: Vec<(usize, u16)>,
+    /// `add_text_box_input` entries in `inputs` (input index, visible lines).
+    multiline_inputs: Vec<(usize, usize)>,
     modern: bool,
 }
 impl Dialog {
@@ -277,10 +370,14 @@ impl Dialog {
             popup_name: None,
             presentation: Vec::new(),
             ignored: Vec::new(),
+            ratings: Vec::new(),
             embedded: String::new(),
             picker_fields: Vec::new(),
             picker: None,
             optional_inputs: Vec::new(),
+            button_icons: Vec::new(),
+            checkbox_icons: Vec::new(),
+            multiline_inputs: Vec::new(),
             modern,
         };
         let mut color = "`$";
@@ -307,7 +404,10 @@ impl Dialog {
             match fields[0] {
                 "set_default_color" if fields.len() >= 2 => color = fields[1],
                 "add_label" | "add_label_with_icon" if fields.len() >= 4 => {
-                    let icon = if fields[0] == "add_label_with_icon" {
+                    let icon = if fields[0] == "add_label_with_icon" && modern {
+                        // 5.63 reads the ID with StringToInt; a bad ID draws no icon.
+                        icon_id(fields[4])
+                    } else if fields[0] == "add_label_with_icon" {
                         Some(
                             fields
                                 .get(4)
@@ -330,9 +430,19 @@ impl Dialog {
                     center: fields[2] == "center",
                 }),
                 "add_text_input" | "add_text_input_password" if fields.len() >= 5 => {
-                    let max_length = fields[4]
-                        .parse::<usize>()
-                        .map_err(|_| "invalid dialog input length")?;
+                    let max_length = if modern {
+                        // 5.63 reads the length with StringToInt and never fails the dialog;
+                        // the 4096 cap stays as rewrite policy.
+                        native_int(fields[4]).clamp(0, 4096) as usize
+                    } else {
+                        fields[4]
+                            .parse::<usize>()
+                            .map_err(|_| "invalid dialog input length")?
+                    };
+                    if modern && dialog.inputs.len() >= 32 {
+                        dialog.ignored.push(line.into());
+                        continue;
+                    }
                     if max_length > 4096 || dialog.inputs.len() >= 32 {
                         return Err("dialog input exceeds reconstruction limit".into());
                     }
@@ -363,6 +473,10 @@ impl Dialog {
                 }
                 "add_checkbox" if fields.len() >= 4 => {
                     if dialog.checkboxes.len() >= 32 {
+                        if modern {
+                            dialog.ignored.push(line.into());
+                            continue;
+                        }
                         return Err("dialog checkbox exceeds reconstruction limit".into());
                     }
                     dialog
@@ -374,6 +488,380 @@ impl Dialog {
                         // Windows1401f34a4 compares the initial string to literal "0".
                         checked: fields[3] != "0",
                     });
+                }
+                // 5.63 1407404e8 dud_checkbox: the add_checkbox builder with its last flag 0
+                // (5.43 AddCheckbox 140d6c070 param_9, passed on to CreateCheckbox; its effect
+                // is unrecovered). The entity is still `input_checkbox|NAME`, so it submits
+                // NAME|0/1 like a checkbox. Field 3 is optional here (min 3): absent = off.
+                "dud_checkbox" if modern => {
+                    if dialog.checkboxes.len() >= 32 {
+                        dialog.ignored.push(line.into());
+                        continue;
+                    }
+                    dialog
+                        .records
+                        .push(Record::Checkbox(dialog.checkboxes.len()));
+                    dialog.checkboxes.push(Checkbox {
+                        name: fields[1].into(),
+                        label: colored(fields[2]),
+                        checked: fields.get(3).is_some_and(|value| *value != "0"),
+                    });
+                    dialog.presentation.push(line.into());
+                }
+                // 5.63 140740118 add_checkicon -> 5.43 AddButtonIcon 140d6a110 with checkicon=1:
+                // name 1, text 2, frame flags 3, item 4, count 5, checked 6. The entity is
+                // `input_checkicon|NAME`; OnCheckboxToggle flips it (alpha 1.0 / 0.3) and submit
+                // sends NAME|0/1 (5.43 SendGenericDialogResultsToServer input_checkicon branch).
+                "add_checkicon" if modern => {
+                    if dialog.checkboxes.len() >= 32 {
+                        dialog.ignored.push(line.into());
+                        continue;
+                    }
+                    let index = dialog.checkboxes.len();
+                    if let Some(id) = icon_id(fields[4]) {
+                        dialog.checkbox_icons.push((index, id));
+                    }
+                    dialog.records.push(Record::Checkbox(index));
+                    dialog.checkboxes.push(Checkbox {
+                        name: fields[1].into(),
+                        label: colored(fields[2]),
+                        // AddButtonIcon takes a bool; the dispatcher's conversion is unread.
+                        checked: native_int(fields[6]) != 0,
+                    });
+                    dialog.presentation.push(line.into());
+                }
+                // 5.63 14074107e add_button_with_icon -> AddButtonIcon with checkicon=0: entity
+                // `_button_NAME`, so a click sends buttonClicked|NAME (OnSelect generic _button_
+                // path, 5.43 :32351). Text containing END_LIST/END_ROW only closes the icon row.
+                "add_button_with_icon" if modern => {
+                    if fields[2].contains("END_LIST") || fields[2].contains("END_ROW") {
+                        dialog.presentation.push(line.into());
+                        continue;
+                    }
+                    let index = dialog.records.len();
+                    if let Some(id) = icon_id(fields[4]) {
+                        dialog.button_icons.push((index, id));
+                    }
+                    dialog.records.push(Record::Button {
+                        name: fields[1].into(),
+                        text: colored(fields[2]),
+                    });
+                    dialog.presentation.push(line.into());
+                }
+                // 5.63 14074089a add_text_box_input -> 5.43 AddTextBoxInput 140d86ba0:
+                // name 1, label 2, text 3, max length 4, visible lines 5. Entity
+                // `multi_input_string|NAME`; submit replaces | with [ and newlines with <CR>.
+                "add_text_box_input" if modern => {
+                    if dialog.inputs.len() >= 32 {
+                        dialog.ignored.push(line.into());
+                        continue;
+                    }
+                    let max_length = native_int(fields[4]).clamp(0, 4096) as usize;
+                    let lines = native_int(fields[5]).clamp(1, 16) as usize;
+                    let index = dialog.inputs.len();
+                    let mut input = Input {
+                        name: fields[1].into(),
+                        label: colored(fields[2]),
+                        value: String::new(),
+                        max_length,
+                        password: false,
+                    };
+                    input.value.extend(
+                        fields[3]
+                            .replace("<CR>", "\n")
+                            .chars()
+                            .filter(|c| *c == '\n' || (' '..='~').contains(c))
+                            .take(max_length),
+                    );
+                    dialog.multiline_inputs.push((index, lines));
+                    dialog.records.push(Record::Input(index));
+                    dialog.inputs.push(input);
+                }
+                // 5.63 14073c3e3 add_label_with_ele_icon: add_label fields plus the item icon
+                // (field 4); the element field 5 is kept as presentation.
+                // 5.63 14073b1f9 add_label_with_counter -> 5.43 AddLabelWithCounter 140d80550:
+                // a label whose counter tracks a `multi_input_string|` field; the counter
+                // fields stay presentation.
+                "add_label_with_ele_icon" | "add_label_with_counter" if modern => {
+                    dialog.records.push(Record::Label {
+                        big: fields[1] == "big",
+                        text: colored(fields[2]),
+                        center: fields[3] == "center",
+                        icon: if fields[0] == "add_label_with_ele_icon" {
+                            icon_id(fields[4])
+                        } else {
+                            None
+                        },
+                    });
+                    dialog.presentation.push(line.into());
+                }
+                // 5.63 14073be29 -> 5.43 AddLabelButton 140d7b490: size 1, text 2, alignment 3,
+                // item icon 4, button name 5. A click sends buttonClicked|NAME.
+                "add_label_with_icon_button" if modern => {
+                    let index = dialog.records.len();
+                    if let Some(id) = icon_id(fields[4]) {
+                        dialog.button_icons.push((index, id));
+                    }
+                    dialog.records.push(Record::Button {
+                        name: fields[5].into(),
+                        text: colored(fields[2]),
+                    });
+                    dialog.presentation.push(line.into());
+                }
+                // 5.63 14073c1da -> 5.43 AddLabelButtonList 140d7c240: size 1, format 2,
+                // alignment 3, button-name prefix 4, list kind 5, comma list 6. Each group of
+                // values becomes an AddLabelButton named prefix + first value, its text
+                // sprintf(format, item name, rest...). Kinds name their group fields
+                // (itemID_itemAmount, itemID_itemAmount_worldObj, mapIndex_vendPrice_wl_count).
+                "add_label_with_icon_button_list" if modern => {
+                    let kind = fields[5];
+                    let group = kind.split('_').count().max(1);
+                    let item_kind = kind.starts_with("itemID");
+                    let values: Vec<_> = fields[6].split(',').collect();
+                    for chunk in values.chunks(group) {
+                        if chunk.len() < group || dialog.records.len() >= MAX_LIST_RECORDS {
+                            break;
+                        }
+                        let id = icon_id(chunk[0]);
+                        if item_kind && id.is_none() {
+                            // GetItemByIDSafe failed: native skips the entry.
+                            continue;
+                        }
+                        // The native first argument is ItemInfo::GetBaseName; the dialog
+                        // has no item database, so the ID stands in for the name.
+                        let mut args = vec![if item_kind {
+                            format!("Item {}", native_int(chunk[0]))
+                        } else {
+                            chunk[0].to_owned()
+                        }];
+                        args.extend(chunk[1..].iter().map(|value| (*value).to_owned()));
+                        let index = dialog.records.len();
+                        let icon = if kind == "itemID_iconID" {
+                            icon_id(chunk[1])
+                        } else if item_kind {
+                            id
+                        } else {
+                            None
+                        };
+                        if let Some(icon) = icon {
+                            dialog.button_icons.push((index, icon));
+                        }
+                        dialog.records.push(Record::Button {
+                            name: format!("{}{}", fields[4], chunk[0]),
+                            text: colored(&native_format(fields[2], &args)),
+                        });
+                    }
+                    dialog.presentation.push(line.into());
+                }
+                // 5.63 14073b4be -> 5.43 AddSearchableItemList 140d85a40: item list 1
+                // ("id,count,..."), parameters 2 (listType, resultLimit, ...), search input
+                // name 3 (an existing `input_string|` field). Entries are buttons named
+                // searchableItemListButton_ID_COUNT_INDEX; a click sends buttonClicked|that name
+                // and closes the dialog (OnSelect SearchableListEntity, 5.43 :32440).
+                // Filtering by typed item name needs the item database and is not applied.
+                "add_searchable_item_list" if modern => {
+                    let limit = named_param(fields[2], "resultLimit")
+                        .map(native_int)
+                        .filter(|limit| *limit > 0)
+                        .map_or(usize::MAX, |limit| limit as usize);
+                    let values: Vec<_> = fields[1].split(',').collect();
+                    for (index, pair) in values.chunks(2).enumerate().take(limit) {
+                        if pair.len() < 2 || dialog.records.len() >= MAX_LIST_RECORDS {
+                            break;
+                        }
+                        let (id, count) = (native_int(pair[0]), native_int(pair[1]));
+                        let record = dialog.records.len();
+                        if let Some(icon) = icon_id(pair[0]) {
+                            dialog.button_icons.push((record, icon));
+                        }
+                        let text = if count > 1 {
+                            format!("Item {id} x{count}")
+                        } else {
+                            format!("Item {id}")
+                        };
+                        dialog.records.push(Record::Button {
+                            name: format!("searchableItemListButton_{id}_{count}_{index}"),
+                            text: colored(&text),
+                        });
+                    }
+                    dialog.presentation.push(line.into());
+                }
+                // 5.63 14073b6b4 -> 5.43 AddRatingItem 140d84b40: name 1, parameters 2
+                // (maxRating default 5, defaultRating default -1, selectedIcons,
+                // unSelectedIcons). Submit sends rating_item|NAME|selected.
+                "add_rating_item" if modern => {
+                    let params = fields[2];
+                    let max = named_param(params, "maxRating")
+                        .map_or(5, native_int)
+                        .clamp(0, 10) as i32;
+                    let first_icon = |key| {
+                        named_param(params, key)
+                            .and_then(|list| list.split(',').next())
+                            .and_then(icon_id)
+                    };
+                    let rating = dialog.ratings.len();
+                    dialog.ratings.push(Rating {
+                        name: fields[1].into(),
+                        max,
+                        selected: named_param(params, "defaultRating")
+                            .map_or(-1, |value| native_int(value) as i32),
+                        selected_icon: first_icon("selectedIcons"),
+                        unselected_icon: first_icon("unSelectedIcons"),
+                    });
+                    dialog.records.push(Record::Rating(rating));
+                    for value in 1..=max {
+                        dialog.records.push(Record::RatingStar { rating, value });
+                    }
+                    dialog.presentation.push(line.into());
+                }
+                // 5.63 14073b742 -> 5.43 AddSeedColourIcons 140d85d40(item ID): the item's
+                // seed colour icons, drawn here as the item icon.
+                "add_seed_color_icons" if modern => {
+                    dialog.records.push(Record::Label {
+                        big: false,
+                        text: String::new(),
+                        center: false,
+                        icon: icon_id(fields[1]),
+                    });
+                    dialog.presentation.push(line.into());
+                }
+                // 5.63 14073c78d/14073cc0b -> 5.43 AddAchieve 140d68ac0 with the button flag:
+                // entity `_button_NAME` (name field 1), so a click sends buttonClicked|NAME.
+                // The achievement icon and description layout are not reconstructed.
+                "add_achieve_button" | "add_achieve_custom_btn" if modern => {
+                    dialog.records.push(Record::Button {
+                        name: fields[1].into(),
+                        text: colored(fields[1]),
+                    });
+                    dialog.presentation.push(line.into());
+                }
+                // 5.63 14073c9ef add_achieve_custom: AddAchieve without the button flag.
+                "add_achieve_custom" if modern => {
+                    dialog.records.push(Record::Label {
+                        big: false,
+                        text: colored(fields[1]),
+                        center: fields[3] == "center",
+                        icon: None,
+                    });
+                    dialog.records.push(Record::Textbox {
+                        text: colored(fields[2]),
+                        center: fields[3] == "center",
+                    });
+                    dialog.presentation.push(line.into());
+                }
+                // 5.63 14073cfb5/14073dbac -> 5.43 AddPlayerInfoSmall 140d81f20 and AddFishInfo
+                // 140d72db0 (name, level, xp, xp max): "Level N (a/b)" like add_player_info.
+                "add_player_info_small" | "add_fish_info" if modern => {
+                    dialog.records.push(Record::Label {
+                        big: false,
+                        text: colored(fields[1]),
+                        center: false,
+                        icon: None,
+                    });
+                    dialog.records.push(Record::Textbox {
+                        text: format!("Level {}   ({}/{})", fields[2], fields[3], fields[4]),
+                        center: false,
+                    });
+                    dialog.presentation.push(line.into());
+                }
+                // 5.63 14073dff8 -> builder 14071d250 (5.43 AddCustomTextBox 140d6f7a0): text 1,
+                // NamedParameterMap 2 (alignment, alpha, ...). Drawn as a textbox.
+                "add_custom_textbox" if modern => {
+                    dialog.records.push(Record::Textbox {
+                        text: colored(fields[1]),
+                        center: fields[2].contains("center"),
+                    });
+                    dialog.presentation.push(line.into());
+                }
+                // 5.63 14073e099 -> 5.43 AddTextClock 140d87450: text 1, size 2, alignment 3.
+                // The native clock text updates over time; the rewrite draws it statically.
+                "add_clock" if modern => {
+                    dialog.records.push(Record::Label {
+                        big: fields[2] == "big",
+                        text: colored(fields[1]),
+                        center: fields[3] == "center",
+                        icon: None,
+                    });
+                    dialog.presentation.push(line.into());
+                }
+                // 5.63 14073e7a4 -> 5.43 AddItemPickerWithConfirmation 140d7a260: name 1,
+                // text 2, title 3, confirmation 4. The pick goes into embed_data like
+                // add_item_picker; the native confirmation popup
+                // (ItemPickWithConfirmOnPlayerClicked 140dced90) is not reconstructed.
+                "add_confirm_item_picker" if modern => {
+                    if fields[1].is_empty() {
+                        dialog.ignored.push(line.into());
+                        continue;
+                    }
+                    dialog.picker_fields.push((dialog.records.len(), fields[1].into()));
+                    dialog.records.push(Record::Button {
+                        name: String::new(),
+                        text: colored(fields[2]),
+                    });
+                    dialog.presentation.push(line.into());
+                }
+                // 5.63 14073f27c/14073ee6c/14073f05e -> 5.43 AddSmallFontButton 140d85f90,
+                // AddInnerImageLabelButton 140d787f0, AddFriendImageLabelButton 140d73da0: each
+                // names its entity "_button_" + field 1, so a click sends buttonClicked|NAME.
+                // Their images and small-font layout are not reconstructed.
+                "add_small_font_button"
+                | "add_inner_image_label_button"
+                | "add_friend_image_label_button"
+                    if modern =>
+                {
+                    dialog.records.push(Record::Button {
+                        name: fields[1].into(),
+                        text: colored(fields[2]).replace("<CR>", "\n"),
+                    });
+                    dialog.presentation.push(line.into());
+                }
+                // Community, IAP and ad-watch buttons open features the rewrite does not
+                // have (community tabs, the platform store, rewarded ads). 5.43 AddIapButton
+                // 140d75270 names its entity `_button_iap_NAME`; AddADWatchButton 140d67b10
+                // starts an ad. They are drawn as links whose command the runtime reports as
+                // not recovered, so a click sends nothing (no-op).
+                "add_community_button"
+                | "add_cmmnty_toptoday_bttn"
+                | "add_cmmnty_toptotal_bttn"
+                | "add_cmmnty_toprated_bttn"
+                | "add_iap_button"
+                | "add_adwatch_button"
+                    if modern =>
+                {
+                    let command = match fields[0] {
+                        "add_iap_button" => "IAP",
+                        "add_adwatch_button" => "ADWATCH",
+                        _ => "COMMUNITY",
+                    };
+                    dialog.records.push(Record::Link {
+                        name: fields[1].into(),
+                        text: colored(fields[2]),
+                        action: LinkTarget {
+                            command: command.into(),
+                            target: fields[1].into(),
+                            confirmation: String::new(),
+                        },
+                        image: None,
+                    });
+                    dialog.presentation.push(line.into());
+                }
+                // 5.63 14073fea6 add_embedded_url_button: add_url_button's fields with the
+                // `embedded_url` property (in-game web view). An http(s) target uses the same
+                // confirmed URL route; anything else is a no-op link.
+                "add_embedded_url_button" if modern => {
+                    let url = fields[4];
+                    let is_url = url.starts_with("https://") || url.starts_with("http://");
+                    dialog.records.push(Record::Link {
+                        name: fields[1].into(),
+                        text: colored(fields[2]),
+                        action: LinkTarget {
+                            command: if is_url { "URL" } else { "EMBEDDED_URL" }.into(),
+                            target: url.into(),
+                            confirmation: fields[5].into(),
+                        },
+                        image: None,
+                    });
+                    dialog.presentation.push(line.into());
                 }
                 "add_quick_exit" => dialog.quick_exit = true,
                 "add_dual_layer_icon_label" if modern => {
@@ -388,15 +876,19 @@ impl Dialog {
                 }
                 // 5.63 add_smalltext (14073de97) and add_smalltext_forced (14073e210):
                 // text 1, alignment 2 ("center" or left). The forced variant's
-                // optional field 3 is kept as presentation.
-                "add_smalltext" | "add_smalltext_forced" if modern => {
+                // optional field 3 is kept as presentation. add_smalltext uses the
+                // 27-lines-per-screen builder 140734970; add_smalltext_forced (14071e850)
+                // calls the 20-line textbox builder 140734110.
+                "add_smalltext" if modern => dialog.records.push(Record::SmallText {
+                    text: colored(fields[1]),
+                    center: fields[2] == "center",
+                }),
+                "add_smalltext_forced" if modern => {
                     dialog.records.push(Record::Textbox {
                         text: colored(fields[1]),
                         center: fields[2] == "center",
                     });
-                    if fields[0] == "add_smalltext_forced" {
-                        dialog.presentation.push(line.into());
-                    }
+                    dialog.presentation.push(line.into());
                 }
                 // 5.63 14073e368: text 1, alpha 2 (float), alignment 3.
                 "add_smalltext_forced_alpha" if modern => {
@@ -536,6 +1028,11 @@ impl Dialog {
                     // Windows1401f0658 ignores the style/options token. URL buttons
                     // have a separate callback; only plain submit buttons are supported.
                     if fields[1].contains("_button_") || fields[1].contains("_url_") {
+                        if modern {
+                            // 5.63 never fails a dialog; this one button is left out.
+                            dialog.ignored.push(line.into());
+                            continue;
+                        }
                         return Err("special dialog button name is not implemented".into());
                     }
                     dialog.records.push(Record::Button {
@@ -562,6 +1059,10 @@ impl Dialog {
                     dialog.ok = fields[3].into();
                     ended = true;
                 }
+                // 5.63 14073a2b0 skips any record no branch builds (fall-through 140741893),
+                // so a modern dialog is never rejected for one line. Legacy keeps the strict
+                // 2.994-era rewrite policy.
+                _ if modern => dialog.ignored.push(line.into()),
                 command => {
                     return Err(format!("unsupported or malformed dialog record: {command}"));
                 }
@@ -580,6 +1081,52 @@ impl Dialog {
     }
     pub fn is_player_picker(&self, input: usize) -> bool {
         self.optional_inputs.contains(&input)
+    }
+    /// Item icon drawn on a button record (icon buttons, label-button lists, search lists).
+    pub fn record_icon(&self, record: usize) -> Option<u16> {
+        self.button_icons
+            .iter()
+            .find(|(index, _)| *index == record)
+            .map(|(_, id)| *id)
+    }
+    /// Item icon of an `add_checkicon` entry in `checkboxes`.
+    pub fn checkbox_icon(&self, checkbox: usize) -> Option<u16> {
+        self.checkbox_icons
+            .iter()
+            .find(|(index, _)| *index == checkbox)
+            .map(|(_, id)| *id)
+    }
+    /// Visible lines of an `add_text_box_input` field; `None` for single-line inputs.
+    pub fn input_lines(&self, input: usize) -> Option<usize> {
+        self.multiline_inputs
+            .iter()
+            .find(|(index, _)| *index == input)
+            .map(|(_, lines)| *lines)
+    }
+    /// Every item ID the dialog draws as an icon, for texture preloading. Labels alone are
+    /// not enough since icon buttons, check-icons and ratings exist. The runtime preload
+    /// (runtime.rs, outside the dialog files) still scans labels only and should switch here.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn icon_ids(&self) -> Vec<u16> {
+        let mut ids: Vec<u16> = self
+            .records
+            .iter()
+            .filter_map(|record| match record {
+                Record::Label { icon, .. } => *icon,
+                _ => None,
+            })
+            .chain(self.button_icons.iter().map(|(_, id)| *id))
+            .chain(self.checkbox_icons.iter().map(|(_, id)| *id))
+            .chain(
+                self.ratings
+                    .iter()
+                    .flat_map(|rating| [rating.selected_icon, rating.unselected_icon])
+                    .flatten(),
+            )
+            .collect();
+        ids.sort_unstable();
+        ids.dedup();
+        ids
     }
     /// 5.63 GenericDialogMenuAddScrollContent counts the text inputs it builds and calls
     /// ActivateTextInputEntity on the first (`140740883`, `140740a30`, `140740c14`), so the
@@ -705,7 +1252,16 @@ impl Dialog {
     pub fn response(&self) -> String {
         self.response_with_button(None)
     }
+    /// Local click handling before any reply: opens an item picker, or selects a rating
+    /// icon (5.43 RatingComponent::OnButtonSelected sets selectedRating = index + 1 and
+    /// sends nothing). Returns true when the click was consumed locally.
     pub fn open_picker(&mut self, record: usize) -> bool {
+        if let Some(&Record::RatingStar { rating, value }) = self.records.get(record) {
+            if let Some(rating) = self.ratings.get_mut(rating) {
+                rating.selected = value;
+            }
+            return true;
+        }
         if self.picker_fields.iter().any(|(i, _)| *i == record) {
             self.picker = Some(record);
             return true;
@@ -721,9 +1277,10 @@ impl Dialog {
     pub fn picker_response(&self, id: u16) -> Option<String> {
         let record = self.picker?;
         let (_, field) = self.picker_fields.iter().find(|(i, _)| *i == record)?;
-        let mut response = self.response_with_button(None);
-        response.push_str(&format!("{field}|{id}\n"));
-        Some(response)
+        // 5.63 14077a780 appends `field|id` to embed_data through 140739f30 (which adds
+        // the "\n"), then 140748b70 -> 140749720 writes header, name, embed_data and only
+        // then the inputs.
+        Some(self.compose(&format!("{field}|{id}\n")))
     }
     /// Windows1401e8c00 appends buttonClicked to embed_data before input rows.
     pub fn button_response(&self, record: usize) -> Option<String> {
@@ -735,16 +1292,16 @@ impl Dialog {
         Some(self.response_with_button(Some(name)))
     }
     fn response_with_button(&self, button: Option<&str>) -> String {
+        // 1401e8c00 supplies LF; 1401e34a4 appends a second LF.
+        self.compose(&button.map_or(String::new(), |name| format!("buttonClicked|{name}\n\n")))
+    }
+    /// Header, dialog name, embed_data plus whatever the click appended to it (button or
+    /// picked item), then the controls (5.63 140749720).
+    fn compose(&self, appended: &str) -> String {
         let mut text = format!(
-            "action|dialog_return\ndialog_name|{}\n{}",
+            "action|dialog_return\ndialog_name|{}\n{}{appended}",
             self.name, self.embedded
         );
-        if let Some(name) = button {
-            text.push_str("buttonClicked|");
-            text.push_str(name);
-            // 1401e8c00 supplies LF; 1401e34a4 appends a second LF.
-            text.push_str("\n\n");
-        }
         // Native submit traverses controls in record order, including mixed types.
         for record in &self.records {
             match record {
@@ -755,8 +1312,19 @@ impl Dialog {
                     }
                     text.push_str(&input.name);
                     text.push('|');
-                    text.push_str(&input.value.replace('|', "["));
+                    let value = input.value.replace('|', "[");
+                    if self.input_lines(*index).is_some() {
+                        // 5.43 multi_input_string branch: "|" -> "[", then "\n" -> "<CR>".
+                        text.push_str(&value.replace('\n', "<CR>"));
+                    } else {
+                        text.push_str(&value);
+                    }
                     text.push('\n');
+                }
+                // 5.43 rating_item branch: "rating_item|" + NAME + "|" + selectedRating.
+                Record::Rating(index) => {
+                    let rating = &self.ratings[*index];
+                    text.push_str(&format!("rating_item|{}|{}\n", rating.name, rating.selected));
                 }
                 Record::Checkbox(index) => {
                     let checkbox = &self.checkboxes[*index];
@@ -775,6 +1343,10 @@ impl Dialog {
 #[cfg(test)]
 #[path = "dialog_modern_tests.rs"]
 mod modern_tests;
+
+#[cfg(test)]
+#[path = "dialog_builder_tests.rs"]
+mod builder_tests;
 
 #[cfg(test)]
 mod tests {
