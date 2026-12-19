@@ -104,7 +104,7 @@ Tests: `tile_visuals::tests::tile_index_hashes_and_rainbow_follow_563`.
 **Gaps:**
 - Effect 37: it spins only while `140694e60(tile) ≥ 1`, and that function is not identified. It is not implemented.
 - Item 10220: its pulse frame depends on a local-player check (`14065a2e0`). Not implemented.
-- Item 10202: its extra pulse block (`14045d…` lines 3963-4012) is not implemented.
+- Item 10202 (`0x27da`): its extra pulse and particle block (saved DrawTile decompile, lines 3963-4012) is not implemented.
 - Background 1606: its flickering grey level (renderer `+0x3674`, random walk in OnUpdate) is not implemented.
 - The second shadow draw of effect-26 tiles in the shadow pass is not implemented.
 - The flag-`0x2000` front pass is not implemented: the assembly of DrawTiles was not finished, so whether that flag is an item flag or a tile flag is still open.
@@ -112,3 +112,70 @@ Tests: `tile_visuals::tests::tile_index_hashes_and_rainbow_follow_563`.
 - Mannequins are drawn natively through the avatar renderer. The client keeps its approximate static outfit.
 - Which catalog items use each effect was not cross-checked against the atlases, and nothing here was compared with the running 5.63 client.
 - Ghidra stopped responding after the `create_function` call timed out. The rest of this section came from the saved decompiles plus `objdump` on the flat image.
+
+## Item renderers (GameData/ItemRenderers)
+
+**Confirmed (static, installed 5.63 files):**
+- Each item names its renderer in the items.dat **v16 string**. It was found by locating `AngelicCirclet.xml` inside the record and checking which parsed string field returned it.
+- The v25 string is a different field: an effect name such as `BandageCannonPlayerHitFx`.
+- On the installed v27 catalog, 342 items name a renderer. Four of those files are absent from `GameData/ItemRenderers` (339 files ship), and four shipped files do not parse as XML.
+- The client now exposes the name as `ItemInfo::item_renderer`. Test: `items::item_renderer_tests::installed_catalog_names_item_renderers` (ignored, needs the installed game).
+- The 5.63 dump contains the vocabulary (`GameData/ItemRenderers/`, `SpriteRender`, `RenderBackHat`, `ArithmethicOperation`, `alignmentLeft`, `drawShadow`, `rotateOffset`).
+
+**Not available from Android:** 4.13 `libgrowtopia.so` predates this system. Only the hard-coded `DefaultReplacementSpriteRenderObject` exists there, so no function names transfer. Logic must come from the 5.63 dump alone.
+
+**Scope** (counts over all shipped ItemRenderers XML):
+
+| Part | Size |
+| --- | --- |
+| Sprites | 1,560 |
+| Animations: `SpriteAnimation` | 1,191 |
+| Animations: `SpriteCurveAnimation` | 132 |
+| Animations: `SpriteSinPulseAnimation` | 49 |
+| Animations: `Interpolation*` / `CurveAnimation*` | about 150 |
+| `SpriteRender` rules | 981 |
+| `StateMachine`s, with `State`, `Transition` and `Condition` nodes | 440 machines, 1,229 states, 1,254 transitions, 1,217 conditions (`IsAction`, `IsVariableFloat`, `IsWearing`, …) |
+| Variables (`Set`, `Random`, `RandomRadial`, `ArithmethicOperation`, `VectorTo`, …) | 14,257 `Set` nodes |
+| Particle systems | 980 |
+| `AvatarTransform` | 596 |
+
+Avatar layer hooks include `RenderBackHat`, `RenderHat`, `RenderBackpack`, `RenderPet`, `RenderHandItem`, `RenderShoes` and `RenderInFront` / `RenderBehind`.
+
+**Not implemented:** the reader, state machines, particles and drawing. Their semantics must come from the 5.63 `ItemRenderer` parser and update/render functions: offset units, alignment anchors per layer, facing flips, blend modes, state timing and the condition operators. Ghidra stopped answering in this session (see Tooling), so that decompilation did not happen. Guessing these rules from the XML alone would repeat what GrowFarm did.
+
+## RML windows
+
+5.63 embeds **RmlUi** (open source, MIT) with its Lua plugin (`LuaRmlUi`, `Utils.lua`), driven by `RmlUIController`. `GameData/UI` ships 48 `.rml`, 47 `.rcss`, 2 TTF fonts, one RTFONT and one RTTEX. The dump references 31 documents:
+
+| Area | Documents |
+| --- | --- |
+| Start and world | `StartScreen`, `WorldUI`, `DungeonWorldUI` |
+| Popups | `GenericPopup`, `HintPopup`, `LoadingPopup`, `AgeSelectionPopup`, both `AdultVerification…` |
+| Game rules | `GameRules`, `GameRulesForKids` |
+| Mail | `MailBox`, `MailMessage`, `MailReward` |
+| Auction | `Auction`, `AuctionBlockBid`, `AuctionBlockSetup`, `AuctionItemSearch` |
+| Night Market | `NightMarket`, `NightMarketConfirm` |
+| Piggy bank | `PiggyBankUi`, `StPatrickPiggyBankUi` |
+| Wardrobe | `WardrobeMain`, `WardrobeChangeItem`, `WardrobeSaveLoad` |
+| World Lock storage | `WorldLockStoragePopup`, `WorldLockStorageDepositWitdraw` |
+| Dungeon | `DungeonStartUi`, `Leaderboard` |
+| Other | `Questline`, `SeedDiary`, `FashionShowPopup` / `FashionShowVotingPopup`, `ConcertLights`, `CheatsUi` |
+
+Server callbacks that feed them, all absent from the client:
+
+| Feature | Callbacks |
+| --- | --- |
+| Auction | `OnActiveAuctionUpdate`, `OnRequestAuctionPage` |
+| Mail | `OnRequestMailPage`, `OnRequestReadMailMsg`, `OnRequestClaimMailReward` |
+| Seed Diary | `OnSendSeedDiaryData` |
+| Night Market | `OnNightMarketPurchaseResult`, `OnNightMarketRerollResult` |
+| Wardrobe | `OnWardrobePresetUpdate` |
+| World Lock storage | `OnWorldLockStorageResponse` |
+| Fashion show | `OnFashionShowUpdate` |
+| Dungeon | `OnSetDungeonSouls`, `OnModDungeonSouls`, `OnSetDungeonToken`, `OnSetDungeonWorldInfo`, `OnSetDungeonXMLIndexes` |
+
+**Recommended approach:**
+- RmlUi is a published library, so its layout and RCSS behavior are reproducible without reversing.
+- Two routes: link RmlUi (C++, MIT) through FFI with a backend that draws into our canvas, or implement the RML/RCSS subset these 48 documents use.
+- Either way, the game-specific part (the controller, data bindings, each window's actions and its server callbacks) must be recovered from 5.63 per window.
+- Start with `GenericPopup` and `HintPopup`: they are small and generic. Then add one feature window at a time, in priority order for the private server.

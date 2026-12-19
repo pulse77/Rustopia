@@ -46,6 +46,8 @@ pub struct ItemInfo {
     pub max_amount: u8,
     pub extra_file: Vec<u8>,
     pub extra_file_hash: u32,
+    /// GameData/ItemRenderers file name (items.dat v16), empty when the item has none.
+    pub item_renderer: Vec<u8>,
     pub audio_volume: u32,
     /// Strings at Windows offsets 0x140, 0x160, 0x180, and (v5+) 0x1a0.
     pub auxiliary_strings: Vec<Vec<u8>>,
@@ -243,9 +245,9 @@ impl ItemDatabase {
                 r.take(25)?;
                 r.string()?;
             }
-            if version >= 16 {
-                r.string()?;
-            }
+            // items.dat v16: the GameData/ItemRenderers XML file (e.g. "AngelicCirclet.xml"),
+            // empty when the item has none. Verified on the installed 5.63 v27 catalog.
+            let item_renderer = if version >= 16 { r.string()? } else { Vec::new() };
             if version >= 17 {
                 r.take(4)?;
             }
@@ -307,6 +309,7 @@ impl ItemDatabase {
                 max_amount,
                 extra_file,
                 extra_file_hash,
+                item_renderer,
                 audio_volume,
                 auxiliary_strings,
                 seed_base,
@@ -575,3 +578,28 @@ mod tests {
 #[cfg(test)]
 #[path = "modern559_item_tests.rs"]
 mod modern559_item_tests;
+
+#[cfg(test)]
+mod item_renderer_tests {
+    /// The installed 5.63 catalog names its ItemRenderers XML in the v16 string.
+    #[test]
+    #[ignore]
+    fn installed_catalog_names_item_renderers() {
+        let Some(root) = std::env::var_os("LOCALAPPDATA") else { return };
+        let root = std::path::Path::new(&root).join("Growtopia");
+        let Ok(bytes) = std::fs::read(root.join("cache/items.dat")) else { return };
+        let db = super::ItemDatabase::parse_offline(&bytes).unwrap();
+        let named: Vec<_> = db.records.iter().filter(|r| !r.item_renderer.is_empty()).collect();
+        assert!(named.iter().any(|r| r.item_renderer == b"AngelicCirclet.xml"));
+        let missing = named
+            .iter()
+            .filter(|r| {
+                !root
+                    .join("GameData/ItemRenderers")
+                    .join(String::from_utf8_lossy(&r.item_renderer).as_ref())
+                    .is_file()
+            })
+            .count();
+        println!("{} items name a renderer, {missing} files missing", named.len());
+    }
+}

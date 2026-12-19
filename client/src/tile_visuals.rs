@@ -757,6 +757,7 @@ mod map_tests {
             max_amount: 200,
             extra_file: vec![],
             extra_file_hash: 0,
+            item_renderer: Vec::new(),
             audio_volume: 0,
             auxiliary_strings: vec![],
             seed_base: 0,
