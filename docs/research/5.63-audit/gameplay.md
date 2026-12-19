@@ -135,16 +135,48 @@ compared them with 5.62. This pass decompiled them in full, using decompile time
 - **Quick slots.** `RemoveItem` clears quick slots `+0x50` to `+0x56` when a stack empties. The
   client has no quick slots.
 
+### Second batch (Ghidra back)
+
+| 5.63 | Function | Result |
+| --- | --- | --- |
+| `0x1405650c7` | Packet 3 case | **Changed.** For the local player's echo with float `+0x28` = 0, one non-fist item is spent through `RemoveItem` *before* the change. The tile's state doesn't matter, so a seed thrown at an occupied tile still costs one. The client spent it only when the placement took. Fixed, with the seed test corrected. The break and place sounds (material at `ItemInfo+8`: 1 glass, 2 rock, 3 metal, otherwise wood; `tree_plant` for `1405529d0` seeds; `tile_created` otherwise) match. A punch with a known actor calls `AvatarRenderData::OnDestroyedTile` (`1403bf840`). |
+| `140ed7280` | World tile handler for packets 3, 8, 12, 14 and 15 | **Changed.** After `SetTile`, a tile holding a tree extra takes flag 8 from byte 2, flag 0x10, and its fruit from byte 3. Then a flippable item (`ItemInfo+0x72` bit 1) sets or clears tile flag 0x20 from packet flag bit 0x10. The client ignored the flip. Fixed. For packet 8, Dice Block 456 and Roshambo Block 1300 (action 36) store byte 3 in the extra; not modelled (gap). For packet 12 with −1, flags 0xe000 are cleared, then `Tile::Set(0)` runs. Otherwise the fruit is byte `0x14`, flags 8 and 0x10 come from bytes 2 and 3, and the age comes from `FinalizeGrowth` followed by `+0x74`. This matches, except the harvest now also restarts the effect timer. |
+| `1406c44e0` | `WorldTileMap::SetTile` | **Changed.** Out-of-world coordinates return early. A seed (19) is planted only on an empty foreground. Background actions 18, 22, 23 and 28 go through the background setter. Every other non-zero action goes through `Tile::Set`, without the client's old "unsupported placement" error. A fist clears the foreground, or else the background, or else nothing; the client used to clear flag 0x100 even with no background. Fixed. Fish Tank 3004, Fish Tank Port 3002 and Training Port 5530 update a world system at `+0x3680`, and action 113 registers robots; both unmodelled (gaps). |
+| `14069c340` | `Tile::Set` | **Changed.** A placement drops the extra (unregistering a lock) and resets damage and the effect timer. Removing the foreground clears flags 4, 0x40, 0x80 and 0x200. Doors (13) and locks (3) clear flags 0xe000. Flag 1 is cleared, then set again when the action is in the extra list or the item has flag 0x200. Angry Adventure Gorilla 4712 gets flag 0x40 (in `SetTile`). Fixed. **Gap:** native also builds the default `TileExtra` (with special starts for 5000, 5958 and 10058, and for actions 133 and 141). The client keeps no extra until the server's next tile update. |
+| `14069cd40` | Background setter | **Changed.** Transdimensional Vaporizer Ray 3156 (a background action) sets the background to 0. An empty background clears flag 0x100, and the step-on reaction and damage reset. Fixed. |
+| `1406bc560` | Packet 15 (lock) | **Changed.** It matches the client's 5.60-based handler, except that re-placing the lock through `Tile::Set` clears flags 0xe000 and restarts the effect timer. Fixed. The area release `1406c3c80` and `14069cef0` (parent and flag 2) match. |
+| packet 13 case `0x140565ca9` | Inventory change | **Confirmed.** Byte 2 removes and byte 3 adds. **Gap:** adding an action-112 item (MAGPLANT remote) puts it in quick slot 1 and selects it. |
+| packet 9 case `0x140566e20` | Inventory snapshot | **Changed.** After `PlayerItems::Serialize`, the list is sorted (`1406888c0` → `1405739f0`, with comparator `140685510`: `GetInventorySortPriority` `140660ea0`, then the item name). Quick slots holding missing items are then cleared (`140687d60`), empty quick slots are refilled from the list (`140686200`), and the packet's `+0x14` is stored in GameLogic `+0xd8`. A pickup that opens a new stack sorts again (`0x1405672cd`); packet 13 appends. The client listed stacks by ID; it now keeps the native order (`Inventory::order`, `sort_priority`). **Gaps:** the quick-slot clearing and refill rules; GameLogic `+0xd8`. |
+| `140532000` | Pixel mover (ghost y, collision sweep) | **Changed.** It floors the sub-pixel remainder (`+0x64`/`+0x68`) and steps one pixel at a time. It stops at the world edge, testing `(int)x + step` for x but `(int)(y + step)` for y, then runs the per-tile blocking callback. The client truncated `x + step`. Fixed, with a test. |
+| `14057c170` | `LevelTouchComponent::HandleTouchAtWorldCoordinates` | **Reach confirmed.** The fist uses the punch range (`14054e2e0`). Rays 4844–4848 add 96 when hand clothing (`14050a300(avatar,1)+10`) is 4840, otherwise 32. Items 3704, 4284 and 6326 skip the range test, as does avatar `+0x182`. Everything else uses the build range (`14054dca0`). **Gap, large:** the client's `edit_tile` gating still follows 2.994 `1401bb140`. See the list below. |
+
+### Gaps from the second batch (not implemented)
+
+- **5.63 touch gating (`14057c170`)**, absent from `edit_tile`:
+  - It returns while the local avatar's `+0x36e4` ≥ 0, or while worn item `+8` is 4260.
+  - Frozen players (avatar state bit 0x800) get the `` `!(Can't, you are frozen!)`` `` bubble.
+  - It ignores repeat touches of the same tile index (`+0xb8`).
+  - It uses the door when the touched tile is the avatar's centre tile and a door that is not action 43.
+  - It opens Angry Adventure Gorilla 4712 and item 7962 when the player holds adventure items 1700 or 7960.
+  - An empty hand picks the wrench (on wrenchable tiles) or the fist.
+  - Action 37, 64 and 129 items only work on a fixed set of tiles.
+  - 3156 needs a background.
+  - Fish Tank items need a Fish Tank background.
+  - `audio/cant_place_tile.wav` plays on refusals.
+  - `(Can't plant a tree in the air!)` comes from `1406bc6f0`.
+  - `(Not allowed to use consumables here!)` comes from `140ed6110`, with exemptions for rays and items 4842 and 1220.
+  - Items 3716/6086 and 1748/3274 in clothing slots 5 and 6 cancel punches.
+  - Punching an empty tile first checks the floating objects and the avatar under the cursor (`140533570`).
+- **Destroy effects (`1403bf840`):** about 40 hand items (slot 5), and some hair, back and feet items, have their own punch-break particles and sounds, such as `thunderclap.wav` for 7650. Block-break particles are 24 by default, or 32 (particle 0x185) for 10826. The client shows one generic punch effect.
+- **Default tile extras** after a local placement (see `Tile::Set` above).
+- **Dice and Roshambo faces** from packet 8.
+- **Fixture rule:** `tile_change_at` still toggles water for packet 3 with Water Bucket 822 on modern worlds. 5.63 has no such branch and would place item 822. This was kept for the supplied server; a live 5.63 capture of bucket use should settle it.
+- **Quick slots** (`PlayerItems+0x50..+0x56`): the snapshot clearing and refill rules, and the action-112 slot.
+- `FUN_140696020` returns tile `+0xd8` instead of the foreground when `FUN_14046c9c0` holds and the foreground is empty. The meaning of `+0xd8` is unknown.
+
 ### Still to re-verify
 
-These need Ghidra, which closed during the pass:
-
-- The move helper `1405325a0`.
-- The touched-tile loop.
-- The tile-change (packet 3) and tree-change (packet 12) handlers.
-- The inventory snapshot reader (packet 9).
-- The equipment getter used for consumable reach.
-- The hazard draw pass, covered in rendering.
+- The touched-tile loop that feeds the blocking callbacks `+0x58`/`+0x60` (`1406bbf10`), against `blocked`.
 
 ## Tests added
 
@@ -158,6 +190,10 @@ These need Ghidra, which closed during the pass:
 - `interaction::tests::jammers_switch_once_unless_a_capped_hit_leaves_no_earlier_damage`
 - `inventory::tests::add_lists_the_stack_even_when_its_amount_stays_zero`
 - `avatar::tests::ghosts_pass_the_map_edges_like_5_63`
+- `avatar::tests::the_left_edge_uses_the_truncated_position_plus_the_step`
+- `interaction::tests::tile_changes_follow_5_63_set_tile`
+- `inventory::tests::the_list_follows_the_5_63_sort_and_append_rules`
+- `network::interaction_tests::seed_placement_is_authoritative_and_occupied_foreground_is_ignored` (now expects the 5.63 debit)
 
 ## Open questions
 
