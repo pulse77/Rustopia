@@ -398,6 +398,7 @@ mod tests {
         db.records[4498].action = 98;
         db.records[3810].action = 87;
         db.records[3000].action = 64;
+        db.records[3316].action = 72; // Silkworm: 5.63 Init gives action 72 the colour record.
         db.records[1].cooking_time = 100;
         (world, db)
     }

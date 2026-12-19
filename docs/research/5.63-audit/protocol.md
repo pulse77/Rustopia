@@ -195,15 +195,15 @@ count with elements.
 | 21, 47 | string, u32, u8 | text + 5 | confirmed |
 | 22, 29, 46, 65, 82 | nothing (29 only stamps a time) | 0 | confirmed |
 | 24 | u32 (`+0x70`) + u32 (`+0xc`) | 8 | confirmed |
-| 25 | u8 + u32 vector | 1 + list | confirmed |
+| 25 | u8 + u32 vector, any count | 1 + list | **changed**: the client rejected odd counts; 5.63 does not |
 | 28 | u8, u32, u8 | 6 | confirmed |
-| 31 | u8, string, then 29 bytes (u32 ×7, u8) | 1 + text + 29 | confirmed |
+| 31 | u8, string, u32 ×3, u8; then u32 ×4 from the `+0xc0` record, which Init creates only for action 72 (Silkworm 3316) | 1 + text + 13, +16 for action 72 | **changed**: was 29 for every action |
 | 32 | u32 vector | list | confirmed |
 | 33 | string only for one foreground | text if fg 3394 | confirmed (item check not re-read) |
 | 34, 45, 51, 52, 58, 59, 74 | nothing on network | 0 | confirmed |
 | 35, 75 | u32 + string | 4 + text | confirmed |
 | 36 | string + 3 × u32 | text + 12 | confirmed |
-| 37 | string, vector, u32; another string only off-network for world > 0x17 | text + list + 4 | confirmed |
+| 37 | string, u32 count, u32 `+0x74`, then the count's words; another string only off-network for world > 0x17 | text + list + 4 | length confirmed. **Gap:** the client keeps the word after the list, 5.63 puts it before the elements; nothing reads type-37 bytes yet |
 | 42 | u8; then u32 ×3 if world > 18, u32 ×2 if world > 19 (network) | 21 | confirmed for world 27/28 |
 | 43, 69, 70 | 4 × u32 | 16 | confirmed |
 | 44 | u8, u32, vector | 5 + list | confirmed |
@@ -211,14 +211,40 @@ count with elements.
 | 53, 80 | 2 × u32 | 8 | confirmed |
 | 54, 64 | string | text | confirmed |
 | 56 | string + u32 | text + 4 | confirmed |
-| 61 | u32, u8, u8, u32, 6 × u32, u8 | 35 | confirmed |
-| 62 | Only when the sub-object at `+0xd0` exists: u32, u32, u8, u8, conditional `140663140`, u32 | 14 unconditional | open (which items create the sub-object) |
+| 61 | Only with the `+0xc8` record (Init: action 109, Training Port 5530): u32, u8, u8, u32, 6 × u32, u8 | 35 for action 109, else 0 | **changed**: was 35 for every action |
+| 62 | Only with the `+0xd0` record (Init: action 111, MAGPLANT 5000 / Gaia's Beacon / Unstable Tesseract): u32, u32, u8, u8, then u32 on the network path | 14 for action 111, else 0 | **changed**: was 14 for every action |
 | 63 | Vector of {u32, u8, u32, u32, string}, then u32 + u32 | 13 + text per entry, then 8 | confirmed |
 | 67, 77 | u32 + vector | 4 + list | confirmed |
 | 68 | u32, string, string, vector | same | confirmed |
-| 71 | 3 × u32, u32 (world ≥ 8), then u32, u32, u8, u8 only when the sub-object at `+0xd0` exists, then 2 × u32 | 16 + (10 if action 125) + 8 | confirmed; the sub-object gate is modeled as action 125, same open point as 62 |
+| 71 | 3 × u32, u32 (world ≥ 8), then u32, u32, u8, u8 only with the `+0xd0` record (Init: action 125, Techno-Organic Engine 6954), then 2 × u32 | 16 + (10 if action 125) + 8 | confirmed |
 | 72 | 3 × u32 | 12 | confirmed |
-| 1, 2, 3, 4, 6, 7, 9, 11-14, 19, 20, 48, 55, 76 | Read in this pass only for widths | `world.rs` / `modern_extra.rs` | open for full field-by-field comparison |
+| 1 | Network: one string (`+0x30` for doors 1682, 4718, 11136, else `+0x10`), u8 | text + u8 | confirmed |
+| 2 | string (`+0x50` instead for one item check `14069a4b0`), u32 | text + 4 | confirmed |
+| 3 | u8, u32, u32 vector, u32 (world > 11), u32 (world > 12) | u8, u32, list, 8 | confirmed |
+| 4 | u32, u8 | 5 | confirmed |
+| 6, 7, 12, 13 | three strings, u8 | 3 texts + 1 | confirmed |
+| 9 | u32; a second u32 for 5318, or 10656 when world > 16 | 4, 8 for 5318/10656 | confirmed |
+| 11 | u32 + string | u32 + text | confirmed |
+| 14 | string, u8, u32, 18 bytes of nine u16 IDs, then u32 ×2 when the `+0xb0` look record exists (Init: action 49, mannequins) and an ID is 5712 or 10044 (`1406adba0`, world ≥ 4) | text + 5 + 18 + 8 if action 49 and a look ID | **changed**: the look words were read for every action |
+| 19 | 18 bytes | 18 | confirmed |
+| 20 | string; the vector only off-network | text | confirmed |
+| 48 | string, u32 ×4, three u16 IDs (slots 4, 0, 7), u32 ×2 when the action-88 look record exists and an ID is 5712/10044, u32 (world > 8), string when world > 22 and slot 0 is 12958 (look record required) | same, gated on action 88 | **changed**: the look words and hat-12958 text were read for every action |
+| 55 | u32, u32 vector (any count), u32, u64 (world > 13) | 4 + list + 12 | confirmed |
+| 76 | Only with the `+0xf0` record (Init: action 133): three forms of 25 words (100 bytes) and a vector of 8-byte pairs | 3 × (100 + list) for action 133 | confirmed; no item has action 133 in the current items.dat |
+| 5, 17, 46, 65, 82 | not in the switch | 0 | confirmed |
+| Others (21-81 not listed above) | read case by case on 2026-12-19 | `modern_extra.rs` | confirmed; every case of `1406adc70` has now been compared |
+
+**`param_8`.** The tile serializer `14069bde0` passes its own stack word `[rsp+0xb0]` (the
+caller's `[rsp+0x30]`). On world load (`0x140566aeb`) that is world `+0x110 → +2`, the world
+version, the same value as `param_5+2`. The client accepts only versions 27 and 28, so every
+version gate above is satisfied. **Gap:** on the tile-change path (`0x14056646d`) the word comes
+from the packet handler's `[rsp+0xb2]`, which was not traced.
+
+**Init (`TileExtra::Init`, `0x1406acb90`).** Its argument is the item action. It maps actions to
+types and allocates the optional records: `+0xb0` for actions 49, 55 and 88, `+0xc0` for 72,
+`+0xc8` for 109, `+0xd0` for 111 and 125, `+0xf0` for 133. Actions and items were checked in the
+local native `items.dat` (v27, 16622 records). **Gap:** the client does not create default
+extras from Init when a tile is placed locally; it only parses server data.
 
 **Shared tail (`0x1406b3384`, decompiled).** For a tile whose item has flag `0x200` (checked by
 `1406ac700`), the guild trailer follows: a u8 (except item 5814), then 4 × u32. Otherwise Data
@@ -231,10 +257,9 @@ on v27/v28. A type-42 extra adds `1406aa550` only off-network. Both trailers mat
 1. **Live `proto`.** Does live `server_data.php` send `proto`, and with what value? If it is
    44 or more, live packet 17 reads its effect ID from `+0x24`, and the official-login route must
    forward the key (`official_login::discover` → `Route`).
-2. **Sub-object gate of types 62 and 71.** Both write u32, u32, u8, u8 only when the tile
-   extra's sub-object at `+0xd0` exists. The client models that as action 125 for type 71 and
-   reads type 62 unconditionally. Find where `+0xd0` is allocated (likely by item action) before
-   changing type 62.
+2. **Sub-object gate of types 62 and 71 (resolved).** `TileExtra::Init` allocates `+0xd0` only
+   for actions 111 and 125; types 14, 31, 48, 61 and 62 are now gated the same way (see the
+   table).
 3. **Callback delay semantics (resolved).** 5.63 calls a type-1 callback at once only when the
    delay is −1; any other delay, 0 included, goes through the message manager. The modern
    client now queues every other delay and runs it in `tick`, after the poll's received

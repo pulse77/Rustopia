@@ -271,9 +271,16 @@ fn modern559_full_original_maps_and_catalog() {
 fn modern_extra_boundaries_and_replacements() {
     let mut items = db();
     items.records.resize(10657, items.records[2].clone());
+    // 5.63 TileExtra::Init creates the sub-records kinds 62, 14 and 48 read only for
+    // actions 111, 49 and 88; item 2 has none of them.
+    items.records[11].action = 111;
+    items.records[12].action = 49;
+    items.records[13].action = 88;
+    items.records[14].action = 72;
+    items.records[15].action = 109;
     let mut cases = vec![];
     for (kinds, size) in [
-        (&[5, 17, 22, 29, 33, 34, 45, 46, 51, 52, 58, 59, 65, 74, 76, 82][..], 0),
+        (&[5, 17, 22, 29, 33, 34, 45, 46, 51, 52, 58, 59, 61, 62, 65, 74, 76, 82][..], 0),
         (&[8, 16, 66], 1),
         (&[20, 54, 64], 2),
         (&[9, 15, 23, 27, 32, 38, 39, 40, 41, 50, 57, 73, 78, 79], 4),
@@ -285,7 +292,7 @@ fn modern_extra_boundaries_and_replacements() {
         (&[44, 49], 9),
         (&[37], 10),
         (&[63, 68, 72], 12),
-        (&[36, 62], 14),
+        (&[36], 14),
         (&[43, 69, 70], 16),
         (&[19], 18),
         (&[55], 20),
@@ -293,8 +300,7 @@ fn modern_extra_boundaries_and_replacements() {
         (&[71], 24),
         (&[14], 25),
         (&[48], 28),
-        (&[31], 32),
-        (&[61], 35),
+        (&[31], 16),
     ] {
         for &kind in kinds {
             cases.push((2u16, kind, vec![0; size]));
@@ -304,8 +310,15 @@ fn modern_extra_boundaries_and_replacements() {
     let mut portrait = vec![0; 28];
     portrait[20..22].copy_from_slice(&12958u16.to_le_bytes());
     portrait.extend([2, 0, 0xff, 0]);
+    let mut plain_portrait = portrait[..28].to_vec();
+    plain_portrait[20..22].copy_from_slice(&12958u16.to_le_bytes());
     cases.extend([
-        (2, 48, portrait),
+        (13, 48, portrait),
+        // Without the action-88 look record the hat-12958 text is not read.
+        (2, 48, plain_portrait),
+        (11, 62, vec![0; 14]),
+        (14, 31, vec![0; 32]),
+        (15, 61, vec![0; 35]),
         (3394, 33, hex("02005553")),
         (10656, 9, vec![5; 8]),
         (2, 75, hex("02000000010037")),
@@ -316,8 +329,15 @@ fn modern_extra_boundaries_and_replacements() {
         (2, 64, hex("0300414243")),
         // Robot: one command with a non-empty string, then two words.
         (2, 63, hex(concat!("01000000", "12000000", "00", "00000000", "00000000", "02004142", "00000000", "01000000"))),
-        // Mannequin holding Will of the Wild adds two state words.
+        // Mannequin holding Will of the Wild adds two state words (action 49 only).
         (2, 14, {
+            let mut m = hex("0000");
+            m.extend([0; 5]);
+            m.extend(5712u16.to_le_bytes());
+            m.extend([0; 16]);
+            m
+        }),
+        (12, 14, {
             let mut m = hex("0000");
             m.extend([0; 5]);
             m.extend(5712u16.to_le_bytes());
@@ -374,7 +394,11 @@ fn modern_extra_boundaries_and_replacements() {
         }
     }
     let mut w = World::parse_for_profile(&modern_map(&[vec![0; 8]]), &items, profile).unwrap();
-    for bad in ["20ffffffff", "19000100000000000000", "3fffffffff", "420100"] {
+    // 5.63 accepts odd kind-25 counts; a count of 2 with one word is truncated.
+    let mut odd = hex("0200000000000100");
+    odd.extend(hex("19000100000000000000"));
+    assert!(w.clone().replace_tile_for_profile(0, &odd, &items, Duration::ZERO, profile).is_ok());
+    for bad in ["20ffffffff", "19000200000000000000", "3fffffffff", "420100"] {
         let mut wire = hex("0200000000000100");
         wire.extend(hex(bad));
         assert!(

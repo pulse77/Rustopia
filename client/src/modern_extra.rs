@@ -10,11 +10,8 @@ fn text(r: &mut Reader<'_>) -> Result<(), String> {
     r.take(n)?;
     Ok(())
 }
-fn list(r: &mut Reader<'_>, stride: usize, paired: bool) -> Result<(), String> {
+fn list(r: &mut Reader<'_>, stride: usize, _paired: bool) -> Result<(), String> {
     let n = r.u32()? as usize;
-    if paired && n % 2 != 0 {
-        return Err("unpaired item data".into());
-    }
     r.take(n.checked_mul(stride).ok_or("tile list overflow")?)?;
     Ok(())
 }
@@ -49,11 +46,14 @@ pub(super) fn consume(
         24 | 53 | 80 | 81 => 8,
         49 => 9,
         72 => 12,
-        62 => 14,
+        // 5.63 TileExtra::Init (1406acb90) allocates the +0xd0 record only for action
+        // 111; Serialize case 62 reads 4+4+1+1 (+4 on the network path) only then.
+        62 => if action == 111 { 14 } else { 0 },
         43 | 69 | 70 => 16,
         19 => 18,
         42 => 21,
-        61 => 35,
+        // Case 61 reads only through the +0xc8 record Init makes for action 109.
+        61 => if action == 109 { 35 } else { 0 },
         6 | 7 | 12 | 13 => {
             text(r)?;
             text(r)?;
@@ -68,7 +68,8 @@ pub(super) fn consume(
                 .chunks_exact(2)
                 .map(|w| u16::from_le_bytes([w[0], w[1]]))
                 .collect();
-            if has_look_state(&ids) { 8 } else { 0 }
+            // The look record (+0xb0) exists only for action 49 (Init 1406acb90).
+            if action == 49 && has_look_state(&ids) { 8 } else { 0 }
         }
         20 | 21 | 36 | 47 | 54 | 56 | 64 => {
             text(r)?;
@@ -81,13 +82,16 @@ pub(super) fn consume(
         }
         25 | 55 => {
             r.take(if kind == 25 { 1 } else { 4 })?;
-            list(r, 4, true)?;
+            // 5.63 cases 0x18/0x36 read any u32 count; odd counts are valid.
+            list(r, 4, false)?;
             if kind == 55 { 12 } else { 0 }
         }
         31 => {
             r.take(1)?;
             text(r)?;
-            29
+            // Four words and a byte, then the +0xc0 colour record (four words) that
+            // Init (1406acb90) creates only for action 72.
+            if action == 72 { 29 } else { 13 }
         }
         32 | 44 | 67 | 77 => {
             r.take(match kind {
@@ -120,11 +124,13 @@ pub(super) fn consume(
             let face = r.u16()?;
             let hat = r.u16()?;
             let hair = r.u16()?;
-            if has_look_state(&[face, hat, hair]) {
+            // The look record (+0xb0) exists only for action 88 (Init 1406acb90).
+            let look = action == 88;
+            if look && has_look_state(&[face, hat, hair]) {
                 r.take(8)?;
             }
             r.take(4)?;
-            if hat == 12958 {
+            if look && hat == 12958 {
                 text(r)?;
             }
             0
