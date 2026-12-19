@@ -1,0 +1,20 @@
+# Run 2026-12-19 against the installed 5.63 client data (%LOCALAPPDATA%/Growtopia). Static file reads only.
+## read_hand_items.py (supplied server catalog and installed 5.63 catalog)
+version 26 count 23617 sha256 8002E037237735170EBC0D5B6210D8E4904CF9F460006DB38D9494B570CDCE3C
+{'id': 98, 'flags': '0x4', 'action': 20, 'material': 1, 'name': 'Pickaxe', 'texture': 'player_handitem.rttex', 'visual_effect': 0, 'tex_x': 4, 'tex_y': 0, 'storage': 1, 'collision': 1, 'clothing_type': 5, 'extra_file': '', 'anim_ms': 400, 'seed_color': 4294967295, 'seed_overlay_color': 4294967295, 'flags2': '0x40000', 'item_renderer': ''}
+{'id': 1438, 'flags': '0x8014', 'action': 20, 'material': 1, 'name': 'Golden Pickaxe', 'texture': 'player_handitem.rttex', 'visual_effect': 0, 'tex_x': 4, 'tex_y': 7, 'storage': 1, 'collision': 1, 'clothing_type': 5, 'extra_file': '', 'anim_ms': 400, 'seed_color': 4294967295, 'seed_overlay_color': 4294967295, 'flags2': '0x40000', 'item_renderer': ''}
+version 27 count 16622 sha256 19D38A61529FE774EBD31355EC2C7459E9B76F830DD9AA4F833C276503EA8625
+{'id': 98, 'flags': '0x4', 'action': 20, 'material': 1, 'name': 'Pickaxe', 'texture': 'player_handitem.rttex', 'visual_effect': 0, 'tex_x': 4, 'tex_y': 0, 'storage': 1, 'collision': 1, 'clothing_type': 5, 'extra_file': '', 'anim_ms': 400, 'seed_color': 4294967295, 'seed_overlay_color': 4294967295, 'flags2': '0x40000', 'item_renderer': ''}
+{'id': 1438, 'flags': '0x8014', 'action': 20, 'material': 1, 'name': 'Golden Pickaxe', 'texture': 'player_handitem.rttex', 'visual_effect': 0, 'tex_x': 4, 'tex_y': 7, 'storage': 1, 'collision': 1, 'clothing_type': 5, 'extra_file': '', 'anim_ms': 400, 'seed_color': 4294967295, 'seed_overlay_color': 4294967295, 'flags2': '0x40000', 'item_renderer': ''}
+{'id': 7424, 'flags': '0x14', 'action': 20, 'material': 1, 'name': "Snowfrost's Candy Cane Blade", 'texture': 'player_longhanditem1.rttex', 'visual_effect': 0, 'tex_x': 0, 'tex_y': 0, 'storage': 1, 'collision': 1, 'clothing_type': 5, 'extra_file': 'game/player_longhanditem1.rttex', 'anim_ms': 0, 'seed_color': 4294967295, 'seed_overlay_color': 4294967295, 'flags2': '0x50000', 'item_renderer': ''}
+## compare_hand_icon_cells.py player_handitem.rttex 4 0 (bounding boxes only; art not reproduced)
+player_handitem.rttex: texture 256x256 original 256x256; cell (4,0) opaque bbox (x0,y0,x1,y1,n) = (11, 0, 26, 13, 46)
+player_handitem_icon.rttex: texture 256x256 original 256x256; cell (4,0) opaque bbox (x0,y0,x1,y1,n) = (9, 9, 22, 24, 56)
+player_handitem.rttex: texture 256x256 original 256x256; cell (4,7) opaque bbox (x0,y0,x1,y1,n) = (10, 0, 27, 15, 96)
+player_handitem_icon.rttex: texture 256x256 original 256x256; cell (4,7) opaque bbox (x0,y0,x1,y1,n) = (8, 7, 23, 24, 112)
+## icon_sheet_census.py
+items.dat v27: 6920 items use a sheet that has an _icon sibling; by clothing_type {0: 772, 1: 802, 2: 442, 3: 926, 4: 580, 5: 1828, 6: 480, 7: 474, 8: 616}
+hand items (action 20, clothing 5): 912; with _icon sheet: 912
+LONG_HAND_ITEM64x32 (flags2 0x10000): 133; textures [('player_cosmetics3.rttex', 5), ('player_cosmetics4.rttex', 1), ('player_longhanditem1.rttex', 21), ('player_longhanditem2.rttex', 24), ('player_longhanditem3.rttex', 51), ('player_longhanditem4.rttex', 31)]
+examples: [(7424, "Snowfrost's Candy Cane Blade", 'player_longhanditem1.rttex', 0, 0), (7500, 'Nutcracker Saber', 'player_longhanditem1.rttex', 1, 0), (7586, 'Sonic Buster Sword', 'player_longhanditem1.rttex', 2, 0), (7646, "Tyr's Spear", 'player_longhanditem1.rttex', 0, 1), (7736, "Dragon Knight's Spear", 'player_longhanditem1.rttex', 3, 1), (7826, 'Heartstaff', 'player_longhanditem1.rttex', 2, 2)]
+hand-item visual effects: {0: 494, 4: 26, 6: 299, 7: 8, 11: 29, 19: 20, 20: 6, 30: 15, 34: 2, 38: 13}

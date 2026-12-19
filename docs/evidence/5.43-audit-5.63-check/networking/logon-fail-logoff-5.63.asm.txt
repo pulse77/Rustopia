@@ -1,0 +1,90 @@
+# Growtopia 5.63 Windows runtime dump, Growtopia-5.63-runtime-20261217T153153340Z.analysis.bin
+# image base 0x140000000 (file offset = RVA). objdump -M intel disassembly; Ghidra MCP timed out on every call this session.
+# OnTextGameMessage logoff / logon_fail branch (0x140561b90..), ENetClient::Kill 0x140428ee0
+
+   140561b90:	lea    rcx,[rbp-0x60]
+   140561b94:	cmp    r14,0xf
+   140561b98:	cmova  rcx,rdi
+   140561b9c:	cmp    rbx,0x6
+   140561ba0:	jne    0x140561be0
+   140561ba2:	mov    r8,rbx
+   140561ba5:	lea    rdx,[rip+0x1097d48]        # 0x1415f98f4
+   140561bac:	call   0x14140e560
+   140561bb1:	test   eax,eax
+   140561bb3:	jne    0x140561be0
+   140561bb5:	call   0x140428ce0
+   140561bba:	cmp    QWORD PTR [rax+0x90],0x0
+   140561bc2:	je     0x140561dc8
+   140561bc8:	call   0x140428ce0
+   140561bcd:	xor    edx,edx
+   140561bcf:	mov    rcx,QWORD PTR [rax+0x90]
+   140561bd6:	call   0x140d43be0
+   140561bdb:	jmp    0x140561dc8
+   140561be0:	lea    rcx,[rbp-0x60]
+   140561be4:	cmp    r14,0xf
+   140561be8:	cmova  rcx,rdi
+   140561bec:	cmp    rbx,0xa
+   140561bf0:	jne    0x140561c52
+   140561bf2:	mov    r8,rbx
+   140561bf5:	lea    rdx,[rip+0x1097d04]        # 0x1415f9900
+   140561bfc:	call   0x14140e560
+   140561c01:	test   eax,eax
+   140561c03:	jne    0x140561c52
+   140561c05:	call   0x140394930
+   140561c0a:	mov    rcx,QWORD PTR [rax+0xaf0]
+   140561c11:	cmp    DWORD PTR [rcx+0xf0],0x0
+   140561c18:	je     0x140561c37
+   140561c1a:	call   0x140c75aa0
+   140561c1f:	call   0x140394930
+   140561c24:	xor    edx,edx
+   140561c26:	mov    rcx,QWORD PTR [rax+0xaf0]
+   140561c2d:	call   0x140428b20
+   140561c32:	jmp    0x140561dc8
+   140561c37:	call   0x140c75aa0
+   140561c3c:	call   0x140394930
+   140561c41:	mov    rcx,QWORD PTR [rax+0xaf0]
+   140561c48:	call   0x140428ee0
+   140561c4d:	jmp    0x140561dc8
+
+## Kill: timer 0, isLoggedOn 0, ..., if peer: send type 3 'action|quit' (literal at 0x1415f00f0)
+   140428ee0:	mov    QWORD PTR [rsp+0x10],rbx
+   140428ee5:	push   rdi
+   140428ee6:	sub    rsp,0x60
+   140428eea:	mov    rax,QWORD PTR [rip+0x1642d8f]        # 0x141a6bc80
+   140428ef1:	xor    rax,rsp
+   140428ef4:	mov    QWORD PTR [rsp+0x50],rax
+   140428ef9:	mov    rbx,rcx
+   140428efc:	mov    DWORD PTR [rcx+0x98],0x0
+   140428f06:	cmp    QWORD PTR [rcx+0x88],0x0
+   140428f0e:	je     0x140429006
+   140428f14:	mov    BYTE PTR [rcx+0xcd],0x0
+   140428f1b:	cmp    DWORD PTR [rcx+0xa0],0x3
+   140428f22:	je     0x140428f5b
+   140428f24:	cmp    DWORD PTR [rcx+0xf0],0x0
+   140428f2b:	jle    0x140428f5b
+   140428f2d:	call   0x140394930
+   140428f32:	mov    edx,DWORD PTR [rbx+0x9c]
+   140428f38:	mov    rcx,QWORD PTR [rax+0x1230]
+   140428f3f:	call   0x14059d2a0
+   140428f44:	call   0x140394930
+   140428f49:	mov    edx,DWORD PTR [rbx+0x9c]
+   140428f4f:	mov    rcx,QWORD PTR [rax+0x1230]
+   140428f56:	call   0x14059d6a0
+   140428f5b:	mov    r8,QWORD PTR [rbx+0x90]
+   140428f62:	test   r8,r8
+   140428f65:	je     0x140428ff4
+   140428f6b:	xorps  xmm0,xmm0
+   140428f6e:	movups XMMWORD PTR [rsp+0x30],xmm0
+   140428f73:	movdqa xmm1,XMMWORD PTR [rip+0x1182c35]        # 0x1415abbb0
+   140428f7b:	movdqu XMMWORD PTR [rsp+0x40],xmm1
+   140428f81:	movsd  xmm0,QWORD PTR [rip+0x11c7167]        # 0x1415f00f0
+   140428f89:	movsd  QWORD PTR [rsp+0x30],xmm0
+   140428f8f:	movzx  eax,WORD PTR [rip+0x11c7162]        # 0x1415f00f8
+   140428f96:	mov    WORD PTR [rsp+0x38],ax
+   140428f9b:	movzx  eax,BYTE PTR [rip+0x11c7158]        # 0x1415f00fa
+   140428fa2:	mov    BYTE PTR [rsp+0x3a],al
+   140428fa6:	mov    BYTE PTR [rsp+0x3b],0x0
+   140428fab:	lea    rdx,[rsp+0x30]
+   140428fb0:	mov    ecx,0x3
+   140428fb5:	call   0x1406813b0
+   140428fba:	nop

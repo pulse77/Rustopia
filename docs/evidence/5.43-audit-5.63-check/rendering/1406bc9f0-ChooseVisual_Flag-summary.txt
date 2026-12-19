@@ -1,0 +1,11 @@
+5.63 FUN_1406bc9f0(tilemap, x, y, flag)  -- WorldTileMap::ChooseVisual_Flag (by structure; 5.43 name)
+Tilemap: +8 width, +0xc height, +0x18 tiles, stride 0xf0, flags at tile+0x52.
+Neighbour booleans (n = (tile.flags & flag) != 0):
+  b6 = (x+1, y)   b7 = (x+1, y+1)  b8 = (x, y+1)   b9 = (x-1, y+1)
+  b10 = (x-1, y)  b11 = (x-1, y-1) b12 = (x, y-1)  b13 = (x+1, y-1)
+Out-of-world neighbour: true only when flag == 0x400 (water); false for 0x1000 (fire).
+Return values are the same 47-case smart-edge table (0..0x2e) as the water path; e.g.
+all eight set -> 0; none set -> 0xc - b12 = 12. Result is split as frameX = v % 8,
+frameY = v / 8 (signed-safe) by the caller.
+Rust: tile_visuals::water_frame / smart_edge use the same neighbour order (E, SE, S, SW, W,
+NW, N, NE) with off-world = true; a fire version needs off-world = false.

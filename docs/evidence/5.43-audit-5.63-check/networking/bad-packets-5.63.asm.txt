@@ -1,0 +1,99 @@
+# Growtopia 5.63 Windows runtime dump, Growtopia-5.63-runtime-20261217T153153340Z.analysis.bin
+# image base 0x140000000 (file offset = RVA). objdump -M intel disassembly; Ghidra MCP timed out on every call this session.
+# Bad packets: ENetClient::ProcessPacket 0x140429120 (jump table 0x14042966c), GetMessageTypeFromPacket 0x14067e440, GetStructPointerFromTankPacket 0x14067ff60, variant-list failure in ProcessTankUpdatePacket 0x140564500
+
+## ProcessPacket entry and dispatch (type = GetMessageTypeFromPacket; type-1 > 0xb -> default)
+   140429120:	mov    QWORD PTR [rsp+0x18],rbx
+   140429125:	mov    QWORD PTR [rsp+0x20],rsi
+   14042912a:	push   rbp
+   14042912b:	push   rdi
+   14042912c:	push   r14
+   14042912e:	lea    rbp,[rsp-0x290]
+   140429136:	sub    rsp,0x390
+   14042913d:	mov    rax,QWORD PTR [rip+0x1642b3c]        # 0x141a6bc80
+   140429144:	xor    rax,rsp
+   140429147:	mov    QWORD PTR [rbp+0x280],rax
+   14042914e:	mov    rdi,rdx
+   140429151:	mov    rsi,rcx
+   140429154:	xor    r14d,r14d
+   140429157:	mov    rcx,QWORD PTR [rdx+0x18]
+   14042915b:	call   0x14067e440
+   140429160:	mov    ebx,eax
+   140429162:	dec    eax
+   140429164:	cmp    eax,0xb
+   140429167:	ja     0x1404295e2
+   14042916d:	movsxd rcx,eax
+   140429170:	lea    rax,[rip+0xffffffffffbd6e89]        # 0x140000000
+   140429177:	mov    edx,DWORD PTR [rax+rcx*4+0x42966c]
+   14042917e:	add    rdx,rax
+   140429181:	jmp    rdx
+
+## type 4 (game packet) case and default ('Got unknown packet type: %d' 0x1415eff48); 0x1415eff10 = 'Got bad tank packet'
+   140429529:	mov    rcx,QWORD PTR [rdi+0x18]
+   14042952d:	call   0x14067ff60
+   140429532:	mov    rbx,rax
+   140429535:	test   rax,rax
+   140429538:	je     0x14042954f
+   14042953a:	call   0x14054de20
+   14042953f:	mov    rdx,rbx
+   140429542:	mov    rcx,rax
+   140429545:	call   0x140564500
+   14042954a:	jmp    0x1404295f0
+   14042954f:	lea    rcx,[rip+0x11c69ba]        # 0x1415eff10
+   140429556:	call   0x140c39b70
+   1404295e2:	mov    edx,ebx
+   1404295e4:	lea    rcx,[rip+0x11c695d]        # 0x1415eff48
+   1404295eb:	call   0x140c39b70
+
+## GetMessageTypeFromPacket: len < 4 -> log 'Bad packet length, ignoring message' (0x1416645a0), return 0
+   14067e440:	sub    rsp,0x28
+   14067e444:	cmp    QWORD PTR [rcx+0x18],0x4
+   14067e449:	jae    0x14067e45e
+   14067e44b:	lea    rcx,[rip+0xfe614e]        # 0x1416645a0
+   14067e452:	call   0x140c39b70
+   14067e457:	xor    eax,eax
+   14067e459:	add    rsp,0x28
+   14067e45d:	ret
+   14067e45e:	mov    rax,QWORD PTR [rcx+0x10]
+   14067e462:	mov    eax,DWORD PTR [rax]
+   14067e464:	add    rsp,0x28
+   14067e468:	ret
+
+## GetStructPointerFromTankPacket: len < 0x3c -> NULL; flags&8 and len < 0x3c+ext -> log, NULL; else ext zeroed when flag clear
+   14067ff60:	sub    rsp,0x28
+   14067ff64:	mov    rdx,QWORD PTR [rcx+0x18]
+   14067ff68:	cmp    rdx,0x3c
+   14067ff6c:	jb     0x14067ffb7
+   14067ff6e:	mov    rcx,QWORD PTR [rcx+0x10]
+   14067ff72:	test   BYTE PTR [rcx+0x10],0x8
+   14067ff76:	jne    0x14067ff88
+   14067ff78:	mov    DWORD PTR [rcx+0x38],0x0
+   14067ff7f:	lea    rax,[rcx+0x4]
+   14067ff83:	add    rsp,0x28
+   14067ff87:	ret
+   14067ff88:	mov    eax,DWORD PTR [rcx+0x38]
+   14067ff8b:	add    rax,0x3c
+   14067ff8f:	cmp    rdx,rax
+   14067ff92:	jae    0x14067ff7f
+   14067ff94:	lea    rcx,[rip+0xfe458d]        # 0x141664528
+   14067ff9b:	call   0x140c39b70
+   14067ffa0:	mov    edx,0x4
+   14067ffa5:	lea    rcx,[rip+0xfe45b4]        # 0x141664560
+   14067ffac:	mov    r8d,0x38
+   14067ffb2:	call   0x140c39b70
+   14067ffb7:	xor    eax,eax
+   14067ffb9:	add    rsp,0x28
+   14067ffbd:	ret
+
+## ProcessTankUpdatePacket case 1: VariantList::SerializeFromMem fails -> 'Error reading function packet, ignoring' (0x1415f9a10)
+   1405659d8:	xor    r9d,r9d
+   1405659db:	mov    rax,QWORD PTR [rsp+0x19d8]
+   1405659e3:	mov    r8d,DWORD PTR [rax+0x34]
+   1405659e7:	mov    rdx,QWORD PTR [rsp+0x6b0]
+   1405659ef:	lea    rcx,[rsp+0x1320]
+   1405659f7:	call   0x140d18f90
+   1405659fc:	movzx  eax,al
+   1405659ff:	test   eax,eax
+   140565a01:	jne    0x140565a23
+   140565a03:	lea    rcx,[rip+0x1094006]        # 0x1415f9a10
+   140565a0a:	call   0x140c39b70

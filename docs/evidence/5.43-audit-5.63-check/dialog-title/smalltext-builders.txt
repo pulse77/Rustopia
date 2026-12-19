@@ -1,0 +1,48 @@
+# Text builders called by the 5.63 dialog parser (capstone over the 5.63 mapped dump image; float values decoded from the referenced constants)
+## add_textbox branch -> 140734110 ; add_smalltext branch -> 140734970 ; add_smalltext_forced -> 14071e850 -> 140734110 ; add_smalltext_forced_alpha -> 14071eba0 -> 140734110
+## 140734970 (add_smalltext)
+0x1407349db call 0x140d13910
+0x1407349e5 call 0x140746d10
+0x140734a05 movss xmm6, dword ptr [rip + 0xdf613b] ; 0x14152ab48  f= 10.0  d= 2097152.5087890625
+0x140734a15 addss xmm0, dword ptr [rip + 0xdf6117] ; 0x14152ab34  f= 5.0  d= 8192.001972198486
+0x140734a29 movdqa xmm1, xmmword ptr [rip + 0xe7711f] ; 0x1415abb50  f= 1.401298464324817e-45  d= 5e-324
+0x140734a40 movdqa xmm1, xmmword ptr [rip + 0xe7bf38] ; 0x1415b0980  f= 5.605193857299268e-45  d= 2e-323
+0x140734a63 call 0x140d13050
+0x140734a9f call 0x1411fdd5c
+0x140734aa4 movdqa xmm0, xmmword ptr [rip + 0xdf62a4] ; 0x14152ad50  f= 0.0  d= 0.0
+0x140734aeb call 0x1411fdd5c
+0x140734af5 movss xmm2, dword ptr [rip + 0xe570c7] ; 0x14158bbc4  f= 27.0  d= 1.49166851212697e-154
+0x140734b07 call 0x140c70770
+## 140734110 (add_textbox)
+0x14073417b call 0x140d13910
+0x140734185 call 0x140746d10
+0x1407341a5 movss xmm6, dword ptr [rip + 0xdf699b] ; 0x14152ab48  f= 10.0  d= 2097152.5087890625
+0x1407341b5 addss xmm0, dword ptr [rip + 0xdf6977] ; 0x14152ab34  f= 5.0  d= 8192.001972198486
+0x1407341c9 movdqa xmm1, xmmword ptr [rip + 0xe7797f] ; 0x1415abb50  f= 1.401298464324817e-45  d= 5e-324
+0x1407341e0 movdqa xmm1, xmmword ptr [rip + 0xe7c798] ; 0x1415b0980  f= 5.605193857299268e-45  d= 2e-323
+0x140734203 call 0x140d13050
+0x14073423f call 0x1411fdd5c
+0x140734244 movdqa xmm0, xmmword ptr [rip + 0xdf6b04] ; 0x14152ad50  f= 0.0  d= 0.0
+0x14073428b call 0x1411fdd5c
+0x140734295 movss xmm2, dword ptr [rip + 0xdf68cb] ; 0x14152ab68  f= 20.0  d= 536871043.25
+0x1407342a7 call 0x140c70770
+## raw constants: 0x14158bbc4 = 0000d841 (27.0f), 0x14152ab68 = 0000a041 (20.0f)
+## 140c70770 (lines-per-screen -> font scale): divss screen dimension / lines / glyph height
+24:0x140c707d1 movss xmm8, dword ptr [rip + 0x8ba32e] ; 0x14152ab08
+32:0x140c707fc divss xmm0, xmm7
+33:0x140c70800 divss xmm0, xmm6
+47:0x140c7083e divss xmm0, xmm7
+48:0x140c70842 divss xmm0, xmm6
+## 14071e850 (add_smalltext_forced): text = <string from 14044a5b0/140cfc7a0> + ' ' + text, then 140734110
+0x14071e91d mov rbx, r14
+0x14071e920 or rbx, 0xf
+0x14071e924 cmp rbx, rcx
+0x14071e927 jbe 0x14071e92e
+0x14071e929 mov rbx, rcx
+0x14071e92c jmp 0x14071e93a
+0x14071e960 mov byte ptr [r12 + rsi], 0x20
+0x14071e97f call 0x1401b3f20
+0x14071ea7a call 0x140734110
+## 14071eba0 (add_smalltext_forced_alpha)
+0x14071edd3 call 0x140734110
+0x14071edf5 mov ecx, dword ptr [rip + 0xedc18d] ; 0x1415faf88 'alpha'

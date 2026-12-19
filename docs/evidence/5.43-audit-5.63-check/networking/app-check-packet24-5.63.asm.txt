@@ -1,0 +1,143 @@
+# Growtopia 5.63 Windows runtime dump, Growtopia-5.63-runtime-20261217T153153340Z.analysis.bin
+# image base 0x140000000 (file offset = RVA). objdump -M intel disassembly; Ghidra MCP timed out on every call this session.
+# App-check packet 24 in OnInitialLogonAccepted 0x140b08360 (accept handler: std::function vtable 0x141683af8, _Do_call 0x140b0daf0 -> jmp 0x140b08360; registered in OGC::OnActivate at 0x140b06f0c for 'OnSuperMainStartAcceptLogonHrdxs47254722215a' 0x1416833b8)
+
+VariantList layout: variant stride 0x50, value at +0x10, std::string at +0x20, type at +0.
+rsi+0x00 slot1 items hash; +0x70 slot2 CDN host; +0xc0 slot3 CDN path; +0xf0 type of slot4 (2 = string), +0x110 slot4 string; +0x140/+0x160 slot5 settings; +0x1a0 slot6 uint
+(slot numbers count the callback name as slot 0).
+
+## Slot reads and call to ConnectOnLogonAccepted 0x140b04aa0, isLoggedOn(+0xcd)=1, then 'if slot4 is a string'
+   140b083c7:	mov    r15d,DWORD PTR [rsi+0x10]
+   140b083cb:	cmp    DWORD PTR [rsi+0x190],r13d
+   140b083d2:	jne    0x140b083e2
+   140b083d4:	xor    edx,edx
+   140b083d6:	lea    rcx,[rsi+0x190]
+   140b083dd:	call   0x140d197c0
+   140b083e2:	mov    r12d,DWORD PTR [rsi+0x1a0]
+   140b083e9:	xor    r14d,r14d
+   140b083ec:	movdqa xmm7,XMMWORD PTR [rip+0xaa375c]        # 0x1415abb50
+   140b08557:	lea    rax,[rbp+0x60]
+   140b0855b:	mov    QWORD PTR [rsp+0x70],rax
+   140b08560:	lea    rdx,[rsi+0xc0]
+   140b08567:	lea    rcx,[rbp+0x60]
+   140b0856b:	call   0x140045e70
+   140b08570:	mov    rbx,rax
+   140b08573:	lea    rdx,[rsi+0x70]
+   140b08577:	lea    rcx,[rbp+0x40]
+   140b0857b:	call   0x140045e70
+   140b08580:	nop
+   140b08581:	mov    DWORD PTR [rsp+0x28],r14d
+   140b08586:	mov    QWORD PTR [rsp+0x20],rbx
+   140b0858b:	mov    r9,rax
+   140b0858e:	mov    r8d,r12d
+   140b08591:	mov    edx,r15d
+   140b08594:	mov    rcx,QWORD PTR [rsp+0x78]
+   140b08599:	call   0x140b04aa0
+   140b0859e:	call   0x140394930
+   140b085a3:	mov    rcx,QWORD PTR [rax+0xaf0]
+   140b085aa:	mov    BYTE PTR [rcx+0xcd],0x1
+   140b085b1:	movdqa xmm6,XMMWORD PTR [rip+0xa22797]        # 0x14152ad50
+   140b085b9:	cmp    DWORD PTR [rsi+0xf0],0x2
+   140b085c0:	jne    0x140b087e2
+
+## Loop: PopFirstParmString(slot4, ' ') (0x140d09830); empty token ends the loop; edi = 1-based token index;
+## IsAppInstalled 0x1405ba9d0 ('xor al,al; ret' on Windows) -> false -> r14 += HashString(name, 0) (0x140d076d0); true -> r15 = index
+   140b085c6:	lea    rdx,[rsi+0x110]
+   140b085cd:	lea    rcx,[rbp+0x40]
+   140b085d1:	call   0x140045e70
+   140b085d6:	nop
+   140b085d7:	xorps  xmm0,xmm0
+   140b085da:	movups XMMWORD PTR [rbp+0x20],xmm0
+   140b085de:	movdqu XMMWORD PTR [rbp+0x30],xmm6
+   140b085e3:	mov    BYTE PTR [rbp+0x20],0x0
+   140b085e7:	xor    r12d,r12d
+   140b085ea:	mov    r14d,r12d
+   140b085ed:	mov    r15d,0xffffffff
+   140b085f3:	mov    edi,r12d
+   140b085f6:	movups XMMWORD PTR [rbp-0x20],xmm0
+   140b085fa:	movdqu XMMWORD PTR [rbp-0x10],xmm7
+   140b085ff:	mov    WORD PTR [rbp-0x20],0x20
+   140b08605:	lea    r8,[rbp-0x20]
+   140b08609:	lea    rdx,[rbp+0x40]
+   140b0860d:	lea    rcx,[rbp+0x60]
+   140b08611:	call   0x140d09830
+   140b08707:	test   rbx,rbx
+   140b0870a:	je     0x140b08746
+   140b0870c:	inc    edi
+   140b0870e:	lea    rcx,[rbp+0x20]
+   140b08712:	call   0x1405ba9d0
+   140b08717:	test   al,al
+   140b08719:	jne    0x140b0873b
+   140b0871b:	lea    rcx,[rbp+0x20]
+   140b0871f:	cmp    QWORD PTR [rbp+0x38],0xf
+   140b08724:	cmova  rcx,QWORD PTR [rbp+0x20]
+   140b08729:	xor    edx,edx
+   140b0872b:	call   0x140d076d0
+   140b08730:	add    r14d,eax
+   140b08733:	xorps  xmm0,xmm0
+   140b08736:	jmp    0x140b085f6
+   140b0873b:	mov    r15d,edi
+   140b0873e:	xorps  xmm0,xmm0
+   140b08741:	jmp    0x140b085f6
+   140b08746:	xorps  xmm0,xmm0
+   140b08749:	xor    eax,eax
+   140b0874b:	movups XMMWORD PTR [rbp+0xc0],xmm0
+   140b08752:	movups XMMWORD PTR [rbp+0xd0],xmm0
+   140b08759:	movups XMMWORD PTR [rbp+0xe0],xmm0
+   140b08760:	mov    QWORD PTR [rbp+0xf0],rax
+   140b08767:	mov    BYTE PTR [rbp+0xc0],0x18
+   140b0876e:	mov    DWORD PTR [rbp+0xd4],r14d
+   140b08775:	mov    DWORD PTR [rbp+0xc4],r15d
+   140b0877c:	call   0x140394930
+   140b08781:	mov    rax,QWORD PTR [rax+0xaf0]
+   140b08788:	mov    DWORD PTR [rsp+0x28],0x1
+   140b08790:	mov    rax,QWORD PTR [rax+0x90]
+   140b08797:	mov    QWORD PTR [rsp+0x20],rax
+   140b0879c:	xor    r9d,r9d
+   140b0879f:	mov    r8d,0x38
+   140b087a5:	lea    rdx,[rbp+0xc0]
+   140b087ac:	mov    ecx,0x4
+   140b087b1:	call   0x1406814d0
+
+## IsAppInstalled (Windows) 0x1405ba9d0
+   1405ba9d0:	xor    al,al
+   1405ba9d2:	ret
+
+## HashString(const char*, int len) 0x140d076d0: seed 0x55555555, h = rol(h,5) + byte; len 0 = stop at NUL WITHOUT hashing the NUL
+   140d076d0:	mov    r8,rcx
+   140d076d3:	test   rcx,rcx
+   140d076d6:	jne    0x140d076db
+   140d076d8:	xor    eax,eax
+   140d076da:	ret
+   140d076db:	mov    eax,0x55555555
+   140d076e0:	test   edx,edx
+   140d076e2:	jne    0x140d0770f
+   140d076e4:	movzx  r9d,BYTE PTR [rcx]
+   140d076e8:	test   r9b,r9b
+   140d076eb:	je     0x140d0773a
+   140d076ed:	nop    DWORD PTR [rax]
+   140d076f0:	mov    edx,eax
+   140d076f2:	movzx  ecx,r9b
+   140d076f6:	movzx  r9d,BYTE PTR [r8+0x1]
+   140d076fb:	lea    r8,[r8+0x1]
+   140d076ff:	shl    eax,0x5
+   140d07702:	shr    edx,0x1b
+   140d07705:	add    eax,edx
+   140d07707:	add    eax,ecx
+   140d07709:	test   r9b,r9b
+   140d0770c:	jne    0x140d076f0
+   140d0770e:	ret
+   140d0770f:	jle    0x140d0773a
+   140d07711:	mov    r9d,edx
+   140d07714:	nop    DWORD PTR [rax+0x0]
+   140d07718:	nop    DWORD PTR [rax+rax*1+0x0]
+   140d07720:	movzx  ecx,BYTE PTR [r8]
+   140d07724:	lea    r8,[r8+0x1]
+   140d07728:	mov    edx,eax
+   140d0772a:	shl    eax,0x5
+   140d0772d:	shr    edx,0x1b
+   140d07730:	add    eax,edx
+   140d07732:	add    eax,ecx
+   140d07734:	sub    r9,0x1
+   140d07738:	jne    0x140d07720
+   140d0773a:	ret

@@ -1,0 +1,205 @@
+# Growtopia 5.63 Windows runtime dump, Growtopia-5.63-runtime-20261217T153153340Z.analysis.bin
+# image base 0x140000000 (file offset = RVA). objdump -M intel disassembly; Ghidra MCP timed out on every call this session.
+# Reconnect machinery: ENetClient::Disconnect 0x140428b20, DoReconnect 0x140428ba0, Update 0x1404296a0, InitConnection deadline 0x140428e6e, OGC OnSendToServer flag clear 0x140b0bb14, CSC OnReconnect invoker 0x140ae6b70
+
+## Disconnect(bool) 0x140428b20 (5.43 ENetClient::Disconnect 140a95b60)
+   140428b20:	mov    QWORD PTR [rsp+0x8],rbx
+   140428b25:	push   rdi
+   140428b26:	sub    rsp,0x20
+   140428b2a:	mov    eax,DWORD PTR [rcx+0xa0]
+   140428b30:	movzx  edi,dl
+   140428b33:	mov    rbx,rcx
+   140428b36:	cmp    eax,0x3
+   140428b39:	je     0x140428b8f
+   140428b3b:	test   eax,eax
+   140428b3d:	je     0x140428b8f
+   140428b3f:	cmp    eax,0x5
+   140428b42:	je     0x140428b8f
+   140428b44:	mov    rcx,QWORD PTR [rcx+0x90]
+   140428b4b:	test   rcx,rcx
+   140428b4e:	je     0x140428b62
+   140428b50:	xor    edx,edx
+   140428b52:	call   0x140d43be0
+   140428b57:	mov    QWORD PTR [rbx+0x90],0x0
+   140428b62:	mov    r8d,0x7d0
+   140428b68:	mov    DWORD PTR [rbx+0xa0],0x3
+   140428b72:	movzx  edx,dil
+   140428b76:	mov    DWORD PTR [rbx+0xf0],0x0
+   140428b80:	mov    rcx,rbx
+   140428b83:	mov    BYTE PTR [rbx+0xcd],0x0
+   140428b8a:	call   0x140428ba0
+   140428b8f:	mov    rbx,QWORD PTR [rsp+0x30]
+   140428b94:	add    rsp,0x20
+   140428b98:	pop    rdi
+   140428b99:	ret
+
+## DoReconnect(bool immediate, int delayMs) 0x140428ba0 (5.43 140a95be0). 0x1415eff68 = 'Disconnected?! Will attempt to reconnect...'; 0x1415eff98 = 'OnReconnect'
+   140428ba0:	mov    QWORD PTR [rsp+0x10],rbx
+   140428ba5:	push   rbp
+   140428ba6:	push   rsi
+   140428ba7:	push   rdi
+   140428ba8:	sub    rsp,0x60
+   140428bac:	mov    rax,QWORD PTR [rip+0x16430cd]        # 0x141a6bc80
+   140428bb3:	xor    rax,rsp
+   140428bb6:	mov    QWORD PTR [rsp+0x50],rax
+   140428bbb:	mov    esi,r8d
+   140428bbe:	movzx  edi,dl
+   140428bc1:	mov    rbx,rcx
+   140428bc4:	mov    DWORD PTR [rcx+0xf0],0x0
+   140428bce:	lea    rcx,[rip+0x11c7393]        # 0x1415eff68
+   140428bd5:	call   0x14077fb50
+   140428bda:	call   0x14054de20
+   140428bdf:	mov    rcx,rax
+   140428be2:	call   0x140559e50
+   140428be7:	mov    WORD PTR [rbx+0xcc],0x1
+   140428bf0:	mov    ebp,0x1
+   140428bf5:	test   dil,dil
+   140428bf8:	cmove  ebp,esi
+   140428bfb:	call   0x140395740
+   140428c00:	mov    rdi,rax
+   140428c03:	call   0x14081d390
+   140428c08:	mov    ebx,eax
+   140428c0a:	xorps  xmm0,xmm0
+   140428c0d:	movups XMMWORD PTR [rsp+0x30],xmm0
+   140428c12:	movdqa xmm1,XMMWORD PTR [rip+0x1182f96]        # 0x1415abbb0
+   140428c1a:	movdqu XMMWORD PTR [rsp+0x40],xmm1
+   140428c20:	movsd  xmm0,QWORD PTR [rip+0x11c7370]        # 0x1415eff98
+   140428c28:	movsd  QWORD PTR [rsp+0x30],xmm0
+   140428c2e:	movzx  ecx,WORD PTR [rip+0x11c736b]        # 0x1415effa0
+   140428c35:	mov    WORD PTR [rsp+0x38],cx
+   140428c3a:	movzx  ecx,BYTE PTR [rip+0x11c7361]        # 0x1415effa2
+   140428c41:	mov    BYTE PTR [rsp+0x3a],cl
+   140428c45:	mov    BYTE PTR [rsp+0x3b],0x0
+   140428c4a:	call   0x14054de20
+   140428c4f:	mov    DWORD PTR [rsp+0x28],ebx
+   140428c53:	mov    QWORD PTR [rsp+0x20],0x0
+   140428c5c:	lea    r9,[rsp+0x30]
+   140428c61:	mov    r8d,ebp
+   140428c64:	mov    rdx,rax
+   140428c67:	mov    rcx,rdi
+   140428c6a:	call   0x140cdb750
+
+## Callers of DoReconnect: 0x140398791 (r8d=2000), 0x140428b8a (Disconnect, 2000), 0x140429959 (Update disconnect event, 2000 or 15000)
+   140398775:	mov    rcx,QWORD PTR [rbx+0xaf0]
+   14039877c:	cmp    BYTE PTR [rcx+0xcd],0x0
+   140398783:	je     0x1403985d3
+   140398789:	xor    edx,edx
+   14039878b:	mov    r8d,0x7d0
+   140398791:	call   0x140428ba0
+
+## Update 0x1404296a0: connect timeout (state 4, logonMode 0, peer reset, OnReconnect after 0x7530=30000 ms; console text arg 0x1e=30 s) and ENet DISCONNECT event
+   140429739:	xor    ebp,ebp
+   14042973b:	cmp    DWORD PTR [rbx+0x98],ebp
+   140429741:	jbe    0x140429858
+   140429747:	mov    edi,DWORD PTR [rbx+0x98]
+   14042974d:	xor    ecx,ecx
+   14042974f:	call   0x14081d340
+   140429754:	cmp    edi,eax
+   140429756:	jae    0x140429858
+   14042975c:	lea    rcx,[rip+0x11c687d]        # 0x1415effe0
+   140429763:	call   0x140c39840
+   140429768:	mov    edx,0x1e
+   14042976d:	lea    rcx,[rip+0x11c688c]        # 0x1415f0000
+   140429774:	call   0x14077fb50
+   140429779:	mov    DWORD PTR [rbx+0xa0],0x4
+   140429783:	mov    DWORD PTR [rbx+0x98],ebp
+   140429789:	mov    DWORD PTR [rbx+0xf0],ebp
+   14042978f:	mov    rcx,QWORD PTR [rbx+0x90]
+   140429796:	test   rcx,rcx
+   140429799:	je     0x1404297a0
+   14042979b:	call   0x140d44980
+   1404297a0:	mov    BYTE PTR [rbx+0xcd],bpl
+   1404297a7:	call   0x140395740
+   1404297ac:	mov    rsi,rax
+   1404297af:	call   0x14081d390
+   1404297b4:	mov    edi,eax
+   1404297b6:	xorps  xmm0,xmm0
+   1404297b9:	movups XMMWORD PTR [rsp+0x50],xmm0
+   1404297be:	movdqa xmm1,XMMWORD PTR [rip+0x11823ea]        # 0x1415abbb0
+   1404297c6:	movdqu XMMWORD PTR [rsp+0x60],xmm1
+   1404297cc:	movsd  xmm0,QWORD PTR [rip+0x11c67c4]        # 0x1415eff98
+   1404297d4:	movsd  QWORD PTR [rsp+0x50],xmm0
+   1404297da:	movzx  ecx,WORD PTR [rip+0x11c67bf]        # 0x1415effa0
+   1404297e1:	mov    WORD PTR [rsp+0x58],cx
+   1404297e6:	movzx  ecx,BYTE PTR [rip+0x11c67b5]        # 0x1415effa2
+   1404297ed:	mov    BYTE PTR [rsp+0x5a],cl
+   1404297f1:	mov    BYTE PTR [rsp+0x5b],bpl
+   1404297f6:	call   0x14054de20
+   1404297fb:	mov    DWORD PTR [rsp+0x28],edi
+   1404297ff:	mov    QWORD PTR [rsp+0x20],rbp
+   140429804:	lea    r9,[rsp+0x50]
+   140429809:	mov    r8d,0x7530
+   14042980f:	mov    rdx,rax
+   140429812:	mov    rcx,rsi
+   140429815:	call   0x140cdb750
+   1404298e0:	cmp    BYTE PTR [rbx+0xcd],0x0
+   1404298e7:	je     0x14042995e
+   1404298e9:	cmp    DWORD PTR [rbx+0xa0],0x5
+   1404298f0:	je     0x140429912
+   1404298f2:	cmp    DWORD PTR [rbx+0xf0],0x0
+   1404298f9:	jle    0x140429912
+   1404298fb:	call   0x140394930
+   140429900:	mov    edx,DWORD PTR [rbx+0x9c]
+   140429906:	mov    rcx,QWORD PTR [rax+0x1230]
+   14042990d:	call   0x14059d2a0
+   140429912:	call   0x140394930
+   140429917:	mov    edx,DWORD PTR [rbx+0x9c]
+   14042991d:	mov    rcx,QWORD PTR [rax+0x1230]
+   140429924:	call   0x14059d6a0
+   140429929:	call   0x1407ae640
+   14042992e:	test   al,al
+   140429930:	jne    0x14042994e
+   140429932:	call   0x140394930
+   140429937:	mov    rcx,QWORD PTR [rax+0xea0]
+   14042993e:	mov    rax,QWORD PTR [rcx]
+   140429941:	call   QWORD PTR [rax+0x38]
+   140429944:	test   al,al
+   140429946:	mov    r8d,0x7d0
+   14042994c:	je     0x140429954
+   14042994e:	mov    r8d,0x3a98
+   140429954:	xor    edx,edx
+   140429956:	mov    rcx,rbx
+   140429959:	call   0x140428ba0
+
+## InitConnection connect deadline: timer(+0x98) = now + 0x2710 (10000 ms)
+   140428e5b:	mov    rcx,QWORD PTR [rsi+0x88]
+   140428e62:	call   0x140d45290
+   140428e67:	xor    ecx,ecx
+   140428e69:	call   0x14081d340
+   140428e6e:	add    eax,0x2710
+   140428e73:	mov    DWORD PTR [rsi+0x98],eax
+   140428e79:	xor    ecx,ecx
+   140428e7b:	call   0x14081d340
+   140428e80:	mov    DWORD PTR [rsi+0x9c],eax
+
+## OnlineGameController::OnSendToServer tail: send type-4 packet (size 0x38), Update, logonMode(+0xf0)=slot5, reconnecting(+0xcc)=0
+   140b0bab6:	xor    r9d,r9d
+   140b0bab9:	mov    r8d,0x38
+   140b0babf:	lea    rdx,[rbp-0x78]
+   140b0bac3:	mov    ecx,0x4
+   140b0bac8:	call   0x1406814d0
+   140b0bacd:	call   0x140394930
+   140b0bad2:	mov    rcx,QWORD PTR [rax+0xaf0]
+   140b0bad9:	call   0x1404296a0
+   140b0bade:	call   0x140394930
+   140b0bae3:	mov    rdi,QWORD PTR [rax+0xaf0]
+   140b0baea:	cmp    DWORD PTR [r15+0x140],0x0
+   140b0baf2:	jne    0x140b0bb02
+   140b0baf4:	xor    edx,edx
+   140b0baf6:	lea    rcx,[r15+0x140]
+   140b0bafd:	call   0x140d197a0
+   140b0bb02:	mov    eax,DWORD PTR [r15+0x150]
+   140b0bb09:	mov    DWORD PTR [rdi+0xf0],eax
+   140b0bb0f:	call   0x140428ce0
+   140b0bb14:	mov    BYTE PTR [rax+0xcc],0x0
+
+## ConnectionScreenController OnReconnect invoker (std::function vtable 0x141680f20 slot 2): log 'Reconnect requested.' (0x141680d80) then discovery request 0x140ae22e0
+   140ae6b70:	rex push rbx
+   140ae6b72:	sub    rsp,0x20
+   140ae6b76:	mov    rbx,QWORD PTR [rcx+0x8]
+   140ae6b7a:	lea    rcx,[rip+0xb9a1ff]        # 0x141680d80
+   140ae6b81:	call   0x140c39b70
+   140ae6b86:	mov    rcx,rbx
+   140ae6b89:	add    rsp,0x20
+   140ae6b8d:	pop    rbx
+   140ae6b8e:	jmp    0x140ae22e0

@@ -1,0 +1,42 @@
+# Growtopia 5.63 Windows runtime dump, Growtopia-5.63-runtime-20261217T153153340Z.analysis.bin
+# image base 0x140000000 (file offset = RVA). objdump -M intel disassembly; Ghidra MCP timed out on every call this session.
+# Login values: enter_game condition, platformID parts, fz/zf, transfer-builder conditionals
+
+## ConnectOnLogonAccepted 0x140b04aa0: if client logonMode(+0xf0) <= 1 -> items/cache branch (0x140b05221); else long enter_game
+## (0x141683638 'Processing connection...', 0x141683658 'crossplaySetting|', 0x141683670 'action|enter_game\n', 0x1415fab58 'invitedWorld|')
+   140b04b69:	call   0x140394930
+   140b04b6e:	mov    rax,QWORD PTR [rax+0xaf0]
+   140b04b75:	cmp    DWORD PTR [rax+0xf0],0x1
+   140b04b7c:	jle    0x140b05221
+   140b04c70:	lea    rdx,[rip+0xb7e9e1]        # 0x141683658
+   140b04c77:	lea    rcx,[rbp+0x208]
+   140b04c7e:	call   0x1404fb110
+   140b04c83:	mov    QWORD PTR [rsp+0x50],rax
+   140b04c88:	lea    rdx,[rip+0xaecd85]        # 0x1415f1a14
+   140b04c8f:	lea    rcx,[rbp+0x1e8]
+   140b04c96:	call   0x1404fb110
+   140b04c9b:	mov    QWORD PTR [rsp+0x60],rax
+   140b04ca0:	lea    rdx,[rip+0xaf5eb1]        # 0x1415fab58
+   140b04ca7:	lea    rcx,[rbp+0x1c8]
+   140b04cae:	call   0x1404fb110
+
+## GetEmulatedPlatformID 0x140444930: global 0x141a5cb54; -1 -> GetPlatformID 0x1405ba1c0 (returns 0 on Windows)
+   140444930:	mov    eax,DWORD PTR [rip+0x161821e]        # 0x141a5cb54
+   140444936:	cmp    eax,0xffffffff
+   140444939:	je     0x1405ba1c0
+   14044493f:	ret
+   1405ba1c0:	xor    eax,eax
+   1405ba1c2:	ret
+
+## App::Is64BitWindows getter 0x140397cf0 = byte App+0xf00
+   140397cf0:	movzx  eax,BYTE PTR [rcx+0xf00]
+   140397cf7:	ret
+
+## Transfer builder 0x140812790 conditionals (reconnect flag +0xcc of client, lmode +0xf0, user +0x20, token +0x24, UUIDToken size +0x38, doorID size +0x58, aat +0x68)
+   1408127ec:	cmp    BYTE PTR [rsi+0xcc],0x0
+   140812936:	mov    edx,DWORD PTR [rsi+0xf0]
+   140812ada:	cmp    DWORD PTR [rdi+0x20],0x0
+   140812cfb:	cmp    DWORD PTR [rdi+0x24],0x0
+   140812f1e:	mov    r15,QWORD PTR [rdi+0x38]
+   1408130d8:	cmp    QWORD PTR [rdi+0x58],0x0
+   14081332a:	mov    r8d,DWORD PTR [rdi+0x68]

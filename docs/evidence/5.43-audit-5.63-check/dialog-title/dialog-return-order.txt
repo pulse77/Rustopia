@@ -1,0 +1,48 @@
+# 5.63 dialog return order
+## 140749720 (submit): header + returnName + '\n', then embed_data var, then inputs
+0x140749836 lea rdx, [rip + 0xeb091b] ; 0x1415fa158 'returnName'
+0x140749844 call 0x140071360
+0x140749854 call 0x140701fb0
+0x14074986b call 0x1403a3c10
+0x140749877 lea rdx, [rip + 0xea8196] ; 0x1415f1a14
+0x140749881 call 0x1401b3f20
+0x1407498c6 call 0x140066150
+0x1407498d3 call 0x140066150
+0x1407498ec movsd xmm0, qword ptr [rip + 0xea709c] ; 0x1415f0990 'embed_data'
+0x1407498f9 movzx eax, word ptr [rip + 0xea7098] ; 0x1415f0998 'ta'
+0x14074990f call 0x140701fb0
+0x140749a63 movups xmm0, xmmword ptr [rip + 0xf1ec26] ; 0x141668690 'multi_input_string'
+0x140749e77 lea rdx, [rip + 0xf1e83a] ; 0x1416686b8 'captcha_answer'
+0x14074a251 lea rdx, [rip + 0xf1e490] ; 0x1416686e8 '|CaptchaID|'
+0x14074a65d lea rdx, [rip + 0xf1d704] ; 0x141667d68 'input_string|'
+0x14074a981 lea rdx, [rip + 0xeaf878] ; 0x1415fa200 'input_checkbox|'
+0x14074aae5 lea rdx, [rip + 0xf1dc0c] ; 0x1416686f8 'rating_item|'
+0x14074ab97 lea rdx, [rip + 0xf1db5a] ; 0x1416686f8 'rating_item|'
+0x14074ac8b movups xmm0, xmmword ptr [rip + 0xf1d0e6] ; 0x141667d78 'input_checkicon|'
+## 0x1415f1a14 = '\n'
+## button click 140748286: buttonClicked| + name + '\n' -> 140739f30 (append to embed_data + '\n') -> 140746e50 -> 140749720
+0x140748411 movsd xmm0, qword ptr [rip + 0xf1f977] ; 0x141667d90 'buttonClicked|'
+0x14074841e mov eax, dword ptr [rip + 0xf1f974] ; 0x141667d98 'icked|'
+0x140748427 movzx eax, word ptr [rip + 0xf1f96e] ; 0x141667d9c 'd|'
+0x14074843e call 0x140045e70
+0x140748477 call 0x140d03330
+0x140748482 call 0x140739f30
+0x14074849e call 0x1411fe478
+0x1407484ab call 0x140746e50
+0x1407484b3 call 0x140749720
+## 140739f30 (add data to send): embed_data = embed_data + data + '\n'
+0x140739f80 movsd xmm0, qword ptr [rip + 0xeb69f8] ; 0x1415f0980 'scroll_child'
+0x140739f8d mov eax, dword ptr [rip + 0xeb69f5] ; 0x1415f0988 'hild'
+0x14073a012 movsd xmm0, qword ptr [rip + 0xeb6976] ; 0x1415f0990 'embed_data'
+0x14073a01f movzx eax, word ptr [rip + 0xeb6972] ; 0x1415f0998 'ta'
+0x14073a134 call 0x14140db20
+0x14073a144 call 0x14140db20
+0x14073a154 lea rdx, [rip + 0xeb78b9] ; 0x1415f1a14
+0x14073a15f call 0x1401b3f20
+## item picker callback 14077a780: varName + '|' + itemID -> 140739f30, then 140748b70 -> 140746e50 + 140749720 (no buttonClicked)
+0x14077a925 mov rcx, qword ptr [rip + 0xef041c] ; 0x14166ad48 'varName'
+0x14077a92f movzx ecx, word ptr [rip + 0xef0416] ; 0x14166ad4c 'ame'
+0x14077a9e0 mov byte ptr [rdi + r15], 0x7c
+0x14077aa06 call 0x140739f30
+0x140748c29 call 0x140746e50
+0x140748c31 call 0x140749720

@@ -1,0 +1,32 @@
+Recomputation of packet-24 parm1 from captured live acceptance slot 4 (5.59 live capture 20261014T225447848Z-pid24316).
+Raw capture is private (packets.bin, outside the repo). The app list is server-sent public data, reproduced for test fixtures.
+All four captured OnSuperMainStartAcceptLogonHrdxs47254722215a packets (seq 13, 55, 494, 784) carry the identical 475-byte slot 4;
+all four TX type-24 packets (seq 16, 59, 498, 788) carry destNetID -1 and parm1 1125432991.
+
+index  HashString(name,0)  name
+    1  3510452716  cc.cz.madkite.freedom
+    2  3589707898  org.aqua.gg
+    3  3634583572  idv.aqua.bulldog
+    4  2299325557  com.cih.gamecih2
+    5   474507106  com.cih.gamecih
+    6  2299188427  com.cih.game_cih
+    7  4120017832  cn.maocai.gamekiller
+    8  1671636716  com.gmd.speedtime
+    9  4078291921  org.dax.attack
+   10  1491921671  com.x0.strai.frep
+   11  1491921660  com.x0.strai.free
+   12  1668973425  org.cheatengine.cegui
+   13  4096469273  org.sbtools.gamehack
+   14  3405322998  com.skgames.traffikrider
+   15  4094372111  org.sbtoods.gamehaca
+   16  3671833144  com.skype.ralder
+   17   928595800  org.cheatengine.cegui.xx.multi1458919170111
+   18   148686249  com.prohiro.macro
+   19  1359827249  me.autotouch.autotouch
+   20  1867372246  com.cygery.repetitouch.free
+   21  2340067005  com.cygery.repetitouch.pro
+   22   162465193  com.proziro.zacro
+   23   259500774  com.slash.gamebuster
+
+sum mod 2^32 = 1125432991 (captured parm1 1125432991: MATCH )
+control: same sum hashing the trailing NUL (Rust official_login::hash_string style) = 1654117727 -> does not match

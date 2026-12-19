@@ -1,0 +1,114 @@
+# 5.63 GenericDialogMenuAddScrollContent (14073a2b0) command-name comparisons
+# Source: Ghidra HTTP disassemble_function of 14073a2b0 in Growtopia-5.63-runtime-20261217T153153340Z.analysis.bin
+# Columns: instruction address | register | string | following compare call | first 'CMP R13,n' within 40 instructions (field-count check; may be the optional-field check)
+# 140546ef0 / 14140e560 = string-equality helpers; other strings are property names used inside a branch
+14073ac71 RDX 'add_label_with_icon' CALL 0x14140e560 5
+14073b1f9 RDX 'add_label_with_counter' CALL 0x14140e560 4
+14073b6b4 RDX 'add_rating_item' CALL 0x14140e560 3
+14073b8cd RDX 'add_dual_layer_icon_label' CALL 0x14140e560 8
+14073bb7e RDX 'add_dual_layer_icon_label' CALL 0x14140e560 8
+14073be29 RDX 'add_label_with_icon_button' CALL 0x14140e560 6
+14073bf4e RDX 'noflags' CALL 0x140071360 None
+14073c1da RDX 'add_label_with_icon_button_list' CALL 0x14140e560 7
+14073c3e3 RDX 'add_label_with_ele_icon' CALL 0x140546ef0 6
+14073c58e RDX 'add_achieve' CALL 0x140546ef0 5
+14073c78d RDX 'add_achieve_button' CALL 0x140546ef0 5
+14073c9ef RDX 'add_achieve_custom' CALL 0x140546ef0 8
+14073cc0b RDX 'add_achieve_custom_btn' CALL 0x140546ef0 8
+14073ce27 RDX 'add_player_info' CALL 0x140546ef0 5
+14073cfb5 RDX 'add_player_info_small' CALL 0x140546ef0 5
+14073d148 RDX 'add_progress_bar' CALL 0x140546ef0 9
+14073d38c RDX 'add_textured_progress_bar' CALL 0x140546ef0 None
+14073d3ec RDX 'fixed' CALL 0x140546ef0 None
+14073d454 RDX 'relative' CALL 0x140546ef0 None
+14073d483 RDX 'pre_icon' CALL 0x140546ef0 None
+14073d4e3 RDX 'iconlist' CALL 0x140546ef0 15
+14073d581 RDX 'barBG' CALL 0x140071360 None
+14073d7c1 RDX 'add_textured_progress_bar_with_icon' CALL 0x140546ef0 15
+14073d819 RDX 'fixed' CALL 0x140546ef0 None
+14073d878 RDX 'relative' CALL 0x140546ef0 None
+14073d8b3 RDX 'pre_icon' CALL 0x140546ef0 None
+14073d91f RDX 'iconlist' CALL 0x140546ef0 None
+14073d986 RDX 'barBG' CALL 0x140071360 None
+14073dbac RDX 'add_fish_info' CALL 0x140546ef0 5
+14073dd36 RDX 'add_textbox' CALL 0x140546ef0 3
+14073de97 RDX 'add_smalltext' CALL 0x140546ef0 3
+14073dff8 RDX 'add_custom_textbox' CALL 0x140546ef0 3
+14073e099 RDX 'add_clock' CALL 0x140546ef0 4
+14073e210 RDX 'add_smalltext_forced' CALL 0x140546ef0 3
+14073e368 RDX 'add_smalltext_forced_alpha' CALL 0x140546ef0 4
+14073e4d9 RDX 'add_player_picker' CALL 0x140546ef0 3
+14073e64d RDX 'add_item_picker' CALL 0x140546ef0 4
+14073e7a4 RDX 'add_confirm_item_picker' CALL 0x140546ef0 5
+14073e90f RDX 'text_scaling_string' CALL 0x140546ef0 2
+14073e95a RDX 'add_community_button' CALL 0x140546ef0 4
+14073eb4d RDX 'add_button' CALL 0x140546ef0 8
+14073ed89 RDX 'add_iap_button' CALL 0x140546ef0 5
+14073edf7 RDX 'add_adwatch_button' CALL 0x140546ef0 3
+14073ee6c RDX 'add_inner_image_label_button' CALL 0x140546ef0 4
+14073f05e RDX 'add_friend_image_label_button' CALL 0x140546ef0 10
+14073f27c RDX 'add_small_font_button' CALL 0x140546ef0 4
+14073f475 RDX 'add_cmmnty_toptoday_bttn' CALL 0x140546ef0 6
+14073f66a RDX 'add_cmmnty_toptotal_bttn' CALL 0x140546ef0 6
+14073f880 RDX 'add_cmmnty_toprated_bttn' CALL 0x140546ef0 6
+14073fa75 RDX 'add_url_button' CALL 0x140546ef0 6
+14073fab3 RDX 'survey' CALL 0x140546ef0 7
+14073fc9d RDX 'add_image_button' CALL 0x140546ef0 6
+14073fea6 RDX 'add_embedded_url_button' CALL 0x140546ef0 6
+14073fee7 RDX 'http://www.growtopiagame.com/worlds/parkour.png' CALL 0x140539760 None
+1407400c9 RDX 'embedded_url' CALL 0x140071360 7
+140740118 RDX 'add_checkicon' CALL 0x140546ef0 7
+1407401c7 RDX '1' CALL 0x140546ef0 None
+14074031a RDX 'add_checkbox' CALL 0x140546ef0 3
+140740361 RDX 'useLabel' CALL 0x140546ef0 6
+140740419 RDX '0' CALL 0x1401b63e0 None
+1407404e8 RDX 'dud_checkbox' CALL 0x140546ef0 3
+14074052f RDX 'useLabel' CALL 0x140546ef0 6
+1407405e7 RDX '0' CALL 0x1401b63e0 None
+1407406b6 RDX 'add_text_input' CALL 0x140546ef0 5
+14074089a RDX 'add_text_box_input' CALL 0x140546ef0 6
+140740a47 RDX 'add_text_input_password' CALL 0x140546ef0 5
+140740c2b RDX 'embed_data' CALL 0x140546ef0 1
+140740c74 RDX '|' CALL 0x1406ab8b0 4
+140740cbd RDX 'end_dialog' CALL 0x140546ef0 4
+140740d9e RDX 'labelXMult' CALL 0x140071360 None
+140740df0 RDX 'add_spacer' CALL 0x140546ef0 None
+140740e21 RDX 'add_layout_spacer' CALL 0x140546ef0 None
+140740e5e RDX 'disable_resize' CALL 0x140546ef0 None
+140740e7b RDX 'set_default_color' CALL 0x140546ef0 None
+140740ea8 RDX 'set_border_color' CALL 0x140546ef0 None
+140740f0a RDX 'RectRender' CALL 0x140071360 None
+140740f34 RDX 'borderColor' CALL 0x140071360 None
+140740fa2 RDX 'set_bg_color' CALL 0x140546ef0 None
+140741004 RDX 'color' CALL 0x140071360 None
+140741066 RDX 'set_survey_enabled' CALL 0x140546ef0 8
+14074107e RDX 'add_button_with_icon' CALL 0x140546ef0 8
+1407412c8 RDX 'max_checks' CALL 0x140546ef0 None
+1407412e9 RDX 'max_checks' CALL 0x140071360 None
+140741340 RDX 'min_checks' CALL 0x140546ef0 None
+140741361 RDX 'min_checks' CALL 0x140071360 None
+1407413b8 RDX 'add_quick_exit' CALL 0x140546ef0 None
+140741402 RDX 'set_labelXMult' CALL 0x140546ef0 None
+14074143e RDX 'labelXMult' CALL 0x140071360 3
+140741490 RDX 'add_custom_label' CALL 0x140546ef0 3
+1407414dc RDX 'add_custom_button' CALL 0x140546ef0 2
+14074157d RDX 'add_entity_animation' CALL 0x140546ef0 2
+1407415c5 RDX 'add_custom_image' CALL 0x140546ef0 2
+140741615 RDX 'add_custom_break' CALL 0x140546ef0 2
+14074163b RDX 'add_custom_margin' CALL 0x140546ef0 2
+140741687 RDX 'set_custom_spacing' CALL 0x140546ef0 2
+1407416cb RDX 'set_custom_start' CALL 0x140546ef0 2
+14074170f RDX 'start_custom_tabs' CALL 0x140546ef0 None
+140741766 RDX 'end_custom_tabs' CALL 0x140546ef0 2
+14074178a RDX 'DialogTabs' CALL 0x140546ef0 2
+1407417c2 RDX 'add_custom_spacer' CALL 0x140546ef0 2
+140741819 RDX 'add_popup_name' CALL 0x140546ef0 None
+140741830 RDX 'PopupName' CALL 0x140071360 None
+140741873 RDX 'reset_placement_x' CALL 0x140546ef0 None
+
+# Inline (immediate) comparisons, no string literal:
+14073a702 CMP R10,9 + qword 'add_imag' + byte 'e'  -> add_image (CMP R13,4)
+14073a9b9 CMP R10,9 + qword 'add_labe' + byte 'l'  -> add_label (CMP R13,4)
+14073af24 CMP R10,0x10 + 'add_inli','ne_label' -> add_inline_label (CMP R13,4)
+14073b4be CMP R8,0x18 + 'add_sear','chable_i','tem_list' -> add_searchable_item_list (CMP R13,3)
+14073b742 CMP R8,0x14 + 'add_seed','_color_i','cons' -> add_seed_color_icons (CMP R13,2)

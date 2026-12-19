@@ -1,0 +1,103 @@
+# 5.63 title / start flow (capstone over the 5.63 mapped dump image)
+## GetVersionString 140396ba0 copies the literal 'V5.63' (0x1415ed754, length 5)
+start 0x140396ba0
+0x140396ba0 sub rsp, 0x18
+0x140396ba4 xorps xmm0, xmm0
+0x140396ba7 movups xmmword ptr [rdx], xmm0
+0x140396baa mov qword ptr [rdx + 0x10], 5
+0x140396bb2 mov qword ptr [rdx + 0x18], 0xf
+0x140396bba mov eax, dword ptr [rip + 0x1256b94] ; 0x1415ed754 'V5.63'
+0x140396bc0 mov dword ptr [rdx], eax
+0x140396bc2 movzx eax, byte ptr [rip + 0x1256b8f] ; 0x1415ed758
+0x140396bc9 mov byte ptr [rdx + 4], al
+0x140396bcc mov rax, rdx
+0x140396bcf mov byte ptr [rdx + 5], 0
+0x140396bd3 add rsp, 0x18
+0x140396bd7 ret 
+## StartScreen strings: 0x1416861d8 'GameData/UI/StartScreen.rml' ref 140b3875d (fn 140b38680, CreateRmlUI)
+## Event registration (fn 140b399d0, OnShow-like): on-start-game, on-options, on-about (imm64 at 140b39c82), on-quit, on-logout
+0x140b39b0f lea rax, [rip + 0xb4c762] ; 0x141686278
+0x140b39b3a movsd xmm0, qword ptr [rip + 0xb4c65e] ; 0x1416861a0 'on-start-game'
+0x140b39bb6 lea rax, [rip + 0xb4c6f3] ; 0x1416862b0
+0x140b39be1 movsd xmm0, qword ptr [rip + 0xb4c5c7] ; 0x1416861b0 'on-options'
+0x140b39d15 mov rax, qword ptr [rip + 0xb4c4a4] ; 0x1416861c0 'on-quit'
+0x140b39dbb movsd xmm0, qword ptr [rip + 0xb4c405] ; 0x1416861c8 'on-logout'
+## std::function vtable 0x141686278 slot 2 -> 140b3a840 -> jmp 140b38db0 (OnPlay)
+## OnPlay 140b38db0
+0x140b38dee call 0x14080dd90
+0x140b38e3f movsd xmm0, qword ptr [rip + 0xb4d3b1] ; 0x1416861f8 'offset_set'
+0x140b38e4c movzx eax, word ptr [rip + 0xb4d3ad] ; 0x141686200 'et'
+0x140b38efe movsd xmm0, qword ptr [rip + 0xab4aaa] ; 0x1415ed9b0 'left_uis_offset'
+0x140b38f0b mov ecx, dword ptr [rip + 0xab4aa7] ; 0x1415ed9b8 '_offset'
+0x140b38f14 movzx ecx, word ptr [rip + 0xab4aa1] ; 0x1415ed9bc 'set'
+0x140b38fbf movups xmm0, xmmword ptr [rip + 0xab49d2] ; 0x1415ed998 'right_uis_offset'
+0x140b39047 movsd xmm0, qword ptr [rip + 0xb4d1a9] ; 0x1416861f8 'offset_set'
+0x140b39054 movzx ecx, word ptr [rip + 0xb4d1a5] ; 0x141686200 'et'
+0x140b3906f mov edx, 1
+0x140b390d9 mov edx, 1
+0x140b390fc movsd xmm0, qword ptr [rip + 0xab480c] ; 0x1415ed910 'swearFilter'
+0x140b39109 movzx eax, word ptr [rip + 0xab4808] ; 0x1415ed918 'ter'
+0x140b391db movups xmm0, xmmword ptr [rip + 0xb4b2a6] ; 0x141684488 'hide_ftue_task_button'
+0x140b391e5 mov ecx, dword ptr [rip + 0xb4b2ad] ; 0x141684498 'utton'
+0x140b39265 call 0x140b37fd0
+0x140b39283 call 0x1407c7c00
+0x140b393ed movsd xmm0, qword ptr [rip + 0xb4ce2b] ; 0x141686220 'Quit Game'
+0x140b39524 movups xmm0, xmmword ptr [rip + 0xb4cd05] ; 0x141686230 'Are you sure you want to exit Growtopia?'
+0x140b3952e movups xmm1, xmmword ptr [rip + 0xb4cd0b] ; 0x141686240 ' want to exit Growtopia?'
+0x140b39539 movsd xmm0, qword ptr [rip + 0xb4cd0f] ; 0x141686250 'owtopia?'
+0x140b396cf lea rdx, [rip + 0xb4ca8a] ; 0x141686160 'button-yellow-color'
+0x140b39782 mov eax, dword ptr [rip + 0xb30e0c] ; 0x14166a594 'Cancel'
+0x140b3978c movzx eax, word ptr [rip + 0xb30e05] ; 0x14166a598 'el'
+0x140b39864 lea rdx, [rip + 0xb4c90d] ; 0x141686178 ' button-default-color'
+0x140b39875 lea rdx, [rip + 0xb4c9e4] ; 0x141686260 'ExitPopup'
+0x140b39a27 movups xmm0, xmmword ptr [rip + 0xab3a52] ; 0x1415ed480 '[Controllers] {}: {}'
+0x140b39a31 mov ecx, dword ptr [rip + 0xab3a59] ; 0x1415ed490 ': {}'
+0x140b39a42 lea rdx, [rip + 0xb4577f] ; 0x14167f1c8 'UIController::OnShow'
+0x140b39ac5 movups xmm0, xmmword ptr [rip + 0xb49a24] ; 0x1416834f0 'audio/mp3/theme.mp3'
+0x140b39acf movzx ecx, word ptr [rip + 0xb49a2a] ; 0x141683500 'mp3'
+0x140b39b3a movsd xmm0, qword ptr [rip + 0xb4c65e] ; 0x1416861a0 'on-start-game'
+0x140b39b47 mov eax, dword ptr [rip + 0xb4c65b] ; 0x1416861a8 '-game'
+0x140b39be1 movsd xmm0, qword ptr [rip + 0xb4c5c7] ; 0x1416861b0 'on-options'
+0x140b39bee movzx eax, word ptr [rip + 0xb4c5c3] ; 0x1416861b8 'ns'
+0x140b39d15 mov rax, qword ptr [rip + 0xb4c4a4] ; 0x1416861c0 'on-quit'
+0x140b39d1f movzx eax, word ptr [rip + 0xb4c49e] ; 0x1416861c4 'uit'
+0x140b39dbb movsd xmm0, qword ptr [rip + 0xb4c405] ; 0x1416861c8 'on-logout'
+0x140b39f7d mov rax, qword ptr [rip + 0xb4c284] ; 0x141686208 'Warning'
+0x140b39f88 movzx eax, word ptr [rip + 0xb4c27d] ; 0x14168620c 'ing'
+## 140b37fd0: make_shared<0x410 bytes> + ctor 140b32b80 ('PreloginController')
+0x140b32bd6 movups xmm0, xmmword ptr [rip + 0xb53253] ; 0x141685e30 'PreloginController'
+0x140b32be0 movzx eax, word ptr [rip + 0xb53259] ; 0x141685e40 'er'
+0x140b32fef movups xmm0, xmmword ptr [rip + 0xb4c2e2] ; 0x14167f2d8 'interface/large/generic_menu.rttex'
+## PreloginController::OnActivate 140b334c0 state machine on [this+0x3e8]
+0x140b334f8 cmp eax, 1
+0x140b3350b movups xmm0, xmmword ptr [rip + 0xb5295e] ; 0x141685e70 'PreloginController::OnActivate'
+0x140b33515 movsd xmm0, qword ptr [rip + 0xb52963] ; 0x141685e80 'er::OnActivate'
+0x140b33522 mov ecx, dword ptr [rip + 0xb52960] ; 0x141685e88 'tivate'
+0x140b3352b movzx ecx, word ptr [rip + 0xb5295a] ; 0x141685e8c 'te'
+0x140b3355a call 0x140b32850
+0x140b33583 cmp eax, 2
+0x140b3358c lea r8, [rip + 0xb528fd] ; 0x141685e90 '[waiting_message2]'
+0x140b33593 lea rdx, [rip + 0xb5290e] ; 0x141685ea8 'AgeGatePopup'
+0x140b3364c cmp eax, 1
+0x140b33663 cmp eax, 1
+0x140b336f6 cmp eax, 3
+0x140b33702 call 0x14080dbd0
+0x140b33712 call 0x14080dd90
+0x140b33727 mov dword ptr [rdi + 0x3e8], 4
+0x140b33749 call 0x140b326e0
+0x140b33772 cmp eax, 4
+0x140b337e5 call 0x140b3ca70
+0x140b33803 call 0x1407c6d70
+0x140b3383c cmp eax, 1
+0x140b33a01 mov dword ptr [rcx + 0x3e8], 4
+0x140b33a74 movups xmm0, xmmword ptr [rip + 0xb523cd] ; 0x141685e48 'LocationRequestController failed'
+0x140b33a7e movups xmm1, xmmword ptr [rip + 0xb523d3] ; 0x141685e58 'ontroller failed'
+0x140b33b50 mov dword ptr [rdx + 0x3e8], 4
+0x140b33f29 movups xmm0, xmmword ptr [rip + 0xb52148] ; 0x141686078 'ResolutionOptionsScreen'
+0x140b33f33 mov eax, dword ptr [rip + 0xb5214f] ; 0x141686088 'sScreen'
+0x140b33f3c movzx eax, word ptr [rip + 0xb52149] ; 0x14168608c 'een'
+0x140b3401d cmp eax, 1
+0x140b342a2 mov ecx, dword ptr [rip + 0xb37e98] ; 0x14166c140 'title'
+0x140b343ab lea rdx, [rip + 0xb51cde] ; 0x141686090 '`5Width %d Height %d``'
+## 14080dbd0 returns (AgeRequested == 0); 14080dd90 reads LegalShown; 140b326e0 -> 140ad51e0 (AgeSelectScreen ctor, AgeSelectionPopup.rml via 140ad5ac0); 1407c6d70 -> 140b3d530 ('UserConsentController')
+## GameRules.rml / GameRulesForKids.rml refs: 140aeef5e, 140aeefe6 (GameRulesController; caller not traced)
