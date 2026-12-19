@@ -1099,10 +1099,15 @@ impl Player {
             for _ in 0..steps.abs() as usize {
                 let mut next = self.position;
                 next[axis] += offset[axis];
-                // CheckMove uses a truncated integer candidate for bounds, while
-                // its tile overlap query and final position remain floats.
-                if next[axis].trunc() < 0.
-                    || next[axis].trunc() + self.size[axis]
+                // 5.63 140532000 bounds the integer candidate `(int)x + step` for x but
+                // `(int)(y + step)` for y; the overlap query and position stay floats.
+                let candidate = if axis == 0 {
+                    self.position[0].trunc() + offset[0]
+                } else {
+                    next[1].trunc()
+                };
+                if candidate < 0.
+                    || candidate + self.size[axis]
                         > [world.width, world.height][axis] as f32 * 32.
                 {
                     break;
@@ -1592,6 +1597,19 @@ pub(crate) mod tests {
         assert!(p.position[0] > 96.);
         // Cap equality enters the drag branch on the next step.
         assert_eq!(peak, 330.);
+    }
+
+    #[test]
+    fn the_left_edge_uses_the_truncated_position_plus_the_step() {
+        // At x = 0.5 a step left gives (int)0.5 - 1 = -1, which 5.63 140532000 refuses.
+        let (world, items, mut p) = scene();
+        p.position[0] = 0.5;
+        p.remainder = [0.; 2];
+        p.sweep(&world, &items, [-1., 0.]).unwrap();
+        assert_eq!(p.position[0], 0.5);
+        p.position[0] = 1.5;
+        p.sweep(&world, &items, [-1., 0.]).unwrap();
+        assert_eq!(p.position[0], 0.5);
     }
 
     #[test]
