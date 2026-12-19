@@ -410,7 +410,10 @@ impl World {
             }
             let tile = &mut self.tiles[index];
             tile.foreground = item;
-            tile.flags |= 1;
+            // 5.63 1406bc560 places the lock with Tile::Set: locks (action 3) drop flags
+            // 0xe000, the effect timer restarts and flag 1 marks the new extra.
+            tile.flags = (tile.flags & 0x1fff) | 1;
+            tile.effect_timer = Default::default();
             tile.damage = TileDamage::default();
             tile.component = None;
             tile.extra = Some(TileExtra::Lock(LockData {

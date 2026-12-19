@@ -786,8 +786,10 @@ fn tile_list_and_lock_placement() {
     // A bad index rejects the packet before the old area is released.
     assert!(w.apply_lock_for_profile(4, 242, 77, &[2, 9], &items, profile).is_err());
     assert_eq!(w.tiles[5].parent, 4);
-    // New owner replaces the lock extra.
+    // New owner replaces the lock extra through Tile::Set, which drops flags 0xe000.
+    w.tiles[4].flags |= 0xe000;
     w.apply_lock_for_profile(4, 242, 88, &[], &items, profile).unwrap();
+    assert_eq!(w.tiles[4].flags & 0xe001, 1);
     assert!(matches!(&w.tiles[4].extra, Some(TileExtra::Lock(l)) if l.owner == 88 && l.access.is_empty()));
     assert_eq!(w.tiles[5].parent, 0);
 }

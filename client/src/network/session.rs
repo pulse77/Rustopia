@@ -1090,8 +1090,21 @@ impl Session {
                                 .records
                                 .get(id as usize)
                                 .is_some_and(|item| item.action == 0);
-                        let placed =
-                            crate::interaction::tile_change_at(world, items, update.payload, now)?;
+                        // 5.63 0x140565235: the local player's echo spends one of a non-fist
+                        // item before the change applies, whether or not the change takes.
+                        if self.avatars.local_id == Some(update.net_id)
+                            && items
+                                .records
+                                .get(id as usize)
+                                .is_some_and(|item| item.action != 0 && item.max_amount != 0)
+                            && f32::from_bits(
+                                crate::interaction::integer(update.payload, 40)? as u32
+                            ) == 0.
+                        {
+                            self.inventory.remove(id as u16, 1)?;
+                        }
+                        let world = self.world.as_mut().ok_or("tile change requires world")?;
+                        crate::interaction::tile_change_at(world, items, update.payload, now)?;
                         let now_tile = &world.tiles[crate::interaction::index(world, tile)?];
                         let after = [now_tile.foreground, now_tile.background];
                         if let Some(file) = u16::try_from(id)
@@ -1106,17 +1119,6 @@ impl Session {
                                 tile[0] as f32 * 32. + 16.,
                                 tile[1] as f32 * 32. + 16.,
                             ]);
-                        }
-                        if self.avatars.local_id == Some(update.net_id)
-                            && f32::from_bits(
-                                crate::interaction::integer(update.payload, 40)? as u32
-                            ) == 0.
-                        {
-                            if let Some(id) = placed {
-                                if items.records[id as usize].max_amount != 0 {
-                                    self.inventory.remove(id, 1)?;
-                                }
-                            }
                         }
                         self.interaction_hint.clear();
                     }

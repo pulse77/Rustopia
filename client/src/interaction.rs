@@ -1,6 +1,6 @@
 //! Checked ordinary interaction state. Windows provenance: docs/research/interaction-research.
 use crate::{
-    items::ItemDatabase,
+    items::{ItemDatabase, ItemInfo},
     world::{World, WorldObject},
 };
 
@@ -72,6 +72,54 @@ pub fn consumable_reach(id: u16, clothing: &[u16; 9], build: f32) -> Option<f32>
     }
 }
 
+/// 5.63 `Tile::Set` (14069c340) gives these actions a default extra and tile flag 1.
+fn creates_extra(item: &ItemInfo) -> bool {
+    let id = item.id;
+    matches!(item.action,
+        2 | 3 | 10 | 13 | 19 | 26 | 33 | 34 | 36 | 38 | 40 | 43 | 46..=57 | 59 | 61..=63
+        | 65..=68 | 71..=89 | 91..=93 | 96..=106 | 109 | 111 | 113 | 115..=118 | 123..=127
+        | 130 | 131 | 133 | 134 | 137 | 140..=142)
+        || item.action == 15 && matches!(id, 0xeb0 | 0x1992 | 0x3a3e | 0x3f50)
+        || item.flags & 0x200 != 0
+}
+
+/// 5.63 `Tile::Set` (14069c340) for a foreground placement or removal (`id` 0).
+fn set_foreground(world: &mut World, i: usize, item: &ItemInfo) {
+    let id = item.id as u16;
+    let tile = &mut world.tiles[i];
+    tile.damage = Default::default();
+    tile.effect_timer = Default::default();
+    tile.extra = None;
+    tile.foreground = id;
+    if world.world_lock == Some(i) {
+        world.world_lock = None;
+    }
+    if id == 0 {
+        tile.flags &= !(4 | 0x40 | 0x80 | 0x200);
+    }
+    if item.action == 13 || item.action == 3 {
+        tile.flags &= 0x1fff;
+    }
+    // Packet placements pass param_5 = 0, which always clears flag 1 first.
+    tile.flags &= !1;
+    if id != 0 && creates_extra(item) {
+        tile.flags |= 1;
+    }
+}
+
+/// 5.63 `FUN_14069cd40`: the background setter. The Transdimensional Vaporizer Ray (3156)
+/// is a background item that sets the background to nothing.
+fn set_background(tile: &mut crate::world::Tile, id: u16) {
+    let id = if id == 3156 { 0 } else { id };
+    if id == 0 {
+        tile.flags &= !0x100;
+    }
+    tile.popped_until = Default::default();
+    tile.damage = Default::default();
+    tile.background = id;
+}
+
+/// Packet 3, 5.63 `WorldTileMap::SetTile` (1406c44e0) and the tile handler 140ed7280.
 pub fn tile_change_at(
     world: &mut World,
     db: &ItemDatabase,
@@ -85,68 +133,51 @@ pub fn tile_change_at(
         .get(id as usize)
         .ok_or("tile change item outside catalog")?;
     let modern = world.serialization.is_some();
-    let tile = &mut world.tiles[i];
-    // Only apply confirmed bucket changes. A full tile refresh replaces the flag directly.
+    // Fixture hypothesis, not 5.63 code: 140ed7280 has no Water Bucket branch, so a native
+    // client would place item 822 as a foreground. Kept for the supplied server.
     if modern && id == 822 && item.action == 8 {
-        tile.flags ^= crate::tile_visuals::WATER;
+        world.tiles[i].flags ^= crate::tile_visuals::WATER;
         return Ok(Some(id));
     }
-    // 14029f630 branches on action type zero; fist18 and blank0 both clear.
-    if item.action == 0 {
-        tile.damage = Default::default();
-        if tile.foreground != 0 {
-            tile.effect_timer = Default::default();
-            tile.foreground = 0;
-            tile.extra = None;
-            if world.world_lock == Some(i) {
-                world.world_lock = None;
-            }
-            tile.flags &= !(1 | 4 | 0x40 | 0x80 | 0x200);
-        } else {
-            tile.background = 0;
-            tile.flags &= !0x100;
+    let placed = if item.action == 0 {
+        // 1406c44e0: a fist clears the foreground, else the background, else nothing.
+        if world.tiles[i].foreground != 0 {
+            set_foreground(world, i, &db.records[0]);
+        } else if world.tiles[i].background != 0 {
+            set_background(&mut world.tiles[i], 0);
         }
-        Ok(None)
+        None
     } else if item.action == 19 {
-        // Windows14029f630 ->1402900b8: occupied foreground is ignored.
-        if tile.foreground != 0 {
-            if let Some(crate::world::TileExtra::Tree(tree)) = &mut tile.extra {
-                tree.fruit_count = b[3];
-                tile.flags = (tile.flags & !8) | if b[2] == 1 { 8 } else { 0 } | 0x10;
-            }
-            return Ok(None);
-        }
-        tile.foreground = id;
-        tile.flags = (tile.flags & !8) | if b[2] == 1 { 8 } else { 0 } | 1 | 0x10;
-        tile.damage = Default::default();
-        // Initialize(action19) defaults fruit count3, but PlantSeed overwrites it0.
-        tile.extra = Some(crate::world::TileExtra::Tree(
-            crate::world::TreeGrowth::new(0, b[3], now),
-        ));
-        Ok(Some(id))
-    } else {
-        // A server subtype3 is explicitly placement, even for an action8 ID.
-        // It is distinct from merely sending a consumable-use request.
-        if !placeable(item.action, modern) && !consumable(item.action) {
-            return Err(format!(
-                "unsupported placement action {} for item {id}",
-                item.action
+        // Tile::PlantTree only on an empty foreground; 140ed7280 then updates any tree.
+        let planted = world.tiles[i].foreground == 0;
+        if planted {
+            set_foreground(world, i, item);
+            world.tiles[i].extra = Some(crate::world::TileExtra::Tree(
+                crate::world::TreeGrowth::new(0, 0, now),
             ));
         }
-        tile.damage = Default::default();
-        if background(item.action) {
-            tile.background = id;
-        } else {
-            tile.effect_timer = Default::default();
-            tile.foreground = id;
-            tile.extra = None;
-            tile.flags &= !1;
-            if world.world_lock == Some(i) {
-                world.world_lock = None;
-            }
+        let tile = &mut world.tiles[i];
+        if let Some(crate::world::TileExtra::Tree(tree)) = &mut tile.extra {
+            tile.flags = (tile.flags & !8) | if b[2] == 1 { 8 } else { 0 } | 0x10;
+            tree.fruit_count = b[3];
         }
-        Ok(Some(id))
+        planted.then_some(id)
+    } else if background(item.action) {
+        set_background(&mut world.tiles[i], id);
+        Some(id)
+    } else {
+        set_foreground(world, i, item);
+        if id == 4712 {
+            world.tiles[i].flags |= 0x40;
+        }
+        Some(id)
+    };
+    // 140ed73d6: flippable items take their facing from the packet flags.
+    if item.flags & 1 != 0 {
+        let tile = &mut world.tiles[i];
+        tile.flags = (tile.flags & !0x20) | if integer(b, 12)? & 0x10 != 0 { 0x20 } else { 0 };
     }
+    Ok(placed)
 }
 
 /// Windows14029a1c4 subtype12: tree age/count/flags, or harvested removal.
@@ -159,9 +190,11 @@ pub fn tree_change(world: &mut World, b: &[u8], now: std::time::Duration) -> Res
         return Ok(());
     };
     if age == -1 {
+        // 140ed746d: clear 0xe000, then Tile::Set(0).
         tile.foreground = 0;
         tile.extra = None;
         tile.damage = Default::default();
+        tile.effect_timer = Default::default();
         tile.flags &= !(1 | 4 | 0x40 | 0x80 | 0x200 | 0xe000);
     } else {
         tree.set_elapsed(age as u32, now);
@@ -390,6 +423,58 @@ mod tests {
         db.records[8].action = 22;
         db.records[8].texture_type = 5;
         (world, db)
+    }
+
+    fn change(world: &mut World, db: &ItemDatabase, id: u16, flags: i32) -> Option<u16> {
+        let mut packet = [0u8; 56];
+        packet[0] = 3;
+        packet[12..16].copy_from_slice(&flags.to_le_bytes());
+        packet[20..22].copy_from_slice(&id.to_le_bytes());
+        packet[44] = 2;
+        packet[48] = 2;
+        tile_change_at(world, db, &packet, Duration::ZERO).unwrap()
+    }
+
+    #[test]
+    fn tile_changes_follow_5_63_set_tile() {
+        let (mut world, mut db) = scene();
+        let at = 2 * 8 + 2;
+        let tile = &mut world.tiles[at];
+        (tile.foreground, tile.background, tile.flags, tile.extra) = (0, 0, 0, None);
+        // Flippable items face the way packet flag 0x10 says (140ed73d6).
+        db.records[20].action = 17;
+        db.records[20].flags = 1;
+        change(&mut world, &db, 20, 0x10);
+        assert_eq!(world.tiles[at].flags & 0x20, 0x20);
+        change(&mut world, &db, 20, 0);
+        assert_eq!(world.tiles[at].flags & 0x20, 0);
+        // Any non-background action is placed; doors and locks drop flags 0xe000 and get
+        // flag 1 for their default extra.
+        world.tiles[at].flags |= 0xe000;
+        db.records[21].action = 13;
+        assert_eq!(change(&mut world, &db, 21, 0), Some(21));
+        assert_eq!(world.tiles[at].flags & 0xe001, 1);
+        db.records[22].action = 200;
+        assert_eq!(change(&mut world, &db, 22, 0), Some(22));
+        assert_eq!(world.tiles[at].foreground, 22);
+        assert_eq!(world.tiles[at].flags & 1, 0);
+        // Angry Adventure Gorilla starts with flag 0x40.
+        db.records[4712].action = 17;
+        change(&mut world, &db, 4712, 0);
+        assert_eq!(world.tiles[at].flags & 0x40, 0x40);
+        // The Transdimensional Vaporizer Ray is a background that removes the background.
+        db.records[23].action = 18;
+        change(&mut world, &db, 23, 0);
+        world.tiles[at].flags |= 0x100;
+        db.records[3156].action = 18;
+        assert_eq!(change(&mut world, &db, 3156, 0), Some(3156));
+        assert_eq!((world.tiles[at].background, world.tiles[at].flags & 0x100), (0, 0));
+        // A fist on an empty tile changes nothing.
+        world.tiles[at].foreground = 0;
+        world.tiles[at].flags = 0x100;
+        db.records[18].action = 0;
+        change(&mut world, &db, 18, 0);
+        assert_eq!(world.tiles[at].flags, 0x100);
     }
 
     fn hit(world: &mut World, db: &ItemDatabase, increment: u8, now: u64) {

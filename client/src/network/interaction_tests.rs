@@ -612,7 +612,9 @@ fn seed_placement_is_authoritative_and_occupied_foreground_is_ignored() {
     assert_eq!(tree.fruit_count, 0);
     s.receive(&tile_packet(1, 3, [2, 3]), Duration::from_secs(7))
         .unwrap();
-    assert_eq!(s.inventory.quantity(3), 4); // native ignores an occupied foreground
+    // 5.63 0x1405652c7 debits the echo before SetTile, which then ignores the occupied tile.
+    assert_eq!(s.inventory.quantity(3), 3);
+    assert_eq!(s.world.as_ref().unwrap().tiles[26].foreground, 3);
     s.receive(&tile_packet(1, 18, [2, 3]), Duration::from_secs(7))
         .unwrap();
     let tile = &s.world.as_ref().unwrap().tiles[26];
