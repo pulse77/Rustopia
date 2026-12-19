@@ -8,7 +8,10 @@ code for RIP-relative LEA/MOV operands, keeps targets that hold a printable
 NUL-terminated string (4..256 chars) in a non-executable section, and adds the
 string to the function whose [entry, entry+size) range holds the instruction.
 
-Usage: python enrich_features.py <analysis.bin> <in.jsonl> <out.jsonl>
+Usage: python enrich_features.py <analysis.bin> <in.jsonl> <out.jsonl> [--mapped]
+
+--mapped: the file is a memory image (file offset = RVA) whose section headers
+still carry the on-disk raw pointers, as the 5.43 growtopia-mapped-image.bin.
 """
 import bisect
 import json
@@ -38,6 +41,9 @@ def main():
     image_path, in_path, out_path = sys.argv[1:4]
     image = open(image_path, 'rb').read()
     base, secs = sections(image)
+    if '--mapped' in sys.argv[4:]:
+        for s in secs:
+            s['raw'], s['rawsize'] = s['rva'], s['vsize']
     def to_off(rva):
         for s in secs:
             if s['rva'] <= rva < s['rva'] + max(s['vsize'], s['rawsize']):

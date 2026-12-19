@@ -1,0 +1,12 @@
+# 5.63 entry	name (5.43 PDB spelling; bare names match any class)	provenance
+# Checked by hand against 5.43 or 2.994 logic (independent of any matcher):
+0x14050e240	NetAvatar::OnJump	5.62-exe/README.md (audio/jump.wav, branch order)
+0x1407a1590	RTFont::Load	5.62-exe/README.md (RTFONT layout)
+0x140ccd2b0	LoadRTTexture	5.62-exe/README.md (RTTXTR header)
+0x140459980	DrawBackgroundTiles	5.43-audit-5.63-check/rendering (5.43 140ac2c40 by structure)
+0x1406bc9f0	ChooseVisual_Flag	5.43-audit-5.63-check/rendering (by structure)
+0x14066a950	IsWorldLock	5.43-audit-5.63-check/world-interaction (24 IDs)
+0x1405183f0	ProcessTileWeAreDirectlyOver	5.43-audit-5.63-check/world-interaction
+0x14057c170	HandleTouchAtWorldCoordinates	5.43-audit-5.63-check/world-interaction
+0x140688b10	UpdateQuickSlotsWithUsedItem	5.43-audit-5.63-check/world-interaction
+0x14073a2b0	GenericDialogMenuAddScrollContent	5.43-audit-5.63-check/dialog-title

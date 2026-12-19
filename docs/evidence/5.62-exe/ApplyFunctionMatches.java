@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: MIT
-// Applies Android-derived names from match_functions.py (matches.tsv) to the
-// Windows dump program.
+// Applies proposed names from match_functions.py, match_round2.py or
+// ../5.43-names/match_versions.py (matches.tsv) to the Windows dump program.
+//
+// - The header may carry "source=<label> tag=<prefix>" (match_versions.py writes
+//   "source=5.43_PDB tag=pdb543-match-"); without them it is Android 4.13 and
+//   "android-match-".
+// - A name set earlier by any of these scripts (any *-match-* tag) may be replaced
+//   by a later file, so 5.43 PDB names supersede Android guesses.
 //
 // - Asks which confidence levels to apply (default: high only).
 // - Only renames functions that still have a default name (FUN_...) or a name
@@ -26,7 +32,8 @@ import java.util.List;
 
 public class ApplyFunctionMatches extends GhidraScript {
 
-    private static final String TAG_PREFIX = "android-match-";
+    private static final String DEFAULT_TAG = "android-match-";
+    private static final String MATCH_TAG = "-match-";
 
     @Override
     public void run() throws Exception {
@@ -37,6 +44,8 @@ public class ApplyFunctionMatches extends GhidraScript {
             throw new IllegalArgumentException("Not a matches.tsv file");
         }
         long expectedBase = Long.decode(lines.get(0).substring("# image_base=".length()).split(" ")[0]);
+        String tagPrefix = headerValue(lines.get(0), "tag", DEFAULT_TAG);
+        String source = headerValue(lines.get(0), "source", "Android_4.13").replace('_', ' ');
         if (expectedBase != currentProgram.getImageBase().getOffset()) {
             throw new IllegalStateException("Image base does not match the TSV; wrong program?");
         }
@@ -70,7 +79,7 @@ public class ApplyFunctionMatches extends GhidraScript {
                 missing++;
                 continue;
             }
-            boolean ours = function.getTags().stream().anyMatch(t -> t.getName().startsWith(TAG_PREFIX));
+            boolean ours = function.getTags().stream().anyMatch(t -> t.getName().contains(MATCH_TAG));
             if (function.getSymbol().getSource() == SourceType.USER_DEFINED && !ours) {
                 skippedManual++;
                 continue;
@@ -86,12 +95,12 @@ public class ApplyFunctionMatches extends GhidraScript {
                 function.setParentNamespace(namespace);
                 function.setName(name, SourceType.ANALYSIS);
                 for (FunctionTag tag : function.getTags()) {
-                    if (tag.getName().startsWith(TAG_PREFIX)) {
+                    if (tag.getName().contains(MATCH_TAG)) {
                         function.removeTag(tag.getName());
                     }
                 }
-                function.addTag(TAG_PREFIX + confidence);
-                function.setComment("Name proposed from Android 4.13 " + androidEntry + " (" + confidence
+                function.addTag(tagPrefix + confidence);
+                function.setComment("Name proposed from " + source + " " + androidEntry + " (" + confidence
                     + ", score " + score + ", " + method + "): " + evidence
                     + "\nA match, not a confirmed fact; verify before relying on it.");
                 renamed++;
@@ -103,5 +112,15 @@ public class ApplyFunctionMatches extends GhidraScript {
         println(String.format("Renamed %d functions; %d hand-named functions left alone; %d entries without a "
             + "function; %d below the chosen confidence; %d failures.",
             renamed, skippedManual, missing, lowConfidence, failed));
+    }
+
+    /** Value of " key=value" in the header line, or the fallback. */
+    private static String headerValue(String header, String key, String fallback) {
+        for (String part : header.split(" ")) {
+            if (part.startsWith(key + "=")) {
+                return part.substring(key.length() + 1);
+            }
+        }
+        return fallback;
     }
 }
