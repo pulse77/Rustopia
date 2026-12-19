@@ -127,7 +127,8 @@ impl Tile {
         let TileExtra::Known { kind: 15, bytes } = self.extra.as_ref()? else {
             return None;
         };
-        Some(u32::from_le_bytes(bytes.get(..4)?.try_into().ok()?).min(1000))
+        // 5.63 reads the raw count (1406ac710; FinalizeGrowth leaves type 15 alone).
+        Some(u32::from_le_bytes(bytes.get(..4)?.try_into().ok()?))
     }
 
     pub fn vending(&self) -> Option<VendingState> {

@@ -445,7 +445,11 @@ mod tests {
                 words(&[6, 2, 1, 100, 0, 0, 0]),
                 "Medium\nPerfect Item 1",
             ),
-            (610, 15, words(&[1000]), "Biggest egg"),
+            // 5.63 0x140696156 thresholds.
+            (610, 15, words(&[999]), "Bunny Egg\n99% of maximum size"),
+            (610, 15, words(&[1000]), "Massive Bunny Egg!\n100% of maximum size"),
+            (610, 15, words(&[1999]), "Massive Bunny Egg!\n199% of maximum size"),
+            (610, 15, words(&[2000]), "Bunny Egg\nBiggest egg in the world!"),
         ] {
             replace(&mut w, &db, id, kind, &body);
             assert!(

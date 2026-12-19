@@ -453,6 +453,14 @@ mod tests {
         assert_eq!(tile_tint(TilePass::Shadow, 0xe000), [0, 0, 0, 128]);
     }
     #[test]
+    fn egg_scale_follows_563() {
+        assert_eq!(egg_scale(0), 0.3);
+        assert!((egg_scale(1000) - 1.15).abs() < 1e-6);
+        assert!((egg_scale(2000) - 2.0).abs() < 1e-6);
+        assert!(egg_scale(3000) > 2.0); // not capped
+    }
+
+    #[test]
     fn tree_shadow_scale_follows_563() {
         // 5.63 DrawTree 140469d50 and the OnRender shadow pass at 14046d73e.
         assert_eq!(super::tree_scale(0, 0.1, false), 1.);
@@ -1709,9 +1717,10 @@ impl WorldRenderer {
                         let columns = (texture.original_width / 32).max(1);
                         frame[1] += frame[0] / columns;
                         frame[0] %= columns;
-                        // Windows 2.994 DrawTile 1402aed48, action 0x33, bottom-center pivot.
+                        // 5.63 DrawTile 14045da90, action 0x33: scale n / 2000 * 1.7 + 0.3,
+                        // bottom-centre pivot at tile + (16, 32); the count is not capped.
                         let edge = if !background && item.action == 51 {
-                            size * (0.3 + 1.2 * tile.egg_size().unwrap_or(0) as f32 / 1000.)
+                            size * egg_scale(tile.egg_size().unwrap_or(0))
                         } else {
                             size
                         };
@@ -1969,4 +1978,9 @@ fn harvest_countdown(seconds: u32) -> String {
             seconds / 60 % 60
         )
     }
+}
+
+/// 5.63 DrawTile (`14045da90`) bunny egg scale.
+pub(crate) fn egg_scale(eggs: u32) -> f32 {
+    eggs as f32 / 2000. * 1.7 + 0.3
 }

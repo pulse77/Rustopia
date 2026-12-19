@@ -261,10 +261,13 @@ fn strip(first: bool, second: bool) -> u16 {
 pub fn mirrored(world: &World, db: &ItemDatabase, index: usize) -> bool {
     let tile = &world.tiles[index];
     let item = &db.records[tile.foreground as usize];
-    if item.action == 145 {
+    // 5.63 PickVisualOnTheFly (14046f970) rewrites the flip bit of action 145 and of
+    // Adventure Rope Piton 4700 from the left neighbour on every draw; DrawTile then
+    // mirrors flag bit 0, action 145 and 4700 when the bit is set.
+    if item.action == 145 || item.id == 0x125c {
         return climbing_sides(world, db, index)[0];
     }
-    tile.flags & 0x20 != 0 && (item.flags & 1 != 0 || matches!(item.id, 0xe02 | 0x125c))
+    tile.flags & 0x20 != 0 && item.flags & 1 != 0
 }
 
 /// Compute from current map each draw; no stale adjacency cache after tile updates.
@@ -481,9 +484,16 @@ pub fn lock_look(tile: &Tile, user: Option<i32>) -> u32 {
 /// face the left one if there is one, and a double-sided cell fills a shaft.
 fn climbing_sides(world: &World, db: &ItemDatabase, index: usize) -> [bool; 2] {
     let width = world.width as usize;
+    // 5.63 140699d30: type 4 unless open (flag 0x40), type 9 only when flag 0x40 is set,
+    // every other type except 0 and 5 (Tile+0x5c). No access or platform exceptions.
     let solid = |index: usize| {
-        let kind = db.records[world.tiles[index].foreground as usize].collision_type;
-        !matches!(kind, 0 | 2 | 5 | 7) && world.solid_for(index, kind, Some(0)).unwrap_or(true)
+        let tile = &world.tiles[index];
+        match db.records[tile.foreground as usize].collision_type {
+            0 | 5 => false,
+            4 => tile.flags & 0x40 == 0,
+            9 => tile.flags & 0x40 != 0,
+            _ => true,
+        }
     };
     [index % width > 0 && solid(index - 1), index % width + 1 < width && solid(index + 1)]
 }
@@ -883,8 +893,31 @@ mod map_tests {
         assert!(mirrored(&w, &db, 12));
         db.records[2].flags = 0;
         assert!(!mirrored(&w, &db, 12));
-        db.records[2].id = 0xe02;
+        // Adventure Rope Piton ignores the server bit and faces a solid left neighbour.
+        db.records[2].id = 0x125c;
+        (db.records[0].collision_type, db.records[1].collision_type) = (0, 1);
+        w.tiles[11].foreground = 0;
+        assert!(!mirrored(&w, &db, 12));
+        w.tiles[11].foreground = 1;
+        w.tiles[12].flags = 0;
         assert!(mirrored(&w, &db, 12));
+    }
+
+    #[test]
+    fn climbing_neighbours_follow_the_5_63_tile_test() {
+        // 140699d30: every collision type but 0 and 5 counts; 4 unless open, 9 only open.
+        let (mut w, mut db) = fixture();
+        w.tiles[12].foreground = 2;
+        db.records[2].action = 145;
+        w.tiles[11].foreground = 1;
+        for (kind, flags, solid) in [
+            (0, 0, false), (5, 0, false), (2, 0, true), (7, 0, true), (3, 0, true),
+            (4, 0, true), (4, 0x40, false), (9, 0, false), (9, 0x40, true),
+        ] {
+            db.records[1].collision_type = kind;
+            w.tiles[11].flags = flags;
+            assert_eq!(mirrored(&w, &db, 12), solid, "type {kind} flags {flags:x}");
+        }
     }
 
     #[test]

@@ -62,13 +62,18 @@ pub(super) fn underfoot(
             (text, (0x404040ff, 0x969696ff))
         }
         TileExtra::Known { kind: 15, .. } if tile.foreground == 610 => {
+            // 5.63 0x140696156: 2000+ is the biggest egg, 1000+ is massive; the
+            // percentage is n * 100 / 1000 in u32 arithmetic.
             let size = tile.egg_size()?;
-            let detail = if size == 1000 {
-                "Biggest egg in the world!".into()
+            let percent = size.wrapping_mul(100) / 1000;
+            let text = if size >= 2000 {
+                "Bunny Egg\nBiggest egg in the world!".into()
+            } else if size >= 1000 {
+                format!("Massive Bunny Egg!\n{percent}% of maximum size")
             } else {
-                format!("{}% of maximum size", size / 10)
+                format!("Bunny Egg\n{percent}% of maximum size")
             };
-            (format!("Bunny Egg\n{detail}"), (0x000064ff, 0x6464ffff))
+            (text, (0x000064ff, 0x6464ffff))
         }
         TileExtra::Door { label, flags, .. } => {
             let locked = flags & 8 != 0 && !world.can_edit(index, user).unwrap_or(false);
