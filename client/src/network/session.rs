@@ -731,7 +731,15 @@ impl Session {
                         self.admission_events.push_back(kind);
                     }
                 }
-                if update.delay > 0 {
+                // 5.63 packet 1 (0x1405659ca) calls at once only for delay -1; any other
+                // delay, 0 included, goes through the message manager, which runs after
+                // the received packets (here: tick after poll).
+                let queued = if self.profile.modern() {
+                    update.delay != -1
+                } else {
+                    update.delay > 0
+                };
+                if queued {
                     // Restored worlds can still send actor updates after quit_to_exit.
                     // Keep global callbacks (including the selector and redirects).
                     if self.profile.modern() && self.selector_exit_sent
@@ -742,7 +750,7 @@ impl Session {
                     {
                         return Ok(());
                     }
-                    self.queue_callback(now, update.delay, update.net_id, update.extension.len(), slots)
+                    self.queue_callback(now, update.delay.max(0), update.net_id, update.extension.len(), slots)
                 } else {
                     self.callback_for(update.net_id, slots)
                 }

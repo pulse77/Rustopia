@@ -356,3 +356,26 @@ fn laser_grid_hot_window_reports_the_tile_under_the_player() {
     assert!(!s.avatars.actors[&1].dead);
     assert!(respawn_requests(&mut s).is_empty());
 }
+
+#[test]
+fn modern_callbacks_run_at_once_only_for_delay_minus_one() {
+    // 5.63 packet 1 (0x1405659ca): delay -1 calls directly; delay 0 is queued for the
+    // message manager, which this client runs in tick after the received packets.
+    let mut s = Session::with_options(
+        "Probe",
+        None,
+        ConnectionOptions { profile: crate::protocol::ProtocolVersion::Modern562, ..Default::default() },
+    )
+    .unwrap();
+    let fresh = session();
+    s.state = State::WorldLoaded;
+    s.deadline = None;
+    s.world = fresh.world;
+    s.items = fresh.items;
+    spawn(&mut s, 1, false, 32.);
+    assert!(s.avatars.actors.is_empty());
+    s.tick(s.clock).unwrap();
+    assert!(s.avatars.actors.contains_key(&1));
+    rpc(&mut s, 1, -1, "OnSetPos", Variant::Vec2([96., 98.]));
+    assert_eq!(s.avatars.actors[&1].position, [96., 98.]);
+}

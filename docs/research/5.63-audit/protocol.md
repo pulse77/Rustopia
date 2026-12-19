@@ -235,11 +235,12 @@ on v27/v28. A type-42 extra adds `1406aa550` only off-network. Both trailers mat
    extra's sub-object at `+0xd0` exists. The client models that as action 125 for type 71 and
    reads type 62 unconditionally. Find where `+0xd0` is allocated (likely by item action) before
    changing type 62.
-3. **Callback delay semantics.** 5.63 calls a type-1 callback at once only when the delay is
-   −1. Delay 0 is queued for the next message-manager tick. The client calls at once for any
-   delay ≤ 0. A callback for an unknown net ID is dropped in 5.63; the client handles some
-   (e.g. `OnSpawn` for a new actor uses −1 anyway). Not changed: the effect on ordering within
-   one poll was not measured.
+3. **Callback delay semantics (resolved).** 5.63 calls a type-1 callback at once only when the
+   delay is −1; any other delay, 0 included, goes through the message manager. The modern
+   client now queues every other delay and runs it in `tick`, after the poll's received
+   packets (`modern_callbacks_run_at_once_only_for_delay_minus_one`). **Gap:** a callback for
+   an unknown net ID is dropped in 5.63; the client still routes some (`OnSpawn` with −1 is
+   unaffected). The exact message-manager ordering against other per-frame work was not traced.
 4. **Packet 34 NPC semantics.** The client's "motion tracks" are `ClientNPCList` records. Their
    rendering and the other NPC subtypes (hit, load list, removal) are not implemented.
 5. **Packet 45 bits 1-2 and packet 20 fields** `+1`, `+8`, `+0x2c`, `+0x30`: still not identified.
