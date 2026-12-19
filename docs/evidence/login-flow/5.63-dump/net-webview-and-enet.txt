@@ -1,0 +1,68 @@
+5.63 login web step (WebView2) and post-ENet requirements - raw excerpts
+=======================================================================
+Program: /Modern/Growtopia-5.63-runtime-20261217T153153340Z.analysis.bin (base 0x140000000)
+Method: objdump disassembly + RIP-relative reference scan + byte search of the .analysis.bin (Ghidra MCP stopped
+responding mid-session). Static analysis only. Live-log lines are from the native client's own log.txt
+(timestamps only, no values).
+
+--- Token path selection ---
+0x140addd60 "Get external tokens." -> functor _Do_call 0x140ae6750:
+   saved token present -> 0x140ae4210 "Validate token."  (checktoken)
+   otherwise           -> 0x140ae1ce0 "Request login token." (dashboard)
+Native log 2026-12-17 (saved session): "Getting server address" -> "Get external tokens." -> "Validate token."
+-> "Connecting to server." -> "Connection succeeded." (no dashboard shown).
+
+--- Dashboard URL  0x140ae1ce0 (objdump, string pieces) ---
+  scheme  this+0x3f8   ("https", see net-discovery.txt)
+  "://"   0x141680bc8
+  host    (this+0x3d8)+0x568   = discovery loginurl
+  path    this+0x450           = discovery endpoint, default "/player/login/dashboard"
+  "?valKey=" 0x141680bc0 + "40db4045f2d8c572efe8c4a060605726" 0x141680b98
+  body    0x140cf26f0 login-text builder (other agent's scope)
+  open    0x1407e6ca0 -> virtual [vtbl+0x10] of WebView manager singleton 0x141c1e8c8 (created by 0x1407e6230)
+Checktoken URL 0x140ae4472: fmt "{}://{}/{}?valKey={}" (0x141680c20) with this+0x3f8, loginurl, this+0x470
+  (default "player/growid/checktoken"), valKey; body fmt "refreshToken={}&clientData={}" (0x141680c00);
+  opened through the same 0x1407e6ca0 call (flag byte 1).
+
+--- WebView2 POST  ~0x1407f1b60..0x1407f1cfa ---
+1407f1b94: lea rax,[0x14166f6d0]   ; L"Content-Type: application/x-www-form-urlencoded"
+1407f1ba3: lea r8,[0x14166f730]    ; L"POST"
+1407f1bad: call r10                ; ICoreWebView2Environment2::CreateWebResourceRequest
+1407f1cb8: call [rax+0x1f8]        ; NavigateWithWebResourceRequest  (error text "NavigateWithWebResourceRequest failed" @0x14166f760)
+
+--- WebView2 environment  0x1407ec190 ---
+1407ec1ad: call 0x1407e7230                 ; create environment options
+1407ec1bb: lea rdx,[0x14166f970]            ; L"--disable-features=msEdgeJSONViewer"
+1407ec1c5: call [rax+0x20]                  ; put_AdditionalBrowserArguments
+1407ec1e6: lea rdx,[0x14166e0c8]            ; "CreateCoreWebView2EnvironmentWithOptions" via GetProcAddress if a loader module
+                                            ;  handle exists, else static loader 0x1407ee020 (WebView2LoaderStatic;
+                                            ;  L"WebView2Loader.dll", L"EmbeddedBrowserWebView.dll", L"EBWebView" strings)
+No "--ignore-certificate-errors" or similar argument string exists in the image.
+WebView2 IIDs: the image carries the complete WebView2.h IID table (0x14166d9xx..0x14166e658), including
+ICoreWebView2_14 (0x14166e648) and ICoreWebView2ServerCertificateErrorDetectedEventHandler (0x14166e418), but a
+RIP-relative scan of .text finds no reference to either (nor to +4/+8/+12 inside them). The
+WebMessageReceived handler IID (0x14166e518 copy at 0x14166da40) IS referenced (0x1407eb498).
+=> INFERRED: no ServerCertificateErrorDetected handler is registered; WebView2 default certificate validation applies.
+
+--- Page bridge (strings, 5.63) ---
+JS: "window.loaded(window.location.href);" 0x14166fbb7
+JS: "var unescapedObject = JSON.parse(document.body.innerHTML); window.pagecontent(unescapedObject);" 0x14166fc50
+Bindings: "pagecontent" 0x14166fc18, "onloginselection" 0x14166fc28, "onnameselection" 0x14166fc40
+On load (0x140afef60..): URL contains "apple.com" (0x141683120) -> special case; URL contains "validate"
+(0x141680420) -> evaluate page content.
+Result keys: "status" 0x141680230 ("success" 0x1416802c0, "close" 0x1416802c8, "failed", "unlinked"),
+"token" 0x141682f28, "accountType" 0x141682f60, "accountAge" 0x141682f70; "NativeSignIn: %d %s" 0x141683130.
+Logic beyond these anchors was recovered on 5.59 (docs/research/login-flow/google-login.md) and not re-decompiled here.
+
+--- ENet stage ---
+Variant handler registration ~0x140b06e40..0x140b06fc0 registers "OnSendToServer" (0x141680648) and
+"OnSuperMainStartAcceptLogonHrdxs47254722215a" (0x1416833b8). The plain name "OnSuperMainStartAcceptLogon" does
+not occur in the image.
+Message-type names: NET_MESSAGE_SERVER_HELLO / GENERIC_TEXT / GAME_MESSAGE / ERROR / TRACK / CLIENT_LOG_REQUEST /
+CLIENT_LOG_RESPONSE (0x141664b60..). Dispatcher ~0x140429520: the CLIENT_LOG_REQUEST case (0x140429582) only logs
+the name (call 0x140c39b70) and returns - no reply is built there. Native log shows it once right after connect.
+OnRedirectServer 0x140427ba0 writes App+0xba8 (server override), App+0xbc8 (port) and App+0xbd0; a value
+"127.0.0.1" (0x1415efde0) is substituted in one branch. InitConnection uses App+0xba8 to skip HTTP
+("server override detected, faking .php load to"). Writers checked: App constructor 0x14038eb46 (clears it) and
+OnRedirectServer. The other ~40 .text hits on displacement 0xba8 were not examined (the offset is shared by many
+structures), so a command-line/config writer is not excluded.

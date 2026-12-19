@@ -1,0 +1,63 @@
+5.63 HTTP/TLS stack used for discovery - raw excerpts
+=====================================================
+Program: /Modern/Growtopia-5.63-runtime-20261217T153153340Z.analysis.bin (base 0x140000000)
+Method: string scan of the .analysis.bin, Ghidra decompile of 0x140cf5d70/0x140cf8360/0x140cf8a60, objdump of the
+option setters, protector-stub import table (xps-stubs.tsv from emulate_xps_stubs.py, local snapshot, not committed).
+curl_easy_setopt = FUN_141076db0 (identified by option semantics: 0x2712 URL, 0x2727 HTTPHEADER, 0x271f POSTFIELDS ...).
+Static analysis only.
+
+--- Library identity (strings) ---
+0x1416c4ab8  "CLIENT libcurl 7.75.0-DEV"
+0x14170ec78  "OpenSSL 1.1.1n+quic  15 Mar 2022"
+0x1416c39b0  "...\ubiservices_cpp-2022.Release.9\external\dependencies\_fetch\curl\lib\vtls\openssl.c"
+             (statically linked curl + OpenSSL from the UbiServices C++ SDK 2022.Release.9; build path shortened)
+Imports (protector stubs, emulated): no WINHTTP / WININET / urlmon / Secur32 entries at all.
+CRYPT32: CertOpenSystemStoreA, CertEnumCertificatesInStore, CertGetEnhancedKeyUsage, CertGetIntendedKeyUsage,
+         CertFreeCertificateContext, CertCloseStore; called from 0x1410a6b0d..0x1410a6c9e (curl openssl.c native-CA import)
+bcrypt: BCryptGenRandom.
+
+--- per-request options  FUN_140cf7640 (objdump) ---
+140cf7654: edx=0x4e2b (20011 WRITEFUNCTION) r8=0x140cf7750
+140cf7665: edx=0x2711 (10001 WRITEDATA)     r8=req+0x60
+140cf7679: edx=0x4e   (78 CONNECTTIMEOUT)   r8=[req+0xe8]
+140cf768d: edx=0xd    (13 TIMEOUT)          r8=[req+0xe8]
+140cf769a: edx=0x13   (19 LOW_SPEED_LIMIT)  r8=100
+140cf76ad: edx=0x14   (20 LOW_SPEED_TIME)   r8=10
+140cf76c7: edx=0x2776 (10102 ACCEPT_ENCODING) r8="" (0x141521259)
+140cf76d4: edx=0x63   (99 NOSIGNAL)         r8=1
+140cf76ea: edx=0x34   (52 FOLLOWLOCATION)   r8=0      ; redirects handled manually (below)
+140cf76fe: edx=0x4e58 (20056 PROGRESSFUNCTION) r8=0x140cf6c20
+140cf770e: edx=0x2749 (10057 PROGRESSDATA)  r8=req
+140cf771e: edx=0x2b   (43 NOPROGRESS)       r8=0
+140cf772b: edx=0xb5   (181 PROTOCOLS)       r8=2      ; CURLPROTO_HTTPS only -> plain http:// cannot be used
+
+--- TLS options  FUN_140cf8f60 (complete function, objdump) ---
+140cf8f66: mov edx,0x40 ; mov r8d,0x1   -> CURLOPT_SSL_VERIFYPEER = 1
+140cf8f79: mov edx,0x51 ; mov r8d,0x2   -> CURLOPT_SSL_VERIFYHOST = 2
+140cf8f8c: mov edx,0xd8 ; mov r8d,0x10  -> CURLOPT_SSL_OPTIONS = CURLSSLOPT_NATIVE_CA (0x10)
+140cf8f9f: jmp curl_easy_setopt
+No CAINFO/CAPATH/SSL_CTX_FUNCTION/SSL_OPTIONS(NO_REVOKE) is set by the game's client. The only other setopt sites
+(0x1410bf7b0..0x1410bfbee) are curl's internal DoH option copy.
+
+--- request loop  FUN_140cf5d70 (Ghidra pseudocode + objdump) ---
+  setopt(0x27fe /*DEFAULT_PROTOCOL*/, "https");
+  if (GET && body) url = fmt("{}?{}", url, body);
+  setopt(0x2712 URL, url);
+  FUN_140cf8a60(...) -> headers; adds "User-Agent: UbiServices_SDK_2022.Release.9_ANDROID64_static" (@0x14169ac20)
+                         only when the caller supplied no "user-agent" header
+  setopt(0x2727 HTTPHEADER); setopt(0x4e6f HEADERFUNCTION, 0x140cf5d00); setopt(0x272d HEADERDATA)
+  FUN_140cf8f60(curl)                           // TLS options above
+  140cf6092..140cf60be: pin string constructed EMPTY, then "if (pin.size != 0) setopt(0x27f6 PINNEDPUBLICKEY, pin)"
+                        -> PINNEDPUBLICKEY is never set (dead branch in this build)
+  if (POST) { setopt(0x2f POST,1); setopt(0x271f POSTFIELDS, body); setopt(0x3c POSTFIELDSIZE, len); }
+  rc = perform; if rc: status=-2, "CURL request failed: {}."
+  status = CURLINFO_RESPONSE_CODE (0x200002)
+  301/302/303/307/308: Location (CURLINFO_REDIRECT_URL 0x10001f) must start with "https://" (0x14169aa80)
+                       else "Redirect to non-HTTPS URL blocked: {}"; 303 -> GET, 301/302 after POST -> GET,
+                       307/308 keep the method; more than 20 -> "Too many redirects"
+  200 -> success; other -> "HTTP request failed with status code: {}"
+
+Form body: FUN_140cf7430 serialises the key/value map (version, protocol, platform) as
+application/x-www-form-urlencoded ("Content-Type: application/x-www-form-urlencoded" @0x1416c1060 is curl's default
+for POSTFIELDS). Exact encoding/order of the 5.63 body not decompiled; our client sends
+"platform=0&protocol=<n>&version=<v>" (FROM-OUR-CLIENT, accepted by live server).

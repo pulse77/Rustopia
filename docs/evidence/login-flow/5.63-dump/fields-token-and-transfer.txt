@@ -1,0 +1,62 @@
+Growtopia 5.63 Windows - token (ltoken) game login, transfer login, and web token requests
+Program: /Modern/Growtopia-5.63-runtime-20261217T153153340Z.analysis.bin (read-only)
+
+=== A. Token game login builder: FUN_140811990 (0x140811990..0x140812785) ===
+Reached only through a vtable: 0x141680618 = { 0x140adcdd0 (dtor), 0x140811990 }
+(pointer found by byte search at 0x141680620; Ghidra records no code xref).
+param_1 = builder object; token std::string at param_1+8; out = param_2.
+
+out  = "protocol|" + itoa(DAT_141a5cb58) + "\n";                 // literal "protocol|",9
+out += "ltoken|" + <string at param_1+8> + "\n";                 // imm 0x6b6f746c,0x6e65,0x7c
+                                                                  // literal copy at 0x141673cd8, xref 0x140811c0f
+out += "platformID|" + FUN_140811890(FUN_140444930()) + "," + FUN_14038df30(.., FUN_140397cf0(app))
+     + "," + DAT_141a5ebb8 + "\n";
+r = FUN_140816f90(param_1);
+if (r.size() != 0) out += "rcdl|" + r + "\n";                    // imm 0x6c646372,0x7c; 0x1408121f3
+v = GetVar(app, "AppleConsent");                                  // imm "AppleCon"+"sent"
+out += "adc|" + utoa(v.int) + "\n";                               // &UNK_141673ce8 ("adc|"),4
+return out;
+// No requestedName, tankIDName, tankIDPass, game_version, meta, country or machine fields.
+
+=== B. Transfer/redirect login builder: FUN_140812790 (0x140812790..0x140813755) ===
+Vtable 0x1416832b8 = { 0x140b04840 (dtor), 0x140812790 } (pointer at 0x1416832c0).
+param_1 = route object, param_3 = app/state object.
+
+FUN_140813760(param_1 + 8, out);          // the full builder (fields-full-builder.txt)
+if (*(char*)(param_3 + 0xcc) != 0) out += "reconnect|1\n";   // imm "reconnec","t|1\n"
+out += "lmode|" + itoa(*(int*)(param_3 + 0xf0)) + "\n";        // imm 0x7c65646f6d6c
+if (*(int*)(param_1+0x20) != 0) out += "user|"  + itoa(..) + "\n";
+if (*(int*)(param_1+0x24) != 0) out += "token|" + itoa(..) + "\n";
+if (len(param_1+0x28) != 0)     out += "UUIDToken|" + str + "\n";   // imm "UUIDToke","n|"
+if (len(param_1+0x48) != 0)     out += "doorID|" + str + "\n";      // imm "door","ID","|"
+out += "aat|" + itoa(*(int*)(param_1 + 0x68)) + "\n";          // imm 0x7c746161
+
+=== C. Web token requests (the full builder text is "clientData") ===
+FUN_140ae6750 (selector):
+  *(int*)(ctx+0x494) = 1;
+  if (len(*(app3d8)+0x548 refresh token) != 0 && GetVar("tankid_name").str.size() != 0)
+       FUN_140ae4210(ctx);   // "Validate token."
+  else FUN_140ae1ce0();      // "Request login token."
+
+FUN_140ae1ce0  log "Request login token." (0x141680b80)
+  FUN_140813760(&obj /*vtable 0x141680608*/, text);      // full builder
+  body = urlencode(text) (FUN_140cf26f0)
+  url  = scheme + "://" + host(app3d8+0x568) + path(ctx+0x450) + "?valKey=" (0x141680bc0)
+       + "40db4045f2d8c572efe8c4a060605726" (0x141680b98)
+  FUN_1407e6ca0(http, url, body, ...)  -> on success FUN_140ae3580(ctx)
+
+FUN_140ae4210  log "Validate token." (0x141680bf0)
+  text = FUN_140813760(...); body = "refreshToken={}&clientData={}"  (0x141680c00)
+       with urlencode(refresh token at app3d8+0x548) and urlencode(text)
+  url built from host + 0x141680c20 fmt + ctx+0x470 + valKey  -> FUN_1407e6ca0
+
+FUN_140ae1800  log "Request linking account." - same full builder text, POST like above.
+
+Related strings (no code xref recorded in this dump):
+  0x141680990 "/player/login/dashboard"   0x1416809b8 "player/growid/checktoken"
+  0x141680c60 "Send native token."        0x141680de8 "request_token"
+  0x141680df8 "Get request_token, retry login"
+  0x1416806f8 "Fail to login: too many request_token commands"
+UNRESOLVED: the function that constructs the vtable-0x141680618 object and copies the
+web-returned token into +8 (expected near "Send native token."); Ghidra calls to locate
+it timed out in this session.

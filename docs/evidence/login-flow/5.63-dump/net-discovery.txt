@@ -1,0 +1,75 @@
+5.63 server discovery (server_data.php) - raw excerpts
+=======================================================
+Program: /Modern/Growtopia-5.63-runtime-20261217T153153340Z.analysis.bin (image base 0x140000000, RVA = VA - 0x140000000)
+Method: Ghidra MCP decompile (InitConnection, ServerInfoHTTPFinish, App::GetServerInfo) on 2026-12-19;
+objdump (msys64 ucrt64) disassembly of the same .analysis.bin for callbacks after Ghidra stopped answering;
+RIP-relative reference scan of .text for string addresses. Function names are Android-4.13 match proposals
+(tag android-match-*), verified here only by the string/branch content shown.
+Static analysis only. No client launched, no live server contacted.
+
+--- App::GetServerInfo  0x1403959c0 (complete function) ---
+void App::GetServerInfo(undefined8 param_1,undefined8 param_2,undefined4 *param_3)
+{
+  FUN_1400e0540(param_2,"www.growtopia1.com",0x12);   // string @ 0x1415ed740
+  *param_3 = 0x50;                                    // port 80 returned but not used in the URL below
+  return;
+}
+
+--- InitConnection  0x140ae22e0 (excerpts, Ghidra pseudocode) ---
+  FUN_140c39b70("Getting server address");
+  pcVar11 = "Getting `wserver address`` (using alternate) ...";
+  if (*(char *)(param_1 + 0x3f0) == '\0') pcVar11 = "Getting `wserver address``...";
+  FUN_140045e70(&pcStack_c8, App + 0xba8);            // server-override string (set by OnRedirectServer 0x140427ba0)
+  if (lStack_b8 == 0) {                                // no override -> real HTTPS request
+    ... form map insert key 0x6e6f6973726576 ("version")  value = game version text (FUN_140713df0 into a stringstream)
+    ... form map insert key 0x6c6f636f746f7270 ("protocol") value = _DAT_141a5cb58
+    ... form map insert key 0x6d726f6674616c70 ("platform") value = FUN_140444930()
+    App::GetServerInfo(app,&host,&port);
+    if (*(char *)(param_1 + 0x3f0) != '\0') FUN_1400e0540(&host,"www.growtopia2.com",0x12);
+    *url = 0x2f2f3a7370747468;                         // "https://"
+    append(host); append("/growtopia/server_data.php");
+    uVar7 = FUN_140cf8360(httpClient,&url,1 /*method POST*/,&formMap);   // queue request, callback vtable UNK_141680f90
+  } else {
+    // "server override detected, faking .php load to" + fake body, then ServerInfoHTTPFinish(param_1,&fake)
+    fake = "loginurl|beta.growtopiagame.com\n"
+           "key|3031323334353637383930313233343530313233343536373839303132333435\n"
+           "iv|30313233343536373839303132333435\n"
+           "hkey|41414242434344444545464641414242\n"
+           "server|localhost\nport|16999\ntype|1\n";      // decoded from the 26 qword immediates
+  }
+Note: ServerInfoHTTPFinish does not read key|/iv|/hkey| (no reference found in .text); their consumer is UNKNOWN.
+
+--- discovery completion functor _Do_call 0x140ae6980 (objdump) ---
+140ae6987: cmp DWORD PTR [rdx+0xe0],0xc8        ; request status == 200 ?
+140ae699d: mov DWORD PTR [rax+0x3ec],0x0        ;   yes: reset retry counter
+140ae69b5: jmp 0x140ae4750                       ;        ServerInfoHTTPFinish(this, body @ req+0x60)
+140ae69ba: cmp DWORD PTR [rax+0x3ec],0x4        ;   no: retries < 4 ?
+140ae6a17: inc DWORD PTR [rax+0x3ec]
+140ae6a34: call 0x140ae1270                      ;        log/report (curl code, status)
+140ae6a3d: cmp BYTE PTR [rcx+0x3f0],0x0 / sete / mov [rcx+0x3f0],al   ; toggle growtopia1 <-> growtopia2
+140ae6a61: jmp 0x140ae22e0                       ;        InitConnection again
+140ae6a66: lea rcx,[0x1416806a0]                 ;   4 failures: "`4During login request an error occurred: fail to login. ..."
+140ae6adb: jmp 0x140ae3850
+Request status field (req+0xe0) is the HTTP status, or -1 (no curl handle), -2 (curl error), -7 (aborted): see net-http-stack.txt.
+
+--- ServerInfoHTTPFinish 0x140ae4750 (keys read with TextScanner::GetParmString, '|' separator) ---
+  "error"         -> if error code (FUN_140d0bd20) == 1000: read "url", show "Update Growtopia"/"Download Latest Version"
+  "server"        -> this+0x428
+  "port"          -> this+0x448 (atoi)
+  "type"          -> this+0x44c (atoi)
+  "maint"         -> local; if non-empty it is shown (FUN_14077fb50) and no connection is made
+  "loginurl"      -> (this+0x3d8)+0x568
+  "endpoint"      -> this+0x450; default "/player/login/dashboard" when empty
+  "checktoken"    -> this+0x470; default "player/growid/checktoken" when empty
+  "beta_server/_port/_maint/_type/_loginurl", "beta2_*", "beta3_*" -> used only when App flags +0xd94/+0xd96/+0xd97 set and +0xaf8 clear
+  "meta" (UNK_141673c40 = "meta") -> FUN_14039b880(app,"meta",value)  (stored as app variant)
+  App+0xba8 override non-empty -> server = override, port = App+0xbc8 if non-zero
+  if maint empty -> FUN_140ae3090: this+0x3f8 = "https" (scheme), then 0x140addd60 "Get external tokens."
+Note: the key is "maint" (immediate 0x746e69616d). A live "#maint|..." line therefore does NOT block 5.63
+(it reads as a different key); our Rust parser treats "#maint" as maintenance text, which matches the earlier
+observation that "#maint" did not prevent login but differs in key name.
+
+--- scheme for login-server URLs ---
+0x140ada8d6: this+0x3f8 = "https" (string @ 0x14168063c) in the constructor
+0x140ae30a6: this+0x3f8 = "https" after successful discovery
+0x140ae6690: functor (vtable 0x141680fc8) sets this+0x3f8 = (req.status <= 0) ? "https" : "http"   (caller not identified; INFERRED fallback)

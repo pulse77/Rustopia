@@ -1,0 +1,65 @@
+Growtopia 5.63 Windows runtime dump - login text key table
+Program: /Modern/Growtopia-5.63-runtime-20261217T153153340Z.analysis.bin (Ghidra MCP, read-only)
+Method: read_memory on the .rdata literals + decompile of the lazy initialisers in
+FUN_140813760 (Ghidra auto-name "ENetClient::ProcessPacket" from an Android 4.13
+match; it is the full login-text builder, see fields-full-builder.txt).
+No script was run; no client or server was started.
+
+Literal (.rdata)   -> function-static std::string global (initialised once, guard DAT_ = global+0x20)
+0x141673ab0 "tankIDName|"     -> 0x141c18370
+0x141673ac0 "tankIDPass|"     -> 0x141c18398
+0x141673ad0 "requestedName|"  -> 0x141c183c0
+0x141673ae0 "f|"              -> 0x141c183e8
+0x141673ae8 "protocol|"       -> 0x141c18410
+0x141673af8 "game_version|"   -> 0x141c18438
+0x141673b08 "fz|"             -> 0x141c18460
+0x141673b0c "cbits|"          -> 0x141c18488
+0x141673b14 "hash2|"          -> 0x141c184b0
+0x141673b1c "vid|"            -> 0x141c184d8   (only used in the fhash key list, never appended)
+0x141673b24 "aid|"            -> 0x141c18500   (only used in the fhash key list, never appended)
+0x141673b2c "gid|"            -> 0x141c18528   (only used in the fhash key list, never appended)
+0x141673b34 "meta|"           -> 0x141c18550
+0x141673b3c "rid|"            -> 0x141c18578
+0x141673b48 "platformID|"     -> 0x141c185a0
+0x141673b58 "deviceVersion|"  -> 0x141c185c8
+(inline)    "country|"        -> 0x141c185f0
+0x141673b68 "hash|"           -> 0x141c18618
+0x141673b70 "mac|"            -> 0x141c18640
+0x141673a88 "user|"           -> 0x141c18668   (key list only in this builder)
+0x141673a90 "token|"          -> 0x141c18690   (key list only in this builder)
+0x141673aa8 "doorID|"         -> 0x141c186b8   (key list only in this builder)
+0x141673b78 "ProductId"       -> 0x141c186e0   (no '|'; key list only)
+0x141673b84 "wk|"             -> 0x141c18708
+0x141673b88 "fhash|"          -> 0x141c18730
+0x141673b90 "GDPR|"           -> 0x141c18758
+0x141673b98 "player_age|"     -> 0x141c18780
+0x141673ba8 "assign_button_inverted|" -> 0x141c187a8 (initialised, no append seen)
+0x141673bc0 "category|"       -> 0x141c187d0
+0x141673bd0 "totalPlaytime|"  -> 0x141c187f8
+0x141673be0 "klv|"            -> 0x141c18820
+0x141673a80 "lmode|"          -> 0x141c18848   (key list only in this builder)
+(inline)    "reconnect|1\n"   -> 0x141c18870   (key list only in this builder)
+0x141673be8 "FCMToken|"       -> 0x141c18898
+0x141673a98 "UUIDToken|"      -> referenced from 0x140812fad (transfer builder)
+0x141673cb0 "zf|"
+0x141673cb8 "aga|{}\nagmin|{}\nagmax|{}"  (fmt string)
+0x141673cd8 "ltoken|"         -> referenced from 0x140811c0f (token builder)
+0x141673ce0 "rcdl|"           -> referenced from 0x1408121f3 (token builder)
+0x141673ce8 "adc|"            (used by token builder, FUN_1403a0de0(...,&UNK_141673ce8,4))
+
+Other literals used as GetVar/registry names by the full builder:
+stack imm 0x635f64696b6e6174,0x786f626b636568 = "tankid_checkbox"
+0x1415xxxx "tankid_name", "tankid_password" (inline string args)
+stack imm 0x656d616e = "name"
+stack imm 0x6c69467261657773,0x726574 = "swearFilter"
+0x141673bf8 "Growtopia.exe" (GetFileSize arg for fz)
+0x141673c08 "FCMToken"; 0x141673c14 "_-5100" (category default); 0x141673c20 "last_Category"
+0x141673c30 "totalPlaytime"; 0x141673c40 "meta"; 0x141673c48 "WINNONE"
+0x141673c50 "Tpguxbsf]Njdsptpgu]" (= "Software\Microsoft\" shifted +1)
+0x141673c68 "NONE0"; 0x141673c70 "MachineGuid"
+0x141673c80 "TPGUXBSF]Njdsptpgu]Dszquphsbqiz" (= "SOFTWARE\Microsoft\Cryptography" +1)
+0x141673ca0 "NONE2"; 0x141673ca8 "NONE1"
+stack imm 0x646972 = "rid" (shared-data key)
+
+Note: Ghidra search_strings did not list "ltoken|" (not a defined string in the
+dump); it is present as bytes at 0x141673cd8.

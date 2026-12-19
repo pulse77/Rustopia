@@ -1,0 +1,85 @@
+Growtopia 5.63 Windows - full login text builder ("clientData")
+Program: /Modern/Growtopia-5.63-runtime-20261217T153153340Z.analysis.bin
+Function: 0x140813760 .. 0x140816f87 (Ghidra name ENetClient::ProcessPacket, proposed
+from Android 4.13 0x115567c; the name is a match label, not a fact).
+Accumulator: local std::string at [RBP+0x40] (decompiler uStack_d78); every field is
+appended with FUN_1407155d0 / FUN_1401b3f20 and terminated with "\n" (DAT_1415f1a14).
+Returned through FUN_140655640(out, &acc) at 0x14081633f.
+GetVar = FUN_140394930() then FUN_1403962c0(app, name) (Variant lookup).
+Key literals and globals: see fields-key-table.txt.
+The decompile ends with "Control flow encountered bad instruction data"; the tail
+(0x140815600..0x140816345) was read from disassembly instead.
+
+--- excerpts (decompiler, trimmed) ---
+
+// 0x140813a3e  GrowID fields only when the "I have a GrowID" checkbox var is set
+uStack_e38 = "tankid_c" "heckbox";
+piVar9 = GetVar(app, "tankid_checkbox");
+if (piVar9[4] != 0) {                                  // variant int value
+  v = GetVar(app, "tankid_name");                       // 0x140813a97
+  acc += "tankIDName|" + v + "\n";                      // 0x140813acc
+  v = FUN_140396420(app, &tmp, "tankid_password");      // secure getter, 0x140813b14
+  acc += "tankIDPass|" + v + "\n";                      // 0x140813b49
+}
+// 0x140813b9a  requestedName is ALWAYS appended (no branch around it)
+v = GetVar(app, "name");                                // imm 0x656d616e
+FUN_1404fb3d0(&t, ., "requestedName|", v);  acc += t + "\n";   // 0x140813c04..c67
+// 0x140813cec
+acc += "f|" + Variant::Print(GetVar(app, "swearFilter")) + "\n";
+// 0x140813e0e
+acc += "protocol|" + itoa(DAT_141a5cb58) + "\n";
+// 0x140813f2a
+FUN_140396b90(app); acc += "game_version|" + FUN_140712dc0() + "\n";
+// 0x140814049..0x14081413f
+acc += "fz|" + itoa(GetFileSize("Growtopia.exe")) + "\n";
+// 0x14081418e
+acc += "cbits|" + utoa(FUN_140394e70(app)) + "\n";
+// 0x14081429c
+acc += "player_age|" + itoa(*(int*)(app + 0xdf0)) + "\n";
+// 0x1408143a5
+acc += "GDPR|" + itoa(*(int*)(app + 0xdec)) + "\n";
+// 0x140814468
+acc += "FCMToken|" + GetVar(app, "FCMToken").str + "\n";
+// 0x14081451b
+acc += "category|" + shared(app+0xb10, "last_Category", default "_-5100") + "\n";
+// 0x1408145b7
+acc += "totalPlaytime|" + utoa(shared(app+0xb10, "totalPlaytime")) + "\n";
+// 0x140814652
+acc += "klv|" + FUN_140817d50() + "\n";
+// 0x1408146aa
+if (FUN_140444930() == 1 || FUN_140444930() == 0)       // platform/variant test
+  acc += "hash2|" + itoa(FUN_140817ad0()) + "\n";
+// 0x140814728
+acc += "meta|" + GetVar(app, "meta").str + "\n";
+// 0x1408147b2..0x140814a45  fhash = hash of the concatenated KEY NAMES
+k = "tankIDName|"+"tankIDPass|"+"requestedName|"+"f|"+"protocol|"+"game_version|"+"fz|"
+  + "lmode|"+"cbits|"+"hash2|"+"vid|"+"aid|"+"gid|"+"meta|"+"rid|"+"platformID|"
+  + "deviceVersion|"+"country|"+"hash|"+"mac|"+"reconnect|1\n"+"user|"+"token|"
+  + "doorID|"+"ProductId"+"wk|"+"fhash|";
+acc += "fhash|" + itoa(FUN_140d076d0(k.c_str(), 0)) + "\n";
+// 0x140814fa7
+acc += "rid|" + shared(app+0xb10, "rid") + "\n";
+// 0x1408151e0..0x1408153d4
+acc += "platformID|" + FUN_140811890(FUN_140444930()) + "," + FUN_14038df30(.., FUN_140397cf0(app))
+     + "," + DAT_141c188c0 + "\n";                     // separator DAT_1415f3e34
+// 0x14081549c
+FUN_1405b9750(); acc += "deviceVersion|" + FUN_140712dc0() + "\n";
+// 0x1408155c3
+acc += "country|" + FUN_140d05370() + "\n";
+// 0x140815628..  primary adapter -> "WINNONE" fallback; registry Software\Microsoft\...
+// 0x140815c6c / 0x140815cbe (disassembly)
+acc += "hash|" + <value at RBP-local c78> + "\n";
+acc += "mac|"  + <adapter string or "WINNONE"> + "\n";
+// 0x140815d1d "MachineGuid" (SOFTWARE\Microsoft\Cryptography), default "NONE0"
+// 0x140815fa7  integrity check: hash("TPGUXBSF...") != 0xfb4d4a75 -> abort (jump 0x140816345)
+// 0x14081618a
+acc += "wk|" + <machine value> + "\n";
+// 0x1408162b3
+acc += "zf|" + itoa(FUN_140d076d0(...)) + "\n";
+// 0x1408162e7  (fmt "aga|{}\nagmin|{}\nagmax|{}")
+acc += format(...) + ...;
+// 0x14081633f
+FUN_140655640(out, &acc);
+
+Not appended by this builder (key-list only): vid, aid, gid, lmode, user, token,
+doorID, ProductId, reconnect, UUIDToken, ltoken, rcdl, adc, aat.
