@@ -1002,9 +1002,19 @@ impl Player {
                     // recording. The legacy packet wrapper still sends promptly.
                 }
                 let mut delta = [self.velocity[0] * dt, self.velocity[1] * dt];
-                if free {
-                    // Windows 14023e024 bypasses horizontal collision, and
-                    // vertical collision while jump is held. Retain map bounds.
+                if phase {
+                    // 5.63 NetAvatar::OnUpdate 140515e8a (ghost, state bit 0): x moves freely and
+                    // is clamped to [-32, width * 32] only; y moves freely without any bound
+                    // while jump is held, and through the collision sweep otherwise.
+                    let x = self.position[0] + delta[0];
+                    self.position[0] = x.min(world.width as f32 * 32.).max(-32.);
+                    delta[0] = 0.;
+                    if input.jump {
+                        self.position[1] += delta[1];
+                        delta[1] = 0.;
+                    }
+                } else if free {
+                    // Client noclip (no native counterpart) keeps the map bounds.
                     for axis in 0..if input.jump { 2 } else { 1 } {
                         let limit = [world.width, world.height][axis] as f32 * 32. - self.size[axis];
                         self.position[axis] = (self.position[axis] + delta[axis]).clamp(0., limit.max(0.));
@@ -1582,6 +1592,25 @@ pub(crate) mod tests {
         assert!(p.position[0] > 96.);
         // Cap equality enters the drag branch on the next step.
         assert_eq!(peak, 330.);
+    }
+
+    #[test]
+    fn ghosts_pass_the_map_edges_like_5_63() {
+        // 5.63 140515e8a: x stops at -32 and width * 32, y is unbounded while jump is held.
+        let (world, items, mut p) = scene();
+        p.apply_character_state([1, 0], [125., 1200., 200., 310., 1000.]);
+        for _ in 0..200 {
+            p.step(Input { left: true, jump: true, ..Default::default() }, &world, &items,
+                0.017, Duration::ZERO).unwrap();
+        }
+        assert_eq!(p.position[0], -32.);
+        // Gravity still applies, and nothing stops the fall below the map.
+        assert!(p.position[1] > world.height as f32 * 32., "{}", p.position[1]);
+        for _ in 0..400 {
+            p.step(Input { right: true, jump: true, ..Default::default() }, &world, &items,
+                0.017, Duration::ZERO).unwrap();
+        }
+        assert_eq!(p.position[0], world.width as f32 * 32.);
     }
 
     #[test]
