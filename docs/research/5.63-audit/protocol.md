@@ -254,7 +254,7 @@ on v27/v28. A type-42 extra adds `1406aa550` only off-network. Both trailers mat
    - The on-screen test also requires App `+0xd80` ≥ 0.1. The field is not identified; the
      client assumes it holds.
    - Remote avatars do not run tile effects (`ProcessTileWeAreDirectlyOverForTileEffects`
-     `14051b730`), and the client has none of its per-item effect timers (items 4698, 5154,
+     `14051b730`), and the client has none of its per-item effect timers (items 4698, 5238,
      5666, 10208, 6402, 7116, 8526, 8712, 5240, 7286 and 7524).
    - The 5.62 capture shows a pair of idle states every ~2 s while grounded (`#353..389`). 5.63
      forces that only over a non-solid or special tile below the avatar. The floor under the
