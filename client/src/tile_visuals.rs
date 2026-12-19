@@ -51,7 +51,22 @@ pub fn draw_icon_alpha(
     r: crate::render::Rect,
     opacity: f32,
 ) {
-    use crate::render::{Rect, WHITE};
+    draw_icon_tinted(c, textures, item, r, [255, 255, 255, (255. * opacity) as u8]);
+}
+
+/// RenderGUIItem with a colour: the tint multiplies every layer (seed colours included).
+pub fn draw_icon_tinted(
+    c: &mut crate::render::Canvas,
+    textures: &std::collections::HashMap<String, crate::assets::TextureData>,
+    item: &ItemInfo,
+    r: crate::render::Rect,
+    colour: [u8; 4],
+) {
+    use crate::render::Rect;
+    let mul = |a: [u8; 4]| -> [u8; 4] {
+        std::array::from_fn(|k| (u16::from(a[k]) * u16::from(colour[k]) / 255) as u8)
+    };
+    let opacity = 1.;
     if item.action == 19 && !matches!(item.id, 0x263 | 0x1167) {
         if let Some(t) = textures.get("game/seed.rttex") {
             let dst = Rect {
@@ -66,6 +81,7 @@ pub fn draw_icon_alpha(
             ] {
                 let mut tint = item_color(color);
                 tint[3] = (tint[3] as f32 * alpha * opacity) as u8;
+                let tint = mul(tint);
                 c.blit(
                     t,
                     Rect {
@@ -92,11 +108,50 @@ pub fn draw_icon_alpha(
                     h: 32.,
                 },
                 r,
-                [WHITE[0], WHITE[1], WHITE[2], (255. * opacity) as u8],
+                colour,
                 false,
             );
         }
     }
+}
+
+/// Tile `+0x56` as 5.63 Tile::SetPos (`1406943d0`) stores it: the u16 tile index y*width+x.
+pub(crate) fn tile_seed(index: usize) -> u32 {
+    u32::from(index as u16)
+}
+
+/// Texture type 6 picks one of four columns from the tile index (PickVisualOnTheFly
+/// `14046f970`: `(seed * -0xbc03 - 0x1613d) >> 16 & 3`).
+fn random_variant(index: usize) -> u32 {
+    (tile_seed(index).wrapping_mul(0xbc03u32.wrapping_neg()).wrapping_sub(0x1613d) >> 16) & 3
+}
+
+/// Visual effect 40/41 tilt in degrees (DrawTile `14045da90`): an LCG step of the tile index,
+/// `((seed * 0x343fd + 0x269ec3) >> 16 & 0x7fff) % 10 - 5`.
+pub(crate) fn random_tilt(index: usize) -> f32 {
+    (((tile_seed(index).wrapping_mul(0x343fd).wrapping_add(0x269ec3) >> 16) & 0x7fff) % 10) as f32
+        - 5.
+}
+
+/// Visual effect 25 colour (DrawTile `14045da90`, `14046c1a0` HSV→RGB, s = v = 1). The hue is
+/// x*5 + y*8 + the renderer hue clock (`+0x3678`, OnUpdate `14046ef10`: +20 degrees a second).
+pub(crate) fn rainbow_color(x: u32, y: u32, clock: std::time::Duration) -> [u8; 4] {
+    let hue = ((x * 5) as f32 + (clock.as_secs_f32() * 20.) % 360. + (y * 8) as f32) % 360.;
+    let sector = (hue / 60.) as u32;
+    let f = hue / 60. - sector as f32;
+    let (p, q, t) = (0., 1. - f, f);
+    // `14046c1a0` returns standard (r, g, b); DrawTile packs them as b<<24|g<<16|r<<8|0xff,
+    // which `item_color` reads back as the same (r, g, b).
+    let (r, g, b) = match sector {
+        0 => (1., t, p),
+        1 => (q, 1., p),
+        2 => (p, 1., t),
+        3 => (p, q, 1.),
+        4 => (t, p, 1.),
+        _ => (1., p, q),
+    };
+    let byte = |v: f32| (v * 255.) as u8;
+    [byte(r), byte(g), byte(b), 255]
 }
 
 /// Representative inventory/dropped-item frame: Windows 1402367a4.
@@ -602,12 +657,13 @@ pub fn world_frame(world: &World, db: &ItemDatabase, index: usize, background: b
                 }
             }
         }
+        6 => random_variant(index) as u16,
         _ => 0,
     } as u32;
     let base = [item.texture_x as u32, item.texture_y as u32];
     match item.texture_type {
         2 | 5 => [base[0] + variant % 8, base[1] + variant / 8],
-        3 | 4 | 7 | 8 | 9 => [base[0] + variant, base[1]],
+        3 | 4 | 6 | 7 | 8 | 9 => [base[0] + variant, base[1]],
         _ => base,
     }
 }
@@ -615,6 +671,26 @@ pub fn world_frame(world: &World, db: &ItemDatabase, index: usize, background: b
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// 5.63 DrawTile/PickVisualOnTheFly hashes of the tile index (`+0x56`).
+    #[test]
+    fn tile_index_hashes_and_rainbow_follow_563() {
+        let lcg = |i: u32| ((i.wrapping_mul(0x343fd).wrapping_add(0x269ec3) >> 16) & 0x7fff) % 10;
+        assert_eq!(random_tilt(0), 3.);
+        for i in [1usize, 77, 6000, 65_535] {
+            assert_eq!(random_tilt(i), lcg(i as u32) as f32 - 5.);
+            assert!((-5. ..=4.).contains(&random_tilt(i)));
+        }
+        // The index is a u16, so 65536 wraps to 0.
+        assert_eq!(random_tilt(65_536), random_tilt(0));
+        assert_eq!(random_variant(0), 2);
+        assert!((0..20_000).all(|i| random_variant(i) < 4));
+        let zero = std::time::Duration::ZERO;
+        assert_eq!(rainbow_color(0, 0, zero), [255, 0, 0, 255]);
+        assert_eq!(rainbow_color(24, 0, zero), [0, 255, 0, 255]);
+        assert_eq!(rainbow_color(0, 30, zero), [0, 0, 255, 255]);
+        // The hue clock advances 20 degrees a second.
+        assert_eq!(rainbow_color(0, 0, std::time::Duration::from_secs(6)), [0, 255, 0, 255]);
+    }
     #[test]
     fn native_smart_edge_surface_and_corners() {
         assert_eq!(smart_edge([true; 8]), 0);

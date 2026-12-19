@@ -1047,6 +1047,48 @@ const SHADOW: [u8; 4] = [0, 0, 0, 128];
 /// `14046d7c2`, offset -4,+4). Paint (5.63 `140696d10`) replaces white on either layer.
 /// The background dimming to 180 is the 2.994 value; no such constant was found in the
 /// 5.63 DrawTile, so it stays as before and the paint is multiplied into it.
+/// Rotated tile draws in 5.63 DrawTile (`14045da90`), centred on the tile.
+/// Effect 29 spins once per item frame interval (`+0x164`), reversed when mirrored; effects
+/// 40/41 tilt by a per-tile pseudo-random -5..4 degrees and draw 1.07x larger.
+/// Returns (degrees, scale).
+fn tile_spin(item: &crate::items::ItemInfo, index: usize, ms: u32, mirrored: bool) -> Option<(f32, f32)> {
+    match item.visual_effect {
+        29 => {
+            let interval = u32::from(item.audio_volume).max(1);
+            let degrees = (ms % interval) as f32 * 360. / interval as f32;
+            Some((if mirrored { 360. - degrees } else { degrees }, 1.))
+        }
+        40 | 41 => Some((crate::tile_visuals::random_tilt(index), 1.07)),
+        _ => None,
+    }
+}
+
+/// Effects 19/45 (5.63 DrawTile `14045da90`): a second frame drawn over the tile, upper-left
+/// aligned, white with a pulsing alpha. The frame is one atlas row down for texture types 3, 7
+/// and 8, otherwise the next frame. The pulse is SinPulseByMS over the item frame interval,
+/// phase-shifted by x*(interval/10) and y*(interval/13). Returns (linear frame, alpha).
+fn pulse_layer(
+    item: &crate::items::ItemInfo,
+    frame: [u32; 2],
+    columns: u32,
+    x: usize,
+    y: usize,
+    ms: u32,
+) -> Option<(u32, u8)> {
+    if !matches!(item.visual_effect, 19 | 45) {
+        return None;
+    }
+    let base = frame[1] * columns + frame[0];
+    let layer = if matches!(item.texture_type, 3 | 7 | 8) { base + columns } else { base + 1 };
+    let interval = u32::from(item.audio_volume).max(1);
+    let phase = (interval / 10)
+        .wrapping_mul(x as u32)
+        .wrapping_add(ms)
+        .wrapping_add((interval / 13).wrapping_mul(y as u32));
+    let pulse = ((phase % interval) as f32 / interval as f32 * std::f32::consts::TAU).sin();
+    Some((layer, ((pulse + 1.) * 0.5 * 255.) as u8))
+}
+
 fn tile_tint(pass: TilePass, flags: u16) -> [u8; 4] {
     let base = match pass {
         TilePass::Shadow => return SHADOW,
@@ -1155,6 +1197,40 @@ impl WorldRenderer {
         r: Rect,
     ) {
         let shelf = matches!(extra, crate::world::TileExtra::Known { kind: 43, .. });
+        if shelf {
+            // 5.63 DrawTile `14045da90`, action 83: RenderGUIItem at 0.35 scale, upper-left at
+            // (5,4), (17,4), (5,19), (17,19); with detail above 0.5 each first gets a shadow
+            // one pixel down-right in colour 0x00000064 (black, alpha 100).
+            let zoom = r.w / 32.;
+            let spots = [[5., 4.], [17., 4.], [5., 19.], [17., 19.]];
+            for (slot, id) in extra.displayed_items().into_iter().enumerate().take(4) {
+                let Some(item) = db.records.get(id as usize).filter(|_| id != 0) else {
+                    continue;
+                };
+                let [sx, sy] = spots[slot];
+                let edge = 32. * 0.35 * zoom;
+                let mut passes = vec![([1., 1.], [0, 0, 0, 100])];
+                if self.sky.detail <= 0.5 {
+                    passes.clear();
+                }
+                passes.push(([0., 0.], WHITE));
+                for ([dx, dy], colour) in passes {
+                    crate::tile_visuals::draw_icon_tinted(
+                        c,
+                        &self.textures,
+                        item,
+                        Rect {
+                            x: r.x + (sx + dx) * zoom,
+                            y: r.y + (sy + dy) * zoom,
+                            w: edge,
+                            h: edge,
+                        },
+                        colour,
+                    );
+                }
+            }
+            return;
+        }
         for (slot, id) in extra.displayed_items().into_iter().enumerate() {
             if id == 0 {
                 continue;
@@ -1721,6 +1797,11 @@ impl WorldRenderer {
                         let mut frame = sprite(i, background);
                         // Native frame offsets are linear indices into this atlas.
                         let columns = (texture.original_width / 32).max(1);
+                        // 5.63 DrawTile: effect 26 foregrounds draw the row below behind the
+                        // players; the base frame is drawn again in the front pass.
+                        if !background && item.visual_effect == 26 {
+                            frame[0] += columns;
+                        }
                         frame[1] += frame[0] / columns;
                         frame[0] %= columns;
                         // 5.63 DrawTile 14045da90, action 0x33: scale n / 2000 * 1.7 + 0.3,
@@ -1730,23 +1811,80 @@ impl WorldRenderer {
                         } else {
                             size
                         };
-                        c.blit(
-                            texture,
-                            Rect {
-                                x: frame[0] as f32 * 32.,
-                                y: frame[1] as f32 * 32.,
-                                w: 32.,
-                                h: 32.,
-                            },
-                            Rect {
-                                x: x + (size - edge) * 0.5,
-                                y: y + size - edge,
-                                w: edge,
-                                h: edge,
-                            },
-                            tile_tint(pass, tile.flags),
-                            !background && crate::tile_visuals::mirrored(world, db, i),
-                        );
+                        let flipped = !background && crate::tile_visuals::mirrored(world, db, i);
+                        let src = Rect {
+                            x: frame[0] as f32 * 32.,
+                            y: frame[1] as f32 * 32.,
+                            w: 32.,
+                            h: 32.,
+                        };
+                        let mut tint = tile_tint(pass, tile.flags);
+                        // 5.63 DrawTile default colour: effect 36 takes the overlay colour of
+                        // item id + 1 (its seed); paint (0xe000) still wins.
+                        if !shadow
+                            && item.visual_effect == 36
+                            && tile.flags & 0xe000 == 0
+                            && let Some(seed) = db.records.get(id as usize + 1)
+                        {
+                            let colour = crate::tile_visuals::item_color(seed.seed_overlay_color);
+                            tint = std::array::from_fn(|k| {
+                                (u16::from(tint[k]) * u16::from(colour[k]) / 255) as u8
+                            });
+                        }
+                        if !shadow && item.visual_effect == 25 {
+                            tint = crate::tile_visuals::rainbow_color(
+                                column as u32,
+                                row as u32,
+                                players.visual_time,
+                            );
+                        }
+                        let ms = players.visual_time.as_millis() as u32;
+                        let centre = [x + size * 0.5, y + size * 0.5];
+                        match tile_spin(item, i, ms, flipped) {
+                            Some((degrees, grow)) => c.blit_rotated(
+                                texture,
+                                src,
+                                Rect {
+                                    x: centre[0] - size * grow * 0.5,
+                                    y: centre[1] - size * grow * 0.5,
+                                    w: size * grow,
+                                    h: size * grow,
+                                },
+                                tint,
+                                flipped,
+                                degrees,
+                                centre,
+                            ),
+                            None => c.blit(
+                                texture,
+                                src,
+                                Rect {
+                                    x: x + (size - edge) * 0.5,
+                                    y: y + size - edge,
+                                    w: edge,
+                                    h: edge,
+                                },
+                                tint,
+                                flipped,
+                            ),
+                        }
+                        if !shadow
+                            && let Some((layer, alpha)) =
+                                pulse_layer(item, sprite(i, background), columns, column, row, ms)
+                        {
+                            c.blit(
+                                texture,
+                                Rect {
+                                    x: (layer % columns) as f32 * 32.,
+                                    y: (layer / columns) as f32 * 32.,
+                                    w: 32.,
+                                    h: 32.,
+                                },
+                                Rect { x, y, w: size, h: size },
+                                [255, 255, 255, alpha],
+                                flipped,
+                            );
+                        }
                         if !background
                             && let Some([column, row]) = crate::hazards::spill_frame(tile, players.visual_time)
                         {
@@ -1840,6 +1978,38 @@ impl WorldRenderer {
                 false,
                 players.visual_time,
             );
+        }
+        // 5.63 DrawTiles(1) (`140467fb0`) after the avatars: effect 26 foregrounds at their
+        // base frame, in front of players.
+        for row in y0..y1 {
+            for column in x0..x1 {
+                let i = row * world.width as usize + column;
+                let tile = &world.tiles[i];
+                let item = &db.records[tile.foreground as usize];
+                if tile.foreground == 0 || item.visual_effect != 26 {
+                    continue;
+                }
+                let path = format!("game/{}", String::from_utf8_lossy(&item.texture));
+                let Some(texture) = self.textures.get(&path) else {
+                    continue;
+                };
+                let columns = (texture.original_width / 32).max(1);
+                let frame = sprite(i, false);
+                let linear = frame[1] * columns + frame[0];
+                let [x, y] = camera.project([column as f32 * 32., row as f32 * 32.]);
+                c.blit(
+                    texture,
+                    Rect {
+                        x: (linear % columns) as f32 * 32.,
+                        y: (linear / columns) as f32 * 32.,
+                        w: 32.,
+                        h: 32.,
+                    },
+                    Rect { x, y, w: size, h: size },
+                    tile_tint(TilePass::Foreground, tile.flags),
+                    crate::tile_visuals::mirrored(world, db, i),
+                );
+            }
         }
         // Water covers submerged bodies, while player labels and prompts remain legible.
         if let Some(water) = self.textures.get("game/water.rttex") {
