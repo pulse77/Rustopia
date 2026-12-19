@@ -100,7 +100,7 @@ because the item families involved were not checked against the installed catalo
 | `14027d68c` two-cell materials | `140672310` | Second sleeve cell | confirmed | The mask `0x455` selects materials 0, 2, 4, 6 and 10. |
 | — | `1404084c0` | Sleeve exceptions | missing | No sleeve for shirt 9652. No sleeve for 5088 unless avatar flag `0x10000`. Visual effect 25 shirts tint through `1403fd390`. Shirt 6892 uses SorcererTunicRenderObject::GetTunicColor. Not implemented. |
 | `14023dc70` silhouette | `140533a70` (inferred) | Avatar shadow | open | Called inside the OnRender shadow block, after tile shadows. Not decompiled. |
-| `1400eb55c`, `1400ebc04`, `1400eaff4`, `1400ea728`, `1400e60c8`, `1400e6794`, `1400da838`, `1400efe28`, `1400ec798` | `140401f50` Render (decompile timed out) and its callees | Layer offsets, order and emotes | open | AvatarRenderer::Render holds `0xb4b4b4ff` at `140407d4e`/`140407e9b`, which is not yet explained. |
+| `1400eb55c`, `1400ebc04`, `1400eaff4`, `1400ea728`, `1400e60c8`, `1400e6794`, `1400da838`, `1400efe28`, `1400ec798` | `140401f50` Render (decompiled 2026-12-19, 1643 lines, saved privately) and its callees | Layer offsets, order and emotes | open | The decompile now succeeds with a long timeout. It calls, in order, RenderBackpack, RenderChestItem, RenderBackArm, a state-dependent RenderPants/RenderShoes order, RenderChestItem again, RenderFrontArm, and RenderSitting, plus special cases (RenderTacticalStealthEspionageDevice, RenderInOldSockKangaroo). **Gap:** not yet compared branch by branch with `avatar_render.rs`. **Correction:** `0xb4b4b4ff` at `140407d4e`/`140407e9b` is in `RenderAPet` (`1404056a0`), not in Render; pet rendering is not in the client. |
 
 ## Weather and background
 
