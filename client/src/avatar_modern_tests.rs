@@ -23,7 +23,8 @@ fn recorded_modern_jump_header_matches_all_sixty_one_bytes() {
 
 #[test]
 fn modern_idle_pair_resends_and_reliability_preserve_recorded_shape() {
-    let (_, _, mut player) = tests::scene();
+    // 5.63 AvatarPacketSender::OnUpdate 0x1404f2600 and the idle check at 0x14051c3e0.
+    let (mut world, items, mut player) = tests::scene();
     let first = player
         .packet_for_profile(Duration::ZERO, Modern562)
         .unwrap();
@@ -35,6 +36,7 @@ fn modern_idle_pair_resends_and_reliability_preserve_recorded_shape() {
             .packet_for_profile(Duration::from_millis(199), Modern562)
             .is_none()
     );
+    // One reliable duplicate, then silence.
     assert_eq!(
         player
             .packet_for_profile(Duration::from_millis(200), Modern562)
@@ -47,32 +49,64 @@ fn modern_idle_pair_resends_and_reliability_preserve_recorded_shape() {
             .packet_for_profile(Duration::from_millis(400), Modern562)
             .is_none()
     );
+    // Standing on a solid block: no forced resend.
+    player.idle_resend_check(&world, &items, Duration::from_millis(2001));
     assert!(
         player
-            .packet_for_profile(Duration::from_millis(1999), Modern562)
+            .packet_for_profile(Duration::from_millis(2001), Modern562)
             .is_none()
     );
-    assert_eq!(
+    // Over a non-solid tile, the state is forced out after 2000 ms, then duplicated.
+    let center = [
+        ((player.position[0] + player.size[0] * 0.5) / 32.) as usize,
+        ((player.position[1] + player.size[1] * 0.5) / 32.) as usize,
+    ];
+    world.tiles[(center[1] + 1) * world.width as usize + center[0]].foreground = 0;
+    player.idle_resend_check(&world, &items, Duration::from_millis(2000));
+    assert!(
         player
             .packet_for_profile(Duration::from_millis(2000), Modern562)
+            .is_none()
+    );
+    player.idle_resend_check(&world, &items, Duration::from_millis(2001));
+    assert_eq!(
+        player
+            .packet_for_profile(Duration::from_millis(2001), Modern562)
             .unwrap(),
         first
     );
     assert!(!player.last_packet_reliable());
     assert_eq!(
         player
-            .packet_for_profile(Duration::from_millis(2200), Modern562)
+            .packet_for_profile(Duration::from_millis(2201), Modern562)
             .unwrap(),
         first
     );
     assert!(player.last_packet_reliable());
-    // A changed state bypasses idle suppression at the next movement interval.
+    // A changed state is sent at the next movement interval.
     player.position[0] += 10.;
     player.velocity[0] = 250.;
     player
-        .packet_for_profile(Duration::from_millis(2400), Modern562)
+        .packet_for_profile(Duration::from_millis(2401), Modern562)
         .unwrap();
     assert!(!player.last_packet_reliable());
+}
+
+#[test]
+fn modern_unchanged_moving_state_is_duplicated_once() {
+    // 5.63 compares the whole state; velocity does not exempt it.
+    let (_, _, mut player) = tests::scene();
+    player.velocity = [250., 0.];
+    player.packet_for_profile(Duration::ZERO, Modern562).unwrap();
+    player.packet_for_profile(Duration::from_millis(200), Modern562).unwrap();
+    assert!(player.last_packet_reliable());
+    assert!(player.packet_for_profile(Duration::from_millis(400), Modern562).is_none());
+    // Hurt flags wait for the slot; punch flags (0x800) go at once.
+    player.pending_flags |= 0x10000;
+    assert!(player.packet_for_profile(Duration::from_millis(450), Modern562).is_none());
+    assert!(player.packet_for_profile(Duration::from_millis(600), Modern562).is_some());
+    player.pending_flags |= 0xa00;
+    assert!(player.packet_for_profile(Duration::from_millis(610), Modern562).is_some());
 }
 
 #[test]

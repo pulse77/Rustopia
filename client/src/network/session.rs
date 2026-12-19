@@ -1835,6 +1835,9 @@ impl Session {
                 dt,
                 now,
             )?;
+            if self.profile.modern() {
+                player.idle_resend_check(world, items, now);
+            }
             if let Some((point, angle)) = player.splash.take().filter(|_| !player.invisible) {
                 self.avatars.effects.emit_splash(point, angle);
             }

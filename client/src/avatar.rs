@@ -137,6 +137,10 @@ pub struct Player {
     force_send: bool,
     idle_repeated: bool,
     idle_next: Duration,
+    /// 5.63 sender +0x8f: forced by the idle check in ProcessTileWeAreOverLocalOrNot.
+    idle_force: bool,
+    /// 5.63 sender +8: when the last changed state was sent.
+    last_real_send: Duration,
     last_packet_reliable: bool,
 }
 #[derive(Debug, Clone, Copy)]
@@ -292,6 +296,8 @@ impl Player {
             force_send: true,
             idle_repeated: false,
             idle_next: Duration::ZERO,
+            idle_force: false,
+            last_real_send: Duration::ZERO,
             last_packet_reliable: true,
         })
     }
@@ -1226,6 +1232,97 @@ impl Player {
             self.force_send = true;
         }
     }
+    /// 5.63 AvatarPacketSender::OnUpdate (0x1404f2600). A state waits for the next
+    /// 200 ms slot unless its flags hold 0x800 (punch, build, death, respawn) or the
+    /// idle check forced it. An unchanged state is sent once more, reliably, and then
+    /// not again until it changes or is forced. Only the first state after a position
+    /// reset (flag 4) is reliable among changed states.
+    fn modern_packet(&mut self, now: Duration) -> Option<Vec<u8>> {
+        let immediate = self.pending_flags & 0x804 != 0 || self.idle_force;
+        if !self.local || (!immediate && now < self.next_send) {
+            return None;
+        }
+        let mut b = vec![0; 61];
+        b[..4].copy_from_slice(&4u32.to_le_bytes());
+        // GetVisualState 0x14050aea0: facing +0x61, ground contact +0xe0.
+        let flags = self.pending_flags
+            | if self.facing_left { 0x10 } else { 0 }
+            | if self.grounded && self.velocity[1] >= 0. { 0x20 } else { 0 };
+        b[16..20].copy_from_slice(&flags.to_le_bytes());
+        b[24..28].copy_from_slice(&u32::from(self.hand_item).to_le_bytes());
+        for (off, value) in [
+            (28, (self.position[0] + 0.5).floor()),
+            (32, (self.position[1] + 0.5).floor()),
+            (36, self.velocity[0]),
+            (40, self.velocity[1]),
+        ] {
+            b[off..off + 4].copy_from_slice(&value.to_le_bytes());
+        }
+        let tile = if flags & 0x8e00 != 0 { self.hand_tile } else { [-1; 2] };
+        b[48..52].copy_from_slice(&tile[0].to_le_bytes());
+        b[52..56].copy_from_slice(&tile[1].to_le_bytes());
+        // GetVisualState clears the pending flags, tile and item on every call.
+        self.pending_flags = 0;
+        self.hand_tile = [-1; 2];
+        self.hand_item = 0;
+        self.force_send = false;
+        self.next_send = now + Duration::from_millis(self.controls.tuning.send_interval_ms);
+        const ALWAYS_SEND: u32 = 0x40
+            | 0x100
+            | 0x200
+            | 0x400
+            | 0x2000
+            | 0x4000
+            | 0x10000
+            | 0x40_0000
+            | 0x80_0000
+            | 0x1000_0000;
+        if b == self.previous_packet && flags & ALWAYS_SEND == 0 && !self.idle_force {
+            if self.idle_repeated {
+                return None;
+            }
+            self.idle_repeated = true;
+            self.last_packet_reliable = true;
+            return Some(b);
+        }
+        self.idle_force = false;
+        self.idle_repeated = false;
+        self.last_real_send = now;
+        self.last_packet_reliable = flags & 4 != 0;
+        self.previous_packet = b.clone();
+        Some(b)
+    }
+    /// 5.63 ProcessTileWeAreOverLocalOrNot 0x14051c3e0: over a tile whose item below
+    /// the centre tile is non-solid (collision 0) or has action 6, 7, 24 or 108, or on a
+    /// Steam Launcher 3498 with flag 0x40, the state is resent 2000 ms after the last
+    /// changed state.
+    pub fn idle_resend_check(&mut self, world: &World, items: &ItemDatabase, now: Duration) {
+        if !self.local || self.dead {
+            return;
+        }
+        let center = [
+            ((self.position[0] + self.size[0] * 0.5) / 32.).floor() as i64,
+            ((self.position[1] + self.size[1] * 0.5) / 32.).floor() as i64,
+        ];
+        let tile_at = |x: i64, y: i64| {
+            (x >= 0 && y >= 0 && x < world.width as i64 && y < world.height as i64)
+                .then(|| &world.tiles[(y * world.width as i64 + x) as usize])
+        };
+        let (Some(here), Some(below)) =
+            (tile_at(center[0], center[1]), tile_at(center[0], center[1] + 1))
+        else {
+            return;
+        };
+        let Some(item) = items.records.get(below.foreground as usize) else {
+            return;
+        };
+        let qualifies = matches!(item.action, 6 | 7 | 24 | 108)
+            || (here.foreground == STEAM_LAUNCHER && here.flags & 0x40 != 0)
+            || item.collision_type == 0;
+        if qualifies && now.saturating_sub(self.last_real_send) > Duration::from_millis(2000) {
+            self.idle_force = true;
+        }
+    }
     pub fn packet(&mut self, now: Duration) -> Option<Vec<u8>> {
         self.packet_for_profile(now, ProtocolVersion::Legacy2994)
     }
@@ -1239,6 +1336,9 @@ impl Player {
         profile: ProtocolVersion,
     ) -> Option<Vec<u8>> {
         let modern = profile == ProtocolVersion::Modern562;
+        if modern {
+            return self.modern_packet(now);
+        }
         let immediate = self.force_send || (!modern && self.pending_flags & 0x80 != 0);
         if !self.local || (!immediate && now < self.next_send) {
             return None;
