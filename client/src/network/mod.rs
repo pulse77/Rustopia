@@ -41,6 +41,7 @@ pub mod diagnostics;
 pub use config::{ConnectionOptions, TransportMode};
 pub use session::State;
 pub use session::world_name as session_world_name;
+pub use session::local_icon_state;
 use std::{
     io::Read,
     net::{SocketAddr, UdpSocket},

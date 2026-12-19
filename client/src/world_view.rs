@@ -121,6 +121,12 @@ fn wrench_marker_indices<'a>(
     })
 }
 
+/// SinPulseByMS (5.63 `140d0fa30`, Android `00e27a50`): sin(2π·(tick mod ms)/ms).
+pub(crate) fn sin_pulse_by_ms(now: std::time::Duration, ms: f32) -> f32 {
+    let phase = (now.as_millis() % ms as u128) as f32 / ms * 3.141592;
+    (phase + phase).sin()
+}
+
 fn wrench_marker_alpha(now: std::time::Duration) -> u8 {
     let phase = (now.as_millis() % 1000) as f32 / 1000. * (2. * 3.141592);
     (190. + phase.sin() * 60.) as u8
@@ -1913,6 +1919,31 @@ impl WorldRenderer {
                 WHITE,
                 true,
             );
+            // DrawPlayerNameLabel (5.63 `140506950`, Android `011762a4`): eIconState 1 blits
+            // busy_chatting at y + 2*SinPulseByMS(2000), 2 blits busy_brb still. Both use
+            // BlitScaledAnim frame (0,0), the camera scale, ALIGNMENT_UPPER_LEFT and rgba
+            // 0xffffff64 (white, alpha 100), anchored at the label centre.
+            let busy = match player.icon_state {
+                1 => Some((
+                    "game/busy_chatting.rttex",
+                    2. * sin_pulse_by_ms(players.visual_time, 2000.),
+                )),
+                2 => Some(("game/busy_brb.rttex", 0.)),
+                _ => None,
+            };
+            if let Some((name, bob)) = busy {
+                let texture = res.tex(name);
+                c.texture(
+                    texture,
+                    Rect {
+                        x: label[0],
+                        y: label[1] + height * 0.5 + bob,
+                        w: texture.original_width as f32 * scale,
+                        h: texture.original_height as f32 * scale,
+                    },
+                    [255, 255, 255, 100],
+                );
+            }
             // NetAvatar::DrawPlayerNameLabel. Keep the hit and the displayed
             // sprite on the same frame even when zoom or camera origin changes.
             if !hud.menu_open && !hud.chat_open && !player.dead && inventory.selected == 32

@@ -22,6 +22,14 @@ pub struct Inventory {
     pub order: Vec<u16>,
     pub selected: u16,
     pub ready: bool,
+    /// Favourite flags (5.63 PlayerItems+0x78 map, entry +0x14).
+    pub favourites: std::collections::BTreeSet<u16>,
+    /// OnSendFavItemsList's second argument (5.63 GameLogic+0x520). `Some` once the
+    /// server has sent the list, which only servers with the feature do.
+    pub favourite_limit: Option<u32>,
+    /// `action|itemfavourite` requests in flight (entry +0x15) and when they were sent
+    /// (+0x18, app tick). A request older than 1000 ms no longer blocks another.
+    pub favourite_pending: BTreeMap<u16, std::time::Duration>,
 }
 
 impl Default for Inventory {
@@ -32,11 +40,59 @@ impl Default for Inventory {
             order: Vec::new(),
             selected: 18,
             ready: false,
+            favourites: Default::default(),
+            favourite_limit: None,
+            favourite_pending: BTreeMap::new(),
         }
     }
 }
 
 impl Inventory {
+    /// OnSendFavItemsList (5.63 `14055a390` -> `140688550`): clear every favourite flag,
+    /// then flag each comma-separated ID the item database knows (`14065a100`).
+    pub fn set_favourites(&mut self, list: &str, limit: u32, items: &ItemDatabase) {
+        self.favourites.clear();
+        for id in list.split(',').filter(|s| !s.is_empty()) {
+            // atoi-style parse (`140d0bd20`): a bad entry reads as 0, which is never valid.
+            let id = id.trim().parse::<i64>().unwrap_or(0);
+            if let Ok(id) = u16::try_from(id) {
+                if id != 0 && (id as usize) < items.records.len() {
+                    self.favourites.insert(id);
+                }
+            }
+        }
+        self.favourite_limit = Some(limit);
+    }
+    /// OnFavItemUpdated (5.63 `14055a240` -> `140688a90`): flag = (second arg == 1);
+    /// the pending request for that item ends.
+    pub fn set_favourite(&mut self, id: u16, favourite: bool) {
+        if favourite {
+            self.favourites.insert(id);
+        } else {
+            self.favourites.remove(&id);
+        }
+        self.favourite_pending.remove(&id);
+    }
+    /// The FAV button (OnMenuButtonPressed `14076cb90` -> `140769110`): the selected item
+    /// must be in the bag and known, and no request for it may be under 1000 ms old
+    /// (`140686a00`). Returns the action to send, or `None` for `cant_place_tile.wav`.
+    pub fn request_favourite(
+        &mut self,
+        now: std::time::Duration,
+        items: &ItemDatabase,
+    ) -> Option<String> {
+        let id = self.selected;
+        if !self.order.contains(&id) || id as usize >= items.records.len() {
+            return None;
+        }
+        if let Some(sent) = self.favourite_pending.get(&id) {
+            if now.saturating_sub(*sent) <= std::time::Duration::from_millis(1000) {
+                return None;
+            }
+        }
+        self.favourite_pending.insert(id, now);
+        Some(format!("action|itemfavourite\n|itemID|{id}\n"))
+    }
     /// Read the subtype-9 extension, excluding the 56-byte tank header.
     /// The first byte is opaque: Windows skips it rather than testing a version.
     pub fn read(bytes: &[u8], items: &ItemDatabase) -> Result<Self, String> {

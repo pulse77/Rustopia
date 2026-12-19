@@ -513,6 +513,39 @@ impl Session {
                     self.profile)?);
                 self.dialog_revision = self.dialog_revision.wrapping_add(1);
             }
+            // Registered at 5.63 `1405587eb` with handler `14055c3e0`, which is a bare RET:
+            // the Windows client draws no level-up banner.
+            b"OnPlayerLeveledUp" => {}
+            // Registered at 5.63 `1405588xx`; both refresh the inventory and FAV label.
+            b"OnSendFavItemsList" => {
+                let Some(Variant::String(list)) = &slots[1] else {
+                    return Err("favourites list needs text".into());
+                };
+                let limit = match &slots[2] {
+                    Some(Variant::UInt(n)) => *n,
+                    Some(Variant::Int(n)) => *n as u32,
+                    _ => 0,
+                };
+                if let Some(items) = self.items.clone() {
+                    self.inventory
+                        .set_favourites(&String::from_utf8_lossy(list), limit, &items);
+                }
+                self.scene_revision = self.scene_revision.wrapping_add(1);
+            }
+            b"OnFavItemUpdated" => {
+                let int = |slot: &Option<Variant>| match slot {
+                    Some(Variant::Int(n)) => Some(*n),
+                    Some(Variant::UInt(n)) => Some(*n as i32),
+                    _ => None,
+                };
+                let (Some(id), flag) = (int(&slots[1]), int(&slots[2])) else {
+                    return Err("favourite update needs an item".into());
+                };
+                if let Ok(id) = u16::try_from(id) {
+                    self.inventory.set_favourite(id, flag == Some(1));
+                }
+                self.scene_revision = self.scene_revision.wrapping_add(1);
+            }
             b"OnStorePurchaseResult" => {
                 let Some(Variant::String(receipt)) = &slots[1] else {
                     return Err("store receipt needs text".into());
@@ -576,16 +609,10 @@ impl Session {
         let index = self.sounds.iter().position(|s| s.at <= self.clock)?;
         self.sounds.remove(index)
     }
+    /// Dialog open (2) and close (0) icon states: GenericDialogMenuCreate and
+    /// KillGenericDialogMenu call SetAndBroadcastIconState (Android 4.13).
     pub(super) fn dialog_state(&mut self, state: i32) {
-        if !self.profile.modern() {
-            return;
-        }
-        let Some(id) = self.avatars.local_id else {
-            return;
-        };
-        let mut packet = crate::interaction::request(18, 0, [0., 0.], [state, 0]);
-        packet[8..12].copy_from_slice(&id.to_le_bytes());
-        self.outgoing.push_back(packet);
+        self.set_icon_state(state);
     }
     pub fn set_skin(&mut self, color: u32) -> Result<(), String> {
         if !self.profile.modern() || self.state != State::WorldLoaded {

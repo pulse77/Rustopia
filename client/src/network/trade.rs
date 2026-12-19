@@ -176,7 +176,7 @@ impl Session {
     pub(super) fn trade_command(&mut self, text: &str) -> Result<bool, String> {
         let mut words = text.split_whitespace();
         let cmd = words.next().unwrap_or("");
-        if !matches!(cmd, "/trade" | "/offer" | "/accept" | "/cancel") {
+        if !matches!(cmd, "/trade" | "/offer" | "/remove" | "/accept" | "/cancel") {
             return Ok(false);
         }
         let arg = words.next();
@@ -209,12 +209,29 @@ impl Session {
                     }
                     format!("action|mod_trade\nitemID|{item}\n")
                 }
-                ("/accept", None) => "action|trade_accept\nstatus|1\n".into(),
-                // Back is observed on the final dialog. The fixture also accepts it mid-trade.
-                ("/cancel", None) => {
-                    "action|dialog_return\ndialog_name|trade_confirm\nbuttonClicked|back\n\n".into()
+                // 5.63 OnOwnTradeBoxClicked (1407c1fa0): a filled own box sends rem_trade.
+                ("/remove", Some(value)) => {
+                    let item = value.parse::<u16>().map_err(|_| "Use /remove <item ID>")?;
+                    format!("action|rem_trade\nitemID|{item}\n")
                 }
-                _ => return Err("Use /offer <item ID>, /accept or /cancel.".into()),
+                ("/accept", None) => {
+                    // 5.63 AcceptTrade (OnTradeMenuButtonPressed 1407c2510) toggles the own
+                    // accept flag and appends GetRemoteTradeDataAsString (1407c07d0): one
+                    // item|id|count line for each filled box of the partner's four.
+                    let trade = self.trade.as_ref().unwrap();
+                    let mut text =
+                        format!("action|trade_accept\nstatus|{}\n", u8::from(!trade.mine.accepted));
+                    for (id, count) in trade.theirs.slots.iter().take(4) {
+                        text += &format!("item|{id}|{count}\n");
+                    }
+                    text
+                }
+                // 5.63 CancelTrade sends trade_cancel and closes the menu (KillTradeMenu).
+                ("/cancel", None) => {
+                    self.trade = None;
+                    "action|trade_cancel\n".into()
+                }
+                _ => return Err("Use /offer <item ID>, /remove <item ID>, /accept or /cancel.".into()),
             }
         };
         self.outgoing.push_back(wire::text_packet(2, &request));
@@ -271,9 +288,36 @@ mod tests {
             s.take_outgoing().unwrap(),
             wire::text_packet(2, "action|trade_accept\nstatus|1\n")
         );
+        // GetRemoteTradeDataAsString (1407c07d0) appends the partner's boxes; the status
+        // toggles from the own accept flag.
+        s.callback(status(126, "add_slot|7|3\nadd_slot|9|1\nlocked|0\naccepted|0\n"))
+            .unwrap();
+        s.callback(status(17, "add_slot|2|131\nlocked|0\naccepted|1\n")).unwrap();
+        s.send_chat("/accept").unwrap();
+        assert_eq!(
+            s.take_outgoing().unwrap(),
+            wire::text_packet(2, "action|trade_accept\nstatus|0\nitem|7|3\nitem|9|1\n")
+        );
+        s.send_chat("/remove 2").unwrap();
+        assert_eq!(
+            s.take_outgoing().unwrap(),
+            wire::text_packet(2, "action|rem_trade\nitemID|2\n")
+        );
         s.callback([string("OnForceTradeEnd"), None, None, None, None, None])
             .unwrap();
         assert!(s.trade.is_none() && s.send_chat("/accept").is_err());
+    }
+
+    /// 5.63 CancelTrade (1407c2510) sends trade_cancel and kills the menu at once.
+    #[test]
+    fn cancel_button_sends_trade_cancel_and_closes_the_menu() {
+        let mut s = Session::new("Test").unwrap();
+        s.profile = ProtocolVersion::Modern562;
+        s.state = State::WorldLoaded;
+        s.trade = Some(Trade::default());
+        s.send_chat("/cancel").unwrap();
+        assert_eq!(s.take_outgoing().unwrap(), wire::text_packet(2, "action|trade_cancel\n"));
+        assert!(s.trade.is_none());
     }
 
     use crate::network::Connection;

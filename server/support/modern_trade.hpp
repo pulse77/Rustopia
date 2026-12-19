@@ -120,6 +120,7 @@ static bool handle(ENetPeer* peer,Session& player,const std::map<std::string,std
         return true;
     }
     if(action!="trade_started" && action!="mod_trade" && action!="trade_accept" &&
+       action!="trade_cancel" && action!="rem_trade" &&
        dialog!="trade_item" && dialog!="trade_confirm") return false;
     if(!sides.count(peer)) return true;
     auto& mine=sides.at(peer);
@@ -163,7 +164,24 @@ static bool handle(ENetPeer* peer,Session& player,const std::map<std::string,std
         send_bytes(partner,wire::update(9,other.inventory.serialize()));
         return true;
     }
+    // 5.63 TradeMenu CancelTrade button (1407c2510) sends action|trade_cancel.
+    if(action=="trade_cancel") {
+        finish(peer,"Trade canceled.");
+        return true;
+    }
     if(mine.confirmation) return true;
+    // 5.63 OnOwnTradeBoxClicked (1407c1fa0) on a filled box sends action|rem_trade.
+    if(action=="rem_trade") {
+        const auto id=number(get("itemID"));
+        auto slot=mine.slots.begin();
+        while(slot!=mine.slots.end() && slot->first!=id) ++slot;
+        if(slot==mine.slots.end()) return true;
+        mine.slots.erase(slot);
+        mine.accepted=theirs.accepted=false;
+        status(peer,true);
+        for(auto p:{peer,partner}) call(p,{V::str("OnTextOverlay"),V::str("The deal has changed")});
+        return true;
+    }
     if(action=="trade_started") {
         if(number(get("netid"))==other.id) status(peer,false);
         return true;

@@ -85,6 +85,8 @@ pub enum Action {
     GemStore,
     InventoryDrop,
     InventoryInfo,
+    /// 5.63 inventory "FAV" button (OnMenuButtonPressed 14076cb90).
+    InventoryFavourite,
     DialogInput(usize),
     DialogCheckbox(usize),
     DialogButton(usize),
@@ -288,6 +290,8 @@ impl Resources {
             "game/seed.rttex",
             "game/tile_grid_overlay.rttex",
             "game/lock_outline.rttex",
+            "game/busy_chatting.rttex",
+            "game/busy_brb.rttex",
             "interface/handle_down.rttex",
             "interface/handle_up.rttex",
             "interface/handle_horizontal.rttex",
@@ -299,6 +303,12 @@ impl Resources {
                 name.to_string(),
                 assets::load_texture(root.join(name)).map_err(|e| format!("{name}: {e}"))?,
             );
+        }
+        // Textures newer clients ship and older installs lack (5.63 `game/gui_fav_border`).
+        for name in ["game/gui_fav_border.rttex"] {
+            if let Ok(texture) = assets::load_texture(root.join(name)) {
+                textures.insert(name.to_string(), texture);
+            }
         }
         if CUSTOM_SCREEN {
             let bundled = std::env::current_exe().ok();

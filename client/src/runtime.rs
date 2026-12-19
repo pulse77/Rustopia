@@ -1244,7 +1244,7 @@ impl Client {
             Action::TradePanel => {}
             Action::RemoveOffer(id) => {
                 if let Some(connection) = &mut self.connection
-                    && let Err(e) = connection.session.send_chat(&format!("/offer {id}"))
+                    && let Err(e) = connection.session.send_chat(&format!("/remove {id}"))
                 {
                     connection.session.interaction_hint = e;
                 }
@@ -1338,7 +1338,8 @@ impl Client {
             | Action::WorldSocial
             | Action::InventoryDrop
             | Action::InventoryTrash
-            | Action::InventoryInfo => {
+            | Action::InventoryInfo
+            | Action::InventoryFavourite => {
                 let request = match action {
                     Action::WorldRespawn => "respawn",
                     Action::WorldGrowId => "growid",
@@ -1347,6 +1348,7 @@ impl Client {
                     Action::WorldSocial => "friends",
                     Action::InventoryDrop => "drop",
                     Action::InventoryTrash => "trash",
+                    Action::InventoryFavourite => "favourite",
                     _ => "info",
                 };
                 if let Some(connection) = &mut self.connection {
@@ -2313,6 +2315,12 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
     };
     let was_trading = connection.session.trading();
     let previous = crate::network::auth::diagnostics::stage(&connection.session.state);
+    let icon = crate::network::local_icon_state(
+        connection.session.dialog.is_some(),
+        client.hud.chat_open,
+        &client.hud.chat_text,
+    );
+    connection.session.set_icon_state(icon);
     connection.poll();
     if let Some(screen) = &mut client.login_screen {
         let progress = connection.update_progress();

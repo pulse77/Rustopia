@@ -617,6 +617,13 @@ fn slot(
                 false,
             );
         }
+        if inventory.favourites.contains(&id) {
+            // 5.63 slot draw near `140576fbb` uses game/gui_fav_border.rttex; drawn over
+            // the whole slot here (its exact rectangle is not yet recovered).
+            if let Some(border) = res.textures.get("game/gui_fav_border.rttex") {
+                c.texture(border, r, WHITE);
+            }
+        }
         if equipped {
             // Windows 2.994 FUN_140234710 offsets the padded tick by 4px from the icon.
             c.blit(
@@ -886,18 +893,34 @@ pub fn draw(
         panel(
             c,
             res,
-            inv_rect([1300., 638., 202., 364.]),
+            inv_rect([
+                1300.,
+                638.,
+                202.,
+                if inventory.favourite_limit.is_some() { 449. } else { 364. },
+            ]),
             [36, 99, 116, 192],
             sx,
         );
-        for (i, (label, a)) in [
+        // 5.63 140770560 labels the TEXT_FAV button: FAV (disabled) without a known
+        // selected item, otherwise UNFAV for a favourite and FAV for the rest. The button
+        // only exists here once the server sent OnSendFavItemsList. Its position in this
+        // panel is ours; the 5.63 inventory geometry has not been recovered.
+        let fav_label = if inventory.favourites.contains(&inventory.selected) {
+            "UNFAV"
+        } else {
+            "FAV"
+        };
+        let mut buttons = vec![
             ("TRASH", Action::InventoryTrash),
             ("STORE", Action::InventoryStore),
             ("DROP", Action::InventoryDrop),
             ("INFO", Action::InventoryInfo),
-        ]
-        .into_iter()
-        .enumerate()
+        ];
+        if inventory.favourite_limit.is_some() {
+            buttons.push((fav_label, Action::InventoryFavourite));
+        }
+        for (i, (label, a)) in buttons.into_iter().enumerate()
         {
             let r = inv_rect([1310., 662. + 85. * i as f32, 180., 56.]);
             c.nine_slice(

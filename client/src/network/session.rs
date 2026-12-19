@@ -518,6 +518,20 @@ impl Session {
             .push_back(wire::text_packet(2, &format!("action|input\n|text|{text}")));
         Ok(true)
     }
+    /// NetAvatar::SetAndBroadcastIconState (Android 4.13 `011671f0`): store the local
+    /// eIconState and send game packet 18 (net ID +4, state +0x2c) only when it changes.
+    pub fn set_icon_state(&mut self, state: i32) {
+        if !self.profile.modern() {
+            return;
+        }
+        let Some(id) = self.avatars.local_id else { return };
+        let Some(player) = self.avatars.actors.get_mut(&id) else { return };
+        if player.icon_state == state {
+            return;
+        }
+        player.icon_state = state;
+        self.outgoing.push_back(icon_state_packet(id, state));
+    }
     pub fn take_outgoing(&mut self) -> Option<Vec<u8>> {
         self.outgoing.pop_front()
     }
@@ -884,6 +898,15 @@ impl Session {
                 self.parameter_blocks.insert(update.net_id, values);
                 Ok(())
             }
+            Message::Update(update) if update.subtype == 18 && self.profile.modern() => {
+                // 5.63 game packet 18 (140565fe1 -> 140511e40, Android
+                // NetAvatar::OnSetIconState): the int at +0x2c becomes avatar +0x18c.
+                let state = crate::interaction::integer(update.payload, 0x2c)?;
+                if let Some(actor) = self.avatars.actors.get_mut(&update.net_id) {
+                    actor.icon_state = state;
+                }
+                Ok(())
+            }
             Message::Update(update) if update.subtype == 45 && self.profile.modern() => {
                 // 5.63 game packet 45 (140565953): the first extra byte holds jump flags.
                 if let (Some(&flags), Some(actor)) =
@@ -928,6 +951,12 @@ impl Session {
                     self.profile,
                 )?;
                 inventory.select(self.inventory.selected);
+                // Favourites live in a separate PlayerItems map (+0x78) that the server
+                // fills by callback. Assumed to survive a list snapshot (not yet checked
+                // against PlayerItems::Serialize).
+                inventory.favourites = std::mem::take(&mut self.inventory.favourites);
+                inventory.favourite_limit = self.inventory.favourite_limit;
+                inventory.favourite_pending = std::mem::take(&mut self.inventory.favourite_pending);
                 if let Some(player) = self.avatars.local().filter(|p| p.clothing_received) {
                     inventory.sync_clothing(&player.clothing, self.items.as_ref().unwrap());
                 }
@@ -2335,6 +2364,19 @@ impl Session {
                 "action|storenavigate\nitem|main\nselection|gems_bundle06\n".into()
             }
             "gem_store" => "action|store\nlocation|gem\n".into(),
+            "favourite" => {
+                let Some(items) = self.items.clone() else {
+                    return Ok(());
+                };
+                match self.inventory.request_favourite(self.clock, &items) {
+                    Some(text) => text,
+                    None => {
+                        // 140769110 plays this when the request is refused.
+                        self.queue_sound(b"audio/cant_place_tile.wav", self.clock)?;
+                        return Ok(());
+                    }
+                }
+            }
             "drop" | "trash" | "info" => {
                 if count == 0 {
                     return Err("Select an item first.".into());
@@ -2500,6 +2542,30 @@ impl Session {
             }
             State::Failed(error) => error.clone(),
         }
+    }
+}
+
+/// Game packet 18 as SetAndBroadcastIconState builds it: a 0x38-byte header with type
+/// 0x12, the net ID at +4 and the state at +0x2c, sent with SendPacketRaw(4, ...).
+pub fn icon_state_packet(net_id: i32, state: i32) -> Vec<u8> {
+    let mut b = vec![0; 61];
+    b[0] = 4;
+    b[4] = 18;
+    b[8..12].copy_from_slice(&net_id.to_le_bytes());
+    b[48..52].copy_from_slice(&state.to_le_bytes());
+    b
+}
+
+/// eIconState the local player shows. Native callers (Android 4.13): GenericDialogMenuCreate,
+/// StoreMenuCreate and HelpMenuCreate set 2 and their Kill functions 0; OnChatTextChanged sets
+/// 1 for text that does not start with '/' or ':', otherwise 0; KillInputChatBar sets 0.
+pub fn local_icon_state(dialog_open: bool, chat_open: bool, chat_text: &str) -> i32 {
+    if dialog_open {
+        2
+    } else if chat_open && !chat_text.is_empty() && !chat_text.starts_with(['/', ':']) {
+        1
+    } else {
+        0
     }
 }
 

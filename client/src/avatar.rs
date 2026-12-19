@@ -80,6 +80,9 @@ pub struct Player {
     pub frozen: bool,
     pub freeze_state: u8,
     pub dead: bool,
+    /// eIconState (5.63 avatar +0x18c, Android NetAvatar +0x134): 1 typing, 2 busy in a
+    /// menu. Set by game packet 18; DrawPlayerNameLabel (5.63 `140506950`) draws it.
+    pub icon_state: i32,
     pub hurt_flash: f32,
     hurt_control: bool,
     /// A bumper drops the held jump until the next press (+1d8 in Windows 2.994).
@@ -260,6 +263,7 @@ impl Player {
             frozen: false,
             freeze_state: 0,
             dead: false,
+            icon_state: 0,
             hurt_flash: 0.,
             hurt_control: false,
             jump_dropped: false,

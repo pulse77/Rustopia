@@ -1283,3 +1283,64 @@ fn character_state_clears_extra_jump_mods() {
     s.receive(&state, Duration::ZERO).unwrap();
     assert!(!s.avatars.actors[&1].charge_jump && !s.avatars.actors[&1].drop_jump);
 }
+
+/// 5.63 packet 18 (140565fe1) stores +0x2c as the avatar's eIconState; the local
+/// player sends it only on change (Android NetAvatar::SetAndBroadcastIconState).
+#[test]
+fn packet_18_sets_icon_state_and_local_changes_are_broadcast_once() {
+    let mut s = modern();
+    let mut icon = update(18, &[]);
+    icon[8..12].copy_from_slice(&1i32.to_le_bytes());
+    icon[48..52].copy_from_slice(&2i32.to_le_bytes());
+    s.receive(&icon, Duration::ZERO).unwrap();
+    assert_eq!(s.avatars.actors[&1].icon_state, 2);
+
+    let mut s = modern();
+    s.set_icon_state(1);
+    let sent = s.take_outgoing().unwrap();
+    assert_eq!(sent, crate::network::session::icon_state_packet(1, 1));
+    assert_eq!((sent[4], &sent[8..12], &sent[48..52]), (18, &1i32.to_le_bytes()[..], &1i32.to_le_bytes()[..]));
+    s.set_icon_state(1);
+    assert!(s.take_outgoing().is_none());
+
+    use crate::network::session::local_icon_state as icon_for;
+    assert_eq!(icon_for(false, true, "hello"), 1);
+    assert_eq!(icon_for(false, true, "/help"), 0);
+    assert_eq!(icon_for(false, true, ":)"), 0);
+    assert_eq!(icon_for(false, true, ""), 0);
+    assert_eq!(icon_for(true, true, "hello"), 2);
+    assert_eq!(icon_for(false, false, "hello"), 0);
+}
+
+/// 5.63 OnSendFavItemsList (14055a390), OnFavItemUpdated (14055a240) and the FAV
+/// button (140769110): list replaces flags, update sets flag == 1, and a request for
+/// the same item is refused for 1000 ms.
+#[test]
+fn favourites_follow_the_server_and_requests_are_rate_limited() {
+    let mut s = modern();
+    s.inventory.order = vec![2, 18];
+    s.inventory.selected = 2;
+    let mut list = slots("OnSendFavItemsList");
+    list[1] = Some(Variant::String(b"2,5,99999,abc,".to_vec()));
+    list[2] = Some(Variant::UInt(20));
+    s.callback_for(-1, list).unwrap();
+    assert_eq!(s.inventory.favourites.iter().copied().collect::<Vec<_>>(), vec![2, 5]);
+    assert_eq!(s.inventory.favourite_limit, Some(20));
+
+    let mut update = slots("OnFavItemUpdated");
+    update[1] = Some(Variant::Int(5));
+    update[2] = Some(Variant::Int(0));
+    s.callback_for(-1, update).unwrap();
+    assert!(!s.inventory.favourites.contains(&5));
+
+    s.hud_request("favourite").unwrap();
+    assert_eq!(
+        s.take_outgoing().unwrap(),
+        wire::text_packet(2, "action|itemfavourite\n|itemID|2\n")
+    );
+    s.hud_request("favourite").unwrap();
+    assert!(s.take_outgoing().is_none(), "pending request blocks a second one");
+    s.clock += Duration::from_millis(1001);
+    s.hud_request("favourite").unwrap();
+    assert!(s.take_outgoing().is_some());
+}
