@@ -265,7 +265,7 @@ on v27/v28. A type-42 extra adds `1406aa550` only off-network. Both trailers mat
      `+0x8c` of the App sub-object `+0xe88` hold. The client always sends 0.
    - OnSetPos in the client still sends at once with flag 4. The 5.63 OnSetPos send path was
      not traced.
-   - Each `ProcessTileWeAreOverLocalOrNot` particle and timer (Display Block 5102 and others) is
+   - Each `ProcessTileWeAreOverLocalOrNot` particle and timer (items 5102, 7046, 7990, 7444, 13138, 9614 and others) is
      missing.
 
 ## Reproduction
