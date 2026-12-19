@@ -128,6 +128,10 @@ pub struct Player {
     hand_tile: [i32; 2],
     hand_item: u16,
     remote: Option<(Movement, Movement, Duration)>,
+    /// When the last movement packet arrived (5.63 receiver +0xc0).
+    remote_arrival: Duration,
+    /// Whether the avatar overlaps the camera view (5.63 0x140516196).
+    pub on_screen: bool,
     next_send: Duration,
     previous_packet: Vec<u8>,
     force_send: bool,
@@ -281,6 +285,8 @@ impl Player {
             hand_tile: [-1; 2],
             hand_item: 0,
             remote: None,
+            remote_arrival: Duration::ZERO,
+            on_screen: true,
             next_send: Duration::ZERO,
             previous_packet: Vec::new(),
             force_send: true,
@@ -643,11 +649,14 @@ impl Player {
         if packet.flags & 0x8000 != 0 && self.springs.len() < 16 {
             self.springs.push((packet.tile, packet.item));
         }
+        // 5.63 OnNetPacket 0x1404f1f90 takes the previous state from GetVisualState
+        // 0x14050aea0, which rounds the position to whole pixels.
         let start = Movement {
-            position: self.position,
+            position: self.position.map(|v| (v + 0.5).floor()),
             velocity: self.velocity,
             ..packet
         };
+        self.remote_arrival = now;
         if packet.flags & (4 | 0x100) != 0 {
             self.position = packet.position;
         }
@@ -673,19 +682,38 @@ impl Player {
         }
         if !self.local {
             if let Some((start, end, at)) = self.remote {
+                // 5.63 AvatarPacketReceiver::OnUpdate 0x1404f2220 and 0x1404f1c80: lerp
+                // the position over 200 ms; past 100 px or t > 1.2 the previous state
+                // becomes the packet. Flag 4 already did that in OnNetPacket.
                 let alpha = now.saturating_sub(at).as_secs_f32() / 0.2;
                 let distance = (end.position[0] - start.position[0])
                     .hypot(end.position[1] - start.position[1]);
-                if distance > 100. || alpha > 1.2 || end.flags & 4 != 0 {
-                    self.position = end.position;
-                    self.velocity = end.velocity;
+                let target = if distance > 100. || alpha > 1.2 || end.flags & 4 != 0 {
                     self.remote = Some((end, end, now));
+                    end.position
                 } else {
-                    for axis in 0..2 {
-                        self.position[axis] = start.position[axis]
-                            + (end.position[axis] - start.position[axis]) * alpha;
-                    }
-                    self.velocity = [end.velocity[0], start.velocity[1]];
+                    [0, 1].map(|axis| {
+                        start.position[axis] - (start.position[axis] - end.position[axis]) * alpha
+                    })
+                };
+                // Once the previous state equals the packet, the avatar is placed there.
+                if self.remote.is_some_and(|(s, e, _)| s.position == e.position) {
+                    self.position = end.position;
+                }
+                // SetVisualState 0x140522900 takes the packet's velocity only while the
+                // packet is less than 1000 ms old.
+                if now.saturating_sub(self.remote_arrival) < Duration::from_secs(1) {
+                    self.velocity = end.velocity;
+                }
+                // 0x140516196: on screen, the avatar follows through the pixel mover
+                // (ghosts move freely); off screen it jumps by the offset.
+                let offset = [target[0] - self.position[0], target[1] - self.position[1]];
+                if self.on_screen && self.state[0] & 1 == 0 {
+                    self.remainder = [0.; 2];
+                    self.sweep(world, items, offset)?;
+                } else {
+                    self.position[0] += offset[0];
+                    self.position[1] += offset[1];
                 }
                 self.grounded = end.flags & 0x20 != 0;
                 // Dances turn the avatar between packets.
@@ -1996,6 +2024,37 @@ pub(crate) mod tests {
             "expected remaining upward motion past the ceiling edge"
         );
     }
+    #[test]
+    fn on_screen_remotes_follow_through_the_pixel_mover() {
+        // 5.63 0x140516196: walls stop an on-screen remote; off screen it jumps there.
+        let (mut world, items, mut p) = scene();
+        world.tiles[3 * 8 + 3].foreground = 1;
+        p.local = false;
+        let packet = Movement {
+            position: [90., 98.],
+            velocity: [250., 0.],
+            flags: 0x20,
+            ..Default::default()
+        };
+        let run = |mut remote: Player, on_screen: bool| {
+            remote.position = [60.4, 98.];
+            remote.velocity = [0.; 2];
+            remote.on_screen = on_screen;
+            remote.receive(packet, Duration::ZERO);
+            remote
+                .step(Input::default(), &world, &items, 0.017, Duration::from_millis(200))
+                .unwrap();
+            remote
+        };
+        let blocked = run(p.clone(), true);
+        // Whole-pixel steps from x = 60.4 stop 0.6 px short of the wall at 96.
+        assert!((blocked.position[0] + blocked.size[0] - 95.4).abs() < 1e-3);
+        // The packet velocity applies while the packet is under a second old.
+        assert_eq!(blocked.velocity, [250., 0.]);
+        let free = run(p, false);
+        assert_eq!(free.position, [90., 98.]);
+    }
+
     #[test]
     fn spawn_correction_remote_and_packet_contract() {
         let (world, items, mut p) = scene();

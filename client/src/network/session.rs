@@ -221,6 +221,8 @@ pub struct Session {
     /// avatar's last type20 header bytes 3 and 2, each minus 0x80. Native adds
     /// them to the 2-block base (Windows 1401aa994/1401aa8f4, 5.60 0x13131f8).
     pub reach_bonus: [f32; 2],
+    /// The camera's world rectangle [x0, y0, x1, y1], set by the renderer.
+    pub view: Option<[f32; 4]>,
     /// When set, local game actions are recorded here.
     pub journal: Option<super::diagnostics::Journal>,
     /// Recent server corrections of the local avatar's position.
@@ -319,6 +321,7 @@ impl Session {
             clock: Duration::ZERO,
             interaction: Default::default(),
             reach_bonus: [0.; 2],
+            view: None,
             journal: None,
             corrections: VecDeque::new(),
         })
@@ -1814,6 +1817,13 @@ impl Session {
         self.avatars.visual_time = now;
         self.avatars.effects.tick(dt);
         for player in self.avatars.actors.values_mut() {
+            // 5.63 0x140516196 tests the avatar rectangle against the camera view.
+            player.on_screen = self.view.is_none_or(|v| {
+                v[2] > player.position[0]
+                    && player.position[0] + player.size[0] > v[0]
+                    && v[3] > player.position[1]
+                    && player.position[1] + player.size[1] > v[1]
+            });
             player.step(
                 if player.local {
                     input

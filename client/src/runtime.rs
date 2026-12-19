@@ -2734,6 +2734,21 @@ fn move_players(
         #[cfg(not(feature = "mod-menu"))]
         let step = Some((input, time.delta_secs()));
         if let Some((input, dt)) = step {
+            if let (Some(world), Some(items)) =
+                (&connection.session.world, &connection.session.items)
+            {
+                let viewport = [window.width(), window.height()];
+                let camera = crate::world_view::WorldRenderer::camera_with_hud(
+                    world, items, &connection.session.avatars, viewport, &client.hud,
+                );
+                let span = [viewport[0] / camera.zoom, viewport[1] / camera.zoom];
+                connection.session.view = Some([
+                    camera.origin[0],
+                    camera.origin[1],
+                    camera.origin[0] + span[0],
+                    camera.origin[1] + span[1],
+                ]);
+            }
             connection.move_players(input, dt);
         }
         // Timer-driven tile state changes play the item's own audio. The native
