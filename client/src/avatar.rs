@@ -182,10 +182,18 @@ impl Player {
         self.drop_jump = false;
         self.drop_jump_ready = false;
         self.drop_jump_falling = false;
+        // 140521790: when gravity turns from positive to negative, an upward velocity
+        // (avatar +0xfc, the y half of the +0xec/+0xfc pair) is zeroed.
+        let gravity = self.movement.map_or(1000., |m| m.gravity);
+        if gravity > 0. && values[4] < 0. && self.velocity[1] < 0. {
+            self.velocity[1] = 0.;
+        }
+        // +0x10 and +0x20 are both kept between 0.01 and 1000
+        // (0x141b14770 - 0x141b1477c / 2 = 9143.66 - 8143.66).
         self.movement = Some(MovementParameters {
             acceleration: values[1],
             swim_limit: values[0].clamp(0.01, 1000.),
-            speed_limit: values[3].max(0.01),
+            speed_limit: values[3].clamp(0.01, 1000.),
             gravity: values[4],
         });
     }
@@ -1597,6 +1605,20 @@ pub(crate) mod tests {
         assert!(p.position[0] > 96.);
         // Cap equality enters the drag branch on the next step.
         assert_eq!(peak, 330.);
+    }
+
+    #[test]
+    fn character_state_clamps_speed_and_stops_rising_when_gravity_flips() {
+        let (_, _, mut p) = scene();
+        p.apply_character_state([0, 0], [125., 1200., 200., 5000., 1000.]);
+        assert_eq!(p.movement.unwrap().speed_limit, 1000.);
+        p.velocity[1] = -300.;
+        p.apply_character_state([0, 0], [125., 1200., 200., 310., -100.]);
+        assert_eq!(p.velocity[1], 0.);
+        // Already negative: nothing changes.
+        p.velocity[1] = -300.;
+        p.apply_character_state([0, 0], [125., 1200., 200., 310., -100.]);
+        assert_eq!(p.velocity[1], -300.);
     }
 
     #[test]

@@ -6,8 +6,14 @@
 //! docs/research/gtps-guide-crossref.md. The five retained 5.62 captures
 //! (docs/archive/5.59/5.59-packets/20261014T225447848Z-pid24316/wire-format.md)
 //! agree: word12 is HashString(decimal ASCII challenge) and the remaining fields
-//! carried default reach, zero state bits and the physics block. The Windows
-//! 5.63 handler itself has not been located yet.
+//! carried default reach, zero state bits and the physics block.
+//!
+//! Windows 5.63 packet case 0x140567613 confirms the layout (offsets from byte 4):
+//! +0 type 21, +2 avatar +0xdc (most air jumps, kept as max(+0xdc, +0xd0) on
+//! landing at 0x140517ded), +3 avatar +0x290 when positive, +4 avatar +0x190,
+//! +8 HashString of the decimal challenge (+0x14), +0x14 a clock from
+//! 14081d340, +0x18/+0x1c punch and build reach, +0x20 gravity, +0x24 the
+//! clamped speed limit. The avatar fields stay zero without a local player.
 
 /// What the local client reports in a ping reply.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]

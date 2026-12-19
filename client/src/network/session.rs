@@ -888,7 +888,8 @@ impl Session {
                     .avatars
                     .local_id
                     .and_then(|id| self.parameter_blocks.get(&id))
-                    .map(|p| [p[4], p[3]]);
+                    // 140567613 reports the avatar's stored values, so +0x20 is clamped.
+                    .map(|p| [p[4], p[3].clamp(0.01, 1000.)]);
                 // Native reports its own server-given values, not client settings.
                 let state = modern559_ping::PingState {
                     punch_reach: (self.reach_bonus[0] + 2.) * 32.,
