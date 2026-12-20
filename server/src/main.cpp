@@ -80,10 +80,14 @@ static uint32_t read_u32(const unsigned char* p) {
     return uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) | (uint32_t(p[3]) << 24);
 }
 
+// Self-test capture: when set, outgoing packets are recorded instead of sent.
+static std::vector<std::pair<ENetPeer*, std::vector<unsigned char>>>* test_outbox = nullptr;
+
 static bool send_text(ENetPeer* peer, uint32_t type, const std::string& text) {
     std::vector<unsigned char> bytes(4 + text.size() + 1, 0);
     for (int i = 0; i < 4; ++i) bytes[i] = static_cast<unsigned char>(type >> (8 * i));
     std::copy(text.begin(), text.end(), bytes.begin() + 4);
+    if (test_outbox) { test_outbox->emplace_back(peer, bytes); return true; }
     ENetPacket* packet = enet_packet_create(bytes.data(), bytes.size(), ENET_PACKET_FLAG_RELIABLE);
     if (!packet) return false;
     if (enet_peer_send(peer, 0, packet) != 0) { enet_packet_destroy(packet); return false; }
@@ -107,6 +111,7 @@ struct Options {
 };
 
 static void send_bytes(ENetPeer* peer, const wire::Bytes& bytes) {
+    if (test_outbox) { test_outbox->emplace_back(peer, std::vector<unsigned char>(bytes.begin(), bytes.end())); return; }
     ENetPacket* packet = enet_packet_create(bytes.data(), bytes.size(), ENET_PACKET_FLAG_RELIABLE);
     if (!packet) throw std::runtime_error("ENet allocation failed");
     if (enet_peer_send(peer, 0, packet) != 0) {
@@ -120,6 +125,7 @@ static void send_bytes(ENetPeer* peer, const wire::Bytes& bytes) {
 #include "world_store_test.hpp"
 #include "player_store_test.hpp"
 #include "self_test.hpp"
+#include "dialogs_test.hpp"
 
 static std::string capture_context(const Session& s) {
     const auto inventory = s.inventory.serialize();
@@ -333,7 +339,7 @@ int main(int argc, char** argv) {
             if(options.data_dir.empty()) options.data_dir=(base/"GrowtopiaRewrite/server").string();
         }
     } catch (const std::exception& e) { std::cerr << e.what() << '\n'; usage(); return 1; }
-    if(options.self_test) { transport_test(); world_store_test(); player_store_test(); return self_test(); }
+    if(options.self_test) { transport_test(); world_store_test(); player_store_test(); if(int failed=self_test()) return failed; return dialogs_test(); }
     wire::Items items;
     try {
         if(!options.assets_path.empty()) {

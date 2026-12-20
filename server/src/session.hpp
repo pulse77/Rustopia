@@ -363,9 +363,11 @@ static bool grow_id_dialog(ENetPeer* peer,Session& s,const std::map<std::string,
     return true;
 }
 #include "commands.hpp"
+#include "dialogs.hpp"
 static void handle_text(ENetPeer* peer,Session& s,const Options& options,const wire::Items& items,
                         uint32_t type,const std::map<std::string,std::string>& f,
                         const std::vector<std::string>& trade_items) {
+    if(dialogs::handle_text(peer,s,items,f)) return;
     if(modern_trade::handle(peer,s,f,trade_items)) return;
     if(social::handle(peer,s,f)) return;
     if(s.phase==Phase::world && field(f,"action")=="dialog_return" && field(f,"dialog_name")=="lock_edit") {
@@ -659,6 +661,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
         log("  ignored-framing-bytes="+std::to_string(n-frame)+" prefix="+trailer.str());
     }
     n=frame;
+    dialogs::poll_friend_alerts();
     if(subtype==24 && (s.phase==Phase::accepted || s.phase==Phase::items_sent)) return;
     if(subtype==18 && s.phase==Phase::world && n==60) {
         auto icon=wire::update(18,{},int32_t(s.id),0);
@@ -686,6 +689,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
         if(!s.activity) { log("CLIENT_ACTIVITY after world/spawn (rendering still requires game confirmation)"); s.activity=true; }
         return; // Sender simulates locally; other clients consume the relayed receiver state.
     }
+    if(subtype==3 && n==60 && s.phase==Phase::world && dialogs::handle_tile(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52))) return;
     if(subtype==3 && n==60 && s.phase==Phase::world && wire::at32(p+24)==32 && wire::at32(p+48)==53 && wire::at32(p+52)==24 && room().game.foreground[2453]==696) {
         const auto flags=room().game.fixture_tiles[2453].flags;
         const auto script=std::string("add_checkbox|checkbox_public|Public|")+((flags&0x80)?"1":"0")+"|\nadd_checkbox|checkbox_silence|Silence|"+((flags&0x200)?"1":"0")+"|\nembed_data|tilex|53\nembed_data|tiley|24\nend_dialog|boombox_edit|Cancel|OK|\n";
@@ -694,7 +698,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
     if(subtype==7 && s.phase==Phase::world && n==60) {
         const auto x=wire::at32(p+48),y=wire::at32(p+52);
         if(room().game.foreground[size_t(y*100+x)]==6 && social::near_tile(s,x,y)) world_menu(peer,s);
-        else social::activate(peer,s,x,y);
+        else if(!dialogs::activate(peer,s,x,y)) social::activate(peer,s,x,y);
         return;
     }
     if(subtype==10 && s.phase==Phase::world && n==60) {

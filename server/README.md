@@ -63,6 +63,12 @@ The audits in [docs/research/server-parity](../docs/research/server-parity/) lis
 | Area locks | Small, Big, Huge and Builder's locks cover 10, 48, 200 and 200 tiles, filled nearest-first as in `AddTilesThisWouldLock`. Placement refusals use the reference messages. |
 | New worlds | `Terraformer::MakeDefault`: sky to row 23, dirt with 100 rocks, lava rows, bedrock from row 54, and the main door at a random column. |
 | Owner moderation | `/kick`, `/ban`, `/pull`, `/uba` and `/kickall` with the permission rules and messages of `ProcessSlashCommand`. World bans are not saved across restarts. |
+| Drop and trash | `OnDropItem` rules: trade cancel, 5-second post-trade lock, whole fish, untradeables and World Key, open facing tile, 20 stacks, white door; scam warnings for players without world access. Trash refuses fists and wrenches, asks twice for untradeables and Diamond Locks (`trash_item2`). |
+| Trade | Request alert and mutual start, 500 ms edit limit, 2-second accept delay, four slots, amount dialog, fish whole, double-accept confirmation with World Key scam warnings, backpack and fish checks, seller-first World Key acceptance, world broadcast of each side and World Lock ownership transfer. |
+| Signs and doors | `sign_edit` (128 characters, Path Marker IDs under 12, zombie sign), `door_edit` with `door_target`, `door_name`, `door_id` and the public checkbox only inside a lock; Password Door prompt and `password_reply`. Gateway, switcheroo, boombox and race-flag checkboxes. |
+| GrowID | `growid_apply` with the reference validation order and messages, `GrowID GET!`. Accounts stay in memory. |
+| Friends and players | Friend requests (96 px, 400 friends, ignore checks), list, friend page, warp, message, removal, options, logon alerts. The player menu adds level, kick, pull and world ban inside locks you control. Friend links are not saved. |
+| Containers | Mailbox (20 letters, 3 per visitor), bulletin board (privacy and hidden names, removal), donation box (warm-up, 20 gifts), display block and vending machine (stock, both price modes, two-step purchase, Diamond Lock change, earnings). Filled containers cannot be broken. Contents are kept in memory only; the map stores the display item, vending item and price, and the mailbox flag. |
 
 Still missing from the audits, in priority order: lock access requests and the lock dialog, world entry limits and messages, chat spam limits, server-side health and lava damage, consumables and timed playmods, the store catalog and backpack upgrades, achievements, daily bonus, dialog validation for drop and trash, vending machines, mailboxes, mod commands, world events, ratings, rankings, holidays, surgery and fishing. Grow-speed multipliers are not in `items.dat` and stay at 1.
 
@@ -110,6 +116,7 @@ The supplied `references/server-binaries/ghidra_srv/out_server/functions.tsv` id
 | PlayerItems AddItem 0079a0d0 and RemoveItem 0079a430 | Inventory in `gameplay.hpp` and mock account saves in `player_store.hpp` |
 | TradeManager StartTradingWith 006007e0 and HandleTradeAccept 00605380 | `modern_trade.hpp` tracks offers, revisions and transfers. |
 | GameServer SendPrivateMsg 004f63a0 and GameWorld SendBaseWeatherUpdate 005a4e00 | `commands.hpp` and `modern_social.hpp` implement local commands and interactions. |
+| ClientDialog OnDialogReturn 0062ff30, OnRequestEditTile 00624d50, ClientFriend 0071c7a0 and the container handlers 00650880-006912b0 | `dialogs.hpp` dispatches to `inventory_dialogs.hpp`, `tile_dialogs.hpp`, `growid_dialog.hpp`, `friends.hpp` and `containers.hpp`; `dialogs_test.hpp` covers each rule. |
 
 Movement is client-reported. Edits have a reach check; pickups do not. Several containers support empty placement only. Categories, shop, social and event interfaces are partial. Production accounts, distributed routing, anti-cheat, mod tools, a real economy, guilds, fishing, surgery, tournaments, pet battles, seasonal systems and complete item behavior remain outside this implementation.
 

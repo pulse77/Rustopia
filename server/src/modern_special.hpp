@@ -28,6 +28,8 @@ static void write_special(unsigned i) {
         case 83: body.u8(43); for(int n=0;n<4;n++) body.u32(0); break;
         case 93: body.u8(52); break;
         case 116: body.u8(66); body.u8(0); break;
+        // Mailbox, bulletin board, donation box: three strings and a byte; contents are server-side (containers.hpp).
+        case 33: case 34: case 47: body.u8(action==33?6:action==34?7:12); body.str16(""); body.str16(""); body.str16(""); body.u8(0); break;
     }
     tile.extra=body.data;
     if(!tile.extra.empty()) tile.flags|=1;
@@ -117,6 +119,7 @@ static bool tile_tool(ENetPeer* peer,Session& s,unsigned tool,unsigned x,unsigne
     auto action=action_of(tool);
     bool place=action==2 || action==10 || action==12 || action==26 || action==31 || action==46;
     switch(action) {
+        case 33: case 34: case 47:
         case 36: case 49: case 55: case 59: case 61: case 62: case 83: case 93: case 116:
             place=true; break;
     }
