@@ -3,6 +3,9 @@
 #include <map>
 #include <cstdlib>
 #include <string>
+#include <vector>
+#include <algorithm>
+#include <random>
 
 namespace travel {
 inline std::string current="TEST";
@@ -20,7 +23,14 @@ inline int minimum_level(const std::string& name) {
     if(name=="BUYWING") return 15;
     return 0;
 }
-inline std::string menu(const std::string& target="") {
+// SendExitMenuRequest @00594ab0 floater scale: p=count/10, 0.4+0.3p up to 0.7.
+inline std::string scale(size_t count) {
+    const double p=double(count)/10.0;
+    const double value=p<=1?0.4+0.3*p:0.7;
+    char text[16]; std::snprintf(text,sizeof text,"%.2f",value);
+    return text;
+}
+inline std::string menu(const std::string& target="",const std::vector<std::string>& recent={}) {
     if(target=="_catselect_") {
         std::string script;
         const char* categories[]={"Top Worlds","Adventure","Art","Farm","Game","Information",
@@ -32,13 +42,31 @@ inline std::string menu(const std::string& target="") {
         for(int i=0;i<=16;++i) button(categories[i],i);
         return script;
     }
-    std::string script="default|TEST\nadd_filter|\n";
+    std::string script="default|"+(recent.empty()?std::string("TEST"):recent.front())+"\nadd_filter|\n";
     const auto heading=target=="_-5000" ? "Random Worlds" : target=="_12" ? "Trade" :
                        target=="_16" ? "Your Worlds" : "Top Worlds";
     script+="add_heading|"+std::string(heading)+"|\n";
-    for(auto& [name,count]:population) {
-        if(target=="_12" && name!="BUYWINGS") continue;
-        script+="add_floater|"+name+"|"+std::to_string(count)+"|0.5|3529161471\n";
+    if(target=="_12") script+="add_floater|BUYWINGS|"+std::to_string(population["BUYWINGS"])+"|0.5|3529161471\n";
+    else {
+        // Top 4 populated worlds, 3 more at random, then up to 7 recent worlds.
+        std::vector<std::pair<std::string,size_t>> active;
+        for(auto& [name,count]:population) if(count>0 && count<=12) active.push_back({name,count});
+        std::stable_sort(active.begin(),active.end(),[](auto& a,auto& b){return a.second>b.second;});
+        if(active.size()>4) {
+            static std::mt19937 shuffle_rng{std::random_device{}()};
+            std::shuffle(active.begin()+4,active.end(),shuffle_rng);
+            active.resize(std::min<size_t>(active.size(),7));
+        }
+        std::vector<std::string> shown;
+        for(auto& [name,count]:active) { script+="add_floater|"+name+"|"+std::to_string(count)+"|"+scale(count)+"|3529161471\n"; shown.push_back(name); }
+        for(const auto& name:recent) {
+            if(std::find(shown.begin(),shown.end(),name)!=shown.end()) continue;
+            const auto count=population.count(name)?population.at(name):0;
+            script+="add_floater|"+name+"|"+std::to_string(count)+"|"+scale(count)+"|3417414143\n";
+            shown.push_back(name);
+        }
+        if(std::find(shown.begin(),shown.end(),"START")==shown.end())
+            script+="add_floater|START|"+std::to_string(population.count("START")?population.at("START"):0)+"|1.00|3529161471\n";
     }
     if(target=="_12") for(auto name:{"BUYWORLD","BUYPLAT","BUYGRASS","BUYWING"})
         script+="add_floater|"+std::string(name)+"|0|0.5|3529161471\n";

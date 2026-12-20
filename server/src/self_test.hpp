@@ -108,9 +108,11 @@ static void check_locks_and_drop_limits() {
 }
 
 #include "character_state_test.hpp"
+#include "session_rules_test.hpp"
 static int self_test() {
     try {
         character_state_test();
+        session_rules_test();
         {
             const auto map=wire::map_packet({1,2},123456);
             check(wire::at32(map.data()+24)==0 && wire::at32(map.data()+48)==123456 &&

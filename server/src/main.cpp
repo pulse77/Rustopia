@@ -458,6 +458,7 @@ int main(int argc, char** argv) {
             log("DISCONNECT " + endpoint(event.peer) + " data=" + std::to_string(event.data));
             pings.erase(event.peer);
             leave_players(event.peer);
+            if(auto current=sessions.find(event.peer); current!=sessions.end()) session_rules::forget(current->second);
             if(current!=sessions.end()) {
                 player_store::save(worlds.root,current->second);
                 online_accounts.erase(current->second.account_id);

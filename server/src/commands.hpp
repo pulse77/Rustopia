@@ -145,21 +145,77 @@ static bool server_command(ENetPeer* peer, Session& s, const std::string& text) 
                 call(other,{V::str("OnSetBaseWeather"),V::sint(room().game.weather)});
         return true;
     }
-    if(command!="/msg") return false;
-    std::string body;
-    std::getline(in>>std::ws,body);
-    if(body.empty() || body.size()>160) { say(peer,"Usage: /msg NAME MESSAGE (up to 160 characters)"); return true; }
-    ENetPeer* recipient=nullptr;
-    for(auto& [name,other]:worlds.rooms) for(auto& [target,player]:other.players) {
-        if(target==peer || target->state!=ENET_PEER_STATE_CONNECTED ||
-           grow_key(player->name)!=grow_key(arg) || player->ignored.count(s.id)) continue;
-        if(recipient) { say(peer,"Multiple players share that name."); return true; }
-        recipient=target;
+    return false;
+}
+// Commands every player may use (GameClient::ProcessSlashCommand @00558c30 player list).
+static bool player_command(ENetPeer* peer, Session& s, const std::string& text) {
+    std::istringstream in(text);
+    std::string command, arg;
+    in>>command;
+    for(char& c:command) c=char(std::tolower(static_cast<unsigned char>(c)));
+    std::string rest; std::getline(in>>std::ws,rest);
+    { std::istringstream words(rest); words>>arg; }
+    std::string after_arg;
+    if(const auto space=rest.find(' '); space!=std::string::npos) after_arg=rest.substr(space+1);
+    if(command=="/?" || command=="/help") {
+        say(peer,">> Commands: /msg /status /broadcast /sb /cb /stats /ignore /time /who /me /radio /uba /r /go /rgo /pull /kick /ban /trade /unaccess /kickall");
+        if(peer->address.host==inet_addr("127.0.0.1")) server_command(peer,s,"/help");
+        return true;
     }
-    if(!recipient) say(peer,"Player unavailable.");
-    else {
-        say(recipient,"From "+s.name+": "+body);
-        say(peer,"To "+arg+": "+body);
+    if(command=="/msg") { session_rules::private_msg(peer,s,arg,after_arg); return true; }
+    if(command=="/r") { session_rules::reply(peer,s,rest); return true; }
+    if(command=="/go" || command=="/rgo") {
+        const auto& mine=session_rules::social_state[s.user_id()];
+        const auto target=command=="/go"?mine.broadcast_world:mine.from_world;
+        if(target.empty()) say(peer,command=="/go"?"Nobody has broadcast anything yet.":"Nobody has sent you a private message yet.");
+        else transfer(peer,s,target,"");
+        return true;
     }
-    return true;
+    if(command=="/broadcast" || command=="/bc") { session_rules::broadcast(peer,s,"BC",rest); return true; }
+    if(command=="/sb") { session_rules::broadcast(peer,s,"SB",rest); return true; }
+    if(command=="/cb") {
+        size_t count=0;
+        if(arg.empty() || arg.find_first_not_of("0123456789")!=std::string::npos || arg.size()>4 || (count=std::stoul(arg))==0 || count>1000) {
+            say(peer,"Usage: /cb <number of people, up to 1000> <message>"); return true;
+        }
+        session_rules::broadcast(peer,s,"CB",after_arg,count); return true;
+    }
+    if(command=="/radio") {
+        auto& mine=session_rules::social_state[s.user_id()];
+        mine.radio=!mine.radio;
+        say(peer,mine.radio?"Radio is now `2ON``, you will see broadcasts.":"Radio is now `4OFF``, you won't see broadcasts.");
+        return true;
+    }
+    if(command=="/who") {
+        std::string names;
+        for(const auto& [other,player]:room().players) {
+            if(other->state!=ENET_PEER_STATE_CONNECTED) continue;
+            names+=(names.empty()?"":", ")+player->name;
+            session_rules::bubble_to(peer,player->id,player->name);
+        }
+        say(peer,"`wWho's in `$"+travel::world()+"``:`` "+names);
+        return true;
+    }
+    if(command=="/me") {
+        if(rest.empty()) return true;
+        for(const auto& [other,player]:room().players) if(other->state==ENET_PEER_STATE_CONNECTED && !player->ignored.count(s.id)) {
+            call(other,{wire::Variant::str("OnTalkBubble"),wire::Variant::sint(s.id),wire::Variant::str("`#<"+s.name+" "+rest+">``"),wire::Variant::sint(0)});
+            say(other,"`#<"+s.name+" "+rest+">``");
+        }
+        return true;
+    }
+    if(command=="/time") {
+        const auto t=std::time(nullptr); char buffer[64];
+        std::strftime(buffer,sizeof buffer,"%H:%M:%S %Y-%m-%d",std::gmtime(&t));
+        say(peer,std::string("Server time is `w")+buffer+"`` (UTC).");
+        return true;
+    }
+    if(command=="/stats" || command=="/status") {
+        say(peer,"`wLevel "+std::to_string(s.level)+"``, `w"+std::to_string(s.xp)+"/"+std::to_string(gameplay::World::xp_needed(s.level))
+            +"`` XP, `w"+std::to_string(s.mock_gems)+"`` gems, `w"+std::to_string(session_rules::online())+"`` players online.");
+        return true;
+    }
+    for(const char* owner:{"/kick","/ban","/pull","/uba","/kickall","/unaccess"})
+        if(command==owner) return server_command(peer,s,text);
+    return false;
 }

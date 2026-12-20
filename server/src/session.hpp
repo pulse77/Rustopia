@@ -96,9 +96,14 @@ static void call_target(ENetPeer* peer,uint32_t id,const std::vector<wire::Varia
 static void broadcast_target(uint32_t id,const std::vector<wire::Variant>& args) {
     for(const auto& player:room().players) if(player.first->state==ENET_PEER_STATE_CONNECTED) call_target(player.first,id,args);
 }
+static void on_death(Session& s);
+static unsigned respawn_tile_of(const Session& s);
+// OnDeath @0052e140 -> OnDeathSpike @0052de60: position and unfreeze after
+// 2000 ms, teleport sound at 2020 ms, busy for 2600 ms.
 static void begin_death(Session& s,const std::string& reason,uint64_t now=gameplay::World::clock_ms()) {
     if(s.respawn_at) return;
-    s.respawn_at=now+1000; // Private fixture delay; not recovered official server timing.
+    s.respawn_at=now+2000;
+    on_death(s);
     broadcast_target(s.id,{wire::Variant::str("OnSetFreezeState"),wire::Variant::sint(2)});
     broadcast_target(s.id,{wire::Variant::str("OnKilled")});
     log("DEATH id="+std::to_string(s.id)+" reason="+reason);
@@ -119,8 +124,12 @@ static void tick_respawns(uint64_t now=gameplay::World::clock_ms()) {
     for(const auto& player:room().players) {
         auto& s=*player.second;
         if(s.respawn_at && now>=s.respawn_at) {
-            s.x=float(s.checkpoint%100*32); s.y=float(s.checkpoint/100*32); s.movement.clear();
+            const auto tile=respawn_tile_of(s);
+            s.x=float(tile%100*32); s.y=float(tile/100*32); s.movement.clear();
             broadcast_target(s.id,{wire::Variant::str("OnSetPos"),wire::Variant::vec2(s.x,s.y)});
+            for(const auto& other:room().players) if(other.first->state==ENET_PEER_STATE_CONNECTED)
+                send_bytes(other.first,wire::update(1,wire::variants({wire::Variant::str("OnPlayPositioned"),
+                    wire::Variant::str("audio/teleport.wav")}),int32_t(s.id),20));
             broadcast_target(s.id,{wire::Variant::str("OnSetFreezeState"),wire::Variant::sint(0)});
             s.respawn_at=0;
             log("RESPAWN id="+std::to_string(s.id));
@@ -140,10 +149,25 @@ static std::string field(const std::map<std::string,std::string>& f,const std::s
 }
 static void refresh_equipment(Session& s);
 static std::string lock_offer_button(const Session& s);
+static void announce_leave(const Session& s);
+static std::vector<std::string> session_rules_recent(const Session& s);
 #include "modern_trade.hpp"
 static void transfer(ENetPeer*,Session&,std::string,std::string);
 #include "character_state.hpp"
 #include "modern_social.hpp"
+#include "lock_access.hpp"
+static std::string lock_offer_button(const Session& s) { return lock_access::accept_button(s); }
+#include "session_rules.hpp"
+static void announce_leave(const Session& s) { session_rules::left(s); }
+static std::vector<std::string> session_rules_recent(const Session& s) {
+    const auto& list=session_rules::recent[s.user_id()];
+    return {list.begin(),list.end()};
+}
+static void on_death(Session& s) {
+    session_rules::died(s);
+    for(const auto& [other,player]:room().players) if(player==&s) modern_trade::finish(other,"Can't trade with a corpse!");
+}
+static unsigned respawn_tile_of(const Session& s) { return session_rules::respawn_tile(s); }
 static void refresh_equipment(Session& s) {
     bool changed=false;
     for(auto& id:s.clothing) if(id && !s.inventory.quantity(id)) { id=0; changed=true; }
@@ -155,8 +179,10 @@ static void leave_players(ENetPeer* peer) {
     if(found==room().players.end()) return;
     auto id=found->second->id;
     found->second->world_name.clear();
+    const auto* leaving=found->second;
     room().players.erase(found);
     travel::population[travel::world()]=room().players.size();
+    announce_leave(*leaving);
     social::refresh_monitors(); // Remove before broadcasting; session may be destroyed next.
     for(const auto& player:room().players)
         if(player.first->state==ENET_PEER_STATE_CONNECTED)
@@ -181,11 +207,19 @@ static void world_menu(ENetPeer* peer,Session& s) {
     s.lock_edit_index=-1;
     leave_players(peer);
     call(peer,{wire::Variant::str("OnRequestWorldSelectMenu"),
-        wire::Variant::str(travel::menu())});
+        wire::Variant::str(travel::menu("",session_rules_recent(s)))});
     transition(peer,s,Phase::menu,"world selector");
     s.activity=false; s.edit_warning=false;
 }
 static void transfer(ENetPeer* peer,Session& s,std::string name,std::string door) {
+    if(name=="EXIT") { world_menu(peer,s); return; }
+    const bool existed=travel::population.count(name) || worlds.rooms.count(name);
+    if(!travel::minimum_level(name)) if(const auto problem=session_rules::entry_problem(s,name); !problem.empty()) {
+        say(peer,problem);
+        call(peer,{wire::Variant::str("OnFailedToEnterWorld")});
+        if(s.phase!=Phase::world) world_menu(peer,s);
+        return;
+    }
     if(!worlds.prepare(name)) {
         auto level=travel::minimum_level(name);
         say(peer,level?"Requires level "+std::to_string(level):"Invalid world name or server world limit reached.");
@@ -210,6 +244,9 @@ static void transfer(ENetPeer* peer,Session& s,std::string name,std::string door
     }
     leave_players(peer);
     worlds.select(name);
+    session_rules::count_creation(s,name,existed);
+    session_rules::visited(s,name);
+    session_rules::reset_motion(s);
     s.world_name=name;
     s.edit_door=s.lock_edit_index=-1;
     room().dirty=true;
@@ -276,6 +313,7 @@ static void transfer(ENetPeer* peer,Session& s,std::string name,std::string door
     travel::population[name]=room().players.size();
     social::appearance(peer,s);
     social::refresh_monitors();
+    session_rules::entered(peer,s);
     if(travel::world()=="BUYWINGS") call(peer,{wire::Variant::str("OnConsoleMessage"),
         wire::Variant::str("World `wBUYWINGS `0[```9Trade``, `2NOPUNCH``, `2IMMUNE``, `2NOWAR``, `2ANTIGRAVITY```0]`` `` entered.")});
     log("PLAYER_JOIN id="+std::to_string(s.id)+" players="+std::to_string(room().players.size()));
@@ -284,8 +322,6 @@ static bool lock_reach(const Session& s,int x,int y) {
     return x*32.+32.>s.x-64. && x*32.<s.x+20.+64.
         && y*32.+32.>s.y-64. && y*32.<s.y+30.+64.;
 }
-#include "lock_access.hpp"
-static std::string lock_offer_button(const Session& s) { return lock_access::accept_button(s); }
 static bool lock_wrench(ENetPeer* peer,Session& s,int x,int y) {
     s.lock_edit_index=-1;
     if(x<0 || x>=100 || y<0 || y>=60 || !lock_reach(s,x,y)) return false;
@@ -365,6 +401,10 @@ static void handle_text(ENetPeer* peer,Session& s,const Options& options,const w
     if(modern_trade::handle(peer,s,f,trade_items)) return;
     if(lock_access::handle(peer,s,f)) return;
     if(social::handle(peer,s,f)) return;
+    // OnDeathSpike busy window blocks drop and trash (OnDropItem @0054ddb0).
+    if(s.phase==Phase::world && (field(f,"action")=="trash" || field(f,"action")=="drop") && session_rules::busy(s)) {
+        say(peer,"You can't drop items right now."); return;
+    }
     if(s.phase==Phase::world && (field(f,"action")=="trash" || field(f,"action")=="drop")) {
         auto id=field(f,"itemID"); if(id.empty() && field(f,"").rfind("itemID|",0)==0) id=field(f,"").substr(7);
         const auto action=field(f,"action");
@@ -533,9 +573,9 @@ static void handle_text(ENetPeer* peer,Session& s,const Options& options,const w
         // Chat can encode its key as |text|message.
         if(text.empty() && field(f,"").rfind("text|",0)==0) text=field(f,"").substr(5);
         if(text.empty()) return;
-        if(text.size()>256 || text.find('|')!=std::string::npos ||
+        if(text.find('|')!=std::string::npos ||
            std::any_of(text.begin(),text.end(),[](unsigned char c){return c<32 || c==127;})) {
-            say(peer,"Chat message is too long or contains invalid characters."); return;
+            say(peer,"Chat message contains invalid characters."); return;
         }
         if(text=="/omg" || text=="/troll") {
             for(auto& entry:room().players) if(!entry.second->ignored.count(s.id))
@@ -545,7 +585,8 @@ static void handle_text(ENetPeer* peer,Session& s,const Options& options,const w
         if(text[0]=='/') {
             // Guest names are not credentials. Admin access is restricted to the
             // loopback peer; the listener itself is also bound to loopback.
-            if(peer->address.host!=inet_addr("127.0.0.1")) { say(peer,"Admin commands are local-only."); return; }
+            if(player_command(peer,s,text)) return;
+            if(peer->address.host!=inet_addr("127.0.0.1")) { say(peer,"`4Unknown command.``  Enter `$/?`` for a list of valid commands."); return; }
             if(server_command(peer,s,text)) return;
             auto result=room().game.command(text,s.inventory,items.count,s.x+8,s.y+8,items.names,int32_t(s.user_id()));
             for(const auto& packet:result.packets) for(const auto& player:room().players)
@@ -554,15 +595,7 @@ static void handle_text(ENetPeer* peer,Session& s,const Options& options,const w
             if(result.messages.empty()) say(peer,result.event);
             else for(const auto& message:result.messages) say(peer,message);
             log("COMMAND "+endpoint(peer)+" "+result.event);
-        } else {
-            for(const auto& player:room().players)
-                if(player.first->state==ENET_PEER_STATE_CONNECTED) {
-                    if(player.second->ignored.count(s.id)) continue;
-                    say(player.first,s.name+": "+text);
-                    call(player.first,{wire::Variant::str("OnTalkBubble"),wire::Variant::sint(s.id),
-                        wire::Variant::str(text),wire::Variant::sint(0),wire::Variant::sint(0)});
-                }
-        }
+        } else session_rules::chat(peer,s,text);
         return;
     }
     if(action=="quit") {
@@ -652,8 +685,21 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
             || !std::isfinite(vx) || !std::isfinite(vy) || std::abs(vx)>1000000 || std::abs(vy)>1000000) {
             log("REJECT movement floats id="+std::to_string(s.id)); return;
         }
+        if(const auto why=session_rules::check_move(s,x,y,vx,vy); !why.empty()) {
+            log("REJECT movement id="+std::to_string(s.id)+" "+why);
+            // SendPositionCorrection to the last accepted position.
+            call_target(peer,s.id,{wire::Variant::str("OnSetPos"),wire::Variant::vec2(s.x,s.y)});
+            session_rules::motion[&s]={s.x,s.y};
+            return;
+        }
         s.x=x; s.y=y;
-        if(wire::at32(p+16)&0x40) log("BURN id="+std::to_string(s.id)+" client-reported=true");
+        // Damage flags: 0x40 lava/fire, 0x10000 (1.0). Pool 5, healed after 3 s.
+        const auto state_flags=wire::at32(p+16);
+        if(((state_flags&0x40) && session_rules::damage(s,session_rules::lava_damage))
+           || ((state_flags&0x10000) && session_rules::damage(s,1.f))) {
+            begin_death(s,"lava");
+            return;
+        }
         s.movement=wire::Bytes(p,p+n);
         // Bind sender identity to the connection, never to a client-provided netID.
         wire::put32(s.movement,8,s.id);
