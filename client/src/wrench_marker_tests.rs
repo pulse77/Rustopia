@@ -13,6 +13,7 @@ fn scene() -> (World, ItemDatabase, Players, Inventory, std::path::PathBuf) {
         .join("gameFiles/Growtopia v2-994");
     let db = ItemDatabase::parse_network(&std::fs::read(root.join("items.dat")).unwrap()).unwrap();
     let mut world = World {
+        respawn_timeout: false,
         version: 3,
         flags: 0,
         name: b"TEST".to_vec(),

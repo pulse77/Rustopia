@@ -2285,6 +2285,7 @@ pub(crate) mod tests {
             tile.foreground = 1;
         }
         let world = World {
+           respawn_timeout: false,
             version: 3,
             flags: 0,
             name: b"TEST".to_vec(),

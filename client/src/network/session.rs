@@ -223,6 +223,11 @@ pub struct Session {
     pub console: VecDeque<String>,
     pub inventory: crate::inventory::Inventory,
     pub scene_revision: u64,
+    /// GameLogicComponent::isHaveRespawnTimeout, set by OnUpdateRespawnTimeout.
+    pub respawn_timeout: bool,
+    /// OnReceivedTodaysDate (5.43 140bbf270, 5.63 14055c3f0): month, day, total played time
+    /// and local player level, each the variant's float field truncated.
+    pub todays_date: Option<[i32; 4]>,
     pub interaction_hint: String,
     pub dialog: Option<crate::dialog::Dialog>,
     pub dialog_revision: u64,
@@ -347,6 +352,8 @@ impl Session {
             console: VecDeque::new(),
             inventory: crate::inventory::Inventory::default(),
             scene_revision: 0,
+            respawn_timeout: false,
+            todays_date: None,
             interaction_hint: String::new(),
             dialog: None,
             dialog_revision: 0,
@@ -1001,6 +1008,8 @@ impl Session {
                 self.scene_revision = self.scene_revision.wrapping_add(1);
                 self.avatars.clear_passages();
                 self.pending_destination = None;
+                let mut world = world;
+                world.respawn_timeout = self.respawn_timeout;
                 self.world = Some(world);
                 self.state = State::WorldLoaded;
                 self.deadline = None;
@@ -1557,6 +1566,28 @@ impl Session {
                     }
                 }
             }
+            return Ok(());
+        }
+        if name.as_slice() == b"OnReceivedTodaysDate" {
+            let field = |i: usize| match &slots[i] {
+                Some(Variant::Float(v)) => *v as i32,
+                Some(Variant::UInt(v)) => f32::from_bits(*v) as i32,
+                Some(Variant::Int(v)) => f32::from_bits(*v as u32) as i32,
+                _ => 0,
+            };
+            // totalPlayedTime is stored as uint32 natively; the i32 keeps the same truncation
+            // for the values the server sends.
+            self.todays_date = Some([field(1), field(2), field(3), field(4)]);
+            return Ok(());
+        }
+        if name.as_slice() == b"OnUpdateRespawnTimeout" {
+            // 5.43 GameLogicComponent::OnUpdateRespawnTimeout 140bc59e0 (5.63 140563320?):
+            // a positive int32 sets isHaveRespawnTimeout, which Tile::IsCollidable reads.
+            self.respawn_timeout = variant_u32(&slots[1]) as i32 > 0;
+            if let Some(world) = &mut self.world {
+                world.respawn_timeout = self.respawn_timeout;
+            }
+            self.scene_revision = self.scene_revision.wrapping_add(1);
             return Ok(());
         }
         if self.state == State::WorldLoaded {

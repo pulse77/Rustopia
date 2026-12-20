@@ -440,6 +440,9 @@ pub fn timed_world_frame(
         .then(|| listed[step as usize % listed.len()]);
     frame = listed.unwrap_or(frame);
     frame[0] += switched_look(tile, item.id) + if active { item.second_look } else { 0 };
+    // 5.43 PickVisualOnTheFly 140ad8700: item 13014 (0x32b6) shows its next cell, the open
+    // look, while there is no respawn timeout (it is passable then; see World::solid_for).
+    frame[0] += u32::from(item.id == 13014 && !world.respawn_timeout);
     match item.action {
         12 if active && item.id == 4380 => {
             frame[0] += match ms % 800 {
@@ -1140,6 +1143,7 @@ mod map_tests {
     fn fixture() -> (World, ItemDatabase) {
         (
             World {
+                respawn_timeout: false,
                 version: 11,
                 flags: 0,
                 name: vec![],

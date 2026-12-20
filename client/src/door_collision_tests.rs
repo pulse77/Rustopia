@@ -15,6 +15,7 @@ fn scene() -> (World, ItemDatabase, Player) {
     .unwrap();
     let items = ItemDatabase::parse_network(&bytes).unwrap();
     let mut world = World {
+       respawn_timeout: false,
         version: 3,
         flags: 0,
         name: b"TEST".to_vec(),
@@ -504,4 +505,15 @@ fn installed_switch_sequence() {
     }
     c.write_png(std::path::Path::new("target/switches.png"))
         .unwrap();
+}
+
+#[test]
+fn item_13014_blocks_only_during_a_respawn_timeout() {
+    // Tile::IsCollidable 5.43 140ccc830: TILE_COLLISION_ADVENTURE item 0x32b6 follows
+    // GameLogicComponent::HasDeathRespawnTimeout.
+    let (mut world, _, _) = crate::avatar::tests::scene();
+    world.tiles[0].foreground = 13014;
+    assert!(!world.solid_for(0, 8, None).unwrap());
+    world.respawn_timeout = true;
+    assert!(world.solid_for(0, 8, None).unwrap());
 }

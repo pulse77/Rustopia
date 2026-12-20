@@ -145,3 +145,11 @@ It runs in about 10 seconds. Rerun it after adding citations or editing `coverag
   does *not* do. Spot checks of the top 70 cited rows found none.
 - 2.994 matches: 979 high and 1,365 medium. All five hand-identified 2.994 functions were matched
   (`truth-2.994.tsv`; `ProcessJumpKey` only at medium confidence).
+
+### GameLogicComponent (started 2026-12-20)
+
+Review in progress. Handled so far: `OnUpdateRespawnTimeout` / `HasDeathRespawnTimeout`, which
+make adventure-collision item 13014 solid only during a respawn timeout (collision and its open
+look), and `OnReceivedTodaysDate` (stored). Rows also record why the currency, mission timer,
+storyline, chat tab and item effect callbacks are still missing. `OnSetDungeonToken` is n/a: it
+is gated on a protocol number no server sends.

@@ -28,6 +28,7 @@ fn world(size: [u32; 2]) -> World {
         popped_until: Default::default(),
     };
     World {
+        respawn_timeout: false,
         version: 27,
         flags: 0,
         name: b"WX".to_vec(),

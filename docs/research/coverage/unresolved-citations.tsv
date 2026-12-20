@@ -22,7 +22,7 @@ avatar.rs	1333	step	unknown	0x1402451f4	version not stated
 avatar.rs	1336	step	unknown	0x140244ee0	version not stated
 avatar.rs	1482	pulling_force	5.63	0x140ac1140	FUN_140ac1090
 avatar.rs	1484	pulling_force	5.63	0x140b807b0	no function
-avatar.rs	2916	contact	unknown	0x14028e780	version not stated
+avatar.rs	2917	contact	unknown	0x14028e780	version not stated
 avatar_animation.rs	15	native	unknown	0x1400bec2c	version not stated
 avatar_animation.rs	102	update	unknown	0x1400aada0	version not stated
 avatar_animation.rs	123	update	unknown	0x1400abbd5	version not stated
@@ -84,7 +84,7 @@ emotes.rs	707	shrug	unknown	0x1400c3084	version not stated
 emotes.rs	725	fold	unknown	0x1400c329c	version not stated
 emotes.rs	764	roll_eyes	unknown	0x1400c45d8	version not stated
 emotes.rs	775	furious	unknown	0x1400c4748	version not stated
-hazard_replay.rs	55	timed_hazards_match_every_recorded_native_update	5.62	0x140b0ab70	no 5.62 name map
+hazard_replay.rs	56	timed_hazards_match_every_recorded_native_update	5.62	0x140b0ab70	no 5.62 name map
 hazards.rs	24	cycle	5.62	0x140b0ab70	no 5.62 name map
 hazards.rs	104	timed_frame	5.62	0x140a55894	no 5.62 name map
 hazards.rs	104	timed_frame	5.62	0x140a560b7	no 5.62 name map
@@ -139,19 +139,19 @@ tile_visuals.rs	169	rainbow_color	5.63	0x14046c1a0	FUN_14046c1a0
 tile_visuals.rs	176	rainbow_color	5.63	0x14046c1a0	FUN_14046c1a0
 tile_visuals.rs	403	timed_world_frame	5.62	0x140a65df4	no 5.62 name map
 tile_visuals.rs	431	timed_world_frame	5.62	0x140a64df8	no 5.62 name map
-tile_visuals.rs	460	timed_world_frame	unknown	0x1402bf30a	version not stated
-tile_visuals.rs	489	timed_world_frame	unknown	0x1402be47d	version not stated
-tile_visuals.rs	572	switched_look	5.62	0x140a66290	no 5.62 name map
-tile_visuals.rs	588	lock_look	5.62	0x140a66a10	no 5.62 name map
-tile_visuals.rs	603	climbing_sides	5.62	0x140a660d1	no 5.62 name map
+tile_visuals.rs	463	timed_world_frame	unknown	0x1402bf30a	version not stated
+tile_visuals.rs	492	timed_world_frame	unknown	0x1402be47d	version not stated
+tile_visuals.rs	575	switched_look	5.62	0x140a66290	no 5.62 name map
+tile_visuals.rs	591	lock_look	5.62	0x140a66a10	no 5.62 name map
+tile_visuals.rs	606	climbing_sides	5.62	0x140a660d1	no 5.62 name map
 weather_draw.rs	37	strip_x	2.994	0x14012d6dc	FUN_14012d6dc
 weather_draw.rs	83	render	2.994	0x140145528	FUN_140145528
 weather_draw.rs	164	op	2.994	0x14012d6dc	FUN_14012d6dc
-world.rs	238	is_world_lock	5.43	0x14066aa28	not a game function
-world.rs	547	solid_for	5.62	0x140c85090	no 5.62 name map
+world.rs	241	is_world_lock	5.43	0x14066aa28	not a game function
+world.rs	550	solid_for	5.62	0x140c85090	no 5.62 name map
 world_hud.rs	304	selected	5.63	0x140577855	FUN_140577790
 world_hud.rs	639	slot	5.63	0x140576fbb	no function
 world_view.rs	97	wrench_marker_indices	unknown	0x1402761e4	version not stated
-world_view.rs	1198	default	5.63	0x140abab80	FUN_140ab9cb0
-world_view.rs	1212	rand	5.63	0x14128e780	FUN_14128e740
-world_view.rs	1950	draw_with_hud	unknown	0x1402aeac8	version not stated
+world_view.rs	1199	default	5.63	0x140abab80	FUN_140ab9cb0
+world_view.rs	1213	rand	5.63	0x14128e780	FUN_14128e740
+world_view.rs	1951	draw_with_hud	unknown	0x1402aeac8	version not stated

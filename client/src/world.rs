@@ -50,6 +50,9 @@ pub struct World {
     pub environment: Option<WorldEnvironment>,
     /// Captured modern fields with no recovered meaning; never interpreted as legacy objects/weather.
     pub serialization: Option<ModernWorldSerialization>,
+    /// GameLogicComponent::HasDeathRespawnTimeout (5.43 140bb4c80), copied in by the session:
+    /// adventure-collision item 13014 is solid only while it is set.
+    pub respawn_timeout: bool,
 }
 #[derive(Debug, Clone)]
 pub struct ModernWorldSerialization {
@@ -687,7 +690,10 @@ impl World {
             },
             3 | 10 => !public && !self.can_edit_viewer(index, viewer)?,
             4 => !open,
-            6 => !tile.extra.as_ref().is_some_and(|e| e.permits_viewer(viewer, tile.flags)),
+            6 => !tile.extra.as_ref().is_some_and(|e| e.permits_user(user_id, tile.flags)),
+            // Tile::IsCollidable (5.43 140ccc830) on TILE_COLLISION_ADVENTURE: item 13014
+            // (0x32b6) only blocks while GameLogicComponent::HasDeathRespawnTimeout.
+            8 if tile.foreground == 13014 => self.respawn_timeout,
             8 => !(open && matches!(tile.foreground, 4706 | 4710 | 4744)),
             9 => open,
             11 => tile.extra.is_none() || (!public && !self.can_edit_viewer(index, viewer)?),
@@ -831,6 +837,7 @@ impl World {
             last_object_uid,
             environment,
             serialization,
+            respawn_timeout: false,
         };
         // 5.63 World::LoadFromMem (after WorldTileMap::Serialize, 140ed7aac; 5.43 140d0bb50):
         // every Containment Field Node (6084, 5.43 Tile::OnTileCreated) loses flag 0x40 and

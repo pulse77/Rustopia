@@ -662,7 +662,7 @@
 (free)	GetForcedOrientation	0x141292370				0		
 (free)	GetFract	0x141285680	0x140cffe80			0		
 (free)	GetFramesFromAchievementID	0x140aa3640	0x140438090	0x1402368b4?		0		
-(free)	GetFramesFromItemInfo	0x140aa3670	0x140438280?		cited	4	tile_visuals.rs:190 icon_frame; tile_visuals.rs:1448 icon_frame_applies_storage_shoe_and_offhand_rules	
+(free)	GetFramesFromItemInfo	0x140aa3670	0x140438280?		cited	4	tile_visuals.rs:190 icon_frame; tile_visuals.rs:1452 icon_frame_applies_storage_shoe_and_offhand_rules	
 (free)	GetFreeMemory	0x140c17120	0x1405b9ea0?	0x14009ffe8?		0		
 (free)	GetFullPathNameW	0x14188f60c				0		
 (free)	GetGUIItemsPerRow	0x140bd7610	0x1405754d0			0		
@@ -1056,7 +1056,7 @@
 (free)	IsValidRewardItem	0x140c9b5b0	0x14066a920			0		
 (free)	IsVowel	0x14128d8c0				0		
 (free)	IsWindowVisible	0x14188f84c				0		
-(free)	IsWorldLock	0x140c9b5e0	0x14066a950	0x14027c04c?	cited	8	door_collision_tests.rs:141 world_lock_ids_follow_the_5_63_list_for_every_profile; world.rs:237 is_world_lock; world.rs:239 is_world_lock	
+(free)	IsWorldLock	0x140c9b5e0	0x14066a950	0x14027c04c?	cited	8	door_collision_tests.rs:142 world_lock_ids_follow_the_5_63_list_for_every_profile; world.rs:240 is_world_lock; world.rs:242 is_world_lock	
 (free)	IsWorldSpray	0x140c9b6c0				0		
 (free)	IsWorthTracking	0x140c9b6e0	0x14066aa60	0x14027c0cc		0		
 (free)	Is_bad_exception_allowed	0x1418db930	0x141205808?			0		
@@ -1887,7 +1887,7 @@
 (free)	ShowTimer	0x140dc2d70	0x14076f520?			0		
 (free)	SinGamePulseByMS	0x141292f30	0x140d0f9c0?	0x1400904a4		0		
 (free)	SinPulseByCustomTimerMS	0x141292f80	0x140d0fa00	0x140091658?		0		
-(free)	SinPulseByMS	0x141292fb0	0x140d0fa30?	0x14009045c?	cited	5	world_view.rs:124 sin_pulse_by_ms; world_view.rs:525 fire_overlay_follows_543_drawwater; world_view.rs:1157 pulse_layer; world_view.rs:2308 draw_with_hud	
+(free)	SinPulseByMS	0x141292fb0	0x140d0fa30?	0x14009045c?	cited	5	world_view.rs:124 sin_pulse_by_ms; world_view.rs:525 fire_overlay_follows_543_drawwater; world_view.rs:1158 pulse_layer; world_view.rs:2309 draw_with_hud	
 (free)	SinToZeroToOneRange	0x141292ff0	0x140d0fa70?			0		
 (free)	Sleep	0x14188f432				0		
 (free)	SleepEx	0x14188f4ec				0		
@@ -4269,7 +4269,7 @@ AvatarRenderData	CheckTurnOnDanceMaster	0x140a67c80		0x1400d4754?		0
 AvatarRenderData	CheckTurnOnHelmConquest	0x140a67cc0				0		
 AvatarRenderData	CheckTurnOnPinchHat	0x140a67d00	0x1403f7520			0		
 AvatarRenderData	CheckTurnOnRoyalMonsterTruck	0x140a67f50				0		
-AvatarRenderData	CheckUpdateDead	0x140a68d10	0x1403f86f0?		cited	4	avatar.rs:651 track_death_view; avatar.rs:2122 the_camera_keeps_the_death_position_and_maw_weather_draws_it_to_the_middle	
+AvatarRenderData	CheckUpdateDead	0x140a68d10	0x1403f86f0?		cited	4	avatar.rs:651 track_death_view; avatar.rs:2123 the_camera_keeps_the_death_position_and_maw_weather_draws_it_to_the_middle	
 AvatarRenderData	ClearHelmConquest	0x140a67f90				0		
 AvatarRenderData	ClearPinchHat	0x140a67fb0				0		
 AvatarRenderData	ClearRoyalMonsterTruck	0x140a67fd0				0		
@@ -4406,7 +4406,7 @@ AvatarRenderData	OnUpdate_CheckDiamondDustTransform	0x140a4ec10	0x1403ddf10?			0
 AvatarRenderData	OnUpdate_CheckFoxSpiritTransform	0x140a4ede0	0x1403de140?			0		
 AvatarRenderData	OnUpdate_CheckStarFighterTransform	0x140a4f120				0		
 AvatarRenderData	OnUpdate_HotAirBalloon	0x140a4f2a0				0		
-AvatarRenderData	OnWallHang	0x140a4f410	0x1403de800	0x1400b8894	cited	4	avatar.rs:109 -; avatar.rs:874 touch_tile; avatar.rs:2201 wall_hang_reports_0x200000_until_the_avatar_jumps_or_lands	
+AvatarRenderData	OnWallHang	0x140a4f410	0x1403de800	0x1400b8894	cited	4	avatar.rs:109 -; avatar.rs:874 touch_tile; avatar.rs:2202 wall_hang_reports_0x200000_until_the_avatar_jumps_or_lands	
 AvatarRenderData	OnWave	0x140a4f4e0				0		
 AvatarRenderData	OverrideAction	0x140a4f510				0		
 AvatarRenderData	PaintBallMarkerFakePunch	0x140a4f520	0x1403de930?			0		
@@ -4466,7 +4466,7 @@ AvatarRenderData	UpdateDanceSaxamaphone	0x140a54070				0
 AvatarRenderData	UpdateDanceTambourine	0x140a543e0	0x1403e3860?			0		
 AvatarRenderData	UpdateDanceTrumpet	0x140a545b0				0		
 AvatarRenderData	UpdateDatemastersRose	0x140a548f0				0		
-AvatarRenderData	UpdateDead	0x140a54900	0x1403e3d80?		cited	5	avatar.rs:650 track_death_view; avatar.rs:2122 the_camera_keeps_the_death_position_and_maw_weather_draws_it_to_the_middle	
+AvatarRenderData	UpdateDead	0x140a54900	0x1403e3d80?		cited	5	avatar.rs:650 track_death_view; avatar.rs:2123 the_camera_keeps_the_death_position_and_maw_weather_draws_it_to_the_middle	
 AvatarRenderData	UpdateDead_Airlock	0x140a54a40				0		
 AvatarRenderData	UpdateDead_Gauntlet	0x140a690d0				0		
 AvatarRenderData	UpdateDead_MAW	0x140a69290				0		
@@ -4752,7 +4752,7 @@ AvatarRenderer	RenderEnchantedRobe	0x140a7f5d0				0
 AvatarRenderer	RenderFace	0x140a7f880	0x14040f760?			0		
 AvatarRenderer	RenderFaceItem	0x140a803e0	0x1404102a0?	0x1400eaff4	cited	2	avatar_render.rs:111 outfit_layers; avatar_render.rs:128 outfit_layers	
 AvatarRenderer	RenderForceShield	0x140a80c00	0x140410ab0?			0		
-AvatarRenderer	RenderFrontArm	0x140a80e80	0x140410d40	0x1400ec798	cited	1	tile_visuals.rs:1536 held_item_keeps_the_main_sheet	
+AvatarRenderer	RenderFrontArm	0x140a80e80	0x140410d40	0x1400ec798	cited	1	tile_visuals.rs:1540 held_item_keeps_the_main_sheet	
 AvatarRenderer	RenderFrontArm_CheckCustomizedPunchDisapearWeaponAsPunching	0x140a84bc0	0x1404149e0?	0x1400f0754		0		
 AvatarRenderer	RenderFrontArm_MagesOrb	0x140a84bf0				0		
 AvatarRenderer	RenderFrontpack	0x140a84e40	0x140414c60?	0x1400e46a4?		0		
@@ -8569,7 +8569,7 @@ GameLogicComponent	HandlePvpCardBattleEvent	0x140bb3c10				0
 GameLogicComponent	HandleSelectTileEvent	0x140bb4000	0x140550d90?	0x1401b3e1c?		0		
 GameLogicComponent	HandleSpecialEvent	0x140bb40a0				0		
 GameLogicComponent	HandleSteamEvent	0x140bb42b0	0x140551040	0x1401b2b68		0		
-GameLogicComponent	HasDeathRespawnTimeout	0x140bb4c80	0x1405519d0?			0		
+GameLogicComponent	HasDeathRespawnTimeout	0x140bb4c80	0x1405519d0?		covered	7	door_collision_tests.rs:513 item_13014_blocks_only_during_a_respawn_timeout; world.rs:18 -; world.rs:557 solid_for	5.43 0x140bb4c80 returns isHaveRespawnTimeout; read by Tile::IsCollidable and PickVisualOnTheFly for item 13014 (0x32b6). Rust keeps it on Session.respawn_timeout and copies it into World.respawn_timeout (review 2026-12-20, static, changed 2026-12-20, Rust tests)
 GameLogicComponent	HasGrowpedia	0x140bb4c90				0		
 GameLogicComponent	HaveBeenWaitingForReplyForMoreThan	0x140bb4cb0				0		
 GameLogicComponent	IncrementFunctionPacketCounter	0x140bb4d10	0x140551a50?			0		
@@ -8599,7 +8599,7 @@ GameLogicComponent	OnActivateObject	0x140bb5ee0	0x140553300	0x1401a9bfc		0
 GameLogicComponent	OnActivatePVENPCManager	0x140bb63d0	0x140553800?			0		
 GameLogicComponent	OnAdd	0x140bb6430	0x140553860	0x1401a33a4		0		
 GameLogicComponent	OnAddNotification	0x140bbbc90	0x140558ba0			0		
-GameLogicComponent	OnAutoSetChatToWorldRequest	0x140bbbd30				0		
+GameLogicComponent	OnAutoSetChatToWorldRequest	0x140bbbd30			missing	0		5.43 0x140bbbd30: sets g_DefaultTabValue = 1 and switches the chat TabContainer to the world tab. Rust chat has no tabs (review 2026-12-20, static)
 GameLogicComponent	OnCaptchaFailed	0x140bbbee0				0		
 GameLogicComponent	OnCardBattleDialogRequest	0x140bbbef0	0x140558e30			0		
 GameLogicComponent	OnClashEventIsActiveChanged	0x140bbc170				0		
@@ -8627,17 +8627,17 @@ GameLogicComponent	OnGetPlayerOnlineID	0x140bbd190				0
 GameLogicComponent	OnGotFavouritedItemsList	0x140bbd210	0x14055a390?		cited	1	inventory.rs:71 set_favourites	
 GameLogicComponent	OnGotPacketReply	0x140bbd2d0	0x14055a470?	0x1401aa80c?		0		
 GameLogicComponent	OnHelpRequest	0x140bbd310	0x14055a4b0	0x1401ad648?		0		
-GameLogicComponent	OnHideDialogMessage	0x140bbd5e0				0		
+GameLogicComponent	OnHideDialogMessage	0x140bbd5e0			missing	0		5.43 0x140bbd5e0: StorylineUI::RemoveStorylineUI on GameMenu. No storyline UI in Rust (review 2026-12-20, static)
 GameLogicComponent	OnHideMenusRequest	0x140bbd6a0	0x14055a890			0		
-GameLogicComponent	OnHideMissionTimer	0x140bbd6e0	0x14055a8d0			0		
+GameLogicComponent	OnHideMissionTimer	0x140bbd6e0	0x14055a8d0		missing	0		5.43 0x140bbd6e0 (5.63 0x14055a8d0): hides GameMenu/TimerLabel. No timer HUD in Rust (review 2026-12-20, static)
 GameLogicComponent	OnHideWOTDCoin	0x140bbd720				0		
 GameLogicComponent	OnIAPFailed	0x140bbd730				0		
-GameLogicComponent	OnItemEffect	0x140bbd740	0x14055a930	0x1401afd90?		0		
+GameLogicComponent	OnItemEffect	0x140bbd740	0x14055a930	0x1401afd90?	missing	0		5.43 0x140bbd740 (5.63 0x14055a930): EffectManager item effects at a world position, a world object or (type 7) a named UI entity. No effect manager in Rust (review 2026-12-20, static)
 GameLogicComponent	OnLogout	0x140bbdaf0	0x14055acf0			0		
 GameLogicComponent	OnMagicCompassTrackingItemIDChanged	0x140bbe1e0	0x14055b410			0		
 GameLogicComponent	OnMissionEnd	0x140bbe230				0		
-GameLogicComponent	OnModBux	0x140bbe350				0		
-GameLogicComponent	OnModPearls	0x140bbe360				0		
+GameLogicComponent	OnModBux	0x140bbe350			missing	0		5.43 0x140bbe350: m_gems and m_sessionGems += amount. No direct caller in 5.43 (inlined or bound elsewhere); the Rust client only sets gems from OnSetBux (review 2026-12-20, static)
+GameLogicComponent	OnModPearls	0x140bbe360			missing	0		5.43 0x140bbe360: m_pearls += amount; no direct caller in 5.43 and no pearl count in Rust (review 2026-12-20, static)
 GameLogicComponent	OnNPCDamageFromServer	0x140bbe370	0x14055b5d0?			0		
 GameLogicComponent	OnOpenTapjoyTV	0x140bbe600				0		
 GameLogicComponent	OnPacketRequiringReplySent	0x140bbe640	0x14055b8a0?	0x1401aa7cc?		0		
@@ -8651,7 +8651,7 @@ GameLogicComponent	OnPersistentNPCMessageInputDependent	0x140bbec70				0
 GameLogicComponent	OnPinchMod	0x140bbef80	0x1404d2c00?			0		
 GameLogicComponent	OnPlanterActivated	0x140bbf1e0				0		
 GameLogicComponent	OnPlayerLeveledUp	0x140bbf260				0		
-GameLogicComponent	OnReceivedTodaysDate	0x140bbf270	0x14055c3f0			0		
+GameLogicComponent	OnReceivedTodaysDate	0x140bbf270	0x14055c3f0		partial	0		5.43 0x140bbf270 (5.63 0x14055c3f0): month, day, totalPlayedTime and local player level (float fields) stored as Session.todays_date. Their readers (seasonal looks, level display) are not traced (review 2026-12-20, static, changed 2026-12-20)
 GameLogicComponent	OnReceivedZodiacMode	0x140bbf310	0x14055c490			0		
 GameLogicComponent	OnReconnect	0x140bbf360	0x14055c4e0?			0		
 GameLogicComponent	OnRemove	0x140bbf4a0	0x14055c630			0		
@@ -8667,10 +8667,10 @@ GameLogicComponent	OnSetBetaMode	0x140bc13a0	0x14055e870	0x1401b0da0		0
 GameLogicComponent	OnSetBetaSilent	0x140bc14d0	0x14055e9a0?			0		
 GameLogicComponent	OnSetBux	0x140bc15d0		0x1401ae650		0		
 GameLogicComponent	OnSetCurrentWeather	0x140bc18f0	0x14055ee10?	0x1401b1350?		0		
-GameLogicComponent	OnSetDungeonToken	0x140bc1a60				0		
-GameLogicComponent	OnSetMissionTimer	0x140bc1b40	0x14055f190?			0		
+GameLogicComponent	OnSetDungeonToken	0x140bc1a60			n/a	0		5.43 0x140bc1a60: gated by CheckServerProtocol() >= 999999, so it always zeroes m_dungeonTokens and returns on real servers (review 2026-12-20, static)
+GameLogicComponent	OnSetMissionTimer	0x140bc1b40	0x14055f190?		missing	0		5.43 0x140bc1b40: slot 1 seconds and slot 2 text; 0 hides the GameMenu timer, else ShowTimer, then UpdateExtraTextOverTimer. Rust has no mission timer HUD element (review 2026-12-20, static)
 GameLogicComponent	OnSetRoleSkinsAndTitles	0x140bc1c70				0		
-GameLogicComponent	OnSetVouchers	0x140bc1de0				0		
+GameLogicComponent	OnSetVouchers	0x140bc1de0			missing	0		5.43 0x140bc1de0: protocol >= 185 stores m_vouchers (float field), then refreshes the currency UI with vouchers, dungeon tokens and item 0x1a92 counts. No voucher display in Rust (review 2026-12-20, static)
 GameLogicComponent	OnShowDialogMessage	0x140bc1ec0	0x14055f560			0		
 GameLogicComponent	OnShowWOTDCoin	0x140bc1f10				0		
 GameLogicComponent	OnSpawn	0x140bc1f20	0x14055f5c0	0x1401ac03c		0		
@@ -8695,7 +8695,7 @@ GameLogicComponent	OnUpdate	0x140bc4cc0	0x140562680	0x1401aba60		0
 GameLogicComponent	OnUpdateDungeon	0x140bc5210	0x140562b30			0		
 GameLogicComponent	OnUpdatePVENPC	0x140bc5970	0x1405632b0?			0		
 GameLogicComponent	OnUpdatePVENPCTarget	0x140bc59d0				0		
-GameLogicComponent	OnUpdateRespawnTimeout	0x140bc59e0	0x140563320?			0		
+GameLogicComponent	OnUpdateRespawnTimeout	0x140bc59e0	0x140563320?		covered	0		5.43 0x140bc59e0 (5.63 0x140563320?): isHaveRespawnTimeout = slot 1 int32 > 0. Session handles the callback; World::solid_for makes adventure-collision item 13014 solid only while it is set, and tile_visuals adds its next cell when it is clear (door_collision_tests item_13014...) (review 2026-12-20, static, changed 2026-12-20, Rust tests)
 GameLogicComponent	OnUpdateThanksGivingBossUI	0x140bc5a20	0x140563360			0		
 GameLogicComponent	OnWinterRallyRequest	0x140bc5f40				0		
 GameLogicComponent	OnWorldMenuFTUEMessageRequest	0x140bc6050				0		
@@ -11984,7 +11984,7 @@ NetArray<NetStatePlayer,4>	operator=	0x1410c5700				0
 NetAvatar	AddNetworkFlag	0x140b71400	0x140504380?		n/a	0		accessor (17 bytes in 5.43); its field is reviewed with the functions that use it (review 2026-12-20, static)
 NetAvatar	BumpedBouncy	0x140b71450	0x1405043d0?	0x140250794?	covered	0		5.63 0x1405043d0 (same as 5.43 0x140b71450) vs avatar.rs bumper (action 24) and bounced(): same angle between centres, cos/sin x bounce power 500, OnTrampoline, leaves ground. Render action 7 reset not reproduced (animation only) (review 2026-12-20, static)
 NetAvatar	CanMessageT4	0x140b715a0	0x140504520?	0x1402470e0?	n/a	0		5.43 0x140b715a0: the C_DELAY_BETWEEN_HACK_REPORTS_MS throttle for the anti-cheat reports above (review 2026-12-20, static)
-NetAvatar	CanPlayAudioAgain	0x140b71620	0x1405045a0?	0x14024677c	partial	4	avatar.rs:674 can_play_audio_again; hazards.rs:452 springs_animate_their_tile_and_repeat_their_sound_every_150_ms	5.43 0x140b71620 ported as Player::can_play_audio_again (strict 150 ms per-avatar gate) and shared by spring sounds (OnTrampoline) and OnPaintTile/OnTileBePaintballed. Callers not ported: OnPunchStart and its weapon variants, AddClothingParticles, TryPlayThrusterBootsHoverAudio (review 2026-12-20, changed 2026-12-20, static + Rust tests)
+NetAvatar	CanPlayAudioAgain	0x140b71620	0x1405045a0?	0x14024677c	partial	4	avatar.rs:674 can_play_audio_again; hazards.rs:453 springs_animate_their_tile_and_repeat_their_sound_every_150_ms	5.43 0x140b71620 ported as Player::can_play_audio_again (strict 150 ms per-avatar gate) and shared by spring sounds (OnTrampoline) and OnPaintTile/OnTileBePaintballed. Callers not ported: OnPunchStart and its weapon variants, AddClothingParticles, TryPlayThrusterBootsHoverAudio (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	CheckAddTransporterSpawnEffect	0x140b71680	0x140504600?	0x1402529e8?	missing	0		no Rust code for transporter spawn effect (grep of client/src, 2026-12-20) (review 2026-12-20, static) 5.43 0x140b71680: no direct caller; when the respawn tile holds item 0x18f8 it adds particle PE_TRANSPORTER_SPAWN at the tile centre + 16 y. Rust has no general particle system (review 2026-12-20, static)
 NetAvatar	CheckAllTilesForConsistancyDebug	0x140b71760	0x1405046e0	0x1402526c4	n/a	0		debug-only consistency check (review 2026-12-20, static)
 NetAvatar	CheckBombDetonation	0x140b71850	0x1405047d0		covered	0		5.43 0x140b71850 (5.63 0x1405047d0, same body), bound to "BombDetonated" by SetupAvatar 0x140b8d8d0 (5.43; the 5.63 string is present). Ported in Session: local avatar only; bomb x, y from slots 1-2 as ints; within one tile (Chebyshev < 2) of the tile underfoot it calls touched_deadly (OnTouchedDeadly, which sends respawn_spike), and audio/explode.wav plays positioned at an in-world bomb tile centre (player_tests a_bomb_within_one_tile...) (review 2026-12-20, changed 2026-12-20, static + Rust tests)
@@ -11992,12 +11992,12 @@ NetAvatar	CheckData	0x140b71990	0x140504910?	0x140251994	n/a	0		5.43 0x140b71990
 NetAvatar	CheckTextForEmotions	0x140b71b40	0x140504ac0	0x140086c78?	partial	2	emotes.rs:89 from_speech	5.63 0x140504ac0 vs Mood::from_speech: full table including 0-0 (25) and -_- (26) for protocol >= 0x8c (added 2026-12-20). Missing: the bool result (text is exactly the smiley); faces 25..28 come from player_face2/player_eyes3 (renderer +0x150/+0x158) whose cell layout was not recovered, so face_cell keeps the body frame (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	CheckTransmulation	0x140b71fd0	0x140504f50?		missing	0		no Rust code for item transmutation (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	CheckWeaponOverrideAndPlayPositioned	0x140b72160			missing	0		no Rust code for weapon effects and hit VFX (grep of client/src, 2026-12-20) (review 2026-12-20, static)
-NetAvatar	ContributePullingForceToSpeed	0x140b99c20	0x140530ea0?		covered	5	avatar.rs:1483 pulling_force; hazards.rs:572 enabled_pulling_machines_in_range_pull_toward_their_centre	5.43 0x140b99c20 / 5.63 0x140530ea0 ported as Player::pulling_force (2026-12-20): enabled Pulling Machines (6772 with flag 0x40, WorldRenderer::CheckAndUpdatePullingMachineTile 140ac1140), nearest within items.dat v10 m_TileRange, 60 toward the centre, x3 while falling, upward rules and x7, the close hold; caller gates (main door type 13 / checkpoint 27 underfoot, dead, ghost) and the added displacement from OnUpdate 140b807b0 (5.63 call 1405156b3). The post-move vertical reset approximates CheckMove's y-collision flag (review 2026-12-20, changed 2026-12-20, static + Rust tests)
+NetAvatar	ContributePullingForceToSpeed	0x140b99c20	0x140530ea0?		covered	5	avatar.rs:1483 pulling_force; hazards.rs:573 enabled_pulling_machines_in_range_pull_toward_their_centre	5.43 0x140b99c20 / 5.63 0x140530ea0 ported as Player::pulling_force (2026-12-20): enabled Pulling Machines (6772 with flag 0x40, WorldRenderer::CheckAndUpdatePullingMachineTile 140ac1140), nearest within items.dat v10 m_TileRange, 60 toward the centre, x3 while falling, upward rules and x7, the close hold; caller gates (main door type 13 / checkpoint 27 underfoot, dead, ghost) and the added displacement from OnUpdate 140b807b0 (5.63 call 1405156b3). The post-move vertical reset approximates CheckMove's y-collision flag (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	DataUpdate	0x140b72370	0x1405052c0	0x140251df8	n/a	0		5.43 0x140b72370: anti-cheat only (looks for Cheat Engine modules, sets m_hCheck, reports via MessageHandlerT4). 5.63 0x1405052c0 not re-checked (review 2026-12-20, static)
 NetAvatar	DidTouchWrenchArea	0x140b73110	0x140506050?		missing	0		no Rust code for wrench-area touch (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	DoPunchFuelCheck	0x140b73170	0x1405060b0	0x14025329c	missing	0		no Rust code for punch fuel (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	DrawMusicKeyTile	0x140b73640	0x1405065e0?	0x140252d18?	missing	0		no Rust code for music blocks (grep of client/src, 2026-12-20) (review 2026-12-20, static)
-NetAvatar	DrawPlayerNameLabel	0x140b73990	0x140506950	0x14024d534	partial	6	avatar.rs:88 -; world_view.rs:2307 draw_with_hud; world_view.rs:2332 draw_with_hud	5.63 0x140506950 vs world_view.rs draw_with_hud: flag, name, busy_chatting/busy_brb icons, wrench marker present. Missing: Present Goblin/lives text, " of Legend" tag, badges (maxLevel, master, doctor, donor, cc/tt), DrawFilledRect bar, role/game/faction icons, anniversary font, ghost and costume branches (review 2026-12-20, static)
+NetAvatar	DrawPlayerNameLabel	0x140b73990	0x140506950	0x14024d534	partial	6	avatar.rs:88 -; world_view.rs:2308 draw_with_hud; world_view.rs:2333 draw_with_hud	5.63 0x140506950 vs world_view.rs draw_with_hud: flag, name, busy_chatting/busy_brb icons, wrench marker present. Missing: Present Goblin/lives text, " of Legend" tag, badges (maxLevel, master, doctor, donor, cc/tt), DrawFilledRect bar, role/game/faction icons, anniversary font, ghost and costume branches (review 2026-12-20, static)
 NetAvatar	DrawTiles	0x140b76cb0	0x140509d10?	0x140251b7c?	n/a	0		5.43 0x140b76cb0 (misleading PDB name): reports an item whose type differs from the expected one (T4 code 5); anti-cheat only, like DataUpdate: reports through GameLogicComponent::MessageHandlerT4 only when locally loaded data is inconsistent, so a client using the authentic items.dat never sends one. Not reproduced (review 2026-12-20, static)
 NetAvatar	FetchArchitectData	0x140b76ed0	0x14050a0e0?	0x140252bcc?	missing	0		5.43 0x140b76ed0 sizes architect-mode labels from the camera zoom (font line 46 tablet, 24 desktop, 28 wide phone); no architect mode in Rust (review 2026-12-20, static)
 NetAvatar	GetAvatarData	0x140bb0d80			n/a	0		accessor (8 bytes in 5.43); its field is reviewed with the functions that use it (review 2026-12-20, static)
@@ -12025,8 +12025,8 @@ NetAvatar	GetTileWeAreOver	0x140b773b0	0x14050a680?	0x1402461bc?	covered	1	inter
 NetAvatar	GetTileWeAreStandingOn	0x140b77430	0x14050a700?	0x140246228?	partial	1	swimming.rs:154 soft_ground	5.63 0x14050a700 probes middle, left, right-1 at bottom+1 with Tile::IsCollidable and falls back to the middle. swimming::soft_ground copies the order but tests collision_type!=0; no general helper (review 2026-12-20, static)
 NetAvatar	GetTransmutatedClothingItems	0x140b775d0	0x14050a8a0	0x140246ce0?	n/a	0		accessor (8 bytes in 5.43); its field is reviewed with the functions that use it (review 2026-12-20, static)
 NetAvatar	GetTransmutatedLinkedItemID	0x140b775e0	0x14050a8b0?		missing	0		no Rust code for item transmutation (grep of client/src, 2026-12-20) (review 2026-12-20, static)
-NetAvatar	GetVisualPosition	0x140b77a80	0x14050ae50?	0x140246ed8?	covered	6	avatar.rs:85 -; avatar.rs:664 visual_position; avatar.rs:2122 the_camera_keeps_the_death_position_and_maw_weather_draws_it_to_the_middle	5.43 0x140b77a80 ported as Player::visual_position, the camera target of WorldCamera::OnUpdate 140ab7140: the death position while the 2.5 s death action runs, otherwise the centre. UpdateDead 140a54900 keeps it on the avatar; MAW weather (9) eases it toward (width/2, height/4) at 2*dt (CheckUpdateDead 140a68d10). Assumes render m_pos is the avatar centre; the gauntlet, airlock and doomstaff death variants are not ported (review 2026-12-20, changed 2026-12-20, static + Rust tests)
-NetAvatar	GetVisualState	0x140b77ad0	0x14050aea0	0x1402430c0?	covered	8	avatar.rs:110 -; avatar.rs:975 receive; avatar.rs:976 receive; avatar.rs:1735 modern_packet; avatar.rs:1756 modern_packet; avatar.rs:2201 wall_hang_reports_0x200000_until_the_avatar_jumps_or_lands	5.63 0x14050aea0 vs modern_packet: position floor(x+.5), velocity, 0x10 facing, 0x20 on solid, 0x200000 on solid while wall-hanging (render action 0x19), 0x20000 on ice, pending flags, tile, item, clear after send. Anzu header field sent as 0 (n/a). Flags set by features the client lacks stay unsent (review 2026-12-20, changed 2026-12-20, static + Rust tests)
+NetAvatar	GetVisualPosition	0x140b77a80	0x14050ae50?	0x140246ed8?	covered	6	avatar.rs:85 -; avatar.rs:664 visual_position; avatar.rs:2123 the_camera_keeps_the_death_position_and_maw_weather_draws_it_to_the_middle	5.43 0x140b77a80 ported as Player::visual_position, the camera target of WorldCamera::OnUpdate 140ab7140: the death position while the 2.5 s death action runs, otherwise the centre. UpdateDead 140a54900 keeps it on the avatar; MAW weather (9) eases it toward (width/2, height/4) at 2*dt (CheckUpdateDead 140a68d10). Assumes render m_pos is the avatar centre; the gauntlet, airlock and doomstaff death variants are not ported (review 2026-12-20, changed 2026-12-20, static + Rust tests)
+NetAvatar	GetVisualState	0x140b77ad0	0x14050aea0	0x1402430c0?	covered	8	avatar.rs:110 -; avatar.rs:975 receive; avatar.rs:976 receive; avatar.rs:1735 modern_packet; avatar.rs:1756 modern_packet; avatar.rs:2202 wall_hang_reports_0x200000_until_the_avatar_jumps_or_lands	5.63 0x14050aea0 vs modern_packet: position floor(x+.5), velocity, 0x10 facing, 0x20 on solid, 0x200000 on solid while wall-hanging (render action 0x19), 0x20000 on ice, pending flags, tile, item, clear after send. Anzu header field sent as 0 (n/a). Flags set by features the client lacks stay unsent (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	HandleTileDamageHorizontally	0x140b77c10	0x14050afe0?		covered	2	avatar.rs:936 knock_back	5.63 0x14050afe0 (matches 5.43 0x140b77c10) vs Player::knock_back(vertical=false)+hurt_visual: fire/acid/ouch, sign flip, minimum speed unless hurt_control, ResetPunch (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	HandleTileDamageVertically	0x140b77d30	0x14050b100?		covered	3	avatar.rs:923 knock_back; avatar.rs:936 knock_back	5.63 0x14050b100 vs knock_back(vertical=true): lift/-v/0.0625 gravity case, facing default, min speed, hurt_control, ResetPunch, grounded and wall-hang clear (+0xe0) (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	HasClothesThatPreventSlipping	0x140b77f30			covered	0		5.43 0x140b77f30 vs Footing::land: feet 5418 or a PreventsSlipping item (review 2026-12-20, static; Rust re-checked 2026-12-20)
@@ -12071,7 +12071,7 @@ NetAvatar	OnDataConfig	0x140b79f50	0x14050d630?		covered	1	avatar.rs:281 -	5.43 
 NetAvatar	OnDaylightDragon	0x140b79fc0	0x14050d6a0		partial	0		5.43 0x140b79fc0 (5.63 0x14050d6a0): index, slot 2 == 1, and the slot 4-6 extras when slot 3 == 1 (else 0, 0, -1) are stored per avatar, only when the index changes, like the SetDaylightDragon gate. The dragon is not drawn (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	OnDestroyedTile	0x140b7a0e0		0x1402457d4	missing	0		no Rust code for tile damage/destroy notifications (grep of client/src, 2026-12-20) (review 2026-12-20, static) Forwards to AvatarRenderData::OnDestroyedTile 0x140a30450 (11 KB of clothing-specific particles); not ported (review 2026-12-20, static)
 NetAvatar	OnDestroyedTree	0x140b7a0f0	0x14050d7d0	0x140245820	partial	0		5.63 0x14050d7d0: tree_harvest.wav then AvatarRenderData::OnDestroyedTile. Rust tile update 12 plays the sound; the render action was not found (review 2026-12-20, static)
-NetAvatar	OnDisguiseChanged	0x140b7a180	0x14050d860?		partial	2	avatar.rs:293 -; world_view.rs:2158 draw_with_hud	5.43 0x140b7a180: non-zero item hides the body for every avatar (world_view skips drawing), 0 shows it again. Missing: the disguise tile drawing (WorldRenderer::RemoveDisguise path), particle timer, char flags 0x14 (review 2026-12-20, changed 2026-12-20, static + Rust tests)
+NetAvatar	OnDisguiseChanged	0x140b7a180	0x14050d860?		partial	2	avatar.rs:293 -; world_view.rs:2159 draw_with_hud	5.43 0x140b7a180: non-zero item hides the body for every avatar (world_view skips drawing), 0 shows it again. Missing: the disguise tile drawing (WorldRenderer::RemoveDisguise path), particle timer, char flags 0x14 (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	OnEqAura	0x140b7a1f0			partial	0		5.43 0x140b7a1f0 -> EqAuraRenderObjectVars::Set 0x140af1820: current item (float field). Stored per avatar (social details); nothing draws it yet (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	OnEquipNewItem	0x140b7a200			partial	0		social.rs stores the values per avatar (detail.last_equipped); the native visual or gameplay effect is not applied (review 2026-12-20, static; Rust re-checked 2026-12-20)
 NetAvatar	OnFactionDataChanged	0x140b7a240	0x14050d920	0x14024ca0c	partial	0		5.43 0x140b7a240 (5.63 0x14050d920): faction, balloon-hit faction, wet mod, bountyLevel/bountyScore (parsed from the slot-4 text) and the faction-war flag are stored per avatar. Not done: the balloon tint that CalcColors uses as the skin (faction tint defaults not recovered) (review 2026-12-20, changed 2026-12-20, static + Rust tests)
@@ -12129,9 +12129,9 @@ NetAvatar	OnSuperSupportState	0x140b7ea60			covered	0		5.43 0x140b7ea60: m_flags
 NetAvatar	OnTeaSoakedUpdate	0x140b7eab0			partial	0		5.43 0x140b7eab0: render m_teaSoakedMod stored per avatar; the tea-soaked look is not drawn (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	OnTileBePaintballed	0x140b7eac0			partial	1	avatar.rs:310 -	5.43 0x140b7eac0: thwoop.wav with the 150 ms gate. Missing: particle 0xd1 toward the tile, paintball-marker fake punch (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	OnTileCreate	0x140b7ecd0	0x140512a80?		partial	0		5.63 0x140512a80: flags 0xc00, tile x/y/id, AvatarRenderData::OnTileCreate. Rust record_interaction, begin_build, emit_seed and consumable smoke/splash cover the main paths. Missing: Item Planter/sucker gate, Crystal type, consumables-jammed gate, lb_sfx2.wav (1780) (review 2026-12-20, static)
-NetAvatar	OnTileTouchedHorizontally	0x140b7ed10	0x140512ac0?	0x140243f2c?	partial	8	avatar.rs:771 touch_tile; avatar.rs:772 touch_tile; avatar.rs:874 touch_tile; avatar.rs:2201 wall_hang_reports_0x200000_until_the_avatar_jumps_or_lands; swimming.rs:145 climbs	5.63 0x140512ac0 vs Player::touch_tile(vertical=false): deadly/fire/acid/ouch/bumper order and the 0.7/0.01/0 rebound match. Missing: collision type 5 directional pass-through (flag 0x20), Adventure Rope Piton 4700 wall hang, clothing climb flag +0x2e8, OnWallHang anim (ResetPunch added 2026-12-20; the Piton needs adventure-item state the client does not track) (review 2026-12-20, static)
+NetAvatar	OnTileTouchedHorizontally	0x140b7ed10	0x140512ac0?	0x140243f2c?	partial	8	avatar.rs:771 touch_tile; avatar.rs:772 touch_tile; avatar.rs:874 touch_tile; avatar.rs:2202 wall_hang_reports_0x200000_until_the_avatar_jumps_or_lands; swimming.rs:145 climbs	5.63 0x140512ac0 vs Player::touch_tile(vertical=false): deadly/fire/acid/ouch/bumper order and the 0.7/0.01/0 rebound match. Missing: collision type 5 directional pass-through (flag 0x20), Adventure Rope Piton 4700 wall hang, clothing climb flag +0x2e8, OnWallHang anim (ResetPunch added 2026-12-20; the Piton needs adventure-item state the client does not track) (review 2026-12-20, static)
 NetAvatar	OnTileTouchedVertically	0x140b7f1b0	0x140513010?	0x1402442fc?	partial	2	avatar.rs:771 touch_tile; avatar.rs:772 touch_tile	5.63 0x140513010 vs touch_tile(vertical=true)+knock_back: hurt lift (0.0625 on gravity<=0), springs 7/108, Jelly 1.5x with -531.25 cap, Steam Launcher 3498 match. Missing: -10000 clamp when +0x138 set, +0x2988==7 reset (ResetPunch after hurt added 2026-12-20) (review 2026-12-20, static)
-NetAvatar	OnTouchedDeadly	0x140b7f690	0x1405134f0?	0x140247398?	partial	8	avatar.rs:695 touched_deadly; avatar.rs:697 touched_deadly; hazards.rs:222 process_center_tile; hazards.rs:608 frozen_local_avatar_is_not_killed_twice	5.43 0x140b7f690 vs Player::touched_deadly: the freeze-state gate (not dead) now matches (2026-12-20), freeze 2, OnKilled, respawn_spike tileX/tileY. Missing: airlock 6398 death animation (SetIsDeadByAirLock), Tile::DeathByMe, the null-tile respawn_spike form (review 2026-12-20, changed 2026-12-20, static + Rust tests)
+NetAvatar	OnTouchedDeadly	0x140b7f690	0x1405134f0?	0x140247398?	partial	8	avatar.rs:695 touched_deadly; avatar.rs:697 touched_deadly; hazards.rs:222 process_center_tile; hazards.rs:609 frozen_local_avatar_is_not_killed_twice	5.43 0x140b7f690 vs Player::touched_deadly: the freeze-state gate (not dead) now matches (2026-12-20), freeze 2, OnKilled, respawn_spike tileX/tileY. Missing: airlock 6398 death animation (SetIsDeadByAirLock), Tile::DeathByMe, the null-tile respawn_spike form (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	OnTrampoline	0x140b7fc10	0x140513df0? 0x140514050	0x1402504f0?	covered	3	avatar.rs:675 can_play_audio_again; avatar.rs:942 bounced; hazards.rs:162 spring	5.63 0x140513df0 (actions 7/108/24, SetEffectTimer, particles for 1002/7882, flags 0x8000/0x20000) vs Player::bounced + hazards::spring. Unmodelled: tile +0xb0 bounce byte, avatar +0x3278=2; sound gate approximated by a 150 ms throttle (review 2026-12-20, static)
 NetAvatar	OnTransmutateLinkDataModified	0x140b7fec0	0x1405140b0?		partial	0		social.rs stores the values per avatar (detail.links); the native visual or gameplay effect is not applied (review 2026-12-20, static; Rust re-checked 2026-12-20)
 NetAvatar	OnUpdate	0x140b807b0		0x14023e024	partial	16	avatar.rs:154 -; avatar.rs:208 -; avatar.rs:1033 step; avatar.rs:1085 step; avatar.rs:1376 step; avatar.rs:1392 step	5.63 0x140514910 vs avatar.rs Player::step: remote lerp/off-screen offset, ghost x clamp [-32,w*32] and freeze match. Double-tap dash and the Rayman's Fist charge timer (levels at 500/1000/1500 ms, flags 0x1000800, state bit 16 cancels) added 2026-12-20. Missing: dash particles 0x1dd/0x1c8, pulling-machine force, ghost down-key branch, emotion timer. Anti-cheat T4 reports n/a (review 2026-12-20, static)
@@ -12145,8 +12145,8 @@ NetAvatar	ProcessDoubleTapInput	0x140b83790			covered	6	avatar.rs:214 -; avatar.
 NetAvatar	ProcessFloor	0x140b83960	0x1405176f0?	0x140242268?	partial	6	avatar.rs:98 -; avatar.rs:375 set_country; avatar.rs:1134 step; avatar.rs:1144 step; avatar_controls.rs:444 drop_jump_grants_one_air_jump_then_falls_fifteen_times_faster; swimming.rs:46 land	5.63 0x1405176f0 (same branches as 5.43 0x140b83960) vs step/stand_on/Footing::land: ledge frame, slick list with 5418/slip type 2, mud 128, belt 144, ghost block 135, double and drop jump, air-jump record. Missing: ghost clamp to map bottom and down-key return, one-way y floor snap, state[1] bit 0x200 gate on 135, punch-power reset on lava/spike floors (review 2026-12-20, static)
 NetAvatar	ProcessJumpKey	0x140b84110	0x140517ee0?	0x14024bcd8?	partial	8	avatar.rs:117 -; avatar.rs:1290 step; avatar.rs:1294 step; avatar.rs:1299 step; avatar.rs:1314 step	5.63 0x140517ee0 (confirmed by its OnJump call) vs Player::step: 1 s charge at vy==0, fire on release/press, ground/+0x208/drop/ghost acceptance, falling stroke in water or 6748, air-jump grants, bits 0x80/0x100000. Missing: water-mismatch particle 0xe, +0x28b9 alternative, vtable+0x40 check (review 2026-12-20, static)
 NetAvatar	ProcessMapObjectsWeAreTouching	0x140b84410	0x1405181e0?	0x14024f6d0?	partial	0		5.63 0x1405181e0 vs session nearby pickup -> collect_object: rect overlap and scale==1 gate match. Ghost skip (state bit 0) added 2026-12-20. Missing: battle-flag rule (1626/5996). Rust uses a fixed 16x16 object rect and a take(16) cap the original lacks (review 2026-12-20, static)
-NetAvatar	ProcessTileWeAreDirectlyOver	0x140b845b0	0x1405183b0	0x140248b8c	partial	5	hazards.rs:220 process_center_tile; hazards.rs:526 stuck_in_a_solid_block_reports_one_spike_death; special_prompts.rs:2 -	5.63 0x1405183b0 (same item IDs as 5.43). Added 2026-12-20 in doors.rs walk_in_contact/walking_boots: walk-in activation of 1508, 1792, 2994, 3212, 3808 and 8776..8792 (2994 and 8776..8792 ask every update: absent from the native reset list), race flags 428/430, Valhowla type 94, 3270 bounce (vy > 300 -> -225), 3496, 5244 plastic_ghost sound, m_lastPortal reset; planting shoes 5022/5212 (plant, splice) and harvesting shoes 898/10504/1830/1966/9650. Earlier: hazards.rs, tile_prompt.rs, special_prompts.rs, checkpoints and portals. Missing: team gates (battle team), adventure tiles 4704..4742, billboard text, Sungate obelisk count, planter items (review 2026-12-20, changed 2026-12-20, static + Rust tests)
-NetAvatar	ProcessTileWeAreDirectlyOverForTileEffects	0x140b87d40	0x14051b730	0x1402508f8	partial	6	hazards.rs:3 -; hazards.rs:24 cycle; hazards.rs:235 process_center_tile; hazards.rs:469 nothing_runs_when_the_tile_above_the_head_is_outside_the_world	5.63 0x14051b730 (same as 5.43): 8 of 10 branches in hazards.rs (Looming Shadows/Demented Cowl, Laser Grid, Morbid Hand, 6402/7116/8526/8712, bats 5240, Murder Hole, Dunking Bucket, action-22 backgrounds). Missing: Tile+0xb0 effect flag for gateway/VIP/guild tiles, 4834/4836/4838 and 4698; cowl state from the world-name hash; Morbid Hand arm gate (review 2026-12-20, static)
+NetAvatar	ProcessTileWeAreDirectlyOver	0x140b845b0	0x1405183b0	0x140248b8c	partial	5	hazards.rs:220 process_center_tile; hazards.rs:527 stuck_in_a_solid_block_reports_one_spike_death; special_prompts.rs:2 -	5.63 0x1405183b0 (same item IDs as 5.43). Added 2026-12-20 in doors.rs walk_in_contact/walking_boots: walk-in activation of 1508, 1792, 2994, 3212, 3808 and 8776..8792 (2994 and 8776..8792 ask every update: absent from the native reset list), race flags 428/430, Valhowla type 94, 3270 bounce (vy > 300 -> -225), 3496, 5244 plastic_ghost sound, m_lastPortal reset; planting shoes 5022/5212 (plant, splice) and harvesting shoes 898/10504/1830/1966/9650. Earlier: hazards.rs, tile_prompt.rs, special_prompts.rs, checkpoints and portals. Missing: team gates (battle team), adventure tiles 4704..4742, billboard text, Sungate obelisk count, planter items (review 2026-12-20, changed 2026-12-20, static + Rust tests)
+NetAvatar	ProcessTileWeAreDirectlyOverForTileEffects	0x140b87d40	0x14051b730	0x1402508f8	partial	6	hazards.rs:3 -; hazards.rs:24 cycle; hazards.rs:235 process_center_tile; hazards.rs:470 nothing_runs_when_the_tile_above_the_head_is_outside_the_world	5.63 0x14051b730 (same as 5.43): 8 of 10 branches in hazards.rs (Looming Shadows/Demented Cowl, Laser Grid, Morbid Hand, 6402/7116/8526/8712, bats 5240, Murder Hole, Dunking Bucket, action-22 backgrounds). Missing: Tile+0xb0 effect flag for gateway/VIP/guild tiles, 4834/4836/4838 and 4698; cowl state from the world-name hash; Morbid Hand arm gate (review 2026-12-20, static)
 NetAvatar	ProcessTileWeAreOverLocalOrNot	0x140b882a0	0x14051bc90	0x14024b4bc	partial	12	avatar.rs:161 -; avatar.rs:605 cross_water; avatar.rs:1787 idle_resend_check; avatar_modern_tests.rs:26 modern_idle_pair_resends_and_reliability_preserve_recorded_shape; hazards.rs:236 process_center_tile; swimming.rs:62 enter_water	5.63 0x14051bc90: 5 of 12 branches in Rust (last tile, 2 s idle resend, water splash and surf timer, surf reset). Deadly-below re-collide only approximated by touch_tile. Missing: tile render enter/stay/exit triggers, entry particles, 9614 seat, 5376 dust, step-spin, 5398/5470-5478 timers, Doppelganger projector (review 2026-12-20, static)
 NetAvatar	ProcessTileWeAreOverLocalOrNot_CheckDoppelgangerProjector	0x140b88c50			missing	0		5.43 0x140b88c50; inlined in 5.63 0x14051bc90 (tile 7580): duplicated-avatar particle every 400 ms, emitter 0xba at 1 in 10. No Rust code (review 2026-12-20, static)
 NetAvatar	PunchMusic	0x140b88d90			missing	0		no Rust code for music blocks (grep of client/src, 2026-12-20) (review 2026-12-20, static)
@@ -12270,7 +12270,7 @@ NetHTTP	Setup	0x141276ca0				0
 NetHTTP	Start	0x141276dd0		0x1400755b0		0		
 NetHTTP	Update	0x141276ee0		0x140075754		0		
 NetHTTP	~NetHTTP	0x141274a50				0		
-NetMoving	CheckMove	0x140b9ade0	0x140532000	0x14025572c?	cited	2	avatar.rs:1563 sweep; avatar.rs:2306 the_left_edge_uses_the_truncated_position_plus_the_step	
+NetMoving	CheckMove	0x140b9ade0	0x140532000	0x14025572c?	cited	2	avatar.rs:1563 sweep; avatar.rs:2307 the_left_edge_uses_the_truncated_position_plus_the_step	
 NetMoving	ClearSubPixelMemory	0x140b9b2b0				0		
 NetMoving	GetCollisionRectScreen	0x140b9b2c0	0x1405324d0?			0		
 NetMoving	GetCollisionRectWorld	0x140b9b360	0x140532570	0x140255c84?		0		
@@ -12819,7 +12819,7 @@ ParticleEmitter	EmitParticle	0x140e9d070	0x140862070	0x140178868		0
 ParticleEmitter	FollowOwnerFunc	0x140e9d650	0x1408626b0?			0		
 ParticleEmitter	FollowPlayerFunc	0x140e9d750	0x1408627b0?			0		
 ParticleEmitter	FollowPlayerPunchingFunc	0x140e9d850	0x1408628b0			0		
-ParticleEmitter	GetPaintballColor	0x140e9d9d0	0x140862a30	0x140199dd0	cited	3	avatar.rs:3065 paintball_color	
+ParticleEmitter	GetPaintballColor	0x140e9d9d0	0x140862a30	0x140199dd0	cited	3	avatar.rs:3066 paintball_color	
 ParticleEmitter	GetVars	0x140e9db00				0		
 ParticleEmitter	Init	0x140e9db10	0x140862b80	0x14019c228?		0		
 ParticleEmitter	InitVars	0x140ea5610	0x14086a680?	0x14019951c?		0		
@@ -12939,7 +12939,7 @@ ParticleV2	InitSettings	0x140fece30	0x1409d55b0?	0x14019daf8?		0
 ParticleV2	InitV2	0x140fed160	0x1409d58e0?			0		
 ParticleV2	ParticleV2	0x140fec100	0x1409d4b40			0		
 ParticleV2	RenderDuplicatedAvatar	0x140fed1e0				0		
-ParticleV2	RenderV2	0x140fed480	0x1409d5c00	0x1402a8484?	cited	1	world_view.rs:1865 draw_with_hud	
+ParticleV2	RenderV2	0x140fed480	0x1409d5c00	0x1402a8484?	cited	1	world_view.rs:1866 draw_with_hud	
 ParticleV2	Update	0x140fede90	0x1409d6840?	0x14019cba8?		0		
 ParticleV2	UpdateRandomShrinkType	0x140fef2f0	0x1409d7d20?			0		
 ParticleV2	~ParticleV2	0x140fec400	0x1409d4da0?			0		
@@ -15389,7 +15389,7 @@ SnowLeopardShawlRenderObject	SnowLeopardShawlRenderObject	0x1406df0c0	0x140073a5
 SnowLeopardShawlRenderObject	SwitchOffClothingParticles	0x140736f60				0		
 SnowLeopardShawlRenderObject	Update	0x14073d370				0		
 SnowLeopardShawlRenderObject	~SnowLeopardShawlRenderObject	0x1406e8730				0		
-SnowQueensCapeRenderObject	AddDoubleJumpParticles	0x1406f8e20	0x14008b570?		cited	1	world_view.rs:1286 draw_tree	
+SnowQueensCapeRenderObject	AddDoubleJumpParticles	0x1406f8e20	0x14008b570?		cited	1	world_view.rs:1287 draw_tree	
 SnowQueensCapeRenderObject	AddTrailParticles	0x1406f99c0	0x14008c110?			0		
 SnowQueensCapeRenderObject	EndClothingParticles	0x1406fff60				0		
 SnowQueensCapeRenderObject	Init	0x1407082f0				0		
@@ -16683,7 +16683,7 @@ Tile	GetItemID	0x140cc7ab0	0x140696020?	0x140292ca0		0
 Tile	GetItemIDThatWillTakeDamage	0x140cc7b00	0x140696070?			0		
 Tile	GetMagicEggString	0x140cc7b10	0x140696080	0x140290d0c	cited	2	special_prompts.rs:448 special_machine_wire_records_and_replacements; tile_prompt.rs:65 underfoot	
 Tile	GetOvenString	0x140cc8360	0x1406966b0	0x140291e30		0		
-Tile	GetPaintedColour	0x140cc8e10	0x140696d10?		cited	2	tile_visuals.rs:16 paint_color; world_view.rs:1136 tile_spin	
+Tile	GetPaintedColour	0x140cc8e10	0x140696d10?		cited	2	tile_visuals.rs:16 paint_color; world_view.rs:1137 tile_spin	
 Tile	GetPosInWorldCoordinates	0x140cc8eb0	0x140696da0 0x140696df0	0x14028f8e4?		0		
 Tile	GetProviderString	0x140cc8f40	0x140696e30	0x140290a64		0		
 Tile	GetRootString	0x140cc98c0	0x140697640	0x1402903f4		0		
@@ -16710,7 +16710,7 @@ Tile	IsBreakable	0x140ccc770	0x1406998b0			0
 Tile	IsBulletin	0x140ccc7b0				0		
 Tile	IsBurglar	0x140ccc7d0				0		
 Tile	IsCheckpoint	0x140ccc7f0	0x140699930?			0		
-Tile	IsCollidable	0x140ccc830	0x140699970 0x140699d30	0x14028e780?	cited	11	avatar.rs:2853 collides_ignoring_one_way; hazards.rs:310 stuck_in; tile_visuals.rs:607 climbing_sides; tile_visuals.rs:638 attachment; tile_visuals.rs:1084 climbing_neighbours_follow_the_5_63_tile_test; world.rs:535 solid_for	
+Tile	IsCollidable	0x140ccc830	0x140699970 0x140699d30	0x14028e780?	cited	17	avatar.rs:2854 collides_ignoring_one_way; door_collision_tests.rs:512 item_13014_blocks_only_during_a_respawn_timeout; hazards.rs:310 stuck_in; tile_visuals.rs:610 climbing_sides; tile_visuals.rs:641 attachment; tile_visuals.rs:1088 climbing_neighbours_follow_the_5_63_tile_test	
 Tile	IsCollidableHoriz	0x140cccc30				0		
 Tile	IsCollidableNPC	0x140cccc70	0x140699da0			0		
 Tile	IsCollidableServerCheck	0x140ccccb0	0x140699de0			0		
@@ -16770,11 +16770,11 @@ Tile	ProjectileCanHit	0x140ccecc0	0x14069bd30	0x1401b70fc?		0
 Tile	RemoveFlag	0x140cced50	0x14069bdc0	0x140292d00?		0		
 Tile	Serialize	0x140cced70	0x14069bde0	0x14028e2cc		0		
 Tile	SerializeExtraData	0x140ccf2e0	0x14069c1e0			0		
-Tile	Set	0x140ccf430	0x14069c340 0x14069cb60?	0x14028db88	cited	7	interaction.rs:169 creates_extra; interaction.rs:180 set_foreground; interaction.rs:287 tree_change; modern_reader_tests.rs:813 tile_list_and_lock_placement; world.rs:438 apply_lock_for_profile	
+Tile	Set	0x140ccf430	0x14069c340 0x14069cb60?	0x14028db88	cited	7	interaction.rs:169 creates_extra; interaction.rs:180 set_foreground; interaction.rs:287 tree_change; modern_reader_tests.rs:813 tile_list_and_lock_placement; world.rs:441 apply_lock_for_profile	
 Tile	SetBG	0x140ccfc30	0x14069cb80 0x14069cd40	0x14028e164		0		
 Tile	SetBGEffectTimer	0x140ccfe00	0x14069cd50			0		
 Tile	SetDisguise	0x140ccfe40	0x14069cd90			0		
-Tile	SetEffectTimer	0x140ccfe50	0x14069cda0	0x140292ab0?	cited	2	world.rs:105 -	
+Tile	SetEffectTimer	0x140ccfe50	0x14069cda0	0x140292ab0?	cited	2	world.rs:108 -	
 Tile	SetFlag	0x140ccfe90	0x14069cde0			0		
 Tile	SetItemID	0x140ccfeb0	0x14069ce00?			0		
 Tile	SetTileParent	0x140ccffa0	0x14069cef0?			0		
@@ -16794,12 +16794,12 @@ TileExtra	ClearPlayerList	0x140cdea40	0x1406abae0?			0
 TileExtra	CopyDataFrom	0x140cdea60	0x1406abb00			0		
 TileExtra	CopyLock	0x140cdec80				0		
 TileExtra	DressupCanBeUsed	0x140cded50	0x1406abed0			0		
-TileExtra	FinalizeGrowth	0x140cded90	0x1406abf10	0x1402979ec	cited	3	special_prompts.rs:97 silk; world.rs:130 egg_size	
+TileExtra	FinalizeGrowth	0x140cded90	0x1406abf10	0x1402979ec	cited	3	special_prompts.rs:97 silk; world.rs:133 egg_size	
 TileExtra	ForceNextCycle	0x140cdf080				0		
 TileExtra	GetCurrentWeather	0x140cdf150				0		
 TileExtra	GetCurrentWeather_InfinityWeatherMachine	0x140cdf280				0		
 TileExtra	GetFishGotchi	0x140bb0f80				0		
-TileExtra	GetGrowth	0x140cdf320	0x1406ac710		cited	1	world.rs:130 egg_size	
+TileExtra	GetGrowth	0x140cdf320	0x1406ac710		cited	1	world.rs:133 egg_size	
 TileExtra	GetIDOfPersonWithAccessToLock	0x140cdf340	0x1406ac730?	0x140297518?		0		
 TileExtra	GetNegativeIDOfAccess	0x140cdf370	0x1406ac760	0x14029752c?		0		
 TileExtra	GetOtherData	0x140cc8350	0x1406966a0?			0		
@@ -16851,9 +16851,9 @@ TileRenderObjectCache	GetObjectByID	0x141010c10	0x1409f76a0?			0
 TileRenderObjectCache	Shutdown	0x141010d50	0x1409f77e0			0		
 TileRenderState	TileRenderState	0x141011060	0x1409f7af0?			0		
 TileRenderState	Update	0x1410111e0	0x1409f7c70			0		
-TileSheetManager	GetTileSheetByID	0x140ab5130	0x14044da70?	0x1402a5bcc?	cited	3	dropped_items.rs:135 draw; tile_visuals.rs:126 icon_source; tile_visuals.rs:1536 held_item_keeps_the_main_sheet	
+TileSheetManager	GetTileSheetByID	0x140ab5130	0x14044da70?	0x1402a5bcc?	cited	3	dropped_items.rs:135 draw; tile_visuals.rs:126 icon_source; tile_visuals.rs:1540 held_item_keeps_the_main_sheet	
 TileSheetManager	LoadTileSheetByID	0x140ab5260	0x14044dbf0	0x1402a5cfc	cited	2	tile_visuals.rs:113 main_frame_size	
-TileSheetManager	LoadTileSheetByIDIcon	0x140ab5590	0x14044df30?	0x1402a5f58?	cited	6	tile_visuals.rs:106 icon_texture_path; world_view.rs:351 load_item_also_loads_an_existing_icon_sheet; world_view.rs:1512 load_icon_sheet	
+TileSheetManager	LoadTileSheetByIDIcon	0x140ab5590	0x14044df30?	0x1402a5f58?	cited	6	tile_visuals.rs:106 icon_texture_path; world_view.rs:351 load_item_also_loads_an_existing_icon_sheet; world_view.rs:1513 load_icon_sheet	
 TileSheetManager	TileSheetManager	0x140ab5010				0		
 TileSheetManager	UnloadAll	0x140ab5ba0	0x14044e520			0		
 TileSheetManager	~TileSheetManager	0x140ab5030				0		
@@ -18309,9 +18309,9 @@ WorldRenderer	CountObelisks	0x140ac1410				0
 WorldRenderer	CreateContainmentFieldParticles	0x140ac1500	0x140458140?	0x1402ab28c		0		
 WorldRenderer	CreateParticleDataMap	0x140ac1ee0	0x140458c50			0		
 WorldRenderer	DrawArrowToItem	0x140ac2100	0x140458e70?	0x1402bb180?		0		
-WorldRenderer	DrawBackgroundTiles	0x140ac2c40	0x140459980?	0x1402ad1b4?	cited	2	world_view.rs:1182 tile_tint	
-WorldRenderer	DrawLockAreas	0x140ac3000		0x1402ad584?	cited	4	world_view.rs:29 lock_area_edges; wrench_marker_tests.rs:257 lock_area_edges_follow_native_draw_lock_areas	
-WorldRenderer	DrawObject	0x140ac3510	0x14045a280	0x1402b8488	cited	8	dropped_items.rs:82 draw; dropped_items.rs:135 draw; tile_visuals.rs:126 icon_source; tile_visuals.rs:191 icon_frame; world_view.rs:1286 draw_tree	
+WorldRenderer	DrawBackgroundTiles	0x140ac2c40	0x140459980?	0x1402ad1b4?	cited	2	world_view.rs:1183 tile_tint	
+WorldRenderer	DrawLockAreas	0x140ac3000		0x1402ad584?	cited	4	world_view.rs:29 lock_area_edges; wrench_marker_tests.rs:258 lock_area_edges_follow_native_draw_lock_areas	
+WorldRenderer	DrawObject	0x140ac3510	0x14045a280	0x1402b8488	cited	8	dropped_items.rs:82 draw; dropped_items.rs:135 draw; tile_visuals.rs:126 icon_source; tile_visuals.rs:191 icon_frame; world_view.rs:1287 draw_tree	
 WorldRenderer	DrawObjectShadows	0x140ac5660				0		
 WorldRenderer	DrawObjects	0x140ac5860				0		
 WorldRenderer	DrawSilkworm	0x140ac5a50	0x14045c460?	0x1402a97e4?		0		
@@ -18321,10 +18321,10 @@ WorldRenderer	DrawSpeicifedRegion_Vertical	0x140ac6ca0				0
 WorldRenderer	DrawTile	0x140ac7080	0x14045da90	0x1402aed48	cited	35	hazards.rs:63 remaining_ms; hazards.rs:104 timed_frame; tile_visuals.rs:18 paint_color; tile_visuals.rs:30 casts_shadow; tile_visuals.rs:162 random_tilt; tile_visuals.rs:169 rainbow_color	
 WorldRenderer	DrawTileShadows	0x140ad0b90	0x140467740?			0		
 WorldRenderer	DrawTile_CheckPlayingCardsInFront	0x140ad1010	0x140467bd0?			0		
-WorldRenderer	DrawTiles	0x140ad1390	0x140467fb0?	0x1401a66b8?	cited	2	inventory.rs:2 -; world_view.rs:2175 draw_with_hud	
-WorldRenderer	DrawTree	0x140ad3090	0x140469d50?	0x1402ba2ac?	cited	8	world_view.rs:557 tree_shadow_scale_follows_563; world_view.rs:1273 tree_scale; world_view.rs:1285 draw_tree; world_view.rs:1331 draw_tree	
+WorldRenderer	DrawTiles	0x140ad1390	0x140467fb0?	0x1401a66b8?	cited	2	inventory.rs:2 -; world_view.rs:2176 draw_with_hud	
+WorldRenderer	DrawTree	0x140ad3090	0x140469d50?	0x1402ba2ac?	cited	8	world_view.rs:557 tree_shadow_scale_follows_563; world_view.rs:1274 tree_scale; world_view.rs:1286 draw_tree; world_view.rs:1332 draw_tree	
 WorldRenderer	DrawTreeShadow	0x140ad33b0		0x1402ba620?		0		
-WorldRenderer	DrawWater	0x140ad35e0	0x14046a2e0?		cited	7	tile_visuals.rs:299 flag_frame; tile_visuals.rs:300 flag_frame; world_view.rs:1242 fire_overlay; world_view.rs:1243 fire_overlay; world_view.rs:2227 draw_with_hud	
+WorldRenderer	DrawWater	0x140ad35e0	0x14046a2e0?		cited	7	tile_visuals.rs:299 flag_frame; tile_visuals.rs:300 flag_frame; world_view.rs:1243 fire_overlay; world_view.rs:1244 fire_overlay; world_view.rs:2228 draw_with_hud	
 WorldRenderer	DrawWorldBackground	0x140ad3df0	0x14046ab50?			0		
 WorldRenderer	FetchCrabOnMountOffset	0x140ae47a0				0		
 WorldRenderer	FindMusic	0x140ad3e80	0x14046abf0?	0x1402bd208?		0		
@@ -18344,10 +18344,10 @@ WorldRenderer	MusicBlockRenderingIsEnabled	0x140ad5e90	0x14046cc80?			0
 WorldRenderer	MusicNoteIsOn	0x140ad5ec0	0x14046ccb0?			0		
 WorldRenderer	OnMapLoaded	0x140ad5f90	0x14046cd80?			0		
 WorldRenderer	OnPostUIRender	0x140ad6390				0		
-WorldRenderer	OnRender	0x140ad63a0	0x14046d1c0		cited	5	world_view.rs:30 lock_area_edges; world_view.rs:557 tree_shadow_scale_follows_563; world_view.rs:1136 tile_spin; world_view.rs:1274 tree_scale	
-WorldRenderer	OnUpdate	0x140ad7cb0	0x14046ef10	0x1402a8fac	cited	2	tile_visuals.rs:170 rainbow_color; world_view.rs:1199 default	
+WorldRenderer	OnRender	0x140ad63a0	0x14046d1c0		cited	5	world_view.rs:30 lock_area_edges; world_view.rs:557 tree_shadow_scale_follows_563; world_view.rs:1137 tile_spin; world_view.rs:1275 tree_scale	
+WorldRenderer	OnUpdate	0x140ad7cb0	0x14046ef10	0x1402a8fac	cited	2	tile_visuals.rs:170 rainbow_color; world_view.rs:1200 default	
 WorldRenderer	PickNoteFromY	0x140ad8650	0x14046f8c0	0x1402a9684		0		
-WorldRenderer	PickVisualOnTheFly	0x140ad8700	0x14046f970	0x1402bd8e4	cited	17	avatar.rs:2975 update_passages; hazards.rs:285 process_center_tile; tile_visuals.rs:156 random_variant; tile_visuals.rs:157 random_variant; tile_visuals.rs:372 mirrored; tile_visuals.rs:418 timed_world_frame	
+WorldRenderer	PickVisualOnTheFly	0x140ad8700	0x14046f970	0x1402bd8e4	cited	19	avatar.rs:2976 update_passages; hazards.rs:285 process_center_tile; tile_visuals.rs:156 random_variant; tile_visuals.rs:157 random_variant; tile_visuals.rs:372 mirrored; tile_visuals.rs:418 timed_world_frame	
 WorldRenderer	PickVisualOnTheFly_BoomBox2	0x140ada740	0x140471aa0	0x1402bf8a0?		0		
 WorldRenderer	PlaySuperMusic	0x140adab60	0x140471f30?			0		
 WorldRenderer	PlayerSightRange	0x140adb8d0	0x140472e40			0		
@@ -18379,7 +18379,7 @@ WorldRenderer	UpdateShowRegionInfo_Extractor	0x140adeef0				0
 WorldRenderer	UpdateShowRegionInfo_StoreShelves	0x140adf320				0		
 WorldRenderer	UpdateTileParticles	0x140adfab0	0x140477630?			0		
 WorldRenderer	UserMusicIsEnabled	0x140adfef0				0		
-WorldRenderer	WorldRenderer	0x140abab80	0x140452280	0x1402a7238	cited	1	world_view.rs:1243 fire_overlay	
+WorldRenderer	WorldRenderer	0x140abab80	0x140452280	0x1402a7238	cited	1	world_view.rs:1244 fire_overlay	
 WorldRenderer	~WorldRenderer	0x140abda90	0x140454d50?			0		
 WorldRenderer::ParticleData	ParticleData	0x140aba840	0x140451f80			0		
 WorldRenderer::ParticleData	~ParticleData	0x140abd970	0x140454c80			0		
@@ -18429,13 +18429,13 @@ WorldTileMap	AddNeighboursToListAStar	0x140d18800	0x1406bba40			0
 WorldTileMap	AddTilesInWorldRect	0x140d18a60	0x140ed5e60?			0		
 WorldTileMap	AddTilesThisAreaCollidesWith	0x140d18b70	0x1406bbf10	0x14029fd34?		0		
 WorldTileMap	AddTilesThisWouldLock	0x140d18e50				0		
-WorldTileMap	ApplyLockFromGamePacket	0x140d190c0	0x1406bc560	0x1402a0c1c?	cited	1	world.rs:438 apply_lock_for_profile	
+WorldTileMap	ApplyLockFromGamePacket	0x140d190c0	0x1406bc560	0x1402a0c1c?	cited	1	world.rs:441 apply_lock_for_profile	
 WorldTileMap	CalcDistanceAStar	0x140d191c0				0		
 WorldTileMap	CalculateXYByArea	0x140d19200	0x1406bc6a0			0		
 WorldTileMap	CanTreeGrowHere	0x140d19250	0x1406bc6f0?	0x14028ee88?		0		
-WorldTileMap	ChooseVisual	0x140d192a0	0x1406bc780		cited	1	tile_visuals.rs:621 climbing_sides	
-WorldTileMap	ChooseVisual_Flag	0x140d19560	0x1406bc9f0?		cited	3	tile_visuals.rs:298 flag_frame; tile_visuals.rs:815 smart_edge_open_top_row_follows_543	
-WorldTileMap	ChooseVisual_SmartEdge	0x140d19bf0	0x1406bd050?	0x1402a2228	cited	2	tile_visuals.rs:289 water_frame; tile_visuals.rs:815 smart_edge_open_top_row_follows_543	
+WorldTileMap	ChooseVisual	0x140d192a0	0x1406bc780		cited	1	tile_visuals.rs:624 climbing_sides	
+WorldTileMap	ChooseVisual_Flag	0x140d19560	0x1406bc9f0?		cited	3	tile_visuals.rs:298 flag_frame; tile_visuals.rs:818 smart_edge_open_top_row_follows_543	
+WorldTileMap	ChooseVisual_SmartEdge	0x140d19bf0	0x1406bd050?	0x1402a2228	cited	2	tile_visuals.rs:289 water_frame; tile_visuals.rs:818 smart_edge_open_top_row_follows_543	
 WorldTileMap	ChooseVisual_SmartEdgeDiagonal	0x140d1a5d0				0		
 WorldTileMap	ChooseVisual_SmartEdgeHoriz	0x140d1aa40	0x1406bdee0?			0		
 WorldTileMap	ChooseVisual_SmartEdgeHorizCave	0x140d1ae90				0		
@@ -18490,7 +18490,7 @@ WorldTileMap	GetTileSafe	0x140d1f7b0	0x1406c2f90	0x14029f354?		0
 WorldTileMap	GetTotalTileCount	0x140d1f7e0	0x1406c2fc0	0x140292c44?		0		
 WorldTileMap	Init	0x140d1f810	0x1406c2ff0?			0		
 WorldTileMap	IsFlagged	0x140d1f950				0		
-WorldTileMap	IsThis	0x140d1f990	0x1406c3190	0x1402a2a98	cited	6	tile_visuals.rs:222 connects; tile_visuals.rs:274 connects; tile_visuals.rs:1413 connection_pairs_added_in_563	
+WorldTileMap	IsThis	0x140d1f990	0x1406c3190	0x1402a2a98	cited	6	tile_visuals.rs:222 connects; tile_visuals.rs:274 connects; tile_visuals.rs:1417 connection_pairs_added_in_563	
 WorldTileMap	IsThisAndFlipMatches	0x140d1fdf0				0		
 WorldTileMap	IsThisBG	0x140d1fe90				0		
 WorldTileMap	IsThisBGAndFlipMatches	0x140d1ff30				0		

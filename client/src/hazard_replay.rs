@@ -14,6 +14,7 @@ fn timed_hazards_match_every_recorded_native_update() {
     let (mut updates, mut deaths, mut rearms, mut failures) = (0, 0, 0, vec![]);
     for (name, trace) in file["traces"].as_object().unwrap() {
         let mut world = World {
+           respawn_timeout: false,
             version: 3, flags: 0, name: b"TEST".to_vec(), width: 100, height: 60,
             tiles: vec![tests::empty_tile(); 6000], world_lock: None, objects: vec![], last_object_uid: 0,
             environment: None, serialization: None,

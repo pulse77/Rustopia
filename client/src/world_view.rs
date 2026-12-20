@@ -817,6 +817,7 @@ mod tests {
     #[test]
     fn mouse_target_uses_draw_camera_and_excludes_inventory_and_header() {
         let world = World {
+            respawn_timeout: false,
             version: 1,
             flags: 0,
             name: b"TEST".to_vec(),
