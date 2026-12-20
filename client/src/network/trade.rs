@@ -12,41 +12,52 @@ pub struct Offer {
     accepted: bool,
 }
 
+/// MSVC `atoi` as 5.63 UpdateItemData (1407c4910) reads every trade field (14123971c).
+fn atoi(value: &str) -> i32 {
+    let value = value.trim_start();
+    let (sign, digits) = match value.as_bytes().first() {
+        Some(b'-') => (-1i64, &value[1..]),
+        Some(b'+') => (1, &value[1..]),
+        _ => (1, value),
+    };
+    let mut n: i64 = 0;
+    for b in digits.bytes().take_while(u8::is_ascii_digit) {
+        n = (n * 10 + i64::from(b - b'0')).min(i64::from(i32::MAX) + 1);
+    }
+    (sign * n).clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32
+}
+
+/// The trade window has four item boxes (`TradeWindow::m_icons[4]`, window +0x38..+0x50).
+const TRADE_BOXES: usize = 4;
+
 impl Offer {
-    fn read(script: &[u8]) -> Result<(Self, bool), String> {
-        if script.len() > 8192 {
-            return Err("oversized trade offer".into());
-        }
+    /// 5.63 `TradeWindow::UpdateItemData` (1407c4910; 5.43 140e163b0). It clears the four
+    /// boxes, then per line: `add_slot|id|count` fills the next box with atoi values (lines
+    /// past the fourth box are dropped, nothing is validated); `locked|v` and `accepted|v`
+    /// are `atoi(v) != 0`; `reset_locks` sets the reset flag on the key alone. Nothing fails.
+    fn read(script: &[u8]) -> (Self, bool) {
         let mut offer = Self::default();
         let mut reset = false;
-        for line in std::str::from_utf8(script)
-            .map_err(|_| "invalid trade status")?
-            .lines()
-        {
-            let mut fields = line.split('|');
-            match fields.next() {
-                Some("add_slot") => {
-                    let mut number = || {
-                        fields
-                            .next()
-                            .and_then(|x| x.parse::<u16>().ok())
-                            .filter(|x| *x > 0)
-                            .ok_or("invalid trade item or count")
-                    };
-                    let id = number()?;
-                    let amount = number()?;
-                    if offer.slots.len() >= 200 || offer.slots.iter().any(|&(key, _)| key == id) {
-                        return Err("invalid trade slot".into());
+        let text = String::from_utf8_lossy(&script[..script.len().min(8192)]);
+        for line in text.lines() {
+            let fields: Vec<&str> = line.split('|').collect();
+            let value = |i: usize| fields.get(i).map_or(0, |v| atoi(v));
+            match fields[0] {
+                "add_slot" if offer.slots.len() < TRADE_BOXES => {
+                    // An ID outside the catalog range draws an empty box; keep only drawable ones.
+                    if let (Ok(id), Ok(count)) = (u16::try_from(value(1)), u16::try_from(value(2))) {
+                        if id != 0 {
+                            offer.slots.push((id, count));
+                        }
                     }
-                    offer.slots.push((id, amount));
                 }
-                Some("locked") => offer.locked = fields.next() == Some("1"),
-                Some("accepted") => offer.accepted = fields.next() == Some("1"),
-                Some("reset_locks") => reset = fields.next() == Some("1"),
+                "locked" => offer.locked = value(1) != 0,
+                "accepted" => offer.accepted = value(1) != 0,
+                "reset_locks" => reset = true,
                 _ => {}
             }
         }
-        Ok((offer, reset))
+        (offer, reset)
     }
     fn summary(&self) -> String {
         let items = if self.slots.is_empty() {
@@ -60,13 +71,7 @@ impl Offer {
         };
         format!(
             "{items}{}",
-            if self.accepted {
-                " (accepted)"
-            } else if self.locked {
-                " (locked)"
-            } else {
-                ""
-            }
+            if self.accepted { " (accepted)" } else { "" }
         )
     }
 }
@@ -135,31 +140,44 @@ impl Session {
                     String::from_utf8_lossy(&player[..player.len().min(64)])
                 ));
             }
+            // 5.63 TradeMenu::UpdateTradeStatus (1407c4cb0; 5.43 140e167b0).
             b"OnTradeStatus" => {
                 let Some(trade) = self.trade.as_mut() else {
                     return Ok(true);
                 };
                 let actor = id(&slots[1])?;
+                let status: &[u8] = match &slots[4] {
+                    Some(Variant::String(status)) => status,
+                    _ => {
+                        self.log.event(format_args!("trade status without a status string"));
+                        b""
+                    }
+                };
                 if actor != trade.partner && Some(actor) != self.avatars.local_id {
+                    // 1407c4dbb: any other net ID writes this text into the partner box.
+                    self.trade_notice("Error occured.  Just cancel.".into());
                     return Ok(true);
                 }
-                let Some(Variant::String(status)) = &slots[4] else {
-                    return Err("missing trade status".into());
-                };
-                let (offer, reset) = Offer::read(status)?;
-                if reset {
-                    for side in [&mut trade.mine, &mut trade.theirs] {
-                        side.accepted = false;
-                        side.locked = false;
-                    }
-                }
+                let (offer, reset) = Offer::read(status);
                 if actor == trade.partner {
+                    // 1407c4e20: partner accepted (+0x12e) = accepted; a reset then clears only
+                    // the own accept (SetAccept 1407c34e0 writes +0x12c alone).
                     if trade.theirs.slots != offer.slots {
                         self.scene_revision = self.scene_revision.wrapping_add(1);
                     }
-                    trade.theirs = offer
+                    trade.theirs = offer;
+                    if reset {
+                        trade.mine.accepted = false;
+                    }
                 } else {
-                    trade.mine = offer
+                    // 1407c4d33: a reset clears both accepts (+0x12e = 0, SetAccept(false));
+                    // otherwise own accept = accepted. The own "locked" line is parsed into a
+                    // discarded temporary (1407c4d5a), so the lock flag never changes state.
+                    let accepted = offer.accepted && !reset;
+                    trade.mine = Offer { accepted, ..offer };
+                    if reset {
+                        trade.theirs.accepted = false;
+                    }
                 }
                 let msg = format!(
                     "You give {}. You get {}.",
@@ -171,6 +189,35 @@ impl Session {
             _ => return Ok(false),
         }
         Ok(true)
+    }
+
+    /// 5.63 OnTradeMenuButtonPressed (1407c2510) `CheckPrice` button (1407c29be): type-2
+    /// `action|trade_check_price\n` (0x14166c2f8), logged "Trade pricing check". Native
+    /// sends it only when the server protocol (app +0xdc0, 140445340) is at least the PAW
+    /// protocol of feature 10 (1405ebe90(10); 5.43 `feature_tradePriceCheck`); the rewrite
+    /// has no PAW release table, so that gate is not applied.
+    pub fn trade_check_price(&mut self) -> bool {
+        if self.trade.is_none() {
+            return false;
+        }
+        self.outgoing
+            .push_back(wire::text_packet(2, "action|trade_check_price\n"));
+        true
+    }
+
+    /// 5.63 `LockTrade` branch (1407c2b44): type-2 `action|trade_lock\nstatus|` (0x14166c340)
+    /// + `!locked` (+0x12d) + "\n", logged "Trade lock attempt"; nothing changes locally.
+    /// +0x12d is only zeroed at menu creation (1407bf911) and never written afterwards, so
+    /// 5.63 always sends `status|1`. No 5.63 trade-menu code creates a `LockTrade` entity
+    /// (the string's only reference is this compare), so no button is drawn for it.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn trade_lock(&mut self) -> bool {
+        if self.trade.is_none() {
+            return false;
+        }
+        self.outgoing
+            .push_back(wire::text_packet(2, "action|trade_lock\nstatus|1\n"));
+        true
     }
 
     pub(super) fn trade_command(&mut self, text: &str) -> Result<bool, String> {
@@ -224,6 +271,9 @@ impl Session {
                     for (id, count) in trade.theirs.slots.iter().take(4) {
                         text += &format!("item|{id}|{count}\n");
                     }
+                    // 1407c2930: SetAccept(this, !accepted) flips the own mark right away.
+                    let trade = self.trade.as_mut().unwrap();
+                    trade.mine.accepted = !trade.mine.accepted;
                     text
                 }
                 // 5.63 CancelTrade sends trade_cancel and closes the menu (KillTradeMenu).
@@ -281,8 +331,10 @@ mod tests {
         let state = s.trade.as_ref().unwrap();
         assert_eq!(state.mine.slots[0].1, 131);
         assert!(!state.theirs.accepted);
-        assert!(s.callback(status(17, "add_slot|2|bad")).is_err());
-        assert_eq!(s.trade.as_ref().unwrap().mine.slots[0].1, 131);
+        // 5.63 UpdateItemData never fails: a bad count is atoi 0.
+        s.callback(status(17, "add_slot|2|bad")).unwrap();
+        assert_eq!(s.trade.as_ref().unwrap().mine.slots, [(2, 0)]);
+        s.callback(status(17, "add_slot|2|131\nlocked|0\naccepted|0\n")).unwrap();
         s.send_chat("/accept").unwrap();
         assert_eq!(
             s.take_outgoing().unwrap(),
@@ -306,6 +358,56 @@ mod tests {
         s.callback([string("OnForceTradeEnd"), None, None, None, None, None])
             .unwrap();
         assert!(s.trade.is_none() && s.send_chat("/accept").is_err());
+    }
+
+    /// 5.63 UpdateItemData (1407c4910): atoi flags, key-only reset, four boxes, no failure.
+    #[test]
+    fn trade_status_parses_like_update_item_data() {
+        let (offer, reset) = Offer::read(
+            b"add_slot|2|5\nadd_slot|2|1\nadd_slot|0|9\nadd_slot|7|x\nadd_slot|9|1\nadd_slot|11|1\nlocked|7\naccepted| 2\nreset_locks\n",
+        );
+        assert!(reset && offer.locked && offer.accepted);
+        assert_eq!(offer.slots, [(2, 5), (2, 1), (7, 0), (9, 1)]);
+        let (offer, reset) = Offer::read(b"accepted|0\nlocked|abc\nreset_locks|0\n");
+        assert!(reset && !offer.accepted && !offer.locked);
+        assert_eq!(Offer::read(&[0xff, b'\n']).0, Offer::default());
+    }
+
+    /// 1407c4cb0: partner status keeps its accept even with reset_locks; a reset clears the
+    /// own accept only. A status from a third net ID shows the native error text. Accept
+    /// flips the own mark locally (1407c2930), lock always sends status|1, check price
+    /// sends its fixed packet.
+    #[test]
+    fn trade_status_accept_lock_and_price_check_follow_5_63() {
+        let mut s = Session::new("Test").unwrap();
+        s.profile = ProtocolVersion::Modern562;
+        s.state = State::WorldLoaded;
+        s.avatars.local_id = Some(17);
+        s.trade = Some(Trade { partner: 126, ..Default::default() });
+        let string = |v: &str| Some(Variant::String(v.as_bytes().to_vec()));
+        let status = |id, body: &str| {
+            [string("OnTradeStatus"), Some(Variant::UInt(id)), string(""), string(""), string(body), None]
+        };
+        s.send_chat("/accept").unwrap();
+        assert_eq!(s.take_outgoing().unwrap(), wire::text_packet(2, "action|trade_accept\nstatus|1\n"));
+        assert!(s.trade.as_ref().unwrap().mine.accepted);
+        s.callback(status(126, "accepted|1\nreset_locks|1\n")).unwrap();
+        let t = s.trade.as_ref().unwrap();
+        assert!(t.theirs.accepted && !t.mine.accepted);
+        s.callback(status(17, "accepted|1\nreset_locks\n")).unwrap();
+        let t = s.trade.as_ref().unwrap();
+        assert!(!t.theirs.accepted && !t.mine.accepted);
+        s.callback(status(99, "accepted|1\n")).unwrap();
+        assert_eq!(s.interaction_hint, "Error occured.  Just cancel.");
+        // A missing status string is tolerated as empty.
+        s.callback([string("OnTradeStatus"), Some(Variant::UInt(126)), None, None, None, None]).unwrap();
+        assert!(s.trade.as_ref().unwrap().theirs.slots.is_empty());
+        assert!(s.trade_lock());
+        assert_eq!(s.take_outgoing().unwrap(), wire::text_packet(2, "action|trade_lock\nstatus|1\n"));
+        assert!(s.trade_check_price());
+        assert_eq!(s.take_outgoing().unwrap(), wire::text_packet(2, "action|trade_check_price\n"));
+        s.trade = None;
+        assert!(!s.trade_lock() && !s.trade_check_price());
     }
 
     /// 5.63 CancelTrade (1407c2510) sends trade_cancel and kills the menu at once.

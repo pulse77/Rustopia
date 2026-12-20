@@ -81,6 +81,30 @@ pub struct PlayerAnimation {
     pub clock: u64,
     pub effects: Vec<crate::emotes::EmoteEffect>,
     pub(crate) rand: crate::emotes::Rand,
+    /// Fished tile and the side the avatar faces while fishing (5.43 `fishTile`).
+    pub(crate) fish_tile: Option<([f32; 2], bool)>,
+    /// Colours the server sends in game packet 20; they survive respawning.
+    pub appearance: Appearance,
+}
+
+/// 5.43 NetAvatar::OnSetCharacterState (Net/NetAvatar.c:18053): packet 20 `x` (+0x2c) is the
+/// hair dye, `y` (+0x30) the eye colour and +0x08 the pupil colour, all packed RGBA like the
+/// skin. Zero means the default (AvatarRenderData::UpdateFromNetAvatar ARD:22600).
+/// 5.63 packet-20 handler 140521954-140521969 copies the same three offsets to avatar
+/// +0x19c/+0x1a0/+0x1a4 in this order; the zero defaults are 5.43 only.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Appearance {
+    pub hair_dye: u32,
+    pub eyes: u32,
+    pub pupils: u32,
+}
+impl Appearance {
+    pub fn eye_color(self) -> u32 {
+        if self.eyes == 0 { 0xffff_ffff } else { self.eyes }
+    }
+    pub fn pupil_color(self) -> u32 {
+        if self.pupils == 0 { 0xff } else { self.pupils }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -108,7 +132,7 @@ impl PlayerAnimation {
             AnimationState::Walk => self.walk(grounded, vx, vy, dt),
             AnimationState::Air => self.air(grounded, vx, vy, dt),
             AnimationState::Swim => self.swim(grounded, vx, vy, dt),
-            AnimationState::Emote(emote) => self.update_emote(emote, vx, vy, dt),
+            AnimationState::Emote(emote) => self.update_emote(emote, grounded, vx, vy, dt),
             AnimationState::Dead => {
                 self.body_frame = 5;
                 self.death_time += dt;
@@ -118,9 +142,13 @@ impl PlayerAnimation {
                 self.angles[1] = (self.angles[1] - 720. * dt).rem_euclid(360.);
             }
         }
-        // 1400abbd5 keeps the head offset only in these states.
+        // 1400abbd5 keeps the head offset only in these states (5.43 mask 0xbc131a000 also
+        // keeps actions 0x15 smh, 0x20 sassy, 0x21 floss and 0x23 march).
         use crate::emotes::Emote::*;
-        if !matches!(self.state, AnimationState::Emote(Dance | Yes | No | Facepalm | Shrug | Fold | Dab)) {
+        if !matches!(
+            self.state,
+            AnimationState::Emote(Dance | Yes | No | Facepalm | Shrug | Fold | Dab | Smh | Sassy | Floss | March)
+        ) {
             self.head = [0.; 2];
         }
         // 1400aada0: standing and walking under water keep the swimming face.
@@ -136,7 +164,8 @@ impl PlayerAnimation {
         self.body_frame = 5;
     }
     pub fn respawned(&mut self) {
-        *self = Self::default();
+        let appearance = self.appearance;
+        *self = Self { appearance, ..Self::default() };
     }
 
     pub fn interact(&mut self, target: [f32; 2], build: bool) {

@@ -1,0 +1,70 @@
+start 0x14076b680
+0x14076b680 push rbx
+0x14076b682 sub rsp, 0x30
+0x14076b686 movaps xmmword ptr [rsp + 0x20], xmm6
+0x14076b68b mov rbx, rcx
+0x14076b68e call 0x140d0f1c0
+0x14076b693 movaps xmm6, xmm0
+0x14076b696 mulss xmm6, dword ptr [rip + 0xdbf462] ; 0x14152ab00
+0x14076b69e call 0x140d0f1a0
+0x14076b6a3 mulss xmm0, dword ptr [rip + 0xe451d5] ; 0x1415b0880
+0x14076b6ab movss dword ptr [rbx + 4], xmm6
+0x14076b6b0 movss dword ptr [rbx], xmm0
+0x14076b6b4 call 0x140d0f190
+0x14076b6b9 cmp eax, 0x702
+0x14076b6be je 0x14076b6cc
+0x14076b6c0 call 0x140d0f190
+0x14076b6c5 cmp eax, 0x704
+0x14076b6ca jne 0x14076b6d8
+0x14076b6cc call 0x140d0f1b0
+0x14076b6d1 cmp eax, 0x438
+0x14076b6d6 je 0x14076b6fc
+0x14076b6d8 call 0x140d0f190
+0x14076b6dd cmp eax, 0x438
+0x14076b6e2 jne 0x14076b722
+0x14076b6e4 call 0x140d0f1b0
+0x14076b6e9 cmp eax, 0x702
+0x14076b6ee je 0x14076b6fc
+0x14076b6f0 call 0x140d0f1b0
+0x14076b6f5 cmp eax, 0x704
+0x14076b6fa jne 0x14076b722
+0x14076b6fc call 0x140d0f1c0
+0x14076b701 movaps xmm6, xmm0
+0x14076b704 mulss xmm6, dword ptr [rip + 0xdbf3f4] ; 0x14152ab00
+0x14076b70c call 0x140d0f1a0
+0x14076b711 mulss xmm0, dword ptr [rip + 0xeff4c7] ; 0x14166abe0
+0x14076b719 movss dword ptr [rbx + 4], xmm6
+0x14076b71e movss dword ptr [rbx], xmm0
+0x14076b722 call 0x140d0f1a0
+0x14076b727 comiss xmm0, dword ptr [rip + 0xde059a] ; 0x14154bcc8
+0x14076b72e jbe 0x14076b756
+0x14076b730 call 0x140d0f1c0
+0x14076b735 movaps xmm6, xmm0
+0x14076b738 mulss xmm6, dword ptr [rip + 0xdbf3c0] ; 0x14152ab00
+0x14076b740 call 0x140d0f1a0
+0x14076b745 mulss xmm0, dword ptr [rip + 0xeff48f] ; 0x14166abdc
+0x14076b74d movss dword ptr [rbx + 4], xmm6
+0x14076b752 movss dword ptr [rbx], xmm0
+0x14076b756 call 0x140394930
+0x14076b75b xor edx, edx
+0x14076b75d mov rcx, rax
+0x14076b760 call 0x140392900
+0x14076b765 movaps xmm6, xmm0
+0x14076b768 call 0x140394930
+0x14076b76d xor edx, edx
+0x14076b76f mov rcx, rax
+0x14076b772 call 0x140392950
+0x14076b777 addss xmm0, dword ptr [rbx]
+0x14076b77b subss xmm0, xmm6
+0x14076b77f movaps xmm6, xmmword ptr [rsp + 0x20]
+0x14076b784 movss dword ptr [rbx], xmm0
+0x14076b788 subss xmm0, dword ptr [rip + 0x14ac5cc] ; 0x141c17d5c
+0x14076b790 movss dword ptr [rbx], xmm0
+0x14076b794 add rsp, 0x30
+0x14076b798 pop rbx
+0x14076b799 ret 
+0x14076b79a int3 
+0x14076b79b int3 
+0x14076b79c int3 
+0x14076b79d int3 
+0x14076b79e int3 

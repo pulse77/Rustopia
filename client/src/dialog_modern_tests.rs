@@ -243,7 +243,8 @@ fn modern_563_small_text_and_inline_labels_use_their_alignment_fields() {
     )
     .unwrap();
     assert_eq!(dialog.records[0], Record::SmallText { text: "`oA``".into(), center: true });
-    assert_eq!(dialog.records[1], Record::Textbox { text: "`oB``".into(), center: false });
+    // 14071e850: ConvertTextToEmoticon(colored) + " " + colored (no emoticon table here).
+    assert_eq!(dialog.records[1], Record::Textbox { text: "`oB`` `oB``".into(), center: false });
     assert_eq!(dialog.records[2], Record::Textbox { text: "`oC``".into(), center: true });
     assert_eq!(
         dialog.records[3],

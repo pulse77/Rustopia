@@ -170,3 +170,36 @@ Draw path and overlays (WorldRenderer.c):
 - The tables inside `ChooseVisual_Flag`, `ChooseVisual_SmartEdge*` and `IsThis` were not re-verified value by value. Rust's versions carry 2.994 and 5.63 provenance and tests.
 - The weather particle simulations (`weather_sim.rs`, `weather_draw.rs`) were checked only at the scene-mapping and settings level, not class by class.
 - Counts in §1 are per table row. Several rows bundle related branches.
+
+## Implementation status (world rendering)
+
+Static work only (5.63 runtime dump read with capstone, 5.43 decompile read as text). No original client, server or live connection was run, so no item below is runtime-verified against 5.63. Item metadata in tests is synthetic; the installed v27 `items.dat` was not needed.
+
+| Item | Status | 5.63 verification |
+|---|---|---|
+| Item flag 0x2000 (`ITEM_INFO_FLAG_FOREGROUND`) | Done. `world_view.rs` `tile_jobs`: flagged foregrounds move to a front pass after the avatars (with BACKFORE 26 at its base frame); flagged backgrounds leave the background pass, are drawn just before the foreground and shadowed; their cells take the weather 34 tile. | Confirmed statically: DrawTiles `140467fb0` (`1404689d0` flag test, `140468600` background draw), shadow calls `14046d8c5`/`912`/`95e`. |
+| Draw order | Done. Background → shadows → DrawTiles(0) → avatars → DrawTiles(1) → dropped items → weather front → water/fire → lock outlines. | Confirmed statically from OnRender `14046d1c0` (DrawObjects `140a0cee0` after DrawTiles(1) `14046df25`; RenderForeground `14046e04f` before the water loop `14046e1f8`). Darkness overlay and particles sit between them in 5.63 but are not implemented. |
+| Wavy (effects 9/10) | Done: offset by m_sinPulse (2·sin(2700), 2·sin(1700))·zoom. | Confirmed (`14045f52d`, OnRender end). The one-frame lag of m_sinPulse is ignored. |
+| Glow (render fx 0x1000, items.dat v7 word) | Done: four additive copies, colour 0x80808080, smoothing on. | Confirmed (`14045dfa9`-`14045e142`). Skipped in the shadow call (assumption). |
+| Scroll (44), wobble (43), effect 37 spin | Done. | Confirmed (`1404613a6`, `140462eb5`, `1404631e9`; `140694e60` = Tile::GetEffectTimeLeft). |
+| Pinata (action 35) | Done: SinPulseByMS(2000)·10° rotation, scale (1.9 − health)·zoom, pivot pos + 16·scale. | Confirmed (`14045f83a`); health taken from the tile damage counter. |
+| Achievement block (action 40) | Done: amorkasd/amorkolg sheet, cell (v%16, v/16). | Confirmed (`14045f570`, `140438090`). |
+| Steampunk overlay (69/71) | Done: IsThisSteampunk smart edge, sheet of item 0xcbc. | Confirmed (`140466dd4`, `1406bd050`); IsThisSteampunk body from 5.43. |
+| Flag block (action 74) | Done: `interface/flags/<name>.rttex`, offset (12 or 4, 3)·zoom. | 5.43 only, unverified in 5.63 (blit arguments not read). Name: extra text for 3394, else "us". |
+| Blue/green water | Done: `game/darkbluewater.rttex` for enabled 5602, `game/greenwater.rttex` for enabled 4658. | Texture names confirmed from the 5.63 WorldRenderer ctor (+0x48/+0x50); selection rule from 5.43 OnRender. |
+| Darkness and lighting | Not done. Needs HandleLighting (neighbour averaging, light sources, player light line of sight, night vision, update timer) and the dark overlay; too large for this pass. | 5.43 read only. |
+| Type 10 diagonal smart edge | Done (foreground); type 10 backgrounds use the horizontal flippable strip. | 5.43 only, unverified in 5.63. |
+| Vending +1 | Done when the world is modern-serialized (proxy for protocol > 0x1d) and flag 0x40 is clear. | Confirmed (PVOTF case 0x3e). |
+| Cling skips deadly neighbours | Already matched (action 6). | Confirmed (`140699e30`). |
+| Robot +2 | Done: only inside the ANIM column branch. | Confirmed (`14047099e`). |
+| Provider ripe, action 71/82 | Done: ripe providers skip the effect pass; 71 dropped from the timer case. | Confirmed (PVOTF). |
+| Sungate (43) | Done: lit obelisk count (974 with a running effect timer), then 7/8 alternating. | Confirmed (case 0x2b, `+0x2ec`). |
+| Adventure frames (0x1260, 0x1264, 0x32b6) | Not done: they read local-player adventure state the client does not track. | Confirmed as player-state dependent. |
+| Weather 48 | Done: second Background_Warp; stars do not drift. | 5.43 only (Background_Warp::Update). |
+| Weather 49, 50, 52-55, 58, 63, 67, 68, 73 | Partial: 49, 50, 53-55, 58, 63, 67, 68 and 73 are built from the layer textures each 5.43 Background_* class names; placement, parallax and animated parts are by eye. 52 (Dungeon) is not done: its `dun_*` art is absent from the installed game folder. | 5.43 only, unverified in 5.63. |
+| Weather 34 | Done: the scene draws nothing; the item is tiled into empty or flag-0x2000 background cells with DrawBackgroundTiles' fixed visual. The music-note exception for locked worlds is not reproduced. | Structure seen in 5.63 `140459980`; frame rules from 5.43. |
+| Hill parallax and sky fill | Done: parallax multiplies by zoom (5.43 DrawHill). The fill (96,215,242) was changed by another agent in the same pass. | 5.43 only. |
+| Smart-edge open-top row 39/38/37 | Confirmed, no change. | Confirmed (ChooseVisual_Flag `1406bc9f0`, `1406bcddf`). |
+| Mirrored tiles | Fixed: plain tile blits passed the flip flag as the smoothing argument; they now flip. | — |
+
+Remaining gaps: darkness/lighting, adventure-state frames, flag-block arguments in 5.63, exact layouts of the new weather scenes, the music-note weather-34 exception, and a native-runtime comparison of every change above.

@@ -272,3 +272,353 @@ All cases are in `GameLogicComponent::ProcessTankUpdatePacket` 140bc6fb0
 - The `fhash` derivation was reproduced with an independent `HashString` implementation over the
   key-list string visible in the decompile; no credential, token or account value was read or
   copied into this report.
+
+## 6. 5.63 server function registry
+
+Recovered statically from the 5.63 runtime dump (image base 0x140000000) with the
+helpers in `docs/evidence/5.43-audit-5.63-check/networking/registry/` (`reg4.py`: the
+GetFunction registrations 0x14054de10/0x140ce9e30/0x14050a430/0x14054de00 followed by the
+`lea` of the handler; `reg3.py`: controller registrations through 0x140b36ba0, handler =
+the `std::function` `_Do_call`; `summ2.py`: handler bodies, `EMPTY` = bare `ret`). Raw
+output: `registrations-5.63.tsv`, `handler-summaries-5.63.txt`. Owner names come from the
+registering function (Android/5.43 names, hypotheses for the controllers). The client copy
+of this table is `CALLS` in `client/src/network/server_calls.rs`; a name owned by several
+objects has one row per owner.
+
+Registrars: `NetAvatar::SetupAvatar` 0x1405231d0 (66 names, dispatched to the avatar with
+the packet net ID), `GameLogicComponent::OnAdd` 0x140553860 (106), `OnlineGameController::OnActivate`
+0x140b06a70 (20) and controllers registered through 0x140b36ba0 (27). `OnSetMissionTimer`
+is registered twice by OnAdd (0x14055f190 and a second site whose handler is passed in a
+register); one row is kept.
+
+**5.43 names not registered in 5.63** (no string in the dump): `OnEventButtonsListSet`,
+`FTUEUpdateButtonVisibility`, `OnInitNewWorld`, `ConnectCheckFileCache`, `OnGemsCountChange`.
+`OnAddLog` is built by `add_notification` but never registered, so it does nothing.
+`OnNPCDamageFromServer`, `OnEquipTag` and `OnStatusUpdate` exist as strings but are not
+server registrations. **New in 5.63** (not in the 5.43 list in §3.1): `OnRequestHoustonPricing`,
+`OnSetFeatureEnableFlags`, `OnWeatherMachineChanged`, `OnDungeonRankData`,
+`OnDungeonChallengeActivate`, `OnDungeonChallengeGiveUp`, `OnNightMarketPurchaseResult`,
+`OnNightMarketRerollResult`, `onShowCaptcha`, `OnSetRoleSkinsAndTitles`.
+
+Dispatch in the client: names handled by an existing handler are left to it; the
+`Effect` names are implemented in `server_calls.rs`; every other registered name keeps
+its last arguments (strings capped at 4096 bytes; per avatar for NetAvatar names) and is
+logged by name and argument types only, then continues through the normal dispatch so a
+handler added later still runs. Unregistered names are logged and dropped, as
+`CallFunctionIfExists` does.
+
+| Variant name | Owner (registrar) | 5.63 handler | Handled how |
+|---|---|---|---|
+| `OnSetPos` | NetAvatar | `0x140511eb0` | Existing session/social/trade/modern handler |
+| `OnSetFreezeState` | NetAvatar | `0x140511d90` | Existing session/social/trade/modern handler |
+| `OnPlayPositioned` | NetAvatar | `0x14050f8c0` | Existing session/social/trade/modern handler |
+| `OnKilled` | NetAvatar | `0x14050ee60` | Existing session/social/trade/modern handler |
+| `OnSetClothing` | NetAvatar | `0x140511090` | Existing session/social/trade/modern handler |
+| `OnSetRoleSkinsAndIcons` | NetAvatar | `0x1405122a0` | Existing session/social/trade/modern handler |
+| `OnNameChanged` | NetAvatar | `0x14050f440` | Existing session/social/trade/modern handler |
+| `OnChangeSkin` | NetAvatar | `0x14050d120` | Existing session/social/trade/modern handler |
+| `OnChangeDeathAnim` | NetAvatar | `0x14050cbb0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnChangeRespawnAnim` | NetAvatar | `0x14050cdb0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `UpdateOwnedDeathAnim` | NetAvatar | `0x140527260` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `UpdateOwnedRespawnAnim` | NetAvatar | `0x140527450` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnEquipNewItem` | NetAvatar | `0x14050d8e0` | Existing session/social/trade/modern handler |
+| `OnChangePlasmaGlobeHeartStyle` | NetAvatar | `0x14050cce0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnRequestPlasmaGlobeHeartLocalHour` | NetAvatar | `0x140510f20` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnChangeAirBalloonStyle` | NetAvatar | `0x14050cb60` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnChangePureBeingMode` | NetAvatar | `0x14050cd60` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnChangeRoleSkin` | NetAvatar | `0x14050cff0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnChangeRoleIcon` | NetAvatar | `0x14050cef0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnAction` | NetAvatar | `0x14050bbe0` | Existing session/social/trade/modern handler |
+| `OnInvis` | NetAvatar | `0x14050e180` | Existing session/social/trade/modern handler |
+| `OnDataConfig` | NetAvatar | `0x14050d630` | Existing session/social/trade/modern handler |
+| `OnCountryState` | NetAvatar | `0x14050d390` | Existing session/social/trade/modern handler |
+| `OnSuperSupportState` | NetAvatar | `0x140512810` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnWepSfx` | NetAvatar | `0x1405169e0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnRaceStart` | NetAvatar | `0x140510e20` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnRaceEnd` | NetAvatar | `0x140510e10` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnCountdownStart` | NetAvatar | `0x14050d330` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnCountdownEnd` | NetAvatar | `0x14050d310` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `SetRespawnPos` | NetAvatar | `0x1405225e0` | Existing session/social/trade/modern handler |
+| `OnChallengeFlags` | NetAvatar | `0x14050cae0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnSetFriendOfWorldOwner` | NetAvatar | `0x140511e00` | Existing session/social/trade/modern handler |
+| `OnFactionDataChanged` | NetAvatar | `0x14050d920` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnGuildDataChanged` | NetAvatar | `0x14050e040` | Existing session/social/trade/modern handler |
+| `OnMadHatterUpdate` | NetAvatar | `0x14050f230` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnTeaSoakedUpdate` | NetAvatar | `0x140512860` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnBalloonBunnyUpdate` | NetAvatar | `0x14050c750` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnDisguiseChanged` | NetAvatar | `0x14050d860` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnAvatarBePaintBalled` | NetAvatar | `0x14050c4c0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnTileBePaintballed` | NetAvatar | `0x140512870` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnPaintTile` | NetAvatar | `0x14050f680` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnBillboardChange` | NetAvatar | `0x14050c810` | Existing session/social/trade/modern handler |
+| `OnTransmutateLinkDataModified` | NetAvatar | `0x1405140b0` | Existing session/social/trade/modern handler |
+| `OnFlagMay2019` | NetAvatar | `0x14050dcc0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnSetSpikeCheck` | NetAvatar | `0x1405124b0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `BombDetonated` | NetAvatar | `0x1405047d0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnPianoWingsUpdate` | NetAvatar | `0x14050f7c0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnDaylightDragon` | NetAvatar | `0x14050d6a0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnRiftCape` | NetAvatar | `0x140511060` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnRiftWings` | NetAvatar | `0x140511070` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnInfinityCrown` | NetAvatar | `0x14050e160` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnInfinityAura` | NetAvatar | `0x14050e150` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnInfinityWeapon` | NetAvatar | `0x14050e170` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnBannerBandolier` | NetAvatar | `0x14050c7a0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnEqAura` | NetAvatar | `0x14050d8d0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnMusicalMaestro` | NetAvatar | `0x14050f290` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnMinokawaWings` | NetAvatar | `0x14050f280` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnScarfOfSeasons` | NetAvatar | `0x140511080` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnCernuousMask` | NetAvatar | `0x14050cad0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnHitVFX` | NetAvatar | `0x14050e110` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnPineapplePizzaPaddleUpdate` | NetAvatar | `0x14050f860` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnAddRemoveItemTag` | NetAvatar | `0x14050c290` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnItemVariablesHasChanged` | NetAvatar | `0x14050e1c0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnSetItemTransform` | NetAvatar | `0x140511e50` | Existing session/social/trade/modern handler |
+| `OnClearItemTransforms` | NetAvatar | `0x14050d280` | Existing session/social/trade/modern handler |
+| `OnFashionShowUpdate` | NetAvatar | `0x14050dc00` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnRender` | GameLogicComponent | `0x14055c740` | Ignored: component lifecycle entry, not a server message |
+| `OnUpdate` | GameLogicComponent | `0x140562680` | Ignored: component lifecycle entry, not a server message |
+| `OnReconnect` | GameLogicComponent | `0x14055c4e0` | Effect: disconnect and rerun the login at once |
+| `OnSpawn` | GameLogicComponent | `0x14055f5c0` | Existing session/social/trade/modern handler |
+| `OnLogout` | GameLogicComponent | `0x14055acf0` | Effect: Kill (`action\|quit`, disconnect, no reconnect); arg0 != 0 sets `clear_login_data` |
+| `OnRemove` | GameLogicComponent | `0x14055c630` | Existing session/social/trade/modern handler |
+| `OnConsoleMessage` | GameLogicComponent | `0x140559290` | Existing session/social/trade/modern handler |
+| `OnSDBroadcast` | GameLogicComponent | `0x14055c8e0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnTalkBubble` | GameLogicComponent | `0x140560f20` | Existing session/social/trade/modern handler |
+| `OnTextOverlay` | GameLogicComponent | `0x140561f50` | Existing session/social/trade/modern handler |
+| `OnPersistentNPCMessage` | GameLogicComponent | `0x14055be10` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnPersistentNPCMessageInputDependent` | GameLogicComponent | `0x14055bf20` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnClearNPCMessage` | GameLogicComponent | `0x140559160` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnFTUECameraLock` | GameLogicComponent | `0x140559f80` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnTutorialArrow` | GameLogicComponent | `0x140562300` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnClearTutorialArrow` | GameLogicComponent | `0x140559170` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnClearAllTutorialArrows` | GameLogicComponent | `0x140559150` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnDailyRewardRequest` | GameLogicComponent | `0x140559930` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnWinterRallyRequest` | GameLogicComponent | `0x140563810` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnCardBattleDialogRequest` | GameLogicComponent | `0x140558e30` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnDailyChallengeRequest` | GameLogicComponent | `0x140559450` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnResetInventoryPosRequest` | GameLogicComponent | `0x14055c8a0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnActivateMenusRequest` | GameLogicComponent | `0x1405532f0` | Ignored: 5.63 handler is a bare `ret` |
+| `OnHideMenusRequest` | GameLogicComponent | `0x14055a890` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnAutoSetChatToWorldRequest` | GameLogicComponent | `0x140558c40` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnFTUEWorldSwitchSetActive` | GameLogicComponent | `0x14055a130` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnWorldMenuFTUEMessageRequest` | GameLogicComponent | `0x140563940` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `FTUESetBeginingState` | GameLogicComponent | `0x14054d3e0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `FTUESetLastState` | GameLogicComponent | `0x14054d4c0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `FTUESetInventoryUIHeightPercent` | GameLogicComponent | `0x14054d420` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `CloseWorldMenuFTUEMessage` | GameLogicComponent | `0x14054c280` | Ignored: 5.63 handler is a bare `ret` |
+| `ShowStartFTUEPopup` | GameLogicComponent | `0x14056cba0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnStoreRequest` | GameLogicComponent | `0x140560580` | Existing session/social/trade/modern handler |
+| `OnSurveyRequest` | GameLogicComponent | `0x140560dd0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnStorePurchaseResult` | GameLogicComponent | `0x1405604d0` | Existing session/social/trade/modern handler |
+| `OnZoomCamera` | GameLogicComponent | `0x140563980` | Existing session/social/trade/modern handler |
+| `OnPinchMod` | GameLogicComponent | `0x14055c210` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnHelpRequest` | GameLogicComponent | `0x14055a4b0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnCommunityHubRequest` | GameLogicComponent | `0x1405591a0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnUbiclubRequest` | GameLogicComponent | `0x140562570` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnFailedToEnterWorld` | GameLogicComponent | `0x14055a170` | Existing session/social/trade/modern handler |
+| `SetHasGrowID` | GameLogicComponent | `0x14056bee0` | Existing session/social/trade/modern handler |
+| `SetHasAccountSecured` | GameLogicComponent | `0x14056bea0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `GrowIDChanged` | GameLogicComponent | `0x14054e470` | Existing session/social/trade/modern handler |
+| `SetShowChatOnlyFromFriends` | GameLogicComponent | `0x14056c800` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnSetBux` | GameLogicComponent | `0x14055eaa0` | Existing session/social/trade/modern handler |
+| `OnSetDungeonToken` | GameLogicComponent | `0x14055f0b0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnSetVouchers` | GameLogicComponent | `0x14055f480` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnParticleEffect` | GameLogicComponent | `0x14055b8e0` | Existing session/social/trade/modern handler |
+| `OnParticleEffectV2` | GameLogicComponent | `0x14055ba10` | Stored + log (no V2 emitter system; also built from game packet 36) |
+| `OnItemEffect` | GameLogicComponent | `0x14055a930` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnAddNotification` | GameLogicComponent | `0x140558ba0` | Existing session/social/trade/modern handler |
+| `OnStartTrade` | GameLogicComponent | `0x140560420` | Existing session/social/trade/modern handler |
+| `OnForceTradeEnd` | GameLogicComponent | `0x14055a2d0` | Existing session/social/trade/modern handler |
+| `OnTradeStatus` | GameLogicComponent | `0x1405620b0` | Existing session/social/trade/modern handler |
+| `OnPartyUIUpdate` | GameLogicComponent | `0x14055bb50` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnDisableRemoveIAPScreen` | GameLogicComponent | `0x140559a80` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnToggleBetaMode` | GameLogicComponent | `0x140561fd0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnSetBetaMode` | GameLogicComponent | `0x14055e870` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnSetBetaSilent` | GameLogicComponent | `0x14055e9a0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnSendIAPConfirmation` | GameLogicComponent | `0x14055e790` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnSetBaseWeather` | GameLogicComponent | `0x14055e7d0` | Existing session/social/trade/modern handler |
+| `OnSetCurrentWeather` | GameLogicComponent | `0x14055ee10` | Existing session/social/trade/modern handler |
+| `OnRestorePurchases` | GameLogicComponent | `0x14055c8b0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnPlanterActivated` | GameLogicComponent | `0x14055c360` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnMagicCompassTrackingItemIDChanged` | GameLogicComponent | `0x14055b410` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnEmoticonDataChanged` | GameLogicComponent | `0x140559e90` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnPaw2018SkinColor1Changed` | GameLogicComponent | `0x14055bd90` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnPaw2018SkinColor2Changed` | GameLogicComponent | `0x14055bdd0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnSetRoleSkinsAndTitles` | GameLogicComponent | `0x14055f2d0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnAchievementCompleted` | GameLogicComponent | `0x1405532b0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnAchievementProgress` | GameLogicComponent | `0x1405532e0` | Ignored: 5.63 handler is a bare `ret` |
+| `onShowCaptcha` | GameLogicComponent | `0x140573090` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnCaptchaFailed` | GameLogicComponent | `0x140558e20` | Ignored: 5.63 handler is a bare `ret` |
+| `OnClashEventIsActiveChanged` | GameLogicComponent | `0x140559110` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnUbiClubRewardGiven` | GameLogicComponent | `0x140562560` | Ignored: 5.63 handler is a bare `ret` |
+| `InviteEnterFailed` | GameLogicComponent | `0x140552240` | Ignored: 5.63 handler is a bare `ret` |
+| `OnWrongDetails` | GameLogicComponent | `0x140563970` | Ignored: 5.63 handler is a bare `ret` |
+| `OnFriendOnlineID` | GameLogicComponent | `0x14055a2f0` | Ignored: 5.63 handler is a bare `ret` |
+| `OnThrowToStartMenu` | GameLogicComponent | `0x140561fc0` | Ignored: 5.63 handler is a bare `ret` |
+| `OnAchievementListLogon` | GameLogicComponent | `0x1405532d0` | Ignored: 5.63 handler is a bare `ret` |
+| `OnOpenTapjoyTV` | GameLogicComponent | `0x14055b860` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnUpdatePVENPC` | GameLogicComponent | `0x1405632b0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnCorrectNPCPos` | GameLogicComponent | `0x140559410` | Ignored: 5.63 handler is a bare `ret` |
+| `OnActivatePVENPCManager` | GameLogicComponent | `0x140553800` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `NPC_target_update` | GameLogicComponent | `0x140563310` | Ignored: 5.63 handler is a bare `ret` |
+| `OnDeactivatePVENPCManager` | GameLogicComponent | `0x140559a60` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnTodaysDate` | GameLogicComponent | `0x14055c3f0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnReceivedZodiacMode` | GameLogicComponent | `0x14055c490` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnSetMissionTimer` | GameLogicComponent | `0x14055f190` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnShowDialogMessage` | GameLogicComponent | `0x14055f560` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnHideDialogMessage` | GameLogicComponent | `0x14055a7c0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnStorylineStatsUpdate` | GameLogicComponent | `0x140560c90` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnEndMission` | GameLogicComponent | `0x14055b460` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `HideTimer` | GameLogicComponent | `0x14055a8d0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `HideWOTDCoin` | GameLogicComponent | `0x14055a910` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `ShowWOTDCoin` | GameLogicComponent | `0x14055f5b0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnDisabledParticleList` | GameLogicComponent | `0x140559a90` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnUpdateRespawnTimeout` | GameLogicComponent | `0x140563320` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnUpdateThanksGivingBossUI` | GameLogicComponent | `0x140563360` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `CrashTheGameClient` | GameLogicComponent | `0x140559420` | Logged only (native deliberately crashes) |
+| `OnPlayerLeveledUp` | GameLogicComponent | `0x14055c3e0` | Existing session/social/trade/modern handler |
+| `OnSendFavItemsList` | GameLogicComponent | `0x14055a390` | Existing session/social/trade/modern handler |
+| `OnFavItemUpdated` | GameLogicComponent | `0x14055a240` | Existing session/social/trade/modern handler |
+| `OnRequestNativeAppReview` | GameLogicComponent | `0x14055c880` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnTriggerCrashlyticsNFE` | GameLogicComponent | `0x140562180` | Logged only (crash reporting is out of scope) |
+| `OnSendToServer` | ConnectionScreenController | `0x140ae6680` | Existing session/social/trade/modern handler |
+| `OnReconnect` | ConnectionScreenController | `0x140ae6b70` | Effect: disconnect and rerun the login at once |
+| `OnRequestHoustonPricing` | OnlineGameController | `0x140b0d440` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnRequestWorldSelectMenu` | OnlineGameController | `0x140b0d310` | Existing session/social/trade/modern handler |
+| `OnReconnect` | OnlineGameController | `0x140b0d8a0` | Effect: disconnect and rerun the login at once |
+| `OnLogout` | OnlineGameController | `0x140b0d9d0` | Effect: Kill (`action\|quit`, disconnect, no reconnect); arg0 != 0 sets `clear_login_data` |
+| `OnSendToServer` | OnlineGameController | `0x140b0d1e0` | Existing session/social/trade/modern handler |
+| `OnSuperMainStartAcceptLogonHrdxs47254722215a` | OnlineGameController | `0x140b0daf0` | Existing session/social/trade/modern handler |
+| `OnRedirectServer` | OnlineGameController | `0x140b0e060` | Effect: stores openBetaParams (server, port, token), Kill, reconnect at once (direct connect to that server is not wired: the runtime reruns discovery) |
+| `OnToggleBetaMode` | OnlineGameController | `0x140b0d1f0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnSetBetaMode` | OnlineGameController | `0x140b0db00` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnSetBux` | OnlineGameController | `0x140b0da70` | Existing session/social/trade/modern handler |
+| `OnSetNpcXMLIndexes` | OnlineGameController | `0x140b0d6a0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnSetDungeonXMLIndexes` | OnlineGameController | `0x140b0d850` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnSetDungeonWorldInfo` | OnlineGameController | `0x140b0d6c0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `HidePearlCurrency` | OnlineGameController | `0x140b0dad0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `ShowPearlCurrency` | OnlineGameController | `0x140b0d490` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnSetPearl` | OnlineGameController | `0x140b0d2c0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnSendSeedDiaryData` | OnlineGameController | `0x140b0dd40` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnOverrideGDPRFromServer` | OnlineGameController | `0x140b0d560` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnSetFeatureEnableFlags` | OnlineGameController | `0x140b0d420` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnWeatherMachineChanged` | OnlineGameController | `0x140b0dcb0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnDialogRequest` | DialogController | `0x140b4b300` | Existing session/social/trade/modern handler |
+| `OnDialogRequestRML` | DialogController | `0x140b4b2f0` | Existing session/social/trade/modern handler |
+| `OnRequestWorldSelectMenu` | WorldSelect | `0x140b56800` | Existing session/social/trade/modern handler |
+| `OnDialogRequest` | WorldSelect | `0x140b566b0` | Existing session/social/trade/modern handler |
+| `OnFailedToEnterWorld` | WorldSelect | `0x140b56820` | Existing session/social/trade/modern handler |
+| `OnSetDungeonSouls` | DungeonWorldUIController | `0x140b77d20` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnModDungeonSouls` | DungeonWorldUIController | `0x140b77ce0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnEventButtonDataSet` | EventsDataController | `0x140b82d40` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnFtueButtonDataSet` | EventsDataController | `0x140b82f20` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnActiveAuctionUpdate` | EventsDataController | `0x140b82d60` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnActiveAuctionUpdate` | AuctionBlockBidController | `0x140b8f800` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnRequestAuctionPage` | AuctionController | `0x140b99430` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnDungeonRankData` | Dungeon rank | `0x140bb2450` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnDungeonChallengeActivate` | Dungeon challenge | `0x140bbe5c0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnDungeonChallengeGiveUp` | Dungeon challenge | `0x140bbdfa0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnRequestMailPage` | MailBoxController | `0x140bd48c0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnRequestClaimMailReward` | MailBoxController | `0x140bd48d0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnRequestReadMailMsg` | MailBoxController | `0x140bd48b0` | Ignored: 5.63 handler is a bare `ret` |
+| `OnRequestClaimRewardsMany` | MailBoxController | `0x140bd49e0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnRequestClaimMailReward` | Mail | `0x140bd6580` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnNightMarketPurchaseResult` | NightMarket | `0x140bdbf20` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnNightMarketRerollResult` | NightMarket | `0x140bdbd90` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnSetClothing` | Wardrobe | `0x140bfe680` | Existing session/social/trade/modern handler |
+| `OnWardrobePresetUpdate` | WardrobeSaveLoadUiController | `0x140c04200` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnWorldLockStorageResponse` | WorldLockStorageController | `0x140c0ba80` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+
+### 6.1 Packet types, game packets and text actions (5.63)
+
+- `ProcessPacket` 0x140429120, jump table 0x14042966c: type 5 (0x1404293c1) converts the
+  text (0x140680160) and calls the client's message signal with `[text, uint 5]`; type 9
+  (0x1404295b0 -> 0x140abc3f0) and 10 (0x1404295c9 -> 0x140abb030) pass `data+4, len-4` to
+  the world snapshot state/event readers; type 12 (0x140429590 -> 0x140abc290) only when
+  `len > 4`, `CheckServerProtocol() >= 0xe5` and 0x140552a30 returns true; 2, 8, 11 are
+  unknown and logged. The client keeps the type 5 text and the last 9/10/12 body.
+- Game packet 29 (0x140564636): OnSetPos(+0x18) on the avatar with net ID +4; for the local
+  avatar (`NetAvatar+0x128 == 0`, 0x140552320) OnZoomCamera(10000.0, 1000); OnSetFreezeState(0);
+  PlayPositioned `audio/door_open.wav` when +0x14 == 0, `audio/teleport.wav` when 1.
+  Implemented.
+- 36 builds `OnParticleEffectV2(uint +4, vec2 +0x18, float +0x28, float +0x20)` with the
+  header delay (implemented as a callback, stored). 37 stores byte +1 and int +4 when +4 != 0;
+  38 stores the tile value with a 30 s expiry; 40 puts item +0x14 into the first empty quick
+  slot 1-3 unless the item type is 0x14 (0x140688750 writes PlayerItems+0x50). 39 loads the
+  extension as player-tribute data and writes `player_tribute.dat` (the client writes its own
+  cache, never the game's). 19, 27, 28, 31, 32, 33, 41, 42 are stored only.
+- `play_music` (OnTextGameMessage 0x140561471): `file|`, `delayMS|`; `stop` clears GameLogic+0x318
+  and calls StopMusic 0x140c0c980, otherwise SendGame type 0x14 PLAY_MUSIC. `add_notification`
+  (0x14056169b): `imageFile|`, `msg|`, `audioFile|`, `delayMS|` -> `OnAddNotification([imageFile,
+  msg, audioFile])` after delayMS, then `OnAddLog([msg])` 1000 ms later (0x140561a55), which is
+  unregistered. 5.43 is identical.
+
+### 6.2 Acceptance slots 5 and 6, tribute
+
+- 5.63 `OnInitialLogonAccepted` 0x140b08360: slot 5 is split on `|`, each token on `=`.
+  Before the token loop the server protocol is reset to 15 (`SetServerProtocol` 0x14039b820,
+  App+0xdc0, called at 0x140b0889d); `proto` sets it (0x140b08c6c..0x140b08c9d) and, when
+  >= 0x89, `enable_msg_icon`. App+0xdc0 is the field packet 17 compares with 44, so the
+  acceptance value replaces the `server_data.php` value. Other keys found:
+  `use_beta_files`, `use_mod_beta_files`, `choosemusic`, `game_theme`, `active_holiday`,
+  `wing_week_day`, `server_tick`, `clash_active`, `drop_lavacheck_faster`, `isPayingUser`,
+  `usingTransmutationIcon`, `usingIgnoreSeal`, `usingStoreNavigation`, `enableInventoryTab`,
+  `exclusiveInventoryTabs`, `enableInventoryTabExculseMobile`, `bigBackpack`, `eventButtons`
+  (0x14054df90 at 0x140b0931d) and `m_clientBits` (only with protocol >= 0xcb, 0x140b09689).
+  The client parses all tokens, applies `proto` and keeps `server_tick` (with the client
+  clock) and `m_clientBits`; the rest are stored.
+- Slot 6 is the server player-tribute hash. 5.63 `ConnectOnLogonAccepted` (0x140b0531b
+  `player_tribute.dat`, 0x140b0584f..0x140b058b1): with a nonzero hash that differs from the
+  `HashString` of the cached file it sends `action|refresh_player_tribute_data\n`; a match
+  loads the file. 5.43 (141110c50) does this only on the `logonMode < 2` (item-check) path,
+  after `refresh_item_data`. Implemented the same way.
+
+### 6.3 OnRedirectServer, OnLogout, enter_game values
+
+- OnlineGameController `OnLogout` 0x140b0d9d0 (as 5.43): arg0 uint, default 0; nonzero calls
+  ClearUserLoginData (0x1408408b0/0x14080c6a0); then PopController (0x140ad40e0).
+  GameLogicComponent `OnLogout` 0x14055acf0 logs "OnLogout: Clear data", calls
+  `ENetClient::Kill` 0x140428ee0 and clears world data.
+- OnlineGameController `OnRedirectServer` 0x140b0e060: openBetaParams (context+0xa0 -> +0x500):
+  server = arg0 string, port = arg1 stored as int (5.43 converts a float), loginToken = arg2
+  (+0x28). It then calls GameLogic OnLogout with uint 0 and pushes a new
+  ConnectionScreenController (0x140b022d0 / 0x1408112a0). In 5.43 the controller's OnShow
+  connects straight to `openBetaParams.server` with the token instead of running discovery;
+  no 5.63 read of that field was found in the controller, so that part is 5.43 only.
+- Long `enter_game` (5.63 0x140b04ba5..0x140b04ca7): `crossplaySetting|` is followed by an
+  ostringstream that receives the literal 0 (`xor edx,edx` at 0x140b04be4 before 0x140391710),
+  as in 5.43; `invitedWorld|` is followed by an empty string in 5.43. The captured
+  `invitedWorld|\ncrossplaySetting|0` therefore matches the constants; the 5.63
+  `invitedWorld` operand was not traced to the end.
+- `aat`: not traced further (transfer builder 0x140812790 reads +0x68); left at 2.
+- `fz`/`zf`: not recomputed. They derive from the running executable (size and HashString),
+  and the shipped 5.63 EXE is packed, so the dump cannot reproduce the file bytes; the 5.62
+  values stay, as recorded in `5.63-check-networking.md`.
+
+## Implementation status (networking)
+
+| Item | Status | 5.63 verification |
+|---|---|---|
+| Registry table and handling of all registered names | Done: 219 rows; Existing / Effect / Stored / Empty / Internal (`server_calls.rs`, `CALLS`) | Registrations and handler addresses read from the 5.63 dump; handler semantics of Stored names not reconstructed |
+| Stored names (144) | Partial: arguments kept and logged; the features (FTUE, missions, dungeon, auction, mail, night market, beta mode, currencies other than gems, PvE, etc.) are not drawn | Addresses only |
+| OnLogout | Done (Kill + clear-login flag); the runtime does not consume `clear_login_data` yet | 5.63 bodies read |
+| OnRedirectServer | Partial: target stored, Kill, immediate reconnect; the runtime still reruns discovery instead of connecting to the stored server | 5.63 body read; direct connect 5.43 only, unverified in 5.63 |
+| OnReconnect (server-sent) | Done: disconnect and immediate re-login | Static; not runtime-verified |
+| CrashTheGameClient / OnTriggerCrashlyticsNFE | Logged only by design | 5.63 |
+| Packet type 5 | Partial: text kept in `server.error_text`, not shown (the signal's UI consumer is not recovered) | 5.63 |
+| Packet types 9 / 10 / 12 | Partial: last body kept; snapshot readers not reconstructed | 5.63 dispatch read |
+| Game packet 29 | Done | 5.63 |
+| Game packet 36 | Done as a scheduled OnParticleEffectV2 call; no V2 particles drawn | 5.63 |
+| Game packets 37 / 38 | Partial: state kept; arrow/tile highlight not drawn | 5.63 dispatch read |
+| Game packet 39 | Done: data kept and written to this client's cache | 5.63 |
+| Game packet 40 | Partial: `ftue_quick_slot` implemented and tested; the HUD (owner of the quick slots) does not read `server.ftue_quick_item` yet | 5.63 |
+| Game packets 19, 27, 28, 31-33, 41, 42 | Partial: last packet kept and logged; 35 is handled by the interaction code (HandleSpecialEvent) when a world is loaded | Dispatch targets only |
+| play_music | Done: `server.music` queue (Play at delay / Stop), drained in `runtime.rs` into `sound::play_music`/`stop_music` (sound-agent wiring) | 5.63 |
+| add_notification | Done (delayed OnAddNotification; OnAddLog dropped as in 5.63) | 5.63 |
+| Acceptance slot 5 settings | Done for `proto` (server protocol, default 15), `server_tick`, `m_clientBits`; other tokens stored | 5.63 |
+| Acceptance slot 6 / refresh_player_tribute_data | Done | 5.63 |
+| OnRedirectServer / OnLogout bodies, enter_game values | Documented (§6.3) | invitedWorld operand partly traced |
+| aat source | Not done: not traced in the time available | — |
+| fz / zf | Not changed: not provable from the packed EXE | — |
+
+Tests: `client/src/network/server_calls_tests.rs` (12 tests).

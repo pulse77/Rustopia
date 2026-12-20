@@ -143,3 +143,43 @@ section 3) · Rust-only 6 (section 2, end of table).
   - the full 8.5 KB `WorldRenderer::DrawObject` (seed, gem and quantity-label paths).
 - The ingredient zeroing, the "Illegal item" clamping and the object-item → 2 clamp are read from the decompile and were not checked in the disassembly.
 - 5.43 is neither the target (5.63) nor the runtime-traceable reference (2.994). None of the "Match" rows establishes 5.63 parity on its own.
+
+## Implementation status (world data)
+
+Static 5.63 verification used the runtime dump (`Growtopia-5.63-runtime-*.analysis.bin`, file offset = RVA)
+with capstone; no game, server or live connection was run. Metadata authority:
+`%LOCALAPPDATA%\Growtopia\cache\items.dat`, read in place: version 27, 16,622 items, 5,812,246 bytes,
+SHA-256 `19d38a61529fe774ebd31355ec2c7459e9b76f830dd9aa4f833c276503ea8625` (2026-12-17 cache).
+
+| # | Item | Status | 5.63 verification |
+|---|---|---|---|
+| 1a | Unknown tile fg/bg → 0, keep loading; logged per tile (`world::take_load_notes`, drained and logged by `network/session.rs` for map loads and tile updates 5/6; first 8 kept, rest counted) | done | confirmed: Tile::Serialize 14069bde0 → SetItemID(0) 14069ce00, "Illegal item %d in %s" |
+| 1b | Unknown dropped-object item → 2, logged with uid | done | confirmed: WorldObject::Serialize 1406b50a0 (native does not log) |
+| 1c | Tile-extra kind 0 = no extra (flag 1 cleared; guild/starship trailer still read) | done | confirmed: TileExtra::Serialize 1406adc70 default case; Tile::Serialize deletes type-0 extra. Kinds > 82 and kinds with no recovered body stay explicit errors |
+| 2a | Tile::Set flag rewrite on received tiles: empty fg clears 0x4/0x40/0x80/0x200; locks and doors (types 3, 13) keep 0x1fff (covers the 0xe000 lock strip); extra-owning types / guild items force flag 1 (logged when the server left it clear) | done | confirmed: Tile::Set 14069c340, jump table 0x69cab8/0x69cac4, IsMainDoor 1406695e0, IsDataBedrock 1406689c0 (adds 16208) |
+| 2b | Burning-tile count (`World::fires_lit`, computed from flag 0x1000) | done | confirmed: WorldTileMap::Serialize 1406c4020 |
+| 2c | Darkened tiles (`Tile::darkened`: fg or bg visual effect 33/41) | done (state exposed; renderer not wired) | confirmed: IsDarkened 1406688d0, WorldTileMap::Serialize |
+| 2d | Containment Field Node (6084) post-load reset: flag 0x40 off, otherData 0 | done for kind-67 bodies | loop confirmed in 5.63 World::LoadFromMem (140ed7aac); node membership (6084 via OnTileCreated) is 5.43 only, unverified in 5.63 |
+| 2e | Rest of Tile::Set (damage reset, effect timer, collision, per-type OnAdd hooks) | partial | Tile::Set confirmed; only the flag/extra effects above are modelled at load |
+| 3a | Guild branch of HasKeyToLock (`TileExtra::permits_viewer`, `AccessViewer`) | done | confirmed: 1406aca00 identical to 5.43. Client has no guild id/role source yet, so `AccessViewer::user` uses native defaults -1/-1 |
+| 3b | Friends Entrance (`friends_entrance_admits`, collision type 13 in `solid_for_viewer`, world owner from the world lock) | done | confirmed: 1406ad990. Friend-of-owner flag (NetAvatar +0x37e0) has no client source yet; defaults to false |
+| 4a | FinalizeGrowth for Known extras (`TileExtra::finalize_growth`, `Tile::extra_at`): skip set, count-down kinds 27/38/50, Tamagotchi (31/action 72), Fishgotchi (61/action 109), kind 55 payout, others count up | done (pure functions; nothing renders them yet) | confirmed: 1406abf10 and ModGrowth 1406adb10 match 5.43. Applied once over the whole interval since receipt; kinds whose growth is not on the wire report none |
+| 4b | Bloom progress with 3200/3202 (EffectTimeMS = `audio_volume`) and 10656 (otherData/(denominator/60)) (`Tile::fruit_bloom_progress`) | done (not yet called by tile_visuals) | confirmed: 140695720, SecondsToBloom 140697d00 (+0xd4), EffectTimeMS 140694ec0 (+0x164) |
+| 4c | Kind 37 body order: name, count, growth, list | done | confirmed in TileExtra::Serialize case 37 |
+| 5a | v19 random sprite swap incl. chance; v20/v21 one byte each (fixes the v21 two-byte read for v20 catalogs); v22 description; v23 splice pair now fills `ingredients`; v24 slip type; v25/v26/v27 | done (`ItemInfo::modern_fields`, `ModernItemFields`) | confirmed: ItemInfo::Serialize 140674440 offsets; installed v27 catalog cross-check test lines all fields up. Renderer use of mPosMod confirmed (140470069/140470931); mChance is read elsewhere (14072a926 etc., unexamined) |
+| 5b | Named v12..v18 fields (extra slots, light range, original item ID, chair info, config name, hit particle, config checksum) | done (names from 5.43) | layouts confirmed by the same function; v25 string+u32 and v27 string have no 5.43 names |
+| 5c | Lock tail names (`m_playerMinEntryLevel`, `m_sessionTimeLimit`) | not done in code (still `modern_tail` bytes) | 5.43 only, unverified in 5.63 |
+| 6a | Pickup-box exclusion: 611 (not 615) and 12250 (`dropped_items::dont_draw_frame`) | done | confirmed: DontDrawFrame 14065be50. Per-item dontDrawFrame flag (+0x134) comes from the server's NOFRAME config in 5.43, not items.dat; treated as clear |
+| 6b | Objects inside closed chest/pinata/lab tiles not drawn (`hidden_in_container`) | done | confirmed: DrawObject 14045a39f..14045a3df (tile collision 4, flag 0x40 clear, types 32/35/39) |
+| 7a | CBOR component decoding (`world::component::Cbor`, `Tile::component_value`, 5.43 key lists per class) | partial | bytes kept as before; decoder generic. Key names are 5.43 only, unverified in 5.63; roots and 16094 have no recovered key list; no component drives behaviour yet |
+| 7b | World snapshot packets (types 9/10) | partial | decoders in `world::snapshot` follow 5.43 DeSerialize (140b9e640/140b9e420). 5.63 still dispatches both types (140429120 → 140abc290 / 140abc3f0) but the record layouts are 5.43 only, unverified in 5.63; not wired into the session and nothing consumes them |
+
+Tests: `world_data_tests.rs` (repairs and logging, kind 0, Tile::Set flags, darkness, containment
+nodes, guild/Friends Entrance access, growth clocks, bloom progress, kind 37), items.rs
+`modern_field_tests` (fixtures v12..v26 and the installed catalog, skipped when absent),
+`dropped_items` exclusion and container tests, `world_component`/`world_snapshot` decoder tests.
+
+Still open: guild/friend state sources for the viewer, wiring bloom progress and darkness into
+rendering, the remaining Tile::Set side effects, guild trailers after tree/provider/heart-monitor
+extras (still an explicit error), the 5.63 use of mChance, and 5.63 confirmation of the CBOR keys
+and snapshot layouts.

@@ -7,11 +7,46 @@ use crate::{
     save::Save,
 };
 
-pub const PERSONAL_MASKS: [u32; 9] = [0, 0x20, 1, 2, 0x40, 0x80, 4, 0x100, 8];
+/// Where a Personal Settings checkbox is stored.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Setting {
+    /// A bit of the `Client` uint (`App::SetClientSettingBit`, eClientSettingFlags).
+    Bit(u32),
+    /// Its own uint record with a default.
+    Var(&'static str, u32),
+    /// A `Client` bit and a uint record that both follow the box; the box shows the record.
+    BitAndVar(u32, &'static str, u32),
+}
+
+/// 5.63 Personal Settings, in the 5.43 `ParentalOptionsScreen` order (1405f8xxx).
+/// 5.63 has the same labels (`check_disablechat`, `onlyFriendsChat`,
+/// `check_no_profile_customization` strings) and no swear-filter or classic
+/// store box; the swear filter is set to 1 by Play instead (140b38db0).
+/// Bit values are from 5.43 eClientSettingFlags: 5.43 only, unverified in 5.63.
+pub const PERSONAL: [(&str, Setting); 10] = [
+    ("Disable chat messages", Setting::Bit(0x2000)),
+    ("Disable public broadcast messages", Setting::Bit(0x20)),
+    ("Show chat only from friends", Setting::Var("onlyFriendsChat", 0)),
+    ("Disable adding friends", Setting::Bit(2)),
+    (
+        "Enable profile customizations",
+        Setting::BitAndVar(0x400, "check_no_profile_customization", 1),
+    ),
+    ("Disable guild invites", Setting::Bit(0x40)),
+    ("Disable guild flag", Setting::Bit(0x80)),
+    ("Disable player text on signs and bulletin boards", Setting::Bit(4)),
+    ("Disable Billboard", Setting::Bit(0x100)),
+    ("Disable In App Purchase options", Setting::Bit(8)),
+];
+/// The IAP box is created only in-game with a GrowID and GDPR setting != 3.
+pub const IAP_INDEX: usize = 9;
+
 pub struct SecondaryState {
     pub personal_password: String,
     pub confirmation: String,
-    pub parental_flags: [bool; 9],
+    pub parental_flags: [bool; PERSONAL.len()],
+    /// Show the "Disable In App Purchase options" box (in-game with a GrowID).
+    pub show_iap: bool,
     pub privacy: bool,
     pub unlocked: bool,
     pub saved_password: String,
@@ -20,16 +55,58 @@ impl SecondaryState {
     pub fn new(save: &Save) -> Self {
         let saved_password = save.text("parentalpass");
         let flags = save.integer("Client", 0);
-        let mut parental_flags = PERSONAL_MASKS.map(|mask| flags & mask != 0);
-        parental_flags[0] = save.integer("swearFilter", 1) != 0;
+        let parental_flags = PERSONAL.map(|(_, setting)| match setting {
+            Setting::Bit(mask) => flags & mask != 0,
+            Setting::Var(key, default) | Setting::BitAndVar(_, key, default) => {
+                save.integer(key, default) != 0
+            }
+        });
         Self {
             personal_password: String::new(),
             confirmation: saved_password.clone(),
             parental_flags,
+            show_iap: false,
             privacy: true,
             unlocked: saved_password.is_empty(),
             saved_password,
         }
+    }
+    /// The Personal Settings OK handler (5.43 ParentalOptionsScreen OnOK).
+    /// Returns the message to show; the save is changed only when it succeeds.
+    pub fn apply(&mut self, save: &mut Save) -> Result<&'static str, &'static str> {
+        if self.personal_password != self.confirmation {
+            return Err("Your `5Personal Settings`` passwords don't match!");
+        }
+        save.set("parentalpass", 2, self.personal_password.as_bytes().to_vec());
+        let mut flags = save.integer("Client", 0);
+        for (i, (_, setting)) in PERSONAL.iter().enumerate() {
+            if i == IAP_INDEX && !self.show_iap {
+                continue;
+            }
+            let on = self.parental_flags[i];
+            let mut bit = |mask: u32| {
+                if on {
+                    flags |= mask
+                } else {
+                    flags &= !mask
+                }
+            };
+            match *setting {
+                Setting::Bit(mask) => bit(mask),
+                Setting::Var(key, _) => save.set(key, 5, (on as u32).to_le_bytes().to_vec()),
+                Setting::BitAndVar(mask, key, _) => {
+                    bit(mask);
+                    save.set(key, 5, (on as u32).to_le_bytes().to_vec());
+                }
+            }
+        }
+        save.set("Client", 5, flags.to_le_bytes().to_vec());
+        self.saved_password = self.personal_password.clone();
+        Ok(if self.personal_password.is_empty() {
+            "Changes saved. (no password active)"
+        } else {
+            "Changes saved. (password active)"
+        })
     }
 }
 
@@ -286,20 +363,10 @@ pub fn compose(c: &mut Canvas, res: &Resources, v: &View, state: &SecondaryState
                 );
                 top += size + y(28.);
             }
-            for (i, label) in [
-                "Filter inappropriate language",
-                "Disable public broadcast messages",
-                "Show chat only from friends",
-                "Disable adding friends",
-                "Disable guild invites",
-                "Disable guild flag",
-                "Disable player text on signs and bulletin boards",
-                "Disable Billboard",
-                "Disable In App Purchase options",
-            ]
-            .iter()
-            .enumerate()
-            {
+            for (i, (label, _)) in PERSONAL.iter().enumerate() {
+                if i == IAP_INDEX && !state.show_iap {
+                    continue;
+                }
                 let r = Rect {
                     x: x(5.),
                     y: top,
@@ -412,5 +479,40 @@ pub fn compose(c: &mut Canvas, res: &Resources, v: &View, state: &SecondaryState
             MUTED_BLUE,
             action,
         );
+    }
+}
+
+#[cfg(test)]
+mod personal_tests {
+    use super::*;
+
+    #[test]
+    fn personal_settings_read_and_write_5_63_records() {
+        let mut save = Save::default();
+        save.set("Client", 5, (0x2000u32 | 0x200 | 8).to_le_bytes().to_vec());
+        let mut state = SecondaryState::new(&save);
+        // Disable chat from its bit; profile customisation defaults to on.
+        assert!(state.parental_flags[0]);
+        assert!(!state.parental_flags[2]);
+        assert!(state.parental_flags[4]);
+        assert!(state.parental_flags[IAP_INDEX]);
+        state.parental_flags[0] = false;
+        state.parental_flags[2] = true;
+        state.parental_flags[4] = false;
+        state.parental_flags[IAP_INDEX] = false;
+        assert_eq!(state.apply(&mut save), Ok("Changes saved. (no password active)"));
+        // Classic store (0x200) is preserved; IAP is untouched outside the game.
+        assert_eq!(save.integer("Client", 0), 0x200 | 8);
+        assert_eq!(save.integer("onlyFriendsChat", 0), 1);
+        assert_eq!(save.integer("check_no_profile_customization", 1), 0);
+        assert!(save.get("swearFilter").is_none());
+        state.parental_flags[4] = true;
+        state.personal_password = "a".into();
+        state.confirmation = "b".into();
+        assert!(state.apply(&mut save).is_err());
+        assert_eq!(save.integer("Client", 0), 0x200 | 8);
+        state.confirmation = "a".into();
+        assert_eq!(state.apply(&mut save), Ok("Changes saved. (password active)"));
+        assert_eq!(save.integer("Client", 0), 0x200 | 8 | 0x400);
     }
 }

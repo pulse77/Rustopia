@@ -156,6 +156,144 @@ pub fn touch_item(active: u16, tile_editable: bool, owns_fist: bool) -> u16 {
     }
 }
 
+/// Touch-handler state the server drives on the local avatar (5.63 NetAvatar fields read by
+/// `HandleTouchAtWorldCoordinates` 14057c170).
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct TouchState {
+    /// Avatar +0x182 `m_bIsSuperMod`: written by SetSecurityStates (1405226e0, from OnSpawn
+    /// `smstate`, call 14055fc30) and OnDataConfig (14050d630, variant 1). It bypasses the
+    /// punch/build range (14057c685).
+    pub supermod: bool,
+    /// Avatar +0x1ac punch type: game packet 20 header byte 1 (SetCharacterState 140521904).
+    pub punch_type: u8,
+    /// Avatar +0x36e4 pet-battle ID >= 0 (touch gate 14057c1d6). Only the pet-battle start
+    /// (14082ad92) sets it; the rewrite has no pet battles, so it stays false.
+    pub pet_battle: bool,
+    /// GameLogic +0x3d4, set by `OnFTUEWorldSwitchSetActive` (handler 14055a130: variant 0
+    /// != 0); one half of IsInFTUE (1405522f0).
+    pub ftue_switch: bool,
+    pub adventure: Adventure,
+}
+
+/// `PUNCH_TYPE_MUSIC`: a FIST-type touch only starts the punch (14057c50b, OnPunchStart).
+pub const PUNCH_TYPE_MUSIC: u8 = 18;
+
+impl TouchState {
+    /// OnSpawn of the local avatar: a new NetAvatar starts with PUNCH_TYPE_NORMAL and takes
+    /// `smstate` through SetSecurityStates.
+    pub fn local_spawn(&mut self, spawn: &[u8]) {
+        let field = |key: &[u8]| {
+            spawn.split(|b| *b == b'\n').find_map(|line| {
+                line.strip_prefix(key)
+                    .and_then(|rest| rest.strip_prefix(b"|"))
+                    .map(|v| String::from_utf8_lossy(v).trim().parse::<i64>().unwrap_or(0))
+            })
+        };
+        self.supermod = field(b"smstate").is_some_and(|v| v != 0);
+        self.punch_type = 0;
+        self.pet_battle = false;
+    }
+}
+
+/// 5.63 `IsAdventureItem` (14062b930): 1694..1702 even, 4716 and 4738.
+pub fn adventure_item(id: u16) -> bool {
+    ((0x69e..=0x6a6).contains(&id) && id & 1 == 0) || matches!(id, 0x126c | 0x1282)
+}
+
+/// 5.63 `PlayerAdventure` (avatar +0x2f0): five held adventure-item tiles, stored as tile
+/// indices of the world they were set in.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct Adventure {
+    world: Vec<u8>,
+    slots: [Option<usize>; 5],
+}
+
+impl Adventure {
+    fn live(&self, world: &World) -> bool {
+        self.world == world.name
+    }
+    /// 5.63 `PlayerAdventure::HasItemID` (14062b8d0): a held tile's foreground is `id`.
+    pub fn has_item(&self, world: &World, id: u16) -> bool {
+        self.live(world)
+            && self
+                .slots
+                .iter()
+                .flatten()
+                .any(|&i| world.tiles.get(i).is_some_and(|t| t.foreground == id))
+    }
+    /// Game packet 35 (5.63 HandleSpecialEvent 140550e30), subtype byte 3 = 0: net-ID field
+    /// -1 resets (PlayerAdventure::Reset 14062ba30 clears flag 0x40 of held adventure
+    /// tiles); otherwise SetItem (14062bfc0) puts the tile at (+0x2c, +0x30) in slot
+    /// net-ID: a non-adventure tile is ignored; the old tile loses flag 0x40 and the new one
+    /// gains it. Subtypes 1-5 (brazier, idol, begin, robber, tomb gates) are not modelled.
+    pub fn special_event(&mut self, world: &mut World, b: &[u8]) -> Result<bool, String> {
+        if b.get(3) != Some(&0) {
+            return Ok(false);
+        }
+        if !self.live(world) {
+            *self = Self { world: world.name.clone(), ..Self::default() };
+        }
+        let slot = integer(b, 4)?;
+        if slot == -1 {
+            for i in self.slots.iter_mut().filter_map(Option::take) {
+                if let Some(tile) = world.tiles.get_mut(i) {
+                    if adventure_item(tile.foreground) {
+                        tile.flags &= !0x40;
+                    }
+                }
+            }
+            return Ok(true);
+        }
+        let Some(slot) = usize::try_from(slot).ok().filter(|s| *s < 5) else {
+            return Err("adventure slot outside 0..5".into());
+        };
+        let tile = index(world, [integer(b, 0x2c)?, integer(b, 0x30)?]).ok();
+        if tile.is_some_and(|i| !adventure_item(world.tiles[i].foreground)) {
+            return Ok(false);
+        }
+        if let Some(old) = self.slots[slot] {
+            if let Some(old) = world.tiles.get_mut(old).filter(|t| adventure_item(t.foreground)) {
+                old.flags &= !0x40;
+            }
+        }
+        if let Some(i) = tile {
+            world.tiles[i].flags |= 0x40;
+        }
+        self.slots[slot] = tile;
+        Ok(true)
+    }
+}
+
+/// 5.63 14057c42d..14057c4bc (5.43 LevelTouchComponent.c:266-287): a FIST-type tap on the
+/// Angry Adventure Gorilla 4712 while holding 1700, or on 7962 while holding 7960, with tile
+/// flag 0x40, sends RequestTileActivate (140568f20: packet 7 with the tile). Native then
+/// continues with the ordinary touch.
+pub fn adventure_activation(world: &World, adventure: &Adventure, tile: usize) -> bool {
+    let target = &world.tiles[tile];
+    target.flags & 0x40 != 0
+        && match target.foreground {
+            0x1268 => adventure.has_item(world, 0x6a4),
+            0x1f1a => adventure.has_item(world, 0x1f18),
+            _ => false,
+        }
+}
+
+/// The damaged action (7). 5.63 OnDamage (1403bcf10) sets action byte +0x2620 = 7 unless
+/// the avatar is dead (10); 5.43 AvatarRenderData::Update case 7 (AvatarRenderData.c:17557)
+/// returns it to 0 once the avatar is on the ground or underwater, so it lasts while a hurt
+/// avatar is airborne. The client has no action byte; a hurt flash (set with every hurt,
+/// `Player::hurt_visual`) while airborne stands in for it. The 5.63 end condition was not
+/// re-located: 5.43 only, unverified in 5.63.
+pub fn avatar_action(dead: bool, hurt_flash: f32, grounded: bool) -> u8 {
+    if dead {
+        AVATAR_ACTION_KILLED
+    } else if hurt_flash > 0. && !grounded {
+        AVATAR_ACTION_DAMAGED
+    } else {
+        0
+    }
+}
+
 /// 5.43 `Tile::IsEditable` (Tile.c:7250; 5.63 14069a130): the foreground item's
 /// `ItemInfo::IsEditable` flag (flags bit 1).
 /// TODO: the operating-table branch (disguised empty tile with OperatingTableData state 1)

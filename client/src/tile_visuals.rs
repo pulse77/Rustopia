@@ -394,7 +394,7 @@ pub fn timed_world_frame(
             // Zen Garden names its footprint cell directly; the others have it next to them.
             if item.texture_type == 5 {
                 let mut frame = [item.audio_volume, 0];
-                effect_pass(item, tile.flags & 0x40 != 0, now.as_millis() as u32, &mut frame);
+                effect_pass(item, tile.flags & 0x40 != 0, now.as_millis() as u32, false, &mut frame);
                 return frame;
             }
             frame[0] += 1;
@@ -417,7 +417,7 @@ pub fn timed_world_frame(
         }
         // 5.43 PickVisualOnTheFly 140ad8700: the background branch also falls through to the
         // shared effect pass at LAB_140ad9739 (WR.c:12761), with the background item.
-        effect_pass(item, tile.flags & 0x40 != 0, now.as_millis() as u32, &mut frame);
+        effect_pass(item, tile.flags & 0x40 != 0, now.as_millis() as u32, false, &mut frame);
         return frame;
     }
     let item = &db.records[tile.foreground as usize];
@@ -470,10 +470,14 @@ pub fn timed_world_frame(
                 frame[0] += u32::from(*face);
             }
         }
-        // Animals and other providers: busy, then ready to collect.
+        // Animals and other providers: busy, then ready to collect. 5.63 PVOTF `14047099e`:
+        // a ripe provider gets +2 only while its effect timer is idle and skips the effect pass.
         38 => {
             let ready = matches!(&tile.extra, Some(crate::world::TileExtra::Provider(clock)) if clock.fraction(item.grow_time) >= 1.);
             frame[0] += if timer > 0 { 1 } else if ready { 2 } else { 0 };
+            if ready {
+                return frame;
+            }
         }
         // The weather machine that is in charge lights up. Two machines keep their own state.
         41 | 81 | 89 | 134 => {
@@ -493,10 +497,27 @@ pub fn timed_world_frame(
         45 if item.id == 0x1268 => frame[0] += blink(400) + if active { 0 } else { 2 },
         45 if active && item.id != 0xebc => frame[0] += 1,
         46 => frame[0] += 2 * u32::from(active) + blink(500),
-        62 => return frame,
+        // Sungate (5.63 PVOTF case 0x2b, 5.43 WR.c:12407): one cell per lit obelisk (item 974
+        // with a running effect timer, CountObelisks 140ac1410) up to six; from seven on,
+        // cells 7/8 alternate every frame interval. The flag 0x40 and sound side effects are
+        // not reproduced.
+        43 => {
+            let lit = lit_obelisks(world, now);
+            frame[0] += if lit < 7 { lit } else { 7 + phase };
+        }
+        // 5.63 PVOTF case 0x3e (`14046f970`): with server protocol > 0x1d a vending machine
+        // whose flag 0x40 is clear shows the next cell, and the effect pass is skipped. The
+        // protocol is taken as modern when the world uses the modern serialization.
+        62 => {
+            if world.serialization.is_some() && !active {
+                frame[0] += 1;
+            }
+            return frame;
+        }
         // Solar Collector: ripe after a day.
         65 if extra_age(tile, 26, 1, now).is_some_and(|age| age >= 86_400) => frame[0] += 1,
-        71 | 82 if timer > 0 => frame[0] += 1,
+        // Spirit Storage. 5.63 PVOTF has no case for 71 (STEAM_ORGAN), nor did 5.43.
+        82 if timer > 0 => frame[0] += 1,
         90 if active => frame[0] += 16,
         // Fossil Prep Station counts down while it works.
         91 if active => {
@@ -528,29 +549,124 @@ pub fn timed_world_frame(
             frame[0] += if age == 3600 || full % 100 < age / 36 { 2 } else { 1 };
         }
         103 => frame[0] += extra_bytes(tile, 60).and_then(|b| b.get(4)).map_or(0, |&team| team.into()),
-        113 if extra_bytes(tile, 63).and_then(|b| b.last_chunk::<4>()).is_some_and(|b| i32::from_le_bytes(*b) > 0) => {
-            frame[0] += 2;
-        }
         _ => {}
     }
-    effect_pass(item, active, ms, &mut frame);
+    // Robots (113) with otherData > 0: +2, but only inside the ANIM branch of the effect pass.
+    let robot = item.action == 113
+        && extra_bytes(tile, 63).and_then(|b| b.last_chunk::<4>()).is_some_and(|b| i32::from_le_bytes(*b) > 0);
+    effect_pass(item, active, ms, robot, &mut frame);
     frame
 }
 
 /// Common effect pass after action and neighbour selection, shared by foregrounds and
 /// backgrounds (5.43 PVOTF LAB_140ad9739, WR.c:12761-12790). NEXT_FRAME_IF_ON (42) needs tile
 /// flag 0x40; ANIM/WAVEY_ANIM (4/10) skip types 11 and 39. 5.63 PickVisualOnTheFly
-/// `14047099e` steps a row for texture types 3, 4 and 7 to 10 (2.994 stopped at 9).
-fn effect_pass(item: &crate::items::ItemInfo, active: bool, ms: u32, frame: &mut [u32; 2]) {
+/// `14047099e` steps a row for texture types 3, 4 and 7 to 10 (2.994 stopped at 9); in the
+/// column branch an animated robot (action 0x71, extra otherData > 0) first gains 2 cells.
+fn effect_pass(item: &crate::items::ItemInfo, active: bool, ms: u32, robot: bool, frame: &mut [u32; 2]) {
     let phase = ms.checked_div(item.audio_volume).unwrap_or(0) & 1;
     match item.visual_effect {
         42 if active => frame[0] += 1,
         4 | 10 if !matches!(item.action, 11 | 39) => match item.texture_type {
             3 | 4 | 7..=10 => frame[1] += phase,
             5 => frame[1] += 2 * phase,
-            _ => frame[0] += phase,
+            _ => frame[0] += phase + if robot { 2 } else { 0 },
         },
         _ => {}
+    }
+}
+
+/// The cell weather 34 draws into an empty background cell (5.43 DrawBackgroundTiles
+/// 140ac2c60; 5.63 `140459980` has the same structure). One visual for the whole world:
+/// 1 for horizontal/vertical strips (types 3, 7, 8, 10), 3 for clings (4, 9), else 0; with
+/// ANIM (4) the strips and clings step a row, the outer edge (5) two rows, others a cell.
+/// The result is a linear index into a sheet `columns` cells wide, as DrawTile reads it.
+pub fn blocks_frame(item: &ItemInfo, columns: u32, index: usize, ms: u32) -> u32 {
+    let kind = item.texture_type;
+    let mut visual: i32 = match kind {
+        3 | 7 | 8 | 10 => 1,
+        4 | 9 => 3,
+        _ => 0,
+    };
+    if item.visual_effect == 4 {
+        let phase = (ms.checked_div(item.audio_volume).unwrap_or(0) & 1) as i32;
+        visual += match kind {
+            3 | 4 | 7..=10 => phase * columns as i32,
+            5 => phase * columns as i32 * 2,
+            _ => phase,
+        };
+    }
+    let (fx, fy, cols) = (item.texture_x as i32, item.texture_y as i32, columns as i32);
+    let linear = match kind {
+        2 | 5 => (visual & 7) + (fy + (visual >> 3)) * cols + fx,
+        1 | 3 | 4 | 7..=10 => fy * cols + visual + fx,
+        6 => fy * cols + visual + random_variant(index) as i32 + fx,
+        _ => visual,
+    };
+    linear.max(0) as u32
+}
+
+/// WorldRenderer::CountObelisks (5.43 140ac1410): Obelisks (974) whose effect timer runs.
+fn lit_obelisks(world: &World, now: std::time::Duration) -> u32 {
+    world
+        .tiles
+        .iter()
+        .filter(|t| t.foreground == 974 && crate::hazards::remaining_ms(t, now) > 0)
+        .count() as u32
+}
+
+/// Item flag 0x2000 (`ITEM_INFO_FLAG_FOREGROUND`). 5.63 DrawTiles `140467fb0` (`1404689d0`:
+/// `ItemInfo+0x72 >> 0xd & 1`) skips such foregrounds before the avatars and draws them in the
+/// second pass with BACKFORE (26) tiles; a background with it is drawn by the foreground pass
+/// (`1404685fb`) instead of DrawBackgroundTiles, which treats it as empty.
+pub fn in_front(item: &ItemInfo) -> bool {
+    item.flags & 0x2000 != 0
+}
+
+/// WorldTileMap::IsThisSteampunk (5.43 140d1ff90): inside the map and either a nonempty even
+/// foreground with tile flag 0x800, or a solid tile that accepts steam (other than 0xdaa).
+fn is_steampunk(world: &World, db: &ItemDatabase, x: i32, y: i32) -> bool {
+    let Some(tile) = tile_at(world, x, y) else {
+        return false;
+    };
+    let id = tile.foreground;
+    if id != 0 && id & 1 == 0 && tile.flags & 0x800 != 0 {
+        return true;
+    }
+    let Some(item) = db.records.get(id as usize) else {
+        return false;
+    };
+    let steam = matches!(item.action, 0x45..=0x47) || matches!(id, 0xcd6 | 0xdaa | 0xe08 | 0xe8c | 0xebc | 0xeba);
+    steam && item.collision_type == 1 && id != 0xdaa
+}
+
+/// The steam pipe overlay of steampunk (69) and steam organ (71) tiles: 5.63 DrawTile
+/// `140466dd4` takes ChooseVisual_SmartEdge(tile, VISUAL_STEAMPUNK) (`1406bd050`) and draws
+/// sheet item 0xcbc at cell (((v % 8) + 8) % framesX, v / 8), upper-left, camera scale, the
+/// tile colour, never flipped. Returns `v`.
+pub fn steampunk_visual(world: &World, db: &ItemDatabase, x: i32, y: i32) -> u16 {
+    let p = |dx, dy| is_steampunk(world, db, x + dx, y + dy);
+    smart_edge([p(1, 0), p(1, 1), p(0, 1), p(-1, 1), p(-1, 0), p(-1, -1), p(0, -1), p(1, -1)])
+}
+
+/// WorldTileMap::ChooseVisual_SmartEdgeDiagonal (5.43 140d1a5d0), foreground only. Unflipped
+/// tiles probe SW and NE, flipped (tile flag 0x20) ones SE and NW. A probe holds outside the
+/// map, on a nonempty even foreground with tile flag 0x800, or on the same item with the same
+/// flip. Returns 0..3 for the frame column. 5.43 only, unverified in 5.63.
+fn diagonal(world: &World, x: i32, y: i32, id: u16, flipped: bool) -> u16 {
+    let probe = |dx: i32, dy: i32| match tile_at(world, x + dx, y + dy) {
+        None => true,
+        Some(t) => {
+            (t.foreground != 0 && t.foreground & 1 == 0 && t.flags & 0x800 != 0)
+                || (t.foreground == id && (t.flags & 0x20 != 0) == flipped)
+        }
+    };
+    let (low, high) = if flipped { (probe(1, 1), probe(-1, -1)) } else { (probe(-1, 1), probe(1, -1)) };
+    match (low, high) {
+        (false, true) => 0,
+        (false, false) => 3,
+        (true, true) => 1,
+        (true, false) => 2,
     }
 }
 
@@ -664,7 +780,9 @@ pub fn world_frame(world: &World, db: &ItemDatabase, index: usize, background: b
     let flippable = matches!(item.texture_type, 3 | 7)
         && item.flags & 1 != 0
         && (!background || item.texture_type == 3);
-    let flip = flippable.then_some(tile.flags & 0x20 != 0);
+    // 5.43 ChooseVisual (WTM.c:1372): a type 10 background uses
+    // ChooseVisual_SmartEdgeHorizFlippable with the tile's own flip bit.
+    let flip = (flippable || (background && item.texture_type == 10)).then_some(tile.flags & 0x20 != 0);
     let c =
         |dx, dy, direction| connects(world, db, x + dx, y + dy, id, background, direction, flip);
     let variant = match item.texture_type {
@@ -686,7 +804,8 @@ pub fn world_frame(world: &World, db: &ItemDatabase, index: usize, background: b
                 | (c(0, -1, 2) as usize) << 3;
             [12, 14, 10, 5, 15, 13, 6, 1, 11, 7, 9, 3, 8, 2, 4, 0][mask]
         }
-        3 => {
+        10 if !background => diagonal(world, x, y, id, tile.flags & 0x20 != 0),
+        3 | 10 => {
             let first = c(1, 0, 0);
             let second = c(-1, 0, 0);
             if flip == Some(true) {
@@ -728,7 +847,7 @@ pub fn world_frame(world: &World, db: &ItemDatabase, index: usize, background: b
     let base = [item.texture_x as u32, item.texture_y as u32];
     match item.texture_type {
         2 | 5 => [base[0] + variant % 8, base[1] + variant / 8],
-        3 | 4 | 6 | 7 | 8 | 9 => [base[0] + variant, base[1]],
+        3 | 4 | 6 | 7 | 8 | 9 | 10 => [base[0] + variant, base[1]],
         _ => base,
     }
 }
@@ -823,6 +942,144 @@ mod map_tests {
         // The mirrored open-bottom row (E+W+N without S) that already matched.
         let open_bottom = |nw: bool, ne: bool| smart_edge([true, false, false, false, true, nw, true, ne]);
         assert_eq!([open_bottom(false, false), open_bottom(true, false), open_bottom(false, true)], [42, 41, 40]);
+    }
+    fn modern(w: &mut World) {
+        w.serialization = Some(crate::world::ModernWorldSerialization {
+            pre_tiles: [0; 5],
+            base_weather: 0,
+            current_weather: 0,
+            suffix: [0; 36],
+            v28_tail: None,
+            modifiers: vec![],
+            tracks: Default::default(),
+            object_counter_verified: false,
+        });
+    }
+    /// 5.63 PickVisualOnTheFly `14046f970` cases 0x3e (vending), 0x2b (sungate), 0x26 and
+    /// 0x52, and the robot step inside the ANIM branch (`14047099e`).
+    #[test]
+    fn foreground_action_frames_follow_563_pvotf() {
+        let (mut w, mut db) = fixture();
+        let ms = std::time::Duration::from_millis;
+        let fg = |w: &World, db: &ItemDatabase, t| timed_world_frame(w, db, 12, false, ms(t));
+        db.records[2].texture_type = 1;
+        // Vending: next cell while flag 0x40 is clear, on the modern protocol only.
+        db.records[2].action = 62;
+        assert_eq!(fg(&w, &db, 0), [8, 20]);
+        modern(&mut w);
+        assert_eq!(fg(&w, &db, 0), [9, 20]);
+        w.tiles[12].flags |= 0x40;
+        assert_eq!(fg(&w, &db, 0), [8, 20]);
+        // Vending skips the effect pass.
+        (db.records[2].visual_effect, db.records[2].audio_volume) = (4, 100);
+        assert_eq!(fg(&w, &db, 150), [8, 20]);
+        w.tiles[12].flags = 0;
+        // Action 71 has no timer case; 82 still steps while its effect timer runs.
+        (db.records[2].visual_effect, db.records[2].action) = (0, 71);
+        w.tiles[12].effect_timer = ms(5000);
+        assert_eq!(fg(&w, &db, 0), [8, 20]);
+        db.records[2].action = 82;
+        assert_eq!(fg(&w, &db, 0), [9, 20]);
+        w.tiles[12].effect_timer = ms(0);
+        // Robot: +2 only in the ANIM branch.
+        db.records[2].action = 113;
+        w.tiles[12].extra = Some(crate::world::TileExtra::Known { kind: 63, bytes: 1i32.to_le_bytes().to_vec() });
+        assert_eq!(fg(&w, &db, 0), [8, 20]);
+        (db.records[2].visual_effect, db.records[2].audio_volume) = (4, 100);
+        assert_eq!(fg(&w, &db, 0), [10, 20]);
+        assert_eq!(fg(&w, &db, 150), [11, 20]);
+        w.tiles[12].extra = None;
+        db.records[2].visual_effect = 0;
+        // Sungate: one cell per lit obelisk (974) below seven.
+        db.records[2].action = 43;
+        db.records.resize(975, item(3, 1));
+        db.records[974] = item(974, 1);
+        for i in [0, 1, 2] {
+            w.tiles[i].foreground = 974;
+            w.tiles[i].effect_timer = ms(1000);
+        }
+        w.tiles[3].foreground = 974;
+        assert_eq!(fg(&w, &db, 0), [11, 20]);
+        for i in 0..7 {
+            w.tiles[i].foreground = 974;
+            w.tiles[i].effect_timer = ms(1000);
+        }
+        db.records[2].audio_volume = 100;
+        assert_eq!(fg(&w, &db, 0), [15, 20]);
+        assert_eq!(fg(&w, &db, 150), [16, 20]);
+    }
+    /// 5.43 ChooseVisual_SmartEdgeDiagonal 140d1a5d0 for texture type 10 foregrounds, and
+    /// SmartEdgeHorizFlippable for type 10 backgrounds.
+    #[test]
+    fn diagonal_smart_edge_follows_543() {
+        let (mut w, mut db) = fixture();
+        db.records[2].texture_type = 10;
+        for t in &mut w.tiles {
+            t.foreground = 0;
+        }
+        w.tiles[12].foreground = 2;
+        // (2,2) unflipped probes SW (1,3) and NE (3,1).
+        assert_eq!(world_frame(&w, &db, 12, false), [8 + 3, 20]);
+        w.tiles[16].foreground = 2;
+        assert_eq!(world_frame(&w, &db, 12, false), [8 + 2, 20]);
+        w.tiles[8].foreground = 2;
+        assert_eq!(world_frame(&w, &db, 12, false), [8 + 1, 20]);
+        w.tiles[16].foreground = 0;
+        assert_eq!(world_frame(&w, &db, 12, false), [8, 20]);
+        // A neighbour flipped differently does not count; off-map does.
+        w.tiles[8].flags = 0x20;
+        assert_eq!(world_frame(&w, &db, 12, false), [8 + 3, 20]);
+        w.tiles[4].foreground = 2;
+        assert_eq!(world_frame(&w, &db, 4, false)[0], 8);
+        // Flipped tiles probe SE (3,3) and NW (1,1).
+        w.tiles[8].flags = 0;
+        w.tiles[12].flags = 0x20;
+        w.tiles[18].foreground = 2;
+        w.tiles[18].flags = 0x20;
+        assert_eq!(world_frame(&w, &db, 12, false), [8 + 2, 20]);
+        // Backgrounds use the horizontal strip with the tile's own flip bit.
+        db.records[1].texture_type = 10;
+        for t in &mut w.tiles {
+            t.background = 1;
+            t.flags = 0;
+        }
+        assert_eq!(world_frame(&w, &db, 12, true), [8 + 1, 20]);
+        w.tiles[13].flags = 0x20;
+        assert_eq!(world_frame(&w, &db, 12, true), [8 + 2, 20]);
+    }
+    /// Weather 34 cell (5.43 DrawBackgroundTiles 140ac2c60).
+    #[test]
+    fn blocks_weather_frame_follows_543() {
+        let mut record = item(14, 2);
+        assert_eq!(blocks_frame(&record, 16, 0, 0), 20 * 16 + 8);
+        record.texture_type = 3;
+        assert_eq!(blocks_frame(&record, 16, 0, 0), 20 * 16 + 1 + 8);
+        record.texture_type = 4;
+        assert_eq!(blocks_frame(&record, 16, 0, 0), 20 * 16 + 3 + 8);
+        (record.visual_effect, record.audio_volume) = (4, 100);
+        assert_eq!(blocks_frame(&record, 16, 0, 150), 21 * 16 + 3 + 8);
+        record.texture_type = 1;
+        assert_eq!(blocks_frame(&record, 16, 0, 150), 20 * 16 + 1 + 8);
+        record.texture_type = 0;
+        assert_eq!(blocks_frame(&record, 16, 0, 150), 1);
+    }
+    /// IsThisSteampunk (5.43 140d1ff90) feeding the smart edge for the steam overlay.
+    #[test]
+    fn steampunk_overlay_follows_563() {
+        let (mut w, mut db) = fixture();
+        for t in &mut w.tiles {
+            t.foreground = 0;
+        }
+        db.records[2].action = 69;
+        w.tiles[12].foreground = 2;
+        assert_eq!(steampunk_visual(&w, &db, 2, 2), smart_edge([false; 8]));
+        w.tiles[13].foreground = 2;
+        w.tiles[11].foreground = 2;
+        assert_eq!(steampunk_visual(&w, &db, 2, 2), smart_edge([true, false, false, false, true, false, false, false]));
+        // Non-solid steam pieces do not join.
+        db.records[2].collision_type = 0;
+        assert_eq!(steampunk_visual(&w, &db, 2, 2), smart_edge([false; 8]));
+        assert!(in_front(&ItemInfo { flags: 0x2000, ..item(5, 1) }));
     }
     #[test]
     fn no_shadow_flag_follows_563() {

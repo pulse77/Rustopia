@@ -27,6 +27,8 @@ pub enum Page {
     About,
     Personal,
     Privacy,
+    /// 5.63 `AgeSelectScreen` (`AgeSelectionPopup.rml`), from the Play flow.
+    AgeSelect,
     WorldSelect,
     World,
 }
@@ -55,6 +57,12 @@ pub enum Action {
     CloseMessage,
     PersonalToggle(usize),
     PrivacyToggle,
+    /// Start screen Play (5.63 OnPlay 140b38db0): runs the prelogin flow.
+    Play,
+    /// Start screen Quit / Escape: the 5.63 ExitPopup confirmation.
+    QuitPrompt,
+    /// AgeSelectScreen Confirm Age (5.63 140ad5d00).
+    AgeConfirm,
     PersonalApply,
     UnlockPersonal,
     Link(&'static str),
@@ -66,6 +74,7 @@ pub enum Action {
     TradeAccept,
     TradeCancel,
     TradePanel,
+    TradeCheckPrice,
     RemoveOffer(u16),
     SelectItem(u16),
     WrenchPlayer(i32),
@@ -866,31 +875,41 @@ impl Canvas {
         let mut px = x;
         let mut py = y;
         let alpha = color[3];
-        let mut color = color;
-        let mut chars = text.chars().peekable();
-        let mut prev = None;
-        while let Some(c) = chars.next() {
-            if c == '`' {
-                if let Some(code) = chars.next() {
-                    color = if code == '`' {
-                        WHITE
-                    } else {
-                        font.colors.get(&code).copied().unwrap_or(color)
-                    };
-                    color[3] = alpha;
+        // 5.63 DrawScaled (14079e000 family; 5.43 140dee2e0): colour states form a
+        // stack whose base is the caller's colour; "``" pops one when more than
+        // one remains. Every state takes the caller's alpha.
+        let mut states = vec![color];
+        let mut steps = Vec::new();
+        font.walk(text, |step| steps.push(step));
+        for step in steps {
+            let (c, g, kerning) = match step {
+                assets::TextStep::Push(trigger) => {
+                    let mut state = font.colors[&trigger];
+                    state[3] = alpha;
+                    states.push(state);
+                    continue;
                 }
-                continue;
-            }
-            if c == '\n' {
-                px = x;
-                py += font.line_height as f32 * scale;
-                prev = None;
-                continue;
-            }
-            let Some(g) = font.glyph(c) else { continue };
-            if let Some(p) = prev {
-                px += *font.kerning.get(&(p, c as u16)).unwrap_or(&0) as f32 * scale;
-            }
+                assets::TextStep::Pop => {
+                    if states.len() > 1 {
+                        states.pop();
+                    }
+                    continue;
+                }
+                assets::TextStep::Newline => {
+                    px = x;
+                    py += font.line_height as f32 * scale;
+                    continue;
+                }
+                assets::TextStep::Glyph { c, glyph, kerning } => (c, glyph, kerning),
+            };
+            px += kerning as f32 * scale;
+            // isOrdinaryWChar (5.63 140d0db20: c < 0x100). Other glyphs, the
+            // emoticons, are drawn white: colour = alpha + 0xFFFFFF00 (14079e2c2).
+            let color = if (c as u32) < 0x100 {
+                *states.last().unwrap()
+            } else {
+                [255, 255, 255, alpha]
+            };
             let dst = Rect {
                 x: px + g.offset_x as f32 * scale,
                 y: py + g.offset_y as f32 * scale,
@@ -923,7 +942,6 @@ impl Canvas {
             } else {
                 g.advance as f32 * scale
             };
-            prev = Some(c as u16);
         }
     }
     pub fn label(
@@ -1057,16 +1075,16 @@ pub(crate) fn default_background(
     res: &Resources,
     time: f32,
     detail: f32,
-    world: Option<(&WorldSky, [f32; 2])>,
+    world: Option<(&WorldSky, [f32; 2], f32)>,
 ) {
     let w = c.width as f32;
     let h = c.height as f32;
     let custom = CUSTOM_SCREEN && world.is_none() && res.textures.contains_key("sun.png");
     if custom {
         cove::sky(c, detail > 0.1);
-    } else if world.is_some() {
-        c.fill([96, 213, 240, 255]);
     } else {
+        // 5.43 Background_Default::Render 1408f9090 fills 0xf2d760ff, RGB(96,215,242),
+        // in worlds and on the title alike (5.43 only, unverified in 5.63).
         c.fill([96, 215, 242, 255]);
     }
     let sun = res.tex(if custom { "sun.png" } else { "game/sun.rttex" });
@@ -1085,7 +1103,7 @@ pub(crate) fn default_background(
     }
     // Original depth bands alternate clouds and three hills, drifting horizontally.
     for band in 0..4 {
-        for cloud in world.map_or(&res.clouds, |(sky, _)| &sky.clouds) {
+        for cloud in world.map_or(&res.clouds, |(sky, _, _)| &sky.clouds) {
             let (lo, hi) = match band {
                 0 => (0., 0.2),
                 1 => (0.2, 0.4),
@@ -1095,7 +1113,7 @@ pub(crate) fn default_background(
             if cloud.depth < lo || cloud.depth >= hi || detail <= 0.4 {
                 continue;
             }
-            let (cx, cy, cw, ch) = if let Some((_, origin)) = world {
+            let (cx, cy, cw, ch) = if let Some((_, origin, _)) = world {
                 let x = cloud.x * cloud.depth - origin[0];
                 let y = cloud.y * cloud.depth - origin[1];
                 let cw = 197. * cloud.depth;
@@ -1135,7 +1153,7 @@ pub(crate) fn default_background(
                     w: cw,
                     h: ch,
                 },
-                [255, 255, 255, (cloud.depth * 255.) as u8],
+                cloud_tint(cloud.depth, detail),
             );
         }
         if band < 3 && detail > 0.1 {
@@ -1156,11 +1174,20 @@ pub(crate) fn default_background(
                 let t = res.tex(name);
                 (t, offset, t.original_height as f32, 0.)
             };
-            let scale = w / 512.;
+            // 5.43 Background_Default::DrawHill 1408e4b50: scale = width /
+            // (originalWidth - 1) and a step of exactly one screen width, so each
+            // 512-pixel hill overlaps the next by one scaled pixel.
+            let (scale, tile_w) = if custom {
+                (w / 512., w)
+            } else {
+                let width = t.original_width as f32;
+                (w / (width - 1.).max(1.), width * w / (width - 1.).max(1.))
+            };
             let top = h + 2. + offset * scale - height * scale;
             // Windows 14012d6dc floors the parallax shift before wrapping.
             let start = match world {
-                Some((_, [x, _])) => -(x * depth).ceil().rem_euclid(w),
+                // 5.43 DrawHill 1408e4b50: floor((i + 1) * 0.2 * -camX * zoom).
+                Some((_, [x, _], zoom)) => -(x * depth * zoom).ceil().rem_euclid(w),
                 None => -(time * 12. * depth + phase * w).rem_euclid(w),
             };
             for ix in 0..2 {
@@ -1169,13 +1196,89 @@ pub(crate) fn default_background(
                     Rect {
                         x: start + ix as f32 * w,
                         y: top,
-                        w,
+                        w: tile_w,
                         h: height * scale,
                     },
                     WHITE,
                 );
             }
         }
+    }
+}
+
+/// Cloud tint. 5.63 `Cloud::Init` 140280915 (5.43 1408f5230) stores the BLUE
+/// tint R = 96 + (int)(159d), G = 215 + (int)(40d), B = 242 + (int)(13d), opaque;
+/// `Background_Clouds::Render` (5.43 1408f8aa0) replaces it with white at alpha
+/// (int)(255d) while the graphic detail is above 0.8. The native replacement
+/// persists after the detail drops again until the cloud is re-initialised;
+/// this stateless version follows the current detail.
+/// `AgeSelectionPopup.rml`: the prompt, "Set your age: " with a 0..25 slider
+/// ("25+" at the top), and Confirm Age, disabled while the age is 0. Drawn with
+/// the Options slider geometry so `Action::Slider(5)` drags it.
+fn age_select(c: &mut Canvas, res: &Resources, v: &View) {
+    let w = c.width as f32;
+    let h = c.height as f32;
+    let x = |n: f32| n * w / 1024.;
+    let y = |n: f32| n * h / 768.;
+    let texts = crate::prelogin::Texts::get();
+    let height = h / 22.;
+    wrapped(c, res, &texts.age_top, x(16.), y(120.), x(990.), height, WHITE);
+    let age = v.settings.player_age.clamp(0, crate::prelogin::MAX_AGE);
+    let shown = if age >= crate::prelogin::MAX_AGE { "25+".to_string() } else { age.to_string() };
+    let (f, s) = res.font(height);
+    c.text(f, &format!("{}{shown}", texts.age_select), x(16.), y(280.), s, WHITE, false);
+    let top = y(330.);
+    let span = x(768.);
+    let left = x(16.);
+    c.text(f, &texts.age_label, left + (span - f.text_width(&texts.age_label, s)) / 2., top, s, WHITE, false);
+    let liney = top + height + y(30.);
+    c.rect(Rect { x: left, y: liney, w: span, h: y(2.5) }, WHITE);
+    let knob = x(43.);
+    let val = age as f32 / crate::prelogin::MAX_AGE as f32;
+    c.texture(
+        res.tex("interface/slider_button.rttex"),
+        Rect {
+            x: left + knob * 0.25 + (span - knob * 0.5) * val - knob * 0.5,
+            y: liney - knob * 0.5,
+            w: knob,
+            h: knob,
+        },
+        WHITE,
+    );
+    c.hits.push(Hit {
+        rect: Rect { x: left, y: top, w: span + x(25.), h: height + y(65.) },
+        action: Action::Slider(5),
+    });
+    let enabled = age > 0;
+    c.button(
+        res,
+        &texts.age_confirm,
+        w / 2.,
+        y(560.),
+        h / 13.,
+        x(10.),
+        true,
+        if enabled { BLUE } else { [150, 150, 150, 180] },
+        Action::AgeConfirm,
+    );
+    if !enabled {
+        c.hits.retain(|hit| hit.action != Action::AgeConfirm);
+    }
+}
+
+/// Options scroll range; two sliders were added above the checkboxes (2 × 96).
+pub const OPTIONS_SCROLL: f32 = 592.;
+
+pub(crate) fn cloud_tint(depth: f32, detail: f32) -> [u8; 4] {
+    if detail > 0.8 {
+        [255, 255, 255, (depth * 255.) as u8]
+    } else {
+        [
+            (96 + (depth * 159.) as i32).min(255) as u8,
+            (215 + (depth * 40.) as i32).min(255) as u8,
+            (242 + (depth * 13.) as i32).min(255) as u8,
+            255,
+        ]
     }
 }
 
@@ -1238,10 +1341,10 @@ pub fn compose(
         );
         let font_height = h / 11.;
         for (i, (name, action)) in [
-            ("Play Online", Action::Page(Page::Online)),
+            ("Play Online", Action::Play),
             ("Options", Action::Page(Page::Options)),
             ("About", Action::Page(Page::About)),
-            ("Quit", Action::Quit),
+            ("Quit", Action::QuitPrompt),
         ]
         .into_iter()
         .enumerate()
@@ -1631,14 +1734,16 @@ pub fn compose(
                         Action::Page(page),
                     );
                 }
-                for (i, (label, yy, val)) in [
-                    ("SFX volume", 382., v.settings.sfx_volume),
-                    ("Music volume", 478., v.settings.music_volume),
-                    ("Graphic Detail", 627., v.settings.graphic_detail),
-                ]
-                .into_iter()
-                .enumerate()
-                {
+                // 5.63 Options order: SFX volume, Music volume, Start Music
+                // (`StartVolSlider`, start_vol), Bubble Opacity
+                // (`SpeechBubbleOpacitySlider`, speech_bubble_opacity), Graphic Detail.
+                for (i, label, yy, val) in [
+                    (0, "SFX volume", 382., v.settings.sfx_volume),
+                    (1, "Music volume", 478., v.settings.music_volume),
+                    (3, "Start Music", 574., v.settings.start_volume),
+                    (4, "Bubble Opacity", 670., v.settings.bubble_opacity),
+                    (2, "Graphic Detail", 819., v.settings.graphic_detail),
+                ] {
                     let top = y(yy) - scroll;
                     let height = res.normal.line_height as f32 * ys;
                     let span = x(768.);
@@ -1695,12 +1800,12 @@ pub fn compose(
                     });
                 }
                 for (i, (text, yy)) in [
-                    ("Enable touch controls", 780.),
+                    ("Enable touch controls", 972.),
                     (
                         "Allow <ENTER> to default to yes in menus (dangerous!)",
-                        850.,
+                        1042.,
                     ),
-                    ("Remember Zoom Through Doors", 920.),
+                    ("Remember Zoom Through Doors", 1112.),
                 ]
                 .into_iter()
                 .enumerate()
@@ -1728,7 +1833,7 @@ pub fn compose(
                 c.rect(
                     Rect {
                         x: w - x(18.),
-                        y: y(24.) + v.scroll / 400. * (h - y(260.)),
+                        y: y(24.) + v.scroll / OPTIONS_SCROLL * (h - y(260.)),
                         w: x(10.),
                         h: y(190.),
                     },
@@ -1749,11 +1854,20 @@ pub fn compose(
             Page::About | Page::Personal | Page::Privacy => {
                 crate::secondary::compose(c, res, v, secondary)
             }
+            Page::AgeSelect => age_select(c, res, v),
             _ => {}
         }
     }
     message_overlay(c, res, v);
 }
+/// Pending confirmations shown through the message box ("Cancel" + confirm).
+pub const CONFIRM_QUIT: &str = "confirm:quit";
+pub const CONFIRM_LOGOUT: &str = "confirm:logout";
+/// 5.63 `StartScreenController` on-quit popup text (140b393ed, 140b39524).
+pub const QUIT_MESSAGE: &str = "`wQuit Game``\n\nAre you sure you want to exit Growtopia?";
+/// 5.63 on-logout popup text (140b39f7d "Warning", 140b3a0c0).
+pub const LOGOUT_MESSAGE: &str = "`wWarning``\n\nAre you sure you want to logout from current account?";
+
 pub fn message_overlay(c: &mut Canvas, res: &Resources, v: &View) {
     let w = c.width as f32;
     let h = c.height as f32;
@@ -1806,10 +1920,12 @@ pub fn message_overlay(c: &mut Canvas, res: &Resources, v: &View) {
         if v.pending_link.is_some() {
             c.button(
                 res,
-                if v.pending_link == Some("store:door_pack") {
-                    "Buy"
-                } else {
-                    "Launch"
+                match v.pending_link {
+                    Some("store:door_pack") => "Buy",
+                    // 5.63 ExitPopup (140b393ed) and LogoutPopup (140b39f7d).
+                    Some(CONFIRM_QUIT) => "Quit",
+                    Some(CONFIRM_LOGOUT) => "Logout",
+                    _ => "Launch",
                 },
                 w * 0.65,
                 h * 0.55,

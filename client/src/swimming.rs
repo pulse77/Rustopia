@@ -193,6 +193,66 @@ pub fn glides(worn: &[u16; 9]) -> bool {
 /// Leaf Propeller (hat): 5.63 140530170 glides with it even while state bit 16 is set.
 pub const LEAF_PROPELLER: u16 = 13610;
 
+/// Movement flags the gravity step 140530170 adds while a glider slows the fall (falling,
+/// jump held, not underwater, positive gravity). Hand gliders, the Grow Air Balloon feet
+/// (7144), the back 10718, the feet 3074 and the hat 5278 send 0x40000 (14053040d,
+/// 1405304b0); the other back, pants, feet, hat, hair, neck, hand 10714 and Elephant faces
+/// send 0x80000 (14053066a), as do the Leaf Propeller (1405306f2, even with state bit 16)
+/// and the neck 5200 (140530781). `restricted` is state bit 16, which disables all but the
+/// Leaf Propeller.
+pub fn glide_flags(worn: &[u16; 9], restricted: bool) -> u32 {
+    let mut flags = 0;
+    if worn[HAT] == LEAF_PROPELLER {
+        flags |= 0x80000;
+    }
+    if restricted {
+        return flags;
+    }
+    if matches!(worn[HAND], 1020 | 1876 | 7034 | 7696 | 9424 | 10186 | 11292 | 13694 | 14238)
+        || worn[FEET] == 7144
+        || worn[BACK] == 10718
+        || worn[FEET] == 3074
+        || worn[HAT] == 5278
+    {
+        flags |= 0x40000;
+    }
+    if matches!(worn[BACK], 1762 | 1784 | 4880 | 5206 | 6758 | 8286 | 8552 | 9088 | 10754)
+        || worn[PANTS] == 4946
+        || matches!(worn[FEET], 6372 | 10666)
+        || matches!(worn[HAT], 5322 | 9132 | 13370 | 14022)
+        || worn[HAIR] == 5482
+        || matches!(worn[NECK], 5200 | 10632 | 10634 | 11318)
+        || worn[HAND] == 10714
+        || matches!(worn[FACE], 7836..=7842)
+    {
+        flags |= 0x80000;
+    }
+    flags
+}
+
+/// Movement flags OnJump (5.63 14050e65d, 5.43 :8175-8195) adds to an airborne jump: capes
+/// on the back (7582, 8576-8582) send 0x80000; double-jump wings and the like (hand,
+/// back, neck lists, the back range 7676-7682) or state bit 1 send 0x4000000.
+pub fn air_jump_flags(worn: &[u16; 9], state: u32) -> u32 {
+    let mut flags = 0;
+    if worn[BACK] == 7582 || (8576..=8582).contains(&worn[BACK]) {
+        flags |= 0x80000;
+    }
+    if matches!(worn[HAND], 7696 | 10186 | 11292)
+        || matches!(
+            worn[BACK],
+            7734 | 7834 | 9320 | 9322 | 9408 | 9760 | 10054 | 10182 | 10184 | 10188 | 10534
+                | 10754 | 10806 | 11050 | 11288 | 11294 | 11300 | 11350 | 11352 | 11462
+                | 11478 | 11544 | 11660 | 11662 | 12234 | 12856 | 7676..=7682
+        )
+        || matches!(worn[NECK], 10632 | 10634 | 11048 | 11302 | 11318 | 11988)
+        || state & 2 != 0
+    {
+        flags |= 0x4000000;
+    }
+    flags
+}
+
 /// Floaties and water wings push the wearer back to the surface.
 pub fn buoyant(worn: &[u16; 9]) -> bool {
     matches!(worn[NECK], 1666 | 7516) || matches!(worn[HAND], 1668 | 6320)

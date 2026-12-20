@@ -537,6 +537,10 @@ fn layout(dialog: &Dialog, res: &Resources) -> (Vec<Row>, f32) {
             column = 0;
             y += 116.;
         }
+        // Searchable-list entries hidden by the search text take no space.
+        if !dialog.record_visible(index) {
+            continue;
+        }
         // The rating entity itself only carries the submitted value.
         if matches!(record, Record::Rating(_)) {
             continue;
@@ -680,6 +684,50 @@ pub fn draw(
                     action: Action::DialogCancel,
                 });
             }
+        }
+        return;
+    }
+    // 5.43 ItemPickWithConfirmOnPlayerClicked 140dced90: the ConfirmMsg label (FONT_LARGE,
+    // upper centre at 0.1 of the screen height, box 0x9f7d27a0/0xccb887ff) with "Yes!" right
+    // and "No!" left of the centre, 15 px apart. Sizes here are the rewrite's button metrics.
+    if let Some(message) = dialog.confirmation() {
+        c.hits.clear();
+        let text = wrap(res, message, 0.61538464, 700.);
+        let lines = text.lines().count().max(1) as f32;
+        let label = Rect {
+            x: (c.width as f32 - 740. * s) * 0.5,
+            y: 76.8 * s,
+            w: 740. * s,
+            h: (lines * 49.23077 + 20.) * s,
+        };
+        c.rect(label, [39, 125, 159, 160]);
+        for (index, line) in text.lines().enumerate() {
+            let w = width(res, line, 0.61538464) * s;
+            c.text(
+                &res.big,
+                line,
+                label.x + (label.w - w) * 0.5,
+                label.y + (10. + index as f32 * 49.23077) * s,
+                0.61538464 * s,
+                WHITE,
+                false,
+            );
+        }
+        let y = label.y + label.h + 50. * s;
+        for (caption, right, action) in [
+            ("Yes!", true, Action::DialogSubmit),
+            ("No!", false, Action::DialogCancel),
+        ] {
+            let w = (width(res, caption, 0.61538464) + 40.) * s;
+            let x = if right {
+                c.width as f32 * 0.5 + 15. * s
+            } else {
+                c.width as f32 * 0.5 - 15. * s - w
+            };
+            let r = Rect { x, y, w, h: 66. * s };
+            c.rect(r, [135, 184, 204, 255]);
+            c.text(&res.big, caption, r.x + 20. * s, r.y + 8. * s, 0.61538464 * s, WHITE, false);
+            c.hits.push(Hit { rect: r, action });
         }
         return;
     }

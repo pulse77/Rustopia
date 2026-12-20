@@ -57,7 +57,7 @@ pub struct ItemInfo {
     pub tree_leaves: u8,
     pub seed_color: u32,
     pub seed_overlay_color: u32,
-    /// Two u16 values in the network branch; not the full offline ingredient model.
+    /// Splice pair m_growInfo.m_seed[0..1]: the v1 prefix pair before v23, the v23 pair after.
     pub ingredients: [u16; 2],
     pub grow_time: u32,
     /// v7+ u32 and byte string; meanings have not been established here.
@@ -78,6 +78,105 @@ pub struct ItemInfo {
     pub off_frames: Vec<[u32; 2]>,
     /// Modern v19 (5.62 ItemInfo +6f0, +6f4): cells to add for the tile's second look.
     pub second_look: u32,
+}
+
+/// m_RandomSpriteReplacement (items.dat v19; 5.63 ItemInfo +0x6f0/+0x6f4/+0x6f8).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct RandomSpriteReplacement {
+    pub should_replace: bool,
+    pub pos_mod: i32,
+    pub chance: f32,
+}
+
+/// The modern v12..27 fields, named after the 5.43 ItemInfo::Serialize (140ca4c60) and checked
+/// against 5.63 ItemInfo::Serialize 140674440. Decoded on demand from `modern_extensions`, whose
+/// blocks are prefix-cumulative, so a shorter (older) suffix simply leaves later fields default.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ModernItemFields {
+    /// v12: m_numExtraSlots and m_extraSlots[9].
+    pub num_extra_slots: u32,
+    pub extra_slots: [u8; 9],
+    /// v13 m_lightsourceRange, v14 m_originalVersionItemID.
+    pub lightsource_range: i32,
+    pub original_version_item_id: i32,
+    /// v15 chairInfo: isChair, playerPosOffset, armSpritePos, armSpriteOffset, armSpritePath.
+    pub is_chair: bool,
+    pub chair_offsets: [[i32; 2]; 3],
+    pub arm_sprite_path: Vec<u8>,
+    /// v16 configName (ItemRenderers XML), v17 otherPlayerHitParticle, v18 configFileChecksum.
+    pub config_name: Vec<u8>,
+    pub other_player_hit_particle: i32,
+    pub config_file_checksum: u32,
+    pub random_sprite: RandomSpriteReplacement,
+    /// v20 m_hideAvatarPartsFlag, v21 IsTransform, v22 m_description.
+    pub hide_avatar_parts: u8,
+    pub is_transform: bool,
+    pub description: Vec<u8>,
+    /// v23 splice pair m_growInfo.m_seed[0..1].
+    pub splice: Option<[u16; 2]>,
+    /// v24 mSlipType (+0x7cc).
+    pub slip_type: u8,
+    /// v25 string (+0x7a8) and u32 (+0x7c8), v27 string (+0x7d8): unnamed in 5.43 (newer fields).
+    pub v25_text: Vec<u8>,
+    pub v25_value: u32,
+    /// v26 byte (+0x7d0): climbing.
+    pub climbing: bool,
+    pub v27_text: Vec<u8>,
+}
+
+impl ItemInfo {
+    /// Decode the retained modern suffix into named fields (see ModernItemFields).
+    pub fn modern_fields(&self) -> ModernItemFields {
+        let mut f = ModernItemFields::default();
+        let mut r = Reader { bytes: &self.modern_extensions, pos: 0 };
+        let _ = (|| -> Result<(), ItemError> {
+            let more = |r: &Reader| r.pos < r.bytes.len();
+            if !more(&r) { return Ok(()); }
+            f.num_extra_slots = r.u32()?;
+            f.extra_slots.copy_from_slice(r.take(9)?);
+            if !more(&r) { return Ok(()); }
+            f.lightsource_range = r.u32()? as i32;
+            if !more(&r) { return Ok(()); }
+            f.original_version_item_id = r.u32()? as i32;
+            if !more(&r) { return Ok(()); }
+            f.is_chair = r.u8()? != 0;
+            for pair in &mut f.chair_offsets {
+                *pair = [r.u32()? as i32, r.u32()? as i32];
+            }
+            f.arm_sprite_path = r.string()?;
+            if !more(&r) { return Ok(()); }
+            f.config_name = r.string()?;
+            if !more(&r) { return Ok(()); }
+            f.other_player_hit_particle = r.u32()? as i32;
+            if !more(&r) { return Ok(()); }
+            f.config_file_checksum = r.u32()?;
+            if !more(&r) { return Ok(()); }
+            f.random_sprite = RandomSpriteReplacement {
+                should_replace: r.u8()? != 0,
+                pos_mod: r.u32()? as i32,
+                chance: f32::from_bits(r.u32()?),
+            };
+            if !more(&r) { return Ok(()); }
+            f.hide_avatar_parts = r.u8()?;
+            if !more(&r) { return Ok(()); }
+            f.is_transform = r.u8()? != 0;
+            if !more(&r) { return Ok(()); }
+            f.description = r.string()?;
+            if !more(&r) { return Ok(()); }
+            f.splice = Some([r.u16()?, r.u16()?]);
+            if !more(&r) { return Ok(()); }
+            f.slip_type = r.u8()?;
+            if !more(&r) { return Ok(()); }
+            f.v25_text = r.string()?;
+            f.v25_value = r.u32()?;
+            if !more(&r) { return Ok(()); }
+            f.climbing = r.u8()? != 0;
+            if !more(&r) { return Ok(()); }
+            f.v27_text = r.string()?;
+            Ok(())
+        })();
+        f
+    }
 }
 
 /// Windows 5.62 140a65967 and 140a66cf0: "column,row|" cells. Bit 0 of the flags enables the
@@ -261,14 +360,22 @@ impl ItemDatabase {
                 r.take(4)?;
                 second_look = if enabled { cells } else { 0 };
             }
+            // v20 m_hideAvatarPartsFlag (+0x78) and v21 IsTransform (+0x725) are one byte each
+            // (5.63 ItemInfo::Serialize 140674440; 5.43 140ca4c60). A v20 catalog has only the first.
+            if version >= 20 {
+                r.u8()?;
+            }
             if version >= 21 {
-                r.take(2)?;
+                r.u8()?;
             }
             if version >= 22 {
                 r.string()?;
             }
+            // v23 replaces the prefix pair: m_growInfo.m_seed[0..1] (+0xd0/+0xd2), the splice
+            // ingredients. 5.43 skips the prefix pair once the catalog is v23 or newer.
+            let mut ingredients = ingredients;
             if version >= 23 {
-                r.take(4)?;
+                ingredients = [r.u16()?, r.u16()?];
             }
             let traction = if version >= 24 { r.u8()? } else { 0 };
             if version >= 25 {
@@ -463,7 +570,7 @@ mod tests {
             if version >= 16 {
                 string(&mut out, b"v16");
             }
-            for (gate, n) in [(17, 4), (18, 4), (19, 9), (21, 2)] {
+            for (gate, n) in [(17, 4), (18, 4), (19, 9), (20, 1), (21, 1)] {
                 if version >= gate {
                     out.extend(vec![gate as u8; n]);
                 }
@@ -572,6 +679,68 @@ mod tests {
             assert_eq!(db.records[2].name, b"Dirt");
             assert_eq!(db.records[250].texture, b"player_feet.rttex");
         }
+    }
+}
+
+#[cfg(test)]
+mod modern_field_tests {
+    use super::*;
+
+    #[test]
+    fn v19_to_v26_fields_are_named_and_v20_reads_one_byte() {
+        for version in 12..=26u16 {
+            let db = ItemDatabase::parse_network(&tests::fixture(version)).unwrap();
+            let item = &db.records[1];
+            let f = item.modern_fields();
+            assert_eq!(f.num_extra_slots, 0x0c0c_0c0c);
+            assert_eq!(f.config_name.is_empty(), version < 16);
+            assert_eq!(f.random_sprite.should_replace, version >= 19, "v{version}");
+            if version >= 19 {
+                assert_eq!(f.random_sprite.pos_mod, 0x1313_1313);
+                assert_eq!(item.second_look, 0x1313_1313);
+            }
+            assert_eq!(f.hide_avatar_parts, if version >= 20 { 20 } else { 0 });
+            assert_eq!(f.is_transform, version >= 21);
+            assert_eq!(f.description, if version >= 22 { &b"v22"[..] } else { &b""[..] });
+            // v23 supplies the splice pair; older catalogs keep the prefix pair.
+            let expected = if version >= 23 { [0x1717, 0x1717] } else { [5, 6] };
+            assert_eq!(item.ingredients, expected, "v{version}");
+            assert_eq!(f.splice, (version >= 23).then_some([0x1717, 0x1717]));
+            assert_eq!(f.slip_type, if version >= 24 { 24 } else { 0 });
+            assert_eq!(f.slip_type, item.traction);
+            assert_eq!(f.v25_text, if version >= 25 { &b"v25"[..] } else { &b""[..] });
+            assert_eq!(f.climbing, item.climbing);
+        }
+    }
+
+    /// The installed 5.63 catalog (%LOCALAPPDATA%\Growtopia\cache\items.dat) is the metadata
+    /// authority. Read in place; skipped when absent. Every record's named fields must line up
+    /// with the fields the parser already extracts.
+    #[test]
+    fn installed_catalog_named_fields_line_up() {
+        let Some(root) = std::env::var_os("LOCALAPPDATA") else { return };
+        let path = std::path::Path::new(&root).join("Growtopia/cache/items.dat");
+        let Ok(bytes) = std::fs::read(&path) else { return };
+        let db = ItemDatabase::parse_offline(&bytes).unwrap();
+        assert!(db.version >= 23, "installed catalog v{}", db.version);
+        let (mut replace, mut transform, mut hide) = (0, 0, 0);
+        for item in &db.records {
+            let f = item.modern_fields();
+            assert_eq!(f.config_name, item.item_renderer, "item {}", item.id);
+            assert_eq!(f.splice, Some(item.ingredients), "item {}", item.id);
+            assert_eq!(f.slip_type, item.traction, "item {}", item.id);
+            assert_eq!(f.climbing, item.climbing, "item {}", item.id);
+            let shown = if f.random_sprite.should_replace { f.random_sprite.pos_mod as u32 } else { 0 };
+            assert_eq!(shown, item.second_look, "item {}", item.id);
+            replace += usize::from(f.random_sprite.should_replace);
+            transform += usize::from(f.is_transform);
+            hide += usize::from(f.hide_avatar_parts != 0);
+        }
+        println!(
+            "v{} {} items: {replace} random sprite, {transform} IsTransform, {hide} hide-avatar-parts",
+            db.version,
+            db.records.len()
+        );
     }
 }
 

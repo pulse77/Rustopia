@@ -113,10 +113,12 @@ pub(super) fn consume(
             text(r)?;
             0
         }
+        // 5.63/5.43 case 37: name, count, m_growth, then count words.
         37 => {
             text(r)?;
-            list(r, 4, false)?;
-            4
+            let n = r.u32()? as usize;
+            r.take(4)?;
+            n.checked_mul(4).ok_or("tile list overflow")?
         }
         48 => {
             text(r)?;
@@ -258,5 +260,152 @@ impl TileExtra {
             return None;
         };
         Some(i32::from_le_bytes(bytes.get(4..8)?.try_into().ok()?))
+    }
+}
+
+fn word(bytes: &[u8], at: usize) -> Option<u32> {
+    Some(u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?))
+}
+fn put(bytes: &mut [u8], at: usize, value: u32) {
+    if let Some(slot) = bytes.get_mut(at..at + 4) {
+        slot.copy_from_slice(&value.to_le_bytes());
+    }
+}
+fn text_end(bytes: &[u8], at: usize) -> Option<usize> {
+    Some(at + 2 + usize::from(u16::from_le_bytes(bytes.get(at..at + 2)?.try_into().ok()?)))
+}
+
+impl TileExtra {
+    /// Wire offset of m_growth (+0x74) in a Known body (5.63 TileExtra::Serialize 1406adc70).
+    /// Trees and providers keep theirs in [`super::TreeGrowth`].
+    pub(super) fn growth_offset(kind: u8, fg: u16, bytes: &[u8]) -> Option<usize> {
+        match kind {
+            9 if fg == 10656 || fg == 5318 => Some(0),
+            27 | 38 | 39 | 50 | 57 => Some(0),
+            26 | 28 => Some(1),
+            21 => text_end(bytes, 0),
+            31 => text_end(bytes, 1),
+            37 => text_end(bytes, 0).map(|at| at + 4),
+            55 => Some(8 + 4 * word(bytes, 4)? as usize),
+            _ => None,
+        }
+    }
+
+    /// m_growth of a Known body, when that kind carries one on the wire.
+    pub fn known_growth(&self, fg: u16) -> Option<u32> {
+        let Self::Known { kind, bytes } = self else { return None };
+        word(bytes, Self::growth_offset(*kind, fg, bytes)?)
+    }
+
+    /// m_otherData of the Well of Love / Winterfest Calendar provider (second word).
+    pub fn provider_other_data(&self, fg: u16) -> Option<i32> {
+        match self {
+            Self::Known { kind: 9, bytes } if fg == 10656 || fg == 5318 => word(bytes, 4).map(|w| w as i32),
+            _ => None,
+        }
+    }
+
+    /// TileExtra::FinalizeGrowth (5.63 1406abf10, the same as 5.43 140cded90) applied to the
+    /// wire body for `secs` whole seconds. Skipped kinds {14,15,18,24,36,43,45,48,52,63};
+    /// kinds 27/38/50 count down; Fishgotchi (61, action 109) eats; Tamagotchi (31, action 72)
+    /// eats, drinks, sickens and ages; kind 55 pays its list; all others count up.
+    pub fn finalize_growth(&mut self, fg: u16, action: u8, secs: u32) {
+        let Self::Known { kind, bytes } = self else { return };
+        let kind = *kind;
+        if kind < 64 && (0x8011_2810_0104_c000u64 >> kind) & 1 != 0 {
+            return;
+        }
+        if kind == 61 && action == 109 && bytes.len() >= 35 {
+            // Fishgotchi: sick u8@4, dead u8@5, food@14, starving@18, rate@26, death@30, max u8@34.
+            if bytes[5] != 0 || bytes[34] != 0 {
+                return;
+            }
+            let (food, rate) = (word(bytes, 14).unwrap(), word(bytes, 26).unwrap());
+            let need = rate.wrapping_mul(secs);
+            if food < need {
+                let starving = word(bytes, 18).unwrap().wrapping_add((need - food) / rate);
+                put(bytes, 18, starving);
+                put(bytes, 14, 0);
+                if word(bytes, 30).unwrap() < starving {
+                    bytes[5] = 1;
+                }
+            } else {
+                put(bytes, 14, food - need);
+            }
+            return;
+        }
+        let Some(g) = Self::growth_offset(kind, fg, bytes) else { return };
+        let Some(growth) = word(bytes, g) else { return };
+        if kind == 31 && action == 72 && bytes.len() >= g + 29 {
+            // flags@0; growth, otherData, ownerID (a countdown here), fruit u8, then the
+            // Tamagotchi record: food, water, colour, sickTime.
+            let (other, owner, fruit, food, water, sick) = (g + 4, g + 8, g + 12, g + 13, g + 17, g + 25);
+            let old_flags = bytes[0];
+            let mut deficit = 0;
+            let f = word(bytes, food).unwrap();
+            put(bytes, food, if secs < f { f - secs } else { deficit = secs - f; 0 });
+            let w = word(bytes, water).unwrap();
+            if secs < w {
+                put(bytes, water, w - secs);
+            } else {
+                deficit = deficit.max(secs - w);
+                put(bytes, water, 0);
+            }
+            let sick_time = word(bytes, sick).unwrap();
+            if sick_time == 0 {
+                if deficit != 0 {
+                    put(bytes, sick, deficit);
+                    if deficit < secs {
+                        let o = word(bytes, other).unwrap().wrapping_add(secs - deficit);
+                        put(bytes, other, o);
+                    }
+                }
+            } else {
+                put(bytes, sick, sick_time.wrapping_add(secs));
+            }
+            if word(bytes, sick).unwrap() > 86_400 {
+                bytes[0] |= 1;
+            }
+            let left = (word(bytes, owner).unwrap() as i32).wrapping_sub(secs as i32);
+            put(bytes, owner, left as u32);
+            if left < 1 {
+                bytes[fruit] = 0;
+                put(bytes, owner, 0);
+            }
+            if bytes[0] & 1 != 0 && old_flags & 1 != 0 {
+                bytes[fruit] = 0;
+                return;
+            }
+            let grown = growth.wrapping_add(secs);
+            put(bytes, g, grown);
+            if grown > 0x1a_5e00 {
+                bytes[0] |= 1;
+            }
+            if word(bytes, sick).unwrap() == 0 && grown >= 86_400 {
+                let add = if growth < 86_400 { grown - 86_400 } else { secs };
+                let o = (word(bytes, other).unwrap() as i32).wrapping_add(add as i32);
+                put(bytes, other, o.min(86_400) as u32);
+            }
+            return;
+        }
+        if matches!(kind, 27 | 38 | 50) {
+            put(bytes, g, growth.saturating_sub(secs));
+            return;
+        }
+        let grown = growth.wrapping_add(secs);
+        put(bytes, g, grown);
+        if kind == 55 && grown != 0 {
+            let other = word(bytes, 0).unwrap_or(0) as i32;
+            if other > 0 {
+                let n = word(bytes, 4).unwrap_or(0) as usize & !1;
+                for i in (1..n).step_by(2) {
+                    let at = 8 + 4 * i;
+                    if let Some(v) = word(bytes, at) {
+                        put(bytes, at, (v as i32).wrapping_add(other.wrapping_mul(grown as i32)) as u32);
+                    }
+                }
+                put(bytes, g, 0);
+            }
+        }
     }
 }

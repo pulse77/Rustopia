@@ -419,7 +419,7 @@ mod tests {
         .unwrap();
     }
     fn prompt(w: &World, db: &ItemDatabase, seconds: u64) -> String {
-        super::super::underfoot(w, 0, db, Some(42), Duration::from_secs(seconds))
+        super::super::underfoot(w, 0, db, Some(42), Duration::from_secs(seconds), 0)
             .map(|p| p.text)
             .unwrap_or_default()
     }
@@ -561,5 +561,25 @@ mod tests {
         assert!(silk(&[0, 0, 0], 0).is_none());
         assert_eq!(doneness(-100, 99), "Perfect ");
         assert_eq!(doneness(100, 140), "Burnt ");
+    }
+
+    #[test]
+    fn zombie_sign_and_blank_signs_follow_5_63() {
+        // 5.63 140519b76..140519bd7.
+        let (mut w, db) = fixture();
+        let sign = |label: &[u8]| {
+            let mut body = (label.len() as u16).to_le_bytes().to_vec();
+            body.extend(label);
+            body.extend(7u32.to_le_bytes());
+            body
+        };
+        replace(&mut w, &db, 0x1176, 2, &sign(b"brains"));
+        assert_eq!(prompt(&w, &db, 10), "Only zombies can read this mess of slimy handprints!");
+        let zombie = super::super::underfoot(&w, 0, &db, Some(42), Duration::from_secs(10), 0x10000);
+        assert_eq!(zombie.map(|p| p.text).as_deref(), Some("brains"));
+        replace(&mut w, &db, 20, 2, &sign(b"hello"));
+        assert_eq!(prompt(&w, &db, 10), "hello");
+        replace(&mut w, &db, 20, 2, &sign(b" "));
+        assert_eq!(prompt(&w, &db, 10), "");
     }
 }

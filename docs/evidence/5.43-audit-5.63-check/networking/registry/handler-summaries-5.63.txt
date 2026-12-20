@@ -1,0 +1,221 @@
+OnSetPos	NetAvatar::SetupAvatar	0x140511eb0	n=168	calls=GetGameLogic?,0x140d196b0,NetAvatar::GetTileWeAreOver?,operator.new[]?,NetAvatar::CanMessageT4?,GameLogicComponent::MessageHandlerT4?,0x1405313c0	strs=G3YF
+OnSetFreezeState	NetAvatar::SetupAvatar	0x140511d90	n=49	calls=0x140d197c0,NetAvatar::CheckAddTransporterSpawnEffect?,KillWorldSelectMenu?	strs=
+OnPlayPositioned	NetAvatar::SetupAvatar	0x14050f8c0	n=24	calls=GetGameLogic?,FUN_01c0eb7c?,GameLogicComponent::PlayPositioned?	strs=
+OnKilled	NetAvatar::SetupAvatar	0x14050ee60	n=160	calls=AvatarRenderObject::AvatarRenderObject?,0x1411fdd5c,GetWorldRenderer?,ArrowToItemHelper::SetShowFindItemArrow?,GetBaseApp?,0x14062ba20,AvatarRenderData::UpdateFromNetAvatar?,NetAvatar::GetTileWeAreOver?,Tile::GetItemID?,0x1406689f0,GetTileMap?,AvatarPacketReceiver::TimeSinceLastPacket?,0x140532570,S	strs=NetAvatar::OnKilled called for player {} | led called for player {} | layer {} | audio/male_scream.wav | m.wav
+OnSetClothing	NetAvatar::SetupAvatar	0x140511090	n=801	calls=0x140d196e0,0x140504f50,0x14062cf90,0x1402514f0,StringTokenize?,0x1411fdd5c,AvatarRenderObject::AvatarRenderObject?,0x140d318d0,0x140c39ed0,0x1404f98e0,RequestUtils::Post?,0x140dd4210,0x140d197c0,AvatarData::SetSkinColor?,operator.new[]?,App::GetVar?,AvatarData::GetSkinColor?,FUN_01bcd37c?,ItemInfoM	strs=Local  | {}Player items: {} | Slot_ | skinColor | audio/change_clothes.wav | thes.wav | Punch hack detected! | Player cloth loaded | ded
+OnSetRoleSkinsAndIcons	NetAvatar::SetupAvatar	0x1405122a0	n=152	calls=0x140d197c0,0x14062cfd0,AvatarRenderObjectCache::GetArtifactObject?,AvatarRenderData::SetRoleSkin,0x140d197a0,AvatarRenderData::OnClothingModified?,operator.new[]?,App::GetVar?,0x1411fdd5c,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?	strs=
+OnNameChanged	NetAvatar::SetupAvatar	0x14050f440	n=154	calls=FUN_01c0d7e0?,SurfaceAnim::SurfaceAnim?,0x140a0a8b0,0x140a0af10,0x140a0aa60,FUN_01c0ced0?,0x1411fdd5c,NetAvatar::SetCountry,NetAvatar::GetTransmutatedClothingItems?,GetEntityWithNativeUIFocus?	strs=P@%- |  of Legend``
+OnChangeSkin	NetAvatar::SetupAvatar	0x14050d120	n=132	calls=0x140d197c0,AvatarData::SetSkinColor?,operator.new[]?,App::GetVar?,AvatarData::GetSkinColor?,0x1411fdd5c,FUN_01bcd37c?,ItemInfoManager::GetItemByIDSafe?,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,AvatarRenderObjectCache::Get,AvatarRenderObjectCache::GetObjectByID?	strs=skinColor
+OnChangeDeathAnim	NetAvatar::SetupAvatar	0x14050cbb0	n=112	calls=0x140d197c0,0x14062cfa0,operator.new[]?,App::GetVar?,0x14062c470,0x1411fdd5c,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,0x140d197a0,0x1403c24f0	strs=deathAnim
+OnChangeRespawnAnim	NetAvatar::SetupAvatar	0x14050cdb0	n=369	calls=0x140d197c0,0x14062cfc0,operator.new[]?,App::GetVar?,0x14062c540,0x1411fdd5c,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,0x14062cfd0,AvatarRenderObjectCache::GetArtifactObject?,AvatarRenderData::SetRoleSkin,AvatarData::SetSkinColor?,AvatarData::GetSkinColor?,FUN_01bcd37c?,ItemInfoManager:	strs=respawnAnim | nim | skinColor
+UpdateOwnedDeathAnim	NetAvatar::SetupAvatar	0x140527260	n=631	calls=0x140d197a0,operator.new[]?,App::GetVar?,0x1411fdd5c,0x14062cfa0,0x14062c470,0x140d197c0,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,AvatarRenderObject::AvatarRenderObject?,0x14062cfc0,0x14062c540,GetGameLogic?,0x1404ce460,0x1404e7000,0x1404cdf20,0x1404d74f0,0x140535be0,0x1404ea330,0x1404	strs=OwnedDeathAnim | thAnim | deathAnim | OwnedRespawnAnim | respawnAnim | nim
+UpdateOwnedRespawnAnim	NetAvatar::SetupAvatar	0x140527450	n=503	calls=0x140d197a0,operator.new[]?,AvatarRenderObject::AvatarRenderObject?,App::GetVar?,0x1411fdd5c,0x14062cfc0,0x14062c540,0x140d197c0,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,GetGameLogic?,0x1404ce460,0x1404e7000,0x1404cdf20,0x1404d74f0,0x140535be0,0x1404ea330,0x1404f96a0,0x1404f47f0,NetAva	strs=OwnedRespawnAnim | respawnAnim | nim
+OnEquipNewItem	NetAvatar::SetupAvatar	0x14050d8e0	n=16	calls=0x140d197a0,0x1403c24a0	strs=
+OnChangePlasmaGlobeHeartStyle	NetAvatar::SetupAvatar	0x14050cce0	n=32	calls=0x140d197a0,0x1403c24f0	strs=
+OnRequestPlasmaGlobeHeartLocalHour	NetAvatar::SetupAvatar	0x140510f20	n=5	calls=GetGameLogic?,0x14056aa30	strs=
+OnChangeAirBalloonStyle	NetAvatar::SetupAvatar	0x14050cb60	n=22	calls=0x140d197a0	strs=
+OnChangePureBeingMode	NetAvatar::SetupAvatar	0x14050cd60	n=22	calls=0x140d197c0	strs=
+OnChangeRoleSkin	NetAvatar::SetupAvatar	0x14050cff0	n=216	calls=0x140d197c0,0x14062cfd0,AvatarRenderObjectCache::GetArtifactObject?,AvatarRenderData::SetRoleSkin,operator.new[]?,App::GetVar?,0x1411fdd5c,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,AvatarData::SetSkinColor?,AvatarData::GetSkinColor?,FUN_01bcd37c?,ItemInfoManager::GetItemByIDSafe?,Avatar	strs=skinColor
+OnChangeRoleIcon	NetAvatar::SetupAvatar	0x14050cef0	n=283	calls=0x140d197c0,operator.new[]?,App::GetVar?,0x1411fdd5c,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,0x14062cfd0,AvatarRenderObjectCache::GetArtifactObject?,AvatarRenderData::SetRoleSkin,AvatarData::SetSkinColor?,AvatarData::GetSkinColor?,FUN_01bcd37c?,ItemInfoManager::GetItemByIDSafe?,Avatar	strs=skinColor
+OnAction	NetAvatar::SetupAvatar	0x14050bbe0	n=698	calls=FUN_01c0eb7c?,0x1403bf6e0,0x1403bf730,0x1403bf760,0x1403bf810,0x1403bf790,0x1403d9be0,0x1403d97e0,AvatarRenderData::OnFurious,AvatarRenderData::OnSleep?,0x1403c4210,0x1403c41e0,0x1403d9c10,0x1403c2970,0x1403d9840,0x1403d9810,0x1403c2510,0x1403de8f0,0x1403bc910,CheckServerProtocol?,0x1403d9870,LogMsg	strs=Unknown action: %s | list too long | NetAvatar::OnAvatarBePaintBalled sourceNetID is invalid=%d | audio/thwoop.wav
+OnInvis	NetAvatar::SetupAvatar	0x14050e180	n=17	calls=0x140d197c0	strs=
+OnDataConfig	NetAvatar::SetupAvatar	0x14050d630	n=27	calls=0x140d197c0	strs=
+OnCountryState	NetAvatar::SetupAvatar	0x14050d390	n=12	calls=FUN_01c0eb7c?,NetAvatar::SetCountry	strs=
+OnSuperSupportState	NetAvatar::SetupAvatar	0x140512810	n=21	calls=0x140d197a0	strs=
+OnWepSfx	NetAvatar::SetupAvatar	0x1405169e0	n=36	calls=FUN_01c0d7e0?	strs=
+OnRaceStart	NetAvatar::SetupAvatar	0x140510e20	n=9	calls=operator.new[]?	strs=
+OnRaceEnd	NetAvatar::SetupAvatar	0x140510e10	n=2	calls=	strs=
+OnCountdownStart	NetAvatar::SetupAvatar	0x14050d330	n=25	calls=0x140d197c0,0x140d197a0	strs=
+OnCountdownEnd	NetAvatar::SetupAvatar	0x14050d310	n=5	calls=	strs=
+SetRespawnPos	NetAvatar::SetupAvatar	0x1405225e0	n=64	calls=GetTileMap?,0x140d197c0,WorldTileMap::GetTileByMapIndexSafe?,0x140699930,Tile::RemoveFlag?,0x14069cde0,0x140694ed0,FUN_01c0eb7c?,NetAvatar::PlayPositioned?	strs=
+OnChallengeFlags	NetAvatar::SetupAvatar	0x14050cae0	n=33	calls=GetTileMap?,0x140d197a0,WorldTileMap::GetTileByMapIndexSafe?	strs=
+OnSetFriendOfWorldOwner	NetAvatar::SetupAvatar	0x140511e00	n=17	calls=0x140d197c0	strs=
+OnFactionDataChanged	NetAvatar::SetupAvatar	0x14050d920	n=192	calls=0x140d197a0,FUN_01c0eb7c?,GetStringFromText?,VariantList::VariantList?,0x1411fdd5c,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?	strs=bountyLevel| | bountyScore|
+OnGuildDataChanged	NetAvatar::SetupAvatar	0x14050e040	n=50	calls=0x140d197c0,GetGameLogic?,GameLogicComponent::GetLocalPlayer,GetWorldRenderer?,0x140457fe0	strs=
+OnMadHatterUpdate	NetAvatar::SetupAvatar	0x14050f230	n=22	calls=0x140d197a0	strs=
+OnTeaSoakedUpdate	NetAvatar::SetupAvatar	0x140512860	n=2	calls=	strs=
+OnBalloonBunnyUpdate	NetAvatar::SetupAvatar	0x14050c750	n=22	calls=0x140d197a0	strs=
+OnDisguiseChanged	NetAvatar::SetupAvatar	0x14050d860	n=27	calls=0x140d197a0,NetAvatar::RemoveDisguise?	strs=
+OnAvatarBePaintBalled	NetAvatar::SetupAvatar	0x14050c4c0	n=131	calls=0x140d197a0,GetNetObjMgr?,NetObjectManager::GetObjectByNetID?,__dynamic_cast?,LogMsg?,ParticleEmitter::GetPaintballColor,SurfaceAnim::BlitRotatedAnim?,Surface::SetSmoothing?,GetTick?,AvatarRenderObject::AvatarRenderObject?,NetAvatar::PlayPositioned?,GetWorldRenderer?,ParticleSystem::AddEmitter?,Part	strs=NetAvatar::OnAvatarBePaintBalled sourceNetID is invalid=%d | audio/thwoop.wav
+OnTileBePaintballed	NetAvatar::SetupAvatar	0x140512870	n=112	calls=0x140d197a0,GetTileMap?,WorldTileMap::GetTileByMapIndexSafe?,SurfaceAnim::BlitRotatedAnim?,Surface::SetSmoothing?,GetTick?,AvatarRenderObject::AvatarRenderObject?,NetAvatar::PlayPositioned?,Tile::GetCenterInWorldCoordinates?,GetWorldRenderer?,ParticleSystem::AddEmitter?,ParticleSystem::GetEmitterSaf	strs=audio/thwoop.wav
+OnPaintTile	NetAvatar::SetupAvatar	0x14050f680	n=77	calls=0x140d197a0,GetTileMap?,WorldTileMap::GetTileByMapIndexSafe?,SurfaceAnim::BlitRotatedAnim?,Surface::SetSmoothing?,GetTick?,AvatarRenderObject::AvatarRenderObject?,NetAvatar::PlayPositioned?,ParticleEmitter::GetPaintballColor,0x1403c4240	strs=audio/thwoop.wav
+OnBillboardChange	NetAvatar::SetupAvatar	0x14050c810	n=184	calls=0x140d197c0,GetNetObjMgr?,NetObjectManager::GetObjectByNetID?,0x140d197a0,CheckServerProtocol?,FUN_01c0d30c?,0x1411fdd5c,StrToInt?,Background_Customizable::RenderObject::~RenderObject?,LogMsg?,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,0x140489150	strs=Unable to find netObj %d
+OnTransmutateLinkDataModified	NetAvatar::SetupAvatar	0x1405140b0	n=2127	calls=FUN_01c0eb7c?,AvatarRenderObject::AvatarRenderObject?,RequestUtils::Post?,StringTokenize?,SurfaceAnim::SurfaceAnim?,AvatarData::ParseFromIntPairs?,std::_Rb_tree<int,std::pair<int_const,int>,std::_Select1st<std::pair<int_const,int>>,std::less<int>,std::allocator<std::pair<int_const,int>>>::_M_erase?,	strs=G3YF
+OnFlagMay2019	NetAvatar::SetupAvatar	0x14050dcc0	n=22	calls=0x140d197c0	strs=
+OnSetSpikeCheck	NetAvatar::SetupAvatar	0x1405124b0	n=22	calls=0x140d197a0	strs=
+BombDetonated	NetAvatar::SetupAvatar	0x1405047d0	n=84	calls=0x140d197a0,NetAvatar::GetTileWeAreOver?,NetAvatar::OnTouchedDeadly,GetTileMap?,AvatarPacketReceiver::TimeSinceLastPacket?,GetGameLogic?,AvatarRenderObject::AvatarRenderObject?,Tile::GetCenterInWorldCoordinates?,GameLogicComponent::PlayPositioned?	strs=audio/explode.wav
+OnPianoWingsUpdate	NetAvatar::SetupAvatar	0x14050f7c0	n=36	calls=FUN_01c0d7e0?,0x140d197a0	strs=
+OnDaylightDragon	NetAvatar::SetupAvatar	0x14050d6a0	n=74	calls=0x140d197a0,0x140d197c0,0x1403dee60	strs=
+OnRiftCape	NetAvatar::SetupAvatar	0x140511060	n=2	calls=0x14048a310	strs=
+OnRiftWings	NetAvatar::SetupAvatar	0x140511070	n=2	calls=0x14048a700	strs=
+OnInfinityCrown	NetAvatar::SetupAvatar	0x14050e160	n=2	calls=0x140489750	strs=
+OnInfinityAura	NetAvatar::SetupAvatar	0x14050e150	n=2	calls=0x1404892b0	strs=
+OnInfinityWeapon	NetAvatar::SetupAvatar	0x14050e170	n=2	calls=0x140489cf0	strs=
+OnBannerBandolier	NetAvatar::SetupAvatar	0x14050c7a0	n=2	calls=0x1404890c0	strs=
+OnEqAura	NetAvatar::SetupAvatar	0x14050d8d0	n=2	calls=0x140489200	strs=
+OnMusicalMaestro	NetAvatar::SetupAvatar	0x14050f290	n=2	calls=0x14048a200	strs=
+OnMinokawaWings	NetAvatar::SetupAvatar	0x14050f280	n=2	calls=0x14048a1a0	strs=
+OnScarfOfSeasons	NetAvatar::SetupAvatar	0x140511080	n=2	calls=0x14048a990	strs=
+OnCernuousMask	NetAvatar::SetupAvatar	0x14050cad0	n=2	calls=0x140489150	strs=
+OnHitVFX	NetAvatar::SetupAvatar	0x14050e110	n=16	calls=0x140d197a0,0x1403b63a0	strs=
+OnPineapplePizzaPaddleUpdate	NetAvatar::SetupAvatar	0x14050f860	n=24	calls=0x140d197a0,LogMsg?	strs=pineappleindex %d
+OnAddRemoveItemTag	NetAvatar::SetupAvatar	0x14050c290	n=286	calls=0x140d197a0,FUN_01c0eb7c?,0x1401bf570,SurfaceAnim::SurfaceAnim?,FUN_01c0ced0?,Background_Customizable::RenderObject::~RenderObject?,0x1411fdd5c,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,FUN_01bcd398?,GetNetObjMgr?,NetObjectManager::GetObjectByNetID?,__dynamic_cast?,LogMsg?,ParticleEmitt	strs=list too long | NetAvatar::OnAvatarBePaintBalled sourceNetID is invalid=%d | audio/thwoop.wav
+OnItemVariablesHasChanged	NetAvatar::SetupAvatar	0x14050e1c0	n=33	calls=0x140d197a0,AvatarRenderObjectCache::Get,AvatarRenderObjectCache::GetObjectByID?,__dynamic_cast?,0x140204a60	strs=
+OnSetItemTransform	NetAvatar::SetupAvatar	0x140511e50	n=196	calls=0x14050d280,0x140d197a0,AvatarRenderObjectCache::Get,AvatarRenderObjectCache::GetObjectByID?,GetGameLogic?,0x140d196b0,NetAvatar::GetTileWeAreOver?,operator.new[]?,NetAvatar::CanMessageT4?,GameLogicComponent::MessageHandlerT4?,0x1405313c0	strs=G3YF
+OnClearItemTransforms	NetAvatar::SetupAvatar	0x14050d280	n=36	calls=FUN_01bcd37c?,ItemInfoManager::GetItemByIDSafe?,AvatarRenderObjectCache::Get,AvatarRenderObjectCache::GetObjectByID?	strs=
+OnFashionShowUpdate	NetAvatar::SetupAvatar	0x14050dc00	n=17	calls=0x140d197a0	strs=
+OnRender	GameLogicComponent::OnAdd	0x14055c740	n=65	calls=CL_Mat4<float>::identity?,SetHSL?,GetCamera?,WorldCamera::GetViewScreenRect?,0x140d196b0,WorldRenderer::OnRender,TextManager::OnRender?,0x14042a950	strs=
+OnUpdate	GameLogicComponent::OnAdd	0x140562680	n=268	calls=GetScreenSizeXf?,CheckServerProtocol?,SurfaceAnim::SurfaceAnim?,0x14042f2b0,0x1409f1070,GameLogicComponent::UpdateBulletCheckBoxes,GameLogicComponent::CheckAndUpdateIfAvaliable_OnlineStatusCheckBoxes,0x14056c650,0x140428ce0,ENetClient::Update,operator.new[]?,FUN_01bcd284?,0x140dd3390,0x140ed7680,0x1	strs=DISCONNECTED: Timeout exceeded | Growtopia | Internal memory error 49
+OnReconnect	GameLogicComponent::OnAdd	0x14055c4e0	n=64	calls=GetEntityRoot?,Entity::GetEntityByName?,PauseEnd?,0x1411fdd5c,SendIAPIfWeHaveIt,KillGameMenu?,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?	strs=PauseMenu
+OnSpawn	GameLogicComponent::OnAdd	0x14055f5c0	n=702	calls=0x14054e410,LogMsg?,0x14054db80,0x14054e350,0x140571c50,0x140548f20,GetStringFromText?,0x140258f70,GetVec2FromText,0x14067e360,0x140048160,operator.new[]?,0x14054e130,__cxa_guard_acquire?,0x140549620,GetRectFromText,0x140546ef0,0x140552ce0,SurfaceAnim::SurfaceAnim?,NetAvatar::NetAvatar?,AvatarData::	strs=World doesn't exit, not spawning | spawn| | type| | posXY| | netID| | userID| | name| | eid| | ip| | titleIcon| | country| | invis| | mstate| | smstate| | colrect| | onlineID| | avatar | Add new avatar. | battle| | bflag| | bscore| | local | OnLocalPlayerSpawned | Slot_ | Add new avatar done.
+OnLogout	GameLogicComponent::OnAdd	0x14055acf0	n=505	calls=AvatarRenderObject::AvatarRenderObject?,0x140c39ed0,0x1411fdd5c,operator.new[]?,ENetClient::Kill?,0x1401eebf0,0x140a1d6c0,SurfaceAnim::SurfaceAnim?,0x1401c5a90,boost::signals2::signal<void(),boost::signals2::optional_last_value<void>,int,std::less<int>,boost::function<void()>,boost::function<void(bo	strs=OnLogout: Clear data | data | Pl?# | PauseMenu | OnLogout: Clear data done | data done
+OnRemove	GameLogicComponent::OnAdd	0x14055c630	n=58	calls=0x14067e360,GetNetObjMgr?,NetObjectManager::GetObjectByNetID?,CheckServerProtocol?,__dynamic_cast?,0x140637020	strs=netID| | pId|
+OnConsoleMessage	GameLogicComponent::OnAdd	0x140559290	n=102	calls=FUN_01c0eb7c?,0x14067e470,0x14067f740,GetSenderOnlineID?,Variant::Set?,0x140d197a0,GameLogicComponent::ConsoleMessageCommon,0x1411fdd5c,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?	strs=
+OnSDBroadcast	GameLogicComponent::OnAdd	0x14055c8e0	n=1725	calls=IsChatAllowed?,FUN_01c0eb7c?,0x140d197a0,Entity::AddEntitiesToVectorRescursively?,SwearFilterIfEnabled?,0x1411fdd5c,__cxa_guard_release?,AvatarRenderObject::AvatarRenderObject?,RequestUtils::Post?,EmoticonUtils::ConvertTextToEmoticon?,StringTokenize?,LogToConsoleSafe?,WorldTileMap::GetTileSafe?,GetG	strs=`w** `2Super Duper Broadcast`` from `$ | er Broadcast`` from `$ | rom `$ | `` (in `$ | ``) ** :`` | `w**** `# | ith_icon|big|`2Broadcast from  | roadcast from  |  from  | ``|left| | add_smalltext|(In world  | embed_data|worldname| | add_textbox| | OnDialogRequest | Request | est | scale2d | e2d | si
+OnTalkBubble	GameLogicComponent::OnAdd	0x140560f20	n=1012	calls=IsChatAllowed?,SendIAPIfWeHaveIt,FUN_01c0eb7c?,0x14067e470,0x14067f740,GetSenderOnlineID?,Variant::Set?,0x140d197a0,GameLogicComponent::TalkBubbleCommon,0x1411fdd5c,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,GetStringFromText?,std::map<std::string,ZipCacheEntry,std::less<std::string>,std	strs=action| | bad net game message | OnPersistentNPCMessageInputDependent | Found tutorial packet | msg| | file| | delayMS| | imageFile| | audioFile| | OnAddNotification | logoff | logon_fail | GameTextMessage | Message | age
+OnTextOverlay	GameLogicComponent::OnAdd	0x140561f50	n=22	calls=FUN_01c0eb7c?,GetScreenSize?,BlitLabel?	strs=
+OnPersistentNPCMessage	GameLogicComponent::OnAdd	0x14055be10	n=388	calls=0x140d197c0,FUN_01c0eb7c?,0x14044aa60,0x1411fdd5c,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,boost::signals2::slot<void(VariantList*),boost::function<void(VariantList*)>>::slot<void(VariantList*)>?,operator.new[]?,App::GetVar?,AvatarRenderObject::AvatarRenderObject?,RequestUtils::Post?,S	strs=touch | scale2d | e2d
+OnPersistentNPCMessageInputDependent	GameLogicComponent::OnAdd	0x14055bf20	n=319	calls=0x140d197c0,FUN_01c0eb7c?,boost::signals2::slot<void(VariantList*),boost::function<void(VariantList*)>>::slot<void(VariantList*)>?,operator.new[]?,App::GetVar?,0x1411fdd5c,AvatarRenderObject::AvatarRenderObject?,RequestUtils::Post?,0x14044aa60,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,S	strs=touch | scale2d | e2d
+OnClearNPCMessage	GameLogicComponent::OnAdd	0x140559160	n=2	calls=0x14044a5a0	strs=
+OnFTUECameraLock	GameLogicComponent::OnAdd	0x140559f80	n=86	calls=0x140d197c0,0x140d196b0,std::vector<CL_Vec2<int>,std::allocator<CL_Vec2<int>>>::_M_emplace_back_aux<CL_Vec2<int>>?	strs=
+OnTutorialArrow	GameLogicComponent::OnAdd	0x140562300	n=148	calls=FUN_01c0d7e0?,0x140d197a0,0x140d197c0,VariantList::VariantList?,0x14042bc80,0x1411fdd5c,Variant::Variant?,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?	strs=
+OnClearTutorialArrow	GameLogicComponent::OnAdd	0x140559170	n=12	calls=FUN_01c0eb7c?,0x14042bf40	strs=
+OnClearAllTutorialArrows	GameLogicComponent::OnAdd	0x140559150	n=2	calls=0x14042bd50	strs=
+OnDailyRewardRequest	GameLogicComponent::OnAdd	0x140559930	n=81	calls=FUN_01c0eb7c?,GetEntityRoot?,Entity::GetEntityByName?,_INIT_557?,0x1411fdd5c,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?	strs=GUI
+OnWinterRallyRequest	GameLogicComponent::OnAdd	0x140563810	n=85	calls=FUN_01c0eb7c?,GetEntityRoot?,Entity::GetEntityByName?,_INIT_558?,0x1411fdd5c,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,FUN_01c0d7e0?	strs=GUI
+OnCardBattleDialogRequest	GameLogicComponent::OnAdd	0x140558e30	n=207	calls=FUN_01c0c270?,KillGenericDialogMenu,0x14076b890,GetEntityRoot?,Entity::GetEntityByName?,0x1411fdd5c,PauseEnd?,0x1407ae640,KillStoreMenu,AvatarRenderObject::AvatarRenderObject?,KillCommunityHubMenu,FUN_01c0eb7c?,ClientPvpCardBattleMenuCreate?,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,0x1	strs=PauseMenu | CommunityHubMenu | GUI
+OnDailyChallengeRequest	GameLogicComponent::OnAdd	0x140559450	n=396	calls=FUN_01c0eb7c?,PopFirstParmString?,VariantList::VariantList?,0x1411fdd5c,GetScreenSizeXf?,FUN_01bcd37c?,ItemInfoManager::GetItemByIDSafe?,0x1404380c0,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,GetEntityRoot?,Entity::GetEntityByName?,_INIT_557?	strs=GUI
+OnResetInventoryPosRequest	GameLogicComponent::OnAdd	0x14055c8a0	n=1	calls=SlideScreenVertical?	strs=
+OnActivateMenusRequest	GameLogicComponent::OnAdd	0x1405532f0	EMPTY	calls=	strs=
+OnHideMenusRequest	GameLogicComponent::OnAdd	0x14055a890	n=19	calls=0x140d197c0,operator.new[]?,0x14039b6d0	strs=
+OnAutoSetChatToWorldRequest	GameLogicComponent::OnAdd	0x140558c40	n=116	calls=GetEntityRoot?,Entity::GetEntityByName?,0x1411fdd5c,Entity::GetComponentByName?,__dynamic_cast?,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?	strs=TabContainer | iner | TabComponent | nent
+OnFTUEWorldSwitchSetActive	GameLogicComponent::OnAdd	0x14055a130	n=17	calls=0x140d197a0	strs=
+OnWorldMenuFTUEMessageRequest	GameLogicComponent::OnAdd	0x140563940	n=10	calls=FUN_01c0d7e0?	strs=
+FTUESetBeginingState	GameLogicComponent::OnAdd	0x14054d3e0	n=18	calls=0x140d197c0	strs=
+FTUESetLastState	GameLogicComponent::OnAdd	0x14054d4c0	n=18	calls=0x140d197c0	strs=
+FTUESetInventoryUIHeightPercent	GameLogicComponent::OnAdd	0x14054d420	n=31	calls=0x140d197e0,GetScreenSizeYf?,0x14076cb10	strs=
+CloseWorldMenuFTUEMessage	GameLogicComponent::OnAdd	0x14054c280	EMPTY	calls=	strs=
+ShowStartFTUEPopup	GameLogicComponent::OnAdd	0x14056cba0	n=977	calls=GetEntityRoot?,Entity::GetEntityByName?,0x1411fdd5c,GetMessageManager?,GetTiming?,MessageManager::CallEntityFunction?,GetBaseApp?,SurfaceAnim::SurfaceAnim?,Entity::Entity?,Entity::AddEntity?,AvatarRenderObject::AvatarRenderObject?,FUN_01c0eb7c?,StorePopUpCreate,operator.new?,boost::signals2::detail:	strs=FTUEStartPopup | tPopup | FOR_DELETE | tutorial_start_popup | opup | interface/large/gui_shop_buybanner.rttex | gui_shop_buybanner.rttex | er.rttex | cancel | Start the Tutorial | HideWorldUI | dUI | swearFilter | ter | player_chat= | hat= | Unable to find netObj %d
+OnStoreRequest	GameLogicComponent::OnAdd	0x140560580	n=1649	calls=FUN_01c0eb7c?,0x1411d62f0,0x1407b86d0,0x1407b8640,GetEntityRoot?,Entity::GetEntityByName?,0x1411fdd5c,CheckServerProtocol?,PlayerItems::GetCountOfAnItem?,AvatarRenderObject::AvatarRenderObject?,StoreMenuCreateWithTab,FUN_01c08d38?,FUN_01c0c270?,0x14054de70,StoreMenuCreate,LogMsg?,NetAvatar::GetTrans	strs=enable_tabs | enable_tabs|1 | StoreMenu | WorldSpecificGUI | PauseMenu | Ignoring dialog request | action| | bad net game message | OnPersistentNPCMessageInputDependent | Found tutorial packet | msg| | file| | delayMS| | imageFile| | audioFile| | OnAddNotification | logoff | logon_fail | GameTextMes
+OnSurveyRequest	GameLogicComponent::OnAdd	0x140560dd0	n=1098	calls=FUN_01c0eb7c?,GetEntityRoot?,AvatarRenderObject::AvatarRenderObject?,Entity::GetEntityByName?,0x1407bec00,0x1411fdd5c,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,IsChatAllowed?,SendIAPIfWeHaveIt,0x14067e470,0x14067f740,GetSenderOnlineID?,Variant::Set?,0x140d197a0,GameLogicComponent::TalkB	strs=WorldSpecificGUI | action| | bad net game message | OnPersistentNPCMessageInputDependent | Found tutorial packet | msg| | file| | delayMS| | imageFile| | audioFile| | OnAddNotification | logoff | logon_fail | GameTextMessage | Message | age
+OnStorePurchaseResult	GameLogicComponent::OnAdd	0x1405604d0	n=1702	calls=FUN_01c0eb7c?,0x14079b710,0x1411fdd5c,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,0x1411d62f0,0x1407b86d0,0x1407b8640,GetEntityRoot?,Entity::GetEntityByName?,CheckServerProtocol?,PlayerItems::GetCountOfAnItem?,AvatarRenderObject::AvatarRenderObject?,StoreMenuCreateWithTab,FUN_01c0c270?,0x	strs=enable_tabs | enable_tabs|1 | StoreMenu | WorldSpecificGUI | PauseMenu | Ignoring dialog request | action| | bad net game message | OnPersistentNPCMessageInputDependent | Found tutorial packet | msg| | file| | delayMS| | imageFile| | audioFile| | OnAddNotification | logoff | logon_fail | GameTextMes
+OnZoomCamera	GameLogicComponent::OnAdd	0x140563980	n=308	calls=0x140d197e0,0x140d197c0,GameLogicComponent::GetBestWorldZoomForThisScreenSize?,operator.new[]?,0x140cea750,0x1411fdd5c,Variant::Variant?,App::GetVar?,GetScale2DEntity?,SetScale2DEntity?,ScaleEntity,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,0x140549de0,SendPacketRaw	strs=rememberZoom | Zoom
+OnPinchMod	GameLogicComponent::OnAdd	0x14055c210	n=109	calls=0x140d197e0,GetGameLogic?,boost::signals2::signal<void(VariantList*),boost::signals2::optional_last_value<void>,int,std::less<int>,boost::function<void(VariantList*)>,boost::function<void(boost::signals2::connection_const&,VariantList*)>,boost::signals2::mutex>::connect?,0x140d196b0,0x1411fdd5c,Game	strs=scale2d | e2d
+OnHelpRequest	GameLogicComponent::OnAdd	0x14055a4b0	n=287	calls=GetEntityRoot?,Entity::GetEntityByName?,0x1411fdd5c,AvatarRenderObject::AvatarRenderObject?,HelpMenuCreate?,FUN_01c0c270?,LogMsg?,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,StorylineUI::RemoveStorylineUI?,0x140d197c0,operator.new[]?,0x14039b6d0	strs=WorldSpecificGUI | PauseMenu | Ignoring dialog request
+OnCommunityHubRequest	GameLogicComponent::OnAdd	0x1405591a0	n=171	calls=GetEntityRoot?,AvatarRenderObject::AvatarRenderObject?,Entity::GetEntityByName?,CommunityHubMenuCreateType,0x1411fdd5c,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,FUN_01c0eb7c?,0x14067e470,0x14067f740,GetSenderOnlineID?,Variant::Set?,0x140d197a0,GameLogicComponent::ConsoleMessageCommon	strs=WorldSpecificGUI
+OnUbiclubRequest	GameLogicComponent::OnAdd	0x140562570	n=67	calls=GetEntityRoot?,Entity::GetEntityByName?,0x1411fdd5c,FUN_01c0c270?,LogMsg?,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?	strs=UbiclubMenu | enu | Ignoring dialog request
+OnFailedToEnterWorld	GameLogicComponent::OnAdd	0x14055a170	n=98	calls=0x140c75530,GetEntityRoot?,Entity::GetEntityByName?,0x1407bdc50,0x1411fdd5c,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,0x1405ebe90,CheckServerProtocol?,0x140d197a0,0x140688a90,RebuildInventory?,0x140770560	strs=
+SetHasGrowID	GameLogicComponent::OnAdd	0x14056bee0	n=255	calls=0x140d197c0,FUN_01c0eb7c?,operator.new[]?,App::GetVar?,Variant::Set?,0x1411fdd5c,AvatarRenderObject::AvatarRenderObject?,RequestUtils::Post?,0x14039b910,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,ShouldBlockParentalMessage?	strs=tankid_name | ame | tankid_password | assword | ord | tankid_checkbox | heckbox | box
+SetHasAccountSecured	GameLogicComponent::OnAdd	0x14056bea0	n=17	calls=0x140d197c0	strs=
+GrowIDChanged	GameLogicComponent::OnAdd	0x14054e470	n=1861	calls=0x140d197c0,FUN_01c0eb7c?,operator.new[]?,App::GetVar?,Variant::Set?,0x1411fdd5c,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,0x140533490,0x1405334f0,GetGameLogic?,MessageManager::SendGame?,0x140c0c980,WorldRenderer::ClearMusicFilename?,WorldTileMap::GetTileByMapIndexSafe?,Tile::GetItemID?	strs=tankid_name | ame |  got the flag!`` | `` got the  |  Flag! | audio/balloon.wav |  got an egg!`` | The flag was returned!`` | urned!`` | An egg was returned!`` | ned!`` | The  |  Flag was returned! |  returned the flag!`` |  returned an egg!`` | `` returned the  | dropped | ped | captured |  the fla
+SetShowChatOnlyFromFriends	GameLogicComponent::OnAdd	0x14056c800	n=84	calls=operator.new[]?,App::GetVar?,0x140d197c0,0x1411fdd5c,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?	strs=onlyFriendsChat | ndsChat | hat
+OnSetBux	GameLogicComponent::OnAdd	0x14055eaa0	n=450	calls=CheckServerProtocol?,0x140d197a0,0x140d19850,0x140d196e0,GetTick?,GetEntityRoot?,Entity::GetEntityByName?,0x1411fdd5c,SetTextEntity?,0x140586a10,0x140587e20,PlayerItems::GetCountOfAnItem?,StoreMenu_RefreshHeader,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,0x140d197c0,World::GetActiveWeath	strs=TEXT_TRASH | TRASH | RECYCLE | CLE | audio/terraform.wav | wav | Can't set base weather, no map loaded
+OnSetDungeonToken	GameLogicComponent::OnAdd	0x14055f0b0	n=62	calls=CheckServerProtocol?,0x140d197a0,PlayerItems::GetCountOfAnItem?,StoreMenu_RefreshHeader	strs=
+OnSetVouchers	GameLogicComponent::OnAdd	0x14055f480	n=62	calls=CheckServerProtocol?,0x140d197a0,PlayerItems::GetCountOfAnItem?,StoreMenu_RefreshHeader	strs=
+OnParticleEffect	GameLogicComponent::OnAdd	0x14055b8e0	n=63	calls=0x140d197c0,0x140d196b0,0x140d197e0,ParticleSystem::Add	strs=
+OnParticleEffectV2	GameLogicComponent::OnAdd	0x14055ba10	n=233	calls=0x140d197c0,0x140d196b0,0x140d197e0,ParticleSystem::AddEmitter?,0x140d197a0,FUN_01c0eb7c?,GetGameLogic?,0x14062d0f0,UpdatePartyUI,0x1411fdd5c,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?	strs=
+OnItemEffect	GameLogicComponent::OnAdd	0x14055a930	n=744	calls=0x140d197c0,0x140d197a0,0x140d196b0,GetEntityRoot?,FUN_01c0eb7c?,Entity::GetEntityByName?,0x1411fdd5c,0x140c5adc0,0x14042a930,0x14042a200,0x14042a560,FUN_01c08d38?,GetCamera?,WorldCamera::WorldToScreen?,0x14042a840,0x14042a3e0,0x1406b8b50,WorldObject::ClientInit?,EffectManager::AddScaleToPosFromPosE	strs=OnLogout: Clear data | data | Pl?# | PauseMenu | OnLogout: Clear data done | data done
+OnAddNotification	GameLogicComponent::OnAdd	0x140558ba0	n=38	calls=FUN_01c0eb7c?,AddNotification	strs=
+OnStartTrade	GameLogicComponent::OnAdd	0x140560420	n=45	calls=TradeMenu::HideTradeMenuParent,SurfaceAnim::SurfaceAnim?,TradeMenu::TradeMenu?,0x140d197a0,FUN_01c0eb7c?,TradeMenu::Init	strs=
+OnForceTradeEnd	GameLogicComponent::OnAdd	0x14055a2d0	n=4	calls=	strs=
+OnTradeStatus	GameLogicComponent::OnAdd	0x1405620b0	n=55	calls=LogMsg?,FUN_01c0eb7c?,0x140d197a0,0x1407c4cb0	strs=Ignoring trade data, trade window not on
+OnPartyUIUpdate	GameLogicComponent::OnAdd	0x14055bb50	n=157	calls=0x140d197a0,FUN_01c0eb7c?,GetGameLogic?,0x14062d0f0,UpdatePartyUI,0x1411fdd5c,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?	strs=
+OnDisableRemoveIAPScreen	GameLogicComponent::OnAdd	0x140559a80	n=1	calls=KillStoreMenu	strs=
+OnToggleBetaMode	GameLogicComponent::OnAdd	0x140561fd0	n=51	calls=0x140d197a0,operator.new[]?,LogToConsole?	strs=Beta mode has been turned on.  Quit and re-logon to try it. | Beta2 mode has been turned on.  Quit and re-logon to try it. | Beta mode has been turned off.  Quit and re-logon to enter the normal server. | Beta3 mode has been turned on.  Quit and re-logon to try it.
+OnSetBetaMode	GameLogicComponent::OnAdd	0x14055e870	n=137	calls=operator.new[]?,0x140d197a0,LogToConsole?,ENetClient::Kill?,GetEntityRoot?,Entity::GetEntityByName?,PauseEnd?,0x1411fdd5c,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,0x140395160	strs=Beta mode has been turned off.  Quit and re-logon to enter the normal server. | Beta mode has been turned on.  Quit and re-logon to try it. | PauseMenu
+OnSetBetaSilent	GameLogicComponent::OnAdd	0x14055e9a0	n=63	calls=0x140d197a0,operator.new[]?,0x140395160	strs=
+OnSendIAPConfirmation	GameLogicComponent::OnAdd	0x14055e790	n=15	calls=0x140d197a0,0x140757320,operator.new[]?,App::Save	strs=
+OnSetBaseWeather	GameLogicComponent::OnAdd	0x14055e7d0	n=37	calls=0x140d197c0,World::GetActiveWeatherType?,WorldRenderer::InitWeather?,LogMsg?	strs=Can't set base weather, no map loaded
+OnSetCurrentWeather	GameLogicComponent::OnAdd	0x14055ee10	n=220	calls=0x140d197c0,World::GetActiveWeatherType?,WorldRenderer::InitWeather?,MessageManager::SendGame?,AvatarRenderObject::AvatarRenderObject?,BaseApp::GetActiveTimingSystem?,0x1411fdd5c,LogMsg?,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,CheckServerProtocol?,0x140d197a0,PlayerItems::GetCountOfAn	strs=audio/terraform.wav | wav | Can't set base weather, no map loaded
+OnRestorePurchases	GameLogicComponent::OnAdd	0x14055c8b0	n=7	calls=operator.new[]?,IAPManager::SyncPurchases	strs=
+OnPlanterActivated	GameLogicComponent::OnAdd	0x14055c360	n=32	calls=0x140d197c0	strs=
+OnMagicCompassTrackingItemIDChanged	GameLogicComponent::OnAdd	0x14055b410	n=22	calls=0x140d197c0	strs=
+OnEmoticonDataChanged	GameLogicComponent::OnAdd	0x140559e90	n=154	calls=0x140d197a0,FUN_01c0eb7c?,__cxa_guard_release?,0x140cfe210,0x1411fdd5c,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,0x140d197c0,0x140d196b0,std::vector<CL_Vec2<int>,std::allocator<CL_Vec2<int>>>::_M_emplace_back_aux<CL_Vec2<int>>?	strs=
+OnPaw2018SkinColor1Changed	GameLogicComponent::OnAdd	0x14055bd90	n=17	calls=0x140d197a0	strs=
+OnPaw2018SkinColor2Changed	GameLogicComponent::OnAdd	0x14055bdd0	n=17	calls=0x140d197a0	strs=
+OnSetRoleSkinsAndTitles	GameLogicComponent::OnAdd	0x14055f2d0	n=182	calls=FUN_01c0eb7c?,0x1411fdd5c,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,GetEntityWithNativeUIFocus?,CheckServerProtocol?,0x140d197a0,PlayerItems::GetCountOfAnItem?,StoreMenu_RefreshHeader	strs=
+OnAchievementCompleted	GameLogicComponent::OnAdd	0x1405532b0	n=7	calls=0x140d197a0	strs=
+OnAchievementProgress	GameLogicComponent::OnAdd	0x1405532e0	EMPTY	calls=	strs=
+onShowCaptcha	GameLogicComponent::OnAdd	0x140573090	n=286	calls=TextScanner::TextScanner?,0x140d16470,0x1411fdd5c,iPhoneMapY?,GetEntityRoot?,Entity::GetEntityByName?,AddPuzzleCaptcha,GenericDialogMenuCreate,Background_Customizable::RenderObject::~RenderObject?,0x140d13d00,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?	strs=GUI
+OnCaptchaFailed	GameLogicComponent::OnAdd	0x140558e20	EMPTY	calls=	strs=
+OnClashEventIsActiveChanged	GameLogicComponent::OnAdd	0x140559110	n=17	calls=0x140d197a0	strs=
+OnUbiClubRewardGiven	GameLogicComponent::OnAdd	0x140562560	EMPTY	calls=	strs=
+InviteEnterFailed	GameLogicComponent::OnAdd	0x140552240	EMPTY	calls=	strs=
+OnWrongDetails	GameLogicComponent::OnAdd	0x140563970	EMPTY	calls=	strs=
+OnFriendOnlineID	GameLogicComponent::OnAdd	0x14055a2f0	EMPTY	calls=	strs=
+OnThrowToStartMenu	GameLogicComponent::OnAdd	0x140561fc0	EMPTY	calls=	strs=
+OnAchievementListLogon	GameLogicComponent::OnAdd	0x1405532d0	EMPTY	calls=	strs=
+OnOpenTapjoyTV	GameLogicComponent::OnAdd	0x14055b860	n=31	calls=operator.new[]?,FUN_01c0eb7c?,0x140cd1f30,SurfaceAnim::BlitRotatedAnim?,Surface::SetSmoothing?,GetTick?	strs=
+OnUpdatePVENPC	GameLogicComponent::OnAdd	0x1405632b0	n=21	calls=CheckServerProtocol?,PVE_NPC_Manager::ServerNPCUpdate	strs=
+OnCorrectNPCPos	GameLogicComponent::OnAdd	0x140559410	EMPTY	calls=	strs=
+OnActivatePVENPCManager	GameLogicComponent::OnAdd	0x140553800	n=23	calls=CheckServerProtocol?,0x140d197c0,PVE_NPC_Manager::Activate	strs=
+NPC_target_update	GameLogicComponent::OnAdd	0x140563310	EMPTY	calls=	strs=
+OnDeactivatePVENPCManager	GameLogicComponent::OnAdd	0x140559a60	n=6	calls=	strs=
+OnTodaysDate	GameLogicComponent::OnAdd	0x14055c3f0	n=39	calls=0x140d197a0,0x140d197c0	strs=
+OnReceivedZodiacMode	GameLogicComponent::OnAdd	0x14055c490	n=22	calls=0x140d197a0	strs=
+OnSetMissionTimer	GameLogicComponent::OnAdd	0x14055f190	n=265	calls=GetEntityRoot?,0x140d197c0,FUN_01c0d7e0?,SetTimerVisibility?,ShowTimer?,UpdateExtraTextOverTimer?,0x1411fdd5c,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,FUN_01c0eb7c?,GetEntityWithNativeUIFocus?,CheckServerProtocol?,0x140d197a0,PlayerItems::GetCountOfAnItem?,StoreMenu_RefreshHeader	strs=
+OnShowDialogMessage	GameLogicComponent::OnAdd	0x14055f560	n=19	calls=GetEntityRoot?,0x1407bddb0,0x140709900	strs=
+OnHideDialogMessage	GameLogicComponent::OnAdd	0x14055a7c0	n=77	calls=GetEntityRoot?,Entity::GetEntityByName?,StorylineUI::RemoveStorylineUI?,0x1411fdd5c,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,0x140d197c0,operator.new[]?,0x14039b6d0	strs=
+OnStorylineStatsUpdate	GameLogicComponent::OnAdd	0x140560c90	n=1182	calls=GetEntityRoot?,0x140d197a0,Entity::GetEntityByName?,StorylineUI::ShowStorylinePanel,0x1411fdd5c,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,FUN_01c0eb7c?,AvatarRenderObject::AvatarRenderObject?,0x1407bec00,IsChatAllowed?,SendIAPIfWeHaveIt,0x14067e470,0x14067f740,GetSenderOnlineID?,Variant	strs=WorldSpecificGUI | action| | bad net game message | OnPersistentNPCMessageInputDependent | Found tutorial packet | msg| | file| | delayMS| | imageFile| | audioFile| | OnAddNotification | logoff | logon_fail | GameTextMessage | Message | age
+OnSetMissionTimer	GameLogicComponent::OnAdd 0x140553860	NOHANDLER
+OnEndMission	GameLogicComponent::OnAdd	0x14055b460	n=93	calls=GetEntityRoot?,FUN_01c0eb7c?,Entity::GetEntityByName?,StorylineUI::RemoveStorylineUI?,0x1411fdd5c,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?	strs=GUI
+HideTimer	GameLogicComponent::OnAdd	0x14055a8d0	n=17	calls=GetEntityRoot?,SetTimerVisibility?	strs=
+HideWOTDCoin	GameLogicComponent::OnAdd	0x14055a910	n=2	calls=	strs=
+ShowWOTDCoin	GameLogicComponent::OnAdd	0x14055f5b0	n=2	calls=	strs=
+OnDisabledParticleList	GameLogicComponent::OnAdd	0x140559a90	n=272	calls=FUN_01c0eb7c?,0x140571c60,FUN_01c0d30c?,0x1411fdd5c,TextScanner::TokenizeLine?,0x1405484e0,Background_Customizable::RenderObject::~RenderObject?,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,TurnSoundBackOnIfNeeded?,KillHelpMenu,KillCommunityHubMenu,LogMsg?,RemoveTabComponent?,KillCustomLog	strs=Chat Tab -- Removing OnDisconnected
+OnUpdateRespawnTimeout	GameLogicComponent::OnAdd	0x140563320	n=17	calls=0x140d197a0	strs=
+OnUpdateThanksGivingBossUI	GameLogicComponent::OnAdd	0x140563360	n=400	calls=CheckServerProtocol?,0x140d197c0,FUN_01c0d7e0?,toString<unsigned_int>?,AvatarRenderObject::AvatarRenderObject?,RequestUtils::Post?,0x14038df30,StringTokenize?,0x1411fdd5c,GetEntityRoot?,ShowTimer?,UpdateExtraTextOverTimer?,SetTimerVisibility?,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,Sh	strs=Boss Health: | lth: | %`` | GUI
+CrashTheGameClient	GameLogicComponent::OnAdd	0x140559420	n=15	calls=0x140d197a0,0x1412569d4	strs=
+OnPlayerLeveledUp	GameLogicComponent::OnAdd	0x14055c3e0	EMPTY	calls=	strs=
+OnSendFavItemsList	GameLogicComponent::OnAdd	0x14055a390	n=49	calls=0x1405ebe90,CheckServerProtocol?,FUN_01c0eb7c?,0x140688550,0x140d197a0,RebuildInventory?,0x140770560	strs=All
+OnFavItemUpdated	GameLogicComponent::OnAdd	0x14055a240	n=37	calls=0x1405ebe90,CheckServerProtocol?,0x140d197a0,0x140688a90,RebuildInventory?,0x140770560	strs=
+OnRequestNativeAppReview	GameLogicComponent::OnAdd	0x14055c880	n=6	calls=operator.new[]?	strs=
+OnTriggerCrashlyticsNFE	GameLogicComponent::OnAdd	0x140562180	n=88	calls=FUN_01c0eb7c?,0x14054db00,0x140dd4210,0x1411fdd5c,0x140dd41c0,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,0x14042bc80	strs=
+OnSendToServer	ConnectionScreenController	0x140ae6680	n=3	calls=0x140adf960	strs=
+OnReconnect	ConnectionScreenController	0x140ae6b70	n=9	calls=LogMsg?,InitConnection	strs=Reconnect requested.
+OnRequestHoustonPricing	OnlineGameController::OnActivate	0x140b0d440	n=19	calls=GetPlatformID?,operator.new[]?,0x140c1e710	strs=
+OnRequestWorldSelectMenu	OnlineGameController::OnActivate	0x140b0d310	n=70	calls=__dynamic_cast?,0x1409ff4f0,0x140b02530,0x1408112a0	strs=
+OnReconnect	OnlineGameController::OnActivate	0x140b0d8a0	n=77	calls=0x140ade1d0,0x1411fdd5c,__dynamic_cast?,0x140b022d0,0x1408112a0,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,0x1409d8f80	strs=
+OnLogout	OnlineGameController::OnActivate	0x140b0d9d0	n=43	calls=0x140d197c0,0x1408408b0,0x14080c6a0,0x140ad40e0	strs=
+OnSendToServer	OnlineGameController::OnActivate	0x140b0d1e0	n=3	calls=GameLogicComponent::OnSendToServer	strs=
+OnSuperMainStartAcceptLogonHrdxs47254722215a	OnlineGameController::OnActivate	0x140b0daf0	n=3	calls=0x140b08360	strs=
+OnRedirectServer	OnlineGameController::OnActivate	0x140b0e060	n=82	calls=FUN_01c0d7e0?,0x140d197a0,operator.new?,0x140d197c0,GetGameLogic?,0x14055acf0,0x140b022d0,0x1408112a0,boost::signals2::slot<void(VariantList*),boost::function<void(VariantList*)>>::slot<boost::_bi::bind_t<void,boost::_mfi::mf1<void,IAPManager,VariantList*>,boost::_bi::list2<boost::_bi::value<IAPMana	strs=
+OnToggleBetaMode	OnlineGameController::OnActivate	0x140b0d1f0	n=35	calls=0x1408408b0,0x14080c6a0,0x140ad40e0	strs=
+OnSetBetaMode	OnlineGameController::OnActivate	0x140b0db00	n=35	calls=0x1408408b0,0x14080c6a0,0x140ad40e0	strs=
+OnSetBux	OnlineGameController::OnActivate	0x140b0da70	n=28	calls=CheckServerProtocol?,0x140d197a0,0x140d19850,0x1409d9740	strs=
+OnSetNpcXMLIndexes	OnlineGameController::OnActivate	0x140b0d6a0	n=4	calls=0x140b0c310	strs=
+OnSetDungeonXMLIndexes	OnlineGameController::OnActivate	0x140b0d850	n=14	calls=0x140b0c310	strs=
+OnSetDungeonWorldInfo	OnlineGameController::OnActivate	0x140b0d6c0	n=20	calls=GetGameLogic?,0x140d197a0	strs=
+HidePearlCurrency	OnlineGameController::OnActivate	0x140b0dad0	n=5	calls=0x1409d98e0	strs=
+ShowPearlCurrency	OnlineGameController::OnActivate	0x140b0d490	n=5	calls=0x1409d98e0	strs=
+OnSetPearl	OnlineGameController::OnActivate	0x140b0d2c0	n=17	calls=0x140d197a0,0x1409d9810	strs=
+OnSendSeedDiaryData	OnlineGameController::OnActivate	0x140b0dd40	n=97	calls=AvatarRenderObject::AvatarRenderObject?,0x1411fdd5c,GetGameLogic?,0x14060acd0,0x14060a540,operator.new[]?,__cxa_throw?,std::vector<twoStringObj,std::allocator<twoStringObj>>::vector?,App::GetVar?,0x140d197a0,0x14060b120,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,0x140b04a20	strs=[OnSendSeedDiaryData] Loaded Data From Server! | Data] Loaded Data From Server! | a From Server! | erver!
+OnOverrideGDPRFromServer	OnlineGameController::OnActivate	0x140b0d560	n=3	calls=0x140b0ae00	strs=
+OnSetFeatureEnableFlags	OnlineGameController::OnActivate	0x140b0d420	n=9	calls=0x1405d62d0,0x140aab870	strs=
+OnWeatherMachineChanged	OnlineGameController::OnActivate	0x140b0dcb0	n=40	calls=GetTileMap?,0x140d197a0,GetGameLogic?,0x140570d20	strs=
+OnDialogRequest	DialogController	0x140b4b300	n=3	calls=0x140b48230	strs=
+OnDialogRequestRML	DialogController	0x140b4b2f0	n=3	calls=0x140b48470	strs=
+OnRequestWorldSelectMenu	WorldSelect	0x140b56800	n=3	calls=0x140b543f0	strs=
+OnDialogRequest	WorldSelect	0x140b566b0	n=71	calls=GetGameLogic?,FUN_01c0c270?,LogMsg?,SurfaceAnim::SurfaceAnim?,Entity::Entity?,Entity::AddEntity?,FadeScreen,GetBaseApp?,DisableAllButtonsEntity?,GenericDialogMenuCreate	strs=Ignoring dialog request | DialogParent | rent | WorldFader
+[Controllers] {	WorldSelect	0x140b566a0	n=3	calls=0x140b54950	strs=
+OnFailedToEnterWorld	WorldSelect	0x140b56820	n=14	calls=0x140c75530,KillWorldSelectMenu?,GetTiming?,EnableAllButtonsEntity	strs=
+OnSetDungeonSouls	DungeonWorldUIController	0x140b77d20	n=17	calls=0x140d197a0,0x140b733e0	strs=
+OnModDungeonSouls	DungeonWorldUIController	0x140b77ce0	n=17	calls=0x140d197a0,0x140b73050	strs=
+OnEventButtonDataSet	EventsDataController	0x140b82d40	n=3	calls=0x140b7fb20	strs=
+OnFtueButtonDataSet	EventsDataController	0x140b82f20	n=3	calls=0x140b80bf0	strs=
+OnActiveAuctionUpdate	EventsDataController	0x140b82d60	n=3	calls=0x140b7f430	strs=
+OnActiveAuctionUpdate	AuctionBlockBidController	0x140b8f800	n=3	calls=0x140b8eb30	strs=
+OnRequestAuctionPage	AuctionController	0x140b99430	n=3	calls=0x140b97840	strs=
+OnDungeonRankData	Dungeon	0x140bb2450	n=3	calls=0x140bb0fe0	strs=
+OnDungeonChallengeActivate	Dungeon	0x140bbe5c0	n=18	calls=0x140d197a0,0x140bbae30	strs=
+OnDungeonChallengeGiveUp	Dungeon	0x140bbdfa0	n=18	calls=0x140d197a0,0x140bbae30	strs=
+OnRequestMailPage	MailBoxController	0x140bd48c0	n=3	calls=0x140bd24a0	strs=
+OnRequestClaimMailReward	MailBoxController	0x140bd48d0	n=144	calls=0x140d197a0,AvatarRenderObject::AvatarRenderObject?,0x140c39ed0,0x1411fdd5c,0x140ad40e0,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,0x140bd3be0	strs=Fail to claim reward. | ward. | Fail to claim all reward. | l reward.
+OnRequestReadMailMsg	MailBoxController	0x140bd48b0	EMPTY	calls=	strs=
+OnRequestClaimRewardsMany	MailBoxController	0x140bd49e0	n=71	calls=0x140d197a0,AvatarRenderObject::AvatarRenderObject?,0x140c39ed0,0x1411fdd5c,0x140ad40e0,FUN_01c08d38?,NetAvatar::GetTransmutatedClothingItems?,0x140bd3be0	strs=Fail to claim all reward. | l reward.
+OnRequestClaimMailReward	Mail	0x140bd6580	n=82	calls=0x140d197a0,AvatarRenderObject::AvatarRenderObject?,0x140c39ed0,0x1411fdd5c,0x140ad40e0,FUN_01c08d38?,0x1411b340c,NetAvatar::GetTransmutatedClothingItems?,0x140bd56c0	strs=Fail to claim reward. | ward.
+OnNightMarketPurchaseResult	NightMarket	0x140bdbf20	n=5	calls=0x140bd94f0	strs=
+OnNightMarketRerollResult	NightMarket	0x140bdbd90	n=5	calls=0x140bd94f0	strs=
+OnSetClothing	Wardrobe?	0x140bfe680	n=2	calls=0x140bfd780	strs=
+OnWardrobePresetUpdate	WardrobeSaveLoadUiController	0x140c04200	n=3	calls=0x140c026b0	strs=
+OnWorldLockStorageResponse	WorldLockStorageController	0x140c0ba80	n=3	calls=0x140c0b330	strs=

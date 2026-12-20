@@ -14,6 +14,8 @@ const MACHINE: (u32, u32) = (0x1e1e1eff, 0xc8c8c8ff);
 const DOOR: (u32, u32) = (0x7e1e84ff, 0xd733e1ff);
 const RESTRICTED: (u32, u32) = (0x5245b5ff, 0x1a05b9ff);
 const SIGN: (u32, u32) = (0x22364aff, 0x598fc4ff);
+/// 5.63 string 0x1415f6f48.
+const ZOMBIE_SIGN: &str = "Only zombies can read this mess of slimy handprints!";
 
 fn vending(name: Option<&[u8]>, price: i32) -> String {
     let Some(name) = name.filter(|n| !n.is_empty() && price != 0) else {
@@ -36,6 +38,7 @@ pub(super) fn underfoot(
     db: &ItemDatabase,
     user: Option<i32>,
     now: std::time::Duration,
+    avatar_flags: u32,
 ) -> Option<Prompt> {
     let tile = world.tiles.get(index)?;
     if let Some(result) = special::caption(world, index, db, user, now) {
@@ -87,7 +90,17 @@ pub(super) fn underfoot(
             )
         }
         TileExtra::Sign { label, .. } => (
-            String::from_utf8_lossy(label).into_owned(),
+            // 5.63 140519b76: an empty sign or one holding a single space shows nothing.
+            if label.is_empty() || label.as_slice() == b" " {
+                return None;
+            } else if tile.foreground == 0x1176 && avatar_flags & 0x10000 == 0 {
+                // 5.63 140519bb4: the zombie sign (4470) reads normally only when avatar
+                // flags +0x190 bit 16 is set; IsModOrSuperModAndGhost (14050b6e0) also
+                // reads it but is not modelled.
+                ZOMBIE_SIGN.into()
+            } else {
+                String::from_utf8_lossy(label).into_owned()
+            },
             if tile.foreground == 0x1176 {
                 (0x3b5b3aff, 0x42e48bff)
             } else {

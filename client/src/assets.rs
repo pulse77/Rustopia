@@ -33,64 +33,120 @@ pub struct BitmapFont {
     pub colors: HashMap<char, [u8; 4]>,
 }
 
+/// One step of the native RTFont text walk (`RTFont::DrawScaled` / `MeasureText`).
+#[derive(Clone, Copy, Debug)]
+pub enum TextStep<'a> {
+    /// A drawn glyph. `kerning` is the unscaled kerning added before it.
+    Glyph {
+        c: char,
+        glyph: &'a Glyph,
+        kerning: i8,
+    },
+    Newline,
+    /// "`x" with a known trigger: push that colour state.
+    Push(char),
+    /// "``": pop one colour state when more than one remains.
+    Pop,
+}
+
 impl BitmapFont {
     pub fn glyph(&self, c: char) -> Option<&Glyph> {
         let index = (c as u32).checked_sub(self.first_char as u32)?;
         self.glyphs.get(index as usize)
     }
+    /// The native colour-code and kerning walk shared by drawing and measuring.
+    ///
+    /// 5.63 `MeasureText` 1407a2170 and the byte variant 14079d7c0 (5.43
+    /// `RTFont::DrawScaled` 140dee2e0, `MeasureText` 140df2060):
+    /// - "`" + a known trigger pushes a state and consumes both characters;
+    ///   "``" pops (both consumed); a trailing "`" is skipped.
+    /// - An unknown trigger is not consumed: the "`" itself is drawn and the
+    ///   next character follows normally (1407a22d4 falls into the glyph path).
+    /// - Kerning uses the raw previous character, so a colour trigger counts.
+    ///   Its gate lags one glyph (`mov rbx, r13` at 1407a23f3): the pointer
+    ///   checked is the glyph drawn *before* the previous one, so the first
+    ///   glyph pair of the text is never kerned. A newline, or a character
+    ///   without a glyph, clears the gate but not the remembered glyph.
+    pub fn walk<'a>(&'a self, text: &str, mut visit: impl FnMut(TextStep<'a>)) {
+        let chars: Vec<char> = text.chars().collect();
+        let mut i = 0;
+        let mut drawn_before = false;
+        let mut gate = false;
+        while i < chars.len() {
+            let c = chars[i];
+            if c == '`' {
+                match chars.get(i + 1) {
+                    None => break,
+                    Some('`') => {
+                        visit(TextStep::Pop);
+                        i += 2;
+                        continue;
+                    }
+                    Some(&t) if self.colors.contains_key(&t) => {
+                        visit(TextStep::Push(t));
+                        i += 2;
+                        continue;
+                    }
+                    Some(_) => {}
+                }
+            }
+            if c == '\n' {
+                visit(TextStep::Newline);
+                gate = false;
+                i += 1;
+                continue;
+            }
+            match self.glyph(c) {
+                Some(glyph) => {
+                    let kerning = if gate {
+                        let previous = chars[i - 1] as u32 as u16;
+                        *self.kerning.get(&(previous, c as u32 as u16)).unwrap_or(&0)
+                    } else {
+                        0
+                    };
+                    visit(TextStep::Glyph { c, glyph, kerning });
+                    gate = drawn_before;
+                    drawn_before = true;
+                }
+                None => gate = false,
+            }
+            i += 1;
+        }
+    }
     pub fn text_width(&self, text: &str, scale: f32) -> f32 {
         let mut width = 0.0f32;
         let mut maximum = 0.0f32;
-        let mut previous = None;
-        let mut chars = text.chars();
-        while let Some(c) = chars.next() {
-            // Native RTFONT measures visible glyphs; inline color records consume no width.
-            if c == '`' {
-                chars.next();
-                continue;
+        self.walk(text, |step| match step {
+            TextStep::Glyph { glyph, kerning, .. } => {
+                width += kerning as f32;
+                width += if glyph.advance == 0 {
+                    glyph.width as f32
+                } else {
+                    glyph.advance as f32
+                };
             }
-            if c == '\n' {
+            TextStep::Newline => {
                 maximum = maximum.max(width);
                 width = 0.0;
-                previous = None;
-                continue;
             }
-            if let Some(g) = self.glyph(c) {
-                if let Some(p) = previous {
-                    width += *self.kerning.get(&(p, c as u16)).unwrap_or(&0) as f32;
-                }
-                width += if g.advance == 0 {
-                    g.width as f32
-                } else {
-                    g.advance as f32
-                };
-                previous = Some(c as u16);
-            }
-        }
+            _ => {}
+        });
         maximum.max(width) * scale
     }
-    /// Windows RTFont::MeasureText14005d668 uses the deepest visible glyph,
+    /// 5.63 `RTFont::MeasureText` 1407a2170 uses the deepest measured glyph,
     /// including its vertical bearing, rather than the nominal line height.
+    /// The space glyph counts too (the fonts have one, so 1407a22db takes the
+    /// glyph path for ' ').
     pub fn text_height(&self, text: &str, scale: f32) -> f32 {
-        let mut chars = text.chars();
         let mut line = 0.;
         let mut bottom: f32 = 0.;
-        while let Some(c) = chars.next() {
-            if c == '`' {
-                chars.next();
-                continue;
+        self.walk(text, |step| match step {
+            TextStep::Newline => line += self.line_height as f32,
+            TextStep::Glyph { glyph, .. } => {
+                bottom = bottom.max(line + glyph.height as f32 + glyph.offset_y as f32);
             }
-            if c == '\n' {
-                line += self.line_height as f32;
-                continue;
-            }
-            if c == ' ' {
-                continue;
-            }
-            if let Some(g) = self.glyph(c) {
-                bottom = bottom.max(line + g.height as f32 + g.offset_y as f32);
-            }
-        }
+            _ => {}
+        });
         bottom * scale
     }
 }
@@ -243,8 +299,13 @@ pub fn decode_font(data: &[u8]) -> Result<BitmapFont, String> {
     for _ in 0..color_count {
         let c = slice(&data, at, 8)?;
         // Proton stores A,R,G,B bytes; font alpha is replaced at draw time.
-        colors.insert(c[4] as char, [c[1], c[2], c[3], c[0]]);
+        // The native trigger search is linear, so the first duplicate wins.
+        colors.entry(c[4] as char).or_insert([c[1], c[2], c[3], c[0]]);
         at += 8;
+    }
+    // RTFont::Load (5.43 140df1770) adds a white state for '0' when a font has none.
+    if colors.is_empty() {
+        colors.insert('0', [255, 255, 255, 255]);
     }
     let texture = decode_texture(data.get(at..).ok_or("missing RTFONT texture")?)?;
     for g in &glyphs {
@@ -286,6 +347,62 @@ mod tests {
         );
     }
     use super::*;
+    /// Characters 32..=0x150, each 10 wide, with "AV" kerned by -3 and colours '4'/'2'.
+    fn synthetic_font() -> BitmapFont {
+        let glyphs = (32..=0x150)
+            .map(|_| Glyph { x: 0, y: 0, width: 10, height: 12, offset_x: 0, offset_y: 2, advance: 10 })
+            .collect();
+        BitmapFont {
+            line_height: 20,
+            first_char: 32,
+            glyphs,
+            texture: TextureData { width: 1, height: 1, original_width: 1, original_height: 1, rgba: vec![0; 4] },
+            kerning: HashMap::from([(('A' as u16, 'V' as u16), -3), (('`' as u16, 'V' as u16), -2)]),
+            colors: HashMap::from([('4', [255, 0, 0, 255]), ('2', [0, 255, 0, 255])]),
+        }
+    }
+    fn steps(font: &BitmapFont, text: &str) -> Vec<String> {
+        let mut out = Vec::new();
+        font.walk(text, |step| {
+            out.push(match step {
+                TextStep::Glyph { c, kerning, .. } => format!("{c}{kerning}"),
+                TextStep::Newline => "nl".into(),
+                TextStep::Push(t) => format!("push{t}"),
+                TextStep::Pop => "pop".into(),
+            })
+        });
+        out
+    }
+    #[test]
+    fn colour_codes_follow_native_walk() {
+        let font = synthetic_font();
+        // Known trigger pushes, "``" pops, unknown trigger draws the backtick.
+        assert_eq!(steps(&font, "`4a``b"), ["push4", "a0", "pop", "b0"]);
+        assert_eq!(steps(&font, "`zq"), ["`0", "z0", "q0"]);
+        // A trailing backtick is consumed.
+        assert_eq!(steps(&font, "a`"), ["a0"]);
+        assert_eq!(font.text_width("`4ab``", 1.), 20.);
+        assert_eq!(font.text_width("`zq", 1.), 30.);
+    }
+    #[test]
+    fn kerning_gate_lags_one_glyph_and_uses_the_raw_previous_char() {
+        let font = synthetic_font();
+        // The first pair of the text is not kerned.
+        assert_eq!(steps(&font, "AV"), ["A0", "V0"]);
+        assert_eq!(steps(&font, "xAV"), ["x0", "A0", "V-3"]);
+        // After a newline the gate is clear for one glyph, then pairs kern again.
+        assert_eq!(steps(&font, "xy
+AV"), ["x0", "y0", "nl", "A0", "V-3"]);
+        // A colour code makes the raw previous character '4', not 'A'.
+        assert_eq!(steps(&font, "xA`4V"), ["x0", "A0", "push4", "V0"]);
+        assert_eq!(font.text_width("xAV", 1.), 27.);
+    }
+    #[test]
+    fn text_height_counts_spaces() {
+        let font = synthetic_font();
+        assert_eq!(font.text_height(" ", 1.), 14.);
+        assert_eq!(font.text_height("a\n ", 1.), 34.);
+    }
     #[test]
     fn original_asset_inventory() {
         // Operator fixtures remain outside the published source tree.

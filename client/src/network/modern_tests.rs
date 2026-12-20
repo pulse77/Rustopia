@@ -25,6 +25,8 @@ fn modern() -> Session {
     )
     .unwrap();
     s.state = State::WorldLoaded;
+    // Live acceptance enables the u16 inventory count (5.63 140b09287 / 140688050).
+    s.server.settings = Some(server_calls::parse_settings(b"bigBackpack=1", Duration::ZERO));
     s.items = Some(Arc::new(db));
     s.world = Some(world);
     s.avatars.local_id = Some(1);
@@ -123,6 +125,16 @@ fn restored_login_map_is_skipped_until_player_chooses_a_world() {
     assert_eq!(s.state, State::AwaitWorldSelect);
     assert!(s.world_entry_error.is_some());
     assert!(!s.logon_rejected);
+}
+#[test]
+fn inventory_count_is_one_byte_without_big_backpack() {
+    // 5.63 140688050: without acceptance `bigBackpack=1` the count is a single byte even
+    // when the version byte is set.
+    let mut s = modern();
+    s.server.settings = None;
+    s.receive(&update(9, &[1, 16, 0, 0, 0, 2, 2, 0, 7, 0, 18, 0, 1, 0]), Duration::ZERO).unwrap();
+    assert_eq!(s.inventory.quantity(2), 7);
+    assert_eq!(s.inventory.quantity(18), 1);
 }
 #[test]
 fn modern_inventory_arrives_before_world_and_survives_world_selection() {

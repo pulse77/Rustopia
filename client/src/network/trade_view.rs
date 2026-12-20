@@ -144,7 +144,8 @@ impl Session {
                     11. * s,
                     true,
                     [80, 113, 127, 255],
-                    Action::TradePanel,
+                    // 5.63 1407c29be: the `CheckPrice` button sends trade_check_price.
+                    Action::TradeCheckPrice,
                 );
                 c.label(
                     res,
@@ -246,6 +247,7 @@ fn trade_controls_follow_both_inventory_positions() {
             _ => None,
         }).collect();
         assert_eq!(actions, [370,2]);
+        assert!(c.hits.iter().any(|h| h.action == Action::TradeCheckPrice));
         for (action, x) in [(Action::TradeAccept, 830.), (Action::TradeCancel, 194.)] {
             let rect = c.hits.iter().find(|h| h.action == action).unwrap().rect;
             assert_eq!((rect.x + rect.w / 2., rect.y), (x, expected));
