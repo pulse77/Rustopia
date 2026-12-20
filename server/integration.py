@@ -80,6 +80,7 @@ if __name__ == "__main__":
         "side_systems_loopback", "surgery_robot_loopback",
         "modern_travel_loopback", "placed_special_tiles_loopback", "door_between_fixture_worlds",
         "gates_and_walk_in_portals", "catalog_special_tiles", "adventure_door_primary_click",
+        "dialog_containers_loopback",
     ]
     for case in cases:
         if not case.isidentifier():

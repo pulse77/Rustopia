@@ -580,18 +580,26 @@ mod tests {
             } else {
                 a.session.send_chat(&format!("/trade {b_id}")).unwrap();
             }
+            // OnStartTrade opens the clicker's window, which then sends trade_started.
+            wait_for(&mut a, "own trade window", |s| s.trade.is_some());
             a.poll();
             wait_for(&mut b, "request", |s| {
                 s.console.iter().any(|m| m.contains("wants to trade"))
             });
-            assert!(!b.session.trading() && !a.session.trading());
+            // OnStartTrade reaches only the clicker; the partner gets the TRADE ALERT.
+            assert!(!b.session.trading());
             b.session.console.clear();
             b.session
                 .send_chat(&format!("/trade {}", a.session.avatars.local_id.unwrap()))
                 .unwrap();
             b.poll();
-            wait_for(&mut a, "start", |s| s.trade.is_some());
+            a.session.console.clear();
             wait_for(&mut b, "invite", |s| s.trade.is_some());
+            b.poll();
+            // The mutual request opens the trade on the server: both receive OnTradeStatus.
+            wait_for(&mut a, "start", |s| {
+                s.trade.is_some() && s.console.iter().any(|m| m.starts_with("You give"))
+            });
             a.session.send_chat("/offer 2").unwrap();
             wait_for(&mut a, "quantity", |s| {
                 s.dialog.as_ref().is_some_and(|d| d.name == "trade_item")
@@ -605,11 +613,15 @@ mod tests {
                 s.trade.as_ref().is_some_and(|t| t.theirs.slots == [(2, 3)])
             });
             if button == "back" {
+                // The reference rate limit: one add or remove each 500 ms.
+                let pace = || std::thread::sleep(Duration::from_millis(550));
+                pace();
                 a.session.send_chat("/offer 370").unwrap();
                 wait_for(&mut a, "single", |s| {
                     s.trade.as_ref().unwrap().mine.slots == [(2, 3), (370, 1)]
                 });
                 for id in [15, 5] {
+                    pace();
                     a.session.send_chat(&format!("/offer {id}")).unwrap();
                     wait_for(&mut a, "stack", |s| s.dialog.is_some());
                     a.session.dialog.as_mut().unwrap().inputs[0].value = "1".into();
@@ -622,18 +634,23 @@ mod tests {
                     a.session.trade.as_ref().unwrap().mine.slots,
                     [(2, 3), (370, 1), (15, 1), (5, 1)]
                 );
-                for id in [370, 15, 5, 2] {
+                for (left, id) in [370, 15, 5, 2].into_iter().enumerate().map(|(n, id)| (3 - n, id)) {
+                    pace();
                     a.session.send_chat(&format!("/offer {id}")).unwrap();
+                    wait_for(&mut a, "remove", |s| {
+                        s.trade.as_ref().unwrap().mine.slots.len() == left
+                    });
                 }
-                wait_for(&mut a, "remove", |s| {
-                    s.trade.as_ref().unwrap().mine.slots.is_empty()
-                });
             }
             // Accept echoes the partner's rows, so each side must hold the current offer first.
             let offered = a.session.trade.as_ref().unwrap().mine.slots.clone();
             wait_for(&mut b, "current peer offer", |s| {
                 s.trade.as_ref().is_some_and(|t| t.theirs.slots == offered)
             });
+            // Accepting is refused for two seconds after the deal changes.
+            std::thread::sleep(Duration::from_millis(2100));
+            a.poll();
+            b.poll();
             a.session.send_chat("/accept").unwrap();
             b.session.send_chat("/accept").unwrap();
             a.poll();
@@ -645,9 +662,9 @@ mod tests {
             }
             confirm(&mut a, "accept");
             wait_for(&mut a, "waiting", |s| {
-                s.console
-                    .back()
-                    .is_some_and(|line| line.contains("waiting for the other player"))
+                s.talk_bubbles
+                    .iter()
+                    .any(|b| b.text.contains("waiting for other player to accept"))
             });
             assert_eq!(
                 [
@@ -659,11 +676,11 @@ mod tests {
             confirm(&mut b, button);
             for client in [&mut a, &mut b] {
                 wait_for(client, "finish", |s| {
-                    s.console.back().is_some_and(|line| {
+                    s.console.iter().any(|line| {
                         line.contains(if button == "back" {
-                            "Trade canceled."
+                            "Trade canceled by"
                         } else {
-                            "Trade complete."
+                            "TradeA traded 3 "
                         })
                     })
                 });

@@ -333,7 +333,10 @@ fn modern559_live_private_fixture_gameplay() {
     move_to(&mut c, [1472., 738.]);
     edit(&mut c, [46, 24]);
     dialog(&mut c, "door_edit");
-    c.session.dialog.as_mut().unwrap().checkboxes[0].checked = true;
+    // The reference shows "Is open to public" only inside a lock; doors default to public.
+    if let Some(public) = c.session.dialog.as_mut().unwrap().checkboxes.iter_mut().find(|c| c.name == "checkbox_locked") {
+        public.checked = true;
+    }
     c.session.close_dialog(true);
     wait(&mut c, "door public", |s| {
         s.world.as_ref().unwrap().tiles[2446].flags & 128 != 0
@@ -699,10 +702,12 @@ fn placed_special_tiles_loopback() {
         edit(&mut c, [x, 24]);
         dialog(&mut c, "door_edit");
         let d = c.session.dialog.as_mut().unwrap();
-        for (key, value) in [("label", label), ("door_id", id), ("destination", target)] {
+        for (key, value) in [("door_name", label), ("door_id", id), ("door_target", target)] {
             d.inputs.iter_mut().find(|i| i.name == key).unwrap().value = value.into();
         }
-        d.checkboxes[0].checked = true;
+        if let Some(public) = d.checkboxes.iter_mut().find(|c| c.name == "checkbox_locked") {
+            public.checked = true;
+        }
         c.session.close_dialog(true);
         wait(&mut c, "door saved", |s| {
             matches!(&s.world.as_ref().unwrap().tiles[2400+x as usize].extra,
@@ -772,7 +777,7 @@ fn door_between_fixture_worlds() {
         let d = c.session.dialog.as_mut().unwrap();
         d.inputs
             .iter_mut()
-            .find(|i| i.name == "destination")
+            .find(|i| i.name == "door_target")
             .unwrap()
             .value = target.into();
         d.inputs
@@ -780,7 +785,9 @@ fn door_between_fixture_worlds() {
             .find(|i| i.name == "door_id")
             .unwrap()
             .value = "HOME".into();
-        d.checkboxes[0].checked = true;
+        if let Some(public) = d.checkboxes.iter_mut().find(|c| c.name == "checkbox_locked") {
+            public.checked = true;
+        }
         c.session.close_dialog(true);
         wait(&mut c, "door configured", |s| {
             s.world.as_ref().unwrap().tiles[2451].flags & 128 != 0
@@ -831,10 +838,12 @@ fn gates_and_walk_in_portals() {
         edit(&mut c, [x, y]);
         dialog(&mut c, "door_edit");
         let d = c.session.dialog.as_mut().unwrap();
-        for (key, value) in [("door_id", id), ("destination", target)] {
+        for (key, value) in [("door_id", id), ("door_target", target)] {
             d.inputs.iter_mut().find(|i| i.name == key).unwrap().value = value.into();
         }
-        d.checkboxes[0].checked = true;
+        if let Some(public) = d.checkboxes.iter_mut().find(|c| c.name == "checkbox_locked") {
+            public.checked = true;
+        }
         c.session.close_dialog(true);
         wait(&mut c, "portal saved", |s| {
             s.world.as_ref().unwrap().tiles[(x + y * 100) as usize].flags & 128 != 0
@@ -956,4 +965,87 @@ fn surgery_robot_loopback() {
         s.console.iter().any(|l| l.contains("couldn't save them"))
             && s.world.as_ref().unwrap().tiles[2451].foreground == 0
     });
+}
+
+/// Reference dialogs on the C++ server: a mailbox letter from a visitor and a
+/// mutual friend request (dialogs.md sections 4 and 7). The first TEST player
+/// owns the world lock, so the visitor cannot edit the owner's tiles.
+#[test]
+#[ignore = "requires C++ server with v27 catalog on loopback, GT_FIXTURE_PORT"]
+fn dialog_containers_loopback() {
+    let mut owner = join_guest("BoxOwner");
+    owner.session.send_chat("/give 656 1").unwrap();
+    wait(&mut owner, "mailbox given", |s| s.inventory.quantity(656) == 1);
+    assert!(owner.session.inventory.select(656));
+    edit(&mut owner, [51, 23]);
+    wait(&mut owner, "mailbox placed", |s| {
+        s.world.as_ref().unwrap().tiles[2351].foreground == 656
+    });
+    let mut visitor = join_guest("Letter");
+    wait(&mut visitor, "mailbox seen", |s| {
+        s.world.as_ref().unwrap().tiles[2351].foreground == 656
+    });
+    visitor.session.inventory.select(32);
+    edit(&mut visitor, [51, 23]);
+    dialog(&mut visitor, "mailbox_edit");
+    visitor
+        .session
+        .dialog
+        .as_mut()
+        .unwrap()
+        .inputs
+        .iter_mut()
+        .find(|i| i.name == "sign_text")
+        .unwrap()
+        .value = "hello owner".into();
+    click(&mut visitor, "send");
+    visitor.poll();
+    wait(&mut owner, "mail flag", |s| {
+        s.world.as_ref().unwrap().tiles[2351].flags & 0x40 != 0
+    });
+    owner.session.inventory.select(32);
+    edit(&mut owner, [51, 23]);
+    dialog(&mut owner, "mailbox_edit");
+    click(&mut owner, "clear");
+    wait(&mut owner, "mailbox emptied", |s| {
+        s.world.as_ref().unwrap().tiles[2351].flags & 0x40 == 0
+    });
+
+    // Friend request, then the reverse request links both players.
+    let visitor_id = visitor.session.avatars.local_id.unwrap();
+    let owner_id = owner.session.avatars.local_id.unwrap();
+    wait(&mut owner, "visitor avatar", |s| s.avatars.actors.contains_key(&visitor_id));
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while !owner.session.wrench_player(visitor_id).unwrap() {
+        assert!(Instant::now() < deadline);
+        owner.poll();
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    dialog(&mut owner, "popup");
+    click(&mut owner, "friend_add");
+    owner.poll();
+    wait(&mut visitor, "friend request", |s| {
+        s.console.iter().any(|l| l.contains("FRIEND REQUEST"))
+    });
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while !visitor.session.wrench_player(owner_id).unwrap() {
+        assert!(Instant::now() < deadline);
+        visitor.poll();
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    dialog(&mut visitor, "popup");
+    click(&mut visitor, "friend_add");
+    visitor.poll();
+    for c in [&mut owner, &mut visitor] {
+        wait(c, "friends added", |s| {
+            s.console.iter().any(|l| l.contains("FRIEND ADDED"))
+        });
+    }
+    owner.session.hud_request("friends").unwrap();
+    dialog(&mut owner, "socialportal");
+    click(&mut owner, "showfriend");
+    dialog(&mut owner, "friends");
+    assert!(owner.session.dialog.as_ref().unwrap().records.iter().any(|r| {
+        matches!(r, crate::dialog::Record::Button { name, .. } if name.parse::<u32>().is_ok())
+    }));
 }

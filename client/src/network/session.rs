@@ -1923,7 +1923,7 @@ impl Session {
                 let destination = dialog
                     .inputs
                     .iter()
-                    .find(|v| matches!(v.name.as_str(), "destination" | "target"));
+                    .find(|v| matches!(v.name.as_str(), "door_target" | "destination" | "target"));
                 self.log.event(format_args!(
                     "door dialog submit={submit} destination_set={} has_separator={}",
                     destination.is_some_and(|i| !i.value.is_empty()),
