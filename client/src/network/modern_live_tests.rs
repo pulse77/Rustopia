@@ -369,6 +369,27 @@ fn modern559_live_private_fixture_gameplay() {
         wait(&mut c, "lock flags", |s| {
             (s.world.as_ref().unwrap().tiles[2449].flags & 0x80 != 0) == public
         });
+        if public {
+            // SendLockRequest: access needs the guest's acceptance (HandleAccessDialog).
+            wait(&mut guest, "lock offer", |s| {
+                s.console.iter().any(|l| l.contains("Wrench yourself to accept"))
+            });
+            guest
+                .host
+                .peer_mut(guest.peer)
+                .send(
+                    0,
+                    &rusty_enet::Packet::reliable(super::wire::text_packet(
+                        2,
+                        "action|dialog_return\ndialog_name|acceptaccess\n",
+                    )),
+                )
+                .unwrap();
+            guest.poll();
+            wait(&mut c, "access granted", |s| {
+                matches!(&s.world.as_ref().unwrap().tiles[2449].extra,Some(crate::world::TileExtra::Lock(lock)) if lock.access.contains(&user))
+            });
+        }
     }
 
     assert!(

@@ -344,6 +344,7 @@ int main(int argc, char** argv) {
         if(items.count<=9640) throw std::runtime_error("Incomplete modern catalog");
         clothing_slots=items.clothing;
         character_state::configure(items.names);
+        lock_access::names=items.names;
         worlds.configure(items);
         log("Catalog v"+std::to_string(items.version)+" records="+std::to_string(items.count)
             +" hash="+std::to_string(items.checksum)+" recipes="+std::to_string(worlds.base.splice_recipes.size())

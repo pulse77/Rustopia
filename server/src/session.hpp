@@ -139,6 +139,7 @@ static std::string field(const std::map<std::string,std::string>& f,const std::s
     auto i=f.find(key); return i==f.end()?"":i->second;
 }
 static void refresh_equipment(Session& s);
+static std::string lock_offer_button(const Session& s);
 #include "modern_trade.hpp"
 static void transfer(ENetPeer*,Session&,std::string,std::string);
 #include "character_state.hpp"
@@ -200,6 +201,12 @@ static void transfer(ENetPeer* peer,Session& s,std::string name,std::string door
             return;
         }
         bans.erase(int32_t(s.user_id()));
+    }
+    if(s.level<worlds.rooms.at(name).game.min_level) {
+        say(peer,"Requires level "+std::to_string(worlds.rooms.at(name).game.min_level));
+        call(peer,{wire::Variant::str("OnFailedToEnterWorld")});
+        world_menu(peer,s);
+        return;
     }
     leave_players(peer);
     worlds.select(name);
@@ -277,23 +284,12 @@ static bool lock_reach(const Session& s,int x,int y) {
     return x*32.+32.>s.x-64. && x*32.<s.x+20.+64.
         && y*32.+32.>s.y-64. && y*32.<s.y+30.+64.;
 }
+#include "lock_access.hpp"
+static std::string lock_offer_button(const Session& s) { return lock_access::accept_button(s); }
 static bool lock_wrench(ENetPeer* peer,Session& s,int x,int y) {
     s.lock_edit_index=-1;
     if(x<0 || x>=100 || y<0 || y>=60 || !lock_reach(s,x,y)) return false;
-    const auto index=size_t(y*100+x); const auto lock=room().game.lock_at(index);
-    if(!lock) return false;
-    if(lock->owner!=int32_t(s.user_id())) {say(peer,"Only the owner can change this lock."); return true;}
-    s.lock_edit_index=int(index);
-    std::string access;
-    for(const auto user:lock->access) { if(!access.empty()) access+=","; access+=std::to_string(user); }
-    // Private server management UI; wording is not claimed as official server behavior.
-    call(peer,{wire::Variant::str("OnDialogRequest"),wire::Variant::str(
-        "set_default_color|`o\nadd_label_with_icon|big|Edit My First World Lock|left|"+std::to_string(room().game.foreground[index])
-        +"\nadd_label|small|Access list:|left|\nembed_data|tilex|"+std::to_string(x)
-        +"\nembed_data|tiley|"+std::to_string(y)+"\nadd_spacer|small|\nadd_textbox|"+(access.empty()?"Currently, you are the only one with access.":std::to_string(lock->access.size())+" additional players have access.")+"|left|\nadd_spacer|small|\nadd_player_picker|playerNetID|Add|\n"
-        +"add_checkbox|checkbox_public|Allow anyone to Build and Break|"+(lock->public_access?"1":"0")
-        +"\nadd_quick_exit|\nend_dialog|lock_edit|Cancel|Save|\n")});
-    return true;
+    return lock_access::wrench(peer,s,size_t(y*100+x));
 }
 static bool lock_dialog(ENetPeer* peer,Session& s,const std::map<std::string,std::string>& fields) {
     if(s.phase!=Phase::world || field(fields,"action")!="dialog_return" || field(fields,"dialog_name")!="world_lock_edit") return false;
@@ -367,27 +363,8 @@ static void handle_text(ENetPeer* peer,Session& s,const Options& options,const w
                         uint32_t type,const std::map<std::string,std::string>& f,
                         const std::vector<std::string>& trade_items) {
     if(modern_trade::handle(peer,s,f,trade_items)) return;
+    if(lock_access::handle(peer,s,f)) return;
     if(social::handle(peer,s,f)) return;
-    if(s.phase==Phase::world && field(f,"action")=="dialog_return" && field(f,"dialog_name")=="lock_edit") {
-        auto mapped=f; mapped["dialog_name"]="world_lock_edit"; mapped["public"]=field(f,"checkbox_public");
-        if(s.lock_edit_index<0) return;
-        auto current=room().game.lock_at(size_t(s.lock_edit_index));
-        if(!current) return;
-        std::string access;
-        for(auto user:current->access) access+=(access.empty()?"":",")+std::to_string(user);
-        auto selected=field(f,"playerNetID");
-        if(!selected.empty()) {
-            bool found=false;
-            for(auto& [other,player]:room().players) {
-                if(other==peer || other->state!=ENET_PEER_STATE_CONNECTED || selected!=std::to_string(player->id)) continue;
-                access+=(access.empty()?"":",")+std::to_string(player->user_id());
-                found=true; break;
-            }
-            if(!found){say(peer,"Player unavailable.");return;}
-        }
-        mapped["access"]=access;
-        if(lock_dialog(peer,s,mapped)) return;
-    }
     if(s.phase==Phase::world && (field(f,"action")=="trash" || field(f,"action")=="drop")) {
         auto id=field(f,"itemID"); if(id.empty() && field(f,"").rfind("itemID|",0)==0) id=field(f,"").substr(7);
         const auto action=field(f,"action");
@@ -716,6 +693,13 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
         if(s.respawn_at) return;
         if(subtype==3 && wire::at32(p+24)==32
             && lock_wrench(peer,s,int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)))) return;
+        if(subtype==3 && wire::at32(p+24)==18) {
+            const auto x=int32_t(wire::at32(p+48)),y=int32_t(wire::at32(p+52));
+            if(x>=0 && x<100 && y>=0 && y<60 && lock_access::punched(peer,s,size_t(y*100+x))) {
+                send_bytes(peer,room().game.lock_update(size_t(y*100+x)));
+                return;
+            }
+        }
         gameplay::Result result;
         if(subtype==3 && !within_reach(s,int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)))) {
             result.event="REJECT edit: out of reach";

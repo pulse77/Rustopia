@@ -105,7 +105,9 @@ struct World {
     struct FixtureTile { uint16_t flags=0,parent=0; wire::Bytes extra; };
     // Authoritative serialized extras/parents; also used by the controlled door fixture.
     std::map<size_t,FixtureTile> fixture_tiles;
-    struct Lock { int32_t owner; std::vector<int32_t> access; bool public_access=false; };
+    // Lock extra flag byte: 0x01 ignore empty air, 0x10 disable music, 0x20 invisible
+    // music, 0x40 build only / silence, 0x80 admins limited / rainbows.
+    struct Lock { int32_t owner; std::vector<int32_t> access; bool public_access=false; uint8_t flags=0; };
     static constexpr size_t max_access = 128;
     // client/src/world.rs IsWorldLock, Windows 5.63 14066a950.
     static bool is_world_lock(uint16_t id) {
@@ -160,6 +162,15 @@ struct World {
         }
         return area;
     }
+    // Re-apply an area lock (recalcLock): drop current children, fill again.
+    std::vector<size_t> reapply_area_lock(size_t index) {
+        const auto lock=lock_at(index);
+        if(!lock) return {};
+        for(auto& [i,tile]:fixture_tiles) if(tile.parent==index) { tile.parent=0; tile.flags&=uint16_t(~2u); }
+        const auto area=tiles_this_would_lock(index,area_lock_power(foreground[index]),(lock->flags&1)!=0);
+        for(auto child:area) { auto& tile=fixture_tiles[child]; tile.parent=uint16_t(index); tile.flags|=2; }
+        return area;
+    }
     std::optional<Lock> lock_at(size_t index) const {
         const auto tile=fixture_tiles.find(index);
         if(index>=foreground.size() || tile==fixture_tiles.end()) return {};
@@ -168,7 +179,7 @@ struct World {
         const auto count=wire::at32(bytes.data()+6);
         // The trailing two words cannot be consumed as extra player IDs.
         if(count>max_access || bytes.size()!=18+4*size_t(count)) return {};
-        Lock lock{int32_t(wire::at32(bytes.data()+2)),{},(tile->second.flags&0x80)!=0};
+        Lock lock{int32_t(wire::at32(bytes.data()+2)),{},(tile->second.flags&0x80)!=0,bytes[1]};
         for(uint32_t n=0;n<count;++n) lock.access.push_back(int32_t(wire::at32(bytes.data()+10+size_t(n)*4)));
         return lock;
     }
@@ -193,10 +204,11 @@ struct World {
         return lock && (lock->public_access || lock->owner==user
             || std::find(lock->access.begin(),lock->access.end(),user)!=lock->access.end());
     }
-    void set_lock(size_t index,uint16_t id,int32_t owner,const std::vector<int32_t>& access={},bool public_access=false) {
+    void set_lock(size_t index,uint16_t id,int32_t owner,const std::vector<int32_t>& access={},bool public_access=false,
+                  uint8_t lock_flags=0) {
         if(index>=foreground.size()) throw std::runtime_error("lock outside world");
         if(access.size()>max_access) throw std::runtime_error("too many lock access entries");
-        wire::Writer extra(18+4*max_access); extra.u8(3); extra.u8(0); extra.u32(uint32_t(owner));
+        wire::Writer extra(18+4*max_access); extra.u8(3); extra.u8(lock_flags); extra.u32(uint32_t(owner));
         extra.u32(uint32_t(access.size()));
         for(const auto user:access) extra.u32(uint32_t(user));
         extra.u32(1); extra.u32(0); // modern559 opaque captured lock tail
@@ -362,6 +374,7 @@ struct World {
     std::map<uint32_t,Drop> drops;
     uint32_t last_uid=0;
     uint16_t weather=0;
+    uint8_t min_level=1; // world lock "World Level" (5.63 capture modern-351), in memory only
     World() : foreground(6000), background(6000), item_actions(34,255) {
         item_actions[2]=17; item_actions[4]=16; item_actions[10]=17;
         item_actions[14]=18; item_actions[16]=17; item_actions[22]=17;

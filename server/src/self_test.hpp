@@ -266,6 +266,11 @@ static int self_test() {
             check(!area.edit(31,20,202,locks,8,1000,72).inventory_changed,"no locks inside someone else's area");
             check(!area.edit(10,10,242,locks,8,1000,72).inventory_changed,"world lock refused while others own locks");
             auto ring=area.tiles_this_would_lock(1000,4);
+            area.set_lock(2030,202,71,{72,-140},false,0x01);
+            check(area.lock_at(2030)->flags==0x01 && area.lock_at(2030)->access.back()==-140,"lock flags and negative BPM entry");
+            area.background[2031]=0; area.foreground[2031]=0;
+            const auto again=area.reapply_area_lock(2030);
+            check(again.empty() && area.fixture_tiles.at(2031).parent!=2030,"ignore empty air skips sky tiles");
             check(ring==std::vector<size_t>{900,1100,1001,901},"nearest connected tiles first, x outer then y");
         }
         {

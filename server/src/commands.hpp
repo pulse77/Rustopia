@@ -103,6 +103,7 @@ static bool server_command(ENetPeer* peer, Session& s, const std::string& text) 
         call(target_peer,{wire::Variant::str("OnTextOverlay"),wire::Variant::str("You were pulled by "+s.name)});
         return true;
     }
+    if(command=="/unaccess") { lock_access::unaccess_dialog(peer); return true; }
     if(command=="/help" || command=="/commands") {
         say(peer,"Session movement grants: /doublejump 0 or 1, /jumpflags 0..7.");
         say(peer,"World commands: /warp NAME, /who, /msg NAME MESSAGE, /weather ID, /respawn.");
