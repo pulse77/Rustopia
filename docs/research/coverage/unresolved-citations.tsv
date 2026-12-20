@@ -1,27 +1,27 @@
 # Addresses cited in client/src comments that resolve to no named 5.43 game function.
 #file	line	rust_fn	version	address	function there
-avatar.rs	271	-	5.63	0x141b146c0	no function
-avatar.rs	271	-	5.63	0x141b146d0	no function
-avatar.rs	277	-	5.63	0x140b79f50	FUN_140b79f30
-avatar.rs	280	-	unknown	0x140b82b90	version not stated
-avatar.rs	286	-	5.63	0x140b7a180	FUN_140b79fe0
-avatar.rs	297	-	5.63	0x140b7a930	FUN_140b7a490
-avatar.rs	299	-	5.63	0x140b8b6c0	FUN_140b8b4d0
-avatar.rs	303	-	5.63	0x140b7bcd0	FUN_140b7bb10
-avatar.rs	367	set_country	2.994	0x1402468c8	FUN_1402468c8
-avatar.rs	405	apply_character_state	unknown	0x141b14770	version not stated
-avatar.rs	405	apply_character_state	unknown	0x141b1477c	version not stated
-avatar.rs	718	touch_tile	5.62	0x140b01f10	no 5.62 name map
-avatar.rs	718	touch_tile	5.62	0x140b02460	no 5.62 name map
-avatar.rs	803	touch_tile	unknown	0x14028e780	version not stated
-avatar.rs	829	stand_on	5.62	0x140b06b40	no 5.62 name map
-avatar.rs	858	knock_back	2.994	0x14024465c	FUN_14024465c
-avatar.rs	1263	step	unknown	0x14024bec9	version not stated
-avatar.rs	1279	step	unknown	0x1402451f4	version not stated
-avatar.rs	1282	step	unknown	0x140244ee0	version not stated
-avatar.rs	1428	pulling_force	5.63	0x140ac1140	FUN_140ac1090
-avatar.rs	1430	pulling_force	5.63	0x140b807b0	no function
-avatar.rs	2839	contact	unknown	0x14028e780	version not stated
+avatar.rs	272	-	5.63	0x141b146c0	no function
+avatar.rs	272	-	5.63	0x141b146d0	no function
+avatar.rs	278	-	5.63	0x140b79f50	FUN_140b79f30
+avatar.rs	281	-	unknown	0x140b82b90	version not stated
+avatar.rs	287	-	5.63	0x140b7a180	FUN_140b79fe0
+avatar.rs	298	-	5.63	0x140b7a930	FUN_140b7a490
+avatar.rs	300	-	5.63	0x140b8b6c0	FUN_140b8b4d0
+avatar.rs	304	-	5.63	0x140b7bcd0	FUN_140b7bb10
+avatar.rs	368	set_country	2.994	0x1402468c8	FUN_1402468c8
+avatar.rs	406	apply_character_state	unknown	0x141b14770	version not stated
+avatar.rs	406	apply_character_state	unknown	0x141b1477c	version not stated
+avatar.rs	754	touch_tile	5.62	0x140b01f10	no 5.62 name map
+avatar.rs	754	touch_tile	5.62	0x140b02460	no 5.62 name map
+avatar.rs	839	touch_tile	unknown	0x14028e780	version not stated
+avatar.rs	865	stand_on	5.62	0x140b06b40	no 5.62 name map
+avatar.rs	894	knock_back	2.994	0x14024465c	FUN_14024465c
+avatar.rs	1300	step	unknown	0x14024bec9	version not stated
+avatar.rs	1316	step	unknown	0x1402451f4	version not stated
+avatar.rs	1319	step	unknown	0x140244ee0	version not stated
+avatar.rs	1465	pulling_force	5.63	0x140ac1140	FUN_140ac1090
+avatar.rs	1467	pulling_force	5.63	0x140b807b0	no function
+avatar.rs	2899	contact	unknown	0x14028e780	version not stated
 avatar_animation.rs	15	native	unknown	0x1400bec2c	version not stated
 avatar_animation.rs	102	update	unknown	0x1400aada0	version not stated
 avatar_animation.rs	123	update	unknown	0x1400abbd5	version not stated
@@ -88,7 +88,7 @@ hazards.rs	24	cycle	5.62	0x140b0ab70	no 5.62 name map
 hazards.rs	104	timed_frame	5.62	0x140a55894	no 5.62 name map
 hazards.rs	104	timed_frame	5.62	0x140a560b7	no 5.62 name map
 hazards.rs	162	spring	5.62	0x140b03240	no 5.62 name map
-hazards.rs	286	process_center_tile	5.62	0x140a65fc9	no 5.62 name map
+hazards.rs	285	process_center_tile	5.62	0x140a65fc9	no 5.62 name map
 interaction.rs	83	can_punch_or_build_now	5.43	0x14057c218	not a game function
 interaction.rs	303	switches_on_hit	unknown	0x14028fcd8	version not stated
 interaction_effects.rs	43	new	unknown	0x14015f718	version not stated
@@ -151,4 +151,4 @@ world_hud.rs	639	slot	5.63	0x140576fbb	no function
 world_view.rs	97	wrench_marker_indices	unknown	0x1402761e4	version not stated
 world_view.rs	1198	default	5.63	0x140abab80	FUN_140ab9cb0
 world_view.rs	1212	rand	5.63	0x14128e780	FUN_14128e740
-world_view.rs	1953	draw_with_hud	unknown	0x1402aeac8	version not stated
+world_view.rs	1950	draw_with_hud	unknown	0x1402aeac8	version not stated

@@ -1941,10 +1941,7 @@ impl WorldRenderer {
             return crate::avatar::Camera::follow(world, center, viewport, players.zoom, live);
         }
         if let Some(p) = players.local() {
-            let center = [
-                p.position[0] + p.size[0] * 0.5,
-                p.position[1] + p.size[1] * 0.5,
-            ];
+            let center = p.visual_position();
             return crate::avatar::Camera::follow(world, center, viewport, players.zoom, live);
         }
         // Before the local spawn, preserve the door fallback and its post-clamp shift.

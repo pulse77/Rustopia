@@ -84,8 +84,11 @@ How the rows were decided:
 The five 5.63 body emotes (`/dance2`, `/dance3`, `/march`, `/sassy`, `/smh`) followed.
 Then: being punched by another player (`OnPunched` knockback and the 0x17 hit report), the
 `OnTouchedDeadly` freeze gate, and corrected rows for slippery clothing (already ported), `IsStuck`
-(never called) and eight callbacks the client already stores. Pulling Machines now pull the local avatar. NetAvatar is now 37 covered,
-54 partial, 80 missing, 56 n/a.
+(never called) and eight callbacks the client already stores. Pulling Machines now pull the local
+avatar. The camera follows the death position (`GetVisualPosition`, including the MAW weather
+drift), springs and paint share one 150 ms audio gate (`CanPlayAudioAgain`), and the three smell
+handlers are n/a (no references in 5.43). NetAvatar is now 38 covered, 55 partial, 75 missing,
+59 n/a.
 
 Still open in features the client already has: the face artwork for moods 25..28, team gates and adventure tiles, the Rope
 Piton, name-label badges and title icons, and 27 item-cosmetic callbacks. None of the changes

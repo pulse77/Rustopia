@@ -181,9 +181,8 @@ pub fn spring(
     if !matches!(item.action, 7 | 24 | 108) {
         return false;
     }
-    // The sound repeats at most every 150 ms per avatar.
-    if player.spring_sound_at <= now {
-        player.spring_sound_at = now + Duration::from_millis(150);
+    // The sound repeats at most every 150 ms per avatar (the shared audio gate).
+    if player.can_play_audio_again(now.as_millis() as u64) {
         if !item.extra_file.is_empty() && sounds.len() < 16 {
             sounds.push_back(TileSound {
                 file: String::from_utf8_lossy(&item.extra_file).into_owned(),
@@ -450,7 +449,9 @@ pub(crate) mod tests {
         assert_eq!(bounce([1, 1], 1002, 1000, &mut world, player), 1);
         assert_eq!(remaining_ms(&world.tiles[9], Duration::from_millis(1000)), 200);
         assert_eq!(bounce([1, 1], 1002, 1100, &mut world, player), 1);
-        assert_eq!(bounce([1, 1], 1002, 1150, &mut world, player), 2);
+        // The gate is strict: 150 ms later is still too soon (CanPlayAudioAgain).
+        assert_eq!(bounce([1, 1], 1002, 1150, &mut world, player), 1);
+        assert_eq!(bounce([1, 1], 1002, 1151, &mut world, player), 2);
         // Tiles outside the world and items that do not bounce are ignored.
         assert_eq!(bounce([-1, 1], 1002, 2000, &mut world, player), 2);
         assert_eq!(bounce([1, 1], 1, 2000, &mut world, player), 2);

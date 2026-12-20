@@ -82,6 +82,8 @@ pub struct Player {
     pub frozen: bool,
     pub freeze_state: u8,
     pub dead: bool,
+    /// AvatarRenderData::deathPosition: the camera target while dead (GetVisualPosition).
+    pub death_view: [f32; 2],
     /// eIconState (5.63 avatar +0x18c, Android NetAvatar +0x134): 1 typing, 2 busy in a
     /// menu. Set by game packet 18; DrawPlayerNameLabel (5.63 `140506950`) draws it.
     pub icon_state: i32,
@@ -129,7 +131,6 @@ pub struct Player {
     pub last_center: Option<usize>,
     /// Tiles that bounced this avatar, taken by `hazards::spring`.
     pub springs: Vec<([i32; 2], u32)>,
-    pub spring_sound_at: Duration,
     /// Centre of an "ouch" hit, taken by the effect owner.
     pub ouch: Option<[f32; 2]>,
     pub pending_sounds: std::collections::VecDeque<std::borrow::Cow<'static, str>>,
@@ -488,6 +489,7 @@ impl Player {
             frozen: false,
             freeze_state: 0,
             dead: false,
+            death_view: [0.; 2],
             icon_state: 0,
             hurt_flash: 0.,
             hurt_control: false,
@@ -511,7 +513,6 @@ impl Player {
             ghost_block_at: Duration::ZERO,
             last_center: None,
             springs: Vec::new(),
-            spring_sound_at: Duration::ZERO,
             ouch: None,
             pending_sounds: Default::default(),
             in_water: false,
@@ -624,6 +625,7 @@ impl Player {
             return;
         }
         self.dead = true;
+        self.death_view = self.center();
         // 5.43 NetAvatar::OnKilled 140b7b460 calls ResetPunch.
         self.reset_punch();
         self.hurt_flash = 0.;
@@ -638,6 +640,40 @@ impl Player {
         self.extra.spike_check = 0;
         if self.extra.weapon_sfx[2].is_empty() {
             self.sound("audio/male_scream.wav");
+        }
+    }
+    /// 5.43 AvatarRenderData::UpdateDead 140a54900 keeps deathPosition on the avatar; under
+    /// MAW weather (9) CheckUpdateDead 140a68d10 eases it toward (width / 2, height / 4) in
+    /// pixels at 2 * dt per update.
+    fn track_death_view(&mut self, world: &World, dt: f32) {
+        if crate::world_view::active_weather(world) == 9 {
+            let t = (dt + dt).min(1.);
+            let goal = [world.width as f32 * 32. * 0.5, world.height as f32 * 32. * 0.25];
+            for i in 0..2 {
+                self.death_view[i] = goal[i] * t + (1. - t) * self.death_view[i];
+            }
+        } else {
+            self.death_view = self.center();
+        }
+    }
+    /// 5.43 NetAvatar::GetVisualPosition 140b77a80, the camera target (WorldCamera::OnUpdate
+    /// 140ab7140): the death position while the death action runs (it ends after 2.5 s),
+    /// otherwise the centre.
+    pub fn visual_position(&self) -> [f32; 2] {
+        if self.dead && self.pose.death_time <= 2.5 {
+            self.death_view
+        } else {
+            self.center()
+        }
+    }
+    /// 5.43 NetAvatar::CanPlayAudioAgain 140b71620: one 150 ms gate per avatar, shared by
+    /// springs (OnTrampoline) and paint sounds; the tick must pass it strictly.
+    pub fn can_play_audio_again(&mut self, now_ms: u64) -> bool {
+        if self.extra.audio_timer < now_ms {
+            self.extra.audio_timer = now_ms + 150;
+            true
+        } else {
+            false
         }
     }
     pub fn respawned(&mut self) {
@@ -951,6 +987,7 @@ impl Player {
         self.pose.clock = now.as_millis() as u64;
         if self.dead && !self.local {
             self.animate(false, dt.max(0.));
+            self.track_death_view(world, dt.max(0.));
             return Ok(());
         }
         self.update_punch_power(dt);
@@ -2245,6 +2282,29 @@ pub(crate) mod tests {
         };
         let player=Player::spawn(b"spawn|avatar\nnetID|1\nname|Probe\ntype|local\ninvis|0\nmstate|0\nsmstate|0\nposXY|32|98\ncolrect|0|0|20|30\n").unwrap();
         (world, items, player)
+    }
+    #[test]
+    fn the_camera_keeps_the_death_position_and_maw_weather_draws_it_to_the_middle() {
+        // 5.43 GetVisualPosition 140b77a80, UpdateDead 140a54900, CheckUpdateDead 140a68d10.
+        let (mut world, items, mut p) = scene();
+        let start = p.visual_position();
+        p.killed();
+        assert_eq!(p.visual_position(), start);
+        p.step(Input::default(), &world, &items, 0.1, Duration::ZERO).unwrap();
+        assert_eq!(p.visual_position(), start, "ordinary deaths stay on the avatar");
+        world.environment = Some(crate::world::WorldEnvironment { fields: [9, 0, 0, 0], value: 0 });
+        p.step(Input::default(), &world, &items, 0.1, Duration::ZERO).unwrap();
+        let goal = [128., 64.];
+        let expected = [goal[0] * 0.2 + 0.8 * start[0], goal[1] * 0.2 + 0.8 * start[1]];
+        let got = p.visual_position();
+        assert!((got[0] - expected[0]).abs() < 1e-3 && (got[1] - expected[1]).abs() < 1e-3, "{got:?}");
+        // After the 2.5 s death action the camera returns to the avatar.
+        for _ in 0..30 {
+            p.step(Input::default(), &world, &items, 0.1, Duration::ZERO).unwrap();
+        }
+        assert_eq!(p.visual_position(), start);
+        p.respawned();
+        assert_eq!(p.visual_position(), start);
     }
     /// Stands the probe on a Conveyor Belt (action 144) row and returns its x after `frames`.
     fn ride(flags: u16, dt: f32, frames: usize, wall: bool) -> f32 {

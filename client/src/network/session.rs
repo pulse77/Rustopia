@@ -1824,8 +1824,7 @@ impl Session {
                         let index = variant_u32(&slots[slot]) as usize;
                         let on_map = self.world.as_ref().is_some_and(|w| index < w.tiles.len());
                         let now = player.pose.clock;
-                        if on_map && player.extra.audio_timer < now {
-                            player.extra.audio_timer = now + 150;
+                        if on_map && player.can_play_audio_again(now) {
                             player.sound("audio/thwoop.wav");
                         }
                     }
