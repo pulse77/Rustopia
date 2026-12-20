@@ -1269,35 +1269,15 @@ impl Player {
                 if !controls.surfaces.ignore_conveyors {
                     self.velocity[0] = swimming::conveyor(self.velocity[0], speed_limit, center, items);
                 }
-                // Gravity Well pull (5.63 140515645 / 140530ea0), skipped over a main door or
-                // checkpoint. It adds to the displacement, not to the velocity.
-                let mut pull = [0.; 2];
-                let over_door = center
-                    .and_then(|t| items.records.get(t.foreground as usize))
-                    .is_some_and(|i| matches!(i.action, 13 | 27));
-                if !over_door {
-                    let (force, near) = gravity_well_pull(world, items, self.center(), self.velocity[1]);
-                    pull = force;
-                    if near {
-                        if self.velocity[1] > 0. && pull[1] < 0. {
-                            pull[1] = -self.velocity[1];
-                        }
-                        pull[0] = 0.;
-                    }
-                }
-                let pulled = force_nonzero(pull);
-                if active {
-                    // Contact changes the velocity before the sweep. An ordinary ceiling does not:
-                    // it only blocks the position steps, preserving negative vy.
-                    let predicted_x = ((self.velocity[0] + pull[0]) * dt).clamp(-32., 32.);
-                    let x_steps = (predicted_x + self.remainder[0] + 0.5).floor();
-                    let mut dy = (((self.velocity[1] + pull[1]) * dt).clamp(-32., 1.) + self.remainder[1] + 0.5)
-                        .floor();
-                    if dy == 0. && self.grounded {
-                        dy = 1.;
-                    }
-                    self.touch_tiles(world, items, [x_steps, 0.], false)?;
-                    self.touch_tiles(world, items, [0., dy], true)?;
+                // Contact changes the velocity before the sweep. An ordinary ceiling does not:
+                // it only blocks the position steps, preserving negative vy.
+                let pull = self.pulling_force(world, items);
+                let predicted_x = ((self.velocity[0] + pull[0]) * dt).clamp(-32., 32.);
+                let x_steps = (predicted_x + self.remainder[0] + 0.5).floor();
+                let mut dy = (((self.velocity[1] + pull[1]) * dt).clamp(-32., 1.) + self.remainder[1] + 0.5)
+                    .floor();
+                if dy == 0. && self.grounded {
+                    dy = 1.;
                 }
                 if self.dead {
                     self.slingshot = None;
@@ -1400,7 +1380,8 @@ impl Player {
                         }
                     }
                 }
-                let mut delta = [self.velocity[0] * dt, self.velocity[1] * dt];
+                let mut delta = [(self.velocity[0] + pull[0]) * dt, (self.velocity[1] + pull[1]) * dt];
+                let pull_y_start = self.position[1];
                 if phase {
                     // 5.63 NetAvatar::OnUpdate 140515e8a (ghost, state bit 0): x moves freely and
                     // is clamped to [-32, width * 32] only; y moves freely while jump or down is
@@ -1425,9 +1406,13 @@ impl Player {
                         delta[axis] = 0.;
                     }
                 }
-                let hits = self.sweep_hits(world, items, delta)?;
-                // 140516016: rising into a tile while a well pulls upwards stops the fall speed.
-                if !phase && pulled && hits[1] && self.velocity[1] > 0. && pull[1] < 0. {
+                self.sweep(world, items, delta)?;
+                // 5.43 OnUpdate 140b807b0: an upward pull that was stopped vertically zeroes a
+                // falling speed. CheckMove's y-collision flag is approximated by a short move.
+                if pull[1] < 0.
+                    && self.velocity[1] > 0.
+                    && (self.position[1] - pull_y_start).abs() + 1. < delta[1].abs()
+                {
                     self.velocity[1] = 0.;
                 }
                 self.pose.medium = crate::avatar_animation::Medium {
@@ -1602,6 +1587,73 @@ impl Player {
         if let Some(left) = self.pose.facing {
             self.facing_left = left;
         }
+    }
+    /// Pulling Machines (item 6772, enabled with flag 0x40: WorldRenderer::
+    /// CheckAndUpdatePullingMachineTile 140ac1140) pull the local avatar.
+    /// 5.43 ContributePullingForceToSpeed 140b99c20 (5.63 140530ea0) as called from OnUpdate
+    /// 140b807b0 (5.63 call 1405156b3): the nearest machine whose centre is within its tile
+    /// range (items.dat v10 m_TileRange, at least 1) on both axes pulls toward it at 60,
+    /// x tripled while falling, no upward pull unless mostly vertical and within 16 px
+    /// sideways, and seven times the upward pull when it is the larger part. Within 16 px on
+    /// both axes the side pull stops and a falling avatar is held. Skipped on a main door
+    /// or checkpoint and while dead. The force adds displacement only, not velocity.
+    pub(crate) fn pulling_force(&self, world: &World, items: &ItemDatabase) -> [f32; 2] {
+        // Ghosts (state bit 0) move by speed alone in native; client noclip likewise.
+        if self.dead || self.state[0] & 1 != 0 || self.controls.noclip {
+            return [0.; 2];
+        }
+        let center = self.center();
+        let tile_at = |p: [f32; 2]| {
+            let x = (p[0] / 32.).floor();
+            let y = (p[1] / 32.).floor();
+            (x >= 0. && y >= 0. && (x as u32) < world.width && (y as u32) < world.height)
+                .then(|| &world.tiles[y as usize * world.width as usize + x as usize])
+        };
+        if let Some(tile) = tile_at(center)
+            && let Some(item) = items.records.get(tile.foreground as usize)
+            && matches!(item.action, 13 | 27)
+        {
+            return [0.; 2];
+        }
+        let mut best: Option<([f32; 2], f32, bool)> = None;
+        let mut nearest = 1e8_f32;
+        for (index, tile) in world.tiles.iter().enumerate() {
+            if tile.foreground != 6772 || tile.flags & 0x40 == 0 {
+                continue;
+            }
+            let Some(item) = items.records.get(6772) else { continue };
+            let x = (index % world.width as usize) as f32 * 32. + 16.;
+            let y = (index / world.width as usize) as f32 * 32. + 16.;
+            let d = [x - center[0], y - center[1]];
+            let range = item.extension_v10.map_or(0, |v| v[0]).max(1) as f32 * 32.;
+            let length = d[0].hypot(d[1]);
+            if d[0].abs() < range && d[1].abs() < range && length < nearest {
+                nearest = length;
+                best = Some((d, length, d[0].abs() < 16. && d[1].abs() < 16.));
+            }
+        }
+        let Some((d, length, close)) = best else {
+            return [0.; 2];
+        };
+        let n = if length > 0. { [d[0] / length, d[1] / length] } else { [0.; 2] };
+        let mut force = [n[0] * 60., n[1] * 60.];
+        let vy = self.velocity[1];
+        if vy > 0. {
+            force[0] *= 3.;
+        }
+        if force[1] < 0. && (d[1].abs() < d[0].abs() || d[0].abs() > 16.) {
+            force[1] = 0.;
+        }
+        if force[0].abs() < force[1].abs() && force[1] < 0. {
+            force[1] *= 7.;
+        }
+        if close {
+            if vy > 0. && force[1] < 0. {
+                force[1] = -vy;
+            }
+            force[0] = 0.;
+        }
+        force
     }
     fn sweep(
         &mut self,

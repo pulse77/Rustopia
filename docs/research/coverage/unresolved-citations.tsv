@@ -16,10 +16,12 @@ avatar.rs	718	touch_tile	5.62	0x140b02460	no 5.62 name map
 avatar.rs	803	touch_tile	unknown	0x14028e780	version not stated
 avatar.rs	829	stand_on	5.62	0x140b06b40	no 5.62 name map
 avatar.rs	858	knock_back	2.994	0x14024465c	FUN_14024465c
-avatar.rs	1262	step	unknown	0x14024bec9	version not stated
-avatar.rs	1278	step	unknown	0x1402451f4	version not stated
-avatar.rs	1281	step	unknown	0x140244ee0	version not stated
-avatar.rs	2762	contact	unknown	0x14028e780	version not stated
+avatar.rs	1263	step	unknown	0x14024bec9	version not stated
+avatar.rs	1279	step	unknown	0x1402451f4	version not stated
+avatar.rs	1282	step	unknown	0x140244ee0	version not stated
+avatar.rs	1428	pulling_force	5.63	0x140ac1140	FUN_140ac1090
+avatar.rs	1430	pulling_force	5.63	0x140b807b0	no function
+avatar.rs	2839	contact	unknown	0x14028e780	version not stated
 avatar_animation.rs	15	native	unknown	0x1400bec2c	version not stated
 avatar_animation.rs	102	update	unknown	0x1400aada0	version not stated
 avatar_animation.rs	123	update	unknown	0x1400abbd5	version not stated
