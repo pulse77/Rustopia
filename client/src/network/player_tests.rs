@@ -502,3 +502,30 @@ fn plasma_globe_hour_requests_are_answered_and_style_callbacks_kept() {
     assert_eq!(detail.cosmetics["CernuousMask"], [2, 7]);
     assert_eq!(detail.cosmetics["BannerBandolier"], [5, 2]);
 }
+
+#[test]
+fn a_bomb_within_one_tile_kills_the_local_avatar_and_explodes_there() {
+    // 5.43 CheckBombDetonation 140b71850 (5.63 1405047d0).
+    let mut s = session();
+    s.profile = crate::protocol::ProtocolVersion::Modern562;
+    spawn(&mut s, 1, true, 32.);
+    spawn(&mut s, 2, false, 32.);
+    s.tick(s.clock).unwrap();
+    let local = &s.avatars.actors[&1];
+    let [cx, cy] = local.center_point();
+    let (tx, ty) = ((cx / 32.) as u32, (cy / 32.) as u32);
+    // A remote avatar ignores the bomb.
+    rpc_list(&mut s, 2, -1, "BombDetonated", vec![Variant::UInt(tx), Variant::UInt(ty)]);
+    assert!(!s.avatars.actors[&2].dead && s.positioned_sounds.is_empty());
+    // Two tiles away: only the explosion sound.
+    rpc_list(&mut s, 1, -1, "BombDetonated", vec![Variant::UInt(tx + 2), Variant::UInt(ty)]);
+    assert!(!s.avatars.actors[&1].dead);
+    let sound = s.positioned_sounds.pop_front().unwrap();
+    assert_eq!(sound.file, "audio/explode.wav");
+    assert_eq!(sound.at, [(tx + 2) as f32 * 32. + 16., ty as f32 * 32. + 16.]);
+    // One tile diagonally: OnTouchedDeadly for the tile underfoot.
+    rpc_list(&mut s, 1, -1, "BombDetonated", vec![Variant::UInt(tx + 1), Variant::UInt(ty + 1)]);
+    let local = s.avatars.actors.get_mut(&1).unwrap();
+    assert!(local.dead);
+    assert_eq!(local.contact_death, Some([tx as i32, ty as i32]));
+}

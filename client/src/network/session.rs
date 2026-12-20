@@ -1711,6 +1711,31 @@ impl Session {
             ));
             return Ok(());
         }
+        if name.as_slice() == b"BombDetonated" {
+            // 5.43 NetAvatar::CheckBombDetonation 140b71850 (5.63 1405047d0), bound to the
+            // "BombDetonated" callback name (the binding itself is not in the analysed code; the
+            // name sits with the NetAvatar callbacks and nothing else calls the handler). Only
+            // the local avatar reacts: within one tile of the bomb (x, y in slots 1-2, as ints)
+            // OnTouchedDeadly runs for the tile underfoot, and explode.wav plays at an in-world
+            // bomb tile.
+            let Some(player) = self.avatars.actors.get_mut(&net_id) else { return Ok(()) };
+            if !player.local {
+                return Ok(());
+            }
+            let (bx, by) = (variant_u32(&slots[1]) as i32, variant_u32(&slots[2]) as i32);
+            let Some(world) = &self.world else { return Ok(()) };
+            if let Some(index) = crate::hazards::center_tile(world, player.position, player.size) {
+                let (tx, ty) = ((index % world.width as usize) as i32, (index / world.width as usize) as i32);
+                if (bx - tx).abs() < 2 && (by - ty).abs() < 2 {
+                    player.touched_deadly([tx, ty]);
+                }
+            }
+            if bx >= 0 && by >= 0 && (bx as u32) < world.width && (by as u32) < world.height {
+                let at = [bx as f32 * 32. + 16., by as f32 * 32. + 16.];
+                queue_at(&mut self.positioned_sounds, "audio/explode.wav", at);
+            }
+            return Ok(());
+        }
         if name.as_slice() == b"OnAvatarBePaintBalled" {
             // 5.43 NetAvatar::OnAvatarBePaintBalled 140b78e90 (5.63 14050c4c0): the shooter
             // (slot 2) must exist. The skin takes GetPaintballColor(item) for 60 s, the thwoop

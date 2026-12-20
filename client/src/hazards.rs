@@ -82,7 +82,7 @@ fn set_effect_timer(tile: &mut Tile, ms: u64, now: Duration) {
 
 /// Index of the tile under the centre of the avatar collision rect, which is the
 /// tile the native pass queries first.
-fn center_tile(world: &World, position: [f32; 2], size: [f32; 2]) -> Option<usize> {
+pub(crate) fn center_tile(world: &World, position: [f32; 2], size: [f32; 2]) -> Option<usize> {
     let x = (position[0] + size[0] * 0.5).div_euclid(32.) as i32;
     let y = (position[1] + size[1] * 0.5).div_euclid(32.) as i32;
     (x >= 0 && y >= 0 && (x as u32) < world.width && (y as u32) < world.height)
