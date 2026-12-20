@@ -2703,6 +2703,95 @@ impl Session {
         self.interaction_hint.clear();
         Ok(true)
     }
+    /// The punch key (Space with the `useSpacebarForPunch` option), called every update while
+    /// held: 5.43 NetControllerLocal::OnPunch 140b9a6f0 -> NetAvatar::OnPressedPunchButton
+    /// 140b7bff0 (5.63 14050f9b0). It needs a Fist in the inventory and the punch reload
+    /// (CanPunchOrBuildNow). Standing in a door (door tile extra) uses it; the music punch
+    /// type punches the tile underfoot; otherwise the tiles 32 and 64 px ahead of the
+    /// avatar's x at its top edge are scanned: the first with a foreground or background
+    /// gets a fist request, else the first holding another avatar, else the farthest tile is
+    /// punched without a request. Not modelled: dungeon punch, the Rayman's Fist button
+    /// charge bits, avatar flag 0x800 and the NPC punch.
+    pub fn punch_button(&mut self) -> Result<bool, String> {
+        if self.state != State::WorldLoaded || !self.inventory.ready || self.inventory.quantity(18) == 0 {
+            return Ok(false);
+        }
+        let Some(local) = self.avatars.local_id else { return Ok(false) };
+        let Some(player) = self.avatars.actors.get(&local) else { return Ok(false) };
+        let action_state = if player.dead { crate::interaction::AVATAR_ACTION_KILLED } else { 0 };
+        if !crate::interaction::touch_gates_pass(
+            false,
+            self.clock < self.next_edit,
+            player.punch_power.charging,
+            action_state,
+            &player.clothing,
+        ) || player.frozen
+            || player.freeze_state != 0
+        {
+            return Ok(false);
+        }
+        let world = self.world.as_ref().ok_or("no loaded world")?;
+        let tile_of = |p: [f32; 2]| [(p[0] / 32.).floor() as i32, (p[1] / 32.).floor() as i32];
+        let center = [player.position[0] + player.size[0] * 0.5, player.position[1] + player.size[1] * 0.5];
+        let over = tile_of(center);
+        let over_index = crate::interaction::index(world, over).ok();
+        if over_index.is_some_and(|i| matches!(world.tiles[i].extra, Some(crate::world::TileExtra::Door { .. })))
+            && self
+                .items
+                .as_ref()
+                .and_then(|db| db.records.get(world.tiles[over_index.unwrap()].foreground as usize))
+                .is_none_or(|item| item.action != 43)
+        {
+            return self.activate_tile(over);
+        }
+        let mut request = None;
+        let mut target = None;
+        let mut avatar_tile = None;
+        if player.extra.punch_type == 18 {
+            target = over_index.map(|_| over);
+        } else {
+            for offset in [32., 64.] {
+                let x = player.position[0] + if player.facing_left { -offset } else { offset };
+                let tile = tile_of([x, player.position[1]]);
+                let Ok(i) = crate::interaction::index(world, tile) else { continue };
+                target = Some(tile);
+                if world.tiles[i].foreground != 0 || world.tiles[i].background != 0 {
+                    request = Some(tile);
+                    break;
+                }
+                if avatar_tile.is_none()
+                    && self.avatars.actors.iter().any(|(id, p)| {
+                        *id != local && crate::hazards::overlaps_tile(p.position, p.size, tile)
+                    })
+                {
+                    avatar_tile = Some(tile);
+                }
+            }
+            target = request.or(avatar_tile).or(target);
+        }
+        let Some(tile) = target else { return Ok(false) };
+        let player = self.avatars.actors.get_mut(&local).unwrap();
+        match player.start_punch(tile) {
+            crate::avatar::PunchStart::Plain => {}
+            crate::avatar::PunchStart::Started => {
+                self.next_edit = self.clock + Duration::from_millis(200);
+                return Ok(true);
+            }
+            crate::avatar::PunchStart::Charging => return Ok(false),
+        }
+        player.begin_hand(tile, false);
+        if request == Some(tile) {
+            let mut packet = crate::interaction::request(3, 18, player.position, tile);
+            if tile[0] as f32 * 32. + 16. < player.position[0] + player.size[0] * 0.5 {
+                packet[16] |= 0x10;
+            }
+            self.outgoing.push_back(packet);
+            self.record(self.clock, super::diagnostics::GameAction::Edit { tile, item: 18 });
+        }
+        self.next_edit = self.clock + Duration::from_millis(200);
+        self.interaction_hint.clear();
+        Ok(true)
+    }
     /// The selected item while the inventory still holds it, else 0 (no active item).
     fn active_item(&self) -> u16 {
         let id = self.inventory.selected;

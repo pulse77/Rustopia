@@ -670,6 +670,11 @@ struct Client {
     pending_link: Option<String>,
     dragging: Option<Action>,
     toggles: [bool; 3],
+    /// The save's `useSpacebarForPunch` (2.994 140007790 / 1401fc524 map Space to punch
+    /// 0x7a12e instead of jump 0x7a158). There is no Options checkbox for it here yet.
+    space_punch: bool,
+    /// When the held punch key went down (NetControllerLocal m_farmTimer[4]).
+    punch_since: Option<f32>,
     start: f32,
     dirty: bool,
     no_audio: bool,
@@ -1929,6 +1934,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let scripted = probe || opts.smoke || opts.capture.is_some();
     let storage::Loaded { save: source, auto } = storage::load(opts.save, !scripted)?;
     let settings = source.settings();
+    let space_punch = source.integer("useSpacebarForPunch", 0) != 0;
     let toggles = [
         source.integer("touch", 0) != 0,
         source.integer("enter", 0) != 0,
@@ -2008,6 +2014,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         pending_link: None,
         dragging: None,
         toggles,
+        space_punch,
+        punch_since: None,
         start: 0.,
         dirty: true,
         no_audio: opts.no_audio,
@@ -2787,8 +2795,9 @@ fn move_players(
         && !client.hud.chat_open
         && !client.connection.as_ref().is_some_and(|c| c.session.dialog.is_some());
     let up_pressed = keys.just_pressed(KeyCode::ArrowUp);
+    let space_jump = !client.space_punch;
     let jump = active
-        && (keys.pressed(KeyCode::Space)
+        && (space_jump && keys.pressed(KeyCode::Space)
             || keys.pressed(KeyCode::KeyW)
             || (door.is_none() && keys.pressed(KeyCode::ArrowUp)));
     let input = crate::avatar::Input {
@@ -2800,13 +2809,27 @@ fn move_players(
         jump_pressed: jump
             && (keys.just_pressed(KeyCode::KeyW)
                 || keys.just_pressed(KeyCode::ArrowUp)
-                || keys.just_pressed(KeyCode::Space))
+                || space_jump && keys.just_pressed(KeyCode::Space))
             || held_ok && held.jump_pressed,
     };
+    // 5.43 NetControllerLocal::OnPunch 140b9a6f0: while the punch key is held the button
+    // punch repeats each update (paced by the punch reload) for up to 10 s of holding.
+    let punch_key = active && client.space_punch && keys.pressed(KeyCode::Space);
+    let now_s = time.elapsed_secs();
+    if !punch_key {
+        client.punch_since = None;
+    } else if client.punch_since.is_none() {
+        client.punch_since = Some(now_s);
+    }
+    let punch_now = punch_key && client.punch_since.is_some_and(|t| now_s - t < 11.);
     let client = &mut *client;
     let no_audio = client.no_audio;
     let sfx_volume = client.settings.sfx_volume;
     if let Some(connection) = &mut client.connection {
+        if punch_now && !connection.session.trading() {
+            // Refusals (reload, no Fist) are silent, as with the native button.
+            let _ = connection.session.punch_button();
+        }
         if active && connection.session.trading() {
             let request = if keys.just_pressed(KeyCode::F6) {
                 Some(format!("/offer {}", connection.session.inventory.selected))

@@ -7472,7 +7472,7 @@ ECSUtils	GetClosestEntity	0x140b4ce90				0
 ECSUtils	GetEntitiesByName	0x140b4d200				0		
 ECSUtils	GetEntitiesByType	0x140b4d320				0		
 ENetClient	Disconnect	0x140a95b60	0x140428b20?	0x1401c87c8?		0		
-ENetClient	DoReconnect	0x140a95be0	0x140428ba0	0x1401c8860	cited	3	runtime.rs:690 view; runtime.rs:994 schedule_reconnect; runtime.rs:2410 poll_network	
+ENetClient	DoReconnect	0x140a95be0	0x140428ba0	0x1401c8860	cited	3	runtime.rs:695 view; runtime.rs:999 schedule_reconnect; runtime.rs:2418 poll_network	
 ENetClient	ENetClient	0x140a95420	0x140428470			0		
 ENetClient	GetPeer	0x140bb1320				0		
 ENetClient	InitConnection	0x140a95d30	0x140428d00	0x1401c54c4		0		
@@ -10812,7 +10812,7 @@ LevelTouchComponent	OnPinchStart	0x140bdf1d0				0
 LevelTouchComponent	OnPointerInput	0x140bdf1e0				0		
 LevelTouchComponent	OnRemove	0x140bdf1f0				0		
 LevelTouchComponent	OnRender	0x140bdf200	0x14057ed30			0		
-LevelTouchComponent	OnTouchEnd	0x140bdf230	0x14057ed60?		cited	4	avatar.rs:1598 release_punch; runtime.rs:3589 input	
+LevelTouchComponent	OnTouchEnd	0x140bdf230	0x14057ed60?		cited	4	avatar.rs:1598 release_punch; runtime.rs:3612 input	
 LevelTouchComponent	OnTouchStart	0x140bdf2d0	0x1407779e0?	0x1401ba8f8		0		
 LevelTouchComponent	OnUpdate	0x140bdfda0	0x14057f940?	0x1401ba744		0		
 LevelTouchComponent	OnUsedLastItem	0x140bdffb0				0		
@@ -12101,7 +12101,7 @@ NetAvatar	OnPianoWingsUpdate	0x140b7be10			missing	0		no Rust code for item-spec
 NetAvatar	OnPineapplePizzaPaddleUpdate	0x140b7beb0	0x14050f860		missing	0		no Rust code for item-specific avatar effects (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	OnPlayPositioned	0x140b7bf10			partial	0		modern.rs queues the named sound; positional attenuation not checked against native (review 2026-12-20, static; Rust re-checked 2026-12-20)
 NetAvatar	OnPowerUpPunchEnd	0x140b7bf70	0x14050f930?	0x14019f690?	covered	2	avatar.rs:1599 release_punch	5.43 0x140b7bf70, reached through AvatarRenderData::UpdatePunchRayman 140a5f550 after LevelTouchComponent::OnTouchEnd 140bdf230 clears the charge: Player::release_punch sets flags 0x800800 and Session::pointer_released sends one fist request (item 18) for the kept tile. Arm/emitter 0x37 visuals not modelled (review 2026-12-20, changed 2026-12-20, static + Rust tests)
-NetAvatar	OnPressedPunchButton	0x140b7bff0	0x14050f9b0?	0x1402429a0?	missing	0		5.63 0x14050f9b0 (likely match): punch key with no tile target scans 1-2 tiles ahead for a block or avatar, then punches, uses a door or notifies NPCs. Rust punches by pointer only (review 2026-12-20, static)
+NetAvatar	OnPressedPunchButton	0x140b7bff0	0x14050f9b0?	0x1402429a0?	partial	0		5.43 0x140b7bff0 (5.63 0x14050f9b0) ported as Session::punch_button, run every update while Space is held with the save's useSpacebarForPunch (2.994 1401fc524 maps Space to punch 0x7a12e; NetControllerLocal::OnPunch 140b9a6f0 stops after 10 s of holding). Ported: Fist required, CanPunchOrBuildNow gates, freeze, door-extra use (not Sungate type 43), music punch on the tile underfoot, the 32/64 px scan at the avatar's top edge (first filled tile gets a fist request, else an avatar tile, else the farther tile is swung at). Not ported: dungeon punch, Rayman's Fist button charge bits, avatar flag 0x800, NPC punch, an Options checkbox, and the joystick variant (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	OnPressedPunchWithJoystick	0x140b7c540	0x14050fef0		missing	0		5.63 0x14050fef0 (matches 5.43): punch-button path (dungeon punch, door use, music punch, item 5480, 4-tile scan along the input direction, auto fist RequestTileChange, NPC punch). Rust has only pointer punching and the tap-door rule (review 2026-12-20, static)
 NetAvatar	OnProjectileHit	0x140b7c9f0	0x1405103a0		missing	0		no Rust code for NPC and projectile hits (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	OnPunchStart	0x140b7cb00	0x140510650?		partial	3	avatar.rs:1579 start_punch; avatar_controls.rs:302 raymans_fist_charges_three_levels_and_hurt_or_death_drops_it	5.63 0x140510650 vs avatar.rs record_interaction: flags 0xa00, hand animation. Missing: punch reload timer +0x84/+0x8c, DoPunchFuelCheck, inventory search reset, punch type 0x50 render state (the Rayman's Fist charge start with flag 0x400000 and no request was added 2026-12-20: Player::start_punch), target bytes +0xd4/+0xd8 (review 2026-12-20, static)
@@ -12139,7 +12139,7 @@ NetAvatar	OnUpdateDungeon	0x140b82540	0x140516330?		missing	0		no Rust code for 
 NetAvatar	OnUseDoor	0x140b827a0	0x1405165d0	0x140245e84	partial	2	interaction.rs:120 fist_tap_uses_door	5.63 0x1405165d0 vs primary_pointer->standing_door->activate_tile. Missing: tutorial gate and its 1500 ms toast, item 9358 needs +0x2ce==9356, OnZoomCamera freeze update, KillGenericDialogMenu (Rust refuses while a dialog is open), "Entering world" message (review 2026-12-20, static)
 NetAvatar	OnUseRaceFlag	0x140b82b30	0x140516980?	0x140246154?	covered	0		5.43 0x140b82b30: start flag 428 only outside a race, end flag 430 only during one; doors.rs walk_in_contact (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	OnWepSfx	0x140b82b90			partial	2	avatar.rs:281 -; avatar.rs:637 killed	5.43 0x140b82b90 stores weapon, pain and death-scream overrides (Player.extra.weapon_sfx); the death scream suppresses male_scream.wav in OnKilled. Weapon and pain sounds are not played (no weapon path in the client) (review 2026-12-20, changed 2026-12-20, static + Rust tests)
-NetAvatar	PlayPositioned	0x140b82c20	0x140516a70?	0x1402448a4?	covered	2	runtime.rs:2863 move_players	5.63 0x140516a70: thin wrapper to GameLogicComponent::PlayPositioned at the avatar position; Player::sound queues it and runtime.rs plays it at player.position with sound::positioned_volume (review 2026-12-20, static)
+NetAvatar	PlayPositioned	0x140b82c20	0x140516a70?	0x1402448a4?	covered	2	runtime.rs:2886 move_players	5.63 0x140516a70: thin wrapper to GameLogicComponent::PlayPositioned at the avatar position; Player::sound queues it and runtime.rs plays it at player.position with sound::positioned_volume (review 2026-12-20, static)
 NetAvatar	ProcessAcceleration	0x140b82e80	0x140516c90?	0x140240ecc?	covered	3	avatar.rs:1234 step; avatar.rs:1247 step; swimming.rs:101 speed_limit	5.63 0x140516c90 (same branches as 5.43 0x140b82e80) vs step and swimming::speed_limit/conveyor: ice and hurt x0.15, swim limit, mud 0.6, ghost 330, flag 0x800 without background 0.5, slingshot x1.5, clamped acceleration, drag rules, action 60 wind 100/1000. Anti-cheat checks n/a (review 2026-12-20, static)
 NetAvatar	ProcessDoubleTapInput	0x140b83790			covered	6	avatar.rs:214 -; avatar.rs:232 process; avatar_controls.rs:337 double_tap_dashes_at_700_for_250_ms_then_stops	5.43 0x140b83790 ported as avatar.rs DoubleTap::process: tap = key held < 0.5 s, second press within 0.5 s of release starts the dash; disabled without packet-45 bit 1; run for left then right once per update when state bit 11 is clear (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	ProcessFloor	0x140b83960	0x1405176f0?	0x140242268?	partial	6	avatar.rs:98 -; avatar.rs:369 set_country; avatar.rs:1117 step; avatar.rs:1127 step; avatar_controls.rs:444 drop_jump_grants_one_air_jump_then_falls_fifteen_times_faster; swimming.rs:46 land	5.63 0x1405176f0 (same branches as 5.43 0x140b83960) vs step/stand_on/Footing::land: ledge frame, slick list with 5418/slip type 2, mud 128, belt 144, ghost block 135, double and drop jump, air-jump record. Missing: ghost clamp to map bottom and down-key return, one-way y floor snap, state[1] bit 0x200 gate on 135, punch-power reset on lava/spike floors (review 2026-12-20, static)
@@ -12151,7 +12151,7 @@ NetAvatar	ProcessTileWeAreOverLocalOrNot	0x140b882a0	0x14051bc90	0x14024b4bc	par
 NetAvatar	ProcessTileWeAreOverLocalOrNot_CheckDoppelgangerProjector	0x140b88c50			missing	0		5.43 0x140b88c50; inlined in 5.63 0x14051bc90 (tile 7580): duplicated-avatar particle every 400 ms, emitter 0xba at 1 in 10. No Rust code (review 2026-12-20, static)
 NetAvatar	PunchMusic	0x140b88d90			missing	0		no Rust code for music blocks (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	RefreshFlag	0x140b88e50	0x14051d0e0?		covered	1	avatar.rs:327 set_country	5.63 0x14051d0e0 loads interface/flags/<country>.rttex unsmoothed; world_view draws that texture by the name label. Rust accepts only 2-letter lowercase codes; filtering not confirmed (review 2026-12-20, static)
-NetAvatar	RemoveDisguise	0x140b89090	0x14051d350		missing	0		no Rust code for disguises (grep of client/src, 2026-12-20) (review 2026-12-20, static)
+NetAvatar	RemoveDisguise	0x140b89090	0x14051d350		missing	0		5.43 0x140b89090 (5.63 0x14051d350): restores the disguised tile's background, clears its disguiseID (WorldRenderer::RemoveDisguise 140adbd40), shows the body and stops the disguise particle timer and emitter. No disguise tile in Rust (review 2026-12-20, static)
 NetAvatar	RemoveFlagMay2019	0x140b89210			n/a	0		accessor (9 bytes in 5.43); its field is reviewed with the functions that use it (review 2026-12-20, static)
 NetAvatar	RenderArchitectGrid	0x140b89220	0x14051d4b0	0x140248100	missing	0		no Rust code for architect/build grid (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	RenderBuildGrid	0x140b896c0	0x14051d960?	0x1402478d4?	missing	0		no Rust code for architect/build grid (grep of client/src, 2026-12-20) (review 2026-12-20, static)
@@ -12170,7 +12170,7 @@ NetAvatar	SetClothingItem	0x140b8ba40			partial	0		5.43 0x140b8ba40: stores the 
 NetAvatar	SetController	0x140b8ba70	0x140836cb0?	0x140240eb0?	n/a	0		wires the controller object; engine plumbing (review 2026-12-20, static)
 NetAvatar	SetCountry	0x140b8ba90	0x140521b60		partial	10	avatar.rs:58 -; avatar.rs:309 -; avatar.rs:323 set_country	5.43 0x140b8ba90 ported as Player::set_country (2026-12-20): "|" flags maxLevel/showGuild/master/doctor/donor/ccBadge/ttBadge/euphoriaTitle, "_" split, sent "lg" -> "us", " of Legend``" name -> "lg", ccBadge/ttBadge/master_icon/g4g flag icons (render.rs loads them). Used by spawn, OnCountryState and OnNameChanged. Missing: the badge icons beside the name (DrawPlayerNameLabel), RefreshFlag file probing (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	SetDeleteFlag	0x140b8c750			n/a	0		accessor (18 bytes in 5.43); its field is reviewed with the functions that use it (review 2026-12-20, static)
-NetAvatar	SetDisguise	0x140b8c780			missing	0		5.43 0x140b8c780: disguised players become invisible with no particles (charFlags |= 0x14) and restore the disguised tile's background on removal; no disguise code in Rust (review 2026-12-20, static)
+NetAvatar	SetDisguise	0x140b8c780			missing	0		5.43 0x140b8c780 has no callers (inlined into OnDisguiseChanged 140b7a180). Disguises live in WorldRenderer::disguiseTiles: UpdateDisguise 140b91540 keeps a disguise only while render action is 0 and Tile::GetItemID 140cc7ab0 of the tile at render m_pos equals it, then marks the centre tile (Tile::disguiseID). GetItemID returns disguiseID for a disguised empty tile, so collision and other logic see the item; not ported because that reach is unverified (review 2026-12-20, static)
 NetAvatar	SetDownKeyState	0x140b8c7b0	0x1405222d0		n/a	0		accessor (7 bytes in 5.43); its field is reviewed with the functions that use it (review 2026-12-20, static)
 NetAvatar	SetEmotion	0x140b8c7c0			covered	0		5.43 0x140b8c7c0: mood with 1 s for WINKY(13), 3 s otherwise; emotes.rs Mood{kind,left} via from_speech/from_action (review 2026-12-20, static)
 NetAvatar	SetEmotionWithTime	0x140b8c7f0			covered	0		5.43 0x140b8c7f0 plain setter; Rust writes Mood{kind,left} directly (review 2026-12-20, static)
@@ -12198,7 +12198,7 @@ NetAvatar	SetupEntityComponents	0x140b90770	0x140525fd0		n/a	0		Proton entity/co
 NetAvatar	ThisTileShouldSparkle	0x140b913b0	0x140526fd0?		n/a	0		accessor (29 bytes in 5.43); its field is reviewed with the functions that use it (review 2026-12-20, static)
 NetAvatar	TileChecker	0x140b913d0	0x140526ff0?	0x140251c90	missing	0		tile check (339 bytes); purpose not reviewed; no Rust equivalent found (review 2026-12-20, static)
 NetAvatar	ToggleFlagMay2019	0x140b91530			n/a	0		accessor (7 bytes in 5.43); its field is reviewed with the functions that use it (review 2026-12-20, static)
-NetAvatar	UpdateDisguise	0x140b91540	0x140527160		missing	0		no Rust code for disguises (grep of client/src, 2026-12-20) (review 2026-12-20, static)
+NetAvatar	UpdateDisguise	0x140b91540	0x140527160		missing	0		5.43 0x140b91540 (5.63 0x140527160), called from OnUpdate and OnUpdateDungeon; see SetDisguise for the recovered rules. No disguise tile in Rust (review 2026-12-20, static)
 NetAvatar	UpdateOwnedDeathAnim	0x140b91640			missing	0		no Rust code for owned death/respawn animations (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	UpdateOwnedRespawnAnim	0x140b91800			missing	0		no Rust code for owned death/respawn animations (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	UpdatePlayerController	0x140b919c0	0x140527c50		missing	0		5.63 0x140527c50 copies ECS player-controller components into avatar fields (world-snapshot ECS, message types 9/10), which Rust lacks; whether live 5.63 uses it is unknown (review 2026-12-20, static)
@@ -12239,7 +12239,7 @@ NetControllerBase	StopAllKeys	0x140b9a3f0				0
 NetControllerBase	~NetControllerBase	0x140b9a380				0		
 NetControllerLocal	NetControllerLocal	0x140b9a410	0x1405315c0			0		
 NetControllerLocal	OnArcadeInput	0x140b9a4a0	0x14054d1a0?		cited	1	interaction.rs:101 touch_gates_pass	
-NetControllerLocal	OnPunch	0x140b9a6f0	0x1405318b0?			0		
+NetControllerLocal	OnPunch	0x140b9a6f0	0x1405318b0?		cited	2	runtime.rs:2787 move_players	
 NetControllerLocal	OnUpdate	0x140b9a800	0x140af2950?	0x140254e7c	cited	1	avatar.rs:1117 step	
 NetControllerLocal	ResetKeys	0x140b9ac40				0		
 NetControllerLocal	SetPunch	0x140b9ac60	0x140531e80			0		

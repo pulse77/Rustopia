@@ -1607,3 +1607,45 @@ fn remote_punch_on_the_local_tile_knocks_back_and_reports_the_hit() {
     s.receive(&punch, Duration::from_millis(100)).unwrap();
     assert!(std::iter::from_fn(|| s.take_outgoing()).all(|p| p[4] != 0x17));
 }
+
+#[test]
+fn the_punch_button_hits_the_first_filled_tile_ahead() {
+    // 5.43 NetAvatar::OnPressedPunchButton 140b7bff0 (5.63 14050f9b0).
+    let mut s = session();
+    let tile_req = |s: &mut Session| {
+        std::iter::from_fn(|| s.take_outgoing())
+            .find(|p| p[4] == 3)
+            .map(|p| {
+                let v = u32::from_le_bytes(p[24..28].try_into().unwrap());
+                let t = [
+                    i32::from_le_bytes(p[48..52].try_into().unwrap()),
+                    i32::from_le_bytes(p[52..56].try_into().unwrap()),
+                ];
+                (v, t)
+            })
+    };
+    while s.take_outgoing().is_some() {}
+    // Probe at x 32, top 98: the tiles ahead are [2, 3] and [3, 3]. Empty: a swing only.
+    assert!(s.punch_button().unwrap());
+    assert_eq!(tile_req(&mut s), None);
+    // The reload paces a held key.
+    assert!(!s.punch_button().unwrap());
+    s.tick(Duration::from_millis(250)).unwrap();
+    s.world.as_mut().unwrap().tiles[3 * 8 + 3].foreground = 2;
+    assert!(s.punch_button().unwrap());
+    assert_eq!(tile_req(&mut s), Some((18, [3, 3])));
+    // A background nearer wins; facing left looks the other way.
+    s.tick(Duration::from_millis(500)).unwrap();
+    s.world.as_mut().unwrap().tiles[3 * 8 + 2].background = 4;
+    assert!(s.punch_button().unwrap());
+    assert_eq!(tile_req(&mut s), Some((18, [2, 3])));
+    s.tick(Duration::from_millis(750)).unwrap();
+    s.avatars.local_mut().unwrap().facing_left = true;
+    s.world.as_mut().unwrap().tiles[3 * 8].foreground = 2;
+    assert!(s.punch_button().unwrap());
+    assert_eq!(tile_req(&mut s), Some((18, [0, 3])));
+    // No Fist, no punch.
+    s.tick(Duration::from_millis(1000)).unwrap();
+    s.receive(&inventory_packet(&[(32, 99, 0)]), Duration::ZERO).unwrap();
+    assert!(!s.punch_button().unwrap());
+}

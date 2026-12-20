@@ -118,7 +118,9 @@ render.rs	138	contains	2.994	0x14012a208	FUN_14012a208
 render.rs	138	contains	2.994	0x14012a488	FUN_14012a488
 render.rs	1161	default_background	2.994	0x14012d6dc	FUN_14012d6dc
 render.rs	1274	compose	5.63	0x140396ba0	FUN_140396ba0
-runtime.rs	2864	move_players	5.63	0x140563e90	FUN_140563e90
+runtime.rs	676	-	2.994	0x140007790	FUN_140007790
+runtime.rs	676	-	2.994	0x1401fc524	FUN_1401fc524
+runtime.rs	2887	move_players	5.63	0x140563e90	FUN_140563e90
 save.rs	1	-	2.994	0x14006ab4c	FUN_14006ab4c
 save.rs	188	set_password	2.994	0x1400a4c10	FUN_1400a4c10
 secondary.rs	109	compose	5.63	0x140396ba0	FUN_140396ba0
