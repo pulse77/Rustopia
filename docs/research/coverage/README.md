@@ -95,7 +95,8 @@ for 60 s (`OnAvatarBePaintBalled`). Role icon and skin changes are stored, and t
 broadcast is credited to `SetAndBroadcastIconState`. The client now answers
 `OnRequestPlasmaGlobeHeartLocalHour` with the local hour, and stores seven more per-avatar callbacks
 (balloon and plasma globe styles, May 2019 flags, fashion show, tea soaked, faction data, item
-tags). NetAvatar is now 39 covered, 67 partial, 56 missing, 65 n/a.
+tags). Twelve cosmetic callbacks (render-object variables and hat/paddle/piano wings state) are
+stored too, though nothing draws them yet. NetAvatar is now 39 covered, 79 partial, 44 missing, 65 n/a.
 
 Still open in features the client already has: the face artwork for moods 25..28, team gates and adventure tiles, the Rope
 Piton, name-label badges and title icons, and 27 item-cosmetic callbacks. None of the changes

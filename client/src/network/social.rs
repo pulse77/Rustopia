@@ -40,6 +40,17 @@ pub(super) struct ActorDetails {
     pub(super) faction: Option<(i32, u32, i32, i32, i32, bool)>,
     /// OnAddRemoveItemTag 140b78c30: render m_itemTags, item -> tags; slot 3 zero removes.
     pub(super) item_tags: HashMap<i32, Vec<String>>,
+    /// Cosmetic render-object variables, keyed by callback. Each NetAvatar handler forwards
+    /// to a <Name>RenderObjectVars::Set (5.43 140af16e0..140af30f0) that keeps these values:
+    /// BannerBandolier (item, pattern), CernuousMask (aura, particle), EqAura (item),
+    /// MinokawaWings (state), MusicalMaestro (item), ScarfOfSeasons (color, punch), and the
+    /// RiftCape/RiftWings option bit fields (slot 1 raw). Also the render-data items set
+    /// directly by NetAvatar: BalloonBunny (bunnyHatID, 140b79120), MadHatter (madHatID,
+    /// 140b7b820) and PineapplePizzaPaddle (m_handItemOverrideFrameIndex, 140b7beb0).
+    pub(super) cosmetics: HashMap<&'static str, [i32; 2]>,
+    /// OnPianoWingsUpdate 140b7be10: notes, volume (float field), equipping (slot 3 == 1);
+    /// the notes pointer restarts at 0.
+    pub(super) piano_wings: Option<(String, i32, bool)>,
 }
 
 // Strip only structured chat headers, never a prefix inside the user message.
@@ -194,6 +205,18 @@ impl Session {
             | b"OnTeaSoakedUpdate"
             | b"OnFactionDataChanged"
             | b"OnAddRemoveItemTag"
+            | b"OnBannerBandolier"
+            | b"OnCernuousMask"
+            | b"OnEqAura"
+            | b"OnMinokawaWings"
+            | b"OnMusicalMaestro"
+            | b"OnScarfOfSeasons"
+            | b"OnRiftCape"
+            | b"OnRiftWings"
+            | b"OnBalloonBunnyUpdate"
+            | b"OnMadHatterUpdate"
+            | b"OnPineapplePizzaPaddleUpdate"
+            | b"OnPianoWingsUpdate"
             | b"OnChangeRoleIcon"
             | b"OnChangeRoleSkin"
             | b"OnGuildDataChanged"
@@ -239,6 +262,46 @@ impl Session {
                             field("bountyScore|"),
                             number(5).unwrap_or(0) != 0,
                         ));
+                    }
+                    b"OnBannerBandolier" | b"OnScarfOfSeasons" => {
+                        let key = if name == b"OnBannerBandolier" { "BannerBandolier" } else { "ScarfOfSeasons" };
+                        let pair = [float_field(1).unwrap_or(0.) as i32, float_field(2).unwrap_or(0.) as i32];
+                        detail.cosmetics.insert(key, pair);
+                    }
+                    b"OnEqAura"
+                    | b"OnMinokawaWings"
+                    | b"OnMusicalMaestro"
+                    | b"OnBalloonBunnyUpdate"
+                    | b"OnMadHatterUpdate"
+                    | b"OnPineapplePizzaPaddleUpdate" => {
+                        let key = match name {
+                            b"OnEqAura" => "EqAura",
+                            b"OnMinokawaWings" => "MinokawaWings",
+                            b"OnMusicalMaestro" => "MusicalMaestro",
+                            b"OnBalloonBunnyUpdate" => "BalloonBunny",
+                            b"OnMadHatterUpdate" => "MadHatter",
+                            _ => "PineapplePizzaPaddle",
+                        };
+                        detail.cosmetics.insert(key, [float_field(1).unwrap_or(0.) as i32, 0]);
+                    }
+                    b"OnCernuousMask" => {
+                        // CernuousMaskRenderObjectVars::Set 140af1770: Type NONE..WINTER = 0..4;
+                        // either value past WINTER makes the aura SUMMER, the particle stays raw.
+                        let (aura, particle) = (number(1).unwrap_or(0), number(2).unwrap_or(0));
+                        let aura = if aura > 4 || particle > 4 { 2 } else { aura };
+                        detail.cosmetics.insert("CernuousMask", [aura as i32, particle as i32]);
+                    }
+                    b"OnPianoWingsUpdate" => {
+                        let notes = String::from_utf8_lossy(text(1).unwrap_or_default()).into_owned();
+                        detail.piano_wings = Some((
+                            notes,
+                            float_field(2).unwrap_or(0.) as i32,
+                            number(3).unwrap_or(0) == 1,
+                        ));
+                    }
+                    b"OnRiftCape" | b"OnRiftWings" => {
+                        let key = if name == b"OnRiftCape" { "RiftCape" } else { "RiftWings" };
+                        detail.cosmetics.insert(key, [number(1).unwrap_or(0) as i32, 0]);
                     }
                     b"OnAddRemoveItemTag" => {
                         let item = float_field(1).unwrap_or(0.) as i32;

@@ -34,9 +34,13 @@ fn targeted_killed_correction_and_unfreeze_restore_only_the_target_actor() {
 }
 
 fn rpc(s: &mut Session, target: i32, delay: i32, name: &str, value: Variant) {
-    let mut extension = vec![2];
-    for (index, value) in [Variant::String(name.as_bytes().to_vec()), value]
-        .into_iter()
+    rpc_list(s, target, delay, name, vec![value]);
+}
+
+fn rpc_list(s: &mut Session, target: i32, delay: i32, name: &str, values: Vec<Variant>) {
+    let mut extension = vec![1 + values.len() as u8];
+    for (index, value) in std::iter::once(Variant::String(name.as_bytes().to_vec()))
+        .chain(values)
         .enumerate()
     {
         extension.push(index as u8);
@@ -54,6 +58,10 @@ fn rpc(s: &mut Session, target: i32, delay: i32, name: &str, value: Variant) {
             }
             Variant::UInt(v) => {
                 extension.push(5);
+                extension.extend(v.to_le_bytes());
+            }
+            Variant::Float(v) => {
+                extension.push(1);
                 extension.extend(v.to_le_bytes());
             }
             _ => panic!("unsupported test variant"),
@@ -486,4 +494,11 @@ fn plasma_globe_hour_requests_are_answered_and_style_callbacks_kept() {
     let detail = &s.social.details[&1];
     assert_eq!(detail.air_balloon_style, Some(2));
     assert!(detail.in_fashion_show && detail.tea_soaked);
+    // CernuousMaskRenderObjectVars::Set 140af1770: a particle past WINTER (4) makes the
+    // aura SUMMER (2) and is itself kept raw.
+    rpc_list(&mut s, 1, -1, "OnCernuousMask", vec![Variant::UInt(3), Variant::UInt(7)]);
+    rpc_list(&mut s, 1, -1, "OnBannerBandolier", vec![Variant::Float(5.), Variant::Float(2.)]);
+    let detail = &s.social.details[&1];
+    assert_eq!(detail.cosmetics["CernuousMask"], [2, 7]);
+    assert_eq!(detail.cosmetics["BannerBandolier"], [5, 2]);
 }
