@@ -448,3 +448,16 @@ fn paintballs_tint_the_skin_for_a_minute_and_markers_swing() {
     assert_eq!(p.paint_tint(), None, "it wears off after 60 s");
     assert!(s.avatars.actors[&2].pose.interaction.is_some(), "the marker shooter swings");
 }
+
+#[test]
+fn role_icon_and_skin_changes_are_kept_per_avatar() {
+    // 5.43 OnChangeRoleIcon 140b79860 reads the float field; OnChangeRoleSkin 140b79950.
+    let mut s = session();
+    s.profile = crate::protocol::ProtocolVersion::Modern562;
+    spawn(&mut s, 1, true, 32.);
+    s.tick(s.clock).unwrap();
+    rpc(&mut s, 1, -1, "OnChangeRoleSkin", Variant::UInt(4));
+    rpc(&mut s, 1, -1, "OnChangeRoleIcon", Variant::UInt(3f32.to_bits()));
+    let detail = &s.social.details[&1];
+    assert_eq!((detail.role_skin, detail.role_icon), (Some(4), Some(3)));
+}

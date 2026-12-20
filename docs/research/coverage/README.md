@@ -91,7 +91,9 @@ handlers are n/a (no references in 5.43). With the save's `useSpacebarForPunch`,
 the native punch-button path (`OnPressedPunchButton`). `CheckData`, `DrawTiles` (a misleading
 PDB name), `ItemChecker`, `TileChecker` and `CanMessageT4` are anti-cheat reports like
 `DataUpdate`, and `SetOnlineID` only clears its argument: all n/a. Paintballs now tint the skin
-for 60 s (`OnAvatarBePaintBalled`). NetAvatar is now 38 covered, 57 partial, 67 missing, 65 n/a.
+for 60 s (`OnAvatarBePaintBalled`). Role icon and skin changes are stored, and the existing icon-state
+broadcast is credited to `SetAndBroadcastIconState`. NetAvatar is now 38 covered, 60 partial,
+64 missing, 65 n/a.
 
 Still open in features the client already has: the face artwork for moods 25..28, team gates and adventure tiles, the Rope
 Piton, name-label badges and title icons, and 27 item-cosmetic callbacks. None of the changes

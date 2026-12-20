@@ -18,6 +18,11 @@ pub(super) struct ActorDetails {
     links: String,
     last_equipped: Option<u32>,
     owner_friend: bool,
+    /// OnChangeRoleIcon 140b79860 (NetAvatar::roleIcon) and OnChangeRoleSkin 140b79950
+    /// (AvatarData role skin type). Native also mirrors them into the app vars roleIcon and
+    /// roleSkin and gives the skin to the render data; neither is drawn here.
+    pub(super) role_icon: Option<i32>,
+    pub(super) role_skin: Option<u32>,
 }
 
 // Strip only structured chat headers, never a prefix inside the user message.
@@ -158,6 +163,8 @@ impl Session {
             }
             _ if !self.avatars.actors.contains_key(&id) => return Ok(false),
             b"OnSetRoleSkinsAndIcons"
+            | b"OnChangeRoleIcon"
+            | b"OnChangeRoleSkin"
             | b"OnGuildDataChanged"
             | b"OnSetFriendOfWorldOwner"
             | b"OnBillboardChange"
@@ -170,6 +177,16 @@ impl Session {
                     b"OnSetRoleSkinsAndIcons" => {
                         detail.roles = [number(1)?, number(2)?, number(3)?]
                     }
+                    // Native reads the variant's float field and truncates it.
+                    b"OnChangeRoleIcon" => {
+                        detail.role_icon = Some(match slots[1] {
+                            Some(Variant::Float(v)) => v as i32,
+                            Some(Variant::UInt(v)) => f32::from_bits(v) as i32,
+                            Some(Variant::Int(v)) => f32::from_bits(v as u32) as i32,
+                            _ => return Err("missing social number".into()),
+                        })
+                    }
+                    b"OnChangeRoleSkin" => detail.role_skin = Some(number(1)?),
                     b"OnGuildDataChanged" => {
                         detail.guild = [number(1)?, number(2)?, number(3)?, number(4)?]
                     }
