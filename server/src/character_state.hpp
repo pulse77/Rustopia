@@ -24,28 +24,47 @@ inline void configure(const std::vector<std::string>& names) {
         for(const auto& mod:playmods::mods) if(mod.id==grant.mod) grants[grant.item]=&mod;
     }
 }
-inline std::set<const playmods::Mod*> active(const Session& actor) {
-    std::set<const playmods::Mod*> mods;
+// One entry per worn granting item (each takes a PlayModManager slot).
+inline std::vector<const playmods::Mod*> worn(const Session& actor) {
+    std::vector<const playmods::Mod*> mods;
     for(auto id:actor.clothing) {
         auto found=grants.find(id);
-        if(id && found!=grants.end()) mods.insert(found->second); // a mod counts once
+        if(id && found!=grants.end()) mods.push_back(found->second);
     }
     return mods;
 }
+// Worn and timed (consumable) mods; drives the mod-added/removed lines.
+inline std::set<const playmods::Mod*> active(const Session& actor) {
+    std::set<const playmods::Mod*> mods;
+    for(const auto* mod:worn(actor)) mods.insert(mod);
+    for(const auto& slot:actor.progress.mods) if(slot.mod) if(const auto* mod=playmods::find(slot.mod)) mods.insert(mod);
+    return mods;
+}
 struct Stats {
-    float speed=250, water=125, gravity=1000, knockback=200, acceleration=1200;
+    float speed=250, water=125, gravity=1000, knockback=200, acceleration=1200, fire=1;
     int damage_add=0, punch_range=0, build_range=0;
     uint8_t punch_fx=0;
-    uint32_t flags=0;
+    uint32_t flags=0, all_flags=0;
 };
+// PlayModManager::GetActiveMods @007f1c90: every slot adds its deltas; High
+// Jump (mod 6) counts once however many jetpacks are worn.
 inline Stats stats(const Session& actor) {
     Stats s;
-    for(const auto* mod:active(actor)) {
+    auto mods=worn(actor);
+    for(const auto& slot:actor.progress.mods) if(slot.mod) if(const auto* mod=playmods::find(slot.mod)) mods.push_back(mod);
+    bool high_jump=false, dragoscarf=false, lightning=false;
+    for(const auto* mod:mods) {
+        if(mod->id==6) { if(high_jump) continue; high_jump=true; }
+        dragoscarf|=mod->id==174; lightning|=mod->id==193;
         s.speed+=mod->speed; s.water+=mod->water; s.gravity+=mod->gravity; s.knockback+=mod->knockback;
         s.damage_add+=mod->damage; s.punch_range+=mod->punch_range; s.build_range+=mod->build_range;
+        s.fire+=float(mod->fire)/100;
         if(mod->punch_fx) s.punch_fx=uint8_t(mod->punch_fx);
+        s.all_flags|=mod->flags;
         s.flags|=mod->flags&verified_flags;
     }
+    if(dragoscarf && s.damage_add<1) s.damage_add+=2;   // Dragoscarf
+    if(lightning && s.speed<=250.1f) s.speed+=60;       // Lightning Trails
     s.flags|=actor.character_flags;
     if(s.speed<=0) s.speed=0.01f;
     s.speed=std::clamp(s.speed,-240.f,430.f);
@@ -53,8 +72,21 @@ inline Stats stats(const Session& actor) {
     if(s.water<=0) s.water=0.01f;
     s.water=std::min(s.water,245.f);
     s.gravity=std::max(s.gravity,-60.f);
+    s.fire=std::max(s.fire,0.5f);
     s.punch_range=std::min(s.punch_range,2);
     return s;
+}
+// PlayMod::InitModBase @007ece80 re-sends the skin of a mod that sets one. The
+// newest timed mod wins over worn items, which win over the chosen skin.
+inline uint32_t skin(const Session& actor) {
+    const TimedMod* newest=nullptr;
+    for(const auto& slot:actor.progress.mods) {
+        const auto* mod=slot.mod?playmods::find(slot.mod):nullptr;
+        if(mod && mod->skin!=UINT32_MAX && (!newest || slot.start_ms>=newest->start_ms)) newest=&slot;
+    }
+    if(newest) return playmods::find(newest->mod)->skin;
+    for(const auto* mod:worn(actor)) if(mod->skin!=UINT32_MAX) return mod->skin;
+    return actor.skin;
 }
 // GameClient::GetPunchDamage @00518640.
 inline unsigned punch_damage(const Session& actor) { return unsigned(std::max(0,6+stats(actor).damage_add)); }

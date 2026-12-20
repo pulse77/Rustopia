@@ -345,11 +345,15 @@ int main(int argc, char** argv) {
         clothing_slots=items.clothing;
         character_state::configure(items.names);
         lock_access::names=items.names;
+        progress::configure(items);
         worlds.configure(items);
         log("Catalog v"+std::to_string(items.version)+" records="+std::to_string(items.count)
             +" hash="+std::to_string(items.checksum)+" recipes="+std::to_string(worlds.base.splice_recipes.size())
             +" clothing-mods="+std::to_string(character_state::grants.size())+"/"
-            +std::to_string(std::size(playmods::clothing)));
+            +std::to_string(std::size(playmods::clothing))+" consumables="+std::to_string(consumables::table.size())+"/"
+            +std::to_string(std::size(playmods::consumables))+" store="+std::to_string(store::catalogue.size())+"/"
+            +std::to_string(std::size(store_data::products)));
+        log("Historical rows not offered:"+progress::dropped());
         if(options.check_items) return 0;
         worlds.open(options.data_dir);
     } catch(const std::exception& e) { std::cerr<<"Startup failed: "<<e.what()<<"\n"; return 1; }
@@ -443,6 +447,7 @@ int main(int argc, char** argv) {
                 if(player.first->state==ENET_PEER_STATE_CONNECTED) send_bytes(player.first,packet);
             if(!growth.packets.empty()) room.dirty=true;
             tick_respawns(now);
+            playmod_manager::tick(now);
         }
         for(auto& [peer,session]:sessions) {
             if(session.phase!=Phase::world || peer->state!=ENET_PEER_STATE_CONNECTED) continue;

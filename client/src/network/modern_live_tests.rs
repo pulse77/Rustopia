@@ -537,11 +537,16 @@ fn modern559_live_private_fixture_gameplay() {
     });
     c.session.browse_store("door_pack").unwrap();
     wait(&mut c, "pack purchase", |s| {
-        s.gems == 10 && s.console.iter().any(|l| l.starts_with("Bought Door"))
+        s.gems == 10
+            && s.console.iter().any(|l| {
+                l.starts_with("You've purchased the `oDoor And Sign Hello Pack`` for `$15`` Gems.")
+            })
     });
     c.session.browse_store("door_pack").unwrap();
     wait(&mut c, "declined purchase", |s| {
-        s.console.iter().any(|l| l == "Not enough gems.")
+        s.console.iter().any(|l| {
+            l == "You can't afford the `oDoor And Sign Hello Pack``!  You're `$5`` Gems short."
+        })
     });
     assert_eq!(c.session.gems, 10);
     assert_eq!(
@@ -903,7 +908,11 @@ fn adventure_door_primary_click() {
     std::thread::sleep(Duration::from_millis(220));
     c.poll();
     c.session.inventory.select(18);
-    assert!(c.session.primary_pointer([54. * 32. + 16., 784.], true).unwrap());
+    assert!(
+        c.session
+            .primary_pointer([54. * 32. + 16., 784.], true)
+            .unwrap()
+    );
     dialog(&mut c, "adventure_door");
     click(&mut c, "button1");
     wait(&mut c, "adventure return", |s| {

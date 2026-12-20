@@ -19,13 +19,14 @@ inline void player_store_test() {
     source.starter=true;
     source.skin=111;
     source.mock_gems=10;
+    source.inventory.slots=26;
     check(source.inventory.add(2,100) && source.inventory.add(370,1) && source.inventory.add(410,2));
     player_store::save(root,source);
     target.name="unchanged";
     target.id=123;
     check(player_store::load(root,target,500));
     check(target.starter && target.inventory.quantity(2)==100 && target.inventory.quantity(410)==2);
-    check(target.clothing[2]==370 && target.skin==111 && target.mock_gems==10);
+    check(target.clothing[2]==370 && target.skin==111 && target.mock_gems==10 && target.inventory.slots==26);
     check(target.name=="unchanged" && target.id==123 && target.inventory.quantity(18)==1);
 
     auto rejected=[&](size_t count) {

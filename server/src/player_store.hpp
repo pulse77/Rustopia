@@ -21,7 +21,7 @@ inline void check(bool ok) {
 inline void save(const std::filesystem::path& root,const Session& session) {
     if(!eligible(session)) return;
     wire::Writer out(max_bytes);
-    out.str16("GTPLAYER"); out.u32(2); out.u32(session.account_id);
+    out.str16("GTPLAYER"); out.u32(3); out.u32(session.account_id);
     out.u8(session.starter); out.u32(session.skin); out.u32(session.mock_gems);
     for(auto id:session.clothing) out.u16(id);
     // Permanent tools are implicit. Dirt is stored as an ordinary stack here.
@@ -32,6 +32,7 @@ inline void save(const std::filesystem::path& root,const Session& session) {
     if(inventory.dirt) { out.u16(2); out.u8(inventory.dirt); }
     for(auto [id,amount]:inventory.items) { out.u16(id); out.u8(amount); }
     out.u16(uint16_t(session.level)); out.u32(session.xp);
+    out.u16(uint16_t(inventory.slots)); // version 3: backpack size
     out.u32(world_store::checksum(out.data));
     world_store::write_snapshot(file(root,session),out.data);
 }
@@ -51,7 +52,7 @@ inline bool load(const std::filesystem::path& root,Session& session,size_t item_
     wire::Reader in(bytes);
     check(in.str16()=="GTPLAYER");
     const auto version=in.u32();
-    check((version==1 || version==2) && in.u32()==session.account_id);
+    check(version>=1 && version<=3 && in.u32()==session.account_id);
     const auto starter=in.u8();
     check(starter<=1);
     const auto skin=in.u32();
@@ -59,6 +60,7 @@ inline bool load(const std::filesystem::path& root,Session& session,size_t item_
     uint16_t clothing[9];
     for(auto& id:clothing) { id=in.u16(); check(id<item_count); }
     gameplay::Inventory inventory;
+    inventory.slots=196; // validated against the stored size below
     auto count=in.u8();
     check(count<=98);
     for(;count;--count) {
@@ -67,7 +69,11 @@ inline bool load(const std::filesystem::path& root,Session& session,size_t item_
         check(id<item_count && !inventory.quantity(id) && inventory.add(id,amount));
     }
     unsigned level=1, xp=0;
-    if(version==2) { level=in.u16(); xp=in.u32(); check(level>=1 && level<=100); }
+    if(version>=2) { level=in.u16(); xp=in.u32(); check(level>=1 && level<=100); }
+    // Versions 1 and 2 predate backpack upgrades and used a fixed 100 slots.
+    inventory.slots=version>=3?in.u16():100;
+    check(inventory.slots>=16 && inventory.slots<=196 && (inventory.slots==100 || inventory.slots%10==6)
+          && inventory.items.size()+2+(inventory.dirt?1:0)<=inventory.slots);
     in.end();
     // A new session has default shorts before receiving the starter kit.
     if(starter)
