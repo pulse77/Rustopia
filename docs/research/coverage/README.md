@@ -37,6 +37,35 @@ Generated 2026-12-20 from the matches in `docs/evidence/5.43-names/`. Static dat
   - 13 point at data (no function there).
   - 3 are 5.43 addresses outside the game functions.
 
+## Reviewed classes
+
+### NetAvatar (2026-12-20)
+
+All 227 `NetAvatar` methods have a status in `coverage-status.tsv`: **15 covered, 43 partial,
+114 missing, 55 n/a**. This is a static review: 5.63 (or 5.43 where no 5.63 match exists)
+decompilation was compared with the Rust code by reading both. Nothing was run, so "covered"
+means the code paths match on paper, not that runtime parity was measured.
+
+How the rows were decided:
+
+- The movement, jump, tile-contact, tile-over, presentation and setup methods (about 70) were
+  compared branch by branch. Each note names the 5.63 address, the Rust function and what is
+  left. Several proposed 5.63 matches were checked on the way: `OnSetPos` (`0x14051cd90`) is
+  wrong, `ResetPunch` sits at `0x1405215d0` under the wrong Ghidra name `GetBaseApp`, and
+  `ProcessDoubleTapInput` and `..._CheckDoppelgangerProjector` are inlined in 5.63.
+- Accessors of 40 bytes or less, ECS/packet plumbing, the destructor, the debug check and the
+  anti-cheat `DataUpdate` are `n/a`.
+- Methods for features with no Rust code at all (found by grepping `client/src`) are
+  `missing`, with the feature named: music blocks, architect/build grids, dungeons, races,
+  transmutation, paintball, disguises, role icons, death/respawn animations, punch fuel and
+  power-up charge, pulling machines, double-tap dash, being punched by players, punch-key
+  targeting and about 25 item-specific avatar effects.
+
+Biggest gaps in features the client already has: `ResetPunch` and the punch power-up state;
+the double-tap dash (`SetCharacterExtraMods` bit 1); wall hang (Piton 4700, flag `0x200000`);
+about 14 walk-in branches of `ProcessTileWeAreDirectlyOver`; country badges in `SetCountry` and
+the name label; and about 40 of the ~63 per-avatar callbacks registered in `SetupAvatar`.
+
 ## What "cited" means
 
 "Cited" means only that a Rust comment refers to the function. It does **not** mean the
