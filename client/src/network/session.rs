@@ -1702,7 +1702,28 @@ impl Session {
         if self.modern_callback(net_id, &slots)? {
             return Ok(());
         }
-        if self.profile.modern() && self.server_call(net_id, &slots)? {
+        if name.as_slice() == b"OnAvatarBePaintBalled" {
+            // 5.43 NetAvatar::OnAvatarBePaintBalled 140b78e90 (5.63 14050c4c0): the shooter
+            // (slot 2) must exist. The skin takes GetPaintballColor(item) for 60 s, the thwoop
+            // shares the avatar audio gate, and a Paintball Marker shooter (punch type 115)
+            // swings at the target (PaintBallMarkerFakePunch 140a4f520). Emitter 0xd1 is
+            // not drawn.
+            let shooter = variant_u32(&slots[2]) as i32;
+            if !self.avatars.actors.contains_key(&shooter) {
+                return Ok(());
+            }
+            let Some(player) = self.avatars.actors.get_mut(&net_id) else { return Ok(()) };
+            let now = player.pose.clock;
+            player.extra.painted_color = crate::avatar::paintball_color(variant_u32(&slots[1]));
+            player.extra.paint_removal = now + 60_000;
+            if player.can_play_audio_again(now) {
+                player.sound("audio/thwoop.wav");
+            }
+            let target = player.center_point();
+            let shooter = self.avatars.actors.get_mut(&shooter).unwrap();
+            if shooter.extra.punch_type == 115 {
+                shooter.pose.interact(target, false);
+            }
             return Ok(());
         }
         if net_id != -1 {

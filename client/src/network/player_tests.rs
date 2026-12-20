@@ -405,3 +405,46 @@ fn setup_avatar_callbacks_store_their_state() {
     rpc(&mut s, 2, 0, "OnSuperSupportState", Variant::UInt(0));
     assert_eq!(s.avatars.actors[&2].state[0] & 0x1000000, 0);
 }
+
+#[test]
+fn paintballs_tint_the_skin_for_a_minute_and_markers_swing() {
+    // 5.43 OnAvatarBePaintBalled 140b78e90 and AvatarRenderer::CalcColors 140a6d3a0.
+    let mut s = session();
+    spawn(&mut s, 1, true, 32.);
+    spawn(&mut s, 2, false, 64.);
+    let mut extension = vec![3];
+    for (index, (kind, bytes)) in [
+        (2u8, {
+            let mut b = (21u32).to_le_bytes().to_vec();
+            b.extend(b"OnAvatarBePaintBalled");
+            b
+        }),
+        (5, 0xd96u32.to_le_bytes().to_vec()),
+        (9, 2i32.to_le_bytes().to_vec()),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        extension.extend([index as u8, kind]);
+        extension.extend(bytes);
+    }
+    let mut packet = vec![0; 60];
+    packet[0] = 4;
+    packet[4] = 1;
+    packet[8..12].copy_from_slice(&1i32.to_le_bytes());
+    packet[16] = 8;
+    packet[56..60].copy_from_slice(&(extension.len() as u32).to_le_bytes());
+    packet.extend(extension);
+    s.avatars.actors.get_mut(&2).unwrap().extra.punch_type = 115;
+    s.receive(&packet, s.clock).unwrap();
+    let painted = &s.avatars.actors[&1];
+    assert_eq!(painted.extra.painted_color, 0x171befff);
+    // The tint needs state flag 0x2000000.
+    assert_eq!(painted.paint_tint(), None);
+    let p = s.avatars.actors.get_mut(&1).unwrap();
+    p.state[1] |= 0x200_0000;
+    assert_eq!(p.paint_tint(), Some(0x171befff));
+    p.pose.clock += 60_001;
+    assert_eq!(p.paint_tint(), None, "it wears off after 60 s");
+    assert!(s.avatars.actors[&2].pose.interaction.is_some(), "the marker shooter swings");
+}

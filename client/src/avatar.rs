@@ -276,6 +276,9 @@ const SLINGSHOT_SCALE: f32 = 1.5;
 /// Fields set by per-avatar callbacks (5.43 addresses).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct AvatarExtra {
+    /// AvatarRenderData::paintedColor and paintRemovalTick (ms), from OnAvatarBePaintBalled.
+    pub painted_color: u32,
+    pub paint_removal: u64,
     /// OnDataConfig 140b79f50: m_bIsMod, m_bIsSuperMod.
     pub is_mod: bool,
     pub is_super_mod: bool,
@@ -721,6 +724,17 @@ impl Player {
             self.sound("audio/ouch.wav");
             self.ouch = Some(self.center());
         }
+    }
+    pub fn center_point(&self) -> [f32; 2] {
+        self.center()
+    }
+    /// The skin tint while painted: AvatarRenderer::CalcColors 140a6d3a0 uses paintedColor
+    /// when state flag 0x2000000 (charFlags2 bit 25) is set, until paintRemovalTick passes.
+    pub fn paint_tint(&self) -> Option<u32> {
+        (self.state[1] & 0x200_0000 != 0
+            && self.extra.painted_color != 0
+            && self.pose.clock <= self.extra.paint_removal)
+            .then_some(self.extra.painted_color)
     }
     fn center(&self) -> [f32; 2] {
         [0, 1].map(|i| self.position[i] + self.size[i] * 0.5)
@@ -3434,5 +3448,20 @@ impl Camera {
             ((p[0] - self.origin[0]) * self.zoom) as i32 as f32,
             ((p[1] - self.origin[1]) * self.zoom) as i32 as f32,
         ]
+    }
+}
+
+/// 5.43 ParticleEmitter::GetPaintballColor 140e9d9d0 (opaque): the eight paintball colours;
+/// item 0xda4 gives its colour only to particles, so 0 here; other items log and give 0.
+pub fn paintball_color(item: u32) -> u32 {
+    match item {
+        0xd96 => 0x171befff,
+        0xd98 => 0x27e8ffff,
+        0xd9a => 0x1ead42ff,
+        0xd9c => 0x8bab1eff,
+        0xd9e => 0xff782dff,
+        0xda0 => 0xff4ba9ff,
+        0xda2 => 0x272727ff,
+        _ => 0,
     }
 }

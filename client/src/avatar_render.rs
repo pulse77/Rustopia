@@ -181,14 +181,16 @@ fn outfit_layers<'a>(
     let emote = player.pose.emote();
     let head = player.pose.head;
     let f = u32::from(player.facing_left) as f32;
-    let black = [0, 0, 0, 255];
-    let tints = tints(player);
-    let skin = if shadow { black } else { color(tints.skin) };
-    let other = tints.other;
-    let tint = if shadow { black } else { color(other) };
-    let hand_id = player.clothing[5];
-    let punching = player.pose.interaction.as_ref().is_some_and(|a| !a.build);
-    let building = player.pose.interaction.as_ref().is_some_and(|a| a.build);
+    let skin = if shadow {
+        [0, 0, 0, 255]
+    } else if let Some(paint) = player.paint_tint() {
+        color(paint)
+    } else if emote == Some(Emote::Furious) {
+        // 1400da540 replaces the skin color with 0x6464ffff.
+        [255, 100, 100, 255]
+    } else {
+        color(player.skin)
+    };
 
     let mut result = Vec::with_capacity(16);
     let wearable = |slot: usize| {
