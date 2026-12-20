@@ -6,7 +6,9 @@
 namespace itemdb {
 struct Record {
     std::string name;
-    uint8_t action, collision, durability, clothing;
+    uint16_t flags, rarity;
+    uint8_t action, collision, durability, clothing, max_amount;
+    uint16_t ingredients[2];
     uint32_t reset_seconds, grow_seconds;
 };
 
@@ -14,7 +16,7 @@ inline Record read_record(wire::Reader& r, uint32_t id) {
     if (r.u32() != id)
         throw std::runtime_error("expected sequential catalog ID " + std::to_string(id));
     Record item{};
-    r.skip(2); // flags
+    item.flags = r.u16();
     item.action = r.u8();
     r.skip(1); // material
     item.name = r.str16();
@@ -29,11 +31,14 @@ inline Record read_record(wire::Reader& r, uint32_t id) {
     item.durability = r.u8();
     item.reset_seconds = r.u32();
     item.clothing = r.u8();
-    r.skip(3);
+    item.rarity = r.u16();
+    item.max_amount = r.u8();
     skip_string(); // extra file
     r.skip(8);
     for (int i = 0; i < 4; ++i) skip_string(); // pet strings
-    r.skip(12 + 4); // seed appearance, ingredients
+    r.skip(12); // seed appearance
+    item.ingredients[0] = r.u16();
+    item.ingredients[1] = r.u16();
     item.grow_seconds = r.u32();
     r.skip(4); // FX
     for (int i = 0; i < 3; ++i) skip_string();

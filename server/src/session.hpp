@@ -26,6 +26,7 @@ struct Session {
     uint32_t skin=2190853119u;
     std::set<unsigned> ignored, friends;
     unsigned mock_gems=25;
+    unsigned level=1, xp=0;
     std::string world_name;
     Phase phase=Phase::hello;
     std::string name="Guest", country="us";
@@ -609,6 +610,23 @@ static void handle_text(ENetPeer* peer,Session& s,const Options& options,const w
     if(action=="quit_to_exit" && (s.phase==Phase::world || s.phase==Phase::map_sent || s.phase==Phase::inventory_sent)) { world_menu(peer,s); return; }
     log("UNEXPECTED text state="+phase_name(s.phase)+" action="+printable(action));
 }
+// GetDistToTileInTiles @00519220: max_distance_to_use_tile|10 from the
+// player's reported position. Path and punch-rate checks are not implemented.
+static bool within_reach(const Session& s,int x,int y) {
+    const float dx=(s.x+10)-(x*32+16), dy=(s.y+15)-(y*32+16);
+    return x>=0 && y>=0 && std::sqrt(dx*dx+dy*dy)/32<=10.5f;
+}
+// GainXP @0054ca60 and GetXPNeeded @00720360 (50*L^2+100), level cap 100.
+// The reference also plays particle effect 0x2e on level-up.
+static void gain_xp(ENetPeer* peer,Session& s,unsigned amount) {
+    s.xp+=amount;
+    while(s.level<100 && s.xp>=gameplay::World::xp_needed(s.level)) {
+        s.xp-=gameplay::World::xp_needed(s.level);
+        ++s.level;
+        for(const auto& [other,player]:room().players)
+            if(other->state==ENET_PEER_STATE_CONNECTED) say(other,safe_name(s.name)+" is now level "+std::to_string(s.level)+"!");
+    }
+}
 static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_t n) {
     const size_t frame=wire::validate_update(p,n,true);
     uint8_t subtype=p[4];
@@ -676,7 +694,9 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
         if(subtype==3 && wire::at32(p+24)==32
             && lock_wrench(peer,s,int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)))) return;
         gameplay::Result result;
-        if(subtype==3) result=room().game.edit(int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)),wire::at32(p+24),s.inventory,s.id,gameplay::World::clock_ms(),int32_t(s.user_id()));
+        if(subtype==3 && !within_reach(s,int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)))) {
+            result.event="REJECT edit: out of reach";
+        } else if(subtype==3) result=room().game.edit(int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)),wire::at32(p+24),s.inventory,s.id,gameplay::World::clock_ms(),int32_t(s.user_id()));
         else result=room().game.collect(wire::at32(p+24),s.inventory,s.id,int32_t(s.user_id()));
         if(subtype==3 && result.event.rfind("REJECT ",0)==0) {
             const auto x=int32_t(wire::at32(p+48)),y=int32_t(wire::at32(p+52));
@@ -699,6 +719,11 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
         // Local subtype 3 placement and 14 pickup already mutate the inventory.
         // Subtype 5 replacements carry explicit actor-only subtype 13 deltas.
         if(result.inventory_changed) refresh_equipment(s);
+        if(result.gems) {
+            s.mock_gems=unsigned(std::min<uint64_t>(UINT32_MAX>>1,uint64_t(s.mock_gems)+result.gems));
+            call(peer,{wire::Variant::str("OnSetBux"),wire::Variant::uint(s.mock_gems)});
+        }
+        if(result.xp) gain_xp(peer,s,result.xp);
         return;
     }
     log("UNEXPECTED binary subtype="+std::to_string(subtype)+" state="+phase_name(s.phase));

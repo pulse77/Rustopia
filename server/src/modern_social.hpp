@@ -48,7 +48,7 @@ static void appearance(ENetPeer* peer,const Session& s) {
     character_state::send(peer,s);
 }
 static void self_menu(ENetPeer* peer,const Session& s) {
-    dialog(peer,"add_popup_name|WrenchMenu|\nadd_player_info|`2"+safe_name(s.name)+"``|1|0|100|\n"
+    dialog(peer,"add_popup_name|WrenchMenu|\nadd_player_info|`2"+safe_name(s.name)+"``|"+std::to_string(s.level)+"|"+std::to_string(s.xp)+"|"+std::to_string(gameplay::World::xp_needed(s.level))+"|\n"
         "add_spacer|small|\nadd_button|renew_pvp_license|Get Card Battle License|noflags|0|0|\nadd_spacer|small|\n"
         "add_custom_button|set_online_status|image:|\n"
         "add_custom_button|wardrobe_customization|image:|\n"

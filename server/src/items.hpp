@@ -10,7 +10,9 @@ struct Items {
     Bytes bytes;
     uint16_t version = 0;
     uint32_t count = 0, checksum = 0;
-    std::vector<uint8_t> actions, clothing, durability, collision;
+    std::vector<uint8_t> actions, clothing, durability, collision, max_amount;
+    std::vector<uint16_t> flags, rarity;
+    std::vector<std::pair<uint16_t,uint16_t>> ingredients;
     std::vector<uint32_t> reset_seconds, grow_seconds;
     std::vector<std::string> names;
 
@@ -30,6 +32,10 @@ struct Items {
             db.clothing.push_back(item.action == 20 ? item.clothing : 255);
             db.durability.push_back(item.durability);
             db.collision.push_back(item.collision);
+            db.flags.push_back(item.flags);
+            db.rarity.push_back(item.rarity);
+            db.max_amount.push_back(item.max_amount);
+            db.ingredients.emplace_back(item.ingredients[0], item.ingredients[1]);
             db.reset_seconds.push_back(item.reset_seconds);
             db.grow_seconds.push_back(item.grow_seconds);
             db.names.push_back(std::move(item.name));

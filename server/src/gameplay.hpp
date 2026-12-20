@@ -6,12 +6,13 @@
 #include <algorithm>
 #include <optional>
 #include <cmath>
+#include <random>
 #include "protocol.hpp"
 #include "../data/splice-recipes.hpp"
 
-// Android 2.37 readers provide the initial wire evidence; gameplay policy is
-// deliberately small and deterministic. Damage packet/reset semantics recovered
-// from Windows2.994; fist strength6 is private-fixture policy, not server parity.
+// Wire layouts follow the 5.63 client. Gameplay rules (damage, rewards, XP,
+// trees, drops) follow the historical server export; function names and
+// addresses are in docs/research/server-parity/world-tiles.md.
 namespace gameplay {
 struct Drop { uint32_t uid; float x,y; uint16_t item=2; uint8_t amount=1; };
 struct Inventory {
@@ -50,6 +51,7 @@ struct Result {
     std::vector<std::string> messages;
     std::string event;
     bool inventory_changed=false;
+    unsigned gems=0, xp=0; // Gem pickups and experience earned by the actor.
 };
 inline wire::Bytes tile_change(uint8_t subtype,int x,int y,uint32_t value,int32_t actor=-1) {
     auto b=wire::update(subtype,{},actor,0);
@@ -63,6 +65,20 @@ struct World {
     std::vector<uint32_t> item_reset_seconds;
     std::vector<uint32_t> item_grow_seconds;
     std::vector<uint8_t> item_collision;
+    std::vector<uint16_t> item_flags, item_rarity;
+    std::vector<uint8_t> item_max;
+    // ItemInfo flags (historical server and items.dat agree).
+    static constexpr uint16_t seedless=0x04, permanent=0x08, dropless=0x10, untradeable=0x8000;
+    static constexpr uint16_t gem_item=112;
+    uint16_t flags_of(uint16_t id) const { return id<item_flags.size()?item_flags[id]:0; }
+    unsigned rarity_of(uint16_t id) const { return id<item_rarity.size()?item_rarity[id]:1; }
+    unsigned max_stack(uint16_t id) const { return id<item_max.size() && item_max[id]?item_max[id]:200; }
+    std::mt19937 rng{std::random_device{}()};
+    // Random @0049e530, RandomRange @0049e550, RandomRangeFloat @0049e580, GiveOrTake @0049e5d0.
+    int random(int n) { return n<=0?0:int(rng()%unsigned(n)); }
+    int random_range(int a,int b) { return a>=b?a:a+random(b-a); }
+    float random_float(float a,float b) { return a+(b-a)*float(rng()%(1u<<24))/float(1u<<24); }
+    int give_or_take(int n) { return n<=0?0:random(2*n)-n; }
     // Explicit unordered seed pairs; items.dat contains no recipe data.
     // Captured modern TX264/RX268-269: Lava + Cave Background -> Lava Rock.
     std::map<std::pair<uint16_t,uint16_t>,uint16_t> splice_recipes{{{5,15},381}};
@@ -171,7 +187,25 @@ struct World {
         Result r; r.event="REJECT "+action+": locked tile";
         r.messages.push_back("This tile is locked: you do not have access."); return r;
     }
-    struct Tree { uint64_t planted; uint32_t duration; uint8_t fruit=3; bool mature_sent=false; uint32_t initial_age=0; };
+    struct Tree {
+        uint64_t planted; uint32_t duration; uint8_t fruit=3; bool mature_sent=false; uint32_t initial_age=0;
+        bool drops_seed=false, spliced=false; uint16_t ingredients[2]={0,0};
+    };
+    // GetTreeSpawnInfo @008ade10: fruit 1..max_fruit-1 (default max_fruit 5),
+    // seed flag when not seedless and Random(rarity/4+3)==0.
+    Tree new_tree(uint16_t seed,uint64_t now) {
+        Tree tree{now,seed<item_grow_seconds.size()?item_grow_seconds[seed]:0};
+        tree.fruit=uint8_t(std::max(1,random_range(1,5)));
+        tree.drops_seed=!(flags_of(seed)&seedless) && random(int(rarity_of(seed)>>2)+3)==0;
+        return tree;
+    }
+    // GameClientPlayerProfile::GetXPNeeded @00720360.
+    static unsigned xp_needed(unsigned level) { return 50*level*level+100; }
+    // Break XP (HandleTileChangeRequest): rarity/5+1, none for permanent or rarity 999.
+    unsigned break_xp(uint16_t id) const {
+        const auto rarity=rarity_of(id);
+        return (flags_of(id)&permanent) || rarity>=999?0:rarity/5+1;
+    }
     std::map<size_t,Tree> trees;
     static uint32_t tree_age(const Tree& tree,uint64_t now) {
         return uint32_t(std::min<uint64_t>(UINT32_MAX,uint64_t(tree.initial_age)+(now>=tree.planted?(now-tree.planted)/1000:0)));
@@ -208,6 +242,57 @@ struct World {
     }
     void spawn_drop(Result& r,int x,int y,uint16_t item,uint8_t amount) {
         spawn_at(r,float(x*32+8),float(y*32+8),item,amount);
+    }
+    static size_t object_tile(const Drop& d) { return size_t(int(d.y+8)/32*100+int(d.x+8)/32); }
+    // SpawnObjectOnTile @005998e0 with the server offset GetOffsetForRandomItemPlacement
+    // @00586ea0 (+-12, +-8 px), merged per tile up to the item's max stack
+    // (ConsolidateObjectsAtTile @00597b10). Gems are split by SpawnGemsOnTile.
+    void spawn_scattered(Result& r,int x,int y,uint16_t item,unsigned amount) {
+        const auto tile=size_t(y*100+x);
+        while(amount) {
+            auto chunk=std::min<unsigned>(amount,max_stack(item));
+            Drop* target=nullptr;
+            if(item!=gem_item) for(auto& [uid,d]:drops)
+                if(d.item==item && object_tile(d)==tile && d.amount+chunk<=max_stack(item)) { target=&d; break; }
+            if(target) {
+                target->amount=uint8_t(target->amount+chunk);
+                auto b=wire::update(14,{},-3,int32_t(item)); wire::put32(b,12,target->uid);
+                wire::put_float(b,20,float(target->amount)); wire::put_float(b,28,target->x); wire::put_float(b,32,target->y);
+                r.packets.push_back(b);
+            } else {
+                if(!can_spawn(1)) return;
+                const float px=std::clamp(float(x*32+8+give_or_take(12)),0.f,3200.f-9);
+                const float py=std::clamp(float(y*32+8+give_or_take(8)),0.f,1920.f-9);
+                spawn_at(r,px,py,item,uint8_t(chunk));
+            }
+            amount-=chunk;
+        }
+    }
+    // SpawnGemsOnTile @0059c5b0: greedy 100/50/10/5/1 objects of item 112.
+    void spawn_gems(Result& r,int x,int y,unsigned gems) {
+        for(unsigned value:{100u,50u,10u,5u,1u})
+            for(;gems>=value && can_spawn(1);gems-=value) {
+                const float px=std::clamp(float(x*32+8+give_or_take(12)),0.f,3200.f-9);
+                const float py=std::clamp(float(y*32+8+give_or_take(8)),0.f,1920.f-9);
+                spawn_at(r,px,py,gem_item,uint8_t(value));
+            }
+    }
+    // OnBlockSmashSpawnThings @008adee0 without luck or play-mod bonuses.
+    void smash_rewards(Result& r,int x,int y,uint16_t item) {
+        const auto flags=flags_of(item);
+        if(flags&permanent) { spawn_scattered(r,x,y,item,1); return; }
+        const auto rarity=rarity_of(item);
+        if(random(3)==0) {
+            if(random(4)==0) { if(!(flags&dropless)) spawn_scattered(r,x,y,item,1); return; }
+            const auto seed=uint16_t(item+1);
+            if(!(flags&seedless) && seed<item_actions.size() && item_actions[seed]==19) spawn_scattered(r,x,y,seed,1);
+            return;
+        }
+        if(rarity>=999 || (flags&seedless)) return;
+        unsigned gems=random(20)==0?1:0;
+        unsigned q=rarity>>2;
+        if(q>1) { if(rarity<31) q=(q*3)>>2; gems+=unsigned(random(int(q))); }
+        spawn_gems(r,x,y,gems);
     }
     struct Damage { uint8_t amount=0; uint64_t expires=0; };
     std::map<size_t,Damage> damage;
@@ -275,21 +360,28 @@ struct World {
                 entry.second.parent=0; entry.second.flags&=uint16_t(~2u);
                 r.packets.push_back(lock_update(entry.first));
             }
-            r.packets.push_back(tile_change(3,x,y,18)); spawn_drop(r,x,y,broken,1);
+            r.packets.push_back(tile_change(3,x,y,18)); spawn_scattered(r,x,y,broken,1);
             r.event="BREAK lock="+std::to_string(broken); return r;
         }
         // No reach checks. A punch removes foreground first, then background.
         if(item==18) {
             auto planted=trees.find(size_t(y*100+x));
-            if(planted!=trees.end()) {
-                if(tree_age(planted->second,now)<planted->second.duration) { r.event="REJECT harvest: tree still growing"; return r; }
-                if(!can_spawn(2)) { r.event="REJECT harvest: drop limit"; return r; }
-                const auto seed=fg; const auto fruit=planted->second.fruit;
+            if(planted!=trees.end() && tree_age(planted->second,now)>=planted->second.duration) {
+                // OnPunchedTreeWithFruit @005a83b0. Grow multiplier is server-side
+                // item_definitions data absent from items.dat; 1 per fruit unit here.
+                if(!can_spawn(8)) { r.event="REJECT harvest: drop limit"; return r; }
+                const auto seed=fg; const auto tree=planted->second;
                 fg=0; trees.erase(planted); damage.erase(size_t(y*100+x));
                 r.packets.push_back(tree_update(x,y,-1,0));
-                // Deterministic private fixture rewards, not recovered official RNG.
-                spawn_drop(r,x,y,uint16_t(seed-1),fruit); spawn_drop(r,x,y,seed,1);
-                r.event="HARVEST seed="+std::to_string(seed); return r;
+                if(tree.fruit) spawn_scattered(r,x,y,uint16_t(seed-1),tree.fruit);
+                const auto rarity=rarity_of(seed);
+                if(rarity<999 && tree.fruit) {
+                    unsigned q=rarity>>2; if(rarity<31) q=(q*3)>>2;
+                    spawn_gems(r,x,y,unsigned(random(int(std::max(q,2u)))));
+                }
+                if(tree.drops_seed) spawn_scattered(r,x,y,seed,1);
+                if(rarity<=998) r.xp=rarity/5+1;
+                r.event="HARVEST seed="+std::to_string(seed)+" fruit="+std::to_string(tree.fruit); return r;
             }
             auto& layer=fg?fg:background[y*100+x];
             if(!layer || layer==6 || layer==8) { r.event="REJECT punch: empty or protected tile"; return r; }
@@ -331,7 +423,15 @@ struct World {
                 }
             }
             r.packets.push_back(tile_change(3,x,y,18));
-            spawn_drop(r,x,y,broken,1);
+            if(const auto tree=trees.find(index); tree!=trees.end() && &layer==&fg) {
+                // SpawnItemsOnDestroyedTree @0059ba90: 50 % per seed, per ingredient if spliced.
+                const auto info=tree->second; trees.erase(tree);
+                if(info.spliced) { for(auto id:info.ingredients) if(id && random(4)>1) spawn_scattered(r,x,y,id,1); }
+                else if(random(4)>1) spawn_scattered(r,x,y,broken,1);
+            } else {
+                smash_rewards(r,x,y,broken);
+                r.xp=break_xp(broken);
+            }
             r.event="BREAK item="+std::to_string(broken)+" tile="+std::to_string(x)+","+std::to_string(y)+" drop="+std::to_string(last_uid);
         } else {
             if(!item || item>=item_actions.size() || item>65535 || item==6 || item==8) {
@@ -351,24 +451,26 @@ struct World {
                 r.event="WATER bucket tile="+std::to_string(x)+","+std::to_string(y);
                 return r;
             }
-            // Deliberately simplified private fixture: all four grow sprays mature instantly.
-            // IDs/actions come from the selected modern catalog, not native behavior recovery.
+            // OnUseConsumableItem @005bf910: 228 +1 h, 1778 +1 day, 1062 +30 days.
+            // 10672 is newer than the reference and is treated as full growth.
             if(action==8 && (item==228 || item==1062 || item==1778 || item==10672)) {
                 const auto planted=trees.find(index);
                 if(planted==trees.end() || (fixture_tiles.count(index) && !fixture_tiles.at(index).extra.empty()) || fg>=item_actions.size() || item_actions[fg]!=19) {
                     r.event="REJECT fertilizer: not an ordinary tree";
-                    r.messages.push_back("Use fertilizer on a growing tree."); return r;
+                    r.messages.push_back("Tap on a growing tree to use this."); return r;
                 }
                 auto& tree=planted->second;
                 if(tree_age(tree,now)>=tree.duration || tree.duration>uint32_t(INT32_MAX)) {
                     r.event="REJECT fertilizer: mature or unsupported tree";
-                    r.messages.push_back("This tree is already mature or cannot be fertilized."); return r;
+                    r.messages.push_back("This tree has already bloomed, don't waste your spray on it!"); return r;
                 }
                 if(!inventory.remove(uint16_t(item),1)) { r.event="REJECT fertilizer: missing inventory"; return r; }
-                tree.initial_age=tree.duration; tree.planted=now; tree.mature_sent=true;
+                const uint64_t add=item==228?3600:item==1778?86400:item==1062?2592000:tree.duration;
+                tree.initial_age=uint32_t(std::min<uint64_t>(tree.duration,tree_age(tree,now)+add));
+                tree.planted=now; tree.mature_sent=tree.initial_age>=tree.duration;
                 auto delta=tile_change(13,0,0,item); delta[6]=1;
                 r.personal_packets.push_back(delta);
-                r.packets.push_back(tree_update(x,y,int32_t(tree.duration),tree.fruit));
+                r.packets.push_back(tree_update(x,y,int32_t(tree.initial_age),tree.fruit));
                 r.inventory_changed=true;
                 r.event="FERTILIZE item="+std::to_string(item)+" tile="+std::to_string(x)+","+std::to_string(y);
                 return r;
@@ -389,9 +491,13 @@ struct World {
                     if(planted==trees.end() || (fixture_tiles.count(index) && !fixture_tiles.at(index).extra.empty())) {
                         r.event="REJECT splice: target is not an ordinary tree"; return r;
                     }
+                    if(planted->second.spliced) {
+                        r.event="REJECT splice: already spliced";
+                        r.messages.push_back("It would be too dangerous to try to mix three seeds."); return r;
+                    }
                     if(tree_age(planted->second,now)>=planted->second.duration) {
                         r.event="REJECT splice: mature tree";
-                        r.messages.push_back("This tree is already mature; harvest it first."); return r;
+                        r.messages.push_back("This tree is already too big to splice another seed with."); return r;
                     }
                     const auto key=std::make_pair(std::min(fg,uint16_t(item)),std::max(fg,uint16_t(item)));
                     const auto recipe=splice_recipes.find({key.first,key.second});
@@ -406,7 +512,9 @@ struct World {
                     if(!inventory.remove(uint16_t(item),1)) { r.event="REJECT splice: missing inventory"; return r; }
                     const auto first=fg;
                     fg=result;
-                    planted->second=Tree{now,item_grow_seconds[result],4,false};
+                    planted->second=new_tree(result,now);
+                    planted->second.spliced=true;
+                    planted->second.ingredients[0]=first; planted->second.ingredients[1]=uint16_t(item);
                     damage.erase(index);
                     auto delta=tile_change(13,0,0,item); delta[6]=1;
                     r.personal_packets.push_back(delta);
@@ -425,8 +533,9 @@ struct World {
                     r.event="REJECT seed: needs ground below"; return r;
                 }
                 if(!inventory.remove(uint16_t(item),1)) { r.event="REJECT seed: missing inventory"; return r; }
-                fg=uint16_t(item); trees.emplace(size_t(y*100+x),Tree{now,item_grow_seconds[item],3,false});
-                auto planted=tile_change(3,x,y,item,int32_t(actor)); planted[7]=3;
+                fg=uint16_t(item); auto tree=new_tree(uint16_t(item),now);
+                trees.emplace(size_t(y*100+x),tree);
+                auto planted=tile_change(3,x,y,item,int32_t(actor)); planted[7]=tree.fruit;
                 r.packets.push_back(planted); r.inventory_changed=true;
                 r.event="PLANT seed="+std::to_string(item)+" grow-seconds="+std::to_string(item_grow_seconds[item]); return r;
             }
@@ -457,7 +566,8 @@ struct World {
         const auto& drop=i->second;
         // World locks govern edits. Guests may collect and drop objects.
         if(!valid_drop_position(drop.x,drop.y)) return denied("pickup coordinates");
-        if(!inventory.add(i->second.item,i->second.amount)) { r.event="REJECT pickup stack full or inventory full"; return r; }
+        if(drop.item==gem_item) r.gems=drop.amount;
+        else if(!inventory.add(i->second.item,i->second.amount)) { r.event="REJECT pickup stack full or inventory full"; return r; }
         // No reach validation. Client subtype 14 adds the removed object's count
         // to the matching local avatar's inventory; don't send an extra delta.
         auto b=wire::update(14,{},int32_t(actor),int32_t(uid)); wire::put32(b,12,UINT32_MAX);

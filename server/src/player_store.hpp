@@ -21,7 +21,7 @@ inline void check(bool ok) {
 inline void save(const std::filesystem::path& root,const Session& session) {
     if(!eligible(session)) return;
     wire::Writer out(max_bytes);
-    out.str16("GTPLAYER"); out.u32(1); out.u32(session.account_id);
+    out.str16("GTPLAYER"); out.u32(2); out.u32(session.account_id);
     out.u8(session.starter); out.u32(session.skin); out.u32(session.mock_gems);
     for(auto id:session.clothing) out.u16(id);
     // Permanent tools are implicit. Dirt is stored as an ordinary stack here.
@@ -31,6 +31,7 @@ inline void save(const std::filesystem::path& root,const Session& session) {
     out.u8(uint8_t(count));
     if(inventory.dirt) { out.u16(2); out.u8(inventory.dirt); }
     for(auto [id,amount]:inventory.items) { out.u16(id); out.u8(amount); }
+    out.u16(uint16_t(session.level)); out.u32(session.xp);
     out.u32(world_store::checksum(out.data));
     world_store::write_snapshot(file(root,session),out.data);
 }
@@ -48,7 +49,9 @@ inline bool load(const std::filesystem::path& root,Session& session,size_t item_
     bytes.resize(bytes.size()-4);
     check(expected==world_store::checksum(bytes));
     wire::Reader in(bytes);
-    check(in.str16()=="GTPLAYER" && in.u32()==1 && in.u32()==session.account_id);
+    check(in.str16()=="GTPLAYER");
+    const auto version=in.u32();
+    check((version==1 || version==2) && in.u32()==session.account_id);
     const auto starter=in.u8();
     check(starter<=1);
     const auto skin=in.u32();
@@ -63,6 +66,8 @@ inline bool load(const std::filesystem::path& root,Session& session,size_t item_
         const auto amount=in.u8();
         check(id<item_count && !inventory.quantity(id) && inventory.add(id,amount));
     }
+    unsigned level=1, xp=0;
+    if(version==2) { level=in.u16(); xp=in.u32(); check(level>=1 && level<=100); }
     in.end();
     // A new session has default shorts before receiving the starter kit.
     if(starter)
@@ -71,6 +76,7 @@ inline bool load(const std::filesystem::path& root,Session& session,size_t item_
     session.starter=starter!=0;
     session.skin=skin;
     session.mock_gems=gems;
+    session.level=level; session.xp=xp;
     std::copy(std::begin(clothing),std::end(clothing),session.clothing);
     return true;
 }

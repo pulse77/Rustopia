@@ -35,6 +35,9 @@ struct WorldRegistry {
         base.item_reset_seconds=items.reset_seconds;
         base.item_grow_seconds=items.grow_seconds;
         base.item_collision=items.collision;
+        base.item_flags=items.flags;
+        base.item_rarity=items.rarity;
+        base.item_max=items.max_amount;
         base.load_wiki_splice_recipes(items.names);
     }
     void open(const std::filesystem::path& directory) {

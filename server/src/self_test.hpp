@@ -86,6 +86,7 @@ static void check_locks_and_drop_limits() {
     gameplay::World full;
     full.item_durability.assign(34,6);
     full.item_reset_seconds.assign(34,8);
+    full.item_flags.assign(34,gameplay::World::permanent); // Deterministic: the block drops itself.
     full.foreground[2449]=3;
     full.trees[2449]={0,1,3,false};
     full.last_uid=INT32_MAX-1;
@@ -186,7 +187,7 @@ static int self_test() {
         check(r.u32()==0 && r.u16()==0,"v28 suffix");
         r.end();
         // Synthetic one-hit catalog for existing drop/inventory checks.
-        game.item_durability.assign(834,6); game.item_reset_seconds.assign(834,8);
+        game.item_durability.assign(834,6); game.item_flags.assign(834,gameplay::World::permanent); game.item_reset_seconds.assign(834,8);
         check(game.serialize()==world,"initial mutable map matches verified fixture");
         {
             gameplay::World switches;
@@ -230,6 +231,29 @@ static int self_test() {
             check(packet[66]==0x11 && packet[67]==4 && packet[68]==4 &&
                   wire::at32(packet.data()+69)==2,"water preserves growing tree");
         }
+        {
+            // OnBlockSmashSpawnThings @008adee0: 1/12 block, 1/4 seed, 2/3 gems-only.
+            gameplay::World odds; odds.rng.seed(1);
+            odds.item_actions.resize(10,255); odds.item_actions[3]=19;
+            odds.item_rarity.assign(10,40); odds.item_flags.assign(10,0);
+            unsigned blocks=0,seeds=0,gems=0; const unsigned trials=12000;
+            for(unsigned i=0;i<trials;++i) {
+                gameplay::Result r; odds.drops.clear(); odds.smash_rewards(r,10,10,2);
+                for(auto& [uid,d]:odds.drops) { blocks+=d.item==2; seeds+=d.item==3; gems+=d.item==112?d.amount:0; }
+            }
+            check(blocks>trials/12-200 && blocks<trials/12+200 && seeds>trials/4-300 && seeds<trials/4+300,"break drop odds");
+            // q=10 -> Random(10): mean 4.5 per gem roll plus 1/20.
+            check(gems>trials*2/3*4 && gems<trials*2/3*5,"break gem amounts");
+            gameplay::Result split; odds.drops.clear(); odds.spawn_gems(split,10,10,167);
+            std::vector<unsigned> values; for(auto& [uid,d]:odds.drops) values.push_back(d.amount);
+            check(values==std::vector<unsigned>{100,50,10,5,1,1},"gems split greedily 100/50/10/5/1");
+            check(odds.collect(odds.drops.begin()->first,bag,7).gems==100,"gem pickup credits the balance");
+            odds.item_flags[2]=gameplay::World::permanent;
+            check(odds.break_xp(2)==0 && (odds.item_flags[2]=0,odds.break_xp(2))==9 && gameplay::World::xp_needed(1)==150,"break XP and level curve");
+            gameplay::Result merged; odds.drops.clear();
+            odds.spawn_scattered(merged,10,10,2,3); odds.spawn_scattered(merged,10,10,2,4);
+            check(odds.drops.size()==1 && odds.drops.begin()->second.amount==7 && merged.packets.back()[8]==0xfd,"same-tile drops merge with -3 updates");
+        }
         game.weather=19;
         const auto weather_map=game.serialize();
         check(wire::at32(weather_map.data()+weather_map.size()-22)==19,"base weather saved for rejoin");
@@ -260,7 +284,7 @@ static int self_test() {
         check(game.collect(2,bag,7).packets.empty() && game.drops.count(2),"full stack leaves drop intact");
         bag.dirt=0; check(!game.collect(2,bag,7).packets.empty(),"pickup has no reach dependency");
         gameplay::World blocks; gameplay::Inventory blocks_bag;
-        blocks.item_durability.assign(834,6); blocks.item_reset_seconds.assign(834,8);
+        blocks.item_durability.assign(834,6); blocks.item_flags.assign(834,gameplay::World::permanent); blocks.item_reset_seconds.assign(834,8);
         blocks.item_actions.resize(834,255);
         blocks.item_actions[100]=17; blocks.item_actions[52]=18;
         blocks.item_actions[34]=20; blocks.item_actions[3]=19; blocks.item_actions[20]=10;
@@ -284,7 +308,7 @@ static int self_test() {
         auto background_break=blocks.edit(49,24,18,blocks_bag,7);
         check(background_break.packets.size()==3 && !blocks.background[2449] && blocks.drops.at(blocks.last_uid).item==52,"punch breaks exposed background");
         gameplay::World progressive; gameplay::Inventory punch_bag;
-        progressive.item_durability.assign(263,0); progressive.item_reset_seconds.assign(263,0);
+        progressive.item_durability.assign(263,0); progressive.item_reset_seconds.assign(263,0); progressive.item_flags.assign(263,gameplay::World::permanent);
         progressive.item_durability[2]=18; progressive.item_reset_seconds[2]=8;
         progressive.item_durability[10]=60; progressive.item_reset_seconds[10]=5;
         progressive.item_durability[262]=90; progressive.item_reset_seconds[262]=4;
@@ -339,20 +363,25 @@ static int self_test() {
         check(seeds.add(3,3),"seed fixture inventory");
         check(crops.edit(49,23,3,seeds,7,1000).packets.empty() && seeds.quantity(3)==3,"seed needs support atomically");
         const auto planting=crops.edit(49,24,3,seeds,7,1000);
-        check(planting.packets.size()==1 && planting.packets[0][7]==3 && seeds.quantity(3)==2 && crops.foreground[2449]==3,"plant response has fruit byte and inventory debit");
+        const auto fruit=crops.trees.at(2449).fruit;
+        check(fruit>=1 && fruit<=4 && planting.packets.size()==1 && planting.packets[0][7]==fruit && seeds.quantity(3)==2 && crops.foreground[2449]==3,"plant response has fruit byte and inventory debit");
         check(crops.edit(49,24,3,seeds,7,1000).packets.empty() && seeds.quantity(3)==2,"occupied seed cannot consume stack");
         check(crops.edit(49,24,18,seeds,7,2999).packets.empty() && crops.trees.size()==1,"immature harvest leaves tree intact");
         check(crops.tick(2999).packets.empty(),"not mature before exact boundary");
         const auto maturity=crops.tick(3000);
-        check(maturity.packets.size()==1 && maturity.packets[0][4]==12 && wire::at32(maturity.packets[0].data()+12)==2 && maturity.packets[0][24]==3,"maturity update uses recovered fields");
+        check(maturity.packets.size()==1 && maturity.packets[0][4]==12 && wire::at32(maturity.packets[0].data()+12)==2 && maturity.packets[0][24]==fruit,"maturity update uses recovered fields");
         check(crops.tick(3001).packets.empty(),"maturity broadcasts once");
         auto crop_map=crops.serialize(3000); wire::Reader crop_reader(crop_map); crop_reader.skip(tiles_start+2449*8);
-        check(crop_reader.u16()==3 && crop_reader.u16()==0 && crop_reader.u16()==0 && crop_reader.u16()==0x11 && crop_reader.u8()==4 && crop_reader.u32()==2 && crop_reader.u8()==3,"rejoin serializes elapsed age and tree flags");
+        check(crop_reader.u16()==3 && crop_reader.u16()==0 && crop_reader.u16()==0 && crop_reader.u16()==0x11 && crop_reader.u8()==4 && crop_reader.u32()==2 && crop_reader.u8()==fruit,"rejoin serializes elapsed age and tree flags");
+        const bool seed_back=crops.trees.at(2449).drops_seed;
         const auto harvest=crops.edit(49,24,18,seeds,7,3000);
-        check(harvest.packets.size()==3 && harvest.packets[0][4]==12 && wire::at32(harvest.packets[0].data()+12)==UINT32_MAX && crops.trees.empty() && !crops.foreground[2449],"harvest removes once via subtype12");
-        check(crops.drops.at(1).item==2 && crops.drops.at(1).amount==3 && crops.drops.at(2).item==3 && crops.drops.at(2).amount==1,"deterministic fixture harvest rewards");
-        check(crops.edit(49,24,18,seeds,7,4000).packets.empty() && crops.drops.size()==2,"repeat harvest cannot duplicate drops");
-        check(crops.collect(1,seeds,7).inventory_changed && crops.collect(2,seeds,7).inventory_changed && seeds.quantity(2)==3 && seeds.quantity(3)==3,"collect fruit and returned seed");
+        check(harvest.packets.size()>=2 && harvest.xp==1 && harvest.packets[0][4]==12 && wire::at32(harvest.packets[0].data()+12)==UINT32_MAX && crops.trees.empty() && !crops.foreground[2449],"harvest removes once via subtype12");
+        const auto harvested=crops.drops.size();
+        check(crops.drops.at(1).item==2 && crops.drops.at(1).amount==fruit,"harvest drops one fruit per unit");
+        check(crops.edit(49,24,18,seeds,7,4000).packets.empty() && crops.drops.size()==harvested,"repeat harvest cannot duplicate drops");
+        unsigned gems=0;
+        for(auto uid:std::vector<uint32_t>{1,2,3,4,5,6}) if(crops.drops.count(uid)) gems+=crops.collect(uid,seeds,7).gems;
+        check(seeds.quantity(2)==fruit && seeds.quantity(3)==2u+(seed_back?1u:0u) && gems<=1,"collect fruit, seed roll and gems");
         for(auto spray:{228,1062,1778,10672}) {
             gameplay::World garden; gameplay::Inventory bag;
             garden.item_actions.resize(10673,255); garden.item_actions[3]=19; garden.item_actions[spray]=8;
@@ -374,7 +403,7 @@ static int self_test() {
             check(garden.edit(49,24,spray,bag,7,1002).packets.empty() && bag.quantity(spray)==1,"fertilizer rejects already mature tree");
             auto rejoined=garden.serialize(2001); wire::Reader map(rejoined); map.skip(tiles_start+2449*8+9);
             check(map.u32()==3601 && map.u8()==4,"fertilized age survives rejoin even near clock origin");
-            check(garden.edit(49,24,18,bag,7,1002).packets.size()==3 && garden.trees.empty(),"fertilized tree harvests immediately");
+            check(garden.edit(49,24,18,bag,7,1002).packets.size()>=2 && garden.trees.empty(),"fertilized tree harvests immediately");
         }
         for(bool reversed:{false,true}) {
             gameplay::World splices; gameplay::Inventory bag;
@@ -391,14 +420,16 @@ static int self_test() {
                 && wire::at32(result.personal_packets[0].data()+24)==second,"splice inventory delta only to actor");
             check(result.packets.size()==1 && result.packets[0][4]==5 && splices.foreground[2449]==381
                 && splices.trees.at(2449).planted==2000 && splices.trees.at(2449).duration==68
-                && splices.trees.at(2449).fruit==4 && !splices.damage.count(2449),"splice replaces tree and resets growth/damage");
+                && splices.trees.at(2449).fruit>=1 && splices.trees.at(2449).fruit<=4 && splices.trees.at(2449).spliced
+                && !splices.damage.count(2449),"splice replaces tree and resets growth/damage");
+            const auto spliced_fruit=splices.trees.at(2449).fruit;
             wire::Reader tile(result.packets[0].data()+60,result.packets[0].size()-60);
             check(tile.u16()==381 && tile.u16()==0 && tile.u16()==0 && tile.u16()==0x11
-                && tile.u8()==4 && tile.u32()==0 && tile.u8()==4,"splice tile serialization");
+                && tile.u8()==4 && tile.u32()==0 && tile.u8()==spliced_fruit,"splice tile serialization");
             check(splices.edit(49,24,second,bag,7,2001).packets.empty() && bag.quantity(second)==1,"repeated splice cannot duplicate result");
             auto joined=splices.serialize(5000); wire::Reader map(joined); map.skip(tiles_start+2449*8);
             check(map.u16()==381 && map.u16()==0 && map.u16()==0 && map.u16()==0x11
-                && map.u8()==4 && map.u32()==3 && map.u8()==4,"spliced age preserved on rejoin");
+                && map.u8()==4 && map.u32()==3 && map.u8()==spliced_fruit,"spliced age preserved on rejoin");
             check(splices.tick(69999).packets.empty() && splices.tick(70000).packets.size()==1,"spliced tree uses result grow duration");
         }
         {
