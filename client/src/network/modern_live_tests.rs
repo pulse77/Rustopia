@@ -889,3 +889,32 @@ fn adventure_door_primary_click() {
         s.avatars.local().unwrap().position[0] == 46. * 32.
     });
 }
+
+/// Surgery on a placed Surg-E robot (ClientDialog::HandleSurgE @00697ad0):
+/// the wrench opens the surgery dialog, a tool turn consumes the tool and
+/// redraws it, and giving up destroys the robot.
+#[test]
+#[ignore = "requires fresh isolated modern listener"]
+fn surgery_robot_loopback() {
+    let mut c = join_guest("Surgeon");
+    for (id, n) in [(4296, 1), (1258, 5)] {
+        c.session.send_chat(&format!("/give {id} {n}")).unwrap();
+        wait(&mut c, "given", |s| s.inventory.quantity(id) == n);
+    }
+    assert!(c.session.inventory.select(4296));
+    edit(&mut c, [51, 24]);
+    wait(&mut c, "robot placed", |s| {
+        s.world.as_ref().unwrap().tiles[2451].foreground == 4296
+    });
+    c.session.inventory.select(32);
+    edit(&mut c, [51, 24]);
+    dialog(&mut c, "surgery");
+    click(&mut c, "tool1258");
+    wait(&mut c, "sponge used", |s| s.inventory.quantity(1258) == 4);
+    dialog(&mut c, "surgery");
+    click(&mut c, "cancel");
+    wait(&mut c, "gave up", |s| {
+        s.console.iter().any(|l| l.contains("couldn't save them"))
+            && s.world.as_ref().unwrap().tiles[2451].foreground == 0
+    });
+}

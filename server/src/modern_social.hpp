@@ -111,7 +111,7 @@ static bool handle(ENetPeer* peer,Session& s,const std::map<std::string,std::str
                 "add_button|friend_add|Add as friend|noflags|0|0|\n"
                 "add_button|show_clothes|View worn clothes|noflags|0|0|\n"
                 "add_button|ignore_player|Ignore Player|noflags|0|0|\n"
-                "add_button|report_player|Report Player|noflags|0|0|\n"
+                "add_button|report_player|Report Player|noflags|0|0|\n"+side_wrench_extra(s,*p)+
                 "add_spacer|small|\nend_dialog|popup||Continue|\nadd_quick_exit|\n";
             dialog(peer,script);
         } else if(which=="fixture_pm") {

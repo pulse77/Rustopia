@@ -139,6 +139,12 @@ static std::string field(const std::map<std::string,std::string>& f,const std::s
     auto i=f.find(key); return i==f.end()?"":i->second;
 }
 static void refresh_equipment(Session& s);
+// Side-system hooks (side_systems.hpp).
+static bool side_join_filter(ENetPeer*,Session&,std::string&);
+static void side_on_enter(ENetPeer*,Session&);
+static void side_on_leave(ENetPeer*,Session&);
+static std::string side_wrench_extra(const Session&,const Session&);
+static std::string side_chat_filter(const Session&,const std::string&);
 #include "modern_trade.hpp"
 static void transfer(ENetPeer*,Session&,std::string,std::string);
 #include "character_state.hpp"
@@ -152,6 +158,7 @@ static void leave_players(ENetPeer* peer) {
     modern_trade::finish(peer,"Trade canceled. Player left.",true);
     auto found=room().players.find(peer);
     if(found==room().players.end()) return;
+    side_on_leave(peer,*found->second);
     auto id=found->second->id;
     found->second->world_name.clear();
     room().players.erase(found);
@@ -185,6 +192,7 @@ static void world_menu(ENetPeer* peer,Session& s) {
     s.activity=false; s.edit_warning=false;
 }
 static void transfer(ENetPeer* peer,Session& s,std::string name,std::string door) {
+    if(!side_join_filter(peer,s,name)) return;
     if(!worlds.prepare(name)) {
         auto level=travel::minimum_level(name);
         say(peer,level?"Requires level "+std::to_string(level):"Invalid world name or server world limit reached.");
@@ -271,6 +279,7 @@ static void transfer(ENetPeer* peer,Session& s,std::string name,std::string door
     social::refresh_monitors();
     if(travel::world()=="BUYWINGS") call(peer,{wire::Variant::str("OnConsoleMessage"),
         wire::Variant::str("World `wBUYWINGS `0[```9Trade``, `2NOPUNCH``, `2IMMUNE``, `2NOWAR``, `2ANTIGRAVITY```0]`` `` entered.")});
+    side_on_enter(peer,s);
     log("PLAYER_JOIN id="+std::to_string(s.id)+" players="+std::to_string(room().players.size()));
 }
 static bool lock_reach(const Session& s,int x,int y) {
@@ -362,11 +371,13 @@ static bool grow_id_dialog(ENetPeer* peer,Session& s,const std::map<std::string,
     log("GROWID_CREATE name="+printable(account.name)+" user_id="+std::to_string(account.user_id)+" storage=in-memory");
     return true;
 }
+#include "side_systems.hpp"
 #include "commands.hpp"
 static void handle_text(ENetPeer* peer,Session& s,const Options& options,const wire::Items& items,
                         uint32_t type,const std::map<std::string,std::string>& f,
                         const std::vector<std::string>& trade_items) {
     if(modern_trade::handle(peer,s,f,trade_items)) return;
+    if(side::handle_text(peer,s,f)) return;
     if(social::handle(peer,s,f)) return;
     if(s.phase==Phase::world && field(f,"action")=="dialog_return" && field(f,"dialog_name")=="lock_edit") {
         auto mapped=f; mapped["dialog_name"]="world_lock_edit"; mapped["public"]=field(f,"checkbox_public");
@@ -518,6 +529,10 @@ static void handle_text(ENetPeer* peer,Session& s,const Options& options,const w
             s.name=s.grow_id=identity.name;
         } else if(account) set_grow_id(peer,s,*account);
         else s.name=safe_name(field(f,"requestedName"));
+        if(!side::login_allowed(peer,s)) {
+            send_text(peer,3,"action|logon_fail\n");
+            transition(peer,s,Phase::blocked,"banned"); return;
+        }
         auto country=field(f,"country");
         if(country.size()==2 && std::all_of(country.begin(),country.end(),[](unsigned char c){return c>='a'&&c<='z';})) s.country=country;
         std::string cdn="127.0.0.1";
@@ -560,6 +575,7 @@ static void handle_text(ENetPeer* peer,Session& s,const Options& options,const w
            std::any_of(text.begin(),text.end(),[](unsigned char c){return c<32 || c==127;})) {
             say(peer,"Chat message is too long or contains invalid characters."); return;
         }
+        if(text[0]!='/') text=side_chat_filter(s,text);
         if(text=="/omg" || text=="/troll") {
             for(auto& entry:room().players) if(!entry.second->ignored.count(s.id))
                 call_target(entry.first,s.id,{wire::Variant::str("OnAction"),wire::Variant::str(text)});
@@ -711,6 +727,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
     if(subtype==3 && s.phase==Phase::world && n==60 && travel::world()=="BUYWINGS" && wire::at32(p+24)==18) {
         say(peer,"This fixture world has NOPUNCH enabled."); return;
     }
+    if(subtype==3 && n==60 && s.phase==Phase::world && side::tile_action(peer,s,wire::at32(p+24),int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)))) return;
     if(subtype==3 && n==60 && s.phase==Phase::world && social::tile_tool(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52),wire::at32(p+16)&16)) return;
     if((subtype==3 || subtype==11) && s.phase==Phase::world && n==60) {
         if(s.respawn_at) return;
@@ -720,7 +737,10 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
         if(subtype==3 && !within_reach(s,int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)))) {
             result.event="REJECT edit: out of reach";
         } else if(subtype==3) result=room().game.edit(int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)),wire::at32(p+24),s.inventory,s.id,gameplay::World::clock_ms(),int32_t(s.user_id()),character_state::punch_damage(s));
-        else result=room().game.collect(wire::at32(p+24),s.inventory,s.id,int32_t(s.user_id()));
+        else {
+            result=room().game.collect(wire::at32(p+24),s.inventory,s.id,int32_t(s.user_id()));
+            if(result.event.rfind("PICKUP",0)==0) side::on_pickup(peer,s,wire::at32(p+24));
+        }
         if(subtype==3 && result.event.rfind("REJECT ",0)==0) {
             const auto x=int32_t(wire::at32(p+48)),y=int32_t(wire::at32(p+52));
             if(x>=0 && x<100 && y>=0 && y<60) {

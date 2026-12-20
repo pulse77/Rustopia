@@ -447,6 +447,60 @@ mod tests {
         });
         assert!(!said(&b, "Unknown command"));
     }
+    /// Side systems from the historical server: honors line, rating refusal,
+    /// a forced random world event and mod punishments. The fixture server
+    /// runs with --test-server so /makemeasmod101 grants the mod flag.
+    #[test]
+    #[ignore = "requires dedicated local modern fixture, with media gate bypassed"]
+    fn side_systems_loopback() {
+        let mut a = guest("SideMod");
+        let mut b = guest("SideGuest");
+        assert!(said(&a, "Honors:"));
+        a.session.send_chat("/makemeasmod101").unwrap();
+        wait_for(&mut a, "smod", |s| {
+            s.console.iter().any(|l| l.contains("super mod"))
+        });
+        a.session.send_chat("/rate 5").unwrap();
+        wait_for(&mut a, "rate refusal", |s| {
+            s.console.iter().any(|l| l.contains("can't be rated"))
+        });
+        a.session.send_chat("/spawnevent 0").unwrap();
+        wait_for(&mut a, "event spawned", |s| {
+            s.console.iter().any(|l| l.contains("Spawning random event 0"))
+        });
+        wait_for(&mut b, "event objects", |s| {
+            s.console.iter().any(|l| l.contains("Magical Seeds"))
+                && s.world
+                    .as_ref()
+                    .is_some_and(|w| w.objects.iter().filter(|o| o.item == 121).count() == 4)
+        });
+        a.session.send_chat("/tape SideG 5 spam").unwrap();
+        wait_for(&mut a, "tape applied", |s| {
+            s.console.iter().any(|l| l.contains("Mod applied to SideGuest"))
+        });
+        wait_for(&mut b, "taped", |s| {
+            s.console.iter().any(|l| l.contains("duct-taped"))
+        });
+        b.session.send_chat("hello there").unwrap();
+        wait_for(&mut a, "garbled chat", |s| {
+            s.console.iter().any(|l| l.contains("SideGuest: mm"))
+        });
+        assert!(!said(&a, "hello there"));
+        a.session.send_chat("/curse SideG 5 test").unwrap();
+        wait_for(&mut b, "cursed to HELL", |s| {
+            s.console.iter().any(|l| l.contains("cursed"))
+                && s.world.as_ref().is_some_and(|w| w.name == b"HELL")
+        });
+        b.session.send_chat("/warp TEST").unwrap();
+        wait_for(&mut b, "curse keeps HELL", |s| {
+            s.world.as_ref().is_some_and(|w| w.name == b"HELL") && s.avatars.local().is_some()
+        });
+        a.session.send_chat("/ban SideG 5 bye").unwrap();
+        wait_for(&mut a, "ban applied", |s| {
+            s.console.iter().filter(|l| l.contains("Mod applied to SideGuest")).count() == 3
+        });
+        assert!(!said(&a, "Unknown command"));
+    }
     #[test]
     #[ignore = "requires dedicated local modern fixture, with media gate bypassed"]
     fn modern_trade_loopback() {
