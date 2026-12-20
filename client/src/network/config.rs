@@ -4,6 +4,8 @@ use crate::protocol::ProtocolVersion;
 pub enum TransportMode {
     #[default]
     Private,
+    /// Native client datagram framing on an explicitly selected private endpoint.
+    ModernPrivate,
     StandardPublic,
     ModernLive,
 }
@@ -39,7 +41,7 @@ pub struct ConnectionOptions {
 }
 impl ConnectionOptions {
     pub fn validate(&self) -> Result<(), String> {
-        if self.transport == TransportMode::ModernLive && !self.profile.modern() {
+        if matches!(self.transport, TransportMode::ModernLive | TransportMode::ModernPrivate) && !self.profile.modern() {
             return Err("Modern transport requires the modern profile".into());
         }
         if let Some((name, password)) = &self.grow_id {

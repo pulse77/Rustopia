@@ -104,6 +104,21 @@ inline Bytes update(uint8_t subtype, const Bytes& payload, int32_t netid=-1, int
     put32(b,24,uint32_t(delay)); put32(b,56,uint32_t(payload.size()));
     b.insert(b.end(),payload.begin(),payload.end()); return b;
 }
+// Header fields are relative to the full message including its four-byte type.
+inline Bytes map_packet(const Bytes& payload,uint32_t clock_ms,bool block_invites=false) {
+    auto b=update(4,payload,-1,block_invites?1:0);
+    put32(b,48,clock_ms);
+    return b;
+}
+inline Bytes use_door(uint32_t actor,float x,float y,bool teleport) {
+    auto b=update(29,{},int32_t(actor),teleport?1:0);
+    put_float(b,28,x); put_float(b,32,y);
+    return b;
+}
+inline Bytes inventory_delta(uint16_t item,uint8_t take,uint8_t give) {
+    auto b=update(13,{},-1,item);
+    b[6]=take; b[7]=give; return b;
+}
 inline size_t validate_update(const unsigned char* p,size_t n,bool incoming=false) {
     if(n<60 || at32(p)!=4) throw std::runtime_error("missing 56-byte game update header");
     const auto flags=at32(p+16), declared=at32(p+56);

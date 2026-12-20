@@ -20,6 +20,7 @@
 #include <vector>
 #include "protocol.hpp"
 #include "traffic_log.hpp"
+#include "native_enet.hpp"
 #include "items.hpp"
 #include "modern_travel.hpp"
 #include "gameplay.hpp"
@@ -60,7 +61,7 @@ static std::string printable(const std::string& value) {
     return out.str();
 }
 
-static std::map<std::string, std::string> log_fields(const std::string& text) {
+static std::map<std::string, std::string> log_fields(const std::string& text, std::vector<std::string>& trade_items) {
     std::map<std::string, std::string> fields;
     std::istringstream input(text);
     std::string line;
@@ -69,6 +70,7 @@ static std::map<std::string, std::string> log_fields(const std::string& text) {
         const auto split = line.find('|');
         if (split == std::string::npos) continue;
         const auto key = line.substr(0, split), value = line.substr(split + 1);
+        if(key=="item") trade_items.push_back(value);
         fields[key] = value;
     }
     return fields;
@@ -99,7 +101,9 @@ struct Options {
     int port = 17236, http_port = 17237;
     bool crc=true, compression=true, self_test=false, check_items=false;
     std::string items_path, assets_path, capture_dir, data_dir;
+    // Acceptance feature setting, independent of the client's protocol 228.
     int server_protocol = 228;
+    unsigned discovery_proto = 0;
 };
 
 static void send_bytes(ENetPeer* peer, const wire::Bytes& bytes) {
@@ -111,6 +115,7 @@ static void send_bytes(ENetPeer* peer, const wire::Bytes& bytes) {
     traffic::capture.packet("tx_queued", peer, 0, ENET_PACKET_FLAG_RELIABLE, bytes.data(), bytes.size());
 }
 
+#include "app_ping.hpp"
 #include "session.hpp"
 #include "world_store_test.hpp"
 #include "player_store_test.hpp"
@@ -237,7 +242,9 @@ static void http_loop(SOCKET listener, const Options options) {
         if (mock_auth) body = mock_auth_handle(method, path, request_body);
         else body = discovery ? "server|127.0.0.1\nport|" + std::to_string(options.port)
             + "\ntype|1\nbeta_server|127.0.0.1\nbeta_port|" + std::to_string(options.port)
-            + "\nbeta_type|1\nmeta|localhost\nRTENDMARKERBS1001\n" : "Local login listener: unknown discovery path.\n";
+            + "\nbeta_type|1\nmeta|localhost\nproto|"+std::to_string(options.discovery_proto)
+            + "\nloginurl|127.0.0.1:"+std::to_string(options.http_port)
+            + "\nendpoint|/mock-auth/login\nchecktoken|mock-auth/validate\nRTENDMARKERBS1001\n" : "Local login listener: unknown discovery path.\n";
         bool asset=false;
         if(!mock_auth && !discovery && method=="GET") {
             try { asset=asset_body(options,path,body); }
@@ -278,6 +285,7 @@ static SOCKET start_http(int port) {
 }
 
 static bool configure(ENetHost* host, const Options& options) {
+    host->intercept=native_enet::receive;
     if (options.crc) host->checksum = enet_crc32;
     return !options.compression || enet_host_compress_with_range_coder(host) == 0;
 }
@@ -302,6 +310,13 @@ int main(int argc, char** argv) {
             else if (arg=="--assets" && i+1<argc) options.assets_path=argv[++i];
             else if (arg=="--data" && i+1<argc) options.data_dir=argv[++i];
             else if (arg=="--capture-dir" && i+1<argc) options.capture_dir=argv[++i];
+            else if ((arg=="--accept-proto" || arg=="--discovery-proto") && i+1<argc) {
+                std::string value=argv[++i]; size_t consumed=0;
+                int proto=std::stoi(value,&consumed);
+                if(consumed!=value.size() || proto<0 || proto>65535) throw std::runtime_error("Invalid protocol setting");
+                if(arg=="--accept-proto") options.server_protocol=proto;
+                else options.discovery_proto=unsigned(proto);
+            }
             else if ((arg == "--port" || arg == "--http-port") && i + 1 < argc) {
                 std::string value = argv[++i]; size_t consumed = 0;
                 int port = std::stoi(value, &consumed);
@@ -317,7 +332,7 @@ int main(int argc, char** argv) {
             if(options.data_dir.empty()) options.data_dir=(base/"GrowtopiaRewrite/server").string();
         }
     } catch (const std::exception& e) { std::cerr << e.what() << '\n'; usage(); return 1; }
-    if(options.self_test) { world_store_test(); player_store_test(); return self_test(); }
+    if(options.self_test) { transport_test(); world_store_test(); player_store_test(); return self_test(); }
     wire::Items items;
     try {
         if(!options.assets_path.empty()) {
@@ -390,6 +405,7 @@ int main(int argc, char** argv) {
     }
     log("Ready for private 5.63 clients. Select TEST or enter a world name. Ctrl+C saves and stops.");
     std::map<ENetPeer*, Session> sessions;
+    std::map<ENetPeer*,AppPing> pings;
     auto save_all=[&] {
         worlds.save();
         for(const auto& entry:sessions) player_store::save(worlds.root,entry.second);
@@ -412,6 +428,11 @@ int main(int argc, char** argv) {
             if(!growth.packets.empty()) room.dirty=true;
             tick_respawns(now);
         }
+        for(auto& [peer,session]:sessions) {
+            if(session.phase!=Phase::world || peer->state!=ENET_PEER_STATE_CONNECTED) continue;
+            auto& ping=pings[peer];
+            if(now>=ping.next) send_bytes(peer,ping.request(now));
+        }
         if(now>=next_save) {
             save_all();
             next_save=now+5000;
@@ -420,6 +441,7 @@ int main(int argc, char** argv) {
         auto current=sessions.find(event.peer);
         if(current!=sessions.end()) worlds.select(current->second.world_name);
         if (event.type == ENET_EVENT_TYPE_CONNECT) {
+            pings.erase(event.peer);
             sessions[event.peer] = Session{};
             sessions[event.peer].id=worlds.allocate_id();
             traffic::capture.connect(event.peer, sessions[event.peer].id, event.data);
@@ -429,6 +451,7 @@ int main(int argc, char** argv) {
             else log("ERROR sending hello");
         } else if (event.type == ENET_EVENT_TYPE_DISCONNECT) {
             log("DISCONNECT " + endpoint(event.peer) + " data=" + std::to_string(event.data));
+            pings.erase(event.peer);
             leave_players(event.peer);
             if(current!=sessions.end()) {
                 player_store::save(worlds.root,current->second);
@@ -456,8 +479,13 @@ int main(int argc, char** argv) {
                     bool terminated = !text.empty() && text.back() == '\0';
                     if (terminated) text.pop_back();
                     log(std::string("  text trailing-NUL=") + (terminated ? "yes" : "no"));
-                    auto fields = log_fields(text);
-                    handle_text(event.peer,sessions.at(event.peer),options,items,type,fields);
+                    std::vector<std::string> trade_items;
+                    auto fields = log_fields(text,trade_items);
+                    handle_text(event.peer,sessions.at(event.peer),options,items,type,fields,trade_items);
+                } else if(type==4 && length>=60 && event.packet->data[4]==21) {
+                    auto ping=pings.find(event.peer);
+                    if(ping!=pings.end() && ping->second.receive(event.packet->data,length,now))
+                        log("PING reply ms="+std::to_string(ping->second.rtt));
                 } else if (type == 4) {
                     handle_update(event.peer,sessions.at(event.peer),event.packet->data,length);
                 } else log("UNEXPECTED application type="+std::to_string(type)+" binary body omitted");

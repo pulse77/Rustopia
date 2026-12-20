@@ -147,6 +147,7 @@ pub struct Session {
     doors: doors::DoorState,
     social: social::Social,
     trade: Option<trade::Trade>,
+    trade_prices: bool,
     pub has_grow_id: bool,
     /// Account name explicitly confirmed by the game server. Runtime must not
     /// treat transport acceptance alone as authenticated.
@@ -284,6 +285,7 @@ impl Session {
             doors: Default::default(),
             social: Default::default(),
             trade: None,
+            trade_prices: false,
             has_grow_id: false,
             confirmed_account: None,
             logon_rejected: false,
@@ -988,6 +990,34 @@ impl Session {
                 }
                 Ok(())
             }
+            // USE_DOOR, 5.63 0x140564636. The normal correction path also
+            // marks portal contact so arrival cannot trigger immediate re-entry.
+            Message::Update(update) if update.subtype == 29 && self.profile.modern() => {
+                if !self.avatars.actors.contains_key(&update.net_id) {
+                    return Ok(());
+                }
+                let local = self.avatars.local_id == Some(update.net_id);
+                let field = |offset| crate::interaction::integer(update.payload, offset);
+                let pos = [f32::from_bits(field(24)? as u32), f32::from_bits(field(28)? as u32)];
+                let kind = field(20)?;
+                self.callback_for(update.net_id, [
+                    Some(Variant::String(b"OnSetPos".to_vec())), Some(Variant::Vec2(pos)),
+                ])?;
+                if local {
+                    // Same default as the OnZoomCamera 10000 sentinel.
+                    self.avatars.zoom = 2.;
+                }
+                if let Some(actor) = self.avatars.actors.get_mut(&update.net_id) {
+                    actor.set_freeze_state(0);
+                }
+                let sound = match kind {
+                    0 => "audio/door_open.wav",
+                    1 => "audio/teleport.wav",
+                    _ => return Ok(()),
+                };
+                queue_at(&mut self.positioned_sounds, sound, pos);
+                Ok(())
+            }
             Message::Update(update) if update.subtype == 20 && self.profile.modern() => {
                 let mut values = [0.; 5];
                 for (index, offset) in [16, 24, 28, 32, 36].into_iter().enumerate() {
@@ -1666,6 +1696,9 @@ impl Session {
             return Ok(());
         }
         if name == ACCEPT && self.state == State::AwaitAcceptance {
+            // Explicit private feature negotiation. PAW feature 10 is not a protocol number.
+            self.trade_prices = matches!(&slots[5], Some(Variant::String(settings))
+                if settings.split(|&b| b == b'|').any(|field| field == b"trade_price=1"));
             self.server_message = None;
             let Some(Variant::UInt(hash)) = slots[1] else {
                 return Err("acceptance item hash must be uint32 in slot one".into());

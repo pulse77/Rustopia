@@ -134,29 +134,19 @@ impl Session {
             }
             c.clip = None;
             let center = x + 184. * s;
-            if !mine {
+            if mine || self.trade_prices {
+                let label = match (mine, offer.locked) {
+                    (true, true) => "Unlock",
+                    (true, false) => "Lock",
+                    _ => "Check Prices",
+                };
                 c.button(
-                    res,
-                    "Check Prices",
-                    center,
-                    y0 - 70. * s,
-                    32. * s,
-                    11. * s,
-                    true,
+                    res, label, center, y0 - 70. * s, 32. * s, 11. * s, true,
                     [80, 113, 127, 255],
-                    Action::TradePanel,
-                );
-                c.label(
-                    res,
-                    "Unavailable",
-                    center - 52. * s,
-                    y0 - 33. * s,
-                    15. * s,
-                    gold,
-                    true,
+                    if mine { Action::TradeLock } else { Action::TradePrices },
                 );
             }
-            let label = if mine { "Cancel" } else { "Accept" };
+            let label = if mine { "Cancel" } else if t.mine.accepted { "Undo" } else { "Accept" };
             let rect = r(114., 178., 140., 55.);
             c.nine_slice(
                 res.tex("game/gui_box_upwhite.rttex"),
@@ -182,8 +172,6 @@ impl Session {
                 rect,
                 action: if mine {
                     Action::TradeCancel
-                } else if t.mine.accepted {
-                    Action::TradePanel
                 } else {
                     Action::TradeAccept
                 },

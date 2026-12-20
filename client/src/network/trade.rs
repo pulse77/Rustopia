@@ -176,7 +176,7 @@ impl Session {
     pub(super) fn trade_command(&mut self, text: &str) -> Result<bool, String> {
         let mut words = text.split_whitespace();
         let cmd = words.next().unwrap_or("");
-        if !matches!(cmd, "/trade" | "/offer" | "/remove" | "/accept" | "/cancel") {
+        if !matches!(cmd, "/trade" | "/offer" | "/remove" | "/accept" | "/cancel" | "/tradelock" | "/tradeprices") {
             return Ok(false);
         }
         let arg = words.next();
@@ -214,6 +214,12 @@ impl Session {
                     let item = value.parse::<u16>().map_err(|_| "Use /remove <item ID>")?;
                     format!("action|rem_trade\nitemID|{item}\n")
                 }
+                ("/tradelock", None) => {
+                    let locked = self.trade.as_ref().unwrap().mine.locked;
+                    format!("action|trade_lock\nstatus|{}\n", u8::from(!locked))
+                }
+                ("/tradeprices", None) if self.trade_prices => "action|trade_check_price\n".into(),
+                ("/tradeprices", None) => return Err("Price checks unavailable.".into()),
                 ("/accept", None) => {
                     // 5.63 AcceptTrade (OnTradeMenuButtonPressed 1407c2510) toggles the own
                     // accept flag and appends GetRemoteTradeDataAsString (1407c07d0): one
@@ -272,6 +278,18 @@ mod tests {
                 None,
             ]
         };
+        assert!(s.send_chat("/tradeprices").is_err());
+        s.trade_prices = true;
+        s.send_chat("/tradeprices").unwrap();
+        assert_eq!(s.take_outgoing().unwrap(), wire::text_packet(2, "action|trade_check_price\n"));
+        for (locked, next) in [(0, 1), (1, 0)] {
+            s.callback(status(17, &format!("locked|{locked}\n"))).unwrap();
+            s.send_chat("/tradelock").unwrap();
+            assert_eq!(
+                s.take_outgoing().unwrap(),
+                wire::text_packet(2, &format!("action|trade_lock\nstatus|{next}\n"))
+            );
+        }
         s.callback(status(126, "locked|0\naccepted|1\n")).unwrap();
         s.callback(status(
             17,
@@ -510,6 +528,11 @@ mod tests {
                     s.trade.as_ref().unwrap().mine.slots.is_empty()
                 });
             }
+            // Accept echoes the partner's rows, so each side must hold the current offer first.
+            let offered = a.session.trade.as_ref().unwrap().mine.slots.clone();
+            wait_for(&mut b, "current peer offer", |s| {
+                s.trade.as_ref().is_some_and(|t| t.theirs.slots == offered)
+            });
             a.session.send_chat("/accept").unwrap();
             b.session.send_chat("/accept").unwrap();
             a.poll();

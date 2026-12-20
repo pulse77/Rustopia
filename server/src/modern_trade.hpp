@@ -8,7 +8,7 @@ struct Side {
     ENetPeer* partner=nullptr;
     std::vector<std::pair<uint16_t,unsigned>> slots{};
     unsigned pending=0;
-    bool accepted=false, confirmed=false;
+    bool accepted=false, confirmed=false, locked=false;
     uint64_t confirmation=0;
 };
 static std::map<ENetPeer*,Side> sides;
@@ -36,6 +36,15 @@ static unsigned number(std::string value) {
     }
     return n;
 }
+// 5.63 GetRemoteTradeDataAsString emits one row per filled partner box.
+static bool matches_offer(const Side& offer,const std::vector<std::string>& rows) {
+    if(offer.slots.size()!=rows.size()) return false;
+    for(size_t i=0;i<rows.size();++i) {
+        const auto [item,count]=offer.slots[i];
+        if(rows[i]!=std::to_string(item)+"|"+std::to_string(count)) return false;
+    }
+    return true;
+}
 static void finish(ENetPeer* peer,const std::string& message, bool leaving=false) {
     clear_requests(peer);
     auto it=sides.find(peer);
@@ -57,7 +66,8 @@ static void status(ENetPeer* peer,bool reset) {
         auto& actor=*room().players.at(who);
         std::string script;
         for(auto [item,count]:side.slots) script+="add_slot|"+std::to_string(item)+"|"+std::to_string(count)+"\n";
-        script+="locked|0\n";
+        if(reset) side.locked=false;
+        script+=side.locked?"locked|1\n":"locked|0\n";
         if(reset) script+="reset_locks|1\n";
         script+=side.accepted?"accepted|1\n":"accepted|0\n";
         for(auto destination:{peer,partner})
@@ -89,7 +99,8 @@ static void confirmation(ENetPeer* peer) {
         call(p,{V::str("OnDialogRequest"),V::str(script)});
     }
 }
-static bool handle(ENetPeer* peer,Session& player,const std::map<std::string,std::string>& fields) {
+static bool handle(ENetPeer* peer,Session& player,const std::map<std::string,std::string>& fields,
+                   const std::vector<std::string>& trade_items) {
     if(player.phase!=Phase::world || !room().players.count(peer)) return false;
     auto get=[&](const char* key){return field(fields,key);};
     const auto action=get("action"), dialog=action=="dialog_return"?get("dialog_name"):"";
@@ -120,7 +131,7 @@ static bool handle(ENetPeer* peer,Session& player,const std::map<std::string,std
         return true;
     }
     if(action!="trade_started" && action!="mod_trade" && action!="trade_accept" &&
-       action!="trade_cancel" && action!="rem_trade" &&
+       action!="trade_lock" && action!="trade_check_price" && action!="trade_cancel" && action!="rem_trade" &&
        dialog!="trade_item" && dialog!="trade_confirm") return false;
     if(!sides.count(peer)) return true;
     auto& mine=sides.at(peer);
@@ -171,6 +182,18 @@ static bool handle(ENetPeer* peer,Session& player,const std::map<std::string,std
     }
     if(mine.confirmation) return true;
     // 5.63 OnOwnTradeBoxClicked (1407c1fa0) on a filled box sends action|rem_trade.
+    if(action=="trade_check_price") {
+        say(peer,"Market prices are unavailable on this private server."); return true;
+    }
+    if(action=="trade_lock") {
+        if(get("status")!="0" && get("status")!="1") return true;
+        mine.locked=get("status")=="1";
+        mine.pending=0;
+        status(peer,false); return true;
+    }
+    if(mine.locked && (action=="mod_trade" || action=="rem_trade" || dialog=="trade_item")) {
+        say(peer,"Unlock your offer to edit it."); return true;
+    }
     if(action=="rem_trade") {
         const auto id=number(get("itemID"));
         auto slot=mine.slots.begin();
@@ -187,6 +210,13 @@ static bool handle(ENetPeer* peer,Session& player,const std::map<std::string,std
         return true;
     }
     if(action=="trade_accept") {
+        if(get("status")!="0" && get("status")!="1") return true;
+        if(get("status")=="1" && !matches_offer(theirs,trade_items)) {
+            mine.accepted=theirs.accepted=false;
+            status(peer,true);
+            say(peer,"The offer changed. Review it before accepting.");
+            return true;
+        }
         mine.accepted=get("status")=="1";
         status(peer,false);
         if(mine.accepted && theirs.accepted) confirmation(peer);

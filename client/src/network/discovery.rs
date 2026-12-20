@@ -11,10 +11,8 @@
 //!   `type`, `beta_*` and `meta` values and refuses to connect while a
 //!   maintenance message is present.
 //!
-//! This module implements only that recovered request/response shape. It does
-//! not claim TLS, HTTP/1.1, redirect, retry or proxy behavior of the original
-//! HTTP component, and it is restricted to the 2.994 profile because the 5.62
-//! discovery protocol number was not recovered.
+//! The modern private path uses the same form as official_login, over local HTTP.
+//! Public HTTPS discovery and web authentication stay in official_login.
 
 use std::{
     io::{Read, Write},
@@ -251,6 +249,9 @@ pub fn locate(host: &str, port: u16, version: &str) -> Result<Located, String> {
         return Err("discovery port must be nonzero".into());
     }
     let endpoint = resolve(host, port)?;
+    if version != "2.994" && !crate::network::is_private_endpoint(endpoint) {
+        return Err("modern HTTP discovery requires a private endpoint".into());
+    }
     let mut stream = TcpStream::connect_timeout(&endpoint, Duration::from_secs(4))
         .map_err(|error| format!("cannot reach discovery endpoint {endpoint}: {error}"))?;
     stream
@@ -259,7 +260,11 @@ pub fn locate(host: &str, port: u16, version: &str) -> Result<Located, String> {
     stream
         .set_write_timeout(Some(Duration::from_secs(4)))
         .map_err(|error| error.to_string())?;
-    let body = request_body(version);
+    let body = if version == "2.994" {
+        request_body(version)
+    } else {
+        format!("platform=0&protocol={}&version={version}", crate::protocol::ProtocolVersion::Modern562.number())
+    };
     stream
         .write_all(&request_bytes(host, &body))
         .map_err(|error| format!("discovery request failed: {error}"))?;

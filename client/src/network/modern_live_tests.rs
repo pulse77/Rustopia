@@ -87,6 +87,11 @@ fn join_with_catalog(name: &str, items: Option<&std::path::Path>) -> Connection 
         None,
         ConnectionOptions {
             profile: ProtocolVersion::Modern562,
+            transport: if std::env::var_os("GT_NATIVE_ENET").is_some() {
+                crate::network::TransportMode::ModernPrivate
+            } else {
+                crate::network::TransportMode::Private
+            },
             ..Default::default()
         },
     )
@@ -183,6 +188,7 @@ fn revised_server_loopback() {
     let items = installed_catalog();
     let mut a = join_with_catalog("FirstGuest", Some(&items));
     assert_eq!(a.session.items.as_ref().unwrap().version, 27);
+    assert_eq!(a.session.world.as_ref().unwrap().version, 28);
     assert_eq!(
         a.session.world.as_ref().unwrap().tiles[2351].foreground,
         0,
@@ -256,7 +262,7 @@ fn revised_server_loopback() {
 #[ignore = "requires isolated synthetic modern559 listener on127.0.0.1:17236; never target a shared server"]
 fn modern559_live_private_fixture_gameplay() {
     let mut c = join_guest("ModernProbe");
-    assert_eq!(c.session.world.as_ref().unwrap().version, 27);
+    assert!(matches!(c.session.world.as_ref().unwrap().version, 27 | 28));
     assert_eq!(c.session.world.as_ref().unwrap().tiles.len(), 6000);
     assert_eq!(c.session.world.as_ref().unwrap().world_lock, Some(2449));
 

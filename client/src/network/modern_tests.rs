@@ -1316,3 +1316,31 @@ fn favourites_follow_the_server_and_requests_are_rate_limited() {
     s.hud_request("favourite").unwrap();
     assert!(s.take_outgoing().is_some());
 }
+
+#[test]
+fn packet_29_positions_unfreezes_and_plays_the_door_sound() {
+    let mut s = modern();
+    let mut b = update(29, &[]);
+    b[28..32].copy_from_slice(&64f32.to_le_bytes());
+    b[32..36].copy_from_slice(&96f32.to_le_bytes());
+    for (id, kind, file) in [(1i32, 0i32, "audio/door_open.wav"), (1, 1, "audio/teleport.wav")] {
+        s.avatars.actors.get_mut(&id).unwrap().set_freeze_state(1);
+        s.avatars.zoom = 4.;
+        b[8..12].copy_from_slice(&id.to_le_bytes());
+        b[24..28].copy_from_slice(&kind.to_le_bytes());
+        s.receive(&b, Duration::ZERO).unwrap();
+        let actor = &s.avatars.actors[&id];
+        assert_eq!(actor.position, [64., 96.]);
+        assert!(!actor.frozen);
+        assert_eq!(s.avatars.zoom, 2.);
+        let sounds = s.take_positioned_sounds();
+        assert_eq!(sounds.len(), 1);
+        assert_eq!(sounds[0].file, file);
+        assert_eq!(sounds[0].at, [64., 96.]);
+    }
+    b[8..12].copy_from_slice(&999i32.to_le_bytes());
+    s.avatars.zoom = 4.;
+    s.receive(&b, Duration::ZERO).unwrap();
+    assert!(s.positioned_sounds.is_empty());
+    assert_eq!(s.avatars.zoom, 4.);
+}

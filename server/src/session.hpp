@@ -16,6 +16,8 @@ static std::string phase_name(Phase phase) {
 }
 #include <set>
 struct Session {
+    uint8_t jump_mods=0;
+    uint32_t character_flags=0;
     int edit_door=-1;
     unsigned edit_revision=0;
     unsigned checkpoint=2450;
@@ -126,6 +128,7 @@ static std::string field(const std::map<std::string,std::string>& f,const std::s
 static void refresh_equipment(Session& s);
 #include "modern_trade.hpp"
 static void transfer(ENetPeer*,Session&,std::string,std::string);
+#include "character_state.hpp"
 #include "modern_social.hpp"
 static void refresh_equipment(Session& s) {
     bool changed=false;
@@ -213,7 +216,7 @@ static void transfer(ENetPeer* peer,Session& s,std::string name,std::string door
             }
         }
     }
-    send_bytes(peer,wire::update(4,room().game.serialize()));
+    send_bytes(peer,wire::map_packet(room().game.serialize(),uint32_t(gameplay::World::clock_ms())));
     if(name=="TEST") {
         // Synthetic subtype-34 snapshot followed by a new endpoint pair for track 0.
         wire::Writer track(64); track.u8(1); track.u8(1); track.u8(0);
@@ -339,8 +342,9 @@ static bool grow_id_dialog(ENetPeer* peer,Session& s,const std::map<std::string,
 }
 #include "commands.hpp"
 static void handle_text(ENetPeer* peer,Session& s,const Options& options,const wire::Items& items,
-                        uint32_t type,const std::map<std::string,std::string>& f) {
-    if(modern_trade::handle(peer,s,f)) return;
+                        uint32_t type,const std::map<std::string,std::string>& f,
+                        const std::vector<std::string>& trade_items) {
+    if(modern_trade::handle(peer,s,f,trade_items)) return;
     if(social::handle(peer,s,f)) return;
     if(s.phase==Phase::world && field(f,"action")=="dialog_return" && field(f,"dialog_name")=="lock_edit") {
         auto mapped=f; mapped["dialog_name"]="world_lock_edit"; mapped["public"]=field(f,"checkbox_public");
@@ -498,7 +502,7 @@ static void handle_text(ENetPeer* peer,Session& s,const Options& options,const w
         if(options.http_port && options.http_port!=80) cdn+=":"+std::to_string(options.http_port);
         call(peer,{wire::Variant::str("OnSuperMainStartAcceptLogonHrdxs47254722215a"),wire::Variant::uint(items.checksum),
             wire::Variant::str(cdn),wire::Variant::str("/"),wire::Variant::str(""),
-            wire::Variant::str("proto="+std::to_string(options.server_protocol)+"|")});
+            wire::Variant::str("proto="+std::to_string(options.server_protocol)+"|trade_price=1|")});
         if(token_login) call(peer,{wire::Variant::str("SetHasGrowID"),wire::Variant::sint(1),wire::Variant::str(s.name)});
         transition(peer,s,Phase::accepted,std::string(s.account_id?"account":"guest")+" item-hash="+std::to_string(items.checksum));
         return;
@@ -692,8 +696,9 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
         for(const auto& packet:result.personal_packets) send_bytes(peer,packet);
         for(const auto& packet:result.packets) for(const auto& player:room().players)
             if(player.first->state==ENET_PEER_STATE_CONNECTED) send_bytes(player.first,packet);
-        // Full authoritative snapshot prevents drift if a client ignored a delta.
-        if(result.inventory_changed) { refresh_equipment(s); send_bytes(peer,wire::update(9,s.inventory.serialize())); }
+        // Local subtype 3 placement and 14 pickup already mutate the inventory.
+        // Subtype 5 replacements carry explicit actor-only subtype 13 deltas.
+        if(result.inventory_changed) refresh_equipment(s);
         return;
     }
     log("UNEXPECTED binary subtype="+std::to_string(subtype)+" state="+phase_name(s.phase));

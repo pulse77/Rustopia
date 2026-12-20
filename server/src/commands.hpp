@@ -7,7 +7,22 @@ static bool server_command(ENetPeer* peer, Session& s, const std::string& text) 
     std::istringstream in(text);
     std::string command, arg, trailing;
     in>>command>>arg;
+    if(command=="/jumpflags" || command=="/doublejump") {
+        const bool extra=command=="/jumpflags";
+        if(arg.size()!=1 || arg[0]<'0' || arg[0]>(extra?'7':'1') || (in>>trailing)) {
+            say(peer,extra?"Usage: /jumpflags 0..7":"Usage: /doublejump 0 or 1");
+            return true;
+        }
+        if(extra) s.jump_mods=uint8_t(arg[0]-'0');
+        else if(arg=="1") s.character_flags|=character_state::double_jump;
+        else s.character_flags&=~character_state::double_jump;
+        for(const auto& entry:room().players)
+            if(entry.first->state==ENET_PEER_STATE_CONNECTED)
+                character_state::send(entry.first,s);
+        return true;
+    }
     if(command=="/help" || command=="/commands") {
+        say(peer,"Session movement grants: /doublejump 0 or 1, /jumpflags 0..7.");
         say(peer,"World commands: /warp NAME, /who, /msg NAME MESSAGE, /weather ID, /respawn.");
         return false;
     }

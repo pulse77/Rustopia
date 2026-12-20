@@ -1,6 +1,6 @@
 # Windows private server
 
-This standalone C++17 server runs the revised Rust client's private 5.63 protocol over standard ENet with CRC32 and range coding. It runs entirely on loopback. You can build it without the old listener, server binaries or decompiler output.
+This standalone C++17 server runs the private 5.63 protocol over ENet with CRC32 and range coding. It accepts both standard ENet datagrams and the native client's six-byte prefixed datagrams. It runs entirely on loopback. You can build it without the old listener, server binaries or decompiler output.
 
 ## Start a game
 
@@ -35,6 +35,8 @@ Ctrl+C saves and stops. The default save directory is `%LOCALAPPDATA%\GrowtopiaR
 | `--assets DIR` | Serves local textures and audio under the installed Growtopia directory by default |
 | `--data DIR` | Select a separate save directory |
 | `--capture-dir DIR` | Optional private logs containing chat, paths, identifiers and packet data. Keep outside Git. |
+| `--accept-proto N` | `proto=` value in the login acceptance settings, 228 by default |
+| `--discovery-proto N` | `proto` field in the `server_data.php` reply, 0 by default |
 | `--self-test` | Run offline tests with synthetic data |
 
 ### Play
@@ -57,6 +59,25 @@ python server/integration.py 'path\to\growtopia_rs-TESTHASH.exe'
 The runner creates separate loopback listeners and temporary storage. Restart pairs share their temporary data. Rust tests explicitly complete the headless media step. They exercise the network session without testing GUI rendering or original asset availability. A C++ peer checks token-only login, inventory and weather across a restart.
 
 The installed Windows 5.63 catalog used for validation was `%LOCALAPPDATA%\Growtopia\cache\items.dat`, v27, SHA-256 `19D38A61529FE774EBD31355EC2C7459E9B76F830DD9AA4F833C276503EA8625`. It contained 16,622 records and matched 748 community recipes. The private wire checksum was 320731004.
+
+## Native-client compatibility
+
+**The server was first built and tested against the Rust client, which is itself a reconstruction. No original 5.63 client has connected to it.** Passing integration tests show that the two reconstructions agree with each other. They do not show native parity. The authority order for future work is the 5.63 runtime dump and live captures, then the 5.43 PDB decompile for names and control flow, then the historical server export for server-side rules, with the Rust client as an interoperability target only.
+
+A static pass against the 5.43 decompile, checked against the 5.63 dump audits, aligned these exchanges. Evidence and remaining assumptions are in [gameplay-evidence.md](gameplay-evidence.md), [state-evidence.md](state-evidence.md) and [rust-gameplay-evidence.md](rust-gameplay-evidence.md).
+
+| Exchange | State |
+| --- | --- |
+| Client datagram prefix | Accepted and checksum-verified in `native_enet.hpp`. The Rust client sends it with `--native-enet`. |
+| Map entry (update 4) | Version 28 layout, server clock in the X field, invite setting in the integer field |
+| Character state (updates 20 and 45) | Sent after every appearance refresh, 45 always after 20. Neutral values only; no item grants abilities yet. |
+| Doors (update 29) | Same-world doors and portals send one update 29 with the door or teleport sound selector |
+| Inventory (update 13) | Actor-only deltas replace full snapshots after tile replacements |
+| Water Bucket (item 822) | Accepted on occupied tiles; the toggle and bucket cost are private policy |
+| Trade | `trade_lock`, `trade_check_price` and ordered partner rows on `trade_accept` |
+| Application ping (updates 22 and 21) | Request every five seconds in a world, reply hash checked |
+
+Still unverified or missing: a native client run against this server, production discovery and web login, `OnSendToServer` redirects and transfer login (this server is one process and never redirects), equipment-derived movement abilities, exact server response timing, and every server-side rule the client code cannot reveal, such as damage, drop rates and rewards.
 
 ## Architecture and limits
 

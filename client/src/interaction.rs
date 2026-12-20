@@ -226,13 +226,6 @@ pub fn tile_change_at(
         .records
         .get(id as usize)
         .ok_or("tile change item outside catalog")?;
-    let modern = world.serialization.is_some();
-    // Fixture hypothesis, not 5.63 code: 140ed7280 has no Water Bucket branch, so a native
-    // client would place item 822 as a foreground. Kept for the supplied server.
-    if modern && id == 822 && item.action == 8 {
-        world.tiles[i].flags ^= crate::tile_visuals::WATER;
-        return Ok(Some(id));
-    }
     let placed = if item.action == 0 {
         // 1406c44e0: a fist clears the foreground, else the background, else nothing.
         if world.tiles[i].foreground != 0 {

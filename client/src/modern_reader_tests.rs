@@ -598,7 +598,7 @@ fn modern_placement_and_display_state() {
 }
 
 #[test]
-fn bucket_confirmation_preserves_provider_and_background() {
+fn bucket_uses_normal_placement_and_water_is_a_tile_update() {
     let mut items = db();
     items.records[822].action = 8;
     let mut tiles = vec![vec![0; 8]; 9];
@@ -611,8 +611,14 @@ fn bucket_confirmation_preserves_provider_and_background() {
     payload[20..24].copy_from_slice(&822u32.to_le_bytes());
     payload[44] = 1;
     payload[48] = 1;
-    for expected in [0x401, 1] {
-        crate::interaction::tile_change_at(&mut world, &items, &payload, Duration::ZERO).unwrap();
+    // 5.63 140ed7280 has no special toggle for packet 3 with item 822.
+    crate::interaction::tile_change_at(&mut world, &items, &payload, Duration::ZERO).unwrap();
+    assert_eq!(world.tiles[4].foreground, 822);
+    assert_eq!(world.tiles[4].flags & 0x400, 0);
+    for expected in [0x401u16, 1] {
+        let mut update = tiles[4].clone();
+        update[6..8].copy_from_slice(&expected.to_le_bytes());
+        world.replace_tile_for_profile(4, &update, &items, Duration::ZERO, ProtocolVersion::Modern562).unwrap();
         let tile = &world.tiles[4];
         assert_eq!((tile.foreground, tile.background, tile.flags), (928, 2, expected));
         assert!(matches!(&tile.extra, Some(TileExtra::Provider(clock)) if clock.elapsed == 60));

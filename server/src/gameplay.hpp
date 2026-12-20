@@ -85,6 +85,7 @@ struct World {
         }
         splice_recipes=std::move(loaded); // Commit only after the complete table validates.
     }
+    static constexpr uint16_t water=0x400;
     struct FixtureTile { uint16_t flags=0,parent=0; wire::Bytes extra; };
     // Authoritative serialized extras/parents; also used by the controlled door fixture.
     std::map<size_t,FixtureTile> fixture_tiles;
@@ -141,7 +142,8 @@ struct World {
         for(const auto user:access) extra.u32(uint32_t(user));
         extra.u32(1); extra.u32(0); // modern559 opaque captured lock tail
         foreground[index]=id;
-        fixture_tiles[index]={uint16_t(1|(public_access?0x80:0)),0,extra.data};
+        auto& tile=fixture_tiles[index];
+        tile={uint16_t((tile.flags&water)|1|(public_access?0x80:0)),0,extra.data};
         damage.erase(index);
     }
     void write_tile(wire::Writer& data,size_t index,uint64_t now) const {
@@ -149,11 +151,13 @@ struct World {
         const auto tree=trees.find(index);
         const bool door=index==2450 && foreground.at(index)==6;
         const uint16_t parent=custom==fixture_tiles.end()?0:custom->second.parent;
-        const uint16_t flags=custom!=fixture_tiles.end()?uint16_t(custom->second.flags|(parent?2:0)):
-            uint16_t(tree!=trees.end()?0x11:(door?1:0));
+        // Water and area-lock links can coexist with computed door and tree extras.
+        const bool stored=custom!=fixture_tiles.end() && !custom->second.extra.empty();
+        uint16_t flags=custom!=fixture_tiles.end()?uint16_t(custom->second.flags|(parent?2:0)):0;
+        if(!stored) flags|=tree!=trees.end()?0x11:(door?1:0);
         data.u16(foreground.at(index)); data.u16(background.at(index)); data.u16(0); data.u16(flags);
         if(flags&2) data.u16(parent);
-        if(custom!=fixture_tiles.end()) data.raw(custom->second.extra);
+        if(stored) data.raw(custom->second.extra);
         else if(door) {data.u8(1);data.str16("EXIT");data.u8(0);}
         else if(tree!=trees.end()) {data.u8(4);data.u32(tree_age(tree->second,now));data.u8(tree->second.fruit);}
     }
@@ -238,7 +242,7 @@ struct World {
             foreground[y*100+x]=(x==50 && y==24)?6:((y==59 || (x==50 && y==25))?8:(y>=25?2:0));
     }
     wire::Bytes serialize(uint64_t now=clock_ms()) const {
-        wire::Writer w; w.u16(27); w.u32(64); w.str16(travel::world());
+        wire::Writer w; w.u16(28); w.u32(64); w.str16(travel::world());
         w.u32(100); w.u32(60); w.u32(6000); w.u32(0); w.u8(0); // opaque modern559 prefix
         for(size_t index=0;index<foreground.size();++index) write_tile(w,index,now);
         for(int i=0;i<3;++i) w.u32(0);
@@ -248,6 +252,8 @@ struct World {
         }
         w.u32(weather);
         for(int i=0;i<3;++i) w.u32(0);
+        // v28 appends six opaque bytes. Neutral private-world default.
+        w.u32(0); w.u16(0);
         return w.data;
     }
     Result edit(int x,int y,uint32_t item,Inventory& inventory,uint32_t actor,uint64_t now=clock_ms(),std::optional<int32_t> user_id={}) {
@@ -261,7 +267,10 @@ struct World {
             // Access/public users can build, but only the owner may remove a lock.
             if(lock->owner!=user) return denied("remove lock");
             if(!can_spawn(1)) { r.event="REJECT drop limit"; return r; }
-            const auto broken=fg; fg=0; fixture_tiles.erase(index); damage.erase(index);
+            const auto broken=fg; fg=0;
+            if(fixture_tiles.at(index).flags&water) fixture_tiles[index]={water,0,{}};
+            else fixture_tiles.erase(index);
+            damage.erase(index);
             for(auto& entry:fixture_tiles) if(index && entry.second.parent==index) {
                 entry.second.parent=0; entry.second.flags&=uint16_t(~2u);
                 r.packets.push_back(lock_update(entry.first));
@@ -314,8 +323,11 @@ struct World {
                 // Keep area-lock parent metadata; discard the removed foreground's extra.
                 auto tile=fixture_tiles.find(index);
                 if(tile!=fixture_tiles.end()) {
-                    if(!tile->second.parent) fixture_tiles.erase(tile);
-                    else { tile->second.extra.clear(); tile->second.flags=2; }
+                    if(!tile->second.parent && !(tile->second.flags&water)) fixture_tiles.erase(tile);
+                    else {
+                        tile->second.extra.clear();
+                        tile->second.flags=uint16_t((tile->second.parent?2:0)|(tile->second.flags&water));
+                    }
                 }
             }
             r.packets.push_back(tile_change(3,x,y,18));
@@ -326,11 +338,24 @@ struct World {
                 r.event="REJECT place: invalid or protected item"; return r;
             }
             const auto action=item_actions[item];
+            // 5.63 accepts item 822 over occupied tiles, while a subtype 3 echo
+            // would place 822. Toggle water by sending the full resulting tile.
+            if(item==822 && action==8) {
+                if(!inventory.remove(822,1)) { r.event="REJECT bucket: missing inventory"; return r; }
+                auto& tile=fixture_tiles[index];
+                tile.flags^=water;
+                if(!tile.flags && !tile.parent && tile.extra.empty()) fixture_tiles.erase(index);
+                r.personal_packets.push_back(wire::inventory_delta(822,1,0));
+                r.packets.push_back(lock_update(index,now));
+                r.inventory_changed=true;
+                r.event="WATER bucket tile="+std::to_string(x)+","+std::to_string(y);
+                return r;
+            }
             // Deliberately simplified private fixture: all four grow sprays mature instantly.
             // IDs/actions come from the selected modern catalog, not native behavior recovery.
             if(action==8 && (item==228 || item==1062 || item==1778 || item==10672)) {
                 const auto planted=trees.find(index);
-                if(planted==trees.end() || fixture_tiles.count(index) || fg>=item_actions.size() || item_actions[fg]!=19) {
+                if(planted==trees.end() || (fixture_tiles.count(index) && !fixture_tiles.at(index).extra.empty()) || fg>=item_actions.size() || item_actions[fg]!=19) {
                     r.event="REJECT fertilizer: not an ordinary tree";
                     r.messages.push_back("Use fertilizer on a growing tree."); return r;
                 }
@@ -354,13 +379,14 @@ struct World {
                 if(fg || controlling_lock(index)) { r.event="REJECT lock: occupied tile or world already locked"; return r; }
                 if(!inventory.remove(uint16_t(item),1)) { r.event="REJECT lock: missing inventory"; return r; }
                 set_lock(index,uint16_t(item),user);
+                r.personal_packets.push_back(wire::inventory_delta(uint16_t(item),1,0));
                 r.packets.push_back(lock_update(index)); r.inventory_changed=true;
                 r.event="PLACE world lock owner="+std::to_string(user); return r;
             }
             if(action==19) {
                 if(fg) {
                     const auto planted=trees.find(index);
-                    if(planted==trees.end() || fixture_tiles.count(index)) {
+                    if(planted==trees.end() || (fixture_tiles.count(index) && !fixture_tiles.at(index).extra.empty())) {
                         r.event="REJECT splice: target is not an ordinary tree"; return r;
                     }
                     if(tree_age(planted->second,now)>=planted->second.duration) {

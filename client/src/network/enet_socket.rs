@@ -27,7 +27,8 @@ impl NewPacketSocket {
     pub(crate) fn new(socket: UdpSocket, mode: super::TransportMode) -> Self {
         Self {
             socket,
-            encoder: (mode == super::TransportMode::ModernLive).then(Encoder::new),
+            encoder: matches!(mode, super::TransportMode::ModernLive | super::TransportMode::ModernPrivate)
+                .then(Encoder::new),
         }
     }
 }

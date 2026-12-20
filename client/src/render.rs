@@ -64,6 +64,8 @@ pub enum Action {
     WorldPage(usize),
     LeaveWorld,
     TradeAccept,
+    TradeLock,
+    TradePrices,
     TradeCancel,
     TradePanel,
     RemoveOffer(u16),

@@ -53,11 +53,11 @@ static void use_door(ENetPeer* peer,Session& s,unsigned i) {
     if(!(room().game.fixture_tiles[i].flags&128) && !room().game.can_edit(i,s.user_id())) {
         say(peer,"This door is private."); return;
     }
+    const bool teleport=action_of(room().game.foreground[i])==26;
     auto& info=room().specials[i];
     if(info.target.empty()) {
         if(info.built_in) {
-            warp(s,54,24);
-            call(peer,{V::str("OnZoomCamera"),V::real(10000.f),V::uint(1000)});
+            door_arrival(s,54,24,false);
         } else say(peer,"Set a destination with the wrench.");
         return;
     }
@@ -76,10 +76,10 @@ static void use_door(ENetPeer* peer,Session& s,unsigned i) {
         transfer(peer,s,world,id);
         return;
     }
-    if(id.empty()) { warp(s,50,24); return; }
+    if(id.empty()) { door_arrival(s,50,24,teleport); return; }
     for(auto& [index,other]:room().specials) {
         if(other.id==id && door_item(room().game.foreground[index])) {
-            warp(s,index%100,index/100); return;
+            door_arrival(s,index%100,index/100,teleport); return;
         }
     }
     say(peer,"Destination door not found.");
@@ -130,7 +130,7 @@ static bool tile_tool(ENetPeer* peer,Session& s,unsigned tool,unsigned x,unsigne
         tile.flags=uint16_t((tile.flags&~(1|0x20|64|128))|(left?0x20:0)|(action==46?64:0));
         room().specials[i]={action==46?safe_name(s.name):"","","",s.user_id(),++revision};
         write_special(i);
-        send_bytes(peer,wire::update(9,s.inventory.serialize()));
+        send_bytes(peer,wire::inventory_delta(uint16_t(tool),1,0));
         return true;
     }
     auto& tile=room().game.fixture_tiles[i];

@@ -106,8 +106,30 @@ static void check_locks_and_drop_limits() {
           full.drops.count(6001), "valid drop after collection gets fresh ID");
 }
 
+#include "character_state_test.hpp"
 static int self_test() {
     try {
+        character_state_test();
+        {
+            const auto map=wire::map_packet({1,2},123456);
+            check(wire::at32(map.data()+24)==0 && wire::at32(map.data()+48)==123456 &&
+                  wire::at32(map.data()+56)==2,"map timestamp and invite settings");
+            auto door=wire::use_door(42,32,64,true);
+            check(door.size()==60 && door[4]==29 && wire::at32(door.data()+8)==42 &&
+                  wire::at32(door.data()+24)==1 && wire::at32(door.data()+28)==0x42000000 &&
+                  wire::at32(door.data()+32)==0x42800000,"teleport actor, sound and coordinates");
+            check(wire::at32(wire::use_door(42,32,64,false).data()+24)==0,"normal door sound");
+            auto delta=wire::inventory_delta(242,1,0);
+            check(delta[4]==13 && delta[6]==1 && delta[7]==0 &&
+                  wire::at32(delta.data()+24)==242,"actor-only removal");
+            modern_trade::Side offer;
+            offer.slots={{2,4},{5,2}};
+            check(modern_trade::matches_offer(offer,{"2|4","5|2"}) &&
+                  !modern_trade::matches_offer(offer,{"5|2"}) &&
+                  !modern_trade::matches_offer(offer,{"2|4","2|4"}) &&
+                  !modern_trade::matches_offer(offer,{"5|2","2|4"}) &&
+                  !modern_trade::matches_offer(offer,{"2|4","5|3"}),"trade must acknowledge complete ordered snapshot");
+        }
         check(wire::hash({})==0x55555555,"empty hash vector");
         check(wire::hash({'a','b','c'})==0xaaac3b4d,"abc hash vector");
         const wire::Bytes golden={2,0,2,1,0,0,0,'X',1,5,0x78,0x56,0x34,0x12};
@@ -145,7 +167,7 @@ static int self_test() {
         gameplay::World game; gameplay::Inventory bag;
         check(bag.serialize()==invgold,"inventory uses u16 count and permanent tools");
         auto world=game.serialize(); wire::Reader r(world);
-        check(r.u16()==27 && r.u32()==64 && r.str16()==travel::world(),"world prefix");
+        check(r.u16()==28 && r.u32()==64 && r.str16()==travel::world(),"world prefix");
         check(r.u32()==100 && r.u32()==60 && r.u32()==6000,"world dimensions");
         check(r.u32()==0 && r.u8()==0,"world tile header");
         const auto tiles_start=r.pos;
@@ -161,6 +183,7 @@ static int self_test() {
         const auto objects_start=r.pos;
         check(r.u32()==0 && r.u32()==0,"empty object map");
         for(int i=0;i<4;++i) check(r.u32()==0,"world trailer");
+        check(r.u32()==0 && r.u16()==0,"v28 suffix");
         r.end();
         // Synthetic one-hit catalog for existing drop/inventory checks.
         game.item_durability.assign(834,6); game.item_reset_seconds.assign(834,8);
@@ -181,9 +204,35 @@ static int self_test() {
                   gameplay::World::switches(12,0x1314,true,6) &&
                   !gameplay::World::switches(31,0x69e,true,6),"switch exceptions");
         }
+        {
+            gameplay::World wet; gameplay::Inventory buckets;
+            wet.item_actions.resize(823); wet.item_actions[822]=8;
+            check(buckets.add(822,4),"water inventory");
+            wet.set_lock(2449,242,71);
+            wet.fixture_tiles[2450]={2,2449,{}};
+            check(!wet.edit(50,24,822,buckets,72).inventory_changed && buckets.quantity(822)==4,
+                  "locked water edit rejected before debit");
+            auto splash=wet.edit(50,24,822,buckets,71);
+            check(splash.personal_packets.at(0)[4]==13 && splash.packets.at(0)[4]==5 &&
+                  buckets.quantity(822)==3,"water delta and tile update");
+            auto& tile=splash.packets.at(0);
+            wire::Reader tr(tile.data()+60,tile.size()-60);
+            check(tr.u16()==6 && tr.u16()==0 && tr.u16()==0 && tr.u16()==0x403 &&
+                  tr.u16()==2449 && tr.u8()==1 && tr.str16()=="EXIT" && tr.u8()==0,
+                  "water preserves main door extra and parent");
+            tr.end();
+            wet.edit(50,24,822,buckets,71);
+            check(wet.fixture_tiles.at(2450).flags==2,"bucket clears only water");
+            wet.foreground[2448]=5;
+            wet.trees[2448]={1000,100,3,false};
+            wet.edit(48,24,822,buckets,71,2000);
+            auto packet=wet.lock_update(2448,3000);
+            check(packet[66]==0x11 && packet[67]==4 && packet[68]==4 &&
+                  wire::at32(packet.data()+69)==2,"water preserves growing tree");
+        }
         game.weather=19;
         const auto weather_map=game.serialize();
-        check(wire::at32(weather_map.data()+weather_map.size()-16)==19,"base weather saved for rejoin");
+        check(wire::at32(weather_map.data()+weather_map.size()-22)==19,"base weather saved for rejoin");
         game.weather=0;
         check(game.edit(-1,25,18,bag,7).packets.empty(),"negative coordinate rejected");
         check(game.edit(100,25,18,bag,7).packets.empty(),"out of bounds coordinate rejected");

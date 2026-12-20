@@ -58,7 +58,7 @@ static void probe(int port,bool restore) {
             if(name=="OnRequestWorldSelectMenu") send_text(3,"action|join_request\nname|ACCOUNT\n");
             if(name=="OnSetBaseWeather" && args.at(1).number==3 && changed) return;
         } else if(p[4]==4 && restore) {
-            require(n>=76 && wire::at32(p+n-16)==3);
+            require(n>=82 && wire::at32(p+n-22)==3);
         } else if(p[4]==9) {
             require(confirmed);
             wire::Reader in(p+60,n-60);

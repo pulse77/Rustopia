@@ -11,6 +11,13 @@ static void warp(Session& s,int x,int y) {
     s.x=float(x*32); s.y=float(y*32); s.movement.clear();
     broadcast_target(s.id,{V::str("OnSetPos"),V::vec2(s.x,s.y)});
 }
+// 29 completes the native zoom/freeze sequence. Knockback still uses OnSetPos.
+static void door_arrival(Session& s,int x,int y,bool teleport) {
+    s.x=float(x*32); s.y=float(y*32); s.movement.clear();
+    auto packet=wire::use_door(s.id,s.x,s.y,teleport);
+    for(auto& [peer,player]:room().players)
+        if(peer->state==ENET_PEER_STATE_CONNECTED) send_bytes(peer,packet);
+}
 static bool near_tile(const Session& s,unsigned x,unsigned y) {
     return !s.respawn_at && x<100 && y<60 && std::abs(s.x+10-(x*32+16))<=48 && std::abs(s.y+15-(y*32+16))<=48;
 }
@@ -38,6 +45,7 @@ static void appearance(ENetPeer* peer,const Session& s) {
     call_target(peer,s.id,{V::str("OnCountryState"),V::str(s.country)});
     const auto& c=s.clothing;
     call_target(peer,s.id,{V::str("OnSetClothing"),V::vec3(c[0],c[1],c[2]),V::vec3(c[3],c[4],c[5]),V::vec3(c[6],c[7],c[8]),V::uint(s.skin),V::vec3(0,1,0)});
+    character_state::send(peer,s);
 }
 static void self_menu(ENetPeer* peer,const Session& s) {
     dialog(peer,"add_popup_name|WrenchMenu|\nadd_player_info|`2"+safe_name(s.name)+"``|1|0|100|\n"
@@ -78,7 +86,7 @@ static bool handle(ENetPeer* peer,Session& s,const std::map<std::string,std::str
         if(!s.adventure) return true;
         s.adventure=false;
         if(!near_tile(s,54,24) || room().game.foreground[2454]!=1682) return true;
-        if(button=="button1") warp(s,46,24);
+        if(button=="button1") door_arrival(s,46,24,false);
         else say(peer,"The door stays closed.");
         return true;
     }

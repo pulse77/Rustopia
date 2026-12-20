@@ -275,6 +275,9 @@ impl Options {
                     official_login_probe = Some(args.next().ok_or("--official-login-probe needs a Grow ID")?)
                 }
                 "--official-login-connect" => official_login_connect = true,
+                "--native-enet" => {
+                    connection_options.transport = crate::network::TransportMode::ModernPrivate;
+                }
                 "--allow-public" => {
                     connection_options.transport = crate::network::TransportMode::StandardPublic;
                 }
@@ -419,7 +422,7 @@ impl Options {
                         "  --world-select-probe  Headless login/items/media/enter_game/world-select response\n  --media-cache DIR     Download overlay (default LocalAppData/GrowtopiaRewrite/cache)"
                     );
                     println!(
-                        "  --live            Interactive 5.62 Grow ID with automatic server selection\n  --game-version V  Modern game_version to send (default 5.63; live mode follows server update notices)\n  --server IP:PORT  Explicit ENet endpoint\n  --discover HOST[:PORT]  Recovered 2.994 server_data.php endpoint discovery\n  --growid NAME     Account login name (2.994); needs --growid-password-file\n  --growid-password-file FILE  Password bytes minus trailing CR/LF\n  --protocol VERSION  2.994 (default) or 5.62\n  --login-file FILE  Fresh initial modern login fields (never logged)\n  --transfer-login-file FILE  Full login template after token-only authentication\n  --skin-color U32  Send modern skin selection once after spawn\n  --network-probe   Headless guest login and item validation; requires --server or --discover\n  --items FILE      Read-only modern catalog or matching wire cache\n  --check-items FILE Validate items offline (versions 1..27)"
+                        "  --live            Interactive 5.62 Grow ID with automatic server selection\n  --game-version V  Modern game_version to send (default 5.63; live mode follows server update notices)\n  --server IP:PORT  Explicit ENet endpoint\n  --discover HOST[:PORT]  Private server_data.php endpoint discovery\n  --native-enet     Use native framing with a modern private endpoint\n  --growid NAME     Account login name (2.994); needs --growid-password-file\n  --growid-password-file FILE  Password bytes minus trailing CR/LF\n  --protocol VERSION  2.994 (default) or 5.62\n  --login-file FILE  Fresh initial modern login fields (never logged)\n  --transfer-login-file FILE  Full login template after token-only authentication\n  --skin-color U32  Send modern skin selection once after spawn\n  --network-probe   Headless guest login and item validation; requires --server or --discover\n  --items FILE      Read-only modern catalog or matching wire cache\n  --check-items FILE Validate items offline (versions 1..27)"
                     );
                     println!(
                         "Growtopia 2.994 title menus (standalone Rust/Bevy)\n  --assets DIR       Original game asset directory\n  --save FILE        Read this save and never change it (default: own settings in LocalAppData/GrowtopiaRewrite/save.dat)\n  --size WIDTHxHEIGHT\n  --screen title|online|options|about\n  --no-audio\n  --capture FILE.png Render a deterministic menu frame and exit\n  --time SECONDS     Capture animation time (default 3)\n  --smoke-test       Exercise Bevy rendering and menu flow, then exit\n  --write-save FILE  Also export this session's settings to a NEW file on exit\nThe original game's save is only read, to import settings on first launch."
@@ -465,7 +468,7 @@ impl Options {
                 .as_ref()
                 .ok_or("--network-probe requires --server IP:PORT or --discover HOST[:PORT]")?;
             server = Some({
-                let located = crate::network::discovery::locate(host, *port, "2.994")
+                let located = crate::network::discovery::locate(host, *port, connection_options.profile.version())
                     .map_err(|error| format!("discovery failed: {error}"))?;
                 connection_options.server_proto = located.proto;
                 connection_options.meta = located.meta;
@@ -528,12 +531,6 @@ impl Options {
             ));
         }
         connection_options.validate()?;
-        if discover.is_some() && connection_options.profile.modern() {
-            return Err(
-                "--discover is limited to the recovered 2.994 protocol; use --server for 5.62"
-                    .into(),
-            );
-        }
         match (growid, growid_password) {
             (None, None) => {}
             (Some(name), Some(password)) => {
@@ -772,13 +769,6 @@ impl Client {
                 self.connect_endpoint(endpoint, time);
             }
             Ok(crate::network::discovery::Target::Discover { host, port }) => {
-                if self.connection_options.profile.modern() {
-                    self.message = Some(
-                        "Automatic discovery is implemented for the recovered 2.994 protocol only; enter the 5.62 server as IP:port."
-                            .into(),
-                    );
-                    return;
-                }
                 self.discovery_job = Some(crate::network::discovery::Job::start(
                     host.clone(),
                     port,
@@ -1311,12 +1301,13 @@ impl Client {
                     connection.session.interaction_hint = e;
                 }
             }
-            Action::TradeAccept | Action::TradeCancel => {
+            Action::TradeAccept | Action::TradeCancel | Action::TradeLock | Action::TradePrices => {
                 if let Some(connection) = &mut self.connection {
-                    let cmd = if action == Action::TradeAccept {
-                        "/accept"
-                    } else {
-                        "/cancel"
+                    let cmd = match action {
+                        Action::TradeAccept => "/accept",
+                        Action::TradeLock => "/tradelock",
+                        Action::TradePrices => "/tradeprices",
+                        _ => "/cancel",
                     };
                     if let Err(e) = connection.session.send_chat(cmd) {
                         connection.session.interaction_hint = e;

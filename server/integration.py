@@ -20,6 +20,10 @@ def run(server, client, root, case):
     logs = root / case
     env = dict(os.environ, GT_FIXTURE_PORT=str(port),
                GT_FIXTURE_ITEMS=str(Path(os.environ["LOCALAPPDATA"]) / "Growtopia/cache/items.dat"))
+    if case.startswith("revised_server_"):
+        env["GT_NATIVE_ENET"] = "1"
+    else:
+        env.pop("GT_NATIVE_ENET", None)
     args = [server, "--port", str(port), "--http-port", str(http),
             "--data", root / "data", "--capture-dir", logs]
     with subprocess.Popen(args, stdout=subprocess.DEVNULL) as process:
