@@ -8679,7 +8679,7 @@ GameLogicComponent	OnStorePurchaseResult	0x140bc2da0		0x1401aed8c		0
 GameLogicComponent	OnStoreRequest	0x140bc2e30	0x140560580	0x1401ff7ac?	cited	1	dialog.rs:1145 parse_store_for_profile	
 GameLogicComponent	OnStorylineStatsUpdate	0x140bc3500	0x140560c90			0		
 GameLogicComponent	OnSurveyRequest	0x140bc3630				0		
-GameLogicComponent	OnTalkBubble	0x140bc3750	0x140560f20?			0		
+GameLogicComponent	OnTalkBubble	0x140bc3750	0x140560f20?		partial	0		5.43 0x140bc3750 (5.63 0x140560f20?) -> TalkBubbleCommon 0x140bcfaa0 -> TextManager::AddText 0x140ab13d0: IsChatAllowed gate, privacy/platform/online-ID tokens stripped, CheckTextForEmotions, emoticon conversion, swear filter, then AddText(netID, text, render type = slot 3, replace = slot 4). Rust modern.rs follows the slots, smiley and replace/queue rules (from 2.994). Bubble colours: TEXT_RENDER_BOUNTIFUL had red and blue swapped in talk_bubble.rs, fixed 2026-12-20. Not checked against 5.63: the TextObject queue length and lifetime (Rust 4 entries, max(4000, 90 ms/char), from 2.994), the swear filter and the chat-allowed gate (review 2026-12-20, changed 2026-12-20, static)
 GameLogicComponent	OnTextGameMessage	0x140bc38d0	0x1405610d0	0x1401a5bfc		0		
 GameLogicComponent	OnTextOverlay	0x140bc4680	0x140561f50	0x1401af270		0		
 GameLogicComponent	OnThrowToStartMenu	0x140bc46f0				0		
@@ -16521,7 +16521,7 @@ TextItem	IsTimeOver	0x140ab2b00	0x14044b510			0
 TextItem	SetText	0x140ab3dc0				0		
 TextItem	UpdateText	0x140ab4040	0x14044c920?			0		
 TextItem	~TextItem	0x140ab2830				0		
-TextManager	AddText	0x140ab13d0	0x14044a020	0x1402a4188		0		
+TextManager	AddText	0x140ab13d0	0x14044a020	0x1402a4188	cited	2	talk_bubble.rs:50 talk_bubble	
 TextManager	AddTextByTile	0x140ab15b0	0x14044a1a0	0x1402a3dc8?		0		
 TextManager	Clear	0x140ab1930				0		
 TextManager	ClearNPCMessage	0x140ab19b0				0		
@@ -16543,7 +16543,7 @@ TextObject	KeepAliveUntilDisabled	0x140ab2b20	0x14044b530?			0
 TextObject	OnDisable	0x140ab2b30				0		
 TextObject	OnRender	0x140ab2b70	0x14044b570?	0x1402a4e2c		0		
 TextObject	OnUpdate	0x140ab2ce0	0x14044b6e0?	0x1402a4f74?		0		
-TextObject	SetRectColor	0x140ab3d40	0x14044c660?			0		
+TextObject	SetRectColor	0x140ab3d40	0x14044c660?		cited	2	talk_bubble.rs:50 talk_bubble	
 TextObject	SetText	0x140ab3e20	0x14044c750			0		
 TextObject	TextObject	0x140ab0d30	0x140449b80			0		
 TextObject	calculateBounds	0x140ab4330	0x14044cbd0?			0		

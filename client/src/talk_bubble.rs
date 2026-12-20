@@ -47,8 +47,11 @@ impl Canvas {
             .round()
             .clamp(0., (self.height as f32 - h - 3.).max(0.));
         let a = (alpha * 255.) as u8;
+        // TextManager::AddText (5.43 140ab13d0) -> TextObject::SetRectColor: TEXT_RENDER_BOUNTIFUL
+        // (2) uses 0x0f851eff / 0x5fe69aff, others 0x9f7d27ff / 0xfbe3a5ff, read as b, g, r, a
+        // (the normal pair is the measured blue below, within one step per channel).
         let (fill, rim) = if style == 2 {
-            ([15, 133, 30, a], [95, 230, 154, a])
+            ([30, 133, 15, a], [154, 230, 95, a])
         } else {
             ([40, 125, 158, a], [165, 226, 250, a])
         };
