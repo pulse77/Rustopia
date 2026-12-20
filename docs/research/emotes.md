@@ -26,6 +26,19 @@ ID, handled by 14024fde8. Unknown words do nothing.
 | /fold | 24 | 1400c329c | 9 to 10 s |
 | /dab | 25 | 1400d5f8c | moving or jumping |
 
+5.63 adds five body emotes (static recovery from the 5.63 runtime dump, `AvatarRenderData::OnUpdate`
+1403da160; not compared with a running client). The state column is the 5.63 byte.
+
+| Word | 5.63 state | Start / update | Ends |
+|---|---|---|---|
+| /sassy | 0x20 | 1403d9810 / OnUpdate case (the /no shake, arm at 270) | 3 s |
+| /dance2 | 0x21 | 1403bf760 / UpdateDanceFloss 1403fab20 | moving |
+| /march | 0x23 | 1403bf790 / UpdateDanceMarch 1403fb090 | moving |
+| /dance3 | 0x24 | 1403bf810 / 1403fb380 | moving |
+| /smh | 0x15 (protocol > 0x6a) | 1403d9870 / OnUpdate case at 1403dc620 | 3 s |
+
+Item effects inside them (dance-equipment particles and sounds, the 1780 launch on /smh) are not drawn.
+
 Moving ends all of them except /wave. A jump (1400b5394) ends dance, dab, wave, cheer and shower at once.
 
 ## Faces

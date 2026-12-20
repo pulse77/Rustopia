@@ -22,24 +22,13 @@ pub enum Emote {
     Furious = 22,
     Fold = 24,
     Dab = 25,
-    // Actions with no 2.994 trace. Their value is 0x80 | the 5.43/5.63 action byte
-    // (AvatarRenderData +0x2620 in 5.63), so they never collide with a 2.994 state.
-    /// Action 7, started by OnDamage (5.43 140a2dc60); lasts while airborne.
-    Ouch = 0x87,
-    /// `/smh` (5.63 OnShakeMyHead 1403d9870, action 0x15).
-    Smh = 0x95,
-    /// Action 0x17 (5.43 OnFishing 140a33480).
-    Fishing = 0x97,
-    /// Action 0x19 (5.43 UpdateWallHang 140a634c0).
-    WallHang = 0x99,
-    /// `/sassy` (5.63 OnSassy 1403d9810, action 0x20).
-    Sassy = 0xa0,
-    /// `/dance2` (5.63 OnDanceFloss 1403bf760, action 0x21).
-    Floss = 0xa1,
-    /// Action 0x22 (5.43 OnSquish 140a4a9b0); no chat word in 5.43 or 5.63 OnAction.
-    Squish = 0xa2,
-    /// `/march` (5.63 OnDanceMarch 1403bf790, action 0x23).
-    March = 0xa3,
+    /// 5.63 body emotes (AvatarRenderData::OnUpdate 1403da160 switch). Values are the 5.63
+    /// state bytes, except /smh, which is 0x15 in 5.63 and collides with 2.994's /rolleyes.
+    Sassy = 0x20,
+    Dance2 = 0x21,
+    March = 0x23,
+    Dance3 = 0x24,
+    Smh = 0x26,
 }
 impl Emote {
     /// Words 5.63 NetAvatar::OnAction (14050bb00..14050c225) adds to the 2.994 set, in its
@@ -66,6 +55,19 @@ impl Emote {
         (b"/fold", Self::Fold),
         (b"/dab", Self::Dab),
     ];
+    /// 5.63 OnAction 14050bbe0: these need a modern server; /smh needs protocol > 0x6a.
+    pub const MODERN: [(&'static [u8], Self, u32); 5] = [
+        (b"/sassy", Self::Sassy, 63),
+        (b"/dance2", Self::Dance2, 63),
+        (b"/march", Self::March, 63),
+        (b"/dance3", Self::Dance3, 63),
+        (b"/smh", Self::Smh, 0x6a),
+    ];
+    fn find(action: &[u8], protocol: u32) -> Option<Self> {
+        Self::ALL.iter().find(|(name, _)| *name == action).map(|e| e.1).or_else(|| {
+            Self::MODERN.iter().find(|(name, _, min)| *name == action && protocol > *min).map(|e| e.1)
+        })
+    }
 }
 
 /// Native face override: avatar+1b4 (number) and +1b8 (seconds left). Cell is number + 7.
@@ -188,11 +190,10 @@ impl PlayerAnimation {
             self.mood = Mood { kind, left: 3. };
             return true;
         }
-        let Some((_, emote)) =
-            Emote::ALL.iter().chain(&Emote::MODERN).find(|(name, _)| *name == action)
-        else {
+        let Some(emote) = Emote::find(action, protocol) else {
             return false;
         };
+        let emote = &emote;
         if self.state == AnimationState::Dead {
             return true;
         }
@@ -201,7 +202,7 @@ impl PlayerAnimation {
         self.phase = 0;
         self.timer = 0.;
         self.targets = match emote {
-            Emote::Dance | Emote::Dab | Emote::Cheer | Emote::Shower | Emote::Floss => [1.; 2],
+            Emote::Dance | Emote::Dab | Emote::Cheer | Emote::Shower | Emote::Dance2 | Emote::Dance3 => [1.; 2],
             Emote::Sleep => [-1.; 2],
             Emote::Furious => [0., -1.],
             _ => [0.; 2],
@@ -219,15 +220,19 @@ impl PlayerAnimation {
                 self.aux = 0.;
                 self.effects.push(EmoteEffect::Sound("audio/whistle.wav"));
             }
-            // 5.63 1403bf760 stores 0x100 at +0x26ad: step 0, second counter 1.
-            Emote::Floss => self.sub = 1,
-            // 5.63 1403bf790: the first raised foot follows the last walking step (+0x2684).
+            // 1403bf760: the floss starts on step 0 with +0x26ae set.
+            Emote::Dance2 => self.sub = 1,
+            // 1403bf790: the legs start apart, alternating with the last march.
             Emote::March => {
-                (self.sub, self.targets) =
-                    if self.next_step { (0, [-2., 0.]) } else { (1, [0., -2.]) };
-                self.next_step = !self.next_step;
+                let leg = self.march_leg;
+                let (front, back) = if leg { (-2., 0.) } else { (0., -2.) };
+                self.sub = u8::from(!leg);
+                self.targets = [front, back];
+                self.bob = [front, back];
+                self.march_leg = !leg;
             }
-            Emote::Smh | Emote::Sassy => self.aux = 0.,
+            // 1403d9870 also launches two 0x54/0x55 particles and audio/mlaunch.wav when the
+            // hand item is 1780; those item effects are not drawn.
             _ => {}
         }
         true
@@ -414,14 +419,11 @@ impl PlayerAnimation {
             Emote::RollEyes => self.roll_eyes(dt),
             Emote::Furious => self.furious(dt),
             Emote::Fold => self.fold(dt),
-            Emote::Ouch => self.ouch(grounded, dt),
-            Emote::Smh => self.smh(dt),
             Emote::Sassy => self.sassy(dt),
-            Emote::Floss => self.floss(dt),
+            Emote::Dance2 => self.floss(dt),
             Emote::March => self.march(dt),
-            Emote::Squish => self.squish_update(dt),
-            Emote::Fishing => self.fish(dt),
-            Emote::WallHang => self.hang(moving, vy, dt),
+            Emote::Dance3 => self.dance3(dt),
+            Emote::Smh => self.smh(dt),
         }
         if moving && matches!(emote, Emote::RollEyes | Emote::Furious) {
             self.enter_walk();
@@ -522,6 +524,144 @@ impl PlayerAnimation {
         }
         self.hop(!pose);
         self.next_figure();
+    }
+
+    /// OnUpdate case 0x20 (5.63 1403dc54e): the /no head shake with the arm at 270.
+    fn sassy(&mut self, dt: f32) {
+        self.timer += dt;
+        self.body_frame = 17;
+        self.turn([270., 0.], [dt * 300., dt * 100.]);
+        self.approach_bob(dt);
+        self.head = [wave(400, (self.timer * 1000.) as u64), 0.];
+        self.finish_after(3.);
+    }
+
+    /// UpdateDanceFloss 1403fab20 without dance equipment (TryUpdateSpecialDance, the
+    /// 0xa3 sparkles and maraca sounds belong to items). Ten steps; 0, 4, 5 and 9 snap the
+    /// arms, 4 and 9 hold for 0.1 s, the others swing at 256 degrees a second.
+    fn floss(&mut self, dt: f32) {
+        self.timer += dt;
+        self.body_frame = 8;
+        let step = self.phase;
+        self.facing = Some(step < 5);
+        let snap = matches!(step, 0 | 4 | 5 | 9);
+        let hold = matches!(step, 4 | 9);
+        let target = if snap {
+            let target = if matches!(step, 0 | 5) { 315. } else { 45. };
+            self.angles = [target; 2];
+            target
+        } else {
+            let target = match (step, step & 1 == 0) {
+                (1..=3, true) | (6..=8, false) => 315.,
+                _ => 45.,
+            };
+            self.turn([target; 2], [dt * 256.; 2]);
+            target
+        };
+        if (target - 1. ..=target + 1.).contains(&self.angles[0]) && (!hold || self.timer >= 0.1) {
+            self.phase += 1;
+        }
+        if !snap {
+            self.approach_bob(dt * 10.);
+        }
+        if self.bob[0] == self.targets[0] {
+            self.targets[0] = if self.targets[0] == -2. { 1. } else { -2. };
+        }
+        self.bob[1] = self.bob[0];
+        self.targets[1] = self.targets[0];
+        if self.timer >= 0.1 {
+            self.timer -= 0.1;
+        }
+        if self.phase >= 10 {
+            self.phase = 0;
+        }
+    }
+
+    /// UpdateDanceMarch 1403fb090: arms swing 250/-15, legs alternate.
+    fn march(&mut self, dt: f32) {
+        self.body_frame = 0;
+        let targets = match self.phase {
+            0 => [250., -15.],
+            1 => [-15., 250.],
+            _ => [0.; 2],
+        };
+        self.turn(targets, [dt * 384.; 2]);
+        self.approach_bob(dt * 12.);
+        if self.sub == 0 {
+            if self.bob[0] <= self.targets[0] {
+                self.bob[0] = self.targets[0];
+                self.sub = 1;
+                self.march_leg = true;
+                self.targets = [1., -2.];
+            }
+        } else if self.bob[1] <= self.targets[1] {
+            self.bob[1] = self.targets[1];
+            self.sub = 0;
+            self.march_leg = false;
+            self.targets = [-2., 1.];
+        }
+        if (targets[0] - 1. ..=targets[0] + 1.).contains(&self.angles[0]) {
+            self.phase += 1;
+        }
+        if self.phase > 1 {
+            self.phase = 0;
+        }
+    }
+
+    /// 5.63 1403fb380 (/dance3): four half-second figures; 1 and 3 raise the arms to
+    /// -135/-100 facing right then left, 0 and 2 hop.
+    fn dance3(&mut self, dt: f32) {
+        self.timer += dt;
+        let pose = self.phase & 1 == 1;
+        self.body_frame = 5;
+        if pose {
+            self.facing = Some(self.phase == 3);
+        }
+        let targets = if pose { [-135., -100.] } else { [0.; 2] };
+        let step = Self::dance_step(self.angles[0], targets[0], dt);
+        self.turn(targets, [step; 2]);
+        self.approach_bob(dt * 10.);
+        if pose {
+            if (targets[0] - 1. ..=targets[0] + 1.).contains(&self.angles[0]) && self.rand.int(0, 8) == 0 {
+                // 1403f9da0 sparkles: two random floats, kept for the random sequence.
+                self.rand.next();
+                self.rand.next();
+            }
+        } else if self.bob[0] == self.targets[0] {
+            self.targets[0] = if self.targets[0] == -2. { 1. } else { -2. };
+        }
+        self.bob[1] = self.bob[0];
+        self.targets[1] = self.targets[0];
+        if self.timer >= 0.5 {
+            let figures = (self.timer * 2.) as i32;
+            self.timer -= figures as f32 * 0.5;
+            self.phase = ((i32::from(self.phase) + figures) & 3) as u8;
+        }
+    }
+
+    /// OnUpdate case 0x15 (5.63 1403dc620): arms to 150/210, then a shaking head that tilts
+    /// further for 1.5 s; ends after 3 s.
+    fn smh(&mut self, dt: f32) {
+        self.timer += dt;
+        if self.phase != 0 {
+            self.body_frame = 0x13;
+        }
+        self.turn([150., 210.], [dt * 800.; 2]);
+        if self.phase == 0 && self.angles[1] == 210. {
+            self.phase = 1;
+            self.aux = 0.;
+        }
+        self.approach_bob(dt);
+        self.head = if self.phase == 0 {
+            [0.; 2]
+        } else {
+            self.aux = if self.aux < 1.5 { self.aux + dt } else { 1.5 };
+            [wave(600, (self.timer * 1000.) as u64) * 0.75, self.aux]
+        };
+        if self.timer >= 3. {
+            self.timer = 0.;
+            self.finish();
+        }
     }
 
     /// 1400c2bf0.
@@ -1120,5 +1260,73 @@ mod modern_mood_tests {
         assert_eq!(Mood::from_speech(b"-_-", 228), Some((26, 3.)));
         // The older table still wins.
         assert_eq!(Mood::from_speech(b"-_- :)", 228), Some((1, 3.)));
+    }
+
+    fn run(pose: &mut PlayerAnimation, seconds: f32) {
+        for _ in 0..(seconds * 60.) as usize {
+            pose.update(true, 0., 0., 1. / 60.);
+        }
+    }
+
+    #[test]
+    fn modern_body_emotes_need_the_newer_protocol() {
+        let mut pose = PlayerAnimation::default();
+        assert!(!pose.act_for(b"/dance2", 63));
+        assert!(!pose.act_for(b"/smh", 0x6a));
+        assert!(pose.act_for(b"/smh", 0x6b));
+        assert_eq!(pose.emote(), Some(Emote::Smh));
+        for (name, emote, _) in Emote::MODERN {
+            assert!(pose.act_for(name, 228));
+            assert_eq!(pose.emote(), Some(emote));
+        }
+    }
+
+    #[test]
+    fn timed_modern_emotes_end_after_three_seconds() {
+        for name in [&b"/sassy"[..], b"/smh"] {
+            let mut pose = PlayerAnimation::default();
+            pose.act_for(name, 228);
+            run(&mut pose, 2.9);
+            assert!(pose.emote().is_some(), "{name:?}");
+            assert!(pose.head != [0.; 2] || name == b"/sassy" && pose.head[0] == 0.);
+            run(&mut pose, 0.2);
+            assert_eq!(pose.emote(), None, "{name:?}");
+        }
+        let mut pose = PlayerAnimation::default();
+        pose.act_for(b"/smh", 228);
+        run(&mut pose, 1.);
+        assert_eq!(pose.angles, [150., 210.]);
+        assert_eq!(pose.body_frame, 0x13);
+    }
+
+    #[test]
+    fn march_alternates_the_leading_leg_and_dances_loop() {
+        let mut pose = PlayerAnimation::default();
+        pose.act_for(b"/march", 228);
+        assert_eq!(pose.targets, [0., -2.]);
+        pose.act_for(b"/march", 228);
+        assert_eq!(pose.targets, [-2., 0.]);
+        run(&mut pose, 2.);
+        assert_eq!(pose.emote(), Some(Emote::March));
+        assert!(pose.phase <= 1);
+
+        pose.act_for(b"/dance3", 228);
+        run(&mut pose, 0.51);
+        assert_eq!(pose.phase, 1);
+        run(&mut pose, 1.);
+        assert_eq!(pose.phase, 3);
+        pose.update(true, 0., 0., 1. / 60.);
+        assert_eq!(pose.facing, Some(true));
+
+        pose.act_for(b"/dance2", 228);
+        let mut seen = [false; 10];
+        for _ in 0..600 {
+            pose.update(true, 0., 0., 1. / 60.);
+            seen[pose.phase as usize] = true;
+        }
+        assert!(seen.iter().all(|s| *s), "{seen:?}");
+        // Moving stops a dance.
+        pose.update(true, 50., 0., 1. / 60.);
+        assert_eq!(pose.emote(), None);
     }
 }

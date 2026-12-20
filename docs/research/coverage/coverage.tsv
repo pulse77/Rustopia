@@ -207,7 +207,7 @@
 (free)	CheckIfMouseLeftWindowArea	0x140e43430		0x14009c0f4		0		
 (free)	CheckIfOtherAudioIsPlaying	0x140c15c90				0		
 (free)	CheckMove	0x140b59740	0x1404e7b10?			0		
-(free)	CheckServerProtocol	0x140cada30	0x140445340	0x14028a300?	cited	2	emotes.rs:157 act_for; emotes.rs:202 speak_for	
+(free)	CheckServerProtocol	0x140cada30	0x140445340	0x14028a300?	cited	2	emotes.rs:177 act_for; emotes.rs:236 speak_for	
 (free)	CheckStrColorsFormat	0x141287ef0				0		
 (free)	CheckWindowLagTimer	0x140e43500	0x140804830?	0x14009a568?		0		
 (free)	CheckWindowsMessages	0x140e435e0				0		
@@ -4249,7 +4249,7 @@ AvatarRenderData	CheckAddHumanMusicSource	0x140a6a270				0
 AvatarRenderData	CheckAndSwitchStaticClothingParticleEmitter	0x140a293a0	0x1403b8320?			0		
 AvatarRenderData	CheckBandLeadersBatonDanceAura	0x140a66820				0		
 AvatarRenderData	CheckBumbleBotTransformParticle	0x140a294b0	0x1403b8430?	0x1400cf730?		0		
-AvatarRenderData	CheckDabDanceParticle	0x140a6a360	0x1403f9da0?			0		
+AvatarRenderData	CheckDabDanceParticle	0x140a6a360	0x1403f9da0?		cited	1	emotes.rs:549 dance3	
 AvatarRenderData	CheckDanceMaster	0x140a66a10	0x1403f6260?			0		
 AvatarRenderData	CheckDragonKnightWingsDoubleJump	0x140a297d0	0x1403b87b0?	0x1400b92bc?		0		
 AvatarRenderData	CheckForRenderObjectsPets	0x140a298e0				0		
@@ -4349,7 +4349,7 @@ AvatarRenderData	OnDamagedTile	0x140a2dfe0	0x1403bd030			0
 AvatarRenderData	OnDance	0x140a30320	0x1403bf6e0?	0x1400b8174?		0		
 AvatarRenderData	OnDanceDab	0x140a30370				0		
 AvatarRenderData	OnDanceFloss	0x140a303a0				0		
-AvatarRenderData	OnDanceMarch	0x140a303d0	0x1403bf790?			0		
+AvatarRenderData	OnDanceMarch	0x140a303d0	0x1403bf790?		cited	1	emotes.rs:215 act_for	
 AvatarRenderData	OnDestroyedTile	0x140a30450	0x1403bf840	0x1400b66f4		0		
 AvatarRenderData	OnDoubleJump_RoboticWingsM4	0x140a32ff0				0		
 AvatarRenderData	OnEquipNewItem	0x140a330b0				0		
@@ -4399,7 +4399,7 @@ AvatarRenderData	OnShrug	0x140a4a930				0
 AvatarRenderData	OnSleep	0x140a4a960	0x1403d9c40?			0		
 AvatarRenderData	OnSquish	0x140a4a9b0				0		
 AvatarRenderData	OnTileCreate	0x140a4a9e0	0x1403d9cc0	0x1400b626c		0		
-AvatarRenderData	OnUpdate	0x140a4ae80	0x1403da160?	0x1400aada0?		0		
+AvatarRenderData	OnUpdate	0x140a4ae80	0x1403da160?	0x1400aada0?	cited	4	emotes.rs:25 -; emotes.rs:452 sassy; emotes.rs:565 smh	
 AvatarRenderData	OnUpdatePunch_WaterGunHat	0x140a4e920	0x1403ddc20?			0		
 AvatarRenderData	OnUpdate_CheckBumbleBotTransformParticle	0x140a4eb50	0x1403dde50?			0		
 AvatarRenderData	OnUpdate_CheckDiamondDustTransform	0x140a4ec10	0x1403ddf10?			0		
@@ -4447,7 +4447,7 @@ AvatarRenderData	StopDancingIfTimerIsUp	0x140a50920	0x1403dfd80?	0x1400cfa30?		0
 AvatarRenderData	TryAddEnlightenmentSetParticles	0x140a50990	0x1403dfe00			0		
 AvatarRenderData	TryFetchJunkCannonItemID	0x140a50bb0	0x1403e0020	0x1400d1ae8		0		
 AvatarRenderData	TryPlayThrusterBootsHoverAudio	0x140a50ed0	0x1403e0480	0x1400d07ac		0		
-AvatarRenderData	TryUpdateSpecialDance	0x140a6a9b0	0x1403fa410	0x1400d6708?		0		
+AvatarRenderData	TryUpdateSpecialDance	0x140a6a9b0	0x1403fa410	0x1400d6708?	cited	1	emotes.rs:462 floss	
 AvatarRenderData	UpdateAvatarRenderObjectLogics	0x140a50f80	0x1403e0530?	0x1400c4c64?		0		
 AvatarRenderData	UpdateBuild	0x140a513d0	0x1403e0a40?	0x1400bfb88?	cited	1	interaction_effects.rs:679 emit_build	
 AvatarRenderData	UpdateBurp	0x140a51810	0x1403e0e90	0x1400c3e54		0		
@@ -4457,10 +4457,10 @@ AvatarRenderData	UpdateCheer	0x140a52650				0
 AvatarRenderData	UpdateDance	0x140a52880	0x1403e1f00?	0x1400c10f0?		0		
 AvatarRenderData	UpdateDanceBongo	0x140a535b0	0x1403e2a80?			0		
 AvatarRenderData	UpdateDanceDab	0x140a6ac50				0		
-AvatarRenderData	UpdateDanceFloss	0x140a6b190	0x1403fab20			0		
+AvatarRenderData	UpdateDanceFloss	0x140a6b190	0x1403fab20		cited	2	emotes.rs:462 floss	
 AvatarRenderData	UpdateDanceGuitar	0x140a538a0				0		
 AvatarRenderData	UpdateDanceLyre	0x140a53b40				0		
-AvatarRenderData	UpdateDanceMarch	0x140a6b7d0	0x1403fb090	0x1400bf68c?		0		
+AvatarRenderData	UpdateDanceMarch	0x140a6b7d0	0x1403fb090	0x1400bf68c?	cited	2	emotes.rs:503 march	
 AvatarRenderData	UpdateDancePanFlute	0x140a53e00				0		
 AvatarRenderData	UpdateDanceSaxamaphone	0x140a54070				0		
 AvatarRenderData	UpdateDanceTambourine	0x140a543e0	0x1403e3860?			0		
@@ -11989,7 +11989,7 @@ NetAvatar	CheckAddTransporterSpawnEffect	0x140b71680	0x140504600?	0x1402529e8?	m
 NetAvatar	CheckAllTilesForConsistancyDebug	0x140b71760	0x1405046e0	0x1402526c4	n/a	0		debug-only consistency check (review 2026-12-20, static)
 NetAvatar	CheckBombDetonation	0x140b71850	0x1405047d0		missing	0		no Rust code for bombs (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	CheckData	0x140b71990	0x140504910?	0x140251994	missing	0		integrity-style data check (431 bytes); purpose not reviewed; no Rust equivalent found (review 2026-12-20, static)
-NetAvatar	CheckTextForEmotions	0x140b71b40	0x140504ac0	0x140086c78?	partial	2	emotes.rs:69 from_speech	5.63 0x140504ac0 vs Mood::from_speech: full table including 0-0 (25) and -_- (26) for protocol >= 0x8c (added 2026-12-20). Missing: the bool result (text is exactly the smiley); faces 25..28 come from player_face2/player_eyes3 (renderer +0x150/+0x158) whose cell layout was not recovered, so face_cell keeps the body frame (review 2026-12-20, changed 2026-12-20, static + Rust tests)
+NetAvatar	CheckTextForEmotions	0x140b71b40	0x140504ac0	0x140086c78?	partial	2	emotes.rs:89 from_speech	5.63 0x140504ac0 vs Mood::from_speech: full table including 0-0 (25) and -_- (26) for protocol >= 0x8c (added 2026-12-20). Missing: the bool result (text is exactly the smiley); faces 25..28 come from player_face2/player_eyes3 (renderer +0x150/+0x158) whose cell layout was not recovered, so face_cell keeps the body frame (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	CheckTransmulation	0x140b71fd0	0x140504f50?		missing	0		no Rust code for item transmutation (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	CheckWeaponOverrideAndPlayPositioned	0x140b72160			missing	0		no Rust code for weapon effects and hit VFX (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	ContributePullingForceToSpeed	0x140b99c20	0x140530ea0?		missing	0		5.63 0x140530ea0 (same as 5.43 0x140b99c20): pull toward the nearest active pulling-machine tile within TileRange*32, speed 60 (x3 when vy>0), vy x7 or cancelled, skipped on main door/checkpoint. No Rust equivalent (review 2026-12-20, static)
@@ -12042,7 +12042,7 @@ NetAvatar	ItemChecker	0x140b78190	0x14050b7b0?	0x1402516cc	missing	0		item check
 NetAvatar	KillIfInsideTile	0x140b784e0	0x14050bb20	0x140246e7c?	covered	0		5.63 0x14050bb20 (collision rect vs Tile::DoesWorldRectCollide -> OnTouchedDeadly) vs hazards::process_center_tile overlaps_tile + touched_deadly. Inherits the OnTouchedDeadly gaps (review 2026-12-20, static)
 NetAvatar	NetAvatar	0x140b6a770	0x1404fbe50?	0x14023cfa4?	partial	0		5.43 0x140b6a770 only (5.63 0x1404fbe50 not checked): movement defaults (gravity 1000, speed 250, water 125, accel 1200), grounded, freeze 0, invisible false, empty clothing match. No Rust fields for eye colour, pupil, hair dye, health, battle team/flag, disguise, faction, punch-power timers, respawn index (review 2026-12-20, static)
 NetAvatar	OnAcidDamage	0x140b78520	0x14050bb60?	0x140244e70?	covered	0		5.63 0x14050bb60 + 0x1403bcf10(rd,1): ouch.wav, local flag 0x10000000, ouch anim, 400 ms tint, 8 particles unless dead/noParticles; Rust hurt_visual Hurt::Acid matches (review 2026-12-20, static)
-NetAvatar	OnAction	0x140b785a0	0x14050bbe0	0x14024fde8	partial	3	emotes.rs:56 from_action; emotes.rs:152 act	5.63 0x14050bbe0 has 25 words. emotes.rs covers the 18 from 2.994 plus the /shy (27) and /grumpy (28) moods (added 2026-12-20, 3 s). Missing: body emotes /dance2 (state 0x21), /dance3 (0x24), /march (0x23), /sassy (0x20), /smh (0x15, protocol > 0x6a; particles 0x54/0x55 and mlaunch.wav with hand 1780): their 5.63 state handlers were not recovered (review 2026-12-20, changed 2026-12-20, static + Rust tests)
+NetAvatar	OnAction	0x140b785a0	0x14050bbe0	0x14024fde8	covered	5	emotes.rs:50 find; emotes.rs:76 from_action; emotes.rs:172 act	5.63 0x14050bbe0 has 25 words. emotes.rs covers the 18 from 2.994, the /shy (27) and /grumpy (28) moods, and the body emotes /sassy (state 0x20), /dance2 (0x21 UpdateDanceFloss 1403fab20), /march (0x23 UpdateDanceMarch 1403fb090), /dance3 (0x24, 1403fb380) and /smh (0x15, OnUpdate case at 1403dc620; protocol > 0x6a). Item-only parts are left out: dance-equipment particles and sounds, the /smh 1780 hand-item launch particles (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	OnAddRemoveItemTag	0x140b78c30			missing	0		no Rust code for item tags and item variables (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	OnAvatarBePaintBalled	0x140b78e90	0x14050c4c0	0x14024cd08	missing	0		no Rust code for paintball and painting (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	OnBadSmell	0x140b790e0			missing	0		no Rust code for smell effects (grep of client/src, 2026-12-20) (review 2026-12-20, static)
@@ -12872,7 +12872,7 @@ ParticleSettings	operator=	0x140a18f50	0x1403a7c90			0
 ParticleSettings	~ParticleSettings	0x140e9c450	0x1408612c0			0		
 ParticleSineMovement	ParticleSineMovement	0x140febd50	0x1409d4700			0		
 ParticleSineMovement	Update	0x140fedd00				0		
-ParticleSystem	Add	0x140fe6ef0	0x1409cf270	0x14019a410	cited	2	emotes.rs:105 -; interaction_effects.rs:695 emit_native_particle	
+ParticleSystem	Add	0x140fe6ef0	0x1409cf270	0x14019a410	cited	2	emotes.rs:125 -; interaction_effects.rs:695 emit_native_particle	
 ParticleSystem	AddEmitter	0x140fe9070	0x1409d1450 0x1409d1650? 0x1409d17e0? 0x1409d18c0?			0		
 ParticleSystem	AddV2	0x140fe9570	0x1409d1940			0		
 ParticleSystem	DisableMultiEmitters	0x140fe9710	0x1409d1ad0?			0		

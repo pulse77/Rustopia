@@ -81,8 +81,9 @@ How the rows were decided:
   countdowns, paint sounds and others), mostly stored state.
 - `OnSetPos` and `OnKilled` resets; any `OnSetFreezeState` value.
 
-Still open in features the client already has: five body emotes (`/dance2`, `/dance3`, `/march`,
-`/sassy`, `/smh`), the face artwork for moods 25..28, team gates and adventure tiles, the Rope
+The five 5.63 body emotes (`/dance2`, `/dance3`, `/march`, `/sassy`, `/smh`) followed.
+
+Still open in features the client already has: the face artwork for moods 25..28, team gates and adventure tiles, the Rope
 Piton, name-label badges and title icons, and 27 item-cosmetic callbacks. None of the changes
 above was compared with a running original client.
 

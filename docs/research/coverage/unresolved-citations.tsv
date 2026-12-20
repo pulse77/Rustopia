@@ -20,13 +20,13 @@ avatar.rs	1248	step	unknown	0x1402451f4	version not stated
 avatar.rs	1251	step	unknown	0x140244ee0	version not stated
 avatar.rs	2732	contact	unknown	0x14028e780	version not stated
 avatar_animation.rs	15	native	unknown	0x1400bec2c	version not stated
-avatar_animation.rs	100	update	unknown	0x1400aada0	version not stated
-avatar_animation.rs	121	update	unknown	0x1400abbd5	version not stated
-avatar_animation.rs	126	update	unknown	0x1400aada0	version not stated
-avatar_animation.rs	267	enter_walk	unknown	0x1400c4fb4	version not stated
-avatar_animation.rs	304	swim	unknown	0x1400bec2c	version not stated
-avatar_animation.rs	351	air	unknown	0x1400bf68c	version not stated
-avatar_animation.rs	381	approach_angle	unknown	0x14008bba4	version not stated
+avatar_animation.rs	102	update	unknown	0x1400aada0	version not stated
+avatar_animation.rs	123	update	unknown	0x1400abbd5	version not stated
+avatar_animation.rs	128	update	unknown	0x1400aada0	version not stated
+avatar_animation.rs	269	enter_walk	unknown	0x1400c4fb4	version not stated
+avatar_animation.rs	306	swim	unknown	0x1400bec2c	version not stated
+avatar_animation.rs	353	air	unknown	0x1400bf68c	version not stated
+avatar_animation.rs	383	approach_angle	unknown	0x14008bba4	version not stated
 avatar_render.rs	92	outfit_layers	unknown	0x1400da540	version not stated
 avatar_render.rs	109	outfit_layers	2.994	0x1400eb55c	FUN_1400eb55c
 avatar_render.rs	139	outfit_layers	unknown	0x1400e0e6c	version not stated
@@ -52,31 +52,34 @@ dialog_view.rs	492	input_height	5.63	0x140734970	FUN_140734970
 dialog_view.rs	978	draw	2.994	0x1401ef618	FUN_1401ef618
 dropped_items.rs	26	bob	unknown	0x1400904ec	version not stated
 dropped_items.rs	26	bob	unknown	0x1402b8104	version not stated
-emotes.rs	56	from_action	unknown	0x14024fde8	version not stated
-emotes.rs	69	from_speech	unknown	0x1402459fc	version not stated
-emotes.rs	110	default	unknown	0x1402d3d58	version not stated
-emotes.rs	136	float	unknown	0x14008c478	version not stated
-emotes.rs	140	int	unknown	0x14008c444	version not stated
-emotes.rs	140	int	unknown	0x14008c41c	version not stated
-emotes.rs	146	wave	unknown	0x140091658	version not stated
-emotes.rs	211	jumped	unknown	0x1400b5394	version not stated
-emotes.rs	246	face_cell	unknown	0x1400e6794	version not stated
-emotes.rs	265	face_particles	unknown	0x1400c50c4	version not stated
-emotes.rs	335	wave	unknown	0x1400c0fd4	version not stated
-emotes.rs	371	dance	unknown	0x1400c10f0	version not stated
-emotes.rs	392	dab	unknown	0x1400d5f8c	version not stated
-emotes.rs	405	dab	unknown	0x1400d64bc	version not stated
-emotes.rs	413	sleep	unknown	0x1400c2bf0	version not stated
-emotes.rs	429	nod	unknown	0x1400c2e54	version not stated
-emotes.rs	429	nod	unknown	0x1400c3588	version not stated
-emotes.rs	440	cheer	unknown	0x1400c2628	version not stated
-emotes.rs	456	shower	unknown	0x1400c285c	version not stated
-emotes.rs	484	facepalm	unknown	0x1400c3724	version not stated
-emotes.rs	504	omg	unknown	0x1400c3a44	version not stated
-emotes.rs	530	shrug	unknown	0x1400c3084	version not stated
-emotes.rs	548	fold	unknown	0x1400c329c	version not stated
-emotes.rs	587	roll_eyes	unknown	0x1400c45d8	version not stated
-emotes.rs	598	furious	unknown	0x1400c4748	version not stated
+emotes.rs	76	from_action	unknown	0x14024fde8	version not stated
+emotes.rs	89	from_speech	unknown	0x1402459fc	version not stated
+emotes.rs	130	default	unknown	0x1402d3d58	version not stated
+emotes.rs	156	float	unknown	0x14008c478	version not stated
+emotes.rs	160	int	unknown	0x14008c444	version not stated
+emotes.rs	160	int	unknown	0x14008c41c	version not stated
+emotes.rs	166	wave	unknown	0x140091658	version not stated
+emotes.rs	213	act_for	5.63	0x1403bf760	FUN_1403bf760
+emotes.rs	224	act_for	5.63	0x1403d9870	FUN_1403d9870
+emotes.rs	245	jumped	unknown	0x1400b5394	version not stated
+emotes.rs	280	face_cell	unknown	0x1400e6794	version not stated
+emotes.rs	299	face_particles	unknown	0x1400c50c4	version not stated
+emotes.rs	374	wave	unknown	0x1400c0fd4	version not stated
+emotes.rs	410	dance	unknown	0x1400c10f0	version not stated
+emotes.rs	431	dab	unknown	0x1400d5f8c	version not stated
+emotes.rs	444	dab	unknown	0x1400d64bc	version not stated
+emotes.rs	534	dance3	5.63	0x1403fb380	FUN_1403fb380
+emotes.rs	590	sleep	unknown	0x1400c2bf0	version not stated
+emotes.rs	606	nod	unknown	0x1400c2e54	version not stated
+emotes.rs	606	nod	unknown	0x1400c3588	version not stated
+emotes.rs	617	cheer	unknown	0x1400c2628	version not stated
+emotes.rs	633	shower	unknown	0x1400c285c	version not stated
+emotes.rs	661	facepalm	unknown	0x1400c3724	version not stated
+emotes.rs	681	omg	unknown	0x1400c3a44	version not stated
+emotes.rs	707	shrug	unknown	0x1400c3084	version not stated
+emotes.rs	725	fold	unknown	0x1400c329c	version not stated
+emotes.rs	764	roll_eyes	unknown	0x1400c45d8	version not stated
+emotes.rs	775	furious	unknown	0x1400c4748	version not stated
 hazard_replay.rs	55	timed_hazards_match_every_recorded_native_update	5.62	0x140b0ab70	no 5.62 name map
 hazards.rs	24	cycle	5.62	0x140b0ab70	no 5.62 name map
 hazards.rs	104	timed_frame	5.62	0x140a55894	no 5.62 name map
