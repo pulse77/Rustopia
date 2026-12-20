@@ -492,11 +492,12 @@ impl Session {
             _ => 0,
         }
         .min(60_000);
-        let to = if scale == 10000. {
-            if self.doors.wide { 4. } else { 2. }
-        } else {
-            scale.clamp(0.01, 64.)
-        };
+        // 5.43 GameLogicComponent::OnZoomCamera 140bc6090: 10000 asks for the best zoom for the
+        // screen (here 2, or 4 on wide screens). The rememberZoom/zoomSave branch is not modelled.
+        let best: f32 = if self.doors.wide { 4. } else { 2. };
+        let to = if scale == 10000. { best } else { scale.clamp(0.01, 64.) };
+        // The current scale is raised to at least half the best zoom before the ease starts.
+        self.avatars.zoom = self.avatars.zoom.max(best * 0.5);
         if ms == 0 {
             self.doors.zoom = None;
             self.avatars.zoom = to;
@@ -518,9 +519,10 @@ impl Session {
             self.avatars.zoom = z.to;
             self.doors.zoom = None;
         } else {
-            // Capture specifies duration only. Linear interpolation is provisional.
-            self.avatars.zoom =
-                z.from + (z.to - z.from) * elapsed.as_secs_f32() / z.duration.as_secs_f32();
+            // ScaleEntity(..., INTERPOLATE_SMOOTHSTEP): Variant::Interpolate (5.43 14129af20)
+            // uses t' = (3 - 2t) t t.
+            let t = elapsed.as_secs_f32() / z.duration.as_secs_f32();
+            self.avatars.zoom = z.from + (z.to - z.from) * (3. - 2. * t) * t * t;
         }
     }
 }

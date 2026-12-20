@@ -544,3 +544,20 @@ fn a_bomb_within_one_tile_kills_the_local_avatar_and_explodes_there() {
     assert!(local.dead);
     assert_eq!(local.contact_death, Some([tx as i32, ty as i32]));
 }
+
+#[test]
+fn camera_zoom_starts_at_half_the_best_zoom_and_eases_with_smoothstep() {
+    // 5.43 OnZoomCamera 140bc6090; Variant::Interpolate 14129af20 INTERPOLATE_SMOOTHSTEP.
+    let mut s = session();
+    s.profile = crate::protocol::ProtocolVersion::Modern562;
+    spawn(&mut s, 1, true, 32.);
+    s.tick(s.clock).unwrap();
+    s.avatars.zoom = 0.5;
+    let start = s.clock;
+    rpc_list(&mut s, -1, -1, "OnZoomCamera", vec![Variant::Float(4.), Variant::UInt(1000)]);
+    assert_eq!(s.avatars.zoom, 1.);
+    s.tick(start + std::time::Duration::from_millis(250)).unwrap();
+    assert!((s.avatars.zoom - 1.46875).abs() < 1e-4, "{}", s.avatars.zoom);
+    s.tick(start + std::time::Duration::from_millis(1000)).unwrap();
+    assert_eq!(s.avatars.zoom, 4.);
+}

@@ -109,8 +109,10 @@ pub(crate) fn ambience(world: &World, active: u16) -> Option<&'static str> {
     }
 }
 /// These read tile settings, so a repeated callback for the same ID still refreshes.
+/// GameLogicComponent::OnSetCurrentWeather (5.43 140bc18f0, 5.63 14055ee10): a repeated
+/// weather in mask 0x60430000000 (28, 29, 34, 41, 42) or 82 re-inits and plays terraform.wav.
 pub(crate) fn refreshes(id: u16) -> bool {
-    matches!(id, 28 | 29 | 34 | 41 | 42)
+    matches!(id, 28 | 29 | 34 | 41 | 42 | 82)
 }
 
 /// Items a scene draws that may not be placed anywhere in the world.

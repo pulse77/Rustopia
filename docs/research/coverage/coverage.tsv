@@ -8544,7 +8544,7 @@ GameLogicComponent	GetFirstPlayerInRange	0x140bb0ec0	0x14054dd00			0
 GameLogicComponent	GetGrowtokens	0x140bb1030	0x14054de70			0		
 GameLogicComponent	GetInventoryData	0x140bb1150				0		
 GameLogicComponent	GetLocalPlayer	0x140bb11a0	0x14054e180?	0x1401a9618		0		
-GameLogicComponent	GetMaxZoom	0x140bb11d0	0x14054e1b0			0		
+GameLogicComponent	GetMaxZoom	0x140bb11d0	0x14054e1b0		covered	0		5.43 0x140bb11d0: constant 8.8 (0x410ccccd) (review 2026-12-20, static; Rust zoom limits not re-derived)
 GameLogicComponent	GetMaxZoomForThisScreenSize	0x140bb11e0	0x14054e1c0?	0x1401ab3d8?		0		
 GameLogicComponent	GetObjectMap	0x140bb12f0	0x14054e2a0			0		
 GameLogicComponent	GetPacketWatcher	0x140bb1300	0x14054e2b0?			0		
@@ -8590,7 +8590,7 @@ GameLogicComponent	KillTradeMenu	0x140bb5720	0x140552ba0?	0x1401a9560?		0
 GameLogicComponent	KillWorld	0x140bb57c0	0x140552bf0?	0x14021dd18?		0		
 GameLogicComponent	LogGamePacketCounter	0x140bb5900	0x140552cf0	0x1401b48d8		0		
 GameLogicComponent	MessageHandlerT4	0x140bb5c00	0x140553010?	0x1401aa9f8?		0		
-GameLogicComponent	ModExistingZoom	0x140bb5cd0	0x1405530e0	0x1401a9990?		0		
+GameLogicComponent	ModExistingZoom	0x140bb5cd0	0x1405530e0	0x1401a9990?	partial	0		5.43 0x140bb5cd0 (5.63 0x1405530e0): new = current + delta (additive), floored at 0.16 (0.1 on 320x240 screens), or at half the best zoom for non-moderators, capped at 8.8, eased over 400 ms INTERPOLATE_EASE_TO (or set at once), then saved to App var zoomSave. Rust zoom_by multiplies, keeps the 8.8 cap and deliberately allows zooming out to 0.01; no ease or zoomSave (review 2026-12-20, static)
 GameLogicComponent	OnAchievementCompleted	0x140bb5e90				0		
 GameLogicComponent	OnAchievementListLogon	0x140bb5eb0				0		
 GameLogicComponent	OnAchievementProgress	0x140bb5ec0				0		
@@ -8662,11 +8662,11 @@ GameLogicComponent	OnResetInventoryPosRequest	0x140bbf7e0				0
 GameLogicComponent	OnRestorePurchases	0x140bbf7f0	0x14055c8b0?	0x1401aaeb8?		0		
 GameLogicComponent	OnSDBroadcast	0x140bbf820	0x14055c8e0	0x1401aca18		0		
 GameLogicComponent	OnSendIAPConfirmation	0x140bc12c0	0x14055e790			0		
-GameLogicComponent	OnSetBaseWeather	0x140bc1300	0x14055e7d0	0x1401b11dc?		0		
+GameLogicComponent	OnSetBaseWeather	0x140bc1300	0x14055e7d0	0x1401b11dc?	covered	0		5.43 0x140bc1300 (5.63 0x14055e7d0) vs session.rs: base weather stored, re-init only when the active weather changes, no sound. The InitWeather background setup itself is weather.rs/weather_sim.rs (review 2026-12-20, static)
 GameLogicComponent	OnSetBetaMode	0x140bc13a0	0x14055e870	0x1401b0da0		0		
 GameLogicComponent	OnSetBetaSilent	0x140bc14d0	0x14055e9a0?			0		
 GameLogicComponent	OnSetBux	0x140bc15d0		0x1401ae650		0		
-GameLogicComponent	OnSetCurrentWeather	0x140bc18f0	0x14055ee10?	0x1401b1350?		0		
+GameLogicComponent	OnSetCurrentWeather	0x140bc18f0	0x14055ee10?	0x1401b1350?	covered	4	weather.rs:112 refreshes	5.43 0x140bc18f0 / 5.63 0x14055ee10 vs session.rs weather callback: active weather recomputed, 0<->4 swaps silent with base 0, repeated weather in 28/29/34/41/42/82 re-inits, InitWeather + audio/terraform.wav otherwise. 82 was missing from weather::refreshes until 2026-12-20 (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 GameLogicComponent	OnSetDungeonToken	0x140bc1a60			n/a	0		5.43 0x140bc1a60: gated by CheckServerProtocol() >= 999999, so it always zeroes m_dungeonTokens and returns on real servers (review 2026-12-20, static)
 GameLogicComponent	OnSetMissionTimer	0x140bc1b40	0x14055f190?		missing	0		5.43 0x140bc1b40: slot 1 seconds and slot 2 text; 0 hides the GameMenu timer, else ShowTimer, then UpdateExtraTextOverTimer. Rust has no mission timer HUD element (review 2026-12-20, static)
 GameLogicComponent	OnSetRoleSkinsAndTitles	0x140bc1c70				0		
@@ -8700,7 +8700,7 @@ GameLogicComponent	OnUpdateThanksGivingBossUI	0x140bc5a20	0x140563360			0
 GameLogicComponent	OnWinterRallyRequest	0x140bc5f40				0		
 GameLogicComponent	OnWorldMenuFTUEMessageRequest	0x140bc6050				0		
 GameLogicComponent	OnWrongDetails	0x140bc6080				0		
-GameLogicComponent	OnZoomCamera	0x140bc6090	0x140563980?	0x1401a9168?		0		
+GameLogicComponent	OnZoomCamera	0x140bc6090	0x140563980?	0x1401a9168?	partial	0		5.43 0x140bc6090 (5.63 0x140563980?) vs doors.rs start_zoom/advance_zoom: 10000 picks the best zoom (Rust 2, or 4 wide; GetBestWorldZoomForThisScreenSize is not ported), the current scale is raised to half the best zoom first, and the ease is ScaleEntity INTERPOLATE_SMOOTHSTEP ((3 - 2t) t t, Variant::Interpolate 14129af20) over slot 2 ms (player_tests camera_zoom_starts...). Not done: the rememberZoom/zoomSave branch (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 GameLogicComponent	PVESendPlayerDamagePacket	0x140bc6500	0x140563e00?			0		
 GameLogicComponent	PlayPositioned	0x140bc6590	0x1412111e0?	0x1401a8bf8?	cited	2	sound.rs:20 -; sound.rs:27 positioned_volume	
 GameLogicComponent	PlaySoundAsMusic	0x140bc68d0	0x140c0c6e0?	0x1401a8f24?		0		

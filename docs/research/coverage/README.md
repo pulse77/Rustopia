@@ -153,3 +153,7 @@ make adventure-collision item 13014 solid only during a respawn timeout (collisi
 look), and `OnReceivedTodaysDate` (stored). Rows also record why the currency, mission timer,
 storyline, chat tab and item effect callbacks are still missing. `OnSetDungeonToken` is n/a: it
 is gated on a protocol number no server sends.
+
+Camera and weather: `OnZoomCamera` now raises the current zoom to half the best zoom and eases
+with Proton's smoothstep instead of linearly; `OnSetCurrentWeather` also refreshes a repeated
+weather 82, which `weather::refreshes` had left out.
