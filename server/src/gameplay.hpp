@@ -180,7 +180,24 @@ struct World {
         splice_recipes=std::move(loaded); // Commit only after the complete table validates.
     }
     static constexpr uint16_t water=0x400, fire=0x1000;
-    uint64_t next_fire_update=0;
+    uint64_t next_fire_update=0, next_hourly=0;
+    // OnHourlyMaint @00588e30: these tiles vanish 86 400 s after placement.
+    static bool timed_tile(uint16_t id) { return id==2302 || id==3554 || id==3682; }
+    std::map<size_t,uint64_t> timed_tiles;
+    void hourly_maintenance(Result& r,uint64_t now) {
+        for(auto it=timed_tiles.begin();it!=timed_tiles.end();) {
+            const auto index=it->first;
+            if(!timed_tile(foreground[index])) { it=timed_tiles.erase(it); continue; }
+            if(now-it->second<86400000ull) { ++it; continue; }
+            foreground[index]=0; damage.erase(index);
+            if(auto tile=fixture_tiles.find(index); tile!=fixture_tiles.end()) {
+                tile->second.extra.clear(); tile->second.flags&=uint16_t(2|water);
+                if(!tile->second.flags && !tile->second.parent) fixture_tiles.erase(tile);
+            }
+            r.packets.push_back(lock_update(index,now));
+            it=timed_tiles.erase(it);
+        }
+    }
     std::vector<size_t> burning() const {
         std::vector<size_t> out;
         for(const auto& [i,tile]:fixture_tiles) if(tile.flags&fire) out.push_back(i);
@@ -410,6 +427,7 @@ struct World {
     Result tick(uint64_t now=clock_ms()) {
         Result r;
         if(now>=next_fire_update) { if(next_fire_update) update_fires(r,now); next_fire_update=now+8000; }
+        if(now>=next_hourly) { if(next_hourly) hourly_maintenance(r,now); next_hourly=now+3600000; }
         for(auto& entry:trees) {
             auto& tree=entry.second;
             if(!tree.mature_sent && tree_age(tree,now)>=tree.duration) {
@@ -874,6 +892,7 @@ struct World {
             damage.erase(size_t(y*100+x));
             // Actor's client consumes one item when handling subtype 3 placement.
             r.packets.push_back(tile_change(3,x,y,item,int32_t(actor)));
+            if(timed_tile(uint16_t(item))) timed_tiles[index]=now;
             if(action==36) {                                 // dice extra type 8: face byte
                 auto& tile=fixture_tiles[index]; tile.extra={8,0}; tile.flags|=1;
                 r.packets.push_back(lock_update(index,now));

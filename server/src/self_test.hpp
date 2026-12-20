@@ -317,6 +317,11 @@ static int self_test() {
                     burn.set_fire(2550,true); burn.foreground[0]=3072;
                     for(int i=0;i<40;++i) burn.update_fires(spread,1000);
                     check(burn.burning().empty(),"firehouse puts fires out");
+                    burn.foreground[3000]=2302; burn.timed_tiles[3000]=1000;
+                    gameplay::Result maint; burn.hourly_maintenance(maint,1000+86399999ull);
+                    check(burn.foreground[3000]==2302,"timed tile kept for a day");
+                    burn.hourly_maintenance(maint,1000+86400000ull);
+                    check(burn.foreground[3000]==0 && burn.timed_tiles.empty(),"timed tile removed after a day");
                 }
             }
             area.set_lock(2030,202,71,{72,-140},false,0x01);
