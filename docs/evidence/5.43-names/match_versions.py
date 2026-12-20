@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: MIT
 """Propose 5.63 function names from the 5.43 PDB-named program (x64 to x64).
 
-Inputs: two ExportFunctionFeatures.java outputs (5.43 = source with PDB names,
-5.63 = target dump) and the two mapped images (file offset = RVA), which are
-used to disassemble each function. Nothing here touches Ghidra;
+Inputs: two feature files (5.43 = source with PDB names, 5.63 = target dump)
+from function_features.py, which already carry the code hashes. Files from
+ExportFunctionFeatures.java also work if --src-image/--dst-image give the
+mapped images (file offset = RVA) to hash each function's [entry, entry+size). Nothing here touches Ghidra;
 ApplyFunctionMatches.java applies the result.
 
 Unlike the Android 4.13 -> Windows matcher, both sides are MSVC x64 code, so
@@ -28,8 +29,9 @@ Output: matches.tsv in the match_functions.py format, with a header naming
 the source and the tag ApplyFunctionMatches.java should use.
 
 Usage:
-  python match_versions.py src.jsonl src.bin dst.jsonl dst.bin --output matches.tsv
+  python match_versions.py src.jsonl dst.jsonl --output matches.tsv
          [--truth truth.tsv] [--crosscheck android-matches.tsv]
+         [--src-image src.bin --dst-image dst.bin]
 """
 import argparse
 from collections import Counter, defaultdict
@@ -134,6 +136,26 @@ def accept(scores, evidence):
     return matches
 
 
+def strict_similarity(a, b):
+    """Size similarity for propagation, 0 when the pair is implausible.
+
+    Replaces match_functions.size_similarity (tuned for ARM vs x64): both sides
+    are MSVC x64 here, so sizes must be within --min-size-ratio, and two
+    functions that both reference strings must share one. Spot checks of the
+    loose version paired e.g. a 2.6 KB console handler with a 1.2 KB one.
+    """
+    small, large = sorted((max(a['size'], 1), max(b['size'], 1)))
+    ratio = small / large
+    if ratio < MIN_SIZE_RATIO:
+        return 0
+    if a['strings'] and b['strings'] and not set(a['strings']) & set(b['strings']):
+        return 0
+    return ratio
+
+
+MIN_SIZE_RATIO = 0.6
+
+
 def last(name):
     return name.split('::')[-1]
 
@@ -148,26 +170,33 @@ def read_tsv(path):
 
 
 def main():
+    global MIN_SIZE_RATIO
     p = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     p.add_argument('src_jsonl', type=Path)
-    p.add_argument('src_image', type=Path)
     p.add_argument('dst_jsonl', type=Path)
-    p.add_argument('dst_image', type=Path)
+    p.add_argument('--src-image', type=Path)
+    p.add_argument('--dst-image', type=Path)
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--truth', type=Path)
     p.add_argument('--crosscheck', type=Path, help='earlier matches.tsv for the same 5.63 program')
     p.add_argument('--min-size', type=int, default=24)
+    p.add_argument('--min-size-ratio', type=float, default=MIN_SIZE_RATIO)
     p.add_argument('--source-label', default='5.43 PDB')
     p.add_argument('--tag', default='pdb543-match-')
     args = p.parse_args()
 
     s_header, src = mf.load(args.src_jsonl)
     d_header, dst = mf.load(args.dst_jsonl)
-    add_hashes(src, args.src_image, int(s_header['image_base'], 16))
-    add_hashes(dst, args.dst_image, int(d_header['image_base'], 16))
+    for funcs, image, header in ((src, args.src_image, s_header), (dst, args.dst_image, d_header)):
+        if 'exact' not in next(iter(funcs.values())):
+            if not image:
+                raise SystemExit('features lack code hashes: pass --src-image/--dst-image')
+            add_hashes(funcs, image, int(header['image_base'], 16))
     scores, evidence = anchor_scores(src, dst, args.min_size)
     matches = accept(scores, evidence)
     anchors = len(matches)
+    MIN_SIZE_RATIO = args.min_size_ratio
+    mf.size_similarity = strict_similarity
     rounds = mf.propagate(src, dst, matches, scores)
 
     with args.output.open('w', encoding='utf-8', newline='\n') as out:

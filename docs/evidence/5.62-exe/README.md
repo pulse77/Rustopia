@@ -132,7 +132,7 @@ All of them compile against Ghidra 12.1.4.
 | 4. Hidden imports and redirects | `emulate_xps_stubs.py --callsites xps-callsites.tsv` → `ApplyDumpImports.java` | `pip install unicorn` | `xps-stubs.tsv` |
 | 5. Function fingerprints | `ExportFunctionFeatures.java` (read-only), once per program | Both programs analyzed; run after steps 1 and 4 so import names are included | `android.jsonl`, `windows.jsonl` |
 | 6. Matching | `match_functions.py android.jsonl windows.jsonl --output matches.tsv --truth truth.tsv` | Nothing extra | `matches.tsv` + accuracy on known pairs |
-| 7. Apply names | `ApplyFunctionMatches.java` (high confidence first) | Reviewed `matches.tsv` | Renamed functions tagged `android-match-*` |
+| 7. Apply names | `ApplyFunctionMatches.java` (high confidence first); `ApplyNameMatches.java` is its generalized successor | Reviewed `matches.tsv` | Renamed functions tagged `android-match-*` |
 
 Safeguards:
 
@@ -154,6 +154,10 @@ unmatched. Accuracy on the real programs is unknown until step 6 runs with a tru
 - **ARM and x64 code differ.** Size and constant evidence is therefore approximate across the two.
 - **Functions changed between 4.13 and 5.63.** Some will not match, or only at medium confidence.
 - **Virtualized functions cannot be read** on Windows; for those, use Android code instead.
+
+**Superseded for 5.63 names (2026-12-20):** 9,007 functions now carry 5.43 PDB names
+(`pdb543-match-high`), which replace Android guesses where both exist. See
+`../5.43-names/README.md`.
 
 ## Protector census, 5.63 dump (2026-12-18, `emulate_xps_stubs.py --static-only`)
 
