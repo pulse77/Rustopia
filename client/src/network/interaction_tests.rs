@@ -1567,3 +1567,43 @@ fn raymans_fist_sends_one_punch_on_release() {
     assert!(s.edit_tile([2, 1]).unwrap());
     assert!(s.take_outgoing().is_some());
 }
+
+#[test]
+fn remote_punch_on_the_local_tile_knocks_back_and_reports_the_hit() {
+    // 5.43 OnPunched 140b7d0b0 via SetVisualState; 5.63 0x14051c830 packet 0x17.
+    let mut s = session();
+    let local_id = s.avatars.local_id.unwrap();
+    let at = s.avatars.local().unwrap().position;
+    let tile = [((at[0] + 10.) / 32.) as i32, ((at[1] + 15.) / 32.) as i32];
+    let mut remote = s.avatars.local().unwrap().clone();
+    remote.net_id = 2;
+    remote.local = false;
+    remote.position = [at[0] - 64., at[1]];
+    remote.extra.knockback_power = 300.;
+    s.avatars.actors.insert(2, remote);
+    while s.take_outgoing().is_some() {}
+    let mut punch = packet(0, 2);
+    integer(&mut punch, 12, 0x200);
+    integer(&mut punch, 24, (at[0] - 64.).to_bits() as i32);
+    integer(&mut punch, 28, at[1].to_bits() as i32);
+    integer(&mut punch, 44, tile[0]);
+    integer(&mut punch, 48, tile[1]);
+    s.receive(&punch, Duration::from_millis(60)).unwrap();
+    let local = &s.avatars.actors[&local_id];
+    assert!((local.velocity[0] - 300.).abs() < 0.01, "{:?}", local.velocity);
+    let sent: Vec<_> = std::iter::from_fn(|| s.take_outgoing()).collect();
+    let reply = sent.iter().find(|p| p[4] == 0x17).expect("hit report");
+    assert_eq!(i32::from_le_bytes(reply[12..16].try_into().unwrap()), 2);
+    let width = s.world.as_ref().unwrap().width as i32;
+    assert_eq!(i32::from_le_bytes(reply[24..28].try_into().unwrap()), tile[1] * width + tile[0]);
+
+    // A music punch, or a frozen target, is not a hit.
+    while s.take_outgoing().is_some() {}
+    s.avatars.actors.get_mut(&2).unwrap().extra.punch_type = 18;
+    s.receive(&punch, Duration::from_millis(80)).unwrap();
+    assert!(std::iter::from_fn(|| s.take_outgoing()).all(|p| p[4] != 0x17));
+    s.avatars.actors.get_mut(&2).unwrap().extra.punch_type = 0;
+    s.avatars.actors.get_mut(&local_id).unwrap().set_freeze_state(1);
+    s.receive(&punch, Duration::from_millis(100)).unwrap();
+    assert!(std::iter::from_fn(|| s.take_outgoing()).all(|p| p[4] != 0x17));
+}

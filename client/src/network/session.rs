@@ -1066,12 +1066,7 @@ impl Session {
                     let primary = crate::interaction::integer(update.payload, 20)? as u32;
                     let secondary = crate::interaction::integer(update.payload, 12)? as u32;
                     actor.apply_character_state([primary, secondary], values);
-                    // 5.63 140521954: hair dye +0x2c, eye colour +0x30, pupil colour +0x08.
-                    // A short packet keeps the previous colours.
-                    let colour = |at| crate::interaction::integer(update.payload, at).ok().map(|v| v as u32);
-                    if let (Some(hair_dye), Some(eyes), Some(pupils)) = (colour(0x2c), colour(0x30), colour(8)) {
-                        actor.pose.appearance = crate::avatar_animation::Appearance { hair_dye, eyes, pupils };
-                    }
+                    actor.extra.punch_type = update.payload[1];
                 }
                 self.parameter_blocks.insert(update.net_id, values);
                 Ok(())
@@ -1445,6 +1440,7 @@ impl Session {
                         }
                     }
                 }
+                self.remote_punch(update.net_id, update.payload)?;
                 Ok(())
             }
             Message::Update(update)
@@ -1460,6 +1456,45 @@ impl Session {
             }
             _ => Ok(()),
         }
+    }
+    /// 5.63 SetVisualState punch branch (0x14051c830, 5.43 140b8d020): a remote punch (0x200)
+    /// whose tile overlaps the local avatar's rect calls OnPunched and reports the hit with
+    /// packet 0x17 (puncher net id at 8, tile index at 20). Music (18) and neutron beam (69)
+    /// punches never hit. The punch-power release path (0x800000) is not modelled.
+    fn remote_punch(&mut self, net_id: i32, payload: &[u8]) -> Result<(), String> {
+        let flags = crate::interaction::integer(payload, 12)? as u32;
+        let (Some(world), Some(local_id)) = (&self.world, self.avatars.local_id) else {
+            return Ok(());
+        };
+        if flags & 0x200 == 0 || net_id == local_id {
+            return Ok(());
+        }
+        let Some(puncher) = self.avatars.actors.get(&net_id) else {
+            return Ok(());
+        };
+        if matches!(puncher.extra.punch_type, 18 | 69) {
+            return Ok(());
+        }
+        let (from, power, kind) = (puncher.position, puncher.extra.knockback_power, puncher.extra.punch_type);
+        let tile = [crate::interaction::integer(payload, 44)?, crate::interaction::integer(payload, 48)?];
+        let Ok(index) = crate::interaction::index(world, tile) else {
+            return Ok(());
+        };
+        let jammed = world.tiles.iter().find(|t| t.foreground == 226).is_some_and(|t| t.flags & 0x40 != 0);
+        let Some(local) = self.avatars.actors.get_mut(&local_id) else {
+            return Ok(());
+        };
+        if local.state[0] & 1 != 0
+            || local.freeze_state != 0
+            || !crate::hazards::overlaps_tile(local.position, local.size, tile)
+        {
+            return Ok(());
+        }
+        local.on_punched(from, power, kind, jammed);
+        let mut packet = crate::interaction::request(0x17, index as u32, [0.; 2], [0; 2]);
+        packet[12..16].copy_from_slice(&net_id.to_le_bytes());
+        self.outgoing.push_back(packet);
+        Ok(())
     }
     /// Schedule a callback `delay` ms from now. Multiple delayed events per player can
     /// arrive in one poll, so queue depth and retained strings are bounded independently.

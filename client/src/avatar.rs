@@ -297,6 +297,10 @@ pub struct AvatarExtra {
     pub pure_being: u8,
     /// OnHitVFX 140b7a930: the item whose hit particle plays for 3 s (8 s for 10578).
     pub hit_effect_item: i32,
+    /// SetCharacterState 140b8b6c0: m_knockBackPower (packet pos.y, offset 28) and
+    /// m_punchType (header byte 1), read when this avatar punches someone.
+    pub knockback_power: f32,
+    pub punch_type: u8,
     /// m_audioTimer: OnPaintTile 140b7bcd0 and OnTileBePaintballed 140b7eac0 play
     /// audio/thwoop.wav at most every 150 ms (pose clock, ms).
     pub audio_timer: u64,
@@ -406,6 +410,29 @@ impl Player {
             speed_limit: values[3].clamp(0.01, 1000.),
             gravity: values[4],
         });
+        self.extra.knockback_power = values[2];
+    }
+    /// 5.43 NetAvatar::OnPunched 140b7d0b0 (5.63 140510c40), run on the local avatar when a
+    /// remote punch lands on it. `jammed` is an enabled Punch Jammer. The knockback replaces
+    /// the velocity, scaled by 0.75 for a few hand and shirt items and clamped to 12000.
+    /// Not modelled: the hat-6300 exception while render action 13 is shown, and
+    /// AvatarRenderData::OnGotPunched.
+    pub fn on_punched(&mut self, from: [f32; 2], power: f32, punch_type: u8, jammed: bool) {
+        if !jammed {
+            let d = [self.position[0] - from[0], self.position[1] - from[1]];
+            let length = (d[0] * d[0] + d[1] * d[1]).sqrt();
+            let d = if length > 0. { [d[0] / length, d[1] / length] } else { d };
+            let scale = if matches!(self.clothing[5], 3160 | 8498 | 9366) || self.clothing[1] == 7948 {
+                0.75
+            } else {
+                1.
+            };
+            if punch_type == 177 {
+                return;
+            }
+            self.velocity = d.map(|v| (power * v * scale).clamp(-12000., 12000.));
+        }
+        self.pending_flags |= 0x1800;
     }
 
     pub fn spawn(bytes: &[u8]) -> Result<Self, String> {
@@ -626,8 +653,11 @@ impl Player {
     }
     /// OnTouchedDeadly (5.63 1405134f0): freeze 2, OnKilled, and the caller sends
     /// `action|respawn_spike` with this tile. Only the first touch counts until respawn.
+    /// 5.43 OnTouchedDeadly 140b7f690 (5.63 1405134f0): only the freeze state gates it, so a
+    /// server-killed avatar that is not frozen still asks to respawn. The airlock (6398) death
+    /// animation and Tile::DeathByMe statistics are not modelled.
     pub(crate) fn touched_deadly(&mut self, at: [i32; 2]) {
-        if self.dead {
+        if self.freeze_state != 0 {
             return;
         }
         self.set_freeze_state(2);

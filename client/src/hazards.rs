@@ -91,7 +91,7 @@ fn center_tile(world: &World, position: [f32; 2], size: [f32; 2]) -> Option<usiz
 
 /// Strict 32x32 tile rectangle overlap, matching the native `DoesWorldRectCollide`
 /// gate and the ordinary contact checks in `avatar.rs`.
-fn overlaps_tile(position: [f32; 2], size: [f32; 2], tile: [i32; 2]) -> bool {
+pub(crate) fn overlaps_tile(position: [f32; 2], size: [f32; 2], tile: [i32; 2]) -> bool {
     let left = tile[0] as f32 * 32.;
     let top = tile[1] as f32 * 32.;
     position[0] + size[0] > left
@@ -567,12 +567,20 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn dead_local_avatar_is_not_killed_twice() {
+    fn frozen_local_avatar_is_not_killed_twice() {
+        // 5.43 OnTouchedDeadly 140b7f690 returns while frozen; being dead alone does not stop it.
+        let (mut world, items, mut avatars) = scene();
+        world.tiles[tile_index([32., 98.])].effect_timer = Duration::from_millis(11_500);
+        let player = avatars.actors.get_mut(&1).unwrap();
+        player.killed();
+        player.set_freeze_state(2);
+        let (deaths, _) = run(&mut world, &items, &mut avatars, Duration::from_secs(10));
+        assert!(deaths.is_empty());
         let (mut world, items, mut avatars) = scene();
         world.tiles[tile_index([32., 98.])].effect_timer = Duration::from_millis(11_500);
         avatars.actors.get_mut(&1).unwrap().killed();
         let (deaths, _) = run(&mut world, &items, &mut avatars, Duration::from_secs(10));
-        assert!(deaths.is_empty());
+        assert_eq!(deaths.len(), 1);
     }
 
     #[test]
