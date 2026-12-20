@@ -296,6 +296,26 @@ static int self_test() {
                 const auto milked=rules.edit(10,20,18,cows,7,1000,7);
                 unsigned milk=0; for(const auto& [uid,d]:rules.drops) if(d.item==868) milk+=d.amount;
                 check(milked.xp==1 && milk>=1 && milk<=3 && rules.provider_tiles[2010].initial_age<14400,"provider yield and regrowth");
+                // Dice (action 36): extra type 8 on placement, a new face 0-5 on each hit.
+                rules.item_actions[456]=36; check(cows.add(456,1),"dice inventory");
+                rules.edit(12,20,456,cows,7,1000,7);
+                check(rules.fixture_tiles.at(2012).extra==wire::Bytes{8,0},"dice placed with extra 8");
+                rules.edit(12,20,18,cows,7,1200,7);
+                check(rules.fixture_tiles.at(2012).extra.size()==2 && rules.fixture_tiles.at(2012).extra[1]<6,"dice roll");
+                // Fires: spread to blocks only, a Firehouse puts them out.
+                {
+                    gameplay::World burn; burn.item_actions.assign(5000,17); burn.item_flags.assign(5000,0);
+                    for(int x=40;x<60;++x) for(int y=20;y<30;++y) burn.foreground[size_t(y*100+x)]=2;
+                    burn.set_fire(2550,true);
+                    gameplay::Result spread;
+                    for(int i=0;i<60;++i) burn.update_fires(spread,1000);
+                    bool only_blocks=true;
+                    for(auto i:burn.burning()) only_blocks&=burn.foreground[i]==2;
+                    check(only_blocks,"fire stays on blocks");
+                    burn.set_fire(2550,true); burn.foreground[0]=3072;
+                    for(int i=0;i<40;++i) burn.update_fires(spread,1000);
+                    check(burn.burning().empty(),"firehouse puts fires out");
+                }
             }
             area.set_lock(2030,202,71,{72,-140},false,0x01);
             check(area.lock_at(2030)->flags==0x01 && area.lock_at(2030)->access.back()==-140,"lock flags and negative BPM entry");

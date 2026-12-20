@@ -176,7 +176,51 @@ struct World {
         }
         splice_recipes=std::move(loaded); // Commit only after the complete table validates.
     }
-    static constexpr uint16_t water=0x400;
+    static constexpr uint16_t water=0x400, fire=0x1000;
+    uint64_t next_fire_update=0;
+    std::vector<size_t> burning() const {
+        std::vector<size_t> out;
+        for(const auto& [i,tile]:fixture_tiles) if(tile.flags&fire) out.push_back(i);
+        return out;
+    }
+    void set_fire(size_t index,bool on) {
+        auto& tile=fixture_tiles[index];
+        tile.flags=uint16_t(on?(tile.flags|fire):(tile.flags&~fire));
+        if(!tile.flags && !tile.parent && tile.extra.empty()) fixture_tiles.erase(index);
+    }
+    // GameWorld::UpdateFires @0059fd60, every 8 000 ms.
+    void update_fires(Result& r,uint64_t now) {
+        auto fires=burning();
+        if(fires.empty()) return;
+        if(std::count(foreground.begin(),foreground.end(),uint16_t(3072))) {
+            // A Firehouse puts out up to 8 fires per pass.
+            for(size_t n=0;n<8 && !fires.empty();++n) {
+                const auto pick=size_t(random(int(fires.size())));
+                set_fire(fires[pick],false); r.packets.push_back(lock_update(fires[pick],now));
+                fires.erase(fires.begin()+long(pick));
+            }
+            return;
+        }
+        const int picks=std::min(10,random_range(1,std::max(1,int(fires.size())/5)));
+        for(int n=0;n<picks && !fires.empty();++n) {
+            const auto index=fires[size_t(random(int(fires.size())))];
+            if(!(fixture_tiles.count(index) && (fixture_tiles.at(index).flags&fire))) continue;
+            if(random(7)==0) { set_fire(index,false); r.packets.push_back(lock_update(index,now)); continue; }
+            if(burning().size()>=200) continue;
+            for(int attempt=0;attempt<3;++attempt) {
+                const int roll=random(10);
+                int x=int(index%100), y=int(index/100);
+                if(roll<2) --x; else if(roll<4) ++x; else if(roll==4) ++y; else if(roll<8) --y; else continue;
+                if(x<0 || x>=100 || y<0 || y>=60) continue;
+                const auto target=size_t(y*100+x);
+                const auto tile=fixture_tiles.find(target);
+                const auto flags=tile==fixture_tiles.end()?0:tile->second.flags;
+                if((!foreground[target] && !background[target]) || (flags&(fire|water)) || is_world_lock(foreground[target])
+                   || area_lock_power(foreground[target]) || foreground[target]==6 || foreground[target]==8) continue;
+                set_fire(target,true); r.packets.push_back(lock_update(target,now));
+            }
+        }
+    }
     struct FixtureTile { uint16_t flags=0,parent=0; wire::Bytes extra; };
     // Authoritative serialized extras/parents; also used by the controlled door fixture.
     std::map<size_t,FixtureTile> fixture_tiles;
@@ -362,6 +406,7 @@ struct World {
     }
     Result tick(uint64_t now=clock_ms()) {
         Result r;
+        if(now>=next_fire_update) { if(next_fire_update) update_fires(r,now); next_fire_update=now+8000; }
         for(auto& entry:trees) {
             auto& tree=entry.second;
             if(!tree.mature_sent && tree_age(tree,now)>=tree.duration) {
@@ -601,6 +646,12 @@ struct World {
                 fixture_tiles[index].flags^=0x100;           // bg action 23 toggles every hit
                 r.packets.push_back(lock_update(index,now));
             }
+            if(fg && fg<item_actions.size() && item_actions[fg]==36) {
+                // ApplyEffectAfterPunchingTile @005a3980: dice (action 36) roll Random(6) on every hit.
+                auto& tile=fixture_tiles[index];
+                tile.extra={8,uint8_t(random(6))}; tile.flags|=1;
+                r.packets.push_back(lock_update(index,now));
+            }
             if(fg==758 && first) {                           // ApplyEffectAfterPunchingTile: roulette
                 static constexpr int reds[]={1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36};
                 const int n=random_range(0,37);
@@ -658,7 +709,8 @@ struct World {
             if(item==822 && action==8) {
                 if(!inventory.remove(822,1)) { r.event="REJECT bucket: missing inventory"; return r; }
                 auto& tile=fixture_tiles[index];
-                tile.flags^=water;
+                if(tile.flags&fire) tile.flags&=uint16_t(~fire);   // a bucket on a fire puts it out
+                else tile.flags^=water;
                 if(!tile.flags && !tile.parent && tile.extra.empty()) fixture_tiles.erase(index);
                 r.personal_packets.push_back(wire::inventory_delta(822,1,0));
                 r.packets.push_back(lock_update(index,now));
@@ -795,7 +847,7 @@ struct World {
             switch(action) {
                 case 6: case 7: case 9: case 11: case 12: case 14: case 16:
                 case 17: case 18: case 21: case 22: case 23: case 24: case 25:
-                case 28: case 29: case 136: break;
+                case 28: case 29: case 36: case 136: break;
                 default: r.event="REJECT place: item requires special gameplay"; return r;
             }
             if(const auto problem=placement_problem(index,uint16_t(item),user); !problem.empty()) {
@@ -819,6 +871,10 @@ struct World {
             damage.erase(size_t(y*100+x));
             // Actor's client consumes one item when handling subtype 3 placement.
             r.packets.push_back(tile_change(3,x,y,item,int32_t(actor)));
+            if(action==36) {                                 // dice extra type 8: face byte
+                auto& tile=fixture_tiles[index]; tile.extra={8,0}; tile.flags|=1;
+                r.packets.push_back(lock_update(index,now));
+            }
             r.inventory_changed=true;
             r.event="PLACE item="+std::to_string(item)+" tile="+std::to_string(x)+","+std::to_string(y);
         }
