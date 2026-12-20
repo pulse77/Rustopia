@@ -577,11 +577,6 @@ static void handle_text(ENetPeer* peer,Session& s,const Options& options,const w
            std::any_of(text.begin(),text.end(),[](unsigned char c){return c<32 || c==127;})) {
             say(peer,"Chat message contains invalid characters."); return;
         }
-        if(text=="/omg" || text=="/troll") {
-            for(auto& entry:room().players) if(!entry.second->ignored.count(s.id))
-                call_target(entry.first,s.id,{wire::Variant::str("OnAction"),wire::Variant::str(text)});
-            return;
-        }
         if(text[0]=='/') {
             // Guest names are not credentials. Admin access is restricted to the
             // loopback peer; the listener itself is also bound to loopback.

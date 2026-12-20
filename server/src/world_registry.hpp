@@ -43,6 +43,7 @@ struct WorldRegistry {
         base.item_rarity=items.rarity;
         base.item_max=items.max_amount;
         base.item_names=items.names;
+        base.configure_providers();
         base.load_wiki_splice_recipes(items.names);
     }
     void open(const std::filesystem::path& directory) {
@@ -94,6 +95,7 @@ struct WorldRegistry {
         room.game=base;
         if(name!="TEST") room.initialized=world_store::load(file(name),room.game,room.specials);
         if(name!="TEST" && !room.initialized && generate) { room.game.generate_default(); room.dirty=true; }
+        room.game.restore_providers(gameplay::World::clock_ms());
         rooms.emplace(name,std::move(room));
         travel::population.emplace(name,0);
         return true;

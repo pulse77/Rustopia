@@ -163,7 +163,11 @@ static bool player_command(ENetPeer* peer, Session& s, const std::string& text) 
         return true;
     }
     if(command=="/msg") { session_rules::private_msg(peer,s,arg,after_arg); return true; }
-    if(command=="/r") { session_rules::reply(peer,s,rest); return true; }
+    if(command=="/r") {
+        if(rest.empty()) say(peer,"Usage: /r <`$your message``> - This will send a private message to the last person who sent you a message. Use /msg to talk to somebody new!");
+        else session_rules::reply(peer,s,rest);
+        return true;
+    }
     if(command=="/go" || command=="/rgo") {
         const auto& mine=session_rules::social_state[s.user_id()];
         const auto target=command=="/go"?mine.broadcast_world:mine.from_world;
@@ -183,7 +187,7 @@ static bool player_command(ENetPeer* peer, Session& s, const std::string& text) 
     if(command=="/radio") {
         auto& mine=session_rules::social_state[s.user_id()];
         mine.radio=!mine.radio;
-        say(peer,mine.radio?"Radio is now `2ON``, you will see broadcasts.":"Radio is now `4OFF``, you won't see broadcasts.");
+        say(peer,mine.radio?"Radio enabled, `2you can now see`` public broadcasts.":"Radio disabled, `4you now won't see`` public broadcasts.");
         return true;
     }
     if(command=="/who") {
@@ -197,13 +201,82 @@ static bool player_command(ENetPeer* peer, Session& s, const std::string& text) 
         return true;
     }
     if(command=="/me") {
-        if(rest.empty()) return true;
+        if(rest.empty()) { say(peer,"`6>> Type `5/me looks around suspiciously`` or any other text, useful for role playing."); return true; }
+        if(session_rules::spam(s,session_rules::rating(rest))) { say(peer,session_rules::spam_text); return true; }
+        const auto line="`p<`#"+s.name+" "+session_rules::clean(rest)+"``p>``";
+        const bool shadow=session_rules::looks_like_bot(rest);
         for(const auto& [other,player]:room().players) if(other->state==ENET_PEER_STATE_CONNECTED && !player->ignored.count(s.id)) {
-            call(other,{wire::Variant::str("OnTalkBubble"),wire::Variant::sint(s.id),wire::Variant::str("`#<"+s.name+" "+rest+">``"),wire::Variant::sint(0)});
-            say(other,"`#<"+s.name+" "+rest+">``");
+            if(shadow && other!=peer) continue;
+            call(other,{wire::Variant::str("OnTalkBubble"),wire::Variant::sint(s.id),wire::Variant::str(line),wire::Variant::sint(0)});
+            say(other,line);
         }
         return true;
     }
+    // OnAction emotes: canonical names and aliases; busy players cannot emote.
+    static const std::map<std::string,std::string> emotes={
+        {"/wave","/wave"},{"/love","/love"},{"/kiss","/love"},{"/troll","/troll"},{"/cheer","/cheer"},
+        {"/sleep","/sleep"},{"/yes","/yes"},{"/omg","/omg"},{"/no","/no"},{"/facepalm","/fp"},{"/fp","/fp"},
+        {"/idk","/idk"},{"/shrug","/idk"},{"/foldarms","/fold"},{"/fa","/fold"},{"/fold","/fold"},{"/stubborn","/fold"},
+        {"/rolleyes","/rolleyes"},{"/eyeroll","/rolleyes"},{"/furious","/furious"},{"/dance","/dance"}};
+    if(const auto emote=emotes.find(command); emote!=emotes.end()) {
+        if(session_rules::busy(s) || s.respawn_at) return true;
+        static const std::set<std::string> filtered={"/no","/fp","/idk","/fold","/rolleyes","/furious","/dance"};
+        if(filtered.count(emote->second) && session_rules::spam(s,1.0)) return true;
+        for(const auto& [other,player]:room().players) if(other->state==ENET_PEER_STATE_CONNECTED && !player->ignored.count(s.id))
+            call_target(other,s.id,{wire::Variant::str("OnAction"),wire::Variant::str(emote->second)});
+        return true;
+    }
+    static const std::map<std::string,std::string> faces={{"/wink",";)"},{"/mad",">:("},{"/sad",":("},{"/laugh",":D"},
+        {"/lol",":D"},{"/smile",":)"},{"/cry",":'("}};
+    if(const auto face=faces.find(command); face!=faces.end()) {
+        if(session_rules::busy(s) || session_rules::spam(s,1.0)) return true;
+        for(const auto& [other,player]:room().players) if(other->state==ENET_PEER_STATE_CONNECTED && !player->ignored.count(s.id))
+            call(other,{wire::Variant::str("OnTalkBubble"),wire::Variant::sint(s.id),wire::Variant::str(face->second),wire::Variant::sint(0)});
+        return true;
+    }
+    if(command=="/trade") {
+        if(arg.empty()) { say(peer,"To trade with a specific person in this world, do `2/trade <``full or partial name`2>``"); return true; }
+        if(modern_trade::sides.count(peer)) { say(peer,"You'd better cancel your current trade first."); return true; }
+        for(const auto& [other,player]:room().players) {
+            if(other==peer || other->state!=ENET_PEER_STATE_CONNECTED || grow_key(player->name).rfind(grow_key(arg),0)!=0) continue;
+            if(modern_trade::sides.count(other)) { session_rules::bubble_to(peer,s.id,"That person is busy."); return true; }
+            std::map<std::string,std::string> fields{{"action","dialog_return"},{"dialog_name","popup"},
+                {"buttonClicked","trade"},{"netID",std::to_string(player->id)}};
+            modern_trade::handle(peer,s,fields,{});
+            return true;
+        }
+        say(peer,"There's nobody here by that name.");
+        return true;
+    }
+    if(command=="/ignore") {
+        if(arg.empty()) { say(peer,"Type `5/ignore`` <`5name``> to mute them. (You can unmute people using the `5Friends List``)"); return true; }
+        for(const auto& [other,player]:room().players) {
+            if(other->state!=ENET_PEER_STATE_CONNECTED || grow_key(player->name).rfind(grow_key(arg),0)!=0) continue;
+            if(player==&s) { say(peer,"You can't ignore yourself."); return true; }
+            if(s.friends.count(player->id)) { say(peer,"You can't ignore a friend."); return true; }
+            if(s.ignored.count(player->id)) { say(peer,player->name+" is already ignored."); return true; }
+            if(s.ignored.size()>=100) { say(peer,"You can't ignore any more people."); return true; } // max_ignores
+            s.ignored.insert(player->id); say(peer,"Ignored "+player->name+"."); return true;
+        }
+        say(peer,"There's nobody here by that name.");
+        return true;
+    }
+    if(command=="/fc") {
+        auto& mine=session_rules::social_state[s.user_id()];
+        const auto t=session_rules::now();
+        if(mine.last_friendcast && t<mine.last_friendcast+60000) {
+            say(peer,"Oops, you'll have to wait "+std::to_string((mine.last_friendcast+60000-t+999)/1000)+" seconds before you can Friendcast again."); return true;
+        }
+        unsigned sent=0;
+        for(auto& [name,other_room]:worlds.rooms) for(auto& [other,player]:other_room.players)
+            if(other->state==ENET_PEER_STATE_CONNECTED && s.friends.count(player->id)) {
+                say(other,"`3 >> Friendcast from `5"+s.name+"``: "+rest); ++sent;
+            }
+        if(!sent) say(peer,">> `3None of your friends are online right now!");
+        else mine.last_friendcast=t;
+        return true;
+    }
+    if(command=="/mods") { say(peer,"Mods online: (none)"); return true; }
     if(command=="/time") {
         const auto t=std::time(nullptr); char buffer[64];
         std::strftime(buffer,sizeof buffer,"%H:%M:%S %Y-%m-%d",std::gmtime(&t));

@@ -154,7 +154,7 @@ inline void chat(ENetPeer* peer,Session& s,std::string text) {
 }
 
 // --- 6.2 /msg, /r, /go, /rgo and 6.3 broadcasts --------------------------------
-struct Social { uint32_t last_from=0; std::string from_world, broadcast_world; uint64_t last_broadcast=0; bool radio=true; };
+struct Social { uint32_t last_from=0; std::string from_world, broadcast_world; uint64_t last_broadcast=0, last_friendcast=0; bool radio=true; };
 inline std::map<uint32_t,Social> social_state; // keyed by user id
 struct Found { ENetPeer* peer=nullptr; Session* s=nullptr; size_t extra=0; std::string world; };
 inline Found find_online(const std::string& query,const Session& self) {

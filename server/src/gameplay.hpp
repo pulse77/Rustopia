@@ -1,4 +1,5 @@
 #pragma once
+#include "../data/providers.hpp"
 #include <cctype>
 #include <map>
 #include <sstream>
@@ -71,6 +72,23 @@ struct World {
     std::vector<uint8_t> item_collision;
     std::vector<uint16_t> item_flags, item_rarity;
     std::vector<std::string> item_names;
+    // Providers (extra type 9): setup_provider rows whose name matches the catalog.
+    std::map<uint16_t,const providers::Provider*> provider_items;
+    struct ProviderState { uint64_t planted=0; uint32_t initial_age=0, duration=0; };
+    std::map<size_t,ProviderState> provider_tiles;
+    void configure_providers() {
+        provider_items.clear();
+        for(const auto& row:providers::table)
+            if(row.id!=5318 && row.id<item_names.size() && item_names[row.id]==row.name) provider_items[row.id]=&row;
+    }
+    uint32_t provider_age(const ProviderState& p,uint64_t now) const {
+        return uint32_t(std::min<uint64_t>(p.duration,p.initial_age+(now>p.planted?(now-p.planted)/1000:0)));
+    }
+    // World loads keep provider tiles; their timers restart empty.
+    void restore_providers(uint64_t now) {
+        for(size_t i=0;i<foreground.size();++i) if(provider_items.count(foreground[i]) && !provider_tiles.count(i))
+            provider_tiles[i]={now,0,provider_items.at(foreground[i])->minutes*60};
+    }
     std::vector<uint8_t> item_max;
     // ItemInfo flags (historical server and items.dat agree).
     static constexpr uint16_t seedless=0x04, permanent=0x08, dropless=0x10, world_locked_only=0x80, untradeable=0x8000;
@@ -290,16 +308,18 @@ struct World {
     void write_tile(wire::Writer& data,size_t index,uint64_t now) const {
         const auto custom=fixture_tiles.find(index);
         const auto tree=trees.find(index);
+        const auto provider=provider_tiles.find(index);
         const bool door=foreground.at(index)==6; // item 6 is only ever the main door
         const uint16_t parent=custom==fixture_tiles.end()?0:custom->second.parent;
         // Water and area-lock links can coexist with computed door and tree extras.
         const bool stored=custom!=fixture_tiles.end() && !custom->second.extra.empty();
         uint16_t flags=custom!=fixture_tiles.end()?uint16_t(custom->second.flags|(parent?2:0)):0;
-        if(!stored) flags|=tree!=trees.end()?0x11:(door?1:0);
+        if(!stored) flags|=tree!=trees.end()?0x11:((door || provider!=provider_tiles.end())?1:0);
         data.u16(foreground.at(index)); data.u16(background.at(index)); data.u16(0); data.u16(flags);
         if(flags&2) data.u16(parent);
         if(stored) data.raw(custom->second.extra);
         else if(door) {data.u8(1);data.str16("EXIT");data.u8(0);}
+        else if(provider!=provider_tiles.end()) {data.u8(9);data.u32(provider_age(provider->second,now));}
         else if(tree!=trees.end()) {data.u8(4);data.u32(tree_age(tree->second,now));data.u8(tree->second.fruit);}
     }
     wire::Bytes lock_update(size_t index,uint64_t now=clock_ms()) const {
@@ -544,6 +564,19 @@ struct World {
                 if(rarity<=998) r.xp=rarity/5+1;
                 r.event="HARVEST seed="+std::to_string(seed)+" fruit="+std::to_string(tree.fruit); return r;
             }
+            if(auto provider=provider_tiles.find(index); provider!=provider_tiles.end() && fg
+               && provider_age(provider->second,now)>=provider->second.duration && provider_items.count(fg)) {
+                // OnPunchedProviderWithFruit @0059c9b0: 1 XP, RandomRange(min,max) yield, regrow from headstart.
+                const auto& row=*provider_items.at(fg);
+                const auto amount=unsigned(random_range(row.low,row.high+1));
+                if(row.item==gem_item) spawn_gems(r,x,y,amount);
+                else spawn_scattered(r,x,y,row.item,amount);
+                provider->second={now,uint32_t(random_range(0,int(row.headstart*60))),row.minutes*60};
+                r.packets.push_back(lock_update(index,now));
+                r.xp=1;
+                r.event="PROVIDER item="+std::to_string(fg)+" yield="+std::to_string(amount);
+                return r;
+            }
             auto& layer=fg?fg:background[y*100+x];
             if(!layer || layer==6 || layer==8 || layer==3760) { r.event="REJECT punch: empty or protected tile"; return r; }
             if((flags_of(layer)&untradeable) && world_owner()!=std::optional<int32_t>(user)) {
@@ -591,6 +624,7 @@ struct World {
             }
             damage.erase(size_t(y*100+x));
             const uint16_t broken=layer; layer=0;
+            if(&layer==&fg) provider_tiles.erase(index);
             if(&layer==&fg) {
                 // Keep area-lock parent metadata; discard the removed foreground's extra.
                 auto tile=fixture_tiles.find(index);
@@ -766,6 +800,16 @@ struct World {
             }
             if(const auto problem=placement_problem(index,uint16_t(item),user); !problem.empty()) {
                 r.event="REJECT place: "+problem; r.messages.push_back(problem); return r;
+            }
+            if(const auto provider=provider_items.find(uint16_t(item)); provider!=provider_items.end()) {
+                if(fg || !inventory.remove(uint16_t(item),1)) { r.event="REJECT provider: occupied or missing inventory"; return r; }
+                fg=uint16_t(item); damage.erase(index);
+                const auto full=provider->second->minutes*60;
+                provider_tiles[index]={now,uint32_t(random_range(0,int(full))),full};
+                r.packets.push_back(tile_change(3,x,y,item,int32_t(actor)));
+                r.packets.push_back(lock_update(index,now));
+                r.inventory_changed=true;
+                r.event="PLACE provider="+std::to_string(item); return r;
             }
             auto& layer=background_action(action)?background[y*100+x]:fg;
             if(layer || !inventory.remove(uint16_t(item),1)) {

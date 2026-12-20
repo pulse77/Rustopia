@@ -284,6 +284,18 @@ static int self_test() {
                 rules.set_lock(2000,4994,7,{8},false,0xc0);
                 check(rules.builder_lock_problem(2001,8,true)=="This lock allows building only!","admins are limited");
                 check(gameplay::World::background_action(22) && gameplay::World::background_action(28) && !gameplay::World::background_action(17),"background layer actions");
+                // Providers: Cow 866 yields 1-3 milk 868 when ready, 1 XP, extra type 9.
+                rules.item_names[866]="Cow"; rules.item_durability.assign(5000,30); rules.item_reset_seconds.assign(5000,5);
+                rules.configure_providers();
+                gameplay::Inventory cows; check(cows.add(866,1),"cow inventory");
+                const auto placed=rules.edit(10,20,866,cows,7,1000,7);
+                check(placed.inventory_changed && rules.provider_tiles.count(2010),"provider placed");
+                rules.provider_tiles[2010].initial_age=rules.provider_tiles[2010].duration;
+                wire::Writer tile; rules.write_tile(tile,2010,1000);
+                check(tile.data[6]&1 && tile.data[8]==9,"provider extra type 9");
+                const auto milked=rules.edit(10,20,18,cows,7,1000,7);
+                unsigned milk=0; for(const auto& [uid,d]:rules.drops) if(d.item==868) milk+=d.amount;
+                check(milked.xp==1 && milk>=1 && milk<=3 && rules.provider_tiles[2010].initial_age<14400,"provider yield and regrowth");
             }
             area.set_lock(2030,202,71,{72,-140},false,0x01);
             check(area.lock_at(2030)->flags==0x01 && area.lock_at(2030)->access.back()==-140,"lock flags and negative BPM entry");
