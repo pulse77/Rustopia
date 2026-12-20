@@ -5,6 +5,7 @@
 // docs/research/server-parity/side-systems.md. The historical start/stop
 // decision came from the master server; here it is a local calendar (comet)
 // plus SMOD commands and the --holiday / --autoholiday options.
+#include "daily_challenge.hpp"
 
 namespace holidays {
 // AutoHoliday_Init @008e51a0 order.
@@ -52,6 +53,7 @@ inline const Text texts[auto_count]={
 inline bool calendar(int id,const std::tm& date) {
     if(id==comet) return date.tm_mday==28;
     if(id==tournament) return date.tm_mday>=7 && date.tm_mday<7+5;
+    if(id==challenge) { std::tm copy=date; return challenge::in_window(int64_t(std::mktime(&copy))); } // stand-in schedule
     return false;
 }
 // AutoHoliday_ChangeState @008e4840: announce start and end globally.

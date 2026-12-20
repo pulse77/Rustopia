@@ -11,6 +11,7 @@
 #include "surgery.hpp"
 #include "fishing.hpp"
 #include "laboratory.hpp"
+#include "side_crafting.hpp"
 
 static bool within_reach(const Session& s,int x,int y);
 
@@ -31,7 +32,7 @@ inline bool option(const std::string& arg,int& i,int argc,char** argv) {
     else return false;
     return true;
 }
-inline void configure(const wire::Items& items) { names_ref()=&items.names; }
+inline void configure(const wire::Items& items) { names_ref()=&items.names; crafting::materials()=items.materials; }
 
 // Item ids referenced by these systems, checked by name against the 5.63
 // catalog (%LOCALAPPDATA%\Growtopia\cache\items.dat, v27) in --check-items.
@@ -59,6 +60,8 @@ inline const std::pair<uint16_t,const char*> catalog_names[]={
 inline unsigned verify_catalog(const std::vector<std::string>& names) {
     unsigned bad=0;
     for(const auto& [id,expected]:catalog_names)
+        if(id>=names.size() || names[id]!=expected) { ++bad; log("CATALOG side-system id "+std::to_string(id)+" is not '"+expected+"'"); }
+    for(const auto& [id,expected]:crafting::catalog_names)
         if(id>=names.size() || names[id]!=expected) { ++bad; log("CATALOG side-system id "+std::to_string(id)+" is not '"+expected+"'"); }
     return bad;
 }
@@ -167,7 +170,9 @@ inline void tick_holidays(uint64_t now) {
                 std::vector<std::pair<float,float>> positions;
                 each_player([&](ENetPeer*,Session& s) { positions.emplace_back(s.x,s.y); });
                 gameplay::Result r;
+                const auto before=room().game.last_uid;
                 if(holidays::spawn_comet_dust(room().game,r,holidays::comet_target(room().game,positions))) room().dirty=true;
+                crafting::comet_spawned(name,room().game,before);
                 for(const auto& packet:r.packets) world_packet(packet);
             });
         }
@@ -237,7 +242,8 @@ inline void surgery_win(ENetPeer* peer,Session& surgeon,surgery::Active a) {
         else say(peer,"...and would get a Caduceus but you don't have room to carry one!");
     }
     if(holidays::active(holidays::surgery_day) && random(10)==0) { give(peer,surgeon,4334,1); say(peer,"You also swiped a Spare Body Part!"); }
-    if(holidays::legacy==9) give(peer,surgeon,3204,unsigned(random_range(1,5)));
+    if(holidays::legacy==9) { const int n=random_range(1,5); give(peer,surgeon,3204,unsigned(n)); crafting::score(peer,surgeon,8,n); }
+    crafting::score(peer,surgeon,2,std::max(1,50-a.state.tools_used)); // ClientSurgery::GivePrize @0070b9e0
     gain_xp(peer,surgeon,150);
     sfx(peer,"audio/double_chance.wav");
     auto list=online();
@@ -353,6 +359,7 @@ inline void land(ENetPeer* peer,Session& s,const fishing::Catch& c,const std::st
     const auto text=prefix+fishing::caught_text(c);
     bubble(peer,s.id,text); say(peer,text);
     gain_xp(peer,s,unsigned(c.weight/10+1));
+    if(fishing::counts_weight(c.item)) crafting::score(peer,s,1,c.weight); // TryToCatch: fish only
     each_player([&](ENetPeer* p,Session&) { sfx(p,"audio/teleport.wav"); });
 }
 inline void try_catch(ENetPeer* peer,Session& s) {
@@ -384,7 +391,7 @@ inline void try_catch(ENetPeer* peer,Session& s) {
     }
     land(peer,s,c,"");
     for(unsigned i=1;i<catches;++i) land(peer,s,fishing::choose(f.bait,f.rod,r,wall_day()),"");
-    if(holidays::legacy==9 && random(2)==0) give(peer,s,3204,1);
+    if(holidays::legacy==9 && random(2)==0) { give(peer,s,3204,1); crafting::score(peer,s,8,1); }
 }
 inline void tick_fishing(uint64_t now) {
     auto list=online();
@@ -519,6 +526,7 @@ inline bool handle_text(ENetPeer* peer,Session& s,const std::map<std::string,std
     const auto which=field(f,"dialog_name"), button=field(f,"buttonClicked");
     const auto world=travel::world();
     if(which=="surgery") return surgery_dialog(peer,s,button);
+    if(crafting::handle_text(peer,s,which,f)) return true;
     if(which=="popup" && button=="start_surgery") {
         const auto id=modern_trade::number(field(f,"netID"));
         Session* patient=nullptr;
@@ -617,6 +625,7 @@ inline bool tile_action(ENetPeer* peer,Session& s,uint32_t item,int x,int y) {
     auto& game=room().game;
     const auto fg=game.foreground[tile];
     if(item==18 && fishing::active.count(s.id)) { try_catch(peer,s); return true; }
+    if(crafting::tile_action(peer,s,item,x,y)) return true;
     if(item==32 && holidays::is_shop_tile(world,tile,fg)) {
         uint64_t remaining=0;
         if(fg==holidays::lockbot_tile) { auto at=holidays::locke_state.lockbots[world][tile]; remaining=at>now_ms()?at-now_ms():0; }
@@ -652,7 +661,8 @@ inline bool tile_action(ENetPeer* peer,Session& s,uint32_t item,int x,int y) {
     }
     return false;
 }
-inline void on_pickup(ENetPeer*,Session& s,uint32_t uid) {
+inline void on_pickup(ENetPeer* peer,Session& s,uint32_t uid) {
+    crafting::on_pickup(peer,s,uid);
     const auto world=travel::world();
     for(size_t i=0;i<events::manager.active.size();++i) {
         auto& e=events::manager.active[i];
@@ -676,6 +686,7 @@ inline void tick(uint64_t now) {
     tick_events(now);
     tick_holidays(now);
     tick_fishing(now);
+    crafting::tick(now);
     // WorldRatingManager prompt after 32 minutes in a categorised world without lock access.
     for(const auto& o:online()) {
         if(prompted.count(o.s->id) || seconds_in_world(*o.s,now)<ratings::prompt_seconds) continue;
