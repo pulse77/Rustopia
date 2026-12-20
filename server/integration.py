@@ -25,7 +25,8 @@ def run(server, client, root, case):
     else:
         env.pop("GT_NATIVE_ENET", None)
     args = [server, "--port", str(port), "--http-port", str(http),
-            "--data", root / "data", "--capture-dir", logs]
+            "--data", root / "data", "--capture-dir", logs,
+            "--flat-worlds"]  # fixtures need the fixed layout; generation is self-tested
     with subprocess.Popen(args, stdout=subprocess.DEVNULL) as process:
         try:
             deadline = time.monotonic() + 15
@@ -74,7 +75,7 @@ if __name__ == "__main__":
     options = parser.parse_args()
     cases = options.case or [
         "revised_server_loopback", "revised_server_uncached_catalog",
-        "modern559_live_private_fixture_gameplay", "modern_trade_loopback",
+        "modern559_live_private_fixture_gameplay", "modern_trade_loopback", "owner_moderation_loopback",
         "modern_travel_loopback", "placed_special_tiles_loopback", "door_between_fixture_worlds",
         "gates_and_walk_in_portals", "catalog_special_tiles", "adventure_door_primary_click",
     ]

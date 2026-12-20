@@ -18,6 +18,9 @@ struct Room {
     std::map<ENetPeer*,Session*> players;
     world_store::Specials specials;
     bool initialized=false, dirty=false;
+    // IPManager world bans: user id -> expiry (steady ms). Not persisted.
+    std::map<int32_t,uint64_t> bans;
+    uint64_t kickall_at=0, kickall_ready=0;
 };
 struct WorldRegistry {
     gameplay::World base;
@@ -27,6 +30,7 @@ struct WorldRegistry {
     std::filesystem::path root;
     HANDLE lease=INVALID_HANDLE_VALUE;
     uint32_t next_id=200000, reserved=200000;
+    bool generate=true; // --flat-worlds keeps the fixed fixture layout
     ~WorldRegistry() { if(lease!=INVALID_HANDLE_VALUE) CloseHandle(lease); }
 
     void configure(const wire::Items& items) {
@@ -88,6 +92,7 @@ struct WorldRegistry {
         Room room;
         room.game=base;
         if(name!="TEST") room.initialized=world_store::load(file(name),room.game,room.specials);
+        if(name!="TEST" && !room.initialized && generate) { room.game.generate_default(); room.dirty=true; }
         rooms.emplace(name,std::move(room));
         travel::population.emplace(name,0);
         return true;

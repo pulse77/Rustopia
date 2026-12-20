@@ -76,7 +76,10 @@ static void use_door(ENetPeer* peer,Session& s,unsigned i) {
         transfer(peer,s,world,id);
         return;
     }
-    if(id.empty()) { door_arrival(s,50,24,teleport); return; }
+    if(id.empty()) {
+        const auto main=room().game.main_door();
+        door_arrival(s,int(main%100),int(main/100),teleport); return;
+    }
     for(auto& [index,other]:room().specials) {
         if(other.id==id && door_item(room().game.foreground[index])) {
             door_arrival(s,index%100,index/100,teleport); return;

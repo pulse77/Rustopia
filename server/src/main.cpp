@@ -293,7 +293,7 @@ static bool configure(ENetHost* host, const Options& options) {
 static void usage() {
     std::cout<<"growtopia-server [--items <v27 items.dat>] [--assets <directory>]\n"
         "  [--port 17236] [--http-port 17237|0] [--data <directory>] [--capture-dir <private directory>]\n"
-        "  [--self-test] [--check-items] [--no-crc] [--no-compression]\n";
+        "  [--self-test] [--check-items] [--no-crc] [--no-compression] [--flat-worlds]\n";
 }
 
 int main(int argc, char** argv) {
@@ -306,6 +306,7 @@ int main(int argc, char** argv) {
             else if (arg == "--no-compression") options.compression = false;
             else if (arg == "--self-test") options.self_test=true;
             else if (arg == "--check-items") options.check_items=true;
+            else if (arg == "--flat-worlds") worlds.generate=false;
             else if (arg=="--items" && i+1<argc) options.items_path=argv[++i];
             else if (arg=="--assets" && i+1<argc) options.assets_path=argv[++i];
             else if (arg=="--data" && i+1<argc) options.data_dir=argv[++i];
@@ -342,9 +343,12 @@ int main(int argc, char** argv) {
         items.load(options.items_path,options.assets_path);
         if(items.count<=9640) throw std::runtime_error("Incomplete modern catalog");
         clothing_slots=items.clothing;
+        character_state::configure(items.names);
         worlds.configure(items);
         log("Catalog v"+std::to_string(items.version)+" records="+std::to_string(items.count)
-            +" hash="+std::to_string(items.checksum)+" recipes="+std::to_string(worlds.base.splice_recipes.size()));
+            +" hash="+std::to_string(items.checksum)+" recipes="+std::to_string(worlds.base.splice_recipes.size())
+            +" clothing-mods="+std::to_string(character_state::grants.size())+"/"
+            +std::to_string(std::size(playmods::clothing)));
         if(options.check_items) return 0;
         worlds.open(options.data_dir);
     } catch(const std::exception& e) { std::cerr<<"Startup failed: "<<e.what()<<"\n"; return 1; }

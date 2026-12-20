@@ -117,6 +117,49 @@ struct World {
             default: return false;
         }
     }
+    // Area locks and their power (set_lock_power): Small 10, Big 48, Huge 200, Builder's 200.
+    static unsigned area_lock_power(uint16_t id) {
+        switch(id) { case 202: return 10; case 204: return 48; case 206: case 4994: return 200; default: return 0; }
+    }
+    // WorldTileMap::AddTilesThisWouldLock @00742ba0: grow outward one ring at a
+    // time, always taking the nearest (Manhattan) tile connected to the area.
+    std::vector<size_t> tiles_this_would_lock(size_t lock,unsigned power,bool ignore_air=false) const {
+        std::vector<size_t> area;
+        std::vector<bool> taken(foreground.size());
+        const int lx=int(lock%100), ly=int(lock/100);
+        auto parented=[&](size_t i) {
+            const auto t=fixture_tiles.find(i);
+            return t!=fixture_tiles.end() && t->second.parent;
+        };
+        for(int r=1;area.size()<power && r<100;++r) {
+            bool added=false;
+            for(;;) {
+                std::optional<size_t> best; int best_d=INT32_MAX;
+                for(int x=lx-r;x<=lx+r;++x) for(int y=ly-r;y<=ly+r;++y) {
+                    if(x<0 || y<0 || x>=100 || y>=60) continue;
+                    const auto i=size_t(y*100+x);
+                    if(i==lock || taken[i] || parented(i) || lock_at(i)) continue;
+                    if(foreground[i]==6 || foreground[i]==8) continue;
+                    if(ignore_air && !foreground[i] && !background[i]) continue;
+                    bool connected=false;
+                    for(auto [dx,dy]:{std::pair{1,0},{-1,0},{0,1},{0,-1}}) {
+                        const int nx=x+dx, ny=y+dy;
+                        if(nx<0 || ny<0 || nx>=100 || ny>=60) continue;
+                        const auto n=size_t(ny*100+nx);
+                        if(n==lock || taken[n]) { connected=true; break; }
+                    }
+                    if(!connected) continue;
+                    const int d=std::abs(x-lx)+std::abs(y-ly);
+                    if(d<best_d) { best_d=d; best=i; }
+                }
+                if(!best) break;
+                taken[*best]=true; area.push_back(*best); added=true;
+                if(area.size()==power) return area;
+            }
+            if(!added) break;
+        }
+        return area;
+    }
     std::optional<Lock> lock_at(size_t index) const {
         const auto tile=fixture_tiles.find(index);
         if(index>=foreground.size() || tile==fixture_tiles.end()) return {};
@@ -165,7 +208,7 @@ struct World {
     void write_tile(wire::Writer& data,size_t index,uint64_t now) const {
         const auto custom=fixture_tiles.find(index);
         const auto tree=trees.find(index);
-        const bool door=index==2450 && foreground.at(index)==6;
+        const bool door=foreground.at(index)==6; // item 6 is only ever the main door
         const uint16_t parent=custom==fixture_tiles.end()?0:custom->second.parent;
         // Water and area-lock links can coexist with computed door and tree extras.
         const bool stored=custom!=fixture_tiles.end() && !custom->second.extra.empty();
@@ -302,10 +345,10 @@ struct World {
     }
     // Match the revised client's interaction::switches_on_hit. The damage
     // update itself triggers the animation, so never send a second toggle.
-    static bool switches(uint8_t action,uint16_t id,bool first,unsigned damage_after_hit) {
+    static bool switches(uint8_t action,uint16_t id,bool first,unsigned damage_after_hit,unsigned hit=fist_damage) {
         if(action==12 || action==122) {
             if(id==0x774) return false;
-            if(id==0x1314 || id==0xe20) return damage_after_hit<=fist_damage;
+            if(id==0x1314 || id==0xe20) return damage_after_hit<=hit;
             if(id==0x1380) return first;
             return true;
         }
@@ -326,6 +369,28 @@ struct World {
         for(int y=0;y<60;++y) for(int x=0;x<100;++x)
             foreground[y*100+x]=(x==50 && y==24)?6:((y==59 || (x==50 && y==25))?8:(y>=25?2:0));
     }
+    // Main door tile: generated worlds place it at a random column.
+    size_t main_door() const {
+        for(size_t i=0;i<foreground.size();++i) if(foreground[i]==6) return i;
+        return 2450;
+    }
+    // Terraformer::MakeDefault @006d4240 for a 100x60 world, with the
+    // reference's rand() call order. Duplicates are not re-rolled.
+    void generate_default() {
+        constexpr int w=100, h=60, surface=int(h*0.4);
+        std::fill(foreground.begin(),foreground.end(),0);
+        std::fill(background.begin(),background.end(),0);
+        fixture_tiles.clear(); trees.clear(); damage.clear(); drops.clear();
+        auto at=[&](int x,int y) { return size_t(y*w+x); };
+        for(int y=surface;y<h;++y) for(int x=0;x<w;++x) { foreground[at(x,y)]=2; background[at(x,y)]=14; }
+        for(int i=0;i<100;++i) foreground[at(random_range(1,w-1),random_range(surface+1,h-6))]=10;
+        for(int y=h-6;y<h;++y) for(int x=0;x<w;++x) foreground[at(x,y)]=8;
+        for(int i=0;i<30;++i) foreground[at(random_range(1,w-1),random_range(h-10,h-8))]=4;
+        for(int i=0;i<130;++i) foreground[at(random_range(1,w-1),random_range(h-8,h-6))]=4;
+        const int door=random_range(3,w-3);
+        foreground[at(door,surface-1)]=6;
+        foreground[at(door,surface)]=8;
+    }
     wire::Bytes serialize(uint64_t now=clock_ms()) const {
         wire::Writer w; w.u16(28); w.u32(64); w.str16(travel::world());
         w.u32(100); w.u32(60); w.u32(6000); w.u32(0); w.u8(0); // opaque modern559 prefix
@@ -341,7 +406,8 @@ struct World {
         w.u32(0); w.u16(0);
         return w.data;
     }
-    Result edit(int x,int y,uint32_t item,Inventory& inventory,uint32_t actor,uint64_t now=clock_ms(),std::optional<int32_t> user_id={}) {
+    Result edit(int x,int y,uint32_t item,Inventory& inventory,uint32_t actor,uint64_t now=clock_ms(),
+                std::optional<int32_t> user_id={},unsigned hit=fist_damage) {
         Result r;
         if(x<0 || x>=100 || y<0 || y>=60) { r.event="REJECT edit coordinates"; return r; }
         const auto index=size_t(y*100+x);
@@ -394,12 +460,14 @@ struct World {
             auto& state=damage[size_t(y*100+x)];
             if(state.expires<now) state={};
             bool first=!state.amount;
-            state.amount=uint8_t(std::min(unsigned(limit),unsigned(state.amount)+fist_damage));
+            // GetPunchDamage: 6 plus equipment modifiers. Item 718 always takes 1.
+            if(layer==718) hit=1;
+            state.amount=uint8_t(std::min(unsigned(limit),unsigned(state.amount)+hit));
             state.expires=now+uint64_t(item_reset_seconds[layer])*1000;
             // Subtype8 carries an increment, including the last hit, before removal.
-            r.packets.push_back(tile_change(8,x,y,fist_damage,int32_t(actor)));
+            r.packets.push_back(tile_change(8,x,y,hit,int32_t(actor)));
             if(state.amount<limit) {
-                if(fg && fg<item_actions.size() && switches(item_actions[fg],fg,first,state.amount)) {
+                if(fg && fg<item_actions.size() && switches(item_actions[fg],fg,first,state.amount,hit)) {
                     auto& flags=fixture_tiles[index].flags;
                     flags^=64;
                     if(fg==598) r.messages.push_back((flags&64)?"Dragon Gate opened.":"Dragon Gate closed.");
@@ -475,10 +543,45 @@ struct World {
                 r.event="FERTILIZE item="+std::to_string(item)+" tile="+std::to_string(x)+","+std::to_string(y);
                 return r;
             }
+            if(const auto power=area_lock_power(uint16_t(item)); power && action==3) {
+                // GameWorld::OnTryingToUseALockOnSomething @005ae3a0.
+                auto refuse=[&](const std::string& why) {
+                    r.event="REJECT area lock: "+why; r.messages.push_back(why); return r;
+                };
+                if(fg) return refuse("Use a lock on a blank tile next to the things you want to lock.");
+                if(!index || user<=0) return refuse("You can't use a lock here.  Don't ask why.");
+                if(const auto world=world_lock(); world && lock_at(*world) && lock_at(*world)->owner!=user)
+                    return refuse("This world has been locked with a `$World Lock``. Only its owner can add more locks.");
+                if(const auto tile=fixture_tiles.find(index); tile!=fixture_tiles.end() && tile->second.parent) {
+                    const auto parent=lock_at(tile->second.parent);
+                    if(parent && parent->owner!=user) return refuse("This area is owned by someone else, so no locks can go here.");
+                }
+                if(!inventory.remove(uint16_t(item),1)) { r.event="REJECT area lock: missing inventory"; return r; }
+                set_lock(index,uint16_t(item),user);
+                const auto area=tiles_this_would_lock(index,power);
+                wire::Writer list;
+                for(auto child:area) {
+                    auto& tile=fixture_tiles[child];
+                    tile.parent=uint16_t(index); tile.flags|=2;
+                    list.u16(uint16_t(child));
+                }
+                // Lock update 15: owner as actor, lock item, child tile count and list.
+                auto packet=wire::update(15,list.data,user,int32_t(item));
+                wire::put32(packet,12,uint32_t(area.size()));
+                wire::put32(packet,48,uint32_t(x)); wire::put32(packet,52,uint32_t(y));
+                r.personal_packets.push_back(wire::inventory_delta(uint16_t(item),1,0));
+                r.packets.push_back(packet); r.inventory_changed=true;
+                r.messages.push_back("Area locked.");
+                r.event="PLACE area lock tiles="+std::to_string(area.size()); return r;
+            }
             if(is_world_lock(uint16_t(item))) {
                 // 11072 remains a recognized lock ID but is a placeholder (action 17) in v27.
                 if(action!=3 || user<=0) { r.event="REJECT lock: invalid metadata or owner"; return r; }
                 if(fg || controlling_lock(index)) { r.event="REJECT lock: occupied tile or world already locked"; return r; }
+                for(const auto& [i,tile]:fixture_tiles) if(const auto other=lock_at(i); other && other->owner!=user) {
+                    r.messages.push_back("Your `$World Lock`` can't be placed in this world unless everyone else's locks are removed.");
+                    r.event="REJECT lock: other players' locks"; return r;
+                }
                 if(!inventory.remove(uint16_t(item),1)) { r.event="REJECT lock: missing inventory"; return r; }
                 set_lock(index,uint16_t(item),user);
                 r.personal_packets.push_back(wire::inventory_delta(uint16_t(item),1,0));

@@ -104,6 +104,18 @@ static void begin_death(Session& s,const std::string& reason,uint64_t now=gamepl
     log("DEATH id="+std::to_string(s.id)+" reason="+reason);
 }
 static void tick_respawns(uint64_t now=gameplay::World::clock_ms()) {
+    if(room().kickall_at && now>=room().kickall_at) {
+        room().kickall_at=0;
+        const auto door=room().game.main_door();
+        const auto lock=room().game.world_lock();
+        for(const auto& [other,player]:room().players) {
+            if(other->state!=ENET_PEER_STATE_CONNECTED) continue;
+            say(other,"`4(KICKALL ACTIVATED!)``");
+            if(lock && room().game.can_edit(*lock,player->user_id())) continue;
+            player->x=float(door%100*32); player->y=float(door/100*32); player->movement.clear();
+            broadcast_target(player->id,{wire::Variant::str("OnSetPos"),wire::Variant::vec2(player->x,player->y)});
+        }
+    }
     for(const auto& player:room().players) {
         auto& s=*player.second;
         if(s.respawn_at && now>=s.respawn_at) {
@@ -180,13 +192,22 @@ static void transfer(ENetPeer* peer,Session& s,std::string name,std::string door
         world_menu(peer,s);
         return;
     }
+    if(auto& bans=worlds.rooms.at(name).bans; bans.count(int32_t(s.user_id()))) {
+        if(bans[int32_t(s.user_id())]>gameplay::World::clock_ms()) {
+            say(peer,"`4Oh no!`` You've been banned from that world by its owner!  Try again later after the world ban wears off.");
+            call(peer,{wire::Variant::str("OnFailedToEnterWorld")});
+            world_menu(peer,s);
+            return;
+        }
+        bans.erase(int32_t(s.user_id()));
+    }
     leave_players(peer);
     worlds.select(name);
     s.world_name=name;
     s.edit_door=s.lock_edit_index=-1;
     room().dirty=true;
     s.respawn_at=0;
-    s.checkpoint=2450; s.adventure=false;
+    s.checkpoint=unsigned(room().game.main_door()); s.adventure=false;
     if(!s.starter) {
         s.starter=true;
         s.inventory.add(2,20); s.inventory.add(5,4); s.inventory.add(15,4); s.inventory.add(370,1); s.inventory.add(3,4); s.inventory.add(11,4);
@@ -209,7 +230,7 @@ static void transfer(ENetPeer* peer,Session& s,std::string name,std::string door
     }
     s.movement.clear();
     room().initialized=true;
-    s.x=1600; s.y=768;
+    s.x=float(s.checkpoint%100*32); s.y=float(s.checkpoint/100*32);
     if(!door.empty()) {
         for(const auto& [index,info]:room().specials) {
             if(info.id==door && social::door_item(room().game.foreground[index])) {
@@ -672,7 +693,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
     }
     if(subtype==7 && s.phase==Phase::world && n==60) {
         const auto x=wire::at32(p+48),y=wire::at32(p+52);
-        if(x==50 && y==24 && social::near_tile(s,x,y)) world_menu(peer,s);
+        if(room().game.foreground[size_t(y*100+x)]==6 && social::near_tile(s,x,y)) world_menu(peer,s);
         else social::activate(peer,s,x,y);
         return;
     }
@@ -680,7 +701,9 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
         auto id=wire::at32(p+24);
         if(id<=65535 && id<clothing_slots.size() && clothing_slots[id]<9 && s.inventory.quantity(uint16_t(id))) {
             auto& equipped=s.clothing[clothing_slots[id]];
+            const auto before=character_state::active(s);
             equipped=equipped==id?0:uint16_t(id);
+            for(const auto& line:character_state::changes(before,character_state::active(s))) say(peer,line);
             for(auto& player:room().players) social::appearance(player.first,s);
         }
         return;
@@ -696,7 +719,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
         gameplay::Result result;
         if(subtype==3 && !within_reach(s,int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)))) {
             result.event="REJECT edit: out of reach";
-        } else if(subtype==3) result=room().game.edit(int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)),wire::at32(p+24),s.inventory,s.id,gameplay::World::clock_ms(),int32_t(s.user_id()));
+        } else if(subtype==3) result=room().game.edit(int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)),wire::at32(p+24),s.inventory,s.id,gameplay::World::clock_ms(),int32_t(s.user_id()),character_state::punch_damage(s));
         else result=room().game.collect(wire::at32(p+24),s.inventory,s.id,int32_t(s.user_id()));
         if(subtype==3 && result.event.rfind("REJECT ",0)==0) {
             const auto x=int32_t(wire::at32(p+48)),y=int32_t(wire::at32(p+52));

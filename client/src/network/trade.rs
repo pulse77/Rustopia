@@ -401,6 +401,52 @@ mod tests {
         assert!(c.session.click_dialog_button(index));
         c.poll();
     }
+    fn said(c: &Connection, text: &str) -> bool {
+        c.session.console.iter().any(|line| line.contains(text))
+    }
+    /// Server-only rules from the historical server: clothing playmods and
+    /// world-owner moderation. The first player in TEST owns its world lock.
+    #[test]
+    #[ignore = "requires dedicated local modern fixture, with media gate bypassed"]
+    fn owner_moderation_loopback() {
+        let mut a = guest("ModOwner");
+        let mut b = guest("ModGuest");
+        a.session.send_chat("/give 156 1").unwrap();
+        wait_for(&mut a, "wings", |s| s.inventory.quantity(156) == 1);
+        if a.session.inventory.selected != 156 {
+            assert!(a.session.select_item(156).unwrap());
+        }
+        assert!(a.session.select_item(156).unwrap());
+        wait_for(&mut a, "double jump mod", |s| {
+            s.console.iter().any(|l| l.contains("Double Jump") && l.contains("mod added"))
+        });
+        a.session.send_chat("/ban ModG").unwrap();
+        wait_for(&mut a, "ban broadcast", |s| {
+            s.console.iter().any(|l| l.contains("world bans"))
+        });
+        wait_for(&mut b, "banned to selector", |s| s.state == State::WorldSelectReady);
+        b.session.join_world("TEST").unwrap();
+        wait_for(&mut b, "ban refusal", |s| {
+            s.console.iter().any(|l| l.contains("banned from that world"))
+        });
+        a.session.send_chat("/uba").unwrap();
+        wait_for(&mut a, "unban", |s| {
+            s.console.iter().any(|l| l.contains("unbanned everybody"))
+        });
+        wait_for(&mut b, "selector again", |s| s.state == State::WorldSelectReady);
+        b.session.join_world("TEST").unwrap();
+        wait_for(&mut b, "rejoined", |s| {
+            s.inventory.ready && s.avatars.local().is_some() && s.state != State::WorldSelectReady
+        });
+        a.session.send_chat("/kick ModG").unwrap();
+        wait_for(&mut a, "kick broadcast", |s| s.console.iter().any(|l| l.contains("kicks")));
+        wait_for(&mut b, "kicked", |s| s.console.iter().any(|l| l.contains("kicks")));
+        a.session.send_chat("/kick ModOwner").unwrap();
+        wait_for(&mut a, "self kick", |s| {
+            s.console.iter().any(|l| l.contains("solid boot"))
+        });
+        assert!(!said(&b, "Unknown command"));
+    }
     #[test]
     #[ignore = "requires dedicated local modern fixture, with media gate bypassed"]
     fn modern_trade_loopback() {

@@ -254,6 +254,35 @@ static int self_test() {
             odds.spawn_scattered(merged,10,10,2,3); odds.spawn_scattered(merged,10,10,2,4);
             check(odds.drops.size()==1 && odds.drops.begin()->second.amount==7 && merged.packets.back()[8]==0xfd,"same-tile drops merge with -3 updates");
         }
+        {
+            gameplay::World area; gameplay::Inventory locks;
+            area.item_actions.resize(207,255); area.item_actions[202]=3; area.item_actions[242]=3;
+            check(locks.add(202,2) && locks.add(242,1),"lock inventory");
+            const auto placed=area.edit(30,20,202,locks,7,1000,71);
+            check(placed.inventory_changed && placed.packets.at(0)[4]==15 && wire::at32(placed.packets[0].data()+12)==10
+                  && locks.quantity(202)==1,"small lock covers ten tiles");
+            check(area.fixture_tiles.at(2031).parent==2030 && area.can_edit(2031,71) && !area.can_edit(2031,72)
+                  && area.can_edit(2050,72),"area lock children follow the lock");
+            check(!area.edit(31,20,202,locks,8,1000,72).inventory_changed,"no locks inside someone else's area");
+            check(!area.edit(10,10,242,locks,8,1000,72).inventory_changed,"world lock refused while others own locks");
+            auto ring=area.tiles_this_would_lock(1000,4);
+            check(ring==std::vector<size_t>{900,1100,1001,901},"nearest connected tiles first, x outer then y");
+        }
+        {
+            gameplay::World made; made.rng.seed(5); made.generate_default();
+            const auto door=made.main_door();
+            check(door/100==23 && door%100>=3 && door%100<97 && made.foreground[door+100]==8,"generated main door");
+            unsigned rocks=0, lava=0;
+            for(size_t i=0;i<6000;++i) {
+                const auto y=i/100;
+                if(y<23) check(!made.foreground[i] && !made.background[i],"generated sky");
+                if(y>=54) check(made.foreground[i]==8,"generated bedrock");
+                if(y>=24) check(made.background[i]==14,"generated cave background");
+                if(made.foreground[i]==10) { ++rocks; check(y>=25 && y<54,"rock rows"); }
+                if(made.foreground[i]==4) { ++lava; check(y>=50 && y<54,"lava rows"); }
+            }
+            check(rocks>50 && rocks<=100 && lava>80 && lava<=160,"rock and lava counts");
+        }
         game.weather=19;
         const auto weather_map=game.serialize();
         check(wire::at32(weather_map.data()+weather_map.size()-22)==19,"base weather saved for rejoin");

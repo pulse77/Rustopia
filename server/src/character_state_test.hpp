@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 
+inline void check_state(bool ok,const char* what) {
+    if(!ok) throw std::runtime_error(std::string("character state: ")+what);
+}
 inline void character_state_test() {
     Session actor;
     actor.id = 321;
@@ -30,4 +33,19 @@ inline void character_state_test() {
     character_state::emit(actor, collect);
     if(updates.size()!=1 || updates[0][4]!=20)
         throw std::runtime_error("revoked extra mods must stay cleared");
+
+    // Wings grant double jump, a pickaxe adds punch damage, a mismatched
+    // catalog name drops the grant.
+    std::vector<std::string> names(1000,"?");
+    names[156]="Fairy Wings"; names[98]="Pickaxe"; names[496]="Wrong Name";
+    character_state::configure(names);
+    Session worn; worn.id=9;
+    check_state(character_state::punch_damage(worn)==6 && character_state::stats(worn).flags==0,"neutral");
+    worn.clothing[0]=156; worn.clothing[5]=98; worn.clothing[6]=496;
+    const auto s=character_state::stats(worn);
+    check_state((s.flags&character_state::double_jump) && character_state::punch_damage(worn)==8 && s.speed==250,
+                "wings and pickaxe grants");
+    auto lines=character_state::changes({},character_state::active(worn));
+    check_state(lines.size()==2 && lines[0].find("mod added")!=std::string::npos,"mod added console lines");
+    character_state::grants.clear();
 }

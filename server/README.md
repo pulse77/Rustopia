@@ -38,6 +38,7 @@ Ctrl+C saves and stops. The default save directory is `%LOCALAPPDATA%\GrowtopiaR
 | `--accept-proto N` | `proto=` value in the login acceptance settings, 228 by default |
 | `--discovery-proto N` | `proto` field in the `server_data.php` reply, 0 by default |
 | `--self-test` | Run offline tests with synthetic data |
+| `--flat-worlds` | Create new worlds with the fixed test layout instead of the reference generator |
 
 ### Play
 
@@ -45,7 +46,25 @@ Ctrl+C saves and stops. The default save directory is `%LOCALAPPDATA%\GrowtopiaR
 * Use `/who`, `/msg NAME MESSAGE`, `/warp NAME`, `/respawn` and `/weather 3`. The client controls which weather IDs it can display.
 * Wrench players for trade, messages, clothing, ignore and session friends. Both players must confirm the same offer. Travel cancels trades.
 * Wrench signs, doors and world locks. Use a destination like `GARDEN:HOME` for a named door or `:HOME` within the same world.
-* Plant and splice seeds, harvest trees, and collect drops. Damage, instant fertilizer, rewards and one-hit owner lock removal follow private gameplay rules. The local shop offers a Door and Sign pack.
+* Plant and splice seeds, harvest trees, and collect drops. The local shop offers a Door and Sign pack.
+* World owners can use `/kick NAME`, `/ban NAME` (one hour), `/pull NAME`, `/uba` and `/kickall`.
+
+## Rules from the historical server
+
+The audits in [docs/research/server-parity](../docs/research/server-parity/) list every feature of the historical server export, with function addresses, and compare it with this server. These rules are implemented from them:
+
+| Area | Behavior |
+| --- | --- |
+| Breaking | Rewards per `OnBlockSmashSpawnThings`: 1 in 12 the block, 1 in 4 a seed, else gems by rarity. Permanent items drop themselves. Seedless and dropless flags come from `items.dat`. |
+| Gems and XP | Gems drop as 100/50/10/5/1 objects of item 112 and credit the balance. Breaks and harvests give `rarity/5+1` XP; levels need `50·L²+100`, up to 100. Level and XP are saved for accounts. |
+| Trees | 1 to 4 fruit, a seed chance from rarity, harvest gems, a 50% seed back when an unripe tree is broken. Sprays add 1 hour, 1 day or 30 days. Splicing refuses spliced or grown trees. |
+| Drops | Scatter by ±12/±8 px and merge on one tile up to the stack size. Edits need a 10.5-tile reach. |
+| Equipment | 308 of the 309 historical clothing-to-playmod grants still match their 5.63 item names. Worn items change speed, gravity, knockback, punch damage (`6 + modifiers`), punch range (capped at 2) and double jump. Console lines announce mods added and removed. |
+| Area locks | Small, Big, Huge and Builder's locks cover 10, 48, 200 and 200 tiles, filled nearest-first as in `AddTilesThisWouldLock`. Placement refusals use the reference messages. |
+| New worlds | `Terraformer::MakeDefault`: sky to row 23, dirt with 100 rocks, lava rows, bedrock from row 54, and the main door at a random column. |
+| Owner moderation | `/kick`, `/ban`, `/pull`, `/uba` and `/kickall` with the permission rules and messages of `ProcessSlashCommand`. World bans are not saved across restarts. |
+
+Still missing from the audits, in priority order: lock access requests and the lock dialog, world entry limits and messages, chat spam limits, server-side health and lava damage, consumables and timed playmods, the store catalog and backpack upgrades, achievements, daily bonus, dialog validation for drop and trash, vending machines, mailboxes, mod commands, world events, ratings, rankings, holidays, surgery and fishing. Grow-speed multipliers are not in `items.dat` and stay at 1.
 
 ## Verification
 
@@ -70,14 +89,14 @@ A static pass against the 5.43 decompile, checked against the 5.63 dump audits, 
 | --- | --- |
 | Client datagram prefix | Accepted and checksum-verified in `native_enet.hpp`. The Rust client sends it with `--native-enet`. |
 | Map entry (update 4) | Version 28 layout, server clock in the X field, invite setting in the integer field |
-| Character state (updates 20 and 45) | Sent after every appearance refresh, 45 always after 20. Neutral values only; no item grants abilities yet. |
+| Character state (updates 20 and 45) | Sent after every appearance refresh, 45 always after 20. Values follow worn equipment through the historical playmod table; only the double-jump flag bit is confirmed for 5.63, so other flag bits are withheld. |
 | Doors (update 29) | Same-world doors and portals send one update 29 with the door or teleport sound selector |
 | Inventory (update 13) | Actor-only deltas replace full snapshots after tile replacements |
 | Water Bucket (item 822) | Accepted on occupied tiles; the toggle and bucket cost are private policy |
 | Trade | `trade_lock`, `trade_check_price` and ordered partner rows on `trade_accept` |
 | Application ping (updates 22 and 21) | Request every five seconds in a world, reply hash checked |
 
-Still unverified or missing: a native client run against this server, production discovery and web login, `OnSendToServer` redirects and transfer login (this server is one process and never redirects), equipment-derived movement abilities, exact server response timing, and every server-side rule the client code cannot reveal, such as damage, drop rates and rewards.
+Still unverified or missing: a native client run against this server, production discovery and web login, `OnSendToServer` redirects and transfer login (this server is one process and never redirects), exact server response timing, and whether the historical server's damage, drop rates and rewards still hold in 5.63. Those rules come from an older server and cannot be checked against the 5.63 client.
 
 ## Architecture and limits
 
@@ -92,6 +111,6 @@ The supplied `references/server-binaries/ghidra_srv/out_server/functions.tsv` id
 | TradeManager StartTradingWith 006007e0 and HandleTradeAccept 00605380 | `modern_trade.hpp` tracks offers, revisions and transfers. |
 | GameServer SendPrivateMsg 004f63a0 and GameWorld SendBaseWeatherUpdate 005a4e00 | `commands.hpp` and `modern_social.hpp` implement local commands and interactions. |
 
-Movement is client-reported. Ordinary edits and pickups lack general reach checks. Several containers support empty placement only. Categories, shop, social and event interfaces are partial. Production accounts, distributed routing, anti-cheat, moderation, a real economy, guilds, full progression, fishing, surgery, tournaments, pet battles, seasonal systems and complete item behavior remain outside this implementation.
+Movement is client-reported. Edits have a reach check; pickups do not. Several containers support empty placement only. Categories, shop, social and event interfaces are partial. Production accounts, distributed routing, anti-cheat, mod tools, a real economy, guilds, fishing, surgery, tournaments, pet battles, seasonal systems and complete item behavior remain outside this implementation.
 
 The code adapts the supplied `GrowtopiaServer/server` source and the repository's fixture patches and support headers. No separate redistribution license was found for the private server source. Confirm rights before publishing derived files. New code follows the project MIT policy. ENet 1.3.13 includes [provenance](enet/PROVENANCE.md) and its [MIT license](enet/LICENSE). See the [recipe attribution](../docs/research/splicing-recipes/README.md). The historical pseudocode, configuration, binaries, assets and catalog are excluded.
