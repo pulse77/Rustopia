@@ -1702,6 +1702,15 @@ impl Session {
         if self.modern_callback(net_id, &slots)? {
             return Ok(());
         }
+        if name.as_slice() == b"OnRequestPlasmaGlobeHeartLocalHour" {
+            // 5.43 NetAvatar::OnRequestPlasmaGlobeHeartLocalHour 140b7d390 (5.63 140510f20 ->
+            // 14056aa30): reply with the local hour from GetDateAndTime.
+            self.outgoing.push_back(wire::text_packet(
+                2,
+                &format!("action|PlasmaGlobeHeartLocalHour\nlocalHour|{}\n", local_hour()),
+            ));
+            return Ok(());
+        }
         if name.as_slice() == b"OnAvatarBePaintBalled" {
             // 5.43 NetAvatar::OnAvatarBePaintBalled 140b78e90 (5.63 14050c4c0): the shooter
             // (slot 2) must exist. The skin takes GetPaintballColor(item) for 60 s, the thwoop
@@ -3206,6 +3215,25 @@ pub fn icon_state_packet(net_id: i32, state: i32) -> Vec<u8> {
 /// eIconState the local player shows. Native callers (Android 4.13): GenericDialogMenuCreate,
 /// StoreMenuCreate and HelpMenuCreate set 2 and their Kill functions 0; OnChatTextChanged sets
 /// 1 for text that does not start with '/' or ':', otherwise 0; KillInputChatBar sets 0.
+/// The local wall-clock hour (0-23), as Proton GetDateAndTime gives it.
+pub fn local_hour() -> u32 {
+    #[cfg(windows)]
+    {
+        // SAFETY: SYSTEMTIME is plain data; GetLocalTime only writes the struct it is given.
+        let mut time: windows_sys::Win32::Foundation::SYSTEMTIME = unsafe { std::mem::zeroed() };
+        unsafe { windows_sys::Win32::System::SystemInformation::GetLocalTime(&mut time) };
+        u32::from(time.wHour)
+    }
+    #[cfg(not(windows))]
+    {
+        // No time-zone database here: fall back to UTC.
+        let secs = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        ((secs / 3600) % 24) as u32
+    }
+}
+
 pub fn local_icon_state(dialog_open: bool, chat_open: bool, chat_text: &str) -> i32 {
     if dialog_open {
         2

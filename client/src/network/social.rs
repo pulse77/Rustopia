@@ -23,6 +23,23 @@ pub(super) struct ActorDetails {
     /// roleSkin and gives the skin to the render data; neither is drawn here.
     pub(super) role_icon: Option<i32>,
     pub(super) role_skin: Option<u32>,
+    /// OnChangeAirBalloonStyle 140b794f0 (render m_pAirBalloonStyle, float field).
+    pub(super) air_balloon_style: Option<i32>,
+    /// OnChangePlasmaGlobeHeartStyle 140b79660: (style, last style); slot 2 non-zero
+    /// changes only the style.
+    pub(super) plasma_globe_style: Option<(i32, i32)>,
+    /// OnFlagMay2019 140b7a5b0 (m_flagsMay2019, float field).
+    pub(super) flags_may_2019: u32,
+    /// OnFashionShowUpdate 140b7a4f0 (mIsInFashionShow).
+    pub(super) in_fashion_show: bool,
+    /// OnTeaSoakedUpdate 140b7eab0 (render m_teaSoakedMod, never cleared there).
+    pub(super) tea_soaked: bool,
+    /// OnFactionDataChanged 140b7a240: faction (float field), balloon-hit faction (1-3 pick
+    /// the red/green/blue balloon tint that CalcColors uses as the skin), wet mod (float
+    /// field), bountyLevel and bountyScore from the slot-4 text, and the faction war flag.
+    pub(super) faction: Option<(i32, u32, i32, i32, i32, bool)>,
+    /// OnAddRemoveItemTag 140b78c30: render m_itemTags, item -> tags; slot 3 zero removes.
+    pub(super) item_tags: HashMap<i32, Vec<String>>,
 }
 
 // Strip only structured chat headers, never a prefix inside the user message.
@@ -121,6 +138,13 @@ impl Session {
             Some(Variant::String(s)) => Ok(s.as_slice()),
             _ => Err("missing social text"),
         };
+        // Some handlers read the variant's float field whatever its type (bit reinterpretation).
+        let float_field = |i: usize| match slots[i] {
+            Some(Variant::Float(v)) => Ok(v),
+            Some(Variant::UInt(v)) => Ok(f32::from_bits(v)),
+            Some(Variant::Int(v)) => Ok(f32::from_bits(v as u32)),
+            _ => Err("missing social number"),
+        };
         let number = |i: usize| match slots[i] {
             Some(Variant::Int(v)) => Ok(v as u32),
             Some(Variant::UInt(v)) => Ok(v),
@@ -163,6 +187,13 @@ impl Session {
             }
             _ if !self.avatars.actors.contains_key(&id) => return Ok(false),
             b"OnSetRoleSkinsAndIcons"
+            | b"OnChangeAirBalloonStyle"
+            | b"OnChangePlasmaGlobeHeartStyle"
+            | b"OnFlagMay2019"
+            | b"OnFashionShowUpdate"
+            | b"OnTeaSoakedUpdate"
+            | b"OnFactionDataChanged"
+            | b"OnAddRemoveItemTag"
             | b"OnChangeRoleIcon"
             | b"OnChangeRoleSkin"
             | b"OnGuildDataChanged"
@@ -178,13 +209,46 @@ impl Session {
                         detail.roles = [number(1)?, number(2)?, number(3)?]
                     }
                     // Native reads the variant's float field and truncates it.
-                    b"OnChangeRoleIcon" => {
-                        detail.role_icon = Some(match slots[1] {
-                            Some(Variant::Float(v)) => v as i32,
-                            Some(Variant::UInt(v)) => f32::from_bits(v) as i32,
-                            Some(Variant::Int(v)) => f32::from_bits(v as u32) as i32,
-                            _ => return Err("missing social number".into()),
-                        })
+                    b"OnChangeRoleIcon" => detail.role_icon = Some(float_field(1).unwrap_or(0.) as i32),
+                    b"OnChangeAirBalloonStyle" => {
+                        detail.air_balloon_style = Some(float_field(1).unwrap_or(0.) as i32)
+                    }
+                    b"OnChangePlasmaGlobeHeartStyle" => {
+                        let style = float_field(1).unwrap_or(0.) as i32;
+                        let last = match (number(2).unwrap_or(0), detail.plasma_globe_style) {
+                            (0, _) | (_, None) => style,
+                            (_, Some((_, last))) => last,
+                        };
+                        detail.plasma_globe_style = Some((style, last));
+                    }
+                    b"OnFlagMay2019" => detail.flags_may_2019 = float_field(1).unwrap_or(0.) as u32,
+                    b"OnFashionShowUpdate" => detail.in_fashion_show = number(1).unwrap_or(0) != 0,
+                    b"OnTeaSoakedUpdate" => detail.tea_soaked = true,
+                    b"OnFactionDataChanged" => {
+                        let text = String::from_utf8_lossy(text(4).unwrap_or_default()).into_owned();
+                        let field = |key: &str| {
+                            text.split('\n')
+                                .find_map(|line| line.strip_prefix(key))
+                                .map_or(0, |v| v.trim().parse::<i32>().unwrap_or(0))
+                        };
+                        detail.faction = Some((
+                            float_field(1).unwrap_or(0.) as i32,
+                            number(2).unwrap_or(0),
+                            float_field(3).unwrap_or(0.) as i32,
+                            field("bountyLevel|"),
+                            field("bountyScore|"),
+                            number(5).unwrap_or(0) != 0,
+                        ));
+                    }
+                    b"OnAddRemoveItemTag" => {
+                        let item = float_field(1).unwrap_or(0.) as i32;
+                        let tag = String::from_utf8_lossy(text(2).unwrap_or_default()).chars().take(128).collect::<String>();
+                        let tags = detail.item_tags.entry(item).or_default();
+                        if number(3).unwrap_or(0) == 0 {
+                            tags.retain(|t| *t != tag);
+                        } else if tags.len() < 64 {
+                            tags.push(tag);
+                        }
                     }
                     b"OnChangeRoleSkin" => detail.role_skin = Some(number(1)?),
                     b"OnGuildDataChanged" => {

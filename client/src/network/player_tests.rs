@@ -461,3 +461,29 @@ fn role_icon_and_skin_changes_are_kept_per_avatar() {
     let detail = &s.social.details[&1];
     assert_eq!((detail.role_skin, detail.role_icon), (Some(4), Some(3)));
 }
+
+#[test]
+fn plasma_globe_hour_requests_are_answered_and_style_callbacks_kept() {
+    // 5.63 140510f20 -> 14056aa30; 5.43 OnChangeAirBalloonStyle 140b794f0,
+    // OnFashionShowUpdate 140b7a4f0, OnTeaSoakedUpdate 140b7eab0.
+    let mut s = session();
+    s.profile = crate::protocol::ProtocolVersion::Modern562;
+    spawn(&mut s, 1, true, 32.);
+    s.tick(s.clock).unwrap();
+    while s.take_outgoing().is_some() {}
+    rpc(&mut s, 1, -1, "OnRequestPlasmaGlobeHeartLocalHour", Variant::UInt(0));
+    let reply = s.take_outgoing().expect("hour reply");
+    let text = String::from_utf8_lossy(&reply[4..]).trim_end_matches('\0').to_string();
+    let hour = text
+        .strip_prefix("action|PlasmaGlobeHeartLocalHour\nlocalHour|")
+        .and_then(|rest| rest.strip_suffix('\n'))
+        .and_then(|h| h.parse::<u32>().ok())
+        .expect(&text);
+    assert!(hour < 24);
+    rpc(&mut s, 1, -1, "OnChangeAirBalloonStyle", Variant::UInt(2f32.to_bits()));
+    rpc(&mut s, 1, -1, "OnFashionShowUpdate", Variant::UInt(1));
+    rpc(&mut s, 1, -1, "OnTeaSoakedUpdate", Variant::UInt(0));
+    let detail = &s.social.details[&1];
+    assert_eq!(detail.air_balloon_style, Some(2));
+    assert!(detail.in_fashion_show && detail.tea_soaked);
+}

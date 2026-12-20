@@ -92,8 +92,10 @@ the native punch-button path (`OnPressedPunchButton`). `CheckData`, `DrawTiles` 
 PDB name), `ItemChecker`, `TileChecker` and `CanMessageT4` are anti-cheat reports like
 `DataUpdate`, and `SetOnlineID` only clears its argument: all n/a. Paintballs now tint the skin
 for 60 s (`OnAvatarBePaintBalled`). Role icon and skin changes are stored, and the existing icon-state
-broadcast is credited to `SetAndBroadcastIconState`. NetAvatar is now 38 covered, 60 partial,
-64 missing, 65 n/a.
+broadcast is credited to `SetAndBroadcastIconState`. The client now answers
+`OnRequestPlasmaGlobeHeartLocalHour` with the local hour, and stores seven more per-avatar callbacks
+(balloon and plasma globe styles, May 2019 flags, fashion show, tea soaked, faction data, item
+tags). NetAvatar is now 39 covered, 67 partial, 56 missing, 65 n/a.
 
 Still open in features the client already has: the face artwork for moods 25..28, team gates and adventure tiles, the Rope
 Piton, name-label badges and title icons, and 27 item-cosmetic callbacks. None of the changes
