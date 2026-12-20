@@ -20,7 +20,7 @@ struct Room {
     bool initialized=false, dirty=false;
     // IPManager world bans: user id -> expiry (steady ms). Not persisted.
     std::map<int32_t,uint64_t> bans;
-    uint64_t kickall_at=0, kickall_ready=0;
+    uint64_t kickall_at=0, kickall_ready=0, empty_since=0;
 };
 struct WorldRegistry {
     gameplay::World base;
@@ -42,6 +42,7 @@ struct WorldRegistry {
         base.item_flags=items.flags;
         base.item_rarity=items.rarity;
         base.item_max=items.max_amount;
+        base.item_names=items.names;
         base.load_wiki_splice_recipes(items.names);
     }
     void open(const std::filesystem::path& directory) {

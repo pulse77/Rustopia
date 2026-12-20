@@ -52,6 +52,10 @@ struct Result {
     std::string event;
     bool inventory_changed=false;
     unsigned gems=0, xp=0; // Gem pickups and experience earned by the actor.
+    // World-wide console lines; the session replaces {name} with the actor's name.
+    std::vector<std::string> broadcasts;
+    // Lock owner when an edit was refused by a lock ("That area is owned by ...").
+    int32_t locked_by=0;
 };
 inline wire::Bytes tile_change(uint8_t subtype,int x,int y,uint32_t value,int32_t actor=-1) {
     auto b=wire::update(subtype,{},actor,0);
@@ -66,9 +70,62 @@ struct World {
     std::vector<uint32_t> item_grow_seconds;
     std::vector<uint8_t> item_collision;
     std::vector<uint16_t> item_flags, item_rarity;
+    std::vector<std::string> item_names;
     std::vector<uint8_t> item_max;
     // ItemInfo flags (historical server and items.dat agree).
-    static constexpr uint16_t seedless=0x04, permanent=0x08, dropless=0x10, untradeable=0x8000;
+    static constexpr uint16_t seedless=0x04, permanent=0x08, dropless=0x10, world_locked_only=0x80, untradeable=0x8000;
+    std::string name_of(uint16_t id) const { return id<item_names.size()?item_names[id]:"item "+std::to_string(id); }
+    // Background layer items (World::HandlePacketTileChangeRequest @0073c800; client interaction.rs).
+    static bool background_action(uint8_t action) { return action==18 || action==22 || action==23 || action==28; }
+    bool untradeable_blocks() const {
+        for(size_t i=0;i<foreground.size();++i)
+            if((flags_of(foreground[i])&untradeable) || (flags_of(background[i])&untradeable)) return true;
+        return false;
+    }
+    std::optional<int32_t> world_owner() const {
+        const auto lock=world_lock();
+        if(!lock) return {};
+        const auto info=lock_at(*lock);
+        if(!info) return {};
+        return info->owner;
+    }
+    // Placement rules from the HandleTileChangeRequest place path (world-tiles.md section 3).
+    std::string placement_problem(size_t index,uint16_t item,int32_t user) const {
+        const auto flags=flags_of(item);
+        const auto action=item<item_actions.size()?item_actions[item]:0;
+        if((flags&untradeable) && world_owner()!=std::optional<int32_t>(user)) return "Only the world's owner can place Untradeable items.";
+        const auto controller=controlling_lock(index);
+        const auto lock=controller?lock_at(*controller):std::nullopt;
+        if(flags&world_locked_only) {
+            if(!world_lock()) return "This item can only be used in World-Locked worlds!";
+            if(lock && lock->public_access) return "This item can't be placed in areas designated as public!";
+        }
+        static constexpr uint16_t strangers[]={226,1276,1278,3616,3750,4758,4992,4884};
+        const bool guarded=std::find(std::begin(strangers),std::end(strangers),item)!=std::end(strangers)
+            || action==41 || action==81 || action==89;
+        if(guarded && lock && lock->public_access && lock->owner!=user
+           && std::find(lock->access.begin(),lock->access.end(),user)==lock->access.end())
+            return "This item can't be used by strangers in locked areas that are marked public.";
+        static constexpr uint16_t one_per_world[]={226,1276,1278,3750,4758,4992,4884,3616,3072,2072};
+        if(std::find(std::begin(one_per_world),std::end(one_per_world),item)!=std::end(one_per_world)
+           && std::count(foreground.begin(),foreground.end(),item))
+            return "``You can only have one "+name_of(item)+" in a world.";
+        if(item==1436 && std::count(foreground.begin(),foreground.end(),uint16_t(1436))>=8)
+            return "This world already has 8 `$Security Cameras``, that's the limit!";
+        return builder_lock_problem(index,user,false);
+    }
+    // Builder's Lock 4994: build-only (0x40) blocks breaking, otherwise placing; 0x80 limits admins too.
+    std::string builder_lock_problem(size_t index,int32_t user,bool punching) const {
+        const auto controller=controlling_lock(index);
+        if(!controller || foreground[*controller]!=4994) return "";
+        const auto lock=lock_at(*controller);
+        if(!lock || lock->owner==user) return "";
+        const bool admin=std::find(lock->access.begin(),lock->access.end(),user)!=lock->access.end();
+        if(admin && !(lock->flags&0x80)) return "";
+        if(punching && (lock->flags&0x40)) return "This lock allows building only!";
+        if(!punching && !(lock->flags&0x40)) return "This lock allows breaking only!";
+        return "";
+    }
     static constexpr uint16_t gem_item=112;
     uint16_t flags_of(uint16_t id) const { return id<item_flags.size()?item_flags[id]:0; }
     unsigned rarity_of(uint16_t id) const { return id<item_rarity.size()?item_rarity[id]:1; }
@@ -170,6 +227,19 @@ struct World {
         const auto area=tiles_this_would_lock(index,area_lock_power(foreground[index]),(lock->flags&1)!=0);
         for(auto child:area) { auto& tile=fixture_tiles[child]; tile.parent=uint16_t(index); tile.flags|=2; }
         return area;
+    }
+    // GameWorld::DropEssenceAndDayBlock @0059b6a0: chance 35*min(rarity,100)/100000.
+    void essence_and_day_block(Result& r,int x,int y,uint16_t broken) {
+        if(flags_of(broken)&permanent) return;
+        const auto rarity=std::min(rarity_of(broken),100u);
+        if(random(100000)>=int(35*rarity)) return;
+        const auto day=unsigned(std::time(nullptr)/86400);
+        const int pick=random(17500+7500+1);
+        uint16_t item;
+        if(pick<17500) item=uint16_t(5032+2*(day%7));
+        else if(pick<25000) { static constexpr uint16_t essences[]={5028,5024,5030,5026}; item=essences[random(4)]; } // class field absent [U]
+        else item=5018;
+        if(item<item_actions.size()) spawn_scattered(r,x,y,item,1);
     }
     std::optional<Lock> lock_at(size_t index) const {
         const auto tile=fixture_tiles.find(index);
@@ -425,12 +495,24 @@ struct World {
         if(x<0 || x>=100 || y<0 || y>=60) { r.event="REJECT edit coordinates"; return r; }
         const auto index=size_t(y*100+x);
         const auto user=user_id.value_or(int32_t(actor));
-        if(!can_edit(index,user)) return denied("edit");
+        if(!can_edit(index,user)) {
+            auto refused=denied("edit"); refused.messages.clear();
+            if(const auto controller=controlling_lock(index)) if(const auto lock=lock_at(*controller)) refused.locked_by=lock->owner;
+            return refused;
+        }
         auto& fg=foreground[y*100+x];
+        if(const auto problem=builder_lock_problem(index,user,item==18); !problem.empty()) {
+            r.event="REJECT builder lock"; r.messages.push_back(problem); return r;
+        }
         if(const auto lock=lock_at(index); item==18 && lock) {
             // Access/public users can build, but only the owner may remove a lock.
             if(lock->owner!=user) return denied("remove lock");
             if(!can_spawn(1)) { r.event="REJECT drop limit"; return r; }
+            if(is_world_lock(fg) && untradeable_blocks()) {
+                r.event="REJECT lock: untradeable blocks";
+                r.messages.push_back("Can't smash the World Lock while Untradeable blocks exist!"); return r;
+            }
+            if(is_world_lock(fg)) r.broadcasts.push_back("`5[```w"+travel::world()+"`` has had its `$World Lock`` removed!`5]``");
             const auto broken=fg; fg=0;
             if(fixture_tiles.at(index).flags&water) fixture_tiles[index]={water,0,{}};
             else fixture_tiles.erase(index);
@@ -463,7 +545,13 @@ struct World {
                 r.event="HARVEST seed="+std::to_string(seed)+" fruit="+std::to_string(tree.fruit); return r;
             }
             auto& layer=fg?fg:background[y*100+x];
-            if(!layer || layer==6 || layer==8) { r.event="REJECT punch: empty or protected tile"; return r; }
+            if(!layer || layer==6 || layer==8 || layer==3760) { r.event="REJECT punch: empty or protected tile"; return r; }
+            if((flags_of(layer)&untradeable) && world_owner()!=std::optional<int32_t>(user)) {
+                r.event="REJECT punch: untradeable"; r.messages.push_back("Only the world owner can break Untradeable blocks!"); return r;
+            }
+            if(layer==2946 && world_owner() && world_owner()!=std::optional<int32_t>(user)) {
+                r.event="REJECT punch: owner block"; r.messages.push_back("Only the block's owner can break it!"); return r;
+            }
             if(layer>=item_durability.size() || layer>=item_reset_seconds.size()) {
                 r.event="REJECT punch: missing durability metadata"; return r;
             }
@@ -475,6 +563,17 @@ struct World {
             bool first=!state.amount;
             // GetPunchDamage: 6 plus equipment modifiers. Item 718 always takes 1.
             if(layer==718) hit=1;
+            if(layer==1618) hit*=2;                          // item 1618 takes double damage
+            if(!fg && layer<item_actions.size() && item_actions[layer]==23) {
+                fixture_tiles[index].flags^=0x100;           // bg action 23 toggles every hit
+                r.packets.push_back(lock_update(index,now));
+            }
+            if(fg==758 && first) {                           // ApplyEffectAfterPunchingTile: roulette
+                static constexpr int reds[]={1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36};
+                const int n=random_range(0,37);
+                const auto colour=n==0?"`2":std::find(std::begin(reds),std::end(reds),n)!=std::end(reds)?"`4":"`b";
+                r.broadcasts.push_back("{name} spun the wheel and got "+std::string(colour)+std::to_string(n)+"``!");
+            }
             state.amount=uint8_t(std::min(unsigned(limit),unsigned(state.amount)+hit));
             state.expires=now+uint64_t(item_reset_seconds[layer])*1000;
             // Subtype8 carries an increment, including the last hit, before removal.
@@ -511,6 +610,7 @@ struct World {
                 else if(random(4)>1) spawn_scattered(r,x,y,broken,1);
             } else {
                 smash_rewards(r,x,y,broken);
+                essence_and_day_block(r,x,y,broken);
                 r.xp=break_xp(broken);
             }
             r.event="BREAK item="+std::to_string(broken)+" tile="+std::to_string(x)+","+std::to_string(y)+" drop="+std::to_string(last_uid);
@@ -599,6 +699,7 @@ struct World {
                 set_lock(index,uint16_t(item),user);
                 r.personal_packets.push_back(wire::inventory_delta(uint16_t(item),1,0));
                 r.packets.push_back(lock_update(index)); r.inventory_changed=true;
+                r.broadcasts.push_back("`5[```w"+travel::world()+"`` has been `$World Locked`` by {name}`5]``");
                 r.event="PLACE world lock owner="+std::to_string(user); return r;
             }
             if(action==19) {
@@ -659,11 +760,14 @@ struct World {
             // doors, signs and locks require their own gameplay/extra handlers.
             switch(action) {
                 case 6: case 7: case 9: case 11: case 12: case 14: case 16:
-                case 17: case 18: case 21: case 22: case 24: case 25:
+                case 17: case 18: case 21: case 22: case 23: case 24: case 25:
                 case 28: case 29: case 136: break;
                 default: r.event="REJECT place: item requires special gameplay"; return r;
             }
-            auto& layer=action==18?background[y*100+x]:fg;
+            if(const auto problem=placement_problem(index,uint16_t(item),user); !problem.empty()) {
+                r.event="REJECT place: "+problem; r.messages.push_back(problem); return r;
+            }
+            auto& layer=background_action(action)?background[y*100+x]:fg;
             if(layer || !inventory.remove(uint16_t(item),1)) {
                 r.event="REJECT place: occupied layer or missing inventory"; return r;
             }

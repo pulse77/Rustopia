@@ -749,6 +749,10 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
         gameplay::Result result;
         if(subtype==3 && !within_reach(s,int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)))) {
             result.event="REJECT edit: out of reach";
+        } else if(subtype==3 && !session_rules::can_punch_again(s,wire::at32(p+24)==18)) {
+            result.event="REJECT edit: punch rate";
+        } else if(subtype==11 && !session_rules::pickup_in_reach(s,room().game,wire::at32(p+24))) {
+            result.event="REJECT pickup: out of reach";
         } else if(subtype==3) result=room().game.edit(int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)),wire::at32(p+24),s.inventory,s.id,gameplay::World::clock_ms(),int32_t(s.user_id()),character_state::punch_damage(s));
         else result=room().game.collect(wire::at32(p+24),s.inventory,s.id,int32_t(s.user_id()));
         if(subtype==3 && result.event.rfind("REJECT ",0)==0) {
@@ -765,7 +769,15 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
             if(x<100 && y<60 && !room().game.foreground[y*100+x]) room().specials.erase(y*100+x);
         }
         for(const auto& message:result.messages) say(peer,message);
-        log("GAMEPLAY "+endpoint(peer)+" "+result.event+" dirt="+std::to_string(s.inventory.dirt)+" reach-check=off");
+        if(result.locked_by) {
+            session_rules::bubble_to(peer,s.id,"That area is owned by `w"+lock_access::user_name(result.locked_by)+"``");
+            session_rules::sound(peer,"audio/punch_locked.wav");
+        }
+        for(auto line:result.broadcasts) {
+            for(auto at=line.find("{name}");at!=std::string::npos;at=line.find("{name}")) line.replace(at,6,s.name);
+            for(const auto& [other,player]:room().players) if(other->state==ENET_PEER_STATE_CONNECTED) say(other,line);
+        }
+        log("GAMEPLAY "+endpoint(peer)+" "+result.event+" dirt="+std::to_string(s.inventory.dirt));
         for(const auto& packet:result.personal_packets) send_bytes(peer,packet);
         for(const auto& packet:result.packets) for(const auto& player:room().players)
             if(player.first->state==ENET_PEER_STATE_CONNECTED) send_bytes(player.first,packet);

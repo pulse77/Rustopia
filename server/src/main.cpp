@@ -424,6 +424,17 @@ int main(int argc, char** argv) {
         int result = enet_host_service(host, &event, 100);
         if (result < 0) { log("ENet service error"); exit_code = 1; break; }
         const auto now=gameplay::World::clock_ms();
+        // GameWorld::Update @005a0330: unload a world 120 s after its last player left.
+        for(auto it=worlds.rooms.begin();it!=worlds.rooms.end();) {
+            auto& room=it->second;
+            if(!room.players.empty()) { room.empty_since=0; ++it; continue; }
+            if(!room.empty_since) room.empty_since=now;
+            if(it->first=="TEST" || it->first=="BUYWINGS" || now-room.empty_since<120000) { ++it; continue; }
+            if(room.dirty) world_store::save(worlds.file(it->first),room.game,room.specials);
+            if(worlds.active==&room) worlds.select("");
+            log("WORLD_UNLOAD "+it->first);
+            it=worlds.rooms.erase(it);
+        }
         for(auto& [name,room]:worlds.rooms) {
             if(room.players.empty()) continue;
             worlds.select(name);

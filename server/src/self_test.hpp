@@ -268,6 +268,23 @@ static int self_test() {
             check(!area.edit(31,20,202,locks,8,1000,72).inventory_changed,"no locks inside someone else's area");
             check(!area.edit(10,10,242,locks,8,1000,72).inventory_changed,"world lock refused while others own locks");
             auto ring=area.tiles_this_would_lock(1000,4);
+            {
+                // Placement rules (world-tiles.md section 3) and Builder's Lock modes.
+                gameplay::World rules; rules.item_actions.assign(5000,17); rules.item_flags.assign(5000,0);
+                rules.item_names.assign(5000,"?"); rules.item_names[226]="Signal Jammer";
+                rules.item_flags[300]=gameplay::World::untradeable; rules.item_flags[301]=gameplay::World::world_locked_only;
+                check(rules.placement_problem(1000,300,7)=="Only the world's owner can place Untradeable items.","untradeable placement");
+                check(rules.placement_problem(1000,301,7)=="This item can only be used in World-Locked worlds!","world lock only item");
+                rules.foreground[10]=226;
+                check(rules.placement_problem(1000,226,7)=="``You can only have one Signal Jammer in a world.","one per world");
+                rules.set_lock(2000,4994,7,{8},false,0x40);
+                rules.fixture_tiles[2001].parent=2000;
+                check(rules.builder_lock_problem(2001,9,true)=="This lock allows building only!" && rules.builder_lock_problem(2001,9,false).empty()
+                      && rules.builder_lock_problem(2001,8,true).empty() && rules.builder_lock_problem(2001,7,true).empty(),"builder lock modes");
+                rules.set_lock(2000,4994,7,{8},false,0xc0);
+                check(rules.builder_lock_problem(2001,8,true)=="This lock allows building only!","admins are limited");
+                check(gameplay::World::background_action(22) && gameplay::World::background_action(28) && !gameplay::World::background_action(17),"background layer actions");
+            }
             area.set_lock(2030,202,71,{72,-140},false,0x01);
             check(area.lock_at(2030)->flags==0x01 && area.lock_at(2030)->access.back()==-140,"lock flags and negative BPM entry");
             area.background[2031]=0; area.foreground[2031]=0;

@@ -270,10 +270,28 @@ inline std::string check_move(const Session& s,float x,float y,float vx,float vy
     return "";
 }
 inline void reset_motion(const Session& s) { motion.erase(&s); }
-inline void forget(const Session& s) { chat_state.erase(&s); health.erase(&s); motion.erase(&s); }
+inline void forget(const Session& s);
 
+// CanPunchAgain @00518db0 / ResetLastPunchTimeToNow(150): one punch per 150 ms.
+inline std::map<const Session*,uint64_t> next_punch;
+inline bool can_punch_again(const Session& s,bool fist) {
+    if(!fist) return true;
+    auto& next=next_punch[&s];
+    const auto t=now();
+    if(t<=next) return false;
+    next=t+150;
+    return true;
+}
+// HandleObjectActivateRequest: pickups within max_distance_to_use_tile (10 tiles).
+inline bool pickup_in_reach(const Session& s,const gameplay::World& game,uint32_t uid) {
+    const auto drop=game.drops.find(uid);
+    if(drop==game.drops.end()) return true; // the world reports the unknown UID itself
+    const float dx=(drop->second.x+8)-(s.x+10), dy=(drop->second.y+8)-(s.y+15);
+    return std::hypot(dx,dy)/32.f<=10.5f;
+}
 // --- 5.3 SendExitMenuRequest @00594ab0 -------------------------------------
 inline std::map<uint32_t,std::deque<std::string>> recent;
+inline void forget(const Session& s) { chat_state.erase(&s); health.erase(&s); motion.erase(&s); next_punch.erase(&s); }
 inline void visited(const Session& s,const std::string& name) {
     auto& list=recent[s.user_id()];
     list.erase(std::remove(list.begin(),list.end(),name),list.end());
