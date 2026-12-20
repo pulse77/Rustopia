@@ -6,7 +6,7 @@ Totals: 18692 original game functions, 7095 matched in 5.63, 209 cited by the Ru
 
 | Class | Functions | In 5.63 | Cited | Covered | Partial | Missing |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `NetAvatar` | 227 | 130 | 55 | 38 | 56 | 74 |
+| `NetAvatar` | 227 | 130 | 55 | 38 | 56 | 68 |
 | `(free)` | 2043 | 1095 | 44 | 0 | 0 | 0 |
 | `AvatarRenderData` | 331 | 187 | 14 | 0 | 0 | 0 |
 | `Tile` | 129 | 79 | 12 | 0 | 0 | 0 |
