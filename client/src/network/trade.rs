@@ -525,6 +525,8 @@ mod tests {
             } else {
                 a.session.send_chat(&format!("/trade {b_id}")).unwrap();
             }
+            // OnStartTrade opens the clicker's window, which then sends trade_started.
+            wait_for(&mut a, "own trade window", |s| s.trade.is_some());
             a.poll();
             wait_for(&mut b, "request", |s| {
                 s.console.iter().any(|m| m.contains("wants to trade"))

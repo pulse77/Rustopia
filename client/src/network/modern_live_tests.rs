@@ -931,6 +931,7 @@ fn dialog_containers_loopback() {
         .unwrap()
         .value = "hello owner".into();
     click(&mut visitor, "send");
+    visitor.poll();
     wait(&mut owner, "mail flag", |s| {
         s.world.as_ref().unwrap().tiles[2351].flags & 0x40 != 0
     });
@@ -954,6 +955,7 @@ fn dialog_containers_loopback() {
     }
     dialog(&mut owner, "popup");
     click(&mut owner, "friend_add");
+    owner.poll();
     wait(&mut visitor, "friend request", |s| {
         s.console.iter().any(|l| l.contains("FRIEND REQUEST"))
     });
@@ -965,6 +967,7 @@ fn dialog_containers_loopback() {
     }
     dialog(&mut visitor, "popup");
     click(&mut visitor, "friend_add");
+    visitor.poll();
     for c in [&mut owner, &mut visitor] {
         wait(c, "friends added", |s| {
             s.console.iter().any(|l| l.contains("FRIEND ADDED"))
