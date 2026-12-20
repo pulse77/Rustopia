@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+
+// Timed playmods, consumables, store, achievements and daily bonus. The
+// session, command and gameplay code call only the hooks in this namespace.
+#include "playmod_manager.hpp"
+#include "achievements.hpp"
+#include "daily_bonus.hpp"
+#include "consumables.hpp"
+#include "store.hpp"
+
+namespace progress {
+inline void configure(const wire::Items& items) {
+    consumables::configure(items.names);
+    achievements::configure(items.names);
+    store::configure(items);
+}
+// Historical rows dropped because the installed catalog names a different item.
+inline std::string dropped() {
+    std::string out;
+    for(const auto& row:playmods::consumables)
+        if(!consumables::table.count(row.item)) out+=" consumable:"+std::to_string(row.item);
+    for(const auto& product:store_data::products) {
+        bool kept=false;
+        for(const auto* p:store::catalogue) kept|=p==&product;
+        if(!kept) out+=" store:"+std::string(product.code);
+    }
+    return out;
+}
+// Gem gains: achievement event 3 (balance after a gain, GameClient::ModGems
+// @005348a0) and the daily Gem Bonus.
+inline void gems(ENetPeer* peer,Session& s,unsigned gained) {
+    if(!gained) return;
+    std::vector<std::string> lines;
+    if(const auto bonus=daily_bonus::on_gems(s,gained,lines)) {
+        s.mock_gems=unsigned(std::min<uint64_t>(UINT32_MAX>>1,uint64_t(s.mock_gems)+bonus));
+        call(peer,{wire::Variant::str("OnSetBux"),wire::Variant::uint(s.mock_gems)});
+    }
+    for(const auto& line:lines) say(peer,line);
+    achievements::record(peer,s,achievements::gem_balance,s.mock_gems);
+}
+// After a tile edit, pickup, drop or trash: achievement events 0, 1, 2, 5, 8.
+inline void after_result(ENetPeer* peer,Session& s,const gameplay::Result& r) {
+    const auto& e=r.event;
+    auto starts=[&](const char* prefix) { return e.rfind(prefix,0)==0; };
+    if(starts("BREAK ")) achievements::record(peer,s,achievements::smashed,1);
+    else if(starts("PLACE ") || starts("PLANT ")) achievements::record(peer,s,achievements::placed,1);
+    else if(starts("HARVEST ")) achievements::record(peer,s,achievements::harvested,1);
+    else if(starts("trash: item ")) {
+        const auto x=e.rfind(" x");
+        if(x!=std::string::npos) achievements::record(peer,s,achievements::trashed,std::atoi(e.c_str()+x+2));
+    }
+    gems(peer,s,r.gems);
+    achievements::record(peer,s,achievements::level,s.level);
+}
+// World entry: PlayModManager::OnEnterWorld @007f1a80 drops expired mods;
+// achievement event 9 counts the players in the world.
+inline void on_join(ENetPeer* peer,Session& s) {
+    playmod_manager::apply(peer,s,playmod_manager::expire(s,gameplay::World::clock_ms()));
+    const auto count=int64_t(room().players.size());
+    for(const auto& [other,player]:room().players)
+        if(other->state==ENET_PEER_STATE_CONNECTED) achievements::record(other,*player,achievements::players_in_world,count);
+}
+// After a clothing change: a worn item may evict the weakest timed mod.
+inline void on_equip(ENetPeer* peer,Session& s) {
+    playmod_manager::apply(peer,s,playmod_manager::fit(s,gameplay::World::clock_ms()));
+}
+// Store requests and the Daily Bonus button of the wrench menu.
+inline bool handle_text(ENetPeer* peer,Session& s,const std::map<std::string,std::string>& f) {
+    if(store::handle(peer,s,f)) return true;
+    if(s.phase==Phase::world && field(f,"action")=="dialog_return" && field(f,"dialog_name")=="popup"
+       && field(f,"buttonClicked")=="bonus") {
+        call(peer,{wire::Variant::str("OnDialogRequest"),wire::Variant::str(daily_bonus::dialog(s))});
+        return true;
+    }
+    return false;
+}
+} // namespace progress

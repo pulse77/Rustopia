@@ -18,6 +18,9 @@ struct Drop { uint32_t uid; float x,y; uint16_t item=2; uint8_t amount=1; };
 struct Inventory {
     uint8_t dirt=0;
     std::map<uint16_t,uint8_t> items;
+    // Backpack size including fist and wrench. Sessions start at the
+    // historical 16 (store upgrade_backpack adds 10, up to 196).
+    unsigned slots=100;
     unsigned quantity(uint16_t id) const {
         if(id==18 || id==32) return 1;
         if(id==2) return dirt;
@@ -25,7 +28,7 @@ struct Inventory {
     }
     bool add(uint16_t id,unsigned amount) {
         if(!id || id==18 || id==32 || !amount || amount>200 || quantity(id)+amount>200) return false;
-        if(!quantity(id) && items.size()+2+(dirt?1:0)>=100) return false;
+        if(!quantity(id) && items.size()+2+(dirt?1:0)>=slots) return false;
         if(id==2) dirt=uint8_t(dirt+amount);
         else items[id]=uint8_t(quantity(id)+amount);
         return true;
@@ -38,7 +41,7 @@ struct Inventory {
         return true;
     }
     wire::Bytes serialize() const {
-        wire::Writer w(407); w.u8(1); w.u32(100); w.u16(uint16_t(items.size()+2+(dirt?1:0)));
+        wire::Writer w(407); w.u8(1); w.u32(slots); w.u16(uint16_t(items.size()+2+(dirt?1:0)));
         for(uint16_t id:{uint16_t(18),uint16_t(32)}) { w.u16(id); w.u8(1); w.u8(0); }
         if(dirt) { w.u16(2); w.u8(dirt); w.u8(0); }
         for(const auto& entry:items) { w.u16(entry.first); w.u8(entry.second); w.u8(0); }

@@ -15,6 +15,7 @@ static std::string phase_name(Phase phase) {
     return "UNKNOWN";
 }
 #include <set>
+#include "player_progress.hpp"
 struct Session {
     uint8_t jump_mods=0;
     uint32_t character_flags=0;
@@ -33,7 +34,8 @@ struct Session {
     std::string grow_id;
     uint32_t id=1, account_id=0, transfers=0;
     bool activity=false, edit_warning=false;
-    gameplay::Inventory inventory;
+    gameplay::Inventory inventory{0,{},16};
+    PlayerProgress progress;
     float x=1600,y=768;
     wire::Bytes movement;
     uint64_t respawn_at=0;
@@ -139,6 +141,7 @@ static std::string field(const std::map<std::string,std::string>& f,const std::s
     auto i=f.find(key); return i==f.end()?"":i->second;
 }
 static void refresh_equipment(Session& s);
+namespace progress { inline void on_join(ENetPeer* peer,Session& s); }
 #include "modern_trade.hpp"
 static void transfer(ENetPeer*,Session&,std::string,std::string);
 #include "character_state.hpp"
@@ -271,6 +274,7 @@ static void transfer(ENetPeer* peer,Session& s,std::string name,std::string door
     social::refresh_monitors();
     if(travel::world()=="BUYWINGS") call(peer,{wire::Variant::str("OnConsoleMessage"),
         wire::Variant::str("World `wBUYWINGS `0[```9Trade``, `2NOPUNCH``, `2IMMUNE``, `2NOWAR``, `2ANTIGRAVITY```0]`` `` entered.")});
+    progress::on_join(peer,s);
     log("PLAYER_JOIN id="+std::to_string(s.id)+" players="+std::to_string(room().players.size()));
 }
 static bool lock_reach(const Session& s,int x,int y) {
@@ -363,9 +367,11 @@ static bool grow_id_dialog(ENetPeer* peer,Session& s,const std::map<std::string,
     return true;
 }
 #include "commands.hpp"
+#include "progress.hpp"
 static void handle_text(ENetPeer* peer,Session& s,const Options& options,const wire::Items& items,
                         uint32_t type,const std::map<std::string,std::string>& f,
                         const std::vector<std::string>& trade_items) {
+    if(progress::handle_text(peer,s,f)) return;
     if(modern_trade::handle(peer,s,f,trade_items)) return;
     if(social::handle(peer,s,f)) return;
     if(s.phase==Phase::world && field(f,"action")=="dialog_return" && field(f,"dialog_name")=="lock_edit") {
@@ -399,42 +405,12 @@ static void handle_text(ENetPeer* peer,Session& s,const Options& options,const w
         auto result=room().game.command(cmd+id+" "+field(f,"count"),s.inventory,items.count,s.x+8,s.y+8,items.names,int32_t(s.user_id()));
         for(const auto& packet:result.packets) for(auto& player:room().players) send_bytes(player.first,packet);
         if(result.inventory_changed) { refresh_equipment(s); send_bytes(peer,wire::update(9,s.inventory.serialize())); }
-        say(peer,result.event); return;
+        say(peer,result.event); progress::after_result(peer,s,result); return;
     }
     if(s.phase==Phase::world && field(f,"action")=="wrench") {
         social::self_menu(peer,s); return;
     }
     { const auto action=field(f,"action");
-    if(s.phase==Phase::world && (action=="store" || action=="storenavigate" || action=="buy")) {
-        using V=wire::Variant;
-        auto page=action=="store"?std::string("main"):field(f,"item");
-        std::string receipt;
-        if(action=="buy" && page=="door_pack") {
-            auto next=s.inventory;
-            if(s.mock_gems<15) receipt="Not enough gems.";
-            else if(!next.add(12,1) || !next.add(20,1)) receipt="Inventory full.";
-            else {
-                s.inventory=next;
-                s.mock_gems-=15;
-                call(peer,{V::str("OnSetBux"),V::uint(s.mock_gems)});
-                send_bytes(peer,wire::update(9,s.inventory.serialize()));
-                receipt="Bought Door and Sign for 15 Gems. Balance: "+std::to_string(s.mock_gems);
-            }
-            page="itempack";
-        }
-        const std::vector<std::string> tabs={"main","locks","itempack","bigitems","weather","token","vouchers"};
-        std::string script="set_description_text|Fixture shop: "+page+"|\nenable_tabs|1|\n";
-        bool known=false;
-        for(const auto& tab:tabs) {
-            if(page==tab) known=true;
-            script+="add_tab_button|"+tab+"_menu|"+tab+"||\n";
-        }
-        if(!known) { say(peer,"Unknown fixture store category."); return; }
-        if(page=="itempack") script+="add_button|door_pack|Door and Sign||One Door and one Sign|0|0|15|\n";
-        call(peer,{V::str("OnStoreRequest"),V::str(script)});
-        if(!receipt.empty()) call(peer,{V::str("OnStorePurchaseResult"),V::str(receipt)});
-        return;
-    }
     if(s.phase==Phase::world && action=="dialog_return" && field(f,"dialog_name")=="boombox_edit") {
         if(room().game.foreground[2453]!=696 || !room().game.can_edit(2453,s.user_id()) || !lock_reach(s,53,24)) return;
         // Only the both-off response is confirmed. Other bit assignments are mock policy.
@@ -576,6 +552,7 @@ static void handle_text(ENetPeer* peer,Session& s,const Options& options,const w
             if(result.inventory_changed) { refresh_equipment(s); send_bytes(peer,wire::update(9,s.inventory.serialize())); }
             if(result.messages.empty()) say(peer,result.event);
             else for(const auto& message:result.messages) say(peer,message);
+            progress::after_result(peer,s,result);
             log("COMMAND "+endpoint(peer)+" "+result.event);
         } else {
             for(const auto& player:room().players)
@@ -704,6 +681,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
             const auto before=character_state::active(s);
             equipped=equipped==id?0:uint16_t(id);
             for(const auto& line:character_state::changes(before,character_state::active(s))) say(peer,line);
+            progress::on_equip(peer,s);
             for(auto& player:room().players) social::appearance(player.first,s);
         }
         return;
@@ -716,6 +694,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
         if(s.respawn_at) return;
         if(subtype==3 && wire::at32(p+24)==32
             && lock_wrench(peer,s,int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)))) return;
+        if(subtype==3 && consumables::handle(peer,s,wire::at32(p+24),int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)))) return;
         gameplay::Result result;
         if(subtype==3 && !within_reach(s,int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)))) {
             result.event="REJECT edit: out of reach";
@@ -747,6 +726,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
             call(peer,{wire::Variant::str("OnSetBux"),wire::Variant::uint(s.mock_gems)});
         }
         if(result.xp) gain_xp(peer,s,result.xp);
+        progress::after_result(peer,s,result);
         return;
     }
     log("UNEXPECTED binary subtype="+std::to_string(subtype)+" state="+phase_name(s.phase));

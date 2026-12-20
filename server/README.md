@@ -46,7 +46,7 @@ Ctrl+C saves and stops. The default save directory is `%LOCALAPPDATA%\GrowtopiaR
 * Use `/who`, `/msg NAME MESSAGE`, `/warp NAME`, `/respawn` and `/weather 3`. The client controls which weather IDs it can display.
 * Wrench players for trade, messages, clothing, ignore and session friends. Both players must confirm the same offer. Travel cancels trades.
 * Wrench signs, doors and world locks. Use a destination like `GARDEN:HOME` for a named door or `:HOME` within the same world.
-* Plant and splice seeds, harvest trees, and collect drops. The local shop offers a Door and Sign pack.
+* Plant and splice seeds, harvest trees, and collect drops. Spend gems in the store. Use consumables such as `/give 196 1` (Blueberry) on yourself or another player.
 * World owners can use `/kick NAME`, `/ban NAME` (one hour), `/pull NAME`, `/uba` and `/kickall`.
 
 ## Rules from the historical server
@@ -63,8 +63,13 @@ The audits in [docs/research/server-parity](../docs/research/server-parity/) lis
 | Area locks | Small, Big, Huge and Builder's locks cover 10, 48, 200 and 200 tiles, filled nearest-first as in `AddTilesThisWouldLock`. Placement refusals use the reference messages. |
 | New worlds | `Terraformer::MakeDefault`: sky to row 23, dirt with 100 rocks, lava rows, bedrock from row 54, and the main door at a random column. |
 | Owner moderation | `/kick`, `/ban`, `/pull`, `/uba` and `/kickall` with the permission rules and messages of `ProcessSlashCommand`. World bans are not saved across restarts. |
+| Timed playmods | 12 slots shared with worn items, table durations, a once-per-second expiry tick, `KillWeakestSlot` eviction by priority, no stacking, exclusive food mods and Pineapple Magic. Timed mods add to the character state and skin. Console lines show the time left in the `IntToTimeSeconds` format. Not saved. |
+| Consumables | 244 of 247 historical rows still match their 5.63 names. All 48 timed-playmod items (wands on other players, Blueberry, food buffs, balloons), the playmod items of type 0 (Egg, Tomato, war balloons, Wolf Whistle and others), Antidote, Flipping Coin, food and 40 of the 43 combine recipes use the reference messages, target rules and XP. Fireball and the Curse Wand kill; the Curse Wand also sends the target to HELL. Cosmetic flag bits such as frozen or duct tape stay withheld until 5.63 confirms them. |
+| Store | 126 of 131 catalogue entries on the Home, Locks, Item Packs, Awesome Items, Weather and Growtoken tabs in the 5.63 page grammar. Gem and Growtoken prices, slot and stack checks, receipts and sounds follow `OnPurchaseItem`. Backpacks start at 16 slots and grow by 10 up to 196 for `100+100*((slots-16)/10)^2` gems. Gem packs are a logged local mock that always succeeds and charges nothing. |
+| Achievements | All 100 rows. Blocks smashed and placed, trees harvested, gem balance, gems spent, items trashed, consumables used, backpack size, level and players in a world award them with +100 XP and the prize items. Not saved. |
+| Daily bonus | The 13 bonuses, daily reset, Gem Bonus, Mega Bonus and the wrench-menu bonus list. Bonuses unlock with Level and Awesomeness. Awesomeness comes from Life Goals, which are not implemented, so no bonus unlocks yet. |
 
-Still missing from the audits, in priority order: lock access requests and the lock dialog, world entry limits and messages, chat spam limits, server-side health and lava damage, consumables and timed playmods, the store catalog and backpack upgrades, achievements, daily bonus, dialog validation for drop and trash, vending machines, mailboxes, mod commands, world events, ratings, rankings, holidays, surgery and fishing. Grow-speed multipliers are not in `items.dat` and stay at 1.
+Still missing from the audits, in priority order: lock access requests and the lock dialog, world entry limits and messages, chat spam limits, server-side health and lava damage, life goals, the remaining type-0 consumables (blasts, bait, paint, hair dye, Birth Certificate and others), item effects of the newer data-driven system, dialog validation for drop and trash, vending machines, mailboxes, mod commands, world events, ratings, rankings, holidays, surgery and fishing. Grow-speed multipliers are not in `items.dat` and stay at 1.
 
 ## Verification
 
