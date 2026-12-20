@@ -61,11 +61,20 @@ fn dialog(c: &mut Connection, name: &str) {
     });
 }
 
-fn join_guest(name: &str) -> Connection {
+fn fixture_catalog() -> std::path::PathBuf {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .unwrap();
-    let items = root.join("GrowtopiaServer/GrowtopiaGame/items.dat");
+    std::env::var_os("GT_FIXTURE_ITEMS")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| root.join("GrowtopiaServer/GrowtopiaGame/items.dat"))
+}
+
+fn join_guest(name: &str) -> Connection {
+    join_with_catalog(name, Some(&fixture_catalog()))
+}
+
+fn join_with_catalog(name: &str, items: Option<&std::path::Path>) -> Connection {
     let mut c = Connection::connect_with_options(
         std::net::SocketAddr::from((
             [127, 0, 0, 1],
@@ -74,7 +83,7 @@ fn join_guest(name: &str) -> Connection {
                 .unwrap_or(17236),
         )),
         name,
-        Some(&items),
+        items,
         None,
         ConnectionOptions {
             profile: ProtocolVersion::Modern562,
@@ -82,9 +91,20 @@ fn join_guest(name: &str) -> Connection {
         },
     )
     .unwrap();
-    wait(&mut c, "cached item gate", |s| {
+    wait(&mut c, "item validation", |s| {
         matches!(s.state, State::ItemsValidated { .. })
     });
+    let State::ItemsValidated { source, .. } = c.session.state else {
+        unreachable!();
+    };
+    assert_eq!(
+        source,
+        if items.is_some() {
+            ItemSource::Cached
+        } else {
+            ItemSource::Downloaded
+        }
+    );
     // Explicit protocol-only test substitution: no claim of complete modern assets.
     let now = c.start.elapsed();
     c.session.begin_media(now).unwrap();
@@ -92,11 +112,144 @@ fn join_guest(name: &str) -> Connection {
     wait(&mut c, "selector", |s| s.state == State::WorldSelectReady);
     c.session.validate_world("TEST").unwrap();
     wait(&mut c, "validation", |s| s.validation.is_some());
+    assert_eq!(c.session.validation, Some(("TEST".to_owned(), 0)));
     c.session.join_world("TEST").unwrap();
     wait(&mut c, "map inventory spawn", |s| {
         s.state == State::WorldLoaded && s.inventory.ready && s.avatars.local().is_some()
     });
     c
+}
+
+#[test]
+#[ignore = "requires C++ server with v27 catalog on loopback, GT_FIXTURE_PORT"]
+fn revised_server_uncached_catalog() {
+    std::env::var("GT_FIXTURE_PORT").expect("set GT_FIXTURE_PORT to an isolated server");
+    let mut c = join_with_catalog("UncachedGuest", None);
+    assert_eq!(c.session.items.as_ref().unwrap().version, 27);
+    assert_eq!(c.session.world.as_ref().unwrap().tiles.len(), 6000);
+    c.session.quit();
+    c.poll();
+}
+
+fn installed_catalog() -> std::path::PathBuf {
+    assert_eq!(ProtocolVersion::Modern562.version(), "5.63");
+    assert_eq!(ProtocolVersion::Modern562.number(), 228);
+    std::env::var("GT_FIXTURE_PORT").expect("set GT_FIXTURE_PORT to an isolated server");
+    std::path::PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap())
+        .join("Growtopia/cache/items.dat")
+}
+
+fn join_save_test() -> Connection {
+    let mut c = join_with_catalog("SaveGuest", Some(&installed_catalog()));
+    c.session.join_world("SAVETEST").unwrap();
+    wait(&mut c, "SAVETEST spawn", |s| {
+        s.state == State::WorldLoaded && s.inventory.ready && s.avatars.local().is_some()
+    });
+    assert_eq!(c.session.world.as_ref().unwrap().name, b"SAVETEST");
+    c
+}
+
+#[test]
+#[ignore = "requires fresh server storage, GT_FIXTURE_PORT and installed v27 catalog"]
+fn revised_server_before_restart() {
+    let mut c = join_save_test();
+    assert_eq!(c.session.world.as_ref().unwrap().tiles[2351].foreground, 0);
+    move_to(&mut c, [1610., 738.]);
+    assert!(c.session.inventory.select(2));
+    edit(&mut c, [51, 23]);
+    wait(&mut c, "SAVETEST placement", |s| {
+        s.world.as_ref().unwrap().tiles[2351].foreground == 2
+    });
+    c.session.leave_world().unwrap();
+    wait(&mut c, "selector after placement", |s| {
+        s.state == State::WorldSelectReady
+    });
+    c.session.quit();
+    c.poll();
+}
+
+#[test]
+#[ignore = "restart server with the same storage after revised_server_before_restart"]
+fn revised_server_after_restart() {
+    let mut c = join_save_test();
+    assert_eq!(c.session.world.as_ref().unwrap().tiles[2351].foreground, 2);
+    c.session.quit();
+    c.poll();
+}
+
+#[test]
+#[ignore = "requires fresh C++ server on loopback, GT_FIXTURE_PORT, installed v27 catalog"]
+fn revised_server_loopback() {
+    let items = installed_catalog();
+    let mut a = join_with_catalog("FirstGuest", Some(&items));
+    assert_eq!(a.session.items.as_ref().unwrap().version, 27);
+    assert_eq!(
+        a.session.world.as_ref().unwrap().tiles[2351].foreground,
+        0,
+        "use a fresh server data directory for this test"
+    );
+    let mut b = join_with_catalog("SecondGuest", Some(&items));
+    let a_id = a.session.avatars.local_id.unwrap();
+    let b_id = b.session.avatars.local_id.unwrap();
+    assert_ne!(a_id, b_id);
+    wait(&mut a, "second player", |s| {
+        s.avatars.actors.contains_key(&b_id)
+    });
+    wait(&mut b, "first player", |s| {
+        s.avatars.actors.contains_key(&a_id)
+    });
+    a.session.send_chat("shared message").unwrap();
+    a.poll();
+    wait(&mut b, "world chat", |s| {
+        s.console.iter().any(|line| line.contains("shared message"))
+    });
+    let before = a.session.inventory.quantity(2);
+    move_to(&mut a, [1610., 738.]);
+    assert!(a.session.inventory.select(2));
+    edit(&mut a, [51, 23]);
+    wait(&mut a, "debit", |s| s.inventory.quantity(2) == before - 1);
+    wait(&mut b, "remote placement", |s| {
+        s.world.as_ref().unwrap().tiles[2351].foreground == 2
+    });
+    b.session.join_world("SEPARATE").unwrap();
+    wait(&mut b, "new world", |s| {
+        s.state == State::WorldLoaded && s.avatars.local().is_some()
+    });
+    let separate = b.session.world.as_ref().unwrap();
+    assert_eq!(separate.name, b"SEPARATE");
+    assert_eq!(separate.tiles[2351].foreground, 0);
+    wait(&mut a, "other player left", |s| {
+        !s.avatars.actors.contains_key(&b_id)
+    });
+    a.session.send_chat("original world only").unwrap();
+    a.poll();
+    wait(&mut a, "chat echo", |s| {
+        s.console
+            .iter()
+            .any(|line| line.contains("original world only"))
+    });
+    b.session.send_chat("separate world only").unwrap();
+    wait(&mut b, "isolated chat", |s| {
+        s.console
+            .iter()
+            .any(|line| line.contains("separate world only"))
+    });
+    assert!(
+        !b.session
+            .console
+            .iter()
+            .any(|line| line.contains("original world only"))
+    );
+    assert_eq!(b.session.avatars.actors.len(), 1);
+    b.session.join_world("TEST").unwrap();
+    wait(&mut b, "return to TEST", |s| {
+        s.state == State::WorldLoaded && s.avatars.actors.contains_key(&a_id)
+    });
+    assert_eq!(b.session.world.as_ref().unwrap().tiles[2351].foreground, 2);
+    for c in [&mut a, &mut b] {
+        c.session.quit();
+        c.poll();
+    }
 }
 
 #[test]
@@ -108,7 +261,15 @@ fn modern559_live_private_fixture_gameplay() {
     assert_eq!(c.session.world.as_ref().unwrap().world_lock, Some(2449));
 
     c.session.inventory.select(32);
-    c.session.wrench_self().unwrap();
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while !c.session.wrench_self().unwrap() {
+        assert!(
+            Instant::now() < deadline,
+            "self wrench cooldown did not finish"
+        );
+        c.poll();
+        std::thread::sleep(Duration::from_millis(20));
+    }
     dialog(&mut c, "popup");
     assert_eq!(
         c.session.dialog.as_ref().unwrap().popup_name.as_deref(),
@@ -408,10 +569,7 @@ fn modern559_live_private_fixture_gameplay() {
 #[test]
 #[ignore = "requires a pair of isolated listeners via modern559-travel-fixture.ps1"]
 fn modern_travel_loopback() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .unwrap();
-    let items = root.join("GrowtopiaServer/GrowtopiaGame/items.dat");
+    let items = fixture_catalog();
     let port = std::env::var("GT_FIXTURE_PORT")
         .expect("set GT_FIXTURE_PORT to the TEST listener")
         .parse::<u16>()

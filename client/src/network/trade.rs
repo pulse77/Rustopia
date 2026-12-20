@@ -343,7 +343,9 @@ mod tests {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .unwrap();
-        let items = root.join("GrowtopiaServer/GrowtopiaGame/items.dat");
+        let items = std::env::var_os("GT_FIXTURE_ITEMS")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| root.join("GrowtopiaServer/GrowtopiaGame/items.dat"));
         let port = std::env::var("GT_FIXTURE_PORT")
             .map(|v| v.parse::<u16>().unwrap())
             .unwrap_or(17236);

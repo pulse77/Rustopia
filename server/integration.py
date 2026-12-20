@@ -1,0 +1,86 @@
+"""Run isolated Windows server regressions against a compiled Rust test executable."""
+import argparse
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import tempfile
+import time
+import urllib.request
+
+
+def run(server, client, root, case):
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
+        udp.bind(("127.0.0.1", 0))
+        port = udp.getsockname()[1]
+    with socket.socket() as tcp:
+        tcp.bind(("127.0.0.1", 0))
+        http = tcp.getsockname()[1]
+    logs = root / case
+    env = dict(os.environ, GT_FIXTURE_PORT=str(port),
+               GT_FIXTURE_ITEMS=str(Path(os.environ["LOCALAPPDATA"]) / "Growtopia/cache/items.dat"))
+    args = [server, "--port", str(port), "--http-port", str(http),
+            "--data", root / "data", "--capture-dir", logs]
+    with subprocess.Popen(args, stdout=subprocess.DEVNULL) as process:
+        try:
+            deadline = time.monotonic() + 15
+            while process.poll() is None and time.monotonic() < deadline:
+                try:
+                    with urllib.request.urlopen(
+                        f"http://127.0.0.1:{http}/growtopia/server_data.php", timeout=1
+                    ) as response:
+                        assert f"port|{port}\n" in response.read().decode()
+                    break
+                except OSError:
+                    time.sleep(0.1)
+            else:
+                raise RuntimeError("server failed to start")
+            if case in ("account_create", "account_restore"):
+                url = f"http://127.0.0.1:{http}/mock-auth/login"
+                with urllib.request.urlopen(url, b"username=test1&password=testpass", timeout=3) as response:
+                    token = json.load(response)["token"]
+                subprocess.run([server.with_name("account-probe.exe"), str(port), case.split("_")[1]],
+                               input=token + "\n", text=True, check=True, timeout=15)
+                print(f"{case} passed", flush=True)
+                return
+            result = subprocess.run([client, "--ignored", case], env=env, timeout=90,
+                                    capture_output=True, text=True)
+            print(result.stdout, flush=True)
+            if result.returncode or "1 passed" not in result.stdout:
+                raise RuntimeError(f"{case} failed or missing\n{result.stderr}")
+        finally:
+            for folder in logs.glob("session-*"):
+                (folder / "stop-request").touch()
+            try:
+                process.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                raise
+            if process.returncode:
+                raise RuntimeError(f"server exited with status {process.returncode}")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("client", type=Path)
+    parser.add_argument("--server", type=Path,
+                        default=Path(__file__).parent / "build/growtopia-server.exe")
+    parser.add_argument("--case", action="append")
+    options = parser.parse_args()
+    cases = options.case or [
+        "revised_server_loopback", "revised_server_uncached_catalog",
+        "modern559_live_private_fixture_gameplay", "modern_trade_loopback",
+        "modern_travel_loopback", "placed_special_tiles_loopback", "door_between_fixture_worlds",
+        "gates_and_walk_in_portals", "catalog_special_tiles", "adventure_door_primary_click",
+    ]
+    for case in cases:
+        if not case.isidentifier():
+            parser.error("expected a test function name")
+        with tempfile.TemporaryDirectory() as tmp:
+            run(options.server, options.client, Path(tmp), case)
+    if not options.case:
+        with tempfile.TemporaryDirectory() as tmp:
+            for case in ("revised_server_before_restart", "revised_server_after_restart",
+                         "account_create", "account_restore"):
+                run(options.server, options.client, Path(tmp), case)

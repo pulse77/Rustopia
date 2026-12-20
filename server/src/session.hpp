@@ -1,0 +1,700 @@
+#pragma once
+
+enum class Phase { hello, blocked, accepted, items_sent, menu, map_sent, inventory_sent, world };
+static std::string phase_name(Phase phase) {
+    switch(phase) {
+        case Phase::hello: return "HELLO";
+        case Phase::blocked: return "BLOCKED";
+        case Phase::accepted: return "ACCEPTANCE_SENT";
+        case Phase::items_sent: return "ITEMS_SENT";
+        case Phase::menu: return "WORLD_MENU_SENT";
+        case Phase::map_sent: return "MAP_ONLY_SENT";
+        case Phase::inventory_sent: return "MAP_AND_INVENTORY_SENT";
+        case Phase::world: return "WORLD_AND_SPAWN_SENT";
+    }
+    return "UNKNOWN";
+}
+#include <set>
+struct Session {
+    int edit_door=-1;
+    unsigned edit_revision=0;
+    unsigned checkpoint=2450;
+    bool adventure=false, starter=false;
+    uint16_t clothing[9]={0,0,370};
+    uint32_t skin=2190853119u;
+    std::set<unsigned> ignored, friends;
+    unsigned mock_gems=25;
+    std::string world_name;
+    Phase phase=Phase::hello;
+    std::string name="Guest", country="us";
+    std::string grow_id;
+    uint32_t id=1, account_id=0, transfers=0;
+    bool activity=false, edit_warning=false;
+    gameplay::Inventory inventory;
+    float x=1600,y=768;
+    wire::Bytes movement;
+    uint64_t respawn_at=0;
+    // Guest identity is server assigned. Never derive permissions from packet actor fields.
+    uint32_t user_id() const { return account_id ? account_id : id; }
+    int lock_edit_index=-1;
+};
+#include "world_registry.hpp"
+#include "player_store.hpp"
+static std::set<uint32_t> online_accounts;
+struct GrowAccount { std::string name, password; uint32_t user_id; };
+static std::map<std::string,GrowAccount> grow_accounts; // Process-local fixture state; intentionally not saved.
+
+static std::string grow_key(const std::string& name) {
+    std::string key=name;
+    for(char& c:key) c=char(std::tolower(static_cast<unsigned char>(c)));
+    return key;
+}
+static bool valid_grow_name(const std::string& name) {
+    return name.size()>=3 && name.size()<=18
+        && std::all_of(name.begin(),name.end(),[](unsigned char c) {
+            return (c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9');
+        });
+}
+static bool valid_grow_password(const std::string& password) {
+    return !password.empty() && password.size()<=64
+        && std::all_of(password.begin(),password.end(),[](unsigned char c) { return c>=0x20 && c<=0x7e && c!='|'; });
+}
+static bool register_grow_account(const std::string& name,const std::string& password,uint32_t& user_id) {
+    if(!valid_grow_name(name)||!valid_grow_password(password)) return false;
+    const auto key=grow_key(name);
+    if(grow_accounts.count(key)) return false;
+    user_id=worlds.allocate_id();
+    grow_accounts.emplace(key,GrowAccount{name,password,user_id});
+    return true;
+}
+static const GrowAccount* authenticate_grow_account(const std::string& name,const std::string& password) {
+    if(!valid_grow_name(name)||!valid_grow_password(password)) return nullptr;
+    const auto found=grow_accounts.find(grow_key(name));
+    return found!=grow_accounts.end() && found->second.password==password ? &found->second : nullptr;
+}
+static std::vector<uint8_t> clothing_slots;
+
+static void transition(ENetPeer* peer, Session& s, Phase next, const std::string& reason) {
+    log("STATE " + endpoint(peer) + " " + phase_name(s.phase) + " -> " + phase_name(next) + " " + reason);
+    s.phase=next;
+}
+static void say(ENetPeer* peer,const std::string& text) {
+    if(!send_text(peer,3,"action|log\nmsg|"+text+"\n")) throw std::runtime_error("text send failed");
+    log("TX type=3 action|log msg="+printable(text));
+}
+static void call(ENetPeer* peer,const std::vector<wire::Variant>& args) {
+    auto packet=wire::update(1,wire::variants(args)); send_bytes(peer,packet);
+    log("TX type=4 subtype=1 callback="+printable(args[0].text)+" variants="+std::to_string(args.size())
+        +" bytes="+std::to_string(packet.size())+"");
+}
+static void call_target(ENetPeer* peer,uint32_t id,const std::vector<wire::Variant>& args) {
+    send_bytes(peer,wire::update(1,wire::variants(args),int32_t(id),0));
+}
+static void broadcast_target(uint32_t id,const std::vector<wire::Variant>& args) {
+    for(const auto& player:room().players) if(player.first->state==ENET_PEER_STATE_CONNECTED) call_target(player.first,id,args);
+}
+static void begin_death(Session& s,const std::string& reason,uint64_t now=gameplay::World::clock_ms()) {
+    if(s.respawn_at) return;
+    s.respawn_at=now+1000; // Private fixture delay; not recovered official server timing.
+    broadcast_target(s.id,{wire::Variant::str("OnSetFreezeState"),wire::Variant::sint(2)});
+    broadcast_target(s.id,{wire::Variant::str("OnKilled")});
+    log("DEATH id="+std::to_string(s.id)+" reason="+reason);
+}
+static void tick_respawns(uint64_t now=gameplay::World::clock_ms()) {
+    for(const auto& player:room().players) {
+        auto& s=*player.second;
+        if(s.respawn_at && now>=s.respawn_at) {
+            s.x=float(s.checkpoint%100*32); s.y=float(s.checkpoint/100*32); s.movement.clear();
+            broadcast_target(s.id,{wire::Variant::str("OnSetPos"),wire::Variant::vec2(s.x,s.y)});
+            broadcast_target(s.id,{wire::Variant::str("OnSetFreezeState"),wire::Variant::sint(0)});
+            s.respawn_at=0;
+            log("RESPAWN id="+std::to_string(s.id));
+        }
+    }
+}
+static std::string safe_name(const std::string& input) {
+    std::string out;
+    for(unsigned char c:input) if((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')) {
+        if(out.size()==18) break;
+        out+=char(c);
+    }
+    return out.empty()?"Guest":out;
+}
+static std::string field(const std::map<std::string,std::string>& f,const std::string& key) {
+    auto i=f.find(key); return i==f.end()?"":i->second;
+}
+static void refresh_equipment(Session& s);
+#include "modern_trade.hpp"
+static void transfer(ENetPeer*,Session&,std::string,std::string);
+#include "modern_social.hpp"
+static void refresh_equipment(Session& s) {
+    bool changed=false;
+    for(auto& id:s.clothing) if(id && !s.inventory.quantity(id)) { id=0; changed=true; }
+    if(changed) for(auto& entry:room().players) social::appearance(entry.first,s);
+}
+static void leave_players(ENetPeer* peer) {
+    modern_trade::finish(peer,"Trade canceled. Player left.",true);
+    auto found=room().players.find(peer);
+    if(found==room().players.end()) return;
+    auto id=found->second->id;
+    found->second->world_name.clear();
+    room().players.erase(found);
+    travel::population[travel::world()]=room().players.size();
+    social::refresh_monitors(); // Remove before broadcasting; session may be destroyed next.
+    for(const auto& player:room().players)
+        if(player.first->state==ENET_PEER_STATE_CONNECTED)
+            call(player.first,{wire::Variant::str("OnRemove"),wire::Variant::str("netID|"+std::to_string(id)+"\n")});
+    log("PLAYER_LEAVE id="+std::to_string(id)+" remaining="+std::to_string(room().players.size()));
+}
+static std::string spawn_record(const Session& s,const std::string& type) {
+    return "spawn|avatar\nnetID|"+std::to_string(s.id)+"\nuserID|"+std::to_string(s.user_id())
+        +"\nname|"+s.name+"\ncountry|"+s.country
+        +"\nposXY|"+std::to_string(s.x)+"|"+std::to_string(s.y)+"\ntype|"+type
+        +"\ninvis|0\nmstate|0\nsmstate|0\ncolrect|0|0|20|30\n";
+}
+static wire::Bytes player_snapshot(const Session& s) {
+    auto b=s.movement.empty()?wire::update(0,{},int32_t(s.id),0):s.movement;
+    wire::put32(b,8,s.id);
+    // Initial state at the current location; do not replay transient actions to late joiners.
+    wire::put32(b,16,(wire::at32(b.data()+16)&0x30u)|4u);
+    wire::put_float(b,28,s.x); wire::put_float(b,32,s.y);
+    return b;
+}
+static void world_menu(ENetPeer* peer,Session& s) {
+    s.lock_edit_index=-1;
+    leave_players(peer);
+    call(peer,{wire::Variant::str("OnRequestWorldSelectMenu"),
+        wire::Variant::str(travel::menu())});
+    transition(peer,s,Phase::menu,"world selector");
+    s.activity=false; s.edit_warning=false;
+}
+static void transfer(ENetPeer* peer,Session& s,std::string name,std::string door) {
+    if(!worlds.prepare(name)) {
+        auto level=travel::minimum_level(name);
+        say(peer,level?"Requires level "+std::to_string(level):"Invalid world name or server world limit reached.");
+        call(peer,{wire::Variant::str("OnFailedToEnterWorld")});
+        world_menu(peer,s);
+        return;
+    }
+    leave_players(peer);
+    worlds.select(name);
+    s.world_name=name;
+    s.edit_door=s.lock_edit_index=-1;
+    room().dirty=true;
+    s.respawn_at=0;
+    s.checkpoint=2450; s.adventure=false;
+    if(!s.starter) {
+        s.starter=true;
+        s.inventory.add(2,20); s.inventory.add(5,4); s.inventory.add(15,4); s.inventory.add(370,1); s.inventory.add(3,4); s.inventory.add(11,4);
+    }
+    if(!room().initialized && name=="TEST") {
+        room().specials={{2446,{"Portal","","",0,0,true}}, {2452,{"modern559 fixture sign","",""}}};
+        for(int idx:{2446,2454}) {
+            wire::Writer door(64); door.u8(1); door.str16(idx==2446?"Portal":"Adventure"); door.u8(0);
+            room().game.foreground[idx]=idx==2446?12:1682;
+            room().game.fixture_tiles[idx]={1,0,door.data};
+        }
+        room().game.foreground[2455]=410;
+        room().game.foreground[2456]=4722;
+        room().game.fixture_tiles[2456]={1,0,{58}};
+        room().game.foreground[2453]=696;
+        room().game.fixture_tiles[2453]={0x60,0,{}};
+        room().game.set_lock(2449,9640,int32_t(s.user_id()));
+        wire::Writer sign(64); sign.u8(2); sign.str16("modern559 fixture sign"); sign.u32(UINT32_MAX);
+        room().game.foreground[2452]=20; room().game.fixture_tiles[2452]={0x11,0,sign.data};
+    }
+    s.movement.clear();
+    room().initialized=true;
+    s.x=1600; s.y=768;
+    if(!door.empty()) {
+        for(const auto& [index,info]:room().specials) {
+            if(info.id==door && social::door_item(room().game.foreground[index])) {
+                s.x=float(index%100*32); s.y=float(index/100*32); break;
+            }
+        }
+    }
+    send_bytes(peer,wire::update(4,room().game.serialize()));
+    if(name=="TEST") {
+        // Synthetic subtype-34 snapshot followed by a new endpoint pair for track 0.
+        wire::Writer track(64); track.u8(1); track.u8(1); track.u8(0);
+        for(float v:{1500.f,650.f,1550.f,660.f,0.f,0.f,30.f}) track.f32(v);
+        send_bytes(peer,wire::update(34,track.data,0,0));
+        auto segment=wire::update(34,{},0,0); segment[5]=1; segment[7]=3;
+        wire::Writer points(32);
+        for(float v:{1550.f,660.f,1500.f,650.f,30.f}) points.f32(v);
+        std::copy(points.data.begin(),points.data.end(),segment.begin()+28);
+        send_bytes(peer,segment);
+    }
+    call(peer,{wire::Variant::str("OnSetBux"),wire::Variant::uint(s.mock_gems)});
+    auto inv=wire::update(9,s.inventory.serialize()); send_bytes(peer,inv);
+    call(peer,{wire::Variant::str("OnSpawn"),wire::Variant::str(spawn_record(s,"local"))});
+    for(const auto& player:room().players) {
+        if(player.first==peer || player.first->state!=ENET_PEER_STATE_CONNECTED) continue;
+        call(peer,{wire::Variant::str("OnSpawn"),wire::Variant::str(spawn_record(*player.second,"remote"))});
+        send_bytes(peer,player_snapshot(*player.second)); social::appearance(peer,*player.second);
+        if(player.second->respawn_at) {
+            call_target(peer,player.second->id,{wire::Variant::str("OnSetFreezeState"),wire::Variant::sint(2)});
+            call_target(peer,player.second->id,{wire::Variant::str("OnKilled")});
+        }
+        call(player.first,{wire::Variant::str("OnSpawn"),wire::Variant::str(spawn_record(s,"remote"))});
+        send_bytes(player.first,player_snapshot(s)); social::appearance(player.first,s);
+    }
+    transition(peer,s,Phase::world,"queued map, inventory and local avatar; client rendering unconfirmed");
+    room().players[peer]=&s;
+    travel::population[name]=room().players.size();
+    social::appearance(peer,s);
+    social::refresh_monitors();
+    if(travel::world()=="BUYWINGS") call(peer,{wire::Variant::str("OnConsoleMessage"),
+        wire::Variant::str("World `wBUYWINGS `0[```9Trade``, `2NOPUNCH``, `2IMMUNE``, `2NOWAR``, `2ANTIGRAVITY```0]`` `` entered.")});
+    log("PLAYER_JOIN id="+std::to_string(s.id)+" players="+std::to_string(room().players.size()));
+}
+static bool lock_reach(const Session& s,int x,int y) {
+    return x*32.+32.>s.x-64. && x*32.<s.x+20.+64.
+        && y*32.+32.>s.y-64. && y*32.<s.y+30.+64.;
+}
+static bool lock_wrench(ENetPeer* peer,Session& s,int x,int y) {
+    s.lock_edit_index=-1;
+    if(x<0 || x>=100 || y<0 || y>=60 || !lock_reach(s,x,y)) return false;
+    const auto index=size_t(y*100+x); const auto lock=room().game.lock_at(index);
+    if(!lock) return false;
+    if(lock->owner!=int32_t(s.user_id())) {say(peer,"Only the owner can change this lock."); return true;}
+    s.lock_edit_index=int(index);
+    std::string access;
+    for(const auto user:lock->access) { if(!access.empty()) access+=","; access+=std::to_string(user); }
+    // Private server management UI; wording is not claimed as official server behavior.
+    call(peer,{wire::Variant::str("OnDialogRequest"),wire::Variant::str(
+        "set_default_color|`o\nadd_label_with_icon|big|Edit My First World Lock|left|"+std::to_string(room().game.foreground[index])
+        +"\nadd_label|small|Access list:|left|\nembed_data|tilex|"+std::to_string(x)
+        +"\nembed_data|tiley|"+std::to_string(y)+"\nadd_spacer|small|\nadd_textbox|"+(access.empty()?"Currently, you are the only one with access.":std::to_string(lock->access.size())+" additional players have access.")+"|left|\nadd_spacer|small|\nadd_player_picker|playerNetID|Add|\n"
+        +"add_checkbox|checkbox_public|Allow anyone to Build and Break|"+(lock->public_access?"1":"0")
+        +"\nadd_quick_exit|\nend_dialog|lock_edit|Cancel|Save|\n")});
+    return true;
+}
+static bool lock_dialog(ENetPeer* peer,Session& s,const std::map<std::string,std::string>& fields) {
+    if(s.phase!=Phase::world || field(fields,"action")!="dialog_return" || field(fields,"dialog_name")!="world_lock_edit") return false;
+    const auto index=s.lock_edit_index; s.lock_edit_index=-1;
+    const auto lock=index>=0?room().game.lock_at(size_t(index)):std::optional<gameplay::World::Lock>{};
+    auto matches=[](const std::string& value,int n) {const auto text=std::to_string(n); return value==text || value==text+"|";};
+    const auto public_value=field(fields,"public"),input=field(fields,"access");
+    if(s.phase!=Phase::world || s.respawn_at || !lock || lock->owner!=int32_t(s.user_id())
+        || !matches(field(fields,"tilex"),index%100) || !matches(field(fields,"tiley"),index/100)
+        || !lock_reach(s,index%100,index/100) || (public_value!="0" && public_value!="1") || input.size()>1408
+        || (!input.empty() && input.back()==',')) {
+        say(peer,"Lock change rejected."); return true;
+    }
+    std::vector<int32_t> access;
+    std::istringstream stream(input); std::string part;
+    while(std::getline(stream,part,',')) {
+        if(part.empty() || part.size()>10 || access.size()>=128
+            || !std::all_of(part.begin(),part.end(),[](unsigned char c){return c>='0' && c<='9';})) {
+            say(peer,"Enter valid positive user IDs separated by commas.");return true;
+        }
+        uint64_t number=0; for(const auto c:part) number=number*10+unsigned(c-'0');
+        if(number==0 || number>INT32_MAX) {say(peer,"Invalid access user ID.");return true;}
+        const auto user=int32_t(number);
+        if(std::find(access.begin(),access.end(),user)==access.end()) access.push_back(user);
+    }
+    room().game.set_lock(size_t(index),room().game.foreground[index],lock->owner,access,public_value=="1");
+    const auto update=room().game.lock_update(size_t(index));
+    for(const auto& player:room().players) if(player.first->state==ENET_PEER_STATE_CONNECTED) send_bytes(player.first,update);
+    say(peer,"World permissions updated."); log("WORLD_PERMISSIONS saved owner="+std::to_string(lock->owner));
+    return true;
+}
+static void set_grow_id(ENetPeer* peer,Session& s,const GrowAccount& account) {
+    s.grow_id=account.name;
+    s.name=account.name;
+    s.account_id=account.user_id;
+    call(peer,{wire::Variant::str("SetHasGrowID"),wire::Variant::sint(1),
+        wire::Variant::str(account.name)});
+    // The user is already in-world when creating an account. Update every
+    // connected view, including this player's own avatar, with the account name.
+    for(const auto& player:room().players) if(player.first->state==ENET_PEER_STATE_CONNECTED)
+        call_target(player.first,s.id,{wire::Variant::str("OnNameChanged"),wire::Variant::str(s.name)});
+}
+static void grow_id_form(ENetPeer* peer) {
+    call(peer,{wire::Variant::str("OnDialogRequest"),wire::Variant::str(
+        "set_default_color|`o\nadd_label|big|Create a GrowID|center|\n"
+        "add_textbox|Choose a GrowID and password for this local test server. Accounts stay in memory until the server stops.|left|\n"
+        "add_text_input|logon|GrowID||18|\n"
+        "add_text_input_password|password|Password||64|\n"
+        "add_text_input_password|verify|Verify password||64|\n"
+        "add_quick_exit|\nend_dialog|growid_create|Cancel|Create|\n")});
+}
+static bool grow_id_dialog(ENetPeer* peer,Session& s,const std::map<std::string,std::string>& fields) {
+    if(field(fields,"action")!="dialog_return" || field(fields,"dialog_name")!="growid_create") return false;
+    if(s.account_id || s.phase!=Phase::world || (!field(fields,"buttonClicked").empty() && field(fields,"buttonClicked")!="Create")) {
+        say(peer,"GrowID creation was cancelled."); return true;
+    }
+    const auto name=field(fields,"logon"),password=field(fields,"password"),verify=field(fields,"verify");
+    if(!valid_grow_name(name)) { say(peer,"GrowID must use 3 to 18 letters or numbers."); return true; }
+    if(!valid_grow_password(password)) { say(peer,"Password must use 1 to 64 printable characters."); return true; }
+    if(password!=verify) { say(peer,"The passwords do not match."); return true; }
+    uint32_t user_id=0;
+    if(!register_grow_account(name,password,user_id)) { say(peer,"That GrowID is already taken."); return true; }
+    const auto& account=grow_accounts.at(grow_key(name));
+    set_grow_id(peer,s,account);
+    say(peer,"GrowID created. It is stored in memory until this server stops.");
+    log("GROWID_CREATE name="+printable(account.name)+" user_id="+std::to_string(account.user_id)+" storage=in-memory");
+    return true;
+}
+#include "commands.hpp"
+static void handle_text(ENetPeer* peer,Session& s,const Options& options,const wire::Items& items,
+                        uint32_t type,const std::map<std::string,std::string>& f) {
+    if(modern_trade::handle(peer,s,f)) return;
+    if(social::handle(peer,s,f)) return;
+    if(s.phase==Phase::world && field(f,"action")=="dialog_return" && field(f,"dialog_name")=="lock_edit") {
+        auto mapped=f; mapped["dialog_name"]="world_lock_edit"; mapped["public"]=field(f,"checkbox_public");
+        if(s.lock_edit_index<0) return;
+        auto current=room().game.lock_at(size_t(s.lock_edit_index));
+        if(!current) return;
+        std::string access;
+        for(auto user:current->access) access+=(access.empty()?"":",")+std::to_string(user);
+        auto selected=field(f,"playerNetID");
+        if(!selected.empty()) {
+            bool found=false;
+            for(auto& [other,player]:room().players) {
+                if(other==peer || other->state!=ENET_PEER_STATE_CONNECTED || selected!=std::to_string(player->id)) continue;
+                access+=(access.empty()?"":",")+std::to_string(player->user_id());
+                found=true; break;
+            }
+            if(!found){say(peer,"Player unavailable.");return;}
+        }
+        mapped["access"]=access;
+        if(lock_dialog(peer,s,mapped)) return;
+    }
+    if(s.phase==Phase::world && (field(f,"action")=="trash" || field(f,"action")=="drop")) {
+        auto id=field(f,"itemID"); if(id.empty() && field(f,"").rfind("itemID|",0)==0) id=field(f,"").substr(7);
+        const auto action=field(f,"action");
+        call(peer,{wire::Variant::str("OnDialogRequest"),wire::Variant::str("add_label|big|Synthetic "+action+"|left|\nadd_text_input|count|Count|1|5|\nembed_data|itemID|"+id+"\nend_dialog|"+action+"_item|Cancel|OK|\n")}); return;
+    }
+    if(s.phase==Phase::world && field(f,"action")=="dialog_return" && (field(f,"dialog_name")=="drop_item" || field(f,"dialog_name")=="trash_item")) {
+        auto id=field(f,"itemID"); if(!id.empty() && id.back()=='|') id.pop_back();
+        auto cmd=field(f,"dialog_name")=="drop_item"?"/drop ":"/trash ";
+        auto result=room().game.command(cmd+id+" "+field(f,"count"),s.inventory,items.count,s.x+8,s.y+8,items.names,int32_t(s.user_id()));
+        for(const auto& packet:result.packets) for(auto& player:room().players) send_bytes(player.first,packet);
+        if(result.inventory_changed) { refresh_equipment(s); send_bytes(peer,wire::update(9,s.inventory.serialize())); }
+        say(peer,result.event); return;
+    }
+    if(s.phase==Phase::world && field(f,"action")=="wrench") {
+        social::self_menu(peer,s); return;
+    }
+    { const auto action=field(f,"action");
+    if(s.phase==Phase::world && (action=="store" || action=="storenavigate" || action=="buy")) {
+        using V=wire::Variant;
+        auto page=action=="store"?std::string("main"):field(f,"item");
+        std::string receipt;
+        if(action=="buy" && page=="door_pack") {
+            auto next=s.inventory;
+            if(s.mock_gems<15) receipt="Not enough gems.";
+            else if(!next.add(12,1) || !next.add(20,1)) receipt="Inventory full.";
+            else {
+                s.inventory=next;
+                s.mock_gems-=15;
+                call(peer,{V::str("OnSetBux"),V::uint(s.mock_gems)});
+                send_bytes(peer,wire::update(9,s.inventory.serialize()));
+                receipt="Bought Door and Sign for 15 Gems. Balance: "+std::to_string(s.mock_gems);
+            }
+            page="itempack";
+        }
+        const std::vector<std::string> tabs={"main","locks","itempack","bigitems","weather","token","vouchers"};
+        std::string script="set_description_text|Fixture shop: "+page+"|\nenable_tabs|1|\n";
+        bool known=false;
+        for(const auto& tab:tabs) {
+            if(page==tab) known=true;
+            script+="add_tab_button|"+tab+"_menu|"+tab+"||\n";
+        }
+        if(!known) { say(peer,"Unknown fixture store category."); return; }
+        if(page=="itempack") script+="add_button|door_pack|Door and Sign||One Door and one Sign|0|0|15|\n";
+        call(peer,{V::str("OnStoreRequest"),V::str(script)});
+        if(!receipt.empty()) call(peer,{V::str("OnStorePurchaseResult"),V::str(receipt)});
+        return;
+    }
+    if(s.phase==Phase::world && action=="dialog_return" && field(f,"dialog_name")=="boombox_edit") {
+        if(room().game.foreground[2453]!=696 || !room().game.can_edit(2453,s.user_id()) || !lock_reach(s,53,24)) return;
+        // Only the both-off response is confirmed. Other bit assignments are mock policy.
+        const bool pub=field(f,"checkbox_public")=="1", quiet=field(f,"checkbox_silence")=="1";
+        room().game.fixture_tiles[2453].flags=uint16_t(0x60|(pub?0x80:0)|(quiet?0x200:0));
+        for(auto& player:room().players) send_bytes(player.first,room().game.lock_update(2453));
+        return;
+    }
+    if(action=="killstore") return;
+    if(s.phase==Phase::world && action=="dialog_return" && field(f,"dialog_name")=="popup"
+       && field(f,"buttonClicked")=="seed_diary_customization") {
+        call(peer,{wire::Variant::str("OnDialogRequestRML"),wire::Variant::str("show_seed_diary_ui")}); return;
+    }
+    if(s.phase==Phase::world && action=="complete_seeddiary_tutorial") {
+        say(peer,"Fixture seed diary tutorial completed."); return;
+    }
+    if(s.phase==Phase::world && action=="friends") {
+        call(peer,{wire::Variant::str("OnDialogRequest"),wire::Variant::str("add_button|showfriend|Friends|noflags|0|0|\nend_dialog|socialportal|Close||\n")}); return;
+    }
+    if(s.phase==Phase::world && action=="dialog_return" && field(f,"dialog_name")=="socialportal") {
+        std::string list;
+        for(const auto& [name,other]:worlds.rooms) for(const auto& entry:other.players) if(s.friends.count(entry.second->id))
+            list+="add_textbox|"+safe_name(entry.second->name)+"|left|\n";
+        social::dialog(peer,(list.empty()?"add_label|big|No fixture friends|left|\n":list)+"end_dialog|friends|Close||\n"); return;
+    }
+    }
+    if(lock_dialog(peer,s,f)) return;
+    if(grow_id_dialog(peer,s,f)) return;
+    bool login=f.count("requestedName") || f.count("tankIDName") || f.count("ltoken");
+    if(login) {
+        if(s.phase!=Phase::hello) { log("UNEXPECTED duplicate login state="+phase_name(s.phase)); return; }
+        log("LOGIN candidate detected; game_version="+printable(field(f,"game_version"))
+            +" client_protocol="+printable(field(f,"protocol")));
+        // Token-only login omits game_version on the revised client.
+        const auto version=field(f,"game_version");
+        if(field(f,"protocol")!="228" || (version!="5.63" && !(f.count("ltoken") && version.empty()))) {
+            say(peer,"Select the 5.63 private client profile (protocol 228).");
+            send_text(peer,3,"action|logon_fail\n");
+            transition(peer,s,Phase::blocked,"unsupported protocol"); return;
+        }
+        const auto requested_id=field(f,"tankIDName");
+        const auto password=field(f,"tankIDPass");
+        const bool token_login=f.count("ltoken")!=0;
+        std::string mock_account, mock_code, mock_message;
+        if(token_login && !mock_auth_validate(field(f,"ltoken"), mock_account, mock_code, mock_message)) {
+            say(peer, mock_message);
+            send_text(peer,3,"action|logon_fail\n");
+            transition(peer,s,Phase::blocked,"mock auth rejected: "+mock_code);
+            return;
+        }
+        const GrowAccount* account=nullptr;
+        if(!requested_id.empty()) {
+            account=authenticate_grow_account(requested_id,password);
+            if(!account) {
+                say(peer,"GrowID or password is incorrect. Create an account on this server first.");
+                transition(peer,s,Phase::blocked,"GrowID authentication failed"); return;
+            }
+        } else if(!password.empty()) {
+            say(peer,"Choose a GrowID before entering a password.");
+            transition(peer,s,Phase::blocked,"password without GrowID"); return;
+        }
+        if(items.bytes.empty()) {
+            say(peer,"Login received. Missing compatible items.dat: start server with --items <path>.");
+            transition(peer,s,Phase::blocked,"missing item data; acceptance not sent"); return;
+        }
+        if(token_login) {
+            MockAuthAccount identity{};
+            if(!mock_auth_account_by_name(mock_account,identity)) {
+                send_text(peer,3,"action|logon_fail\n");
+                transition(peer,s,Phase::blocked,"Unknown local account"); return;
+            }
+            if(online_accounts.count(identity.id)) {
+                say(peer,"Already signed in on this server.");
+                send_text(peer,3,"action|logon_fail\n");
+                transition(peer,s,Phase::blocked,"duplicate account"); return;
+            }
+            s.account_id=identity.id;
+            try { player_store::load(worlds.root,s,items.count); }
+            catch(...) { s.account_id=0; throw; }
+            online_accounts.insert(identity.id);
+            s.name=s.grow_id=identity.name;
+        } else if(account) set_grow_id(peer,s,*account);
+        else s.name=safe_name(field(f,"requestedName"));
+        auto country=field(f,"country");
+        if(country.size()==2 && std::all_of(country.begin(),country.end(),[](unsigned char c){return c>='a'&&c<='z';})) s.country=country;
+        std::string cdn="127.0.0.1";
+        if(options.http_port && options.http_port!=80) cdn+=":"+std::to_string(options.http_port);
+        call(peer,{wire::Variant::str("OnSuperMainStartAcceptLogonHrdxs47254722215a"),wire::Variant::uint(items.checksum),
+            wire::Variant::str(cdn),wire::Variant::str("/"),wire::Variant::str(""),
+            wire::Variant::str("proto="+std::to_string(options.server_protocol)+"|")});
+        if(token_login) call(peer,{wire::Variant::str("SetHasGrowID"),wire::Variant::sint(1),wire::Variant::str(s.name)});
+        transition(peer,s,Phase::accepted,std::string(s.account_id?"account":"guest")+" item-hash="+std::to_string(items.checksum));
+        return;
+    }
+    const auto action=field(f,"action");
+    if(action=="growid") {
+        if(s.phase!=Phase::world) { say(peer,"Enter a world before creating a GrowID."); return; }
+        if(!s.grow_id.empty()) { say(peer,"This player already has a GrowID."); return; }
+        grow_id_form(peer); return;
+    }
+    if((action=="respawn" || action=="respawn_spike") && s.phase==Phase::world) {
+        if(action=="respawn_spike") {
+            const auto sx=field(f,"tileX"),sy=field(f,"tileY");
+            auto digit=[](const std::string& value){return !value.empty() && value.size()<=3 && std::all_of(value.begin(),value.end(),[](unsigned char c){return c>='0'&&c<='9';});};
+            if(!digit(sx)||!digit(sy)) {log("REJECT lethal coordinates");return;}
+            const auto x=std::stoi(sx),y=std::stoi(sy);
+            if(x>=100||y>=60) {log("REJECT lethal bounds");return;}
+            const auto id=room().game.foreground[size_t(y*100+x)];
+            if(id>=room().game.item_actions.size() || room().game.item_actions[id]!=6
+                || x*32.+32.<=s.x-64. || x*32.>=s.x+20.+64. || y*32.+32.<=s.y-64. || y*32.>=s.y+30.+64.) {
+                log("REJECT lethal tile/reach");return;
+            }
+        }
+        begin_death(s,action); return;
+    }
+    if(action=="input") {
+        if(s.phase!=Phase::world) { say(peer,"Enter a world before using chat commands."); return; }
+        std::string text=field(f,"text");
+        // Chat can encode its key as |text|message.
+        if(text.empty() && field(f,"").rfind("text|",0)==0) text=field(f,"").substr(5);
+        if(text.empty()) return;
+        if(text.size()>256 || text.find('|')!=std::string::npos ||
+           std::any_of(text.begin(),text.end(),[](unsigned char c){return c<32 || c==127;})) {
+            say(peer,"Chat message is too long or contains invalid characters."); return;
+        }
+        if(text=="/omg" || text=="/troll") {
+            for(auto& entry:room().players) if(!entry.second->ignored.count(s.id))
+                call_target(entry.first,s.id,{wire::Variant::str("OnAction"),wire::Variant::str(text)});
+            return;
+        }
+        if(text[0]=='/') {
+            // Guest names are not credentials. Admin access is restricted to the
+            // loopback peer; the listener itself is also bound to loopback.
+            if(peer->address.host!=inet_addr("127.0.0.1")) { say(peer,"Admin commands are local-only."); return; }
+            if(server_command(peer,s,text)) return;
+            auto result=room().game.command(text,s.inventory,items.count,s.x+8,s.y+8,items.names,int32_t(s.user_id()));
+            for(const auto& packet:result.packets) for(const auto& player:room().players)
+                if(player.first->state==ENET_PEER_STATE_CONNECTED) send_bytes(player.first,packet);
+            if(result.inventory_changed) { refresh_equipment(s); send_bytes(peer,wire::update(9,s.inventory.serialize())); }
+            if(result.messages.empty()) say(peer,result.event);
+            else for(const auto& message:result.messages) say(peer,message);
+            log("COMMAND "+endpoint(peer)+" "+result.event);
+        } else {
+            for(const auto& player:room().players)
+                if(player.first->state==ENET_PEER_STATE_CONNECTED) {
+                    if(player.second->ignored.count(s.id)) continue;
+                    say(player.first,s.name+": "+text);
+                    call(player.first,{wire::Variant::str("OnTalkBubble"),wire::Variant::sint(s.id),
+                        wire::Variant::str(text),wire::Variant::sint(0),wire::Variant::sint(0)});
+                }
+        }
+        return;
+    }
+    if(action=="quit") {
+        leave_players(peer);
+        transition(peer,s,Phase::blocked,"disconnecting");
+        enet_peer_disconnect_later(peer,0); return;
+    }
+    if(s.phase==Phase::hello || s.phase==Phase::blocked) {
+        log("UNEXPECTED pre-acceptance text type="+std::to_string(type)+" action="+printable(action)); return;
+    }
+    if(action=="refresh_item_data") {
+        if(s.phase!=Phase::accepted && s.phase!=Phase::items_sent) {
+            log("UNEXPECTED item refresh state="+phase_name(s.phase)); return;
+        }
+        if(++s.transfers>3) { say(peer,"Repeated item refresh: database compatibility failed. Check server log."); enet_peer_disconnect_later(peer,0); return; }
+        send_bytes(peer,wire::update(16,items.bytes));
+        log("TX type=4 subtype=16 raw-items bytes="+std::to_string(items.bytes.size())+" hash="+std::to_string(items.checksum)+"");
+        transition(peer,s,Phase::items_sent,"refresh_item_data requested"); return;
+    }
+    if(action=="enter_game") {
+        if(s.phase==Phase::accepted || s.phase==Phase::items_sent || s.phase==Phase::menu) {
+            world_menu(peer,s); return;
+        }
+    }
+    if(action=="world_button" && s.phase==Phase::menu) {
+        call(peer,{wire::Variant::str("OnRequestWorldSelectMenu"),
+                   wire::Variant::str(travel::menu(field(f,"name")))});
+        return;
+    }
+    if(action=="validate_world" && s.phase==Phase::menu) {
+        const auto original=field(f,"name");
+        auto name=original;
+        for(char& c:name)c=char(std::toupper(static_cast<unsigned char>(c)));
+        bool known=travel::population.count(name) || travel::minimum_level(name);
+        send_text(peer,3,"action|world_validated\navailable|"+std::string(known?"0":(travel::valid(name)?"1":"-1"))+"\nworld_name|"+original);
+        return;
+    }
+    if(action=="join_request") {
+        if(s.phase==Phase::world || s.phase==Phase::menu)
+            transfer(peer,s,social::upper(field(f,"name")),"");
+        return;
+    }
+    if(action=="quit_to_exit" && (s.phase==Phase::world || s.phase==Phase::map_sent || s.phase==Phase::inventory_sent)) { world_menu(peer,s); return; }
+    log("UNEXPECTED text state="+phase_name(s.phase)+" action="+printable(action));
+}
+static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_t n) {
+    const size_t frame=wire::validate_update(p,n,true);
+    uint8_t subtype=p[4];
+    log("  game-update subtype="+std::to_string(subtype)+" flags="+std::to_string(wire::at32(p+16))
+        +" declared-extended-size="+std::to_string(wire::at32(p+56))+" payload-size="+std::to_string(frame-60));
+    if(n>frame) {
+        std::ostringstream trailer;
+        for(size_t i=frame;i<n && i<frame+16;++i) trailer << std::hex << std::setfill('0') << std::setw(2) << unsigned(p[i]) << ' ';
+        log("  ignored-framing-bytes="+std::to_string(n-frame)+" prefix="+trailer.str());
+    }
+    n=frame;
+    if(subtype==24 && (s.phase==Phase::accepted || s.phase==Phase::items_sent)) return;
+    if(subtype==18 && s.phase==Phase::world && n==60) {
+        auto icon=wire::update(18,{},int32_t(s.id),0);
+        wire::put32(icon,48,wire::at32(p+48));
+        for(const auto& [target,player]:room().players)
+            if(target->state==ENET_PEER_STATE_CONNECTED) send_bytes(target,icon);
+        return;
+    }
+    if(subtype==0 && s.phase==Phase::world && n==60) {
+        if(s.respawn_at) return;
+        float x,y,vx,vy; std::memcpy(&x,p+28,4); std::memcpy(&y,p+32,4);
+        std::memcpy(&vx,p+36,4); std::memcpy(&vy,p+40,4);
+        if(!std::isfinite(x) || !std::isfinite(y) || x<0 || x>=3200 || y<0 || y>=1920
+            || !std::isfinite(vx) || !std::isfinite(vy) || std::abs(vx)>1000000 || std::abs(vy)>1000000) {
+            log("REJECT movement floats id="+std::to_string(s.id)); return;
+        }
+        s.x=x; s.y=y;
+        if(wire::at32(p+16)&0x40) log("BURN id="+std::to_string(s.id)+" client-reported=true");
+        s.movement=wire::Bytes(p,p+n);
+        // Bind sender identity to the connection, never to a client-provided netID.
+        wire::put32(s.movement,8,s.id);
+        for(const auto& player:room().players)
+            if(player.first!=peer && player.first->state==ENET_PEER_STATE_CONNECTED)
+                send_bytes(player.first,s.movement);
+        if(!s.activity) { log("CLIENT_ACTIVITY after world/spawn (rendering still requires game confirmation)"); s.activity=true; }
+        return; // Sender simulates locally; other clients consume the relayed receiver state.
+    }
+    if(subtype==3 && n==60 && s.phase==Phase::world && wire::at32(p+24)==32 && wire::at32(p+48)==53 && wire::at32(p+52)==24 && room().game.foreground[2453]==696) {
+        const auto flags=room().game.fixture_tiles[2453].flags;
+        const auto script=std::string("add_checkbox|checkbox_public|Public|")+((flags&0x80)?"1":"0")+"|\nadd_checkbox|checkbox_silence|Silence|"+((flags&0x200)?"1":"0")+"|\nembed_data|tilex|53\nembed_data|tiley|24\nend_dialog|boombox_edit|Cancel|OK|\n";
+        call(peer,{wire::Variant::str("OnDialogRequest"),wire::Variant::str(script)}); return;
+    }
+    if(subtype==7 && s.phase==Phase::world && n==60) {
+        const auto x=wire::at32(p+48),y=wire::at32(p+52);
+        if(x==50 && y==24 && social::near_tile(s,x,y)) world_menu(peer,s);
+        else social::activate(peer,s,x,y);
+        return;
+    }
+    if(subtype==10 && s.phase==Phase::world && n==60) {
+        auto id=wire::at32(p+24);
+        if(id<=65535 && id<clothing_slots.size() && clothing_slots[id]<9 && s.inventory.quantity(uint16_t(id))) {
+            auto& equipped=s.clothing[clothing_slots[id]];
+            equipped=equipped==id?0:uint16_t(id);
+            for(auto& player:room().players) social::appearance(player.first,s);
+        }
+        return;
+    }
+    if(subtype==3 && s.phase==Phase::world && n==60 && travel::world()=="BUYWINGS" && wire::at32(p+24)==18) {
+        say(peer,"This fixture world has NOPUNCH enabled."); return;
+    }
+    if(subtype==3 && n==60 && s.phase==Phase::world && social::tile_tool(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52),wire::at32(p+16)&16)) return;
+    if((subtype==3 || subtype==11) && s.phase==Phase::world && n==60) {
+        if(s.respawn_at) return;
+        if(subtype==3 && wire::at32(p+24)==32
+            && lock_wrench(peer,s,int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)))) return;
+        gameplay::Result result;
+        if(subtype==3) result=room().game.edit(int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)),wire::at32(p+24),s.inventory,s.id,gameplay::World::clock_ms(),int32_t(s.user_id()));
+        else result=room().game.collect(wire::at32(p+24),s.inventory,s.id,int32_t(s.user_id()));
+        if(subtype==3 && result.event.rfind("REJECT ",0)==0) {
+            const auto x=int32_t(wire::at32(p+48)),y=int32_t(wire::at32(p+52));
+            if(x>=0 && x<100 && y>=0 && y<60) {
+                // Reconcile a native client's prediction without changing protected state.
+                send_bytes(peer,room().game.lock_update(size_t(y*100+x)));
+                send_bytes(peer,wire::update(9,s.inventory.serialize()));
+                log("EDIT_RECONCILE unchanged tile="+std::to_string(x)+","+std::to_string(y));
+            }
+        }
+        if(subtype==3) {
+            auto x=wire::at32(p+48), y=wire::at32(p+52);
+            if(x<100 && y<60 && !room().game.foreground[y*100+x]) room().specials.erase(y*100+x);
+        }
+        for(const auto& message:result.messages) say(peer,message);
+        log("GAMEPLAY "+endpoint(peer)+" "+result.event+" dirt="+std::to_string(s.inventory.dirt)+" reach-check=off");
+        for(const auto& packet:result.personal_packets) send_bytes(peer,packet);
+        for(const auto& packet:result.packets) for(const auto& player:room().players)
+            if(player.first->state==ENET_PEER_STATE_CONNECTED) send_bytes(player.first,packet);
+        // Full authoritative snapshot prevents drift if a client ignored a delta.
+        if(result.inventory_changed) { refresh_equipment(s); send_bytes(peer,wire::update(9,s.inventory.serialize())); }
+        return;
+    }
+    log("UNEXPECTED binary subtype="+std::to_string(subtype)+" state="+phase_name(s.phase));
+}

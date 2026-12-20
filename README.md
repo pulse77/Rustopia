@@ -45,13 +45,13 @@ From the repository root, run this in PowerShell with your asset path.
 cargo run --release --locked --manifest-path .\client\Cargo.toml -- --assets "C:\Path\To\Growtopia"
 ```
 
-This opens the title screen. See the [client guide](client/README.md) for connection options or the [private server guide](docs/private-server.md) for the local TEST world.
+This opens the title screen. See the [client guide](client/README.md) for connection options, the [5.63 C++ private server guide](server/README.md) for local multiplayer and persistent worlds, or the [older TEST fixture guide](docs/private-server.md).
 
 ## Project structure
 
 ```text
 client/    Rust and Bevy client
-server/    Test server patches, data and support code
+server/    Windows C++17 private server, ENet, data and older fixture patches
 tools/     Launcher and development tools
 scripts/   Build and validation scripts
 docs/      Guides and research notes

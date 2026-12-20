@@ -1,0 +1,53 @@
+#pragma once
+#include "../protocol.hpp"
+
+// Record boundaries from the supplied offline reader (grow-items 1.3.5,
+// Items.ts, MIT), including the additional length-prefixed field in v27.
+namespace itemdb {
+struct Record {
+    std::string name;
+    uint8_t action, collision, durability, clothing;
+    uint32_t reset_seconds, grow_seconds;
+};
+
+inline Record read_record(wire::Reader& r, uint32_t id) {
+    if (r.u32() != id)
+        throw std::runtime_error("expected sequential catalog ID " + std::to_string(id));
+    Record item{};
+    r.skip(2); // flags
+    item.action = r.u8();
+    r.skip(1); // material
+    item.name = r.str16();
+    constexpr char key[] = "PBG892FXX982ABC*";
+    for (size_t i = 0; i < item.name.size(); ++i)
+        item.name[i] ^= key[(id + i) % (sizeof(key) - 1)];
+
+    auto skip_string = [&] { r.skip(r.u16()); };
+    skip_string(); // texture
+    r.skip(13);
+    item.collision = r.u8();
+    item.durability = r.u8();
+    item.reset_seconds = r.u32();
+    item.clothing = r.u8();
+    r.skip(3);
+    skip_string(); // extra file
+    r.skip(8);
+    for (int i = 0; i < 4; ++i) skip_string(); // pet strings
+    r.skip(12 + 4); // seed appearance, ingredients
+    item.grow_seconds = r.u32();
+    r.skip(4); // FX
+    for (int i = 0; i < 3; ++i) skip_string();
+    r.skip(80);
+    skip_string(); // punch options
+    r.skip(13 + 4 + 4 + 25);
+    skip_string();
+    skip_string();
+    r.skip(4 + 4 + 9 + 2);
+    skip_string();
+    r.skip(4 + 1);
+    skip_string();
+    r.skip(4 + 1);
+    skip_string(); // v27
+    return item;
+}
+} // namespace itemdb
