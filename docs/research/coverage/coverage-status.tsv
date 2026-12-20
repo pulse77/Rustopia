@@ -1,0 +1,5 @@
+# Reviewed coverage of original functions. build_coverage.py copies these into coverage.tsv.
+# function = the full 5.43 name exactly as in coverage.tsv (class::method, or the bare name for free functions).
+# status: covered | partial | missing | n/a (not needed by the client, e.g. ads or IAP)
+# note: what was compared, against which build, and what is left.
+#function	status	note

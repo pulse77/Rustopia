@@ -1,0 +1,79 @@
+# Original-function coverage table
+
+This table maps every original game function, as named by the 5.43 PDB, to its 5.63 and 2.994
+addresses and to the places in `client/src` that refer to it. Use it to see which parts of an
+original class the Rust client already reproduces, and which it has not touched.
+
+Generated 2026-12-20 from the matches in `docs/evidence/5.43-names/`. Static data only.
+
+## Files
+
+| File | Content |
+| --- | --- |
+| `coverage.tsv` | One row per original function (18,692): class, method, 5.43 / 5.63 / 2.994 entries, status, number of Rust citations, up to six `file:line rust_fn` places |
+| `classes.md` | Per-class counts for the classes the client cites |
+| `unresolved-citations.tsv` | Addresses cited in `client/src` that map to no named function, with the reason |
+| `coverage-status.tsv` | **Hand-maintained.** Reviewed status per function: covered / partial / missing / n/a, with a note |
+| `build_coverage.py` | Regenerates the three generated files |
+
+## First numbers (2026-12-20)
+
+- **18,692 original game functions.** Compiler-generated names (lambdas, unwind funclets,
+  static initializers) and third-party libraries (`std`, `boost`, `bgfx`, `Rml`, `YAML`, …) are
+  left out.
+- **7,095 have a 5.63 match.** Entries ending in `?` in the TSV are medium-confidence matches,
+  which were not applied in Ghidra.
+- **157 are cited by the Rust client, across 31 classes.** The most cited are
+  `GenericDialogMenuAddScrollContent`, `WorldRenderer::DrawTile`,
+  `WorldRenderer::PickVisualOnTheFly` and `NetAvatar::OnJump`.
+  - `NetAvatar`: 24 of 227 cited.
+  - `WorldRenderer`: 11 of 91.
+  - `Tile`: 11 of 129.
+  - `GameLogicComponent`: 7 of 242.
+- **141 citations do not resolve.**
+  - 69 are addresses with no version marker, in the range where 2.994 and 5.63 overlap.
+  - 19 are 5.62 addresses; no 5.62 name map exists.
+  - 37 are in functions that have no name in any build.
+  - 13 point at data (no function there).
+  - 3 are 5.43 addresses outside the game functions.
+
+## What "cited" means
+
+"Cited" means only that a Rust comment refers to the function. It does **not** mean the
+behaviour matches. Record reviewed results in `coverage-status.tsv`; `status` in the TSV then
+shows the reviewed value. A citation can also be a "differs from" note.
+
+Citations are found in comments in three ways:
+
+1. **An address after a version marker.** For example `5.63 140506950`, `Windows 14024b4bc`
+   (Windows means 2.994 in this code base) or `5.43 140ac2c40`. The marker can be earlier on
+   the line, or earlier in the same comment block. The address may point anywhere inside the
+   function. A 5.63 address resolves through the 5.43 → 5.63 matches, falling back to the
+   earlier Android name. A 2.994 address resolves through the 5.43 → 2.994 matches.
+2. **An unmarked address past the end of the 2.994 image (last function ends at `0x14031f695`).** These are treated
+   as 5.63 and labelled "version assumed".
+3. **Original names:** `Class::Method`, or a bare method name of 8 or more characters that only
+   one original function has (constructors count only by qualified name).
+
+**Rule for new code:** cite the original as `5.63 0x…` or `Class::Method`. Then the table picks
+it up without review.
+
+## Regenerate
+
+`build_coverage.py` needs the ranges exported from Ghidra (`ExportFunctionRanges.java`). These
+live outside the repository, in the 5.63 snapshot's `match-5.43` folder:
+
+```powershell
+python docs/research/coverage/build_coverage.py --analysis "$env:LOCALAPPDATA\GrowtopiaRewrite\analysis\5.63-runtime\snapshot-20261217T153153340Z\match-5.43"
+```
+
+It runs in about 10 seconds. Rerun it after adding citations or editing `coverage-status.tsv`.
+
+## Limits
+
+- The 5.43 PDB is the list of names, so functions added after 5.43 have no row.
+- 11,597 rows have no 5.63 match; the code changed too much between the builds.
+- A bare-name citation can be a false positive, for example a comment that says what the code
+  does *not* do. Spot checks of the top 70 cited rows found none.
+- 2.994 matches: 979 high and 1,365 medium. All five hand-identified 2.994 functions were matched
+  (`truth-2.994.tsv`; `ProcessJumpKey` only at medium confidence).

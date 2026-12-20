@@ -1,0 +1,6 @@
+# 2.994 entry	name	provenance
+0x140244ee0	NetAvatar::OnJump	5.62-exe/README.md (audio/jump.wav)
+0x14024bcd8	ProcessJumpKey	5.62-exe/README.md (caller of OnJump)
+0x14023e024	NetAvatar::OnUpdate	5.62-exe/README.md (only caller of ProcessJumpKey)
+0x14005d15c	RTFont::Load	5.62-exe/README.md (RTFONT layout)
+0x140081998	LoadRTTexture	5.62-exe/README.md (RTTXTR header)
