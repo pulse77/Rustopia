@@ -908,11 +908,20 @@ fn surgery_robot_loopback() {
     });
     c.session.inventory.select(32);
     edit(&mut c, [51, 24]);
-    dialog(&mut c, "surgery");
-    click(&mut c, "tool1258");
+    // 5.63 140742f30 gives `surgery` a special dialog return the client does not
+    // build yet, so the test answers the server's surgery dialog directly.
+    wait(&mut c, "surgery started", |s| {
+        s.console.iter().any(|l| l.contains("performing surgery"))
+    });
+    let answer = |c: &mut Connection, button: &str| {
+        c.session.outgoing.push_back(wire::text_packet(
+            2,
+            &format!("action|dialog_return\ndialog_name|surgery\nbuttonClicked|{button}\n"),
+        ));
+    };
+    answer(&mut c, "tool1258");
     wait(&mut c, "sponge used", |s| s.inventory.quantity(1258) == 4);
-    dialog(&mut c, "surgery");
-    click(&mut c, "cancel");
+    answer(&mut c, "cancel");
     wait(&mut c, "gave up", |s| {
         s.console.iter().any(|l| l.contains("couldn't save them"))
             && s.world.as_ref().unwrap().tiles[2451].foreground == 0

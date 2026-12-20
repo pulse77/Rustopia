@@ -482,17 +482,18 @@ mod tests {
             s.console.iter().any(|l| l.contains("duct-taped"))
         });
         b.session.send_chat("hello there").unwrap();
+        b.poll();
         wait_for(&mut a, "garbled chat", |s| {
             s.console.iter().any(|l| l.contains("SideGuest: mm"))
         });
         assert!(!said(&a, "hello there"));
         a.session.send_chat("/curse SideG 5 test").unwrap();
-        wait_for(&mut b, "cursed to HELL", |s| {
-            s.console.iter().any(|l| l.contains("cursed"))
-                && s.world.as_ref().is_some_and(|w| w.name == b"HELL")
+        a.poll();
+        wait_for(&mut b, "cursed", |s| {
+            s.console.iter().any(|l| l.contains("cursed")) && s.state == State::WorldSelectReady
         });
-        b.session.send_chat("/warp TEST").unwrap();
-        wait_for(&mut b, "curse keeps HELL", |s| {
+        b.session.join_world("TEST").unwrap();
+        wait_for(&mut b, "curse sends joins to HELL", |s| {
             s.world.as_ref().is_some_and(|w| w.name == b"HELL") && s.avatars.local().is_some()
         });
         a.session.send_chat("/ban SideG 5 bye").unwrap();
