@@ -1689,8 +1689,14 @@ impl Session {
                             return Err("OnNameChanged needs a string".into());
                         };
                         // Windows 14024c878 -> 1401b59a8 copies the avatar name.
-                        // Country/legend suffix effects remain outside this ordinary branch.
                         player.name = String::from_utf8_lossy(name).into_owned();
+                        // 5.43 OnNameChanged 140b7ba40: the legend suffix shows "lg"; losing it
+                        // turns a shown "lg" back to "us" (both through SetCountry).
+                        if player.name.len() >= 14 && player.name.ends_with(" of Legend``") {
+                            player.set_country(b"lg");
+                        } else if player.country.as_deref() == Some("lg") {
+                            player.set_country(b"us");
+                        }
                     }
                     b"OnInvis" => {
                         let value = match slots[1] {
@@ -1719,14 +1725,75 @@ impl Session {
                         }
                     }
                     b"OnSetFreezeState" => {
+                        // 5.43 OnSetFreezeState 140b7e010 stores any value; only 0 and 2 act.
                         let value = match slots[1] {
-                            Some(Variant::Int(v)) if (0..=2).contains(&v) => v as u8,
-                            Some(Variant::UInt(v)) if v <= 2 => v as u8,
+                            Some(Variant::Int(v)) if (0..=255).contains(&v) => v as u8,
+                            Some(Variant::UInt(v)) if v <= 255 => v as u8,
                             _ => return Err("invalid freeze state".into()),
                         };
                         player.set_freeze_state(value);
                     }
                     b"OnKilled" => player.killed(),
+                    // 5.43 OnRaceStart 140b7d290 stores the app time, OnRaceEnd 140b7d280 zero.
+                    b"OnRaceStart" => player.race_running = true,
+                    b"OnRaceEnd" => player.race_running = false,
+                    b"OnDataConfig" => {
+                        player.extra.is_mod = variant_u32(&slots[1]) != 0;
+                        player.extra.is_super_mod = variant_u32(&slots[2]) != 0;
+                    }
+                    // 5.43 OnSuperSupportState 140b7ea60: state bit 0x1000000.
+                    b"OnSuperSupportState" => {
+                        if variant_u32(&slots[1]) != 0 {
+                            player.state[0] |= 0x1000000;
+                        } else {
+                            player.state[0] &= !0x1000000;
+                        }
+                    }
+                    b"OnWepSfx" => {
+                        for i in 0..3 {
+                            player.extra.weapon_sfx[i] = match &slots[i + 1] {
+                                Some(Variant::String(s)) => String::from_utf8_lossy(s).into_owned(),
+                                _ => String::new(),
+                            };
+                        }
+                    }
+                    b"OnChangeDeathAnim" => player.extra.death_anim = variant_u32(&slots[1]),
+                    b"OnChangeRespawnAnim" => player.extra.respawn_anim = variant_u32(&slots[1]),
+                    b"OnDisguiseChanged" => {
+                        player.extra.disguise = variant_u32(&slots[1]);
+                        self.scene_revision = self.scene_revision.wrapping_add(1);
+                    }
+                    b"OnSetSpikeCheck" => player.extra.spike_check = variant_u32(&slots[1]) as i32,
+                    b"OnChallengeFlags" => {
+                        player.extra.challenge_flags =
+                            [variant_u32(&slots[1]) as i32, variant_u32(&slots[2]) as i32];
+                    }
+                    b"OnCountdownStart" => {
+                        let seconds = variant_u32(&slots[1]) as f32;
+                        let score = match slots[2] {
+                            Some(Variant::Float(v)) => v as i32,
+                            _ => variant_u32(&slots[2]) as i32,
+                        };
+                        player.extra.countdown = (seconds, score);
+                    }
+                    b"OnCountdownEnd" => {
+                        player.extra.countdown.0 = 0.;
+                        player.extra.challenge_flags = [0; 2];
+                    }
+                    b"OnChangePureBeingMode" => player.extra.pure_being = variant_u32(&slots[1]) as u8,
+                    b"OnHitVFX" => player.extra.hit_effect_item = variant_u32(&slots[1]) as i32,
+                    // The paint animation (AvatarRenderData::OnPaintTile) and the 0xd1
+                    // paintball particle are not drawn; the sound gate is native.
+                    b"OnPaintTile" | b"OnTileBePaintballed" => {
+                        let slot = if name.as_slice() == b"OnPaintTile" { 3 } else { 2 };
+                        let index = variant_u32(&slots[slot]) as usize;
+                        let on_map = self.world.as_ref().is_some_and(|w| index < w.tiles.len());
+                        let now = player.pose.clock;
+                        if on_map && player.extra.audio_timer < now {
+                            player.extra.audio_timer = now + 150;
+                            player.sound("audio/thwoop.wav");
+                        }
+                    }
                     b"OnSetClothing" => {
                         let mut clothing = [0; 9];
                         for i in 0..3 {
@@ -3429,5 +3496,17 @@ fn queue_at(
 ) {
     if queue.len() < 64 {
         queue.push_back(crate::sound::PositionedSound { file: file.into(), at });
+    }
+}
+
+/// A numeric callback argument as the native `m_as_uint32s[0]` read; a missing slot is 0
+/// (Variant::Set(0) on TYPE_UNUSED). Floats convert by value.
+fn variant_u32(slot: &Option<Variant>) -> u32 {
+    match slot {
+        Some(Variant::UInt(v)) => *v,
+        Some(Variant::Int(v)) => *v as u32,
+        Some(Variant::Float(v)) => *v as i64 as u32,
+        Some(Variant::UInt64(v)) => *v as u32,
+        _ => 0,
     }
 }

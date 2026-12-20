@@ -149,14 +149,11 @@ impl Session {
                 let Some(player) = self.avatars.actors.get_mut(&id) else {
                     return Ok(false);
                 };
-                return Ok(player.pose.act(action));
+                return Ok(player.pose.act_for(action, self.profile.number()));
             }
             b"OnCountryState" => {
                 if let Some(player) = self.avatars.actors.get_mut(&id) {
-                    let code = text(1)?;
-                    if code.len() == 2 && code.iter().all(u8::is_ascii_alphabetic) {
-                        player.country = Some(String::from_utf8_lossy(code).to_ascii_lowercase());
-                    }
+                    player.set_country(text(1)?);
                 }
             }
             _ if !self.avatars.actors.contains_key(&id) => return Ok(false),

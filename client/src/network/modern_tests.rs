@@ -1330,29 +1330,95 @@ fn favourites_follow_the_server_and_requests_are_rate_limited() {
 }
 
 #[test]
-fn packet_29_positions_unfreezes_and_plays_the_door_sound() {
+fn walk_in_tiles_follow_the_native_last_portal_rules() {
     let mut s = modern();
-    let mut b = update(29, &[]);
-    b[28..32].copy_from_slice(&64f32.to_le_bytes());
-    b[32..36].copy_from_slice(&96f32.to_le_bytes());
-    for (id, kind, file) in [(1i32, 0i32, "audio/door_open.wav"), (1, 1, "audio/teleport.wav")] {
-        s.avatars.actors.get_mut(&id).unwrap().set_freeze_state(1);
-        s.avatars.zoom = 4.;
-        b[8..12].copy_from_slice(&id.to_le_bytes());
-        b[24..28].copy_from_slice(&kind.to_le_bytes());
-        s.receive(&b, Duration::ZERO).unwrap();
-        let actor = &s.avatars.actors[&id];
-        assert_eq!(actor.position, [64., 96.]);
-        assert!(!actor.frozen);
-        assert_eq!(s.avatars.zoom, 2.);
-        let sounds = s.take_positioned_sounds();
-        assert_eq!(sounds.len(), 1);
-        assert_eq!(sounds[0].file, file);
-        assert_eq!(sounds[0].at, [64., 96.]);
+    let activate = |x: i32| crate::interaction::request(7, 0, [0.; 2], [x, 3]);
+    // Single-use tile: one request until the avatar stands on another kind of tile.
+    s.world.as_mut().unwrap().tiles[25].foreground = 1508;
+    s.activation_contact();
+    s.activation_contact();
+    assert_eq!(s.take_outgoing().unwrap(), activate(1));
+    assert!(s.take_outgoing().is_none());
+    // 2994 is missing from the native reset exclusions, so it asks on every update
+    // (after one update that still sees the 1508 index as the last portal).
+    s.world.as_mut().unwrap().tiles[25].foreground = 2994;
+    s.activation_contact();
+    assert!(s.take_outgoing().is_none());
+    s.activation_contact();
+    s.activation_contact();
+    assert_eq!(s.take_outgoing().unwrap(), activate(1));
+    assert_eq!(s.take_outgoing().unwrap(), activate(1));
+    assert!(s.take_outgoing().is_none());
+    // Race flags: the start flag only outside a race, the end flag only during one.
+    s.world.as_mut().unwrap().tiles[25].foreground = 430;
+    s.activation_contact();
+    assert!(s.take_outgoing().is_none());
+    s.world.as_mut().unwrap().tiles[25].foreground = 0;
+    s.activation_contact();
+    let mut start = slots("OnRaceStart");
+    start[0] = Some(Variant::String(b"OnRaceStart".to_vec()));
+    s.callback_for(1, start).unwrap();
+    s.world.as_mut().unwrap().tiles[25].foreground = 430;
+    s.activation_contact();
+    assert_eq!(s.take_outgoing().unwrap(), activate(1));
+    // 3270 bounces a fast-falling avatar once and asks for activation.
+    s.world.as_mut().unwrap().tiles[25].foreground = 3270;
+    s.avatars.local_mut().unwrap().velocity[1] = 301.;
+    s.activation_contact();
+    assert_eq!(s.take_outgoing().unwrap(), activate(1));
+    assert_eq!(s.avatars.local().unwrap().velocity[1], -225.);
+    s.activation_contact();
+    assert!(s.take_outgoing().is_none());
+    // A moderator ghost (OnDataConfig mod flag and state bit 0) skips the race flags.
+    s.world.as_mut().unwrap().tiles[25].foreground = 0;
+    s.activation_contact();
+    s.avatars.local_mut().unwrap().state[0] |= 1;
+    s.avatars.local_mut().unwrap().extra.is_mod = true;
+    s.world.as_mut().unwrap().tiles[25].foreground = 430;
+    s.activation_contact();
+    assert!(s.take_outgoing().is_none());
+}
+
+#[test]
+fn planting_and_harvesting_shoes_act_on_the_tile_underfoot() {
+    let mut s = modern();
+    s.inventory.add(5, 4, s.items.as_ref().unwrap()).unwrap();
+    s.inventory.selected = 5;
+    let width = s.world.as_ref().unwrap().width as usize;
+    // Standing tile 25 is empty; make the tile below solid.
+    {
+        let tiles = &mut s.world.as_mut().unwrap().tiles;
+        tiles[25].foreground = 0;
+        tiles[25 + width].foreground = 1;
     }
-    b[8..12].copy_from_slice(&999i32.to_le_bytes());
-    s.avatars.zoom = 4.;
-    s.receive(&b, Duration::ZERO).unwrap();
-    assert!(s.positioned_sounds.is_empty());
-    assert_eq!(s.avatars.zoom, 4.);
+    let p = s.avatars.local_mut().unwrap();
+    p.clothing[3] = 5022;
+    p.grounded = true;
+    p.velocity = [0., 0.];
+    s.activation_contact();
+    assert!(s.take_outgoing().is_none(), "standing still plants nothing");
+    s.avatars.local_mut().unwrap().velocity[0] = 100.;
+    s.activation_contact();
+    let packet = s.take_outgoing().unwrap();
+    assert_eq!(packet[4], 3);
+    assert_eq!(u32::from_le_bytes(packet[24..28].try_into().unwrap()), 5);
+    // The punch reload blocks a second request at once.
+    s.activation_contact();
+    assert!(s.take_outgoing().is_none());
+    // Harvesting shoes punch a ripe tree without moving.
+    s.next_edit = Duration::ZERO;
+    {
+        let now = s.clock;
+        let items = Arc::make_mut(s.items.as_mut().unwrap());
+        items.records[5].grow_time = 10;
+        let tile = &mut s.world.as_mut().unwrap().tiles[25];
+        tile.foreground = 5;
+        tile.extra = Some(crate::world::TileExtra::Tree(crate::world::TreeGrowth::new(11, 1, now)));
+    }
+    let p = s.avatars.local_mut().unwrap();
+    p.clothing[3] = 898;
+    p.velocity = [0., 0.];
+    s.activation_contact();
+    let packet = s.take_outgoing().unwrap();
+    assert_eq!(u32::from_le_bytes(packet[24..28].try_into().unwrap()), 18);
 }

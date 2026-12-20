@@ -535,3 +535,21 @@ mod tests {
         assert_eq!(p.next_send, Duration::from_millis(50));
     }
 }
+
+#[test]
+fn set_country_reads_badges_and_the_legend_suffix() {
+    let (_, _, mut p) = crate::avatar::tests::scene();
+    p.set_country(b"de|maxLevel|doctor");
+    assert_eq!(p.country.as_deref(), Some("de"));
+    assert!(p.badges.max_level && p.badges.doctor && !p.badges.donor);
+    p.set_country(b"fr_2|donor");
+    assert_eq!(p.country.as_deref(), Some("g4g"));
+    p.set_country(b"lg");
+    assert_eq!(p.country.as_deref(), Some("us"), "a sent lg is not trusted");
+    assert_eq!(p.badges, crate::avatar::CountryBadges::default());
+    p.name = "Someone of Legend``".into();
+    p.set_country(b"jp|ccBadge");
+    assert_eq!(p.country.as_deref(), Some("lg"), "the legend suffix wins over the creator badge");
+    p.set_country(b"jp|master");
+    assert_eq!(p.country.as_deref(), Some("master_icon"));
+}

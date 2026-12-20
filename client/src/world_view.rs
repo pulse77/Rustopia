@@ -2133,11 +2133,36 @@ impl WorldRenderer {
         // One closure per pass so the front pass after the avatars shares DrawTile.
         let draw_tiles = |c: &mut Canvas, pass: TilePass| {
             let shadow = pass == TilePass::Shadow;
-            // Adjacent tiles commonly share one atlas. Keep this borrowed lookup local
-            // to the draw so world changes and texture reloads never need invalidation.
-            let mut last_id = 0;
-            let mut atlas = None;
-            let mut path = String::new();
+            // Windows 1402a8484 skips every shadow at reduced detail.
+            if shadow && self.sky.detail <= 0.5 {
+                continue;
+            }
+            if shadow {
+                crate::dropped_items::draw(
+                    c,
+                    res,
+                    &self.textures,
+                    world,
+                    db,
+                    &camera,
+                    players.visual_time,
+                    true,
+                );
+            }
+            if pass == TilePass::Foreground && self.sky.detail > 0.5 {
+                // Native world pass1402a8484 draws manager shadow slot+8 before foreground tiles.
+                for player in players.actors.values().filter(|p| (!p.invisible || p.local) && p.extra.disguise == 0) {
+                    crate::avatar_render::draw_pass(
+                        c,
+                        &self.textures,
+                        &camera,
+                        player,
+                        db,
+                        true,
+                        players.visual_time,
+                    );
+                }
+            }
             for row in y0..y1 {
                 for column in x0..x1 {
                     let i = row * world.width as usize + column;
@@ -2539,7 +2564,11 @@ impl WorldRenderer {
             }
         }
         for player in players.actors.values() {
-            if (player.invisible && !player.local) || (player.dead && player.pose.death_time > 1.) {
+            // OnDisguiseChanged sets render-data invisible for every avatar, the local one too.
+            if (player.invisible && !player.local)
+                || player.extra.disguise != 0
+                || (player.dead && player.pose.death_time > 1.)
+            {
                 continue;
             }
             crate::avatar_render::draw_pass(

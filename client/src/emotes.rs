@@ -76,29 +76,28 @@ pub struct Mood {
 }
 impl Mood {
     pub const TALKING: u8 = 6;
-    /// eAvatarEmotion WORRIED..GRUMPY (25..28): drawn from the alternate face sheets.
-    pub const WORRIED: u8 = 25;
-    pub const NEUTRAL: u8 = 26;
-    pub const SHY: u8 = 27;
-    pub const GRUMPY: u8 = 28;
-    /// OnAction 14024fde8: these set a face and leave the body alone. `/shy` and `/grumpy`
-    /// are 5.43 (NetAvatar.c:6330) and 5.63 (14050c1a2, 14050c1c4: +0x118 = 3.0).
-    fn from_action(action: &[u8]) -> Option<u8> {
+    /// First mood drawn from 5.63's player_face2/player_eyes3 (renderer +0x150/+0x158),
+    /// whose cells were not recovered; `face_cell` keeps the body frame for these.
+    pub const FACE2: u8 = 25;
+    /// OnAction 14024fde8 (5.63 14050bbe0, +/shy 27 and /grumpy 28): these set a face for
+    /// 3 s and leave the body alone.
+    fn from_action(action: &[u8], protocol: u32) -> Option<u8> {
         Some(match action {
             b"/love" => 14,
             b"/lol" => 8,
             b"/troll" => 15,
             b":P" => 3,
-            b"/shy" => Self::SHY,
-            b"/grumpy" => Self::GRUMPY,
+            b"/shy" if protocol > 63 => 27,
+            b"/grumpy" if protocol > 63 => 28,
             _ => return None,
         })
     }
-    /// 1402459fc: the first smiley found anywhere in the spoken text, in this order.
-    /// 5.43 CheckTextForEmotions 140b71b40 appends `0-0` (WORRIED) and `-_-` (NEUTRAL);
-    /// both strings are in 5.63 (1415f7690, 1415f7694).
-    fn from_speech(text: &[u8]) -> Option<(u8, f32)> {
-        const FACES: [(&[&[u8]], u8, f32); 15] = [
+    /// 1402459fc (5.63 CheckTextForEmotions 140504ac0): the first smiley found anywhere in
+    /// the spoken text, in this order. 5.63 adds "0-0" (25) and "-_-" (26) for server
+    /// protocol 0x8c and later.
+    fn from_speech(text: &[u8], protocol: u32) -> Option<(u8, f32)> {
+        let has = |w: &[u8]| text.windows(w.len()).any(|t| t == w);
+        const FACES: [(&[&[u8]], u8, f32); 13] = [
             (&[b":)", b"=)", b":-)"], 1, 3.),
             (&[b";)", b";-)"], 13, 1.),
             (&[b">:("], 5, 3.),
@@ -115,7 +114,16 @@ impl Mood {
             (&[b"0-0"], Mood::WORRIED, 3.),
             (&[b"-_-"], Mood::NEUTRAL, 3.),
         ];
-        FACES.iter().find(|(words, ..)| words.iter().any(|w| text.windows(w.len()).any(|t| t == *w))).map(|f| (f.1, f.2))
+        FACES
+            .iter()
+            .find(|(words, ..)| words.iter().any(|w| has(w)))
+            .map(|f| (f.1, f.2))
+            .or_else(|| {
+                (protocol >= 0x8c)
+                    .then(|| [(&b"0-0"[..], 25), (b"-_-", 26)].into_iter().find(|(w, _)| has(w)))
+                    .flatten()
+                    .map(|(_, kind)| (kind, 3.))
+            })
     }
 }
 
@@ -171,7 +179,12 @@ fn wave(period: u64, ms: u64) -> f32 {
 impl PlayerAnimation {
     /// OnAction. Returns false for words the native client does not know.
     pub fn act(&mut self, action: &[u8]) -> bool {
-        if let Some(kind) = Mood::from_action(action) {
+        self.act_for(action, 63)
+    }
+
+    /// `act` for a server protocol (5.63 CheckServerProtocol).
+    pub fn act_for(&mut self, action: &[u8], protocol: u32) -> bool {
+        if let Some(kind) = Mood::from_action(action, protocol) {
             self.mood = Mood { kind, left: 3. };
             return true;
         }
@@ -267,7 +280,12 @@ impl PlayerAnimation {
 
     /// Every talk bubble moves the mouth, or shows the smiley it contains.
     pub fn speak(&mut self, text: &[u8]) {
-        if let Some((kind, left)) = Mood::from_speech(text) {
+        self.speak_for(text, 63)
+    }
+
+    /// `speak` for a server protocol (5.63 CheckServerProtocol).
+    pub fn speak_for(&mut self, text: &[u8], protocol: u32) {
+        if let Some((kind, left)) = Mood::from_speech(text, protocol) {
             self.mood = Mood { kind, left };
         } else if self.mood.kind == 0 {
             self.mood = Mood { kind: Mood::TALKING, left: 3. };
@@ -316,6 +334,7 @@ impl PlayerAnimation {
         let mood = match self.mood.kind {
             _ if self.emote() == Some(Emote::Sleep) => 0,
             Mood::TALKING if ms % 300 < 100 => 7,
+            kind if kind >= Mood::FACE2 => 0,
             kind => kind,
         };
         if mood != 0 && !matches!(self.body_frame, 3 | 5) {
@@ -1084,5 +1103,22 @@ mod tests {
         pose.update(true, 0., 0., 0.017);
         assert_eq!(pose.face_cell(0), 18);
         assert!(!pose.act(b"/wibble"));
+    }
+}
+
+#[cfg(test)]
+mod modern_mood_tests {
+    use super::*;
+
+    #[test]
+    fn modern_moods_and_smileys_need_the_newer_protocol() {
+        assert_eq!(Mood::from_action(b"/shy", 63), None);
+        assert_eq!(Mood::from_action(b"/shy", 228), Some(27));
+        assert_eq!(Mood::from_action(b"/grumpy", 228), Some(28));
+        assert_eq!(Mood::from_speech(b"0-0", 63), None);
+        assert_eq!(Mood::from_speech(b"well 0-0", 228), Some((25, 3.)));
+        assert_eq!(Mood::from_speech(b"-_-", 228), Some((26, 3.)));
+        // The older table still wins.
+        assert_eq!(Mood::from_speech(b"-_- :)", 228), Some((1, 3.)));
     }
 }

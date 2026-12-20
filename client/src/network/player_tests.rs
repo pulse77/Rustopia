@@ -379,3 +379,29 @@ fn modern_callbacks_run_at_once_only_for_delay_minus_one() {
     rpc(&mut s, 1, -1, "OnSetPos", Variant::Vec2([96., 98.]));
     assert_eq!(s.avatars.actors[&1].position, [96., 98.]);
 }
+
+#[test]
+fn setup_avatar_callbacks_store_their_state() {
+    let mut s = session();
+    spawn(&mut s, 1, true, 32.);
+    spawn(&mut s, 2, false, 64.);
+    rpc(&mut s, 2, 0, "OnDisguiseChanged", Variant::UInt(2));
+    rpc(&mut s, 2, 0, "OnSuperSupportState", Variant::UInt(1));
+    rpc(&mut s, 2, 0, "OnSetSpikeCheck", Variant::UInt(3));
+    rpc(&mut s, 2, 0, "OnRaceStart", Variant::UInt(0));
+    rpc(&mut s, 2, 0, "OnChangeDeathAnim", Variant::UInt(5));
+    rpc(&mut s, 2, 0, "OnWepSfx", Variant::String(b"audio/zap.wav".to_vec()));
+    rpc(&mut s, 2, 0, "OnSetFreezeState", Variant::UInt(7));
+    let p = &s.avatars.actors[&2];
+    assert_eq!(p.extra.disguise, 2);
+    assert_ne!(p.state[0] & 0x1000000, 0);
+    assert_eq!((p.extra.spike_check, p.extra.death_anim), (3, 5));
+    assert_eq!(p.extra.weapon_sfx[0], "audio/zap.wav");
+    assert!(p.race_running && p.frozen);
+    rpc(&mut s, 2, 0, "OnKilled", Variant::UInt(0));
+    let p = &s.avatars.actors[&2];
+    assert!(!p.race_running);
+    assert_eq!(p.extra.spike_check, 0);
+    rpc(&mut s, 2, 0, "OnSuperSupportState", Variant::UInt(0));
+    assert_eq!(s.avatars.actors[&2].state[0] & 0x1000000, 0);
+}

@@ -6,6 +6,8 @@ use super::*;
 pub(super) struct DoorState {
     pub checkpoint: Option<usize>,
     contact: Option<usize>,
+    /// 5.63 avatar+0x28c (`m_lastPortal`) for the walk-in tiles of `walk_in_contact`.
+    walk_in: Option<usize>,
     pub(super) awaiting_transfer_spawn: bool,
     pending: Option<([i32; 2], Duration)>,
     next_use: Duration,
@@ -78,10 +80,12 @@ impl Session {
         }
         self.activation_reply("position");
         // A teleport onto another portal is an arrival, not a new walk-in.
-        if let Some((_, i)) = self.standing_tile()
-            && self.tile_action(&self.world.as_ref().unwrap().tiles[i]) == 26
-        {
-            self.doors.contact = Some(i);
+        if let Some((_, i)) = self.standing_tile() {
+            if self.tile_action(&self.world.as_ref().unwrap().tiles[i]) == 26 {
+                self.doors.contact = Some(i);
+            }
+            // 5.43 OnSetPos 140b7e130 stores the tile under the new position as m_lastPortal.
+            self.doors.walk_in = Some(i);
         }
     }
 
@@ -258,6 +262,8 @@ impl Session {
         let Some((tile, i)) = self.standing_tile() else {
             return;
         };
+        self.walk_in_contact(i);
+        self.walking_boots(i);
         let target = &self.world.as_ref().unwrap().tiles[i];
         let action = self.tile_action(target);
         let is_checkpoint = checkpoint(target, action);
@@ -272,6 +278,142 @@ impl Session {
         {
             self.doors.contact = Some(i);
         }
+    }
+
+    /// The walk-in tiles of 5.63 NetAvatar::ProcessTileWeAreDirectlyOver 1405183b0
+    /// (5.43 140b845b0, same item IDs). Each sends RequestTileActivate (packet 7) for the
+    /// tile under the collision-rect centre. `walk_in` is the native last-portal index:
+    /// the single-use tiles skip a repeat until the avatar stands on another kind of tile.
+    /// 2994 and 8776..=8792 are absent from the native reset exclusions, so they ask on
+    /// every update. Team gates, adventure tiles (4704..4742), doors and checkpoints have
+    /// their own paths or need state the client does not track.
+    fn walk_in_contact(&mut self, i: usize) {
+        let clock = self.clock;
+        let Some(player) = self.avatars.local() else {
+            return;
+        };
+        if player.dead {
+            return;
+        }
+        // IsModOrSuperModAndGhost: OnDataConfig mod flags and state bit 0.
+        let ghost = player.state[0] & 1 != 0 && (player.extra.is_mod || player.extra.is_super_mod);
+        let race = player.race_running;
+        let velocity = player.velocity;
+        let world = self.world.as_ref().unwrap();
+        let target = &world.tiles[i];
+        let tile = [(i % world.width as usize) as i32, (i / world.width as usize) as i32];
+        let fg = target.foreground;
+        let valhowla = self.tile_action(target) == 94;
+        let fresh = self.doors.walk_in != Some(i);
+        let quiet = target.effect_timer <= clock;
+        let whole = target.damage.amount == 0;
+        const ONCE: [u16; 13] = [1508, 1792, 2994, 8776, 8778, 8780, 8782, 8784, 8786, 8788, 8790, 8792, 3212];
+        let (activate, remember) = if fg == 3808 || ONCE.contains(&fg) {
+            (fresh, fresh)
+        } else if !ghost && matches!(fg, 428 | 430) && fresh {
+            // 5.43 OnUseRaceFlag 140b82b30: start flag only before a race, end flag only during one.
+            ((fg == 428) != race, true)
+        } else if !ghost && valhowla && fresh && target.flags & 0x40 == 0 {
+            (true, true)
+        } else if !ghost && fg == 3270 && quiet && whole && velocity[1] > 400. * 3. * 0.25 {
+            // C_MAX_FALLING_SPEED 400; the bounce sets C_INTIAL_JUMP_BOOST (-450) * 0.5.
+            if let Some(player) = self.avatars.local_mut() {
+                player.velocity[1] = -225.;
+            }
+            (true, false)
+        } else if !ghost && fg == 3496 && quiet && whole && fresh && velocity != [0.; 2] {
+            (true, true)
+        } else {
+            if fg == 5244 && target.flags & 0x40 != 0 && quiet {
+                let _ = self.queue_sound(b"audio/plastic_ghost.wav", clock);
+                self.world.as_mut().unwrap().tiles[i].effect_timer = clock + Duration::from_millis(4000);
+            }
+            (false, false)
+        };
+        if activate {
+            self.outgoing.push_back(crate::interaction::request(7, 0, [0.; 2], tile));
+            self.log.event(format_args!("walk-in activate tile={tile:?} foreground={fg}"));
+        }
+        if remember {
+            self.doors.walk_in = Some(i);
+        }
+        // The reset at the end of the native function, minus 2994 and 8776..=8792.
+        if !(matches!(fg, 1508 | 1792 | 3212 | 3496 | 3808 | 428 | 430) || valhowla) {
+            self.doors.walk_in = None;
+        }
+    }
+
+    /// Shoe branches of 5.63 NetAvatar::ProcessTileWeAreDirectlyOver 1405183b0
+    /// (5.43 140b845b0). While CanPunchOrBuildNow, moving sideways on solid ground:
+    /// planting shoes 5022/5212 plant the active seed on an empty tile above a solid one,
+    /// and splice it into an unripe tree of another seed; harvesting shoes 898, 10504,
+    /// 1830, 1966 and 9650 punch (item 18) a ripe tree. Each sends RequestTileChange and
+    /// sets the 0.2 s punch reload. Harvesting needs no movement. Planter items (with the
+    /// native CurrentPlanter) are not modelled, and only tree extras count as growing.
+    fn walking_boots(&mut self, i: usize) {
+        let clock = self.clock;
+        let Some(player) = self.avatars.local() else {
+            return;
+        };
+        let feet = player.clothing[3];
+        if player.dead || player.frozen || clock < self.next_edit {
+            return;
+        }
+        let walking = player.velocity[0] != 0. && player.grounded && player.velocity[1] >= 0.;
+        let user = player.user_id;
+        let (Some(world), Some(db)) = (self.world.as_ref(), self.items.as_ref()) else {
+            return;
+        };
+        let width = world.width as usize;
+        let tile = [(i % width) as i32, (i / width) as i32];
+        let target = &world.tiles[i];
+        let active = self.active_item();
+        let seed = db.records.get(active as usize).is_some_and(|item| item.action == 19);
+        let growth = |fg: u16| match &target.extra {
+            Some(crate::world::TileExtra::Tree(tree)) => db
+                .records
+                .get(fg as usize)
+                .map(|item| item.grow_time as i64 - tree.elapsed as i64),
+            _ => None,
+        };
+        let id = match feet {
+            5022 | 5212 if walking && target.foreground == 0 && seed => {
+                let below = i + width;
+                let solid = world.tiles.get(below).is_some_and(|under| {
+                    db.records.get(under.foreground as usize).is_some_and(|item| {
+                        world.solid_for(below, item.collision_type, user).unwrap_or(false)
+                    })
+                });
+                if !solid {
+                    return;
+                }
+                active
+            }
+            // Splice: a different seed into a tree that is still growing (flag 4 clear).
+            5022 | 5212
+                if walking
+                    && seed
+                    && target.flags & 4 == 0
+                    && target.foreground != active
+                    && growth(target.foreground).is_some_and(|left| left > 0) =>
+            {
+                active
+            }
+            898 | 10504 | 1830 | 1966 | 9650
+                if growth(target.foreground).is_some_and(|left| left < 0) =>
+            {
+                18
+            }
+            _ => return,
+        };
+        let player = self.avatars.local().unwrap();
+        let mut packet = crate::interaction::request(3, id as u32, player.position, tile);
+        if tile[0] as f32 * 32. + 16. < player.position[0] + player.size[0] * 0.5 {
+            packet[16] |= 0x10;
+        }
+        self.outgoing.push_back(packet);
+        self.next_edit = clock + Duration::from_millis(200);
+        self.log.event(format_args!("walking shoes {feet} tile={tile:?} item={id}"));
     }
 
     pub(super) fn receive_checkpoint(

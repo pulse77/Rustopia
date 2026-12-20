@@ -71,10 +71,20 @@ How the rows were decided:
 - Movement packet: `0x200000` while wall-hanging and `0x20000` on ice.
 - No pickups while a ghost (state bit 0).
 
-Still open in features the client already has: the Rope Piton wall hang (needs adventure-item
-state); about 14 walk-in branches of `ProcessTileWeAreDirectlyOver`; country badges in
-`SetCountry` and the name label; and about 40 of the ~63 per-avatar callbacks registered in
-`SetupAvatar`. None of the changes above was compared with a running original client.
+**Second pass, 2026-12-20** (now 33 covered, 47 partial, 92 missing, 55 n/a):
+
+- Walking onto tiles: the single-use activation tiles, race start/end flags, Valhowla, the 3270
+  bounce, 3496, the 5244 sound and the last-portal reset; planting and harvesting shoes.
+- `/shy` and `/grumpy`, the `0-0` and `-_-` smileys (face artwork not recovered).
+- `SetCountry`: badge flags, the legend rules and the badge flag icons.
+- 24 more per-avatar callbacks (`OnDataConfig`, `OnWepSfx`, `OnDisguiseChanged`, races,
+  countdowns, paint sounds and others), mostly stored state.
+- `OnSetPos` and `OnKilled` resets; any `OnSetFreezeState` value.
+
+Still open in features the client already has: five body emotes (`/dance2`, `/dance3`, `/march`,
+`/sassy`, `/smh`), the face artwork for moods 25..28, team gates and adventure tiles, the Rope
+Piton, name-label badges and title icons, and 27 item-cosmetic callbacks. None of the changes
+above was compared with a running original client.
 
 ## What "cited" means
 

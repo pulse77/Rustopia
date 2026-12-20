@@ -55,6 +55,8 @@ pub struct Player {
     pub user_id: Option<i32>,
     pub name: String,
     pub country: Option<String>,
+    /// The `|` flags of the last country string (5.43 NetAvatar::SetCountry 140b8ba90).
+    pub badges: CountryBadges,
     pub position: [f32; 2],
     pub size: [f32; 2],
     pub velocity: [f32; 2],
@@ -105,6 +107,11 @@ pub struct Player {
     /// Holding on to a climbing wall: AvatarRenderData::OnWallHang sets render action 0x19,
     /// which GetVisualState reports as 0x200000 while the avatar is on solid ground.
     wall_hang: bool,
+    /// 5.63 avatar+0x74 (5.43 `m_raceTimeStart`): set by `OnRaceStart`, cleared by `OnRaceEnd`.
+    pub race_running: bool,
+    /// Per-avatar server state from callbacks registered by 5.43 NetAvatar::SetupAvatar
+    /// 140b8d8d0 that has no further client effect here yet.
+    pub extra: AvatarExtra,
     /// Seconds jump was held at rest, at most 1 (5.63 avatar+0xc8, ProcessJumpKey 140517ee0).
     jump_charge: f32,
     /// Launch direction while rising from a Slingshot Block (5.63 avatar+0xe3/+0xe4).
@@ -265,7 +272,95 @@ pub const SLINGSHOT_BLOCK: u16 = 16498;
 /// Both slingshot multipliers, 5.63 0x141b146c0 and 0x141b146d0.
 const SLINGSHOT_SCALE: f32 = 1.5;
 
+/// Fields set by per-avatar callbacks (5.43 addresses).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AvatarExtra {
+    /// OnDataConfig 140b79f50: m_bIsMod, m_bIsSuperMod.
+    pub is_mod: bool,
+    pub is_super_mod: bool,
+    /// OnWepSfx 140b82b90: weapon, weapon pain and death-scream overrides.
+    pub weapon_sfx: [String; 3],
+    /// OnChangeDeathAnim 140b79540 / OnChangeRespawnAnim 140b79730 (also App vars
+    /// "deathAnim"/"respawnAnim" for the local avatar). The animations are not drawn.
+    pub death_anim: u32,
+    pub respawn_anim: u32,
+    /// OnDisguiseChanged 140b7a180: a non-zero item hides the body (render data invisible,
+    /// no particles). Drawing the disguise tile is not modelled.
+    pub disguise: u32,
+    /// OnSetSpikeCheck 140b7e720, cleared by OnKilled.
+    pub spike_check: i32,
+    /// OnChallengeFlags 140b79480: start and end flag map indices; OnCountdownEnd clears.
+    pub challenge_flags: [i32; 2],
+    /// OnCountdownStart 140b79c50: seconds and score; OnCountdownEnd 140b79c30 zeroes.
+    pub countdown: (f32, i32),
+    /// OnChangePureBeingMode 140b796e0.
+    pub pure_being: u8,
+    /// OnHitVFX 140b7a930: the item whose hit particle plays for 3 s (8 s for 10578).
+    pub hit_effect_item: i32,
+    /// m_audioTimer: OnPaintTile 140b7bcd0 and OnTileBePaintballed 140b7eac0 play
+    /// audio/thwoop.wav at most every 150 ms (pose clock, ms).
+    pub audio_timer: u64,
+}
+
+/// The `|` flags of a country string (5.43 NetAvatar::SetCountry 140b8ba90).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CountryBadges {
+    pub max_level: bool,
+    pub show_guild: bool,
+    pub master: bool,
+    pub doctor: bool,
+    pub donor: bool,
+    pub content_creator: bool,
+    pub tiktok_creator: bool,
+    pub euphoria_title: bool,
+}
+
 impl Player {
+    /// 5.43 NetAvatar::SetCountry 140b8ba90 (5.63 140521b60): `code|flag|flag...`, then
+    /// the part before `_`. A sent "lg" becomes "us"; a name ending in " of Legend``"
+    /// shows "lg". The creator, master and donor flags replace the code with their icon
+    /// (interface/flags/ccBadge, ttBadge, master_icon, g4g). The flag file must be a
+    /// known name: other codes need two letters, as RefreshFlag only loads files.
+    pub fn set_country(&mut self, raw: &[u8]) {
+        let mut parts = raw.split(|b| *b == b'|');
+        let mut code = parts.next().unwrap_or_default();
+        let mut badges = CountryBadges::default();
+        for flag in parts {
+            match flag {
+                b"maxLevel" => badges.max_level = true,
+                b"showGuild" => badges.show_guild = true,
+                b"master" => badges.master = true,
+                b"doctor" => badges.doctor = true,
+                b"donor" => badges.donor = true,
+                b"ccBadge" => badges.content_creator = true,
+                b"ttBadge" => badges.tiktok_creator = true,
+                b"euphoriaTitle" => badges.euphoria_title = true,
+                _ => {}
+            }
+        }
+        code = code.split(|b| *b == b'_').next().unwrap_or_default();
+        let mut code = if code == b"lg" { "us".to_owned() } else { String::from_utf8_lossy(code).into_owned() };
+        if badges.content_creator {
+            code = "ccBadge".into();
+        }
+        if badges.tiktok_creator {
+            code = "ttBadge".into();
+        }
+        if self.name.len() >= 14 && self.name.ends_with(" of Legend``") {
+            code = "lg".into();
+        }
+        if badges.master {
+            code = "master_icon".into();
+        }
+        if badges.donor {
+            code = "g4g".into();
+        }
+        self.badges = badges;
+        let known = matches!(code.as_str(), "ccBadge" | "ttBadge" | "master_icon" | "g4g");
+        self.country = (known || code.len() == 2 && code.bytes().all(|c| c.is_ascii_alphabetic()))
+            .then(|| code.to_ascii_lowercase());
+    }
+
     // Windows 1402468c8, Android 00a9d4a0. Spawning with a back item alone
     // does not grant any abilities. Landing re-arms bit 1 (140242268).
     /// Game packet 45 (5.63 setter 140521790): bit 0 enables charged jumps, bit 2 the drop
@@ -334,7 +429,7 @@ impl Player {
             .map(|v| numbers(v, 2))
             .transpose()?
             .unwrap_or(vec![0., 0.]);
-        Ok(Self {
+        let mut player = Self {
             net_id: integer(b"netID")?,
             user_id: crate::network::wire::field(bytes, b"userID")
                 .map(|_| integer(b"userID"))
@@ -343,9 +438,8 @@ impl Player {
                 crate::network::wire::field(bytes, b"name").unwrap_or(b""),
             )
             .into_owned(),
-            country: crate::network::wire::field(bytes, b"country")
-                .filter(|code| code.len() == 2 && code.iter().all(u8::is_ascii_alphabetic))
-                .map(|code| String::from_utf8_lossy(code).to_ascii_lowercase()),
+            country: None,
+            badges: CountryBadges::default(),
             position: [position[0], position[1]],
             size,
             velocity: [0.; 2],
@@ -379,6 +473,8 @@ impl Player {
             double_tap: DoubleTap::default(),
             punch_power: PunchPower::default(),
             wall_hang: false,
+            race_running: false,
+            extra: AvatarExtra::default(),
             jump_charge: 0.,
             slingshot: None,
             jelly: 0.,
@@ -411,7 +507,11 @@ impl Player {
             idle_force: false,
             last_real_send: Duration::ZERO,
             last_packet_reliable: true,
-        })
+        };
+        if let Some(code) = crate::network::wire::field(bytes, b"country") {
+            player.set_country(code);
+        }
+        Ok(player)
     }
     pub fn correct(&mut self, position: [f32; 2]) -> Result<(), String> {
         if position
@@ -430,6 +530,9 @@ impl Player {
             self.pose.state = crate::avatar_animation::AnimationState::Air;
         }
         self.force_send = true;
+        // 5.43 OnSetPos 140b7e130 clears m_bOnIce and m_bOnMud.
+        self.footing.slick = false;
+        self.footing.sticky = false;
         // Native OnSetPos does not visibly clear fractional remainder or held/pending jump.
         Ok(())
     }
@@ -502,7 +605,13 @@ impl Player {
             self.pending_flags |= 0x904;
             self.force_send = true;
         }
-        self.sound("audio/male_scream.wav");
+        // 5.43 OnKilled 140b7b460 also clears the race timer and spike check, and plays
+        // the scream only without an OnWepSfx death-scream override.
+        self.race_running = false;
+        self.extra.spike_check = 0;
+        if self.extra.weapon_sfx[2].is_empty() {
+            self.sound("audio/male_scream.wav");
+        }
     }
     pub fn respawned(&mut self) {
         self.dead = false;
@@ -731,6 +840,8 @@ impl Player {
                 -tuning.knockback_lift
             };
             self.grounded = false;
+            // 5.63 HandleTileDamageVertically 14050b100 clears +0xe0 (on solid).
+            self.wall_hang = false;
             if self.velocity[0] == 0. {
                 self.velocity[0] = if self.facing_left { -1. } else { 1. };
             }

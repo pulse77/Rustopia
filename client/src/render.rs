@@ -393,8 +393,8 @@ impl Resources {
             for entry in flags.flatten() {
                 let file = entry.file_name().to_string_lossy().to_ascii_lowercase();
                 if let Some(code) = file.strip_suffix(".rttex")
-                    && code.len() == 2
-                    && code.bytes().all(|c| c.is_ascii_alphabetic())
+                    && (code.len() == 2 && code.bytes().all(|c| c.is_ascii_alphabetic())
+                        || matches!(code, "ccbadge" | "ttbadge" | "master_icon" | "g4g"))
                     && let Ok(texture) = assets::load_texture(entry.path())
                 {
                     textures.insert(format!("interface/flags/{file}"), texture);
