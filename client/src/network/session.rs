@@ -2264,7 +2264,9 @@ impl Session {
         self.spawn_position = self.avatars.local().map(|p| p.position);
         self.activation_contact();
         self.pickup_pending.retain(|_, deadline| now < *deadline);
-        if let Some(player) = self.avatars.local() {
+        // 5.43 NetAvatar::OnUpdate 140b807b0 touches world objects only without state bit 0
+        // (ghost), as ProcessMapObjectsWeAreTouching (5.63 1405181e0) does.
+        if let Some(player) = self.avatars.local().filter(|p| p.state[0] & 1 == 0) {
             let margin = self.interaction.pickup_margin;
             let p = [player.position[0] - margin, player.position[1] - margin];
             let size = [player.size[0] + margin * 2., player.size[1] + margin * 2.];
@@ -2323,6 +2325,33 @@ impl Session {
         }
         // The press is the native touch-begin "tap" (adventure activation needs it).
         self.touch_tile(point.map(|v| (v / 32.).floor() as i32), pressed)
+    }
+
+    /// The pointer went up over the world. A Rayman's Fist charge ends with one fist request
+    /// for the tile it started on (5.43 OnPowerUpPunchEnd 140b7bf70 -> RequestTileChange 18).
+    pub fn pointer_released(&mut self) -> Result<bool, String> {
+        if self.state != State::WorldLoaded {
+            return Ok(false);
+        }
+        let Some(player) = self.avatars.local_mut() else {
+            return Ok(false);
+        };
+        let Some(tile) = player.release_punch() else {
+            return Ok(false);
+        };
+        let position = player.position;
+        let center = player.position[0] + player.size[0] * 0.5;
+        let world = self.world.as_ref().ok_or("no loaded world")?;
+        // UpdatePunchRayman sends only when a tile exists at the target.
+        if crate::interaction::index(world, tile).is_err() {
+            return Ok(false);
+        }
+        let mut packet = crate::interaction::request(3, 18, position, tile);
+        if tile[0] as f32 * 32. + 16. < center {
+            packet[16] |= 0x10;
+        }
+        self.outgoing.push_back(packet);
+        Ok(true)
     }
 
     pub fn interact_at(&mut self, point: [f32; 2]) -> Result<bool, String> {
@@ -2393,15 +2422,13 @@ impl Session {
             return Ok(false);
         }
         // 5.63 touch handler 14057c170 gates: open dialog, face item 4260, CanPunchOrBuildNow
-        // (reload, actions 7 damaged / 10 killed). The punch power-up (+0x3720) is the local
-        // Rayman's Fist (5480) charge started by OnPunchStart, which the rewrite lacks.
-        let action_state =
-            crate::interaction::avatar_action(player.dead, player.hurt_flash, player.grounded);
+        // (reload, action 10 when killed); a Rayman's Fist charge bypasses the reload.
+        let action_state = if player.dead { crate::interaction::AVATAR_ACTION_KILLED } else { 0 };
         if player.frozen
             || !crate::interaction::touch_gates_pass(
                 self.dialog.is_some(),
                 self.clock < self.next_edit,
-                false,
+                player.punch_power.charging,
                 action_state,
                 &player.clothing,
             )
@@ -2490,10 +2517,22 @@ impl Session {
                 return Err("Move closer to this tile.".into());
             }
         }
-        // 5.63 14057c743: the Transdimensional Vaporizer Ray (3156) does nothing on a tile
-        // without a background.
-        if id == 3156 && world.tiles[i].background == 0 {
-            return Ok(false);
+        // 5.43 HandleTouchAtWorldCoordinates 140bdcab0 calls OnPunchStart for a fist in
+        // reach, then sends nothing while a Rayman's Fist charge runs.
+        if id == 18 {
+            let player = self
+                .avatars
+                .actors
+                .get_mut(&self.avatars.local_id.unwrap())
+                .unwrap();
+            match player.start_punch(tile) {
+                crate::avatar::PunchStart::Plain => {}
+                crate::avatar::PunchStart::Started => {
+                    self.next_edit = self.clock + Duration::from_millis(200);
+                    return Ok(true);
+                }
+                crate::avatar::PunchStart::Charging => return Ok(false),
+            }
         }
         if id != 18 && !wrench && !consumable {
             let existing = &world.tiles[i];
@@ -2534,6 +2573,7 @@ impl Session {
                 item.action, world.tiles[i].foreground
             ));
         }
+        let player = self.avatars.local().ok_or("no local avatar")?;
         let mut packet = crate::interaction::request(3, id as u32, player.position, tile);
         if x + 16. < player.position[0] + player.size[0] * 0.5 {
             packet[16] |= 0x10;

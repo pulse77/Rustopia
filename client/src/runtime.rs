@@ -3613,6 +3613,13 @@ fn input(
     }
     if mouse.just_released(MouseButton::Left) {
         client.dragging = None;
+        // 5.43 LevelTouchComponent::OnTouchEnd 140bdf230 ends a Rayman's Fist charge on any release.
+        if client.page == Page::World
+            && let Some(connection) = &mut client.connection
+            && let Err(error) = connection.session.pointer_released()
+        {
+            connection.session.interaction_hint = error;
+        }
     }
     if keys.just_pressed(KeyCode::Tab) && client.page == Page::Online
         && !(client.live && (client.auth.state.is_busy() || client.auth.state.is_authenticated()))

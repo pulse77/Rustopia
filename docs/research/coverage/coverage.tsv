@@ -4183,14 +4183,14 @@ AvatarData	~AvatarData	0x140c75cb0	0x14062c3c0?			0
 AvatarOutlineRenderAction	ExecuteOn	0x1410a5a20	0x140a8c5c0			0		
 AvatarOutlineRenderActionInfo	Create	0x1410573d0	0x1400a06e0?			0		
 AvatarPacketReceiver	AvatarPacketReceiver	0x140b61480				0		
-AvatarPacketReceiver	LerpState	0x140b61530	0x1404f1c80	0x14023c680?	cited	1	avatar.rs:701 step	
-AvatarPacketReceiver	OnNetPacket	0x140b61840	0x1404f1f90	0x14023c47c	cited	1	avatar.rs:668 receive	
-AvatarPacketReceiver	OnUpdate	0x140b619e0	0x1404f2220	0x14023c1b0	cited	2	avatar.rs:701 step	
+AvatarPacketReceiver	LerpState	0x140b61530	0x1404f1c80	0x14023c680?	cited	1	avatar.rs:815 step	
+AvatarPacketReceiver	OnNetPacket	0x140b61840	0x1404f1f90	0x14023c47c	cited	1	avatar.rs:781 receive	
+AvatarPacketReceiver	OnUpdate	0x140b619e0	0x1404f2220	0x14023c1b0	cited	2	avatar.rs:815 step	
 AvatarPacketReceiver	TimeSinceLastPacket	0x140b61cc0	0x1404f2540	0x14023c658?		0		
 AvatarPacketReceiver	~AvatarPacketReceiver	0x140b614f0				0		
 AvatarPacketSender	AvatarPacketSender	0x140b61ce0	0x1404f2560			0		
 AvatarPacketSender	ForceSendOfNextPacket	0x140b61d70	0x1404f25f0?			0		
-AvatarPacketSender	OnUpdate	0x140b61d80	0x1404f2600	0x14023cab0?	cited	4	avatar.rs:1245 modern_packet; avatar_modern_tests.rs:26 modern_idle_pair_resends_and_reliability_preserve_recorded_shape	
+AvatarPacketSender	OnUpdate	0x140b61d80	0x1404f2600	0x14023cab0?	cited	4	avatar.rs:1451 modern_packet; avatar_modern_tests.rs:26 modern_idle_pair_resends_and_reliability_preserve_recorded_shape	
 AvatarPacketSender	TimeLastPicketWasSentInMS	0x140b61fd0	0x1404f2890?	0x14023cd50		0		
 AvatarPacketSender	~AvatarPacketSender	0x140b61d30				0		
 AvatarRenderData	ActiveSlipperyJumpDown	0x140a19840	0x1403a85b0			0		
@@ -4406,7 +4406,7 @@ AvatarRenderData	OnUpdate_CheckDiamondDustTransform	0x140a4ec10	0x1403ddf10?			0
 AvatarRenderData	OnUpdate_CheckFoxSpiritTransform	0x140a4ede0	0x1403de140?			0		
 AvatarRenderData	OnUpdate_CheckStarFighterTransform	0x140a4f120				0		
 AvatarRenderData	OnUpdate_HotAirBalloon	0x140a4f2a0				0		
-AvatarRenderData	OnWallHang	0x140a4f410	0x1403de800	0x1400b8894		0		
+AvatarRenderData	OnWallHang	0x140a4f410	0x1403de800	0x1400b8894	cited	4	avatar.rs:105 -; avatar.rs:682 touch_tile; avatar.rs:1906 wall_hang_reports_0x200000_until_the_avatar_jumps_or_lands	
 AvatarRenderData	OnWave	0x140a4f4e0				0		
 AvatarRenderData	OverrideAction	0x140a4f510				0		
 AvatarRenderData	PaintBallMarkerFakePunch	0x140a4f520	0x1403de930?			0		
@@ -4436,7 +4436,7 @@ AvatarRenderData	SetupMachineGunFire	0x140a4fff0	0x1403df450?			0
 AvatarRenderData	ShiftChairBaseInSitting	0x140a69fa0	0x1403f99a0?			0		
 AvatarRenderData	ShoesAreOfType	0x140a501e0	0x1403df640?			0		
 AvatarRenderData	ShouldHideClothingParticles	0x140a50230	0x1403df690?			0		
-AvatarRenderData	SplashTile	0x140a502d0	0x1403df730?	0x1400b7ca4?	cited	1	avatar.rs:361 cross_water	
+AvatarRenderData	SplashTile	0x140a502d0	0x1403df730?	0x1400b7ca4?	cited	1	avatar.rs:468 cross_water	
 AvatarRenderData	StarFighterRenderCheck	0x140a505c0	0x1403dfa20?	0x1402a70d8?		0		
 AvatarRenderData	StartBurp	0x140a50700		0x1400b8bc4		0		
 AvatarRenderData	StartPopcorn	0x140a507a0				0		
@@ -4498,7 +4498,7 @@ AvatarRenderData	UpdatePunchPetFlame	0x140a5e210	0x1403ed7a0	0x1400bb3f4?		0
 AvatarRenderData	UpdatePunchPetLaser	0x140a5ed60	0x1403ee300?	0x1400bc0b8?		0		
 AvatarRenderData	UpdatePunchPetPunch	0x140a5f180	0x1403ee730?	0x1400bbd6c?		0		
 AvatarRenderData	UpdatePunchPineapplePizza	0x140a5f490	0x1403eea40?			0		
-AvatarRenderData	UpdatePunchRayman	0x140a5f550	0x1403eeb00?	0x1400be83c?		0		
+AvatarRenderData	UpdatePunchRayman	0x140a5f550	0x1403eeb00?	0x1400be83c?	cited	3	avatar.rs:1344 release_punch	
 AvatarRenderData	UpdatePunchSonicWave	0x140a5f8e0				0		
 AvatarRenderData	UpdatePunchSpear	0x140a5fbb0				0		
 AvatarRenderData	UpdatePunchStaffWeapon	0x140a60170	0x1403ef710?			0		
@@ -8712,7 +8712,7 @@ GameLogicComponent	RequestJoinWorld	0x140bcad00				0
 GameLogicComponent	RequestJoinWorldCommon	0x140bcad90	0x140568660?			0		
 GameLogicComponent	RequestModFromTileOn	0x140bcb5f0	0x140568e80?	0x140247794?		0		
 GameLogicComponent	RequestTileActivate	0x140bcb690	0x140568f20?	0x1401a98c0?		0		
-GameLogicComponent	RequestTileChange	0x140bcb710	0x140568fa0?	0x1401a9668		0		
+GameLogicComponent	RequestTileChange	0x140bcb710	0x140568fa0?	0x1401a9668	cited	1	avatar.rs:1326 start_punch	
 GameLogicComponent	ResetGamePacketCounter	0x140bcb900				0		
 GameLogicComponent	RestoreIAPHD	0x140bcbb70				0		
 GameLogicComponent	ScheduleConsoleMessage	0x140bcbb80	0x140569410?			0		
@@ -10798,7 +10798,7 @@ LensOfRichesOrbitGem	Update	0x140813170				0
 LensOfRichesOrbitGem	~LensOfRichesOrbitGem	0x1407ca600				0		
 LevelTouchComponent	CanSendAnimPacketAgain	0x140bdca30	0x14057c0f0			0		
 LevelTouchComponent	CanUseItemAgain	0x140bdca70	0x14057c130			0		
-LevelTouchComponent	HandleTouchAtWorldCoordinates	0x140bdcab0	0x14057c170	0x1401bb140	cited	9	interaction.rs:100 touch_gates_pass; interaction.rs:103 touch_gates_pass; interaction.rs:104 touch_gates_pass; interaction.rs:118 fist_tap_uses_door; interaction.rs:137 takes_placement_route; interaction.rs:138 takes_placement_route	
+LevelTouchComponent	HandleTouchAtWorldCoordinates	0x140bdcab0	0x14057c170	0x1401bb140	cited	11	avatar.rs:1325 start_punch; avatar.rs:1326 start_punch; interaction.rs:100 touch_gates_pass; interaction.rs:103 touch_gates_pass; interaction.rs:104 touch_gates_pass; interaction.rs:118 fist_tap_uses_door	
 LevelTouchComponent	LevelTouchComponent	0x140bdc8c0				0		
 LevelTouchComponent	ModZoom	0x140bddd40	0x14057d7f0	0x1401bc4b4?		0		
 LevelTouchComponent	OnAdd	0x140bdde60	0x14057d930?	0x1402074d0?		0		
@@ -10812,7 +10812,7 @@ LevelTouchComponent	OnPinchStart	0x140bdf1d0				0
 LevelTouchComponent	OnPointerInput	0x140bdf1e0				0		
 LevelTouchComponent	OnRemove	0x140bdf1f0				0		
 LevelTouchComponent	OnRender	0x140bdf200	0x14057ed30			0		
-LevelTouchComponent	OnTouchEnd	0x140bdf230	0x14057ed60?			0		
+LevelTouchComponent	OnTouchEnd	0x140bdf230	0x14057ed60?		cited	4	avatar.rs:1343 release_punch; runtime.rs:3589 input	
 LevelTouchComponent	OnTouchStart	0x140bdf2d0	0x1407779e0?	0x1401ba8f8		0		
 LevelTouchComponent	OnUpdate	0x140bdfda0	0x14057f940?	0x1401ba744		0		
 LevelTouchComponent	OnUsedLastItem	0x140bdffb0				0		
@@ -12006,7 +12006,7 @@ NetAvatar	GetClothingItems_Original	0x140b77070			n/a	0		accessor (8 bytes in 5.
 NetAvatar	GetDesiredRenderLayer	0x140b77080			missing	0		5.43 0x140b77080: back render layer while sitting or sleeping on a bed (AvatarRenderData::IsSleepingOnaBed); no sitting/bed state in Rust (review 2026-12-20, static)
 NetAvatar	GetDistanceFromWorldPos	0x140b770b0	0x14050a360	0x140240e78	n/a	0		5.43 0x140b770b0: vector length helper; reviewed with its callers (review 2026-12-20, static)
 NetAvatar	GetDoingPowerUpWithButton	0x140b770f0	0x14050a3a0?		n/a	0		accessor (LockFloat m_doingPowerUpWithButton, 44 bytes in 5.43); punch power-up state is missing, see ResetPunch (review 2026-12-20, static)
-NetAvatar	GetDoingPunchPowerup	0x140b77120	0x14050a3d0?		n/a	0		accessor (LockFloat m_doingPunchPowerUp, 44 bytes in 5.43); punch power-up state is missing, see ResetPunch (review 2026-12-20, static)
+NetAvatar	GetDoingPunchPowerup	0x140b77120	0x14050a3d0?		n/a	1	avatar.rs:1326 start_punch	accessor (LockFloat m_doingPunchPowerUp, 44 bytes in 5.43); punch power-up state is missing, see ResetPunch (review 2026-12-20, static)
 NetAvatar	GetEmotion	0x140b77150			n/a	0		accessor (7 bytes in 5.43); its field is reviewed with the functions that use it (review 2026-12-20, static)
 NetAvatar	GetFlagMay2019	0x140b77160	0x14050a420?	0x140246e3c?	n/a	0		accessor (7 bytes in 5.43); its field is reviewed with the functions that use it (review 2026-12-20, static)
 NetAvatar	GetFlags	0x140bb0fb0			n/a	0		accessor (7 bytes in 5.43); its field is reviewed with the functions that use it (review 2026-12-20, static)
@@ -12026,9 +12026,9 @@ NetAvatar	GetTileWeAreStandingOn	0x140b77430	0x14050a700?	0x140246228?	partial	1
 NetAvatar	GetTransmutatedClothingItems	0x140b775d0	0x14050a8a0	0x140246ce0?	n/a	0		accessor (8 bytes in 5.43); its field is reviewed with the functions that use it (review 2026-12-20, static)
 NetAvatar	GetTransmutatedLinkedItemID	0x140b775e0	0x14050a8b0?		missing	0		no Rust code for item transmutation (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	GetVisualPosition	0x140b77a80	0x14050ae50?	0x140246ed8?	missing	0		5.43 0x140b77a80: returns renderData.deathPosition while action 10 (dead), otherwise the position; Rust keeps no death position (review 2026-12-20, static)
-NetAvatar	GetVisualState	0x140b77ad0	0x14050aea0	0x1402430c0?	partial	5	avatar.rs:668 receive; avatar.rs:669 receive; avatar.rs:1257 modern_packet; avatar.rs:1274 modern_packet	5.63 0x14050aea0 vs modern_packet: position floor(x+.5), velocity, 0x10 facing, 0x20 ground, pending flags, tile, item, clear after send. Missing: 0x20000 on ice (+0xe1), 0x200000 on solid with render action 0x19 (wall hang). Anzu header field sent as 0 (n/a) (review 2026-12-20, static)
-NetAvatar	HandleTileDamageHorizontally	0x140b77c10	0x14050afe0?		partial	0		5.63 0x14050afe0 (matches 5.43 0x140b77c10) vs Player::knock_back(vertical=false)+hurt_visual: fire/acid/ouch, sign flip, minimum speed unless hurt_control. Missing: ResetPunch (review 2026-12-20, static)
-NetAvatar	HandleTileDamageVertically	0x140b77d30	0x14050b100?		partial	0		5.63 0x14050b100 vs knock_back(vertical=true): lift/-v/0.0625 gravity case, facing default, min speed, hurt_control. Missing: ResetPunch, explicit wall-hang clear (+0xe0) (review 2026-12-20, static)
+NetAvatar	GetVisualState	0x140b77ad0	0x14050aea0	0x1402430c0?	covered	8	avatar.rs:106 -; avatar.rs:781 receive; avatar.rs:782 receive; avatar.rs:1463 modern_packet; avatar.rs:1484 modern_packet; avatar.rs:1906 wall_hang_reports_0x200000_until_the_avatar_jumps_or_lands	5.63 0x14050aea0 vs modern_packet: position floor(x+.5), velocity, 0x10 facing, 0x20 on solid, 0x200000 on solid while wall-hanging (render action 0x19), 0x20000 on ice, pending flags, tile, item, clear after send. Anzu header field sent as 0 (n/a). Flags set by features the client lacks stay unsent (review 2026-12-20, changed 2026-12-20, static + Rust tests)
+NetAvatar	HandleTileDamageHorizontally	0x140b77c10	0x14050afe0?		covered	2	avatar.rs:742 knock_back	5.63 0x14050afe0 (matches 5.43 0x140b77c10) vs Player::knock_back(vertical=false)+hurt_visual: fire/acid/ouch, sign flip, minimum speed unless hurt_control, ResetPunch (review 2026-12-20, changed 2026-12-20, static + Rust tests)
+NetAvatar	HandleTileDamageVertically	0x140b77d30	0x14050b100?		partial	1	avatar.rs:742 knock_back	5.63 0x14050b100 vs knock_back(vertical=true): lift/-v/0.0625 gravity case, facing default, min speed, hurt_control. ResetPunch added 2026-12-20. Missing: explicit wall-hang clear (+0xe0) (review 2026-12-20, static)
 NetAvatar	HasClothesThatPreventSlipping	0x140b77f30			missing	0		no Rust code for slippery clothing (slippery tiles exist: avatar.rs footing.slick) (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	HasSlipperyClothes	0x140b77fb0			missing	0		no Rust code for slippery clothing (slippery tiles exist: avatar.rs footing.slick) (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	IsDungeonPunchActive	0x140b78060	0x14050b660?		missing	0		no Rust code for dungeons (grep of client/src, 2026-12-20) (review 2026-12-20, static)
@@ -12066,7 +12066,7 @@ NetAvatar	OnCountdownStart	0x140b79c50	0x14050d330		missing	0		no Rust code for 
 NetAvatar	OnCountryState	0x140b79cb0	0x14050d390		missing	0		no Rust code for player state packets (challenge flags, spike check, super support, friend of owner, country state, data config, online ID) (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	OnDamage	0x140b79ce0	0x14050d3c0?		partial	0		5.63 0x14050d3c0 vs avatar.rs hurt_visual: ouch.wav and Hurt::Ouch 0x10000. Native plays ouch even when param_2 is set; Rust gates sound by flash/dead and adds its own ouch particle. 0x1403bcf10 not modelled (review 2026-12-20, static)
 NetAvatar	OnDamagedTile	0x140b79d70			missing	0		no Rust code for tile damage/destroy notifications (grep of client/src, 2026-12-20) (review 2026-12-20, static)
-NetAvatar	OnDash	0x140b79d80	0x14050d460?		missing	0		5.63 0x14050d460 (same as 5.43): within 250 ms of the double tap, vx=±700 by facing and emitters 0x1dd/0x1c8; else reset. Rust has no dash; packet-45 bit 1 is dropped in apply_jump_flags (review 2026-12-20, static)
+NetAvatar	OnDash	0x140b79d80	0x14050d460?		covered	2	avatar.rs:1180 step; avatar_controls.rs:337 double_tap_dashes_at_700_for_250_ms_then_stops	5.43 inline in OnUpdate 140b807b0 / 5.63 0x14050d460: for 250 ms after the second tap vx = ±700 by the sign of vx (vy kept), then the tap state resets and vx = 0. avatar.rs step (DASH_TIME/DASH_SPEED). Emitters 0x1dd/0x1c8 not modelled; test double_tap_dashes_at_700_for_250_ms_then_stops (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	OnDataConfig	0x140b79f50	0x14050d630?		missing	0		no Rust code for player state packets (challenge flags, spike check, super support, friend of owner, country state, data config, online ID) (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	OnDaylightDragon	0x140b79fc0	0x14050d6a0		missing	0		no Rust code for item-specific avatar effects (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	OnDestroyedTile	0x140b7a0e0		0x1402457d4	missing	0		no Rust code for tile damage/destroy notifications (grep of client/src, 2026-12-20) (review 2026-12-20, static)
@@ -12087,8 +12087,8 @@ NetAvatar	OnInfinityCrown	0x140b7a980			missing	0		no Rust code for item-specifi
 NetAvatar	OnInfinityWeapon	0x140b7a990			missing	0		no Rust code for item-specific avatar effects (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	OnInvis	0x140b7a9a0			covered	0		5.43 0x140b7a9a0 sets m_bInvisible = v0!=0; session OnInvis sets player.invisible, respected by world_view, sound.rs and effect emission (review 2026-12-20, static)
 NetAvatar	OnItemVariablesHasChanged	0x140b7a9e0	0x14050e1c0?		missing	0		no Rust code for item tags and item variables (grep of client/src, 2026-12-20) (review 2026-12-20, static)
-NetAvatar	OnJump	0x140b7aa60	0x14050e240	0x140244ee0	partial	13	avatar.rs:346 jump_sound; avatar.rs:990 step; avatar.rs:1025 step; avatar.rs:1041 step; avatar_controls.rs:363 drop_jump_grants_one_air_jump_then_falls_fifteen_times_faster; sound.rs:40 -	5.63 0x14050e240: sound half in sound::jump; physics in Player::step (charge x1.25, weak 0.6 for water/0x1f10/5108/5396/sticky, slingshot x1.5, drop-jump spend). Missing: +0x13c 0x80000/+0xe9 (7582 or IsBCapes), 0x4000000/+0xea for ~40 back/hand/wing items, jump particles, +0x2c8c tick (review 2026-12-20, static)
-NetAvatar	OnKilled	0x140b7b460	0x14050ee60	0x140245554	partial	0		5.63 0x14050ee60 vs avatar.rs killed(): dead, local flags 0x904, male_scream.wav, killed pose. Missing: find-item arrow hide, local +0xe3/+0x2ac resets, 0x14062ba20, remote snap to receiver position, nearby-tile timer stamp (review 2026-12-20, static)
+NetAvatar	OnJump	0x140b7aa60	0x14050e240	0x140244ee0	partial	13	avatar.rs:453 jump_sound; avatar.rs:1113 step; avatar.rs:1148 step; avatar.rs:1165 step; avatar_controls.rs:445 drop_jump_grants_one_air_jump_then_falls_fifteen_times_faster; sound.rs:40 -	5.63 0x14050e240: sound half in sound::jump; physics in Player::step (charge x1.25, weak 0.6 for water/0x1f10/5108/5396/sticky, slingshot x1.5, drop-jump spend). Missing: +0x13c 0x80000/+0xe9 (7582 or IsBCapes), 0x4000000/+0xea for ~40 back/hand/wing items, jump particles, +0x2c8c tick (review 2026-12-20, static)
+NetAvatar	OnKilled	0x140b7b460	0x14050ee60	0x140245554	partial	2	avatar.rs:496 killed	5.63 0x14050ee60 vs avatar.rs killed(): dead, local flags 0x904, male_scream.wav, killed pose. ResetPunch added 2026-12-20. Missing: find-item arrow hide, local +0xe3/+0x2ac resets, 0x14062ba20, remote snap to receiver position, nearby-tile timer stamp (review 2026-12-20, static)
 NetAvatar	OnLabelRender	0x140b7b730	0x14050f140	0x14023df0c	partial	0		5.63 0x14050f140 vs world_view.rs label loop. Missing: native visibility gate (+0x180..0x182), in-world-bounds check, mode !=2 check; Rust adds a death_time skip native does not have (review 2026-12-20, static)
 NetAvatar	OnMadHatterUpdate	0x140b7b820			missing	0		no Rust code for item-specific avatar effects (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	OnMinokawaWings	0x140b7b870			missing	0		no Rust code for item-specific avatar effects (grep of client/src, 2026-12-20) (review 2026-12-20, static)
@@ -12100,11 +12100,11 @@ NetAvatar	OnPaintTile	0x140b7bcd0	0x14050f680?		missing	0		no Rust code for pain
 NetAvatar	OnPianoWingsUpdate	0x140b7be10			missing	0		no Rust code for item-specific avatar effects (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	OnPineapplePizzaPaddleUpdate	0x140b7beb0	0x14050f860		missing	0		no Rust code for item-specific avatar effects (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	OnPlayPositioned	0x140b7bf10			missing	0		no Rust code for positioned sound playback (grep of client/src, 2026-12-20) (review 2026-12-20, static)
-NetAvatar	OnPowerUpPunchEnd	0x140b7bf70	0x14050f930?	0x14019f690?	missing	0		no Rust code for weapon effects and hit VFX (grep of client/src, 2026-12-20) (review 2026-12-20, static)
+NetAvatar	OnPowerUpPunchEnd	0x140b7bf70	0x14050f930?	0x14019f690?	covered	2	avatar.rs:1344 release_punch	5.43 0x140b7bf70, reached through AvatarRenderData::UpdatePunchRayman 140a5f550 after LevelTouchComponent::OnTouchEnd 140bdf230 clears the charge: Player::release_punch sets flags 0x800800 and Session::pointer_released sends one fist request (item 18) for the kept tile. Arm/emitter 0x37 visuals not modelled (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	OnPressedPunchButton	0x140b7bff0	0x14050f9b0?	0x1402429a0?	missing	0		5.63 0x14050f9b0 (likely match): punch key with no tile target scans 1-2 tiles ahead for a block or avatar, then punches, uses a door or notifies NPCs. Rust punches by pointer only (review 2026-12-20, static)
 NetAvatar	OnPressedPunchWithJoystick	0x140b7c540	0x14050fef0		missing	0		5.63 0x14050fef0 (matches 5.43): punch-button path (dungeon punch, door use, music punch, item 5480, 4-tile scan along the input direction, auto fist RequestTileChange, NPC punch). Rust has only pointer punching and the tap-door rule (review 2026-12-20, static)
 NetAvatar	OnProjectileHit	0x140b7c9f0	0x1405103a0		missing	0		no Rust code for NPC and projectile hits (grep of client/src, 2026-12-20) (review 2026-12-20, static)
-NetAvatar	OnPunchStart	0x140b7cb00	0x140510650?		partial	0		5.63 0x140510650 vs avatar.rs record_interaction: flags 0xa00, hand animation. Missing: punch reload timer +0x84/+0x8c, DoPunchFuelCheck, inventory search reset, item 0x1568 power punch (0x50, flag 0x400000), target bytes +0xd4/+0xd8 (review 2026-12-20, static)
+NetAvatar	OnPunchStart	0x140b7cb00	0x140510650?		partial	3	avatar.rs:1324 start_punch; avatar_controls.rs:302 raymans_fist_charges_three_levels_and_hurt_or_death_drops_it	5.63 0x140510650 vs avatar.rs record_interaction: flags 0xa00, hand animation. Missing: punch reload timer +0x84/+0x8c, DoPunchFuelCheck, inventory search reset, punch type 0x50 render state (the Rayman's Fist charge start with flag 0x400000 and no request was added 2026-12-20: Player::start_punch), target bytes +0xd4/+0xd8 (review 2026-12-20, static)
 NetAvatar	OnPunched	0x140b7d0b0	0x140510c40	0x140248960?	missing	0		5.63 0x140510c40: knockback away from the puncher (0.75 for some items, clamp ±12000, skipped for jammer bit 0x40 / type 0xb1), flag 0x1800, AvatarRenderData::OnGotPunched. No Rust handler (review 2026-12-20, static)
 NetAvatar	OnRaceEnd	0x140b7d280			missing	0		no Rust code for races and countdowns (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	OnRaceStart	0x140b7d290	0x140510e20		missing	0		no Rust code for races and countdowns (grep of client/src, 2026-12-20) (review 2026-12-20, static)
@@ -12120,7 +12120,7 @@ NetAvatar	OnSetFreezeState	0x140b7e010		0x14024704c?	partial	0		5.43 0x140b7e010
 NetAvatar	OnSetFriendOfWorldOwner	0x140b7e080			missing	0		no Rust code for player state packets (challenge flags, spike check, super support, friend of owner, country state, data config, online ID) (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	OnSetIconState	0x140b7e0c0			n/a	0		accessor (7 bytes in 5.43); its field is reviewed with the functions that use it (review 2026-12-20, static)
 NetAvatar	OnSetItemTransform	0x140b7e0d0	0x140511e50		partial	0		5.63 0x140511e50 clears, then applies the AvatarRenderObjectCache object's transform to render data. Rust social.rs stores detail.transform only; nothing is applied (review 2026-12-20, static)
-NetAvatar	OnSetPos	0x140b7e130	0x14051cd90?	0x140243b90?	partial	1	avatar.rs:325 correct	The proposed 5.63 match 0x14051cd90 is wrong (a newer smoothed-position system); real 5.63 OnSetPos not found. Against 5.43 0x140b7e130, Player::correct sets position, zero velocity, forced send. Missing: clear onIce/onMud/lava bounce, m_lastPortal, render action 3 (review 2026-12-20, static)
+NetAvatar	OnSetPos	0x140b7e130	0x14051cd90?	0x140243b90?	partial	1	avatar.rs:432 correct	The proposed 5.63 match 0x14051cd90 is wrong (a newer smoothed-position system); real 5.63 OnSetPos not found. Against 5.43 0x140b7e130, Player::correct sets position, zero velocity, forced send. Missing: clear onIce/onMud/lava bounce, m_lastPortal, render action 3 (review 2026-12-20, static)
 NetAvatar	OnSetRoleSkinsAndIcons	0x140b7e520	0x1405122a0?	0x14024c630?	missing	0		no Rust code for role skins/icons and titles (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	OnSetSpikeCheck	0x140b7e720			missing	0		no Rust code for player state packets (challenge flags, spike check, super support, friend of owner, country state, data config, online ID) (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	OnShadowRender	0x140b7e770	0x140512500?		covered	0		5.63 0x140512500 (silhouette at (-4,+4), alpha skin/255*128) vs avatar_render.rs draw_pass(shadow=true) with the same offset. Gaps: component veto loop, owner skip in a 0x12c2 world; Rust alpha is a fixed half (review 2026-12-20, static)
@@ -12129,25 +12129,25 @@ NetAvatar	OnSuperSupportState	0x140b7ea60			missing	0		no Rust code for player s
 NetAvatar	OnTeaSoakedUpdate	0x140b7eab0			missing	0		no Rust code for item-specific avatar effects (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	OnTileBePaintballed	0x140b7eac0			missing	0		no Rust code for paintball and painting (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	OnTileCreate	0x140b7ecd0	0x140512a80?		partial	0		5.63 0x140512a80: flags 0xc00, tile x/y/id, AvatarRenderData::OnTileCreate. Rust record_interaction, begin_build, emit_seed and consumable smoke/splash cover the main paths. Missing: Item Planter/sucker gate, Crystal type, consumables-jammed gate, lb_sfx2.wav (1780) (review 2026-12-20, static)
-NetAvatar	OnTileTouchedHorizontally	0x140b7ed10	0x140512ac0?	0x140243f2c?	partial	4	avatar.rs:470 touch_tile; avatar.rs:471 touch_tile; swimming.rs:145 climbs	5.63 0x140512ac0 vs Player::touch_tile(vertical=false): deadly/fire/acid/ouch/bumper order and the 0.7/0.01/0 rebound match. Missing: collision type 5 directional pass-through (flag 0x20), Adventure Rope Piton 4700 wall hang, clothing climb flag +0x2e8, OnWallHang anim, ResetPunch (review 2026-12-20, static)
-NetAvatar	OnTileTouchedVertically	0x140b7f1b0	0x140513010?	0x1402442fc?	partial	2	avatar.rs:470 touch_tile; avatar.rs:471 touch_tile	5.63 0x140513010 vs touch_tile(vertical=true)+knock_back: hurt lift (0.0625 on gravity<=0), springs 7/108, Jelly 1.5x with -531.25 cap, Steam Launcher 3498 match. Missing: -10000 clamp when +0x138 set, +0x2988==7 reset, ResetPunch after hurt (review 2026-12-20, static)
-NetAvatar	OnTouchedDeadly	0x140b7f690	0x1405134f0?	0x140247398?	partial	3	avatar.rs:408 touched_deadly; hazards.rs:223 process_center_tile	5.63 0x1405134f0 vs Player::touched_deadly + respawn_spike tileX/tileY. Rust gates on dead, native on freeze_state!=0. Missing: Tile::DeathByMe, Starship Airlock 6398 effect, no-tile "action|respawn_spike" form, trailing call 0x14055b8a0 (review 2026-12-20, static)
-NetAvatar	OnTrampoline	0x140b7fc10	0x140513df0? 0x140514050	0x1402504f0?	covered	2	avatar.rs:635 bounced; hazards.rs:162 spring	5.63 0x140513df0 (actions 7/108/24, SetEffectTimer, particles for 1002/7882, flags 0x8000/0x20000) vs Player::bounced + hazards::spring. Unmodelled: tile +0xb0 bounce byte, avatar +0x3278=2; sound gate approximated by a 150 ms throttle (review 2026-12-20, static)
+NetAvatar	OnTileTouchedHorizontally	0x140b7ed10	0x140512ac0?	0x140243f2c?	partial	8	avatar.rs:579 touch_tile; avatar.rs:580 touch_tile; avatar.rs:682 touch_tile; avatar.rs:1906 wall_hang_reports_0x200000_until_the_avatar_jumps_or_lands; swimming.rs:145 climbs	5.63 0x140512ac0 vs Player::touch_tile(vertical=false): deadly/fire/acid/ouch/bumper order and the 0.7/0.01/0 rebound match. Missing: collision type 5 directional pass-through (flag 0x20), Adventure Rope Piton 4700 wall hang, clothing climb flag +0x2e8, OnWallHang anim (ResetPunch added 2026-12-20; the Piton needs adventure-item state the client does not track) (review 2026-12-20, static)
+NetAvatar	OnTileTouchedVertically	0x140b7f1b0	0x140513010?	0x1402442fc?	partial	2	avatar.rs:579 touch_tile; avatar.rs:580 touch_tile	5.63 0x140513010 vs touch_tile(vertical=true)+knock_back: hurt lift (0.0625 on gravity<=0), springs 7/108, Jelly 1.5x with -531.25 cap, Steam Launcher 3498 match. Missing: -10000 clamp when +0x138 set, +0x2988==7 reset (ResetPunch after hurt added 2026-12-20) (review 2026-12-20, static)
+NetAvatar	OnTouchedDeadly	0x140b7f690	0x1405134f0?	0x140247398?	partial	3	avatar.rs:517 touched_deadly; hazards.rs:223 process_center_tile	5.63 0x1405134f0 vs Player::touched_deadly + respawn_spike tileX/tileY. Rust gates on dead, native on freeze_state!=0. Missing: Tile::DeathByMe, Starship Airlock 6398 effect, no-tile "action|respawn_spike" form, trailing call 0x14055b8a0 (review 2026-12-20, static)
+NetAvatar	OnTrampoline	0x140b7fc10	0x140513df0? 0x140514050	0x1402504f0?	covered	2	avatar.rs:748 bounced; hazards.rs:162 spring	5.63 0x140513df0 (actions 7/108/24, SetEffectTimer, particles for 1002/7882, flags 0x8000/0x20000) vs Player::bounced + hazards::spring. Unmodelled: tile +0xb0 bounce byte, avatar +0x3278=2; sound gate approximated by a 150 ms throttle (review 2026-12-20, static)
 NetAvatar	OnTransmutateLinkDataModified	0x140b7fec0	0x1405140b0?		missing	0		no Rust code for item transmutation (grep of client/src, 2026-12-20) (review 2026-12-20, static)
-NetAvatar	OnUpdate	0x140b807b0		0x14023e024	partial	6	avatar.rs:136 -; avatar.rs:724 step; avatar.rs:1058 step; avatar.rs:1777 ghosts_pass_the_map_edges_like_5_63; avatar.rs:2139 on_screen_remotes_follow_through_the_pixel_mover	5.63 0x140514910 vs avatar.rs Player::step: remote lerp/off-screen offset, ghost x clamp [-32,w*32] and freeze match. Missing: double-tap dash (±700 for 250 ms, particles 0x1dd/0x1c8), pulling-machine force, ghost down-key branch, emotion and punch-power timers. Anti-cheat T4 reports n/a (review 2026-12-20, static)
+NetAvatar	OnUpdate	0x140b807b0		0x14023e024	partial	14	avatar.rs:146 -; avatar.rs:200 -; avatar.rs:838 step; avatar.rs:890 step; avatar.rs:1180 step; avatar.rs:1195 step	5.63 0x140514910 vs avatar.rs Player::step: remote lerp/off-screen offset, ghost x clamp [-32,w*32] and freeze match. Double-tap dash and the Rayman's Fist charge timer (levels at 500/1000/1500 ms, flags 0x1000800, state bit 16 cancels) added 2026-12-20. Missing: dash particles 0x1dd/0x1c8, pulling-machine force, ghost down-key branch, emotion timer. Anti-cheat T4 reports n/a (review 2026-12-20, static)
 NetAvatar	OnUpdateDungeon	0x140b82540	0x140516330?		missing	0		no Rust code for dungeons (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	OnUseDoor	0x140b827a0	0x1405165d0	0x140245e84	partial	2	interaction.rs:120 fist_tap_uses_door	5.63 0x1405165d0 vs primary_pointer->standing_door->activate_tile. Missing: tutorial gate and its 1500 ms toast, item 9358 needs +0x2ce==9356, OnZoomCamera freeze update, KillGenericDialogMenu (Rust refuses while a dialog is open), "Entering world" message (review 2026-12-20, static)
 NetAvatar	OnUseRaceFlag	0x140b82b30	0x140516980?	0x140246154?	missing	0		no Rust code for races and countdowns (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	OnWepSfx	0x140b82b90			missing	0		no Rust code for weapon effects and hit VFX (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	PlayPositioned	0x140b82c20	0x140516a70?	0x1402448a4?	covered	2	runtime.rs:2863 move_players	5.63 0x140516a70: thin wrapper to GameLogicComponent::PlayPositioned at the avatar position; Player::sound queues it and runtime.rs plays it at player.position with sound::positioned_volume (review 2026-12-20, static)
-NetAvatar	ProcessAcceleration	0x140b82e80	0x140516c90?	0x140240ecc?	covered	3	avatar.rs:933 step; avatar.rs:946 step; swimming.rs:101 speed_limit	5.63 0x140516c90 (same branches as 5.43 0x140b82e80) vs step and swimming::speed_limit/conveyor: ice and hurt x0.15, swim limit, mud 0.6, ghost 330, flag 0x800 without background 0.5, slingshot x1.5, clamped acceleration, drag rules, action 60 wind 100/1000. Anti-cheat checks n/a (review 2026-12-20, static)
-NetAvatar	ProcessDoubleTapInput	0x140b83790			missing	0		5.43 0x140b83790, called from OnUpdate; no standalone 5.63 function (likely inlined in 0x140514910). Rust has no tap timers or dash window (review 2026-12-20, static)
-NetAvatar	ProcessFloor	0x140b83960	0x1405176f0?	0x140242268?	partial	6	avatar.rs:94 -; avatar.rs:173 read; avatar.rs:816 step; avatar.rs:826 step; avatar_controls.rs:362 drop_jump_grants_one_air_jump_then_falls_fifteen_times_faster; swimming.rs:46 land	5.63 0x1405176f0 (same branches as 5.43 0x140b83960) vs step/stand_on/Footing::land: ledge frame, slick list with 5418/slip type 2, mud 128, belt 144, ghost block 135, double and drop jump, air-jump record. Missing: ghost clamp to map bottom and down-key return, one-way y floor snap, state[1] bit 0x200 gate on 135, punch-power reset on lava/spike floors (review 2026-12-20, static)
-NetAvatar	ProcessJumpKey	0x140b84110	0x140517ee0?	0x14024bcd8?	partial	8	avatar.rs:98 -; avatar.rs:971 step; avatar.rs:975 step; avatar.rs:980 step; avatar.rs:995 step	5.63 0x140517ee0 (confirmed by its OnJump call) vs Player::step: 1 s charge at vy==0, fire on release/press, ground/+0x208/drop/ghost acceptance, falling stroke in water or 6748, air-jump grants, bits 0x80/0x100000. Missing: water-mismatch particle 0xe, +0x28b9 alternative, vtable+0x40 check (review 2026-12-20, static)
-NetAvatar	ProcessMapObjectsWeAreTouching	0x140b84410	0x1405181e0?	0x14024f6d0?	partial	0		5.63 0x1405181e0 vs session nearby pickup -> collect_object: rect overlap and scale==1 gate match. Missing: ghost skip, battle-flag rule (1626/5996). Rust uses a fixed 16x16 object rect and a take(16) cap the original lacks (review 2026-12-20, static)
+NetAvatar	ProcessAcceleration	0x140b82e80	0x140516c90?	0x140240ecc?	covered	3	avatar.rs:1056 step; avatar.rs:1069 step; swimming.rs:101 speed_limit	5.63 0x140516c90 (same branches as 5.43 0x140b82e80) vs step and swimming::speed_limit/conveyor: ice and hurt x0.15, swim limit, mud 0.6, ghost 330, flag 0x800 without background 0.5, slingshot x1.5, clamped acceleration, drag rules, action 60 wind 100/1000. Anti-cheat checks n/a (review 2026-12-20, static)
+NetAvatar	ProcessDoubleTapInput	0x140b83790			covered	6	avatar.rs:206 -; avatar.rs:224 process; avatar_controls.rs:337 double_tap_dashes_at_700_for_250_ms_then_stops	5.43 0x140b83790 ported as avatar.rs DoubleTap::process: tap = key held < 0.5 s, second press within 0.5 s of release starts the dash; disabled without packet-45 bit 1; run for left then right once per update when state bit 11 is clear (review 2026-12-20, changed 2026-12-20, static + Rust tests)
+NetAvatar	ProcessFloor	0x140b83960	0x1405176f0?	0x140242268?	partial	6	avatar.rs:94 -; avatar.rs:269 process; avatar.rs:939 step; avatar.rs:949 step; avatar_controls.rs:444 drop_jump_grants_one_air_jump_then_falls_fifteen_times_faster; swimming.rs:46 land	5.63 0x1405176f0 (same branches as 5.43 0x140b83960) vs step/stand_on/Footing::land: ledge frame, slick list with 5418/slip type 2, mud 128, belt 144, ghost block 135, double and drop jump, air-jump record. Missing: ghost clamp to map bottom and down-key return, one-way y floor snap, state[1] bit 0x200 gate on 135, punch-power reset on lava/spike floors (review 2026-12-20, static)
+NetAvatar	ProcessJumpKey	0x140b84110	0x140517ee0?	0x14024bcd8?	partial	8	avatar.rs:108 -; avatar.rs:1094 step; avatar.rs:1098 step; avatar.rs:1103 step; avatar.rs:1118 step	5.63 0x140517ee0 (confirmed by its OnJump call) vs Player::step: 1 s charge at vy==0, fire on release/press, ground/+0x208/drop/ghost acceptance, falling stroke in water or 6748, air-jump grants, bits 0x80/0x100000. Missing: water-mismatch particle 0xe, +0x28b9 alternative, vtable+0x40 check (review 2026-12-20, static)
+NetAvatar	ProcessMapObjectsWeAreTouching	0x140b84410	0x1405181e0?	0x14024f6d0?	partial	0		5.63 0x1405181e0 vs session nearby pickup -> collect_object: rect overlap and scale==1 gate match. Ghost skip (state bit 0) added 2026-12-20. Missing: battle-flag rule (1626/5996). Rust uses a fixed 16x16 object rect and a take(16) cap the original lacks (review 2026-12-20, static)
 NetAvatar	ProcessTileWeAreDirectlyOver	0x140b845b0	0x1405183b0	0x140248b8c	partial	5	hazards.rs:221 process_center_tile; hazards.rs:525 stuck_in_a_solid_block_reports_one_spike_death; special_prompts.rs:2 -	5.63 0x1405183b0 (same item IDs as 5.43): ~20 of 36 branches in Rust (hazards.rs process_center_tile/stuck_in, tile_prompt.rs underfoot, special_prompts.rs caption, doors.rs activation_contact). Missing ~14: walk-in auto-activation, race 428/430, adventure, team gates, Valhowla, billboard, hand-item planting/harvest, seed splicing; see NOTES in the review (review 2026-12-20, static)
 NetAvatar	ProcessTileWeAreDirectlyOverForTileEffects	0x140b87d40	0x14051b730	0x1402508f8	partial	6	hazards.rs:3 -; hazards.rs:24 cycle; hazards.rs:236 process_center_tile; hazards.rs:468 nothing_runs_when_the_tile_above_the_head_is_outside_the_world	5.63 0x14051b730 (same as 5.43): 8 of 10 branches in hazards.rs (Looming Shadows/Demented Cowl, Laser Grid, Morbid Hand, 6402/7116/8526/8712, bats 5240, Murder Hole, Dunking Bucket, action-22 backgrounds). Missing: Tile+0xb0 effect flag for gateway/VIP/guild tiles, 4834/4836/4838 and 4698; cowl state from the world-name hash; Morbid Hand arm gate (review 2026-12-20, static)
-NetAvatar	ProcessTileWeAreOverLocalOrNot	0x140b882a0	0x14051bc90	0x14024b4bc	partial	12	avatar.rs:143 -; avatar.rs:361 cross_water; avatar.rs:1305 idle_resend_check; avatar_modern_tests.rs:26 modern_idle_pair_resends_and_reliability_preserve_recorded_shape; hazards.rs:237 process_center_tile; swimming.rs:62 enter_water	5.63 0x14051bc90: 5 of 12 branches in Rust (last tile, 2 s idle resend, water splash and surf timer, surf reset). Deadly-below re-collide only approximated by touch_tile. Missing: tile render enter/stay/exit triggers, entry particles, 9614 seat, 5376 dust, step-spin, 5398/5470-5478 timers, Doppelganger projector (review 2026-12-20, static)
+NetAvatar	ProcessTileWeAreOverLocalOrNot	0x140b882a0	0x14051bc90	0x14024b4bc	partial	12	avatar.rs:153 -; avatar.rs:468 cross_water; avatar.rs:1515 idle_resend_check; avatar_modern_tests.rs:26 modern_idle_pair_resends_and_reliability_preserve_recorded_shape; hazards.rs:237 process_center_tile; swimming.rs:62 enter_water	5.63 0x14051bc90: 5 of 12 branches in Rust (last tile, 2 s idle resend, water splash and surf timer, surf reset). Deadly-below re-collide only approximated by touch_tile. Missing: tile render enter/stay/exit triggers, entry particles, 9614 seat, 5376 dust, step-spin, 5398/5470-5478 timers, Doppelganger projector (review 2026-12-20, static)
 NetAvatar	ProcessTileWeAreOverLocalOrNot_CheckDoppelgangerProjector	0x140b88c50			missing	0		5.43 0x140b88c50; inlined in 5.63 0x14051bc90 (tile 7580): duplicated-avatar particle every 400 ms, emitter 0xba at 1 in 10. No Rust code (review 2026-12-20, static)
 NetAvatar	PunchMusic	0x140b88d90			missing	0		no Rust code for music blocks (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	RefreshFlag	0x140b88e50	0x14051d0e0?		covered	0		5.63 0x14051d0e0 loads interface/flags/<country>.rttex unsmoothed; world_view draws that texture by the name label. Rust accepts only 2-letter lowercase codes; filtering not confirmed (review 2026-12-20, static)
@@ -12159,13 +12159,13 @@ NetAvatar	RenderMusicArchitect	0x140b89e50	0x14051e140?	0x140150828?	missing	0		
 NetAvatar	RenderMusicBlockOverLayByLocalAvatar	0x140b8a530	0x14051e810		missing	0		no Rust code for music blocks (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	RequestedJump	0x140b8a590			covered	0		5.43 0x140b8a590: a jump fires on press, or on release after a charge; reproduced by Player::step's press/release firing (per the ProcessJumpKey review) (review 2026-12-20, static)
 NetAvatar	ResetDoubleTapInput	0x140b8b4d0			n/a	0		accessor (34 bytes in 5.43); its field is reviewed with the functions that use it (review 2026-12-20, static)
-NetAvatar	ResetPunch	0x140b8b500	0x1405215d0?	0x1402447dc?	missing	1	avatar.rs:608 knock_back	5.63 0x1405215d0 (Ghidra name GetBaseApp is wrong; body = 5.43 0x140b8b500) resets punch power timer/level/power-up flags. Rust has only a punch_power_up bool in interaction::can_punch_or_build_now; hurt never resets it (review 2026-12-20, static)
+NetAvatar	ResetPunch	0x140b8b500	0x1405215d0?	0x1402447dc?	covered	9	avatar.rs:496 killed; avatar.rs:719 knock_back; avatar.rs:742 knock_back; avatar.rs:1320 reset_punch; avatar_controls.rs:302 raymans_fist_charges_three_levels_and_hurt_or_death_drops_it	5.43 0x140b8b500 / 5.63 0x1405215d0: Player::reset_punch clears the Rayman's Fist charge; called from knock_back (HandleTileDamage*, OnTileTouched* hurts), killed() and state bit 16 in the update (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	SetAndBroadcastIconState	0x140b8b5e0	0x1405216b0?		missing	0		no Rust code for role skins/icons and titles (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	SetBattleFlag	0x140bce740			n/a	0		accessor (7 bytes in 5.43); its field is reviewed with the functions that use it (review 2026-12-20, static)
 NetAvatar	SetBattleScore	0x140b8b660	0x140521730?		missing	0		no Rust code for battle/guild/faction data (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	SetBattleTeam	0x140bce750			n/a	0		accessor (7 bytes in 5.43); its field is reviewed with the functions that use it (review 2026-12-20, static)
-NetAvatar	SetCharacterExtraMods	0x140b8b680			partial	0		5.43 0x140b8b680: bit 0 charged jump, bit 1 double-tap dash, bit 2 fast-fall jump. Rust apply_jump_flags handles bits 0 and 2; the dash (bit 1) is missing (see OnUpdate) (review 2026-12-20, static)
-NetAvatar	SetCharacterState	0x140b8b6c0	0x140521790?		partial	3	avatar.rs:174 apply_jump_flags; avatar.rs:188 apply_character_state; avatar.rs:196 apply_character_state	5.63 0x140521790 (body matches 5.43) vs apply_character_state + session subtype 20: state words, speed/accel/gravity/swim, vy zero on gravity flip, extra-mod reset, reach bonus. Missing: punchType, knockback power (+0x1c), hair/eye/pupil colours, flags2 bit 10 refresh, terraform-25 controller sync; 0<v<0.01 clamp differs (review 2026-12-20, static)
+NetAvatar	SetCharacterExtraMods	0x140b8b680			covered	3	avatar.rs:271 apply_jump_flags	5.43 0x140b8b680: bit 0 charged jump, bit 1 double-tap dash, bit 2 fast-fall jump; all three in apply_jump_flags (review 2026-12-20, changed 2026-12-20, static + Rust tests)
+NetAvatar	SetCharacterState	0x140b8b6c0	0x140521790?		partial	3	avatar.rs:270 apply_jump_flags; avatar.rs:285 apply_character_state; avatar.rs:299 apply_character_state	5.63 0x140521790 (body matches 5.43) vs apply_character_state + session subtype 20: state words, speed/accel/gravity/swim, vy zero on gravity flip, extra-mod reset (dash flag included), reach bonus. Missing: punchType, knockback power (+0x1c), hair/eye/pupil colours, flags2 bit 10 refresh, terraform-25 controller sync; 0<v<0.01 clamp differs (review 2026-12-20, static)
 NetAvatar	SetClothingItem	0x140b8ba40			partial	0		5.43 0x140b8ba40: stores the slot item and, when asked, rebuilds transmutatedClothingItems from m_TransmutatedLinkPairs. Rust stores clothing; transmutation is missing (review 2026-12-20, static)
 NetAvatar	SetController	0x140b8ba70	0x140836cb0?	0x140240eb0?	n/a	0		wires the controller object; engine plumbing (review 2026-12-20, static)
 NetAvatar	SetCountry	0x140b8ba90	0x140521b60		partial	0		5.63 0x140521b60 vs social.rs OnCountryState + avatar.rs country: Rust keeps the 2-letter code only. Missing: "|" badge flags (maxLevel, showGuild, master, doctor, donor, ccBadge, ttBadge, euphoriaTile), "_" split, lg/legend overrides, RefreshFlag call (review 2026-12-20, static)
@@ -12192,7 +12192,7 @@ NetAvatar	SetSecurityStates	0x140b8cae0			n/a	0		accessor (14 bytes in 5.43); it
 NetAvatar	SetSpeed	0x140b8caf0	0x1405226f0? 0x140ab34a0?		covered	0		5.63 0x1405226f0 (same as 5.43 0x140b8caf0) only stores vx/vy as LockFloat; Rust writes Player.velocity directly. Its OnUpdate caller, the double-tap dash, is missing (review 2026-12-20, static)
 NetAvatar	SetTileInfoForNextPacket	0x140b8cc20			n/a	0		accessor (21 bytes in 5.43); its field is reviewed with the functions that use it (review 2026-12-20, static)
 NetAvatar	SetTitleIcon	0x140b8cc40	0x140522840?		missing	0		no Rust code for role skins/icons and titles (grep of client/src, 2026-12-20) (review 2026-12-20, static)
-NetAvatar	SetVisualState	0x140b8cd00	0x140522900 0x140522e20?	0x140243228	partial	5	avatar.rs:347 jump_sound; avatar.rs:661 receive; avatar.rs:719 step	5.63 0x140522900 vs Player::receive/step + session subtype 0: placement, velocity under 1 s, 0x10/0x20, 0x100 kill, 0x2000 respawn, hurts, 0x4000 collect, 0x8000 spring, 0x400 build, jump sound. Missing: +0xe1/e8/e9/ea flags, 0x200000 OnWallHang, 0x1000 OnGotPunched, remote jump animation on 0x80 (review 2026-12-20, static)
+NetAvatar	SetVisualState	0x140b8cd00	0x140522900 0x140522e20?	0x140243228	partial	5	avatar.rs:454 jump_sound; avatar.rs:774 receive; avatar.rs:833 step	5.63 0x140522900 vs Player::receive/step + session subtype 0: placement, velocity under 1 s, 0x10/0x20, 0x100 kill, 0x2000 respawn, hurts, 0x4000 collect, 0x8000 spring, 0x400 build, jump sound. Missing: +0xe1/e8/e9/ea flags, 0x200000 OnWallHang, 0x1000 OnGotPunched, remote jump animation on 0x80 (review 2026-12-20, static)
 NetAvatar	SetupAvatar	0x140b8d8d0	0x1405231d0	0x14023fcd4	partial	0		5.43 0x140b8d8d0 only: registers ~63 per-avatar callbacks, then InitFromNetAvatar. Rust handles ~20 (OnInvis, OnSetFreezeState, OnChangeSkin, OnSetClothing, OnNameChanged, OnCountryState, social.rs setters). Missing ~40, e.g. death/respawn anims, OnPaintTile, OnDataConfig, OnRaceStart, OnWepSfx, OnDisguiseChanged, wing/cape updates (review 2026-12-20, static)
 NetAvatar	SetupEntityComponents	0x140b90770	0x140525fd0		n/a	0		Proton entity/component wiring; the Rust client composes its own scene (review 2026-12-20, static)
 NetAvatar	ThisTileShouldSparkle	0x140b913b0	0x140526fd0?		n/a	0		accessor (29 bytes in 5.43); its field is reviewed with the functions that use it (review 2026-12-20, static)
@@ -12206,7 +12206,7 @@ NetAvatar	UpdatePunchedTile	0x140b91b40	0x140527a70?	0x140242ea8?	missing	0		5.6
 NetAvatar	UpdateRenderDataDisguise	0x140b91ce0			missing	0		no Rust code for disguises (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	UpdateVisualStateFromECS	0x140b91d20			n/a	0		ECS visual-state sync; engine plumbing (review 2026-12-20, static)
 NetAvatar	UsedDungeonPunch	0x140b91f10	0x140527eb0?	0x140244a88?	missing	0		no Rust code for dungeons (grep of client/src, 2026-12-20) (review 2026-12-20, static)
-NetAvatar	gravity	0x140b98fb0	0x140530170?	0x1402418a4?	partial	11	avatar.rs:827 step; avatar.rs:836 step; avatar.rs:839 step; avatar.rs:842 step; avatar.rs:872 step; avatar.rs:899 step	5.63 0x140530170 vs avatar.rs step: release (skipped while charging), hurt terms, jelly x0.5625, glide IDs by slot, Mars 0.75, jammer/6748 0.375, water x0.3, floats, 7952 tile, drop x15, fall clamps match. Missing: glide flags 0x40000/0x80000, render flags e8/e9, ActiveSlipperyJumpDown; IsElepant (face 7836..7842) not checked (review 2026-12-20, static)
+NetAvatar	gravity	0x140b98fb0	0x140530170?	0x1402418a4?	partial	11	avatar.rs:950 step; avatar.rs:959 step; avatar.rs:962 step; avatar.rs:965 step; avatar.rs:995 step; avatar.rs:1022 step	5.63 0x140530170 vs avatar.rs step: release (skipped while charging), hurt terms, jelly x0.5625, glide IDs by slot, Mars 0.75, jammer/6748 0.375, water x0.3, floats, 7952 tile, drop x15, fall clamps match. Missing: glide flags 0x40000/0x80000, render flags e8/e9, ActiveSlipperyJumpDown; IsElepant (face 7836..7842) not checked (review 2026-12-20, static)
 NetAvatar	~NetAvatar	0x140b6c6e0	0x1404ffbf0?		n/a	0		destructor (review 2026-12-20, static)
 NetAvatarActionTransformActionStrategy	Clone	0x1410a9990				0		
 NetAvatarActionTransformActionStrategy	Execute	0x1410aa370	0x140a90cb0			0		
@@ -12240,7 +12240,7 @@ NetControllerBase	~NetControllerBase	0x140b9a380				0
 NetControllerLocal	NetControllerLocal	0x140b9a410	0x1405315c0			0		
 NetControllerLocal	OnArcadeInput	0x140b9a4a0	0x14054d1a0?		cited	1	interaction.rs:101 touch_gates_pass	
 NetControllerLocal	OnPunch	0x140b9a6f0	0x1405318b0?			0		
-NetControllerLocal	OnUpdate	0x140b9a800	0x140af2950?	0x140254e7c	cited	1	avatar.rs:816 step	
+NetControllerLocal	OnUpdate	0x140b9a800	0x140af2950?	0x140254e7c	cited	1	avatar.rs:939 step	
 NetControllerLocal	ResetKeys	0x140b9ac40				0		
 NetControllerLocal	SetPunch	0x140b9ac60	0x140531e80			0		
 NetControllerLocal	StopAllKeys	0x140b9aca0	0x140531ec0?	0x1400efcb0?		0		
@@ -12270,13 +12270,13 @@ NetHTTP	Setup	0x141276ca0				0
 NetHTTP	Start	0x141276dd0		0x1400755b0		0		
 NetHTTP	Update	0x141276ee0		0x140075754		0		
 NetHTTP	~NetHTTP	0x141274a50				0		
-NetMoving	CheckMove	0x140b9ade0	0x140532000	0x14025572c?	cited	2	avatar.rs:1154 sweep; avatar.rs:1764 the_left_edge_uses_the_truncated_position_plus_the_step	
+NetMoving	CheckMove	0x140b9ade0	0x140532000	0x14025572c?	cited	2	avatar.rs:1291 sweep; avatar.rs:2011 the_left_edge_uses_the_truncated_position_plus_the_step	
 NetMoving	ClearSubPixelMemory	0x140b9b2b0				0		
 NetMoving	GetCollisionRectScreen	0x140b9b2c0	0x1405324d0?			0		
 NetMoving	GetCollisionRectWorld	0x140b9b360	0x140532570	0x140255c84?		0		
 NetMoving	Move	0x140b9b390	0x1405325a0	0x140255704		0		
 NetMoving	NetMoving	0x140b9ad30	0x140531f50			0		
-NetMoving	ProcessSpecialTilesWereTouching	0x140b9b3c0	0x1405325d0	0x140255f80?	cited	1	avatar.rs:441 touch_tiles	
+NetMoving	ProcessSpecialTilesWereTouching	0x140b9b3c0	0x1405325d0	0x140255f80?	cited	1	avatar.rs:550 touch_tiles	
 NetMoving	SetCollisionSize	0x140b9b660	0x140532880			0		
 NetMoving	collide	0x140b9b690	0x1405328b0?	0x140255e28?		0		
 NetMoving	collideX	0x140b9b780				0		
@@ -16710,7 +16710,7 @@ Tile	IsBreakable	0x140ccc770	0x1406998b0			0
 Tile	IsBulletin	0x140ccc7b0				0		
 Tile	IsBurglar	0x140ccc7d0				0		
 Tile	IsCheckpoint	0x140ccc7f0	0x140699930?			0		
-Tile	IsCollidable	0x140ccc830	0x140699970 0x140699d30	0x14028e780?	cited	11	avatar.rs:2311 collides_ignoring_one_way; hazards.rs:311 stuck_in; tile_visuals.rs:607 climbing_sides; tile_visuals.rs:638 attachment; tile_visuals.rs:1084 climbing_neighbours_follow_the_5_63_tile_test; world.rs:535 solid_for	
+Tile	IsCollidable	0x140ccc830	0x140699970 0x140699d30	0x14028e780?	cited	11	avatar.rs:2558 collides_ignoring_one_way; hazards.rs:311 stuck_in; tile_visuals.rs:607 climbing_sides; tile_visuals.rs:638 attachment; tile_visuals.rs:1084 climbing_neighbours_follow_the_5_63_tile_test; world.rs:535 solid_for	
 Tile	IsCollidableHoriz	0x140cccc30				0		
 Tile	IsCollidableNPC	0x140cccc70	0x140699da0			0		
 Tile	IsCollidableServerCheck	0x140ccccb0	0x140699de0			0		
@@ -18347,7 +18347,7 @@ WorldRenderer	OnPostUIRender	0x140ad6390				0
 WorldRenderer	OnRender	0x140ad63a0	0x14046d1c0		cited	5	world_view.rs:30 lock_area_edges; world_view.rs:557 tree_shadow_scale_follows_563; world_view.rs:1136 tile_spin; world_view.rs:1274 tree_scale	
 WorldRenderer	OnUpdate	0x140ad7cb0	0x14046ef10	0x1402a8fac	cited	2	tile_visuals.rs:170 rainbow_color; world_view.rs:1199 default	
 WorldRenderer	PickNoteFromY	0x140ad8650	0x14046f8c0	0x1402a9684		0		
-WorldRenderer	PickVisualOnTheFly	0x140ad8700	0x14046f970	0x1402bd8e4	cited	17	avatar.rs:2433 update_passages; hazards.rs:286 process_center_tile; tile_visuals.rs:156 random_variant; tile_visuals.rs:157 random_variant; tile_visuals.rs:372 mirrored; tile_visuals.rs:418 timed_world_frame	
+WorldRenderer	PickVisualOnTheFly	0x140ad8700	0x14046f970	0x1402bd8e4	cited	17	avatar.rs:2680 update_passages; hazards.rs:286 process_center_tile; tile_visuals.rs:156 random_variant; tile_visuals.rs:157 random_variant; tile_visuals.rs:372 mirrored; tile_visuals.rs:418 timed_world_frame	
 WorldRenderer	PickVisualOnTheFly_BoomBox2	0x140ada740	0x140471aa0	0x1402bf8a0?		0		
 WorldRenderer	PlaySuperMusic	0x140adab60	0x140471f30?			0		
 WorldRenderer	PlayerSightRange	0x140adb8d0	0x140472e40			0		

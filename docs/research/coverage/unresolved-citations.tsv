@@ -1,19 +1,19 @@
 # Addresses cited in client/src comments that resolve to no named 5.43 game function.
 #file	line	rust_fn	version	address	function there
-avatar.rs	168	apply_jump_flags	5.63	0x141b146c0	no function
-avatar.rs	168	apply_jump_flags	5.63	0x141b146d0	no function
-avatar.rs	172	read	2.994	0x1402468c8	FUN_1402468c8
-avatar.rs	203	apply_character_state	unknown	0x141b14770	version not stated
-avatar.rs	203	apply_character_state	unknown	0x141b1477c	version not stated
-avatar.rs	470	touch_tile	5.62	0x140b01f10	no 5.62 name map
-avatar.rs	470	touch_tile	5.62	0x140b02460	no 5.62 name map
-avatar.rs	555	touch_tile	unknown	0x14028e780	version not stated
-avatar.rs	579	stand_on	5.62	0x140b06b40	no 5.62 name map
-avatar.rs	608	knock_back	2.994	0x14024465c	FUN_14024465c
-avatar.rs	998	step	unknown	0x14024bec9	version not stated
-avatar.rs	1014	step	unknown	0x1402451f4	version not stated
-avatar.rs	1017	step	unknown	0x140244ee0	version not stated
-avatar.rs	2374	contact	unknown	0x14028e780	version not stated
+avatar.rs	264	apply_jump_flags	5.63	0x141b146c0	no function
+avatar.rs	264	apply_jump_flags	5.63	0x141b146d0	no function
+avatar.rs	268	process	2.994	0x1402468c8	FUN_1402468c8
+avatar.rs	306	apply_character_state	unknown	0x141b14770	version not stated
+avatar.rs	306	apply_character_state	unknown	0x141b1477c	version not stated
+avatar.rs	579	touch_tile	5.62	0x140b01f10	no 5.62 name map
+avatar.rs	579	touch_tile	5.62	0x140b02460	no 5.62 name map
+avatar.rs	664	touch_tile	unknown	0x14028e780	version not stated
+avatar.rs	690	stand_on	5.62	0x140b06b40	no 5.62 name map
+avatar.rs	719	knock_back	2.994	0x14024465c	FUN_14024465c
+avatar.rs	1121	step	unknown	0x14024bec9	version not stated
+avatar.rs	1137	step	unknown	0x1402451f4	version not stated
+avatar.rs	1140	step	unknown	0x140244ee0	version not stated
+avatar.rs	2621	contact	unknown	0x14028e780	version not stated
 avatar_animation.rs	15	native	unknown	0x1400bec2c	version not stated
 avatar_animation.rs	100	update	unknown	0x1400aada0	version not stated
 avatar_animation.rs	121	update	unknown	0x1400abbd5	version not stated

@@ -95,20 +95,16 @@ pub struct Player {
     drop_jump_ready: bool,
     /// The drop jump was spent: gravity x15 until the avatar lands again (+0x1ba).
     drop_jump_falling: bool,
-    /// Game packet 45 bit 1 (5.63 avatar+0x1b2, 5.43 `m_HasDoubleTapDashMove`): two taps
-    /// of a direction key within 0.5 s dash at 700 px/s for 250 ms.
-    pub double_tap_dash: bool,
-    dash: DoubleTap,
-    /// Down key (5.43 `m_bDownKeyDown`, 5.63 +0x1a8), set by the caller for the local
-    /// avatar. A ghost holding it sinks through floors.
-    pub down_key: bool,
-    /// Game ticks this avatar has run, in whole milliseconds (`GetTick`).
-    clock_ms: u64,
-    /// Direction keys (left, right) last update, when each went down
-    /// (`AntiFarmTimer::OnUse`), and whether the 16 s rule has released it.
-    keys_held: [bool; 2],
-    key_pressed_at: [u64; 2],
-    key_released: [bool; 2],
+    /// Game packet 45 bit 1 (5.43 m_HasDoubleTapDashMove, 5.63 avatar+0x1b2): a double tap
+    /// of a direction key dashes.
+    pub dash_move: bool,
+    /// Double-tap timers and the running dash (5.63 avatar+0x1b3..+0x1c8).
+    double_tap: DoubleTap,
+    /// Rayman's Fist charge (5.43 m_doingPunchPowerUp, m_punchPowerTimer, m_punchPowerLevel).
+    pub punch_power: PunchPower,
+    /// Holding on to a climbing wall: AvatarRenderData::OnWallHang sets render action 0x19,
+    /// which GetVisualState reports as 0x200000 while the avatar is on solid ground.
+    wall_hang: bool,
     /// Seconds jump was held at rest, at most 1 (5.63 avatar+0xc8, ProcessJumpKey 140517ee0).
     jump_charge: f32,
     /// Launch direction while rising from a Slingshot Block (5.63 avatar+0xe3/+0xe4).
@@ -178,6 +174,92 @@ enum Hurt {
     Acid = 0x10000000,
 }
 pub const STEAM_LAUNCHER: u16 = 3498;
+/// Rayman's Fist, the hand item whose punch charges (5.43 OnPunchStart checks 0x1568).
+pub const RAYMANS_FIST: u16 = 5480;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct PunchPower {
+    pub charging: bool,
+    /// Milliseconds charged (m_punchPowerTimer).
+    pub timer_ms: f32,
+    /// 0 to 3 (m_punchPowerLevel).
+    pub level: u8,
+    /// Tile punched when the charge started.
+    pub target: [i32; 2],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PunchStart {
+    /// An ordinary punch: send it.
+    Plain,
+    /// A charge started: send nothing until release.
+    Started,
+    /// A charge is running: ignore the press.
+    Charging,
+}
+
+/// 5.43 OnUpdate 140b807b0: `GetTick() - doubleTapTick < 0xfa` and `SetSpeed(±700, vy)`.
+const DASH_TIME: Duration = Duration::from_millis(250);
+const DASH_SPEED: f32 = 700.;
+/// Longest key hold that counts as a tap, and longest gap before the second press.
+const TAP_WINDOW: f32 = 0.5;
+
+/// 5.43 NetAvatar::ProcessDoubleTapInput (140b83790) state; 5.63 inlines it in OnUpdate.
+#[derive(Clone, Copy, Debug, Default)]
+struct DoubleTap {
+    /// lastKeyPressed: `Some(true)` for right, `Some(false)` for left.
+    key: Option<bool>,
+    /// m_TapDownTimer: seconds the key has been held.
+    down_time: f32,
+    /// m_TimerSinceTap: seconds since the first tap was released.
+    since_tap: f32,
+    /// m_IsKeyTap: the last release was short enough to be a tap.
+    tap: bool,
+    /// m_IsPerformingDoubleTapDash.
+    dashing: bool,
+    /// doubleTapTick: when the dash started.
+    started: Option<Duration>,
+}
+
+impl DoubleTap {
+    /// One ProcessDoubleTapInput call for one direction key.
+    fn process(&mut self, enabled: bool, right: bool, down: bool, dt: f32, now: Duration) {
+        if !enabled {
+            *self = Self::default();
+            return;
+        }
+        if down {
+            if self.key == Some(right) {
+                self.down_time += dt;
+            } else {
+                *self = Self::default();
+                self.key = Some(right);
+            }
+        } else {
+            if self.key != Some(right) {
+                return;
+            }
+            self.tap = self.down_time < TAP_WINDOW;
+            self.down_time = 0.;
+        }
+        if !self.tap {
+            return;
+        }
+        if !down {
+            self.since_tap += dt;
+        }
+        let (was, dashing) = if self.since_tap < TAP_WINDOW {
+            (self.dashing, down)
+        } else {
+            *self = Self::default();
+            (false, false)
+        };
+        self.dashing = dashing;
+        if !was && dashing {
+            self.started = Some(now);
+        }
+    }
+}
 /// Slingshot Block (items.dat v27). Jumping from inside it launches the avatar.
 pub const SLINGSHOT_BLOCK: u16 = 16498;
 /// Both slingshot multipliers, 5.63 0x141b146c0 and 0x141b146d0.
@@ -186,15 +268,15 @@ const SLINGSHOT_SCALE: f32 = 1.5;
 impl Player {
     // Windows 1402468c8, Android 00a9d4a0. Spawning with a back item alone
     // does not grant any abilities. Landing re-arms bit 1 (140242268).
-    /// Game packet 45 (5.63 setter 140521750): bit 0 enables charged jumps, bit 1 the
-    /// double-tap dash (+0x1b2, read only by ProcessDoubleTapInput 140517520), bit 2 the
-    /// drop jump. Clearing bit 2 leaves an already granted drop jump in place, as native does.
+    /// Game packet 45 (5.63 setter 140521790): bit 0 enables charged jumps, bit 2 the drop
+    /// jump and bit 1 the double-tap dash (5.43 NetAvatar::SetCharacterExtraMods 140b8b680).
+    /// Clearing bit 2 leaves an already granted drop jump in place, as native does.
     pub fn apply_jump_flags(&mut self, flags: u8) {
         self.charge_jump = flags & 1 != 0;
         if !self.charge_jump {
             self.jump_charge = 0.;
         }
-        self.double_tap_dash = flags & 2 != 0;
+        self.dash_move = flags & 2 != 0;
         self.drop_jump = flags & 4 != 0;
     }
 
@@ -209,12 +291,12 @@ impl Player {
         self.drop_jump = false;
         self.drop_jump_ready = false;
         self.drop_jump_falling = false;
-        // The same range holds the dash flag (+0x1b2), the dash in progress (+0x1b3), its
-        // tick (+0x1b4) and the tap flag (+0x1bb); the tap timers (+0x1bc..) survive.
-        self.double_tap_dash = false;
-        self.dash.performing = false;
-        self.dash.tick = None;
-        self.dash.key_tap = false;
+        // The same range holds the dash flag (+0x1b2), the running dash (+0x1b3), its start
+        // tick (+0x1b4) and the tap flag (+0x1bb); the tap timers and key (+0x1bc..) stay.
+        self.dash_move = false;
+        self.double_tap.dashing = false;
+        self.double_tap.started = None;
+        self.double_tap.tap = false;
         // 140521790: when gravity turns from positive to negative, an upward velocity
         // (avatar +0xfc, the y half of the +0xec/+0xfc pair) is zeroed.
         let gravity = self.movement.map_or(1000., |m| m.gravity);
@@ -293,13 +375,10 @@ impl Player {
             drop_jump: false,
             drop_jump_ready: false,
             drop_jump_falling: false,
-            double_tap_dash: false,
-            dash: DoubleTap::default(),
-            down_key: false,
-            clock_ms: 0,
-            keys_held: [false; 2],
-            key_pressed_at: [0; 2],
-            key_released: [false; 2],
+            dash_move: false,
+            double_tap: DoubleTap::default(),
+            punch_power: PunchPower::default(),
+            wall_hang: false,
             jump_charge: 0.,
             slingshot: None,
             jelly: 0.,
@@ -415,6 +494,8 @@ impl Player {
             return;
         }
         self.dead = true;
+        // 5.43 NetAvatar::OnKilled 140b7b460 calls ResetPunch.
+        self.reset_punch();
         self.hurt_flash = 0.;
         self.pose.killed();
         if self.local {
@@ -601,10 +682,10 @@ impl Player {
                 && self.velocity[1] >= 0.
                 && swimming::climbs(items, &self.clothing, self.state[1])
             {
-                // 5.63 140512fb3 also clears the jump count (+0xd0).
+                // 5.43 OnTileTouchedHorizontally 140b7ed10: OnWallHang.
                 self.velocity = [0.; 2];
                 self.grounded = true;
-                self.air_jump_run = 0;
+                self.wall_hang = true;
             }
         }
         Ok(true)
@@ -661,6 +742,8 @@ impl Player {
             self.velocity[0] = side * self.velocity[0].abs().max(tuning.knockback_speed);
         }
         self.hurt_control |= vertical;
+        // 5.43 HandleTileDamageHorizontally/Vertically (140b77c10, 140b77d30) call ResetPunch.
+        self.reset_punch();
         self.hurt_visual(hurt);
         self.pending_flags |= hurt as u32;
         self.force_send = true;
@@ -729,6 +812,7 @@ impl Player {
             self.animate(false, dt.max(0.));
             return Ok(());
         }
+        self.update_punch_power(dt);
         if !self.local {
             if let Some((start, end, at)) = self.remote {
                 // 5.63 AvatarPacketReceiver::OnUpdate 0x1404f2220 and 0x1404f1c80: lerp
@@ -829,9 +913,14 @@ impl Player {
             let dt = dt / steps as f32;
             let jammed = swimming::antigravity(world);
             let mars = crate::world_view::active_weather(world) == 7;
-            // Face 4260 or feet 9420 keep the avatar running (5.63 1405319f0, 5.43
-            // NetControllerLocal.c:190-215).
-            let autorun = self.clothing[4] == AUTORUN_FACE || self.clothing[3] == AUTORUN_FEET;
+            // 5.43 NetAvatar::OnUpdate 140b807b0 runs the double-tap pass only for an
+            // unfrozen avatar without state bit 11 (m_flags 0x800), left key then right.
+            let tap_pass = self.state[0] & 0x800 == 0;
+            if tap_pass {
+                let frame_dt = dt * steps as f32;
+                self.double_tap.process(self.dash_move, false, input.left, frame_dt, now);
+                self.double_tap.process(self.dash_move, true, input.right, frame_dt, now);
+            }
             for step in 0..steps {
                 // GetTick: the game clock advances by the frame delta (GameTimer +0x14).
                 self.clock_ms += (dt * 1000.).round() as u64;
@@ -864,43 +953,23 @@ impl Player {
                 let previous_ground = self.grounded;
                 self.cross_water(wet, dt);
                 self.footing.enter_water(wet, previous_ground, &self.clothing, dt);
-                // ProcessFloor (5.63 1405176f0, 5.43 140b83960).
-                let mut ledge = false;
-                let mut skip_floor = false;
-                if phase {
-                    // A ghost is kept above the bottom of the map; holding down (+0x1a8) skips
-                    // the floor (5.63 ProcessFloor 14051772c-1405177b3, 5.43 :13586-13603).
-                    let lowest = world.height as f32 * 32. - self.size[1];
-                    if self.position[1] > lowest {
-                        self.position[1] = lowest;
-                    }
-                    skip_floor = self.down_key;
-                }
-                if !skip_floor {
-                    if self.velocity[1] < 0. {
-                        self.grounded = false;
-                    } else {
-                        match floor_tile(world, items, self.position, self.size, self.user_id)? {
-                            None => {
-                                // The coyote frame is granted only here, when the probe misses
-                                // (5.43 :13619; 5.43 only, unverified in 5.63).
-                                ledge = self.grounded;
-                                self.grounded = false;
-                            }
-                            Some((index, through)) => {
-                                let top = (index / world.width as usize) as f32 * 32.;
-                                if through && self.size[1].trunc() + self.position[1].trunc() != top {
-                                    self.grounded = false;
-                                } else {
-                                    if through && !phase {
-                                        self.position[1] = self.position[1].floor();
-                                    }
-                                    self.grounded = true;
-                                    self.stand_on(world, items, index, dt)?;
-                                }
-                            }
-                        }
-                    }
+                let support = if self.velocity[1] >= 0. {
+                    contact(
+                        world,
+                        items,
+                        self.position,
+                        self.size,
+                        [0., 1.],
+                        CollisionQuery::Support,
+                        self.user_id,
+                    )?
+                } else {
+                    None
+                };
+                self.grounded = support.is_some();
+                self.wall_hang &= support.is_none();
+                if let Some(tile) = support {
+                    self.stand_on(world, items, tile, dt)?;
                 }
                 let speed_limit = swimming::speed_limit(
                     if wet && !phase { params.swim_limit } else { params.speed_limit },
@@ -1091,25 +1160,106 @@ impl Player {
                 }
                 if self.dead {
                     self.slingshot = None;
-                } else if active {
-                    self.process_jump(
-                        input, world, items, &params, center, wet, reduced, floaty, jammed, ledge, phase, dt,
-                    )?;
-                    // 5.63 140515883: double-tap dash, left then right (+0x1c4, +0x1c5).
-                    let enabled = self.double_tap_dash;
-                    self.dash.process(enabled, 1, keys[0], dt, self.clock_ms);
-                    self.dash.process(enabled, 2, keys[1], dt, self.clock_ms);
-                    if let Some(tick) = self.dash.tick {
-                        // 140515902: 700 px/s along the current motion for 250 ms, then stop.
-                        if self.clock_ms.saturating_sub(tick) < DASH_MS {
+                    // Native finishes the movement of the update that killed the avatar.
+                    self.sweep(world, items, self.velocity.map(|v| v * dt))?;
+                    self.animate(false, dt);
+                    return Ok(());
+                }
+                ledge &= !self.jump_dropped;
+                // ProcessJumpKey consumes a press once. OnJump clears only an
+                // airborne charge, so a normal first jump keeps it available.
+                let from_support = self.grounded || ledge;
+                // A fresh underwater press is independent of floor and double-jump charges.
+                // Android ProcessJumpKey / Windows 14024bcd8. Only real water sends bit 20.
+                let stroke = (wet || floaty) && (self.velocity[1] > 0. || self.footing.floating());
+                // Extra air jumps from the controls, used only when no native jump applies.
+                let bonus =
+                    !from_support && !self.air_jump && !self.drop_jump_ready && !stroke && self.bonus_jumps > 0;
+                // 5.63 ProcessJumpKey: holding jump at rest charges for up to a second.
+                if self.charge_jump && input.jump && self.velocity[1] == 0. {
+                    self.jump_charge = (self.jump_charge + dt).min(1.);
+                }
+                // A charged jump fires on release; otherwise on the press.
+                let trigger = if self.charge_jump {
+                    !input.jump && self.jump_charge > 0.
+                } else {
+                    input.jump_pressed && input.jump
+                };
+                // OnJump 14050e240 scales every jump velocity by charge × 1.25.
+                let charge_scale = if self.charge_jump { self.jump_charge * 1.25 } else { 1. };
+                if trigger {
+                    self.jump_charge = 0.;
+                }
+                // ProcessJumpKey 140518016 also accepts an unused drop jump (+0x1b9).
+                let drop = self.drop_jump_ready;
+                if trigger && (from_support || self.air_jump || drop || phase || stroke || bonus) {
+                    // 14024bec9 grants the extra jump before OnJump consumes an airborne one.
+                    let reset_block = floaty || center.is_some_and(|t| t.foreground == 0x1f10);
+                    if reset_block {
+                        self.air_jump = true;
+                    }
+                    // 5.60 0x13045d4 counts jumps that start in the air unless a worn
+                    // item allows extra jumps or the block resets them. Water strokes
+                    // are left out (not traced).
+                    if !from_support
+                        && !reset_block
+                        && !stroke
+                        && self.state[0] & 2 == 0
+                        && (self.air_jump || bonus)
+                    {
+                        self.air_jump_run = self.air_jump_run.saturating_add(1);
+                    }
+                    // 1402451f4: a ghost's press in mid-air reports a jump without lifting it.
+                    // Moderators are the exception (avatar+221, +222), which the client does not track.
+                    if from_support || self.air_jump || drop || stroke || bonus {
+                        // 140244ee0 spends the charge on every airborne jump, strokes and ledges included.
+                        if !self.grounded {
+                            if bonus {
+                                if self.bonus_jumps != controls::UNLIMITED_AIR_JUMPS {
+                                    self.bonus_jumps -= 1;
+                                }
+                            } else {
+                                self.air_jump = false;
+                                // OnJump 14050e646: any airborne jump spends the drop jump,
+                                // and spending it starts the fast fall.
+                                self.drop_jump_falling |= self.drop_jump_ready;
+                                self.drop_jump_ready = false;
+                            }
+                        }
+                        self.jump_sound(items, wet);
+                        self.grounded = false;
+                        self.wall_hang = false;
+                        self.pose.jumped();
+                        let weak = reduced
+                            || self.footing.sticky
+                            || swimming::soft_ground(world, items, self)?;
+                        let slingshot =
+                            center.filter(|t| !weak && from_support && t.foreground == SLINGSHOT_BLOCK);
+                        self.velocity[1] = (if weak { -tuning.weak_jump_speed } else { -tuning.jump_speed }) * charge_scale;
+                        if let Some(tile) = slingshot {
+                            // OnJump 14050ebd2: 1.5× up, and 1.5× the speed limit sideways,
+                            // leftwards when the block is mirrored.
+                            let direction = if tile.flags & 0x20 != 0 { -1. } else { 1. };
+                            self.velocity[1] *= SLINGSHOT_SCALE;
+                            self.velocity[0] = params.speed_limit * direction * SLINGSHOT_SCALE;
+                            self.slingshot = Some(direction);
+                        }
+                    }
+                }
+                // 5.43 OnUpdate 140b807b0 / 5.63 OnDash 14050d460: for 250 ms after the second
+                // tap, vx is 700 in the direction of the current speed (vy kept); then the tap
+                // state resets and vx becomes 0. Emitters 0x1dd and 0x1c8 are not modelled.
+                if tap_pass {
+                    if let Some(start) = self.double_tap.started {
+                        if now.saturating_sub(start) < DASH_TIME {
                             self.velocity[0] = if self.velocity[0] < 0. { -DASH_SPEED } else { DASH_SPEED };
                         } else {
-                            self.dash = DoubleTap::default();
+                            self.double_tap = DoubleTap::default();
                             self.velocity[0] = 0.;
                         }
                     }
                 }
-                let mut delta = [(self.velocity[0] + pull[0]) * dt, (self.velocity[1] + pull[1]) * dt];
+                let mut delta = [self.velocity[0] * dt, self.velocity[1] * dt];
                 if phase {
                     // 5.63 NetAvatar::OnUpdate 140515e8a (ghost, state bit 0): x moves freely and
                     // is clamped to [-32, width * 32] only; y moves freely while jump or down is
@@ -1368,6 +1518,75 @@ impl Player {
         }
         Ok(hits)
     }
+    /// 5.43 NetAvatar::ResetPunch (140b8b500; 5.63 1405215d0): drops a Rayman's Fist charge.
+    pub fn reset_punch(&mut self) {
+        self.punch_power = PunchPower::default();
+    }
+    /// The Rayman's Fist part of 5.43 NetAvatar::OnPunchStart (140b7cb00), run before a fist
+    /// request. While a charge runs nothing is sent (HandleTouchAtWorldCoordinates
+    /// 140bdcab0 skips RequestTileChange when GetDoingPunchPowerup). With hand item 5480,
+    /// no face item 4288 and no state bit 16 a new charge starts: flags 0xa00 and 0x400000,
+    /// and the tile is kept for the release. The arm and emitter visuals are not modelled.
+    pub fn start_punch(&mut self, tile: [i32; 2]) -> PunchStart {
+        if self.punch_power.charging {
+            return PunchStart::Charging;
+        }
+        if self.clothing[5] != RAYMANS_FIST || self.clothing[4] == 4288 || self.state[0] & 0x10000 != 0 {
+            return PunchStart::Plain;
+        }
+        self.punch_power = PunchPower { charging: true, target: tile, ..PunchPower::default() };
+        self.begin_hand(tile, false);
+        if self.local {
+            self.pending_flags |= 0x400000;
+        }
+        PunchStart::Started
+    }
+    /// Touch release (5.43 LevelTouchComponent::OnTouchEnd 140bdf230 clears the charge;
+    /// AvatarRenderData::UpdatePunchRayman 140a5f550 then calls OnPowerUpPunchEnd 140b7bf70):
+    /// flags 0x800800, then a fist request for the kept tile. Returns that tile.
+    pub fn release_punch(&mut self) -> Option<[i32; 2]> {
+        if !self.punch_power.charging {
+            return None;
+        }
+        let tile = self.punch_power.target;
+        self.reset_punch();
+        self.hand_tile = tile;
+        self.hand_item = 0;
+        self.pending_flags |= 0x800800;
+        self.force_send = true;
+        Some(tile)
+    }
+    /// 5.43 NetAvatar::OnUpdate 140b807b0: state bit 16 cancels a charge; otherwise the timer
+    /// grows by the update's milliseconds and the level rises one step past 500, 1000 and
+    /// 1500 ms, each step reporting flags 0x1000800.
+    fn update_punch_power(&mut self, dt: f32) {
+        if !self.punch_power.charging {
+            return;
+        }
+        if self.state[0] & 0x10000 != 0 {
+            self.reset_punch();
+            return;
+        }
+        let power = &mut self.punch_power;
+        power.timer_ms += (dt.max(0.) * 1000.).round();
+        let t = power.timer_ms as i32;
+        let next = if t >= 0x5dd {
+            (power.level == 2).then_some(3)
+        } else if t >= 0x3e9 {
+            (power.level == 1).then_some(2)
+        } else if t > 500 {
+            (power.level == 0).then_some(1)
+        } else {
+            None
+        };
+        if let Some(level) = next {
+            power.level = level;
+            if self.local {
+                self.pending_flags |= 0x1000800;
+                self.force_send = true;
+            }
+        }
+    }
     pub fn mark_pickup(&mut self) {
         self.pending_flags |= 0x4000;
         self.force_send = true;
@@ -1442,10 +1661,14 @@ impl Player {
         }
         let mut b = vec![0; 61];
         b[..4].copy_from_slice(&4u32.to_le_bytes());
-        // GetVisualState 0x14050aea0: facing +0x61, ground contact +0xe0.
+        // GetVisualState 0x14050aea0: facing +0x61, ground contact +0xe0 (with 0x200000 while
+        // render action 0x19, the wall hang, is set), ice +0xe1.
+        let on_solid = self.grounded && self.velocity[1] >= 0.;
         let flags = self.pending_flags
             | if self.facing_left { 0x10 } else { 0 }
-            | if self.grounded && self.velocity[1] >= 0. { 0x20 } else { 0 };
+            | if on_solid { 0x20 } else { 0 }
+            | if on_solid && self.wall_hang { 0x200000 } else { 0 }
+            | if self.footing.slick { 0x20000 } else { 0 };
         b[16..20].copy_from_slice(&flags.to_le_bytes());
         b[24..28].copy_from_slice(&u32::from(self.hand_item).to_le_bytes());
         for (off, value) in [
@@ -1884,6 +2107,43 @@ pub(crate) mod tests {
         worn = [1, 0, 0, 0, 0, 0, 0, 0, 0];
         items.records[1].climbing = true;
         assert!(swimming::climbs(&items, &worn, 0));
+    }
+
+    #[test]
+    fn wall_hang_reports_0x200000_until_the_avatar_jumps_or_lands() {
+        // 5.43 OnTileTouchedHorizontally 140b7ed10 (OnWallHang) and 5.63 GetVisualState 14050aea0.
+        let (mut world, mut items, mut p) = scene();
+        let mut vine = items.records[0].clone();
+        (vine.id, vine.action) = (2, 145);
+        items.records.push(vine);
+        for row in 0..4 {
+            world.tiles[row * 8 + 4].foreground = 1;
+            world.tiles[row * 8 + 3].foreground = 2;
+        }
+        p.clothing[5] = 3588;
+        p.position = [100., 10.];
+        p.grounded = false;
+        let right = Input { right: true, ..Default::default() };
+        let mut hung = false;
+        for i in 0..40 {
+            p.step(right, &world, &items, 0.017, Duration::from_millis(i * 17)).unwrap();
+            if p.wall_hang {
+                hung = true;
+                break;
+            }
+        }
+        assert!(hung && p.velocity == [0.; 2]);
+        let flags = |p: &mut Player| {
+            p.next_send = Duration::ZERO;
+            p.idle_force = true;
+            let b = p.packet_for_profile(Duration::from_secs(10), ProtocolVersion::Modern562).unwrap();
+            u32::from_le_bytes(b[16..20].try_into().unwrap())
+        };
+        assert_eq!(flags(&mut p) & 0x200020, 0x200020);
+        // A jump lets go of the wall.
+        p.step(Input { jump: true, jump_pressed: true, ..right }, &world, &items, 0.017, Duration::from_secs(1)).unwrap();
+        assert!(!p.wall_hang);
+        assert_eq!(flags(&mut p) & 0x200000, 0);
     }
 
     #[test]

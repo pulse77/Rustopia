@@ -61,10 +61,20 @@ How the rows were decided:
   power-up charge, pulling machines, double-tap dash, being punched by players, punch-key
   targeting and about 25 item-specific avatar effects.
 
-Biggest gaps in features the client already has: `ResetPunch` and the punch power-up state;
-the double-tap dash (`SetCharacterExtraMods` bit 1); wall hang (Piton 4700, flag `0x200000`);
-about 14 walk-in branches of `ProcessTileWeAreDirectlyOver`; country badges in `SetCountry` and
-the name label; and about 40 of the ~63 per-avatar callbacks registered in `SetupAvatar`.
+**Closed on 2026-12-20** (now 22 covered, 40 partial, 110 missing, 55 n/a), each with a Rust test:
+
+- Double-tap dash: packet-45 bit 1, `ProcessDoubleTapInput` and the 250 ms ±700 dash
+  (`avatar.rs` `DoubleTap`). The dash particles are not modelled.
+- Rayman's Fist (hand 5480) punch charge: the press starts a charge and sends nothing, levels at
+  500/1000/1500 ms report flags `0x1000800`, the pointer release sends one fist request with flags
+  `0x800800`, and hurt, death or state bit 16 drop it (`ResetPunch`).
+- Movement packet: `0x200000` while wall-hanging and `0x20000` on ice.
+- No pickups while a ghost (state bit 0).
+
+Still open in features the client already has: the Rope Piton wall hang (needs adventure-item
+state); about 14 walk-in branches of `ProcessTileWeAreDirectlyOver`; country badges in
+`SetCountry` and the name label; and about 40 of the ~63 per-avatar callbacks registered in
+`SetupAvatar`. None of the changes above was compared with a running original client.
 
 ## What "cited" means
 

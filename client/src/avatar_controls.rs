@@ -302,6 +302,88 @@ mod tests {
     }
 
     #[test]
+    fn raymans_fist_charges_three_levels_and_hurt_or_death_drops_it() {
+        // 5.43 OnPunchStart 140b7cb00, OnUpdate 140b807b0, ResetPunch 140b8b500.
+        let (world, items, base) = scene(0);
+        let mut p = base.clone();
+        assert_eq!(p.start_punch([2, 1]), crate::avatar::PunchStart::Plain);
+        p.clothing[5] = crate::avatar::RAYMANS_FIST;
+        assert_eq!(p.start_punch([2, 1]), crate::avatar::PunchStart::Started);
+        assert_eq!(p.pending_flags & 0x400a00, 0x400a00);
+        assert_eq!(p.start_punch([3, 1]), crate::avatar::PunchStart::Charging);
+        let mut levels = vec![];
+        for _ in 0..100 {
+            p.pending_flags = 0;
+            step(&mut p, Input::default(), &world, &items, 0.017);
+            if p.pending_flags & 0x1000800 == 0x1000800 {
+                levels.push((p.punch_power.level, p.punch_power.timer_ms as i32));
+            }
+        }
+        // One step past 500, 1000 and 1500 ms (17 ms updates: 510, 1003, 1503).
+        assert_eq!(levels, [(1, 510), (2, 1003), (3, 1513)]);
+        assert_eq!(p.release_punch(), Some([2, 1]));
+        assert_eq!(p.pending_flags & 0x800800, 0x800800);
+        assert_eq!(p.punch_power, crate::avatar::PunchPower::default());
+        assert_eq!(p.release_punch(), None);
+        // State bit 16 and death cancel a charge without a release punch.
+        p.start_punch([2, 1]);
+        p.state[0] |= 0x10000;
+        step(&mut p, Input::default(), &world, &items, 0.017);
+        assert!(!p.punch_power.charging);
+        p.state[0] = 0;
+        p.start_punch([2, 1]);
+        p.killed();
+        assert_eq!(p.release_punch(), None);
+    }
+
+    #[test]
+    fn double_tap_dashes_at_700_for_250_ms_then_stops() {
+        // 5.43 ProcessDoubleTapInput 140b83790 and OnUpdate 140b807b0 (5.63 OnDash 14050d460).
+        let (world, items, base) = scene(0);
+        let right = Input { right: true, ..Default::default() };
+        let run = |p: &mut Player, input: Input, t: &mut u64| {
+            *t += 17;
+            p.step(input, &world, &items, 0.017, Duration::from_millis(*t)).unwrap();
+        };
+        let tap_tap = |flags: u8, gap: usize| {
+            let mut p = base.clone();
+            p.apply_jump_flags(flags);
+            let mut t = 0;
+            run(&mut p, Input::default(), &mut t);
+            for _ in 0..3 {
+                run(&mut p, right, &mut t);
+            }
+            for _ in 0..gap {
+                run(&mut p, Input::default(), &mut t);
+            }
+            run(&mut p, right, &mut t);
+            (p, t)
+        };
+        // Bit 1 off: the second tap only accelerates.
+        let (p, _) = tap_tap(0, 5);
+        assert!(p.velocity[0] < 250., "{}", p.velocity[0]);
+        // Bit 1 on: the second press within 0.5 s dashes right at 700, keeping vy.
+        let (mut p, mut t) = tap_tap(2, 5);
+        assert_eq!(p.velocity[0], 700.);
+        for _ in 0..13 {
+            run(&mut p, right, &mut t);
+            assert_eq!(p.velocity[0], 700.);
+        }
+        // From 250 ms on, the dash ends with vx = 0 even while the key is held.
+        run(&mut p, right, &mut t);
+        run(&mut p, right, &mut t);
+        assert!(p.velocity[0] < 700. && p.velocity[0] >= 0., "{}", p.velocity[0]);
+        // A gap of 0.5 s or more is two single taps.
+        let (p, _) = tap_tap(2, 30);
+        assert!(p.velocity[0] < 250., "{}", p.velocity[0]);
+        // Packet 20 clears the dash flag.
+        let mut p = base.clone();
+        p.apply_jump_flags(2);
+        p.apply_character_state([0, 0], [150., 1200., 0., 250., 1000.]);
+        assert!(!p.dash_move);
+    }
+
+    #[test]
     fn charged_jump_waits_for_release_and_scales_with_the_charge() {
         let (world, items, base) = scene(0);
         let press = Input { jump: true, jump_pressed: true, ..Default::default() };
