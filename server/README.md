@@ -39,6 +39,11 @@ Ctrl+C saves and stops. The default save directory is `%LOCALAPPDATA%\GrowtopiaR
 | `--discovery-proto N` | `proto` field in the `server_data.php` reply, 0 by default |
 | `--self-test` | Run offline tests with synthetic data |
 | `--flat-worlds` | Create new worlds with the fixed test layout instead of the reference generator |
+| `--mod NAME`, `--smod NAME` | Grant the in-memory moderator or super-moderator flag to that GrowID when it signs in. Guests never receive it. |
+| `--test-server` | Enable the reference test-server commands `/makemeamod101`, `/makemeasmod101`, `/makemeapeon` and `/togglemod` |
+| `--no-events` | Disable the random world event timer. `/spawnevent` still works. |
+| `--holiday N`, `--autoholiday ID` | Start with legacy holiday N (1 Valentine's ... 10 Anniversary) or force auto-holiday ID (0 Carnival ... 8 Geiger Day) on |
+| `--rate-min-seconds N` | Seconds a visitor must spend in a world before `/rate`, 300 by default |
 
 ### Play
 
@@ -48,6 +53,8 @@ Ctrl+C saves and stops. The default save directory is `%LOCALAPPDATA%\GrowtopiaR
 * Wrench signs, doors and world locks. Use a destination like `GARDEN:HOME` for a named door or `:HOME` within the same world.
 * Plant and splice seeds, harvest trees, and collect drops. Spend gems in the store. Use consumables such as `/give 196 1` (Blueberry) on yourself or another player.
 * World owners can use `/kick NAME`, `/ban NAME` (one hour), `/pull NAME`, `/uba` and `/kickall`.
+* `/rate 1`-`/rate 5`, `/report`, `/category` (world lock owner) and `/top [category]` use the in-memory rating store.
+* Moderators get `/ban /curse /tape NAME MINUTES REASON`, `/warn`, `/note`, `/punish`, `/mass*`, `/nuke`, `/banworld`, `/warp`, `/warpto`, `/pull`, `/invis`, `/nick`, `/info`, `/renameworld` and more; type `/help` as a moderator for the list.
 
 ## Rules from the historical server
 
@@ -76,8 +83,17 @@ The audits in [docs/research/server-parity](../docs/research/server-parity/) lis
 | World entry | Name checks, the 65-player cap, 20 new worlds per day, bans, minimum level, the reference entry and exit lines and sounds, and the 7 most recent worlds on the world menu. |
 | Chat and commands | Chat is cleaned to 128 characters, with a spam score, shadow mutes and the peasants rule. Everyone has `/msg /r /go /rgo /broadcast /sb /cb /radio /who /me /time /stats /status /trade /ignore /fc /mods`, the 21 `OnAction` emotes with aliases and the 6 face emotes. |
 | Health | 5 hit points, healing every 3 s, lava and spike damage, death with the 2.6 s busy time and respawn at a still-valid checkpoint. Movement steps over 700 px or speeds over 9000 are corrected. |
+| Mod commands | `ProcessMODCommands @0053fa60` and the SMOD string list: timed ban, curse (the player returns to the world menu and every join lands in `HELL`), duct tape (garbled chat), freeze and kick through `ApplyPlayModToPerson @004fb950` with its 730-day cap, removal at 0 minutes, private and public announcements and notes; `/warn`, punish dialog presets, `/mass*` (7200-minute cap), `/mwb`, `/banworld`, `/nuke`, `/casinoban`, `/warp`, `/warpto`, `/pull` (same world only), `/invis`, `/ghost`, `/nick`, `/info`, `/find`, `/remove`, `/renameworld`, `/reports`; SMOD `/give`, `/setbit`, `/setweather`, `/transferworld`, `/resetworld`, `/spawnevent`, `/autoholiday`. Mod flags, punishments and notes live in memory. Guest punishments are keyed by name. |
+| Random world events | `EventManager` 45-row table, the 720-1250 s population-scaled timer, holiday eligibility, tracked-find pickups and end messages. Rows that need NPCs, fire, villains, pet battles or playmods this server lacks are left out of the pool. |
+| Ratings and rankings | `/rate` refusals, one vote per player, 10-vote minimum, 30-day expiry, top 100 per category from worlds visited in 10 days, category dialog, `/report`, the 32-minute rating prompt, and the `Honors:` line from unique daily visitors. |
+| Holidays | Nine auto-holiday flags with start, end and welcome messages; comet on day 28 with dust top-up every 300 s; Locke moves every 600 s and sells the 29-row lock shop; event Lock-Bots open the same shop. |
+| Surgery | Hospital-bed patients and Surg-E robots, 18 illnesses, 14 tools with the reference skill-failure roll, per-turn update, death and cure rules, the 25,349-weight prize table, Caduceus compaction and Surgery Day extras. |
+| Fishing and laboratory | Rod plus bait on water with the cast checks, 3-30 s bite, 1.5 s catch window, bait masks and weights, cursed-rod outcomes; laboratory mixing over the 207 reference recipes. |
+| Hourly maintenance | Items 2302, 3554 and 3682 vanish a day after placement (`OnHourlyMaint`). |
 
-Still missing from the audits, in priority order: life goals, the remaining type-0 consumables (blasts, bait, paint, hair dye, Birth Certificate and others), item effects of the newer data-driven system, dialog validation for drop and trash, vending machines, mailboxes, mod commands, world events, ratings, rankings, holidays, surgery, fishing, the slot machine payout, autosave pacing and hourly maintenance. Grow-speed multipliers are not in `items.dat` and stay at 1.
+Still missing from the audits, in priority order: life goals, the remaining type-0 consumables (blasts, bait, paint, hair dye, Birth Certificate and others), item effects of the newer data-driven system, dialog validation for drop and trash, vending machines, mailboxes, the slot machine payout and autosave pacing. Grow-speed multipliers are not in `items.dat` and stay at 1.
+
+Side systems still missing: NPCs (ghosts, blasts, bees, pinata), Daily Challenge, Grand Tournament, g-Virus pandemic, carnival mini-games, Game Generator battles, pet battles, adventure items, mod theater, chemsynth, crystals, sewing, silkworms, lobster traps, Sales-Man shops, Balloon Warz, ancestral artifacts, Secrets, VOTW, the world balancer, the admin console and FilterDB device matching. The 5.63 fishing and NPC packets are not captured, so fishing sends no line animation. Several reply strings were not recovered and use private wording, marked in the source. The Rust client cannot yet take a server-initiated world change, so the curse and cross-world `/pull` skip one; it also does not build the `surgery` special dialog return, so the surgery loopback answers that dialog directly.
 
 ## Verification
 
@@ -124,6 +140,6 @@ The supplied `references/server-binaries/ghidra_srv/out_server/functions.tsv` id
 | TradeManager StartTradingWith 006007e0 and HandleTradeAccept 00605380 | `modern_trade.hpp` tracks offers, revisions and transfers. |
 | GameServer SendPrivateMsg 004f63a0 and GameWorld SendBaseWeatherUpdate 005a4e00 | `commands.hpp` and `modern_social.hpp` implement local commands and interactions. |
 
-Movement is client-reported. Edits have a reach check; pickups do not. Several containers support empty placement only. Categories, shop, social and event interfaces are partial. Production accounts, distributed routing, anti-cheat, mod tools, a real economy, guilds, fishing, surgery, tournaments, pet battles, seasonal systems and complete item behavior remain outside this implementation.
+Movement is client-reported. Edits have a reach check; pickups do not. Several containers support empty placement only. Categories, shop, social and event interfaces are partial. Production accounts, distributed routing, anti-cheat, a real economy, guilds, tournaments, pet battles, most seasonal worlds and complete item behavior remain outside this implementation.
 
 The code adapts the supplied `GrowtopiaServer/server` source and the repository's fixture patches and support headers. No separate redistribution license was found for the private server source. Confirm rights before publishing derived files. New code follows the project MIT policy. ENet 1.3.13 includes [provenance](enet/PROVENANCE.md) and its [MIT license](enet/LICENSE). See the [recipe attribution](../docs/research/splicing-recipes/README.md). The historical pseudocode, configuration, binaries, assets and catalog are excluded.

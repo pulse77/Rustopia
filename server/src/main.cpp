@@ -120,6 +120,7 @@ static void send_bytes(ENetPeer* peer, const wire::Bytes& bytes) {
 #include "world_store_test.hpp"
 #include "player_store_test.hpp"
 #include "self_test.hpp"
+#include "side_systems_test.hpp"
 
 static std::string capture_context(const Session& s) {
     const auto inventory = s.inventory.serialize();
@@ -293,7 +294,9 @@ static bool configure(ENetHost* host, const Options& options) {
 static void usage() {
     std::cout<<"growtopia-server [--items <v27 items.dat>] [--assets <directory>]\n"
         "  [--port 17236] [--http-port 17237|0] [--data <directory>] [--capture-dir <private directory>]\n"
-        "  [--self-test] [--check-items] [--no-crc] [--no-compression] [--flat-worlds]\n";
+        "  [--self-test] [--check-items] [--no-crc] [--no-compression] [--flat-worlds]\n"
+        "  [--mod GROWID] [--smod GROWID] [--test-server] [--no-events] [--holiday 0-10]\n"
+        "  [--autoholiday 0-8] [--rate-min-seconds N]\n";
 }
 
 int main(int argc, char** argv) {
@@ -307,6 +310,7 @@ int main(int argc, char** argv) {
             else if (arg == "--self-test") options.self_test=true;
             else if (arg == "--check-items") options.check_items=true;
             else if (arg == "--flat-worlds") worlds.generate=false;
+            else if (side::option(arg,i,argc,argv)) {}
             else if (arg=="--items" && i+1<argc) options.items_path=argv[++i];
             else if (arg=="--assets" && i+1<argc) options.assets_path=argv[++i];
             else if (arg=="--data" && i+1<argc) options.data_dir=argv[++i];
@@ -333,7 +337,7 @@ int main(int argc, char** argv) {
             if(options.data_dir.empty()) options.data_dir=(base/"GrowtopiaRewrite/server").string();
         }
     } catch (const std::exception& e) { std::cerr << e.what() << '\n'; usage(); return 1; }
-    if(options.self_test) { transport_test(); world_store_test(); player_store_test(); return self_test(); }
+    if(options.self_test) { transport_test(); world_store_test(); player_store_test(); side_self_test(); return self_test(); }
     wire::Items items;
     try {
         if(!options.assets_path.empty()) {
@@ -347,6 +351,8 @@ int main(int argc, char** argv) {
         lock_access::names=items.names;
         progress::configure(items);
         worlds.configure(items);
+        side::configure(items);
+        if(side::verify_catalog(items.names)) throw std::runtime_error("Side-system item ids do not match the catalog");
         log("Catalog v"+std::to_string(items.version)+" records="+std::to_string(items.count)
             +" hash="+std::to_string(items.checksum)+" recipes="+std::to_string(worlds.base.splice_recipes.size())
             +" clothing-mods="+std::to_string(character_state::grants.size())+"/"
@@ -449,6 +455,7 @@ int main(int argc, char** argv) {
             tick_respawns(now);
             playmod_manager::tick(now);
         }
+        side::tick(now);
         for(auto& [peer,session]:sessions) {
             if(session.phase!=Phase::world || peer->state!=ENET_PEER_STATE_CONNECTED) continue;
             auto& ping=pings[peer];
