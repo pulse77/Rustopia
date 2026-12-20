@@ -501,6 +501,15 @@ fn plasma_globe_hour_requests_are_answered_and_style_callbacks_kept() {
     let detail = &s.social.details[&1];
     assert_eq!(detail.cosmetics["CernuousMask"], [2, 7]);
     assert_eq!(detail.cosmetics["BannerBandolier"], [5, 2]);
+    // OnDaylightDragon 140b79fc0 only applies a changed index; extras need slot 3 == 1.
+    let dragon = |i, a| vec![Variant::UInt(i), Variant::UInt(1), Variant::UInt(0), Variant::UInt(a)];
+    rpc_list(&mut s, 1, -1, "OnDaylightDragon", dragon(3, 9));
+    rpc_list(&mut s, 1, -1, "OnDaylightDragon", {
+        let mut v = dragon(3, 0);
+        v[2] = Variant::UInt(1);
+        v
+    });
+    assert_eq!(s.social.details[&1].daylight_dragon, Some((3, true, false, 0, 0, -1)));
 }
 
 #[test]

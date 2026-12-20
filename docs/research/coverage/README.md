@@ -97,7 +97,9 @@ broadcast is credited to `SetAndBroadcastIconState`. The client now answers
 (balloon and plasma globe styles, May 2019 flags, fashion show, tea soaked, faction data, item
 tags). Twelve cosmetic callbacks (render-object variables and hat/paddle/piano wings state) are
 stored too, though nothing draws them yet. `BombDetonated` now kills the local avatar within one tile
-and plays the explosion. NetAvatar is now 39 covered, 80 partial, 43 missing, 65 n/a.
+and plays the explosion (bound to that name by 5.43 `SetupAvatar`). Every callback `SetupAvatar`
+registers is now at least stored: the daylight dragon, the Infinity items (raw) and item variables were
+the last. NetAvatar is now 40 covered, 85 partial, 37 missing, 65 n/a.
 
 Still open in features the client already has: the face artwork for moods 25..28, team gates and adventure tiles, the Rope
 Piton, name-label badges and title icons, and 27 item-cosmetic callbacks. None of the changes

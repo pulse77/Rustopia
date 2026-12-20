@@ -51,6 +51,17 @@ pub(super) struct ActorDetails {
     /// OnPianoWingsUpdate 140b7be10: notes, volume (float field), equipping (slot 3 == 1);
     /// the notes pointer restarts at 0.
     pub(super) piano_wings: Option<(String, i32, bool)>,
+    /// OnDaylightDragon 140b79fc0: (index, slot 2 == 1, has extra, extra a, extra b, extra
+    /// c); the extras (slots 4-6) are read only when slot 3 == 1, else 0, 0, -1. Native calls
+    /// SetDaylightDragon only when the index changes.
+    pub(super) daylight_dragon: Option<(i32, bool, bool, u32, u32, i32)>,
+    /// OnInfinityAura/Crown/Weapon (5.43 140b7a970/980/990 -> RenderObjectVars::Set
+    /// 140af18d0/140af1da0/140af2420): kept raw as (slot 1, slot 2 numbers, preset text);
+    /// the comma-separated presets are not decoded.
+    pub(super) infinity: HashMap<&'static str, (u32, u32, String)>,
+    /// OnItemVariablesHasChanged 140b7a9e0: item -> the variables text handed to that item's
+    /// ItemConfigRenderObject::OnUpdateVariablesFromServer.
+    pub(super) item_variables: HashMap<u32, String>,
 }
 
 // Strip only structured chat headers, never a prefix inside the user message.
@@ -217,6 +228,11 @@ impl Session {
             | b"OnMadHatterUpdate"
             | b"OnPineapplePizzaPaddleUpdate"
             | b"OnPianoWingsUpdate"
+            | b"OnDaylightDragon"
+            | b"OnInfinityAura"
+            | b"OnInfinityCrown"
+            | b"OnInfinityWeapon"
+            | b"OnItemVariablesHasChanged"
             | b"OnChangeRoleIcon"
             | b"OnChangeRoleSkin"
             | b"OnGuildDataChanged"
@@ -290,6 +306,43 @@ impl Session {
                         let (aura, particle) = (number(1).unwrap_or(0), number(2).unwrap_or(0));
                         let aura = if aura > 4 || particle > 4 { 2 } else { aura };
                         detail.cosmetics.insert("CernuousMask", [aura as i32, particle as i32]);
+                    }
+                    b"OnDaylightDragon" => {
+                        let index = number(1).unwrap_or(0) as i32;
+                        if detail.daylight_dragon.map(|d| d.0) != Some(index) {
+                            let extra = number(3).unwrap_or(0) == 1;
+                            let (a, b, c) = if extra {
+                                (number(4).unwrap_or(0), number(5).unwrap_or(0), number(6).unwrap_or(0) as i32)
+                            } else {
+                                (0, 0, -1)
+                            };
+                            detail.daylight_dragon =
+                                Some((index, number(2).unwrap_or(0) == 1, extra, a, b, c));
+                        }
+                    }
+                    b"OnInfinityAura" | b"OnInfinityCrown" | b"OnInfinityWeapon" => {
+                        let key = match name {
+                            b"OnInfinityAura" => "InfinityAura",
+                            b"OnInfinityCrown" => "InfinityCrown",
+                            _ => "InfinityWeapon",
+                        };
+                        let raw = |i: usize| match slots[i] {
+                            Some(Variant::Float(v)) => v.to_bits(),
+                            Some(Variant::UInt(v)) => v,
+                            Some(Variant::Int(v)) => v as u32,
+                            _ => 0,
+                        };
+                        let preset = (1..7)
+                            .find_map(|i| text(i).ok())
+                            .map(|t| String::from_utf8_lossy(t).into_owned())
+                            .unwrap_or_default();
+                        detail.infinity.insert(key, (raw(1), raw(2), preset));
+                    }
+                    b"OnItemVariablesHasChanged" => {
+                        let values = String::from_utf8_lossy(text(2).unwrap_or_default()).into_owned();
+                        if detail.item_variables.len() < 256 || detail.item_variables.contains_key(&number(1).unwrap_or(0)) {
+                            detail.item_variables.insert(number(1).unwrap_or(0), values);
+                        }
                     }
                     b"OnPianoWingsUpdate" => {
                         let notes = String::from_utf8_lossy(text(1).unwrap_or_default()).into_owned();
