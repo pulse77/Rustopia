@@ -99,7 +99,7 @@ tags). Twelve cosmetic callbacks (render-object variables and hat/paddle/piano w
 stored too, though nothing draws them yet. `BombDetonated` now kills the local avatar within one tile
 and plays the explosion (bound to that name by 5.43 `SetupAvatar`). Every callback `SetupAvatar`
 registers is now at least stored: the daylight dragon, the Infinity items (raw) and item variables were
-the last. NetAvatar is now 40 covered, 85 partial, 37 missing, 65 n/a.
+the last. Owned death/respawn animation masks now clear unowned choices. NetAvatar is now 40 covered, 87 partial, 35 missing, 65 n/a.
 
 Still open in features the client already has: the face artwork for moods 25..28, team gates and adventure tiles, the Rope
 Piton, name-label badges and title icons, and 27 item-cosmetic callbacks. None of the changes

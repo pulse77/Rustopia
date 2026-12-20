@@ -288,6 +288,9 @@ pub struct AvatarExtra {
     /// "deathAnim"/"respawnAnim" for the local avatar). The animations are not drawn.
     pub death_anim: u32,
     pub respawn_anim: u32,
+    /// UpdateOwnedDeathAnim 140b91640 / UpdateOwnedRespawnAnim 140b91800: the owned
+    /// animation bit masks (native App vars "OwnedDeathAnim"/"OwnedRespawnAnim").
+    pub owned_anims: [i32; 2],
     /// OnDisguiseChanged 140b7a180: a non-zero item hides the body (render data invisible,
     /// no particles). Drawing the disguise tile is not modelled.
     pub disguise: u32,

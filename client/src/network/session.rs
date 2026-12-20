@@ -1849,6 +1849,19 @@ impl Session {
                     }
                     b"OnChangeDeathAnim" => player.extra.death_anim = variant_u32(&slots[1]),
                     b"OnChangeRespawnAnim" => player.extra.respawn_anim = variant_u32(&slots[1]),
+                    // 5.43 UpdateOwnedDeathAnim 140b91640 / UpdateOwnedRespawnAnim 140b91800:
+                    // keep the owned mask; a chosen animation whose bit (id - 1, as a byte, & 31)
+                    // is not owned falls back to none (0).
+                    b"UpdateOwnedDeathAnim" | b"UpdateOwnedRespawnAnim" => {
+                        let mask = variant_u32(&slots[1]) as i32;
+                        let respawn = name.as_slice() == b"UpdateOwnedRespawnAnim";
+                        player.extra.owned_anims[respawn as usize] = mask;
+                        let anim = if respawn { &mut player.extra.respawn_anim } else { &mut player.extra.death_anim };
+                        let bit = (*anim as u8).wrapping_sub(1) as u32 & 31;
+                        if (mask >> bit) & 1 == 0 {
+                            *anim = 0;
+                        }
+                    }
                     b"OnDisguiseChanged" => {
                         player.extra.disguise = variant_u32(&slots[1]);
                         self.scene_revision = self.scene_revision.wrapping_add(1);
