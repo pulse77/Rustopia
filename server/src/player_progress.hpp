@@ -2,6 +2,7 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include "quest_state.hpp"
 
 // Per-player state of the historical server's PlayModManager, AchievementManager
 // and DailyBonus systems (docs/research/server-parity/playmods-store.md 1, 6, 7).
@@ -27,4 +28,5 @@ struct PlayerProgress {
     std::array<uint32_t,3> goals{};    // extra stats 0x87-0x89: goal index | progress << 13
     int64_t goals_day=-1;              // day LoadUpCrazyJimGoalsForPlayer last ran
     uint32_t hair=0;                   // extra stat 0x82: hair colour 0xBBGGRRAA (0 = never dyed)
+    QuestState quests;                 // Daily, Epic and Biweekly quests (version 5)
 };

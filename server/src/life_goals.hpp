@@ -167,6 +167,7 @@ inline void earn(ENetPeer* peer,Session& s,unsigned type,int64_t n) {
     if(!e.bubble.empty())
         call(peer,{wire::Variant::str("OnTalkBubble"),wire::Variant::sint(int32_t(s.id)),wire::Variant::str(e.bubble),
                    wire::Variant::sint(0),wire::Variant::sint(1)});
+    quests::earn(peer,s,type,n); // EarnQuestProgress @008ae510 -> EarnCrazyJimWeeklyProgress @00702f50
 }
 
 // ClientDialog::OnRequestGoalsList @006b0f20 (dialog "goalslist").
@@ -236,7 +237,7 @@ inline std::string goals_page(const Session& s,int x,int y) {
 }
 inline std::string jim_page(int x,int y) {
     return page_head("Crazy Jim's Quest Emporium",jim_icon,x,y,jim_number)
-        +"add_textbox|HEEEEYYY there Growtopian! I'm Crazy Jim, and my quests are so crazy they're KERRRRAAAAZZY!! And that is clearly very crazy, so please, be cautious around them.|left|\n"
+        +"add_textbox|HEEEEYYY there Growtopian! I'm Crazy Jim, and my quests are so crazy they're KERRRRAAAAZZY!! And that is clearly very crazy, so please, be cautious around them. What can I do ya for, partner?|left|\n"
         +choice(0,"Daily Quest")+choice(1,"Goals")+choice(2,"Epic Quests")+choice(3,"Biweekly Soul Quests")+hang_up();
 }
 inline std::string dial_page(int x,int y) {
@@ -324,6 +325,7 @@ inline bool wrench(ENetPeer* peer,Session& s,int x,int y) {
     return true;
 }
 inline void open_number(ENetPeer* peer,Session& s,int number,int x,int y) {
+    if(quests::open(peer,s,number,x,y)) return; // pages -3, -5, -29 (quests.hpp)
     if(number==jim_number) show(peer,jim_page(x,y));
     else if(number==-4) show(peer,goals_page(s,x,y));
     else show(peer,disconnected_page(x,y)); // [S] Sales-Man (53785) and other services are not implemented
@@ -353,11 +355,14 @@ inline bool phone_reply(ENetPeer* peer,Session& s,const std::map<std::string,std
     }
     if(button.rfind("chc",0)==0) {
         const int c=std::atoi(button.c_str()+3);
-        if(num==jim_number && c==1) open_number(peer,s,-4,x,y);
-        else if(num==jim_number) open_number(peer,s,jim_number,x,y); // [S] Daily, Epic and Biweekly quests are not implemented
-        else open_number(peer,s,jim_number,x,y);                    // Back from the goals pages
+        // Telephone::Telephone @006f0b50: Daily Quest -3, Goals -4, Epic Quests -5, Biweekly Soul Quests -29.
+        static constexpr int jim_choices[]={-3,-4,-5,-29};
+        if(num==jim_number && c>=0 && c<4) open_number(peer,s,jim_choices[c],x,y);
+        else if(num==jim_number) side::bubble(peer,s.id,"Your call got disconnected.");
+        else open_number(peer,s,jim_number,x,y);                    // Back from the quest and goals pages
         return true;
     }
+    if(quests::reply(peer,s,num,button)) return true; // Daily turn-in, Biweekly claim
     if(const int slot=slot_of("giveup"); slot>=0) { show(peer,give_up_page(s,unsigned(slot),x,y)); return true; }
     if(const int slot=slot_of("deliver"); slot>=0) { show(peer,deliver_page(s,unsigned(slot),x,y)); return true; }
     const int goal_slot=std::atoi(get("goal").c_str());
@@ -396,6 +401,7 @@ inline bool phone_reply(ENetPeer* peer,Session& s,const std::map<std::string,std
                 if(c.seed) side::send_inventory(peer,s);
                 if(c.gems) { side::add_gems(peer,s,c.gems); progress::gems(peer,s,c.gems); }
                 if(c.xp) gain_xp(peer,s,c.xp);
+                if(s.progress.awesomeness==100) quests::epic(peer,s,9); // GenerateGoalsPage @006fa0b3
                 // Particle 0x30 and the achievement sound for everyone in the world.
                 const auto burst=consumable_effects::effect_packet(0x30,s.x+10,s.y+15,0,0);
                 side::each_player([&](ENetPeer* p,Session&) { send_bytes(p,burst); side::sfx(p,"audio/achievement.wav"); });

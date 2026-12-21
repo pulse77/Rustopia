@@ -418,6 +418,7 @@ static bool grow_id_dialog(ENetPeer* peer,Session& s,const std::map<std::string,
     return true;
 }
 namespace life_goals { inline void earn(ENetPeer*,Session&,unsigned,int64_t); }
+namespace quests { inline void epic(ENetPeer*,Session&,int); inline void bought(ENetPeer*,Session&,const std::string&); }
 #include "side_systems.hpp"
 #include "commands.hpp"
 #include "progress.hpp"
@@ -659,6 +660,7 @@ static void gain_xp(ENetPeer* peer,Session& s,unsigned amount) {
         ++s.level;
         for(const auto& [other,player]:room().players)
             if(other->state==ENET_PEER_STATE_CONNECTED) say(other,safe_name(s.name)+" is now level "+std::to_string(s.level)+"!");
+        if(s.level==100) quests::epic(peer,s,30); // GainXP @0054cf9e: Epic Quest 30
     }
     life_goals::earn(peer,s,life_goals::xp,amount); // GainXP @0054ca60: EarnQuestProgress(8, amount)
 }

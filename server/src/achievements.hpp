@@ -42,6 +42,7 @@ inline void announce(ENetPeer* peer,Session& s,const std::vector<uint8_t>& ids) 
     using V=wire::Variant;
     for(auto id:ids) {
         const auto& a=store_data::achievements[id];
+        if(id==70) quests::epic(peer,s,24); // GetCreditMax @00881b65: Epic Quest 24
         for(const auto& [other,player]:room().players)
             if(other->state==ENET_PEER_STATE_CONNECTED && other!=peer)
                 say(other,safe_name(s.name)+" `5earned the achievement \""+a.name+"\"!``");

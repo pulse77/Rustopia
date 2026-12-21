@@ -237,6 +237,7 @@ inline void surgery_win(ENetPeer* peer,Session& surgeon,surgery::Active a) {
     say(peer,line); bubble(peer,surgeon.id,line);
     give(peer,surgeon,item,1);
     say(peer,"You got 1 "+item_name(item)+"!");
+    if(a.state.illness==12) quests::epic(peer,surgeon,10); // ClientSurgery::Update @0070dab5: massive trauma
     if(prize.second>=127) {
         if(surgery::add_caduceus(surgeon.inventory)) send_inventory(peer,surgeon);
         else say(peer,"...and would get a Caduceus but you don't have room to carry one!");
@@ -364,6 +365,8 @@ inline void land(ENetPeer* peer,Session& s,const fishing::Catch& c,const std::st
         crafting::score(peer,s,1,c.weight);      // TryToCatch: fish only
         life_goals::earn(peer,s,14,c.weight);    // ClientFishing::TryToCatch: type-64 catch, FISHING += weight
     }
+    // TryToCatch @007c9e28: a Stonefish at its fishable maximum weight is Epic Quest 1.
+    if(const auto* fish=fishing::fish(c.item); fish && c.item==3814 && c.weight>=fish->max) quests::epic(peer,s,1);
     each_player([&](ENetPeer* p,Session&) { sfx(p,"audio/teleport.wav"); });
 }
 inline void try_catch(ENetPeer* peer,Session& s) {
@@ -660,6 +663,7 @@ inline bool tile_action(ENetPeer* peer,Session& s,uint32_t item,int x,int y) {
         if(mix.output) {
             each_player([&](ENetPeer* p,Session&) { effect(p,44,float(x*32+16),float(y*32+16)); });
             log("[R] "+printable(s.name)+" lab-mix "+std::to_string(mix.count)+" "+item_name(mix.output));
+            if(mix.output==2072) quests::epic(peer,s,11); // Laboratory::Process @006dc9a7: Xenonite Crystal
             room().dirty=true;
         }
     }
