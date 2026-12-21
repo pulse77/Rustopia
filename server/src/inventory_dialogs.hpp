@@ -108,6 +108,7 @@ inline void drop_item(ENetPeer* peer,Session& s,unsigned id,long long count,bool
     room().dirty=true;
     send_inventory(peer,s);
     broadcast(r.packets);
+    families_camera_drop(s,id,unsigned(count));
     log("DROP item="+std::to_string(id)+" count="+std::to_string(count)+" tile="+std::to_string(tile));
 }
 // GameClient::OnTrashItem @0054f050.

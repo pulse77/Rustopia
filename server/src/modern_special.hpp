@@ -39,7 +39,9 @@ static void refresh_monitors() {
     for(auto& [i,info]:room().specials) {
         if(room().game.foreground[i]!=1240) continue;
         bool online=false;
-        for(auto& entry:room().players) if(entry.second->user_id()==info.owner) online=true;
+        // CheckAllHeartMonitors @0059f570: the owner counts as online in any world.
+        for(auto& [name,other]:worlds.rooms) for(auto& entry:other.players)
+            if(entry.second->user_id()==info.owner && entry.first->state==ENET_PEER_STATE_CONNECTED) online=true;
         auto& flags=room().game.fixture_tiles[i].flags;
         if(bool(flags&64)!=online) {flags^=64; publish(i);}
     }

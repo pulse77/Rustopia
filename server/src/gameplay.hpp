@@ -8,6 +8,8 @@
 #include <optional>
 #include <cmath>
 #include <random>
+#include <set>
+#include <ctime>
 #include "protocol.hpp"
 #include "../data/splice-recipes.hpp"
 
@@ -60,6 +62,13 @@ struct Result {
     std::vector<std::string> broadcasts;
     // Lock owner when an edit was refused by a lock ("That area is owned by ...").
     int32_t locked_by=0;
+    // Tile families (tile_families.hpp after_edit): positioned sounds for the world,
+    // private bubbles for the actor, a current-weather change, the broken foreground
+    // and a picked-up object (camera log).
+    std::vector<std::string> sounds, bubbles;
+    bool weather_changed=false;
+    uint16_t broken=0; int broken_index=-1;
+    uint16_t picked_item=0; unsigned picked_amount=0;
 };
 inline wire::Bytes tile_change(uint8_t subtype,int x,int y,uint32_t value,int32_t actor=-1) {
     auto b=wire::update(subtype,{},actor,0);
@@ -91,6 +100,7 @@ struct World {
     void restore_providers(uint64_t now) {
         for(size_t i=0;i<foreground.size();++i) if(provider_items.count(foreground[i]) && !provider_tiles.count(i))
             provider_tiles[i]={now,0,provider_items.at(foreground[i])->minutes*60};
+        restore_timed(now);
     }
     std::vector<uint8_t> item_max;
     // ItemInfo flags (historical server and items.dat agree).
@@ -127,7 +137,19 @@ struct World {
         if(guarded && lock && lock->public_access && lock->owner!=user
            && std::find(lock->access.begin(),lock->access.end(),user)==lock->access.end())
             return "This item can't be used by strangers in locked areas that are marked public.";
-        static constexpr uint16_t one_per_world[]={226,1276,1278,3750,4758,4992,4884,3616,3072,2072};
+        // Jammer duplicates (HandleTileChangeRequest asm 5b5476..5b59ba).
+        if(item==226 || item==1276 || item==1278 || item==4884) {
+            const char* name=item==226?"Signal Jammer":item==1276?"Punch Jammer":item==1278?"Zombie Jammer":"Balloon Jammer";
+            if(std::count(foreground.begin(),foreground.end(),item))
+                return std::string("This world already has a `$")+name+"`` somewhere on it, installing two would be dangerous!";
+        }
+        // VIP Entrance (asm 5b12dd): only the actual owner may place one.
+        if(action==84 && !actual_owner(index,user))
+            return "Only the world owner can place a VIP Entrance, since only the world owner can destroy one.";
+        // Special weather machines (asm 5b12f8): one of each item id per world.
+        if((action==81 || action==89) && std::count(foreground.begin(),foreground.end(),item))
+            return "``You can only have one "+name_of(item)+" in a world.";
+        static constexpr uint16_t one_per_world[]={3750,4758,4992,3616,3072,2072};
         if(std::find(std::begin(one_per_world),std::end(one_per_world),item)!=std::end(one_per_world)
            && std::count(foreground.begin(),foreground.end(),item))
             return "``You can only have one "+name_of(item)+" in a world.";
@@ -242,6 +264,108 @@ struct World {
         }
     }
     struct FixtureTile { uint16_t flags=0,parent=0; wire::Bytes extra; };
+    // Weather id of a machine: ItemInfo+0x7c, filled by the historical server from the
+    // item_definitions `set_extra_string|<id>||anim_ms|<N>|` field (ItemInfoManager::Load
+    // @0077b450). The historical data stops at item 5446; later machines are unmapped.
+    static uint16_t machine_weather(uint16_t id) {
+        switch(id) {
+            case 932: return 4; case 934: return 2; case 946: return 3; case 984: return 5;
+            case 1210: return 8; case 1364: return 11; case 1490: return 10; case 1750: return 15;
+            case 2046: return 17; case 2284: return 18; case 2744: return 19; case 3252: return 20;
+            case 3446: return 21; case 3534: return 22; case 4242: return 30; case 4486: return 31;
+            case 4776: return 32; case 5112: return 35; case 3694: return 28; case 4892: return 33;
+            case 5000: return 34; case 3832: return 29; default: return 0;
+        }
+    }
+    // HandleTileChangeRequest @005afa70 (asm 5b2111): actions 41, 81 and 89.
+    static bool weather_action(uint8_t action) { return action==41 || action==81 || action==89; }
+    // Current weather (World+0x78), sent with OnSetCurrentWeather; `weather` is the base.
+    uint16_t current_weather=0;
+    // Extras whose u32 the client keeps counting (TileExtra::GetGrowth @00796290):
+    // Giving Tree 28 counts up at byte 2; Steam Engine 38 and Fossil Prep 50 count down at byte 1.
+    struct Timed { uint64_t since=0; uint32_t base=0; };
+    std::map<size_t,Timed> timed;
+    static std::optional<std::pair<size_t,bool>> timed_layout(const wire::Bytes& e) {
+        if(e.size()==7 && e[0]==28) return std::make_pair(size_t(2),false);
+        if(e.size()==5 && (e[0]==38 || e[0]==50)) return std::make_pair(size_t(1),true);
+        return {};
+    }
+    uint32_t timed_value(size_t index,uint64_t now) const {
+        const auto tile=fixture_tiles.find(index);
+        if(tile==fixture_tiles.end()) return 0;
+        const auto layout=timed_layout(tile->second.extra);
+        if(!layout) return 0;
+        const auto stored=wire::at32(tile->second.extra.data()+layout->first);
+        const auto t=timed.find(index);
+        if(t==timed.end()) return stored;
+        const auto seconds=now>t->second.since?(now-t->second.since)/1000:0;
+        if(layout->second) return seconds>=t->second.base?0:uint32_t(t->second.base-seconds);
+        return uint32_t(std::min<uint64_t>(UINT32_MAX,t->second.base+seconds));
+    }
+    void set_timed(size_t index,uint32_t value,uint64_t now) {
+        auto& tile=fixture_tiles[index];
+        const auto layout=timed_layout(tile.extra);
+        if(!layout) return;
+        wire::put32(tile.extra,layout->first,value);
+        timed[index]={now,value};
+    }
+    // Restart the clocks of loaded tiles; write the running values back before saves.
+    void restore_timed(uint64_t now) {
+        timed.clear();
+        for(const auto& [i,tile]:fixture_tiles) if(timed_layout(tile.extra)) timed[i]={now,wire::at32(tile.extra.data()+timed_layout(tile.extra)->first)};
+    }
+    void commit_timed(uint64_t now) {
+        for(auto it=timed.begin();it!=timed.end();) {
+            if(!fixture_tiles.count(it->first) || !timed_layout(fixture_tiles.at(it->first).extra)) { it=timed.erase(it); continue; }
+            const auto value=timed_value(it->first,now);
+            auto& extra=fixture_tiles.at(it->first).extra;
+            wire::put32(extra,timed_layout(extra)->first,value);
+            it->second={now,value}; ++it;
+        }
+    }
+    // Default extras for the families placed here (TileExtra::Init @007957d0), written in the
+    // 5.63 layouts client/src/modern_extra.rs parses. Server-side contents stay in tile_families.hpp.
+    std::optional<wire::Bytes> initial_extra(uint8_t action,size_t index) const {
+        wire::Writer e(32);
+        switch(action) {
+            case 50: e.u8(7); e.str16(""); e.str16(""); e.str16(""); e.u8(0); break;   // security camera
+            case 67: e.u8(28); e.u8(0); e.u32(0); e.u8(0); break;                    // Giving Tree
+            case 68: e.u8(29); break;                                                 // Giving Tree Stump
+            case 71: e.u8(30); e.u8(0); e.u32(0); break;                              // Steam Organ
+            case 79: e.u8(38); e.u32(0); break;                                       // Steam Engine
+            case 81: e.u8(40); e.u32(0x4080ff00u); break;                             // weather, one setting
+            case 84: {                                                                // VIP Entrance
+                // Owner = the world lock's owner, -1 without one (HandleTileChangeRequest @5b4d75).
+                const auto owner=world_owner();
+                e.u8(44); e.u8(0); e.u32(uint32_t(owner.value_or(-1))); e.u32(0); break;
+            }
+            case 89: e.u8(49); e.u32(2); e.u32(50); e.u8(0); break;                   // weather, several settings
+            case 91: e.u8(50); e.u32(0); break;                                       // Fossil Prep Station
+            case 97: e.u8(54); e.str16(""); break;                                    // storage box
+            case 98: e.u8(55); e.u32(0); e.u32(0); e.u32(0); e.u32(0); e.u32(0); break; // oven: off, empty
+            default: return {};
+        }
+        (void)index;
+        return e.data;
+    }
+    // Tile::PlayerIsActualOwner: true outside any lock, else the governing lock's owner.
+    bool actual_owner(size_t index,int32_t user) const {
+        const auto controller=controlling_lock(index);
+        if(!controller) return true;
+        const auto lock=lock_at(*controller);
+        return !lock || lock->owner==user;
+    }
+    // Fossil drops spawned from an exposed rock that nobody has picked up (inventory bit 4).
+    std::set<uint32_t> fresh_fossils;
+    // FossilVersionOfRock @00775910 / RegularVersionOfFossilRock @007758b0.
+    static uint16_t fossil_of(uint16_t rock) {
+        switch(rock) { case 10: return 3918; case 944: return 3920; case 1538: return 3922;
+                       case 2492: return 3924; case 1134: return 3926; case 3930: return 3928; default: return 0; }
+    }
+    static uint16_t rock_of(uint16_t fossil) {
+        switch(fossil) { case 3918: return 10; case 3920: return 944; case 3922: return 1538;
+                         case 3924: return 2492; case 3926: return 1134; case 3928: return 3930; default: return 0; }
+    }
     // Authoritative serialized extras/parents; also used by the controlled door fixture.
     std::map<size_t,FixtureTile> fixture_tiles;
     // Lock extra flag byte: 0x01 ignore empty air, 0x10 disable music, 0x20 invisible
@@ -381,7 +505,11 @@ struct World {
         if(!stored) flags|=tree!=trees.end()?0x11:((door || provider!=provider_tiles.end())?1:0);
         data.u16(foreground.at(index)); data.u16(background.at(index)); data.u16(0); data.u16(flags);
         if(flags&2) data.u16(parent);
-        if(stored) data.raw(custom->second.extra);
+        if(stored && timed.count(index)) {
+            auto extra=custom->second.extra;
+            wire::put32(extra,timed_layout(extra)->first,timed_value(index,now));
+            data.raw(extra);
+        } else if(stored) data.raw(custom->second.extra);
         else if(door) {data.u8(1);data.str16("EXIT");data.u8(0);}
         else if(provider!=provider_tiles.end()) {data.u8(9);data.u32(provider_age(provider->second,now));}
         else if(tree!=trees.end()) {data.u8(4);data.u32(tree_age(tree->second,now));data.u8(tree->second.fruit);}
@@ -505,6 +633,60 @@ struct World {
         if(q>1) { if(rarity<31) q=(q*3)>>2; gems+=unsigned(random(int(q))); }
         spawn_gems(r,x,y,gems);
     }
+    struct Weighted { uint16_t item; int weight; };
+    uint16_t roll(const Weighted* rows,size_t n) {
+        int total=0; for(size_t i=0;i<n;++i) total+=rows[i].weight;
+        int pick=random(total);
+        for(size_t i=0;i<n;++i) { if(pick<rows[i].weight) return rows[i].item; pick-=rows[i].weight; }
+        return rows[n-1].item;
+    }
+    // Pinata_Item @005edcd0 (1820 weight): counts from RandomRange (exclusive upper bound).
+    std::pair<uint16_t,unsigned> pinata_item() {
+        static constexpr Weighted rows[]={{700,70},{702,70},{704,70},{706,70},{708,70},{1568,40},{712,200},{714,40},
+            {716,270},{720,100},{2632,100},{2630,100},{2634,70},{3598,100},{4672,200},{4724,40},{4726,70},{4728,70},{4736,70}};
+        const auto item=roll(rows,std::size(rows));
+        if(item==716 || item==2632 || item==3598) return {item,unsigned(random_range(1,6))};
+        if(item==2630) return {item,unsigned(random_range(1,3))};
+        return {item,1};
+    }
+    // Summer_Item @005ee8f0.
+    std::pair<uint16_t,unsigned> summer_item() {
+        static constexpr Weighted rows[]={{834,1000},{822,1000},{838,1000},{840,1000},{846,1000},{832,1000},{850,1000},
+            {442,1800},{848,500},{842,200},{844,200},{1680,100},{2856,1200},{2858,800},{2860,800},{2862,600},{3704,600},
+            {3742,600},{3740,600},{3698,300},{3700,300},{3702,300},{4804,1000},{4812,300},{4810,300}};
+        const auto item=roll(rows,std::size(rows));
+        if(item==846 || item==834) return {item,unsigned(random_range(1,5))};
+        if(item==442 || item==832 || item==850) return {item,unsigned(random_range(1,10))};
+        return {item,1};
+    }
+    // MysteryPinata_Convert @005ee760: the 37-pair table at 0x949100.
+    static uint16_t mystery_convert(uint16_t item) {
+        static constexpr std::pair<uint16_t,uint16_t> pairs[]={{716,1572},{330,1578},{900,1576},{1378,1576},{678,1574},
+            {1580,1586},{1568,710},{2632,2596},{1584,3596},{2634,3602},{1166,2642},{1738,2642},{2158,2642},{2160,2642},
+            {2162,2642},{2164,2642},{2166,2642},{2168,2642},{2438,2642},{2538,2642},{802,2636},{804,2636},{806,2636},
+            {808,2636},{810,2636},{812,2636},{604,2636},{2598,2604},{2600,2604},{2602,2604},{2606,2612},{2608,2612},
+            {2610,2612},{2614,2620},{2616,2620},{2618,2620},{3274,4660}};
+        for(const auto& [from,to]:pairs) if(from==item) return to;
+        return 0;
+    }
+    // HandleTileChangeRequest break dispatch (asm 5b25bd..5b27fd): Ultra Pinata 718 rolls
+    // Smash_Pinata @005ee590 (8 rolls), Summer Surprise 836 Smash_Summer_Surprise @005eef70
+    // (3 rolls), Mystery Pinata 1584 re-types the objects lying on its tile. The pinata
+    // achievement, Lucky Pinata Hat loot and ScatterItemsOnTile flinging are not implemented.
+    void pinata_rewards(Result& r,int x,int y,uint16_t broken) {
+        auto known=[&](uint16_t id) { return id<item_actions.size(); };
+        if(broken==718) for(int n=0;n<8;++n) { auto [item,count]=pinata_item(); if(known(item)) spawn_scattered(r,x,y,item,count); }
+        if(broken==836) for(int n=0;n<3;++n) { auto [item,count]=summer_item(); if(known(item)) spawn_scattered(r,x,y,item,count); }
+        if(broken==1584) for(auto& [uid,d]:drops) {
+            if(object_tile(d)!=size_t(y*100+x)) continue;
+            const auto to=mystery_convert(d.item);
+            if(!to || !known(to)) continue;
+            d.item=to;
+            auto b=wire::update(14,{},-3,int32_t(to)); wire::put32(b,12,uid);
+            wire::put_float(b,20,float(d.amount)); wire::put_float(b,28,d.x); wire::put_float(b,32,d.y);
+            r.packets.push_back(b);
+        }
+    }
     struct Damage { uint8_t amount=0; uint64_t expires=0; };
     std::map<size_t,Damage> damage;
     static uint64_t clock_ms() {
@@ -570,7 +752,8 @@ struct World {
             const auto& d=entry.second; w.u16(d.item); w.f32(d.x); w.f32(d.y); w.u8(d.amount); w.u8(0); w.u32(d.uid);
         }
         w.u32(weather);
-        for(int i=0;i<3;++i) w.u32(0);
+        w.u16(current_weather); w.u16(0); // second u16 pair of the footer: current weather
+        for(int i=0;i<2;++i) w.u32(0);
         // v28 appends six opaque bytes. Neutral private-world default.
         w.u32(0); w.u16(0);
         return w.data;
@@ -679,6 +862,22 @@ struct World {
                 const auto colour=n==0?"`2":std::find(std::begin(reds),std::end(reds),n)!=std::end(reds)?"`4":"`b";
                 r.broadcasts.push_back("{name} spun the wheel and got "+std::string(colour)+std::to_string(n)+"``!");
             }
+            if(fg==756 && first) {                           // ApplyEffectAfterPunchingTile: slots, 1 in 10
+                const bool win=random(10)==0;
+                r.broadcasts.push_back(win?"{name} `2wins at slots!``":"{name} `4loses at slots.``");
+                r.sounds.push_back(win?"audio/slot_win.wav":"audio/slot_lose.wav");
+            }
+            if((fg==1482 || fg==2252) && first) {            // ActivateSpecialTile @005a3fa0: clocks
+                // GetGrowtopiaTimeShortWithPM @004ef7f0: local time, hours above 12 lose 12
+                // (noon stays "12 ... AM"), unpadded hour, month and day.
+                const auto t=std::time(nullptr); std::tm local{};
+                localtime_s(&local,&t);
+                int hour=local.tm_hour; std::string half="AM";
+                if(hour>12) { hour-=12; half="PM"; }
+                char minutes[4]; std::snprintf(minutes,sizeof minutes,"%02d",local.tm_min);
+                r.bubbles.push_back("It's "+std::to_string(hour)+":"+minutes+" "+half+" on "
+                    +std::to_string(local.tm_mon+1)+"/"+std::to_string(local.tm_mday));
+            }
             state.amount=uint8_t(std::min(unsigned(limit),unsigned(state.amount)+hit));
             state.expires=now+uint64_t(item_reset_seconds[layer])*1000;
             // Subtype8 carries an increment, including the last hit, before removal.
@@ -688,15 +887,30 @@ struct World {
                     auto& flags=fixture_tiles[index].flags;
                     flags^=64;
                     if(fg==598) r.messages.push_back((flags&64)?"Dragon Gate opened.":"Dragon Gate closed.");
-                    if(fg==1276) r.messages.push_back((flags&64)?"Punch Jammer activated.":"Punch Jammer disabled.");
+                    // asm 5b2173: only the Signal Jammer reports its state, to the puncher.
+                    if(fg==226) r.messages.push_back((flags&64)?"Signal jammer enabled. This world is now `4hidden`` from the universe."
+                                                                :"Signal jammer disabled.  This world is `2visible`` to the universe.");
+                }
+                // asm 5b2111: an undamaged machine that survives the hit toggles the world's weather.
+                if(fg && first && fg<item_actions.size() && weather_action(item_actions[fg]) && machine_weather(fg)) {
+                    current_weather=machine_weather(fg)!=current_weather?machine_weather(fg):0;
+                    r.weather_changed=true;
                 }
                 r.event="DAMAGE item="+std::to_string(layer)+" tile="+std::to_string(x)+","+std::to_string(y)
                     +" damage="+std::to_string(state.amount)+"/"+std::to_string(limit);
                 return r;
             }
             damage.erase(size_t(y*100+x));
-            const uint16_t broken=layer; layer=0;
-            if(&layer==&fg) provider_tiles.erase(index);
+            const uint16_t broken=layer;
+            const bool exposed_fossil=&layer==&fg && broken<item_actions.size() && item_actions[broken]==90
+                && fixture_tiles.count(index) && (fixture_tiles.at(index).flags&0x40);
+            layer=0;
+            if(&layer==&fg) { provider_tiles.erase(index); timed.erase(index); r.broken=broken; r.broken_index=int(index); }
+            // asm 5b26dc: breaking the machine that set the current weather clears it.
+            if(&layer==&fg && broken<item_actions.size() && weather_action(item_actions[broken])
+               && machine_weather(broken) && machine_weather(broken)==current_weather) {
+                current_weather=0; r.weather_changed=true;
+            }
             if(&layer==&fg) {
                 // Keep area-lock parent metadata; discard the removed foreground's extra.
                 auto tile=fixture_tiles.find(index);
@@ -714,9 +928,14 @@ struct World {
                 const auto info=tree->second; trees.erase(tree);
                 if(info.spliced) { for(auto id:info.ingredients) if(id && random(4)>1) spawn_scattered(r,x,y,id,1); }
                 else if(random(4)>1) spawn_scattered(r,x,y,broken,1);
+            } else if(exposed_fossil) {
+                // SpawnObjectFromDestroyedTile @59d7e0: an exposed fossil rock drops one Fossil only.
+                spawn_scattered(r,x,y,3936,1);
+                fresh_fossils.insert(last_uid);
             } else {
                 smash_rewards(r,x,y,broken);
                 essence_and_day_block(r,x,y,broken);
+                pinata_rewards(r,x,y,broken);
                 r.xp=break_xp(broken);
             }
             r.event="BREAK item="+std::to_string(broken)+" tile="+std::to_string(x)+","+std::to_string(y)+" drop="+std::to_string(last_uid);
@@ -865,10 +1084,15 @@ struct World {
             }
             // Tile types without serialized extra data. Tools, clothing, seeds,
             // doors, signs and locks require their own gameplay/extra handlers.
+            // Families added from world-tiles.md section 9: checkpoints 27, pinatas 35,
+            // weather machines 41/81/89, steam 69/70/71/79, fossil rocks 90, camera 50,
+            // Giving Tree 67/68, VIP 84, prep station 91, storage 97 and ovens 98.
             switch(action) {
                 case 6: case 7: case 9: case 11: case 12: case 14: case 16:
                 case 17: case 18: case 21: case 22: case 23: case 24: case 25:
-                case 28: case 29: case 36: case 136: break;
+                case 28: case 29: case 36: case 136:
+                case 27: case 35: case 41: case 50: case 67: case 68: case 69: case 70: case 71:
+                case 79: case 81: case 84: case 89: case 90: case 91: case 97: case 98: break;
                 default: r.event="REJECT place: item requires special gameplay"; return r;
             }
             if(const auto problem=placement_problem(index,uint16_t(item),user); !problem.empty()) {
@@ -897,6 +1121,11 @@ struct World {
                 auto& tile=fixture_tiles[index]; tile.extra={8,0}; tile.flags|=1;
                 r.packets.push_back(lock_update(index,now));
             }
+            if(const auto extra=initial_extra(action,index); extra && &layer==&fg) {
+                auto& tile=fixture_tiles[index]; tile.extra=*extra; tile.flags|=1;
+                if(timed_layout(tile.extra)) timed[index]={now,0};
+                r.packets.push_back(lock_update(index,now));
+            }
             r.inventory_changed=true;
             r.event="PLACE item="+std::to_string(item)+" tile="+std::to_string(x)+","+std::to_string(y);
         }
@@ -913,7 +1142,8 @@ struct World {
         // No reach validation. Client subtype 14 adds the removed object's count
         // to the matching local avatar's inventory; don't send an extra delta.
         auto b=wire::update(14,{},int32_t(actor),int32_t(uid)); wire::put32(b,12,UINT32_MAX);
-        r.packets.push_back(b); drops.erase(i); r.inventory_changed=true;
+        r.picked_item=i->second.item; r.picked_amount=i->second.amount;
+        r.packets.push_back(b); drops.erase(i); fresh_fossils.erase(uid); r.inventory_changed=true;
         r.event="PICKUP UID="+std::to_string(uid); return r;
     }
     Result command(const std::string& text,Inventory& inventory,uint32_t item_count,float x,float y,

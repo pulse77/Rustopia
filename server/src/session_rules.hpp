@@ -76,10 +76,26 @@ inline void count_creation(const Session& s,const std::string& name,bool existed
 }
 
 // --- 5.2 AddClient @005a9f00 and RemoveClient @005a1630 lines -------------------
+// An enabled jammer (tile flag 0x40) anywhere in the current world.
+inline bool jammer_active(uint16_t item) {
+    const auto& g=room().game;
+    for(const auto& [index,tile]:g.fixture_tiles) if(g.foreground[index]==item && (tile.flags&0x40)) return true;
+    return false;
+}
+// AddClient world tags in the reference order: NOPUNCH (Punch Jammer), then JAMMED (Signal Jammer).
+inline std::string world_tags() {
+    std::vector<std::string> tags;
+    if(jammer_active(1276)) tags.push_back("`2NOPUNCH``");
+    if(jammer_active(226)) tags.push_back("`4JAMMED``");
+    if(tags.empty()) return "";
+    std::string text=" `0[``";
+    for(size_t i=0;i<tags.size();++i) text+=(i?", ":"")+tags[i];
+    return text+"`0]``";
+}
 inline void entered(ENetPeer* peer,Session& s) {
     const auto others=room().players.size()-1;
     if(travel::world()!="BUYWINGS")
-        say(peer,"World `w"+travel::world()+"`` entered.  There are `w"+std::to_string(others)
+        say(peer,"World `w"+travel::world()+"``"+world_tags()+" entered.  There are `w"+std::to_string(others)
             +"`` other people here, `w"+std::to_string(online())+"`` online.");
     if(const auto lock=room().game.world_lock()) if(const auto info=room().game.lock_at(*lock)) {
         const auto me=int32_t(s.user_id());
@@ -184,7 +200,9 @@ inline void private_msg(ENetPeer* peer,Session& s,std::string target,const std::
     const bool shadow=body==state.last || looks_like_bot(body);
     state.last=body;
     if(!shadow && !found.s->ignored.count(s.id)) {
-        say(found.peer,"`6>> Private msg from `$"+s.name+"`` (`$in "+travel::world()+"``) : "+body);
+        // OnMessage: a Signal Jammer hides the sender's world.
+        const auto where=jammer_active(226)?std::string("`4JAMMED!``"):"`$in "+travel::world()+"``";
+        say(found.peer,"`6>> Private msg from `$"+s.name+"`` ("+where+") : "+body);
         auto& theirs=social_state[found.s->user_id()];
         theirs.last_from=s.user_id(); theirs.from_world=travel::world();
     }
@@ -222,7 +240,8 @@ inline void broadcast(ENetPeer* peer,Session& s,const std::string& kind,const st
     s.mock_gems-=cost; mine.last_broadcast=now();
     call(peer,{V::str("OnSetBux"),V::uint(s.mock_gems)});
     const std::string label=kind=="SB"?"`5Super-Broadcast``":kind=="CB"?"`#Custom Broadcast to "+std::to_string(receivers.size())+"``":"Broadcast";
-    const auto line="`w** <"+label+"> from `$"+s.name+"`` (in `$"+travel::world()+"``) ** :`` `#"+text;
+    const auto shown=jammer_active(226)?std::string("`4JAMMED"):travel::world();
+    const auto line="`w** <"+label+"> from `$"+s.name+"`` (in `$"+shown+"``) ** :`` `#"+text;
     for(auto& [other,player]:receivers) {
         say(other,line);
         if(kind=="SB") sound(other,"audio/beep.wav");

@@ -122,11 +122,13 @@ static void send_bytes(ENetPeer* peer, const wire::Bytes& bytes) {
 
 #include "app_ping.hpp"
 #include "session.hpp"
+#include "autosave.hpp"
 #include "world_store_test.hpp"
 #include "player_store_test.hpp"
 #include "self_test.hpp"
 #include "side_systems_test.hpp"
 #include "dialogs_test.hpp"
+#include "families_test.hpp"
 
 static std::string capture_context(const Session& s) {
     const auto inventory = s.inventory.serialize();
@@ -343,7 +345,7 @@ int main(int argc, char** argv) {
             if(options.data_dir.empty()) options.data_dir=(base/"GrowtopiaRewrite/server").string();
         }
     } catch (const std::exception& e) { std::cerr << e.what() << '\n'; usage(); return 1; }
-    if(options.self_test) { transport_test(); world_store_test(); player_store_test(); side_self_test(); if(int failed=self_test()) return failed; return dialogs_test(); }
+    if(options.self_test) { transport_test(); world_store_test(); player_store_test(); side_self_test(); if(int failed=self_test()) return failed; if(int failed=dialogs_test()) return failed; return families_test(); }
     wire::Items items;
     try {
         if(!options.assets_path.empty()) {
@@ -359,6 +361,7 @@ int main(int argc, char** argv) {
         worlds.configure(items);
         side::configure(items);
         if(side::verify_catalog(items.names)) throw std::runtime_error("Side-system item ids do not match the catalog");
+        if(families::verify_catalog(items.names)) throw std::runtime_error("Tile-family item ids do not match the catalog");
         log("Catalog v"+std::to_string(items.version)+" records="+std::to_string(items.count)
             +" hash="+std::to_string(items.checksum)+" recipes="+std::to_string(worlds.base.splice_recipes.size())
             +" clothing-mods="+std::to_string(character_state::grants.size())+"/"
@@ -431,7 +434,6 @@ int main(int argc, char** argv) {
         worlds.save();
         for(const auto& entry:sessions) player_store::save(worlds.root,entry.second);
     };
-    auto next_save=gameplay::World::clock_ms()+5000;
     ENetEvent event{};
     int exit_code = 0;
     try {
@@ -447,6 +449,7 @@ int main(int argc, char** argv) {
             if(!room.empty_since) room.empty_since=now;
             if(it->first=="TEST" || it->first=="BUYWINGS" || now-room.empty_since<120000) { ++it; continue; }
             if(room.dirty) world_store::save(worlds.file(it->first),room.game,room.specials);
+            autosave::pacer.written.erase(it->first);
             if(worlds.active==&room) worlds.select("");
             log("WORLD_UNLOAD "+it->first);
             it=worlds.rooms.erase(it);
@@ -462,15 +465,13 @@ int main(int argc, char** argv) {
             playmod_manager::tick(now);
         }
         side::tick(now);
+        families::tick(now);
         for(auto& [peer,session]:sessions) {
             if(session.phase!=Phase::world || peer->state!=ENET_PEER_STATE_CONNECTED) continue;
             auto& ping=pings[peer];
             if(now>=ping.next) send_bytes(peer,ping.request(now));
         }
-        if(now>=next_save) {
-            save_all();
-            next_save=now+5000;
-        }
+        autosave::tick(autosave::pacer,now,worlds,sessions);
         if (result == 0) continue;
         auto current=sessions.find(event.peer);
         if(current!=sessions.end()) worlds.select(current->second.world_name);

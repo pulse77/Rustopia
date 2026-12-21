@@ -159,6 +159,10 @@ static bool side_join_filter(ENetPeer*,Session&,std::string&);
 static bool side_forced_world(const Session&,const std::string&);
 static void side_on_enter(ENetPeer*,Session&);
 static void side_on_leave(ENetPeer*,Session&);
+// Tile-family hooks (tile_families.hpp).
+static void families_on_enter(ENetPeer*,Session&);
+static void families_on_leave(ENetPeer*,Session&);
+static void families_camera_drop(const Session&,unsigned,unsigned);
 static std::string side_wrench_extra(const Session&,const Session&);
 static std::string side_chat_filter(const Session&,const std::string&);
 #include "modern_trade.hpp"
@@ -188,6 +192,7 @@ static void leave_players(ENetPeer* peer) {
     auto found=room().players.find(peer);
     if(found==room().players.end()) return;
     side_on_leave(peer,*found->second);
+    families_on_leave(peer,*found->second);
     auto id=found->second->id;
     found->second->world_name.clear();
     const auto* leaving=found->second;
@@ -333,6 +338,7 @@ static void transfer(ENetPeer* peer,Session& s,std::string name,std::string door
         wire::Variant::str("World `wBUYWINGS `0[```9Trade``, `2NOPUNCH``, `2IMMUNE``, `2NOWAR``, `2ANTIGRAVITY```0]`` `` entered.")});
     progress::on_join(peer,s);
     side_on_enter(peer,s);
+    families_on_enter(peer,s);
     log("PLAYER_JOIN id="+std::to_string(s.id)+" players="+std::to_string(room().players.size()));
 }
 static bool lock_reach(const Session& s,int x,int y) {
@@ -713,7 +719,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
     if(subtype==7 && s.phase==Phase::world && n==60) {
         const auto x=wire::at32(p+48),y=wire::at32(p+52);
         if(room().game.foreground[size_t(y*100+x)]==6 && social::near_tile(s,x,y)) world_menu(peer,s);
-        else if(!dialogs::activate(peer,s,x,y)) social::activate(peer,s,x,y);
+        else if(!dialogs::activate(peer,s,x,y) && !families::activate(peer,s,x,y)) social::activate(peer,s,x,y);
         return;
     }
     if(subtype==10 && s.phase==Phase::world && n==60) {
@@ -731,6 +737,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
     if(subtype==3 && s.phase==Phase::world && n==60 && travel::world()=="BUYWINGS" && wire::at32(p+24)==18) {
         say(peer,"This fixture world has NOPUNCH enabled."); return;
     }
+    if(subtype==3 && n==60 && s.phase==Phase::world && families::tile(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52))) return;
     if(subtype==3 && n==60 && s.phase==Phase::world && side::tile_action(peer,s,wire::at32(p+24),int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)))) return;
     if(subtype==3 && n==60 && s.phase==Phase::world && social::tile_tool(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52),wire::at32(p+16)&16)) return;
     if((subtype==3 || subtype==11) && s.phase==Phase::world && n==60) {
@@ -791,6 +798,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
             call(peer,{wire::Variant::str("OnSetBux"),wire::Variant::uint(s.mock_gems)});
         }
         if(result.xp) gain_xp(peer,s,result.xp);
+        families::after_edit(peer,s,result);
         progress::after_result(peer,s,result);
         return;
     }
