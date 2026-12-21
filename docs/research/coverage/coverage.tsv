@@ -16664,11 +16664,11 @@ Tile	CheckHideFloatingItem	0x140cc5d00				0
 Tile	Clear	0x140cc5da0	0x1406944d0			0		
 Tile	CopyDataFrom	0x140cc5e80	0x1406945b0 0x140694600?			0		
 Tile	CopyLock	0x140cc6120				0		
-Tile	DeathByMe	0x140cc6150	0x140694870	0x140292c14?	cited	2	avatar.rs:699 touched_deadly	
+Tile	DeathByMe	0x140cc6150	0x140694870	0x140292c14?	missing	2	avatar.rs:699 touched_deadly	5.43 0x140cc6150: stamps the tile death time (game timer) when IsDeadlyBlockWithEffectsOnDeath (0x140c990b0: Deamon Crystal, Undersea Mine). The time feeds a death effect on the tile that this client does not draw; avatar.rs 699 notes it (review 2026-12-21, static)
 Tile	DeserializeExtraData	0x140cc6180		0x140293cb8?		0		
 Tile	DidBGEffectJustEnd	0x140cc63d0				0		
 Tile	DidEffectJustEnd	0x140cc6430	0x140694d60?			0		
-Tile	DoesWorldRectCollide	0x140cc6490	0x140694db0	0x14028f840?	cited	1	hazards.rs:92 overlaps_tile	
+Tile	DoesWorldRectCollide	0x140cc6490	0x140694db0	0x14028f840?	covered	1	hazards.rs:92 overlaps_tile	5.43 0x140cc6490: strict overlap (< and >, no touching edges) of the tile world rect. Rust hazards.rs overlaps_tile (review 2026-12-21, static)
 Tile	GetCenterInWorldCoordinates	0x140cc64d0	0x140694e10	0x14028f920?		0		
 Tile	GetEffectTimeLeft	0x140cc6520	0x140694e60?	0x14029dc4c?		0		
 Tile	GetExtra	0x140bb0ea0				0		
