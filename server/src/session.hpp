@@ -693,6 +693,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
         s.x=x; s.y=y;
         // Damage flags: 0x40 lava/fire, 0x10000 (1.0). Pool 5, healed after 3 s.
         const auto state_flags=wire::at32(p+16);
+        if(state_flags&(0x40|0x10000)) adventure::on_damage(peer,s);
         if(((state_flags&0x40) && session_rules::damage(s,session_rules::lava_damage))
            || ((state_flags&0x10000) && session_rules::damage(s,1.f))) {
             begin_death(s,"lava");
@@ -707,6 +708,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
         if(!s.activity) { log("CLIENT_ACTIVITY after world/spawn (rendering still requires game confirmation)"); s.activity=true; }
         return; // Sender simulates locally; other clients consume the relayed receiver state.
     }
+    if(subtype==3 && n==60 && s.phase==Phase::world && wire::at32(p+24)==32 && adventure::wrench(peer,s,int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)))) return;
     if(subtype==3 && n==60 && s.phase==Phase::world && dialogs::handle_tile(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52))) return;
     if(subtype==3 && n==60 && s.phase==Phase::world && wire::at32(p+24)==32 && wire::at32(p+48)==53 && wire::at32(p+52)==24 && room().game.foreground[2453]==696) {
         const auto flags=room().game.fixture_tiles[2453].flags;
@@ -716,7 +718,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
     if(subtype==7 && s.phase==Phase::world && n==60) {
         const auto x=wire::at32(p+48),y=wire::at32(p+52);
         if(room().game.foreground[size_t(y*100+x)]==6 && social::near_tile(s,x,y)) world_menu(peer,s);
-        else if(!dialogs::activate(peer,s,x,y)) social::activate(peer,s,x,y);
+        else if(!dialogs::activate(peer,s,x,y) && !adventure::activate(peer,s,int(x),int(y))) social::activate(peer,s,x,y);
         return;
     }
     if(subtype==10 && s.phase==Phase::world && n==60) {
