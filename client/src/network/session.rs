@@ -2710,7 +2710,8 @@ impl Session {
             .ok_or("selected item missing metadata")?;
         let wrench = id == 32;
         let consumable = crate::interaction::consumable(item.action);
-        if consumable && self.clock < self.next_consumable {
+        let reuse_delayed = crate::interaction::reuse_delayed(item.action);
+        if reuse_delayed && self.clock < self.next_consumable {
             return Ok(false);
         }
         // Native consumables send use attempts even in another player's world.
@@ -2724,7 +2725,7 @@ impl Session {
         if id != 18
             && !wrench
             && !special_request
-            && !consumable
+            && !reuse_delayed
             && !crate::interaction::placeable(item.action, self.profile.modern())
         {
             return Err(
@@ -2769,7 +2770,7 @@ impl Session {
                 crate::avatar::PunchStart::Charging => return Ok(false),
             }
         }
-        if id != 18 && !wrench && !consumable {
+        if id != 18 && !wrench && !reuse_delayed {
             let existing = &world.tiles[i];
             let occupied = if crate::interaction::background(item.action) {
                 existing.background != 0
@@ -2823,8 +2824,8 @@ impl Session {
             packet[16] |= 0x10;
         }
         self.outgoing.push_back(packet);
-        if consumable {
-            // Windows1401bc6c8: shared special-use deadline = tick+0x14d.
+        if reuse_delayed {
+            // Windows1401bc6c8 / 5.63 14057c130: shared special-use deadline = tick+0x14d.
             self.next_consumable = self.clock + Duration::from_millis(333);
         }
         // Ordinary reload remains0.2 seconds; consumables use their separate gate above.
@@ -2842,7 +2843,9 @@ impl Session {
                 player.begin_build_with_action(tile, id, action, &mut self.avatars.effects);
             }
         }
-        self.next_edit = self.clock + Duration::from_millis(if consumable { 80 } else { 200 });
+        // 5.63 14057c994 / 14057d47b: the five reuse-delayed actions also pass the 80 ms
+        // CanSendAnimPacketAgain gate and then RequestTileChange (14057d5b1), like consumables.
+        self.next_edit = self.clock + Duration::from_millis(if reuse_delayed { 80 } else { 200 });
         self.interaction_hint.clear();
         Ok(true)
     }

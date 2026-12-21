@@ -407,6 +407,25 @@ fn consumable_callback(s: &mut Session, args: &[wire::Variant]) -> Result<(), St
 }
 
 #[test]
+fn clothes_and_chemicals_share_the_consumable_reuse_delay() {
+    // 5.63 14057c969: actions 8, 20, 37, 107 and 129 pass one 333 ms CanUseItemAgain deadline.
+    let mut s = session();
+    let db = Arc::make_mut(s.items.as_mut().unwrap());
+    db.records[99].action = 20;
+    db.records[100].action = 37;
+    receive(&mut s, &inventory_packet(&[(18, 1, 0), (99, 1, 0), (100, 1, 0)]));
+    s.world.as_mut().unwrap().tiles[26].foreground = 2;
+    s.inventory.select(99);
+    assert!(s.edit_tile([2, 3]).unwrap());
+    s.take_outgoing().unwrap();
+    s.inventory.select(100);
+    s.tick(Duration::from_millis(332)).unwrap();
+    assert!(!s.edit_tile([2, 3]).unwrap());
+    s.tick(Duration::from_millis(333)).unwrap();
+    assert!(s.edit_tile([2, 3]).unwrap());
+}
+
+#[test]
 fn consumables_share_repeat_gate_across_item_switches_and_debit_only_on_delta() {
     let mut s = session();
     let db = Arc::make_mut(s.items.as_mut().unwrap());

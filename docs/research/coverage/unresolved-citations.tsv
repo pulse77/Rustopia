@@ -90,8 +90,8 @@ hazards.rs	104	timed_frame	5.62	0x140a55894	no 5.62 name map
 hazards.rs	104	timed_frame	5.62	0x140a560b7	no 5.62 name map
 hazards.rs	162	spring	5.62	0x140b03240	no 5.62 name map
 hazards.rs	285	process_center_tile	5.62	0x140a65fc9	no 5.62 name map
-interaction.rs	83	can_punch_or_build_now	5.43	0x14057c218	not a game function
-interaction.rs	303	switches_on_hit	unknown	0x14028fcd8	version not stated
+interaction.rs	90	can_punch_or_build_now	5.43	0x14057c218	not a game function
+interaction.rs	310	switches_on_hit	unknown	0x14028fcd8	version not stated
 interaction_effects.rs	43	new	unknown	0x14015f718	version not stated
 interaction_effects.rs	43	new	unknown	0x140163b38	version not stated
 interaction_effects.rs	43	new	unknown	0x140169e74	version not stated

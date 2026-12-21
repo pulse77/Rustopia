@@ -59,6 +59,13 @@ pub fn consumable(action: u8) -> bool {
     action == 8
 }
 
+/// 5.63 HandleTouchAtWorldCoordinates 14057c969: consumables (8), clothes (20), chemicals
+/// (37), ancestral items (107) and root cuttings (129) pass LevelTouchComponent::CanUseItemAgain
+/// (14057c130), one 333 ms deadline shared by all of them, before the touch goes on.
+pub fn reuse_delayed(action: u8) -> bool {
+    matches!(action, 8 | 20 | 37 | 107 | 129)
+}
+
 /// Windows1401bb140: special ray items extend the build rectangle (`build`, native 64)
 /// by 32, or 96 with clothing 0x12e8. Equipment getter140246ce0 returns avatar+33c;
 /// its +10 is wire clothing slot5. Build-range modifiers come from the caller.
