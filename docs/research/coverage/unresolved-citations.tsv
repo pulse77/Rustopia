@@ -133,9 +133,9 @@ sound.rs	128	tile_hit	5.63	0x140564932	no function
 sound.rs	157	tile_change	5.63	0x1405650c7	no function
 sound.rs	193	tree	5.63	0x140566057	no function
 sound.rs	207	jumper	5.63	0x141b14b48	no function
-swimming.rs	50	land	5.62	0x140b06b40	no 5.62 name map
-swimming.rs	63	enter_water	5.63	0x141b14790	no function
-swimming.rs	145	climbs	5.62	0x140b01f10	no 5.62 name map
+swimming.rs	52	land	5.62	0x140b06b40	no 5.62 name map
+swimming.rs	65	enter_water	5.63	0x141b14790	no function
+swimming.rs	147	climbs	5.62	0x140b01f10	no 5.62 name map
 tile_visuals.rs	169	rainbow_color	5.63	0x14046c1a0	FUN_14046c1a0
 tile_visuals.rs	176	rainbow_color	5.63	0x14046c1a0	FUN_14046c1a0
 tile_visuals.rs	403	timed_world_frame	5.62	0x140a65df4	no 5.62 name map
@@ -151,7 +151,7 @@ weather_draw.rs	37	strip_x	2.994	0x14012d6dc	FUN_14012d6dc
 weather_draw.rs	83	render	2.994	0x140145528	FUN_140145528
 weather_draw.rs	164	op	2.994	0x14012d6dc	FUN_14012d6dc
 world.rs	241	is_world_lock	5.43	0x14066aa28	not a game function
-world.rs	550	solid_for	5.62	0x140c85090	no 5.62 name map
+world.rs	559	solid_for	5.62	0x140c85090	no 5.62 name map
 world_hud.rs	304	selected	5.63	0x140577855	FUN_140577790
 world_hud.rs	650	slot	5.63	0x140576fbb	no function
 world_hud.rs	1302	packet_40_offers_an_item_to_the_first_empty_slot_except_clothes	5.63	0x140565ebd	no function

@@ -383,6 +383,15 @@ pub fn is_world_lock(id: u16) -> bool {
             | 16014
     )
 }
+/// `World::GetPunchJammerTile` (5.63 140ed71f0, World+0x350) with its toggle bit 0x40. The
+/// tile is item 1276, Punch Jammer (Tile::OnTileCreated 5.63 14069aa0a); 226 is the Signal
+/// Jammer. Each new jammer replaces the stored tile, so the last in map order counts after a
+/// load. Not modelled: removing any jammer clears the stored tile (UnregisterIfNeeded
+/// 14069d0d4) even while another remains.
+pub fn punch_jammer_on(world: &World) -> bool {
+    world.tiles.iter().rfind(|t| t.foreground == 1276).is_some_and(|t| t.flags & 0x40 != 0)
+}
+
 /// The native list is the same for every profile; the profile argument is kept for callers.
 pub fn is_world_lock_for_profile(id: u16, _profile: ProtocolVersion) -> bool {
     is_world_lock(id)
@@ -1213,6 +1222,18 @@ impl<'a> Reader<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn the_punch_jammer_is_item_1276_and_the_last_one_counts() {
+        let mut w = World::parse(&fixture(), &items()).unwrap();
+        w.tiles[10].foreground = 226; // Signal Jammer
+        w.tiles[10].flags = 0x40;
+        assert!(!punch_jammer_on(&w));
+        w.tiles[20].foreground = 1276;
+        w.tiles[20].flags = 0x40;
+        assert!(punch_jammer_on(&w));
+        w.tiles[30].foreground = 1276;
+        assert!(!punch_jammer_on(&w), "a later jammer that is off replaces the earlier one");
+    }
     #[test]
     fn tree_clock_retains_fractional_seconds_and_loaded_age() {
         use std::time::Duration;

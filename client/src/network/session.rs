@@ -1524,7 +1524,7 @@ impl Session {
         let Ok(index) = crate::interaction::index(world, tile) else {
             return Ok(());
         };
-        let jammed = world.tiles.iter().find(|t| t.foreground == 226).is_some_and(|t| t.flags & 0x40 != 0);
+        let jammed = crate::world::punch_jammer_on(world);
         let Some(local) = self.avatars.actors.get_mut(&local_id) else {
             return Ok(());
         };
