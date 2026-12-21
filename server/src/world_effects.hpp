@@ -177,8 +177,9 @@ inline bool plant_egg(ENetPeer* peer,Session& s,unsigned index,uint16_t item) { 
     return true;
 }
 // Called by World::edit when a foreground breaks; true replaces the ordinary drops.
-inline bool egg_drops(gameplay::World& g,gameplay::Result& r,int x,int y,uint16_t broken,const wire::Bytes& e) {
+inline bool egg_drops(gameplay::World& g,gameplay::Result& r,int x,int y,uint16_t broken) {
     if(broken!=bunny_egg) return false;
+    const auto& e=g.broken_extra;
     const auto eggs=e.size()>=5 && e[0]==kind_egg?wire::at32(e.data()+1):0;
     const auto prize=egg_prize(eggs,[](int n) { return side::random(n); });
     if(!prize) r.credits.push_back({'e',0});

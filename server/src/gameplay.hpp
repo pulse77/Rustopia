@@ -190,9 +190,10 @@ struct World {
     // Captured modern TX264/RX268-269: Lava + Cave Background -> Lava Rock.
     // Refusal text for a holiday-only splice result (item flag 0x4000); set by growch.hpp.
     inline static std::string (*holiday_splice)(int)=nullptr;
-    // Set by tiles_machines.hpp. A true result replaces the ordinary drops; the
-    // last argument of break_drops is the broken tile's extra data.
-    inline static bool (*break_drops)(World&,Result&,int,int,uint16_t,const wire::Bytes&)=nullptr;
+    // Set by tiles_machines.hpp. A true result replaces the ordinary drops.
+    inline static bool (*break_drops)(World&,Result&,int,int,uint16_t)=nullptr;
+    // What stood on the foreground broken last: flags, extra data and running clock.
+    uint16_t broken_flags=0; wire::Bytes broken_extra; uint32_t broken_clock=0;
     inline static bool (*provider_drops)(World&,Result&,int,int,uint16_t,unsigned)=nullptr;
     inline static uint16_t (*secret_splice)(World&,Result&,size_t,uint16_t,uint16_t)=nullptr;
     std::map<std::pair<uint16_t,uint16_t>,uint16_t> splice_recipes{{{5,15},381}};
@@ -293,12 +294,12 @@ struct World {
     // Current weather (World+0x78), sent with OnSetCurrentWeather; `weather` is the base.
     uint16_t current_weather=0;
     // Extras whose u32 the client keeps counting (TileExtra::GetGrowth @00796290):
-    // Giving Tree 28 counts up at byte 2; Steam Engine 38 and Fossil Prep 50 count down at byte 1.
+    // Giving Tree 28 counts up at byte 2; Forge 27, Steam Engine 38 and Fossil Prep 50 count down at byte 1.
     struct Timed { uint64_t since=0; uint32_t base=0; };
     std::map<size_t,Timed> timed;
     static std::optional<std::pair<size_t,bool>> timed_layout(const wire::Bytes& e) {
         if(e.size()==7 && e[0]==28) return std::make_pair(size_t(2),false);
-        if(e.size()==5 && (e[0]==38 || e[0]==50)) return std::make_pair(size_t(1),true);
+        if(e.size()==5 && (e[0]==27 || e[0]==38 || e[0]==50)) return std::make_pair(size_t(1),true);
         if(e.size()==6 && e[0]==26) return std::make_pair(size_t(2),false); // Solar Collector
         if(e.size()==5 && e[0]==57) return std::make_pair(size_t(1),false); // Geiger Charger
         return {};
@@ -344,11 +345,13 @@ struct World {
             case 40: e.u8(10); e.u32(0); e.u8(0x7f); break;                           // Achievement Block, blank
             case 54: e.u8(18); e.u8(0); e.u32(0); break;                              // Xenonite Crystal, nothing forced or blocked
             case 63: e.u8(25); e.u8(0); e.u32(0); break;                              // Fish Tank Port
+            case 66: e.u8(27); e.u32(0); break;                                       // Forge, degrees
             case 65: e.u8(26); e.u8(0x18); e.u32(0); break;                           // Solar Collector, planting and splicing
             case 76: e.u8(35); e.u32(0); e.str16(""); break;                          // Art Canvas
             case 77: e.u8(36); e.str16(""); e.u32(0); e.u32(0); e.u32(0); break;      // Battle Pet Cage
             case 87: e.u8(47); e.str16(""); e.u32(0); e.u8(0); break;                 // fish mount
             case 88: e.u8(48); e.str16(""); for(int n=0;n<4;++n) e.u32(0); e.u16(0); e.u16(0); e.u16(0); e.u32(0); break; // portrait
+            case 93: e.u8(52); break;                                                 // Howler, settings stay here
             case 92: e.u8(51); break;                                                 // DNA Processor, contents stay here
             case 99: e.u8(56); e.str16(""); e.u32(100); break;                        // Audio Gear and Racks
             case 100: e.u8(57); e.u32(0); break;                                      // Geiger Charger
@@ -937,7 +940,8 @@ struct World {
             const uint16_t broken=layer;
             const bool exposed_fossil=&layer==&fg && broken<item_actions.size() && item_actions[broken]==90
                 && fixture_tiles.count(index) && (fixture_tiles.at(index).flags&0x40);
-            const wire::Bytes broken_extra=&layer==&fg && fixture_tiles.count(index)?fixture_tiles.at(index).extra:wire::Bytes{};
+            broken_flags=0; broken_extra.clear(); broken_clock=timed_value(index,now);
+            if(const auto old=fixture_tiles.find(index); &layer==&fg && old!=fixture_tiles.end()) { broken_flags=old->second.flags; broken_extra=old->second.extra; }
             const bool front=&layer==&fg;
             layer=0;
             if(&layer==&fg) { provider_tiles.erase(index); timed.erase(index); r.broken=broken; r.broken_index=int(index); }
@@ -967,7 +971,7 @@ struct World {
                 // SpawnObjectFromDestroyedTile @59d7e0: an exposed fossil rock drops one Fossil only.
                 spawn_scattered(r,x,y,3936,1);
                 fresh_fossils.insert(last_uid);
-            } else if(front && break_drops && break_drops(*this,r,x,y,broken,broken_extra)) {
+            } else if(front && break_drops && break_drops(*this,r,x,y,broken)) {
                 r.xp=break_xp(broken);
             } else {
                 smash_rewards(r,x,y,broken);
@@ -1138,7 +1142,7 @@ struct World {
                 case 27: case 35: case 41: case 50: case 67: case 68: case 69: case 70: case 71:
                 case 79: case 81: case 82: case 84: case 89: case 90: case 91: case 97: case 98:
                 // display_tiles.hpp and machines.hpp
-                case 40: case 54: case 58: case 63: case 65: case 76: case 77: case 87: case 88: case 92: case 99: case 100:
+                case 40: case 54: case 58: case 63: case 65: case 66: case 76: case 77: case 87: case 88: case 92: case 93: case 99: case 100:
                 case 103: case 104: case 105: case 106: break;
                 default: r.event="REJECT place: item requires special gameplay"; return r;
             }
