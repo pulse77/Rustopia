@@ -387,6 +387,25 @@ impl Inventory {
     }
 
     /// A pickup (5.63 packet 14, 0x1405672cd) re-sorts the list when it opens a new stack.
+    /// 5.43 PlayerItems::CanFitItem 140cb82a0 (5.63 140685930), the pickup gate in
+    /// GameLogicComponent::OnActivateObject: currencies and items 1626 and 5996 always fit;
+    /// an existing stack fits while it is below its maximum (never for a pet fish, type 64),
+    /// whatever the dropped amount; a new item needs a free backpack slot.
+    pub fn can_fit(&self, id: u16, items: &ItemDatabase) -> bool {
+        if currency(id) || matches!(id, 1626 | 5996) {
+            return true;
+        }
+        if id != 0 {
+            let Some(item) = items.records.get(id as usize) else {
+                return false;
+            };
+            if let Some(stack) = self.stacks.get(&id) {
+                return item.action != 64 && stack.amount < item.max_amount;
+            }
+        }
+        self.stacks.len() < self.capacity as usize
+    }
+
     pub fn pick_up(&mut self, id: u16, amount: u8, items: &ItemDatabase) -> Result<(), String> {
         let new = self.quantity(id) == 0;
         self.add(id, amount, items)?;
@@ -673,6 +692,25 @@ pub fn clear_quick_slots(slots: &mut QuickSlots, id: u16) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pickup_fits_while_the_stack_is_below_its_maximum_whatever_the_drop() {
+        // 5.43 PlayerItems::CanFitItem 140cb82a0.
+        let mut db = items();
+        let mut inventory = Inventory { capacity: 1, ..Default::default() };
+        assert!(inventory.can_fit(2, &db));
+        inventory.add(2, 199, &db).unwrap();
+        // 199 + any drop still fits: the server gives what it can.
+        assert!(inventory.can_fit(2, &db));
+        inventory.add(2, 1, &db).unwrap();
+        assert!(!inventory.can_fit(2, &db));
+        // A new item needs a free slot; gems and items 1626/5996 always fit.
+        assert!(!inventory.can_fit(4, &db));
+        assert!(inventory.can_fit(112, &db) && inventory.can_fit(1626, &db));
+        db.records[2].action = 64;
+        inventory.stacks.get_mut(&2).unwrap().amount = 1;
+        assert!(!inventory.can_fit(2, &db));
+    }
 
     #[test]
     fn tab_swaps_quick_slot_zero_between_fist_and_wrench() {

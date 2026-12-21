@@ -107,11 +107,11 @@ inventory.rs	45	-	unknown	0x140567320	version not stated
 inventory.rs	49	default	5.63	0x140565ebd	no function
 inventory.rs	172	read_for_profile	5.63	0x140566f97	no function
 inventory.rs	290	sort	5.63	0x1405739f0	FUN_1405739f0
-inventory.rs	302	pick_up	5.63	0x1405672cd	no function
-inventory.rs	309	pick_up	5.63	0x140567320	no function
-inventory.rs	436	update_quick_slots_with_used_item	5.43	0x1405522f0	not a game function
-inventory.rs	474	fill_blank_quick_slots	5.63	0x140686200	FUN_140686200
-inventory.rs	499	remove_illegal_quick_slots	5.63	0x140687d60	no function
+inventory.rs	302	can_fit	5.63	0x1405672cd	no function
+inventory.rs	328	pick_up	5.63	0x140567320	no function
+inventory.rs	455	update_quick_slots_with_used_item	5.43	0x1405522f0	not a game function
+inventory.rs	493	fill_blank_quick_slots	5.63	0x140686200	FUN_140686200
+inventory.rs	518	remove_illegal_quick_slots	5.63	0x140687d60	no function
 items.rs	83	frame_list	5.62	0x140a65967	no 5.62 name map
 items.rs	83	frame_list	5.62	0x140a66cf0	no 5.62 name map
 render.rs	120	contains	2.994	0x140243aec	FUN_140243aec

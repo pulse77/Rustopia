@@ -8595,7 +8595,7 @@ GameLogicComponent	OnAchievementCompleted	0x140bb5e90				0
 GameLogicComponent	OnAchievementListLogon	0x140bb5eb0				0		
 GameLogicComponent	OnAchievementProgress	0x140bb5ec0				0		
 GameLogicComponent	OnActivateMenusRequest	0x140bb5ed0				0		
-GameLogicComponent	OnActivateObject	0x140bb5ee0	0x140553300	0x1401a9bfc		0		
+GameLogicComponent	OnActivateObject	0x140bb5ee0	0x140553300	0x1401a9bfc	partial	2	inventory.rs:304 can_fit	5.43 0x140bb5ee0 / 5.63 0x140553300 vs session.rs pickup: one request per object (+0x14 stamp), CanFitItem gate, object_collect.wav, network flag 0x4000, type-11 packet with x+y+4 checksum. Not ported: refusal when the hand item is 4260 (0x10a4); collidable-tile and display-box access checks via Tile::IsCollidable/PlayerHasAccessToEdit; items 7138 (0x1be2, only gems) and 8304 (0x2070, only gems, 9186 or the remembered item) restrictions; the "`4(Backpack full)``" / "`!(item maxed)``" tile texts, which need tile-anchored text (TextManager::AddTextByTile) (review 2026-12-21, changed 2026-12-21, static)
 GameLogicComponent	OnActivatePVENPCManager	0x140bb63d0	0x140553800?			0		
 GameLogicComponent	OnAdd	0x140bb6430	0x140553860	0x1401a33a4		0		
 GameLogicComponent	OnAddNotification	0x140bbbc90	0x140558ba0			0		
@@ -8736,7 +8736,7 @@ GameLogicComponent	SendPvENPCPacket	0x140bcdd60	0x14056b4b0?			0
 GameLogicComponent	SendRoleIconToServer	0x140bcde60				0		
 GameLogicComponent	SendRoleSkinToServer	0x140bce120				0		
 GameLogicComponent	SendShowChatOnlyFromFriendsToServer	0x140bce3e0	0x14056bb10?			0		
-GameLogicComponent	SetActiveItem	0x140bce6b0	0x14056bde0?		cited	2	inventory.rs:420 toggle_fist_or_wrench; runtime.rs:3337 input	
+GameLogicComponent	SetActiveItem	0x140bce6b0	0x14056bde0?		cited	2	inventory.rs:439 toggle_fist_or_wrench; runtime.rs:3337 input	
 GameLogicComponent	SetForcedMusicMode	0x140bce780	0x14056be90?			0		
 GameLogicComponent	SetHasAccountSecured	0x140bce790	0x14056bea0			0		
 GameLogicComponent	SetHasGrowID	0x140bce7d0	0x14056bee0			0		
@@ -10377,7 +10377,7 @@ ItemInfo	CheckItemForUpdates	0x140c8d900	0x14065a490			0
 ItemInfo	ComputeSomething	0x140ca4bb0	0x140674370	0x1402761f4		0		
 ItemInfo	FishIsMountable	0x140c8f240				0		
 ItemInfo	GetBalloonBunnyHatTypes	0x140c8f9d0				0		
-ItemInfo	GetBaseName	0x140c8ffd0	0x14065cdf0	0x140272220	cited	8	dialog.rs:630 parse_for_profile; inventory.rs:338 sort_priority; world_hud.rs:345 selection_base_name; world_hud.rs:385 selection_base_name	
+ItemInfo	GetBaseName	0x140c8ffd0	0x14065cdf0	0x140272220	cited	8	dialog.rs:630 parse_for_profile; inventory.rs:357 sort_priority; world_hud.rs:345 selection_base_name; world_hud.rs:385 selection_base_name	
 ItemInfo	GetCarItemTypes	0x140c90b20	0x14065df90			0		
 ItemInfo	GetDeadlyBlocksWithEffectsOnDeath	0x140c919c0				0		
 ItemInfo	GetEffectTimeMS	0x140cc6580				0		
@@ -10387,7 +10387,7 @@ ItemInfo	GetFoodBuffItems	0x140c91dd0		0x140274730		0
 ItemInfo	GetGhostCaptureItemTypes	0x140c92380				0		
 ItemInfo	GetGhostCaptureNPCTypes	0x140c924a0				0		
 ItemInfo	GetHorseItemTypes	0x140c92700	0x140660200	0x140273c50		0		
-ItemInfo	GetInventorySortPriority	0x140c933a0	0x140660ea0	0x140272c38	cited	4	inventory.rs:291 sort; inventory.rs:331 sort_priority	
+ItemInfo	GetInventorySortPriority	0x140c933a0	0x140660ea0	0x140272c38	cited	4	inventory.rs:291 sort; inventory.rs:350 sort_priority	
 ItemInfo	GetItemStringWithCount	0x140c93dc0	0x140661990 0x140661cf0?			0		
 ItemInfo	GetMadHatTypes	0x140c94c50	0x140662bf0?	0x140274478?		0		
 ItemInfo	GetMaxTilesToLock	0x140c94ec0				0		
@@ -10419,7 +10419,7 @@ ItemInfo	HasLineOfSightRestriction	0x140c98220				0
 ItemInfo	HasPlayModAndItemEffect	0x140ca4c10				0		
 ItemInfo	IsBCapes	0x140c98cb0	0x1406685e0	0x14027220c		0		
 ItemInfo	IsCrab	0x140c98e70				0		
-ItemInfo	IsCurrencyType	0x140c98ed0	0x140668800?	0x14028ad98?	cited	4	inventory.rs:4 -; inventory.rs:410 currency; inventory.rs:444 update_quick_slots_with_used_item; inventory.rs:709 pearls_are_a_currency_and_the_list_stops_at_477_stacks	
+ItemInfo	IsCurrencyType	0x140c98ed0	0x140668800?	0x14028ad98?	cited	4	inventory.rs:4 -; inventory.rs:429 currency; inventory.rs:463 update_quick_slots_with_used_item; inventory.rs:747 pearls_are_a_currency_and_the_list_stops_at_477_stacks	
 ItemInfo	IsDashRegionItem	0x140c99070				0		
 ItemInfo	IsEditable	0x140c99200	0x140668a30		cited	1	interaction.rs:160 tile_editable	
 ItemInfo	IsElepant	0x140c99210	0x140668a40	0x1402721c0?		0		
@@ -13523,13 +13523,13 @@ PlayerInfoModel	SetGemsCount	0x140ff0c00				0
 PlayerInfoModel	SetPearlCount	0x140ff0cc0				0		
 PlayerInfoModel	SetShowPearlCount	0x140ff0d80				0		
 PlayerInfoModel	~PlayerInfoModel	0x140e7b450				0		
-PlayerItems	AddItem	0x140cb7f60	0x1406855f0	0x140289cac	covered	7	inventory.rs:2 -; inventory.rs:3 -; inventory.rs:21 -; inventory.rs:245 add; inventory.rs:410 currency; inventory.rs:696 add_lists_the_stack_even_when_its_amount_stays_zero	5.43 0x140cb7f60 / 5.63 0x1406855f0: currencies skipped, new stack appended unless 477 stacks (inventory overload), amount capped at maxCanHold, maximum 0 with amount 1 gives 1. Rust inventory.rs add ports each step with 5.63 addresses (review 2026-12-21, static)
+PlayerItems	AddItem	0x140cb7f60	0x1406855f0	0x140289cac	covered	7	inventory.rs:2 -; inventory.rs:3 -; inventory.rs:21 -; inventory.rs:245 add; inventory.rs:429 currency; inventory.rs:734 add_lists_the_stack_even_when_its_amount_stays_zero	5.43 0x140cb7f60 / 5.63 0x1406855f0: currencies skipped, new stack appended unless 477 stacks (inventory overload), amount capped at maxCanHold, maximum 0 with amount 1 gives 1. Rust inventory.rs add ports each step with 5.63 addresses (review 2026-12-21, static)
 PlayerItems	CanFitAllTheseItems	0x140cb80a0	0x140685730			0		
-PlayerItems	CanFitItem	0x140cb82a0	0x140685930?	0x14028a7e4?		0		
+PlayerItems	CanFitItem	0x140cb82a0	0x140685930?	0x14028a7e4?	covered	7	inventory.rs:303 can_fit; inventory.rs:543 pickup_fits_while_the_stack_is_below_its_maximum_whatever_the_drop	5.43 0x140cb82a0 / 5.63 0x140685930: currencies, 1626 and 5996 always fit; an existing stack fits while below maxCanHold whatever the dropped amount (never a pet fish, type 64); a new item needs a free backpack slot. Rust inventory.rs can_fit, used by the pickup gate since 2026-12-21 (it used to refuse when the whole drop did not fit) (review 2026-12-21, changed 2026-12-21, static + Rust tests)
 PlayerItems	CheckInventoryFilter	0x140cb8390	0x140685a20?			0		
 PlayerItems	DeleteItem	0x140cb8ab0	0x140686110?			0		
 PlayerItems	ExtraSightRange	0x140cb8b50	0x1406861a0			0		
-PlayerItems	FillBlankQuickToolSlotsWithStuff	0x140cb8bb0			cited	3	inventory.rs:43 -; inventory.rs:474 fill_blank_quick_slots	
+PlayerItems	FillBlankQuickToolSlotsWithStuff	0x140cb8bb0			cited	3	inventory.rs:43 -; inventory.rs:493 fill_blank_quick_slots	
 PlayerItems	GetActiveClothesByBodyParty	0x140cb8ce0				0		
 PlayerItems	GetActiveExtraClothesByBodyPart	0x140cb8d20	0x140686370			0		
 PlayerItems	GetClothingIDByBodyPart	0x140cb8da0	0x1406863f0?	0x14028a970?		0		
@@ -13560,10 +13560,10 @@ PlayerItems	PrintItems	0x140cb99e0	0x1406870e0	0x14028a318		0
 PlayerItems	ReduceDungeonItem	0x140cba690	0x140687bf0			0		
 PlayerItems	RemoveAllClothes	0x140cba6d0	0x140687c30?			0		
 PlayerItems	RemoveAllItems	0x140cba7d0	0x140687d30			0		
-PlayerItems	RemoveAnyIllegalQuickTools	0x140cba800			cited	3	inventory.rs:42 -; inventory.rs:499 remove_illegal_quick_slots	
+PlayerItems	RemoveAnyIllegalQuickTools	0x140cba800			cited	3	inventory.rs:42 -; inventory.rs:518 remove_illegal_quick_slots	
 PlayerItems	RemoveClothingItemByBodyPart	0x140cba910				0		
 PlayerItems	RemoveFromQuickSlots	0x140cba960				0		
-PlayerItems	RemoveItem	0x140cba9a0	0x140687f00	0x140289e74	cited	9	inventory.rs:2 -; inventory.rs:3 -; inventory.rs:47 default; inventory.rs:509 clear_quick_slots	
+PlayerItems	RemoveItem	0x140cba9a0	0x140687f00	0x140289e74	cited	9	inventory.rs:2 -; inventory.rs:3 -; inventory.rs:47 default; inventory.rs:528 clear_quick_slots	
 PlayerItems	Serialize	0x140cbaaf0	0x140688050	0x140289590	cited	1	inventory.rs:2 -	
 PlayerItems	SetDefaultQuickTools	0x140cbb010				0		
 PlayerItems	SetDirty	0x140bce770				0		
@@ -13574,9 +13574,9 @@ PlayerItems	SlotCountForDungeon	0x140cbb2a0				0
 PlayerItems	SortItems	0x140cbb2b0				0		
 PlayerItems	SpaceInBag	0x140cbb2c0				0		
 PlayerItems	ToggleClothing	0x140cbb2d0		0x14028a1a8		0		
-PlayerItems	ToggleFistOrWrench	0x140cbb410	0x140688a30	0x140289c58	covered	10	inventory.rs:418 toggle_fist_or_wrench; inventory.rs:524 tab_swaps_quick_slot_zero_between_fist_and_wrench; runtime.rs:3335 input	5.43 0x140cbb410 / 5.63 0x140688a30, called only by InventoryComponent::OnInput (5.63 140b87840, vtable 14168ad18) on MESSAGE_TYPE_TAB_CLICKED: quick slot 0 fist <-> wrench (9638 instead of the wrench in dungeon worlds), then SetActiveItem(slot 0). Rust Tab used to flip the current selection between 18 and 32; from 2026-12-21 it toggles slot 0 and selects it (inventory.rs toggle_fist_or_wrench) (review 2026-12-21, changed 2026-12-21, static + Rust tests)
+PlayerItems	ToggleFistOrWrench	0x140cbb410	0x140688a30	0x140289c58	covered	10	inventory.rs:437 toggle_fist_or_wrench; inventory.rs:562 tab_swaps_quick_slot_zero_between_fist_and_wrench; runtime.rs:3335 input	5.43 0x140cbb410 / 5.63 0x140688a30, called only by InventoryComponent::OnInput (5.63 140b87840, vtable 14168ad18) on MESSAGE_TYPE_TAB_CLICKED: quick slot 0 fist <-> wrench (9638 instead of the wrench in dungeon worlds), then SetActiveItem(slot 0). Rust Tab used to flip the current selection between 18 and 32; from 2026-12-21 it toggles slot 0 and selects it (inventory.rs toggle_fist_or_wrench) (review 2026-12-21, changed 2026-12-21, static + Rust tests)
 PlayerItems	UpdateItemFavouriteState	0x140cbb470	0x140688a90		cited	1	inventory.rs:89 set_favourite	
-PlayerItems	UpdateQuickSlotsWithUsedItem	0x140cbb4f0	0x140688b10?	0x140289988	cited	7	inventory.rs:45 -; inventory.rs:435 update_quick_slots_with_used_item; world_hud.rs:304 selected; world_hud.rs:305 selected; world_hud.rs:1239 tools_share_the_first_slot	
+PlayerItems	UpdateQuickSlotsWithUsedItem	0x140cbb4f0	0x140688b10?	0x140289988	cited	7	inventory.rs:45 -; inventory.rs:454 update_quick_slots_with_used_item; world_hud.rs:304 selected; world_hud.rs:305 selected; world_hud.rs:1239 tools_share_the_first_slot	
 PlayerItems	isAllowedToAddDungeonItemSlot	0x140cbbc90				0		
 PlayerItems	~PlayerItems	0x140cb79c0				0		
 PlayerMovementSystem	AddForces	0x140b5dfe0	0x1404ee780?			0		

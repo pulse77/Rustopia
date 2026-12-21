@@ -2984,12 +2984,10 @@ impl Session {
         if db.records[world.tiles[tile_index].foreground as usize].collision_type != 0 {
             return Ok(false);
         }
-        if object.item != 112
-            && (self.inventory.quantity(object.item) as u16 + object.amount as u16
-                > db.records[object.item as usize].max_amount as u16
-                || (self.inventory.quantity(object.item) == 0
-                    && self.inventory.stacks.len() >= self.inventory.capacity as usize))
-        {
+        // 5.63 OnActivateObject 1405534a9: PlayerItems::CanFitItem. On failure native puts
+        // "`4(Backpack full)``" (no stack yet) or "`!(item maxed)``" over the object's tile
+        // (TextManager::AddTextByTile); this client has no tile-anchored text yet.
+        if !self.inventory.can_fit(object.item, db) {
             return Ok(false);
         }
         let position = player.position;
