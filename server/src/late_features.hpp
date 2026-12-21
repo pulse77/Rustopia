@@ -32,11 +32,11 @@ inline void sdb_open(ENetPeer* peer,Session& s) {
         +(hidden_world()?"add_smalltext|`5WARNING: You are broadcasting from a JAMMED world, so people will be given your message, but no button to come to you.``|left|\n":"")
         +"add_spacer|small|\nend_dialog|superduperbc|Cancel|Send|\n");
 }
-// StripDangerousFromChat: no control bytes or dialog separators; 128 characters.
+// StripDangerousFromChat and SwearFilter: no control bytes or dialog separators; 128 characters.
 inline std::string line_of(const Fields& f,const char* name) {
     std::string out;
     for(unsigned char c:field(f,name)) if(c>=32 && c!=127 && c!='|' && out.size()<128) out+=char(c);
-    return out;
+    return swear::filter(out);
 }
 // HandleSuperDuperBroadcastEdit @0063fa70, SendSuperDuperBroadcast @0054d510 and @004f4830.
 inline void sdb_send(ENetPeer* peer,Session& s,const Fields& f) {
@@ -170,7 +170,22 @@ inline void on_enter(ENetPeer* peer,Session& s) {
     retroactive(peer,s);
     maintenance(peer,s);
 }
+// ModItemNetworked @0054d1b0: the first Growtoken gained in a day earns the Token
+// Bonus. Items arrive on many paths here, so the backpack is compared every second.
+inline std::map<uint32_t,unsigned> tokens_held; // by connection
+inline void token_bonus(ENetPeer* peer,Session& s) {
+    const auto count=unsigned(s.inventory.quantity(growtoken));
+    const auto before=tokens_held.try_emplace(s.id,count).first->second;
+    std::vector<std::string> lines;
+    if(count>before && daily_bonus::earn(s,5,lines)) {
+        for(const auto& line:lines) say(peer,line);
+        say(peer,"`8Bonus:`` 1,000 XP!");
+        gain_xp(peer,s,1000);
+    }
+    tokens_held[s.id]=unsigned(s.inventory.quantity(growtoken));
+}
 inline void second(ENetPeer* peer,Session& s) {
+    token_bonus(peer,s);
     set_stat(s,play_seconds,stat(s,play_seconds)+1);
     set_stat(s,played_today,stat(s,played_today)+1);
     maintenance(peer,s); // midnight while online

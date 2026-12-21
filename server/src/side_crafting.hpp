@@ -8,6 +8,8 @@
 #include "../data/item_chi.hpp"
 #include "lobster_traps.hpp"
 #include "sewing.hpp"
+#include "../data/store.hpp"
+#include "daily_bonus.hpp"
 
 static bool within_reach(const Session& s,int x,int y);
 
@@ -22,6 +24,13 @@ inline void score(ENetPeer* peer,Session& s,int type,int points) {
     const auto out=challenge::score(challenge::state,side::key_of(s),side::real_name(s),supporter(s),type,points,false,side::wall_seconds());
     if(!out.bubble.empty()) bubble(peer,s.id,out.bubble);
     if(!out.console.empty()) say(peer,out.console);
+}
+// EarnDailyBonus @008c0950 with its console lines; true when the bonus is earned now.
+inline bool daily_bonus_earned(ENetPeer* peer,Session& s,unsigned index) {
+    std::vector<std::string> lines;
+    if(!daily_bonus::earn(s,index,lines)) return false;
+    for(const auto& line:lines) say(peer,line);
+    return true;
 }
 
 // ------------------------------------------------------------ challenge
@@ -244,12 +253,16 @@ inline bool punch_trap(ENetPeer* peer,Session& s,int x,int y) {
         return true;
     }
     const auto cap=lobster::limit(bait,tier);
-    const auto c=lobster::choose(cap,side::random_range,[](uint16_t id){ return fishing::counts_weight(id); });
-    gain_xp(peer,s,unsigned(c.weight/10+1));
-    side::give(peer,s,c.item,unsigned(c.amount));
-    life_goals::earn(peer,s,20,c.amount); // PunchedLobsterTrap: EarnQuestProgress(0x14, amount)
-    if(c.item==3812) quests::epic(peer,s,23); // PunchedLobsterTrap @007c615d: Octopus Head
-    bubble(peer,s.id,lobster::caught_text(c,fishing::counts_weight(c.item),side::item_name(c.item),false));
+    // Lobster Bonus (EarnDailyBonus(6) @007c5d21): a second catch.
+    for(const bool bonus:{false,true}) {
+        if(bonus && !daily_bonus_earned(peer,s,6)) break;
+        const auto c=lobster::choose(cap,side::random_range,[](uint16_t id){ return fishing::counts_weight(id); });
+        gain_xp(peer,s,unsigned(c.weight/10+1));
+        side::give(peer,s,c.item,unsigned(c.amount));
+        life_goals::earn(peer,s,20,c.amount); // PunchedLobsterTrap: EarnQuestProgress(0x14, amount)
+        if(c.item==3812) quests::epic(peer,s,23); // PunchedLobsterTrap @007c615d: Octopus Head
+        bubble(peer,s.id,lobster::caught_text(c,fishing::counts_weight(c.item),side::item_name(c.item),bonus));
+    }
     return true;
 }
 

@@ -848,7 +848,7 @@ inline bool handle_text(ENetPeer* peer,Session& s,const std::string& name,const 
     }
     if(taped(s)) { side::bubble(peer,s.id,"Can't do that while taped!"); return true; }
     Definition d;
-    d.name=dialogs::strip_dangerous(field(f,"gamename"));
+    d.name=swear::filter(dialogs::strip_dangerous(field(f,"gamename")));
     if(d.name.size()>32) d.name.resize(32);
     d.teams=uint8_t(int_field(f,"teams",0,4));
     d.lives=uint8_t(int_field(f,"lives",0,100));

@@ -24,7 +24,8 @@ inline const std::pair<uint16_t,const char*> catalog_names[]={
 
 // ---------------------------------------------------------------- schedule
 // The reference config: faction_war_start 1512454500, a day of preparation,
-// four days of war, seven days to claim. [S] that one war repeats every 28 days.
+// four days of war, seven days to claim. The master server (logon RefreshPhase
+// @00470780) ran one war per start time set by staff. [S] Here it repeats every 28 days.
 enum Status { unavailable=0, prep=2, war=3, ended=4 };               // 004cacb0..004cada0
 constexpr int64_t start_time=1512454500, prep_seconds=86400, war_seconds=345600, claim_seconds=604800, cycle_seconds=28*86400;
 inline int forced=-1;                                                // --balloon-warz; [S] tests and private servers
@@ -74,15 +75,40 @@ inline std::array<int,3> ranking() {
     std::stable_sort(order.begin(),order.end(),[](int a,int b) { return points[size_t(a)]>points[size_t(b)]; });
     return order;
 }
-// The reference reads its leaderboard id and end time from the stats database;
-// [S] a new one starts every hour.
-inline int current_board() { return int(side::wall_seconds()/3600); }
+// leaderboard_duration|3600: the first board opens with the war, the next one as each
+// ends (logon BalloonWarsLogonLeaderboardNode @004be4e0).
+inline int64_t board_time() { return side::wall_seconds()-start_time; }
+inline int current_board() { return int(board_time()/3600); }
 inline int board_kills(const Session& s) {                           // GetCurrentLeaderboardKills @004e02b0
     auto& m=score(s);
     if(m.board_id!=current_board()) { m.board_id=current_board(); m.board_start=m.kills; }
     return m.kills-m.board_start;
 }
-inline void refresh_leaders() { if(leaders_id!=current_board()) { leaders.clear(); leaders_id=current_board(); } }
+inline std::vector<Leader> closed;                                   // the board that just ended, until its winners are announced
+inline uint64_t closed_at=0;
+inline std::vector<std::pair<std::string,uint16_t>> owed;            // prizes of players who are not in a world, in memory
+inline void announce(const std::string& text,const char* sound="") {
+    for(const auto& o:side::online()) { say(o.peer,text); if(*sound) side::sfx(o.peer,sound); }
+}
+inline void close_board() {                                          // SendEndLeaderboardNotice logon @004be190
+    if(!leaders_id) return;
+    announce("** `$The `2Hourly Balloon Warz Challenge`` has ended! ``\n`9Winners will be calculated shortly.``\n","audio/race_end.wav");
+    closed=leaders; closed_at=side::now_ms()+3000;
+    leaders.clear(); leaders_id=0;
+}
+// GivePrizeAndDeclareWinner logon @004be6c0: the top five each get a leaderboard,
+// the first Super Squirt Gun Jetpack Pants and the others item 4880.
+inline void declare_winners() {
+    closed_at=0;
+    std::string out="** `$The `2 Winners are!\n";
+    for(size_t i=0;i<closed.size();++i) {
+        out+="#"+std::to_string(i+1)+". `3"+closed[i].name+"`` with "+std::to_string(closed[i].kills)+" hits\n";
+        owed.push_back({closed[i].key,uint16_t(i?4880:4946)}); owed.push_back({closed[i].key,board});
+    }
+    closed.clear();
+    announce(out,"audio/race_end.wav");
+}
+inline void refresh_leaders() { if(leaders_id!=current_board()) { close_board(); leaders_id=current_board(); } }
 inline void add_kill(const Session& s) {                             // AddKills @004e2aa0, AddToLeaderboard @004e4150
     board_kills(s); auto& m=score(s); ++m.kills; ++m.streak;
     refresh_leaders();
@@ -149,7 +175,7 @@ inline std::string board_dialog(const Session& s) {
         return out+spacer+close;
     }
     text("Current Standings:"); standings(); out+=spacer;
-    text("Time remaining for current leaderboard challenge: "+dhms(3600-side::wall_seconds()%3600,false));
+    text("Time remaining for current leaderboard challenge: "+dhms(3600-board_time()%3600,false));
     text("Current leaderboard positions");
     refresh_leaders();
     if(leaders.empty()) text("Nobody has scored a hit yet!");
@@ -346,6 +372,31 @@ inline void tick(uint64_t now) {
     last=now;
     refresh_cycle();
     static bool was_running=false; const bool on=running();
+    // The phase messages: StartPrep logon @004713b0, StartWar @00471670, EndWar
+    // @00471930, and three seconds later DeclareWinners @00474cc0.
+    static int last_status=-1; static uint64_t winners_at=0; const int status=phase().status;
+    if(last_status>=0 && status!=last_status) {
+        if(status==prep) announce("The `2Balloon Warz`` are coming. Get your `5Balloon-O-Matics`` and start building your worlds.");
+        if(status==war) announce("Let the `2Balloon Warz`` begin!");
+        if(status==ended) { close_board(); announce("The `2Balloon Warz`` have ended, Winners will be announced shortly."); winners_at=now+3000; }
+    }
+    last_status=status;
+    if(status==war) refresh_leaders();
+    if(closed_at && now>closed_at) declare_winners();
+    if(winners_at && now>winners_at) {
+        winners_at=0;
+        static constexpr std::pair<size_t,size_t> pairs[]={{1,2},{2,3},{1,3}};
+        for(const auto& [a,b]:pairs) if(points[a]==points[b]) ++points[side::random(2)?a:b]; // CheckForEqualityAndAdd
+        const auto r=ranking(); const auto of=[&](int i) { return std::to_string(points[size_t(r[size_t(i)])]); };
+        announce("Congratulations! Team "+team(r[0])+" has won the war with "+of(0)+" points.\nRunner Up is Team "+team(r[1])+" with "+of(1)
+            +" points.\nIn Last place is Team "+team(r[2])+" with "+of(2)+" points.");
+    }
+    for(auto it=owed.begin();it!=owed.end();) {
+        const auto o=side::online_by_key(it->first);
+        if(!o || o->world.empty()) { ++it; continue; }
+        const auto item=it->second; it=owed.erase(it);
+        side::in_room(o->world,[&] { side::give(o->peer,*o->s,item,1); });
+    }
     // OnPlaymodEnded @004e06f0: tell the world when a splash wears off.
     for(auto it=mod_faction.begin();it!=mod_faction.end();) {
         bool keep=false;
@@ -383,6 +434,9 @@ inline void self_test() {
         touched_checkpoint(pb,b,towel_rack); expect(!playmod_manager::has(b,wet_mod),"towel");
         expect(board_dialog(a).find("#1 Wade with 1 hits")!=std::string::npos,"leaderboard");
         expect(give_trophy(pa,a)==-5,"no trophy during the war");
+        close_board(); declare_winners();
+        expect(t.sent("#1. `3Wade`` with 1 hits") && owed.size()==2 && owed[0].second==4946 && owed[1].second==board && leaders.empty(),"hourly winners");
+        owed.clear();
         room().game.foreground[100]=balloon_jammer;
         expect(delay_toggle(balloon_jammer,100) && !jammed(),"jammer waits");
         const auto now=side::now_ms();

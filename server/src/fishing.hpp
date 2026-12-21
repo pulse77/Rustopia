@@ -38,41 +38,39 @@ inline const Fish* fish(uint16_t id) {
 inline bool counts_weight(uint16_t id) { return side::item_action(id)==64; }
 
 struct Catch { uint16_t item=0; int weight=1; bool enormous=false; };
+inline uint16_t catch_of_the_day(int64_t day); // quests.hpp, which has CRandom
 // ChooseItem: candidates whose mask intersects the bait mask and whose minimum
-// fits the bait's maximum, uniform pick, weight RandomRange(1, min(max, bait max)).
-inline Catch choose(uint16_t bait_id,uint16_t rod,std::mt19937& rng,int64_t day) {
+// fits the bait's maximum, uniform pick, weight RandomRange(1, min(max, bait max)),
+// which never gives the upper bound; the Goldenrod's extra quarter can reach it.
+// Mask 0x200 (Stonefish) bites only in front of Dark Cave Background (3556).
+inline Catch choose(uint16_t bait_id,uint16_t rod,std::mt19937& rng,int64_t day,uint16_t background=0) {
     auto roll=[&](int n){ return n<=0?0:int(rng()%unsigned(n)); };
     Catch c;
     const auto* b=bait(bait_id);
     if(!b) { c.item=846; return c; } // invalid bait falls back to item 846 x1
     if(bait_id==3432) {
-        // CatchOfTheDay: date-seeded. The holiday overrides and the roll bands
-        // were not recovered, so the bands are uniform here.
-        std::mt19937 day_rng{uint32_t(day)};
-        static const uint16_t rare[]={3438,3820,3544}, common[]={3024,3000,3026,3030,3032,3034,3036,3038};
-        c.item=day_rng()%10==0?rare[day_rng()%3]:common[day_rng()%8];
-        const auto* f=fish(c.item);
-        const int top=std::min(200,int((f?f->max:150)*1.25));
-        c.weight=1+roll(top);
+        // TryToCatch @007ca958: RandomRange(1, max*125/100), at most 200.
+        c.item=catch_of_the_day(day);
+        const auto* f=counts_weight(c.item)?fish(c.item):nullptr;
+        c.weight=std::min(200,1+roll((f?f->max:1)*125/100-1));
         c.enormous=f && c.weight>f->max;
         return c;
     }
     std::vector<const Fish*> candidates;
-    for(const auto& f:table) if((f.mask&b->mask) && f.min<=b->max) candidates.push_back(&f);
+    for(const auto& f:table) if((f.mask&b->mask) && f.min<=b->max && (!(f.mask&0x200) || background==3556)) candidates.push_back(&f);
     if(candidates.empty()) { c.item=846; return c; }
     const auto* f=candidates[size_t(roll(int(candidates.size())))];
     c.item=f->item;
     if(!counts_weight(c.item)) return c;
     const int limit=std::min(f->max,b->max);
-    c.weight=1+roll(limit);
-    if(rod==3040) c.weight=std::min(200,int(c.weight*1.25));
-    c.enormous=c.weight>f->max;
-    if(bait_id!=3020 && c.weight>100 && roll(100)==0) { c.item=3020; c.weight=1; c.enormous=false; }
+    c.weight=1+roll(limit-1);
+    if(rod==3040) c.weight=std::min(limit,c.weight*5/4);
+    if(bait_id!=3020 && c.weight>100 && roll(100)==0) { c.item=3020; c.weight=1; }
     return c;
 }
 inline std::string caught_text(const Catch& c) {
     if(!counts_weight(c.item)) return "You caught a `2"+side::item_name(c.item)+"!``";
-    return std::string(c.enormous?"You caught an enormous ":"You caught a ")+"`2"+std::to_string(c.weight)+" lb. "+side::item_name(c.item)+"!``";
+    return std::string(c.enormous?"You caught an `2enormous ":"You caught a `2")+std::to_string(c.weight)+" lb. "+side::item_name(c.item)+"!``";
 }
 struct State {
     std::string world; size_t tile=0; float x=0, y=0;

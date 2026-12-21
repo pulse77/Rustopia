@@ -119,7 +119,7 @@ static void crafting_test_lobster() {
     const auto raised=choose(200,[](int a,int b){ return a==0?2:b-1; },[](uint16_t){ return true; });
     side_check(raised.item==3454 && raised.weight==199 && raised.amount==199,"fish weight within the species range");
     Catch c; c.item=3452; c.weight=12;
-    side_check(caught_text(c,true,"Lobster",false)=="`9Your trap caught a 12 lb. Lobster!``" && caught_text(c,false,"Hat",true)=="`8Bonus:`` `wHat!``","catch text");
+    side_check(caught_text(c,true,"Lobster",false)=="`9Your trap caught a 12lb. Lobster!``" && caught_text(c,false,"Hat",true)=="`8Bonus:`` `wHat!``","catch text");
 }
 
 static void crafting_test_sewing() {

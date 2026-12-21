@@ -133,7 +133,7 @@ inline void mailbox_reply(ENetPeer* peer,Session& s,unsigned index,const Fields&
         return;
     }
     if(button!="send") return;
-    const auto text=strip_dangerous(field(f,"sign_text"));
+    const auto text=swear::filter(strip_dangerous(field(f,"sign_text")));
     const auto plain=strip_colors(text);
     if(plain.size()>200) { log("HACK Sent way too large letter?"); return; }
     if(plain.size()<3) { bubble(peer,s,"That's not interesting enough to mail."); return; }
@@ -205,7 +205,7 @@ inline void bulletin_reply(ENetPeer* peer,Session& s,unsigned index,const Fields
     }
     if(button!="send") return;
     if(!owner && (b.board&0x08)) { bubble(peer,s,"The board was just set to private!"); return; }
-    const auto text=strip_dangerous(field(f,"sign_text"));
+    const auto text=swear::filter(strip_dangerous(field(f,"sign_text")));
     const auto plain=strip_colors(text);
     if(plain.size()<3 || plain.size()>200) { bubble(peer,s,"That's not interesting enough to post."); return; }
     if(!owner && posts_by(b,s.user_id())>=max_per_visitor) { bubble(peer,s,"Don't flood the board."); return; }
@@ -273,7 +273,7 @@ inline void donation_reply(ENetPeer* peer,Session& s,unsigned index,const Fields
     if(b.placed && now_ms()<b.placed+warm_up) { bubble(peer,s,"`7[```4The donation box needs to warm up for 5 seconds before use!`7]``"); return; }
     if(count<0) { bubble(peer,s,"That would only have worked if Hamumu programmed this function!"); return; }
     if(!count) return;
-    const auto note=strip_dangerous(field(f,"sign_text"));
+    const auto note=swear::filter(strip_dangerous(field(f,"sign_text")));
     if(note.size()>200) return;
     if(b.gifts.size()>=max_gifts) { bubble(peer,s,"You aren't able to fit another gift inside, it's jammed full."); return; }
     if(!owns(index,s) && gifts_by(b,s.user_id())>=max_per_visitor) { bubble(peer,s,"`4Woah nelly, you don't want to be TOO nice.  Try again later.``"); return; }

@@ -105,9 +105,10 @@ inline void finish_sign(ENetPeer* peer,Session& s,const Fields& f) {
         if(text.size()>=12) { bubble(peer,s,item==path_marker_item?"That door ID is too long!":"That ID is too long!"); return; }
         if(!world_or_door_name(text)) { bubble(peer,s,"Sorry, spaces and special characters are not allowed in world or door names."); return; }
         if(!text.empty() && easy_door_id(text)) bubble(peer,s,easy_warning);
+        if(!swear::clean(text)) text="WALT";
         info.id=text;
     } else {
-        text=strip_dangerous(text);
+        text=swear::filter(strip_dangerous(text));
         if(text.size()>128) return;
     }
     if(text==info.label && item!=path_marker_item) return;
@@ -133,7 +134,8 @@ inline void finish_door(ENetPeer* peer,Session& s,const Fields& f) {
     if(!world_or_door_name(world) || !world_or_door_name(door) || (colon!=std::string::npos && door.empty())) {
         bubble(peer,s,"Sorry, spaces and special characters are not allowed in world or door names."); return;
     }
-    const auto label=strip_dangerous(field(f,"door_name"));
+    if(!swear::clean(target)) target="DISNEYLAND";
+    const auto label=swear::filter(strip_dangerous(field(f,"door_name")));
     if(label.size()>=64) { bubble(peer,s,"That door name is too long!"); return; }
     auto id=upper(field(f,"door_id"));
     const bool password=item==password_door_item;
@@ -143,6 +145,7 @@ inline void finish_door(ENetPeer* peer,Session& s,const Fields& f) {
     } else {
         if(id.size()>=12) { bubble(peer,s,"That door ID is too long!"); return; }
         if(!world_or_door_name(id)) { bubble(peer,s,"Sorry, spaces and special characters are not allowed in world or door names."); return; }
+        if(!swear::clean(id)) id="WALT";
         if(!id.empty() && easy_door_id(id)) bubble(peer,s,easy_warning);
     }
     auto& info=room().specials[*index];

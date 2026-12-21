@@ -98,7 +98,7 @@ struct PetHooks {
 };
 inline PetHooks& pet_hooks() { static PetHooks h; return h; }
 
-// FloatToMoney: thousands separated by commas (format inferred).
+// FloatToMoney @0049ea00: thousands separated by commas.
 inline std::string money(int64_t n) {
     std::string digits=std::to_string(n<0?-n:n), out;
     for(size_t i=0;i<digits.size();++i) { if(i && (digits.size()-i)%3==0) out+=','; out+=digits[i]; }
@@ -234,7 +234,7 @@ inline std::string peng_dialog(const PengView& v,int x,int y) {
     }
     return d+"end_dialog|masterpeng|Bye||\n";
 }
-// HandleMasterPeng @006b4270 "prizes" (title header tail inferred).
+// HandleMasterPeng @006b4270 "prizes".
 inline std::string prizes_dialog(int pool,bool is_active,int x,int y) {
     const int unit=pool/20;
     std::string d=header(peng,"Grand Tournament Prizes",x,y);
@@ -265,7 +265,7 @@ inline std::string banner_dialog(bool is_active,bool has_last,int x,int y) {
     if(has_last) d+="add_button|prevtourn|Show rankings in last Tournament|noflags|0|0|\n";
     return d+"end_dialog|tbanner|Cool||\n";
 }
-// GetTournamentPage @0069f5a0 + HandleTournamentBanner @0069fb30 (title header tail inferred).
+// GetTournamentPage @0069f5a0 + HandleTournamentBanner @0069fb30.
 inline std::string page_dialog(bool current,int page,const std::string& body,bool last,int x,int y) {
     std::string d=header(banner,current?"Current Tournament Rankings":"Last Tournament Rankings",x,y);
     d+="embed_data|tourney|"+std::to_string(current?1:0)+"\nembed_data|page|"+std::to_string(page)+"\nadd_button|exit|Exit|noflags|0|0|\n";

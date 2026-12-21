@@ -66,10 +66,9 @@ template<class R> inline Catch choose(int cap,R&& random_range,const std::functi
     else { c.amount=1; c.weight=1; }
     return c;
 }
-// Catch text: "`9Your trap caught a " + weight + name. The joiners (0x9421d3,
-// 0x942fcd) were not recovered: " lb. " and "!``" are stand-ins.
+// Catch text: "`9Your trap caught a " + weight + "lb. " + name (no space, 009421d3).
 inline std::string caught_text(const Catch& c,bool fish,const std::string& name,bool bonus) {
-    const std::string body=fish?std::to_string(c.weight)+" lb. "+name:name;
+    const std::string body=fish?std::to_string(c.weight)+"lb. "+name:name;
     return (bonus?"`8Bonus:`` `w":"`9Your trap caught a ")+body+"!``";
 }
 } // namespace lobster

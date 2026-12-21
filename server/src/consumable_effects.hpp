@@ -165,12 +165,10 @@ inline std::string blast_problem(const Session& s,uint16_t item,const std::strin
     if(travel::population.count(name) || worlds.rooms.count(name) || std::filesystem::exists(worlds.file(name)))
         return "That world name already exists.  You'll have to be more original.  Maybe add some numbers after it?";
     const auto low=side::lower(name);
-    for(const char* reserved:{"seth","admin","rtsoft","system","moderator","god","hamumu","satan"}) // IsNameAllowed (session_rules list)
-        if(low==reserved) return "To reduce confusion, that world name isn't allowed.";
-    // [S] SwearFilter has no word list on this server.
+    if(!swear::name_allowed(low)) return "To reduce confusion, that world name isn't allowed.";
+    if(!swear::clean(name)) return "That would be an inappropriate name and you know it!  Try another.";
     if(!travel::valid(name)) return "Sorry, a world name can't contain special characters or spaces.";
-    for(const char* bad:{"sex","sexi","porn","sexy","bokep"}) // IsBadWorldName (session_rules list)
-        if(low.find(bad)!=std::string::npos) return "Not a great world name, kids play this game!";
+    if(swear::bad_world_name(low)) return "Not a great world name, kids play this game!";
     if(name=="TEST" || travel::minimum_level(name)) return "The device magically fails to work with that name.  Strange!";
     if(item==830 && s.inventory.quantity(fireworks)<100) return "Requires 100 Fireworks to launch!";
     return "";
@@ -204,6 +202,8 @@ inline std::string name_problem(const Session& s,const std::string& name) {
     if(name==s.grow_id) return "`4Oops!`` That's exactly the name you already have! Don't waste your Birth Certificate.";
     if(!std::all_of(name.begin(),name.end(),[](unsigned char c){return std::isalnum(c);}))
         return "`4Oops!`` You can only use letters and numbers in your GrowID.";
+    if(!swear::clean(name)) return "`4Oops!``  That is not a great choice for a name... kids play on here, man!"; // OnGrowIDRequest @0052a530
+    if(!swear::name_allowed(side::lower(name))) return "`4Oops!``  To reduce confusion, that `wname`` has been `$reserved``.  Please choose a different `wGrowID`` name.";
     const auto key=grow_key(name);
     bool taken=grow_accounts.count(key) && grow_accounts.at(key).user_id!=s.account_id;
     for(const auto& [login,entry]:mock_auth_accounts()) taken|=grow_key(entry.name)==key && entry.id!=s.account_id;

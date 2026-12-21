@@ -425,7 +425,7 @@ inline void on_enter(ENetPeer* peer,Session&) {
     if(int(here().npcs.size())>count(here(),none)) send_bytes(peer,current_state());
 }
 // HarvestHarvestedTree @005ef670: an ancestor ghost, at five times the Harvest
-// Festival's chance. [S] The master server sets that chance; 1% is assumed.
+// Festival's chance, which Holiday_Init sets to 1% (seasonal_holidays.hpp).
 constexpr float festival_chance=1;
 inline void on_harvest(size_t tile) {
     if(holidays::legacy!=7 || spread(0,100)>=festival_chance*5 || !add_ghost(tile,ancestor)) return;
@@ -454,25 +454,10 @@ inline void update(uint64_t now) {                                   // NPCList:
     }
     for(auto& b:l.beams) b.left-=ms;
 }
-// UpdateMawWorld @005faeb0, every g_holidayEffectRateSeconds in worlds with
-// Growganoth's weather: some 1226 tiles toggle, 1222 and 1224 trade places away
-// from the middle, and a tentacle appears. [S] The master server sets the rate
-// and the count of changes; 5 s and 3 are assumed.
-constexpr int maw_seconds=5, maw_changes=3;
-inline void update_maw() {
-    auto& g=room().game;
-    for(int tries=300, moved_tiles=0, toggled=0;tries>0 && (moved_tiles<maw_changes || toggled<maw_changes);--tries) {
-        const int x=side::random(100), y=side::random(55);
-        if(y>=14 && y<=16 && x>=47 && x<=52) continue;
-        const auto tile=size_t(y*100+x);
-        auto& fg=g.foreground[tile];
-        if(fg==1226 && toggled<maw_changes) { g.fixture_tiles[tile].flags^=0x40; ++toggled; }
-        else if((fg==1222 || fg==1224) && moved_tiles<maw_changes) { fg=fg==1222?1224:1222; ++moved_tiles; }
-        else continue;
-        side::publish(tile);
-    }
-    add_tentacle();
-}
+// UpdateMawWorld @005faeb0 ends with a new tentacle, every
+// g_holidayEffectRateSeconds (20 at Halloween) in worlds with Growganoth's
+// weather. Its platforms and eyes are in growganoth.hpp.
+constexpr int maw_seconds=20;
 inline uint64_t next_maw=0;
 inline void tick(uint64_t now) {
     std::set<std::string> live;
@@ -480,7 +465,7 @@ inline void tick(uint64_t now) {
     const bool maw=holidays::legacy==8 && now>=next_maw;
     if(maw) next_maw=now+maw_seconds*1000;
     for(const auto& w:live) if(worlds.rooms.count(w)) side::in_room(w,[&] {
-        if(maw && room().game.current_weather==9) update_maw();
+        if(maw && room().game.current_weather==9) add_tentacle();
         update(now);
     });
 }

@@ -499,14 +499,19 @@ inline bool command(ENetPeer* peer,Session& s,const std::string& text) {
     if(cmd!="/pb") return false;
     if(!has_leash(s)) { say(peer,"You don't have a Battle Leash equipped!"); return true; }
     if(arg.empty()) { say(peer,"To battle a specific person in this world, do `2/pb <``full or partial name`2>``"); return true; }
+    // GameWorld::GetClientByPartialName @0058f800, with the moderator check on.
     const auto needle=side::lower(arg);
+    if(needle.size()<3) { say(peer,"You'll need to enter at least the first three characters of the person's name."); return true; }
     std::pair<ENetPeer*,Session*> match{nullptr,nullptr};
+    int found=0;
     for(auto& [p,o]:room().players) {
         const auto name=side::lower(o->name);
-        if(name==needle) { match={p,o}; break; }
-        if(!match.second && name.rfind(needle,0)==0) match={p,o};
+        if(name==needle) { match={p,o}; found=1; break; }
+        if(name.rfind(needle,0)==0) { match={p,o}; ++found; }
     }
-    if(!match.second) { say(peer,"Nobody in this world is called that."); return true; } // wording not recovered (stand-in)
+    if(found>1) { say(peer,"Error, more than one person's name in this world starts with `w"+needle+"``.  Be more specific."); return true; }
+    if(!found) { say(peer,"`4Oops:`` There is nobody currently in this world with a name starting with `w"+needle+"``."); return true; }
+    if(moderation::is_mod(*match.second)) { say(peer,"You somehow doubt that would be a good idea."); return true; }
     if(match.second==&s) { say(peer,"You did it, you defeated yourself in a Pet Battle!"); return true; }
     request(peer,s,match.first,*match.second);
     return true;

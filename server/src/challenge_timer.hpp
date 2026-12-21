@@ -260,7 +260,7 @@ inline bool reply(ENetPeer* peer,Session& s,const Fields& f) {
     }
     auto id=strip_colors(strip_dangerous(upper(value(f,"chalid"))));
     if(id.size()>=12) { bubble(peer,s,"That ID is too long!"); return true; }
-    t.id=id; // The SwearFilter replacement id "WALT" needs the word list, which this server does not have.
+    t.id=swear::clean(id)?id:"WALT";
     t.seconds=std::clamp(number("chaltime",-1),10,7200);
     t.per_win=std::clamp(number("prizeamt",-1),1,200);
     room().dirty=true;

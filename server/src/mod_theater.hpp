@@ -65,18 +65,14 @@ inline const char* const gob_lines[10]={
     "Merry Winterfest!","I come from the land of the ice and snow!","Toys! Toys! Toys!",
     "Stuff-4-Toys is a wholly owned subsidiary of Harmtech Biological And Chemical Weapons, Inc. `3\"If you're still breathing, it wasn't a Harmtech!\"``",
     "Don't forget to donate your stuff in your local GROWCH world!","Kek kek kek","Follow me for toys!"};
-// Each spoken line is wrapped in a two-character prefix (0x94b69f for the
-// Cultist, 0x9573ae for Prez Gob, not in the string table) and a
-// two-character suffix at 0x9414c2, taken to be "``" (inferred). The unknown
-// prefixes are left out.
-inline std::string wrap(const std::string& line) { return line+"``"; }
+// Each spoken line has a colour: "`1" for the Cultist (@00887b90), "`2" for
+// Prez Gob (@00888382).
+inline std::string cultist_speech(const std::string& line) { return "`1"+line+"``"; }
 inline std::string gob_speech(int pick) {
-    return "<`9*Present Goblin*``> "+wrap(gob_lines[std::clamp(pick,0,9)]);
+    return std::string("<`9*Present Goblin*``> `2")+gob_lines[std::clamp(pick,0,9)]+"``";
 }
 // OnModKilledGuy @00886ef0: RandomRange(0,11) over 11 lines (the default
-// "ALL TOO EASY." is unreachable), wrapped as "`4" + line + "``". The name
-// prefix at 0x979bb7 is taken to be "`w" and the 7-byte suffix at 0x993f22
-// (not in the string table) is replaced by "``!" (both inferred).
+// "ALL TOO EASY." is unreachable), wrapped as "`4" + line + "``".
 inline std::string killed_line(int pick,const std::string& victim,const std::string& world) {
     std::string line;
     switch(pick) {
@@ -86,7 +82,7 @@ inline std::string killed_line(int pick,const std::string& victim,const std::str
         case 3: line="Seriously, that's all you got?"; break;
         case 4: line="Last chance, bow or be punished like `w"+victim+"`` was!"; break;
         case 5: line="I'm faster, stronger, and quite frankly, `5better looking``."; break;
-        case 6: line="Where's your precious `w@HeroMan`` now? BAHAHAH!"; break;
+        case 6: line="Where's your precious `w@HeroMan`` now?  BAHAHAH!"; break;
         case 7: line="I will rain fire down on all of `w"+world+"``!"; break;
         case 8: line="Bet you wish my name was `wDr. NiceGuy`` right about now, don't you."; break;
         case 9: line="Don't get up."; break;
@@ -123,8 +119,7 @@ inline Reply offer_state(uint64_t offered,uint64_t now) {
     return now<offered+120000?Reply::too_late:Reply::expired;
 }
 // Prez Gob drops one present every 1500 ms. The scene ends when this+0x38
-// (+DAT_0092b594 per drop) reaches DAT_00942954; neither float is readable in
-// the export. 1 and 20 are stand-ins matching "about 30 seconds".
+// (+1 per drop, 0092b594) reaches 20 (00942954).
 constexpr float gob_step=1.f, gob_limit=20.f;
 
 // ---------------------------------------------------------------- state
@@ -249,11 +244,15 @@ inline std::string raise(ENetPeer* peer,Session& s,int scene) {
         if(scene==cultist) st.talked=now-uint64_t(side::random_range(0,10))*1000;
         rename(s,scene==destructo?"`4@Dr. Destructo":"`1@Mysterious Cultist");
         set_invisible(s,false);
-        // SpawnRandomEventByID with the scene's event. Rows 16 and 20 have no
-        // items; their start texts were not recovered, so nothing is announced.
+        // SpawnRandomEventByID with the scene's event. Event 20 has no texts.
         events::Event e; e.world=world; e.id=rows[scene].event; e.start=now;
         e.duration=uint64_t(events::table[e.id].seconds)*1000;
         events::manager.active.push_back(e);
+        const std::string start=*events::table[e.id].start?events::start_line(e):"";
+        side::each_player([&](ENetPeer* p,Session&) {
+            if(start.empty()) side::sfx(p,events::table[e.id].start_sound);
+            else { side::notify(p,start,events::table[e.id].start_sound); say(p,start); }
+        });
         reply=scene==destructo?"Bringing destruction to this world...":"Striking fear into the hearts of Growtopians...";
     }
     scenes[s.id]=st;
@@ -265,8 +264,7 @@ inline std::string raise(ENetPeer* peer,Session& s,int scene) {
 }
 
 inline bool tile_action(ENetPeer*,Session&,uint32_t,int,int) { return false; }
-// HandlePresentGoblin @00697610. The accept button's compared string is not
-// shown; the OK button (no buttonClicked, or its label) accepts (inferred).
+// HandlePresentGoblin @00697610: without buttonClicked, or with "button_ok", it accepts.
 inline bool handle_text(ENetPeer* peer,Session& s,const std::string& which,const std::map<std::string,std::string>& f) {
     if(which!="prezgob") return false;
     auto found=offers.find(s.id);
@@ -283,14 +281,13 @@ inline bool handle_text(ENetPeer* peer,Session& s,const std::string& which,const
         return true;
     }
     const auto button=field(f,"buttonClicked");
-    if(f.count("buttonClicked") && button!="I am happy to help!") return true;
+    if(f.count("buttonClicked") && button!="button_ok" && button!="I am happy to help!") return true;
     to_white_door(peer,s);
     say(peer,raise(peer,s,prez_gob));
     return true;
 }
-// The mod commands of ProcessSlashCommand, plus a stand-in for the master
-// server's "gob" request (LogonListener picks a random player of a world and
-// calls OnRequestPresentGoblin): /prezgob <player>, super mods only.
+// The mod commands of ProcessSlashCommand, plus /prezgob <player> for super
+// mods, which sends one player the volunteer offer.
 inline bool command(ENetPeer* peer,Session& s,const std::string& text) {
     std::istringstream in(text);
     std::string cmd, arg; in>>cmd>>arg;
@@ -345,7 +342,7 @@ inline void tick(uint64_t now) {
                 return;
             }
             if(st.scene==cultist && now-st.talked>10000) {
-                say_something(*s,st,wrap(cultist_lines[side::random_range(0,21)]));
+                say_something(*s,st,cultist_speech(cultist_lines[side::random_range(0,21)]));
                 st.talked-=uint64_t(side::random_range(0,4001));   // RandomRange(-4000,0)
             }
             if(st.scene==prez_gob && st.talked+1500<now) {
@@ -371,7 +368,7 @@ inline void self_test() {
           && costume_of(prez_gob)[4]==4260 && !costume_of(prez_gob)[0],"costumes");
     check(goblin_present([](int){ return 0; })==4284 && goblin_present([](int n){ return n-1; })==4294
           && goblin_present([](int){ return 1000; })==4266,"GoblinPresent weights");
-    check(gob_speech(1)=="<`9*Present Goblin*``> Toys for the needy!``","Prez Gob line");
+    check(gob_speech(1)=="<`9*Present Goblin*``> `2Toys for the needy!``","Prez Gob line");
     check(killed_line(1,"Bob","TEST")=="`4All who refuse to bow shall end up like `wBob``!``"
           && killed_line(7,"Bob","TEST")=="`4I will rain fire down on all of `wTEST``!``"
           && killed_line(11,"Bob","TEST")=="`4ALL TOO EASY.``","Destructo taunts");

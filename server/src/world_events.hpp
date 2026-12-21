@@ -86,12 +86,11 @@ struct Manager {
     std::vector<Event> active;
     uint64_t next=0;
     bool enabled=true;
-    // ResetNextRandomEventTime: RandomRange(min*f,max*f)*1000 with f=K/max(150,players).
-    // spawn_min_seconds|720, spawn_max_seconds|1250; K at 0x0093ed98 is not
-    // shown by the export, 150 assumed so that f=1 at or below 150 players.
+    // ResetNextRandomEventTime @005e53f0: RandomRange(min*f,max*f)*1000 with
+    // f=500/max(150,players) (0093ed98); config spawn_min_seconds|720, spawn_max_seconds|1250.
     static constexpr unsigned spawn_min=720, spawn_max=1250;
     void reset(uint64_t now,size_t players) {
-        const double f=150.0/double(std::max<size_t>(150,players));
+        const double f=500.0/double(std::max<size_t>(150,players));
         next=now+uint64_t(side::random_range(int(spawn_min*f),int(spawn_max*f)))*1000;
     }
     static bool eligible(int id) {

@@ -236,32 +236,45 @@ inline void surgery_fail(ENetPeer* peer,Session& surgeon,surgery::Active a,const
     });
     surgery_exit(a);
 }
-inline void surgery_win(ENetPeer* peer,Session& surgeon,surgery::Active a) {
-    surgery::active.erase(surgeon.id);
+// ClientSurgery::GivePrize @0070b9e0: once for the operation and once more for
+// the daily Surgery Bonus. Food 177 gives 195 XP instead of 150.
+inline void surgery_prize(ENetPeer* peer,Session& surgeon,const surgery::Active& a,bool bonus) {
     auto& r=rng();
-    auto prize=surgery::roll_prize(r);
-    uint16_t item=holidays::active(holidays::surgery_day)?surgery::surgery_day_swap(prize.first,r):prize.first;
-    const int kind=random(4);
-    std::string line=kind==2 && !a.patient?surgery::robot_flavour:surgery::flavour[kind];
-    say(peer,(a.state.note.empty()?"":a.state.note)+" `2YOU SAVED YOUR PATIENT!``");
-    for(size_t at;(at=line.find("%p"))!=std::string::npos;) line.replace(at,2,a.patient_name);
+    const auto prize=surgery::roll_prize(r);
+    uint16_t item=prize.first;
+    // HolidaySpliceCheck(2240): once the Growch's heart allows it, 2% are Winterfest's own prize.
+    if(gameplay::World::holiday_splice && gameplay::World::holiday_splice(2240).empty() && random(100)<2) item=2240;
+    if(holidays::active(holidays::surgery_day)) item=surgery::surgery_day_swap(item,r);
     const auto prize_name=item_name(item);
-    line.replace(line.find("%s"),2,(std::string("AEIOU").find(prize_name.empty()?'x':prize_name[0])!=std::string::npos?"an ":"a ")+prize_name);
+    const auto article=(std::string("AEIOU").find(prize_name.empty()?'x':prize_name[0])!=std::string::npos?"an ":"a ")+prize_name;
+    std::string line="`8Bonus prize: ``"+article+"!";
+    if(!bonus) {
+        const int kind=random(4);
+        line=kind==2 && !a.patient?surgery::robot_flavour:surgery::flavour[kind];
+        for(size_t at;(at=line.find("%p"))!=std::string::npos;) line.replace(at,2,a.patient_name);
+        line.replace(line.find("%s"),2,article);
+    }
     say(peer,line); bubble(peer,surgeon.id,line);
     give(peer,surgeon,item,1);
-    if(a.state.illness==12) quests::epic(peer,surgeon,10); // ClientSurgery::Update @0070dab5: massive trauma
     if(prize.second>=127) {
         if(surgery::add_caduceus(surgeon.inventory)) { send_inventory(peer,surgeon); say(peer,"You got 1 `2"+prize_name+"`` and a `3Caduceus``!"); }
         else say(peer,"You got 1 `2"+prize_name+"``, and would get a `3Caduceus`` but you don't have room to carry one!");
     } else say(peer,"You got 1 `2"+prize_name+"``!");
-    if(holidays::active(holidays::surgery_day) && random(10)==0) { give(peer,surgeon,4334,1); say(peer,"You also swiped a `2Spare Body Part``!"); world_packet(throw_from_position(surgeon.id,centre(tile_of(surgeon)),4334,1,500)); }
-    if(holidays::legacy==9) { if(const int n=random(5);n>0) {
+    if(!bonus && holidays::active(holidays::surgery_day) && random(10)==0) { give(peer,surgeon,4334,1); say(peer,"You also swiped a `2Spare Body Part``!"); world_packet(throw_from_position(surgeon.id,centre(tile_of(surgeon)),4334,1,500)); }
+    if(!bonus && holidays::legacy==9) { if(const int n=random(5);n>0) {
         say(peer,n==1?std::string(" You also extracted a `2Tree Decoration``!"):" You also extracted "+std::to_string(n)+" `2Tree Decorations``!");
         give(peer,surgeon,3204,unsigned(n)); crafting::score(peer,surgeon,8,n);
     } }
-    crafting::score(peer,surgeon,2,std::max(1,50-a.state.tools_used)); // ClientSurgery::GivePrize @0070b9e0
+    gain_xp(peer,surgeon,playmod_manager::has(surgeon,177)?195:150);
+    crafting::score(peer,surgeon,2,std::max(1,50-a.state.tools_used));
+}
+inline void surgery_win(ENetPeer* peer,Session& surgeon,surgery::Active a) {
+    surgery::active.erase(surgeon.id);
+    say(peer,(a.state.note.empty()?"":a.state.note)+" `2YOU SAVED YOUR PATIENT!``");
+    if(a.state.illness==12) quests::epic(peer,surgeon,10); // ClientSurgery::Update @0070dab5: massive trauma
+    surgery_prize(peer,surgeon,a,false);
+    if(crafting::daily_bonus_earned(peer,surgeon,2)) surgery_prize(peer,surgeon,a,true); // Surgery Bonus
     for(uint8_t id:{49,50,51}) late::credit(surgeon,id,1,false);
-    gain_xp(peer,surgeon,150);
     life_goals::earn(peer,surgeon,9,1); // ClientSurgery::Update: EarnQuestProgress(SURGERY, 1)
     sfx(peer,"audio/double_chance.wav");
     auto list=online();
@@ -375,52 +388,86 @@ inline bool start_fishing(ENetPeer* peer,Session& s,uint16_t bait,int x,int y) {
     fishing_event(f,s.id,0);
     return true;
 }
-inline void land(ENetPeer* peer,Session& s,const fishing::Catch& c,const std::string& prefix,size_t from=SIZE_MAX,int delay=0) {
-    const unsigned amount=fishing::counts_weight(c.item)?unsigned(std::min(200,c.weight)):1;
-    give(peer,s,c.item,amount);
-    if(from!=SIZE_MAX) world_packet(throw_from_position(s.id,centre(from),c.item,int(amount),delay)); // TryToCatch @007c97d1
-    const auto text=prefix+fishing::caught_text(c);
-    bubble(peer,s.id,text); say(peer,text);
-    gain_xp(peer,s,unsigned(c.weight/10+1));
+// FishMaxSize @007c3900: 1 for anything that is not a fish.
+inline int fish_max(uint16_t item) {
+    const auto* f=fishing::counts_weight(item)?fishing::fish(item):nullptr;
+    return f?f->max:1;
+}
+// One catch of TryToCatch's loop (from @007c982d); returns its text.
+// Food 181 makes the fish 5% larger, 179 gives 30% more XP, 175 a gem for every 5 lb.
+inline std::string land(ENetPeer* peer,Session& s,fishing::Catch& c,size_t from,int delay) {
+    const int top=fish_max(c.item);
+    if(c.weight>1 && c.weight<top && playmod_manager::has(s,181)) c.weight=std::min(top,c.weight*105/100);
+    c.enormous=c.weight>top;
+    give(peer,s,c.item,unsigned(c.weight));
+    std::string text=fishing::caught_text(c);
+    late::credit(s,96,c.weight,true);            // Fishmaster
     if(fishing::counts_weight(c.item)) {
-        crafting::score(peer,s,1,c.weight);      // TryToCatch: fish only
-        late::credit(s,96,c.weight,true);    // Fishmaster
-        life_goals::earn(peer,s,14,c.weight);    // ClientFishing::TryToCatch: type-64 catch, FISHING += weight
+        crafting::score(peer,s,1,c.weight);      // fish only
+        life_goals::earn(peer,s,14,c.weight);    // FISHING += weight
     }
-    // TryToCatch @007c9e28: a Stonefish at its fishable maximum weight is Epic Quest 1.
-    if(const auto* fish=fishing::fish(c.item); fish && c.item==3814 && c.weight>=fish->max) quests::epic(peer,s,1);
-    each_player([&](ENetPeer* p,Session&) { sfx(p,"audio/teleport.wav"); });
+    if(holidays::legacy==9 && random(2)==0) {
+        crafting::score(peer,s,8,1); give(peer,s,3204,1);
+        text+=" You also caught a `2Tree Decoration!``";
+    }
+    // @007c9e28: a Stonefish at its fishable maximum weight is Epic Quest 1.
+    if(c.item==3814 && c.weight>=top) quests::epic(peer,s,1);
+    const int xp=c.weight/10+1;
+    gain_xp(peer,s,unsigned(playmod_manager::has(s,179)?xp*130/100:xp));
+    if(playmod_manager::has(s,175) && c.weight>=5) {
+        add_gems(peer,s,unsigned(c.weight/5));
+        world_packet(throw_from_position(s.id,centre(from),112,1,500));
+    }
+    world_packet(throw_from_position(s.id,centre(from),c.item,c.weight,delay)); // @007c97d1
+    return text;
 }
 inline void try_catch(ENetPeer* peer,Session& s) {
     auto f=fishing::active.at(s.id);
     if(!fishing::in_window(f,now_ms())) { stop_fishing(peer,s,"There was nothing on the line!"); return; }
-    stop_fishing(peer,s,"");
     auto& r=rng();
-    auto c=fishing::choose(f.bait,f.rod,r,wall_day());
-    unsigned catches=1;
-    if(f.rod==3100) {
+    const auto choose=[&] { return fishing::choose(f.bait,f.rod,r,wall_day(),room().game.background[f.tile]); };
+    auto c=choose();
+    std::string text;
+    int catches=1;
+    if(f.rod==3100) { // the Cursed Fishing Rod's switch @007ca654
+        const char* creepy="`2You get a creepy feeling...``\n";
         switch(random(10)) {
-            case 0: bubble(peer,s.id,"The curse eats your soul!"); begin_death(s,"cursed rod"); return;
+            case 0: stop_fishing(peer,s,"`2The curse eats your soul!``"); begin_death(s,"cursed rod"); return;
             case 1: {
-                bubble(peer,s.id,"Yikes, a giant fish!");
-                const auto* fish=fishing::fish(c.item);
-                const int top=fish?fish->max:200;
+                const int top=fish_max(c.item);
+                if(top<=1) { text=creepy; break; }
+                text="`2Yikes, a giant fish!``\n";
                 c.weight=std::min(top,std::max(100,c.weight*2));
-                if(c.weight==top && random(100)==0) { c.item=4960; log("FISHING Megalodon "+printable(s.name)); }
+                if(c.weight==top && random(100)<5) {
+                    text+="`2AAAAHHHHH!!!! The Megalodon just ate your giant fish!``\n";
+                    c.item=4960; c.weight=1;
+                    log("FISHING Megalodon "+printable(s.name));
+                }
                 break;
             }
-            case 2: bubble(peer,s.id,"You catch an amazing fish, but it explodes in your face!");
-                    each_player([&](ENetPeer* p,Session&) { effect(p,4,float(f.tile%100*32+16),float(f.tile/100*32+16)); });
+            case 2: each_player([&](ENetPeer* p,Session&) { effect(p,0x61,float(f.tile%100*32+16),float(f.tile/100*32+16)); });
+                    stop_fishing(peer,s,"`2You catch an amazing fish, but it explodes in your face!``");
                     return;
-            case 3: bubble(peer,s.id,"You face the curse of undying bait!"); give(peer,s,f.bait,1); break;
-            case 4: bubble(peer,s.id,"The Eye of Growganoth is upon ye!!"); land(peer,s,c,"",f.tile); transfer(peer,s,"GROWGANOTH",""); return;
-            case 5: bubble(peer,s.id,"You are cursed with more fish than you can handle!"); catches=4; break;
-            default: break;
+            case 3: text="`2You face the curse of undying bait!``\n"; give(peer,s,f.bait,1); break;
+            case 4: stop_fishing(peer,s,"`2The Eye of Growganoth is upon ye!!``"); transfer(peer,s,"GROWGANOTH",""); return;
+            case 5: text="`2You are cursed with more fish than you can handle!``\n"; catches=2; break;
+            case 6: text=creepy; break;
+            case 7: text="`2Is something watching you?``\n"; break;
+            case 8: text="`2Your skin crawls...``\n"; break;
+            default: text="`2You feel a ghostly chill...``\n"; break;
         }
     }
-    land(peer,s,c,"",f.tile);
-    for(unsigned i=1;i<catches;++i) land(peer,s,fishing::choose(f.bait,f.rod,r,wall_day()),"",f.tile,int(i*250));
-    if(holidays::legacy==9 && random(2)==0) { give(peer,s,3204,1); crafting::score(peer,s,8,1); }
+    // Fish Bonus (EarnDailyBonus(1) @007c93e5) doubles the catch.
+    const int base=catches;
+    if(crafting::daily_bonus_earned(peer,s,1)) catches*=2;
+    for(int i=0;i<catches;++i) {
+        if(i) { text+="\n"; c=choose(); }
+        if(i>=base) text+="`8Bonus: ``";
+        text+=land(peer,s,c,f.tile,i*250);
+    }
+    each_player([&](ENetPeer* p,Session&) { sfx(p,"audio/teleport.wav"); });
+    stop_fishing(peer,s,text);
+    say(peer,text);
 }
 inline void tick_fishing(uint64_t now) {
     auto list=online();

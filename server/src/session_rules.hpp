@@ -38,10 +38,8 @@ inline std::string name_problem(const std::string& name) {
     if(name.empty() || name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")!=std::string::npos)
         return "Sorry, spaces and special characters are not allowed in world or door names. Try again.";
     const auto low=lower(name);
-    for(const char* bad:{"sex","sexi","porn","sexy","bokep"})                   // IsBadWorldName @00723850
-        if(low.find(bad)!=std::string::npos) return "`4To reduce confusion, that is not a valid world name.`` Try another?";
-    for(const char* reserved:{"seth","admin","rtsoft","system","moderator","god","hamumu","satan"}) // IsNameAllowed @00725b40
-        if(low==reserved) return "`4To reduce confusion, that is not a valid world name.`` Try another?";
+    if(!swear::name_allowed(low) || !swear::clean(name) || swear::bad_world_name(low))
+        return "`4To reduce confusion, that is not a valid world name.`` Try another?";
     if(name=="HELL") return "That world is beyond you at this time.";
     if(name=="LEGENDARYMOUNTAIN") return "You're not legendary enough for that mountain.";
     return "";
@@ -244,7 +242,7 @@ inline void broadcast(ENetPeer* peer,Session& s,const std::string& kind,const st
     call(peer,{V::str("OnSetBux"),V::uint(s.mock_gems)});
     const std::string label=kind=="SB"?"`5Super-Broadcast``":kind=="CB"?"`#Custom Broadcast to "+std::to_string(receivers.size())+"``":"Broadcast";
     const auto shown=jammer_active(226)?std::string("`4JAMMED"):travel::world();
-    const auto line="`w** <"+label+"> from `$"+s.name+"`` (in `$"+shown+"``) ** :`` `#"+text;
+    const auto line="`w** <"+label+"> from `$"+s.name+"`` (in `$"+shown+"``) ** :`` `#"+swear::filter(text);
     for(auto& [other,player]:receivers) {
         say(other,line);
         if(kind=="SB") sound(other,"audio/beep.wav");

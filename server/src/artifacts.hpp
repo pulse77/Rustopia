@@ -189,9 +189,7 @@ inline bool already_done(const gameplay::Inventory& inv,uint16_t result) {
 inline const char* header="add_label_with_icon|big|`9Ancient Goddess``|left|5086|\nadd_spacer|small|\n";
 inline const char* footer="end_dialog|artifact_upgrade|Return|\n";
 using Namer=std::function<std::string(uint16_t)>;
-// OnRequestDialogArtifactUpgrade @00681ff0. The three closing texts are
-// built from two hidden toString<char const*> pieces; the message halves are
-// strings 0095bfe8/0095c018/0095c050, the "add_textbox|" prefix is inferred.
+// OnRequestDialogArtifactUpgrade @00681ff0 (closing texts 0095bfe8, 0095c018, 0095c050).
 inline std::string main_dialog(const gameplay::Inventory& inv,const std::vector<Recipe>& list,const Namer& name) {
     std::string out=header;
     if(!owns_any(inv))
@@ -214,13 +212,9 @@ inline std::string main_dialog(const gameplay::Inventory& inv,const std::vector<
     return out+footer;
 }
 // RequestArtificatUpgradePage @00680670, "upgrade-<id>" branch.
-// Missing ingredient: "`8- <riddle> (<a>/<b>)``" (the order of the two hidden
-// toString<int> values is inferred as have/need). Held ingredient:
-// "`2- <item name>" followed by a 6-byte string at 0095742a that is not in the
-// strings export; "|left|\n" stands in for it. The extra spacer the reference
-// adds for results with ItemInfo+0x42 bit 15 set is not reproduced (flag not
-// identified). The "artifact_upgrade_return" button label after
-// "|I will get these items " (0095746a) is hidden; "later|noflags|0|0|" is a stand-in.
+// Missing ingredient: "`8- <riddle> (<have>/<need>)``". Held ingredient:
+// "`2- <item name> (OK!) ``" (0095742a). The "untradable" line (@0068125a) is
+// for results with ItemInfo+0x42 bit 15, which every upgraded artifact has.
 inline std::string upgrade_page(const gameplay::Inventory& inv,const Recipe& r,const Namer& name) {
     std::string out=header;
     out+="add_textbox|`9You are upgrading to "+name(r.result)+"``|left|\nadd_spacer|small|\n";
@@ -228,15 +222,14 @@ inline std::string upgrade_page(const gameplay::Inventory& inv,const Recipe& r,c
     for(const auto& n:r.needs) {
         const unsigned have=inv.quantity(n.id);
         if(have<n.count) out+="add_textbox|`8- "+std::string(n.riddle)+" ("+std::to_string(have)+"/"+std::to_string(n.count)+")``|left|\n";
-        else out+="add_textbox|`2- "+name(n.id)+"|left|\n";
+        else out+="add_textbox|`2- "+name(n.id)+" (OK!) ``|left|\n";
     }
     out+="add_smalltext|`3 The upgraded item will be untradable``|left|\nadd_spacer|small|\n";
     if(has_items(inv,r)) out+="add_button|completecraft-"+std::to_string(r.result)+"|Complete the Ritual|noflags|0|0|\n";
-    else out+="add_button|artifact_upgrade_return|I will get these items later|noflags|0|0|\n";
+    else out+="add_button|artifact_upgrade_return|I will get these items |noflags|0|0|\n";
     return out+footer;
 }
-// "completecraft-<id>" branch: hidden middle text resolved from the adjacent
-// strings 0095be40 / 009574a0 (inferred pairing with success / fail).
+// "completecraft-<id>" branch @006809eb (success) and @0068164c (fail).
 inline std::string result_dialog(bool ok) {
     return std::string(header)+"add_textbox|`8"+(ok?"You've pleased me, clever one.":"You've displeased me!")
         +"``|left|\nadd_spacer|small|\n"+(ok?"end_dialog|completecraft_success|Return|\n":"end_dialog|completecraft_fail|Return|\n");
@@ -343,7 +336,7 @@ inline void self_test() {
     check(upgrade_page(inv,r,name).find("add_button|artifact_upgrade_return")!=std::string::npos,"return button when short");
     inv.add(1420,2);
     check(upgrade_page(inv,r,name).find("add_button|completecraft-5162|Complete the Ritual")!=std::string::npos,"ritual button");
-    check(upgrade_page(inv,r,name).find("`2- #5202")!=std::string::npos,"held ingredient by name");
+    check(upgrade_page(inv,r,name).find("`2- #5202 (OK!) ``|left|")!=std::string::npos,"held ingredient by name");
     check(craft(inv,r) && inv.quantity(5162)==1 && !inv.quantity(5082) && !inv.quantity(5202) && inv.quantity(1420)==1,"craft takes and gives");
     // Goddess dialog states.
     gameplay::Inventory none;
