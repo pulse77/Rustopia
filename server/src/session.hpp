@@ -725,7 +725,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
     if(subtype==7 && s.phase==Phase::world && n==60) {
         const auto x=wire::at32(p+48),y=wire::at32(p+52);
         if(room().game.foreground[size_t(y*100+x)]==6 && social::near_tile(s,x,y)) world_menu(peer,s);
-        else if(!dialogs::activate(peer,s,x,y) && !families::activate(peer,s,x,y)) social::activate(peer,s,x,y);
+        else if(!dialogs::activate(peer,s,x,y) && !families::activate(peer,s,x,y) && !steam::activate(peer,s,x,y)) social::activate(peer,s,x,y);
         return;
     }
     if(subtype==10 && s.phase==Phase::world && n==60) {
@@ -743,7 +743,8 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
     if(subtype==3 && s.phase==Phase::world && n==60 && travel::world()=="BUYWINGS" && wire::at32(p+24)==18) {
         say(peer,"This fixture world has NOPUNCH enabled."); return;
     }
-    if(subtype==3 && n==60 && s.phase==Phase::world && families::tile(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52))) return;
+    if(subtype==3 && n==60 && s.phase==Phase::world && (cooking::tile(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52))
+        || steam::tile(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52)) || families::tile(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52)))) return;
     if(subtype==3 && n==60 && s.phase==Phase::world && side::tile_action(peer,s,wire::at32(p+24),int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)))) return;
     if(subtype==3 && n==60 && s.phase==Phase::world && social::tile_tool(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52),wire::at32(p+16)&16)) return;
     if((subtype==3 || subtype==11) && s.phase==Phase::world && n==60) {

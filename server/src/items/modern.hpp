@@ -10,6 +10,7 @@ struct Record {
     uint8_t action, material, collision, durability, clothing, max_amount;
     uint16_t ingredients[2];
     uint32_t reset_seconds, grow_seconds;
+    int32_t cook_seconds; // ItemInfo cooking time: -1 = cannot be cooked (ActivateOven @0063dae0)
 };
 
 inline Record read_record(wire::Reader& r, uint32_t id) {
@@ -26,7 +27,9 @@ inline Record read_record(wire::Reader& r, uint32_t id) {
 
     auto skip_string = [&] { r.skip(r.u16()); };
     skip_string(); // texture
-    r.skip(13);
+    r.skip(5);     // texture hash, visual effect
+    item.cook_seconds = int32_t(r.u32());
+    r.skip(4);
     item.collision = r.u8();
     item.durability = r.u8();
     item.reset_seconds = r.u32();
