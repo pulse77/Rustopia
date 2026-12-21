@@ -158,6 +158,12 @@ fn world_permissions_gate_placement_but_consumable_attempts_are_server_mediated(
             if public {
                 s.world.as_mut().unwrap().tiles[10].flags |= 0x80;
             }
+            if id == 18 {
+                // A fist on empty air sends nothing (5.63 14057d49b).
+                let world = s.world.as_mut().unwrap();
+                let index = 3 * world.width as usize + 2;
+                world.tiles[index].foreground = 2;
+            }
             s.inventory.select(id);
             assert!(s.edit_tile([2, 3]).unwrap(), "authorized item {id}");
         }
@@ -279,6 +285,30 @@ fn the_magic_compass_collects_only_its_tracked_item_once_one_is_set() {
         s.magic_compass_item = tracked;
         assert_eq!(s.collect_object(1).unwrap(), collects, "tracked {tracked}");
     }
+}
+
+#[test]
+fn a_fist_on_an_empty_tile_is_sent_only_when_it_touches_a_player() {
+    // 5.63 HandleTouchAtWorldCoordinates 14057d49b / GetObjectByWorldPos 140533570.
+    let mut s = session();
+    receive(&mut s, &inventory_packet(&[(18, 1, 0)]));
+    s.inventory.select(18);
+    let world = s.world.as_mut().unwrap();
+    let index = 3 * world.width as usize + 3;
+    world.tiles[index].foreground = 0;
+    world.tiles[index].background = 0;
+    let local = s.avatars.local().unwrap();
+    let size = local.size;
+    let tile = [3, 3];
+    // Nobody stands at the touch point: the punch animates but nothing is sent.
+    assert!(!s.edit_tile_at(tile, [3. * 32. + 1., 3. * 32. + 1.]).unwrap());
+    assert!(s.take_outgoing().is_none());
+    // Move the local avatar onto that tile: its collision rect now holds the point.
+    let id = s.avatars.local_id.unwrap();
+    s.avatars.actors.get_mut(&id).unwrap().position = [3. * 32., 3. * 32.];
+    s.tick(Duration::from_millis(400)).unwrap();
+    assert!(s.edit_tile_at(tile, [3. * 32. + size[0], 3. * 32. + size[1]]).unwrap());
+    assert!(s.take_outgoing().is_some());
 }
 
 #[test]
@@ -1218,6 +1248,10 @@ fn automatic_pickup_requires_overlap_clear_center_and_inventory_room() {
 #[test]
 fn interaction_cooldowns_and_leave_disconnect_clear_pending_actions() {
     let mut session = session();
+    // A fist on empty air sends nothing (5.63 14057d49b), so punch a block.
+    let world = session.world.as_mut().unwrap();
+    let index = 3 * world.width as usize + 2;
+    world.tiles[index].foreground = 2;
     assert!(session.edit_tile([2, 3]).unwrap());
     assert!(!session.edit_tile([2, 3]).unwrap());
     // receive advances the session clock without changing scene state.
@@ -1674,6 +1708,9 @@ fn raymans_fist_sends_one_punch_on_release() {
     assert!(!s.pointer_released().unwrap());
     // Without the fist item a press punches at once.
     let mut s = session();
+    let world = s.world.as_mut().unwrap();
+    let index = world.width as usize + 2;
+    world.tiles[index].foreground = 2;
     s.inventory.select(18);
     assert!(s.edit_tile([2, 1]).unwrap());
     assert!(s.take_outgoing().is_some());

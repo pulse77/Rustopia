@@ -2601,10 +2601,10 @@ impl Session {
         }
         // Nameplate wrench hits are consumed in screen space. Body clicks
         // target the underlying world, including wrenchable foreground tiles.
-        self.edit_tile([
-            (point[0] / 32.).floor() as i32,
-            (point[1] / 32.).floor() as i32,
-        ])
+        self.edit_tile_at(
+            [(point[0] / 32.).floor() as i32, (point[1] / 32.).floor() as i32],
+            point,
+        )
     }
     pub fn wrench_self(&mut self) -> Result<bool, String> {
         let Some(id) = self.avatars.local_id else {
@@ -2639,18 +2639,13 @@ impl Session {
         self.interaction_hint.clear();
         Ok(true)
     }
+    /// Touches `tile` at its centre; see [`Self::edit_tile_at`].
     pub fn edit_tile(&mut self, tile: [i32; 2]) -> Result<bool, String> {
-        self.touch_tile(tile, false)
+        self.edit_tile_at(tile, [tile[0] as f32 * 32. + 16., tile[1] as f32 * 32. + 16.])
     }
-    /// 5.63 `LevelTouchComponent::HandleTouchAtWorldCoordinates` (14057c170); `tap` is the
-    /// touch-begin flag.
-    /// 5.63 IsInFTUE (1405522f0): GameLogic +0x3d4 (OnFTUEWorldSwitchSetActive) or the local
-    /// avatar's packet-20 secondary flags (+0x194) bit 0x8000.
-    pub fn in_ftue(&self) -> bool {
-        self.touch.ftue_switch
-            || self.avatars.local().is_some_and(|player| player.state[1] & 0x8000 != 0)
-    }
-    fn touch_tile(&mut self, tile: [i32; 2], tap: bool) -> Result<bool, String> {
+    /// The touch handler for `tile`, touched at world `point` (native
+    /// HandleTouchAtWorldCoordinates takes the world point).
+    pub fn edit_tile_at(&mut self, tile: [i32; 2], point: [f32; 2]) -> Result<bool, String> {
         if self.state != State::WorldLoaded || !self.inventory.ready {
             return Ok(false);
         }
@@ -2771,6 +2766,26 @@ impl Session {
                     return Ok(true);
                 }
                 crate::avatar::PunchStart::Charging => return Ok(false),
+            }
+            // 5.63 HandleTouchAtWorldCoordinates 14057d49b: a fist (item action 0) on a tile
+            // with no foreground or background, unless hand item 3716 is worn, is sent only
+            // when NetObjectManager::GetObjectByWorldPos (140533570) finds a net object not
+            // flagged for deletion (+0x4c, NetAvatar::SetDeleteFlag) whose collision rect
+            // (NetMoving::GetCollisionRectWorld: position to position + size, edges
+            // inclusive) holds the touch point. The punch animation has already started.
+            let existing = &world.tiles[i];
+            let local = self.avatars.local().ok_or("no local avatar")?;
+            if item.action == 0
+                && existing.foreground == 0
+                && existing.background == 0
+                && local.clothing[5] != 3716
+                && !self.avatars.actors.values().any(|a| {
+                    (a.position[0]..=a.position[0] + a.size[0]).contains(&point[0])
+                        && (a.position[1]..=a.position[1] + a.size[1]).contains(&point[1])
+                })
+            {
+                self.next_edit = self.clock + Duration::from_millis(200);
+                return Ok(false);
             }
         }
         if id != 18 && !wrench && !reuse_delayed {
