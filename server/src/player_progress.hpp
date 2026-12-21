@@ -29,5 +29,6 @@ struct PlayerProgress {
     int64_t goals_day=-1;              // day LoadUpCrazyJimGoalsForPlayer last ran
     uint32_t hair=0;                   // extra stat 0x82: hair colour 0xBBGGRRAA (0 = never dyed)
     uint16_t artifact=0;               // equipped artifact (AchievementManager current artifact, version 6)
+    std::map<uint16_t,uint32_t> stats; // other extra stats by number (seasonal_holidays.hpp Stat, version 8)
     QuestState quests;                 // Daily, Epic and Biweekly quests (version 5)
 };

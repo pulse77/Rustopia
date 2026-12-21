@@ -30,11 +30,13 @@ struct Change {
     std::vector<std::string> sounds;  // played at the holder's position
     std::string bubble;               // private talk bubble for the holder
     bool state=false, skin=false, ok=true;
+    std::vector<uint16_t> removed;    // mods that ended, for PlayMod::RemoveItemEffect @007eead0
     void merge(const Change& other) {
         lines.insert(lines.end(),other.lines.begin(),other.lines.end());
         sounds.insert(sounds.end(),other.sounds.begin(),other.sounds.end());
         if(!other.bubble.empty()) bubble=other.bubble;
         state|=other.state; skin|=other.skin;
+        removed.insert(removed.end(),other.removed.begin(),other.removed.end());
     }
 };
 inline uint64_t end_ms(const TimedMod& slot) { return slot.start_ms+uint64_t(slot.duration)*1000; }
@@ -68,6 +70,7 @@ inline void remove_slot(TimedMod& slot,Change& c) {
     }
     c.sounds.push_back("audio/dialog_confirm.wav");
     c.state=true;
+    c.removed.push_back(slot.mod);
     slot={};
 }
 inline Change remove(Session& s,uint16_t mod) {
@@ -149,6 +152,7 @@ inline void play(const Session& s,const std::string& sound) {
         if(other->state==ENET_PEER_STATE_CONNECTED)
             call_target(other,s.id,{wire::Variant::str("OnPlayPositioned"),wire::Variant::str(sound)});
 }
+inline void (*on_removed)(ENetPeer*,Session&,uint16_t)=nullptr;
 inline void apply(ENetPeer* peer,Session& s,const Change& c) {
     if(!peer || peer->state!=ENET_PEER_STATE_CONNECTED) return;
     for(const auto& line:c.lines) say(peer,line);
@@ -162,6 +166,7 @@ inline void apply(ENetPeer* peer,Session& s,const Change& c) {
             if(c.skin) social::appearance(other,s); // skin, clothing and state
             else character_state::send(other,s);
         }
+    if(on_removed) for(auto mod:c.removed) on_removed(peer,s,mod);
 }
 // Called by the game loop for the selected room.
 inline void tick(uint64_t now) {

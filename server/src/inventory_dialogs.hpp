@@ -89,7 +89,9 @@ inline DropCheck check_drop(ENetPeer* peer,Session& s,unsigned id,long long coun
     tile=*front;
     return DropCheck::ok;
 }
+inline bool (*drop_special)(ENetPeer*,Session&,unsigned,long long)=nullptr; // the Maw and the Bunny Egg; true = handled
 inline void drop_item(ENetPeer* peer,Session& s,unsigned id,long long count,bool button) {
+    if(!button && drop_special && drop_special(peer,s,id,count)) return;
     unsigned tile=0;
     if(check_drop(peer,s,id,button?1:count,tile)!=DropCheck::ok) return;
     if(button) {

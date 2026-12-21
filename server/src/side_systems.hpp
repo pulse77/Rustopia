@@ -28,7 +28,7 @@ inline bool option(const std::string& arg,int& i,int argc,char** argv) {
     else if(arg=="--smod") moderation::cli_smods.insert(lower(value()));
     else if(arg=="--test-server") moderation::test_server=true;
     else if(arg=="--no-events") events::manager.enabled=false;
-    else if(arg=="--holiday") holidays::legacy=number(10);
+    else if(arg=="--holiday") { if(const auto why=late::select_holiday(value()); !why.empty()) throw std::runtime_error(why); }
     else if(arg=="--autoholiday") holidays::forced[number(holidays::auto_count-1)]=1;
     else if(arg=="--rate-min-seconds") ratings::min_seconds=unsigned(number(3600));
     else return false;
@@ -438,6 +438,11 @@ inline bool login_allowed(ENetPeer* peer,Session& s) {
 inline bool join_filter(ENetPeer* peer,Session& s,std::string& name) {
     // Curse (playmod 0xd) keeps the player in HELL.
     if(playmod_api::active(key_of(s),playmod_api::curse,now_ms())) name="HELL";
+    if(!late::join_filter(peer,s,name)) {
+        call(peer,{V::str("OnFailedToEnterWorld")});
+        if(s.phase!=Phase::world) world_menu(peer,s);
+        return false;
+    }
     if(moderation::world_bit(name,"nogo") && !moderation::is_mod(s)) {
         say(peer,"That world is closed."); // refusal wording not recovered
         call(peer,{V::str("OnFailedToEnterWorld")});
@@ -527,9 +532,8 @@ inline bool command(ENetPeer* peer,Session& s,const std::string& text) {
         return true;
     }
     if(cmd=="/holiday") {
-        if(!digits(arg,2) || std::stoi(arg)>10) { say(peer,"Usage: /holiday <0-10>"); return true; }
-        holidays::legacy=std::stoi(arg);
-        say(peer,"Legacy holiday set to "+arg+".");
+        const auto why=late::select_holiday(arg);
+        say(peer,why.empty()?"Legacy holiday set to "+arg+".":why);
         return true;
     }
     return false;

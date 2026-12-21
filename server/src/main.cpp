@@ -303,7 +303,7 @@ static void usage() {
     std::cout<<"growtopia-server [--items <v27 items.dat>] [--assets <directory>]\n"
         "  [--port 17236] [--http-port 17237|0] [--data <directory>] [--capture-dir <private directory>]\n"
         "  [--self-test] [--check-items] [--no-crc] [--no-compression] [--flat-worlds]\n"
-        "  [--mod GROWID] [--smod GROWID] [--test-server] [--no-events] [--holiday 0-10]\n"
+        "  [--mod GROWID] [--smod GROWID] [--test-server] [--no-events] [--holiday 0-12|name]\n"
         "  [--autoholiday 0-8] [--rate-min-seconds N]\n";
 }
 

@@ -768,6 +768,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
             item_effects::announce(peer,before,character_state::active(s));
             if(equipped) item_effects::worn_with_artifact(peer,s,equipped);
             progress::on_equip(peer,s);
+            late::on_equip(peer,s);
             for(auto& player:room().players) social::appearance(player.first,s);
         }
         return;
@@ -841,6 +842,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
         if(result.xp) gain_xp(peer,s,result.xp);
         families::after_edit(peer,s,result);
         challenge_timer::after_edit(s,result);
+        late::after_edit(peer,s,result);
         progress::after_result(peer,s,result);
         return;
     }

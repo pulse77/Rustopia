@@ -420,7 +420,8 @@ inline bool needs_person(uint16_t item) {
     }
 }
 // Effects on a person: each branch throws the item at them, then reaches 005c08dd.
-inline void on_person(Session& s,Session& t,uint16_t item) {
+inline bool (*eat_pineapple)(Session&,Session&,uint16_t)=nullptr; // pineapple_festival.hpp; false = not used up
+inline bool on_person(Session& s,Session& t,uint16_t item) {
     const auto snack=[&](Snack kind,int amount) { all(snack_packet(t.id,kind,uint8_t(amount))); };
     const auto yum=[&] { heard(t,"audio/eat.wav"); talk_and_log(t,":D`#YUM!``"); };
     bool thrown=true;
@@ -459,11 +460,11 @@ inline void on_person(Session& s,Session& t,uint16_t item) {
             heard(t,"audio/fr"+std::to_string(side::random(4)+1)+".wav");
             break;
         }
-        // PineappleEaten @005f9ee0 outside the Pineapple holiday (12), which this server lacks.
-        case 2734: case 4752: yum(); break;
+        case 2734: case 4752: if(eat_pineapple) return eat_pineapple(s,t,item); yum(); break; // PineappleEaten @005f9ee0
         default: break;
     }
     if(thrown) all(throw_at_player(s.id,t.id,item));
+    return true;
 }
 
 // Hook for every consumable used on a tile. Returns false when another module
@@ -479,7 +480,7 @@ inline bool use(ENetPeer* peer,Session& s,uint16_t item,int x,int y) {
     if(needs_person(item)) {
         if(!target) return refuse(peer,s,"Click on a person to use this.");
         if((item==4232 || item==4256) && target!=&s) return refuse(peer,s,"Too tasty to share!");
-        on_person(s,*target,item);
+        if(!on_person(s,*target,item)) return true;
         finish(peer,s,item);
         if(item==618 && !target->respawn_at) begin_death(*target,"Psychotic Bunny");
         return true;

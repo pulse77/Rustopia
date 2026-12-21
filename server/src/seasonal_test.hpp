@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+// Self-test for the seasonal holidays, Growganoth, the Pineapple Festival and Valhowla.
+static void seasonal_test() {
+    using namespace seasonal;
+    std::vector<std::pair<ENetPeer*,std::vector<unsigned char>>> sent;
+    auto saw=[&](const std::string& text) {
+        for(const auto& [peer,bytes]:sent) if(std::string(bytes.begin(),bytes.end()).find(text)!=std::string::npos) return true;
+        return false;
+    };
+    auto* previous_outbox=test_outbox; test_outbox=&sent;
+    const auto previous_holiday=holidays::legacy;
+    const auto chances=std::make_tuple(effect_rate,percent,rare,consumable_items::summer_chance,consumable_items::rare_chance,growch::batch_size);
+    Room fixture;
+    auto& f=fixture.game;
+    f.foreground.assign(6000,0); f.background.assign(6000,0);
+    f.item_actions.assign(12000,17); f.item_flags.assign(12000,0); f.item_collision.assign(12000,1);
+    f.item_max.assign(12000,200); f.item_rarity.assign(12000,10); f.item_durability.assign(12000,1); f.item_grow_seconds.assign(12000,1000); f.item_reset_seconds.assign(12000,8);
+    f.item_actions[611]=f.item_actions[pineapples::seed]=f.item_actions[pineapples::super_seed]=f.item_actions[3]=f.item_actions[5]=19;
+    f.foreground[2450]=6;
+    const auto base_actions=worlds.base.item_actions;
+    worlds.base.item_actions=f.item_actions;
+    for(const char* name:{"SEASONTEST","VALHOWLA_7"}) { worlds.rooms.erase(name); worlds.rooms.emplace(name,fixture); }
+    worlds.select("SEASONTEST");
+    ENetPeer pa{}, pb{}; pa.state=pb.state=ENET_PEER_STATE_CONNECTED;
+    Session a, b; a.id=95; b.id=96; a.name="Vesta"; b.name="Orin"; a.phase=b.phase=Phase::world; a.world_name=b.world_name="SEASONTEST"; a.inventory.slots=b.inventory.slots=100;
+    room().players={{&pa,&a},{&pb,&b}};
+
+    check(select("Easter").empty() && is(easter) && effect_rate==600 && select("12").empty() && is(pineapple) && !select("13").empty() && !select("x").empty(),"holiday names");
+
+    // Bunny Egg: grown one by one or by a drop, broken by size.
+    a.x=10*32; a.y=20*32-14;
+    room().game.foreground[2111]=2;
+    a.inventory.add(611,200);
+    check(tile_action(&pa,a,611,11,20) && room().game.foreground[2011]==610 && egg_size(2011)==0 && tile_action(&pa,a,611,11,20) && egg_size(2011)==1,"growing egg");
+    check(egg_prize(99)==0 && egg_prize(250)==0x1210 && egg_prize(999)==0x60e && egg_prize(1000)==0x610,"egg prizes");
+    { gameplay::Result r; deferred.clear(); check(broke(room().game,r,11,20,610,{15,0xe8,3,0,0}) && deferred.size()==1 && room().game.drops.size()==1,"full egg"); room().game.drops.clear(); deferred.clear(); }
+
+    // Growganoth: a fixed swap, an ordinary offering and a refusal.
+    check(growganoth::judge(0x726,1,250).gifts[0].first==0x7ae && !growganoth::judge(0x7ae,1,250).taken && !growganoth::judge(0x7aa,1,5).taken
+          && growganoth::judge(0x1222,3,40).gifts[0].second==1 && growganoth::judge(0x392,3,10).gifts[0].second==3,"offerings");
+
+    // Pineapples: the 200th fills the belly; only others can feed a full player.
+    apply(pineapple);
+    set_stat(b,pineapples_now,199);
+    check(pineapples::eaten(a,b,pineapples::fruit) && pineapples::level(b)==1 && !stat(b,pineapples_now) && stat(b,pineapples_today)==1,"first level");
+    pineapples::eaten(b,b,pineapples::super_fruit); pineapples::eaten(b,b,pineapples::super_fruit);
+    check(pineapples::level(b)==3 && !pineapples::eaten(b,b,pineapples::fruit),"full");
+    check(pineapples::eaten(a,b,pineapples::fruit) && playmod_manager::has(a,112) && stat(b,pineapples_now)==1,"magic for the thrower");
+    const auto had=a.inventory.items;
+    playmod_manager::apply(&pa,a,playmod_manager::remove(a,112));
+    check(a.inventory.items!=had && saw("PINEAPPLE MAGIC!``"),"prize when the magic ends");
+    { gameplay::Result r; check(pineapples::splice(room().game,r,3,5,100)==pineapples::seed && !pineapples::splice(room().game,r,3,3,100),"pineapple splice"); }
+
+    // Blarney: one kiss per world and day.
+    apply(stpatricks);
+    set_stat(a,blarney,1);
+    check(!late::join_filter(&pa,a,"BLARNEY1") && late::join_filter(&pa,a,"BLARNEY2") && late::join_filter(&pa,a,"START"),"kissed stones");
+
+    // Valhowla: by invitation, four treasures in any order.
+    check(!late::join_filter(&pa,a,"VALHOWLA_7"),"uninvited");
+    room().players.clear(); worlds.select("VALHOWLA_7"); a.world_name="VALHOWLA_7";
+    valhowla::on_load();
+    auto& v=room().game;
+    check(std::count(v.foreground.begin(),v.foreground.end(),valhowla::treasure)==4 && std::count(v.foreground.begin(),v.foreground.end(),uint16_t(6))==1,"stand-in hall");
+    room().players={{&pa,&a}};
+    a.inventory.items.clear(); a.inventory.add(valhowla::challenge_item,1);
+    mod_of(a,valhowla::challenge_item,valhowla::fenrir);
+    std::vector<size_t> chests;
+    for(size_t i=0;i<6000;++i) if(v.foreground[i]==valhowla::treasure) chests.push_back(i);
+    for(auto i:{2,2,0,3}) valhowla::touch(&pa,a,chests[size_t(i)]);
+    check(a.inventory.quantity(2992)==5 && valhowla::invited(a) && a.inventory.quantity(0x111c)==1 && !a.inventory.quantity(0x110a),"three treasures");
+    valhowla::touch(&pa,a,chests[1]);
+    check(a.inventory.quantity(0x110a)==1 && !valhowla::invited(a) && !a.inventory.quantity(valhowla::challenge_item) && !stat(a,valhowla_bits),"challenge completed");
+
+    deferred.clear(); hidden_eggs.clear(); still.clear();
+    worlds.select(""); worlds.rooms.erase("SEASONTEST"); worlds.rooms.erase("VALHOWLA_7");
+    holidays::legacy=previous_holiday; worlds.base.item_actions=base_actions;
+    std::tie(effect_rate,percent,rare,consumable_items::summer_chance,consumable_items::rare_chance,growch::batch_size)=chances;
+    test_outbox=previous_outbox;
+    log("SELF-TEST PASS: seasonal holidays (names, Bunny Egg, Growganoth, pineapples, Blarney Stones, Valhowla).");
+}

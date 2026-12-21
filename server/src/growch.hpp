@@ -207,6 +207,7 @@ inline bool join(ENetPeer* peer,Session& s,std::string& name) {
         if(!best.empty()) name=best;
     }
     if(worlds.rooms.count(name) || std::filesystem::exists(worlds.file(name))) return true;
+    if(set && set->id!=2 && set->holiday && set->holiday==holidays::legacy) return true; // [S] late::on_load draws a stand-in map
     say(peer,"Only the developers can create a world with that name.");
     call(peer,{V::str("OnFailedToEnterWorld")});
     if(s.phase!=Phase::world) world_menu(peer,s);
@@ -231,5 +232,5 @@ inline bool command(ENetPeer* peer,Session& s,const std::string& text) {
 }
 static bool growch_join(ENetPeer* peer,Session& s,std::string& name) { return growch::join(peer,s,name); }
 static bool growch_command(ENetPeer* peer,Session& s,const std::string& text) { return growch::command(peer,s,text); }
-static void growch_on_load() { growch::on_load(); }
+static void growch_on_load() { growch::on_load(); late::on_load(); }
 static void growch_on_enter(ENetPeer* peer) { growch::on_enter(peer); }

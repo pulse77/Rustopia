@@ -103,3 +103,16 @@ None of the features below has been played with a real 5.63 client.
 - **Legendary Title** (GetClientFormattedName @00517b80): the name gets " of Legend" in the spawn text and `OnNameChanged`. Check how 5.63 marks the title.
 - **Ring Quest** (OnRequestRingmasterDialog @008bb920, InitRingStep @008aedc0, CompleteRingQuest @008c11f0): Ringmaster 1900, ten Golden Tickets, dialogs `ring_quests`, `ring_begin`, `ring_turnin` and `ring_quit`. Check the ring list and dialogs.
 - **Goals list** (OnRequestGoalsList @006b0f20): quest sections above and below the Life Goals. Check the page.
+- Holiday selection and greetings (0073bbd0, 0073bf30): names, effect rates and login lines of holidays 1-12. Check the holiday numbers 5.63 sends in the logon settings (`active_holiday`, 00527f20, not sent here) and the greeting texts.
+- Bunny Egg 610 and Magic Egg 611 (005a5400, 005ecff0): grown one egg at a time, broken by size. Check tile extra 15 (u32 count), effects 0x42/0x43 and the prize ids.
+- Egg-Hunting Basket 2558/2560 (007eb540, 007eed40, 005ed410): hidden egg, beeps and the charge time. Check effect 0x72 and its strength value, and whether 1,800 charge steps are seconds.
+- Heartstone 392 and Golden Booty Chest 3402 (005ebf10): weighted contents. Check the item ids.
+- Lucky Pinata Hat 1568 (005ede80): hat prize for everyone within 320 px of a smashed Ultra Pinata. Check that 5.63 still turns it into 2594.
+- Blarney Stone 1508 (005f1310), one per world and day, Emerald Shard 2410 hourly (005f1c70): check the texts and what activates the stone; the maps are stand-ins.
+- Hand Scythe 1068, fuel packs, Harvest Festival and Anniversary harvests (005a83b0, 005ef670): check effects 0x2c, 0x31, 0x32 and 0x6a.
+- Growganoth (005f3aa0, 005efbe0, 005faeb0): swaps, rewards and the drop zone at x 1600, y 480. Check weather 9 and flag 0x40 on Evil Eye 1226; the map is a stand-in.
+- Stuff-4-Toys Box 4264 (005f7580, 006a74d0): dialog `stuff4toys` and the three donor gifts. Check the dialog fields.
+- Pineapple Festival (005f9ee0, 005f8c40, 005a5400): belly levels, thrower's magic, prizes, pineapple splices. Check playmods 109-115 and 186-189 and effect 0x88.
+- Winterfest Calendar 5318 (00587b80): one drop per day of December, then 5320. Check that the opened day is the u32 of tile extra 9.
+- Provider rules (0059c9b0): Science Station, ATM Machine, Awkward Friendly Unicorn, Well and Tackle Box yields. Check the item ids.
+- Valhowla (008acd70, 0053c860): challenge item 4364, worlds VALHOWLA_1-100, four treasures, Epic Quest 18. Check tile action 94, flag 0x40 for one player and OnCountdownStart; the map is a stand-in.
