@@ -16,8 +16,11 @@ you find one, and delete it when it is fixed.
   ignored.
 - **Steam machines:** game update 32 (steam puffs) is ignored.
 - **Super Duper Broadcast:** `OnSDBroadcast` is not handled, so its box and visit button never show.
-- **Got punched:** the client never sends game packet 0x17 when another player hits it, so
-  Deathmatch and the punch effects of worn items do nothing.
 - **Machines and display tiles** (from searching the client source): the tile data of mannequins, portraits, crystals, Xenonite, fish
   tanks, Forges, Steam Organs and Battle Pet Cages is parsed, but their contents (clothes, faces,
   cluster colours, fish, heat label, organ notes) are not drawn or played.
+- **Balloon Warz:** `OnFactionDataChanged` and game update 36 (balloon splash) are ignored.
+- **NPCs:** game update 34 is parsed as motion tracks but nothing is drawn, and the client never
+  sends it, so ghosts, bees and pinatas can be neither seen nor punched.
+- **Item throws, player hits and fishing:** game updates 19, 23 and 31 are ignored; the client
+  sends no update 23 either, so biting and the mod fights cannot start.

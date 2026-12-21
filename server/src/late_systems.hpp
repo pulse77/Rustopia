@@ -25,7 +25,6 @@ inline void on_equip(ENetPeer*,Session&,uint16_t);
 inline void credit(Session&,uint8_t,int64_t,bool);                  // achievement progress, true = keep the maximum
 inline int sdb_cost=0;                                              // config sdb_cost: 0 = only super moderators ("50 is normal")
 inline bool activate_item(ENetPeer*,Session&,uint32_t);             // game packet 10
-inline void got_punched(ENetPeer*,Session&,uint32_t);               // game packet 0x17
 inline std::string select_holiday(const std::string&);              // "" or the list of holidays
 inline void self_test();
 }

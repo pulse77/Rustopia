@@ -17,10 +17,19 @@
 #include "mod_theater.hpp"
 #include "adventure.hpp"
 #include "late_systems.hpp"
+#include "geiger.hpp"
+#include "npcs.hpp"
+#include "wolfworld.hpp"
+#include "zombies.hpp"
+#include "superhero.hpp"
+#include "event_extras.hpp"
+#include "faction_warz.hpp"
+#include "rankings.hpp"
 
 namespace more {
 #define MORE_EACH(F) F(silkworm) F(chemsynth) F(salesman) F(artifacts) F(secrets) F(tournament) \
-    F(pet_battles) F(game_battle) F(carnival) F(mod_theater) F(adventure) F(late)
+    F(pet_battles) F(game_battle) F(carnival) F(mod_theater) F(adventure) \
+    F(geiger) F(wolfworld) F(npcs) F(zombies) F(superhero) F(event_extras) F(faction_warz) F(rankings) F(late)
 
 inline bool tile_action(ENetPeer* peer,Session& s,uint32_t item,int x,int y) {
 #define F(ns) if(ns::tile_action(peer,s,item,x,y)) return true;

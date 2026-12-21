@@ -4,6 +4,7 @@
 // auto-holidays (comet, Locke), surgery, fishing and laboratory mixing.
 // session.hpp, commands.hpp and main.cpp only call the hooks at the bottom.
 #include "side_common.hpp"
+#include "side_packets.hpp"
 #include "auto_holidays.hpp"
 #include "world_events.hpp"
 #include "world_ratings.hpp"
@@ -77,6 +78,7 @@ inline std::string end_event(size_t index) {
     in_room(e.world,[&] {
         const auto [text,sound]=events::end_text(e);
         for(auto uid:e.tracked) if(room().game.drops.erase(uid)) world_packet(object_removal(uid));
+        event_extras::ended(e);
         if(!text.empty()) each_player([&](ENetPeer* p,Session&) { notify(p,text,sound); say(p,text); });
         room().dirty=true;
     });
@@ -99,7 +101,8 @@ inline std::string spawn_event(const std::string& world,int id) {
         for(const auto& [tile,item]:placed) if(item==holidays::lockbot_tile) holidays::locke_state.lockbots[world][tile]=e.start+holidays::lockbot_ms;
         if(row.action==events::Action::share) each_player([&](ENetPeer* p,Session& s) { send_inventory(p,s); });
         if(row.action==events::Action::kill_then_items) each_player([&](ENetPeer*,Session& s) { begin_death(s,"event"); });
-        const auto text=events::start_line(e);
+        const auto own=event_extras::start(e);
+        const auto text=own.empty()?events::start_line(e):own;
         each_player([&](ENetPeer* p,Session&) { notify(p,text,row.start_sound); say(p,text); });
         room().dirty=true;
     });
@@ -246,7 +249,7 @@ inline void surgery_win(ENetPeer* peer,Session& surgeon,surgery::Active a) {
         if(surgery::add_caduceus(surgeon.inventory)) send_inventory(peer,surgeon);
         else say(peer,"...and would get a Caduceus but you don't have room to carry one!");
     }
-    if(holidays::active(holidays::surgery_day) && random(10)==0) { give(peer,surgeon,4334,1); say(peer,"You also swiped a Spare Body Part!"); }
+    if(holidays::active(holidays::surgery_day) && random(10)==0) { give(peer,surgeon,4334,1); say(peer,"You also swiped a `2Spare Body Part``!"); world_packet(throw_from_position(surgeon.id,centre(tile_of(surgeon)),4334,1,500)); }
     if(holidays::legacy==9) { const int n=random_range(1,5); give(peer,surgeon,3204,unsigned(n)); crafting::score(peer,surgeon,8,n); }
     crafting::score(peer,surgeon,2,std::max(1,50-a.state.tools_used)); // ClientSurgery::GivePrize @0070b9e0
     for(uint8_t id:{49,50,51}) late::credit(surgeon,id,1,false);
@@ -321,9 +324,7 @@ inline void surgery_left(ENetPeer* peer,Session& s) {
 
 // ------------------------------------------------------------ fishing glue
 inline void fishing_event(const fishing::State& f,uint32_t id,int sub) {
-    // The 5.63 fishing packet (historical type 0x1f with sub-event 0 start,
-    // 2 stop) has not been captured, so nothing is broadcast for it.
-    (void)f; (void)id; (void)sub;
+    world_packet(fishing_line(id,uint8_t(sub),int(f.tile%100),int(f.tile/100)));
 }
 inline void stop_fishing(ENetPeer* peer,Session& s,const std::string& message) {
     auto found=fishing::active.find(s.id);
@@ -360,9 +361,10 @@ inline bool start_fishing(ENetPeer* peer,Session& s,uint16_t bait,int x,int y) {
     fishing_event(f,s.id,0);
     return true;
 }
-inline void land(ENetPeer* peer,Session& s,const fishing::Catch& c,const std::string& prefix) {
+inline void land(ENetPeer* peer,Session& s,const fishing::Catch& c,const std::string& prefix,size_t from=SIZE_MAX,int delay=0) {
     const unsigned amount=fishing::counts_weight(c.item)?unsigned(std::min(200,c.weight)):1;
     give(peer,s,c.item,amount);
+    if(from!=SIZE_MAX) world_packet(throw_from_position(s.id,centre(from),c.item,int(amount),delay)); // TryToCatch @007c97d1
     const auto text=prefix+fishing::caught_text(c);
     bubble(peer,s.id,text); say(peer,text);
     gain_xp(peer,s,unsigned(c.weight/10+1));
@@ -397,13 +399,13 @@ inline void try_catch(ENetPeer* peer,Session& s) {
                     each_player([&](ENetPeer* p,Session&) { effect(p,4,float(f.tile%100*32+16),float(f.tile/100*32+16)); });
                     return;
             case 3: bubble(peer,s.id,"You face the curse of undying bait!"); give(peer,s,f.bait,1); break;
-            case 4: bubble(peer,s.id,"The Eye of Growganoth is upon ye!!"); land(peer,s,c,""); transfer(peer,s,"GROWGANOTH",""); return;
+            case 4: bubble(peer,s.id,"The Eye of Growganoth is upon ye!!"); land(peer,s,c,"",f.tile); transfer(peer,s,"GROWGANOTH",""); return;
             case 5: bubble(peer,s.id,"You are cursed with more fish than you can handle!"); catches=4; break;
             default: break;
         }
     }
-    land(peer,s,c,"");
-    for(unsigned i=1;i<catches;++i) land(peer,s,fishing::choose(f.bait,f.rod,r,wall_day()),"");
+    land(peer,s,c,"",f.tile);
+    for(unsigned i=1;i<catches;++i) land(peer,s,fishing::choose(f.bait,f.rod,r,wall_day()),"",f.tile,int(i*250));
     if(holidays::legacy==9 && random(2)==0) { give(peer,s,3204,1); crafting::score(peer,s,8,1); }
 }
 inline void tick_fishing(uint64_t now) {
@@ -452,7 +454,8 @@ inline bool join_filter(ENetPeer* peer,Session& s,std::string& name) {
         world_menu(peer,s);
         return false;
     }
-    return true;
+    geiger::prepare(name);
+    return wolfworld::join(peer,s,name);
 }
 inline void on_enter(ENetPeer* peer,Session& s) {
     const auto world=travel::world();
@@ -730,6 +733,12 @@ inline void tick(uint64_t now) {
 } // namespace side
 
 static bool side_join_filter(ENetPeer* peer,Session& s,std::string& name) { return side::join_filter(peer,s,name); }
+static void side_npc_input(Session& s,uint8_t event,uint8_t id,float x,float y,float from_x,float from_y) {
+    if(event==npcs::punched) npcs::punch(s,id,{x,y},{from_x,from_y});
+}
+static void side_harvested(size_t tile) { npcs::on_harvest(tile); }
+static void side_emoted(const Session& s,const std::string& name) { event_extras::emoted(s,name); }
+static void side_player_hit(ENetPeer* peer,Session& s,uint32_t attacker) { zombies::punched(peer,s,attacker); }
 static bool side_forced_world(const Session& s,const std::string& name) {
     return name=="HELL" && playmod_api::active(side::key_of(s),playmod_api::curse,side::now_ms());
 }

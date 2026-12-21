@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 // Late player features: Super Duper Broadcast, achievement list and Achievement Block,
-// Player Profile, World Rankings, "got punched", daily maintenance and the achievement
+// Player Profile, daily maintenance and the achievement
 // credits of rules that live in other headers.
 namespace features {
 using namespace seasonal;
@@ -176,78 +176,6 @@ inline void second(ENetPeer* peer,Session& s) {
     maintenance(peer,s); // midnight while online
 }
 
-// ---- World Rankings ----
-// ShowTopWorldsEntrance @006133c0.
-inline void rankings(ENetPeer* peer) {
-    social::dialog(peer,"set_default_color|`o\nadd_label_with_icon|big|`wWorld Rankings``|left|394|\nadd_spacer|small|\n"
-        "add_textbox|`oWorld Rankings are based on unique daily visitors.  Where do your worlds stack up?``|left|\n"
-        "add_button|toprated|`8Top Rated Worlds``|noflags|0|0|\nadd_button|today|`8Top worlds today``|noflags|0|0|\n"
-        "add_button|yesterday|`5Top worlds yesterday``|noflags|0|0|\nadd_button|total|`wTop worlds overall``|noflags|0|0|\n"
-        "add_button|wotd|`$World of the Day winners``|noflags|0|0|\nadd_button|votw|`$Video of the Week winners``|noflags|0|0|\n"
-        "add_button||Close|noflags|0|0|\nend_dialog|ranking|||\n");
-}
-// ShowTopWorlds @006211a0: 0 total, 1 yesterday, 2 today, 3 World of the Day; 20 a page.
-// World of the Day belongs to another system, so its list stays empty here.
-inline std::string top_worlds(int kind,int start) {
-    static const char* titles[]={"`wTop Worlds Of All Time","`5Top Worlds Of Yesterday","`8Top Worlds Of Today","`$World Of The Day Winners"};
-    std::vector<std::pair<unsigned,std::string>> list;
-    if(kind<3) for(auto& [name,w]:ratings::worlds_info) {
-        ratings::roll(w,side::wall_day());
-        const auto n=kind==0?w.total:kind==1?w.yesterday:w.today;
-        if(n && !moderation::world_bit(name,"norank") && !travel::jammed.count(name)) list.emplace_back(n,name);
-    }
-    std::sort(list.begin(),list.end(),[](const auto& a,const auto& b) { return a.first>b.first || (a.first==b.first && a.second<b.second); });
-    if(list.size()>ratings::max_rankings) list.resize(ratings::max_rankings);
-    std::string out=std::string("set_default_color|`o\nadd_label_with_icon|big|")+titles[kind]+"``|left|394|\nadd_spacer|small|\n";
-    int shown=0;
-    for(int i=start;i<start+20 && i<int(list.size());++i,++shown) {
-        const auto& name=list[size_t(i)].second;
-        out+="add_url_button||`w#"+std::to_string(i+1)+"`` "+name;
-        if(const auto owner=ratings::worlds_info[name].owner) out+=" by `#"+lock_access::user_name(owner)+"``";
-        out+="|noflags|OPENWORLD|"+name+"|0|0|\n";
-    }
-    out+="embed_data|starting|"+std::to_string(start)+"\nembed_data|ranktype|"+std::to_string(kind)+"\n";
-    if(start+shown>20) out+="add_button|prev|`5<Previous 20>|noflags|0|0|\n";
-    if(shown==20) out+="add_button|next|`5<Next 20>|noflags|0|0|\n";
-    return out+"add_button|back|Back|noflags|0|0|\nadd_button||Close|noflags|0|0|\nend_dialog|ranking|||\n";
-}
-// OnRequestTopRatingsDialog @006afd70; -1 = choose a category. Row format: the existing one of /top.
-inline std::string top_rated(int category) {
-    std::string out="set_default_color|`o\nembed_data|chosencat|"+std::to_string(category)+"\n";
-    if(category<0) {
-        out+="add_label_with_icon|big|`wTop Rated Worlds``|left|3802|\nadd_textbox|Select a category to view.|left|\n";
-        for(int i=1;i<ratings::category_count;++i) out+="add_button|cat"+std::to_string(i)+"|"+ratings::categories[i]+"|noflags|0|0|\n";
-        return out+"end_dialog|toprated|Nevermind||\n";
-    }
-    return out+"add_label_with_icon|big|`wTop 100 "+ratings::categories[category]+" Worlds``|left|3802|\n"
-        +ratings::top_rows(category,side::wall_seconds())+"end_dialog|toprated|Nevermind|Back|\n";
-}
-// ShowVOTWs @0061e670. The winners were typed in by the operators; there are none here [S].
-inline std::string videos() {
-    return "set_default_color|`o\nadd_label_with_icon|big|`5Video Of The Week Winners``|left|394|\nadd_spacer|small|\nembed_data|starting|0|\n"
-        "add_textbox|Growie Award-Winning videos, most recent first (0):|left|\nadd_spacer|small|\n"
-        "add_button|back|Back|noflags|0|0|\nadd_button||Close|noflags|0|0|\nend_dialog|votwlist|||\n";
-}
-// HandleRankingButton @00622190, HandleTopRatingsDialog @006b7c10, HandleVOTWButton @0061eda0.
-inline void ranking_button(ENetPeer* peer,const Fields& f) {
-    const auto b=field(f,"buttonClicked"), start=field(f,"starting"), kind=field(f,"ranktype");
-    if(b=="toprated") social::dialog(peer,top_rated(-1));
-    else if(b=="total") social::dialog(peer,top_worlds(0,0));
-    else if(b=="yesterday") social::dialog(peer,top_worlds(1,0));
-    else if(b=="today") social::dialog(peer,top_worlds(2,0));
-    else if(b=="wotd") social::dialog(peer,top_worlds(3,0));
-    else if(b=="votw") social::dialog(peer,videos());
-    else if(b=="back") rankings(peer);
-    else if((b=="next" || b=="prev") && side::digits(start,4) && side::digits(kind,1) && std::stoi(kind)<4)
-        social::dialog(peer,top_worlds(std::stoi(kind),std::max(0,std::stoi(start)+(b=="next"?20:-20))));
-}
-inline void rated_reply(ENetPeer* peer,const Fields& f) {
-    const auto b=field(f,"buttonClicked");
-    if(field(f,"chosencat")!="-1") { social::dialog(peer,top_rated(-1)); return; }
-    const auto n=b.rfind("cat",0)==0?b.substr(3):std::string();
-    if(side::digits(n,2) && std::stoi(n)>0 && std::stoi(n)<ratings::category_count) social::dialog(peer,top_rated(std::stoi(n)));
-}
-
 // ---- gazette and rules ----
 // LoadNews @0048afd0 reads news.txt and rules.txt; here they belong in the --data folder.
 // The operators' files are not available, so a short text stands in [S].
@@ -273,46 +201,6 @@ inline void first_news(ENetPeer* peer,const Session& s) { // OnJoinedALocalWorld
     if(std::filesystem::exists(worlds.root/"news.txt") && read_news.insert(s.id).second) news(peer);
 }
 
-// ---- Got punched: GameWorld::HandlePunchRequest @005a7220 (game packet 0x17) ----
-// The player who was hit reports the puncher's net id. The zombie and Balloon Warz parts
-// belong to other systems.
-inline bool gun(const Session& s) { for(uint16_t mod:{0x1c,0x16,0x23,0x30,0xac}) if(playmod_manager::has(s,mod)) return true; return false; }
-inline void got_punched(ENetPeer* peer,Session& victim,uint32_t by) {
-    Session* p=nullptr;
-    for(const auto& [other,player]:room().players) if(player->id==by && player!=&victim) p=player;
-    if(!p || victim.respawn_at) return;
-    auto* puncher=playmod_manager::peer_of(*p);
-    const auto& c=p->clothing;
-    if(c[5]==0xa4c) {
-        if(c[0]==0xa4e && c[4]==0xa50 && c[6]==0xa52) credit(*p,92,1,true); // the full Gorro outfit
-        fx(0x84,victim.x+10,victim.y+15);
-    }
-    if(c[5]==0xb5c) fx(0x94,victim.x+10,victim.y+15);
-    if(gun(*p) && std::count(std::begin(victim.clothing),std::end(victim.clothing),uint16_t(0x566))) {
-        credit(*p,53,1,false);
-        begin_death(victim,"shot in an Antler Hat");
-    }
-    // World event 2, Deathmatch: "Punch your friends and take their gems!"
-    bool deathmatch=false;
-    for(const auto& e:events::manager.active) deathmatch=deathmatch || (e.id==2 && e.world==travel::world());
-    if(deathmatch && !victim.respawn_at) {
-        if(room().game.foreground[size_t(side::tile_of(victim))]==6) side::bubble(puncher,p->id,"Can't hurt people on the white door!");
-        else if(session_rules::damage(victim,3.f)) {
-            const auto n=unsigned(side::random_range(2,5));
-            if(n<=victim.mock_gems) {
-                victim.mock_gems-=n;
-                call(peer,{V::str("OnSetBux"),V::uint(victim.mock_gems)});
-                side::add_gems(puncher,*p,n);
-                say(puncher,"Found `$"+std::to_string(n)+"`` gems on `$"+safe_name(victim.name)+"``'s dead body!");
-            }
-            life_goals::earn(puncher,*p,1,1);
-            begin_death(victim,"deathmatch");
-        }
-    }
-    // Cloak of Falling Waters: the victim gets mod 0xcc.
-    if(c[6]==0x1456 && !playmod_manager::has(victim,0xcc)) mod_of(victim,0x1456,0xcc);
-}
-
 // ---- chests: SpawnObjectFromDestroyedTile @0059d7e0, items of type 5 ----
 // The prize blocks are in hoards.hpp; any other chest gives gems. True = nothing else drops.
 inline bool chest(gameplay::World& g,gameplay::Result& r,int x,int y,uint16_t block) {
@@ -327,24 +215,15 @@ inline uint16_t splice(gameplay::World& g,gameplay::Result& r,uint16_t a,uint16_
 }
 
 // ---- hooks ----
-inline bool tile_action(ENetPeer* peer,Session& s,uint32_t held,int x,int y) {
+inline bool tile_action(ENetPeer*,Session& s,uint32_t held,int x,int y) {
     if(x<0 || y<0 || x>=100 || y>=60 || (held!=18 && held!=32)) return false;
     // La Vida De La Fiesta: no call was found; playing the guitar = punching with it [I].
     if(held==18 && s.clothing[5]==0x622 && s.clothing[0]==0x2c6) credit(s,64,1,true);
-    if(!within_reach(s,x,y)) return false;
-    const auto tile=size_t(y*100+x);
-    const auto fg=room().game.foreground[tile];
-    if(side::item_action(fg)==42) { // the World Rankings scoreboard, undamaged (ActivateSpecialTile @005a3fa0)
-        const auto d=room().game.damage.find(tile);
-        if(held==32 || d==room().game.damage.end() || d->second.expires<=side::now_ms()) rankings(peer);
-        return held==32;
-    }
     return false;
 }
 inline bool command(ENetPeer* peer,Session& s,const std::string& text) {
     const auto low=side::lower(text);
     if(low=="/sdb" || low.rfind("/sdb ",0)==0) { sdb_open(peer,s); return true; }
-    if(low=="/top") { rankings(peer); return true; }
     if(low=="/rules") { rules(peer); return true; }
     return false;
 }
@@ -353,8 +232,6 @@ inline bool handle_text(ENetPeer* peer,Session& s,const std::string& which,const
     else if(which=="sdbrespond") sdb_visit(peer,s,f);
     else if(which=="popup" && field(f,"buttonClicked")=="alist") social::dialog(peer,achievement_list(s));
     else if(which=="alist") social::self_menu(peer,s); // HandleViewingAchievementsReply @0062e300
-    else if(which=="ranking" || which=="votwlist") ranking_button(peer,f);
-    else if(which=="toprated") rated_reply(peer,f);
     else if(which=="gazette") { if(field(f,"buttonClicked")=="rules") rules(peer); }  // HandleGazetteItem @006132d0
     else if(which=="generic") {                                                       // HandleGenericButtonItem @006183f0
         if(field(f,"buttonClicked")=="rules") rules(peer);

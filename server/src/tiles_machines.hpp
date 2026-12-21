@@ -8,7 +8,7 @@
 namespace tiles_machines {
 // break_drops, hoards::provider and hoards::splice are called from seasonal_systems.hpp.
 inline bool break_drops(gameplay::World& g,gameplay::Result& r,int x,int y,uint16_t broken) {
-    return world_effects::egg_drops(g,r,x,y,broken) || machines::drops(g,r,x,y,broken) || hoards::drops(g,r,x,y,broken);
+    return world_effects::egg_drops(g,r,x,y,broken) || hoards::drops(g,r,x,y,broken);
 }
 inline const bool installed=[] {
     character_state::world_powers=world_effects::stats_hook;

@@ -240,9 +240,9 @@ inline void epic(ENetPeer* peer,Session& s,int n) {
     side::world_say(safe_name(s.name)+" just completed the `9Epic Quest`` \""+text+"\"!!");
     log(printable(s.name)+" did epic quest "+text);
 }
-// RetroactiveEpicQuests @006fdfd0 (GameWorld::AddClient). [S] Quest 28 needs
-// the World Of The Day / Video Of The Week settings bits 0x200000/0x400000,
-// which this server lacks. The fifth Legendary source is the title bit 0x80000.
+// RetroactiveEpicQuests @006fdfd0 (GameWorld::AddClient). Quest 28 reads
+// the World Of The Day / Video Of The Week settings bits 0x200000/0x400000
+// (rankings.hpp). The fifth Legendary source is the title bit 0x80000.
 inline std::vector<int> retroactive_due(const Session& s) {
     std::vector<int> due;
     const auto& inv=s.inventory;
@@ -250,6 +250,7 @@ inline std::vector<int> retroactive_due(const Session& s) {
     if(s.progress.achievements[70]==achievements::earned) due.push_back(24);
     if(has(1874) && has(1876) && has(1904) && has(1932) && has(1986) && has(1996) && has(2970) && has(3174)) due.push_back(29);
     if(has(1438)) due.push_back(16);
+    if(rankings::won(s)) due.push_back(28);
     const int legendary=int(has(2592))+int(has(1782))+int(has(1780))+int(has(1784))+int(s.progress.quests.legend);
     if(legendary>2) due.push_back(31);
     bool all=true;

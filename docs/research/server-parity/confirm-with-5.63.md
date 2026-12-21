@@ -55,11 +55,9 @@ None of the features below has been played with a real 5.63 client.
 
 ## Not sent yet
 
-- **Fishing:** no line or bobber animation. `ClientFishing::StartFishing` @007c39e0.
-- **Item throws** from Sales-Man, Chemsynth and pet battle prizes: they go straight to the backpack;
+- **Item throws** from Chemsynth and pet battle prizes: they go straight to the backpack;
   `ThrowItemAtPlayerFromPosition` is not sent.
 - **Noclip:** no character-state bit is sent (`moderation.hpp`).
-- **NPCs:** none exist yet.
 
 ## Quests, consumables, ovens, steam and challenge tiles
 
@@ -112,11 +110,8 @@ None of the features below has been played with a real 5.63 client.
 - Stuff-4-Toys Box 4264 (005f7580, 006a74d0): dialog `stuff4toys` and the three donor gifts. Check the dialog fields.
 - Pineapple Festival (005f9ee0, 005f8c40, 005a5400): belly levels, thrower's magic, prizes, pineapple splices. Check playmods 109-115 and 186-189 and effect 0x88.
 - Winterfest Calendar 5318 (00587b80): one drop per day of December, then 5320. Check that the opened day is the u32 of tile extra 9.
-- Valhowla (008acd70, 0053c860): challenge item 4364, worlds VALHOWLA_1-100, four treasures, Epic Quest 18. Check tile action 94, flag 0x40 for one player and OnCountdownStart; the map is a stand-in.
 - Super Duper Broadcast (0051b1d0, 0063fa70, 004f4830): dialog `superduperbc`, then `OnSDBroadcast` with "name, world, three lines", an empty string and the world number. Check the call's values and the `sdbrespond` reply with `worldname`.
 - Achievement list and Achievement Block 982 (0061f4d0, 006224f0): dialogs `alist` and `achieve_reply`; the tile data is under "Tiles and machines". Check `add_achieve`, `add_achieve_button` and whether 5.63 still opens a server dialog for the list.
-- World Rankings (006133c0, 006211a0, 006afd70): dialogs `ranking` and `toprated`, Scoreboard 948. Check that 5.63 still uses them.
-- Got punched (005a7220): game packet 0x17 from the player who was hit, puncher's net id at offset 8. Check that 5.63 still sends it (Deathmatch, Gorro outfit, Antler Hat, Cloak of Falling Waters).
 - Profile 980 and Newspaper 5016 (0058c8f0, 005667d0): dialogs `profile` and `gazette`. Check that 5.63 sends packet 10 for the Profile.
 - Daily maintenance (0052b250): Epic Quest 8 and the moderators' bonus. Nothing to check in the client except the texts.
 
@@ -138,9 +133,7 @@ None of the features below has been played with a real 5.63 client.
 - **Clothing Compactor** (@0067d150, HandleCompactor @0068b1e0): check the dialog. Gems use the rarity rule only; the old per-item override values are not in the export.
 - **Food Grinder** (@006bbfe0, HandleFoodGrinder @006bb010): check the 18 food ids and particle 0xdd with the item id as parameter.
 - **DNA Extractor and Processor** (@0069b6a0, @006967a0, @006a5a00, @006a68b0, DNACombo @00696580): check `add_item_picker` replies, extra 51 without data, and the product ids.
-- **Howler and Trickster** (OnRequestBlaster @006a1b40, @00697d80): extra 52 without data. Check the dialog; no projectiles are sent.
 - **Autoclave** (@006b6b40, HandleAutoclave @006b84d0): check the 13 tool ids and effect 0xa2.
-- **Geiger Charger** (@006b9ac0, @006b9d30): extra 57 with one u32 of seconds and tile flag 0x40. Check the charging picture and the 3600 seconds.
 - **Steam Organ** (@00671d30, HandleOrgan @00669af0): extra 30 as u8 instrument and u32 note. Check the sound and the note order.
 - **Forge and Anvil** (OnUseConsumableItem @005bf910, GetForgeString @007918a0): extra 27 with one u32 of degrees. Check the label, the cooling rate and effect 0x2c. Guess: when too few parts are held, that refusal comes before the tool checks.
 - **Balloon-O-Matic** (@0064dcf0): only the refusal outside Balloon Warz.
@@ -150,3 +143,32 @@ None of the features below has been played with a real 5.63 client.
 - **Crystals** (SetupTileExtra @0079c930): extra 20 with the code string, from our parser for item type 56. Check the digits' order and colours.
 - **Hidden splices and starseeds** (@005a5400) and the **Crystal Gate secret** (HandleTileActivateRequest @00598900): check the item ids.
 - **Epoch Machine and Infinity weather cycles:** not implemented; the old export has no code for item 5958 or for any cycle.
+
+## NPCs, Wolfworld, Geiger, villains and events
+
+Already confirmed in 5.63, listed here only as a reference: the headers of game packets 17
+(particle), 19 (item effect), 31 (fishing line) and 34 (NPC), and tile extras 21 and 57
+(`docs/research/5.63-audit/protocol.md`).
+
+- Geiger ping: packet 17, effect 0x72, strength at +0x20 and Geiger Day direction at +0x28 (`PlayMod::OnUpdateGeiger` 007eb540). Check that effect 0x72 is still the Geiger ping and reads both floats this way.
+- Item throws: packet 19 modes 3, 4 and 5 (`GameWorld::ThrowItemAt...` 005871e0, 00587300, 00587430). Check the meaning of each mode in the handler.
+- Geiger Charger 4654: flag 0x40 while in use, extra 57 counting up to 3600 (006b9ac0, 006b9d30). Check the flag and the full value.
+- H.R. Geiger crime tile 2302: extra 21 as name, timer, villain 0x12 (`OnFindRadioactive` 0079e460). Check the field order and the villain number.
+- Wolfworld countdown and totem: `OnCountdownStart`/`OnCountdownEnd`, effect 0x2e, tile 2994 activation by packet 7 (`TouchedWolfTotem` 008ac670). Check that 5.63 activates 2994 (item action 17) and still has effect 0x2e.
+- Valhowla Treasure 4368: activation by packet 7, opened state as tile flag 0x40 sent to one player (`TouchedValhowlaPrize` 008acd70). Check the activation and the flag.
+- Fishing line: packet 31 with 0 cast and 2 reel (`BroadcastFishingEvent` 007c3980). Check that the line and bobber draw.
+- NPCs: packet 34 with type at +1, id at +2 and event at +3, and the joined list of 30-byte records (`SendNPCPacket` 0058b9b0, `SendCurrentState` 008fb300). Check the type numbers (ghost 1 to tentacle and pinata), the event numbers and the record layout.
+- Punching an NPC: client packet 34, event at +3, positions at +0x18 and +0x20 (`HandleNPCPacket`). Check the event number the client sends for a punch and for a beam.
+- Blasters (item action 93): tile extra 52 without data, dialog `blaster` with `often`, `speed` and `disable` (006a1b40, 00697d80). Check the extra and the field names.
+- Ghosts leaving a Spirit Storage Unit as it explodes (`NPCManager::AddGhost` 008fb0a0). Check only the effect and text.
+- Players hitting players: the victim's client packet 23 with the attacker's net id at +8 (`HandlePunchRequest` 005a7220). Check that the 5.63 client still sends it and where the id sits.
+- g-Virus: playmods 34, 36 and 171, effects 0x84 and 0x94, weather 31 after the Apocalypse, sign 4488 dialog `gvirussign` (006b7930). Check the effect numbers and the weather.
+- Crime in Progress: punching tile 2302, dialog `crime_edit` with `tilex`, `tiley`, `state`, buttons `c<item id>`, `rules` and `passturn` (00667210, 006688b0). Check the dialog and whether `add_checkicon` returns `c<id>|1`.
+- Superpower cards: `action|play_music` with `audio/mp3/get_ready.mp3`, and file `stop` to end it (00516b30, 00516c90). Check both.
+- Crime text: the reference seeds it from the tile; this server uses the position (`SuperVillainCrime` 007bc070). Check what the u32 of tile extra 21 is.
+- Events 3, 9, 10, 16, 21, 27, 28, 32, 33, 35 and 39 (`Event::Init` 005ea980): fireworks effects 0x25-0x28 and the sounds of the event table. Check that the effect numbers and files still exist.
+- Balloon Warz player state: `OnFactionDataChanged(faction, splashed by, soaked by, "bountyLevel|..\nbountyScore|..\n", running)` (`BroadcastFactionData` 0052fb00). Check the argument order and types.
+- War balloon splashes: packet 36 (`BroadcastEffectV2` 00589410) with particle 1-3 by team, delay at +0x14, position +0x18, 1.0 or 0 at +0x20 and the angle at +0x28. Check that 5.63 still reads packet 36 this way.
+- Balloon jammers 4884 and 3616 during the event switch after a five-second countdown (`FactionJammerUpdate` 00792440). Check that the client does not flip them itself on the first hit.
+- Balloon Warz Leaderboard 4856: dialog `bounty` with button `bwtrophy` (0066f780, 006698c0). Check the wrench and the dialog.
+- World rankings: dialogs `ranking`, `toprated` and `votwlist` (006133c0, 006211a0, 0061e670). Check `add_url_button` with `OPENWORLD` and with a YouTube address.

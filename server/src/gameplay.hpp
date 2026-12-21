@@ -197,8 +197,11 @@ struct World {
     inline static bool (*break_special)(World&,Result&,int,int,uint16_t)=nullptr;
     inline static bool (*provider_special)(World&,Result&,int,int,uint16_t,uint16_t&,unsigned&)=nullptr;
     inline static uint16_t (*splice_special)(World&,Result&,uint16_t,uint16_t,size_t,bool known)=nullptr;
-    // What stood on the foreground broken last: flags, extra data and running clock.
-    uint16_t broken_flags=0; wire::Bytes broken_extra; uint32_t broken_clock=0;
+    // What stood on the foreground broken last.
+    wire::Bytes broken_extra;
+    // Balloon Warz (faction_warz.hpp): jammers that switch after a countdown, and Filling Station yields.
+    inline static bool (*delay_toggle)(uint16_t,size_t)=nullptr;
+    inline static bool (*provider_yield)(uint16_t,uint16_t&,std::string&)=nullptr;
     std::map<std::pair<uint16_t,uint16_t>,uint16_t> splice_recipes{{{5,15},381}};
     void load_wiki_splice_recipes(const std::vector<std::string>& names) {
         decltype(splice_recipes) loaded;
@@ -860,6 +863,9 @@ struct World {
                 const auto& row=*provider_items.at(fg);
                 auto amount=unsigned(random_range(row.low,row.high+1));
                 uint16_t yield=row.item;
+                if(std::string why; provider_yield && !provider_yield(fg,yield,why)) {
+                    r.event="REJECT punch: provider closed"; r.bubbles.push_back(why); return r;
+                }
                 if(provider_special && provider_special(*this,r,x,y,fg,yield,amount)) {}
                 else if(yield==gem_item) spawn_gems(r,x,y,amount);
                 else spawn_scattered(r,x,y,yield,amount);
@@ -926,7 +932,8 @@ struct World {
             // Subtype8 carries an increment, including the last hit, before removal.
             r.packets.push_back(tile_change(8,x,y,hit,int32_t(actor)));
             if(state.amount<limit) {
-                if(fg && fg<item_actions.size() && switches(item_actions[fg],fg,first,state.amount,hit)) {
+                if(fg && fg<item_actions.size() && switches(item_actions[fg],fg,first,state.amount,hit)
+                   && !(delay_toggle && delay_toggle(fg,index))) {
                     auto& flags=fixture_tiles[index].flags;
                     flags^=64;
                     if(fg==598) r.messages.push_back((flags&64)?"Dragon Gate opened.":"Dragon Gate closed.");
@@ -948,9 +955,13 @@ struct World {
             const uint16_t broken=layer;
             const bool exposed_fossil=&layer==&fg && broken<item_actions.size() && item_actions[broken]==90
                 && fixture_tiles.count(index) && (fixture_tiles.at(index).flags&0x40);
-            broken_flags=0; broken_extra.clear(); broken_clock=timed_value(index,now);
-            if(const auto old=fixture_tiles.find(index); &layer==&fg && old!=fixture_tiles.end()) { broken_flags=old->second.flags; broken_extra=old->second.extra; }
+            broken_extra.clear();
+            if(const auto old=fixture_tiles.find(index); &layer==&fg && old!=fixture_tiles.end()) broken_extra=old->second.extra;
             const bool front=&layer==&fg;
+            // asm 5b243a: a smashed Geiger Charger drops the counter it holds, charged after 3600 s.
+            uint16_t charging=0;
+            if(&layer==&fg && broken==4654 && fixture_tiles.count(index) && (fixture_tiles.at(index).flags&0x40))
+                charging=timed_value(index,now)<3600?2286:2204;
             layer=0;
             if(&layer==&fg) { provider_tiles.erase(index); timed.erase(index); r.broken=broken; r.broken_index=int(index); }
             // asm 5b26dc: breaking the machine that set the current weather clears it.
@@ -986,6 +997,7 @@ struct World {
                 essence_and_day_block(r,x,y,broken);
                 pinata_rewards(r,x,y,broken);
                 r.xp=break_xp(broken);
+                if(charging) spawn_drop(r,x,y,charging,1);
             }
             r.event="BREAK item="+std::to_string(broken)+" tile="+std::to_string(x)+","+std::to_string(y)+" drop="+std::to_string(last_uid);
         } else {

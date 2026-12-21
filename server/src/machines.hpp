@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: MIT
 // Machines: Clothing Compactor, Food Grinder, DNA Extractor and Processor,
-// Howler (blaster), Autoclave, Geiger Charger, Forge and Anvil, Steam Organ and
+// Autoclave, Forge and Anvil, Steam Organ and
 // Balloon-O-Matic. Rules cite the historical server export.
 #pragma once
+#include "machine_store.hpp"
 namespace consumable_items { inline std::string gate(const Session&,uint16_t); }
 namespace machines {
 using namespace displays;
 constexpr uint16_t compactor=2452, grinder=4582, extractor=4124, extractium=4234, processor=4080, autoclave=4322;
-constexpr uint16_t charger=4654, geiger=2204, dead_geiger=2286, organ=3282, anvil=3176, forge=3194, smithing_tools=3180;
+constexpr uint16_t organ=3282, anvil=3176, forge=3194, smithing_tools=3180;
 constexpr uint16_t smithing_ring=3174, smithing_apron=3178, gem=112, garbage=856, mystery_dress=2644;
-constexpr uint8_t kind_organ=30, kind_charger=57, kind_forge=27;
+constexpr uint8_t kind_organ=30, kind_forge=27;
 inline const std::pair<uint16_t,const char*> machine_names[]={
     {compactor,"Clothing Compactor"},{grinder,"Food Grinder"},{extractor,"DNA Extractor"},{extractium,"Extractium Ore"},{processor,"DNA Processor"},
-    {autoclave,"Autoclave"},{charger,"Geiger Charger"},{geiger,"Geiger Counter"},{dead_geiger,"Dead Geiger Counter"},
+    {autoclave,"Autoclave"},
     {organ,"Steam Organ"},{anvil,"Anvil"},{forge,"Forge"},{smithing_tools,"Crystal Smithing Tools"},{smithing_ring,"Ring Of Smithing"},
     {smithing_apron,"Blacksmith's Apron"},{garbage,"Garbage"},{mystery_dress,"Mystery Dress"},{2462,"Patchwork Quilt"},{5010,"Plate Greaves"},
     {3942,"Dino Ribcage"},{3946,"Ancient Plant Seed"},{3948,"Amber Block"},{3950,"T-Rex Skull"},{4082,"Dino DNA Strand A-273"},
@@ -21,18 +22,6 @@ inline const std::pair<uint16_t,const char*> machine_names[]={
     {4544,"Cosmic Bridle"},{3614,"Pick Blade"},{3690,"Buckle Design"},{3692,"Iron Buckle"},{4286,"Stuff-4-Toys Shirt"},
     {4288,"Present Goblin Home Edition"},{4292,"Stuff-4-Toys Tote Bag"},{4344,"Howler"},{4830,"Balloon-O-Matic"},
 };
-// Words the client is never sent: DNA Processor strands; Howler {seconds, speed, disabled}.
-// Saved in the world file behind tag 'M' (persistence.hpp).
-using Words=std::vector<uint32_t>;
-inline std::map<std::string,std::map<unsigned,Words>> store;
-inline Words* words(unsigned index) {
-    const auto w=store.find(travel::world());
-    if(w==store.end()) return nullptr;
-    const auto t=w->second.find(index);
-    return t==w->second.end()?nullptr:&t->second;
-}
-inline void keep(unsigned index,Words v) { store[travel::world()][index]=std::move(v); room().dirty=true; }
-
 inline std::string an(const std::string& name) { return families::article_of(name)+" "+name; }
 inline bool reserved_tool(uint16_t item) { const auto a=item_action(item); return a==18 || a==28; } // backgrounds go behind the machine
 inline std::string embed_item(uint16_t item) { return "embed_data|itemID|"+std::to_string(item)+"\n"; }
@@ -303,38 +292,6 @@ inline void finish_processor(ENetPeer* peer,Session& s,const Fields& f) { // Han
     silkworm::equip(peer,s,result);
 }
 
-// --- Howler and Trickster (action 93, dialog blaster, extra kind 52 without data) -----------------------
-// The settings are kept; the projectiles are NPCs and belong to the NPC code.
-struct Blaster { int seconds=10, speed=100; bool disabled=true; };
-inline Blaster blaster_at(unsigned index) { // TileExtra::Init, case 0x5d
-    const auto* v=words(index);
-    if(!v || v->size()<3) return {};
-    return {int((*v)[0]),int((*v)[1]),(*v)[2]!=0};
-}
-inline void blaster_menu(ENetPeer* peer,unsigned index) { // OnRequestBlaster @006a1b40
-    const auto b=blaster_at(index);
-    const auto id=game().foreground[index];
-    show(peer,"set_default_color|`o\nadd_label_with_icon|big|`9"+item_name(id)+"``|left|"+std::to_string(id)+"|\nadd_spacer|small|\n"+embed_tile(index)
-        +"add_textbox|Rate of fire? (2-20 seconds)|left|\nadd_text_input|often|Seconds:|"+std::to_string(b.seconds)
-        +"|3|\nadd_textbox|Speed of projectiles? (10-250 pixels/second)|left|\nadd_text_input|speed|Speed:|"+std::to_string(b.speed)
-        +"|3|\nadd_checkbox|disable|Disabled|"+(b.disabled?"1":"0")+"\n"
-         "add_smalltext|You can install as many Howlers as you want in a world, but only 10 projectiles can exist at one time, so don't go crazy!|left|\nend_dialog|blaster|Cancel|Update|\n");
-}
-inline void finish_blaster(ENetPeer* peer,Session& s,const Fields& f) { // HandleBlasterDialog @00697d80
-    const auto index=tile_from(s,f);
-    if(!index || item_action(game().foreground[*index])!=93) { bubble(peer,s,"No blaster here."); return; }
-    if(!access_or_mod(s,*index)) return;
-    const auto old=blaster_at(*index);
-    auto b=old;
-    long long n=0;
-    if(integer(value(f,"often"),n)) b.seconds=int(std::clamp<long long>(n,2,20));
-    if(integer(value(f,"speed"),n)) b.speed=int(std::clamp<long long>(n,10,250));
-    if(f.count("disable")) b.disabled=value(f,"disable").substr(0,1)=="1";
-    if(b.seconds==old.seconds && b.speed==old.speed && b.disabled==old.disabled) return;
-    keep(*index,{uint32_t(b.seconds),uint32_t(b.speed),uint32_t(b.disabled)});
-    bubble(peer,s,"Settings updated!");
-}
-
 // --- Autoclave (dialog autoclave) ------------------------------------------------------------------------
 inline std::array<uint16_t,13> surgical_tools() {
     std::array<uint16_t,13> out{};
@@ -376,34 +333,6 @@ inline void finish_autoclave(ENetPeer* peer,Session& s,const Fields& f) { // Han
     positioned_sound(s,"audio/hiss4.wav");
     effect_at(*index,0xa2);
     bubble(peer,s,"[`3I swapped 20 "+item_name(tool)+" for 1 of every other instrument!``]");
-}
-
-// --- Geiger Charger (extra kind 57: seconds on charge) ----------------------------------------------------
-constexpr uint32_t charge_seconds=3600;
-inline bool charging(unsigned index) { const auto t=game().fixture_tiles.find(index); return t!=game().fixture_tiles.end() && (t->second.flags&0x40); }
-inline void use_charger(ENetPeer* peer,Session& s,unsigned index,uint16_t item) { // OnDropItemOnGeigerCharger @006b9ac0
-    if(!access(s,index)) return;
-    if(item==geiger) { bubble(peer,s,"Your Geiger Counter doesn't need charging!"); return; }
-    if(item!=dead_geiger) return;
-    if(charging(index)) { bubble(peer,s,"That charger is already in use!"); return; }
-    take(peer,s,dead_geiger,1);
-    game().fixture_tiles[index].flags|=0x40;
-    game().set_timed(index,0,gameplay::World::clock_ms());
-    throws::to_tile(s,index,dead_geiger);
-    side::sfx(peer,"audio/sungate.wav");
-    changed(index);
-}
-inline bool punch_charger(ENetPeer* peer,Session& s,unsigned index) { // OnPunchGeigerCharger @006b9d30
-    if(!access(s,index) || !charging(index)) return false;
-    if(game().timed_value(index,gameplay::World::clock_ms())<charge_seconds) { bubble(peer,s,"That's not done charging!"); return false; }
-    if(!room_for(s,geiger,1)) { bubble(peer,s,"No room to pick it up!"); return false; }
-    families::give(peer,s,geiger,1);
-    throws::from_tile(s,index,geiger);
-    side::sfx(peer,"audio/object_collect.wav");
-    game().fixture_tiles[index].flags&=uint16_t(~0x40u);
-    game().set_timed(index,0,gameplay::World::clock_ms());
-    changed(index);
-    return true;
 }
 
 // --- Steam Organ (extra kind 30: u8 instrument, u32 note) ----------------------------------------------------
@@ -499,7 +428,6 @@ inline bool wrench(ENetPeer* peer,Session& s,unsigned index) {
         case organ: organ_menu(peer,s,index); return true;
         case forge: bubble(peer,s,forge_label(index)); return true; // the reference shows this on the tile
     }
-    if(item_action(fg)==93) { if(access_or_mod(s,index)) blaster_menu(peer,index); return true; }
     if(balloon_machine(fg)) { bubble(peer,s,no_war); return true; }
     return false;
 }
@@ -511,7 +439,6 @@ inline bool tile(ENetPeer* peer,Session& s,uint32_t tool,uint32_t x,uint32_t y) 
     if(tool==32) return lock_reach(s,int(x),int(y)) && !game().lock_at(index) && wrench(peer,s,index);
     if(!within_reach(s,int(x),int(y))) return false;
     if(tool==18) { // HandleTileChangeRequest @005afa70, fist
-        if(fg==charger) return undamaged(index) && punch_charger(peer,s,index);
         if(fg==processor && access(s,index) && would_break(s,index)) if(const auto* v=words(index); v && !v->empty())
             return refuse_break(peer,s,index,"Empty the machine before smashing!");
         return false;
@@ -529,14 +456,7 @@ inline bool tile(ENetPeer* peer,Session& s,uint32_t tool,uint32_t x,uint32_t y) 
         return done();
     }
     if(fg==extractor) { use_extractor(peer,s,index,item); return done(); }
-    if(fg==charger) { use_charger(peer,s,index,item); return done(); }
     if(balloon_machine(fg)) { bubble(peer,s,no_war); return done(); }
-    return false;
-}
-// Called by World::edit when a foreground breaks; true replaces the ordinary drops.
-inline bool drops(gameplay::World& g,gameplay::Result& r,int x,int y,uint16_t broken) {
-    if(broken!=charger || !(g.broken_flags&0x40)) return false;
-    g.spawn_scattered(r,x,y,g.broken_clock<charge_seconds?dead_geiger:geiger,1); // the counter inside, besides the charger's own drop
     return false;
 }
 inline void after_edit(const gameplay::Result& r) {
@@ -549,7 +469,6 @@ inline bool reply(ENetPeer* peer,Session& s,const Fields& f) {
     else if(name=="grinder") finish_grinder(peer,s,f);
     else if(name=="dnaget") finish_extractor(peer,s,f);
     else if(name=="dnaproc") finish_processor(peer,s,f);
-    else if(name=="blaster") finish_blaster(peer,s,f);
     else if(name=="autoclave") finish_autoclave(peer,s,f);
     else if(name=="organ") finish_organ(peer,s,f);
     else return false;

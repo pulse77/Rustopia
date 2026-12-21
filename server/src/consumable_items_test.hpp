@@ -147,7 +147,7 @@ static void consumable_items_test() {
         check(party_text(1,"FUN",0)=="Party down in FUN!" && party_text(18,"",1999)=="Tonight we gonna party like it's 1999!"
             && party_text(4,"",0)==party_text(10,"",0),"Party Screamer texts");
         // ---- events
-        have(722); use_at(722,20,18); check(!spent(722) && saw(&pa,"needs a system"),"unsupported event keeps the item");
+        have(722); use_at(722,20,18); check(spent(722) && events::manager.active.back().id==9,"Pinata Whistle starts the bash"); events::manager.active.pop_back();
         have(1220); use_at(1220,20,18); check(!spent(1220) && saw(&pa,"The sigil fizzles"),"Sigil away from Growganoth");
         g.current_weather=9; use_at(1220,20,18); check(spent(1220) && a.x==1600 && a.y==416,"Sigil near Growganoth");
     } catch(...) {

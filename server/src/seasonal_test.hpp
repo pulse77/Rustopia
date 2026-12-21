@@ -75,8 +75,8 @@ static void seasonal_test() {
     // Deathmatch: two hits kill, the puncher gets the gems.
     events::Event fight; fight.id=2; fight.world="SEASONTEST"; events::manager.active.push_back(fight);
     b.x=30*32; b.y=30*32; b.mock_gems=100; const auto before=a.mock_gems;
-    features::got_punched(&pb,b,a.id); check(b.mock_gems==100,"one hit is not enough");
-    features::got_punched(&pb,b,a.id); check(b.mock_gems<100 && a.mock_gems>before && b.respawn_at,"deathmatch");
+    zombies::punched(&pb,b,a.id); check(b.mock_gems==100,"one hit is not enough");
+    zombies::punched(&pb,b,a.id); check(b.mock_gems<100 && a.mock_gems>before && b.respawn_at,"deathmatch");
     events::manager.active.pop_back(); b.respawn_at=0;
 
     // Blarney: one kiss per world and day.
@@ -84,24 +84,8 @@ static void seasonal_test() {
     set_stat(a,blarney,1);
     check(!late::join_filter(&pa,a,"BLARNEY1") && late::join_filter(&pa,a,"BLARNEY2") && late::join_filter(&pa,a,"START"),"kissed stones");
 
-    // Valhowla: by invitation, four treasures in any order.
-    check(!late::join_filter(&pa,a,"VALHOWLA_7"),"uninvited");
-    room().players.clear(); worlds.select("VALHOWLA_7"); a.world_name="VALHOWLA_7";
-    valhowla::on_load();
-    auto& v=room().game;
-    check(std::count(v.foreground.begin(),v.foreground.end(),valhowla::treasure)==4 && std::count(v.foreground.begin(),v.foreground.end(),uint16_t(6))==1,"stand-in hall");
-    room().players={{&pa,&a}};
-    a.inventory.items.clear(); a.inventory.add(valhowla::challenge_item,1);
-    mod_of(a,valhowla::challenge_item,valhowla::fenrir);
-    std::vector<size_t> chests;
-    for(size_t i=0;i<6000;++i) if(v.foreground[i]==valhowla::treasure) chests.push_back(i);
-    for(auto i:{2,2,0,3}) valhowla::touch(&pa,a,chests[size_t(i)]);
-    check(a.inventory.quantity(2992)==5 && valhowla::invited(a) && a.inventory.quantity(0x111c)==1 && !a.inventory.quantity(0x110a),"three treasures");
-    valhowla::touch(&pa,a,chests[1]);
-    check(a.inventory.quantity(0x110a)==1 && !valhowla::invited(a) && !a.inventory.quantity(valhowla::challenge_item) && !stat(a,valhowla_bits),"challenge completed");
-
     deferred.clear(); hidden_eggs.clear(); still.clear();
-    worlds.select(""); worlds.rooms.erase("SEASONTEST"); worlds.rooms.erase("VALHOWLA_7");
+    worlds.select(""); worlds.rooms.erase("SEASONTEST");
     holidays::legacy=previous_holiday; worlds.base.item_actions=base_actions;
     std::tie(effect_rate,percent,rare,consumable_items::summer_chance,consumable_items::rare_chance,growch::batch_size)=chances;
     test_outbox=previous_outbox;

@@ -632,7 +632,6 @@ inline bool use(ENetPeer* peer,Session& s,uint16_t item,int x,int y) {
             const auto before=events::manager.active.size();
             const auto line=side::spawn_event(travel::world(),item==722?9:item==2306?25:28);
             log(line);
-            // [S] Events 9 and 28 need NPCs or a layout this server lacks; the item is kept.
             if(events::manager.active.size()==before) return refuse(peer,s,line);
             return finish(peer,s,item);
         }
