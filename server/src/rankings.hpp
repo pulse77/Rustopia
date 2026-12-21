@@ -69,7 +69,7 @@ inline std::string top_worlds(int list,int starting) {
     int shown=0;
     for(int i=starting;i<starting+page && i<int(all.size());++i,++shown) {
         const auto& r=all[size_t(i)];
-        // [I] Winners count down from the newest, so the first one stays #1.
+        // Winners count down from the newest, so the first one stays #1.
         out+="add_url_button||`w#"+std::to_string(list==wotd?int(all.size())-i:i+1)+"`` "+r.world;
         if(r.owner) out+=" by `#"+lock_access::user_name(int32_t(r.owner))+"``";
         out+="|noflags|OPENWORLD|"+r.world+"|0|0|\n";
@@ -81,7 +81,7 @@ inline std::string top_worlds(int list,int starting) {
 }
 inline std::string top_rated(int category) {
     std::string out=head+"embed_data|chosencat|"+std::to_string(category)+"\n";
-    const std::string icon=std::to_string(globe);                    // [I] the icon id was not recovered
+    const std::string icon=std::to_string(globe);
     if(category<1 || category>=ratings::category_count) {
         out+="add_label_with_icon|big|`wTop Rated Worlds``|left|"+icon+"|\nadd_textbox|Select a category to view.|left|\n";
         for(int i=1;i<ratings::category_count;++i) out+="add_button|cat"+std::to_string(i)+"|"+ratings::categories[i]+"|noflags|0|0|\n";
@@ -191,7 +191,7 @@ inline bool handle_text(ENetPeer* peer,Session& s,const std::string&,const std::
     const auto name=get("dialog_name"), button=get("buttonClicked");
     if(name=="toprated") {
         if(button.rfind("cat",0)==0 && button.size()>3 && button.size()<6 && std::isdigit(static_cast<unsigned char>(button[3]))) social::dialog(peer,top_rated(std::atoi(button.c_str()+3)));
-        else if(button.empty() && number("chosencat")) social::dialog(peer,top_rated(-1)); // [I] the Back button
+        else if(button.empty() && number("chosencat")) social::dialog(peer,top_rated(-1));
         return true;
     }
     if(name=="votwlist") {
@@ -225,7 +225,6 @@ inline void on_enter(ENetPeer* peer,Session& s) {
     const auto lock=room().game.world_lock();
     const auto info=lock?room().game.lock_at(*lock):std::nullopt;
     owners[travel::world()]=info?uint32_t(info->owner):0;
-    if(was_wotd(travel::world())) say(peer,"`$WOTD Winner``");       // GetHonorsForWorldID @007ccda0; own line without other honors [I]
     pay(peer,s);
 }
 inline void tick(uint64_t now) {

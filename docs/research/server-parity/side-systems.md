@@ -281,7 +281,7 @@ Size M (≈ 250 lines with JSON/flat-file persistence instead of SQL). Dependenc
 
 ## World rankings and honors (WorldRankingManager, WorldRankRecord)
 
-**Confirmed** in outline. `WorldRankingManager::UpdateRankings @007cdc90` periodically pulls four ranked lists from the world database (today, yesterday, overall — limited by `max_rankings_to_track|1000` — and World-of-the-Day winners, `max_wotds_to_track|2000`) into id-indexed maps. `GetHonorsForWorldID @007ccda0` builds the line shown on world entry: `` `3Honors:`` `w#<n> today``, `w#<n> yesterday``, `w#<n> overall``, `$WOTD Winner`` ``. Ranks come from per-world visit counters (`Total`, `Yest`, `Today` in `WorldRankRecord::Dump @00765640`). Size S once visit counters exist. Dependencies: world metadata, daily rollover. Relevance: low–medium (cheap, visible on every join).
+**Confirmed** in outline. `WorldRankingManager::UpdateRankings @007cdc90` periodically pulls four ranked lists from the world database (today, yesterday, overall — limited by `max_rankings_to_track|1000` — and World-of-the-Day winners, `max_wotds_to_track|2000`) into id-indexed maps. `GetHonorsForWorldID @007ccda0` builds the line shown on world entry: `` (`3Honors:`` `8#<n> today``, `5#<n> yesterday``, `w#<n> overall``, `$WOTD Winner``) ``. Ranks come from per-world visit counters (`Total`, `Yest`, `Today` in `WorldRankRecord::Dump @00765640`). Size S once visit counters exist. Dependencies: world metadata, daily rollover. Relevance: low–medium (cheap, visible on every join).
 
 ## Video of the Week (VOTWDB, VOTWEntry)
 

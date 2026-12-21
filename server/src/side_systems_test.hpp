@@ -29,8 +29,10 @@ static void side_test_moderation() {
     // ApplyPlayModToPerson durations and caps.
     side_check(moderation::duration_ms(playmod_api::kick,500)==1000,"kick lasts one second");
     side_check(moderation::duration_ms(playmod_api::ban,2)==120000,"minutes to ms");
-    side_check(side::duration(3600)=="1 hour" && side::duration(90061)=="1 day, 1 hour, 1 min" && side::duration(5)=="5 secs","durations");
-    side_check(moderation::garble("Hello there!")[0]=='m' && moderation::garble("Hello there!").back()=='!',"tape garble");
+    side_check(side::duration(3600)=="1 hour" && side::duration(90061)=="1 day, 1 hour, 1 min, 1 secs" && side::duration(5)=="5 secs","durations");
+    const auto taped=moderation::garble("Hello, there!");
+    side_check((taped[0]=='M' || taped[0]=='F') && (taped[1]=='m' || taped[1]=='f') && taped[5]==' ' && taped.back()=='!',"tape garble");
+    side_check(moderation::transylvanian("We win")=="`4Ve vin``","Transylvanian accent");
     playmod_api::table().clear();
     moderation::Target t{"a:victim","Victim",std::nullopt};
     auto reply=moderation::apply("Mod","a:mod",playmod_api::ban,t,99999999,false,"test");
@@ -113,7 +115,7 @@ static void side_test_ratings() {
     ratings::worlds_info.clear();
     ratings::visit("A","g:1",now); ratings::visit("A","g:2",now); ratings::visit("A","g:2",now); ratings::visit("B","g:1",now);
     side_check(ratings::worlds_info["A"].today==2 && ratings::worlds_info["A"].total==2,"unique daily visitors");
-    side_check(ratings::honors("A",{},now/86400)=="`3Honors:`` `w#1 today``, `w#1 overall``","honors line");
+    side_check(ratings::honors("A",{},now/86400)==" (`3Honors:`` `8#1 today``, `w#1 overall``)","honors line");
     side_check(ratings::honors("B",{},now/86400).find("#2 today")!=std::string::npos,"second place");
     side_check(ratings::honors("A",{},now/86400+1).find("#1 yesterday")!=std::string::npos,"daily rollover");
     side_check(ratings::honors("A",{"A"},now/86400).empty(),"norank");
@@ -122,7 +124,8 @@ static void side_test_ratings() {
 
 static void side_test_holidays() {
     std::tm day{}; day.tm_mday=28;
-    for(auto& f:holidays::forced) f=-1;
+    for(auto& f:holidays::forced) f=0;
+    holidays::forced[holidays::comet]=-1;
     auto lines=holidays::update_states(day);
     side_check(holidays::active(holidays::comet) && lines.size()==1 && lines[0].find("Comet is blazing")!=std::string::npos,"comet starts on day 28");
     side_check(holidays::welcome().size()==1,"comet welcome");
@@ -132,7 +135,13 @@ static void side_test_holidays() {
     holidays::forced[holidays::surgery_day]=1;
     lines=holidays::update_states(day);
     side_check(holidays::active(holidays::surgery_day) && lines[0].find("Surgery Day")!=std::string::npos,"forced surgery day");
-    holidays::forced[holidays::surgery_day]=-1; holidays::update_states(day);
+    holidays::forced[holidays::surgery_day]=0; holidays::update_states(day);
+    // The monthly dates of the master server: three Carnival days, two Locke days, one each for the others.
+    for(int month=0;month<12;++month) {
+        int days[holidays::auto_count]={};
+        for(int d=1;d<=28;++d) { std::tm t{}; t.tm_year=126; t.tm_mon=month; t.tm_mday=d; for(int id:{0,2,5,6,8}) days[id]+=holidays::calendar(id,t); }
+        side_check(days[0]==3 && days[2]==2 && days[5]==1 && days[6]==1 && days[8]==1,"monthly holiday dates");
+    }
     auto world=side_test_world();
     const auto door=world.main_door();
     const float dx=float(door%100*32), dy=float(door/100*32);
@@ -143,8 +152,10 @@ static void side_test_holidays() {
     side_check(holidays::buy(bag,0,1).find("You don't have 5")==0,"Locke refuses without locks");
     bag.add(202,12);
     side_check(holidays::buy(bag,0,2).empty() && bag.quantity(204)==2 && bag.quantity(202)==2,"Locke converts small to big locks");
-    side_check(!holidays::buy(bag,4,2).empty(),"single-only rows refuse counts");
-    side_check(holidays::shop_dialog(bag,true,60000,5).find("recharge in 1 min")!=std::string::npos,"Lock-Bot dialog");
+    side_check(!holidays::buy(bag,4,1,true).empty() && holidays::buy(bag,4,2).find("You don't have 2")==0,"Lock-Bot does not sell every row");
+    const auto bot=holidays::shop_dialog(bag,true,2*3600000,5);
+    side_check(bot.find("recharge in 2 hours.")!=std::string::npos && bot.find("|buy4|")==std::string::npos
+        && bot.find("`9(Sensors detect 2 Small Locks, and 2 Big Locks)``")!=std::string::npos,"Lock-Bot dialog");
 }
 
 static void side_test_surgery() {
@@ -156,7 +167,7 @@ static void side_test_surgery() {
         if(s.illness==2) side_check(s.modifier!=surgery::resistant,"monkey flu never resistant");
     }
     surgery::State s; s.illness=13; s.blood=200; s.dirt=10;
-    side_check(!surgery::can_use(s,surgery::fix_it) && !surgery::can_use(s,surgery::antibiotics) && surgery::can_use(s,surgery::clamp),"tool availability");
+    side_check(!surgery::can_use(s,surgery::fix_it) && !surgery::can_use(s,surgery::antibiotics) && !surgery::can_use(s,surgery::clamp) && !surgery::can_use(s,surgery::splint) && !surgery::can_use(s,surgery::defibrillator),"tool availability");
     { auto awake=s; surgery::use(awake,surgery::scalpel,rng,false,99);
       side_check(awake.outcome==surgery::Outcome::died && awake.last.find("fully awake")!=std::string::npos,"stabbing an awake patient is fatal"); }
     { auto deep=s; deep.sleep=10; surgery::use(deep,surgery::anesthetic,rng,false,99);
@@ -179,6 +190,7 @@ static void side_test_surgery() {
       side_check(u.scan && u.diagnosed() && u.last.find("serious trauma")!=std::string::npos,"ultrasound diagnosis"); }
     { auto h=s; h.heart_stop=3; surgery::update(h,rng); side_check(h.outcome==surgery::Outcome::died,"heart stopped too long"); }
     { auto b=s; b.blood=5; b.bleed=10; surgery::update(b,rng); side_check(b.outcome==surgery::Outcome::died && b.last.find("bled out")!=std::string::npos,"bleed out"); }
+    { auto f=s; f.fever=-30; surgery::update(f,rng); side_check(f.fever==-15,"negative fever halves"); }
     gameplay::Inventory bag; bag.add(surgery::sponge,3);
     const auto d=surgery::dialog(s,"Surg-E",bag);
     side_check(d.find("add_button_with_icon|tool1258|Sponge|noflags|1258|3|")!=std::string::npos && d.find("end_dialog|surgery|||")!=std::string::npos

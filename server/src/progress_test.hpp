@@ -180,8 +180,14 @@ inline void store_test() {
     r=store::buy(s,*store::find("5seed"),random);
     check_progress(r.ok && s.inventory.quantity(109)==1 && s.inventory.quantity(101)+s.inventory.quantity(103)
         +s.inventory.quantity(105)+s.inventory.quantity(107)==4,"random seed pack rarity ranges");
-    check_progress(!store::find("valentines") && store::find("gems_bag") && store::find("gems_bag")->usd_cents==99,
-                   "unrecovered payloads dropped, mock IAP kept");
+    check_progress(store::find("valentines") && store::find("gems_bag") && store::find("gems_bag")->usd_cents==99,
+                   "holiday assortments and mock IAP kept");
+    const auto season=holidays::legacy;
+    holidays::legacy=0;
+    check_progress(!store::on_sale(*store::find("valentines")),"no Valentine's pack out of season");
+    holidays::legacy=1;
+    check_progress(store::on_sale(*store::find("valentines")),"Valentine's pack in season");
+    holidays::legacy=season;
 }
 inline void achievement_test() {
     PlayerProgress p;

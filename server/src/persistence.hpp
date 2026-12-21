@@ -65,7 +65,7 @@ inline std::function<void()> read_world(const std::string& world,const wire::Byt
                 containers::Gift g; g.sender=in.u32(); g.name=in.str16(); g.note=in.str16(); g.item=in.u16(); g.count=in.u32();
                 box.gifts.push_back(std::move(g));
             }
-            box.stock=in.u32(); box.earned=in.u32(); box.board=in.u8(); box.min_rarity=in.u32();
+            box.stock=in.u32(); box.earned=in.u32(); box.board=in.u8(); box.min_rarity=std::max(2u,unsigned(in.u32()));
             check(boxes.emplace(i,std::move(box)).second);
         }
         for(auto n=in.u32();n;--n) { check(passwords.size()<6000); const auto i=index(); check(passwords.emplace(i,in.str16()).second); }

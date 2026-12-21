@@ -53,6 +53,11 @@ None of the features below has been played with a real 5.63 client.
   and 49, VIP Entrance 44, Fossil Prep Station 50, storage box 54, oven 55.
   `TileExtra::Init` @007957d0.
 
+## Remaining stand-ins
+
+Values and texts that could not be read from the old binaries, and deliberate differences, are
+listed in [remaining-stand-ins.md](remaining-stand-ins.md).
+
 ## Not sent yet
 
 - **Item throws** from Chemsynth and pet battle prizes: they go straight to the backpack;

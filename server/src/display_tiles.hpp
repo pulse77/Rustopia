@@ -68,8 +68,8 @@ inline void effect_at(unsigned index,int id) {
 }
 inline void take(ENetPeer* peer,Session& s,uint16_t item,unsigned count) { s.inventory.remove(item,count); send_inventory(peer,s); }
 inline bool room_for(const Session& s,uint16_t item,unsigned count) { auto copy=s.inventory; return copy.add(item,count); }
-// Player text for a tile. SwearFilter has no word list on this server.
-inline std::string clean(const std::string& text,size_t limit) { return strip_dangerous(text).substr(0,limit); }
+// Player text for a tile.
+inline std::string clean(const std::string& text,size_t limit) { return swear::filter(strip_dangerous(text).substr(0,limit)); }
 
 // --- mannequins (extra kind 14) ------------------------------------------------------
 using Clothes=std::array<uint16_t,9>;

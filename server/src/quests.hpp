@@ -236,7 +236,7 @@ inline void epic(ENetPeer* peer,Session& s,int n) {
     if(!credit(s.progress.quests,n)) return;
     const auto text=epic_quest_text(n);
     if(peer) side::notify(peer,"COMPLETED: "+text,"audio/achievement.wav","interface/large/epic.rttex");
-    // [I] The reference skips the message when world field 0x264 is 1 (meaning not recovered).
+    // World field 0x264 is 1 only for EXIT (GameWorld::InitWorld @005ad350), which has no players here.
     side::world_say(safe_name(s.name)+" just completed the `9Epic Quest`` \""+text+"\"!!");
     log(printable(s.name)+" did epic quest "+text);
 }
@@ -455,3 +455,22 @@ inline std::string dropped() {
     return out;
 }
 } // namespace quests
+
+// ClientFishing::CatchOfTheDay @007c3e50: the comet and the holidays have their
+// own fish, any other day is seeded by the date (@004744ca).
+inline uint16_t fishing::catch_of_the_day(int64_t day) {
+    if(holidays::active(holidays::comet)) return 3440;
+    switch(holidays::legacy) {
+        case 3: return 3436; case 2: return 3434; case 5: return 3550; case 12: return 3620; case 6: return 3746; case 7: return 5100;
+        default: break;
+    }
+    const auto now=std::time_t(day*86400);
+    const std::tm t=*std::gmtime(&now);
+    quests::CRandom r; r.seed(uint32_t((t.tm_mon+1)*47+t.tm_mday+(t.tm_year+1900)*379));
+    const int roll=r.range(0,100);
+    if(roll<=9) { const uint16_t rare[]={3438,3544,3820}; return rare[r.range(0,3)]; }
+    const uint16_t common[]={3024,3000,3026,3030,3032,3034,3036};
+    const int last[]={20,31,42,53,64,75,86};
+    for(int i=0;i<7;++i) if(roll<=last[i]) return common[i];
+    return 3038;
+}

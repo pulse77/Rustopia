@@ -289,8 +289,8 @@ inline std::string name_of(uint16_t id) {
     return id<worlds.base.item_names.size()?worlds.base.item_names[id]:"";
 }
 // OnUseTelephone @006960a0 / HandleCallClick range check: distance <= 96 px
-// (DAT_0093edf0). Measured here between tile centres (inferred: the exact
-// player anchor point is not pinned down).
+// (DAT_0093edf0) between the centres of the telephone and of the tile under the
+// player's bottom centre.
 inline bool in_range(const Session& s,int x,int y) {
     const auto t=side::tile_of(s);
     const float dx=float((int(t%100)-x)*32), dy=float((int(t/100)-y)*32);

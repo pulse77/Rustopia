@@ -28,7 +28,7 @@ inline bool option(const std::string& arg,int& i,int argc,char** argv) {
     if(arg=="--mod") moderation::cli_mods.insert(lower(value()));
     else if(arg=="--smod") moderation::cli_smods.insert(lower(value()));
     else if(arg=="--test-server") moderation::test_server=true;
-    else if(arg=="--no-events") events::manager.enabled=false;
+    else if(arg=="--no-events") { events::manager.enabled=false; for(auto& f:holidays::forced) f=std::max(f,0); } // no calendar either
     else if(arg=="--holiday") { if(const auto why=late::select_holiday(value()); !why.empty()) throw std::runtime_error(why); }
     else if(arg=="--sdb-cost") late::sdb_cost=number(200);
     else if(arg=="--autoholiday") holidays::forced[number(holidays::auto_count-1)]=1;
@@ -36,7 +36,7 @@ inline bool option(const std::string& arg,int& i,int argc,char** argv) {
     else return false;
     return true;
 }
-inline void configure(const wire::Items& items) { names_ref()=&items.names; crafting::materials()=items.materials; silkworm::seed_colors()=items.seed_colors; }
+inline void configure(const wire::Items& items) { names_ref()=&items.names; silkworm::seed_colors()=items.seed_colors; }
 
 // Item ids referenced by these systems, checked by name against the 5.63
 // catalog (%LOCALAPPDATA%\Growtopia\cache\items.dat, v27) in --check-items.
@@ -208,7 +208,12 @@ inline Online* find_by_id(uint32_t id,std::vector<Online>& list) {
     for(auto& o:list) if(o.s->id==id) return &o;
     return nullptr;
 }
-inline uint64_t surgery_mod_ms() { return holidays::active(holidays::surgery_day)?5*60000:60*60000; } // private durations
+// PlayModManager::AddItemMod @007ef7e0: both effects last a quarter as long on Surgery Day.
+inline void surgery_mod(const Session& s,uint16_t type) {
+    uint64_t seconds=type==playmod_api::recovering?14400:3600;
+    if(holidays::active(holidays::surgery_day)) seconds/=4;
+    playmod_api::apply(key_of(s),type,seconds*1000,now_ms());
+}
 inline void surgery_exit(surgery::Active& a) {
     if(a.patient) return;
     in_room(a.world,[&] {
@@ -222,38 +227,54 @@ inline void surgery_exit(surgery::Active& a) {
 inline void surgery_fail(ENetPeer* peer,Session& surgeon,surgery::Active a,const std::string& text) {
     surgery::active.erase(surgeon.id);
     say(peer,text+" `4YOUR MEDICAL LICENSE IS REVOKED!``");
-    playmod_api::apply(key_of(surgeon),playmod_api::malpractice,surgery_mod_ms(),now_ms());
     auto list=online();
     in_room(a.world,[&] {
-        world_say(surgeon.name+" failed to save "+a.patient_name+" from "+a.state.info().name+"!");
-        if(auto* p=find_by_id(a.patient,list)) {
-            playmod_api::apply(key_of(*p->s),playmod_api::recovering,surgery_mod_ms(),now_ms());
-            begin_death(*p->s,"surgery");
-        } else world_sfx("audio/metal_destroy.wav");
+        const auto line="`w"+surgeon.name+"`` `4failed to save`` "+a.patient_name+" from "+a.state.info().name+"!";
+        each_player([&](ENetPeer* p,Session&) { say(p,line); bubble(p,a.patient?a.patient:surgeon.id,line); });
+        if(auto* p=find_by_id(a.patient,list)) begin_death(*p->s,"surgery");
+        else sfx(peer,"audio/metal_destroy.wav");
     });
     surgery_exit(a);
 }
-inline void surgery_win(ENetPeer* peer,Session& surgeon,surgery::Active a) {
-    surgery::active.erase(surgeon.id);
+// ClientSurgery::GivePrize @0070b9e0: once for the operation and once more for
+// the daily Surgery Bonus. Food 177 gives 195 XP instead of 150.
+inline void surgery_prize(ENetPeer* peer,Session& surgeon,const surgery::Active& a,bool bonus) {
     auto& r=rng();
-    auto prize=surgery::roll_prize(r);
-    uint16_t item=holidays::active(holidays::surgery_day)?surgery::surgery_day_swap(prize.first,r):prize.first;
-    std::string line=surgery::flavour[random(4)];
-    for(size_t at;(at=line.find("%p"))!=std::string::npos;) line.replace(at,2,a.patient_name);
-    line.replace(line.find("%s"),2,"`2"+item_name(item)+"``");
+    const auto prize=surgery::roll_prize(r);
+    uint16_t item=prize.first;
+    // HolidaySpliceCheck(2240): once the Growch's heart allows it, 2% are Winterfest's own prize.
+    if(gameplay::World::holiday_splice && gameplay::World::holiday_splice(2240).empty() && random(100)<2) item=2240;
+    if(holidays::active(holidays::surgery_day)) item=surgery::surgery_day_swap(item,r);
+    const auto prize_name=item_name(item);
+    const auto article=(std::string("AEIOU").find(prize_name.empty()?'x':prize_name[0])!=std::string::npos?"an ":"a ")+prize_name;
+    std::string line="`8Bonus prize: ``"+article+"!";
+    if(!bonus) {
+        const int kind=random(4);
+        line=kind==2 && !a.patient?surgery::robot_flavour:surgery::flavour[kind];
+        for(size_t at;(at=line.find("%p"))!=std::string::npos;) line.replace(at,2,a.patient_name);
+        line.replace(line.find("%s"),2,article);
+    }
     say(peer,line); bubble(peer,surgeon.id,line);
     give(peer,surgeon,item,1);
-    say(peer,"You got 1 "+item_name(item)+"!");
-    if(a.state.illness==12) quests::epic(peer,surgeon,10); // ClientSurgery::Update @0070dab5: massive trauma
     if(prize.second>=127) {
-        if(surgery::add_caduceus(surgeon.inventory)) send_inventory(peer,surgeon);
-        else say(peer,"...and would get a Caduceus but you don't have room to carry one!");
-    }
-    if(holidays::active(holidays::surgery_day) && random(10)==0) { give(peer,surgeon,4334,1); say(peer,"You also swiped a `2Spare Body Part``!"); world_packet(throw_from_position(surgeon.id,centre(tile_of(surgeon)),4334,1,500)); }
-    if(holidays::legacy==9) { const int n=random_range(1,5); give(peer,surgeon,3204,unsigned(n)); crafting::score(peer,surgeon,8,n); }
-    crafting::score(peer,surgeon,2,std::max(1,50-a.state.tools_used)); // ClientSurgery::GivePrize @0070b9e0
+        if(surgery::add_caduceus(surgeon.inventory)) { send_inventory(peer,surgeon); say(peer,"You got 1 `2"+prize_name+"`` and a `3Caduceus``!"); }
+        else say(peer,"You got 1 `2"+prize_name+"``, and would get a `3Caduceus`` but you don't have room to carry one!");
+    } else say(peer,"You got 1 `2"+prize_name+"``!");
+    if(!bonus && holidays::active(holidays::surgery_day) && random(10)==0) { give(peer,surgeon,4334,1); say(peer,"You also swiped a `2Spare Body Part``!"); world_packet(throw_from_position(surgeon.id,centre(tile_of(surgeon)),4334,1,500)); }
+    if(!bonus && holidays::legacy==9) { if(const int n=random(5);n>0) {
+        say(peer,n==1?std::string(" You also extracted a `2Tree Decoration``!"):" You also extracted "+std::to_string(n)+" `2Tree Decorations``!");
+        give(peer,surgeon,3204,unsigned(n)); crafting::score(peer,surgeon,8,n);
+    } }
+    gain_xp(peer,surgeon,playmod_manager::has(surgeon,177)?195:150);
+    crafting::score(peer,surgeon,2,std::max(1,50-a.state.tools_used));
+}
+inline void surgery_win(ENetPeer* peer,Session& surgeon,surgery::Active a) {
+    surgery::active.erase(surgeon.id);
+    say(peer,(a.state.note.empty()?"":a.state.note)+" `2YOU SAVED YOUR PATIENT!``");
+    if(a.state.illness==12) quests::epic(peer,surgeon,10); // ClientSurgery::Update @0070dab5: massive trauma
+    surgery_prize(peer,surgeon,a,false);
+    if(crafting::daily_bonus_earned(peer,surgeon,2)) surgery_prize(peer,surgeon,a,true); // Surgery Bonus
     for(uint8_t id:{49,50,51}) late::credit(surgeon,id,1,false);
-    gain_xp(peer,surgeon,150);
     life_goals::earn(peer,surgeon,9,1); // ClientSurgery::Update: EarnQuestProgress(SURGERY, 1)
     sfx(peer,"audio/double_chance.wav");
     auto list=online();
@@ -261,9 +282,9 @@ inline void surgery_win(ENetPeer* peer,Session& surgeon,surgery::Active a) {
         if(auto* p=find_by_id(a.patient,list)) {
             add_gems(p->peer,*p->s,100);
             say(p->peer,"You are healed! Celebrate with 100 Gems!");
-            playmod_api::apply(key_of(*p->s),playmod_api::recovering,surgery_mod_ms(),now_ms());
         }
-        world_say(surgeon.name+" cured "+a.patient_name+" of "+a.state.info().name+"!");
+        const auto cured="`w"+surgeon.name+"`` `2cured`` "+a.patient_name+" of "+a.state.info().name+"!";
+        each_player([&](ENetPeer* p,Session&) { say(p,cured); bubble(p,surgeon.id,cured); });
     });
     surgery_exit(a);
 }
@@ -274,6 +295,10 @@ inline void surgery_start(ENetPeer* peer,Session& surgeon,uint32_t patient,const
     surgery::active[surgeon.id]=a;
     const auto line=surgeon.name+" is performing surgery on "+name+"!";
     each_player([&](ENetPeer* p,Session&) { say(p,line); bubble(p,surgeon.id,line); });
+    // InitSickness gives both effects when the operation starts.
+    auto list=online();
+    if(auto* p=find_by_id(patient,list)) surgery_mod(*p->s,playmod_api::recovering);
+    surgery_mod(surgeon,playmod_api::malpractice);
     social::dialog(peer,surgery::dialog(a.state,name,surgeon.inventory));
 }
 inline bool surgery_dialog(ENetPeer* peer,Session& s,const std::string& button) {
@@ -297,12 +322,14 @@ inline bool surgery_dialog(ENetPeer* peer,Session& s,const std::string& button) 
     if(std::hypot(s.x+10-px,s.y+15-py)>96) { say(peer,"You can't perform surgery at long range."); return true; }
     const bool known=std::any_of(std::begin(surgery::tools),std::end(surgery::tools),[&](const auto& t){ return t.first==tool; });
     if(!known || (tool!=surgery::fix_it && !s.inventory.quantity(tool))) { say(peer,"You can't use an item you don't have!"); return true; }
-    if(!surgery::can_use(a.state,tool)) { say(peer,"You can't use that tool right now."); social::dialog(peer,surgery::dialog(a.state,a.patient_name,s.inventory)); return true; }
+    if(!surgery::can_use(a.state,tool)) { say(peer,tool==surgery::fix_it?"You can't fix his problem right now.":"You can't use that tool right now."); social::dialog(peer,surgery::dialog(a.state,a.patient_name,s.inventory)); return true; }
     if(tool!=surgery::fix_it) { s.inventory.remove(tool,1); send_inventory(peer,s); }
     const bool scope=std::find(std::begin(s.clothing),std::end(s.clothing),surgery::stethoscope)!=std::end(s.clothing);
-    surgery::use(a.state,tool,rng(),scope);
+    surgery::use(a.state,tool,rng(),scope,-1,s.progress.achievements.at(51)); // achievement 51: Surgeon Skill
+    if(a.state.outcome!=surgery::Outcome::died) say(peer,a.state.last);
+    if(a.state.outcome==surgery::Outcome::ongoing && !a.state.note.empty()) say(peer,a.state.note);
     if(a.state.last.rfind("[`4Skill Fail",0)==0 && a.patient)
-        if(auto* p=find_by_id(a.patient,list)) say(p->peer,s.name+" made a mistake.");
+        if(auto* p=find_by_id(a.patient,list)) say(p->peer,"[`4Skill Fail``] `6"+s.name+" made a mistake.``");
     if(a.state.outcome==surgery::Outcome::died) surgery_fail(peer,s,a,a.state.last);
     else if(a.state.outcome==surgery::Outcome::cured) surgery_win(peer,s,a);
     else social::dialog(peer,surgery::dialog(a.state,a.patient_name,s.inventory));
@@ -361,52 +388,86 @@ inline bool start_fishing(ENetPeer* peer,Session& s,uint16_t bait,int x,int y) {
     fishing_event(f,s.id,0);
     return true;
 }
-inline void land(ENetPeer* peer,Session& s,const fishing::Catch& c,const std::string& prefix,size_t from=SIZE_MAX,int delay=0) {
-    const unsigned amount=fishing::counts_weight(c.item)?unsigned(std::min(200,c.weight)):1;
-    give(peer,s,c.item,amount);
-    if(from!=SIZE_MAX) world_packet(throw_from_position(s.id,centre(from),c.item,int(amount),delay)); // TryToCatch @007c97d1
-    const auto text=prefix+fishing::caught_text(c);
-    bubble(peer,s.id,text); say(peer,text);
-    gain_xp(peer,s,unsigned(c.weight/10+1));
+// FishMaxSize @007c3900: 1 for anything that is not a fish.
+inline int fish_max(uint16_t item) {
+    const auto* f=fishing::counts_weight(item)?fishing::fish(item):nullptr;
+    return f?f->max:1;
+}
+// One catch of TryToCatch's loop (from @007c982d); returns its text.
+// Food 181 makes the fish 5% larger, 179 gives 30% more XP, 175 a gem for every 5 lb.
+inline std::string land(ENetPeer* peer,Session& s,fishing::Catch& c,size_t from,int delay) {
+    const int top=fish_max(c.item);
+    if(c.weight>1 && c.weight<top && playmod_manager::has(s,181)) c.weight=std::min(top,c.weight*105/100);
+    c.enormous=c.weight>top;
+    give(peer,s,c.item,unsigned(c.weight));
+    std::string text=fishing::caught_text(c);
+    late::credit(s,96,c.weight,true);            // Fishmaster
     if(fishing::counts_weight(c.item)) {
-        crafting::score(peer,s,1,c.weight);      // TryToCatch: fish only
-        late::credit(s,96,c.weight,true);    // Fishmaster
-        life_goals::earn(peer,s,14,c.weight);    // ClientFishing::TryToCatch: type-64 catch, FISHING += weight
+        crafting::score(peer,s,1,c.weight);      // fish only
+        life_goals::earn(peer,s,14,c.weight);    // FISHING += weight
     }
-    // TryToCatch @007c9e28: a Stonefish at its fishable maximum weight is Epic Quest 1.
-    if(const auto* fish=fishing::fish(c.item); fish && c.item==3814 && c.weight>=fish->max) quests::epic(peer,s,1);
-    each_player([&](ENetPeer* p,Session&) { sfx(p,"audio/teleport.wav"); });
+    if(holidays::legacy==9 && random(2)==0) {
+        crafting::score(peer,s,8,1); give(peer,s,3204,1);
+        text+=" You also caught a `2Tree Decoration!``";
+    }
+    // @007c9e28: a Stonefish at its fishable maximum weight is Epic Quest 1.
+    if(c.item==3814 && c.weight>=top) quests::epic(peer,s,1);
+    const int xp=c.weight/10+1;
+    gain_xp(peer,s,unsigned(playmod_manager::has(s,179)?xp*130/100:xp));
+    if(playmod_manager::has(s,175) && c.weight>=5) {
+        add_gems(peer,s,unsigned(c.weight/5));
+        world_packet(throw_from_position(s.id,centre(from),112,1,500));
+    }
+    world_packet(throw_from_position(s.id,centre(from),c.item,c.weight,delay)); // @007c97d1
+    return text;
 }
 inline void try_catch(ENetPeer* peer,Session& s) {
     auto f=fishing::active.at(s.id);
     if(!fishing::in_window(f,now_ms())) { stop_fishing(peer,s,"There was nothing on the line!"); return; }
-    stop_fishing(peer,s,"");
     auto& r=rng();
-    auto c=fishing::choose(f.bait,f.rod,r,wall_day());
-    unsigned catches=1;
-    if(f.rod==3100) {
+    const auto choose=[&] { return fishing::choose(f.bait,f.rod,r,wall_day(),room().game.background[f.tile]); };
+    auto c=choose();
+    std::string text;
+    int catches=1;
+    if(f.rod==3100) { // the Cursed Fishing Rod's switch @007ca654
+        const char* creepy="`2You get a creepy feeling...``\n";
         switch(random(10)) {
-            case 0: bubble(peer,s.id,"The curse eats your soul!"); begin_death(s,"cursed rod"); return;
+            case 0: stop_fishing(peer,s,"`2The curse eats your soul!``"); begin_death(s,"cursed rod"); return;
             case 1: {
-                bubble(peer,s.id,"Yikes, a giant fish!");
-                const auto* fish=fishing::fish(c.item);
-                const int top=fish?fish->max:200;
+                const int top=fish_max(c.item);
+                if(top<=1) { text=creepy; break; }
+                text="`2Yikes, a giant fish!``\n";
                 c.weight=std::min(top,std::max(100,c.weight*2));
-                if(c.weight==top && random(100)==0) { c.item=4960; log("FISHING Megalodon "+printable(s.name)); }
+                if(c.weight==top && random(100)<5) {
+                    text+="`2AAAAHHHHH!!!! The Megalodon just ate your giant fish!``\n";
+                    c.item=4960; c.weight=1;
+                    log("FISHING Megalodon "+printable(s.name));
+                }
                 break;
             }
-            case 2: bubble(peer,s.id,"You catch an amazing fish, but it explodes in your face!");
-                    each_player([&](ENetPeer* p,Session&) { effect(p,4,float(f.tile%100*32+16),float(f.tile/100*32+16)); });
+            case 2: each_player([&](ENetPeer* p,Session&) { effect(p,0x61,float(f.tile%100*32+16),float(f.tile/100*32+16)); });
+                    stop_fishing(peer,s,"`2You catch an amazing fish, but it explodes in your face!``");
                     return;
-            case 3: bubble(peer,s.id,"You face the curse of undying bait!"); give(peer,s,f.bait,1); break;
-            case 4: bubble(peer,s.id,"The Eye of Growganoth is upon ye!!"); land(peer,s,c,"",f.tile); transfer(peer,s,"GROWGANOTH",""); return;
-            case 5: bubble(peer,s.id,"You are cursed with more fish than you can handle!"); catches=4; break;
-            default: break;
+            case 3: text="`2You face the curse of undying bait!``\n"; give(peer,s,f.bait,1); break;
+            case 4: stop_fishing(peer,s,"`2The Eye of Growganoth is upon ye!!``"); transfer(peer,s,"GROWGANOTH",""); return;
+            case 5: text="`2You are cursed with more fish than you can handle!``\n"; catches=2; break;
+            case 6: text=creepy; break;
+            case 7: text="`2Is something watching you?``\n"; break;
+            case 8: text="`2Your skin crawls...``\n"; break;
+            default: text="`2You feel a ghostly chill...``\n"; break;
         }
     }
-    land(peer,s,c,"",f.tile);
-    for(unsigned i=1;i<catches;++i) land(peer,s,fishing::choose(f.bait,f.rod,r,wall_day()),"",f.tile,int(i*250));
-    if(holidays::legacy==9 && random(2)==0) { give(peer,s,3204,1); crafting::score(peer,s,8,1); }
+    // Fish Bonus (EarnDailyBonus(1) @007c93e5) doubles the catch.
+    const int base=catches;
+    if(crafting::daily_bonus_earned(peer,s,1)) catches*=2;
+    for(int i=0;i<catches;++i) {
+        if(i) { text+="\n"; c=choose(); }
+        if(i>=base) text+="`8Bonus: ``";
+        text+=land(peer,s,c,f.tile,i*250);
+    }
+    each_player([&](ENetPeer* p,Session&) { sfx(p,"audio/teleport.wav"); });
+    stop_fishing(peer,s,text);
+    say(peer,text);
 }
 inline void tick_fishing(uint64_t now) {
     auto list=online();
@@ -449,7 +510,7 @@ inline bool join_filter(ENetPeer* peer,Session& s,std::string& name) {
         return false;
     }
     if(moderation::world_bit(name,"nogo") && !moderation::is_mod(s)) {
-        say(peer,"That world is closed."); // refusal wording not recovered
+        say(peer,"That world is inaccessible."); // GetStringFromFailReason @005876c0
         call(peer,{V::str("OnFailedToEnterWorld")});
         world_menu(peer,s);
         return false;
@@ -462,10 +523,6 @@ inline void on_enter(ENetPeer* peer,Session& s) {
     entered()[s.id]=now_ms(); prompted.erase(s.id);
     if(welcomed.insert(s.id).second) for(const auto& line:holidays::welcome()) say(peer,line);
     ratings::visit(world,key_of(s),wall_seconds());
-    std::set<std::string> excluded;
-    for(const auto& [name,bits]:moderation::world_bits) if(bits.count("norank")) excluded.insert(name);
-    const auto line=ratings::honors(world,excluded,wall_day());
-    if(!line.empty()) say(peer,line);
     // Event::NotifyClientOnEnter.
     for(const auto& e:events::manager.active) if(e.world==world) say(peer,events::start_line(e));
     more::on_enter(peer,s);
@@ -479,7 +536,11 @@ inline void on_leave(ENetPeer* peer,Session& s) {
     entered().erase(s.id);
 }
 inline std::string chat_filter(const Session& s,const std::string& text) {
-    return playmod_api::active(key_of(s),playmod_api::duct_tape,now_ms())?moderation::garble(text):text;
+    // ProcessTextCommand @00563e1b: Duct Tape and Iron MMMFF, then Infected, then Transylvanian Accent.
+    if(playmod_api::active(key_of(s),playmod_api::duct_tape,now_ms()) || playmod_manager::has(s,21) || playmod_manager::has(s,30))
+        return moderation::garble(text);
+    if(playmod_manager::has(s,34)) return moderation::zombify(text);
+    return playmod_manager::has(s,49)?moderation::transylvanian(text):text;
 }
 inline bool lock_access(const Session& s) {
     const auto lock=room().game.world_lock();
@@ -498,19 +559,21 @@ inline bool command(ENetPeer* peer,Session& s,const std::string& text) {
     }
     if(cmd=="/rate") {
         const int value=digits(arg,1)?arg[0]-'0':0;
+        if(value>=1 && value<=5 && (s.level<10 || !s.account_id) && !moderation::is_mod(s)) { say(peer,ratings::not_yet); return true; }
         const auto error=ratings::rate(world,key_of(s),value,lock_access(s),seconds_in_world(s,now_ms()),wall_seconds());
-        say(peer,error.empty()?"Thanks for rating this world!":error);
+        say(peer,error.empty()?ratings::thanks:error);
         return true;
     }
     if(cmd=="/report") {
-        say(peer,ratings::report(world,key_of(s),lock_access(s),playmod_api::active(key_of(s),playmod_api::duct_tape,now_ms()),wall_seconds()));
+        if(lock_access(s)) say(peer,"No need to report this place.");
+        else social::dialog(peer,ratings::report_dialog());
         return true;
     }
     if(cmd=="/category") {
         const auto lock=room().game.world_lock();
         const auto owner=lock?room().game.lock_at(*lock):std::nullopt;
-        if(!owner || owner->owner!=int32_t(s.user_id())) { say(peer,"Only the world lock owner can change the category."); return true; }
-        social::dialog(peer,ratings::category_dialog(ratings::worlds_info[world].category));
+        if(!owner || owner->owner!=int32_t(s.user_id())) { say(peer,"You don't own this world!"); return true; }
+        social::dialog(peer,ratings::category_dialog());
         return true;
     }
     if(cmd=="/top") {
@@ -565,18 +628,23 @@ inline bool handle_text(ENetPeer* peer,Session& s,const std::map<std::string,std
         else surgery_start(peer,s,patient->id,patient->name,0);
         return true;
     }
-    if(which=="worldcategory" && button.rfind("cat",0)==0 && digits(button.substr(3),2)) {
-        const int category=std::stoi(button.substr(3));
-        if(category<ratings::category_count) social::dialog(peer,ratings::confirm_dialog(category));
+    if(which=="worldreport") { // HandleReportDialog @00695e20
+        const auto answer=ratings::report(world,key_of(s),lock_access(s),playmod_api::active(key_of(s),playmod_api::duct_tape,now_ms()),wall_seconds());
+        if(!answer.empty()) bubble(peer,s.id,answer);
         return true;
     }
-    if(which=="worldcategory_confirm") {
-        const auto value=field(f,"category");
+    if(which=="worldcategory") { // HandleCategoryDialog @006b91c0
         const auto lock=room().game.world_lock();
         const auto owner=lock?room().game.lock_at(*lock):std::nullopt;
-        if(!owner || owner->owner!=int32_t(s.user_id()) || !digits(value,2) || std::stoi(value)>=ratings::category_count) return true;
-        if(!button.empty() && button!="OK") return true;
-        world_say(ratings::change_category(world,std::stoi(value)));
+        if(!moderation::is_mod(s) && (!owner || owner->owner!=int32_t(s.user_id()))) { bubble(peer,s.id,"That's not your world"); return true; }
+        const auto chosen=field(f,"chosencat");
+        const bool listing=chosen=="-1";
+        const auto value=listing?button.rfind("cat",0)==0?button.substr(3):std::string():chosen;
+        if(!digits(value,2) || std::stoi(value)>=ratings::category_count) return true;
+        const int category=std::stoi(value);
+        if(category==ratings::worlds_info[world].category) bubble(peer,s.id,"Your world is already in that category!");
+        else if(listing) social::dialog(peer,ratings::category_dialog(category));
+        else world_say(ratings::change_category(world,category));
         return true;
     }
     if(which=="punish" && moderation::is_mod(s)) {
@@ -616,11 +684,11 @@ inline bool handle_text(ENetPeer* peer,Session& s,const std::map<std::string,std
         const auto row=size_t(std::stoi(row_text));
         const auto& r=holidays::shop[row];
         const auto item=item_name(r.item), lock=item_name(r.currency);
-        if(which=="locke" && r.multi) {
+        if(which=="locke") {
             social::dialog(peer,"set_default_color|`o\nadd_textbox|How many "+item+" do you want to buy, for "+std::to_string(r.price)+" "+lock+"s each?|left|\nadd_text_input|count||1|5|\nembed_data|row|"+row_text+"\n"+embed+"end_dialog|locke_count|Cancel|OK|\n");
             return true;
         }
-        const auto count_text=which=="locke"?std::string("1"):field(f,"count");
+        const auto count_text=field(f,"count");
         if(!digits(count_text,3) || !std::stoi(count_text)) { say(peer,"Invalid amount."); return true; }
         const unsigned count=unsigned(std::stoi(count_text));
         if(which!="locke_confirm") {
@@ -629,7 +697,7 @@ inline bool handle_text(ENetPeer* peer,Session& s,const std::map<std::string,std
         }
         if(!button.empty() && button!="OK") return true;
         if(!within_reach(s,int(tile%100),int(tile/100))) { say(peer,"You can't reach Locke from there."); return true; }
-        const auto error=holidays::buy(s.inventory,row,count);
+        const auto error=holidays::buy(s.inventory,row,count,room().game.foreground[tile]==holidays::lockbot_tile);
         if(!error.empty()) { say(peer,error); return true; }
         send_inventory(peer,s);
         sfx(peer,"audio/cash_register.wav");
@@ -711,7 +779,8 @@ inline std::string wrench_extra(const Session& surgeon,const Session& patient) {
     const auto now=now_ms();
     if(playmod_api::active(key_of(patient),playmod_api::recovering,now) || playmod_api::active(key_of(surgeon),playmod_api::malpractice,now))
         return "add_textbox|Recovering from surgery...|left|\n"+more_extra;
-    return "add_smalltext|Surgeon Skill: 0|left|\nadd_button|start_surgery|`9Surgery``|noflags|0|0|\n"+more_extra;
+    const auto skill=surgeon.progress.achievements.at(51);
+    return "add_smalltext|Surgeon Skill: "+std::to_string(skill<0?100:skill)+"|left|\nadd_button|start_surgery|`9Surgery``|noflags|0|0|\n"+more_extra;
 }
 inline void tick(uint64_t now) {
     for(const auto& [key,type]:playmod_api::expire(now)) moderation::unenforce(key,type);

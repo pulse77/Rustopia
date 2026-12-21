@@ -154,8 +154,8 @@ inline bool free_broadcast(ENetPeer* peer,Session& s,const std::string& text,con
             say(peer,">> Are you trying to get banned?  Do NOT `4fake broadcasts`` from other people."); return false;
         }
     session_rules::social_state[s.user_id()].last_broadcast=session_rules::now();
-    const auto shown=session_rules::jammer_active(226)?std::string("`4JAMMED"):travel::world();
-    const auto line="`w** <"+label+"> from `$"+s.name+"`` (in `$"+shown+"``) ** :`` `#"+text;
+    const auto shown=session_rules::jammer_active(226)?std::string("`4JAMMED!``"):travel::world();
+    const auto line="`w** "+label+" from `$"+s.name+"`` (in `$"+shown+"``) ** :`` `#"+swear::filter(text)+"``";
     for(const auto& o:side::online()) {
         auto& state=session_rules::social_state[o.s->user_id()];
         if(!state.radio) continue;

@@ -394,7 +394,7 @@ inline void make_harvest(gameplay::World& world) {
         int fruit;
         if(seed==0x6ff || seed==0xb32 || seed==0xb64) fruit=1;
         else if(seed==0x6fb || seed==0x6fd || seed==0x1167) fruit=0;
-        else { const int f=g.rr(1,5); fruit=f>0?f:1; } // [U] max_fruit (ItemInfo+100) unknown, World::new_tree's 5
+        else { const int f=g.rr(1,5); fruit=f>0?f:1; } // max_fruit (ItemInfo+100) is 0 in the item file, so the default 5
         const bool seeds=!(world.flags_of(seed)&gameplay::World::seedless)
             && g.rnd(int(world.rarity_of(seed)>>2)+3)==0;
         gameplay::World::Tree tree{};

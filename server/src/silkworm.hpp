@@ -253,15 +253,15 @@ inline std::string wrench_dialog(const Worm& w,int x,int y,const std::function<s
     return d+"add_spacer|small|\nend_dialog|silkworm|Close|Update|\n";
 }
 // HandleSilkwormDialog @006846f0: colour codes stripped, an empty name
-// becomes two random parts, names over 20 characters (or changed by the
-// swear filter, which this server does not have) are refused.
+// becomes two random parts, names over 20 characters or changed by the swear
+// filter are refused.
 template<class R> inline std::string rename(Worm& w,std::string name,R&& random_range,bool& changed) {
     changed=false;
     std::string clean;
     for(size_t i=0;i<name.size();++i) { if(name[i]=='`' && i+1<name.size()) { ++i; continue; } clean+=name[i]; }
     if(clean.empty()) clean=std::string(name_parts[random_range(0,50)])+name_parts[random_range(0,50)];
     if(clean==w.name) return "";
-    if(clean.size()>20) return "That's not a good name for a silkworm!";
+    if(clean.size()>20 || !swear::clean(clean)) return "That's not a good name for a silkworm!";
     w.name=clean; changed=true;
     return "";
 }

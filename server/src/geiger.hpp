@@ -6,7 +6,7 @@
 // (ClientDialog::OnDropItemOnGeigerCharger @006b9ac0, OnPunchGeigerCharger
 // @006b9d30), and the Easter egg baskets that run on the same playmod code
 // (EasterFindEasterEgg @005edb40, EasterGetEggFromBasket @005ed410).
-// [S] marks stand-ins, [I] inferences.
+// [S] marks stand-ins.
 #include "side_packets.hpp"
 
 namespace progress { inline void on_equip(ENetPeer* peer,Session& s); }
@@ -191,7 +191,7 @@ inline void update_counter(ENetPeer* peer,Session& s,Player& p,uint64_t now,bool
     const bool in_hills=!easter && hills(world);
     if(easter && holidays::legacy!=3) return;
     if(game_battle::running()) return;
-    // World flag 8 also turns the holiday weathers off: taken as /setbit noevents [I].
+    // World flag 8 (noevents, WorldBitTextToID @00501a50) also turns the holiday weathers off.
     const bool quiet=moderation::world_bit(world,"noevents");
     if(!in_hills && (quiet || playmod_manager::has(s,irradiated_mod) || playmod_manager::has(s,necklace_mod))) return;
     p.beat=!p.beat;

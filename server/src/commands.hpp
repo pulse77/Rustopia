@@ -178,12 +178,19 @@ static bool player_command(ENetPeer* peer, Session& s, const std::string& text) 
         return true;
     }
     if(command=="/broadcast" || command=="/bc") { session_rules::broadcast(peer,s,"BC",rest); return true; }
-    if(command=="/sb") { session_rules::broadcast(peer,s,"SB",rest); return true; }
+    if(command=="/sb") {
+        if(!rest.empty() && rest.find_first_not_of("0123456789")==std::string::npos) say(peer,"`5/sb`` should have letters , Did you mean `5/cb``?");
+        else session_rules::broadcast(peer,s,"SB",rest);
+        return true;
+    }
     if(command=="/cb") {
         size_t count=0;
-        if(arg.empty() || arg.find_first_not_of("0123456789")!=std::string::npos || arg.size()>4 || (count=std::stoul(arg))==0 || count>1000) {
-            say(peer,"Usage: /cb <number of people, up to 1000> <message>"); return true;
+        if(arg.empty() || arg.find_first_not_of("0123456789")!=std::string::npos || arg.size()>8) {
+            say(peer,"`5/cb`` allows you to broadcast to a specific # of people.  Usage: `5/cb <people to hit> <message>``.  It will max out at the current people online.  `5/cb <person count>`` with no other parms will show the cost to send to that many people.");
+            return true;
         }
+        count=std::stoul(arg);
+        if(count<=session_rules::weak_broadcast_range) { say(peer,"`6>> The minimum users you can CB to is `51001``.``"); return true; }
         session_rules::broadcast(peer,s,"CB",after_arg,count); return true;
     }
     if(command=="/radio") {
@@ -204,6 +211,9 @@ static bool player_command(ENetPeer* peer, Session& s, const std::string& text) 
     }
     if(command=="/me") {
         if(rest.empty()) { say(peer,"`6>> Type `5/me looks around suspiciously`` or any other text, useful for role playing."); return true; }
+        if(playmod_manager::has(s,21) || playmod_api::active(side::key_of(s),playmod_api::duct_tape,side::now_ms())) {
+            say(peer,"`6>> The tape on your mouth stops you from being expressive.``"); return true;
+        }
         if(session_rules::peasant(peer,s)) return true;
         if(session_rules::spam(s,session_rules::rating(rest))) { say(peer,session_rules::spam_text); return true; }
         const auto line="`p<`#"+s.name+" "+session_rules::clean(rest)+"``p>``";
@@ -226,6 +236,8 @@ static bool player_command(ENetPeer* peer, Session& s, const std::string& text) 
         static const std::set<std::string> filtered={"/no","/fp","/idk","/fold","/rolleyes","/furious","/dance"};
         if(filtered.count(emote->second) && session_rules::spam(s,1.0)) return true;
         side_emoted(s,emote->second);
+        // La Vida De La Fiesta: dancing with the guitar and the sombrero, ProcessSlashCommand @0055b206.
+        if(emote->second=="/dance" && s.clothing[5]==0x622 && s.clothing[0]==0x2c6) late::credit(s,64,1,true);
         for(const auto& [other,player]:room().players) if(other->state==ENET_PEER_STATE_CONNECTED && !player->ignored.count(s.id))
             call_target(other,s.id,{wire::Variant::str("OnAction"),wire::Variant::str(emote->second)});
         return true;

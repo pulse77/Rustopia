@@ -757,7 +757,7 @@ inline std::string generator_dialog(const Session& s,size_t tile,bool& refused) 
         const auto hits=std::to_string(d.block)+" hits.|left|\n";
         if(enemy && own) out+="add_smalltext|Players can smash all Game Blocks in "+hits;
         else if(enemy) out+="add_smalltext|Players can smash enemy Game Blocks in "+hits;
-        else if(own) out+="add_smalltext|Players can smash their team's Game Blocks in "+hits; // suffix inferred
+        else if(own) out+="add_smalltext|Players can smash their team's Game Blocks in "+hits;
     } else out+="add_smalltext|Game Blocks are indestructible.|left|\n";
     if(d.punch) out+="add_smalltext|Players can kill enemies in "+std::to_string(d.punch)+" hits.|left|\n";
     if(d.flags&auto_restart) out+="add_smalltext|The game will automatically restart when it ends.|left|\n";
@@ -848,7 +848,7 @@ inline bool handle_text(ENetPeer* peer,Session& s,const std::string& name,const 
     }
     if(taped(s)) { side::bubble(peer,s.id,"Can't do that while taped!"); return true; }
     Definition d;
-    d.name=dialogs::strip_dangerous(field(f,"gamename"));
+    d.name=swear::filter(dialogs::strip_dangerous(field(f,"gamename")));
     if(d.name.size()>32) d.name.resize(32);
     d.teams=uint8_t(int_field(f,"teams",0,4));
     d.lives=uint8_t(int_field(f,"lives",0,100));

@@ -176,8 +176,7 @@ inline bool solved(const Tanks& t) {
     for(size_t k=0;k<10;++k) if(t.held[k]!=t.target[k]) return false;
     return true;
 }
-// "Synthesis in progress: N% complete." The loop in OnWrench that computes N
-// was lost by the decompiler; ten per matching tank is inferred.
+// "Synthesis in progress: N% complete.": ten per matching tank (@00632108).
 inline int percent(const Tanks& t) {
     int n=0; for(size_t k=0;k<10;++k) n+=t.held[k]==t.target[k];
     return n*10;
@@ -194,8 +193,7 @@ inline std::string instruction(const std::string& text,uint16_t icon=0) {
     if(!icon) return "add_smalltext|"+text+"|left|\nadd_spacer|small|\n";
     return "add_label_with_icon|small|"+text+"|left|"+std::to_string(icon)+"|\nadd_spacer|small|\n";
 }
-// Instructions @006326d0: five pages. The page is embedded 1-based (inferred:
-// HandleDialog subtracts one from the value it reads).
+// Instructions @006326d0: five pages. The page is embedded 1-based (@006326d7).
 inline std::string manual(int x,int y,int page) {
     page=std::clamp(page,0,4);
     std::string d=header(x,y,true);
@@ -240,7 +238,7 @@ inline std::string wrench_dialog(int x,int y,int running,int progress) {
     return d+"end_dialog|chemsynth|Exit||\n";
 }
 // HandleDialog without buttonClicked (the Start button): counts R, Y, G, B, P
-// and the missing tools. The ", " joiner (0x970eb7) is inferred from its size.
+// and the missing tools.
 inline std::string start_dialog(int x,int y,const std::array<unsigned,5>& have,const std::vector<std::string>& missing) {
     std::string d=header(x,y,false);
     d+="add_smalltext|You have "+std::to_string(have[0])+" Chemical R, "+std::to_string(have[1])+" Chemical Y, "
@@ -263,8 +261,8 @@ inline std::string shutdown_dialog(int x,int y) {
     return header(x,y,false)+"add_textbox|Are you sure want to shutdown synthesis? This will reset the machine and all progress will be lost.|left|\n"
         "add_button|shutdown2|Yes, shutdown!|noflags|0|0|\nend_dialog|chemsynth|No||\n";
 }
-// OnUseDevice success bubble: "Used `2<tool>`` (" (0x951c0c inferred from its
-// size) then "No cost)" or "used up 1 <chem>, N remaining)".
+// OnUseDevice success bubble: "Used `2<tool>`` (" then "No cost)" or
+// "used up 1 <chem>, N remaining)".
 inline std::string used_text(const std::string& tool,const std::string& chem,int remaining,bool free) {
     return "Used `2"+tool+"`` ("+(free?std::string("No cost)"):"used up 1 "+chem+", "+std::to_string(remaining)+" remaining)");
 }
@@ -272,9 +270,8 @@ inline std::string win_text(const std::string& item,bool zombies) {
     return std::string(zombies?"`2Chemical Synthesis complete!``\nFor helping to cure this plague, I was awarded the `9"
                               :"`2Chemical Synthesis complete!``\nI created a `9")+item+"``!";
 }
-// The bonus prefix sits at 0x951ba8, one byte before the listed "`8Bonus:"
-// string; that byte is taken to be a newline (inferred).
-inline std::string bonus_text(const std::string& item) { return "\n`8Bonus:`` `w"+item+"``!"; }
+// The prefix at 00951ba8 starts with a space.
+inline std::string bonus_text(const std::string& item) { return " `8Bonus:`` `w"+item+"``!"; }
 
 // ---------------------------------------------------------------- world glue
 struct Machine {

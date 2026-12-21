@@ -205,6 +205,7 @@ static void transfer(ENetPeer*,Session&,std::string,std::string);
 #include "modern_social.hpp"
 #include "lock_access.hpp"
 static std::string lock_offer_button(const Session& s) { return lock_access::accept_button(s); }
+#include "swear_filter.hpp"
 #include "session_rules.hpp"
 static void announce_leave(const Session& s) { session_rules::left(s); }
 static std::vector<std::string> session_rules_recent(const Session& s) {

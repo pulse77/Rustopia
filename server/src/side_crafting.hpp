@@ -5,14 +5,17 @@
 // Rules and addresses are in daily_challenge.hpp, crystals.hpp,
 // lobster_traps.hpp and sewing.hpp.
 #include "crystals.hpp"
+#include "../data/item_chi.hpp"
 #include "lobster_traps.hpp"
 #include "sewing.hpp"
+#include "../data/store.hpp"
+#include "daily_bonus.hpp"
 
 static bool within_reach(const Session& s,int x,int y);
 
 namespace crafting {
 using side::bubble; using side::effect; using side::each_player; using side::world_packet;
-constexpr uint16_t challenge_board=3142;
+using challenge::challenge_board;
 
 // GameClient::IsGameSupporter: store purchases grant achievement 30 (Supporter).
 inline bool supporter(const Session& s) { return is_supporter(s); }
@@ -22,10 +25,31 @@ inline void score(ENetPeer* peer,Session& s,int type,int points) {
     if(!out.bubble.empty()) bubble(peer,s.id,out.bubble);
     if(!out.console.empty()) say(peer,out.console);
 }
+// EarnDailyBonus @008c0950 with its console lines; true when the bonus is earned now.
+inline bool daily_bonus_earned(ENetPeer* peer,Session& s,unsigned index) {
+    std::vector<std::string> lines;
+    if(!daily_bonus::earn(s,index,lines)) return false;
+    for(const auto& line:lines) say(peer,line);
+    return true;
+}
 
 // ------------------------------------------------------------ challenge
 // AH_Challenge::HolidayStarted @008d4f10 (start line, race_start.wav),
 // UpdateAll @008d6720 (time-up line, beep.wav), HolidayEnded @008d6970.
+// Prizes wait here (in memory) until the winner is in a world.
+inline std::vector<challenge::Prize> owed;
+// The master's "give" commands and AdminServer::DailyChallengeWin @00509b10.
+inline void award(const side::Online& o,const challenge::Prize& p) {
+    side::in_room(o.world,[&] {
+        side::give(o.peer,*o.s,p.item,1);
+        side::give(o.peer,*o.s,p.extra,1);
+        auto ids=achievements::credit(o.s->progress,98,1,false);
+        for(auto id:achievements::credit(o.s->progress,97,1,false)) ids.push_back(id);
+        if(!p.rank) for(auto id:achievements::credit(o.s->progress,99,1,false)) ids.push_back(id);
+        side::notify(o.peer,"You got #"+std::to_string(p.rank+1)+" in the Daily Challenge!","audio/achievement.wav","interface/large/friend_button.rttex");
+        achievements::announce(o.peer,*o.s,ids);
+    });
+}
 inline void tick_challenge() {
     auto& st=challenge::state;
     const auto now=side::wall_seconds();
@@ -37,8 +61,18 @@ inline void tick_challenge() {
         for(const auto& o:side::online()) { say(o.peer,line); side::sfx(o.peer,"audio/race_start.wav"); }
         log("CHALLENGE start type="+std::to_string(type));
     } else if(!on && st.active) {
+        const auto text=challenge::final_text(st,now);
+        for(const auto& p:challenge::prizes(st)) owed.push_back(p);
         challenge::end(st);
+        if(!text.empty()) for(const auto& o:side::online()) { say(o.peer,text); side::sfx(o.peer,"audio/race_end.wav"); }
         log("CHALLENGE end");
+    }
+    for(auto p=owed.begin();p!=owed.end();) {
+        const auto winner=side::online_by_key(p->key);
+        if(!winner || winner->world.empty()) { ++p; continue; }
+        const auto prize=*p;
+        p=owed.erase(p);
+        award(*winner,prize);
     }
     if(st.active && !st.final && now>st.start-10+challenge::duration_s) {
         st.final=true;
@@ -50,13 +84,12 @@ inline void tick_challenge() {
 }
 
 // ------------------------------------------------------------ crystals
-inline std::vector<uint8_t>& materials() { static std::vector<uint8_t> m; return m; }
 inline crystals::View view() {
     auto& game=room().game;
     return {&game.foreground,&game.background,
         [&game](size_t i) { auto f=game.fixture_tiles.find(i); return f!=game.fixture_tiles.end() && (f->second.flags&gameplay::World::water); },
         [&game](uint16_t id) { return uint16_t(game.rarity_of(id)); },
-        [](uint16_t id) { return uint8_t(id<materials().size()?materials()[id]:255); }};
+        [](uint16_t id) { return itemdb::chi(id); }};
 }
 // SetupTileExtra @0079c930: the client sees the code, never the targets.
 inline void write_crystal_extra(size_t tile,const std::string& code) {
@@ -164,7 +197,7 @@ inline void wrench_crystal(ENetPeer* peer,Session& s,int x,int y) {
     if(!c) return;
     std::string reading;
     if(room().game.can_edit(tile,int32_t(s.user_id()))) // inferred access gate on the reading
-        reading=c->code.size()<5?crystals::combos(c->code,holidays::legacy,side::item_name)
+        reading=c->code.size()<5?crystals::combos(c->code,holidays::legacy)
                                 :crystals::feng_shui_text(*c,crystals::feng_shui(view(),tile),tolerance(tile));
     social::dialog(peer,crystals::dialog(*c,x,y,reading));
 }
@@ -189,7 +222,6 @@ inline bool bait_trap(ENetPeer* peer,Session& s,uint16_t bait,int x,int y) {
                                    s.inventory.quantity(bait),side::item_name);
     bubble(peer,s.id,check.message);
     if(!check.ok) return true;
-    // Taking the five bait is inferred from the success line.
     s.inventory.remove(bait,5);
     side::send_inventory(peer,s);
     t.bait=bait; t.growth_base=side::random_range(0,lobster::start_growth_max); t.baited_at=side::wall_seconds();
@@ -202,7 +234,6 @@ inline bool punch_trap(ENetPeer* peer,Session& s,int x,int y) {
     if(!room().game.can_edit(tile,int32_t(s.user_id()))) { bubble(peer,s.id,"That's not your Lobster Trap!"); return true; }
     auto& t=trap(tile);
     if(!t.bait) {
-        // Unbaited traps still take the punch so the owner can break them (inferred).
         bubble(peer,s.id,"That trap isn't even baited!");
         return false;
     }
@@ -220,12 +251,16 @@ inline bool punch_trap(ENetPeer* peer,Session& s,int x,int y) {
         return true;
     }
     const auto cap=lobster::limit(bait,tier);
-    const auto c=lobster::choose(cap,side::random_range,[](uint16_t id){ return fishing::counts_weight(id); });
-    gain_xp(peer,s,unsigned(c.weight/10+1));
-    side::give(peer,s,c.item,unsigned(c.amount));
-    life_goals::earn(peer,s,20,c.amount); // PunchedLobsterTrap: EarnQuestProgress(0x14, amount)
-    if(c.item==3812) quests::epic(peer,s,23); // PunchedLobsterTrap @007c615d: Octopus Head
-    bubble(peer,s.id,lobster::caught_text(c,fishing::counts_weight(c.item),side::item_name(c.item),false));
+    // Lobster Bonus (EarnDailyBonus(6) @007c5d21): a second catch.
+    for(const bool bonus:{false,true}) {
+        if(bonus && !daily_bonus_earned(peer,s,6)) break;
+        const auto c=lobster::choose(cap,side::random_range,[](uint16_t id){ return fishing::counts_weight(id); });
+        gain_xp(peer,s,unsigned(c.weight/10+1));
+        side::give(peer,s,c.item,unsigned(c.amount));
+        life_goals::earn(peer,s,20,c.amount); // PunchedLobsterTrap: EarnQuestProgress(0x14, amount)
+        if(c.item==3812) quests::epic(peer,s,23); // PunchedLobsterTrap @007c615d: Octopus Head
+        bubble(peer,s.id,lobster::caught_text(c,fishing::counts_weight(c.item),side::item_name(c.item),bonus));
+    }
     return true;
 }
 
@@ -297,7 +332,7 @@ inline bool tile_action(ENetPeer* peer,Session& s,uint32_t item,int x,int y) {
     if(crystals::is_crystal(id) && s.inventory.quantity(id)) return use_crystal(peer,s,id,x,y);
     if(fg==lobster::trap && fishing::bait(id) && s.inventory.quantity(id)) return bait_trap(peer,s,id,x,y);
     if(fg==sewing::machine && sewing::is_bolt(id) && s.inventory.quantity(id)) return use_bolt(peer,s,id,x,y);
-    if(item==18 && fg==lobster::trap) return punch_trap(peer,s,x,y);
+    if(item==18 && fg==lobster::trap) { punch_trap(peer,s,x,y); return false; } // @005b4606: the punch always goes on
     if(item==18 && side::item_action(fg)==crystals::crystal_type) return punch_crystal(peer,s,x,y);
     if(item==32 && side::item_action(fg)==crystals::crystal_type) { wrench_crystal(peer,s,x,y); return true; }
     if(item==32 && fg==challenge_board) { social::dialog(peer,challenge::board(challenge::state,side::wall_seconds())); return true; }

@@ -20,7 +20,6 @@ inline const Def defs[]={
     {"cinco",60,5,.1f,"`3It's Approximately `2Cinco `wDe `4Mayo!`` Party with your friends and smash Pi\xf1" "atas for prizes!``"},
     {"summer",300,1,7,"`3Party down, it's `4Summerfest!`` Collect Fireworks and celebrate!``"},
     {"harvest",60,1,.1f,"`6It's time for the `4Harvest Festival!`` Harvest trees to find goodies that you can mix in a Laboratory or E-Z Cook Oven to make better goodies!``"},
-    // The end of this line was not read; "!``" follows the other lines [I].
     {"halloween",20,10,.1f,"`6It's `4Halloween!`` Visit the world `4GROWGANOTH`` to sacrifice your items to Almighty Growganoth!``"},
     {"christmas",100,300,250000,"`6It's `wWinterFest!`` Visit the world `2GROWCH`` to meet the evil Growch, and warm his icy heart!``"},
     {"anniversary",60,.5f,.1f,"`2Growtopia is a year older!`` Get `425%`` more Gems for your money this week, and enjoy special party events!``"},
@@ -47,7 +46,6 @@ inline float px(size_t tile) { return float(tile%100*32+16); }
 inline float py(size_t tile) { return float(tile/100*32+16); }
 inline void fx(uint8_t type,float x,float y,float a=0,int delay=0) { consumable_items::all(consumable_effects::effect_packet(type,x,y,a,0,delay)); }
 inline std::string item(uint16_t id) { return "`2"+side::item_name(id)+"``"; }
-inline const char* article(const std::string& name) { return !name.empty() && std::strchr("AEIOUaeiou",name[0])?"an ":"a "; }
 inline void mod_of(Session& s,uint16_t source,uint16_t mod) {
     playmod_manager::apply(playmod_manager::peer_of(s),s,playmod_manager::add(s,source,mod,0,side::now_ms()));
 }
@@ -111,7 +109,7 @@ inline void pinata(size_t tile) {
 }
 
 // ---- Easter ----
-constexpr uint16_t bunny_egg=610, magic_egg=611, basket=2558, full_basket=2560;
+constexpr uint16_t bunny_egg=610, magic_egg=611;
 constexpr uint8_t egg_extra=15; // u32 number of Magic Eggs (client world.rs egg_size)
 inline uint32_t egg_size(size_t tile) {
     const auto& tiles=consumable_items::game().fixture_tiles;
@@ -124,73 +122,7 @@ inline void set_egg(size_t tile,uint32_t size) {
     t.flags=uint16_t((t.flags&~0xe000)|1);
 }
 // Growing and breaking Bunny Eggs is in world_effects.hpp.
-// EasterGetEggFromBasket @005ed410.
-inline void basket_reward(ENetPeer* peer,Session& s) {
-    const auto egg=uint16_t(side::random(1000)<2?0x9fa:0x9f0+2*side::random(5));
-    const auto name=side::item_name(egg);
-    side::give(peer,s,egg,1);
-    consumable_items::all(consumable_items::throw_at_player(s.id,s.id,egg));
-    std::string line=std::string("There was ")+article(name)+"`2"+name+"``";
-    if(s.clothing[0]==3462 && side::random(100)<20) {
-        const auto second=uint16_t(0x9f0+2*side::random(5));
-        side::give(peer,s,second,1);
-        line+=std::string(" and ")+article(side::item_name(second))+item(second);
-    }
-    side::bubble(peer,s.id,line+" in my Egg Hunting Basket!");
-}
-// GameWorld::RandomizeRadiationTile @0058a9c0: an air tile above solid or background-type blocks.
-inline std::map<std::string,size_t> hidden_eggs;
-inline size_t hide_egg() {
-    const auto& g=consumable_items::game();
-    for(int tries=0;tries<1000;++tries) {
-        const auto tile=size_t(side::random_range(1,5400));
-        const auto below=g.foreground[tile+100];
-        const auto action=side::item_action(below);
-        if(!g.foreground[tile] && below && (action==17 || action==14)) return tile;
-    }
-    return 0;
-}
-struct Still { float x=-1, y=-1; uint64_t since=0; bool beep=false; int charge=0; };
-inline std::map<uint32_t,Still> still;
-inline void swap_basket(ENetPeer* peer,Session& s,uint16_t from,uint16_t to) {
-    const bool worn=s.clothing[5]==from;
-    if(!s.inventory.remove(from,1)) return;
-    if(worn) s.clothing[5]=0;
-    if(s.inventory.add(to,1) && worn) legendary::wear(peer,s,to);
-    side::send_inventory(peer,s);
-}
-// PlayMod::OnUpdateGeiger @007eb540 with the basket, once per second.
-inline void hunt(ENetPeer* peer,Session& s,uint64_t now) {
-    if(s.clothing[5]!=basket && s.clothing[5]!=full_basket) { still.erase(s.id); return; }
-    auto& st=still[s.id];
-    if(st.x!=s.x || st.y!=s.y) { st.x=s.x; st.y=s.y; st.since=now; }
-    if(s.clothing[5]==full_basket) { // OnUpdateChargeGeiger @007eed40; its unit is taken as one second [I]
-        st.charge+=holidays::active(8)?2:1;
-        if(st.charge<=1799) return;
-        st.charge=0; swap_basket(peer,s,full_basket,basket); basket_reward(peer,s);
-        return;
-    }
-    st.charge=0;
-    if(!is(easter)) return;
-    st.beep=!st.beep;
-    auto& tile=hidden_eggs[travel::world()];
-    if(!tile) tile=hide_egg();
-    if(!tile || !st.beep) return;
-    const float distance=std::hypot(s.x+10-px(tile),s.y+15-py(tile));
-    if(distance>960) return;
-    if(distance<=48) {
-        if(now-st.since<401) return;
-        // EasterFindEasterEgg @005edb40
-        send_bytes(peer,consumable_effects::effect_packet(0x72,s.x+10,s.y+15,3,0));
-        mod_of(s,2206,88);
-        tile=hide_egg();
-        swap_basket(peer,s,basket,full_basket);
-        credit(s,90,1,false);
-        side::bubble(peer,s.id,"`2I found an Easter Egg!`` But now I lost it in my basket!");
-        return;
-    }
-    send_bytes(peer,consumable_effects::effect_packet(0x72,s.x+10,s.y+15,distance>480?0.f:distance>240?1.f:2.f,0)); // beep strengths [I]
-}
+// Baskets, egg hunting and hidden eggs run on the Geiger playmod code in geiger.hpp.
 
 // ---- ground spawns of HolidayUpdateWorld @005fb120 ----
 // Counts the players farther than 96 px from the main door, then the missing objects.
@@ -446,7 +378,7 @@ inline void greet(ENetPeer* peer,Session& s) { // HolidayLoggedIn @005f87f0
 // Pickup rewards (decompile line 126958): Magic Eggs and Comet Dust.
 inline void picked(ENetPeer* peer,Session& s,uint16_t what) {
     if(what==magic_egg) {
-        if(hidden_eggs.count(travel::world()) || is(easter)) crafting::score(peer,s,10,1); // the old code tests a flag of server-spawned eggs [S]
+        if(is(easter)) crafting::score(peer,s,10,1); // [S] the old code tests a flag of eggs the server spawned
         credit(s,61,s.inventory.quantity(magic_egg),true);
     }
     if(what==2034 || what==2036) credit(s,77,1,true);
@@ -464,7 +396,6 @@ inline void tick(uint64_t now) {
     std::vector<std::string> names;
     for(const auto& [name,r]:worlds.rooms) if(!r.players.empty()) names.push_back(name);
     for(const auto& name:names) side::in_room(name,[&] {
-        side::each_player([&](ENetPeer* peer,Session& s) { hunt(peer,s,now); });
         if(!holidays::legacy || moderation::world_bit(name,"noevents")) return;
         auto& t=timers[name];
         if(!t.spawn) t={now+interval(),now+3600000};

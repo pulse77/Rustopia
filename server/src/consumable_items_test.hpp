@@ -140,7 +140,7 @@ static void consumable_items_test() {
         check(!spent(2480) && saw(&pa,"empty broadcast"),"empty Megaphone message");
         const auto gems=a.mock_gems;
         sent.clear(); handle_text(&pa,a,{{"action","dialog_return"},{"dialog_name","megaphone"},{"words","hello all"}});
-        check(spent(2480) && a.mock_gems==gems && saw(&pb,"`5Super-Broadcast``> from `$Alice``") && saw(&pb,"hello all"),"free Megaphone broadcast");
+        check(spent(2480) && a.mock_gems==gems && saw(&pb,"`5Super-Broadcast`` from `$Alice``") && saw(&pb,"hello all"),"free Megaphone broadcast");
         have(4366); use_at(4366,20,18); check(!spent(4366) && saw(&pa,"scream again so soon"),"Party Screamer cooldown");
         session_rules::social_state[a.user_id()].last_broadcast=0;
         use_at(4366,20,18); check(spent(4366) && saw(&pb,"`5PARTY SCREAM``"),"Party Screamer");

@@ -109,14 +109,11 @@ inline std::string weather_header(unsigned index) {
     const auto id=game().foreground[index];
     return "set_default_color|`o\nadd_label_with_icon|big|`w"+item_name(id)+"``|left|"+std::to_string(id)+"|\nadd_spacer|small|\n"+embed_tile(index);
 }
-// Short time as the clock bubble prints it, without the date. GetGrowtopiaTimeShort
-// @004ef1d0 itself was not traced: private stand-in.
+// GameServer::GetGrowtopiaTimeShort @004ef1d0: "hour:minute on month/day".
 inline std::string short_time() {
     const auto t=std::time(nullptr); std::tm local{};
     localtime_s(&local,&t);
-    int hour=local.tm_hour; const char* half="AM";
-    if(hour>12) { hour-=12; half="PM"; }
-    char text[16]; std::snprintf(text,sizeof text,"%d:%02d %s",hour,local.tm_min,half);
+    char text[32]; std::snprintf(text,sizeof text,"%02d:%02d on %d/%d",local.tm_hour,local.tm_min,local.tm_mon+1,local.tm_mday);
     return text;
 }
 

@@ -49,12 +49,28 @@ inline const Text texts[auto_count]={
     {"Geiger Day","`7*** It's Geiger Day!`` Geiger Counters recharge faster, among other surprises!","",
      "`3*** Geiger Day has ended.`` Everyone return to your homes, nothing to see here."},
 };
-// Local calendar. Only these two dates are in the reference config:
-// comet_day|28 (24 hours), tournament_day_of_month|7 with tournament_length|5.
+// A date the master server rolled as RandomRange(low,high), high excluded. It kept
+// the next one in its database; here the month decides, so a restart changes nothing.
+inline int rolled_day(int id,const std::tm& date,int low,int high) {
+    std::mt19937 rng(unsigned((date.tm_year*12+date.tm_mon)*100+id*2+(low>1)));
+    return low+int(rng()%unsigned(high-low));
+}
+// Local calendar, the DailyUpdate of each holiday in the master server (logon):
+// AH_Carnival @004c3ad0 (three days a month), AH_Comet @004c3df0 (comet_day|28),
+// AH_Locke @004c3f10 (a day in each half of the month), AH_Tournament @004ca450
+// (tournament_day_of_month|7, tournament_length|5), AH_Surgery @004cbfc0, AH_Wolf
+// @004cc2d0 and AH_Geiger @004cee30 (a day a month). The Pandemic (AH_Zombie
+// @004cc610) follows its infection count, the challenge its own clock.
 inline bool calendar(int id,const std::tm& date) {
-    if(id==comet) return date.tm_mday==28;
-    if(id==tournament) return date.tm_mday>=7 && date.tm_mday<7+5;
-    if(id==challenge) { std::tm copy=date; return challenge::in_window(int64_t(std::mktime(&copy))); } // stand-in schedule
+    const int day=date.tm_mday;
+    switch(id) {
+        case carnival: { const int first=rolled_day(id,date,1,25); return day>=first && day<first+3; }
+        case comet: return day==28;
+        case locke: return day==rolled_day(id,date,1,16) || day==rolled_day(id,date,16,28);
+        case challenge: { std::tm copy=date; return challenge::in_window(int64_t(std::mktime(&copy))); }
+        case tournament: return day>=7 && day<7+5;
+        case surgery_day: case wolf: case geiger: return day==rolled_day(id,date,1,29);
+    }
     return false;
 }
 // AutoHoliday_ChangeState @008e4840: announce start and end globally.
@@ -85,7 +101,7 @@ inline std::tm local_date() {
 constexpr uint16_t comet_dust=2034, antimatter_dust=2036;
 constexpr uint64_t comet_spawn_ms=300000;      // comet_spawntime|300
 constexpr int comet_antimatter_percent=1;      // comet_antimatter_odds|1 (uncertain unit)
-constexpr float comet_door_distance=32*10;     // "a fixed distance" from the door; value not recovered
+constexpr float comet_door_distance=96;        // 0093edf0, read at 008ce9c7
 // Top the world up to half the number of players away from the main door.
 inline unsigned comet_target(const gameplay::World& world,const std::vector<std::pair<float,float>>& players) {
     const auto door=world.main_door();
@@ -125,8 +141,8 @@ inline unsigned spawn_comet_dust(gameplay::World& world,gameplay::Result& r,unsi
 // ClientDialog::OnRequestLockeDialog @00682a50, HandleLockeDialog @0068d0e0.
 constexpr uint16_t locke_tile=2398, lockbot_tile=3682;
 constexpr uint64_t locke_world_ms=600000;   // locke_worldtime|600
-constexpr uint64_t lockbot_ms=600000;       // Lock-Bot recharge time not recovered; private policy
-struct ShopRow { uint16_t item; unsigned price; uint16_t currency; bool multi; };
+constexpr uint64_t lockbot_ms=86400000;     // 0x15180 s: OnRequestLockeDialog 00682d53 and the tile sweep in GameWorld
+struct ShopRow { uint16_t item; unsigned price; uint16_t currency; bool lockbot; }; // lockbot: LockeItem+0x18, also sold by Lock-Bot
 // Item names checked against the 5.63 catalog (see verify_catalog). Row 2724 is
 // "Basic Blue Block" in 5.63, which looks like an id shift from the old database.
 inline const ShopRow shop[]={
@@ -157,24 +173,31 @@ inline std::optional<size_t> locke_spot(const gameplay::World& world) {
     }
     return random_air(world);
 }
-// Count the four lock currencies for the shop header line.
-inline std::string lock_summary(const gameplay::Inventory& bag) {
-    return "You have "+std::to_string(bag.quantity(204))+" Big Locks, "+std::to_string(bag.quantity(206))+" Huge Locks, "
-        +std::to_string(bag.quantity(242))+" World Locks and "+std::to_string(bag.quantity(1796))+" Diamond Locks.";
+// The header line of the shop: the locks in the backpack (0095c318..0095c3a0).
+inline std::string lock_summary(const gameplay::Inventory& bag,bool lockbot) {
+    static constexpr std::pair<uint16_t,const char*> kinds[]={{202," Small Lock"},{204," Big Lock"},{206," Huge Lock"},{242," World Lock"},{1796," Diamond Lock"}};
+    std::vector<std::string> parts;
+    for(const auto& [id,name]:kinds) if(const auto n=bag.quantity(id)) parts.push_back(std::to_string(n)+name+(n>1?"s":""));
+    if(parts.empty()) return "add_smalltext|`9Wait, you don't have any locks at all!  Why are you wasting my time?``|left|\n";
+    std::string out=lockbot?"add_smalltext|`9(Sensors detect ":"add_smalltext|`9(Hmm, smells like you are carrying ";
+    for(size_t i=0;i<parts.size();++i) out+=(i?i+1<parts.size()?", ":", and ":"")+parts[i];
+    return out+")``|left|\nadd_spacer|small|\n";
 }
 inline std::string shop_dialog(const gameplay::Inventory& bag,bool lockbot,uint64_t remaining_ms,size_t tile) {
     std::string d="set_default_color|`o\n";
-    d+=lockbot?"add_label_with_icon|big|`wLock-Bot``|left|3682|\nadd_textbox|...I must leave to recharge in "+side::duration(remaining_ms/1000)+".|left|\n"
-              :"add_label_with_icon|big|`wLocke The Traveling Salesman``|left|2398|\nadd_textbox|Ho there, friend! Locke's my name, and locks are my game.|left|\n";
-    d+="add_smalltext|"+lock_summary(bag)+"|left|\n";
-    for(size_t i=0;i<shop_size;++i)
-        d+="add_button|buy"+std::to_string(i)+"|Buy "+side::item_name(shop[i].item)+" for "+std::to_string(shop[i].price)+" "+side::item_name(shop[i].currency)+"|noflags|0|0|\n";
+    const auto hours=remaining_ms/3600000;
+    d+=lockbot?"add_label_with_icon|big|`9Lock-Bot``|left|3682|\nadd_smalltext|Greetings human. I am Lock-Bot. I can provide convenient access to Locke's supply of goods, in exchange for Locks. However, I must leave to recharge in "
+                +(!hours || hours>24?std::string("`4EMERGENCY POWER! RECHARGE IMMINENT``"):hours==1?std::string("less than 1 hour"):std::to_string(hours)+" hours")+".|left|\n"
+              :"add_label_with_icon|big|`9Locke The Traveling Salesman``|left|2398|\nadd_smalltext|Ho there, friend! Locke's my name, and locks are my game. I love 'em all, Diamond, Huge... even Small! If you can part with some locks, I'll give you something special in return. Whaddya say?|left|\n";
+    d+="add_spacer|small|\n"+lock_summary(bag,lockbot);
+    for(size_t i=0;i<shop_size;++i) if(!lockbot || shop[i].lockbot)
+        d+="add_button|buy"+std::to_string(i)+"|Buy "+side::item_name(shop[i].item)+" for "+std::to_string(shop[i].price)+" "+side::item_name(shop[i].currency)+(shop[i].price>1?"s":"")+"|noflags|0|0|\n";
     d+="add_button|askq|Ask Locke Something|noflags|0|0|\nembed_data|tilex|"+std::to_string(tile%100)+"\nembed_data|tiley|"+std::to_string(tile/100)+"\nend_dialog|locke|Goodbye!||\n";
     return d;
 }
 // LockeBuyBox: take price*count currency, give count items. Returns the error or "".
-inline std::string buy(gameplay::Inventory& bag,size_t row,unsigned count) {
-    if(row>=shop_size || !count || count>200 || (!shop[row].multi && count!=1)) return "Invalid purchase.";
+inline std::string buy(gameplay::Inventory& bag,size_t row,unsigned count,bool lockbot=false) {
+    if(row>=shop_size || !count || count>200 || (lockbot && !shop[row].lockbot)) return "Invalid purchase.";
     const auto& r=shop[row];
     const unsigned total=r.price*count, have=bag.quantity(r.currency);
     if(have<total) return "You don't have "+std::to_string(total)+" "+side::item_name(r.currency)+"! You only have "+std::to_string(have)+".";

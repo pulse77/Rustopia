@@ -8,6 +8,7 @@
 #include "late_features.hpp"
 #include "last_features.hpp"
 namespace late {
+inline const bool store_hooks=[] { store::heartstone=&seasonal::heartstone_contents; store::maw_gift=&growganoth::maw_contents; return true; }();
 inline bool tile_action(ENetPeer* peer,Session& s,uint32_t item,int x,int y) {
     return legendary::tile_action(peer,s,item,x,y) || growganoth::tile_action(peer,s,item,x,y)
         || seasonal::tile_action(peer,s,item,x,y) || features::tile_action(peer,s,item,x,y);

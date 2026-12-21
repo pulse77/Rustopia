@@ -56,8 +56,8 @@ inline std::string add(std::string code,char d) {
     return code;
 }
 
-// The world view CalcFengShui needs. element: the item's element index; the
-// items.dat material byte stands in for ItemInfo offset 12 (inferred).
+// The world view CalcFengShui needs. element: the item's Chi, ItemInfo offset 12
+// (itemdb::chi; items.dat only carries the material byte at offset 8).
 struct View {
     const std::vector<uint16_t>* fg; const std::vector<uint16_t>* bg;
     std::function<bool(size_t)> water;
@@ -95,8 +95,7 @@ inline bool feng_shui_ok(const Cluster& c,const std::array<int,4>& sum,int tol) 
     for(int i=0;i<4;++i) if(sum[size_t(i)]<c.target[i]-tol || sum[size_t(i)]>c.target[i]+tol) return false;
     return true;
 }
-// PrintFengShui. The separators between parts (0x96c530, 0x97af2b) were not
-// recovered: " " and "" are stand-ins. ", and " (0x951ce3) is recovered.
+// PrintFengShui @0079d480: "<how> <element> Chi" joined by ", and ".
 inline std::string feng_shui_text(const Cluster& c,const std::array<int,4>& sum,int tol) {
     static const char* names[4]={"Earth","Fire","Air","Water"};
     std::string parts;
@@ -108,16 +107,16 @@ inline std::string feng_shui_text(const Cluster& c,const std::array<int,4>& sum,
         else if(diff>tol) how=diff>tol*5?"vastly more":diff>tol*3?"far more":diff>tol*2?"more":"slightly more";
         else continue;
         if(!first) parts+=", and ";
-        parts+=how+" "+names[i];
+        parts+=how+" "+names[i]+" Chi";
         first=false;
     }
     if(first) return "The crystals are in perfect harmonic resonance with the elements. A single tap should reveal their true essence.";
     return "The crystals are out of alignment with the elements. They need to be surrounded by "+parts+" to seek a higher form.";
 }
-// ReportPossibleCombos: crystal colours that still lead to a recipe. The
-// colour words and their joiners were dropped by the decompiler; the
-// catalog names joined by ", " are stand-ins, and the final "." too.
-inline std::string combos(const std::string& code,int legacy_holiday,const std::function<std::string(uint16_t)>& name) {
+// ReportPossibleCombos @0079cb70: crystal colours that still lead to a recipe,
+// joined by ", " and ", and " before the last one.
+inline std::string combos(const std::string& code,int legacy_holiday) {
+    static const char* sung[5]={"crimson sunsets","emerald fields","azure ocean","alabaster clouds","deepest night"};
     if(code.size()==5) return "";
     bool want[5]={};
     bool any=false;
@@ -136,22 +135,28 @@ inline std::string combos(const std::string& code,int legacy_holiday,const std::
     if(!any) return "The crystals are silent.";
     std::string out="The crystals sing of ";
     bool first=true;
-    for(int i=0;i<5;++i) if(want[i]) { out+=(first?"":", ")+name(item_of(char('1'+i))); first=false; }
+    for(int i=0;i<5;++i) if(want[i]) {
+        const bool last=std::none_of(want+i+1,want+5,[](bool w){ return w; });
+        out+=std::string(first?"":last?", and ":", ")+sung[i];
+        first=false;
+    }
     return out+".";
 }
-// OnRequestDialogCrystal: "This is a cluster of ..." then combos (fewer than
-// five) or the feng shui reading. Count words were dropped; "<n> <colour>"
-// joined by ", " is a stand-in, " nothing but " is recovered.
+// OnRequestDialogCrystal @0064baa0: "This is a cluster of ..." then combos (fewer
+// than five) or the feng shui reading. A word stands for each count; colours are
+// joined by "," and " and" before the last one.
 inline std::string dialog(const Cluster& c,int tx,int ty,const std::string& reading) {
     static const char* colours[5]={"red","green","blue","white","black"};
+    static const char* counts[5]={" a few "," several "," lots of "," tons of "," nothing but "};
     std::string list;
-    int kinds=0;
+    size_t seen=0;
     for(int i=0;i<5;++i) {
-        const auto n=std::count(c.code.begin(),c.code.end(),char('1'+i));
+        const auto n=size_t(std::count(c.code.begin(),c.code.end(),char('1'+i)));
         if(!n) continue;
-        list+=(kinds++?", ":" ")+std::to_string(n)+" "+colours[i];
+        if(seen) list+=seen+n<c.code.size()?",":" and";
+        list+=std::string(counts[std::min<size_t>(n,5)-1])+colours[i];
+        seen+=n;
     }
-    if(kinds==1) list=" nothing but "+std::string(colours[c.code[0]-'1']);
     return "set_default_color|`o\nadd_label_with_icon|big|`wCrystal Cluster``|left|"+std::to_string(item_of(c.code[0]))
         +"|\nembed_data|tilex|"+std::to_string(tx)+"\nembed_data|tiley|"+std::to_string(ty)+"\n"
         +"add_textbox|This is a cluster of"+list+" crystals.|left|\n"

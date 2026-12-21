@@ -105,7 +105,7 @@ inline std::string suffix(const Step& step,uint16_t item,bool ring) {
 inline std::string status(const QuestState& q) {
     const auto* step=current(q);
     if(!step) return "";
-    // [I] The shown step number counts from 1.
+    // The shown step number counts from 1, @008aff09.
     return "`9"+std::string(table[quest_of(q)].name)+"`` (Step "+std::to_string(step_of(q)+1)+"/20) - "
         +money(q.legendary_progress)+"/"+money(step->amount)+" "+suffix(*step,step->item,false);
 }
@@ -477,7 +477,7 @@ inline bool command(ENetPeer* peer,Session& s,const std::string& text) {
     if(word=="/legend" && moderation::is_mod(s)) { // OnInput 00541e45: moderators toggle the title
         s.progress.quests.legend=!s.progress.quests.legend;
         name_state(s);
-        say(peer,s.progress.quests.legend?"Legendary title on.":"Legendary title off."); // [S] wording not recovered
+        say(peer,s.progress.quests.legend?"toggling legendary name on":"toggling legendary name off"); // 0093ce06, 0093cdea
         return true;
     }
     return false;

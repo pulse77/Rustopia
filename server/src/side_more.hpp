@@ -27,6 +27,14 @@
 #include "rankings.hpp"
 
 namespace more {
+// The parts of the "World ... entered." line that live in later modules.
+inline const bool entry_line=[] {
+    session_rules::category_tag=[] { return ratings::category_tag(travel::world(),side::wall_seconds()); };
+    session_rules::honors_text=[] { return ratings::honors(travel::world(),rankings::unranked(),side::wall_day(),rankings::was_wotd(travel::world())); };
+    session_rules::punished=[](const Session& s,uint16_t mod) { return playmod_api::active(side::key_of(s),mod,side::now_ms()) || playmod_manager::has(s,mod); };
+    session_rules::haunted=[] { return npcs::count(npcs::here(),[](npcs::Type t) { return t==npcs::ghost; })>0; };
+    return true;
+}();
 #define MORE_EACH(F) F(silkworm) F(chemsynth) F(salesman) F(artifacts) F(secrets) F(tournament) \
     F(pet_battles) F(game_battle) F(carnival) F(mod_theater) F(adventure) \
     F(geiger) F(wolfworld) F(npcs) F(zombies) F(superhero) F(event_extras) F(faction_warz) F(rankings) F(late)

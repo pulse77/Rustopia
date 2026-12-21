@@ -98,7 +98,7 @@ struct PetHooks {
 };
 inline PetHooks& pet_hooks() { static PetHooks h; return h; }
 
-// FloatToMoney: thousands separated by commas (format inferred).
+// FloatToMoney @0049ea00: thousands separated by commas.
 inline std::string money(int64_t n) {
     std::string digits=std::to_string(n<0?-n:n), out;
     for(size_t i=0;i<digits.size();++i) { if(i && (digits.size()-i)%3==0) out+=','; out+=digits[i]; }
@@ -234,7 +234,7 @@ inline std::string peng_dialog(const PengView& v,int x,int y) {
     }
     return d+"end_dialog|masterpeng|Bye||\n";
 }
-// HandleMasterPeng @006b4270 "prizes" (title header tail inferred).
+// HandleMasterPeng @006b4270 "prizes".
 inline std::string prizes_dialog(int pool,bool is_active,int x,int y) {
     const int unit=pool/20;
     std::string d=header(peng,"Grand Tournament Prizes",x,y);
@@ -265,7 +265,7 @@ inline std::string banner_dialog(bool is_active,bool has_last,int x,int y) {
     if(has_last) d+="add_button|prevtourn|Show rankings in last Tournament|noflags|0|0|\n";
     return d+"end_dialog|tbanner|Cool||\n";
 }
-// GetTournamentPage @0069f5a0 + HandleTournamentBanner @0069fb30 (title header tail inferred).
+// GetTournamentPage @0069f5a0 + HandleTournamentBanner @0069fb30.
 inline std::string page_dialog(bool current,int page,const std::string& body,bool last,int x,int y) {
     std::string d=header(banner,current?"Current Tournament Rankings":"Last Tournament Rankings",x,y);
     d+="embed_data|tourney|"+std::to_string(current?1:0)+"\nembed_data|page|"+std::to_string(page)+"\nadd_button|exit|Exit|noflags|0|0|\n";
@@ -579,14 +579,14 @@ inline bool command(ENetPeer* peer,Session& s,const std::string& text) {
     auto t=moderation::resolve(name,error);
     if(!t) { say(peer,error); return true; }
     log("MOD: "+printable(s.name)+" TOURNEYBOOTED "+printable(t->name));
-    moderation::add_note(t->key,"Tourneybooted by "+s.name);
     auto& r=state().rows[state().id][t->key];
+    moderation::add_note(side::key_of(s),"Tourneybooted "+t->name+" ("+t->key+")"); // HandleSystemVirtualFunctionPacket @0060d286
+    moderation::add_note(t->key,"Tourneybooted by "+s.name+" (score was "+std::to_string(r.rating)+", battles "+std::to_string(r.battles)+")");
     if(r.name.empty()) r.name=t->name;
     r.rating=1; r.battles=0;
     moderation::settings[t->key]|=ban_bit;
     side::global_say(t->name+" `5has been `4banned`` from the Grand Tournament.``");
     if(t->online) side::notify(t->online->peer,"`4YOU'VE BEEN REMOVED FROM THE TOURNAMENT``","audio/hub_open.wav","interface/atomic_button.rttex");
-    say(peer,"Tourneybooted "+t->name+"."); // reply wording not recovered (stand-in)
     return true;
 }
 inline bool use_door(ENetPeer*,Session&,unsigned) { return false; }
@@ -663,12 +663,21 @@ inline void pet_battle_finished(const std::string& world,Session& winner,Session
 // Start/end edges of auto-holiday 4 (AH_Tournament::HolidayStarted @008db600,
 // HolidayEnded @008df200, TournamentManager::TournamentStartedServers
 // @008e6450 / TournamentEndedServers @008e6720 with
-// GameServer::ClearEverybodyFromTournament @004ee660). The id and pool
-// roll-over was done by the master server and is inferred.
+// GameServer::ClearEverybodyFromTournament @004ee660). The master server
+// (logon StartNewTournament @004d14e0, EndTournament @004d1830) numbers a
+// tournament by its month and keeps the last one as number 13.
+constexpr int last_tournament=13;
 inline void holiday_changed(bool on) {
     auto& st=state();
-    if(on) { st.id=std::max(st.id,st.last_id)+1; return; }
-    st.last_id=st.id; st.last_pool=st.pool; st.pool=0; st.id=0;
+    if(on) {
+        const auto t=std::time(nullptr); std::tm local{}; localtime_s(&local,&t);
+        st.id=local.tm_mon+1;
+        return;
+    }
+    if(st.id) {
+        st.rows[last_tournament]=std::move(st.rows[st.id]); st.rows.erase(st.id);
+        st.last_id=last_tournament; st.last_pool=st.pool; st.pool=0; st.id=0;
+    }
     for(const auto& o:side::online()) {
         if(!o.s->inventory.quantity(punched)) continue;
         side::in_room(o.world,[&] { take(o.peer,*o.s,punched,1); });

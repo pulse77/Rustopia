@@ -15,11 +15,11 @@ struct Box {
     std::vector<Gift> gifts;
     unsigned stock=0, earned=0;  // vending: item and price live in the tile extra
     uint8_t board=0;          // bulletin extra flags: 0x08 private, 0x10 hide names
-    unsigned min_rarity=0;    // historical default not recovered
+    unsigned min_rarity=2;    // 00661ad1: 2 until the owner sets one
 };
 inline std::map<std::string,std::map<unsigned,Box>> boxes;
 constexpr unsigned max_letters=20, max_per_visitor=3, max_gifts=20, vending_max_stock=5000;
-constexpr unsigned max_posts=20; // [I] board capacity not recovered; oldest post is dropped when full
+constexpr unsigned max_posts=20; // HandleBulletinEdit 00659e22: the oldest posts go first
 constexpr unsigned vending_max_price=20000, vending_max_earned=1000000;
 constexpr uint64_t warm_up=5000;
 enum Kind { none, mailbox, bulletin, donation, display, vending };
@@ -133,7 +133,7 @@ inline void mailbox_reply(ENetPeer* peer,Session& s,unsigned index,const Fields&
         return;
     }
     if(button!="send") return;
-    const auto text=strip_dangerous(field(f,"sign_text"));
+    const auto text=swear::filter(strip_dangerous(field(f,"sign_text")));
     const auto plain=strip_colors(text);
     if(plain.size()>200) { log("HACK Sent way too large letter?"); return; }
     if(plain.size()<3) { bubble(peer,s,"That's not interesting enough to mail."); return; }
@@ -200,12 +200,12 @@ inline void bulletin_reply(ENetPeer* peer,Session& s,unsigned index,const Fields
     if(button=="clear") {
         if(!owner) { bubble(peer,s,"It's not yours, don't do that!"); return; }
         b.letters.clear();
-        bubble(peer,s,"`2Text cleared.``");
+        bubble(peer,s,"`2Text cleared.``"); sfx(peer,"audio/page_turn.wav");
         return;
     }
     if(button!="send") return;
     if(!owner && (b.board&0x08)) { bubble(peer,s,"The board was just set to private!"); return; }
-    const auto text=strip_dangerous(field(f,"sign_text"));
+    const auto text=swear::filter(strip_dangerous(field(f,"sign_text")));
     const auto plain=strip_colors(text);
     if(plain.size()<3 || plain.size()>200) { bubble(peer,s,"That's not interesting enough to post."); return; }
     if(!owner && posts_by(b,s.user_id())>=max_per_visitor) { bubble(peer,s,"Don't flood the board."); return; }
@@ -273,14 +273,14 @@ inline void donation_reply(ENetPeer* peer,Session& s,unsigned index,const Fields
     if(b.placed && now_ms()<b.placed+warm_up) { bubble(peer,s,"`7[```4The donation box needs to warm up for 5 seconds before use!`7]``"); return; }
     if(count<0) { bubble(peer,s,"That would only have worked if Hamumu programmed this function!"); return; }
     if(!count) return;
-    const auto note=strip_dangerous(field(f,"sign_text"));
+    const auto note=swear::filter(strip_dangerous(field(f,"sign_text")));
     if(note.size()>200) return;
     if(b.gifts.size()>=max_gifts) { bubble(peer,s,"You aren't able to fit another gift inside, it's jammed full."); return; }
     if(!owns(index,s) && gifts_by(b,s.user_id())>=max_per_visitor) { bubble(peer,s,"`4Woah nelly, you don't want to be TOO nice.  Try again later.``"); return; }
     if(s.inventory.quantity(uint16_t(item))<count) { bubble(peer,s,"You don't have that to give!"); return; }
     if(untradeable(unsigned(item)) || unlimited(unsigned(item))) { bubble(peer,s,"You can't give that away!"); return; }
     if(fish(unsigned(item))) { bubble(peer,s,"You can't put a live fish in the box!  That would just be mean."); return; }
-    if(room().game.rarity_of(uint16_t(item))<b.min_rarity) {
+    if(const auto rarity=room().game.rarity_of(uint16_t(item));rarity && rarity<b.min_rarity) { // 006628f4: rarity 0 passes
         bubble(peer,s,"`7[```4This box only accepts items rarity "+std::to_string(b.min_rarity)+"+ or greater`7]``"); return;
     }
     if(!s.inventory.remove(uint16_t(item),unsigned(count))) return;

@@ -361,10 +361,10 @@ inline std::vector<std::string> mystery_dests(int index) {
 
 // ---------------------------------------------------------------- dialogs
 
-inline std::string clean(const std::string& text) { // StripDangerousFromChat
+inline std::string clean(const std::string& text) { // StripDangerousFromChat and SwearFilter
     std::string out;
     for(unsigned char c:text) if(c>=32 && c!=127 && c!='|') out+=char(c);
-    return out;
+    return swear::filter(out);
 }
 inline std::string upper_text(std::string t) { for(char& c:t) c=char(std::toupper(static_cast<unsigned char>(c))); return t; }
 inline std::string no_colors(const std::string& t) {
@@ -374,8 +374,8 @@ inline std::string no_colors(const std::string& t) {
 }
 inline bool world_or_door(const std::string& t) { return t.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")==std::string::npos; }
 // Target check shared by HandleAdventureEdit @0065be50 and HandleRandomDoorEdit
-// @006c21c0 (uppercase, colours stripped, at most 24 characters). The exact
-// character test is not in the export; the door editor's world/door rule is used.
+// @006c21c0 (uppercase, colours stripped, at most 24 characters), with
+// IsValidWorldOrDoorName @00611b20: letters, digits and the colon.
 inline std::string target_error(std::string& t) {
     t=no_colors(upper_text(t));
     if(t.size()>24) return "That target world name is too long!";
@@ -431,10 +431,8 @@ inline std::string door_script(int index,const std::vector<Letter>& letters,cons
 // OnRequestAdventureEdit @00656350 (from OnRequestEditTile @00624d50).
 inline std::string gateway_edit_script(int index,const std::vector<Letter>& letters,bool access) {
     std::string out=header(gateway,index);
-    if(!access)
-        // Stand-in end line: the closing string appended here is not in the export.
-        return out+"add_spacer|small|\nadd_textbox|Only the owner of this Gateway can craft an Adventure! Punch the Gateway if you want to use it.|left|\n"
-            "end_dialog|adventure_edit|Cancel|OK|\n";
+    if(!access) // @0065717d: this branch has no end_dialog line
+        return out+"add_spacer|small|\nadd_textbox|Only the owner of this Gateway can craft an Adventure! Punch the Gateway if you want to use it.|left|\n";
     std::vector<const Letter*> stories, buttons;
     for(const auto& l:letters) (l.button?buttons:stories).push_back(&l);
     out+="add_smalltext|Enter up to 5 lines of story text for players to read.|left|\n";
@@ -443,7 +441,6 @@ inline std::string gateway_edit_script(int index,const std::vector<Letter>& lett
     out+="add_smalltext|Add up to 5 buttons the player can push, and what Door ID they lead to.|left|\n";
     for(int i=0;i<5;++i) {
         const bool has=size_t(i)<buttons.size();
-        // Field i, label i+1 (inferred: two counters are formatted here).
         out+="add_text_input|button"+std::to_string(i)+"|Button "+std::to_string(i+1)+":|"+(has?buttons[size_t(i)]->text:"")+"|128|\n";
         out+="add_text_input|doorid"+std::to_string(i)+"|- Target:|"+(has?buttons[size_t(i)]->dest:"")+"|64|\n";
     }
@@ -481,8 +478,7 @@ inline std::string robber_script(int index,const Robber& r) {
         +"add_smalltext|When the robber steals, it can also activate or de-activate all Tomb Gates in the world. Check both Open and Shut to make it toggle the gates.|left|\n"
         "add_spacer|small|\n"+docs_button+"end_dialog|tombrob|Cancel|Update|\n";
 }
-// OnRequestRandomDoorEdit @006bd1e0. The two field-length suffixes are not in
-// the export; the ordinary door editor's limits (100, 11) are stand-ins.
+// OnRequestRandomDoorEdit @006bd1e0; field lengths 100 (0094b522) and 11 (0094b52f).
 inline std::string mystery_script(int index,const std::string& label,const std::string& id,const std::vector<std::string>& dests) {
     std::string out=header(mystery_door,index)
         +"add_text_input|door_name|Label|"+label+"|100|\n"
@@ -500,9 +496,9 @@ inline bool can_edit(const Session& s,int index) {
 inline bool muted(const Session& s) { return playmod_api::active(side::key_of(s),playmod_api::duct_tape,side::now_ms()); }
 
 // Join "WORLD:DOOR" (HandleButtonClick @007822a0, UseRandomDoor @00785040):
-// an empty world means the current one. The reference sends OnJoinRequest even
-// for the current world; here the current world is a local door arrival
-// (inferred: keeps the adventure running, as the docs' ":TOP" example needs).
+// an empty world means the current one. The reference calls OnJoinRequest even
+// for the current world; here that is a local door arrival, so the adventure
+// of the docs' ":TOP" example keeps running.
 inline void go(ENetPeer* peer,Session& s,const std::string& dest) {
     const auto colon=dest.find(':');
     auto world=upper_text(dest.substr(0,colon));
@@ -522,16 +518,16 @@ inline void go(ENetPeer* peer,Session& s,const std::string& dest) {
 
 // PunchedAdventureItem @00783340 (from GameWorld::ActivateSpecialTile
 // @005a3fa0 when the punched adventure item is at full health). Returns
-// whether the punch was used (inferred: a carried tile is punched normally,
-// so its owner can still break it).
+// whether the punch was used: only a pickup uses it, both refusals and an item
+// already carried let the punch go on.
 inline bool punched(ENetPeer* peer,Session& s,int index) {
     auto& st=state(s);
     for(const int t:st.slot) if(t==index) return false;
-    if(!within_reach(s,index%100,index/100)) { side::bubble(peer,s.id,"You can't reach that item!"); return true; }
+    if(!within_reach(s,index%100,index/100)) { side::bubble(peer,s.id,"You can't reach that item!"); return false; }
     const auto items=slots_of(st);
     for(int k=0;k<5;++k) if(!items[k]) { set_slot(peer,st,k,index); return true; }
     side::bubble(peer,s.id,"You can't carry any more Adventure Items!");
-    return true;
+    return false;
 }
 // AttemptToLightBrazier @00781840.
 inline void light_brazier(ENetPeer* peer,State& st,int index) {
