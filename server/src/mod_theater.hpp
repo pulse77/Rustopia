@@ -100,10 +100,9 @@ inline std::string strip_colours(const std::string& text) {
     for(size_t i=0;i<text.size();++i) { if(text[i]=='`' && i+1<text.size()) { ++i; continue; } out+=text[i]; }
     return out;
 }
-// OnRequestPresentGoblin @006b5b50. The label icon (toString<eItemID>) is
-// taken to be the Present Goblin Disguise (inferred).
+// OnRequestPresentGoblin @006b5b50; the icon is the Stuff-4-Toys Box.
 inline std::string volunteer_dialog() {
-    return "set_default_color|`o\nadd_label_with_icon|big|`9Stuff-4-Toys Volunteer Drive``|left|4260|\nadd_spacer|small|\n"
+    return "set_default_color|`o\nadd_label_with_icon|big|`9Stuff-4-Toys Volunteer Drive``|left|4264|\nadd_spacer|small|\n"
         "add_textbox|`9Stuff-4-Toys`` is looking for volunteers! Are you willing to hand out some toys right now, dressed in our `2Present Goblin Disguise``?|left|\n"
         "add_smalltext|- It will only take about 30 seconds of your time!|left|\n"
         "add_smalltext|- You won't be able to pick up items while in disguise.|left|\n"

@@ -19,7 +19,7 @@ inline std::set<std::string> cli_mods, cli_smods;                // lower-case G
 inline bool test_server=false;
 inline std::map<std::string,std::vector<std::string>> notes;     // NotesDB stand-in
 inline std::map<std::string,std::set<std::string>> world_bits;   // /setbit: nogo, noevents, norank, nolocks, immune
-inline unsigned freeze_seconds=10;  // freeze playmod default duration not recovered; private policy
+constexpr unsigned freeze_seconds=20; // "Frozen" of the Freeze Wand, the item HandlePlayerPopUpItem @0062e320 applies
 
 inline uint32_t bits(const Session& s) { auto f=settings.find(side::key_of(s)); return f==settings.end()?0:f->second; }
 inline bool is_mod(const Session& s) { return bits(s)&(mod_bit|smod_bit); }
@@ -36,17 +36,33 @@ inline void on_login(const Session& s) {
     if(cli_smods.count(name)) settings[side::key_of(s)]|=smod_bit|mod_bit;
 }
 
-// Duct tape garbles chat. The historical filter was not recovered; private
-// stand-in: letters become a muffled "mmf" pattern.
+// GameClient::SillyMuteChat @00514c80: every letter becomes m, or f one time in
+// three; '!'..''' and '?' stay and everything else becomes a space.
 inline std::string garble(const std::string& text) {
-    std::string out=text; bool first=true;
+    std::string out=text;
     for(char& c:out) {
-        if(!std::isalpha(static_cast<unsigned char>(c))) { first=true; continue; }
-        c=first?'m':(c%3==0?'f':'m'); first=false;
+        if(c>='a' && c<='z') c=side::random(3)==0?'f':'m';
+        else if(c>='A' && c<='Z') c=side::random(3)==0?'F':'M';
+        else if(!(c>' ' && c<'(') && c!='?') c=' ';
     }
     return out;
 }
-// Durations: kick lasts 1 s, freeze uses the playmod default, others minutes*60.
+// GameClient::ZombifyChat @00514ec0.
+inline std::string zombify(const std::string& text) {
+    static const char* const before[]={"BRAINS! ","Brraaiinnss... ","GRRRrr.. "};
+    static const char* const after[]={"...BRAINS!","..Brraaiinnss... ","..GRRR!"};
+    std::string out="`2";
+    if(side::random(10)==0) out+=before[side::random(3)];
+    out+=text;
+    if(side::random(10)==0) out+=after[side::random(3)];
+    return out+"``";
+}
+// GameClient::TransylvanianChat @00515130.
+inline std::string transylvanian(std::string text) {
+    for(char& c:text) { if(c=='w') c='v'; else if(c=='W') c='V'; }
+    return "`4"+text+"``";
+}
+// Durations: kick lasts 1 s, freeze 20 s, others minutes*60.
 inline uint64_t duration_ms(uint16_t type,long minutes) {
     if(type==playmod_api::kick) return 1000;
     if(type==playmod_api::freeze) return uint64_t(freeze_seconds)*1000;

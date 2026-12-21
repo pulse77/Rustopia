@@ -7,6 +7,7 @@
 #include "pineapple_festival.hpp"
 #include "late_features.hpp"
 namespace late {
+inline const bool store_hooks=[] { store::heartstone=&seasonal::heartstone_contents; store::maw_gift=&growganoth::maw_contents; return true; }();
 inline bool tile_action(ENetPeer* peer,Session& s,uint32_t item,int x,int y) {
     return legendary::tile_action(peer,s,item,x,y) || growganoth::tile_action(peer,s,item,x,y)
         || seasonal::tile_action(peer,s,item,x,y) || features::tile_action(peer,s,item,x,y);
@@ -22,7 +23,7 @@ inline bool activate(ENetPeer* peer,Session& s,unsigned x,unsigned y) {
 }
 inline std::string wrench_extra(const Session& me,const Session& other) { return me.id==other.id?pineapples::wrench_line(me):""; }
 inline void on_enter(ENetPeer* peer,Session& s) { seasonal::greet(peer,s); features::on_enter(peer,s); features::first_news(peer,s); }
-inline void on_leave(ENetPeer*,Session& s) { seasonal::still.erase(s.id); }
+inline void on_leave(ENetPeer*,Session&) {}
 inline void on_death(Session&) {}
 inline void on_pickup(ENetPeer*,Session&,uint32_t) {}
 inline uint64_t next_second=0;

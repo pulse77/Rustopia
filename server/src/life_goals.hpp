@@ -255,7 +255,6 @@ inline std::string deliver_page(const Session& s,unsigned slot,int x,int y) {
     const auto need=int64_t(g.amount)-progress_of(s.progress.goals[slot]);
     const auto have=held(s,g.item);
     const auto name=item_name(g.item);
-    // [I] "need" is the remaining amount of the goal.
     return page_head("Crazy Jim: Delivery",jim_icon,x,y,-11)
         +"add_textbox|You need to deliver "+std::to_string(need)+" "+name+" to complete this goal. You're holding "+std::to_string(have)+" of them.|\n"
          "add_textbox|Do you want to deliver "+std::to_string(std::min(have,need))+" "+name+"?|\n"
@@ -280,7 +279,7 @@ inline Claim claim_rewards(Session& s,unsigned slot,std::mt19937& r,const std::v
         for(auto [id,rarity]:seed_pool) if(int(rarity)>=pr.min && int(rarity)<=pr.max) pool.push_back(id);
         c.seeds=unsigned(std::clamp(int(g.min)/10,1,10));
         if(!pool.empty()) c.seed=pool[r()%pool.size()];
-        // [I] Seed reward wording: count and item name.
+        // GenerateGoalsPage @006f884b: count and item name.
         reward=std::to_string(c.seeds)+" "+item_name(c.seed);
         if(!c.seed || !s.inventory.add(c.seed,c.seeds)) {
             c.body="add_textbox|You completed your "+pr.name+" Goal for the day! Here, I'll give you `2"+reward

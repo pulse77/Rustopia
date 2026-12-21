@@ -536,7 +536,11 @@ inline void on_leave(ENetPeer* peer,Session& s) {
     entered().erase(s.id);
 }
 inline std::string chat_filter(const Session& s,const std::string& text) {
-    return playmod_api::active(key_of(s),playmod_api::duct_tape,now_ms())?moderation::garble(text):text;
+    // ProcessTextCommand @00563e1b: Duct Tape and Iron MMMFF, then Infected, then Transylvanian Accent.
+    if(playmod_api::active(key_of(s),playmod_api::duct_tape,now_ms()) || playmod_manager::has(s,21) || playmod_manager::has(s,30))
+        return moderation::garble(text);
+    if(playmod_manager::has(s,34)) return moderation::zombify(text);
+    return playmod_manager::has(s,49)?moderation::transylvanian(text):text;
 }
 inline bool lock_access(const Session& s) {
     const auto lock=room().game.world_lock();

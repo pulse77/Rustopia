@@ -36,8 +36,8 @@ inline const Recipe* match(const std::vector<int>& parts) {
 }
 inline std::map<std::string,std::map<size_t,std::vector<int>>> machines; // world -> tile -> parts
 inline std::map<std::string,uint32_t> known;                              // player key -> stitch bits
-// A player who has never sewn knows the Straight stitch (stand-in: the
-// reference's initial value of extra stat 0x79 was not recovered).
+// A player who has never sewn knows the Straight stitch: extra stat 0x79 of 0
+// counts as 1 (OnDropItemOnSewingMachine @00674390, Process @008f8470).
 inline uint32_t stitches(const std::string& key) { auto f=known.find(key); return f==known.end()?1u:f->second; }
 
 // OnDropItemOnSewingMachine dialog for one bolt.
@@ -48,21 +48,14 @@ inline std::string dialog(const std::vector<int>& parts,uint16_t bolt,uint32_t b
         +"\nembed_data|item|"+std::to_string(bolt)+"\n";
     if(parts.empty())
         return out+"add_textbox|If you put this "+name(bolt)+" in the Sewing Machine, you won't be able to remove it, you'll only be able to add two more cloth bolts to complete an item. Are you sure?|left|\nend_dialog|sewing|Cancel|Sew it!|\n";
-    // Contents line: bolts and " <stitch> Stitch" parts (joiners partly
-    // dropped; ", " between parts is a stand-in).
-    std::string contents;
-    for(size_t i=0;i<parts.size();++i) {
-        if(i) contents+=", ";
-        contents+=i%2?std::string(stitch_name(parts[i]))+" Stitch":name(uint16_t(parts[i]));
-    }
+    std::string contents=name(uint16_t(parts[0])); // @006748d7
+    if(parts.size()>2) contents+=std::string(" ")+stitch_name(parts[1])+" Stitched to a "+name(uint16_t(parts[2]));
     out+="add_textbox|This Sewing Machine currently contains a "+contents+".|left|\n";
     out+="add_textbox|How will you stitch your "+name(bolt)+"?|left|\n";
-    int count=0;
     for(int i=0;i<7;++i) if(bits&(1u<<i)) {
-        ++count;
         out+="add_button|stitch"+std::to_string(i)+"|`8"+stitch_name(i)+" Stitch``|noflags|0|0|\n";
     }
-    if(count==1) out+="add_smalltext|`w(You might learn new stitches when sewing successfully with the ones you know)``|left|\n";
+    if(bits==1) out+="add_smalltext|`w(You might learn new stitches when sewing successfully with the ones you know)``|left|\n";
     return out+"end_dialog|sewing|Cancel||\n";
 }
 // SewingMachine::Process after a successful sew: 20% to roll up to two

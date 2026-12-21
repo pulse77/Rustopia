@@ -315,7 +315,7 @@ inline bool tile(ENetPeer* peer,Session& s,uint32_t tool,uint32_t x,uint32_t y,u
         throws::to_tile(s,index,nuclear_fuel);
         social::publish(index);
         room().dirty=true;
-        s.inventory.remove(nuclear_fuel,1);             // GameWorld::ConsumableConsume @005bf600 [I]
+        s.inventory.remove(nuclear_fuel,1);             // GameWorld::ConsumableConsume @005bf600
         send_inventory(peer,s);
         return true;
     }

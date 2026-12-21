@@ -374,8 +374,8 @@ inline std::string no_colors(const std::string& t) {
 }
 inline bool world_or_door(const std::string& t) { return t.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")==std::string::npos; }
 // Target check shared by HandleAdventureEdit @0065be50 and HandleRandomDoorEdit
-// @006c21c0 (uppercase, colours stripped, at most 24 characters). The exact
-// character test is not in the export; the door editor's world/door rule is used.
+// @006c21c0 (uppercase, colours stripped, at most 24 characters), with
+// IsValidWorldOrDoorName @00611b20: letters, digits and the colon.
 inline std::string target_error(std::string& t) {
     t=no_colors(upper_text(t));
     if(t.size()>24) return "That target world name is too long!";

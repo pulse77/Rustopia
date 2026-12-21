@@ -199,8 +199,7 @@ struct Battle {
     }
     void remove_type(int s,int type) { for(int i=0;i<10;++i) if(side[size_t(s)].st[size_t(i)].type==type) end_status(s,i); }
     // PetBattle::GetOldestStatusSlot @0088c470: the negative non-passive
-    // status with the least time left (stand-in for "oldest": the slot has no
-    // start time, so the smallest remaining time is used; inferred).
+    // status with the smallest value at +4, its time left.
     int oldest_negative(int s) const {
         int best=-1;
         for(int i=0;i<10;++i) {
@@ -221,7 +220,7 @@ struct Battle {
             if(p.max>0) pct+=(p.max-p.life)*100/p.max;
         }
         const auto* target_def=find(side[size_t(defender)].pet[back?1:0].power[0]);
-        const int target_element=target_def?target_def->element:-1; // pet element = first strand (inferred)
+        const int target_element=target_def?target_def->element:-1; // the pet's element is that of its first item
         if(element>=0 && target_element>=0) {
             if(beats(target_element)==element) pct-=25;
             else if(beats(element)==target_element) pct+=25+(d && d->status==0x2f?d->status_value:0);

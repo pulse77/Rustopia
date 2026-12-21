@@ -135,7 +135,7 @@ static void crafting_test_sewing() {
     side_check(d.find("currently contains a Silk Bolt - Red.")!=std::string::npos && d.find("add_button|stitch0|`8Straight Stitch``|noflags|0|0|")!=std::string::npos
         && d.find("You might learn new stitches")!=std::string::npos && d.find("end_dialog|sewing|Cancel||")!=std::string::npos,"stitch dialog");
     d=dialog({3336,0,3344},3336,0b101,5,6,name);
-    side_check(d.find("stitch2")!=std::string::npos && d.find("You might learn")==std::string::npos && d.find("Straight Stitch, Silk Bolt - White")!=std::string::npos,"two stitches known");
+    side_check(d.find("stitch2")!=std::string::npos && d.find("You might learn")==std::string::npos && d.find("contains a Silk Bolt - Red Straight Stitched to a Silk Bolt - White.")!=std::string::npos,"two stitches known");
     uint32_t bits=1;
     int calls=0;
     auto learned=learn(bits,[&](int n){ ++calls; return n==100?99:3; });
@@ -211,14 +211,14 @@ static void crafting_test_glue() {
         side_check(act(2914,tx,ty) && sent("You baited the trap with 5 ") && a.inventory.quantity(2914)==1,"trap baited");
         auto& t=crafting::trap(trap);
         t.growth_base=0; t.baited_at=side::wall_seconds();
-        side_check(act(18,tx,ty) && sent("No catch yet!"),"not ready");
+        side_check(!act(18,tx,ty) && sent("No catch yet!"),"not ready");
         t.growth_base=lobster::ready_s+lobster::window_s+5;
-        side_check(act(18,tx,ty) && sent("left the trap alone too long") && !crafting::trap(trap).bait,"bait expired");
+        side_check(!act(18,tx,ty) && sent("left the trap alone too long") && !crafting::trap(trap).bait,"bait expired");
         int caught=0, eaten=0;
         for(int i=0;i<40;++i) {
             auto& tt=crafting::trap(trap);
             tt.bait=2914; tt.growth_base=lobster::ready_s; tt.baited_at=side::wall_seconds();
-            side_check(act(18,tx,ty),"ready trap punch");
+            side_check(!act(18,tx,ty),"ready trap punch");
             caught+=sent("`9Your trap caught a "); eaten+=sent(" were eaten!``");
         }
         side_check(caught+eaten==40 && caught>0 && eaten>0,"catch or eaten bait");

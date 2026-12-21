@@ -222,7 +222,6 @@ inline bool bait_trap(ENetPeer* peer,Session& s,uint16_t bait,int x,int y) {
                                    s.inventory.quantity(bait),side::item_name);
     bubble(peer,s.id,check.message);
     if(!check.ok) return true;
-    // Taking the five bait is inferred from the success line.
     s.inventory.remove(bait,5);
     side::send_inventory(peer,s);
     t.bait=bait; t.growth_base=side::random_range(0,lobster::start_growth_max); t.baited_at=side::wall_seconds();
@@ -235,7 +234,6 @@ inline bool punch_trap(ENetPeer* peer,Session& s,int x,int y) {
     if(!room().game.can_edit(tile,int32_t(s.user_id()))) { bubble(peer,s.id,"That's not your Lobster Trap!"); return true; }
     auto& t=trap(tile);
     if(!t.bait) {
-        // Unbaited traps still take the punch so the owner can break them (inferred).
         bubble(peer,s.id,"That trap isn't even baited!");
         return false;
     }
@@ -334,7 +332,7 @@ inline bool tile_action(ENetPeer* peer,Session& s,uint32_t item,int x,int y) {
     if(crystals::is_crystal(id) && s.inventory.quantity(id)) return use_crystal(peer,s,id,x,y);
     if(fg==lobster::trap && fishing::bait(id) && s.inventory.quantity(id)) return bait_trap(peer,s,id,x,y);
     if(fg==sewing::machine && sewing::is_bolt(id) && s.inventory.quantity(id)) return use_bolt(peer,s,id,x,y);
-    if(item==18 && fg==lobster::trap) return punch_trap(peer,s,x,y);
+    if(item==18 && fg==lobster::trap) { punch_trap(peer,s,x,y); return false; } // @005b4606: the punch always goes on
     if(item==18 && side::item_action(fg)==crystals::crystal_type) return punch_crystal(peer,s,x,y);
     if(item==32 && side::item_action(fg)==crystals::crystal_type) { wrench_crystal(peer,s,x,y); return true; }
     if(item==32 && fg==challenge_board) { social::dialog(peer,challenge::board(challenge::state,side::wall_seconds())); return true; }

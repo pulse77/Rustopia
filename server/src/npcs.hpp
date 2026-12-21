@@ -261,6 +261,7 @@ inline void hat_loot(ENetPeer* peer,Session& s) {
     int total=0; for(auto [id,w]:loot) total+=w;
     int r=side::random(total); uint16_t item=0;
     for(auto [id,w]:loot) if((r-=w)<0) { item=id; break; }
+    if(auto bag=s.inventory; !bag.add(item,1)) { side::bubble(peer,s.id,"I have no room for a Lucky Pinata Hat prize!"); return; }
     side::exchange(peer,s,lucky_hat,unlucky_hat,true);
     side::give_or_drop(peer,s,item);
     side::bubble(peer,s.id,std::string("The Great Burro awards you a")+(item==714?"n":"")+" `2"+side::item_name(item)+"``, draining the luck out of your hat!"); // @005ede80

@@ -236,7 +236,7 @@ inline void epic(ENetPeer* peer,Session& s,int n) {
     if(!credit(s.progress.quests,n)) return;
     const auto text=epic_quest_text(n);
     if(peer) side::notify(peer,"COMPLETED: "+text,"audio/achievement.wav","interface/large/epic.rttex");
-    // [I] The reference skips the message when world field 0x264 is 1 (meaning not recovered).
+    // World field 0x264 is 1 only for EXIT (GameWorld::InitWorld @005ad350), which has no players here.
     side::world_say(safe_name(s.name)+" just completed the `9Epic Quest`` \""+text+"\"!!");
     log(printable(s.name)+" did epic quest "+text);
 }

@@ -218,7 +218,7 @@ struct Battle {
         auto& o=other(f);
         if(c.effect==(after?debuff_next:debuff_now)) {
             if(c.a!=taped) return line(apply(o,c.element,c.a,c.b,c.c));
-            // [I] The tape takes the element of the card just played.
+            // @007be669: the tape takes the element of the card the other side played.
             return line(theirs?apply(o,c.element,taped,theirs->element,c.c):o.name+" evaded Duct Tape!");
         }
         if(c.effect==(after?buff_next:buff_now)) return line(apply(f,c.element,c.a,c.b,c.c));
@@ -257,7 +257,7 @@ struct Battle {
         if(!c.damage && c.effect==lucky) return line(f.name+" wasn't so lucky with "+card_name(c)+", it did no damage!");
         const bool against=theirs && compare(c.element,theirs->element)==1;
         bool counters=against;
-        if(against) if(auto* u=o.find(unblockable);u && u->amount==theirs->element) counters=false; // [I] their element, as in turn()
+        if(against) if(auto* u=o.find(unblockable);u && u->amount==theirs->element) counters=false; // UseCard @007ad68e
         if(c.effect==counter_only && !counters) return line(f.name+"'s "+card_name(c)+" completely misses!");
         std::string hit, extra;
         if(int damage=c.damage;damage>0) {
@@ -293,7 +293,7 @@ struct Battle {
         if(auto* p=f.find(puddle);p && p->amount==c.element) extra+=" "+hurt(f,1,lightning,"electrocuted")+".";
         if(counters && f.holds(3148) && side::random(100)<25) { --o.life; extra+=" Suddenly, a comet smashed "+o.name+" for 1 damage!"; }
         if(hit.empty() && extra.empty()) return "";
-        return line(hit.empty()?extra:extra.empty()?hit+".":hit+" and "+extra); // [I] the joining word
+        return line(hit.empty()?extra:extra.empty()?hit+".":hit+" and "+extra); // @007ae0a2
     }
     // CleanUpCardEffects @007af630 for f after both cards; a follow-up strike
     // skips the effects that tick once per turn.

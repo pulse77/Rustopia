@@ -30,7 +30,9 @@ static void side_test_moderation() {
     side_check(moderation::duration_ms(playmod_api::kick,500)==1000,"kick lasts one second");
     side_check(moderation::duration_ms(playmod_api::ban,2)==120000,"minutes to ms");
     side_check(side::duration(3600)=="1 hour" && side::duration(90061)=="1 day, 1 hour, 1 min, 1 secs" && side::duration(5)=="5 secs","durations");
-    side_check(moderation::garble("Hello there!")[0]=='m' && moderation::garble("Hello there!").back()=='!',"tape garble");
+    const auto taped=moderation::garble("Hello, there!");
+    side_check((taped[0]=='M' || taped[0]=='F') && (taped[1]=='m' || taped[1]=='f') && taped[5]==' ' && taped.back()=='!',"tape garble");
+    side_check(moderation::transylvanian("We win")=="`4Ve vin``","Transylvanian accent");
     playmod_api::table().clear();
     moderation::Target t{"a:victim","Victim",std::nullopt};
     auto reply=moderation::apply("Mod","a:mod",playmod_api::ban,t,99999999,false,"test");

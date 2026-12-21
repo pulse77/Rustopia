@@ -93,11 +93,12 @@ inline std::string world_tags() {
     std::vector<std::string> tags;
     if(category_tag) if(const auto tag=category_tag(); !tag.empty()) tags.push_back(tag);
     if(jammer_active(1276)) tags.push_back("`2NOPUNCH``");
-    if(jammer_active(1278)) tags.push_back("`2IMMUNE``");       // Zombie Jammer
+    if(moderation::world_bit(travel::world(),"immune") || jammer_active(1278)) tags.push_back("`2IMMUNE``");       // Zombie Jammer
     if(jammer_active(226)) tags.push_back("`4JAMMED``");
     if(jammer_active(3616) || jammer_active(4884)) tags.push_back("`2NOWAR``"); // Guardian Pineapple, Balloon Jammer
     if(jammer_active(4992)) tags.push_back("`2ANTIGRAVITY``");
     if(haunted && haunted()) tags.push_back("`2Haunted!``");
+    if(moderation::world_bit(travel::world(),"nogo")) tags.push_back("`4World is banned, can't be reached by users (except owner)``");
     if(tags.empty()) return "";
     std::string text=" `0[``";
     for(size_t i=0;i<tags.size();++i) text+=(i?", ":"")+tags[i];
@@ -231,6 +232,7 @@ inline void reply(ENetPeer* peer,Session& s,const std::string& body) {
 }
 // DoBroadcast @00537840 -> BroadcastToAll @00534e40. /broadcast costs 300 Gems and
 // reaches 1000 random players; /sb and /cb cost 0.6 Gems a player, never below 300.
+inline bool (*punished)(const Session&,uint16_t)=nullptr; // the player has this playmod; set in side_more.hpp
 inline void broadcast(ENetPeer* peer,Session& s,const std::string& kind,const std::string& text,size_t limit=0) {
     auto& mine=social_state[s.user_id()];
     const auto everyone=online();
@@ -243,6 +245,9 @@ inline void broadcast(ENetPeer* peer,Session& s,const std::string& kind,const st
     std::string wait;
     if(!staff && mine.last_broadcast && now()+999<mine.last_broadcast+broadcast_cooldown_ms)
         wait=" ("+side::duration((mine.last_broadcast+broadcast_cooldown_ms-now())/1000)+" before you can broadcast again)";
+    // DoBroadcast @00537a47: Duct Tape (21), then Curse (13).
+    if(punished && punished(s,21)) { say(peer,"`6>> That's sort of hard to do while duct-taped.``"); return; }
+    if(punished && punished(s,13)) { say(peer,">> You're `4currently cursed``, no one can hear you."); return; }
     if(spam(s,1.0)) { say(peer,spam_text); return; }
     const auto low=lower(text);
     for(const char* fake:{"broadcast from","custom broadcast to","private msg from","private.msg","private message from"})

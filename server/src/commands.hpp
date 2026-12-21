@@ -210,6 +210,9 @@ static bool player_command(ENetPeer* peer, Session& s, const std::string& text) 
     }
     if(command=="/me") {
         if(rest.empty()) { say(peer,"`6>> Type `5/me looks around suspiciously`` or any other text, useful for role playing."); return true; }
+        if(playmod_manager::has(s,21) || playmod_api::active(side::key_of(s),playmod_api::duct_tape,side::now_ms())) {
+            say(peer,"`6>> The tape on your mouth stops you from being expressive.``"); return true;
+        }
         if(session_rules::spam(s,session_rules::rating(rest))) { say(peer,session_rules::spam_text); return true; }
         const auto line="`p<`#"+s.name+" "+session_rules::clean(rest)+"``p>``";
         const bool shadow=session_rules::looks_like_bot(rest);

@@ -163,7 +163,7 @@ inline Prizes prize_list(const Battle& b) {                          // the CWei
         case 18: out.insert(out.end(),{{4686,20},{4684,20},{4690,20},{4688,10},{4692,20},{4676,80},{4678,80},{4682,80},{4680,80}}); break;
         default: for(int i=2082;i<=2192;i+=12) { out.emplace_back(uint16_t(i),10); out.emplace_back(uint16_t(i+2),10); }
     }
-    if(b.villain>=8) out.emplace_back(blanket_cape,1);               // [I] rank "Supervillain"
+    if(b.villain>=8) out.emplace_back(blanket_cape,1);               // rank "Supervillain", AwardPrizes @007b04c9
     out.emplace_back(gems,50);
     static const std::map<int,uint16_t> logos={{11,2376},{12,2374},{10,2372},{8,2370},{9,2378}};
     if(const auto l=logos.find(b.villain);l!=logos.end()) out.emplace_back(l->second,50);

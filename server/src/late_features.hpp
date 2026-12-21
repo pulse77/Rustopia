@@ -230,14 +230,11 @@ inline uint16_t splice(gameplay::World& g,gameplay::Result& r,uint16_t a,uint16_
 }
 
 // ---- hooks ----
-inline bool tile_action(ENetPeer*,Session& s,uint32_t held,int x,int y) {
-    if(x<0 || y<0 || x>=100 || y>=60 || (held!=18 && held!=32)) return false;
-    // La Vida De La Fiesta: no call was found; playing the guitar = punching with it [I].
-    if(held==18 && s.clothing[5]==0x622 && s.clothing[0]==0x2c6) credit(s,64,1,true);
-    return false;
-}
+inline bool tile_action(ENetPeer*,Session&,uint32_t,int,int) { return false; }
 inline bool command(ENetPeer* peer,Session& s,const std::string& text) {
     const auto low=side::lower(text);
+    // La Vida De La Fiesta: /dance with the guitar and the sombrero, ProcessSlashCommand @0055b206.
+    if(low=="/dance" && s.clothing[5]==0x622 && s.clothing[0]==0x2c6) credit(s,64,1,true);
     if(low=="/sdb" || low.rfind("/sdb ",0)==0) { sdb_open(peer,s); return true; }
     if(low=="/rules") { rules(peer); return true; }
     return false;

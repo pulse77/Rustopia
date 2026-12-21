@@ -20,9 +20,10 @@ inline const std::pair<uint16_t,const char*> catalog_names[]={
 
 // ---------------------------------------------------------------- pandemic
 // The reference sends its counts to the master server, which changes the state.
-// [S] Here they are counted in memory. config.txt: infections_for_pandemic,
-// zombie_kills_to_win, zombie_seeds_for_apocalypse, news and seed timers.
-constexpr int64_t infections_for_pandemic=5000000, kills_to_win=4000000, seeds_for_apocalypse=128000;
+// Here they are counted in memory, with the rules of logon LogonZombies @004cca80,
+// LogonSeeds @004cd070 and LogonKills @004cd530. config.txt: infections_for_pandemic,
+// infections_to_end_world, zombie_kills_to_win, zombie_seeds_for_apocalypse, timers.
+constexpr int64_t infections_for_pandemic=5000000, infections_to_end_world=2000000, kills_to_win=4000000, seeds_for_apocalypse=128000;
 constexpr uint64_t news_ms=300000, seeds_ms=600000;
 constexpr float seed_ratio=0.2f;
 struct Epidemic { int64_t infections=0, kills=0, seeds=0; bool apocalypse=false, was_on=false; uint64_t news=0, sprouted=0; };
@@ -37,7 +38,7 @@ inline std::string money(int64_t n) {                                // FloatToM
 inline int percent(int64_t n,int64_t of) { return int(std::min<int64_t>(100,n*100/of)); }
 // EpidemicStats @008e2130: the sign's text; news is the broadcast line.
 inline std::string stats() {
-    const auto infected=percent(state.infections,infections_for_pandemic);
+    const auto infected=percent(state.infections,holidays::active(holidays::zombie)?infections_to_end_world:infections_for_pandemic);
     if(!holidays::active(holidays::zombie)) {
         std::string out="add_textbox|Since the last outbreak, we've had "+money(state.infections)+" cases of g-Virus infection.";
         if(infected<25) return out+" The Growtopian Disease Center considers this a `2Low Risk`` situation. We will continue to monitor the situation as it develops.|left|\n";
@@ -53,7 +54,7 @@ inline std::string stats() {
 }
 inline std::string news() {
     return "`4We are in the middle of a g-Virus Pandemic!!`` The Growtopian Disease Center has calculated that we are `4"
-        +std::to_string(percent(state.infections,infections_for_pandemic))+"%`` of the way to the end of all Growtopia, and that progress toward a global vaccine is `1"
+        +std::to_string(percent(state.infections,infections_to_end_world))+"%`` of the way to the end of all Growtopia, and that progress toward a global vaccine is `1"
         +std::to_string(percent(state.kills,kills_to_win))+"%`` complete.";
 }
 inline void weather(ENetPeer* peer) { call(peer,{V::str("OnSetCurrentWeather"),V::sint(state.apocalypse?31:room().game.current_weather)}); }
@@ -65,8 +66,8 @@ inline void apocalypse() {                                           // Apocalyp
 }
 inline void end_pandemic() { holidays::forced[holidays::zombie]=0; }
 inline void infection() {                                            // InfectionOccurred @008e2f40
-    if(state.apocalypse || ++state.infections<infections_for_pandemic) return;
-    // [I] A full count starts the Pandemic; during it, it ends Growtopia.
+    if(state.apocalypse || ++state.infections<(holidays::active(holidays::zombie)?infections_to_end_world:infections_for_pandemic)) return;
+    // A full count starts the Pandemic; during it, it ends Growtopia.
     state.infections=0;
     if(holidays::active(holidays::zombie)) apocalypse(); else holidays::forced[holidays::zombie]=1;
 }
@@ -206,7 +207,7 @@ inline bool tile_action(ENetPeer* peer,Session& s,uint32_t item,int x,int y) { /
         +stats()+"end_dialog|gvirussign|Exit||\n");
     return true;
 }
-inline bool command(ENetPeer* peer,Session& s,const std::string& text) { // [S] for the master server's "ZombieState"
+inline bool command(ENetPeer* peer,Session& s,const std::string& text) { // starts the Apocalypse without the count
     if(text!="/apocalypse" || !moderation::is_smod(s)) return false;
     if(!holidays::active(holidays::zombie)) say(peer,"Start the g-Virus Pandemic first."); else apocalypse();
     return true;

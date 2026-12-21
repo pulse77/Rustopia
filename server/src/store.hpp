@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #pragma once
+#include "tree_fruit.hpp"
 
 // Store: StoreDB::Init @007dc660 catalogue, ClientStore::OnPurchaseItem
 // @005e2c30 and GivePlayerStuffHeBought @005dd880
@@ -18,13 +19,51 @@ inline std::vector<std::string> names;
 inline std::vector<uint8_t> stack_max;
 inline bool tokens=false;
 
-// Payload types 3 (valentine assortment), 4 (Growganoth gift), 9 (random
-// fashion) and 10 were not recovered; products using them are not offered.
-// Types 5-7 (surgical tools, superhero/variant pick) give the named item (I).
-inline bool supported(const Payload& p) { return p.type<=2 || (p.type>=5 && p.type<=7); }
+// Payload types of ClientStore::ConvertPayloadToList @005df080: 1 random seeds,
+// 2 random clothing, 3 Heartstone contents, 4 one Maw of Growganoth gift for
+// rarity 75, 5 the item itself, 6 a colour of the item's family, 7 a colour that
+// is worn on the same body part, 9 and 10 the assortments below.
+inline uint16_t (*heartstone)()=nullptr;                // seasonal_holidays.hpp
+inline uint16_t (*maw_gift)(unsigned,unsigned)=nullptr; // growganoth.hpp
+constexpr uint16_t sports[]={0xb40,0xb3e,0xb48,0xb46,0xb5a,0xb4a}; // type 10; type 9 is 0xa58..0xa86
+inline std::vector<uint8_t> clothing;
+inline std::vector<uint16_t> flags;
+inline bool supported(const Payload& p) { return p.type<=7 || p.type==9 || p.type==10; }
+template<class Random>
+inline uint16_t draw(const Payload& p,Random& random) { // 0 = nothing to give
+    const auto colour=[&] { return tree_fruit::choose(p.item,p.item<flags.size()?flags[p.item]:0,random); };
+    switch(p.type) {
+        case 3: return heartstone?heartstone():0;
+        case 4: return maw_gift?maw_gift(75,1):0;
+        case 6: return colour();
+        case 7: {
+            const auto part=[](uint16_t id) { return id<clothing.size()?int(clothing[id]):-1; };
+            for(int tries=0;tries<10000;++tries) if(const auto id=colour(); part(id)==part(p.item)) return id;
+            return p.item;
+        }
+        case 9: return uint16_t(0xa58+2*int(random(24)));
+        case 10: return sports[size_t(random(std::size(sports)))];
+        default: return p.item;
+    }
+}
+// OnRequestStoreDialog @005dfb80: which Home products are shown today.
+inline bool on_sale(const Product& p) {
+    struct Season { const char* code; int holiday; uint16_t heart_item; }; // the item must be unlocked by the Growch too
+    static constexpr Season seasons[]={{"valentines",1,0},{"stpats_pack",2,0},{"easter_pack",3,0},{"riding_bee",3,0},{"pinata_whistle",5,0},
+        {"summer_pack",6,0},{"harvest_pack",7,0},{"solar_collector",7,0},{"party_box",10,0},{"riding_raven",8,0},{"growganoth",8,0},
+        {"spirit_hat",8,0},{"weather_snowy",9,0},{"polar_bear",9,0x572},{"ice_horse",9,0x8a6},{"snow_rod",9,0x8aa}};
+    if(std::string(p.page)!="main") return true;
+    const std::string code=p.code;
+    for(const auto& s:seasons) if(code==s.code)
+        return holidays::legacy==s.holiday && (!s.heart_item || (gameplay::World::holiday_splice && gameplay::World::holiday_splice(s.heart_item).empty()));
+    if(code=="apocalypse") return holidays::active(holidays::zombie) && !zombies::effects();
+    if(code=="cosmic_cape") return holidays::active(holidays::comet);
+    if(code=="balloon_pack") return faction_warz::running();
+    return true;
+}
 inline void configure(const wire::Items& items) {
     catalogue.clear(); seeds.clear(); clothes.clear();
-    names=items.names; stack_max=items.max_amount;
+    names=items.names; stack_max=items.max_amount; clothing=items.clothing; flags.assign(items.flags.begin(),items.flags.end());
     auto named=[&](uint16_t id,const char* name) { return id<names.size() && names[id]==name; };
     tokens=named(growtoken,"Growtoken");
     for(const auto& product:store_data::products) {
@@ -90,7 +129,13 @@ inline Purchase buy(Session& s,const Product& p,Random& random) {
                 if(rarity>=entry.rarity_min && rarity<=entry.rarity_max) pool.push_back(id);
             if(pool.empty()) { r.text="That item isn't available on this server."; return r; }
             for(unsigned n=0;n<entry.count;++n) grant.emplace_back(pool[random(pool.size())],1);
-        } else grant.emplace_back(entry.item,entry.count);
+        } else if(entry.type==3 || entry.type==4 || entry.type>=9) {
+            for(unsigned n=0;n<entry.count;++n) {
+                const auto id=draw(entry,random);
+                if(!id || id>=names.size()) { r.text="That item isn't available on this server."; return r; }
+                grant.emplace_back(id,1);
+            }
+        } else grant.emplace_back(draw(entry,random),entry.count);
     }
     std::map<uint16_t,unsigned> merged;
     for(auto [id,count]:grant) merged[id]+=count;
@@ -140,6 +185,10 @@ inline std::string payload_text(const Product& p) {
         if(e.slots) part=std::to_string(e.slots)+" Additional Backpack Slots";
         else if(e.type==1) part=std::to_string(e.count)+" Random Seeds";
         else if(e.type==2) part=std::to_string(e.count)+" Randomly Wearable Items";
+        else if(e.type==3) part="A random assortment of Valentine's surprises";
+        else if(e.type==4) part="a random Halloween item";
+        else if(e.type==9) part=std::to_string(e.count)+" random Fashion Clothing";
+        else if(e.type==10) part="randomly one of six `#Rare`` sports items";
         else part=std::to_string(e.count)+" "+item_name(e.item);
         out+=(out.empty()?"":", ")+part;
     }
@@ -165,7 +214,7 @@ inline std::string page(const Session& s,const std::string& name) {
         out+="add_tab_button|"+std::string(tab.code)+"_menu|"+tab.title+"|interface/large/btn_shop2.rttex|"+tab.text+"|"
             +(name==tab.code?"1":"0")+"|"+std::to_string(tab.y)+"|0|0||||-1|-1|||0|0|CustomParams:|\n";
     auto button=[&](const Product& p) {
-        if(is_backpack(p) && s.inventory.slots+slot_step>=max_slots+1) return;
+        if(!on_sale(p) || (is_backpack(p) && s.inventory.slots+slot_step>=max_slots+1)) return;
         out+="add_button|"+std::string(p.code)+"|"+p.title+"|interface/large/store_buttons/"+p.texture+".rttex|`2You Get:`` "
             +payload_text(p)+".|"+std::to_string(p.frame_x)+"|"+std::to_string(p.frame_y)+"|"+std::to_string(price(p,s))
             +"|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\n";

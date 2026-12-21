@@ -94,7 +94,7 @@ inline std::string suffix(const Step& step,uint16_t item,bool ring) {
 inline std::string status(const QuestState& q) {
     const auto* step=current(q);
     if(!step) return "";
-    // [I] The shown step number counts from 1.
+    // The shown step number counts from 1, @008aff09.
     return "`9"+std::string(table[quest_of(q)].name)+"`` (Step "+std::to_string(step_of(q)+1)+"/20) - "
         +money(q.legendary_progress)+"/"+money(step->amount)+" "+suffix(*step,step->item,false);
 }

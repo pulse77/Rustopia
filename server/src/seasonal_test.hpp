@@ -84,7 +84,7 @@ static void seasonal_test() {
     set_stat(a,blarney,1);
     check(!late::join_filter(&pa,a,"BLARNEY1") && late::join_filter(&pa,a,"BLARNEY2") && late::join_filter(&pa,a,"START"),"kissed stones");
 
-    deferred.clear(); hidden_eggs.clear(); still.clear();
+    deferred.clear();
     worlds.select(""); worlds.rooms.erase("SEASONTEST");
     holidays::legacy=previous_holiday; worlds.base.item_actions=base_actions;
     std::tie(effect_rate,percent,rare,consumable_items::summer_chance,consumable_items::rare_chance,growch::batch_size)=chances;
