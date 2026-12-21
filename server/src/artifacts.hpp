@@ -7,7 +7,7 @@
 //   ArtifactDB::GetCurrentDay @004b77a0   day = (unix time / 86400) % 34 (beta items: / 120)
 //   ArtifactDB::ResetOrNot @004c14c0, GetAllRecipe @004c1180, GetRecipeFromResultId @004c17f0
 //                                          rebuild the cache when the day index changes
-//   ArtifactDB::CreateArtifactCache @004c0d00 (approx.) recipe list order: artifact by artifact
+//   ArtifactDB::CreateArtifactCache @004c0cc0 recipe list order: artifact by artifact
 //   HasItemsForCrafting @004b6e50, CraftItem @004b7050  the upgrade transaction
 //   GameClient::CheckIfUpgradeAbleArtifactIsInInventory @0051ae60,
 //   GameClient::CheckIfArtifactUpgradeAlreadyDone @0051ab10
