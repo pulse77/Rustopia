@@ -433,6 +433,10 @@ inline bool reply(ENetPeer* peer,Session& s,int num,const std::string& button,si
 inline void on_join(ENetPeer* peer,Session& s) { for(int n:retroactive_due(s)) epic(peer,s,n); }
 // Lock a world with an Emerald Lock (OnTryingToUseALockOnSomething @005ae3a0).
 inline void after_result(ENetPeer* peer,Session& s,const gameplay::Result& r) {
+    // GameWorld::OnTryingToUseASeedOnSomething @005a5400: the splice grows Weather Machine - Comet (2046).
+    const std::string comet=" result=2047";
+    if(r.event.rfind("SPLICE ",0)==0 && r.event.size()>comet.size()
+       && !r.event.compare(r.event.size()-comet.size(),comet.size(),comet)) epic(peer,s,25);
     if(r.event.rfind("PLACE world lock",0)!=0 || !known(2408)) return;
     const auto lock=room().game.world_lock();
     if(lock && room().game.foreground[*lock]==2408) epic(peer,s,3);

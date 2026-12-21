@@ -426,6 +426,7 @@ inline bool handle_text(ENetPeer* peer,Session& s,const std::string& which,const
         const int have=int(s.inventory.quantity(medal_id));
         if(have<it.cost || !s.inventory.add(it.item,1)) return true;
         s.inventory.remove(medal_id,unsigned(it.cost));
+        if(it.item==3680) quests::epic(peer,s,17); // HandlePetTrainerDialog: Phlogiston
         say(peer,"You've purchased "+side::item_name(it.item)+" for `$"+std::to_string(it.cost)+" Pet Trainer Medals.\nYou have `$"+
                  std::to_string(have-it.cost)+" Pet Trainer Medals left.");
         log("PETBUY>"+printable(s.name)+" bought "+side::item_name(it.item)+" for "+std::to_string(it.cost)+" medals");

@@ -562,7 +562,6 @@ inline void finish(Game& g,const Who& p) {
     for(auto id:win_achievements(g)) credit(p,id);
     if(d.type!=bounce) crafting::score(p.peer,*p.s,5,1); // AutoHoliday_ScoreChallenge(5, 1)
     life_goals::earn(p.peer,*p.s,10,1); // CarnivalGame::End: EarnQuestProgress(10, 1)
-    // GetEpicQuestCredit(0x1a) at 200 wins is not credited yet.
     auto give=[&](uint16_t item,const char* full,const char* tag) {
         if(p.s->inventory.add(item,1)) { side::send_inventory(p.peer,*p.s); log(printable(p.s->name)+" "+tag+" "+side::item_name(item)); return; }
         say(p.peer,full);
@@ -574,6 +573,7 @@ inline void finish(Game& g,const Who& p) {
     give(prize.item,"`4You didn't have room, so your prize fell on the floor!","carn-prize");
     gain_xp(p.peer,*p.s,5);
     const int n=++wins[side::key_of(*p.s)];
+    if(n>199) quests::epic(p.peer,*p.s,26); // CarnivalGame::End: 200 Carnival wins
     if(n%50==0) {
         bubble(p,bonus_text(n,side::item_name(bonus_prize)));
         give(bonus_prize,"`4You didn't have room, so your bonus prize fell on the floor!","carn-bonus");

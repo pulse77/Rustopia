@@ -624,6 +624,7 @@ inline bool handle_text(ENetPeer* peer,Session& s,const std::map<std::string,std
         send_inventory(peer,s);
         sfx(peer,"audio/cash_register.wav");
         say(peer,"You bought "+std::to_string(count)+" "+item+" for "+std::to_string(count*r.price)+" "+lock+".");
+        if(r.item==2450) quests::epic(peer,s,27); // HandleLockeDialog @0068d0e0: Diamond Dragon
         log("LOCKE>"+printable(s.name)+" bought "+std::to_string(count)+" "+item+" for "+std::to_string(count*r.price)+" "+lock);
         return true;
     }
