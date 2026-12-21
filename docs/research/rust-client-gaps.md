@@ -15,3 +15,8 @@ you find one, and delete it when it is fixed.
 - **Adventure items and carnival:** game update 35 and `OnCountdownStart`/`OnCountdownEnd` are
   ignored.
 - **Steam machines:** game update 32 (steam puffs) is ignored.
+- **Balloon Warz:** `OnFactionDataChanged` and game update 36 (balloon splash) are ignored.
+- **NPCs:** game update 34 is parsed as motion tracks but nothing is drawn, and the client never
+  sends it, so ghosts, bees and pinatas can be neither seen nor punched.
+- **Item throws, player hits and fishing:** game updates 19, 23 and 31 are ignored; the client
+  sends no update 23 either, so biting and the mod fights cannot start.
