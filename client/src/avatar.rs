@@ -144,6 +144,10 @@ pub struct Player {
     pub ouch: Option<[f32; 2]>,
     pub pending_sounds: std::collections::VecDeque<std::borrow::Cow<'static, str>>,
     pub contact_death: Option<[i32; 2]>,
+    /// OnTouchedDeadly without a tile: a blast. Its respawn request names no tile.
+    pub npc_death: bool,
+    /// `m_bBumpedByGrowga`: one bump per update.
+    bumped: bool,
     pending_flags: u32,
     /// Settings this controller reads for the local avatar; defaults are native.
     pub controls: controls::Controls,
@@ -477,6 +481,8 @@ impl Player {
             splash_quiet: 0.,
             splash: None,
             contact_death: None,
+            npc_death: false,
+            bumped: false,
             pending_flags: 0,
             controls: Default::default(),
             bonus_jumps: 0,
@@ -657,6 +663,33 @@ impl Player {
         self.set_freeze_state(2);
         self.killed();
         self.contact_death = Some(at);
+    }
+    /// OnTouchedDeadly with no tile, from an NPC.
+    pub(crate) fn killed_by_npc(&mut self) {
+        if self.freeze_state != 0 {
+            return;
+        }
+        self.set_freeze_state(2);
+        self.killed();
+        self.npc_death = true;
+    }
+    /// OnGrowgaBump (5.43 140b7a640, 5.63 14050dd50): hurt, and thrown away from `from` with the
+    /// bumper power on top of the current speed.
+    pub(crate) fn growga_bump(&mut self, from: [f32; 2]) {
+        if !self.local || self.bumped || self.state[0] & 1 != 0 {
+            return;
+        }
+        self.hurt_visual(Hurt::Ouch);
+        let center = self.center();
+        let away = (center[1] - from[1]).atan2(center[0] - from[0]);
+        let power = self.controls.tuning.bumper_speed;
+        self.velocity[0] += away.cos() * power;
+        self.velocity[1] += away.sin() * power;
+        self.grounded = false;
+        self.pending_flags |= 0x20000;
+        self.footing.slick = true;
+        self.jump_dropped = true;
+        self.bumped = true;
     }
     pub fn set_freeze_state(&mut self, value: u8) {
         let old = self.freeze_state;
@@ -974,6 +1007,7 @@ impl Player {
         if self.dead {
             self.track_death_view(world, dt.max(0.));
         }
+        self.bumped = false;
         self.update_punch_power(dt);
         if !self.local {
             if let Some((start, end, at)) = self.remote {

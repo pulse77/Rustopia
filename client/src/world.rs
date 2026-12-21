@@ -66,61 +66,15 @@ pub struct ModernWorldSerialization {
     /// meaning is unknown; two live maps both carried `00 00 b0 0e 00 00`.
     pub v28_tail: Option<[u8; 6]>,
     pub modifiers: Vec<String>,
-    pub tracks: std::collections::BTreeMap<u8, MotionTrack>,
+    /// The world's NPCs, from game packet 34.
+    pub npcs: crate::npcs::NpcList,
     /// False until modern map object-counter boundaries have independent evidence.
     pub object_counter_verified: bool,
-}
-
-/// RX95 and 1294 subsequent subtype-34 segments. Not player movement.
-/// Type, endpoints and scalar are observed. Sprite identity and speed units are unknown.
-#[derive(Debug, Clone, PartialEq)]
-pub struct MotionTrack {
-    pub kind: u8,
-    pub from: [f32; 2],
-    pub to: [f32; 2],
-    pub scalar: f32,
 }
 
 impl ModernWorldSerialization {
     pub fn active_weather(&self) -> u16 {
         if self.current_weather == 0 { self.base_weather } else { self.current_weather }
-    }
-
-    pub fn update_tracks(&mut self, header: &[u8], extension: &[u8]) -> Result<(), String> {
-        fn segment(kind: u8, data: &[u8], scalar: usize) -> Result<MotionTrack, String> {
-            let read = |i: usize| {
-                let value = f32::from_le_bytes(data[i..i + 4].try_into().unwrap());
-                value
-                    .is_finite()
-                    .then_some(value)
-                    .ok_or("invalid motion coordinate")
-            };
-            Ok(MotionTrack {
-                kind,
-                from: [read(0)?, read(4)?],
-                to: [read(8)?, read(12)?],
-                scalar: read(scalar)?,
-            })
-        }
-        if let Some((&count, rows)) = extension.split_first() {
-            if rows.len() != usize::from(count) * 30 {
-                return Err("invalid motion table size".into());
-            }
-            let mut tracks = std::collections::BTreeMap::new();
-            for row in rows.chunks_exact(30) {
-                if tracks
-                    .insert(row[1], segment(row[0], &row[2..], 24)?)
-                    .is_some()
-                {
-                    return Err("duplicate motion track".into());
-                }
-            }
-            self.tracks = tracks;
-        } else if header.get(3) == Some(&3) {
-            let data = header.get(24..44).ok_or("truncated motion segment")?;
-            self.tracks.insert(header[2], segment(header[1], data, 16)?);
-        }
-        Ok(())
     }
 }
 
@@ -824,7 +778,7 @@ impl World {
                 suffix,
                 v28_tail,
                 modifiers: Vec::new(),
-                tracks: Default::default(),
+                npcs: Default::default(),
                 object_counter_verified: false,
             })
         } else {

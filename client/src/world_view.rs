@@ -1845,6 +1845,8 @@ impl WorldRenderer {
         .into_iter()
             .chain(crate::weather::textures(crate::weather::effective(world, active_weather(world))))
             .chain(crate::avatar_render::OPTIONAL_ASSETS)
+            .chain(crate::particles::ASSETS)
+            .chain(crate::npcs::ASSETS)
         {
             if self.textures.contains_key(name) {
                 continue;
@@ -1914,6 +1916,12 @@ impl WorldRenderer {
             let _ = load_once(0xcbc);
         }
         for id in crate::weather::items(world, active_weather(world)) {
+            if (id as usize) < db.records.len() {
+                let _ = load_once(id);
+            }
+        }
+        // NPCs and leaf bombs draw from item sheets the world itself may not use.
+        for id in crate::npcs::ITEMS.into_iter().chain(crate::particles::ITEMS) {
             if (id as usize) < db.records.len() {
                 let _ = load_once(id);
             }
@@ -2536,6 +2544,11 @@ impl WorldRenderer {
                 }
             }
         }
+        // OnRender draws the NPC list between the tiles and the avatars.
+        if let Some(info) = &world.serialization {
+            let face = players.local().map_or(0, |p| p.clothing[4]);
+            info.npcs.draw(c, &self.textures, &camera, db, face, players.visual_time);
+        }
         for player in players.actors.values() {
             // OnDisguiseChanged sets render-data invisible for every avatar, the local one too.
             if (player.invisible && !player.local)
@@ -2713,6 +2726,7 @@ impl WorldRenderer {
             }
         }
         players.effects.draw(c, &self.textures, &camera);
+        players.effects.native.draw(c, &self.textures, &camera, db);
         players.effects.draw_seeds(c, &self.textures, &camera, db);
         if !hud.menu_open {
             if let Some(player) = players.local() {

@@ -36,6 +36,8 @@ pub struct InteractionEffects {
     seeds: Vec<SeedFlight>,
     random: u32,
     rand: crate::emotes::Rand,
+    /// The other native particle types, by their 5.63 numbers.
+    pub native: crate::particles::Particles,
 }
 
 /// Particles of the chat emotes: 4 tear, 5 sleeping Z, 6 love sparkle, 7 heart, 8 soap bubble, 11 slap flash, 20 shower and
@@ -257,6 +259,7 @@ impl Default for InteractionEffects {
             seeds: Vec::new(),
             random: 0x0009_9450,
             rand: Default::default(),
+            native: Default::default(),
         }
     }
 }
@@ -302,14 +305,14 @@ mod tests {
     #[test]
     fn native_particle_callbacks_preserve_type_one_scale_and_reject_unknowns() {
         let mut effects = InteractionEffects::default();
-        assert!(effects.emit_native_particle_scaled(1, [16.; 2], 0.));
+        assert!(effects.emit_native_particle_scaled(1, [16.; 2], 0., 0.));
         assert_eq!(effects.particles[0].scale, 0.);
-        assert!(effects.emit_native_particle_scaled(1, [16.; 2], 2.));
+        assert!(effects.emit_native_particle_scaled(1, [16.; 2], 0., 2.));
         assert_eq!(effects.particles[1].scale, 2.);
         assert!(!effects.emit_native_particle(999, [16.; 2]));
         assert!(!effects.emit_native_particle(1, [f32::NAN, 16.]));
         assert_eq!(effects.particles.len(), 2);
-        assert!(effects.emit_native_particle_scaled(36, [16.; 2], 0.));
+        assert!(effects.emit_native_particle_scaled(36, [16.; 2], 0., 0.));
         assert_eq!(effects.particles.len(), 12);
         assert!(
             effects.particles[2..]
@@ -694,14 +697,16 @@ impl InteractionEffects {
 
     /// Supported native ParticleSystem::Add selectors; unknown effects stay explicit.
     pub fn emit_native_particle(&mut self, effect: i32, position: [f32; 2]) -> bool {
-        self.emit_native_particle_scaled(effect, position, 1.)
+        self.emit_native_particle_scaled(effect, position, 0., 1.)
     }
 
     /// Type1 retains Add's scale argument. Composite type36 supplies child scale0 itself.
+    /// `angle` and `scale` are Add's fifth and sixth arguments.
     pub fn emit_native_particle_scaled(
         &mut self,
         effect: i32,
         position: [f32; 2],
+        angle: f32,
         scale: f32,
     ) -> bool {
         if !position.iter().all(|v| v.is_finite()) || !scale.is_finite() {
@@ -712,7 +717,7 @@ impl InteractionEffects {
             return true;
         }
         if effect != 36 {
-            return false;
+            return self.native.add(effect, position, crate::particles::Add { angle, value: scale, ..Default::default() });
         }
         // Add14019a410 effect36 expands ten type35 droplets: +/-8 position,
         // random0..360 direction, speed60. See docs/research/consumables/animation.md.

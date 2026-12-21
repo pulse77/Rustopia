@@ -4,7 +4,7 @@ This table maps every original game function, as named by the 5.43 PDB, to its 5
 addresses and to the places in `client/src` that refer to it. Use it to see which parts of an
 original class the Rust client already reproduces, and which it has not touched.
 
-Generated 2026-12-20 from the matches in `docs/evidence/5.43-names/`. Static data only.
+Generated 2026-12-21 from the matches in `docs/evidence/5.43-names/`. Static data only.
 
 ## Files
 
@@ -16,26 +16,28 @@ Generated 2026-12-20 from the matches in `docs/evidence/5.43-names/`. Static dat
 | `coverage-status.tsv` | **Hand-maintained.** Reviewed status per function: covered / partial / missing / n/a, with a note |
 | `build_coverage.py` | Regenerates the three generated files |
 
-## First numbers (2026-12-20)
+## Current numbers (2026-12-21)
 
 - **18,692 original game functions.** Compiler-generated names (lambdas, unwind funclets,
   static initializers) and third-party libraries (`std`, `boost`, `bgfx`, `Rml`, `YAML`, …) are
   left out.
 - **7,095 have a 5.63 match.** Entries ending in `?` in the TSV are medium-confidence matches,
   which were not applied in Ghidra.
-- **157 are cited by the Rust client, across 31 classes.** The most cited are
-  `GenericDialogMenuAddScrollContent`, `WorldRenderer::DrawTile`,
-  `WorldRenderer::PickVisualOnTheFly` and `NetAvatar::OnJump`.
-  - `NetAvatar`: 24 of 227 cited.
-  - `WorldRenderer`: 11 of 91.
-  - `Tile`: 11 of 129.
-  - `GameLogicComponent`: 7 of 242.
-- **141 citations do not resolve.**
-  - 69 are addresses with no version marker, in the range where 2.994 and 5.63 overlap.
-  - 19 are 5.62 addresses; no 5.62 name map exists.
-  - 37 are in functions that have no name in any build.
-  - 13 point at data (no function there).
-  - 3 are 5.43 addresses outside the game functions.
+- **377 are cited by the Rust client, across 79 classes.** The most cited are
+  `WorldRenderer::DrawTile`, `GenericDialogMenuAddScrollContent`,
+  `LevelTouchComponent::HandleTouchAtWorldCoordinates` and `Tile::IsCollidable`.
+  - `NetAvatar`: 63 of 227 cited.
+  - `GameLogicComponent`: 21 of 242.
+  - `Tile`: 17 of 129.
+  - `WorldRenderer`: 15 of 91.
+- **Reviewed status** (rows in `coverage.tsv`): 300 covered, 262 partial, 625 missing, 179 n/a.
+  The other rows are not reviewed.
+- **245 citations do not resolve.**
+  - 74 are addresses with no version marker.
+  - 18 are 5.62 addresses; no 5.62 name map exists.
+  - 106 are in functions that have no name in any build.
+  - 35 point at data (no function there).
+  - 12 are 5.43 addresses outside the game functions.
 
 ## Reviewed classes
 
@@ -157,3 +159,12 @@ is gated on a protocol number no server sends.
 Camera and weather: `OnZoomCamera` now raises the current zoom to half the best zoom and eases
 with Proton's smoothstep instead of linearly; `OnSetCurrentWeather` also refreshes a repeated
 weather 82, which `weather::refreshes` had left out.
+
+### Particles and world NPCs (2026-12-21)
+
+Every `ParticleSystem`, `Particle`, `ClientNPCList` and `ClientNPC` row has a status, along with
+`NetAvatar::OnGrowgaBump` (now covered; NetAvatar is 42 covered, 87 partial, 33 missing, 65 n/a),
+`NetAvatar::OnTouchedDeadly`, `GameLogicComponent::OnParticleEffect`, `HandleNPCEvent` and
+`SendNPCPacket`. Static review only; look and timing were not compared with the running original.
+See [particles.md](../particles.md) and [npcs.md](../npcs.md). Older rows that say a function
+needs the particle or NPC subsystem have not been reviewed again.

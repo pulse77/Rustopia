@@ -418,7 +418,7 @@ fn modern559_live_private_fixture_gameplay() {
     }
     assert_eq!(c.session.world.as_ref().unwrap().tiles[2351].foreground, 0);
 
-    let tracks = &c
+    let npcs = &c
         .session
         .world
         .as_ref()
@@ -426,8 +426,8 @@ fn modern559_live_private_fixture_gameplay() {
         .serialization
         .as_ref()
         .unwrap()
-        .tracks;
-    assert_eq!(tracks[&0].to, [1500., 650.]);
+        .npcs;
+    assert_eq!(npcs.get(0).unwrap().dest, [1500., 650.]);
     for (x, first, second, result) in [(51, 5, 3, 101), (48, 11, 15, 21)] {
         move_to(&mut c, [x as f32 * 32., 738.]);
         for (id, expected) in [(first, first), (second, result)] {

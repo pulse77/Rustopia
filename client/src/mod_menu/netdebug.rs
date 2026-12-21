@@ -56,7 +56,7 @@ pub fn update_name(subtype: u8) -> &'static str {
         20 => "character",
         22 => "keepalive",
         24 => "hash",
-        34 => "tracks",
+        34 => "npcs",
         _ => "update",
     }
 }

@@ -76,7 +76,7 @@ pub fn remaining_ms(tile: &Tile, now: Duration) -> i64 {
     if now < deadline { deadline - now } else { 0 }
 }
 
-fn set_effect_timer(tile: &mut Tile, ms: u64, now: Duration) {
+pub(crate) fn set_effect_timer(tile: &mut Tile, ms: u64, now: Duration) {
     tile.effect_timer = now + Duration::from_millis(ms);
 }
 

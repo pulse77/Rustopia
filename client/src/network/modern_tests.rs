@@ -1493,3 +1493,42 @@ fn packet_29_positions_unfreezes_and_plays_the_door_sound() {
     assert!(s.positioned_sounds.is_empty());
     assert_eq!(s.avatars.zoom, 4.);
 }
+
+#[test]
+fn npcs_arrive_take_punches_and_kill() {
+    let mut s = modern();
+    let npc = |event: u8, kind: u8, id: u8, at: [f32; 2], b: i32| {
+        let mut p = update(34, &[]);
+        p[5..8].copy_from_slice(&[kind, id, event]);
+        for (offset, v) in [(28, at[0]), (32, at[1]), (36, at[0]), (40, at[1])] {
+            p[offset..offset + 4].copy_from_slice(&v.to_le_bytes());
+        }
+        p[52..56].copy_from_slice(&b.to_le_bytes());
+        p
+    };
+    s.world.as_mut().unwrap().serialization = Some(crate::world::ModernWorldSerialization {
+        pre_tiles: [0; 5],
+        base_weather: 0,
+        current_weather: 0,
+        suffix: [0; 36],
+        v28_tail: None,
+        modifiers: Vec::new(),
+        npcs: Default::default(),
+        object_counter_verified: false,
+    });
+    let center = s.avatars.local().unwrap().center_point();
+    s.receive(&npc(2, 9, 3, center, 0), Duration::ZERO).unwrap();
+    let npcs = |s: &Session| s.world.as_ref().unwrap().serialization.as_ref().unwrap().npcs.clone();
+    assert_eq!(npcs(&s).get(3).unwrap().kind, 9);
+    let hit = s.punch_npc(center).unwrap();
+    assert_eq!(hit[4..8], [34, 0, 3, 8]);
+    s.receive(&npc(9, 0, 3, center, 0), Duration::ZERO).unwrap();
+    assert_eq!(s.avatars.effects.native.iter().count(), 4);
+    s.receive(&npc(1, 0, 3, center, 0), Duration::ZERO).unwrap();
+    assert!(npcs(&s).0.is_empty() && s.punch_npc(center).is_none());
+    // A blast on the avatar asks for a respawn without naming a tile.
+    s.receive(&npc(2, 8, 4, center, 0), Duration::ZERO).unwrap();
+    s.tick_npcs_and_particles(0.01);
+    let player = s.avatars.local().unwrap();
+    assert!(player.dead && player.npc_death && player.contact_death.is_none());
+}

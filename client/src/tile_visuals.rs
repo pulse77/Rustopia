@@ -955,7 +955,7 @@ mod map_tests {
             suffix: [0; 36],
             v28_tail: None,
             modifiers: vec![],
-            tracks: Default::default(),
+            npcs: Default::default(),
             object_counter_verified: false,
         });
     }

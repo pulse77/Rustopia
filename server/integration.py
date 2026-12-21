@@ -1,5 +1,6 @@
 """Run isolated Windows server regressions against a compiled Rust test executable."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -84,24 +85,31 @@ if __name__ == "__main__":
     parser.add_argument("--server", type=Path,
                         default=Path(__file__).parent / "build/growtopia-server.exe")
     parser.add_argument("--case", action="append")
+    parser.add_argument("--jobs", type=int, default=4,
+                        help="cases run at once; each has its own server, ports and data")
     options = parser.parse_args()
     cases = options.case or [
         "revised_server_loopback", "revised_server_uncached_catalog",
         "modern559_live_private_fixture_gameplay", "modern_trade_loopback", "owner_moderation_loopback",
-        "side_systems_loopback", "curse_moves_player_to_hell", "surgery_robot_loopback",
+        "side_systems_loopback", "curse_moves_player_to_hell", "a_pinata_arrives_and_takes_a_punch", "surgery_robot_loopback",
         "modern_travel_loopback", "placed_special_tiles_loopback", "door_between_fixture_worlds",
         "gates_and_walk_in_portals", "catalog_special_tiles", "adventure_door_primary_click",
         "dialog_containers_loopback",
     ]
-    for case in cases:
-        if not case.isidentifier():
-            parser.error("expected a test function name")
-        with tempfile.TemporaryDirectory() as tmp:
-            attempt(options.server, options.client, Path(tmp), case)
+    if not all(case.isidentifier() for case in cases):
+        parser.error("expected a test function name")
+    # The cases of one group share a data folder and run in order.
+    groups = [(case,) for case in cases]
     if not options.case:
+        groups.append(("revised_server_before_restart", "revised_server_after_restart",
+                       "account_create", "account_restore"))
+
+    def run_group(group):
         with tempfile.TemporaryDirectory() as tmp:
-            for case in ("revised_server_before_restart", "revised_server_after_restart",
-                         "account_create", "account_restore"):
+            for case in group:
                 attempt(options.server, options.client, Path(tmp), case)
+
+    with ThreadPoolExecutor(options.jobs) as pool:
+        list(pool.map(run_group, groups))
     print("failed: " + ", ".join(failures) if failures else "all cases passed", flush=True)
     raise SystemExit(bool(failures))

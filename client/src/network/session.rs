@@ -1052,10 +1052,7 @@ impl Session {
                 Ok(())
             }
             Message::Update(update) if update.subtype == 34 && self.profile.modern() => {
-                if let Some(info) = self.world.as_mut().and_then(|w| w.serialization.as_mut()) {
-                    info.update_tracks(update.payload, update.extension)?;
-                }
-                Ok(())
+                self.npc_event(update.payload, update.extension, now)
             }
             Message::Update(update) if update.subtype == 20 && self.profile.modern() => {
                 let mut values = [0.; 5];
@@ -1743,17 +1740,21 @@ impl Session {
             let Some(Variant::Vec2(position)) = slots[2] else {
                 return Err("particle effect needs a vec2 position".into());
             };
-            let scale = match slots[4] {
-                Some(Variant::Float(value)) => value,
-                None => 0.,
-                _ => return Err("particle effect scale needs a float".into()),
+            let float = |slot: &Option<Variant>| match slot {
+                Some(Variant::Float(value)) => Ok(*value),
+                None => Ok(0.),
+                _ => Err("particle effect scale needs a float"),
             };
-            if !(0..309).contains(&effect)
+            let (angle, scale) = (float(&slots[3])?, float(&slots[4])?);
+            // The original ignores types past its last one, as `add` does.
+            if effect < 0
                 || position
                     .iter()
                     .any(|v| !v.is_finite() || v.abs() > 1_000_000.)
+                || !angle.is_finite()
                 || !scale.is_finite()
-                || scale.abs() > 1024.
+                // Type 0xa7/0xa8 carries a packed colour, 0x61 an item ID.
+                || effect == 1 && scale.abs() > 1024.
             {
                 return Err("invalid particle effect parameters".into());
             }
@@ -1761,7 +1762,7 @@ impl Session {
                 && !self
                     .avatars
                     .effects
-                    .emit_native_particle_scaled(effect, position, scale)
+                    .emit_native_particle_scaled(effect, position, angle, scale)
             {
                 self.interaction_hint = format!("Particle effect {effect} is not implemented yet.");
             }
@@ -2418,12 +2419,14 @@ impl Session {
         if let Some(journal) = &mut self.journal {
             journal.push(now, super::diagnostics::GameAction::Input(input));
         }
-        let (Some(world), Some(items)) = (&mut self.world, &self.items) else {
-            return Ok(());
-        };
+        let Some(world) = &mut self.world else { return Ok(()) };
         crate::dropped_items::expire_pickups(world, now);
         self.avatars.visual_time = now;
         self.avatars.effects.tick(dt);
+        self.tick_npcs_and_particles(dt);
+        let (Some(world), Some(items)) = (&mut self.world, &self.items) else {
+            return Ok(());
+        };
         // Avatars step once per frame with the native whole-millisecond delta.
         let tick = self.avatars.game_timer.update(dt);
         for player in self.avatars.actors.values_mut() {
@@ -2510,6 +2513,9 @@ impl Session {
                     &format!("action|respawn_spike\ntileX|{x}\ntileY|{y}\n"),
                 ));
             }
+            if std::mem::take(&mut player.npc_death) {
+                self.outgoing.push_back(wire::text_packet(2, "action|respawn_spike\n"));
+            }
             if let Some(packet) = player.packet_for_profile(now, self.profile) {
                 self.outgoing
                     .push_movement(packet, player.last_packet_reliable());
@@ -2549,6 +2555,93 @@ impl Session {
         }
         Ok(())
     }
+    /// HandleNPCEvent (5.43 140bb3600, 5.63 140550390). The player effects of event 5 are only
+    /// partly drawn: the stones, not the popcorn, puke and burps.
+    fn npc_event(&mut self, header: &[u8], extension: &[u8], now: Duration) -> Result<(), String> {
+        let event = crate::npcs::Event::read(header)?;
+        if event.event == 5 {
+            let target = event.npc.a;
+            if event.npc.kind == 1
+                && let Some(player) = self.avatars.actors.get(&target)
+            {
+                let at = player.center_point();
+                self.avatars.effects.native.add(0xcc, at, Default::default());
+            }
+            return Ok(());
+        }
+        // CheckServerProtocol: the thanksgiving types (16-18) need protocol 179.
+        if event.event == 2 && self.options.server_proto < 179 && matches!(event.npc.kind, 16..=18) {
+            return Ok(());
+        }
+        let (Some(world), Some(items)) = (&mut self.world, &self.items) else { return Ok(()) };
+        let Some(info) = &mut world.serialization else { return Ok(()) };
+        if event.event == 0 {
+            return info.npcs.load(extension);
+        }
+        let (width, height, tiles) = (world.width as f32, world.height as f32, &mut world.tiles);
+        info.npcs.receive(event, &mut self.avatars.effects.native, |at| {
+            let [x, y] = at.map(|v| (v / 32.).floor());
+            if x < 0. || y < 0. || x >= width || y >= height {
+                return false;
+            }
+            let tile = &mut tiles[(y * width + x) as usize];
+            let blaster = items.records.get(tile.foreground as usize).is_some_and(|i| i.action == 93);
+            if blaster {
+                crate::hazards::set_effect_timer(tile, 1000, now);
+            }
+            blaster
+        });
+        Ok(())
+    }
+
+    fn tick_npcs_and_particles(&mut self, dt: f32) {
+        let (Some(world), Some(items)) = (&mut self.world, &self.items) else { return };
+        let victim = self.avatars.local().map(|p| {
+            let tile = crate::hazards::center_tile(world, p.position, p.size)
+                .and_then(|i| items.records.get(world.tiles[i].foreground as usize));
+            let invisible_mod = (p.extra.is_mod || p.extra.is_super_mod) && p.state[0] & 1 != 0;
+            crate::npcs::Victim {
+                center: p.center_point(),
+                position: p.position,
+                size: p.size,
+                vulnerable: !invisible_mod && !p.dead && tile.is_some_and(|t| t.id != 6),
+            }
+        });
+        let particles = &mut self.avatars.effects.native;
+        let touches = world
+            .serialization
+            .as_mut()
+            .map(|info| info.npcs.tick(dt, victim, particles))
+            .unwrap_or_default();
+        let camera = self.view.map_or([1024., 768.], |v| [v[2] - v[0], v[3] - v[1]]);
+        let actors = &self.avatars.actors;
+        particles.tick(
+            dt,
+            &crate::particles::Scene {
+                player: &|id| actors.get(&id).map(|p| (p.center_point(), p.facing_left)),
+                camera,
+            },
+        );
+        for (file, at) in std::mem::take(&mut particles.sounds) {
+            queue_at(&mut self.positioned_sounds, file, at);
+        }
+        if let Some(player) = self.avatars.local_mut() {
+            for touch in touches {
+                match touch {
+                    crate::npcs::Touch::Deadly => player.killed_by_npc(),
+                    crate::npcs::Touch::Bump(from) => player.growga_bump(from),
+                }
+            }
+        }
+    }
+
+    /// ClientNPCList::HandlePlayerPunch: the packet to send when an NPC takes the punch.
+    fn punch_npc(&self, at: [f32; 2]) -> Option<Vec<u8>> {
+        let npcs = &self.world.as_ref()?.serialization.as_ref()?.npcs;
+        let p = self.avatars.local()?;
+        npcs.punch(at, [p.position, p.center_point()], [p.clothing[5], p.clothing[6]], p.extra.punch_type.into())
+    }
+
     pub fn remote_at(&self, point: [f32; 2]) -> Option<i32> {
         self.avatars
             .actors
@@ -2855,6 +2948,14 @@ impl Session {
                 }
                 crate::avatar::PunchStart::Charging => return Ok(false),
             }
+            // The NPC list comes next (5.43 140bdcab0): a hit NPC takes the punch from the tile.
+            if let Some(packet) = self.punch_npc(point) {
+                self.outgoing.push_back(packet);
+                let player = self.avatars.local_mut().unwrap();
+                player.begin_hand(tile, false);
+                self.next_edit = self.clock + Duration::from_millis(200);
+                return Ok(true);
+            }
             // 5.63 HandleTouchAtWorldCoordinates 14057d49b: a fist (item action 0) on a tile
             // with no foreground or background, unless hand item 3716 is worn, is sent only
             // when NetObjectManager::GetObjectByWorldPos (140533570) finds a net object not
@@ -2980,7 +3081,7 @@ impl Session {
     /// avatar's x at its top edge are scanned: the first with a foreground or background
     /// gets a fist request, else the first holding another avatar, else the farthest tile is
     /// punched without a request. Not modelled: dungeon punch, the Rayman's Fist button
-    /// charge bits, avatar flag 0x800 and the NPC punch.
+    /// charge bits and avatar flag 0x800.
     pub fn punch_button(&mut self) -> Result<bool, String> {
         if self.state != State::WorldLoaded || !self.inventory.ready || self.inventory.quantity(18) == 0 {
             return Ok(false);
@@ -3016,6 +3117,7 @@ impl Session {
         let mut request = None;
         let mut target = None;
         let mut avatar_tile = None;
+        let mut scanned = None;
         if player.extra.punch_type == 18 {
             target = over_index.map(|_| over);
         } else {
@@ -3024,6 +3126,7 @@ impl Session {
                 let tile = tile_of([x, player.position[1]]);
                 let Ok(i) = crate::interaction::index(world, tile) else { continue };
                 target = Some(tile);
+                scanned = target;
                 if world.tiles[i].foreground != 0 || world.tiles[i].background != 0 {
                     request = Some(tile);
                     break;
@@ -3062,6 +3165,12 @@ impl Session {
             }
             self.outgoing.push_back(packet);
             self.record(self.clock, super::diagnostics::GameAction::Edit { tile, item: 18 });
+        }
+        // With no filled tile ahead, the NPCs get the centre of the last one scanned.
+        if request.is_none()
+            && let Some(packet) = scanned.and_then(|t| self.punch_npc(t.map(|v| v as f32 * 32. + 16.)))
+        {
+            self.outgoing.push_back(packet);
         }
         self.next_edit = self.clock + Duration::from_millis(200);
         self.interaction_hint.clear();

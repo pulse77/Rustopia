@@ -25,9 +25,19 @@ you find one, and delete it when it is fixed.
 - **Balloon Warz:** `OnFactionDataChanged` is stored per avatar (`network/social.rs`), but no
   balloon tint is drawn. Game update 36 (balloon splash) becomes `OnParticleEffectV2`, which is
   only stored, so no splash is drawn.
-- **NPCs:** game update 34 is parsed into motion tracks (`world.rs`), but nothing draws them and
-  the client never sends it, so ghosts, bees and pinatas can be neither seen nor punched. Game
-  update 41 is only kept as raw bytes.
+- **NPCs** ([npcs.md](npcs.md)): game update 34 is drawn and punches are sent. Still missing:
+  - of event 5 only the pow stones (kind 1) are drawn, not popcorn, puke, burps or swimming
+    (kinds 2, 3, 4 and default), and pow stones never kill the local avatar that is burping (render action 0x1a);
+  - the ghost machine's suck dot and bar;
+  - not compared with the running original: exact look and timing.
+  Game update 41 (PvE) is only kept as raw bytes.
+- **Particles** ([particles.md](particles.md)): many types are not ported. Among them:
+  - 0xbf and 0xd0 (paper airplanes), 0xdc, 0xc6, 0xef and 0xf0 (ghost machine suck dot and bar);
+  - the camera shake of 0x49 and the avatar-animation offset of 0x84 and 0x94;
+  - ParticleV2 emitters (`AddEmitter`, `OnParticleEffectV2` types, including the turkey NPCs'
+    0x80, 0x222, 0x223, 0xb2 and 0xdf).
+
+  Not compared with the running original: exact look and timing.
 - **Item throws, player hits and fishing:** game updates 19 and 31 are only kept as raw bytes and
   23 from the server is ignored. The client sends 23 only when another player's punch hits it
   (`network/session.rs` `remote_punch`), not for thrown items. Whether biting and the mod fights
@@ -35,4 +45,5 @@ you find one, and delete it when it is fixed.
 - **Payment calls and login settings** (from reading the client source): `OnSendIAPConfirmation`
   and `OnDisableRemoveIAPScreen` are only stored. The `active_holiday` login setting is kept with
   the other settings but never read. `OnSetBux` reads only the balance, not the supporter values.
-- **Instruments:** `OnParticleEffect` is drawn, but its fourth value is taken as a scale; for the instrument particles it is the note's side offset.
+- **Instruments:** the note particles of `OnParticleEffect` (0x4a-0x4c, 0xe0) are not drawn. Their
+  fourth value is the note's side offset.

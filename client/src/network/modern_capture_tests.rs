@@ -410,7 +410,8 @@ fn modern_full_capture_replay() {
                             .serialization
                             .as_ref()
                             .unwrap()
-                            .tracks
+                            .npcs
+                            .0
                             .len(),
                         13
                     ),

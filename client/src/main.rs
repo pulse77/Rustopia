@@ -24,6 +24,8 @@ mod media;
 #[cfg(feature = "mod-menu")]
 mod mod_menu;
 mod network;
+mod npcs;
+mod particles;
 mod prelogin;
 mod protocol;
 mod render;

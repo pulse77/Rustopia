@@ -615,6 +615,58 @@ mod tests {
                 && s.avatars.local().is_some()
         });
     }
+    /// Packet 34 both ways: the pinata event's NPC, a fist on it, and the server's hit event.
+    #[test]
+    #[ignore = "requires dedicated local modern fixture, with media gate bypassed"]
+    fn a_pinata_arrives_and_takes_a_punch() {
+        let mut a = guest("PinataMod");
+        a.session.send_chat("/makemeasmod101").unwrap();
+        wait_for(&mut a, "smod", |s| s.console.iter().any(|l| l.contains("super mod")));
+        // The ghost state bit: the fixture's lava and spikes do nothing on the way.
+        a.session.avatars.local_mut().unwrap().state[0] |= 1;
+        a.session.send_chat("/spawnevent 9").unwrap();
+        let pinata = |s: &Session| s.world.as_ref().unwrap().serialization.as_ref().unwrap().npcs.0.iter().find(|n| n.kind == crate::npcs::PINATA).map(|n| (n.pos, n.dest));
+        wait_for(&mut a, "pinata", |s| pinata(s).is_some());
+        let confetti = |s: &Session| s.avatars.effects.native.iter().any(|p| p.kind == 0x18);
+        assert!(!confetti(&a.session));
+        // It flies in from outside the map at 384 px/s, then hovers.
+        let mut last = std::time::Instant::now();
+        let deadline = last + Duration::from_secs(25);
+        while std::time::Instant::now() < deadline {
+            a.poll();
+            a.move_players(crate::avatar::Input::default(), 0.);
+            a.session.tick_npcs_and_particles(last.elapsed().as_secs_f32());
+            last = std::time::Instant::now();
+            if confetti(&a.session) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(16));
+            let Some((at, dest)) = pinata(&a.session) else { panic!("the pinata left") };
+            if at != dest || !(0. ..3200.).contains(&at[0]) || !(0. ..1920.).contains(&at[1]) {
+                continue;
+            }
+            // The server refuses moves over 700 px, so walk there in hops.
+            let player = a.session.avatars.local_mut().unwrap();
+            let goal = [at[0] - 10., at[1] - 15.];
+            let way = [goal[0] - player.position[0], goal[1] - player.position[1]];
+            let left = way[0].hypot(way[1]);
+            if left > 1. {
+                let part = (400. / left).min(1.);
+                let hop = [player.position[0] + way[0] * part, player.position[1] + way[1] * part];
+                player.correct_for_profile(hop, crate::protocol::ProtocolVersion::Modern562).unwrap();
+                for _ in 0..10 {
+                    a.move_players(crate::avatar::Input::default(), 0.);
+                    std::thread::sleep(Duration::from_millis(16));
+                }
+                continue;
+            }
+            a.session.select_item(18).unwrap();
+            a.session.last_tile_touched = None;
+            a.session.touch_pressed = true;
+            a.session.edit_tile_at(at.map(|v| (v / 32.).floor() as i32), at).unwrap();
+        }
+        panic!("no hit event from the server");
+    }
     #[test]
     #[ignore = "requires dedicated local modern fixture, with media gate bypassed"]
     fn modern_trade_loopback() {
