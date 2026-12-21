@@ -66,7 +66,7 @@ impl<'a> Layer<'a> {
 }
 
 /// Native SetupForRender packs alpha in byte0, red/green/blue in bytes1/2/3.
-fn color(value: u32) -> [u8; 4] {
+pub(crate) fn color(value: u32) -> [u8; 4] {
     let b = value.to_le_bytes();
     [b[1], b[2], b[3], b[0]]
 }
@@ -745,7 +745,7 @@ pub fn draw_pass(
     time: std::time::Duration,
 ) {
     if !shadow {
-        return draw_layers(c, textures, camera, player, db, false, time);
+        return draw_layers(c, textures, camera, player, db, false, time, 1.);
     }
     // Native frames show one even tone where limbs overlap: the silhouette is blended
     // once, at half opacity. Draw it solid on white, then darken the saved background.
@@ -763,7 +763,7 @@ pub fn draw_pass(
     for row in &rows {
         c.pixels[row.clone()].fill(255);
     }
-    draw_layers(c, textures, camera, player, db, true, time);
+    draw_layers(c, textures, camera, player, db, true, time, 1.);
     for (row, old) in rows.into_iter().zip(saved.chunks_exact((x1 - x0) * 4)) {
         for (pixel, old) in c.pixels[row].chunks_exact_mut(4).zip(old.chunks_exact(4)) {
             let keep = 255 * 255 - 128 * (255 - u32::from(pixel[0]));
@@ -775,6 +775,25 @@ pub fn draw_pass(
     }
 }
 
+/// RenderAPet's pets that are the owner again: at another place and size (`m_scaleAdjust`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw_copy(
+    c: &mut Canvas,
+    textures: &HashMap<String, TextureData>,
+    camera: &Camera,
+    player: &Player,
+    db: &ItemDatabase,
+    feet: [f32; 2],
+    scale: f32,
+    time: std::time::Duration,
+) {
+    let mut copy = player.clone();
+    copy.position = [feet[0] - player.size[0] * 0.5, feet[1] - player.size[1]];
+    draw_layers(c, textures, camera, &copy, db, false, time, scale);
+}
+
+/// `scale` shrinks the whole avatar toward its feet.
+#[allow(clippy::too_many_arguments)]
 fn draw_layers(
     c: &mut Canvas,
     textures: &HashMap<String, TextureData>,
@@ -783,9 +802,17 @@ fn draw_layers(
     db: &ItemDatabase,
     shadow: bool,
     time: std::time::Duration,
+    scale: f32,
 ) {
+    let feet = [player.position[0] + player.size[0] * 0.5, player.position[1] + player.size[1]];
     let offset = if shadow { [-4., 4.] } else { [0., 0.] };
     for layer in outfit_layers(player, db, offset, shadow, time.as_millis() as u64) {
+        let mut layer = layer;
+        if scale != 1. {
+            layer.anchor = std::array::from_fn(|i| feet[i] + (layer.anchor[i] - feet[i]) * scale);
+            layer.scale = layer.scale.map(|v| v * scale);
+            layer.pivot_offset = layer.pivot_offset.map(|v| v * scale);
+        }
         let name = if layer.asset.starts_with("game/") {
             layer.asset.to_owned()
         } else {

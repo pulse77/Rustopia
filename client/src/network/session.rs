@@ -2565,6 +2565,20 @@ impl Session {
             ) {
                 self.avatars.effects.emit_build(point);
             }
+            let no_fist_pet =
+                self.social.details.get(&player.net_id).is_some_and(|d| d.flags_may_2019 & (1 << 4) != 0);
+            let owner = crate::pets::Owner::of(player, no_fist_pet);
+            for puff in player.pet.update(&owner, items, tick) {
+                let effects = &mut self.avatars.effects;
+                match puff.kind {
+                    1 => _ = effects.emit_native_particle_scaled(1, puff.at, 0., puff.value),
+                    5 => effects.emit_emote(5, puff.at, puff.angle, puff.value),
+                    kind => {
+                        let (angle, value, value2) = (puff.angle, puff.value, puff.value2);
+                        effects.native.add(kind, puff.at, crate::particles::Add { angle, value, value2, hit: 0 });
+                    }
+                }
+            }
             crate::hazards::process_center_tile(world, items, player, now, &mut self.tile_sounds);
             if let Some([x, y]) = player.contact_death.take() {
                 self.outgoing.push_back(wire::text_packet(

@@ -1,39 +1,39 @@
 # Addresses cited in client/src comments that resolve to no named 5.43 game function.
 #file	line	rust_fn	version	address	function there
-avatar.rs	225	-	5.63	0x141b146c0	no function
-avatar.rs	225	-	5.63	0x141b146d0	no function
-avatar.rs	234	-	5.63	0x140b79f50	FUN_140b79f30
-avatar.rs	237	-	unknown	0x140b82b90	version not stated
-avatar.rs	246	-	5.63	0x140b7a180	FUN_140b79fe0
-avatar.rs	258	-	5.63	0x140b7a930	FUN_140b7a490
-avatar.rs	260	-	5.63	0x140b8b6c0	FUN_140b8b4d0
-avatar.rs	264	-	5.63	0x140b7bcd0	FUN_140b7bb10
-avatar.rs	328	set_country	2.994	0x1402468c8	FUN_1402468c8
-avatar.rs	330	apply_jump_flags	5.63	0x140521750	no function
-avatar.rs	331	apply_jump_flags	5.63	0x140517520	FUN_140517520
-avatar.rs	366	apply_character_state	unknown	0x141b14770	version not stated
-avatar.rs	366	apply_character_state	unknown	0x141b1477c	version not stated
-avatar.rs	727	paint_tint	unknown	0x140a6d3a0	version not stated
-avatar.rs	767	touch_tile	5.62	0x140b01f10	no 5.62 name map
-avatar.rs	767	touch_tile	5.62	0x140b02460	no 5.62 name map
-avatar.rs	852	touch_tile	unknown	0x14028e780	version not stated
-avatar.rs	881	stand_on	5.62	0x140b06b40	no 5.62 name map
-avatar.rs	920	knock_back	2.994	0x14024465c	FUN_14024465c
-avatar.rs	1065	step	5.63	0x140531c5f	no function
-avatar.rs	1067	step	5.63	0x140531b0a	no function
-avatar.rs	1111	step	5.63	0x140531b0a	no function
-avatar.rs	1121	step	5.63	0x1405319f0	no function
-avatar.rs	1130	step	5.63	0x140531b4e	no function
-avatar.rs	1495	process_jump	unknown	0x14024bec9	version not stated
-avatar.rs	1500	process_jump	unknown	0x1402451f4	version not stated
-avatar.rs	1510	process_jump	unknown	0x140244ee0	version not stated
-avatar.rs	3035	gravity_well_pull	unknown	0x14152ab24	version not stated
-avatar.rs	3043	gravity_well_pull	unknown	0x14152ab40	version not stated
-avatar.rs	3054	-	5.63	0x1415f15c0	no function
-avatar.rs	3057	-	5.63	0x140531a40	no function
-avatar.rs	3061	-	5.63	0x140517520	FUN_140517520
-avatar.rs	3098	process	5.63	0x1405176b4	FUN_140517520
-avatar.rs	3224	contact	unknown	0x14028e780	version not stated
+avatar.rs	226	-	5.63	0x141b146c0	no function
+avatar.rs	226	-	5.63	0x141b146d0	no function
+avatar.rs	235	-	5.63	0x140b79f50	FUN_140b79f30
+avatar.rs	238	-	unknown	0x140b82b90	version not stated
+avatar.rs	247	-	5.63	0x140b7a180	FUN_140b79fe0
+avatar.rs	259	-	5.63	0x140b7a930	FUN_140b7a490
+avatar.rs	261	-	5.63	0x140b8b6c0	FUN_140b8b4d0
+avatar.rs	265	-	5.63	0x140b7bcd0	FUN_140b7bb10
+avatar.rs	329	set_country	2.994	0x1402468c8	FUN_1402468c8
+avatar.rs	331	apply_jump_flags	5.63	0x140521750	no function
+avatar.rs	332	apply_jump_flags	5.63	0x140517520	FUN_140517520
+avatar.rs	367	apply_character_state	unknown	0x141b14770	version not stated
+avatar.rs	367	apply_character_state	unknown	0x141b1477c	version not stated
+avatar.rs	729	paint_tint	unknown	0x140a6d3a0	version not stated
+avatar.rs	769	touch_tile	5.62	0x140b01f10	no 5.62 name map
+avatar.rs	769	touch_tile	5.62	0x140b02460	no 5.62 name map
+avatar.rs	854	touch_tile	unknown	0x14028e780	version not stated
+avatar.rs	883	stand_on	5.62	0x140b06b40	no 5.62 name map
+avatar.rs	922	knock_back	2.994	0x14024465c	FUN_14024465c
+avatar.rs	1067	step	5.63	0x140531c5f	no function
+avatar.rs	1069	step	5.63	0x140531b0a	no function
+avatar.rs	1113	step	5.63	0x140531b0a	no function
+avatar.rs	1123	step	5.63	0x1405319f0	no function
+avatar.rs	1132	step	5.63	0x140531b4e	no function
+avatar.rs	1497	process_jump	unknown	0x14024bec9	version not stated
+avatar.rs	1502	process_jump	unknown	0x1402451f4	version not stated
+avatar.rs	1512	process_jump	unknown	0x140244ee0	version not stated
+avatar.rs	3037	gravity_well_pull	unknown	0x14152ab24	version not stated
+avatar.rs	3045	gravity_well_pull	unknown	0x14152ab40	version not stated
+avatar.rs	3056	-	5.63	0x1415f15c0	no function
+avatar.rs	3059	-	5.63	0x140531a40	no function
+avatar.rs	3063	-	5.63	0x140517520	FUN_140517520
+avatar.rs	3100	process	5.63	0x1405176b4	FUN_140517520
+avatar.rs	3226	contact	unknown	0x14028e780	version not stated
 avatar_animation.rs	15	native	unknown	0x1400bec2c	version not stated
 avatar_animation.rs	124	update	unknown	0x1400aada0	version not stated
 avatar_animation.rs	145	update	unknown	0x1400abbd5	version not stated
@@ -71,7 +71,7 @@ dialog.rs	1510	picker_response	5.63	0x14077a780	FUN_14077a780
 dialog.rs	1534	response_with_button	unknown	0x1401e8c00	version not stated
 dialog.rs	1534	response_with_button	unknown	0x1401e34a4	version not stated
 dialog_builder_tests.rs	188	item_picker_reply_order_matches_563	5.63	0x14077a780	FUN_14077a780
-dialog_modern_tests.rs	264	modern_563_small_text_and_inline_labels_use_their_alignment_fields	5.63	0x14071e850	FUN_14071e850
+dialog_modern_tests.rs	259	modern_563_small_text_and_inline_labels_use_their_alignment_fields	5.63	0x14071e850	FUN_14071e850
 dialog_view.rs	40	smalltext_uses_27_lines_per_screen_and_forced_variants_keep_20	5.63	0x140734970	FUN_140734970
 dialog_view.rs	492	input_height	5.63	0x140734970	FUN_140734970
 dialog_view.rs	1026	draw	2.994	0x1401ef618	FUN_1401ef618
@@ -249,5 +249,5 @@ world_snapshot.rs	7	-	5.63	0x140abc3f0	FUN_140abc3f0
 world_view.rs	97	wrench_marker_indices	unknown	0x1402761e4	version not stated
 world_view.rs	1432	default	5.63	0x140abab80	FUN_140ab9cb0
 world_view.rs	1446	rand	5.63	0x14128e780	FUN_14128e740
-world_view.rs	2211	draw_with_hud	unknown	0x1402aeac8	version not stated
-world_view.rs	2601	draw_with_hud	5.63	0x140a0cee0	FUN_140a0cee0
+world_view.rs	2221	draw_with_hud	unknown	0x1402aeac8	version not stated
+world_view.rs	2614	draw_with_hud	5.63	0x140a0cee0	FUN_140a0cee0

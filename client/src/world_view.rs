@@ -1131,7 +1131,7 @@ pub fn selector(c: &mut Canvas, res: &Resources, v: &View) {
 pub struct WorldRenderer {
     pub(crate) sky: crate::render::WorldSky,
     pub(crate) weather: crate::weather::Sim,
-    textures: HashMap<String, TextureData>,
+    pub(crate) textures: HashMap<String, TextureData>,
     /// Which 32x32 cells of each item atlas have no transparent pixel.
     opaque: HashMap<String, Vec<bool>>,
     /// `_icon` sheets already looked for and absent, so the lookup happens once per sheet.
@@ -1730,6 +1730,16 @@ impl WorldRenderer {
             .records
             .get(id as usize)
             .ok_or_else(|| format!("invalid rendered item {id}"))?;
+        // A pet's own sheet only decorates its wearer, so a missing one is not an error.
+        for path in crate::pets::textures(item) {
+            if !self.textures.contains_key(path) && crate::media::validate_relative(path).is_ok() {
+                let cached = cache.join(path);
+                let file = if cached.is_file() { cached } else { root.join(path) };
+                if let Ok(texture) = assets::load_texture(file) {
+                    self.textures.insert(path.into(), texture);
+                }
+            }
+        }
         if item.texture.is_empty() {
             return Ok(());
         }
@@ -2594,6 +2604,9 @@ impl WorldRenderer {
                 false,
                 players.visual_time,
             );
+            // OnRender ends each avatar with its pet, which has no shadow.
+            let face = players.local().map_or(0, |p| p.clothing[4]);
+            player.pet.draw(c, &self.textures, &camera, player, db, face, players.visual_time);
         }
         // 5.63 DrawTiles(1) (`140467fb0`, OnRender `14046df25`) after the avatars: flag-0x2000
         // and effect 26 foregrounds, in front of players.

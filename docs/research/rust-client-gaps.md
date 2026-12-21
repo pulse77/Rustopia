@@ -25,8 +25,18 @@ you find one, and delete it when it is fixed.
   without its tile data (kind 0x11), which 5.63 expects for that item, so the client drops the
   world. Missing: the icon of
   avatar flag bits 21/22 outside a battle. The flicker of the staging platform and goal icons is a stand-in. Not compared with the running original.
-- **Pets:** worn pets are not drawn at all. 5.43 code: `PetRenderData` (movement) and
-  `PetRenderer::RenderAPet` (drawing); not yet compared with 5.63.
+- **Pets:** worn pets are drawn and move (`pets.rs`). Still missing:
+  - pets with a render object of their own (`OWN_RENDERER` in `pets.rs`) and pets described by an
+    ItemRenderers XML are not drawn;
+  - silkworm pets (class 0x15, `DrawSilkworm`) are not drawn;
+  - Battle Leash (3552) shows no pet, because the active battle pet is not tracked;
+  - the shadow-pet (0x7f) and rainbow-dot (0x46) particles;
+  - the projectiles and flames pets make when their owner punches;
+  - the UFO pet does not look up beds and chairs;
+  - the 10th clothing value that 5.63 `Setup` (`14043fa40`) also checks is not read (its meaning
+    is a hypothesis);
+  - movement per class comes from the 5.43 bodies. In 5.63 only `Update`'s own logic and
+    `RenderAPet`'s constants were compared; nothing was compared with the running original.
 - **Pet battles:** game update 33 is only kept as raw bytes. Nothing is drawn, and the touch
   block for a running pet battle (`pet_battle` in `interaction.rs`) is never set.
 - **Adventure items:** game update 35 is handled, but has only offline tests. Missing: the lit
