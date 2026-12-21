@@ -11,7 +11,7 @@ Totals: 18692 original game functions, 7095 matched in 5.63, 219 cited by the Ru
 | `AvatarRenderData` | 331 | 187 | 14 | 0 | 0 | 0 |
 | `Tile` | 129 | 79 | 12 | 0 | 0 | 0 |
 | `WorldRenderer` | 91 | 53 | 12 | 0 | 0 | 0 |
-| `GameLogicComponent` | 242 | 144 | 10 | 5 | 4 | 8 |
+| `GameLogicComponent` | 242 | 144 | 10 | 7 | 5 | 9 |
 | `PlayerItems` | 56 | 35 | 9 | 0 | 0 | 0 |
 | `AvatarRenderer` | 86 | 67 | 8 | 0 | 0 | 0 |
 | `WorldTileMap` | 83 | 49 | 6 | 0 | 0 | 0 |

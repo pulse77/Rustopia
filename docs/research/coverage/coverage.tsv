@@ -8536,9 +8536,9 @@ GameLogicComponent	FTUESetInventoryUIHeightPercent	0x140bb0620	0x14054d420?			0
 GameLogicComponent	FTUESetLastState	0x140bb06b0				0		
 GameLogicComponent	GameLogicComponent	0x140bac130	0x140549660			0		
 GameLogicComponent	GenerateTabStatics	0x140bb06f0	0x14054d500?			0		
-GameLogicComponent	GetArchitectRange	0x140bb0d60				0		
+GameLogicComponent	GetArchitectRange	0x140bb0d60			missing	0		5.43 0x140bb0d60: (m_buildRangeMod + 8) * 32, the reach used by the architect tool. Rust has no architect build mode, so there is no caller to port it to (review 2026-12-21, static)
 GameLogicComponent	GetBestWorldZoomForThisScreenSize	0x140bb0d90	0x14054dbd0	0x1401ab2e8?		0		
-GameLogicComponent	GetBuildRange	0x140bb0e60	0x14054dca0?	0x1401aa8f4?		0		
+GameLogicComponent	GetBuildRange	0x140bb0e60	0x14054dca0?	0x1401aa8f4?	covered	0		5.43 0x140bb0e60: (m_buildRangeMod + 2) * 32, modifier = header byte 2 - 0x80 (140b8b8b6 -> +0x318); Rust reach_bonus[1] + build_range 2 (review 2026-12-21, static)
 GameLogicComponent	GetFakeNetID	0x140bb0eb0				0		
 GameLogicComponent	GetFirstPlayerInRange	0x140bb0ec0	0x14054dd00			0		
 GameLogicComponent	GetGrowtokens	0x140bb1030	0x14054de70			0		
@@ -8548,7 +8548,7 @@ GameLogicComponent	GetMaxZoom	0x140bb11d0	0x14054e1b0		covered	0		5.43 0x140bb11
 GameLogicComponent	GetMaxZoomForThisScreenSize	0x140bb11e0	0x14054e1c0?	0x1401ab3d8?		0		
 GameLogicComponent	GetObjectMap	0x140bb12f0	0x14054e2a0			0		
 GameLogicComponent	GetPacketWatcher	0x140bb1300	0x14054e2b0?			0		
-GameLogicComponent	GetPunchRange	0x140bb1330				0		
+GameLogicComponent	GetPunchRange	0x140bb1330			covered	0		5.43 0x140bb1330: (m_punchRangeMod + 2) * 32. The modifier is header byte 3 - 0x80 of packet 20 for the local avatar (NetAvatar::SetCharacterState 140b8b8a4 -> GameLogicComponent+0x314); Rust session.rs reach_bonus[0] + diagnostics punch_range 2 (review 2026-12-21, static)
 GameLogicComponent	GetQuickToolInSlot	0x140bb1350	0x14054e300?			0		
 GameLogicComponent	GetSeedDiaryManager	0x140bb1370				0		
 GameLogicComponent	GetTileMap	0x140bb13e0	0x14054e390			0		
@@ -8607,7 +8607,7 @@ GameLogicComponent	OnClearAllTutorialArrows	0x140bbc1b0	0x140559150?			0
 GameLogicComponent	OnClearNPCMessage	0x140bbc1c0				0		
 GameLogicComponent	OnClearTutorialArrow	0x140bbc1d0	0x140559170?			0		
 GameLogicComponent	OnCommunityHubRequest	0x140bbc200	0x1405591a0	0x1401aefd8		0		
-GameLogicComponent	OnConsoleMessage	0x140bbc2d0	0x140559290			0		
+GameLogicComponent	OnConsoleMessage	0x140bbc2d0	0x140559290		partial	0		5.43 0x140bbc2d0: strips the CP:/_PL:/_OID: privacy, platform and online-ID prefix into slots 4-5, then ConsoleMessageCommon 0x140baf360. Rust social::chat_text strips the same prefix; ConsoleMessageCommon (chat tabs, swear filter, log limits) not re-reviewed (review 2026-12-21, static)
 GameLogicComponent	OnCorrectPVENPCPosition	0x140bbc420				0		
 GameLogicComponent	OnCrashTheGameRecieved	0x140bbc430	0x140559420			0		
 GameLogicComponent	OnDailyChallengeRequest	0x140bbc460				0		
