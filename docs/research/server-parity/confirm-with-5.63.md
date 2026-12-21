@@ -174,3 +174,13 @@ Already confirmed in 5.63, listed here only as a reference: the headers of game 
 - Balloon jammers 4884 and 3616 during the event switch after a five-second countdown (`FactionJammerUpdate` 00792440). Check that the client does not flip them itself on the first hit.
 - Balloon Warz Leaderboard 4856: dialog `bounty` with button `bwtrophy` (0066f780, 006698c0). Check the wrench and the dialog.
 - World rankings: dialogs `ranking`, `toprated` and `votwlist` (006133c0, 006211a0, 0061e670). Check `add_url_button` with `OPENWORLD` and with a YouTube address.
+- `OnSetBux` with supporter status and the (second of the day, super supporter, 0) vector (`SendGemsAmountToClient` 00534540). Check the extra arguments.
+- `OnSendIAPConfirmation` and `OnDisableRemoveIAPScreen` after a mock order. Check that 5.63 still has both calls and that it does not open a real payment screen.
+- `active_holiday=N` in the login settings (`ActiveHoliday` 0073be80). Check the numbers.
+- New-player tips: `OnAddNotification` with `interface/tutorial/tut_*.rttex` (`ShowTipIfNeeded` 00529c60). Check that the images exist.
+- New-user, render and share dialogs use `add_url_button` with an empty address (00612ec0, 00612fe0, 006c8780). Check that the button only returns its name.
+- Instruments: a movement packet with punch flag 0x200 and not 0x800 carries the target tile at +48 and +52; the reply is `OnParticleEffect` with particle, position, 0 and the side offset (`SendParticleEffectJustForMe` 0052f1d0). Check the flags, the fifth value and particles 0x4a-0x4c and 0xe0.
+- Valentine hearts: particle 13 with the partner's net id as its first number (`OnUpdateValentine` 007eec20).
+- Lucky smash effect 0x7d, Emerald Lock effect 0x7c and Celestial Halo effects 0x61 and 0x6c (0059d2b0, 0059d7e0).
+- Names in `OnSpawn` and `OnNameChanged` now carry a colour code and end with two backticks (`GetClientFormattedName` 00517b80). Check against a capture.
+- Buttons `battleoff` (own wrench menu), `changecat` and `getKey` (World Lock) and the Royal Lock checkboxes (0062bc70, 00622f00). Check the current dialogs.

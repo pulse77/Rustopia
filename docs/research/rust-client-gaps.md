@@ -24,3 +24,6 @@ you find one, and delete it when it is fixed.
   sends it, so ghosts, bees and pinatas can be neither seen nor punched.
 - **Item throws, player hits and fishing:** game updates 19, 23 and 31 are ignored; the client
   sends no update 23 either, so biting and the mod fights cannot start.
+- **Payment calls and login settings** (from reading the client source): `OnSendIAPConfirmation`, `OnDisableRemoveIAPScreen` and the
+  `active_holiday` login setting are never mentioned, so nothing happens. `OnSetBux` reads only the balance, not the supporter values.
+- **Instruments:** `OnParticleEffect` is drawn, but its fourth value is taken as a scale; for the instrument particles it is the note's side offset.
