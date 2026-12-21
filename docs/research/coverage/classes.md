@@ -21,7 +21,7 @@ Totals: 18692 original game functions, 7095 matched in 5.63, 231 cited by the Ru
 | `NetControllerLocal` | 9 | 6 | 3 | 5 | 1 | 1 |
 | `TileSheetManager` | 6 | 4 | 3 | 0 | 0 | 0 |
 | `World` | 150 | 36 | 3 | 12 | 2 | 17 |
-| `InventoryComponent` | 24 | 16 | 2 | 1 | 0 | 0 |
+| `InventoryComponent` | 24 | 16 | 2 | 4 | 12 | 2 |
 | `ItemInfoManager` | 41 | 23 | 2 | 0 | 0 | 0 |
 | `LevelTouchComponent` | 21 | 11 | 2 | 5 | 6 | 2 |
 | `NetMoving` | 12 | 9 | 2 | 3 | 6 | 0 |
