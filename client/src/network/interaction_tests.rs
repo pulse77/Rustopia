@@ -231,6 +231,28 @@ fn seeds_are_not_planted_in_the_air() {
 }
 
 #[test]
+fn display_boxes_release_drops_only_to_players_who_can_edit() {
+    // 5.63 OnActivateObject: Tile::IsDisplayBox then Tile::PlayerHasAccessToEdit.
+    for (owner, super_mod, collects) in [(77, false, true), (99, false, false), (99, true, true)] {
+        let mut s = protected_session(owner, vec![]);
+        let db = Arc::make_mut(s.items.as_mut().unwrap());
+        let mut display = db.records[2].clone();
+        display.id = 1422;
+        display.collision_type = 0;
+        db.records.resize(1423, display);
+        receive(&mut s, &object_packet(-1, 2, 3., [32., 98.], 99));
+        s.tick(Duration::from_millis(630)).unwrap();
+        let world = s.world.as_mut().unwrap();
+        let index = 3 * world.width as usize + 1;
+        world.tiles[index].foreground = 1422;
+        world.tiles[index].parent = 10;
+        let local = s.avatars.local_id.unwrap();
+        s.avatars.actors.get_mut(&local).unwrap().extra.is_super_mod = super_mod;
+        assert_eq!(s.collect_object(1).unwrap(), collects, "owner {owner} super mod {super_mod}");
+    }
+}
+
+#[test]
 fn face_item_4260_and_pants_7138_refuse_ordinary_pickups() {
     // 5.63 GameLogicComponent::OnActivateObject 0x140553300.
     for (slot, id) in [(4, 4260u16), (2, 7138)] {

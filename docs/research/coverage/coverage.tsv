@@ -8595,7 +8595,7 @@ GameLogicComponent	OnAchievementCompleted	0x140bb5e90				0
 GameLogicComponent	OnAchievementListLogon	0x140bb5eb0				0		
 GameLogicComponent	OnAchievementProgress	0x140bb5ec0				0		
 GameLogicComponent	OnActivateMenusRequest	0x140bb5ed0				0		
-GameLogicComponent	OnActivateObject	0x140bb5ee0	0x140553300	0x1401a9bfc	partial	2	inventory.rs:304 can_fit	5.43 0x140bb5ee0 / 5.63 0x140553300 vs session.rs collect_object: one request per object (+0x14 stamp), face item 4260 refuses, Tile::IsCollidable(.., netID, world, true) on the object tile refuses, pants 7138 collect only gems, CanFitItem gate, object_collect.wav, type-11 packet with x+y+4 checksum (ported 2026-12-21). Not ported: the display-box access checks (5.63 0x14069a000 / 0x14069b290, unnamed); hand item 8304 (gems, 9186 or the item GameLogic+0xe8 holds, field unidentified); network flag 0x4000; the "`4(Backpack full)``" / "`!(item maxed)``" texts, which need tile-anchored text (TextManager::AddTextByTile) (review 2026-12-21, static + Rust tests)
+GameLogicComponent	OnActivateObject	0x140bb5ee0	0x140553300	0x1401a9bfc	partial	2	inventory.rs:304 can_fit	5.43 0x140bb5ee0 / 5.63 0x140553300 vs session.rs collect_object: one request per object (+0x14 stamp), face item 4260 refuses, Tile::IsCollidable(.., netID, world, true) on the object tile refuses, pants 7138 collect only gems, CanFitItem gate, object_collect.wav, type-11 packet with x+y+4 checksum (ported 2026-12-21). Display Box / Transmatter Field tiles need edit access unless super mod (ported 2026-12-21). Not ported: hand item 8304 (gems, 9186 or the item GameLogic+0xe8 holds, field unidentified); network flag 0x4000; the "`4(Backpack full)``" / "`!(item maxed)``" texts, which need tile-anchored text (TextManager::AddTextByTile) (review 2026-12-21, static + Rust tests)
 GameLogicComponent	OnActivatePVENPCManager	0x140bb63d0	0x140553800?			0		
 GameLogicComponent	OnAdd	0x140bb6430	0x140553860	0x1401a33a4		0		
 GameLogicComponent	OnAddNotification	0x140bbbc90	0x140558ba0			0		
@@ -16721,7 +16721,7 @@ Tile	IsDeathTrapWall	0x140cccd40	0x140699e70		missing	0		5.43 0x140cccd40: items
 Tile	IsDimensionBlock	0x140cccd60				0		
 Tile	IsDisguisable	0x140cccd70				0		
 Tile	IsDisguisableBackground	0x140ccce30				0		
-Tile	IsDisplayBox	0x140ccced0	0x14069a000?			0		
+Tile	IsDisplayBox	0x140ccced0	0x14069a000?		covered	0		5.43 0x140ccced0 / 5.63 0x14069a000?: 5.63 14069a000 (read with capstone): the tile item, or its shadow item while disguised, is 1422 (Display Box) or 2488 (Transmatter Field). Rust checks the foreground in session.rs collect_object; the disguise shadow case is not modelled (review 2026-12-21, static)
 Tile	IsDonationBox	0x140cccf90				0		
 Tile	IsDoor	0x140cccfb0	0x14069a0e0?	0x14028ec90?	covered	2	interaction.rs:120 fist_tap_uses_door	5.43 0x140cccfb0: tile extra type 1. Rust interaction.rs 120 (review 2026-12-21, static)
 Tile	IsDressup	0x140cccfd0				0		
@@ -16762,7 +16762,7 @@ Tile	OperatingTableIsBed	0x140cce040	0x14069b150			0
 Tile	OperatingTableIsSurgEItem	0x140cce090	0x14069b1a0			0		
 Tile	PlantTree	0x140cce0e0	0x14069b1f0?	0x1402900b8?	partial	2	interaction.rs:245 tile_change_at	5.43 0x140cce0e0: optional shadow flag 8, Tile::Set(seed), fruit count, then SeedDiaryDataManager::OnItemSplicedOrPlanted for the seed or its random-grow items. Rust interaction.rs 245 plants on an empty foreground; the seed diary is a separate unported subsystem (review 2026-12-21, static)
 Tile	PlayerHasAccessToBreak	0x140cce170				0		
-Tile	PlayerHasAccessToEdit	0x140cce180	0x14069b290?	0x1402928b8?		0		
+Tile	PlayerHasAccessToEdit	0x140cce180	0x14069b290?	0x1402928b8?	covered	0		5.43 0x140cce180 / 5.63 0x14069b290?: 5.63 14069b290: the tile itself if it is a lock (extra kind 3), else its parent lock or the world lock (no lock at all: allowed), then TileExtra::HasKeyToLock. Rust world.rs can_edit (review 2026-12-21, static)
 Tile	PlayerHasAccessToEditNoLock	0x140cce250	0x14069b360?			0		
 Tile	PlayerIsActualOwner	0x140cce330	0x14069b440?	0x140292b78?		0		
 Tile	Print	0x140cce3d0	0x14069b4e0	0x14028f96c		0		

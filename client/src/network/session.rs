@@ -2993,8 +2993,8 @@ impl Session {
         // 5.63 OnActivateObject 0x140553300, in order: nothing while face item 4260 is worn
         // (clothing slot 4, native +8); nothing on a tile Tile::IsCollidable(.., netID, world, true) calls
         // solid for this player (jump-through, one-way and jump-down excluded); pants 7138 in
-        // slot 2 collects only gems. Not ported: the display-box access check (0x14069a000,
-        // 0x14069b290) and hand item 8304 in slot 5 (gems, 9186 or the item GameLogic+0xe8 names).
+        // slot 2 collects only gems. Not ported: hand item 8304 in slot 5 (gems, 9186 or the
+        // item GameLogic+0xe8 names).
         if player.clothing[4] == 4260 {
             return Ok(false);
         }
@@ -3003,6 +3003,16 @@ impl Session {
             return Ok(false);
         }
         if player.clothing[2] == 7138 && object.item != 112 {
+            return Ok(false);
+        }
+        // Then Tile::IsDisplayBox (5.63 14069a000: item 1422 Display Box or 2488 Transmatter
+        // Field) needs Tile::PlayerHasAccessToEdit (14069b290, the lock rule of can_edit)
+        // unless the local avatar is a super mod (+0x182, set by OnDataConfig). A disguised
+        // tile's shadow item is not modelled.
+        if matches!(world.tiles[tile_index].foreground, 1422 | 2488)
+            && !player.extra.is_super_mod
+            && !world.can_edit(tile_index, player.user_id)?
+        {
             return Ok(false);
         }
         // 5.63 OnActivateObject 1405534a9: PlayerItems::CanFitItem. On failure native puts
