@@ -1750,6 +1750,9 @@ impl Player {
         }
         // OnTileCreate (5.63 1403d9cc0) flies a crystal (56) to the tile like a seed.
         self.begin_build(tile, item, matches!(action, 19 | 56), effects);
+        if action == 56 {
+            effects.halve_flight();
+        }
     }
 
     /// Windows OnBuild1400b626c returns before entering the hand pose for seeds.

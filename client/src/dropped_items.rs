@@ -101,6 +101,13 @@ pub fn draw(
         let Some(item) = db.records.get(object.item as usize) else {
             continue;
         };
+        let gem;
+        let item = if item.action == 4 {
+            gem = crate::tile_visuals::gem_icon(item, object.amount.into());
+            &gem
+        } else {
+            item
+        };
         let factor = scale(object, now);
         // DrawObject's native early exit also suppresses the quantity label.
         if factor < 0.1 || hidden_in_container(world, db, object) {

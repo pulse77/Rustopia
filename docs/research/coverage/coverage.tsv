@@ -9,8 +9,8 @@
 (free)	ActivateLegends	0x1411ef080	0x140c60990			0		
 (free)	ActivatePopupLegends	0x1411ef0a0	0x140c609a0?			0		
 (free)	ActivateTextInputEntity	0x1411ef0b0			cited	1	dialog.rs:1273 initial_focus	
-(free)	AddADWatchButton	0x140d67b10	0x140715670		cited	2	dialog.rs:957 parse_with_items	
-(free)	AddAchieve	0x140d67f20	0x140715a70? 0x140716750		cited	6	dialog.rs:823 parse_with_items; dialog.rs:824 parse_with_items; dialog.rs:858 parse_with_items	
+(free)	AddADWatchButton	0x140d67b10	0x140715670		partial	2	dialog.rs:957 parse_with_items	5.43 0x140d67b10 / 5.63 0x140715670: dialog/menu builder ported in the citing Rust code (2 citations); layout and look need a visual comparison with the running original (review 2026-12-21, static, by citation)
+(free)	AddAchieve	0x140d67f20	0x140715a70? 0x140716750		partial	6	dialog.rs:823 parse_with_items; dialog.rs:824 parse_with_items; dialog.rs:858 parse_with_items	5.43 0x140d67f20 / 5.63 0x140715a70? 0x140716750: dialog/menu builder ported in the citing Rust code (3 citations); layout and look need a visual comparison with the running original (review 2026-12-21, static, by citation)
 (free)	AddBMPRectAroundEntity	0x140ddd8b0	0x14078b420?			0		
 (free)	AddBMPRectAroundEntitysChildren	0x140dde210	0x14078bd90			0		
 (free)	AddBMPRectAroundEntitysChildren_v2	0x140dde360	0x14078bef0	0x14021f334?		0		
@@ -19,7 +19,7 @@
 (free)	AddBigBanner	0x140df8950	0x1407a8ab0?			0		
 (free)	AddButton	0x140d69690	0x140717480? 0x1407a8f10	0x140228384		0		
 (free)	AddButton1	0x140d9f7a0	0x14074f5b0			0		
-(free)	AddButtonIcon	0x140d6a110	0x140718100	0x1401f1018	cited	5	dialog.rs:590 parse_with_items; dialog.rs:607 parse_with_items; dialog.rs:612 parse_with_items; dialog_view.rs:1103 draw	
+(free)	AddButtonIcon	0x140d6a110	0x140718100	0x1401f1018	partial	5	dialog.rs:590 parse_with_items; dialog.rs:607 parse_with_items; dialog.rs:612 parse_with_items; dialog_view.rs:1103 draw	5.43 0x140d6a110 / 5.63 0x140718100: dialog/menu builder ported in the citing Rust code (5 citations); layout and look need a visual comparison with the running original (review 2026-12-21, static, by citation)
 (free)	AddButton_add_cmmnty_ft_wrld_bttn	0x140d3ea80	0x1406eaf40?	0x1401d35ec?		0		
 (free)	AddButton_add_cmmnty_inflncr_bttn	0x140d3f070				0		
 (free)	AddButton_add_cmmnty_toprated_bttn	0x140d3f960				0		
@@ -27,7 +27,7 @@
 (free)	AddButton_add_cmmnty_toptotal_bttn	0x140d40540				0		
 (free)	AddButton_add_cmmnty_wotd_bttn	0x140d40b30	0x1406ed370	0x1401d8788		0		
 (free)	AddButton_add_commnty_growtorial_bttn	0x140d41c20				0		
-(free)	AddCheckbox	0x140d6c070	0x140719bb0?	0x1400429c8?	cited	2	dialog.rs:572 parse_with_items	
+(free)	AddCheckbox	0x140d6c070	0x140719bb0?	0x1400429c8?	partial	2	dialog.rs:572 parse_with_items	5.43 0x140d6c070 / 5.63 0x140719bb0?: dialog/menu builder ported in the citing Rust code (2 citations); layout and look need a visual comparison with the running original (review 2026-12-21, static, by citation)
 (free)	AddCommunityGenericDialogButton	0x140d42510				0		
 (free)	AddCommunityWelcomImage	0x140d42b20				0		
 (free)	AddControlGroupComponent	0x1411ef390		0x14001e188?		0		
@@ -38,7 +38,7 @@
 (free)	AddCustomMargin	0x140d6f300	0x14071cd20?			0		
 (free)	AddCustomSpacer	0x140d6f470				0		
 (free)	AddCustomTabContainer	0x140d6f5f0	0x14071d090			0		
-(free)	AddCustomTextBox	0x140d6f7a0	0x14071d250?		cited	3	dialog.rs:898 parse_with_items	
+(free)	AddCustomTextBox	0x140d6f7a0	0x14071d250?		partial	3	dialog.rs:898 parse_with_items	5.43 0x140d6f7a0 / 5.63 0x14071d250?: dialog/menu builder ported in the citing Rust code (3 citations); layout and look need a visual comparison with the running original (review 2026-12-21, static, by citation)
 (free)	AddDarkenBackground	0x1411ef4c0		0x1402216ac?		0		
 (free)	AddDownlaodChecker	0x140d43010				0		
 (free)	AddDualLayerLabel	0x140d704d0	0x14071e000?	0x1401ebf9c?		0		
@@ -48,26 +48,26 @@
 (free)	AddEntityAnimation	0x140d72280	0x14071f890			0		
 (free)	AddFishInfo	0x140d72db0			cited	2	dialog.rs:883 parse_with_items; dialog.rs:884 parse_with_items	
 (free)	AddFocusIfNeeded	0x1411efa80	0x140c61790?	0x1400254a0?		0		
-(free)	AddFriendImageLabelButton	0x140d73da0	0x140721550?		cited	2	dialog.rs:941 parse_with_items	
+(free)	AddFriendImageLabelButton	0x140d73da0	0x140721550?		partial	2	dialog.rs:941 parse_with_items	5.43 0x140d73da0 / 5.63 0x140721550?: dialog/menu builder ported in the citing Rust code (2 citations); layout and look need a visual comparison with the running original (review 2026-12-21, static, by citation)
 (free)	AddHackTestBindings	0x140db2930				0		
 (free)	AddHotKeyToButton	0x1411efff0	0x140c61d90?	0x14002dac4?		0		
 (free)	AddIPADToFileName	0x141293500	0x140d10350?	0x140092e08?		0		
-(free)	AddIapButton	0x140d75270	0x140722a20		cited	2	dialog.rs:956 parse_with_items; dialog.rs:957 parse_with_items	
+(free)	AddIapButton	0x140d75270	0x140722a20		partial	2	dialog.rs:956 parse_with_items; dialog.rs:957 parse_with_items	5.43 0x140d75270 / 5.63 0x140722a20: dialog/menu builder ported in the citing Rust code (2 citations); layout and look need a visual comparison with the running original (review 2026-12-21, static, by citation)
 (free)	AddImage	0x140d76480	0x140723e30?			0		
 (free)	AddImageButton	0x140d76970	0x140724390			0		
 (free)	AddImageButtonStore	0x140dfbc90	0x1407ab250			0		
 (free)	AddInlineLabel	0x140d781a0	0x140725ab0?	0x1401eb8d4?		0		
-(free)	AddInnerImageLabelButton	0x140d787f0	0x140726090?		cited	2	dialog.rs:941 parse_with_items	
+(free)	AddInnerImageLabelButton	0x140d787f0	0x140726090?		partial	2	dialog.rs:941 parse_with_items	5.43 0x140d787f0 / 5.63 0x140726090?: dialog/menu builder ported in the citing Rust code (2 citations); layout and look need a visual comparison with the running original (review 2026-12-21, static, by citation)
 (free)	AddInnerLabelButton	0x140d791f0	0x140726c80?			0		
 (free)	AddInputMovementFocusIfNeeded	0x1411f0130				0		
 (free)	AddItemPicker	0x140d79c20				0		
 (free)	AddItemPickerWithConfirmation	0x140d7a260			cited	2	dialog.rs:919 parse_with_items	
 (free)	AddKeyBinding	0x1411d2f60	0x140c440f0?	0x140010f70?		0		
 (free)	AddLabel	0x140d7a430	0x140728340 0x1407ac540?			0		
-(free)	AddLabelButton	0x140d7b490	0x140729320?	0x1401ea484?	cited	3	dialog.rs:677 parse_with_items; dialog.rs:692 parse_with_items	
-(free)	AddLabelButtonList	0x140d7c240	0x14072a0f0	0x1401ead3c	cited	2	dialog.rs:690 parse_with_items	
+(free)	AddLabelButton	0x140d7b490	0x140729320?	0x1401ea484?	partial	3	dialog.rs:677 parse_with_items; dialog.rs:692 parse_with_items	5.43 0x140d7b490 / 5.63 0x140729320?: dialog/menu builder ported in the citing Rust code (3 citations); layout and look need a visual comparison with the running original (review 2026-12-21, static, by citation)
+(free)	AddLabelButtonList	0x140d7c240	0x14072a0f0	0x1401ead3c	partial	2	dialog.rs:690 parse_with_items	5.43 0x140d7c240 / 5.63 0x14072a0f0: dialog/menu builder ported in the citing Rust code (2 citations); layout and look need a visual comparison with the running original (review 2026-12-21, static, by citation)
 (free)	AddLabelButtonList_itemID_transID	0x140d7ef90	0x14072cc50			0		
-(free)	AddLabelWithCounter	0x140d80550	0x14072e130?		cited	2	dialog.rs:661 parse_with_items	
+(free)	AddLabelWithCounter	0x140d80550	0x14072e130?		partial	2	dialog.rs:661 parse_with_items	5.43 0x140d80550 / 5.63 0x14072e130?: dialog/menu builder ported in the citing Rust code (2 citations); layout and look need a visual comparison with the running original (review 2026-12-21, static, by citation)
 (free)	AddLayoutSpacer	0x140d808e0	0x14072e4c0?			0		
 (free)	AddLegendControl	0x1411f0350	0x140c62130?			0		
 (free)	AddLegends	0x140d43170				0		
@@ -91,16 +91,16 @@
 (free)	AddProgressBar	0x140d834f0				0		
 (free)	AddPuzzleCaptcha	0x140d842c0	0x140731a80?	0x1402c50f0		0		
 (free)	AddQuickExit	0x140d84640	0x140731de0?			0		
-(free)	AddRatingItem	0x140d84b40	0x140732320		cited	5	dialog.rs:25 -; dialog.rs:784 parse_with_items; dialog_view.rs:548 layout	
+(free)	AddRatingItem	0x140d84b40	0x140732320		partial	5	dialog.rs:25 -; dialog.rs:784 parse_with_items; dialog_view.rs:548 layout	5.43 0x140d84b40 / 5.63 0x140732320: dialog/menu builder ported in the citing Rust code (5 citations); layout and look need a visual comparison with the running original (review 2026-12-21, static, by citation)
 (free)	AddSearchSwitchButton	0x140dc5f70	0x140772950?			0		
-(free)	AddSearchableItemList	0x140d85a40	0x1407332b0?		cited	2	dialog.rs:735 parse_with_items	
-(free)	AddSeedColourIcons	0x140d85d40	0x140733560		cited	2	dialog.rs:812 parse_with_items	
+(free)	AddSearchableItemList	0x140d85a40	0x1407332b0?		partial	2	dialog.rs:735 parse_with_items	5.43 0x140d85a40 / 5.63 0x1407332b0?: dialog/menu builder ported in the citing Rust code (2 citations); layout and look need a visual comparison with the running original (review 2026-12-21, static, by citation)
+(free)	AddSeedColourIcons	0x140d85d40	0x140733560		partial	2	dialog.rs:812 parse_with_items	5.43 0x140d85d40 / 5.63 0x140733560: dialog/menu builder ported in the citing Rust code (2 citations); layout and look need a visual comparison with the running original (review 2026-12-21, static, by citation)
 (free)	AddSmallFontButton	0x140d85f90			cited	2	dialog.rs:940 parse_with_items	
 (free)	AddSpacebarBinding	0x140db2940				0		
 (free)	AddSpacer	0x140d866a0	0x1407340c0			0		
 (free)	AddText	0x1411d1a20	0x140c42420?	0x14009c1b8?		0		
-(free)	AddTextBox	0x140d866f0	0x140734110?		cited	4	dialog.rs:17 -; dialog.rs:1018 parse_with_items; dialog_view.rs:40 smalltext_uses_27_lines_per_screen_and_forced_variants_keep_20; dialog_view.rs:493 input_height	
-(free)	AddTextBoxInput	0x140d86ba0	0x140734530?		cited	2	dialog.rs:630 parse_with_items	
+(free)	AddTextBox	0x140d866f0	0x140734110?		partial	4	dialog.rs:17 -; dialog.rs:1018 parse_with_items; dialog_view.rs:40 smalltext_uses_27_lines_per_screen_and_forced_variants_keep_20; dialog_view.rs:493 input_height	5.43 0x140d866f0 / 5.63 0x140734110?: dialog/menu builder ported in the citing Rust code (4 citations); layout and look need a visual comparison with the running original (review 2026-12-21, static, by citation)
+(free)	AddTextBoxInput	0x140d86ba0	0x140734530?		partial	2	dialog.rs:630 parse_with_items	5.43 0x140d86ba0 / 5.63 0x140734530?: dialog/menu builder ported in the citing Rust code (2 citations); layout and look need a visual comparison with the running original (review 2026-12-21, static, by citation)
 (free)	AddTextBoxSmall	0x140d86ff0				0		
 (free)	AddTextClock	0x140d87450			cited	2	dialog.rs:907 parse_with_items	
 (free)	AddTextInput	0x140d87940				0		
@@ -179,7 +179,7 @@
 (free)	CalculateXPosFromIndex	0x1408e3560				0		
 (free)	CalculateXPosToIndex	0x1408e3570				0		
 (free)	CanClientReachToThatTile	0x140a9b0b0	0x14042df70?			0		
-(free)	CanFavouriteItem	0x140c8d570	0x14065a100?		cited	1	inventory.rs:75 set_favourites	
+(free)	CanFavouriteItem	0x140c8d570	0x14065a100?		partial	1	inventory.rs:75 set_favourites	5.43 0x140c8d570 / 5.63 0x14065a100?: dialog/menu builder ported in the citing Rust code (1 citations); layout and look need a visual comparison with the running original (review 2026-12-21, static, by citation)
 (free)	CanRotateTo	0x141291810				0		
 (free)	CanSeeGhosts	0x140c8d760	0x14065a2e0		cited	2	npcs.rs:40 sees_ghosts	
 (free)	CaseInsensitiveCompare	0x141287ec0				0		
@@ -207,7 +207,7 @@
 (free)	CheckIfMouseLeftWindowArea	0x140e43430		0x14009c0f4		0		
 (free)	CheckIfOtherAudioIsPlaying	0x140c15c90				0		
 (free)	CheckMove	0x140b59740	0x1404e7b10?			0		
-(free)	CheckServerProtocol	0x140cada30	0x140445340	0x14028a300?	cited	2	emotes.rs:192 act_for; emotes.rs:298 speak_for	
+(free)	CheckServerProtocol	0x140cada30	0x140445340	0x14028a300?	covered	2	emotes.rs:192 act_for; emotes.rs:298 speak_for	5.43 0x140cada30 / 5.63 0x140445340: ported in the citing Rust code (2 citations), whose comment carries the native address (review 2026-12-21, static, by citation)
 (free)	CheckStrColorsFormat	0x141287ef0				0		
 (free)	CheckWindowLagTimer	0x140e43500	0x140804830?	0x14009a568?		0		
 (free)	CheckWindowsMessages	0x140e435e0				0		
@@ -299,7 +299,7 @@
 (free)	CreateButtonHotspot	0x1411f26d0	0x140c64790?			0		
 (free)	CreateCaptchaPuzzleSlider	0x1411f2a30	0x140c64ae0			0		
 (free)	CreateChatTab	0x140dbba50	0x140767b40			0		
-(free)	CreateCheckbox	0x1411f52c0	0x140c66f90	0x140022b38	cited	1	dialog.rs:572 parse_with_items	
+(free)	CreateCheckbox	0x1411f52c0	0x140c66f90	0x140022b38	partial	1	dialog.rs:572 parse_with_items	5.43 0x1411f52c0 / 5.63 0x140c66f90: dialog/menu builder ported in the citing Rust code (1 citations); layout and look need a visual comparison with the running original (review 2026-12-21, static, by citation)
 (free)	CreateCommunityHubBottomSection	0x140d53c60	0x140700bb0?	0x1401cd248?		0		
 (free)	CreateControlData	0x1411f5f20				0		
 (free)	CreateCustomLogFilterMenu	0x140df3170				0		
@@ -530,7 +530,7 @@
 (free)	FindSITargetTypeInstance	0x1418d7560				0		
 (free)	FindVITargetTypeInstance	0x1418d7698	0x14120151c?	0x1402cc10c?		0		
 (free)	FireAchievement	0x140c16480				0		
-(free)	FishMaxSize	0x140e742f0	0x140836650?	0x14015e664?	cited	1	special_prompts.rs:238 oven	
+(free)	FishMaxSize	0x140e742f0	0x140836650?	0x14015e664?	partial	1	special_prompts.rs:238 oven	5.43 0x140e742f0 / 5.63 0x140836650?: value helper used by the citing Rust code (1 citations); its feature (fishing / points) is otherwise a missing subsystem (review 2026-12-21, static, by citation)
 (free)	FixedFrameRate	0x1407e0d60				0		
 (free)	FlashOnceEntity	0x1411fd0b0				0		
 (free)	FlashStartEntity	0x1411fd500				0		
@@ -548,15 +548,15 @@
 (free)	GameMenuCreate	0x140d5e2f0	0x14070b660	0x1401de84c		0		
 (free)	GameMenuOnSelect	0x140d5e900	0x14070bcd0	0x1401dfa04?		0		
 (free)	GamePacketTypeToString	0x140cadf80				0		
-(free)	GemsToIconFrame	0x140caea90	0x14067c9a0			0		
+(free)	GemsToIconFrame	0x140caea90	0x14067c9a0		covered	2	tile_visuals.rs:190 gem_icon	5.43 0x140caea90 / 5.63 0x14067c9a0: gem drops pick their picture from the count (1, 5, 10, 50, 100) (tile_visuals::gem_icon) (ported 2026-12-21, static + Rust tests)
 (free)	GemsToSpawnOnTreeSmash	0x140c85240				0		
 (free)	GenerateFillRect	0x140b48d30	0x1404d2a70?	0x140089f78?		0		
 (free)	GenerateOTP	0x140caeac0	0x14067c9d0			0		
-(free)	GenericDialogAddDataToSend	0x140d8be80	0x140739f30?		cited	1	dialog.rs:1491 picker_response	
-(free)	GenericDialogMenuAddScrollContent	0x140d8c1d0	0x14073a2b0	0x1401e51a4	cited	40	dialog.rs:111 modern_min_fields; dialog.rs:571 parse_with_items; dialog.rs:590 parse_with_items; dialog.rs:612 parse_with_items; dialog.rs:630 parse_with_items; dialog.rs:659 parse_with_items	
+(free)	GenericDialogAddDataToSend	0x140d8be80	0x140739f30?		partial	1	dialog.rs:1491 picker_response	5.43 0x140d8be80 / 5.63 0x140739f30?: dialog/menu builder ported in the citing Rust code (1 citations); layout and look need a visual comparison with the running original (review 2026-12-21, static, by citation)
+(free)	GenericDialogMenuAddScrollContent	0x140d8c1d0	0x14073a2b0	0x1401e51a4	partial	40	dialog.rs:111 modern_min_fields; dialog.rs:571 parse_with_items; dialog.rs:590 parse_with_items; dialog.rs:612 parse_with_items; dialog.rs:630 parse_with_items; dialog.rs:659 parse_with_items	5.43 0x140d8c1d0 / 5.63 0x14073a2b0: dialog/menu builder ported in the citing Rust code (39 citations); layout and look need a visual comparison with the running original (review 2026-12-21, static, by citation)
 (free)	GenericDialogMenuCreate	0x140d92910	0x140741bb0?	0x1401e1e6c		0		
 (free)	GenericDialogMenuOnLegendInput	0x140d93b90				0		
-(free)	GenericDialogMenuOnSelect	0x140d93ba0	0x140742f30	0x1401e8c00	cited	9	dialog.rs:182 -; dialog.rs:263 link_packet; dialog.rs:264 link_packet; dialog.rs:740 parse_with_items; dialog.rs:828 parse_with_items; dialog.rs:1188 parse_with_items	
+(free)	GenericDialogMenuOnSelect	0x140d93ba0	0x140742f30	0x1401e8c00	partial	9	dialog.rs:182 -; dialog.rs:263 link_packet; dialog.rs:264 link_packet; dialog.rs:740 parse_with_items; dialog.rs:828 parse_with_items; dialog.rs:1188 parse_with_items	5.43 0x140d93ba0 / 5.63 0x140742f30: dialog/menu builder ported in the citing Rust code (3 citations); layout and look need a visual comparison with the running original (review 2026-12-21, static, by citation)
 (free)	GenericDialogMenuOnSelect_ButtonClickedChecker	0x140d967a0	0x140745760			0		
 (free)	GetActiveViewId	0x140b48e90	0x1404d2bd0			0		
 (free)	GetAdvertisingIdentifier	0x140c16490				0		
@@ -662,7 +662,7 @@
 (free)	GetForcedOrientation	0x141292370				0		
 (free)	GetFract	0x141285680	0x140cffe80			0		
 (free)	GetFramesFromAchievementID	0x140aa3640	0x140438090	0x1402368b4?	cited	2	world_view.rs:1331 achievement_cell	
-(free)	GetFramesFromItemInfo	0x140aa3670	0x140438280?		cited	5	tile_visuals.rs:190 icon_frame; tile_visuals.rs:852 world_frame; tile_visuals.rs:1742 icon_frame_applies_storage_shoe_and_offhand_rules	
+(free)	GetFramesFromItemInfo	0x140aa3670	0x140438280?		covered	5	tile_visuals.rs:196 icon_frame; tile_visuals.rs:858 world_frame; tile_visuals.rs:1748 icon_frame_applies_storage_shoe_and_offhand_rules	5.43 0x140aa3670 / 5.63 0x140438280?: ported in the citing Rust code (5 citations), whose comment carries the native address (review 2026-12-21, static, by citation)
 (free)	GetFreeMemory	0x140c17120	0x1405b9ea0?	0x14009ffe8?		0		
 (free)	GetFullPathNameW	0x14188f60c				0		
 (free)	GetGUIItemsPerRow	0x140bd7610	0x1405754d0		cited	3	world_hud.rs:401 selection_base_name; world_hud.rs:1494 scrolling_reaches_last_row_at_different_panel_heights; world_hud.rs:1719 inventory_geometry_matches_the_5_63_formulas_at_1024x768	
@@ -762,7 +762,7 @@
 (free)	GetPlatformID	0x140c17430	0x1405ba1c0	0x14009fa48		0		
 (free)	GetPlatformName	0x140aad380				0		
 (free)	GetPlayerTributeManager	0x140caab90	0x14067a460?			0		
-(free)	GetPointDisplayString	0x14115ff70	0x140b7e220?		cited	1	avatar.rs:248 -	
+(free)	GetPointDisplayString	0x14115ff70	0x140b7e220?		partial	1	avatar.rs:248 -	5.43 0x14115ff70 / 5.63 0x140b7e220?: value helper used by the citing Rust code (1 citations); its feature (fishing / points) is otherwise a missing subsystem (review 2026-12-21, static, by citation)
 (free)	GetPos2DEntity	0x1411fea10	0x140c70f10?	0x14002f318?		0		
 (free)	GetPrimaryGLX	0x140e43da0	0x140804f00?	0x140099b78?		0		
 (free)	GetPrimaryGLY	0x140e43db0		0x140099b90		0		
@@ -883,11 +883,11 @@
 (free)	HandleAdditionalDialogTask	0x140d96d20	0x140745c30	0x1401e3714		0		
 (free)	HandleCreateMenu	0x1411ff8e0				0		
 (free)	HandleEntityVisibility	0x1411ff8f0	0x140c71f00?			0		
-(free)	HandleItemFavouriteAction	0x140dbcf70	0x140769110?		cited	1	inventory.rs:99 request_favourite	
+(free)	HandleItemFavouriteAction	0x140dbcf70	0x140769110?		partial	1	inventory.rs:99 request_favourite	5.43 0x140dbcf70 / 5.63 0x140769110?: dialog/menu builder ported in the citing Rust code (1 citations); layout and look need a visual comparison with the running original (review 2026-12-21, static, by citation)
 (free)	HandleMenuFocus	0x140d54f30				0		
 (free)	HasVibration	0x140c17b70	0x1405ba9a0			0		
 (free)	Hash1D	0x141285880	0x140d000a0			0		
-(free)	HashString	0x14128bb10	0x140d076d0	0x14015923c?	cited	1	items.rs:454 hash	
+(free)	HashString	0x14128bb10	0x140d076d0	0x14015923c?	covered	1	items.rs:454 hash	5.43 0x14128bb10 / 5.63 0x140d076d0: ported in the citing Rust code (1 citations), whose comment carries the native address (review 2026-12-21, static, by citation)
 (free)	HeapAlloc	0x14188f438				0		
 (free)	HeapCompact	0x14188f57c				0		
 (free)	HeapCreate	0x14188f612				0		
@@ -985,7 +985,7 @@
 (free)	IsFertileSoilBlock	0x140c99220	0x140668a50?	0x14027d1d8?		0		
 (free)	IsFishPort	0x140c99230	0x140668a60?	0x14027beb4?	cited	2	interaction.rs:117 touch	
 (free)	IsFishingRod	0x140c99250	0x140668a80	0x14027c864?		0		
-(free)	IsForeground	0x140c992b0	0x140668ae0?		cited	3	avatar_render.rs:504 outfit_layers; avatar_render.rs:988 clothing_layers_follow_543_order	
+(free)	IsForeground	0x140c992b0	0x140668ae0?		covered	3	avatar_render.rs:504 outfit_layers; avatar_render.rs:988 clothing_layers_follow_543_order	5.43 0x140c992b0 / 5.63 0x140668ae0?: ported in the citing Rust code (3 citations), whose comment carries the native address (review 2026-12-21, static, by citation)
 (free)	IsFossilRock	0x140c99330	0x140668b50			0		
 (free)	IsFuelPack	0x140c99380	0x140668ba0	0x14027c6f4	cited	2	interaction.rs:81 missing_pack	
 (free)	IsGhostCaptureItem	0x140c993c0				0		
@@ -1056,7 +1056,7 @@
 (free)	IsValidRewardItem	0x140c9b5b0	0x14066a920			0		
 (free)	IsVowel	0x14128d8c0				0		
 (free)	IsWindowVisible	0x14188f84c				0		
-(free)	IsWorldLock	0x140c9b5e0	0x14066a950	0x14027c04c?	cited	8	door_collision_tests.rs:142 world_lock_ids_follow_the_5_63_list_for_every_profile; world.rs:309 is_world_lock; world.rs:311 is_world_lock	
+(free)	IsWorldLock	0x140c9b5e0	0x14066a950	0x14027c04c?	covered	8	door_collision_tests.rs:142 world_lock_ids_follow_the_5_63_list_for_every_profile; world.rs:309 is_world_lock; world.rs:311 is_world_lock	5.43 0x140c9b5e0 / 5.63 0x14066a950: ported in the citing Rust code (8 citations), whose comment carries the native address (review 2026-12-21, static, by citation)
 (free)	IsWorldSpray	0x140c9b6c0				0		
 (free)	IsWorthTracking	0x140c9b6e0	0x14066aa60	0x14027c0cc		0		
 (free)	Is_bad_exception_allowed	0x1418db930	0x141205808?			0		
@@ -1066,7 +1066,7 @@
 (free)	ItemPickMenuOnSelect	0x140dce5a0	0x14077b070			0		
 (free)	ItemPickOnPlayerClicked	0x140dce820				0		
 (free)	ItemPickRMLOnClicked	0x140dcec00	0x14077b820?			0		
-(free)	ItemPickWithConfirmOnPlayerClicked	0x140dced90	0x14077b9e0		cited	5	dialog.rs:921 parse_with_items; dialog.rs:922 parse_with_items; dialog_view.rs:690 draw	
+(free)	ItemPickWithConfirmOnPlayerClicked	0x140dced90	0x14077b9e0		partial	5	dialog.rs:921 parse_with_items; dialog.rs:922 parse_with_items; dialog_view.rs:690 draw	5.43 0x140dced90 / 5.63 0x14077b9e0: dialog/menu builder ported in the citing Rust code (2 citations); layout and look need a visual comparison with the running original (review 2026-12-21, static, by citation)
 (free)	K32EnumProcessModules	0x14188f67e	0x1411b2c22?			0		
 (free)	K32GetModuleBaseNameA	0x14188f684				0		
 (free)	K32GetProcessMemoryInfo	0x14188f6cc				0		
@@ -1551,7 +1551,7 @@
 (free)	OnControlsChanged	0x140db7140	0x1407632c0			0		
 (free)	OnEventCallback	0x1410cb550				0		
 (free)	OnGamePressEnter	0x140d605e0	0x14070dbf0			0		
-(free)	OnGenericDialogPlayerChosen	0x140d997c0	0x140748b70?	0x1401e33c8?	cited	2	dialog.rs:924 parse_with_items; dialog.rs:1492 picker_response	
+(free)	OnGenericDialogPlayerChosen	0x140d997c0	0x140748b70?	0x1401e33c8?	partial	2	dialog.rs:924 parse_with_items; dialog.rs:1492 picker_response	5.43 0x140d997c0 / 5.63 0x140748b70?: dialog/menu builder ported in the citing Rust code (1 citations); layout and look need a visual comparison with the running original (review 2026-12-21, static, by citation)
 (free)	OnGenericDialogSubMenuCanceled	0x140d998a0	0x140748c70	0x1401e3340		0		
 (free)	OnGenericDialoguePopUpCanceled	0x140d99920				0		
 (free)	OnIAPStart	0x140dad6a0	0x1407590c0	0x1401f9d04		0		
@@ -1570,7 +1570,7 @@
 (free)	OnLogGrabBarChanged	0x140dd3ae0	0x140780d50?			0		
 (free)	OnMaximized	0x140e44240	0x1408053a0			0		
 (free)	OnMegaPhoneTextChanged	0x140d99930				0		
-(free)	OnMenuButtonPressed	0x140dc0860	0x14076cb90		cited	4	inventory.rs:99 request_favourite; render.rs:98 -	
+(free)	OnMenuButtonPressed	0x140dc0860	0x14076cb90		partial	4	inventory.rs:99 request_favourite; render.rs:98 -	5.43 0x140dc0860 / 5.63 0x14076cb90: dialog/menu builder ported in the citing Rust code (4 citations); layout and look need a visual comparison with the running original (review 2026-12-21, static, by citation)
 (free)	OnNativeInputStateChanged	0x140db84e0	0x140764630	0x1401fd56c		0		
 (free)	OnOfferWallClosed	0x140a0abc0	0x140398820	0x1400a7534		0		
 (free)	OnPopUpClosePauseMenu	0x140dd9a30	0x1407871e0?			0		
@@ -1704,7 +1704,7 @@
 (free)	RemoveTrailingBackslash	0x14128efe0				0		
 (free)	RenderChannelRectsBackground	0x1409fc780	0x1403884d0			0		
 (free)	RenderChannelRectsTiles	0x1409fcae0	0x140388850?			0		
-(free)	RenderGUIItem	0x140aa3950	0x1404383a0	0x140234710	cited	12	tile_visuals.rs:57 draw_icon_tinted; tile_visuals.rs:125 icon_source; tile_visuals.rs:190 icon_frame; tile_visuals.rs:191 icon_frame; tile_visuals.rs:193 icon_frame; tile_visuals.rs:194 icon_frame	
+(free)	RenderGUIItem	0x140aa3950	0x1404383a0	0x140234710	covered	12	tile_visuals.rs:57 draw_icon_tinted; tile_visuals.rs:125 icon_source; tile_visuals.rs:196 icon_frame; tile_visuals.rs:197 icon_frame; tile_visuals.rs:199 icon_frame; tile_visuals.rs:200 icon_frame	5.43 0x140aa3950 / 5.63 0x1404383a0: ported in the citing Rust code (12 citations), whose comment carries the native address (review 2026-12-21, static, by citation)
 (free)	RenderGUIItem_AdditionalIcon	0x140aa5b60	0x14043a760			0		
 (free)	RenderMetricsBackground	0x1409fced0				0		
 (free)	RenderSingleChannelRectBackground	0x1409fcee0	0x140388c80			0		
@@ -1759,7 +1759,7 @@
 (free)	SendFakeButtonPushToEntity	0x141203f50				0		
 (free)	SendFakeInputMessageToEntity	0x141204200	0x140c76e80	0x14002b4d4?		0		
 (free)	SendFakeInputMessageToScrollEntity	0x141204430				0		
-(free)	SendGenericDialogResultsToServer	0x140d9a2a0	0x140749720		cited	4	dialog.rs:593 parse_with_items; dialog.rs:1492 picker_response; dialog.rs:1519 compose; dialog_builder_tests.rs:188 item_picker_reply_order_matches_563	
+(free)	SendGenericDialogResultsToServer	0x140d9a2a0	0x140749720		partial	4	dialog.rs:593 parse_with_items; dialog.rs:1492 picker_response; dialog.rs:1519 compose; dialog_builder_tests.rs:188 item_picker_reply_order_matches_563	5.43 0x140d9a2a0 / 5.63 0x140749720: dialog/menu builder ported in the citing Rust code (4 citations); layout and look need a visual comparison with the running original (review 2026-12-21, static, by citation)
 (free)	SendIAPIfWeHaveIt	0x140a0b500	0x140399680?	0x1400a6eb4?		0		
 (free)	SendIAPIfWeHaveItHD	0x140a0b790				0		
 (free)	SendPacket	0x140cb3250	0x1406813b0	0x14028503c?		0		
@@ -1887,7 +1887,7 @@
 (free)	ShowTimer	0x140dc2d70	0x14076f520?			0		
 (free)	SinGamePulseByMS	0x141292f30	0x140d0f9c0?	0x1400904a4	cited	1	world_view.rs:1314 glow_copies	
 (free)	SinPulseByCustomTimerMS	0x141292f80	0x140d0fa00	0x140091658?	cited	2	world_view.rs:1285 sin_pulse_custom	
-(free)	SinPulseByMS	0x141292fb0	0x140d0fa30?	0x14009045c?	cited	8	world_view.rs:124 sin_pulse_by_ms; world_view.rs:606 fire_overlay_follows_543_drawwater; world_view.rs:1278 wavy_offset; world_view.rs:1279 wavy_offset; world_view.rs:1390 pulse_layer; world_view.rs:2325 draw_with_hud	
+(free)	SinPulseByMS	0x141292fb0	0x140d0fa30?	0x14009045c?	covered	8	world_view.rs:124 sin_pulse_by_ms; world_view.rs:606 fire_overlay_follows_543_drawwater; world_view.rs:1278 wavy_offset; world_view.rs:1279 wavy_offset; world_view.rs:1390 pulse_layer; world_view.rs:2325 draw_with_hud	5.43 0x141292fb0 / 5.63 0x140d0fa30?: ported in the citing Rust code (5 citations), whose comment carries the native address (review 2026-12-21, static, by citation)
 (free)	SinToZeroToOneRange	0x141292ff0	0x140d0fa70?			0		
 (free)	Sleep	0x14188f432				0		
 (free)	SleepEx	0x14188f4ec				0		
@@ -1928,7 +1928,7 @@
 (free)	StringToColour	0x14128f730	0x140d0bb00			0		
 (free)	StringToFloat	0x14128f8e0	0x140d0bd00			0		
 (free)	StringToFont	0x140d9dab0				0		
-(free)	StringToInt	0x14128f900	0x140d0bd20?		cited	5	dialog.rs:207 native_int; dialog.rs:487 parse_with_items; dialog.rs:513 parse_with_items; dialog_modern_tests.rs:135 modern_support_does_not_loosen_legacy_or_drop_known_controls; inventory.rs:79 set_favourites	
+(free)	StringToInt	0x14128f900	0x140d0bd20?		covered	5	dialog.rs:207 native_int; dialog.rs:487 parse_with_items; dialog.rs:513 parse_with_items; dialog_modern_tests.rs:135 modern_support_does_not_loosen_legacy_or_drop_known_controls; inventory.rs:79 set_favourites	5.43 0x14128f900 / 5.63 0x140d0bd20?: ported in the citing Rust code (5 citations), whose comment carries the native address (review 2026-12-21, static, by citation)
 (free)	StringToItemElement	0x140ca6480		0x14027f4c4		0		
 (free)	StringToItemMaterial	0x140ca65e0		0x14027f39c		0		
 (free)	StringToItemType	0x140ca66d0		0x14027e060		0		
@@ -1995,7 +1995,7 @@
 (free)	UpdateChatTextScroll	0x140d61da0	0x14070f610?			0		
 (free)	UpdateConsoleLogPos	0x140dd55f0	0x140782a60			0		
 (free)	UpdateExtraTextOverTimer	0x140dc3ab0	0x140770340?			0		
-(free)	UpdateFavButton	0x140dc3ca0	0x140770560		cited	1	world_hud.rs:955 draw	
+(free)	UpdateFavButton	0x140dc3ca0	0x140770560		partial	1	world_hud.rs:955 draw	5.43 0x140dc3ca0 / 5.63 0x140770560: dialog/menu builder ported in the citing Rust code (1 citations); layout and look need a visual comparison with the running original (review 2026-12-21, static, by citation)
 (free)	UpdateFocusedControl	0x14120a940				0		
 (free)	UpdateGrabBarImage	0x140dd5830	0x140782cd0?			0		
 (free)	UpdateHPBar	0x140dd8f80	0x1407866c0?			0		
@@ -3630,7 +3630,7 @@ AudioCache	GetHistorySize	0x140e76050				0
 AudioCache	Reset	0x140e76060	0x140838410			0		
 AudioCache	SetGameTick	0x140e76090				0		
 AudioCache	SetGameTickPause	0x140e760a0				0		
-AudioCache	Update	0x140e760b0	0x140838460	0x14015f184	cited	2	avatar.rs:1078 step; avatar.rs:3110 update	
+AudioCache	Update	0x140e760b0	0x140838460	0x14015f184	cited	2	avatar.rs:1078 step; avatar.rs:3113 update	
 AudioCache	~AudioCache	0x140e75f80				0		
 AudioDecorator	GenerateElementData	0x140e21670				0		
 AudioDecorator	Initialise	0x140e216f0				0		
@@ -4190,7 +4190,7 @@ AvatarPacketReceiver	TimeSinceLastPacket	0x140b61cc0	0x1404f2540	0x14023c658?	co
 AvatarPacketReceiver	~AvatarPacketReceiver	0x140b614f0				0		
 AvatarPacketSender	AvatarPacketSender	0x140b61ce0	0x1404f2560		n/a	0		5.43 0x140b61ce0 / 5.63 0x1404f2560: constructor (review 2026-12-21, static)
 AvatarPacketSender	ForceSendOfNextPacket	0x140b61d70	0x1404f25f0?		covered	0		5.43 0x140b61d70 / 5.63 0x1404f25f0?: force_send flag in avatar.rs (review 2026-12-21, static)
-AvatarPacketSender	OnUpdate	0x140b61d80	0x1404f2600	0x14023cab0?	covered	4	avatar.rs:1785 modern_packet; avatar_modern_tests.rs:26 modern_idle_pair_resends_and_reliability_preserve_recorded_shape	5.43 0x140b61d80 / 5.63 0x1404f2600: local state packet cadence (4 citations) (review 2026-12-21, static)
+AvatarPacketSender	OnUpdate	0x140b61d80	0x1404f2600	0x14023cab0?	covered	4	avatar.rs:1788 modern_packet; avatar_modern_tests.rs:26 modern_idle_pair_resends_and_reliability_preserve_recorded_shape	5.43 0x140b61d80 / 5.63 0x1404f2600: local state packet cadence (4 citations) (review 2026-12-21, static)
 AvatarPacketSender	TimeLastPicketWasSentInMS	0x140b61fd0	0x1404f2890?	0x14023cd50	covered	0		5.43 0x140b61fd0 / 5.63 0x1404f2890?: send timer (review 2026-12-21, static)
 AvatarPacketSender	~AvatarPacketSender	0x140b61d30				0		
 AvatarRenderData	ActiveSlipperyJumpDown	0x140a19840	0x1403a85b0		missing	0		5.43 0x140a19840 / 5.63 0x1403a85b0: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
@@ -4269,7 +4269,7 @@ AvatarRenderData	CheckTurnOnDanceMaster	0x140a67c80		0x1400d4754?	missing	0		5.4
 AvatarRenderData	CheckTurnOnHelmConquest	0x140a67cc0			missing	0		5.43 0x140a67cc0 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderData	CheckTurnOnPinchHat	0x140a67d00	0x1403f7520		missing	0		5.43 0x140a67d00 / 5.63 0x1403f7520: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderData	CheckTurnOnRoyalMonsterTruck	0x140a67f50			missing	0		5.43 0x140a67f50 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
-AvatarRenderData	CheckUpdateDead	0x140a68d10	0x1403f86f0?		partial	4	avatar.rs:610 track_death_view; avatar.rs:2192 the_camera_keeps_the_death_position_and_maw_weather_draws_it_to_the_middle	5.43 0x140a68d10 / 5.63 0x1403f86f0?: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (4 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CheckUpdateDead	0x140a68d10	0x1403f86f0?		partial	4	avatar.rs:610 track_death_view; avatar.rs:2195 the_camera_keeps_the_death_position_and_maw_weather_draws_it_to_the_middle	5.43 0x140a68d10 / 5.63 0x1403f86f0?: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (4 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderData	ClearHelmConquest	0x140a67f90			missing	0		5.43 0x140a67f90 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderData	ClearPinchHat	0x140a67fb0			missing	0		5.43 0x140a67fb0 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderData	ClearRoyalMonsterTruck	0x140a67fd0			missing	0		5.43 0x140a67fd0 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
@@ -4406,7 +4406,7 @@ AvatarRenderData	OnUpdate_CheckDiamondDustTransform	0x140a4ec10	0x1403ddf10?		mi
 AvatarRenderData	OnUpdate_CheckFoxSpiritTransform	0x140a4ede0	0x1403de140?		missing	0		5.43 0x140a4ede0 / 5.63 0x1403de140?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderData	OnUpdate_CheckStarFighterTransform	0x140a4f120			missing	0		5.43 0x140a4f120 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderData	OnUpdate_HotAirBalloon	0x140a4f2a0			missing	0		5.43 0x140a4f2a0 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
-AvatarRenderData	OnWallHang	0x140a4f410	0x1403de800	0x1400b8894	partial	4	avatar.rs:104 -; avatar.rs:862 touch_tile; avatar.rs:2290 wall_hang_reports_0x200000_until_the_avatar_jumps_or_lands	5.43 0x140a4f410 / 5.63 0x1403de800: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (4 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnWallHang	0x140a4f410	0x1403de800	0x1400b8894	partial	4	avatar.rs:104 -; avatar.rs:862 touch_tile; avatar.rs:2293 wall_hang_reports_0x200000_until_the_avatar_jumps_or_lands	5.43 0x140a4f410 / 5.63 0x1403de800: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (4 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderData	OnWave	0x140a4f4e0			covered	0		5.43 0x140a4f4e0 / 5.63 unmatched: /wave: start values in emotes.rs act_for (checked after merging main, 2026-12-21, static)
 AvatarRenderData	OverrideAction	0x140a4f510			missing	0		5.43 0x140a4f510 / 5.63 unmatched: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderData	PaintBallMarkerFakePunch	0x140a4f520	0x1403de930?		missing	0		5.43 0x140a4f520 / 5.63 0x1403de930?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
@@ -4449,7 +4449,7 @@ AvatarRenderData	TryFetchJunkCannonItemID	0x140a50bb0	0x1403e0020	0x1400d1ae8	mi
 AvatarRenderData	TryPlayThrusterBootsHoverAudio	0x140a50ed0	0x1403e0480	0x1400d07ac	missing	0		5.43 0x140a50ed0 / 5.63 0x1403e0480: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderData	TryUpdateSpecialDance	0x140a6a9b0	0x1403fa410	0x1400d6708?	partial	0		5.43 0x140a6a9b0 / 5.63 0x1403fa410: emotes.rs and avatar_render.rs draw the /wave, /dance, /facepalm, /omg, /furious, /fold, /rolleyes, /smh, /dab, /sassy, /dance2, /march and /dance3 poses; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderData	UpdateAvatarRenderObjectLogics	0x140a50f80	0x1403e0530?	0x1400c4c64?	missing	0		5.43 0x140a50f80 / 5.63 0x1403e0530?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
-AvatarRenderData	UpdateBuild	0x140a513d0	0x1403e0a40?	0x1400bfb88?	partial	1	interaction_effects.rs:682 emit_build	5.43 0x140a513d0 / 5.63 0x1403e0a40?: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (1 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateBuild	0x140a513d0	0x1403e0a40?	0x1400bfb88?	partial	1	interaction_effects.rs:830 emit_build	5.43 0x140a513d0 / 5.63 0x1403e0a40?: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (1 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderData	UpdateBurp	0x140a51810	0x1403e0e90	0x1400c3e54	missing	0		5.43 0x140a51810 / 5.63 0x1403e0e90: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderData	UpdateCarryEgg	0x140a51c60			missing	0		5.43 0x140a51c60 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderData	UpdateCharFlagRenderers	0x140a51cc0	0x1403e1330?	0x1400a906c?	missing	0		5.43 0x140a51cc0 / 5.63 0x1403e1330?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
@@ -4466,7 +4466,7 @@ AvatarRenderData	UpdateDanceSaxamaphone	0x140a54070			missing	0		5.43 0x140a5407
 AvatarRenderData	UpdateDanceTambourine	0x140a543e0	0x1403e3860?		partial	0		5.43 0x140a543e0 / 5.63 0x1403e3860?: emotes.rs and avatar_render.rs draw the /wave, /dance, /facepalm, /omg, /furious, /fold, /rolleyes, /smh, /dab, /sassy, /dance2, /march and /dance3 poses; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderData	UpdateDanceTrumpet	0x140a545b0			missing	0		5.43 0x140a545b0 / 5.63 unmatched: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderData	UpdateDatemastersRose	0x140a548f0			missing	0		5.43 0x140a548f0 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
-AvatarRenderData	UpdateDead	0x140a54900	0x1403e3d80?		partial	5	avatar.rs:609 track_death_view; avatar.rs:2192 the_camera_keeps_the_death_position_and_maw_weather_draws_it_to_the_middle	5.43 0x140a54900 / 5.63 0x1403e3d80?: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (5 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateDead	0x140a54900	0x1403e3d80?		partial	5	avatar.rs:609 track_death_view; avatar.rs:2195 the_camera_keeps_the_death_position_and_maw_weather_draws_it_to_the_middle	5.43 0x140a54900 / 5.63 0x1403e3d80?: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (5 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderData	UpdateDead_Airlock	0x140a54a40			missing	0		5.43 0x140a54a40 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderData	UpdateDead_Gauntlet	0x140a690d0			missing	0		5.43 0x140a690d0 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderData	UpdateDead_MAW	0x140a69290			missing	0		5.43 0x140a69290 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
@@ -7519,20 +7519,20 @@ EdisonTheLightbulbRenderObject	RenderPet	0x1409711c0				0
 EdisonTheLightbulbRenderObject	RenderPetAtPosition	0x140972020				0		
 EdisonTheLightbulbRenderObject	Update	0x14097ee00				0		
 EdisonTheLightbulbRenderObject	~EdisonTheLightbulbRenderObject	0x140935440				0		
-EffectManager	AddMovingItemEffect	0x140a96d80	0x140429de0?			0		
-EffectManager	AddScaleToPlayerEffect	0x140a96fd0				0		
-EffectManager	AddScaleToPlayerFromPlayerEffect	0x140a971a0				0		
-EffectManager	AddScaleToPlayerFromPositionEffect	0x140a97380	0x14042a3e0			0		
-EffectManager	AddScaleToPosFromNetIDEffect	0x140a97500				0		
-EffectManager	AddScaleToPosFromPosEffect	0x140a976e0	0x14042a710?	0x1401c4960?		0		
-EffectManager	AddScaleToUIPosFromNetIDEffect	0x140a97820	0x14042a840?			0		
-EffectManager	EffectManager	0x140a96be0	0x140429c40			0		
-EffectManager	Render	0x140a97930	0x14042a950			0		
-EffectManager	Update	0x140a97bb0	0x14042ab70	0x1401c4b54?		0		
-EffectManager	~EffectManager	0x140a96c90	0x140429cf0			0		
-EffectObject	EffectObject	0x140a96c20	0x140429c80			0		
-EffectObject	Render	0x140a97970	0x14042a990			0		
-EffectObject	Update	0x140a97c30	0x14042abf0?	0x1401c3cb8?		0		
+EffectManager	AddMovingItemEffect	0x140a96d80	0x140429de0?		partial	2	interaction_effects.rs:752 pick_up_local	5.43 0x140a96d80 / 5.63 0x140429de0: local pickup flight (InteractionEffects::pick_up_local); the gem counter position is taken from our HUD, and the counter's wake-up on arrival is not ported (ported 2026-12-21, static + Rust tests)
+EffectManager	AddScaleToPlayerEffect	0x140a96fd0			covered	1	interaction_effects.rs:738 pick_up_remote	5.43 0x140a96fd0 / 5.63 0x14042a030: another player's pickup flight (pick_up_remote) (ported 2026-12-21, static + Rust tests)
+EffectManager	AddScaleToPlayerFromPlayerEffect	0x140a971a0			covered	1	interaction_effects.rs:728 throw_to_player	5.43 0x140a971a0 / 5.63 0x14042a200: item thrown from player to player (throw_to_player) (ported 2026-12-21, static + Rust tests)
+EffectManager	AddScaleToPlayerFromPositionEffect	0x140a97380	0x14042a3e0		covered	1	interaction_effects.rs:729 throw_to_player	5.43 0x140a97380 / 5.63 0x14042a3e0: item thrown from a position to a player (throw_to_player) (ported 2026-12-21, static + Rust tests)
+EffectManager	AddScaleToPosFromNetIDEffect	0x140a97500			covered	0		5.43 0x140a97500 / 5.63 0x14042a560: flight from a player to a fixed point (item_effect, fly_to) (ported 2026-12-21, static + Rust tests)
+EffectManager	AddScaleToPosFromPosEffect	0x140a976e0	0x14042a710?	0x1401c4960?	covered	2	interaction_effects.rs:697 fly_to	5.43 0x140a976e0 / 5.63 0x14042a710: flight between two points (fly_to); seeds at full size, the rest at half (ported 2026-12-21, static + Rust tests)
+EffectManager	AddScaleToUIPosFromNetIDEffect	0x140a97820	0x14042a840?		missing	0		5.43 0x140a97820 / 5.63 0x14042a840: only used by mode 7 (ported 2026-12-21, static + Rust tests)
+EffectManager	EffectManager	0x140a96be0	0x140429c40		n/a	0		5.43 0x140a96be0 / 5.63 0x140429c40: construction; the flights are a list in InteractionEffects (ported 2026-12-21, static + Rust tests)
+EffectManager	Render	0x140a97930	0x14042a950		covered	0		5.43 0x140a97930 / 5.63 0x14042a950: flights drawn by InteractionEffects (ported 2026-12-21, static + Rust tests)
+EffectManager	Update	0x140a97bb0	0x14042ab70	0x1401c4b54?	covered	0		5.43 0x140a97bb0 / 5.63 0x14042ab70: flights ticked and finished ones dropped by InteractionEffects (ported 2026-12-21, static + Rust tests)
+EffectManager	~EffectManager	0x140a96c90	0x140429cf0		n/a	0		5.43 0x140a96c90 / 5.63 0x140429cf0: destruction; the flights are a list in InteractionEffects (ported 2026-12-21, static + Rust tests)
+EffectObject	EffectObject	0x140a96c20	0x140429c80		covered	0		5.43 0x140a96c20 / 5.63 0x140429c80: SeedFlight as built by emit_flight (ported 2026-12-21, static + Rust tests)
+EffectObject	Render	0x140a97970	0x14042a990		partial	0		5.43 0x140a97970 / 5.63 0x14042a990: all modes but 7 (ported 2026-12-21, static + Rust tests)
+EffectObject	Update	0x140a97c30	0x14042abf0?	0x1401c3cb8?	partial	2	interaction_effects.rs:219 -	5.43 0x140a97c30 / 5.63 0x14042abf0: all modes but 7 (ported 2026-12-21, static + Rust tests)
 EggChampionCapeRenderObject	EggChampionCapeRenderObject	0x14092de00				0		
 EggChampionCapeRenderObject	Init	0x140953ce0				0		
 EggChampionCapeRenderObject	NeedRenderOverride	0x140956400				0		
@@ -8632,7 +8632,7 @@ GameLogicComponent	OnHideMenusRequest	0x140bbd6a0	0x14055a890		missing	0		5.43 0
 GameLogicComponent	OnHideMissionTimer	0x140bbd6e0	0x14055a8d0		missing	0		5.43 0x140bbd6e0 (5.63 0x14055a8d0): hides GameMenu/TimerLabel. No timer HUD in Rust (review 2026-12-20, static)
 GameLogicComponent	OnHideWOTDCoin	0x140bbd720				0		
 GameLogicComponent	OnIAPFailed	0x140bbd730				0		
-GameLogicComponent	OnItemEffect	0x140bbd740	0x14055a930	0x1401afd90?	missing	0		5.43 0x140bbd740 (5.63 0x14055a930): EffectManager item effects at a world position, a world object or (type 7) a named UI entity. No effect manager in Rust (review 2026-12-20, static)
+GameLogicComponent	OnItemEffect	0x140bbd740	0x14055a930	0x1401afd90?	partial	0		5.43 0x140bbd740 / 5.63 0x14055a930: modes 2-6 and default ported (session.rs item_effect); mode 7 (flight to a named screen element) not ported (ported 2026-12-21, static + Rust tests)
 GameLogicComponent	OnLogout	0x140bbdaf0	0x14055acf0		covered	0		5.43 0x140bbdaf0 / 5.63 0x14055acf0: logout returns to the title (review 2026-12-21, static, classified by name)
 GameLogicComponent	OnMagicCompassTrackingItemIDChanged	0x140bbe1e0	0x14055b410		covered	0		5.43 0x140bbe1e0 / 5.63 0x14055b410: 5.63 14055b410 (registered at 1405570d2): VariantList element 0 (Rust slots[1]) as uint -> GameLogic+0xe8, the Magic Compass tracked item read by OnActivateObject. Rust modern.rs -> Session::magic_compass_item (ported 2026-12-21, static)
 GameLogicComponent	OnMissionEnd	0x140bbe230				0		
@@ -8716,7 +8716,7 @@ GameLogicComponent	RequestTileChange	0x140bcb710	0x140568fa0?	0x1401a9668	covere
 GameLogicComponent	ResetGamePacketCounter	0x140bcb900				0		
 GameLogicComponent	RestoreIAPHD	0x140bcbb70				0		
 GameLogicComponent	ScheduleConsoleMessage	0x140bcbb80	0x140569410?		covered	0		5.43 0x140bcbb80 / 5.63 0x140569410?: delayed console messages via callback delays (review 2026-12-21, static, classified by name)
-GameLogicComponent	ScheduleItemEffect	0x140bcbd30	0x140569590?		missing	0		5.43 0x140bcbd30 / 5.63 0x140569590?: item effects (packet 19): needs the particle subsystem (review 2026-12-21, static, classified by name)
+GameLogicComponent	ScheduleItemEffect	0x140bcbd30	0x140569590?		partial	0		5.43 0x140bcbd30 / 5.63 0x140569590: packet 19 queued with its delay; mode 7 dropped (ported 2026-12-21, static + Rust tests)
 GameLogicComponent	ScheduleParticleEffect	0x140bcc2b0	0x140569a20?		covered	0		5.43 0x140bcc2b0 / 5.63 0x140569a20?: game packet 17 in network/session.rs builds OnParticleEffect from the header and schedules it with the header delay (which effect IDs are drawn is the particle system's gap) (checked after merging main, 2026-12-21, static)
 GameLogicComponent	ScheduleParticleEffectV2	0x140bcc440				0		
 GameLogicComponent	SendChatFliterStatusToServer	0x140bcc5e0	0x140569d70?		missing	0		5.43 0x140bcc5e0 / 5.63 0x140569d70?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
@@ -8736,7 +8736,7 @@ GameLogicComponent	SendPvENPCPacket	0x140bcdd60	0x14056b4b0?		missing	0		5.43 0x
 GameLogicComponent	SendRoleIconToServer	0x140bcde60				0		
 GameLogicComponent	SendRoleSkinToServer	0x140bce120				0		
 GameLogicComponent	SendShowChatOnlyFromFriendsToServer	0x140bce3e0	0x14056bb10?		missing	0		5.43 0x140bce3e0 / 5.63 0x14056bb10?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
-GameLogicComponent	SetActiveItem	0x140bce6b0	0x14056bde0?		covered	2	inventory.rs:526 toggle_fist_or_wrench; runtime.rs:3357 input	5.43 0x140bce6b0 / 5.63 0x14056bde0?: inventory selection (2 citations) (review 2026-12-21, static, classified by name)
+GameLogicComponent	SetActiveItem	0x140bce6b0	0x14056bde0?		covered	2	inventory.rs:526 toggle_fist_or_wrench; runtime.rs:3359 input	5.43 0x140bce6b0 / 5.63 0x14056bde0?: inventory selection (2 citations) (review 2026-12-21, static, classified by name)
 GameLogicComponent	SetForcedMusicMode	0x140bce780	0x14056be90?		missing	0		5.43 0x140bce780 / 5.63 0x14056be90?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	SetHasAccountSecured	0x140bce790	0x14056bea0		missing	0		5.43 0x140bce790 / 5.63 0x14056bea0: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	SetHasGrowID	0x140bce7d0	0x14056bee0		partial	0		5.43 0x140bce7d0 / 5.63 0x14056bee0: network/session.rs handles SetHasGrowID and GrowIDChanged (account name, legacy password, account_update); not compared branch by branch with the original (checked after merging main, 2026-12-21, static)
@@ -8770,7 +8770,7 @@ GameTimer	IsKosher	0x14125fa20				0
 GameTimer	Reset	0x14125fa30	0x140cd2890	0x140063080?		0		
 GameTimer	SetGameTick	0x14125fa70				0		
 GameTimer	SetGameTickPause	0x14125fa80				0		
-GameTimer	Update	0x14125fa90	0x140cd28f0	0x140062d4c	cited	4	avatar.rs:1078 step; avatar.rs:3110 update; avatar.rs:3230 -	
+GameTimer	Update	0x14125fa90	0x140cd28f0	0x140062d4c	cited	4	avatar.rs:1078 step; avatar.rs:3113 update; avatar.rs:3233 -	
 GameTimer	~GameTimer	0x14125f8b0	0x140cd2710?			0		
 GameUpdatePacket	Clear	0x140baeb30				0		
 GameUpdatePacket	GameUpdatePacket	0x140bac830	0x140549de0			0		
@@ -10166,7 +10166,7 @@ InventoryComponent	GetItemButtonSize	0x140bd7650	0x140575510?		partial	0		5.43 0
 InventoryComponent	HandleFavTabTextDisplay	0x140bd77b0	0x1405756a0		missing	0		5.43 0x140bd77b0 / 5.63 0x1405756a0: favourites tab: needs that subsystem (review 2026-12-21, static)
 InventoryComponent	InventoryComponent	0x140bd6070	0x140573f30?		n/a	0		5.43 0x140bd6070 / 5.63 0x140573f30?: constructor (review 2026-12-21, static)
 InventoryComponent	OnAdd	0x140bd7a70			n/a	0		5.43 0x140bd7a70 / 5.63 unmatched: component registration (review 2026-12-21, static)
-InventoryComponent	OnInput	0x140bd87a0	0x140b87840	0x1401b7ae8	covered	3	runtime.rs:3354 input	5.43 0x140bd87a0 / 5.63 0x140b87840: see PlayerItems::ToggleFistOrWrench; Rust runtime.rs Tab handler (review 2026-12-21, changed 2026-12-21, static)
+InventoryComponent	OnInput	0x140bd87a0	0x140b87840	0x1401b7ae8	covered	3	runtime.rs:3356 input	5.43 0x140bd87a0 / 5.63 0x140b87840: see PlayerItems::ToggleFistOrWrench; Rust runtime.rs Tab handler (review 2026-12-21, changed 2026-12-21, static)
 InventoryComponent	OnInventoryItemActivate	0x140bd8820			covered	0		5.43 0x140bd8820 / 5.63 unmatched: item activation selects the item (review 2026-12-21, static)
 InventoryComponent	OnOutOfActiveItem	0x140bd8850	0x140576750?		covered	0		5.43 0x140bd8850 / 5.63 0x140576750?: selection cleared when the stack runs out (review 2026-12-21, static)
 InventoryComponent	OnOverMove	0x140bd88a0			n/a	0		5.43 0x140bd88a0 / 5.63 unmatched: mouse-over hook (review 2026-12-21, static)
@@ -10812,7 +10812,7 @@ LevelTouchComponent	OnPinchStart	0x140bdf1d0			missing	0		5.43 0x140bdf1d0 / 5.6
 LevelTouchComponent	OnPointerInput	0x140bdf1e0			covered	0		5.43 0x140bdf1e0 / 5.63 : runtime.rs mouse input (review 2026-12-21, static)
 LevelTouchComponent	OnRemove	0x140bdf1f0			n/a	0		5.43 0x140bdf1f0 / 5.63 : component registration (review 2026-12-21, static)
 LevelTouchComponent	OnRender	0x140bdf200	0x14057ed30		n/a	0		5.43 0x140bdf200 / 5.63 0x14057ed30: debug touch overlay (review 2026-12-21, static)
-LevelTouchComponent	OnTouchEnd	0x140bdf230	0x14057ed60?		partial	4	avatar.rs:1676 release_punch; runtime.rs:3638 input	5.43 0x140bdf230 / 5.63 0x14057ed60?: runtime.rs touch release (4 citations) (review 2026-12-21, static)
+LevelTouchComponent	OnTouchEnd	0x140bdf230	0x14057ed60?		partial	4	avatar.rs:1676 release_punch; runtime.rs:3640 input	5.43 0x140bdf230 / 5.63 0x14057ed60?: runtime.rs touch release (4 citations) (review 2026-12-21, static)
 LevelTouchComponent	OnTouchStart	0x140bdf2d0	0x1407779e0?	0x1401ba8f8	partial	0		5.43 0x140bdf2d0 / 5.63 0x14057ee00 (the 0x1407779e0 match is wrong): runtime.rs click start; resets m_lastTileIndexTouched (+0xb8) and sets +0xc8, ported 2026-12-21; pinch zoom not modelled (review 2026-12-21, static)
 LevelTouchComponent	OnUpdate	0x140bdfda0	0x14057f940?	0x1401ba744	covered	0		5.43 0x140bdfda0 / 5.63 0x14057f940: repeats the held touch through HandleTouchAtWorldCoordinates while +0xc8 is set, for 0x2af8 ms after the press; the +0xdc/+0xdd zoom keys step 5% (ModZoom). Rust: Session::primary_pointer hold_repeat/hold_started, fed by runtime.rs (ported 2026-12-21, static + Rust tests)
 LevelTouchComponent	OnUsedLastItem	0x140bdffb0			covered	0		5.43 0x140bdffb0 / 5.63 : inventory empties the selection when a stack runs out (review 2026-12-21, static)
@@ -11992,7 +11992,7 @@ NetAvatar	CheckData	0x140b71990	0x140504910?	0x140251994	n/a	0		5.43 0x140b71990
 NetAvatar	CheckTextForEmotions	0x140b71b40	0x140504ac0	0x140086c78?	partial	2	emotes.rs:104 from_speech	5.63 0x140504ac0 vs Mood::from_speech: full table including 0-0 (25) and -_- (26) for protocol >= 0x8c (added 2026-12-20). Missing: the bool result (text is exactly the smiley); faces 25..28 are drawn from player_eyes3/player_face2/player_iris1 (emotes.rs face_sheet) (checked after merging main, 2026-12-21, static)
 NetAvatar	CheckTransmulation	0x140b71fd0	0x140504f50?		missing	0		no Rust code for item transmutation (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	CheckWeaponOverrideAndPlayPositioned	0x140b72160			missing	0		no Rust code for weapon effects and hit VFX (grep of client/src, 2026-12-20) (review 2026-12-20, static)
-NetAvatar	ContributePullingForceToSpeed	0x140b99c20	0x140530ea0?		covered	5	avatar.rs:1343 step; avatar.rs:2991 gravity_well_pull	5.43 0x140b99c20 / 5.63 0x140530ea0 ported as Player::pulling_force (2026-12-20): enabled Pulling Machines (6772 with flag 0x40, WorldRenderer::CheckAndUpdatePullingMachineTile 140ac1140), nearest within items.dat v10 m_TileRange, 60 toward the centre, x3 while falling, upward rules and x7, the close hold; caller gates (main door type 13 / checkpoint 27 underfoot, dead, ghost) and the added displacement from OnUpdate 140b807b0 (5.63 call 1405156b3). The post-move vertical reset approximates CheckMove's y-collision flag (review 2026-12-20, changed 2026-12-20, static + Rust tests)
+NetAvatar	ContributePullingForceToSpeed	0x140b99c20	0x140530ea0?		covered	5	avatar.rs:1343 step; avatar.rs:2994 gravity_well_pull	5.43 0x140b99c20 / 5.63 0x140530ea0 ported as Player::pulling_force (2026-12-20): enabled Pulling Machines (6772 with flag 0x40, WorldRenderer::CheckAndUpdatePullingMachineTile 140ac1140), nearest within items.dat v10 m_TileRange, 60 toward the centre, x3 while falling, upward rules and x7, the close hold; caller gates (main door type 13 / checkpoint 27 underfoot, dead, ghost) and the added displacement from OnUpdate 140b807b0 (5.63 call 1405156b3). The post-move vertical reset approximates CheckMove's y-collision flag (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	DataUpdate	0x140b72370	0x1405052c0	0x140251df8	n/a	0		5.43 0x140b72370: anti-cheat only (looks for Cheat Engine modules, sets m_hCheck, reports via MessageHandlerT4). 5.63 0x1405052c0 not re-checked (review 2026-12-20, static)
 NetAvatar	DidTouchWrenchArea	0x140b73110	0x140506050?		missing	0		no Rust code for wrench-area touch (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	DoPunchFuelCheck	0x140b73170	0x1405060b0	0x14025329c	partial	4	interaction.rs:78 missing_pack	5.43 0x140b73170 / 5.63 0x1405060b0: interaction.rs missing_pack: Equip a Fuel Pack / Neutron Pack bubbles, no punch, no request (8056 still sends). Not ported: the punch type set from the pack (ported 2026-12-21, static + Rust tests)
@@ -12025,8 +12025,8 @@ NetAvatar	GetTileWeAreOver	0x140b773b0	0x14050a680?	0x1402461bc?	covered	1	inter
 NetAvatar	GetTileWeAreStandingOn	0x140b77430	0x14050a700?	0x140246228?	partial	1	swimming.rs:156 soft_ground	5.63 0x14050a700 probes middle, left, right-1 at bottom+1 with Tile::IsCollidable and falls back to the middle. swimming::soft_ground copies the order but tests collision_type!=0; no general helper (review 2026-12-20, static)
 NetAvatar	GetTransmutatedClothingItems	0x140b775d0	0x14050a8a0	0x140246ce0?	n/a	0		accessor (8 bytes in 5.43); its field is reviewed with the functions that use it (review 2026-12-20, static)
 NetAvatar	GetTransmutatedLinkedItemID	0x140b775e0	0x14050a8b0?		missing	0		no Rust code for item transmutation (grep of client/src, 2026-12-20) (review 2026-12-20, static)
-NetAvatar	GetVisualPosition	0x140b77a80	0x14050ae50?	0x140246ed8?	covered	6	avatar.rs:85 -; avatar.rs:623 visual_position; avatar.rs:2192 the_camera_keeps_the_death_position_and_maw_weather_draws_it_to_the_middle	5.43 0x140b77a80 ported as Player::visual_position, the camera target of WorldCamera::OnUpdate 140ab7140: the death position while the 2.5 s death action runs, otherwise the centre. UpdateDead 140a54900 keeps it on the avatar; MAW weather (9) eases it toward (width/2, height/4) at 2*dt (CheckUpdateDead 140a68d10). Assumes render m_pos is the avatar centre; the gauntlet, airlock and doomstaff death variants are not ported (review 2026-12-20, changed 2026-12-20, static + Rust tests)
-NetAvatar	GetVisualState	0x140b77ad0	0x14050aea0	0x1402430c0?	covered	8	avatar.rs:105 -; avatar.rs:975 receive; avatar.rs:976 receive; avatar.rs:1797 modern_packet; avatar.rs:1818 modern_packet; avatar.rs:2290 wall_hang_reports_0x200000_until_the_avatar_jumps_or_lands	5.63 0x14050aea0 vs modern_packet: position floor(x+.5), velocity, 0x10 facing, 0x20 on solid, 0x200000 on solid while wall-hanging (render action 0x19), 0x20000 on ice, pending flags, tile, item, clear after send. Anzu header field sent as 0 (n/a). Flags set by features the client lacks stay unsent (review 2026-12-20, changed 2026-12-20, static + Rust tests)
+NetAvatar	GetVisualPosition	0x140b77a80	0x14050ae50?	0x140246ed8?	covered	6	avatar.rs:85 -; avatar.rs:623 visual_position; avatar.rs:2195 the_camera_keeps_the_death_position_and_maw_weather_draws_it_to_the_middle	5.43 0x140b77a80 ported as Player::visual_position, the camera target of WorldCamera::OnUpdate 140ab7140: the death position while the 2.5 s death action runs, otherwise the centre. UpdateDead 140a54900 keeps it on the avatar; MAW weather (9) eases it toward (width/2, height/4) at 2*dt (CheckUpdateDead 140a68d10). Assumes render m_pos is the avatar centre; the gauntlet, airlock and doomstaff death variants are not ported (review 2026-12-20, changed 2026-12-20, static + Rust tests)
+NetAvatar	GetVisualState	0x140b77ad0	0x14050aea0	0x1402430c0?	covered	8	avatar.rs:105 -; avatar.rs:975 receive; avatar.rs:976 receive; avatar.rs:1800 modern_packet; avatar.rs:1821 modern_packet; avatar.rs:2293 wall_hang_reports_0x200000_until_the_avatar_jumps_or_lands	5.63 0x14050aea0 vs modern_packet: position floor(x+.5), velocity, 0x10 facing, 0x20 on solid, 0x200000 on solid while wall-hanging (render action 0x19), 0x20000 on ice, pending flags, tile, item, clear after send. Anzu header field sent as 0 (n/a). Flags set by features the client lacks stay unsent (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	HandleTileDamageHorizontally	0x140b77c10	0x14050afe0?		covered	2	avatar.rs:936 knock_back	5.63 0x14050afe0 (matches 5.43 0x140b77c10) vs Player::knock_back(vertical=false)+hurt_visual: fire/acid/ouch, sign flip, minimum speed unless hurt_control, ResetPunch (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	HandleTileDamageVertically	0x140b77d30	0x14050b100?		covered	3	avatar.rs:923 knock_back; avatar.rs:936 knock_back	5.63 0x14050b100 vs knock_back(vertical=true): lift/-v/0.0625 gravity case, facing default, min speed, hurt_control, ResetPunch, grounded and wall-hang clear (+0xe0) (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	HasClothesThatPreventSlipping	0x140b77f30			covered	0		5.43 0x140b77f30 vs Footing::land: feet 5418 or a PreventsSlipping item (review 2026-12-20, static; Rust re-checked 2026-12-20)
@@ -12129,7 +12129,7 @@ NetAvatar	OnSuperSupportState	0x140b7ea60			covered	0		5.43 0x140b7ea60: m_flags
 NetAvatar	OnTeaSoakedUpdate	0x140b7eab0			partial	0		5.43 0x140b7eab0: render m_teaSoakedMod stored per avatar; the tea-soaked look is not drawn (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	OnTileBePaintballed	0x140b7eac0			partial	1	avatar.rs:262 -	5.43 0x140b7eac0: thwoop.wav with the 150 ms gate. Missing: particle 0xd1 toward the tile, paintball-marker fake punch (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	OnTileCreate	0x140b7ecd0	0x140512a80?		partial	1	interaction.rs:99 -	5.63 0x140512a80: flags 0xc00, tile x/y/id, AvatarRenderData::OnTileCreate. Rust record_interaction, begin_build, emit_seed and consumable smoke/splash cover the main paths. Missing: Item Planter/sucker gate, Crystal type, consumables-jammed gate, lb_sfx2.wav (1780) (review 2026-12-20, static)
-NetAvatar	OnTileTouchedHorizontally	0x140b7ed10	0x140512ac0?	0x140243f2c?	partial	9	avatar.rs:759 touch_tile; avatar.rs:760 touch_tile; avatar.rs:862 touch_tile; avatar.rs:866 touch_tile; avatar.rs:2290 wall_hang_reports_0x200000_until_the_avatar_jumps_or_lands; swimming.rs:147 climbs	5.63 0x140512ac0 vs Player::touch_tile(vertical=false): deadly/fire/acid/ouch/bumper order and the 0.7/0.01/0 rebound match. Missing: Adventure Rope Piton 4700 wall hang, clothing climb flag +0x2e8, OnWallHang anim (ResetPunch added 2026-12-20; the Piton needs adventure-item state the client does not track) . The type 5 direction test is unreachable: Tile::IsCollidable already returns false for type 5 (review 2026-12-21, static)
+NetAvatar	OnTileTouchedHorizontally	0x140b7ed10	0x140512ac0?	0x140243f2c?	partial	9	avatar.rs:759 touch_tile; avatar.rs:760 touch_tile; avatar.rs:862 touch_tile; avatar.rs:866 touch_tile; avatar.rs:2293 wall_hang_reports_0x200000_until_the_avatar_jumps_or_lands; swimming.rs:147 climbs	5.63 0x140512ac0 vs Player::touch_tile(vertical=false): deadly/fire/acid/ouch/bumper order and the 0.7/0.01/0 rebound match. Missing: Adventure Rope Piton 4700 wall hang, clothing climb flag +0x2e8, OnWallHang anim (ResetPunch added 2026-12-20; the Piton needs adventure-item state the client does not track) . The type 5 direction test is unreachable: Tile::IsCollidable already returns false for type 5 (review 2026-12-21, static)
 NetAvatar	OnTileTouchedVertically	0x140b7f1b0	0x140513010?	0x1402442fc?	partial	2	avatar.rs:759 touch_tile; avatar.rs:760 touch_tile	5.63 0x140513010 vs touch_tile(vertical=true)+knock_back: hurt lift (0.0625 on gravity<=0), springs 7/108, Jelly 1.5x with -531.25 cap, Steam Launcher 3498 match. Missing: -10000 clamp when +0x138 set, +0x2988==7 reset (ResetPunch after hurt added 2026-12-20) (review 2026-12-20, static)
 NetAvatar	OnTouchedDeadly	0x140b7f690	0x1405134f0?	0x140247398?	partial	12	avatar.rs:147 -; avatar.rs:654 touched_deadly; avatar.rs:656 touched_deadly; avatar.rs:667 killed_by_npc; hazards.rs:222 process_center_tile; hazards.rs:573 frozen_local_avatar_is_not_killed_twice	5.43 0x140b7f690 vs Player::touched_deadly and killed_by_npc: the freeze-state gate, freeze 2, OnKilled, respawn_spike with tileX/tileY, and the no-tile form used by NPC blasts (2026-12-21). Missing: airlock 6398 death animation (SetIsDeadByAirLock), Tile::DeathByMe (review 2026-12-20, changed 2026-12-21, static + Rust tests)
 NetAvatar	OnTrampoline	0x140b7fc10	0x140513df0? 0x140514050	0x1402504f0?	covered	3	avatar.rs:634 can_play_audio_again; avatar.rs:942 bounced; hazards.rs:162 spring	5.63 0x140513df0 (actions 7/108/24, SetEffectTimer, particles for 1002/7882, flags 0x8000/0x20000) vs Player::bounced + hazards::spring. Unmodelled: tile +0xb0 bounce byte, avatar +0x3278=2; sound gate approximated by a 150 ms throttle (review 2026-12-20, static)
@@ -12139,15 +12139,15 @@ NetAvatar	OnUpdateDungeon	0x140b82540	0x140516330?		missing	0		no Rust code for 
 NetAvatar	OnUseDoor	0x140b827a0	0x1405165d0	0x140245e84	partial	2	interaction.rs:206 fist_tap_uses_door	5.63 0x1405165d0 vs primary_pointer->standing_door->activate_tile. Missing: tutorial gate and its 1500 ms toast, item 9358 needs +0x2ce==9356, OnZoomCamera freeze update, KillGenericDialogMenu (Rust refuses while a dialog is open), "Entering world" message (review 2026-12-20, static)
 NetAvatar	OnUseRaceFlag	0x140b82b30	0x140516980?	0x140246154?	covered	0		5.43 0x140b82b30: start flag 428 only outside a race, end flag 430 only during one; doors.rs walk_in_contact (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	OnWepSfx	0x140b82b90			partial	2	avatar.rs:236 -; avatar.rs:602 killed	5.43 0x140b82b90 stores weapon, pain and death-scream overrides (Player.extra.weapon_sfx); the death scream suppresses male_scream.wav in OnKilled. Weapon and pain sounds are not played (no weapon path in the client) (review 2026-12-20, changed 2026-12-20, static + Rust tests)
-NetAvatar	PlayPositioned	0x140b82c20	0x140516a70?	0x1402448a4?	covered	2	runtime.rs:2918 move_players	5.63 0x140516a70: thin wrapper to GameLogicComponent::PlayPositioned at the avatar position; Player::sound queues it and runtime.rs plays it at player.position with sound::positioned_volume (review 2026-12-20, static)
+NetAvatar	PlayPositioned	0x140b82c20	0x140516a70?	0x1402448a4?	covered	2	runtime.rs:2920 move_players	5.63 0x140516a70: thin wrapper to GameLogicComponent::PlayPositioned at the avatar position; Player::sound queues it and runtime.rs plays it at player.position with sound::positioned_volume (review 2026-12-20, static)
 NetAvatar	ProcessAcceleration	0x140b82e80	0x140516c90?	0x140240ecc?	covered	3	avatar.rs:1324 step; avatar.rs:1337 step; swimming.rs:103 speed_limit	5.63 0x140516c90 (same branches as 5.43 0x140b82e80) vs step and swimming::speed_limit/conveyor: ice and hurt x0.15, swim limit, mud 0.6, ghost 330, flag 0x800 without background 0.5, slingshot x1.5, clamped acceleration, drag rules, action 60 wind 100/1000. Anti-cheat checks n/a (review 2026-12-20, static)
-NetAvatar	ProcessDoubleTapInput	0x140b83790			covered	4	avatar.rs:329 apply_jump_flags; avatar.rs:3048 -; avatar.rs:3049 -	5.43 0x140b83790 ported as avatar.rs DoubleTap::process: tap = key held < 0.5 s, second press within 0.5 s of release starts the dash; disabled without packet-45 bit 1; run for left then right once per update when state bit 11 is clear (review 2026-12-20, changed 2026-12-20, static + Rust tests)
+NetAvatar	ProcessDoubleTapInput	0x140b83790			covered	4	avatar.rs:329 apply_jump_flags; avatar.rs:3051 -; avatar.rs:3052 -	5.43 0x140b83790 ported as avatar.rs DoubleTap::process: tap = key held < 0.5 s, second press within 0.5 s of release starts the dash; disabled without packet-45 bit 1; run for left then right once per update when state bit 11 is clear (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	ProcessFloor	0x140b83960	0x1405176f0?	0x140242268?	covered	25	avatar.rs:98 -; avatar.rs:327 set_country; avatar.rs:877 stand_on; avatar.rs:881 stand_on; avatar.rs:1055 step; avatar.rs:1147 step	5.63 0x1405176f0 (same branches as 5.43 0x140b83960) vs step/stand_on/Footing::land: ledge frame, slick list with 5418/slip type 2, mud 128, belt 144, ghost block 135, double and drop jump, air-jump record. Ghost clamp to the map bottom and down-key return are in step; the onSpike/onLava counters are anti-cheat (n/a). Ported 2026-12-21: platform y floor snap, OnFlagMay2019 bit 9 gate on the ghost-block request (+0x198), punch-charge reset on fire/pointy/acid floors (review 2026-12-21, static + Rust tests) (checked after merging main, 2026-12-21, static)
 NetAvatar	ProcessJumpKey	0x140b84110	0x140517ee0?	0x14024bcd8?	partial	10	avatar.rs:126 -; avatar.rs:1437 process_jump; avatar.rs:1457 process_jump; avatar.rs:1461 process_jump; avatar.rs:1466 process_jump; avatar.rs:1481 process_jump	5.63 0x140517ee0 (confirmed by its OnJump call) vs Player::step: 1 s charge at vy==0, fire on release/press, ground/+0x208/drop/ghost acceptance, falling stroke in water or 6748, air-jump grants, bits 0x80/0x100000. Missing: water-mismatch particle 0xe, +0x28b9 alternative, vtable+0x40 check (review 2026-12-20, static)
 NetAvatar	ProcessMapObjectsWeAreTouching	0x140b84410	0x1405181e0?	0x14024f6d0?	partial	0		5.63 0x1405181e0 vs session nearby pickup -> collect_object: rect overlap and scale==1 gate match. Ghost skip (state bit 0) added 2026-12-20. Missing: battle-flag rule (1626/5996). Rust uses a fixed 16x16 object rect and a take(16) cap the original lacks (review 2026-12-20, static)
 NetAvatar	ProcessTileWeAreDirectlyOver	0x140b845b0	0x1405183b0	0x140248b8c	partial	9	hazards.rs:220 process_center_tile; hazards.rs:527 stuck_in_a_solid_block_reports_one_spike_death; special_prompts.rs:2 -; special_prompts.rs:568 zombie_sign_and_blank_signs_follow_5_63; tile_prompt.rs:93 underfoot; tile_prompt.rs:97 underfoot	5.63 0x1405183b0 (same item IDs as 5.43). Added 2026-12-20 in doors.rs walk_in_contact/walking_boots: walk-in activation of 1508, 1792, 2994, 3212, 3808 and 8776..8792 (2994 and 8776..8792 ask every update: absent from the native reset list), race flags 428/430, Valhowla type 94, 3270 bounce (vy > 300 -> -225), 3496, 5244 plastic_ghost sound, m_lastPortal reset; planting shoes 5022/5212 (plant, splice) and harvesting shoes 898/10504/1830/1966/9650. Earlier: hazards.rs, tile_prompt.rs, special_prompts.rs, checkpoints and portals. Missing: team gates (battle team), adventure tiles 4704..4742, billboard text, Sungate obelisk count, planter items (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	ProcessTileWeAreDirectlyOverForTileEffects	0x140b87d40	0x14051b730	0x1402508f8	partial	6	hazards.rs:3 -; hazards.rs:24 cycle; hazards.rs:235 process_center_tile; hazards.rs:470 nothing_runs_when_the_tile_above_the_head_is_outside_the_world	5.63 0x14051b730 (same as 5.43): 8 of 10 branches in hazards.rs (Looming Shadows/Demented Cowl, Laser Grid, Morbid Hand, 6402/7116/8526/8712, bats 5240, Murder Hole, Dunking Bucket, action-22 backgrounds). Missing: Tile+0xb0 effect flag for gateway/VIP/guild tiles, 4834/4836/4838 and 4698; cowl state from the world-name hash; Morbid Hand arm gate (review 2026-12-20, static)
-NetAvatar	ProcessTileWeAreOverLocalOrNot	0x140b882a0	0x14051bc90	0x14024b4bc	partial	12	avatar.rs:175 -; avatar.rs:564 cross_water; avatar.rs:1849 idle_resend_check; avatar_modern_tests.rs:26 modern_idle_pair_resends_and_reliability_preserve_recorded_shape; hazards.rs:236 process_center_tile; swimming.rs:64 enter_water	5.63 0x14051bc90: 5 of 12 branches in Rust (last tile, 2 s idle resend, water splash and surf timer, surf reset). Deadly-below re-collide only approximated by touch_tile. Missing: tile render enter/stay/exit triggers, entry particles, 9614 seat, 5376 dust, step-spin, 5398/5470-5478 timers, Doppelganger projector (review 2026-12-20, static)
+NetAvatar	ProcessTileWeAreOverLocalOrNot	0x140b882a0	0x14051bc90	0x14024b4bc	partial	12	avatar.rs:175 -; avatar.rs:564 cross_water; avatar.rs:1852 idle_resend_check; avatar_modern_tests.rs:26 modern_idle_pair_resends_and_reliability_preserve_recorded_shape; hazards.rs:236 process_center_tile; swimming.rs:64 enter_water	5.63 0x14051bc90: 5 of 12 branches in Rust (last tile, 2 s idle resend, water splash and surf timer, surf reset). Deadly-below re-collide only approximated by touch_tile. Missing: tile render enter/stay/exit triggers, entry particles, 9614 seat, 5376 dust, step-spin, 5398/5470-5478 timers, Doppelganger projector (review 2026-12-20, static)
 NetAvatar	ProcessTileWeAreOverLocalOrNot_CheckDoppelgangerProjector	0x140b88c50			missing	0		5.43 0x140b88c50; inlined in 5.63 0x14051bc90 (tile 7580): duplicated-avatar particle every 400 ms, emitter 0xba at 1 in 10. No Rust code (review 2026-12-20, static)
 NetAvatar	PunchMusic	0x140b88d90			missing	0		no Rust code for music blocks (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	RefreshFlag	0x140b88e50	0x14051d0e0?		covered	1	avatar.rs:285 set_country	5.63 0x14051d0e0 loads interface/flags/<country>.rttex unsmoothed; world_view draws that texture by the name label. Rust accepts only 2-letter lowercase codes; filtering not confirmed (review 2026-12-20, static)
@@ -12171,7 +12171,7 @@ NetAvatar	SetController	0x140b8ba70	0x140836cb0?	0x140240eb0?	n/a	0		wires the c
 NetAvatar	SetCountry	0x140b8ba90	0x140521b60		partial	10	avatar.rs:58 -; avatar.rs:267 -; avatar.rs:281 set_country	5.43 0x140b8ba90 ported as Player::set_country (2026-12-20): "|" flags maxLevel/showGuild/master/doctor/donor/ccBadge/ttBadge/euphoriaTitle, "_" split, sent "lg" -> "us", " of Legend``" name -> "lg", ccBadge/ttBadge/master_icon/g4g flag icons (render.rs loads them). Used by spawn, OnCountryState and OnNameChanged. Missing: the badge icons beside the name (DrawPlayerNameLabel), RefreshFlag file probing (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	SetDeleteFlag	0x140b8c750			n/a	0		accessor (18 bytes in 5.43); its field is reviewed with the functions that use it (review 2026-12-20, static)
 NetAvatar	SetDisguise	0x140b8c780			missing	0		5.43 0x140b8c780 has no callers (inlined into OnDisguiseChanged 140b7a180). Disguises live in WorldRenderer::disguiseTiles: UpdateDisguise 140b91540 keeps a disguise only while render action is 0 and Tile::GetItemID 140cc7ab0 of the tile at render m_pos equals it, then marks the centre tile (Tile::disguiseID). GetItemID returns disguiseID for a disguised empty tile, so collision and other logic see the item; not ported because that reach is unverified (review 2026-12-20, static)
-NetAvatar	SetDownKeyState	0x140b8c7b0	0x1405222d0		n/a	1	runtime.rs:2881 move_players	accessor (7 bytes in 5.43); its field is reviewed with the functions that use it (review 2026-12-20, static)
+NetAvatar	SetDownKeyState	0x140b8c7b0	0x1405222d0		n/a	1	runtime.rs:2883 move_players	accessor (7 bytes in 5.43); its field is reviewed with the functions that use it (review 2026-12-20, static)
 NetAvatar	SetEmotion	0x140b8c7c0			covered	0		5.43 0x140b8c7c0: mood with 1 s for WINKY(13), 3 s otherwise; emotes.rs Mood{kind,left} via from_speech/from_action (review 2026-12-20, static)
 NetAvatar	SetEmotionWithTime	0x140b8c7f0			covered	0		5.43 0x140b8c7f0 plain setter; Rust writes Mood{kind,left} directly (review 2026-12-20, static)
 NetAvatar	SetFaction	0x140b8c800			n/a	0		accessor (7 bytes in 5.43); its field is reviewed with the functions that use it (review 2026-12-20, static)
@@ -12239,7 +12239,7 @@ NetControllerBase	StopAllKeys	0x140b9a3f0				0
 NetControllerBase	~NetControllerBase	0x140b9a380				0		
 NetControllerLocal	NetControllerLocal	0x140b9a410	0x1405315c0		n/a	0		5.43 0x140b9a410 / 5.63 0x1405315c0: constructor (review 2026-12-21, static)
 NetControllerLocal	OnArcadeInput	0x140b9a4a0	0x14054d1a0?		missing	1	interaction.rs:187 touch_gates_pass	5.43 0x140b9a4a0 / 5.63 0x14054d1a0?: arcade input mode (arcade machines): needs that subsystem (review 2026-12-21, static)
-NetControllerLocal	OnPunch	0x140b9a6f0	0x1405318b0?		covered	2	runtime.rs:2815 move_players	5.43 0x140b9a6f0 / 5.63 0x1405318b0?: session.rs punch_button cites 5.43 140b9a6f0 (review 2026-12-21, static)
+NetControllerLocal	OnPunch	0x140b9a6f0	0x1405318b0?		covered	2	runtime.rs:2817 move_players	5.43 0x140b9a6f0 / 5.63 0x1405318b0?: session.rs punch_button cites 5.43 140b9a6f0 (review 2026-12-21, static)
 NetControllerLocal	OnUpdate	0x140b9a800	0x140af2950?	0x140254e7c	covered	2	avatar.rs:1056 step; avatar.rs:1192 step	5.43 0x140b9a800 / 5.63 0x1405319c0 (the automatic match 0x140af2950 is the key-binding save): keys to acceleration, reversed by state[1] bit 11, nothing when frozen or with state bit 11. Ported 2026-12-21 as Player::walk_keys: a direction key stops 16 s after the press; face item 4260 or clothing-3 item 9420 always walks. The pet battle and dungeon returns need those subsystems; the CanMessageT4 report is the anti-cheat (review 2026-12-21, static, both builds decompiled)
 NetControllerLocal	ResetKeys	0x140b9ac40			covered	0		5.43 0x140b9ac40 / 5.63 : same as StopAllKeys (review 2026-12-21, static)
 NetControllerLocal	SetPunch	0x140b9ac60	0x140531e80		covered	0		5.43 0x140b9ac60 / 5.63 0x140531e80: punch key held state in runtime.rs (review 2026-12-21, static)
@@ -12270,7 +12270,7 @@ NetHTTP	Setup	0x141276ca0				0
 NetHTTP	Start	0x141276dd0		0x1400755b0		0		
 NetHTTP	Update	0x141276ee0		0x140075754		0		
 NetHTTP	~NetHTTP	0x141274a50				0		
-NetMoving	CheckMove	0x140b9ade0	0x140532000	0x14025572c?	covered	4	avatar.rs:1605 sweep_hits; avatar.rs:1623 sweep_hits; avatar.rs:2395 the_left_edge_uses_the_truncated_position_plus_the_step	5.43 0x140b9ade0 / 5.63 0x140532000: identical in both builds. Residual at +0x64/+0x68, floor(sum + 0.5), 1 px steps, X before Y, world bounds, stop at the first collision; Rust Player::sweep does the same (review 2026-12-21, static, both builds decompiled)
+NetMoving	CheckMove	0x140b9ade0	0x140532000	0x14025572c?	covered	4	avatar.rs:1605 sweep_hits; avatar.rs:1623 sweep_hits; avatar.rs:2398 the_left_edge_uses_the_truncated_position_plus_the_step	5.43 0x140b9ade0 / 5.63 0x140532000: identical in both builds. Residual at +0x64/+0x68, floor(sum + 0.5), 1 px steps, X before Y, world bounds, stop at the first collision; Rust Player::sweep does the same (review 2026-12-21, static, both builds decompiled)
 NetMoving	ClearSubPixelMemory	0x140b9b2b0			covered	0		5.43 0x140b9b2b0 / 5.63 : fractional remainders reset on teleport/respawn in avatar.rs (review 2026-12-21, static)
 NetMoving	GetCollisionRectScreen	0x140b9b2c0	0x1405324d0?		n/a	0		5.43 0x140b9b2c0 / 5.63 0x1405324d0?: screen-space debug rect (review 2026-12-21, static)
 NetMoving	GetCollisionRectWorld	0x140b9b360	0x140532570	0x140255c84?	covered	0		5.43 0x140b9b360 / 5.63 0x140532570: avatar position + size collision box (review 2026-12-21, static)
@@ -12516,7 +12516,7 @@ OnlineGameController	ConnectCheckFileCache	0x14110fe40	0x140b030b0	0x1402c4d2c		
 OnlineGameController	ConnectOnLogonAccepted	0x141110c50	0x140b04aa0	0x1402c49ac		0		
 OnlineGameController	EnterGame	0x141111cb0	0x140b05c00			0		
 OnlineGameController	OnActivate	0x141112bb0	0x140b06a70			0		
-OnlineGameController	OnDeactivate	0x141113cd0		0x1401b0f94?	cited	1	runtime.rs:4040 music_channel	
+OnlineGameController	OnDeactivate	0x141113cd0		0x1401b0f94?	cited	1	runtime.rs:4042 music_channel	
 OnlineGameController	OnDungeonXMLIndexesSet	0x141113fd0	0x140b08170			0		
 OnlineGameController	OnGemsCountChange	0x141114020				0		
 OnlineGameController	OnInitWorld	0x141114060				0		
@@ -12819,7 +12819,7 @@ ParticleEmitter	EmitParticle	0x140e9d070	0x140862070	0x140178868		0
 ParticleEmitter	FollowOwnerFunc	0x140e9d650	0x1408626b0?			0		
 ParticleEmitter	FollowPlayerFunc	0x140e9d750	0x1408627b0?			0		
 ParticleEmitter	FollowPlayerPunchingFunc	0x140e9d850	0x1408628b0			0		
-ParticleEmitter	GetPaintballColor	0x140e9d9d0	0x140862a30	0x140199dd0	partial	3	avatar.rs:3363 paintball_color	5.43 0x140e9d9d0 / 5.63 0x140862a30: used by the limited effects in the citing Rust code (3 citations); ParticleV2 and emitters are not ported (review 2026-12-21, static, by citation)
+ParticleEmitter	GetPaintballColor	0x140e9d9d0	0x140862a30	0x140199dd0	partial	3	avatar.rs:3366 paintball_color	5.43 0x140e9d9d0 / 5.63 0x140862a30: used by the limited effects in the citing Rust code (3 citations); ParticleV2 and emitters are not ported (review 2026-12-21, static, by citation)
 ParticleEmitter	GetVars	0x140e9db00				0		
 ParticleEmitter	Init	0x140e9db10	0x140862b80	0x14019c228?		0		
 ParticleEmitter	InitVars	0x140ea5610	0x14086a680?	0x14019951c?		0		
@@ -12872,7 +12872,7 @@ ParticleSettings	operator=	0x140a18f50	0x1403a7c90			0
 ParticleSettings	~ParticleSettings	0x140e9c450	0x1408612c0			0		
 ParticleSineMovement	ParticleSineMovement	0x140febd50	0x1409d4700			0		
 ParticleSineMovement	Update	0x140fedd00				0		
-ParticleSystem	Add	0x140fe6ef0	0x1409cf270	0x14019a410	partial	6	emotes.rs:140 -; interaction_effects.rs:698 emit_native_particle; particles.rs:3 -; particles.rs:41 -; particles.rs:120 add	5.43 0x140fe6ef0 / 5.63 0x1409cf270 vs particles.rs Particles::add: about 70 legacy types (server-sent and NPC ones) with 512 slots and the replacement rules; types 1 and 36 stay in interaction_effects.rs. Missing: most other types, among them 0xbf, 0xd0, 0xdc, 0xc6, 0xef, 0xf0 and the instrument notes 0x4a-0x4c, 0xe0 (review 2026-12-21, static)
+ParticleSystem	Add	0x140fe6ef0	0x1409cf270	0x14019a410	partial	6	emotes.rs:140 -; interaction_effects.rs:846 emit_native_particle; particles.rs:3 -; particles.rs:41 -; particles.rs:120 add	5.43 0x140fe6ef0 / 5.63 0x1409cf270 vs particles.rs Particles::add: about 70 legacy types (server-sent and NPC ones) with 512 slots and the replacement rules; types 1 and 36 stay in interaction_effects.rs. Missing: most other types, among them 0xbf, 0xd0, 0xdc, 0xc6, 0xef, 0xf0 and the instrument notes 0x4a-0x4c, 0xe0 (review 2026-12-21, static)
 ParticleSystem	AddEmitter	0x140fe9070	0x1409d1450 0x1409d1650? 0x1409d17e0? 0x1409d18c0?		missing	0		ParticleV2 and its emitters are not ported (review 2026-12-21, static)
 ParticleSystem	AddV2	0x140fe9570	0x1409d1940		missing	0		ParticleV2 and its emitters are not ported (review 2026-12-21, static)
 ParticleSystem	DisableMultiEmitters	0x140fe9710	0x1409d1ad0?		missing	0		ParticleV2 and its emitters are not ported (review 2026-12-21, static)
@@ -13574,7 +13574,7 @@ PlayerItems	SlotCountForDungeon	0x140cbb2a0				0
 PlayerItems	SortItems	0x140cbb2b0				0		
 PlayerItems	SpaceInBag	0x140cbb2c0				0		
 PlayerItems	ToggleClothing	0x140cbb2d0		0x14028a1a8		0		
-PlayerItems	ToggleFistOrWrench	0x140cbb410	0x140688a30	0x140289c58	covered	10	inventory.rs:524 toggle_fist_or_wrench; inventory.rs:717 tab_swaps_quick_slot_zero_between_fist_and_wrench; runtime.rs:3355 input	5.43 0x140cbb410 / 5.63 0x140688a30, called only by InventoryComponent::OnInput (5.63 140b87840, vtable 14168ad18) on MESSAGE_TYPE_TAB_CLICKED: quick slot 0 fist <-> wrench (9638 instead of the wrench in dungeon worlds), then SetActiveItem(slot 0). Rust Tab used to flip the current selection between 18 and 32; from 2026-12-21 it toggles slot 0 and selects it (inventory.rs toggle_fist_or_wrench) (review 2026-12-21, changed 2026-12-21, static + Rust tests)
+PlayerItems	ToggleFistOrWrench	0x140cbb410	0x140688a30	0x140289c58	covered	10	inventory.rs:524 toggle_fist_or_wrench; inventory.rs:717 tab_swaps_quick_slot_zero_between_fist_and_wrench; runtime.rs:3357 input	5.43 0x140cbb410 / 5.63 0x140688a30, called only by InventoryComponent::OnInput (5.63 140b87840, vtable 14168ad18) on MESSAGE_TYPE_TAB_CLICKED: quick slot 0 fist <-> wrench (9638 instead of the wrench in dungeon worlds), then SetActiveItem(slot 0). Rust Tab used to flip the current selection between 18 and 32; from 2026-12-21 it toggles slot 0 and selects it (inventory.rs toggle_fist_or_wrench) (review 2026-12-21, changed 2026-12-21, static + Rust tests)
 PlayerItems	UpdateItemFavouriteState	0x140cbb470	0x140688a90		partial	1	inventory.rs:89 set_favourite	5.43 0x140cbb470 / 5.63 0x140688a90: favourites state read but no favourites tab (review 2026-12-21, static)
 PlayerItems	UpdateQuickSlotsWithUsedItem	0x140cbb4f0	0x140688b10?	0x140289988	covered	7	inventory.rs:45 -; inventory.rs:541 update_quick_slots_with_used_item; world_hud.rs:307 selected; world_hud.rs:308 selected; world_hud.rs:1266 tools_share_the_first_slot	5.43 0x140cbb4f0 / 5.63 0x140688b10?: inventory.rs update_quick_slots_with_used_item, reviewed earlier with world_hud tests (review 2026-12-21, static)
 PlayerItems	isAllowedToAddDungeonItemSlot	0x140cbbc90				0		
@@ -15906,7 +15906,7 @@ StartScreenController	OnHide	0x14113dab0				0
 StartScreenController	OnOptions	0x14113dac0				0		
 StartScreenController	OnPlay	0x14113dbd0	0x140b38db0		cited	4	prelogin.rs:3 -; render.rs:60 -; save.rs:193 apply_play; secondary.rs:24 -	
 StartScreenController	OnQuit	0x14113e380				0		
-StartScreenController	OnShow	0x14113e3a0	0x140b399d0		cited	4	runtime.rs:4039 music_channel; sound.rs:215 -	
+StartScreenController	OnShow	0x14113e3a0	0x140b399d0		cited	4	runtime.rs:4041 music_channel; sound.rs:215 -	
 StartScreenController	OnSwitch	0x14113e780				0		
 StartScreenController	StartScreenController	0x14113d1c0	0x140b38100			0		
 StateCapeRenderObject	AddClothingParticles	0x1406f5090	0x1400878d0?			0		
@@ -16710,7 +16710,7 @@ Tile	IsBreakable	0x140ccc770	0x1406998b0		missing	0		5.43 0x140ccc770: not a doo
 Tile	IsBulletin	0x140ccc7b0				0		
 Tile	IsBurglar	0x140ccc7d0				0		
 Tile	IsCheckpoint	0x140ccc7f0	0x140699930?		covered	0		5.43 0x140ccc7f0 / 5.63 0x140699930?: 5.63 140699930: item action 27. doors.rs checkpoint (action 27, plus item 410 for the door rule) (review 2026-12-21, static)
-Tile	IsCollidable	0x140ccc830	0x140699970 0x140699d30	0x14028e780?	partial	26	avatar.rs:2967 floor_tile; avatar.rs:3148 collides_ignoring_one_way; door_collision_tests.rs:512 item_13014_blocks_only_during_a_respawn_timeout; door_collision_tests.rs:523 cloud_tiles_block_only_while_their_extra_says_so; hazards.rs:310 stuck_in; interaction.rs:865 can_tree_grow_here	5.43 0x140ccc830 vs world.rs solid_for + avatar.rs 2863. Collision enum: 2 jump-through, 3 gateway, 4 if-off, 5 one-way, 6 VIP, 7 jump-down, 8 adventure, 9 if-on, 10 faction, 11 guild, 12 cloud, 13 friends entrance. Ported: 3/10 public-or-editor, 4/9 switch flag, 6 lock key, 11 public-or-editor, 13014 respawn timeout, and from 2026-12-21 12 cloud = isCloudCollidable > 0 (5.63 extra kind 72 bytes 4..8; 5.43 Serialize case 0x47). Not ported, each needing state the client lacks: adventure items 4698 (local adventure holds 1696) and 4706/4710/4744 (brazier lit / idol placed / tomb gates flipped choose if-on), faction-war team rules and guild role thresholds. Friends Entrance (13) now admits public tiles and the kind-81 owner rule (world.rs friends_entrance_admits), but solid_for passes no guild or friend-of-owner state; 7 jump-down only ignores collision while dropping (param_3) (review 2026-12-21, changed 2026-12-21, static + Rust tests) (checked after merging main, 2026-12-21, static)
+Tile	IsCollidable	0x140ccc830	0x140699970 0x140699d30	0x14028e780?	partial	26	avatar.rs:2970 floor_tile; avatar.rs:3151 collides_ignoring_one_way; door_collision_tests.rs:512 item_13014_blocks_only_during_a_respawn_timeout; door_collision_tests.rs:523 cloud_tiles_block_only_while_their_extra_says_so; hazards.rs:310 stuck_in; interaction.rs:865 can_tree_grow_here	5.43 0x140ccc830 vs world.rs solid_for + avatar.rs 2863. Collision enum: 2 jump-through, 3 gateway, 4 if-off, 5 one-way, 6 VIP, 7 jump-down, 8 adventure, 9 if-on, 10 faction, 11 guild, 12 cloud, 13 friends entrance. Ported: 3/10 public-or-editor, 4/9 switch flag, 6 lock key, 11 public-or-editor, 13014 respawn timeout, and from 2026-12-21 12 cloud = isCloudCollidable > 0 (5.63 extra kind 72 bytes 4..8; 5.43 Serialize case 0x47). Not ported, each needing state the client lacks: adventure items 4698 (local adventure holds 1696) and 4706/4710/4744 (brazier lit / idol placed / tomb gates flipped choose if-on), faction-war team rules and guild role thresholds. Friends Entrance (13) now admits public tiles and the kind-81 owner rule (world.rs friends_entrance_admits), but solid_for passes no guild or friend-of-owner state; 7 jump-down only ignores collision while dropping (param_3) (review 2026-12-21, changed 2026-12-21, static + Rust tests) (checked after merging main, 2026-12-21, static)
 Tile	IsCollidableHoriz	0x140cccc30				0		
 Tile	IsCollidableNPC	0x140cccc70	0x140699da0		missing	0		5.43 0x140cccc70 / 5.63 0x140699da0: NPC collision: needs the NPC subsystem (review 2026-12-21, static)
 Tile	IsCollidableServerCheck	0x140ccccb0	0x140699de0		n/a	0		5.43 0x140ccccb0 / 5.63 0x140699de0: server-side validation path (review 2026-12-21, static)
@@ -16851,7 +16851,7 @@ TileRenderObjectCache	GetObjectByID	0x141010c10	0x1409f76a0?			0
 TileRenderObjectCache	Shutdown	0x141010d50	0x1409f77e0			0		
 TileRenderState	TileRenderState	0x141011060	0x1409f7af0?			0		
 TileRenderState	Update	0x1410111e0	0x1409f7c70			0		
-TileSheetManager	GetTileSheetByID	0x140ab5130	0x14044da70?	0x1402a5bcc?	covered	3	dropped_items.rs:158 draw; tile_visuals.rs:126 icon_source; tile_visuals.rs:1830 held_item_keeps_the_main_sheet	5.43 0x140ab5130 / 5.63 0x14044da70?: ported in the citing Rust code (3 citations), whose comment carries the native address (review 2026-12-21, static, by citation)
+TileSheetManager	GetTileSheetByID	0x140ab5130	0x14044da70?	0x1402a5bcc?	covered	3	dropped_items.rs:165 draw; tile_visuals.rs:126 icon_source; tile_visuals.rs:1836 held_item_keeps_the_main_sheet	5.43 0x140ab5130 / 5.63 0x14044da70?: ported in the citing Rust code (3 citations), whose comment carries the native address (review 2026-12-21, static, by citation)
 TileSheetManager	LoadTileSheetByID	0x140ab5260	0x14044dbf0	0x1402a5cfc	covered	2	tile_visuals.rs:113 main_frame_size	5.43 0x140ab5260 / 5.63 0x14044dbf0: ported in the citing Rust code (2 citations), whose comment carries the native address (review 2026-12-21, static, by citation)
 TileSheetManager	LoadTileSheetByIDIcon	0x140ab5590	0x14044df30?	0x1402a5f58?	covered	6	tile_visuals.rs:106 icon_texture_path; world_view.rs:351 load_item_also_loads_an_existing_icon_sheet; world_view.rs:1756 load_icon_sheet	5.43 0x140ab5590 / 5.63 0x14044df30?: ported in the citing Rust code (6 citations), whose comment carries the native address (review 2026-12-21, static, by citation)
 TileSheetManager	TileSheetManager	0x140ab5010				0		
@@ -18300,18 +18300,18 @@ WorldRenderer	CalculateSongEnds	0x140ac0d40	0x140457940?	0x1402bd3d4?	missing	0	
 WorldRenderer	CheckAndUpdateBubbleMachineTile	0x140ac0e80				0		
 WorldRenderer	CheckAndUpdateElectricalPowerCubeTiles	0x140ac0f60				0		
 WorldRenderer	CheckAndUpdateIncenseUrnTile	0x140ac0ff0				0		
-WorldRenderer	CheckAndUpdatePullingMachineTile	0x140ac1140			cited	2	avatar.rs:2988 gravity_well_pull	
+WorldRenderer	CheckAndUpdatePullingMachineTile	0x140ac1140			cited	2	avatar.rs:2991 gravity_well_pull	
 WorldRenderer	CheckAndUpdateSmokeMachineTile	0x140ac1290				0		
 WorldRenderer	CheckGuildBackground	0x140ac13c0				0		
 WorldRenderer	CheckTileItemAndForceToAlwaysAnimate	0x140ac13e0				0		
 WorldRenderer	ClearMusicFilename	0x140ac13f0	0x140c0c980?		missing	0		5.43 0x140ac13f0 / 5.63 0x140c0c980?: Music blocks and songs: needs a music-sheet subsystem (review 2026-12-21, static)
-WorldRenderer	CountObelisks	0x140ac1410			cited	5	tile_visuals.rs:504 timed_world_frame; tile_visuals.rs:612 lit_obelisks	
+WorldRenderer	CountObelisks	0x140ac1410			cited	5	tile_visuals.rs:510 timed_world_frame; tile_visuals.rs:618 lit_obelisks	
 WorldRenderer	CreateContainmentFieldParticles	0x140ac1500	0x140458140?	0x1402ab28c	missing	0		5.43 0x140ac1500 / 5.63 0x140458140?: Tile particles: needs the particle system (review 2026-12-21, static)
 WorldRenderer	CreateParticleDataMap	0x140ac1ee0	0x140458c50		missing	0		5.43 0x140ac1ee0 / 5.63 0x140458c50: Tile particles: needs the particle system (review 2026-12-21, static)
 WorldRenderer	DrawArrowToItem	0x140ac2100	0x140458e70?	0x1402bb180?	missing	0		5.43 0x140ac2100 / 5.63 0x140458e70?: a drawing feature not in the Rust renderer; porting it needs a side-by-side visual comparison (review 2026-12-21, static)
-WorldRenderer	DrawBackgroundTiles	0x140ac2c40	0x140459980?	0x1402ad1b4?	partial	16	tile_visuals.rs:582 blocks_frame; tile_visuals.rs:583 blocks_frame; tile_visuals.rs:624 in_front; tile_visuals.rs:1054 blocks_weather_frame_follows_543; weather_draw.rs:707 blocks; world_view.rs:528 tile_passes_follow_563_foreground_flag	5.43 0x140ac2c40 / 5.63 0x140459980?: ported piecewise in world_view.rs/tile_visuals.rs (2 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
+WorldRenderer	DrawBackgroundTiles	0x140ac2c40	0x140459980?	0x1402ad1b4?	partial	16	tile_visuals.rs:588 blocks_frame; tile_visuals.rs:589 blocks_frame; tile_visuals.rs:630 in_front; tile_visuals.rs:1060 blocks_weather_frame_follows_543; weather_draw.rs:707 blocks; world_view.rs:528 tile_passes_follow_563_foreground_flag	5.43 0x140ac2c40 / 5.63 0x140459980?: ported piecewise in world_view.rs/tile_visuals.rs (2 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
 WorldRenderer	DrawLockAreas	0x140ac3000		0x1402ad584?	cited	4	world_view.rs:29 lock_area_edges; wrench_marker_tests.rs:258 lock_area_edges_follow_native_draw_lock_areas	
-WorldRenderer	DrawObject	0x140ac3510	0x14045a280	0x1402b8488	partial	13	dropped_items.rs:67 dont_draw_frame; dropped_items.rs:68 dont_draw_frame; dropped_items.rs:75 hidden_in_container; dropped_items.rs:105 draw; dropped_items.rs:158 draw; tile_visuals.rs:126 icon_source	5.43 0x140ac3510 / 5.63 0x14045a280: ported piecewise in world_view.rs/tile_visuals.rs (8 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
+WorldRenderer	DrawObject	0x140ac3510	0x14045a280	0x1402b8488	partial	13	dropped_items.rs:67 dont_draw_frame; dropped_items.rs:68 dont_draw_frame; dropped_items.rs:75 hidden_in_container; dropped_items.rs:112 draw; dropped_items.rs:165 draw; tile_visuals.rs:126 icon_source	5.43 0x140ac3510 / 5.63 0x14045a280: ported piecewise in world_view.rs/tile_visuals.rs (8 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
 WorldRenderer	DrawObjectShadows	0x140ac5660				0		
 WorldRenderer	DrawObjects	0x140ac5860			cited	1	world_view.rs:2573 draw_with_hud	
 WorldRenderer	DrawSilkworm	0x140ac5a50	0x14045c460?	0x1402a97e4?	missing	0		5.43 0x140ac5a50 / 5.63 0x14045c460?: a drawing feature not in the Rust renderer; porting it needs a side-by-side visual comparison (review 2026-12-21, static)
@@ -18321,10 +18321,10 @@ WorldRenderer	DrawSpeicifedRegion_Vertical	0x140ac6ca0				0
 WorldRenderer	DrawTile	0x140ac7080	0x14045da90	0x1402aed48	partial	74	hazards.rs:63 remaining_ms; hazards.rs:104 timed_frame; tile_visuals.rs:18 paint_color; tile_visuals.rs:30 casts_shadow; tile_visuals.rs:162 random_tilt; tile_visuals.rs:169 rainbow_color	5.43 0x140ac7080 / 5.63 0x14045da90: ported piecewise in world_view.rs/tile_visuals.rs (35 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
 WorldRenderer	DrawTileShadows	0x140ad0b90	0x140467740?		partial	0		5.43 0x140ad0b90 / 5.63 0x140467740?: world_view.rs draws a shadow tile pass (TilePass::Shadow), skipped at low detail; not compared branch by branch or against the running original (checked after merging main, 2026-12-21, static)
 WorldRenderer	DrawTile_CheckPlayingCardsInFront	0x140ad1010	0x140467bd0?		missing	0		5.43 0x140ad1010 / 5.63 0x140467bd0?: a drawing feature not in the Rust renderer; porting it needs a side-by-side visual comparison (review 2026-12-21, static)
-WorldRenderer	DrawTiles	0x140ad1390	0x140467fb0?	0x1401a66b8?	partial	9	avatar.rs:2988 gravity_well_pull; inventory.rs:2 -; tile_visuals.rs:621 in_front; tile_visuals.rs:624 in_front; world_view.rs:511 tile_passes_follow_563_foreground_flag; world_view.rs:1229 tile_jobs	5.43 0x140ad1390 / 5.63 0x140467fb0?: ported piecewise in world_view.rs/tile_visuals.rs (2 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
+WorldRenderer	DrawTiles	0x140ad1390	0x140467fb0?	0x1401a66b8?	partial	9	avatar.rs:2991 gravity_well_pull; inventory.rs:2 -; tile_visuals.rs:627 in_front; tile_visuals.rs:630 in_front; world_view.rs:511 tile_passes_follow_563_foreground_flag; world_view.rs:1229 tile_jobs	5.43 0x140ad1390 / 5.63 0x140467fb0?: ported piecewise in world_view.rs/tile_visuals.rs (2 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
 WorldRenderer	DrawTree	0x140ad3090	0x140469d50?	0x1402ba2ac?	partial	8	world_view.rs:638 tree_shadow_scale_follows_563; world_view.rs:1517 tree_scale; world_view.rs:1529 draw_tree; world_view.rs:1575 draw_tree	5.43 0x140ad3090 / 5.63 0x140469d50?: ported piecewise in world_view.rs/tile_visuals.rs (8 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
 WorldRenderer	DrawTreeShadow	0x140ad33b0		0x1402ba620?		0		
-WorldRenderer	DrawWater	0x140ad35e0	0x14046a2e0?		partial	7	tile_visuals.rs:299 flag_frame; tile_visuals.rs:300 flag_frame; world_view.rs:1475 fire_overlay; world_view.rs:1476 fire_overlay; world_view.rs:2602 draw_with_hud	5.43 0x140ad35e0 / 5.63 0x14046a2e0?: ported piecewise in world_view.rs/tile_visuals.rs (7 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
+WorldRenderer	DrawWater	0x140ad35e0	0x14046a2e0?		partial	7	tile_visuals.rs:305 flag_frame; tile_visuals.rs:306 flag_frame; world_view.rs:1475 fire_overlay; world_view.rs:1476 fire_overlay; world_view.rs:2602 draw_with_hud	5.43 0x140ad35e0 / 5.63 0x14046a2e0?: ported piecewise in world_view.rs/tile_visuals.rs (7 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
 WorldRenderer	DrawWorldBackground	0x140ad3df0	0x14046ab50?		partial	0		5.43 0x140ad3df0 / 5.63 0x14046ab50?: the weather background is updated and drawn (weather_draw.rs, weather_scenes.rs) with the detail setting; several layers are approximations and need a visual comparison (checked after merging main, 2026-12-21, static)
 WorldRenderer	FetchCrabOnMountOffset	0x140ae47a0				0		
 WorldRenderer	FindMusic	0x140ad3e80	0x14046abf0?	0x1402bd208?	missing	0		5.43 0x140ad3e80 / 5.63 0x14046abf0?: Music blocks and songs: needs a music-sheet subsystem (review 2026-12-21, static)
@@ -18347,7 +18347,7 @@ WorldRenderer	OnPostUIRender	0x140ad6390				0
 WorldRenderer	OnRender	0x140ad63a0	0x14046d1c0		partial	11	world_view.rs:30 lock_area_edges; world_view.rs:511 tile_passes_follow_563_foreground_flag; world_view.rs:638 tree_shadow_scale_follows_563; world_view.rs:1225 tile_jobs; world_view.rs:1227 tile_jobs; world_view.rs:1278 wavy_offset	5.43 0x140ad63a0 / 5.63 0x14046d1c0: ported piecewise in world_view.rs/tile_visuals.rs (5 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
 WorldRenderer	OnUpdate	0x140ad7cb0	0x14046ef10	0x1402a8fac	partial	2	tile_visuals.rs:170 rainbow_color; world_view.rs:1432 default	5.43 0x140ad7cb0 / 5.63 0x14046ef10: ported piecewise in world_view.rs/tile_visuals.rs (2 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
 WorldRenderer	PickNoteFromY	0x140ad8650	0x14046f8c0	0x1402a9684	missing	0		5.43 0x140ad8650 / 5.63 0x14046f8c0: Music blocks and songs: needs a music-sheet subsystem (review 2026-12-21, static)
-WorldRenderer	PickVisualOnTheFly	0x140ad8700	0x14046f970	0x1402bd8e4	partial	24	avatar.rs:3273 update_passages; hazards.rs:285 process_center_tile; tile_visuals.rs:156 random_variant; tile_visuals.rs:157 random_variant; tile_visuals.rs:372 mirrored; tile_visuals.rs:418 timed_world_frame	5.43 0x140ad8700 / 5.63 0x14046f970: ported piecewise in world_view.rs/tile_visuals.rs (19 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
+WorldRenderer	PickVisualOnTheFly	0x140ad8700	0x14046f970	0x1402bd8e4	partial	24	avatar.rs:3276 update_passages; hazards.rs:285 process_center_tile; tile_visuals.rs:156 random_variant; tile_visuals.rs:157 random_variant; tile_visuals.rs:378 mirrored; tile_visuals.rs:424 timed_world_frame	5.43 0x140ad8700 / 5.63 0x14046f970: ported piecewise in world_view.rs/tile_visuals.rs (19 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
 WorldRenderer	PickVisualOnTheFly_BoomBox2	0x140ada740	0x140471aa0	0x1402bf8a0?	missing	0		5.43 0x140ada740 / 5.63 0x140471aa0: not ported; needs a visual comparison (review 2026-12-21, static)
 WorldRenderer	PlaySuperMusic	0x140adab60	0x140471f30?		missing	0		5.43 0x140adab60 / 5.63 0x140471f30?: Music blocks and songs: needs a music-sheet subsystem (review 2026-12-21, static)
 WorldRenderer	PlayerSightRange	0x140adb8d0	0x140472e40		missing	0		5.43 0x140adb8d0 / 5.63 0x140472e40: Darkness: per-tile darkness blended from darkened backgrounds, light-source items, line of sight to the avatar and a clothing-based sight range (PlayerSightRange 0x140adb8d0: base 1 tile, +2..+5 per listed item, capped at 6, 10 with item 0x2302, night vision 6). The client draws no darkness; needs a darkness subsystem (review 2026-12-21, static)
@@ -18433,10 +18433,10 @@ WorldTileMap	ApplyLockFromGamePacket	0x140d190c0	0x1406bc560	0x1402a0c1c?	covere
 WorldTileMap	CalcDistanceAStar	0x140d191c0				0		
 WorldTileMap	CalculateXYByArea	0x140d19200	0x1406bc6a0		missing	0		5.43 0x140d19200 / 5.63 0x1406bc6a0: lock-area preview helper (review 2026-12-21, static)
 WorldTileMap	CanTreeGrowHere	0x140d19250	0x1406bc6f0?	0x14028ee88?	covered	3	interaction.rs:864 can_tree_grow_here	5.43 0x140d19250 / 5.63 0x1406bc6f0?: interaction.rs can_tree_grow_here, with the in-the-air tile text on a new press and the planter case. Build-grid callers are visuals, not ported (ported 2026-12-21, static + Rust tests)
-WorldTileMap	ChooseVisual	0x140d192a0	0x1406bc780		covered	4	tile_visuals.rs:740 climbing_sides; tile_visuals.rs:786 world_frame	5.43 0x140d192a0 / 5.63 0x1406bc780: 5.63 jump tables 1406bc994 (foreground) / 1406bc9c0 (background) decoded: storage 0/1/6 -> 0; 2 SmartEdge; 3 Horiz or HorizFlippable (ItemInfo+0x72 bit 0, foreground and background); 5 Outer; 7 Vert or VertFlippable (foreground only); 8 HorizCave; 10 Diagonal (foreground) / HorizFlippable (background); 4 and 9 not set here. Rust tile_visuals.rs world_frame matches; storage 10 added 2026-12-21 (review 2026-12-21, static)
-WorldTileMap	ChooseVisual_Flag	0x140d19560	0x1406bc9f0?		covered	3	tile_visuals.rs:298 flag_frame; tile_visuals.rs:938 smart_edge_open_top_row_follows_543	5.43 0x140d19560 / 5.63 0x1406bc9f0?: tile_visuals.rs flag visuals (3 Rust citations) (review 2026-12-21, static)
-WorldTileMap	ChooseVisual_SmartEdge	0x140d19bf0	0x1406bd050?	0x1402a2228	covered	3	tile_visuals.rs:289 water_frame; tile_visuals.rs:647 steampunk_visual; tile_visuals.rs:938 smart_edge_open_top_row_follows_543	5.43 0x140d19bf0 / 5.63 0x1406bd050?: tile_visuals.rs smart_edge with native corner tests (review 2026-12-21, static)
-WorldTileMap	ChooseVisual_SmartEdgeDiagonal	0x140d1a5d0			covered	4	tile_visuals.rs:655 diagonal; tile_visuals.rs:1015 diagonal_smart_edge_follows_543; tile_visuals.rs:1229 diagonal_storage_joins_along_the_flipped_diagonal	5.43 0x140d1a5d0 / 5.63 : ported 2026-12-21 (tile_visuals.rs storage 10): joins below-left/above-right, or below-right/above-left when flipped (tile flag 0x20), same item and orientation or a flag-0x800 neighbour; out of bounds joins. Used by Regal Bannister 8986 and Diamond Regal Bannister 10478. The 4-frame row layout is inferred from the x+3 icon frame (review 2026-12-21, static)
+WorldTileMap	ChooseVisual	0x140d192a0	0x1406bc780		covered	4	tile_visuals.rs:746 climbing_sides; tile_visuals.rs:792 world_frame	5.43 0x140d192a0 / 5.63 0x1406bc780: 5.63 jump tables 1406bc994 (foreground) / 1406bc9c0 (background) decoded: storage 0/1/6 -> 0; 2 SmartEdge; 3 Horiz or HorizFlippable (ItemInfo+0x72 bit 0, foreground and background); 5 Outer; 7 Vert or VertFlippable (foreground only); 8 HorizCave; 10 Diagonal (foreground) / HorizFlippable (background); 4 and 9 not set here. Rust tile_visuals.rs world_frame matches; storage 10 added 2026-12-21 (review 2026-12-21, static)
+WorldTileMap	ChooseVisual_Flag	0x140d19560	0x1406bc9f0?		covered	3	tile_visuals.rs:304 flag_frame; tile_visuals.rs:944 smart_edge_open_top_row_follows_543	5.43 0x140d19560 / 5.63 0x1406bc9f0?: tile_visuals.rs flag visuals (3 Rust citations) (review 2026-12-21, static)
+WorldTileMap	ChooseVisual_SmartEdge	0x140d19bf0	0x1406bd050?	0x1402a2228	covered	3	tile_visuals.rs:295 water_frame; tile_visuals.rs:653 steampunk_visual; tile_visuals.rs:944 smart_edge_open_top_row_follows_543	5.43 0x140d19bf0 / 5.63 0x1406bd050?: tile_visuals.rs smart_edge with native corner tests (review 2026-12-21, static)
+WorldTileMap	ChooseVisual_SmartEdgeDiagonal	0x140d1a5d0			covered	4	tile_visuals.rs:661 diagonal; tile_visuals.rs:1021 diagonal_smart_edge_follows_543; tile_visuals.rs:1235 diagonal_storage_joins_along_the_flipped_diagonal	5.43 0x140d1a5d0 / 5.63 : ported 2026-12-21 (tile_visuals.rs storage 10): joins below-left/above-right, or below-right/above-left when flipped (tile flag 0x20), same item and orientation or a flag-0x800 neighbour; out of bounds joins. Used by Regal Bannister 8986 and Diamond Regal Bannister 10478. The 4-frame row layout is inferred from the x+3 icon frame (review 2026-12-21, static)
 WorldTileMap	ChooseVisual_SmartEdgeHoriz	0x140d1aa40	0x1406bdee0?		covered	0		5.43 0x140d1aa40 / 5.63 0x1406bdee0?: tile_visuals.rs storage 3 strip (review 2026-12-21, static)
 WorldTileMap	ChooseVisual_SmartEdgeHorizCave	0x140d1ae90			covered	0		5.43 0x140d1ae90 / 5.63 : tile_visuals.rs storage 8 (cave pieces 0xdec/0xdee) (review 2026-12-21, static)
 WorldTileMap	ChooseVisual_SmartEdgeHorizFlippable	0x140d1b1c0			covered	0		5.43 0x140d1b1c0 / 5.63 : tile_visuals.rs storage 3 with flip, and storage 10 backgrounds (review 2026-12-21, static)
@@ -18445,7 +18445,7 @@ WorldTileMap	ChooseVisual_SmartEdgeVert	0x140d1b8d0			covered	0		5.43 0x140d1b8d
 WorldTileMap	ChooseVisual_SmartEdgeVertFlippable	0x140d1bb00			covered	0		5.43 0x140d1bb00 / 5.63 : tile_visuals.rs storage 7 with flip (foreground only, as native) (review 2026-12-21, static)
 WorldTileMap	ChooseVisualsForEntireMap	0x140d1bd60	0x1406bf170?		covered	0		5.43 0x140d1bd60 / 5.63 0x1406bf170?: Rust computes frames on demand per draw instead of caching m_visual; same result (review 2026-12-21, static)
 WorldTileMap	Clear	0x140d1bde0	0x1406bf1f0?		covered	0		5.43 0x140d1bde0 / 5.63 0x1406bf1f0?: world reset on leave (review 2026-12-21, static)
-WorldTileMap	Collide	0x140d1be40	0x1406bf250	0x14029fb48?	covered	2	avatar.rs:2940 floor_tile	5.43 0x140d1be40 / 5.63 0x1406bf250: same rules in both builds; Rust contact(Support). Jump-through tiles are 1 px high here, and ProcessFloor then requires feet exactly on the top, which Rust folds into one test (review 2026-12-21, static, both builds decompiled)
+WorldTileMap	Collide	0x140d1be40	0x1406bf250	0x14029fb48?	covered	2	avatar.rs:2943 floor_tile	5.43 0x140d1be40 / 5.63 0x1406bf250: same rules in both builds; Rust contact(Support). Jump-through tiles are 1 px high here, and ProcessFloor then requires feet exactly on the top, which Rust folds into one test (review 2026-12-21, static, both builds decompiled)
 WorldTileMap	DoesRectOverlaySolidServerCheck	0x140d1c0e0	0x1406bf460 0x1406bf590?		n/a	0		5.43 0x140d1c0e0 / 5.63 0x1406bf460 0x1406bf590?: server-side validation (review 2026-12-21, static)
 WorldTileMap	FillBorder	0x140d1c380	0x1406bf6e0		n/a	0		5.43 0x140d1c380 / 5.63 0x1406bf6e0: world generation helper (review 2026-12-21, static)
 WorldTileMap	FillMap	0x140d1c4f0				0		
@@ -18490,11 +18490,11 @@ WorldTileMap	GetTileSafe	0x140d1f7b0	0x1406c2f90	0x14029f354?	covered	0		5.43 0x
 WorldTileMap	GetTotalTileCount	0x140d1f7e0	0x1406c2fc0	0x140292c44?	covered	0		5.43 0x140d1f7e0 / 5.63 0x1406c2fc0: world.tiles.len() (review 2026-12-21, static)
 WorldTileMap	Init	0x140d1f810	0x1406c2ff0?		covered	0		5.43 0x140d1f810 / 5.63 0x1406c2ff0?: world.rs World construction (review 2026-12-21, static)
 WorldTileMap	IsFlagged	0x140d1f950				0		
-WorldTileMap	IsThis	0x140d1f990	0x1406c3190	0x1402a2a98	covered	6	tile_visuals.rs:222 connects; tile_visuals.rs:274 connects; tile_visuals.rs:1707 connection_pairs_added_in_563	5.43 0x140d1f990 / 5.63 0x1406c3190: tile_visuals.rs connects (6 citations) (review 2026-12-21, static)
+WorldTileMap	IsThis	0x140d1f990	0x1406c3190	0x1402a2a98	covered	6	tile_visuals.rs:228 connects; tile_visuals.rs:280 connects; tile_visuals.rs:1713 connection_pairs_added_in_563	5.43 0x140d1f990 / 5.63 0x1406c3190: tile_visuals.rs connects (6 citations) (review 2026-12-21, static)
 WorldTileMap	IsThisAndFlipMatches	0x140d1fdf0				0		
 WorldTileMap	IsThisBG	0x140d1fe90				0		
 WorldTileMap	IsThisBGAndFlipMatches	0x140d1ff30				0		
-WorldTileMap	IsThisSteampunk	0x140d1ff90	0x1406c3770	0x1402a2e20	covered	5	tile_visuals.rs:629 is_steampunk; tile_visuals.rs:1070 steampunk_overlay_follows_563	5.43 0x140d1ff90 / 5.63 0x1406c3770: tile_visuals.rs is_steampunk (5.63 0x1406c3770) (checked after merging main, 2026-12-21, static)
+WorldTileMap	IsThisSteampunk	0x140d1ff90	0x1406c3770	0x1402a2e20	covered	5	tile_visuals.rs:635 is_steampunk; tile_visuals.rs:1076 steampunk_overlay_follows_563	5.43 0x140d1ff90 / 5.63 0x1406c3770: tile_visuals.rs is_steampunk (5.63 0x1406c3770) (checked after merging main, 2026-12-21, static)
 WorldTileMap	NeighborsThisLock	0x140d20020	0x1406c3890?		missing	0		5.43 0x140d20020 / 5.63 0x1406c3890?: lock-area preview for placing locks; areas come from the server (review 2026-12-21, static)
 WorldTileMap	PickRandomSpotOutsideMap	0x140d201f0				0		
 WorldTileMap	PickVisualsAroundTile	0x140d202e0	0x1406c3b30		covered	0		5.43 0x140d202e0 / 5.63 0x1406c3b30: implied by on-demand frames: a changed tile redraws its neighbours (review 2026-12-21, static)

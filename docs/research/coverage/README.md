@@ -23,20 +23,20 @@ Generated 2026-12-21 from the matches in `docs/evidence/5.43-names/`. Static dat
   left out.
 - **7,095 have a 5.63 match.** Entries ending in `?` in the TSV are medium-confidence matches,
   which were not applied in Ghidra.
-- **377 are cited by the Rust client, across 79 classes.** The most cited are
+- **384 are cited by the Rust client, across 81 classes.** The most cited are
   `WorldRenderer::DrawTile`, `GenericDialogMenuAddScrollContent`,
   `LevelTouchComponent::HandleTouchAtWorldCoordinates` and `Tile::IsCollidable`.
   - `NetAvatar`: 63 of 227 cited.
   - `GameLogicComponent`: 21 of 242.
   - `Tile`: 17 of 129.
   - `WorldRenderer`: 15 of 91.
-- **Reviewed status** (rows in `coverage.tsv`): 300 covered, 262 partial, 625 missing, 179 n/a.
+- **Reviewed status** (rows in `coverage.tsv`): 317 covered, 296 partial, 624 missing, 181 n/a.
   The other rows are not reviewed.
-- **245 citations do not resolve.**
+- **248 citations do not resolve.**
   - 74 are addresses with no version marker.
   - 18 are 5.62 addresses; no 5.62 name map exists.
-  - 106 are in functions that have no name in any build.
-  - 35 point at data (no function there).
+  - 108 are in functions that have no name in any build.
+  - 36 point at data (no function there).
   - 12 are 5.43 addresses outside the game functions.
 
 ## Reviewed classes
@@ -153,7 +153,8 @@ It runs in about 10 seconds. Rerun it after adding citations or editing `coverag
 Review in progress. Handled so far: `OnUpdateRespawnTimeout` / `HasDeathRespawnTimeout`, which
 make adventure-collision item 13014 solid only during a respawn timeout (collision and its open
 look), and `OnReceivedTodaysDate` (stored). Rows also record why the currency, mission timer,
-storyline, chat tab and item effect callbacks are still missing. `OnSetDungeonToken` is n/a: it
+storyline and chat tab callbacks are still missing. The item effect callbacks are partial: only
+mode 7 (flight to a named screen element) is not ported. `OnSetDungeonToken` is n/a: it
 is gated on a protocol number no server sends.
 
 Camera and weather: `OnZoomCamera` now raises the current zoom to half the best zoom and eases

@@ -38,7 +38,8 @@ you find one, and delete it when it is fixed.
     0x80, 0x222, 0x223, 0xb2 and 0xdf).
 
   Not compared with the running original: exact look and timing.
-- **Item throws, player hits and fishing:** game updates 19 and 31 are only kept as raw bytes and
+- **Item flights:** game update 19 mode 7 (an item flying to a named screen element) is ignored.
+- **Item throws, player hits and fishing:** game update 31 is only kept as raw bytes and
   23 from the server is ignored. The client sends 23 only when another player's punch hits it
   (`network/session.rs` `remote_punch`), not for thrown items. Whether biting and the mod fights
   now start is untested.

@@ -187,6 +187,12 @@ pub(crate) fn rainbow_color(x: u32, y: u32, clock: std::time::Duration) -> [u8; 
     [byte(r), byte(g), byte(b), 255]
 }
 
+/// A gem drop shows its value (GemsToIconFrame, 5.63 14067c9a0; values at 141b177d0).
+pub fn gem_icon(item: &ItemInfo, count: i32) -> ItemInfo {
+    let value = [1, 5, 10, 50, 100].iter().position(|&v| v == count).unwrap_or(0);
+    ItemInfo { texture_x: 22 + value as u8, texture_y: 1, texture_type: 1, ..item.clone() }
+}
+
 /// Icon frame: GetFramesFromItemInfo (5.43 `140aa3670`, inlined in 5.63 RenderGUIItem
 /// `1404383a0` and DrawObject) plus RenderGUIItem's offhand rule. Storage 1/6 -> (x, y);
 /// 2/5 -> (x+4, y+1); 3/7/8/9/10 -> (x+3, y); 4 -> (x+4, y); any other storage -> (0, 0).

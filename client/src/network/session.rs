@@ -943,6 +943,27 @@ impl Session {
                     self.callback_for(update.net_id, slots)
                 }
             }
+            Message::Update(update) if update.subtype == 19 && self.profile.modern() => {
+                // ScheduleItemEffect (5.63 140569590): an OnItemEffect call after the delay at
+                // +0x14. Mode 7 flies to a named screen element, which this client lacks.
+                let p = update.payload;
+                let int = |offset| crate::interaction::integer(p, offset);
+                let float = |offset| int(offset).map(|v| f32::from_bits(v as u32));
+                let mode = *p.get(3).ok_or("truncated item effect")?;
+                if mode == 7 {
+                    return Ok(());
+                }
+                let mut slots: [Option<Variant>; 7] = std::array::from_fn(|_| None);
+                slots[0] = Some(Variant::String(b"OnItemEffect".to_vec()));
+                slots[1] = Some(Variant::Int(mode.into()));
+                slots[2] = Some(Variant::Int(int(0x2c)?));
+                slots[3] = Some(Variant::Int(int(0x30)?));
+                slots[4] = Some(Variant::Vec2([float(0x20)?, float(0x24)?]));
+                let first = if mode == 3 { int(4)? as f32 } else { float(0x18)? };
+                slots[5] = Some(Variant::Vec2([first, float(0x1c)?]));
+                slots[6] = Some(Variant::Int(int(8)?));
+                self.queue_callback(now, int(0x14)?.max(0), -1, 0, slots)
+            }
             Message::Update(update) if update.subtype == 17 && self.profile.modern() => {
                 // 5.63 game packet 17 (case 140567cde -> 140569a20) carries no variant
                 // list: the client builds an OnParticleEffect call from header fields and
@@ -1426,6 +1447,17 @@ impl Session {
                             crate::interaction::object_change(world, items, update.payload, now)?
                         {
                             self.pickup_pending.remove(&object.uid);
+                            let (from, count) = ([object.x, object.y], object.amount.into());
+                            if let Some(item) = items.records.get(object.item as usize) {
+                                if self.avatars.local_id == Some(update.net_id) {
+                                    if let Some(view) = self.view {
+                                        self.avatars.effects.pick_up_local(item, count, from, view);
+                                    }
+                                } else if let Some(player) = self.avatars.actors.get(&update.net_id) {
+                                    let to = player.center_point();
+                                    self.avatars.effects.pick_up_remote(item, count, from, update.net_id, to);
+                                }
+                            }
                             if self.avatars.local_id == Some(update.net_id) {
                                 if object.item == 112 && self.profile.modern() {
                                     // No adjacent balance callback was captured. Await authoritative OnSetBux.
@@ -1433,6 +1465,21 @@ impl Session {
                                     self.inventory.pick_up(object.item, object.amount, items)?;
                                 }
                             }
+                        }
+                        // A dropped item flies from the player who dropped it.
+                        let dropper = crate::interaction::integer(update.payload, 8)?;
+                        if update.net_id != -3
+                            && dropper != -1
+                            && let Some(player) = self.avatars.actors.get(&dropper)
+                            && let Some(item) = usize::try_from(crate::interaction::integer(update.payload, 20)?)
+                                .ok()
+                                .and_then(|id| items.records.get(id))
+                        {
+                            let float = |offset| {
+                                crate::interaction::integer(update.payload, offset).map(|v| f32::from_bits(v as u32))
+                            };
+                            let (from, to) = (player.center_point(), [float(24)?, float(28)?]);
+                            self.avatars.effects.fly_to(item, float(16)? as i32, from, to);
                         }
                     }
                     _ => unreachable!(),
@@ -1728,6 +1775,9 @@ impl Session {
             }
             self.grow_id_deadline = None;
             return Ok(());
+        }
+        if name == b"OnItemEffect" {
+            return self.item_effect(&slots);
         }
         if name == b"OnParticleEffect" {
             // Windows1401af6a4. Type1 uses slot4 as scale and chooses its own
@@ -2422,6 +2472,8 @@ impl Session {
         let Some(world) = &mut self.world else { return Ok(()) };
         crate::dropped_items::expire_pickups(world, now);
         self.avatars.visual_time = now;
+        let actors = &self.avatars.actors;
+        self.avatars.effects.aim_flights(|id| actors.get(&id).map(|p| p.center_point()));
         self.avatars.effects.tick(dt);
         self.tick_npcs_and_particles(dt);
         let (Some(world), Some(items)) = (&mut self.world, &self.items) else {
@@ -2555,6 +2607,60 @@ impl Session {
         }
         Ok(())
     }
+    /// OnItemEffect (5.43 140bbd740, 5.63 14055a930).
+    fn item_effect(&mut self, slots: &[Option<Variant>]) -> Result<(), String> {
+        let int = |i: usize| match slots.get(i) {
+            Some(Some(Variant::Int(v))) => Ok(*v),
+            Some(Some(Variant::UInt(v))) => Ok(*v as i32),
+            Some(None) => Ok(0),
+            _ => Err("item effect needs an integer"),
+        };
+        let point = |i: usize| match slots.get(i) {
+            Some(Some(Variant::Vec2(v))) if v.iter().all(|v| v.is_finite() && v.abs() < 1_000_000.) => Ok(*v),
+            Some(None) => Ok([0.; 2]),
+            _ => Err("item effect needs a position"),
+        };
+        let (mode, mut item, mut count, from, player) = (int(1)?, int(2)?, int(3)?, point(4)?, int(6)?);
+        if mode == 7 {
+            return Ok(());
+        }
+        let to = point(5)?;
+        let (Some(world), Some(items)) = (&mut self.world, &self.items) else { return Ok(()) };
+        if mode == 2 {
+            // Moves a drop and shows its growth again; the "item" is the drop's ID.
+            let Some(object) = world.objects.iter_mut().find(|o| o.uid == item as u32) else { return Ok(()) };
+            [object.x, object.y] = to;
+            object.picked_at = None;
+            object.spawned_at = Some(self.clock);
+            (item, count) = (object.item.into(), object.amount.into());
+        }
+        let Some(info) = usize::try_from(item).ok().and_then(|id| items.records.get(id)) else { return Ok(()) };
+        // Loads the item's picture.
+        self.scene_revision = self.scene_revision.wrapping_add(1);
+        let center = |id: i32| self.avatars.actors.get(&id).map(|p| p.center_point());
+        let id = info.id as u16;
+        match mode {
+            3 => {
+                let target = to[0] as i32;
+                if let (Some(from), Some(to)) = (center(player), center(target)) {
+                    self.avatars.effects.throw_to_player(id, count, from, target, to);
+                }
+            }
+            5 => {
+                if let Some(target) = center(player) {
+                    self.avatars.effects.throw_to_player(id, count, to, player, target);
+                }
+            }
+            _ if mode == 6 || mode != 4 && player == -1 => self.avatars.effects.fly_to(info, count, from, to),
+            _ => {
+                if let Some(from) = center(player) {
+                    self.avatars.effects.fly_to(info, count, from, to);
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// HandleNPCEvent (5.43 140bb3600, 5.63 140550390). The player effects of event 5 are only
     /// partly drawn: the stones, not the popcorn, puke and burps.
     fn npc_event(&mut self, header: &[u8], extension: &[u8], now: Duration) -> Result<(), String> {

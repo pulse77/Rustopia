@@ -2680,7 +2680,9 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
                         .values()
                         .flat_map(|p| p.clothing)
                         .filter(|&id| id != 0),
-                ) {
+                )
+                .chain(connection.session.avatars.effects.seed_flights().map(|f| f.item))
+                {
                     let _ =
                         client
                             .world_renderer

@@ -1532,3 +1532,58 @@ fn npcs_arrive_take_punches_and_kill() {
     let player = s.avatars.local().unwrap();
     assert!(player.dead && player.npc_death && player.contact_death.is_none());
 }
+
+#[test]
+fn thrown_dropped_and_collected_items_fly() {
+    let mut s = modern();
+    let packet = |subtype: u8, mode: u8, ints: &[(usize, i32)], floats: &[(usize, f32)]| {
+        let mut p = update(subtype, &[]);
+        p[7] = mode;
+        for &(o, v) in ints {
+            p[4 + o..8 + o].copy_from_slice(&v.to_le_bytes());
+        }
+        for &(o, v) in floats {
+            p[4 + o..8 + o].copy_from_slice(&v.to_le_bytes());
+        }
+        p
+    };
+    let center = s.avatars.local().unwrap().center_point();
+    let at = Duration::from_secs(1);
+    let last = |s: &Session| {
+        let f = s.avatars.effects.seed_flights().last().unwrap();
+        (f.item, f.count, f.goal, f.position, f.destination)
+    };
+    use crate::interaction_effects::Goal;
+    // Packet 19: item +0x2c, count +0x30, player +8.
+    let base = [(8, 1), (0x2c, 2), (0x30, 3)];
+    let run = |s: &mut Session, p: Vec<u8>, at: Duration| {
+        s.receive(&p, at).unwrap();
+        for (due, net_id, slots) in std::mem::take(&mut s.pending) {
+            assert_eq!(due, at);
+            s.callback_for(net_id, slots).unwrap();
+        }
+    };
+    run(&mut s, packet(19, 4, &base, &[(0x18, 50.), (0x1c, 60.)]), at);
+    assert_eq!(last(&s), (2, 3, Goal::Place, center, [50., 60.]));
+    run(&mut s, packet(19, 5, &base, &[(0x18, 50.), (0x1c, 60.)]), at);
+    assert_eq!(last(&s), (2, 3, Goal::Player(1), [50., 60.], center));
+    run(&mut s, packet(19, 3, &[(4, 1), (8, 1), (0x2c, 2), (0x30, 1)], &[]), at);
+    assert_eq!(last(&s), (2, 1, Goal::Player(1), center, center));
+    run(&mut s, packet(19, 6, &base, &[(0x18, 50.), (0x1c, 60.), (0x20, 7.), (0x24, 8.)]), at);
+    assert_eq!(last(&s), (2, 3, Goal::Place, [7., 8.], [50., 60.]));
+    // A missing player or item, and the named screen element of mode 7, do nothing.
+    let n = s.avatars.effects.seed_flights().count();
+    for (mode, ints) in [(4, [(8, 9), (0x2c, 2), (0x30, 1)]), (4, [(8, 1), (0x2c, -5), (0x30, 1)]), (7, base)] {
+        run(&mut s, packet(19, mode, &ints, &[]), at);
+    }
+    assert_eq!(s.avatars.effects.seed_flights().count(), n);
+    // A drop flies from its owner; collecting it flies it to the bottom of the screen.
+    s.view = Some([0., 0., 1024., 768.]);
+    run(&mut s, packet(14, 0, &[(4, -1), (8, 1), (0x14, 2)], &[(0x10, 4.), (0x18, 40.), (0x1c, 48.)]), at);
+    assert_eq!(last(&s), (2, 4, Goal::Place, center, [40., 48.]));
+    let uid = s.world.as_ref().unwrap().last_object_uid as i32;
+    run(&mut s, packet(19, 2, &[(8, -1), (0x2c, uid)], &[(0x18, 80.), (0x1c, 48.)]), at);
+    assert_eq!(s.world.as_ref().unwrap().objects.last().unwrap().x, 80.);
+    run(&mut s, packet(14, 0, &[(4, 1), (8, -1), (0x14, uid)], &[]), at);
+    assert_eq!(last(&s), (2, 4, Goal::Screen, [80., 48.], [512., 768.]));
+}

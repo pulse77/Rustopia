@@ -198,10 +198,32 @@ impl EmoteParticle {
     }
 }
 
-/// Windows FlyingObject type2, created by OnBuild for action19.
+/// Centre of the gem counter's icon as parts of the screen, from `world_hud`.
+const GEM_COUNTER: [f32; 2] = [1495.5 / 1536., 446.25 / 1152.];
+
+fn flight_scale(item: &crate::items::ItemInfo) -> f32 {
+    if item.action == 19 { 1. } else { 0.5 }
+}
+
+/// Where a flying item goes: the native eItemEffectMode.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Goal {
+    /// 0: picked up by the local player. Positions are screen pixels of a 1024 wide screen.
+    Screen,
+    /// 1: to a player, by net ID.
+    Player(i32),
+    /// 2: to a fixed point.
+    Place,
+}
+
+/// EffectObject (5.43 140a97c30, 5.63 14042abf0): an item flying between two points. The seed
+/// flight of 2.994 (type 2) is the same. The native mode 7, to a named screen element, is absent.
 #[derive(Clone, Debug)]
 pub struct SeedFlight {
     pub item: u16,
+    pub count: i32,
+    pub goal: Goal,
+    /// Centre of the item, or its top left corner plus 16 for `Goal::Screen`.
     pub position: [f32; 2],
     pub destination: [f32; 2],
     pub scale: f32,
@@ -218,27 +240,37 @@ impl SeedFlight {
             return false;
         }
         let delta = dt * 50.;
+        let screen = self.goal == Goal::Screen;
         let direction = [
             self.destination[0] - self.position[0],
             self.destination[1] - self.position[1],
         ];
         let distance = direction[0].hypot(direction[1]);
-        self.acceleration = (self.acceleration + delta * 0.06).min(1.);
+        self.acceleration = (self.acceleration + delta * if screen { 0.12 } else { 0.06 }).min(1.);
+        // The screen flight multiplies by the frame time twice, as the original does.
+        let pull = self.acceleration * delta * if screen { 2. * delta } else { 3. };
         if distance != 0. {
             for axis in 0..2 {
-                self.velocity[axis] += direction[axis] / distance * self.acceleration * delta * 3.;
+                self.velocity[axis] += direction[axis] / distance * pull;
             }
         }
+        let limit = if self.goal == Goal::Place { 5. } else { 10. };
         let speed = self.velocity[0].hypot(self.velocity[1]);
-        if speed > 5. {
-            self.velocity.iter_mut().for_each(|v| *v *= 5. / speed);
+        if speed > limit {
+            self.velocity.iter_mut().for_each(|v| *v *= limit / speed);
         }
         for axis in 0..2 {
             self.position[axis] += self.velocity[axis] * delta;
         }
-        self.scale -= self.scale * delta * 0.01;
         let remaining =
             (self.destination[0] - self.position[0]).hypot(self.destination[1] - self.position[1]);
+        if screen {
+            // Towards the inventory's own scale, 2 on a 1024 wide screen.
+            self.scale += (2. - self.scale) * delta * 0.01;
+            self.alpha = self.alpha.min(remaining / (1024. / 7.));
+            return remaining >= 15.;
+        }
+        self.scale -= self.scale * delta * 0.01;
         if remaining < 20. {
             let step = delta * 0.1;
             for value in [&mut self.scale, &mut self.alpha] {
@@ -423,6 +455,43 @@ mod tests {
         sheet
             .write_png(std::path::Path::new("target/seed-placement-flight.png"))
             .unwrap();
+    }
+
+    #[test]
+    fn items_fly_to_players_and_the_screen_edge() {
+        let mut items = crate::hazards::tests::database(6000);
+        items.records[112].action = 4;
+        items.records[3].action = 19;
+        let mut e = InteractionEffects::default();
+        // Thrown: straight up first, then to the player wherever they are.
+        e.throw_to_player(2, 1, [0., 0.], 7, [100., 0.]);
+        e.aim_flights(|id| (id == 7).then_some([100., 50.]));
+        e.tick(0.02);
+        assert!(e.seeds[0].position[1] < -8. && e.seeds[0].scale > 0.98);
+        for _ in 0..125 {
+            e.tick(0.02);
+        }
+        assert!(e.seeds.is_empty());
+        e.throw_to_player(2, 1, [0., 0.], 7, [100., 0.]);
+        e.aim_flights(|_| None);
+        assert!(e.seeds.is_empty(), "the player left");
+        // Seeds keep their size, other items are halved.
+        e.fly_to(&items.records[3], 1, [0.; 2], [9.; 2]);
+        e.fly_to(&items.records[2], 1, [0.; 2], [9.; 2]);
+        e.pick_up_remote(&items.records[2], 1, [300., 400.], 7, [0.; 2]);
+        assert_eq!(e.seeds.iter().map(|f| f.scale).collect::<Vec<_>>(), [1., 0.5, 0.5]);
+        assert!(e.seeds[2].velocity.iter().all(|&v| v > 0.));
+        e.seeds.clear();
+        // Picked up by the local player, on a camera zoomed in twice.
+        let view = [100., 100., 612., 484.];
+        e.pick_up_local(&items.records[2], 1, [356., 292.], view);
+        e.pick_up_local(&items.records[112], 5, [356., 292.], view);
+        assert_eq!((e.seeds[0].position, e.seeds[0].destination, e.seeds[0].scale), ([512., 384.], [512., 768.], 1.));
+        assert_eq!(e.seeds[1].destination, [997., 297.5]);
+        for _ in 0..125 {
+            e.tick(0.02);
+        }
+        assert!(e.seeds.is_empty());
     }
 
     #[test]
@@ -625,16 +694,93 @@ mod tests {
     }
 }
 impl InteractionEffects {
+    /// AddScaleToPosFromPosEffect (5.63 14042a710): seeds fly at full size, the rest at half.
+    pub fn fly_to(&mut self, item: &crate::items::ItemInfo, count: i32, position: [f32; 2], destination: [f32; 2]) {
+        self.emit_flight(item.id as u16, count, position, destination, flight_scale(item));
+    }
+
     pub fn emit_seed(&mut self, item: u16, position: [f32; 2], destination: [f32; 2]) {
+        self.emit_flight(item, 1, position, destination, 1.);
+    }
+
+    pub fn emit_flight(&mut self, item: u16, count: i32, position: [f32; 2], destination: [f32; 2], scale: f32) {
         self.seeds.push(SeedFlight {
             item,
+            count,
+            goal: Goal::Place,
             position,
             destination,
-            scale: 1.,
+            scale,
             alpha: 1.,
             velocity: [0.; 2],
             acceleration: 0.1,
             age: 0.,
+        });
+    }
+
+    /// The flight just added is no seed.
+    pub fn halve_flight(&mut self) {
+        if let Some(flight) = self.seeds.last_mut() {
+            flight.scale = 0.5;
+        }
+    }
+
+    /// AddScaleToPlayerFromPlayerEffect (5.63 14042a200) and ...FromPositionEffect
+    /// (14042a3e0): tossed up at full size.
+    pub fn throw_to_player(&mut self, item: u16, count: i32, position: [f32; 2], player: i32, destination: [f32; 2]) {
+        self.emit_flight(item, count, position, destination, 1.);
+        let flight = self.seeds.last_mut().unwrap();
+        flight.goal = Goal::Player(player);
+        flight.velocity = [0., -40.];
+        flight.acceleration = 1.;
+    }
+
+    /// AddScaleToPlayerEffect (5.63 14042a030): another player picks up a drop. The first push
+    /// is away from the world's corner.
+    pub fn pick_up_remote(&mut self, item: &crate::items::ItemInfo, count: i32, position: [f32; 2], player: i32, destination: [f32; 2]) {
+        let length = position[0].hypot(position[1]);
+        let away = position.map(|v| if length > 0. { -v / length } else { 0. });
+        let y = away[1] + self.rand.float(-0.2, -0.1);
+        let x = away[0] + self.rand.float(-0.2, -0.1);
+        let speed = self.rand.float(3., 5.);
+        self.throw_to_player(item.id as u16, count, position, player, destination);
+        let flight = self.seeds.last_mut().unwrap();
+        flight.scale = flight_scale(item);
+        flight.velocity = [-speed * x, -speed * y];
+    }
+
+    /// AddMovingItemEffect (5.63 140429de0): the local player picks up a drop, which flies to
+    /// the bottom of the screen, or to the gem counter. `view` is the camera's world rectangle.
+    pub fn pick_up_local(&mut self, item: &crate::items::ItemInfo, count: i32, position: [f32; 2], view: [f32; 4]) {
+        let zoom = 1024. / (view[2] - view[0]);
+        if !zoom.is_finite() || zoom <= 0. {
+            return;
+        }
+        let height = (view[3] - view[1]) * zoom;
+        let position = [(position[0] - view[0]) * zoom, (position[1] - view[1]) * zoom];
+        let destination = if item.action == 4 {
+            [GEM_COUNTER[0] * 1024., GEM_COUNTER[1] * height]
+        } else {
+            [512., height]
+        };
+        let way = [destination[0] - position[0], destination[1] - position[1]];
+        let length = way[0].hypot(way[1]);
+        let way = way.map(|v| if length > 0. { v / length } else { 0. });
+        let y = way[1] + self.rand.float(-3., 3.);
+        let x = way[0] + self.rand.float(-3., 3.);
+        let speed = self.rand.float(17., 25.);
+        self.emit_flight(item.id as u16, count, position, destination, zoom * flight_scale(item));
+        let flight = self.seeds.last_mut().unwrap();
+        flight.goal = Goal::Screen;
+        flight.velocity = [-speed * x, -speed * y];
+        flight.acceleration = 1.;
+    }
+
+    /// Follows the players that items fly to; a flight ends when its player is gone.
+    pub fn aim_flights(&mut self, center: impl Fn(i32) -> Option<[f32; 2]>) {
+        self.seeds.retain_mut(|flight| match flight.goal {
+            Goal::Player(id) => center(id).map(|at| flight.destination = at).is_some(),
+            _ => true,
         });
     }
 
@@ -651,20 +797,22 @@ impl InteractionEffects {
     ) {
         for seed in &self.seeds {
             if let Some(item) = items.records.get(seed.item as usize) {
-                let center = camera.project(seed.position);
-                let size = 32. * seed.scale * camera.zoom;
-                crate::tile_visuals::draw_icon_alpha(
-                    canvas,
-                    textures,
-                    item,
-                    Rect {
-                        x: center[0] - size * 0.5,
-                        y: center[1] - size * 0.5,
-                        w: size,
-                        h: size,
-                    },
-                    seed.alpha,
-                );
+                let (corner, size) = if seed.goal == Goal::Screen {
+                    let pixel = canvas.width as f32 / 1024.;
+                    (seed.position.map(|v| (v - 16.) * pixel), 32. * seed.scale * pixel)
+                } else {
+                    let size = 32. * seed.scale * camera.zoom;
+                    (camera.project(seed.position).map(|v| v - size * 0.5), size)
+                };
+                let r = Rect { x: corner[0], y: corner[1], w: size, h: size };
+                let gem;
+                let item = if item.action == 4 {
+                    gem = crate::tile_visuals::gem_icon(item, seed.count);
+                    &gem
+                } else {
+                    item
+                };
+                crate::tile_visuals::draw_icon_alpha(canvas, textures, item, r, seed.alpha);
             }
         }
     }
