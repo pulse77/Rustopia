@@ -561,3 +561,33 @@ fn camera_zoom_starts_at_half_the_best_zoom_and_eases_with_smoothstep() {
     s.tick(start + std::time::Duration::from_millis(1000)).unwrap();
     assert_eq!(s.avatars.zoom, 4.);
 }
+
+#[test]
+fn set_position_packet_moves_unfreezes_zooms_and_plays_the_door_sound() {
+    // 5.63 ProcessTankUpdatePacket case 29 (140564636).
+    let mut s = session();
+    s.profile = crate::protocol::ProtocolVersion::Modern562;
+    spawn(&mut s, 1, true, 32.);
+    s.tick(s.clock).unwrap();
+    s.avatars.local_mut().unwrap().set_freeze_state(2);
+    s.avatars.zoom = 1.;
+    for (parm, sound) in [(0, "audio/door_open.wav"), (1, "audio/teleport.wav")] {
+        s.positioned_sounds.clear();
+        let mut packet = vec![0; 60];
+        packet[0] = 4;
+        packet[4] = 29;
+        packet[8..12].copy_from_slice(&1i32.to_le_bytes());
+        packet[24..28].copy_from_slice(&(parm as i32).to_le_bytes());
+        packet[28..32].copy_from_slice(&96f32.to_le_bytes());
+        packet[32..36].copy_from_slice(&128f32.to_le_bytes());
+        s.receive(&packet, s.clock).unwrap();
+        let player = s.avatars.local().unwrap();
+        assert_eq!(player.position, [96., 128.]);
+        assert_eq!(player.freeze_state, 0);
+        let played = s.positioned_sounds.back().unwrap();
+        assert_eq!((played.file.as_ref(), played.at), (sound, [96., 128.]));
+    }
+    // Best zoom 2, raised at once to half of it, then eased over 1000 ms.
+    s.tick(s.clock + std::time::Duration::from_millis(1000)).unwrap();
+    assert_eq!(s.avatars.zoom, 2.);
+}

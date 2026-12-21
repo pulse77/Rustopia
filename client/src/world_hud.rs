@@ -323,6 +323,17 @@ impl Hud {
                     crate::inventory::clear_quick_slots(&mut self.quick, id)
                 }
                 QuickSlotEvent::PickedUp(id) => self.selected(id, items),
+                QuickSlotEvent::Offered(id) => {
+                    // GetItemByIDVerySafe: an unknown ID reads as item 0, which is not clothing.
+                    let clothes = items
+                        .and_then(|db| db.records.get(id as usize))
+                        .is_some_and(|item| item.action == 20);
+                    if !clothes {
+                        if let Some(slot) = self.quick[1..].iter_mut().find(|s| s.is_none_or(|v| v == 0)) {
+                            *slot = Some(id);
+                        }
+                    }
+                }
                 QuickSlotEvent::Snapshot => {
                     crate::inventory::remove_illegal_quick_slots(&mut self.quick, inventory);
                     if let Some(items) = items {
@@ -1312,6 +1323,20 @@ mod tests {
         inventory.pick_up(40, 1, &db).unwrap(); // clothes stay out
         hud.sync_quick_slots(&mut inventory, Some(&db));
         assert_eq!(hud.quick, [Some(18), Some(6), None, None]);
+    }
+    #[test]
+    fn packet_40_offers_an_item_to_the_first_empty_slot_except_clothes() {
+        // 5.63 ProcessTankUpdatePacket case 40 (140565ebd).
+        let db = quick_db();
+        let mut inventory = stocked(&[18]);
+        let mut hud = Hud::default();
+        hud.quick = [Some(18), Some(2), None, None];
+        inventory.offer_quick_slot(40); // clothes
+        inventory.offer_quick_slot(6);
+        inventory.offer_quick_slot(10);
+        inventory.offer_quick_slot(4); // no empty slot left
+        hud.sync_quick_slots(&mut inventory, Some(&db));
+        assert_eq!(hud.quick, [Some(18), Some(2), Some(6), Some(10)]);
     }
     #[test]
     fn snapshot_drops_missing_items_then_refills_blanks() {

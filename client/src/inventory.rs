@@ -46,6 +46,9 @@ pub enum QuickSlotEvent {
     PickedUp(u16),
     /// RemoveItem 140687f00 emptied this stack: clear every slot holding it.
     Removed(u16),
+    /// Game packet 40 (5.63 140565ebd, 5.43 ProcessTankUpdatePacket case 0x28): an item
+    /// that is not clothing goes into the first empty slot 1..3.
+    Offered(u16),
 }
 
 /// Pending events kept when no HUD drains them (headless probes).
@@ -395,6 +398,9 @@ impl Inventory {
         Ok(())
     }
 
+    pub(crate) fn offer_quick_slot(&mut self, id: u16) {
+        self.quick_event(QuickSlotEvent::Offered(id));
+    }
     fn quick_event(&mut self, event: QuickSlotEvent) {
         if self.quick_events.len() >= MAX_QUICK_EVENTS {
             self.quick_events.remove(0);

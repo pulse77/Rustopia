@@ -1098,6 +1098,41 @@ impl Session {
                 }
                 Ok(())
             }
+            Message::Update(update)
+                if update.subtype == 29 && self.profile.modern() && self.state == State::WorldLoaded =>
+            {
+                // 5.63 game packet 29 (140564636; 5.43 ProcessTankUpdatePacket case 0x1d): OnSetPos
+                // to the packet position, the local avatar zooms to the best zoom (10000) over
+                // 1000 ms, OnSetFreezeState 0, then parm1 0 plays door_open.wav and 1 teleport.wav.
+                if !self.avatars.actors.contains_key(&update.net_id) {
+                    return Ok(());
+                }
+                let pos = [
+                    f32::from_bits(crate::interaction::integer(update.payload, 24)? as u32),
+                    f32::from_bits(crate::interaction::integer(update.payload, 28)? as u32),
+                ];
+                if !pos.iter().all(|v| v.is_finite()) {
+                    return Err("invalid set-position packet".into());
+                }
+                let id = update.net_id;
+                self.callback_for(id, [Some(Variant::String(b"OnSetPos".to_vec())), Some(Variant::Vec2(pos))])?;
+                if self.avatars.local_id == Some(id) {
+                    self.start_zoom(10000., &Some(Variant::UInt(1000)))?;
+                }
+                self.callback_for(id, [Some(Variant::String(b"OnSetFreezeState".to_vec())), Some(Variant::UInt(0))])?;
+                match crate::interaction::integer(update.payload, 20)? {
+                    0 => queue_at(&mut self.positioned_sounds, "audio/door_open.wav", pos),
+                    1 => queue_at(&mut self.positioned_sounds, "audio/teleport.wav", pos),
+                    _ => {}
+                }
+                Ok(())
+            }
+            Message::Update(update) if update.subtype == 40 && self.profile.modern() => {
+                if let Ok(id) = u16::try_from(crate::interaction::integer(update.payload, 20)?) {
+                    self.inventory.offer_quick_slot(id);
+                }
+                Ok(())
+            }
             Message::Update(update) if update.subtype == 45 && self.profile.modern() => {
                 // 5.63 game packet 45 (140565953): the first extra byte holds jump flags.
                 if let (Some(&flags), Some(actor)) =

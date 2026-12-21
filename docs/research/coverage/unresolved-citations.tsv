@@ -100,17 +100,18 @@ interaction_effects.rs	772	emit	unknown	0x14019a410	version not stated
 interaction_effects.rs	833	tick	2.994	0x140167f44	FUN_140163b38
 interaction_effects.rs	866	draw	unknown	0x14016c88d	version not stated
 inventory.rs	42	-	unknown	0x140687d60	version not stated
-inventory.rs	43	default	5.63	0x140686200	FUN_140686200
-inventory.rs	43	default	unknown	0x140566fad	version not stated
-inventory.rs	43	default	unknown	0x140566fc3	version not stated
-inventory.rs	45	default	unknown	0x140567320	version not stated
-inventory.rs	169	read_for_profile	5.63	0x140566f97	no function
-inventory.rs	287	sort	5.63	0x1405739f0	FUN_1405739f0
-inventory.rs	299	pick_up	5.63	0x1405672cd	no function
-inventory.rs	306	pick_up	5.63	0x140567320	no function
-inventory.rs	418	update_quick_slots_with_used_item	5.43	0x1405522f0	not a game function
-inventory.rs	456	fill_blank_quick_slots	5.63	0x140686200	FUN_140686200
-inventory.rs	481	remove_illegal_quick_slots	5.63	0x140687d60	no function
+inventory.rs	43	-	5.63	0x140686200	FUN_140686200
+inventory.rs	43	-	unknown	0x140566fad	version not stated
+inventory.rs	43	-	unknown	0x140566fc3	version not stated
+inventory.rs	45	-	unknown	0x140567320	version not stated
+inventory.rs	49	default	5.63	0x140565ebd	no function
+inventory.rs	172	read_for_profile	5.63	0x140566f97	no function
+inventory.rs	290	sort	5.63	0x1405739f0	FUN_1405739f0
+inventory.rs	302	pick_up	5.63	0x1405672cd	no function
+inventory.rs	309	pick_up	5.63	0x140567320	no function
+inventory.rs	424	update_quick_slots_with_used_item	5.43	0x1405522f0	not a game function
+inventory.rs	462	fill_blank_quick_slots	5.63	0x140686200	FUN_140686200
+inventory.rs	487	remove_illegal_quick_slots	5.63	0x140687d60	no function
 items.rs	83	frame_list	5.62	0x140a65967	no 5.62 name map
 items.rs	83	frame_list	5.62	0x140a66cf0	no 5.62 name map
 render.rs	120	contains	2.994	0x140243aec	FUN_140243aec
@@ -150,7 +151,8 @@ weather_draw.rs	164	op	2.994	0x14012d6dc	FUN_14012d6dc
 world.rs	241	is_world_lock	5.43	0x14066aa28	not a game function
 world.rs	550	solid_for	5.62	0x140c85090	no 5.62 name map
 world_hud.rs	304	selected	5.63	0x140577855	FUN_140577790
-world_hud.rs	639	slot	5.63	0x140576fbb	no function
+world_hud.rs	650	slot	5.63	0x140576fbb	no function
+world_hud.rs	1302	packet_40_offers_an_item_to_the_first_empty_slot_except_clothes	5.63	0x140565ebd	no function
 world_view.rs	97	wrench_marker_indices	unknown	0x1402761e4	version not stated
 world_view.rs	1199	default	5.63	0x140abab80	FUN_140ab9cb0
 world_view.rs	1213	rand	5.63	0x14128e780	FUN_14128e740

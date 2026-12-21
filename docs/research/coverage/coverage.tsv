@@ -179,7 +179,7 @@
 (free)	CalculateXPosFromIndex	0x1408e3560				0		
 (free)	CalculateXPosToIndex	0x1408e3570				0		
 (free)	CanClientReachToThatTile	0x140a9b0b0	0x14042df70?			0		
-(free)	CanFavouriteItem	0x140c8d570	0x14065a100?		cited	1	inventory.rs:72 set_favourites	
+(free)	CanFavouriteItem	0x140c8d570	0x14065a100?		cited	1	inventory.rs:75 set_favourites	
 (free)	CanRotateTo	0x141291810				0		
 (free)	CanSeeGhosts	0x140c8d760	0x14065a2e0			0		
 (free)	CaseInsensitiveCompare	0x141287ec0				0		
@@ -883,7 +883,7 @@
 (free)	HandleAdditionalDialogTask	0x140d96d20	0x140745c30	0x1401e3714		0		
 (free)	HandleCreateMenu	0x1411ff8e0				0		
 (free)	HandleEntityVisibility	0x1411ff8f0	0x140c71f00?			0		
-(free)	HandleItemFavouriteAction	0x140dbcf70	0x140769110?		cited	1	inventory.rs:96 request_favourite	
+(free)	HandleItemFavouriteAction	0x140dbcf70	0x140769110?		cited	1	inventory.rs:99 request_favourite	
 (free)	HandleMenuFocus	0x140d54f30				0		
 (free)	HasVibration	0x140c17b70	0x1405ba9a0			0		
 (free)	Hash1D	0x141285880	0x140d000a0			0		
@@ -1570,7 +1570,7 @@
 (free)	OnLogGrabBarChanged	0x140dd3ae0	0x140780d50?			0		
 (free)	OnMaximized	0x140e44240	0x1408053a0			0		
 (free)	OnMegaPhoneTextChanged	0x140d99930				0		
-(free)	OnMenuButtonPressed	0x140dc0860	0x14076cb90		cited	4	inventory.rs:96 request_favourite; render.rs:88 -	
+(free)	OnMenuButtonPressed	0x140dc0860	0x14076cb90		cited	4	inventory.rs:99 request_favourite; render.rs:88 -	
 (free)	OnNativeInputStateChanged	0x140db84e0	0x140764630	0x1401fd56c		0		
 (free)	OnOfferWallClosed	0x140a0abc0	0x140398820	0x1400a7534		0		
 (free)	OnPopUpClosePauseMenu	0x140dd9a30	0x1407871e0?			0		
@@ -1928,7 +1928,7 @@
 (free)	StringToColour	0x14128f730	0x140d0bb00			0		
 (free)	StringToFloat	0x14128f8e0	0x140d0bd00			0		
 (free)	StringToFont	0x140d9dab0				0		
-(free)	StringToInt	0x14128f900	0x140d0bd20?		cited	5	dialog.rs:208 native_int; dialog.rs:408 parse_for_profile; dialog.rs:434 parse_for_profile; dialog_modern_tests.rs:135 modern_support_does_not_loosen_legacy_or_drop_known_controls; inventory.rs:76 set_favourites	
+(free)	StringToInt	0x14128f900	0x140d0bd20?		cited	5	dialog.rs:208 native_int; dialog.rs:408 parse_for_profile; dialog.rs:434 parse_for_profile; dialog_modern_tests.rs:135 modern_support_does_not_loosen_legacy_or_drop_known_controls; inventory.rs:79 set_favourites	
 (free)	StringToItemElement	0x140ca6480		0x14027f4c4		0		
 (free)	StringToItemMaterial	0x140ca65e0		0x14027f39c		0		
 (free)	StringToItemType	0x140ca66d0		0x14027e060		0		
@@ -1995,7 +1995,7 @@
 (free)	UpdateChatTextScroll	0x140d61da0	0x14070f610?			0		
 (free)	UpdateConsoleLogPos	0x140dd55f0	0x140782a60			0		
 (free)	UpdateExtraTextOverTimer	0x140dc3ab0	0x140770340?			0		
-(free)	UpdateFavButton	0x140dc3ca0	0x140770560		cited	1	world_hud.rs:923 draw	
+(free)	UpdateFavButton	0x140dc3ca0	0x140770560		cited	1	world_hud.rs:934 draw	
 (free)	UpdateFocusedControl	0x14120a940				0		
 (free)	UpdateGrabBarImage	0x140dd5830	0x140782cd0?			0		
 (free)	UpdateHPBar	0x140dd8f80	0x1407866c0?			0		
@@ -8537,7 +8537,7 @@ GameLogicComponent	FTUESetLastState	0x140bb06b0				0
 GameLogicComponent	GameLogicComponent	0x140bac130	0x140549660			0		
 GameLogicComponent	GenerateTabStatics	0x140bb06f0	0x14054d500?			0		
 GameLogicComponent	GetArchitectRange	0x140bb0d60			missing	0		5.43 0x140bb0d60: (m_buildRangeMod + 8) * 32, the reach used by the architect tool. Rust has no architect build mode, so there is no caller to port it to (review 2026-12-21, static)
-GameLogicComponent	GetBestWorldZoomForThisScreenSize	0x140bb0d90	0x14054dbd0	0x1401ab2e8?		0		
+GameLogicComponent	GetBestWorldZoomForThisScreenSize	0x140bb0d90	0x14054dbd0	0x1401ab2e8?	covered	0		5.43 0x140bb0d90: 2, or 4 when the screen is wider than 1600 px; 1 at 320x480 and 0.8 at 320x240, 2 above 300 ppi. Rust doors.rs wide = width > 1600 gives the desktop result; the phone sizes do not apply on Windows (review 2026-12-21, static)
 GameLogicComponent	GetBuildRange	0x140bb0e60	0x14054dca0?	0x1401aa8f4?	covered	0		5.43 0x140bb0e60: (m_buildRangeMod + 2) * 32, modifier = header byte 2 - 0x80 (140b8b8b6 -> +0x318); Rust reach_bonus[1] + build_range 2 (review 2026-12-21, static)
 GameLogicComponent	GetFakeNetID	0x140bb0eb0				0		
 GameLogicComponent	GetFirstPlayerInRange	0x140bb0ec0	0x14054dd00			0		
@@ -8577,7 +8577,7 @@ GameLogicComponent	InitNewWorld	0x140bb4e20	0x140551b00?			0
 GameLogicComponent	InitQuickToolsDefaults	0x140bb5200				0		
 GameLogicComponent	InitializeLevelTouchStuff	0x140bb5210	0x140551f80?			0		
 GameLogicComponent	InviteEnterFailed	0x140bb5490				0		
-GameLogicComponent	IsBackgroundOrSuckerBuildingBackground	0x140bb54a0	0x140552250?			0		
+GameLogicComponent	IsBackgroundOrSuckerBuildingBackground	0x140bb54a0	0x140552250?		partial	0		5.43 0x140bb54a0: item types in mask 0x10c40000 (18, 22, 23, 28), or an ITEM_PLANTER holding one. Rust interaction.rs 30 matches the types; planters are not modelled (review 2026-12-21, static)
 GameLogicComponent	IsDungeonWorld	0x140bb5510	0x1409ed690?			0		
 GameLogicComponent	IsInFTUE	0x140bb5570	0x1405522f0?		cited	1	world_hud.rs:307 selected	
 GameLogicComponent	IsSSupporter	0x140bb55d0				0		
@@ -8620,11 +8620,11 @@ GameLogicComponent	OnEmoticonDataChanged	0x140bbcd50		0x1401b3edc?		0
 GameLogicComponent	OnFTUECameraLock	0x140bbce30	0x140559f80			0		
 GameLogicComponent	OnFTUEWorldSwitchSetActive	0x140bbcfe0				0		
 GameLogicComponent	OnFailedToEnterWorld	0x140bbd020				0		
-GameLogicComponent	OnFavouriteItemUpdated	0x140bbd0d0	0x14055a240		cited	1	inventory.rs:86 set_favourite	
+GameLogicComponent	OnFavouriteItemUpdated	0x140bbd0d0	0x14055a240		cited	1	inventory.rs:89 set_favourite	
 GameLogicComponent	OnForceTradeEnd	0x140bbd160		0x1401aad38		0		
 GameLogicComponent	OnFriendOnlineID	0x140bbd180				0		
 GameLogicComponent	OnGetPlayerOnlineID	0x140bbd190				0		
-GameLogicComponent	OnGotFavouritedItemsList	0x140bbd210	0x14055a390?		cited	1	inventory.rs:71 set_favourites	
+GameLogicComponent	OnGotFavouritedItemsList	0x140bbd210	0x14055a390?		cited	1	inventory.rs:74 set_favourites	
 GameLogicComponent	OnGotPacketReply	0x140bbd2d0	0x14055a470?	0x1401aa80c?		0		
 GameLogicComponent	OnHelpRequest	0x140bbd310	0x14055a4b0	0x1401ad648?		0		
 GameLogicComponent	OnHideDialogMessage	0x140bbd5e0			missing	0		5.43 0x140bbd5e0: StorylineUI::RemoveStorylineUI on GameMenu. No storyline UI in Rust (review 2026-12-20, static)
@@ -8700,18 +8700,18 @@ GameLogicComponent	OnUpdateThanksGivingBossUI	0x140bc5a20	0x140563360			0
 GameLogicComponent	OnWinterRallyRequest	0x140bc5f40				0		
 GameLogicComponent	OnWorldMenuFTUEMessageRequest	0x140bc6050				0		
 GameLogicComponent	OnWrongDetails	0x140bc6080				0		
-GameLogicComponent	OnZoomCamera	0x140bc6090	0x140563980?	0x1401a9168?	partial	0		5.43 0x140bc6090 (5.63 0x140563980?) vs doors.rs start_zoom/advance_zoom: 10000 picks the best zoom (Rust 2, or 4 wide; GetBestWorldZoomForThisScreenSize is not ported), the current scale is raised to half the best zoom first, and the ease is ScaleEntity INTERPOLATE_SMOOTHSTEP ((3 - 2t) t t, Variant::Interpolate 14129af20) over slot 2 ms (player_tests camera_zoom_starts...). Not done: the rememberZoom/zoomSave branch (review 2026-12-20, changed 2026-12-20, static + Rust tests)
+GameLogicComponent	OnZoomCamera	0x140bc6090	0x140563980?	0x1401a9168?	partial	0		5.43 0x140bc6090 (5.63 0x140563980?) vs doors.rs start_zoom/advance_zoom: 10000 picks GetBestWorldZoomForThisScreenSize (Rust 2, or 4 above 1600 px: exact on desktop), the current scale is raised to half the best zoom first, and the ease is ScaleEntity INTERPOLATE_SMOOTHSTEP ((3 - 2t) t t, Variant::Interpolate 14129af20) over slot 2 ms (player_tests camera_zoom_starts...). Not done: the rememberZoom/zoomSave branch (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 GameLogicComponent	PVESendPlayerDamagePacket	0x140bc6500	0x140563e00?			0		
 GameLogicComponent	PlayPositioned	0x140bc6590	0x1412111e0?	0x1401a8bf8?	cited	2	sound.rs:20 -; sound.rs:27 positioned_volume	
 GameLogicComponent	PlaySoundAsMusic	0x140bc68d0	0x140c0c6e0?	0x1401a8f24?		0		
 GameLogicComponent	ProcessPingPacket	0x140bc6d00	0x140564220?	0x1401b3604?		0		
-GameLogicComponent	ProcessTankUpdatePacket	0x140bc6fb0	0x140564500	0x1401a5abc?		0		
+GameLogicComponent	ProcessTankUpdatePacket	0x140bc6fb0	0x140564500	0x1401a5abc?	partial	2	inventory.rs:49 default; world_hud.rs:1302 packet_40_offers_an_item_to_the_first_empty_slot_except_clothes	5.43 0x140bc6fb0 / 5.63 0x140564500 (jump table 0x1405683f0, 46 cases). Rust session.rs handles 0, 1, 3, 4, 5, 6, 8, 9, 12-18, 20, 22, 34, 45 and, from 2026-12-21, 29 (set position: OnSetPos, local best zoom over 1000 ms, unfreeze, door_open/teleport.wav; 5.63 140564636) and 40 (offer a non-clothing item to the first empty quick slot 1..3; 140565ebd). Not handled: 19 ScheduleItemEffect (particles), 27/28 battle, 31 fishing, 32 steam, 33 pet battle, 34 NPC, 35 special, 36, 37 find-stats, 38 select tile, 39 tribute, 41 PvE NPC hit, 42 card battle: each needs its own subsystem (review 2026-12-21, changed 2026-12-21, static + Rust tests)
 GameLogicComponent	RequestAccountDelete	0x140bcaba0				0		
-GameLogicComponent	RequestItemActivate	0x140bcac80	0x1405685a0?	0x1401a9b80?		0		
+GameLogicComponent	RequestItemActivate	0x140bcac80	0x1405685a0?	0x1401a9b80?	covered	0		5.43 0x140bcac80: type-10 packet with the item ID only. Rust modern.rs request(10, id, [0, 0], [0, 0]) (review 2026-12-21, static)
 GameLogicComponent	RequestJoinWorld	0x140bcad00				0		
 GameLogicComponent	RequestJoinWorldCommon	0x140bcad90	0x140568660?			0		
 GameLogicComponent	RequestModFromTileOn	0x140bcb5f0	0x140568e80?	0x140247794?		0		
-GameLogicComponent	RequestTileActivate	0x140bcb690	0x140568f20?	0x1401a98c0?		0		
+GameLogicComponent	RequestTileActivate	0x140bcb690	0x140568f20?	0x1401a98c0?	covered	0		5.43 0x140bcb690: type-7 packet with zero position and the tile x/y. Rust doors.rs / session.rs request(7, 0, [0, 0], tile) (review 2026-12-21, static)
 GameLogicComponent	RequestTileChange	0x140bcb710	0x140568fa0?	0x1401a9668	covered	1	avatar.rs:1598 start_punch	5.43 0x140bcb710: type-3 game packet, parm1 = item, pos = local avatar position, tile x/y, flags |= 0x10 when the avatar faces left, rotation only for protocol >= 999999. Rust interaction::request(3, ...) sets 0x10 when the tile centre is left of the avatar centre, the same rule begin_hand uses to turn the avatar (avatar.rs 1667). Local mode (ApplyDamage / HandlePacketTileChangeRequest) is offline-only (review 2026-12-21, static)
 GameLogicComponent	ResetGamePacketCounter	0x140bcb900				0		
 GameLogicComponent	RestoreIAPHD	0x140bcbb70				0		
@@ -10183,7 +10183,7 @@ InventoryComponent	UpdateInventoryItems	0x140bda8a0				0
 InventoryComponent	UpdateSizeAndScrollBars	0x140bda8c0	0x140578740	0x1401b6bb0?		0		
 InventoryComponent	~InventoryComponent	0x140bd6220	0x1405740f0			0		
 InventoryItem	ToggleFlag	0x140cbb460				0		
-InventoryItem	operator<	0x140cb7d50	0x140685510		cited	1	inventory.rs:287 sort	
+InventoryItem	operator<	0x140cb7d50	0x140685510		cited	1	inventory.rs:290 sort	
 InventoryMenuInfo	InitializeDefaultTabs	0x140dc7b70	0x140774570			0		
 InventoryMenuInfo	InventoryMenuInfo	0x140dbab90	0x140766d10			0		
 InventoryOpenCheck	Check	0x1410c0800				0		
@@ -10377,7 +10377,7 @@ ItemInfo	CheckItemForUpdates	0x140c8d900	0x14065a490			0
 ItemInfo	ComputeSomething	0x140ca4bb0	0x140674370	0x1402761f4		0		
 ItemInfo	FishIsMountable	0x140c8f240				0		
 ItemInfo	GetBalloonBunnyHatTypes	0x140c8f9d0				0		
-ItemInfo	GetBaseName	0x140c8ffd0	0x14065cdf0	0x140272220	cited	8	dialog.rs:630 parse_for_profile; inventory.rs:332 sort_priority; world_hud.rs:334 selection_base_name; world_hud.rs:374 selection_base_name	
+ItemInfo	GetBaseName	0x140c8ffd0	0x14065cdf0	0x140272220	cited	8	dialog.rs:630 parse_for_profile; inventory.rs:338 sort_priority; world_hud.rs:345 selection_base_name; world_hud.rs:385 selection_base_name	
 ItemInfo	GetCarItemTypes	0x140c90b20	0x14065df90			0		
 ItemInfo	GetDeadlyBlocksWithEffectsOnDeath	0x140c919c0				0		
 ItemInfo	GetEffectTimeMS	0x140cc6580				0		
@@ -10387,7 +10387,7 @@ ItemInfo	GetFoodBuffItems	0x140c91dd0		0x140274730		0
 ItemInfo	GetGhostCaptureItemTypes	0x140c92380				0		
 ItemInfo	GetGhostCaptureNPCTypes	0x140c924a0				0		
 ItemInfo	GetHorseItemTypes	0x140c92700	0x140660200	0x140273c50		0		
-ItemInfo	GetInventorySortPriority	0x140c933a0	0x140660ea0	0x140272c38	cited	4	inventory.rs:288 sort; inventory.rs:325 sort_priority	
+ItemInfo	GetInventorySortPriority	0x140c933a0	0x140660ea0	0x140272c38	cited	4	inventory.rs:291 sort; inventory.rs:331 sort_priority	
 ItemInfo	GetItemStringWithCount	0x140c93dc0	0x140661990 0x140661cf0?			0		
 ItemInfo	GetMadHatTypes	0x140c94c50	0x140662bf0?	0x140274478?		0		
 ItemInfo	GetMaxTilesToLock	0x140c94ec0				0		
@@ -10419,7 +10419,7 @@ ItemInfo	HasLineOfSightRestriction	0x140c98220				0
 ItemInfo	HasPlayModAndItemEffect	0x140ca4c10				0		
 ItemInfo	IsBCapes	0x140c98cb0	0x1406685e0	0x14027220c		0		
 ItemInfo	IsCrab	0x140c98e70				0		
-ItemInfo	IsCurrencyType	0x140c98ed0	0x140668800?	0x14028ad98?	cited	4	inventory.rs:4 -; inventory.rs:404 currency; inventory.rs:426 update_quick_slots_with_used_item; inventory.rs:678 pearls_are_a_currency_and_the_list_stops_at_477_stacks	
+ItemInfo	IsCurrencyType	0x140c98ed0	0x140668800?	0x14028ad98?	cited	4	inventory.rs:4 -; inventory.rs:410 currency; inventory.rs:432 update_quick_slots_with_used_item; inventory.rs:684 pearls_are_a_currency_and_the_list_stops_at_477_stacks	
 ItemInfo	IsDashRegionItem	0x140c99070				0		
 ItemInfo	IsEditable	0x140c99200	0x140668a30		cited	1	interaction.rs:160 tile_editable	
 ItemInfo	IsElepant	0x140c99210	0x140668a40	0x1402721c0?		0		
@@ -10454,7 +10454,7 @@ ItemInfoManager	GetBaseItem	0x140c8fb30	0x14065c950	0x14027b008?		0
 ItemInfoManager	GetCustomizedPunchInfo	0x140c91640	0x14065eab0?	0x1400d2130?		0		
 ItemInfoManager	GetItemByID	0x140703b80	0x140095940?	0x1400313b0?		0		
 ItemInfoManager	GetItemByIDSafe	0x140c93820	0x140661440?	0x140278860?	cited	3	dialog.rs:224 icon_id; dialog.rs:627 parse_for_profile; dialog_builder_tests.rs:114 label_button_list_and_searchable_list_expand_into_named_buttons	
-ItemInfoManager	GetItemByIDVerySafe	0x140c93870	0x140661480?	0x140080d10?		0		
+ItemInfoManager	GetItemByIDVerySafe	0x140c93870	0x140661480?	0x140080d10?	cited	1	world_hud.rs:325 sync_quick_slots	
 ItemInfoManager	GetItemByName	0x140c938f0	0x140661500?			0		
 ItemInfoManager	GetItemFromMix	0x140c93b50		0x140279170?		0		
 ItemInfoManager	GetItemFromString	0x140c93d20	0x1406618a0?			0		
@@ -13523,13 +13523,13 @@ PlayerInfoModel	SetGemsCount	0x140ff0c00				0
 PlayerInfoModel	SetPearlCount	0x140ff0cc0				0		
 PlayerInfoModel	SetShowPearlCount	0x140ff0d80				0		
 PlayerInfoModel	~PlayerInfoModel	0x140e7b450				0		
-PlayerItems	AddItem	0x140cb7f60	0x1406855f0	0x140289cac	cited	7	inventory.rs:2 -; inventory.rs:3 -; inventory.rs:21 -; inventory.rs:242 add; inventory.rs:404 currency; inventory.rs:665 add_lists_the_stack_even_when_its_amount_stays_zero	
+PlayerItems	AddItem	0x140cb7f60	0x1406855f0	0x140289cac	cited	7	inventory.rs:2 -; inventory.rs:3 -; inventory.rs:21 -; inventory.rs:245 add; inventory.rs:410 currency; inventory.rs:671 add_lists_the_stack_even_when_its_amount_stays_zero	
 PlayerItems	CanFitAllTheseItems	0x140cb80a0	0x140685730			0		
 PlayerItems	CanFitItem	0x140cb82a0	0x140685930?	0x14028a7e4?		0		
 PlayerItems	CheckInventoryFilter	0x140cb8390	0x140685a20?			0		
 PlayerItems	DeleteItem	0x140cb8ab0	0x140686110?			0		
 PlayerItems	ExtraSightRange	0x140cb8b50	0x1406861a0			0		
-PlayerItems	FillBlankQuickToolSlotsWithStuff	0x140cb8bb0			cited	3	inventory.rs:43 default; inventory.rs:456 fill_blank_quick_slots	
+PlayerItems	FillBlankQuickToolSlotsWithStuff	0x140cb8bb0			cited	3	inventory.rs:43 -; inventory.rs:462 fill_blank_quick_slots	
 PlayerItems	GetActiveClothesByBodyParty	0x140cb8ce0				0		
 PlayerItems	GetActiveExtraClothesByBodyPart	0x140cb8d20	0x140686370			0		
 PlayerItems	GetClothingIDByBodyPart	0x140cb8da0	0x1406863f0?	0x14028a970?		0		
@@ -13547,7 +13547,7 @@ PlayerItems	HaveRoomForItem	0x140cb9090	0x140686780			0
 PlayerItems	HaveRoomForItemSafe	0x140cb9170	0x140686860			0		
 PlayerItems	IncreaseDungeonItem	0x140cb9280	0x140686970			0		
 PlayerItems	IsDressedAsMascot	0x140cb92c0				0		
-PlayerItems	IsFavouriteBeingHandled	0x140cb9310	0x140686a00		cited	1	inventory.rs:98 request_favourite	
+PlayerItems	IsFavouriteBeingHandled	0x140cb9310	0x140686a00		cited	1	inventory.rs:101 request_favourite	
 PlayerItems	IsItemFavourited	0x140cb93b0	0x140686aa0?			0		
 PlayerItems	IsWearingItem	0x140cb94c0	0x140686bb0			0		
 PlayerItems	IsWearingItemOn	0x140cb94f0				0		
@@ -13560,14 +13560,14 @@ PlayerItems	PrintItems	0x140cb99e0	0x1406870e0	0x14028a318		0
 PlayerItems	ReduceDungeonItem	0x140cba690	0x140687bf0			0		
 PlayerItems	RemoveAllClothes	0x140cba6d0	0x140687c30?			0		
 PlayerItems	RemoveAllItems	0x140cba7d0	0x140687d30			0		
-PlayerItems	RemoveAnyIllegalQuickTools	0x140cba800			cited	3	inventory.rs:42 -; inventory.rs:481 remove_illegal_quick_slots	
+PlayerItems	RemoveAnyIllegalQuickTools	0x140cba800			cited	3	inventory.rs:42 -; inventory.rs:487 remove_illegal_quick_slots	
 PlayerItems	RemoveClothingItemByBodyPart	0x140cba910				0		
 PlayerItems	RemoveFromQuickSlots	0x140cba960				0		
-PlayerItems	RemoveItem	0x140cba9a0	0x140687f00	0x140289e74	cited	9	inventory.rs:2 -; inventory.rs:3 -; inventory.rs:47 default; inventory.rs:491 clear_quick_slots	
+PlayerItems	RemoveItem	0x140cba9a0	0x140687f00	0x140289e74	cited	9	inventory.rs:2 -; inventory.rs:3 -; inventory.rs:47 default; inventory.rs:497 clear_quick_slots	
 PlayerItems	Serialize	0x140cbaaf0	0x140688050	0x140289590	cited	1	inventory.rs:2 -	
 PlayerItems	SetDefaultQuickTools	0x140cbb010				0		
 PlayerItems	SetDirty	0x140bce770				0		
-PlayerItems	SetFavouriteItemsFromList	0x140cbb020	0x140688550		cited	1	inventory.rs:71 set_favourites	
+PlayerItems	SetFavouriteItemsFromList	0x140cbb020	0x140688550		cited	1	inventory.rs:74 set_favourites	
 PlayerItems	SetQuickSlotItem	0x140cbb240	0x140688750?			0		
 PlayerItems	SetWornClothing	0x140cbb250		0x14028a290?		0		
 PlayerItems	SlotCountForDungeon	0x140cbb2a0				0		
@@ -13575,8 +13575,8 @@ PlayerItems	SortItems	0x140cbb2b0				0
 PlayerItems	SpaceInBag	0x140cbb2c0				0		
 PlayerItems	ToggleClothing	0x140cbb2d0		0x14028a1a8		0		
 PlayerItems	ToggleFistOrWrench	0x140cbb410	0x140688a30	0x140289c58		0		
-PlayerItems	UpdateItemFavouriteState	0x140cbb470	0x140688a90		cited	1	inventory.rs:86 set_favourite	
-PlayerItems	UpdateQuickSlotsWithUsedItem	0x140cbb4f0	0x140688b10?	0x140289988	cited	7	inventory.rs:45 default; inventory.rs:417 update_quick_slots_with_used_item; world_hud.rs:304 selected; world_hud.rs:305 selected; world_hud.rs:1228 tools_share_the_first_slot	
+PlayerItems	UpdateItemFavouriteState	0x140cbb470	0x140688a90		cited	1	inventory.rs:89 set_favourite	
+PlayerItems	UpdateQuickSlotsWithUsedItem	0x140cbb4f0	0x140688b10?	0x140289988	cited	7	inventory.rs:45 -; inventory.rs:423 update_quick_slots_with_used_item; world_hud.rs:304 selected; world_hud.rs:305 selected; world_hud.rs:1239 tools_share_the_first_slot	
 PlayerItems	isAllowedToAddDungeonItemSlot	0x140cbbc90				0		
 PlayerItems	~PlayerItems	0x140cb79c0				0		
 PlayerMovementSystem	AddForces	0x140b5dfe0	0x1404ee780?			0		
