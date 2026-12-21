@@ -8581,7 +8581,7 @@ GameLogicComponent	IsBackgroundOrSuckerBuildingBackground	0x140bb54a0	0x14055225
 GameLogicComponent	IsDungeonWorld	0x140bb5510	0x1409ed690?			0		
 GameLogicComponent	IsInFTUE	0x140bb5570	0x1405522f0?		cited	1	world_hud.rs:307 selected	
 GameLogicComponent	IsSSupporter	0x140bb55d0				0		
-GameLogicComponent	IsSeedOrSuckerPlantingSeed	0x140bb55e0	0x1405529d0?	0x1401ab618?	cited	1	sound.rs:167 tile_change	
+GameLogicComponent	IsSeedOrSuckerPlantingSeed	0x140bb55e0	0x1405529d0?	0x1401ab618?	missing	1	sound.rs:167 tile_change	5.43 0x140bb55e0: seeds, or an ITEM_PLANTER whose CurrentPlanter is a seed. Rust treats seeds directly; planter items and CurrentPlanter are not modelled (doors.rs 351) (review 2026-12-21, static)
 GameLogicComponent	IsTradeMenuActive	0x140bb5630	0x140552a20	0x1401aac0c?		0		
 GameLogicComponent	JoinInvitedWorld	0x140bb5640				0		
 GameLogicComponent	KillGUIChildrenEntities	0x140bb5650				0		
@@ -8712,7 +8712,7 @@ GameLogicComponent	RequestJoinWorld	0x140bcad00				0
 GameLogicComponent	RequestJoinWorldCommon	0x140bcad90	0x140568660?			0		
 GameLogicComponent	RequestModFromTileOn	0x140bcb5f0	0x140568e80?	0x140247794?		0		
 GameLogicComponent	RequestTileActivate	0x140bcb690	0x140568f20?	0x1401a98c0?		0		
-GameLogicComponent	RequestTileChange	0x140bcb710	0x140568fa0?	0x1401a9668	cited	1	avatar.rs:1598 start_punch	
+GameLogicComponent	RequestTileChange	0x140bcb710	0x140568fa0?	0x1401a9668	covered	1	avatar.rs:1598 start_punch	5.43 0x140bcb710: type-3 game packet, parm1 = item, pos = local avatar position, tile x/y, flags |= 0x10 when the avatar faces left, rotation only for protocol >= 999999. Rust interaction::request(3, ...) sets 0x10 when the tile centre is left of the avatar centre, the same rule begin_hand uses to turn the avatar (avatar.rs 1667). Local mode (ApplyDamage / HandlePacketTileChangeRequest) is offline-only (review 2026-12-21, static)
 GameLogicComponent	ResetGamePacketCounter	0x140bcb900				0		
 GameLogicComponent	RestoreIAPHD	0x140bcbb70				0		
 GameLogicComponent	ScheduleConsoleMessage	0x140bcbb80	0x140569410?			0		
