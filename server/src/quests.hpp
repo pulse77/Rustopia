@@ -241,9 +241,8 @@ inline void epic(ENetPeer* peer,Session& s,int n) {
     log(printable(s.name)+" did epic quest "+text);
 }
 // RetroactiveEpicQuests @006fdfd0 (GameWorld::AddClient). [S] Quest 28 needs
-// the World Of The Day / Video Of The Week settings bits 0x200000/0x400000
-// and the Legendary count's fifth source is settings bit 0x80000; neither
-// exists on this server, so they count as unset.
+// the World Of The Day / Video Of The Week settings bits 0x200000/0x400000,
+// which this server lacks. The fifth Legendary source is the title bit 0x80000.
 inline std::vector<int> retroactive_due(const Session& s) {
     std::vector<int> due;
     const auto& inv=s.inventory;
@@ -251,7 +250,7 @@ inline std::vector<int> retroactive_due(const Session& s) {
     if(s.progress.achievements[70]==achievements::earned) due.push_back(24);
     if(has(1874) && has(1876) && has(1904) && has(1932) && has(1986) && has(1996) && has(2970) && has(3174)) due.push_back(29);
     if(has(1438)) due.push_back(16);
-    const int legendary=int(has(2592))+int(has(1782))+int(has(1780))+int(has(1784));
+    const int legendary=int(has(2592))+int(has(1782))+int(has(1780))+int(has(1784))+int(s.progress.quests.legend);
     if(legendary>2) due.push_back(31);
     bool all=true;
     for(auto value:s.progress.achievements) all&=value==achievements::earned;
@@ -376,7 +375,9 @@ inline life_goals::Earned weekly_earn(QuestState& q,unsigned type,int64_t n,int6
 }
 
 // ---------------------------------------------------------------- hooks
+} namespace legendary { inline void earn(ENetPeer*,Session&,unsigned,int64_t); } namespace quests {
 inline void earn(ENetPeer* peer,Session& s,unsigned type,int64_t n) {
+    legendary::earn(peer,s,type,n); // EarnLegendaryQuestProgress, EarnRingQuestProgress
     const auto e=weekly_earn(s.progress.quests,type,n,int64_t(std::time(nullptr)));
     for(const auto& line:e.lines) say(peer,line);
     if(!e.bubble.empty())

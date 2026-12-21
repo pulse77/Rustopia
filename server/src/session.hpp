@@ -218,9 +218,10 @@ static void leave_players(ENetPeer* peer) {
             call(player.first,{wire::Variant::str("OnRemove"),wire::Variant::str("netID|"+std::to_string(id)+"\n")});
     log("PLAYER_LEAVE id="+std::to_string(id)+" remaining="+std::to_string(room().players.size()));
 }
+namespace legendary { inline std::string shown_name(const Session& s); }
 static std::string spawn_record(const Session& s,const std::string& type) {
     return "spawn|avatar\nnetID|"+std::to_string(s.id)+"\nuserID|"+std::to_string(s.user_id())
-        +"\nname|"+s.name+"\ncountry|"+s.country
+        +"\nname|"+legendary::shown_name(s)+"\ncountry|"+s.country
         +"\nposXY|"+std::to_string(s.x)+"|"+std::to_string(s.y)+"\ntype|"+type
         +"\ninvis|0\nmstate|0\nsmstate|0\ncolrect|0|0|20|30\n";
 }
@@ -447,6 +448,7 @@ namespace quests { inline void epic(ENetPeer*,Session&,int); inline void bought(
 #include "challenge_timer.hpp"
 #include "growch.hpp"
 #include "item_effects.hpp"
+#include "seasonal_systems.hpp"
 #include "persistence.hpp"
 static void handle_text(ENetPeer* peer,Session& s,const Options& options,const wire::Items& items,
                         uint32_t type,const std::map<std::string,std::string>& f,
@@ -753,7 +755,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
     if(subtype==7 && s.phase==Phase::world && n==60) {
         const auto x=wire::at32(p+48),y=wire::at32(p+52);
         if(room().game.foreground[size_t(y*100+x)]==6 && social::near_tile(s,x,y)) world_menu(peer,s);
-        else if(!dialogs::activate(peer,s,x,y) && !families::activate(peer,s,x,y) && !adventure::activate(peer,s,int(x),int(y)) && !challenge_timer::activate(peer,s,x,y) && !steam::activate(peer,s,x,y) && !growch::activate(peer,s,x,y)) social::activate(peer,s,x,y);
+        else if(!dialogs::activate(peer,s,x,y) && !families::activate(peer,s,x,y) && !adventure::activate(peer,s,int(x),int(y)) && !challenge_timer::activate(peer,s,x,y) && !steam::activate(peer,s,x,y) && !growch::activate(peer,s,x,y) && !late::activate(peer,s,x,y)) social::activate(peer,s,x,y);
         return;
     }
     if(subtype==10 && s.phase==Phase::world && n==60) {

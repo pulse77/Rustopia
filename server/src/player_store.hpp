@@ -5,10 +5,11 @@
 // process-local GrowIDs must never read or overwrite a mock player's inventory.
 namespace player_store {
 constexpr size_t max_bytes=4096;
-constexpr uint32_t version=6;
+constexpr uint32_t version=7;
 // Version 4 adds the PlayerProgress state: achievements, timed playmods,
 // daily bonus, Awesomeness, Life Goals and hair colour. Version 5 adds the
-// Daily, Epic and Biweekly quest state (quest_state.hpp).
+// Daily, Epic and Biweekly quest state (quest_state.hpp), version 6 the worn
+// artifact, version 7 the Legendary and Ring quests.
 inline void write64(wire::Writer& out,uint64_t n) { out.u32(uint32_t(n)); out.u32(uint32_t(n>>32)); }
 inline uint64_t read64(wire::Reader& in) { const uint64_t low=in.u32(); return low|(uint64_t(in.u32())<<32); }
 inline bool eligible(const Session& session) {
@@ -63,6 +64,8 @@ inline void save(const std::filesystem::path& root,const Session& session) {
     for(auto slot:q.weekly) out.u32(slot);
     out.u8(q.weekly_done?1:0);
     out.u16(p.artifact); // version 6
+    for(auto n:{q.legendary,q.legendary_progress,q.ring_step,q.ring_goal,q.ring_progress}) out.u32(n); // version 7
+    out.u8(q.legend?1:0);
     out.u32(world_store::checksum(out.data));
     world_store::write_snapshot(file(root,session),out.data);
 }
@@ -130,6 +133,12 @@ inline bool load(const std::filesystem::path& root,Session& session,size_t item_
         const auto done=in.u8(); check(done<=1); q.weekly_done=done!=0;
     }
     if(version>=6) { progress.artifact=in.u16(); check(progress.artifact<item_count && (!progress.artifact || inventory.quantity(progress.artifact))); }
+    if(version>=7) {
+        auto& q=progress.quests;
+        for(auto* n:{&q.legendary,&q.legendary_progress,&q.ring_step,&q.ring_goal,&q.ring_progress}) *n=in.u32();
+        check((!q.legendary || (q.legendary>=20 && q.legendary<120)) && q.ring_step%100<10 && q.ring_goal/20000<item_count);
+        const auto legend=in.u8(); check(legend<=1); q.legend=legend!=0;
+    }
     in.end();
     // A new session has default shorts before receiving the starter kit.
     if(starter)

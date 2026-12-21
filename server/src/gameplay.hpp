@@ -184,6 +184,8 @@ struct World {
     // Captured modern TX264/RX268-269: Lava + Cave Background -> Lava Rock.
     // Refusal text for a holiday-only splice result (item flag 0x4000); set by growch.hpp.
     inline static std::string (*holiday_splice)(int)=nullptr;
+    // Seasonal harvest rules (seasonal_systems.hpp); true when the tree yields nothing more.
+    inline static bool (*harvest_special)(World&,Result&,int,int,uint16_t,unsigned&,bool&)=nullptr;
     std::map<std::pair<uint16_t,uint16_t>,uint16_t> splice_recipes{{{5,15},381}};
     void load_wiki_splice_recipes(const std::vector<std::string>& names) {
         decltype(splice_recipes) loaded;
@@ -809,15 +811,19 @@ struct World {
                 const auto seed=fg; const auto tree=planted->second;
                 fg=0; trees.erase(planted); damage.erase(size_t(y*100+x));
                 r.packets.push_back(tree_update(x,y,-1,0));
-                if(tree.fruit) spawn_scattered(r,x,y,uint16_t(seed-1),tree.fruit);
+                unsigned fruit=tree.fruit; bool drops_seed=tree.drops_seed;
+                if(harvest_special && harvest_special(*this,r,x,y,seed,fruit,drops_seed)) {
+                    r.event="HARVEST seed="+std::to_string(seed)+" fruit=0"; return r;
+                }
+                if(fruit) spawn_scattered(r,x,y,uint16_t(seed-1),fruit);
                 const auto rarity=rarity_of(seed);
-                if(rarity<999 && tree.fruit) {
+                if(rarity<999 && fruit) {
                     unsigned q=rarity>>2; if(rarity<31) q=(q*3)>>2;
                     spawn_gems(r,x,y,unsigned(random(int(std::max(q,2u)))));
                 }
-                if(tree.drops_seed) spawn_scattered(r,x,y,seed,1);
+                if(drops_seed) spawn_scattered(r,x,y,seed,1);
                 if(rarity<=998) r.xp=rarity/5+1;
-                r.event="HARVEST seed="+std::to_string(seed)+" fruit="+std::to_string(tree.fruit); return r;
+                r.event="HARVEST seed="+std::to_string(seed)+" fruit="+std::to_string(fruit); return r;
             }
             if(auto provider=provider_tiles.find(index); provider!=provider_tiles.end() && fg
                && provider_age(provider->second,now)>=provider->second.duration && provider_items.count(fg)) {

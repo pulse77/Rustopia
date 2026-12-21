@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: MIT
+#pragma once
+// Hook declarations for the systems included after item_effects.hpp: Legendary
+// and Ring quests, seasonal holidays and the late player features. side_more.hpp
+// calls these like any other side system; seasonal_systems.hpp defines them.
+namespace late {
+using Names=std::vector<std::pair<uint16_t,const char*>>;
+inline Names catalog_names;
+struct Register { explicit Register(const Names& names) { catalog_names.insert(catalog_names.end(),names.begin(),names.end()); } };
+inline bool tile_action(ENetPeer*,Session&,uint32_t,int,int);
+inline bool handle_text(ENetPeer*,Session&,const std::string&,const std::map<std::string,std::string>&);
+inline bool command(ENetPeer*,Session&,const std::string&);
+inline bool use_door(ENetPeer*,Session&,unsigned);
+inline bool activate(ENetPeer*,Session&,unsigned,unsigned);
+inline std::string wrench_extra(const Session&,const Session&);
+inline void on_enter(ENetPeer*,Session&);
+inline void on_leave(ENetPeer*,Session&);
+inline void on_death(Session&);
+inline void on_pickup(ENetPeer*,Session&,uint32_t);
+inline void tick(uint64_t);
+inline void self_test();
+}

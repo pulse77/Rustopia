@@ -171,14 +171,14 @@ inline void earn(ENetPeer* peer,Session& s,unsigned type,int64_t n) {
 }
 
 // ClientDialog::OnRequestGoalsList @006b0f20 (dialog "goalslist").
-// [S] The Daily Quest, Biweekly, Ringmaster, Legendary, Wolf Trial and Epic
-// Quest sections are omitted: those systems do not exist on this server.
+// The quest sections around the Life Goals are in legendary_quests.hpp.
+} namespace legendary { inline std::string goals_above(const Session&); inline std::string goals_below(const Session&); } namespace life_goals {
 inline std::string goals_list(const Session& s,std::time_t now=std::time(nullptr)) {
     const auto& p=s.progress;
     std::string out="set_default_color|`o\nadd_label_with_icon|small|"+safe_name(s.name)+"'s Goals|left|982|\n"
         "add_spacer|small|\nadd_smalltext|`9Awesomeness: "+std::to_string(p.awesomeness)+"%``|left|\n"
         "add_smalltext|Completed Life Goals will reset in "+playmod_manager::time_left(uint32_t(86400-int64_t(now)%86400))
-        +"|left|\nadd_button|back|Back|noflags|0|0|\nadd_textbox|`9Life Goals``|left|\n";
+        +"|left|\nadd_button|back|Back|noflags|0|0|\n"+legendary::goals_above(s)+"add_textbox|`9Life Goals``|left|\n";
     for(unsigned slot=0;slot<slots;++slot) {
         const auto i=index_of(p.goals[slot]);
         const auto& g=goal(i);
@@ -192,7 +192,7 @@ inline std::string goals_list(const Session& s,std::time_t now=std::time(nullptr
             out+="add_label_with_icon|small|`3"+pr.name+" Goal:`` "+describe(g)+tail+"``|left|"+icon+"|\n";
         }
     }
-    return out+"add_spacer|small|\nend_dialog|goalslist||Back|\n";
+    return out+legendary::goals_below(s)+"add_spacer|small|\nend_dialog|goalslist||Back|\n";
 }
 
 // ---- Telephone (Telephone::MakeTelephonePage @006fb480) ----

@@ -94,3 +94,12 @@ None of the features below has been played with a real 5.63 client.
 - **Block bonus** (OnItemKilledSpawnItemsOnTile @0059d2b0): update 36 with effect 0x17. The old server writes the id to header byte 3 and 5.63 reads the net id field (static), so both are set. Check the effect.
 - **Gem bonuses** (@0059d2b0): Lens of Riches, Food: Breaking Gems and Gem Bonus, effects 0x1c and 0x1d. Check the effects and amounts.
 - **Growth bonuses** (ApplyClientItemEffectGrowMods @00586c10, planting @005a5400): Seed of Life and Food: Tree Growth. Check that the full tile update shows the shorter growth time.
+
+## Legendary quests and seasonal holidays
+
+- **Legendary Quests** (InitQuests @008bcdf0, HandleWizardDialog @008b7450, TurnInQuestStep @008af330): wrench on Legendary Wizard 1790. Check the dialogs `wizard_quests`, `wizard_begin`, `wizard_turnin` and `wizard_quit`, the step items and whether the shown step starts at 1.
+- **Great Legendary Orb** (HandleTileActivateRequest @00598450, DidFuriousForRiddle @0059a1d0): activation of 1792 gives 1794, `/furious` next to it is the Ouroboros riddle. Check the ids.
+- **Wizard tree** (OnPunchedTreeWithFruit @005a83b0): harvesting 1791 leaves the wizard tile. Check the tile update.
+- **Legendary Title** (GetClientFormattedName @00517b80): the name gets " of Legend" in the spawn text and `OnNameChanged`. Check how 5.63 marks the title.
+- **Ring Quest** (OnRequestRingmasterDialog @008bb920, InitRingStep @008aedc0, CompleteRingQuest @008c11f0): Ringmaster 1900, ten Golden Tickets, dialogs `ring_quests`, `ring_begin`, `ring_turnin` and `ring_quit`. Check the ring list and dialogs.
+- **Goals list** (OnRequestGoalsList @006b0f20): quest sections above and below the Life Goals. Check the page.

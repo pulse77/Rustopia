@@ -14,4 +14,11 @@ struct QuestState {
     int32_t weekly_period=0;            // extra stat 0x8f
     std::array<uint32_t,3> weekly{};    // extra stats 0x94-0x96
     bool weekly_done=false;             // settings bit 0x2000000
+    // Version 7: legendary_quests.hpp.
+    uint32_t legendary=0;               // extra stat 0x6c: (quest+1)*20 + step, 0 = no quest
+    uint32_t legendary_progress=0;      // extra stat 0x6d
+    uint32_t ring_step=0;               // extra stat 0x6f: task*100 + finished steps
+    uint32_t ring_goal=0;               // extra stat 0x70: item*20000 + amount, 0 = no quest
+    uint32_t ring_progress=0;           // extra stat 0x71
+    bool legend=false;                  // settings bit 0x80000: the Legendary Title
 };
