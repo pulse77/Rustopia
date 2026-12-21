@@ -285,6 +285,11 @@ fn modern_skin_balance_and_clothing_requests_are_authoritative() {
     cb[1] = Some(Variant::Int(242));
     s.callback_for(-1, cb).unwrap();
     assert_eq!(s.magic_compass_item, 242);
+    let mut cb = slots("OnPlanterActivated");
+    cb[1] = Some(Variant::Int(3));
+    cb[2] = Some(Variant::Int(7));
+    s.callback_for(-1, cb).unwrap();
+    assert_eq!(s.planter, [3, 7, 0]);
     s.inventory.add(370, 4, s.items.as_ref().unwrap()).unwrap();
     let selected = 370;
     assert_ne!(s.inventory.selected, selected);

@@ -235,6 +235,9 @@ pub struct Session {
     next_consumable: Duration,
     /// 5.63 GameLogic+0xe8, set by OnMagicCompassTrackingItemIDChanged (14055b410).
     pub(crate) magic_compass_item: u32,
+    /// 5.63 GameLogic+0xdc/+0xe0/+0xe4, set by OnPlanterActivated (14055c360); +0xdc is the
+    /// item a planter (action 112) builds with.
+    pub(crate) planter: [u32; 3],
     pickup_pending: std::collections::BTreeMap<u32, Duration>,
     validation_pending: Option<String>,
     cache: Option<Vec<u8>>,
@@ -362,6 +365,7 @@ impl Session {
             next_edit: Duration::ZERO,
             next_consumable: Duration::ZERO,
             magic_compass_item: 0,
+            planter: [0; 3],
             pickup_pending: std::collections::BTreeMap::new(),
             validation_pending: None,
             cache,
@@ -2709,6 +2713,17 @@ impl Session {
         let wrench = id == 32;
         let consumable = crate::interaction::consumable(item.action);
         let reuse_delayed = crate::interaction::reuse_delayed(item.action);
+        // 5.63 IsBackgroundOrSuckerBuildingBackground (140552250) and IsSeedOrSuckerPlantingSeed
+        // (1405529d0): a planter (action 112) builds and plants as the item OnPlanterActivated
+        // stored at GameLogic+0xdc.
+        let build_action = if item.action == 112 {
+            self.items
+                .as_ref()
+                .and_then(|db| db.records.get(self.planter[0] as usize))
+                .map_or(112, |stored| stored.action)
+        } else {
+            item.action
+        };
         if reuse_delayed && self.clock < self.next_consumable {
             return Ok(false);
         }
@@ -2724,6 +2739,7 @@ impl Session {
             && !wrench
             && !special_request
             && !reuse_delayed
+            && !(item.action == 112 && self.profile.modern())
             && !crate::interaction::placeable(item.action, self.profile.modern())
         {
             return Err(
@@ -2790,7 +2806,7 @@ impl Session {
         }
         if id != 18 && !wrench && !reuse_delayed {
             let existing = &world.tiles[i];
-            let occupied = if crate::interaction::background(item.action) {
+            let occupied = if crate::interaction::background(build_action) {
                 existing.background != 0
             } else {
                 // 5.63 14057c858: Water Bucket enters the placement route on an occupied tile.
@@ -2799,14 +2815,14 @@ impl Session {
             if occupied
                 // Windows1401bb140 permits seed-on-tree attempts via1401ab618/14028f024.
                 // The server decides the recipe and sends inventory/tile replacements.
-                && !(item.action == 19
+                && !(build_action == 19
                     && matches!(existing.extra, Some(crate::world::TileExtra::Tree(_))))
                 // 5.63 14057d39d: a crystal (action 56) on a tile whose extra is kind 20
                 // (140699e10) plays NetAvatar::OnTileCreate and goes on to RequestTileChange.
                 && !(item.action == 56 && existing.extra.as_ref().is_some_and(|e| e.kind() == 20))
             {
                 // Ordinary block attempts present the hand. Seed planting takes a separate route.
-                if item.action != 19 {
+                if build_action != 19 {
                     self.avatars
                         .actors
                         .get_mut(&self.avatars.local_id.unwrap())
@@ -2820,9 +2836,9 @@ impl Session {
         // 5.63 HandleTouchAtWorldCoordinates 14057cfb7: a seed (IsSeedOrSuckerPlantingSeed
         // 1405529d0, action 19) needs WorldTileMap::CanTreeGrowHere (1406bc6f0): the tile below
         // is in the world and collidable. Native shows "(Can't plant a tree in the air!)" over
-        // the tile (TextManager::AddTextByTile, not modelled) and sends nothing. The sucker
-        // case (action 112 holding a seed at GameLogic+0xdc) is not modelled.
-        if item.action == 19 && !crate::interaction::can_tree_grow_here(world, self.items.as_deref(), tile) {
+        // the tile (TextManager::AddTextByTile, not modelled) and sends nothing. A planter
+        // (action 112) holding a seed counts as a seed.
+        if build_action == 19 && !crate::interaction::can_tree_grow_here(world, self.items.as_deref(), tile) {
             self.next_edit = self.clock + Duration::from_millis(200);
             return Ok(false);
         }

@@ -213,6 +213,26 @@ fn locked_pickups_only_wait_for_authoritative_replies() {
 }
 
 #[test]
+fn a_planter_holding_a_seed_follows_the_seed_rules() {
+    // 5.63 IsSeedOrSuckerPlantingSeed 1405529d0: action 112 plants as GameLogic+0xdc
+    // (OnPlanterActivated 14055c360) when that item is a seed.
+    for (stored, ground, sent) in [(3, false, false), (3, true, true), (2, false, true)] {
+        let mut s = protected_session(77, vec![]);
+        let db = Arc::make_mut(s.items.as_mut().unwrap());
+        db.records[4].action = 112;
+        db.records[2].collision_type = 1;
+        s.profile = crate::protocol::ProtocolVersion::Modern562;
+        s.planter = [stored, 0, 0];
+        let world = s.world.as_mut().unwrap();
+        let width = world.width as usize;
+        world.tiles[3 * width + 2].foreground = 0;
+        world.tiles[4 * width + 2].foreground = if ground { 2 } else { 0 };
+        s.inventory.select(4);
+        assert_eq!(s.edit_tile([2, 3]).unwrap(), sent, "stored {stored} ground {ground}");
+    }
+}
+
+#[test]
 fn seeds_are_not_planted_in_the_air() {
     // 5.63 HandleTouchAtWorldCoordinates 14057cfb7 -> WorldTileMap::CanTreeGrowHere 1406bc6f0.
     let mut s = protected_session(77, vec![]);
