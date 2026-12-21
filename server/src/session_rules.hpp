@@ -82,11 +82,14 @@ inline bool jammer_active(uint16_t item) {
     for(const auto& [index,tile]:g.fixture_tiles) if(g.foreground[index]==item && (tile.flags&0x40)) return true;
     return false;
 }
-// AddClient world tags in the reference order: NOPUNCH (Punch Jammer), then JAMMED (Signal Jammer).
+// AddClient world tags in the reference order (005aabd0..005aad40). Haunted! belongs to the NPC code.
 inline std::string world_tags() {
     std::vector<std::string> tags;
     if(jammer_active(1276)) tags.push_back("`2NOPUNCH``");
+    if(jammer_active(1278)) tags.push_back("`2IMMUNE``");       // Zombie Jammer
     if(jammer_active(226)) tags.push_back("`4JAMMED``");
+    if(jammer_active(3616) || jammer_active(4884)) tags.push_back("`2NOWAR``"); // Guardian Pineapple, Balloon Jammer
+    if(jammer_active(4992)) tags.push_back("`2ANTIGRAVITY``");
     if(tags.empty()) return "";
     std::string text=" `0[``";
     for(size_t i=0;i<tags.size();++i) text+=(i?", ":"")+tags[i];

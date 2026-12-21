@@ -70,6 +70,8 @@ struct Result {
     bool weather_changed=false;
     uint16_t broken=0; int broken_index=-1, placed_index=-1; // foreground tile broken or placed
     uint16_t picked_item=0; unsigned picked_amount=0;
+    // Credits earned by the edit: 'q' Epic Quest, 'a' achievement, 'e' egged (world_effects.hpp).
+    std::vector<std::pair<char,int>> credits;
 };
 inline wire::Bytes tile_change(uint8_t subtype,int x,int y,uint32_t value,int32_t actor=-1) {
     auto b=wire::update(subtype,{},actor,0);
@@ -188,6 +190,11 @@ struct World {
     // Captured modern TX264/RX268-269: Lava + Cave Background -> Lava Rock.
     // Refusal text for a holiday-only splice result (item flag 0x4000); set by growch.hpp.
     inline static std::string (*holiday_splice)(int)=nullptr;
+    // Set by tiles_machines.hpp. A true result replaces the ordinary drops; the
+    // last argument of break_drops is the broken tile's extra data.
+    inline static bool (*break_drops)(World&,Result&,int,int,uint16_t,const wire::Bytes&)=nullptr;
+    inline static bool (*provider_drops)(World&,Result&,int,int,uint16_t,unsigned)=nullptr;
+    inline static uint16_t (*secret_splice)(World&,Result&,size_t,uint16_t,uint16_t)=nullptr;
     std::map<std::pair<uint16_t,uint16_t>,uint16_t> splice_recipes{{{5,15},381}};
     void load_wiki_splice_recipes(const std::vector<std::string>& names) {
         decltype(splice_recipes) loaded;
@@ -842,7 +849,8 @@ struct World {
                 // OnPunchedProviderWithFruit @0059c9b0: 1 XP, RandomRange(min,max) yield, regrow from headstart.
                 const auto& row=*provider_items.at(fg);
                 const auto amount=unsigned(random_range(row.low,row.high+1));
-                if(row.item==gem_item) spawn_gems(r,x,y,amount);
+                if(provider_drops && provider_drops(*this,r,x,y,fg,amount)) {}
+                else if(row.item==gem_item) spawn_gems(r,x,y,amount);
                 else spawn_scattered(r,x,y,row.item,amount);
                 provider->second={now,uint32_t(random_range(0,int(row.headstart*60))),row.minutes*60};
                 r.packets.push_back(lock_update(index,now));
@@ -911,6 +919,7 @@ struct World {
                     auto& flags=fixture_tiles[index].flags;
                     flags^=64;
                     if(fg==598) r.messages.push_back((flags&64)?"Dragon Gate opened.":"Dragon Gate closed.");
+                    if(fg==4992) r.broadcasts.push_back((flags&64)?"`2Antigravity enabled!``":"`4Antigravity disabled!``"); // 005b21c5
                     // asm 5b2173: only the Signal Jammer reports its state, to the puncher.
                     if(fg==226) r.messages.push_back((flags&64)?"Signal jammer enabled. This world is now `4hidden`` from the universe."
                                                                 :"Signal jammer disabled.  This world is `2visible`` to the universe.");
@@ -928,6 +937,8 @@ struct World {
             const uint16_t broken=layer;
             const bool exposed_fossil=&layer==&fg && broken<item_actions.size() && item_actions[broken]==90
                 && fixture_tiles.count(index) && (fixture_tiles.at(index).flags&0x40);
+            const wire::Bytes broken_extra=&layer==&fg && fixture_tiles.count(index)?fixture_tiles.at(index).extra:wire::Bytes{};
+            const bool front=&layer==&fg;
             layer=0;
             if(&layer==&fg) { provider_tiles.erase(index); timed.erase(index); r.broken=broken; r.broken_index=int(index); }
             // asm 5b26dc: breaking the machine that set the current weather clears it.
@@ -956,6 +967,8 @@ struct World {
                 // SpawnObjectFromDestroyedTile @59d7e0: an exposed fossil rock drops one Fossil only.
                 spawn_scattered(r,x,y,3936,1);
                 fresh_fossils.insert(last_uid);
+            } else if(front && break_drops && break_drops(*this,r,x,y,broken,broken_extra)) {
+                r.xp=break_xp(broken);
             } else {
                 smash_rewards(r,x,y,broken);
                 essence_and_day_block(r,x,y,broken);
@@ -1069,11 +1082,12 @@ struct World {
                     }
                     const auto key=std::make_pair(std::min(fg,uint16_t(item)),std::max(fg,uint16_t(item)));
                     const auto recipe=splice_recipes.find({key.first,key.second});
-                    if(recipe==splice_recipes.end()) {
+                    const uint16_t secret=secret_splice?secret_splice(*this,r,index,fg,uint16_t(item)):uint16_t(0);
+                    if(recipe==splice_recipes.end() && !secret) {
                         r.event="REJECT splice: unknown recipe";
                         r.messages.push_back("These seeds do not have a supported splice recipe on this test server."); return r;
                     }
-                    const auto result=recipe->second;
+                    const uint16_t result=secret?secret:recipe->second;
                     if(result>=item_actions.size() || item_actions[result]!=19 || result>=item_grow_seconds.size()) {
                         r.event="REJECT splice: result metadata missing"; return r;
                     }

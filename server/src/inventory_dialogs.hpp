@@ -60,8 +60,12 @@ inline std::optional<unsigned> front_tile(const Session& s) {
 }
 enum class DropCheck { ok, ignore, refused };
 // GameClient::OnDropItem @0054ddb0 rules 1-9 (checked before the dialog and on reply).
-inline DropCheck check_drop(ENetPeer* peer,Session& s,unsigned id,long long count,unsigned& tile) {
+inline DropCheck check_drop(ENetPeer* peer,Session& s,unsigned id,long long count,unsigned& tile,bool dialog=false) {
     if(s.respawn_at) return DropCheck::ignore;
+    if(session_rules::jammer_active(4758)) { // GameWorld::IsDropJammed @005895b0: a switched-on Mini-Mod
+        bubble(peer,s,dialog?"The Mini-Mod says no dropping allowed in this world!":"The Mini-Mod says no dropping items in this world!");
+        return DropCheck::refused;
+    }
     if(modern_trade::sides.count(peer)) {
         modern_trade::finish(peer,"Canceling trade since `w"+s.name+"`` is so busy.");
         return DropCheck::ignore;
@@ -91,7 +95,7 @@ inline DropCheck check_drop(ENetPeer* peer,Session& s,unsigned id,long long coun
 }
 inline void drop_item(ENetPeer* peer,Session& s,unsigned id,long long count,bool button) {
     unsigned tile=0;
-    if(check_drop(peer,s,id,button?1:count,tile)!=DropCheck::ok) return;
+    if(check_drop(peer,s,id,button?1:count,tile,!button)!=DropCheck::ok) return;
     if(button) {
         // The warning is shown only to players without a key to the world lock.
         const auto lock=room().game.world_lock();

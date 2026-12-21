@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: MIT
+// One entry point for the session into world_effects.hpp, machines.hpp and hoards.hpp.
+#pragma once
+#include "world_effects.hpp"
+namespace tiles_machines {
+inline bool break_drops(gameplay::World& g,gameplay::Result& r,int x,int y,uint16_t broken,const wire::Bytes& extra) {
+    return world_effects::egg_drops(g,r,x,y,broken,extra);
+}
+inline const bool installed=[] {
+    character_state::world_powers=world_effects::stats_hook;
+    consumables::xenonite_block=world_effects::powerup_refusal;
+    gameplay::World::break_drops=break_drops;
+    return true;
+}();
+inline unsigned verify_catalog(const std::vector<std::string>& names) { return world_effects::verify_names(names); }
+inline bool tile(ENetPeer* peer,Session& s,uint32_t tool,uint32_t x,uint32_t y) { return world_effects::tile(peer,s,tool,x,y); }
+inline void after_edit(ENetPeer* peer,Session& s,const gameplay::Result& r) { world_effects::after_edit(peer,s,r); }
+inline bool reply(ENetPeer* peer,Session& s,const dialogs::Fields& f) {
+    if(dialogs::value(f,"dialog_name")=="xenonite_edit") { world_effects::finish_xenonite(peer,s,f); return true; }
+    return false;
+}
+} // namespace tiles_machines
+// Session hooks declared in session.hpp.
+static void machines_on_enter(ENetPeer* peer,Session& s) { world_effects::on_enter(peer,s); }
+static void machines_on_leave(Session& s) { world_effects::on_leave(s); }

@@ -98,7 +98,7 @@ inline std::string gate(const Session& s,uint16_t item) {
     if((game().current_weather==12 || game().current_weather==13) && item!=1360 && !moderation::is_mod(s)) return "The Growch says NO.";
     if(item==1828) return "Ew, it has raisins! I'm not eating that.";
     if(item==3870) return "That's like a hundred years old. No.";
-    return "";
+    return consumables::xenonite_block?consumables::xenonite_block(item):"";
 }
 
 // ---- snack prizes ----
