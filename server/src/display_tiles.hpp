@@ -711,6 +711,7 @@ inline bool body_in_tile(unsigned index) { // somebody's avatar rectangle touche
     for(const auto& [peer,p]:room().players) if(p->x+20>x && p->x<x+32 && p->y+30>y && p->y<y+32) return true;
     return false;
 }
+inline std::string shelf_script(const Session&,unsigned);
 inline bool wrench(ENetPeer* peer,Session& s,unsigned index) { // OnRequestEditTile @00624d50
     const auto fg=game().foreground[index];
     switch(item_action(fg)) {

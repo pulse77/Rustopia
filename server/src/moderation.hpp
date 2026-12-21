@@ -87,7 +87,7 @@ inline std::optional<Target> resolve(const std::string& query,std::string& error
 // Apply the client-side effect of a playmod to an online target.
 inline void enforce(const Target& t,uint16_t type,uint64_t ms) {
     if(!t.online) return;
-    auto [peer,s,world]=*t.online;
+    ENetPeer* peer=t.online->peer; Session* s=t.online->s; const auto world=t.online->world;
     const auto time=side::duration(ms/1000);
     side::in_room(world,[&] {
         switch(type) {

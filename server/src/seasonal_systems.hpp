@@ -32,7 +32,7 @@ inline void play_music(ENetPeer* peer,Session& s,int x,int y) { last::play_music
 inline bool blocked(ENetPeer* peer,Session& s,uint32_t item,int x,int y) { return last::blocked(peer,s,item,x,y); }
 inline bool quiet_punch(size_t tile) { return last::quiet_punch(tile); }
 inline void on_enter(ENetPeer* peer,Session& s) { seasonal::greet(peer,s); features::on_enter(peer,s); features::first_news(peer,s); tips::on_enter(peer,s); supporter::process(peer,s,true); }
-inline void on_leave(ENetPeer*,Session& s) { seasonal::still.erase(s.id); last::on_leave(s); }
+inline void on_leave(ENetPeer*,Session& s) { last::on_leave(s); }
 inline void on_death(Session&) {}
 inline void on_pickup(ENetPeer*,Session&,uint32_t) {}
 inline uint64_t next_second=0;

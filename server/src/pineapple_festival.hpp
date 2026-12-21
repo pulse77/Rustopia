@@ -33,7 +33,7 @@ inline uint16_t draw(int luck) {
     return best?best->item:fruit;
 }
 inline void prize(ENetPeer* peer,Session& s,int luck,bool super) {
-    const auto named=[](uint16_t id) { const auto name=side::item_name(id); return article(name)+("`2"+name+"``"); };
+    const auto named=[](uint16_t id) { const auto name=side::item_name(id); return dialogs::article(name)+("`2"+name+"``"); };
     const auto first=draw(luck);
     std::string line=std::string(super?"`9SUPER PINEAPPLE MAGIC!`` ":"`9PINEAPPLE MAGIC!`` ")+safe_name(s.name)+" got "+named(first);
     side::give(peer,s,first,1);

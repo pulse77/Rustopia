@@ -13,6 +13,10 @@
 
 static bool within_reach(const Session& s,int x,int y);
 
+namespace achievements { // achievements.hpp, included later
+inline std::vector<uint8_t> credit(PlayerProgress& p,uint8_t id,int64_t n,bool max);
+inline void announce(ENetPeer* peer,Session& s,const std::vector<uint8_t>& ids);
+}
 namespace crafting {
 using side::bubble; using side::effect; using side::each_player; using side::world_packet;
 using challenge::challenge_board;
