@@ -4193,337 +4193,337 @@ AvatarPacketSender	ForceSendOfNextPacket	0x140b61d70	0x1404f25f0?			0
 AvatarPacketSender	OnUpdate	0x140b61d80	0x1404f2600	0x14023cab0?	cited	4	avatar.rs:1723 modern_packet; avatar_modern_tests.rs:26 modern_idle_pair_resends_and_reliability_preserve_recorded_shape	
 AvatarPacketSender	TimeLastPicketWasSentInMS	0x140b61fd0	0x1404f2890?	0x14023cd50		0		
 AvatarPacketSender	~AvatarPacketSender	0x140b61d30				0		
-AvatarRenderData	ActiveSlipperyJumpDown	0x140a19840	0x1403a85b0			0		
-AvatarRenderData	AddCharFlagParticles	0x140a19860	0x1403a85d0?			0		
-AvatarRenderData	AddClothingParticles	0x140a1a390	0x1403a90f0	0x1400c50c4		0		
-AvatarRenderData	AddClothingParticles_CheckArmoredWinterBack	0x140a25110	0x1403b3e20?			0		
-AvatarRenderData	AddClothingParticles_CheckArmoredWinterShirt	0x140a25360	0x1403b4070?			0		
-AvatarRenderData	AddClothingParticles_CheckBoogerGrossBean	0x140a69460	0x1403f8e40?	0x1400d53b4?		0		
-AvatarRenderData	AddClothingParticles_CheckBumbleBot	0x140a254a0				0		
-AvatarRenderData	AddClothingParticles_CheckCharmerSmile	0x140a256a0				0		
-AvatarRenderData	AddClothingParticles_CheckDatemastersBling	0x140a25770	0x1403b4490?			0		
-AvatarRenderData	AddClothingParticles_CheckDragonKnightWings	0x140a25930				0		
-AvatarRenderData	AddClothingParticles_CheckEirHealingRune	0x140a25a60				0		
-AvatarRenderData	AddClothingParticles_CheckEnchantedRobe	0x140a25b80				0		
-AvatarRenderData	AddClothingParticles_CheckFlamingPepperGrossBean	0x140a694e0				0		
-AvatarRenderData	AddClothingParticles_CheckFrgedIronSkin	0x140a25d20				0		
-AvatarRenderData	AddClothingParticles_CheckGH	0x140a25df0	0x1403b4ad0?			0		
-AvatarRenderData	AddClothingParticles_CheckHarvestMoonCharm	0x140a25ed0				0		
-AvatarRenderData	AddClothingParticles_CheckHeartwings	0x140a26000	0x1403b4cf0?			0		
-AvatarRenderData	AddClothingParticles_CheckHellfireHorns	0x140a26090	0x1403b4d80?			0		
-AvatarRenderData	AddClothingParticles_CheckJetSki	0x140a264e0	0x1403b51f0?			0		
-AvatarRenderData	AddClothingParticles_CheckMysticalEtherboard	0x140a26700	0x1403b5410?			0		
-AvatarRenderData	AddClothingParticles_CheckNarwhalTuskStaff	0x140a26850	0x1403b5560?			0		
-AvatarRenderData	AddClothingParticles_CheckPT	0x140a26aa0	0x1403b57b0?	0x1400cf4c4?		0		
-AvatarRenderData	AddClothingParticles_CheckPinchSlip	0x140a26cb0				0		
-AvatarRenderData	AddClothingParticles_CheckScarecrowPet	0x140a26de0				0		
-AvatarRenderData	AddClothingParticles_CheckStarFighter	0x140a26df0	0x1403b5ae0?			0		
-AvatarRenderData	AddClothingParticles_CheckUndeadSlipers	0x140a27190				0		
-AvatarRenderData	AddClothingParticles_CheckWarHammersOfDarkness	0x140a273c0	0x1403b6090?			0		
-AvatarRenderData	AddClothingParticles_SnowFlakeEyes	0x140a27560				0		
-AvatarRenderData	AddHandItemStampEffect	0x140a276e0				0		
-AvatarRenderData	AddParticleBeachBall	0x140a278b0				0		
-AvatarRenderData	AddParticlePhoenixExplosion	0x140a27aa0				0		
-AvatarRenderData	AddParticleSnowFlake	0x140a27c50				0		
-AvatarRenderData	AddParticleThrusterBoots	0x140a27e90	0x1403b6e50?	0x1400d085c		0		
-AvatarRenderData	AddParticleWaterMelon	0x140a281e0				0		
-AvatarRenderData	AddParticle_SplashShotgunBullets	0x140a28420				0		
-AvatarRenderData	AddSparklyParticles	0x140a28670				0		
-AvatarRenderData	AdjustParticleOffset	0x140a28750	0x1403b7710?			0		
-AvatarRenderData	AnimateDefaultPunch	0x140a28920	0x1403b78a0?			0		
-AvatarRenderData	AvatarRenderData	0x140a16290	0x1403a4b90? 0x140824ee0?	0x1400a813c?		0		
-AvatarRenderData	CalculateBasePosInSittingCustomize	0x140a69830	0x1403f9230?	0x1400d59c4?		0		
-AvatarRenderData	CalculateBasePosInSleepDefault	0x140a69970	0x1403f9370			0		
-AvatarRenderData	CalculateChairPos	0x140a28c00	0x1403b7b80			0		
-AvatarRenderData	CalculateDefaultHandSpotRoot	0x140a28ef0	0x1403b7e70			0		
-AvatarRenderData	CalculateDesireDuplicatedPetPosition	0x140a28f40	0x1403b7ec0?			0		
-AvatarRenderData	CalculateDuplicatedPetPosition	0x140a28f80	0x1403b7f00?	0x1400b9064?		0		
-AvatarRenderData	CalculateRenderFrontArmHandSpotForLongHandItem	0x140a29070	0x1403b7ff0			0		
-AvatarRenderData	CalculateShoulderFromBase	0x140a69a60	0x1403f9460			0		
-AvatarRenderData	CalulateHandPos	0x140a290e0	0x1403b8060	0x1400aa554?		0		
-AvatarRenderData	CalulateHandPosV2	0x140a69ac0	0x1403f94c0?	0x1400d5ba4?		0		
-AvatarRenderData	CanPunchOrBuildNow	0x140a29310	0x1403b8290?		cited	5	interaction.rs:80 can_punch_or_build_now; interaction.rs:104 touch_gates_pass	
-AvatarRenderData	CheckActiveDanceMusic	0x140a664b0	0x1403f5e70			0		
-AvatarRenderData	CheckAddDabDanceMusicSource	0x140a6a210	0x1403f9c10?			0		
-AvatarRenderData	CheckAddHumanMusicSource	0x140a6a270				0		
-AvatarRenderData	CheckAndSwitchStaticClothingParticleEmitter	0x140a293a0	0x1403b8320?			0		
-AvatarRenderData	CheckBandLeadersBatonDanceAura	0x140a66820				0		
-AvatarRenderData	CheckBumbleBotTransformParticle	0x140a294b0	0x1403b8430?	0x1400cf730?		0		
-AvatarRenderData	CheckDabDanceParticle	0x140a6a360	0x1403f9da0?		cited	1	emotes.rs:549 dance3	
-AvatarRenderData	CheckDanceMaster	0x140a66a10	0x1403f6260?			0		
-AvatarRenderData	CheckDragonKnightWingsDoubleJump	0x140a297d0	0x1403b87b0?	0x1400b92bc?		0		
-AvatarRenderData	CheckForRenderObjectsPets	0x140a298e0				0		
-AvatarRenderData	CheckGetUpdateDeathType	0x140a68c60	0x1403f8640?	0x1400d57fc?		0		
-AvatarRenderData	CheckHandClothesMaracas_PlayPositioned	0x140a6a420	0x1403f9e60			0		
-AvatarRenderData	CheckHelmConquest	0x140a674b0	0x1403f6d00?			0		
-AvatarRenderData	CheckLocalPlayerHearMusic	0x140a676a0				0		
-AvatarRenderData	CheckMagnifierField	0x140a29a10	0x1403b8b10			0		
-AvatarRenderData	CheckPartyBlasterParticle	0x140a6a460				0		
-AvatarRenderData	CheckPinchHat	0x140a67850	0x1403f7090			0		
-AvatarRenderData	CheckRoboticWingsM4BackItemActive	0x140a29ad0	0x1403b8bd0?			0		
-AvatarRenderData	CheckRoyalMonsterTruck	0x140a67a20				0		
-AvatarRenderData	CheckTurnOffBandLeadersBatonDanceAura	0x140a67c10				0		
-AvatarRenderData	CheckTurnOffDanceMaster	0x140a67c30				0		
-AvatarRenderData	CheckTurnOnBandLeadersBatonDanceAura	0x140a67c60				0		
-AvatarRenderData	CheckTurnOnDanceMaster	0x140a67c80		0x1400d4754?		0		
-AvatarRenderData	CheckTurnOnHelmConquest	0x140a67cc0				0		
-AvatarRenderData	CheckTurnOnPinchHat	0x140a67d00	0x1403f7520			0		
-AvatarRenderData	CheckTurnOnRoyalMonsterTruck	0x140a67f50				0		
-AvatarRenderData	CheckUpdateDead	0x140a68d10	0x1403f86f0?		cited	4	avatar.rs:651 track_death_view; avatar.rs:2123 the_camera_keeps_the_death_position_and_maw_weather_draws_it_to_the_middle	
-AvatarRenderData	ClearHelmConquest	0x140a67f90				0		
-AvatarRenderData	ClearPinchHat	0x140a67fb0				0		
-AvatarRenderData	ClearRoyalMonsterTruck	0x140a67fd0				0		
-AvatarRenderData	EmitPunchParticle	0x140a29bd0	0x1403b8cd0?	0x1400cfad4?		0		
-AvatarRenderData	EmitPunchParticles_AllSeeker	0x140a29ca0				0		
-AvatarRenderData	EmitPunchParticles_EmeraldDaggers	0x140a29e30	0x1403b8f40?			0		
-AvatarRenderData	EmitPunchParticles_OathKeeperJewel	0x140a2a0c0				0		
-AvatarRenderData	EmitPunchParticles_WaterGunHat	0x140a2a380				0		
-AvatarRenderData	EndAvatarRenderObjectClothingParticles	0x140a2a430				0		
-AvatarRenderData	FlipVal	0x140a2a4e0	0x1403b9620?			0		
-AvatarRenderData	ForceAvROParticleUpdate	0x140a2a500	0x1403b9640?			0		
-AvatarRenderData	GetAttachPointCurrentAngle	0x140a2a600	0x1403b9730?	0x1400b8d80?		0		
-AvatarRenderData	GetAttachPointTargetAngle	0x140a2a640	0x1403b9770?			0		
-AvatarRenderData	GetAvatarDataOffset	0x140a2a780	0x1403b98b0?	0x1400b7fdc?		0		
-AvatarRenderData	GetAvatarDataOffsetSpecified	0x140a2a800	0x1403b9930?			0		
-AvatarRenderData	GetAvatarRenderObjectLogics	0x140a2a890	0x1403b99c0?	0x1400b8ffc?		0		
-AvatarRenderData	GetChairOffset	0x140a2a8e0	0x1403b9a10?			0		
-AvatarRenderData	GetChairPos	0x140a69d00	0x1403f9700?			0		
-AvatarRenderData	GetCharFlag2	0x140a2abf0				0		
-AvatarRenderData	GetCharFlagsMay2019	0x140a2ac00				0		
-AvatarRenderData	GetClothingItems	0x140a2ac10	0x1403b9d40?	0x14027d560?		0		
-AvatarRenderData	GetClothingItems_Original	0x140a2ac30				0		
-AvatarRenderData	GetClotingAvatarOffset	0x140a2ac40	0x1403b9d70?			0		
-AvatarRenderData	GetColorTransformMatrix	0x140a2c100	0x1403bb240			0		
-AvatarRenderData	GetDuplicatePetPosition	0x140e7d190				0		
-AvatarRenderData	GetFacing	0x140a2c4f0				0		
-AvatarRenderData	GetHandSpot	0x140a2c520	0x1403bb750?	0x1400ace38?		0		
-AvatarRenderData	GetMusicSourceItemForID	0x140a2c6e0	0x1403bb920?			0		
-AvatarRenderData	GetPlayerLightPosition	0x140a2c750	0x1403bb980?			0		
-AvatarRenderData	GetRenderObjectFlags	0x140a2c7f0	0x1403bba20?	0x14010912c?		0		
-AvatarRenderData	GetRenderObjectState<AztecCrownRenderObject::State>	0x140990d70				0		
-AvatarRenderData	GetTileWeAreOver	0x140a2c810	0x1403bba40	0x1400b91e0?		0		
-AvatarRenderData	GetTileWeAreStepping	0x140a2c880	0x1403bbab0?			0		
-AvatarRenderData	GetTransmutatedClothingItems	0x140a2c910				0		
-AvatarRenderData	HasAutoEmitter	0x140a2c930	0x1403bbb60?			0		
-AvatarRenderData	Init	0x140a2cb30	0x1403bbd60?	0x1400a8798?		0		
-AvatarRenderData	InitFromNetAvatar	0x140a2cfd0	0x14083d700?	0x1400a9018?		0		
-AvatarRenderData	IsAffectedByBandLeadersBaton	0x140a67ff0				0		
-AvatarRenderData	IsAffectedByBlackRadicalRoller	0x140a68110				0		
-AvatarRenderData	IsAffectedByDanceMaster	0x140a68240				0		
-AvatarRenderData	IsAffectedByDiscoFever	0x140a68370				0		
-AvatarRenderData	IsAffectedByHelmConquest	0x140a684a0				0		
-AvatarRenderData	IsAffectedByOthersItem	0x140a685b0				0		
-AvatarRenderData	IsAffectedByPinchHat	0x140a68720				0		
-AvatarRenderData	IsAffectedByRadicalRider	0x140a68830				0		
-AvatarRenderData	IsAffectedByRadicalRoller	0x140a68a10				0		
-AvatarRenderData	IsAffectedByRoyalMonsterTruck	0x140a68b40				0		
-AvatarRenderData	IsCoveredCapeAnimTimerWaiting	0x140a2d010				0		
-AvatarRenderData	IsDanceDabOnly	0x140a6a600	0x1403fa060?			0		
-AvatarRenderData	IsDanceDabWavingSide	0x140a6a610				0		
-AvatarRenderData	IsDanceFloss	0x140a6a620				0		
-AvatarRenderData	IsDanceMarch	0x140a6a630				0		
-AvatarRenderData	IsDanceOnly	0x140a6a640				0		
-AvatarRenderData	IsGatotkacaSet	0x140a2d030				0		
-AvatarRenderData	IsGauntletDeath	0x140a69430	0x1403f8e10			0		
-AvatarRenderData	IsInDanceActions	0x140a6a650	0x1403fa0d0?			0		
-AvatarRenderData	IsItemHasArm	0x140a6a680	0x1403fa110?			0		
-AvatarRenderData	IsNoArmByBCape	0x140a2d070	0x1403bc330?	0x1400b9544?		0		
-AvatarRenderData	IsNormalPunchWithPet	0x140a2d0d0				0		
-AvatarRenderData	IsPirateShipTransformed	0x140a2d160	0x1403bc430?			0		
-AvatarRenderData	IsRiding	0x140a2d1d0	0x1403bc4a0			0		
-AvatarRenderData	IsSleepingOnaBed	0x140a69d70	0x1403f9770?	0x1400aad10?		0		
-AvatarRenderData	IsStandingOnABed	0x140a69e10	0x1403f9810?			0		
-AvatarRenderData	IsSurfingOrSkating	0x140a2d2b0	0x1403bc580	0x1400acd5c?		0		
-AvatarRenderData	IsTransformed	0x140a2d370	0x1403bc640?			0		
-AvatarRenderData	IsWinterBotSet	0x140a2d3e0				0		
-AvatarRenderData	LoadDataFromAvatarData	0x140a2d430	0x1403bc710?	0x1400b7ab4?		0		
-AvatarRenderData	OnCheer	0x140a2d650				0		
-AvatarRenderData	OnClothingModified	0x140a2d680	0x1403bc940?	0x1400a8bfc?		0		
-AvatarRenderData	OnClothingModified_CheckBumbleBotTransformParticle	0x140a2db60	0x1403bce10?			0		
-AvatarRenderData	OnClothingModified_CheckDiamondDustTransform	0x140a2dbb0				0		
-AvatarRenderData	OnClothingModified_CheckForPetWithLight	0x140a2dbc0	0x1403bce70?			0		
-AvatarRenderData	OnClothingModified_CheckFoxSpiritTransform	0x140a2dc40				0		
-AvatarRenderData	OnClothingModified_CheckStarFighterTransform	0x140a2dc50				0		
-AvatarRenderData	OnDamage	0x140a2dc60	0x14051c830?			0		
-AvatarRenderData	OnDamagedTile	0x140a2dfe0	0x1403bd030			0		
-AvatarRenderData	OnDance	0x140a30320	0x1403bf6e0?	0x1400b8174?		0		
-AvatarRenderData	OnDanceDab	0x140a30370				0		
-AvatarRenderData	OnDanceFloss	0x140a303a0				0		
-AvatarRenderData	OnDanceMarch	0x140a303d0	0x1403bf790?		cited	1	emotes.rs:215 act_for	
-AvatarRenderData	OnDestroyedTile	0x140a30450	0x1403bf840	0x1400b66f4		0		
-AvatarRenderData	OnDoubleJump_RoboticWingsM4	0x140a32ff0				0		
-AvatarRenderData	OnEquipNewItem	0x140a330b0				0		
-AvatarRenderData	OnEquipedPlasmaGlobeHeart	0x140a330f0				0		
-AvatarRenderData	OnFacePalm	0x140a33110				0		
-AvatarRenderData	OnFishing	0x140a33480	0x1403c2880	0x1400b8a74		0		
-AvatarRenderData	OnFoldArms	0x140a33570				0		
-AvatarRenderData	OnFurious	0x140a335a0	0x1403c29a0	0x1400b89b8		0		
-AvatarRenderData	OnGotPacketThatWasntDeath	0x140a33640	0x1403c2a50?			0		
-AvatarRenderData	OnGotPunched	0x140a33650	0x1403c2a60	0x1400b72a4	cited	2	avatar.rs:425 on_punched	
-AvatarRenderData	OnJump	0x140a33730	0x1403c2b40			0		
-AvatarRenderData	OnKilled	0x140a34410	0x1403c3840?	0x1400b5a00?		0		
-AvatarRenderData	OnNod	0x140a34db0				0		
-AvatarRenderData	OnOMG	0x140a34de0	0x1403c4210?			0		
-AvatarRenderData	OnPaintTile	0x140a34e10	0x1403c4240?			0		
-AvatarRenderData	OnPunchStart	0x140a34ea0	0x1403c42d0	0x1400ad098		0		
-AvatarRenderData	OnPunchStart_CernunnosMask	0x140a46f20				0		
-AvatarRenderData	OnPunchStart_CheckFireStreamerBlast	0x140a471c0		0x1400d0d6c?		0		
-AvatarRenderData	OnPunchStart_CheckSniperArm2Angle	0x140a472f0	0x1403d6590?			0		
-AvatarRenderData	OnPunchStart_CustomizedPunch	0x140a47470				0		
-AvatarRenderData	OnPunchStart_CustomizedPunch_CheckPunchPattern	0x140a47930	0x1403d6bc0			0		
-AvatarRenderData	OnPunchStart_DaylightDragon	0x140a47d20	0x1403d6fb0?			0		
-AvatarRenderData	OnPunchStart_DreamBinderStaff	0x140a47ea0				0		
-AvatarRenderData	OnPunchStart_FireElepantPeanut	0x140a480f0		0x1400d0f64		0		
-AvatarRenderData	OnPunchStart_FireIonicPulseCannon	0x140a484a0		0x1400d143c		0		
-AvatarRenderData	OnPunchStart_FireMoneyGunCoin	0x140a48740	0x1403d79c0	0x1400d1728		0		
-AvatarRenderData	OnPunchStart_FireShoulderCannon	0x140a48a30				0		
-AvatarRenderData	OnPunchStart_FoxSpirit	0x140a48b80				0		
-AvatarRenderData	OnPunchStart_GolemsElementalStone	0x140a48d30				0		
-AvatarRenderData	OnPunchStart_MagnifyingGlass	0x140a48f20				0		
-AvatarRenderData	OnPunchStart_MoonBeamStaff	0x140a491a0				0		
-AvatarRenderData	OnPunchStart_PineapplePizzaPadle	0x140a493f0	0x1403d8690?			0		
-AvatarRenderData	OnPunchStart_PlayAirHorAudio	0x140a496d0	0x1403d8980?			0		
-AvatarRenderData	OnPunchStart_PrimordialJadeSpear	0x140a49740				0		
-AvatarRenderData	OnPunchStart_ScorpionLordStaff	0x140a499c0				0		
-AvatarRenderData	OnPunchStart_SteamPunkArm	0x140a49c10				0		
-AvatarRenderData	OnPunchStart_StraightStaff	0x140a49e70				0		
-AvatarRenderData	OnPunchStart_ThrowItem	0x140a4a0a0				0		
-AvatarRenderData	OnRespawned	0x140a4a240	0x1403d9500?			0		
-AvatarRenderData	OnRespawned_CheckNeedRespawnEffect	0x140a4a4c0	0x1403d97a0?			0		
-AvatarRenderData	OnRollEyes	0x140a4a500				0		
-AvatarRenderData	OnSassy	0x140a4a530				0		
-AvatarRenderData	OnShakeHead	0x140a4a560				0		
-AvatarRenderData	OnShakeMyHead	0x140a4a590				0		
-AvatarRenderData	OnShower	0x140a4a900				0		
-AvatarRenderData	OnShrug	0x140a4a930				0		
-AvatarRenderData	OnSleep	0x140a4a960	0x1403d9c40?			0		
-AvatarRenderData	OnSquish	0x140a4a9b0				0		
-AvatarRenderData	OnTileCreate	0x140a4a9e0	0x1403d9cc0	0x1400b626c		0		
-AvatarRenderData	OnUpdate	0x140a4ae80	0x1403da160?	0x1400aada0?	cited	4	emotes.rs:25 -; emotes.rs:452 sassy; emotes.rs:565 smh	
-AvatarRenderData	OnUpdatePunch_WaterGunHat	0x140a4e920	0x1403ddc20?			0		
-AvatarRenderData	OnUpdate_CheckBumbleBotTransformParticle	0x140a4eb50	0x1403dde50?			0		
-AvatarRenderData	OnUpdate_CheckDiamondDustTransform	0x140a4ec10	0x1403ddf10?			0		
-AvatarRenderData	OnUpdate_CheckFoxSpiritTransform	0x140a4ede0	0x1403de140?			0		
-AvatarRenderData	OnUpdate_CheckStarFighterTransform	0x140a4f120				0		
-AvatarRenderData	OnUpdate_HotAirBalloon	0x140a4f2a0				0		
-AvatarRenderData	OnWallHang	0x140a4f410	0x1403de800	0x1400b8894	cited	4	avatar.rs:109 -; avatar.rs:874 touch_tile; avatar.rs:2202 wall_hang_reports_0x200000_until_the_avatar_jumps_or_lands	
-AvatarRenderData	OnWave	0x140a4f4e0				0		
-AvatarRenderData	OverrideAction	0x140a4f510				0		
-AvatarRenderData	PaintBallMarkerFakePunch	0x140a4f520	0x1403de930?			0		
-AvatarRenderData	PlayExtraStringSound	0x140a4f580	0x1403de990?			0		
-AvatarRenderData	PlayPositioned_Maracas	0x140a6a690	0x1403fa120			0		
-AvatarRenderData	RecalculateHandPos	0x140a4f610	0x1403dea10?			0		
-AvatarRenderData	RecalculateHandPosByDefaultSetting	0x140a69ea0	0x1403f98a0?			0		
-AvatarRenderData	RecalculateHandPosWithOffset	0x140a69f20	0x1403f9920?			0		
-AvatarRenderData	RemoveRenderObject	0x140a4f690				0		
-AvatarRenderData	RenderFireBallTheDragon	0x140a4f6f0	0x1403deaf0?			0		
-AvatarRenderData	ResetColorChangedTileByThisPlayer	0x140a4f7e0				0		
-AvatarRenderData	ResetStopDancingTimer	0x140a4f800				0		
-AvatarRenderData	RewindBumbleBotTransformAnimCompleteTick	0x140a4f840		0x1400d1e28?		0		
-AvatarRenderData	SetAvatarMachineGunPose	0x140a4f870	0x1403deca0?	0x1400d1dcc?		0		
-AvatarRenderData	SetBaseParticleOffset	0x140a4f8d0	0x1403ded00?			0		
-AvatarRenderData	SetColorOverride	0x140a4f9d0				0		
-AvatarRenderData	SetDaylightDragon	0x140a4fa20	0x1403dee60?			0		
-AvatarRenderData	SetDuplicatedGuyTimer	0x140a4fa90	0x1403deed0?			0		
-AvatarRenderData	SetIsDeadByAirLock	0x140a4faa0	0x1403deee0?			0		
-AvatarRenderData	SetIsDeadWithRadiantDoomstaff	0x140a4fad0				0		
-AvatarRenderData	SetParentFacing	0x140a4fb00	0x1403def40?	0x1400b82a4?		0		
-AvatarRenderData	SetRoleSkin	0x140a4fbf0	0x1403df030?			0		
-AvatarRenderData	SetStarFighterTransformAnimTick	0x140a4fc00				0		
-AvatarRenderData	SetStateStorageUpdateOnInit	0x140a4fc30				0		
-AvatarRenderData	SetupForRandomPhoto	0x140a4fc40	0x1403df0a0	0x1400aa864?		0		
-AvatarRenderData	SetupMachineGunFire	0x140a4fff0	0x1403df450?			0		
-AvatarRenderData	ShiftChairBaseInSitting	0x140a69fa0	0x1403f99a0?			0		
-AvatarRenderData	ShoesAreOfType	0x140a501e0	0x1403df640?			0		
-AvatarRenderData	ShouldHideClothingParticles	0x140a50230	0x1403df690?			0		
-AvatarRenderData	SplashTile	0x140a502d0	0x1403df730?	0x1400b7ca4?	cited	1	avatar.rs:605 cross_water	
-AvatarRenderData	StarFighterRenderCheck	0x140a505c0	0x1403dfa20?	0x1402a70d8?		0		
-AvatarRenderData	StartBurp	0x140a50700		0x1400b8bc4		0		
-AvatarRenderData	StartPopcorn	0x140a507a0				0		
-AvatarRenderData	StartPuke	0x140a507d0		0x1400b8d40?		0		
-AvatarRenderData	StartPukeParticleOnly	0x140a507f0				0		
-AvatarRenderData	StartWalk	0x140a50810	0x1403dfc70			0		
-AvatarRenderData	StopDancingIfTimerIsUp	0x140a50920	0x1403dfd80?	0x1400cfa30?		0		
-AvatarRenderData	TryAddEnlightenmentSetParticles	0x140a50990	0x1403dfe00			0		
-AvatarRenderData	TryFetchJunkCannonItemID	0x140a50bb0	0x1403e0020	0x1400d1ae8		0		
-AvatarRenderData	TryPlayThrusterBootsHoverAudio	0x140a50ed0	0x1403e0480	0x1400d07ac		0		
-AvatarRenderData	TryUpdateSpecialDance	0x140a6a9b0	0x1403fa410	0x1400d6708?	cited	1	emotes.rs:462 floss	
-AvatarRenderData	UpdateAvatarRenderObjectLogics	0x140a50f80	0x1403e0530?	0x1400c4c64?		0		
-AvatarRenderData	UpdateBuild	0x140a513d0	0x1403e0a40?	0x1400bfb88?	cited	1	interaction_effects.rs:679 emit_build	
-AvatarRenderData	UpdateBurp	0x140a51810	0x1403e0e90	0x1400c3e54		0		
-AvatarRenderData	UpdateCarryEgg	0x140a51c60				0		
-AvatarRenderData	UpdateCharFlagRenderers	0x140a51cc0	0x1403e1330?	0x1400a906c?		0		
-AvatarRenderData	UpdateCheer	0x140a52650				0		
-AvatarRenderData	UpdateDance	0x140a52880	0x1403e1f00?	0x1400c10f0?		0		
-AvatarRenderData	UpdateDanceBongo	0x140a535b0	0x1403e2a80?			0		
-AvatarRenderData	UpdateDanceDab	0x140a6ac50				0		
-AvatarRenderData	UpdateDanceFloss	0x140a6b190	0x1403fab20		cited	2	emotes.rs:462 floss	
-AvatarRenderData	UpdateDanceGuitar	0x140a538a0				0		
-AvatarRenderData	UpdateDanceLyre	0x140a53b40				0		
-AvatarRenderData	UpdateDanceMarch	0x140a6b7d0	0x1403fb090	0x1400bf68c?	cited	2	emotes.rs:503 march	
-AvatarRenderData	UpdateDancePanFlute	0x140a53e00				0		
-AvatarRenderData	UpdateDanceSaxamaphone	0x140a54070				0		
-AvatarRenderData	UpdateDanceTambourine	0x140a543e0	0x1403e3860?			0		
-AvatarRenderData	UpdateDanceTrumpet	0x140a545b0				0		
-AvatarRenderData	UpdateDatemastersRose	0x140a548f0				0		
-AvatarRenderData	UpdateDead	0x140a54900	0x1403e3d80?		cited	5	avatar.rs:650 track_death_view; avatar.rs:2123 the_camera_keeps_the_death_position_and_maw_weather_draws_it_to_the_middle	
-AvatarRenderData	UpdateDead_Airlock	0x140a54a40				0		
-AvatarRenderData	UpdateDead_Gauntlet	0x140a690d0				0		
-AvatarRenderData	UpdateDead_MAW	0x140a69290				0		
-AvatarRenderData	UpdateDead_PVE	0x140a54e30	0x1403e42d0?			0		
-AvatarRenderData	UpdateDead_RadiantDoomstaff	0x140a54f00				0		
-AvatarRenderData	UpdateFacePalm	0x140a55300	0x1403e47c0			0		
-AvatarRenderData	UpdateFishing	0x140a55610	0x1403e4aa0?			0		
-AvatarRenderData	UpdateFoldArms	0x140a557f0	0x1403e4c90?			0		
-AvatarRenderData	UpdateFromNetAvatar	0x140a55a60	0x1403e4f00	0x1400a9a98?		0		
-AvatarRenderData	UpdateFurious	0x140a56370	0x1403e5850?			0		
-AvatarRenderData	UpdateIdle	0x140a568e0	0x1403e5db0?	0x1400bf0d4?		0		
-AvatarRenderData	UpdateJump	0x140a57260	0x1403e6770			0		
-AvatarRenderData	UpdateNod	0x140a57800	0x1403e6d10?			0		
-AvatarRenderData	UpdateOMG	0x140a57950	0x1403e6e60?			0		
-AvatarRenderData	UpdateOnIce	0x140a57b00	0x1403e7010	0x1400c0770?		0		
-AvatarRenderData	UpdateOuch	0x140a57cf0				0		
-AvatarRenderData	UpdatePopcorn	0x140a57eb0	0x1403e73c0	0x1400c4120		0		
-AvatarRenderData	UpdatePunch	0x140a583a0	0x1403e78b0	0x1400b9764		0		
-AvatarRenderData	UpdatePunchASpiritSpear	0x140a5c2c0	0x1403eb930?			0		
-AvatarRenderData	UpdatePunchBalloons	0x140a5c6c0				0		
-AvatarRenderData	UpdatePunchBionicEyeBeam	0x140a5c6e0	0x1403ebd50?			0		
-AvatarRenderData	UpdatePunchEyeBeam	0x140a5c7b0	0x1403ebe20?			0		
-AvatarRenderData	UpdatePunchEyeFlame	0x140a5c8d0	0x1403ebf40?			0		
-AvatarRenderData	UpdatePunchFireHose	0x140a5cef0				0		
-AvatarRenderData	UpdatePunchFlame	0x140a5d360	0x1403ec9e0?			0		
-AvatarRenderData	UpdatePunchMageOrb	0x140a5df70	0x1403ed500?			0		
-AvatarRenderData	UpdatePunchMissiles	0x140a5e060	0x1403ed5f0?			0		
-AvatarRenderData	UpdatePunchPetFlame	0x140a5e210	0x1403ed7a0	0x1400bb3f4?		0		
-AvatarRenderData	UpdatePunchPetLaser	0x140a5ed60	0x1403ee300?	0x1400bc0b8?		0		
-AvatarRenderData	UpdatePunchPetPunch	0x140a5f180	0x1403ee730?	0x1400bbd6c?		0		
-AvatarRenderData	UpdatePunchPineapplePizza	0x140a5f490	0x1403eea40?			0		
-AvatarRenderData	UpdatePunchRayman	0x140a5f550	0x1403eeb00?	0x1400be83c?	cited	3	avatar.rs:1616 release_punch	
-AvatarRenderData	UpdatePunchSonicWave	0x140a5f8e0				0		
-AvatarRenderData	UpdatePunchSpear	0x140a5fbb0				0		
-AvatarRenderData	UpdatePunchStaffWeapon	0x140a60170	0x1403ef710?			0		
-AvatarRenderData	UpdatePunchSunBlade	0x140a606f0				0		
-AvatarRenderData	UpdatePunchWaterfall	0x140a60a90				0		
-AvatarRenderData	UpdatePunch_CheckSniperArm1Angle	0x140a60c10				0		
-AvatarRenderData	UpdatePunch_CustomizedPunch	0x140a60c30		0x1400d1e54?		0		
-AvatarRenderData	UpdateRollEyes	0x140a60f20	0x1403f0420?			0		
-AvatarRenderData	UpdateSassy	0x140a61030				0		
-AvatarRenderData	UpdateShakeHead	0x140a61170				0		
-AvatarRenderData	UpdateShakeMyHead	0x140a612b0	0x1403f07b0?			0		
-AvatarRenderData	UpdateShower	0x140a61480				0		
-AvatarRenderData	UpdateShrug	0x140a61810				0		
-AvatarRenderData	UpdateSleep	0x140a619f0				0		
-AvatarRenderData	UpdateSquish	0x140a61c00	0x1403f1100?			0		
-AvatarRenderData	UpdateStampParticle	0x140a61cf0				0		
-AvatarRenderData	UpdateStateStorage	0x140a61e60	0x1403f14d0			0		
-AvatarRenderData	UpdateSuperstarShades	0x140a61eb0	0x1403f1530?			0		
-AvatarRenderData	UpdateSwim	0x140a62190	0x1403f1820?	0x1400bec2c?		0		
-AvatarRenderData	UpdateWalk	0x140a62860	0x1403f1ee0?	0x1400bfff0?		0		
-AvatarRenderData	UpdateWallHang	0x140a634c0	0x1403f2b30?			0		
-AvatarRenderData	UpdateWave	0x140a636c0	0x1403f2d30?			0		
-AvatarRenderData	ZombieArms	0x140a637e0	0x1403f2e50?	0x1400c5040?		0		
-AvatarRenderData	changePunchTypeForRenderObject	0x140a662b0				0		
-AvatarRenderData	~AvatarRenderData	0x140a18160				0		
+AvatarRenderData	ActiveSlipperyJumpDown	0x140a19840	0x1403a85b0		missing	0		5.43 0x140a19840 / 5.63 0x1403a85b0: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddCharFlagParticles	0x140a19860	0x1403a85d0?		missing	0		5.43 0x140a19860 / 5.63 0x1403a85d0?: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddClothingParticles	0x140a1a390	0x1403a90f0	0x1400c50c4	missing	0		5.43 0x140a1a390 / 5.63 0x1403a90f0: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddClothingParticles_CheckArmoredWinterBack	0x140a25110	0x1403b3e20?		missing	0		5.43 0x140a25110 / 5.63 0x1403b3e20?: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddClothingParticles_CheckArmoredWinterShirt	0x140a25360	0x1403b4070?		missing	0		5.43 0x140a25360 / 5.63 0x1403b4070?: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddClothingParticles_CheckBoogerGrossBean	0x140a69460	0x1403f8e40?	0x1400d53b4?	missing	0		5.43 0x140a69460 / 5.63 0x1403f8e40?: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddClothingParticles_CheckBumbleBot	0x140a254a0			missing	0		5.43 0x140a254a0 / 5.63 unmatched: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddClothingParticles_CheckCharmerSmile	0x140a256a0			missing	0		5.43 0x140a256a0 / 5.63 unmatched: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddClothingParticles_CheckDatemastersBling	0x140a25770	0x1403b4490?		missing	0		5.43 0x140a25770 / 5.63 0x1403b4490?: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddClothingParticles_CheckDragonKnightWings	0x140a25930			missing	0		5.43 0x140a25930 / 5.63 unmatched: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddClothingParticles_CheckEirHealingRune	0x140a25a60			missing	0		5.43 0x140a25a60 / 5.63 unmatched: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddClothingParticles_CheckEnchantedRobe	0x140a25b80			missing	0		5.43 0x140a25b80 / 5.63 unmatched: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddClothingParticles_CheckFlamingPepperGrossBean	0x140a694e0			missing	0		5.43 0x140a694e0 / 5.63 unmatched: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddClothingParticles_CheckFrgedIronSkin	0x140a25d20			missing	0		5.43 0x140a25d20 / 5.63 unmatched: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddClothingParticles_CheckGH	0x140a25df0	0x1403b4ad0?		missing	0		5.43 0x140a25df0 / 5.63 0x1403b4ad0?: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddClothingParticles_CheckHarvestMoonCharm	0x140a25ed0			missing	0		5.43 0x140a25ed0 / 5.63 unmatched: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddClothingParticles_CheckHeartwings	0x140a26000	0x1403b4cf0?		missing	0		5.43 0x140a26000 / 5.63 0x1403b4cf0?: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddClothingParticles_CheckHellfireHorns	0x140a26090	0x1403b4d80?		missing	0		5.43 0x140a26090 / 5.63 0x1403b4d80?: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddClothingParticles_CheckJetSki	0x140a264e0	0x1403b51f0?		missing	0		5.43 0x140a264e0 / 5.63 0x1403b51f0?: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddClothingParticles_CheckMysticalEtherboard	0x140a26700	0x1403b5410?		missing	0		5.43 0x140a26700 / 5.63 0x1403b5410?: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddClothingParticles_CheckNarwhalTuskStaff	0x140a26850	0x1403b5560?		missing	0		5.43 0x140a26850 / 5.63 0x1403b5560?: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddClothingParticles_CheckPT	0x140a26aa0	0x1403b57b0?	0x1400cf4c4?	missing	0		5.43 0x140a26aa0 / 5.63 0x1403b57b0?: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddClothingParticles_CheckPinchSlip	0x140a26cb0			missing	0		5.43 0x140a26cb0 / 5.63 unmatched: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddClothingParticles_CheckScarecrowPet	0x140a26de0			missing	0		5.43 0x140a26de0 / 5.63 unmatched: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddClothingParticles_CheckStarFighter	0x140a26df0	0x1403b5ae0?		missing	0		5.43 0x140a26df0 / 5.63 0x1403b5ae0?: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddClothingParticles_CheckUndeadSlipers	0x140a27190			missing	0		5.43 0x140a27190 / 5.63 unmatched: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddClothingParticles_CheckWarHammersOfDarkness	0x140a273c0	0x1403b6090?		missing	0		5.43 0x140a273c0 / 5.63 0x1403b6090?: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddClothingParticles_SnowFlakeEyes	0x140a27560			missing	0		5.43 0x140a27560 / 5.63 unmatched: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddHandItemStampEffect	0x140a276e0			missing	0		5.43 0x140a276e0 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddParticleBeachBall	0x140a278b0			missing	0		5.43 0x140a278b0 / 5.63 unmatched: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddParticlePhoenixExplosion	0x140a27aa0			missing	0		5.43 0x140a27aa0 / 5.63 unmatched: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddParticleSnowFlake	0x140a27c50			missing	0		5.43 0x140a27c50 / 5.63 unmatched: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddParticleThrusterBoots	0x140a27e90	0x1403b6e50?	0x1400d085c	missing	0		5.43 0x140a27e90 / 5.63 0x1403b6e50?: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddParticleWaterMelon	0x140a281e0			missing	0		5.43 0x140a281e0 / 5.63 unmatched: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddParticle_SplashShotgunBullets	0x140a28420			missing	0		5.43 0x140a28420 / 5.63 unmatched: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AddSparklyParticles	0x140a28670			missing	0		5.43 0x140a28670 / 5.63 unmatched: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AdjustParticleOffset	0x140a28750	0x1403b7710?		missing	0		5.43 0x140a28750 / 5.63 0x1403b7710?: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AnimateDefaultPunch	0x140a28920	0x1403b78a0?		partial	0		5.43 0x140a28920 / 5.63 0x1403b78a0?: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (0 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	AvatarRenderData	0x140a16290	0x1403a4b90? 0x140824ee0?	0x1400a813c?	n/a	0		5.43 0x140a16290 / 5.63 0x1403a4b90? 0x140824ee0?: constructor, destructor or debug helper (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CalculateBasePosInSittingCustomize	0x140a69830	0x1403f9230?	0x1400d59c4?	missing	0		5.43 0x140a69830 / 5.63 0x1403f9230?: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CalculateBasePosInSleepDefault	0x140a69970	0x1403f9370		missing	0		5.43 0x140a69970 / 5.63 0x1403f9370: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CalculateChairPos	0x140a28c00	0x1403b7b80		missing	0		5.43 0x140a28c00 / 5.63 0x1403b7b80: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CalculateDefaultHandSpotRoot	0x140a28ef0	0x1403b7e70		missing	0		5.43 0x140a28ef0 / 5.63 0x1403b7e70: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CalculateDesireDuplicatedPetPosition	0x140a28f40	0x1403b7ec0?		missing	0		5.43 0x140a28f40 / 5.63 0x1403b7ec0?: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CalculateDuplicatedPetPosition	0x140a28f80	0x1403b7f00?	0x1400b9064?	missing	0		5.43 0x140a28f80 / 5.63 0x1403b7f00?: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CalculateRenderFrontArmHandSpotForLongHandItem	0x140a29070	0x1403b7ff0		missing	0		5.43 0x140a29070 / 5.63 0x1403b7ff0: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CalculateShoulderFromBase	0x140a69a60	0x1403f9460		missing	0		5.43 0x140a69a60 / 5.63 0x1403f9460: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CalulateHandPos	0x140a290e0	0x1403b8060	0x1400aa554?	missing	0		5.43 0x140a290e0 / 5.63 0x1403b8060: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CalulateHandPosV2	0x140a69ac0	0x1403f94c0?	0x1400d5ba4?	missing	0		5.43 0x140a69ac0 / 5.63 0x1403f94c0?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CanPunchOrBuildNow	0x140a29310	0x1403b8290?		partial	5	interaction.rs:80 can_punch_or_build_now; interaction.rs:104 touch_gates_pass	5.43 0x140a29310 / 5.63 0x1403b8290?: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (5 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CheckActiveDanceMusic	0x140a664b0	0x1403f5e70		missing	0		5.43 0x140a664b0 / 5.63 0x1403f5e70: dance and clothing music sources: needs the music subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CheckAddDabDanceMusicSource	0x140a6a210	0x1403f9c10?		missing	0		5.43 0x140a6a210 / 5.63 0x1403f9c10?: dance and clothing music sources: needs the music subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CheckAddHumanMusicSource	0x140a6a270			missing	0		5.43 0x140a6a270 / 5.63 unmatched: dance and clothing music sources: needs the music subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CheckAndSwitchStaticClothingParticleEmitter	0x140a293a0	0x1403b8320?		missing	0		5.43 0x140a293a0 / 5.63 0x1403b8320?: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CheckBandLeadersBatonDanceAura	0x140a66820			missing	0		5.43 0x140a66820 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CheckBumbleBotTransformParticle	0x140a294b0	0x1403b8430?	0x1400cf730?	missing	0		5.43 0x140a294b0 / 5.63 0x1403b8430?: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CheckDabDanceParticle	0x140a6a360	0x1403f9da0?		missing	1	emotes.rs:549 dance3	5.43 0x140a6a360 / 5.63 0x1403f9da0?: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CheckDanceMaster	0x140a66a10	0x1403f6260?		partial	0		5.43 0x140a66a10 / 5.63 0x1403f6260?: emotes.rs and avatar_render.rs draw the /wave, /dance, /facepalm, /omg, /furious, /fold, /rolleyes, /smh, /dab, /sassy, /dance2, /march and /dance3 poses; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CheckDragonKnightWingsDoubleJump	0x140a297d0	0x1403b87b0?	0x1400b92bc?	missing	0		5.43 0x140a297d0 / 5.63 0x1403b87b0?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CheckForRenderObjectsPets	0x140a298e0			missing	0		5.43 0x140a298e0 / 5.63 unmatched: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CheckGetUpdateDeathType	0x140a68c60	0x1403f8640?	0x1400d57fc?	missing	0		5.43 0x140a68c60 / 5.63 0x1403f8640?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CheckHandClothesMaracas_PlayPositioned	0x140a6a420	0x1403f9e60		missing	0		5.43 0x140a6a420 / 5.63 0x1403f9e60: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CheckHelmConquest	0x140a674b0	0x1403f6d00?		missing	0		5.43 0x140a674b0 / 5.63 0x1403f6d00?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CheckLocalPlayerHearMusic	0x140a676a0			missing	0		5.43 0x140a676a0 / 5.63 unmatched: dance and clothing music sources: needs the music subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CheckMagnifierField	0x140a29a10	0x1403b8b10		missing	0		5.43 0x140a29a10 / 5.63 0x1403b8b10: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CheckPartyBlasterParticle	0x140a6a460			missing	0		5.43 0x140a6a460 / 5.63 unmatched: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CheckPinchHat	0x140a67850	0x1403f7090		missing	0		5.43 0x140a67850 / 5.63 0x1403f7090: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CheckRoboticWingsM4BackItemActive	0x140a29ad0	0x1403b8bd0?		missing	0		5.43 0x140a29ad0 / 5.63 0x1403b8bd0?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CheckRoyalMonsterTruck	0x140a67a20			missing	0		5.43 0x140a67a20 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CheckTurnOffBandLeadersBatonDanceAura	0x140a67c10			missing	0		5.43 0x140a67c10 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CheckTurnOffDanceMaster	0x140a67c30			missing	0		5.43 0x140a67c30 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CheckTurnOnBandLeadersBatonDanceAura	0x140a67c60			missing	0		5.43 0x140a67c60 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CheckTurnOnDanceMaster	0x140a67c80		0x1400d4754?	missing	0		5.43 0x140a67c80 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CheckTurnOnHelmConquest	0x140a67cc0			missing	0		5.43 0x140a67cc0 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CheckTurnOnPinchHat	0x140a67d00	0x1403f7520		missing	0		5.43 0x140a67d00 / 5.63 0x1403f7520: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CheckTurnOnRoyalMonsterTruck	0x140a67f50			missing	0		5.43 0x140a67f50 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	CheckUpdateDead	0x140a68d10	0x1403f86f0?		partial	4	avatar.rs:651 track_death_view; avatar.rs:2123 the_camera_keeps_the_death_position_and_maw_weather_draws_it_to_the_middle	5.43 0x140a68d10 / 5.63 0x1403f86f0?: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (4 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	ClearHelmConquest	0x140a67f90			missing	0		5.43 0x140a67f90 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	ClearPinchHat	0x140a67fb0			missing	0		5.43 0x140a67fb0 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	ClearRoyalMonsterTruck	0x140a67fd0			missing	0		5.43 0x140a67fd0 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	EmitPunchParticle	0x140a29bd0	0x1403b8cd0?	0x1400cfad4?	missing	0		5.43 0x140a29bd0 / 5.63 0x1403b8cd0?: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	EmitPunchParticles_AllSeeker	0x140a29ca0			missing	0		5.43 0x140a29ca0 / 5.63 unmatched: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	EmitPunchParticles_EmeraldDaggers	0x140a29e30	0x1403b8f40?		missing	0		5.43 0x140a29e30 / 5.63 0x1403b8f40?: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	EmitPunchParticles_OathKeeperJewel	0x140a2a0c0			missing	0		5.43 0x140a2a0c0 / 5.63 unmatched: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	EmitPunchParticles_WaterGunHat	0x140a2a380			missing	0		5.43 0x140a2a380 / 5.63 unmatched: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	EndAvatarRenderObjectClothingParticles	0x140a2a430			missing	0		5.43 0x140a2a430 / 5.63 unmatched: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	FlipVal	0x140a2a4e0	0x1403b9620?		partial	0		5.43 0x140a2a4e0 / 5.63 0x1403b9620?: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (0 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	ForceAvROParticleUpdate	0x140a2a500	0x1403b9640?		missing	0		5.43 0x140a2a500 / 5.63 0x1403b9640?: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	GetAttachPointCurrentAngle	0x140a2a600	0x1403b9730?	0x1400b8d80?	missing	0		5.43 0x140a2a600 / 5.63 0x1403b9730?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	GetAttachPointTargetAngle	0x140a2a640	0x1403b9770?		missing	0		5.43 0x140a2a640 / 5.63 0x1403b9770?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	GetAvatarDataOffset	0x140a2a780	0x1403b98b0?	0x1400b7fdc?	missing	0		5.43 0x140a2a780 / 5.63 0x1403b98b0?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	GetAvatarDataOffsetSpecified	0x140a2a800	0x1403b9930?		missing	0		5.43 0x140a2a800 / 5.63 0x1403b9930?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	GetAvatarRenderObjectLogics	0x140a2a890	0x1403b99c0?	0x1400b8ffc?	missing	0		5.43 0x140a2a890 / 5.63 0x1403b99c0?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	GetChairOffset	0x140a2a8e0	0x1403b9a10?		missing	0		5.43 0x140a2a8e0 / 5.63 0x1403b9a10?: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	GetChairPos	0x140a69d00	0x1403f9700?		missing	0		5.43 0x140a69d00 / 5.63 0x1403f9700?: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	GetCharFlag2	0x140a2abf0			missing	0		5.43 0x140a2abf0 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	GetCharFlagsMay2019	0x140a2ac00			missing	0		5.43 0x140a2ac00 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	GetClothingItems	0x140a2ac10	0x1403b9d40?	0x14027d560?	missing	0		5.43 0x140a2ac10 / 5.63 0x1403b9d40?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	GetClothingItems_Original	0x140a2ac30			missing	0		5.43 0x140a2ac30 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	GetClotingAvatarOffset	0x140a2ac40	0x1403b9d70?		missing	0		5.43 0x140a2ac40 / 5.63 0x1403b9d70?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	GetColorTransformMatrix	0x140a2c100	0x1403bb240		missing	0		5.43 0x140a2c100 / 5.63 0x1403bb240: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	GetDuplicatePetPosition	0x140e7d190			missing	0		5.43 0x140e7d190 / 5.63 unmatched: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	GetFacing	0x140a2c4f0			missing	0		5.43 0x140a2c4f0 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	GetHandSpot	0x140a2c520	0x1403bb750?	0x1400ace38?	missing	0		5.43 0x140a2c520 / 5.63 0x1403bb750?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	GetMusicSourceItemForID	0x140a2c6e0	0x1403bb920?		missing	0		5.43 0x140a2c6e0 / 5.63 0x1403bb920?: dance and clothing music sources: needs the music subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	GetPlayerLightPosition	0x140a2c750	0x1403bb980?		missing	0		5.43 0x140a2c750 / 5.63 0x1403bb980?: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	GetRenderObjectFlags	0x140a2c7f0	0x1403bba20?	0x14010912c?	missing	0		5.43 0x140a2c7f0 / 5.63 0x1403bba20?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	GetRenderObjectState<AztecCrownRenderObject::State>	0x140990d70			missing	0		5.43 0x140990d70 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	GetTileWeAreOver	0x140a2c810	0x1403bba40	0x1400b91e0?	partial	0		5.43 0x140a2c810 / 5.63 0x1403bba40: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (0 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	GetTileWeAreStepping	0x140a2c880	0x1403bbab0?		partial	0		5.43 0x140a2c880 / 5.63 0x1403bbab0?: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (0 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	GetTransmutatedClothingItems	0x140a2c910			missing	0		5.43 0x140a2c910 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	HasAutoEmitter	0x140a2c930	0x1403bbb60?		missing	0		5.43 0x140a2c930 / 5.63 0x1403bbb60?: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	Init	0x140a2cb30	0x1403bbd60?	0x1400a8798?	partial	0		5.43 0x140a2cb30 / 5.63 0x1403bbd60?: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (0 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	InitFromNetAvatar	0x140a2cfd0	0x14083d700?	0x1400a9018?	partial	0		5.43 0x140a2cfd0 / 5.63 0x14083d700?: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (0 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	IsAffectedByBandLeadersBaton	0x140a67ff0			missing	0		5.43 0x140a67ff0 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	IsAffectedByBlackRadicalRoller	0x140a68110			missing	0		5.43 0x140a68110 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	IsAffectedByDanceMaster	0x140a68240			missing	0		5.43 0x140a68240 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	IsAffectedByDiscoFever	0x140a68370			missing	0		5.43 0x140a68370 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	IsAffectedByHelmConquest	0x140a684a0			missing	0		5.43 0x140a684a0 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	IsAffectedByOthersItem	0x140a685b0			missing	0		5.43 0x140a685b0 / 5.63 unmatched: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	IsAffectedByPinchHat	0x140a68720			missing	0		5.43 0x140a68720 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	IsAffectedByRadicalRider	0x140a68830			missing	0		5.43 0x140a68830 / 5.63 unmatched: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	IsAffectedByRadicalRoller	0x140a68a10			missing	0		5.43 0x140a68a10 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	IsAffectedByRoyalMonsterTruck	0x140a68b40			missing	0		5.43 0x140a68b40 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	IsCoveredCapeAnimTimerWaiting	0x140a2d010			missing	0		5.43 0x140a2d010 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	IsDanceDabOnly	0x140a6a600	0x1403fa060?		partial	0		5.43 0x140a6a600 / 5.63 0x1403fa060?: emotes.rs and avatar_render.rs draw the /wave, /dance, /facepalm, /omg, /furious, /fold, /rolleyes, /smh, /dab, /sassy, /dance2, /march and /dance3 poses; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	IsDanceDabWavingSide	0x140a6a610			missing	0		5.43 0x140a6a610 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	IsDanceFloss	0x140a6a620			missing	0		5.43 0x140a6a620 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	IsDanceMarch	0x140a6a630			missing	0		5.43 0x140a6a630 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	IsDanceOnly	0x140a6a640			missing	0		5.43 0x140a6a640 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	IsGatotkacaSet	0x140a2d030			missing	0		5.43 0x140a2d030 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	IsGauntletDeath	0x140a69430	0x1403f8e10		missing	0		5.43 0x140a69430 / 5.63 0x1403f8e10: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	IsInDanceActions	0x140a6a650	0x1403fa0d0?		partial	0		5.43 0x140a6a650 / 5.63 0x1403fa0d0?: emotes.rs and avatar_render.rs draw the /wave, /dance, /facepalm, /omg, /furious, /fold, /rolleyes, /smh, /dab, /sassy, /dance2, /march and /dance3 poses; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	IsItemHasArm	0x140a6a680	0x1403fa110?		missing	0		5.43 0x140a6a680 / 5.63 0x1403fa110?: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	IsNoArmByBCape	0x140a2d070	0x1403bc330?	0x1400b9544?	missing	0		5.43 0x140a2d070 / 5.63 0x1403bc330?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	IsNormalPunchWithPet	0x140a2d0d0			missing	0		5.43 0x140a2d0d0 / 5.63 unmatched: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	IsPirateShipTransformed	0x140a2d160	0x1403bc430?		missing	0		5.43 0x140a2d160 / 5.63 0x1403bc430?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	IsRiding	0x140a2d1d0	0x1403bc4a0		missing	0		5.43 0x140a2d1d0 / 5.63 0x1403bc4a0: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	IsSleepingOnaBed	0x140a69d70	0x1403f9770?	0x1400aad10?	missing	0		5.43 0x140a69d70 / 5.63 0x1403f9770?: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	IsStandingOnABed	0x140a69e10	0x1403f9810?		missing	0		5.43 0x140a69e10 / 5.63 0x1403f9810?: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	IsSurfingOrSkating	0x140a2d2b0	0x1403bc580	0x1400acd5c?	missing	0		5.43 0x140a2d2b0 / 5.63 0x1403bc580: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	IsTransformed	0x140a2d370	0x1403bc640?		missing	0		5.43 0x140a2d370 / 5.63 0x1403bc640?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	IsWinterBotSet	0x140a2d3e0			missing	0		5.43 0x140a2d3e0 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	LoadDataFromAvatarData	0x140a2d430	0x1403bc710?	0x1400b7ab4?	missing	0		5.43 0x140a2d430 / 5.63 0x1403bc710?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnCheer	0x140a2d650			missing	0		5.43 0x140a2d650 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnClothingModified	0x140a2d680	0x1403bc940?	0x1400a8bfc?	missing	0		5.43 0x140a2d680 / 5.63 0x1403bc940?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnClothingModified_CheckBumbleBotTransformParticle	0x140a2db60	0x1403bce10?		missing	0		5.43 0x140a2db60 / 5.63 0x1403bce10?: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnClothingModified_CheckDiamondDustTransform	0x140a2dbb0			missing	0		5.43 0x140a2dbb0 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnClothingModified_CheckForPetWithLight	0x140a2dbc0	0x1403bce70?		missing	0		5.43 0x140a2dbc0 / 5.63 0x1403bce70?: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnClothingModified_CheckFoxSpiritTransform	0x140a2dc40			missing	0		5.43 0x140a2dc40 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnClothingModified_CheckStarFighterTransform	0x140a2dc50			missing	0		5.43 0x140a2dc50 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnDamage	0x140a2dc60	0x14051c830?		missing	0		5.43 0x140a2dc60 / 5.63 0x14051c830?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnDamagedTile	0x140a2dfe0	0x1403bd030		missing	0		5.43 0x140a2dfe0 / 5.63 0x1403bd030: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnDance	0x140a30320	0x1403bf6e0?	0x1400b8174?	missing	0		5.43 0x140a30320 / 5.63 0x1403bf6e0?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnDanceDab	0x140a30370			missing	0		5.43 0x140a30370 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnDanceFloss	0x140a303a0			missing	0		5.43 0x140a303a0 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnDanceMarch	0x140a303d0	0x1403bf790?		partial	1	emotes.rs:215 act_for	5.43 0x140a303d0 / 5.63 0x1403bf790?: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (1 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnDestroyedTile	0x140a30450	0x1403bf840	0x1400b66f4	missing	0		5.43 0x140a30450 / 5.63 0x1403bf840: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnDoubleJump_RoboticWingsM4	0x140a32ff0			missing	0		5.43 0x140a32ff0 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnEquipNewItem	0x140a330b0			missing	0		5.43 0x140a330b0 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnEquipedPlasmaGlobeHeart	0x140a330f0			missing	0		5.43 0x140a330f0 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnFacePalm	0x140a33110			missing	0		5.43 0x140a33110 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnFishing	0x140a33480	0x1403c2880	0x1400b8a74	missing	0		5.43 0x140a33480 / 5.63 0x1403c2880: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnFoldArms	0x140a33570			missing	0		5.43 0x140a33570 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnFurious	0x140a335a0	0x1403c29a0	0x1400b89b8	missing	0		5.43 0x140a335a0 / 5.63 0x1403c29a0: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnGotPacketThatWasntDeath	0x140a33640	0x1403c2a50?		missing	0		5.43 0x140a33640 / 5.63 0x1403c2a50?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnGotPunched	0x140a33650	0x1403c2a60	0x1400b72a4	partial	2	avatar.rs:425 on_punched	5.43 0x140a33650 / 5.63 0x1403c2a60: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (2 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnJump	0x140a33730	0x1403c2b40		missing	0		5.43 0x140a33730 / 5.63 0x1403c2b40: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnKilled	0x140a34410	0x1403c3840?	0x1400b5a00?	missing	0		5.43 0x140a34410 / 5.63 0x1403c3840?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnNod	0x140a34db0			missing	0		5.43 0x140a34db0 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnOMG	0x140a34de0	0x1403c4210?		missing	0		5.43 0x140a34de0 / 5.63 0x1403c4210?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnPaintTile	0x140a34e10	0x1403c4240?		missing	0		5.43 0x140a34e10 / 5.63 0x1403c4240?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnPunchStart	0x140a34ea0	0x1403c42d0	0x1400ad098	missing	0		5.43 0x140a34ea0 / 5.63 0x1403c42d0: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnPunchStart_CernunnosMask	0x140a46f20			missing	0		5.43 0x140a46f20 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnPunchStart_CheckFireStreamerBlast	0x140a471c0		0x1400d0d6c?	missing	0		5.43 0x140a471c0 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnPunchStart_CheckSniperArm2Angle	0x140a472f0	0x1403d6590?		missing	0		5.43 0x140a472f0 / 5.63 0x1403d6590?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnPunchStart_CustomizedPunch	0x140a47470			missing	0		5.43 0x140a47470 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnPunchStart_CustomizedPunch_CheckPunchPattern	0x140a47930	0x1403d6bc0		missing	0		5.43 0x140a47930 / 5.63 0x1403d6bc0: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnPunchStart_DaylightDragon	0x140a47d20	0x1403d6fb0?		missing	0		5.43 0x140a47d20 / 5.63 0x1403d6fb0?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnPunchStart_DreamBinderStaff	0x140a47ea0			missing	0		5.43 0x140a47ea0 / 5.63 unmatched: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnPunchStart_FireElepantPeanut	0x140a480f0		0x1400d0f64	missing	0		5.43 0x140a480f0 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnPunchStart_FireIonicPulseCannon	0x140a484a0		0x1400d143c	missing	0		5.43 0x140a484a0 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnPunchStart_FireMoneyGunCoin	0x140a48740	0x1403d79c0	0x1400d1728	missing	0		5.43 0x140a48740 / 5.63 0x1403d79c0: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnPunchStart_FireShoulderCannon	0x140a48a30			missing	0		5.43 0x140a48a30 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnPunchStart_FoxSpirit	0x140a48b80			missing	0		5.43 0x140a48b80 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnPunchStart_GolemsElementalStone	0x140a48d30			missing	0		5.43 0x140a48d30 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnPunchStart_MagnifyingGlass	0x140a48f20			missing	0		5.43 0x140a48f20 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnPunchStart_MoonBeamStaff	0x140a491a0			missing	0		5.43 0x140a491a0 / 5.63 unmatched: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnPunchStart_PineapplePizzaPadle	0x140a493f0	0x1403d8690?		missing	0		5.43 0x140a493f0 / 5.63 0x1403d8690?: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnPunchStart_PlayAirHorAudio	0x140a496d0	0x1403d8980?		missing	0		5.43 0x140a496d0 / 5.63 0x1403d8980?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnPunchStart_PrimordialJadeSpear	0x140a49740			missing	0		5.43 0x140a49740 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnPunchStart_ScorpionLordStaff	0x140a499c0			missing	0		5.43 0x140a499c0 / 5.63 unmatched: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnPunchStart_SteamPunkArm	0x140a49c10			missing	0		5.43 0x140a49c10 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnPunchStart_StraightStaff	0x140a49e70			missing	0		5.43 0x140a49e70 / 5.63 unmatched: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnPunchStart_ThrowItem	0x140a4a0a0			missing	0		5.43 0x140a4a0a0 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnRespawned	0x140a4a240	0x1403d9500?		missing	0		5.43 0x140a4a240 / 5.63 0x1403d9500?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnRespawned_CheckNeedRespawnEffect	0x140a4a4c0	0x1403d97a0?		missing	0		5.43 0x140a4a4c0 / 5.63 0x1403d97a0?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnRollEyes	0x140a4a500			missing	0		5.43 0x140a4a500 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnSassy	0x140a4a530			missing	0		5.43 0x140a4a530 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnShakeHead	0x140a4a560			missing	0		5.43 0x140a4a560 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnShakeMyHead	0x140a4a590			missing	0		5.43 0x140a4a590 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnShower	0x140a4a900			missing	0		5.43 0x140a4a900 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnShrug	0x140a4a930			missing	0		5.43 0x140a4a930 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnSleep	0x140a4a960	0x1403d9c40?		missing	0		5.43 0x140a4a960 / 5.63 0x1403d9c40?: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnSquish	0x140a4a9b0			missing	0		5.43 0x140a4a9b0 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnTileCreate	0x140a4a9e0	0x1403d9cc0	0x1400b626c	missing	0		5.43 0x140a4a9e0 / 5.63 0x1403d9cc0: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnUpdate	0x140a4ae80	0x1403da160?	0x1400aada0?	partial	4	emotes.rs:25 -; emotes.rs:452 sassy; emotes.rs:565 smh	5.43 0x140a4ae80 / 5.63 0x1403da160?: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (4 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnUpdatePunch_WaterGunHat	0x140a4e920	0x1403ddc20?		missing	0		5.43 0x140a4e920 / 5.63 0x1403ddc20?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnUpdate_CheckBumbleBotTransformParticle	0x140a4eb50	0x1403dde50?		missing	0		5.43 0x140a4eb50 / 5.63 0x1403dde50?: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnUpdate_CheckDiamondDustTransform	0x140a4ec10	0x1403ddf10?		missing	0		5.43 0x140a4ec10 / 5.63 0x1403ddf10?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnUpdate_CheckFoxSpiritTransform	0x140a4ede0	0x1403de140?		missing	0		5.43 0x140a4ede0 / 5.63 0x1403de140?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnUpdate_CheckStarFighterTransform	0x140a4f120			missing	0		5.43 0x140a4f120 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnUpdate_HotAirBalloon	0x140a4f2a0			missing	0		5.43 0x140a4f2a0 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnWallHang	0x140a4f410	0x1403de800	0x1400b8894	partial	4	avatar.rs:109 -; avatar.rs:874 touch_tile; avatar.rs:2202 wall_hang_reports_0x200000_until_the_avatar_jumps_or_lands	5.43 0x140a4f410 / 5.63 0x1403de800: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (4 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OnWave	0x140a4f4e0			missing	0		5.43 0x140a4f4e0 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	OverrideAction	0x140a4f510			missing	0		5.43 0x140a4f510 / 5.63 unmatched: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	PaintBallMarkerFakePunch	0x140a4f520	0x1403de930?		missing	0		5.43 0x140a4f520 / 5.63 0x1403de930?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	PlayExtraStringSound	0x140a4f580	0x1403de990?		missing	0		5.43 0x140a4f580 / 5.63 0x1403de990?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	PlayPositioned_Maracas	0x140a6a690	0x1403fa120		missing	0		5.43 0x140a6a690 / 5.63 0x1403fa120: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	RecalculateHandPos	0x140a4f610	0x1403dea10?		missing	0		5.43 0x140a4f610 / 5.63 0x1403dea10?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	RecalculateHandPosByDefaultSetting	0x140a69ea0	0x1403f98a0?		missing	0		5.43 0x140a69ea0 / 5.63 0x1403f98a0?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	RecalculateHandPosWithOffset	0x140a69f20	0x1403f9920?		missing	0		5.43 0x140a69f20 / 5.63 0x1403f9920?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	RemoveRenderObject	0x140a4f690			missing	0		5.43 0x140a4f690 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	RenderFireBallTheDragon	0x140a4f6f0	0x1403deaf0?		missing	0		5.43 0x140a4f6f0 / 5.63 0x1403deaf0?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	ResetColorChangedTileByThisPlayer	0x140a4f7e0			missing	0		5.43 0x140a4f7e0 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	ResetStopDancingTimer	0x140a4f800			missing	0		5.43 0x140a4f800 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	RewindBumbleBotTransformAnimCompleteTick	0x140a4f840		0x1400d1e28?	missing	0		5.43 0x140a4f840 / 5.63 unmatched: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	SetAvatarMachineGunPose	0x140a4f870	0x1403deca0?	0x1400d1dcc?	missing	0		5.43 0x140a4f870 / 5.63 0x1403deca0?: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	SetBaseParticleOffset	0x140a4f8d0	0x1403ded00?		missing	0		5.43 0x140a4f8d0 / 5.63 0x1403ded00?: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	SetColorOverride	0x140a4f9d0			missing	0		5.43 0x140a4f9d0 / 5.63 unmatched: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	SetDaylightDragon	0x140a4fa20	0x1403dee60?		missing	0		5.43 0x140a4fa20 / 5.63 0x1403dee60?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	SetDuplicatedGuyTimer	0x140a4fa90	0x1403deed0?		missing	0		5.43 0x140a4fa90 / 5.63 0x1403deed0?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	SetIsDeadByAirLock	0x140a4faa0	0x1403deee0?		missing	0		5.43 0x140a4faa0 / 5.63 0x1403deee0?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	SetIsDeadWithRadiantDoomstaff	0x140a4fad0			missing	0		5.43 0x140a4fad0 / 5.63 unmatched: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	SetParentFacing	0x140a4fb00	0x1403def40?	0x1400b82a4?	missing	0		5.43 0x140a4fb00 / 5.63 0x1403def40?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	SetRoleSkin	0x140a4fbf0	0x1403df030?		missing	0		5.43 0x140a4fbf0 / 5.63 0x1403df030?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	SetStarFighterTransformAnimTick	0x140a4fc00			missing	0		5.43 0x140a4fc00 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	SetStateStorageUpdateOnInit	0x140a4fc30			missing	0		5.43 0x140a4fc30 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	SetupForRandomPhoto	0x140a4fc40	0x1403df0a0	0x1400aa864?	missing	0		5.43 0x140a4fc40 / 5.63 0x1403df0a0: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	SetupMachineGunFire	0x140a4fff0	0x1403df450?		missing	0		5.43 0x140a4fff0 / 5.63 0x1403df450?: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	ShiftChairBaseInSitting	0x140a69fa0	0x1403f99a0?		missing	0		5.43 0x140a69fa0 / 5.63 0x1403f99a0?: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	ShoesAreOfType	0x140a501e0	0x1403df640?		missing	0		5.43 0x140a501e0 / 5.63 0x1403df640?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	ShouldHideClothingParticles	0x140a50230	0x1403df690?		missing	0		5.43 0x140a50230 / 5.63 0x1403df690?: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	SplashTile	0x140a502d0	0x1403df730?	0x1400b7ca4?	partial	1	avatar.rs:605 cross_water	5.43 0x140a502d0 / 5.63 0x1403df730?: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (1 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	StarFighterRenderCheck	0x140a505c0	0x1403dfa20?	0x1402a70d8?	missing	0		5.43 0x140a505c0 / 5.63 0x1403dfa20?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	StartBurp	0x140a50700		0x1400b8bc4	missing	0		5.43 0x140a50700 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	StartPopcorn	0x140a507a0			missing	0		5.43 0x140a507a0 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	StartPuke	0x140a507d0		0x1400b8d40?	missing	0		5.43 0x140a507d0 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	StartPukeParticleOnly	0x140a507f0			missing	0		5.43 0x140a507f0 / 5.63 unmatched: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	StartWalk	0x140a50810	0x1403dfc70		partial	0		5.43 0x140a50810 / 5.63 0x1403dfc70: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (0 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	StopDancingIfTimerIsUp	0x140a50920	0x1403dfd80?	0x1400cfa30?	partial	0		5.43 0x140a50920 / 5.63 0x1403dfd80?: emotes.rs and avatar_render.rs draw the /wave, /dance, /facepalm, /omg, /furious, /fold, /rolleyes, /smh, /dab, /sassy, /dance2, /march and /dance3 poses; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	TryAddEnlightenmentSetParticles	0x140a50990	0x1403dfe00		missing	0		5.43 0x140a50990 / 5.63 0x1403dfe00: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	TryFetchJunkCannonItemID	0x140a50bb0	0x1403e0020	0x1400d1ae8	missing	0		5.43 0x140a50bb0 / 5.63 0x1403e0020: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	TryPlayThrusterBootsHoverAudio	0x140a50ed0	0x1403e0480	0x1400d07ac	missing	0		5.43 0x140a50ed0 / 5.63 0x1403e0480: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	TryUpdateSpecialDance	0x140a6a9b0	0x1403fa410	0x1400d6708?	partial	1	emotes.rs:462 floss	5.43 0x140a6a9b0 / 5.63 0x1403fa410: emotes.rs and avatar_render.rs draw the /wave, /dance, /facepalm, /omg, /furious, /fold, /rolleyes, /smh, /dab, /sassy, /dance2, /march and /dance3 poses; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateAvatarRenderObjectLogics	0x140a50f80	0x1403e0530?	0x1400c4c64?	missing	0		5.43 0x140a50f80 / 5.63 0x1403e0530?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateBuild	0x140a513d0	0x1403e0a40?	0x1400bfb88?	partial	1	interaction_effects.rs:679 emit_build	5.43 0x140a513d0 / 5.63 0x1403e0a40?: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (1 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateBurp	0x140a51810	0x1403e0e90	0x1400c3e54	missing	0		5.43 0x140a51810 / 5.63 0x1403e0e90: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateCarryEgg	0x140a51c60			missing	0		5.43 0x140a51c60 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateCharFlagRenderers	0x140a51cc0	0x1403e1330?	0x1400a906c?	missing	0		5.43 0x140a51cc0 / 5.63 0x1403e1330?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateCheer	0x140a52650			missing	0		5.43 0x140a52650 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateDance	0x140a52880	0x1403e1f00?	0x1400c10f0?	partial	0		5.43 0x140a52880 / 5.63 0x1403e1f00?: emotes.rs and avatar_render.rs draw the /wave, /dance, /facepalm, /omg, /furious, /fold, /rolleyes, /smh, /dab, /sassy, /dance2, /march and /dance3 poses; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateDanceBongo	0x140a535b0	0x1403e2a80?		partial	0		5.43 0x140a535b0 / 5.63 0x1403e2a80?: emotes.rs and avatar_render.rs draw the /wave, /dance, /facepalm, /omg, /furious, /fold, /rolleyes, /smh, /dab, /sassy, /dance2, /march and /dance3 poses; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateDanceDab	0x140a6ac50			missing	0		5.43 0x140a6ac50 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateDanceFloss	0x140a6b190	0x1403fab20		partial	2	emotes.rs:462 floss	5.43 0x140a6b190 / 5.63 0x1403fab20: emotes.rs and avatar_render.rs draw the /wave, /dance, /facepalm, /omg, /furious, /fold, /rolleyes, /smh, /dab, /sassy, /dance2, /march and /dance3 poses; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateDanceGuitar	0x140a538a0			missing	0		5.43 0x140a538a0 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateDanceLyre	0x140a53b40			missing	0		5.43 0x140a53b40 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateDanceMarch	0x140a6b7d0	0x1403fb090	0x1400bf68c?	partial	2	emotes.rs:503 march	5.43 0x140a6b7d0 / 5.63 0x1403fb090: emotes.rs and avatar_render.rs draw the /wave, /dance, /facepalm, /omg, /furious, /fold, /rolleyes, /smh, /dab, /sassy, /dance2, /march and /dance3 poses; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateDancePanFlute	0x140a53e00			missing	0		5.43 0x140a53e00 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateDanceSaxamaphone	0x140a54070			missing	0		5.43 0x140a54070 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateDanceTambourine	0x140a543e0	0x1403e3860?		partial	0		5.43 0x140a543e0 / 5.63 0x1403e3860?: emotes.rs and avatar_render.rs draw the /wave, /dance, /facepalm, /omg, /furious, /fold, /rolleyes, /smh, /dab, /sassy, /dance2, /march and /dance3 poses; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateDanceTrumpet	0x140a545b0			missing	0		5.43 0x140a545b0 / 5.63 unmatched: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateDatemastersRose	0x140a548f0			missing	0		5.43 0x140a548f0 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateDead	0x140a54900	0x1403e3d80?		partial	5	avatar.rs:650 track_death_view; avatar.rs:2123 the_camera_keeps_the_death_position_and_maw_weather_draws_it_to_the_middle	5.43 0x140a54900 / 5.63 0x1403e3d80?: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (5 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateDead_Airlock	0x140a54a40			missing	0		5.43 0x140a54a40 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateDead_Gauntlet	0x140a690d0			missing	0		5.43 0x140a690d0 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateDead_MAW	0x140a69290			missing	0		5.43 0x140a69290 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateDead_PVE	0x140a54e30	0x1403e42d0?		missing	0		5.43 0x140a54e30 / 5.63 0x1403e42d0?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateDead_RadiantDoomstaff	0x140a54f00			missing	0		5.43 0x140a54f00 / 5.63 unmatched: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateFacePalm	0x140a55300	0x1403e47c0		missing	0		5.43 0x140a55300 / 5.63 0x1403e47c0: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateFishing	0x140a55610	0x1403e4aa0?		missing	0		5.43 0x140a55610 / 5.63 0x1403e4aa0?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateFoldArms	0x140a557f0	0x1403e4c90?		missing	0		5.43 0x140a557f0 / 5.63 0x1403e4c90?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateFromNetAvatar	0x140a55a60	0x1403e4f00	0x1400a9a98?	partial	0		5.43 0x140a55a60 / 5.63 0x1403e4f00: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (0 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateFurious	0x140a56370	0x1403e5850?		partial	0		5.43 0x140a56370 / 5.63 0x1403e5850?: emotes.rs and avatar_render.rs draw the /wave, /dance, /facepalm, /omg, /furious, /fold, /rolleyes, /smh, /dab, /sassy, /dance2, /march and /dance3 poses; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateIdle	0x140a568e0	0x1403e5db0?	0x1400bf0d4?	partial	0		5.43 0x140a568e0 / 5.63 0x1403e5db0?: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (0 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateJump	0x140a57260	0x1403e6770		partial	0		5.43 0x140a57260 / 5.63 0x1403e6770: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (0 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateNod	0x140a57800	0x1403e6d10?		partial	0		5.43 0x140a57800 / 5.63 0x1403e6d10?: emotes.rs and avatar_render.rs draw the /wave, /dance, /facepalm, /omg, /furious, /fold, /rolleyes, /smh, /dab, /sassy, /dance2, /march and /dance3 poses; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateOMG	0x140a57950	0x1403e6e60?		partial	0		5.43 0x140a57950 / 5.63 0x1403e6e60?: emotes.rs and avatar_render.rs draw the /wave, /dance, /facepalm, /omg, /furious, /fold, /rolleyes, /smh, /dab, /sassy, /dance2, /march and /dance3 poses; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateOnIce	0x140a57b00	0x1403e7010	0x1400c0770?	partial	0		5.43 0x140a57b00 / 5.63 0x1403e7010: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (0 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateOuch	0x140a57cf0			missing	0		5.43 0x140a57cf0 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdatePopcorn	0x140a57eb0	0x1403e73c0	0x1400c4120	missing	0		5.43 0x140a57eb0 / 5.63 0x1403e73c0: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdatePunch	0x140a583a0	0x1403e78b0	0x1400b9764	partial	0		5.43 0x140a583a0 / 5.63 0x1403e78b0: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (0 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdatePunchASpiritSpear	0x140a5c2c0	0x1403eb930?		missing	0		5.43 0x140a5c2c0 / 5.63 0x1403eb930?: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdatePunchBalloons	0x140a5c6c0			missing	0		5.43 0x140a5c6c0 / 5.63 unmatched: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdatePunchBionicEyeBeam	0x140a5c6e0	0x1403ebd50?		missing	0		5.43 0x140a5c6e0 / 5.63 0x1403ebd50?: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdatePunchEyeBeam	0x140a5c7b0	0x1403ebe20?		missing	0		5.43 0x140a5c7b0 / 5.63 0x1403ebe20?: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdatePunchEyeFlame	0x140a5c8d0	0x1403ebf40?		missing	0		5.43 0x140a5c8d0 / 5.63 0x1403ebf40?: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdatePunchFireHose	0x140a5cef0			missing	0		5.43 0x140a5cef0 / 5.63 unmatched: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdatePunchFlame	0x140a5d360	0x1403ec9e0?		missing	0		5.43 0x140a5d360 / 5.63 0x1403ec9e0?: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdatePunchMageOrb	0x140a5df70	0x1403ed500?		missing	0		5.43 0x140a5df70 / 5.63 0x1403ed500?: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdatePunchMissiles	0x140a5e060	0x1403ed5f0?		missing	0		5.43 0x140a5e060 / 5.63 0x1403ed5f0?: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdatePunchPetFlame	0x140a5e210	0x1403ed7a0	0x1400bb3f4?	missing	0		5.43 0x140a5e210 / 5.63 0x1403ed7a0: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdatePunchPetLaser	0x140a5ed60	0x1403ee300?	0x1400bc0b8?	missing	0		5.43 0x140a5ed60 / 5.63 0x1403ee300?: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdatePunchPetPunch	0x140a5f180	0x1403ee730?	0x1400bbd6c?	missing	0		5.43 0x140a5f180 / 5.63 0x1403ee730?: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdatePunchPineapplePizza	0x140a5f490	0x1403eea40?		missing	0		5.43 0x140a5f490 / 5.63 0x1403eea40?: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdatePunchRayman	0x140a5f550	0x1403eeb00?	0x1400be83c?	partial	3	avatar.rs:1616 release_punch	5.43 0x140a5f550 / 5.63 0x1403eeb00?: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (3 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdatePunchSonicWave	0x140a5f8e0			missing	0		5.43 0x140a5f8e0 / 5.63 unmatched: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdatePunchSpear	0x140a5fbb0			missing	0		5.43 0x140a5fbb0 / 5.63 unmatched: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdatePunchStaffWeapon	0x140a60170	0x1403ef710?		missing	0		5.43 0x140a60170 / 5.63 0x1403ef710?: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdatePunchSunBlade	0x140a606f0			missing	0		5.43 0x140a606f0 / 5.63 unmatched: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdatePunchWaterfall	0x140a60a90			missing	0		5.43 0x140a60a90 / 5.63 unmatched: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdatePunch_CheckSniperArm1Angle	0x140a60c10			missing	0		5.43 0x140a60c10 / 5.63 unmatched: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdatePunch_CustomizedPunch	0x140a60c30		0x1400d1e54?	missing	0		5.43 0x140a60c30 / 5.63 unmatched: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateRollEyes	0x140a60f20	0x1403f0420?		partial	0		5.43 0x140a60f20 / 5.63 0x1403f0420?: emotes.rs and avatar_render.rs draw the /wave, /dance, /facepalm, /omg, /furious, /fold, /rolleyes, /smh, /dab, /sassy, /dance2, /march and /dance3 poses; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateSassy	0x140a61030			missing	0		5.43 0x140a61030 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateShakeHead	0x140a61170			missing	0		5.43 0x140a61170 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateShakeMyHead	0x140a612b0	0x1403f07b0?		partial	0		5.43 0x140a612b0 / 5.63 0x1403f07b0?: emotes.rs and avatar_render.rs draw the /wave, /dance, /facepalm, /omg, /furious, /fold, /rolleyes, /smh, /dab, /sassy, /dance2, /march and /dance3 poses; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateShower	0x140a61480			missing	0		5.43 0x140a61480 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateShrug	0x140a61810			missing	0		5.43 0x140a61810 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateSleep	0x140a619f0			missing	0		5.43 0x140a619f0 / 5.63 unmatched: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateSquish	0x140a61c00	0x1403f1100?		partial	0		5.43 0x140a61c00 / 5.63 0x1403f1100?: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (0 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateStampParticle	0x140a61cf0			missing	0		5.43 0x140a61cf0 / 5.63 unmatched: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateStateStorage	0x140a61e60	0x1403f14d0		missing	0		5.43 0x140a61e60 / 5.63 0x1403f14d0: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateSuperstarShades	0x140a61eb0	0x1403f1530?		missing	0		5.43 0x140a61eb0 / 5.63 0x1403f1530?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateSwim	0x140a62190	0x1403f1820?	0x1400bec2c?	partial	0		5.43 0x140a62190 / 5.63 0x1403f1820?: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (0 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateWalk	0x140a62860	0x1403f1ee0?	0x1400bfff0?	partial	0		5.43 0x140a62860 / 5.63 0x1403f1ee0?: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (0 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateWallHang	0x140a634c0	0x1403f2b30?		partial	0		5.43 0x140a634c0 / 5.63 0x1403f2b30?: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (0 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	UpdateWave	0x140a636c0	0x1403f2d30?		partial	0		5.43 0x140a636c0 / 5.63 0x1403f2d30?: emotes.rs and avatar_render.rs draw the /wave, /dance, /facepalm, /omg, /furious, /fold, /rolleyes, /smh, /dab, /sassy, /dance2, /march and /dance3 poses; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	ZombieArms	0x140a637e0	0x1403f2e50?	0x1400c5040?	missing	0		5.43 0x140a637e0 / 5.63 0x1403f2e50?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	changePunchTypeForRenderObject	0x140a662b0			missing	0		5.43 0x140a662b0 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderData	~AvatarRenderData	0x140a18160			n/a	0		5.43 0x140a18160 / 5.63 unmatched: constructor, destructor or debug helper (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderObject	AddClothingParticles	0x1406ad630				0		
 AvatarRenderObject	AdditionalClothingOffset	0x1406b1660				0		
 AvatarRenderObject	AreParticlesActive	0x140a6bbd0	0x1403fb980?	0x1400f1114?		0		
@@ -4702,92 +4702,92 @@ AvatarRenderObjectWithLogics<SquirrelKingLogics>	~AvatarRenderObjectWithLogics<S
 AvatarRenderObjectWithLogicsInterFace	CreateCustomLogics	0x1406fbe60				0		
 AvatarRenderObjectWithLogicsInterFace	InitLogics	0x14070dfd0				0		
 AvatarRenderObjectWithLogicsInterFace	~AvatarRenderObjectWithLogicsInterFace	0x1406e7e30				0		
-AvatarRenderer	AddRenderMod	0x140a6d2c0	0x1403fcf60?			0		
-AvatarRenderer	AvatarRenderer	0x140a6cba0		0x1400d9c78?		0		
-AvatarRenderer	CalcColors	0x140a6d3a0	0x1403fd0c0?	0x1400da540?	cited	2	avatar.rs:731 paint_tint	
-AvatarRenderer	CalculateRainbowShift	0x140a6d650	0x1403fd370? 0x1403fd390?	0x1400d9bdc? 0x1400da814?		0		
-AvatarRenderer	CheckAndRenderPulse	0x140a6d710				0		
-AvatarRenderer	CheckIfRenderBackArmInTheBack	0x140a6d8c0	0x1403fd5e0?			0		
-AvatarRenderer	CheckIfRenderBackArmInTheFront	0x140a6d930	0x1403fd650?			0		
-AvatarRenderer	CheckIfRenderFrontArm	0x140a6dbe0				0		
-AvatarRenderer	CheckSkinSurfaces	0x140a6dc10	0x1403fd930	0x140169e74		0		
-AvatarRenderer	CheckTSEDForHideBodyParts	0x140a6e0a0	0x1403fddc0?			0		
-AvatarRenderer	DEBUG_IsEnableHandSpotTesting	0x140a948d0	0x140427930?	0x1400f0a8c?		0		
-AvatarRenderer	GetArmToRender	0x140a6e1e0	0x1403fdf00?			0		
-AvatarRenderer	GetBurritoBronchoChairFrame	0x140a6e3f0	0x1403fe110			0		
-AvatarRenderer	GetSitSurf	0x140a6e450	0x1403fe170?			0		
-AvatarRenderer	GetXMLMannequinData	0x140a6e600	0x1403fe320			0		
-AvatarRenderer	HasAnyShadowRenderMod	0x140a6e640	0x1403fe360?			0		
-AvatarRenderer	HasDyedEyes	0x140a6e710				0		
-AvatarRenderer	HasDyedPupil	0x140a6e720				0		
-AvatarRenderer	HasRenderMod	0x140706730	0x140098290?			0		
-AvatarRenderer	IsAvatarPartHidden	0x140a6e740	0x1403fe450	0x1400f0508?		0		
-AvatarRenderer	IsDisguised	0x140a6e840				0		
-AvatarRenderer	IsFaceInvalidForStlips	0x140a6e860				0		
-AvatarRenderer	IsFaceOverEzioBeard	0x140a6e870				0		
-AvatarRenderer	IsFaceOverGoothyTeeth	0x140a6e890				0		
-AvatarRenderer	IsFaceOverLips	0x140a6e940	0x1403fe6c0			0		
-AvatarRenderer	IsHoldingItemNeedToRenderArmInTheBack	0x140a6e9a0	0x1403fe720			0		
-AvatarRenderer	IsMagesOrbType2	0x140a6ea00	0x1403fe780			0		
-AvatarRenderer	ItemGoesInFront	0x140a6ea20	0x1403fe7a0?			0		
-AvatarRenderer	LerpTintDuringPunch	0x140a6ea90	0x1403fe810?			0		
-AvatarRenderer	LoadResources	0x140a6ec00	0x1403fe980	0x1400e1a7c		0		
-AvatarRenderer	LoadShinyMannequinResources	0x140a70470	0x140400550			0		
-AvatarRenderer	OnRender	0x140a70a90	0x140400bc0	0x1400d9d1c		0		
-AvatarRenderer	RemoveRenderMod	0x140a71ed0	0x140401eb0?			0		
-AvatarRenderer	Render	0x140a71f70	0x140401f50	0x1400da838	cited	4	avatar_render.rs:340 outfit_layers; avatar_render.rs:710 clothing_layers_follow_543_order	
-AvatarRenderer	RenderAccoutrements	0x140a78050	0x140407fb0?			0		
-AvatarRenderer	RenderArmAndSleeve	0x140a78530	0x1404084c0?	0x1400e0e6c?		0		
-AvatarRenderer	RenderBackArm	0x140a78a80	0x1404089f0?	0x1400e4a9c?		0		
-AvatarRenderer	RenderBackHair	0x140a7a470				0		
-AvatarRenderer	RenderBackHat	0x140a7ad50	0x14040ad50?			0		
-AvatarRenderer	RenderBackpack	0x140a7af50	0x14040af50	0x1400e28a4		0		
-AvatarRenderer	RenderBackpack_CalcualteSnowLeoPardTailParam	0x140a7d400	0x14040d2c0?			0		
-AvatarRenderer	RenderBillboard	0x140a7d4b0	0x14040d370?			0		
-AvatarRenderer	RenderBody	0x140a7d800	0x14040d6e0?			0		
-AvatarRenderer	RenderChestItem	0x140a7e3e0	0x14040e2f0	0x1400ea728?	cited	1	avatar_render.rs:112 outfit_layers	
-AvatarRenderer	RenderDiamondDustOnMannequin	0x140a7ec80	0x14040eb40?			0		
-AvatarRenderer	RenderDumbRock	0x140a7f250				0		
-AvatarRenderer	RenderEnchantedRobe	0x140a7f5d0				0		
-AvatarRenderer	RenderFace	0x140a7f880	0x14040f760?			0		
-AvatarRenderer	RenderFaceItem	0x140a803e0	0x1404102a0?	0x1400eaff4	cited	2	avatar_render.rs:111 outfit_layers; avatar_render.rs:128 outfit_layers	
-AvatarRenderer	RenderForceShield	0x140a80c00	0x140410ab0?			0		
-AvatarRenderer	RenderFrontArm	0x140a80e80	0x140410d40	0x1400ec798	cited	1	tile_visuals.rs:1594 held_item_keeps_the_main_sheet	
-AvatarRenderer	RenderFrontArm_CheckCustomizedPunchDisapearWeaponAsPunching	0x140a84bc0	0x1404149e0?	0x1400f0754		0		
-AvatarRenderer	RenderFrontArm_MagesOrb	0x140a84bf0				0		
-AvatarRenderer	RenderFrontpack	0x140a84e40	0x140414c60?	0x1400e46a4?		0		
-AvatarRenderer	RenderGUIStuff	0x140a85210	0x140415040?	0x1400dcaa0?		0		
-AvatarRenderer	RenderHair	0x140a862c0				0		
-AvatarRenderer	RenderHandSpotTesting	0x140a948e0				0		
-AvatarRenderer	RenderHat	0x140a86ba0	0x140416950	0x1400ebc04	cited	1	avatar_render.rs:111 outfit_layers	
-AvatarRenderer	RenderHorsePants	0x140a875b0	0x140417390?			0		
-AvatarRenderer	RenderInBed	0x140a87af0	0x1404178e0?			0		
-AvatarRenderer	RenderInOldSockKangaroo	0x140a88430	0x140418200?			0		
-AvatarRenderer	RenderInPineapple	0x140a88960	0x140418730			0		
-AvatarRenderer	RenderInRobot	0x140a891e0	0x140418fb0?			0		
-AvatarRenderer	RenderOrbitGhost	0x140a89c80				0		
-AvatarRenderer	RenderOrbitPineapple	0x140a8a050	0x140419ee0?	0x1400ef3d8?		0		
-AvatarRenderer	RenderPants	0x140a8a3d0	0x14041a290		cited	1	avatar_render.rs:129 outfit_layers	
-AvatarRenderer	RenderPet	0x140a8b000	0x14041af00?	0x1400e0d60?		0		
-AvatarRenderer	RenderPortrait	0x140a8b040	0x14041b0a0			0		
-AvatarRenderer	RenderPresentGoblin	0x140a8b6f0				0		
-AvatarRenderer	RenderPulse	0x140a8b9d0				0		
-AvatarRenderer	RenderPulseCustomAlpha	0x140a8bb70	0x14041bbd0			0		
-AvatarRenderer	RenderShirt	0x140a8bf40	0x14041bfc0?	0x1400ea14c?	cited	1	avatar_render.rs:128 outfit_layers	
-AvatarRenderer	RenderShoeWings	0x140a8c510	0x14041c580?			0		
-AvatarRenderer	RenderShoes	0x140a8cc60	0x14041ccc0?	0x1400e6dc8?		0		
-AvatarRenderer	RenderSitting	0x140a905f0	0x140420710?	0x1400de030		0		
-AvatarRenderer	RenderSittingInBurritoBroncho	0x140a91f30	0x140422220?			0		
-AvatarRenderer	RenderSittingInTheater	0x140a92a10	0x140422cc0?	0x1400df14c?		0		
-AvatarRenderer	RenderStarFighter	0x140a93100	0x1404233c0?			0		
-AvatarRenderer	RenderStaticBeachBall	0x140a93340	0x140423600?			0		
-AvatarRenderer	RenderTacticalStealthEspionageDevice	0x140a936c0	0x1404239b0?			0		
-AvatarRenderer	Render_AvatarRenderObjects_RenderInFront	0x140a93930	0x140423c20?			0		
-AvatarRenderer	SetColorAlpha	0x140a939e0	0x140423cd0			0		
-AvatarRenderer	SetData	0x140a93a20				0		
-AvatarRenderer	SetXMLMannequinData	0x140a93a50	0x140423d30			0		
-AvatarRenderer	ShouldRenderPunchBuildStretchArm	0x140a93b00	0x140423de0?			0		
-AvatarRenderer	~AvatarRenderer	0x140a6d0a0	0x1403fcd40			0		
+AvatarRenderer	AddRenderMod	0x140a6d2c0	0x1403fcf60?		missing	0		5.43 0x140a6d2c0 / 5.63 0x1403fcf60?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	AvatarRenderer	0x140a6cba0		0x1400d9c78?	n/a	0		5.43 0x140a6cba0 / 5.63 unmatched: constructor, destructor or debug helper (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	CalcColors	0x140a6d3a0	0x1403fd0c0?	0x1400da540?	partial	2	avatar.rs:731 paint_tint	5.43 0x140a6d3a0 / 5.63 0x1403fd0c0?: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (2 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	CalculateRainbowShift	0x140a6d650	0x1403fd370? 0x1403fd390?	0x1400d9bdc? 0x1400da814?	missing	0		5.43 0x140a6d650 / 5.63 0x1403fd370? 0x1403fd390?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	CheckAndRenderPulse	0x140a6d710			missing	0		5.43 0x140a6d710 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	CheckIfRenderBackArmInTheBack	0x140a6d8c0	0x1403fd5e0?		missing	0		5.43 0x140a6d8c0 / 5.63 0x1403fd5e0?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	CheckIfRenderBackArmInTheFront	0x140a6d930	0x1403fd650?		missing	0		5.43 0x140a6d930 / 5.63 0x1403fd650?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	CheckIfRenderFrontArm	0x140a6dbe0			missing	0		5.43 0x140a6dbe0 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	CheckSkinSurfaces	0x140a6dc10	0x1403fd930	0x140169e74	missing	0		5.43 0x140a6dc10 / 5.63 0x1403fd930: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	CheckTSEDForHideBodyParts	0x140a6e0a0	0x1403fddc0?		missing	0		5.43 0x140a6e0a0 / 5.63 0x1403fddc0?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	DEBUG_IsEnableHandSpotTesting	0x140a948d0	0x140427930?	0x1400f0a8c?	n/a	0		5.43 0x140a948d0 / 5.63 0x140427930?: constructor, destructor or debug helper (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	GetArmToRender	0x140a6e1e0	0x1403fdf00?		missing	0		5.43 0x140a6e1e0 / 5.63 0x1403fdf00?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	GetBurritoBronchoChairFrame	0x140a6e3f0	0x1403fe110		missing	0		5.43 0x140a6e3f0 / 5.63 0x1403fe110: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	GetSitSurf	0x140a6e450	0x1403fe170?		missing	0		5.43 0x140a6e450 / 5.63 0x1403fe170?: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	GetXMLMannequinData	0x140a6e600	0x1403fe320		missing	0		5.43 0x140a6e600 / 5.63 0x1403fe320: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	HasAnyShadowRenderMod	0x140a6e640	0x1403fe360?		missing	0		5.43 0x140a6e640 / 5.63 0x1403fe360?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	HasDyedEyes	0x140a6e710			missing	0		5.43 0x140a6e710 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	HasDyedPupil	0x140a6e720			missing	0		5.43 0x140a6e720 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	HasRenderMod	0x140706730	0x140098290?		missing	0		5.43 0x140706730 / 5.63 0x140098290?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	IsAvatarPartHidden	0x140a6e740	0x1403fe450	0x1400f0508?	partial	0		5.43 0x140a6e740 / 5.63 0x1403fe450: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (0 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	IsDisguised	0x140a6e840			missing	0		5.43 0x140a6e840 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	IsFaceInvalidForStlips	0x140a6e860			missing	0		5.43 0x140a6e860 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	IsFaceOverEzioBeard	0x140a6e870			missing	0		5.43 0x140a6e870 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	IsFaceOverGoothyTeeth	0x140a6e890			missing	0		5.43 0x140a6e890 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	IsFaceOverLips	0x140a6e940	0x1403fe6c0		missing	0		5.43 0x140a6e940 / 5.63 0x1403fe6c0: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	IsHoldingItemNeedToRenderArmInTheBack	0x140a6e9a0	0x1403fe720		missing	0		5.43 0x140a6e9a0 / 5.63 0x1403fe720: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	IsMagesOrbType2	0x140a6ea00	0x1403fe780		missing	0		5.43 0x140a6ea00 / 5.63 0x1403fe780: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	ItemGoesInFront	0x140a6ea20	0x1403fe7a0?		partial	0		5.43 0x140a6ea20 / 5.63 0x1403fe7a0?: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (0 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	LerpTintDuringPunch	0x140a6ea90	0x1403fe810?		missing	0		5.43 0x140a6ea90 / 5.63 0x1403fe810?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	LoadResources	0x140a6ec00	0x1403fe980	0x1400e1a7c	missing	0		5.43 0x140a6ec00 / 5.63 0x1403fe980: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	LoadShinyMannequinResources	0x140a70470	0x140400550		missing	0		5.43 0x140a70470 / 5.63 0x140400550: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	OnRender	0x140a70a90	0x140400bc0	0x1400d9d1c	missing	0		5.43 0x140a70a90 / 5.63 0x140400bc0: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RemoveRenderMod	0x140a71ed0	0x140401eb0?		missing	0		5.43 0x140a71ed0 / 5.63 0x140401eb0?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	Render	0x140a71f70	0x140401f50	0x1400da838	partial	4	avatar_render.rs:340 outfit_layers; avatar_render.rs:710 clothing_layers_follow_543_order	5.43 0x140a71f70 / 5.63 0x140401f50: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (4 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderAccoutrements	0x140a78050	0x140407fb0?		missing	0		5.43 0x140a78050 / 5.63 0x140407fb0?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderArmAndSleeve	0x140a78530	0x1404084c0?	0x1400e0e6c?	missing	0		5.43 0x140a78530 / 5.63 0x1404084c0?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderBackArm	0x140a78a80	0x1404089f0?	0x1400e4a9c?	missing	0		5.43 0x140a78a80 / 5.63 0x1404089f0?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderBackHair	0x140a7a470			missing	0		5.43 0x140a7a470 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderBackHat	0x140a7ad50	0x14040ad50?		missing	0		5.43 0x140a7ad50 / 5.63 0x14040ad50?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderBackpack	0x140a7af50	0x14040af50	0x1400e28a4	missing	0		5.43 0x140a7af50 / 5.63 0x14040af50: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderBackpack_CalcualteSnowLeoPardTailParam	0x140a7d400	0x14040d2c0?		missing	0		5.43 0x140a7d400 / 5.63 0x14040d2c0?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderBillboard	0x140a7d4b0	0x14040d370?		missing	0		5.43 0x140a7d4b0 / 5.63 0x14040d370?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderBody	0x140a7d800	0x14040d6e0?		missing	0		5.43 0x140a7d800 / 5.63 0x14040d6e0?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderChestItem	0x140a7e3e0	0x14040e2f0	0x1400ea728?	partial	1	avatar_render.rs:112 outfit_layers	5.43 0x140a7e3e0 / 5.63 0x14040e2f0: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (1 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderDiamondDustOnMannequin	0x140a7ec80	0x14040eb40?		missing	0		5.43 0x140a7ec80 / 5.63 0x14040eb40?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderDumbRock	0x140a7f250			missing	0		5.43 0x140a7f250 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderEnchantedRobe	0x140a7f5d0			missing	0		5.43 0x140a7f5d0 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderFace	0x140a7f880	0x14040f760?		missing	0		5.43 0x140a7f880 / 5.63 0x14040f760?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderFaceItem	0x140a803e0	0x1404102a0?	0x1400eaff4	partial	2	avatar_render.rs:111 outfit_layers; avatar_render.rs:128 outfit_layers	5.43 0x140a803e0 / 5.63 0x1404102a0?: clothing-specific render rules and render objects; ported in parts; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderForceShield	0x140a80c00	0x140410ab0?		missing	0		5.43 0x140a80c00 / 5.63 0x140410ab0?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderFrontArm	0x140a80e80	0x140410d40	0x1400ec798	partial	1	tile_visuals.rs:1594 held_item_keeps_the_main_sheet	5.43 0x140a80e80 / 5.63 0x140410d40: clothing-specific render rules and render objects; ported in parts; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderFrontArm_CheckCustomizedPunchDisapearWeaponAsPunching	0x140a84bc0	0x1404149e0?	0x1400f0754	missing	0		5.43 0x140a84bc0 / 5.63 0x1404149e0?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderFrontArm_MagesOrb	0x140a84bf0			missing	0		5.43 0x140a84bf0 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderFrontpack	0x140a84e40	0x140414c60?	0x1400e46a4?	missing	0		5.43 0x140a84e40 / 5.63 0x140414c60?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderGUIStuff	0x140a85210	0x140415040?	0x1400dcaa0?	missing	0		5.43 0x140a85210 / 5.63 0x140415040?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderHair	0x140a862c0			missing	0		5.43 0x140a862c0 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderHandSpotTesting	0x140a948e0			missing	0		5.43 0x140a948e0 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderHat	0x140a86ba0	0x140416950	0x1400ebc04	partial	1	avatar_render.rs:111 outfit_layers	5.43 0x140a86ba0 / 5.63 0x140416950: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (1 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderHorsePants	0x140a875b0	0x140417390?		missing	0		5.43 0x140a875b0 / 5.63 0x140417390?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderInBed	0x140a87af0	0x1404178e0?		missing	0		5.43 0x140a87af0 / 5.63 0x1404178e0?: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderInOldSockKangaroo	0x140a88430	0x140418200?		missing	0		5.43 0x140a88430 / 5.63 0x140418200?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderInPineapple	0x140a88960	0x140418730		missing	0		5.43 0x140a88960 / 5.63 0x140418730: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderInRobot	0x140a891e0	0x140418fb0?		missing	0		5.43 0x140a891e0 / 5.63 0x140418fb0?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderOrbitGhost	0x140a89c80			missing	0		5.43 0x140a89c80 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderOrbitPineapple	0x140a8a050	0x140419ee0?	0x1400ef3d8?	missing	0		5.43 0x140a8a050 / 5.63 0x140419ee0?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderPants	0x140a8a3d0	0x14041a290		partial	1	avatar_render.rs:129 outfit_layers	5.43 0x140a8a3d0 / 5.63 0x14041a290: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (1 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderPet	0x140a8b000	0x14041af00?	0x1400e0d60?	missing	0		5.43 0x140a8b000 / 5.63 0x14041af00?: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderPortrait	0x140a8b040	0x14041b0a0		missing	0		5.43 0x140a8b040 / 5.63 0x14041b0a0: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderPresentGoblin	0x140a8b6f0			missing	0		5.43 0x140a8b6f0 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderPulse	0x140a8b9d0			missing	0		5.43 0x140a8b9d0 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderPulseCustomAlpha	0x140a8bb70	0x14041bbd0		missing	0		5.43 0x140a8bb70 / 5.63 0x14041bbd0: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderShirt	0x140a8bf40	0x14041bfc0?	0x1400ea14c?	partial	1	avatar_render.rs:128 outfit_layers	5.43 0x140a8bf40 / 5.63 0x14041bfc0?: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (1 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderShoeWings	0x140a8c510	0x14041c580?		missing	0		5.43 0x140a8c510 / 5.63 0x14041c580?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderShoes	0x140a8cc60	0x14041ccc0?	0x1400e6dc8?	missing	0		5.43 0x140a8cc60 / 5.63 0x14041ccc0?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderSitting	0x140a905f0	0x140420710?	0x1400de030	missing	0		5.43 0x140a905f0 / 5.63 0x140420710?: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderSittingInBurritoBroncho	0x140a91f30	0x140422220?		missing	0		5.43 0x140a91f30 / 5.63 0x140422220?: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderSittingInTheater	0x140a92a10	0x140422cc0?	0x1400df14c?	missing	0		5.43 0x140a92a10 / 5.63 0x140422cc0?: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderStarFighter	0x140a93100	0x1404233c0?		missing	0		5.43 0x140a93100 / 5.63 0x1404233c0?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderStaticBeachBall	0x140a93340	0x140423600?		missing	0		5.43 0x140a93340 / 5.63 0x140423600?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderTacticalStealthEspionageDevice	0x140a936c0	0x1404239b0?		missing	0		5.43 0x140a936c0 / 5.63 0x1404239b0?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	Render_AvatarRenderObjects_RenderInFront	0x140a93930	0x140423c20?		missing	0		5.43 0x140a93930 / 5.63 0x140423c20?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	SetColorAlpha	0x140a939e0	0x140423cd0		missing	0		5.43 0x140a939e0 / 5.63 0x140423cd0: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	SetData	0x140a93a20			missing	0		5.43 0x140a93a20 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	SetXMLMannequinData	0x140a93a50	0x140423d30		missing	0		5.43 0x140a93a50 / 5.63 0x140423d30: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	ShouldRenderPunchBuildStretchArm	0x140a93b00	0x140423de0?		missing	0		5.43 0x140a93b00 / 5.63 0x140423de0?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	~AvatarRenderer	0x140a6d0a0	0x1403fcd40		n/a	0		5.43 0x140a6d0a0 / 5.63 0x1403fcd40: constructor, destructor or debug helper (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarSilhouetteRenderAction	Execute	0x1410a5e60				0		
 AvatarSilhouetteRenderActionInfo	Create	0x1410576b0	0x140a3bb10?			0		
 AxeOfRagnarokRenderObject	AddClothingParticles	0x1409a9900				0		
