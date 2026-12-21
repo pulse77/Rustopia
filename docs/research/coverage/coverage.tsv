@@ -4183,15 +4183,15 @@ AvatarData	~AvatarData	0x140c75cb0	0x14062c3c0?			0
 AvatarOutlineRenderAction	ExecuteOn	0x1410a5a20	0x140a8c5c0			0		
 AvatarOutlineRenderActionInfo	Create	0x1410573d0	0x1400a06e0?			0		
 AvatarPacketReceiver	AvatarPacketReceiver	0x140b61480				0		
-AvatarPacketReceiver	LerpState	0x140b61530	0x1404f1c80	0x14023c680?	cited	1	avatar.rs:1010 step	
-AvatarPacketReceiver	OnNetPacket	0x140b61840	0x1404f1f90	0x14023c47c	cited	1	avatar.rs:975 receive	
-AvatarPacketReceiver	OnUpdate	0x140b619e0	0x1404f2220	0x14023c1b0	cited	2	avatar.rs:1010 step	
-AvatarPacketReceiver	TimeSinceLastPacket	0x140b61cc0	0x1404f2540	0x14023c658?		0		
+AvatarPacketReceiver	LerpState	0x140b61530	0x1404f1c80	0x14023c680?	covered	1	avatar.rs:1010 step	5.43 0x140b61530 / 5.63 0x1404f1c80: remote avatar interpolation (1 citation) (review 2026-12-21, static)
+AvatarPacketReceiver	OnNetPacket	0x140b61840	0x1404f1f90	0x14023c47c	covered	1	avatar.rs:975 receive	5.43 0x140b61840 / 5.63 0x1404f1f90: state packet handling (1 citation) (review 2026-12-21, static)
+AvatarPacketReceiver	OnUpdate	0x140b619e0	0x1404f2220	0x14023c1b0	covered	2	avatar.rs:1010 step	5.43 0x140b619e0 / 5.63 0x1404f2220: remote avatar update (2 citations) (review 2026-12-21, static)
+AvatarPacketReceiver	TimeSinceLastPacket	0x140b61cc0	0x1404f2540	0x14023c658?	covered	0		5.43 0x140b61cc0 / 5.63 0x1404f2540: remote avatar packet timing (review 2026-12-21, static)
 AvatarPacketReceiver	~AvatarPacketReceiver	0x140b614f0				0		
-AvatarPacketSender	AvatarPacketSender	0x140b61ce0	0x1404f2560			0		
-AvatarPacketSender	ForceSendOfNextPacket	0x140b61d70	0x1404f25f0?			0		
-AvatarPacketSender	OnUpdate	0x140b61d80	0x1404f2600	0x14023cab0?	cited	4	avatar.rs:1723 modern_packet; avatar_modern_tests.rs:26 modern_idle_pair_resends_and_reliability_preserve_recorded_shape	
-AvatarPacketSender	TimeLastPicketWasSentInMS	0x140b61fd0	0x1404f2890?	0x14023cd50		0		
+AvatarPacketSender	AvatarPacketSender	0x140b61ce0	0x1404f2560		n/a	0		5.43 0x140b61ce0 / 5.63 0x1404f2560: constructor (review 2026-12-21, static)
+AvatarPacketSender	ForceSendOfNextPacket	0x140b61d70	0x1404f25f0?		covered	0		5.43 0x140b61d70 / 5.63 0x1404f25f0?: force_send flag in avatar.rs (review 2026-12-21, static)
+AvatarPacketSender	OnUpdate	0x140b61d80	0x1404f2600	0x14023cab0?	covered	4	avatar.rs:1723 modern_packet; avatar_modern_tests.rs:26 modern_idle_pair_resends_and_reliability_preserve_recorded_shape	5.43 0x140b61d80 / 5.63 0x1404f2600: local state packet cadence (4 citations) (review 2026-12-21, static)
+AvatarPacketSender	TimeLastPicketWasSentInMS	0x140b61fd0	0x1404f2890?	0x14023cd50	covered	0		5.43 0x140b61fd0 / 5.63 0x1404f2890?: send timer (review 2026-12-21, static)
 AvatarPacketSender	~AvatarPacketSender	0x140b61d30				0		
 AvatarRenderData	ActiveSlipperyJumpDown	0x140a19840	0x1403a85b0		missing	0		5.43 0x140a19840 / 5.63 0x1403a85b0: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderData	AddCharFlagParticles	0x140a19860	0x1403a85d0?		missing	0		5.43 0x140a19860 / 5.63 0x1403a85d0?: clothing and punch particles: needs the particle subsystem (review 2026-12-21, static, classified by function name and Rust citations)
@@ -7471,18 +7471,18 @@ DynamiteSparksRenderObject	~DynamiteSparksRenderObject	0x140935410				0
 ECSUtils	GetClosestEntity	0x140b4ce90				0		
 ECSUtils	GetEntitiesByName	0x140b4d200				0		
 ECSUtils	GetEntitiesByType	0x140b4d320				0		
-ENetClient	Disconnect	0x140a95b60	0x140428b20?	0x1401c87c8?		0		
-ENetClient	DoReconnect	0x140a95be0	0x140428ba0	0x1401c8860	cited	3	runtime.rs:695 view; runtime.rs:999 schedule_reconnect; runtime.rs:2418 poll_network	
-ENetClient	ENetClient	0x140a95420	0x140428470			0		
+ENetClient	Disconnect	0x140a95b60	0x140428b20?	0x1401c87c8?	covered	0		5.43 0x140a95b60 / 5.63 0x140428b20?: disconnect (review 2026-12-21, static)
+ENetClient	DoReconnect	0x140a95be0	0x140428ba0	0x1401c8860	covered	3	runtime.rs:695 view; runtime.rs:999 schedule_reconnect; runtime.rs:2418 poll_network	5.43 0x140a95be0 / 5.63 0x140428ba0: reconnect flow (3 citations) (review 2026-12-21, static)
+ENetClient	ENetClient	0x140a95420	0x140428470		n/a	0		5.43 0x140a95420 / 5.63 0x140428470: constructor (review 2026-12-21, static)
 ENetClient	GetPeer	0x140bb1320				0		
-ENetClient	InitConnection	0x140a95d30	0x140428d00	0x1401c54c4		0		
-ENetClient	Kill	0x140a95f10	0x140428ee0?	0x1401c5ae4?		0		
-ENetClient	KillNow	0x140a96060	0x140429050	0x1401c86f4?		0		
-ENetClient	OneTimeInit	0x140a960c0	0x1404290b0	0x1401c8768		0		
-ENetClient	ProcessPacket	0x140a96130	0x140429120			0		
-ENetClient	Update	0x140a96670	0x1404296a0	0x1401c5778		0		
-ENetClient	UpdatePingPackets	0x140a969c0	0x140429a10	0x140288ae8		0		
-ENetClient	~ENetClient	0x140a958a0	0x1404288f0?			0		
+ENetClient	InitConnection	0x140a95d30	0x140428d00	0x1401c54c4	covered	0		5.43 0x140a95d30 / 5.63 0x140428d00: network connect via rusty_enet (review 2026-12-21, static)
+ENetClient	Kill	0x140a95f10	0x140428ee0?	0x1401c5ae4?	covered	0		5.43 0x140a95f10 / 5.63 0x140428ee0?: disconnect (review 2026-12-21, static)
+ENetClient	KillNow	0x140a96060	0x140429050	0x1401c86f4?	covered	0		5.43 0x140a96060 / 5.63 0x140429050: disconnect (review 2026-12-21, static)
+ENetClient	OneTimeInit	0x140a960c0	0x1404290b0	0x1401c8768	n/a	0		5.43 0x140a960c0 / 5.63 0x1404290b0: library setup (review 2026-12-21, static)
+ENetClient	ProcessPacket	0x140a96130	0x140429120		covered	0		5.43 0x140a96130 / 5.63 0x140429120: packet dispatch in session.rs (review 2026-12-21, static)
+ENetClient	Update	0x140a96670	0x1404296a0	0x1401c5778	covered	0		5.43 0x140a96670 / 5.63 0x1404296a0: network service loop (review 2026-12-21, static)
+ENetClient	UpdatePingPackets	0x140a969c0	0x140429a10	0x140288ae8	covered	0		5.43 0x140a969c0 / 5.63 0x140429a10: modern559_ping.rs (review 2026-12-21, static)
+ENetClient	~ENetClient	0x140a958a0	0x1404288f0?		n/a	0		5.43 0x140a958a0 / 5.63 0x1404288f0?: destructor (review 2026-12-21, static)
 EagleWingsRenderObject	AddClothingParticles	0x1409408b0				0		
 EagleWingsRenderObject	EagleWingsRenderObject	0x14092d8f0				0		
 EagleWingsRenderObject	EndClothingParticles	0x14094a0b0				0		
@@ -16521,34 +16521,34 @@ TextItem	IsTimeOver	0x140ab2b00	0x14044b510			0
 TextItem	SetText	0x140ab3dc0				0		
 TextItem	UpdateText	0x140ab4040	0x14044c920?			0		
 TextItem	~TextItem	0x140ab2830				0		
-TextManager	AddText	0x140ab13d0	0x14044a020	0x1402a4188	cited	2	talk_bubble.rs:50 talk_bubble	
-TextManager	AddTextByTile	0x140ab15b0	0x14044a1a0	0x1402a3dc8?		0		
+TextManager	AddText	0x140ab13d0	0x14044a020	0x1402a4188	covered	2	talk_bubble.rs:50 talk_bubble	5.43 0x140ab13d0 / 5.63 0x14044a020: talk_bubble.rs (2 citations) (review 2026-12-21, static)
+TextManager	AddTextByTile	0x140ab15b0	0x14044a1a0	0x1402a3dc8?	missing	0		5.43 0x140ab15b0 / 5.63 0x14044a1a0: 5.43 140ab15b0 (capstone): looks up a text object by tile map index (+0x56) and tag (7th argument, object +0x74); with argument 5 set an existing one is left alone; otherwise creates one at the back or front (argument 4), initialises it with argument 6 (2 at the OnActivateObject and seed call sites) and places it with UpdateObjectToTilePos. Rust has no tile-anchored text: it is needed for "(Backpack full)", "(item maxed)" and "(Can't plant a tree in the air!)". Lifetime and placement live in TextObject (decompiler needed) and the look needs a visual comparison: new subsystem (review 2026-12-21, static)
 TextManager	Clear	0x140ab1930				0		
 TextManager	ClearNPCMessage	0x140ab19b0				0		
 TextManager	GetItorFromNetID	0x140ab1a40				0		
 TextManager	GetTextObjectByNetID	0x140ab1a70				0		
 TextManager	GetTextObjectByTileIndex	0x140ab1aa0				0		
-TextManager	Init	0x140ab1ad0	0x14044a6c0?	0x1402a3c50?		0		
+TextManager	Init	0x140ab1ad0	0x14044a6c0?	0x1402a3c50?	n/a	0		5.43 0x140ab1ad0 / 5.63 0x14044a6c0?: setup (review 2026-12-21, static)
 TextManager	MoveObjectToBackOfList	0x140ab1c70				0		
-TextManager	OnMapLoaded	0x140ab1cb0	0x14044a8d0			0		
-TextManager	OnRender	0x140ab1ce0	0x14044a900	0x1402a440c		0		
-TextManager	OnUpdate	0x140ab1d90	0x14044a9b0?	0x1402a434c		0		
-TextManager	SetNPCMessage	0x140ab1e30	0x14044aa60	0x1401ad2ec?		0		
-TextManager	TextManager	0x140ab0cc0	0x140449b10	0x1402a3ba4		0		
-TextManager	UpdateObjectToTilePos	0x140ab2100	0x14044ad10? 0x14044ad90?			0		
-TextManager	~TextManager	0x140ab12a0	0x140449f20?			0		
-TextObject	AddTextItem	0x140ab2890	0x14044b2d0?			0		
+TextManager	OnMapLoaded	0x140ab1cb0	0x14044a8d0		covered	0		5.43 0x140ab1cb0 / 5.63 0x14044a8d0: bubbles cleared on world entry (review 2026-12-21, static)
+TextManager	OnRender	0x140ab1ce0	0x14044a900	0x1402a440c	partial	0		5.43 0x140ab1ce0 / 5.63 0x14044a900: talk bubbles drawn in talk_bubble.rs; visual parity needs a comparison (review 2026-12-21, static)
+TextManager	OnUpdate	0x140ab1d90	0x14044a9b0?	0x1402a434c	partial	0		5.43 0x140ab1d90 / 5.63 0x14044a9b0?: bubble expiry in session.rs (review 2026-12-21, static)
+TextManager	SetNPCMessage	0x140ab1e30	0x14044aa60	0x1401ad2ec?	missing	0		5.43 0x140ab1e30 / 5.63 0x14044aa60: NPC messages: needs the NPC subsystem (review 2026-12-21, static)
+TextManager	TextManager	0x140ab0cc0	0x140449b10	0x1402a3ba4	n/a	0		5.43 0x140ab0cc0 / 5.63 0x140449b10: constructor (review 2026-12-21, static)
+TextManager	UpdateObjectToTilePos	0x140ab2100	0x14044ad10? 0x14044ad90?		missing	0		5.43 0x140ab2100 / 5.63 0x14044ad10? 0x14044ad90?: tile-anchored text (see AddTextByTile) (review 2026-12-21, static)
+TextManager	~TextManager	0x140ab12a0	0x140449f20?		n/a	0		5.43 0x140ab12a0 / 5.63 0x140449f20?: destructor (review 2026-12-21, static)
+TextObject	AddTextItem	0x140ab2890	0x14044b2d0?		partial	0		5.43 0x140ab2890 / 5.63 0x14044b2d0?: multi-line bubbles keep the last 4 rows (review 2026-12-21, static)
 TextObject	CheckNPCTextDisable	0x140ab2a00				0		
-TextObject	KeepAliveUntilDisabled	0x140ab2b20	0x14044b530?			0		
+TextObject	KeepAliveUntilDisabled	0x140ab2b20	0x14044b530?		missing	0		5.43 0x140ab2b20 / 5.63 0x14044b530?: persistent text objects (NPC/tile text) (review 2026-12-21, static)
 TextObject	OnDisable	0x140ab2b30				0		
-TextObject	OnRender	0x140ab2b70	0x14044b570?	0x1402a4e2c		0		
-TextObject	OnUpdate	0x140ab2ce0	0x14044b6e0?	0x1402a4f74?		0		
-TextObject	SetRectColor	0x140ab3d40	0x14044c660?		cited	2	talk_bubble.rs:50 talk_bubble	
-TextObject	SetText	0x140ab3e20	0x14044c750			0		
-TextObject	TextObject	0x140ab0d30	0x140449b80			0		
-TextObject	calculateBounds	0x140ab4330	0x14044cbd0?			0		
+TextObject	OnRender	0x140ab2b70	0x14044b570?	0x1402a4e2c	partial	0		5.43 0x140ab2b70 / 5.63 0x14044b570?: talk_bubble.rs; visual parity needs a comparison (review 2026-12-21, static)
+TextObject	OnUpdate	0x140ab2ce0	0x14044b6e0?	0x1402a4f74?	partial	0		5.43 0x140ab2ce0 / 5.63 0x14044b6e0?: bubble expiry (review 2026-12-21, static)
+TextObject	SetRectColor	0x140ab3d40	0x14044c660?		covered	2	talk_bubble.rs:50 talk_bubble	5.43 0x140ab3d40 / 5.63 0x14044c660?: talk_bubble.rs colours (2 citations) (review 2026-12-21, static)
+TextObject	SetText	0x140ab3e20	0x14044c750		covered	0		5.43 0x140ab3e20 / 5.63 0x14044c750: bubble text and wrapping in talk_bubble.rs (review 2026-12-21, static)
+TextObject	TextObject	0x140ab0d30	0x140449b80		n/a	0		5.43 0x140ab0d30 / 5.63 0x140449b80: constructor (review 2026-12-21, static)
+TextObject	calculateBounds	0x140ab4330	0x14044cbd0?		partial	0		5.43 0x140ab4330 / 5.63 0x14044cbd0?: bubble size in talk_bubble.rs; visual parity needs a comparison (review 2026-12-21, static)
 TextObject	updateStringForEllipses	0x140ab4d10				0		
-TextObject	~TextObject	0x140ab12f0	0x140449e80?	0x1402a475c?		0		
+TextObject	~TextObject	0x140ab12f0	0x140449e80?	0x1402a475c?	n/a	0		5.43 0x140ab12f0 / 5.63 0x140449e80?: destructor (review 2026-12-21, static)
 TextRenderComponent	OnAdd	0x141247c70				0		
 TextRenderComponent	OnFontChanged	0x141248d30				0		
 TextRenderComponent	OnRemove	0x141248d40				0		
@@ -16790,7 +16790,7 @@ TileEditableCheck	~TileEditableCheck	0x1410bffd0				0
 TileExtra	ChangeLockAccessID	0x140cde960			n/a	0		5.43 0x140cde960 / 5.63 : lock access editing helper; the server sends updated locks (review 2026-12-21, static)
 TileExtra	CheckWeatherCycle	0x140cde970	0x1406aba10		missing	0		5.43 0x140cde970 / 5.63 0x1406aba10: 5.63 1406aba10: counts extra flag bits 0x400/0x800/0x1000 (weathers selected); with more than one, advances when now >= last (+0x7c) + interval (+0xc) s * 1000. No direct call site in 5.63 (called indirectly); weather-machine cycling needs a weather-machine model (review 2026-12-21, static)
 TileExtra	CheckWeatherCycle_InfinityWeatherMachine	0x140cde9e0	0x1406aba80		missing	0		5.43 0x140cde9e0 / 5.63 0x1406aba80: 5.63 1406aba80: Infinity Weather Machine list (+0x98..+0xa0) with more than one entry advances every interval (+0xc) minutes; needs the weather-machine model (review 2026-12-21, static)
-TileExtra	ClearPlayerList	0x140cdea40	0x1406abae0?			0		
+TileExtra	ClearPlayerList	0x140cdea40	0x1406abae0?		covered	0		5.43 0x140cdea40 / 5.63 0x1406abae0?: lock access list replaced on update (review 2026-12-21, static)
 TileExtra	CopyDataFrom	0x140cdea60	0x1406abb00		covered	0		5.43 0x140cdea60 / 5.63 0x1406abb00: Rust clones TileExtra (review 2026-12-21, static)
 TileExtra	CopyLock	0x140cdec80				0		
 TileExtra	DressupCanBeUsed	0x140cded50	0x1406abed0		missing	0		5.43 0x140cded50 / 5.63 0x1406abed0: dress-up (mannequin) interaction: needs that dialog (review 2026-12-21, static)
@@ -16802,7 +16802,7 @@ TileExtra	GetFishGotchi	0x140bb0f80			missing	0		5.43 0x140bb0f80 / 5.63 : fish 
 TileExtra	GetGrowth	0x140cdf320	0x1406ac710		covered	1	world.rs:133 egg_size	5.43 0x140cdf320 / 5.63 0x1406ac710: world.rs TreeGrowth (review 2026-12-21, static)
 TileExtra	GetIDOfPersonWithAccessToLock	0x140cdf340	0x1406ac730?	0x140297518?	covered	0		5.43 0x140cdf340 / 5.63 0x1406ac730?: LockData.access (review 2026-12-21, static)
 TileExtra	GetNegativeIDOfAccess	0x140cdf370	0x1406ac760	0x14029752c?	n/a	0		5.43 0x140cdf370 / 5.63 0x1406ac760: lock access editing helper for the lock dialog, server-driven (review 2026-12-21, static)
-TileExtra	GetOtherData	0x140cc8350	0x1406966a0?			0		
+TileExtra	GetOtherData	0x140cc8350	0x1406966a0?		partial	0		5.43 0x140cc8350 / 5.63 0x1406966a0?: raw extra bytes kept in TileExtra::Known (review 2026-12-21, static)
 TileExtra	GetTamagotchiFood	0x140cdf3d0	0x1406ac7c0		missing	0		5.43 0x140cdf3d0 / 5.63 0x1406ac7c0: tamagotchi pets: needs that subsystem (review 2026-12-21, static)
 TileExtra	GetTamagotchiSick	0x140cdf400	0x1406ac7f0		missing	0		5.43 0x140cdf400 / 5.63 0x1406ac7f0: tamagotchi pets: needs that subsystem (review 2026-12-21, static)
 TileExtra	GetTamagotchiWater	0x140cdf430	0x1406ac820		missing	0		5.43 0x140cdf430 / 5.63 0x1406ac820: tamagotchi pets: needs that subsystem (review 2026-12-21, static)
@@ -16815,14 +16815,14 @@ TileExtra	HasUntradeableInInfinityWeatherMachine	0x140cdf640				0
 TileExtra	Init	0x140cdf6c0			cited	6	modern_extra.rs:49 consume; modern_extra.rs:71 consume; modern_extra.rs:93 consume; modern_extra.rs:127 consume; modern_reader_tests.rs:274 modern_extra_boundaries_and_replacements	
 TileExtra	IsAllowedThroughFriendsEntrance	0x140ce0480	0x1406ad990		missing	0		5.43 0x140ce0480 / 5.63 0x1406ad990: needs friends and guild membership lists (collision 13) (review 2026-12-21, static)
 TileExtra	ModGrowth	0x140ce0600	0x1406adb10	0x140297154?	covered	0		5.43 0x140ce0600 / 5.63 0x1406adb10: world.rs TreeGrowth advance (review 2026-12-21, static)
-TileExtra	NeedToStoreCharFlags	0x140ce0690	0x1406adba0			0		
+TileExtra	NeedToStoreCharFlags	0x140ce0690	0x1406adba0		n/a	0		5.43 0x140ce0690 / 5.63 0x1406adba0: save-file serialisation flag (review 2026-12-21, static)
 TileExtra	RemovePersonAccessToLockID	0x140ce06b0	0x1406adbc0		n/a	0		5.43 0x140ce06b0 / 5.63 0x1406adbc0: lock access editing helper; the server sends updated locks (review 2026-12-21, static)
-TileExtra	RemovePersonAccessToLockIDByPos	0x140ce0720	0x1406adc30			0		
+TileExtra	RemovePersonAccessToLockIDByPos	0x140ce0720	0x1406adc30		n/a	0		5.43 0x140ce0720 / 5.63 0x1406adc30: lock dialog editing; server sends locks (review 2026-12-21, static)
 TileExtra	Serialize	0x140ce0760	0x1406adc70		covered	5	modern_extra.rs:44 consume; modern_reader_tests.rs:350 modern_extra_boundaries_and_replacements; weather.rs:59 settings	5.43 0x140ce0760 / 5.63 0x1406adc70: world.rs + modern_extra.rs consume every kind 1..82; the 5.43 serializer stops at 80 and 5.63 numbers kinds one higher from about 70, so no 5.63 kind is unhandled. Field meanings for many kinds are kept as raw bytes (review 2026-12-21, static)
-TileExtra	SetFruitCountToSpawn	0x140ce6010	0x1406b3910?			0		
+TileExtra	SetFruitCountToSpawn	0x140ce6010	0x1406b3910?		covered	0		5.43 0x140ce6010 / 5.63 0x1406b3910?: TreeGrowth fruit_count (review 2026-12-21, static)
 TileExtra	SetGrowth	0x140ce6020	0x1406b3920	0x14029723c	covered	0		5.43 0x140ce6020 / 5.63 0x1406b3920: world.rs TreeGrowth::new (review 2026-12-21, static)
-TileExtra	SetLockOwner	0x140ce6060	0x1406b3960?			0		
-TileExtra	SetTimerToNow	0x140ce6090	0x1406b3990	0x140297128		0		
+TileExtra	SetLockOwner	0x140ce6060	0x1406b3960?		covered	0		5.43 0x140ce6060 / 5.63 0x1406b3960?: apply_lock_for_profile owner (review 2026-12-21, static)
+TileExtra	SetTimerToNow	0x140ce6090	0x1406b3990	0x140297128	covered	0		5.43 0x140ce6090 / 5.63 0x1406b3990: TreeGrowth rebase (review 2026-12-21, static)
 TileExtra	TileExtra	0x140cdde00	0x1406aad80		n/a	0		5.43 0x140cdde00 / 5.63 0x1406aad80: constructor (review 2026-12-21, static)
 TileExtra	ZeroPersonAccessID	0x140ce60c0				0		
 TileExtra	operator=	0x140cde560	0x1406ab4f0?		n/a	0		5.43 0x140cde560 / 5.63 0x1406ab4f0?: Rust Clone (review 2026-12-21, static)
@@ -18214,9 +18214,9 @@ WorldLockStorageRMLModel	RegisterStruct	0x1411ae310	0x140c08610			0
 WorldLockStorageRMLModel	Unbind	0x1411aec40	0x140c09220?			0		
 WorldLockStorageRMLModel	~WorldLockStorageRMLModel	0x1411acdc0				0		
 WorldObject	ClientInit	0x140d16dd0				0		
-WorldObject	GetScaleEffect	0x140d16e10	0x1406b4ee0?	0x14029df94?	cited	1	dropped_items.rs:13 expire_pickups	
-WorldObject	GetWorldRect	0x140d16f70	0x1406b5070?	0x14029df5c		0		
-WorldObject	Serialize	0x140d16fb0	0x1406b50a0?	0x14029de44?		0		
+WorldObject	GetScaleEffect	0x140d16e10	0x1406b4ee0?	0x14029df94?	covered	1	dropped_items.rs:13 expire_pickups	5.43 0x140d16e10 / 5.63 0x1406b4ee0?: dropped_items.rs spawn scale (1 citation) (review 2026-12-21, static)
+WorldObject	GetWorldRect	0x140d16f70	0x1406b5070?	0x14029df5c	covered	0		5.43 0x140d16f70 / 5.63 0x1406b5070?: object 16x16 rect in pickup and drawing (review 2026-12-21, static)
+WorldObject	Serialize	0x140d16fb0	0x1406b50a0?	0x14029de44?	covered	0		5.43 0x140d16fb0 / 5.63 0x1406b50a0?: world.rs object list reader (review 2026-12-21, static)
 WorldObject	~WorldObject	0x140d16dc0		0x14029e150?		0		
 WorldObjectMap	AddObjectsTouchingWorldRect	0x140d17470		0x14029e35c?		0		
 WorldObjectMap	AddObjectsWithCentersInWorldRect	0x140d17550				0		
@@ -18426,12 +18426,12 @@ WorldSelectScreen	WorldNameValidatedFromServer	0x141153040	0x140b556a0?			0
 WorldSelectScreen	WorldSelectMenuOnSelect	0x1411530c0	0x140b55720			0		
 WorldSelectScreen	WorldSelectScreen	0x14114aba0	0x140b4cc50			0		
 WorldTileMap	AddNeighboursToListAStar	0x140d18800	0x1406bba40		missing	0		5.43 0x140d18800 / 5.63 0x1406bba40: A* pathfinding for NPCs and pets: needs the NPC subsystem (review 2026-12-21, static)
-WorldTileMap	AddTilesInWorldRect	0x140d18a60	0x140ed5e60?			0		
-WorldTileMap	AddTilesThisAreaCollidesWith	0x140d18b70	0x1406bbf10	0x14029fd34?		0		
+WorldTileMap	AddTilesInWorldRect	0x140d18a60	0x140ed5e60?		covered	0		5.43 0x140d18a60 / 5.63 0x140ed5e60?: rect-to-tile ranges in hazards.rs and avatar.rs (review 2026-12-21, static)
+WorldTileMap	AddTilesThisAreaCollidesWith	0x140d18b70	0x1406bbf10	0x14029fd34?	partial	0		5.43 0x140d18b70 / 5.63 0x1406bbf10: avatar.rs candidate tiles (2.994 recovery) (review 2026-12-21, static)
 WorldTileMap	AddTilesThisWouldLock	0x140d18e50				0		
 WorldTileMap	ApplyLockFromGamePacket	0x140d190c0	0x1406bc560	0x1402a0c1c?	covered	1	world.rs:450 apply_lock_for_profile	5.43 0x140d190c0 / 5.63 0x1406bc560: world.rs apply_lock_for_profile cites 5.63 1406bc560: Tile::Set of the lock unless same owner, release old children, mark listed tiles parent + flag 2 (review 2026-12-21, static)
 WorldTileMap	CalcDistanceAStar	0x140d191c0				0		
-WorldTileMap	CalculateXYByArea	0x140d19200	0x1406bc6a0			0		
+WorldTileMap	CalculateXYByArea	0x140d19200	0x1406bc6a0		missing	0		5.43 0x140d19200 / 5.63 0x1406bc6a0: lock-area preview helper (review 2026-12-21, static)
 WorldTileMap	CanTreeGrowHere	0x140d19250	0x1406bc6f0?	0x14028ee88?	covered	3	interaction.rs:647 can_tree_grow_here	5.43 0x140d19250 / 5.63 0x1406bc6f0?: tile below in the world and passing the argument-less Tile::IsCollidable (5.63 140699d30: collision 4 unless flag 0x40, 9 only with it, else Tile::Set cache 14069c5c2 = collision != 0 && != 5). Ported 2026-12-21 as interaction.rs can_tree_grow_here; edit_tile refuses seeds in the air. Callers ProcessTileWeAreDirectlyOver and RenderBuildGrid are build-grid visuals, not ported. Missing: the "(Can't plant a tree in the air!)" tile text (no tile-anchored text) and the sucker (action 112) case (review 2026-12-21, static)
 WorldTileMap	ChooseVisual	0x140d192a0	0x1406bc780		covered	4	tile_visuals.rs:624 climbing_sides; tile_visuals.rs:670 world_frame	5.43 0x140d192a0 / 5.63 0x1406bc780: 5.63 jump tables 1406bc994 (foreground) / 1406bc9c0 (background) decoded: storage 0/1/6 -> 0; 2 SmartEdge; 3 Horiz or HorizFlippable (ItemInfo+0x72 bit 0, foreground and background); 5 Outer; 7 Vert or VertFlippable (foreground only); 8 HorizCave; 10 Diagonal (foreground) / HorizFlippable (background); 4 and 9 not set here. Rust tile_visuals.rs world_frame matches; storage 10 added 2026-12-21 (review 2026-12-21, static)
 WorldTileMap	ChooseVisual_Flag	0x140d19560	0x1406bc9f0?		covered	3	tile_visuals.rs:298 flag_frame; tile_visuals.rs:840 smart_edge_open_top_row_follows_543	5.43 0x140d19560 / 5.63 0x1406bc9f0?: tile_visuals.rs flag visuals (3 Rust citations) (review 2026-12-21, static)
@@ -18445,20 +18445,20 @@ WorldTileMap	ChooseVisual_SmartEdgeVert	0x140d1b8d0			covered	0		5.43 0x140d1b8d
 WorldTileMap	ChooseVisual_SmartEdgeVertFlippable	0x140d1bb00			covered	0		5.43 0x140d1bb00 / 5.63 : tile_visuals.rs storage 7 with flip (foreground only, as native) (review 2026-12-21, static)
 WorldTileMap	ChooseVisualsForEntireMap	0x140d1bd60	0x1406bf170?		covered	0		5.43 0x140d1bd60 / 5.63 0x1406bf170?: Rust computes frames on demand per draw instead of caching m_visual; same result (review 2026-12-21, static)
 WorldTileMap	Clear	0x140d1bde0	0x1406bf1f0?		covered	0		5.43 0x140d1bde0 / 5.63 0x1406bf1f0?: world reset on leave (review 2026-12-21, static)
-WorldTileMap	Collide	0x140d1be40	0x1406bf250	0x14029fb48?		0		
-WorldTileMap	DoesRectOverlaySolidServerCheck	0x140d1c0e0	0x1406bf460 0x1406bf590?			0		
+WorldTileMap	Collide	0x140d1be40	0x1406bf250	0x14029fb48?	partial	0		5.43 0x140d1be40 / 5.63 0x1406bf250: avatar collision via avatar.rs (2.994 recovery); 5.63 correspondence unverified (review 2026-12-21, static)
+WorldTileMap	DoesRectOverlaySolidServerCheck	0x140d1c0e0	0x1406bf460 0x1406bf590?		n/a	0		5.43 0x140d1c0e0 / 5.63 0x1406bf460 0x1406bf590?: server-side validation (review 2026-12-21, static)
 WorldTileMap	FillBorder	0x140d1c380	0x1406bf6e0		n/a	0		5.43 0x140d1c380 / 5.63 0x1406bf6e0: world generation helper (review 2026-12-21, static)
 WorldTileMap	FillMap	0x140d1c4f0				0		
 WorldTileMap	FillRandom	0x140d1c5f0				0		
 WorldTileMap	FillRect	0x140d1c780	0x1406bfae0		n/a	0		5.43 0x140d1c780 / 5.63 0x1406bfae0: world generation helper (review 2026-12-21, static)
 WorldTileMap	FillRectRandom	0x140d1c870	0x140b41a00?		n/a	0		5.43 0x140d1c870 / 5.63 0x140b41a00?: world generation helper (review 2026-12-21, static)
-WorldTileMap	FindClosestEmptyTileOnGround	0x140d1c9e0	0x1406bfd40?			0		
-WorldTileMap	FindClosestTile	0x140d1cb90	0x1406bfef0?			0		
+WorldTileMap	FindClosestEmptyTileOnGround	0x140d1c9e0	0x1406bfd40?		missing	0		5.43 0x140d1c9e0 / 5.63 0x1406bfd40?: NPC/pet placement: needs the NPC subsystem (review 2026-12-21, static)
+WorldTileMap	FindClosestTile	0x140d1cb90	0x1406bfef0?		missing	0		5.43 0x140d1cb90 / 5.63 0x1406bfef0?: NPC/pet targeting: needs the NPC subsystem (review 2026-12-21, static)
 WorldTileMap	FindFurthestEmptyTileOnGround	0x140d1cd10				0		
 WorldTileMap	FindNextFullSolar	0x140d1cec0	0x1406c0230?		missing	0		5.43 0x140d1cec0 / 5.63 0x1406c0230?: solar collector UI: needs that subsystem (review 2026-12-21, static)
-WorldTileMap	FindNextTileByBGID	0x140d1cfc0	0x1406c0330?			0		
-WorldTileMap	FindNextTileByItemID	0x140d1d0d0	0x1406c0420			0		
-WorldTileMap	FindNextTileOfType	0x140d1d1b0	0x1406c0500			0		
+WorldTileMap	FindNextTileByBGID	0x140d1cfc0	0x1406c0330?		missing	0		5.43 0x140d1cfc0 / 5.63 0x1406c0330?: used by missing features (finders, magic compass) (review 2026-12-21, static)
+WorldTileMap	FindNextTileByItemID	0x140d1d0d0	0x1406c0420		missing	0		5.43 0x140d1d0d0 / 5.63 0x1406c0420: used by missing features (finders, magic compass) (review 2026-12-21, static)
+WorldTileMap	FindNextTileOfType	0x140d1d1b0	0x1406c0500		missing	0		5.43 0x140d1d1b0 / 5.63 0x1406c0500: used by missing features (finders, magic compass) (review 2026-12-21, static)
 WorldTileMap	FindNextTileThatCanFossilize	0x140d1d2b0				0		
 WorldTileMap	FindNextTileWithFlag	0x140d1d390				0		
 WorldTileMap	FindNextTileWithInfoFlag	0x140d1d530				0		
@@ -18468,7 +18468,7 @@ WorldTileMap	FindPathAStar	0x140d1d6d0	0x1406c0a00		missing	0		5.43 0x140d1d6d0 
 WorldTileMap	FindRandomEmptyTile	0x140d1e120				0		
 WorldTileMap	FindShortestOpenTileAStar	0x140d1e2d0				0		
 WorldTileMap	FishTankSize	0x140d1e3d0	0x1406c18e0?	0x1402a1cc4?	missing	0		5.43 0x140d1e3d0 / 5.63 0x1406c18e0?: fish tank contents: needs the fish tank subsystem (review 2026-12-21, static)
-WorldTileMap	GetAllNonEmptyTilesCollidedWith	0x140d1e620	0x1406c1b30	0x14029ff40		0		
+WorldTileMap	GetAllNonEmptyTilesCollidedWith	0x140d1e620	0x1406c1b30	0x14029ff40	partial	0		5.43 0x140d1e620 / 5.63 0x1406c1b30: avatar.rs candidate tiles (2.994 recovery) (review 2026-12-21, static)
 WorldTileMap	GetLockCountWithThisOwner	0x140d1e8b0	0x1406c1df0		missing	0		5.43 0x140d1e8b0 / 5.63 0x1406c1df0: lock count UI; not needed by any ported path (review 2026-12-21, static)
 WorldTileMap	GetMemEstimate	0x140d1e990				0		
 WorldTileMap	GetMiddleTile	0x140d1e9d0				0		
@@ -18490,20 +18490,20 @@ WorldTileMap	GetTileSafe	0x140d1f7b0	0x1406c2f90	0x14029f354?	covered	0		5.43 0x
 WorldTileMap	GetTotalTileCount	0x140d1f7e0	0x1406c2fc0	0x140292c44?	covered	0		5.43 0x140d1f7e0 / 5.63 0x1406c2fc0: world.tiles.len() (review 2026-12-21, static)
 WorldTileMap	Init	0x140d1f810	0x1406c2ff0?		covered	0		5.43 0x140d1f810 / 5.63 0x1406c2ff0?: world.rs World construction (review 2026-12-21, static)
 WorldTileMap	IsFlagged	0x140d1f950				0		
-WorldTileMap	IsThis	0x140d1f990	0x1406c3190	0x1402a2a98	cited	6	tile_visuals.rs:222 connects; tile_visuals.rs:274 connects; tile_visuals.rs:1471 connection_pairs_added_in_563	
+WorldTileMap	IsThis	0x140d1f990	0x1406c3190	0x1402a2a98	covered	6	tile_visuals.rs:222 connects; tile_visuals.rs:274 connects; tile_visuals.rs:1471 connection_pairs_added_in_563	5.43 0x140d1f990 / 5.63 0x1406c3190: tile_visuals.rs connects (6 citations) (review 2026-12-21, static)
 WorldTileMap	IsThisAndFlipMatches	0x140d1fdf0				0		
 WorldTileMap	IsThisBG	0x140d1fe90				0		
 WorldTileMap	IsThisBGAndFlipMatches	0x140d1ff30				0		
 WorldTileMap	IsThisSteampunk	0x140d1ff90	0x1406c3770	0x1402a2e20	missing	0		5.43 0x140d1ff90 / 5.63 0x1406c3770: steampunk connection visuals (steam subsystem) (review 2026-12-21, static)
-WorldTileMap	NeighborsThisLock	0x140d20020	0x1406c3890?			0		
+WorldTileMap	NeighborsThisLock	0x140d20020	0x1406c3890?		missing	0		5.43 0x140d20020 / 5.63 0x1406c3890?: lock-area preview for placing locks; areas come from the server (review 2026-12-21, static)
 WorldTileMap	PickRandomSpotOutsideMap	0x140d201f0				0		
 WorldTileMap	PickVisualsAroundTile	0x140d202e0	0x1406c3b30		covered	0		5.43 0x140d202e0 / 5.63 0x1406c3b30: implied by on-demand frames: a changed tile redraws its neighbours (review 2026-12-21, static)
 WorldTileMap	RebuildIndexes	0x140d20370	0x1406c3bc0		n/a	0		5.43 0x140d20370 / 5.63 0x1406c3bc0: native per-tile x/y caches; Rust derives them from the index (review 2026-12-21, static)
-WorldTileMap	RemoveAllTilesFromThisLock	0x140d20430	0x1406c3c80			0		
+WorldTileMap	RemoveAllTilesFromThisLock	0x140d20430	0x1406c3c80		covered	0		5.43 0x140d20430 / 5.63 0x1406c3c80: apply_lock_for_profile releases old children (review 2026-12-21, static)
 WorldTileMap	RemoveTooManyFossils	0x140d204e0				0		
 WorldTileMap	ScanTilesMem	0x140d205d0				0		
 WorldTileMap	Serialize	0x140d207e0	0x1406c4020	0x14029ee6c	covered	0		5.43 0x140d207e0 / 5.63 0x1406c4020: world.rs parse_for_profile (review 2026-12-21, static)
-WorldTileMap	SetTile	0x140d20cd0	0x1406c44e0?	0x14029f630	cited	3	interaction.rs:216 tile_change_at; interaction.rs:237 tile_change_at	
+WorldTileMap	SetTile	0x140d20cd0	0x1406c44e0?	0x14029f630	covered	3	interaction.rs:216 tile_change_at; interaction.rs:237 tile_change_at	5.43 0x140d20cd0 / 5.63 0x1406c44e0?: commit_tile (3 citations) (review 2026-12-21, static)
 WorldTileMap	UpdateRenderObjects	0x140d20fd0	0x1406c47e0		n/a	0		5.43 0x140d20fd0 / 5.63 0x1406c47e0: engine render objects; Rust renders per frame (review 2026-12-21, static)
 WorldTileMap	UpdateVisuals	0x140d21030	0x1406c4840		covered	0		5.43 0x140d21030 / 5.63 0x1406c4840: implied by on-demand frames (review 2026-12-21, static)
 WorldTileMap	WorldTileMap	0x140d185e0	0x140f39410?		n/a	0		5.43 0x140d185e0 / 5.63 0x140f39410?: constructor (review 2026-12-21, static)
