@@ -156,6 +156,7 @@ static std::vector<std::string> session_rules_recent(const Session& s);
 namespace progress { inline void on_join(ENetPeer* peer,Session& s); }
 // Side-system hooks (side_systems.hpp).
 static bool side_join_filter(ENetPeer*,Session&,std::string&);
+static bool side_forced_world(const Session&,const std::string&);
 static void side_on_enter(ENetPeer*,Session&);
 static void side_on_leave(ENetPeer*,Session&);
 static std::string side_wrench_extra(const Session&,const Session&);
@@ -225,8 +226,8 @@ static void transfer(ENetPeer* peer,Session& s,std::string name,std::string door
     if(name=="EXIT") { world_menu(peer,s); return; }
     const auto requested=name;
     if(!side_join_filter(peer,s,name)) return;
-    // A curse redirects to HELL; only names a player chose go through the entry checks.
-    const bool redirected=name!=requested;
+    // A curse sends the player to HELL (EnterLocalWorld): no player entry checks.
+    const bool redirected=name!=requested || side_forced_world(s,name);
     const bool existed=travel::population.count(name) || worlds.rooms.count(name);
     if(!redirected && !travel::minimum_level(name)) if(const auto problem=session_rules::entry_problem(s,name); !problem.empty()) {
         say(peer,problem);

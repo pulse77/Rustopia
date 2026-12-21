@@ -689,6 +689,9 @@ inline void tick(uint64_t now) {
 } // namespace side
 
 static bool side_join_filter(ENetPeer* peer,Session& s,std::string& name) { return side::join_filter(peer,s,name); }
+static bool side_forced_world(const Session& s,const std::string& name) {
+    return name=="HELL" && playmod_api::active(side::key_of(s),playmod_api::curse,side::now_ms());
+}
 static void side_on_enter(ENetPeer* peer,Session& s) { side::on_enter(peer,s); }
 static void side_on_leave(ENetPeer* peer,Session& s) { side::on_leave(peer,s); }
 static std::string side_wrench_extra(const Session& surgeon,const Session& patient) { return side::wrench_extra(surgeon,patient); }

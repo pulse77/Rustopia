@@ -82,9 +82,10 @@ inline void enforce(const Target& t,uint16_t type,uint64_t ms) {
                 break;
             case playmod_api::curse:
                 say(peer,"You've been `4cursed`` for "+time);
-                // The client refuses world data it did not request, so the
-                // player returns to the selector; any join then lands in HELL.
-                world_menu(peer,*s);
+                // ApplyPlayModToPerson: the cursed player is moved into HELL at once.
+                // EnterLocalWorld/AddClient send the ordinary join; the 5.63 client loads
+                // map data whenever it arrives (ProcessTankUpdatePacket case 4, 140566b6f).
+                transfer(peer,*s,"HELL","");
                 break;
             case playmod_api::duct_tape: say(peer,"You've been `4duct-taped`` for "+time); break;
             case playmod_api::freeze: broadcast_target(s->id,{V::str("OnSetFreezeState"),V::sint(1)}); break;
@@ -346,10 +347,9 @@ inline bool command(ENetPeer* peer,Session& s,const std::string& text) {
         if(o->s==&s) { say(peer,"You can't do that to yourself."); return true; }
         if(is_smod(*o->s)) { say(peer,"`4One does not simply `w'pull'`` an admin.``"); return true; }
         const float x=s.x, y=s.y;
-        // Cross-world summons need a server-initiated join the client refuses
-        // without a request (no OnSendToServer here), so only same-world pulls.
-        if(o->world!=world) { say(peer,o->s->name+" is in `5"+o->world+"``; use /warpto first."); return true; }
         modern_trade::finish(o->peer,"Trade canceled.");
+        // The target is moved into the caller's world (EnterLocalWorld), then to the caller.
+        if(o->world!=world) { transfer(o->peer,*o->s,world,""); worlds.select(world); }
         o->s->x=x; o->s->y=y; o->s->movement.clear();
         broadcast_target(o->s->id,{V::str("OnSetPos"),V::vec2(x,y)});
         side::overlay(o->peer,"You were summoned by a mod");

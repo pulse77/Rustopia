@@ -403,13 +403,8 @@ static bool handle(ENetPeer* peer,Session& player,const std::map<std::string,std
     mine.pending=0;
     if(!id || id>65535) return true;
     if(now<mine.next_op) { call(peer,{V::str("OnTextOverlay"),V::str("Slow down!  Please wait a second between adding and removing items")}); return true; }
-    if(select && slot!=mine.slots.end()) {
-        // Selecting an offered item again takes it back out (private toggle).
-        const auto removed=*slot;
-        mine.slots.erase(slot);
-        change(removed.first,removed.second,false);
-        return true;
-    }
+    // Selecting an offered item again goes through the same path: the amount
+    // dialog for stacks, else OnAddItem sets the amount. Only rem_trade removes.
     if(dialogs::unlimited(id) || dialogs::untradeable(id)) {
         call(peer,{V::str("OnTextOverlay"),V::str("You'd be sorry if you lost that!")});
         dialogs::sfx(peer,"audio/cant_place_tile.wav");
