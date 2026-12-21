@@ -55,3 +55,5 @@ place with `[S]` (stand-in), `[I]` (inference) or `[U]` (uncertain).
 
 - Quest item flags and action numbers are assumed to keep their old meaning (`quests.hpp`).
 - Life Goals that name an item with another name in 5.63 are not handed out (`life_goals.hpp`).
+
+The short list of open gaps by area is in [gaps-by-priority.md](gaps-by-priority.md).
