@@ -783,9 +783,8 @@ pub fn world_frame(world: &World, db: &ItemDatabase, index: usize, background: b
     let flippable = matches!(item.texture_type, 3 | 7)
         && item.flags & 1 != 0
         && (!background || item.texture_type == 3);
-    // 5.43 ChooseVisual (WTM.c:1372): a type 10 background uses
-    // ChooseVisual_SmartEdgeHorizFlippable with the tile's own flip bit.
-    let flip = (flippable || (background && item.texture_type == 10)).then_some(tile.flags & 0x20 != 0);
+    // Storage 10 always compares orientation (5.43 ChooseVisual 140d192a0, 5.63 1406bc780).
+    let flip = (flippable || item.texture_type == 10).then_some(tile.flags & 0x20 != 0);
     let c =
         |dx, dy, direction| connects(world, db, x + dx, y + dy, id, background, direction, flip);
     let variant = match item.texture_type {
@@ -818,6 +817,25 @@ pub fn world_frame(world: &World, db: &ItemDatabase, index: usize, background: b
             }
         }
         7 => strip(c(0, -1, 2), c(0, 1, 1)),
+        // SMART_EDGE_DIAGON: foregrounds use ChooseVisual_SmartEdgeDiagonal (5.43 140d1a5d0,
+        // 5.63 1406bda90), which joins along the diagonal the flip flag selects; backgrounds
+        // use ChooseVisual_SmartEdgeHorizFlippable (5.63 1406be650), like a flippable type 3.
+        10 if background => {
+            let (right, left) = (c(1, 0, 0), c(-1, 0, 0));
+            if flip == Some(true) {
+                strip(left, right)
+            } else {
+                strip(right, left)
+            }
+        }
+        10 => {
+            let (below, above) = if flip == Some(true) {
+                (c(1, 1, 0), c(-1, -1, 0))
+            } else {
+                (c(-1, 1, 0), c(1, -1, 0))
+            };
+            strip(above, below)
+        }
         8 => {
             let right = tile_at(world, x + 1, y).is_some_and(|t| t.foreground == 0xdec);
             let left = tile_at(world, x - 1, y).is_some_and(|t| t.foreground == 0xdec);
@@ -850,6 +868,8 @@ pub fn world_frame(world: &World, db: &ItemDatabase, index: usize, background: b
     let base = [item.texture_x as u32, item.texture_y as u32];
     match item.texture_type {
         2 | 5 => [base[0] + variant % 8, base[1] + variant / 8],
+        // Storage 10 uses a four-frame row like 3/7/8/9: its icon is x+3 (GetFramesFromItemInfo),
+        // the frame with no neighbours; inferred, not read from DrawTile.
         3 | 4 | 6 | 7 | 8 | 9 | 10 => [base[0] + variant, base[1]],
         _ => base,
     }
@@ -1221,6 +1241,38 @@ mod map_tests {
             }
         }
         assert!(misses.is_empty(), "{} of {}:\n{}", misses.len(), frames.len(), misses.join("\n"));
+    }
+
+    #[test]
+    fn diagonal_storage_joins_along_the_flipped_diagonal() {
+        // 5.43 ChooseVisual_SmartEdgeDiagonal 140d1a5d0 (Regal Bannister 8986 uses storage 10).
+        let (mut w, mut db) = fixture();
+        db.records[1].texture_type = 10;
+        for tile in &mut w.tiles {
+            tile.foreground = 0;
+        }
+        w.tiles[12].foreground = 1;
+        // Not flipped: below-left (16) and above-right (8); flipped: below-right (18), above-left (6).
+        for (flipped, below, above) in [(false, 16, 8), (true, 18, 6)] {
+            w.tiles[12].flags = if flipped { 0x20 } else { 0 };
+            for (b, a, frame) in [(true, true, 1), (true, false, 2), (false, true, 0), (false, false, 3)] {
+                for i in [6, 8, 16, 18] {
+                    w.tiles[i].foreground = 0;
+                    w.tiles[i].flags = 0;
+                }
+                for (on, i) in [(b, below), (a, above)] {
+                    if on {
+                        w.tiles[i].foreground = 1;
+                        w.tiles[i].flags = w.tiles[12].flags;
+                    }
+                }
+                assert_eq!(world_frame(&w, &db, 12, false), [8 + frame, 20], "{flipped} {b} {a}");
+            }
+            // A neighbour with the other orientation does not join.
+            w.tiles[below].foreground = 1;
+            w.tiles[below].flags = w.tiles[12].flags ^ 0x20;
+            assert_eq!(world_frame(&w, &db, 12, false), [8 + 3, 20]);
+        }
     }
 
     #[test]

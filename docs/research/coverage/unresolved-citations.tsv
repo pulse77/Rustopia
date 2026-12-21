@@ -145,6 +145,8 @@ tile_visuals.rs	492	timed_world_frame	unknown	0x1402be47d	version not stated
 tile_visuals.rs	575	switched_look	5.62	0x140a66290	no 5.62 name map
 tile_visuals.rs	591	lock_look	5.62	0x140a66a10	no 5.62 name map
 tile_visuals.rs	606	climbing_sides	5.62	0x140a660d1	no 5.62 name map
+tile_visuals.rs	704	world_frame	5.63	0x1406bda90	FUN_1406bda90
+tile_visuals.rs	705	world_frame	5.63	0x1406be650	FUN_1406be650
 weather_draw.rs	37	strip_x	2.994	0x14012d6dc	FUN_14012d6dc
 weather_draw.rs	83	render	2.994	0x140145528	FUN_140145528
 weather_draw.rs	164	op	2.994	0x14012d6dc	FUN_14012d6dc

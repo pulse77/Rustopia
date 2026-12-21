@@ -662,7 +662,7 @@
 (free)	GetForcedOrientation	0x141292370				0		
 (free)	GetFract	0x141285680	0x140cffe80			0		
 (free)	GetFramesFromAchievementID	0x140aa3640	0x140438090	0x1402368b4?		0		
-(free)	GetFramesFromItemInfo	0x140aa3670	0x140438280?		cited	4	tile_visuals.rs:190 icon_frame; tile_visuals.rs:1452 icon_frame_applies_storage_shoe_and_offhand_rules	
+(free)	GetFramesFromItemInfo	0x140aa3670	0x140438280?		cited	5	tile_visuals.rs:190 icon_frame; tile_visuals.rs:754 world_frame; tile_visuals.rs:1506 icon_frame_applies_storage_shoe_and_offhand_rules	
 (free)	GetFreeMemory	0x140c17120	0x1405b9ea0?	0x14009ffe8?		0		
 (free)	GetFullPathNameW	0x14188f60c				0		
 (free)	GetGUIItemsPerRow	0x140bd7610	0x1405754d0			0		
@@ -4752,7 +4752,7 @@ AvatarRenderer	RenderEnchantedRobe	0x140a7f5d0				0
 AvatarRenderer	RenderFace	0x140a7f880	0x14040f760?			0		
 AvatarRenderer	RenderFaceItem	0x140a803e0	0x1404102a0?	0x1400eaff4	cited	2	avatar_render.rs:111 outfit_layers; avatar_render.rs:128 outfit_layers	
 AvatarRenderer	RenderForceShield	0x140a80c00	0x140410ab0?			0		
-AvatarRenderer	RenderFrontArm	0x140a80e80	0x140410d40	0x1400ec798	cited	1	tile_visuals.rs:1540 held_item_keeps_the_main_sheet	
+AvatarRenderer	RenderFrontArm	0x140a80e80	0x140410d40	0x1400ec798	cited	1	tile_visuals.rs:1594 held_item_keeps_the_main_sheet	
 AvatarRenderer	RenderFrontArm_CheckCustomizedPunchDisapearWeaponAsPunching	0x140a84bc0	0x1404149e0?	0x1400f0754		0		
 AvatarRenderer	RenderFrontArm_MagesOrb	0x140a84bf0				0		
 AvatarRenderer	RenderFrontpack	0x140a84e40	0x140414c60?	0x1400e46a4?		0		
@@ -16851,7 +16851,7 @@ TileRenderObjectCache	GetObjectByID	0x141010c10	0x1409f76a0?			0
 TileRenderObjectCache	Shutdown	0x141010d50	0x1409f77e0			0		
 TileRenderState	TileRenderState	0x141011060	0x1409f7af0?			0		
 TileRenderState	Update	0x1410111e0	0x1409f7c70			0		
-TileSheetManager	GetTileSheetByID	0x140ab5130	0x14044da70?	0x1402a5bcc?	cited	3	dropped_items.rs:135 draw; tile_visuals.rs:126 icon_source; tile_visuals.rs:1540 held_item_keeps_the_main_sheet	
+TileSheetManager	GetTileSheetByID	0x140ab5130	0x14044da70?	0x1402a5bcc?	cited	3	dropped_items.rs:135 draw; tile_visuals.rs:126 icon_source; tile_visuals.rs:1594 held_item_keeps_the_main_sheet	
 TileSheetManager	LoadTileSheetByID	0x140ab5260	0x14044dbf0	0x1402a5cfc	cited	2	tile_visuals.rs:113 main_frame_size	
 TileSheetManager	LoadTileSheetByIDIcon	0x140ab5590	0x14044df30?	0x1402a5f58?	cited	6	tile_visuals.rs:106 icon_texture_path; world_view.rs:351 load_item_also_loads_an_existing_icon_sheet; world_view.rs:1513 load_icon_sheet	
 TileSheetManager	TileSheetManager	0x140ab5010				0		
@@ -18318,7 +18318,7 @@ WorldRenderer	DrawSilkworm	0x140ac5a50	0x14045c460?	0x1402a97e4?	missing	0		5.43
 WorldRenderer	DrawSilkwormTile	0x140ac66d0	0x14045d110?	0x1402bc3dc	missing	0		5.43 0x140ac66d0 / 5.63 0x14045d110?: a drawing feature not in the Rust renderer; porting it needs a side-by-side visual comparison (review 2026-12-21, static)
 WorldRenderer	DrawSpeicifedRegion_Horizontal	0x140ac68c0				0		
 WorldRenderer	DrawSpeicifedRegion_Vertical	0x140ac6ca0				0		
-WorldRenderer	DrawTile	0x140ac7080	0x14045da90	0x1402aed48	partial	35	hazards.rs:63 remaining_ms; hazards.rs:104 timed_frame; tile_visuals.rs:18 paint_color; tile_visuals.rs:30 casts_shadow; tile_visuals.rs:162 random_tilt; tile_visuals.rs:169 rainbow_color	5.43 0x140ac7080 / 5.63 0x14045da90: ported piecewise in world_view.rs/tile_visuals.rs (35 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
+WorldRenderer	DrawTile	0x140ac7080	0x14045da90	0x1402aed48	partial	36	hazards.rs:63 remaining_ms; hazards.rs:104 timed_frame; tile_visuals.rs:18 paint_color; tile_visuals.rs:30 casts_shadow; tile_visuals.rs:162 random_tilt; tile_visuals.rs:169 rainbow_color	5.43 0x140ac7080 / 5.63 0x14045da90: ported piecewise in world_view.rs/tile_visuals.rs (35 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
 WorldRenderer	DrawTileShadows	0x140ad0b90	0x140467740?		missing	0		5.43 0x140ad0b90 / 5.63 0x140467740?: a drawing feature not in the Rust renderer; porting it needs a side-by-side visual comparison (review 2026-12-21, static)
 WorldRenderer	DrawTile_CheckPlayingCardsInFront	0x140ad1010	0x140467bd0?		missing	0		5.43 0x140ad1010 / 5.63 0x140467bd0?: a drawing feature not in the Rust renderer; porting it needs a side-by-side visual comparison (review 2026-12-21, static)
 WorldRenderer	DrawTiles	0x140ad1390	0x140467fb0?	0x1401a66b8?	partial	2	inventory.rs:2 -; world_view.rs:2176 draw_with_hud	5.43 0x140ad1390 / 5.63 0x140467fb0?: ported piecewise in world_view.rs/tile_visuals.rs (2 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
@@ -18433,17 +18433,17 @@ WorldTileMap	ApplyLockFromGamePacket	0x140d190c0	0x1406bc560	0x1402a0c1c?	cited	
 WorldTileMap	CalcDistanceAStar	0x140d191c0				0		
 WorldTileMap	CalculateXYByArea	0x140d19200	0x1406bc6a0			0		
 WorldTileMap	CanTreeGrowHere	0x140d19250	0x1406bc6f0?	0x14028ee88?		0		
-WorldTileMap	ChooseVisual	0x140d192a0	0x1406bc780		cited	1	tile_visuals.rs:624 climbing_sides	
-WorldTileMap	ChooseVisual_Flag	0x140d19560	0x1406bc9f0?		cited	3	tile_visuals.rs:298 flag_frame; tile_visuals.rs:818 smart_edge_open_top_row_follows_543	
-WorldTileMap	ChooseVisual_SmartEdge	0x140d19bf0	0x1406bd050?	0x1402a2228	cited	2	tile_visuals.rs:289 water_frame; tile_visuals.rs:818 smart_edge_open_top_row_follows_543	
-WorldTileMap	ChooseVisual_SmartEdgeDiagonal	0x140d1a5d0				0		
-WorldTileMap	ChooseVisual_SmartEdgeHoriz	0x140d1aa40	0x1406bdee0?			0		
-WorldTileMap	ChooseVisual_SmartEdgeHorizCave	0x140d1ae90				0		
-WorldTileMap	ChooseVisual_SmartEdgeHorizFlippable	0x140d1b1c0				0		
-WorldTileMap	ChooseVisual_SmartEdgeOuter	0x140d1b470				0		
-WorldTileMap	ChooseVisual_SmartEdgeVert	0x140d1b8d0				0		
-WorldTileMap	ChooseVisual_SmartEdgeVertFlippable	0x140d1bb00				0		
-WorldTileMap	ChooseVisualsForEntireMap	0x140d1bd60	0x1406bf170?			0		
+WorldTileMap	ChooseVisual	0x140d192a0	0x1406bc780		covered	4	tile_visuals.rs:624 climbing_sides; tile_visuals.rs:670 world_frame	5.43 0x140d192a0 / 5.63 0x1406bc780: 5.63 jump tables 1406bc994 (foreground) / 1406bc9c0 (background) decoded: storage 0/1/6 -> 0; 2 SmartEdge; 3 Horiz or HorizFlippable (ItemInfo+0x72 bit 0, foreground and background); 5 Outer; 7 Vert or VertFlippable (foreground only); 8 HorizCave; 10 Diagonal (foreground) / HorizFlippable (background); 4 and 9 not set here. Rust tile_visuals.rs world_frame matches; storage 10 added 2026-12-21 (review 2026-12-21, static)
+WorldTileMap	ChooseVisual_Flag	0x140d19560	0x1406bc9f0?		covered	3	tile_visuals.rs:298 flag_frame; tile_visuals.rs:840 smart_edge_open_top_row_follows_543	5.43 0x140d19560 / 5.63 0x1406bc9f0?: tile_visuals.rs flag visuals (3 Rust citations) (review 2026-12-21, static)
+WorldTileMap	ChooseVisual_SmartEdge	0x140d19bf0	0x1406bd050?	0x1402a2228	covered	2	tile_visuals.rs:289 water_frame; tile_visuals.rs:840 smart_edge_open_top_row_follows_543	5.43 0x140d19bf0 / 5.63 0x1406bd050?: tile_visuals.rs smart_edge with native corner tests (review 2026-12-21, static)
+WorldTileMap	ChooseVisual_SmartEdgeDiagonal	0x140d1a5d0			covered	2	tile_visuals.rs:703 world_frame; tile_visuals.rs:993 diagonal_storage_joins_along_the_flipped_diagonal	5.43 0x140d1a5d0 / 5.63 : ported 2026-12-21 (tile_visuals.rs storage 10): joins below-left/above-right, or below-right/above-left when flipped (tile flag 0x20), same item and orientation or a flag-0x800 neighbour; out of bounds joins. Used by Regal Bannister 8986 and Diamond Regal Bannister 10478. The 4-frame row layout is inferred from the x+3 icon frame (review 2026-12-21, static)
+WorldTileMap	ChooseVisual_SmartEdgeHoriz	0x140d1aa40	0x1406bdee0?		covered	0		5.43 0x140d1aa40 / 5.63 0x1406bdee0?: tile_visuals.rs storage 3 strip (review 2026-12-21, static)
+WorldTileMap	ChooseVisual_SmartEdgeHorizCave	0x140d1ae90			covered	0		5.43 0x140d1ae90 / 5.63 : tile_visuals.rs storage 8 (cave pieces 0xdec/0xdee) (review 2026-12-21, static)
+WorldTileMap	ChooseVisual_SmartEdgeHorizFlippable	0x140d1b1c0			covered	0		5.43 0x140d1b1c0 / 5.63 : tile_visuals.rs storage 3 with flip, and storage 10 backgrounds (review 2026-12-21, static)
+WorldTileMap	ChooseVisual_SmartEdgeOuter	0x140d1b470			covered	0		5.43 0x140d1b470 / 5.63 : tile_visuals.rs storage 5 four-neighbour mask table (review 2026-12-21, static)
+WorldTileMap	ChooseVisual_SmartEdgeVert	0x140d1b8d0			covered	0		5.43 0x140d1b8d0 / 5.63 : tile_visuals.rs storage 7 strip (review 2026-12-21, static)
+WorldTileMap	ChooseVisual_SmartEdgeVertFlippable	0x140d1bb00			covered	0		5.43 0x140d1bb00 / 5.63 : tile_visuals.rs storage 7 with flip (foreground only, as native) (review 2026-12-21, static)
+WorldTileMap	ChooseVisualsForEntireMap	0x140d1bd60	0x1406bf170?		covered	0		5.43 0x140d1bd60 / 5.63 0x1406bf170?: Rust computes frames on demand per draw instead of caching m_visual; same result (review 2026-12-21, static)
 WorldTileMap	Clear	0x140d1bde0	0x1406bf1f0?			0		
 WorldTileMap	Collide	0x140d1be40	0x1406bf250	0x14029fb48?		0		
 WorldTileMap	DoesRectOverlaySolidServerCheck	0x140d1c0e0	0x1406bf460 0x1406bf590?			0		
@@ -18490,14 +18490,14 @@ WorldTileMap	GetTileSafe	0x140d1f7b0	0x1406c2f90	0x14029f354?		0
 WorldTileMap	GetTotalTileCount	0x140d1f7e0	0x1406c2fc0	0x140292c44?		0		
 WorldTileMap	Init	0x140d1f810	0x1406c2ff0?			0		
 WorldTileMap	IsFlagged	0x140d1f950				0		
-WorldTileMap	IsThis	0x140d1f990	0x1406c3190	0x1402a2a98	cited	6	tile_visuals.rs:222 connects; tile_visuals.rs:274 connects; tile_visuals.rs:1417 connection_pairs_added_in_563	
+WorldTileMap	IsThis	0x140d1f990	0x1406c3190	0x1402a2a98	cited	6	tile_visuals.rs:222 connects; tile_visuals.rs:274 connects; tile_visuals.rs:1471 connection_pairs_added_in_563	
 WorldTileMap	IsThisAndFlipMatches	0x140d1fdf0				0		
 WorldTileMap	IsThisBG	0x140d1fe90				0		
 WorldTileMap	IsThisBGAndFlipMatches	0x140d1ff30				0		
 WorldTileMap	IsThisSteampunk	0x140d1ff90	0x1406c3770	0x1402a2e20		0		
 WorldTileMap	NeighborsThisLock	0x140d20020	0x1406c3890?			0		
 WorldTileMap	PickRandomSpotOutsideMap	0x140d201f0				0		
-WorldTileMap	PickVisualsAroundTile	0x140d202e0	0x1406c3b30			0		
+WorldTileMap	PickVisualsAroundTile	0x140d202e0	0x1406c3b30		covered	0		5.43 0x140d202e0 / 5.63 0x1406c3b30: implied by on-demand frames: a changed tile redraws its neighbours (review 2026-12-21, static)
 WorldTileMap	RebuildIndexes	0x140d20370	0x1406c3bc0			0		
 WorldTileMap	RemoveAllTilesFromThisLock	0x140d20430	0x1406c3c80			0		
 WorldTileMap	RemoveTooManyFossils	0x140d204e0				0		
@@ -18505,7 +18505,7 @@ WorldTileMap	ScanTilesMem	0x140d205d0				0
 WorldTileMap	Serialize	0x140d207e0	0x1406c4020	0x14029ee6c		0		
 WorldTileMap	SetTile	0x140d20cd0	0x1406c44e0?	0x14029f630	cited	3	interaction.rs:216 tile_change_at; interaction.rs:237 tile_change_at	
 WorldTileMap	UpdateRenderObjects	0x140d20fd0	0x1406c47e0			0		
-WorldTileMap	UpdateVisuals	0x140d21030	0x1406c4840			0		
+WorldTileMap	UpdateVisuals	0x140d21030	0x1406c4840		covered	0		5.43 0x140d21030 / 5.63 0x1406c4840: implied by on-demand frames (review 2026-12-21, static)
 WorldTileMap	WorldTileMap	0x140d185e0	0x140f39410?			0		
 WorldTileMap	~WorldTileMap	0x140d18790	0x1406bb930			0		
 WorldUIController	ApplyScreenMode	0x141164e50	0x140b84500			0		
