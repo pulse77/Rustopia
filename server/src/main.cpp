@@ -363,6 +363,7 @@ int main(int argc, char** argv) {
         if(side::verify_catalog(items.names)) throw std::runtime_error("Side-system item ids do not match the catalog");
         if(families::verify_catalog(items.names)) throw std::runtime_error("Tile-family item ids do not match the catalog");
         if(cooking::verify_catalog(items.names) || steam::verify_catalog(items.names)) throw std::runtime_error("Cooking or steam item ids do not match the catalog");
+        if(consumable_items::verify_catalog(items.names)) throw std::runtime_error("Consumable item ids do not match the catalog");
         cooking::configure(items);
         log("Catalog v"+std::to_string(items.version)+" records="+std::to_string(items.count)
             +" hash="+std::to_string(items.checksum)+" recipes="+std::to_string(worlds.base.splice_recipes.size())

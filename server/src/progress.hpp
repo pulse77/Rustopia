@@ -95,6 +95,7 @@ inline bool handle_text(ENetPeer* peer,Session& s,const std::map<std::string,std
     if(store::handle(peer,s,f)) return true;
     if(life_goals::handle_text(peer,s,f)) return true;
     if(consumable_effects::handle_text(peer,s,f)) return true;
+    if(consumable_items::handle_text(peer,s,f)) return true;
     if(s.phase==Phase::world && field(f,"action")=="dialog_return" && field(f,"dialog_name")=="popup"
        && field(f,"buttonClicked")=="bonus") {
         call(peer,{wire::Variant::str("OnDialogRequest"),wire::Variant::str(daily_bonus::dialog(s))});

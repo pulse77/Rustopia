@@ -423,6 +423,7 @@ namespace quests { inline void epic(ENetPeer*,Session&,int); inline void bought(
 #include "commands.hpp"
 #include "progress.hpp"
 #include "dialogs.hpp"
+#include "consumable_items.hpp"
 #include "persistence.hpp"
 static void handle_text(ENetPeer* peer,Session& s,const Options& options,const wire::Items& items,
                         uint32_t type,const std::map<std::string,std::string>& f,
