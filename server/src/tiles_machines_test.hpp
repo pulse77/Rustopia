@@ -13,7 +13,7 @@ static int tiles_machines_test() {
         auto& setup=fixture.game;
         setup.item_actions.assign(17000,17); setup.item_flags.assign(17000,0); setup.item_collision.assign(17000,1);
         setup.item_durability.assign(17000,4); setup.item_reset_seconds.assign(17000,8); setup.item_names=items.names;
-        setup.item_actions[3194]=66; setup.item_actions[4344]=93; setup.item_actions[4830]=103; setup.item_actions[3548]=77;
+        setup.item_actions[3194]=66; setup.item_actions[4344]=93; setup.item_actions[3548]=77;
         for(uint16_t id=2242;id<=2250;id=uint16_t(id+2)) setup.item_actions[id]=56;
         worlds.rooms.erase("MACHTEST");
         worlds.rooms.emplace("MACHTEST",std::move(fixture));
@@ -110,6 +110,8 @@ static int tiles_machines_test() {
         room().players.clear();
         machines::store.erase("MACHTEST"); crystals::clusters.erase("MACHTEST");
         worlds.select(""); worlds.rooms.erase("MACHTEST");
+        balloonomatic::self_test();
+        displays::shelf_self_test();
         log("SELF-TEST PASS: tiles and machines (DNA, crushing, grinding, autoclave, forge, pet cage, saved state, prize blocks, hidden splice).");
         return 0;
     } catch(const std::exception& e) {

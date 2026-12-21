@@ -136,7 +136,9 @@ None of the features below has been played with a real 5.63 client.
 - **Autoclave** (@006b6b40, HandleAutoclave @006b84d0): check the 13 tool ids and effect 0xa2.
 - **Steam Organ** (@00671d30, HandleOrgan @00669af0): extra 30 as u8 instrument and u32 note. Check the sound and the note order.
 - **Forge and Anvil** (OnUseConsumableItem @005bf910, GetForgeString @007918a0): extra 27 with one u32 of degrees. Check the label, the cooling rate and effect 0x2c. Guess: when too few parts are held, that refusal comes before the tool checks.
-- **Balloon-O-Matic** (@0064dcf0): only the refusal outside Balloon Warz.
+- **Balloon-O-Matic** (@0064dcf0, @00663870, @004d3f80..@004d77f0): extra 60 as u32 converted rarity and u8 team; check the value order, whether the client draws the heat from it, and effect 7 for the melt down. Team Entrances write the same extra with teams 1 to 3.
+- **Factions**: FactionToString @00770df0 says 1 = Punch, 2 = Grow, 3 = Build; check the colours `OnFactionDataChanged` gives.
+- **Display Shelf** (@00698e30, HandleDisplayShelf @006a3910): extra 43 as four u32 item ids. Guess: they are in slot order.
 - **Battle Pet Cage** (@006789f0, HandleBattlePetCage @00685730): extra 36 as name and three u32 pet ids. Check the order of the ids and the item pickers.
 - **Prize blocks** (SpawnObjectFromDestroyedTile @0059d7e0, LockesMysteryBox @008d05c0, TreasureHoard @005f2210): check the prize ids.
 - **Provider rules** (OnPunchedProviderWithFruit @0059c9b0): check prize ids for the Unicorn, Science Station, bait, Wool with shears, and the ATM effect 0x1d.

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Machines: Clothing Compactor, Food Grinder, DNA Extractor and Processor,
-// Autoclave, Forge and Anvil, Steam Organ and
-// Balloon-O-Matic. Rules cite the historical server export.
+// Autoclave, Forge and Anvil and Steam Organ. Rules cite the historical server export.
 #pragma once
 #include "machine_store.hpp"
 namespace consumable_items { inline std::string gate(const Session&,uint16_t); }
@@ -20,7 +19,7 @@ inline const std::pair<uint16_t,const char*> machine_names[]={
     {4090,"Plant DNA Strand X-277"},{4120,"Raptor DNA Strand Alpha"},{4122,"Raptor DNA Strand Omega"},{4110,"Flowersaurus Rex"},
     {1258,"Surgical Sponge"},{4318,"Surgical Lab Kit"},{3210,"Icy Heart Of Winter"},{3244,"Icy Axe Blade"},{4538,"Bridle Design"},
     {4544,"Cosmic Bridle"},{3614,"Pick Blade"},{3690,"Buckle Design"},{3692,"Iron Buckle"},{4286,"Stuff-4-Toys Shirt"},
-    {4288,"Present Goblin Home Edition"},{4292,"Stuff-4-Toys Tote Bag"},{4344,"Howler"},{4830,"Balloon-O-Matic"},
+    {4288,"Present Goblin Home Edition"},{4292,"Stuff-4-Toys Tote Bag"},{4344,"Howler"},
 };
 inline std::string an(const std::string& name) { return families::article_of(name)+" "+name; }
 inline bool reserved_tool(uint16_t item) { const auto a=item_action(item); return a==18 || a==28; } // backgrounds go behind the machine
@@ -415,8 +414,6 @@ inline std::string forge_label(unsigned index) { // Tile::GetForgeString @007918
 }
 
 // --- hooks ------------------------------------------------------------------------------------------------------
-inline bool balloon_machine(uint16_t item) { const auto a=item_action(item); return a>=103 && a<=106; }
-constexpr const char* no_war="`5[`2This only works during Balloon Warz``]``"; // OnDropItemOnBalloonOMatic @0064dcf0
 inline bool wrench(ENetPeer* peer,Session& s,unsigned index) {
     const auto fg=game().foreground[index];
     switch(fg) {
@@ -428,7 +425,6 @@ inline bool wrench(ENetPeer* peer,Session& s,unsigned index) {
         case organ: organ_menu(peer,s,index); return true;
         case forge: bubble(peer,s,forge_label(index)); return true; // the reference shows this on the tile
     }
-    if(balloon_machine(fg)) { bubble(peer,s,no_war); return true; }
     return false;
 }
 inline bool tile(ENetPeer* peer,Session& s,uint32_t tool,uint32_t x,uint32_t y) {
@@ -456,7 +452,6 @@ inline bool tile(ENetPeer* peer,Session& s,uint32_t tool,uint32_t x,uint32_t y) 
         return done();
     }
     if(fg==extractor) { use_extractor(peer,s,index,item); return done(); }
-    if(balloon_machine(fg)) { bubble(peer,s,no_war); return done(); }
     return false;
 }
 inline void after_edit(const gameplay::Result& r) {

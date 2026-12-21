@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Display tiles: mannequins, Phone Booths (dressup), the Golden Ticket Booth,
 // Achievement Blocks, portraits, the Art Canvas, fish tanks and mounts, Solar
-// Collectors, Spotlights and Audio Racks. Rules cite the historical server export;
+// Collectors, Spotlights, Audio Racks and Display Shelves. Rules cite the historical server export;
 // contents live in the tile extras, in the layouts client/src/modern_extra.rs parses.
 #pragma once
 namespace displays {
@@ -16,7 +16,7 @@ inline const std::pair<uint16_t,const char*> catalog_names[]={
     {spotlight,"Spotlight"},{tank_port,"Fish Tank Port"},{fish_tank,"Fish Tank"},{solar_collector,"Solar Collector"},{3528,"Painting Easel"},
     {varnish,"Paint Bucket - Varnish"},{3478,"Paint Bucket - Red"},{3480,"Paint Bucket - Yellow"},{3482,"Paint Bucket - Green"},
     {3484,"Paint Bucket - Aqua"},{3486,"Paint Bucket - Blue"},{3488,"Paint Bucket - Purple"},{3490,"Paint Bucket - Charcoal"},
-    {1420,"Mannequin"},{2208,"Phone Booth"},{3818,"Portrait"},{3810,"Fish Wall Mount"},{4630,"Audio Gear"},{4632,"Audio Rack"},{1534,"Cuddly Piranha"},
+    {1420,"Mannequin"},{2208,"Phone Booth"},{3818,"Portrait"},{3810,"Fish Wall Mount"},{4630,"Audio Gear"},{4632,"Audio Rack"},{1534,"Cuddly Piranha"},{3794,"Display Shelf"},
 };
 inline unsigned verify_catalog(const std::vector<std::string>& names) {
     unsigned bad=0;
@@ -721,6 +721,7 @@ inline bool wrench(ENetPeer* peer,Session& s,unsigned index) { // OnRequestEditT
         case 63: show(peer,tank_script(s,index)); return true;
         case 65: if(access(s,index)) show(peer,solar_script(index)); return true;
         case 76: show(peer,canvas_script(s,index)); return true;
+        case 83: show(peer,shelf_script(s,index)); return true;
         case 87: if(access_or_mod(s,index)) show(peer,mount_script(index)); return true;
         case 88: show(peer,portrait_script(s,index)); return true;
         case 99: open_music(peer,s,index); return true;
@@ -733,6 +734,77 @@ inline bool refuse_break(ENetPeer* peer,Session& s,unsigned index,const std::str
     game().damage.erase(index);          // the reference restores the tile's health
     families::reconcile(peer,s,index);
     return true;
+}
+// --- Display Shelf (item action 83, extra kind 43): four items ------------------------------
+// OnWrenchDisplayShelf @00698e30, HandleDisplayShelf @006a3910. The four values are
+// written in slot order; the 5.63 order is an inference. [I]
+using Shelf=std::array<uint32_t,4>;
+inline std::optional<Shelf> shelf(unsigned index) {
+    const auto* e=extra(index,43);
+    if(!e || e->size()<17) return {};
+    Shelf v{};
+    for(size_t i=0;i<4;++i) v[i]=wire::at32(e->data()+1+i*4);
+    return v;
+}
+inline void set_shelf(unsigned index,const Shelf& v) {
+    wire::Writer e(17); e.u8(43); for(auto id:v) e.u32(id);
+    set_extra(index,e.data); changed(index);
+}
+inline bool shelf_empty(const Shelf& v) { return std::all_of(v.begin(),v.end(),[](uint32_t id) { return !id; }); }
+inline std::string shelf_script(const Session& s,unsigned index) {
+    const auto v=shelf(index).value_or(Shelf{});
+    std::string out=header(index,item_name(game().foreground[index]));
+    if(access_or_mod(s,index)) {
+        for(size_t i=0;i<4;++i) out+="add_item_picker|replace"+std::to_string(i+1)+"|"
+            +(v[i]?"Item "+std::to_string(i+1)+": `2"+item_name(uint16_t(v[i]))+"``":std::string("`4Display an item``"))+"|Select any item to display|\n";
+        return out+"add_button|remove|Take All Items|noflags|0|0|\nend_dialog|dispshelf|Okay||\n";
+    }
+    out+="add_textbox|Items on display here:|left|\n";
+    for(auto id:v) if(id) out+="add_smalltext|`2"+item_name(uint16_t(id))+"``|left|\n";
+    if(shelf_empty(v)) out+="add_smalltext|None!|left|\n";
+    return out+"end_dialog|dispshelf|Okay||\n";
+}
+inline bool take_from_shelf(ENetPeer* peer,Session& s,uint32_t& slot) {
+    if(!slot) return true;
+    const auto id=uint16_t(slot);
+    if(!room_for(s,id,1)) { bubble(peer,s,"No room to take "+item_name(id)+"."); return false; }
+    s.inventory.add(id,1); send_inventory(peer,s);
+    say(peer,"Picked up 1 "+item_name(id)+".");
+    slot=0;
+    return true;
+}
+inline void finish_shelf(ENetPeer* peer,Session& s,const Fields& f) {
+    const auto index=tile_from(s,f);
+    if(!index || !access_or_mod(s,*index)) return;
+    auto v=shelf(*index);
+    if(!v) return;
+    bool dirty=false;
+    const auto place=[&](uint32_t& slot,long long wanted) {
+        if(wanted<=0 || wanted>65535 || !s.inventory.quantity(uint16_t(wanted))) { bubble(peer,s,"You don't have that."); return false; }
+        const auto item=uint16_t(wanted);
+        const char* why=(game().flags_of(item)&0x8000)?"You can't display untradeable items."
+            :(item==3000 && playmod_manager::has(s,0x83)) || (item==4364 && playmod_manager::has(s,0xa9))?"You're too wolfy."
+            :item_action(item)==64?"If you wanna display a fish, use a fish tank!":item==1424?"No sir.":nullptr;
+        if(why) { bubble(peer,s,why); return false; }
+        if(!take_from_shelf(peer,s,slot)) return false;
+        slot=item; take(peer,s,item,1);
+        say(peer,"Put "+item_name(item)+" on display.");
+        return true;
+    };
+    bool going=true;
+    for(size_t i=0;i<4 && going;++i) {
+        long long wanted=0;
+        if(!integer(value(f,"replace"+std::to_string(i+1)),wanted) || wanted==-1) continue;
+        const auto old=(*v)[i];
+        going=place((*v)[i],wanted);
+        dirty|=going || (*v)[i]!=old;
+    }
+    if(going && value(f,"buttonClicked")=="remove") for(auto& slot:*v) {
+        if(!slot) continue;
+        if(!take_from_shelf(peer,s,slot)) break;
+        dirty=true;
+    }
+    if(dirty) set_shelf(*index,*v);
 }
 inline bool punch(ENetPeer* peer,Session& s,unsigned index) { // HandleTileChangeRequest @005afa70, fist
     const auto fg=game().foreground[index];
@@ -749,6 +821,10 @@ inline bool punch(ENetPeer* peer,Session& s,unsigned index) { // HandleTileChang
             if(!t || t->words.empty()) return false;
             if(!owner_or_mod(s,index)) return refuse_break(peer,s,index,"Only the world owner can mess with fishies!");
             return would_break(s,index) && refuse_break(peer,s,index,"Empty the fish tank before smashing!");
+        }
+        case 83: {
+            const auto v=shelf(index);
+            return v && !shelf_empty(*v) && access(s,index) && would_break(s,index) && refuse_break(peer,s,index,"Empty the Display Shelf before smashing!");
         }
     }
     if(fg==ticket_booth && undamaged(index)) ticket_info(peer,s);
@@ -803,10 +879,31 @@ inline bool reply(ENetPeer* peer,Session& s,const Fields& f) {
     if(name=="artcanvas") { finish_canvas(peer,s,f); return true; }
     if(name=="fishtank") { finish_tank(peer,s,f); return true; }
     if(name=="fishmount") { finish_mount(peer,s,f); return true; }
+    if(name=="dispshelf") { finish_shelf(peer,s,f); return true; }
     if(name=="solar") { finish_solar(peer,s,f); return true; }
     if(name=="spotlight") { finish_spotlight(peer,s,f); return true; }
     if(name=="supermusic") { finish_music(peer,s,f); return true; }
     return false;
+}
+inline void shelf_self_test() {
+    using side::expect;
+    side::TestWorld t("SHELFTEST",{{3794,83},{3000,17},{836,64}});
+    Session a; auto* p=t.add(a,821,"Shel",20,20);
+    a.inventory.add(2,3); a.inventory.add(836,1);
+    auto& g=game(); g.foreground[2021]=3794;
+    const auto start=g.initial_extra(83,2021);
+    expect(start && start->size()==17,"shelf extra");
+    set_extra(2021,*start);
+    const auto answer=[&](Fields f) { t.out.clear(); f["dialog_name"]="dispshelf"; f["tilex"]="21"; f["tiley"]="20"; reply(p,a,f); };
+    expect(tile(p,a,32,21,20) && t.sent("Display an item"),"shelf dialog");
+    answer({{"replace2","2"}});
+    expect((*shelf(2021))[1]==2 && a.inventory.quantity(2)==2 && t.sent(" on display."),"shelf takes an item");
+    answer({{"replace2","836"}}); expect(t.sent("use a fish tank!") && (*shelf(2021))[1]==2,"no fish on a shelf");
+    answer({{"replace1","9999"}}); expect(t.sent("You don't have that."),"missing item");
+    g.item_durability[3794]=1;
+    t.out.clear(); expect(tile(p,a,18,21,20) && t.sent("Empty the Display Shelf before smashing!"),"full shelf stays");
+    answer({{"buttonClicked","remove"}});
+    expect(shelf_empty(*shelf(2021)) && a.inventory.quantity(2)==3 && t.sent("Picked up 1 "),"shelf emptied");
 }
 } // namespace displays
 // Session hook declared in session.hpp.

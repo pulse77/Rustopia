@@ -65,7 +65,7 @@ inline void clear() { scores.clear(); points={}; leaders.clear(); leaders_id=0; 
 inline void refresh_cycle() { const auto p=phase(); if(p.cycle!=scored_cycle) { clear(); scored_cycle=p.cycle; } }
 inline Score& score(const Session& s) { refresh_cycle(); return scores[side::key_of(s)]; }
 inline int faction(const Session& s) { return running()?score(s).faction:0; }
-inline std::string team(int f) { return f==1?"`2Grow``":f==2?"`4Punch``":f==3?"`1Build``":"`wNo Team``"; } // FactionToString @00770df0
+inline std::string team(int f) { return f==1?"`4Punch``":f==2?"`2Grow``":f==3?"`1Build``":"`wNo Team``"; } // FactionToString @00770df0
 inline int bounty_level(const Score& s) { return s.streak>=second_bounty?2:s.streak>=first_bounty?1:0; }    // 004e04b0
 inline int bounty_score(const Score& s) { return s.streak<first_bounty?0:s.streak<second_bounty?s.streak:s.streak*2; } // 004e0500
 // GetFactionWarRanking @004dc9c0
@@ -165,8 +165,6 @@ inline int give_trophy(ENetPeer* peer,Session& s) {
     if(!m.faction) return -4;
     if(phase().status!=ended) return -5;
     const auto r=ranking(); const int rank=int(std::find(r.begin(),r.end(),m.faction)-r.begin());
-    // The reference table lists Punch, Grow, Build while faction 1 is Grow; the
-    // number is kept as it was.
     side::give(peer,s,uint16_t((rank+m.faction*3+0xa63)*2),1);
     m.claimed=true;
     return 0;

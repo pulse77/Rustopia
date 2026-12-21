@@ -66,7 +66,7 @@ inline std::string flags_script(unsigned index,const std::string& name) {
 inline std::string flags_dialog_for(unsigned item) {
     if(item==race_flag_item) return "race_edit";
     switch(item_action(item)) {
-        case 9: return "gateway_edit";
+        case 9: case 104: case 105: case 106: return "gateway_edit"; // and Team Entrances, HandleGatewayEdit @00611c50
         case 31: return "switcheroo_edit";
         case 12: case 36: return "boombox_edit";
     }
