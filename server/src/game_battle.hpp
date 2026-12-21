@@ -973,7 +973,7 @@ inline void tick(uint64_t now) {
 
 // --- self-test ------------------------------------------------------------------------------
 inline void self_test() {
-    auto check=[](bool ok,const char* what) { if(!ok) throw std::runtime_error(std::string("game_battle self-test: ")+what); };
+    auto check=[](bool ok,const char* what) { if(!ok) test_failed(std::string("game_battle self-test: ")+what); };
     // Text helpers.
     check(time_seconds(150,true)=="2 mins, 30 secs" && time_seconds(60,true)=="1 min" && time_seconds(0,true)=="None","IntToTimeSeconds words");
     check(time_seconds(3661,true)=="1 hour, 1 min, 1 secs","IntToTimeSeconds hours");

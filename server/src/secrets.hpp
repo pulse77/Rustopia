@@ -330,7 +330,7 @@ inline void on_pickup(ENetPeer*,Session&,uint32_t) {}
 inline void tick(uint64_t) {}
 
 inline void self_test() {
-    auto check=[](bool ok,const char* what) { if(!ok) throw std::runtime_error(std::string("secrets self-test: ")+what); };
+    auto check=[](bool ok,const char* what) { if(!ok) test_failed(std::string("secrets self-test: ")+what); };
     check(std::size(tips)==89 && std::size(ancestral_tips)==4,"tip counts");
     check(std::string(tips[0])=="You should never run with scissors." && std::string(ancestral_tips[3]).rfind("When you upgrade the Ancestral Lens",0)==0,"tip order");
     // Synthetic catalog: id 10 "Rock" (seed 11 from 3+5), 12 holiday, 14 no recipe, 16 MOD, 18 rarity 999.

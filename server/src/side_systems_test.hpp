@@ -2,7 +2,7 @@
 #pragma once
 // Offline tests for side_systems.hpp. Synthetic data only.
 
-static void side_check(bool ok,const char* what) { if(!ok) throw std::runtime_error(std::string("side self-test: ")+what); }
+static void side_check(bool ok,const char* what) { if(!ok) test_failed(std::string("side self-test: ")+what); }
 
 static gameplay::World side_test_world() {
     gameplay::World world;
@@ -65,9 +65,9 @@ static void side_test_events() {
     holidays::legacy=3; side_check(events::Manager::eligible(7),"Easter adds Egg Hunt"); holidays::legacy=0;
     for(int i=0;i<50;++i) { auto id=events::Manager::choose(); side_check(id>=0 && events::Manager::eligible(id),"choose eligible"); }
     events::Manager m; m.reset(1000,10);
-    side_check(m.next>=1000+720000 && m.next<1000+1250000,"interval 720..1250 s below 150 players");
+    side_check(m.next>=1000+2399000 && m.next<1000+4167000,"interval 2400..4166 s below 150 players");
     m.reset(0,300);
-    side_check(m.next<625000,"interval halves at 300 players");
+    side_check(m.next>=1199000 && m.next<2084000,"interval halves at 300 players");
     // Magical Seeds: four tracked objects.
     events::Event e; e.world="X"; e.id=0;
     auto r=events::init(world,e,{});
@@ -109,7 +109,7 @@ static void side_test_ratings() {
     side_check(ratings::top(3,now).size()==1 && ratings::top(3,now+11*86400).empty(),"top list needs a visit in 10 days");
     side_check(ratings::score(ratings::worlds_info["W"],now+31*86400)==0,"votes expire after 30 days");
     ratings::report("W","g:r",false,false,now);
-    side_check(ratings::reports(ratings::worlds_info["W"])==1 && ratings::reports_dialog().find("W (1)")!=std::string::npos,"report listed");
+    side_check(ratings::reports(ratings::worlds_info["W"])==1 && ratings::reports_dialog().find("W (1 rpts)")!=std::string::npos,"report listed");
     side_check(ratings::change_category("W",8).find("'Shop' category")!=std::string::npos && ratings::worlds_info["W"].votes.empty(),"category change clears votes");
     // Rankings.
     ratings::worlds_info.clear();

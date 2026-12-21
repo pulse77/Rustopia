@@ -855,7 +855,7 @@ inline void tick(uint64_t now) {
 }
 
 // ------------------------------------------------------------ self-test
-inline void check(bool ok,const char* what) { if(!ok) throw std::runtime_error(std::string("carnival self-test: ")+what); }
+inline void check(bool ok,const char* what) { if(!ok) test_failed(std::string("carnival self-test: ")+what); }
 struct Scripted { // test RNG: replays the given values
     std::vector<int> values; size_t pos=0;
     int operator()(int n) { const int v=values[pos++%values.size()]; return n<=0?0:v%n; }

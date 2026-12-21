@@ -5,7 +5,7 @@
 // consumable_effects.hpp, terraformer worlds and the version-4 player and
 // version-3 world persistence.
 inline void check_goal(bool ok,const char* what) {
-    if(!ok) throw std::runtime_error(std::string("life goals: ")+what);
+    if(!ok) test_failed(std::string("life goals: ")+what);
 }
 inline void life_goal_rules_test() {
     using namespace life_goals;
@@ -138,7 +138,7 @@ inline void consumable_effects_test() {
         && blast_problem(s,942,std::string(25,'A'))=="That world name is too long!"
         && blast_problem(s,942,"ADMIN")=="To reduce confusion, that world name isn't allowed."
         && blast_problem(s,942,"MY WORLD")=="Sorry, a world name can't contain special characters or spaces."
-        && blast_problem(s,942,"PORNO")=="Not a great world name, kids play this game!"
+        && blast_problem(s,942,"PORNO")=="That would be an inappropriate name and you know it!  Try another."
         && blast_problem(s,830,"BEACHY")=="Requires 100 Fireworks to launch!"
         && blast_problem(s,942,"SANDY")=="","blast name checks");
     // Birth Certificate name checks.
@@ -163,7 +163,7 @@ inline void terraformer_test() {
 }
 inline void persistence_test() {
     int step=0;
-    auto check=[&](bool ok) { ++step; if(!ok) throw std::runtime_error("persistence step "+std::to_string(step)); };
+    auto check=[&](bool ok) { ++step; if(!ok) test_failed("persistence step "+std::to_string(step)); };
     // Player version 4 round trip.
     const auto root=std::filesystem::temp_directory_path() /
         ("persistence-test-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));

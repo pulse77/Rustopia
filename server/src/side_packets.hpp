@@ -179,5 +179,5 @@ struct TestWorld {
         worlds.base=saved; clothing_slots=saved_slots;
     }
 };
-inline void expect(bool ok,const std::string& what) { if(!ok) throw std::runtime_error("side self-test: "+what); }
+inline void expect(bool ok,const std::string& what) { if(!ok) test_failed("side self-test: "+what); }
 } // namespace side

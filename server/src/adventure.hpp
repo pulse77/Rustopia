@@ -881,7 +881,7 @@ inline void tick(uint64_t now) {
 }
 
 inline void self_test() {
-    auto expect=[](bool ok,const char* what) { if(!ok) throw std::runtime_error(std::string("adventure self-test: ")+what); };
+    auto expect=[](bool ok,const char* what) { if(!ok) test_failed(std::string("adventure self-test: ")+what); };
     auto ends=[](const std::string& text,const std::string& tail) { return text.size()>=tail.size() && text.compare(text.size()-tail.size(),tail.size(),tail)==0; };
     // Symbols and names.
     expect(symbol(rope)=='R' && symbol(key)=='K' && symbol(golden_idol)=='I' && symbol(banana)=='B' && symbol(torch)=='T'

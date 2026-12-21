@@ -19,6 +19,7 @@
 #include <thread>
 #include <vector>
 #include "protocol.hpp"
+#include "test_report.hpp"
 #include "traffic_log.hpp"
 #include "native_enet.hpp"
 #include "items.hpp"
@@ -348,7 +349,13 @@ int main(int argc, char** argv) {
             if(options.data_dir.empty()) options.data_dir=(base/"GrowtopiaRewrite/server").string();
         }
     } catch (const std::exception& e) { std::cerr << e.what() << '\n'; usage(); return 1; }
-    if(options.self_test) { transport_test(); world_store_test(); player_store_test(); side_self_test(); if(int failed=self_test()) return failed; if(int failed=dialogs_test()) return failed; if(int failed=families_test()) return failed; return tiles_machines_test(); }
+    if(options.self_test) {
+        run_test("transport",transport_test); run_test("world store",world_store_test); run_test("player store",player_store_test);
+        run_test("side systems",side_self_test); run_test("server",self_test); run_test("dialogs",dialogs_test);
+        run_test("families",families_test); run_test("tiles and machines",tiles_machines_test);
+        std::cout<<(failed_checks?"FAIL: ":"PASS: ")<<failed_checks<<" failed self-test checks"<<std::endl;
+        return failed_checks?1:0;
+    }
     wire::Items items;
     try {
         if(!options.assets_path.empty()) {

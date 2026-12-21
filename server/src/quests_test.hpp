@@ -4,7 +4,7 @@
 // Offline checks for Crazy Jim's Daily, Epic and Biweekly quests (quests.hpp)
 // and their version-5 player persistence.
 inline void check_quest(bool ok,const char* what) {
-    if(!ok) throw std::runtime_error(std::string("quests: ")+what);
+    if(!ok) test_failed(std::string("quests: ")+what);
 }
 inline quests::Catalog quest_catalog() {
     // 40 synthetic items: even ids blocks, odd ids their seeds (action 19);

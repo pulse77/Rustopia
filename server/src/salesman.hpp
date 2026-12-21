@@ -395,7 +395,7 @@ inline void on_pickup(ENetPeer*,Session&,uint32_t) {}
 inline void tick(uint64_t) {}
 
 inline void self_test() {
-    auto check=[](bool ok,const char* what) { if(!ok) throw std::runtime_error(std::string("salesman self-test: ")+what); };
+    auto check=[](bool ok,const char* what) { if(!ok) test_failed(std::string("salesman self-test: ")+what); };
     const auto& surgery_def=defs[0]; const auto& wolf=defs[1]; const auto& zombie=defs[2]; const auto& cooking=defs[3];
     check(total_odds(surgery_def)==25349,"surgery odds total");
     // GetSalesPrice: ratio floor, minimum, step and direct mode.

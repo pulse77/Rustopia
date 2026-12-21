@@ -1,5 +1,5 @@
 #pragma once
-static void check(bool ok,const char* message) { if(!ok) throw std::runtime_error(message); }
+static void check(bool ok,const char* message) { if(!ok) test_failed(message); }
 template<class F> static void rejects(F f) {
     bool rejected=false; try { f(); } catch(const std::runtime_error&) { rejected=true; }
     check(rejected,"malformed input was accepted");

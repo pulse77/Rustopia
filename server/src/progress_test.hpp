@@ -4,7 +4,7 @@
 // Offline checks for timed playmods, consumables, store, achievements and the
 // daily bonus, with synthetic catalog names.
 inline void check_progress(bool ok,const char* what) {
-    if(!ok) throw std::runtime_error(std::string("progress: ")+what);
+    if(!ok) test_failed(std::string("progress: ")+what);
 }
 inline void playmod_test() {
     using namespace playmod_manager;

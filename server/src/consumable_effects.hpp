@@ -252,7 +252,7 @@ inline bool use(ENetPeer* peer,Session& s,uint16_t item,int x,int y) {
         if(!row || row->type!=12) return false;
         // [I] The dye's target bits select the user only; the player stands in the bathtub.
         const auto feet=side::tile_of(s);
-        const bool bathtub=room().game.foreground[feet]==bathtub;
+        const bool bathtub=room().game.foreground[feet]==230; // Bathtub
         auto d=dye(s.progress.hair,item,row->value,s.clothing[7]!=0,bathtub); // GetClothingIDByBodyPart(7): hair
         if(!d.refusal.empty()) bubble(peer,s,d.refusal);
         else {

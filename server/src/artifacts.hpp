@@ -306,7 +306,7 @@ inline void on_pickup(ENetPeer*,Session&,uint32_t) {}
 inline void tick(uint64_t) {}
 
 inline void self_test() {
-    auto check=[](bool ok,const char* what) { if(!ok) throw std::runtime_error(std::string("artifacts self-test: ")+what); };
+    auto check=[](bool ok,const char* what) { if(!ok) test_failed(std::string("artifacts self-test: ")+what); };
     const Namer name=[](uint16_t id) { return "#"+std::to_string(id); };
     // Rotation: GetCurrentDay.
     check(day_index(0)==0 && day_index(86399)==0 && day_index(86400)==1,"day boundaries");

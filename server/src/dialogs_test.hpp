@@ -39,6 +39,7 @@ static int dialogs_test() {
             {656,33},{658,34},{1452,47},{2946,61},{2978,62},{242,3},{202,3},{3000,64},{60,9},{62,12}})
             game.item_actions[id]=action;
         game.item_flags[4516]=gameplay::World::untradeable;
+        game.item_rarity.assign(20000,1); game.item_rarity[100]=2; // donation boxes take rarity 2 and up
         game.item_collision[2]=1;
         worlds.rooms.erase("DLGTEST");
         worlds.rooms.emplace("DLGTEST",std::move(fixture));
@@ -57,7 +58,7 @@ static int dialogs_test() {
         // Section 2: drop and trash (OnDropItem @0054ddb0, OnTrashItem @0054f050).
         place(a,10,24);
         check(a.inventory.add(100,5),"seed inventory");
-        check(text(&pa,a,{{"action","drop"},{"itemID","100"}}) && sent(&pa,"end_dialog|drop_item|Cancel|OK|") && sent(&pa,"`4Warning:``")
+        check((text(&pa,a,{{"action","drop"},{"itemID","100"}}) && sent(&pa,"end_dialog|drop_item|Cancel|OK|") && sent(&pa,"`4Warning:``"))
               || sent(&pa,"Dropping items is not safe!"),"drop dialog with a scam warning");
         text(&pa,a,dialog("drop_item",{{"itemID","100|"},{"count","3"}}));
         check(a.inventory.quantity(100)==2 && world.drops.size()==1 && gameplay::World::object_tile(world.drops.begin()->second)==24*100+11,
@@ -178,7 +179,7 @@ static int dialogs_test() {
         check(c.grow_id=="Carol","second GrowID refused");
         Session d; d.phase=Phase::world; d.id=10;
         out.clear(); dialogs::handle_text(&pc,d,items,dialog("growid_apply",{{"logon","carol"},{"password","secret1"},{"password_verify","secret1"},{"email","c@x.io"}}));
-        check(sent(&pc,"is already taken"),"GrowID name taken");
+        check(sent(&pc,"someone else has already taken it."),"GrowID name taken");
 
         // Section 7: friends (OnInitiateFriendRequest @0071e5c0).
         place(a,13,24); place(b,14,24); place(c,40,24);

@@ -503,7 +503,7 @@ inline void tick(uint64_t now) {
 }
 
 inline void self_test() {
-    auto check=[](bool ok,const char* what) { if(!ok) throw std::runtime_error(std::string("silkworm self-test: ")+what); };
+    auto check=[](bool ok,const char* what) { if(!ok) test_failed(std::string("silkworm self-test: ")+what); };
     int pick=0;
     auto fixed=[&](int a,int b) { (void)b; return a+pick; };
     auto w=make(fixed);

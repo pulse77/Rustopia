@@ -3,7 +3,7 @@
 
 // Pure rules from session_rules.hpp (docs/research/server-parity/player-session.md).
 inline void session_rules_test() {
-    auto ok=[](bool value,const char* what) { if(!value) throw std::runtime_error(std::string("session rules: ")+what); };
+    auto ok=[](bool value,const char* what) { if(!value) test_failed(std::string("session rules: ")+what); };
     ok(session_rules::name_problem("GARDEN").empty(),"plain name");
     ok(session_rules::name_problem(std::string(25,'A'))=="`4World name too long, try again.","long name");
     ok(session_rules::name_problem("MY WORLD").rfind("Sorry, spaces",0)==0,"spaces");
