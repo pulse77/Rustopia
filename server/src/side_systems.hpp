@@ -29,6 +29,7 @@ inline bool option(const std::string& arg,int& i,int argc,char** argv) {
     else if(arg=="--test-server") moderation::test_server=true;
     else if(arg=="--no-events") events::manager.enabled=false;
     else if(arg=="--holiday") { if(const auto why=late::select_holiday(value()); !why.empty()) throw std::runtime_error(why); }
+    else if(arg=="--sdb-cost") late::sdb_cost=number(200);
     else if(arg=="--autoholiday") holidays::forced[number(holidays::auto_count-1)]=1;
     else if(arg=="--rate-min-seconds") ratings::min_seconds=unsigned(number(3600));
     else return false;
@@ -248,6 +249,7 @@ inline void surgery_win(ENetPeer* peer,Session& surgeon,surgery::Active a) {
     if(holidays::active(holidays::surgery_day) && random(10)==0) { give(peer,surgeon,4334,1); say(peer,"You also swiped a Spare Body Part!"); }
     if(holidays::legacy==9) { const int n=random_range(1,5); give(peer,surgeon,3204,unsigned(n)); crafting::score(peer,surgeon,8,n); }
     crafting::score(peer,surgeon,2,std::max(1,50-a.state.tools_used)); // ClientSurgery::GivePrize @0070b9e0
+    for(uint8_t id:{49,50,51}) late::credit(surgeon,id,1,false);
     gain_xp(peer,surgeon,150);
     life_goals::earn(peer,surgeon,9,1); // ClientSurgery::Update: EarnQuestProgress(SURGERY, 1)
     sfx(peer,"audio/double_chance.wav");
@@ -366,6 +368,7 @@ inline void land(ENetPeer* peer,Session& s,const fishing::Catch& c,const std::st
     gain_xp(peer,s,unsigned(c.weight/10+1));
     if(fishing::counts_weight(c.item)) {
         crafting::score(peer,s,1,c.weight);      // TryToCatch: fish only
+        late::credit(s,96,c.weight,true);    // Fishmaster
         life_goals::earn(peer,s,14,c.weight);    // ClientFishing::TryToCatch: type-64 catch, FISHING += weight
     }
     // TryToCatch @007c9e28: a Stonefish at its fishable maximum weight is Epic Quest 1.
@@ -487,7 +490,7 @@ inline bool command(ENetPeer* peer,Session& s,const std::string& text) {
     cmd=lower(cmd);
     const auto world=travel::world();
     if(cmd=="/help" || cmd=="/?") {
-        say(peer,"World commands: /rate 1-5, /report, /category, /top [category]. Fish with a rod and bait on water.");
+        say(peer,"World commands: /rate 1-5, /report, /category, /top [category], /sdb. Fish with a rod and bait on water.");
         return false;
     }
     if(cmd=="/rate") {
@@ -676,6 +679,8 @@ inline bool tile_action(ENetPeer* peer,Session& s,uint32_t item,int x,int y) {
         if(mix.output) {
             each_player([&](ENetPeer* p,Session&) { effect(p,44,float(x*32+16),float(y*32+16)); });
             log("[R] "+printable(s.name)+" lab-mix "+std::to_string(mix.count)+" "+item_name(mix.output));
+            for(uint8_t id:{41,42,43}) late::credit(s,id,int64_t(mix.count),false);  // Laboratory::Process @006dc380
+            if(mix.output==968 && fg==1664) late::credit(s,66,1,false); // a Cheeseburger on the grill
             if(mix.output==2072) quests::epic(peer,s,11); // Laboratory::Process @006dc9a7: Xenonite Crystal
             room().dirty=true;
         }

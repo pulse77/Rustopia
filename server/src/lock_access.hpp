@@ -17,6 +17,7 @@ struct Offer { int32_t owner; size_t index; std::string world; uint16_t item; };
 inline std::map<int32_t,Offer> offers;          // target user -> pending offer
 inline std::map<int32_t,uint64_t> last_offer;   // owner user -> steady ms
 
+inline void (*on_shared)(Session&)=nullptr; // late_features.hpp: accepted access to a lock
 inline std::string lock_name(uint16_t id) { return id<names.size()?names[id]:"Lock"; }
 inline std::string user_name(int32_t user) {
     for(const auto& [name,room]:worlds.rooms) for(const auto& [peer,player]:room.players)
@@ -199,6 +200,7 @@ inline bool handle(ENetPeer* peer,Session& s,const std::map<std::string,std::str
         store(o.index,*lock,users,bpm_of(*lock),lock->public_access,lock->flags);
         broadcast_tile(o.index);
         everyone(s.name+" was given access to a "+lock_name(o.item)+".");
+        if(on_shared) on_shared(s);
         return true;
     }
     if(dialog=="unaccess") {

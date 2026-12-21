@@ -194,6 +194,7 @@ static void confirmation(ENetPeer* peer) {
         call(p,{V::str("OnDialogRequest"),V::str(confirmation_script(p))});
     }
 }
+static void (*on_world_bought)(Session&)=nullptr; // late_features.hpp
 // TransferItems @006039c0, one direction.
 static void transfer_side(Session& from,const Side& side,Session& to,std::vector<std::string>& lines) {
     lines.push_back("`1"+from.name+" traded "+describe(side)+" to "+to.name+".``");
@@ -205,6 +206,7 @@ static void transfer_side(Session& from,const Side& side,Session& to,std::vector
             game.set_lock(*lock,game.foreground[*lock],int32_t(to.user_id()),info.access,info.public_access);
             dialogs::broadcast({game.lock_update(*lock)});
             room().dirty=true;
+            if(on_world_bought) on_world_bought(to);
         }
     }
 }

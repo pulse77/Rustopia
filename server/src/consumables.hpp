@@ -156,6 +156,7 @@ inline bool handle(ENetPeer* peer,Session& s,uint32_t item,int x,int y) {
         }
         gain_xp(peer,s,e.consumed*(playmod_manager::has(s,190)?3:1));
         achievements::record(peer,s,achievements::consumed,e.consumed);
+        if(item==2034 && e.consumed==200) achievements::announce(peer,s,achievements::credit(s.progress,78,1,true)); // We Are All Stardust
         consumable_items::maybe_prize(peer,s,uint16_t(item)); // Wasabi Peas
         log("CONSUMABLE item="+std::to_string(item)+" count="+std::to_string(e.consumed)
             +" holder="+std::to_string(e.holder?e.holder->id:s.id));

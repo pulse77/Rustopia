@@ -116,3 +116,12 @@ None of the features below has been played with a real 5.63 client.
 - Winterfest Calendar 5318 (00587b80): one drop per day of December, then 5320. Check that the opened day is the u32 of tile extra 9.
 - Provider rules (0059c9b0): Science Station, ATM Machine, Awkward Friendly Unicorn, Well and Tackle Box yields. Check the item ids.
 - Valhowla (008acd70, 0053c860): challenge item 4364, worlds VALHOWLA_1-100, four treasures, Epic Quest 18. Check tile action 94, flag 0x40 for one player and OnCountdownStart; the map is a stand-in.
+- Super Duper Broadcast (0051b1d0, 0063fa70, 004f4830): dialog `superduperbc`, then `OnSDBroadcast` with "name, world, three lines", an empty string and the world number. Check the call's values and the `sdbrespond` reply with `worldname`.
+- Achievement list and Achievement Block 982 (0061f4d0, 006224f0): dialogs `alist` and `achieve_reply`, tile extra 10 with one byte (127 = empty). Check `add_achieve`, `add_achieve_button` and whether 5.63 still opens a server dialog for the list.
+- World Rankings (006133c0, 006211a0, 006afd70): dialogs `ranking` and `toprated`, Scoreboard 948. Check that 5.63 still uses them.
+- Got punched (005a7220): game packet 0x17 from the player who was hit, puncher's net id at offset 8. Check that 5.63 still sends it (Deathmatch, Gorro outfit, Antler Hat, Cloak of Falling Waters).
+- Profile 980 and Newspaper 5016 (0058c8f0, 005667d0): dialogs `profile` and `gazette`. Check that 5.63 sends packet 10 for the Profile.
+- Daily maintenance (0052b250): Epic Quest 8 and the moderators' bonus. Nothing to check in the client except the texts.
+- Chests (0059d7e0): Golden Treasure Hoard 3604, Locke's Mystery Box 2478, Deep Iron 3608. Check the item ids.
+- Splices with conditions (005a5400): Wizard's Staff 2867 over an Orange Block and five rows of Cliffside, Shifting Scroll 2917 over lava. Check the ids and rules.
+- Crystal Gate 2274 (00598450): four Illuminati Stones for a gate to KILIMA:OKAVANGO in a world starting with Y. Check the id of the stone.

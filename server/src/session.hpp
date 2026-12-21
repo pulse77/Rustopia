@@ -751,6 +751,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
         const auto script=std::string("add_checkbox|checkbox_public|Public|")+((flags&0x80)?"1":"0")+"|\nadd_checkbox|checkbox_silence|Silence|"+((flags&0x200)?"1":"0")+"|\nembed_data|tilex|53\nembed_data|tiley|24\nend_dialog|boombox_edit|Cancel|OK|\n";
         call(peer,{wire::Variant::str("OnDialogRequest"),wire::Variant::str(script)}); return;
     }
+    if(subtype==0x17 && s.phase==Phase::world && n==60) { late::got_punched(peer,s,wire::at32(p+8)); return; }
     if(subtype==33 && s.phase==Phase::world && n==60) { side_pet_input(s,p[7],wire::at32(p+48),wire::at32(p+8),wire::at32(p+52)); return; }
     if(subtype==7 && s.phase==Phase::world && n==60) {
         const auto x=wire::at32(p+48),y=wire::at32(p+52);
@@ -760,7 +761,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
     }
     if(subtype==10 && s.phase==Phase::world && n==60) {
         auto id=wire::at32(p+24);
-        if(item_effects::toggle_artifact(peer,s,id)) return;
+        if(item_effects::toggle_artifact(peer,s,id) || late::activate_item(peer,s,id)) return;
         if(id<=65535 && id<clothing_slots.size() && clothing_slots[id]<9 && s.inventory.quantity(uint16_t(id))) {
             auto& equipped=s.clothing[clothing_slots[id]];
             const auto before=character_state::active(s);
@@ -768,7 +769,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
             item_effects::announce(peer,before,character_state::active(s));
             if(equipped) item_effects::worn_with_artifact(peer,s,equipped);
             progress::on_equip(peer,s);
-            late::on_equip(peer,s);
+            late::on_equip(peer,s,uint16_t(id));
             for(auto& player:room().players) social::appearance(player.first,s);
         }
         return;

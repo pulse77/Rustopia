@@ -752,15 +752,15 @@ Effect columns are the PlayModDB values: speed/gravity/knockback deltas, flag bi
 | 1152 Zorbnik DNA | 10 | 1150 Zorbnik Leash | 8 | `6There's just not enough DNA here to make anything.  Get more!`` | `5BLOINK!  A pet Zorbnik is born!`` |
 | 2288 Party Confetti | 100 | 2284 Weather Machine - Party | 0 | `6There's just not enough here to start a party. Get more!`` | `5The confetti merges before your eyes into a `2Weather Machine - Party``!`` |
 | 2290 Party Tunes | 100 | 2282 Party Boombox | 0 | `6There's just not enough here to start a party. Get more!`` | `5Arranging the notes in just the right order, you've created a `2Party Boombox``!`` |
-| 2034 Comet Dust | 200 | 2035 Comet Dust Seed | 0 | `6The dust is still whirling. It needs more matter to coalesce!`` | `5The Comet Dust compresses down into a shining Starseed!`` |
-| 2036 Antimatter Dust | 200 | 2037 Antimatter Dust Seed | 0 | `6The dust is still whirling. It needs more matter to coalesce!`` | `5The Antimatter Dust compresses down into a shining Galactic Starseed!`` |
+| 2034 Comet Dust | 200 | 2035 Starseed | 0 | `6The dust is still whirling. It needs more matter to coalesce!`` | `5The Comet Dust compresses down into a shining Starseed!`` |
+| 2036 Antimatter Dust | 200 | 2037 Galactic Starseed | 0 | `6The dust is still whirling. It needs more matter to coalesce!`` | `5The Antimatter Dust compresses down into a shining Galactic Starseed!`` |
 | 2410 Emerald Shard | 200 | 2408 Emerald Lock | 0 | `6The shards wiggle violently, but can't quite combine.`` | The `2Emerald Shards`` fuse into a shiny new `2Emerald Lock``!`` |
 | 4426 Ruby Shard | 200 | 4428 Ruby Lock | 0 | `6The shards wiggle violently, but can't quite combine.`` | The `4Ruby Shards`` fuse into a shiny new `4Ruby Lock``!`` |
 | 2412 Cloverleaf | 4 | 528 Lucky Clover | 0 | `6It takes four leaves for a clover to be lucky.`` | `2You made a Lucky Clover!`` |
 | 2400 Lucky Horseshoe | 4 | 2402 Irish Sport Horsie | 8 | `6Your horse would be crippled with less than 4 horseshoes!`` | `2You've tamed an Irish Sport Horse!`` |
 | 3110 Cape Tatters | 25 | 1166 Vampire Cape | 8 | `6You need 25 tatters to make a cape!`` | `2You crafted a Vampire Cape!`` |
 | 3122 Teeny Wing Fragment | 16 | 3120 Teeny Devil Wings | 8 | `6There aren't enough fragments here to make anything. Get more!`` | `5SQUISH! You built a pair of Teeny Devil Wings!`` |
-| 4490 Mutated Cell | 200 | 4455 Mutated Seed Core Seed | 0 | `6Cells are very small. You'll need more!`` | `5The Mutated Cells have formed a Mutated Seed!`` |
+| 4490 Mutated Cell | 200 | 4455 Mutated Seed | 0 | `6Cells are very small. You'll need more!`` | `5The Mutated Cells have formed a Mutated Seed!`` |
 | 3318 Silk Thread - Red | 100 | 3336 Silk Bolt - Red | 0 | `6There aren't enough threads here to make a bolt. Get more!`` | `5Silky!`` |
 | 3320 Silk Thread - Green | 100 | 3338 Silk Bolt - Green | 0 | `6There aren't enough threads here to make a bolt. Get more!`` | `5Silky!`` |
 | 3322 Silk Thread - Blue | 100 | 3340 Silk Bolt - Blue | 0 | `6There aren't enough threads here to make a bolt. Get more!`` | `5Silky!`` |

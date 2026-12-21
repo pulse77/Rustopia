@@ -18,6 +18,7 @@ struct WorldInfo {
     int category=0;
     std::map<std::string,Vote> votes;     // player key -> rating (0 = report)
     int64_t last_visit=0;
+    int32_t owner=0;                      // user id of the world lock owner at the last visit
     // Rankings: unique visitors per day.
     int64_t day=0;
     std::set<std::string> today_visitors;
@@ -77,8 +78,8 @@ inline std::vector<std::pair<std::string,double>> top(int category,int64_t now) 
     if(list.size()>100) list.resize(100);
     return list;
 }
-inline std::string top_dialog(int category,int64_t now) {
-    std::string d="set_default_color|`o\nadd_label|big|`wTop "+std::string(categories[category])+" Worlds``|left|\n";
+inline std::string top_rows(int category,int64_t now) {
+    std::string d;
     const auto list=top(category,now);
     if(list.empty()) d+="add_textbox|There are no worlds ranked in this category! Be the first!|left|\n";
     int rank=0;
@@ -86,7 +87,10 @@ inline std::string top_dialog(int category,int64_t now) {
         std::ostringstream s; s<<std::fixed<<std::setprecision(1)<<value;
         d+="add_url_button||#"+std::to_string(++rank)+" "+name+" ("+s.str()+")|NOFLAGS|OPENWORLD|"+name+"|0|0|\n";
     }
-    return d+"end_dialog|top_worlds|Close||\n";
+    return d;
+}
+inline std::string top_dialog(int category,int64_t now) {
+    return "set_default_color|`o\nadd_label|big|`wTop "+std::string(categories[category])+" Worlds``|left|\n"+top_rows(category,now)+"end_dialog|top_worlds|Close||\n";
 }
 inline std::string category_dialog(int current) {
     std::string d="set_default_color|`o\nadd_label|big|`wWorld Category``|left|\nadd_textbox|Select a category for your world.|left|\n";

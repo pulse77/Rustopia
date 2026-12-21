@@ -15,3 +15,6 @@ you find one, and delete it when it is fixed.
 - **Adventure items and carnival:** game update 35 and `OnCountdownStart`/`OnCountdownEnd` are
   ignored.
 - **Steam machines:** game update 32 (steam puffs) is ignored.
+- **Super Duper Broadcast:** `OnSDBroadcast` is not handled, so its box and visit button never show.
+- **Got punched:** the client never sends game packet 0x17 when another player hits it, so
+  Deathmatch and the punch effects of worn items do nothing.

@@ -50,7 +50,31 @@ static void seasonal_test() {
     const auto had=a.inventory.items;
     playmod_manager::apply(&pa,a,playmod_manager::remove(a,112));
     check(a.inventory.items!=had && saw("PINEAPPLE MAGIC!``"),"prize when the magic ends");
-    { gameplay::Result r; check(pineapples::splice(room().game,r,3,5,100)==pineapples::seed && !pineapples::splice(room().game,r,3,3,100),"pineapple splice"); }
+    { gameplay::Result r; check(features::splice(room().game,r,3,5,100,false)==pineapples::seed && !features::splice(room().game,r,3,3,100,false),"pineapple splice"); }
+
+    // The Wizard's Staff needs an Orange Block and five rows of Cliffside below the tree.
+    { gameplay::Result r; auto& g=room().game; g.foreground[1130]=172;
+      check(features::splice(g,r,189,53,1030,true)==0,"no shaft");
+      for(size_t i=2;i<7;++i) g.background[1030+i*100]=1322;
+      check(features::splice(g,r,53,189,1030,true)==2867 && deferred.size()==1,"Wizard's Staff splice"); deferred.clear(); }
+
+    // Achievement Blocks show only designs their owner earned; lists hide later steps.
+    b.progress.achievements[0]=achievements::earned; b.progress.achievements[1]=250;
+    { const auto list=features::achievement_list(b);
+      check(list.find("add_achieve|Builder|Earned for placing 100 blocks of any type.|left|0|")!=std::string::npos
+            && list.find("add_achieve|Pro Builder|Progress: 25%|left|127|")!=std::string::npos && list.find("Expert Builder")==std::string::npos,"achievement list"); }
+
+    // A new day clears the counters; seconds played decide the moderators' bonus.
+    set_stat(b,maintenance_day,1); set_stat(b,blarney,255); set_stat(b,played_today,50);
+    features::maintenance(&pb,b);
+    check(!stat(b,blarney) && !stat(b,played_today) && stat(b,maintenance_day)==uint32_t(side::wall_day()),"daily maintenance");
+
+    // Deathmatch: two hits kill, the puncher gets the gems.
+    events::Event fight; fight.id=2; fight.world="SEASONTEST"; events::manager.active.push_back(fight);
+    b.x=30*32; b.y=30*32; b.mock_gems=100; const auto before=a.mock_gems;
+    features::got_punched(&pb,b,a.id); check(b.mock_gems==100,"one hit is not enough");
+    features::got_punched(&pb,b,a.id); check(b.mock_gems<100 && a.mock_gems>before && b.respawn_at,"deathmatch");
+    events::manager.active.pop_back(); b.respawn_at=0;
 
     // Blarney: one kiss per world and day.
     apply(stpatricks);

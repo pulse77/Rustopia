@@ -19,6 +19,7 @@ inline void roll(PlayerProgress& p,int64_t today) {
 inline bool available(const Session& s,unsigned index) {
     return index<count && s.level>=requirement(index) && s.progress.awesomeness>=requirement(index);
 }
+inline void (*after_earn)(Session&,std::vector<std::string>&)=nullptr; // late_features.hpp: Anniversary Bonus
 // EarnDailyBonus: true only the first time per day; the caller grants its reward.
 // Earning the 11th of bonuses 0-11 also grants the Mega Bonus (2 Growtokens).
 inline bool earn(Session& s,unsigned index,std::vector<std::string>& lines,int64_t today=day()) {
@@ -27,6 +28,7 @@ inline bool earn(Session& s,unsigned index,std::vector<std::string>& lines,int64
     if(!available(s,index) || (p.daily_bits>>index)&1) return false;
     p.daily_bits|=1u<<index;
     lines.push_back(std::string("`8Daily ")+store_data::bonuses[index].name+" Complete!``");
+    if(after_earn) after_earn(s,lines);
     unsigned others=0;
     for(unsigned i=0;i<mega;++i) others+=(p.daily_bits>>i)&1;
     if(index!=mega && others==11 && earn(s,mega,lines,today)) {

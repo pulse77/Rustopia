@@ -21,7 +21,11 @@ inline void tick(uint64_t);
 inline void after_edit(ENetPeer*,Session&,const gameplay::Result&); // a tile edit or pickup is finished
 inline bool join_filter(ENetPeer*,Session&,const std::string&);     // false = the player may not enter
 inline void on_load();                                              // before the map goes to the first visitor
-inline void on_equip(ENetPeer*,Session&);
+inline void on_equip(ENetPeer*,Session&,uint16_t);
+inline void credit(Session&,uint8_t,int64_t,bool);                  // achievement progress, true = keep the maximum
+inline int sdb_cost=0;                                              // config sdb_cost: 0 = only super moderators ("50 is normal")
+inline bool activate_item(ENetPeer*,Session&,uint32_t);             // game packet 10
+inline void got_punched(ENetPeer*,Session&,uint32_t);               // game packet 0x17
 inline std::string select_holiday(const std::string&);              // "" or the list of holidays
 inline void self_test();
 }

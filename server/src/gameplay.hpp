@@ -187,10 +187,10 @@ struct World {
     // Seasonal harvest rules (seasonal_systems.hpp); true when the tree yields nothing more.
     inline static bool (*harvest_special)(World&,Result&,int,int,uint16_t,unsigned&,bool&)=nullptr;
     // Smashed blocks with their own drops (true = nothing else drops), provider yields
-    // (true = already handed out) and splices without a recipe (result seed or 0).
+    // (true = already handed out) and splices that need more than a recipe (result seed or 0).
     inline static bool (*break_special)(World&,Result&,int,int,uint16_t,const wire::Bytes&)=nullptr;
     inline static bool (*provider_special)(World&,Result&,int,int,uint16_t,uint16_t&,unsigned&)=nullptr;
-    inline static uint16_t (*splice_special)(World&,Result&,uint16_t,uint16_t,size_t)=nullptr;
+    inline static uint16_t (*splice_special)(World&,Result&,uint16_t,uint16_t,size_t,bool known)=nullptr;
     std::map<std::pair<uint16_t,uint16_t>,uint16_t> splice_recipes{{{5,15},381}};
     void load_wiki_splice_recipes(const std::vector<std::string>& names) {
         decltype(splice_recipes) loaded;
@@ -335,6 +335,7 @@ struct World {
     std::optional<wire::Bytes> initial_extra(uint8_t action,size_t index) const {
         wire::Writer e(32);
         switch(action) {
+            case 40: e.u8(10); e.u8(0x7f); break;                                     // Achievement Block, nothing etched
             case 50: e.u8(7); e.str16(""); e.str16(""); e.str16(""); e.u8(0); break;   // security camera
             case 67: e.u8(28); e.u8(0); e.u32(0); e.u8(0); break;                    // Giving Tree
             case 68: e.u8(29); break;                                                 // Giving Tree Stump
@@ -1068,7 +1069,7 @@ struct World {
                     }
                     const auto key=std::make_pair(std::min(fg,uint16_t(item)),std::max(fg,uint16_t(item)));
                     const auto recipe=splice_recipes.find({key.first,key.second});
-                    const uint16_t special=recipe==splice_recipes.end() && splice_special && inventory.quantity(uint16_t(item))?splice_special(*this,r,fg,uint16_t(item),index):uint16_t(0);
+                    const uint16_t special=splice_special && inventory.quantity(uint16_t(item))?splice_special(*this,r,fg,uint16_t(item),index,recipe!=splice_recipes.end()):uint16_t(0);
                     if(recipe==splice_recipes.end() && !special) {
                         r.event="REJECT splice: unknown recipe";
                         r.messages.push_back("These seeds do not have a supported splice recipe on this test server."); return r;
