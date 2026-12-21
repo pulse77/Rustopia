@@ -715,6 +715,10 @@ Auto-ban: `GameClient::HardBanMe @0051e130(reason, style, minutes, altMinutes)` 
 
 Evade detection on logon (`GameClient` ~L15360): `FilterDB::GetFiltersByIPAndHash` for the connecting IP/device; any live curse/tape/ban row is copied onto this account for the remaining minutes (style 4, comment `Triggered by <name> (...)`), log `** EVADE: %s (%s) mod %d, %d min (%s)`, notifications `` `4Curse evade detected, this account `#has been cursed`` too.`` `` / `` `4Duct-Tape evade detected, this account `#has been duct-taped`` too.`` ``; an existing shorter mod is extended (`` `4Duct-Tape penalty extended for what you did on another account.``).
 
+Note: nothing in the export calls `FailedInitialSwearCheck`, so its warning and mute are dead code and are not implemented.
+Its word check, `IsSayingSomethingNaaasty @00722ef0`, is live in `DoBroadcast`: a flagged broadcast costs the same but only its
+sender sees it (`swear::nasty`).
+
 Swear filter: `FailedInitialSwearCheck @005299e0` → `` `4Sorry, we don't allow that kind of language on here.``  Kids are playing, man.  Next offense will result in getting `4muted/banned``. So desist, scallywag.`` `` (log `%s in trouble for saying %s`).
 
 Settings-bit punishments (`SetSettingsBit @00528fc0`): mute → global `` <name> `5has been `4muted`` by the Ancient Ones (`4/rules`` to see the rules!)`` `` + notification `` `4YOU'VE BEEN MUTED`` ``; permamute → `` `4MUTED FOREVER`` by the Ancient Ones for being a horrible person``; flag ban → `` `5has been `4banned`` by the Ancient Ones for <reason>`` (default reason `being utterly useless (`4/rules`` to see the rules!)`), notification `` `4YOU'VE BEEN BANNED`` ``, disconnect after 4000 ms; tourney ban → `` `5has been `4banned`` from the Grand Tournament.`` ``; unmute → `` `6>> You've been unmuted`` ``.

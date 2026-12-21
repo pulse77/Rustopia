@@ -8,3 +8,11 @@ inline constexpr const char* swear_words[]={
     "NIGGA", "NIGER", "BITCH", "BITC.H", "B.ITCH", "BICH ", "ASSHOLE", "ASS HOLE", "PENIS", "PECKER", "CLIT",
     "TWAT", "DILDO", "QUEEF", "PUSSY", "PUSSIES", "SIBAL", "TANGA", "BOBO ", "GAGO", "PORN", "FITTA",
 };
+// IsSayingSomethingNaaasty @00722ef0: any of these in a broadcast keeps it from
+// everyone but the sender. The text is lower case with a space put in front.
+inline constexpr const char* nasty_words[]={
+    "faggot", "cunt", "nigger", "blowjob", "suck my", "porn", " erection", " twat ", "masturba", " orgy",
+    "havesex", "weebly", " hacks", "hack.com", " hacker", "casino", "fuck", "drop game", "dropgame", "amateurz",
+    "amatuerz", "judi", "bokep", "scammer", " collected ", "csn", ".tk", ",tk", "pixelworlds", "pixel worlds",
+    "portal worlds", "portalworlds",
+};

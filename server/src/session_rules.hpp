@@ -291,11 +291,14 @@ inline void broadcast(ENetPeer* peer,Session& s,const std::string& kind,const st
     }
     const std::string label=kind=="SB"?"`5Super-Broadcast``":kind=="CB"?"`#Custom Broadcast to "+people+"``":"Broadcast";
     const auto shown=jammer_active(226)?std::string("`4JAMMED!``"):travel::world();
-    const auto line="`w** "+label+" from `$"+s.name+"`` (in `$"+shown+"``) ** :`` `#"+swear::filter(text)+"``";
+    // DoBroadcast @00535e98: a stealth muted broadcast costs the same but only its sender sees it.
+    const bool muted=(!staff && swear::nasty(text)) || looks_like_bot(text);
+    if(muted) receivers.assign(1,{peer,&s});
+    const auto line="`w** "+label+" from `$"+s.name+"`` (in `$"+shown+"``) ** :`` `#"+(muted?text:swear::filter(text))+"``";
     for(auto& [other,player]:receivers) {
         say(other,line);
         if(kind!="BC") sound(other,"audio/beep.wav");
-        social_state[player->user_id()].broadcast_world=travel::world();
+        if(!muted) social_state[player->user_id()].broadcast_world=travel::world();
     }
     say(peer,">> "+label+" sent. Used `$"+gems+" Gems``. (`$"+std::to_string(s.mock_gems)+"`` left)``");
 }

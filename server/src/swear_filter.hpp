@@ -32,6 +32,16 @@ inline std::string filter(std::string text) {
     return text;
 }
 inline bool clean(const std::string& text) { return filter(text)==text; }
+// IsSayingSomethingNaaasty @00722ef0, used by DoBroadcast only.
+inline bool nasty(const std::string& text) {
+    std::string low=" ";
+    for(unsigned char c:text) low+=char(std::tolower(c));
+    const auto has=[&](const char* word) { return low.find(word)!=std::string::npos; };
+    for(const char* word:nasty_words) if(has(word)) return true;
+    if((has("no scam") || has("noscam")) && (has("drop g") || has("dropg"))) return true;
+    if((has("quit") && has("drop")) || (has(" min") && has(" bet"))) return true;
+    return has(" sex") && !has("sexy") && !has("sexi");
+}
 // Lower-case input; only letters and digits count.
 inline bool name_allowed(const std::string& lower) {
     std::string plain;
