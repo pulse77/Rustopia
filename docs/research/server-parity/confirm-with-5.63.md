@@ -106,3 +106,13 @@ Already confirmed in 5.63, listed here only as a reference: the headers of game 
 - Wolfworld countdown and totem: `OnCountdownStart`/`OnCountdownEnd`, effect 0x2e, tile 2994 activation by packet 7 (`TouchedWolfTotem` 008ac670). Check that 5.63 activates 2994 (item action 17) and still has effect 0x2e.
 - Valhowla Treasure 4368: activation by packet 7, opened state as tile flag 0x40 sent to one player (`TouchedValhowlaPrize` 008acd70). Check the activation and the flag.
 - Fishing line: packet 31 with 0 cast and 2 reel (`BroadcastFishingEvent` 007c3980). Check that the line and bobber draw.
+- NPCs: packet 34 with type at +1, id at +2 and event at +3, and the joined list of 30-byte records (`SendNPCPacket` 0058b9b0, `SendCurrentState` 008fb300). Check the type numbers (ghost 1 to tentacle and pinata), the event numbers and the record layout.
+- Punching an NPC: client packet 34, event at +3, positions at +0x18 and +0x20 (`HandleNPCPacket`). Check the event number the client sends for a punch and for a beam.
+- Blasters (item action 93): tile extra 52 without data, dialog `blaster` with `often`, `speed` and `disable` (006a1b40, 00697d80). Check the extra and the field names.
+- Ghosts leaving a Spirit Storage Unit as it explodes (`NPCManager::AddGhost` 008fb0a0). Check only the effect and text.
+- Players hitting players: the victim's client packet 23 with the attacker's net id at +8 (`HandlePunchRequest` 005a7220). Check that the 5.63 client still sends it and where the id sits.
+- g-Virus: playmods 34, 36 and 171, effects 0x84 and 0x94, weather 31 after the Apocalypse, sign 4488 dialog `gvirussign` (006b7930). Check the effect numbers and the weather.
+- Crime in Progress: punching tile 2302, dialog `crime_edit` with `tilex`, `tiley`, `state`, buttons `c<item id>`, `rules` and `passturn` (00667210, 006688b0). Check the dialog and whether `add_checkicon` returns `c<id>|1`.
+- Superpower cards: `action|play_music` with `audio/mp3/get_ready.mp3` and `action|stop_music` (00516b30, 00516c90). The stop action's text is a guess. Check both actions.
+- Crime text: the reference seeds it from the tile; this server uses the position (`SuperVillainCrime` 007bc070). Check what the u32 of tile extra 21 is.
+- Events 3, 9, 10, 16, 21, 27, 28, 32, 33, 35 and 39 (`Event::Init` 005ea980): fireworks effects 0x25-0x28 and the sounds of the event table. Check that the effect numbers and files still exist.

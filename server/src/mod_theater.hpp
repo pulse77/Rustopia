@@ -12,9 +12,7 @@
 // @005e7b00 -> GameWorld::EndAllTheater @0058a780; GameWorld client-left ->
 // EndScene; GameClient chat -> PrezGobSpeak.
 //
-// Not modelled: the Destructo fight. OnModTookDamage and OnModKilledGuy run
-// from player-versus-player punch handling, which this server does not have;
-// their lines are kept as pure functions below. The
+// The Destructo fight runs from zombies.hpp (players hitting players). The
 // "gobdrop"/"gobdone" master-server requests are not sent.
 
 namespace mod_theater {
@@ -86,9 +84,9 @@ inline std::string killed_line(int pick,const std::string& victim,const std::str
         case 1: line="All who refuse to bow shall end up like `w"+victim+"``!"; break;
         case 2: line="THIS WORLD IS MINE NOW!"; break;
         case 3: line="Seriously, that's all you got?"; break;
-        case 4: line="Last chance, bow or be punished like `w"+victim+"``!"; break;
+        case 4: line="Last chance, bow or be punished like `w"+victim+"`` was!"; break;
         case 5: line="I'm faster, stronger, and quite frankly, `5better looking``."; break;
-        case 6: line="Where's your precious `w@HeroMan`` now?  BAHAHAH!"; break;
+        case 6: line="Where's your precious `w@HeroMan`` now? BAHAHAH!"; break;
         case 7: line="I will rain fire down on all of `w"+world+"``!"; break;
         case 8: line="Bet you wish my name was `wDr. NiceGuy`` right about now, don't you."; break;
         case 9: line="Don't get up."; break;
@@ -187,6 +185,18 @@ inline void speak_to_all(Session& s,const std::string& text) {
         call(p,{side::V::str("OnTalkBubble"),side::V::sint(int32_t(s.id)),side::V::str(text),side::V::sint(0)});
         say(p,text);
     });
+}
+// OnModKilledGuy @00886ef0 and OnModTookDamage @00886400, for Dr. Destructo only.
+inline void on_killed(Session& s,const Session& victim) {
+    const auto i=scenes.find(s.id);
+    if(i==scenes.end() || i->second.scene!=destructo || side::now_ms()<i->second.talked+uint64_t(side::random_range(25,40))*1000) return;
+    say_something(s,i->second,killed_line(side::random_range(0,11),victim.name,travel::world()));
+}
+inline void on_damage(Session& s,float left) {                       // left: the part of the health that remains
+    const auto i=scenes.find(s.id);
+    if(i==scenes.end() || i->second.scene!=destructo || left>i->second.health) return;
+    i->second.health=left-0.1f;
+    speak_to_all(s,health_line(s.name,int(left*100)));
 }
 
 // EndSceneBasics @00885410 and EndScene @00885950.

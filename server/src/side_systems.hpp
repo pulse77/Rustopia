@@ -77,6 +77,7 @@ inline std::string end_event(size_t index) {
     in_room(e.world,[&] {
         const auto [text,sound]=events::end_text(e);
         for(auto uid:e.tracked) if(room().game.drops.erase(uid)) world_packet(object_removal(uid));
+        event_extras::ended(e);
         if(!text.empty()) each_player([&](ENetPeer* p,Session&) { notify(p,text,sound); say(p,text); });
         room().dirty=true;
     });
@@ -99,7 +100,8 @@ inline std::string spawn_event(const std::string& world,int id) {
         for(const auto& [tile,item]:placed) if(item==holidays::lockbot_tile) holidays::locke_state.lockbots[world][tile]=e.start+holidays::lockbot_ms;
         if(row.action==events::Action::share) each_player([&](ENetPeer* p,Session& s) { send_inventory(p,s); });
         if(row.action==events::Action::kill_then_items) each_player([&](ENetPeer*,Session& s) { begin_death(s,"event"); });
-        const auto text=events::start_line(e);
+        const auto own=event_extras::start(e);
+        const auto text=own.empty()?events::start_line(e):own;
         each_player([&](ENetPeer* p,Session&) { notify(p,text,row.start_sound); say(p,text); });
         room().dirty=true;
     });
@@ -721,6 +723,12 @@ inline void tick(uint64_t now) {
 } // namespace side
 
 static bool side_join_filter(ENetPeer* peer,Session& s,std::string& name) { return side::join_filter(peer,s,name); }
+static void side_npc_input(Session& s,uint8_t event,uint8_t id,float x,float y,float from_x,float from_y) {
+    if(event==npcs::punched) npcs::punch(s,id,{x,y},{from_x,from_y});
+}
+static void side_harvested(size_t tile) { npcs::on_harvest(tile); }
+static void side_emoted(const Session& s,const std::string& name) { event_extras::emoted(s,name); }
+static void side_player_hit(ENetPeer* peer,Session& s,uint32_t attacker) { zombies::punched(peer,s,attacker); }
 static bool side_forced_world(const Session& s,const std::string& name) {
     return name=="HELL" && playmod_api::active(side::key_of(s),playmod_api::curse,side::now_ms());
 }

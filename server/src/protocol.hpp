@@ -45,6 +45,7 @@ struct Reader {
     std::string str32() { auto n=u32(); if(n>65536) throw std::runtime_error("variant string limit exceeded"); return text(n); }
     void end() const { if(pos!=size) throw std::runtime_error("unexpected trailing binary data"); }
 };
+inline float at_float(const unsigned char* p) { float f; std::memcpy(&f,p,4); return f; }
 inline uint32_t at32(const unsigned char* p) {
     return uint32_t(p[0]) | uint32_t(p[1])<<8 | uint32_t(p[2])<<16 | uint32_t(p[3])<<24;
 }

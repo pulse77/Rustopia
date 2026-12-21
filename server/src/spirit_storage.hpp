@@ -50,16 +50,15 @@ template<class Random> inline bool store(gameplay::World& g,size_t index,std::ve
         if(count<=20 || random(100000)>=int(count-20)*1000) continue;
         const auto won=prize(int(count)-20,random);
         g.foreground[index]=destroyed; g.fixture_tiles.erase(index); g.damage.erase(index);
-        // [S] The ghosts still to be stored are released by NPCList::AddGhost in the
-        // reference. This server has no ghost NPCs, so none appear and the message
-        // leaves them out, as the reference does when AddGhost fails.
+        const int loose=npcs::release_into(g,index,int(ghosts));
+        const std::string freed=loose>1?"unleashing "+std::to_string(loose)+" ghosts, and ":loose?"unleashing a ghost, and ":"";
         gameplay::Result r;
         g.spawn_scattered(r,int(index%100),int(index/100),won,1);
         for(const auto& b:r.packets) out.push_back(b);
         if(won==3750) for(const auto& [uid,d]:g.drops) if(d.item==won && gameplay::World::object_tile(d)==index) prizes.insert(uid);
         const auto name=dialogs::item_name(won);
         const bool vowel=!name.empty() && std::string("aeiouAEIOU").find(name[0])!=std::string::npos;
-        messages.push_back("`#[A `9Spirit Storage Unit`` exploded, bringing forth a"+std::string(vowel?"n":"")+" `9"+name+"`` from The Other Side!]``");
+        messages.push_back("`#[A `9Spirit Storage Unit`` exploded, "+freed+"bringing forth a"+std::string(vowel?"n":"")+" `9"+name+"`` from The Other Side!]``");
         return true;
     }
     wire::put32(extra,1,count);

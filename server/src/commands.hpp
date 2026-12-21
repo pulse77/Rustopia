@@ -223,6 +223,7 @@ static bool player_command(ENetPeer* peer, Session& s, const std::string& text) 
         if(session_rules::busy(s) || s.respawn_at) return true;
         static const std::set<std::string> filtered={"/no","/fp","/idk","/fold","/rolleyes","/furious","/dance"};
         if(filtered.count(emote->second) && session_rules::spam(s,1.0)) return true;
+        side_emoted(s,emote->second);
         for(const auto& [other,player]:room().players) if(other->state==ENET_PEER_STATE_CONNECTED && !player->ignored.count(s.id))
             call_target(other,s.id,{wire::Variant::str("OnAction"),wire::Variant::str(emote->second)});
         return true;

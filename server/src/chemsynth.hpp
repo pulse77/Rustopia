@@ -381,14 +381,15 @@ inline void give_prize(ENetPeer* peer,Session& s,uint16_t item,const char* what)
     else { side::give(peer,s,item,1); log(printable(s.name)+" "+what+" "+name+" in "+travel::world()+" (dropped)"); }
 }
 // AttemptToWin @00634ac0. Not sent: ThrowItemAtPlayerFromPosition (no known
-// 5.63 packet), quest progress type 24 (no quest system here) and the zombie
-// kill credit AH_Zombie::KillOccurred (chemsynth_zombie_kills|40; this server
-// has no pandemic counters).
+// 5.63 packet), quest progress type 24. The win counts as 40 zombie kills during
+// the Pandemic (chemsynth_zombie_kills, AH_Zombie::KillOccurred).
+inline void pandemic_kills(int n);                                   // zombies.hpp
 inline bool attempt_to_win(ENetPeer* peer,Session& s,const std::string& world) {
     auto& m=running.at(world);
     if(!solved(load(room().game,m.processor))) return false;
     const bool zombies=holidays::active(holidays::zombie);
     auto rnd=[](int n) { return side::random(n); };
+    if(zombies) pandemic_kills(40);
     const auto item=prize(zombies,rnd);
     give_prize(peer,s,item,"chemsynth");
     side::bubble(peer,s.id,win_text(side::item_name(item),zombies));

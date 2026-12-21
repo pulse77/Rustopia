@@ -91,6 +91,8 @@ inline Effect resolve(Session& user,uint16_t item,Session* target,uint64_t now,i
         if(playmod_manager::has(user,195) || playmod_manager::has(user,199)) return refuse("You can't use that here.");
         if(playmod_manager::has(*holder,197) || playmod_manager::has(*holder,199)) return refuse("You can't use that here.");
     }
+    if(c.item==782 && events::zombies_effects()) // AH_Zombie::EffectsActive
+        return refuse("The g-Virus is unaffected by antidotes during this Pandemic!");
     if(c.item==782) { // Antidote: cures the g-Virus, then grants immunity
         e.change=playmod_manager::remove(*holder,34);
         e.world_lines.push_back(holder==&user?name(user)+" is cured!":name(user)+" cured "+name(*holder));

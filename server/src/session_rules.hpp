@@ -261,6 +261,7 @@ inline bool damage(Session& s,float amount) {
     h.damage+=amount; h.last=t;
     return 1.f-h.damage/health_pool<=0.f;
 }
+inline float health_left(const Session& s) { return 1.f-health[&s].damage/health_pool; } // GetHealthPercent
 inline void died(Session& s) {
     auto& h=health[&s];
     h.busy_until=now()+2600; h.damage=0; ++h.deaths;

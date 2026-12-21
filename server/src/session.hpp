@@ -171,6 +171,10 @@ namespace challenge_timer { inline void left(const Session&); }
 static void families_camera_drop(const Session&,unsigned,unsigned);
 static void side_on_death(Session&);
 static bool side_use_door(ENetPeer*,Session&,unsigned);
+static void side_npc_input(Session&,uint8_t,uint8_t,float,float,float,float);
+static void side_harvested(size_t);
+static void side_emoted(const Session&,const std::string&);
+static void side_player_hit(ENetPeer*,Session&,uint32_t attacker);      // game packet 0x17
 static int side_respawn_tile(const Session&);
 static void side_pet_input(Session&,uint8_t event,uint32_t battle,uint32_t net_id,uint32_t action); // game packet 0x21
 static std::string side_wrench_extra(const Session&,const Session&);
@@ -750,6 +754,8 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
         call(peer,{wire::Variant::str("OnDialogRequest"),wire::Variant::str(script)}); return;
     }
     if(subtype==33 && s.phase==Phase::world && n==60) { side_pet_input(s,p[7],wire::at32(p+48),wire::at32(p+8),wire::at32(p+52)); return; }
+    if(subtype==34 && s.phase==Phase::world && n==60) { side_npc_input(s,p[7],p[6],wire::at_float(p+28),wire::at_float(p+32),wire::at_float(p+36),wire::at_float(p+40)); return; }
+    if(subtype==23 && s.phase==Phase::world && n==60) { side_player_hit(peer,s,wire::at32(p+12)); return; }
     if(subtype==7 && s.phase==Phase::world && n==60) {
         const auto x=wire::at32(p+48),y=wire::at32(p+52);
         if(room().game.foreground[size_t(y*100+x)]==6 && social::near_tile(s,x,y)) world_menu(peer,s);
@@ -816,6 +822,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
             if(x<100 && y<60 && !room().game.foreground[y*100+x]) room().specials.erase(y*100+x);
         }
         item_effects::after_plant(peer,s,result);
+        if(result.event.rfind("HARVEST ",0)==0) side_harvested(size_t(wire::at32(p+52)*100+wire::at32(p+48)));
         for(const auto& message:result.messages) say(peer,message);
         if(result.locked_by) {
             session_rules::bubble_to(peer,s.id,"That area is owned by `w"+lock_access::user_name(result.locked_by)+"``");
