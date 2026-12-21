@@ -161,6 +161,7 @@ static void side_on_enter(ENetPeer*,Session&);
 static void side_on_leave(ENetPeer*,Session&);
 static void side_on_death(Session&);
 static bool side_use_door(ENetPeer*,Session&,unsigned);
+static int side_respawn_tile(const Session&);
 static std::string side_wrench_extra(const Session&,const Session&);
 static std::string side_chat_filter(const Session&,const std::string&);
 #include "modern_trade.hpp"
@@ -180,7 +181,7 @@ static void on_death(Session& s) {
     side_on_death(s);
     for(const auto& [other,player]:room().players) if(player==&s) modern_trade::finish(other,"Can't trade with a corpse!");
 }
-static unsigned respawn_tile_of(const Session& s) { return session_rules::respawn_tile(s); }
+static unsigned respawn_tile_of(const Session& s) { const int o=side_respawn_tile(s); return o>=0?unsigned(o):session_rules::respawn_tile(s); }
 static void refresh_equipment(Session& s) {
     bool changed=false;
     for(auto& id:s.clothing) if(id && !s.inventory.quantity(id)) { id=0; changed=true; }
