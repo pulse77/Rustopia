@@ -116,7 +116,8 @@ inline bool activate(ENetPeer* peer,Session& s,unsigned x,unsigned y) {
 inline bool tile(ENetPeer* peer,Session& s,uint32_t tool,uint32_t x,uint32_t y) {
     if(x>=100 || y>=60 || (tool!=2035 && tool!=2037) || holidays::legacy==1 || !within_reach(s,int(x),int(y))) return false;
     const auto index=unsigned(y*100+x);
-    if(game().foreground[index] || !s.inventory.quantity(uint16_t(tool)) || !access(s,index)) return false; // planting only, splices go ahead
+    const auto fg=game().foreground[index]; // planting and splicing alike
+    if((fg && item_action(fg)!=19) || !s.inventory.quantity(uint16_t(tool)) || !access(s,index)) return false;
     bubble(peer,s,"The starseed won't seem to grow without cosmic radiation striking it!"); // 005a5400
     families::reconcile(peer,s,index);
     return true;

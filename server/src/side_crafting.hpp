@@ -62,7 +62,7 @@ inline crystals::View view() {
 inline void write_crystal_extra(size_t tile,const std::string& code) {
     auto& t=room().game.fixture_tiles[tile];
     wire::Writer e(16); e.u8(20); e.str16(code);
-    t.extra=e.data; t.flags|=1;
+    t.extra=e.data; t.flags=uint16_t((t.flags&0x1fff)|1); // adding a crystal removes paint (005a5400)
 }
 inline void clear_crystal_extra(size_t tile) {
     const auto t=room().game.fixture_tiles.find(tile);

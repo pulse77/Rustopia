@@ -15,3 +15,6 @@ you find one, and delete it when it is fixed.
 - **Adventure items and carnival:** game update 35 and `OnCountdownStart`/`OnCountdownEnd` are
   ignored.
 - **Steam machines:** game update 32 (steam puffs) is ignored.
+- **Machines and display tiles** (from searching the client source): the tile data of mannequins, portraits, crystals, Xenonite, fish
+  tanks, Forges, Steam Organs and Battle Pet Cages is parsed, but their contents (clothes, faces,
+  cluster colours, fish, heat label, organ notes) are not drawn or played.

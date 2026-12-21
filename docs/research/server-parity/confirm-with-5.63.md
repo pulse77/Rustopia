@@ -55,8 +55,6 @@ None of the features below has been played with a real 5.63 client.
 
 ## Not sent yet
 
-- **Crystals:** the kind 21 tile extra is not sent, so the cluster is not shown.
-  `CrystalSystem::SetupTileExtra` @0079c930.
 - **Fishing:** no line or bobber animation. `ClientFishing::StartFishing` @007c39e0.
 - **Item throws** from Sales-Man, Chemsynth and pet battle prizes: they go straight to the backpack;
   `ThrowItemAtPlayerFromPosition` is not sent.
@@ -94,3 +92,35 @@ None of the features below has been played with a real 5.63 client.
 - **Block bonus** (OnItemKilledSpawnItemsOnTile @0059d2b0): update 36 with effect 0x17. The old server writes the id to header byte 3 and 5.63 reads the net id field (static), so both are set. Check the effect.
 - **Gem bonuses** (@0059d2b0): Lens of Riches, Food: Breaking Gems and Gem Bonus, effects 0x1c and 0x1d. Check the effects and amounts.
 - **Growth bonuses** (ApplyClientItemEffectGrowMods @00586c10, planting @005a5400): Seed of Life and Food: Tree Growth. Check that the full tile update shows the shorter growth time.
+
+## Tiles and machines
+
+- **Mannequin** (@00643830, @0063ec10, HandleMannequinEdit @0064f640): extra 14. Check the clothing shown, the dialog, and the two look words for action 49, which are sent as zeros.
+- **Dressup Table** (@00642d90, HandleDressupRequest @00641100, @0064afd0): check the tile data, the outfit swap and the dialog.
+- **Ticket Booth** (@0064c7e0, HandleTicketBooth @006444c0): check item ids, the 100 rarity price and the dialog.
+- **Toy Box:** nothing implemented; no item in the 5.63 catalog has action 48.
+- **Achievement Block** (@006224f0, HandleAchieveReply @00612250): extra 10. Check the etched achievement id and the last byte.
+- **Portraits and Art Canvas** (@0069aab0, @006abd90, @00675150, HandleArtCanvas @00684b40): extra 48. Check expressions, paint cost, and the two look words for action 88, which are sent as zeros.
+- **Fish Tank and Fish Mount** (@0066de00, @0066a510, @00699ed0, @006a8c70): check the fish list words, the tank flags and the size limits.
+- **Solar Collector** (@0066ee90, @00666340, FindNextFullSolar @00741d40): check the charge clock.
+- **Spotlight** (@0066b8a0, HandleSpotlight @00665450): check the character flag and how long it lasts.
+- **Super Music** (OnRequestSuperMusic @006bdeb0, HandleSuperMusic @006c1370): check the note text format and volume.
+- **Xenonite Crystal** (@006497a0, HandleXenoniteEdit @006403b0, XenoniteToggle @0058a8a0): check the switch bits in the tile data and the movement values after a toggle.
+- **Bunny Egg** (BreakBunnyEgg @005ecff0): extra 15. Check the egg counter and the prize ids.
+- **Jammer world tags** (AddClient @005a9f00): check the words after the world name.
+- **Clothing Compactor** (@0067d150, HandleCompactor @0068b1e0): check the dialog. Gems use the rarity rule only; the old per-item override values are not in the export.
+- **Food Grinder** (@006bbfe0, HandleFoodGrinder @006bb010): check the 18 food ids and particle 0xdd with the item id as parameter.
+- **DNA Extractor and Processor** (@0069b6a0, @006967a0, @006a5a00, @006a68b0, DNACombo @00696580): check `add_item_picker` replies, extra 51 without data, and the product ids.
+- **Stuff-4-Toys** (@006a74d0, HandleStuff4Toys @006971e0, DonatedRarity @005f7580): check whether 5.63 still uses it. The rarity needed per toy came from the live service and is left out of the text.
+- **Howler and Trickster** (OnRequestBlaster @006a1b40, @00697d80): extra 52 without data. Check the dialog; no projectiles are sent.
+- **Autoclave** (@006b6b40, HandleAutoclave @006b84d0): check the 13 tool ids and effect 0xa2.
+- **Geiger Charger** (@006b9ac0, @006b9d30): extra 57 with one u32 of seconds and tile flag 0x40. Check the charging picture and the 3600 seconds.
+- **Steam Organ** (@00671d30, HandleOrgan @00669af0): extra 30 as u8 instrument and u32 note. Check the sound and the note order.
+- **Forge and Anvil** (OnUseConsumableItem @005bf910, GetForgeString @007918a0): extra 27 with one u32 of degrees. Check the label, the cooling rate and effect 0x2c. Guess: when too few parts are held, that refusal comes before the tool checks.
+- **Balloon-O-Matic** (@0064dcf0): only the refusal outside Balloon Warz.
+- **Battle Pet Cage** (@006789f0, HandleBattlePetCage @00685730): extra 36 as name and three u32 pet ids. Check the order of the ids and the item pickers.
+- **Prize blocks** (SpawnObjectFromDestroyedTile @0059d7e0, LockesMysteryBox @008d05c0, TreasureHoard @005f2210): check the prize ids.
+- **Provider rules** (OnPunchedProviderWithFruit @0059c9b0): check prize ids for the Unicorn, Science Station, bait, Wool with shears, and the ATM effect 0x1d.
+- **Crystals** (SetupTileExtra @0079c930): extra 20 with the code string, from our parser for item type 56. Check the digits' order and colours.
+- **Hidden splices and starseeds** (@005a5400) and the **Crystal Gate secret** (HandleTileActivateRequest @00598900): check the item ids.
+- **Epoch Machine and Infinity weather cycles:** not implemented; the old export has no code for item 5958 or for any cycle.

@@ -129,6 +129,7 @@ static void send_bytes(ENetPeer* peer, const wire::Bytes& bytes) {
 #include "side_systems_test.hpp"
 #include "dialogs_test.hpp"
 #include "families_test.hpp"
+#include "tiles_machines_test.hpp"
 
 static std::string capture_context(const Session& s) {
     const auto inventory = s.inventory.serialize();
@@ -346,7 +347,7 @@ int main(int argc, char** argv) {
             if(options.data_dir.empty()) options.data_dir=(base/"GrowtopiaRewrite/server").string();
         }
     } catch (const std::exception& e) { std::cerr << e.what() << '\n'; usage(); return 1; }
-    if(options.self_test) { transport_test(); world_store_test(); player_store_test(); side_self_test(); if(int failed=self_test()) return failed; if(int failed=dialogs_test()) return failed; return families_test(); }
+    if(options.self_test) { transport_test(); world_store_test(); player_store_test(); side_self_test(); if(int failed=self_test()) return failed; if(int failed=dialogs_test()) return failed; if(int failed=families_test()) return failed; return tiles_machines_test(); }
     wire::Items items;
     try {
         if(!options.assets_path.empty()) {
