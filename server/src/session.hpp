@@ -163,6 +163,10 @@ static void side_on_leave(ENetPeer*,Session&);
 static void families_on_enter(ENetPeer*,Session&);
 static void families_on_leave(ENetPeer*,Session&);
 static void families_camera_drop(const Session&,unsigned,unsigned);
+static void side_on_death(Session&);
+static bool side_use_door(ENetPeer*,Session&,unsigned);
+static int side_respawn_tile(const Session&);
+static void side_pet_input(Session&,uint8_t event,uint32_t battle,uint32_t net_id,uint32_t action); // game packet 0x21
 static std::string side_wrench_extra(const Session&,const Session&);
 static std::string side_chat_filter(const Session&,const std::string&);
 #include "modern_trade.hpp"
@@ -179,9 +183,10 @@ static std::vector<std::string> session_rules_recent(const Session& s) {
 }
 static void on_death(Session& s) {
     session_rules::died(s);
+    side_on_death(s);
     for(const auto& [other,player]:room().players) if(player==&s) modern_trade::finish(other,"Can't trade with a corpse!");
 }
-static unsigned respawn_tile_of(const Session& s) { return session_rules::respawn_tile(s); }
+static unsigned respawn_tile_of(const Session& s) { const int o=side_respawn_tile(s); return o>=0?unsigned(o):session_rules::respawn_tile(s); }
 static void refresh_equipment(Session& s) {
     bool changed=false;
     for(auto& id:s.clothing) if(id && !s.inventory.quantity(id)) { id=0; changed=true; }
@@ -417,7 +422,11 @@ static bool grow_id_dialog(ENetPeer* peer,Session& s,const std::map<std::string,
     log("GROWID_CREATE name="+printable(account.name)+" user_id="+std::to_string(account.user_id)+" storage=in-memory");
     return true;
 }
-namespace life_goals { inline void earn(ENetPeer*,Session&,unsigned,int64_t); }
+namespace life_goals {
+inline void earn(ENetPeer*,Session&,unsigned,int64_t);
+inline bool jim_call(int);
+inline void open_number(ENetPeer*,Session&,int,int,int);
+}
 #include "side_systems.hpp"
 #include "commands.hpp"
 #include "progress.hpp"
@@ -598,7 +607,7 @@ static void handle_text(ENetPeer* peer,Session& s,const Options& options,const w
             else for(const auto& message:result.messages) say(peer,message);
             progress::after_result(peer,s,result);
             log("COMMAND "+endpoint(peer)+" "+result.event);
-        } else session_rules::chat(peer,s,text);
+        } else if(!mod_theater::chat(peer,s,text)) session_rules::chat(peer,s,text);
         return;
     }
     if(action=="quit") {
@@ -700,6 +709,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
         s.x=x; s.y=y;
         // Damage flags: 0x40 lava/fire, 0x10000 (1.0). Pool 5, healed after 3 s.
         const auto state_flags=wire::at32(p+16);
+        if(state_flags&(0x40|0x10000)) adventure::on_damage(peer,s);
         if(((state_flags&0x40) && session_rules::damage(s,session_rules::lava_damage))
            || ((state_flags&0x10000) && session_rules::damage(s,1.f))) {
             begin_death(s,"lava");
@@ -714,16 +724,18 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
         if(!s.activity) { log("CLIENT_ACTIVITY after world/spawn (rendering still requires game confirmation)"); s.activity=true; }
         return; // Sender simulates locally; other clients consume the relayed receiver state.
     }
+    if(subtype==3 && n==60 && s.phase==Phase::world && wire::at32(p+24)==32 && adventure::wrench(peer,s,int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)))) return;
     if(subtype==3 && n==60 && s.phase==Phase::world && dialogs::handle_tile(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52))) return;
     if(subtype==3 && n==60 && s.phase==Phase::world && wire::at32(p+24)==32 && wire::at32(p+48)==53 && wire::at32(p+52)==24 && room().game.foreground[2453]==696) {
         const auto flags=room().game.fixture_tiles[2453].flags;
         const auto script=std::string("add_checkbox|checkbox_public|Public|")+((flags&0x80)?"1":"0")+"|\nadd_checkbox|checkbox_silence|Silence|"+((flags&0x200)?"1":"0")+"|\nembed_data|tilex|53\nembed_data|tiley|24\nend_dialog|boombox_edit|Cancel|OK|\n";
         call(peer,{wire::Variant::str("OnDialogRequest"),wire::Variant::str(script)}); return;
     }
+    if(subtype==33 && s.phase==Phase::world && n==60) { side_pet_input(s,p[7],wire::at32(p+48),wire::at32(p+8),wire::at32(p+52)); return; }
     if(subtype==7 && s.phase==Phase::world && n==60) {
         const auto x=wire::at32(p+48),y=wire::at32(p+52);
         if(room().game.foreground[size_t(y*100+x)]==6 && social::near_tile(s,x,y)) world_menu(peer,s);
-        else if(!dialogs::activate(peer,s,x,y) && !families::activate(peer,s,x,y)) social::activate(peer,s,x,y);
+        else if(!dialogs::activate(peer,s,x,y) && !families::activate(peer,s,x,y) && !adventure::activate(peer,s,int(x),int(y))) social::activate(peer,s,x,y);
         return;
     }
     if(subtype==10 && s.phase==Phase::world && n==60) {
@@ -746,8 +758,6 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
     if(subtype==3 && n==60 && s.phase==Phase::world && social::tile_tool(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52),wire::at32(p+16)&16)) return;
     if((subtype==3 || subtype==11) && s.phase==Phase::world && n==60) {
         if(s.respawn_at) return;
-        if(subtype==3 && wire::at32(p+24)==32
-            && life_goals::wrench(peer,s,int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)))) return;
         if(subtype==3 && wire::at32(p+24)==32
             && lock_wrench(peer,s,int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)))) return;
         if(subtype==3 && wire::at32(p+24)==18) {

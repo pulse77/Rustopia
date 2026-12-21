@@ -12,6 +12,7 @@
 #include "fishing.hpp"
 #include "laboratory.hpp"
 #include "side_crafting.hpp"
+#include "side_more.hpp"
 
 static bool within_reach(const Session& s,int x,int y);
 
@@ -32,7 +33,7 @@ inline bool option(const std::string& arg,int& i,int argc,char** argv) {
     else return false;
     return true;
 }
-inline void configure(const wire::Items& items) { names_ref()=&items.names; crafting::materials()=items.materials; }
+inline void configure(const wire::Items& items) { names_ref()=&items.names; crafting::materials()=items.materials; silkworm::seed_colors()=items.seed_colors; }
 
 // Item ids referenced by these systems, checked by name against the 5.63
 // catalog (%LOCALAPPDATA%\Growtopia\cache\items.dat, v27) in --check-items.
@@ -61,6 +62,7 @@ inline unsigned verify_catalog(const std::vector<std::string>& names) {
     unsigned bad=0;
     for(const auto& [id,expected]:catalog_names)
         if(id>=names.size() || names[id]!=expected) { ++bad; log("CATALOG side-system id "+std::to_string(id)+" is not '"+expected+"'"); }
+    bad+=more::verify_catalog(names);
     for(const auto& [id,expected]:crafting::catalog_names)
         if(id>=names.size() || names[id]!=expected) { ++bad; log("CATALOG side-system id "+std::to_string(id)+" is not '"+expected+"'"); }
     return bad;
@@ -451,12 +453,14 @@ inline void on_enter(ENetPeer* peer,Session& s) {
     if(!line.empty()) say(peer,line);
     // Event::NotifyClientOnEnter.
     for(const auto& e:events::manager.active) if(e.world==world) say(peer,events::start_line(e));
+    more::on_enter(peer,s);
     if(moderation::bits(s)&moderation::invisible_bit)
         each_player([&](ENetPeer* p,Session&) { call_target(p,s.id,{V::str("OnInvis"),V::sint(1)}); });
 }
 inline void on_leave(ENetPeer* peer,Session& s) {
     stop_fishing(peer,s,"");
     surgery_left(peer,s);
+    more::on_leave(peer,s);
     entered().erase(s.id);
 }
 inline std::string chat_filter(const Session& s,const std::string& text) {
@@ -468,6 +472,7 @@ inline bool lock_access(const Session& s) {
 }
 inline bool command(ENetPeer* peer,Session& s,const std::string& text) {
     if(moderation::command(peer,s,text)) return true;
+    if(more::command(peer,s,text)) return true;
     std::istringstream in(text);
     std::string cmd, arg; in>>cmd>>arg;
     cmd=lower(cmd);
@@ -531,6 +536,7 @@ inline bool handle_text(ENetPeer* peer,Session& s,const std::map<std::string,std
     const auto world=travel::world();
     if(which=="surgery") return surgery_dialog(peer,s,button);
     if(crafting::handle_text(peer,s,which,f)) return true;
+    if(more::handle_text(peer,s,which,f)) return true;
     if(which=="popup" && button=="start_surgery") {
         const auto id=modern_trade::number(field(f,"netID"));
         Session* patient=nullptr;
@@ -630,6 +636,7 @@ inline bool tile_action(ENetPeer* peer,Session& s,uint32_t item,int x,int y) {
     const auto fg=game.foreground[tile];
     if(item==18 && fishing::active.count(s.id)) { try_catch(peer,s); return true; }
     if(crafting::tile_action(peer,s,item,x,y)) return true;
+    if(more::tile_action(peer,s,item,x,y)) return true;
     if(item==32 && holidays::is_shop_tile(world,tile,fg)) {
         uint64_t remaining=0;
         if(fg==holidays::lockbot_tile) { auto at=holidays::locke_state.lockbots[world][tile]; remaining=at>now_ms()?at-now_ms():0; }
@@ -667,6 +674,7 @@ inline bool tile_action(ENetPeer* peer,Session& s,uint32_t item,int x,int y) {
 }
 inline void on_pickup(ENetPeer* peer,Session& s,uint32_t uid) {
     crafting::on_pickup(peer,s,uid);
+    more::on_pickup(peer,s,uid);
     const auto world=travel::world();
     for(size_t i=0;i<events::manager.active.size();++i) {
         auto& e=events::manager.active[i];
@@ -679,11 +687,12 @@ inline void on_pickup(ENetPeer* peer,Session& s,uint32_t uid) {
     }
 }
 inline std::string wrench_extra(const Session& surgeon,const Session& patient) {
-    if(room().game.foreground[tile_of(patient)]!=surgery::bed) return "";
+    const auto more_extra=more::wrench_extra(surgeon,patient);
+    if(room().game.foreground[tile_of(patient)]!=surgery::bed) return more_extra;
     const auto now=now_ms();
     if(playmod_api::active(key_of(patient),playmod_api::recovering,now) || playmod_api::active(key_of(surgeon),playmod_api::malpractice,now))
-        return "add_textbox|Recovering from surgery...|left|\n";
-    return "add_smalltext|Surgeon Skill: 0|left|\nadd_button|start_surgery|`9Surgery``|noflags|0|0|\n";
+        return "add_textbox|Recovering from surgery...|left|\n"+more_extra;
+    return "add_smalltext|Surgeon Skill: 0|left|\nadd_button|start_surgery|`9Surgery``|noflags|0|0|\n"+more_extra;
 }
 inline void tick(uint64_t now) {
     for(const auto& [key,type]:playmod_api::expire(now)) moderation::unenforce(key,type);
@@ -691,6 +700,7 @@ inline void tick(uint64_t now) {
     tick_holidays(now);
     tick_fishing(now);
     crafting::tick(now);
+    more::tick(now);
     // WorldRatingManager prompt after 32 minutes in a categorised world without lock access.
     for(const auto& o:online()) {
         if(prompted.count(o.s->id) || seconds_in_world(*o.s,now)<ratings::prompt_seconds) continue;
@@ -709,5 +719,7 @@ static bool side_forced_world(const Session& s,const std::string& name) {
 }
 static void side_on_enter(ENetPeer* peer,Session& s) { side::on_enter(peer,s); }
 static void side_on_leave(ENetPeer* peer,Session& s) { side::on_leave(peer,s); }
+static void side_on_death(Session& s) { more::on_death(s); }
+static bool side_use_door(ENetPeer* peer,Session& s,unsigned index) { return more::use_door(peer,s,index); }
 static std::string side_wrench_extra(const Session& surgeon,const Session& patient) { return side::wrench_extra(surgeon,patient); }
 static std::string side_chat_filter(const Session& s,const std::string& text) { return side::chat_filter(s,text); }

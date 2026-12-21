@@ -8,8 +8,9 @@
 namespace laboratory {
 constexpr uint8_t lab_type=39;
 inline bool matches(int want,uint16_t item) {
-    if(want==-1) return item>=2684 && item<=2694 && item%2==0; // CHEM*
-    if(want==-2) return item==1742 || item==2702;                // X*
+    // LabRecipe::Matches
+    if(want==-1) return item==1742 || item==2702;                // X*
+    if(want==-2) return item>=2684 && item<=2694 && item%2==0; // CHEM*
     return want==int(item);
 }
 struct Mix { std::string bubble; uint16_t output=0; unsigned count=0; };

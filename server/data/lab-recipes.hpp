@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Generated from docs/research/server-parity/side-systems.md (Laboratory recipe table,
-// LabRecipe entries in the Laboratory constructor). -1 = any CHEM* (even ids 2684..2694), -2 = X* (1742 or 2702).
+// LabRecipe entries in the Laboratory constructor). -1 = X* (1742 or 2702), -2 = any CHEM* (even ids 2684..2694).
 #pragma once
 namespace lab_data {
 struct Recipe { int out, out_count; int in[3]; int count[3]; };

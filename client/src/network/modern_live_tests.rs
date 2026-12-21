@@ -528,7 +528,9 @@ fn modern559_live_private_fixture_gameplay() {
     std::thread::sleep(Duration::from_millis(150));
     c.poll();
     assert!(c.session.dialog.as_ref().is_some_and(|d| d.store));
-    assert_eq!(c.session.gems, 25);
+    // Breaking a block has a 1 in 20 chance of a bonus gem, so 25 is only the minimum.
+    let gems = c.session.gems;
+    assert!(gems >= 25);
     let before = [12, 20].map(|id| c.session.inventory.quantity(id));
     c.session.browse_store("itempack").unwrap();
     wait(&mut c, "pack offer", |s| {
@@ -540,7 +542,7 @@ fn modern559_live_private_fixture_gameplay() {
     });
     c.session.browse_store("door_pack").unwrap();
     wait(&mut c, "pack purchase", |s| {
-        s.gems == 10
+        s.gems == gems - 15
             && s.console.iter().any(|l| {
                 l.starts_with("You've purchased the `oDoor And Sign Hello Pack`` for `$15`` Gems.")
             })
@@ -551,7 +553,7 @@ fn modern559_live_private_fixture_gameplay() {
             l == "You can't afford the `oDoor And Sign Hello Pack``!  You're `$5`` Gems short."
         })
     });
-    assert_eq!(c.session.gems, 10);
+    assert_eq!(c.session.gems, gems - 15);
     assert_eq!(
         [12, 20].map(|id| c.session.inventory.quantity(id)),
         before.map(|n| n + 1)

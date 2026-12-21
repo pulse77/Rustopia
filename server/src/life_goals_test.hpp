@@ -88,7 +88,7 @@ inline void life_goal_dialog_test() {
         && page.find("add_button_with_icon|finish2|`$Turn In``|noflags|2322||")!=std::string::npos
         && page.find("`3Gem Goal:`` Smash 1000 rarity of blocks (0/1000), for 1-50 Gems``")!=std::string::npos
         && page.find("end_dialog|phonecall|Hang Up||")!=std::string::npos,"Crazy Jim goals page");
-    check_goal(dial_page(1,2).find("add_text_input|dial|Phone #||5|\nend_dialog|phonecall|Hang Up|Dial|")!=std::string::npos
+    check_goal(jim_call(12345) && jim_call(-4) && jim_call(-29) && !jim_call(53785) && !jim_call(-2) && !jim_call(-1)
         && jim_page(1,2).find("add_button|chc1|Goals|noflags|0|0|")!=std::string::npos,"telephone pages");
     // Claiming: XP goal of level 0 gives 0*100 XP clamped to 1.
     std::mt19937 r{3};

@@ -213,6 +213,9 @@ static void side_test_laboratory() {
     world.foreground[2410]=912;
     std::tm clock{}; clock.tm_hour=12;
     gameplay::Result r;
+    side_check(laboratory::matches(-1,1742) && laboratory::matches(-1,2702) && !laboratory::matches(-1,2684)
+               && laboratory::matches(-2,2684) && laboratory::matches(-2,2694) && !laboratory::matches(-2,2685) && !laboratory::matches(-2,1742),
+               "X* and CHEM* wildcards (LabRecipe::Matches)");
     auto mix=laboratory::process(world,r,10,24,clock);
     side_check(mix.bubble=="I need 3 ingredients!","needs three stacks");
     world.spawn_at(r,320,768,914,20); world.spawn_at(r,324,770,920,5); world.spawn_at(r,326,772,922,2);
@@ -239,5 +242,6 @@ static void side_self_test() {
     side_test_fishing();
     side_test_laboratory();
     crafting_self_test();
+    more::self_test();
     std::cout<<"side-system self-test passed\n";
 }

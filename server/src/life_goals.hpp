@@ -239,15 +239,6 @@ inline std::string jim_page(int x,int y) {
         +"add_textbox|HEEEEYYY there Growtopian! I'm Crazy Jim, and my quests are so crazy they're KERRRRAAAAZZY!! And that is clearly very crazy, so please, be cautious around them.|left|\n"
         +choice(0,"Daily Quest")+choice(1,"Goals")+choice(2,"Epic Quests")+choice(3,"Biweekly Soul Quests")+hang_up();
 }
-inline std::string dial_page(int x,int y) {
-    return page_head("Telephone",telephone,x,y,-2)
-        +"add_textbox|Dial a number to call somebody in Growtopia. Phone numbers have 5 digits. Most numbers are not in service!|left|\n"
-         "add_text_input|dial|Phone #||5|\nend_dialog|phonecall|Hang Up|Dial|\n";
-}
-inline std::string disconnected_page(int x,int y) {
-    return page_head("Telephone",774,x,y,-1)
-        +"add_textbox|The number you have tried to reach is disconnected. Please check yourself before you wreck yourself.|left|\n"+hang_up();
-}
 inline std::string give_up_page(const Session& s,unsigned slot,int x,int y) {
     return page_head("Crazy Jim Believes In You!",jim_icon,x,y,-10)
         +"add_smalltext|What? Give up? Come on, you can do it!  Well, if I can't convince you to stick to your dreams, I guess you can give up on this one... but I won't give you a replacement goal until tomorrow! It will be impossible to complete today's Growtoken goal without 3 goals.|left|\n"
@@ -316,22 +307,20 @@ inline bool reach(const Session& s,int x,int y) {
 inline void show(ENetPeer* peer,const std::string& page) {
     call(peer,{wire::Variant::str("OnDialogRequest"),wire::Variant::str(page)});
 }
-// Wrench on a Telephone (ClientDialog::OnUseTelephone @006960a0).
-inline bool wrench(ENetPeer* peer,Session& s,int x,int y) {
-    if(x<0 || y<0 || x>=100 || y>=60 || room().game.foreground[size_t(y*100+x)]!=telephone) return false;
-    if(!reach(s,x,y)) { side::bubble(peer,s.id,"The phone cord doesn't reach that far!"); return true; }
-    show(peer,dial_page(x,y));
-    return true;
+// Crazy Jim's pages of the call table (Telephone::Telephone @006f0b50). The Telephone
+// itself and every other number are in salesman.hpp, which hands these pages over here.
+inline bool jim_call(int number) {
+    return number==jim_number || number==-3 || number==-4 || number==-5 || number==-29 || (number<=-10 && number>=-12);
 }
 inline void open_number(ENetPeer* peer,Session& s,int number,int x,int y) {
     if(number==jim_number) show(peer,jim_page(x,y));
-    else if(number==-4) show(peer,goals_page(s,x,y));
-    else show(peer,disconnected_page(x,y)); // [S] Sales-Man (53785) and other services are not implemented
+    else show(peer,goals_page(s,x,y));
 }
 // HandleCallClick @006f5360 (dialog "phonecall").
 inline bool phone_reply(ENetPeer* peer,Session& s,const std::map<std::string,std::string>& f) {
     auto get=[&](const char* k) { auto it=f.find(k); return it==f.end()?std::string():it->second; };
     const int x=std::atoi(get("tilex").c_str()), y=std::atoi(get("tiley").c_str()), num=std::atoi(get("num").c_str());
+    if(!jim_call(num)) return false; // salesman.hpp
     if(x<0 || y<0 || x>=100 || y>=60 || room().game.foreground[size_t(y*100+x)]!=telephone) return true;
     if(!reach(s,x,y)) { side::bubble(peer,s.id,"The phone cord doesn't reach that far!"); return true; }
     const auto button=get("buttonClicked");
@@ -339,18 +328,6 @@ inline bool phone_reply(ENetPeer* peer,Session& s,const std::map<std::string,std
         if(button.rfind(prefix,0)!=0 || button.size()!=prefix.size()+1) return -1;
         const int n=button.back()-'0'; return n>=0 && n<3?n:-1;
     };
-    if(button.empty() && f.count("dial")) {
-        auto dial=get("dial");
-        std::string lowered=dial; for(char& c:lowered) c=char(std::tolower(static_cast<unsigned char>(c)));
-        if(lowered=="crazy jim") { open_number(peer,s,jim_number,x,y); return true; }
-        if(dial.empty() || !std::all_of(dial.begin(),dial.end(),[](unsigned char c){return std::isdigit(c);})) {
-            side::bubble(peer,s.id,"Phone numbers are NUMBERS."); return true;
-        }
-        if(dial.size()!=5) { side::bubble(peer,s.id,"Phone numbers have 5 digits, try harder!"); return true; }
-        if(dial[0]=='0') { side::bubble(peer,s.id,"That's not a real phone number."); return true; } // [I] leading zero
-        open_number(peer,s,std::atoi(dial.c_str()),x,y);
-        return true;
-    }
     if(button.rfind("chc",0)==0) {
         const int c=std::atoi(button.c_str()+3);
         if(num==jim_number && c==1) open_number(peer,s,-4,x,y);

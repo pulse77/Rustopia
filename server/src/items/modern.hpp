@@ -10,6 +10,7 @@ struct Record {
     uint8_t action, material, collision, durability, clothing, max_amount;
     uint16_t ingredients[2];
     uint32_t reset_seconds, grow_seconds;
+    uint32_t seed_color; // raw u32 of the seed appearance's first colour (WormSystem::EatColors)
 };
 
 inline Record read_record(wire::Reader& r, uint32_t id) {
@@ -36,7 +37,9 @@ inline Record read_record(wire::Reader& r, uint32_t id) {
     skip_string(); // extra file
     r.skip(8);
     for (int i = 0; i < 4; ++i) skip_string(); // pet strings
-    r.skip(12); // seed appearance
+    r.skip(4); // seed appearance: base, overlay, tree base, tree leaves
+    item.seed_color = r.u32();
+    r.skip(4); // seed overlay colour
     item.ingredients[0] = r.u16();
     item.ingredients[1] = r.u16();
     item.grow_seconds = r.u32();
