@@ -10371,74 +10371,74 @@ ItemIdImgElement	OnResize	0x140e1ba40				0
 ItemIdImgElement	~ItemIdImgElement	0x140e1aa60				0		
 ItemIdRenderAction	ExecuteOn	0x1410b0970	0x140a9a7f0			0		
 ItemIdRenderActionInfo	Create	0x141057c60				0		
-ItemInfo	CalculateGrowImagesAndColors	0x140ca4ad0	0x140674290	0x1402752f8?		0		
-ItemInfo	CanBeBombed	0x140c8d510				0		
-ItemInfo	CheckItemForUpdates	0x140c8d900	0x14065a490			0		
-ItemInfo	ComputeSomething	0x140ca4bb0	0x140674370	0x1402761f4		0		
-ItemInfo	FishIsMountable	0x140c8f240				0		
-ItemInfo	GetBalloonBunnyHatTypes	0x140c8f9d0				0		
-ItemInfo	GetBaseName	0x140c8ffd0	0x14065cdf0	0x140272220	cited	8	dialog.rs:630 parse_for_profile; inventory.rs:357 sort_priority; world_hud.rs:345 selection_base_name; world_hud.rs:385 selection_base_name	
-ItemInfo	GetCarItemTypes	0x140c90b20	0x14065df90			0		
-ItemInfo	GetDeadlyBlocksWithEffectsOnDeath	0x140c919c0				0		
-ItemInfo	GetEffectTimeMS	0x140cc6580				0		
-ItemInfo	GetFishItemStringWithCount	0x140c91ae0	0x14065f160	0x1402726ac?		0		
-ItemInfo	GetFlag2	0x140cdf310				0		
-ItemInfo	GetFoodBuffItems	0x140c91dd0		0x140274730		0		
-ItemInfo	GetGhostCaptureItemTypes	0x140c92380				0		
-ItemInfo	GetGhostCaptureNPCTypes	0x140c924a0				0		
-ItemInfo	GetHorseItemTypes	0x140c92700	0x140660200	0x140273c50		0		
-ItemInfo	GetInventorySortPriority	0x140c933a0	0x140660ea0	0x140272c38	cited	4	inventory.rs:291 sort; inventory.rs:350 sort_priority	
-ItemInfo	GetItemStringWithCount	0x140c93dc0	0x140661990 0x140661cf0?			0		
-ItemInfo	GetMadHatTypes	0x140c94c50	0x140662bf0?	0x140274478?		0		
-ItemInfo	GetMaxTilesToLock	0x140c94ec0				0		
-ItemInfo	GetMotorcycleItemTypes	0x140c94ed0				0		
-ItemInfo	GetNPCTypeForItemIDMap	0x140c95170	0x140663910?			0		
-ItemInfo	GetNonDisguisableBackgroundBlockIDs	0x140c953b0				0		
-ItemInfo	GetNonDisguisableBackgroundBlockTypes	0x140c95420				0		
-ItemInfo	GetNonDisguisableBlockIDs	0x140c956c0				0		
-ItemInfo	GetNonDisguisableBlockTypes	0x140c95730				0		
-ItemInfo	GetNonDisguisableCollisionTypes	0x140c957f0				0		
-ItemInfo	GetPunchType	0x140c958b0	0x1406647d0			0		
-ItemInfo	GetQuestFish	0x140c95b10	0x140664a30	0x14027490c		0		
-ItemInfo	GetQuestFishingBlock	0x140c95f90	0x140664eb0	0x140274afc?		0		
-ItemInfo	GetRandomBalloonBunnyHatType	0x140c965d0				0		
-ItemInfo	GetRandomMadHatType	0x140c968c0				0		
-ItemInfo	GetRoleRequiredLevel	0x140c96b10		0x1402750e8		0		
-ItemInfo	GetRoleRequiredType	0x140c96c40				0		
-ItemInfo	GetSecondsToBloom	0x140cca1a0				0		
-ItemInfo	GetSeedName	0x140c96dc0				0		
-ItemInfo	GetStarTool	0x140c96e60				0		
-ItemInfo	GetStartopiaTools	0x140c971e0				0		
-ItemInfo	GetSuckBarParticleTypeForNPCTypeMap	0x140c97560				0		
-ItemInfo	GetSuckDotParticleTypeForNPCTypeMap	0x140c977a0				0		
-ItemInfo	GetSurgeryItems	0x140c979e0	0x140667310	0x140274ec8		0		
-ItemInfo	GetTreeName	0x140c97e90	0x1406677c0	0x140272aa0		0		
-ItemInfo	HasExtraSlot	0x140c981f0	0x140667aa0?			0		
-ItemInfo	HasItemEffect	0x140ca4bd0				0		
-ItemInfo	HasLineOfSightRestriction	0x140c98220				0		
-ItemInfo	HasPlayModAndItemEffect	0x140ca4c10				0		
-ItemInfo	IsBCapes	0x140c98cb0	0x1406685e0	0x14027220c		0		
-ItemInfo	IsCrab	0x140c98e70				0		
-ItemInfo	IsCurrencyType	0x140c98ed0	0x140668800?	0x14028ad98?	cited	4	inventory.rs:4 -; inventory.rs:429 currency; inventory.rs:463 update_quick_slots_with_used_item; inventory.rs:747 pearls_are_a_currency_and_the_list_stops_at_477_stacks	
-ItemInfo	IsDashRegionItem	0x140c99070				0		
-ItemInfo	IsEditable	0x140c99200	0x140668a30		cited	1	interaction.rs:160 tile_editable	
-ItemInfo	IsElepant	0x140c99210	0x140668a40	0x1402721c0?		0		
-ItemInfo	IsGauntlet	0x140c993b0	0x140668bd0?			0		
-ItemInfo	IsHellFireHorns	0x140c99690	0x140668c90			0		
-ItemInfo	IsKnightShield	0x140c99f30				0		
-ItemInfo	IsMaladyEffectItems	0x140c9a000				0		
-ItemInfo	IsNeedToCheckDungeonFlag	0x140c9a360	0x1406696b0			0		
-ItemInfo	IsPowerGauntlet	0x140c9a3b0				0		
-ItemInfo	IsSacrificialWell	0x140c9a490				0		
-ItemInfo	IsScim	0x140c9a4a0	0x1406697f0?			0		
-ItemInfo	IsShoulderGauntlet	0x140c9a530				0		
-ItemInfo	IsStorageBoxExtreme	0x140c9a940	0x140669cd0			0		
-ItemInfo	IsUnlimited	0x140c9ac30				0		
-ItemInfo	ItemInfo	0x140c88a60	0x140655a80? 0x140656510? 0x140673bc0?			0		
-ItemInfo	Serialize	0x140ca4c60	0x140674440	0x1402753f4		0		
-ItemInfo	SetFlag2	0x140ca1380				0		
-ItemInfo	operator=	0x140c8aac0	0x1406578b0?			0		
-ItemInfo	~ItemInfo	0x140c8a4b0				0		
+ItemInfo	CalculateGrowImagesAndColors	0x140ca4ad0	0x140674290	0x1402752f8?	partial	0		5.43 0x140ca4ad0 / 5.63 0x140674290: tree and seed colours from items.dat (tile_visuals.rs); grow image selection compared only statically (review 2026-12-21, static)
+ItemInfo	CanBeBombed	0x140c8d510			missing	0		5.43 0x140c8d510 / 5.63 unmatched: bombs: the server decides; client-side preview only (review 2026-12-21, static)
+ItemInfo	CheckItemForUpdates	0x140c8d900	0x14065a490		n/a	0		5.43 0x140c8d900 / 5.63 0x14065a490: item-data download refresh; the client validates items.dat by hash at login (review 2026-12-21, static)
+ItemInfo	ComputeSomething	0x140ca4bb0	0x140674370	0x1402761f4	n/a	0		5.43 0x140ca4bb0 / 5.63 0x140674370: unnamed hash helper used by the item-data loader (review 2026-12-21, static)
+ItemInfo	FishIsMountable	0x140c8f240			missing	0		5.43 0x140c8f240 / 5.63 unmatched: fish mounts: needs avatar render objects (review 2026-12-21, static)
+ItemInfo	GetBalloonBunnyHatTypes	0x140c8f9d0			missing	0		5.43 0x140c8f9d0 / 5.63 unmatched: hat render effects: needs avatar render objects (review 2026-12-21, static)
+ItemInfo	GetBaseName	0x140c8ffd0	0x14065cdf0	0x140272220	covered	8	dialog.rs:630 parse_for_profile; inventory.rs:357 sort_priority; world_hud.rs:345 selection_base_name; world_hud.rs:385 selection_base_name	5.43 0x140c8ffd0 / 5.63 0x14065cdf0: item names (8 Rust citations) (review 2026-12-21, static)
+ItemInfo	GetCarItemTypes	0x140c90b20	0x14065df90		missing	0		5.43 0x140c90b20 / 5.63 0x14065df90: vehicle mounts: needs avatar render objects (review 2026-12-21, static)
+ItemInfo	GetDeadlyBlocksWithEffectsOnDeath	0x140c919c0			missing	0		5.43 0x140c919c0 / 5.63 unmatched: death effects: needs the particle subsystem (review 2026-12-21, static)
+ItemInfo	GetEffectTimeMS	0x140cc6580			missing	0		5.43 0x140cc6580 / 5.63 unmatched: item effect durations: needs the playmod/effect timer UI (review 2026-12-21, static)
+ItemInfo	GetFishItemStringWithCount	0x140c91ae0	0x14065f160	0x1402726ac?	missing	0		5.43 0x140c91ae0 / 5.63 0x14065f160: fishing: needs the fishing subsystem (review 2026-12-21, static)
+ItemInfo	GetFlag2	0x140cdf310			covered	0		5.43 0x140cdf310 / 5.63 unmatched: items.rs extension_v9 word 0 (flags2) (review 2026-12-21, static)
+ItemInfo	GetFoodBuffItems	0x140c91dd0		0x140274730	missing	0		5.43 0x140c91dd0 / 5.63 unmatched: food buffs: needs the playmod/effect timer UI (review 2026-12-21, static)
+ItemInfo	GetGhostCaptureItemTypes	0x140c92380			missing	0		5.43 0x140c92380 / 5.63 unmatched: ghost capture: needs the NPC subsystem (review 2026-12-21, static)
+ItemInfo	GetGhostCaptureNPCTypes	0x140c924a0			missing	0		5.43 0x140c924a0 / 5.63 unmatched: ghost capture: needs the NPC subsystem (review 2026-12-21, static)
+ItemInfo	GetHorseItemTypes	0x140c92700	0x140660200	0x140273c50	missing	0		5.43 0x140c92700 / 5.63 0x140660200: mounts: needs avatar render objects (review 2026-12-21, static)
+ItemInfo	GetInventorySortPriority	0x140c933a0	0x140660ea0	0x140272c38	covered	4	inventory.rs:291 sort; inventory.rs:350 sort_priority	5.43 0x140c933a0 / 5.63 0x140660ea0: inventory.rs sort (4 citations) (review 2026-12-21, static)
+ItemInfo	GetItemStringWithCount	0x140c93dc0	0x140661990 0x140661cf0?		missing	0		5.43 0x140c93dc0 / 5.63 0x140661990 0x140661cf0?: item text with count for dialogs: needs the dialogs that use it (review 2026-12-21, static)
+ItemInfo	GetMadHatTypes	0x140c94c50	0x140662bf0?	0x140274478?	missing	0		5.43 0x140c94c50 / 5.63 0x140662bf0?: hat render effects: needs avatar render objects (review 2026-12-21, static)
+ItemInfo	GetMaxTilesToLock	0x140c94ec0			missing	0		5.43 0x140c94ec0 / 5.63 unmatched: lock area sizes for the client-side lock preview; areas come from the server (ApplyLockFromGamePacket) (review 2026-12-21, static)
+ItemInfo	GetMotorcycleItemTypes	0x140c94ed0			missing	0		5.43 0x140c94ed0 / 5.63 unmatched: vehicle mounts: needs avatar render objects (review 2026-12-21, static)
+ItemInfo	GetNPCTypeForItemIDMap	0x140c95170	0x140663910?		missing	0		5.43 0x140c95170 / 5.63 0x140663910?: NPCs: needs the NPC subsystem (review 2026-12-21, static)
+ItemInfo	GetNonDisguisableBackgroundBlockIDs	0x140c953b0			missing	0		5.43 0x140c953b0 / 5.63 unmatched: disguises: new subsystem (review 2026-12-21, static)
+ItemInfo	GetNonDisguisableBackgroundBlockTypes	0x140c95420			missing	0		5.43 0x140c95420 / 5.63 unmatched: disguises: new subsystem (review 2026-12-21, static)
+ItemInfo	GetNonDisguisableBlockIDs	0x140c956c0			missing	0		5.43 0x140c956c0 / 5.63 unmatched: disguises: new subsystem (review 2026-12-21, static)
+ItemInfo	GetNonDisguisableBlockTypes	0x140c95730			missing	0		5.43 0x140c95730 / 5.63 unmatched: disguises: new subsystem (review 2026-12-21, static)
+ItemInfo	GetNonDisguisableCollisionTypes	0x140c957f0			missing	0		5.43 0x140c957f0 / 5.63 unmatched: disguises: new subsystem (review 2026-12-21, static)
+ItemInfo	GetPunchType	0x140c958b0	0x1406647d0		missing	0		5.43 0x140c958b0 / 5.63 0x1406647d0: 5.63 1406647d0, called only by AvROState::Init and AvatarRenderObject::LoadAvroPunchType: punch effect render objects. The punch type itself arrives in the avatar state packet (session.rs). Needs the avatar render-object subsystem (review 2026-12-21, static)
+ItemInfo	GetQuestFish	0x140c95b10	0x140664a30	0x14027490c	missing	0		5.43 0x140c95b10 / 5.63 0x140664a30: fishing quests: needs the fishing subsystem (review 2026-12-21, static)
+ItemInfo	GetQuestFishingBlock	0x140c95f90	0x140664eb0	0x140274afc?	missing	0		5.43 0x140c95f90 / 5.63 0x140664eb0: fishing quests: needs the fishing subsystem (review 2026-12-21, static)
+ItemInfo	GetRandomBalloonBunnyHatType	0x140c965d0			missing	0		5.43 0x140c965d0 / 5.63 unmatched: hat render effects: needs avatar render objects (review 2026-12-21, static)
+ItemInfo	GetRandomMadHatType	0x140c968c0			missing	0		5.43 0x140c968c0 / 5.63 unmatched: hat render effects: needs avatar render objects (review 2026-12-21, static)
+ItemInfo	GetRoleRequiredLevel	0x140c96b10		0x1402750e8	missing	0		5.43 0x140c96b10 / 5.63 unmatched: roles (farmer, builder...): needs the role subsystem (review 2026-12-21, static)
+ItemInfo	GetRoleRequiredType	0x140c96c40			missing	0		5.43 0x140c96c40 / 5.63 unmatched: roles (farmer, builder...): needs the role subsystem (review 2026-12-21, static)
+ItemInfo	GetSecondsToBloom	0x140cca1a0			covered	0		5.43 0x140cca1a0 / 5.63 unmatched: 5.43 getter of ItemInfo+0xd4 (the grow time); Rust TreeGrowth::fraction uses the items.dat grow time (review 2026-12-21, static)
+ItemInfo	GetSeedName	0x140c96dc0			missing	0		5.43 0x140c96dc0 / 5.63 unmatched: seed tooltip text: needs the tile info popup (review 2026-12-21, static)
+ItemInfo	GetStarTool	0x140c96e60			missing	0		5.43 0x140c96e60 / 5.63 unmatched: Startopia: needs that subsystem (review 2026-12-21, static)
+ItemInfo	GetStartopiaTools	0x140c971e0			missing	0		5.43 0x140c971e0 / 5.63 unmatched: Startopia: needs that subsystem (review 2026-12-21, static)
+ItemInfo	GetSuckBarParticleTypeForNPCTypeMap	0x140c97560			missing	0		5.43 0x140c97560 / 5.63 unmatched: ghost capture: needs the NPC and particle subsystems (review 2026-12-21, static)
+ItemInfo	GetSuckDotParticleTypeForNPCTypeMap	0x140c977a0			missing	0		5.43 0x140c977a0 / 5.63 unmatched: ghost capture: needs the NPC and particle subsystems (review 2026-12-21, static)
+ItemInfo	GetSurgeryItems	0x140c979e0	0x140667310	0x140274ec8	missing	0		5.43 0x140c979e0 / 5.63 0x140667310: surgery: needs the surgery subsystem (review 2026-12-21, static)
+ItemInfo	GetTreeName	0x140c97e90	0x1406677c0	0x140272aa0	missing	0		5.43 0x140c97e90 / 5.63 0x1406677c0: tree tooltip text: needs the tile info popup (review 2026-12-21, static)
+ItemInfo	HasExtraSlot	0x140c981f0	0x140667aa0?		missing	0		5.43 0x140c981f0 / 5.63 0x140667aa0?: extra clothing slots: needs that subsystem (review 2026-12-21, static)
+ItemInfo	HasItemEffect	0x140ca4bd0			missing	0		5.43 0x140ca4bd0 / 5.63 unmatched: item effects: needs the playmod/effect timer UI (review 2026-12-21, static)
+ItemInfo	HasLineOfSightRestriction	0x140c98220			missing	0		5.43 0x140c98220 / 5.63 unmatched: darkness and line of sight: new subsystem (see WorldRenderer::HandleLighting) (review 2026-12-21, static)
+ItemInfo	HasPlayModAndItemEffect	0x140ca4c10			missing	0		5.43 0x140ca4c10 / 5.63 unmatched: item effects: needs the playmod/effect timer UI (review 2026-12-21, static)
+ItemInfo	IsBCapes	0x140c98cb0	0x1406685e0	0x14027220c	missing	0		5.43 0x140c98cb0 / 5.63 0x1406685e0: cape render effects: needs avatar render objects (review 2026-12-21, static)
+ItemInfo	IsCrab	0x140c98e70			missing	0		5.43 0x140c98e70 / 5.63 unmatched: render effects: needs avatar render objects (review 2026-12-21, static)
+ItemInfo	IsCurrencyType	0x140c98ed0	0x140668800?	0x14028ad98?	covered	4	inventory.rs:4 -; inventory.rs:429 currency; inventory.rs:463 update_quick_slots_with_used_item; inventory.rs:747 pearls_are_a_currency_and_the_list_stops_at_477_stacks	5.43 0x140c98ed0 / 5.63 0x140668800?: inventory.rs currency (gems 112, 12250) (review 2026-12-21, static)
+ItemInfo	IsDashRegionItem	0x140c99070			missing	0		5.43 0x140c99070 / 5.63 unmatched: dash regions: needs that movement mode (review 2026-12-21, static)
+ItemInfo	IsEditable	0x140c99200	0x140668a30		covered	1	interaction.rs:160 tile_editable	5.43 0x140c99200 / 5.63 0x140668a30: interaction.rs tile_editable (review 2026-12-21, static)
+ItemInfo	IsElepant	0x140c99210	0x140668a40	0x1402721c0?	missing	0		5.43 0x140c99210 / 5.63 0x140668a40: mount render effects: needs avatar render objects (review 2026-12-21, static)
+ItemInfo	IsGauntlet	0x140c993b0	0x140668bd0?		missing	0		5.43 0x140c993b0 / 5.63 0x140668bd0?: hand render effects: needs avatar render objects (review 2026-12-21, static)
+ItemInfo	IsHellFireHorns	0x140c99690	0x140668c90		missing	0		5.43 0x140c99690 / 5.63 0x140668c90: hat render effects: needs avatar render objects (review 2026-12-21, static)
+ItemInfo	IsKnightShield	0x140c99f30			missing	0		5.43 0x140c99f30 / 5.63 unmatched: render effects: needs avatar render objects (review 2026-12-21, static)
+ItemInfo	IsMaladyEffectItems	0x140c9a000			missing	0		5.43 0x140c9a000 / 5.63 unmatched: maladies: needs the playmod/effect timer UI (review 2026-12-21, static)
+ItemInfo	IsNeedToCheckDungeonFlag	0x140c9a360	0x1406696b0		missing	0		5.43 0x140c9a360 / 5.63 0x1406696b0: dungeons: needs the dungeon subsystem (review 2026-12-21, static)
+ItemInfo	IsPowerGauntlet	0x140c9a3b0			missing	0		5.43 0x140c9a3b0 / 5.63 unmatched: render effects: needs avatar render objects (review 2026-12-21, static)
+ItemInfo	IsSacrificialWell	0x140c9a490			missing	0		5.43 0x140c9a490 / 5.63 unmatched: sacrificial well dialog: needs that dialog (review 2026-12-21, static)
+ItemInfo	IsScim	0x140c9a4a0	0x1406697f0?		missing	0		5.43 0x140c9a4a0 / 5.63 0x1406697f0?: weapon render effects: needs avatar render objects (review 2026-12-21, static)
+ItemInfo	IsShoulderGauntlet	0x140c9a530			missing	0		5.43 0x140c9a530 / 5.63 unmatched: render effects: needs avatar render objects (review 2026-12-21, static)
+ItemInfo	IsStorageBoxExtreme	0x140c9a940	0x140669cd0		missing	0		5.43 0x140c9a940 / 5.63 0x140669cd0: storage box dialog: needs that dialog (review 2026-12-21, static)
+ItemInfo	IsUnlimited	0x140c9ac30			missing	0		5.43 0x140c9ac30 / 5.63 unmatched: unlimited-use items: needs the consumables UI (review 2026-12-21, static)
+ItemInfo	ItemInfo	0x140c88a60	0x140655a80? 0x140656510? 0x140673bc0?		n/a	0		5.43 0x140c88a60 / 5.63 0x140655a80? 0x140656510? 0x140673bc0?: constructor (review 2026-12-21, static)
+ItemInfo	Serialize	0x140ca4c60	0x140674440	0x1402753f4	covered	0		5.43 0x140ca4c60 / 5.63 0x140674440: items.rs items.dat reader (modern formats checked against the supplied items.dat) (review 2026-12-21, static)
+ItemInfo	SetFlag2	0x140ca1380			n/a	0		5.43 0x140ca1380 / 5.63 unmatched: item-data editing (review 2026-12-21, static)
+ItemInfo	operator=	0x140c8aac0	0x1406578b0?		n/a	0		5.43 0x140c8aac0 / 5.63 0x1406578b0?: Rust Clone (review 2026-12-21, static)
+ItemInfo	~ItemInfo	0x140c8a4b0			n/a	0		5.43 0x140c8a4b0 / 5.63 unmatched: destructor (review 2026-12-21, static)
 ItemInfoManager	ActivatePlaymod	0x140c8b780				0		
 ItemInfoManager	BuildGraphvizDotFile	0x140c8b7d0	0x1410c4d40?	0x14027a068		0		
 ItemInfoManager	CalculateRarityForAllItems	0x140c8d280		0x140279414		0		
