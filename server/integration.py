@@ -67,6 +67,17 @@ def run(server, client, root, case):
                 raise RuntimeError(f"server exited with status {process.returncode}")
 
 
+failures = []
+
+
+def attempt(server, client, root, case):
+    try:
+        run(server, client, root, case)
+    except (RuntimeError, subprocess.SubprocessError, OSError) as error:
+        failures.append(case)
+        print(error, flush=True)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("client", type=Path)
@@ -86,9 +97,11 @@ if __name__ == "__main__":
         if not case.isidentifier():
             parser.error("expected a test function name")
         with tempfile.TemporaryDirectory() as tmp:
-            run(options.server, options.client, Path(tmp), case)
+            attempt(options.server, options.client, Path(tmp), case)
     if not options.case:
         with tempfile.TemporaryDirectory() as tmp:
             for case in ("revised_server_before_restart", "revised_server_after_restart",
                          "account_create", "account_restore"):
-                run(options.server, options.client, Path(tmp), case)
+                attempt(options.server, options.client, Path(tmp), case)
+    print("failed: " + ", ".join(failures) if failures else "all cases passed", flush=True)
+    raise SystemExit(bool(failures))
