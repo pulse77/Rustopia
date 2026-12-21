@@ -362,6 +362,8 @@ int main(int argc, char** argv) {
         side::configure(items);
         if(side::verify_catalog(items.names)) throw std::runtime_error("Side-system item ids do not match the catalog");
         if(families::verify_catalog(items.names)) throw std::runtime_error("Tile-family item ids do not match the catalog");
+        if(cooking::verify_catalog(items.names) || steam::verify_catalog(items.names)) throw std::runtime_error("Cooking or steam item ids do not match the catalog");
+        cooking::configure(items);
         log("Catalog v"+std::to_string(items.version)+" records="+std::to_string(items.count)
             +" hash="+std::to_string(items.checksum)+" recipes="+std::to_string(worlds.base.splice_recipes.size())
             +" clothing-mods="+std::to_string(character_state::grants.size())+"/"
@@ -468,6 +470,8 @@ int main(int argc, char** argv) {
         }
         side::tick(now);
         families::tick(now);
+        cooking::tick(now);
+        steam::tick(now);
         for(auto& [peer,session]:sessions) {
             if(session.phase!=Phase::world || peer->state!=ENET_PEER_STATE_CONNECTED) continue;
             auto& ping=pings[peer];
