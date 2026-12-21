@@ -208,7 +208,12 @@ inline Online* find_by_id(uint32_t id,std::vector<Online>& list) {
     for(auto& o:list) if(o.s->id==id) return &o;
     return nullptr;
 }
-inline uint64_t surgery_mod_ms() { return holidays::active(holidays::surgery_day)?5*60000:60*60000; } // private durations
+// PlayModManager::AddItemMod @007ef7e0: both effects last a quarter as long on Surgery Day.
+inline void surgery_mod(const Session& s,uint16_t type) {
+    uint64_t seconds=type==playmod_api::recovering?14400:3600;
+    if(holidays::active(holidays::surgery_day)) seconds/=4;
+    playmod_api::apply(key_of(s),type,seconds*1000,now_ms());
+}
 inline void surgery_exit(surgery::Active& a) {
     if(a.patient) return;
     in_room(a.world,[&] {
@@ -222,14 +227,12 @@ inline void surgery_exit(surgery::Active& a) {
 inline void surgery_fail(ENetPeer* peer,Session& surgeon,surgery::Active a,const std::string& text) {
     surgery::active.erase(surgeon.id);
     say(peer,text+" `4YOUR MEDICAL LICENSE IS REVOKED!``");
-    playmod_api::apply(key_of(surgeon),playmod_api::malpractice,surgery_mod_ms(),now_ms());
     auto list=online();
     in_room(a.world,[&] {
-        world_say(surgeon.name+" failed to save "+a.patient_name+" from "+a.state.info().name+"!");
-        if(auto* p=find_by_id(a.patient,list)) {
-            playmod_api::apply(key_of(*p->s),playmod_api::recovering,surgery_mod_ms(),now_ms());
-            begin_death(*p->s,"surgery");
-        } else world_sfx("audio/metal_destroy.wav");
+        const auto line="`w"+surgeon.name+"`` `4failed to save`` "+a.patient_name+" from "+a.state.info().name+"!";
+        each_player([&](ENetPeer* p,Session&) { say(p,line); bubble(p,a.patient?a.patient:surgeon.id,line); });
+        if(auto* p=find_by_id(a.patient,list)) begin_death(*p->s,"surgery");
+        else sfx(peer,"audio/metal_destroy.wav");
     });
     surgery_exit(a);
 }
@@ -238,19 +241,24 @@ inline void surgery_win(ENetPeer* peer,Session& surgeon,surgery::Active a) {
     auto& r=rng();
     auto prize=surgery::roll_prize(r);
     uint16_t item=holidays::active(holidays::surgery_day)?surgery::surgery_day_swap(prize.first,r):prize.first;
-    std::string line=surgery::flavour[random(4)];
+    const int kind=random(4);
+    std::string line=kind==2 && !a.patient?surgery::robot_flavour:surgery::flavour[kind];
+    say(peer,(a.state.note.empty()?"":a.state.note)+" `2YOU SAVED YOUR PATIENT!``");
     for(size_t at;(at=line.find("%p"))!=std::string::npos;) line.replace(at,2,a.patient_name);
-    line.replace(line.find("%s"),2,"`2"+item_name(item)+"``");
+    const auto prize_name=item_name(item);
+    line.replace(line.find("%s"),2,(std::string("AEIOU").find(prize_name.empty()?'x':prize_name[0])!=std::string::npos?"an ":"a ")+prize_name);
     say(peer,line); bubble(peer,surgeon.id,line);
     give(peer,surgeon,item,1);
-    say(peer,"You got 1 "+item_name(item)+"!");
     if(a.state.illness==12) quests::epic(peer,surgeon,10); // ClientSurgery::Update @0070dab5: massive trauma
     if(prize.second>=127) {
-        if(surgery::add_caduceus(surgeon.inventory)) send_inventory(peer,surgeon);
-        else say(peer,"...and would get a Caduceus but you don't have room to carry one!");
-    }
+        if(surgery::add_caduceus(surgeon.inventory)) { send_inventory(peer,surgeon); say(peer,"You got 1 `2"+prize_name+"`` and a `3Caduceus``!"); }
+        else say(peer,"You got 1 `2"+prize_name+"``, and would get a `3Caduceus`` but you don't have room to carry one!");
+    } else say(peer,"You got 1 `2"+prize_name+"``!");
     if(holidays::active(holidays::surgery_day) && random(10)==0) { give(peer,surgeon,4334,1); say(peer,"You also swiped a `2Spare Body Part``!"); world_packet(throw_from_position(surgeon.id,centre(tile_of(surgeon)),4334,1,500)); }
-    if(holidays::legacy==9) { const int n=random_range(1,5); give(peer,surgeon,3204,unsigned(n)); crafting::score(peer,surgeon,8,n); }
+    if(holidays::legacy==9) { if(const int n=random(5);n>0) {
+        say(peer,n==1?std::string(" You also extracted a `2Tree Decoration``!"):" You also extracted "+std::to_string(n)+" `2Tree Decorations``!");
+        give(peer,surgeon,3204,unsigned(n)); crafting::score(peer,surgeon,8,n);
+    } }
     crafting::score(peer,surgeon,2,std::max(1,50-a.state.tools_used)); // ClientSurgery::GivePrize @0070b9e0
     for(uint8_t id:{49,50,51}) late::credit(surgeon,id,1,false);
     gain_xp(peer,surgeon,150);
@@ -261,9 +269,9 @@ inline void surgery_win(ENetPeer* peer,Session& surgeon,surgery::Active a) {
         if(auto* p=find_by_id(a.patient,list)) {
             add_gems(p->peer,*p->s,100);
             say(p->peer,"You are healed! Celebrate with 100 Gems!");
-            playmod_api::apply(key_of(*p->s),playmod_api::recovering,surgery_mod_ms(),now_ms());
         }
-        world_say(surgeon.name+" cured "+a.patient_name+" of "+a.state.info().name+"!");
+        const auto cured="`w"+surgeon.name+"`` `2cured`` "+a.patient_name+" of "+a.state.info().name+"!";
+        each_player([&](ENetPeer* p,Session&) { say(p,cured); bubble(p,surgeon.id,cured); });
     });
     surgery_exit(a);
 }
@@ -274,6 +282,10 @@ inline void surgery_start(ENetPeer* peer,Session& surgeon,uint32_t patient,const
     surgery::active[surgeon.id]=a;
     const auto line=surgeon.name+" is performing surgery on "+name+"!";
     each_player([&](ENetPeer* p,Session&) { say(p,line); bubble(p,surgeon.id,line); });
+    // InitSickness gives both effects when the operation starts.
+    auto list=online();
+    if(auto* p=find_by_id(patient,list)) surgery_mod(*p->s,playmod_api::recovering);
+    surgery_mod(surgeon,playmod_api::malpractice);
     social::dialog(peer,surgery::dialog(a.state,name,surgeon.inventory));
 }
 inline bool surgery_dialog(ENetPeer* peer,Session& s,const std::string& button) {
@@ -297,12 +309,14 @@ inline bool surgery_dialog(ENetPeer* peer,Session& s,const std::string& button) 
     if(std::hypot(s.x+10-px,s.y+15-py)>96) { say(peer,"You can't perform surgery at long range."); return true; }
     const bool known=std::any_of(std::begin(surgery::tools),std::end(surgery::tools),[&](const auto& t){ return t.first==tool; });
     if(!known || (tool!=surgery::fix_it && !s.inventory.quantity(tool))) { say(peer,"You can't use an item you don't have!"); return true; }
-    if(!surgery::can_use(a.state,tool)) { say(peer,"You can't use that tool right now."); social::dialog(peer,surgery::dialog(a.state,a.patient_name,s.inventory)); return true; }
+    if(!surgery::can_use(a.state,tool)) { say(peer,tool==surgery::fix_it?"You can't fix his problem right now.":"You can't use that tool right now."); social::dialog(peer,surgery::dialog(a.state,a.patient_name,s.inventory)); return true; }
     if(tool!=surgery::fix_it) { s.inventory.remove(tool,1); send_inventory(peer,s); }
     const bool scope=std::find(std::begin(s.clothing),std::end(s.clothing),surgery::stethoscope)!=std::end(s.clothing);
-    surgery::use(a.state,tool,rng(),scope);
+    surgery::use(a.state,tool,rng(),scope,-1,s.progress.achievements.at(51)); // achievement 51: Surgeon Skill
+    if(a.state.outcome!=surgery::Outcome::died) say(peer,a.state.last);
+    if(a.state.outcome==surgery::Outcome::ongoing && !a.state.note.empty()) say(peer,a.state.note);
     if(a.state.last.rfind("[`4Skill Fail",0)==0 && a.patient)
-        if(auto* p=find_by_id(a.patient,list)) say(p->peer,s.name+" made a mistake.");
+        if(auto* p=find_by_id(a.patient,list)) say(p->peer,"[`4Skill Fail``] `6"+s.name+" made a mistake.``");
     if(a.state.outcome==surgery::Outcome::died) surgery_fail(peer,s,a,a.state.last);
     else if(a.state.outcome==surgery::Outcome::cured) surgery_win(peer,s,a);
     else social::dialog(peer,surgery::dialog(a.state,a.patient_name,s.inventory));
@@ -711,7 +725,8 @@ inline std::string wrench_extra(const Session& surgeon,const Session& patient) {
     const auto now=now_ms();
     if(playmod_api::active(key_of(patient),playmod_api::recovering,now) || playmod_api::active(key_of(surgeon),playmod_api::malpractice,now))
         return "add_textbox|Recovering from surgery...|left|\n"+more_extra;
-    return "add_smalltext|Surgeon Skill: 0|left|\nadd_button|start_surgery|`9Surgery``|noflags|0|0|\n"+more_extra;
+    const auto skill=surgeon.progress.achievements.at(51);
+    return "add_smalltext|Surgeon Skill: "+std::to_string(skill<0?100:skill)+"|left|\nadd_button|start_surgery|`9Surgery``|noflags|0|0|\n"+more_extra;
 }
 inline void tick(uint64_t now) {
     for(const auto& [key,type]:playmod_api::expire(now)) moderation::unenforce(key,type);

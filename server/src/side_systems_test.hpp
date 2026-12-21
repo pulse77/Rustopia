@@ -165,7 +165,7 @@ static void side_test_surgery() {
         if(s.illness==2) side_check(s.modifier!=surgery::resistant,"monkey flu never resistant");
     }
     surgery::State s; s.illness=13; s.blood=200; s.dirt=10;
-    side_check(!surgery::can_use(s,surgery::fix_it) && !surgery::can_use(s,surgery::antibiotics) && surgery::can_use(s,surgery::clamp),"tool availability");
+    side_check(!surgery::can_use(s,surgery::fix_it) && !surgery::can_use(s,surgery::antibiotics) && !surgery::can_use(s,surgery::clamp) && !surgery::can_use(s,surgery::splint) && !surgery::can_use(s,surgery::defibrillator),"tool availability");
     { auto awake=s; surgery::use(awake,surgery::scalpel,rng,false,99);
       side_check(awake.outcome==surgery::Outcome::died && awake.last.find("fully awake")!=std::string::npos,"stabbing an awake patient is fatal"); }
     { auto deep=s; deep.sleep=10; surgery::use(deep,surgery::anesthetic,rng,false,99);
@@ -188,6 +188,7 @@ static void side_test_surgery() {
       side_check(u.scan && u.diagnosed() && u.last.find("serious trauma")!=std::string::npos,"ultrasound diagnosis"); }
     { auto h=s; h.heart_stop=3; surgery::update(h,rng); side_check(h.outcome==surgery::Outcome::died,"heart stopped too long"); }
     { auto b=s; b.blood=5; b.bleed=10; surgery::update(b,rng); side_check(b.outcome==surgery::Outcome::died && b.last.find("bled out")!=std::string::npos,"bleed out"); }
+    { auto f=s; f.fever=-30; surgery::update(f,rng); side_check(f.fever==-15,"negative fever halves"); }
     gameplay::Inventory bag; bag.add(surgery::sponge,3);
     const auto d=surgery::dialog(s,"Surg-E",bag);
     side_check(d.find("add_button_with_icon|tool1258|Sponge|noflags|1258|3|")!=std::string::npos && d.find("end_dialog|surgery|||")!=std::string::npos
