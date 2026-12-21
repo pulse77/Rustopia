@@ -15,12 +15,11 @@
 // generator definition is kept server-side in the world's specials record
 // (persisted with the world) and the team byte in the tile's fixture extra.
 //
-// Packets. The reference also broadcasts raw tank packets 0x1b (player joined a
-// team) and 0x1c (battle event: score, flag, end) and SendBattleState. Those are
-// not sent here; see the not-done notes in the report. Everything player-visible
-// that the reference sends with text, sound or overlay is sent with the allowed
-// calls (OnTalkBubble, console, OnAddNotification, OnTextOverlay, OnSetPos,
-// OnParticleEffect, play_sfx, tile updates).
+// Packets. Team joins are game packet 0x1b and battle events game packet 0x1c
+// (Battle::BroadcastPlayerJoin @005d1740, BroadcastEvent @005d1910,
+// SendBattleState @005d1970). The 5.63 client reads the event fields in
+// HandleBattleEvent 0x14054e5f0 and the state in BattleStatus::Serialize
+// 0x140636e70; it prints its own score and flag lines from them.
 namespace game_battle {
 using V=wire::Variant;
 
@@ -206,6 +205,32 @@ inline bool dead(const Session& s) { return s.respawn_at!=0; }
 inline std::pair<float,float> centre(const Session& s) { return {s.x+10.f,s.y+15.f}; }
 inline void world_effect(float x,float y) { side::each_player([&](ENetPeer* p,Session&) { side::effect(p,effect_score,x,y); }); }
 
+// --- battle packets --------------------------------------------------------------------
+enum : uint32_t { ev_state=0, ev_end=1, ev_player_score=2, ev_team_score=3, ev_flag_taken=4, ev_flag=5, ev_out=6 };
+// Header: net id +0x04 (-1 for none), team or captured flag +0x14, event +0x2c, value +0x30.
+inline wire::Bytes event_packet(uint32_t event,int net_id,int value,int extra=0) {
+    auto b=wire::update(0x1c,{},net_id,extra);
+    wire::put32(b,48,event); wire::put32(b,52,uint32_t(value));
+    return b;
+}
+inline wire::Bytes join_packet(uint32_t net_id,uint8_t team) {
+    auto b=wire::update(0x1b,{},int32_t(net_id),0);
+    wire::put32(b,48,team);
+    return b;
+}
+// BattleStatus: name, seconds left, team count and one score per team; the
+// battle flags are at +0x30. The name argument is lost in the export; the
+// game's name is inferred.
+inline wire::Bytes state_packet(const Battle& b) {
+    wire::Writer w;
+    w.str16(b.def.name); w.u32(uint32_t(b.time_left)); w.u8(b.def.teams);
+    for(int t=0;t<b.def.teams && t<4;++t) w.u32(uint32_t(b.team_score[t]));
+    auto out=wire::update(0x1c,w.data,0,0);
+    wire::put32(out,48,ev_state); wire::put32(out,52,b.def.flags);
+    return out;
+}
+inline void broadcast_event(uint32_t event,int net_id,int value,int extra=0) { side::world_packet(event_packet(event,net_id,value,extra)); }
+
 // --- players --------------------------------------------------------------------------
 inline bool in_battle(const Session& s) { auto f=players.find(s.id); return f!=players.end() && f->second.team!=no_team; }
 inline void reset_player(Session& s,uint8_t team=no_team) {
@@ -271,13 +296,14 @@ inline void set_pos(Session& s,size_t tile) {
     broadcast_target(s.id,{V::str("OnSetPos"),V::vec2(s.x,s.y)});
 }
 // Battle::RespawnSansDeath @005d20d0: a random grave of the player's team, else
-// the normal respawn tile; cooldown 1000 ms. (SmokePoof is not sent: its particle
-// id is not recovered.)
+// the normal respawn tile; cooldown 1000 ms, then a SmokePoof unless invisible.
 inline void respawn(Battle& b,Session& s) {
     const auto team=player(s).team;
     if(team<5 && !b.graves[team].empty()) set_pos(s,b.graves[team][size_t(side::random(int(b.graves[team].size())))]);
     else set_pos(s,session_rules::respawn_tile(s));
     player(s).cooldown=side::now_ms()+1000;
+    player(s).attacker=0;
+    if(!ghost(s)) { const auto [x,y]=centre(s); side::smoke_poof(x,y); }
 }
 
 // --- flags --------------------------------------------------------------------------------
@@ -290,12 +316,14 @@ inline void restore_flag_tile(size_t tile) {
         set_item(tile,game_flag); tile_update(tile);
     }
 }
-// Battle::ReturnMyFlag: the carried flag goes home.
-inline void return_my_flag(Battle& b,Session& s) {
+// Battle::ReturnMyFlag @005d1b60: the carried flag goes home. Event 5 with
+// team 0xff clears the carrier; captured marks a score.
+inline void return_my_flag(Battle& b,Session& s,bool captured=false) {
     auto& p=player(s);
-    if(p.carrying==no_team) return;
+    if(!b.active || p.carrying==no_team) return;
     if(auto* f=flag_carried_by(b,s.id)) { restore_flag_tile(f->tile); f->state=0; }
     p.carrying=no_team;
+    broadcast_event(ev_flag,int(s.id),0xff,captured);
 }
 // Battle::DropMyFlag @005d1cb0: a Carried Game Flag object at the player's centre.
 inline void drop_my_flag(Battle& b,Session& s) {
@@ -310,6 +338,7 @@ inline void drop_my_flag(Battle& b,Session& s) {
         flag_objects[f->object]=p.carrying;
     }
     p.carrying=no_team;
+    broadcast_event(ev_flag,int(s.id),0xff);
 }
 inline void remove_flag_object(uint32_t uid) {
     flag_objects.erase(uid);
@@ -331,6 +360,7 @@ inline bool pick_up_dropped(Battle& b,Session* s,uint32_t uid) {
         else { f.state=1; f.object=s->id; player(*s).carrying=uint8_t(team->second); }
         break;
     }
+    broadcast_event(ev_flag,s?int(s->id):-1,int(team->second));
     flag_objects.erase(team);
     return true;
 }
@@ -370,8 +400,12 @@ inline void score(Battle& b,Session& s,int points,bool respawn_now) {
     if(!b.active || !points) return;
     auto& p=player(s);
     int total;
-    if(!b.def.teams) total=(p.score+=points);
-    else { const auto t=std::min<uint8_t>(p.team,3); total=(b.team_score[t]+=points); }
+    if(!b.def.teams) { total=(p.score+=points); broadcast_event(ev_player_score,int(s.id),points); }
+    else {
+        const auto t=std::min<uint8_t>(p.team,3);
+        total=(b.team_score[t]+=points);
+        broadcast_event(ev_team_score,-1,points,t);
+    }
     if(b.def.score>0 && total>=int(b.def.score)) { end(b); return; }
     p.cooldown=side::now_ms()+1000;
     if((b.def.flags&respawn_on_score) && respawn_now) respawn(b,s);
@@ -399,6 +433,7 @@ inline void end(Battle& b) {
     for(auto& g:b.graves) g.clear();
     b.order.clear();
     b.active=false;
+    broadcast_event(ev_end,-1,0);
     restore_blocks();
     if(b.def.flags&auto_restart) b.time_left=5;
 }
@@ -419,12 +454,16 @@ inline bool restart(Battle& b) {
         for(auto& [peer,s]:room().players) reset_player(*s);
         return false;
     }
-    for(const auto id:b.order) if(auto* s=session_by_id(id)) respawn(b,*s);
+    for(const auto id:b.order) if(auto* s=session_by_id(id)) {
+        respawn(b,*s);
+        side::world_packet(join_packet(s->id,player(*s).team));
+    }
     const auto text=headline(b)+describe(b)+"``";
     side::each_player([&](ENetPeer* peer,Session&) {
         side::notify(peer,text,"audio/race_start.wav","interface/large/game_on.rttex");
         say(peer,text);
     });
+    side::world_packet(state_packet(b));   // SendBattleState(NULL)
     return true;
 }
 // Battle::Start @005d53d0 (from the Game Generator dialog).
@@ -456,7 +495,6 @@ inline void player_left(Battle& b,Session& s) {
     auto& p=found->second;
     auto& count=b.team_count[p.team==ffa_team?0:std::min<uint8_t>(p.team,3)];
     if(count) --count;
-    drop_my_flag(b,s);
     return_my_flag(b,s);
     p=Player{};
     b.order.erase(std::remove(b.order.begin(),b.order.end(),s.id),b.order.end());
@@ -474,6 +512,7 @@ inline void out_of_lives(Battle& b,Session& s) {
     const auto& p=player(s);
     side::world_say(b.def.teams?s.name+" of the "+team_name(p.team,true)+" is out of the game!"
                                :s.name+" is out of the game, with "+std::to_string(p.score)+" points!");
+    broadcast_event(ev_out,int(s.id),0);
     player_left(b,s);
 }
 // Battle::OnPlayerDeath @005d71d0 (called from GameClient::OnDeathSpike @0052de60).
@@ -513,7 +552,8 @@ inline void flag_touch(Battle& b,Session& s,size_t tile) {
     if(side::now_ms()<=p.cooldown || p.carrying!=no_team || p.team==no_team) return;
     const auto team=tile_team(tile);
     if(p.team==team) return;
-    set_item(tile,missing_flag); tile_update(tile);
+    set_item(tile,missing_flag);           // the client changes the tile itself on event 4
+    broadcast_event(ev_flag_taken,int(s.id),int(tile));
     p.carrying=team;
     FlagInfo* slot=nullptr;
     for(auto& f:b.flags) if(f.state==0) { slot=&f; break; }
@@ -531,7 +571,7 @@ inline void goal_step(Battle& b,Session& s,size_t tile) {
     if(b.def.points[p_goal]>0) world_effect(cx,cy);
     if(!b.active || p.carrying==no_team) return;
     if(b.def.points[p_flag]>0) world_effect(cx,cy);
-    return_my_flag(b,s);
+    return_my_flag(b,s,true);
     score(b,s,b.def.points[p_flag],true);
 }
 // Battle::ResetAllTheThings @005d77d0.
@@ -585,6 +625,7 @@ inline void update(Battle& b,uint64_t now) {
         const auto uid=f.object;
         restore_flag_tile(f.tile);
         f.state=0;
+        broadcast_event(ev_flag,-1,f.team);
         remove_flag_object(uid);
     }
 }
@@ -860,11 +901,15 @@ inline void on_enter(ENetPeer* peer,Session& s) {
     }
     if(!running()) return;
     auto& b=battle();
-    if(!(b.def.flags&late_joins)) return;
-    if(!assign_random(b,s)) return;
+    // Late joiners get a team; everyone sees the running game.
+    if((b.def.flags&late_joins) && assign_random(b,s)) {
+        respawn(b,s);                                             // BroadcastPlayerJoin
+        side::world_packet(join_packet(s.id,player(s).team));
+    }
     const auto text=headline(b)+describe(b)+"``";
     side::notify(peer,text,"audio/race_start.wav","interface/large/game_on.rttex");
     say(peer,text);
+    send_bytes(peer,state_packet(b));
 }
 // GameWorld::RemoveClient @005a1630 -> Battle::OnPlayerLeft @005d69b0.
 inline void on_leave(ENetPeer*,Session& s) {
@@ -957,12 +1002,33 @@ inline void self_test() {
         b.def.punch=3; check(std::abs(punch_damage(b)-5.f/3.f)<1e-6f,"GetPunchDamage");
         b.def.punch=0; check(punch_damage(b)==0.f,"no punch damage");
     }
+    // Packet layouts read by the 5.63 client (offsets after the message type).
+    {
+        const auto e=event_packet(ev_team_score,-1,-2,1);
+        check(e.size()==60 && e[4]==0x1c && wire::at32(e.data()+8)==UINT32_MAX && wire::at32(e.data()+24)==1
+              && wire::at32(e.data()+48)==3 && wire::at32(e.data()+52)==uint32_t(-2),"0x1c event");
+        const auto j=join_packet(42,3);
+        check(j.size()==60 && j[4]==0x1b && wire::at32(j.data()+8)==42 && wire::at32(j.data()+48)==3,"0x1b join");
+        Battle b; b.def.name="War"; b.def.teams=2; b.time_left=90; b.team_score[1]=-4; b.def.flags=no_log;
+        const auto st=state_packet(b);
+        wire::Reader r(st.data()+60,st.size()-60);
+        check(st[4]==0x1c && st[16]==8 && wire::at32(st.data()+48)==0 && wire::at32(st.data()+52)==0x80 && st.size()==60+5+4+1+8,"battle state header");
+        check(r.str16()=="War" && r.u32()==90 && r.u8()==2 && r.u32()==0 && r.u32()==uint32_t(-4),"battle state body");
+    }
     // Synthetic world.
     static std::vector<std::pair<ENetPeer*,std::vector<unsigned char>>> out;
     auto sent=[&](const std::string& text) {
         for(const auto& [peer,bytes]:out) if(std::string(bytes.begin(),bytes.end()).find(text)!=std::string::npos) return true;
         return false;
     };
+    // Events of the 0x1c packets sent so far, as {event, net id, value, extra}.
+    auto events=[&] {
+        std::vector<std::array<int,4>> list;
+        for(const auto& [peer,b]:out) if(b.size()==60 && wire::at32(b.data())==4 && b[4]==0x1c)
+            list.push_back({int(wire::at32(b.data()+48)),int(wire::at32(b.data()+8)),int(wire::at32(b.data()+52)),int(wire::at32(b.data()+24))});
+        return list;
+    };
+    auto had=[&](std::array<int,4> e) { const auto l=events(); return std::find(l.begin(),l.end(),e)!=l.end(); };
     const auto saved_actions=worlds.base.item_actions;
     if(worlds.base.item_actions.size()<6000) worlds.base.item_actions.resize(6000,0);
     for(const auto id:{staging_platform,game_block,busted_block,game_flag,missing_flag,carried_flag,game_grave,game_goal})
@@ -1055,19 +1121,22 @@ inline void self_test() {
         // Flags: Cat takes Blue's flag, dies, the flag drops, Bob returns it.
         const size_t flag_tile=10*100+60;
         g.foreground[flag_tile]=game_flag; set_tile_team(flag_tile,1);
-        player(e).cooldown=0;
+        player(e).cooldown=0; out.clear();
         flag_touch(b,e,flag_tile);
+        check(had({4,int(e.id),int(flag_tile),0}),"flag taken event");
         check(g.foreground[flag_tile]==missing_flag && player(e).carrying==1,"flag taken");
         at(e,20,30);
         b.def.points[p_kill]=0;
         e.respawn_at=0;
-        player_death(b,e);
+        out.clear(); player_death(b,e);
+        check(had({5,int(e.id),0xff,0}),"flag dropped event");
         check(player(e).carrying==no_team && flag_objects.size()==1 && b.flags[0].state==2,"flag dropped");
         const auto uid=flag_objects.begin()->first;
         check(g.drops.count(uid) && g.drops[uid].item==carried_flag,"Carried Game Flag object");
         g.collect(uid,c.inventory,c.id);
-        player(c).cooldown=0;
+        player(c).cooldown=0; out.clear();
         on_pickup(&pb,c,uid);
+        check(had({5,int(c.id),1,0}),"flag returned event");
         check(g.foreground[flag_tile]==game_flag && c.inventory.quantity(carried_flag)==0 && flag_objects.empty(),"own team returns the flag");
         check(inventory_refresh.count(c.id),"inventory resync queued");
         // Goal step with a captured flag (Bob takes Red's flag and scores it).
@@ -1078,7 +1147,8 @@ inline void self_test() {
         check(player(c).carrying==0,"enemy flag carried");
         player(c).cooldown=0;
         const auto before=b.team_score[1];
-        goal_step(b,c,50*100+50);
+        out.clear(); goal_step(b,c,50*100+50);
+        check(had({3,-1,1,1}) && had({5,int(c.id),0xff,1}) && had({3,-1,2,1}),"goal, capture and score events");
         check(b.team_score[1]==before+1+2 && g.foreground[red_flag]==game_flag && player(c).carrying==no_team,"goal and capture points");
         // Dropped flags go home after 10 s.
         player(c).cooldown=0; player(c).lives=5;
@@ -1107,6 +1177,7 @@ inline void self_test() {
         // Cancel from the dialog: End broadcasts, restores blocks.
         check(b.active,"game running before cancel"); {
             check(submit(a,&pa,"game_inprog",{{"tilex","10"},{"tiley","20"},{"buttonClicked","quit"}}) && sent("Owner cancelled the game!") && sent("game_over.rttex"),"cancel game");
+            check(had({1,-1,0,0}),"game end event");
         }
         check(!b.active && !in_battle(c) && !in_battle(e),"game ended");
         for(size_t i=0;i<g.foreground.size();++i) check(g.foreground[i]!=busted_block && g.foreground[i]!=missing_flag,"blocks restored");

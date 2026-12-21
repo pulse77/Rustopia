@@ -10,13 +10,11 @@
 // files, so the games run in any world that contains the doors named in the
 // game table (queue/start/exit door ids) while the Carnival holiday is active.
 //
-// Not sent (no 5.63 evidence in this repository): GameClient::CountdownEvent
-// @00530120 sends OnCountdownStart(seconds, score) / OnCountdownEnd() and, for
-// score changes, a raw game packet type 28 with the score in the tile-y field.
-// client/src has no handler for them and their 5.63 argument layout is not
-// verified, so the timer and score stay server-side; only the race_start /
-// race_end sounds it also plays are sent. GameWorld::SmokePoof (raw packet type
-// 17) is not sent either. DispatchGameComplete @008f3fc0 is telemetry only.
+// The timer and score use GameClient::CountdownEvent @00530120:
+// OnCountdownStart(uint seconds, int score) / OnCountdownEnd() (5.63
+// NetAvatar::OnCountdownStart 0x14050d330) and game packet 0x1c event 7 for a
+// score change (5.63 HandleBattleEvent 0x14054e5f0).
+// DispatchGameComplete @008f3fc0 is telemetry only.
 
 namespace achievements {
 inline std::vector<uint8_t> credit(PlayerProgress& p,uint8_t id,int64_t n,bool max);
@@ -430,11 +428,20 @@ inline bool carnival_world() {
 inline void publish(const Changes& c) { for(auto i:c) side::world_packet(room().game.lock_update(i)); }
 inline void bubble(const Who& w,const std::string& text) { if(w) side::bubble(w.peer,w.s->id,text); }
 inline void positioned(const Session& s,const char* file) { broadcast_target(s.id,{V::str("OnPlayPositioned"),V::str(file)}); }
-// CountdownEvent @00530120: only the sounds are sent (see the header comment).
-inline void countdown(const Who& w,int kind) {
+// CountdownEvent @00530120, sent to the player only; the sound is broadcast.
+// The shooting gallery starts with score 0, the other games with -1 (no score).
+inline void countdown(const Who& w,int kind,int seconds=0,int score=-1) {
     if(!w) return;
-    if(kind==0) positioned(*w.s,"audio/race_start.wav");
-    if(kind==1) positioned(*w.s,"audio/race_end.wav");
+    if(kind==0) {
+        call_target(w.peer,w.s->id,{V::str("OnCountdownStart"),V::uint(uint32_t(seconds)),V::sint(score)});
+        positioned(*w.s,"audio/race_start.wav");
+    }
+    if(kind==1) { call_target(w.peer,w.s->id,{V::str("OnCountdownEnd")}); positioned(*w.s,"audio/race_end.wav"); }
+}
+inline wire::Bytes score_packet(uint32_t net_id,int score) {   // CountdownEvent(2, 0, score)
+    auto b=wire::update(0x1c,{},int32_t(net_id),0);
+    wire::put32(b,48,7); wire::put32(b,52,uint32_t(score));
+    return b;
 }
 inline void warp_to(const Who& w,const char* door) {
     const int t=door_tile(door);
@@ -491,7 +498,7 @@ inline std::vector<Who> gather(Game& g,bool bounce_doors) {
     return ready;
 }
 inline void start_multi(Game& g,const std::vector<Who>& ready) {
-    for(const auto& w:ready) { g.player=w.s->id; bubble(w,start_text(*g.def)); countdown(w,0); }
+    for(const auto& w:ready) { g.player=w.s->id; bubble(w,start_text(*g.def)); countdown(w,0,g.def->seconds); }
 }
 
 // Begin @008f3520.
@@ -541,7 +548,7 @@ inline void begin(Game& g) {
     }
     publish(c);
     bubble(q,start_text(d));
-    countdown(q,0);
+    countdown(q,0,d.seconds,d.type==gallery?0:-1);
 }
 
 // End @008f5460: prize flow for the winner (or the solo player).
@@ -724,7 +731,7 @@ inline void drop_world(WorldState& ws) {
 }
 
 // ------------------------------------------------------------ hooks
-inline bool tile_action(ENetPeer*,Session& s,uint32_t item,int x,int y) {
+inline bool tile_action(ENetPeer* peer,Session& s,uint32_t item,int x,int y) {
     if(item!=18 || !holidays::active(holidays::carnival)) return false;
     auto found=state.find(travel::world());
     if(found==state.end()) return false;
@@ -737,19 +744,29 @@ inline bool tile_action(ENetPeer*,Session& s,uint32_t item,int x,int y) {
         auto& w=room().game; Changes c;
         const auto fg=w.foreground[at(x,y)];
         switch(g.def->type) {
-            case gallery: if(fg==bullseye) gallery_punch(g,x,y); break; // CountdownEvent(2, score) not sent
+            case gallery: if(fg==bullseye && gallery_punch(g,x,y)) send_bytes(peer,score_packet(s.id,g.score)); break;
             case growganoth: if(fg==bullseye) { g.score=100; end(g); } break;
-            case concentration:
+            case concentration: {
                 if(!fg) break;
-                if(concentration_punch(g,w,x,y,c)) { g.score=100; end(g); }
+                const int pairs=g.score;
+                const bool done=concentration_punch(g,w,x,y,c);
+                if(g.score>pairs) send_bytes(peer,score_packet(s.id,-1)); // ConcentrationPunched sends -1
+                if(done) { g.score=100; end(g); }
                 else publish(c);
                 break;
+            }
             case bounce: {
                 const auto now=side::now_ms();
                 if(punch_ready[s.id]>now) break;
                 bool occupied=false;
                 for(auto& [other,o]:room().players) if(side::tile_of(*o)==at(x,y)) occupied=true;
-                if(bounce_punch(g,w,s.id,x,y,occupied,c)) { punch_ready[s.id]=now+1000; publish(c); }
+                std::optional<size_t> old;                       // BouncePunched @008f06e0: a poof on both tiles
+                for(const auto& t:g.targets) if(uint32_t(t.value)==s.id && w.foreground[at(t.x,t.y)]==spikeball) old=at(t.x,t.y);
+                if(bounce_punch(g,w,s.id,x,y,occupied,c)) {
+                    if(old) side::smoke_poof(float(*old%100*32+16),float(*old/100*32+16));
+                    side::smoke_poof(float(x*32+16),float(y*32+16));
+                    punch_ready[s.id]=now+1000; publish(c);
+                }
                 break;
             }
             default: break;
@@ -945,6 +962,13 @@ inline void self_test() {
     gw.died=true; check(win_achievements(gw).empty(),"died");
     check(start_text(defs[0])=="`8Good luck!`` Score 30 to win a prize!","gallery start text");
 
+    {
+        const auto b=score_packet(9,12);
+        check(b.size()==60 && b[4]==0x1c && wire::at32(b.data()+8)==9 && wire::at32(b.data()+48)==7 && wire::at32(b.data()+52)==12,"score packet");
+        const auto p=side::smoke_packet(48,80); float x,y,k;
+        std::memcpy(&x,p.data()+28,4); std::memcpy(&y,p.data()+32,4); std::memcpy(&k,p.data()+36,4);
+        check(p.size()==60 && p[4]==17 && p[7]==1 && x==48 && y==80 && k==1,"smoke packet");
+    }
     // Player left: multi games keep running while someone remains.
     Game lg=make_game(defs[7]); lg.active=true; lg.players={1,2}; lg.player=2; lg.queued=3;
     player_left(lg,2); check(lg.active && lg.player==1 && lg.players[1]==0,"race continues");

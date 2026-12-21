@@ -14,8 +14,8 @@
 //
 // Not modelled: the Destructo fight. OnModTookDamage and OnModKilledGuy run
 // from player-versus-player punch handling, which this server does not have;
-// their lines are kept as pure functions below. GameWorld::SmokePoof (game
-// update 17) and the "gobdrop"/"gobdone" master-server requests are not sent.
+// their lines are kept as pure functions below. The
+// "gobdrop"/"gobdone" master-server requests are not sent.
 
 namespace mod_theater {
 enum Scene { none=-1, destructo=0, cultist=1, prez_gob=2 };
@@ -195,6 +195,7 @@ inline void end_scene(ENetPeer* peer,Session& s) {
     if(found==scenes.end()) return;
     State st=found->second;
     scenes.erase(found);
+    if(st.scene==cultist) side::smoke_poof(s.x+10,s.y+15);
     for(size_t i=0;i<9;++i) s.clothing[i]=st.saved[i];
     for(auto id:st.costume) if(id) s.inventory.remove(id,1);
     s.country=st.country;
@@ -248,6 +249,7 @@ inline std::string raise(ENetPeer* peer,Session& s,int scene) {
     scenes[s.id]=st;
     side::send_inventory(peer,s);
     show_appearance(s);
+    if(scene==cultist) side::smoke_poof(s.x+10,s.y+15);
     log("MODTHEATER: "+printable(side::real_name(s))+" raised "+rows[scene].name+" on "+world);
     return reply;
 }

@@ -4,12 +4,10 @@
 // Every rule names the historical function (references/server-binaries/...,
 // Linux server build). The engine owns no sockets: it produces text lines
 // (SendTextToPlayers), secret lines for one side and an end result; the glue in
-// pet_battles.hpp sends them and grants rewards.
-//
-// Not sent: GameWorld::SendPetBattlePacket @0058b440 (game packet 0x21, events
-// 2..11). The 5.63 client has GameLogicComponent::HandlePetBattleEvent, but
-// its layout is not recovered, so the battle state stays on the server and is
-// shown through console text only.
+// pet_battles.hpp sends them and grants rewards. The state payload and the
+// events are the game packet 0x21 messages of GameWorld::SendPetBattlePacket
+// @0058b440; the 5.63 client reads the same fields (HandlePetBattleEvent
+// 0x140550660, ClientPetBattle::Init 0x14082ac10).
 #include "pet_battle_defs.hpp"
 #include <array>
 #include <functional>
@@ -148,10 +146,24 @@ struct Side {
     std::array<Pet,2> pet;
     std::array<Status,10> st;
 };
+// One SendPetBattlePacket call. Header positions: event +0x03, a +0x04,
+// b +0x08, c +0x30, d +0x14, f +0x28; the battle id is at +0x2c.
+struct Event { uint8_t event=0; int a=0,b=0,c=0,d=0; float f=0; };
+enum : uint8_t { ev_avatar=0, ev_state=1, ev_cancel=2, ev_swap=3, ev_power=4, ev_status=5, ev_damage=6, ev_heal=7,
+                 ev_damage_back=8, ev_heal_back=9, ev_input=10, ev_weather=11, ev_fx=12, ev_power_back=13 };
+inline wire::Bytes packet(uint32_t battle,const Event& e) {
+    auto b=wire::update(0x21,{},e.a,e.d);
+    b[7]=e.event;
+    wire::put32(b,12,uint32_t(e.b)); wire::put_float(b,44,e.f);
+    wire::put32(b,48,battle); wire::put32(b,52,uint32_t(e.c));
+    return b;
+}
 struct Outcome { bool done=false; int winner=-1; bool forfeit=false; };
 
 struct Battle {
     std::string world;
+    uint32_t id=0;                            // +0x328, gNextPetBattleID
+    std::vector<Event> events;                // game packet 0x21 broadcasts, in order
     bool active=false;
     uint64_t last=0;
     std::array<Side,2> side;
@@ -178,8 +190,13 @@ struct Battle {
     // Fast Cooldown passive (status 0x28) shortens every cooldown by value s.
     int fast_cooldown(int s) const { return value(s,0x28)*1000; }
 
-    // PetBattle::EndStatus / RemoveStatusByType.
-    void end_status(int s,int i) { side[size_t(s)].st[size_t(i)]=Status{}; }
+    void emit(uint8_t event,int a,int b,int c,int d,float f=0.f) { events.push_back({event,a,b,c,d,f}); }
+    // PetBattle::EndStatus @0088a0e0 / RemoveStatusByType @0088a780.
+    void end_status(int s,int i) {
+        auto& st=side[size_t(s)].st[size_t(i)];
+        if(st.type) emit(ev_status,s,st.type,-1,0);
+        st=Status{};
+    }
     void remove_type(int s,int type) { for(int i=0;i<10;++i) if(side[size_t(s)].st[size_t(i)].type==type) end_status(s,i); }
     // PetBattle::GetOldestStatusSlot @0088c470: the negative non-passive
     // status with the least time left (stand-in for "oldest": the slot has no
@@ -234,15 +251,18 @@ struct Battle {
         const std::string by=source.empty()?"":" by "+source;
         if(!back && has(s,0x30)) { text("Trauma prevented "+label(s)+" from healing for "+std::to_string(amount)+by+"!"); return; }
         p.life=std::min(p.max,p.life+amount);
+        emit(back?ev_heal_back:ev_heal,s,0,amount,p.life);
         text(label(s,back)+" is healed for "+std::to_string(amount)+by+"!");
     }
     // PetBattle::DoDamage @00896d60 (dot=true is the "suffers" form) and
     // DoDamageToBackGuy @0088df90. Returns true when the pet is knocked out.
-    bool damage(int s,int amount,const std::string& source,bool dot=false,bool back=false) {
+    // fx is their float argument: 0, 1 for Retaliation, 4 for Thorns.
+    bool damage(int s,int amount,const std::string& source,bool dot=false,bool back=false,float fx=0.f) {
         auto& p=side[size_t(s)].pet[back?1:0];
         if(p.life<1) return true;
         if(!back && has(s,0x1e)) { crit=false; heal(s,amount,"Absorb"); return false; }
         p.life=std::max(0,p.life-amount);
+        emit(back?ev_damage_back:ev_damage,s,0,amount,p.life,fx);
         const std::string number=crit?"`9"+std::to_string(amount)+"!!``":std::to_string(amount);
         std::string pct;
         if(modifier) pct=std::string(" (")+(modifier>0?"+":"")+std::to_string(modifier)+"%)";
@@ -256,6 +276,7 @@ struct Battle {
                 p.life=p.max*v/100;
                 line+=", `4knocking it unconscious``... `2but it gets back up with "+std::to_string(v)+"% life``!";
                 end_status(s,r);
+                emit(ev_heal,s,0,p.life,p.life);
             } else { line+=", `4knocking it unconscious!``"; knocked=true; }
         } else {
             line+="!";
@@ -281,14 +302,17 @@ struct Battle {
         }
     }
 
-    // PetBattle::OnStatusApply: skills locked by Stunned, Disco Fever,
-    // Enthralled and Frozen; Frozen also blocks swapping (inferred from the
-    // DescribeStatusApply wording; OnStatusApply was not read).
+    // PetBattle::OnStatusApply @0088a1a0: Stunned, Disco Fever, Enthralled and
+    // Frozen lock the skills; Frozen also blocks swapping and ends status 2,
+    // Burning and Disco Fever.
     void on_status_apply(int s,int type,int seconds) {
-        if(seconds<=0) return;
+        if(type!=6 && type!=0xc && type!=0xd && type!=0x1d) return;
+        if(resisted) return;
         auto& sd=side[size_t(s)];
-        if(type==6 || type==0xc || type==0x1d || type==0xd) for(auto& c:sd.pet[0].cd) c=std::max(c,seconds*1000);
-        if(type==0xd) sd.swap_lock=std::max(sd.swap_lock,seconds*1000);
+        for(auto& c:sd.pet[0].cd) c=std::max(c,seconds*1000);
+        if(type!=0xd) return;
+        sd.swap_lock=std::max(sd.swap_lock,seconds*1000);
+        remove_type(s,2); remove_type(s,3); remove_type(s,0xc);
     }
     // PetBattle::ApplyStatus @00895090.
     void apply_status(int s,int type,int element,int value_,int seconds,int stacks) {
@@ -297,7 +321,7 @@ struct Battle {
         if(seconds>=2 && !status_positive(type) && !status_passive(type) && type!=0x13)
             if(const int e=value(s,0x37)) seconds=std::max(1,seconds-e);   // Exoskeleton
         if(type==0x12 || type==1) { if(back_pet(s).life>0) swap(s,1000,type==0x12); return; }
-        if(type==0x36) { for(auto& c:active_pet(s).cd) if(c>0) c+=value_*1000; return; }
+        if(type==0x36) { for(auto& c:active_pet(s).cd) if(c>0) c+=value_*1000; emit(ev_status,s,0x36,1,0,float(value_)); return; }
         if(type==0x2e || type==0x2f) return;
         auto& sd=side[size_t(s)];
         int i=slot(s,type);
@@ -306,12 +330,15 @@ struct Battle {
             if(i<0) return;
             auto& st=sd.st[size_t(i)];
             st=Status{type,seconds==-1?-1:seconds*1000,value_,element,0,0,stacks};
+            emit(ev_status,s,type,1,stacks,float(seconds*1000));
         } else {
             auto& st=sd.st[size_t(i)];
             st.remaining=seconds*1000;
             if(type==0x10) { st.stacks+=stacks; while(st.stacks>0x11) st.stacks-=3; }
             else if(type==0x1f || type==0x20 || type==0x1b) st.stacks=std::min(20,st.stacks+stacks);
             else if(type==0x32) st.stacks=std::min(10,st.stacks+stacks);
+            const bool stacking=type==0x10 || type==0x1f || type==0x20 || type==0x1b || type==0x32;
+            emit(ev_status,s,type,1,stacking?st.stacks:stacks,float(seconds*1000));
         }
         on_status_apply(s,type,seconds);
     }
@@ -321,18 +348,23 @@ struct Battle {
         auto& sd=side[size_t(s)];
         if(sd.pet[1].life==0) return;
         std::swap(sd.pet[0],sd.pet[1]);
-        if(!keep_statuses) for(auto& st:sd.st) st=Status{};
-        else for(auto& st:sd.st) if(st.remaining==-1) st=Status{};
+        for(int i=0;i<10;++i) {
+            const auto st=sd.st[size_t(i)];
+            if(!keep_statuses || st.remaining==-1) end_status(s,i);
+            else if(st.type) on_status_apply(s,st.type,st.remaining/1000);
+        }
         apply_passives(s,true);
         const int lock=std::max(0,cooldown-fast_cooldown(s));
         for(auto& c:sd.pet[0].cd) c=std::max(c,lock);
         sd.swap_lock=3000; sd.action=0;
+        emit(ev_swap,s,0,sd.pet[0].power[0],lock,3000.f);
         queued.push_back("`9"+label(s)+" leaps into action!``");
         const int e=1-s, i=slot(e,0x22);
         if(i>=0) {
             const auto st=side[size_t(e)].st[size_t(i)];
             damage(s,adjust(st.value,st.element,e,s,true,-1),"a `4SURPRISE!``",false,true);
             damage(s,adjust(st.value,st.element,e,s,false,-1),"a `4SURPRISE!``");
+            emit(ev_fx,0,s,0,0);
             end_status(e,i);
         }
     }
@@ -462,10 +494,10 @@ struct Battle {
     void retaliate(int s,int target) {
         if(const int i=slot(target,4);i>=0) {
             const auto st=side[size_t(target)].st[size_t(i)];
-            damage(s,adjust(st.value,st.element,target,s,false,-1),"Retaliation");
+            damage(s,adjust(st.value,st.element,target,s,false,-1),"Retaliation",false,false,1.f);
         } else if(const int j=slot(target,0x15);j>=0) {
             const auto st=side[size_t(target)].st[size_t(j)];
-            damage(s,adjust(st.value,st.element,target,s,false,-1),"Retaliation");
+            damage(s,adjust(st.value,st.element,target,s,false,-1),"Retaliation",false,false,4.f);
             end_status(target,j);
         }
     }
@@ -523,6 +555,10 @@ struct Battle {
             send(s,d,line+desc);
         } else send(s,d,line+".");
 
+        // Punch, Build, Grow adds 100 or 200 to the hit code for its later stages.
+        const int phase=d.item==1400 && d.type!=attack_self_status && (hit==1 || (d.flags&after_hit))?stage*100:0;
+        emit(from_back?ev_power_back:ev_power,s,target,d.item,hit+phase,float(user.cd[size_t(index)]));
+
         // Damage for attacks (types 0 and 5).
         int amount=d.amount;
         if(d.item==1400) amount=stage==0?(grow/3)*4+8:0;
@@ -576,6 +612,7 @@ struct Battle {
             case weather_power:
                 weather=d.status; weather_value=d.status_value; weather_tick=0; weather_left=d.status_seconds*1000;
                 weather_element=element;
+                emit(ev_weather,0,0,weather,weather_left);
                 if(weather==0x2d) for(auto& p:side) {                // Counting Sheep
                     p.swap_lock=std::max(p.swap_lock,weather_left);
                     for(auto& pet:p.pet) for(auto& c:pet.cd) c=std::max(c,weather_left);
@@ -638,7 +675,7 @@ struct Battle {
         if(st.type==0x13) damage(s,999,"`6DEATH``");
         if(st.type==0x22) secret_lines.emplace_back(s,"`bSecret:`` Your surprise expired.");
         if(st.type==0x24) secret_lines.emplace_back(s,"`bSecret:`` Trick Escape expired.");
-        if(st.type==0x35) damage(s,adjust(st.value,st.element,1-s,s,false,-1),"Bursting Spores");
+        if(st.type==0x35) { damage(s,adjust(st.value,st.element,1-s,s,false,-1),"Bursting Spores"); emit(ev_fx,0,s,1,0); }
     }
     // PetBattle::PlayerUpdate @0089d270 (status ticks, Heal In Back, input and AI).
     void player_update(int s,int dt,bool background_tick) {
@@ -703,7 +740,7 @@ struct Battle {
     // PetBattle::UpdateWeather @00899860.
     void update_weather(int dt) {
         weather_left-=dt; weather_tick+=dt;
-        if(weather_left<1) { weather=0; weather_left=0; return; }
+        if(weather_left<1) { weather=0; weather_left=0; emit(ev_weather,0,0,0,0); return; }
         const int period=weather==0x2a?2000:5000;
         if(weather!=0x2a && weather!=0x2b && weather!=0x2c) return;
         while(weather_tick>period) {
@@ -719,6 +756,31 @@ struct Battle {
                 if(back_pet(s).life>0) if(const int dmg=adjust(weather_value,weather_element,-1,s,true,-1);dmg>0) damage(s,dmg,name,false,true);
             }
         }
+    }
+
+    // PetBattle::Serialize @0088bba0, sent as event 1. A trainer has net id -1
+    // and its tile; a player has tile bytes 0xff.
+    wire::Bytes serialize() const {
+        wire::Writer w;
+        w.u32(uint32_t(weather));
+        for(const auto& sd:side) {
+            w.str16(sd.name);
+            w.u32(sd.client?sd.client:UINT32_MAX);
+            w.u8(sd.client?0xff:uint8_t(sd.trainer_tile%100)); w.u8(sd.client?0xff:uint8_t(sd.trainer_tile/100));
+            w.u32(uint32_t(sd.swap_lock));
+            for(const auto& p:sd.pet) {
+                w.str16(p.name); w.u32(uint32_t(p.life)); w.u32(uint32_t(p.max));
+                for(size_t i=0;i<3;++i) { w.u32(uint32_t(p.power[i])); w.u32(uint32_t(p.cd[i])); }
+            }
+            for(const auto& st:sd.st) { w.u32(uint32_t(st.type)); w.u8(uint8_t(st.stacks)); w.u32(uint32_t(st.remaining)); }
+        }
+        return w.data;
+    }
+    // PetBattle::SendBattleState @0088bdb0.
+    wire::Bytes state_packet() const {
+        auto b=wire::update(0x21,serialize(),0,0);
+        b[7]=ev_state; wire::put32(b,48,id);
+        return b;
     }
 
     // PetBattle::Init @00895c90 (after the distance and pet checks in the glue).

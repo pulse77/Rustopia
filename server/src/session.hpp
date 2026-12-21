@@ -162,6 +162,7 @@ static void side_on_leave(ENetPeer*,Session&);
 static void side_on_death(Session&);
 static bool side_use_door(ENetPeer*,Session&,unsigned);
 static int side_respawn_tile(const Session&);
+static void side_pet_input(Session&,uint8_t event,uint32_t battle,uint32_t net_id,uint32_t action); // game packet 0x21
 static std::string side_wrench_extra(const Session&,const Session&);
 static std::string side_chat_filter(const Session&,const std::string&);
 #include "modern_trade.hpp"
@@ -716,6 +717,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
         const auto script=std::string("add_checkbox|checkbox_public|Public|")+((flags&0x80)?"1":"0")+"|\nadd_checkbox|checkbox_silence|Silence|"+((flags&0x200)?"1":"0")+"|\nembed_data|tilex|53\nembed_data|tiley|24\nend_dialog|boombox_edit|Cancel|OK|\n";
         call(peer,{wire::Variant::str("OnDialogRequest"),wire::Variant::str(script)}); return;
     }
+    if(subtype==33 && s.phase==Phase::world && n==60) { side_pet_input(s,p[7],wire::at32(p+48),wire::at32(p+8),wire::at32(p+52)); return; }
     if(subtype==7 && s.phase==Phase::world && n==60) {
         const auto x=wire::at32(p+48),y=wire::at32(p+52);
         if(room().game.foreground[size_t(y*100+x)]==6 && social::near_tile(s,x,y)) world_menu(peer,s);

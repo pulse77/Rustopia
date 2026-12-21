@@ -5,9 +5,9 @@
 // Hook contract (called from side_more.hpp): return true from a bool hook
 // when the action was consumed.
 //
-// The engine (pet_battle_engine.hpp) runs on the server. Battle state is not
-// sent as game packet 0x21 (layout unknown for 5.63); players see console
-// text and use the stand-in /pb 1|2|3|swap commands instead of the action bar.
+// The engine (pet_battle_engine.hpp) runs on the server. The battle state, its
+// events and the players' actions travel as game packet 0x21, which the 5.63
+// client reads and writes with the reference layout.
 // Battle pets live in memory per player (the reference keeps them in
 // achievement extra stats 0x7b..0x80, which this server does not store), and
 // are only given by the mod command /randompets until Battle Pet Cage
@@ -39,6 +39,9 @@ constexpr int shop_count=int(sizeof(shop)/sizeof(shop[0]));
 
 struct State {
     std::map<std::string,std::array<int,6>> pets;          // by side::key_of
+    std::map<std::string,bool> back_leads;                 // GameClient +0x7f8: pet B leads
+    std::map<uint32_t,bool> leashed;                       // leash worn at the last tick (connection id)
+    uint32_t next_id=0;                                    // gNextPetBattleID
     std::map<uint32_t,uint32_t> requests;                  // GameClient +0x800: requested net id
     std::map<std::string,std::map<size_t,Trainer>> trainers;
     std::vector<Battle> battles;
@@ -186,6 +189,15 @@ inline Trainer& trainer_at(const std::string& world,size_t tile) {
     if(f==map.end()) f=map.emplace(tile,setup_trainer([](int n){ return side::random(n); })).first; // set up on first use (inferred: the reference does it in TileExtra::Init)
     return f->second;
 }
+// SendPetBattlePacket(0, 0, net id, -1, pet, 0, 0): the pet shown on the leash.
+// The second pet leads only when its first strand exists (extra stat 0x7e).
+inline int lead_pet(const Session& s) {
+    const auto ids=pets_of(s);
+    bool& back=state().back_leads[side::key_of(s)];
+    if(back && !ids[3]) back=false;
+    return ids[back?3:0];
+}
+inline void show_pet(const Session& s) { side::world_packet(packet(0,{ev_avatar,int(s.id),-1,lead_pet(s),0,0.f})); }
 inline void freeze(uint32_t id,bool on) { broadcast_target(id,{wire::Variant::str("OnSetFreezeState"),wire::Variant::sint(on?1:0)}); }
 
 // GameWorld::StartPetBattle @005a0cd0 + PetBattle::Init @00895c90. b==nullptr
@@ -211,6 +223,13 @@ inline bool start(ENetPeer* pa,Session& a,ENetPeer* pb,Session* b,size_t tile) {
     sa.name=a.name; sa.client=a.id;
     if(b) { sb.name=b->name; sb.client=b->id; }
     else { sb.name=trainer_name(*t); sb.client=0; sb.trainer_tile=int(tile); }
+    // Init: the pet chosen with the leash (+0x7f8) goes first.
+    auto lead=[](const Session& s,std::array<int,6>& v) {
+        const auto f=state().back_leads.find(side::key_of(s));
+        if(f!=state().back_leads.end() && f->second) std::swap_ranges(v.begin(),v.begin()+3,v.begin()+3);
+    };
+    lead(a,ida); if(b) lead(*b,idb);
+    battle.id=state().next_id++;
     std::array<std::array<int,6>,2> ids;
     ids[a_left?0:1]=ida; ids[a_left?1:0]=idb;
     battle.init(ids,side::now_ms());
@@ -219,15 +238,8 @@ inline bool start(ENetPeer* pa,Session& a,ENetPeer* pb,Session* b,size_t tile) {
         broadcast_target(sd.client,{wire::Variant::str("OnAction"),wire::Variant::str("/yes")});
     }
     side::world_say("`9*** "+battle.side[0].name+" and "+battle.side[1].name+" started a Pet Battle!``");
-    // Stand-in for SendBattleState @0088bdb0 (packet 0x21 is not sent):
-    // tell each player their pets and the /pb controls.
-    for(const auto& sd:battle.side) {
-        if(!sd.client) continue;
-        auto [peer,s]=player(sd.client);
-        if(!peer) continue;
-        say(peer,"`9Pet Battle:`` "+sd.pet[0].name+" (150) leads, "+sd.pet[1].name+" waits. Use `w/pb 1``, `w/pb 2``, `w/pb 3`` for powers and `w/pb swap`` to swap out.");
-        for(size_t i=0;i<3;++i) say(peer,std::to_string(i+1)+": "+describe_power(sd.pet[0].power[i]));
-    }
+    battle.events.clear();                          // the state packet already holds the passives
+    side::world_packet(battle.state_packet());      // SendBattleState(NULL)
     log("PETBAT> start "+printable(battle.side[0].name)+" vs "+printable(battle.side[1].name)+" in "+world);
     state().requests.erase(a.id);
     if(b) state().requests.erase(b->id);
@@ -238,6 +250,7 @@ inline bool start(ENetPeer* pa,Session& a,ENetPeer* pb,Session* b,size_t tile) {
 // PetBattle::Win @0088f6f0 (winner -1 = tie). Runs with the battle's room selected.
 inline void finish(Battle& b,const Outcome& o) {
     b.active=false;
+    side::world_packet(packet(b.id,{ev_cancel,0,0,0,0,0.f}));
     for(const auto& sd:b.side) if(sd.client && player(sd.client).first) freeze(sd.client,false);
     const int w=o.winner, l=w<0?-1:1-w;
     const auto& names=b.side;
@@ -276,7 +289,7 @@ inline void finish(Battle& b,const Outcome& o) {
         crafting::score(wpeer,*ws,12,1);                       // AutoHoliday_ScoreChallenge: Battler's Beatdown
         game.foreground[tile]=0; game.fixture_tiles.erase(tile); game.timed_tiles.erase(tile);
         side::world_packet(game.lock_update(tile));
-        side::each_player([&](ENetPeer* p,Session&) { side::effect(p,4,float(tile%100*32+16),float(tile/100*32+16)); }); // SmokePoof; particle id is a stand-in
+        side::smoke_poof(float(tile%100*32+16),float(tile/100*32+16));
         state().trainers[b.world].erase(tile);
         room().dirty=true;
         if(playmod_manager::has(*ws,184)) { side::add_gems(wpeer,*ws,50); say(wpeer,"You also got 50 Gems!"); } // Food: Pet Gems
@@ -293,6 +306,8 @@ inline void forfeit(const Session& s) {
     side::in_room(b->world,[&] { finish(*b,{true,1-loser,true}); });
 }
 inline void flush(Battle& b) {
+    for(const auto& e:b.events) side::world_packet(packet(b.id,e));
+    b.events.clear();
     for(const auto& line:b.lines) for(const auto& sd:b.side) if(auto [peer,s]=player(sd.client);peer) say(peer,line);
     for(const auto& [i,line]:b.secret_lines) if(auto [peer,s]=player(b.side[size_t(i)].client);peer) say(peer,line);
     b.lines.clear(); b.secret_lines.clear();
@@ -425,6 +440,36 @@ inline bool handle_text(ENetPeer* peer,Session& s,const std::string& which,const
     start(peer,s,nullptr,nullptr,tile);
     return true;
 }
+// GameWorld::ReceivePetBattlePacket @0058b790: event 10 stores the action bar
+// slot (1..3 a power, 4 Swap Out). The reference trusts the packet's net id;
+// here it must be the sender's own (server guard).
+inline void input(Session& s,uint8_t event,uint32_t battle,uint32_t net_id,uint32_t action) {
+    if(event!=ev_input || net_id!=s.id || action<1 || action>4) return;
+    for(auto& b:state().battles) {
+        if(!b.active || b.id!=battle || b.world!=travel::world()) continue;
+        for(auto& sd:b.side) if(sd.client==s.id) sd.action=int(action);
+    }
+}
+// BattlePetDefList::GetPetBattleSecret @00847ac0. pick draws a rarity-weighted
+// def, roll is RandomRange(0,100).
+inline std::string secret_text(const Def& d,const std::string& item,int roll) {
+    const auto ability="The Pet Battle ability "+element_color(d.element)+d.power;
+    if(roll<30) return item+" can be trained as a"+(d.element==0 || d.element==2?"n ":" ")+element_name(d.element)+" Battle Pet.";
+    if(roll<60) return "The "+item+" has the ability "+element_color(d.element)+d.power+"``.";
+    if(roll<75) {
+        if(d.amount<1 || d.type==special) return ability+"`` doesn't do direct damage.";
+        return ability+"`` inflicts "+std::to_string(d.amount)+" "+element_name(d.element)+" damage.";
+    }
+    if(roll<90) return ability+"`` has this effect: "+d.description;
+    return ability+"`` can only be used once every "+std::to_string(d.cooldown)+" seconds.";
+}
+inline const bool secret_hook=[] {
+    secrets::pet_battle_secret=[] {
+        const int id=choose_random(-1,-1,-1,[](int n){ return side::random(n); });
+        return secret_text(*find(id),side::item_name(uint16_t(id)),side::random(100));
+    };
+    return true;
+}();
 inline bool command(ENetPeer* peer,Session& s,const std::string& text) {
     std::istringstream in(text);
     std::string cmd, arg; in>>cmd; std::getline(in,arg);
@@ -444,15 +489,6 @@ inline bool command(ENetPeer* peer,Session& s,const std::string& text) {
         return true;
     }
     if(cmd!="/pb") return false;
-    // Stand-in battle input (the reference reads game packet 0x21 sub 10).
-    if(auto* b=battle_of(s.id)) {
-        auto& sd=b->side[b->side[0].client==s.id?0:1];
-        const auto a=side::lower(arg);
-        if(a=="1" || a=="2" || a=="3") sd.action=a[0]-'0';
-        else if(a=="swap") sd.action=4;
-        else say(peer,"Use `w/pb 1``, `w/pb 2``, `w/pb 3`` or `w/pb swap``.");
-        return true;
-    }
     if(!has_leash(s)) { say(peer,"You don't have a Battle Leash equipped!"); return true; }
     if(arg.empty()) { say(peer,"To battle a specific person in this world, do `2/pb <``full or partial name`2>``"); return true; }
     const auto needle=side::lower(arg);
@@ -483,16 +519,35 @@ inline const bool tournament_hooks=[] {
     tournament::pet_hooks().start=[](ENetPeer* pa,Session& a,ENetPeer* pb,Session& b) { start(pa,a,pb,&b,0); };
     return true;
 }();
-inline void on_enter(ENetPeer*,Session&) {}
+// GameWorld::AddClient @005a9f00 sends every running battle to the newcomer;
+// SetWorldByWorldID @0053b570 shows the newcomer's leashed pet to the world.
+inline void on_enter(ENetPeer* peer,Session& s) {
+    for(const auto& b:state().battles) if(b.active && b.world==travel::world()) send_bytes(peer,b.state_packet());
+    state().leashed[s.id]=has_leash(s);
+    if(has_leash(s)) show_pet(s);
+}
 inline void on_leave(ENetPeer*,Session& s) {
     forfeit(s);
+    state().leashed.erase(s.id);
     auto& req=state().requests;
     req.erase(s.id);
     for(auto it=req.begin();it!=req.end();) it=it->second==s.id?req.erase(it):std::next(it);
 }
 inline void on_death(Session& s) { forfeit(s); }   // respawning forfeits (trainer instructions)
 inline void on_pickup(ENetPeer*,Session&,uint32_t) {}
+// GameClient::ToggleClothing @005667d0: putting the leash on switches to the
+// other pet. Seen here as a change of the worn items between ticks.
+inline void leash_changes() {
+    for(auto& [peer,s]:room().players) {
+        const auto f=state().leashed.find(s->id);
+        if(f==state().leashed.end()) continue;
+        const bool on=has_leash(*s);
+        if(on && !f->second) { bool& back=state().back_leads[side::key_of(*s)]; back=!back; show_pet(*s); }
+        f->second=on;
+    }
+}
 inline void tick(uint64_t now) {
+    if(!state().leashed.empty()) for(auto& [name,r]:worlds.rooms) side::in_room(name,[] { leash_changes(); });
     auto& list=state().battles;
     for(size_t i=0;i<list.size();++i) {
         auto& b=list[i];
@@ -568,6 +623,13 @@ inline void self_test() {
         check(buy_dialog(1,2,1,5,true,nm).find("add_button|purchase|`9Purchase for 5 Medals``")!=std::string::npos,"buy ok");
         check(instructions(t,1,2,0,false).find("More Info")!=std::string::npos && instructions(t,1,2,1,false).find("super_elements")!=std::string::npos,"instructions");
     }
+    // GetPetBattleSecret.
+    check(secret_hook && bool(secrets::pet_battle_secret),"secret hook set");
+    check(secret_text(*find(870),"Calf",0)=="Calf can be trained as an `2Earth`` Battle Pet.","secret element");
+    check(secret_text(*find(870),"Calf",59)=="The Calf has the ability `2Trample``.","secret ability");
+    check(secret_text(*find(870),"Calf",74)=="The Pet Battle ability `2Trample`` inflicts 10 `2Earth`` damage.","secret damage");
+    check(secret_text(*find(870),"Calf",89)=="The Pet Battle ability `2Trample`` has this effect: Ram the enemy, forcing them to swap out.","secret effect");
+    check(secret_text(*find(870),"Calf",90)=="The Pet Battle ability `2Trample`` can only be used once every 7 seconds.","secret cooldown");
     // Battle engine with a scripted random source.
     auto make=[](std::array<int,6> a,std::array<int,6> b,std::function<int(int)> r) {
         Battle bt; bt.random=std::move(r);
@@ -591,6 +653,37 @@ inline void self_test() {
         check(bt.active_pet(0).cd[0]==7000 && bt.active_pet(0).cd[1]>=2000 && bt.side[0].swap_lock>=2000,"UsePower cooldowns");
         check(!bt.lines.empty() && bt.lines[0].find("A's "+bt.active_pet(0).name+" used `2Trample`` on B's")==0,"UsePower text");
         check(bt.queued.size()==1 && bt.queued[0].find(" leaps into action!``")!=std::string::npos,"swap text queued");
+        // Game packet 0x21 events of that turn, in reference order: the swap, the
+        // power (target 1, item 870, hit 1, its cooldown), then the damage.
+        std::vector<Event> ev;
+        for(const auto& e:bt.events) if(e.event!=ev_status) ev.push_back(e);
+        check(ev.size()==3 && ev[0].event==ev_swap && ev[0].a==1 && ev[0].c==870 && ev[0].d==1000 && ev[0].f==3000.f,"swap event");
+        check(ev[1].event==ev_power && ev[1].a==0 && ev[1].b==1 && ev[1].c==870 && ev[1].d==1 && ev[1].f==7000.f,"power event");
+        check(ev[2].event==ev_damage && ev[2].a==1 && ev[2].c==10 && ev[2].d==140 && ev[2].f==0.f,"damage event");
+        // Header positions read by the 5.63 client (after the 4-byte message type).
+        const auto raw=packet(9,{ev_power,1,2,3,4,5.f});
+        float fx; std::memcpy(&fx,raw.data()+4+0x28,4);
+        check(raw.size()==60 && raw[4]==0x21 && raw[7]==4 && wire::at32(raw.data()+8)==1 && wire::at32(raw.data()+12)==2
+              && wire::at32(raw.data()+24)==4 && fx==5.f && wire::at32(raw.data()+48)==9 && wire::at32(raw.data()+52)==3,"0x21 header");
+        // Serialize: 4 + per side 14 bytes and 32+32 per pet and 90 for the
+        // statuses, plus the string lengths.
+        auto fresh=make({870,876,878,870,876,878},{870,876,878,870,876,878},high);
+        fresh.id=77; fresh.side[1].client=0; fresh.side[1].trainer_tile=203; fresh.apply_status(0,3,1,5,3,2);
+        const auto st=fresh.state_packet();
+        const size_t names=2+4*full_name(870,876,878).size();
+        check(st.size()==60+344+names && st[7]==ev_state && st[16]==8 && wire::at32(st.data()+48)==77 && wire::at32(st.data()+56)==344+names,"state packet size");
+        wire::Reader rd(st.data()+60,st.size()-60);
+        check(rd.u32()==0 && rd.str16()=="A" && rd.u32()==1 && rd.u8()==0xff && rd.u8()==0xff && rd.u32()==0,"state side A");
+        for(int p=0;p<2;++p) {
+            check(rd.str16()==full_name(870,876,878) && rd.u32()==150 && rd.u32()==150 && rd.u32()==870 && rd.u32()==3500,"state pet");
+            for(int k=0;k<4;++k) rd.u32();
+        }
+        check(rd.u32()==3 && rd.u8()==2 && rd.u32()==3000,"state status slot");
+        for(int k=1;k<10;++k) { rd.u32(); rd.u8(); rd.u32(); }
+        check(rd.str16()=="B" && rd.u32()==UINT32_MAX && rd.u8()==3 && rd.u8()==2,"state trainer tile");
+        // Frozen ends Burning and locks swapping (OnStatusApply).
+        fresh.events.clear(); fresh.apply_status(0,0xd,3,0,4,1);
+        check(!fresh.has(0,3) && fresh.side[0].swap_lock==4000 && fresh.events.back().b==3 && fresh.events.back().c==-1,"Frozen ends Burning");
         // Dodge and block.
         bt.lines.clear();
         bt.apply_status(1,2,0,0,5,1);
@@ -604,12 +697,27 @@ inline void self_test() {
         bt.use_power(0,1);  // Chirp: can't be blocked
         check(bt.active_pet(1).life==before-7,"no-block flag, Earth resists Air");
         // Heal and Trauma.
-        bt.active_pet(0).life=100;
+        bt.active_pet(0).life=100; bt.events.clear();
         bt.heal(0,20,"");
         check(bt.active_pet(0).life==120,"Heal");
+        check(bt.events.size()==1 && bt.events[0].event==ev_heal && bt.events[0].c==20 && bt.events[0].d==120,"heal event");
         bt.apply_status(0,0x30,1,0,4,1);
         bt.heal(0,20,"");
         check(bt.active_pet(0).life==120 && bt.lines.back().rfind("Trauma prevented",0)==0,"Trauma");
+    }
+    {
+        // Action bar input: only the sender's own side of the named battle.
+        auto bt=make({870,876,878,870,876,878},{870,876,878,870,876,878},high);
+        bt.id=0x7ffffff0; bt.world=travel::world(); bt.side[0].client=0x7fff0001; bt.side[1].client=0x7fff0002;
+        const auto kept=state().battles;
+        state().battles={bt};
+        Session me; me.id=0x7fff0001;
+        input(me,ev_input,bt.id,0x7fff0002,2); input(me,ev_input,bt.id+1,me.id,2); input(me,ev_input,bt.id,me.id,5); input(me,ev_power,bt.id,me.id,2);
+        const bool refused=!state().battles[0].side[0].action && !state().battles[0].side[1].action;
+        input(me,ev_input,bt.id,me.id,4);
+        const bool taken=state().battles[0].side[0].action==4 && !state().battles[0].side[1].action;
+        state().battles=kept;
+        check(refused && taken,"action bar input");
     }
     {
         // Elements: Fire Breath (900, Fire) against an Earth pet: +25%.
@@ -663,3 +771,8 @@ inline void self_test() {
     }
 }
 } // namespace pet_battles
+
+// Game packet 0x21 from the client (session.hpp hook).
+static void side_pet_input(Session& s,uint8_t event,uint32_t battle,uint32_t net_id,uint32_t action) {
+    pet_battles::input(s,event,battle,net_id,action);
+}

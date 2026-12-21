@@ -260,7 +260,7 @@ static int self_test() {
         }
         {
             gameplay::World area; gameplay::Inventory locks;
-            area.item_actions.resize(207,255); area.item_actions[202]=3; area.item_actions[242]=3;
+            area.item_actions.resize(243,255); area.item_actions[202]=3; area.item_actions[242]=3;
             check(locks.add(202,2) && locks.add(242,1),"lock inventory");
             const auto placed=area.edit(30,20,202,locks,7,1000,71);
             check(placed.inventory_changed && placed.packets.at(0)[4]==15 && wire::at32(placed.packets[0].data()+12)==10

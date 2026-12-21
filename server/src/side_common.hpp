@@ -103,6 +103,13 @@ inline void notify(ENetPeer* peer,const std::string& text,const std::string& sou
 inline void effect(ENetPeer* peer,int id,float x,float y) {
     call(peer,{V::str("OnParticleEffect"),V::sint(id),V::vec2(x,y)});
 }
+// GameWorld::SmokePoof @00588be0: raw game packet 17 with +0x03=1, the position
+// at +0x18/+0x1c, 1.0 at +0x20 and particle id 0 (5.63 handler 0x140569a20).
+inline wire::Bytes smoke_packet(float x,float y) {
+    auto b=wire::update(17,{},0,0);
+    b[7]=1; wire::put_float(b,28,x); wire::put_float(b,32,y); wire::put_float(b,36,1.f);
+    return b;
+}
 // Each helper below acts on the currently selected room.
 template<class F> inline void each_player(F f) {
     for(auto& [peer,player]:room().players) if(peer->state==ENET_PEER_STATE_CONNECTED) f(peer,*player);
@@ -110,6 +117,7 @@ template<class F> inline void each_player(F f) {
 inline void world_say(const std::string& text) { each_player([&](ENetPeer* p,Session&) { say(p,text); }); }
 inline void world_sfx(const std::string& file) { each_player([&](ENetPeer* p,Session&) { sfx(p,file); }); }
 inline void world_packet(const wire::Bytes& packet) { each_player([&](ENetPeer* p,Session&) { send_bytes(p,packet); }); }
+inline void smoke_poof(float x,float y) { world_packet(smoke_packet(x,y)); }
 inline void global_say(const std::string& text) { for(const auto& entry:online()) say(entry.peer,text); }
 
 inline size_t tile_of(const Session& s) {

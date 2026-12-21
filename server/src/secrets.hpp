@@ -267,10 +267,8 @@ inline std::string fishing_secret(const Catalog& c,const Rand& r) {
     }
     return "I dunno man, whatever.";
 }
-// BattlePetDefList::GetPetBattleSecret needs the battle-pet definitions, which
-// this header cannot see (pet_battles.hpp is included later). A pet-battle
-// system may set this hook; until then that third of the roll falls back to
-// a fishing secret (stand-in).
+// BattlePetDefList::GetPetBattleSecret @00847ac0 needs the battle-pet table,
+// which is included later; pet_battles.hpp sets this hook.
 inline std::function<std::string()> pet_battle_secret;
 
 // Secrets::WhisperMeOne @006e5260: RandomRange(0,102); MOD/BETA items re-roll.
