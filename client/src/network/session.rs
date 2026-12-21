@@ -198,6 +198,7 @@ pub struct Session {
     pub gems: u64,
     pub stats: player_stats::PlayerStats,
     pub talk_bubbles: VecDeque<modern::TalkBubble>,
+    pub(super) tile_texts: Vec<modern::TileText>,
     pub sounds: VecDeque<SoundEvent>,
     /// Positioned tile state-change audio queued by the timer-driven hazards.
     pub tile_sounds: VecDeque<crate::hazards::TileSound>,
@@ -233,6 +234,8 @@ pub struct Session {
     pub dialog_revision: u64,
     next_edit: Duration,
     next_consumable: Duration,
+    /// CanSendAnimPacketAgain (+0xe0): 80 ms between build animations.
+    next_create: Duration,
     /// 5.63 GameLogic+0xe8, set by OnMagicCompassTrackingItemIDChanged (14055b410).
     pub(crate) magic_compass_item: u32,
     /// 5.63 GameLogic+0xdc/+0xe0/+0xe4, set by OnPlanterActivated (14055c360); +0xdc is the
@@ -241,6 +244,8 @@ pub struct Session {
     /// 5.63 LevelTouchComponent+0xc8 / +0xd8: while the press is held, OnUpdate (14057f9a2)
     /// repeats the touch for at most 11 s; the reuse-delayed actions end it.
     hold_repeat: bool,
+    /// The touch being handled is a new press (native argument 3), not a held one.
+    touch_pressed: bool,
     /// LevelTouchComponent::m_lastTileIndexTouched (5.63 +0xb8), None after each press.
     last_tile_touched: Option<usize>,
     hold_started: Duration,
@@ -341,6 +346,7 @@ impl Session {
             gems: 0,
             stats: Default::default(),
             talk_bubbles: VecDeque::new(),
+            tile_texts: Vec::new(),
             sounds: VecDeque::new(),
             tile_sounds: VecDeque::new(),
             positioned_sounds: VecDeque::new(),
@@ -370,9 +376,11 @@ impl Session {
             dialog_revision: 0,
             next_edit: Duration::ZERO,
             next_consumable: Duration::ZERO,
+            next_create: Duration::ZERO,
             magic_compass_item: 0,
             planter: [0; 3],
             hold_repeat: false,
+            touch_pressed: false,
             last_tile_touched: None,
             hold_started: Duration::ZERO,
             pickup_pending: std::collections::BTreeMap::new(),
@@ -442,6 +450,7 @@ impl Session {
         self.tile_sounds.clear();
         self.positioned_sounds.clear();
         self.talk_bubbles.clear();
+        self.tile_texts.clear();
         self.redirect = None;
         self.transfer = None;
         self.parameter_blocks.clear();
@@ -455,6 +464,7 @@ impl Session {
         self.pickup_pending.clear();
         self.next_edit = Duration::ZERO;
         self.next_consumable = Duration::ZERO;
+        self.next_create = Duration::ZERO;
         self.interaction_hint.clear();
         self.state = State::Disconnected;
         self.deadline = None;
@@ -471,6 +481,7 @@ impl Session {
         self.tile_sounds.clear();
         self.positioned_sounds.clear();
         self.talk_bubbles.clear();
+        self.tile_texts.clear();
         self.redirect = None;
         self.transfer = None;
         self.parameter_blocks.clear();
@@ -484,6 +495,7 @@ impl Session {
         self.pickup_pending.clear();
         self.next_edit = Duration::ZERO;
         self.next_consumable = Duration::ZERO;
+        self.next_create = Duration::ZERO;
         self.interaction_hint.clear();
         self.state = State::Failed(error.into());
         self.deadline = None;
@@ -547,6 +559,7 @@ impl Session {
         }
         self.avatars.visual_time = now;
         self.talk_bubbles.retain(|b| now < b.expires);
+        self.tile_texts.retain(|t| now < t.expires);
         if let Some(world) = &mut self.world {
             crate::dropped_items::expire_pickups(world, now);
             let mut expired = false;
@@ -2112,6 +2125,7 @@ impl Session {
             self.pickup_pending.clear();
             self.next_edit = Duration::ZERO;
             self.next_consumable = Duration::ZERO;
+            self.next_create = Duration::ZERO;
             self.interaction_hint.clear();
             self.pending.clear(); // Do not apply delayed actor callbacks to a later world.
             self.validation_pending = None;
@@ -2579,6 +2593,7 @@ impl Session {
         {
             return if pressed { self.activate_tile(tile) } else { Ok(false) };
         }
+        self.touch_pressed = pressed;
         if pressed {
             self.hold_repeat = true;
             self.last_tile_touched = None; // OnTouchStart 14057ee57
@@ -2670,6 +2685,7 @@ impl Session {
     /// Touches `tile` at its centre; see [`Self::edit_tile_at`].
     pub fn edit_tile(&mut self, tile: [i32; 2]) -> Result<bool, String> {
         self.last_tile_touched = None;
+        self.touch_pressed = true;
         self.edit_tile_at(tile, [tile[0] as f32 * 32. + 16., tile[1] as f32 * 32. + 16.])
     }
     /// The touch handler for `tile`, touched at world `point` (native
@@ -2686,15 +2702,22 @@ impl Session {
         // 5.63 touch handler 14057c170 gates: open dialog, face item 4260, CanPunchOrBuildNow
         // (reload, action 10 when killed); a Rayman's Fist charge bypasses the reload.
         let action_state = if player.dead { crate::interaction::AVATAR_ACTION_KILLED } else { 0 };
-        if player.frozen
-            || !crate::interaction::touch_gates_pass(
-                self.dialog.is_some(),
-                self.clock < self.next_edit,
-                player.punch_power.charging,
-                action_state,
-                &player.clothing,
-            )
-        {
+        if !crate::interaction::touch_gates_pass(
+            self.dialog.is_some(),
+            self.clock < self.next_edit,
+            player.punch_power.charging,
+            action_state,
+            &player.clothing,
+        ) {
+            return Ok(false);
+        }
+        // 5.63 14057c2a5: a freeze state (+0x140) or the frozen state bit 11 refuses the
+        // touch; the bit also says so in the avatar's bubble.
+        let iced = player.state[0] & (1 << 11) != 0;
+        if player.frozen || iced {
+            if iced && let Some(id) = self.avatars.local_id {
+                self.push_bubble(id, "`!(Can't, you are frozen!)``".into(), [0, 1]);
+            }
             return Ok(false);
         }
         let world = self.world.as_ref().ok_or("no loaded world")?;
@@ -2704,6 +2727,15 @@ impl Session {
         // builds or wrenches again only after moving to another tile.
         if self.active_item_type() != 0 && self.last_tile_touched == Some(i) {
             return Ok(false);
+        }
+        if crate::interaction::needs_oven(self.active_item_type())
+            && let Some(db) = self.items.as_ref()
+        {
+            let fg = world.tiles[i].foreground;
+            let action = db.records.get(fg as usize).map_or(0, |item| item.action);
+            if !crate::interaction::oven_target(fg, action) {
+                return Ok(false);
+            }
         }
         self.last_tile_touched = Some(i);
         // 5.63 14057c4c1: with no active item, the wrench on an editable tile, else the fist.
@@ -2739,11 +2771,6 @@ impl Session {
         let wrench = id == 32;
         let consumable = crate::interaction::consumable(item.action);
         let reuse_delayed = crate::interaction::reuse_delayed(item.action);
-        if reuse_delayed {
-            // 5.63 14057c9a0 / 14057d493: these actions clear the hold-repeat flag (+0xc8),
-            // so holding the button uses them once per press.
-            self.hold_repeat = false;
-        }
         // 5.63 IsBackgroundOrSuckerBuildingBackground (140552250) and IsSeedOrSuckerPlantingSeed
         // (1405529d0): a planter (action 112) builds and plants as the item OnPlanterActivated
         // stored at GameLogic+0xdc.
@@ -2755,22 +2782,25 @@ impl Session {
         } else {
             item.action
         };
-        if reuse_delayed && self.clock < self.next_consumable {
-            return Ok(false);
-        }
         // Native consumables send use attempts even in another player's world.
         // The separate no-consumables predicate14029a7e4 returns false in2.994
         // (verified XOR AL,AL). The server still decides permissions and success.
-        if id != 18 && !wrench && !consumable && !world.can_edit(i, player.user_id)? {
+        // Neither the 5.63 touch handler nor RequestTileChange (140568fa0) checks access: the
+        // server refuses the request.
+        if !self.profile.modern()
+            && id != 18
+            && !wrench
+            && !consumable
+            && !world.can_edit(i, player.user_id)? {
             return Err("This tile is locked: you do not have access.".into());
         }
         // World Lock uses its separate action3 route; action8 shares consumable use.
         let special_request = matches!((id, item.action), (242, 3));
-        if id != 18
+        if !self.profile.modern()
+            && id != 18
             && !wrench
             && !special_request
             && !reuse_delayed
-            && !(item.action == 112 && self.profile.modern())
             && !crate::interaction::placeable(item.action, self.profile.modern())
         {
             return Err(
@@ -2806,6 +2836,19 @@ impl Session {
                 .actors
                 .get_mut(&self.avatars.local_id.unwrap())
                 .unwrap();
+            if let Some(text) = crate::interaction::missing_pack(&player.clothing) {
+                // OnPunchStart sets the reload, then DoPunchFuelCheck stops the punch. The
+                // request is dropped too (14057d3dd), except for hand item 8056.
+                let sends = player.clothing[5] == 0x1f78;
+                let position = player.position;
+                self.next_edit = self.clock + Duration::from_millis(200);
+                if sends && (world.tiles[i].foreground != 0 || world.tiles[i].background != 0) {
+                    self.outgoing.push_back(crate::interaction::request(3, 18, position, tile));
+                }
+                let local = self.avatars.local_id.unwrap();
+                self.push_bubble(local, text.into(), [0, 1]);
+                return Ok(sends);
+            }
             match player.start_punch(tile) {
                 crate::avatar::PunchStart::Plain => {}
                 crate::avatar::PunchStart::Started => {
@@ -2836,43 +2879,66 @@ impl Session {
                 return Ok(false);
             }
         }
-        if id != 18 && !wrench && !reuse_delayed {
+        let mut create = false;
+        if id != 18 {
             let existing = &world.tiles[i];
-            let occupied = if crate::interaction::background(build_action) {
-                existing.background != 0
-            } else {
-                // 5.63 14057c858: Water Bucket enters the placement route on an occupied tile.
-                !crate::interaction::takes_placement_route(existing.foreground, id)
+            let target = crate::interaction::TouchTile {
+                foreground: existing.foreground,
+                background: existing.background,
+                editable: self
+                    .items
+                    .as_ref()
+                    .is_some_and(|db| crate::interaction::tile_editable(existing, db)),
+                tree: matches!(existing.extra, Some(crate::world::TileExtra::Tree(_))),
+                grows: crate::interaction::can_tree_grow_here(world, self.items.as_deref(), tile),
             };
-            if occupied
-                // Windows1401bb140 permits seed-on-tree attempts via1401ab618/14028f024.
-                // The server decides the recipe and sends inventory/tile replacements.
-                && !(build_action == 19
-                    && matches!(existing.extra, Some(crate::world::TileExtra::Tree(_))))
-                // 5.63 14057d39d: a crystal (action 56) on a tile whose extra is kind 20
-                // (140699e10) plays NetAvatar::OnTileCreate and goes on to RequestTileChange.
-                && !(item.action == 56 && existing.extra.as_ref().is_some_and(|e| e.kind() == 20))
+            let mut touch =
+                crate::interaction::touch(id, item.action, build_action, &target, self.touch_pressed);
+            // 5.63 14057d39d: a crystal (action 56) on a tile whose extra is kind 20
+            // (140699e10) also plays NetAvatar::OnTileCreate.
+            if touch == crate::interaction::Touch::Use
+                && item.action == 56
+                && existing.extra.as_ref().is_some_and(|e| e.kind() == 20)
             {
-                // Ordinary block attempts present the hand. Seed planting takes a separate route.
-                if build_action != 19 {
-                    self.avatars
-                        .actors
-                        .get_mut(&self.avatars.local_id.unwrap())
-                        .unwrap()
-                        .begin_build(tile, id, false, &mut self.avatars.effects);
+                touch = crate::interaction::Touch::Create;
+            }
+            let placing = crate::interaction::takes_placement_route(existing.foreground, id);
+            match touch {
+                crate::interaction::Touch::Ignore => return Ok(false),
+                crate::interaction::Touch::CantPlace => {
+                    self.queue_sound(b"audio/cant_place_tile.wav", self.clock)?;
+                    return Ok(false);
                 }
-                self.next_edit = self.clock + Duration::from_millis(200);
+                crate::interaction::Touch::InTheAir => {
+                    if self.touch_pressed {
+                        self.add_tile_text(tile, "(Can't plant a tree in the air!)");
+                    }
+                    return Ok(false);
+                }
+                crate::interaction::Touch::Create => create = true,
+                crate::interaction::Touch::Use => {}
+            }
+            // 5.63 14057d0b1 / 14057d493: the reuse-delayed actions, and a lock (3) on an empty
+            // tile, clear the hold-repeat flag (+0xc8).
+            if reuse_delayed || item.action == 3 && placing {
+                self.hold_repeat = false;
+            }
+            // CanSendAnimPacketAgain (14057c0f0) paces OnTileCreate and a reuse-delayed item
+            // on an editable tile; CanUseItemAgain (14057c130) every reuse-delayed item. A
+            // refused touch still counts as this tile's touch.
+            let paced = create || reuse_delayed && target.editable;
+            if paced && self.clock < self.next_create
+                || reuse_delayed && self.clock < self.next_consumable
+            {
                 return Ok(false);
             }
-        }
-        // 5.63 HandleTouchAtWorldCoordinates 14057cfb7: a seed (IsSeedOrSuckerPlantingSeed
-        // 1405529d0, action 19) needs WorldTileMap::CanTreeGrowHere (1406bc6f0): the tile below
-        // is in the world and collidable. Native shows "(Can't plant a tree in the air!)" over
-        // the tile (TextManager::AddTextByTile, not modelled) and sends nothing. A planter
-        // (action 112) holding a seed counts as a seed.
-        if build_action == 19 && !crate::interaction::can_tree_grow_here(world, self.items.as_deref(), tile) {
-            self.next_edit = self.clock + Duration::from_millis(200);
-            return Ok(false);
+            if paced {
+                self.next_create = self.clock + Duration::from_millis(80);
+            }
+            if reuse_delayed {
+                // Windows1401bc6c8 / 5.63 14057c130: shared deadline = tick + 0x14d.
+                self.next_consumable = self.clock + Duration::from_millis(333);
+            }
         }
         if crate::interaction::special_foreground(item.action)
             || matches!(id, 18 | 32)
@@ -2893,28 +2959,19 @@ impl Session {
             packet[16] |= 0x10;
         }
         self.outgoing.push_back(packet);
-        if reuse_delayed {
-            // Windows1401bc6c8 / 5.63 14057c130: shared special-use deadline = tick+0x14d.
-            self.next_consumable = self.clock + Duration::from_millis(333);
-        }
-        // Ordinary reload remains0.2 seconds; consumables use their separate gate above.
         let action = item.action;
         let player = self
             .avatars
             .actors
             .get_mut(&self.avatars.local_id.unwrap())
             .unwrap();
-        // Tile-wrench requests do not emit the observed punch/build movement flags.
-        if !wrench {
-            if id == 18 {
-                player.begin_hand(tile, false);
-            } else {
-                player.begin_build_with_action(tile, id, action, &mut self.avatars.effects);
-            }
+        if id == 18 {
+            player.begin_hand(tile, false);
+            // Only a punch sets NetAvatar::m_punchReload (C_PUNCH_RELOAD_TIME, 0.2 s).
+            self.next_edit = self.clock + Duration::from_millis(200);
+        } else if create {
+            player.begin_build_with_action(tile, id, action, &mut self.avatars.effects);
         }
-        // 5.63 14057c994 / 14057d47b: the five reuse-delayed actions also pass the 80 ms
-        // CanSendAnimPacketAgain gate and then RequestTileChange (14057d5b1), like consumables.
-        self.next_edit = self.clock + Duration::from_millis(if reuse_delayed { 80 } else { 200 });
         self.interaction_hint.clear();
         Ok(true)
     }
@@ -2986,6 +3043,12 @@ impl Session {
         }
         let Some(tile) = target else { return Ok(false) };
         let player = self.avatars.actors.get_mut(&local).unwrap();
+        // OnPunchStart -> DoPunchFuelCheck, as for a touch.
+        if let Some(text) = crate::interaction::missing_pack(&player.clothing) {
+            self.next_edit = self.clock + Duration::from_millis(200);
+            self.push_bubble(local, text.into(), [0, 1]);
+            return Ok(false);
+        }
         match player.start_punch(tile) {
             crate::avatar::PunchStart::Plain => {}
             crate::avatar::PunchStart::Started => {
@@ -3094,10 +3157,18 @@ impl Session {
         {
             return Ok(false);
         }
-        // 5.63 OnActivateObject 1405534a9: PlayerItems::CanFitItem. On failure native puts
-        // "`4(Backpack full)``" (no stack yet) or "`!(item maxed)``" over the object's tile
-        // (TextManager::AddTextByTile); this client has no tile-anchored text yet.
+        // 5.63 OnActivateObject 1405534a9: WorldObject::m_timeTouched is stamped, then
+        // PlayerItems::CanFitItem decides. WorldObject::GetScaleEffect (5.43 140d16e10)
+        // clears the stamp after 3 s; until then the object is not tried again.
+        let again = self.clock + Duration::from_secs(3);
         if !self.inventory.can_fit(object.item, db) {
+            let text = if self.inventory.quantity(object.item) == 0 {
+                "`4(Backpack full)``"
+            } else {
+                "`!(item maxed)``"
+            };
+            self.pickup_pending.insert(uid, again);
+            self.add_tile_text(tile, text);
             return Ok(false);
         }
         let position = player.position;
@@ -3113,8 +3184,7 @@ impl Session {
         }
         // 5.63 GameLogicComponent::OnActivateObject 0x140553300, once the backpack accepts it.
         self.play_at("audio/object_collect.wav", object_at);
-        self.pickup_pending
-            .insert(uid, self.clock + Duration::from_secs(1));
+        self.pickup_pending.insert(uid, again);
         if let Some(object) = self
             .world
             .as_mut()
@@ -3173,6 +3243,7 @@ impl Session {
         self.tile_sounds.clear();
         self.positioned_sounds.clear();
         self.talk_bubbles.clear();
+        self.tile_texts.clear();
         self.dialog = None;
         self.world = None;
         self.spawn_position = None;
@@ -3187,6 +3258,7 @@ impl Session {
         self.pickup_pending.clear();
         self.next_edit = Duration::ZERO;
         self.next_consumable = Duration::ZERO;
+        self.next_create = Duration::ZERO;
         self.interaction_hint.clear();
         self.pending.clear();
         self.pending_bytes_upper_bound = 0;
@@ -3306,6 +3378,7 @@ impl Session {
         self.pickup_pending.clear();
         self.next_edit = Duration::ZERO;
         self.next_consumable = Duration::ZERO;
+        self.next_create = Duration::ZERO;
         self.interaction_hint.clear();
         self.pending.clear();
         self.deadline = Some(self.clock + Duration::from_secs(10));

@@ -141,7 +141,74 @@ fn int(value: &Option<Variant>) -> Result<i32, String> {
     }
 }
 
+/// Text over a tile: TextManager::AddTextByTile (5.43 140ab15b0, 5.63 14044a1a0).
+#[derive(Debug, Clone)]
+pub struct TileText {
+    pub tile: [i32; 2],
+    pub text: &'static str,
+    pub started: Duration,
+    pub expires: Duration,
+}
+
+/// TextObject::OnRender (5.43 140ab2b70, 1402a4e2c -> 14009186c): 300 ms in, 1 s out.
+/// Nothing is drawn below 10 percent.
+fn fade(now: Duration, start: Duration, end: Duration) -> Option<f32> {
+    let remaining = end.saturating_sub(now).as_secs_f32();
+    let alpha = if remaining < 1.0 {
+        remaining
+    } else {
+        (now.saturating_sub(start).as_secs_f32() / 0.3).min(1.0)
+    };
+    (alpha >= 0.1).then_some(alpha)
+}
+
 impl Session {
+    /// The touch, seed and pickup messages (5.63 14057d03b, 14055358a, 140553649) leave an
+    /// existing text on the tile alone and use timing 2: 2000 ms (TextItem::GetTiming
+    /// 14044b430). They are not billboards, so they hang from the tile's top centre.
+    pub(super) fn add_tile_text(&mut self, tile: [i32; 2], text: &'static str) {
+        if self.tile_texts.iter().all(|t| t.tile != tile) {
+            self.tile_texts.push(TileText {
+                tile,
+                text,
+                started: self.clock,
+                expires: self.clock + Duration::from_millis(2000),
+            });
+        }
+    }
+    pub fn visible_tile_texts(&self) -> impl Iterator<Item = ([i32; 2], &'static str, f32)> + '_ {
+        self.tile_texts
+            .iter()
+            .filter_map(|t| Some((t.tile, t.text, fade(self.clock, t.started, t.expires)?)))
+    }
+    /// TextManager::AddText (5.43 140ab13d0) with [render style, replace].
+    pub(super) fn push_bubble(&mut self, actor: i32, text: String, flags: [u32; 2]) {
+        // Windows 1402a4cfc appends up to four entries. 1402a4c88 replaces.
+        let mut started = self.clock;
+        if flags[1] != 0 {
+            if let Some(prev) =
+                self.talk_bubbles.iter().rev().find(|b| b.actor == actor && b.expires > self.clock)
+            {
+                started = prev.started;
+            }
+            self.talk_bubbles.retain(|b| b.actor != actor);
+        } else if self.talk_bubbles.iter().filter(|b| b.actor == actor).count() >= 4
+            && let Some(i) = self.talk_bubbles.iter().position(|b| b.actor == actor)
+        {
+            self.talk_bubbles.remove(i);
+        }
+        let lifetime = Duration::from_millis(4000.max(90 * text.chars().count() as u64));
+        if self.talk_bubbles.len() >= 32 {
+            self.talk_bubbles.pop_front();
+        }
+        self.talk_bubbles.push_back(TalkBubble {
+            actor,
+            text,
+            started,
+            expires: self.clock + lifetime,
+            flags,
+        });
+    }
     pub fn visible_bubbles(&self) -> impl Iterator<Item = (i32, String, u32, f32)> + '_ {
         self.talk_bubbles
             .iter()
@@ -166,14 +233,7 @@ impl Session {
                     }
                     text.push_str(&b.text);
                 }
-                // 1402a4e2c -> 14009186c, discard below 10 percent.
-                let remaining = end.saturating_sub(self.clock).as_secs_f32();
-                let alpha = if remaining < 1.0 {
-                    remaining
-                } else {
-                    (self.clock.saturating_sub(start).as_secs_f32() / 0.3).min(1.0)
-                };
-                (alpha >= 0.1).then_some((last.actor, text, last.flags[0], alpha))
+                Some((last.actor, text, last.flags[0], fade(self.clock, start, end)?))
             })
     }
 
@@ -522,40 +582,7 @@ impl Session {
                 if text.is_empty() {
                     return Ok(true);
                 }
-                // Windows 1402a4cfc appends up to four entries. 1402a4c88 replaces.
-                let mut started = self.clock;
-                if flags[1] != 0 {
-                    if let Some(prev) = self
-                        .talk_bubbles
-                        .iter()
-                        .rev()
-                        .find(|b| b.actor == actor && b.expires > self.clock)
-                    {
-                        started = prev.started;
-                    }
-                    self.talk_bubbles.retain(|b| b.actor != actor);
-                } else if self
-                    .talk_bubbles
-                    .iter()
-                    .filter(|b| b.actor == actor)
-                    .count()
-                    >= 4
-                {
-                    if let Some(i) = self.talk_bubbles.iter().position(|b| b.actor == actor) {
-                        self.talk_bubbles.remove(i);
-                    }
-                }
-                let lifetime = Duration::from_millis(4000.max(90 * text.chars().count() as u64));
-                if self.talk_bubbles.len() >= 32 {
-                    self.talk_bubbles.pop_front();
-                }
-                self.talk_bubbles.push_back(TalkBubble {
-                    actor,
-                    text,
-                    started,
-                    expires: self.clock + lifetime,
-                    flags,
-                });
+                self.push_bubble(actor, text, flags);
             }
             b"OnPlayPositioned" => {
                 let Some(Variant::String(file)) = &slots[1] else {

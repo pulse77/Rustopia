@@ -1883,7 +1883,8 @@ impl Player {
             self.record_interaction(tile, true, item);
             return;
         }
-        self.begin_build(tile, item, action == 19, effects);
+        // OnTileCreate (5.63 1403d9cc0) flies a crystal (56) to the tile like a seed.
+        self.begin_build(tile, item, matches!(action, 19 | 56), effects);
     }
 
     /// Windows OnBuild1400b626c returns before entering the hand pose for seeds.

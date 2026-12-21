@@ -3887,6 +3887,11 @@ fn draw(
                 );
                 #[cfg(feature = "mod-menu")]
                 mods.draw_world(&mut frame.canvas, &client.resources, connection, camera);
+                // Tile texts join the front of the list, so bubbles draw over them.
+                for ([x, y], text, alpha) in connection.session.visible_tile_texts() {
+                    let anchor = camera.project([x as f32 * 32. + 16., y as f32 * 32.]);
+                    frame.canvas.talk_bubble(&client.resources, anchor, text, 0, alpha);
+                }
                 for (actor, text, style, alpha) in connection.session.visible_bubbles() {
                     if let Some(player) = connection.session.avatars.actors.get(&actor) {
                         let anchor = camera.project([

@@ -66,6 +66,85 @@ pub fn reuse_delayed(action: u8) -> bool {
     matches!(action, 8 | 20 | 37 | 107 | 129)
 }
 
+/// 5.63 14057c2df..14057c37e: components (37), pet fish (64) and root cuttings (129) act only
+/// on these foregrounds or on an oven (action 98); any other touch ends here.
+pub fn needs_oven(action: u8) -> bool {
+    matches!(action, 37 | 64 | 129)
+}
+pub fn oven_target(foreground: u16, action: u8) -> bool {
+    action == 98 || matches!(foreground, 0x76e | 0xb82 | 0x101c | 0x1652 | 0x10a8 | 0x11e6)
+}
+
+/// NetAvatar::DoPunchFuelCheck (5.43 140b73170, 5.63 1405060b0): the text shown when a hand
+/// item (slot 5) lacks its pack (back slot 6). OnPunchStart then plays no punch.
+pub fn missing_pack(clothing: &[u16; 9]) -> Option<&'static str> {
+    let fuel = matches!(clothing[6], 0x6d2 | 0x7a8 | 0xac6 | 0x2146); // IsFuelPack 140668ba0
+    match clothing[5] {
+        0x6d4 | 0xcca | 0x1f78 if !fuel => Some("`!(Equip a Fuel Pack!)``"),
+        0xe84 | 0x17c6 if clothing[6] != 0xe82 => Some("`!(Equip a Neutron Pack!)``"),
+        _ => None,
+    }
+}
+
+/// What a touch with anything but a fist does, before the time gates
+/// (HandleTouchAtWorldCoordinates, 5.43 140bdcab0, 5.63 14057c78a..14057d3dd).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Touch {
+    /// Nothing is sent.
+    Ignore,
+    /// audio/cant_place_tile.wav, nothing sent.
+    CantPlace,
+    /// A seed with nothing to grow on.
+    InTheAir,
+    /// NetAvatar::OnTileCreate and a request, behind the 80 ms gate.
+    Create,
+    /// A request without the build animation.
+    Use,
+}
+pub struct TouchTile {
+    pub foreground: u16,
+    pub background: u16,
+    pub editable: bool,
+    pub tree: bool,
+    pub grows: bool,
+}
+/// `build` is the action of the item built, the planter's stored item for a planter.
+pub fn touch(item: u16, action: u8, build: u8, tile: &TouchTile, pressed: bool) -> Touch {
+    let seed = build == 19;
+    if item == 3156 && tile.background == 0 {
+        return Touch::Ignore; // 14057c743
+    }
+    // IsFishPort 140668a60: a fishing port goes only on background 3004.
+    if matches!(item, 3002 | 5530) && tile.background != 3004 {
+        return Touch::CantPlace;
+    }
+    if item == 32 {
+        return if tile.foreground != 0 && tile.editable { Touch::Use } else { Touch::CantPlace };
+    }
+    let same = background(build) && tile.background == item;
+    if takes_placement_route(tile.foreground, item) {
+        return match (same, seed) {
+            (true, _) => Touch::Ignore,
+            (_, true) if !tile.grows => Touch::InTheAir,
+            _ => Touch::Create,
+        };
+    }
+    if background(build) {
+        return if same { Touch::Ignore } else { Touch::Create };
+    }
+    if tile.editable {
+        // 14057c957: an item is used on a wrenchable tile only by a new press.
+        return if pressed { Touch::Use } else { Touch::Ignore };
+    }
+    if !seed && !matches!(action, 8 | 20 | 107) {
+        return Touch::CantPlace;
+    }
+    if seed && (tile.tree || tile.foreground == 0x262) {
+        return Touch::Create;
+    }
+    Touch::Use
+}
+
 /// Windows1401bb140: special ray items extend the build rectangle (`build`, native 64)
 /// by 32, or 96 with clothing 0x12e8. Equipment getter140246ce0 returns avatar+33c;
 /// its +10 is wire clothing slot5. Build-range modifiers come from the caller.

@@ -377,6 +377,10 @@ fn permission_replies_take_effect_immediately_and_wrench_inspection_stays_availa
     assert!(s.edit_tile([2, 3]).is_err());
     assert!(s.take_outgoing().is_none());
     s.inventory.select(32);
+    let locked = s.world.as_ref().unwrap().tiles[26].foreground as usize;
+    Arc::make_mut(s.items.as_mut().unwrap()).records[locked].flags |= 2;
+    s.world.as_mut().unwrap().tiles[26].foreground = 2;
+    Arc::make_mut(s.items.as_mut().unwrap()).records[2].flags |= 2;
     assert!(s.edit_tile([2, 3]).unwrap());
     assert!(s.take_outgoing().is_some());
     s.tick(Duration::from_millis(400)).unwrap();
@@ -473,10 +477,11 @@ fn consumable_callback(s: &mut Session, args: &[wire::Variant]) -> Result<(), St
 #[test]
 fn crystals_are_added_to_a_crystal_tile_but_not_to_other_blocks() {
     // 5.63 14057d39d: action 56 on a tile with extra kind 20 goes on to RequestTileChange.
-    for (kind, sent) in [(20, true), (21, false)] {
+    for (kind, wrenchable, sent) in [(20, true, true), (20, false, false), (21, false, false)] {
         let mut s = session();
         let db = Arc::make_mut(s.items.as_mut().unwrap());
         db.records[99].action = 56;
+        db.records[2].flags = if wrenchable { 2 } else { 0 };
         receive(&mut s, &inventory_packet(&[(18, 1, 0), (99, 1, 0)]));
         s.profile = crate::protocol::ProtocolVersion::Modern562;
         let tile = &mut s.world.as_mut().unwrap().tiles[26];
@@ -513,6 +518,86 @@ fn holding_the_pointer_repeats_punches_for_11_seconds_but_consumables_once() {
 }
 
 #[test]
+fn refused_pickups_seeds_and_frozen_touches_say_why() {
+    // 5.63 OnActivateObject 140553300: one text per 3 s stamp, shown for 2 s.
+    for (stack, limit, text) in [(0, 0, "`4(Backpack full)``"), (5, 5, "`!(item maxed)``")] {
+        let mut s = protected_session(99, vec![]);
+        receive(&mut s, &object_packet(-1, 2, 3., [32., 98.], 99));
+        s.tick(Duration::from_millis(630)).unwrap();
+        Arc::make_mut(s.items.as_mut().unwrap()).records[2].max_amount = limit;
+        s.inventory.stacks.remove(&2);
+        s.inventory.capacity = 0;
+        if stack > 0 {
+            s.inventory.stacks.insert(2, crate::inventory::Stack { amount: stack, flags: 0 });
+        }
+        assert!(!s.collect_object(1).unwrap());
+        assert!(s.take_outgoing().is_none());
+        assert_eq!((s.tile_texts.len(), s.tile_texts[0].text), (1, text));
+        s.tick(Duration::from_millis(1130)).unwrap();
+        assert_eq!(s.visible_tile_texts().next().unwrap().2, 1.);
+        s.tick(Duration::from_millis(2700)).unwrap();
+        assert!(s.tile_texts.is_empty(), "gone after 2 s and not repeated before 3 s");
+    }
+    // State bit 11 refuses the touch and says so (5.63 14057c2a5).
+    let mut s = protected_session(77, vec![]);
+    s.inventory.select(18);
+    let local = s.avatars.local_id.unwrap();
+    s.avatars.actors.get_mut(&local).unwrap().state[0] = 1 << 11;
+    assert!(!s.edit_tile([2, 3]).unwrap());
+    assert!(s.take_outgoing().is_none());
+    assert_eq!(s.talk_bubbles.back().unwrap().text, "`!(Can't, you are frozen!)``");
+}
+
+#[test]
+fn blocks_are_used_on_wrenchable_tiles_and_building_is_paced_at_80_ms() {
+    let mut s = protected_session(99, vec![]);
+    s.profile = crate::protocol::ProtocolVersion::Modern562;
+    s.inventory.select(2);
+    let at = |x: f32| [x * 32. + 8., 2. * 32. + 8.];
+    // RequestTileChange has no access check, and a build sets no punch reload.
+    assert!(s.primary_pointer(at(1.), true).unwrap());
+    assert!(!s.primary_pointer(at(2.), false).unwrap(), "80 ms gate");
+    s.tick(Duration::from_millis(80)).unwrap();
+    assert!(!s.primary_pointer(at(2.), false).unwrap(), "the refused touch used up this tile");
+    assert!(s.primary_pointer(at(3.), false).unwrap());
+    while s.take_outgoing().is_some() {}
+    // 5.63 14057c957: a wrenchable foreground takes the item on a new press only.
+    s.tick(Duration::from_millis(400)).unwrap();
+    Arc::make_mut(s.items.as_mut().unwrap()).records[6].flags = 2;
+    s.world.as_mut().unwrap().tiles[26].foreground = 6;
+    let point = [2. * 32. + 8., 3. * 32. + 8.];
+    assert!(!s.primary_pointer(point, false).unwrap(), "held");
+    assert!(s.primary_pointer(point, true).unwrap(), "pressed");
+    assert!(s.take_outgoing().is_some());
+    // 5.63 14057cbab: an ordinary block refuses it.
+    s.world.as_mut().unwrap().tiles[26].foreground = 5;
+    assert!(!s.primary_pointer(point, true).unwrap());
+    assert!(s.take_outgoing().is_none());
+}
+
+#[test]
+fn weapons_without_their_pack_do_not_punch() {
+    // 5.63 DoPunchFuelCheck 1405060b0 and the request gate at 14057d3dd.
+    for (hand, back, text) in [
+        (1748, 0, Some("`!(Equip a Fuel Pack!)``")),
+        (1748, 1746, None),
+        (3716, 0, Some("`!(Equip a Neutron Pack!)``")),
+        (3716, 3714, None),
+    ] {
+        let mut s = protected_session(77, vec![]);
+        s.inventory.select(18);
+        s.world.as_mut().unwrap().tiles[26].foreground = 2;
+        let local = s.avatars.local_id.unwrap();
+        let player = s.avatars.actors.get_mut(&local).unwrap();
+        player.clothing[5] = hand;
+        player.clothing[6] = back;
+        assert_eq!(s.edit_tile([2, 3]).unwrap(), text.is_none());
+        assert_eq!(s.take_outgoing().is_some(), text.is_none());
+        assert_eq!(s.talk_bubbles.back().map(|b| b.text.as_str()), text);
+    }
+}
+
+#[test]
 fn a_held_block_builds_once_per_tile() {
     // 5.43 m_lastTileIndexTouched: OnTouchStart resets it, only FIST-type items ignore it.
     let mut s = protected_session(77, vec![]);
@@ -535,6 +620,9 @@ fn clothes_and_chemicals_share_the_consumable_reuse_delay() {
     let db = Arc::make_mut(s.items.as_mut().unwrap());
     db.records[99].action = 20;
     db.records[100].action = 37;
+    // Chemicals act only on an oven (action 98), which is wrenchable (14057c2df, 14057c94a).
+    db.records[2].action = 98;
+    db.records[2].flags = 2;
     receive(&mut s, &inventory_packet(&[(18, 1, 0), (99, 1, 0), (100, 1, 0)]));
     s.world.as_mut().unwrap().tiles[26].foreground = 2;
     s.inventory.select(99);
@@ -981,11 +1069,14 @@ fn seed_splice_preserves_state_without_acceptance_and_rejects_non_trees() {
         let tile = &mut s.world.as_mut().unwrap().tiles[26];
         tile.foreground = foreground;
         tile.extra = None; // An odd seed ID alone is not a planted tree.
-        assert!(!s.edit_tile([2, 3]).unwrap());
+        let flights = s.avatars.effects.seed_flights().count();
+        // 5.63 14057cc97: the request still goes out, without NetAvatar::OnTileCreate.
+        assert!(s.edit_tile([2, 3]).unwrap());
+        assert!(s.take_outgoing().is_some());
+        assert_eq!(s.avatars.effects.seed_flights().count(), flights);
         s.tick(Duration::from_millis(400)).unwrap();
     }
     assert_eq!(s.inventory.quantity(3), 5);
-    assert!(s.take_outgoing().is_none());
 }
 
 #[test]
@@ -1277,11 +1368,13 @@ fn automatic_pickup_requires_overlap_clear_center_and_inventory_room() {
         .unwrap();
     assert!(!session.collect_object(1).unwrap()); // existing stack cannot fit award
     session.inventory.remove(2, 195).unwrap();
+    // The refusal stamped the object too (WorldObject::m_timeTouched): 3 s until a retry.
+    session.tick(Duration::from_millis(3630)).unwrap();
     session
         .step_players(
             crate::avatar::Input::default(),
             0.,
-            Duration::from_millis(630),
+            Duration::from_millis(3630),
         )
         .unwrap();
     let mut pickups = 0;
@@ -1298,11 +1391,11 @@ fn automatic_pickup_requires_overlap_clear_center_and_inventory_room() {
     session
         .receive(
             &wire::text_packet(3, "action|log\nmsg|clock\n"),
-            Duration::from_millis(3630),
+            Duration::from_millis(6630),
         )
         .unwrap();
     assert!(!session.collect_object(1).unwrap());
-    session.tick(Duration::from_millis(3631)).unwrap();
+    session.tick(Duration::from_millis(6631)).unwrap();
     assert!(session.collect_object(1).unwrap());
 }
 
@@ -1468,6 +1561,10 @@ fn wrench_self_is_a_text_request_and_never_edits_the_world() {
     assert!(s.take_outgoing().is_none());
     s.tick(Duration::from_millis(200)).unwrap();
     assert!(!s.wrench_player(999).unwrap());
+    Arc::make_mut(s.items.as_mut().unwrap()).records[2].flags = 2;
+    let world = s.world.as_mut().unwrap();
+    let under = (point[1] / 32.) as usize * world.width as usize + (point[0] / 32.) as usize;
+    world.tiles[under].foreground = 2;
     assert!(s.interact_at(point).unwrap());
     let body = s.take_outgoing().unwrap();
     assert_eq!(body[4], 3, "body clicks should target the underlying tile");
@@ -1489,7 +1586,12 @@ fn wrench_self_is_a_text_request_and_never_edits_the_world() {
 fn tile_wrench_targets_occupied_tiles_without_build_flags_or_inventory_changes() {
     let mut s = session();
     s.inventory.select(32);
+    // 5.63 14057c88a: only Tile::IsEditable tiles take the wrench; others buzz.
+    assert!(!s.edit_tile([2, 3]).unwrap(), "empty tile");
     s.world.as_mut().unwrap().tiles[26].foreground = 2;
+    assert!(!s.edit_tile([2, 3]).unwrap(), "not wrenchable");
+    assert!(s.take_outgoing().is_none());
+    Arc::make_mut(s.items.as_mut().unwrap()).records[2].flags = 2;
     assert!(s.edit_tile([2, 3]).unwrap());
     let bytes = s.take_outgoing().unwrap();
     assert_eq!(bytes.len(), 61);
