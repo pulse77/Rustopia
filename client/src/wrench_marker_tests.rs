@@ -14,6 +14,7 @@ fn scene() -> (World, ItemDatabase, Players, Inventory, std::path::PathBuf) {
     let db = ItemDatabase::parse_network(&std::fs::read(root.join("items.dat")).unwrap()).unwrap();
     let mut world = World {
         respawn_timeout: false,
+        adventure: Default::default(),
         version: 3,
         flags: 0,
         name: b"TEST".to_vec(),

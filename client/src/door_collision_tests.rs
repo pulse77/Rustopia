@@ -16,6 +16,7 @@ fn scene() -> (World, ItemDatabase, Player) {
     let items = ItemDatabase::parse_network(&bytes).unwrap();
     let mut world = World {
        respawn_timeout: false,
+       adventure: Default::default(),
         version: 3,
         flags: 0,
         name: b"TEST".to_vec(),

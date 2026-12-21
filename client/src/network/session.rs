@@ -1114,10 +1114,10 @@ impl Session {
             }
             // 5.63 game packet 35 -> HandleSpecialEvent 140550e30 (adventure items).
             Message::Update(update) if update.subtype == 35 && self.state == State::WorldLoaded => {
-                if let Some(world) = self.world.as_mut() {
-                    if let Err(error) = self.touch.adventure.special_event(world, update.payload) {
-                        self.log.event(format_args!("special event ignored: {error}"));
-                    }
+                match self.world.as_mut().map(|world| crate::interaction::Adventure::special_event(world, update.payload)) {
+                    Some(Ok(show)) => self.show_adventure(show),
+                    Some(Err(error)) => self.log.event(format_args!("special event ignored: {error}")),
+                    None => {}
                 }
                 Ok(())
             }
@@ -1951,10 +1951,15 @@ impl Session {
                         };
                         player.set_freeze_state(value);
                     }
-                    b"OnKilled" => player.killed(),
+                    b"OnKilled" => {
+                        if player.local && let Some(world) = &mut self.world {
+                            world.adventure.died();
+                        }
+                        player.killed()
+                    }
                     // 5.43 OnRaceStart 140b7d290 stores the app time, OnRaceEnd 140b7d280 zero.
-                    b"OnRaceStart" => player.race_running = true,
-                    b"OnRaceEnd" => player.race_running = false,
+                    b"OnRaceStart" => player.race_start = Some(self.avatars.visual_time),
+                    b"OnRaceEnd" => player.race_start = None,
                     b"OnDataConfig" => {
                         player.extra.is_mod = variant_u32(&slots[1]) != 0;
                         player.extra.is_super_mod = variant_u32(&slots[2]) != 0;
@@ -2475,6 +2480,14 @@ impl Session {
         let actors = &self.avatars.actors;
         self.avatars.effects.aim_flights(|id| actors.get(&id).map(|p| p.center_point()));
         self.avatars.effects.tick(dt);
+        self.steam(None, now);
+        for player in self.avatars.actors.values_mut() {
+            player.extra.countdown.0 = (player.extra.countdown.0 - dt).max(0.);
+            // UpdateRender: a carried egg is held up with both arms.
+            if player.extra.battle.flag == 5 {
+                player.pose.angles = [270., 280.];
+            }
+        }
         self.tick_npcs_and_particles(dt);
         let (Some(world), Some(items)) = (&mut self.world, &self.items) else {
             return Ok(());
@@ -2537,6 +2550,7 @@ impl Session {
                 use crate::emotes::EmoteEffect;
                 match effect {
                     EmoteEffect::Sound(name) => player.sound(name),
+                    EmoteEffect::Splash(at) => self.avatars.effects.emit_splash(at, 270.),
                     EmoteEffect::Particle { kind, point: [x, y], angle, scale } if !player.invisible => {
                         self.avatars.effects.emit_emote(kind, [center + x, bottom + y], angle, scale);
                     }
@@ -2698,6 +2712,60 @@ impl Session {
             blaster
         });
         Ok(())
+    }
+
+    pub(super) fn battle_reply(&mut self, reply: crate::battle::Reply, now: Duration) {
+        if let Some(line) = reply.line {
+            self.push_console_line(line);
+        }
+        if let Some((file, at)) = reply.sound {
+            self.play_at(file, at);
+        }
+        if let Some(file) = reply.music {
+            self.server.queue_music(file.map(str::to_owned), now);
+        }
+        if reply.redraw {
+            self.scene_revision = self.scene_revision.wrapping_add(1);
+        }
+    }
+    /// The sound, particles and item flight of an adventure event.
+    fn show_adventure(&mut self, show: crate::interaction::AdventureShow) {
+        self.scene_revision = self.scene_revision.wrapping_add(1);
+        let Some(player) = self.avatars.local() else { return };
+        let (id, center) = (player.net_id, player.center());
+        if let Some(file) = show.sound {
+            queue_at(&mut self.positioned_sounds, file, center);
+        }
+        let native = &mut self.avatars.effects.native;
+        for (kind, mut at, angle, value) in show.particles {
+            if kind == 0x12 {
+                let dy = native.rand().float(-32., 32.);
+                at = [at[0] + native.rand().float(-32., 32.), at[1] + dy];
+            }
+            native.add(kind, at, crate::particles::Add { angle, value, ..Default::default() });
+        }
+        if let Some((item, at)) = show.item {
+            self.avatars.effects.throw_to_player(item, 1, at, id, center);
+        }
+    }
+    /// Game update 32 for a tile, or the puffs' own movement.
+    pub(super) fn steam(&mut self, event: Option<(u8, [i32; 2])>, now: Duration) {
+        let (Some(world), Some(items)) = (&mut self.world, &self.items) else { return };
+        let Some(info) = &mut world.serialization else { return };
+        let mut steam = std::mem::take(&mut info.steam);
+        let particles = &mut self.avatars.effects.native;
+        let sounds = match event {
+            Some((event, at)) => steam.receive(event, at, world, items, particles, now),
+            None => steam.update(world, items, particles, now),
+        };
+        if let Some(info) = &mut world.serialization {
+            info.steam = steam;
+        }
+        // Organ notes play at full volume, so they are put at the centre of the view.
+        let ear = self.view.map_or([0.; 2], |v| [(v[0] + v[2]) * 0.5, (v[1] + v[3]) * 0.5]);
+        for (file, at) in sounds {
+            queue_at(&mut self.positioned_sounds, file, at.unwrap_or(ear));
+        }
     }
 
     fn tick_npcs_and_particles(&mut self, dt: f32) {
@@ -2930,7 +2998,7 @@ impl Session {
         let fist_type = self.active_item_type() == 0;
         if self.touch_pressed
             && fist_type
-            && crate::interaction::adventure_activation(world, &self.touch.adventure, i) {
+            && crate::interaction::adventure_activation(world, i) {
             // RequestTileActivate 140568f20; the touch continues afterwards.
             self.outgoing.push_back(crate::interaction::request(7, 0, [0.; 2], tile));
         }
@@ -3328,6 +3396,9 @@ impl Session {
             || object.y + 16. <= player.position[1]
             || object.y >= player.position[1] + player.size[1]
         {
+            return Ok(false);
+        }
+        if !player.extra.battle.may_take(object.item) {
             return Ok(false);
         }
         let db = self.items.as_ref().ok_or("pickup needs metadata")?;

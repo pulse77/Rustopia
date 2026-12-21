@@ -386,6 +386,7 @@ pub(crate) mod tests {
         }
         let world = World {
            respawn_timeout: false,
+           adventure: Default::default(),
             version: 3,
             flags: 0,
             name: b"TEST".to_vec(),

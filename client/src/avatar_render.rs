@@ -468,7 +468,15 @@ fn outfit_layers<'a>(
     }
     // Native zero-footwear: texture250 + metadata832. Paired feet share a column;
     // the two rows select right/left bare feet. Adjacent columns are DIFFERENT shoes.
-    let push_shoes = |result: &mut Vec<Layer<'a>>| if let Some(shoe) = wearable(3) {
+    let push_shoes = |result: &mut Vec<Layer<'a>>| if let Some(mut shoe) = wearable(3) {
+        // 5.43 RenderFoot AR:15344: the team shoes 1812..=1820 take the team's own pair.
+        let team = player.extra.battle.team;
+        if (1812..=1820).contains(&player.clothing[3])
+            && team != crate::battle::NO_TEAM
+            && let Some(item) = db.records.get(1812 + 2 * team as usize)
+        {
+            shoe.cell = [item.texture_x as u32, item.texture_y as u32];
+        }
         for i in 0..2 {
             let mut foot = Layer::base(
                 shoe.asset,
@@ -580,7 +588,9 @@ fn outfit_layers<'a>(
         let hand_scale = arm.scale;
         let hand_angle = arm.angle;
         push_arm(&mut result, arm);
-        held_item(&mut result, player, db, HeldItem { root, scale: hand_scale, angle: hand_angle, ms, shadow, tints });
+        let held = HeldItem { root, scale: hand_scale, angle: hand_angle, ms, shadow, tints };
+        held_item(&mut result, player, db, held);
+        carried_flag(&mut result, player, db, held);
     }
     if let Some(arm) = front_back_arm {
         push_arm(&mut result, arm);
@@ -597,6 +607,34 @@ struct HeldItem {
     ms: u64,
     shadow: bool,
     tints: Tints,
+}
+
+/// A battle flag or egg in the hand, the end of RenderFrontArm (5.63 `140414720`).
+fn carried_flag<'a>(result: &mut Vec<Layer<'a>>, player: &Player, db: &'a ItemDatabase, held: HeldItem) {
+    let flag = player.extra.battle.flag;
+    let [pole, nest] = crate::battle::CARRIED_SHEETS;
+    let sheet = if flag == 5 { nest } else { pole };
+    let Some(item) = db.records.get(sheet as usize).filter(|_| flag < 6) else { return };
+    let Ok(asset) = std::str::from_utf8(&item.texture) else { return };
+    let mut layer = Layer::base(asset, [32, 32], held.root, 5, WHITE);
+    layer.cell = [3, 1];
+    layer.angle = held.angle;
+    layer.pivot_offset = [0., 1.];
+    layer.scale = held.scale;
+    if flag == 5 {
+        let Some(egg) = db.records.get(5996) else { return };
+        let side = if player.facing_left { -1. } else { 1. };
+        layer.cell = [egg.texture_x as u32, egg.texture_y as u32];
+        layer.scale = held.scale.map(|v| v * 0.5);
+        layer.anchor = [held.root[0] + 18. * side, held.root[1] - 10.];
+        layer.angle += 90. * side;
+    } else {
+        layer.tint = crate::battle::team_color(flag);
+    }
+    if held.shadow {
+        layer.tint = [0, 0, 0, 255];
+    }
+    result.push(layer);
 }
 
 /// The held item, 5.43 RenderFrontArm 140a80e80 (AR:11262-11760) / 5.63 `140410d40`.

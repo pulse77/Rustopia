@@ -1514,6 +1514,7 @@ fn npcs_arrive_take_punches_and_kill() {
         v28_tail: None,
         modifiers: Vec::new(),
         npcs: Default::default(),
+        steam: Default::default(),
         object_counter_verified: false,
     });
     let center = s.avatars.local().unwrap().center_point();
@@ -1586,4 +1587,23 @@ fn thrown_dropped_and_collected_items_fly() {
     assert_eq!(s.world.as_ref().unwrap().objects.last().unwrap().x, 80.);
     run(&mut s, packet(14, 0, &[(4, 1), (8, -1), (0x14, uid)], &[]), at);
     assert_eq!(last(&s), (2, 4, Goal::Screen, [80., 48.], [512., 768.]));
+}
+
+#[test]
+fn fishing_messages_cast_and_reel_in() {
+    let mut s = modern();
+    let packet = |mode: u8| {
+        let mut p = update(31, &[]);
+        p[7] = mode;
+        p[8..12].copy_from_slice(&1i32.to_le_bytes());
+        p[48..52].copy_from_slice(&3i32.to_le_bytes());
+        p[52..56].copy_from_slice(&4i32.to_le_bytes());
+        p
+    };
+    s.receive(&packet(0), Duration::ZERO).unwrap();
+    assert_eq!(s.avatars.local().unwrap().pose.emote(), Some(crate::emotes::Emote::Fishing));
+    s.receive(&packet(1), Duration::ZERO).unwrap();
+    assert!(s.avatars.local().unwrap().pose.emote().is_some());
+    s.receive(&packet(2), Duration::ZERO).unwrap();
+    assert_eq!(s.avatars.local().unwrap().pose.emote(), None);
 }

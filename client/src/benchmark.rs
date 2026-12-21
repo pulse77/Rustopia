@@ -78,6 +78,7 @@ impl Scene {
     pub fn new(root: &Path, db: &ItemDatabase, width: u32, height: u32) -> Result<Self, String> {
         let mut world = World {
            respawn_timeout: false,
+           adventure: Default::default(),
             version: 3,
             flags: 0,
             name: b"BENCHMARK".to_vec(),

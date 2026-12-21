@@ -95,7 +95,7 @@ fn alpha(value: f32) -> u8 {
 /// Single particle types; `Particles::add` expands the others into these.
 const SINGLE: &[i32] = &[
     1, 2, 7, 0xb, 0xd, 0x11, 0x14, 0x18, 0x1b, 0x1c, 0x23, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2a, 0x2b, 0x2d,
-    0x2f, 0x31, 0x32, 0x41, 0x48, 0x49, 0x5b, 0x5c, 0x60, 0x6c, 0x75, 0x76, 0x7c, 0x84, 0x87, 0x94, 0xa7,
+    0x2f, 0x31, 0x32, 0x41, 0x48, 0x49, 0x5b, 0x5c, 0x60, 0x6c, 0x75, 0x76, 0x7c, 0x84, 0x87, 0x94, 0x9a, 0xa7,
     0xc1, 0xc2, 0xc3, 0xc5, 0xcd, 0xd4, 0xd5, 0xd8, 0xe1, 0xe3, 0xe4, 0xeb, 0x114,
 ];
 
@@ -498,6 +498,14 @@ impl Particles {
                 let out = rand.float(0., 100.);
                 p.vel = direction(heading).map(|v| v * out);
             }
+            // Drawn towards the point it was added at.
+            0x9a => {
+                p.life = 0.5;
+                p.vel = direction(arg.angle).map(|v| -v * arg.value * 2.);
+                p.pos = std::array::from_fn(|i| p.pos[i] - p.vel[i] * 0.5);
+                p.value2 = 1.;
+                p.value = 0.1;
+            }
             0x7c => {
                 p.value = 1.;
                 p.value2 = rand.float(-720., 720.);
@@ -896,6 +904,13 @@ impl Particles {
                 }
                 p.angle = p.angle.rem_euclid(360.);
             }
+            0x9a => {
+                p.value += dt * 2.;
+                p.value2 -= dt * 2.;
+                if p.value2 <= 0. {
+                    return false;
+                }
+            }
             0x7c => {
                 p.vel[1] += dt * 120.;
                 p.angle += p.value2 * dt;
@@ -1085,6 +1100,7 @@ impl Particles {
             0x75 => ([6, 6], p.value, 1., false),
             0x76 => ([7, 6], p.value, 1., false),
             0x7c => ([11, 6], p.value, 1., false),
+            0x9a => ([14, 5], p.value, p.value2, false),
             0x84 => ([3, 7], p.value, p.value2, true),
             0x94 => ([1, 8], p.value, p.value2, true),
             0x87 => ([9, 7], p.value, 1., false),
@@ -1170,6 +1186,10 @@ impl Particles {
             0xc2 => look.angle = 270.,
             0xc5 => {
                 look.angle = 0.;
+                look.flipped = p.vel[0] < 0.;
+            }
+            0x9a => {
+                look.angle -= 90.;
                 look.flipped = p.vel[0] < 0.;
             }
             0xd4 | 0x114 => look.angle += 90.,

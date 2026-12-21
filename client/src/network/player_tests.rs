@@ -405,7 +405,7 @@ fn setup_avatar_callbacks_store_their_state() {
     assert_ne!(p.state[0] & 0x1000000, 0);
     assert_eq!((p.extra.spike_check, p.extra.death_anim), (3, 5));
     assert_eq!(p.extra.weapon_sfx[0], "audio/zap.wav");
-    assert!(p.race_running && p.frozen);
+    assert!(p.race_start.is_some() && p.frozen);
     // UpdateOwnedDeathAnim 140b91640: animation 5 needs bit 4 of the owned mask.
     rpc(&mut s, 2, 0, "UpdateOwnedDeathAnim", Variant::UInt(0x10));
     assert_eq!(s.avatars.actors[&2].extra.death_anim, 5);
@@ -414,7 +414,7 @@ fn setup_avatar_callbacks_store_their_state() {
     let p = &s.avatars.actors[&2];
     rpc(&mut s, 2, 0, "OnKilled", Variant::UInt(0));
     let p = &s.avatars.actors[&2];
-    assert!(!p.race_running);
+    assert!(p.race_start.is_none());
     assert_eq!(p.extra.spike_check, 0);
     rpc(&mut s, 2, 0, "OnSuperSupportState", Variant::UInt(0));
     assert_eq!(s.avatars.actors[&2].state[0] & 0x1000000, 0);

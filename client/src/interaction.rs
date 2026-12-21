@@ -258,7 +258,6 @@ pub struct TouchState {
     /// GameLogic +0x3d4, set by `OnFTUEWorldSwitchSetActive` (handler 14055a130: variant 0
     /// != 0); one half of IsInFTUE (1405522f0).
     pub ftue_switch: bool,
-    pub adventure: Adventure,
 }
 
 /// `PUNCH_TYPE_MUSIC`: a FIST-type touch only starts the punch (14057c50b, OnPunchStart).
@@ -286,67 +285,134 @@ pub fn adventure_item(id: u16) -> bool {
     ((0x69e..=0x6a6).contains(&id) && id & 1 == 0) || matches!(id, 0x126c | 0x1282)
 }
 
-/// 5.63 `PlayerAdventure` (avatar +0x2f0): five held adventure-item tiles, stored as tile
-/// indices of the world they were set in.
+/// 5.63 `PlayerAdventure` (avatar +0x2f0) of the local player: five held adventure-item tiles
+/// and the used Tomb Robber as tile indices, and the adventure's progress.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Adventure {
-    world: Vec<u8>,
     slots: [Option<usize>; 5],
+    robber: Option<usize>,
+    pub brazier: bool,
+    pub idol: bool,
+    pub tomb_gates: bool,
+    /// Between The Adventure Begins and its end.
+    pub begun: bool,
+    pub lives: i32,
+}
+
+/// What an adventure event shows: particles as (type, position, angle, value), a held item
+/// thrown to the player from its tile, and a sound at the player.
+#[derive(Debug, Default, PartialEq)]
+pub struct AdventureShow {
+    pub particles: Vec<(i32, [f32; 2], f32, f32)>,
+    pub item: Option<(u16, [f32; 2])>,
+    pub sound: Option<&'static str>,
 }
 
 impl Adventure {
-    fn live(&self, world: &World) -> bool {
-        self.world == world.name
+    /// Foregrounds of the held tiles, in slot order (`GetItem` 14062b870).
+    pub fn held<'a>(&'a self, world: &'a World) -> impl Iterator<Item = u16> + 'a {
+        self.slots.iter().flatten().filter_map(|&i| world.tiles.get(i)).map(|t| t.foreground).filter(|&id| adventure_item(id))
+    }
+    /// `OnDied` (14062ba20).
+    pub fn died(&mut self) {
+        self.lives = (self.lives - 1).max(0);
+    }
+    /// What `DrawPlayerNameLabel` (140506950) adds to the local name during an adventure.
+    pub fn lives_label(&self) -> Option<String> {
+        match self.lives {
+            _ if !self.begun => None,
+            ..=0 => None,
+            1 => Some(" `4(last life!)``".into()),
+            lives => Some(format!(" `1({lives} lives)``")),
+        }
     }
     /// 5.63 `PlayerAdventure::HasItemID` (14062b8d0): a held tile's foreground is `id`.
     pub fn has_item(&self, world: &World, id: u16) -> bool {
-        self.live(world)
-            && self
-                .slots
-                .iter()
-                .flatten()
-                .any(|&i| world.tiles.get(i).is_some_and(|t| t.foreground == id))
+        self.slots
+            .iter()
+            .flatten()
+            .any(|&i| world.tiles.get(i).is_some_and(|t| t.foreground == id))
     }
-    /// Game packet 35 (5.63 HandleSpecialEvent 140550e30), subtype byte 3 = 0: net-ID field
-    /// -1 resets (PlayerAdventure::Reset 14062ba30 clears flag 0x40 of held adventure
-    /// tiles); otherwise SetItem (14062bfc0) puts the tile at (+0x2c, +0x30) in slot
-    /// net-ID: a non-adventure tile is ignored; the old tile loses flag 0x40 and the new one
-    /// gains it. Subtypes 1-5 (brazier, idol, begin, robber, tomb gates) are not modelled.
-    pub fn special_event(&mut self, world: &mut World, b: &[u8]) -> Result<bool, String> {
-        if b.get(3) != Some(&0) {
-            return Ok(false);
-        }
-        if !self.live(world) {
-            *self = Self { world: world.name.clone(), ..Self::default() };
-        }
-        let slot = integer(b, 4)?;
-        if slot == -1 {
-            for i in self.slots.iter_mut().filter_map(Option::take) {
-                if let Some(tile) = world.tiles.get_mut(i) {
-                    if adventure_item(tile.foreground) {
-                        tile.flags &= !0x40;
-                    }
-                }
-            }
-            return Ok(true);
-        }
-        let Some(slot) = usize::try_from(slot).ok().filter(|s| *s < 5) else {
-            return Err("adventure slot outside 0..5".into());
-        };
+    /// Game packet 35 (5.63 HandleSpecialEvent 140550e30). Byte 3 is the event: 0 with net-ID
+    /// field -1 resets (Reset 14062ba30), otherwise SetItem (14062bfc0) puts the tile at
+    /// (+0x2c, +0x30) in slot net-ID; 1 the brazier (14062bcc0), 2 the idol (14062be10) and
+    /// 5 the tomb gates (14062b780) are set while +0x2c is 1; 3 begins with +0x2c lives
+    /// (14062b770); 4 uses up the Tomb Robber at the tile (14062c190).
+    pub fn special_event(world: &mut World, b: &[u8]) -> Result<AdventureShow, String> {
+        let mut state = std::mem::take(&mut world.adventure);
+        let show = state.handle(world, b);
+        world.adventure = state;
+        show
+    }
+    fn handle(&mut self, world: &mut World, b: &[u8]) -> Result<AdventureShow, String> {
+        let mut show = AdventureShow::default();
+        let on = integer(b, 0x2c)? == 1;
+        let at = [f32::from_bits(integer(b, 0x18)? as u32), f32::from_bits(integer(b, 0x1c)? as u32)];
         let tile = index(world, [integer(b, 0x2c)?, integer(b, 0x30)?]).ok();
-        if tile.is_some_and(|i| !adventure_item(world.tiles[i].foreground)) {
-            return Ok(false);
-        }
-        if let Some(old) = self.slots[slot] {
-            if let Some(old) = world.tiles.get_mut(old).filter(|t| adventure_item(t.foreground)) {
-                old.flags &= !0x40;
+        let width = world.width as usize;
+        let center = |i: usize| [(i % width) as f32 * 32. + 16., (i / width) as f32 * 32. + 16.];
+        let mut flag = |i: Option<usize>, items: fn(u16) -> bool, set: bool| {
+            let i = i?;
+            let tile = world.tiles.get_mut(i).filter(|t| items(t.foreground))?;
+            tile.flags = if set { tile.flags | 0x40 } else { tile.flags & !0x40 };
+            Some((tile.foreground, center(i)))
+        };
+        let robber: fn(u16) -> bool = |id| id == 4742;
+        let smoke = |at| (1, at, 0., 1.);
+        match b.get(3) {
+            Some(0) if integer(b, 4)? == -1 => {
+                for held in self.slots {
+                    flag(held, adventure_item, false);
+                }
+                show.particles.extend(flag(self.robber, robber, false).map(|(_, at)| smoke(at)));
+                *self = Self::default();
             }
+            Some(0) => {
+                let slot = usize::try_from(integer(b, 4)?).ok().filter(|s| *s < 5);
+                let slot = slot.ok_or("adventure slot outside 0..5")?;
+                // A tile that is no adventure item is ignored; no tile empties the slot.
+                let held = flag(tile, adventure_item, true);
+                if tile.is_some() && held.is_none() {
+                    return Ok(show);
+                }
+                if self.slots[slot] != tile {
+                    flag(self.slots[slot], adventure_item, false);
+                }
+                show.item = held;
+                show.particles.extend(held.map(|(_, at)| (0x2c, at, 0., 0.)));
+                self.slots[slot] = tile;
+            }
+            Some(1) => {
+                if on && !self.brazier {
+                    show.sound = Some("audio/flame_go.wav");
+                    show.particles.push((0x14, at, 270., 0.));
+                }
+                self.brazier = on;
+            }
+            Some(2) => {
+                if on != self.idol {
+                    show.sound = Some("audio/gong.wav");
+                    // Ten sparkles, each up to 32 pixels away.
+                    show.particles.extend([(0x12, at, 0., 0.); 10]);
+                }
+                self.idol = on;
+            }
+            Some(3) => {
+                self.begun = true;
+                self.lives = integer(b, 0x2c)?;
+            }
+            Some(4) => {
+                show.particles.extend(flag(self.robber, robber, false).map(|(_, at)| smoke(at)));
+                show.particles.extend(flag(tile, robber, true).map(|(_, at)| smoke(at)));
+                self.robber = tile;
+            }
+            Some(5) => {
+                self.tomb_gates = on;
+                show.sound = Some(if on { "audio/door_open.wav" } else { "audio/door_shut.wav" });
+            }
+            _ => {}
         }
-        if let Some(i) = tile {
-            world.tiles[i].flags |= 0x40;
-        }
-        self.slots[slot] = tile;
-        Ok(true)
+        Ok(show)
     }
 }
 
@@ -354,8 +420,9 @@ impl Adventure {
 /// Angry Adventure Gorilla 4712 while holding 1700, or on 7962 while holding 7960, with tile
 /// flag 0x40, sends RequestTileActivate (140568f20: packet 7 with the tile). Native then
 /// continues with the ordinary touch.
-pub fn adventure_activation(world: &World, adventure: &Adventure, tile: usize) -> bool {
+pub fn adventure_activation(world: &World, tile: usize) -> bool {
     let target = &world.tiles[tile];
+    let adventure = &world.adventure;
     target.flags & 0x40 != 0
         && match target.foreground {
             0x1268 => adventure.has_item(world, 0x6a4),
@@ -402,7 +469,7 @@ fn creates_extra(item: &ItemInfo) -> bool {
 }
 
 /// 5.63 `Tile::Set` (14069c340) for a foreground placement or removal (`id` 0).
-fn set_foreground(world: &mut World, i: usize, item: &ItemInfo) {
+pub(crate) fn set_foreground(world: &mut World, i: usize, item: &ItemInfo) {
     let id = item.id as u16;
     let tile = &mut world.tiles[i];
     tile.damage = Default::default();
@@ -724,6 +791,7 @@ mod tests {
             v28_tail: None,
             modifiers: Vec::new(),
             npcs: Default::default(),
+            steam: Default::default(),
             object_counter_verified: false,
         });
         let mut db = crate::hazards::tests::database(10800);

@@ -2000,6 +2000,24 @@ fn adventure_items_from_packet_35_let_a_fist_tap_activate_the_gorilla() {
     assert!(s.primary_pointer(at, false).unwrap());
     assert_eq!(s.take_outgoing().unwrap()[4], 3);
     assert!(s.take_outgoing().is_none());
+    // The other events: lives, brazier, idol, tomb gates and the used robber.
+    for (i, id) in [(30, 4706), (31, 4710), (32, 4744), (33, 4742), (34, 4698)] {
+        s.world.as_mut().unwrap().tiles[i].foreground = id;
+    }
+    let robber = { let w = s.world.as_ref().unwrap().width as i32; [33 % w, 33 / w] };
+    let solid = |s: &Session, i| s.world.as_ref().unwrap().solid_for(i, 8, None).unwrap();
+    assert!((30..35).all(|i| solid(&s, i)));
+    for (kind, value) in [(1, [1, 0]), (2, [1, 0]), (5, [1, 0]), (3, [2, 60]), (4, robber)] {
+        let mut p = event(0, value);
+        p[4 + 3] = kind;
+        receive(&mut s, &p);
+    }
+    assert!((30..33).all(|i| !solid(&s, i)) && solid(&s, 34));
+    let world = s.world.as_mut().unwrap();
+    assert_eq!(world.tiles[33].flags & 0x40, 0x40);
+    assert_eq!(world.adventure.lives_label().unwrap(), " `1(2 lives)``");
+    world.adventure.died();
+    assert_eq!(world.adventure.lives_label().unwrap(), " `4(last life!)``");
     // Net ID -1 resets: the held tile loses flag 0x40 and the tap only punches.
     receive(&mut s, &event(-1, [0, 0]));
     assert_eq!(s.world.as_ref().unwrap().tiles[25].flags & 0x40, 0);

@@ -667,6 +667,193 @@ mod tests {
         }
         panic!("no hit event from the server");
     }
+    /// Game updates 31 and 32 both ways: a cast into bucket water and its reel-in, then a
+    /// Steam Stomper whose puff the client carries into the tube under it.
+    #[test]
+    #[ignore = "requires dedicated local modern fixture, with media gate bypassed"]
+    fn steam_and_fishing_messages_arrive() {
+        use crate::emotes::Emote;
+        const BUCKET: u16 = 822;
+        const ROD: u16 = 2912;
+        const WORM: u16 = 2914;
+        const TUBES: u16 = 3260;
+        const STOMPER: u16 = 3270;
+        // Frames as the game runs them, so positions, pacing and puffs all advance.
+        fn frames(c: &mut Connection, label: &str, ready: impl Fn(&Session) -> bool) {
+            let end = std::time::Instant::now() + Duration::from_secs(6);
+            loop {
+                c.poll();
+                c.move_players(crate::avatar::Input::default(), 0.016);
+                if ready(&c.session) {
+                    return;
+                }
+                assert!(
+                    std::time::Instant::now() < end
+                        && !matches!(c.session.state, State::Failed(_) | State::Disconnected),
+                    "{label}: {:?} {:?}",
+                    c.session.state,
+                    c.session.console.back()
+                );
+                std::thread::sleep(Duration::from_millis(16));
+            }
+        }
+        fn pause(c: &mut Connection) {
+            let end = std::time::Instant::now() + Duration::from_millis(400);
+            frames(c, "pause", |_| std::time::Instant::now() >= end);
+        }
+        fn use_on(c: &mut Connection, item: u16, tile: [i32; 2]) {
+            pause(c);
+            if c.session.inventory.selected != item {
+                c.session.select_item(item).unwrap();
+            }
+            c.session.last_tile_touched = None;
+            c.session.touch_pressed = true;
+            let point = tile.map(|v| v as f32 * 32. + 16.);
+            assert!(c.session.edit_tile_at(tile, point).unwrap(), "item {item} on {tile:?} not sent");
+            c.poll();
+        }
+        fn tile_at(s: &Session, [x, y]: [i32; 2]) -> &crate::world::Tile {
+            let world = s.world.as_ref().unwrap();
+            &world.tiles[(y * world.width as i32 + x) as usize]
+        }
+
+        let mut a = guest("SteamAngler");
+        for (id, amount) in [(BUCKET, 1), (ROD, 1), (WORM, 2), (STOMPER, 1), (TUBES, 1)] {
+            a.session.send_chat(&format!("/give {id} {amount}")).unwrap();
+            frames(&mut a, "item given", |s| s.inventory.quantity(id) == amount);
+        }
+        let player = a.session.avatars.local().unwrap();
+        let feet: [i32; 2] =
+            std::array::from_fn(|i| ((player.position[i] + player.size[i] * 0.5) / 32.).floor() as i32);
+
+        // Fishing: wear the rod, pour water beside the feet, cast a worm into it.
+        for _ in 0..2 {
+            if a.session.avatars.local().unwrap().clothing.contains(&ROD) {
+                break;
+            }
+            a.session.select_item(ROD).unwrap();
+            pause(&mut a);
+        }
+        frames(&mut a, "rod worn", |s| s.avatars.local().unwrap().clothing.contains(&ROD));
+        let water = [feet[0] + 1, feet[1]];
+        assert_eq!(tile_at(&a.session, water).foreground, 0);
+        use_on(&mut a, BUCKET, water);
+        frames(&mut a, "water poured", |s| {
+            s.inventory.quantity(BUCKET) == 0 && tile_at(s, water).flags & 0x400 != 0
+        });
+        let fishing = |s: &Session| s.avatars.local().unwrap().pose.emote() == Some(Emote::Fishing);
+        assert!(!fishing(&a.session));
+        use_on(&mut a, WORM, water);
+        frames(&mut a, "cast", fishing);
+        frames(&mut a, "bait used", |s| s.inventory.quantity(WORM) == 1);
+        pause(&mut a);
+        assert!(fishing(&a.session), "the pose ended without a reel-in message");
+        // A punch before the bite: the server reels the line in with nothing on it.
+        use_on(&mut a, 18, [feet[0], feet[1] + 1]);
+        frames(&mut a, "reeled in", |s| {
+            s.avatars.local().unwrap().pose.emote() != Some(Emote::Fishing)
+        });
+
+        // Steam: a Stomper two tiles left of the feet and up, a tube under it.
+        let stomper = [feet[0] - 2, feet[1] - 2];
+        let tube = [stomper[0], stomper[1] + 1];
+        for (item, tile) in [(TUBES, tube), (STOMPER, stomper)] {
+            use_on(&mut a, item, tile);
+            frames(&mut a, "placed", |s| tile_at(s, tile).foreground == item);
+        }
+        let puffs = |s: &Session| {
+            s.world.as_ref().unwrap().serialization.as_ref().unwrap().steam.live_puffs()
+        };
+        assert!(puffs(&a.session).is_empty());
+        assert_eq!(tile_at(&a.session, stomper).effect_timer, Duration::ZERO);
+        pause(&mut a);
+        a.session.outgoing.push_back(crate::interaction::request(7, 0, [0.; 2], stomper));
+        frames(&mut a, "puff", |s| puffs(s) == [stomper]);
+        assert_ne!(tile_at(&a.session, stomper).effect_timer, Duration::ZERO);
+        frames(&mut a, "puff in the tube", |s| puffs(s) == [tube]);
+        frames(&mut a, "puff gone", |s| puffs(s).is_empty());
+    }
+    /// Game updates 27 and 28 from the server's Game Generator dialog: the World Lock owner
+    /// starts a free-for-all and sits out (no Owner Plays), the guest is assigned to it, and
+    /// the owner's cancel ends it.
+    #[test]
+    #[ignore = "unfinished: the generator never appears after /edit, so server/integration.py leaves it out"]
+    fn a_game_generator_battle_runs() {
+        use crate::network::server_calls::MusicEvent;
+        const GENERATOR: u16 = 1660;
+        fn wrench(c: &mut Connection, tile: [i32; 2]) {
+            let end = std::time::Instant::now() + Duration::from_millis(400);
+            while std::time::Instant::now() < end {
+                c.poll();
+                c.move_players(crate::avatar::Input::default(), 0.016);
+                std::thread::sleep(Duration::from_millis(16));
+            }
+            if c.session.inventory.selected != 32 {
+                c.session.select_item(32).unwrap();
+            }
+            c.session.last_tile_touched = None;
+            c.session.touch_pressed = true;
+            let point = tile.map(|v| v as f32 * 32. + 16.);
+            assert!(c.session.edit_tile_at(tile, point).unwrap(), "wrench on {tile:?} not sent");
+            c.poll();
+        }
+
+        let mut a = guest("BattleOwner");
+        let mut b = guest("BattleGuest");
+        let b_id = b.session.avatars.local_id.unwrap();
+        wait_for(&mut a, "other player", |s| s.avatars.actors.contains_key(&b_id));
+        // The server's ordinary placement refuses the generator's action (53), so a super
+        // mod puts one beside the owner with /edit (smod_tools.hpp).
+        a.session.send_chat("/makemeasmod101").unwrap();
+        wait_for(&mut a, "smod", |s| s.console.iter().any(|l| l.contains("super mod")));
+        a.session.send_chat("/edit add 1 game generator").unwrap();
+        let find = |s: &Session| {
+            let world = s.world.as_ref().unwrap();
+            let index = world.tiles.iter().position(|t| t.foreground == GENERATOR)? as i32;
+            Some([index % world.width as i32, index / world.width as i32])
+        };
+        wait_for(&mut a, "generator placed", |s| find(s).is_some());
+        let tile = find(&a.session).unwrap();
+
+        let team = |s: &Session| s.avatars.local().unwrap().extra.battle.team;
+        let themed = |s: &Session| {
+            s.server.music.iter().any(|event| {
+                matches!(event, MusicEvent::Play { file, .. } if file == "audio/mp3/battle_theme_loop.mp3")
+            })
+        };
+        for c in [&a, &b] {
+            assert!(!c.session.avatars.battle.active && team(&c.session) == 0xff && !themed(&c.session));
+        }
+
+        wrench(&mut a, tile);
+        wait_for(&mut a, "generator dialog", |s| {
+            s.dialog.as_ref().is_some_and(|d| d.name == "game_edit")
+        });
+        confirm(&mut a, "start");
+        for c in [&mut a, &mut b] {
+            wait_for(c, "battle state", |s| s.avatars.battle.active);
+            assert_eq!(c.session.avatars.battle.name, "Classic Deathmatch");
+            assert!(themed(&c.session), "no battle music: {:?}", c.session.server.music);
+        }
+        wait_for(&mut b, "joined", |s| team(s) != 0xff);
+        assert!(said(&b, "You joined the game!"), "{:?}", b.session.console);
+        wait_for(&mut a, "guest's team", |s| s.avatars.actors[&b_id].extra.battle.team != 0xff);
+        assert_eq!(team(&a.session), 0xff, "the lock owner plays without Owner Plays");
+
+        a.session.server.music.clear();
+        b.session.server.music.clear();
+        wrench(&mut a, tile);
+        wait_for(&mut a, "running dialog", |s| {
+            s.dialog.as_ref().is_some_and(|d| d.name == "game_inprog")
+        });
+        confirm(&mut a, "quit");
+        for c in [&mut a, &mut b] {
+            wait_for(c, "battle end", |s| !s.avatars.battle.active);
+            assert_eq!(team(&c.session), 0xff);
+            assert!(c.session.server.music.contains(&MusicEvent::Stop), "{:?}", c.session.server.music);
+        }
+        assert_eq!(a.session.avatars.actors[&b_id].extra.battle.team, 0xff);
+    }
     #[test]
     #[ignore = "requires dedicated local modern fixture, with media gate bypassed"]
     fn modern_trade_loopback() {

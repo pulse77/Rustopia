@@ -140,6 +140,8 @@ pub enum EmoteEffect {
     /// ParticleSystem::Add arguments: type, point, angle (parameter 5), scale (parameter 6).
     Particle { kind: i32, point: [f32; 2], angle: f32, scale: f32 },
     Sound(&'static str),
+    /// The splash (34) where a fishing line lands, in world pixels.
+    Splash([f32; 2]),
 }
 
 /// The Microsoft C rand() the native client draws from (1402d3d58), with its range helpers.
@@ -931,12 +933,12 @@ impl PlayerAnimation {
         self.body_frame = 8;
         self.turn([315.; 2], [dt * 100., dt * 800.]);
         self.approach_bob(dt * 10.);
-        if let Some((_, left)) = self.fish_tile {
-            self.facing = Some(left);
-        }
+        let Some((tile, left)) = self.fish_tile else { return };
+        self.facing = Some(left);
         if self.timer >= 0.5 && self.phase == 0 {
             self.phase = 1;
             self.effects.push(EmoteEffect::Sound("audio/splash.wav"));
+            self.effects.push(EmoteEffect::Splash([tile[0] * 32. + 16., tile[1] * 32.]));
         }
     }
 

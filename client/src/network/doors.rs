@@ -277,8 +277,7 @@ impl Session {
     /// tile under the collision-rect centre. `walk_in` is the native last-portal index:
     /// the single-use tiles skip a repeat until the avatar stands on another kind of tile.
     /// 2994 and 8776..=8792 are absent from the native reset exclusions, so they ask on
-    /// every update. Team gates, adventure tiles (4704..4742), doors and checkpoints have
-    /// their own paths or need state the client does not track.
+    /// every update. Doors and checkpoints have their own paths.
     fn walk_in_contact(&mut self, i: usize) {
         let clock = self.clock;
         let Some(player) = self.avatars.local() else {
@@ -289,7 +288,8 @@ impl Session {
         }
         // IsModOrSuperModAndGhost: OnDataConfig mod flags and state bit 0.
         let ghost = player.state[0] & 1 != 0 && (player.extra.is_mod || player.extra.is_super_mod);
-        let race = player.race_running;
+        let race = player.race_start.is_some();
+        let team = player.extra.battle.team;
         let velocity = player.velocity;
         let world = self.world.as_ref().unwrap();
         let target = &world.tiles[i];
@@ -300,7 +300,24 @@ impl Session {
         let quiet = target.effect_timer <= clock;
         let whole = target.damage.amount == 0;
         const ONCE: [u16; 13] = [1508, 1792, 2994, 8776, 8778, 8780, 8782, 8784, 8786, 8788, 8790, 8792, 3212];
-        let (activate, remember) = if fg == 3808 || ONCE.contains(&fg) {
+        let tile_team = crate::battle::tile_team(target);
+        // Battle flags and egg nests of another team, and the goals of the player's own.
+        let (activate, remember) = if team < 5 && fresh && matches!(fg, 1622 | 5992) {
+            let other = tile_team.is_some_and(|t| t != team);
+            (other, other)
+        } else if team < 5 && fresh && matches!(fg, 1658 | 5998) {
+            (tile_team == Some(team), tile_team == Some(team))
+        } else if fresh && matches!(fg, 4704 | 4708 | 4722 | 4740 | 4742) {
+            // Brazier with the torch, pedestal with the idol, start, end and robber.
+            let adventure = &world.adventure;
+            let used = match fg {
+                4704 => adventure.has_item(world, 1702) && !adventure.brazier,
+                4708 => adventure.has_item(world, 1698) && !adventure.idol,
+                4740 => adventure.begun,
+                _ => true,
+            };
+            (used, used)
+        } else if fg == 3808 || ONCE.contains(&fg) {
             (fresh, fresh)
         } else if !ghost && matches!(fg, 428 | 430) && fresh {
             // 5.43 OnUseRaceFlag 140b82b30: start flag only before a race, end flag only during one.
@@ -330,7 +347,7 @@ impl Session {
             self.doors.walk_in = Some(i);
         }
         // The reset at the end of the native function, minus 2994 and 8776..=8792.
-        if !(matches!(fg, 1508 | 1792 | 3212 | 3496 | 3808 | 428 | 430) || valhowla) {
+        if !(matches!(fg, 1508 | 1792 | 3212 | 3496 | 3808 | 428 | 430 | 1622 | 1624 | 1658 | 5992 | 5998 | 4704 | 4708 | 4722 | 4740 | 4742) || valhowla) {
             self.doors.walk_in = None;
         }
     }

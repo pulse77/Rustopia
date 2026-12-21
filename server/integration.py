@@ -91,7 +91,9 @@ if __name__ == "__main__":
     cases = options.case or [
         "revised_server_loopback", "revised_server_uncached_catalog",
         "modern559_live_private_fixture_gameplay", "modern_trade_loopback", "owner_moderation_loopback",
-        "side_systems_loopback", "curse_moves_player_to_hell", "a_pinata_arrives_and_takes_a_punch", "surgery_robot_loopback",
+        "side_systems_loopback", "curse_moves_player_to_hell", "a_pinata_arrives_and_takes_a_punch",
+        "steam_and_fishing_messages_arrive",
+        "surgery_robot_loopback",
         "modern_travel_loopback", "placed_special_tiles_loopback", "door_between_fixture_worlds",
         "gates_and_walk_in_portals", "catalog_special_tiles", "adventure_door_primary_click",
         "dialog_containers_loopback",

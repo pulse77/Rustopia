@@ -176,7 +176,11 @@ pub fn draw(
                             h: size,
                         },
                     ),
-                    if shadow { [0, 0, 0, 128] } else { [255; 4] },
+                    match item.id {
+                        _ if shadow => [0, 0, 0, 128],
+                        1626 => crate::battle::team_color(object.amount),
+                        _ => [255; 4],
+                    },
                     false,
                 );
             }

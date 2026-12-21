@@ -105,7 +105,8 @@ pub struct Player {
     /// which GetVisualState reports as 0x200000 while the avatar is on solid ground.
     wall_hang: bool,
     /// 5.63 avatar+0x74 (5.43 `m_raceTimeStart`): set by `OnRaceStart`, cleared by `OnRaceEnd`.
-    pub race_running: bool,
+    /// OnRaceStart's time, none outside a race.
+    pub race_start: Option<Duration>,
     /// Per-avatar server state from callbacks registered by 5.43 NetAvatar::SetupAvatar
     /// 140b8d8d0 that has no further client effect here yet.
     pub extra: AvatarExtra,
@@ -251,6 +252,7 @@ pub struct AvatarExtra {
     pub challenge_flags: [i32; 2],
     /// OnCountdownStart 140b79c50: seconds and score; OnCountdownEnd 140b79c30 zeroes.
     pub countdown: (f32, i32),
+    pub battle: crate::battle::Member,
     /// OnChangePureBeingMode 140b796e0.
     pub pure_being: u8,
     /// OnHitVFX 140b7a930: the item whose hit particle plays for 3 s (8 s for 10578).
@@ -457,7 +459,7 @@ impl Player {
             drop_jump_falling: false,
             punch_power: PunchPower::default(),
             wall_hang: false,
-            race_running: false,
+            race_start: None,
             extra: AvatarExtra::default(),
             double_tap_dash: false,
             dash: DoubleTap::default(),
@@ -600,7 +602,7 @@ impl Player {
         }
         // 5.43 OnKilled 140b7b460 also clears the race timer and spike check, and plays
         // the scream only without an OnWepSfx death-scream override.
-        self.race_running = false;
+        self.race_start = None;
         self.extra.spike_check = 0;
         if self.extra.weapon_sfx[2].is_empty() {
             self.sound("audio/male_scream.wav");
@@ -724,7 +726,7 @@ impl Player {
             && self.pose.clock <= self.extra.paint_removal)
             .then_some(self.extra.painted_color)
     }
-    fn center(&self) -> [f32; 2] {
+    pub(crate) fn center(&self) -> [f32; 2] {
         [0, 1].map(|i| self.position[i] + self.size[i] * 0.5)
     }
     /// Windows 140255f80: every tile the predicted rectangle overlaps reacts in turn,
@@ -851,14 +853,15 @@ impl Player {
                 0.
             };
             // A climber holds on while falling past a wall, and may jump from there.
-            let climbing = swimming::center_tile(world, self)
-                .and_then(|t| items.records.get(t.foreground as usize))
-                .is_some_and(|i| i.action == 145);
-            if climbing
-                && !self.grounded
-                && self.velocity[1] >= 0.
-                && swimming::climbs(items, &self.clothing, self.state[1])
-            {
+            // The Adventure Rope Piton takes the held rope instead of climbing gear (5.63 140512f94).
+            let climbing = swimming::center_tile(world, self).is_some_and(|t| match t.foreground {
+                4700 => self.local && world.adventure.has_item(world, 1694),
+                id => {
+                    items.records.get(id as usize).is_some_and(|i| i.action == 145)
+                        && swimming::climbs(items, &self.clothing, self.state[1])
+                }
+            });
+            if climbing && !self.grounded && self.velocity[1] >= 0. {
                 // 5.43 OnTileTouchedHorizontally 140b7ed10: OnWallHang.
                 self.velocity = [0.; 2];
                 self.grounded = true;
@@ -2175,6 +2178,7 @@ pub(crate) mod tests {
         }
         let world = World {
            respawn_timeout: false,
+           adventure: Default::default(),
             version: 3,
             flags: 0,
             name: b"TEST".to_vec(),
@@ -3236,6 +3240,7 @@ pub struct Players {
     passage_frames: BTreeMap<usize, (u16, Duration)>,
     pub visual_time: Duration,
     pub effects: crate::interaction_effects::InteractionEffects,
+    pub battle: crate::battle::Battle,
     pub actors: BTreeMap<i32, Player>,
     pub local_id: Option<i32>,
     pub zoom: f32,
@@ -3250,6 +3255,7 @@ impl Default for Players {
             passage_frames: BTreeMap::new(),
             visual_time: Duration::ZERO,
             effects: Default::default(),
+            battle: Default::default(),
             local_id: None,
             zoom: 2.,
             camera_focus: None,

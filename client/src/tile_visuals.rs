@@ -449,6 +449,21 @@ pub fn timed_world_frame(
     // 5.43 PickVisualOnTheFly 140ad8700: item 13014 (0x32b6) shows its next cell, the open
     // look, while there is no respawn timeout (it is passable then; see World::solid_for).
     frame[0] += u32::from(item.id == 13014 && !world.respawn_timeout);
+    // The local player's adventure (5.43 PickVisualOnTheFly): the lit brazier flickers, the
+    // pedestal holds the idol, the piton its rope, and each gate opens unless its flag shuts it.
+    let adventure = &world.adventure;
+    let gate = |progress: bool| u32::from(progress && !active);
+    frame[0] += match item.id {
+        4704 if adventure.brazier => 1 + (ms / 100 & 1),
+        4708 => u32::from(adventure.idol),
+        4706 => gate(adventure.brazier),
+        4710 => gate(adventure.idol),
+        4744 => gate(adventure.tomb_gates),
+        _ => 0,
+    };
+    frame[1] += u32::from(item.id == 4700 && adventure.has_item(world, 1694));
+    // Steam Organ (3282) while its note sounds.
+    frame[0] += u32::from(item.id == 3282 && timer > 0);
     match item.action {
         12 if active && item.id == 4380 => {
             frame[0] += match ms % 800 {
@@ -695,8 +710,8 @@ fn extra_age(tile: &Tile, kind: u8, at: usize, now: std::time::Duration) -> Opti
 }
 
 /// Atlas cells added for items whose tile flags select another look (5.62 140a66290 onwards).
-/// The adventure brazier and pedestal, the Turkey Fight Entrance and the Sungate depend on
-/// player or world progress that the client does not track; they keep their plain look.
+/// The Turkey Fight Entrance and the Sungate depend on
+/// world progress that the client does not track; they keep their plain look.
 fn switched_look(tile: &Tile, id: u32) -> u32 {
     let on = |flag: u16, cells: u32| if tile.flags & flag != 0 { cells } else { 0 };
     match id {
@@ -962,6 +977,7 @@ mod map_tests {
             v28_tail: None,
             modifiers: vec![],
             npcs: Default::default(),
+            steam: Default::default(),
             object_counter_verified: false,
         });
     }
@@ -1151,6 +1167,7 @@ mod map_tests {
         (
             World {
                 respawn_timeout: false,
+                adventure: Default::default(),
                 version: 11,
                 flags: 0,
                 name: vec![],

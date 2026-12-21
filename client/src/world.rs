@@ -53,6 +53,8 @@ pub struct World {
     /// GameLogicComponent::HasDeathRespawnTimeout (5.43 140bb4c80), copied in by the session:
     /// adventure-collision item 13014 is solid only while it is set.
     pub respawn_timeout: bool,
+    /// The local player's `PlayerAdventure`, which ends with the avatar when the world is left.
+    pub adventure: crate::interaction::Adventure,
 }
 #[derive(Debug, Clone)]
 pub struct ModernWorldSerialization {
@@ -68,6 +70,7 @@ pub struct ModernWorldSerialization {
     pub modifiers: Vec<String>,
     /// The world's NPCs, from game packet 34.
     pub npcs: crate::npcs::NpcList,
+    pub steam: crate::steam::Steam,
     /// False until modern map object-counter boundaries have independent evidence.
     pub object_counter_verified: bool,
 }
@@ -633,8 +636,7 @@ impl World {
     /// Windows 14028e780 for the collision types that do not depend on direction.
     /// One-way types 2, 5 and 7 are the caller's business.
     ///
-    /// Not modelled because the client lacks the state: adventure-item progress (type 8),
-    /// team membership (10), guild rank (11) and the Storm Cloud counter (12). Each uses
+    /// Not modelled because the client lacks the state: team membership (10), guild rank (11) and the Storm Cloud counter (12). Each uses
     /// the native result for a player without that state.
     pub fn solid_for(&self, index: usize, collision: u8, user_id: Option<i32>) -> Result<bool, String> {
         self.solid_for_viewer(index, collision, &AccessViewer::user(user_id))
@@ -657,7 +659,16 @@ impl World {
             // Tile::IsCollidable (5.43 140ccc830) on TILE_COLLISION_ADVENTURE: item 13014
             // (0x32b6) only blocks while GameLogicComponent::HasDeathRespawnTimeout.
             8 if tile.foreground == 13014 => self.respawn_timeout,
-            8 => !(open && matches!(tile.foreground, 4706 | 4710 | 4744)),
+            // The key opens the Locked Adventure Door. The barrier, idol gate and tomb gate turn
+            // their open flag around once the player lit the brazier, placed the idol or flipped
+            // the gates (5.43 140ccc830).
+            8 => match tile.foreground {
+                4698 => !self.adventure.has_item(self, 1696),
+                4706 => open == self.adventure.brazier,
+                4710 => open == self.adventure.idol,
+                4744 => open == self.adventure.tomb_gates,
+                _ => true,
+            },
             9 => open,
             11 => tile.extra.is_none() || (!public && !self.can_edit_viewer(index, viewer)?),
             // TILE_COLLISION_CLOUD (5.43 140cccbb1): solid while TileExtra::isCloudCollidable > 0.
@@ -779,6 +790,7 @@ impl World {
                 v28_tail,
                 modifiers: Vec::new(),
                 npcs: Default::default(),
+                steam: Default::default(),
                 object_counter_verified: false,
             })
         } else {
@@ -811,6 +823,7 @@ impl World {
             environment,
             serialization,
             respawn_timeout: false,
+            adventure: Default::default(),
         };
         // 5.63 World::LoadFromMem (after WorldTileMap::Serialize, 140ed7aac; 5.43 140d0bb50):
         // every Containment Field Node (6084, 5.43 Tile::OnTileCreated) loses flag 0x40 and

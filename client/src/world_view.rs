@@ -818,6 +818,7 @@ mod tests {
     fn mouse_target_uses_draw_camera_and_excludes_inventory_and_header() {
         let world = World {
             respawn_timeout: false,
+            adventure: Default::default(),
             version: 1,
             flags: 0,
             name: b"TEST".to_vec(),
@@ -2276,6 +2277,13 @@ impl WorldRenderer {
                             if background && id == FLICKER_BACKGROUND {
                                 tint = background_flicker(tint, &self.screen_color);
                             }
+                            if !shadow
+                                && !background
+                                && item.action == 52
+                                && let Some(team) = crate::battle::tile_tint(tile)
+                            {
+                                tint = team;
+                            }
                             // 5.63 DrawTile default colour: effect 36 takes the overlay colour of
                             // item id + 1 (its seed); paint (0xe000) still wins.
                             if !shadow
@@ -2454,6 +2462,26 @@ impl WorldRenderer {
                         }
                         if shadow || !main {
                             continue;
+                        }
+                        // Team icons (5.63 `140462b38`): blocks and graves show theirs still,
+                        // the staging platform and goal one that swells and flickers.
+                        if !background
+                            && matches!(tile.foreground, 1616 | 1618 | 1656 | 1658)
+                            && let Some(team) = crate::battle::tile_team(tile)
+                            && let Some(icons) = res.textures.get(crate::battle::ICONS)
+                        {
+                            let live = matches!(tile.foreground, 1616 | 1658);
+                            let pulse = |ms| if live { 1. + 0.1 * sin_pulse_by_ms(now, ms) } else { 1. };
+                            let (w, h) = (size * 0.5 * pulse(1000.), size * 0.5 * pulse(800.));
+                            let noise = (now.as_millis() as u32 / 16).wrapping_mul(0x9e37_79b1) >> 25;
+                            let alpha = if live { 64 + noise as u8 } else { 255 };
+                            c.blit(
+                                icons,
+                                crate::battle::icon(team),
+                                Rect { x: tx + (size - w) * 0.5, y: ty + (size - h) * 0.5, w, h },
+                                [255, 255, 255, alpha],
+                                false,
+                            );
                         }
                         // Flag block (5.43 DrawTile WR.c:21143): the country flag, offset by
                         // (12, 3), or (4, 3) when flipped, at its own size. 5.43 only,
@@ -2646,16 +2674,37 @@ impl WorldRenderer {
                 player.position[0] + player.size[0] * 0.5,
                 player.position[1] - 22.,
             ]);
+            // A battle shows the team's icon and colour instead (5.63 1405084ff).
+            let team = Some(player.extra.battle.team).filter(|&team| team < 5 && players.battle.active);
             let flag = player
                 .country
                 .as_ref()
                 .and_then(|code| res.textures.get(&format!("interface/flags/{code}.rttex")));
+            let flag = flag.filter(|_| team.is_none());
             let height = 10. * scale;
+            let lives = Some(&world.adventure).filter(|_| player.local).and_then(|a| a.lives_label());
+            let name = &format!("{}{}", player.name, lives.unwrap_or_default());
             let label_width = res
                 .normal
-                .text_width(&player.name, height / res.normal.line_height as f32);
-            let lead = if flag.is_some() { 18. * scale } else { 0. };
+                .text_width(name, height / res.normal.line_height as f32);
+            // Held adventure items float a row above the name (5.63 1405079e9).
+            if player.local {
+                let size = height * 1.2;
+                let held: Vec<u16> = world.adventure.held(world).collect();
+                let mut x = label[0] - (held.len() as f32 - 1.) * size * 0.6;
+                for item in held.iter().filter_map(|&id| db.records.get(id as usize)) {
+                    let r = Rect { x: x - size * 0.5, y: label[1] - height - size * 0.5, w: size, h: size };
+                    crate::tile_visuals::draw_icon(c, &res.textures, item, r);
+                    x += size;
+                }
+            }
+            let lead = if flag.is_some() || team.is_some() { 18. * scale } else { 0. };
             let left = (label[0] - (label_width + lead) * 0.5).round();
+            if let (Some(team), Some(icons)) = (team, res.textures.get(crate::battle::ICONS)) {
+                let edge = (9. * scale).round();
+                let dst = Rect { x: left, y: label[1], w: edge, h: edge };
+                c.blit(icons, crate::battle::icon(team), dst, WHITE, false);
+            }
             if let Some(texture) = flag {
                 c.texture(
                     texture,
@@ -2670,11 +2719,11 @@ impl WorldRenderer {
             }
             c.label(
                 res,
-                &player.name,
+                name,
                 left + lead,
                 label[1],
                 height,
-                WHITE,
+                team.map_or(WHITE, crate::battle::team_color),
                 true,
             );
             // DrawPlayerNameLabel (5.63 `140506950`, Android `011762a4`): eIconState 1 blits
@@ -2741,6 +2790,11 @@ impl WorldRenderer {
                     }
                 }
             }
+        }
+        if !hud.menu_open {
+            let panel = hud.inventory_top() * h / 1152.;
+            crate::battle::draw_clock(c, res, players, panel);
+            crate::battle::draw_scores(c, res, players, panel);
         }
         crate::world_hud::draw(
             c,

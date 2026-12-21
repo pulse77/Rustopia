@@ -379,6 +379,10 @@ impl ServerState {
     pub fn other_packet(&self, kind: u32) -> Option<&[u8]> {
         self.other_packets.get(&kind).map(Vec::as_slice)
     }
+    /// Start `file`, or stop the music.
+    pub(super) fn queue_music(&mut self, file: Option<String>, at: Duration) {
+        self.music.push_back(file.map_or(MusicEvent::Stop, |file| MusicEvent::Play { file, at }));
+    }
     pub fn take_music(&mut self, now: Duration) -> Option<MusicEvent> {
         let index = self.music.iter().position(|event| match event {
             MusicEvent::Play { at, .. } => *at <= now,
@@ -676,6 +680,28 @@ impl Session {
             }
             // 0x140550d90: select tile +4 for 30 s.
             38 => self.server.selected_tile = Some((update.net_id, now + Duration::from_secs(30))),
+            27 => {
+                let reply = crate::battle::Battle::join(&mut self.avatars, update.net_id, int(0x2c)?);
+                self.battle_reply(reply, now);
+            }
+            28 => {
+                let event = (int(0x2c)?, update.net_id, int(0x30)?, int(0x14)?);
+                if let Some(world) = &mut self.world {
+                    let data = p.get(56..).unwrap_or_default();
+                    let reply = crate::battle::Battle::event(&mut self.avatars, world, event, data);
+                    self.battle_reply(reply, now);
+                }
+            }
+            // HandleFishingEvent 0x140550320: 0 casts at tile (+0x2c, +0x30), 2 reels in.
+            31 if matches!(p[3], 0 | 2) => {
+                let tile = [int(0x2c)?, int(0x30)?];
+                if let Some(player) = self.avatars.actors.get_mut(&update.net_id) {
+                    let x = player.center_point()[0];
+                    player.pose.fishing((p[3] == 0).then_some(tile), x);
+                }
+            }
+            // HandleSteamEvent 0x140551040.
+            32 => self.steam(Some((p[3], [int(0x2c)?, int(0x30)?])), now),
             // 0x1405677f9: PlayerTributeManager::LoadFromMem, then player_tribute.dat.
             39 => self.receive_tribute(update.extension),
             // 0x140565ebd: FTUE item +0x14 for the quick slots.
@@ -685,11 +711,11 @@ impl Session {
                 self.inventory.offer_quick_slot(id);
             }
             // 19 (OnItemEffect when +3 == 7, else 0x140569840), 27 battle chat, 28 battle
-            // event, 31 fishing, 32 steam, 33 pet battle, 35 special event, 41 PvE NPC,
+            // event, 33 pet battle, 35 special event, 41 PvE NPC,
             // 42 card battle: features not reconstructed; the last packet is kept.
             _ => {}
         }
-        if !matches!(update.subtype, 29 | 36) {
+        if !matches!(update.subtype, 27 | 28 | 29 | 31 | 32 | 36) {
             let mut kept = p.to_vec();
             kept.extend_from_slice(&update.extension[..update.extension.len().min(MAX_PACKET_STATE)]);
             self.server.game_packets.insert(update.subtype, kept);

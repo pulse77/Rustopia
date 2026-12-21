@@ -6,17 +6,21 @@ you find one, and delete it when it is fixed.
 
 - **Surgery dialog:** `client/src/dialog.rs` refuses the `surgery` special dialog
   (`SPECIAL_RETURN_DIALOGS`), so it is neither shown nor answered.
-- **Game Generator:** the client does not send activate (packet 7) for action 52 tiles
-  (`usable` in `network/doors.rs`), so battles cannot be started. Game updates 27 and 28 (battles
-  and score) are only kept as raw bytes (`network/server_calls.rs`).
+- **Game Generator:** battles (game updates 27 and 28) are covered by offline tests only. The live
+  test `a_game_generator_battle_runs` is unfinished: the generator never appears after `/edit`.
+  Missing: the icon of avatar flag bits 21/22 outside a battle. The flicker of the staging
+  platform and goal icons is a stand-in. Not compared with the running original.
 - **Pet battles:** game update 33 is only kept as raw bytes. Nothing is drawn, and the touch
   block for a running pet battle (`pet_battle` in `interaction.rs`) is never set.
-- **Adventure items:** game update 35 subtype 0 (held items) sets tile flag 0x40 and allows the
-  gorilla punch activation (`interaction.rs` `Adventure`). Subtypes 1-5 (brazier, idol, begin,
-  robber, tomb gates) are ignored.
+- **Adventure items:** game update 35 is handled, but has only offline tests. Missing: the lit
+  brazier as a light source in dark worlds. Not compared with the running original.
 - **Carnival:** `OnCountdownStart`/`OnCountdownEnd` are stored on the avatar
-  (`network/session.rs`), but no timer or score is drawn.
-- **Steam machines:** game update 32 (steam puffs) is only kept as raw bytes; no puffs are drawn.
+  (`network/session.rs`) and the clock and score are drawn; not compared with the running original.
+- **Steam machines:** the moving frames of spikes 3772, revolver 3496, launcher 3498 and engine
+  3558 (5.43 WorldRenderer.c 20011-20260) are not drawn.
+- **Fishing (server note):** `tick_fishing` in `server/src/side_systems.hpp` cancels a cast without
+  sending fishing event 2, unlike `stop_fishing`, so the client keeps its fishing pose. Check
+  against `QuitFishing` @007c3ae0 of the reference server.
 - **Super Duper Broadcast:** `OnSDBroadcast` is only stored (`network/server_calls.rs`), so its
   box and visit button never show.
 - **Machines and display tiles** (from searching the client source): the tile data of mannequins, portraits, crystals, Xenonite, fish
@@ -39,10 +43,9 @@ you find one, and delete it when it is fixed.
 
   Not compared with the running original: exact look and timing.
 - **Item flights:** game update 19 mode 7 (an item flying to a named screen element) is ignored.
-- **Item throws, player hits and fishing:** game update 31 is only kept as raw bytes and
-  23 from the server is ignored. The client sends 23 only when another player's punch hits it
-  (`network/session.rs` `remote_punch`), not for thrown items. Whether biting and the mod fights
-  now start is untested.
+- **Item throws and player hits:** game update 23 from the server is ignored. The client sends 23
+  only when another player's punch hits it (`network/session.rs` `remote_punch`), not for thrown
+  items. Whether biting and the mod fights now start is untested.
 - **Payment calls and login settings** (from reading the client source): `OnSendIAPConfirmation`
   and `OnDisableRemoveIAPScreen` are only stored. The `active_holiday` login setting is kept with
   the other settings but never read. `OnSetBux` reads only the balance, not the supporter values.

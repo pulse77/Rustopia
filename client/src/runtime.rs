@@ -2682,6 +2682,7 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
                         .filter(|&id| id != 0),
                 )
                 .chain(connection.session.avatars.effects.seed_flights().map(|f| f.item))
+                .chain(crate::battle::CARRIED_SHEETS.into_iter().filter(|_| connection.session.avatars.battle.active))
                 {
                     let _ =
                         client
