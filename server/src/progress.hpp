@@ -90,12 +90,16 @@ inline void on_join(ENetPeer* peer,Session& s) {
 inline void on_equip(ENetPeer* peer,Session& s) {
     playmod_manager::apply(peer,s,playmod_manager::fit(s,gameplay::World::clock_ms()));
 }
+}
+namespace challenge_timer { inline bool reply(ENetPeer*,Session&,const std::map<std::string,std::string>&); }
+namespace progress {
 // Store requests and the Daily Bonus button of the wrench menu.
 inline bool handle_text(ENetPeer* peer,Session& s,const std::map<std::string,std::string>& f) {
     if(store::handle(peer,s,f)) return true;
     if(life_goals::handle_text(peer,s,f)) return true;
     if(consumable_effects::handle_text(peer,s,f)) return true;
     if(consumable_items::handle_text(peer,s,f)) return true;
+    if(challenge_timer::reply(peer,s,f)) return true;
     if(s.phase==Phase::world && field(f,"action")=="dialog_return" && field(f,"dialog_name")=="popup"
        && field(f,"buttonClicked")=="bonus") {
         call(peer,{wire::Variant::str("OnDialogRequest"),wire::Variant::str(daily_bonus::dialog(s))});

@@ -363,6 +363,7 @@ int main(int argc, char** argv) {
         if(side::verify_catalog(items.names)) throw std::runtime_error("Side-system item ids do not match the catalog");
         if(families::verify_catalog(items.names)) throw std::runtime_error("Tile-family item ids do not match the catalog");
         if(cooking::verify_catalog(items.names) || steam::verify_catalog(items.names)) throw std::runtime_error("Cooking or steam item ids do not match the catalog");
+        if(challenge_timer::verify_catalog(items.names)) throw std::runtime_error("Challenge item ids do not match the catalog");
         if(consumable_items::verify_catalog(items.names)) throw std::runtime_error("Consumable item ids do not match the catalog");
         cooking::configure(items);
         log("Catalog v"+std::to_string(items.version)+" records="+std::to_string(items.count)
@@ -466,6 +467,7 @@ int main(int argc, char** argv) {
             for(const auto& packet:growth.packets) for(const auto& player:room.players)
                 if(player.first->state==ENET_PEER_STATE_CONNECTED) send_bytes(player.first,packet);
             if(!growth.packets.empty()) room.dirty=true;
+            challenge_timer::tick(now); // before the respawn, which clears the death
             tick_respawns(now);
             playmod_manager::tick(now);
         }

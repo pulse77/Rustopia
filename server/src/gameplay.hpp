@@ -339,6 +339,8 @@ struct World {
                 const auto owner=world_owner();
                 e.u8(44); e.u8(0); e.u32(uint32_t(owner.value_or(-1))); e.u32(0); break;
             }
+            case 85: e.u8(45); break;                                                 // Challenge Timer, no network payload
+            case 86: e.u8(33); break;                                                 // Challenge Flag, same
             case 89: e.u8(49); e.u32(2); e.u32(50); e.u8(0); break;                   // weather, several settings
             case 91: e.u8(50); e.u32(0); break;                                       // Fossil Prep Station
             case 97: e.u8(54); e.str16(""); break;                                    // storage box
