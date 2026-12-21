@@ -31,16 +31,7 @@ inline bool item_and_count(const Fields& f,uint16_t& item,long long& count) {
 }
 
 // --- Clothing Compactor (dialog compactor) ------------------------------------------------
-// ItemInfoManager::GetBaseItem @00773a20: recolours map to the first item of their family.
-inline uint16_t base_item(uint16_t id,uint16_t flags) {
-    if(!(flags&0x800)) return id;
-    struct Range { uint16_t start,length; };
-    static constexpr Range ranges[]={{0x246,10},{0x268,4},{0x272,0x18},{0x2e6,8},{0x322,0xc},{0x81a,0x78},{0x892,10},{0x8f4,10},{0x904,10},
-        {0x910,10},{0x91c,10},{0xa58,0xc},{0xa64,0xc},{0xa7c,0xc},{0xa70,0xc},{0xafe,0x14},{0xb12,0x14},{0xdac,0xc},{0xd96,0x10},{0x12b0,8}};
-    if((id>=0x4ea && id<0x4ea+0xe) || (id>=0x10d4 && id<0x10d4+0xc)) return uint16_t(0x4ea+id%2);
-    for(const auto& r:ranges) if(id>=r.start && id<r.start+r.length) return uint16_t(r.start+id%2);
-    return id;
-}
+using item_data::base_item;
 inline std::optional<std::pair<uint16_t,uint16_t>> ingredients(uint16_t item) { // the two seeds of the item's seed
     for(const auto& [pair,result]:game().splice_recipes) if(result==item+1) return std::make_pair(uint16_t(pair.first),uint16_t(pair.second));
     return {};

@@ -17,11 +17,12 @@ inline std::string drop_script(unsigned id,unsigned owned,int warning) {
     if(warning>=0 && warning<5) script+=std::string(drop_warnings[warning])+"\n";
     return script+"end_dialog|drop_item|Cancel|OK|\n";
 }
-// GetRecycleValues @008ae120: gems per item, a fixed number or 0 to high. The per-item
-// override (ItemInfo+0x90) is server data the export does not contain.
+// GetRecycleValues @008ae120: gems per item, the item's own fixed number (ItemInfo+0x90,
+// data/item_data.hpp) or 0 to high by rarity.
 struct Recycle { bool fixed=false; unsigned high=0; };
 inline Recycle recycle_values(unsigned id) {
-    const unsigned base=id&1?id-1:id;
+    const unsigned base=item_data::base_item(uint16_t(id&~1u),room().game.flags_of(uint16_t(id&~1u)));
+    if(const auto fixed=room().game.item_table.recycle(uint16_t(base))) return {true,fixed>20000?0:fixed};
     const auto rarity=room().game.rarity_of(uint16_t(base));
     if(rarity==999) return {true,0};
     const bool grown=catalog && base+1<catalog->ingredients.size() && catalog->ingredients[base+1].first && catalog->ingredients[base+1].second;

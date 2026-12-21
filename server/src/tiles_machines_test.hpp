@@ -36,6 +36,23 @@ static int tiles_machines_test() {
         check(!machines::dna_combo({4082,4082}),"two strands are not enough");
         // GetBaseItem @00773a20.
         check(machines::base_item(0x24d,0x800)==0x247 && machines::base_item(0x10d6,0x800)==0x4ea && machines::base_item(0x24d,0)==0x24d,"recolours");
+        // Server-only item fields: matched by name, unlisted items fall back.
+        {
+            item_data::Table t; std::vector<std::string> names(3000);
+            names[2]="Dirt"; names[16]="Not Grass"; names[2914]="other";
+            t.configure(names);
+            check(t.known.size()==1 && t.grow(2,false)==5 && t.grow(16,false)==4 && t.grow(16,true)==1 && t.drops.empty(),"item table by name");
+            for(const auto& g:item_data::goodies) if(g.source==2 && g.item<names.size()) names[g.item]=g.item_name;
+            t.configure(names);
+            check(t.drops.count(2)==1 && t.drops.find(2)->second->item==2914,"extra drop of Dirt");
+            check(item_data::choose_fruit(100,0,[](int) { return 0; },[] { return 0.f; })==100
+                && item_data::choose_fruit(0x246,0x800,[](int) { return 0; },[] { return 99.f; })==0x24e
+                && item_data::choose_fruit(0x4ea,0x800,[](int) { return 12; },[] { return 0.f; })==0x10de
+                && item_data::choose_fruit(0x268,0x800,[](int) { return 95; },[] { return 0.f; })==0x26a,"random-grow fruit");
+            gameplay::World w; w.item_names=names; w.item_table=t; gameplay::Result r; unsigned found=0;
+            for(int i=0;i<20000;++i) { w.drops.clear(); w.goodies(r,10,10,2,false); found+=unsigned(w.drops.size()); r.packets.clear(); }
+            check(found>2 && found<60,"extra drop rate of 0.1 percent");
+        }
         check(machines::and_list({"a","b"})=="a, and b" && machines::and_list({"a"})=="a","crushing list");
 
         // Food Grinder: 2 grinds of 20.

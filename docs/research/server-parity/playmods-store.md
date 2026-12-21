@@ -868,7 +868,7 @@ Directives after an item apply to that item. Counts in the supplied file: `add_i
 | 12 | collision | `eCollisionType` name |
 | 13 | HP | fist hits to break; stored ×6 (`ItemInfo+0x40`) |
 | 14 | heal seconds | seconds before damage resets (`+0x48`) |
-| 15 | grow multiplier | stored as given (I: drop/gem multiplier) |
+| 15 | grow multiplier | ItemInfo+0x68: each fruit unit of the tree gives RandomRange(1, value) items (OnPunchedTreeWithFruit @005a83b0) |
 | 16 | recycle | stored at `+0x90` (U) |
 | 17 | element | `EARTH`, `FIRE`, ... ; clothes are forced to 4 |
 

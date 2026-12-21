@@ -11,6 +11,7 @@
 #include <set>
 #include <ctime>
 #include "protocol.hpp"
+#include "item_rules.hpp"
 #include "../data/splice-recipes.hpp"
 
 // Wire layouts follow the 5.63 client. Gameplay rules (damage, rewards, XP,
@@ -89,9 +90,11 @@ struct World {
     std::vector<std::string> item_names;
     // Providers (extra type 9): setup_provider rows whose name matches the catalog.
     std::map<uint16_t,const providers::Provider*> provider_items;
+    item_data::Table item_table; // server-only item fields (item_rules.hpp)
     struct ProviderState { uint64_t planted=0; uint32_t initial_age=0, duration=0; };
     std::map<size_t,ProviderState> provider_tiles;
     void configure_providers() {
+        item_table.configure(item_names);
         provider_items.clear();
         for(const auto& row:providers::table)
             if(row.id!=5318 && row.id<item_names.size() && item_names[row.id]==row.name) provider_items[row.id]=&row;
@@ -662,6 +665,22 @@ struct World {
     inline static void (*smash_extra)(World&,Result&,int,int,uint16_t,bool ordinary)=nullptr;
     std::map<size_t,uint64_t> crystal_deaths; // Demon Crystal -> last death on it, Tile::DeathByMe @007905e0
     // OnBlockSmashSpawnThings @008adee0; luck gives the block, maybe its seed, and five times the gems.
+    // An item's extra drops ("goodies", ItemInfo+0xb8): SpawnObjectFromDestroyedTile @0059d7e0
+    // skips flag 1, OnPunchedTreeWithFruit @005a83b0 flag 2 and names the find to the player.
+    // Holiday items need their holiday; one server run gives at most 1500 Reindeer Bells.
+    inline static unsigned reindeer=0;
+    void goodies(Result& r,int x,int y,uint16_t item,bool harvest) {
+        const auto [from,to]=item_table.drops.equal_range(item);
+        for(auto i=from;i!=to;++i) {
+            const auto& g=*i->second;
+            if((g.flags&(harvest?2:1)) || random_float(0,100)>=g.percent) continue;
+            if(holiday_splice && (flags_of(g.item)&0x4000) && !holiday_splice(g.item).empty()) continue;
+            if(g.item==2222 && reindeer++>=1500) continue;
+            const auto n=unsigned(random_range(g.low,g.high+1));
+            spawn_scattered(r,x,y,g.item,n);
+            if(harvest) r.bubbles.push_back(n==1?"A `w"+item_names[g.item]+"`` falls out!":std::to_string(n)+" `w"+item_names[g.item]+"s`` fall out!");
+        }
+    }
     void smash_rewards(Result& r,int x,int y,uint16_t item) {
         const auto flags=flags_of(item);
         if(flags&permanent) { spawn_scattered(r,x,y,item,1); return; }
@@ -859,8 +878,7 @@ struct World {
         if(item==18) {
             auto planted=trees.find(size_t(y*100+x));
             if(planted!=trees.end() && tree_age(planted->second,now)>=planted->second.duration) {
-                // OnPunchedTreeWithFruit @005a83b0. Grow multiplier is server-side
-                // item_definitions data absent from items.dat; 1 per fruit unit here.
+                // OnPunchedTreeWithFruit @005a83b0: each fruit unit gives 1..grow-1 items.
                 if(!can_spawn(8)) { r.event="REJECT harvest: drop limit"; return r; }
                 const auto seed=fg; const auto tree=planted->second;
                 fg=0; trees.erase(planted); damage.erase(size_t(y*100+x));
@@ -869,15 +887,28 @@ struct World {
                 if(harvest_special && harvest_special(*this,r,x,y,seed,fruit,drops_seed)) {
                     r.event="HARVEST seed="+std::to_string(seed)+" fruit=0"; return r;
                 }
-                if(fruit) spawn_scattered(r,x,y,uint16_t(seed-1),fruit);
+                const auto grown=uint16_t(seed-1);
+                const auto most=int(item_table.grow(grown,grown<item_actions.size() && item_actions[grown]==20));
+                unsigned items=0;
+                for(unsigned unit=0;unit<fruit;++unit) {
+                    const auto n=unsigned(std::max(1,random_range(1,most)));
+                    items+=n;
+                    spawn_scattered(r,x,y,item_data::choose_fruit(grown,flags_of(grown),
+                        [this](int k) { return random(k); },[this] { return random_float(0,100); }),n);
+                }
                 const auto rarity=rarity_of(seed);
                 if(rarity<999 && fruit) {
                     unsigned q=rarity>>2; if(rarity<31) q=(q*3)>>2;
                     spawn_gems(r,x,y,unsigned(random(int(std::max(q,2u)))));
                 }
-                if(drops_seed) spawn_scattered(r,x,y,seed,1);
+                if(fruit) goodies(r,x,y,grown,true);
+                if(drops_seed) {
+                    const auto base=item_data::base_item(seed,flags_of(seed));
+                    spawn_scattered(r,x,y,base,1);
+                    if(base<item_names.size()) r.bubbles.push_back("A `w"+item_names[base]+"`` falls out!");
+                }
                 if(rarity<=998) r.xp=rarity/5+1;
-                r.event="HARVEST seed="+std::to_string(seed)+" fruit="+std::to_string(fruit); return r;
+                r.event="HARVEST seed="+std::to_string(seed)+" fruit="+std::to_string(items); return r;
             }
             if(auto provider=provider_tiles.find(index); provider!=provider_tiles.end() && fg
                && provider_age(provider->second,now)>=provider->second.duration && provider_items.count(fg)) {
@@ -1012,7 +1043,7 @@ struct World {
                 // SpawnObjectFromDestroyedTile @59d7e0: an exposed fossil rock drops one Fossil only.
                 spawn_scattered(r,x,y,3936,1);
                 fresh_fossils.insert(last_uid);
-            } else if(front && break_special && break_special(*this,r,x,y,broken)) {
+            } else if(goodies(r,x,y,broken,false); front && break_special && break_special(*this,r,x,y,broken)) {
                 if(smash_extra) smash_extra(*this,r,x,y,broken,false);
                 r.xp=break_xp(broken);
             } else {

@@ -130,7 +130,7 @@ None of the features below has been played with a real 5.63 client.
 - **Xenonite Crystal** (@006497a0, HandleXenoniteEdit @006403b0, XenoniteToggle @0058a8a0): check the switch bits in the tile data and the movement values after a toggle.
 - **Bunny Egg** (BreakBunnyEgg @005ecff0): extra 15. Check the egg counter and the prize ids.
 - **Jammer world tags** (AddClient @005a9f00): check the words after the world name.
-- **Clothing Compactor** (@0067d150, HandleCompactor @0068b1e0): check the dialog. Gems use the rarity rule only; the old per-item override values are not in the export.
+- **Clothing Compactor** (@0067d150, HandleCompactor @0068b1e0): check the dialog. Gems use the per-item values of the old item file, then the rarity rule.
 - **Food Grinder** (@006bbfe0, HandleFoodGrinder @006bb010): check the 18 food ids and particle 0xdd with the item id as parameter.
 - **DNA Extractor and Processor** (@0069b6a0, @006967a0, @006a5a00, @006a68b0, DNACombo @00696580): check `add_item_picker` replies, extra 51 without data, and the product ids.
 - **Autoclave** (@006b6b40, HandleAutoclave @006b84d0): check the 13 tool ids and effect 0xa2.
