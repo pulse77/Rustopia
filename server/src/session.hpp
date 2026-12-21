@@ -592,7 +592,7 @@ static void handle_text(ENetPeer* peer,Session& s,const Options& options,const w
             else for(const auto& message:result.messages) say(peer,message);
             progress::after_result(peer,s,result);
             log("COMMAND "+endpoint(peer)+" "+result.event);
-        } else session_rules::chat(peer,s,text);
+        } else if(!mod_theater::chat(peer,s,text)) session_rules::chat(peer,s,text);
         return;
     }
     if(action=="quit") {
