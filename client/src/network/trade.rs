@@ -599,7 +599,7 @@ mod tests {
     /// EnterLocalWorld): the server sends the join without a request. See
     /// docs/research/server-parity/server-world-move.md.
     #[test]
-    #[ignore = "known client gap: the Rust client rejects server-started world data (session.rs unsolicited world data)"]
+    #[ignore = "requires dedicated local modern fixture, with media gate bypassed"]
     fn curse_moves_player_to_hell() {
         let mut a = guest("CurseMod");
         let mut b = guest("CurseGuest");

@@ -34,14 +34,6 @@ fn usable(tile: &crate::world::Tile, action: u8) -> bool {
 }
 
 impl Session {
-    pub(super) fn awaiting_activation_map(&self, now: Duration) -> bool {
-        self.profile.modern()
-            && self.state == State::WorldLoaded
-            && self.doors.pending.is_some_and(|(_, sent)| {
-                now.saturating_sub(sent) < Duration::from_secs(4)
-            })
-    }
-
     fn tile_action(&self, tile: &crate::world::Tile) -> u8 {
         self.items
             .as_ref()

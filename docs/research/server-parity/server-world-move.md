@@ -28,8 +28,11 @@ entry lines), sent without a `join_request` from the client. A different server 
 Confirmed: the 5.63 dispatch loads map data whenever it arrives. Inferred, not traced: the
 listener behind `0x1405470f0` performs the 5.43 `InitNewWorld`/`LoadFromMem` steps.
 
-## Known Rust-client gap
+## Rust client
 
-`client/src/network/session.rs` rejects a map it did not request ("unsolicited world data").
-Server-started moves (curse, cross-world `/pull`) therefore disconnect the Rust client. Rust
-tests that reach them are marked as known client gaps until the client is fixed.
+`client/src/network/session.rs` (update 4) now loads a map it did not request while a world is
+open: the old world's players, windows and callbacks are dropped, then the spawn follows as after
+a join. On the world menu, where the original has no game GUI, the map is ignored.
+Checked by the unit test `a_server_can_move_the_player_to_another_world_without_a_request` and by
+`curse_moves_player_to_hell` against the C++ server (2026-12-21). Not compared with the running
+original.

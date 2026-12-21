@@ -993,8 +993,15 @@ impl Session {
                     }
                     return Ok(());
                 }
-                // A door can deliver a destination map directly, without a join_request.
-                let transfer = self.awaiting_activation_map(now);
+                // 5.63 loads a map whenever one arrives in the game screen (140566b6f; 5.43
+                // ProcessTankUpdatePacket case 4 only looks for "ConsoleLogParent"): a door,
+                // a curse or a moderator's pull sends it without a join_request.
+                let transfer = self.profile.modern() && self.state == State::WorldLoaded;
+                if self.profile.modern() && self.state == State::WorldSelectReady {
+                    // The game screen does not exist here, so the original skips the packet.
+                    self.log.event(format_args!("map ignored: no game screen"));
+                    return Ok(());
+                }
                 if !transfer && self.state != State::JoiningWorld
                     && !(self.profile.modern() && self.state == State::AwaitWorldSelect)
                 {

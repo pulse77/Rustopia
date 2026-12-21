@@ -127,6 +127,37 @@ fn restored_login_map_is_skipped_until_player_chooses_a_world() {
     assert!(!s.logon_rejected);
 }
 #[test]
+fn a_server_can_move_the_player_to_another_world_without_a_request() {
+    // 5.63 140566b6f loads any map that arrives in the game screen (curse, cross-world pull).
+    let mut s = modern();
+    let mut map = 27u16.to_le_bytes().to_vec();
+    map.extend(64u32.to_le_bytes());
+    map.extend(b"\x04\x00HELL");
+    for _ in 0..3 {
+        map.extend(1u32.to_le_bytes());
+    }
+    map.extend([0; 5]);
+    map.extend([0, 0, 0, 0, 0, 0, 1, 0, 52]);
+    map.extend([0; 36]);
+    assert_eq!(s.state, State::WorldLoaded);
+    s.trade = Some(Default::default());
+    let revision = s.scene_revision;
+    let items = s.inventory.stacks.len();
+    s.receive(&update(4, &map), Duration::from_secs(9)).unwrap();
+    assert_eq!(s.state, State::WorldLoaded);
+    assert_eq!(s.world.as_ref().unwrap().name, b"HELL");
+    // The old world's people and windows are gone; the backpack stays.
+    assert!(s.avatars.actors.is_empty() && s.trade.is_none() && s.dialog.is_none());
+    assert_ne!(s.scene_revision, revision);
+    assert_eq!(s.inventory.stacks.len(), items);
+    // On the world menu there is no game screen, so the map is skipped.
+    s.state = State::WorldSelectReady;
+    s.world = None;
+    s.receive(&update(4, &map), Duration::from_secs(10)).unwrap();
+    assert_eq!(s.state, State::WorldSelectReady);
+    assert!(s.world.is_none());
+}
+#[test]
 fn inventory_count_is_one_byte_without_big_backpack() {
     // 5.63 140688050: without acceptance `bigBackpack=1` the count is a single byte even
     // when the version byte is set.
