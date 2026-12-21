@@ -213,6 +213,7 @@ inline bool handle(ENetPeer* peer,Session& s,const std::map<std::string,std::str
         achievements::record(peer,s,achievements::gems_spent,int64_t(s.progress.gems_spent));
     }
     if(result.ok && is_backpack(*product)) achievements::record(peer,s,achievements::backpack,s.inventory.slots);
+    if(result.ok) quests::bought(peer,s,product->code); // OnPurchaseItem @005e347f/@005e41e6: Epic Quests 15, 16
     return true;
 }
 } // namespace store

@@ -11,6 +11,8 @@ struct Record {
     uint16_t ingredients[2];
     uint32_t reset_seconds, grow_seconds;
     uint32_t seed_color; // raw u32 of the seed appearance's first colour (WormSystem::EatColors)
+    uint32_t effect_ms;   // ItemInfo+0x10c: an animation interval, or the weather id of a weather machine
+    int32_t cook_seconds; // ItemInfo cooking time: -1 = cannot be cooked (ActivateOven @0063dae0)
 };
 
 inline Record read_record(wire::Reader& r, uint32_t id) {
@@ -27,7 +29,9 @@ inline Record read_record(wire::Reader& r, uint32_t id) {
 
     auto skip_string = [&] { r.skip(r.u16()); };
     skip_string(); // texture
-    r.skip(13);
+    r.skip(5);     // texture hash, visual effect
+    item.cook_seconds = int32_t(r.u32());
+    r.skip(4);
     item.collision = r.u8();
     item.durability = r.u8();
     item.reset_seconds = r.u32();
@@ -35,7 +39,8 @@ inline Record read_record(wire::Reader& r, uint32_t id) {
     item.rarity = r.u16();
     item.max_amount = r.u8();
     skip_string(); // extra file
-    r.skip(8);
+    r.skip(4);     // extra file hash
+    item.effect_ms = r.u32();
     for (int i = 0; i < 4; ++i) skip_string(); // pet strings
     r.skip(4); // seed appearance: base, overlay, tree base, tree leaves
     item.seed_color = r.u32();

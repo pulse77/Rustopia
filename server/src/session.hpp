@@ -44,6 +44,7 @@ struct Session {
     int lock_edit_index=-1;
 };
 #include "world_registry.hpp"
+#include "world_balance.hpp"
 #include "player_store.hpp"
 static std::set<uint32_t> online_accounts;
 struct GrowAccount { std::string name, password; uint32_t user_id; };
@@ -156,12 +157,17 @@ static std::vector<std::string> session_rules_recent(const Session& s);
 namespace progress { inline void on_join(ENetPeer* peer,Session& s); }
 // Side-system hooks (side_systems.hpp).
 static bool side_join_filter(ENetPeer*,Session&,std::string&);
+static bool growch_join(ENetPeer*,Session&,std::string&);
+static void growch_on_load();
+static bool growch_command(ENetPeer*,Session&,const std::string&);
+static void growch_on_enter(ENetPeer*);
 static bool side_forced_world(const Session&,const std::string&);
 static void side_on_enter(ENetPeer*,Session&);
 static void side_on_leave(ENetPeer*,Session&);
 // Tile-family hooks (tile_families.hpp).
 static void families_on_enter(ENetPeer*,Session&);
 static void families_on_leave(ENetPeer*,Session&);
+namespace challenge_timer { inline void left(const Session&); }
 static void families_camera_drop(const Session&,unsigned,unsigned);
 static void side_on_death(Session&);
 static bool side_use_door(ENetPeer*,Session&,unsigned);
@@ -190,6 +196,7 @@ static unsigned respawn_tile_of(const Session& s) { const int o=side_respawn_til
 static void refresh_equipment(Session& s) {
     bool changed=false;
     for(auto& id:s.clothing) if(id && !s.inventory.quantity(id)) { id=0; changed=true; }
+    if(s.progress.artifact && !s.inventory.quantity(s.progress.artifact)) { s.progress.artifact=0; changed=true; } // ModItemNetworked @0054d1b0
     if(changed) for(auto& entry:room().players) social::appearance(entry.first,s);
 }
 static void leave_players(ENetPeer* peer) {
@@ -198,6 +205,7 @@ static void leave_players(ENetPeer* peer) {
     if(found==room().players.end()) return;
     side_on_leave(peer,*found->second);
     families_on_leave(peer,*found->second);
+    challenge_timer::left(*found->second);
     auto id=found->second->id;
     found->second->world_name.clear();
     const auto* leaving=found->second;
@@ -234,6 +242,7 @@ static void world_menu(ENetPeer* peer,Session& s) {
 }
 static void transfer(ENetPeer* peer,Session& s,std::string name,std::string door) {
     if(name=="EXIT") { world_menu(peer,s); return; }
+    if(!growch_join(peer,s,name)) return;
     const auto requested=name;
     if(!side_join_filter(peer,s,name)) return;
     // A curse sends the player to HELL (EnterLocalWorld): no player entry checks.
@@ -269,6 +278,7 @@ static void transfer(ENetPeer* peer,Session& s,std::string name,std::string door
     }
     leave_players(peer);
     worlds.select(name);
+    growch_on_load();
     session_rules::count_creation(s,name,existed);
     session_rules::visited(s,name);
     session_rules::reset_motion(s);
@@ -343,6 +353,7 @@ static void transfer(ENetPeer* peer,Session& s,std::string name,std::string door
         wire::Variant::str("World `wBUYWINGS `0[```9Trade``, `2NOPUNCH``, `2IMMUNE``, `2NOWAR``, `2ANTIGRAVITY```0]`` `` entered.")});
     progress::on_join(peer,s);
     side_on_enter(peer,s);
+    growch_on_enter(peer);
     families_on_enter(peer,s);
     log("PLAYER_JOIN id="+std::to_string(s.id)+" players="+std::to_string(room().players.size()));
 }
@@ -427,10 +438,15 @@ inline void earn(ENetPeer*,Session&,unsigned,int64_t);
 inline bool jim_call(int);
 inline void open_number(ENetPeer*,Session&,int,int,int);
 }
+namespace quests { inline void epic(ENetPeer*,Session&,int); inline void bought(ENetPeer*,Session&,const std::string&); }
 #include "side_systems.hpp"
 #include "commands.hpp"
 #include "progress.hpp"
 #include "dialogs.hpp"
+#include "consumable_items.hpp"
+#include "challenge_timer.hpp"
+#include "growch.hpp"
+#include "item_effects.hpp"
 #include "persistence.hpp"
 static void handle_text(ENetPeer* peer,Session& s,const Options& options,const wire::Items& items,
                         uint32_t type,const std::map<std::string,std::string>& f,
@@ -662,12 +678,14 @@ static bool within_reach(const Session& s,int x,int y) {
 // GainXP @0054ca60 and GetXPNeeded @00720360 (50*L^2+100), level cap 100.
 // The reference also plays particle effect 0x2e on level-up.
 static void gain_xp(ENetPeer* peer,Session& s,unsigned amount) {
+    amount=item_effects::xp(s,amount);
     s.xp+=amount;
     while(s.level<100 && s.xp>=gameplay::World::xp_needed(s.level)) {
         s.xp-=gameplay::World::xp_needed(s.level);
         ++s.level;
         for(const auto& [other,player]:room().players)
             if(other->state==ENET_PEER_STATE_CONNECTED) say(other,safe_name(s.name)+" is now level "+std::to_string(s.level)+"!");
+        if(s.level==100) quests::epic(peer,s,30); // GainXP @0054cf9e: Epic Quest 30
     }
     life_goals::earn(peer,s,life_goals::xp,amount); // GainXP @0054ca60: EarnQuestProgress(8, amount)
 }
@@ -735,16 +753,18 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
     if(subtype==7 && s.phase==Phase::world && n==60) {
         const auto x=wire::at32(p+48),y=wire::at32(p+52);
         if(room().game.foreground[size_t(y*100+x)]==6 && social::near_tile(s,x,y)) world_menu(peer,s);
-        else if(!dialogs::activate(peer,s,x,y) && !families::activate(peer,s,x,y) && !adventure::activate(peer,s,int(x),int(y))) social::activate(peer,s,x,y);
+        else if(!dialogs::activate(peer,s,x,y) && !families::activate(peer,s,x,y) && !adventure::activate(peer,s,int(x),int(y)) && !challenge_timer::activate(peer,s,x,y) && !steam::activate(peer,s,x,y) && !growch::activate(peer,s,x,y)) social::activate(peer,s,x,y);
         return;
     }
     if(subtype==10 && s.phase==Phase::world && n==60) {
         auto id=wire::at32(p+24);
+        if(item_effects::toggle_artifact(peer,s,id)) return;
         if(id<=65535 && id<clothing_slots.size() && clothing_slots[id]<9 && s.inventory.quantity(uint16_t(id))) {
             auto& equipped=s.clothing[clothing_slots[id]];
             const auto before=character_state::active(s);
             equipped=equipped==id?0:uint16_t(id);
-            for(const auto& line:character_state::changes(before,character_state::active(s))) say(peer,line);
+            item_effects::announce(peer,before,character_state::active(s));
+            if(equipped) item_effects::worn_with_artifact(peer,s,equipped);
             progress::on_equip(peer,s);
             for(auto& player:room().players) social::appearance(player.first,s);
         }
@@ -753,7 +773,9 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
     if(subtype==3 && s.phase==Phase::world && n==60 && travel::world()=="BUYWINGS" && wire::at32(p+24)==18) {
         say(peer,"This fixture world has NOPUNCH enabled."); return;
     }
-    if(subtype==3 && n==60 && s.phase==Phase::world && families::tile(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52))) return;
+    if(subtype==3 && n==60 && s.phase==Phase::world && challenge_timer::tile(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52))) return;
+    if(subtype==3 && n==60 && s.phase==Phase::world && (cooking::tile(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52))
+        || steam::tile(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52)) || families::tile(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52)))) return;
     if(subtype==3 && n==60 && s.phase==Phase::world && side::tile_action(peer,s,wire::at32(p+24),int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)))) return;
     if(subtype==3 && n==60 && s.phase==Phase::world && social::tile_tool(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52),wire::at32(p+16)&16)) return;
     if((subtype==3 || subtype==11) && s.phase==Phase::world && n==60) {
@@ -775,7 +797,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
             result.event="REJECT edit: punch rate";
         } else if(subtype==11 && !session_rules::pickup_in_reach(s,room().game,wire::at32(p+24))) {
             result.event="REJECT pickup: out of reach";
-        } else if(subtype==3) result=room().game.edit(int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)),wire::at32(p+24),s.inventory,s.id,gameplay::World::clock_ms(),int32_t(s.user_id()),character_state::punch_damage(s));
+        } else if(const item_effects::Acting acting(s); subtype==3) result=room().game.edit(int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)),wire::at32(p+24),s.inventory,s.id,gameplay::World::clock_ms(),int32_t(s.user_id()),character_state::punch_damage(s));
         else {
             result=room().game.collect(wire::at32(p+24),s.inventory,s.id,int32_t(s.user_id()));
             if(result.event.rfind("PICKUP",0)==0) side::on_pickup(peer,s,wire::at32(p+24));
@@ -793,6 +815,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
             auto x=wire::at32(p+48), y=wire::at32(p+52);
             if(x<100 && y<60 && !room().game.foreground[y*100+x]) room().specials.erase(y*100+x);
         }
+        item_effects::after_plant(peer,s,result);
         for(const auto& message:result.messages) say(peer,message);
         if(result.locked_by) {
             session_rules::bubble_to(peer,s.id,"That area is owned by `w"+lock_access::user_name(result.locked_by)+"``");
@@ -815,6 +838,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
         }
         if(result.xp) gain_xp(peer,s,result.xp);
         families::after_edit(peer,s,result);
+        challenge_timer::after_edit(s,result);
         progress::after_result(peer,s,result);
         return;
     }

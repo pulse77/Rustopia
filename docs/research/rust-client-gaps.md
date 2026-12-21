@@ -14,3 +14,4 @@ you find one, and delete it when it is fixed.
 - **Pet battles:** game update 33 is ignored.
 - **Adventure items and carnival:** game update 35 and `OnCountdownStart`/`OnCountdownEnd` are
   ignored.
+- **Steam machines:** game update 32 (steam puffs) is ignored.

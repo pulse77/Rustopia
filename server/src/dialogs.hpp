@@ -8,6 +8,9 @@
 #include "friends.hpp"
 #include "containers.hpp"
 #include "tile_families.hpp"
+#include "cooking.hpp"
+#include "spirit_storage.hpp"
+#include "steam.hpp"
 namespace dialogs {
 // ClientDialog::OnDialogReturn @0062ff30 dispatch for the dialogs implemented here.
 inline bool handle_text(ENetPeer* peer,Session& s,const wire::Items& items,const Fields& f) {
@@ -27,6 +30,7 @@ inline bool handle_text(ENetPeer* peer,Session& s,const wire::Items& items,const
         }
         if(containers::reply(peer,s,f)) return true;
         if(families::reply(peer,s,f)) return true;
+        if(cooking::reply(peer,s,f)) return true;
     }
     if(handle_inventory(peer,s,f)) return true;
     if(handle_friends(peer,s,f)) return true;

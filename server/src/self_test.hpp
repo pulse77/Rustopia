@@ -111,12 +111,24 @@ static void check_locks_and_drop_limits() {
 #include "session_rules_test.hpp"
 #include "progress_test.hpp"
 #include "life_goals_test.hpp"
+#include "quests_test.hpp"
+#include "steam_cooking_test.hpp"
+#include "consumable_items_test.hpp"
+#include "challenge_timer_test.hpp"
+#include "growch_test.hpp"
+#include "item_effects_test.hpp"
 static int self_test() {
     try {
         character_state_test();
         session_rules_test();
         progress_test();
         life_goals_test();
+        quests_test();
+        steam_cooking_test();
+        consumable_items_test();
+        challenge_timer_test();
+        growch_test();
+        item_effects_test();
         {
             const auto map=wire::map_packet({1,2},123456);
             check(wire::at32(map.data()+24)==0 && wire::at32(map.data()+48)==123456 &&

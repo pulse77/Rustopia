@@ -39,6 +39,7 @@ struct WorldRegistry {
         base.item_durability=items.durability;
         base.item_reset_seconds=items.reset_seconds;
         base.item_grow_seconds=items.grow_seconds;
+        base.item_effect_ms=items.effect_ms;
         base.item_collision=items.collision;
         base.item_flags=items.flags;
         base.item_rarity=items.rarity;

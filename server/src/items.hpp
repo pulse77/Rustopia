@@ -13,7 +13,8 @@ struct Items {
     std::vector<uint8_t> actions, materials, clothing, durability, collision, max_amount;
     std::vector<uint16_t> flags, rarity;
     std::vector<std::pair<uint16_t,uint16_t>> ingredients;
-    std::vector<uint32_t> reset_seconds, grow_seconds, seed_colors;
+    std::vector<uint32_t> reset_seconds, grow_seconds, seed_colors, effect_ms;
+    std::vector<int32_t> cook_seconds;
     std::vector<std::string> names;
 
     static Items decode(Bytes source) {
@@ -40,6 +41,8 @@ struct Items {
             db.reset_seconds.push_back(item.reset_seconds);
             db.grow_seconds.push_back(item.grow_seconds);
             db.seed_colors.push_back(item.seed_color);
+            db.effect_ms.push_back(item.effect_ms);
+            db.cook_seconds.push_back(item.cook_seconds);
             db.names.push_back(std::move(item.name));
         }
         r.end();

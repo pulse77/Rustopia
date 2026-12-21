@@ -134,6 +134,7 @@ inline bool punch_crystal(ENetPeer* peer,Session& s,int x,int y) {
     if(c->challenge) score(peer,s,7,crystals::challenge_points(c->code));
     log(printable(side::real_name(s))+" smashed "+side::item_name(r->item)+" in "+travel::world());
     life_goals::earn(peer,s,13,1); // ApplyEffectAfterPunchingTile: EarnQuestProgress(0xd, 1)
+    if(r->item==2212) quests::epic(peer,s,12); // CrystalSystem::BreakCrystal @0079e211: Black Crystal Dragon
     gain_xp(peer,s,20);
     // The reference leaves the tile to the punch path; the cluster is removed
     // here so one cluster yields one result (inferred).
@@ -209,6 +210,7 @@ inline bool punch_trap(ENetPeer* peer,Session& s,int x,int y) {
     gain_xp(peer,s,unsigned(c.weight/10+1));
     side::give(peer,s,c.item,unsigned(c.amount));
     life_goals::earn(peer,s,20,c.amount); // PunchedLobsterTrap: EarnQuestProgress(0x14, amount)
+    if(c.item==3812) quests::epic(peer,s,23); // PunchedLobsterTrap @007c615d: Octopus Head
     bubble(peer,s.id,lobster::caught_text(c,fishing::counts_weight(c.item),side::item_name(c.item),false));
     return true;
 }
@@ -258,6 +260,7 @@ inline bool sewing_return(ENetPeer* peer,Session& s,const std::map<std::string,s
     }
     side::give(peer,s,r->out,1);
     life_goals::earn(peer,s,19,1); // SewingMachine::Process: EarnQuestProgress(0x13, 1)
+    if(r->out==3912) quests::epic(peer,s,2); // SewingMachine::Process @008f8ab7: Wool Scarf
     bubble(peer,s.id,"SEWING!");
     auto bits=sewing::stitches(key);
     for(int learned:sewing::learn(bits,side::random)) {

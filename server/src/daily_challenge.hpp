@@ -39,9 +39,9 @@ inline const Def defs[type_count]={
 // Types this server can score: Fish Frenzy (fishing), Doctor's Duel (surgery),
 // Cosmic Crown (comet dust pickups), Crystal Crusher (crystals), Growch Games
 // (Tree Decorations from fishing and surgery during Winterfest), Carnie
-// Contest (carnival games), Battler's Beatdown (trainer pet battles) and
-// Chemical Conundrum (chemsynth).
-inline bool scorable(int type) { return type==1 || type==2 || type==5 || type==6 || type==7 || type==8 || type==12 || type==15; }
+// Contest (carnival games), Battler's Beatdown (trainer pet battles),
+// Chef Showdown (ovens) and Chemical Conundrum (chemsynth).
+inline bool scorable(int type) { return type==1 || type==2 || type==5 || type==6 || type==7 || type==8 || type==12 || type==14 || type==15; }
 
 // Config: challenge_duration|7220, challenge_wait|82780.
 constexpr int64_t duration_s=7220, wait_s=82780;
