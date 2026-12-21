@@ -12,7 +12,7 @@ Totals: 18692 original game functions, 7095 matched in 5.63, 226 cited by the Ru
 | `GameLogicComponent` | 242 | 144 | 13 | 12 | 8 | 10 |
 | `Tile` | 129 | 79 | 12 | 7 | 3 | 3 |
 | `WorldRenderer` | 91 | 53 | 12 | 0 | 10 | 36 |
-| `PlayerItems` | 56 | 35 | 11 | 3 | 0 | 0 |
+| `PlayerItems` | 56 | 35 | 11 | 15 | 3 | 13 |
 | `AvatarRenderer` | 86 | 67 | 8 | 0 | 0 | 0 |
 | `WorldTileMap` | 83 | 49 | 6 | 0 | 0 | 0 |
 | `TileExtra` | 40 | 26 | 5 | 0 | 0 | 0 |
