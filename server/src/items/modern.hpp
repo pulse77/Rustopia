@@ -7,7 +7,7 @@ namespace itemdb {
 struct Record {
     std::string name;
     uint16_t flags, rarity;
-    uint8_t action, collision, durability, clothing, max_amount;
+    uint8_t action, material, collision, durability, clothing, max_amount;
     uint16_t ingredients[2];
     uint32_t reset_seconds, grow_seconds;
 };
@@ -18,7 +18,7 @@ inline Record read_record(wire::Reader& r, uint32_t id) {
     Record item{};
     item.flags = r.u16();
     item.action = r.u8();
-    r.skip(1); // material
+    item.material = r.u8(); // CrystalSystem::CalcFengShui element index (inferred)
     item.name = r.str16();
     constexpr char key[] = "PBG892FXX982ABC*";
     for (size_t i = 0; i < item.name.size(); ++i)

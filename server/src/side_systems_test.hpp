@@ -228,6 +228,7 @@ static void side_test_laboratory() {
     side_check(laboratory::process(world,r,10,24,clock).bubble=="Those items don't seem to combine!","no recipe");
 }
 
+#include "side_crafting_test.hpp"
 static void side_self_test() {
     side_test_playmods();
     side_test_moderation();
@@ -237,5 +238,6 @@ static void side_self_test() {
     side_test_surgery();
     side_test_fishing();
     side_test_laboratory();
+    crafting_self_test();
     std::cout<<"side-system self-test passed\n";
 }
