@@ -3348,14 +3348,13 @@ fn input(
         && !client.hud.chat_open
         && !client.hud.menu_open
         && keys.just_pressed(KeyCode::Tab)
-        && let Some(c) = client.connection.as_ref()
-        && !c.session.trading()
+        && client.connection.as_ref().is_some_and(|c| !c.session.trading())
+        && let Some(id) = crate::inventory::toggle_fist_or_wrench(&mut client.hud.quick)
     {
-        let id = if c.session.inventory.selected == 32 {
-            18
-        } else {
-            32
-        };
+        // InventoryComponent::OnInput (5.43 140bd87a0, 5.63 140b87840) on TAB_CLICKED:
+        // PlayerItems::ToggleFistOrWrench (5.63 140688a30) swaps quick slot 0 between the fist
+        // and the wrench (9638 in a dungeon world, which no server here opens; 9638 goes back
+        // to the fist; any other item stays), then SetActiveItem picks whatever slot 0 holds.
         client.hud.selection_source = None;
         client.action(Action::SelectItem(id), now);
         client.dirty = true;

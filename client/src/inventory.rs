@@ -502,6 +502,18 @@ pub fn currency(id: u16) -> bool {
 /// The four quick-tool slots (PlayerItems +0x50, `i16` each; 0 = empty).
 pub type QuickSlots = [Option<u16>; 4];
 
+/// 5.43 PlayerItems::ToggleFistOrWrench 140cbb410 (5.63 140688a30) outside dungeon worlds:
+/// slot 0 goes fist -> wrench, wrench or 9638 -> fist; any other item is left alone (native
+/// logs an error). Returns slot 0 for SetActiveItem, which runs either way.
+pub fn toggle_fist_or_wrench(quick: &mut QuickSlots) -> Option<u16> {
+    match quick[0] {
+        Some(18) => quick[0] = Some(32),
+        Some(32 | 9638) => quick[0] = Some(18),
+        _ => {}
+    }
+    quick[0].filter(|id| *id != 0)
+}
+
 /// 5.63 `ItemInfo+4` (item type) for quick-slot rules; `None` for unknown metadata.
 fn item_type(items: Option<&ItemDatabase>, id: u16) -> Option<u8> {
     items?.records.get(id as usize).map(|item| item.action)
@@ -661,6 +673,19 @@ pub fn clear_quick_slots(slots: &mut QuickSlots, id: u16) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tab_swaps_quick_slot_zero_between_fist_and_wrench() {
+        // 5.43 PlayerItems::ToggleFistOrWrench 140cbb410.
+        let mut quick = [Some(18), Some(2), None, None];
+        assert_eq!(toggle_fist_or_wrench(&mut quick), Some(32));
+        assert_eq!(toggle_fist_or_wrench(&mut quick), Some(18));
+        quick[0] = Some(9638);
+        assert_eq!(toggle_fist_or_wrench(&mut quick), Some(18));
+        quick[0] = Some(2);
+        assert_eq!(toggle_fist_or_wrench(&mut quick), Some(2));
+        assert_eq!(quick, [Some(2), Some(2), None, None]);
+    }
 
     fn items() -> ItemDatabase {
         let mut bytes = 1u16.to_le_bytes().to_vec();
