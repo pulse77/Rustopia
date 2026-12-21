@@ -7,13 +7,13 @@
 // @008d6970, ChallengeBoardText @008d54a0, ClientDialog::OnRequestChallengeBoard
 // @0066f490 and AutoHoliday_ScoreChallenge @008e4fc0.
 //
-// The master server chose the type (ChooseChallenge @008d5270 and
-// FinalResults @008d5280 are empty here) and handed out the prizes, so this
-// process picks the type itself and gives no prizes (marked below).
+// The master server chose the type and handed out the prizes, so those rules
+// come from its binary: AH_Challenge::ServerUpdate logon @004c9680,
+// ChooseChallenge logon @004c5650, FinalResults logon @004c7310.
 #include "playmod_manager.hpp"
 
 namespace challenge {
-// ChallengeDef: name, description, an item id whose use was not recovered,
+// ChallengeDef: name, description, the item each of the top three wins,
 // required legacy holiday, required auto-holiday (-1 none).
 struct Def { const char* name; const char* description; uint16_t icon; int holiday; int auto_holiday; };
 inline constexpr int type_count=17; // 0 is the inactive row
@@ -36,17 +36,10 @@ inline const Def defs[type_count]={
     {"Chemical Conundrum","create the most Synthetic Chemicals without anyone helping you (100pts each, -2 per tool used, minimum 10pts).",4622,0,-1},
     {"Radiation Race","find the most Uranium Blocks in the GEIGERHILLS.",4656,0,-1},
 };
-// Types this server can score: Fish Frenzy (fishing), Doctor's Duel (surgery),
-// Cosmic Crown (comet dust pickups), Crystal Crusher (crystals), Growch Games
-// (Tree Decorations from fishing and surgery during Winterfest), Carnie
-// Contest (carnival games), Battler's Beatdown (trainer pet battles),
-// Chef Showdown (ovens) and Chemical Conundrum (chemsynth).
-inline bool scorable(int type) { return type==1 || type==2 || type==5 || type==6 || type==7 || type==8 || (type>=9 && type<=12) || type==14 || type==15; }
-
 // Config: challenge_duration|7220, challenge_wait|82780.
 constexpr int64_t duration_s=7220, wait_s=82780;
-// The master server's start time is not recovered. Stand-in: windows counted
-// from GetMikeyTime's epoch (2015-12-01 00:00 local), one every duration+wait.
+// ServerUpdate: a window every duration+wait seconds from the first start. The first
+// start was a database value; here it is GetMikeyTime's epoch (2015-12-01 00:00 local).
 inline int64_t epoch() {
     std::tm t{}; t.tm_year=115; t.tm_mon=11; t.tm_mday=1; t.tm_isdst=-1;
     return int64_t(std::mktime(&t));
@@ -85,7 +78,7 @@ inline std::string welcome(const State& st,int64_t now) {
     const int64_t left=st.start+duration_s-9-std::max(now,st.start);
     if(now<st.start+duration_s-10 && left>0)
         return std::string("Today's Daily Challenge is `9")+d.name+"!`` Supporters have "+playmod_manager::time_left(uint32_t(left))
-            +" to "+d.description+" Top 3 players win a prize!"; // " to " (0x995585) not recovered; stand-in
+            +" to "+d.description+" Top 3 players win a prize!";
     return std::string("Today's Daily Challenge is `9")+d.name+"!`` Time is up and we're tallying the winners now...";
 }
 struct Score { std::string bubble, console; };
@@ -103,23 +96,20 @@ inline Score score(State& st,const std::string& key,const std::string& name,bool
     if(rank==0) {
         out.console="`2Daily Challenge:`` You are #1 with "+mine+"pts! Second place has "+std::to_string(st.top[1].score)+" points!";
     } else if(rank<5) {
-        // The amount needed to move up is the next score above minus yours
-        // (inferred; the decompiler lost which local holds it).
-        const auto need=std::to_string(st.top[rank-1].score-total);
+        // The score above, not the difference (008d7c50, 008d7ec9).
+        const auto need=std::to_string(st.top[rank-1].score);
         out.console="`2Daily Challenge:`` You are #"+std::to_string(rank+1)+" with "+mine+"pts, you need "+need
             +(rank<3?" to move up!":" to move up! Only the top 3 get a prize!");
     } else {
-        // Needed amount: fifth place minus yours (inferred, as above).
-        out.console="`2Daily Challenge:`` You have "+mine+"pts, you need "+std::to_string(st.top[4].score-total)+" to be ranked!";
+        out.console="`2Daily Challenge:`` You have "+mine+"pts, you need "+std::to_string(st.top[4].score)+" to be ranked!"; // 008d7a0f
     }
     return out;
 }
-// Rows: "add_smalltext|" + rank, name and score; the separators (0x99ea40,
-// 0x996659) were not recovered, so "#n name - points" is a stand-in.
+// Rows of the board: 008d5e28 while it runs, 008d6d05 for yesterday.
 inline std::string rows(const State& st) {
     std::string out;
     for(size_t i=0;i<5;++i) if(!st.top[i].key.empty())
-        out+="add_smalltext|#"+std::to_string(i+1)+" "+st.top[i].name+" - "+std::to_string(st.top[i].score)+"pts|left|\n";
+        out+="add_smalltext|"+std::to_string(i+1)+". "+st.top[i].name+" - "+std::to_string(st.top[i].score)+"|left|\n";
     return out;
 }
 // HolidayStarted: clear scores, announce with the welcome text.
@@ -152,16 +142,35 @@ inline std::string board(const State& st,int64_t now) {
     out+=st.yesterday;
     return out+"end_dialog|challenge|Close||\n";
 }
-// Type choice (stand-in for the master's ChooseChallenge): a random row whose
-// holiday requirements hold and which this server can score.
+// ChooseChallenge logon @004c5650: the holiday's own challenge, else one of nine (table
+// logon 0061c4c8). It never picks Cosmic Crown, Bunny Battle or Zombie Stomp.
 template<class Active> inline int choose(int legacy,Active auto_active,std::mt19937& r) {
-    std::vector<int> pool;
-    for(int t=1;t<type_count;++t) {
-        if(!scorable(t)) continue;
-        if(defs[t].holiday && defs[t].holiday!=legacy) continue;
-        if(defs[t].auto_holiday>=0 && !auto_active(defs[t].auto_holiday)) continue;
-        pool.push_back(t);
-    }
-    return pool.empty()?1:pool[r()%pool.size()];
+    if(auto_active(0)) return 5;
+    if(auto_active(5)) return 2;
+    if(auto_active(6)) return 4;
+    if(auto_active(8)) return 16;
+    if(legacy==9) return 8;
+    if(legacy==2) return 9;
+    if(legacy==8) return 11;
+    static constexpr int pool[]={1,2,3,4,7,12,14,15,16};
+    return pool[r()%9];
+}
+// FinalResults logon @004c7310: the broadcast, and one prize item for each of the top
+// three plus a Challenge Crown for the first and a Challenge Board for the others.
+constexpr uint16_t crown=3138, challenge_board=3142;
+struct Prize { std::string key; int rank=0; uint16_t item=0, extra=0; };
+inline std::vector<Prize> prizes(const State& st) {
+    std::vector<Prize> out;
+    if(st.type>=1 && st.type<type_count)
+        for(int i=0;i<3;++i) if(!st.top[size_t(i)].key.empty()) out.push_back({st.top[size_t(i)].key,i,defs[st.type].icon,i?challenge_board:crown});
+    return out;
+}
+inline std::string final_text(const State& st,int64_t now) {
+    if(st.type<1 || st.type>=type_count) return "";
+    std::string out="** `$The `2"+std::string(defs[st.type].name)+" Daily Challenge`` has ended! ``\n`9Today's winners:``\n";
+    for(size_t i=0;i<3;++i) if(!st.top[i].key.empty())
+        out+="#"+std::to_string(i+1)+". `3"+st.top[i].name+"`` with "+std::to_string(st.top[i].score)+"pts\n";
+    const auto next=st.start+duration_s+wait_s;
+    return out+"`9Join us in "+playmod_manager::time_left(uint32_t(std::max<int64_t>(1,next-now)))+" for another shot at the prize!``";
 }
 } // namespace challenge

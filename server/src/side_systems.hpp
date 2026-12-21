@@ -28,7 +28,7 @@ inline bool option(const std::string& arg,int& i,int argc,char** argv) {
     if(arg=="--mod") moderation::cli_mods.insert(lower(value()));
     else if(arg=="--smod") moderation::cli_smods.insert(lower(value()));
     else if(arg=="--test-server") moderation::test_server=true;
-    else if(arg=="--no-events") events::manager.enabled=false;
+    else if(arg=="--no-events") { events::manager.enabled=false; for(auto& f:holidays::forced) f=std::max(f,0); } // no calendar either
     else if(arg=="--holiday") { if(const auto why=late::select_holiday(value()); !why.empty()) throw std::runtime_error(why); }
     else if(arg=="--sdb-cost") late::sdb_cost=number(200);
     else if(arg=="--autoholiday") holidays::forced[number(holidays::auto_count-1)]=1;
@@ -36,7 +36,7 @@ inline bool option(const std::string& arg,int& i,int argc,char** argv) {
     else return false;
     return true;
 }
-inline void configure(const wire::Items& items) { names_ref()=&items.names; crafting::materials()=items.materials; silkworm::seed_colors()=items.seed_colors; }
+inline void configure(const wire::Items& items) { names_ref()=&items.names; silkworm::seed_colors()=items.seed_colors; }
 
 // Item ids referenced by these systems, checked by name against the 5.63
 // catalog (%LOCALAPPDATA%\Growtopia\cache\items.dat, v27) in --check-items.
@@ -616,11 +616,11 @@ inline bool handle_text(ENetPeer* peer,Session& s,const std::map<std::string,std
         const auto row=size_t(std::stoi(row_text));
         const auto& r=holidays::shop[row];
         const auto item=item_name(r.item), lock=item_name(r.currency);
-        if(which=="locke" && r.multi) {
+        if(which=="locke") {
             social::dialog(peer,"set_default_color|`o\nadd_textbox|How many "+item+" do you want to buy, for "+std::to_string(r.price)+" "+lock+"s each?|left|\nadd_text_input|count||1|5|\nembed_data|row|"+row_text+"\n"+embed+"end_dialog|locke_count|Cancel|OK|\n");
             return true;
         }
-        const auto count_text=which=="locke"?std::string("1"):field(f,"count");
+        const auto count_text=field(f,"count");
         if(!digits(count_text,3) || !std::stoi(count_text)) { say(peer,"Invalid amount."); return true; }
         const unsigned count=unsigned(std::stoi(count_text));
         if(which!="locke_confirm") {
@@ -629,7 +629,7 @@ inline bool handle_text(ENetPeer* peer,Session& s,const std::map<std::string,std
         }
         if(!button.empty() && button!="OK") return true;
         if(!within_reach(s,int(tile%100),int(tile/100))) { say(peer,"You can't reach Locke from there."); return true; }
-        const auto error=holidays::buy(s.inventory,row,count);
+        const auto error=holidays::buy(s.inventory,row,count,room().game.foreground[tile]==holidays::lockbot_tile);
         if(!error.empty()) { say(peer,error); return true; }
         send_inventory(peer,s);
         sfx(peer,"audio/cash_register.wav");

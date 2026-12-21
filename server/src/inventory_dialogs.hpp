@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Drop, trash, trade-amount and item-info dialogs (dialogs.md section 2).
 #pragma once
+#include "../data/item_chi.hpp"
 namespace dialogs {
 // GameClient::OnDropItem @0054ddb0 random scam warnings (Random(5)).
 inline const char* const drop_warnings[]={
@@ -47,7 +48,7 @@ inline std::string info_script(unsigned id) {
     if((flags&gameplay::World::seedless) && item_action(id)!=19) text+="<CR>`1This item never drops any seeds.``";
     if(text.empty()) text="`wAbout "+item_name(id)+"``";
     return "set_default_color|`o\nadd_label_with_ele_icon|big|`wAbout "+item_name(id)+"``|left|"+std::to_string(id)
-        +"|0|\nadd_spacer|small|\nadd_textbox|"+text+"|left|\nadd_spacer|small|\nembed_data|itemID|"+std::to_string(id)
+        +"|"+std::to_string(itemdb::chi(uint16_t(id)))+"|\nadd_spacer|small|\nadd_textbox|"+text+"|left|\nadd_spacer|small|\nembed_data|itemID|"+std::to_string(id)
         +"\nend_dialog|continue||OK|\n";
 }
 

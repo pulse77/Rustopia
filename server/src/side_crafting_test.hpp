@@ -17,12 +17,12 @@ static void crafting_test_challenge() {
     auto r=score(st,"a","A",true,1,40,false,t0+10);
     side_check(r.console=="`2Daily Challenge:`` You are #1 with 40pts! Second place has 0 points!","first place line");
     r=score(st,"b","B",true,1,30,false,t0+10);
-    side_check(r.console=="`2Daily Challenge:`` You are #2 with 30pts, you need 10 to move up!","second place line");
+    side_check(r.console=="`2Daily Challenge:`` You are #2 with 30pts, you need 40 to move up!","second place line");
     score(st,"c","C",true,1,20,false,t0); score(st,"d","D",true,1,10,false,t0);
     r=score(st,"e","E",true,1,5,false,t0);
-    side_check(r.console=="`2Daily Challenge:`` You are #5 with 5pts, you need 5 to move up! Only the top 3 get a prize!","fifth place line");
+    side_check(r.console=="`2Daily Challenge:`` You are #5 with 5pts, you need 10 to move up! Only the top 3 get a prize!","fifth place line");
     r=score(st,"f","F",true,1,2,false,t0);
-    side_check(r.console=="`2Daily Challenge:`` You have 2pts, you need 3 to be ranked!","unranked line");
+    side_check(r.console=="`2Daily Challenge:`` You have 2pts, you need 5 to be ranked!","unranked line");
     r=score(st,"b","B",true,1,15,false,t0);
     side_check(st.top[0].key=="b" && st.top[0].score==45 && st.top[1].key=="a","overtaking reorders the top five");
     side_check(score(st,"a","A",true,-1,1,false,t0).console.find("You are #2 with 41pts")!=std::string::npos,"type -1 scores any challenge");
@@ -31,23 +31,24 @@ static void crafting_test_challenge() {
     const auto b=board(st,t0+60);
     side_check(b.find("add_label_with_icon|big|`wDaily Challenge``|left|3142|")!=std::string::npos
         && b.find("add_textbox|The top players today are:|left|")!=std::string::npos
-        && b.find("#1 B - 45pts")!=std::string::npos && b.find("end_dialog|challenge|Close||")!=std::string::npos,"board while active");
+        && b.find("add_smalltext|1. B - 45|left|")!=std::string::npos && b.find("end_dialog|challenge|Close||")!=std::string::npos,"board while active");
+    const auto won=prizes(st);
+    side_check(won.size()==3 && won[0].key=="b" && won[0].item==3042 && won[0].extra==3138 && won[2].extra==3142,"top three prizes");
+    side_check(final_text(st,t0+duration_s).rfind("** `$The `2Fish Frenzy Daily Challenge`` has ended! ``\n`9Today's winners:``\n#1. `3B`` with 45pts\n",0)==0,"final results");
     end(st);
     side_check(!st.active && st.points.empty() && st.yesterday.find("The last Daily Challenge was `2Fish Frenzy``.")!=std::string::npos
         && st.yesterday.find("The top 5 players were:")!=std::string::npos,"yesterday's results");
     side_check(board(st,t0).find("The next Daily Challenge is in ")!=std::string::npos,"board when idle");
-    // Schedule stand-in: duration 7220 s every 90000 s.
+    // Schedule: duration 7220 s every 90000 s.
     const auto e=epoch();
     side_check(window_start(e+5)==e && in_window(e+7219) && !in_window(e+7220) && in_window(e+90000) && window_start(e+90001)==e+90000,"challenge window");
-    // Type choice honours holiday requirements and scorable systems.
+    // ChooseChallenge: the holiday's own challenge, else one of nine.
     std::mt19937 rng{7};
     for(int i=0;i<40;++i) {
         const int t=choose(0,[](int){ return false; },rng);
-        side_check(t==1 || t==2 || t==7 || t==12 || t==15 || (t==14 && std::string(defs[t].name)=="Chef Showdown"),"no-holiday pool");
+        side_check((t>=1 && t<=4) || t==7 || t==12 || (t>=14 && t<=16),"no-holiday pool");
     }
-    bool saw_comet=false;
-    for(int i=0;i<80;++i) saw_comet|=choose(0,[](int id){ return id==1; },rng)==6;
-    side_check(saw_comet,"Cosmic Crown needs the comet");
+    side_check(choose(0,[](int id){ return id==0; },rng)==5 && choose(9,[](int){ return false; },rng)==8 && choose(9,[](int id){ return id==5; },rng)==2,"holiday challenges");
     side_check(set_points(st,"x","X",0,false)==5,"zero points never ranks");
 }
 
@@ -79,19 +80,18 @@ static void crafting_test_crystals() {
     side_check(tolerance(chi_harmonizer,harmonic_lock)==30 && tolerance(0,harmonic_lock)==15 && tolerance(0,242)==6,"tolerance sources");
     full.target[1]=sum[1]+7; full.target[3]=sum[3]-40;
     const auto text=feng_shui_text(full,sum,6);
-    side_check(text=="The crystals are out of alignment with the elements. They need to be surrounded by slightly more Fire, and vastly less Water to seek a higher form.","PrintFengShui words");
+    side_check(text=="The crystals are out of alignment with the elements. They need to be surrounded by slightly more Fire Chi, and vastly less Water Chi to seek a higher form.","PrintFengShui words");
     for(int i=0;i<4;++i) full.target[i]=sum[size_t(i)];
     side_check(feng_shui_text(full,sum,6).rfind("The crystals are in perfect harmonic resonance",0)==0,"perfect reading");
     Cluster almost; almost.code="5555";
-    const auto names=[](uint16_t id){ static const char* n[5]={"Red","Green","Blue","White","Black"}; return std::string(n[(id-2242)/2])+" Crystal"; };
-    side_check(combos("5555",0,names)=="The crystals sing of Black Crystal.","combos for 5555");
-    side_check(combos("455",0,names)=="The crystals sing of Green Crystal, White Crystal, Black Crystal.","combos for 455");
-    side_check(combos("12345",0,names).empty() && combos("1111",0,names)=="The crystals are silent.","combos edge cases");
-    const auto d=dialog(almost,3,4,combos("5555",0,names));
-    side_check(d.find("add_textbox|This is a cluster of nothing but black crystals.|left|")!=std::string::npos
+    side_check(combos("5555",0)=="The crystals sing of deepest night.","combos for 5555");
+    side_check(combos("455",0)=="The crystals sing of emerald fields, alabaster clouds, and deepest night.","combos for 455");
+    side_check(combos("12345",0).empty() && combos("1111",0)=="The crystals are silent.","combos edge cases");
+    const auto d=dialog(almost,3,4,combos("5555",0));
+    side_check(d.find("add_textbox|This is a cluster of tons of black crystals.|left|")!=std::string::npos
         && d.find("embed_data|tilex|3")!=std::string::npos && d.find("end_dialog|crystal_edit|Cool, man||")!=std::string::npos,"crystal dialog");
     Cluster mixed; mixed.code="1145";
-    side_check(dialog(mixed,0,0,"").find("cluster of 2 red, 1 white, 1 black crystals.")!=std::string::npos,"mixed cluster text");
+    side_check(dialog(mixed,0,0,"").find("cluster of several red, a few white and a few black crystals.")!=std::string::npos,"mixed cluster text");
 }
 
 static void crafting_test_lobster() {

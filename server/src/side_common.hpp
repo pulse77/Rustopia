@@ -144,9 +144,9 @@ inline void add_gems(ENetPeer* peer,Session& s,unsigned gems) {
 // Remove a world object for every viewer (subtype 14, non-player actor).
 inline wire::Bytes object_removal(uint32_t uid) { return wire::update(14,{},-2,int32_t(uid)); }
 
-// GetTimeAsString-style durations; exact historical wording is not recovered.
+// IntToTimeSeconds @004a0190, long form.
 inline std::string duration(uint64_t seconds) {
-    if(seconds<60) return std::to_string(seconds)+" secs";
+    if(!seconds) return "None";
     std::string out;
     auto part=[&](uint64_t n,const char* unit) {
         if(!n) return;
@@ -154,6 +154,7 @@ inline std::string duration(uint64_t seconds) {
         out+=std::to_string(n)+" "+unit+(n==1?"":"s");
     };
     part(seconds/86400,"day"); part(seconds/3600%24,"hour"); part(seconds/60%60,"min");
+    if(seconds%60) out+=(out.empty()?"":", ")+std::to_string(seconds%60)+" secs";
     return out;
 }
 inline bool digits(const std::string& text,size_t max=9) {

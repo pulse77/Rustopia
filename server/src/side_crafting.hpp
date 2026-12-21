@@ -5,6 +5,7 @@
 // Rules and addresses are in daily_challenge.hpp, crystals.hpp,
 // lobster_traps.hpp and sewing.hpp.
 #include "crystals.hpp"
+#include "../data/item_chi.hpp"
 #include "lobster_traps.hpp"
 #include "sewing.hpp"
 
@@ -12,7 +13,7 @@ static bool within_reach(const Session& s,int x,int y);
 
 namespace crafting {
 using side::bubble; using side::effect; using side::each_player; using side::world_packet;
-constexpr uint16_t challenge_board=3142;
+using challenge::challenge_board;
 
 // GameClient::IsGameSupporter: store purchases grant achievement 30 (Supporter).
 inline bool supporter(const Session& s) { return s.progress.achievements[30]==-2; }
@@ -26,6 +27,20 @@ inline void score(ENetPeer* peer,Session& s,int type,int points) {
 // ------------------------------------------------------------ challenge
 // AH_Challenge::HolidayStarted @008d4f10 (start line, race_start.wav),
 // UpdateAll @008d6720 (time-up line, beep.wav), HolidayEnded @008d6970.
+// Prizes wait here (in memory) until the winner is in a world.
+inline std::vector<challenge::Prize> owed;
+// The master's "give" commands and AdminServer::DailyChallengeWin @00509b10.
+inline void award(const side::Online& o,const challenge::Prize& p) {
+    side::in_room(o.world,[&] {
+        side::give(o.peer,*o.s,p.item,1);
+        side::give(o.peer,*o.s,p.extra,1);
+        auto ids=achievements::credit(o.s->progress,98,1,false);
+        for(auto id:achievements::credit(o.s->progress,97,1,false)) ids.push_back(id);
+        if(!p.rank) for(auto id:achievements::credit(o.s->progress,99,1,false)) ids.push_back(id);
+        side::notify(o.peer,"You got #"+std::to_string(p.rank+1)+" in the Daily Challenge!","audio/achievement.wav","interface/large/friend_button.rttex");
+        achievements::announce(o.peer,*o.s,ids);
+    });
+}
 inline void tick_challenge() {
     auto& st=challenge::state;
     const auto now=side::wall_seconds();
@@ -37,8 +52,18 @@ inline void tick_challenge() {
         for(const auto& o:side::online()) { say(o.peer,line); side::sfx(o.peer,"audio/race_start.wav"); }
         log("CHALLENGE start type="+std::to_string(type));
     } else if(!on && st.active) {
+        const auto text=challenge::final_text(st,now);
+        for(const auto& p:challenge::prizes(st)) owed.push_back(p);
         challenge::end(st);
+        if(!text.empty()) for(const auto& o:side::online()) { say(o.peer,text); side::sfx(o.peer,"audio/race_end.wav"); }
         log("CHALLENGE end");
+    }
+    for(auto p=owed.begin();p!=owed.end();) {
+        const auto winner=side::online_by_key(p->key);
+        if(!winner || winner->world.empty()) { ++p; continue; }
+        const auto prize=*p;
+        p=owed.erase(p);
+        award(*winner,prize);
     }
     if(st.active && !st.final && now>st.start-10+challenge::duration_s) {
         st.final=true;
@@ -50,13 +75,12 @@ inline void tick_challenge() {
 }
 
 // ------------------------------------------------------------ crystals
-inline std::vector<uint8_t>& materials() { static std::vector<uint8_t> m; return m; }
 inline crystals::View view() {
     auto& game=room().game;
     return {&game.foreground,&game.background,
         [&game](size_t i) { auto f=game.fixture_tiles.find(i); return f!=game.fixture_tiles.end() && (f->second.flags&gameplay::World::water); },
         [&game](uint16_t id) { return uint16_t(game.rarity_of(id)); },
-        [](uint16_t id) { return uint8_t(id<materials().size()?materials()[id]:255); }};
+        [](uint16_t id) { return itemdb::chi(id); }};
 }
 // SetupTileExtra @0079c930: the client sees the code, never the targets.
 inline void write_crystal_extra(size_t tile,const std::string& code) {
@@ -164,7 +188,7 @@ inline void wrench_crystal(ENetPeer* peer,Session& s,int x,int y) {
     if(!c) return;
     std::string reading;
     if(room().game.can_edit(tile,int32_t(s.user_id()))) // inferred access gate on the reading
-        reading=c->code.size()<5?crystals::combos(c->code,holidays::legacy,side::item_name)
+        reading=c->code.size()<5?crystals::combos(c->code,holidays::legacy)
                                 :crystals::feng_shui_text(*c,crystals::feng_shui(view(),tile),tolerance(tile));
     social::dialog(peer,crystals::dialog(*c,x,y,reading));
 }

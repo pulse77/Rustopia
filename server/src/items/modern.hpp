@@ -21,7 +21,7 @@ inline Record read_record(wire::Reader& r, uint32_t id) {
     Record item{};
     item.flags = r.u16();
     item.action = r.u8();
-    item.material = r.u8(); // CrystalSystem::CalcFengShui element index (inferred)
+    item.material = r.u8(); // wood 0, glass 1, rock 2, metal 3; the Chi is not in this file (data/item_chi.hpp)
     item.name = r.str16();
     constexpr char key[] = "PBG892FXX982ABC*";
     for (size_t i = 0; i < item.name.size(); ++i)
