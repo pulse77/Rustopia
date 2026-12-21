@@ -33,7 +33,7 @@ inline bool option(const std::string& arg,int& i,int argc,char** argv) {
     else return false;
     return true;
 }
-inline void configure(const wire::Items& items) { names_ref()=&items.names; crafting::materials()=items.materials; }
+inline void configure(const wire::Items& items) { names_ref()=&items.names; crafting::materials()=items.materials; silkworm::seed_colors()=items.seed_colors; }
 
 // Item ids referenced by these systems, checked by name against the 5.63
 // catalog (%LOCALAPPDATA%\Growtopia\cache\items.dat, v27) in --check-items.
