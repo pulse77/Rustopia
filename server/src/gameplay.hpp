@@ -184,6 +184,9 @@ struct World {
     // Captured modern TX264/RX268-269: Lava + Cave Background -> Lava Rock.
     // Refusal text for a holiday-only splice result (item flag 0x4000); set by growch.hpp.
     inline static std::string (*holiday_splice)(int)=nullptr;
+    // Balloon Warz (faction_warz.hpp): jammers that switch after a countdown, and Filling Station yields.
+    inline static bool (*delay_toggle)(uint16_t,size_t)=nullptr;
+    inline static bool (*provider_yield)(uint16_t,uint16_t&,std::string&)=nullptr;
     std::map<std::pair<uint16_t,uint16_t>,uint16_t> splice_recipes{{{5,15},381}};
     void load_wiki_splice_recipes(const std::vector<std::string>& names) {
         decltype(splice_recipes) loaded;
@@ -288,7 +291,7 @@ struct World {
     static std::optional<std::pair<size_t,bool>> timed_layout(const wire::Bytes& e) {
         if(e.size()==7 && e[0]==28) return std::make_pair(size_t(2),false);
         if(e.size()==5 && e[0]==57) return std::make_pair(size_t(1),false);     // Geiger Charger
-        if(e.size()==5 && (e[0]==38 || e[0]==50)) return std::make_pair(size_t(1),true);
+        if(e.size()==5 && (e[0]==27 || e[0]==38 || e[0]==50)) return std::make_pair(size_t(1),true);
         return {};
     }
     uint32_t timed_value(size_t index,uint64_t now) const {
@@ -330,6 +333,7 @@ struct World {
         wire::Writer e(32);
         switch(action) {
             case 50: e.u8(7); e.str16(""); e.str16(""); e.str16(""); e.u8(0); break;   // security camera
+            case 66: e.u8(27); e.u32(0); break;                                       // Forge, heat
             case 67: e.u8(28); e.u8(0); e.u32(0); e.u8(0); break;                    // Giving Tree
             case 68: e.u8(29); break;                                                 // Giving Tree Stump
             case 71: e.u8(30); e.u8(0); e.u32(0); break;                              // Steam Organ
@@ -827,8 +831,12 @@ struct World {
                 // OnPunchedProviderWithFruit @0059c9b0: 1 XP, RandomRange(min,max) yield, regrow from headstart.
                 const auto& row=*provider_items.at(fg);
                 const auto amount=unsigned(random_range(row.low,row.high+1));
+                uint16_t yield=row.item;
+                if(std::string why; provider_yield && !provider_yield(fg,yield,why)) {
+                    r.event="REJECT punch: provider closed"; r.bubbles.push_back(why); return r;
+                }
                 if(row.item==gem_item) spawn_gems(r,x,y,amount);
-                else spawn_scattered(r,x,y,row.item,amount);
+                else spawn_scattered(r,x,y,yield,amount);
                 provider->second={now,uint32_t(random_range(0,int(row.headstart*60))),row.minutes*60};
                 r.packets.push_back(lock_update(index,now));
                 r.xp=1;
@@ -892,7 +900,8 @@ struct World {
             // Subtype8 carries an increment, including the last hit, before removal.
             r.packets.push_back(tile_change(8,x,y,hit,int32_t(actor)));
             if(state.amount<limit) {
-                if(fg && fg<item_actions.size() && switches(item_actions[fg],fg,first,state.amount,hit)) {
+                if(fg && fg<item_actions.size() && switches(item_actions[fg],fg,first,state.amount,hit)
+                   && !(delay_toggle && delay_toggle(fg,index))) {
                     auto& flags=fixture_tiles[index].flags;
                     flags^=64;
                     if(fg==598) r.messages.push_back((flags&64)?"Dragon Gate opened.":"Dragon Gate closed.");
@@ -1111,7 +1120,7 @@ struct World {
                 case 6: case 7: case 9: case 11: case 12: case 14: case 16:
                 case 17: case 18: case 21: case 22: case 23: case 24: case 25:
                 case 28: case 29: case 36: case 136:
-                case 27: case 35: case 41: case 50: case 67: case 68: case 69: case 70: case 71:
+                case 27: case 35: case 41: case 50: case 66: case 67: case 68: case 69: case 70: case 71:
                 case 79: case 81: case 82: case 84: case 89: case 90: case 91: case 93: case 97: case 98: break;
                 default: r.event="REJECT place: item requires special gameplay"; return r;
             }

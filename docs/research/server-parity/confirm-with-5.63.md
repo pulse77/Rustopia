@@ -113,6 +113,12 @@ Already confirmed in 5.63, listed here only as a reference: the headers of game 
 - Players hitting players: the victim's client packet 23 with the attacker's net id at +8 (`HandlePunchRequest` 005a7220). Check that the 5.63 client still sends it and where the id sits.
 - g-Virus: playmods 34, 36 and 171, effects 0x84 and 0x94, weather 31 after the Apocalypse, sign 4488 dialog `gvirussign` (006b7930). Check the effect numbers and the weather.
 - Crime in Progress: punching tile 2302, dialog `crime_edit` with `tilex`, `tiley`, `state`, buttons `c<item id>`, `rules` and `passturn` (00667210, 006688b0). Check the dialog and whether `add_checkicon` returns `c<id>|1`.
-- Superpower cards: `action|play_music` with `audio/mp3/get_ready.mp3` and `action|stop_music` (00516b30, 00516c90). The stop action's text is a guess. Check both actions.
+- Superpower cards: `action|play_music` with `audio/mp3/get_ready.mp3`, and file `stop` to end it (00516b30, 00516c90). Check both.
 - Crime text: the reference seeds it from the tile; this server uses the position (`SuperVillainCrime` 007bc070). Check what the u32 of tile extra 21 is.
 - Events 3, 9, 10, 16, 21, 27, 28, 32, 33, 35 and 39 (`Event::Init` 005ea980): fireworks effects 0x25-0x28 and the sounds of the event table. Check that the effect numbers and files still exist.
+- Balloon Warz player state: `OnFactionDataChanged(faction, splashed by, soaked by, "bountyLevel|..\nbountyScore|..\n", running)` (`BroadcastFactionData` 0052fb00). Check the argument order and types.
+- War balloon splashes: packet 36 (`BroadcastEffectV2` 00589410) with particle 1-3 by team, delay at +0x14, position +0x18, 1.0 or 0 at +0x20 and the angle at +0x28. Check that 5.63 still reads packet 36 this way.
+- Balloon jammers 4884 and 3616 during the event switch after a five-second countdown (`FactionJammerUpdate` 00792440). Check that the client does not flip them itself on the first hit.
+- Balloon Warz Leaderboard 4856: dialog `bounty` with button `bwtrophy` (0066f780, 006698c0). Check the wrench and the dialog.
+- Forge 3194: tile extra 27 with one u32 of heat counting down, and effect 0x2c on success (005c01f0). Check the extra and the effect.
+- World rankings: dialogs `ranking`, `toprated` and `votwlist` (006133c0, 006211a0, 0061e670). Check `add_url_button` with `OPENWORLD` and with a YouTube address.

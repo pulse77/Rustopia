@@ -85,8 +85,7 @@ inline Effect resolve(Session& user,uint16_t item,Session* target,uint64_t now,i
         e.consumed=1; e.bubble=":D`#YUM!``";
         return e;
     }
-    // Balloon Warz (I): a wet or immune thrower cannot throw, a repelled or
-    // immune target cannot be hit.
+    // War balloons are thrown by faction_warz.hpp; this is what is left without it.
     if(c.mod==195) {
         if(playmod_manager::has(user,195) || playmod_manager::has(user,199)) return refuse("You can't use that here.");
         if(playmod_manager::has(*holder,197) || playmod_manager::has(*holder,199)) return refuse("You can't use that here.");

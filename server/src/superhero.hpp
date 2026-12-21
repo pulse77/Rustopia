@@ -88,7 +88,7 @@ inline wire::Bytes crime() { const int v=random_villain(); return side::crime_ex
 // --------------------------------------------------------------- fighting
 struct Fight { std::string world; size_t tile=SIZE_MAX; Battle battle; };
 inline std::map<uint32_t,Fight> fights;                              // GameClient+0x688, by connection
-inline void stop_music(ENetPeer* peer) { send_text(peer,3,"action|stop_music"); } // [I] GameClient::StopMusic @00516c90
+inline void stop_music(ENetPeer* peer) { send_text(peer,3,"action|play_music\nfile|stop\nDelayMS|0"); } // GameClient::StopMusic @00516c90
 inline void cancel(ENetPeer* peer,Session& s) {                      // Cancel
     const auto i=fights.find(s.id);
     if(i==fights.end()) return;

@@ -274,6 +274,7 @@ inline void finish(Battle& b,const Outcome& o) {
         const size_t tile=size_t(lose.trainer_tile);
         const auto label=trainer_at(b.world,tile).label;
         if(ws->inventory.add(medal_id,1)) {   // CanFit + ThrowItem; the medal goes straight to the backpack here
+            side::world_packet(side::throw_from_position(ws->id,side::centre(tile),medal_id));
             side::bubble(wpeer,ws->id,label+" gave you her `9Pet Trainer Medal`` out of respect to your skills!");
             say(wpeer,"You won 1 `9Pet Trainer Medal``.");
         } else {
@@ -283,7 +284,9 @@ inline void finish(Battle& b,const Outcome& o) {
         std::vector<std::string> lines;
         if(daily_bonus::earn(*ws,8,lines)) {                   // EarnDailyBonus(8)
             for(const auto& line:lines) say(wpeer,line);
-            say(wpeer,ws->inventory.add(medal_id,1)?"`8Bonus:`` `9Pet Trainer Medal``.":"`8Bonus:`` `4You didn't have room! It's gone!``");
+            const bool fits=ws->inventory.add(medal_id,1);
+            if(fits) side::world_packet(side::throw_from_position(ws->id,side::centre(tile),medal_id));
+            say(wpeer,fits?"`8Bonus:`` `9Pet Trainer Medal``.":"`8Bonus:`` `4You didn't have room! It's gone!``");
         }
         side::send_inventory(wpeer,*ws);
         crafting::score(wpeer,*ws,12,1);                       // AutoHoliday_ScoreChallenge: Battler's Beatdown
@@ -293,7 +296,7 @@ inline void finish(Battle& b,const Outcome& o) {
         side::smoke_poof(float(tile%100*32+16),float(tile/100*32+16));
         state().trainers[b.world].erase(tile);
         room().dirty=true;
-        if(playmod_manager::has(*ws,184)) { side::add_gems(wpeer,*ws,50); say(wpeer,"You also got 50 Gems!"); } // Food: Pet Gems
+        if(playmod_manager::has(*ws,184)) { side::add_gems(wpeer,*ws,50); side::world_packet(side::throw_from_position(ws->id,side::centre(tile),112)); say(wpeer,"You also got 50 Gems!"); } // Food: Pet Gems
     }
     if(wpeer) side::sfx(wpeer,"audio/success.wav");
     if(lpeer) side::sfx(lpeer,"audio/loser.wav");

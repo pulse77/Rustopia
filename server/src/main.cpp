@@ -304,7 +304,7 @@ static void usage() {
         "  [--port 17236] [--http-port 17237|0] [--data <directory>] [--capture-dir <private directory>]\n"
         "  [--self-test] [--check-items] [--no-crc] [--no-compression] [--flat-worlds]\n"
         "  [--mod GROWID] [--smod GROWID] [--test-server] [--no-events] [--holiday 0-10]\n"
-        "  [--autoholiday 0-8] [--rate-min-seconds N]\n";
+        "  [--autoholiday 0-8] [--rate-min-seconds N] [--balloon-warz off|prep|war|ended]\n";
 }
 
 int main(int argc, char** argv) {
@@ -320,6 +320,7 @@ int main(int argc, char** argv) {
             else if (arg == "--flat-worlds") worlds.generate=false;
             else if (side::option(arg,i,argc,argv)) {}
             else if (arg=="--growch") { if(++i>=argc || !growch::set_state(argv[i])) throw std::runtime_error("--growch needs \"<size> <gifts so far> <gifts needed>\""); }
+            else if (arg=="--balloon-warz") { if(++i>=argc || !faction_warz::force(argv[i])) throw std::runtime_error("--balloon-warz needs off, prep, war or ended"); }
             else if (arg=="--items" && i+1<argc) options.items_path=argv[++i];
             else if (arg=="--assets" && i+1<argc) options.assets_path=argv[++i];
             else if (arg=="--data" && i+1<argc) options.data_dir=argv[++i];
@@ -368,6 +369,8 @@ int main(int argc, char** argv) {
         if(item_effects::verify_catalog(items.names)) throw std::runtime_error("Item effect ids do not match the catalog");
         if(growch::verify_catalog(items.names)) throw std::runtime_error("Growch item ids do not match the catalog");
         gameplay::World::holiday_splice=growch::splice_problem;
+        gameplay::World::delay_toggle=faction_warz::delay_toggle;
+        gameplay::World::provider_yield=faction_warz::station_yield;
         if(consumable_items::verify_catalog(items.names)) throw std::runtime_error("Consumable item ids do not match the catalog");
         cooking::configure(items);
         log("Catalog v"+std::to_string(items.version)+" records="+std::to_string(items.count)

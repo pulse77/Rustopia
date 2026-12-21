@@ -248,7 +248,7 @@ inline void surgery_win(ENetPeer* peer,Session& surgeon,surgery::Active a) {
         if(surgery::add_caduceus(surgeon.inventory)) send_inventory(peer,surgeon);
         else say(peer,"...and would get a Caduceus but you don't have room to carry one!");
     }
-    if(holidays::active(holidays::surgery_day) && random(10)==0) { give(peer,surgeon,4334,1); say(peer,"You also swiped a Spare Body Part!"); }
+    if(holidays::active(holidays::surgery_day) && random(10)==0) { give(peer,surgeon,4334,1); say(peer,"You also swiped a `2Spare Body Part``!"); world_packet(throw_from_position(surgeon.id,centre(tile_of(surgeon)),4334,1,500)); }
     if(holidays::legacy==9) { const int n=random_range(1,5); give(peer,surgeon,3204,unsigned(n)); crafting::score(peer,surgeon,8,n); }
     crafting::score(peer,surgeon,2,std::max(1,50-a.state.tools_used)); // ClientSurgery::GivePrize @0070b9e0
     gain_xp(peer,surgeon,150);
@@ -359,9 +359,10 @@ inline bool start_fishing(ENetPeer* peer,Session& s,uint16_t bait,int x,int y) {
     fishing_event(f,s.id,0);
     return true;
 }
-inline void land(ENetPeer* peer,Session& s,const fishing::Catch& c,const std::string& prefix) {
+inline void land(ENetPeer* peer,Session& s,const fishing::Catch& c,const std::string& prefix,size_t from=SIZE_MAX,int delay=0) {
     const unsigned amount=fishing::counts_weight(c.item)?unsigned(std::min(200,c.weight)):1;
     give(peer,s,c.item,amount);
+    if(from!=SIZE_MAX) world_packet(throw_from_position(s.id,centre(from),c.item,int(amount),delay)); // TryToCatch @007c97d1
     const auto text=prefix+fishing::caught_text(c);
     bubble(peer,s.id,text); say(peer,text);
     gain_xp(peer,s,unsigned(c.weight/10+1));
@@ -395,13 +396,13 @@ inline void try_catch(ENetPeer* peer,Session& s) {
                     each_player([&](ENetPeer* p,Session&) { effect(p,4,float(f.tile%100*32+16),float(f.tile/100*32+16)); });
                     return;
             case 3: bubble(peer,s.id,"You face the curse of undying bait!"); give(peer,s,f.bait,1); break;
-            case 4: bubble(peer,s.id,"The Eye of Growganoth is upon ye!!"); land(peer,s,c,""); transfer(peer,s,"GROWGANOTH",""); return;
+            case 4: bubble(peer,s.id,"The Eye of Growganoth is upon ye!!"); land(peer,s,c,"",f.tile); transfer(peer,s,"GROWGANOTH",""); return;
             case 5: bubble(peer,s.id,"You are cursed with more fish than you can handle!"); catches=4; break;
             default: break;
         }
     }
-    land(peer,s,c,"");
-    for(unsigned i=1;i<catches;++i) land(peer,s,fishing::choose(f.bait,f.rod,r,wall_day()),"");
+    land(peer,s,c,"",f.tile);
+    for(unsigned i=1;i<catches;++i) land(peer,s,fishing::choose(f.bait,f.rod,r,wall_day()),"",f.tile,int(i*250));
     if(holidays::legacy==9 && random(2)==0) { give(peer,s,3204,1); crafting::score(peer,s,8,1); }
 }
 inline void tick_fishing(uint64_t now) {
