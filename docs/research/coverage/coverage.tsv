@@ -16678,7 +16678,7 @@ Tile	GetFlag	0x140a2c510	0x1403bb660?			0
 Tile	GetForgeString	0x140cc6d70				0		
 Tile	GetFruitBloomProgressPercent	0x140cc6fc0	0x140695720?	0x1402972f0?		0		
 Tile	GetGivingTreeString	0x140cc7110	0x140695870	0x1402911d8		0		
-Tile	GetHealthPercent	0x140cc7950	0x140695ed0			0		
+Tile	GetHealthPercent	0x140cc7950	0x140695ed0		covered	0		5.43 0x140cc7950: 1 - damage / item hp after expiring old damage, for foreground else background. Rust world.rs TileDamage::crack_frame uses the same fraction; expiry is TileDamage::expire (review 2026-12-21, static)
 Tile	GetItemID	0x140cc7ab0	0x140696020?	0x140292ca0		0		
 Tile	GetItemIDThatWillTakeDamage	0x140cc7b00	0x140696070?		covered	0		5.43 0x140cc7b00: foreground, else background. Rust tile_damage picks the same (review 2026-12-21, static)
 Tile	GetMagicEggString	0x140cc7b10	0x140696080	0x140290d0c	cited	2	special_prompts.rs:448 special_machine_wire_records_and_replacements; tile_prompt.rs:65 underfoot	
@@ -16723,7 +16723,7 @@ Tile	IsDisguisable	0x140cccd70				0
 Tile	IsDisguisableBackground	0x140ccce30				0		
 Tile	IsDisplayBox	0x140ccced0	0x14069a000?			0		
 Tile	IsDonationBox	0x140cccf90				0		
-Tile	IsDoor	0x140cccfb0	0x14069a0e0?	0x14028ec90?	cited	2	interaction.rs:120 fist_tap_uses_door	
+Tile	IsDoor	0x140cccfb0	0x14069a0e0?	0x14028ec90?	covered	2	interaction.rs:120 fist_tap_uses_door	5.43 0x140cccfb0: tile extra type 1. Rust interaction.rs 120 (review 2026-12-21, static)
 Tile	IsDressup	0x140cccfd0				0		
 Tile	IsDropJammer	0x140cccff0				0		
 Tile	IsEditable	0x140ccd000	0x14069a130		partial	4	interaction.rs:145 touch_item; interaction.rs:159 tile_editable	5.43 0x140ccd000: ItemInfo::IsEditable, or an operating table whose extra state is 1. Rust interaction.rs 159 ports the item flag; the operating-table case needs the surgery extra (review 2026-12-21, static)
@@ -16751,7 +16751,7 @@ Tile	IsSucker	0x140ccd4d0				0
 Tile	IsSurgEItem	0x140ccd4f0	0x14069a5f0?			0		
 Tile	IsSwitcheroo	0x140ccd590				0		
 Tile	IsToyBox	0x140ccd5d0				0		
-Tile	IsTree	0x140ccd5f0	0x14069a6f0?			0		
+Tile	IsTree	0x140ccd5f0	0x14069a6f0?		covered	0		5.43 0x140ccd5f0: tile extra type 4. Rust TileExtra::Tree (review 2026-12-21, static)
 Tile	IsVendingMachine	0x140ccd610				0		
 Tile	IsZombieJammer	0x140ccd630				0		
 Tile	OnItemInfoCacheResetted	0x140ccd640	0x14069a740?			0		
@@ -16760,13 +16760,13 @@ Tile	OnTileDestroyed	0x140ccdfc0		0x140292e88?		0
 Tile	OnTileExtraDataSet	0x140cce030				0		
 Tile	OperatingTableIsBed	0x140cce040	0x14069b150			0		
 Tile	OperatingTableIsSurgEItem	0x140cce090	0x14069b1a0			0		
-Tile	PlantTree	0x140cce0e0	0x14069b1f0?	0x1402900b8?	cited	2	interaction.rs:245 tile_change_at	
+Tile	PlantTree	0x140cce0e0	0x14069b1f0?	0x1402900b8?	partial	2	interaction.rs:245 tile_change_at	5.43 0x140cce0e0: optional shadow flag 8, Tile::Set(seed), fruit count, then SeedDiaryDataManager::OnItemSplicedOrPlanted for the seed or its random-grow items. Rust interaction.rs 245 plants on an empty foreground; the seed diary is a separate unported subsystem (review 2026-12-21, static)
 Tile	PlayerHasAccessToBreak	0x140cce170				0		
 Tile	PlayerHasAccessToEdit	0x140cce180	0x14069b290?	0x1402928b8?		0		
 Tile	PlayerHasAccessToEditNoLock	0x140cce250	0x14069b360?			0		
 Tile	PlayerIsActualOwner	0x140cce330	0x14069b440?	0x140292b78?		0		
 Tile	Print	0x140cce3d0	0x14069b4e0	0x14028f96c		0		
-Tile	ProjectileCanHit	0x140ccecc0	0x14069bd30	0x1401b70fc?		0		
+Tile	ProjectileCanHit	0x140ccecc0	0x14069bd30	0x1401b70fc?	n/a	0		5.43 0x140ccecc0: only for protocol >= 999999 in dungeon worlds (not bedrock, not a lock extra, 200 ms since the last hit). No server sends that protocol (review 2026-12-21, static)
 Tile	RemoveFlag	0x140cced50	0x14069bdc0	0x140292d00?		0		
 Tile	Serialize	0x140cced70	0x14069bde0	0x14028e2cc		0		
 Tile	SerializeExtraData	0x140ccf2e0	0x14069c1e0			0		
