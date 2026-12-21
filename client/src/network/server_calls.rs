@@ -682,6 +682,7 @@ impl Session {
             40 => {
                 let id = u16::try_from(int(0x14)?).map_err(|_| "invalid FTUE quick-slot item")?;
                 self.server.ftue_quick_item = Some(id);
+                self.inventory.offer_quick_slot(id);
             }
             // 19 (OnItemEffect when +3 == 7, else 0x140569840), 27 battle chat, 28 battle
             // event, 31 fishing, 32 steam, 33 pet battle, 35 special event, 41 PvE NPC,

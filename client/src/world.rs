@@ -699,13 +699,13 @@ impl World {
             },
             3 | 10 => !public && !self.can_edit_viewer(index, viewer)?,
             4 => !open,
-            6 => !tile.extra.as_ref().is_some_and(|e| e.permits_user(user_id, tile.flags)),
+            6 => !tile.extra.as_ref().is_some_and(|e| e.permits_viewer(viewer, tile.flags)),
             // Tile::IsCollidable (5.43 140ccc830) on TILE_COLLISION_ADVENTURE: item 13014
             // (0x32b6) only blocks while GameLogicComponent::HasDeathRespawnTimeout.
             8 if tile.foreground == 13014 => self.respawn_timeout,
             8 => !(open && matches!(tile.foreground, 4706 | 4710 | 4744)),
             9 => open,
-            11 => tile.extra.is_none() || (!public && !self.can_edit(index, user_id)?),
+            11 => tile.extra.is_none() || (!public && !self.can_edit_viewer(index, viewer)?),
             // TILE_COLLISION_CLOUD (5.43 140cccbb1): solid while TileExtra::isCloudCollidable > 0.
             // 5.43 Serialize case 0x47 (5.63 kind 72, one higher) writes offStateTime,
             // isCloudCollidable, fadingTime. A tile without an extra stays solid. Other extra

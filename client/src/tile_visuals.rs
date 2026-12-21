@@ -817,25 +817,6 @@ pub fn world_frame(world: &World, db: &ItemDatabase, index: usize, background: b
             }
         }
         7 => strip(c(0, -1, 2), c(0, 1, 1)),
-        // SMART_EDGE_DIAGON: foregrounds use ChooseVisual_SmartEdgeDiagonal (5.43 140d1a5d0,
-        // 5.63 1406bda90), which joins along the diagonal the flip flag selects; backgrounds
-        // use ChooseVisual_SmartEdgeHorizFlippable (5.63 1406be650), like a flippable type 3.
-        10 if background => {
-            let (right, left) = (c(1, 0, 0), c(-1, 0, 0));
-            if flip == Some(true) {
-                strip(left, right)
-            } else {
-                strip(right, left)
-            }
-        }
-        10 => {
-            let (below, above) = if flip == Some(true) {
-                (c(1, 1, 0), c(-1, -1, 0))
-            } else {
-                (c(-1, 1, 0), c(1, -1, 0))
-            };
-            strip(above, below)
-        }
         8 => {
             let right = tile_at(world, x + 1, y).is_some_and(|t| t.foreground == 0xdec);
             let left = tile_at(world, x - 1, y).is_some_and(|t| t.foreground == 0xdec);

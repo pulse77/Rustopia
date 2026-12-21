@@ -1050,34 +1050,6 @@ impl Session {
                 }
                 Ok(())
             }
-            // USE_DOOR, 5.63 0x140564636. The normal correction path also
-            // marks portal contact so arrival cannot trigger immediate re-entry.
-            Message::Update(update) if update.subtype == 29 && self.profile.modern() => {
-                if !self.avatars.actors.contains_key(&update.net_id) {
-                    return Ok(());
-                }
-                let local = self.avatars.local_id == Some(update.net_id);
-                let field = |offset| crate::interaction::integer(update.payload, offset);
-                let pos = [f32::from_bits(field(24)? as u32), f32::from_bits(field(28)? as u32)];
-                let kind = field(20)?;
-                self.callback_for(update.net_id, [
-                    Some(Variant::String(b"OnSetPos".to_vec())), Some(Variant::Vec2(pos)),
-                ])?;
-                if local {
-                    // Same default as the OnZoomCamera 10000 sentinel.
-                    self.avatars.zoom = 2.;
-                }
-                if let Some(actor) = self.avatars.actors.get_mut(&update.net_id) {
-                    actor.set_freeze_state(0);
-                }
-                let sound = match kind {
-                    0 => "audio/door_open.wav",
-                    1 => "audio/teleport.wav",
-                    _ => return Ok(()),
-                };
-                queue_at(&mut self.positioned_sounds, sound, pos);
-                Ok(())
-            }
             Message::Update(update) if update.subtype == 20 && self.profile.modern() => {
                 let mut values = [0.; 5];
                 for (index, offset) in [16, 24, 28, 32, 36].into_iter().enumerate() {
@@ -1105,6 +1077,12 @@ impl Session {
                     let secondary = crate::interaction::integer(update.payload, 12)? as u32;
                     actor.apply_character_state([primary, secondary], values);
                     actor.extra.punch_type = update.payload[1];
+                    // 5.63 140521954: hair dye +0x2c, eye colour +0x30, pupil colour +0x08.
+                    // A short packet keeps the previous colours.
+                    let colour = |at| crate::interaction::integer(update.payload, at).ok().map(|v| v as u32);
+                    if let (Some(hair_dye), Some(eyes), Some(pupils)) = (colour(0x2c), colour(0x30), colour(8)) {
+                        actor.pose.appearance = crate::avatar_animation::Appearance { hair_dye, eyes, pupils };
+                    }
                 }
                 self.parameter_blocks.insert(update.net_id, values);
                 Ok(())
@@ -1153,12 +1131,6 @@ impl Session {
                     0 => queue_at(&mut self.positioned_sounds, "audio/door_open.wav", pos),
                     1 => queue_at(&mut self.positioned_sounds, "audio/teleport.wav", pos),
                     _ => {}
-                }
-                Ok(())
-            }
-            Message::Update(update) if update.subtype == 40 && self.profile.modern() => {
-                if let Ok(id) = u16::try_from(crate::interaction::integer(update.payload, 20)?) {
-                    self.inventory.offer_quick_slot(id);
                 }
                 Ok(())
             }
@@ -1853,6 +1825,9 @@ impl Session {
             if shooter.extra.punch_type == 115 {
                 shooter.pose.interact(target, false);
             }
+            return Ok(());
+        }
+        if self.profile.modern() && self.server_call(net_id, &slots)? {
             return Ok(());
         }
         if net_id != -1 {
@@ -2688,6 +2663,12 @@ impl Session {
         self.touch_pressed = true;
         self.edit_tile_at(tile, [tile[0] as f32 * 32. + 16., tile[1] as f32 * 32. + 16.])
     }
+    /// 5.63 IsInFTUE (1405522f0): GameLogic +0x3d4 (OnFTUEWorldSwitchSetActive) or the local
+    /// avatar's packet-20 secondary flags (+0x194) bit 0x8000.
+    pub fn in_ftue(&self) -> bool {
+        self.touch.ftue_switch
+            || self.avatars.local().is_some_and(|player| player.state[1] & 0x8000 != 0)
+    }
     /// The touch handler for `tile`, touched at world `point` (native
     /// HandleTouchAtWorldCoordinates takes the world point).
     pub fn edit_tile_at(&mut self, tile: [i32; 2], point: [f32; 2]) -> Result<bool, String> {
@@ -2700,8 +2681,9 @@ impl Session {
             return Ok(false);
         }
         // 5.63 touch handler 14057c170 gates: open dialog, face item 4260, CanPunchOrBuildNow
-        // (reload, action 10 when killed); a Rayman's Fist charge bypasses the reload.
-        let action_state = if player.dead { crate::interaction::AVATAR_ACTION_KILLED } else { 0 };
+        // (reload, actions 7 damaged / 10 killed); a Rayman's Fist charge bypasses the reload.
+        let action_state =
+            crate::interaction::avatar_action(player.dead, player.hurt_flash, player.grounded);
         if !crate::interaction::touch_gates_pass(
             self.dialog.is_some(),
             self.clock < self.next_edit,
@@ -2738,6 +2720,14 @@ impl Session {
             }
         }
         self.last_tile_touched = Some(i);
+        // Type of the original active item (0 for none), before the no-item fallback.
+        let fist_type = self.active_item_type() == 0;
+        if self.touch_pressed
+            && fist_type
+            && crate::interaction::adventure_activation(world, &self.touch.adventure, i) {
+            // RequestTileActivate 140568f20; the touch continues afterwards.
+            self.outgoing.push_back(crate::interaction::request(7, 0, [0.; 2], tile));
+        }
         // 5.63 14057c4c1: with no active item, the wrench on an editable tile, else the fist.
         let active = self.active_item();
         let id = match self.items.as_ref() {

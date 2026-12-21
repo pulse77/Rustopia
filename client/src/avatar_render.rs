@@ -113,10 +113,14 @@ pub(crate) struct Tints {
 }
 
 /// 5.63 AvatarRenderer::CalcColors `1403fd0c0`, for an ordinary (unforced) pass.
-/// Not modelled: render-object tints, paint with expiry (+0x2510 bit 25), balloon tint,
+/// Not modelled: render-object tints, balloon tint,
 /// charFlags bits 12 and 16, the pineapple state and the death-standing alpha fade.
 pub(crate) fn tints(player: &Player) -> Tints {
     let mut skin = if player.pose.emote() == Some(Emote::Furious) { 0x6464_ffff } else { player.skin };
+    // Paint (+0x2510 bit 25) replaces the skin until it expires.
+    if let Some(paint) = player.paint_tint() {
+        skin = paint;
+    }
     let mut other = 0xffff_ffff;
     // 1403fd1e6: hair 1216 (0x4c0) greys the clothes.
     if player.clothing[7] == 0x4c0 {
@@ -181,16 +185,14 @@ fn outfit_layers<'a>(
     let emote = player.pose.emote();
     let head = player.pose.head;
     let f = u32::from(player.facing_left) as f32;
-    let skin = if shadow {
-        [0, 0, 0, 255]
-    } else if let Some(paint) = player.paint_tint() {
-        color(paint)
-    } else if emote == Some(Emote::Furious) {
-        // 1400da540 replaces the skin color with 0x6464ffff.
-        [255, 100, 100, 255]
-    } else {
-        color(player.skin)
-    };
+    let black = [0, 0, 0, 255];
+    let tints = tints(player);
+    let skin = if shadow { black } else { color(tints.skin) };
+    let other = tints.other;
+    let tint = if shadow { black } else { color(other) };
+    let hand_id = player.clothing[5];
+    let punching = player.pose.interaction.as_ref().is_some_and(|a| !a.build);
+    let building = player.pose.interaction.as_ref().is_some_and(|a| a.build);
 
     let mut result = Vec::with_capacity(16);
     let wearable = |slot: usize| {

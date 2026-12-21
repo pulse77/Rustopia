@@ -1431,3 +1431,34 @@ fn planting_and_harvesting_shoes_act_on_the_tile_underfoot() {
     let packet = s.take_outgoing().unwrap();
     assert_eq!(u32::from_le_bytes(packet[24..28].try_into().unwrap()), 18);
 }
+
+#[test]
+fn packet_29_positions_unfreezes_and_plays_the_door_sound() {
+    let mut s = modern();
+    let mut b = update(29, &[]);
+    b[28..32].copy_from_slice(&64f32.to_le_bytes());
+    b[32..36].copy_from_slice(&96f32.to_le_bytes());
+    for (id, kind, file) in [(1i32, 0i32, "audio/door_open.wav"), (1, 1, "audio/teleport.wav")] {
+        s.avatars.actors.get_mut(&id).unwrap().set_freeze_state(1);
+        s.avatars.zoom = 4.;
+        b[8..12].copy_from_slice(&id.to_le_bytes());
+        b[24..28].copy_from_slice(&kind.to_le_bytes());
+        let at = s.clock;
+        s.receive(&b, at).unwrap();
+        let actor = &s.avatars.actors[&id];
+        assert_eq!(actor.position, [64., 96.]);
+        assert!(!actor.frozen);
+        // OnZoomCamera(10000, 1000) eases to the best zoom over a second.
+        s.tick(at + Duration::from_millis(1100)).unwrap();
+        assert_eq!(s.avatars.zoom, 2.);
+        let sounds = s.take_positioned_sounds();
+        assert_eq!(sounds.len(), 1);
+        assert_eq!(sounds[0].file, file);
+        assert_eq!(sounds[0].at, [64., 96.]);
+    }
+    b[8..12].copy_from_slice(&999i32.to_le_bytes());
+    s.avatars.zoom = 4.;
+    s.receive(&b, Duration::ZERO).unwrap();
+    assert!(s.positioned_sounds.is_empty());
+    assert_eq!(s.avatars.zoom, 4.);
+}

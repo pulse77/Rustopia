@@ -1960,3 +1960,154 @@ fn the_punch_button_hits_the_first_filled_tile_ahead() {
     s.receive(&inventory_packet(&[(32, 99, 0)]), Duration::ZERO).unwrap();
     assert!(!s.punch_button().unwrap());
 }
+
+// 5.63 HandleSpecialEvent 140550e30 / PlayerAdventure::SetItem 14062bfc0 and the adventure
+// activation in HandleTouchAtWorldCoordinates (14057c42d).
+#[test]
+fn adventure_items_from_packet_35_let_a_fist_tap_activate_the_gorilla() {
+    let mut s = session();
+    let db = Arc::make_mut(s.items.as_mut().unwrap());
+    let template = db.records[2].clone();
+    db.records.resize(0x1f1b, template);
+    for (id, record) in db.records.iter_mut().enumerate().skip(113) {
+        record.id = id as u32;
+    }
+    let world = s.world.as_mut().unwrap();
+    world.tiles[25].foreground = 0x6a4; // Adventure item 1700 at [1, 3]
+    world.tiles[26].foreground = 0x1268; // Angry Adventure Gorilla at [2, 3]
+    world.tiles[26].flags |= 0x40;
+    world.tiles[27].foreground = 2; // not an adventure item
+    let event = |slot: i32, tile: [i32; 2]| {
+        let mut p = packet(35, slot);
+        integer(&mut p, 0x2c, tile[0]);
+        integer(&mut p, 0x30, tile[1]);
+        p
+    };
+    // SetItem ignores a non-adventure tile.
+    receive(&mut s, &event(0, [3, 3]));
+    assert_eq!(s.world.as_ref().unwrap().tiles[27].flags & 0x40, 0);
+    receive(&mut s, &event(0, [1, 3]));
+    assert_eq!(s.world.as_ref().unwrap().tiles[25].flags & 0x40, 0x40);
+    s.inventory.selected = 18;
+    let at = [2. * 32. + 16., 3. * 32. + 16.];
+    assert!(s.primary_pointer(at, true).unwrap());
+    let first = s.take_outgoing().unwrap();
+    assert_eq!((first[4], &first[48..56]), (7, &[2, 0, 0, 0, 3, 0, 0, 0][..]));
+    // The touch continues with the punch.
+    assert_eq!(s.take_outgoing().unwrap()[4], 3);
+    // A held press is not a tap.
+    s.tick(Duration::from_millis(400)).unwrap();
+    assert!(s.primary_pointer(at, false).unwrap());
+    assert_eq!(s.take_outgoing().unwrap()[4], 3);
+    assert!(s.take_outgoing().is_none());
+    // Net ID -1 resets: the held tile loses flag 0x40 and the tap only punches.
+    receive(&mut s, &event(-1, [0, 0]));
+    assert_eq!(s.world.as_ref().unwrap().tiles[25].flags & 0x40, 0);
+    s.tick(Duration::from_millis(800)).unwrap();
+    assert!(s.primary_pointer(at, true).unwrap());
+    assert_eq!(s.take_outgoing().unwrap()[4], 3);
+    assert!(s.take_outgoing().is_none());
+}
+
+// 5.63 14057c4f9: packet 20 byte 1 is the punch type; PUNCH_TYPE_MUSIC (18) with a
+// FIST-type item only starts the punch, without a tile packet.
+#[test]
+fn music_punch_type_starts_the_punch_without_a_tile_request() {
+    let mut s = session();
+    s.profile = crate::protocol::ProtocolVersion::Modern562;
+    let mut p = packet(20, 1);
+    p[5] = crate::interaction::PUNCH_TYPE_MUSIC;
+    p[6] = 128;
+    p[7] = 128;
+    receive(&mut s, &p);
+    assert_eq!(s.touch.punch_type, crate::interaction::PUNCH_TYPE_MUSIC);
+    s.inventory.selected = 18;
+    assert!(!s.edit_tile([2, 3]).unwrap());
+    assert!(s.take_outgoing().is_none());
+    // The punch reload started: another touch inside 200 ms does nothing.
+    s.inventory.selected = 2;
+    assert!(!s.edit_tile([2, 2]).unwrap());
+    assert!(s.take_outgoing().is_none());
+    // Other item types are not affected.
+    s.tick(Duration::from_millis(400)).unwrap();
+    assert!(s.edit_tile([2, 2]).unwrap());
+    // A new local spawn resets the punch type and reads smstate.
+    s.touch.local_spawn(b"spawn|avatar\nnetID|1\nmstate|0\nsmstate|1\n");
+    assert_eq!((s.touch.punch_type, s.touch.supermod), (0, true));
+    s.touch.local_spawn(b"spawn|avatar\nsmstate|0\n");
+    assert!(!s.touch.supermod);
+}
+
+// 5.63 14057c685: a supermod (+0x182) bypasses the punch/build range; 14057c1d6: a pet
+// battle ignores the touch; 14057c743: 3156 needs a background.
+#[test]
+fn supermod_range_pet_battle_gate_and_vaporizer_background() {
+    let mut s = session();
+    s.inventory.selected = 18;
+    // A punch on an empty tile sends no request.
+    s.world.as_mut().unwrap().tiles[7].foreground = 2;
+    assert!(s.edit_tile([7, 0]).is_err());
+    s.touch.supermod = true;
+    assert!(s.edit_tile([7, 0]).unwrap());
+    s.take_outgoing();
+    s.tick(Duration::from_millis(400)).unwrap();
+    s.touch.pet_battle = true;
+    assert!(!s.edit_tile([2, 3]).unwrap());
+    assert!(s.take_outgoing().is_none());
+    s.touch.pet_battle = false;
+    let db = Arc::make_mut(s.items.as_mut().unwrap());
+    let template = db.records[4].clone();
+    db.records.resize(3157, template);
+    db.records[3156].id = 3156;
+    receive(&mut s, &inventory_packet(&[(18, 1, 0), (3156, 5, 0)]));
+    s.inventory.selected = 3156;
+    s.world.as_mut().unwrap().tiles[26].background = 0;
+    assert!(!s.edit_tile([2, 3]).unwrap());
+    assert!(s.take_outgoing().is_none());
+}
+
+// 5.63 OnDamage 1403bcf10 sets action 7; it lasts while the hurt avatar is airborne.
+#[test]
+fn damaged_action_blocks_touches_while_airborne() {
+    use crate::interaction::{AVATAR_ACTION_DAMAGED, AVATAR_ACTION_KILLED, avatar_action};
+    assert_eq!(avatar_action(true, 0.4, false), AVATAR_ACTION_KILLED);
+    assert_eq!(avatar_action(false, 0.4, false), AVATAR_ACTION_DAMAGED);
+    assert_eq!(avatar_action(false, 0.4, true), 0);
+    assert_eq!(avatar_action(false, 0., false), 0);
+    let mut s = session();
+    s.inventory.selected = 18;
+    let player = s.avatars.actors.get_mut(&1).unwrap();
+    player.hurt_flash = 0.3;
+    player.grounded = false;
+    s.world.as_mut().unwrap().tiles[26].foreground = 2;
+    assert!(!s.edit_tile([2, 3]).unwrap());
+    s.avatars.actors.get_mut(&1).unwrap().grounded = true;
+    assert!(s.edit_tile([2, 3]).unwrap());
+}
+
+// 5.63 IsInFTUE (1405522f0): OnFTUEWorldSwitchSetActive or packet-20 secondary flag 0x8000;
+// during it UpdateQuickSlotsWithUsedItem keeps the fist in slot 0.
+#[test]
+fn first_time_tutorial_keeps_the_fist_in_quick_slot_zero() {
+    let mut s = session();
+    s.profile = crate::protocol::ProtocolVersion::Modern562;
+    assert!(!s.in_ftue());
+    let mut p = packet(20, 1);
+    p[6] = 128;
+    p[7] = 128;
+    integer(&mut p, 12, 0x8000);
+    receive(&mut s, &p);
+    assert!(s.in_ftue());
+    integer(&mut p, 12, 0);
+    receive(&mut s, &p);
+    assert!(!s.in_ftue());
+    s.touch.ftue_switch = true;
+    assert!(s.in_ftue());
+    let mut hud = crate::world_hud::Hud::default();
+    hud.in_ftue = true;
+    hud.selected(32, s.items.as_deref());
+    assert_eq!(hud.quick[0], Some(18));
+    hud.in_ftue = false;
+    hud.selected(32, s.items.as_deref());
+    assert_eq!(hud.quick[0], Some(32));
+}

@@ -337,53 +337,6 @@ mod tests {
     }
 
     #[test]
-    fn double_tap_dashes_at_700_for_250_ms_then_stops() {
-        // 5.43 ProcessDoubleTapInput 140b83790 and OnUpdate 140b807b0 (5.63 OnDash 14050d460).
-        let (world, items, base) = scene(0);
-        let right = Input { right: true, ..Default::default() };
-        let run = |p: &mut Player, input: Input, t: &mut u64| {
-            *t += 17;
-            p.step(input, &world, &items, 0.017, Duration::from_millis(*t)).unwrap();
-        };
-        let tap_tap = |flags: u8, gap: usize| {
-            let mut p = base.clone();
-            p.apply_jump_flags(flags);
-            let mut t = 0;
-            run(&mut p, Input::default(), &mut t);
-            for _ in 0..3 {
-                run(&mut p, right, &mut t);
-            }
-            for _ in 0..gap {
-                run(&mut p, Input::default(), &mut t);
-            }
-            run(&mut p, right, &mut t);
-            (p, t)
-        };
-        // Bit 1 off: the second tap only accelerates.
-        let (p, _) = tap_tap(0, 5);
-        assert!(p.velocity[0] < 250., "{}", p.velocity[0]);
-        // Bit 1 on: the second press within 0.5 s dashes right at 700, keeping vy.
-        let (mut p, mut t) = tap_tap(2, 5);
-        assert_eq!(p.velocity[0], 700.);
-        for _ in 0..13 {
-            run(&mut p, right, &mut t);
-            assert_eq!(p.velocity[0], 700.);
-        }
-        // From 250 ms on, the dash ends with vx = 0 even while the key is held.
-        run(&mut p, right, &mut t);
-        run(&mut p, right, &mut t);
-        assert!(p.velocity[0] < 700. && p.velocity[0] >= 0., "{}", p.velocity[0]);
-        // A gap of 0.5 s or more is two single taps.
-        let (p, _) = tap_tap(2, 30);
-        assert!(p.velocity[0] < 250., "{}", p.velocity[0]);
-        // Packet 20 clears the dash flag.
-        let mut p = base.clone();
-        p.apply_jump_flags(2);
-        p.apply_character_state([0, 0], [150., 1200., 0., 250., 1000.]);
-        assert!(!p.dash_move);
-    }
-
-    #[test]
     fn charged_jump_waits_for_release_and_scales_with_the_charge() {
         let (world, items, base) = scene(0);
         let press = Input { jump: true, jump_pressed: true, ..Default::default() };

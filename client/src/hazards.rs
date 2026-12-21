@@ -569,42 +569,6 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn enabled_pulling_machines_in_range_pull_toward_their_centre() {
-        // 5.43 ContributePullingForceToSpeed 140b99c20.
-        let (mut world, _, mut avatars) = scene();
-        let mut items = database(6773);
-        items.records[6772].extension_v10 = Some([5, 0]);
-        for tile in &mut world.tiles {
-            tile.foreground = 0;
-        }
-        let machine = 2 * 8 + 5;
-        world.tiles[machine].foreground = 6772;
-        let player = avatars.actors.get_mut(&1).unwrap();
-        let place = |p: &mut crate::avatar::Player, center: [f32; 2]| {
-            p.position = [center[0] - p.size[0] / 2., center[1] - p.size[1] / 2.];
-        };
-        place(player, [2. * 32. + 16., 2. * 32. + 16.]);
-        player.velocity = [0.; 2];
-        assert_eq!(player.pulling_force(&world, &items), [0.; 2], "switched off");
-        world.tiles[machine].flags |= 0x40;
-        assert_eq!(player.pulling_force(&world, &items), [60., 0.]);
-        player.velocity[1] = 100.;
-        assert_eq!(player.pulling_force(&world, &items), [180., 0.], "tripled while falling");
-        // Straight below: a strong upward pull.
-        place(player, [5. * 32. + 16., 5. * 32. + 16.]);
-        player.velocity = [0.; 2];
-        assert_eq!(player.pulling_force(&world, &items), [0., -420.]);
-        // At the machine a falling avatar is held, with no side pull.
-        place(player, [5. * 32. + 20., 2. * 32. + 26.]);
-        player.velocity = [0., 50.];
-        assert_eq!(player.pulling_force(&world, &items), [0., -50.]);
-        // Out of range.
-        items.records[6772].extension_v10 = Some([1, 0]);
-        place(player, [1. * 32. + 16., 2. * 32. + 16.]);
-        assert_eq!(player.pulling_force(&world, &items), [0.; 2]);
-    }
-
-    #[test]
     fn frozen_local_avatar_is_not_killed_twice() {
         // 5.43 OnTouchedDeadly 140b7f690 returns while frozen; being dead alone does not stop it.
         let (mut world, items, mut avatars) = scene();

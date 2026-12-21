@@ -22,23 +22,28 @@ pub enum Emote {
     Furious = 22,
     Fold = 24,
     Dab = 25,
-    /// 5.63 body emotes (AvatarRenderData::OnUpdate 1403da160 switch). Values are the 5.63
-    /// state bytes, except /smh, which is 0x15 in 5.63 and collides with 2.994's /rolleyes.
-    Sassy = 0x20,
-    Dance2 = 0x21,
-    March = 0x23,
-    Dance3 = 0x24,
-    Smh = 0x26,
+    // Actions with no 2.994 trace. Their value is 0x80 | the 5.43/5.63 action byte
+    // (AvatarRenderData +0x2620 in 5.63), so they never collide with a 2.994 state.
+    /// Action 7, started by OnDamage (5.43 140a2dc60); lasts while airborne.
+    Ouch = 0x87,
+    /// `/smh` (5.63 OnShakeMyHead 1403d9870, action 0x15).
+    Smh = 0x95,
+    /// Action 0x17 (5.43 OnFishing 140a33480).
+    Fishing = 0x97,
+    /// Action 0x19 (5.43 UpdateWallHang 140a634c0).
+    WallHang = 0x99,
+    /// `/sassy` (5.63 OnSassy 1403d9810, action 0x20).
+    Sassy = 0xa0,
+    /// `/dance2` (5.63 OnDanceFloss 1403bf760, action 0x21).
+    Floss = 0xa1,
+    /// Action 0x22 (5.43 OnSquish 140a4a9b0); no chat word in 5.43 or 5.63 OnAction.
+    Squish = 0xa2,
+    /// `/march` (5.63 OnDanceMarch 1403bf790, action 0x23).
+    March = 0xa3,
+    /// `/dance3` (5.63 1403bf810, action 0x24).
+    Dance3 = 0xa4,
 }
 impl Emote {
-    /// Words 5.63 NetAvatar::OnAction (14050bb00..14050c225) adds to the 2.994 set, in its
-    /// order. `/dance3` (action 0x24, 1403bf810) has no 5.43 update body and is not built.
-    pub const MODERN: [(&'static [u8], Self); 4] = [
-        (b"/dance2", Self::Floss),
-        (b"/march", Self::March),
-        (b"/sassy", Self::Sassy),
-        (b"/smh", Self::Smh),
-    ];
     pub const ALL: [(&'static [u8], Self); 14] = [
         (b"/wave", Self::Wave),
         (b"/dance", Self::Dance),
@@ -58,7 +63,7 @@ impl Emote {
     /// 5.63 OnAction 14050bbe0: these need a modern server; /smh needs protocol > 0x6a.
     pub const MODERN: [(&'static [u8], Self, u32); 5] = [
         (b"/sassy", Self::Sassy, 63),
-        (b"/dance2", Self::Dance2, 63),
+        (b"/dance2", Self::Floss, 63),
         (b"/march", Self::March, 63),
         (b"/dance3", Self::Dance3, 63),
         (b"/smh", Self::Smh, 0x6a),
@@ -78,9 +83,11 @@ pub struct Mood {
 }
 impl Mood {
     pub const TALKING: u8 = 6;
-    /// First mood drawn from 5.63's player_face2/player_eyes3 (renderer +0x150/+0x158),
-    /// whose cells were not recovered; `face_cell` keeps the body frame for these.
-    pub const FACE2: u8 = 25;
+    /// eAvatarEmotion WORRIED..GRUMPY (25..28): drawn from the alternate face sheets.
+    pub const WORRIED: u8 = 25;
+    pub const NEUTRAL: u8 = 26;
+    pub const SHY: u8 = 27;
+    pub const GRUMPY: u8 = 28;
     /// OnAction 14024fde8 (5.63 14050bbe0, +/shy 27 and /grumpy 28): these set a face for
     /// 3 s and leave the body alone.
     fn from_action(action: &[u8], protocol: u32) -> Option<u8> {
@@ -89,8 +96,8 @@ impl Mood {
             b"/lol" => 8,
             b"/troll" => 15,
             b":P" => 3,
-            b"/shy" if protocol > 63 => 27,
-            b"/grumpy" if protocol > 63 => 28,
+            b"/shy" if protocol > 63 => Self::SHY,
+            b"/grumpy" if protocol > 63 => Self::GRUMPY,
             _ => return None,
         })
     }
@@ -113,8 +120,6 @@ impl Mood {
             (&[b":~(", b":'(", b":,("], 9, 3.),
             (&[b":|"], 0, 3.),
             (&[b":/", b":,"], 10, 3.),
-            (&[b"0-0"], Mood::WORRIED, 3.),
-            (&[b"-_-"], Mood::NEUTRAL, 3.),
         ];
         FACES
             .iter()
@@ -122,7 +127,7 @@ impl Mood {
             .map(|f| (f.1, f.2))
             .or_else(|| {
                 (protocol >= 0x8c)
-                    .then(|| [(&b"0-0"[..], 25), (b"-_-", 26)].into_iter().find(|(w, _)| has(w)))
+                    .then(|| [(&b"0-0"[..], Self::WORRIED), (b"-_-", Self::NEUTRAL)].into_iter().find(|(w, _)| has(w)))
                     .flatten()
                     .map(|(_, kind)| (kind, 3.))
             })
@@ -179,9 +184,9 @@ fn wave(period: u64, ms: u64) -> f32 {
 }
 
 impl PlayerAnimation {
-    /// OnAction. Returns false for words the native client does not know.
+    /// OnAction against a 5.63 server. Returns false for words the client does not know.
     pub fn act(&mut self, action: &[u8]) -> bool {
-        self.act_for(action, 63)
+        self.act_for(action, 228)
     }
 
     /// `act` for a server protocol (5.63 CheckServerProtocol).
@@ -202,7 +207,7 @@ impl PlayerAnimation {
         self.phase = 0;
         self.timer = 0.;
         self.targets = match emote {
-            Emote::Dance | Emote::Dab | Emote::Cheer | Emote::Shower | Emote::Dance2 | Emote::Dance3 => [1.; 2],
+            Emote::Dance | Emote::Dab | Emote::Cheer | Emote::Shower | Emote::Floss | Emote::Dance3 => [1.; 2],
             Emote::Sleep => [-1.; 2],
             Emote::Furious => [0., -1.],
             _ => [0.; 2],
@@ -221,18 +226,20 @@ impl PlayerAnimation {
                 self.effects.push(EmoteEffect::Sound("audio/whistle.wav"));
             }
             // 1403bf760: the floss starts on step 0 with +0x26ae set.
-            Emote::Dance2 => self.sub = 1,
-            // 1403bf790: the legs start apart, alternating with the last march.
+            Emote::Floss => self.sub = 1,
+            // 5.63 1403bf790: the legs start apart; the first raised foot follows the last
+            // walking step (+0x2684).
             Emote::March => {
-                let leg = self.march_leg;
+                let leg = self.next_step;
                 let (front, back) = if leg { (-2., 0.) } else { (0., -2.) };
                 self.sub = u8::from(!leg);
                 self.targets = [front, back];
                 self.bob = [front, back];
-                self.march_leg = !leg;
+                self.next_step = !leg;
             }
             // 1403d9870 also launches two 0x54/0x55 particles and audio/mlaunch.wav when the
             // hand item is 1780; those item effects are not drawn.
+            Emote::Smh | Emote::Sassy => self.aux = 0.,
             _ => {}
         }
         true
@@ -285,7 +292,7 @@ impl PlayerAnimation {
 
     /// Every talk bubble moves the mouth, or shows the smiley it contains.
     pub fn speak(&mut self, text: &[u8]) {
-        self.speak_for(text, 63)
+        self.speak_for(text, 228)
     }
 
     /// `speak` for a server protocol (5.63 CheckServerProtocol).
@@ -339,7 +346,7 @@ impl PlayerAnimation {
         let mood = match self.mood.kind {
             _ if self.emote() == Some(Emote::Sleep) => 0,
             Mood::TALKING if ms % 300 < 100 => 7,
-            kind if kind >= Mood::FACE2 => 0,
+            kind if kind >= Mood::WORRIED => 0,
             kind => kind,
         };
         if mood != 0 && !matches!(self.body_frame, 3 | 5) {
@@ -419,11 +426,15 @@ impl PlayerAnimation {
             Emote::RollEyes => self.roll_eyes(dt),
             Emote::Furious => self.furious(dt),
             Emote::Fold => self.fold(dt),
-            Emote::Sassy => self.sassy(dt),
-            Emote::Dance2 => self.floss(dt),
-            Emote::March => self.march(dt),
             Emote::Dance3 => self.dance3(dt),
+            Emote::Ouch => self.ouch(grounded, dt),
             Emote::Smh => self.smh(dt),
+            Emote::Sassy => self.sassy(dt),
+            Emote::Floss => self.floss(dt),
+            Emote::March => self.march(dt),
+            Emote::Squish => self.squish_update(dt),
+            Emote::Fishing => self.fish(dt),
+            Emote::WallHang => self.hang(moving, vy, dt),
         }
         if moving && matches!(emote, Emote::RollEyes | Emote::Furious) {
             self.enter_walk();
@@ -526,88 +537,6 @@ impl PlayerAnimation {
         self.next_figure();
     }
 
-    /// OnUpdate case 0x20 (5.63 1403dc54e): the /no head shake with the arm at 270.
-    fn sassy(&mut self, dt: f32) {
-        self.timer += dt;
-        self.body_frame = 17;
-        self.turn([270., 0.], [dt * 300., dt * 100.]);
-        self.approach_bob(dt);
-        self.head = [wave(400, (self.timer * 1000.) as u64), 0.];
-        self.finish_after(3.);
-    }
-
-    /// UpdateDanceFloss 1403fab20 without dance equipment (TryUpdateSpecialDance, the
-    /// 0xa3 sparkles and maraca sounds belong to items). Ten steps; 0, 4, 5 and 9 snap the
-    /// arms, 4 and 9 hold for 0.1 s, the others swing at 256 degrees a second.
-    fn floss(&mut self, dt: f32) {
-        self.timer += dt;
-        self.body_frame = 8;
-        let step = self.phase;
-        self.facing = Some(step < 5);
-        let snap = matches!(step, 0 | 4 | 5 | 9);
-        let hold = matches!(step, 4 | 9);
-        let target = if snap {
-            let target = if matches!(step, 0 | 5) { 315. } else { 45. };
-            self.angles = [target; 2];
-            target
-        } else {
-            let target = match (step, step & 1 == 0) {
-                (1..=3, true) | (6..=8, false) => 315.,
-                _ => 45.,
-            };
-            self.turn([target; 2], [dt * 256.; 2]);
-            target
-        };
-        if (target - 1. ..=target + 1.).contains(&self.angles[0]) && (!hold || self.timer >= 0.1) {
-            self.phase += 1;
-        }
-        if !snap {
-            self.approach_bob(dt * 10.);
-        }
-        if self.bob[0] == self.targets[0] {
-            self.targets[0] = if self.targets[0] == -2. { 1. } else { -2. };
-        }
-        self.bob[1] = self.bob[0];
-        self.targets[1] = self.targets[0];
-        if self.timer >= 0.1 {
-            self.timer -= 0.1;
-        }
-        if self.phase >= 10 {
-            self.phase = 0;
-        }
-    }
-
-    /// UpdateDanceMarch 1403fb090: arms swing 250/-15, legs alternate.
-    fn march(&mut self, dt: f32) {
-        self.body_frame = 0;
-        let targets = match self.phase {
-            0 => [250., -15.],
-            1 => [-15., 250.],
-            _ => [0.; 2],
-        };
-        self.turn(targets, [dt * 384.; 2]);
-        self.approach_bob(dt * 12.);
-        if self.sub == 0 {
-            if self.bob[0] <= self.targets[0] {
-                self.bob[0] = self.targets[0];
-                self.sub = 1;
-                self.march_leg = true;
-                self.targets = [1., -2.];
-            }
-        } else if self.bob[1] <= self.targets[1] {
-            self.bob[1] = self.targets[1];
-            self.sub = 0;
-            self.march_leg = false;
-            self.targets = [-2., 1.];
-        }
-        if (targets[0] - 1. ..=targets[0] + 1.).contains(&self.angles[0]) {
-            self.phase += 1;
-        }
-        if self.phase > 1 {
-            self.phase = 0;
-        }
-    }
-
     /// 5.63 1403fb380 (/dance3): four half-second figures; 1 and 3 raise the arms to
     /// -135/-100 facing right then left, 0 and 2 hop.
     fn dance3(&mut self, dt: f32) {
@@ -636,31 +565,6 @@ impl PlayerAnimation {
             let figures = (self.timer * 2.) as i32;
             self.timer -= figures as f32 * 0.5;
             self.phase = ((i32::from(self.phase) + figures) & 3) as u8;
-        }
-    }
-
-    /// OnUpdate case 0x15 (5.63 1403dc620): arms to 150/210, then a shaking head that tilts
-    /// further for 1.5 s; ends after 3 s.
-    fn smh(&mut self, dt: f32) {
-        self.timer += dt;
-        if self.phase != 0 {
-            self.body_frame = 0x13;
-        }
-        self.turn([150., 210.], [dt * 800.; 2]);
-        if self.phase == 0 && self.angles[1] == 210. {
-            self.phase = 1;
-            self.aux = 0.;
-        }
-        self.approach_bob(dt);
-        self.head = if self.phase == 0 {
-            [0.; 2]
-        } else {
-            self.aux = if self.aux < 1.5 { self.aux + dt } else { 1.5 };
-            [wave(600, (self.timer * 1000.) as u64) * 0.75, self.aux]
-        };
-        if self.timer >= 3. {
-            self.timer = 0.;
-            self.finish();
         }
     }
 
@@ -881,7 +785,8 @@ impl PlayerAnimation {
     }
 
     // The handlers below are 5.43 bodies. 5.63 confirms the action bytes and the chat entry
-    // points (OnAction 14050bb00); the update bodies themselves are unverified in 5.63.
+    // points (OnAction 14050bb00) and the bodies of smh (1403dc620), sassy (1403dc54e), floss
+    // (1403fab20) and march (1403fb090); the other update bodies are unverified in 5.63.
 
     /// 5.43 OnUpdate case 7 (ARD:17557-17580). The feet are only aimed at 1, never moved.
     /// It ends on the first update on the ground or in water.
