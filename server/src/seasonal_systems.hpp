@@ -16,7 +16,7 @@ inline bool handle_text(ENetPeer* peer,Session& s,const std::string& which,const
     return legendary::handle_text(peer,s,which,f) || growganoth::handle_text(peer,s,which,f) || features::handle_text(peer,s,which,f);
 }
 inline bool command(ENetPeer* peer,Session& s,const std::string& text) { return legendary::command(peer,s,text) || features::command(peer,s,text); }
-inline bool use_door(ENetPeer* peer,Session& s,unsigned index) { return features::use_door(peer,s,index); }
+inline bool use_door(ENetPeer*,Session&,unsigned) { return false; }
 inline bool activate_item(ENetPeer* peer,Session& s,uint32_t id) { return features::activate_item(peer,s,id); }
 inline void got_punched(ENetPeer* peer,Session& s,uint32_t by) { features::got_punched(peer,s,by); }
 inline bool activate(ENetPeer* peer,Session& s,unsigned x,unsigned y) {
@@ -71,8 +71,8 @@ inline bool harvest(gameplay::World& g,gameplay::Result& r,int x,int y,uint16_t 
 }
 inline const bool hooked=[] {
     gameplay::World::harvest_special=harvest;
-    gameplay::World::break_special=[](gameplay::World& g,gameplay::Result& r,int x,int y,uint16_t block,const wire::Bytes& extra) {
-        return seasonal::broke(g,r,x,y,block,extra) || features::chest(g,r,x,y,block);
+    gameplay::World::break_special=[](gameplay::World& g,gameplay::Result& r,int x,int y,uint16_t block) {
+        return tiles_machines::break_drops(g,r,x,y,block) || seasonal::broke(g,r,x,y,block) || features::chest(g,r,x,y,block);
     };
     gameplay::World::provider_special=seasonal::provider;
     gameplay::World::splice_special=features::splice;

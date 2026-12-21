@@ -22,6 +22,7 @@ inline void maybe_prize(ENetPeer*,Session&,uint16_t);
 namespace consumables {
 using playmods::Consumable;
 inline std::map<uint16_t,const Consumable*> table;
+inline std::string (*xenonite_block)(uint16_t)=nullptr; // world_effects.hpp: refusal, or ""
 // Rows whose item (and combine product) still have the same name in the catalog.
 inline void configure(const std::vector<std::string>& names) {
     table.clear();

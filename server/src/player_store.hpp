@@ -5,12 +5,13 @@
 // process-local GrowIDs must never read or overwrite a mock player's inventory.
 namespace player_store {
 constexpr size_t max_bytes=4096;
-constexpr uint32_t version=8;
+constexpr uint32_t version=9;
 // Version 4 adds the PlayerProgress state: achievements, timed playmods,
 // daily bonus, Awesomeness, Life Goals and hair colour. Version 5 adds the
 // Daily, Epic and Biweekly quest state (quest_state.hpp), version 6 the worn
 // artifact, version 7 the Legendary and Ring quests, version 8 the
-// numbered extra stats of the holidays, Valhowla and daily maintenance.
+// numbered extra stats of the holidays, Valhowla and daily maintenance, version 9
+// the names of leashed pets.
 inline void write64(wire::Writer& out,uint64_t n) { out.u32(uint32_t(n)); out.u32(uint32_t(n>>32)); }
 inline uint64_t read64(wire::Reader& in) { const uint64_t low=in.u32(); return low|(uint64_t(in.u32())<<32); }
 inline bool eligible(const Session& session) {
@@ -69,7 +70,8 @@ inline void save(const std::filesystem::path& root,const Session& session) {
     out.u8(q.legend?1:0);
     check(p.stats.size()<=64);
     out.u8(uint8_t(p.stats.size())); // version 8
-    for(const auto& [id,value]:p.stats) { out.u16(id); out.u32(value); }
+    for(const auto& [id,value]:p.stats) { out.u16(id); out.u32(uint32_t(value)); }
+    for(const auto& name:p.pet_names) out.str16(name); // version 9
     out.u32(world_store::checksum(out.data));
     world_store::write_snapshot(file(root,session),out.data);
 }
@@ -146,7 +148,10 @@ inline bool load(const std::filesystem::path& root,Session& session,size_t item_
     if(version>=8) {
         const auto stats=in.u8();
         check(stats<=64);
-        for(unsigned i=0;i<stats;++i) { const auto id=in.u16(); progress.stats[id]=in.u32(); }
+        for(unsigned i=0;i<stats;++i) { const auto id=in.u16(); progress.stats[id]=int32_t(in.u32()); }
+    }
+    if(version>=9) {
+        for(auto& name:progress.pet_names) name=in.str16();
     }
     in.end();
     // A new session has default shorts before receiving the starter kit.

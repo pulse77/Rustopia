@@ -216,7 +216,8 @@ inline bool tile_action(ENetPeer* peer,Session& s,uint32_t held,int x,int y) {
         if(!g.controlling_lock(tile) && !g.world_lock()) return false;
         return place(peer,s,toy_box,tile,{});
     }
-    if(room().game.foreground[tile]!=toy_box || held==18 || held>65535) return false;
+    if(room().game.foreground[tile]!=toy_box || held>65535 || !room().game.controlling_lock(tile)) return false;
+    if(held==18) { if(displays::undamaged(unsigned(tile))) use_box(peer,s,tile,0); return false; } // the punch still counts
     return use_box(peer,s,tile,held==32?0:uint16_t(held));
 }
 inline bool activate(ENetPeer* peer,Session& s,unsigned x,unsigned y) {
@@ -238,6 +239,7 @@ inline bool handle_text(ENetPeer* peer,Session& s,const std::string& which,const
     if(!s.inventory.remove(uint16_t(id),unsigned(amount))) return true;
     refresh_equipment(s); side::send_inventory(peer,s);
     playmod_manager::play(s,"audio/blorb.wav");
+    throws::to_tile(s,tile,uint16_t(id));
     donated(peer,s,uint32_t(rarity)*uint32_t(amount));
     return true;
 }

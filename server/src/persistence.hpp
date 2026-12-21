@@ -15,7 +15,7 @@ inline wire::Bytes write_world(const std::string& world) {
     const auto races=dialogs::race_options.find(world);
     const bool any=(boxes!=containers::boxes.end() && !boxes->second.empty())
         || (passwords!=dialogs::door_passwords.end() && !passwords->second.empty())
-        || (races!=dialogs::race_options.end() && !races->second.empty()) || challenge_timer::saved(world);
+        || (races!=dialogs::race_options.end() && !races->second.empty()) || challenge_timer::saved(world) || machines::saved(world);
     if(!any) return {};
     wire::Writer out;
     out.u32(world_extension_version);
@@ -36,6 +36,7 @@ inline wire::Bytes write_world(const std::string& world) {
         for(const auto& [index,value]:races->second) { out.u16(uint16_t(index)); out.u8(value); }
     // Optional sections follow, each behind a tag byte.
     if(challenge_timer::saved(world)) { out.u8('C'); challenge_timer::write(out,world); }
+    if(machines::saved(world)) { out.u8('M'); machines::write(out,world); }
     return std::move(out.data);
 }
 // Parses fully before returning the commit, so a bad file changes nothing.
@@ -44,6 +45,7 @@ inline std::function<void()> read_world(const std::string& world,const wire::Byt
     std::map<unsigned,std::string> passwords;
     std::map<unsigned,uint8_t> races;
     std::map<unsigned,challenge_timer::Timer> challenges;
+    std::map<unsigned,machines::Words> machine_words;
     if(!data.empty()) {
         wire::Reader in(data);
         check(in.u32()==world_extension_version);
@@ -69,12 +71,15 @@ inline std::function<void()> read_world(const std::string& world,const wire::Byt
         for(auto n=in.u32();n;--n) { check(passwords.size()<6000); const auto i=index(); check(passwords.emplace(i,in.str16()).second); }
         for(auto n=in.u32();n;--n) { check(races.size()<6000); const auto i=index(); check(races.emplace(i,in.u8()).second); }
         while(in.pos<in.size) {
-            check(in.u8()=='C' && challenges.empty());
-            challenges=challenge_timer::read(in);
+            const auto tag=in.u8();
+            if(tag=='C' && challenges.empty()) challenges=challenge_timer::read(in);
+            else if(tag=='M' && machine_words.empty()) machine_words=machines::read(in);
+            else check(false);
         }
         in.end();
     }
-    return [world,boxes=std::move(boxes),passwords=std::move(passwords),races=std::move(races),challenges=std::move(challenges)]() mutable {
+    return [world,boxes=std::move(boxes),passwords=std::move(passwords),races=std::move(races),challenges=std::move(challenges),machine_words=std::move(machine_words)]() mutable {
+        machines::restore(world,machine_words);
         // Warm-up clocks restart as already elapsed (placed=0).
         if(boxes.empty()) containers::boxes.erase(world); else containers::boxes[world]=std::move(boxes);
         if(passwords.empty()) dialogs::door_passwords.erase(world); else dialogs::door_passwords[world]=std::move(passwords);

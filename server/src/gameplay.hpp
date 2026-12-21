@@ -68,8 +68,10 @@ struct Result {
     // and a picked-up object (camera log).
     std::vector<std::string> sounds, bubbles;
     bool weather_changed=false;
-    uint16_t broken=0; int broken_index=-1;
+    uint16_t broken=0; int broken_index=-1, placed_index=-1; // foreground tile broken or placed
     uint16_t picked_item=0; unsigned picked_amount=0;
+    // Credits earned by the edit: 'q' Epic Quest, 'a' achievement, 'e' egged (world_effects.hpp).
+    std::vector<std::pair<char,int>> credits;
 };
 inline wire::Bytes tile_change(uint8_t subtype,int x,int y,uint32_t value,int32_t actor=-1) {
     auto b=wire::update(subtype,{},actor,0);
@@ -150,10 +152,14 @@ struct World {
         // Special weather machines (asm 5b12f8): one of each item id per world.
         if((action==81 || action==89) && std::count(foreground.begin(),foreground.end(),item))
             return "``You can only have one "+name_of(item)+" in a world.";
-        static constexpr uint16_t one_per_world[]={3750,4758,4992,3616,3072,2072};
-        if(std::find(std::begin(one_per_world),std::end(one_per_world),item)!=std::end(one_per_world)
-           && std::count(foreground.begin(),foreground.end(),item))
-            return "``You can only have one "+name_of(item)+" in a world.";
+        static constexpr std::pair<uint16_t,const char*> one_per_world[]={ // HandleTileChangeRequest asm 5b5476..5b5e00
+            {3616,"This world already has a `$Guardian Pineapple`` somewhere on it, installing two would be dangerous!"},
+            {4758,"This world already has a `$Mini-Mod`` somewhere on it, two of them would just argue about the rules!"},
+            {4992,"This world already has an `$Antigravity Generator``, two of them would launch everybody into space!"},
+            {3750,"This world already has a `$Ghost Charm`` somewhere on it, installing two would be dangerous!"},
+            {2072,"This world already has a `$Xenonite Crystal`` somewhere on it. Don't irradiate your friends!"},
+            {3072,"This world already has a `$Firehouse`` somewhere on it. It's as fire-safe as you can get!"}};
+        for(const auto& [id,text]:one_per_world) if(item==id && std::count(foreground.begin(),foreground.end(),item)) return text;
         if(item==1436 && std::count(foreground.begin(),foreground.end(),uint16_t(1436))>=8)
             return "This world already has 8 `$Security Cameras``, that's the limit!";
         return builder_lock_problem(index,user,false);
@@ -188,9 +194,11 @@ struct World {
     inline static bool (*harvest_special)(World&,Result&,int,int,uint16_t,unsigned&,bool&)=nullptr;
     // Smashed blocks with their own drops (true = nothing else drops), provider yields
     // (true = already handed out) and splices that need more than a recipe (result seed or 0).
-    inline static bool (*break_special)(World&,Result&,int,int,uint16_t,const wire::Bytes&)=nullptr;
+    inline static bool (*break_special)(World&,Result&,int,int,uint16_t)=nullptr;
     inline static bool (*provider_special)(World&,Result&,int,int,uint16_t,uint16_t&,unsigned&)=nullptr;
     inline static uint16_t (*splice_special)(World&,Result&,uint16_t,uint16_t,size_t,bool known)=nullptr;
+    // What stood on the foreground broken last: flags, extra data and running clock.
+    uint16_t broken_flags=0; wire::Bytes broken_extra; uint32_t broken_clock=0;
     std::map<std::pair<uint16_t,uint16_t>,uint16_t> splice_recipes{{{5,15},381}};
     void load_wiki_splice_recipes(const std::vector<std::string>& names) {
         decltype(splice_recipes) loaded;
@@ -289,12 +297,14 @@ struct World {
     // Current weather (World+0x78), sent with OnSetCurrentWeather; `weather` is the base.
     uint16_t current_weather=0;
     // Extras whose u32 the client keeps counting (TileExtra::GetGrowth @00796290):
-    // Giving Tree 28 counts up at byte 2; Steam Engine 38 and Fossil Prep 50 count down at byte 1.
+    // Giving Tree 28 counts up at byte 2; Forge 27, Steam Engine 38 and Fossil Prep 50 count down at byte 1.
     struct Timed { uint64_t since=0; uint32_t base=0; };
     std::map<size_t,Timed> timed;
     static std::optional<std::pair<size_t,bool>> timed_layout(const wire::Bytes& e) {
         if(e.size()==7 && e[0]==28) return std::make_pair(size_t(2),false);
-        if(e.size()==5 && (e[0]==38 || e[0]==50)) return std::make_pair(size_t(1),true);
+        if(e.size()==5 && (e[0]==27 || e[0]==38 || e[0]==50)) return std::make_pair(size_t(1),true);
+        if(e.size()==6 && e[0]==26) return std::make_pair(size_t(2),false); // Solar Collector
+        if(e.size()==5 && e[0]==57) return std::make_pair(size_t(1),false); // Geiger Charger
         return {};
     }
     uint32_t timed_value(size_t index,uint64_t now) const {
@@ -335,7 +345,20 @@ struct World {
     std::optional<wire::Bytes> initial_extra(uint8_t action,size_t index) const {
         wire::Writer e(32);
         switch(action) {
-            case 40: e.u8(10); e.u8(0x7f); break;                                     // Achievement Block, nothing etched
+            case 40: e.u8(10); e.u32(0); e.u8(0x7f); break;                           // Achievement Block, blank
+            case 54: e.u8(18); e.u8(0); e.u32(0); break;                              // Xenonite Crystal, nothing forced or blocked
+            case 63: e.u8(25); e.u8(0); e.u32(0); break;                              // Fish Tank Port
+            case 66: e.u8(27); e.u32(0); break;                                       // Forge, degrees
+            case 65: e.u8(26); e.u8(0x18); e.u32(0); break;                           // Solar Collector, planting and splicing
+            case 76: e.u8(35); e.u32(0); e.str16(""); break;                          // Art Canvas
+            case 77: e.u8(36); e.str16(""); e.u32(0); e.u32(0); e.u32(0); break;      // Battle Pet Cage
+            case 87: e.u8(47); e.str16(""); e.u32(0); e.u8(0); break;                 // fish mount
+            case 88: e.u8(48); e.str16(""); for(int n=0;n<4;++n) e.u32(0); e.u16(0); e.u16(0); e.u16(0); e.u32(0); break; // portrait
+            case 93: e.u8(52); break;                                                 // Howler, settings stay here
+            case 92: e.u8(51); break;                                                 // DNA Processor, contents stay here
+            case 99: e.u8(56); e.str16(""); e.u32(100); break;                        // Audio Gear and Racks
+            case 100: e.u8(57); e.u32(0); break;                                      // Geiger Charger
+            case 103: case 104: case 105: case 106: e.u8(60); e.u32(0); e.u8(uint8_t(action-103)); break; // Balloon-O-Matic, team
             case 50: e.u8(7); e.str16(""); e.str16(""); e.str16(""); e.u8(0); break;   // security camera
             case 67: e.u8(28); e.u8(0); e.u32(0); e.u8(0); break;                    // Giving Tree
             case 68: e.u8(29); break;                                                 // Giving Tree Stump
@@ -907,6 +930,7 @@ struct World {
                     auto& flags=fixture_tiles[index].flags;
                     flags^=64;
                     if(fg==598) r.messages.push_back((flags&64)?"Dragon Gate opened.":"Dragon Gate closed.");
+                    if(fg==4992) r.broadcasts.push_back((flags&64)?"`2Antigravity enabled!``":"`4Antigravity disabled!``"); // 005b21c5
                     // asm 5b2173: only the Signal Jammer reports its state, to the puncher.
                     if(fg==226) r.messages.push_back((flags&64)?"Signal jammer enabled. This world is now `4hidden`` from the universe."
                                                                 :"Signal jammer disabled.  This world is `2visible`` to the universe.");
@@ -924,8 +948,9 @@ struct World {
             const uint16_t broken=layer;
             const bool exposed_fossil=&layer==&fg && broken<item_actions.size() && item_actions[broken]==90
                 && fixture_tiles.count(index) && (fixture_tiles.at(index).flags&0x40);
-            wire::Bytes broken_extra;
-            if(const auto tile=fixture_tiles.find(index); &layer==&fg && tile!=fixture_tiles.end()) broken_extra=tile->second.extra;
+            broken_flags=0; broken_extra.clear(); broken_clock=timed_value(index,now);
+            if(const auto old=fixture_tiles.find(index); &layer==&fg && old!=fixture_tiles.end()) { broken_flags=old->second.flags; broken_extra=old->second.extra; }
+            const bool front=&layer==&fg;
             layer=0;
             if(&layer==&fg) { provider_tiles.erase(index); timed.erase(index); r.broken=broken; r.broken_index=int(index); }
             // asm 5b26dc: breaking the machine that set the current weather clears it.
@@ -954,7 +979,7 @@ struct World {
                 // SpawnObjectFromDestroyedTile @59d7e0: an exposed fossil rock drops one Fossil only.
                 spawn_scattered(r,x,y,3936,1);
                 fresh_fossils.insert(last_uid);
-            } else if(break_special && break_special(*this,r,x,y,broken,broken_extra)) {
+            } else if(front && break_special && break_special(*this,r,x,y,broken)) {
                 r.xp=break_xp(broken);
             } else {
                 smash_rewards(r,x,y,broken);
@@ -1123,7 +1148,10 @@ struct World {
                 case 17: case 18: case 21: case 22: case 23: case 24: case 25:
                 case 28: case 29: case 36: case 136:
                 case 27: case 35: case 41: case 50: case 67: case 68: case 69: case 70: case 71:
-                case 79: case 81: case 82: case 84: case 89: case 90: case 91: case 97: case 98: break;
+                case 79: case 81: case 82: case 84: case 89: case 90: case 91: case 97: case 98:
+                // display_tiles.hpp and machines.hpp
+                case 40: case 54: case 58: case 63: case 65: case 66: case 76: case 77: case 87: case 88: case 92: case 93: case 99: case 100:
+                case 103: case 104: case 105: case 106: break;
                 default: r.event="REJECT place: item requires special gameplay"; return r;
             }
             if(const auto problem=placement_problem(index,uint16_t(item),user); !problem.empty()) {
@@ -1158,6 +1186,7 @@ struct World {
                 r.packets.push_back(lock_update(index,now));
             }
             r.inventory_changed=true;
+            if(&layer==&fg) r.placed_index=int(index);
             r.event="PLACE item="+std::to_string(item)+" tile="+std::to_string(x)+","+std::to_string(y);
         }
         return r;

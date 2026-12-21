@@ -32,9 +32,12 @@ static void seasonal_test() {
     a.x=10*32; a.y=20*32-14;
     room().game.foreground[2111]=2;
     a.inventory.add(611,200);
-    check(tile_action(&pa,a,611,11,20) && room().game.foreground[2011]==610 && egg_size(2011)==0 && tile_action(&pa,a,611,11,20) && egg_size(2011)==1,"growing egg");
-    check(egg_prize(99)==0 && egg_prize(250)==0x1210 && egg_prize(999)==0x60e && egg_prize(1000)==0x610,"egg prizes");
-    { gameplay::Result r; deferred.clear(); check(broke(room().game,r,11,20,610,{15,0xe8,3,0,0}) && deferred.size()==1 && room().game.drops.size()==1,"full egg"); room().game.drops.clear(); deferred.clear(); }
+    const auto eggs=[] { const auto& e=room().game.fixture_tiles[2011].extra; return e.size()==5 && e[0]==15?int(wire::at32(e.data()+1)):-1; };
+    check(world_effects::tile(&pa,a,611,11,20) && room().game.foreground[2011]==610 && eggs()==0 && world_effects::tile(&pa,a,611,11,20) && eggs()==1,"growing egg");
+    const auto prize=[](uint32_t n) { return world_effects::egg_prize(n,[](int k) { return side::random(k); }); };
+    check(prize(99)==0 && prize(250)==0x1210 && prize(999)==0x60e && prize(1000)==0x610,"egg prizes");
+    { gameplay::Result r; auto& g=room().game; g.broken_extra={15,0xe8,3,0,0};
+      check(world_effects::egg_drops(g,r,11,20,610) && r.credits.size()==1 && g.drops.size()==1,"full egg"); g.drops.clear(); }
 
     // Growganoth: a fixed swap, an ordinary offering and a refusal.
     check(growganoth::judge(0x726,1,250).gifts[0].first==0x7ae && !growganoth::judge(0x7ae,1,250).taken && !growganoth::judge(0x7aa,1,5).taken
@@ -56,7 +59,7 @@ static void seasonal_test() {
     { gameplay::Result r; auto& g=room().game; g.foreground[1130]=172;
       check(features::splice(g,r,189,53,1030,true)==0,"no shaft");
       for(size_t i=2;i<7;++i) g.background[1030+i*100]=1322;
-      check(features::splice(g,r,53,189,1030,true)==2867 && deferred.size()==1,"Wizard's Staff splice"); deferred.clear(); }
+      check(features::splice(g,r,53,189,1030,true)==2867,"Wizard's Staff splice"); }
 
     // Achievement Blocks show only designs their owner earned; lists hide later steps.
     b.progress.achievements[0]=achievements::earned; b.progress.achievements[1]=250;

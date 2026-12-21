@@ -306,7 +306,7 @@ inline bool tile(ENetPeer* peer,Session& s,uint32_t tool,uint32_t x,uint32_t y,u
     if(tool==nuclear_fuel) {
         if(!s.inventory.quantity(nuclear_fuel)) return false;
         const auto t=g.fixture_tiles.find(index);
-        const bool heated=(fg==forge || fg==engine) && t!=g.fixture_tiles.end() && t->second.extra.size()==5 && t->second.extra[0]==38;
+        const bool heated=(fg==forge || fg==engine) && t!=g.fixture_tiles.end() && t->second.extra.size()==5 && (t->second.extra[0]==27 || t->second.extra[0]==38);
         if(!heated) { bubble(peer,s,"`4I can't use Nuclear Fuel there!``"); return true; }
         const auto degrees=g.timed_value(index,now);
         if(degrees>1900) { bubble(peer,s,"`4Yikes, that is plenty hot already!``"); return true; }

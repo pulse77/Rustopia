@@ -123,53 +123,7 @@ inline void set_egg(size_t tile,uint32_t size) {
     t.extra={egg_extra,uint8_t(size),uint8_t(size>>8),uint8_t(size>>16),uint8_t(size>>24)};
     t.flags=uint16_t((t.flags&~0xe000)|1);
 }
-// OnTryingToUseASeedOnSomething @005a5400: a Magic Egg starts or grows a Bunny Egg.
-inline bool use_egg(ENetPeer* peer,Session& s,size_t tile,uint16_t seed) {
-    auto& g=consumable_items::game();
-    const auto fg=g.foreground[tile];
-    if(fg==bunny_egg && seed!=magic_egg) { side::bubble(peer,s.id,"Only Magic Eggs can be added to a Bunny Egg!"); return true; }
-    if(seed!=magic_egg || (fg && fg!=bunny_egg)) return false;
-    if(!consumable_items::access(s,tile)) return false; // the ordinary edit reports the lock
-    if(fg==bunny_egg) {
-        const auto size=egg_size(tile);
-        if(size>999) { side::bubble(peer,s.id,"That egg can't get any bigger!"); return true; }
-        if(!s.inventory.remove(magic_egg,1)) return true;
-        set_egg(tile,size+1);
-    } else {
-        const auto below=tile/100<59?g.foreground[tile+100]:uint16_t(0);
-        if(below>=g.item_collision.size() || !g.item_collision[below]) return false; // the ordinary edit refuses: needs ground
-        if(!s.inventory.remove(magic_egg,1)) return true;
-        consumable_items::set_tile(tile,bunny_egg); set_egg(tile,0);
-    }
-    consumable_items::publish(tile);
-    side::send_inventory(peer,s);
-    fx(fg?0x42:0x43,px(tile),py(tile));
-    return true;
-}
-// BreakBunnyEgg @005ecff0; random_range is RandomRange with an exclusive end.
-inline uint16_t egg_prize(uint32_t size) {
-    if(size<100) return 0;
-    if(size<200) return uint16_t(0x1fe + 2*side::random_range(0,7));
-    if(size<300) return 0x1210;
-    if(size<400) return side::random(100)<5?0x26a:0x268;
-    if(size<500) return 0x60c;
-    if(size<600) { static const uint16_t rows[]={0x1f6,500,0x1f2,0x1fc}; return rows[side::random(4)]; }
-    if(size<700) { static const uint16_t rows[]={0x20c,0x1f8,0x1fa}; return rows[side::random(3)]; } // equal odds [I]
-    if(size<800) return uint16_t(0x612+2*side::random_range(0,7));
-    if(size<900) return 0x9fe;
-    if(size<1000) return 0x60e;
-    return 0x610;
-}
-inline void break_egg(gameplay::World& g,gameplay::Result& r,int x,int y,uint32_t size) {
-    r.packets.push_back(consumable_effects::effect_packet(0x43,float(x*32+16),float(y*32+16),0,0));
-    if(const auto prize=egg_prize(size)) {
-        g.spawn_scattered(r,x,y,prize,1);
-        if(size>=1000) deferred.push_back([](ENetPeer*,Session& s) { credit(s,62,1,true); });
-    } else if(const auto* s=actor()) {
-        r.packets.push_back(consumable_effects::effect_packet(0x2a,s->x+10,s->y+15,0,0,300));
-        deferred.push_back([](ENetPeer*,Session& who) { mod_of(who,874,40); });
-    }
-}
+// Growing and breaking Bunny Eggs is in world_effects.hpp.
 // EasterGetEggFromBasket @005ed410.
 inline void basket_reward(ENetPeer* peer,Session& s) {
     const auto egg=uint16_t(side::random(1000)<2?0x9fa:0x9f0+2*side::random(5));
@@ -383,8 +337,7 @@ inline void harvested(gameplay::World& g,gameplay::Result& r,int x,int y,uint16_
 }
 
 // ---- smashed blocks: SpawnObjectFromDestroyedTile @0059d7e0; true = nothing else drops ----
-inline bool broke(gameplay::World& g,gameplay::Result& r,int x,int y,uint16_t block,const wire::Bytes& extra) {
-    if(block==bunny_egg) { break_egg(g,r,x,y,extra.size()==5 && extra[0]==egg_extra?wire::at32(extra.data()+1):0); return true; }
+inline bool broke(gameplay::World& g,gameplay::Result& r,int x,int y,uint16_t block) {
     if(block==392 || block==3402) {
         g.spawn_scattered(r,x,y,heartstone_contents(),1);
         deferred.push_back([](ENetPeer*,Session& s) { credit(s,57,1,true); });
@@ -394,34 +347,10 @@ inline bool broke(gameplay::World& g,gameplay::Result& r,int x,int y,uint16_t bl
     return false;
 }
 
-// ---- providers: OnPunchedProviderWithFruit @0059c9b0; true = the yield was handed out here ----
-inline bool provider(gameplay::World&,gameplay::Result& r,int x,int y,uint16_t block,uint16_t& yield,unsigned& amount) {
-    const auto* s=actor();
-    unsigned counted=amount;
-    bool done=false;
-    if(block==928) { // Science Station: percent table 40, 25, 7, 13, 0, 16
-        static const int table[]={40,25,7,13,0,16};
-        int roll=side::random(101), i=0;
-        while(i<5 && roll>=table[i]) roll-=table[i++];
-        yield=uint16_t(i==4?0x392:0x392+2*i);
-    } else if(block==1636) { // Awkward Friendly Unicorn
-        static const Choice rows[]={{0x134,1000},{0x132,1000},{0x168,1000},{0x2d8,1000},{0xb96,1000},{0x66e,400},{0x66c,200},{0x66a,200},{0x666,10},{0x668,10},{0xa16,10},{0xc7e,5},{0xdc4,100}};
-        yield=pick(rows); amount=counted=1;
-        if(yield==0xa16) deferred.push_back([](ENetPeer* peer,Session& who) { quests::epic(peer,who,20); });
-    } else if(yield==0xb62) {
-        static const Choice rows[]={{0xb62,500},{0xbc4,400},{0xbc6,300},{0xbc8,200},{0xbca,100}};
-        yield=pick(rows);
-    } else if(yield==0xf32 && s && s->clothing[5]==0xf4a) { amount*=2; counted=amount; r.sounds.push_back("audio/ch_slash.wav"); }
-    else if(block==1008) { // ATM Machine: the gems go to the player
-        if(side::random(100)==0) {
-            amount=100;
-            r.packets.push_back(consumable_effects::effect_packet(0x1d,float(x*32+16),float(y*32+16),0,0));
-            r.sounds.push_back("audio/cash_register.wav");
-        }
-        counted=1;
-        if(s) { r.gems+=amount; done=true; }
-    }
-    deferred.push_back([counted](ENetPeer*,Session& who) { event(who,{38,39,40},counted); });
+// ---- providers: the yields are in hoards.hpp; true = handed out there ----
+inline bool provider(gameplay::World& g,gameplay::Result& r,int x,int y,uint16_t block,uint16_t& yield,unsigned& amount) {
+    const bool done=hoards::provider(g,r,x,y,block,yield,amount);
+    deferred.push_back([counted=done?1u:amount](ENetPeer*,Session& who) { event(who,{38,39,40},counted); });
     return done;
 }
 
@@ -485,7 +414,6 @@ inline bool tile_action(ENetPeer* peer,Session& s,uint32_t held,int x,int y) {
     if(held==calendar) return place(peer,s,calendar,tile,{9,0,0,0,0});
     if(held==blarney_stone) return place(peer,s,blarney_stone,tile,{});
     if(held==18 && fg==calendar && consumable_items::access(s,tile)) return open_calendar(peer,s,tile,holidays::local_date());
-    if(held<=65535 && side::item_action(uint16_t(held))==19 && s.inventory.quantity(uint16_t(held))) return use_egg(peer,s,tile,uint16_t(held));
     return false;
 }
 inline bool activate(ENetPeer* peer,Session& s,unsigned x,unsigned y) {

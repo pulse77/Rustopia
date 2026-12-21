@@ -168,6 +168,9 @@ static void side_on_leave(ENetPeer*,Session&);
 static void families_on_enter(ENetPeer*,Session&);
 static void families_on_leave(ENetPeer*,Session&);
 namespace challenge_timer { inline void left(const Session&); }
+static void displays_on_leave(Session&);
+static void machines_on_enter(ENetPeer*,Session&);
+static void machines_on_leave(Session&);
 static void families_camera_drop(const Session&,unsigned,unsigned);
 static void side_on_death(Session&);
 static bool side_use_door(ENetPeer*,Session&,unsigned);
@@ -205,6 +208,8 @@ static void leave_players(ENetPeer* peer) {
     if(found==room().players.end()) return;
     side_on_leave(peer,*found->second);
     families_on_leave(peer,*found->second);
+    displays_on_leave(*found->second);
+    machines_on_leave(*found->second);
     challenge_timer::left(*found->second);
     auto id=found->second->id;
     found->second->world_name.clear();
@@ -356,6 +361,7 @@ static void transfer(ENetPeer* peer,Session& s,std::string name,std::string door
     side_on_enter(peer,s);
     growch_on_enter(peer);
     families_on_enter(peer,s);
+    machines_on_enter(peer,s);
     log("PLAYER_JOIN id="+std::to_string(s.id)+" players="+std::to_string(room().players.size()));
 }
 static bool lock_reach(const Session& s,int x,int y) {
@@ -756,7 +762,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
     if(subtype==7 && s.phase==Phase::world && n==60) {
         const auto x=wire::at32(p+48),y=wire::at32(p+52);
         if(room().game.foreground[size_t(y*100+x)]==6 && social::near_tile(s,x,y)) world_menu(peer,s);
-        else if(!dialogs::activate(peer,s,x,y) && !families::activate(peer,s,x,y) && !adventure::activate(peer,s,int(x),int(y)) && !challenge_timer::activate(peer,s,x,y) && !steam::activate(peer,s,x,y) && !growch::activate(peer,s,x,y) && !late::activate(peer,s,x,y)) social::activate(peer,s,x,y);
+        else if(!hoards::activate(peer,s,x,y) && !dialogs::activate(peer,s,x,y) && !families::activate(peer,s,x,y) && !adventure::activate(peer,s,int(x),int(y)) && !challenge_timer::activate(peer,s,x,y) && !steam::activate(peer,s,x,y) && !growch::activate(peer,s,x,y) && !late::activate(peer,s,x,y)) social::activate(peer,s,x,y);
         return;
     }
     if(subtype==10 && s.phase==Phase::world && n==60) {
@@ -778,7 +784,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
         say(peer,"This fixture world has NOPUNCH enabled."); return;
     }
     if(subtype==3 && n==60 && s.phase==Phase::world && challenge_timer::tile(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52))) return;
-    if(subtype==3 && n==60 && s.phase==Phase::world && (cooking::tile(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52))
+    if(subtype==3 && n==60 && s.phase==Phase::world && (tiles_machines::tile(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52)) || displays::tile(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52)) || cooking::tile(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52))
         || steam::tile(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52)) || families::tile(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52)))) return;
     if(subtype==3 && n==60 && s.phase==Phase::world && side::tile_action(peer,s,wire::at32(p+24),int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)))) return;
     if(subtype==3 && n==60 && s.phase==Phase::world && social::tile_tool(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52),wire::at32(p+16)&16)) return;
@@ -842,6 +848,8 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
         }
         if(result.xp) gain_xp(peer,s,result.xp);
         families::after_edit(peer,s,result);
+        displays::after_edit(peer,s,result);
+        tiles_machines::after_edit(peer,s,result);
         challenge_timer::after_edit(s,result);
         late::after_edit(peer,s,result);
         progress::after_result(peer,s,result);

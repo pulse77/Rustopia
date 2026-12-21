@@ -89,41 +89,6 @@ inline std::string achievement_list(const Session& s) {
     }
     return out+"add_spacer|small|\nend_dialog|alist||Back|\n";
 }
-// OnRequestDialogAchievementEdit @006224f0 and HandleAchieveReply @00612250.
-inline bool may_etch(const Session& s) {
-    const auto owner=room().game.world_owner();
-    return (owner && *owner==int32_t(s.user_id())) || moderation::is_mod(s);
-}
-inline void block_dialog(ENetPeer* peer,Session& s,int x,int y) {
-    if(!may_etch(s)) { side::bubble(peer,s.id,"An `5Achievement Block`` can only be etched by the owner of this world. (Requires `5World Lock``)"); return; }
-    std::string out="set_default_color|`o\nadd_label_with_icon|big|`w"+side::item_name(achievement_block)+"``|left|"+std::to_string(achievement_block)
-        +"|\nadd_textbox|Which design do you want to etch into the block? (Tap the icon)|left|\n";
-    bool any=false;
-    for(const auto& a:store_data::achievements) if(has(s,a.id)) {
-        any=true;
-        out+=std::string("add_achieve_button|")+a.name+"|Earned for "+a.description+"|left|"+std::to_string(a.id)+"|\n";
-    }
-    if(!any) out+="add_spacer|small|\nadd_textbox|(`4Oops, you haven't earned any achievements yet, come back later!``)|left|\n";
-    social::dialog(peer,out+"embed_data|tilex|"+std::to_string(x)+"\nembed_data|tiley|"+std::to_string(y)+"\nend_dialog|achieve_reply|Cancel|Clear It|\n");
-}
-inline void etch(ENetPeer* peer,Session& s,const Fields& f) {
-    const auto x=field(f,"tilex"), y=field(f,"tiley"), button=field(f,"buttonClicked");
-    if(!side::digits(x,2) || !side::digits(y,2) || std::stoi(y)>=60) return;
-    const auto tile=size_t(std::stoi(y)*100+std::stoi(x));
-    auto& g=room().game;
-    if(g.foreground[tile]!=achievement_block) { side::bubble(peer,s.id,"I was looking at something but now it's gone.  Magic is real!"); return; }
-    if(!may_etch(s)) { side::bubble(peer,s.id,"Only the owner of the `$World Lock`` can etch these blocks."); return; }
-    int id=no_achievement;
-    if(!button.empty()) {
-        if(!side::digits(button,2) || !has(s,std::stoi(button))) return;
-        id=std::stoi(button);
-    }
-    auto& t=g.fixture_tiles[tile];
-    t.extra={achievement_extra,uint8_t(id)}; t.flags|=1;
-    consumable_items::publish(tile);
-    room().dirty=true;
-    side::bubble(peer,s.id,id==no_achievement?"`5Achievement Block`` cleared.":"Block etched.");
-}
 // ToggleClothing @005667d0: the vampire and Cupid costumes.
 inline void costumes(ENetPeer*,Session& s) {
     const auto& c=s.clothing;
@@ -349,48 +314,16 @@ inline void got_punched(ENetPeer* peer,Session& victim,uint32_t by) {
 }
 
 // ---- chests: SpawnObjectFromDestroyedTile @0059d7e0, items of type 5 ----
-// TreasureHoard @005f2210 and LockesMysteryBox @008d05c0. True = nothing else drops.
+// The prize blocks are in hoards.hpp; any other chest gives gems. True = nothing else drops.
 inline bool chest(gameplay::World& g,gameplay::Result& r,int x,int y,uint16_t block) {
     if(side::item_action(block)!=5) return false;
-    uint16_t got=0;
-    if(block==2478) {
-        static const Choice rows[]={{0x9a8,10},{0x9a6,10},{0x9aa,10},{0x9a2,10},{0x9a4,10},{2,500},{0xeae,10}};
-        got=pick(rows);
-        if(got==2) { // GetRandomItem(-1,1,70): any item of rarity 1-70
-            const auto count=int(std::min(g.item_rarity.size(),g.item_actions.size()));
-            for(int n=0;n<10000;++n) {
-                const auto id=uint16_t(side::random(count)&~1);
-                const auto rarity=g.rarity_of(id);
-                if(rarity<1 || rarity>70 || (g.item_flags[id]&(gameplay::World::dropless|gameplay::World::permanent))) continue;
-                got=id; break;
-            }
-        }
-    } else if(block==3604) {
-        static const Choice rows[]={{112,200},{0xdf6,200},{0x33c,200},{0xe14,100},{0xdfe,100},{0x106,100},{0x33a,100},{0xafc,100},{0xe16,100},{0x7d2,1}};
-        got=pick(rows);
-        if(got==112) { g.spawn_gems(r,x,y,unsigned(side::random_range(50,200))); return true; }
-        if(got==0xe16) deferred.push_back([](ENetPeer* peer,Session& s) { quests::epic(peer,s,14); });
-    } else if(block==3608) { g.spawn_scattered(r,x,y,3610,unsigned(side::random(4)+1)); return true; }
-    else { g.spawn_gems(r,x,y,unsigned(side::random(std::max(1,int(g.rarity_of(block))))+1)); return true; }
-    g.spawn_scattered(r,x,y,got,1);
+    g.spawn_gems(r,x,y,unsigned(side::random(std::max(1,int(g.rarity_of(block))))+1));
     return true;
 }
-// OnTryingToUseASeedOnSomething @005a5400: the Wizard's Staff over an Orange Block and five
-// rows of Cliffside background, the Shifting Scroll over lava, then the pineapples.
+// OnTryingToUseASeedOnSomething @005a5400: the hidden splices of hoards.hpp, then the pineapples.
 inline uint16_t splice(gameplay::World& g,gameplay::Result& r,uint16_t a,uint16_t b,size_t tile,bool known) {
-    const auto pair=[&](uint16_t x,uint16_t y) { return (a==x && b==y) || (a==y && b==x); };
-    const auto at=[&](size_t rows) { return tile+rows*100<6000?tile+rows*100:size_t(5999); };
-    if(pair(189,53) && g.foreground[at(1)]==172) {
-        bool shaft=true;
-        for(size_t i=2;i<7;++i) shaft=shaft && tile+i*100<6000 && g.background[at(i)]==1322;
-        if(shaft) {
-            deferred.push_back([](ENetPeer* peer,Session& s) { quests::epic(peer,s,5); });
-            return 2867;
-        }
-    }
-    if(known) return 0;
-    if(pair(2035,3) && (g.foreground[at(1)]==4 || g.foreground[at(1)]==1630)) return 2917;
-    return pineapples::splice(g,r,a,b,tile);
+    if(const auto hidden=hoards::splice(g,r,tile,a,b)) return hidden;
+    return known?uint16_t(0):pineapples::splice(g,r,a,b,tile);
 }
 
 // ---- hooks ----
@@ -401,7 +334,6 @@ inline bool tile_action(ENetPeer* peer,Session& s,uint32_t held,int x,int y) {
     if(!within_reach(s,x,y)) return false;
     const auto tile=size_t(y*100+x);
     const auto fg=room().game.foreground[tile];
-    if(fg==achievement_block && held==32) { block_dialog(peer,s,x,y); return true; }
     if(side::item_action(fg)==42) { // the World Rankings scoreboard, undamaged (ActivateSpecialTile @005a3fa0)
         const auto d=room().game.damage.find(tile);
         if(held==32 || d==room().game.damage.end() || d->second.expires<=side::now_ms()) rankings(peer);
@@ -421,7 +353,6 @@ inline bool handle_text(ENetPeer* peer,Session& s,const std::string& which,const
     else if(which=="sdbrespond") sdb_visit(peer,s,f);
     else if(which=="popup" && field(f,"buttonClicked")=="alist") social::dialog(peer,achievement_list(s));
     else if(which=="alist") social::self_menu(peer,s); // HandleViewingAchievementsReply @0062e300
-    else if(which=="achieve_reply") etch(peer,s,f);
     else if(which=="ranking" || which=="votwlist") ranking_button(peer,f);
     else if(which=="toprated") rated_reply(peer,f);
     else if(which=="gazette") { if(field(f,"buttonClicked")=="rules") rules(peer); }  // HandleGazetteItem @006132d0
@@ -439,38 +370,10 @@ inline bool activate_item(ENetPeer* peer,Session& s,uint32_t id) {
     social::dialog(peer,"set_default_color|`o\nend_dialog|profile|Cancel|OK|\n");
     return true;
 }
-// HandleTileActivateRequest @00598450: a Crystal Gate to KILIMA:OKAVANGO in a world starting with Y.
-inline bool use_door(ENetPeer* peer,Session& s,unsigned index) {
-    auto& g=room().game;
-    if(index>=6000 || g.foreground[index]!=crystal_gate || travel::world()[0]!='Y') return false;
-    const auto info=room().specials.find(index);
-    if(info==room().specials.end() || info->second.target!="KILIMA:OKAVANGO") return false;
-    room().specials.erase(info);
-    consumable_items::set_tile(index,0);
-    fx(0x61,px(index),py(index));
-    gameplay::Result r;
-    g.spawn_drop(r,int(index%100),int(index/100),0xf4c,4);
-    for(const auto& packet:r.packets) consumable_items::all(packet);
-    consumable_items::publish(index);
-    room().dirty=true;
-    quests::epic(peer,s,4);
-    side::bubble(peer,s.id,"I knew it!!");
-    call_target(peer,s.id,{V::str("OnSetFreezeState"),V::sint(0)});
-    return true;
-}
 inline void after_edit(ENetPeer*,Session& s,const gameplay::Result& r) {
     const auto starts=[&](const char* text) { return r.event.rfind(text,0)==0; };
     if(starts("PLACE area lock") || starts("PLACE world lock")) credit(s,24,1,true);
     if(starts("PLACE world lock")) credit(s,26,1,true);
-    // HandleTileChangeRequest @005b2b11: breaking the world lock clears every Achievement Block.
-    if(r.broken_index>=0 && gameplay::World::is_world_lock(r.broken)) {
-        auto& g=room().game;
-        for(size_t i=0;i<g.foreground.size();++i) if(g.foreground[i]==achievement_block) {
-            g.fixture_tiles[i].extra={achievement_extra,no_achievement}; g.fixture_tiles[i].flags|=1;
-            consumable_items::publish(i);
-        }
-    }
-    if(starts("SPLICE seeds=2037,") || (starts("SPLICE ") && r.event.find(",2037 ")!=std::string::npos)) credit(s,79,1,true);
 }
 inline void lock_shared(Session& s) { credit(s,25,1,true); }                      // AcceptLockRequest @00534100
 inline void lock_bought(Session& s) { credit(s,24,1,true); credit(s,26,1,true); } // ChangeWorldLockOwner @005a1e00

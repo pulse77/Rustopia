@@ -129,6 +129,7 @@ static void send_bytes(ENetPeer* peer, const wire::Bytes& bytes) {
 #include "side_systems_test.hpp"
 #include "dialogs_test.hpp"
 #include "families_test.hpp"
+#include "tiles_machines_test.hpp"
 
 static std::string capture_context(const Session& s) {
     const auto inventory = s.inventory.serialize();
@@ -346,7 +347,7 @@ int main(int argc, char** argv) {
             if(options.data_dir.empty()) options.data_dir=(base/"GrowtopiaRewrite/server").string();
         }
     } catch (const std::exception& e) { std::cerr << e.what() << '\n'; usage(); return 1; }
-    if(options.self_test) { transport_test(); world_store_test(); player_store_test(); side_self_test(); if(int failed=self_test()) return failed; if(int failed=dialogs_test()) return failed; return families_test(); }
+    if(options.self_test) { transport_test(); world_store_test(); player_store_test(); side_self_test(); if(int failed=self_test()) return failed; if(int failed=dialogs_test()) return failed; if(int failed=families_test()) return failed; return tiles_machines_test(); }
     wire::Items items;
     try {
         if(!options.assets_path.empty()) {
@@ -364,6 +365,8 @@ int main(int argc, char** argv) {
         if(side::verify_catalog(items.names)) throw std::runtime_error("Side-system item ids do not match the catalog");
         if(families::verify_catalog(items.names)) throw std::runtime_error("Tile-family item ids do not match the catalog");
         if(cooking::verify_catalog(items.names) || spirit_storage::verify_catalog(items.names) || steam::verify_catalog(items.names)) throw std::runtime_error("Cooking or steam item ids do not match the catalog");
+        if(tiles_machines::verify_catalog(items.names)) throw std::runtime_error("Machine item ids do not match the catalog");
+        if(displays::verify_catalog(items.names)) throw std::runtime_error("Display tile item ids do not match the catalog");
         if(challenge_timer::verify_catalog(items.names)) throw std::runtime_error("Challenge item ids do not match the catalog");
         if(item_effects::verify_catalog(items.names)) throw std::runtime_error("Item effect ids do not match the catalog");
         if(growch::verify_catalog(items.names)) throw std::runtime_error("Growch item ids do not match the catalog");

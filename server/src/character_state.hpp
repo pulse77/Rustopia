@@ -49,6 +49,8 @@ struct Stats {
     uint8_t punch_fx=0;
     uint32_t flags=0, all_flags=0;
 };
+// The Xenonite Crystal of the current world (world_effects.hpp).
+inline void (*world_powers)(const Session&,Stats&)=nullptr;
 // PlayModManager::GetActiveMods @007f1c90: every slot adds its deltas; High
 // Jump (mod 6) counts once however many jetpacks are worn.
 inline Stats stats(const Session& actor) {
@@ -68,6 +70,7 @@ inline Stats stats(const Session& actor) {
     }
     if(dragoscarf && s.damage_add<1) s.damage_add+=2;   // Dragoscarf
     if(lightning && s.speed<=250.1f) s.speed+=60;       // Lightning Trails
+    if(world_powers) world_powers(actor,s);
     s.flags|=actor.character_flags;
     if(s.speed<=0) s.speed=0.01f;
     s.speed=std::clamp(s.speed,-240.f,430.f);

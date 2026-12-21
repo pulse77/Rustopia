@@ -18,3 +18,6 @@ you find one, and delete it when it is fixed.
 - **Super Duper Broadcast:** `OnSDBroadcast` is not handled, so its box and visit button never show.
 - **Got punched:** the client never sends game packet 0x17 when another player hits it, so
   Deathmatch and the punch effects of worn items do nothing.
+- **Machines and display tiles** (from searching the client source): the tile data of mannequins, portraits, crystals, Xenonite, fish
+  tanks, Forges, Steam Organs and Battle Pet Cages is parsed, but their contents (clothes, faces,
+  cluster colours, fish, heat label, organ notes) are not drawn or played.

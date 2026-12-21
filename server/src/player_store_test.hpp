@@ -20,7 +20,7 @@ inline void player_store_test() {
     source.skin=111;
     source.mock_gems=10;
     source.progress.artifact=410;
-    source.progress.stats[seasonal::blarney]=5;
+    source.progress.stats[seasonal::blarney]=5; source.progress.pet_names[1]="Rex";
     source.progress.quests.legendary=42; source.progress.quests.ring_goal=20000*7+3;
     source.inventory.slots=26;
     check(source.inventory.add(2,100) && source.inventory.add(370,1) && source.inventory.add(410,2));
@@ -30,7 +30,7 @@ inline void player_store_test() {
     check(player_store::load(root,target,500));
     check(target.starter && target.inventory.quantity(2)==100 && target.inventory.quantity(410)==2);
     check(target.clothing[2]==370 && target.skin==111 && target.mock_gems==10 && target.progress.artifact==410 && target.inventory.slots==26);
-    check(target.progress.stats==source.progress.stats && target.progress.quests.legendary==42 && target.progress.quests.ring_goal==20000*7+3);
+    check(target.progress.stats==source.progress.stats && target.progress.pet_names==source.progress.pet_names && target.progress.quests.legendary==42 && target.progress.quests.ring_goal==20000*7+3);
     check(target.name=="unchanged" && target.id==123 && target.inventory.quantity(18)==1);
 
     auto rejected=[&](size_t count) {
