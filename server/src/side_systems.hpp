@@ -440,7 +440,7 @@ inline bool join_filter(ENetPeer* peer,Session& s,std::string& name) {
         return false;
     }
     geiger::prepare(name);
-    return true;
+    return wolfworld::join(peer,s,name);
 }
 inline void on_enter(ENetPeer* peer,Session& s) {
     const auto world=travel::world();

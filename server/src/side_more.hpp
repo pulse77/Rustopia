@@ -17,11 +17,12 @@
 #include "mod_theater.hpp"
 #include "adventure.hpp"
 #include "geiger.hpp"
+#include "wolfworld.hpp"
 
 namespace more {
 #define MORE_EACH(F) F(silkworm) F(chemsynth) F(salesman) F(artifacts) F(secrets) F(tournament) \
     F(pet_battles) F(game_battle) F(carnival) F(mod_theater) F(adventure) \
-    F(geiger)
+    F(geiger) F(wolfworld)
 
 inline bool tile_action(ENetPeer* peer,Session& s,uint32_t item,int x,int y) {
 #define F(ns) if(ns::tile_action(peer,s,item,x,y)) return true;

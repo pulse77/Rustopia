@@ -15,6 +15,10 @@ inline std::map<std::string,size_t> population{{"TEST",0},{"BUYWINGS",0}};
 // Worlds with an active Signal Jammer (GameWorld::IsSignalJammed @00589540): left out of the lists.
 inline std::set<std::string> jammed;
 inline bool valid(const std::string& name) {
+    // Copies of an event map ("WOLFWORLD_3"): only wolfworld.hpp hands these names out.
+    for(const std::string prefix:{"WOLFWORLD_","VALHOWLA_"})
+        if(name.size()>prefix.size() && name.size()<=prefix.size()+3 && name.rfind(prefix,0)==0)
+            return name.find_first_not_of("0123456789",prefix.size())==std::string::npos;
     return !name.empty() && name.size()<=24 &&
         name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")==std::string::npos;
 }

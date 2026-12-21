@@ -12,6 +12,7 @@ namespace side_hooks {
 // `using namespace side_hooks;` and defines only the hooks it needs: a
 // qualified call such as geiger::tick prefers the system's own function.
 using Fields=std::map<std::string,std::string>;
+using V=wire::Variant;
 inline constexpr std::array<std::pair<uint16_t,const char*>,0> catalog_names{};
 inline bool tile_action(ENetPeer*,Session&,uint32_t,int,int) { return false; }
 inline bool handle_text(ENetPeer*,Session&,const std::string&,const Fields&) { return false; }
