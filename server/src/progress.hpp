@@ -7,10 +7,20 @@
 #include "achievements.hpp"
 #include "daily_bonus.hpp"
 #include "consumables.hpp"
+#include "consumable_effects.hpp"
 #include "store.hpp"
 
+namespace life_goals {
+inline bool handle_text(ENetPeer*,Session&,const std::map<std::string,std::string>&);
+inline void after_result(ENetPeer*,Session&,const gameplay::Result&);
+inline void on_join(Session&);
+inline void configure(const std::vector<std::string>&);
+}
+inline unsigned life_goals_count();
+inline bool life_goals_usable(unsigned);
 namespace progress {
 inline void configure(const wire::Items& items) {
+    life_goals::configure(items.names);
     consumables::configure(items.names);
     achievements::configure(items.names);
     store::configure(items);
@@ -25,6 +35,7 @@ inline std::string dropped() {
         for(const auto* p:store::catalogue) kept|=p==&product;
         if(!kept) out+=" store:"+std::string(product.code);
     }
+    for(unsigned i=0;i<life_goals_count();++i) if(!life_goals_usable(i)) out+=" goal:"+std::to_string(i);
     return out;
 }
 // Gem gains: achievement event 3 (balance after a gain, GameClient::ModGems
@@ -52,10 +63,12 @@ inline void after_result(ENetPeer* peer,Session& s,const gameplay::Result& r) {
     }
     gems(peer,s,r.gems);
     achievements::record(peer,s,achievements::level,s.level);
+    life_goals::after_result(peer,s,r);
 }
 // World entry: PlayModManager::OnEnterWorld @007f1a80 drops expired mods;
 // achievement event 9 counts the players in the world.
 inline void on_join(ENetPeer* peer,Session& s) {
+    life_goals::on_join(s);
     playmod_manager::apply(peer,s,playmod_manager::expire(s,gameplay::World::clock_ms()));
     const auto count=int64_t(room().players.size());
     for(const auto& [other,player]:room().players)
@@ -68,6 +81,8 @@ inline void on_equip(ENetPeer* peer,Session& s) {
 // Store requests and the Daily Bonus button of the wrench menu.
 inline bool handle_text(ENetPeer* peer,Session& s,const std::map<std::string,std::string>& f) {
     if(store::handle(peer,s,f)) return true;
+    if(life_goals::handle_text(peer,s,f)) return true;
+    if(consumable_effects::handle_text(peer,s,f)) return true;
     if(s.phase==Phase::world && field(f,"action")=="dialog_return" && field(f,"dialog_name")=="popup"
        && field(f,"buttonClicked")=="bonus") {
         call(peer,{wire::Variant::str("OnDialogRequest"),wire::Variant::str(daily_bonus::dialog(s))});
@@ -76,3 +91,4 @@ inline bool handle_text(ENetPeer* peer,Session& s,const std::map<std::string,std
     return false;
 }
 } // namespace progress
+#include "life_goals.hpp"

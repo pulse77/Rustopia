@@ -105,6 +105,7 @@ inline void emit(const Session& actor, Emit output) {
     wire::put_float(state, 36, s.speed);
     wire::put_float(state, 40, s.gravity);
     wire::put32(state, 52, UINT32_MAX);    // eye color
+    wire::put32(state, 44, actor.progress.hair); // GameClient::SendCharFlags @00526680: extra stat 0x82
     output(state);
     // 5.63 0x140521790 clears jump grants. Only reapply active grants, and
     // always after the reset, on the same ordered channel.

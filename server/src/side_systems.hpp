@@ -245,6 +245,7 @@ inline void surgery_win(ENetPeer* peer,Session& surgeon,surgery::Active a) {
     if(holidays::legacy==9) { const int n=random_range(1,5); give(peer,surgeon,3204,unsigned(n)); crafting::score(peer,surgeon,8,n); }
     crafting::score(peer,surgeon,2,std::max(1,50-a.state.tools_used)); // ClientSurgery::GivePrize @0070b9e0
     gain_xp(peer,surgeon,150);
+    life_goals::earn(peer,surgeon,9,1); // ClientSurgery::Update: EarnQuestProgress(SURGERY, 1)
     sfx(peer,"audio/double_chance.wav");
     auto list=online();
     in_room(a.world,[&] {
@@ -359,7 +360,10 @@ inline void land(ENetPeer* peer,Session& s,const fishing::Catch& c,const std::st
     const auto text=prefix+fishing::caught_text(c);
     bubble(peer,s.id,text); say(peer,text);
     gain_xp(peer,s,unsigned(c.weight/10+1));
-    if(fishing::counts_weight(c.item)) crafting::score(peer,s,1,c.weight); // TryToCatch: fish only
+    if(fishing::counts_weight(c.item)) {
+        crafting::score(peer,s,1,c.weight);      // TryToCatch: fish only
+        life_goals::earn(peer,s,14,c.weight);    // ClientFishing::TryToCatch: type-64 catch, FISHING += weight
+    }
     each_player([&](ENetPeer* p,Session&) { sfx(p,"audio/teleport.wav"); });
 }
 inline void try_catch(ENetPeer* peer,Session& s) {

@@ -949,13 +949,14 @@ struct World {
             if(item==822 && action==8) {
                 if(!inventory.remove(822,1)) { r.event="REJECT bucket: missing inventory"; return r; }
                 auto& tile=fixture_tiles[index];
-                if(tile.flags&fire) tile.flags&=uint16_t(~fire);   // a bucket on a fire puts it out
+                const bool fire_out=tile.flags&fire;
+                if(fire_out) tile.flags&=uint16_t(~fire);   // a bucket on a fire puts it out
                 else tile.flags^=water;
                 if(!tile.flags && !tile.parent && tile.extra.empty()) fixture_tiles.erase(index);
                 r.personal_packets.push_back(wire::inventory_delta(822,1,0));
                 r.packets.push_back(lock_update(index,now));
                 r.inventory_changed=true;
-                r.event="WATER bucket tile="+std::to_string(x)+","+std::to_string(y);
+                r.event="WATER bucket tile="+std::to_string(x)+","+std::to_string(y)+(fire_out?" fire-out":"");
                 return r;
             }
             // OnUseConsumableItem @005bf910: 228 +1 h, 1778 +1 day, 1062 +30 days.

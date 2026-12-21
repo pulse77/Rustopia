@@ -371,6 +371,7 @@ int main(int argc, char** argv) {
         log("Historical rows not offered:"+progress::dropped());
         if(options.check_items) return 0;
         worlds.open(options.data_dir);
+        persistence::install(); persistence::load_social(worlds.root);
     } catch(const std::exception& e) { std::cerr<<"Startup failed: "<<e.what()<<"\n"; return 1; }
     std::filesystem::path capture_session;
     if (!options.capture_dir.empty()) {
@@ -433,6 +434,7 @@ int main(int argc, char** argv) {
     auto save_all=[&] {
         worlds.save();
         for(const auto& entry:sessions) player_store::save(worlds.root,entry.second);
+        persistence::save_social(worlds.root);
     };
     ENetEvent event{};
     int exit_code = 0;

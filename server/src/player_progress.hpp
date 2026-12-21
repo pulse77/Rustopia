@@ -5,7 +5,7 @@
 
 // Per-player state of the historical server's PlayModManager, AchievementManager
 // and DailyBonus systems (docs/research/server-parity/playmods-store.md 1, 6, 7).
-// Kept in memory on the session; only backpack slots are persisted.
+// Saved with the player by player_store.hpp (version 4).
 
 // PlayModManager slot (0x20 bytes at this+0x10): type, granting item, start
 // time and duration in seconds. Clothing mods are derived from worn items and
@@ -23,5 +23,8 @@ struct PlayerProgress {
     int64_t daily_day=-1;              // day the bits belong to
     uint64_t gems_today=0;             // gems earned today (Gem Bonus)
     uint64_t gems_spent=0;             // store spending, achievement event 4
-    unsigned awesomeness=0;            // Life Goals are not implemented, so this stays 0
+    unsigned awesomeness=0;            // extra stat 0x86 low 7 bits (ModAwesomeness @008823d0, cap 100)
+    std::array<uint32_t,3> goals{};    // extra stats 0x87-0x89: goal index | progress << 13
+    int64_t goals_day=-1;              // day LoadUpCrazyJimGoalsForPlayer last ran
+    uint32_t hair=0;                   // extra stat 0x82: hair colour 0xBBGGRRAA (0 = never dyed)
 };

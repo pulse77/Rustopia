@@ -18,6 +18,7 @@ struct Room {
     std::map<ENetPeer*,Session*> players;
     world_store::Specials specials;
     bool initialized=false, dirty=false;
+    wire::Bytes saved_extension; // last extension written; a change marks the room dirty
     // IPManager world bans: user id -> expiry (steady ms). Not persisted.
     std::map<int32_t,uint64_t> bans;
     uint64_t kickall_at=0, kickall_ready=0, empty_since=0;
@@ -93,8 +94,9 @@ struct WorldRegistry {
         if(!travel::population.count(name) && travel::population.size()>=128) return false;
         Room room;
         room.game=base;
-        if(name!="TEST") room.initialized=world_store::load(file(name),room.game,room.specials);
+        if(name!="TEST") room.initialized=world_store::load(file(name),room.game,room.specials,name);
         if(name!="TEST" && !room.initialized && generate) { room.game.generate_default(); room.dirty=true; }
+        if(room.initialized && world_store::extension_writer) room.saved_extension=world_store::extension_writer(name);
         room.game.restore_providers(gameplay::World::clock_ms());
         rooms.emplace(name,std::move(room));
         travel::population.emplace(name,0);
@@ -106,8 +108,11 @@ struct WorldRegistry {
     }
     void save() {
         for(auto& [name,room]:rooms) {
-            if(!room.dirty || name=="TEST") continue;
-            world_store::save(file(name),room.game,room.specials);
+            if(name=="TEST") continue;
+            auto extension=world_store::extension_writer?world_store::extension_writer(name):wire::Bytes{};
+            if(!room.dirty && extension==room.saved_extension) continue;
+            world_store::save(file(name),room.game,room.specials,name);
+            room.saved_extension=std::move(extension);
             room.dirty=false;
         }
     }

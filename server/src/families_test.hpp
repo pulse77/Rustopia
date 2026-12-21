@@ -260,13 +260,8 @@ static int families_test() {
         out.clear(); families::after_edit(&pa,a,r);
         check(b.checkpoint==world.main_door() && sent(&pb,"SetRespawnPos"),"destroyed checkpoint resets holders");
 
-        // Birth Certificate and Change of Address messages.
-        check(families::name_problem("a b").find("spaces")!=std::string::npos && families::name_problem("ab").find("between")!=std::string::npos
-              && families::name_problem("a`b").find("color codes")!=std::string::npos && families::name_problem("Good1").empty(),"GrowID rules");
+        // Change of Address messages (the Birth Certificate is tested with consumable_effects).
         a.x=float(9*32); a.y=float(5*32);
-        a.inventory.add(families::birth_certificate,1);
-        tool(&pa,a,families::birth_certificate,9,5);
-        check(sent(&pa,"You need a `$GrowID`` to change your `$GrowID``!"),"guests cannot rename");
         a.inventory.add(families::change_of_address,1);
         tool(&pb,b,families::change_of_address,9,5);
         check(!b.inventory.quantity(families::change_of_address),"tool needs the item");

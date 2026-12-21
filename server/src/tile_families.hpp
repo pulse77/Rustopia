@@ -23,7 +23,6 @@ inline std::map<std::string,std::map<unsigned,Storage>> storage;
 struct Race { uint64_t start=0; std::string world; };
 inline std::map<uint32_t,Race> races;                 // by netID
 inline std::map<uint32_t,unsigned> fires_put_out;     // stat 0x77 by user id (not saved)
-inline std::map<uint32_t,uint64_t> renamed_at;        // "Recently Name-Changed" stand-in clock (not saved)
 inline uint64_t next_second=0, next_commit=0, next_fossil=0;
 constexpr uint64_t fossil_ms=600000;                  // config fossil_time|600
 constexpr size_t fossil_min_worlds=4;                 // config min_worlds_for_fossil|4
@@ -545,78 +544,8 @@ inline void finish_storage(ENetPeer* peer,Session& s,const Fields& f) {
     show(peer,script);
 }
 
-// --- Birth Certificate: OnRequestNameChangeDialog @00614120, HandleNameChange @0061a800 ------------
-inline const char* name_change_text="add_smalltext|This will change your GrowID `4permanently``.  You can't change it again for 30 days.<CR>Your `wBirth Certificate`` will be consumed if you click `5Change It``.<CR>";
-inline std::string name_change_script(const std::string& error) {
-    std::string script="set_default_color|`o\nadd_label_with_icon|big|`wChange your GrowID``|left|1280|\n";
-    if(!error.empty()) script+="add_textbox|`4"+error+"``|left|\n";
-    return script+name_change_text+"Choose an appropriate name or `6we will change it for you!``|left|\n"
-        "add_textbox|Enter your new name:|left|\nadd_text_input|name_box|||32|\nadd_spacer|small|\nend_dialog|name_change|Cancel|Change it!|\n";
-}
-// The rename itself uses OnGrowIDRequest @52a530 checks; IsNameAllowed and the swear
-// filter lists were not recovered.
-inline std::string name_problem(const std::string& name) {
-    if(name.find(' ')!=std::string::npos) return "`4Oops!``  Your `$GrowID`` name can't have spaces in it.";
-    if(name.find('`')!=std::string::npos) return "`4Oops!`` You can't use color codes in your `$GrowID``.";
-    if(name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")!=std::string::npos)
-        return "`4Oops!`` You can only use letters and numbers in your GrowID.";
-    if(name.size()<3 || name.size()>12) return "`4Oops!``  Your `wGrowID`` must be between `$3`` and `$12`` characters long.";
-    return "";
-}
-inline std::string taken_problem(const Session& s,const std::string& name) {
-    if(grow_key(name)==grow_key(s.grow_id)) {
-        if(name==s.grow_id) return "`4Oops!`` That's exactly the name you already have! Don't waste your Birth Certificate.";
-        return ""; // a case-only change of your own name is allowed
-    }
-    MockAuthAccount ignored{};
-    if(grow_accounts.count(grow_key(name)) || mock_auth_account_by_name(name,ignored))
-        return "`4Oops!`` The name `w"+name+"`` is so cool someone else has already taken it.  Please choose a different name.";
-    return "";
-}
-inline bool use_birth_certificate(ENetPeer* peer,Session& s) {
-    if(s.grow_id.empty()) { bubble(peer,s,"You need a `$GrowID`` to change your `$GrowID``!"); return true; }
-    if(auto at=renamed_at.find(s.user_id()); at!=renamed_at.end() && now_ms()<at->second+2592000000ull) {
-        bubble(peer,s,"You can't change your `$GrowID`` again so soon!"); return true;
-    }
-    show(peer,name_change_script(""));
-    return true;
-}
-inline void finish_name_change(ENetPeer* peer,Session& s,const Fields& f) {
-    if(s.grow_id.empty()) { bubble(peer,s,"You need a `$GrowID`` to change your `$GrowID!``"); return; }
-    long long okay=0; integer(value(f,"okay"),okay);
-    auto name=value(f,"name_box");
-    auto error=name_problem(name);
-    if(!error.empty()) { show(peer,name_change_script(error)); return; }
-    if(!s.inventory.quantity(birth_certificate)) { bubble(peer,s,"Your `wBirth Certificate`` has vanished!"); return; }
-    if(const auto taken=taken_problem(s,name); !taken.empty()) { show(peer,name_change_script(taken)); return; }
-    if(okay!=1) {
-        show(peer,"set_default_color|`o\nadd_label_with_icon|big|`wChange your GrowID``|left|1280|\nadd_textbox|Are you absolutely sure you want to use up 1 `2Birth Certificate`` to permanently change your name to \"`9"
-            +name+"``\"?|left|\n"+name_change_text+"Capitalization will be exactly as shown above.<CR>Choose an appropriate name or `6we will change it for you!``|left|\n"
-            "embed_data|name_box|"+name+"\nembed_data|okay|1\nend_dialog|name_change|Cancel|Change it!|\n");
-        return;
-    }
-    if(moderation::bits(s)&0x41) { show(peer,name_change_script("`4Oops!``  Cursed or muted people cannot change their `$GrowID``.")); return; }
-    auto account=grow_accounts.find(grow_key(s.grow_id));
-    // Private stand-in: the synthetic mock-auth accounts are fixed, so only GrowIDs made on
-    // this server can be renamed.
-    if(account==grow_accounts.end()) { show(peer,name_change_script("`4Oops!`` This server can't rename its built-in test accounts.")); return; }
-    const auto old=s.name;
-    auto renamed=account->second; renamed.name=name;
-    grow_accounts.erase(account);
-    grow_accounts.emplace(grow_key(name),renamed);
-    s.inventory.remove(birth_certificate,1);
-    send_inventory(peer,s);
-    renamed_at[s.user_id()]=now_ms();
-    moderation::add_note(side::key_of(s),"Use birthcert, used to be called "+old);
-    s.grow_id=s.name=name;
-    call(peer,{V::str("SetHasGrowID"),V::sint(1),V::str(name)});
-    show(peer,"set_default_color|`o\nadd_label_with_icon|big|`wYour GrowID has changed!``|left|1280|\nadd_textbox|Your new `$GrowID`` is `w"+name
-        +"``. Write it down, it will be required to log on from now on!|left|\nend_dialog|growid_apply|Continue||\n");
-    for(const auto& [other,player]:room().players) if(other->state==ENET_PEER_STATE_CONNECTED)
-        call_target(other,s.id,{V::str("OnNameChanged"),V::str(s.name)});
-    sfx(peer,"audio/piano_nice.wav");
-    log("NAME_CHANGE "+old+" -> "+name);
-}
+// Birth Certificate (OnRequestNameChangeDialog @00614120, HandleNameChange @0061a800) is in
+// consumable_effects.hpp, which also saves renames.
 
 // --- Change of Address: OnRequestWorldNameSwapDialog @0067df60, HandleWorldNameSwapDialog @0067e3e0 ---
 inline std::string world_swap_script(const std::string& error) {
@@ -804,7 +733,6 @@ inline bool punch(ENetPeer* peer,Session& s,unsigned index) {
 inline bool use_item(ENetPeer* peer,Session& s,unsigned tool,unsigned index) {
     auto& g=game();
     const auto fg=g.foreground[index];
-    if(tool==birth_certificate) return use_birth_certificate(peer,s);
     if(tool==change_of_address) return use_change_of_address(peer,s);
     if(tool==decorations) {                                                  // asm 5c5374
         auto* e=extra(index,28);
@@ -911,7 +839,6 @@ inline bool reply(ENetPeer* peer,Session& s,const Fields& f) {
     if(name=="camera_edit") { finish_camera(peer,s,f); return true; }
     if(name=="weatherspcl") { finish_weather(peer,s,f); return true; }
     if(name=="storage") { finish_storage(peer,s,f); return true; }
-    if(name=="name_change") { finish_name_change(peer,s,f); return true; }
     if(name=="world_swap") { finish_world_swap(peer,s,f); return true; }
     return false;
 }

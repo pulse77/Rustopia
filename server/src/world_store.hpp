@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <fstream>
 #include <system_error>
+#include <functional>
 
 // Include after modern_social.hpp. One writer per world, on the game thread.
 // The item catalog and recipes are installation data, never snapshot data.
@@ -10,7 +11,12 @@ namespace world_store {
 using World = gameplay::World;
 using Specials = std::map<unsigned,social::Special>;
 constexpr size_t tiles = 6000;
-constexpr uint32_t version = 2;
+constexpr uint32_t version = 3;
+// Version 3 appends a length-prefixed extension blob for per-world state kept
+// outside gameplay::World (containers, door passwords). Hooks are set by
+// persistence.hpp; reader returns a commit applied after a successful decode.
+inline std::function<wire::Bytes(const std::string&)> extension_writer;
+inline std::function<std::function<void()>(const std::string&,const wire::Bytes&)> extension_reader;
 
 inline void check(bool valid) {
     if (!valid) throw std::runtime_error("invalid or incompatible world snapshot");
@@ -33,7 +39,7 @@ inline uint32_t checksum(const wire::Bytes& data) {
     return value;
 }
 inline wire::Bytes encode(const World& world, const Specials& specials,
-                          uint64_t now, uint64_t wall) {
+                          uint64_t now, uint64_t wall, const std::string& name = {}) {
     wire::Writer out;
     out.str16("GTWORLD"); out.u32(version); write64(out,wall);
     out.u16(world.weather);
@@ -67,18 +73,22 @@ inline wire::Bytes encode(const World& world, const Specials& specials,
     for (const auto& [uid,d] : world.drops) {
         out.u32(uid); out.f32(d.x); out.f32(d.y); out.u16(d.item); out.u8(d.amount);
     }
+    const auto extension = extension_writer && !name.empty() ? extension_writer(name) : wire::Bytes{};
+    out.u32(uint32_t(extension.size())); out.raw(extension);
     out.u32(checksum(out.data));
     return std::move(out.data);
 }
 
 inline void decode(wire::Bytes data, World& world, Specials& specials,
-                   uint64_t now, uint64_t wall) {
+                   uint64_t now, uint64_t wall, const std::string& name = {}) {
     check(data.size()>=4);
     const auto expected=wire::at32(data.data()+data.size()-4);
     data.resize(data.size()-4);
     check(expected==checksum(data));
     wire::Reader in(data);
-    check(in.str16()=="GTWORLD" && in.u32()==version);
+    check(in.str16()=="GTWORLD");
+    const auto format=in.u32();
+    check(format>=2 && format<=version);
     const auto saved=read64(in);
     const auto elapsed=wall>saved ? wall-saved : 0;
     auto count = [&]() { auto n=in.u32(); check(n<=tiles); return n; };
@@ -135,16 +145,24 @@ inline void decode(wire::Bytes data, World& world, Specials& specials,
         check(d.uid && d.uid<=next.last_uid && d.item && d.amount && d.amount<=200);
         check(next.drops.emplace(d.uid,d).second);
     }
+    wire::Bytes extension;
+    if (format>=3) {
+        const auto size=in.u32(); in.need(size);
+        extension.assign(in.data+in.pos,in.data+in.pos+size); in.skip(size);
+    }
     in.end();
+    std::function<void()> commit;
+    if (extension_reader && !name.empty()) commit=extension_reader(name,extension);
     world.foreground.swap(next.foreground); world.background.swap(next.background);
     world.fixture_tiles.swap(next.fixture_tiles); world.trees.swap(next.trees);
     world.damage.swap(next.damage); world.drops.swap(next.drops);
     world.last_uid=next.last_uid;
     world.weather=next.weather;
     specials.swap(metadata); social::revision=revision;
+    if (commit) commit();
 }
 
-inline bool load(const std::filesystem::path& file, World& world, Specials& specials) {
+inline bool load(const std::filesystem::path& file, World& world, Specials& specials, const std::string& name = {}) {
     if (!std::filesystem::exists(file)) return false;
     auto size=std::filesystem::file_size(file);
     check(size && size<=wire::max_payload);
@@ -152,7 +170,7 @@ inline bool load(const std::filesystem::path& file, World& world, Specials& spec
     std::ifstream input(file,std::ios::binary);
     input.exceptions(std::ios::failbit | std::ios::badbit);
     input.read(reinterpret_cast<char*>(data.data()),std::streamsize(size));
-    decode(std::move(data),world,specials,World::clock_ms(),wall_ms());
+    decode(std::move(data),world,specials,World::clock_ms(),wall_ms(),name);
     return true;
 }
 inline void write_snapshot(const std::filesystem::path& file, const wire::Bytes& data) {
@@ -176,7 +194,7 @@ inline void write_snapshot(const std::filesystem::path& file, const wire::Bytes&
         throw;
     }
 }
-inline void save(const std::filesystem::path& file, const World& world, const Specials& specials) {
-    write_snapshot(file,encode(world,specials,World::clock_ms(),wall_ms()));
+inline void save(const std::filesystem::path& file, const World& world, const Specials& specials, const std::string& name = {}) {
+    write_snapshot(file,encode(world,specials,World::clock_ms(),wall_ms(),name));
 }
 } // namespace world_store

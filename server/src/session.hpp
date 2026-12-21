@@ -417,10 +417,12 @@ static bool grow_id_dialog(ENetPeer* peer,Session& s,const std::map<std::string,
     log("GROWID_CREATE name="+printable(account.name)+" user_id="+std::to_string(account.user_id)+" storage=in-memory");
     return true;
 }
+namespace life_goals { inline void earn(ENetPeer*,Session&,unsigned,int64_t); }
 #include "side_systems.hpp"
 #include "commands.hpp"
 #include "progress.hpp"
 #include "dialogs.hpp"
+#include "persistence.hpp"
 static void handle_text(ENetPeer* peer,Session& s,const Options& options,const wire::Items& items,
                         uint32_t type,const std::map<std::string,std::string>& f,
                         const std::vector<std::string>& trade_items) {
@@ -532,6 +534,7 @@ static void handle_text(ENetPeer* peer,Session& s,const Options& options,const w
             catch(...) { s.account_id=0; throw; }
             online_accounts.insert(identity.id);
             s.name=s.grow_id=identity.name;
+            consumable_effects::apply_rename(s);
         } else if(account) set_grow_id(peer,s,*account);
         else s.name=safe_name(field(f,"requestedName"));
         if(!side::login_allowed(peer,s)) {
@@ -657,6 +660,7 @@ static void gain_xp(ENetPeer* peer,Session& s,unsigned amount) {
         for(const auto& [other,player]:room().players)
             if(other->state==ENET_PEER_STATE_CONNECTED) say(other,safe_name(s.name)+" is now level "+std::to_string(s.level)+"!");
     }
+    life_goals::earn(peer,s,life_goals::xp,amount); // GainXP @0054ca60: EarnQuestProgress(8, amount)
 }
 static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_t n) {
     const size_t frame=wire::validate_update(p,n,true);
@@ -742,6 +746,8 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
     if(subtype==3 && n==60 && s.phase==Phase::world && social::tile_tool(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52),wire::at32(p+16)&16)) return;
     if((subtype==3 || subtype==11) && s.phase==Phase::world && n==60) {
         if(s.respawn_at) return;
+        if(subtype==3 && wire::at32(p+24)==32
+            && life_goals::wrench(peer,s,int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)))) return;
         if(subtype==3 && wire::at32(p+24)==32
             && lock_wrench(peer,s,int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)))) return;
         if(subtype==3 && wire::at32(p+24)==18) {
