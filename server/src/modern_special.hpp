@@ -52,6 +52,7 @@ static std::string upper(std::string s) {
     return s;
 }
 static void use_door(ENetPeer* peer,Session& s,unsigned i) {
+    if(side_use_door(peer,s,i)) return;
     if(!(room().game.fixture_tiles[i].flags&128) && !room().game.can_edit(i,s.user_id())) {
         say(peer,"This door is private."); return;
     }

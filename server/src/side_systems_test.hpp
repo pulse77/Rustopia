@@ -239,5 +239,6 @@ static void side_self_test() {
     side_test_fishing();
     side_test_laboratory();
     crafting_self_test();
+    more::self_test();
     std::cout<<"side-system self-test passed\n";
 }
