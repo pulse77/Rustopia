@@ -10,7 +10,7 @@ Totals: 18692 original game functions, 7095 matched in 5.63, 231 cited by the Ru
 | `(free)` | 2043 | 1095 | 44 | 0 | 0 | 0 |
 | `AvatarRenderData` | 331 | 187 | 14 | 0 | 42 | 287 |
 | `Tile` | 129 | 79 | 14 | 35 | 8 | 29 |
-| `GameLogicComponent` | 242 | 144 | 13 | 12 | 9 | 9 |
+| `GameLogicComponent` | 242 | 144 | 13 | 39 | 18 | 84 |
 | `WorldRenderer` | 91 | 53 | 12 | 0 | 10 | 36 |
 | `PlayerItems` | 56 | 35 | 11 | 15 | 3 | 13 |
 | `AvatarRenderer` | 86 | 67 | 8 | 0 | 10 | 73 |
@@ -23,7 +23,7 @@ Totals: 18692 original game functions, 7095 matched in 5.63, 231 cited by the Ru
 | `World` | 150 | 36 | 3 | 12 | 2 | 17 |
 | `InventoryComponent` | 24 | 16 | 2 | 4 | 12 | 2 |
 | `ItemInfoManager` | 41 | 23 | 2 | 0 | 0 | 0 |
-| `LevelTouchComponent` | 21 | 11 | 2 | 5 | 6 | 2 |
+| `LevelTouchComponent` | 21 | 11 | 2 | 4 | 7 | 2 |
 | `NetMoving` | 12 | 9 | 2 | 3 | 6 | 0 |
 | `RatingComponent` | 9 | 5 | 2 | 0 | 0 | 0 |
 | `App` | 71 | 45 | 1 | 0 | 0 | 0 |

@@ -8516,248 +8516,248 @@ GalaxyAuraRenderObject	TimedCycleLerp	0x1408a97f0				0
 GalaxyAuraRenderObject	TimedResetLerp	0x1408a98e0	0x140230590?			0		
 GalaxyAuraRenderObject	Update	0x1408abd30				0		
 GalaxyAuraRenderObject	~GalaxyAuraRenderObject	0x14084e840	0x1401d47e0			0		
-GameLogicComponent	AccumulateTabStatics	0x140bade50	0x14054b480			0		
+GameLogicComponent	AccumulateTabStatics	0x140bade50	0x14054b480		missing	0		5.43 0x140bade50 / 5.63 0x14054b480: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	CanRecycle	0x140bae1f0				0		
-GameLogicComponent	CancelSendIAPOnNextPing	0x140bae200	0x14054b7d0?	0x1401aa9e8?		0		
-GameLogicComponent	CheckAndUpdateIfAvaliable_OnlineStatusCheckBoxes	0x140bae210	0x14054b7e0			0		
+GameLogicComponent	CancelSendIAPOnNextPing	0x140bae200	0x14054b7d0?	0x1401aa9e8?	missing	0		5.43 0x140bae200 / 5.63 0x14054b7d0?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
+GameLogicComponent	CheckAndUpdateIfAvaliable_OnlineStatusCheckBoxes	0x140bae210	0x14054b7e0		missing	0		5.43 0x140bae210 / 5.63 0x14054b7e0: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	CheckCrossplayPrivilege	0x140baea30				0		
-GameLogicComponent	CheckDownloadCommunity	0x140baea60	0x14054c0f0?	0x1401b444c		0		
+GameLogicComponent	CheckDownloadCommunity	0x140baea60	0x14054c0f0?	0x1401b444c	missing	0		5.43 0x140baea60 / 5.63 0x14054c0f0?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	CheckEventsUI	0x140baeaf0				0		
 GameLogicComponent	CheckPrivilegeDurango	0x140baeb00				0		
 GameLogicComponent	ClearAvailableRoleSkinsAndIcons	0x140baeb50				0		
 GameLogicComponent	ClearPaw2018SkinColorAbilities	0x140baeb80				0		
-GameLogicComponent	ClearTabStatics	0x140baeb90	0x14054c230?			0		
+GameLogicComponent	ClearTabStatics	0x140baeb90	0x14054c230?		missing	0		5.43 0x140baeb90 / 5.63 0x14054c230?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	CloseWorldMenuFTUEMessage	0x140baebe0				0		
-GameLogicComponent	ConsoleMessageCommon	0x140baf360	0x14054c890			0		
-GameLogicComponent	CreateDummyWorldForTesting	0x140bafd10	0x140b40fc0	0x1401a56e0		0		
-GameLogicComponent	DialogIsOpened	0x140bb0130	0x140552330	0x1401aa5a8	cited	1	interaction.rs:101 touch_gates_pass	
+GameLogicComponent	ConsoleMessageCommon	0x140baf360	0x14054c890		covered	0		5.43 0x140baf360 / 5.63 0x14054c890: console messages (review 2026-12-21, static, classified by name)
+GameLogicComponent	CreateDummyWorldForTesting	0x140bafd10	0x140b40fc0	0x1401a56e0	n/a	0		5.43 0x140bafd10 / 5.63 0x140b40fc0: debug (review 2026-12-21, static, classified by name)
+GameLogicComponent	DialogIsOpened	0x140bb0130	0x140552330	0x1401aa5a8	covered	1	interaction.rs:101 touch_gates_pass	5.43 0x140bb0130 / 5.63 0x140552330: touch gate on an open dialog (session.rs) (review 2026-12-21, static, classified by name)
 GameLogicComponent	FTUESetBeginingState	0x140bb05e0				0		
-GameLogicComponent	FTUESetInventoryUIHeightPercent	0x140bb0620	0x14054d420?			0		
+GameLogicComponent	FTUESetInventoryUIHeightPercent	0x140bb0620	0x14054d420?		missing	0		5.43 0x140bb0620 / 5.63 0x14054d420?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	FTUESetLastState	0x140bb06b0				0		
-GameLogicComponent	GameLogicComponent	0x140bac130	0x140549660			0		
-GameLogicComponent	GenerateTabStatics	0x140bb06f0	0x14054d500?			0		
+GameLogicComponent	GameLogicComponent	0x140bac130	0x140549660		n/a	0		5.43 0x140bac130 / 5.63 0x140549660: constructor (review 2026-12-21, static, classified by name)
+GameLogicComponent	GenerateTabStatics	0x140bb06f0	0x14054d500?		missing	0		5.43 0x140bb06f0 / 5.63 0x14054d500?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	GetArchitectRange	0x140bb0d60			missing	0		5.43 0x140bb0d60: (m_buildRangeMod + 8) * 32, the reach used by the architect tool. Rust has no architect build mode, so there is no caller to port it to (review 2026-12-21, static)
 GameLogicComponent	GetBestWorldZoomForThisScreenSize	0x140bb0d90	0x14054dbd0	0x1401ab2e8?	covered	0		5.43 0x140bb0d90: 2, or 4 when the screen is wider than 1600 px; 1 at 320x480 and 0.8 at 320x240, 2 above 300 ppi. Rust doors.rs wide = width > 1600 gives the desktop result; the phone sizes do not apply on Windows (review 2026-12-21, static)
 GameLogicComponent	GetBuildRange	0x140bb0e60	0x14054dca0?	0x1401aa8f4?	covered	0		5.43 0x140bb0e60: (m_buildRangeMod + 2) * 32, modifier = header byte 2 - 0x80 (140b8b8b6 -> +0x318); Rust reach_bonus[1] + build_range 2 (review 2026-12-21, static)
 GameLogicComponent	GetFakeNetID	0x140bb0eb0				0		
-GameLogicComponent	GetFirstPlayerInRange	0x140bb0ec0	0x14054dd00			0		
-GameLogicComponent	GetGrowtokens	0x140bb1030	0x14054de70			0		
+GameLogicComponent	GetFirstPlayerInRange	0x140bb0ec0	0x14054dd00		missing	0		5.43 0x140bb0ec0 / 5.63 0x14054dd00: targeting helper for wrenching players; the player wrench menu is server-driven (review 2026-12-21, static, classified by name)
+GameLogicComponent	GetGrowtokens	0x140bb1030	0x14054de70		missing	0		5.43 0x140bb1030 / 5.63 0x14054de70: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	GetInventoryData	0x140bb1150				0		
-GameLogicComponent	GetLocalPlayer	0x140bb11a0	0x14054e180?	0x1401a9618		0		
+GameLogicComponent	GetLocalPlayer	0x140bb11a0	0x14054e180?	0x1401a9618	covered	0		5.43 0x140bb11a0 / 5.63 0x14054e180?: avatars.local() (review 2026-12-21, static, classified by name)
 GameLogicComponent	GetMaxZoom	0x140bb11d0	0x14054e1b0		covered	0		5.43 0x140bb11d0: constant 8.8 (0x410ccccd) (review 2026-12-20, static; Rust zoom limits not re-derived)
-GameLogicComponent	GetMaxZoomForThisScreenSize	0x140bb11e0	0x14054e1c0?	0x1401ab3d8?		0		
-GameLogicComponent	GetObjectMap	0x140bb12f0	0x14054e2a0			0		
-GameLogicComponent	GetPacketWatcher	0x140bb1300	0x14054e2b0?			0		
+GameLogicComponent	GetMaxZoomForThisScreenSize	0x140bb11e0	0x14054e1c0?	0x1401ab3d8?	covered	0		5.43 0x140bb11e0 / 5.63 0x14054e1c0?: 5.63 14054e1c0: GetBestWorldZoomForThisScreenSize * 0.5 (the zoom-out floor) (review 2026-12-21, static, classified by name)
+GameLogicComponent	GetObjectMap	0x140bb12f0	0x14054e2a0		covered	0		5.43 0x140bb12f0 / 5.63 0x14054e2a0: world.objects (review 2026-12-21, static, classified by name)
+GameLogicComponent	GetPacketWatcher	0x140bb1300	0x14054e2b0?		n/a	0		5.43 0x140bb1300 / 5.63 0x14054e2b0?: debug (review 2026-12-21, static, classified by name)
 GameLogicComponent	GetPunchRange	0x140bb1330			covered	0		5.43 0x140bb1330: (m_punchRangeMod + 2) * 32. The modifier is header byte 3 - 0x80 of packet 20 for the local avatar (NetAvatar::SetCharacterState 140b8b8a4 -> GameLogicComponent+0x314); Rust session.rs reach_bonus[0] + diagnostics punch_range 2 (review 2026-12-21, static)
-GameLogicComponent	GetQuickToolInSlot	0x140bb1350	0x14054e300?			0		
+GameLogicComponent	GetQuickToolInSlot	0x140bb1350	0x14054e300?		covered	0		5.43 0x140bb1350 / 5.63 0x14054e300?: world_hud quick slots (review 2026-12-21, static, classified by name)
 GameLogicComponent	GetSeedDiaryManager	0x140bb1370				0		
-GameLogicComponent	GetTileMap	0x140bb13e0	0x14054e390			0		
+GameLogicComponent	GetTileMap	0x140bb13e0	0x14054e390		covered	0		5.43 0x140bb13e0 / 5.63 0x14054e390: session.world (review 2026-12-21, static, classified by name)
 GameLogicComponent	GetTutorialDataModel	0x140bb1410				0		
-GameLogicComponent	GetUpdateMhz	0x140bb1460	0x14054e3d0?			0		
+GameLogicComponent	GetUpdateMhz	0x140bb1460	0x14054e3d0?		missing	0		5.43 0x140bb1460 / 5.63 0x14054e3d0?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	GetWorld	0x140bb14a0				0		
-GameLogicComponent	GetWorldAudio	0x140bb14b0	0x14054e420			0		
-GameLogicComponent	GetWorldCamera	0x140bb14c0	0x14054e430	0x1401a9628?		0		
-GameLogicComponent	GetWorldRenderer	0x140bb14f0	0x14054e460?	0x1401a9658?		0		
+GameLogicComponent	GetWorldAudio	0x140bb14b0	0x14054e420		covered	0		5.43 0x140bb14b0 / 5.63 0x14054e420: sound.rs (review 2026-12-21, static, classified by name)
+GameLogicComponent	GetWorldCamera	0x140bb14c0	0x14054e430	0x1401a9628?	covered	0		5.43 0x140bb14c0 / 5.63 0x14054e430: world_view camera (review 2026-12-21, static, classified by name)
+GameLogicComponent	GetWorldRenderer	0x140bb14f0	0x14054e460?	0x1401a9658?	covered	0		5.43 0x140bb14f0 / 5.63 0x14054e460?: world_view (review 2026-12-21, static, classified by name)
 GameLogicComponent	GrowIDChanged	0x140bb1500				0		
-GameLogicComponent	HandleBattleEvent	0x140bb1650	0x14054e5f0	0x1401b152c		0		
+GameLogicComponent	HandleBattleEvent	0x140bb1650	0x14054e5f0	0x1401b152c	missing	0		5.43 0x140bb1650 / 5.63 0x14054e5f0: battles (packet 27/28): needs that subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	HandleFindStatsItemEvent	0x140bb3520				0		
-GameLogicComponent	HandleFishingEvent	0x140bb3590	0x140550320?	0x1401b2ad0		0		
+GameLogicComponent	HandleFishingEvent	0x140bb3590	0x140550320?	0x1401b2ad0	missing	0		5.43 0x140bb3590 / 5.63 0x140550320?: fishing (packet 31): needs that subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	HandleNPCEvent	0x140bb3600				0		
 GameLogicComponent	HandlePetBattleEvent	0x140bb38d0				0		
-GameLogicComponent	HandlePvENPCHitEvent	0x140bb3ba0	0x140550930?			0		
+GameLogicComponent	HandlePvENPCHitEvent	0x140bb3ba0	0x140550930?		missing	0		5.43 0x140bb3ba0 / 5.63 0x140550930?: PvE (packet 41): needs the NPC subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	HandlePvpCardBattleEvent	0x140bb3c10				0		
-GameLogicComponent	HandleSelectTileEvent	0x140bb4000	0x140550d90?	0x1401b3e1c?		0		
+GameLogicComponent	HandleSelectTileEvent	0x140bb4000	0x140550d90?	0x1401b3e1c?	missing	0		5.43 0x140bb4000 / 5.63 0x140550d90?: select-tile (packet 38): needs that UI (review 2026-12-21, static, classified by name)
 GameLogicComponent	HandleSpecialEvent	0x140bb40a0				0		
-GameLogicComponent	HandleSteamEvent	0x140bb42b0	0x140551040	0x1401b2b68		0		
+GameLogicComponent	HandleSteamEvent	0x140bb42b0	0x140551040	0x1401b2b68	missing	0		5.43 0x140bb42b0 / 5.63 0x140551040: steam (packet 32): needs the steam subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	HasDeathRespawnTimeout	0x140bb4c80	0x1405519d0?		covered	7	door_collision_tests.rs:513 item_13014_blocks_only_during_a_respawn_timeout; world.rs:18 -; world.rs:566 solid_for	5.43 0x140bb4c80 returns isHaveRespawnTimeout; read by Tile::IsCollidable and PickVisualOnTheFly for item 13014 (0x32b6). Rust keeps it on Session.respawn_timeout and copies it into World.respawn_timeout (review 2026-12-20, static, changed 2026-12-20, Rust tests)
 GameLogicComponent	HasGrowpedia	0x140bb4c90				0		
 GameLogicComponent	HaveBeenWaitingForReplyForMoreThan	0x140bb4cb0				0		
-GameLogicComponent	IncrementFunctionPacketCounter	0x140bb4d10	0x140551a50?			0		
-GameLogicComponent	InitNewWorld	0x140bb4e20	0x140551b00?			0		
+GameLogicComponent	IncrementFunctionPacketCounter	0x140bb4d10	0x140551a50?		n/a	0		5.43 0x140bb4d10 / 5.63 0x140551a50?: debug counters (review 2026-12-21, static, classified by name)
+GameLogicComponent	InitNewWorld	0x140bb4e20	0x140551b00?		covered	0		5.43 0x140bb4e20 / 5.63 0x140551b00?: world entry reset (review 2026-12-21, static, classified by name)
 GameLogicComponent	InitQuickToolsDefaults	0x140bb5200				0		
-GameLogicComponent	InitializeLevelTouchStuff	0x140bb5210	0x140551f80?			0		
+GameLogicComponent	InitializeLevelTouchStuff	0x140bb5210	0x140551f80?		missing	0		5.43 0x140bb5210 / 5.63 0x140551f80?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	InviteEnterFailed	0x140bb5490				0		
 GameLogicComponent	IsBackgroundOrSuckerBuildingBackground	0x140bb54a0	0x140552250?		partial	0		5.43 0x140bb54a0: item types in mask 0x10c40000 (18, 22, 23, 28), or an ITEM_PLANTER holding one. Rust interaction.rs 30 matches the types; planters are not modelled (review 2026-12-21, static)
-GameLogicComponent	IsDungeonWorld	0x140bb5510	0x1409ed690?			0		
-GameLogicComponent	IsInFTUE	0x140bb5570	0x1405522f0?		cited	1	world_hud.rs:307 selected	
+GameLogicComponent	IsDungeonWorld	0x140bb5510	0x1409ed690?		missing	0		5.43 0x140bb5510 / 5.63 0x1409ed690?: dungeons (review 2026-12-21, static, classified by name)
+GameLogicComponent	IsInFTUE	0x140bb5570	0x1405522f0?		covered	1	world_hud.rs:307 selected	5.43 0x140bb5570 / 5.63 0x1405522f0?: tutorial flag in the quick-slot rule (1 citation) (review 2026-12-21, static, classified by name)
 GameLogicComponent	IsSSupporter	0x140bb55d0				0		
 GameLogicComponent	IsSeedOrSuckerPlantingSeed	0x140bb55e0	0x1405529d0?	0x1401ab618?	partial	1	sound.rs:167 tile_change	5.43 0x140bb55e0 / 5.63 0x1405529d0?: 5.63 1405529d0: action 19, or action 112 whose GameLogic+0xdc item is action 19. Rust handles action 19; the sucker item is not modelled (review 2026-12-21, static)
-GameLogicComponent	IsTradeMenuActive	0x140bb5630	0x140552a20	0x1401aac0c?		0		
+GameLogicComponent	IsTradeMenuActive	0x140bb5630	0x140552a20	0x1401aac0c?	covered	0		5.43 0x140bb5630 / 5.63 0x140552a20: session.trading() (review 2026-12-21, static, classified by name)
 GameLogicComponent	JoinInvitedWorld	0x140bb5640				0		
 GameLogicComponent	KillGUIChildrenEntities	0x140bb5650				0		
-GameLogicComponent	KillLevelTouchStuff	0x140bb5660	0x1411fe240?	0x1401a97ac?		0		
-GameLogicComponent	KillTradeMenu	0x140bb5720	0x140552ba0?	0x1401a9560?		0		
-GameLogicComponent	KillWorld	0x140bb57c0	0x140552bf0?	0x14021dd18?		0		
-GameLogicComponent	LogGamePacketCounter	0x140bb5900	0x140552cf0	0x1401b48d8		0		
-GameLogicComponent	MessageHandlerT4	0x140bb5c00	0x140553010?	0x1401aa9f8?		0		
+GameLogicComponent	KillLevelTouchStuff	0x140bb5660	0x1411fe240?	0x1401a97ac?	missing	0		5.43 0x140bb5660 / 5.63 0x1411fe240?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
+GameLogicComponent	KillTradeMenu	0x140bb5720	0x140552ba0?	0x1401a9560?	partial	0		5.43 0x140bb5720 / 5.63 0x140552ba0?: trade UI partial (review 2026-12-21, static, classified by name)
+GameLogicComponent	KillWorld	0x140bb57c0	0x140552bf0?	0x14021dd18?	covered	0		5.43 0x140bb57c0 / 5.63 0x140552bf0?: world leave reset (review 2026-12-21, static, classified by name)
+GameLogicComponent	LogGamePacketCounter	0x140bb5900	0x140552cf0	0x1401b48d8	n/a	0		5.43 0x140bb5900 / 5.63 0x140552cf0: debug counters (review 2026-12-21, static, classified by name)
+GameLogicComponent	MessageHandlerT4	0x140bb5c00	0x140553010?	0x1401aa9f8?	missing	0		5.43 0x140bb5c00 / 5.63 0x140553010?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	ModExistingZoom	0x140bb5cd0	0x1405530e0	0x1401a9990?	partial	0		5.43 0x140bb5cd0 (5.63 0x1405530e0): new = current + delta (additive), floored at 0.16 (0.1 on 320x240 screens), or at half the best zoom for non-moderators, capped at 8.8, eased over 400 ms INTERPOLATE_EASE_TO (or set at once), then saved to App var zoomSave. Rust zoom_by multiplies, keeps the 8.8 cap and deliberately allows zooming out to 0.01; no ease or zoomSave (review 2026-12-20, static)
 GameLogicComponent	OnAchievementCompleted	0x140bb5e90				0		
 GameLogicComponent	OnAchievementListLogon	0x140bb5eb0				0		
 GameLogicComponent	OnAchievementProgress	0x140bb5ec0				0		
 GameLogicComponent	OnActivateMenusRequest	0x140bb5ed0				0		
 GameLogicComponent	OnActivateObject	0x140bb5ee0	0x140553300	0x1401a9bfc	partial	2	inventory.rs:304 can_fit	5.43 0x140bb5ee0 / 5.63 0x140553300 vs session.rs collect_object: one request per object (+0x14 stamp), face item 4260 refuses, Tile::IsCollidable(.., netID, world, true) on the object tile refuses, pants 7138 collect only gems, CanFitItem gate, object_collect.wav, type-11 packet with x+y+4 checksum (ported 2026-12-21). Display Box / Transmatter Field tiles need edit access unless super mod (ported 2026-12-21). Not ported: hand item 8304 (gems, 9186 or the item GameLogic+0xe8 holds, field unidentified); network flag 0x4000; the "`4(Backpack full)``" / "`!(item maxed)``" texts, which need tile-anchored text (TextManager::AddTextByTile) (review 2026-12-21, static + Rust tests)
-GameLogicComponent	OnActivatePVENPCManager	0x140bb63d0	0x140553800?			0		
-GameLogicComponent	OnAdd	0x140bb6430	0x140553860	0x1401a33a4		0		
-GameLogicComponent	OnAddNotification	0x140bbbc90	0x140558ba0			0		
+GameLogicComponent	OnActivatePVENPCManager	0x140bb63d0	0x140553800?		missing	0		5.43 0x140bb63d0 / 5.63 0x140553800?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
+GameLogicComponent	OnAdd	0x140bb6430	0x140553860	0x1401a33a4	n/a	0		5.43 0x140bb6430 / 5.63 0x140553860: component registration (review 2026-12-21, static, classified by name)
+GameLogicComponent	OnAddNotification	0x140bbbc90	0x140558ba0		partial	0		5.43 0x140bbbc90 / 5.63 0x140558ba0: notification banner (3 citations) (review 2026-12-21, static, classified by name)
 GameLogicComponent	OnAutoSetChatToWorldRequest	0x140bbbd30			missing	0		5.43 0x140bbbd30: sets g_DefaultTabValue = 1 and switches the chat TabContainer to the world tab. Rust chat has no tabs (review 2026-12-20, static)
 GameLogicComponent	OnCaptchaFailed	0x140bbbee0				0		
-GameLogicComponent	OnCardBattleDialogRequest	0x140bbbef0	0x140558e30			0		
+GameLogicComponent	OnCardBattleDialogRequest	0x140bbbef0	0x140558e30		missing	0		5.43 0x140bbbef0 / 5.63 0x140558e30: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	OnClashEventIsActiveChanged	0x140bbc170				0		
-GameLogicComponent	OnClearAllTutorialArrows	0x140bbc1b0	0x140559150?			0		
+GameLogicComponent	OnClearAllTutorialArrows	0x140bbc1b0	0x140559150?		missing	0		5.43 0x140bbc1b0 / 5.63 0x140559150?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	OnClearNPCMessage	0x140bbc1c0				0		
-GameLogicComponent	OnClearTutorialArrow	0x140bbc1d0	0x140559170?			0		
-GameLogicComponent	OnCommunityHubRequest	0x140bbc200	0x1405591a0	0x1401aefd8		0		
+GameLogicComponent	OnClearTutorialArrow	0x140bbc1d0	0x140559170?		missing	0		5.43 0x140bbc1d0 / 5.63 0x140559170?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
+GameLogicComponent	OnCommunityHubRequest	0x140bbc200	0x1405591a0	0x1401aefd8	missing	0		5.43 0x140bbc200 / 5.63 0x1405591a0: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	OnConsoleMessage	0x140bbc2d0	0x140559290		partial	0		5.43 0x140bbc2d0: strips the CP:/_PL:/_OID: privacy, platform and online-ID prefix into slots 4-5, then ConsoleMessageCommon 0x140baf360. Rust social::chat_text strips the same prefix; ConsoleMessageCommon (chat tabs, swear filter, log limits) not re-reviewed (review 2026-12-21, static)
 GameLogicComponent	OnCorrectPVENPCPosition	0x140bbc420				0		
-GameLogicComponent	OnCrashTheGameRecieved	0x140bbc430	0x140559420			0		
+GameLogicComponent	OnCrashTheGameRecieved	0x140bbc430	0x140559420		n/a	0		5.43 0x140bbc430 / 5.63 0x140559420: debug command (review 2026-12-21, static, classified by name)
 GameLogicComponent	OnDailyChallengeRequest	0x140bbc460				0		
 GameLogicComponent	OnDailyRewardRequest	0x140bbc890				0		
 GameLogicComponent	OnDeactivatePVENPCManager	0x140bbc9a0				0		
 GameLogicComponent	OnDisableIAPScreen	0x140bbc9c0				0		
 GameLogicComponent	OnDisabledParticleList	0x140bbc9d0				0		
-GameLogicComponent	OnDisconnected	0x140bbcd10	0x140559e50	0x1401aa060?		0		
+GameLogicComponent	OnDisconnected	0x140bbcd10	0x140559e50	0x1401aa060?	covered	0		5.43 0x140bbcd10 / 5.63 0x140559e50: session disconnect handling (review 2026-12-21, static, classified by name)
 GameLogicComponent	OnEmoticonDataChanged	0x140bbcd50		0x1401b3edc?		0		
-GameLogicComponent	OnFTUECameraLock	0x140bbce30	0x140559f80			0		
+GameLogicComponent	OnFTUECameraLock	0x140bbce30	0x140559f80		missing	0		5.43 0x140bbce30 / 5.63 0x140559f80: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	OnFTUEWorldSwitchSetActive	0x140bbcfe0				0		
 GameLogicComponent	OnFailedToEnterWorld	0x140bbd020				0		
-GameLogicComponent	OnFavouriteItemUpdated	0x140bbd0d0	0x14055a240		cited	1	inventory.rs:89 set_favourite	
+GameLogicComponent	OnFavouriteItemUpdated	0x140bbd0d0	0x14055a240		partial	1	inventory.rs:89 set_favourite	5.43 0x140bbd0d0 / 5.63 0x14055a240: favourites flag stored; no favourites tab (review 2026-12-21, static, classified by name)
 GameLogicComponent	OnForceTradeEnd	0x140bbd160		0x1401aad38		0		
 GameLogicComponent	OnFriendOnlineID	0x140bbd180				0		
 GameLogicComponent	OnGetPlayerOnlineID	0x140bbd190				0		
-GameLogicComponent	OnGotFavouritedItemsList	0x140bbd210	0x14055a390?		cited	1	inventory.rs:74 set_favourites	
-GameLogicComponent	OnGotPacketReply	0x140bbd2d0	0x14055a470?	0x1401aa80c?		0		
-GameLogicComponent	OnHelpRequest	0x140bbd310	0x14055a4b0	0x1401ad648?		0		
+GameLogicComponent	OnGotFavouritedItemsList	0x140bbd210	0x14055a390?		partial	1	inventory.rs:74 set_favourites	5.43 0x140bbd210 / 5.63 0x14055a390?: favourites list stored; no favourites tab (review 2026-12-21, static, classified by name)
+GameLogicComponent	OnGotPacketReply	0x140bbd2d0	0x14055a470?	0x1401aa80c?	missing	0		5.43 0x140bbd2d0 / 5.63 0x14055a470?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
+GameLogicComponent	OnHelpRequest	0x140bbd310	0x14055a4b0	0x1401ad648?	missing	0		5.43 0x140bbd310 / 5.63 0x14055a4b0: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	OnHideDialogMessage	0x140bbd5e0			missing	0		5.43 0x140bbd5e0: StorylineUI::RemoveStorylineUI on GameMenu. No storyline UI in Rust (review 2026-12-20, static)
-GameLogicComponent	OnHideMenusRequest	0x140bbd6a0	0x14055a890			0		
+GameLogicComponent	OnHideMenusRequest	0x140bbd6a0	0x14055a890		missing	0		5.43 0x140bbd6a0 / 5.63 0x14055a890: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	OnHideMissionTimer	0x140bbd6e0	0x14055a8d0		missing	0		5.43 0x140bbd6e0 (5.63 0x14055a8d0): hides GameMenu/TimerLabel. No timer HUD in Rust (review 2026-12-20, static)
 GameLogicComponent	OnHideWOTDCoin	0x140bbd720				0		
 GameLogicComponent	OnIAPFailed	0x140bbd730				0		
 GameLogicComponent	OnItemEffect	0x140bbd740	0x14055a930	0x1401afd90?	missing	0		5.43 0x140bbd740 (5.63 0x14055a930): EffectManager item effects at a world position, a world object or (type 7) a named UI entity. No effect manager in Rust (review 2026-12-20, static)
-GameLogicComponent	OnLogout	0x140bbdaf0	0x14055acf0			0		
-GameLogicComponent	OnMagicCompassTrackingItemIDChanged	0x140bbe1e0	0x14055b410			0		
+GameLogicComponent	OnLogout	0x140bbdaf0	0x14055acf0		covered	0		5.43 0x140bbdaf0 / 5.63 0x14055acf0: logout returns to the title (review 2026-12-21, static, classified by name)
+GameLogicComponent	OnMagicCompassTrackingItemIDChanged	0x140bbe1e0	0x14055b410		missing	0		5.43 0x140bbe1e0 / 5.63 0x14055b410: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	OnMissionEnd	0x140bbe230				0		
 GameLogicComponent	OnModBux	0x140bbe350			missing	0		5.43 0x140bbe350: m_gems and m_sessionGems += amount. No direct caller in 5.43 (inlined or bound elsewhere); the Rust client only sets gems from OnSetBux (review 2026-12-20, static)
 GameLogicComponent	OnModPearls	0x140bbe360			missing	0		5.43 0x140bbe360: m_pearls += amount; no direct caller in 5.43 and no pearl count in Rust (review 2026-12-20, static)
-GameLogicComponent	OnNPCDamageFromServer	0x140bbe370	0x14055b5d0?			0		
+GameLogicComponent	OnNPCDamageFromServer	0x140bbe370	0x14055b5d0?		missing	0		5.43 0x140bbe370 / 5.63 0x14055b5d0?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	OnOpenTapjoyTV	0x140bbe600				0		
-GameLogicComponent	OnPacketRequiringReplySent	0x140bbe640	0x14055b8a0?	0x1401aa7cc?		0		
+GameLogicComponent	OnPacketRequiringReplySent	0x140bbe640	0x14055b8a0?	0x1401aa7cc?	missing	0		5.43 0x140bbe640 / 5.63 0x14055b8a0?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	OnParticleEffect	0x140bbe680				0		
 GameLogicComponent	OnParticleEffectV2	0x140bbe7a0				0		
 GameLogicComponent	OnPartyUIUpdate	0x140bbe8e0				0		
 GameLogicComponent	OnPaw2018SkinColor1Changed	0x140bbeaf0				0		
 GameLogicComponent	OnPaw2018SkinColor2Changed	0x140bbeb30				0		
-GameLogicComponent	OnPersistentNPCMessage	0x140bbeb70	0x14055be10?			0		
+GameLogicComponent	OnPersistentNPCMessage	0x140bbeb70	0x14055be10?		missing	0		5.43 0x140bbeb70 / 5.63 0x14055be10?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	OnPersistentNPCMessageInputDependent	0x140bbec70				0		
-GameLogicComponent	OnPinchMod	0x140bbef80	0x1404d2c00?			0		
+GameLogicComponent	OnPinchMod	0x140bbef80	0x1404d2c00?		missing	0		5.43 0x140bbef80 / 5.63 0x1404d2c00?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	OnPlanterActivated	0x140bbf1e0				0		
 GameLogicComponent	OnPlayerLeveledUp	0x140bbf260				0		
 GameLogicComponent	OnReceivedTodaysDate	0x140bbf270	0x14055c3f0		partial	0		5.43 0x140bbf270 (5.63 0x14055c3f0): month, day, totalPlayedTime and local player level (float fields) stored as Session.todays_date. Their readers (seasonal looks, level display) are not traced (review 2026-12-20, static, changed 2026-12-20)
-GameLogicComponent	OnReceivedZodiacMode	0x140bbf310	0x14055c490			0		
-GameLogicComponent	OnReconnect	0x140bbf360	0x14055c4e0?			0		
-GameLogicComponent	OnRemove	0x140bbf4a0	0x14055c630			0		
-GameLogicComponent	OnRender	0x140bbf5b0	0x14055c740	0x1401ab92c		0		
+GameLogicComponent	OnReceivedZodiacMode	0x140bbf310	0x14055c490		missing	0		5.43 0x140bbf310 / 5.63 0x14055c490: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
+GameLogicComponent	OnReconnect	0x140bbf360	0x14055c4e0?		covered	0		5.43 0x140bbf360 / 5.63 0x14055c4e0?: session reconnect flow (review 2026-12-21, static, classified by name)
+GameLogicComponent	OnRemove	0x140bbf4a0	0x14055c630		n/a	0		5.43 0x140bbf4a0 / 5.63 0x14055c630: component registration (review 2026-12-21, static, classified by name)
+GameLogicComponent	OnRender	0x140bbf5b0	0x14055c740	0x1401ab92c	partial	0		5.43 0x140bbf5b0 / 5.63 0x14055c740: world drawing in world_view.rs; visual parity needs a comparison (review 2026-12-21, static, classified by name)
 GameLogicComponent	OnRequestNativeAppReview	0x140bbf6f0				0		
 GameLogicComponent	OnRequestWorldSelectMenu	0x140bbf710		0x14021de48?		0		
 GameLogicComponent	OnResetInventoryPosRequest	0x140bbf7e0				0		
-GameLogicComponent	OnRestorePurchases	0x140bbf7f0	0x14055c8b0?	0x1401aaeb8?		0		
-GameLogicComponent	OnSDBroadcast	0x140bbf820	0x14055c8e0	0x1401aca18		0		
-GameLogicComponent	OnSendIAPConfirmation	0x140bc12c0	0x14055e790			0		
+GameLogicComponent	OnRestorePurchases	0x140bbf7f0	0x14055c8b0?	0x1401aaeb8?	missing	0		5.43 0x140bbf7f0 / 5.63 0x14055c8b0?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
+GameLogicComponent	OnSDBroadcast	0x140bbf820	0x14055c8e0	0x1401aca18	missing	0		5.43 0x140bbf820 / 5.63 0x14055c8e0: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
+GameLogicComponent	OnSendIAPConfirmation	0x140bc12c0	0x14055e790		missing	0		5.43 0x140bc12c0 / 5.63 0x14055e790: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	OnSetBaseWeather	0x140bc1300	0x14055e7d0	0x1401b11dc?	covered	0		5.43 0x140bc1300 (5.63 0x14055e7d0) vs session.rs: base weather stored, re-init only when the active weather changes, no sound. The InitWeather background setup itself is weather.rs/weather_sim.rs (review 2026-12-20, static)
-GameLogicComponent	OnSetBetaMode	0x140bc13a0	0x14055e870	0x1401b0da0		0		
-GameLogicComponent	OnSetBetaSilent	0x140bc14d0	0x14055e9a0?			0		
+GameLogicComponent	OnSetBetaMode	0x140bc13a0	0x14055e870	0x1401b0da0	missing	0		5.43 0x140bc13a0 / 5.63 0x14055e870: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
+GameLogicComponent	OnSetBetaSilent	0x140bc14d0	0x14055e9a0?		missing	0		5.43 0x140bc14d0 / 5.63 0x14055e9a0?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	OnSetBux	0x140bc15d0		0x1401ae650		0		
 GameLogicComponent	OnSetCurrentWeather	0x140bc18f0	0x14055ee10?	0x1401b1350?	covered	4	weather.rs:112 refreshes	5.43 0x140bc18f0 / 5.63 0x14055ee10 vs session.rs weather callback: active weather recomputed, 0<->4 swaps silent with base 0, repeated weather in 28/29/34/41/42/82 re-inits, InitWeather + audio/terraform.wav otherwise. 82 was missing from weather::refreshes until 2026-12-20 (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 GameLogicComponent	OnSetDungeonToken	0x140bc1a60			n/a	0		5.43 0x140bc1a60: gated by CheckServerProtocol() >= 999999, so it always zeroes m_dungeonTokens and returns on real servers (review 2026-12-20, static)
 GameLogicComponent	OnSetMissionTimer	0x140bc1b40	0x14055f190?		missing	0		5.43 0x140bc1b40: slot 1 seconds and slot 2 text; 0 hides the GameMenu timer, else ShowTimer, then UpdateExtraTextOverTimer. Rust has no mission timer HUD element (review 2026-12-20, static)
 GameLogicComponent	OnSetRoleSkinsAndTitles	0x140bc1c70				0		
 GameLogicComponent	OnSetVouchers	0x140bc1de0			missing	0		5.43 0x140bc1de0: protocol >= 185 stores m_vouchers (float field), then refreshes the currency UI with vouchers, dungeon tokens and item 0x1a92 counts. No voucher display in Rust (review 2026-12-20, static)
-GameLogicComponent	OnShowDialogMessage	0x140bc1ec0	0x14055f560			0		
+GameLogicComponent	OnShowDialogMessage	0x140bc1ec0	0x14055f560		missing	0		5.43 0x140bc1ec0 / 5.63 0x14055f560: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	OnShowWOTDCoin	0x140bc1f10				0		
-GameLogicComponent	OnSpawn	0x140bc1f20	0x14055f5c0	0x1401ac03c		0		
-GameLogicComponent	OnStartTrade	0x140bc2cd0	0x140560420	0x1401aac20		0		
+GameLogicComponent	OnSpawn	0x140bc1f20	0x14055f5c0	0x1401ac03c	covered	0		5.43 0x140bc1f20 / 5.63 0x14055f5c0: avatar spawn (2 citations) (review 2026-12-21, static, classified by name)
+GameLogicComponent	OnStartTrade	0x140bc2cd0	0x140560420	0x1401aac20	partial	0		5.43 0x140bc2cd0 / 5.63 0x140560420: trade start (1 citation); trade UI partial (review 2026-12-21, static, classified by name)
 GameLogicComponent	OnStorePurchaseResult	0x140bc2da0		0x1401aed8c		0		
-GameLogicComponent	OnStoreRequest	0x140bc2e30	0x140560580	0x1401ff7ac?	cited	1	dialog.rs:1145 parse_store_for_profile	
-GameLogicComponent	OnStorylineStatsUpdate	0x140bc3500	0x140560c90			0		
+GameLogicComponent	OnStoreRequest	0x140bc2e30	0x140560580	0x1401ff7ac?	partial	1	dialog.rs:1145 parse_store_for_profile	5.43 0x140bc2e30 / 5.63 0x140560580: store request handled minimally; no store UI (review 2026-12-21, static, classified by name)
+GameLogicComponent	OnStorylineStatsUpdate	0x140bc3500	0x140560c90		missing	0		5.43 0x140bc3500 / 5.63 0x140560c90: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	OnSurveyRequest	0x140bc3630				0		
 GameLogicComponent	OnTalkBubble	0x140bc3750	0x140560f20?		partial	0		5.43 0x140bc3750 (5.63 0x140560f20?) -> TalkBubbleCommon 0x140bcfaa0 -> TextManager::AddText 0x140ab13d0: IsChatAllowed gate, privacy/platform/online-ID tokens stripped, CheckTextForEmotions, emoticon conversion, swear filter, then AddText(netID, text, render type = slot 3, replace = slot 4). Rust modern.rs follows the slots, smiley and replace/queue rules (from 2.994). Bubble colours: TEXT_RENDER_BOUNTIFUL had red and blue swapped in talk_bubble.rs, fixed 2026-12-20. Not checked against 5.63: the TextObject queue length and lifetime (Rust 4 entries, max(4000, 90 ms/char), from 2.994), the swear filter and the chat-allowed gate (review 2026-12-20, changed 2026-12-20, static)
-GameLogicComponent	OnTextGameMessage	0x140bc38d0	0x1405610d0	0x1401a5bfc		0		
-GameLogicComponent	OnTextOverlay	0x140bc4680	0x140561f50	0x1401af270		0		
+GameLogicComponent	OnTextGameMessage	0x140bc38d0	0x1405610d0	0x1401a5bfc	covered	0		5.43 0x140bc38d0 / 5.63 0x1405610d0: text packet dispatch in session.rs (review 2026-12-21, static, classified by name)
+GameLogicComponent	OnTextOverlay	0x140bc4680	0x140561f50	0x1401af270	covered	0		5.43 0x140bc4680 / 5.63 0x140561f50: text overlay (2 citations) (review 2026-12-21, static, classified by name)
 GameLogicComponent	OnThrowToStartMenu	0x140bc46f0				0		
-GameLogicComponent	OnToggleBetaMode	0x140bc4700	0x140561fd0			0		
+GameLogicComponent	OnToggleBetaMode	0x140bc4700	0x140561fd0		missing	0		5.43 0x140bc4700 / 5.63 0x140561fd0: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	OnTradeStatus	0x140bc47e0		0x1401b01d4		0		
 GameLogicComponent	OnTriggerCrashlyticsNFE	0x140bc48b0				0		
-GameLogicComponent	OnTutorialArrow	0x140bc4a00	0x1409faa90?			0		
+GameLogicComponent	OnTutorialArrow	0x140bc4a00	0x1409faa90?		missing	0		5.43 0x140bc4a00 / 5.63 0x1409faa90?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	OnTutorialEnter	0x140bc4ba0				0		
 GameLogicComponent	OnUbiClubRewardGiven	0x140bc4bb0				0		
-GameLogicComponent	OnUbiclubRequest	0x140bc4bc0	0x140562570			0		
+GameLogicComponent	OnUbiclubRequest	0x140bc4bc0	0x140562570		missing	0		5.43 0x140bc4bc0 / 5.63 0x140562570: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	OnUbisoftAccountErrorPopUpClose	0x140bc4cb0				0		
-GameLogicComponent	OnUpdate	0x140bc4cc0	0x140562680	0x1401aba60		0		
-GameLogicComponent	OnUpdateDungeon	0x140bc5210	0x140562b30			0		
-GameLogicComponent	OnUpdatePVENPC	0x140bc5970	0x1405632b0?			0		
+GameLogicComponent	OnUpdate	0x140bc4cc0	0x140562680	0x1401aba60	partial	0		5.43 0x140bc4cc0 / 5.63 0x140562680: per-frame game update spread over session.rs / runtime.rs (review 2026-12-21, static, classified by name)
+GameLogicComponent	OnUpdateDungeon	0x140bc5210	0x140562b30		missing	0		5.43 0x140bc5210 / 5.63 0x140562b30: dungeons (review 2026-12-21, static, classified by name)
+GameLogicComponent	OnUpdatePVENPC	0x140bc5970	0x1405632b0?		missing	0		5.43 0x140bc5970 / 5.63 0x1405632b0?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	OnUpdatePVENPCTarget	0x140bc59d0				0		
 GameLogicComponent	OnUpdateRespawnTimeout	0x140bc59e0	0x140563320?		covered	0		5.43 0x140bc59e0 (5.63 0x140563320?): isHaveRespawnTimeout = slot 1 int32 > 0. Session handles the callback; World::solid_for makes adventure-collision item 13014 solid only while it is set, and tile_visuals adds its next cell when it is clear (door_collision_tests item_13014...) (review 2026-12-20, static, changed 2026-12-20, Rust tests)
-GameLogicComponent	OnUpdateThanksGivingBossUI	0x140bc5a20	0x140563360			0		
+GameLogicComponent	OnUpdateThanksGivingBossUI	0x140bc5a20	0x140563360		missing	0		5.43 0x140bc5a20 / 5.63 0x140563360: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	OnWinterRallyRequest	0x140bc5f40				0		
 GameLogicComponent	OnWorldMenuFTUEMessageRequest	0x140bc6050				0		
 GameLogicComponent	OnWrongDetails	0x140bc6080				0		
 GameLogicComponent	OnZoomCamera	0x140bc6090	0x140563980?	0x1401a9168?	partial	0		5.43 0x140bc6090 (5.63 0x140563980?) vs doors.rs start_zoom/advance_zoom: 10000 picks GetBestWorldZoomForThisScreenSize (Rust 2, or 4 above 1600 px: exact on desktop), the current scale is raised to half the best zoom first, and the ease is ScaleEntity INTERPOLATE_SMOOTHSTEP ((3 - 2t) t t, Variant::Interpolate 14129af20) over slot 2 ms (player_tests camera_zoom_starts...). Not done: the rememberZoom/zoomSave branch (review 2026-12-20, changed 2026-12-20, static + Rust tests)
-GameLogicComponent	PVESendPlayerDamagePacket	0x140bc6500	0x140563e00?			0		
-GameLogicComponent	PlayPositioned	0x140bc6590	0x1412111e0?	0x1401a8bf8?	cited	2	sound.rs:20 -; sound.rs:27 positioned_volume	
-GameLogicComponent	PlaySoundAsMusic	0x140bc68d0	0x140c0c6e0?	0x1401a8f24?		0		
+GameLogicComponent	PVESendPlayerDamagePacket	0x140bc6500	0x140563e00?		missing	0		5.43 0x140bc6500 / 5.63 0x140563e00?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
+GameLogicComponent	PlayPositioned	0x140bc6590	0x1412111e0?	0x1401a8bf8?	covered	2	sound.rs:20 -; sound.rs:27 positioned_volume	5.43 0x140bc6590 / 5.63 0x1412111e0?: positional sound (2 citations) (review 2026-12-21, static, classified by name)
+GameLogicComponent	PlaySoundAsMusic	0x140bc68d0	0x140c0c6e0?	0x1401a8f24?	missing	0		5.43 0x140bc68d0 / 5.63 0x140c0c6e0?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	ProcessPingPacket	0x140bc6d00	0x140564220?	0x1401b3604?	covered	0		5.43 0x140bc6d00; 5.63 packet 22 case 140567613 builds the type-21 reply (HashString of the decimal challenge, clock, punch/build reach, state bits, air jumps, gravity and clamped speed). Rust modern559_ping.rs; the self-check code at byte 7 stays 0 because this client runs no self-checks (review 2026-12-21, static + capture tests)
 GameLogicComponent	ProcessTankUpdatePacket	0x140bc6fb0	0x140564500	0x1401a5abc?	partial	2	inventory.rs:49 default; world_hud.rs:1302 packet_40_offers_an_item_to_the_first_empty_slot_except_clothes	5.43 0x140bc6fb0 / 5.63 0x140564500 (jump table 0x1405683f0, 46 cases). Rust session.rs handles 0, 1, 3, 4, 5, 6, 8, 9, 12-18, 20, 22, 34, 45 and, from 2026-12-21, 29 (set position: OnSetPos, local best zoom over 1000 ms, unfreeze, door_open/teleport.wav; 5.63 140564636) and 40 (offer a non-clothing item to the first empty quick slot 1..3; 140565ebd). Not handled: 19 ScheduleItemEffect (particles), 27/28 battle, 31 fishing, 32 steam, 33 pet battle, 34 NPC, 35 special, 36 (5.63 140567dda -> 140569bc0 schedules OnParticleEffectV2 after parm1 ms: particles), 37 find-stats, 38 select tile, 39 tribute, 41 PvE NPC hit, 42 card battle: each needs its own subsystem (review 2026-12-21, changed 2026-12-21, static + Rust tests)
 GameLogicComponent	RequestAccountDelete	0x140bcaba0				0		
 GameLogicComponent	RequestItemActivate	0x140bcac80	0x1405685a0?	0x1401a9b80?	covered	0		5.43 0x140bcac80: type-10 packet with the item ID only. Rust modern.rs request(10, id, [0, 0], [0, 0]) (review 2026-12-21, static)
 GameLogicComponent	RequestJoinWorld	0x140bcad00				0		
-GameLogicComponent	RequestJoinWorldCommon	0x140bcad90	0x140568660?			0		
-GameLogicComponent	RequestModFromTileOn	0x140bcb5f0	0x140568e80?	0x140247794?		0		
+GameLogicComponent	RequestJoinWorldCommon	0x140bcad90	0x140568660?		covered	0		5.43 0x140bcad90 / 5.63 0x140568660?: session.rs join_world (review 2026-12-21, static, classified by name)
+GameLogicComponent	RequestModFromTileOn	0x140bcb5f0	0x140568e80?	0x140247794?	missing	0		5.43 0x140bcb5f0 / 5.63 0x140568e80?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	RequestTileActivate	0x140bcb690	0x140568f20?	0x1401a98c0?	covered	0		5.43 0x140bcb690: type-7 packet with zero position and the tile x/y. Rust doors.rs / session.rs request(7, 0, [0, 0], tile) (review 2026-12-21, static)
 GameLogicComponent	RequestTileChange	0x140bcb710	0x140568fa0?	0x1401a9668	covered	1	avatar.rs:1598 start_punch	5.43 0x140bcb710: type-3 game packet, parm1 = item, pos = local avatar position, tile x/y, flags |= 0x10 when the avatar faces left, rotation only for protocol >= 999999. Rust interaction::request(3, ...) sets 0x10 when the tile centre is left of the avatar centre, the same rule begin_hand uses to turn the avatar (avatar.rs 1667). Local mode (ApplyDamage / HandlePacketTileChangeRequest) is offline-only (review 2026-12-21, static)
 GameLogicComponent	ResetGamePacketCounter	0x140bcb900				0		
 GameLogicComponent	RestoreIAPHD	0x140bcbb70				0		
-GameLogicComponent	ScheduleConsoleMessage	0x140bcbb80	0x140569410?			0		
-GameLogicComponent	ScheduleItemEffect	0x140bcbd30	0x140569590?			0		
-GameLogicComponent	ScheduleParticleEffect	0x140bcc2b0	0x140569a20?			0		
+GameLogicComponent	ScheduleConsoleMessage	0x140bcbb80	0x140569410?		covered	0		5.43 0x140bcbb80 / 5.63 0x140569410?: delayed console messages via callback delays (review 2026-12-21, static, classified by name)
+GameLogicComponent	ScheduleItemEffect	0x140bcbd30	0x140569590?		missing	0		5.43 0x140bcbd30 / 5.63 0x140569590?: item effects (packet 19): needs the particle subsystem (review 2026-12-21, static, classified by name)
+GameLogicComponent	ScheduleParticleEffect	0x140bcc2b0	0x140569a20?		missing	0		5.43 0x140bcc2b0 / 5.63 0x140569a20?: particles: needs the particle subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	ScheduleParticleEffectV2	0x140bcc440				0		
-GameLogicComponent	SendChatFliterStatusToServer	0x140bcc5e0	0x140569d70?			0		
-GameLogicComponent	SendFilterStatusToServer	0x140bcc800	0x140569f90?			0		
-GameLogicComponent	SendGDPRSettingsToServer	0x140bccca0	0x14056a400?			0		
+GameLogicComponent	SendChatFliterStatusToServer	0x140bcc5e0	0x140569d70?		missing	0		5.43 0x140bcc5e0 / 5.63 0x140569d70?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
+GameLogicComponent	SendFilterStatusToServer	0x140bcc800	0x140569f90?		missing	0		5.43 0x140bcc800 / 5.63 0x140569f90?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
+GameLogicComponent	SendGDPRSettingsToServer	0x140bccca0	0x14056a400?		missing	0		5.43 0x140bccca0 / 5.63 0x14056a400?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	SendHMessage	0x140bccec0				0		
-GameLogicComponent	SendIAPOnNextPing	0x140bccf90	0x14056a6f0?			0		
-GameLogicComponent	SendLogToServer	0x140bcd030	0x14056a790?			0		
-GameLogicComponent	SendNPCPacket	0x140bcd060	0x14056a7c0?			0		
-GameLogicComponent	SendPetBattlePacket	0x140bcd160	0x14056a8c0?	0x1401ab3f4?		0		
-GameLogicComponent	SendPing	0x140bcd230	0x14056a990?			0		
-GameLogicComponent	SendPlasmaGlobeHeartStyleLocalHour	0x140bcd2d0	0x14056aa30?			0		
+GameLogicComponent	SendIAPOnNextPing	0x140bccf90	0x14056a6f0?		missing	0		5.43 0x140bccf90 / 5.63 0x14056a6f0?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
+GameLogicComponent	SendLogToServer	0x140bcd030	0x14056a790?		n/a	0		5.43 0x140bcd030 / 5.63 0x14056a790?: telemetry (review 2026-12-21, static, classified by name)
+GameLogicComponent	SendNPCPacket	0x140bcd060	0x14056a7c0?		missing	0		5.43 0x140bcd060 / 5.63 0x14056a7c0?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
+GameLogicComponent	SendPetBattlePacket	0x140bcd160	0x14056a8c0?	0x1401ab3f4?	missing	0		5.43 0x140bcd160 / 5.63 0x14056a8c0?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
+GameLogicComponent	SendPing	0x140bcd230	0x14056a990?		covered	0		5.43 0x140bcd230 / 5.63 0x14056a990?: modern559_ping.rs (review 2026-12-21, static, classified by name)
+GameLogicComponent	SendPlasmaGlobeHeartStyleLocalHour	0x140bcd2d0	0x14056aa30?		missing	0		5.43 0x140bcd2d0 / 5.63 0x14056aa30?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	SendPlayerColorToServer	0x140bcd510				0		
 GameLogicComponent	SendPlayerDeathToServer	0x140bcd7d0				0		
 GameLogicComponent	SendPlayerRespawnToServer	0x140bcda90				0		
-GameLogicComponent	SendPvENPCPacket	0x140bcdd60	0x14056b4b0?			0		
+GameLogicComponent	SendPvENPCPacket	0x140bcdd60	0x14056b4b0?		missing	0		5.43 0x140bcdd60 / 5.63 0x14056b4b0?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	SendRoleIconToServer	0x140bcde60				0		
 GameLogicComponent	SendRoleSkinToServer	0x140bce120				0		
-GameLogicComponent	SendShowChatOnlyFromFriendsToServer	0x140bce3e0	0x14056bb10?			0		
-GameLogicComponent	SetActiveItem	0x140bce6b0	0x14056bde0?		cited	2	inventory.rs:439 toggle_fist_or_wrench; runtime.rs:3337 input	
-GameLogicComponent	SetForcedMusicMode	0x140bce780	0x14056be90?			0		
-GameLogicComponent	SetHasAccountSecured	0x140bce790	0x14056bea0			0		
-GameLogicComponent	SetHasGrowID	0x140bce7d0	0x14056bee0			0		
-GameLogicComponent	SetNetworkingProblem	0x140bceae0	0x14056c2b0	0x1401ae8dc		0		
+GameLogicComponent	SendShowChatOnlyFromFriendsToServer	0x140bce3e0	0x14056bb10?		missing	0		5.43 0x140bce3e0 / 5.63 0x14056bb10?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
+GameLogicComponent	SetActiveItem	0x140bce6b0	0x14056bde0?		covered	2	inventory.rs:439 toggle_fist_or_wrench; runtime.rs:3337 input	5.43 0x140bce6b0 / 5.63 0x14056bde0?: inventory selection (2 citations) (review 2026-12-21, static, classified by name)
+GameLogicComponent	SetForcedMusicMode	0x140bce780	0x14056be90?		missing	0		5.43 0x140bce780 / 5.63 0x14056be90?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
+GameLogicComponent	SetHasAccountSecured	0x140bce790	0x14056bea0		missing	0		5.43 0x140bce790 / 5.63 0x14056bea0: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
+GameLogicComponent	SetHasGrowID	0x140bce7d0	0x14056bee0		missing	0		5.43 0x140bce7d0 / 5.63 0x14056bee0: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
+GameLogicComponent	SetNetworkingProblem	0x140bceae0	0x14056c2b0	0x1401ae8dc	missing	0		5.43 0x140bceae0 / 5.63 0x14056c2b0: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	SetShowChatOnlyFromFriends	0x140bcee60				0		
-GameLogicComponent	SetTradeItemSelected	0x140bcef50	0x14056c910?			0		
-GameLogicComponent	ShouldHideWorldQuit	0x140bcef70	0x14056c930?			0		
-GameLogicComponent	ShowMathCaptcha	0x140bcefa0	0x14056c960?	0x1401ad8f8?		0		
-GameLogicComponent	ShowPuzzleCaptcha	0x140bcf060	0x14056ca30			0		
-GameLogicComponent	ShowStartFTUEPopup	0x140bcf1c0	0x14056cba0			0		
-GameLogicComponent	TalkBubbleCommon	0x140bcfaa0	0x14056d660	0x1401ac620?		0		
+GameLogicComponent	SetTradeItemSelected	0x140bcef50	0x14056c910?		partial	0		5.43 0x140bcef50 / 5.63 0x14056c910?: trade UI partial (review 2026-12-21, static, classified by name)
+GameLogicComponent	ShouldHideWorldQuit	0x140bcef70	0x14056c930?		missing	0		5.43 0x140bcef70 / 5.63 0x14056c930?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
+GameLogicComponent	ShowMathCaptcha	0x140bcefa0	0x14056c960?	0x1401ad8f8?	missing	0		5.43 0x140bcefa0 / 5.63 0x14056c960?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
+GameLogicComponent	ShowPuzzleCaptcha	0x140bcf060	0x14056ca30		missing	0		5.43 0x140bcf060 / 5.63 0x14056ca30: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
+GameLogicComponent	ShowStartFTUEPopup	0x140bcf1c0	0x14056cba0		missing	0		5.43 0x140bcf1c0 / 5.63 0x14056cba0: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
+GameLogicComponent	TalkBubbleCommon	0x140bcfaa0	0x14056d660	0x1401ac620?	covered	0		5.43 0x140bcfaa0 / 5.63 0x14056d660: talk_bubble.rs (review 2026-12-21, static, classified by name)
 GameLogicComponent	TimeGetAsSecondsSinceMidnight	0x140bd00b0		0x1401ab150?		0		
-GameLogicComponent	TimeGetFancy	0x140bd0110	0x14056dc10?			0		
+GameLogicComponent	TimeGetFancy	0x140bd0110	0x14056dc10?		missing	0		5.43 0x140bd0110 / 5.63 0x14056dc10?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	TimeSetSecondsFromServer	0x140bd0200				0		
-GameLogicComponent	UncheckBulletCheckBoxes	0x140bd0260	0x14056dd60?			0		
-GameLogicComponent	UpdateBulletCheckBoxes	0x140bd03b0	0x14056ea30			0		
-GameLogicComponent	UpdateItemConfigCheckBoxes	0x140bd1ff0	0x14056fca0			0		
-GameLogicComponent	UpdateQuickTools	0x140bd3050	0x140570c60			0		
-GameLogicComponent	UpdateStoreInfo	0x140bd3060	0x140570c70?			0		
-GameLogicComponent	onShowCaptcha	0x140bd5280	0x140573090?			0		
-GameLogicComponent	~GameLogicComponent	0x140bad1d0	0x14054aa80?			0		
+GameLogicComponent	UncheckBulletCheckBoxes	0x140bd0260	0x14056dd60?		missing	0		5.43 0x140bd0260 / 5.63 0x14056dd60?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
+GameLogicComponent	UpdateBulletCheckBoxes	0x140bd03b0	0x14056ea30		missing	0		5.43 0x140bd03b0 / 5.63 0x14056ea30: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
+GameLogicComponent	UpdateItemConfigCheckBoxes	0x140bd1ff0	0x14056fca0		missing	0		5.43 0x140bd1ff0 / 5.63 0x14056fca0: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
+GameLogicComponent	UpdateQuickTools	0x140bd3050	0x140570c60		covered	0		5.43 0x140bd3050 / 5.63 0x140570c60: world_hud sync_quick_slots (review 2026-12-21, static, classified by name)
+GameLogicComponent	UpdateStoreInfo	0x140bd3060	0x140570c70?		missing	0		5.43 0x140bd3060 / 5.63 0x140570c70?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
+GameLogicComponent	onShowCaptcha	0x140bd5280	0x140573090?		missing	0		5.43 0x140bd5280 / 5.63 0x140573090?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
+GameLogicComponent	~GameLogicComponent	0x140bad1d0	0x14054aa80?		n/a	0		5.43 0x140bad1d0 / 5.63 0x14054aa80?: destructor (review 2026-12-21, static, classified by name)
 GameRulesController	CreateRmlUI	0x1410faaf0				0		
 GameRulesController	GameRulesController	0x1410fa760	0x140aee960			0		
 GameRulesController	OnActivate	0x1410fad10	0x140aef0d0			0		
@@ -10800,7 +10800,7 @@ LevelTouchComponent	CanSendAnimPacketAgain	0x140bdca30	0x14057c0f0		partial	0		5
 LevelTouchComponent	CanUseItemAgain	0x140bdca70	0x14057c130		partial	0		5.43 0x140bdca70 / 5.63 0x14057c130: 5.63 14057c130: refuses until now >= +0xe4, then sets +0xe4 = now + 333 ms (0x14d). HandleTouchAtWorldCoordinates applies it to item actions 8, 20, 37, 107 and 129 (14057c969); only action 8 then takes the consumable branch. Rust gates action 8 at 333 ms (session.rs next_consumable); the gate for clothes (20), chemicals (37), ancestral items (107) and root cuttings (129) and where their touch goes next are not ported: needs the rest of the handler (Ghidra MCP hung 2026-12-21) (review 2026-12-21, static)
 LevelTouchComponent	HandleTouchAtWorldCoordinates	0x140bdcab0	0x14057c170	0x1401bb140	partial	11	avatar.rs:1597 start_punch; avatar.rs:1598 start_punch; interaction.rs:100 touch_gates_pass; interaction.rs:103 touch_gates_pass; interaction.rs:104 touch_gates_pass; interaction.rs:118 fist_tap_uses_door	5.43 0x140bdcab0 / 5.63 0x14057c170: session.rs edit_tile ports the gates, fist/wrench choice, reach, lock access, occupied-tile and seed-in-air checks with 5.63 addresses (11 citations). Branches for actions 20/37/107/129/56, dungeon and NPC touches are not ported (review 2026-12-21, static)
 LevelTouchComponent	LevelTouchComponent	0x140bdc8c0			n/a	0		5.43 0x140bdc8c0 / 5.63 : constructor (review 2026-12-21, static)
-LevelTouchComponent	ModZoom	0x140bddd40	0x14057d7f0	0x1401bc4b4?	covered	0		5.43 0x140bddd40 / 5.63 0x14057d7f0: doors.rs zoom handling (OnZoomCamera port) (review 2026-12-21, static)
+LevelTouchComponent	ModZoom	0x140bddd40	0x14057d7f0	0x1401bc4b4?	partial	0		5.43 0x140bddd40 / 5.63 0x14057d7f0: ModZoom (5.63 14057d7f0) -> GameLogicComponent::ModExistingZoom (1405530e0): scale *= 1 + delta (negated when asked), clamped to [floor, 8.8] where floor = best zoom * 0.5, or 0.16 (0.1 at 320x240) for a mod or super mod; the result is saved as App var zoomSave. Rust avatar.rs zoom_by uses the same step and 8.8 ceiling but a 0.01 floor: an intentional wider zoom-out restored in 6ce38da (review 2026-12-21, static)
 LevelTouchComponent	OnAdd	0x140bdde60	0x14057d930?	0x1402074d0?	n/a	0		5.43 0x140bdde60 / 5.63 0x14057d930?: component registration (review 2026-12-21, static)
 LevelTouchComponent	OnInput	0x140bdf020	0x14057eb50?	0x1401bb0c0?	covered	0		5.43 0x140bdf020 / 5.63 0x14057eb50?: runtime.rs input dispatch (review 2026-12-21, static)
 LevelTouchComponent	OnInputRaw	0x140bdf080	0x14057ebb0	0x1401bc5cc?	covered	0		5.43 0x140bdf080 / 5.63 0x14057ebb0: runtime.rs input dispatch (review 2026-12-21, static)
