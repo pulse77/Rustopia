@@ -548,11 +548,11 @@ fn modern559_live_private_fixture_gameplay() {
             })
     });
     c.session.browse_store("door_pack").unwrap();
-    wait(&mut c, "declined purchase", |s| {
-        s.console.iter().any(|l| {
-            l == "You can't afford the `oDoor And Sign Hello Pack``!  You're `$5`` Gems short."
-        })
-    });
+    let refusal = format!(
+        "You can't afford the `oDoor And Sign Hello Pack``!  You're `${}`` Gems short.",
+        30 - gems // two packs at 15 gems each
+    );
+    wait(&mut c, "declined purchase", |s| s.console.contains(&refusal));
     assert_eq!(c.session.gems, gems - 15);
     assert_eq!(
         [12, 20].map(|id| c.session.inventory.quantity(id)),
