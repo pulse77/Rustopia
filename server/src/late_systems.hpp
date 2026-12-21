@@ -13,6 +13,12 @@ inline bool command(ENetPeer*,Session&,const std::string&);
 inline bool use_door(ENetPeer*,Session&,unsigned);
 inline bool activate(ENetPeer*,Session&,unsigned,unsigned);
 inline std::string wrench_extra(const Session&,const Session&);
+inline std::string self_buttons(const Session&);                    // own wrench menu
+inline std::string self_lines(const Session&);
+inline void world_select(ENetPeer*,Session&);                        // the world selector was opened
+inline void play_music(ENetPeer*,Session&,int,int);
+inline bool blocked(ENetPeer*,Session&,uint32_t,int,int);
+inline bool quiet_punch(size_t);
 inline void on_enter(ENetPeer*,Session&);
 inline void on_leave(ENetPeer*,Session&);
 inline void on_death(Session&);

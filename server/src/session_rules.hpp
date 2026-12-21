@@ -150,15 +150,18 @@ inline bool spam(const Session& s,double rating) {
 }
 inline double rating(const std::string& text) { return std::clamp(double(text.size()/10),2.0,5.0); }
 inline const char* spam_text="`6>>`4Spam detected! ``Please wait a bit before typing anything else.  Please note, any form of bot/macro/auto-paste will get all your accounts banned, so don't do it!";
+// Peasants rule of the Royal Lock (4802, flag 0x40), for chat and slash commands.
+inline bool peasant(ENetPeer* peer,const Session& s) {
+    const auto lock=room().game.world_lock();
+    const auto info=lock?room().game.lock_at(*lock):std::nullopt;
+    if(!info || room().game.foreground[*lock]!=4802 || !(info->flags&0x40) || room().game.can_edit(*lock,int32_t(s.user_id()))) return false;
+    bubble_to(peer,s.id,"`1(Peasants must not speak)``");
+    return true;
+}
 inline void chat(ENetPeer* peer,Session& s,std::string text) {
     text=clean(text);
     if(text.empty() || text==" ") return;
-    if(const auto lock=room().game.world_lock()) {                 // Peasants rule (4802 flag 0x40)
-        const auto info=room().game.lock_at(*lock);
-        if(info && room().game.foreground[*lock]==4802 && (info->flags&0x40) && !room().game.can_edit(*lock,int32_t(s.user_id()))) {
-            bubble_to(peer,s.id,"`1(Peasants must not speak)``"); return;
-        }
-    }
+    if(peasant(peer,s)) return;
     if(spam(s,rating(text))) { say(peer,spam_text); return; }
     auto& c=chat_state[&s];
     const bool shadow=text==c.last || looks_like_bot(text);
@@ -188,6 +191,10 @@ inline Found find_online(const std::string& query,const Session& self) {
     }
     return best;
 }
+// Set by last_features.hpp: a banned world (IsNoGo), and the notes SendPrivateMsg
+// @004f63a0 adds for messages to moderators; `blocked` keeps the message back.
+inline bool (*banned_world)(const Session&)=nullptr;
+inline std::string (*mod_message)(const Session& from,const Session& to,bool& blocked)=nullptr;
 inline void private_msg(ENetPeer* peer,Session& s,std::string target,const std::string& body) {
     for(char bad:{'%','\'','"','@'}) target.erase(std::remove(target.begin(),target.end(),bad),target.end());
     if(std::count(target.begin(),target.end(),'_')>1) { say(peer,"`4Oops:`` You can't have more than a single underscore in a name!"); return; }
@@ -197,12 +204,15 @@ inline void private_msg(ENetPeer* peer,Session& s,std::string target,const std::
         say(peer,found.s?found.s->name+" is online now.":target+" is not online right now."); return;
     }
     if(!found.s) { say(peer,target+" is not online right now."); return; }
+    if(banned_world && banned_world(s)) { say(peer,"`6>> `4Oops:`` You can't /msg from this world, it's banned.``"); return; }
     if(s.ignored.count(found.s->id)) { say(peer,"(`4Note: ``You can't send messages to people you are currently ignoring)"); return; }
     if(spam(s,rating(body))) { say(peer,spam_text); return; }
     auto& state=chat_state[&s];
     const bool shadow=body==state.last || looks_like_bot(body);
     state.last=body;
-    if(!shadow && !found.s->ignored.count(s.id)) {
+    bool blocked=false;
+    const auto note=mod_message?mod_message(s,*found.s,blocked):std::string();
+    if(!shadow && !blocked && !found.s->ignored.count(s.id)) {
         // OnMessage: a Signal Jammer hides the sender's world.
         const auto where=jammer_active(226)?std::string("`4JAMMED!``"):"`$in "+travel::world()+"``";
         say(found.peer,"`6>> Private msg from `$"+s.name+"`` ("+where+") : "+body);
@@ -211,7 +221,7 @@ inline void private_msg(ENetPeer* peer,Session& s,std::string target,const std::
     }
     std::string sent="`6>> (Sent to `$"+found.s->name+"``)";
     if(found.extra) sent+=" (Note: be more specific, another "+std::to_string(found.extra)+" player(s) matched that name as well)";
-    say(peer,sent);
+    say(peer,sent+note);
 }
 inline void reply(ENetPeer* peer,Session& s,const std::string& body) {
     const auto& mine=social_state[s.user_id()];
@@ -231,6 +241,7 @@ inline void broadcast(ENetPeer* peer,Session& s,const std::string& kind,const st
     }
     const auto cost=unsigned(std::ceil(broadcast_cost*double(receivers.size())));
     if(!s.account_id) { say(peer,">> `4OOPS:`` To use the broadcast features you need to upgrade this account to a `5GrowID``."); return; }
+    if(banned_world && banned_world(s)) { say(peer,">> You are not allowed to broadcast or SB from this location."); return; } // BroadcastToAll 00535769
     if(text.empty()) { say(peer,">> It will cost `$"+std::to_string(cost)+" Gems`` to broadcast to "+std::to_string(receivers.size())+" players."); return; }
     const auto low=lower(text);
     for(const char* fake:{"broadcast from","super-broadcast from","custom broadcast to","private msg from"})
@@ -241,7 +252,7 @@ inline void broadcast(ENetPeer* peer,Session& s,const std::string& kind,const st
     }
     if(s.mock_gems<cost) { say(peer,">> You don't have `$"+std::to_string(cost)+" Gems``, you can't broadcast a message!"); return; }
     s.mock_gems-=cost; mine.last_broadcast=now();
-    call(peer,{V::str("OnSetBux"),V::uint(s.mock_gems)});
+    send_gems(peer,s);
     const std::string label=kind=="SB"?"`5Super-Broadcast``":kind=="CB"?"`#Custom Broadcast to "+std::to_string(receivers.size())+"``":"Broadcast";
     const auto shown=jammer_active(226)?std::string("`4JAMMED"):travel::world();
     const auto line="`w** <"+label+"> from `$"+s.name+"`` (in `$"+shown+"``) ** :`` `#"+text;

@@ -429,7 +429,8 @@ inline void on_enter(ENetPeer* peer,Session&) {
 constexpr float festival_chance=1;
 inline void on_harvest(size_t tile) {
     if(holidays::legacy!=7 || spread(0,100)>=festival_chance*5 || !add_ghost(tile,ancestor)) return;
-    for(int delay:{0,200}) side::world_effect(0x5b,side::centre(tile),0,0,delay);
+    for(int delay:{0,200,400}) side::world_effect(0x5b,side::centre(tile),0,0,delay);
+    side::world_sfx("audio/skel.wav");
 }
 inline void update(uint64_t now) {                                   // NPCList::Update @008fed90
     auto& l=here();

@@ -8,6 +8,7 @@
 #include "daily_bonus.hpp"
 #include "consumables.hpp"
 #include "consumable_effects.hpp"
+#include "supporter.hpp"
 #include "store.hpp"
 
 namespace life_goals {
@@ -55,7 +56,7 @@ inline void gems(ENetPeer* peer,Session& s,unsigned gained) {
     std::vector<std::string> lines;
     if(const auto bonus=daily_bonus::on_gems(s,gained,lines)) {
         s.mock_gems=unsigned(std::min<uint64_t>(UINT32_MAX>>1,uint64_t(s.mock_gems)+bonus));
-        call(peer,{wire::Variant::str("OnSetBux"),wire::Variant::uint(s.mock_gems)});
+        send_gems(peer,s);
     }
     for(const auto& line:lines) say(peer,line);
     achievements::record(peer,s,achievements::gem_balance,s.mock_gems);

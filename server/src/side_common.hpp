@@ -139,7 +139,7 @@ inline void give(ENetPeer* peer,Session& s,uint16_t id,unsigned amount) {
 }
 inline void add_gems(ENetPeer* peer,Session& s,unsigned gems) {
     s.mock_gems=unsigned(std::min<uint64_t>(UINT32_MAX>>1,uint64_t(s.mock_gems)+gems));
-    call(peer,{V::str("OnSetBux"),V::uint(s.mock_gems)});
+    send_gems(peer,s);
 }
 // Remove a world object for every viewer (subtype 14, non-player actor).
 inline wire::Bytes object_removal(uint32_t uid) { return wire::update(14,{},-2,int32_t(uid)); }

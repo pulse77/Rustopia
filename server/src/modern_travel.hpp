@@ -19,6 +19,12 @@ inline bool valid(const std::string& name) {
     for(const std::string prefix:{"WOLFWORLD_","VALHOWLA_"})
         if(name.size()>prefix.size() && name.size()<=prefix.size()+3 && name.rfind(prefix,0)==0)
             return name.find_first_not_of("0123456789",prefix.size())==std::string::npos;
+    // World balancer copies ("BLARNEY3_12", "GEIGERHILLS_4", world_balance.hpp).
+    if(const auto bar=name.find('_'); bar!=std::string::npos && name.size()>bar+1 && name.size()<=bar+4 && name[bar+1]!='0'
+       && name.find_first_not_of("0123456789",bar+1)==std::string::npos) {
+        const auto base=name.substr(0,bar);
+        if(base=="GEIGERHILLS" || (base.size()==8 && base.rfind("BLARNEY",0)==0 && base[7]>='1' && base[7]<='8')) return true;
+    }
     return !name.empty() && name.size()<=24 &&
         name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")==std::string::npos;
 }

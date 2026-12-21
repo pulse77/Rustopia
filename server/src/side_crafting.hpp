@@ -15,7 +15,7 @@ using side::bubble; using side::effect; using side::each_player; using side::wor
 constexpr uint16_t challenge_board=3142;
 
 // GameClient::IsGameSupporter: store purchases grant achievement 30 (Supporter).
-inline bool supporter(const Session& s) { return s.progress.achievements[30]==-2; }
+inline bool supporter(const Session& s) { return is_supporter(s); }
 // AutoHoliday_ScoreChallenge @008e4fc0.
 inline void score(ENetPeer* peer,Session& s,int type,int points) {
     const auto out=challenge::score(challenge::state,side::key_of(s),side::real_name(s),supporter(s),type,points,false,side::wall_seconds());

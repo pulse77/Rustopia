@@ -262,9 +262,22 @@ inline void blarney_stand_in(gameplay::World& g) {
     g.foreground[size_t((y+1)*100+x-side_step*3)]=blarney_stone;
     room().dirty=true;
 }
-// MaybeSpawnEmeraldShard @005f1c70 (hourly). Its other branch, Paddy O'Malice, is a villain.
+// Paddy O'Malice: the other branch of StPatrickSpawnEmeraldShards @005f1c70. The
+// villain moves to a new place unless somebody is fighting it.
+constexpr int paddy=13;
+inline void spawn_paddy() {
+    auto& g=room().game;
+    for(size_t i=0;i<g.foreground.size();++i) {
+        if(superhero::villain_at(i)!=paddy) continue;
+        for(const auto& [id,f]:superhero::fights) if(f.tile==i && f.world==travel::world()) return;
+        side::clear_tile(i); side::publish(i);
+    }
+    if(event_extras::place(side::crime_block,side::crime_extra(superhero::villain_name(paddy),paddy)))
+        side::world_say("`2Paddy O'Malice`` is lurking somewhere around here!");
+}
+// StPatrickSpawnEmeraldShards @005f1c70 (hourly).
 inline void shard() {
-    if(side::random(4)==0) return;
+    if(side::random(4)==0) { spawn_paddy(); return; }
     auto& g=consumable_items::game();
     std::vector<uint32_t> old;
     for(const auto& [uid,d]:g.drops) if(d.item==emerald_shard) old.push_back(uid);

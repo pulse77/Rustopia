@@ -733,6 +733,11 @@ inline void tick(uint64_t now) {
 } // namespace side
 
 static bool side_join_filter(ENetPeer* peer,Session& s,std::string& name) { return side::join_filter(peer,s,name); }
+static void side_world_select(ENetPeer* peer,Session& s) { late::world_select(peer,s); }
+static void side_play_music(ENetPeer* peer,Session& s,int x,int y) { late::play_music(peer,s,x,y); }
+static bool side_blocked(ENetPeer* peer,Session& s,uint32_t item,int x,int y) { return late::blocked(peer,s,item,x,y); }
+static bool side_quiet_punch(size_t tile) { return late::quiet_punch(tile); }
+static int side_active_holiday() { return holidays::legacy; }
 static void side_npc_input(Session& s,uint8_t event,uint8_t id,float x,float y,float from_x,float from_y) {
     if(event==npcs::punched) npcs::punch(s,id,{x,y},{from_x,from_y});
 }
@@ -747,4 +752,6 @@ static void side_on_leave(ENetPeer* peer,Session& s) { side::on_leave(peer,s); }
 static void side_on_death(Session& s) { more::on_death(s); }
 static bool side_use_door(ENetPeer* peer,Session& s,unsigned index) { return more::use_door(peer,s,index); }
 static std::string side_wrench_extra(const Session& surgeon,const Session& patient) { return side::wrench_extra(surgeon,patient); }
+static std::string side_self_buttons(const Session& s) { return late::self_buttons(s); }
+static std::string side_self_lines(const Session& s) { return late::self_lines(s); }
 static std::string side_chat_filter(const Session& s,const std::string& text) { return side::chat_filter(s,text); }

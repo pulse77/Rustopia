@@ -150,7 +150,9 @@ inline std::string page(const Session& s,const std::string& name) {
     // StoreDB page texts: OnRequestLocksPage @005d82b0, OnRequestTokenPage @005ddd60;
     // the Home and Locks wording follows the 5.63 capture.
     std::string description;
-    if(name=="main") description="Welcome to the `2Growtopia Store``! Select the item you'd like more info on.`o `wWant to get `5Supporter`` status? Any Gem purchase will make you one.``";
+    // GetSupporterMessage @005d8130.
+    if(name=="main") description=std::string("Welcome to the `2Growtopia Store``! Select the item you'd like more info on.`o ")+(is_supporter(s)?""
+        :"`wWant to get `5Supporter`` status? Any Gem purchase (or `57,000`` Gems earned with free `5Tapjoy`` offers) will make you one. You'll get new skin colors, the `5Recycle`` tool to convert unwanted items into Gems, and more bonuses!``");
     else if(name=="locks") description="`2Locks And Stuff!``  Select the item you'd like more info on, or BACK to go back.";
     else if(name=="token") description="`2Spend your Growtokens!`` (You have `5"+std::to_string(s.inventory.quantity(growtoken))
         +"``) You earn Growtokens from Crazy Jim and Sales-Man. Tap the item you'd like more info on, or BACK to go back.";
@@ -186,23 +188,18 @@ inline bool handle(ENetPeer* peer,Session& s,const std::map<std::string,std::str
     const auto* product=action=="buy"?find(code):nullptr;
     if(!product) { log("Error, "+printable(s.name)+" tried to buy "+printable(code)); return true; }
     if(product->usd_cents) {
-        s.mock_gems=unsigned(std::min<uint64_t>(UINT32_MAX>>1,uint64_t(s.mock_gems)+product->gems));
-        log("IAP_MOCK code="+std::string(product->code)+" usd_cents="+std::to_string(product->usd_cents)
-            +" gems="+std::to_string(product->gems)+" user="+std::to_string(s.user_id())+" (no payment)");
-        call(peer,{V::str("OnSetBux"),V::uint(s.mock_gems)});
+        if(supporter::refuse(peer,s)) return true;
+        supporter::bought(peer,s,*product); // any purchase grants Supporter
         call(peer,{V::str("OnStorePurchaseResult"),V::str("You've purchased "+std::string(product->title)
             +" (local mock, no payment).\nYou have `$"+std::to_string(s.mock_gems)+"`` Gems.")});
         call_target(peer,s.id,{V::str("OnPlayPositioned"),V::str("audio/piano_nice.wav")});
-        // StoreDB::OnBoughtItem @007e90d0: any purchase grants Supporter.
-        achievements::announce(peer,s,achievements::credit(s.progress,30,1,false));
-        achievements::record(peer,s,achievements::gem_balance,s.mock_gems);
         return true;
     }
     static std::mt19937 rng{std::random_device{}()};
     auto random=[](size_t n) { return size_t(rng()%n); };
     const auto result=buy(s,*product,random);
     if(result.ok) {
-        call(peer,{V::str("OnSetBux"),V::uint(s.mock_gems)});
+        send_gems(peer,s);
         send_bytes(peer,wire::update(9,s.inventory.serialize()));
         log("STORE bought="+std::string(product->code)+" user="+std::to_string(s.user_id()));
     }

@@ -52,7 +52,12 @@ inline void store(size_t index,const gameplay::World::Lock& lock,const std::vect
 inline std::string header(uint16_t id) {
     return "set_default_color|`o\nadd_label_with_icon|big|`wEdit "+lock_name(id)+"``|left|"+std::to_string(id)+"|\nadd_popup_name|LockEdit|\n";
 }
-inline std::string owner_dialog(size_t index,const gameplay::World::Lock& lock) {
+// The world rating category and the World Key button of the World Lock dialog
+// (OnRequestDialogLock @00622f00); last_features.hpp fills them in.
+constexpr uint16_t royal_lock=4802;
+inline std::string (*world_options)(const Session&,int32_t owner)=nullptr;
+inline bool (*world_button)(ENetPeer*,Session&,const std::string&)=nullptr;
+inline std::string owner_dialog(size_t index,const gameplay::World::Lock& lock,const Session& s) {
     const auto id=room().game.foreground[index];
     const bool world=gameplay::World::is_world_lock(id);
     const auto users=users_of(lock);
@@ -70,6 +75,9 @@ inline std::string owner_dialog(size_t index,const gameplay::World::Lock& lock) 
            "add_checkbox|checkbox_disable_music_render|Make Custom Music Blocks invisible|"+((lock.flags&0x20)?"1":"0")+"\n"
            "add_text_input|minimum_entry_level|World Level: |"+std::to_string(room().game.min_level)+"|3|\n"
            "add_smalltext|Set minimum world entry level.|\n";
+        if(id==royal_lock)
+            d+="add_textbox|Ye Royal Options|left|\nadd_checkbox|checkbox_silence|Silence, Peasants!|"+std::string((lock.flags&0x40)?"1":"0")
+                +"\nadd_checkbox|checkbox_rainbow|Royal Rainbows!|"+((lock.flags&0x80)?"1":"0")+"\n";
     } else {
         d+=std::string("add_checkbox|checkbox_public|")+(id==4994?"Allow anyone to Build or Break":"Allow anyone to build")+"|"+pub+"\n"
            "add_checkbox|checkbox_ignore|Ignore empty air|"+((lock.flags&1)?"1":"0")+"\n"
@@ -82,6 +90,7 @@ inline std::string owner_dialog(size_t index,const gameplay::World::Lock& lock) 
                "add_smalltext|People with lock access can both build and break unless you check below. The lock owner can always build and break.|left|\n"
                "add_checkbox|checkbox_admins|Admins Are Limited|"+((lock.flags&0x80)?"1":"0")+"\n";
     }
+    if(world && world_options) d+=world_options(s,lock.owner);
     return d+"end_dialog|lock_edit|Cancel|OK|\n";
 }
 // Wrenching a lock. Returns false when the tile is not a lock.
@@ -91,7 +100,7 @@ inline bool wrench(ENetPeer* peer,Session& s,size_t index) {
     const auto me=int32_t(s.user_id());
     s.lock_edit_index=int(index);
     if(lock->owner==me) {
-        call(peer,{V::str("OnDialogRequest"),V::str(owner_dialog(index,*lock))});
+        call(peer,{V::str("OnDialogRequest"),V::str(owner_dialog(index,*lock,s))});
         return true;
     }
     const auto users=users_of(*lock);
@@ -242,6 +251,12 @@ inline bool handle(ENetPeer* peer,Session& s,const std::map<std::string,std::str
             if(!text.empty() && text.size()<=3 && text.find_first_not_of("0123456789")==std::string::npos)
                 room().game.min_level=uint8_t(std::clamp(std::stoi(text),1,100));
         }
+        if(id==royal_lock) { // HandleLockEdit 006192f2, 00619453
+            const bool silence=flag("checkbox_silence");
+            if(silence!=bool(lock->flags&0x40))
+                everyone("`9"+s.name+(silence?"```w has silenced the peasants!``":"```w has allowed the peasants to speak.``"));
+            set(0x40,silence); set(0x80,flag("checkbox_rainbow"));
+        }
     } else {
         set(0x01,flag("checkbox_ignore"));
         if(id==4994) { set(0x40,flag("checkbox_buildonly")); set(0x80,flag("checkbox_admins")); }
@@ -259,6 +274,7 @@ inline bool handle(ENetPeer* peer,Session& s,const std::map<std::string,std::str
             say(other,"`w"+s.name+"`` has `4removed`` your access from a lock on world `w"+travel::world()+"``.");
         everyone(user_name(user)+" was removed from a "+lock_name(id)+".");
     }
+    if(world && world_button && world_button(peer,s,button)) { room().dirty=true; broadcast_tile(size_t(index)); return true; }
     if(button=="recalcLock" && !world) room().game.reapply_area_lock(size_t(index));
     if(button=="recalcLock" && !world) {
         // ApplyAndBroadcastLockChange: resend the whole map region the lock now covers.

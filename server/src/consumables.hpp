@@ -51,6 +51,7 @@ struct Effect {
 };
 // Resolves one use. target is the player standing on the used tile, if any.
 // coin: 0/1 for the flipped coin (caller supplies randomness).
+inline std::map<uint32_t,uint32_t> valentine_of; // PlayMod+8 of mod 19: holder -> partner, by connection
 inline Effect resolve(Session& user,uint16_t item,Session* target,uint64_t now,int coin=0) {
     Effect e;
     const auto found=table.find(item);
@@ -108,6 +109,7 @@ inline Effect resolve(Session& user,uint16_t item,Session* target,uint64_t now,i
     // PlayMod::InitItemMod special cases.
     if(c.mod==12) e.kill=true;                                   // Fireball
     if(c.item==278) { e.kill=true; e.hell=true; }                // Curse Wand
+    if(c.mod==19) valentine_of[holder->id]=user.id;
     if(c.mod==19) e.world_lines.push_back("`4>> `#"+name(user)+"`` is now `#"+name(*holder)+"``'s valentine!``");
     return e;
 }

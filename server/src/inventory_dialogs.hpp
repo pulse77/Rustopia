@@ -17,18 +17,44 @@ inline std::string drop_script(unsigned id,unsigned owned,int warning) {
     if(warning>=0 && warning<5) script+=std::string(drop_warnings[warning])+"\n";
     return script+"end_dialog|drop_item|Cancel|OK|\n";
 }
-// OnRequestTrashItemDialog @0061d280, non-supporter form (no recycling here).
-inline std::string trash_script(unsigned id,unsigned owned) {
+// GetRecycleValues @008ae120: gems per item, a fixed number or 0 to high. The per-item
+// override (ItemInfo+0x90) is server data the export does not contain.
+struct Recycle { bool fixed=false; unsigned high=0; };
+inline Recycle recycle_values(unsigned id) {
+    const unsigned base=id&1?id-1:id;
+    const auto rarity=room().game.rarity_of(uint16_t(base));
+    if(rarity==999) return {true,0};
+    const bool grown=catalog && base+1<catalog->ingredients.size() && catalog->ingredients[base+1].first && catalog->ingredients[base+1].second;
+    if(rarity==1 || !grown) return {};
+    const unsigned high=rarity<31?(rarity>>2)*3>>2:rarity>>2;
+    return {false,std::min(high,250u)};
+}
+// RecycleGemAmount @008ae270.
+inline unsigned recycle_gems(unsigned id,unsigned count) {
+    const auto v=recycle_values(id);
+    if(v.fixed) return v.high*count;
+    unsigned gems=0;
+    while(count--) gems+=unsigned(side::random(20)==0)+unsigned(side::random_range(0,int(v.high)+1));
+    return gems;
+}
+// OnRequestTrashItemDialog @0061d280. Supporters recycle.
+inline std::string trash_script(unsigned id,unsigned owned,bool recycler=false) {
+    if(recycler) {
+        const auto v=recycle_values(id);
+        return "set_default_color|`o\nadd_label_with_icon|big|`4Recycle`` `w"+item_name(id)+"``|left|"+std::to_string(id)
+            +"|\nadd_label|small|You will get "+(v.fixed?"":"0-")+std::to_string(v.high)+" gems per item.|left|\nadd_textbox|How many to `4destroy``? (you have "
+            +std::to_string(owned)+")|left|\nadd_text_input|count||0|5|\nembed_data|itemID|"+std::to_string(id)+"\nend_dialog|trash_item|Cancel|OK|\n";
+    }
     return "set_default_color|`o\nadd_label_with_icon|big|`4Trash`` `w"+item_name(id)+"``|left|"+std::to_string(id)
         +"|\nadd_textbox|How many to `4destroy``? (you have "+std::to_string(owned)+")|left|\nadd_text_input|count||0|5|\nembed_data|itemID|"
         +std::to_string(id)+"\nend_dialog|trash_item|Cancel|OK|\n";
 }
 // HandleTrashItem @0061b980: second confirmation for untradeables and Diamond Locks.
-inline std::string trash_confirm_script(unsigned id,unsigned count) {
-    const auto warning=id==diamond_lock
-        ?"You are trashing `9DIAMOND LOCKS``. Are you absolutely sure you want to do this? There is no way to get your items back if you click yes."
-        :"You are trashing an `9UNTRADABLE`` item. Are you absolutely sure you want to do this? There is no way to get the item back if you click yes.";
-    return "set_default_color|`o\nadd_label_with_icon|big|`4Trash`` "+std::to_string(count)+" `w"+item_name(id)+"``|left|"+std::to_string(id)
+inline std::string trash_confirm_script(unsigned id,unsigned count,bool recycler=false) {
+    const auto warning=std::string("You are ")+(recycler?"recycling ":"trashing ")+(id==diamond_lock
+        ?"`9DIAMOND LOCKS``. Are you absolutely sure you want to do this? There is no way to get your items back if you click yes."
+        :"an `9UNTRADABLE`` item. Are you absolutely sure you want to do this? There is no way to get the item back if you click yes.");
+    return "set_default_color|`o\nadd_label_with_icon|big|`4"+std::string(recycler?"Recycle":"Trash")+"`` "+std::to_string(count)+" `w"+item_name(id)+"``|left|"+std::to_string(id)
         +"|\nembed_data|itemID|"+std::to_string(id)+"\nembed_data|count|"+std::to_string(count)+"\nadd_textbox|"+warning
         +"|left|\nend_dialog|trash_item2|NO!|Yes, I am sure|\n";
 }
@@ -122,12 +148,20 @@ inline void trash_item(ENetPeer* peer,Session& s,unsigned id,long long count) {
     if(modern_trade::sides.count(peer)) { modern_trade::finish(peer,"Canceling trade since `w"+s.name+"`` is so busy."); return; }
     if(id>65535 || !id || count<=0) return;
     const auto owned=s.inventory.quantity(uint16_t(id));
-    if(unlimited(id)) { overlay(peer,"You'd be sorry if you lost that!"); return; }
+    const bool in_use=(id==2992 && playmod_manager::has(s,0x83)) || (id==4364 && playmod_manager::has(s,0xa9));
+    if(unlimited(id) || in_use) { overlay(peer,"You'd be sorry if you lost that!"); sfx(peer,"audio/cant_place_tile.wav"); return; }
     if(!owned || count>owned) { log("TRASH ignored: not owned or over-trashing"); return; }
-    if(fish(id) && count!=owned) { overlay(peer,"You can only dispose of whole fish!"); return; }
+    if(fish(id) && count!=owned) { overlay(peer,"You can only dispose of whole fish!"); sfx(peer,"audio/cant_place_tile.wav"); return; }
     if(!s.inventory.remove(uint16_t(id),unsigned(count))) return;
     send_inventory(peer,s);
-    say(peer,std::to_string(count)+" `w"+item_name(id)+"`` trashed.");
+    achievements::record(peer,s,achievements::trashed,count);
+    const auto what=std::to_string(count)+(fish(id)?"lb. `w":" `w")+item_name(id);
+    if(!is_supporter(s)) say(peer,what+"`` trashed.");
+    else {
+        const auto gems=recycle_gems(id,unsigned(count));
+        say(peer,what+"`` recycled, `w"+std::to_string(gems)+"`` gems earned.");
+        if(gems) side::add_gems(peer,s,gems);
+    }
     sfx(peer,"audio/trash.wav");
 }
 
@@ -148,7 +182,7 @@ inline bool handle_inventory(ENetPeer* peer,Session& s,const Fields& f) {
         if(modern_trade::sides.count(peer)) { modern_trade::finish(peer,"Canceling trade since `w"+s.name+"`` is so busy."); return true; }
         if(unlimited(unsigned(id))) { overlay(peer,"You'd be sorry if you lost that!"); return true; }
         const auto owned=s.inventory.quantity(uint16_t(id));
-        if(owned) show(peer,trash_script(unsigned(id),owned));
+        if(owned) show(peer,trash_script(unsigned(id),owned,is_supporter(s)));
         return true;
     }
     if(!integer(value(f,"count"),count)) return true;
@@ -164,7 +198,7 @@ inline bool handle_inventory(ENetPeer* peer,Session& s,const Fields& f) {
     if(!count) return true;
     if(count<0) { bubble(peer,s,"That would only have worked if Hamumu programmed this function!"); return true; }
     if(untradeable(unsigned(id)) || id==diamond_lock) {
-        if(count<=s.inventory.quantity(uint16_t(id))) show(peer,trash_confirm_script(unsigned(id),unsigned(count)));
+        if(count<=s.inventory.quantity(uint16_t(id))) show(peer,trash_confirm_script(unsigned(id),unsigned(count),is_supporter(s)));
         return true;
     }
     trash_item(peer,s,unsigned(id),count);

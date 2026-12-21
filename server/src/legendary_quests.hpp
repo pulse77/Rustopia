@@ -293,7 +293,7 @@ inline bool deliver(ENetPeer* peer,Session& s,uint32_t& progress,uint16_t item,i
     if(give) {
         if(item==gems) {
             s.mock_gems-=unsigned(give);
-            call(peer,{V::str("OnSetBux"),V::uint(s.mock_gems)});
+            send_gems(peer,s);
             s.progress.gems_spent+=uint64_t(give);
             achievements::record(peer,s,achievements::gems_spent,int64_t(s.progress.gems_spent));
         } else { s.inventory.remove(item,unsigned(give)); side::send_inventory(peer,s); }

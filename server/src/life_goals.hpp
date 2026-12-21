@@ -359,7 +359,7 @@ inline bool phone_reply(ENetPeer* peer,Session& s,const std::map<std::string,std
             if(take>0) {
                 if(g.item==gem_item) {
                     s.mock_gems-=unsigned(take);
-                    call(peer,{wire::Variant::str("OnSetBux"),wire::Variant::uint(s.mock_gems)});
+                    send_gems(peer,s);
                 } else { s.inventory.remove(g.item,unsigned(take)); side::send_inventory(peer,s); }
                 earn(peer,s,bring,take); // CrazyJimGainProgress @00700820
             }

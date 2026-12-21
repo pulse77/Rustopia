@@ -99,6 +99,16 @@ static void call_target(ENetPeer* peer,uint32_t id,const std::vector<wire::Varia
 static void broadcast_target(uint32_t id,const std::vector<wire::Variant>& args) {
     for(const auto& player:room().players) if(player.first->state==ENET_PEER_STATE_CONNECTED) call_target(player.first,id,args);
 }
+constexpr uint16_t super_supporter_stat=1008; // PlayerProgress::stats, see supporter.hpp
+static bool is_supporter(const Session& s) { return s.progress.achievements[30]==-2; }                          // GameClient::IsGameSupporter @00517010
+static bool super_supporter(const Session& s) { return s.progress.stats.count(super_supporter_stat)!=0; } // IsSGameSupporter @00517020
+// SendGemsAmountToClient @00534540: balance, no animation, supporter, (second of the day, super supporter, 0).
+static void send_gems(ENetPeer* peer,const Session& s) {
+    const auto now=std::time(nullptr);
+    const auto* t=std::localtime(&now);
+    call(peer,{wire::Variant::str("OnSetBux"),wire::Variant::uint(s.mock_gems),wire::Variant::sint(0),wire::Variant::sint(is_supporter(s)),
+        wire::Variant::vec3(float(t->tm_hour*3600+t->tm_min*60+t->tm_sec),super_supporter(s)?1.f:0.f,0)});
+}
 static void on_death(Session& s);
 static unsigned respawn_tile_of(const Session& s);
 // OnDeath @0052e140 -> OnDeathSpike @0052de60: position and unfreeze after
@@ -181,6 +191,13 @@ static void side_player_hit(ENetPeer*,Session&,uint32_t attacker);      // game 
 static int side_respawn_tile(const Session&);
 static void side_pet_input(Session&,uint8_t event,uint32_t battle,uint32_t net_id,uint32_t action); // game packet 0x21
 static std::string side_wrench_extra(const Session&,const Session&);
+static int side_active_holiday();                                       // ActiveHoliday @0073be80
+static std::string side_self_buttons(const Session&);                   // own wrench menu, OnRequestPlayerPopUpDialog @0062bc70
+static std::string side_self_lines(const Session&);
+static void side_world_select(ENetPeer*,Session&);
+static void side_play_music(ENetPeer*,Session&,int x,int y);             // punching with an instrument
+static bool side_blocked(ENetPeer*,Session&,uint32_t item,int x,int y);  // no line of sight, or a banned pickup
+static bool side_quiet_punch(size_t);
 static std::string side_chat_filter(const Session&,const std::string&);
 #include "modern_trade.hpp"
 static void transfer(ENetPeer*,Session&,std::string,std::string);
@@ -249,6 +266,7 @@ static void world_menu(ENetPeer* peer,Session& s) {
         wire::Variant::str(travel::menu("",session_rules_recent(s)))});
     transition(peer,s,Phase::menu,"world selector");
     s.activity=false; s.edit_warning=false;
+    side_world_select(peer,s);
 }
 static void transfer(ENetPeer* peer,Session& s,std::string name,std::string door) {
     if(name=="EXIT") { world_menu(peer,s); return; }
@@ -339,7 +357,7 @@ static void transfer(ENetPeer* peer,Session& s,std::string name,std::string door
         std::copy(points.data.begin(),points.data.end(),segment.begin()+28);
         send_bytes(peer,segment);
     }
-    call(peer,{wire::Variant::str("OnSetBux"),wire::Variant::uint(s.mock_gems)});
+    send_gems(peer,s);
     auto inv=wire::update(9,s.inventory.serialize()); send_bytes(peer,inv);
     call(peer,{wire::Variant::str("OnSpawn"),wire::Variant::str(spawn_record(s,"local"))});
     for(const auto& player:room().players) {
@@ -584,7 +602,7 @@ static void handle_text(ENetPeer* peer,Session& s,const Options& options,const w
         if(options.http_port && options.http_port!=80) cdn+=":"+std::to_string(options.http_port);
         call(peer,{wire::Variant::str("OnSuperMainStartAcceptLogonHrdxs47254722215a"),wire::Variant::uint(items.checksum),
             wire::Variant::str(cdn),wire::Variant::str("/"),wire::Variant::str(""),
-            wire::Variant::str("proto="+std::to_string(options.server_protocol)+"|trade_price=1|")});
+            wire::Variant::str("proto="+std::to_string(options.server_protocol)+"|trade_price=1|active_holiday="+std::to_string(side_active_holiday())+"|")});
         if(token_login) call(peer,{wire::Variant::str("SetHasGrowID"),wire::Variant::sint(1),wire::Variant::str(s.name)});
         transition(peer,s,Phase::accepted,std::string(s.account_id?"account":"guest")+" item-hash="+std::to_string(items.checksum));
         return;
@@ -751,9 +769,11 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
         for(const auto& player:room().players)
             if(player.first!=peer && player.first->state==ENET_PEER_STATE_CONNECTED)
                 send_bytes(player.first,s.movement);
+        if((state_flags&0xa00)==0x200) side_play_music(peer,s,int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)));
         if(!s.activity) { log("CLIENT_ACTIVITY after world/spawn (rendering still requires game confirmation)"); s.activity=true; }
         return; // Sender simulates locally; other clients consume the relayed receiver state.
     }
+    if((subtype==3 || subtype==11) && n==60 && s.phase==Phase::world && side_blocked(peer,s,subtype==11?0:wire::at32(p+24),subtype==11?-1:int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)))) return;
     if(subtype==3 && n==60 && s.phase==Phase::world && wire::at32(p+24)==32 && adventure::wrench(peer,s,int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)))) return;
     if(subtype==3 && n==60 && s.phase==Phase::world && dialogs::handle_tile(peer,s,wire::at32(p+24),wire::at32(p+48),wire::at32(p+52))) return;
     if(subtype==3 && n==60 && s.phase==Phase::world && wire::at32(p+24)==32 && wire::at32(p+48)==53 && wire::at32(p+52)==24 && room().game.foreground[2453]==696) {
@@ -836,7 +856,8 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
         for(const auto& message:result.messages) say(peer,message);
         if(result.locked_by) {
             session_rules::bubble_to(peer,s.id,"That area is owned by `w"+lock_access::user_name(result.locked_by)+"``");
-            session_rules::sound(peer,"audio/punch_locked.wav");
+            const auto x=wire::at32(p+48),y=wire::at32(p+52);
+            if(subtype!=3 || x>=100 || y>=60 || !side_quiet_punch(size_t(y*100+x))) session_rules::sound(peer,"audio/punch_locked.wav");
         }
         for(auto line:result.broadcasts) {
             for(auto at=line.find("{name}");at!=std::string::npos;at=line.find("{name}")) line.replace(at,6,s.name);
@@ -851,7 +872,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
         if(result.inventory_changed) refresh_equipment(s);
         if(result.gems) {
             s.mock_gems=unsigned(std::min<uint64_t>(UINT32_MAX>>1,uint64_t(s.mock_gems)+result.gems));
-            call(peer,{wire::Variant::str("OnSetBux"),wire::Variant::uint(s.mock_gems)});
+            send_gems(peer,s);
         }
         if(result.xp) gain_xp(peer,s,result.xp);
         families::after_edit(peer,s,result);

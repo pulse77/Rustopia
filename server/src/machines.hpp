@@ -45,16 +45,7 @@ inline std::optional<std::pair<uint16_t,uint16_t>> ingredients(uint16_t item) { 
     for(const auto& [pair,result]:game().splice_recipes) if(result==item+1) return std::make_pair(uint16_t(pair.first),uint16_t(pair.second));
     return {};
 }
-// RecycleGemAmount @008ae270 for one item. The per-item override (ItemInfo+0x90) is
-// server data the export does not contain, so only the rarity rule applies.
-inline unsigned recycle_gems(uint16_t item) {
-    const auto rarity=game().rarity_of(item);
-    unsigned high=rarity>>2;
-    if(rarity==999 || rarity==1 || !ingredients(item)) high=0;
-    else if(rarity<31) high=(high*3)>>2;
-    high=std::min(high,250u);
-    return unsigned(side::random(20)==0)+unsigned(side::random_range(0,int(high)+1));
-}
+inline unsigned recycle_gems(uint16_t item) { return dialogs::recycle_gems(item,1); }
 struct Choice { uint16_t item; int weight; };
 inline std::vector<Choice> compactor_choices(uint16_t item,uint16_t base,unsigned rarity,uint16_t seed_a,uint16_t seed_b) { // 0068b3a0
     std::vector<Choice> out={{garbage,1000},{gem,1000},{2462,100}};

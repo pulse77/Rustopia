@@ -159,7 +159,8 @@ static bool player_command(ENetPeer* peer, Session& s, const std::string& text) 
     std::string after_arg;
     if(const auto space=rest.find(' '); space!=std::string::npos) after_arg=rest.substr(space+1);
     if(command=="/?" || command=="/help") {
-        say(peer,">> Commands: /msg /status /broadcast /sb /cb /stats /ignore /time /who /me /radio /uba /r /go /rgo /pull /kick /ban /trade /unaccess /kickall");
+        say(peer,">> Commands: /msg /status /broadcast /sb /cb /sdb /stats /top /ignore /time /who /me /radio /uba /r /go /rgo /pull /kick /kickall /ban /wave /dance /love /sleep /facepalm /fp /yes /no /renderworld /omg /idk /shrug /trade /furious /rolleyes /unaccess /report /rate /friends /news"
+            +std::string(super_supporter(s)?" /warp /hidestatus":""));
         if(peer->address.host==inet_addr("127.0.0.1")) server_command(peer,s,"/help");
         return true;
     }
@@ -203,6 +204,7 @@ static bool player_command(ENetPeer* peer, Session& s, const std::string& text) 
     }
     if(command=="/me") {
         if(rest.empty()) { say(peer,"`6>> Type `5/me looks around suspiciously`` or any other text, useful for role playing."); return true; }
+        if(session_rules::peasant(peer,s)) return true;
         if(session_rules::spam(s,session_rules::rating(rest))) { say(peer,session_rules::spam_text); return true; }
         const auto line="`p<`#"+s.name+" "+session_rules::clean(rest)+"``p>``";
         const bool shadow=session_rules::looks_like_bot(rest);
@@ -220,7 +222,7 @@ static bool player_command(ENetPeer* peer, Session& s, const std::string& text) 
         {"/idk","/idk"},{"/shrug","/idk"},{"/foldarms","/fold"},{"/fa","/fold"},{"/fold","/fold"},{"/stubborn","/fold"},
         {"/rolleyes","/rolleyes"},{"/eyeroll","/rolleyes"},{"/furious","/furious"},{"/dance","/dance"}};
     if(const auto emote=emotes.find(command); emote!=emotes.end()) {
-        if(session_rules::busy(s) || s.respawn_at) return true;
+        if(session_rules::busy(s) || s.respawn_at || session_rules::peasant(peer,s)) return true; // ProcessSlashCommand 0055a24a
         static const std::set<std::string> filtered={"/no","/fp","/idk","/fold","/rolleyes","/furious","/dance"};
         if(filtered.count(emote->second) && session_rules::spam(s,1.0)) return true;
         side_emoted(s,emote->second);

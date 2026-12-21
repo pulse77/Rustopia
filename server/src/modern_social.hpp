@@ -66,7 +66,7 @@ static void self_menu(ENetPeer* peer,const Session& s) {
         "add_custom_button|pets|image:|\n"
         "add_custom_button|wrench_customization|image:|\n"
         "add_custom_button|open_worldlock_storage|image:|\n"
-        "add_spacer|small|\nadd_textbox|Surgeon Level: 0|left|\nend_dialog|popup||Continue|\nadd_quick_exit|\n");
+        +side_self_buttons(s)+"add_spacer|small|\nadd_textbox|Surgeon Level: 0|left|\n"+side_self_lines(s)+"end_dialog|popup||Continue|\nadd_quick_exit|\n");
 }
 static bool handle(ENetPeer* peer,Session& s,const std::map<std::string,std::string>& f) {
     if(s.phase!=Phase::world || !room().players.count(peer)) return false;

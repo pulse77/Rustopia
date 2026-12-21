@@ -190,7 +190,8 @@ inline std::string rename_world(const std::string& from,const std::string& to) {
 }
 
 inline const char* mod_help=" /warp /warpto /curse /tape /tapecurse /info /infoex /remove /find /nick /invis /ghost /renameworld /banworld /boot"
-    " /ban /warn /note /notes /punish /nuke /pnuke /massban /masscurse /masstape /massfreeze /masskick /mwb /pull /reports /unreport /magic";
+    " /ban /warn /note /notes /punish /nuke /pnuke /massban /masscurse /masstape /massfreeze /masskick /mwb /pull /reports /unreport /magic"
+    " /hourly /reloadworld /saveworld /killsomeghosts /phoenixcrown /checklove /defossil";
 inline const char* smod_help=" /transferworld /give /setbit /unsetbit /setweather /resetworld /spawnevent /gimmegems /autoholiday /holiday";
 
 // Returns true when the command was answered. Non-mods fall through to the
