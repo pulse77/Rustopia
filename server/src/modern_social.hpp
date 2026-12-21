@@ -26,6 +26,7 @@ static void activate(ENetPeer* peer,Session& s,unsigned x,unsigned y) {
     if(!near_tile(s,x,y)) return;
     unsigned index=x+y*100;
     auto item=room().game.foreground[index];
+    if(action_of(item)==52 && side_use_door(peer,s,index)) return; // Game Flag / Game Goal (game_battle.hpp)
     if(item==410 || action_of(item)==27) {
         s.checkpoint=int(index);
         call_target(peer,s.id,{V::str("SetRespawnPos"),V::uint(index)});
