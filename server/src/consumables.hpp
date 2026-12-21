@@ -8,7 +8,10 @@
 // Implemented: every type-2 timed playmod, type-0 items that grant a playmod
 // (eggs, tomato, ectoplasm, avocado, war balloons, wolf whistle, Fenrir),
 // Antidote, Flipping Coin, type-3 food and the combine types 1, 8 and 10.
+// consumable_effects.hpp adds Experience Potion, Birth Certificate, blasts,
+// paint and hair dye.
 // Grow sprays (type 4) and the Water Bucket stay in gameplay.hpp.
+namespace consumable_effects { inline bool use(ENetPeer*,Session&,uint16_t,int,int); }
 namespace consumables {
 using playmods::Consumable;
 inline std::map<uint16_t,const Consumable*> table;
@@ -115,9 +118,11 @@ inline Session* person_at(int x,int y,const Session& user) {
 // this server does not handle the item, so gameplay can process it.
 inline bool handle(ENetPeer* peer,Session& s,uint32_t item,int x,int y) {
     using V=wire::Variant;
-    if(item>65535 || !table.count(uint16_t(item)) || !implemented(*table.at(uint16_t(item)))) return false;
+    if(item>65535 || !table.count(uint16_t(item))) return false;
     const float dx=(s.x+10)-(x*32+16), dy=(s.y+15)-(y*32+16);
     if(x<0 || y<0 || x>=100 || y>=60 || std::sqrt(dx*dx+dy*dy)/32>10.5f) return false;
+    if(consumable_effects::use(peer,s,uint16_t(item),x,y)) return true;
+    if(!implemented(*table.at(uint16_t(item)))) return false;
     static std::mt19937 rng{std::random_device{}()};
     auto e=resolve(s,uint16_t(item),person_at(x,y,s),gameplay::World::clock_ms(),int(rng()%2));
     if(!e.handled) return false;

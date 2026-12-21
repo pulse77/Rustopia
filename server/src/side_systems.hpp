@@ -239,6 +239,7 @@ inline void surgery_win(ENetPeer* peer,Session& surgeon,surgery::Active a) {
     if(holidays::active(holidays::surgery_day) && random(10)==0) { give(peer,surgeon,4334,1); say(peer,"You also swiped a Spare Body Part!"); }
     if(holidays::legacy==9) give(peer,surgeon,3204,unsigned(random_range(1,5)));
     gain_xp(peer,surgeon,150);
+    life_goals::earn(peer,surgeon,9,1); // ClientSurgery::Update: EarnQuestProgress(SURGERY, 1)
     sfx(peer,"audio/double_chance.wav");
     auto list=online();
     in_room(a.world,[&] {
@@ -353,6 +354,7 @@ inline void land(ENetPeer* peer,Session& s,const fishing::Catch& c,const std::st
     const auto text=prefix+fishing::caught_text(c);
     bubble(peer,s.id,text); say(peer,text);
     gain_xp(peer,s,unsigned(c.weight/10+1));
+    if(fishing::counts_weight(c.item)) life_goals::earn(peer,s,14,c.weight); // ClientFishing::TryToCatch: type-64 catch, FISHING += weight
     each_player([&](ENetPeer* p,Session&) { sfx(p,"audio/teleport.wav"); });
 }
 inline void try_catch(ENetPeer* peer,Session& s) {

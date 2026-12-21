@@ -110,11 +110,13 @@ static void check_locks_and_drop_limits() {
 #include "character_state_test.hpp"
 #include "session_rules_test.hpp"
 #include "progress_test.hpp"
+#include "life_goals_test.hpp"
 static int self_test() {
     try {
         character_state_test();
         session_rules_test();
         progress_test();
+        life_goals_test();
         {
             const auto map=wire::map_packet({1,2},123456);
             check(wire::at32(map.data()+24)==0 && wire::at32(map.data()+48)==123456 &&
@@ -260,7 +262,7 @@ static int self_test() {
         }
         {
             gameplay::World area; gameplay::Inventory locks;
-            area.item_actions.resize(207,255); area.item_actions[202]=3; area.item_actions[242]=3;
+            area.item_actions.resize(243,255); area.item_actions[202]=3; area.item_actions[242]=3;
             check(locks.add(202,2) && locks.add(242,1),"lock inventory");
             const auto placed=area.edit(30,20,202,locks,7,1000,71);
             check(placed.inventory_changed && placed.packets.at(0)[4]==15 && wire::at32(placed.packets[0].data()+12)==10

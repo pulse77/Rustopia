@@ -4,10 +4,9 @@
 
 // DailyBonus rows (DailyBonus::DailyBonus @008ae360) and EarnDailyBonus
 // @008c0950 (docs/research/server-parity/playmods-store.md 7). Bonus i needs
-// 5 + 5i in both requirement stats. Which of extra stats 0x66 / 0x86 is the
-// level is not resolved; this server reads 0x66 as the level (I). Awesomeness
-// comes from Life Goals, which this server does not implement, so it stays 0
-// and no bonus unlocks until that system exists.
+// 5 + 5i in both requirement stats: 0x66 (level) and 0x86 (Awesomeness, low 7
+// bits; ModAwesomeness @008823d0). Awesomeness comes from Life Goals
+// (life_goals.hpp).
 namespace daily_bonus {
 constexpr uint16_t growtoken=1486;
 constexpr unsigned count=13, mega=12;
