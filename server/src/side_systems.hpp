@@ -115,7 +115,7 @@ inline void tick_events(uint64_t now) {
     events::manager.reset(now,players.size());
     // GetRandomWorldBasedOnCurrentPopularity: a random player's world weights by population.
     std::vector<std::string> candidates;
-    for(const auto& o:players) if(!moderation::world_bit(o.world,"noevents")) candidates.push_back(o.world);
+    for(const auto& o:players) if(!moderation::world_bit(o.world,"noevents") && !world_balance::set_of(o.world)) candidates.push_back(o.world);
     if(candidates.empty()) { log("Unable to locate an appropriate random world, aborting"); return; }
     const auto id=events::Manager::choose();
     if(id<0) { log("Unable to find a valid event!"); return; }

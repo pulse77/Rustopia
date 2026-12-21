@@ -319,6 +319,7 @@ int main(int argc, char** argv) {
             else if (arg == "--check-items") options.check_items=true;
             else if (arg == "--flat-worlds") worlds.generate=false;
             else if (side::option(arg,i,argc,argv)) {}
+            else if (arg=="--growch") { if(++i>=argc || !growch::set_state(argv[i])) throw std::runtime_error("--growch needs \"<size> <gifts so far> <gifts needed>\""); }
             else if (arg=="--items" && i+1<argc) options.items_path=argv[++i];
             else if (arg=="--assets" && i+1<argc) options.assets_path=argv[++i];
             else if (arg=="--data" && i+1<argc) options.data_dir=argv[++i];
@@ -364,6 +365,8 @@ int main(int argc, char** argv) {
         if(families::verify_catalog(items.names)) throw std::runtime_error("Tile-family item ids do not match the catalog");
         if(cooking::verify_catalog(items.names) || steam::verify_catalog(items.names)) throw std::runtime_error("Cooking or steam item ids do not match the catalog");
         if(challenge_timer::verify_catalog(items.names)) throw std::runtime_error("Challenge item ids do not match the catalog");
+        if(growch::verify_catalog(items.names)) throw std::runtime_error("Growch item ids do not match the catalog");
+        gameplay::World::holiday_splice=growch::splice_problem;
         if(consumable_items::verify_catalog(items.names)) throw std::runtime_error("Consumable item ids do not match the catalog");
         cooking::configure(items);
         log("Catalog v"+std::to_string(items.version)+" records="+std::to_string(items.count)
@@ -467,6 +470,7 @@ int main(int argc, char** argv) {
             for(const auto& packet:growth.packets) for(const auto& player:room.players)
                 if(player.first->state==ENET_PEER_STATE_CONNECTED) send_bytes(player.first,packet);
             if(!growth.packets.empty()) room.dirty=true;
+            growch::tick_world();
             challenge_timer::tick(now); // before the respawn, which clears the death
             tick_respawns(now);
             playmod_manager::tick(now);

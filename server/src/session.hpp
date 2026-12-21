@@ -44,6 +44,7 @@ struct Session {
     int lock_edit_index=-1;
 };
 #include "world_registry.hpp"
+#include "world_balance.hpp"
 #include "player_store.hpp"
 static std::set<uint32_t> online_accounts;
 struct GrowAccount { std::string name, password; uint32_t user_id; };
@@ -156,6 +157,10 @@ static std::vector<std::string> session_rules_recent(const Session& s);
 namespace progress { inline void on_join(ENetPeer* peer,Session& s); }
 // Side-system hooks (side_systems.hpp).
 static bool side_join_filter(ENetPeer*,Session&,std::string&);
+static bool growch_join(ENetPeer*,Session&,std::string&);
+static void growch_on_load();
+static bool growch_command(ENetPeer*,Session&,const std::string&);
+static void growch_on_enter(ENetPeer*);
 static bool side_forced_world(const Session&,const std::string&);
 static void side_on_enter(ENetPeer*,Session&);
 static void side_on_leave(ENetPeer*,Session&);
@@ -231,6 +236,7 @@ static void world_menu(ENetPeer* peer,Session& s) {
 }
 static void transfer(ENetPeer* peer,Session& s,std::string name,std::string door) {
     if(name=="EXIT") { world_menu(peer,s); return; }
+    if(!growch_join(peer,s,name)) return;
     const auto requested=name;
     if(!side_join_filter(peer,s,name)) return;
     // A curse sends the player to HELL (EnterLocalWorld): no player entry checks.
@@ -266,6 +272,7 @@ static void transfer(ENetPeer* peer,Session& s,std::string name,std::string door
     }
     leave_players(peer);
     worlds.select(name);
+    growch_on_load();
     session_rules::count_creation(s,name,existed);
     session_rules::visited(s,name);
     session_rules::reset_motion(s);
@@ -340,6 +347,7 @@ static void transfer(ENetPeer* peer,Session& s,std::string name,std::string door
         wire::Variant::str("World `wBUYWINGS `0[```9Trade``, `2NOPUNCH``, `2IMMUNE``, `2NOWAR``, `2ANTIGRAVITY```0]`` `` entered.")});
     progress::on_join(peer,s);
     side_on_enter(peer,s);
+    growch_on_enter(peer);
     families_on_enter(peer,s);
     log("PLAYER_JOIN id="+std::to_string(s.id)+" players="+std::to_string(room().players.size()));
 }
@@ -427,6 +435,7 @@ namespace quests { inline void epic(ENetPeer*,Session&,int); inline void bought(
 #include "dialogs.hpp"
 #include "consumable_items.hpp"
 #include "challenge_timer.hpp"
+#include "growch.hpp"
 #include "persistence.hpp"
 static void handle_text(ENetPeer* peer,Session& s,const Options& options,const wire::Items& items,
                         uint32_t type,const std::map<std::string,std::string>& f,
@@ -729,7 +738,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
     if(subtype==7 && s.phase==Phase::world && n==60) {
         const auto x=wire::at32(p+48),y=wire::at32(p+52);
         if(room().game.foreground[size_t(y*100+x)]==6 && social::near_tile(s,x,y)) world_menu(peer,s);
-        else if(!dialogs::activate(peer,s,x,y) && !families::activate(peer,s,x,y) && !challenge_timer::activate(peer,s,x,y) && !steam::activate(peer,s,x,y)) social::activate(peer,s,x,y);
+        else if(!dialogs::activate(peer,s,x,y) && !families::activate(peer,s,x,y) && !challenge_timer::activate(peer,s,x,y) && !steam::activate(peer,s,x,y) && !growch::activate(peer,s,x,y)) social::activate(peer,s,x,y);
         return;
     }
     if(subtype==10 && s.phase==Phase::world && n==60) {

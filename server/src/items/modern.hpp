@@ -10,6 +10,7 @@ struct Record {
     uint8_t action, material, collision, durability, clothing, max_amount;
     uint16_t ingredients[2];
     uint32_t reset_seconds, grow_seconds;
+    uint32_t effect_ms;   // ItemInfo+0x10c: an animation interval, or the weather id of a weather machine
     int32_t cook_seconds; // ItemInfo cooking time: -1 = cannot be cooked (ActivateOven @0063dae0)
 };
 
@@ -37,7 +38,8 @@ inline Record read_record(wire::Reader& r, uint32_t id) {
     item.rarity = r.u16();
     item.max_amount = r.u8();
     skip_string(); // extra file
-    r.skip(8);
+    r.skip(4);     // extra file hash
+    item.effect_ms = r.u32();
     for (int i = 0; i < 4; ++i) skip_string(); // pet strings
     r.skip(12); // seed appearance
     item.ingredients[0] = r.u16();

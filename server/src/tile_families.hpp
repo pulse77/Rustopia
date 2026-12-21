@@ -661,6 +661,7 @@ inline uint16_t giving_tree_prize(unsigned percent) {
     static constexpr uint16_t by_tens[]={1360,3228,3234,3218,3240,3232,3254,3218,3236,3230,3252};
     return percent==0?1360:by_tens[percent/10+1];
 }
+} namespace growch { inline bool lumber_axe(ENetPeer*,Session&,unsigned); } namespace families {
 inline bool punch(ENetPeer* peer,Session& s,unsigned index) {
     auto& g=game();
     const auto fg=g.foreground[index];
@@ -673,6 +674,7 @@ inline bool punch(ENetPeer* peer,Session& s,unsigned index) {
     if(burning && back(s)==falling_waters) put_out_fire(peer,s,index);
     else if(burning) { reconcile(peer,s,index); return true; }
     if(!fg) return false;
+    if(growch::lumber_axe(peer,s,index)) return true;
     const auto action=item_action(fg);
     if(fg==vip_item && !g.actual_owner(index,int32_t(s.user_id()))) {        // asm 5b239d
         bubble(peer,s,"Only the owner can smash a VIP Entrance!");
@@ -718,7 +720,8 @@ inline bool punch(ENetPeer* peer,Session& s,unsigned index) {
     if(fg==giving_tree) {                                                    // asm 5b1f53
         auto* e=extra(index,28);
         if(!e || e->size()!=7 || ((*e)[1]&1) || g.timed_value(index,now_ms())<giving_tree_seconds) return false;
-        // The GROWCH world-balancer refusal is not implemented (no balancer here).
+        // In a GROWCH world the reference only answers with a ping (005f0c40): no gift.
+        if(world_balance::set_of(travel::world())==2) { reconcile(peer,s,index); return true; }
         const auto prize=giving_tree_prize((*e)[6]);
         give(peer,s,prize,1);
         bubble(peer,s,"I found a `2"+item_name(prize)+"`` under the tree!");

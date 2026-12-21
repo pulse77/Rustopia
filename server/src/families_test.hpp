@@ -25,7 +25,8 @@ static int families_test() {
             {718,35},{836,35},{1584,35},{756,17},{1482,17},{100,17},{14,18},{3936,20},{4134,20}})
             game.item_actions[id]=action;
         game.item_flags[4516]=gameplay::World::untradeable;
-        game.item_durability[932]=50; game.item_durability[226]=50; game.item_durability[756]=50; game.item_durability[1482]=50;
+        game.item_effect_ms.assign(12000,0); game.item_effect_ms[932]=4; game.item_effect_ms[934]=2; game.item_effect_ms[3694]=28;
+        game.item_effect_ms[5000]=34; game.item_effect_ms[3832]=29; game.item_durability[932]=50; game.item_durability[226]=50; game.item_durability[756]=50; game.item_durability[1482]=50;
         game.item_durability[718]=1;
         worlds.rooms.erase("FAMTEST");
         worlds.rooms.emplace("FAMTEST",std::move(fixture));
@@ -43,6 +44,10 @@ static int families_test() {
         auto tool=[&](ENetPeer* p,Session& s,unsigned id,unsigned x,unsigned y) { out.clear(); return families::tile(p,s,id,x,y); };
         auto at=[](unsigned x,unsigned y) { return y*100+x; };
         auto punch=[&](unsigned x,unsigned y,int32_t user) { return world.edit(int(x),int(y),18,bag,21,gameplay::World::clock_ms(),user); };
+
+        // Weather ids come from the catalog; the Epoch Machine (5958) cycles and is left alone.
+        world.item_actions[5958]=41; world.item_effect_ms[5958]=400; world.item_actions[6280]=81; world.item_effect_ms[6280]=41;
+        check(world.machine_weather(6280)==41 && world.machine_weather(5958)==0 && world.machine_weather(932)==4 && world.machine_weather(3798)==0,"catalog weather ids");
 
         // Placement refusals (HandleTileChangeRequest asm 5b5476, 5b12dd, 5b12f8).
         world.foreground[at(1,1)]=226;

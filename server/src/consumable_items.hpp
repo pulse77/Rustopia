@@ -249,7 +249,7 @@ inline constexpr Burn burns[]={{98,3070},{3056,3054},{3060,3058},{3048,3046},{11
 // GameWorld::IgniteTile. Returns false when nothing caught fire.
 inline bool ignite(size_t index) {
     auto& g=game();
-    if(!flammable(g,index) || rude_above(g,index)) return false;
+    if(!flammable(g,index) || world_balance::set_of(travel::world()) || rude_above(g,index)) return false;
     g.set_fire(index,true);
     const float x=float(index%100*32+16), y=float(index/100*32+16);
     if(g.foreground[index]==3090) {
@@ -396,8 +396,10 @@ inline uint16_t gift_item() {
     return pool.empty()?uint16_t(0):pool[size_t(side::random(int(pool.size())))];
 }
 // Branch 005c93f0. Winter Gifts skip ConsumableConsume (no XP, no achievement).
-// PresentHitsGrowch @005fb300 needs the Growch balance worlds and is not ported.
-inline bool winter_gift(ENetPeer* peer,Session& s,Session* target) {
+// A gift used on a tile may reach the Growch (growch.hpp).
+} namespace growch { inline bool gift(ENetPeer*,Session&,int,int); } namespace consumable_items {
+inline bool winter_gift(ENetPeer* peer,Session& s,Session* target,int x,int y) {
+    if(!target && growch::gift(peer,s,x,y)) return true;
     if(!target) return refuse(peer,s,"Use the gift on yourself to open it, or on another player to give it.");
     if(target!=&s) {
         auto next=target->inventory;
@@ -590,7 +592,7 @@ inline bool use(ENetPeer* peer,Session& s,uint16_t item,int x,int y) {
             if(!free_broadcast(peer,s,"`9"+text+"``","`5PARTY SCREAM``")) return refuse(peer,s,"");
             return finish(peer,s,item);
         }
-        case 1360: return winter_gift(peer,s,target);
+        case 1360: return winter_gift(peer,s,target,int(index%100),int(index/100));
         case 2966: // 005c59e9, Tile::IsFlippable: item flag 1 on either layer
             if(!((g.flags_of(g.foreground[index])|g.flags_of(g.background[index]))&1)) return refuse(peer,s,"That block isn't flippable.");
             if(!access(s,index)) return refuse(peer,s,"That's not yours to slap!");

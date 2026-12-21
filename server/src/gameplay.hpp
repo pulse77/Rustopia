@@ -181,6 +181,8 @@ struct World {
     int give_or_take(int n) { return n<=0?0:random(2*n)-n; }
     // Explicit unordered seed pairs; items.dat contains no recipe data.
     // Captured modern TX264/RX268-269: Lava + Cave Background -> Lava Rock.
+    // Refusal text for a holiday-only splice result (item flag 0x4000); set by growch.hpp.
+    inline static std::string (*holiday_splice)(int)=nullptr;
     std::map<std::pair<uint16_t,uint16_t>,uint16_t> splice_recipes{{{5,15},381}};
     void load_wiki_splice_recipes(const std::vector<std::string>& names) {
         decltype(splice_recipes) loaded;
@@ -264,18 +266,15 @@ struct World {
         }
     }
     struct FixtureTile { uint16_t flags=0,parent=0; wire::Bytes extra; };
-    // Weather id of a machine: ItemInfo+0x7c, filled by the historical server from the
-    // item_definitions `set_extra_string|<id>||anim_ms|<N>|` field (ItemInfoManager::Load
-    // @0077b450). The historical data stops at item 5446; later machines are unmapped.
-    static uint16_t machine_weather(uint16_t id) {
-        switch(id) {
-            case 932: return 4; case 934: return 2; case 946: return 3; case 984: return 5;
-            case 1210: return 8; case 1364: return 11; case 1490: return 10; case 1750: return 15;
-            case 2046: return 17; case 2284: return 18; case 2744: return 19; case 3252: return 20;
-            case 3446: return 21; case 3534: return 22; case 4242: return 30; case 4486: return 31;
-            case 4776: return 32; case 5112: return 35; case 3694: return 28; case 4892: return 33;
-            case 5000: return 34; case 3832: return 29; default: return 0;
-        }
+    // Weather id of a machine: ItemInfo+0x7c, `anim_ms` in the historical item_definitions
+    // (ItemInfoManager::Load @0077b450). The 5.63 catalog carries the same field (5.43
+    // m_effectTimeMS, ItemInfo+0x10c; WorldRenderer compares it with the active weather), so
+    // newer machines need no table: all 22 historical ids agree with it.
+    std::vector<uint32_t> item_effect_ms;
+    static constexpr uint16_t epoch_machine=5958; // cycles weathers through tile flag 0x40 in 5.43, not ported
+    uint16_t machine_weather(uint16_t id) const {
+        if(id==epoch_machine || id>=item_actions.size() || !weather_action(item_actions[id]) || id>=item_effect_ms.size()) return 0;
+        return item_effect_ms[id]<256?uint16_t(item_effect_ms[id]):0;
     }
     // HandleTileChangeRequest @005afa70 (asm 5b2111): actions 41, 81 and 89.
     static bool weather_action(uint8_t action) { return action==41 || action==81 || action==89; }
@@ -1054,6 +1053,9 @@ struct World {
                     const auto result=recipe->second;
                     if(result>=item_actions.size() || item_actions[result]!=19 || result>=item_grow_seconds.size()) {
                         r.event="REJECT splice: result metadata missing"; return r;
+                    }
+                    if(holiday_splice && (flags_of(result)&0x4000)) if(const auto why=holiday_splice(result); !why.empty()) {
+                        r.event="REJECT splice: holiday item"; r.bubbles.push_back(why); return r;
                     }
                     if(!inventory.remove(uint16_t(item),1)) { r.event="REJECT splice: missing inventory"; return r; }
                     const auto first=fg;
