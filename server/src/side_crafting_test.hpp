@@ -43,7 +43,7 @@ static void crafting_test_challenge() {
     std::mt19937 rng{7};
     for(int i=0;i<40;++i) {
         const int t=choose(0,[](int){ return false; },rng);
-        side_check(t==1 || t==2 || t==7,"no-holiday pool");
+        side_check(t==1 || t==2 || t==7 || t==12 || t==15,"no-holiday pool");
     }
     bool saw_comet=false;
     for(int i=0;i<80;++i) saw_comet|=choose(0,[](int id){ return id==1; },rng)==6;

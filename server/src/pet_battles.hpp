@@ -475,6 +475,14 @@ inline std::string wrench_extra(const Session& me,const Session& other) {
     if(battle_of(other.id)) out+="add_textbox|You can trade with this player when their Pet Battle is done!|left|\n";
     return out;
 }
+// Tournament arena battles (AH_Tournament): GetPotentialTournamentBattlers
+// takes players with a full pet set who are not battling; the match starts
+// through GameWorld::StartPetBattle like a player challenge.
+inline const bool tournament_hooks=[] {
+    tournament::pet_hooks().ready=[](const Session& s) { return full_set(pets_of(s)) && !battle_of(s.id); };
+    tournament::pet_hooks().start=[](ENetPeer* pa,Session& a,ENetPeer* pb,Session& b) { start(pa,a,pb,&b,0); };
+    return true;
+}();
 inline void on_enter(ENetPeer*,Session&) {}
 inline void on_leave(ENetPeer*,Session& s) {
     forfeit(s);
@@ -503,6 +511,7 @@ inline void tick(uint64_t now) {
 // ------------------------------------------------------------ self-test
 inline void self_test() {
     auto check=[](bool ok,const char* what) { if(!ok) throw std::runtime_error(std::string("pet_battles: ")+what); };
+    check(tournament_hooks && tournament::pet_hooks().ready && tournament::pet_hooks().start,"tournament arena hooks set");
     // Tables.
     check(def_count==168,"168 battle pet defs");
     std::set<int> ids;
