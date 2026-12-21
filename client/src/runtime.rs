@@ -1372,6 +1372,11 @@ impl Client {
                     connection.session.interaction_hint = e;
                 }
             }
+            Action::BattleSlot(slot) => {
+                if let Some(connection) = &mut self.connection {
+                    connection.session.choose_battle_action(slot);
+                }
+            }
             Action::SelectItem(id) => {
                 if let Some(connection) = &mut self.connection
                     && connection.session.trading()
@@ -2703,6 +2708,7 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
                         .filter(|&id| id != 0),
                 )
                 .chain(connection.session.avatars.effects.seed_flights().map(|f| f.item))
+                .chain(connection.session.avatars.battle_items())
                 .chain(crate::battle::CARRIED_SHEETS.into_iter().filter(|_| connection.session.avatars.battle.active))
                 {
                     let _ =
@@ -2799,14 +2805,15 @@ fn move_players(
     if client.page != Page::World {
         return;
     }
+    // Touch controls are off while the local player's pets fight.
+    let blocked = client.connection.as_ref().is_some_and(|c| {
+        c.session.dialog.is_some() || c.session.avatars.pet_battle().is_some()
+    });
     let active = window.focused
         && client.message.is_none()
         && !client.hud.menu_open
         && !client.hud.chat_open
-        && !client
-            .connection
-            .as_ref()
-            .is_some_and(|c| c.session.dialog.is_some());
+        && !blocked;
     let door = client
         .connection
         .as_ref()
@@ -2817,7 +2824,7 @@ fn move_players(
     let held_ok = client.message.is_none()
         && !client.hud.menu_open
         && !client.hud.chat_open
-        && !client.connection.as_ref().is_some_and(|c| c.session.dialog.is_some());
+        && !blocked;
     let up_pressed = keys.just_pressed(KeyCode::ArrowUp);
     let space_jump = !client.space_punch;
     let jump = active

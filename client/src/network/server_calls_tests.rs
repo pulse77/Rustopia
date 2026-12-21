@@ -234,8 +234,8 @@ fn packets_37_38_40_and_unmodelled_subtypes_keep_their_state() {
     assert_eq!(s.server.selected_tile, Some((5, Duration::from_secs(31))));
     s.receive(&game(40, 0, 2, [0., 0.], &[]), Duration::ZERO).unwrap();
     assert_eq!(s.server.ftue_quick_item, Some(2));
-    s.receive(&game(33, 0, 0, [0., 0.], b"pets"), Duration::ZERO).unwrap();
-    assert!(s.server.game_packet(33).unwrap().ends_with(b"pets"));
+    s.receive(&game(41, 0, 0, [0., 0.], b"kept"), Duration::ZERO).unwrap();
+    assert!(s.server.game_packet(41).unwrap().ends_with(b"kept"));
 }
 
 #[test]

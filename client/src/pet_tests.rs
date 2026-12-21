@@ -24,7 +24,7 @@ fn owner(item: u16) -> Owner {
         arm: 0.,
         clothing,
         hidden: false,
-        no_fist_pet: false,
+        ..Owner::default()
     }
 }
 fn run(pet: &mut Pet, owner: &Owner, db: &ItemDatabase, seconds: f32) -> Vec<Puff> {

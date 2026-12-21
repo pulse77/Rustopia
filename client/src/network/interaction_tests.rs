@@ -2069,10 +2069,10 @@ fn supermod_range_pet_battle_gate_and_vaporizer_background() {
     assert!(s.edit_tile([7, 0]).unwrap());
     s.take_outgoing();
     s.tick(Duration::from_millis(400)).unwrap();
-    s.touch.pet_battle = true;
+    s.avatars.actors.values_mut().for_each(|p| p.extra.pet_battle = true);
     assert!(!s.edit_tile([2, 3]).unwrap());
     assert!(s.take_outgoing().is_none());
-    s.touch.pet_battle = false;
+    s.avatars.actors.values_mut().for_each(|p| p.extra.pet_battle = false);
     let db = Arc::make_mut(s.items.as_mut().unwrap());
     let template = db.records[4].clone();
     db.records.resize(3157, template);

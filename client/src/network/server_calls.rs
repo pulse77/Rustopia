@@ -744,6 +744,19 @@ impl Session {
                     player.pose.fishing((p[3] == 0).then_some(tile), x);
                 }
             }
+            // 0x140550660: pet battles.
+            33 => {
+                let event = crate::pet_battle::Event {
+                    event: p[3],
+                    a: update.net_id,
+                    b: int(8)?,
+                    battle: int(0x2c)?,
+                    c: int(0x30)?,
+                    d: int(0x14)?,
+                    f: float(0x28)?,
+                };
+                self.pet_battle_event(event, update.extension, now)?;
+            }
             // HandleSteamEvent 0x140551040.
             32 => self.steam(Some((p[3], [int(0x2c)?, int(0x30)?])), now),
             // 0x1405677f9: PlayerTributeManager::LoadFromMem, then player_tribute.dat.
@@ -755,11 +768,11 @@ impl Session {
                 self.inventory.offer_quick_slot(id);
             }
             // 19 (OnItemEffect when +3 == 7, else 0x140569840), 27 battle chat, 28 battle
-            // event, 33 pet battle, 35 special event, 41 PvE NPC,
+            // event, 35 special event, 41 PvE NPC,
             // 42 card battle: features not reconstructed; the last packet is kept.
             _ => {}
         }
-        if !matches!(update.subtype, 27 | 28 | 29 | 31 | 32 | 36) {
+        if !matches!(update.subtype, 27 | 28 | 29 | 31 | 32 | 33 | 36) {
             let mut kept = p.to_vec();
             kept.extend_from_slice(&update.extension[..update.extension.len().min(MAX_PACKET_STATE)]);
             self.server.game_packets.insert(update.subtype, kept);

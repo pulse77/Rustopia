@@ -30,6 +30,7 @@ fn world(size: [u32; 2]) -> World {
     World {
         respawn_timeout: false,
         adventure: Default::default(),
+        battle_weather: None,
         version: 27,
         flags: 0,
         name: b"WX".to_vec(),

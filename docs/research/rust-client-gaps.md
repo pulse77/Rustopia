@@ -19,6 +19,12 @@ you find one, and delete it when it is fixed.
 - **Battle on spawn (server note):** 5.63 `OnSpawn` (14055f5c0) reads `battle|`, `bflag|` and
   `bscore|`, and the client now does too, but `spawn_record` in `server/src/session.hpp` never sends
   them, so a player who joins mid-battle sees no teams there.
+- **Pet Trainer (server note):** the server sends tile 3554 without its extra data, which 5.63
+  `Tile::Set` (`0x14069c340`) makes the client read, so a trainer battle cannot be tested live.
+  Same fault as the Game Generator below.
+- **Pet battle challenge (server note):** `number()` in `server/src/pet_battles.hpp` does not
+  accept the trailing `|` that dialog replies carry in `embed_data` fields (`netID|N|`), so the
+  wrench dialog's challenge button does nothing.
 - **Game Generator:** battles (game updates 27 and 28) have only offline tests. The live test
   `a_game_generator_battle_runs` is written but not in `server/integration.py`: the server cannot
   place a working generator. `/unsafeedit` (`place` in `server/src/smod_tools.hpp`) sends item 1660
@@ -29,16 +35,19 @@ you find one, and delete it when it is fixed.
   - pets with a render object of their own (`OWN_RENDERER` in `pets.rs`) and pets described by an
     ItemRenderers XML are not drawn;
   - silkworm pets (class 0x15, `DrawSilkworm`) are not drawn;
-  - Battle Leash (3552) shows no pet, because the active battle pet is not tracked;
-  - the shadow-pet (0x7f) and rainbow-dot (0x46) particles;
+  - the shadow-pet (0x7f) particle;
   - the projectiles and flames pets make when their owner punches;
   - the UFO pet does not look up beds and chairs;
   - the 10th clothing value that 5.63 `Setup` (`14043fa40`) also checks is not read (its meaning
     is a hypothesis);
   - movement per class comes from the 5.43 bodies. In 5.63 only `Update`'s own logic and
     `RenderAPet`'s constants were compared; nothing was compared with the running original.
-- **Pet battles:** game update 33 is only kept as raw bytes. Nothing is drawn, and the touch
-  block for a running pet battle (`pet_battle` in `interaction.rs`) is never set.
+- **Pet battles** ([pet-battles.md](pet-battles.md)): drawn and playable. Still missing:
+  - silkworm pets (class 21, 9 battle pets) and 7 pets described by ItemRenderers XML (15278,
+    15336, 15338, 15394, 15592, 15606, 16090) are not drawn;
+  - `ParticleV2` power effects (`PowerParticleV2`, `HitParticleV2`) are not shown;
+  - the original keeps avatar pointers, here a battle ends when its player leaves;
+  - not compared with the running original.
 - **Adventure items:** game update 35 is handled, but has only offline tests. Missing: the lit
   brazier as a light source in dark worlds. Not compared with the running original.
 - **Carnival:** `OnCountdownStart`/`OnCountdownEnd` are stored on the avatar

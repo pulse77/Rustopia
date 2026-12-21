@@ -67,6 +67,12 @@ pub(crate) fn settings(world: &World, id: u16) -> Settings {
         music: false,
     };
     let value = |item| machine(world, item, 0x28).and_then(|b| word(b, 0));
+    // ClientPetBattle::SetWeather's sheep: SetupSpecific(0xf30, true, true, 20).
+    if id == 29 && world.battle_weather == Some(29) {
+        s.items = [crate::pet_battle::SHEEP, 0];
+        (s.gravity, s.invert) = (20., true);
+        return s;
+    }
     match id {
         24 => s.color = [255, 0, 255],
         26 | 31 => s.color = [64, 255, 64],

@@ -1168,6 +1168,7 @@ mod map_tests {
             World {
                 respawn_timeout: false,
                 adventure: Default::default(),
+                battle_weather: None,
                 version: 11,
                 flags: 0,
                 name: vec![],

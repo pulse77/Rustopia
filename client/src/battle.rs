@@ -372,7 +372,7 @@ fn clock_text(player: &Player, now: Duration) -> Option<(String, [u8; 4])> {
 }
 
 pub fn draw_clock(c: &mut Canvas, res: &Resources, players: &Players, panel: f32) {
-    let Some((value, color)) = players.local().and_then(|p| clock_text(p, players.visual_time)) else {
+    let Some((value, color)) = players.local().filter(|p| !p.extra.pet_battle).and_then(|p| clock_text(p, players.visual_time)) else {
         return;
     };
     let height = c.height as f32 / 10.;

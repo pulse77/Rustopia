@@ -254,6 +254,10 @@ pub struct AvatarExtra {
     /// OnCountdownStart 140b79c50: seconds and score; OnCountdownEnd 140b79c30 zeroes.
     pub countdown: (f32, i32),
     pub battle: crate::battle::Member,
+    /// m_activeBattlePet, the pet a Battle Leash shows (game packet 33 event 0).
+    pub leash_pet: u16,
+    /// m_petBattleID >= 0: this player's pets are fighting.
+    pub pet_battle: bool,
     /// OnChangePureBeingMode 140b796e0.
     pub pure_being: u8,
     /// OnHitVFX 140b7a930: the item whose hit particle plays for 3 s (8 s for 10578).
@@ -2187,6 +2191,7 @@ pub(crate) mod tests {
         let world = World {
            respawn_timeout: false,
            adventure: Default::default(),
+           battle_weather: None,
             version: 3,
             flags: 0,
             name: b"TEST".to_vec(),
@@ -3249,6 +3254,7 @@ pub struct Players {
     pub visual_time: Duration,
     pub effects: crate::interaction_effects::InteractionEffects,
     pub battle: crate::battle::Battle,
+    pub pet_battles: crate::pet_battle::PetBattles,
     pub actors: BTreeMap<i32, Player>,
     pub local_id: Option<i32>,
     pub zoom: f32,
@@ -3264,6 +3270,7 @@ impl Default for Players {
             visual_time: Duration::ZERO,
             effects: Default::default(),
             battle: Default::default(),
+            pet_battles: Default::default(),
             local_id: None,
             zoom: 2.,
             camera_focus: None,

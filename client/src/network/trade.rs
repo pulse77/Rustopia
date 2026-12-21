@@ -773,6 +773,99 @@ mod tests {
         frames(&mut a, "puff in the tube", |s| puffs(s) == [tube]);
         frames(&mut a, "puff gone", |s| puffs(s).is_empty());
     }
+    /// Two players with Battle Leashes: the battle starts for both, takes a power and ends
+    /// when one of them respawns. The Pet Trainer cannot be used: the server sends its tile
+    /// without the extra data 5.63 always reads.
+    #[test]
+    #[ignore = "requires dedicated local modern fixture, with media gate bypassed"]
+    fn a_pet_battle_between_players_runs() {
+        use crate::network::server_calls::MusicEvent;
+        const LEASH: u16 = crate::pet_battle::LEASH;
+        fn settle(both: &mut [Connection; 2], seconds: f32, right: [bool; 2]) {
+            let end = std::time::Instant::now() + Duration::from_secs_f32(seconds);
+            while std::time::Instant::now() < end {
+                for (c, right) in both.iter_mut().zip(right) {
+                    c.poll();
+                    c.move_players(crate::avatar::Input { right, ..Default::default() }, 0.016);
+                }
+                std::thread::sleep(Duration::from_millis(16));
+            }
+        }
+        const STILL: [bool; 2] = [false; 2];
+        let mut both = [guest("PetOwner"), guest("PetGuest")];
+        for i in 0..2 {
+            both[i].session.send_chat(&format!("/give {LEASH} 1")).unwrap();
+            wait_for(&mut both[i], "leash", |s| s.inventory.quantity(LEASH) > 0);
+            settle(&mut both, 0.5, STILL);
+            both[i].session.send_chat("/makemeasmod101").unwrap();
+            wait_for(&mut both[i], "smod", |s| s.console.iter().any(|l| l.contains("super mod")));
+            both[i].session.send_chat("/randompets").unwrap();
+            wait_for(&mut both[i], "pets", |s| s.console.iter().any(|l| l.contains("random battle pets")));
+            settle(&mut both, 0.5, STILL);
+            // A second selection wears it.
+            both[i].session.select_item(LEASH).unwrap();
+            both[i].session.select_item(LEASH).unwrap();
+            wait_for(&mut both[i], "leash and its pet", |s| {
+                s.avatars.local().is_some_and(|p| p.clothing.contains(&LEASH) && p.extra.leash_pet != 0)
+            });
+            settle(&mut both, 0.3, STILL);
+            let player = both[i].session.avatars.local().unwrap();
+            assert_eq!(player.pet.item, player.extra.leash_pet);
+        }
+        // They need 64 to 160 px between them.
+        let gap = |both: &[Connection; 2]| {
+            let [a, b] = [0, 1].map(|i| both[i].session.avatars.local().unwrap().position[0]);
+            b - a
+        };
+        for _ in 0..40 {
+            if gap(&both) >= 70. {
+                break;
+            }
+            settle(&mut both, 0.1, [false, true]);
+        }
+        settle(&mut both, 0.5, STILL);
+        assert!((66. ..158.).contains(&gap(&both)), "{}", gap(&both));
+        let ids = [0, 1].map(|i| both[i].session.avatars.local_id.unwrap());
+        for i in 0..2 {
+            // The challenge button of the other's wrench dialog; /pb refuses moderators. The real
+            // reply ends in `netID|N|`, which the server's pet_battles::number does not read.
+            let challenge = format!("action|dialog_return\ndialog_name|petwrench\nnetID|{}\n", ids[1 - i]);
+            both[i].session.outgoing.push_back(wire::text_packet(2, &challenge));
+            settle(&mut both, 0.8, STILL);
+        }
+        let said = both.each_ref().map(|c| {
+            let s = &c.session;
+            let text = s.talk_bubbles.iter().map(|b| b.text.clone()).collect::<Vec<_>>();
+            (text, s.console.iter().rev().take(4).cloned().collect::<Vec<_>>(), s.avatars.actors.len())
+        });
+        assert!(both[0].session.avatars.pet_battle().is_some(), "{said:?}");
+        for c in &mut both {
+            wait_for(c, "battle", |s| s.avatars.pet_battle().is_some());
+            assert!(ids.iter().all(|id| c.session.avatars.actors[id].extra.pet_battle));
+            assert!(c.session.server.music.iter().any(|event| {
+                matches!(event, MusicEvent::Play { file, .. } if file.contains("theme4"))
+            }));
+        }
+        // The server only takes a slot that is ready, so ask for each until one is used.
+        let mut used = false;
+        for step in 0..30 {
+            both[0].session.choose_battle_action(step % 3);
+            settle(&mut both, 0.5, STILL);
+            used = both.iter().all(|c| {
+                let players = &c.session.avatars;
+                players.pet_battles.list.iter().any(|b| b.side_of(ids[0]).is_some_and(|side| b.used_power(side)))
+            });
+            if used {
+                break;
+            }
+        }
+        assert!(used, "no power was used");
+        both[0].session.outgoing.push_back(wire::text_packet(2, "action|respawn\n"));
+        for c in &mut both {
+            wait_for(c, "end", |s| s.avatars.pet_battle().is_none());
+        }
+    }
+
     /// Game updates 27 and 28 from the server's Game Generator dialog: the World Lock owner
     /// starts a free-for-all and sits out (no Owner Plays), the guest is assigned to it, and
     /// the owner's cancel ends it.

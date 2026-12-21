@@ -27,6 +27,7 @@ mod mod_menu;
 mod network;
 mod npcs;
 mod particles;
+mod pet_battle;
 mod pets;
 mod prelogin;
 mod protocol;

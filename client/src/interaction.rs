@@ -252,9 +252,6 @@ pub struct TouchState {
     pub supermod: bool,
     /// Avatar +0x1ac punch type: game packet 20 header byte 1 (SetCharacterState 140521904).
     pub punch_type: u8,
-    /// Avatar +0x36e4 pet-battle ID >= 0 (touch gate 14057c1d6). Only the pet-battle start
-    /// (14082ad92) sets it; the rewrite has no pet battles, so it stays false.
-    pub pet_battle: bool,
     /// GameLogic +0x3d4, set by `OnFTUEWorldSwitchSetActive` (handler 14055a130: variant 0
     /// != 0); one half of IsInFTUE (1405522f0).
     pub ftue_switch: bool,
@@ -276,7 +273,6 @@ impl TouchState {
         };
         self.supermod = field(b"smstate").is_some_and(|v| v != 0);
         self.punch_type = 0;
-        self.pet_battle = false;
     }
 }
 

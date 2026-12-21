@@ -2,7 +2,7 @@
 //! `PetRenderer::RenderAPet` 1404056a0. The movement of each class and the frame rules come from
 //! the 5.43 bodies; `Update`'s own logic and `RenderAPet`'s constants were compared with 5.63.
 //! Not drawn: pets with a render object of their own (`OWN_RENDERER`), pets described by an
-//! ItemRenderers XML, silkworms, and pet battles. See docs/research/rust-client-gaps.md.
+//! ItemRenderers XML and silkworms. Fighting pets move in `pet_battle`. See docs/research/rust-client-gaps.md.
 use crate::{
     assets::TextureData,
     avatar::{Camera, Player},
@@ -46,11 +46,13 @@ pub fn sheet(item: &ItemInfo) -> Option<&str> {
 /// The sheets `load_item` fetches with a pet item.
 pub fn textures(item: &ItemInfo) -> impl Iterator<Item = &str> {
     let dragon = sheet(item).is_some() && item.audio_volume == 9;
+    let battle = is_pet(item).then(|| crate::pet_battle::def(item.id as u16)?.animation.as_ref()).flatten();
     sheet(item).into_iter().chain([DRAGON_BODY, DRAGON_WINGS].into_iter().filter(move |_| dragon))
+        .chain(battle.map(|a| a.file.as_str()))
 }
 
 /// What a pet reads from the avatar it follows.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Owner {
     /// Bottom centre, `m_pos`.
     pub feet: [f32; 2],
@@ -70,6 +72,9 @@ pub struct Owner {
     pub arm: f32,
     pub clothing: [u16; 9],
     pub hidden: bool,
+    /// The battle pet a Battle Leash shows, and whether the pets are off fighting.
+    pub leash_pet: u16,
+    pub battling: bool,
     /// OnFlagMay2019 bit 4.
     pub no_fist_pet: bool,
 }
@@ -95,6 +100,8 @@ impl Owner {
             arm: p.pose.angles[1],
             clothing: p.clothing,
             hidden: p.invisible,
+            leash_pet: p.extra.leash_pet,
+            battling: p.extra.pet_battle,
             no_fist_pet,
         }
     }
@@ -146,15 +153,15 @@ pub struct Pet {
     /// Bottom centre.
     pub pos: [f32; 2],
     vel: [f32; 2],
-    left: bool,
-    scale: f32,
-    rotation: f32,
+    pub(crate) left: bool,
+    pub(crate) scale: f32,
+    pub(crate) rotation: f32,
     bounce: f32,
     bounce_speed: f32,
     face_time: f32,
-    attack_time: f32,
+    pub(crate) attack_time: f32,
     idle_time: f32,
-    tick: f32,
+    pub(crate) tick: f32,
     since_step: f32,
     special: f32,
     frame: i32,
@@ -188,14 +195,21 @@ impl Pet {
             self.advance(owner, dt, &mut puffs);
             self.follow_twin(owner, dt);
         }
-        if owner.hidden {
+        if owner.hidden || owner.battling {
             puffs.clear();
         }
         puffs
     }
 
     fn setup(&mut self, owner: &Owner, db: &ItemDatabase, puffs: &mut Vec<Puff>) {
-        let worn = owner.clothing.iter().filter_map(|&id| db.records.get(id as usize)).find(|i| is_pet(i));
+        let worn = owner.clothing.iter().filter_map(|&id| db.records.get(id as usize));
+        let worn = worn.into_iter().find(|i| is_pet(i) || i.id == u32::from(crate::pet_battle::LEASH));
+        let worn = match worn {
+            Some(leash) if leash.id == u32::from(crate::pet_battle::LEASH) => {
+                db.records.get(usize::from(owner.leash_pet)).filter(|i| i.id != 0)
+            }
+            worn => worn,
+        };
         let item = worn.map_or(0, |i| i.id as u16);
         let item = if item == RAYMANS_FIST && owner.no_fist_pet { 0 } else { item };
         if item == self.item {
@@ -944,7 +958,7 @@ impl Pet {
         time: Duration,
     ) {
         let Some(item) = db.records.get(self.item as usize).filter(|_| self.item != 0 && self.valid) else { return };
-        if player.invisible || player.extra.disguise != 0 || player.dead && self.class == 0x11 {
+        if player.invisible || player.extra.pet_battle || player.extra.disguise != 0 || player.dead && self.class == 0x11 {
             return;
         }
         let owner = Owner::of(player, false);
@@ -959,9 +973,120 @@ impl Pet {
                 continue;
             }
             let Some(texture) = sheet(item).and_then(|name| textures.get(name)) else { return };
-            let art = Art { textures, texture, camera, seed: db.records.get(self.item as usize + 1) };
+            let art = Art { textures, texture, camera, seed: db.records.get(self.item as usize + 1), tint: [255; 4] };
             self.draw_one(c, &art, look, &owner, ghosts, time);
         }
+    }
+
+    /// `SetupWithoutAvatar`: a pet of a battle, not of an avatar's clothes.
+    pub(crate) fn fighter(item: &ItemInfo, feet: [f32; 2]) -> Self {
+        Self {
+            item: item.id as u16,
+            class: item.audio_volume as u8,
+            pos: feet,
+            scale: 0.01,
+            ..Self::default()
+        }
+    }
+    pub(crate) fn class(&self) -> u8 {
+        self.class
+    }
+    /// The classes `SetAction` lifts off the ground.
+    pub(crate) fn flyer(&self) -> bool {
+        self.class == 0x25 || self.class < 0x24 && 0xd_4080_0e3a_u64 >> self.class & 1 != 0
+    }
+    /// The part of UpdateInBattle every action shares.
+    pub(crate) fn fight(&mut self, to: [f32; 2], owner: &Owner, dt: f32) {
+        if self.face_time > 0. && self.class != 0x12 {
+            self.face_time -= dt;
+        }
+        if self.attack_time > 0. {
+            self.attack_time -= dt;
+        }
+        if !self.valid {
+            self.force_pos(to, false);
+        }
+        self.vel = [to[0] - self.pos[0], to[1] - self.pos[1]];
+        self.pos = to;
+        self.left = owner.left;
+        self.tick += dt;
+        self.steps[0] = Step { pos: to, speed: self.vel, grounded: owner.grounded, left: owner.left };
+        self.idle_time = if owner.resting && owner.speed == [0.; 2] { self.idle_time + dt } else { 0. };
+    }
+    /// `GetCenter`.
+    pub(crate) fn centre(&self) -> [f32; 2] {
+        [self.pos[0], self.pos[1] - if self.item == 0x9b4 { 21. } else { 16. }]
+    }
+    /// `GetMouthPosition`.
+    pub(crate) fn mouth(&self) -> [f32; 2] {
+        let [dx, dy] = match (self.class, self.item) {
+            (9, _) => [48., -13.],
+            (0xa, _) | (_, 0x8b0 | 0x119c..=0x11a2) => [8., -24.],
+            (_, 0xe0c) => [11., -16.],
+            (0x15, _) => [4., -10.],
+            (_, 0xed8 | 0xf2e) => [8., -21.],
+            (_, 0xe60 | 0x1238) | (0x1d, _) => [0., self.bounce - 8.],
+            (0x22, 0x1d96) => [2., -8.],
+            (0x22, _) => [2., -10.],
+            (_, 0x2366) => [-9., -16.],
+            (_, 0x2af6) => [0., -6.],
+            _ => [8., -16.],
+        };
+        [self.pos[0] + if self.left { -dx } else { dx }, self.pos[1] + dy]
+    }
+    /// `RenderAPet` for a battle.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn draw_fighter(
+        &self,
+        c: &mut Canvas,
+        textures: &HashMap<String, TextureData>,
+        camera: &Camera,
+        owner: &Owner,
+        db: &ItemDatabase,
+        style: &crate::pet_battle::Style,
+        ghosts: bool,
+        time: Duration,
+    ) {
+        let Some(item) = db.records.get(usize::from(self.item)) else { return };
+        let seed = db.records.get(usize::from(self.item) + 1);
+        let mut look = self.look(owner, time.as_millis() as u64, ghosts);
+        if style.first_frame {
+            (look.frame, look.wing) = (0, 0);
+        }
+        if let Some((file, cell)) = style.cell {
+            let Some(texture) = textures.get(file) else { return };
+            Sprite {
+                texture,
+                size: [32.; 2],
+                cell,
+                at: look.at,
+                anchor: Anchor::Bottom,
+                scale: self.scale,
+                tint: style.tint,
+                angle: look.rotation,
+                left: look.left,
+            }
+            .draw(c, camera);
+        } else if let Some(texture) = sheet(item).and_then(|name| textures.get(name)) {
+            self.draw_one(c, &Art { textures, texture, camera, seed, tint: style.tint }, look, owner, ghosts, time);
+        }
+        let Some(target) = style.punch.filter(|_| self.item != 0x1a64) else { return };
+        let Some(arm) = textures.get("game/player_puncharm.rttex") else { return };
+        let [x, y] = self.centre();
+        let from = [x + if self.left { -2. } else { 2. }, y + 9.];
+        let [dx, dy] = [target[0] - from[0], target[1] - from[1]];
+        let grown = 0.25 - self.attack_time;
+        let [w, h] = if grown >= 0. {
+            [(grown * 6.).max(0.01), (grown * 4. * dx.hypot(dy) / 48.).max(0.01)]
+        } else {
+            [0.1; 2]
+        };
+        let pivot = camera.project(from);
+        let [w, h] = [20. * w * camera.zoom, 48. * h * camera.zoom];
+        let tint = seed.map_or([255; 4], |s| crate::avatar_render::color(s.seed_color));
+        let dst = Rect { x: pivot[0] - w * 0.5, y: pivot[1], w, h };
+        let src = Rect { x: 180., y: 0., w: 20., h: 48. };
+        c.blit_rotated(arm, src, dst, tint, false, dy.atan2(dx).to_degrees() - 90., pivot);
     }
 
     fn draw_one(&self, c: &mut Canvas, art: &Art, look: Look, owner: &Owner, ghosts: bool, time: Duration) {
@@ -987,7 +1112,10 @@ impl Pet {
             left: look.left,
         };
         let centre = [x, y - (1. - scale) * 16. + (self.bounce - 8.) * scale];
-        let mut put = |s: Sprite| s.draw(c, art.camera);
+        let mut put = |mut s: Sprite| {
+            s.tint = std::array::from_fn(|i| (u16::from(s.tint[i]) * u16::from(art.tint[i]) / 255) as u8);
+            s.draw(c, art.camera);
+        };
         match self.class {
             // Two-colour wings: the row is the shape, cells 6 and 7 the head.
             0x19 | 0x1a => {
@@ -1087,6 +1215,8 @@ struct Art<'a> {
     texture: &'a TextureData,
     camera: &'a Camera,
     seed: Option<&'a ItemInfo>,
+    /// Multiplies every sprite.
+    tint: [u8; 4],
 }
 #[derive(Clone, Copy)]
 enum Anchor {

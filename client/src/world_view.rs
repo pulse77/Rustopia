@@ -819,6 +819,7 @@ mod tests {
         let world = World {
             respawn_timeout: false,
             adventure: Default::default(),
+            battle_weather: None,
             version: 1,
             flags: 0,
             name: b"TEST".to_vec(),
@@ -1506,6 +1507,9 @@ fn water_texture(tile: &crate::world::Tile) -> Option<&'static str> {
 
 /// Active weather ID: the current override, else the world's base.
 pub(crate) fn active_weather(world: &World) -> u16 {
+    if let Some(weather) = world.battle_weather {
+        return weather;
+    }
     match (&world.serialization, &world.environment) {
         (Some(map), _) => map.active_weather(),
         (None, Some(env)) if env.fields[2] != 0 => env.fields[2],
@@ -2063,6 +2067,13 @@ impl WorldRenderer {
             );
         }
         scene.fade(c);
+        // m_flashAlpha: the sky a pet battle brings starts white and clears in a second.
+        if let Some(started) = players.pet_battles.flash {
+            let left = 1. - players.visual_time.saturating_sub(started).as_secs_f32();
+            if left > 0. {
+                c.rect(Rect { x: 0., y: 0., w, h }, [255, 255, 255, (left * 255.) as u8]);
+            }
+        }
         // Conservative one-tile padding preserves fractional edge coverage. Row
         // order and world indices remain unchanged for atlas neighbor lookups.
         let x0 =
@@ -2552,6 +2563,7 @@ impl WorldRenderer {
                 for player in players.actors.values().filter(|p| (!p.invisible || p.local) && p.extra.disguise == 0) {
                     crate::avatar_render::draw_pass(c, &self.textures, &camera, player, db, true, now);
                 }
+                crate::pet_battle::draw(c, &self.textures, &camera, players, db, crate::pet_battle::Pass::Shadow);
             }
             draw_tiles(c, pass);
         }
@@ -2582,6 +2594,10 @@ impl WorldRenderer {
                 }
             }
         }
+        let pets = |c: &mut Canvas, pass| {
+            crate::pet_battle::draw(c, &self.textures, &camera, players, db, pass);
+        };
+        pets(c, crate::pet_battle::Pass::Back);
         // OnRender draws the NPC list between the tiles and the avatars.
         if let Some(info) = &world.serialization {
             let face = players.local().map_or(0, |p| p.clothing[4]);
@@ -2608,6 +2624,7 @@ impl WorldRenderer {
             let face = players.local().map_or(0, |p| p.clothing[4]);
             player.pet.draw(c, &self.textures, &camera, player, db, face, players.visual_time);
         }
+        pets(c, crate::pet_battle::Pass::Front);
         // 5.63 DrawTiles(1) (`140467fb0`, OnRender `14046df25`) after the avatars: flag-0x2000
         // and effect 26 foregrounds, in front of players.
         draw_tiles(c, TilePass::Front);
@@ -2789,6 +2806,7 @@ impl WorldRenderer {
         }
         players.effects.draw(c, &self.textures, &camera);
         players.effects.native.draw(c, &self.textures, &camera, db);
+        crate::pet_battle::draw_numbers(c, res, &camera, players);
         players.effects.draw_seeds(c, &self.textures, &camera, db);
         if !hud.menu_open {
             if let Some(player) = players.local() {
@@ -2808,17 +2826,27 @@ impl WorldRenderer {
             let panel = hud.inventory_top() * h / 1152.;
             crate::battle::draw_clock(c, res, players, panel);
             crate::battle::draw_scores(c, res, players, panel);
+            crate::pet_battle::draw_hud(c, res, &camera, players, panel);
+        }
+        // A pet battle takes over the quick slots.
+        let fighting = players.pet_battle().is_some();
+        let mut empty = None;
+        if fighting {
+            empty.insert(hud.clone()).quick = [None; 4];
         }
         crate::world_hud::draw(
             c,
             res,
             inventory,
             db,
-            hud,
+            empty.as_ref().unwrap_or(hud),
             &String::from_utf8_lossy(&world.name),
             console,
             &self.textures,
         );
+        if fighting && !hud.menu_open {
+            crate::pet_battle::draw_slots(c, res, &self.textures, players, db, hud.quick_rects([w, h]));
+        }
         camera
     }
 }

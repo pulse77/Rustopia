@@ -78,6 +78,8 @@ pub enum Action {
     TradeCheckPrice,
     RemoveOffer(u16),
     SelectItem(u16),
+    /// A power (0 to 2) or the swap (3) of a pet battle.
+    BattleSlot(u8),
     WrenchPlayer(i32),
     InventoryPage(i32),
     WorldMenu,

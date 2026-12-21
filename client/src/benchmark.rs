@@ -79,6 +79,7 @@ impl Scene {
         let mut world = World {
            respawn_timeout: false,
            adventure: Default::default(),
+           battle_weather: None,
             version: 3,
             flags: 0,
             name: b"BENCHMARK".to_vec(),

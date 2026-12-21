@@ -233,6 +233,11 @@ impl Hud {
             .clamp(1., 4.) as usize;
         rows.saturating_sub(visible)
     }
+    /// The four quick slots in pixels.
+    pub fn quick_rects(&self, view: [f32; 2]) -> [Rect; 4] {
+        let top = if self.inventory_open { 503. + self.inventory_y - 452. } else { 1017. };
+        std::array::from_fn(|i| rect(view, [528. + 120. * i as f32, top, 120., 120.]))
+    }
     pub fn inventory_top(&self) -> f32 {
         if self.inventory_open && !self.menu_open {
             self.inventory_y

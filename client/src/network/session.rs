@@ -2569,15 +2569,7 @@ impl Session {
                 self.social.details.get(&player.net_id).is_some_and(|d| d.flags_may_2019 & (1 << 4) != 0);
             let owner = crate::pets::Owner::of(player, no_fist_pet);
             for puff in player.pet.update(&owner, items, tick) {
-                let effects = &mut self.avatars.effects;
-                match puff.kind {
-                    1 => _ = effects.emit_native_particle_scaled(1, puff.at, 0., puff.value),
-                    5 => effects.emit_emote(5, puff.at, puff.angle, puff.value),
-                    kind => {
-                        let (angle, value, value2) = (puff.angle, puff.value, puff.value2);
-                        effects.native.add(kind, puff.at, crate::particles::Add { angle, value, value2, hit: 0 });
-                    }
-                }
+                show_puff(&mut self.avatars.effects, puff);
             }
             crate::hazards::process_center_tile(world, items, player, now, &mut self.tile_sounds);
             if let Some([x, y]) = player.contact_death.take() {
@@ -2595,6 +2587,8 @@ impl Session {
             }
         }
         self.avatars.update_passages(world, items, now);
+        let reply = self.avatars.update_pet_battles(dt, now);
+        self.pet_battle_reply(reply, now);
         self.spawn_position = self.avatars.local().map(|p| p.position);
         self.activation_contact();
         self.pickup_pending.retain(|_, deadline| now < *deadline);
@@ -2721,6 +2715,44 @@ impl Session {
         Ok(())
     }
 
+    /// Game packet 33.
+    pub(super) fn pet_battle_event(
+        &mut self,
+        event: crate::pet_battle::Event,
+        data: &[u8],
+        now: Duration,
+    ) -> Result<(), String> {
+        let Some(items) = self.items.clone() else { return Ok(()) };
+        let reply = self.avatars.pet_battle_event(event, data, &items, now)?;
+        self.pet_battle_reply(reply, now);
+        Ok(())
+    }
+    fn pet_battle_reply(&mut self, reply: crate::pet_battle::Reply, now: Duration) {
+        for puff in reply.puffs {
+            show_puff(&mut self.avatars.effects, puff);
+        }
+        for (file, at) in reply.sounds {
+            self.play_at(file, at);
+        }
+        if let Some(file) = reply.music {
+            self.server.queue_music(file.map(str::to_owned), now);
+        }
+        if reply.scene {
+            if let Some(world) = &mut self.world {
+                world.battle_weather = self.avatars.battle_weather();
+            }
+            self.scene_revision = self.scene_revision.wrapping_add(1);
+        }
+    }
+    /// A tap on one of the four battle slots. False when it changes nothing.
+    pub fn choose_battle_action(&mut self, slot: u8) -> bool {
+        let Some((battle, action)) = self.avatars.choose_battle_action(slot) else { return false };
+        let mut packet = crate::interaction::request(33, 0, [0.; 2], [battle, action]);
+        packet[7] = 10;
+        packet[8..12].copy_from_slice(&self.avatars.local_id.unwrap_or(-1).to_le_bytes());
+        self.outgoing.push_back(packet);
+        true
+    }
     pub(super) fn battle_reply(&mut self, reply: crate::battle::Reply, now: Duration) {
         if let Some(line) = reply.line {
             self.push_console_line(line);
@@ -2958,7 +2990,7 @@ impl Session {
         }
         let player = self.avatars.local().ok_or("no local avatar")?;
         // 5.63 14057c1d6: a running pet battle (+0x36e4 >= 0) ignores touches.
-        if self.touch.pet_battle {
+        if player.extra.pet_battle {
             return Ok(false);
         }
         // 5.63 touch handler 14057c170 gates: open dialog, face item 4260, CanPunchOrBuildNow
@@ -4232,6 +4264,16 @@ fn save_rejected_map(bytes: &[u8]) {
         .as_millis();
     if std::fs::create_dir_all(&dir).is_ok() {
         let _ = std::fs::write(dir.join(format!("map-{ms}.bin")), bytes);
+    }
+}
+
+/// Shows a particle a pet or a pet battle made.
+fn show_puff(effects: &mut crate::interaction_effects::InteractionEffects, puff: crate::pets::Puff) {
+    let (angle, value, value2) = (puff.angle, puff.value, puff.value2);
+    match puff.kind {
+        1 => _ = effects.emit_native_particle_scaled(1, puff.at, 0., value),
+        5 | 6 => effects.emit_emote(puff.kind, puff.at, angle, value),
+        kind => _ = effects.native.add(kind, puff.at, crate::particles::Add { angle, value, value2, hit: 0 }),
     }
 }
 

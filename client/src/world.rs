@@ -55,6 +55,8 @@ pub struct World {
     pub respawn_timeout: bool,
     /// The local player's `PlayerAdventure`, which ends with the avatar when the world is left.
     pub adventure: crate::interaction::Adventure,
+    /// The sky of the local player's pet battle.
+    pub battle_weather: Option<u16>,
 }
 #[derive(Debug, Clone)]
 pub struct ModernWorldSerialization {
@@ -824,6 +826,7 @@ impl World {
             serialization,
             respawn_timeout: false,
             adventure: Default::default(),
+            battle_weather: None,
         };
         // 5.63 World::LoadFromMem (after WorldTileMap::Serialize, 140ed7aac; 5.43 140d0bb50):
         // every Containment Field Node (6084, 5.43 Tile::OnTileCreated) loses flag 0x40 and

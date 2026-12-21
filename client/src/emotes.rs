@@ -162,6 +162,9 @@ impl Default for Rand {
     }
 }
 impl Rand {
+    pub fn seeded(state: u32) -> Self {
+        Self { state, ..Self::default() }
+    }
     pub fn next(&mut self) -> i32 {
         #[cfg(test)]
         if let Some(values) = &mut self.recorded {
