@@ -488,6 +488,47 @@ fn crystals_are_added_to_a_crystal_tile_but_not_to_other_blocks() {
 }
 
 #[test]
+fn holding_the_pointer_repeats_punches_for_11_seconds_but_consumables_once() {
+    // 5.63 LevelTouchComponent::OnUpdate 14057f9a2 (+0xc8, 0x2af8 ms) and 14057c9a0.
+    let mut s = protected_session(77, vec![]);
+    let width = s.world.as_ref().unwrap().width as usize;
+    let point = [2. * 32. + 8., 3. * 32. + 8.];
+    s.world.as_mut().unwrap().tiles[3 * width + 2].foreground = 2;
+    s.inventory.select(18);
+    assert!(s.primary_pointer(point, true).unwrap());
+    s.take_outgoing().unwrap();
+    s.tick(Duration::from_millis(400)).unwrap();
+    assert!(s.primary_pointer(point, false).unwrap(), "held punches repeat");
+    s.take_outgoing().unwrap();
+    s.tick(Duration::from_millis(11_000)).unwrap();
+    assert!(!s.primary_pointer(point, false).unwrap(), "repeat ends after 11 s");
+    // A consumable (1404, action 8) is used once per press.
+    let mut s = protected_session(77, vec![]);
+    s.world.as_mut().unwrap().tiles[3 * width + 2].foreground = 2;
+    s.inventory.select(1404);
+    assert!(s.primary_pointer(point, true).unwrap());
+    s.take_outgoing().unwrap();
+    s.tick(Duration::from_millis(400)).unwrap();
+    assert!(!s.primary_pointer(point, false).unwrap(), "consumables do not repeat");
+}
+
+#[test]
+fn a_held_block_builds_once_per_tile() {
+    // 5.43 m_lastTileIndexTouched: OnTouchStart resets it, only FIST-type items ignore it.
+    let mut s = protected_session(77, vec![]);
+    Arc::make_mut(s.items.as_mut().unwrap()).records[2].action = 17;
+    receive(&mut s, &inventory_packet(&[(18, 1, 0), (2, 10, 0)]));
+    s.inventory.select(2);
+    let at = |x: f32| [x * 32. + 8., 2. * 32. + 8.];
+    assert!(s.primary_pointer(at(2.), true).unwrap());
+    s.tick(Duration::from_millis(300)).unwrap();
+    assert!(!s.primary_pointer(at(2.), false).unwrap(), "same tile, still held");
+    assert!(s.primary_pointer(at(3.), false).unwrap(), "dragged to the next tile");
+    s.tick(Duration::from_millis(600)).unwrap();
+    assert!(s.primary_pointer(at(3.), true).unwrap(), "a new press resets it");
+}
+
+#[test]
 fn clothes_and_chemicals_share_the_consumable_reuse_delay() {
     // 5.63 14057c969: actions 8, 20, 37, 107 and 129 pass one 333 ms CanUseItemAgain deadline.
     let mut s = session();

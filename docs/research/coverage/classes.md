@@ -18,7 +18,7 @@ Totals: 18692 original game functions, 7095 matched in 5.63, 232 cited by the Ru
 | `TileExtra` | 40 | 26 | 5 | 12 | 1 | 11 |
 | `ItemInfo` | 68 | 29 | 4 | 7 | 1 | 54 |
 | `AvatarPacketReceiver` | 6 | 4 | 3 | 4 | 0 | 0 |
-| `LevelTouchComponent` | 21 | 11 | 3 | 5 | 6 | 2 |
+| `LevelTouchComponent` | 21 | 11 | 3 | 6 | 5 | 2 |
 | `NetControllerLocal` | 9 | 6 | 3 | 5 | 1 | 1 |
 | `TileSheetManager` | 6 | 4 | 3 | 3 | 0 | 0 |
 | `World` | 150 | 36 | 3 | 12 | 2 | 17 |

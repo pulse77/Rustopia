@@ -238,6 +238,12 @@ pub struct Session {
     /// 5.63 GameLogic+0xdc/+0xe0/+0xe4, set by OnPlanterActivated (14055c360); +0xdc is the
     /// item a planter (action 112) builds with.
     pub(crate) planter: [u32; 3],
+    /// 5.63 LevelTouchComponent+0xc8 / +0xd8: while the press is held, OnUpdate (14057f9a2)
+    /// repeats the touch for at most 11 s; the reuse-delayed actions end it.
+    hold_repeat: bool,
+    /// LevelTouchComponent::m_lastTileIndexTouched (5.63 +0xb8), None after each press.
+    last_tile_touched: Option<usize>,
+    hold_started: Duration,
     pickup_pending: std::collections::BTreeMap<u32, Duration>,
     validation_pending: Option<String>,
     cache: Option<Vec<u8>>,
@@ -366,6 +372,9 @@ impl Session {
             next_consumable: Duration::ZERO,
             magic_compass_item: 0,
             planter: [0; 3],
+            hold_repeat: false,
+            last_tile_touched: None,
+            hold_started: Duration::ZERO,
             pickup_pending: std::collections::BTreeMap::new(),
             validation_pending: None,
             cache,
@@ -2562,11 +2571,18 @@ impl Session {
         {
             return if pressed { self.activate_tile(tile) } else { Ok(false) };
         }
-        if point.iter().any(|value| !value.is_finite() || value.abs() > 1_000_000.) {
-            return Err("invalid interaction point".into());
+        if pressed {
+            self.hold_repeat = true;
+            self.last_tile_touched = None; // OnTouchStart 14057ee57
+            self.hold_started = self.clock;
+        } else if !self.hold_repeat {
+            return Ok(false);
+        } else if self.clock.saturating_sub(self.hold_started) >= Duration::from_millis(11_000) {
+            // 5.63 14057fa23: the held touch stops repeating after 0x2af8 ms.
+            self.hold_repeat = false;
+            return Ok(false);
         }
-        // The press is the native touch-begin "tap" (adventure activation needs it).
-        self.touch_tile(point.map(|v| (v / 32.).floor() as i32), pressed)
+        self.interact_at(point)
     }
 
     /// The pointer went up over the world. A Rayman's Fist charge ends with one fist request
@@ -2645,6 +2661,7 @@ impl Session {
     }
     /// Touches `tile` at its centre; see [`Self::edit_tile_at`].
     pub fn edit_tile(&mut self, tile: [i32; 2]) -> Result<bool, String> {
+        self.last_tile_touched = None;
         self.edit_tile_at(tile, [tile[0] as f32 * 32. + 16., tile[1] as f32 * 32. + 16.])
     }
     /// The touch handler for `tile`, touched at world `point` (native
@@ -2674,12 +2691,13 @@ impl Session {
         }
         let world = self.world.as_ref().ok_or("no loaded world")?;
         let i = crate::interaction::index(world, tile)?;
-        // Type of the original active item (0 for none), before the no-item fallback.
-        let fist_type = self.active_item_type() == 0;
-        if tap && fist_type && crate::interaction::adventure_activation(world, &self.touch.adventure, i) {
-            // RequestTileActivate 140568f20; the touch continues afterwards.
-            self.outgoing.push_back(crate::interaction::request(7, 0, [0.; 2], tile));
+        // 5.63 HandleTouchAtWorldCoordinates (5.43 m_lastTileIndexTouched against
+        // Tile::m_mapIndex): any item but a FIST type acts once per tile, so a held touch
+        // builds or wrenches again only after moving to another tile.
+        if self.active_item_type() != 0 && self.last_tile_touched == Some(i) {
+            return Ok(false);
         }
+        self.last_tile_touched = Some(i);
         // 5.63 14057c4c1: with no active item, the wrench on an editable tile, else the fist.
         let active = self.active_item();
         let id = match self.items.as_ref() {
@@ -2713,6 +2731,11 @@ impl Session {
         let wrench = id == 32;
         let consumable = crate::interaction::consumable(item.action);
         let reuse_delayed = crate::interaction::reuse_delayed(item.action);
+        if reuse_delayed {
+            // 5.63 14057c9a0 / 14057d493: these actions clear the hold-repeat flag (+0xc8),
+            // so holding the button uses them once per press.
+            self.hold_repeat = false;
+        }
         // 5.63 IsBackgroundOrSuckerBuildingBackground (140552250) and IsSeedOrSuckerPlantingSeed
         // (1405529d0): a planter (action 112) builds and plants as the item OnPlanterActivated
         // stored at GameLogic+0xdc.
@@ -2778,6 +2801,7 @@ impl Session {
             match player.start_punch(tile) {
                 crate::avatar::PunchStart::Plain => {}
                 crate::avatar::PunchStart::Started => {
+                    self.hold_repeat = false; // the charge clears +0xc8 as well
                     self.next_edit = self.clock + Duration::from_millis(200);
                     return Ok(true);
                 }
