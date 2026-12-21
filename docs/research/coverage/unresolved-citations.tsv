@@ -1,28 +1,29 @@
 # Addresses cited in client/src comments that resolve to no named 5.43 game function.
 #file	line	rust_fn	version	address	function there
-avatar.rs	272	-	5.63	0x141b146c0	no function
-avatar.rs	272	-	5.63	0x141b146d0	no function
-avatar.rs	281	-	5.63	0x140b79f50	FUN_140b79f30
-avatar.rs	284	-	unknown	0x140b82b90	version not stated
-avatar.rs	293	-	5.63	0x140b7a180	FUN_140b79fe0
-avatar.rs	304	-	5.63	0x140b7a930	FUN_140b7a490
-avatar.rs	306	-	5.63	0x140b8b6c0	FUN_140b8b4d0
-avatar.rs	310	-	5.63	0x140b7bcd0	FUN_140b7bb10
-avatar.rs	374	set_country	2.994	0x1402468c8	FUN_1402468c8
-avatar.rs	412	apply_character_state	unknown	0x141b14770	version not stated
-avatar.rs	412	apply_character_state	unknown	0x141b1477c	version not stated
-avatar.rs	731	paint_tint	unknown	0x140a6d3a0	version not stated
-avatar.rs	771	touch_tile	5.62	0x140b01f10	no 5.62 name map
-avatar.rs	771	touch_tile	5.62	0x140b02460	no 5.62 name map
-avatar.rs	856	touch_tile	unknown	0x14028e780	version not stated
-avatar.rs	882	stand_on	5.62	0x140b06b40	no 5.62 name map
-avatar.rs	911	knock_back	2.994	0x14024465c	FUN_14024465c
-avatar.rs	1317	step	unknown	0x14024bec9	version not stated
-avatar.rs	1333	step	unknown	0x1402451f4	version not stated
-avatar.rs	1336	step	unknown	0x140244ee0	version not stated
-avatar.rs	1482	pulling_force	5.63	0x140ac1140	FUN_140ac1090
-avatar.rs	1484	pulling_force	5.63	0x140b807b0	no function
-avatar.rs	2917	contact	unknown	0x14028e780	version not stated
+avatar.rs	274	-	5.63	0x141b146c0	no function
+avatar.rs	274	-	5.63	0x141b146d0	no function
+avatar.rs	283	-	5.63	0x140b79f50	FUN_140b79f30
+avatar.rs	286	-	unknown	0x140b82b90	version not stated
+avatar.rs	295	-	5.63	0x140b7a180	FUN_140b79fe0
+avatar.rs	306	-	5.63	0x140b7a930	FUN_140b7a490
+avatar.rs	308	-	5.63	0x140b8b6c0	FUN_140b8b4d0
+avatar.rs	312	-	5.63	0x140b7bcd0	FUN_140b7bb10
+avatar.rs	376	set_country	2.994	0x1402468c8	FUN_1402468c8
+avatar.rs	414	apply_character_state	unknown	0x141b14770	version not stated
+avatar.rs	414	apply_character_state	unknown	0x141b1477c	version not stated
+avatar.rs	734	paint_tint	unknown	0x140a6d3a0	version not stated
+avatar.rs	774	touch_tile	5.62	0x140b01f10	no 5.62 name map
+avatar.rs	774	touch_tile	5.62	0x140b02460	no 5.62 name map
+avatar.rs	859	touch_tile	unknown	0x14028e780	version not stated
+avatar.rs	885	stand_on	5.62	0x140b06b40	no 5.62 name map
+avatar.rs	924	knock_back	2.994	0x14024465c	FUN_14024465c
+avatar.rs	1005	walk_keys	5.63	0x1405319c0	no function
+avatar.rs	1349	step	unknown	0x14024bec9	version not stated
+avatar.rs	1365	step	unknown	0x1402451f4	version not stated
+avatar.rs	1368	step	unknown	0x140244ee0	version not stated
+avatar.rs	1514	pulling_force	5.63	0x140ac1140	FUN_140ac1090
+avatar.rs	1516	pulling_force	5.63	0x140b807b0	no function
+avatar.rs	2987	contact	unknown	0x14028e780	version not stated
 avatar_animation.rs	15	native	unknown	0x1400bec2c	version not stated
 avatar_animation.rs	102	update	unknown	0x1400aada0	version not stated
 avatar_animation.rs	123	update	unknown	0x1400abbd5	version not stated

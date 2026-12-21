@@ -2470,7 +2470,15 @@ impl Session {
                 // 5.62 140b57120 asks on every update while the avatar stands there. The server
                 // decides whether the Ectoplasm Sample (3728) opens the block.
                 player.ghost_block_at = now + Duration::from_millis(16);
-                self.outgoing.push_back(crate::interaction::request(46, 3728, [0.; 2], at));
+                // 5.63 140517a8e: OnFlagMay2019 bit 9 stops the request.
+                let blocked = self
+                    .avatars
+                    .local_id
+                    .and_then(|id| self.social.details.get(&id))
+                    .is_some_and(|detail| detail.flags_may_2019 & (1 << 9) != 0);
+                if !blocked {
+                    self.outgoing.push_back(crate::interaction::request(46, 3728, [0.; 2], at));
+                }
             }
             let center = player.position[0] + player.size[0] * 0.5;
             let bottom = player.position[1] + player.size[1];

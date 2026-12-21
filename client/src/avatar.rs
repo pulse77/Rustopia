@@ -104,6 +104,8 @@ pub struct Player {
     pub dash_move: bool,
     /// Double-tap timers and the running dash (5.63 avatar+0x1b3..+0x1c8).
     double_tap: DoubleTap,
+    /// When the left and right keys went down (NetControllerLocal m_farmTimer[0..2]).
+    walk_since: [Option<Duration>; 2],
     /// Rayman's Fist charge (5.43 m_doingPunchPowerUp, m_punchPowerTimer, m_punchPowerLevel).
     pub punch_power: PunchPower,
     /// Holding on to a climbing wall: AvatarRenderData::OnWallHang sets render action 0x19,
@@ -506,6 +508,7 @@ impl Player {
             drop_jump_falling: false,
             dash_move: false,
             double_tap: DoubleTap::default(),
+            walk_since: [None; 2],
             punch_power: PunchPower::default(),
             wall_hang: false,
             race_running: false,
@@ -885,7 +888,17 @@ impl Player {
     /// 5.62 140b06b40: the tile that carries the avatar acts before the landing is applied.
     fn stand_on(&mut self, world: &World, items: &ItemDatabase, index: usize, dt: f32) -> Result<(), String> {
         let tile = &world.tiles[index];
-        let action = items.records.get(tile.foreground as usize).map_or(0, |i| i.action);
+        let item = items.records.get(tile.foreground as usize);
+        let action = item.map_or(0, |i| i.action);
+        // 5.63 ProcessFloor 1405176f0: a jump-through platform drops the fraction of y.
+        if item.is_some_and(|i| i.collision_type == 2) && self.state[0] & 1 == 0 {
+            self.position[1] = self.position[1].floor();
+        }
+        // 5.63 140517ca3: standing on lava, a pointy tile, acid or fire drops a punch charge,
+        // even when the avatar is immune to it.
+        if matches!(action, 16 | 25 | 136) || tile.flags & crate::tile_visuals::FIRE != 0 {
+            self.reset_punch();
+        }
         if action == 135 {
             self.ghost_block = Some([index as i32 % world.width as i32, index as i32 / world.width as i32]);
         }
@@ -991,6 +1004,24 @@ impl Player {
             packet,
             now,
         ));
+    }
+    /// 5.63 NetControllerLocal::OnUpdate 1405319c0 (5.43 140b9a800): a direction key stops
+    /// walking 16 s after it went down. Face item 4260 or item 9420 in clothing slot 3
+    /// never times out and always walks the way the avatar faces; the keys only turn it.
+    fn walk_keys(&mut self, keys: [bool; 2], now: Duration) -> [bool; 2] {
+        for (since, down) in self.walk_since.iter_mut().zip(keys) {
+            *since = down.then(|| since.unwrap_or(now));
+        }
+        if self.clothing[4] == 4260 || self.clothing[3] == 9420 {
+            if keys[0] {
+                self.facing_left = true;
+            } else if keys[1] {
+                self.facing_left = false;
+            }
+            return [keys[0] || self.facing_left, keys[1] || !self.facing_left];
+        }
+        self.walk_since
+            .map(|since| since.is_some_and(|at| now.saturating_sub(at).as_millis() / 1000 < 16))
     }
     pub fn step(
         &mut self,
@@ -1111,6 +1142,7 @@ impl Player {
             // 5.43 NetAvatar::OnUpdate 140b807b0 runs the double-tap pass only for an
             // unfrozen avatar without state bit 11 (m_flags 0x800), left key then right.
             let tap_pass = self.state[0] & 0x800 == 0;
+            let walk = self.walk_keys([input.left, input.right], now);
             if tap_pass {
                 let frame_dt = dt * steps as f32;
                 self.double_tap.process(self.dash_move, false, input.left, frame_dt, now);
@@ -1277,25 +1309,13 @@ impl Player {
                     } else {
                         1.
                     };
-                    let mut held = keys;
-                    if autorun {
-                        if held[0] {
-                            self.facing_left = true;
-                        } else if held[1] {
-                            self.facing_left = false;
-                        }
-                        held[usize::from(!self.facing_left)] = true;
+                    if walk[0] {
+                        acceleration -= params.acceleration * reverse;
+                        self.facing_left = reverse > 0.;
                     }
-                    for (side, sign) in [(0, -1.), (1, 1.)] {
-                        if !held[side] {
-                            continue;
-                        }
-                        if (self.clock_ms.saturating_sub(self.key_pressed_at[side])) / 1000 > 15 && !autorun {
-                            self.key_released[side] = true;
-                            continue;
-                        }
-                        acceleration += sign * params.acceleration * reverse;
-                        self.facing_left = sign * reverse < 0.;
+                    if walk[1] {
+                        acceleration += params.acceleration * reverse;
+                        self.facing_left = reverse < 0.;
                     }
                 }
                 if self.hurt_control {
@@ -2359,6 +2379,44 @@ pub(crate) mod tests {
         assert_eq!(p.ghost_block, Some([1, 4]));
         let request = crate::interaction::request(46, 3728, [0.; 2], [1, 4]);
         assert_eq!((request[4], &request[24..28], &request[48..56]), (46, &3728u32.to_le_bytes()[..], &[1, 0, 0, 0, 4, 0, 0, 0][..]));
+    }
+
+    #[test]
+    fn standing_on_a_platform_drops_the_y_fraction_and_lava_ends_a_punch_charge() {
+        let (world, mut items, mut p) = scene();
+        p.step(Input::default(), &world, &items, 0.017, Duration::ZERO).unwrap();
+        assert!(p.grounded);
+        let floor = p.position[1];
+        items.records[1].collision_type = 2;
+        p.position[1] += 0.25;
+        p.step(Input::default(), &world, &items, 0.017, Duration::ZERO).unwrap();
+        assert_eq!((p.grounded, p.position[1]), (true, floor));
+        // Hurt immunity (bit 9) keeps the avatar standing on lava.
+        items.records[1].collision_type = 1;
+        items.records[1].action = 16;
+        p.state[0] = 1 << 9;
+        p.punch_power.charging = true;
+        p.step(Input::default(), &world, &items, 0.017, Duration::ZERO).unwrap();
+        assert!(p.grounded && !p.punch_power.charging);
+    }
+
+    #[test]
+    fn direction_keys_time_out_and_two_items_walk_on_their_own() {
+        let (_, _, mut p) = scene();
+        let at = Duration::from_millis;
+        assert_eq!(p.walk_keys([true, false], at(1000)), [true, false]);
+        assert_eq!(p.walk_keys([true, false], at(16_999)), [true, false]);
+        assert_eq!(p.walk_keys([true, false], at(17_000)), [false, false]);
+        assert_eq!(p.walk_keys([false, false], at(17_100)), [false, false]);
+        assert_eq!(p.walk_keys([true, false], at(17_200)), [true, false], "pressed again");
+        for (slot, id) in [(4, 4260), (3, 9420)] {
+            p.clothing = [0; 9];
+            p.clothing[slot] = id;
+            assert_eq!(p.walk_keys([false, true], at(18_000)), [false, true]);
+            assert_eq!(p.walk_keys([false, false], at(60_000)), [false, true]);
+            assert_eq!(p.walk_keys([true, false], at(60_100)), [true, false]);
+            assert_eq!(p.walk_keys([false, false], at(60_200)), [true, false]);
+        }
     }
 
     #[test]
