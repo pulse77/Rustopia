@@ -56,8 +56,7 @@ inline std::string lock_options(const Session& s,int32_t owner) {
     if(!s.inventory.quantity(world_key) && owner==int32_t(s.user_id())) d+="add_button|getKey|Get World Key|noflags|0|0|\n";
     return d;
 }
-// World::ObjectsAreUncovered @0073d4b0. [I] The old test also counts drops inside
-// items with property bit 28 (treasure chests), which the catalog reader does not keep.
+// World::ObjectsAreUncovered @0073d4b0; drops inside items with flag 0x1000 (ItemInfo+0x42) count too.
 inline bool objects_uncovered() {
     const auto& g=room().game;
     static const std::set<uint16_t> small={0x342,0x7f2,0x7f4,0x262,0x118a};
@@ -66,7 +65,7 @@ inline bool objects_uncovered() {
         const int x=int((d.x+8)/32), y=int((d.y+8)/32);
         if(x<0 || y<0 || x>=100 || y>=60) continue;
         const auto fg=g.foreground[size_t(y*100+x)];
-        if(fg>=g.item_collision.size() || g.item_collision[fg]!=1) return true;
+        if(fg>=g.item_collision.size() || g.item_collision[fg]!=1 || (g.flags_of(fg)&0x1000)) return true;
     }
     return false;
 }
