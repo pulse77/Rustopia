@@ -18290,13 +18290,13 @@ WorldRenderObjectCache	GetObjectByName	0x141014d20	0x1409fea60			0
 WorldRenderObjectCache	Shutdown	0x141014ea0				0		
 WorldRenderState	Update	0x141015290	0x1409fefa0			0		
 WorldRenderState	WorldRenderState	0x141015140	0x1409fee50?			0		
-WorldRenderer	AddHumanMusicSource	0x140abec70	0x140455bf0?	0x1402a9798?		0		
+WorldRenderer	AddHumanMusicSource	0x140abec70	0x140455bf0?	0x1402a9798?	missing	0		5.43 0x140abec70 / 5.63 0x140455bf0?: Music blocks and songs: needs a music-sheet subsystem (review 2026-12-21, static)
 WorldRenderer	AddHumanMusicSourceFromFile	0x140abecc0				0		
-WorldRenderer	AddTileParticles	0x140abeda0	0x140455ce0?			0		
-WorldRenderer	AdvanceSong	0x140abf070	0x140455fb0	0x1402bc7e8		0		
+WorldRenderer	AddTileParticles	0x140abeda0	0x140455ce0?		missing	0		5.43 0x140abeda0 / 5.63 0x140455ce0?: Tile particles: needs the particle system (review 2026-12-21, static)
+WorldRenderer	AdvanceSong	0x140abf070	0x140455fb0	0x1402bc7e8	missing	0		5.43 0x140abf070 / 5.63 0x140455fb0: Music blocks and songs: needs a music-sheet subsystem (review 2026-12-21, static)
 WorldRenderer	AnzuWeatherActive	0x140ac07c0				0		
 WorldRenderer	CalcCrystalColor	0x140ac07e0				0		
-WorldRenderer	CalculateSongEnds	0x140ac0d40	0x140457940?	0x1402bd3d4?		0		
+WorldRenderer	CalculateSongEnds	0x140ac0d40	0x140457940?	0x1402bd3d4?	missing	0		5.43 0x140ac0d40 / 5.63 0x140457940?: Music blocks and songs: needs a music-sheet subsystem (review 2026-12-21, static)
 WorldRenderer	CheckAndUpdateBubbleMachineTile	0x140ac0e80				0		
 WorldRenderer	CheckAndUpdateElectricalPowerCubeTiles	0x140ac0f60				0		
 WorldRenderer	CheckAndUpdateIncenseUrnTile	0x140ac0ff0				0		
@@ -18304,83 +18304,83 @@ WorldRenderer	CheckAndUpdatePullingMachineTile	0x140ac1140			cited	1	avatar.rs:1
 WorldRenderer	CheckAndUpdateSmokeMachineTile	0x140ac1290				0		
 WorldRenderer	CheckGuildBackground	0x140ac13c0				0		
 WorldRenderer	CheckTileItemAndForceToAlwaysAnimate	0x140ac13e0				0		
-WorldRenderer	ClearMusicFilename	0x140ac13f0	0x140c0c980?			0		
+WorldRenderer	ClearMusicFilename	0x140ac13f0	0x140c0c980?		missing	0		5.43 0x140ac13f0 / 5.63 0x140c0c980?: Music blocks and songs: needs a music-sheet subsystem (review 2026-12-21, static)
 WorldRenderer	CountObelisks	0x140ac1410				0		
-WorldRenderer	CreateContainmentFieldParticles	0x140ac1500	0x140458140?	0x1402ab28c		0		
-WorldRenderer	CreateParticleDataMap	0x140ac1ee0	0x140458c50			0		
-WorldRenderer	DrawArrowToItem	0x140ac2100	0x140458e70?	0x1402bb180?		0		
-WorldRenderer	DrawBackgroundTiles	0x140ac2c40	0x140459980?	0x1402ad1b4?	cited	2	world_view.rs:1183 tile_tint	
+WorldRenderer	CreateContainmentFieldParticles	0x140ac1500	0x140458140?	0x1402ab28c	missing	0		5.43 0x140ac1500 / 5.63 0x140458140?: Tile particles: needs the particle system (review 2026-12-21, static)
+WorldRenderer	CreateParticleDataMap	0x140ac1ee0	0x140458c50		missing	0		5.43 0x140ac1ee0 / 5.63 0x140458c50: Tile particles: needs the particle system (review 2026-12-21, static)
+WorldRenderer	DrawArrowToItem	0x140ac2100	0x140458e70?	0x1402bb180?	missing	0		5.43 0x140ac2100 / 5.63 0x140458e70?: a drawing feature not in the Rust renderer; porting it needs a side-by-side visual comparison (review 2026-12-21, static)
+WorldRenderer	DrawBackgroundTiles	0x140ac2c40	0x140459980?	0x1402ad1b4?	partial	2	world_view.rs:1183 tile_tint	5.43 0x140ac2c40 / 5.63 0x140459980?: ported piecewise in world_view.rs/tile_visuals.rs (2 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
 WorldRenderer	DrawLockAreas	0x140ac3000		0x1402ad584?	cited	4	world_view.rs:29 lock_area_edges; wrench_marker_tests.rs:258 lock_area_edges_follow_native_draw_lock_areas	
-WorldRenderer	DrawObject	0x140ac3510	0x14045a280	0x1402b8488	cited	8	dropped_items.rs:82 draw; dropped_items.rs:135 draw; tile_visuals.rs:126 icon_source; tile_visuals.rs:191 icon_frame; world_view.rs:1287 draw_tree	
+WorldRenderer	DrawObject	0x140ac3510	0x14045a280	0x1402b8488	partial	8	dropped_items.rs:82 draw; dropped_items.rs:135 draw; tile_visuals.rs:126 icon_source; tile_visuals.rs:191 icon_frame; world_view.rs:1287 draw_tree	5.43 0x140ac3510 / 5.63 0x14045a280: ported piecewise in world_view.rs/tile_visuals.rs (8 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
 WorldRenderer	DrawObjectShadows	0x140ac5660				0		
 WorldRenderer	DrawObjects	0x140ac5860				0		
-WorldRenderer	DrawSilkworm	0x140ac5a50	0x14045c460?	0x1402a97e4?		0		
-WorldRenderer	DrawSilkwormTile	0x140ac66d0	0x14045d110?	0x1402bc3dc		0		
+WorldRenderer	DrawSilkworm	0x140ac5a50	0x14045c460?	0x1402a97e4?	missing	0		5.43 0x140ac5a50 / 5.63 0x14045c460?: a drawing feature not in the Rust renderer; porting it needs a side-by-side visual comparison (review 2026-12-21, static)
+WorldRenderer	DrawSilkwormTile	0x140ac66d0	0x14045d110?	0x1402bc3dc	missing	0		5.43 0x140ac66d0 / 5.63 0x14045d110?: a drawing feature not in the Rust renderer; porting it needs a side-by-side visual comparison (review 2026-12-21, static)
 WorldRenderer	DrawSpeicifedRegion_Horizontal	0x140ac68c0				0		
 WorldRenderer	DrawSpeicifedRegion_Vertical	0x140ac6ca0				0		
-WorldRenderer	DrawTile	0x140ac7080	0x14045da90	0x1402aed48	cited	35	hazards.rs:63 remaining_ms; hazards.rs:104 timed_frame; tile_visuals.rs:18 paint_color; tile_visuals.rs:30 casts_shadow; tile_visuals.rs:162 random_tilt; tile_visuals.rs:169 rainbow_color	
-WorldRenderer	DrawTileShadows	0x140ad0b90	0x140467740?			0		
-WorldRenderer	DrawTile_CheckPlayingCardsInFront	0x140ad1010	0x140467bd0?			0		
-WorldRenderer	DrawTiles	0x140ad1390	0x140467fb0?	0x1401a66b8?	cited	2	inventory.rs:2 -; world_view.rs:2176 draw_with_hud	
-WorldRenderer	DrawTree	0x140ad3090	0x140469d50?	0x1402ba2ac?	cited	8	world_view.rs:557 tree_shadow_scale_follows_563; world_view.rs:1274 tree_scale; world_view.rs:1286 draw_tree; world_view.rs:1332 draw_tree	
+WorldRenderer	DrawTile	0x140ac7080	0x14045da90	0x1402aed48	partial	35	hazards.rs:63 remaining_ms; hazards.rs:104 timed_frame; tile_visuals.rs:18 paint_color; tile_visuals.rs:30 casts_shadow; tile_visuals.rs:162 random_tilt; tile_visuals.rs:169 rainbow_color	5.43 0x140ac7080 / 5.63 0x14045da90: ported piecewise in world_view.rs/tile_visuals.rs (35 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
+WorldRenderer	DrawTileShadows	0x140ad0b90	0x140467740?		missing	0		5.43 0x140ad0b90 / 5.63 0x140467740?: a drawing feature not in the Rust renderer; porting it needs a side-by-side visual comparison (review 2026-12-21, static)
+WorldRenderer	DrawTile_CheckPlayingCardsInFront	0x140ad1010	0x140467bd0?		missing	0		5.43 0x140ad1010 / 5.63 0x140467bd0?: a drawing feature not in the Rust renderer; porting it needs a side-by-side visual comparison (review 2026-12-21, static)
+WorldRenderer	DrawTiles	0x140ad1390	0x140467fb0?	0x1401a66b8?	partial	2	inventory.rs:2 -; world_view.rs:2176 draw_with_hud	5.43 0x140ad1390 / 5.63 0x140467fb0?: ported piecewise in world_view.rs/tile_visuals.rs (2 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
+WorldRenderer	DrawTree	0x140ad3090	0x140469d50?	0x1402ba2ac?	partial	8	world_view.rs:557 tree_shadow_scale_follows_563; world_view.rs:1274 tree_scale; world_view.rs:1286 draw_tree; world_view.rs:1332 draw_tree	5.43 0x140ad3090 / 5.63 0x140469d50?: ported piecewise in world_view.rs/tile_visuals.rs (8 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
 WorldRenderer	DrawTreeShadow	0x140ad33b0		0x1402ba620?		0		
-WorldRenderer	DrawWater	0x140ad35e0	0x14046a2e0?		cited	7	tile_visuals.rs:299 flag_frame; tile_visuals.rs:300 flag_frame; world_view.rs:1243 fire_overlay; world_view.rs:1244 fire_overlay; world_view.rs:2228 draw_with_hud	
-WorldRenderer	DrawWorldBackground	0x140ad3df0	0x14046ab50?			0		
+WorldRenderer	DrawWater	0x140ad35e0	0x14046a2e0?		partial	7	tile_visuals.rs:299 flag_frame; tile_visuals.rs:300 flag_frame; world_view.rs:1243 fire_overlay; world_view.rs:1244 fire_overlay; world_view.rs:2228 draw_with_hud	5.43 0x140ad35e0 / 5.63 0x14046a2e0?: ported piecewise in world_view.rs/tile_visuals.rs (7 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
+WorldRenderer	DrawWorldBackground	0x140ad3df0	0x14046ab50?		missing	0		5.43 0x140ad3df0 / 5.63 0x14046ab50?: a drawing feature not in the Rust renderer; porting it needs a side-by-side visual comparison (review 2026-12-21, static)
 WorldRenderer	FetchCrabOnMountOffset	0x140ae47a0				0		
-WorldRenderer	FindMusic	0x140ad3e80	0x14046abf0?	0x1402bd208?		0		
+WorldRenderer	FindMusic	0x140ad3e80	0x14046abf0?	0x1402bd208?	missing	0		5.43 0x140ad3e80 / 5.63 0x14046abf0?: Music blocks and songs: needs a music-sheet subsystem (review 2026-12-21, static)
 WorldRenderer	ForceBackground	0x140ad4080				0		
 WorldRenderer	GetFishList	0x140bb0fa0				0		
 WorldRenderer	GetParticles	0x140bb1310				0		
 WorldRenderer	GetRobotSystem	0x140bb1360				0		
-WorldRenderer	GetTileMap	0x140ad5410	0x14046c170?	0x1402a95d8?		0		
-WorldRenderer	HandleLighting	0x140ad5560	0x14046c350			0		
-WorldRenderer	InLineOfSight	0x140ad58e0	0x14046c6b0?			0		
-WorldRenderer	InitWeather	0x140ad5b90	0x14046c970?	0x1402a95e8?		0		
-WorldRenderer	IsDisguised	0x140ad5bd0	0x14046c9c0?	0x14028f024?		0		
-WorldRenderer	IsTileInCameraViewRect	0x140ad5c10	0x14046ca00?			0		
-WorldRenderer	IsTileWithParticle	0x140ad5d00	0x14046caf0?			0		
-WorldRenderer	LOSRay	0x140ad5d80	0x14046cb70			0		
-WorldRenderer	MusicBlockRenderingIsEnabled	0x140ad5e90	0x14046cc80?			0		
-WorldRenderer	MusicNoteIsOn	0x140ad5ec0	0x14046ccb0?			0		
-WorldRenderer	OnMapLoaded	0x140ad5f90	0x14046cd80?			0		
+WorldRenderer	GetTileMap	0x140ad5410	0x14046c170?	0x1402a95d8?	n/a	0		5.43 0x140ad5410 / 5.63 0x14046c170?: engine plumbing; the Rust renderer has its own world/camera setup (InitWeather is weather.rs) (review 2026-12-21, static)
+WorldRenderer	HandleLighting	0x140ad5560	0x14046c350		missing	0		5.43 0x140ad5560 / 5.63 0x14046c350: Darkness: per-tile darkness blended from darkened backgrounds, light-source items, line of sight to the avatar and a clothing-based sight range (PlayerSightRange 0x140adb8d0: base 1 tile, +2..+5 per listed item, capped at 6, 10 with item 0x2302, night vision 6). The client draws no darkness; needs a darkness subsystem (review 2026-12-21, static)
+WorldRenderer	InLineOfSight	0x140ad58e0	0x14046c6b0?		missing	0		5.43 0x140ad58e0 / 5.63 0x14046c6b0?: Darkness: per-tile darkness blended from darkened backgrounds, light-source items, line of sight to the avatar and a clothing-based sight range (PlayerSightRange 0x140adb8d0: base 1 tile, +2..+5 per listed item, capped at 6, 10 with item 0x2302, night vision 6). The client draws no darkness; needs a darkness subsystem (review 2026-12-21, static)
+WorldRenderer	InitWeather	0x140ad5b90	0x14046c970?	0x1402a95e8?	n/a	0		5.43 0x140ad5b90 / 5.63 0x14046c970?: engine plumbing; the Rust renderer has its own world/camera setup (InitWeather is weather.rs) (review 2026-12-21, static)
+WorldRenderer	IsDisguised	0x140ad5bd0	0x14046c9c0?	0x14028f024?	missing	0		5.43 0x140ad5bd0 / 5.63 0x14046c9c0?: Tile disguises: needs the disguise subsystem (review 2026-12-21, static)
+WorldRenderer	IsTileInCameraViewRect	0x140ad5c10	0x14046ca00?		n/a	0		5.43 0x140ad5c10 / 5.63 0x14046ca00?: engine plumbing; the Rust renderer has its own world/camera setup (InitWeather is weather.rs) (review 2026-12-21, static)
+WorldRenderer	IsTileWithParticle	0x140ad5d00	0x14046caf0?		missing	0		5.43 0x140ad5d00 / 5.63 0x14046caf0?: Tile particles: needs the particle system (review 2026-12-21, static)
+WorldRenderer	LOSRay	0x140ad5d80	0x14046cb70		missing	0		5.43 0x140ad5d80 / 5.63 0x14046cb70: Darkness: per-tile darkness blended from darkened backgrounds, light-source items, line of sight to the avatar and a clothing-based sight range (PlayerSightRange 0x140adb8d0: base 1 tile, +2..+5 per listed item, capped at 6, 10 with item 0x2302, night vision 6). The client draws no darkness; needs a darkness subsystem (review 2026-12-21, static)
+WorldRenderer	MusicBlockRenderingIsEnabled	0x140ad5e90	0x14046cc80?		missing	0		5.43 0x140ad5e90 / 5.63 0x14046cc80?: Music blocks and songs: needs a music-sheet subsystem (review 2026-12-21, static)
+WorldRenderer	MusicNoteIsOn	0x140ad5ec0	0x14046ccb0?		missing	0		5.43 0x140ad5ec0 / 5.63 0x14046ccb0?: Music blocks and songs: needs a music-sheet subsystem (review 2026-12-21, static)
+WorldRenderer	OnMapLoaded	0x140ad5f90	0x14046cd80?		n/a	0		5.43 0x140ad5f90 / 5.63 0x14046cd80?: engine plumbing; the Rust renderer has its own world/camera setup (InitWeather is weather.rs) (review 2026-12-21, static)
 WorldRenderer	OnPostUIRender	0x140ad6390				0		
-WorldRenderer	OnRender	0x140ad63a0	0x14046d1c0		cited	5	world_view.rs:30 lock_area_edges; world_view.rs:557 tree_shadow_scale_follows_563; world_view.rs:1137 tile_spin; world_view.rs:1275 tree_scale	
-WorldRenderer	OnUpdate	0x140ad7cb0	0x14046ef10	0x1402a8fac	cited	2	tile_visuals.rs:170 rainbow_color; world_view.rs:1200 default	
-WorldRenderer	PickNoteFromY	0x140ad8650	0x14046f8c0	0x1402a9684		0		
-WorldRenderer	PickVisualOnTheFly	0x140ad8700	0x14046f970	0x1402bd8e4	cited	19	avatar.rs:2976 update_passages; hazards.rs:285 process_center_tile; tile_visuals.rs:156 random_variant; tile_visuals.rs:157 random_variant; tile_visuals.rs:372 mirrored; tile_visuals.rs:418 timed_world_frame	
-WorldRenderer	PickVisualOnTheFly_BoomBox2	0x140ada740	0x140471aa0	0x1402bf8a0?		0		
-WorldRenderer	PlaySuperMusic	0x140adab60	0x140471f30?			0		
-WorldRenderer	PlayerSightRange	0x140adb8d0	0x140472e40			0		
-WorldRenderer	RemoveDisguise	0x140adbd40	0x1404732b0?			0		
+WorldRenderer	OnRender	0x140ad63a0	0x14046d1c0		partial	5	world_view.rs:30 lock_area_edges; world_view.rs:557 tree_shadow_scale_follows_563; world_view.rs:1137 tile_spin; world_view.rs:1275 tree_scale	5.43 0x140ad63a0 / 5.63 0x14046d1c0: ported piecewise in world_view.rs/tile_visuals.rs (5 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
+WorldRenderer	OnUpdate	0x140ad7cb0	0x14046ef10	0x1402a8fac	partial	2	tile_visuals.rs:170 rainbow_color; world_view.rs:1200 default	5.43 0x140ad7cb0 / 5.63 0x14046ef10: ported piecewise in world_view.rs/tile_visuals.rs (2 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
+WorldRenderer	PickNoteFromY	0x140ad8650	0x14046f8c0	0x1402a9684	missing	0		5.43 0x140ad8650 / 5.63 0x14046f8c0: Music blocks and songs: needs a music-sheet subsystem (review 2026-12-21, static)
+WorldRenderer	PickVisualOnTheFly	0x140ad8700	0x14046f970	0x1402bd8e4	partial	19	avatar.rs:2976 update_passages; hazards.rs:285 process_center_tile; tile_visuals.rs:156 random_variant; tile_visuals.rs:157 random_variant; tile_visuals.rs:372 mirrored; tile_visuals.rs:418 timed_world_frame	5.43 0x140ad8700 / 5.63 0x14046f970: ported piecewise in world_view.rs/tile_visuals.rs (19 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
+WorldRenderer	PickVisualOnTheFly_BoomBox2	0x140ada740	0x140471aa0	0x1402bf8a0?	missing	0		5.43 0x140ada740 / 5.63 0x140471aa0: not ported; needs a visual comparison (review 2026-12-21, static)
+WorldRenderer	PlaySuperMusic	0x140adab60	0x140471f30?		missing	0		5.43 0x140adab60 / 5.63 0x140471f30?: Music blocks and songs: needs a music-sheet subsystem (review 2026-12-21, static)
+WorldRenderer	PlayerSightRange	0x140adb8d0	0x140472e40		missing	0		5.43 0x140adb8d0 / 5.63 0x140472e40: Darkness: per-tile darkness blended from darkened backgrounds, light-source items, line of sight to the avatar and a clothing-based sight range (PlayerSightRange 0x140adb8d0: base 1 tile, +2..+5 per listed item, capped at 6, 10 with item 0x2302, night vision 6). The client draws no darkness; needs a darkness subsystem (review 2026-12-21, static)
+WorldRenderer	RemoveDisguise	0x140adbd40	0x1404732b0?		missing	0		5.43 0x140adbd40 / 5.63 0x1404732b0?: Tile disguises: needs the disguise subsystem (review 2026-12-21, static)
 WorldRenderer	RemoveTileParticles	0x140adbe60				0		
-WorldRenderer	RenderGuildEmblem	0x140adc0a0	0x1404734d0?			0		
-WorldRenderer	RenderHauntedPortrait	0x140adc4b0	0x140473920			0		
-WorldRenderer	RenderMusicBlockOverlay	0x140adc930	0x140473e80			0		
+WorldRenderer	RenderGuildEmblem	0x140adc0a0	0x1404734d0?		missing	0		5.43 0x140adc0a0 / 5.63 0x1404734d0?: a drawing feature not in the Rust renderer; porting it needs a side-by-side visual comparison (review 2026-12-21, static)
+WorldRenderer	RenderHauntedPortrait	0x140adc4b0	0x140473920		missing	0		5.43 0x140adc4b0 / 5.63 0x140473920: a drawing feature not in the Rust renderer; porting it needs a side-by-side visual comparison (review 2026-12-21, static)
+WorldRenderer	RenderMusicBlockOverlay	0x140adc930	0x140473e80		missing	0		5.43 0x140adc930 / 5.63 0x140473e80: Music blocks and songs: needs a music-sheet subsystem (review 2026-12-21, static)
 WorldRenderer	RenderNewWallClock	0x140adcb10				0		
-WorldRenderer	RenderSearchLight	0x140adcd50	0x1404741d0?			0		
+WorldRenderer	RenderSearchLight	0x140adcd50	0x1404741d0?		missing	0		5.43 0x140adcd50 / 5.63 0x1404741d0?: a drawing feature not in the Rust renderer; porting it needs a side-by-side visual comparison (review 2026-12-21, static)
 WorldRenderer	RenderSpiritStorageMeter	0x140adcfb0		0x1402bc248?		0		
 WorldRenderer	RenderWallClock	0x140add140				0		
-WorldRenderer	SendTargetDoesNotExistText	0x140add360	0x140474820	0x1402abd84		0		
-WorldRenderer	SetDisguise	0x140add480	0x140474950?			0		
-WorldRenderer	SetWorld	0x140add5a0	0x140c0c9d0?			0		
+WorldRenderer	SendTargetDoesNotExistText	0x140add360	0x140474820	0x1402abd84	missing	0		5.43 0x140add360 / 5.63 0x140474820: 5.43 0x140add360: talk bubble "The target you were scanning no longer exists" for the scanner tool, which the client lacks (review 2026-12-21, static)
+WorldRenderer	SetDisguise	0x140add480	0x140474950?		missing	0		5.43 0x140add480 / 5.63 0x140474950?: Tile disguises: needs the disguise subsystem (review 2026-12-21, static)
+WorldRenderer	SetWorld	0x140add5a0	0x140c0c9d0?		n/a	0		5.43 0x140add5a0 / 5.63 0x140c0c9d0?: engine plumbing; the Rust renderer has its own world/camera setup (InitWeather is weather.rs) (review 2026-12-21, static)
 WorldRenderer	SetupWeather_Mascot	0x140add5b0				0		
-WorldRenderer	TileLineOfSight	0x140add650	0x140474b00?			0		
+WorldRenderer	TileLineOfSight	0x140add650	0x140474b00?		missing	0		5.43 0x140add650 / 5.63 0x140474b00?: Darkness: per-tile darkness blended from darkened backgrounds, light-source items, line of sight to the avatar and a clothing-based sight range (PlayerSightRange 0x140adb8d0: base 1 tile, +2..+5 per listed item, capped at 6, 10 with item 0x2302, night vision 6). The client draws no darkness; needs a darkness subsystem (review 2026-12-21, static)
 WorldRenderer	ToggleOffParticlesForTiles	0x140add870				0		
-WorldRenderer	TryDrawSelectedTile	0x140add950	0x140474e10	0x1402adb7c		0		
-WorldRenderer	TryDrawSpeicifedRegion	0x140addce0	0x1404751d0?			0		
+WorldRenderer	TryDrawSelectedTile	0x140add950	0x140474e10	0x1402adb7c	missing	0		5.43 0x140add950 / 5.63 0x140474e10: SwappingTilesHelper overlay (game/tile_blocks_overlay.rttex at the selected and forbidden tiles); the tile-swap tool is not modelled (review 2026-12-21, static)
+WorldRenderer	TryDrawSpeicifedRegion	0x140addce0	0x1404751d0?		missing	0		5.43 0x140addce0 / 5.63 0x1404751d0?: SwappingTilesHelper overlay (game/tile_blocks_overlay.rttex at the selected and forbidden tiles); the tile-swap tool is not modelled (review 2026-12-21, static)
 WorldRenderer	UpdateAndReleaseBubbleParticle	0x140addde0				0		
 WorldRenderer	UpdateAndReleaseElectricalPowerCubeParticle	0x140ade040				0		
 WorldRenderer	UpdateAndReleaseIncenseUrnParticle	0x140ade200				0		
 WorldRenderer	UpdateAndReleaseSmokeMachineParticle	0x140ade3c0				0		
-WorldRenderer	UpdateAnzuRects	0x140ade670	0x140475b20?			0		
+WorldRenderer	UpdateAnzuRects	0x140ade670	0x140475b20?		n/a	0		5.43 0x140ade670 / 5.63 0x140475b20?: Anzu in-game advertising (review 2026-12-21, static)
 WorldRenderer	UpdateShowRegionInfo	0x140ade940				0		
 WorldRenderer	UpdateShowRegionInfo_CheckoutCounters	0x140ade970				0		
 WorldRenderer	UpdateShowRegionInfo_Extractor	0x140adeef0				0		
 WorldRenderer	UpdateShowRegionInfo_StoreShelves	0x140adf320				0		
-WorldRenderer	UpdateTileParticles	0x140adfab0	0x140477630?			0		
+WorldRenderer	UpdateTileParticles	0x140adfab0	0x140477630?		missing	0		5.43 0x140adfab0 / 5.63 0x140477630?: Tile particles: needs the particle system (review 2026-12-21, static)
 WorldRenderer	UserMusicIsEnabled	0x140adfef0				0		
-WorldRenderer	WorldRenderer	0x140abab80	0x140452280	0x1402a7238	cited	1	world_view.rs:1244 fire_overlay	
-WorldRenderer	~WorldRenderer	0x140abda90	0x140454d50?			0		
+WorldRenderer	WorldRenderer	0x140abab80	0x140452280	0x1402a7238	partial	1	world_view.rs:1244 fire_overlay	5.43 0x140abab80 / 5.63 0x140452280: ported in parts (Rust cites it); exact parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
+WorldRenderer	~WorldRenderer	0x140abda90	0x140454d50?		n/a	0		5.43 0x140abda90 / 5.63 0x140454d50?: engine plumbing; the Rust renderer has its own world/camera setup (InitWeather is weather.rs) (review 2026-12-21, static)
 WorldRenderer::ParticleData	ParticleData	0x140aba840	0x140451f80			0		
 WorldRenderer::ParticleData	~ParticleData	0x140abd970	0x140454c80			0		
 WorldRenderer::ParticleTileData	ParticleTileData	0x140aba8d0	0x140452010			0		
