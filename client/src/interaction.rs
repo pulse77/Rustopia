@@ -774,3 +774,24 @@ mod tests {
         assert_eq!(world.tiles[at].flags & crate::hazards::TRODDEN, 0);
     }
 }
+
+/// 5.63 WorldTileMap::CanTreeGrowHere 1406bc6f0: the tile below exists and passes the
+/// argument-less Tile::IsCollidable (5.63 140699d30): collision 4 unless tile flag 0x40,
+/// collision 9 only with it, otherwise Tile::Set's cache (5.63 14069c5c2) of
+/// `collision != 0 && collision != 5`.
+pub fn can_tree_grow_here(world: &crate::world::World, items: Option<&crate::items::ItemDatabase>, tile: [i32; 2]) -> bool {
+    let (x, y) = (tile[0], tile[1] + 1);
+    if x < 0 || y < 0 || x as u32 >= world.width || y as u32 >= world.height {
+        return false;
+    }
+    let below = &world.tiles[y as usize * world.width as usize + x as usize];
+    let Some(item) = items.and_then(|db| db.records.get(below.foreground as usize)) else {
+        return false;
+    };
+    let on = below.flags & 0x40 != 0;
+    match item.collision_type {
+        4 => !on,
+        9 => on,
+        kind => kind != 0 && kind != 5,
+    }
+}

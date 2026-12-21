@@ -8581,7 +8581,7 @@ GameLogicComponent	IsBackgroundOrSuckerBuildingBackground	0x140bb54a0	0x14055225
 GameLogicComponent	IsDungeonWorld	0x140bb5510	0x1409ed690?			0		
 GameLogicComponent	IsInFTUE	0x140bb5570	0x1405522f0?		cited	1	world_hud.rs:307 selected	
 GameLogicComponent	IsSSupporter	0x140bb55d0				0		
-GameLogicComponent	IsSeedOrSuckerPlantingSeed	0x140bb55e0	0x1405529d0?	0x1401ab618?	missing	1	sound.rs:167 tile_change	5.43 0x140bb55e0: seeds, or an ITEM_PLANTER whose CurrentPlanter is a seed. Rust treats seeds directly; planter items and CurrentPlanter are not modelled (doors.rs 351) (review 2026-12-21, static)
+GameLogicComponent	IsSeedOrSuckerPlantingSeed	0x140bb55e0	0x1405529d0?	0x1401ab618?	partial	1	sound.rs:167 tile_change	5.43 0x140bb55e0 / 5.63 0x1405529d0?: 5.63 1405529d0: action 19, or action 112 whose GameLogic+0xdc item is action 19. Rust handles action 19; the sucker item is not modelled (review 2026-12-21, static)
 GameLogicComponent	IsTradeMenuActive	0x140bb5630	0x140552a20	0x1401aac0c?		0		
 GameLogicComponent	JoinInvitedWorld	0x140bb5640				0		
 GameLogicComponent	KillGUIChildrenEntities	0x140bb5650				0		
@@ -16710,7 +16710,7 @@ Tile	IsBreakable	0x140ccc770	0x1406998b0		missing	0		5.43 0x140ccc770: not a doo
 Tile	IsBulletin	0x140ccc7b0				0		
 Tile	IsBurglar	0x140ccc7d0				0		
 Tile	IsCheckpoint	0x140ccc7f0	0x140699930?			0		
-Tile	IsCollidable	0x140ccc830	0x140699970 0x140699d30	0x14028e780?	partial	21	avatar.rs:2854 collides_ignoring_one_way; door_collision_tests.rs:512 item_13014_blocks_only_during_a_respawn_timeout; door_collision_tests.rs:523 cloud_tiles_block_only_while_their_extra_says_so; hazards.rs:310 stuck_in; tile_visuals.rs:610 climbing_sides; tile_visuals.rs:641 attachment	5.43 0x140ccc830 vs world.rs solid_for + avatar.rs 2863. Collision enum: 2 jump-through, 3 gateway, 4 if-off, 5 one-way, 6 VIP, 7 jump-down, 8 adventure, 9 if-on, 10 faction, 11 guild, 12 cloud, 13 friends entrance. Ported: 3/10 public-or-editor, 4/9 switch flag, 6 lock key, 11 public-or-editor, 13014 respawn timeout, and from 2026-12-21 12 cloud = isCloudCollidable > 0 (5.63 extra kind 72 bytes 4..8; 5.43 Serialize case 0x47). Not ported, each needing state the client lacks: adventure items 4698 (local adventure holds 1696) and 4706/4710/4744 (brazier lit / idol placed / tomb gates flipped choose if-on), faction-war team rules, guild role thresholds, friends-entrance lists; 7 jump-down only ignores collision while dropping (param_3) (review 2026-12-21, changed 2026-12-21, static + Rust tests)
+Tile	IsCollidable	0x140ccc830	0x140699970 0x140699d30	0x14028e780?	partial	24	avatar.rs:2854 collides_ignoring_one_way; door_collision_tests.rs:512 item_13014_blocks_only_during_a_respawn_timeout; door_collision_tests.rs:523 cloud_tiles_block_only_while_their_extra_says_so; hazards.rs:310 stuck_in; interaction.rs:648 can_tree_grow_here; tile_visuals.rs:610 climbing_sides	5.43 0x140ccc830 vs world.rs solid_for + avatar.rs 2863. Collision enum: 2 jump-through, 3 gateway, 4 if-off, 5 one-way, 6 VIP, 7 jump-down, 8 adventure, 9 if-on, 10 faction, 11 guild, 12 cloud, 13 friends entrance. Ported: 3/10 public-or-editor, 4/9 switch flag, 6 lock key, 11 public-or-editor, 13014 respawn timeout, and from 2026-12-21 12 cloud = isCloudCollidable > 0 (5.63 extra kind 72 bytes 4..8; 5.43 Serialize case 0x47). Not ported, each needing state the client lacks: adventure items 4698 (local adventure holds 1696) and 4706/4710/4744 (brazier lit / idol placed / tomb gates flipped choose if-on), faction-war team rules, guild role thresholds, friends-entrance lists; 7 jump-down only ignores collision while dropping (param_3) (review 2026-12-21, changed 2026-12-21, static + Rust tests)
 Tile	IsCollidableHoriz	0x140cccc30				0		
 Tile	IsCollidableNPC	0x140cccc70	0x140699da0			0		
 Tile	IsCollidableServerCheck	0x140ccccb0	0x140699de0			0		
@@ -16770,7 +16770,7 @@ Tile	ProjectileCanHit	0x140ccecc0	0x14069bd30	0x1401b70fc?	n/a	0		5.43 0x140ccec
 Tile	RemoveFlag	0x140cced50	0x14069bdc0	0x140292d00?		0		
 Tile	Serialize	0x140cced70	0x14069bde0	0x14028e2cc		0		
 Tile	SerializeExtraData	0x140ccf2e0	0x14069c1e0			0		
-Tile	Set	0x140ccf430	0x14069c340 0x14069cb60?	0x14028db88	cited	7	interaction.rs:169 creates_extra; interaction.rs:180 set_foreground; interaction.rs:287 tree_change; modern_reader_tests.rs:813 tile_list_and_lock_placement; world.rs:441 apply_lock_for_profile	
+Tile	Set	0x140ccf430	0x14069c340 0x14069cb60?	0x14028db88	cited	9	interaction.rs:169 creates_extra; interaction.rs:180 set_foreground; interaction.rs:287 tree_change; interaction.rs:649 can_tree_grow_here; modern_reader_tests.rs:813 tile_list_and_lock_placement; world.rs:441 apply_lock_for_profile	
 Tile	SetBG	0x140ccfc30	0x14069cb80 0x14069cd40	0x14028e164		0		
 Tile	SetBGEffectTimer	0x140ccfe00	0x14069cd50			0		
 Tile	SetDisguise	0x140ccfe40	0x14069cd90			0		
@@ -18425,14 +18425,14 @@ WorldSelectScreen	ValidateWorldName	0x141152d80	0x140b55430	0x1402326a0		0
 WorldSelectScreen	WorldNameValidatedFromServer	0x141153040	0x140b556a0?			0		
 WorldSelectScreen	WorldSelectMenuOnSelect	0x1411530c0	0x140b55720			0		
 WorldSelectScreen	WorldSelectScreen	0x14114aba0	0x140b4cc50			0		
-WorldTileMap	AddNeighboursToListAStar	0x140d18800	0x1406bba40			0		
+WorldTileMap	AddNeighboursToListAStar	0x140d18800	0x1406bba40		missing	0		5.43 0x140d18800 / 5.63 0x1406bba40: A* pathfinding for NPCs and pets: needs the NPC subsystem (review 2026-12-21, static)
 WorldTileMap	AddTilesInWorldRect	0x140d18a60	0x140ed5e60?			0		
 WorldTileMap	AddTilesThisAreaCollidesWith	0x140d18b70	0x1406bbf10	0x14029fd34?		0		
 WorldTileMap	AddTilesThisWouldLock	0x140d18e50				0		
 WorldTileMap	ApplyLockFromGamePacket	0x140d190c0	0x1406bc560	0x1402a0c1c?	cited	1	world.rs:441 apply_lock_for_profile	
 WorldTileMap	CalcDistanceAStar	0x140d191c0				0		
 WorldTileMap	CalculateXYByArea	0x140d19200	0x1406bc6a0			0		
-WorldTileMap	CanTreeGrowHere	0x140d19250	0x1406bc6f0?	0x14028ee88?		0		
+WorldTileMap	CanTreeGrowHere	0x140d19250	0x1406bc6f0?	0x14028ee88?	covered	3	interaction.rs:647 can_tree_grow_here	5.43 0x140d19250 / 5.63 0x1406bc6f0?: tile below in the world and passing the argument-less Tile::IsCollidable (5.63 140699d30: collision 4 unless flag 0x40, 9 only with it, else Tile::Set cache 14069c5c2 = collision != 0 && != 5). Ported 2026-12-21 as interaction.rs can_tree_grow_here; edit_tile refuses seeds in the air. Callers ProcessTileWeAreDirectlyOver and RenderBuildGrid are build-grid visuals, not ported. Missing: the "(Can't plant a tree in the air!)" tile text (no tile-anchored text) and the sucker (action 112) case (review 2026-12-21, static)
 WorldTileMap	ChooseVisual	0x140d192a0	0x1406bc780		covered	4	tile_visuals.rs:624 climbing_sides; tile_visuals.rs:670 world_frame	5.43 0x140d192a0 / 5.63 0x1406bc780: 5.63 jump tables 1406bc994 (foreground) / 1406bc9c0 (background) decoded: storage 0/1/6 -> 0; 2 SmartEdge; 3 Horiz or HorizFlippable (ItemInfo+0x72 bit 0, foreground and background); 5 Outer; 7 Vert or VertFlippable (foreground only); 8 HorizCave; 10 Diagonal (foreground) / HorizFlippable (background); 4 and 9 not set here. Rust tile_visuals.rs world_frame matches; storage 10 added 2026-12-21 (review 2026-12-21, static)
 WorldTileMap	ChooseVisual_Flag	0x140d19560	0x1406bc9f0?		covered	3	tile_visuals.rs:298 flag_frame; tile_visuals.rs:840 smart_edge_open_top_row_follows_543	5.43 0x140d19560 / 5.63 0x1406bc9f0?: tile_visuals.rs flag visuals (3 Rust citations) (review 2026-12-21, static)
 WorldTileMap	ChooseVisual_SmartEdge	0x140d19bf0	0x1406bd050?	0x1402a2228	covered	2	tile_visuals.rs:289 water_frame; tile_visuals.rs:840 smart_edge_open_top_row_follows_543	5.43 0x140d19bf0 / 5.63 0x1406bd050?: tile_visuals.rs smart_edge with native corner tests (review 2026-12-21, static)
@@ -18444,18 +18444,18 @@ WorldTileMap	ChooseVisual_SmartEdgeOuter	0x140d1b470			covered	0		5.43 0x140d1b4
 WorldTileMap	ChooseVisual_SmartEdgeVert	0x140d1b8d0			covered	0		5.43 0x140d1b8d0 / 5.63 : tile_visuals.rs storage 7 strip (review 2026-12-21, static)
 WorldTileMap	ChooseVisual_SmartEdgeVertFlippable	0x140d1bb00			covered	0		5.43 0x140d1bb00 / 5.63 : tile_visuals.rs storage 7 with flip (foreground only, as native) (review 2026-12-21, static)
 WorldTileMap	ChooseVisualsForEntireMap	0x140d1bd60	0x1406bf170?		covered	0		5.43 0x140d1bd60 / 5.63 0x1406bf170?: Rust computes frames on demand per draw instead of caching m_visual; same result (review 2026-12-21, static)
-WorldTileMap	Clear	0x140d1bde0	0x1406bf1f0?			0		
+WorldTileMap	Clear	0x140d1bde0	0x1406bf1f0?		covered	0		5.43 0x140d1bde0 / 5.63 0x1406bf1f0?: world reset on leave (review 2026-12-21, static)
 WorldTileMap	Collide	0x140d1be40	0x1406bf250	0x14029fb48?		0		
 WorldTileMap	DoesRectOverlaySolidServerCheck	0x140d1c0e0	0x1406bf460 0x1406bf590?			0		
-WorldTileMap	FillBorder	0x140d1c380	0x1406bf6e0			0		
+WorldTileMap	FillBorder	0x140d1c380	0x1406bf6e0		n/a	0		5.43 0x140d1c380 / 5.63 0x1406bf6e0: world generation helper (review 2026-12-21, static)
 WorldTileMap	FillMap	0x140d1c4f0				0		
 WorldTileMap	FillRandom	0x140d1c5f0				0		
-WorldTileMap	FillRect	0x140d1c780	0x1406bfae0			0		
-WorldTileMap	FillRectRandom	0x140d1c870	0x140b41a00?			0		
+WorldTileMap	FillRect	0x140d1c780	0x1406bfae0		n/a	0		5.43 0x140d1c780 / 5.63 0x1406bfae0: world generation helper (review 2026-12-21, static)
+WorldTileMap	FillRectRandom	0x140d1c870	0x140b41a00?		n/a	0		5.43 0x140d1c870 / 5.63 0x140b41a00?: world generation helper (review 2026-12-21, static)
 WorldTileMap	FindClosestEmptyTileOnGround	0x140d1c9e0	0x1406bfd40?			0		
 WorldTileMap	FindClosestTile	0x140d1cb90	0x1406bfef0?			0		
 WorldTileMap	FindFurthestEmptyTileOnGround	0x140d1cd10				0		
-WorldTileMap	FindNextFullSolar	0x140d1cec0	0x1406c0230?			0		
+WorldTileMap	FindNextFullSolar	0x140d1cec0	0x1406c0230?		missing	0		5.43 0x140d1cec0 / 5.63 0x1406c0230?: solar collector UI: needs that subsystem (review 2026-12-21, static)
 WorldTileMap	FindNextTileByBGID	0x140d1cfc0	0x1406c0330?			0		
 WorldTileMap	FindNextTileByItemID	0x140d1d0d0	0x1406c0420			0		
 WorldTileMap	FindNextTileOfType	0x140d1d1b0	0x1406c0500			0		
@@ -18464,50 +18464,50 @@ WorldTileMap	FindNextTileWithFlag	0x140d1d390				0
 WorldTileMap	FindNextTileWithInfoFlag	0x140d1d530				0		
 WorldTileMap	FindNextTileWithInfoFlag2	0x140d1d430				0		
 WorldTileMap	FindNextTileWithoutFlag	0x140d1d630				0		
-WorldTileMap	FindPathAStar	0x140d1d6d0	0x1406c0a00			0		
+WorldTileMap	FindPathAStar	0x140d1d6d0	0x1406c0a00		missing	0		5.43 0x140d1d6d0 / 5.63 0x1406c0a00: A* pathfinding for NPCs and pets: needs the NPC subsystem (review 2026-12-21, static)
 WorldTileMap	FindRandomEmptyTile	0x140d1e120				0		
 WorldTileMap	FindShortestOpenTileAStar	0x140d1e2d0				0		
-WorldTileMap	FishTankSize	0x140d1e3d0	0x1406c18e0?	0x1402a1cc4?		0		
+WorldTileMap	FishTankSize	0x140d1e3d0	0x1406c18e0?	0x1402a1cc4?	missing	0		5.43 0x140d1e3d0 / 5.63 0x1406c18e0?: fish tank contents: needs the fish tank subsystem (review 2026-12-21, static)
 WorldTileMap	GetAllNonEmptyTilesCollidedWith	0x140d1e620	0x1406c1b30	0x14029ff40		0		
-WorldTileMap	GetLockCountWithThisOwner	0x140d1e8b0	0x1406c1df0			0		
+WorldTileMap	GetLockCountWithThisOwner	0x140d1e8b0	0x1406c1df0		missing	0		5.43 0x140d1e8b0 / 5.63 0x1406c1df0: lock count UI; not needed by any ported path (review 2026-12-21, static)
 WorldTileMap	GetMemEstimate	0x140d1e990				0		
 WorldTileMap	GetMiddleTile	0x140d1e9d0				0		
-WorldTileMap	GetRandomEmptySpotWorld	0x140d1ea20	0x1406c1f60			0		
+WorldTileMap	GetRandomEmptySpotWorld	0x140d1ea20	0x1406c1f60		n/a	0		5.43 0x140d1ea20 / 5.63 0x1406c1f60: server-style world generation helpers, no client gameplay caller (review 2026-12-21, static)
 WorldTileMap	GetRandomEmptyTile	0x140d1eaf0				0		
 WorldTileMap	GetRandomEmptyTileOnGround	0x140d1ec40				0		
 WorldTileMap	GetRandomEmptyTileUnderGround	0x140d1edc0				0		
-WorldTileMap	GetRandomNonEmptyUnBurningTile	0x140d1ef40	0x1406c2470?	0x14029f514?		0		
-WorldTileMap	GetRandomTile	0x140d1f050	0x1406bbd00?			0		
-WorldTileMap	GetRandomTileOnRow	0x140d1f1f0	0x1406c28a0			0		
+WorldTileMap	GetRandomNonEmptyUnBurningTile	0x140d1ef40	0x1406c2470?	0x14029f514?	missing	0		5.43 0x140d1ef40 / 5.63 0x1406c2470?: fire spreading visuals: needs the fire subsystem (review 2026-12-21, static)
+WorldTileMap	GetRandomTile	0x140d1f050	0x1406bbd00?		n/a	0		5.43 0x140d1f050 / 5.63 0x1406bbd00?: world generation helper (review 2026-12-21, static)
+WorldTileMap	GetRandomTileOnRow	0x140d1f1f0	0x1406c28a0		n/a	0		5.43 0x140d1f1f0 / 5.63 0x1406c28a0: world generation helper (review 2026-12-21, static)
 WorldTileMap	GetRandomTileOnTop	0x140d1f250				0		
 WorldTileMap	GetRandomTileThatIsntBorder	0x140d1f480				0		
-WorldTileMap	GetRandomTileWithFlag	0x140d1f5f0	0x1406c2dd0			0		
+WorldTileMap	GetRandomTileWithFlag	0x140d1f5f0	0x1406c2dd0		n/a	0		5.43 0x140d1f5f0 / 5.63 0x1406c2dd0: world generation helper (review 2026-12-21, static)
 WorldTileMap	GetRect	0x140d1f6c0				0		
 WorldTileMap	GetTile	0x140bb13b0				0		
-WorldTileMap	GetTileAtWorldPos	0x140d1f6e0	0x1406c2ec0	0x140247714?		0		
-WorldTileMap	GetTileByMapIndexSafe	0x140d1f740	0x1406c2f20	0x1402a6e80?		0		
-WorldTileMap	GetTileSafe	0x140d1f7b0	0x1406c2f90	0x14029f354?		0		
-WorldTileMap	GetTotalTileCount	0x140d1f7e0	0x1406c2fc0	0x140292c44?		0		
-WorldTileMap	Init	0x140d1f810	0x1406c2ff0?			0		
+WorldTileMap	GetTileAtWorldPos	0x140d1f6e0	0x1406c2ec0	0x140247714?	covered	0		5.43 0x140d1f6e0 / 5.63 0x1406c2ec0: pixel / 32 tile lookups throughout (interaction.rs index, tile_of) (review 2026-12-21, static)
+WorldTileMap	GetTileByMapIndexSafe	0x140d1f740	0x1406c2f20	0x1402a6e80?	covered	0		5.43 0x140d1f740 / 5.63 0x1406c2f20: bounds-checked world.tiles.get (review 2026-12-21, static)
+WorldTileMap	GetTileSafe	0x140d1f7b0	0x1406c2f90	0x14029f354?	covered	0		5.43 0x140d1f7b0 / 5.63 0x1406c2f90: tile_at in tile_visuals.rs and interaction.rs index (review 2026-12-21, static)
+WorldTileMap	GetTotalTileCount	0x140d1f7e0	0x1406c2fc0	0x140292c44?	covered	0		5.43 0x140d1f7e0 / 5.63 0x1406c2fc0: world.tiles.len() (review 2026-12-21, static)
+WorldTileMap	Init	0x140d1f810	0x1406c2ff0?		covered	0		5.43 0x140d1f810 / 5.63 0x1406c2ff0?: world.rs World construction (review 2026-12-21, static)
 WorldTileMap	IsFlagged	0x140d1f950				0		
 WorldTileMap	IsThis	0x140d1f990	0x1406c3190	0x1402a2a98	cited	6	tile_visuals.rs:222 connects; tile_visuals.rs:274 connects; tile_visuals.rs:1471 connection_pairs_added_in_563	
 WorldTileMap	IsThisAndFlipMatches	0x140d1fdf0				0		
 WorldTileMap	IsThisBG	0x140d1fe90				0		
 WorldTileMap	IsThisBGAndFlipMatches	0x140d1ff30				0		
-WorldTileMap	IsThisSteampunk	0x140d1ff90	0x1406c3770	0x1402a2e20		0		
+WorldTileMap	IsThisSteampunk	0x140d1ff90	0x1406c3770	0x1402a2e20	missing	0		5.43 0x140d1ff90 / 5.63 0x1406c3770: steampunk connection visuals (steam subsystem) (review 2026-12-21, static)
 WorldTileMap	NeighborsThisLock	0x140d20020	0x1406c3890?			0		
 WorldTileMap	PickRandomSpotOutsideMap	0x140d201f0				0		
 WorldTileMap	PickVisualsAroundTile	0x140d202e0	0x1406c3b30		covered	0		5.43 0x140d202e0 / 5.63 0x1406c3b30: implied by on-demand frames: a changed tile redraws its neighbours (review 2026-12-21, static)
-WorldTileMap	RebuildIndexes	0x140d20370	0x1406c3bc0			0		
+WorldTileMap	RebuildIndexes	0x140d20370	0x1406c3bc0		n/a	0		5.43 0x140d20370 / 5.63 0x1406c3bc0: native per-tile x/y caches; Rust derives them from the index (review 2026-12-21, static)
 WorldTileMap	RemoveAllTilesFromThisLock	0x140d20430	0x1406c3c80			0		
 WorldTileMap	RemoveTooManyFossils	0x140d204e0				0		
 WorldTileMap	ScanTilesMem	0x140d205d0				0		
-WorldTileMap	Serialize	0x140d207e0	0x1406c4020	0x14029ee6c		0		
+WorldTileMap	Serialize	0x140d207e0	0x1406c4020	0x14029ee6c	covered	0		5.43 0x140d207e0 / 5.63 0x1406c4020: world.rs parse_for_profile (review 2026-12-21, static)
 WorldTileMap	SetTile	0x140d20cd0	0x1406c44e0?	0x14029f630	cited	3	interaction.rs:216 tile_change_at; interaction.rs:237 tile_change_at	
-WorldTileMap	UpdateRenderObjects	0x140d20fd0	0x1406c47e0			0		
+WorldTileMap	UpdateRenderObjects	0x140d20fd0	0x1406c47e0		n/a	0		5.43 0x140d20fd0 / 5.63 0x1406c47e0: engine render objects; Rust renders per frame (review 2026-12-21, static)
 WorldTileMap	UpdateVisuals	0x140d21030	0x1406c4840		covered	0		5.43 0x140d21030 / 5.63 0x1406c4840: implied by on-demand frames (review 2026-12-21, static)
-WorldTileMap	WorldTileMap	0x140d185e0	0x140f39410?			0		
-WorldTileMap	~WorldTileMap	0x140d18790	0x1406bb930			0		
+WorldTileMap	WorldTileMap	0x140d185e0	0x140f39410?		n/a	0		5.43 0x140d185e0 / 5.63 0x140f39410?: constructor (review 2026-12-21, static)
+WorldTileMap	~WorldTileMap	0x140d18790	0x1406bb930		n/a	0		5.43 0x140d18790 / 5.63 0x1406bb930: destructor (review 2026-12-21, static)
 WorldUIController	ApplyScreenMode	0x141164e50	0x140b84500			0		
 WorldUIController	CreateRmlUI	0x141165710	0x140b84cb0			0		
 WorldUIController	HideUI	0x1411658c0	0x140b84eb0			0		

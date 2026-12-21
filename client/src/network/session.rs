@@ -2795,6 +2795,15 @@ impl Session {
                 return Ok(false);
             }
         }
+        // 5.63 HandleTouchAtWorldCoordinates 14057cfb7: a seed (IsSeedOrSuckerPlantingSeed
+        // 1405529d0, action 19) needs WorldTileMap::CanTreeGrowHere (1406bc6f0): the tile below
+        // is in the world and collidable. Native shows "(Can't plant a tree in the air!)" over
+        // the tile (TextManager::AddTextByTile, not modelled) and sends nothing. The sucker
+        // case (action 112 holding a seed at GameLogic+0xdc) is not modelled.
+        if item.action == 19 && !crate::interaction::can_tree_grow_here(world, self.items.as_deref(), tile) {
+            self.next_edit = self.clock + Duration::from_millis(200);
+            return Ok(false);
+        }
         if crate::interaction::special_foreground(item.action)
             || matches!(id, 18 | 32)
                 && self

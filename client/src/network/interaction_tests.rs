@@ -207,6 +207,30 @@ fn locked_pickups_only_wait_for_authoritative_replies() {
 }
 
 #[test]
+fn seeds_are_not_planted_in_the_air() {
+    // 5.63 HandleTouchAtWorldCoordinates 14057cfb7 -> WorldTileMap::CanTreeGrowHere 1406bc6f0.
+    let mut s = protected_session(77, vec![]);
+    let width = s.world.as_ref().unwrap().width as usize;
+    let below = 4 * width + 2;
+    let mut now = Duration::ZERO;
+    for (collision, flags, plants) in
+        [(0, 0, false), (5, 0, false), (1, 0, true), (2, 0, true), (4, 0x40, false), (4, 0, true), (9, 0, false), (9, 0x40, true)]
+    {
+        Arc::make_mut(s.items.as_mut().unwrap()).records[2].collision_type = collision;
+        let world = s.world.as_mut().unwrap();
+        world.tiles[3 * width + 2].foreground = 0;
+        world.tiles[below].foreground = 2;
+        world.tiles[below].flags = flags;
+        s.inventory.select(3);
+        now += Duration::from_millis(300);
+        s.tick(now).unwrap();
+        while s.take_outgoing().is_some() {}
+        assert_eq!(s.edit_tile([2, 3]).unwrap(), plants, "collision {collision} flags {flags:#x}");
+        assert_eq!(s.take_outgoing().is_some(), plants);
+    }
+}
+
+#[test]
 fn face_item_4260_and_pants_7138_refuse_ordinary_pickups() {
     // 5.63 GameLogicComponent::OnActivateObject 0x140553300.
     for (slot, id) in [(4, 4260u16), (2, 7138)] {
