@@ -207,6 +207,21 @@ fn locked_pickups_only_wait_for_authoritative_replies() {
 }
 
 #[test]
+fn face_item_4260_and_pants_7138_refuse_ordinary_pickups() {
+    // 5.63 GameLogicComponent::OnActivateObject 0x140553300.
+    for (slot, id) in [(4, 4260u16), (2, 7138)] {
+        let mut s = protected_session(99, vec![]);
+        receive(&mut s, &object_packet(-1, 2, 3., [32., 98.], 99));
+        s.tick(Duration::from_millis(630)).unwrap();
+        let local = s.avatars.local_id.unwrap();
+        s.avatars.actors.get_mut(&local).unwrap().clothing[slot] = id;
+        assert!(!s.collect_object(1).unwrap(), "item {id}");
+        s.avatars.actors.get_mut(&local).unwrap().clothing[slot] = 0;
+        assert!(s.collect_object(1).unwrap());
+    }
+}
+
+#[test]
 fn punching_a_lock_animates_without_predicting_removal() {
     for public in [false, true] {
         let mut s = protected_session(99, vec![77]);

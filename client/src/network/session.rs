@@ -2981,7 +2981,19 @@ impl Session {
             ((object.y + 8.) / 32.) as i32,
         ];
         let tile_index = crate::interaction::index(world, tile)?;
-        if db.records[world.tiles[tile_index].foreground as usize].collision_type != 0 {
+        // 5.63 OnActivateObject 0x140553300, in order: nothing while face item 4260 is worn
+        // (clothing slot 4, native +8); nothing on a tile Tile::IsCollidable(.., netID, world, true) calls
+        // solid for this player (jump-through, one-way and jump-down excluded); pants 7138 in
+        // slot 2 collects only gems. Not ported: the display-box access check (0x14069a000,
+        // 0x14069b290) and hand item 8304 in slot 5 (gems, 9186 or the item GameLogic+0xe8 names).
+        if player.clothing[4] == 4260 {
+            return Ok(false);
+        }
+        let collision = db.records[world.tiles[tile_index].foreground as usize].collision_type;
+        if crate::avatar::collides_ignoring_one_way(world, tile_index, collision, player.user_id)? {
+            return Ok(false);
+        }
+        if player.clothing[2] == 7138 && object.item != 112 {
             return Ok(false);
         }
         // 5.63 OnActivateObject 1405534a9: PlayerItems::CanFitItem. On failure native puts
