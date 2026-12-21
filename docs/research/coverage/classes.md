@@ -14,8 +14,8 @@ Totals: 18692 original game functions, 7095 matched in 5.63, 228 cited by the Ru
 | `WorldRenderer` | 91 | 53 | 12 | 0 | 10 | 36 |
 | `PlayerItems` | 56 | 35 | 11 | 15 | 3 | 13 |
 | `AvatarRenderer` | 86 | 67 | 8 | 0 | 0 | 0 |
-| `WorldTileMap` | 83 | 49 | 8 | 21 | 0 | 7 |
-| `TileExtra` | 40 | 26 | 5 | 0 | 0 | 0 |
+| `WorldTileMap` | 83 | 49 | 8 | 22 | 0 | 7 |
+| `TileExtra` | 40 | 26 | 5 | 8 | 0 | 11 |
 | `ItemInfo` | 68 | 29 | 4 | 0 | 0 | 0 |
 | `AvatarPacketReceiver` | 6 | 4 | 3 | 0 | 0 | 0 |
 | `NetControllerLocal` | 9 | 6 | 3 | 0 | 0 | 0 |

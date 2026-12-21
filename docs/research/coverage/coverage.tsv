@@ -16787,45 +16787,45 @@ Tile	UnregisterIfNeeded	0x140cd0110	0x14069d060?	0x140293480?		0
 Tile	~Tile	0x140cc4c50	0x1406932d0			0		
 TileEditableCheck	Check	0x1410c2430	0x140ab0c20			0		
 TileEditableCheck	~TileEditableCheck	0x1410bffd0				0		
-TileExtra	ChangeLockAccessID	0x140cde960				0		
-TileExtra	CheckWeatherCycle	0x140cde970	0x1406aba10			0		
-TileExtra	CheckWeatherCycle_InfinityWeatherMachine	0x140cde9e0	0x1406aba80			0		
+TileExtra	ChangeLockAccessID	0x140cde960			n/a	0		5.43 0x140cde960 / 5.63 : lock access editing helper; the server sends updated locks (review 2026-12-21, static)
+TileExtra	CheckWeatherCycle	0x140cde970	0x1406aba10		missing	0		5.43 0x140cde970 / 5.63 0x1406aba10: 5.63 1406aba10: counts extra flag bits 0x400/0x800/0x1000 (weathers selected); with more than one, advances when now >= last (+0x7c) + interval (+0xc) s * 1000. No direct call site in 5.63 (called indirectly); weather-machine cycling needs a weather-machine model (review 2026-12-21, static)
+TileExtra	CheckWeatherCycle_InfinityWeatherMachine	0x140cde9e0	0x1406aba80		missing	0		5.43 0x140cde9e0 / 5.63 0x1406aba80: 5.63 1406aba80: Infinity Weather Machine list (+0x98..+0xa0) with more than one entry advances every interval (+0xc) minutes; needs the weather-machine model (review 2026-12-21, static)
 TileExtra	ClearPlayerList	0x140cdea40	0x1406abae0?			0		
-TileExtra	CopyDataFrom	0x140cdea60	0x1406abb00			0		
+TileExtra	CopyDataFrom	0x140cdea60	0x1406abb00		covered	0		5.43 0x140cdea60 / 5.63 0x1406abb00: Rust clones TileExtra (review 2026-12-21, static)
 TileExtra	CopyLock	0x140cdec80				0		
-TileExtra	DressupCanBeUsed	0x140cded50	0x1406abed0			0		
-TileExtra	FinalizeGrowth	0x140cded90	0x1406abf10	0x1402979ec	cited	3	special_prompts.rs:97 silk; world.rs:133 egg_size	
-TileExtra	ForceNextCycle	0x140cdf080				0		
-TileExtra	GetCurrentWeather	0x140cdf150				0		
-TileExtra	GetCurrentWeather_InfinityWeatherMachine	0x140cdf280				0		
-TileExtra	GetFishGotchi	0x140bb0f80				0		
-TileExtra	GetGrowth	0x140cdf320	0x1406ac710		cited	1	world.rs:133 egg_size	
-TileExtra	GetIDOfPersonWithAccessToLock	0x140cdf340	0x1406ac730?	0x140297518?		0		
-TileExtra	GetNegativeIDOfAccess	0x140cdf370	0x1406ac760	0x14029752c?		0		
+TileExtra	DressupCanBeUsed	0x140cded50	0x1406abed0		missing	0		5.43 0x140cded50 / 5.63 0x1406abed0: dress-up (mannequin) interaction: needs that dialog (review 2026-12-21, static)
+TileExtra	FinalizeGrowth	0x140cded90	0x1406abf10	0x1402979ec	covered	3	special_prompts.rs:97 silk; world.rs:133 egg_size	5.43 0x140cded90 / 5.63 0x1406abf10: tree ripening (3 Rust citations) (review 2026-12-21, static)
+TileExtra	ForceNextCycle	0x140cdf080			missing	0		5.43 0x140cdf080 / 5.63 : weather-machine cycling (see CheckWeatherCycle) (review 2026-12-21, static)
+TileExtra	GetCurrentWeather	0x140cdf150			missing	0		5.43 0x140cdf150 / 5.63 : weather-machine cycling (see CheckWeatherCycle) (review 2026-12-21, static)
+TileExtra	GetCurrentWeather_InfinityWeatherMachine	0x140cdf280			missing	0		5.43 0x140cdf280 / 5.63 : weather-machine cycling (see CheckWeatherCycle) (review 2026-12-21, static)
+TileExtra	GetFishGotchi	0x140bb0f80			missing	0		5.43 0x140bb0f80 / 5.63 : fish tank pets: needs that subsystem (review 2026-12-21, static)
+TileExtra	GetGrowth	0x140cdf320	0x1406ac710		covered	1	world.rs:133 egg_size	5.43 0x140cdf320 / 5.63 0x1406ac710: world.rs TreeGrowth (review 2026-12-21, static)
+TileExtra	GetIDOfPersonWithAccessToLock	0x140cdf340	0x1406ac730?	0x140297518?	covered	0		5.43 0x140cdf340 / 5.63 0x1406ac730?: LockData.access (review 2026-12-21, static)
+TileExtra	GetNegativeIDOfAccess	0x140cdf370	0x1406ac760	0x14029752c?	n/a	0		5.43 0x140cdf370 / 5.63 0x1406ac760: lock access editing helper for the lock dialog, server-driven (review 2026-12-21, static)
 TileExtra	GetOtherData	0x140cc8350	0x1406966a0?			0		
-TileExtra	GetTamagotchiFood	0x140cdf3d0	0x1406ac7c0			0		
-TileExtra	GetTamagotchiSick	0x140cdf400	0x1406ac7f0			0		
-TileExtra	GetTamagotchiWater	0x140cdf430	0x1406ac820			0		
+TileExtra	GetTamagotchiFood	0x140cdf3d0	0x1406ac7c0		missing	0		5.43 0x140cdf3d0 / 5.63 0x1406ac7c0: tamagotchi pets: needs that subsystem (review 2026-12-21, static)
+TileExtra	GetTamagotchiSick	0x140cdf400	0x1406ac7f0		missing	0		5.43 0x140cdf400 / 5.63 0x1406ac7f0: tamagotchi pets: needs that subsystem (review 2026-12-21, static)
+TileExtra	GetTamagotchiWater	0x140cdf430	0x1406ac820		missing	0		5.43 0x140cdf430 / 5.63 0x1406ac820: tamagotchi pets: needs that subsystem (review 2026-12-21, static)
 TileExtra	GetTruePeopleWithAccessToLockCount	0x140cdf460				0		
 TileExtra	GetType	0x140bb1420				0		
-TileExtra	GivePersonAccessToLockID	0x140cdf4a0				0		
+TileExtra	GivePersonAccessToLockID	0x140cdf4a0			n/a	0		5.43 0x140cdf4a0 / 5.63 : lock access editing helper; the server sends updated locks (review 2026-12-21, static)
 TileExtra	HasActualKeyToLock	0x140cdf4e0				0		
-TileExtra	HasKeyToLock	0x140cdf520	0x1406aca00		cited	1	world_view.rs:34 lock_area_edges	
+TileExtra	HasKeyToLock	0x140cdf520	0x1406aca00		covered	1	world_view.rs:34 lock_area_edges	5.43 0x140cdf520 / 5.63 0x1406aca00: world.rs can_edit / permits_user (review 2026-12-21, static)
 TileExtra	HasUntradeableInInfinityWeatherMachine	0x140cdf640				0		
 TileExtra	Init	0x140cdf6c0			cited	6	modern_extra.rs:49 consume; modern_extra.rs:71 consume; modern_extra.rs:93 consume; modern_extra.rs:127 consume; modern_reader_tests.rs:274 modern_extra_boundaries_and_replacements	
-TileExtra	IsAllowedThroughFriendsEntrance	0x140ce0480	0x1406ad990			0		
-TileExtra	ModGrowth	0x140ce0600	0x1406adb10	0x140297154?		0		
+TileExtra	IsAllowedThroughFriendsEntrance	0x140ce0480	0x1406ad990		missing	0		5.43 0x140ce0480 / 5.63 0x1406ad990: needs friends and guild membership lists (collision 13) (review 2026-12-21, static)
+TileExtra	ModGrowth	0x140ce0600	0x1406adb10	0x140297154?	covered	0		5.43 0x140ce0600 / 5.63 0x1406adb10: world.rs TreeGrowth advance (review 2026-12-21, static)
 TileExtra	NeedToStoreCharFlags	0x140ce0690	0x1406adba0			0		
-TileExtra	RemovePersonAccessToLockID	0x140ce06b0	0x1406adbc0			0		
+TileExtra	RemovePersonAccessToLockID	0x140ce06b0	0x1406adbc0		n/a	0		5.43 0x140ce06b0 / 5.63 0x1406adbc0: lock access editing helper; the server sends updated locks (review 2026-12-21, static)
 TileExtra	RemovePersonAccessToLockIDByPos	0x140ce0720	0x1406adc30			0		
-TileExtra	Serialize	0x140ce0760	0x1406adc70		cited	5	modern_extra.rs:44 consume; modern_reader_tests.rs:350 modern_extra_boundaries_and_replacements; weather.rs:59 settings	
+TileExtra	Serialize	0x140ce0760	0x1406adc70		covered	5	modern_extra.rs:44 consume; modern_reader_tests.rs:350 modern_extra_boundaries_and_replacements; weather.rs:59 settings	5.43 0x140ce0760 / 5.63 0x1406adc70: world.rs + modern_extra.rs consume every kind 1..82; the 5.43 serializer stops at 80 and 5.63 numbers kinds one higher from about 70, so no 5.63 kind is unhandled. Field meanings for many kinds are kept as raw bytes (review 2026-12-21, static)
 TileExtra	SetFruitCountToSpawn	0x140ce6010	0x1406b3910?			0		
-TileExtra	SetGrowth	0x140ce6020	0x1406b3920	0x14029723c		0		
+TileExtra	SetGrowth	0x140ce6020	0x1406b3920	0x14029723c	covered	0		5.43 0x140ce6020 / 5.63 0x1406b3920: world.rs TreeGrowth::new (review 2026-12-21, static)
 TileExtra	SetLockOwner	0x140ce6060	0x1406b3960?			0		
 TileExtra	SetTimerToNow	0x140ce6090	0x1406b3990	0x140297128		0		
-TileExtra	TileExtra	0x140cdde00	0x1406aad80			0		
+TileExtra	TileExtra	0x140cdde00	0x1406aad80		n/a	0		5.43 0x140cdde00 / 5.63 0x1406aad80: constructor (review 2026-12-21, static)
 TileExtra	ZeroPersonAccessID	0x140ce60c0				0		
-TileExtra	operator=	0x140cde560	0x1406ab4f0?			0		
+TileExtra	operator=	0x140cde560	0x1406ab4f0?		n/a	0		5.43 0x140cde560 / 5.63 0x1406ab4f0?: Rust Clone (review 2026-12-21, static)
 TileExtra	~TileExtra	0x140cde040				0		
 TileExtraDataFactory	CreateData	0x140c3d5e0	0x1405ee2d0			0		
 TileInWorldCheck	Check	0x1410c2560	0x140ab0d50?			0		
@@ -18429,7 +18429,7 @@ WorldTileMap	AddNeighboursToListAStar	0x140d18800	0x1406bba40		missing	0		5.43 0
 WorldTileMap	AddTilesInWorldRect	0x140d18a60	0x140ed5e60?			0		
 WorldTileMap	AddTilesThisAreaCollidesWith	0x140d18b70	0x1406bbf10	0x14029fd34?		0		
 WorldTileMap	AddTilesThisWouldLock	0x140d18e50				0		
-WorldTileMap	ApplyLockFromGamePacket	0x140d190c0	0x1406bc560	0x1402a0c1c?	cited	1	world.rs:441 apply_lock_for_profile	
+WorldTileMap	ApplyLockFromGamePacket	0x140d190c0	0x1406bc560	0x1402a0c1c?	covered	1	world.rs:441 apply_lock_for_profile	5.43 0x140d190c0 / 5.63 0x1406bc560: world.rs apply_lock_for_profile cites 5.63 1406bc560: Tile::Set of the lock unless same owner, release old children, mark listed tiles parent + flag 2 (review 2026-12-21, static)
 WorldTileMap	CalcDistanceAStar	0x140d191c0				0		
 WorldTileMap	CalculateXYByArea	0x140d19200	0x1406bc6a0			0		
 WorldTileMap	CanTreeGrowHere	0x140d19250	0x1406bc6f0?	0x14028ee88?	covered	3	interaction.rs:647 can_tree_grow_here	5.43 0x140d19250 / 5.63 0x1406bc6f0?: tile below in the world and passing the argument-less Tile::IsCollidable (5.63 140699d30: collision 4 unless flag 0x40, 9 only with it, else Tile::Set cache 14069c5c2 = collision != 0 && != 5). Ported 2026-12-21 as interaction.rs can_tree_grow_here; edit_tile refuses seeds in the air. Callers ProcessTileWeAreDirectlyOver and RenderBuildGrid are build-grid visuals, not ported. Missing: the "(Can't plant a tree in the air!)" tile text (no tile-anchored text) and the sucker (action 112) case (review 2026-12-21, static)
