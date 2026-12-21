@@ -517,3 +517,20 @@ fn item_13014_blocks_only_during_a_respawn_timeout() {
     world.respawn_timeout = true;
     assert!(world.solid_for(0, 8, None).unwrap());
 }
+
+#[test]
+fn cloud_tiles_block_only_while_their_extra_says_so() {
+    // Tile::IsCollidable 5.43 140cccbb1 (TILE_COLLISION_CLOUD): isCloudCollidable > 0.
+    let (mut world, _, _) = crate::avatar::tests::scene();
+    assert!(world.solid_for(0, 12, None).unwrap());
+    let cloud = |collidable: i32| {
+        let mut bytes = 1500i32.to_le_bytes().to_vec();
+        bytes.extend(collidable.to_le_bytes());
+        bytes.extend(500i32.to_le_bytes());
+        Some(crate::world::TileExtra::Known { kind: 72, bytes })
+    };
+    world.tiles[0].extra = cloud(0);
+    assert!(!world.solid_for(0, 12, None).unwrap());
+    world.tiles[0].extra = cloud(1);
+    assert!(world.solid_for(0, 12, None).unwrap());
+}

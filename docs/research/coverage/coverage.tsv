@@ -16657,7 +16657,7 @@ TigerPauldronsRenderObject	TigerPauldronsRenderObject	0x1406e4080	0x1400789e0			
 TigerPauldronsRenderObject	Update	0x1407402a0				0		
 TigerPauldronsRenderObject	~TigerPauldronsRenderObject	0x1406e9480				0		
 Tile	AcceptsSteam	0x140cc55e0	0x140693cc0?	0x14028f244?		0		
-Tile	ApplyDamage	0x140cc56d0	0x140693de0	0x14028fcd8?	cited	12	interaction.rs:304 tree_change; interaction.rs:310 switches_on_hit; interaction.rs:336 tile_damage; interaction.rs:364 tile_damage; interaction.rs:374 tile_damage; interaction.rs:380 tile_damage	
+Tile	ApplyDamage	0x140cc56d0	0x140693de0	0x14028fcd8?	covered	12	interaction.rs:304 tree_change; interaction.rs:310 switches_on_hit; interaction.rs:336 tile_damage; interaction.rs:364 tile_damage; interaction.rs:374 tile_damage; interaction.rs:380 tile_damage	5.43 0x140cc56d0 / 5.63 0x140693de0 vs interaction.rs tile_damage: increment capped at break_hits, Ultra Pinata counts 1, switch toggles (Balloon Jammer, Guardian Pineapple, Antigravity Generator), action 138 / 11 / 36 / 38 timers, Art Wall and Zen Garden backgrounds; ported earlier with 5.63 addresses (review 2026-12-21, static)
 Tile	ArtificallyAge	0x140cc5a80	0x140694160	0x1402926b4		0		
 Tile	BuildCache	0x140cc5ca0	0x1406943d0		cited	1	tile_visuals.rs:151 tile_seed	
 Tile	CheckHideFloatingItem	0x140cc5d00				0		
@@ -16680,7 +16680,7 @@ Tile	GetFruitBloomProgressPercent	0x140cc6fc0	0x140695720?	0x1402972f0?		0
 Tile	GetGivingTreeString	0x140cc7110	0x140695870	0x1402911d8		0		
 Tile	GetHealthPercent	0x140cc7950	0x140695ed0			0		
 Tile	GetItemID	0x140cc7ab0	0x140696020?	0x140292ca0		0		
-Tile	GetItemIDThatWillTakeDamage	0x140cc7b00	0x140696070?			0		
+Tile	GetItemIDThatWillTakeDamage	0x140cc7b00	0x140696070?		covered	0		5.43 0x140cc7b00: foreground, else background. Rust tile_damage picks the same (review 2026-12-21, static)
 Tile	GetMagicEggString	0x140cc7b10	0x140696080	0x140290d0c	cited	2	special_prompts.rs:448 special_machine_wire_records_and_replacements; tile_prompt.rs:65 underfoot	
 Tile	GetOvenString	0x140cc8360	0x1406966b0	0x140291e30		0		
 Tile	GetPaintedColour	0x140cc8e10	0x140696d10?		cited	2	tile_visuals.rs:16 paint_color; world_view.rs:1137 tile_spin	
@@ -16706,11 +16706,11 @@ Tile	IsBalloonJammer	0x140ccc6e0				0
 Tile	IsBed	0x140ccc6f0	0x140699830?			0		
 Tile	IsBedrock	0x140ccc720		0x14028f334		0		
 Tile	IsBlockSpawner	0x140ccc760				0		
-Tile	IsBreakable	0x140ccc770	0x1406998b0			0		
+Tile	IsBreakable	0x140ccc770	0x1406998b0		missing	0		5.43 0x140ccc770: not a door or bedrock item type. No Rust equivalent; its callers were not traced (the Ghidra xref/script tools were unavailable this session) (review 2026-12-21, static)
 Tile	IsBulletin	0x140ccc7b0				0		
 Tile	IsBurglar	0x140ccc7d0				0		
 Tile	IsCheckpoint	0x140ccc7f0	0x140699930?			0		
-Tile	IsCollidable	0x140ccc830	0x140699970 0x140699d30	0x14028e780?	cited	17	avatar.rs:2854 collides_ignoring_one_way; door_collision_tests.rs:512 item_13014_blocks_only_during_a_respawn_timeout; hazards.rs:310 stuck_in; tile_visuals.rs:610 climbing_sides; tile_visuals.rs:641 attachment; tile_visuals.rs:1088 climbing_neighbours_follow_the_5_63_tile_test	
+Tile	IsCollidable	0x140ccc830	0x140699970 0x140699d30	0x14028e780?	partial	21	avatar.rs:2854 collides_ignoring_one_way; door_collision_tests.rs:512 item_13014_blocks_only_during_a_respawn_timeout; door_collision_tests.rs:523 cloud_tiles_block_only_while_their_extra_says_so; hazards.rs:310 stuck_in; tile_visuals.rs:610 climbing_sides; tile_visuals.rs:641 attachment	5.43 0x140ccc830 vs world.rs solid_for + avatar.rs 2863. Collision enum: 2 jump-through, 3 gateway, 4 if-off, 5 one-way, 6 VIP, 7 jump-down, 8 adventure, 9 if-on, 10 faction, 11 guild, 12 cloud, 13 friends entrance. Ported: 3/10 public-or-editor, 4/9 switch flag, 6 lock key, 11 public-or-editor, 13014 respawn timeout, and from 2026-12-21 12 cloud = isCloudCollidable > 0 (5.63 extra kind 72 bytes 4..8; 5.43 Serialize case 0x47). Not ported, each needing state the client lacks: adventure items 4698 (local adventure holds 1696) and 4706/4710/4744 (brazier lit / idol placed / tomb gates flipped choose if-on), faction-war team rules, guild role thresholds, friends-entrance lists; 7 jump-down only ignores collision while dropping (param_3) (review 2026-12-21, changed 2026-12-21, static + Rust tests)
 Tile	IsCollidableHoriz	0x140cccc30				0		
 Tile	IsCollidableNPC	0x140cccc70	0x140699da0			0		
 Tile	IsCollidableServerCheck	0x140ccccb0	0x140699de0			0		

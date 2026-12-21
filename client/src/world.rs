@@ -696,7 +696,17 @@ impl World {
             8 if tile.foreground == 13014 => self.respawn_timeout,
             8 => !(open && matches!(tile.foreground, 4706 | 4710 | 4744)),
             9 => open,
-            11 => tile.extra.is_none() || (!public && !self.can_edit_viewer(index, viewer)?),
+            11 => tile.extra.is_none() || (!public && !self.can_edit(index, user_id)?),
+            // TILE_COLLISION_CLOUD (5.43 140cccbb1): solid while TileExtra::isCloudCollidable > 0.
+            // 5.43 Serialize case 0x47 (5.63 kind 72, one higher) writes offStateTime,
+            // isCloudCollidable, fadingTime. A tile without an extra stays solid. Other extra
+            // kinds would read the field's unverified default; they stay solid here.
+            12 => match &tile.extra {
+                Some(TileExtra::Known { kind: 72, bytes }) if bytes.len() >= 8 => {
+                    i32::from_le_bytes(bytes[4..8].try_into().unwrap()) > 0
+                }
+                _ => true,
+            },
             _ => true,
         })
     }
