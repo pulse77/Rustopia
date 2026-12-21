@@ -636,12 +636,28 @@ inline unsigned verify_names(const std::vector<std::string>& names) {
     return bad;
 }
 // ---- world file section 'M': count, then {u16 tile, u8 words, u32 each} ----
-inline bool saved(const std::string& world) {
-    const auto w=store.find(world);
-    return w!=store.end() && !w->second.empty();
+// Six words are a crystal cluster (crystals.hpp): four targets, challenge flag, code digits.
+inline std::map<unsigned,Words> all_words(const std::string& world) {
+    std::map<unsigned,Words> out;
+    if(const auto w=store.find(world); w!=store.end()) out=w->second;
+    if(const auto w=crystals::clusters.find(world); w!=crystals::clusters.end()) for(const auto& [index,c]:w->second)
+        out[unsigned(index)]={uint32_t(c.target[0]),uint32_t(c.target[1]),uint32_t(c.target[2]),uint32_t(c.target[3]),uint32_t(c.challenge),uint32_t(std::stoul(c.code))};
+    return out;
 }
+inline void restore(const std::string& world,const std::map<unsigned,Words>& all) {
+    store.erase(world); crystals::clusters.erase(world);
+    for(const auto& [index,v]:all) {
+        if(v.size()!=6) { store[world][index]=v; continue; }
+        crystals::Cluster c;
+        for(size_t i=0;i<4;++i) c.target[i]=int(v[i]);
+        c.challenge=v[4]!=0; c.code=std::to_string(v[5]);
+        const bool valid=c.code.size()<=5 && std::all_of(c.code.begin(),c.code.end(),[](char d) { return d>='1' && d<='5'; });
+        if(valid) crystals::clusters[world][index]=c;
+    }
+}
+inline bool saved(const std::string& world) { return !all_words(world).empty(); }
 inline void write(wire::Writer& out,const std::string& world) {
-    const auto& w=store.at(world);
+    const auto w=all_words(world);
     out.u32(uint32_t(w.size()));
     for(const auto& [index,v]:w) { out.u16(uint16_t(index)); out.u8(uint8_t(v.size())); for(auto n:v) out.u32(n); }
 }

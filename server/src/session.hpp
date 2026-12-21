@@ -759,7 +759,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
     if(subtype==7 && s.phase==Phase::world && n==60) {
         const auto x=wire::at32(p+48),y=wire::at32(p+52);
         if(room().game.foreground[size_t(y*100+x)]==6 && social::near_tile(s,x,y)) world_menu(peer,s);
-        else if(!dialogs::activate(peer,s,x,y) && !families::activate(peer,s,x,y) && !adventure::activate(peer,s,int(x),int(y)) && !challenge_timer::activate(peer,s,x,y) && !steam::activate(peer,s,x,y) && !growch::activate(peer,s,x,y)) social::activate(peer,s,x,y);
+        else if(!hoards::activate(peer,s,x,y) && !dialogs::activate(peer,s,x,y) && !families::activate(peer,s,x,y) && !adventure::activate(peer,s,int(x),int(y)) && !challenge_timer::activate(peer,s,x,y) && !steam::activate(peer,s,x,y) && !growch::activate(peer,s,x,y)) social::activate(peer,s,x,y);
         return;
     }
     if(subtype==10 && s.phase==Phase::world && n==60) {

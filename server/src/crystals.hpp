@@ -8,8 +8,9 @@
 // BreakCrystal @0079ddf0, the recipe table in CrystalSystem @007a0280,
 // GameWorld::ApplyEffectAfterPunchingTile @005a3980 and
 // ClientDialog::OnRequestDialogCrystal (crystal_edit).
-// Cluster state lives in memory per world and tile; it is not saved and the
-// 5.63 crystal tile extra (type 21) is not sent.
+// Cluster state lives in memory per world and tile and is saved with the
+// machines (machines.hpp, section 'M'). The tile extra is kind 20 with the code
+// string: the layout client/src/modern_extra.rs reads for item type 56.
 
 namespace crystals {
 // Crystal items 1..5: Red, Green, Blue, White, Black (item type 56).

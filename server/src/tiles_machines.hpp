@@ -3,21 +3,26 @@
 #pragma once
 #include "world_effects.hpp"
 #include "machines.hpp"
+#include "pet_cage.hpp"
+#include "hoards.hpp"
 namespace tiles_machines {
 inline bool break_drops(gameplay::World& g,gameplay::Result& r,int x,int y,uint16_t broken) {
-    return world_effects::egg_drops(g,r,x,y,broken) || machines::drops(g,r,x,y,broken);
+    return world_effects::egg_drops(g,r,x,y,broken) || machines::drops(g,r,x,y,broken) || hoards::drops(g,r,x,y,broken);
 }
 inline const bool installed=[] {
     character_state::world_powers=world_effects::stats_hook;
     consumables::xenonite_block=world_effects::powerup_refusal;
     gameplay::World::break_drops=break_drops;
+    gameplay::World::provider_drops=hoards::provider;
+    gameplay::World::secret_splice=hoards::splice;
     return true;
 }();
-inline unsigned verify_catalog(const std::vector<std::string>& names) { return world_effects::verify_names(names)+machines::verify_names(names); }
-inline bool tile(ENetPeer* peer,Session& s,uint32_t tool,uint32_t x,uint32_t y) { return world_effects::tile(peer,s,tool,x,y) || machines::tile(peer,s,tool,x,y); }
-inline void after_edit(ENetPeer* peer,Session& s,const gameplay::Result& r) { world_effects::after_edit(peer,s,r); machines::after_edit(r); }
+inline unsigned verify_catalog(const std::vector<std::string>& names) { return world_effects::verify_names(names)+machines::verify_names(names)+pet_cage::verify_names(names)+hoards::verify_names(names); }
+inline bool tile(ENetPeer* peer,Session& s,uint32_t tool,uint32_t x,uint32_t y) { return world_effects::tile(peer,s,tool,x,y) || machines::tile(peer,s,tool,x,y) || pet_cage::tile(peer,s,tool,x,y) || hoards::tile(peer,s,tool,x,y); }
+inline void after_edit(ENetPeer* peer,Session& s,const gameplay::Result& r) { world_effects::after_edit(peer,s,r); machines::after_edit(r); hoards::after_edit(peer,s,r); }
 inline bool reply(ENetPeer* peer,Session& s,const dialogs::Fields& f) {
     if(dialogs::value(f,"dialog_name")=="xenonite_edit") { world_effects::finish_xenonite(peer,s,f); return true; }
+    if(dialogs::value(f,"dialog_name")=="battlecage") { pet_cage::finish(peer,s,f); return true; }
     return machines::reply(peer,s,f);
 }
 } // namespace tiles_machines

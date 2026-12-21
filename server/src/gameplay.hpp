@@ -194,7 +194,7 @@ struct World {
     inline static bool (*break_drops)(World&,Result&,int,int,uint16_t)=nullptr;
     // What stood on the foreground broken last: flags, extra data and running clock.
     uint16_t broken_flags=0; wire::Bytes broken_extra; uint32_t broken_clock=0;
-    inline static bool (*provider_drops)(World&,Result&,int,int,uint16_t,unsigned)=nullptr;
+    inline static bool (*provider_drops)(World&,Result&,int,int,uint16_t,uint16_t&,unsigned&)=nullptr;
     inline static uint16_t (*secret_splice)(World&,Result&,size_t,uint16_t,uint16_t)=nullptr;
     std::map<std::pair<uint16_t,uint16_t>,uint16_t> splice_recipes{{{5,15},381}};
     void load_wiki_splice_recipes(const std::vector<std::string>& names) {
@@ -851,10 +851,11 @@ struct World {
                && provider_age(provider->second,now)>=provider->second.duration && provider_items.count(fg)) {
                 // OnPunchedProviderWithFruit @0059c9b0: 1 XP, RandomRange(min,max) yield, regrow from headstart.
                 const auto& row=*provider_items.at(fg);
-                const auto amount=unsigned(random_range(row.low,row.high+1));
-                if(provider_drops && provider_drops(*this,r,x,y,fg,amount)) {}
-                else if(row.item==gem_item) spawn_gems(r,x,y,amount);
-                else spawn_scattered(r,x,y,row.item,amount);
+                auto amount=unsigned(random_range(row.low,row.high+1));
+                auto product=row.item; // provider_drops may change both; true = already paid out
+                if(provider_drops && provider_drops(*this,r,x,y,fg,product,amount)) {}
+                else if(product==gem_item) spawn_gems(r,x,y,amount);
+                else spawn_scattered(r,x,y,product,amount);
                 provider->second={now,uint32_t(random_range(0,int(row.headstart*60))),row.minutes*60};
                 r.packets.push_back(lock_update(index,now));
                 r.xp=1;

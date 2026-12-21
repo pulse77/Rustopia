@@ -38,7 +38,6 @@ inline const ShopItem shop[]={
 constexpr int shop_count=int(sizeof(shop)/sizeof(shop[0]));
 
 struct State {
-    std::map<std::string,std::array<int,6>> pets;          // by side::key_of
     std::map<std::string,bool> back_leads;                 // GameClient +0x7f8: pet B leads
     std::map<uint32_t,bool> leashed;                       // leash worn at the last tick (connection id)
     uint32_t next_id=0;                                    // gNextPetBattleID
@@ -166,9 +165,12 @@ inline std::string placement_error(float x0,float y0,float x1,float y1) {
 // ------------------------------------------------------------ server glue
 inline bool has_leash(const Session& s) { return std::find(std::begin(s.clothing),std::end(s.clothing),leash_id)!=std::end(s.clothing); }
 inline std::array<int,6> pets_of(const Session& s) {
-    auto& p=state().pets;
-    auto f=p.find(side::key_of(s));
-    return f==p.end()?std::array<int,6>{}:f->second;
+    std::array<int,6> ids{}; // AchievementManager extra stats 0x7b-0x80: two pets of three strands
+    for(size_t i=0;i<6;++i) if(const auto f=s.progress.stats.find(uint8_t(0x7b+i)); f!=s.progress.stats.end()) ids[i]=f->second;
+    return ids;
+}
+inline void set_pets(Session& s,const std::array<int,6>& ids) {
+    for(size_t i=0;i<6;++i) if(ids[i]) s.progress.stats[uint8_t(0x7b+i)]=ids[i]; else s.progress.stats.erase(uint8_t(0x7b+i));
 }
 inline Battle* battle_of(uint32_t id) {
     for(auto& b:state().battles) if(b.active) for(const auto& sd:b.side) if(sd.client==id) return &b;
@@ -486,7 +488,8 @@ inline bool command(ENetPeer* peer,Session& s,const std::string& text) {
             ids[p*3+1]=choose_random(-1,ids[p*3],-1,r);
             ids[p*3+2]=choose_random(-1,ids[p*3],ids[p*3+1],r);
         }
-        state().pets[side::key_of(s)]=ids;
+        set_pets(s,ids);
+        for(auto& name:s.progress.pet_names) name=std::string(name_parts[r(50)])+name_parts[r(50)];
         say(peer,"Gave you random battle pets: "+full_name(ids[0],ids[1],ids[2])+" and "+full_name(ids[3],ids[4],ids[5]));
         return true;
     }

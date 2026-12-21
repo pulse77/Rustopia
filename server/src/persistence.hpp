@@ -79,7 +79,7 @@ inline std::function<void()> read_world(const std::string& world,const wire::Byt
         in.end();
     }
     return [world,boxes=std::move(boxes),passwords=std::move(passwords),races=std::move(races),challenges=std::move(challenges),machine_words=std::move(machine_words)]() mutable {
-        if(machine_words.empty()) machines::store.erase(world); else machines::store[world]=std::move(machine_words);
+        machines::restore(world,machine_words);
         // Warm-up clocks restart as already elapsed (placed=0).
         if(boxes.empty()) containers::boxes.erase(world); else containers::boxes[world]=std::move(boxes);
         if(passwords.empty()) dialogs::door_passwords.erase(world); else dialogs::door_passwords[world]=std::move(passwords);

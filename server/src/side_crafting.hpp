@@ -58,14 +58,24 @@ inline crystals::View view() {
         [&game](uint16_t id) { return uint16_t(game.rarity_of(id)); },
         [](uint16_t id) { return uint8_t(id<materials().size()?materials()[id]:255); }};
 }
-// The cluster for a crystal foreground; created on demand (state is not saved).
+// SetupTileExtra @0079c930: the client sees the code, never the targets.
+inline void write_crystal_extra(size_t tile,const std::string& code) {
+    auto& t=room().game.fixture_tiles[tile];
+    wire::Writer e(16); e.u8(20); e.str16(code);
+    t.extra=e.data; t.flags|=1;
+}
+inline void clear_crystal_extra(size_t tile) {
+    const auto t=room().game.fixture_tiles.find(tile);
+    if(t!=room().game.fixture_tiles.end()) { t->second.extra.clear(); t->second.flags&=uint16_t(~1u); }
+}
+// The cluster for a crystal foreground; created on demand for worlds saved without one.
 inline crystals::Cluster* cluster(size_t tile) {
     auto& map=crystals::clusters[travel::world()];
     const auto fg=room().game.foreground[tile];
     if(side::item_action(fg)!=crystals::crystal_type) { map.erase(tile); return nullptr; }
     auto found=map.find(tile);
     if(found==map.end() || found->second.code.find(crystals::digit(fg))==std::string::npos)
-        found=map.insert_or_assign(tile,crystals::make(crystals::is_crystal(fg)?crystals::digit(fg):'1',side::random_range)).first;
+        found=map.insert_or_assign(tile,crystals::make(crystals::is_crystal(fg)?crystals::digit(fg):'1',side::random_range)).first, write_crystal_extra(tile,found->second.code);
     return &found->second;
 }
 inline int tolerance(size_t tile) {
@@ -92,16 +102,19 @@ inline bool use_crystal(ENetPeer* peer,Session& s,uint16_t item,int x,int y) {
         auto c=crystals::make(crystals::digit(item),side::random_range);
         c.challenge=challenge::state.active && challenge::state.type==7;
         crystals::clusters[travel::world()][tile]=c;
+        write_crystal_extra(tile,c.code);
     } else {
         auto* c=cluster(tile);
         if(c->code.size()==5) { bubble(peer,s.id,"That crystal's energy is already at its highest vibration!"); return true; }
         if(!(challenge::state.active && challenge::state.type==7)) c->challenge=false;
         c->code=crystals::add(c->code,crystals::digit(item));
+        write_crystal_extra(tile,c->code);
         if(c->code.size()==5) {
             if(!crystals::recipe(c->code,holidays::legacy)) {
                 // No recipe: the cluster shatters (effect 0x61).
                 each_player([&](ENetPeer* p,Session&) { effect(p,0x61,float(x*32+16),float(y*32+16)); });
                 game.foreground[tile]=0;
+                clear_crystal_extra(tile);
                 crystals::clusters[travel::world()].erase(tile);
             } else bubble(peer,s.id,"The crystals have reached their highest vibration!");
         }
@@ -139,6 +152,7 @@ inline bool punch_crystal(ENetPeer* peer,Session& s,int x,int y) {
     // The reference leaves the tile to the punch path; the cluster is removed
     // here so one cluster yields one result (inferred).
     game.foreground[tile]=0;
+    clear_crystal_extra(tile);
     crystals::clusters[travel::world()].erase(tile);
     for(const auto& packet:out.packets) world_packet(packet);
     tile_changed(tile);
