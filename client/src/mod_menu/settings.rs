@@ -240,7 +240,7 @@ impl Knob {
             Knob::Antigravity => ("Antigravity share", 0., 2., 3),
             Knob::Water => ("Water vertical share", 0., 2., 2),
             Knob::Glide => ("Glide gravity share", 0., 2., 2),
-            Knob::StepSeconds => ("Physics step (s)", 0.002, 0.1, 3),
+            Knob::StepSeconds => ("Physics step (s)", 0., 0.1, 3),
             Knob::SendInterval => ("Movement packet gap (ms)", 16., 1000., 0),
             Knob::PunchRange => ("Punch range (blocks)", 0., 32., 0),
             Knob::BuildRange => ("Build range (blocks)", 0., 32., 0),

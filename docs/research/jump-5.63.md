@@ -50,8 +50,8 @@ All addresses are in the 5.63 dump.
 | Bit | Field | Meaning |
 | --- | --- | --- |
 | 0 | `+0x1b1` | Charged jumps |
-| 1 | `+0x1b2` | Not identified |
-| 2 | `+0x1b8` | Not identified |
+| 1 | `+0x1b2` | Double-tap dash (`m_HasDoubleTapDashMove`; read only by `ProcessDoubleTapInput` `0x140517520`) |
+| 2 | `+0x1b8` | Drop jump |
 
 **`NetAvatar::ProcessJumpKey`** (`0x140517ee0`, round-2 name confirmed by its logic):
 
@@ -90,7 +90,8 @@ All addresses are in the 5.63 dump.
 | Packet 45 bit 0 → charged jumps | `Player::apply_jump_flags`, `session.rs` | Implemented |
 | Charge accumulation and fire on release, ×1.25 | `jump_charge`, `trigger` | Implemented, tested |
 | Slingshot launch and 1.5× steering limit | `SLINGSHOT_BLOCK`, `slingshot` | Implemented, tested |
-| Packet 45 bits 1 and 2 | Ignored | Open |
+| Packet 45 bit 1 → double-tap dash (700 px/s for 250 ms, `0x140515902`) | `Player::double_tap_dash`, `DoubleTap` | Implemented, tested (`avatar_movement_563_tests.rs`) |
+| Packet 45 bit 2 → drop jump | `Player::drop_jump` | Implemented |
 | Sounds: `lb_sfx1` (item `0x6f4`), `bell` (`0x23ae`), `gunshot`, `chicken2`, thruster | Not checked | Open |
 
 ## Private-server check (2026-12-18)
@@ -111,7 +112,12 @@ that sends packet 45.
 
 - **Packet 45 sender.** Which items or events send it on live servers. No capture has it yet,
   and the private server never sends it, so charged jumps are untested end to end.
-- **`+0x1b2` and `+0x1b8`.** What packet 45 bits 1 and 2 control.
+- **`+0x1b2` and `+0x1b8`.** Resolved (2026-12-20): bit 1 is the double-tap dash. `ProcessDoubleTapInput`
+  (`0x140517520`, same logic as 5.43 `NetAvatar::ProcessDoubleTapInput`) runs for the left and
+  right keys after `ProcessJumpKey`; a second press within 0.5 s of a tap shorter than 0.5 s
+  sets the dash, and `0x140515902` holds the x speed at ±700 (`0x1415f15c0`) while
+  `GetTick() - tick < 250`, then zeroes it. Bit 2 is the drop jump. Dash particles were not
+  reproduced.
 - **Native parity.** Neither feature exists in 2.994, so it cannot be traced at runtime. A live
   5.63 capture standing on a Slingshot Block is the check.
 - **Jump-key edge cases.** The client reads the held key after bumper drops. Native reads `+0x138`,

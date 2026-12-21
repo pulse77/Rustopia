@@ -703,37 +703,20 @@ impl Draw<'_> {
         }
     }
 
-    /// One background item repeated on the world grid. Only background-like actions are legal.
-    fn blocks(&self, c: &mut Canvas, set: &Settings) {
-        let View { size: [w, h], origin, zoom, .. } = self.view;
-        let side = 32. * zoom;
-        let chosen = self.db.records.get(set.items[0] as usize).filter(|i| matches!(i.action, 18 | 22 | 23 | 28));
-        let Some(item) = chosen.or_else(|| self.db.records.get(14)) else { return };
-        let [left, top] = origin.map(|v| -(v * zoom).rem_euclid(side));
-        let mut y = top;
-        while y < h {
-            let mut x = left;
-            while x < w {
-                let (a, b) = (x.round(), y.round());
-                let dst = Rect { x: a, y: b, w: (x + side).round() - a, h: (y + side).round() - b };
-                // Smart-edged items show their fully surrounded frame, so the sky is seamless.
-                let sheet = self.textures.get(&format!("game/{}", String::from_utf8_lossy(&item.texture)));
-                match sheet {
-                    Some(t) if matches!(item.texture_type, 2 | 5) => {
-                        c.blit(t, cell(item.texture_x as usize, item.texture_y as usize, 32.), dst, WHITE, false);
-                    }
-                    // 5.43 Background_Blocks::Render is empty and its real draw path is not
-                    // recovered, so this keeps the main sheet rather than the `_icon` sheet.
-                    Some(t) => {
-                        let [x, y] = crate::tile_visuals::icon_frame(item);
-                        c.blit(t, cell(x as usize, y as usize, 32.), dst, WHITE, false);
-                    }
-                    None => {}
-                }
-                x += side;
-            }
-            y += side;
+    /// Background_Blocks::Render (5.43 1408f82e0) is empty: the item is drawn by
+    /// WorldRenderer::DrawBackgroundTiles into empty in-world cells (`world_view`), so the
+    /// scene itself leaves the black fill.
+    fn blocks(&self, _c: &mut Canvas, _set: &Settings) {}
+
+    /// The item weather 34 tiles into empty background cells: machine 5000's choice when it
+    /// is a background-like type (SetupFromTile 5.43 14090ae60, mask 0x10c40000), else 14.
+    pub fn blocks_item(&self, active: u16) -> Option<&crate::items::ItemInfo> {
+        if effective(self.world, active) != 34 {
+            return None;
         }
+        let set = settings(self.world, 34);
+        let chosen = self.db.records.get(set.items[0] as usize).filter(|i| set.items[0] != 0 && matches!(i.action, 18 | 22 | 23 | 28));
+        chosen.or_else(|| self.db.records.get(14))
     }
 
     /// Growch 00b08880 and the happy variant 00b0a7c4, standing at the world centre.

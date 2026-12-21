@@ -134,16 +134,26 @@ impl Session {
             }
             c.clip = None;
             let center = x + 184. * s;
-            if mine || self.trade_prices {
-                let label = match (mine, offer.locked) {
-                    (true, true) => "Unlock",
-                    (true, false) => "Lock",
-                    _ => "Check Prices",
-                };
-                c.button(
-                    res, label, center, y0 - 70. * s, 32. * s, 11. * s, true,
-                    [80, 113, 127, 255],
-                    if mine { Action::TradeLock } else { Action::TradePrices },
+            let label = match (mine, offer.locked) {
+                (true, true) => "Unlock",
+                (true, false) => "Lock",
+                _ => "Check Prices",
+            };
+            c.button(
+                res, label, center, y0 - 70. * s, 32. * s, 11. * s, true,
+                [80, 113, 127, 255],
+                // 5.63 1407c29be: the `CheckPrice` button sends trade_check_price.
+                if mine { Action::TradeLock } else { Action::TradeCheckPrice },
+            );
+            if !mine && !self.trade_prices {
+                c.label(
+                    res,
+                    "Unavailable",
+                    center - 52. * s,
+                    y0 - 33. * s,
+                    15. * s,
+                    gold,
+                    true,
                 );
             }
             let label = if mine { "Cancel" } else if t.mine.accepted { "Undo" } else { "Accept" };
@@ -234,6 +244,7 @@ fn trade_controls_follow_both_inventory_positions() {
             _ => None,
         }).collect();
         assert_eq!(actions, [370,2]);
+        assert!(c.hits.iter().any(|h| h.action == Action::TradeCheckPrice));
         for (action, x) in [(Action::TradeAccept, 830.), (Action::TradeCancel, 194.)] {
             let rect = c.hits.iter().find(|h| h.action == action).unwrap().rect;
             assert_eq!((rect.x + rect.w / 2., rect.y), (x, expected));

@@ -1,0 +1,38 @@
+start 0x14062b8d0
+0x14062b8d0 mov qword ptr [rsp + 8], rbx
+0x14062b8d5 mov qword ptr [rsp + 0x10], rsi
+0x14062b8da push rdi
+0x14062b8db sub rsp, 0x20
+0x14062b8df mov esi, edx
+0x14062b8e1 mov rdi, rcx
+0x14062b8e4 xor ebx, ebx
+0x14062b8e6 mov rcx, qword ptr [rdi]
+0x14062b8e9 test rcx, rcx
+0x14062b8ec je 0x14062b8fa
+0x14062b8ee call 0x140696020
+0x14062b8f3 movzx eax, ax
+0x14062b8f6 cmp eax, esi
+0x14062b8f8 je 0x14062b917
+0x14062b8fa inc ebx
+0x14062b8fc add rdi, 8
+0x14062b900 cmp ebx, 5
+0x14062b903 jl 0x14062b8e6
+0x14062b905 xor al, al
+0x14062b907 mov rbx, qword ptr [rsp + 0x30]
+0x14062b90c mov rsi, qword ptr [rsp + 0x38]
+0x14062b911 add rsp, 0x20
+0x14062b915 pop rdi
+0x14062b916 ret 
+0x14062b917 mov rbx, qword ptr [rsp + 0x30]
+0x14062b91c mov al, 1
+0x14062b91e mov rsi, qword ptr [rsp + 0x38]
+0x14062b923 add rsp, 0x20
+0x14062b927 pop rdi
+0x14062b928 ret 
+0x14062b929 int3 
+0x14062b92a int3 
+0x14062b92b int3 
+0x14062b92c int3 
+0x14062b92d int3 
+0x14062b92e int3 
+0x14062b92f int3 

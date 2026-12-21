@@ -1,7 +1,7 @@
 //! World selector and initial map presentation. Protocol provenance is recorded in docs.
 use crate::{
     assets::{self, TextureData},
-    items::ItemDatabase,
+    items::{ItemDatabase, ItemInfo},
     render::{Action, Canvas, Hit, Rect, Resources, View, WHITE},
     world::World,
 };
@@ -507,6 +507,87 @@ mod tests {
         assert!((190..=230).contains(&(sum / 10_000)), "{}", sum / 10_000);
         screen.value = 255;
         assert_eq!(background_flicker([255, 0x3c, 0x3c, 255], &screen), [255, 0x3c, 0x3c, 255]);
+    }
+    /// 5.63 OnRender `14046d1c0` / DrawTiles `140467fb0`: which DrawTile calls each pass
+    /// makes for item flag 0x2000 (FOREGROUND) and effect 26 (BACKFORE).
+    #[test]
+    fn tile_passes_follow_563_foreground_flag() {
+        use super::{TileJob, TilePass, tile_jobs};
+        let (_, db, _) = crate::avatar::tests::scene();
+        let plain = db.records[1].clone();
+        let front = crate::items::ItemInfo { flags: 0x2000, ..plain.clone() };
+        let backfore = crate::items::ItemInfo { visual_effect: 26, ..plain.clone() };
+        let jobs = |pass, bg: Option<&crate::items::ItemInfo>, fg: Option<&crate::items::ItemInfo>| {
+            tile_jobs(pass, bg, fg).into_iter().flatten().map(|j: TileJob| (j.background, j.front)).collect::<Vec<_>>()
+        };
+        // Ordinary tiles: background, shadow, foreground; nothing in front of players.
+        assert_eq!(jobs(TilePass::Background, Some(&plain), Some(&plain)), [(true, false)]);
+        assert_eq!(jobs(TilePass::Shadow, Some(&plain), Some(&plain)), [(false, false)]);
+        assert_eq!(jobs(TilePass::Foreground, Some(&plain), Some(&plain)), [(false, false)]);
+        assert!(jobs(TilePass::Front, Some(&plain), Some(&plain)).is_empty());
+        // A flagged background leaves DrawBackgroundTiles and precedes the foreground.
+        assert!(jobs(TilePass::Background, Some(&front), None).is_empty());
+        assert_eq!(jobs(TilePass::Shadow, Some(&front), Some(&plain)), [(true, false), (false, false)]);
+        assert_eq!(jobs(TilePass::Foreground, Some(&front), Some(&plain)), [(true, false), (false, false)]);
+        // A flagged foreground moves in front of the players but still casts its shadow.
+        assert!(jobs(TilePass::Foreground, None, Some(&front)).is_empty());
+        assert_eq!(jobs(TilePass::Shadow, None, Some(&front)), [(false, false)]);
+        assert_eq!(jobs(TilePass::Front, None, Some(&front)), [(false, true)]);
+        // BACKFORE draws behind and again in front, with two shadows.
+        assert_eq!(jobs(TilePass::Foreground, None, Some(&backfore)), [(false, false)]);
+        assert_eq!(jobs(TilePass::Front, None, Some(&backfore)), [(false, true)]);
+        assert_eq!(jobs(TilePass::Shadow, None, Some(&backfore)), [(false, true), (false, false)]);
+    }
+    /// 5.63 DrawTile effects: wobble `140462eb5`, scroll `1404613a6`, glow `14045dfa9`,
+    /// wavy offset (OnRender m_sinPulse), achievement `14045f570`, effect 37 `1404631e9`.
+    #[test]
+    fn tile_effects_follow_563_drawtile() {
+        use std::time::Duration;
+        assert_eq!(super::wobble_scale(0, 0, 0), [0.9, 0.9]);
+        // 250 ms into the 1000 ms period: sin = 1.
+        let [sx, _] = super::wobble_scale(0, 0, 250);
+        assert!((sx - 1.1).abs() < 1e-5);
+        // Tile bytes shift the phase by 0x241·x + 0x173·y, wrapping at 256 tiles.
+        assert_eq!(super::wobble_scale(256, 0, 0), super::wobble_scale(0, 0, 0));
+        assert_ne!(super::wobble_scale(1, 0, 0), super::wobble_scale(0, 0, 0));
+        assert_eq!(super::scroll_offset(1000, 500), 16.);
+        assert_eq!(super::scroll_offset(-1000, 250), 24.);
+        assert_eq!(super::scroll_offset(0, 250), 0.);
+        // At tick 0 the glow pulse is 0.5: offsets (8, 8)·0.5·zoom rotated by 90° steps.
+        let copies = super::glow_copies(Duration::ZERO, 2.);
+        assert_eq!(copies[0], ([8., 8.], 2.5));
+        assert!((copies[1].0[0] + 8.).abs() < 1e-4 && (copies[1].0[1] - 8.).abs() < 1e-4);
+        assert_eq!(super::wavy_offset(Duration::ZERO, 2.), [0., 0.]);
+        let (world, db, _) = crate::avatar::tests::scene();
+        let mut tile = world.tiles[0].clone();
+        assert_eq!(super::achievement_cell(&tile), ("game/amorkolg.rttex", [15, 7]));
+        tile.extra = Some(crate::world::TileExtra::Known { kind: 10, bytes: vec![1, 0, 0, 0, 0x80 + 20] });
+        assert_eq!(super::achievement_cell(&tile), ("game/amorkasd.rttex", [4, 1]));
+        assert_eq!(super::flag_name(&tile), "us");
+        tile.foreground = 3394;
+        tile.extra = Some(crate::world::TileExtra::Known { kind: 33, bytes: vec![2, 0, b'f', b'i'] });
+        assert_eq!(super::flag_name(&tile), "fi");
+        // Effect 37 spins only while the effect timer runs, reversed by tile flag 0x20.
+        let item = crate::items::ItemInfo { visual_effect: 37, audio_volume: 1000, ..db.records[1].clone() };
+        tile.effect_timer = Duration::ZERO;
+        assert_eq!(super::tile_spin(&item, &tile, 0, Duration::from_millis(250), false), None);
+        tile.effect_timer = Duration::from_millis(900);
+        assert_eq!(super::tile_spin(&item, &tile, 0, Duration::from_millis(250), false), Some((90., 1.)));
+        tile.flags |= 0x20;
+        assert_eq!(super::tile_spin(&item, &tile, 0, Duration::from_millis(250), false), Some((270., 1.)));
+    }
+    /// 5.43 OnRender WR.c:10755: tinted water for enabled 5602 and 4658.
+    #[test]
+    fn water_texture_follows_543() {
+        let (world, _, _) = crate::avatar::tests::scene();
+        let mut tile = world.tiles[0].clone();
+        assert_eq!(super::water_texture(&tile), None);
+        tile.foreground = 5602;
+        assert_eq!(super::water_texture(&tile), None);
+        tile.flags = 0x40;
+        assert_eq!(super::water_texture(&tile), Some("game/darkbluewater.rttex"));
+        tile.foreground = 4658;
+        assert_eq!(super::water_texture(&tile), Some("game/greenwater.rttex"));
     }
     #[test]
     fn fire_overlay_follows_543_drawwater() {
@@ -1124,11 +1205,150 @@ pub fn target(
         .then_some(tile)
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 enum TilePass {
     Background,
     Shadow,
     Foreground,
+    /// 5.63 DrawTiles(1) after the avatars: flag-0x2000 and effect 26 foregrounds.
+    Front,
+}
+
+/// One DrawTile call of a pass for one cell: the layer, and DrawTile's `front` argument.
+#[derive(Clone, Copy, PartialEq, Debug)]
+struct TileJob {
+    background: bool,
+    front: bool,
+}
+
+/// The DrawTile calls a pass makes for one cell, in order. 5.63 OnRender `14046d1c0`:
+/// DrawBackgroundTiles (`140459980`) skips a background with item flag 0x2000 and fills it
+/// like an empty cell; the inlined shadow loop (`14046d8c5`/`912`/`95e`) shadows such a
+/// background, then an effect 26 foreground at its front frame, then every foreground;
+/// DrawTiles(0) (`140467fb0`, `140468600`) draws such a background before the foreground and
+/// skips flag-0x2000 foregrounds; DrawTiles(1) after the avatars draws them and effect 26.
+fn tile_jobs(pass: TilePass, background: Option<&ItemInfo>, foreground: Option<&ItemInfo>) -> [Option<TileJob>; 3] {
+    let bg_front = background.is_some_and(crate::tile_visuals::in_front);
+    let layer = |background, front| TileJob { background, front };
+    let mut jobs = Jobs::default();
+    match pass {
+        TilePass::Background => {
+            if background.is_some() && !bg_front {
+                jobs.push(layer(true, false));
+            }
+        }
+        TilePass::Shadow => {
+            if bg_front {
+                jobs.push(layer(true, false));
+            }
+            if let Some(item) = foreground {
+                if item.visual_effect == 26 {
+                    jobs.push(layer(false, true));
+                }
+                jobs.push(layer(false, false));
+            }
+        }
+        TilePass::Foreground => {
+            if bg_front {
+                jobs.push(layer(true, false));
+            }
+            if foreground.is_some_and(|item| !crate::tile_visuals::in_front(item)) {
+                jobs.push(layer(false, false));
+            }
+        }
+        TilePass::Front => {
+            if foreground.is_some_and(|item| crate::tile_visuals::in_front(item) || item.visual_effect == 26) {
+                jobs.push(layer(false, true));
+            }
+        }
+    }
+    jobs.0
+}
+
+#[derive(Default)]
+struct Jobs([Option<TileJob>; 3], usize);
+impl Jobs {
+    fn push(&mut self, job: TileJob) {
+        self.0[self.1] = Some(job);
+        self.1 += 1;
+    }
+}
+
+/// WorldRenderer::m_sinPulse (5.63 OnRender end, `14046d1c0`): 2·SinPulseByMS(2700) and
+/// 2·SinPulseByMS(1700) times the camera scale. DrawTile adds it to effect 9/10 tiles
+/// (`14045f52d`).
+fn wavy_offset(now: std::time::Duration, zoom: f32) -> [f32; 2] {
+    [2. * sin_pulse_by_ms(now, 2700.) * zoom, 2. * sin_pulse_by_ms(now, 1700.) * zoom]
+}
+
+/// SinPulseByCustomTimerMS (5.63 `140d0fa00`): sin(2π · (t mod period) / period).
+fn sin_pulse_custom(period: u32, t: u32) -> f32 {
+    ((t % period) as f32 / period as f32 * std::f32::consts::TAU).sin()
+}
+
+/// Effect 43 wobble (5.63 DrawTile `140462eb5`): per-axis scale factors, before the camera
+/// scale, from the tile's x/y bytes.
+fn wobble_scale(column: usize, row: usize, ms: u32) -> [f32; 2] {
+    let t = ms
+        .wrapping_add((column as u32 & 0xff).wrapping_mul(0x241))
+        .wrapping_add((row as u32 & 0xff).wrapping_mul(0x173));
+    [sin_pulse_custom(1000, t) * 0.2 + 0.9, sin_pulse_custom(800, t) * 0.2 + 0.9]
+}
+
+/// Effect 44 scroll (5.63 DrawTile `1404613a6`): source-rectangle y offset in texels. A
+/// positive frame interval scrolls down the sheet, a negative one the other way.
+fn scroll_offset(interval: i32, ms: u32) -> f32 {
+    if interval > 0 {
+        (ms % interval as u32) as f32 * 32. / interval as f32
+    } else if interval < 0 {
+        let period = interval.unsigned_abs();
+        32. - (ms % period) as f32 * 32. / period as f32
+    } else {
+        0.
+    }
+}
+
+/// RENDER_FX_GLOW (0x1000, ItemInfo +0x33c, items.dat v7 word): 5.63 DrawTile
+/// `14045dfa9`-`14045e142` draws four additive copies of the tile frame before it, colour
+/// 0x80808080, at g = SinGamePulseByMS(1000)·0.5 + 0.5. Copy i at angle i·90° moves by
+/// ((cos − sin)·8g, (cos + sin)·8g)·camera scale; its scale is g + camera scale.
+/// Returns (screen offset, size factor) per copy, before the camera position.
+fn glow_copies(now: std::time::Duration, zoom: f32) -> [([f32; 2], f32); 4] {
+    let g = sin_pulse_by_ms(now, 1000.) * 0.5 + 0.5;
+    std::array::from_fn(|i| {
+        let (sin, cos) = (i as f32 * std::f32::consts::FRAC_PI_2).sin_cos();
+        ([(cos - sin) * 8. * g * zoom, (cos + sin) * 8. * g * zoom], g + zoom)
+    })
+}
+
+fn glows(item: &ItemInfo) -> bool {
+    item.extension_v7.as_ref().is_some_and(|(fx, _)| fx & 0x1000 != 0)
+}
+
+/// Achievement block (action 0x28): 5.63 DrawTile `14045f570` reads the extra byte (0x7f
+/// without one); 0x80 and up use `game/amorkasd.rttex`, otherwise `game/amorkolg.rttex`, cell
+/// GetFramesFromAchievementID (`140438090`): (v % 16, v / 16) of v = id & 0x7f.
+fn achievement_cell(tile: &crate::world::Tile) -> (&'static str, [u32; 2]) {
+    let id = match &tile.extra {
+        Some(crate::world::TileExtra::Known { kind: 10, bytes }) => bytes.get(4).copied().unwrap_or(0x7f),
+        _ => 0x7f,
+    };
+    let sheet = if id >= 0x80 { "game/amorkasd.rttex" } else { "game/amorkolg.rttex" };
+    let v = u32::from(if id >= 0x80 { id - 0x80 } else { id });
+    (sheet, [v % 16, v / 16])
+}
+
+/// Flag block (action 74) texture: the extra's name for item 3394 (the only one that
+/// serializes one), otherwise the native default "us". 5.43 DrawTile WR.c:21143.
+fn flag_name(tile: &crate::world::Tile) -> String {
+    if tile.foreground == 3394
+        && let Some(crate::world::TileExtra::Known { kind: 33, bytes }) = &tile.extra
+        && let Some(len) = bytes.get(..2).map(|b| u16::from_le_bytes([b[0], b[1]]) as usize)
+        && let Some(name) = bytes.get(2..2 + len)
+    {
+        return String::from_utf8_lossy(name).into_owned();
+    }
+    "us".into()
 }
 const SHADOW: [u8; 4] = [0, 0, 0, 128];
 
@@ -1140,12 +1360,24 @@ const SHADOW: [u8; 4] = [0, 0, 0, 128];
 /// Effect 29 spins once per item frame interval (`+0x164`), reversed when mirrored; effects
 /// 40/41 tilt by a per-tile pseudo-random -5..4 degrees and draw 1.07x larger.
 /// Returns (degrees, scale).
-fn tile_spin(item: &crate::items::ItemInfo, index: usize, ms: u32, mirrored: bool) -> Option<(f32, f32)> {
+/// Effect 37 spins the same way while the tile's effect timer runs (Tile::GetEffectTimeLeft,
+/// 5.63 `140694e60`; DrawTile `1404631e9`), reversed also by tile flag 0x20.
+fn tile_spin(
+    item: &crate::items::ItemInfo,
+    tile: &crate::world::Tile,
+    index: usize,
+    now: std::time::Duration,
+    mirrored: bool,
+) -> Option<(f32, f32)> {
+    let ms = now.as_millis() as u32;
+    let spins = item.visual_effect == 29
+        || item.visual_effect == 37 && crate::hazards::remaining_ms(tile, now) > 0;
     match item.visual_effect {
-        29 => {
+        _ if spins => {
             let interval = u32::from(item.audio_volume).max(1);
             let degrees = (ms % interval) as f32 * 360. / interval as f32;
-            Some((if mirrored { 360. - degrees } else { degrees }, 1.))
+            let reverse = mirrored || item.visual_effect == 37 && tile.flags & 0x20 != 0;
+            Some((if reverse { 360. - degrees } else { degrees }, 1.))
         }
         40 | 41 => Some((crate::tile_visuals::random_tilt(index), 1.07)),
         _ => None,
@@ -1183,7 +1415,7 @@ fn tile_tint(pass: TilePass, flags: u16) -> [u8; 4] {
     // 140ac7080 (WR.c:17920) keeps the default 0xffffffff for backgrounds too: no dimming.
     let base = match pass {
         TilePass::Shadow => return SHADOW,
-        TilePass::Background | TilePass::Foreground => WHITE,
+        TilePass::Background | TilePass::Foreground | TilePass::Front => WHITE,
     };
     let Some(paint) = crate::tile_visuals::paint_color(flags) else {
         return base;
@@ -1257,6 +1489,17 @@ fn fire_overlay(world: &World, column: usize, row: usize, now: std::time::Durati
     let y = row as f32 * 32. + 3. * pulse(810) - 5. + pulse(0x54b - 25 * (index % 41)) + 16.;
     let frame = crate::tile_visuals::flag_frame(world, column as i32, row as i32, crate::tile_visuals::FIRE);
     Some(([x, y], frame))
+}
+
+/// 5.43 OnRender WR.c:10755 (5.63 OnRender water loop, surfaces at WorldRenderer +0x48 and
+/// +0x50 from the ctor): an enabled (tile flag 0x40) foreground 5602 tints its water dark
+/// blue and 4658 green. None keeps `game/water.rttex`.
+fn water_texture(tile: &crate::world::Tile) -> Option<&'static str> {
+    match tile.foreground {
+        0x15e2 if tile.flags & 0x40 != 0 => Some("game/darkbluewater.rttex"),
+        0x1232 if tile.flags & 0x40 != 0 => Some("game/greenwater.rttex"),
+        _ => None,
+    }
 }
 
 /// Active weather ID: the current override, else the world's base.
@@ -1588,9 +1831,19 @@ impl WorldRenderer {
             }
         }
         // Load independently of foreground IDs so a bucket update can reveal water.
-        for name in ["game/water.rttex", "game/fire.rttex"]
-            .into_iter()
+        // 5.63 WorldRenderer ctor: dark blue (+0x48) and green (+0x50) water; DrawTile's
+        // achievement sheets.
+        for name in [
+            "game/water.rttex",
+            "game/fire.rttex",
+            "game/darkbluewater.rttex",
+            "game/greenwater.rttex",
+            "game/amorkasd.rttex",
+            "game/amorkolg.rttex",
+        ]
+        .into_iter()
             .chain(crate::weather::textures(crate::weather::effective(world, active_weather(world))))
+            .chain(crate::avatar_render::OPTIONAL_ASSETS)
         {
             if self.textures.contains_key(name) {
                 continue;
@@ -1652,6 +1905,12 @@ impl WorldRenderer {
         }
         for object in &world.objects {
             load_once(object.item)?;
+        }
+        // Steam pipes draw from item 0xcbc's sheet (5.63 DrawTile `140466dd4`).
+        if db.records.len() > 0xcbc
+            && world.tiles.iter().any(|t| db.records.get(t.foreground as usize).is_some_and(|i| matches!(i.action, 69 | 71)))
+        {
+            let _ = load_once(0xcbc);
         }
         for id in crate::weather::items(world, active_weather(world)) {
             if (id as usize) < db.records.len() {
@@ -1783,7 +2042,7 @@ impl WorldRenderer {
                 res,
                 players.visual_time.as_secs_f32(),
                 self.sky.detail,
-                Some((&self.sky, camera.origin)),
+                Some((&self.sky, camera.origin, camera.zoom)),
             );
         }
         scene.fade(c);
@@ -1828,8 +2087,10 @@ impl WorldRenderer {
             let tile = &world.tiles[i];
             let id = tile.foreground;
             let item = &db.records[id as usize];
+            // Moving, scaled or rotated sprites may leave their cell partly uncovered.
             if id == 0
-                || matches!(item.action, 51 | 62)
+                || matches!(item.action, 35 | 40 | 51 | 62)
+                || matches!(item.visual_effect, 9 | 10 | 26 | 29 | 37 | 40 | 41 | 43 | 44)
                 || matches!(tile.extra, Some(crate::world::TileExtra::Tree(_)))
             {
                 continue;
@@ -1857,279 +2118,399 @@ impl WorldRenderer {
                 })
             })
         };
-        // Adjacent tiles commonly share one atlas. Keep this borrowed lookup local
-        // to the draw so world changes and texture reloads never need invalidation.
-        let mut last_id = 0;
-        let mut atlas = None;
-        let mut path = String::new();
-        for pass in [TilePass::Background, TilePass::Shadow, TilePass::Foreground] {
-            let background = pass == TilePass::Background;
+        // Weather 34 (Background_Blocks) item, tiled into empty background cells.
+        let blocks = scene.blocks_item(weather).and_then(|item| {
+            let path = format!("game/{}", String::from_utf8_lossy(&item.texture));
+            Some((item, self.textures.get(&path)?))
+        });
+        let now = players.visual_time;
+        let ms = now.as_millis() as u32;
+        let wave = wavy_offset(now, scale);
+        let steam_sheet = db
+            .records
+            .get(0xcbc)
+            .and_then(|item| self.textures.get(&format!("game/{}", String::from_utf8_lossy(&item.texture))));
+        // One closure per pass so the front pass after the avatars shares DrawTile.
+        let draw_tiles = |c: &mut Canvas, pass: TilePass| {
             let shadow = pass == TilePass::Shadow;
-            // Windows 1402a8484 skips every shadow at reduced detail.
-            if shadow && self.sky.detail <= 0.5 {
-                continue;
-            }
-            if shadow {
-                crate::dropped_items::draw(
-                    c,
-                    res,
-                    &self.textures,
-                    world,
-                    db,
-                    &camera,
-                    players.visual_time,
-                    true,
-                );
-            }
-            if pass == TilePass::Foreground && self.sky.detail > 0.5 {
-                // Native world pass1402a8484 draws manager shadow slot+8 before foreground tiles.
-                for player in players.actors.values().filter(|p| !p.invisible || p.local) {
-                    crate::avatar_render::draw_pass(
-                        c,
-                        &self.textures,
-                        &camera,
-                        player,
-                        db,
-                        true,
-                        players.visual_time,
-                    );
-                }
-            }
+            // Adjacent tiles commonly share one atlas. Keep this borrowed lookup local
+            // to the draw so world changes and texture reloads never need invalidation.
+            let mut last_id = 0;
+            let mut atlas = None;
+            let mut path = String::new();
             for row in y0..y1 {
                 for column in x0..x1 {
                     let i = row * world.width as usize + column;
                     let tile = &world.tiles[i];
-                    let id = if background {
-                        tile.background
-                    } else {
-                        tile.foreground
-                    };
-                    if id == 0 {
-                        if pass == TilePass::Foreground {
-                            if let Some((player, places_background)) = placement {
-                                let tx = column as f32 * 32.;
-                                let ty = row as f32 * 32.;
-                                let within = tx + 32. > player.position[0] - 64.
-                                    && tx < player.position[0] + player.size[0] + 64.
-                                    && ty + 32. > player.position[1] - 64.
-                                    && ty < player.position[1] + player.size[1] + 64.;
-                                let overlaps = tx + 32. > player.position[0]
-                                    && tx < player.position[0] + player.size[0]
-                                    && ty + 32. > player.position[1]
-                                    && ty < player.position[1] + player.size[1];
-                                if within
-                                    && !overlaps
-                                    && (!places_background || tile.background == 0)
-                                {
-                                    let [gx, gy] = camera.project([tx, ty]);
-                                    c.blit(
-                                        res.tex("game/tile_grid_overlay.rttex"),
+                    let layer = |id: u16| (id != 0).then(|| &db.records[id as usize]);
+                    let (bg_item, fg_item) = (layer(tile.background), layer(tile.foreground));
+                    // 5.43 DrawBackgroundTiles 140ac2c60 (5.63 `140459980`): weather 34 fills
+                    // cells whose background is empty or has item flag 0x2000. The music-note
+                    // exception for locked worlds is not reproduced.
+                    if pass == TilePass::Background
+                        && !bg_item.is_some_and(|b| !crate::tile_visuals::in_front(b))
+                        && let Some((item, texture)) = blocks
+                        && !hidden(column, row, [-1, 1], [-1, 1])
+                    {
+                        let columns = (texture.original_width / 32).max(1);
+                        let linear = crate::tile_visuals::blocks_frame(item, columns, i, ms);
+                        let [x, y] = camera.project([column as f32 * 32., row as f32 * 32.]);
+                        c.blit(
+                            texture,
+                            Rect {
+                                x: (linear % columns) as f32 * 32.,
+                                y: (linear / columns) as f32 * 32.,
+                                w: 32.,
+                                h: 32.,
+                            },
+                            Rect { x, y, w: size, h: size },
+                            tile_tint(TilePass::Background, tile.flags),
+                            false,
+                        );
+                    }
+                    if pass == TilePass::Foreground && tile.foreground == 0 {
+                        if let Some((player, places_background)) = placement {
+                            let tx = column as f32 * 32.;
+                            let ty = row as f32 * 32.;
+                            let within = tx + 32. > player.position[0] - 64.
+                                && tx < player.position[0] + player.size[0] + 64.
+                                && ty + 32. > player.position[1] - 64.
+                                && ty < player.position[1] + player.size[1] + 64.;
+                            let overlaps = tx + 32. > player.position[0]
+                                && tx < player.position[0] + player.size[0]
+                                && ty + 32. > player.position[1]
+                                && ty < player.position[1] + player.size[1];
+                            if within && !overlaps && (!places_background || tile.background == 0) {
+                                let [gx, gy] = camera.project([tx, ty]);
+                                c.blit(
+                                    res.tex("game/tile_grid_overlay.rttex"),
+                                    Rect { x: 32., y: 0., w: 32., h: 32. },
+                                    Rect { x: gx, y: gy, w: size, h: size },
+                                    [255, 255, 255, 50],
+                                    false,
+                                );
+                            }
+                        }
+                    }
+                    for job in tile_jobs(pass, bg_item, fg_item).into_iter().flatten() {
+                        let background = job.background;
+                        let id = if background { tile.background } else { tile.foreground };
+                        // Fractional zooms let a sprite bleed one pixel into its neighbours.
+                        if pass == TilePass::Background && hidden(column, row, [-1, 1], [-1, 1])
+                            || shadow && hidden(column, row, [-1, 0], [0, 1])
+                        {
+                            continue;
+                        }
+                        // 1402aeac8 redraws each foreground sprite in half-black, down and to the left.
+                        let offset = if shadow { 4. } else { 0. };
+                        let [x, y] = camera
+                            .project([column as f32 * 32. - offset, row as f32 * 32. + offset]);
+                        if x + size < 0. || y + size < 0. || x > w || y > h {
+                            continue;
+                        }
+                        let item = &db.records[id as usize];
+                        if !background {
+                            if let Some(crate::world::TileExtra::Tree(tree)) = &tile.extra {
+                                self.draw_tree(c, db, item, tile, tree, x, y, scale, shadow);
+                                continue;
+                            }
+                        }
+                        // Trees draw their shadow directly; other tiles go through DrawTile.
+                        if shadow && !crate::tile_visuals::casts_shadow(item) {
+                            continue;
+                        }
+                        if last_id != id {
+                            path.clear();
+                            path.push_str("game/");
+                            path.push_str(&String::from_utf8_lossy(&item.texture));
+                            atlas = self.textures.get(&path);
+                            last_id = id;
+                        }
+                        // The effect 26 front copy only repeats the sprite.
+                        let main = !(job.front && !crate::tile_visuals::in_front(item));
+                        let vending = if !background && !shadow && main && item.action == 62 {
+                            tile.vending()
+                        } else {
+                            None
+                        };
+                        // DrawTile adds m_sinPulse to wavy tiles (5.63 `14045f52d`).
+                        let [tx, ty] = if matches!(item.visual_effect, 9 | 10) {
+                            [x + wave[0], y + wave[1]]
+                        } else {
+                            [x, y]
+                        };
+                        let flipped = !background && crate::tile_visuals::mirrored(world, db, i);
+                        let mut tint = tile_tint(pass, tile.flags);
+                        if let (Some(texture), Some(state)) = (atlas, vending) {
+                            self.draw_vending(c, db, texture, item, state, Rect { x, y, w: size, h: size });
+                        } else if let Some(texture) = atlas {
+                            let mut frame = sprite(i, background);
+                            // Native frame offsets are linear indices into this atlas.
+                            let columns = (texture.original_width / 32).max(1);
+                            // 5.63 DrawTile: effect 26 foregrounds draw the row below behind the
+                            // players; the base frame is drawn again in the front pass.
+                            if !background && item.visual_effect == 26 && !job.front {
+                                frame[0] += columns;
+                            }
+                            frame[1] += frame[0] / columns;
+                            frame[0] %= columns;
+                            // 5.63 DrawTile 14045da90, action 0x33: scale n / 2000 * 1.7 + 0.3,
+                            // bottom-centre pivot at tile + (16, 32); the count is not capped.
+                            let edge = if !background && item.action == 51 {
+                                size * egg_scale(tile.egg_size().unwrap_or(0))
+                            } else {
+                                size
+                            };
+                            let src = Rect {
+                                x: frame[0] as f32 * 32.,
+                                y: frame[1] as f32 * 32.,
+                                w: 32.,
+                                h: 32.,
+                            };
+                            if background && id == FLICKER_BACKGROUND {
+                                tint = background_flicker(tint, &self.screen_color);
+                            }
+                            // 5.63 DrawTile default colour: effect 36 takes the overlay colour of
+                            // item id + 1 (its seed); paint (0xe000) still wins.
+                            if !shadow
+                                && item.visual_effect == 36
+                                && tile.flags & 0xe000 == 0
+                                && let Some(seed) = db.records.get(id as usize + 1)
+                            {
+                                let colour = crate::tile_visuals::item_color(seed.seed_overlay_color);
+                                tint = std::array::from_fn(|k| {
+                                    (u16::from(tint[k]) * u16::from(colour[k]) / 255) as u8
+                                });
+                            }
+                            if !shadow && item.visual_effect == 25 {
+                                tint = crate::tile_visuals::rainbow_color(column as u32, row as u32, now);
+                            }
+                            // Glow copies go first, additive (5.63 `14045dfa9`). Assumed absent
+                            // from the shadow call, whose colour it would not use.
+                            if !shadow && glows(item) {
+                                let additive = std::mem::replace(&mut c.additive, true);
+                                for ([dx, dy], k) in glow_copies(now, scale) {
+                                    c.blit_oriented(
+                                        texture,
+                                        src,
+                                        Rect { x: tx + dx, y: ty + dy, w: 32. * k, h: 32. * k },
+                                        [128, 128, 128, 128],
+                                        true,
+                                        flipped,
+                                    );
+                                }
+                                c.additive = additive;
+                            }
+                            let centre = [tx + size * 0.5, ty + size * 0.5];
+                            if !background && item.action == 40 {
+                                // Achievement block: its own sheet, then DrawTile returns.
+                                let (sheet, cell) = achievement_cell(tile);
+                                if let Some(t) = self.textures.get(sheet) {
+                                    c.blit_oriented(
+                                        t,
+                                        Rect { x: cell[0] as f32 * 32., y: cell[1] as f32 * 32., w: 32., h: 32. },
+                                        Rect { x: tx, y: ty, w: size, h: size },
+                                        tint,
+                                        false,
+                                        flipped,
+                                    );
+                                }
+                            } else if !background && item.action == 35 {
+                                // Pinata (5.63 `14045f83a`): rocks by SinPulseByMS(2000)·10 degrees
+                                // and shrinks as it is hit, centred at pos + 16·scale.
+                                let health = match item.break_hits {
+                                    0 => 1.,
+                                    hits => 1. - f32::from(tile.damage.amount.min(hits)) / f32::from(hits),
+                                };
+                                let k = (1.9 - health) * scale;
+                                let pivot = [tx + 16. * k, ty + 16. * k];
+                                c.blit_rotated(
+                                    texture,
+                                    src,
+                                    Rect { x: pivot[0] - 16. * k, y: pivot[1] - 16. * k, w: 32. * k, h: 32. * k },
+                                    tint,
+                                    flipped,
+                                    sin_pulse_by_ms(now, 2000.) * 10.,
+                                    pivot,
+                                );
+                            } else if item.visual_effect == 44 {
+                                // Scroll: an additive section sliding down the sheet.
+                                let additive = std::mem::replace(&mut c.additive, true);
+                                let off = scroll_offset(item.audio_volume as i32, ms);
+                                c.blit_oriented(
+                                    texture,
+                                    Rect { y: src.y + off, ..src },
+                                    Rect { x: tx, y: ty, w: size, h: size },
+                                    tint,
+                                    false,
+                                    flipped,
+                                );
+                                c.additive = additive;
+                            } else if item.visual_effect == 43 {
+                                let [sx, sy] = wobble_scale(column, row, ms).map(|k| k * scale);
+                                c.blit(
+                                    texture,
+                                    src,
+                                    Rect {
+                                        x: centre[0] - 16. * sx,
+                                        y: centre[1] - 16. * sy,
+                                        w: 32. * sx,
+                                        h: 32. * sy,
+                                    },
+                                    tint,
+                                    false,
+                                );
+                            } else {
+                                match tile_spin(item, tile, i, now, flipped) {
+                                    Some((degrees, grow)) => c.blit_rotated(
+                                        texture,
+                                        src,
                                         Rect {
-                                            x: 32.,
-                                            y: 0.,
+                                            x: centre[0] - size * grow * 0.5,
+                                            y: centre[1] - size * grow * 0.5,
+                                            w: size * grow,
+                                            h: size * grow,
+                                        },
+                                        tint,
+                                        flipped,
+                                        degrees,
+                                        centre,
+                                    ),
+                                    None => c.blit_oriented(
+                                        texture,
+                                        src,
+                                        Rect {
+                                            x: tx + (size - edge) * 0.5,
+                                            y: ty + size - edge,
+                                            w: edge,
+                                            h: edge,
+                                        },
+                                        tint,
+                                        false,
+                                        flipped,
+                                    ),
+                                }
+                                if !shadow
+                                    && let Some((layer, alpha)) =
+                                        pulse_layer(item, sprite(i, background), columns, column, row, ms)
+                                {
+                                    c.blit_oriented(
+                                        texture,
+                                        Rect {
+                                            x: (layer % columns) as f32 * 32.,
+                                            y: (layer / columns) as f32 * 32.,
                                             w: 32.,
                                             h: 32.,
                                         },
-                                        Rect {
-                                            x: gx,
-                                            y: gy,
-                                            w: size,
-                                            h: size,
-                                        },
-                                        [255, 255, 255, 50],
+                                        Rect { x: tx, y: ty, w: size, h: size },
+                                        [255, 255, 255, alpha],
                                         false,
+                                        flipped,
                                     );
                                 }
                             }
+                            if !background
+                                && let Some([column, row]) = crate::hazards::spill_frame(tile, now)
+                            {
+                                c.blit(
+                                    texture,
+                                    Rect { x: column as f32 * 32., y: row as f32 * 32., w: 32., h: 32. },
+                                    Rect { x, y: y + size, w: size, h: size },
+                                    if shadow { SHADOW } else { WHITE },
+                                    false,
+                                );
+                            }
                         }
-                        continue;
-                    }
-                    // Fractional zooms let a sprite bleed one pixel into its neighbours.
-                    if background && hidden(column, row, [-1, 1], [-1, 1])
-                        || shadow && hidden(column, row, [-1, 0], [0, 1])
-                    {
-                        continue;
-                    }
-                    // 1402aeac8 redraws each foreground sprite in half-black, down and to the left.
-                    let offset = if shadow { 4. } else { 0. };
-                    let [x, y] = camera
-                        .project([column as f32 * 32. - offset, row as f32 * 32. + offset]);
-                    if x + size < 0. || y + size < 0. || x > w || y > h {
-                        continue;
-                    }
-                    let item = &db.records[id as usize];
-                    if !background {
-                        if let Some(crate::world::TileExtra::Tree(tree)) = &tile.extra {
-                            self.draw_tree(c, db, item, tile, tree, x, y, scale, shadow);
+                        // Steam pipes over steampunk blocks and organs (5.63 `140466dd4`).
+                        if !background
+                            && matches!(item.action, 69 | 71)
+                            && let Some(sheet) = steam_sheet
+                        {
+                            let v = u32::from(crate::tile_visuals::steampunk_visual(
+                                world,
+                                db,
+                                column as i32,
+                                row as i32,
+                            ));
+                            let columns = (sheet.original_width / 32).max(1);
+                            c.blit(
+                                sheet,
+                                Rect {
+                                    x: ((v % 8 + 8) % columns) as f32 * 32.,
+                                    y: (v / 8) as f32 * 32.,
+                                    w: 32.,
+                                    h: 32.,
+                                },
+                                Rect { x: tx, y: ty, w: size, h: size },
+                                tint,
+                                false,
+                            );
+                        }
+                        if shadow || !main {
                             continue;
                         }
-                    }
-                    // Trees draw their shadow directly; other tiles go through DrawTile.
-                    if shadow && !crate::tile_visuals::casts_shadow(item) {
-                        continue;
-                    }
-                    if last_id != id {
-                        path.clear();
-                        path.push_str("game/");
-                        path.push_str(&String::from_utf8_lossy(&item.texture));
-                        atlas = self.textures.get(&path);
-                        last_id = id;
-                    }
-                    let vending = if pass == TilePass::Foreground && item.action == 62 {
-                        tile.vending()
-                    } else {
-                        None
-                    };
-                    if let (Some(texture), Some(state)) = (atlas, vending) {
-                        self.draw_vending(c, db, texture, item, state, Rect { x, y, w: size, h: size });
-                    } else if let Some(texture) = atlas {
-                        let mut frame = sprite(i, background);
-                        // Native frame offsets are linear indices into this atlas.
-                        let columns = (texture.original_width / 32).max(1);
-                        // 5.63 DrawTile: effect 26 foregrounds draw the row below behind the
-                        // players; the base frame is drawn again in the front pass.
-                        if !background && item.visual_effect == 26 {
-                            frame[0] += columns;
-                        }
-                        frame[1] += frame[0] / columns;
-                        frame[0] %= columns;
-                        // 5.63 DrawTile 14045da90, action 0x33: scale n / 2000 * 1.7 + 0.3,
-                        // bottom-centre pivot at tile + (16, 32); the count is not capped.
-                        let edge = if !background && item.action == 51 {
-                            size * egg_scale(tile.egg_size().unwrap_or(0))
-                        } else {
-                            size
-                        };
-                        let flipped = !background && crate::tile_visuals::mirrored(world, db, i);
-                        let src = Rect {
-                            x: frame[0] as f32 * 32.,
-                            y: frame[1] as f32 * 32.,
-                            w: 32.,
-                            h: 32.,
-                        };
-                        let mut tint = tile_tint(pass, tile.flags);
-                        if background && id == FLICKER_BACKGROUND {
-                            tint = background_flicker(tint, &self.screen_color);
-                        }
-                        // 5.63 DrawTile default colour: effect 36 takes the overlay colour of
-                        // item id + 1 (its seed); paint (0xe000) still wins.
-                        if !shadow
-                            && item.visual_effect == 36
-                            && tile.flags & 0xe000 == 0
-                            && let Some(seed) = db.records.get(id as usize + 1)
-                        {
-                            let colour = crate::tile_visuals::item_color(seed.seed_overlay_color);
-                            tint = std::array::from_fn(|k| {
-                                (u16::from(tint[k]) * u16::from(colour[k]) / 255) as u8
-                            });
-                        }
-                        if !shadow && item.visual_effect == 25 {
-                            tint = crate::tile_visuals::rainbow_color(
-                                column as u32,
-                                row as u32,
-                                players.visual_time,
-                            );
-                        }
-                        let ms = players.visual_time.as_millis() as u32;
-                        let centre = [x + size * 0.5, y + size * 0.5];
-                        match tile_spin(item, i, ms, flipped) {
-                            Some((degrees, grow)) => c.blit_rotated(
-                                texture,
-                                src,
-                                Rect {
-                                    x: centre[0] - size * grow * 0.5,
-                                    y: centre[1] - size * grow * 0.5,
-                                    w: size * grow,
-                                    h: size * grow,
-                                },
-                                tint,
-                                flipped,
-                                degrees,
-                                centre,
-                            ),
-                            None => c.blit(
-                                texture,
-                                src,
-                                Rect {
-                                    x: x + (size - edge) * 0.5,
-                                    y: y + size - edge,
-                                    w: edge,
-                                    h: edge,
-                                },
-                                tint,
-                                flipped,
-                            ),
-                        }
-                        if !shadow
-                            && let Some((layer, alpha)) =
-                                pulse_layer(item, sprite(i, background), columns, column, row, ms)
-                        {
-                            c.blit(
-                                texture,
-                                Rect {
-                                    x: (layer % columns) as f32 * 32.,
-                                    y: (layer / columns) as f32 * 32.,
-                                    w: 32.,
-                                    h: 32.,
-                                },
-                                Rect { x, y, w: size, h: size },
-                                [255, 255, 255, alpha],
-                                flipped,
-                            );
-                        }
+                        // Flag block (5.43 DrawTile WR.c:21143): the country flag, offset by
+                        // (12, 3), or (4, 3) when flipped, at its own size. 5.43 only,
+                        // unverified in 5.63.
                         if !background
-                            && let Some([column, row]) = crate::hazards::spill_frame(tile, players.visual_time)
+                            && item.action == 74
+                            && tile.extra.is_some()
+                            && let Some(flag) = res.textures.get(&format!("interface/flags/{}.rttex", flag_name(tile)))
                         {
+                            let dx = if tile.flags & 0x20 != 0 { 4. } else { 12. };
                             c.blit(
-                                texture,
-                                Rect { x: column as f32 * 32., y: row as f32 * 32., w: 32., h: 32. },
-                                Rect { x, y: y + size, w: size, h: size },
-                                if shadow { SHADOW } else { WHITE },
+                                flag,
+                                Rect {
+                                    x: 0.,
+                                    y: 0.,
+                                    w: flag.original_width as f32,
+                                    h: flag.original_height as f32,
+                                },
+                                Rect {
+                                    x: tx + dx * scale,
+                                    y: ty + 3. * scale,
+                                    w: flag.original_width as f32 * scale,
+                                    h: flag.original_height as f32 * scale,
+                                },
+                                WHITE,
                                 false,
                             );
                         }
-                    }
-                    if shadow {
-                        continue;
-                    }
-                    if !background && vending.is_none() && let Some(extra) = &tile.extra {
-                        self.draw_contents(c, db, extra, Rect { x, y, w: size, h: size });
-                    }
-                    // Damage belongs to foreground when present, otherwise background.
-                    if (!background || tile.foreground == 0) && item.action != 35 {
-                        if let Some(frame) = tile.damage.crack_frame(item.break_hits) {
-                            c.blit(
-                                res.tex("game/crack.rttex"),
-                                Rect {
-                                    x: frame as f32 * 32.,
-                                    y: 0.,
-                                    w: 32.,
-                                    h: 32.,
-                                },
-                                Rect {
-                                    x,
-                                    y,
-                                    w: size,
-                                    h: size,
-                                },
-                                [255, 255, 255, 128],
-                                false,
-                            );
+                        if !background && vending.is_none() && let Some(extra) = &tile.extra {
+                            self.draw_contents(c, db, extra, Rect { x, y, w: size, h: size });
+                        }
+                        // Damage belongs to foreground when present, otherwise background.
+                        if (!background || tile.foreground == 0) && item.action != 35 {
+                            if let Some(frame) = tile.damage.crack_frame(item.break_hits) {
+                                c.blit(
+                                    res.tex("game/crack.rttex"),
+                                    Rect { x: frame as f32 * 32., y: 0., w: 32., h: 32. },
+                                    Rect { x, y, w: size, h: size },
+                                    [255, 255, 255, 128],
+                                    false,
+                                );
+                            }
                         }
                     }
                 }
             }
+        };
+        for pass in [TilePass::Background, TilePass::Shadow, TilePass::Foreground] {
+            // Windows 1402a8484 skips every shadow at reduced detail.
+            if pass == TilePass::Shadow && self.sky.detail <= 0.5 {
+                continue;
+            }
+            if pass == TilePass::Shadow {
+                crate::dropped_items::draw(c, res, &self.textures, world, db, &camera, now, true);
+            }
+            if pass == TilePass::Foreground && self.sky.detail > 0.5 {
+                // Native world pass1402a8484 draws manager shadow slot+8 before foreground tiles.
+                for player in players.actors.values().filter(|p| !p.invisible || p.local) {
+                    crate::avatar_render::draw_pass(c, &self.textures, &camera, player, db, true, now);
+                }
+            }
+            draw_tiles(c, pass);
         }
-        crate::dropped_items::draw(
-            c,
-            res,
-            &self.textures,
-            world,
-            db,
-            &camera,
-            players.visual_time,
-            false,
-        );
         if !hud.menu_open {
             if let Some(player) = players.local() {
                 for index in wrench_marker_indices(world, db, player, inventory.selected) {
@@ -2171,46 +2552,26 @@ impl WorldRenderer {
                 players.visual_time,
             );
         }
-        // 5.63 DrawTiles(1) (`140467fb0`) after the avatars: effect 26 foregrounds at their
-        // base frame, in front of players.
-        for row in y0..y1 {
-            for column in x0..x1 {
-                let i = row * world.width as usize + column;
-                let tile = &world.tiles[i];
-                let item = &db.records[tile.foreground as usize];
-                if tile.foreground == 0 || item.visual_effect != 26 {
-                    continue;
-                }
-                let path = format!("game/{}", String::from_utf8_lossy(&item.texture));
-                let Some(texture) = self.textures.get(&path) else {
-                    continue;
-                };
-                let columns = (texture.original_width / 32).max(1);
-                let frame = sprite(i, false);
-                let linear = frame[1] * columns + frame[0];
-                let [x, y] = camera.project([column as f32 * 32., row as f32 * 32.]);
-                c.blit(
-                    texture,
-                    Rect {
-                        x: (linear % columns) as f32 * 32.,
-                        y: (linear / columns) as f32 * 32.,
-                        w: 32.,
-                        h: 32.,
-                    },
-                    Rect { x, y, w: size, h: size },
-                    tile_tint(TilePass::Foreground, tile.flags),
-                    crate::tile_visuals::mirrored(world, db, i),
-                );
-            }
-        }
+        // 5.63 DrawTiles(1) (`140467fb0`, OnRender `14046df25`) after the avatars: flag-0x2000
+        // and effect 26 foregrounds, in front of players.
+        draw_tiles(c, TilePass::Front);
+        // 5.63 OnRender draws DrawObjects (`140a0cee0`, dropped items) after DrawTiles(1) and
+        // the robots, so drops cover players and front tiles.
+        crate::dropped_items::draw(c, res, &self.textures, world, db, &camera, now, false);
+        // Then m_pBackground->RenderForeground (`14046e04f`): snow, fog and ferns cover the
+        // world, before water, fire and lock outlines; labels and the HUD stay legible.
+        scene.render(c, weather, true);
         // Water covers submerged bodies, while player labels and prompts remain legible.
-        if let Some(water) = self.textures.get("game/water.rttex") {
+        if let Some(plain) = self.textures.get("game/water.rttex") {
             for row in y0..y1 {
                 for column in x0..x1 {
                     let tile = &world.tiles[row * world.width as usize + column];
                     if tile.flags & crate::tile_visuals::WATER == 0 {
                         continue;
                     }
+                    let water = water_texture(tile)
+                        .and_then(|name| self.textures.get(name))
+                        .unwrap_or(plain);
                     let frame = crate::tile_visuals::water_frame(world, column as i32, row as i32);
                     let [x, y] = camera.project([column as f32 * 32., row as f32 * 32.]);
                     c.blit(
@@ -2262,8 +2623,6 @@ impl WorldRenderer {
                 false,
             );
         }
-        // Snow, fog and ferns cover the world, while labels and the HUD stay legible.
-        scene.render(c, weather, true);
         for player in players.actors.values() {
             if (player.invisible && !player.local) || (player.dead && player.pose.death_time > 1.) {
                 continue;
@@ -2359,7 +2718,7 @@ impl WorldRenderer {
                 let ty = ((player.position[1] + player.size[1] * 0.5) / 32.).floor() as i32;
                 if let Ok(index) = crate::interaction::index(world, [tx, ty]) {
                     if let Some(prompt) = tile_prompt::underfoot(
-                        world, index, db, player.user_id, players.visual_time,
+                        world, index, db, player.user_id, players.visual_time, player.state[0],
                     ) {
                         let anchor = camera.project([tx as f32 * 32. + 16., ty as f32 * 32.]);
                         prompt.draw(c, res, anchor, scale);

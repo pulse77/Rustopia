@@ -95,6 +95,20 @@ pub struct Player {
     drop_jump_ready: bool,
     /// The drop jump was spent: gravity x15 until the avatar lands again (+0x1ba).
     drop_jump_falling: bool,
+    /// Game packet 45 bit 1 (5.63 avatar+0x1b2, 5.43 `m_HasDoubleTapDashMove`): two taps
+    /// of a direction key within 0.5 s dash at 700 px/s for 250 ms.
+    pub double_tap_dash: bool,
+    dash: DoubleTap,
+    /// Down key (5.43 `m_bDownKeyDown`, 5.63 +0x1a8), set by the caller for the local
+    /// avatar. A ghost holding it sinks through floors.
+    pub down_key: bool,
+    /// Game ticks this avatar has run, in whole milliseconds (`GetTick`).
+    clock_ms: u64,
+    /// Direction keys (left, right) last update, when each went down
+    /// (`AntiFarmTimer::OnUse`), and whether the 16 s rule has released it.
+    keys_held: [bool; 2],
+    key_pressed_at: [u64; 2],
+    key_released: [bool; 2],
     /// Seconds jump was held at rest, at most 1 (5.63 avatar+0xc8, ProcessJumpKey 140517ee0).
     jump_charge: f32,
     /// Launch direction while rising from a Slingshot Block (5.63 avatar+0xe3/+0xe4).
@@ -122,11 +136,12 @@ pub struct Player {
     pub controls: controls::Controls,
     /// Air jumps from `controls.air_jumps` left until the next landing.
     bonus_jumps: u8,
-    /// Jumps started in mid-air since the last landing that no worn item or
-    /// reset block granted (5.60 avatar+0xc0).
+    /// Jumps since the last landing (5.63 avatar+0xd0, 5.43 `m_jumpsSinceLastGround`):
+    /// every lifting jump counts; a weak jump, an active Gravity Jammer, tile 6748 or
+    /// grabbing a climbing wall resets it.
     air_jump_run: u8,
-    /// Most such jumps between two landings since this avatar spawned (5.60
-    /// avatar+0xcc). The ping reply reports it.
+    /// Most jumps between two landings since this avatar spawned (5.63 avatar+0xdc,
+    /// `m_maxJumpsSinceLastGround`). The ping reply reports it.
     pub air_jump_record: u8,
     hand_tile: [i32; 2],
     hand_item: u16,
@@ -171,14 +186,15 @@ const SLINGSHOT_SCALE: f32 = 1.5;
 impl Player {
     // Windows 1402468c8, Android 00a9d4a0. Spawning with a back item alone
     // does not grant any abilities. Landing re-arms bit 1 (140242268).
-    /// Game packet 45 (5.63 setter 140521790): bit 0 enables charged jumps, bit 2 the drop
-    /// jump. Bit 1 (avatar+0x1b2) is kept in the native object but not modelled here.
-    /// Clearing bit 2 leaves an already granted drop jump in place, as native does.
+    /// Game packet 45 (5.63 setter 140521750): bit 0 enables charged jumps, bit 1 the
+    /// double-tap dash (+0x1b2, read only by ProcessDoubleTapInput 140517520), bit 2 the
+    /// drop jump. Clearing bit 2 leaves an already granted drop jump in place, as native does.
     pub fn apply_jump_flags(&mut self, flags: u8) {
         self.charge_jump = flags & 1 != 0;
         if !self.charge_jump {
             self.jump_charge = 0.;
         }
+        self.double_tap_dash = flags & 2 != 0;
         self.drop_jump = flags & 4 != 0;
     }
 
@@ -193,6 +209,12 @@ impl Player {
         self.drop_jump = false;
         self.drop_jump_ready = false;
         self.drop_jump_falling = false;
+        // The same range holds the dash flag (+0x1b2), the dash in progress (+0x1b3), its
+        // tick (+0x1b4) and the tap flag (+0x1bb); the tap timers (+0x1bc..) survive.
+        self.double_tap_dash = false;
+        self.dash.performing = false;
+        self.dash.tick = None;
+        self.dash.key_tap = false;
         // 140521790: when gravity turns from positive to negative, an upward velocity
         // (avatar +0xfc, the y half of the +0xec/+0xfc pair) is zeroed.
         let gravity = self.movement.map_or(1000., |m| m.gravity);
@@ -271,6 +293,13 @@ impl Player {
             drop_jump: false,
             drop_jump_ready: false,
             drop_jump_falling: false,
+            double_tap_dash: false,
+            dash: DoubleTap::default(),
+            down_key: false,
+            clock_ms: 0,
+            keys_held: [false; 2],
+            key_pressed_at: [0; 2],
+            key_released: [false; 2],
             jump_charge: 0.,
             slingshot: None,
             jelly: 0.,
@@ -428,6 +457,8 @@ impl Player {
             return;
         }
         self.hurt_flash = 0.4;
+        // OnDamage (5.43 140a2dc60) also starts the ouch pose (action 7).
+        self.pose.damaged(hurt == Hurt::Fire);
         if hurt == Hurt::Fire {
             self.sound("audio/burn.wav");
         } else {
@@ -570,8 +601,10 @@ impl Player {
                 && self.velocity[1] >= 0.
                 && swimming::climbs(items, &self.clothing, self.state[1])
             {
+                // 5.63 140512fb3 also clears the jump count (+0xd0).
                 self.velocity = [0.; 2];
                 self.grounded = true;
+                self.air_jump_run = 0;
             }
         }
         Ok(true)
@@ -692,7 +725,7 @@ impl Player {
     ) -> Result<(), String> {
         self.hurt_flash = (self.hurt_flash - dt.max(0.)).max(0.);
         self.pose.clock = now.as_millis() as u64;
-        if self.dead {
+        if self.dead && !self.local {
             self.animate(false, dt.max(0.));
             return Ok(());
         }
@@ -737,22 +770,39 @@ impl Player {
                     self.facing_left = end.flags & 0x10 != 0;
                 }
             }
-        } else if !self.frozen || self.controls.surfaces.ignore_freeze {
+        } else {
+            // 5.63 NetAvatar::OnUpdate 140514940 gates on the freeze state (+0x140): state 1
+            // stops everything; state 2 (dead, or frozen with gravity) keeps ProcessFloor
+            // (14051520c), gravity and drag (NetControllerLocal::OnUpdate 140531c5f) and the
+            // move (140515e8a) running, while input, contact and jumps need state 0
+            // (140515738, 140531b0a). A dead avatar never takes input again before respawn.
+            let freeze = if self.dead {
+                if self.freeze_state == 1 { 1 } else { 2 }
+            } else if self.controls.surfaces.ignore_freeze {
+                0
+            } else {
+                self.freeze_state
+            };
+            if freeze == 1 {
+                let wet = swimming::center_tile(world, self).is_some_and(|t| t.flags & crate::tile_visuals::WATER != 0);
+                self.cross_water(wet, dt);
+                self.animate(self.grounded && self.velocity[1] >= 0., dt);
+                return Ok(());
+            }
             let controls = self.controls;
             let tuning = controls.tuning;
-            if let Some(speed) = controls.fly {
+            if let Some(speed) = controls.fly.filter(|_| freeze == 0) {
                 return self.fly(input, world, items, dt, speed);
             }
-            // Keep native per-update prediction from growing with the CPU renderer's
-            // frame time. This subdivision is a rewrite timing policy, not evidence
-            // that the original runs at a fixed 60 Hz. Sending stays once per frame.
+            // The caller passes the native frame delta: whole milliseconds from `GameTimer`
+            // (5.63 GameTimer::Update 140838460, at most 100 ms). Native runs one physics
+            // pass per frame with dt = GetDeltaTick / 1000 (5.63 140514a1c, gravity
+            // 140530a27); `step_seconds` above zero is a client tuning that splits it.
             let dt = if dt.is_finite() {
                 dt.clamp(0., 0.1)
             } else {
                 0.
             };
-            // Keep observed 17-19 ms TEST updates intact (December 12 capture).
-            // Splitting it changes cap drag and applies gravity on the jump frame.
             let params = self.movement.unwrap_or(MovementParameters {
                 acceleration: 1200.,
                 speed_limit: 250.,
@@ -769,17 +819,41 @@ impl Player {
             let phase = self.movement.is_some() && self.state[0] & 1 != 0;
             // Noclip passes walls the same way, without the ghost's speed and jump rules.
             let free = phase || controls.noclip;
-            let steps = (dt / tuning.step_seconds).ceil().max(1.) as usize;
+            // Input, contact, jumps and the dash (5.63 140515738, 140531b0a).
+            let active = freeze == 0 && self.state[0] & (1 << 11) == 0;
+            let steps = if tuning.step_seconds > 0. {
+                (dt / tuning.step_seconds).ceil().max(1.) as usize
+            } else {
+                1
+            };
             let dt = dt / steps as f32;
             let jammed = swimming::antigravity(world);
             let mars = crate::world_view::active_weather(world) == 7;
+            // Face 4260 or feet 9420 keep the avatar running (5.63 1405319f0, 5.43
+            // NetControllerLocal.c:190-215).
+            let autorun = self.clothing[4] == AUTORUN_FACE || self.clothing[3] == AUTORUN_FEET;
             for step in 0..steps {
+                // GetTick: the game clock advances by the frame delta (GameTimer +0x14).
+                self.clock_ms += (dt * 1000.).round() as u64;
                 let pressed = input.jump_pressed && step == 0;
                 self.jump_dropped &= input.jump && !pressed;
+                // A direction key held 16 s is released until it is pressed again (5.63
+                // 140531b4e, AntiFarmTimer::OnUse stamps the press).
+                let raw = [input.left, input.right];
+                for side in 0..2 {
+                    if raw[side] && !self.keys_held[side] {
+                        self.key_pressed_at[side] = self.clock_ms;
+                        self.key_released[side] = false;
+                    }
+                    self.key_released[side] &= raw[side];
+                    self.keys_held[side] = raw[side];
+                }
+                let keys = [0, 1].map(|side| raw[side] && !self.key_released[side]);
                 let input = Input {
                     jump: input.jump && !self.jump_dropped,
                     jump_pressed: pressed,
-                    ..input
+                    left: keys[0],
+                    right: keys[1],
                 };
                 self.shown_fall = self.velocity[1];
                 let center = swimming::center_tile(world, self);
@@ -790,22 +864,43 @@ impl Player {
                 let previous_ground = self.grounded;
                 self.cross_water(wet, dt);
                 self.footing.enter_water(wet, previous_ground, &self.clothing, dt);
-                let support = if self.velocity[1] >= 0. {
-                    contact(
-                        world,
-                        items,
-                        self.position,
-                        self.size,
-                        [0., 1.],
-                        CollisionQuery::Support,
-                        self.user_id,
-                    )?
-                } else {
-                    None
-                };
-                self.grounded = support.is_some();
-                if let Some(tile) = support {
-                    self.stand_on(world, items, tile, dt)?;
+                // ProcessFloor (5.63 1405176f0, 5.43 140b83960).
+                let mut ledge = false;
+                let mut skip_floor = false;
+                if phase {
+                    // A ghost is kept above the bottom of the map; holding down (+0x1a8) skips
+                    // the floor (5.63 ProcessFloor 14051772c-1405177b3, 5.43 :13586-13603).
+                    let lowest = world.height as f32 * 32. - self.size[1];
+                    if self.position[1] > lowest {
+                        self.position[1] = lowest;
+                    }
+                    skip_floor = self.down_key;
+                }
+                if !skip_floor {
+                    if self.velocity[1] < 0. {
+                        self.grounded = false;
+                    } else {
+                        match floor_tile(world, items, self.position, self.size, self.user_id)? {
+                            None => {
+                                // The coyote frame is granted only here, when the probe misses
+                                // (5.43 :13619; 5.43 only, unverified in 5.63).
+                                ledge = self.grounded;
+                                self.grounded = false;
+                            }
+                            Some((index, through)) => {
+                                let top = (index / world.width as usize) as f32 * 32.;
+                                if through && self.size[1].trunc() + self.position[1].trunc() != top {
+                                    self.grounded = false;
+                                } else {
+                                    if through && !phase {
+                                        self.position[1] = self.position[1].floor();
+                                    }
+                                    self.grounded = true;
+                                    self.stand_on(world, items, index, dt)?;
+                                }
+                            }
+                        }
+                    }
                 }
                 let speed_limit = swimming::speed_limit(
                     if wet && !phase { params.swim_limit } else { params.speed_limit },
@@ -817,9 +912,9 @@ impl Player {
                 if self.velocity[1] >= 0. {
                     self.slingshot = None;
                 }
-                let mut ledge = previous_ground && !self.grounded;
                 if self.grounded {
-                    // 5.60 0x12f9fd0: landing keeps the record and clears the run.
+                    // 5.63 140517dc7 (5.43 ProcessFloor :13781): landing keeps the most jumps
+                    // since a landing (+0xdc) and clears the count (+0xd0).
                     self.air_jump_record = self.air_jump_record.max(self.air_jump_run);
                     self.air_jump_run = 0;
                     self.air_jump = self.state[0] & 2 != 0;
@@ -852,10 +947,8 @@ impl Player {
                     };
                     let vertical_scale = if reduced { tuning.water_scale } else { 1.0 };
                     // 5.63 checks the Leaf Propeller hat (0x352a) without the state bit 16 gate.
-                    let glide = if positive
-                        && !wet
-                        && self.velocity[1] > 0.
-                        && input.jump
+                    let gliding = positive && !wet && self.velocity[1] > 0. && input.jump;
+                    let glide = if gliding
                         && (self.clothing[0] == swimming::LEAF_PROPELLER
                             || self.state[0] & (1 << 16) == 0
                                 && (self.state[1] & (1 << 18) != 0 || swimming::glides(&self.clothing)))
@@ -864,6 +957,11 @@ impl Player {
                     } else {
                         1.
                     };
+                    // 5.63 140530170 tells others which glider opened: 0x40000 for the hand
+                    // group, 0x80000 for back, hat and the rest (14053040d .. 140530781).
+                    if gliding {
+                        self.pending_flags |= swimming::glide_flags(&self.clothing, self.state[0] & (1 << 16) != 0);
+                    }
                     let mut gravity = if positive {
                         if self.velocity[1] >= 0. {
                             self.jelly = 0.;
@@ -907,7 +1005,7 @@ impl Player {
                     }
                 }
                 let mut acceleration = 0.;
-                if self.state[0] & (1 << 11) == 0 {
+                if active {
                     let reverse = if self.state[1] & (1 << 11) != 0
                         && !controls.surfaces.ignore_reversed_controls
                     {
@@ -915,13 +1013,25 @@ impl Player {
                     } else {
                         1.
                     };
-                    if input.left {
-                        acceleration -= params.acceleration * reverse;
-                        self.facing_left = reverse > 0.;
+                    let mut held = keys;
+                    if autorun {
+                        if held[0] {
+                            self.facing_left = true;
+                        } else if held[1] {
+                            self.facing_left = false;
+                        }
+                        held[usize::from(!self.facing_left)] = true;
                     }
-                    if input.right {
-                        acceleration += params.acceleration * reverse;
-                        self.facing_left = reverse < 0.;
+                    for (side, sign) in [(0, -1.), (1, 1.)] {
+                        if !held[side] {
+                            continue;
+                        }
+                        if (self.clock_ms.saturating_sub(self.key_pressed_at[side])) / 1000 > 15 && !autorun {
+                            self.key_released[side] = true;
+                            continue;
+                        }
+                        acceleration += sign * params.acceleration * reverse;
+                        self.facing_left = sign * reverse < 0.;
                     }
                 }
                 if self.hurt_control {
@@ -949,119 +1059,70 @@ impl Player {
                 if !controls.surfaces.ignore_conveyors {
                     self.velocity[0] = swimming::conveyor(self.velocity[0], speed_limit, center, items);
                 }
-                // Contact changes the velocity before the sweep. An ordinary ceiling does not:
-                // it only blocks the position steps, preserving negative vy.
-                let predicted_x = (self.velocity[0] * dt).clamp(-32., 32.);
-                let x_steps = (predicted_x + self.remainder[0] + 0.5).floor();
-                let mut dy =
-                    ((self.velocity[1] * dt).clamp(-32., 1.) + self.remainder[1] + 0.5).floor();
-                if dy == 0. && self.grounded {
-                    dy = 1.;
+                // Gravity Well pull (5.63 140515645 / 140530ea0), skipped over a main door or
+                // checkpoint. It adds to the displacement, not to the velocity.
+                let mut pull = [0.; 2];
+                let over_door = center
+                    .and_then(|t| items.records.get(t.foreground as usize))
+                    .is_some_and(|i| matches!(i.action, 13 | 27));
+                if !over_door {
+                    let (force, near) = gravity_well_pull(world, items, self.center(), self.velocity[1]);
+                    pull = force;
+                    if near {
+                        if self.velocity[1] > 0. && pull[1] < 0. {
+                            pull[1] = -self.velocity[1];
+                        }
+                        pull[0] = 0.;
+                    }
                 }
-                self.touch_tiles(world, items, [x_steps, 0.], false)?;
-                self.touch_tiles(world, items, [0., dy], true)?;
+                let pulled = force_nonzero(pull);
+                if active {
+                    // Contact changes the velocity before the sweep. An ordinary ceiling does not:
+                    // it only blocks the position steps, preserving negative vy.
+                    let predicted_x = ((self.velocity[0] + pull[0]) * dt).clamp(-32., 32.);
+                    let x_steps = (predicted_x + self.remainder[0] + 0.5).floor();
+                    let mut dy = (((self.velocity[1] + pull[1]) * dt).clamp(-32., 1.) + self.remainder[1] + 0.5)
+                        .floor();
+                    if dy == 0. && self.grounded {
+                        dy = 1.;
+                    }
+                    self.touch_tiles(world, items, [x_steps, 0.], false)?;
+                    self.touch_tiles(world, items, [0., dy], true)?;
+                }
                 if self.dead {
                     self.slingshot = None;
-                    // Native finishes the movement of the update that killed the avatar.
-                    self.sweep(world, items, self.velocity.map(|v| v * dt))?;
-                    self.animate(false, dt);
-                    return Ok(());
-                }
-                ledge &= !self.jump_dropped;
-                // ProcessJumpKey consumes a press once. OnJump clears only an
-                // airborne charge, so a normal first jump keeps it available.
-                let from_support = self.grounded || ledge;
-                // A fresh underwater press is independent of floor and double-jump charges.
-                // Android ProcessJumpKey / Windows 14024bcd8. Only real water sends bit 20.
-                let stroke = (wet || floaty) && (self.velocity[1] > 0. || self.footing.floating());
-                // Extra air jumps from the controls, used only when no native jump applies.
-                let bonus =
-                    !from_support && !self.air_jump && !self.drop_jump_ready && !stroke && self.bonus_jumps > 0;
-                // 5.63 ProcessJumpKey: holding jump at rest charges for up to a second.
-                if self.charge_jump && input.jump && self.velocity[1] == 0. {
-                    self.jump_charge = (self.jump_charge + dt).min(1.);
-                }
-                // A charged jump fires on release; otherwise on the press.
-                let trigger = if self.charge_jump {
-                    !input.jump && self.jump_charge > 0.
-                } else {
-                    input.jump_pressed && input.jump
-                };
-                // OnJump 14050e240 scales every jump velocity by charge × 1.25.
-                let charge_scale = if self.charge_jump { self.jump_charge * 1.25 } else { 1. };
-                if trigger {
-                    self.jump_charge = 0.;
-                }
-                // ProcessJumpKey 140518016 also accepts an unused drop jump (+0x1b9).
-                let drop = self.drop_jump_ready;
-                if trigger && (from_support || self.air_jump || drop || phase || stroke || bonus) {
-                    // 14024bec9 grants the extra jump before OnJump consumes an airborne one.
-                    let reset_block = floaty || center.is_some_and(|t| t.foreground == 0x1f10);
-                    if reset_block {
-                        self.air_jump = true;
-                    }
-                    // 5.60 0x13045d4 counts jumps that start in the air unless a worn
-                    // item allows extra jumps or the block resets them. Water strokes
-                    // are left out (not traced).
-                    if !from_support
-                        && !reset_block
-                        && !stroke
-                        && self.state[0] & 2 == 0
-                        && (self.air_jump || bonus)
-                    {
-                        self.air_jump_run = self.air_jump_run.saturating_add(1);
-                    }
-                    // 1402451f4: a ghost's press in mid-air reports a jump without lifting it.
-                    // Moderators are the exception (avatar+221, +222), which the client does not track.
-                    if from_support || self.air_jump || drop || stroke || bonus {
-                        // 140244ee0 spends the charge on every airborne jump, strokes and ledges included.
-                        if !self.grounded {
-                            if bonus {
-                                if self.bonus_jumps != controls::UNLIMITED_AIR_JUMPS {
-                                    self.bonus_jumps -= 1;
-                                }
-                            } else {
-                                self.air_jump = false;
-                                // OnJump 14050e646: any airborne jump spends the drop jump,
-                                // and spending it starts the fast fall.
-                                self.drop_jump_falling |= self.drop_jump_ready;
-                                self.drop_jump_ready = false;
-                            }
-                        }
-                        self.jump_sound(items, wet);
-                        self.grounded = false;
-                        self.pose.jumped();
-                        let weak = reduced
-                            || self.footing.sticky
-                            || swimming::soft_ground(world, items, self)?;
-                        let slingshot =
-                            center.filter(|t| !weak && from_support && t.foreground == SLINGSHOT_BLOCK);
-                        self.velocity[1] = (if weak { -tuning.weak_jump_speed } else { -tuning.jump_speed }) * charge_scale;
-                        if let Some(tile) = slingshot {
-                            // OnJump 14050ebd2: 1.5× up, and 1.5× the speed limit sideways,
-                            // leftwards when the block is mirrored.
-                            let direction = if tile.flags & 0x20 != 0 { -1. } else { 1. };
-                            self.velocity[1] *= SLINGSHOT_SCALE;
-                            self.velocity[0] = params.speed_limit * direction * SLINGSHOT_SCALE;
-                            self.slingshot = Some(direction);
+                } else if active {
+                    self.process_jump(
+                        input, world, items, &params, center, wet, reduced, floaty, jammed, ledge, phase, dt,
+                    )?;
+                    // 5.63 140515883: double-tap dash, left then right (+0x1c4, +0x1c5).
+                    let enabled = self.double_tap_dash;
+                    self.dash.process(enabled, 1, keys[0], dt, self.clock_ms);
+                    self.dash.process(enabled, 2, keys[1], dt, self.clock_ms);
+                    if let Some(tick) = self.dash.tick {
+                        // 140515902: 700 px/s along the current motion for 250 ms, then stop.
+                        if self.clock_ms.saturating_sub(tick) < DASH_MS {
+                            self.velocity[0] = if self.velocity[0] < 0. { -DASH_SPEED } else { DASH_SPEED };
+                        } else {
+                            self.dash = DoubleTap::default();
+                            self.velocity[0] = 0.;
                         }
                     }
-                    if wet {
-                        self.pending_flags |= 0x100000;
-                    }
-                    self.pending_flags |= 0x80;
-                    // Modern jump pulses join the next ordinary snapshot in the
-                    // recording. The legacy packet wrapper still sends promptly.
                 }
-                let mut delta = [self.velocity[0] * dt, self.velocity[1] * dt];
+                let mut delta = [(self.velocity[0] + pull[0]) * dt, (self.velocity[1] + pull[1]) * dt];
                 if phase {
                     // 5.63 NetAvatar::OnUpdate 140515e8a (ghost, state bit 0): x moves freely and
-                    // is clamped to [-32, width * 32] only; y moves freely without any bound
-                    // while jump is held, and through the collision sweep otherwise.
+                    // is clamped to [-32, width * 32] only; y moves freely while jump or down is
+                    // held (down also leaves the floor), and through the collision sweep
+                    // otherwise. The pull does not move a ghost.
+                    delta = [self.velocity[0] * dt, self.velocity[1] * dt];
                     let x = self.position[0] + delta[0];
                     self.position[0] = x.min(world.width as f32 * 32.).max(-32.);
                     delta[0] = 0.;
-                    if input.jump {
+                    if self.down_key {
+                        self.grounded = false;
+                    }
+                    if input.jump || self.down_key {
                         self.position[1] += delta[1];
                         delta[1] = 0.;
                     }
@@ -1073,7 +1134,11 @@ impl Player {
                         delta[axis] = 0.;
                     }
                 }
-                self.sweep(world, items, delta)?;
+                let hits = self.sweep_hits(world, items, delta)?;
+                // 140516016: rising into a tile while a well pulls upwards stops the fall speed.
+                if !phase && pulled && hits[1] && self.velocity[1] > 0. && pull[1] < 0. {
+                    self.velocity[1] = 0.;
+                }
                 self.pose.medium = crate::avatar_animation::Medium {
                     wet,
                     limit: if wet { params.swim_limit } else { params.speed_limit },
@@ -1086,6 +1151,117 @@ impl Player {
         self.cross_water(wet, dt);
         self.pose.medium = crate::avatar_animation::Medium { wet, limit: if wet { 125. } else { 250. } };
         self.animate(self.grounded && self.velocity[1] >= 0., dt);
+        Ok(())
+    }
+    /// ProcessJumpKey (5.63 140517ee0) and OnJump (5.63 14050e240) for the local avatar.
+    #[allow(clippy::too_many_arguments)]
+    fn process_jump(
+        &mut self,
+        input: Input,
+        world: &World,
+        items: &ItemDatabase,
+        params: &MovementParameters,
+        center: Option<&crate::world::Tile>,
+        wet: bool,
+        reduced: bool,
+        floaty: bool,
+        jammed: bool,
+        mut ledge: bool,
+        phase: bool,
+        dt: f32,
+    ) -> Result<(), String> {
+        let controls = self.controls;
+        let tuning = controls.tuning;
+        ledge &= !self.jump_dropped;
+        // ProcessJumpKey consumes a press once. OnJump clears only an
+        // airborne charge, so a normal first jump keeps it available.
+        let from_support = self.grounded || ledge;
+        // A fresh underwater press is independent of floor and double-jump charges.
+        // Android ProcessJumpKey / Windows 14024bcd8. Only real water sends bit 20.
+        let stroke = (wet || floaty) && (self.velocity[1] > 0. || self.footing.floating());
+        // Extra air jumps from the controls, used only when no native jump applies.
+        let bonus =
+            !from_support && !self.air_jump && !self.drop_jump_ready && !stroke && self.bonus_jumps > 0;
+        // 5.63 ProcessJumpKey: holding jump at rest charges for up to a second.
+        if self.charge_jump && input.jump && self.velocity[1] == 0. {
+            self.jump_charge = (self.jump_charge + dt).min(1.);
+        }
+        // A charged jump fires on release; otherwise on the press.
+        let trigger = if self.charge_jump {
+            !input.jump && self.jump_charge > 0.
+        } else {
+            input.jump_pressed && input.jump
+        };
+        // OnJump 14050e240 scales every jump velocity by charge Ã— 1.25.
+        let charge_scale = if self.charge_jump { self.jump_charge * 1.25 } else { 1. };
+        if trigger {
+            self.jump_charge = 0.;
+        }
+        // ProcessJumpKey 140518016 also accepts an unused drop jump (+0x1b9).
+        let drop = self.drop_jump_ready;
+        if !(trigger && (from_support || self.air_jump || drop || phase || stroke || bonus)) {
+            return Ok(());
+        }
+        // 14024bec9 grants the extra jump before OnJump consumes an airborne one.
+        let reset_block = floaty || center.is_some_and(|t| t.foreground == 0x1f10);
+        if reset_block {
+            self.air_jump = true;
+        }
+        // 1402451f4: a ghost's press in mid-air reports a jump without lifting it.
+        // Moderators are the exception (avatar+221, +222), which the client does not track.
+        let lifts = from_support || self.air_jump || drop || stroke || bonus;
+        // OnJump plays its sound and starts the jump pose first (5.63 14050e57a). With
+        // negative gravity it stops there: no lift, nothing spent (14050e5aa; 5.43 :8148).
+        if lifts {
+            self.jump_sound(items, wet);
+            self.pose.jumped();
+        }
+        if lifts && params.gravity >= 0. {
+            // 140244ee0 spends the charge on every airborne jump, strokes and ledges included.
+            if !self.grounded {
+                if bonus {
+                    if self.bonus_jumps != controls::UNLIMITED_AIR_JUMPS {
+                        self.bonus_jumps -= 1;
+                    }
+                } else {
+                    self.air_jump = false;
+                    // OnJump 14050e646: any airborne jump spends the drop jump,
+                    // and spending it starts the fast fall.
+                    self.drop_jump_falling |= self.drop_jump_ready;
+                    self.drop_jump_ready = false;
+                    // 14050e65d: the airborne jump shows the wings to others.
+                    self.pending_flags |= swimming::air_jump_flags(&self.clothing, self.state[0]);
+                }
+            }
+            self.grounded = false;
+            let weak = reduced
+                || self.footing.sticky
+                || swimming::soft_ground(world, items, self)?;
+            let slingshot =
+                center.filter(|t| !weak && from_support && t.foreground == SLINGSHOT_BLOCK);
+            self.velocity[1] = (if weak { -tuning.weak_jump_speed } else { -tuning.jump_speed }) * charge_scale;
+            if let Some(tile) = slingshot {
+                // OnJump 14050ebd2: 1.5Ã— up, and 1.5Ã— the speed limit sideways,
+                // leftwards when the block is mirrored.
+                let direction = if tile.flags & 0x20 != 0 { -1. } else { 1. };
+                self.velocity[1] *= SLINGSHOT_SCALE;
+                self.velocity[0] = params.speed_limit * direction * SLINGSHOT_SCALE;
+                self.slingshot = Some(direction);
+            }
+            // 14050ed5c (5.43 OnJump :8238-8250): every jump counts (+0xd0); a weak jump,
+            // an active Gravity Jammer or standing in tile 6748 resets the count.
+            if weak || jammed || center.is_some_and(|t| t.foreground == 0x1a5c) {
+                self.air_jump_run = 0;
+            } else {
+                self.air_jump_run = self.air_jump_run.saturating_add(1);
+            }
+        }
+        if wet {
+            self.pending_flags |= 0x100000;
+        }
+        self.pending_flags |= 0x80;
+        // Modern jump pulses join the next ordinary snapshot in the
+        // recording. The legacy packet wrapper still sends promptly.
         Ok(())
     }
     /// Free flight: no gravity, the velocity comes from `controls.steer` (or the movement
@@ -1142,6 +1318,17 @@ impl Player {
         items: &ItemDatabase,
         displacement: [f32; 2],
     ) -> Result<(), String> {
+        self.sweep_hits(world, items, displacement).map(|_| ())
+    }
+    /// NetMoving::CheckMove (5.63 140532000): also reports, per axis, whether a tile
+    /// stopped the move (the map edge does not count, 5.43 NetMoving.c:72/151).
+    fn sweep_hits(
+        &mut self,
+        world: &World,
+        items: &ItemDatabase,
+        displacement: [f32; 2],
+    ) -> Result<[bool; 2], String> {
+        let mut hits = [false; 2];
         for axis in 0..2 {
             let sum = displacement[axis] + self.remainder[axis];
             let steps = (sum + 0.5).floor();
@@ -1173,12 +1360,13 @@ impl Player {
                     CollisionQuery::Sweep(axis),
                     self.user_id,
                 )? {
+                    hits[axis] = true;
                     break;
                 }
                 self.position = next;
             }
         }
-        Ok(())
+        Ok(hits)
     }
     pub fn mark_pickup(&mut self) {
         self.pending_flags |= 0x4000;
@@ -1420,6 +1608,9 @@ mod knockback_replay;
 #[cfg(test)]
 #[path = "avatar_modern_tests.rs"]
 mod modern_protocol_tests;
+#[cfg(test)]
+#[path = "avatar_movement_563_tests.rs"]
+mod movement_563_tests;
 
 #[cfg(test)]
 pub(crate) mod tests {
@@ -1566,18 +1757,22 @@ pub(crate) mod tests {
         assert_eq!(player.freeze_state, 2);
         assert_eq!(player.contact_death.take(), Some([1, 4]));
         let position = player.position;
-        player
-            .step(
-                Input {
-                    right: true,
-                    ..Default::default()
-                },
-                &world,
-                &items,
-                2.,
-                Duration::from_secs(2),
-            )
-            .unwrap();
+        // Frames are at most 100 ms (GameTimer); the corpse keeps its physics (freeze
+        // state 2) but ignores input.
+        for frame in 1..=20 {
+            player
+                .step(
+                    Input {
+                        right: true,
+                        ..Default::default()
+                    },
+                    &world,
+                    &items,
+                    0.1,
+                    Duration::from_millis(frame * 100),
+                )
+                .unwrap();
+        }
         assert_eq!(player.position, position);
         assert!(player.dead);
         assert!(player.pose.death_time > 1.);
@@ -1720,8 +1915,8 @@ pub(crate) mod tests {
         assert!(p.velocity[1] > -450.);
         for _ in 0..140 { tick(&mut p, false); }
         assert!(p.grounded && p.air_jump);
-        // A jump granted by worn wings (state bit 2) is not an air-jump record.
-        assert_eq!(p.air_jump_record, 0);
+        // 5.63 OnJump 14050ed5c counts every jump, the granted double jump included.
+        assert_eq!(p.air_jump_record, 2);
         tick(&mut p, true);
         p.apply_character_state([0, 0], params);
         tick(&mut p, true);
@@ -1782,8 +1977,10 @@ pub(crate) mod tests {
                 0.017, Duration::ZERO).unwrap();
         }
         assert_eq!(p.position[0], -32.);
-        // Gravity still applies, and nothing stops the fall below the map.
-        assert!(p.position[1] > world.height as f32 * 32., "{}", p.position[1]);
+        // Gravity still applies; ProcessFloor (5.63 14051774f) puts the ghost back at
+        // height * 32 - h every update, so one frame's fall is all it gets below that.
+        let lowest = world.height as f32 * 32. - p.size[1];
+        assert!(p.position[1] > lowest && p.position[1] <= lowest + 400. * 0.017 + 1e-3, "{}", p.position[1]);
         for _ in 0..400 {
             p.step(Input { right: true, jump: true, ..Default::default() }, &world, &items,
                 0.017, Duration::ZERO).unwrap();
@@ -1906,7 +2103,10 @@ pub(crate) mod tests {
                     } else {
                         128. - p.position[0] - p.size[0]
                     };
-                    assert!((0. ..1.).contains(&gap), "dt={dt}, left={left}, gap={gap}");
+                    // One pass per frame (5.63 140514a1c): the contact test uses the whole
+                    // frame's predicted step, so a slow frame can stop short of the wall by up
+                    // to one frame of acceleration from rest.
+                    assert!((0. ..1. + 1200. * dt * dt).contains(&gap), "dt={dt}, left={left}, gap={gap}");
                     let contact = p.position;
                     for _ in 0..(2. / dt) as usize {
                         p.step(input, &world, &items, dt, Duration::ZERO).unwrap();
@@ -1957,7 +2157,8 @@ pub(crate) mod tests {
         .unwrap();
         assert_eq!(p.position[0], 108.);
         assert!(p.position[1] < 70.);
-        assert!(p.velocity[1] > -450. && p.velocity[1] < -350.);
+        // One pass per frame: the jump comes after gravity, so the frame ends at -450.
+        assert_eq!(p.velocity[1], -450.);
         for _ in 0..30 {
             p.step(
                 Input {
@@ -2300,6 +2501,206 @@ pub fn overlaps_solid(
     blocked(world, items, pos, size, [0., 0.], CollisionQuery::Support, user_id)
 }
 
+/// The floor probe of ProcessFloor: `WorldTileMap::Collide` (5.43 140d1be40, called with
+/// the avatar rectangle one pixel lower and jump-down tiles excluded). Columns are scanned
+/// before rows and the first collidable tile that overlaps wins, even a jump-through tile
+/// whose one-pixel top the avatar is not standing on. Returns the tile and whether it is a
+/// jump-through tile (the caller checks its alignment). The scan order is 5.43 only,
+/// unverified in 5.63 (the 5.63 ProcessFloor 1405176f0 calls the same probe).
+fn floor_tile(
+    world: &World,
+    items: &ItemDatabase,
+    pos: [f32; 2],
+    size: [f32; 2],
+    user_id: Option<i32>,
+) -> Result<Option<(usize, bool)>, String> {
+    let (x, y) = (pos[0], pos[1] + 1.);
+    let columns = (x * 0.03125) as i32..=((x + size[0] + 31.) * 0.03125) as i32;
+    let rows = (y * 0.03125) as i32..=((y + size[1] + 31.) * 0.03125) as i32;
+    for tx in columns {
+        for ty in rows.clone() {
+            if tx < 0 || ty < 0 || tx >= world.width as i32 || ty >= world.height as i32 {
+                continue;
+            }
+            let index = ty as usize * world.width as usize + tx as usize;
+            let tile = &world.tiles[index];
+            let item = items
+                .records
+                .get(tile.foreground as usize)
+                .ok_or_else(|| format!("missing collision metadata for item {}", tile.foreground))?;
+            // Tile::IsCollidable(.., false): one-way tiles never; jump-down tiles are
+            // excluded by Collide's last argument.
+            let collidable = match item.collision_type {
+                5 | 7 => false,
+                2 => true,
+                kind => world.solid_for(index, kind, user_id)?,
+            };
+            if !collidable {
+                continue;
+            }
+            let (left, top) = (tx as f32 * 32., ty as f32 * 32.);
+            let bottom = top + if item.collision_type == 2 { 1. } else { 32. };
+            if left < x + size[0] && x < left + 32. && top < y + size[1] && y < bottom {
+                return Ok(Some((index, item.collision_type == 2)));
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// Gravity Well: the pulling machine (item 6772) with its tile flag 0x40 set
+/// (`WorldRenderer::CheckAndUpdatePullingMachineTile`, 5.63 140468093).
+pub const GRAVITY_WELL: u16 = 6772;
+
+/// `NetAvatar::ContributePullingForceToSpeed` (5.63 140530ea0, 5.43 140b99c20): the pull of
+/// the nearest active Gravity Well whose `m_TileRange` square (items.dat v10, at least one
+/// tile) holds the avatar centre, and whether the centre is within 16 px of it. Wells are
+/// visited in map order; a later one wins only when strictly nearer.
+fn gravity_well_pull(world: &World, items: &ItemDatabase, center: [f32; 2], vy: f32) -> ([f32; 2], bool) {
+    let mut best: Option<[f32; 2]> = None;
+    let mut nearest = 1e8_f32;
+    let mut near = false;
+    for (index, tile) in world.tiles.iter().enumerate() {
+        if tile.foreground != GRAVITY_WELL || tile.flags & 0x40 == 0 {
+            continue;
+        }
+        let Some(item) = items.records.get(tile.foreground as usize) else { continue };
+        let range = item.extension_v10.map_or(0, |v| v[0]).max(1) as f32 * 32.;
+        let width = world.width.max(1) as usize;
+        let well = [(index % width) as f32 * 32. + 16., (index / width) as f32 * 32. + 16.];
+        let d = [well[0] - center[0], well[1] - center[1]];
+        if d[0].abs() < range && d[1].abs() < range {
+            let length = d[0].hypot(d[1]);
+            if length < nearest {
+                near = d[0].abs() < 16. && d[1].abs() < 16.;
+                best = Some(d);
+                nearest = length;
+            }
+        }
+    }
+    let Some(d) = best else { return ([0.; 2], false) };
+    // CL_Vec2::normalize leaves a zero vector alone.
+    let length = d[0].hypot(d[1]);
+    let unit = if length != 0. { [d[0] / length, d[1] / length] } else { [0.; 2] };
+    let mut pull = [unit[0] * 60., unit[1] * 60.];
+    // Sideways ×3 while falling (0x14152ab24).
+    if vy > 0. {
+        pull[0] *= 3.;
+    }
+    // No upward pull from the side or from further than 16 px across.
+    if pull[1] < 0. && (d[1].abs() < d[0].abs() || d[0].abs() > 16.) {
+        pull[1] = 0.;
+    }
+    // Upward ×7 when mostly vertical (0x14152ab40).
+    if pull[0].abs() < pull[1].abs() && pull[1] < 0. {
+        pull[1] *= 7.;
+    }
+    (pull, near)
+}
+
+fn force_nonzero(pull: [f32; 2]) -> bool {
+    pull[0] != 0. || pull[1] != 0.
+}
+
+/// Double-tap dash speed and length (5.63 0x1415f15c0 = 700, 140515902 `cmp eax, 0xfa`).
+const DASH_SPEED: f32 = 700.;
+const DASH_MS: u64 = 250;
+/// Clothing that keeps the avatar running: face 4260, feet 9420 (5.63 140531a40).
+pub const AUTORUN_FACE: u16 = 4260;
+pub const AUTORUN_FEET: u16 = 9420;
+
+/// `NetAvatar::ProcessDoubleTapInput` state (5.63 140517520 over avatar +0x1b3..+0x1c8;
+/// 5.43 140b83790 names it). Keys: 1 left, 2 right.
+#[derive(Clone, Copy, Debug, Default)]
+struct DoubleTap {
+    /// m_TapDownTimer (+0x1bc): seconds the key has been held.
+    tap_down: f32,
+    /// m_TimerSinceTap (+0x1c0): seconds since a short tap was released.
+    since_tap: f32,
+    /// lastKeyPressed (+0x1c8).
+    last_key: u8,
+    /// m_IsKeyTap (+0x1bb): the last release ended a press shorter than 0.5 s.
+    key_tap: bool,
+    /// m_IsPerformingDoubleTapDash (+0x1b3).
+    performing: bool,
+    /// doubleTapTick (+0x1b4): game tick the dash started.
+    tick: Option<u64>,
+}
+
+impl DoubleTap {
+    fn process(&mut self, enabled: bool, key: u8, down: bool, dt: f32, clock: u64) {
+        if !enabled {
+            *self = Self::default();
+            return;
+        }
+        if down {
+            if self.last_key == key {
+                self.tap_down += dt;
+            } else {
+                *self = Self::default();
+            }
+            if self.last_key == 0 {
+                self.last_key = key;
+            }
+        } else {
+            if self.last_key != key {
+                return;
+            }
+            // 1405176b4: `0.5 > timer`, then the timer restarts. A later frame with the key
+            // still up therefore counts as a tap too, as in native.
+            self.key_tap = 0.5 > self.tap_down;
+            self.tap_down = 0.;
+        }
+        if !self.key_tap {
+            return;
+        }
+        if !down {
+            self.since_tap += dt;
+        }
+        let was = self.performing;
+        let now = if self.since_tap >= 0.5 {
+            *self = Self::default();
+            false
+        } else {
+            down
+        };
+        self.performing = now;
+        if now && !was {
+            self.tick = Some(clock);
+        }
+    }
+}
+
+/// `GameTimer::Update` (5.63 140838460, 5.43 14125fa90): the frame delta in whole
+/// milliseconds, at most 100, averaged over the last eight frames and truncated. A
+/// remainder of 1-4 ms is carried into the next frame.
+#[derive(Clone, Debug, Default)]
+pub struct GameTimer {
+    elapsed_ms: f64,
+    last_ms: u64,
+    history: std::collections::VecDeque<f32>,
+}
+
+impl GameTimer {
+    /// Advances by `seconds` of real time and returns the game delta in seconds.
+    pub fn update(&mut self, seconds: f32) -> f32 {
+        if seconds.is_finite() && seconds > 0. {
+            self.elapsed_ms += f64::from(seconds) * 1000.;
+        }
+        // The epsilon keeps f32 frame times such as 0.019 s from losing a millisecond.
+        let time = (self.elapsed_ms + 1e-3).floor() as u64;
+        let raw = time.saturating_sub(self.last_ms).min(100) as i64;
+        self.history.push_back(raw as f32);
+        if self.history.len() > 8 {
+            self.history.pop_front();
+        }
+        let delta = (self.history.iter().sum::<f32>() / self.history.len() as f32) as i64;
+        let carry = raw - delta;
+        self.last_ms = if (1..=4).contains(&carry) { time - carry as u64 } else { time };
+        delta as f32 / 1000.
+    }
+}
+
 fn approach(value: f32, step: f32) -> f32 {
     value.signum() * (value.abs() - step).max(0.)
 }
@@ -2390,6 +2791,8 @@ fn contact(
 }
 
 pub struct Players {
+    /// Frame delta the avatars step with (5.63 GameTimer::Update).
+    pub game_timer: GameTimer,
     // Tile index -> (foreground, exclusive expiry). Kept separate from server flags.
     passage_frames: BTreeMap<usize, (u16, Duration)>,
     pub visual_time: Duration,
@@ -2403,6 +2806,7 @@ pub struct Players {
 impl Default for Players {
     fn default() -> Self {
         Self {
+            game_timer: GameTimer::default(),
             actors: BTreeMap::new(),
             passage_frames: BTreeMap::new(),
             visual_time: Duration::ZERO,

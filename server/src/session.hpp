@@ -603,7 +603,8 @@ static void handle_text(ENetPeer* peer,Session& s,const Options& options,const w
         if(options.http_port && options.http_port!=80) cdn+=":"+std::to_string(options.http_port);
         call(peer,{wire::Variant::str("OnSuperMainStartAcceptLogonHrdxs47254722215a"),wire::Variant::uint(items.checksum),
             wire::Variant::str(cdn),wire::Variant::str("/"),wire::Variant::str(""),
-            wire::Variant::str("proto="+std::to_string(options.server_protocol)+"|trade_price=1|active_holiday="+std::to_string(side_active_holiday())+"|")});
+            // 5.63 140688050 reads the u16 item count of gameplay::Inventory::serialize only with bigBackpack=1.
+            wire::Variant::str("proto="+std::to_string(options.server_protocol)+"|trade_price=1|bigBackpack=1|active_holiday="+std::to_string(side_active_holiday())+"|")});
         if(token_login) call(peer,{wire::Variant::str("SetHasGrowID"),wire::Variant::sint(1),wire::Variant::str(s.name)});
         transition(peer,s,Phase::accepted,std::string(s.account_id?"account":"guest")+" item-hash="+std::to_string(items.checksum));
         return;

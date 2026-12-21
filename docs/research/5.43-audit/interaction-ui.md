@@ -159,3 +159,64 @@ Other missing behaviour:
   driven) and `PlayerItems::Serialize` were surveyed, not compared line by line.
 - A 5.43 difference is not proof of a 5.63 bug. Rust provenance comments frequently cite 5.63 addresses,
   and those should win where they conflict with 5.43.
+
+## Implementation status (interactions, dialogs, trade, HUD, inventory)
+
+Date: 2026-12-20. These are static 5.63 checks against the runtime dump image
+(`growtopia-mapped-image.bin`, snapshot `20261217T153153340Z`) made with capstone or objdump; Ghidra
+was not used. No game, server or live comparison was run. Evidence lives in
+`docs/evidence/5.43-audit-5.63-check/interaction-ui/`, in `dialog/`, `trade-touch/` and
+`inventory-hud/`, each with its own README. The 5.63 item catalog was not needed for these items.
+
+### Dialogs
+
+| Item | Status | 5.63 verification |
+|---|---|---|
+| OPENWORLD / OPENSTORE / OPENSURVEY / OPENCOMMUNITY link buttons | Done. OPENWORLD joins the world. OPENSTORE sends `action\|storenavigate\nitem\|…[\nselection\|…]`. OPENSURVEY sends `action\|survey`. OPENCOMMUNITY sends `action\|communitytabs\ntype\|…` with `category\|`/`selection\|`. Each closes the dialog | Click handler `140744a80` (`140744b57`, `140744bd6`, `140744dee`, `140744ea0`) |
+| `_button_` names | Done. The button is no longer dropped. The reply strips every `_button_`, so `x_button_y` replies `buttonClicked\|xy` | `140744a3a`, replace `140d13050` |
+| url / urlPrompt | Partial. 5.63 opens the URL directly when `urlPrompt` is empty and shows `` `wLaunch``/`` `wCancel`` otherwise (GDPR check `140739f10`). The client always asks first | — |
+| `_button_claimbutton` / `_button_resetclaim` | Not applicable. These belong to the daily-reward and winter-rally menus, not to generic dialogs | `1407438ab`, `1407439c4` |
+| "Item N" names | Done. Names come from the session item database, with "Item N" as the fallback | The flag-0x800 base name (`140c8ffd0`) is not applied |
+| Searchable list filtering | Done. Lower-case substring match, at most `resultLimit` results, and "`4No item names match this criteria!``" when nothing matches | The string is confirmed (`1415fbfda`). The matching rule is **5.43 only, unverified in 5.63** (`UpdateFilteredList` 140bf19f0). Whole-catalogue search mode is not built |
+| Rating-icon click | Done. A local selection that does not bump `dialog_revision`, so the view keeps its scroll | — |
+| Item picker with confirmation | Done. After a pick a ConfirmMsg shows "Yes!" and "No!". Yes submits with `field\|id`; No submits without it | "Yes!" `14077bf73`; No path `14077a5c0` → `140748b70`; the "No!" label is 5.43 only |
+| `add_smalltext_forced` prefix | Done. The text becomes the emoticon-converted copy + " " + the text. There is no emoticon table yet, so both halves are identical | `14071e850` |
+| `add_clock` | Done. `<CR>` becomes a newline; the fields are text, font (unused), alignment and params | `14073e099` → `140734d90` |
+| Achievement commands | Done. Fields are title, description, alignment and ID. The button name is the ID; `add_achieve_button` field 5 is sent as `\|params_…`. Achievement icons are not drawn, and the custom params are not traced | `140716750`, `140716f7b`, `140717085`, `140715a70` |
+| Captcha values | Not done. No 5.63 dialog command builds a captcha. The slider builder `1407145d0` is reached only through an internal callback (`14074d600`) | — |
+| Cancel reply rule | Unchanged (`gazette`/`popup` only). Not re-checked in 5.63 | — |
+
+### Trade
+
+| Item | Status | 5.63 verification |
+|---|---|---|
+| Looser `locked`/`accepted`/`reset_locks` parsing | Done. Numbers use `atoi` rules, and `locked`/`accepted` are true for any non-zero value. A bare `reset_locks` key counts. Only the first 4 boxes are filled. A malformed line is logged, not rejected. A third player's net ID shows "Error occured.  Just cancel." | UpdateItemData `1407c4910`, UpdateTradeStatus `1407c4cb0`, SetAccept `1407c34e0` |
+| Optimistic accept | Done. The local accepted flag flips right after sending | `1407c2930` |
+| "Check Prices" | Done. The button sends `action\|trade_check_price\n`. The protocol-feature check (`1405ebe90(10)`) is not applied | `1407c29be` |
+| `trade_lock` | Sender only (`action\|trade_lock\nstatus\|1\n`), with no button. 5.63 never creates a LockTrade button, and its locked field is only zeroed in the constructor | `1407c2b44`, `1407bf911` |
+| "Waiting for …" status texts | Not done | `0x14166c3d8` |
+
+### Tile touches (`HandleTouchAtWorldCoordinates` 14057c170)
+
+| Item | Status | 5.63 verification |
+|---|---|---|
+| Adventure activation | Done. Packet 35 stores or resets the adventure item. A fist tap on 4712 with item 1700 and tile flag 0x40 sends packet 7 (RequestTileActivate). The 7962/7960 branch is unreachable in 5.63, because SetItem never stores 7960 | `14057c42d`–`14057c4bc`, `140550e30`, `14062bfc0`, `140568f20` |
+| Music punch | Done. The punch type comes from packet 20 byte 1. With type 18 a fist starts the punch but sends no tile packet | `140521904`, `14057c50b` |
+| Supermod range bypass | Done. The flag comes from the own-spawn `smstate` (SetSecurityStates `1405226e0`) and from OnDataConfig | `14057c685`, `14050d630` |
+| Vaporizer 3156 on an empty background | Done (found while tracing): it needs a background to act | `14057c743` |
+| Pet-battle gate | Partial. The gate is implemented, but nothing sets it, because the client has no pet battles | `14057c1d6`, setter `14082ad92` |
+| Action 7 (damaged) | Partial. OnDamage sets action 7 unless the player is dead. "Ends on landing" is **5.43 only, unverified in 5.63** (AvatarRenderData.c:17557-17611) | OnDamage `1403bcf10` |
+| FTUE check for quick-slot 0 | Done. IsInFTUE is the OnFTUEWorldSwitchSetActive flag or packet-20 flag 0x8000 | `1405522f0`, `14055a130` |
+| Punch power-up | Not done. It is the local Rayman's Fist charge state, set in OnPunchStart; no server packet sets it | `140510650` (+0x3720) |
+| NPC and dungeon punch | Not done. They need ClientNPCList (packet 0x22) and the dungeon systems | UsedDungeonPunch `140527eb0` |
+
+### Inventory, HUD and underfoot captions
+
+| Item | Status | 5.63 verification |
+|---|---|---|
+| Inventory snapshot format | Done (`Inventory::read_snapshot`). The count is a u16 only when acceptance sent `bigBackpack=1` **and** the version byte is non-zero; otherwise it is a u8. The list is never rejected: IDs outside the catalog, ID 0 and count 0, IsIllegalItem (ported in full) and Guild Lock 5814 are logged and skipped. Trailing bytes are ignored. 18/32/9638 count 1. A repeated ID keeps the first. A list shorter than its count is still an error (native would over-read) | Serialize `140688050`, `bigBackpack` `140b09287`, IsIllegalItem `140668ca0`. flags2 is taken as the first u32 of the items.dat v9 block (5.43 layout) |
+| Inventory panel geometry | Partial. Horizontal layout now follows the 5.63 formulas at the 1024×768 reference: 9 columns (GetGUIItemsPerRow), grid panel 756 px, menu rectangle at x 841, 116 × 356.4/300 px, buttons 80 × 38.4 with 18 px spacing. The quick bar (340 × 100 at x 342) already matched | `14076b680`, live InventoryMenuInfo globals at `0x141c17c00`. Still open: the tab column (55 px) and its tabs, the search bar (58.4 px), the extra top menu row, the vertical layout (inventorySize.y 476.8, totalHeight 576.8, drag limits) and resolutions other than 1024×768 |
+| Underfoot captions | Partial. Zombie sign 4470 now shows "Only zombies can read this mess of slimy handprints!" unless avatar flags +0x190 bit 16 are set. Empty and single-space signs show nothing | `140519b76`–`140519bd7`. Not done: IsModOrSuperModAndGhost (`14050b6e0`), billboard "Buying/Selling" (no billboard state), " Chance to Explode" (branch condition not recovered), `plastic_ghost.wav` |
+
+Runtime comparison with the native 5.63 client is still required for the inventory layout and every
+caption before any parity claim.

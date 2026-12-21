@@ -2,7 +2,7 @@
 mod login_screen;
 use crate::links::launch as launch_link;
 use crate::network::auth::{AuthProvider, AuthState, HttpAuthProvider};
-use crate::secondary::{PERSONAL_MASKS, SecondaryState};
+use crate::secondary::SecondaryState;
 use crate::{
     render::{self, Action, Canvas, Page, Resources, View},
     save::{self, Save, TitleSettings},
@@ -1098,6 +1098,13 @@ impl Client {
         self.hud.menu_open = false;
         self.auth_username.clear();
         self.auth_password.clear();
+        // App::ClearUserLoginData (5.63 1403930xx), applied to our own save only.
+        self.source.clear_user_login_data();
+        self.settings.grow_id.clear();
+        self.settings.password.clear();
+        self.settings.player_age = 0;
+        self.edited_fields[1] = false;
+        self.edited_fields[2] = false;
         self.message = Some("Logged out.".into());
         #[cfg(windows)]
         if self.live && crate::live_credentials::LIVE.forget().is_err() {
@@ -1110,6 +1117,15 @@ impl Client {
         }
         self.dirty = true;
         self.navigate(Page::Online, time);
+    }
+    /// Runs PreloginController (5.63 140b334c0) until a screen is needed.
+    fn prelogin_step(&mut self, flow: &mut crate::prelogin::Prelogin, time: f32) {
+        self.settings.player_age = self.source.signed("player_age").unwrap_or(0);
+        self.dirty = true;
+        match flow.advance(&self.source) {
+            crate::prelogin::Step::AgeSelect => self.navigate(Page::AgeSelect, time),
+            crate::prelogin::Step::Login => self.navigate(Page::Online, time),
+        }
     }
     fn select_target(&mut self, live: bool) {
         self.target_open = false;
@@ -1188,6 +1204,15 @@ impl Client {
                         .cloned();
                     if let Some(link) = link {
                         match link.command.as_str() {
+                            // 5.63 GenericDialog OnSelect link routes (session::open_dialog_link).
+                            "OPENWORLD" | "OPENSTORE" | "OPENSURVEY" | "OPENCOMMUNITY" => {
+                                if let Err(error) = connection
+                                    .session
+                                    .open_dialog_link(&link.command, &link.target)
+                                {
+                                    self.message = Some(error);
+                                }
+                            }
                             "STORE_TAB" => {
                                 let page =
                                     link.target.strip_suffix("_menu").unwrap_or(&link.target);
@@ -1294,6 +1319,11 @@ impl Client {
                 }
             }
             Action::TradePanel => {}
+            Action::TradeCheckPrice => {
+                if let Some(connection) = &mut self.connection {
+                    connection.session.trade_check_price();
+                }
+            }
             Action::RemoveOffer(id) => {
                 if let Some(connection) = &mut self.connection
                     && let Err(e) = connection.session.send_chat(&format!("/remove {id}"))
@@ -1301,12 +1331,11 @@ impl Client {
                     connection.session.interaction_hint = e;
                 }
             }
-            Action::TradeAccept | Action::TradeCancel | Action::TradeLock | Action::TradePrices => {
+            Action::TradeAccept | Action::TradeCancel | Action::TradeLock => {
                 if let Some(connection) = &mut self.connection {
                     let cmd = match action {
                         Action::TradeAccept => "/accept",
                         Action::TradeLock => "/tradelock",
-                        Action::TradePrices => "/tradeprices",
                         _ => "/cancel",
                     };
                     if let Err(e) = connection.session.send_chat(cmd) {
@@ -1543,7 +1572,26 @@ impl Client {
                 }
             }
             Action::Logout => {
-                self.logout(time);
+                // 5.63 on-logout asks first (LogoutPopup, 140b39f7d).
+                self.message = Some(crate::render::LOGOUT_MESSAGE.into());
+                self.pending_link = Some(crate::render::CONFIRM_LOGOUT.into());
+                self.dirty = true;
+            }
+            Action::QuitPrompt => {
+                // 5.63 on-quit / Escape: ExitPopup (140b393ed).
+                self.message = Some(crate::render::QUIT_MESSAGE.into());
+                self.pending_link = Some(crate::render::CONFIRM_QUIT.into());
+                self.dirty = true;
+            }
+            Action::Play => {
+                let mut flow = crate::prelogin::Prelogin::start(&mut self.source);
+                self.prelogin_step(&mut flow, time);
+            }
+            Action::AgeConfirm => {
+                let mut flow = crate::prelogin::Prelogin { state: 3 };
+                if flow.accept_age(&mut self.source, self.settings.player_age) {
+                    self.prelogin_step(&mut flow, time);
+                }
             }
             Action::Toggle(i) => {
                 if i < 3 {
@@ -1571,7 +1619,7 @@ impl Client {
             }
             Action::Slider(_) => {}
             Action::PersonalToggle(i) => {
-                if i < 9 {
+                if i < self.secondary.parental_flags.len() {
                     self.secondary.parental_flags[i] = !self.secondary.parental_flags[i];
                 }
             }
@@ -1585,34 +1633,13 @@ impl Client {
                     self.message = Some("Incorrect Personal Settings password.".into());
                 }
             }
-            Action::PersonalApply => {
-                if self.secondary.personal_password != self.secondary.confirmation {
-                    self.message = Some("Your `5Personal Settings`` passwords don't match!".into());
-                } else {
-                    self.source.set(
-                        "parentalpass",
-                        2,
-                        self.secondary.personal_password.as_bytes().to_vec(),
-                    );
-                    self.source.set(
-                        "swearFilter",
-                        5,
-                        (self.secondary.parental_flags[0] as u32)
-                            .to_le_bytes()
-                            .to_vec(),
-                    );
-                    let mut flags = self.source.integer("Client", 0);
-                    for (i, mask) in PERSONAL_MASKS.iter().enumerate().skip(1) {
-                        if self.secondary.parental_flags[i] {
-                            flags |= mask;
-                        } else {
-                            flags &= !mask;
-                        }
-                    }
-                    self.source.set("Client", 5, flags.to_le_bytes().to_vec());
+            Action::PersonalApply => match self.secondary.apply(&mut self.source) {
+                Ok(saved) => {
                     self.navigate(Page::Options, time);
+                    self.message = Some(saved.into());
                 }
-            }
+                Err(error) => self.message = Some(error.into()),
+            },
             Action::Link(url) => {
                 self.pending_link = Some(url.into());
                 self.message = Some(format!(
@@ -1621,7 +1648,13 @@ impl Client {
             }
             Action::LaunchLink => {
                 if let Some(url) = self.pending_link.take() {
-                    if url == "store:door_pack" {
+                    if url == crate::render::CONFIRM_QUIT {
+                        self.message = None;
+                        return self.action(Action::Quit, time);
+                    } else if url == crate::render::CONFIRM_LOGOUT {
+                        self.message = None;
+                        self.logout(time);
+                    } else if url == "store:door_pack" {
                         self.message = self
                             .connection
                             .as_mut()
@@ -1656,6 +1689,8 @@ impl Client {
             ("music_vol", self.settings.music_volume),
             ("sfx_vol", self.settings.sfx_volume),
             ("graphic_detail", self.settings.graphic_detail),
+            ("start_vol", self.settings.start_volume),
+            ("speech_bubble_opacity", self.settings.bubble_opacity),
         ] {
             save.set(key, 1, value.to_le_bytes().to_vec());
         }
@@ -2065,6 +2100,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 draw,
                 check_live_menu,
                 weather_ambience,
+                music_channel,
             )
                 .chain(),
         )
@@ -2379,6 +2415,7 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
     connection.session.set_icon_state(icon);
     connection.poll();
     // Quick-slot work from snapshots, pickups and emptied stacks (5.63 PlayerItems).
+    client.hud.in_ftue = connection.session.in_ftue();
     client.hud.sync_quick_slots(&mut connection.session.inventory, connection.session.items.as_deref());
     if let Some(screen) = &mut client.login_screen {
         let progress = connection.update_progress();
@@ -2818,6 +2855,10 @@ fn move_players(
                     camera.origin[1] + span[1],
                 ]);
             }
+            // Down key (5.43 SetDownKeyState): a ghost sinks through floors while it is held.
+            if let Some(player) = connection.session.avatars.local_mut() {
+                player.down_key = active && (keys.pressed(KeyCode::ArrowDown) || keys.pressed(KeyCode::KeyS));
+            }
             connection.move_players(input, dt);
         }
         // Timer-driven tile state changes play the item's own audio. The native
@@ -2990,8 +3031,6 @@ fn setup(
     mut commands: Commands,
     mut images: ResMut<Assets<Image>>,
     mut frame: ResMut<Frame>,
-    client: Res<Client>,
-    server: Res<AssetServer>,
 ) {
     commands.spawn((Camera2d, Msaa::Off));
     let mut image = Image::new(
@@ -3008,16 +3047,7 @@ fn setup(
     image.sampler = ImageSampler::linear();
     frame.image = images.add(image);
     commands.spawn((Sprite::from_image(frame.image.clone()), Screen));
-    if !client.no_audio {
-        commands.spawn((
-            AudioPlayer::new(server.load("audio/ogg/theme.ogg")),
-            PlaybackSettings {
-                volume: Volume::Linear(client.settings.music_volume),
-                ..PlaybackSettings::LOOP
-            },
-            Music,
-        ));
-    }
+    // The title theme now starts through the music channel (`music_channel`).
 }
 #[allow(clippy::too_many_arguments)]
 fn input(
@@ -3032,7 +3062,6 @@ fn input(
     mut wheel: MessageReader<MouseWheel>,
     mut exit: MessageWriter<AppExit>,
     server: Res<AssetServer>,
-    mut sinks: Query<&mut AudioSink, With<Music>>,
 ) {
     let now = time.elapsed_secs();
     if !window.focused || !mouse.pressed(MouseButton::Left) || client.hud.menu_open {
@@ -3409,7 +3438,8 @@ fn input(
                     client.navigate(Page::Online, now);
                 }
             } else if client.page == Page::Title {
-                exit.write(AppExit::Success);
+                // StartScreen quit_button has actionkey="back": Escape opens ExitPopup.
+                client.action(Action::QuitPrompt, now);
             } else {
                 let page = if matches!(client.page, Page::Personal | Page::Privacy) {
                     Page::Options
@@ -3423,7 +3453,7 @@ fn input(
         }
     }
     let scroll_max = match client.page {
-        Page::Options => 400.,
+        Page::Options => crate::render::OPTIONS_SCROLL,
         Page::About => 2100.,
         Page::Personal => 650.,
         Page::Privacy => 400.,
@@ -3570,6 +3600,12 @@ fn input(
                 0 => client.settings.sfx_volume = value,
                 1 => client.settings.music_volume = value,
                 2 => client.settings.graphic_detail = value,
+                3 => client.settings.start_volume = value,
+                4 => client.settings.bubble_opacity = value,
+                5 => {
+                    client.settings.player_age =
+                        (value * crate::prelogin::MAX_AGE as f32).round() as i32
+                }
                 _ => {}
             }
             client.dirty = true;
@@ -3746,9 +3782,6 @@ fn input(
         }
     } else {
         chars.clear();
-    }
-    for mut sink in &mut sinks {
-        sink.set_volume(Volume::Linear(client.settings.music_volume));
     }
 }
 fn draw(
@@ -3945,6 +3978,91 @@ fn persist(
     }
 }
 /// Rain, wind and the optional machine music follow the weather shown in the world.
+/// The single music channel (5.43 `AudioManagerFMOD` music flag). Requests come
+/// from `sound::play_music` / `sound::stop_music` (server `action|play_music`)
+/// and from the title flow below.
+fn music_channel(
+    mut commands: Commands,
+    time: Res<Time<Real>>,
+    mut client: ResMut<Client>,
+    server: Res<AssetServer>,
+    mut channel: Local<crate::sound::MusicChannel>,
+    mut last_page: Local<Option<Page>>,
+    mut playing: Local<Option<Entity>>,
+    mut sinks: Query<&mut AudioSink, With<Music>>,
+) {
+    let now = time.elapsed_secs_f64();
+    let mut changes = Vec::new();
+    if *last_page != Some(client.page) {
+        let previous = last_page.replace(client.page);
+        let in_world = |page: Option<Page>| matches!(page, Some(Page::World));
+        if client.page == Page::World {
+            // Entering a world ends the title theme; world music comes from the server.
+            if channel.current.as_deref().is_some_and(crate::sound::is_main_menu_music) {
+                changes.extend(channel.request(crate::sound::MusicCommand::Stop, now));
+            }
+        } else if client.page == Page::Title || in_world(previous) {
+            // StartScreenController::OnShow (5.63 140b39ac5) and, after a world,
+            // OnlineGameController::OnDeactivate (5.43) request the theme, 200 ms late.
+            changes.extend(channel.request(
+                crate::sound::MusicCommand::Play {
+                    file: crate::sound::THEME.into(),
+                    delay_ms: crate::sound::THEME_DELAY_MS,
+                },
+                now,
+            ));
+        }
+    }
+    // Server `action|play_music`, queued by the session when due (server_calls.rs).
+    if let Some(connection) = client.bypass_change_detection().connection.as_mut() {
+        let clock = connection.clock();
+        while let Some(event) = connection.session.server.take_music(clock) {
+            match event {
+                crate::network::server_calls::MusicEvent::Play { file, .. } => {
+                    crate::sound::play_music(&file, 0)
+                }
+                crate::network::server_calls::MusicEvent::Stop => crate::sound::stop_music(),
+            }
+        }
+    }
+    for command in crate::sound::take_music_commands() {
+        changes.extend(channel.request(command, now));
+    }
+    changes.extend(channel.update(now));
+    for change in changes {
+        if let Some(entity) = playing.take() {
+            commands.entity(entity).despawn();
+        }
+        if let crate::sound::MusicChange::Start(path) = change
+            && !client.no_audio
+        {
+            let volume = crate::sound::music_volume(
+                &path,
+                client.settings.music_volume,
+                client.settings.start_volume,
+            );
+            *playing = Some(
+                commands
+                    .spawn((
+                        AudioPlayer::new(server.load(path)),
+                        PlaybackSettings { volume: Volume::Linear(volume), ..PlaybackSettings::LOOP },
+                        Music,
+                    ))
+                    .id(),
+            );
+        }
+    }
+    if let (Some(path), Some(mut sink)) = (
+        channel.current.as_deref(),
+        playing.and_then(|entity| sinks.get_mut(entity).ok()),
+    ) {
+        sink.set_volume(Volume::Linear(crate::sound::music_volume(
+            path,
+            client.settings.music_volume,
+            client.settings.start_volume,
+        )));
+    }
+}
 fn weather_ambience(
     mut commands: Commands,
     server: Res<AssetServer>,
@@ -4257,6 +4375,8 @@ fn smoke(
                     "authenticated pause menu has no Logout control"
                 );
                 client.action(Action::Logout, t);
+                assert_eq!(client.pending_link.as_deref(), Some(crate::render::CONFIRM_LOGOUT));
+                client.action(Action::LaunchLink, t);
                 assert!(client.connection.is_none());
                 assert_eq!(client.page, Page::Online);
                 assert_eq!(client.auth.state, crate::network::auth::AuthState::LoggedOut);

@@ -40,6 +40,7 @@ mod config;
 pub mod diagnostics;
 pub use config::{ConnectionOptions, TransportMode};
 pub use session::State;
+pub(crate) use session::server_calls;
 pub use session::world_name as session_world_name;
 pub use session::local_icon_state;
 use std::{

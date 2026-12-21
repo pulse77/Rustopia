@@ -170,3 +170,39 @@ Priority is the priority for aligning the client with 5.43/5.63.
   flag, the 5.63 surf list, drop jump) is reported as a version difference, not as a bug.
 - **Out of scope.** Remote-avatar interpolation (`AvatarPacketReceiver`) and packet layout were
   only touched where they share code with local physics.
+
+## Implementation status (avatar movement)
+
+Date: 2026-12-20. Code changes in `client/src/avatar.rs`, `swimming.rs`, `avatar_controls.rs`,
+with small hooks in `network/session.rs` (frame timer) and `runtime.rs` (down key). Regression
+tests: `client/src/avatar_movement_563_tests.rs`. 5.63 evidence comes from disassembly of the
+5.63 runtime dump (`Growtopia-5.63-runtime-*.analysis.bin`, base 0x140000000); nothing was run
+against the original client or a server. Item metadata: installed
+`%LOCALAPPDATA%\Growtopia\cache\items.dat`, version 27, 16622 items, SHA-256
+`19d38a61529fe774ebd31355ec2c7459e9b76f830dd9aa4f833c276503ea862`, read in place. The Gravity
+Well range uses its `m_TileRange` (items.dat v10 field) from the loaded catalog.
+
+| Item | Status | 5.63 verification |
+|---|---|---|
+| Double-tap dash, packet 45 bit 1 (row 4, §3.2) | Done | Verified. `ProcessDoubleTapInput` 140517520 (same logic as 5.43) runs for left (+0x1c4) and right (+0x1c5) after `ProcessJumpKey` (140515883/140515898). 140515902: `GetTick() - tick < 0xfa` → `SetSpeed(±700, vy)` (700 at 0x1415f15c0, negative when vx < 0), else reset and vx = 0. Packet 20 clears the flag bytes. Dash particles 0x1dd/0x1c8 are not drawn |
+| Gravity Well pull (§3.3) | Done | Verified. 140530ea0: 60 (0x14154bc60), ×3 (0x14152ab24), ×7 (0x14152ab40), 16 px, range `m_TileRange`×32. `OnUpdate` 14051563c skips it over a main door (action 13) or checkpoint (27); the 16-px snap and the y-collision stop (140516016) match 5.43. Active set = item 6772 with tile flag 0x40 (140468093). The render-action-10 skip is not modelled |
+| Freeze state 2 / dead physics (row 40, §3.5) | Done | Verified. ProcessFloor runs when freeze ≠ 1 (14051520c), move when ≠ 1 (140515e8a), gravity and drag when ≠ 1 (140531c5f); input, contact, jumps and dash need freeze 0 and not `m_flags` bit 11 (140515738, 140531b0a) |
+| No lift from OnJump with gravity < 0 (row 32) | Done | Verified. 14050e5aa skips the lift after the sound and jump pose; nothing is spent or counted; 0x80 is still sent |
+| Glide flags 0x40000 / 0x80000 (rows 12-13) | Done | Verified. 140530170 item groups as in 5.43; the hat 13610 (Leaf Propeller) and neck 5200 checks skip the bit-16 gate. Sent while gliding (falling, jump held, dry, positive gravity) |
+| Airborne jump flags 0x80000 / 0x4000000 (row 13) | Done | Verified. OnJump 14050e65d: back 7582 or 8576–8582 → 0x80000; the hand/back/neck wing lists (plus back 7676–7682, 140669520) or `m_flags` bit 1 → 0x4000000. The 5.63 lists are longer than 5.43's |
+| Timestep: one pass per frame, whole ms (row 5) | Done | Verified. `GameTimer::Update` 140838460: delta in whole ms, capped at 100, averaged over 8 frames and truncated, 1–4 ms carried; `OnUpdate` uses `GetDeltaTick/1000` once (140514a1c, gravity 140530a27). `Players::game_timer` produces the delta; `Player::step` runs once. `PhysicsTuning::step_seconds` now defaults to 0 (no split); the mod menu can still set a split |
+| Floor probe scan order and jump-through alignment (row 7) | Done | 5.43 only, unverified in 5.63: x-major `Collide`, first collidable tile wins, misaligned jump-through → not on solid, aligned → `floorf(y)` |
+| Coyote frame only on a probe miss (row 8) | Done | 5.43 only, unverified in 5.63 |
+| ProcessFloor vertical-speed gate | Match | Verified. 5.63 1405177b9 tests the LockFloat vy (`[+0xfc] − 0.5·[+0x108]`) < 0, the same `vy < 0` as 5.43 and Rust |
+| Ghost down key and floor clamp (row 39, §3.9) | Done | Verified. Ghost move 140515e97 (down → off the floor, free y); ProcessFloor 14051772c-1405177b3 clamps a local ghost to `y ≤ mapH·32 − h` and returns while down (+0x1a8) is held. The down key comes from Arrow Down / S in `runtime.rs`. The older test that let a ghost fall below the map was corrected |
+| Auto-run clothing (§3.6) | Done | Verified. 1405319f0: face 4260 or feet 9420 |
+| 16-second held-key release (§3.7) | Done | Verified. 140531b4e: `(now − press)/1000 > 15` and no auto-run → `SetDirectionKey(false)`. The press time is stamped on each key-down edge; whether OS key repeat restamps it natively is unverified |
+| Jump counter +0xd0 / +0xdc (row 34) | Done | Verified. OnJump 14050ed5c: weak jump, active Gravity Jammer or centre tile 6748 → 0, otherwise +1 (ground jumps included); landing 140517dc7 keeps the max and clears the count; climbing clears it (140512fb3). This replaces the 5.60-trace semantics |
+| Horizontal hazard knockback then wall stop (row 24, §4) | Resolved, no change | Verified. 5.63 `OnTileTouchedHorizontally` 140512ac0 returns false right after the knockback, so the wall stop does not run for that tile. Rust's `return Ok(false)` matches |
+| Climbing extras (row 29) | Partial | `m_jumpsSinceLastGround` reset added. Adventure tile 4700 with item 1694 not done (adventure state not modelled) |
+| Cloud / adventure / faction / friends / guild collision (row 38, §3.12) | Not done | Lives in `world.rs::solid_for`, outside this pass's file scope |
+| Pet-battle input lock (§3.8) | Not done | The client has no pet-battle state (5.63 reads +0x36e4) |
+| Robot collisions, Growga bump, dungeon update, ECS movement (§3.10, 3.11, 3.13) | Not done | Separate systems not modelled |
+
+Remaining gaps: none of the above was compared with a running 5.63 client; the timing items
+(dash length, timer smoothing, 16-s release) need a native capture before parity is claimed.

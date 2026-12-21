@@ -120,11 +120,16 @@ impl Inventory {
     }
 
     /// The captured 5.59 subtype9 extension uses a u16 stack count, unlike 2.994.
+    /// The modern profile reads it as 5.63 does with `bigBackpack` enabled; warnings are
+    /// dropped (the session uses `read_snapshot` and logs them).
     pub fn read_for_profile(
         bytes: &[u8],
         items: &ItemDatabase,
         profile: ProtocolVersion,
     ) -> Result<Self, String> {
+        if profile == ProtocolVersion::Modern562 {
+            return Self::read_snapshot(bytes, items, true).map(|(inventory, _)| inventory);
+        }
         let header = match profile {
             ProtocolVersion::Legacy2994 => 6,
             ProtocolVersion::Modern562 => 7,
@@ -170,6 +175,88 @@ impl Inventory {
         inventory.sort(items);
         inventory.quick_event(QuickSlotEvent::Snapshot);
         Ok(inventory)
+    }
+
+    /// Packet 9 as 5.63 reads it: `PlayerItems::Serialize` (140688050, read branch from
+    /// 140688257; called at 140566f81, same as 5.43 140cbaaf0). Byte 0 is the list version,
+    /// bytes 1..5 the backpack size. The stack count is a u16 only when the acceptance
+    /// settings enabled `bigBackpack` (value exactly "1": OnInitialLogonAccepted 140b09287
+    /// writes GameLogic+0x4f8) **and** the version byte is non-zero (1406880d1..1406880da);
+    /// otherwise it is one byte. Each record is i16 ID, u8 count, u8 flags. Native never
+    /// rejects the list: an ID outside the catalog, ID 0 or count 0 is logged "Illegal item
+    /// %d in player inventory, skipping"; `IsIllegalItem(id, InventoryAndFloatingOnly)`
+    /// (140668ca0) and the Guild Lock 5814 are logged and skipped too. Fist, wrench and
+    /// the weapon icon 9638 get count 1. Bytes after the last record are not looked at.
+    /// Returns the list (unsorted order is then sorted, as packet 9 does at 140566f97)
+    /// and the native log lines. A list shorter than its count is still an error: native
+    /// would read past the packet.
+    pub fn read_snapshot(
+        bytes: &[u8],
+        items: &ItemDatabase,
+        big_backpack: bool,
+    ) -> Result<(Self, Vec<String>), String> {
+        let wide = big_backpack && bytes.first().is_some_and(|version| *version != 0);
+        let header = if wide { 7 } else { 6 };
+        if bytes.len() < header {
+            return Err("inventory snapshot header is truncated".into());
+        }
+        let count = if wide {
+            u16::from_le_bytes([bytes[5], bytes[6]]) as usize
+        } else {
+            bytes[5] as usize
+        };
+        let records = &bytes[header..];
+        if records.len() < count * 4 {
+            return Err(format!(
+                "inventory snapshot has {} record bytes; expected {} for {count} stacks",
+                records.len(),
+                count * 4
+            ));
+        }
+        let mut warnings = Vec::new();
+        if records.len() > count * 4 {
+            warnings.push(format!(
+                "inventory snapshot: {} bytes after the last record ignored",
+                records.len() - count * 4
+            ));
+        }
+        let mut inventory = Self {
+            capacity: u32::from_le_bytes(bytes[1..5].try_into().unwrap()),
+            ready: true,
+            ..Self::default()
+        };
+        for record in records[..count * 4].chunks_exact(4) {
+            let id = i16::from_le_bytes([record[0], record[1]]);
+            let (amount, flags) = (record[2], record[3]);
+            // 1406882e8: signed compare against the catalog size, then ID and count.
+            if i32::from(id) >= items.records.len() as i32 || id == 0 || amount == 0 {
+                warnings.push(format!("Illegal item {id} in player inventory, skipping"));
+                continue;
+            }
+            if is_illegal_item(i32::from(id), IllegalItemFilter::InventoryAndFloatingOnly, items) {
+                warnings.push(format!("[Removing Illegal Item] [Glitch] {id} for player"));
+                continue;
+            }
+            if id == 0x16b6 {
+                warnings.push("[ILLEGAL_GUILD_LOCK] removing guild lock for player".into());
+                continue;
+            }
+            let id = id as u16;
+            let amount = if matches!(id, 18 | 32 | 0x25a6) { 1 } else { amount };
+            if flags & 1 != 0 && items.records.get(id as usize).is_none_or(|item| item.action != 20) {
+                warnings.push(format!("Tried to equipment item {id}, a non clothes item?"));
+            }
+            // Native pushes a second list node; its lookups find the first, which is kept.
+            if inventory.stacks.contains_key(&id) {
+                warnings.push(format!("inventory snapshot repeats item ID {id}; first kept"));
+                continue;
+            }
+            inventory.stacks.insert(id, Stack { amount, flags });
+            inventory.order.push(id);
+        }
+        inventory.sort(items);
+        inventory.quick_event(QuickSlotEvent::Snapshot);
+        Ok((inventory, warnings))
     }
 
     /// Apply a complete subtype-13 tank header. Removal (byte 2) takes priority
@@ -478,6 +565,74 @@ pub fn fill_blank_quick_slots(slots: &mut QuickSlots, inventory: &Inventory, ite
     }
 }
 
+/// `IllegalItemExtraFilter` argument of IsIllegalItem (5.43 enum; packet 9 passes 1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IllegalItemFilter {
+    #[allow(dead_code)]
+    None,
+    InventoryAndFloatingOnly,
+    #[allow(dead_code)]
+    WorldOnly,
+}
+
+/// ItemInfo `m_flags2` (5.63 ItemInfo+0x74): the first u32 of the items.dat v9 block
+/// (5.43 ItemInfo::Serialize, ItemInfo.c:975 reads m_flags2 before clientdata[0..15]).
+fn item_flags2(item: &crate::items::ItemInfo) -> u32 {
+    item.extension_v9.map_or(0, |block| block[0])
+}
+
+/// 5.63 IsIllegalItem (140668ca0, identical to 5.43 140c996a0). True for an ID outside
+/// the catalog, an item with flags2 bit 19, and the fixed ID list below; with filter
+/// InventoryAndFloatingOnly also a second ID list and flags2 bit 20, with WorldOnly
+/// flags2 bit 21.
+pub fn is_illegal_item(id: i32, filter: IllegalItemFilter, items: &ItemDatabase) -> bool {
+    let Some(item) = usize::try_from(id).ok().and_then(|i| items.records.get(i)) else {
+        return true;
+    };
+    let flags2 = item_flags2(item);
+    if flags2 & (1 << 19) != 0 {
+        return true;
+    }
+    // `lea eax,[id-base]; cmp eax,span; ja` + `bt mask,eax` ranges, in native order.
+    let in_mask = |base: i32, span: u32, mask: u64| {
+        let d = id.wrapping_sub(base) as u32;
+        d <= span && (mask >> d) & 1 != 0
+    };
+    let listed = in_mask(0, 0x21, 0x2000802c2)
+        || matches!(id, 0x71 | 0x2fdb)
+        || in_mask(0xcb, 0x2a, 0x70005000001)
+        || (id.wrapping_sub(0x1993) as u32) <= 1
+        || id == 0x166b
+        || in_mask(0x205a, 5, 0x29)
+        || in_mask(0x5b3, 0x32, 0x4000440000005)
+        || matches!(id, 0x68b | 0xda7 | 0x1c15)
+        || in_mask(0x6f9, 0x14, 0x101001)
+        || matches!(id, 0x1569 | 0x1607 | 0x1b2b | 0x8ad | 0x2249)
+        || in_mask(0x2576, 0x3b, 0x82ae28800000001)
+        || in_mask(0x25cb, 0x34, 0x18054000001115)
+        || matches!(id, 0x771 | 0x755 | 0x2453 | 0x1f27 | 0x16b7 | 0x2143 | 0x2497 | 0x591)
+        || in_mask(0x24de, 0x3e, 0x4010026e00000001)
+        || in_mask(0x2544, 0x1e, 0x40100401)
+        || matches!(id, 0x1e66 | 0x1769 | 0x1785 | 0x16b9 | 0x1c1a)
+        || in_mask(0x21b1, 0x1a, 0x5145145)
+        || in_mask(0x21cf, 0x3e, 0x5145145145145145)
+        || (id.wrapping_sub(0x32b6) as u32) <= 1
+        || (id.wrapping_sub(0x389a) as u32) <= 3
+        || matches!(id, 0x579 | 0x3ab1 | 0x3cf1 | 0x118b | 0xfe9 | 0x1383);
+    if listed {
+        return true;
+    }
+    match filter {
+        IllegalItemFilter::InventoryAndFloatingOnly => {
+            matches!(id, 0x1c0c | 0x1c0e | 0x5e4 | 0x1992 | 0x1770 | 0x1ccc | 0x3a3c | 0x3cf0)
+                || in_mask(0x1ac2, 0xe, 0x4005)
+                || flags2 & 0x100000 != 0
+        }
+        IllegalItemFilter::WorldOnly => flags2 & 0x200000 != 0,
+        IllegalItemFilter::None => false,
+    }
+}
+
 /// 5.63 RemoveAnyIllegalQuickTools 140687d60 (5.43 140cba800): clear each slot whose item
 /// is no longer listed.
 pub fn remove_illegal_quick_slots(slots: &mut QuickSlots, inventory: &Inventory) {
@@ -571,6 +726,95 @@ mod tests {
         ] {
             assert!(Inventory::read(&snapshot(&entries), &database).is_err());
         }
+    }
+
+    fn native_snapshot(version: u8, wide: bool, entries: &[(i16, u8, u8)]) -> Vec<u8> {
+        let mut bytes = vec![version];
+        bytes.extend_from_slice(&16u32.to_le_bytes());
+        if wide {
+            bytes.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+        } else {
+            bytes.push(entries.len() as u8);
+        }
+        for &(id, amount, flags) in entries {
+            bytes.extend_from_slice(&id.to_le_bytes());
+            bytes.extend_from_slice(&[amount, flags]);
+        }
+        bytes
+    }
+
+    #[test]
+    fn snapshot_count_width_follows_big_backpack_and_the_version_byte() {
+        // 5.63 140688050: a u16 count only with bigBackpack and a non-zero version byte.
+        let database = items();
+        let entries = [(2, 5, 0), (18, 1, 0)];
+        let (wide, _) =
+            Inventory::read_snapshot(&native_snapshot(1, true, &entries), &database, true).unwrap();
+        assert_eq!(wide.listed().len(), 2);
+        for (version, big) in [(1, false), (0, true), (0, false)] {
+            let (narrow, warnings) = Inventory::read_snapshot(
+                &native_snapshot(version, false, &entries),
+                &database,
+                big,
+            )
+            .unwrap();
+            assert_eq!(narrow.quantity(2), 5);
+            assert!(warnings.is_empty());
+        }
+    }
+
+    #[test]
+    fn snapshot_skips_illegal_entries_like_5_63_instead_of_failing() {
+        let database = items();
+        let bytes = native_snapshot(
+            1,
+            true,
+            &[
+                (2, 3, 0),
+                (0, 1, 0),     // ID 0
+                (4, 0, 0),     // count 0
+                (500, 1, 0),   // outside the catalog
+                (-1, 1, 0),    // negative: IsIllegalItem
+                (6, 1, 0),     // fixed illegal list (bit 6 of 0x2000802c2)
+                (2, 9, 1),     // repeat: first kept
+                (32, 200, 0),  // wrench count forced to 1
+                (12, 1, 1),    // equipped flag on a non-clothes item: kept, logged
+            ],
+        );
+        let mut tail = bytes.clone();
+        tail.extend_from_slice(&[1, 2, 3]);
+        let (inventory, warnings) = Inventory::read_snapshot(&tail, &database, true).unwrap();
+        assert_eq!(inventory.quantity(2), 3);
+        assert_eq!(inventory.stacks[&2].flags, 0);
+        assert_eq!(inventory.quantity(32), 1);
+        assert_eq!(inventory.quantity(12), 1);
+        assert!(!inventory.stacks.contains_key(&6));
+        assert_eq!(inventory.stacks.len(), 3);
+        assert!(warnings.iter().any(|w| w == "Illegal item 0 in player inventory, skipping"));
+        assert!(warnings.iter().any(|w| w == "Illegal item 500 in player inventory, skipping"));
+        assert!(warnings.iter().any(|w| w == "[Removing Illegal Item] [Glitch] -1 for player"));
+        assert!(warnings.iter().any(|w| w.contains("non clothes item")));
+        assert!(warnings.iter().any(|w| w.contains("after the last record")));
+        // A list shorter than its count is still refused.
+        assert!(Inventory::read_snapshot(&bytes[..bytes.len() - 1], &database, true).is_err());
+    }
+
+    #[test]
+    fn is_illegal_item_matches_the_5_63_lists_and_flags2_bits() {
+        let mut database = items();
+        let none = IllegalItemFilter::None;
+        let inv = IllegalItemFilter::InventoryAndFloatingOnly;
+        assert!(is_illegal_item(-1, none, &database));
+        assert!(is_illegal_item(113, none, &database));
+        assert!(is_illegal_item(1, none, &database));
+        assert!(!is_illegal_item(2, inv, &database));
+        assert!(!is_illegal_item(18, none, &database));
+        // flags2 bit 19 always, bit 20 with the inventory filter, bit 21 with WorldOnly.
+        database.records[2].extension_v9 = Some([1 << 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        assert!(is_illegal_item(2, inv, &database));
+        assert!(!is_illegal_item(2, IllegalItemFilter::WorldOnly, &database));
+        database.records[2].extension_v9.as_mut().unwrap()[0] = 1 << 19;
+        assert!(is_illegal_item(2, none, &database));
     }
 
     #[test]

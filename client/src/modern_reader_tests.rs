@@ -58,7 +58,11 @@ fn modern559_inventory_exact_capture_and_profile_boundary() {
     }
     let mut trailing = bytes.clone();
     trailing.push(0);
-    assert!(Inventory::read_for_profile(&trailing, &items, ProtocolVersion::Modern562).is_err());
+    // 5.63 140688050 never looks past the last record.
+    assert_eq!(
+        Inventory::read_for_profile(&trailing, &items, ProtocolVersion::Modern562).unwrap(),
+        inventory
+    );
 }
 #[test]
 fn modern_howler_has_no_payload_and_preserves_next_tile() {

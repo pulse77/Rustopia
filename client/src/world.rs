@@ -1,6 +1,41 @@
 //! Windows 2.994 network world reader. See docs/research/world-loading-research.md.
 use crate::{items::ItemDatabase, protocol::ProtocolVersion};
 
+/// Replacements made while reading map or tile data, where 5.63 repairs data instead of
+/// rejecting it. The reader runs on the caller's thread, so the caller drains these with
+/// [`take_load_notes`] right after parsing and logs them. Only the first few examples are
+/// kept per drain; the rest are counted.
+#[derive(Default)]
+struct LoadNotes {
+    examples: Vec<String>,
+    dropped: usize,
+}
+const LOAD_NOTE_EXAMPLES: usize = 8;
+thread_local! {
+    static LOAD_NOTES: std::cell::RefCell<LoadNotes> = Default::default();
+}
+fn load_note(note: impl FnOnce() -> String) {
+    LOAD_NOTES.with(|notes| {
+        let mut notes = notes.borrow_mut();
+        if notes.examples.len() < LOAD_NOTE_EXAMPLES {
+            let note = note();
+            notes.examples.push(note);
+        } else {
+            notes.dropped += 1;
+        }
+    });
+}
+/// Drain the replacement notes of the last parse on this thread (see [`LoadNotes`]).
+pub fn take_load_notes() -> Vec<String> {
+    LOAD_NOTES.with(|notes| {
+        let LoadNotes { mut examples, dropped } = std::mem::take(&mut *notes.borrow_mut());
+        if dropped != 0 {
+            examples.push(format!("... and {dropped} more replacements"));
+        }
+        examples
+    })
+}
+
 #[derive(Debug, Clone)]
 pub struct World {
     pub version: u16,
@@ -221,10 +256,19 @@ impl TileExtra {
     /// Windows1402972f0: public tile, owner, then exact user-ID membership.
     /// Guild membership/rank is not inferred from a netID or the lock owner.
     pub fn permits_user(&self, user_id: Option<i32>, tile_flags: u16) -> bool {
+        self.permits_viewer(&AccessViewer::user(user_id), tile_flags)
+    }
+
+    /// 5.63 TileExtra::HasKeyToLock 1406aca00 (= 5.43 140cdf520): public tile, owner, the
+    /// guild branch, then the access list.
+    pub fn permits_viewer(&self, viewer: &AccessViewer, tile_flags: u16) -> bool {
         if tile_flags & 0x80 != 0 {
             return true;
         }
-        let Some(user_id) = user_id else {
+        if self.guild_grants(viewer) {
+            return true;
+        }
+        let Some(user_id) = viewer.user_id else {
             return false;
         };
         match self {
@@ -232,6 +276,77 @@ impl TileExtra {
             Self::Sign { owner, .. } => *owner == user_id,
             _ => false,
         }
+    }
+
+    /// m_guildID: the second word of the guild trailer (m_flags, m_guildID, m_guildEmblem,
+    /// m_guildLevel, m_displayGuildEmblem). Zero when the tile has no guild trailer.
+    pub fn guild_id(&self) -> i32 {
+        let guild = match self {
+            Self::Lock(lock) => lock.guild.as_ref(),
+            Self::Door { guild, .. } | Self::Sign { guild, .. } => guild.as_ref(),
+            _ => None,
+        };
+        guild.map_or(0, |g| g.fields[0] as i32)
+    }
+
+    /// The guild branch shared by HasKeyToLock and IsAllowedThroughFriendsEntrance (5.63
+    /// 1406aca00 / 1406ad990). It runs for server protocol 0x24+, which every 5.63 server is.
+    /// TileExtra m_flags (+9) bit 0x40 chooses "co-leader, or everyone when 0x80" over
+    /// "elders and co-leaders when 0x80".
+    fn guild_grants(&self, viewer: &AccessViewer) -> bool {
+        let guild = self.guild_id();
+        if guild == 0 || viewer.guild_id != guild {
+            return false;
+        }
+        let flags = match self {
+            Self::Lock(lock) => lock.flags,
+            Self::Door { guild, .. } | Self::Sign { guild, .. } => guild.as_ref().map_or(0, |g| g.flags),
+            _ => 0,
+        };
+        if flags & 0x40 != 0 {
+            flags & 0x80 != 0 || viewer.guild_role == GUILD_ROLE_CO_LEADER
+        } else {
+            flags & 0x80 != 0 && matches!(viewer.guild_role, GUILD_ROLE_ELDER | GUILD_ROLE_CO_LEADER)
+        }
+    }
+
+    /// 5.63 TileExtra::IsAllowedThroughFriendsEntrance 1406ad990 (= 5.43 140ce0480) on the
+    /// kind-81 extra: ownerID (+0xc) then otherData (+0x7c). Public tile, guild branch and
+    /// access list first; then only otherData == 1 admits the world owner or, when the
+    /// server marked the player a friend of the owner, that player.
+    pub fn friends_entrance_admits(&self, viewer: &AccessViewer, tile_flags: u16, world_owner: i32) -> bool {
+        let friend = viewer.friend_of_owner && world_owner >= 0;
+        if tile_flags & 0x80 != 0 || self.guild_grants(viewer) {
+            return true;
+        }
+        let Self::Known { kind: 81, bytes } = self else {
+            return false;
+        };
+        let other = bytes.get(4..8).map_or(0, |b| i32::from_le_bytes(b.try_into().unwrap()));
+        if other != 1 {
+            return false;
+        }
+        friend || viewer.user_id == Some(world_owner)
+    }
+}
+
+/// Guild roles of the 5.43 GuildRole enum (MEMBER 0, ELDER 1, CO_LEADER 2, LEADER 3).
+pub const GUILD_ROLE_ELDER: i32 = 1;
+pub const GUILD_ROLE_CO_LEADER: i32 = 2;
+
+/// The local player's state that lock checks read (NetAvatar GuildClientModelObj guildID/role
+/// and m_bIsFriendOfWorldOwnerUnsafe). Native defaults without a local player are -1/-1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AccessViewer {
+    pub user_id: Option<i32>,
+    pub guild_id: i32,
+    pub guild_role: i32,
+    pub friend_of_owner: bool,
+}
+impl AccessViewer {
+    /// A player whose guild and friendship the client has not been told about.
+    pub fn user(user_id: Option<i32>) -> Self {
+        Self { user_id, guild_id: -1, guild_role: -1, friend_of_owner: false }
     }
 }
 /// 5.63 IsWorldLock 14066a950: the 23 IDs of 5.43 IsWorldLock 140c9b5e0 in native compare
@@ -494,6 +609,20 @@ impl World {
             self.world_lock = None;
         }
     }
+    /// World::GetWorldOwnerID (5.63 140ed7200): the world lock's owner, -1 without one.
+    pub fn world_owner_id(&self) -> i32 {
+        self.world_lock
+            .and_then(|i| match &self.tiles[i].extra {
+                Some(TileExtra::Lock(lock)) => Some(lock.owner),
+                _ => None,
+            })
+            .unwrap_or(-1)
+    }
+    /// WorldTileMap m_firesLit (+0x10): tiles with flag 0x1000. 5.63 WorldTileMap::Serialize
+    /// (1406c4020) counts them while loading; computed here from the current flags.
+    pub fn fires_lit(&self) -> usize {
+        self.tiles.iter().filter(|t| t.flags & 0x1000 != 0).count()
+    }
     pub fn refresh_world_lock(&mut self) {
         self.refresh_world_lock_for_profile(ProtocolVersion::Legacy2994);
     }
@@ -511,6 +640,9 @@ impl World {
     }
     /// Windows1402928b8 resolves own lock, parent lock, then world lock.
     pub fn can_edit(&self, index: usize, user_id: Option<i32>) -> Result<bool, String> {
+        self.can_edit_viewer(index, &AccessViewer::user(user_id))
+    }
+    pub fn can_edit_viewer(&self, index: usize, viewer: &AccessViewer) -> Result<bool, String> {
         let tile = self.tiles.get(index).ok_or("access tile outside world")?;
         let lock_index = if matches!(tile.extra, Some(TileExtra::Lock(_))) {
             Some(index)
@@ -530,7 +662,7 @@ impl World {
         if !matches!(extra, TileExtra::Lock(_)) {
             return Err("referenced tile is not a lock".into());
         }
-        Ok(extra.permits_user(user_id, lock.flags))
+        Ok(extra.permits_viewer(viewer, lock.flags))
     }
     /// Windows 14028e780 for the collision types that do not depend on direction.
     /// One-way types 2, 5 and 7 are the caller's business.
@@ -539,20 +671,26 @@ impl World {
     /// team membership (10), guild rank (11) and the Storm Cloud counter (12). Each uses
     /// the native result for a player without that state.
     pub fn solid_for(&self, index: usize, collision: u8, user_id: Option<i32>) -> Result<bool, String> {
+        self.solid_for_viewer(index, collision, &AccessViewer::user(user_id))
+    }
+    /// [`World::solid_for`] with the local player's guild and friendship state.
+    pub fn solid_for_viewer(&self, index: usize, collision: u8, viewer: &AccessViewer) -> Result<bool, String> {
         let tile = self.tiles.get(index).ok_or("collision tile outside world")?;
         let open = tile.flags & 0x40 != 0;
         let public = tile.flags & 0x80 != 0;
         Ok(match collision {
             0 => false,
-            // Type 13 (Friends Entrance, 5.62 140c85090) also admits listed friends, guild members
-            // and sometimes the world owner. Its extra data is not decoded here.
-            13 => !public,
-            3 | 10 => !public && !self.can_edit(index, user_id)?,
+            // Type 13 (Friends Entrance): IsAllowedThroughFriendsEntrance (5.63 1406ad990).
+            13 => !match &tile.extra {
+                Some(extra) => extra.friends_entrance_admits(viewer, tile.flags, self.world_owner_id()),
+                None => public,
+            },
+            3 | 10 => !public && !self.can_edit_viewer(index, viewer)?,
             4 => !open,
-            6 => !tile.extra.as_ref().is_some_and(|e| e.permits_user(user_id, tile.flags)),
+            6 => !tile.extra.as_ref().is_some_and(|e| e.permits_viewer(viewer, tile.flags)),
             8 => !(open && matches!(tile.foreground, 4706 | 4710 | 4744)),
             9 => open,
-            11 => tile.extra.is_none() || (!public && !self.can_edit(index, user_id)?),
+            11 => tile.extra.is_none() || (!public && !self.can_edit_viewer(index, viewer)?),
             _ => true,
         })
     }
@@ -592,13 +730,6 @@ impl World {
                 "invalid world dimensions {width}x{height} and tile count {count}"
             ));
         }
-        let valid_item = |id: u16| -> Result<(), String> {
-            if (id as usize) < items.records.len() {
-                Ok(())
-            } else {
-                Err(format!("world item {id} is outside loaded item database"))
-            }
-        };
         let modern_pre_tiles = if profile == ProtocolVersion::Modern562 {
             Some(<[u8; 5]>::try_from(r.take(5)?).unwrap())
         } else {
@@ -620,20 +751,26 @@ impl World {
         }
         let mut objects = Vec::with_capacity(object_count);
         for _ in 0..object_count {
-            let item = r.u16()?;
-            valid_item(item)?;
+            let mut item = r.u16()?;
             let x = f32::from_bits(r.u32()?);
             let y = f32::from_bits(r.u32()?);
             if !x.is_finite() || !y.is_finite() {
                 return Err("nonfinite world object position".into());
             }
+            let (amount, flags, uid) = (r.u8()?, r.u8()?, r.u32()?);
+            // 5.63 WorldObject::Serialize 1406b50a0 (5.43 the same): an item outside the
+            // catalog becomes 2 (Dirt) and loading continues. Native does not log it; we do.
+            if item as usize >= items.records.len() {
+                load_note(|| format!("object uid {uid}: unknown item {item} replaced by 2"));
+                item = 2;
+            }
             objects.push(WorldObject {
                 item,
                 x,
                 y,
-                amount: r.u8()?,
-                flags: r.u8()?,
-                uid: r.u32()?,
+                amount,
+                flags,
+                uid,
                 spawned_at: None,
                 picked_at: None,
             });
@@ -695,12 +832,27 @@ impl World {
             environment,
             serialization,
         };
+        // 5.63 World::LoadFromMem (after WorldTileMap::Serialize, 140ed7aac; 5.43 140d0bb50):
+        // every Containment Field Node (6084, 5.43 Tile::OnTileCreated) loses flag 0x40 and
+        // its extra's otherData. Only the kind-67 body places otherData first on the wire.
+        for tile in world.tiles.iter_mut().filter(|t| t.foreground == 6084) {
+            tile.flags &= !0x40;
+            if let Some(TileExtra::Known { kind: 67, bytes }) = &mut tile.extra {
+                if let Some(other) = bytes.get_mut(..4) {
+                    other.fill(0);
+                }
+            }
+        }
         world.refresh_world_lock_for_profile(profile);
         Ok(world)
     }
 }
 #[path = "modern_extra.rs"]
 mod modern_extra;
+#[path = "world_component.rs"]
+pub mod component;
+#[path = "world_snapshot.rs"]
+pub mod snapshot;
 
 /// items.dat flags2 `GUILD_ITEM` (0x200): these tiles carry the guild trailer.
 pub(crate) fn is_guild_item(items: &ItemDatabase, id: u16) -> bool {
@@ -719,33 +871,127 @@ pub(crate) fn has_component(id: u16) -> bool {
         || (8624..=8714).contains(&id) && (id - 8624) % 6 == 0
 }
 
+/// 5.63 Tile::Set (14069c340), called by Tile::Serialize before the extra is read, as it
+/// changes the received flags: an empty foreground clears 0x4/0x40/0x80/0x200, locks (type 3)
+/// and doors (type 13, IsMainDoor 1406695e0) keep only 0x1fff, and an item type that owns an
+/// extra (jump table 0x69cab8) or a guild item marks flag 1, so the extra is read even when
+/// the server left the flag clear. That last case is logged.
+fn tile_set_flags(items: &ItemDatabase, foreground: u16, mut flags: u16, index: usize) -> u16 {
+    let item = &items.records[foreground as usize];
+    if foreground == 0 {
+        flags &= !(0x4 | 0x40 | 0x80 | 0x200);
+    }
+    if matches!(item.action, 3 | 13) {
+        flags &= 0x1fff;
+    }
+    if flags & 1 == 0 && (creates_extra(item.action, foreground) || is_guild_item(items, foreground)) {
+        load_note(|| format!("tile {index}: foreground {foreground} owns an extra; flag 1 was clear"));
+        flags |= 1;
+    }
+    flags
+}
+
+/// Item types whose Tile::Set creates an extra (5.63 jump table at 0x69cab8/0x69cac4), plus
+/// bedrock (type 15) only for IsDataBedrock (1406689c0: 3760, 6546, 14910, 16208).
+pub(crate) fn creates_extra(action: u8, foreground: u16) -> bool {
+    matches!(
+        action,
+        2 | 3 | 10 | 13 | 19 | 26 | 33 | 34 | 36 | 38 | 40 | 43 | 46..=57 | 59 | 61..=63
+            | 65..=68 | 71..=89 | 91..=93 | 96..=106 | 109 | 111 | 113 | 115..=118
+            | 123..=127 | 130 | 131 | 133 | 134 | 137 | 140..=142
+    ) || action == 15 && matches!(foreground, 3760 | 6546 | 14910 | 16208)
+}
+
+/// ItemInfo::IsDarkened (5.63 1406688d0): visual effect 33 or 41.
+pub fn is_darkened(items: &ItemDatabase, id: u16) -> bool {
+    items.records.get(id as usize).is_some_and(|item| matches!(item.visual_effect, 33 | 41))
+}
+impl Tile {
+    /// Tile darkness (+0xa4): Tile::Set sets it from the foreground, WorldTileMap::Serialize
+    /// (5.63 1406c4020) also from the background while loading.
+    pub fn darkened(&self, items: &ItemDatabase) -> bool {
+        is_darkened(items, self.foreground) || is_darkened(items, self.background)
+    }
+
+    /// The extra as FinalizeGrowth would leave it `now`: whole seconds since the tile was
+    /// received are applied once to the wire values. Trees and providers advance through
+    /// [`TreeGrowth`] instead and are returned unchanged.
+    pub fn extra_at(&self, items: &ItemDatabase, now: std::time::Duration) -> Option<TileExtra> {
+        let mut extra = self.extra.clone()?;
+        let secs = now.saturating_sub(self.received_at).as_secs().min(u64::from(u32::MAX)) as u32;
+        let action = items.records.get(self.foreground as usize).map_or(0, |item| item.action);
+        extra.finalize_growth(self.foreground, action, secs);
+        Some(extra)
+    }
+
+    /// Tile::GetFruitBloomProgressPercent (5.63 140695720, the same as 5.43 140cc6fc0):
+    /// growth over SecondsToBloom (ItemInfo +0xd4), or over EffectTimeMS (+0x164, our
+    /// `audio_volume`) for 3200 and 3202; 0 without an extra; the Well of Love (10656) uses
+    /// otherData / (denominator / 60). At most 1.
+    pub fn fruit_bloom_progress(&self, items: &ItemDatabase, now: std::time::Duration) -> f32 {
+        let Some(item) = items.records.get(self.foreground as usize) else { return 0. };
+        let mut denominator = if matches!(self.foreground, 3200 | 3202) {
+            item.audio_volume as i32 as f32
+        } else {
+            item.grow_time as i32 as f32
+        };
+        if denominator == 0. {
+            denominator = 0.0001;
+        }
+        let Some(extra) = self.extra_at(items, now) else { return 0. };
+        let growth = match &extra {
+            TileExtra::Tree(tree) | TileExtra::Provider(tree) => {
+                let mut tree = tree.clone();
+                tree.advance(now);
+                tree.elapsed
+            }
+            other => other.known_growth(self.foreground).unwrap_or(0),
+        };
+        let mut progress = growth as f32 / denominator;
+        if self.foreground == 10656 {
+            progress = extra.provider_other_data(10656).unwrap_or(0) as f32 / (denominator / 60.);
+        }
+        progress.min(1.)
+    }
+}
+
 fn read_tile(
     r: &mut Reader<'_>,
     items: &ItemDatabase,
     index: usize,
     profile: ProtocolVersion,
 ) -> Result<Tile, String> {
-    let valid_item = |id: u16| -> Result<(), String> {
+    // 5.63 Tile::Serialize 14069bde0 (5.43 the same): an item outside the catalog becomes 0
+    // and loading continues; native logs "Illegal item %d in %s".
+    let legal = |id: u16, layer: &str| {
         if (id as usize) < items.records.len() {
-            Ok(())
+            id
         } else {
-            Err(format!("world item {id} is outside loaded item database"))
+            load_note(|| format!("tile {index}: illegal {layer} item {id} replaced by 0"));
+            0
         }
     };
-    let foreground = r.u16()?;
-    let background = r.u16()?;
-    valid_item(foreground)?;
-    valid_item(background)?;
+    let foreground = legal(r.u16()?, "foreground");
+    let background = legal(r.u16()?, "background");
     let mut parent = r.u16()?;
-    let flags = r.u16()?;
+    let mut flags = r.u16()?;
     if flags & 2 != 0 {
         parent = r.u16()?;
     }
+    if profile.modern() {
+        flags = tile_set_flags(items, foreground, flags, index);
+    }
     #[cfg(test)]
     let extra_start = r.pos;
+    // TileExtra::Serialize (5.63 1406adc70) reads kind 0 with no body; Tile::Serialize then
+    // deletes the extra and clears flag 1. Any guild or starship trailer is still read.
+    let mut drop_extra = false;
     let mut extra = if flags & 1 != 0 {
         let kind = r.u8()?;
-        if kind == 1 {
+        if kind == 0 && profile.modern() {
+            drop_extra = true;
+            Some(TileExtra::Known { kind: 0, bytes: Vec::new() })
+        } else if kind == 1 {
             Some(TileExtra::Door {
                 label: r.string()?,
                 flags: r.u8()?,
@@ -893,8 +1139,12 @@ fn read_tile(
     } else {
         None
     };
+    if drop_extra {
+        extra = None;
+        flags &= !1;
+    }
     #[cfg(test)]
-    if profile.modern() {
+    if profile.modern() && !drop_extra {
         assert_eq!(
             modern_reader_tests::encode_tile_tail(foreground, extra.as_ref(), component.as_deref(), items),
             &r.bytes[extra_start..r.pos]
@@ -1104,3 +1354,7 @@ mod tests {
 #[cfg(test)]
 #[path = "modern_reader_tests.rs"]
 mod modern_reader_tests;
+
+#[cfg(test)]
+#[path = "world_data_tests.rs"]
+mod world_data_tests;

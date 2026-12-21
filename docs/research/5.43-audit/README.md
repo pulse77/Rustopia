@@ -100,3 +100,25 @@ wrong in the 5.43 decompile; each report notes where that blocked a check.
 | Item icons (pickaxe) | `_icon` sheets used by the original | Yes, with shoe/offhand/type-10 cell rules |
 
 All fixes are static-evidence based; none was compared against a running 5.63 client yet.
+
+## Medium/Low implementation round (2026-12-20)
+
+Each area report now ends with an "Implementation status" section listing every item as done, partial or
+not done, with its 5.63 verification state. Summary of what remains open across areas:
+
+- World data: guild/friend state from the server, wiring bloom progress, darkness and growth clocks into
+  drawing, and connecting the world-snapshot decoder to the session.
+- Movement: cloud/adventure/faction/friends/guild tile collision in `solid_for`, adventure climbing,
+  dash particles; native capture of dash, frame timer and 16 s release.
+- Avatar drawing: mounts, vehicles, pets, death/respawn animations, ItemRenderers objects, burp/popcorn,
+  item-specific held items (Mage's Orb, katana, spears ...).
+- World rendering: darkness/lighting simulation, adventure frames, weather 52 art, exact placement of the
+  new weather scenes 49-73.
+- Networking: 144 stored server calls whose features are not built; consumers for the redirect server,
+  clear-login flag, FTUE quick item and type-5 text; `aat`, `fz`/`zf`.
+- Interaction/UI: url prompt rule, whole-catalogue search, achievement icons, trade status texts, punch
+  power-up, NPC/dungeon punches, remaining inventory panel pieces.
+- Title/save/sound: location/consent services, RML start screen, GameRules screen, bubble opacity in
+  talk bubbles, WorldAudio wiring.
+
+None of this round was compared against a running 5.63 client.

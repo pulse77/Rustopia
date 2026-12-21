@@ -207,6 +207,210 @@ pub fn tree(value: i32) -> Option<TreeSound> {
 /// Packet 14 spawn (-1) and modify (-3) share one 150 ms gate (5.63 0x141b14b48).
 pub const OBJECT_SPAWN_GAP_MS: u64 = 150;
 
+// ---------------------------------------------------------------------------
+// Music. The native client has one music channel (`AudioManagerFMOD`, 5.43
+// 1411b3970 `Play` with the music flag). Requests reach it as
+// MESSAGE_TYPE_PLAY_MUSIC(_FORCE_STREAMING) with a delay in milliseconds.
+
+/// The title theme (5.63 start screen 140b39ac5, 5.43 StartScreenController::OnShow).
+pub const THEME: &str = "audio/mp3/theme.mp3";
+/// Delay of the title theme request (`MESSAGE_TYPE_PLAY_MUSIC_FORCE_STREAMING`, 200 ms).
+pub const THEME_DELAY_MS: u32 = 200;
+
+/// One request for the music channel.
+#[derive(Debug, Clone, PartialEq)]
+pub enum MusicCommand {
+    /// Play `file` (a game path such as `audio/mp3/x.mp3`) after `delay_ms`.
+    Play { file: String, delay_ms: u32 },
+    Stop,
+}
+
+static MUSIC_QUEUE: std::sync::Mutex<std::collections::VecDeque<MusicCommand>> =
+    std::sync::Mutex::new(std::collections::VecDeque::new());
+
+fn queue(command: MusicCommand) {
+    let mut queue = MUSIC_QUEUE.lock().unwrap_or_else(|e| e.into_inner());
+    // A burst of requests keeps only the newest ones.
+    if queue.len() >= 16 {
+        queue.pop_front();
+    }
+    queue.push_back(command);
+}
+
+/// The server text action `action|play_music` (5.43 `GameLogicComponent::
+/// OnTextGameMessage` 140bc38d0): pass its `file|` and `delayMS|` values.
+/// The file `stop` clears forced-music mode and stops the music instead.
+/// Safe to call from any thread; the runtime applies queued requests each frame.
+pub fn play_music(file: &str, delay_ms: u32) {
+    if file == "stop" {
+        queue(MusicCommand::Stop);
+    } else {
+        queue(MusicCommand::Play { file: file.to_owned(), delay_ms });
+    }
+}
+
+/// Stops the music channel (`AudioManager::StopMusic`, 5.43 1411b4b40).
+pub fn stop_music() {
+    queue(MusicCommand::Stop);
+}
+
+/// Requests queued since the last call, oldest first.
+pub fn take_music_commands() -> Vec<MusicCommand> {
+    MUSIC_QUEUE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .drain(..)
+        .collect()
+}
+
+/// `ReplaceMP3` (5.43 141294c00): with `m_bPreferOGG` every "mp3" in the
+/// path becomes "ogg", so `audio/mp3/theme.mp3` loads `audio/ogg/theme.ogg`.
+pub fn music_path(file: &str) -> String {
+    file.replace("mp3", "ogg")
+}
+
+/// `AudioManager::IsMainMenuMusic` (5.43 1411b17d0): the playing path
+/// contains `/theme.ogg` or `/theme.mp3`.
+pub fn is_main_menu_music(path: &str) -> bool {
+    path.len() > 9 && (path.contains("/theme.ogg") || path.contains("/theme.mp3"))
+}
+
+/// Music channel volume. `AudioManagerFMOD::SetMusicVol` (5.43 1411b4a40)
+/// multiplies the title theme by `start_vol`.
+pub fn music_volume(path: &str, music_vol: f32, start_vol: f32) -> f32 {
+    if is_main_menu_music(path) {
+        music_vol * start_vol
+    } else {
+        music_vol
+    }
+}
+
+/// The music channel state the runtime keeps between frames.
+#[derive(Debug, Default)]
+pub struct MusicChannel {
+    /// Path of the looping music, after `music_path`.
+    pub current: Option<String>,
+    /// A delayed request: (path, due time in seconds).
+    pending: Option<(String, f64)>,
+}
+
+/// What the runtime must do to its audio entity this frame.
+#[derive(Debug, Clone, PartialEq)]
+pub enum MusicChange {
+    Start(String),
+    Stop,
+}
+
+impl MusicChannel {
+    /// Applies one request at time `now` (seconds).
+    pub fn request(&mut self, command: MusicCommand, now: f64) -> Option<MusicChange> {
+        match command {
+            MusicCommand::Stop => {
+                self.pending = None;
+                self.current.take().map(|_| MusicChange::Stop)
+            }
+            MusicCommand::Play { file, delay_ms } => {
+                let path = music_path(&file);
+                self.pending = Some((path, now + delay_ms as f64 / 1000.));
+                self.update(now)
+            }
+        }
+    }
+    /// Starts a due request. 5.43 `AudioManagerFMOD::Play`: the same file that
+    /// is already looping is not restarted.
+    pub fn update(&mut self, now: f64) -> Option<MusicChange> {
+        let due = self.pending.as_ref().is_some_and(|(_, at)| *at <= now);
+        if !due {
+            return None;
+        }
+        let (path, _) = self.pending.take()?;
+        if self.current.as_deref() == Some(path.as_str()) {
+            return None;
+        }
+        self.current = Some(path.clone());
+        Some(MusicChange::Start(path))
+    }
+}
+
+// ---------------------------------------------------------------------------
+// World positional music (5.43 `WorldAudio.c`, 140ab5e50..140ab6710). Avatar
+// music sources (`MusicSourceRenderAction`, 5.43 1410b2xxx) add objects; the
+// closest object whose range contains the listener plays on the music channel.
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct AudioObject {
+    pub position: [f32; 2],
+    pub file: String,
+    pub looping: bool,
+    pub fade_out_ms: i32,
+    pub range: i32,
+    /// Tick in milliseconds when a non-looping object ends (`EndTime`).
+    pub end_ms: u32,
+}
+
+#[derive(Debug, Default)]
+pub struct WorldAudio {
+    objects: std::collections::BTreeMap<u32, AudioObject>,
+    counter: u32,
+    last_played: u32,
+}
+
+impl WorldAudio {
+    /// `WorldAudio::Add` 140ab5e50: handles count from 1; `EndTime` = now + fade-out.
+    pub fn add(&mut self, mut object: AudioObject, now_ms: u32) -> u32 {
+        self.counter = self.counter.wrapping_add(1);
+        object.end_ms = now_ms.wrapping_add(object.fade_out_ms as u32);
+        self.objects.insert(self.counter, object);
+        self.counter
+    }
+    /// `WorldAudio::Remove` 140ab62c0.
+    pub fn remove(&mut self, handle: u32) -> bool {
+        self.objects.remove(&handle).is_some()
+    }
+    /// `GetRangeVolume` 140ab6130: 1 - clamp(distance / range).
+    pub fn range_volume(object: &AudioObject, listener: [f32; 2]) -> f32 {
+        let distance = (listener[0] - object.position[0]).hypot(listener[1] - object.position[1]);
+        1. - (distance / object.range as f32).clamp(0., 1.)
+    }
+    /// `GetDurationVolume` 140ab60c0: a non-looping object fades out over its last second.
+    pub fn duration_volume(object: &AudioObject, now_ms: u32) -> f32 {
+        if !object.looping {
+            let left = object.end_ms.wrapping_sub(now_ms) as i32;
+            if left < 1000 {
+                return (left as f32 / 1000.).clamp(0., 1.);
+            }
+        }
+        1.
+    }
+    /// `WorldAudio::Update` 140ab6430 and `UpdateVolume` 140ab6710. Returns the
+    /// music change (if any) and the music volume factor (range × duration ×
+    /// `music_vol`) for the playing object.
+    pub fn update(&mut self, listener: [f32; 2], now_ms: u32, music_vol: f32) -> (Option<MusicChange>, Option<f32>) {
+        let mut best = 0;
+        let mut nearest = f32::MAX;
+        for (&handle, object) in &self.objects {
+            let distance = (listener[0] - object.position[0]).hypot(listener[1] - object.position[1]);
+            if distance < nearest && distance < object.range as f32 {
+                nearest = distance;
+                best = handle;
+            }
+        }
+        if best == 0 {
+            let change = (self.last_played != 0).then_some(MusicChange::Stop);
+            self.last_played = 0;
+            return (change, None);
+        }
+        let mut change = None;
+        if self.last_played != best {
+            change = Some(MusicChange::Start(music_path(&self.objects[&best].file)));
+            self.last_played = best;
+        }
+        let object = &self.objects[&best];
+        let volume = Self::range_volume(object, listener) * Self::duration_volume(object, now_ms) * music_vol;
+        (change, Some(volume))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -214,6 +418,74 @@ mod tests {
 
     fn jumper<'a>(shown: &'a [u16; 9]) -> Jumper<'a> {
         Jumper { shown, worn: shown, state: 0, invisible: false, wet: false, grounded: true }
+    }
+
+    #[test]
+    fn music_requests_map_to_ogg_delay_and_do_not_restart() {
+        assert_eq!(music_path(THEME), "audio/ogg/theme.ogg");
+        assert!(is_main_menu_music("audio/ogg/theme.ogg"));
+        assert!(is_main_menu_music("audio/mp3/theme.mp3"));
+        assert!(!is_main_menu_music("audio/ogg/about_theme.ogg"));
+        assert!(!is_main_menu_music("theme.ogg"));
+        assert_eq!(music_volume("audio/ogg/theme.ogg", 0.8, 0.5), 0.4);
+        assert_eq!(music_volume("audio/ogg/battle_theme_loop.ogg", 0.8, 0.5), 0.8);
+        let mut channel = MusicChannel::default();
+        let play = |file: &str| MusicCommand::Play { file: file.into(), delay_ms: THEME_DELAY_MS };
+        assert_eq!(channel.request(play(THEME), 10.), None);
+        assert_eq!(channel.update(10.1), None);
+        assert_eq!(channel.update(10.2), Some(MusicChange::Start("audio/ogg/theme.ogg".into())));
+        // The same looping file is not restarted.
+        assert_eq!(channel.request(MusicCommand::Play { file: THEME.into(), delay_ms: 0 }, 11.), None);
+        assert_eq!(channel.request(MusicCommand::Stop, 12.), Some(MusicChange::Stop));
+        assert_eq!(channel.request(MusicCommand::Stop, 12.), None);
+        // A stop cancels a delayed request.
+        channel.request(play(THEME), 13.);
+        channel.request(MusicCommand::Stop, 13.1);
+        assert_eq!(channel.update(14.), None);
+    }
+
+    #[test]
+    fn play_music_api_queues_requests_and_stop() {
+        // Other tests may share the queue; look only for our own entries.
+        play_music("audio/mp3/unique_test_song.mp3", 500);
+        play_music("stop", 0);
+        let commands = take_music_commands();
+        let at = commands
+            .iter()
+            .position(|c| matches!(c, MusicCommand::Play { file, delay_ms: 500 } if file == "audio/mp3/unique_test_song.mp3"))
+            .expect("queued play");
+        assert!(commands[at + 1..].contains(&MusicCommand::Stop));
+    }
+
+    #[test]
+    fn world_audio_plays_the_closest_object_in_range() {
+        let mut audio = WorldAudio::default();
+        let object = |x: f32, range: i32, looping: bool| AudioObject {
+            position: [x, 0.],
+            file: "audio/mp3/boombox.mp3".into(),
+            looping,
+            fade_out_ms: 5000,
+            range,
+            end_ms: 0,
+        };
+        let far = audio.add(object(500., 1000, true), 0);
+        let near = audio.add(object(100., 200, false), 0);
+        assert_eq!((far, near), (1, 2));
+        let (change, volume) = audio.update([0., 0.], 1000, 1.);
+        assert_eq!(change, Some(MusicChange::Start("audio/ogg/boombox.ogg".into())));
+        assert!((volume.unwrap() - 0.5).abs() < 1e-6);
+        // Fading out during the last second of a non-looping object.
+        let (change, volume) = audio.update([0., 0.], 4500, 1.);
+        assert_eq!(change, None);
+        assert!((volume.unwrap() - 0.25).abs() < 1e-6);
+        // Out of the near range: the farther object takes over.
+        let (change, volume) = audio.update([350., 0.], 1000, 0.5);
+        assert!(change.is_some());
+        assert!((volume.unwrap() - 0.425).abs() < 1e-6);
+        assert!(audio.remove(far));
+        assert!(audio.remove(near));
+        assert_eq!(audio.update([0., 0.], 0, 1.), (Some(MusicChange::Stop), None));
+        assert_eq!(audio.update([0., 0.], 0, 1.), (None, None));
     }
 
     #[test]

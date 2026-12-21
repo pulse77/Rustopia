@@ -12,6 +12,11 @@ mod item_download;
 mod modern;
 #[path = "modern559_ping.rs"]
 mod modern559_ping;
+#[path = "server_calls.rs"]
+pub(crate) mod server_calls;
+#[cfg(test)]
+#[path = "server_calls_tests.rs"]
+mod server_calls_tests;
 #[path = "social.rs"]
 mod social;
 #[path = "trade.rs"]
@@ -69,6 +74,9 @@ pub const CONSOLE_HISTORY_LIMIT: usize = 512;
 #[cfg(test)]
 #[path = "dialog_tests.rs"]
 mod dialog_tests;
+#[cfg(test)]
+#[path = "dialog_link_tests.rs"]
+mod dialog_link_tests;
 #[cfg(test)]
 #[path = "growid_tests.rs"]
 mod growid_tests;
@@ -148,6 +156,8 @@ pub struct Session {
     social: social::Social,
     trade: Option<trade::Trade>,
     trade_prices: bool,
+    /// Local-avatar touch state (supermod, punch type, adventure items).
+    pub(crate) touch: crate::interaction::TouchState,
     pub has_grow_id: bool,
     /// Account name explicitly confirmed by the game server. Runtime must not
     /// treat transport acceptance alone as authenticated.
@@ -242,6 +252,9 @@ pub struct Session {
     pub journal: Option<super::diagnostics::Journal>,
     /// Recent server corrections of the local avatar's position.
     pub corrections: VecDeque<super::diagnostics::Correction>,
+    /// 5.63 server messages kept or handled by `server_calls` (registry, packet types
+    /// 5/9/10/12, game packets 19/27-42, play_music, acceptance settings/tribute).
+    pub server: server_calls::ServerState,
 }
 /// 5.63 `Update` DISCONNECT while logged on (0x140429946) and `Disconnect()`
 /// (0x140428b62): `DoReconnect` posts `OnReconnect` after 2000 ms. Native waits
@@ -286,6 +299,7 @@ impl Session {
             social: Default::default(),
             trade: None,
             trade_prices: false,
+            touch: Default::default(),
             has_grow_id: false,
             confirmed_account: None,
             logon_rejected: false,
@@ -354,6 +368,7 @@ impl Session {
             view: None,
             journal: None,
             corrections: VecDeque::new(),
+            server: Default::default(),
         })
     }
     /// Queues an application packet as is.
@@ -826,6 +841,9 @@ impl Session {
                         self.validation_pending = None;
                     }
                     Some(b"play_sfx") if self.profile.modern() => self.receive_sound_text(text)?,
+                    Some(b"play_music" | b"add_notification") if self.profile.modern() => {
+                        self.receive_server_text_action(text, now)?;
+                    }
                     _ => {}
                 }
                 Ok(())
@@ -953,6 +971,10 @@ impl Session {
                     .as_ref()
                     .ok_or("world data requires item metadata")?;
                 let parsed = crate::world::World::parse_for_profile(update.extension, items, self.profile);
+                // 5.63 repairs unknown items and extra flags while loading; log each repair.
+                for note in crate::world::take_load_notes() {
+                    self.log.event(format_args!("map load: {note}"));
+                }
                 let mut world = match parsed {
                     Err(error) if self.profile.modern() => {
                         // A bad destination map does not invalidate the authenticated session.
@@ -1037,13 +1059,30 @@ impl Session {
                     // Header byte 3 is the fist modifier, byte 2 the build modifier.
                     let modifier = |byte: u8| f32::from(byte) - 128.;
                     self.reach_bonus = [modifier(update.payload[3]), modifier(update.payload[2])];
+                    // 5.63 SetCharacterState 140521904: header byte 1 is the punch type.
+                    self.touch.punch_type = update.payload[1];
                 }
                 if let Some(actor) = self.avatars.actors.get_mut(&update.net_id) {
                     let primary = crate::interaction::integer(update.payload, 20)? as u32;
                     let secondary = crate::interaction::integer(update.payload, 12)? as u32;
                     actor.apply_character_state([primary, secondary], values);
+                    // 5.63 140521954: hair dye +0x2c, eye colour +0x30, pupil colour +0x08.
+                    // A short packet keeps the previous colours.
+                    let colour = |at| crate::interaction::integer(update.payload, at).ok().map(|v| v as u32);
+                    if let (Some(hair_dye), Some(eyes), Some(pupils)) = (colour(0x2c), colour(0x30), colour(8)) {
+                        actor.pose.appearance = crate::avatar_animation::Appearance { hair_dye, eyes, pupils };
+                    }
                 }
                 self.parameter_blocks.insert(update.net_id, values);
+                Ok(())
+            }
+            // 5.63 game packet 35 -> HandleSpecialEvent 140550e30 (adventure items).
+            Message::Update(update) if update.subtype == 35 && self.state == State::WorldLoaded => {
+                if let Some(world) = self.world.as_mut() {
+                    if let Err(error) = self.touch.adventure.special_event(world, update.payload) {
+                        self.log.event(format_args!("special event ignored: {error}"));
+                    }
+                }
                 Ok(())
             }
             Message::Update(update) if update.subtype == 18 && self.profile.modern() => {
@@ -1093,11 +1132,17 @@ impl Session {
             Message::Update(update)
                 if update.subtype == 9 && self.profile.modern() && self.items.is_some() =>
             {
-                let mut inventory = crate::inventory::Inventory::read_for_profile(
+                // 5.63 140688050: the u16 count needs acceptance `bigBackpack=1`.
+                let big_backpack = self.server.settings.as_ref()
+                    .is_some_and(|s| s.get("bigBackpack") == Some("1"));
+                let (mut inventory, warnings) = crate::inventory::Inventory::read_snapshot(
                     update.extension,
                     self.items.as_ref().unwrap(),
-                    self.profile,
+                    big_backpack,
                 )?;
+                for warning in warnings {
+                    self.log.event(format_args!("{warning}"));
+                }
                 inventory.select(self.inventory.selected);
                 // Favourites live in a separate PlayerItems map (+0x78) that the server
                 // fills by callback. Assumed to survive a list snapshot (not yet checked
@@ -1128,13 +1173,17 @@ impl Session {
                             crate::interaction::integer(update.payload, 48)?,
                         ];
                         let index = crate::interaction::index(world, tile)?;
-                        if let Err(error) = world.replace_tile_for_profile(
+                        let replaced = world.replace_tile_for_profile(
                             index,
                             update.extension,
                             items,
                             now,
                             self.profile,
-                        ) {
+                        );
+                        for note in crate::world::take_load_notes() {
+                            self.log.event(format_args!("tile update {tile:?}: {note}"));
+                        }
+                        if let Err(error) = replaced {
                             if self.profile.modern() && error.starts_with("unsupported modern tile extra ") {
                                 self.log.event(format_args!("tile update {tile:?}: {error}"));
                                 self.world_entry_error = Some(error);
@@ -1158,7 +1207,11 @@ impl Session {
                     }
                     6 => {
                         let world = self.world.as_mut().ok_or("tile update requires world")?;
-                        match world.replace_tiles_for_profile(update.extension, items, now, self.profile) {
+                        let replaced = world.replace_tiles_for_profile(update.extension, items, now, self.profile);
+                        for note in crate::world::take_load_notes() {
+                            self.log.event(format_args!("tile list: {note}"));
+                        }
+                        match replaced {
                             Ok(indices) => self
                                 .log
                                 .event(format_args!("tile list updated {} tiles", indices.len())),
@@ -1394,6 +1447,12 @@ impl Session {
                 }
                 Ok(())
             }
+            Message::Update(update)
+                if self.profile.modern() && server_calls::GAME_PACKETS.contains(&update.subtype) =>
+            {
+                self.receive_game_packet(&update, now)
+            }
+            Message::Unknown(kind) if self.receive_other_packet(kind, bytes) => Ok(()),
             Message::Unknown(kind) => {
                 // 5.63 0x1404295e2: "Got unknown packet type: %d", then ignored.
                 self.log.event(format_args!("ignored unknown packet type {kind}"));
@@ -1608,9 +1667,23 @@ impl Session {
         if self.modern_callback(net_id, &slots)? {
             return Ok(());
         }
+        if self.profile.modern() && self.server_call(net_id, &slots)? {
+            return Ok(());
+        }
         if net_id != -1 {
             if let Some(player) = self.avatars.actors.get_mut(&net_id) {
                 match name.as_slice() {
+                    // 5.63 NetAvatar::OnDataConfig 14050d630: variant 0 = mod, 1 = supermod.
+                    b"OnDataConfig" => {
+                        if player.local {
+                            let flag = |slot: &Option<Variant>| match slot {
+                                Some(Variant::UInt(v)) => *v != 0,
+                                Some(Variant::Int(v)) => *v != 0,
+                                _ => false,
+                            };
+                            self.touch.supermod = flag(&slots[2]);
+                        }
+                    }
                     b"OnNameChanged" => {
                         let Some(Variant::String(name)) = &slots[1] else {
                             return Err("OnNameChanged needs a string".into());
@@ -1705,6 +1778,8 @@ impl Session {
             };
             if self.profile.modern() {
                 self.logged_on = true;
+                // Slots 5 and 6 (settings string, player-tribute hash).
+                self.accept_server_settings(&slots);
                 // 5.63 `ConnectOnLogonAccepted` (0x140b04aa0): `cmp logonMode,1; jle`
                 // selects the item/media check; logonMode > 1 sends the long enter_game
                 // at once. `OnInitialLogonAccepted` then sends packet 24.
@@ -1727,6 +1802,7 @@ impl Session {
                 && self.modern_media_hash == Some(hash)
             {
                 self.state = State::CheckingMedia;
+                self.check_player_tribute();
                 self.media_ready(self.clock)?;
                 return Ok(());
             }
@@ -1747,6 +1823,9 @@ impl Session {
                     .push_back(wire::text_packet(2, "action|refresh_item_data\n"));
                 // Transfer deadline is a rewrite policy; measured from the most recent poll/tick.
                 self.deadline = Some(self.clock + Duration::from_secs(30));
+            }
+            if self.profile.modern() {
+                self.check_player_tribute();
             }
         } else if name == b"OnRequestWorldSelectMenu"
             && matches!(
@@ -1814,7 +1893,15 @@ impl Session {
             };
             self.dialog = None;
             self.dialog_revision = self.dialog_revision.wrapping_add(1);
-            match crate::dialog::Dialog::parse_for_profile(payload, self.profile) {
+            // Item names for label-button and searchable lists come from the catalog.
+            let items = self.items.as_ref();
+            let item_name = |id: u16| {
+                items
+                    .and_then(|db| db.records.get(id as usize))
+                    .filter(|item| !item.name.is_empty())
+                    .map(|item| String::from_utf8_lossy(&item.name).into_owned())
+            };
+            match crate::dialog::Dialog::parse_with_items(payload, self.profile, &item_name) {
                 Ok(dialog) => {
                     self.dialog = Some(dialog);
                     self.dialog_state(2);
@@ -1868,6 +1955,9 @@ impl Session {
                     && !(previous_local != self.avatars.local_id && Some(*target) == previous_local)
             });
             self.spawn_position = self.avatars.local().map(|p| p.position);
+            if self.avatars.local_id == Some(id) {
+                self.touch.local_spawn(data);
+            }
             if self.profile.modern() && self.avatars.local_id == Some(id) {
                 if std::mem::take(&mut self.doors.awaiting_transfer_spawn) {
                     // Landing on a portal must not immediately send us back.
@@ -1894,6 +1984,13 @@ impl Session {
             self.parameter_blocks.remove(&id);
             self.pending.retain(|(_, target, _)| *target != id);
             self.spawn_position = self.avatars.local().map(|p| p.position);
+        } else if name == b"OnFTUEWorldSwitchSetActive" {
+            // 5.63 14055a130 (registered at 1405557f4): GameLogic +0x3d4 = variant 0 != 0.
+            self.touch.ftue_switch = match slots[1] {
+                Some(Variant::UInt(v)) => v != 0,
+                Some(Variant::Int(v)) => v != 0,
+                _ => false,
+            };
         } else if name == b"OnZoomCamera"
             && (self.state == State::WorldLoaded || self.profile.modern())
         {
@@ -1914,6 +2011,14 @@ impl Session {
         Ok(())
     }
     pub fn close_dialog(&mut self, submit: bool) {
+        // Confirmation-picker popup: Yes! (submit) / No! both submit the dialog.
+        if let Some(reply) = self.dialog.as_mut().and_then(|d| d.confirm_response(submit)) {
+            self.dialog_state(0);
+            self.outgoing.push_back(wire::text_packet(2, &reply));
+            self.dialog = None;
+            self.dialog_revision = self.dialog_revision.wrapping_add(1);
+            return;
+        }
         if self.dialog.as_mut().is_some_and(|d| d.back_from_picker()) {
             self.dialog_revision = self.dialog_revision.wrapping_add(1);
             return;
@@ -1972,8 +2077,13 @@ impl Session {
         if matches!(item.action, 0 | 1) || self.inventory.quantity(id) == 0 {
             return false;
         }
-        let Some(reply) = self.dialog.as_ref().and_then(|d| d.picker_response(id)) else {
+        if !self.picking_item() {
             return false;
+        }
+        let Some(reply) = self.dialog.as_mut().and_then(|d| d.pick_item(id)) else {
+            // A confirmation picker now shows its Yes!/No! popup.
+            self.dialog_revision = self.dialog_revision.wrapping_add(1);
+            return true;
         };
         self.dialog_state(0);
         self.outgoing.push_back(wire::text_packet(2, &reply));
@@ -1982,7 +2092,47 @@ impl Session {
         true
     }
 
+    /// Rating icon click: local selection only, no revision bump (the view keeps its
+    /// scroll position). Returns true when the record was a rating icon.
+    pub fn select_dialog_rating(&mut self, record: usize) -> bool {
+        self.dialog.as_mut().is_some_and(|d| d.select_rating(record))
+    }
+
+    /// Dialog link routes of the 5.63 GenericDialog OnSelect (`url` variable set by
+    /// add_url_button/add_image_button, `urlPrompt` = target): 140744b57 OPENWORLD joins the
+    /// world, 140744bd6 OPENSTORE sends storenavigate, 140744dee OPENSURVEY sends
+    /// `action|survey`, 140744ea0 OPENCOMMUNITY sends communitytabs; each then kills the dialog
+    /// (140746e50). Returns Ok(false) for other commands (URL prompts and the rest).
+    pub fn open_dialog_link(&mut self, command: &str, target: &str) -> Result<bool, String> {
+        let packet = match command {
+            "OPENWORLD" => None,
+            "OPENSTORE" | "OPENCOMMUNITY" | "OPENSURVEY" => {
+                Some(crate::dialog::link_packet(command, target))
+            }
+            _ => return Ok(false),
+        };
+        if self.dialog.is_none() {
+            return Ok(false);
+        }
+        self.dialog_state(0);
+        self.dialog = None;
+        self.dialog_revision = self.dialog_revision.wrapping_add(1);
+        match packet {
+            Some(Some(text)) => self.outgoing.push_back(wire::text_packet(2, &text)),
+            Some(None) => {}
+            None => {
+                // 5.63 140744b77 logs "Opening world %s", then RequestJoinWorld(urlPrompt).
+                self.log.event(format_args!("dialog link opening world"));
+                self.join_world(target)?;
+            }
+        }
+        Ok(true)
+    }
+
     pub fn click_dialog_button(&mut self, record: usize) -> bool {
+        if self.select_dialog_rating(record) {
+            return true;
+        }
         if self.dialog.as_mut().is_some_and(|d| d.open_picker(record))
         {
             self.dialog_revision = self.dialog_revision.wrapping_add(1);
@@ -2027,6 +2177,8 @@ impl Session {
         crate::dropped_items::expire_pickups(world, now);
         self.avatars.visual_time = now;
         self.avatars.effects.tick(dt);
+        // Avatars step once per frame with the native whole-millisecond delta.
+        let tick = self.avatars.game_timer.update(dt);
         for player in self.avatars.actors.values_mut() {
             // 5.63 0x140516196 tests the avatar rectangle against the camera view.
             player.on_screen = self.view.is_none_or(|v| {
@@ -2043,7 +2195,7 @@ impl Session {
                 },
                 world,
                 items,
-                dt,
+                tick,
                 now,
             )?;
             if self.profile.modern() {
@@ -2166,7 +2318,11 @@ impl Session {
         {
             return if pressed { self.activate_tile(tile) } else { Ok(false) };
         }
-        self.interact_at(point)
+        if point.iter().any(|value| !value.is_finite() || value.abs() > 1_000_000.) {
+            return Err("invalid interaction point".into());
+        }
+        // The press is the native touch-begin "tap" (adventure activation needs it).
+        self.touch_tile(point.map(|v| (v / 32.).floor() as i32), pressed)
     }
 
     pub fn interact_at(&mut self, point: [f32; 2]) -> Result<bool, String> {
@@ -2217,13 +2373,30 @@ impl Session {
         Ok(true)
     }
     pub fn edit_tile(&mut self, tile: [i32; 2]) -> Result<bool, String> {
+        self.touch_tile(tile, false)
+    }
+    /// 5.63 `LevelTouchComponent::HandleTouchAtWorldCoordinates` (14057c170); `tap` is the
+    /// touch-begin flag.
+    /// 5.63 IsInFTUE (1405522f0): GameLogic +0x3d4 (OnFTUEWorldSwitchSetActive) or the local
+    /// avatar's packet-20 secondary flags (+0x194) bit 0x8000.
+    pub fn in_ftue(&self) -> bool {
+        self.touch.ftue_switch
+            || self.avatars.local().is_some_and(|player| player.state[1] & 0x8000 != 0)
+    }
+    fn touch_tile(&mut self, tile: [i32; 2], tap: bool) -> Result<bool, String> {
         if self.state != State::WorldLoaded || !self.inventory.ready {
             return Ok(false);
         }
         let player = self.avatars.local().ok_or("no local avatar")?;
+        // 5.63 14057c1d6: a running pet battle (+0x36e4 >= 0) ignores touches.
+        if self.touch.pet_battle {
+            return Ok(false);
+        }
         // 5.63 touch handler 14057c170 gates: open dialog, face item 4260, CanPunchOrBuildNow
-        // (reload, action 10 when killed). No punch power-up state exists yet.
-        let action_state = if player.dead { crate::interaction::AVATAR_ACTION_KILLED } else { 0 };
+        // (reload, actions 7 damaged / 10 killed). The punch power-up (+0x3720) is the local
+        // Rayman's Fist (5480) charge started by OnPunchStart, which the rewrite lacks.
+        let action_state =
+            crate::interaction::avatar_action(player.dead, player.hurt_flash, player.grounded);
         if player.frozen
             || !crate::interaction::touch_gates_pass(
                 self.dialog.is_some(),
@@ -2237,6 +2410,12 @@ impl Session {
         }
         let world = self.world.as_ref().ok_or("no loaded world")?;
         let i = crate::interaction::index(world, tile)?;
+        // Type of the original active item (0 for none), before the no-item fallback.
+        let fist_type = self.active_item_type() == 0;
+        if tap && fist_type && crate::interaction::adventure_activation(world, &self.touch.adventure, i) {
+            // RequestTileActivate 140568f20; the touch continues afterwards.
+            self.outgoing.push_back(crate::interaction::request(7, 0, [0.; 2], tile));
+        }
         // 5.63 14057c4c1: with no active item, the wrench on an editable tile, else the fist.
         let active = self.active_item();
         let id = match self.items.as_ref() {
@@ -2248,6 +2427,15 @@ impl Session {
             _ => active,
         };
         if id == 0 {
+            return Ok(false);
+        }
+        // 5.63 14057c4f9: a FIST-type touch with PUNCH_TYPE_MUSIC only starts the punch
+        // (OnPunchStart 140510650: reload and animation); no tile packet is sent.
+        if fist_type && self.touch.punch_type == crate::interaction::PUNCH_TYPE_MUSIC {
+            if let Some(local) = self.avatars.local_id.and_then(|id| self.avatars.actors.get_mut(&id)) {
+                local.begin_hand(tile, false);
+            }
+            self.next_edit = self.clock + Duration::from_millis(200);
             return Ok(false);
         }
         self.record(self.clock, super::diagnostics::GameAction::Edit { tile, item: id });
@@ -2285,7 +2473,10 @@ impl Session {
         // range (both 2 blocks = 64px without modifiers).
         let x = tile[0] as f32 * 32.;
         let y = tile[1] as f32 * 32.;
-        let reach = if consumable {
+        let reach = if self.touch.supermod {
+            // 5.63 14057c685: a supermod (+0x182) is always in range.
+            None
+        } else if consumable {
             crate::interaction::consumable_reach(id, &player.clothing, self.build_reach())
         } else {
             Some(self.reach_for(id))
@@ -2298,6 +2489,11 @@ impl Session {
             {
                 return Err("Move closer to this tile.".into());
             }
+        }
+        // 5.63 14057c743: the Transdimensional Vaporizer Ray (3156) does nothing on a tile
+        // without a background.
+        if id == 3156 && world.tiles[i].background == 0 {
+            return Ok(false);
         }
         if id != 18 && !wrench && !consumable {
             let existing = &world.tiles[i];

@@ -215,3 +215,23 @@ For the general hand-item path:
   established.
 - `5.43-excerpts.c` quotes the private 5.43 decompile. Keep it private, like the reference itself.
   The texture art was not copied; the evidence only records bounding boxes.
+
+## Implementation status (held items)
+
+Pass of 2026-12-19/20, `client/src/avatar_render.rs` (`held_item`), tests in
+`client/src/avatar_render_tests.rs`. Item metadata: `%LOCALAPPDATA%\Growtopia\cache\items.dat`,
+v27, 16,622 items, SHA-256 `19D38A61529FE774EBD31355EC2C7459E9B76F830DD9AA4F833C276503EA8625`.
+No native runtime comparison was made.
+
+| Item | Status | 5.63 verification |
+| --- | --- | --- |
+| Animated hand items: PETANIM (7) every 200 ms, ANIM (4) every effect time (`audio_volume`, 0 → 200) | Done (covers the animated hand items by effect, not an ID list) | RenderFrontArm `1404126a4`-`1404126ef` |
+| Colourised hand items: base in seed colour of id+1, frame+1 in overlay colour (PETCOLORED 38 plain) | Done | effect mask in RenderFrontArm; overlay pass per 5.43 AR (5.43 only) |
+| LONG_HAND_ITEM64x32 (flags2 0x10000): 64×32 cell, centred 8 px along the arm | Done | `14041264d`, 1403b7ff0 |
+| Item 3300 never drawn in the hand; 0x2464 uses skin colour | Done | `140410ece`, `140410fef` |
+| Facepalm ×1.8 with instrument list incl. 10526; smh ×1.5 | Done; sitting exception not modelled | `140410f02`-`140410f87` |
+| Item frame overrides 0x12aa/0x22f2, 0x24b4/0x285e, 0x23ea, 0x1bb0, 0x1be6/0x20a8, 0x237a (idle), hammers 0xac4/0xaf2 punch pose | Done | 5.43 only (AR:11336, 11575-11633) |
+| Random frames 0x5cc / 0x237a while punching, 0x754, 0x89c, 0x254e, 0x12e8 | Not done (need handitem/charflag state) | — |
+| Hiding the item during special punch types | Not applicable yet: the client only has the ordinary punch | — |
+| Folded arm drawn after the item | Done (was already) | — |
+| Mage's Orb, katana, spears, surfboards, sniper, stretch arms, ItemRenderers XML | Not done | — |

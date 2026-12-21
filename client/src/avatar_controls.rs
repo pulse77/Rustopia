@@ -43,7 +43,10 @@ pub struct PhysicsTuning {
     pub water_scale: f32,
     /// Gravity share while gliding (native 0.3).
     pub glide_scale: f32,
-    /// Longest physics update before it is split (rewrite policy 0.019 s).
+    /// Longest physics update before it is split. Native (0) runs one pass per frame with
+    /// the whole-millisecond frame delta (5.63 NetAvatar::OnUpdate 140514a1c). The saved
+    /// name changed with the default, so older saved 0.019 s values are not kept.
+    #[serde(rename = "physics_split_seconds")]
     pub step_seconds: f32,
     /// Shortest gap between ordinary movement packets (native 200 ms).
     pub send_interval_ms: u64,
@@ -70,7 +73,7 @@ impl Default for PhysicsTuning {
             antigravity_scale: 0.375,
             water_scale: 0.3,
             glide_scale: 0.3,
-            step_seconds: 0.019,
+            step_seconds: 0.,
             send_interval_ms: 200,
         }
     }
@@ -191,7 +194,7 @@ mod tests {
             [450., 270., 5000., 4250., 400., 1200.]
         );
         assert_eq!([t.knockback_speed, t.knockback_lift, t.bumper_speed, t.spring_speed], [300., 800., 500., 800.]);
-        assert_eq!([t.mars_scale, t.antigravity_scale, t.water_scale, t.glide_scale, t.step_seconds], [0.75, 0.375, 0.3, 0.3, 0.019]);
+        assert_eq!([t.mars_scale, t.antigravity_scale, t.water_scale, t.glide_scale, t.step_seconds], [0.75, 0.375, 0.3, 0.3, 0.]);
         assert_eq!(t.send_interval_ms, 200);
         assert!(Controls::default().is_native());
         let c: Controls = serde_json::from_str("{}").unwrap();
@@ -288,13 +291,14 @@ mod tests {
             }
         }
         assert_eq!(jumps, 2);
-        // Ungranted mid-air jumps become the ping's record once the avatar lands.
-        assert_eq!(p.air_jump_record, 0);
+        // Every jump since the last landing, the ground jump included (5.63 OnJump
+        // 14050ed5c), becomes the ping's record once the avatar lands (140517dc7).
+        assert_eq!((p.air_jump_run, p.air_jump_record), (3, 0));
         for _ in 0..200 {
             step(&mut p, Input::default(), &world, &items, 0.017);
         }
         assert!(p.grounded);
-        assert_eq!(p.air_jump_record, 2);
+        assert_eq!(p.air_jump_record, 3);
     }
 
     #[test]

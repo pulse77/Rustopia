@@ -172,7 +172,6 @@ fn modern_presentation_only(command: &str) -> bool {
             | "add_entity_animation"
             | "max_checks"
             | "min_checks"
-            | "add_achieve"
             | "add_custom_margin"
             | "set_custom_spacing"
             | "add_custom_break"
@@ -261,6 +260,42 @@ fn native_format(format: &str, args: &[String]) -> String {
     output
 }
 
+/// Text packet a GenericDialog link route sends (5.63 OnSelect; 5.43 GenericDialogMenuOnSelect
+/// 140d93ba0 :32560-32868). The target (`urlPrompt`) is StringTokenize'd on "/":
+/// - OPENSTORE (140744bd6): 1 token -> `item|t0`; otherwise `item|t0` + `selection|t1`.
+/// - OPENCOMMUNITY (140744ea0): 1 token -> `type|t0`; 2 tokens -> `category|t1[3..]` when t1
+///   starts with "cat", else `selection|t1`; 3 tokens -> `category|t1[3..]` + `selection|t2`;
+///   any other count sends nothing.
+/// - OPENSURVEY (140744dee): `action|survey`.
+pub fn link_packet(command: &str, target: &str) -> Option<String> {
+    let tokens: Vec<&str> = target.split('/').collect();
+    let clean = |value: &str| !value.contains(['\n', '\r', '|', '\0']);
+    if !tokens.iter().all(|token| clean(token)) {
+        return None;
+    }
+    let category = |token: &str| token.get(3..).unwrap_or("").to_owned();
+    match (command, tokens.as_slice()) {
+        ("OPENSURVEY", _) => Some("action|survey\n".into()),
+        ("OPENSTORE", [item]) => Some(format!("action|storenavigate\nitem|{item}\n")),
+        ("OPENSTORE", [item, selection, ..]) => Some(format!(
+            "action|storenavigate\nitem|{item}\nselection|{selection}\n"
+        )),
+        ("OPENCOMMUNITY", [kind]) => Some(format!("action|communitytabs\ntype|{kind}\n")),
+        ("OPENCOMMUNITY", [kind, second]) if second.starts_with("cat") => Some(format!(
+            "action|communitytabs\ntype|{kind}\ncategory|{}\n",
+            category(second)
+        )),
+        ("OPENCOMMUNITY", [kind, second]) => Some(format!(
+            "action|communitytabs\ntype|{kind}\nselection|{second}\n"
+        )),
+        ("OPENCOMMUNITY", [kind, second, third]) => Some(format!(
+            "action|communitytabs\ntype|{kind}\ncategory|{}\nselection|{third}\n",
+            category(second)
+        )),
+        _ => None,
+    }
+}
+
 /// Rewrite policy: bound the records a single list command may expand into.
 const MAX_LIST_RECORDS: usize = 1024;
 
@@ -336,7 +371,31 @@ pub struct Dialog {
     checkbox_icons: Vec<(usize, u16)>,
     /// `add_text_box_input` entries in `inputs` (input index, visible lines).
     multiline_inputs: Vec<(usize, usize)>,
+    /// `add_searchable_item_list` entries and their lists (filtered by typed text).
+    search_entries: Vec<SearchEntry>,
+    search_lists: Vec<SearchList>,
+    /// `add_confirm_item_picker` buttons (record index, ConfirmMsg).
+    confirm_pickers: Vec<(usize, String)>,
+    /// An item picked through a confirmation picker, waiting for Yes!/No! (record, item).
+    confirming: Option<(usize, u16)>,
     modern: bool,
+}
+
+/// One `add_searchable_item_list` button (5.43 SearchableItemListComponent::ListItem).
+#[derive(Debug, Clone, PartialEq)]
+struct SearchEntry {
+    list: usize,
+    record: usize,
+    name: String,
+}
+
+/// 5.43 SearchableItemListComponent: the search input it reads, its `resultLimit` and the
+/// "No item names match" record shown when nothing matches.
+#[derive(Debug, Clone, PartialEq)]
+struct SearchList {
+    input: String,
+    limit: usize,
+    empty_record: usize,
 }
 impl Dialog {
     pub fn parse(bytes: &[u8]) -> Result<Self, String> {
@@ -346,6 +405,22 @@ impl Dialog {
         bytes: &[u8],
         profile: crate::protocol::ProtocolVersion,
     ) -> Result<Self, String> {
+        Self::parse_with_items(bytes, profile, &|_| None)
+    }
+    /// Parse with an item-name lookup (the session's item database): label-button lists and
+    /// searchable lists show `ItemInfo::GetBaseName`, approximated by the items.dat name
+    /// (5.43 GetBaseName 140c8ffd0 also has a hard-coded table for flag-0x800 items that is
+    /// not reproduced). Without a name the entry reads "Item N".
+    pub fn parse_with_items(
+        bytes: &[u8],
+        profile: crate::protocol::ProtocolVersion,
+        item_name: &dyn Fn(u16) -> Option<String>,
+    ) -> Result<Self, String> {
+        let name_of = |value: &str| {
+            icon_id(value)
+                .and_then(item_name)
+                .unwrap_or_else(|| format!("Item {}", native_int(value)))
+        };
         let modern = profile == crate::protocol::ProtocolVersion::Modern562;
         if bytes.len() > 65536 {
             return Err("dialog exceeds reconstruction size limit".into());
@@ -378,6 +453,10 @@ impl Dialog {
             button_icons: Vec::new(),
             checkbox_icons: Vec::new(),
             multiline_inputs: Vec::new(),
+            search_entries: Vec::new(),
+            search_lists: Vec::new(),
+            confirm_pickers: Vec::new(),
+            confirming: None,
             modern,
         };
         let mut color = "`$";
@@ -627,10 +706,10 @@ impl Dialog {
                             // GetItemByIDSafe failed: native skips the entry.
                             continue;
                         }
-                        // The native first argument is ItemInfo::GetBaseName; the dialog
-                        // has no item database, so the ID stands in for the name.
+                        // The native first argument is ItemInfo::GetBaseName (see
+                        // `parse_with_items`).
                         let mut args = vec![if item_kind {
-                            format!("Item {}", native_int(chunk[0]))
+                            name_of(chunk[0])
                         } else {
                             chunk[0].to_owned()
                         }];
@@ -657,15 +736,20 @@ impl Dialog {
                 // ("id,count,..."), parameters 2 (listType, resultLimit, ...), search input
                 // name 3 (an existing `input_string|` field). Entries are buttons named
                 // searchableItemListButton_ID_COUNT_INDEX; a click sends buttonClicked|that name
-                // and closes the dialog (OnSelect SearchableListEntity, 5.43 :32440).
-                // Filtering by typed item name needs the item database and is not applied.
+                // and closes the dialog (OnSelect SearchableListEntity, 5.43 :32440; 5.63
+                // 1407454e2). 5.43 SearchableItemListComponent::UpdateFilteredList 140bf19f0
+                // (userDefined source): case-insensitive substring of the item name in the
+                // search text, at most `resultLimit` matches, else "No item names match this
+                // criteria!" (string also in 5.63 at 1415fbfda). The filter itself is 5.43 only,
+                // unverified in 5.63; the allItems source (whole catalog search) is not built.
                 "add_searchable_item_list" if modern => {
                     let limit = named_param(fields[2], "resultLimit")
                         .map(native_int)
                         .filter(|limit| *limit > 0)
                         .map_or(usize::MAX, |limit| limit as usize);
+                    let list = dialog.search_lists.len();
                     let values: Vec<_> = fields[1].split(',').collect();
-                    for (index, pair) in values.chunks(2).enumerate().take(limit) {
+                    for (index, pair) in values.chunks(2).enumerate() {
                         if pair.len() < 2 || dialog.records.len() >= MAX_LIST_RECORDS {
                             break;
                         }
@@ -674,16 +758,27 @@ impl Dialog {
                         if let Some(icon) = icon_id(pair[0]) {
                             dialog.button_icons.push((record, icon));
                         }
+                        let name = name_of(pair[0]);
                         let text = if count > 1 {
-                            format!("Item {id} x{count}")
+                            format!("{name} x{count}")
                         } else {
-                            format!("Item {id}")
+                            name.clone()
                         };
+                        dialog.search_entries.push(SearchEntry { list, record, name });
                         dialog.records.push(Record::Button {
                             name: format!("searchableItemListButton_{id}_{count}_{index}"),
                             text: colored(&text),
                         });
                     }
+                    dialog.search_lists.push(SearchList {
+                        input: fields[3].into(),
+                        limit,
+                        empty_record: dialog.records.len(),
+                    });
+                    dialog.records.push(Record::Textbox {
+                        text: "`4No item names match this criteria!``".into(),
+                        center: false,
+                    });
                     dialog.presentation.push(line.into());
                 }
                 // 5.63 14073b6b4 -> 5.43 AddRatingItem 140d84b40: name 1, parameters 2
@@ -725,27 +820,63 @@ impl Dialog {
                     });
                     dialog.presentation.push(line.into());
                 }
-                // 5.63 14073c78d/14073cc0b -> 5.43 AddAchieve 140d68ac0 with the button flag:
-                // entity `_button_NAME` (name field 1), so a click sends buttonClicked|NAME.
-                // The achievement icon and description layout are not reconstructed.
-                "add_achieve_button" | "add_achieve_custom_btn" if modern => {
-                    dialog.records.push(Record::Button {
-                        name: fields[1].into(),
-                        text: colored(fields[1]),
+                // 5.63 add_achieve 14073c58e / add_achieve_button 14073c78d -> builder 140716750
+                // (5.43 AddAchieve 140d68ac0): title 1, description 2, alignment 3,
+                // achievement ID 4 (atoi; icon from SetupEntityIconFromAchievementID), and for
+                // the button form an optional field 5 stored as the entity's `params`. The
+                // button entity is "_button_" + toString(ID) (140716f7b), and OnSelect appends
+                // "|params_" + params when set (5.63 140745577), so a click sends
+                // buttonClicked|ID or buttonClicked|ID|params_FIELD5. The achievement icon is
+                // not drawn.
+                "add_achieve" | "add_achieve_button" if modern => {
+                    let center = fields[3] == "center";
+                    if fields[0] == "add_achieve_button" {
+                        let mut name = native_int(fields[4]).to_string();
+                        if let Some(params) = fields.get(5).filter(|p| !p.is_empty()) {
+                            name.push_str("|params_");
+                            name.push_str(params);
+                        }
+                        dialog.records.push(Record::Button {
+                            name,
+                            text: colored(fields[1]),
+                        });
+                    } else {
+                        dialog.records.push(Record::Label {
+                            big: false,
+                            text: colored(fields[1]),
+                            center,
+                            icon: None,
+                        });
+                    }
+                    dialog.records.push(Record::Textbox {
+                        text: colored(fields[2]),
+                        center,
                     });
                     dialog.presentation.push(line.into());
                 }
-                // 5.63 14073c9ef add_achieve_custom: AddAchieve without the button flag.
-                "add_achieve_custom" if modern => {
-                    dialog.records.push(Record::Label {
-                        big: false,
-                        text: colored(fields[1]),
-                        center: fields[3] == "center",
-                        icon: None,
-                    });
+                // 5.63 add_achieve_custom 14073c9ef / add_achieve_custom_btn 14073cc0b -> builder
+                // 140715a70 (5.43 AddAchieve 140d67f20): title 1, description 2, alignment 3,
+                // ID 4, icon texture 5, icon frame (6, 7), optional params 8. The button form
+                // names its entity "_button_" + ID like add_achieve_button (5.43 :2553); whether
+                // 140715a70 also sets `params` was not traced. The texture icon is not drawn.
+                "add_achieve_custom" | "add_achieve_custom_btn" if modern => {
+                    let center = fields[3] == "center";
+                    if fields[0] == "add_achieve_custom_btn" {
+                        dialog.records.push(Record::Button {
+                            name: native_int(fields[4]).to_string(),
+                            text: colored(fields[1]),
+                        });
+                    } else {
+                        dialog.records.push(Record::Label {
+                            big: false,
+                            text: colored(fields[1]),
+                            center,
+                            icon: None,
+                        });
+                    }
                     dialog.records.push(Record::Textbox {
                         text: colored(fields[2]),
-                        center: fields[3] == "center",
+                        center,
                     });
                     dialog.presentation.push(line.into());
                 }
@@ -773,26 +904,32 @@ impl Dialog {
                     });
                     dialog.presentation.push(line.into());
                 }
-                // 5.63 14073e099 -> 5.43 AddTextClock 140d87450: text 1, size 2, alignment 3.
-                // The native clock text updates over time; the rewrite draws it statically.
+                // 5.63 add_clock 14073e099 -> builder 140734d90 (5.43 AddTextClock 140d87450):
+                // text 1 (<CR> -> newline), font 2 (unused by the builder), alignment 3,
+                // optional params 4. It is a 27-lines-per-screen text box (0x14158bbc4, like
+                // add_smalltext) named `_clock_`; only the pet-battle code (5.63 140830a80, 5.43
+                // ClientPvpCardBattle) rewrites `_clock_`, so in a generic dialog it is static.
                 "add_clock" if modern => {
-                    dialog.records.push(Record::Label {
-                        big: fields[2] == "big",
-                        text: colored(fields[1]),
+                    dialog.records.push(Record::SmallText {
+                        text: colored(fields[1]).replace("<CR>", "\n"),
                         center: fields[3] == "center",
-                        icon: None,
                     });
                     dialog.presentation.push(line.into());
                 }
                 // 5.63 14073e7a4 -> 5.43 AddItemPickerWithConfirmation 140d7a260: name 1,
-                // text 2, title 3, confirmation 4. The pick goes into embed_data like
-                // add_item_picker; the native confirmation popup
-                // (ItemPickWithConfirmOnPlayerClicked 140dced90) is not reconstructed.
+                // text 2, title 3, confirmation (`ConfirmMsg`) 4. Picking an item opens the
+                // confirmation (5.43 ItemPickWithConfirmOnPlayerClicked 140dced90; 5.63 near
+                // 14077bf73 builds the "Yes!" button): Yes! appends `name|id` to embed_data and
+                // submits (ConfirmOK), No! submits the dialog without it (ConfirmCancel, 5.63
+                // 14077a5c0 -> 140748b70).
                 "add_confirm_item_picker" if modern => {
                     if fields[1].is_empty() {
                         dialog.ignored.push(line.into());
                         continue;
                     }
+                    dialog
+                        .confirm_pickers
+                        .push((dialog.records.len(), fields[4].into()));
                     dialog.picker_fields.push((dialog.records.len(), fields[1].into()));
                     dialog.records.push(Record::Button {
                         name: String::new(),
@@ -883,9 +1020,15 @@ impl Dialog {
                     text: colored(fields[1]),
                     center: fields[2] == "center",
                 }),
+                // 14071e850 then rewrites the coloured text as
+                // EmoticonUtils::ConvertTextToEmoticon(text) + " " + text (GetInstance 14044a5b0,
+                // convert 140cfc7a0, append 1401b3f20; same as 5.43 AddEmoticonText 140d70cb0).
+                // The server-sent emoticon mappings (OnEmoticonDataChanged) are not modelled, so
+                // the conversion is the identity here.
                 "add_smalltext_forced" if modern => {
+                    let text = colored(fields[1]);
                     dialog.records.push(Record::Textbox {
-                        text: colored(fields[1]),
+                        text: format!("{text} {text}"),
                         center: fields[2] == "center",
                     });
                     dialog.presentation.push(line.into());
@@ -1027,12 +1170,10 @@ impl Dialog {
                 "add_button" if fields.len() >= 4 => {
                     // Windows1401f0658 ignores the style/options token. URL buttons
                     // have a separate callback; only plain submit buttons are supported.
-                    if fields[1].contains("_button_") || fields[1].contains("_url_") {
-                        if modern {
-                            // 5.63 never fails a dialog; this one button is left out.
-                            dialog.ignored.push(line.into());
-                            continue;
-                        }
+                    // 5.63 names have no special meaning at build time: the entity is
+                    // "_button_" + name and OnSelect strips every "_button_" (see
+                    // `button_response`). The legacy profile keeps its strict policy.
+                    if !modern && (fields[1].contains("_button_") || fields[1].contains("_url_")) {
                         return Err("special dialog button name is not implemented".into());
                     }
                     dialog.records.push(Record::Button {
@@ -1256,10 +1397,7 @@ impl Dialog {
     /// icon (5.43 RatingComponent::OnButtonSelected sets selectedRating = index + 1 and
     /// sends nothing). Returns true when the click was consumed locally.
     pub fn open_picker(&mut self, record: usize) -> bool {
-        if let Some(&Record::RatingStar { rating, value }) = self.records.get(record) {
-            if let Some(rating) = self.ratings.get_mut(rating) {
-                rating.selected = value;
-            }
+        if self.select_rating(record) {
             return true;
         }
         if self.picker_fields.iter().any(|(i, _)| *i == record) {
@@ -1268,8 +1406,81 @@ impl Dialog {
         }
         false
     }
+    /// Rating icon click: a purely local selection that leaves the dialog layout (and the
+    /// view's scroll) as it is. Returns false when `record` is not a rating icon.
+    pub fn select_rating(&mut self, record: usize) -> bool {
+        let Some(&Record::RatingStar { rating, value }) = self.records.get(record) else {
+            return false;
+        };
+        if let Some(rating) = self.ratings.get_mut(rating) {
+            rating.selected = value;
+        }
+        true
+    }
     pub fn picking_item(&self) -> bool {
         self.picker.is_some()
+    }
+    /// After a pick through `add_confirm_item_picker`: the ConfirmMsg to show with Yes!/No!.
+    pub fn confirmation(&self) -> Option<&str> {
+        let (record, _) = self.confirming?;
+        self.confirm_pickers
+            .iter()
+            .find(|(index, _)| *index == record)
+            .map(|(_, message)| message.as_str())
+    }
+    /// Item picked while the picker is open. A confirmation picker keeps the dialog and
+    /// waits for Yes!/No! (returns None); a plain picker returns its reply right away.
+    pub fn pick_item(&mut self, id: u16) -> Option<String> {
+        let record = self.picker?;
+        if self.confirm_pickers.iter().any(|(index, _)| *index == record) {
+            self.picker = None;
+            self.confirming = Some((record, id));
+            return None;
+        }
+        self.picker_response(id)
+    }
+    /// Yes! (ConfirmOK, 5.43 140dcde00) submits with `field|id` in embed_data; No!
+    /// (ConfirmCancel, 5.63 14077a5c0) submits the dialog without it.
+    pub fn confirm_response(&mut self, accept: bool) -> Option<String> {
+        let (record, id) = self.confirming.take()?;
+        if !accept {
+            return Some(self.compose(""));
+        }
+        let (_, field) = self.picker_fields.iter().find(|(i, _)| *i == record)?;
+        Some(self.compose(&format!("{field}|{id}\n")))
+    }
+    /// Whether layout shows `record`: searchable-list entries are filtered by the text of
+    /// their search input (5.43 UpdateFilteredList 140bf19f0: lower-case substring, stop at
+    /// `resultLimit` matches); the "no match" line shows only when nothing matches.
+    pub fn record_visible(&self, record: usize) -> bool {
+        if let Some((list, info)) = self
+            .search_lists
+            .iter()
+            .enumerate()
+            .find(|(_, list)| list.empty_record == record)
+        {
+            return self.search_matches(list, info).is_empty();
+        }
+        let Some(entry) = self.search_entries.iter().find(|entry| entry.record == record) else {
+            return true;
+        };
+        self.search_matches(entry.list, &self.search_lists[entry.list])
+            .contains(&record)
+    }
+    fn search_matches(&self, list: usize, info: &SearchList) -> Vec<usize> {
+        let query = self
+            .inputs
+            .iter()
+            .find(|input| input.name == info.input)
+            .map(|input| input.value.to_lowercase())
+            .unwrap_or_default();
+        self.search_entries
+            .iter()
+            .filter(|entry| entry.list == list)
+            .filter(|entry| query.is_empty() || entry.name.to_lowercase().contains(&query))
+            .take(info.limit)
+            .map(|entry| entry.record)
+            .collect()
     }
     pub fn back_from_picker(&mut self) -> bool {
         self.picker.take().is_some()
@@ -1286,9 +1497,18 @@ impl Dialog {
     pub fn button_response(&self, record: usize) -> Option<String> {
         if self.picking_item() { return None; }
         if self.picker_fields.iter().any(|(i, _)| *i == record) { return None; }
+        if !self.record_visible(record) {
+            return None;
+        }
         let Record::Button { name, .. } = self.records.get(record)? else {
             return None;
         };
+        if self.modern {
+            // 5.63 OnSelect 140744a4e..: the entity name is "_button_" + name; StringReplace
+            // (140d13050) removes every "_button_" before "buttonClicked|" is built.
+            let name = format!("_button_{name}").replace("_button_", "");
+            return Some(self.response_with_button(Some(&name)));
+        }
         Some(self.response_with_button(Some(name)))
     }
     fn response_with_button(&self, button: Option<&str>) -> String {
@@ -1347,6 +1567,10 @@ mod modern_tests;
 #[cfg(test)]
 #[path = "dialog_builder_tests.rs"]
 mod builder_tests;
+
+#[cfg(test)]
+#[path = "dialog_link_tests.rs"]
+mod link_tests;
 
 #[cfg(test)]
 mod tests {

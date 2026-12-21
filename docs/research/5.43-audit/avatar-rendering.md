@@ -184,3 +184,34 @@ Behaviour and families from 5.43 that Rust does not implement at all:
 - "Match" means same constants, conditions and order for the paths Rust implements. Item-specific branches inside the same 5.43 function are reported in §3, not as mismatches.
 - `UpdatePunch` (16 KB), `UpdateBuild`, `RenderFrontArm` (15.6 KB) and `RenderShoes` (14.7 KB) were only skimmed for the paths Rust uses. Their item-specific branches were not listed one by one.
 - Line numbers for 5.43 are in the decompiled `.c` files. Addresses are the 5.43 image addresses from `functions543.tsv`. Rust line numbers refer to HEAD `f5dc72f` plus the uncommitted working tree at audit time. The avatar files were unmodified.
+
+## Implementation status (avatar rendering)
+
+Pass of 2026-12-19/20. Code: `client/src/avatar_render.rs`, `avatar_animation.rs`, `emotes.rs`,
+tests in `client/src/avatar_render_tests.rs`; minimal wiring in `network/session.rs` (packet 20)
+and `world_view.rs` (optional sheets). Item metadata authority:
+`%LOCALAPPDATA%\Growtopia\cache\items.dat`, v27, 16,622 items, SHA-256
+`19D38A61529FE774EBD31355EC2C7459E9B76F830DD9AA4F833C276503EA8625` (read in place).
+"5.63" means the assembly/decompile of the 5.63 runtime dump was read; no native runtime
+comparison was made, so none of this is pixel-verified.
+
+| Item | Status | 5.63 verification |
+| --- | --- | --- |
+| Hurt tint | Done: skin and every clothing layer mix toward 0x8080ffff (255,128,128) for 400 ms, factor `remaining/200` over the last 200 ms; clothes take the mixed skin colour. Eyes/pupils untouched. Old G/B multiply removed. | CalcColors `1403fd0c0` (`1403fd23f`), ColorCombineMix `140d0e170` |
+| Dying pale green 0xdcf0c8ff | Done while the ordinary death animation runs | `1403fd296`; deathStanding alpha fade and death-anim IDs not modelled |
+| Furious red skin, hair 1216 greys clothes | Done | CalcColors |
+| NO_ARMS (effect 8) shirts | Done: front arm and held item hidden; back arm only while building/punching | Render `140403413`, CheckIfRenderBackArmInTheBack `1403fd5e0` |
+| Face item flag 0x2000 above hat, UNDERFACE (13) below face, hair 15..17 rule | Done | Render 140401f50 (face/hair/hat group) |
+| Chest item flag 0x2000 after the hat | Done | Render `140403336`/`140403395` |
+| Frontpack (back item flag 0x2000, frame+1 over the shirt) | Done for the ordinary case; 0x7a6 swaying variant and render objects not done | 5.63 `140414c60` call site; body is 5.43 RenderFrontpack 140a84e40 (5.43 only) |
+| Pants/face item effect 21 from shirt+1 overlay colour | Done | FUN_1403fd040 |
+| Eye, pupil colours; face lines in clothing colour; hair dye | Done (packet 20 +0x2c/+0x30/+0x08 → `PlayerAnimation::appearance`, kept over respawn) | handler `140521954`-`140521969`; zero defaults and the hair-dye combine are 5.43 only |
+| Colourised hair/shirt (effects 20,22,27,38,39): seed colour + overlay frame | Done | 5.43 RenderHair AR:13380 (5.43 only) |
+| Smileys 0-0 / -_-, /shy, /grumpy with alternate sheets eyes3/face2/iris1 | Done; sheets loaded optionally | strings `1415ef7a8`..`7d8`, OnAction word list; RenderFace body 5.43 only |
+| LOOKLEFT/LOOKRIGHT (29/30) | Not done: no trigger found | — |
+| Emotes ouch, sassy, smh, squish, fishing, wall hang, floss (/dance2), march | Done as pose handlers; /sassy /smh /dance2 /march typed; sassy pointer-up arm, smh back arm before front arm and ×1.5 | OnAction `14050bb00` (words, action bytes, floss/march start state); update bodies 5.43 only |
+| Ouch/squish/fishing/wall hang triggers | Not wired: `avatar.rs` (movement agent's file) must call `pose.damaged(fire)` from `hurt_visual`; squish/fishing/wall-hang need their gameplay triggers | — |
+| Burp, popcorn, /dance3 (0x24) | Not done: burp/popcorn need particle kinds the client lacks; /dance3 has no 5.43 body | — |
+| Guitar 10526 in dab/facepalm exceptions | Done | RenderFrontArm `140410f1e`-`140410f87` |
+| Mounts, vehicles, ShoeWings, horse block, clothing body offset, rainbow/pulse overlays, death/respawn animations, pets, ItemRenderers XML render objects | Not done (out of time; listed in the audit tables above) | — |
+| Sitting checks (facepalm size, hand-to-face) | Not done: the client has no sitting state | — |

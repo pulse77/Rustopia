@@ -64,6 +64,29 @@ fn box_frame(item: &ItemInfo) -> u32 {
     }
 }
 
+/// DrawFrame exclusions of 5.63 ItemInfo::DontDrawFrame (14065be50; caller DrawObject
+/// 14045ae28): items 112, 611, 1626, 5996, 2034, 2036, 4455, 4490 and 12250, plus the
+/// dontDrawFrame flag (+0x134). In 5.43 that flag comes only from the server's "NOFRAME"
+/// item config, never from items.dat, so the client has no source for it and treats it as clear.
+pub fn dont_draw_frame(id: u32) -> bool {
+    matches!(id, 112 | 611 | 1626 | 5996 | 2034 | 2036 | 4455 | 4490 | 12250)
+}
+
+/// 5.63 DrawObject (14045a39f..14045a3df; 5.43 WorldRenderer 0x8900000000 mask): an object
+/// whose centre lies on a closed (flag 0x40 clear) TILE_COLLISION_IF_OFF (4) tile whose
+/// foreground is a chest (32), pinata (35) or lab (39) is not drawn at all.
+pub fn hidden_in_container(world: &World, db: &ItemDatabase, object: &crate::world::WorldObject) -> bool {
+    let (x, y) = ((object.x + 8.) / 32., (object.y + 8.) / 32.);
+    if x < 0. || y < 0. || x >= world.width as f32 || y >= world.height as f32 {
+        return false;
+    }
+    let Some(tile) = world.tiles.get(y as usize * world.width as usize + x as usize) else {
+        return false;
+    };
+    let Some(item) = db.records.get(tile.foreground as usize) else { return false };
+    item.collision_type == 4 && tile.flags & 0x40 == 0 && matches!(item.action, 32 | 35 | 39)
+}
+
 pub fn draw(
     c: &mut Canvas,
     res: &Resources,
@@ -80,7 +103,7 @@ pub fn draw(
         };
         let factor = scale(object, now);
         // DrawObject's native early exit also suppresses the quantity label.
-        if factor < 0.1 {
+        if factor < 0.1 || hidden_in_container(world, db, object) {
             continue;
         }
         let offset = if shadow { [4., 12.] } else { [8., 8.] };
@@ -150,7 +173,7 @@ pub fn draw(
                     false,
                 );
             }
-            if !matches!(item.id, 112 | 615 | 1626 | 5996 | 2034 | 2036 | 4455 | 4490) {
+            if !dont_draw_frame(item.id) {
                 if let Some(t) = textures.get(BOX_ASSET) {
                     let size = 20. * camera.zoom * factor;
                     c.blit(
@@ -229,6 +252,40 @@ mod tests {
         expire_pickups(&mut world, Duration::from_millis(5001));
         assert!(world.objects[0].picked_at.is_none());
         assert_eq!(world.objects[0].flags & 1, 0);
+    }
+    #[test]
+    fn frame_exclusions_follow_5_63_dont_draw_frame() {
+        for id in [112, 611, 1626, 5996, 2034, 2036, 4455, 4490, 12250] {
+            assert!(dont_draw_frame(id), "{id}");
+        }
+        // 615 was a transcription error for 611.
+        assert!(!dont_draw_frame(615));
+        assert!(!dont_draw_frame(2));
+    }
+    #[test]
+    fn closed_chest_pinata_and_lab_tiles_hide_objects() {
+        let (mut world, mut db, _) = crate::avatar::tests::scene();
+        let id = db.records.len() - 1;
+        let mut o = object();
+        o.x = 32. * 2. + 4.;
+        o.y = 32. * 1. + 4.;
+        let index = world.width as usize + 2;
+        world.tiles[index].foreground = id as u16;
+        for (action, collision, flags, hidden) in [
+            (32, 4, 0, true),
+            (35, 4, 0, true),
+            (39, 4, 0, true),
+            (32, 4, 0x40, false),
+            (32, 1, 0, false),
+            (33, 4, 0, false),
+        ] {
+            db.records[id].action = action;
+            db.records[id].collision_type = collision;
+            world.tiles[index].flags = flags;
+            assert_eq!(hidden_in_container(&world, &db, &o), hidden, "{action} {collision} {flags:#x}");
+        }
+        o.x = -100.;
+        assert!(!hidden_in_container(&world, &db, &o));
     }
     #[test]
     fn bob_uses_item_specific_period_and_phase() {

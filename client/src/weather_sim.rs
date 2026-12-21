@@ -186,7 +186,7 @@ impl Sim {
                     self.parts.push(P { p, v: vel, ..Default::default() });
                 }
             }
-            2 | 7 | 16 | 17 | 22 | 30 | 47 | 48 => {
+            2 | 7 | 16 | 17 | 22 | 30 | 47 => {
                 let variant = if id > 46 { 17 } else { id as u8 };
                 for i in 0..200 {
                     if matches!(variant, 16 | 17) && i >= 100 {
@@ -212,7 +212,7 @@ impl Sim {
                 }
             }
             33 | 35..=37 | 39 => self.objects(id, v),
-            15 => {
+            15 | 48 => {
                 for i in 0..(200. * v.detail) as usize {
                     let k = self.r(0.2, 2.);
                     let p = [self.r(0., w), self.r(0., h)];
@@ -584,9 +584,11 @@ impl Sim {
                 }
                 parts.retain(|q| q.state == 0 || q.a > 0.);
             }
-            15 => {
+            15 | 48 => {
+                // Background_Warp::Update (5.43 140919340): only type 15 drifts the stars.
+                let drift = if id == 15 { 1. } else { 0. };
                 for q in &mut parts {
-                    q.p[0] -= 10. * q.s[0] * 60. * dt;
+                    q.p[0] -= drift * 10. * q.s[0] * 60. * dt;
                     q.rot += q.spin * dt;
                     if q.p[0] < -100. {
                         q.p = [q.p[0] + w + 200., self.r(0., h)];
@@ -629,7 +631,7 @@ impl Sim {
                 parts.retain(|q| q.t > 0. && q.s[0] >= 0.);
             }
             18 => self.step_party(dt, v),
-            2 | 7 | 16 | 17 | 22 | 30 | 47 | 48 => {
+            2 | 7 | 16 | 17 | 22 | 30 | 47 => {
                 let (head, turn) = comet(id, v.size);
                 let (sin, cos) = turn.to_radians().sin_cos();
                 let pull = [head[0] + w * 0.25 * cos, head[1] + w * 0.25 * sin];

@@ -106,12 +106,15 @@ fn label_button_list_and_searchable_list_expand_into_named_buttons() {
     let names: Vec<_> = dialog
         .records
         .iter()
-        .filter_map(|r| match r {
+        .enumerate()
+        .filter(|(i, _)| dialog.record_visible(*i))
+        .filter_map(|(_, r)| match r {
             Record::Button { name, .. } => Some(name.as_str()),
             _ => None,
         })
         .collect();
-    // Item 0 fails GetItemByIDSafe and is skipped; resultLimit caps the search list.
+    // Item 0 fails GetItemByIDSafe and is skipped; resultLimit caps the shown search
+    // matches (5.43 UpdateFilteredList 140bf19f0), the third entry stays hidden.
     assert_eq!(
         names,
         [
@@ -163,8 +166,9 @@ fn unknown_short_and_unbuildable_lines_are_skipped_not_fatal() {
     let dialog = modern(
         "not_a_command|x\nadd_checkicon|a|b\nadd_button|x_button_y|Special|noflags\nadd_confirm_item_picker||t|t|t|\nadd_label|small|Kept|left\nend_dialog|x||OK",
     );
-    assert_eq!(dialog.ignored.len(), 4, "{:?}", dialog.ignored);
-    assert_eq!(dialog.records.len(), 1);
+    // 5.63 builds `_button_` names (the click strips the marker, 140744a3a).
+    assert_eq!(dialog.ignored.len(), 3, "{:?}", dialog.ignored);
+    assert_eq!(dialog.records.len(), 2);
 }
 
 #[test]

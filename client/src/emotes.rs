@@ -22,8 +22,34 @@ pub enum Emote {
     Furious = 22,
     Fold = 24,
     Dab = 25,
+    // Actions with no 2.994 trace. Their value is 0x80 | the 5.43/5.63 action byte
+    // (AvatarRenderData +0x2620 in 5.63), so they never collide with a 2.994 state.
+    /// Action 7, started by OnDamage (5.43 140a2dc60); lasts while airborne.
+    Ouch = 0x87,
+    /// `/smh` (5.63 OnShakeMyHead 1403d9870, action 0x15).
+    Smh = 0x95,
+    /// Action 0x17 (5.43 OnFishing 140a33480).
+    Fishing = 0x97,
+    /// Action 0x19 (5.43 UpdateWallHang 140a634c0).
+    WallHang = 0x99,
+    /// `/sassy` (5.63 OnSassy 1403d9810, action 0x20).
+    Sassy = 0xa0,
+    /// `/dance2` (5.63 OnDanceFloss 1403bf760, action 0x21).
+    Floss = 0xa1,
+    /// Action 0x22 (5.43 OnSquish 140a4a9b0); no chat word in 5.43 or 5.63 OnAction.
+    Squish = 0xa2,
+    /// `/march` (5.63 OnDanceMarch 1403bf790, action 0x23).
+    March = 0xa3,
 }
 impl Emote {
+    /// Words 5.63 NetAvatar::OnAction (14050bb00..14050c225) adds to the 2.994 set, in its
+    /// order. `/dance3` (action 0x24, 1403bf810) has no 5.43 update body and is not built.
+    pub const MODERN: [(&'static [u8], Self); 4] = [
+        (b"/dance2", Self::Floss),
+        (b"/march", Self::March),
+        (b"/sassy", Self::Sassy),
+        (b"/smh", Self::Smh),
+    ];
     pub const ALL: [(&'static [u8], Self); 14] = [
         (b"/wave", Self::Wave),
         (b"/dance", Self::Dance),
@@ -50,19 +76,29 @@ pub struct Mood {
 }
 impl Mood {
     pub const TALKING: u8 = 6;
-    /// OnAction 14024fde8: these set a face and leave the body alone.
+    /// eAvatarEmotion WORRIED..GRUMPY (25..28): drawn from the alternate face sheets.
+    pub const WORRIED: u8 = 25;
+    pub const NEUTRAL: u8 = 26;
+    pub const SHY: u8 = 27;
+    pub const GRUMPY: u8 = 28;
+    /// OnAction 14024fde8: these set a face and leave the body alone. `/shy` and `/grumpy`
+    /// are 5.43 (NetAvatar.c:6330) and 5.63 (14050c1a2, 14050c1c4: +0x118 = 3.0).
     fn from_action(action: &[u8]) -> Option<u8> {
         Some(match action {
             b"/love" => 14,
             b"/lol" => 8,
             b"/troll" => 15,
             b":P" => 3,
+            b"/shy" => Self::SHY,
+            b"/grumpy" => Self::GRUMPY,
             _ => return None,
         })
     }
     /// 1402459fc: the first smiley found anywhere in the spoken text, in this order.
+    /// 5.43 CheckTextForEmotions 140b71b40 appends `0-0` (WORRIED) and `-_-` (NEUTRAL);
+    /// both strings are in 5.63 (1415f7690, 1415f7694).
     fn from_speech(text: &[u8]) -> Option<(u8, f32)> {
-        const FACES: [(&[&[u8]], u8, f32); 13] = [
+        const FACES: [(&[&[u8]], u8, f32); 15] = [
             (&[b":)", b"=)", b":-)"], 1, 3.),
             (&[b";)", b";-)"], 13, 1.),
             (&[b">:("], 5, 3.),
@@ -76,6 +112,8 @@ impl Mood {
             (&[b":~(", b":'(", b":,("], 9, 3.),
             (&[b":|"], 0, 3.),
             (&[b":/", b":,"], 10, 3.),
+            (&[b"0-0"], Mood::WORRIED, 3.),
+            (&[b"-_-"], Mood::NEUTRAL, 3.),
         ];
         FACES.iter().find(|(words, ..)| words.iter().any(|w| text.windows(w.len()).any(|t| t == *w))).map(|f| (f.1, f.2))
     }
@@ -137,7 +175,9 @@ impl PlayerAnimation {
             self.mood = Mood { kind, left: 3. };
             return true;
         }
-        let Some((_, emote)) = Emote::ALL.iter().find(|(name, _)| *name == action) else {
+        let Some((_, emote)) =
+            Emote::ALL.iter().chain(&Emote::MODERN).find(|(name, _)| *name == action)
+        else {
             return false;
         };
         if self.state == AnimationState::Dead {
@@ -148,7 +188,7 @@ impl PlayerAnimation {
         self.phase = 0;
         self.timer = 0.;
         self.targets = match emote {
-            Emote::Dance | Emote::Dab | Emote::Cheer | Emote::Shower => [1.; 2],
+            Emote::Dance | Emote::Dab | Emote::Cheer | Emote::Shower | Emote::Floss => [1.; 2],
             Emote::Sleep => [-1.; 2],
             Emote::Furious => [0., -1.],
             _ => [0.; 2],
@@ -166,9 +206,63 @@ impl PlayerAnimation {
                 self.aux = 0.;
                 self.effects.push(EmoteEffect::Sound("audio/whistle.wav"));
             }
+            // 5.63 1403bf760 stores 0x100 at +0x26ad: step 0, second counter 1.
+            Emote::Floss => self.sub = 1,
+            // 5.63 1403bf790: the first raised foot follows the last walking step (+0x2684).
+            Emote::March => {
+                (self.sub, self.targets) =
+                    if self.next_step { (0, [-2., 0.]) } else { (1, [0., -2.]) };
+                self.next_step = !self.next_step;
+            }
+            Emote::Smh | Emote::Sassy => self.aux = 0.,
             _ => {}
         }
         true
+    }
+
+    /// OnDamage (5.43 140a2dc60): any hurt but death starts the ouch pose (action 7). The
+    /// 400 ms red flash is the caller's `Player::hurt_flash`. Burns emit fire while it lasts.
+    pub fn damaged(&mut self, burned: bool) {
+        if self.state == AnimationState::Dead {
+            return;
+        }
+        self.state = AnimationState::Emote(Emote::Ouch);
+        self.sub = u8::from(burned);
+        self.timer = 0.;
+    }
+
+    /// OnSquish (5.43 140a4a9b0, action 0x22).
+    pub fn squish(&mut self) {
+        if self.state == AnimationState::Dead {
+            return;
+        }
+        self.state = AnimationState::Emote(Emote::Squish);
+        (self.targets, self.timer, self.aux, self.phase) = ([0.; 2], 0., 0., 0);
+    }
+
+    /// OnFishing (5.43 140a33480): `Some(tile)` casts toward that tile, `None` reels in.
+    /// `x` is the avatar centre in world pixels; the native faces the tile once at the cast.
+    pub fn fishing(&mut self, tile: Option<[i32; 2]>, x: f32) {
+        match tile {
+            Some(tile) if self.state != AnimationState::Dead => {
+                let left = (tile[0] as f32) * 32. + 16. < x;
+                self.state = AnimationState::Emote(Emote::Fishing);
+                self.phase = 0;
+                self.angles[1] = 135.;
+                self.targets = [1.; 2];
+                self.timer = 0.;
+                self.fish_tile = Some((tile.map(|v| v as f32), left));
+            }
+            None if self.emote() == Some(Emote::Fishing) => self.state = AnimationState::Idle,
+            _ => {}
+        }
+    }
+
+    /// Wall hang (5.43 actions 0x18/0x19, UpdateWallHang 140a634c0); started by movement.
+    pub fn wall_hang(&mut self) {
+        if self.state != AnimationState::Dead {
+            self.state = AnimationState::Emote(Emote::WallHang);
+        }
     }
 
     /// Every talk bubble moves the mouth, or shows the smiley it contains.
@@ -181,9 +275,10 @@ impl PlayerAnimation {
     }
 
     /// 1400b5394: jumping ends these emotes. The others end through their own speed check.
+    /// 5.43 OnJump 140a33730 adds floss and march through IsInDanceActions(true, true, true).
     pub fn jumped(&mut self) {
         use Emote::*;
-        if matches!(self.state, AnimationState::Emote(Dance | Dab | Wave | Cheer | Shower)) {
+        if matches!(self.state, AnimationState::Emote(Dance | Dab | Floss | March | Wave | Cheer | Shower)) {
             self.state = AnimationState::Idle;
         }
     }
@@ -208,8 +303,9 @@ impl PlayerAnimation {
             self.blink = self.rand.float(-3., 0.6);
         }
         // The body hop uses the pose left by the previous update (+1254).
+        // 5.43 OnUpdate ARD:17202: IsInDanceActions(true, true, false) adds floss, not march.
         self.lift = match self.emote() {
-            Some(Emote::Dance | Emote::Dab | Emote::Sleep) => -self.bob[0],
+            Some(Emote::Dance | Emote::Dab | Emote::Floss | Emote::Sleep) => -self.bob[0],
             Some(Emote::Cheer) if (180. ..330.).contains(&self.angles[0]) => -(330. - self.angles[0]) / 25.,
             _ => 0.,
         };
@@ -227,6 +323,20 @@ impl PlayerAnimation {
         } else {
             u32::from(self.body_frame)
         }
+    }
+
+    /// 5.43 RenderFace 140a7f880 (AR:9954-9958): WORRIED..GRUMPY draw cell `emotion - 25` from
+    /// player_eyes3 / player_face2 / player_iris1 (5.63 loads all three, 1415ef7a8..7d8).
+    /// Returns the cell and whether the alternate sheets are used.
+    pub fn face_sheet(&self, ms: u64) -> (u32, bool) {
+        let kind = self.mood.kind;
+        if self.emote() != Some(Emote::Sleep)
+            && (Mood::WORRIED..=Mood::GRUMPY).contains(&kind)
+            && !matches!(self.body_frame, 3 | 5)
+        {
+            return (u32::from(kind - Mood::WORRIED), true);
+        }
+        (self.face_cell(ms), false)
     }
 
     fn particle(&mut self, kind: i32, point: [f32; 2], angle: f32, scale: f32) {
@@ -258,10 +368,16 @@ impl PlayerAnimation {
         }
     }
 
-    pub(crate) fn update_emote(&mut self, emote: Emote, vx: f32, vy: f32, dt: f32) {
+    pub(crate) fn update_emote(&mut self, emote: Emote, grounded: bool, vx: f32, vy: f32, dt: f32) {
         let moving = vx.abs() > 10. || vy.abs() > 10.;
-        // Wave never checks. Rolling eyes and fury check after their update.
-        if moving && !matches!(emote, Emote::Wave | Emote::RollEyes | Emote::Furious) {
+        // Wave never checks. Rolling eyes and fury check after their update. Ouch, fishing and
+        // wall hang have their own exits (5.43 OnUpdate cases 7, 0x17, 0x19).
+        if moving
+            && !matches!(
+                emote,
+                Emote::Wave | Emote::RollEyes | Emote::Furious | Emote::Ouch | Emote::Fishing | Emote::WallHang
+            )
+        {
             self.enter_walk();
             return;
         }
@@ -279,6 +395,14 @@ impl PlayerAnimation {
             Emote::RollEyes => self.roll_eyes(dt),
             Emote::Furious => self.furious(dt),
             Emote::Fold => self.fold(dt),
+            Emote::Ouch => self.ouch(grounded, dt),
+            Emote::Smh => self.smh(dt),
+            Emote::Sassy => self.sassy(dt),
+            Emote::Floss => self.floss(dt),
+            Emote::March => self.march(dt),
+            Emote::Squish => self.squish_update(dt),
+            Emote::Fishing => self.fish(dt),
+            Emote::WallHang => self.hang(moving, vy, dt),
         }
         if moving && matches!(emote, Emote::RollEyes | Emote::Furious) {
             self.enter_walk();
@@ -594,6 +718,185 @@ impl PlayerAnimation {
             self.aux -= 0.1;
             self.particle(57, [-10., -24.], 180., 20.);
             self.particle(57, [10., -24.], 0., 20.);
+        }
+    }
+
+    // The handlers below are 5.43 bodies. 5.63 confirms the action bytes and the chat entry
+    // points (OnAction 14050bb00); the update bodies themselves are unverified in 5.63.
+
+    /// 5.43 OnUpdate case 7 (ARD:17557-17580). The feet are only aimed at 1, never moved.
+    /// It ends on the first update on the ground or in water.
+    fn ouch(&mut self, grounded: bool, dt: f32) {
+        self.body_frame = 3;
+        self.turn([180.; 2], [dt * 600.; 2]);
+        self.targets = [1.; 2];
+        if self.sub != 0 {
+            // OUCH_BURNED: PE_FIRE (2) every 50 ms, 14 px above the feet.
+            self.timer -= dt;
+            while self.timer <= 0. {
+                self.timer += 0.05;
+                self.particle(2, [0., -14.], 0., 1.);
+            }
+        }
+        if grounded || self.medium.wet {
+            self.finish();
+        }
+    }
+
+    /// 5.43 OnUpdate case 0x15 (ARD:17727-17761) / UpdateShakeMyHead 140a612b0.
+    fn smh(&mut self, dt: f32) {
+        self.timer += dt;
+        if self.phase != 0 {
+            self.body_frame = 19;
+        }
+        self.turn([150., 210.], [dt * 800.; 2]);
+        if self.phase == 0 && self.angles[1] == 210. {
+            self.phase = 1;
+            self.aux = 0.;
+        }
+        self.approach_bob(dt);
+        self.head = [0.; 2];
+        if self.phase != 0 {
+            self.aux = if self.aux >= 1.5 { 1.5 } else { self.aux + dt };
+            self.head = [wave(600, (self.timer * 1000.) as u64) * 0.75, self.aux];
+        }
+        self.finish_after(3.);
+    }
+
+    /// 5.43 OnUpdate case 0x20 (ARD:17924-17938).
+    fn sassy(&mut self, dt: f32) {
+        self.timer += dt;
+        self.body_frame = 17;
+        self.turn([270., 0.], [dt * 300., dt * 100.]);
+        self.approach_bob(dt);
+        self.head = [wave(400, (self.timer * 1000.) as u64), 0.];
+        self.finish_after(3.);
+    }
+
+    /// 5.43 UpdateDanceFloss 140a6b190 without dance items: ten steps, arms swinging
+    /// together between 315 and 45, facing left for steps 0-4. Steps 0, 4, 5 and 9 snap.
+    fn floss(&mut self, dt: f32) {
+        self.timer += dt;
+        self.body_frame = 8;
+        let step = self.phase;
+        let snap = matches!(step, 0 | 4 | 5 | 9);
+        self.facing = Some(step < 5);
+        let target = match step {
+            0 | 5 => 315.,
+            4 | 9 => 45.,
+            1..=3 if step & 1 == 0 => 315.,
+            1..=3 => 45.,
+            _ if step & 1 == 0 => 45.,
+            _ => 315.,
+        };
+        if snap {
+            self.angles = [target; 2];
+        } else {
+            self.turn([target; 2], [dt * 256.; 2]);
+        }
+        if (target - 1. ..=target + 1.).contains(&self.angles[0]) {
+            // Steps 4 and 9 hold until the 100 ms beat.
+            if !matches!(step, 4 | 9) || self.timer >= 0.1 {
+                self.phase += 1;
+            }
+            // Sonic-wave size and angle; only dance items emit them.
+            self.rand.float(10., 100.);
+            self.rand.float(0., 360.);
+        }
+        if !snap {
+            self.approach_bob(dt * 10.);
+        }
+        if self.bob[0] == self.targets[0] {
+            self.targets[0] = if self.targets[0] == -2. { 1. } else { -2. };
+        }
+        self.bob[1] = self.bob[0];
+        self.targets[1] = self.targets[0];
+        if self.timer >= 0.1 {
+            self.timer -= 0.1;
+        }
+        if self.phase >= 10 {
+            self.phase = 0;
+        }
+    }
+
+    /// 5.43 UpdateDanceMarch 140a6b7d0 without dance items: arms swing 250/-15 at 384°/s
+    /// while the feet step at 12/s.
+    fn march(&mut self, dt: f32) {
+        self.body_frame = 0;
+        let targets = if self.phase == 0 { [250., -15.] } else { [-15., 250.] };
+        self.turn(targets, [dt * 384.; 2]);
+        self.approach_bob(dt * 12.);
+        if self.sub == 0 {
+            if self.bob[0] <= self.targets[0] {
+                self.bob[0] = self.targets[0];
+                self.sub = 1;
+                self.next_step = true;
+                self.targets = [1., -2.];
+            }
+        } else if self.bob[1] <= self.targets[1] {
+            self.bob[1] = self.targets[1];
+            self.sub = 0;
+            self.next_step = false;
+            self.targets = [-2., 1.];
+        }
+        if (targets[0] - 1. ..=targets[0] + 1.).contains(&self.angles[0]) {
+            self.phase += 1;
+        }
+        if self.phase > 1 {
+            self.phase = 0;
+        }
+    }
+
+    /// 5.43 OnUpdate case 0x22 (ARD:17942-17963) / UpdateSquish 140a61c00.
+    fn squish_update(&mut self, dt: f32) {
+        self.body_frame = 11;
+        self.timer += dt;
+        self.aux += dt;
+        if self.aux > 0.06 {
+            self.aux -= 0.06;
+            let low = if self.phase < 0x80 { 0x80 } else { 0 };
+            self.phase = self.rand.int(low, low + 0x14) as u8;
+        }
+        self.finish_after(1.);
+    }
+
+    /// 5.43 OnUpdate case 0x17 (ARD:17797-17845). The splash particle (META_PE_SPLASH at the
+    /// fished tile) is not emitted: emote effects are relative to the avatar.
+    fn fish(&mut self, dt: f32) {
+        self.timer += dt;
+        self.body_frame = 8;
+        self.turn([315.; 2], [dt * 100., dt * 800.]);
+        self.approach_bob(dt * 10.);
+        if let Some((_, left)) = self.fish_tile {
+            self.facing = Some(left);
+        }
+        if self.timer >= 0.5 && self.phase == 0 {
+            self.phase = 1;
+            self.effects.push(EmoteEffect::Sound("audio/splash.wav"));
+        }
+    }
+
+    /// 5.43 UpdateWallHang 140a634c0: arms only turn upward toward 245 at 2000°/s. Face 4
+    /// with shoes 7086 (0x1bae) is not modelled: the pose does not see the clothing.
+    fn hang(&mut self, moving: bool, vy: f32, dt: f32) {
+        self.targets = [0.; 2];
+        self.approach_bob(dt * 30.);
+        if moving {
+            self.finish();
+            return;
+        }
+        self.body_frame = 3;
+        for angle in &mut self.angles {
+            if *angle < 245. || *angle > 246. {
+                let next = *angle + dt * 2000.;
+                *angle = if *angle < 245. && next > 245. { 245. } else { next };
+                while *angle >= 360. {
+                    *angle -= 360.;
+                }
+            }
+        }
+        if vy != 0. {
+            self.state = AnimationState::Air;
         }
     }
 }

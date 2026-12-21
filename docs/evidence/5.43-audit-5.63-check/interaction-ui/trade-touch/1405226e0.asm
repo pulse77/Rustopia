@@ -1,0 +1,6 @@
+start 0x1405226e0
+0x1405226e0 mov byte ptr [rcx + 0x181], dl
+0x1405226e6 mov byte ptr [rcx + 0x182], r8b
+0x1405226ed ret 
+0x1405226ee int3 
+0x1405226ef int3 

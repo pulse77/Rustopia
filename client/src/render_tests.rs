@@ -218,3 +218,20 @@ fn presenter_keeps_buffer_and_refreshes_every_pixel() {
     assert_eq!(address, pixels.as_ptr());
     assert_eq!(canvas.pixels, pixels);
 }
+
+#[test]
+fn cloud_tint_follows_cloud_init_and_detail_rule() {
+    // Cloud::Init (5.63 140280915): blue tint below detail 0.8.
+    assert_eq!(cloud_tint(0., 0.5), [96, 215, 242, 255]);
+    assert_eq!(cloud_tint(1., 0.5), [255, 255, 255, 255]);
+    assert_eq!(cloud_tint(0.5, 0.8), [96 + 79, 215 + 20, 242 + 6, 255]);
+    // Above 0.8 the native render uses white with alpha (int)(255 * depth).
+    assert_eq!(cloud_tint(0.5, 0.81), [255, 255, 255, 127]);
+}
+
+#[test]
+fn confirmation_popups_use_native_text() {
+    assert!(QUIT_MESSAGE.ends_with("Are you sure you want to exit Growtopia?"));
+    assert!(LOGOUT_MESSAGE.ends_with("Are you sure you want to logout from current account?"));
+    assert_ne!(CONFIRM_QUIT, CONFIRM_LOGOUT);
+}

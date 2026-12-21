@@ -22,6 +22,8 @@ pub struct Hud {
     pub history_offset: usize,
     pub(crate) scroll_drag: Option<(bool, f32)>,
     pub quick: [Option<u16>; 4],
+    /// IsInFTUE (5.63 1405522f0), refreshed from the session every frame.
+    pub in_ftue: bool,
     // Positions in the existing 1536x1152 layout coordinate system.
     pub inventory_y: f32,
     pub console_y: f32,
@@ -77,6 +79,7 @@ impl Default for Hud {
             history_offset: 0,
             scroll_drag: None,
             quick: [Some(18), None, None, None],
+            in_ftue: false,
             inventory_y: 452.,
             console_y: 226.,
             panel_drag: None,
@@ -134,10 +137,10 @@ impl Hud {
         if !self.inventory_open || self.menu_open {
             return None;
         }
-        let rows = (bag.capacity as usize).max(bag.stacks.len()).div_ceil(10);
+        let rows = (bag.capacity as usize).max(bag.stacks.len()).div_ceil(INV_COLUMNS);
         let y = self.inventory_y + 210.;
         ScrollBar::new(Rect {
-            x: 1264., y, w: 26., h: (1142. - y).min(480.),
+            x: INV_GRID_X + INV_GRID_W - 32., y, w: 26., h: (1142. - y).min(480.),
         }, rows, rows - self.last_inventory_row(bag), self.inventory_page)
     }
 
@@ -224,7 +227,7 @@ impl Hud {
     pub fn last_inventory_row(&self, inventory: &Inventory) -> usize {
         let rows = (inventory.capacity as usize)
             .max(inventory.stacks.len())
-            .div_ceil(10);
+            .div_ceil(INV_COLUMNS);
         let visible = ((1152. - self.inventory_y - 210.) / 120.)
             .floor()
             .clamp(1., 4.) as usize;
@@ -304,9 +307,8 @@ impl Hud {
     /// Inventory selection (5.63 140577855/140577c81) runs UpdateQuickSlotsWithUsedItem
     /// 140688b10; see `inventory::update_quick_slots_with_used_item`.
     pub fn selected(&mut self, id: u16, items: Option<&crate::items::ItemDatabase>) {
-        // TODO: IsInFTUE (1405522f0) is not modelled; the first-time tutorial would put
-        // the fist in slot 0 for 18/32/9638.
-        crate::inventory::update_quick_slots_with_used_item(&mut self.quick, id, items, false);
+        // IsInFTUE (1405522f0) puts the fist in slot 0 for 18/32/9638.
+        crate::inventory::update_quick_slots_with_used_item(&mut self.quick, id, items, self.in_ftue);
     }
     /// Apply the quick-slot work the inventory recorded since the last frame, in order.
     pub fn sync_quick_slots(
@@ -381,6 +383,24 @@ fn selection_base_name(item: &crate::items::ItemInfo) -> String {
         .find(|(first, count, _)| item.id.wrapping_sub(*first) < *count)
         .map_or_else(|| "WHAT!?!".into(), |(_, _, name)| format!("{name} Seed"))
 }
+// 5.63 InventoryMenuCreate (scroll size 14076b680, layout from 14076975d) at the 1024x768
+// reference screen, in this HUD's 1536x1152 space (x1.5). Values read from the 5.63 dump's
+// InventoryMenuInfo globals (0x141c17c00, same layout as 5.43 types.h): scale 2, tool 64 px,
+// padding 16, scroll width 0.83*1024 - 55 (iPadMapY(55) tab column) = 794.9 ->
+// GetGUIItemsPerRow (794.9-16)/80 = 9 columns -> scroll 736, inventorySize.x 756;
+// menuRectPos.x 841, menuRectSize 116 x 356.4 (300 without FAV), menu buttons
+// 1.25*64 x 0.6*64 = 80 x 38.4 with 18 px spacing. The tab column left of the grid
+// (InventoryMenu_Tab) is not drawn. Vertical layout (inventorySize.y 476.8, totalHeight
+// 576.8) still follows the 2.994 measurements.
+const INV_COLUMNS: usize = 9;
+const INV_GRID_X: f32 = 841. * 1.5 - INV_GRID_W;
+const INV_GRID_W: f32 = 756. * 1.5;
+const INV_MENU_X: f32 = 841. * 1.5;
+const INV_MENU_W: f32 = 116. * 1.5;
+const INV_MENU_PAD: f32 = 18. * 1.5;
+const INV_MENU_STEP: f32 = (18. + 38.4) * 1.5;
+const INV_MENU_BUTTON: [f32; 2] = [80. * 1.5, 38.4 * 1.5];
+
 pub fn rect(v: [f32; 2], r: [f32; 4]) -> Rect {
     Rect {
         x: r[0] * v[0] / 1536.,
@@ -428,9 +448,10 @@ pub fn blocks_point(v: [f32; 2], hud: &Hud, p: [f32; 2]) -> bool {
         boxes.extend([
             [513., hud.inventory_y, 510., 180.],
             [
-                46.,
+                // From the 5.63 tab column (iPadMapY(55) left of the grid) to the menu.
+                INV_GRID_X - 55. * 1.5,
                 hud.inventory_y + 186.,
-                1454.,
+                INV_MENU_X + INV_MENU_W - (INV_GRID_X - 55. * 1.5),
                 (1152. - hud.inventory_y - 186.).max(0.),
             ],
         ]);
@@ -823,7 +844,7 @@ pub fn draw(
     if hud.inventory_open && !hud.menu_open {
         let inv_rect = |mut r: [f32; 4]| {
             r[1] += hud.inventory_y - 452.;
-            if r[0] == 46. && r[2] == 1250. {
+            if r[0] == INV_GRID_X && r[2] == INV_GRID_W {
                 r[3] = (1152. - r[1]).max(0.);
             }
             rect(v, r)
@@ -854,7 +875,7 @@ pub fn draw(
                 true,
             );
         }
-        let r = inv_rect([46., 638., 1250., 514.]);
+        let r = inv_rect([INV_GRID_X, 638., INV_GRID_W, 514.]);
         panel(c, res, r, [36, 99, 116, 192], sx);
         // Screenshot's subtle diagonal panel shading; layout is independent of map art.
         c.clip = Some(Rect {
@@ -890,8 +911,8 @@ pub fn draw(
         let capacity = (inventory.capacity as usize).max(ids.len()).min(65536);
         let pages = hud.last_inventory_row(inventory) + 1;
         let page = hud.inventory_page.min(pages - 1);
-        for i in 0..capacity.saturating_sub(page * 10).min(40) {
-            let id = ids.get(page * 10 + i).copied();
+        for i in 0..capacity.saturating_sub(page * INV_COLUMNS).min(INV_COLUMNS * 4) {
+            let id = ids.get(page * INV_COLUMNS + i).copied();
             slot(
                 c,
                 res,
@@ -900,8 +921,8 @@ pub fn draw(
                 textures,
                 id,
                 inv_rect([
-                    60. + 120. * (i % 10) as f32,
-                    662. + 120. * (i / 10) as f32,
+                    INV_GRID_X + 14. + 120. * (i % INV_COLUMNS) as f32,
+                    662. + 120. * (i / INV_COLUMNS) as f32,
                     120.,
                     120.,
                 ]),
@@ -912,10 +933,10 @@ pub fn draw(
             c,
             res,
             inv_rect([
-                1300.,
+                INV_MENU_X,
                 638.,
-                202.,
-                if inventory.favourite_limit.is_some() { 449. } else { 364. },
+                INV_MENU_W,
+                if inventory.favourite_limit.is_some() { 534.6 } else { 450. },
             ]),
             [36, 99, 116, 192],
             sx,
@@ -940,7 +961,12 @@ pub fn draw(
         }
         for (i, (label, a)) in buttons.into_iter().enumerate()
         {
-            let r = inv_rect([1310., 662. + 85. * i as f32, 180., 56.]);
+            let r = inv_rect([
+                INV_MENU_X + INV_MENU_PAD,
+                638. + INV_MENU_PAD + INV_MENU_STEP * i as f32,
+                INV_MENU_BUTTON[0],
+                INV_MENU_BUTTON[1],
+            ]);
             c.nine_slice(
                 res.tex("game/gui_box_upwhite.rttex"),
                 r,
@@ -1150,12 +1176,13 @@ mod tests {
         hud.history_changed(25);
         assert_eq!(hud.history_offset, 5);
         bag.capacity = 100;
-        assert!(hud.scroll_pointer(&bag, 25, [1275., 1140.], true));
-        assert_eq!(hud.inventory_page, 6);
+        // The bag track sits 32 left of the 5.63 grid edge; 100 slots in 9 columns.
+        assert!(hud.scroll_pointer(&bag, 25, [1240., 1140.], true));
+        assert_eq!(hud.inventory_page, 8);
         assert!(hud.scroll_pointer(&bag, 25, [0., 0.], false));
         assert_eq!(hud.inventory_page, 0);
         hud.stop_scroll();
-        assert!(!hud.scroll_pointer(&bag, 25, [1275., 900.], false));
+        assert!(!hud.scroll_pointer(&bag, 25, [1240., 900.], false));
     }
 
     #[test]
@@ -1439,11 +1466,12 @@ mod tests {
     fn scrolling_reaches_last_row_at_different_panel_heights() {
         let mut hud = Hud::default();
         let mut bag = Inventory::default();
+        // 9 columns (5.63 GetGUIItemsPerRow at 1024x768): 101 slots are 12 rows.
         bag.capacity = 101;
-        assert_eq!(hud.last_inventory_row(&bag), 7);
+        assert_eq!(hud.last_inventory_row(&bag), 8);
         hud.inventory_y = 800.;
-        assert_eq!(hud.last_inventory_row(&bag), 10);
-        bag.capacity = 10;
+        assert_eq!(hud.last_inventory_row(&bag), 11);
+        bag.capacity = 9;
         assert_eq!(hud.last_inventory_row(&bag), 0);
     }
     #[test]
@@ -1659,5 +1687,23 @@ mod tests {
         h.menu_open = true;
         assert!(blocks_point(v, &h, [400., 350.]));
         assert_eq!(edges(v, &h), [1152., 40.]);
+    }
+
+    #[test]
+    fn inventory_geometry_matches_the_5_63_formulas_at_1024x768() {
+        // 5.63 14076b680 + GetGUIItemsPerRow: scale 2 at 1024x768 (tool 64, padding 16).
+        let (tool, pad) = (64f32, 16f32);
+        let scroll = 1024. * 0.83 - 55.;
+        let columns = ((scroll - pad) / (tool + pad)) as usize;
+        assert_eq!(columns, INV_COLUMNS);
+        let width = (tool + pad) * columns as f32 + pad + 20.;
+        assert_eq!(width * 1.5, INV_GRID_W);
+        assert_eq!(INV_GRID_X + INV_GRID_W, INV_MENU_X);
+        // Dump globals: menuRectSize 116 x 356.4, menuButtonSize 80 x 38.4.
+        assert_eq!(INV_MENU_W, 174.);
+        assert!((INV_MENU_PAD * 2. + INV_MENU_BUTTON[1] + 5. * INV_MENU_STEP - 356.4 * 1.5).abs() < 0.01);
+        // 50 slots in 9 columns are 6 rows; four are visible at the default height.
+        let bag = Inventory { capacity: 50, ..Default::default() };
+        assert_eq!(Hud::default().last_inventory_row(&bag), 2);
     }
 }
