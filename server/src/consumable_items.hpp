@@ -32,19 +32,8 @@ inline constexpr Named catalog_names[]={
 inline constexpr uint16_t guardian_pineapple=3616;
 
 // ---- packets ----
-// GameWorld::ThrowItemAtPlayerFromPlayer @005871e0 (kind 3).
-inline wire::Bytes throw_at_player(uint32_t from,uint32_t to,uint16_t item,unsigned count=1) {
-    auto b=wire::update(19,{},int32_t(to),0);
-    b[7]=3; wire::put32(b,12,from); wire::put32(b,48,item); wire::put32(b,52,count);
-    return b;
-}
-// GameWorld::ThrowItemAtPositionFromPlayer @00587300 (kind 4).
-inline wire::Bytes throw_at_position(uint32_t from,float x,float y,uint16_t item,unsigned count=1) {
-    auto b=wire::update(19,{},0,0);
-    b[7]=4; wire::put32(b,12,from);
-    wire::put_float(b,28,x); wire::put_float(b,32,y); wire::put32(b,48,item); wire::put32(b,52,count);
-    return b;
-}
+using throws::throw_at_player;
+using throws::throw_at_position;
 // GameWorld::SendNPCPacket @0058b9b0 with type 5: a snack effect on a player.
 enum Snack : uint8_t { burp=0, pow=1, popcorn=2, puke=3 };
 inline wire::Bytes snack_packet(uint32_t on,Snack kind,uint8_t amount) {

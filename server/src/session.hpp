@@ -191,6 +191,7 @@ static unsigned respawn_tile_of(const Session& s) { return session_rules::respaw
 static void refresh_equipment(Session& s) {
     bool changed=false;
     for(auto& id:s.clothing) if(id && !s.inventory.quantity(id)) { id=0; changed=true; }
+    if(s.progress.artifact && !s.inventory.quantity(s.progress.artifact)) { s.progress.artifact=0; changed=true; } // ModItemNetworked @0054d1b0
     if(changed) for(auto& entry:room().players) social::appearance(entry.first,s);
 }
 static void leave_players(ENetPeer* peer) {
@@ -436,6 +437,7 @@ namespace quests { inline void epic(ENetPeer*,Session&,int); inline void bought(
 #include "consumable_items.hpp"
 #include "challenge_timer.hpp"
 #include "growch.hpp"
+#include "item_effects.hpp"
 #include "persistence.hpp"
 static void handle_text(ENetPeer* peer,Session& s,const Options& options,const wire::Items& items,
                         uint32_t type,const std::map<std::string,std::string>& f,
@@ -667,6 +669,7 @@ static bool within_reach(const Session& s,int x,int y) {
 // GainXP @0054ca60 and GetXPNeeded @00720360 (50*L^2+100), level cap 100.
 // The reference also plays particle effect 0x2e on level-up.
 static void gain_xp(ENetPeer* peer,Session& s,unsigned amount) {
+    amount=item_effects::xp(s,amount);
     s.xp+=amount;
     while(s.level<100 && s.xp>=gameplay::World::xp_needed(s.level)) {
         s.xp-=gameplay::World::xp_needed(s.level);
@@ -743,11 +746,13 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
     }
     if(subtype==10 && s.phase==Phase::world && n==60) {
         auto id=wire::at32(p+24);
+        if(item_effects::toggle_artifact(peer,s,id)) return;
         if(id<=65535 && id<clothing_slots.size() && clothing_slots[id]<9 && s.inventory.quantity(uint16_t(id))) {
             auto& equipped=s.clothing[clothing_slots[id]];
             const auto before=character_state::active(s);
             equipped=equipped==id?0:uint16_t(id);
-            for(const auto& line:character_state::changes(before,character_state::active(s))) say(peer,line);
+            item_effects::announce(peer,before,character_state::active(s));
+            if(equipped) item_effects::worn_with_artifact(peer,s,equipped);
             progress::on_equip(peer,s);
             for(auto& player:room().players) social::appearance(player.first,s);
         }
@@ -782,7 +787,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
             result.event="REJECT edit: punch rate";
         } else if(subtype==11 && !session_rules::pickup_in_reach(s,room().game,wire::at32(p+24))) {
             result.event="REJECT pickup: out of reach";
-        } else if(subtype==3) result=room().game.edit(int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)),wire::at32(p+24),s.inventory,s.id,gameplay::World::clock_ms(),int32_t(s.user_id()),character_state::punch_damage(s));
+        } else if(const item_effects::Acting acting(s); subtype==3) result=room().game.edit(int32_t(wire::at32(p+48)),int32_t(wire::at32(p+52)),wire::at32(p+24),s.inventory,s.id,gameplay::World::clock_ms(),int32_t(s.user_id()),character_state::punch_damage(s));
         else {
             result=room().game.collect(wire::at32(p+24),s.inventory,s.id,int32_t(s.user_id()));
             if(result.event.rfind("PICKUP",0)==0) side::on_pickup(peer,s,wire::at32(p+24));
@@ -800,6 +805,7 @@ static void handle_update(ENetPeer* peer,Session& s,const unsigned char* p,size_
             auto x=wire::at32(p+48), y=wire::at32(p+52);
             if(x<100 && y<60 && !room().game.foreground[y*100+x]) room().specials.erase(y*100+x);
         }
+        item_effects::after_plant(peer,s,result);
         for(const auto& message:result.messages) say(peer,message);
         if(result.locked_by) {
             session_rules::bubble_to(peer,s.id,"That area is owned by `w"+lock_access::user_name(result.locked_by)+"``");

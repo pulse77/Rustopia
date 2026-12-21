@@ -5,7 +5,7 @@
 // process-local GrowIDs must never read or overwrite a mock player's inventory.
 namespace player_store {
 constexpr size_t max_bytes=4096;
-constexpr uint32_t version=5;
+constexpr uint32_t version=6;
 // Version 4 adds the PlayerProgress state: achievements, timed playmods,
 // daily bonus, Awesomeness, Life Goals and hair colour. Version 5 adds the
 // Daily, Epic and Biweekly quest state (quest_state.hpp).
@@ -62,6 +62,7 @@ inline void save(const std::filesystem::path& root,const Session& session) {
     out.u32(q.epic); write64(out,uint64_t(q.daily_done_day)); out.u32(uint32_t(q.weekly_period));
     for(auto slot:q.weekly) out.u32(slot);
     out.u8(q.weekly_done?1:0);
+    out.u16(p.artifact); // version 6
     out.u32(world_store::checksum(out.data));
     world_store::write_snapshot(file(root,session),out.data);
 }
@@ -128,6 +129,7 @@ inline bool load(const std::filesystem::path& root,Session& session,size_t item_
         for(auto& slot:q.weekly) slot=in.u32();
         const auto done=in.u8(); check(done<=1); q.weekly_done=done!=0;
     }
+    if(version>=6) { progress.artifact=in.u16(); check(progress.artifact<item_count && (!progress.artifact || inventory.quantity(progress.artifact))); }
     in.end();
     // A new session has default shorts before receiving the starter kit.
     if(starter)

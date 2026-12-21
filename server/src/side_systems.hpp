@@ -15,6 +15,7 @@
 
 static bool within_reach(const Session& s,int x,int y);
 
+namespace steam { inline bool took_prize(uint32_t uid); }
 namespace side {
 inline uint64_t next_calendar=0, next_comet=0;
 inline std::set<uint32_t> welcomed, prompted;
@@ -671,6 +672,7 @@ inline bool tile_action(ENetPeer* peer,Session& s,uint32_t item,int x,int y) {
 }
 inline void on_pickup(ENetPeer* peer,Session& s,uint32_t uid) {
     crafting::on_pickup(peer,s,uid);
+    if(steam::took_prize(uid)) quests::epic(peer,s,19);
     const auto world=travel::world();
     for(size_t i=0;i<events::manager.active.size();++i) {
         auto& e=events::manager.active[i];

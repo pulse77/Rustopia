@@ -67,6 +67,9 @@ struct Puff { int x=0,y=0; uint8_t dir=0, life=0, wait=0; };
 struct Manager {
     std::array<Puff,slots> puffs{};
     uint64_t clock=0, engines=0;
+    std::vector<wire::Bytes> out;             // Spirit Storage object and tile packets, sent by tick()
+    std::vector<std::string> messages;
+    std::set<uint32_t> prizes;                // Ghost Charms from a storage unit (object flag 4)
     std::set<unsigned> kill;                  // SteamManager::KillPuff tile flag 4, kept server-side [S]
     std::map<unsigned,uint64_t> ready;        // generator tile cooldown (Tile +0x34)
 };
@@ -127,9 +130,12 @@ template<class Send,class Random> inline void step(gameplay::World& g,Manager& m
             if(fg==spikes) { p.life=0; tile.flags^=on; send(x,y,(tile.flags&on)?0x18:0x19); }
             if(fg==door) { p.life=0; tile.flags^=on; send(x,y,uint8_t(5-((tile.flags>>6)&1))); continue; }
             if(fg==launcher) { p.life=0; tile.flags|=on; send(x,y,0x0e); continue; }
-            // [S] Laboratory::HandleSpiritStorage @006ddeb0 (ghost capture, then packet
-            // 0x14/0x15/0x16) is not ported: the puff stops here and nothing is sent.
-            if(fg==ssu) { p.life=0; continue; }
+            if(fg==ssu) { // 0x14 nothing stored, 0x15 stored, 0x16 exploded
+                p.life=0;
+                const bool stored=spirit_storage::store(g,index,m.out,m.messages,m.prizes,random);
+                send(x,y,uint8_t(!stored?0x14:g.foreground[index]==spirit_storage::destroyed?0x16:0x15));
+                continue;
+            }
             if(fg==crossover) {
                 static constexpr unsigned straight[4]={1,0,3,2}, turned[4]={3,2,1,0};
                 const unsigned next=(tile.flags&flipped)?turned[p.dir&3]:straight[p.dir&3];
@@ -245,7 +251,18 @@ inline void tick(uint64_t now) {
         // Steam events change tile flags (doors, valves, spikes...), so the world needs saving.
         update(r.game,m,now,[&](unsigned x,unsigned y,uint8_t subtype) { to_world(x,y,subtype); r.dirty=true; },
                [&r](int n) { return r.game.random(n); });
+        for(const auto& [peer,player]:r.players) if(peer->state==ENET_PEER_STATE_CONNECTED) {
+            for(const auto& b:m.out) send_bytes(peer,b);
+            for(const auto& text:m.messages) say(peer,text);
+        }
+        m.out.clear(); m.messages.clear();
     }
+}
+
+// HandleObjectActivateRequest @0059a530: picking up a unit's Ghost Charm is Epic Quest 19.
+inline bool took_prize(uint32_t uid) {
+    const auto m=managers.find(travel::world());
+    return m!=managers.end() && m->second.prizes.erase(uid);
 }
 
 // --- player hooks -----------------------------------------------------------------
@@ -295,7 +312,7 @@ inline bool tile(ENetPeer* peer,Session& s,uint32_t tool,uint32_t x,uint32_t y,u
         if(degrees>1900) { bubble(peer,s,"`4Yikes, that is plenty hot already!``"); return true; }
         // TileExtra::ModGrowth @00796e90 (-100, cap 2000): the countdown gains 100.
         g.set_timed(index,std::min<uint32_t>(degrees+100,2000),now);
-        // [S] ThrowItemAtPositionFromPlayer (the flying-item visual) is not sent.
+        throws::to_tile(s,index,nuclear_fuel);
         social::publish(index);
         room().dirty=true;
         s.inventory.remove(nuclear_fuel,1);             // GameWorld::ConsumableConsume @005bf600 [I]

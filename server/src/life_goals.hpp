@@ -362,7 +362,7 @@ inline bool phone_reply(ENetPeer* peer,Session& s,const std::map<std::string,std
         else open_number(peer,s,jim_number,x,y);                    // Back from the quest and goals pages
         return true;
     }
-    if(quests::reply(peer,s,num,button)) return true; // Daily turn-in, Biweekly claim
+    if(quests::reply(peer,s,num,button,size_t(y)*100+size_t(x))) return true; // Daily turn-in, Biweekly claim
     if(const int slot=slot_of("giveup"); slot>=0) { show(peer,give_up_page(s,unsigned(slot),x,y)); return true; }
     if(const int slot=slot_of("deliver"); slot>=0) { show(peer,deliver_page(s,unsigned(slot),x,y)); return true; }
     const int goal_slot=std::atoi(get("goal").c_str());

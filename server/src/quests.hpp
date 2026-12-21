@@ -404,17 +404,19 @@ inline bool open(ENetPeer* peer,Session& s,int number,int x,int y) {
     return false;
 }
 // HandleCallClick @006f5360: "turnin" on page -3, any button on page -29.
-inline bool reply(ENetPeer* peer,Session& s,int num,const std::string& button) {
+inline bool reply(ENetPeer* peer,Session& s,int num,const std::string& button,size_t phone) {
     if(button.rfind("chc",0)==0) return false;
     if(num==daily_page && button=="turnin") {
         const auto t=daily_turn_in(s,daily_today(),daily_bonus::day());
         if(t.paid) {
             side::send_inventory(peer,s);
             say(peer,t.console);
-            // [S] The thrown-item animations (ThrowItemAtPositionFromPlayer) are not sent.
             broadcast_target(s.id,{wire::Variant::str("OnPlayPositioned"),wire::Variant::str("audio/piano_nice.wav")});
             life_goals::earn(peer,s,life_goals::tokens,1);
             const auto d=daily_today();
+            throws::to_tile(s,phone,uint16_t(d.first),200);
+            throws::to_tile(s,phone,uint16_t(d.second),unsigned(d.count),300);
+            throws::from_tile(s,phone,growtoken,1,600);
             log("DAILY: "+printable(s.name)+" -200 "+name(uint16_t(d.first))+", -"+std::to_string(d.count)+" "
                 +name(uint16_t(d.second))+", +1 Token ("+travel::world()+")");
         }

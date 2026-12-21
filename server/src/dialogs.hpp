@@ -9,6 +9,7 @@
 #include "containers.hpp"
 #include "tile_families.hpp"
 #include "cooking.hpp"
+#include "spirit_storage.hpp"
 #include "steam.hpp"
 namespace dialogs {
 // ClientDialog::OnDialogReturn @0062ff30 dispatch for the dialogs implemented here.

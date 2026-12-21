@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 #include <random>
+#include "throw_packets.hpp"
 
 // Consumables: gConsumables (initializer @00475430) dispatched by
 // GameWorld::OnUseConsumableItem @005bf910, which did not decompile; rules come
@@ -16,7 +17,6 @@ namespace consumable_effects { inline bool use(ENetPeer*,Session&,uint16_t,int,i
 namespace consumable_items {
 inline bool use(ENetPeer*,Session&,uint16_t,int,int);
 inline bool handle_text(ENetPeer*,Session&,const std::map<std::string,std::string>&);
-inline wire::Bytes throw_at_player(uint32_t,uint32_t,uint16_t,unsigned);
 inline void maybe_prize(ENetPeer*,Session&,uint16_t);
 }
 namespace consumables {
@@ -151,7 +151,7 @@ inline bool handle(ENetPeer* peer,Session& s,uint32_t item,int x,int y) {
                 call(other,{V::str("OnTalkBubble"),V::sint(int32_t(e.holder->id)),V::str(e.bubble),V::sint(0),V::sint(0)});
         if(table.at(uint16_t(item))->type==3 && e.holder) { // food, 005c1100..005c1219
             playmod_manager::play(*e.holder,"audio/eat.wav");
-            const auto packet=consumable_items::throw_at_player(s.id,e.holder->id,uint16_t(item),1);
+            const auto packet=throws::throw_at_player(s.id,e.holder->id,uint16_t(item),1);
             for(const auto& [other,player]:room().players) if(other->state==ENET_PEER_STATE_CONNECTED) send_bytes(other,packet);
         }
         gain_xp(peer,s,e.consumed*(playmod_manager::has(s,190)?3:1));

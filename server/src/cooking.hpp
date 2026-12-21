@@ -198,7 +198,7 @@ inline bool add_ingredient(ENetPeer* peer,Session& s,unsigned index,unsigned ite
     // [S] The reference removes one without re-checking the count after the dialog.
     if(!s.inventory.remove(uint16_t(item),1)) return false;
     send_inventory(peer,s);
-    // [S] ThrowItemAtPositionFromPlayer (the flying-item visual) is not sent.
+    throws::to_tile(s,index,uint16_t(item));
     burn_sound(index);
     const auto& world=travel::world();
     log(printable(s.name)+" ingred "+item_name(item)+" in "+world);
@@ -299,7 +299,7 @@ inline void punched_active(ENetPeer* peer,Session& s,unsigned index,uint64_t now
         game().spawn_scattered(r,int(index%100),int(index/100),result.item,1);
         broadcast(r.packets);
     }
-    // [S] ThrowItemAtPlayerFromPosition (the flying-item visual) is not sent.
+    throws::from_tile(s,index,result.item);
     const float cx=float(index%100*32+16), cy=float(index/100*32+16);
     for(const auto& [other,player]:room().players) if(other->state==ENET_PEER_STATE_CONNECTED) side::effect(other,0x2c,cx,cy);
     std::string text, entry=printable(s.name)+" cooked ";

@@ -19,7 +19,7 @@ inline void configure(const std::vector<std::string>&);
 namespace quests {
 inline void configure(const wire::Items&);
 inline bool open(ENetPeer*,Session&,int,int,int);
-inline bool reply(ENetPeer*,Session&,int,const std::string&);
+inline bool reply(ENetPeer*,Session&,int,const std::string&,size_t);
 inline void earn(ENetPeer*,Session&,unsigned,int64_t);
 inline void on_join(ENetPeer*,Session&);
 inline void after_result(ENetPeer*,Session&,const gameplay::Result&);
@@ -89,6 +89,9 @@ inline void on_join(ENetPeer* peer,Session& s) {
 // After a clothing change: a worn item may evict the weakest timed mod.
 inline void on_equip(ENetPeer* peer,Session& s) {
     playmod_manager::apply(peer,s,playmod_manager::fit(s,gameplay::World::clock_ms()));
+    // ToggleClothing @005667d0: Epic Quest 7, the Locke costume with an empty back slot.
+    const auto& c=s.clothing;
+    if(!c[6] && c[4]==2466 && c[1]==2472 && c[7]==2468 && c[0]==2470 && c[2]==2474) quests::epic(peer,s,7);
 }
 }
 namespace challenge_timer { inline bool reply(ENetPeer*,Session&,const std::map<std::string,std::string>&); }
