@@ -3198,7 +3198,7 @@ App	GetVarStringEncryptedAdvanced	0x140a08880	0x140396420?	0x1400a4e10?		0
 App	GetVarWithDefault	0x1411221e0				0		
 App	GetVersion	0x140a09020	0x140396b90?			0		
 App	GetVersionString	0x140a09030				0		
-App	Init	0x140a09080	0x140396bf0	0x1400a29fc	cited	1	save.rs:233 password	
+App	Init	0x140a09080	0x140396bf0	0x1400a29fc	covered	1	save.rs:233 password	5.43 0x140a09080 / 5.63 0x140396bf0: ported in the citing Rust code (1 citations), whose comment carries the native address (review 2026-12-21, static, by citation)
 App	InitIsBorderlessWindowModeOn	0x140a09b90	0x140397670?			0		
 App	InitIsFullscreenModeOn	0x140a09e00	0x140397900?			0		
 App	InitLog_CalculateLogOverlaySize	0x140a0a060	0x140397b70?			0		
@@ -3585,7 +3585,7 @@ AuctionBlockSetupController	SendDataToServer	0x141174d10	0x140b92e60			0
 AuctionBlockSetupModel	AuctionBlockSetupModel	0x141172250	0x140b907c0			0		
 AuctionBlockSetupModel	Bind	0x141172c10	0x140b90e90			0		
 AuctionBlockSetupModel	RefreshData	0x141173180				0		
-AuctionBlockSetupModel	RegisterStruct	0x141173250	0x140b91510		cited	2	avatar.rs:290 -	
+AuctionBlockSetupModel	RegisterStruct	0x141173250	0x140b91510		partial	2	avatar.rs:290 -	5.43 0x141173250 / 5.63 0x140b91510: dialog/menu builder ported in the citing Rust code (2 citations); layout and look need a visual comparison with the running original (review 2026-12-21, static, by citation)
 AuctionBlockSetupModel	Unbind	0x141173ac0				0		
 AuctionBlockSetupModel	~AuctionBlockSetupModel	0x141172930				0		
 AuctionContext	AuctionContext	0x141175e60				0		
@@ -5195,7 +5195,7 @@ Background_Party	Render	0x1408fc230		0x140153544?		0
 Background_Party	Update	0x1409174d0				0		
 Background_Party	~Background_Party	0x1408dad40				0		
 Background_Pineapple	Background_Pineapple	0x1408d3f90	0x14025fc80			0		
-Background_Pineapple	ConvertToValidSky	0x1408e36a0	0x14026e5a0		cited	1	weather_draw.rs:29 sky_color	
+Background_Pineapple	ConvertToValidSky	0x1408e36a0	0x14026e5a0		covered	1	weather_draw.rs:29 sky_color	5.43 0x1408e36a0 / 5.63 0x14026e5a0: ported in the citing Rust code (1 citations), whose comment carries the native address (review 2026-12-21, static, by citation)
 Background_Pineapple	Init	0x1408f10a0	0x14027bf40			0		
 Background_Pineapple	Render	0x1408fc610		0x140144e8c		0		
 Background_Pineapple	RenderForeground	0x140901e80				0		
@@ -7823,7 +7823,7 @@ EventButtonModel	GetRcssClass	0x14115b890				0
 EventButtonModel	GetText	0x14115b8a0				0		
 EventButtonModel	IsVisible	0x14115b930				0		
 EventButtonModel	OnClick	0x14115b940				0		
-EventButtonModel	RegisterDataBind	0x14115bab0	0x140b79300		cited	6	avatar.rs:286 -; avatar.rs:298 -; avatar.rs:300 -; avatar.rs:302 -	
+EventButtonModel	RegisterDataBind	0x14115bab0	0x140b79300		partial	6	avatar.rs:286 -; avatar.rs:298 -; avatar.rs:300 -; avatar.rs:302 -	5.43 0x14115bab0 / 5.63 0x140b79300: dialog/menu builder ported in the citing Rust code (6 citations); layout and look need a visual comparison with the running original (review 2026-12-21, static, by citation)
 EventButtonModel	SetButtonState	0x14115c430				0		
 EventButtonModel	operator=	0x14115e640	0x140b7c440?			0		
 EventButtonModel	~EventButtonModel	0x14115e600				0		
@@ -7843,7 +7843,7 @@ EventData	GetStringData	0x1410c3a40				0
 EventData	IsKeyExistInMap	0x1410c3c30	0x140ab24d0?			0		
 EventsDataController	CreateFTUEButton	0x14115f940	0x140b7db40			0		
 EventsDataController	EventsDataController	0x14115f5d0	0x140b7d7f0			0		
-EventsDataController	OnActivate	0x141160580	0x140b7e930		cited	1	avatar.rs:310 -	
+EventsDataController	OnActivate	0x141160580	0x140b7e930		partial	1	avatar.rs:310 -	5.43 0x141160580 / 5.63 0x140b7e930: dialog/menu builder ported in the citing Rust code (1 citations); layout and look need a visual comparison with the running original (review 2026-12-21, static, by citation)
 EventsDataController	OnActiveAuctionBid	0x141160c10	0x140b7f0a0			0		
 EventsDataController	OnActiveAuctionUpdate	0x141160f70	0x140b7f430			0		
 EventsDataController	OnDeactivate	0x141161500	0x140b5d460?			0		
@@ -10183,7 +10183,7 @@ InventoryComponent	UpdateInventoryItems	0x140bda8a0			partial	0		5.43 0x140bda8a
 InventoryComponent	UpdateSizeAndScrollBars	0x140bda8c0	0x140578740	0x1401b6bb0?	partial	0		5.43 0x140bda8c0 / 5.63 0x140578740: inventory panel layout and item buttons in world_hud.rs; geometry was compared against the running 2.994 client (docs/research/item-selection-popup); 5.63 layout parity needs a visual comparison (review 2026-12-21, static)
 InventoryComponent	~InventoryComponent	0x140bd6220	0x1405740f0		n/a	0		5.43 0x140bd6220 / 5.63 0x1405740f0: destructor (review 2026-12-21, static)
 InventoryItem	ToggleFlag	0x140cbb460				0		
-InventoryItem	operator<	0x140cb7d50	0x140685510		cited	1	inventory.rs:290 sort	
+InventoryItem	operator<	0x140cb7d50	0x140685510		covered	1	inventory.rs:290 sort	5.43 0x140cb7d50 / 5.63 0x140685510: ported in the citing Rust code (1 citations), whose comment carries the native address (review 2026-12-21, static, by citation)
 InventoryMenuInfo	InitializeDefaultTabs	0x140dc7b70	0x140774570			0		
 InventoryMenuInfo	InventoryMenuInfo	0x140dbab90	0x140766d10			0		
 InventoryOpenCheck	Check	0x1410c0800				0		
@@ -10453,8 +10453,8 @@ ItemInfoManager	GetAllSeedsInRarityRange	0x140c8f810				0
 ItemInfoManager	GetBaseItem	0x140c8fb30	0x14065c950	0x14027b008?		0		
 ItemInfoManager	GetCustomizedPunchInfo	0x140c91640	0x14065eab0?	0x1400d2130?		0		
 ItemInfoManager	GetItemByID	0x140703b80	0x140095940?	0x1400313b0?		0		
-ItemInfoManager	GetItemByIDSafe	0x140c93820	0x140661440?	0x140278860?	cited	3	dialog.rs:224 icon_id; dialog.rs:627 parse_for_profile; dialog_builder_tests.rs:114 label_button_list_and_searchable_list_expand_into_named_buttons	
-ItemInfoManager	GetItemByIDVerySafe	0x140c93870	0x140661480?	0x140080d10?	cited	1	world_hud.rs:325 sync_quick_slots	
+ItemInfoManager	GetItemByIDSafe	0x140c93820	0x140661440?	0x140278860?	covered	3	dialog.rs:224 icon_id; dialog.rs:627 parse_for_profile; dialog_builder_tests.rs:114 label_button_list_and_searchable_list_expand_into_named_buttons	5.43 0x140c93820 / 5.63 0x140661440?: ported in the citing Rust code (3 citations), whose comment carries the native address (review 2026-12-21, static, by citation)
+ItemInfoManager	GetItemByIDVerySafe	0x140c93870	0x140661480?	0x140080d10?	covered	1	world_hud.rs:325 sync_quick_slots	5.43 0x140c93870 / 5.63 0x140661480?: ported in the citing Rust code (1 citations), whose comment carries the native address (review 2026-12-21, static, by citation)
 ItemInfoManager	GetItemByName	0x140c938f0	0x140661500?			0		
 ItemInfoManager	GetItemFromMix	0x140c93b50		0x140279170?		0		
 ItemInfoManager	GetItemFromString	0x140c93d20	0x1406618a0?			0		
@@ -12819,7 +12819,7 @@ ParticleEmitter	EmitParticle	0x140e9d070	0x140862070	0x140178868		0
 ParticleEmitter	FollowOwnerFunc	0x140e9d650	0x1408626b0?			0		
 ParticleEmitter	FollowPlayerFunc	0x140e9d750	0x1408627b0?			0		
 ParticleEmitter	FollowPlayerPunchingFunc	0x140e9d850	0x1408628b0			0		
-ParticleEmitter	GetPaintballColor	0x140e9d9d0	0x140862a30	0x140199dd0	cited	3	avatar.rs:3066 paintball_color	
+ParticleEmitter	GetPaintballColor	0x140e9d9d0	0x140862a30	0x140199dd0	partial	3	avatar.rs:3066 paintball_color	5.43 0x140e9d9d0 / 5.63 0x140862a30: used by the limited effects in the citing Rust code (3 citations); the particle system itself is a missing subsystem (review 2026-12-21, static, by citation)
 ParticleEmitter	GetVars	0x140e9db00				0		
 ParticleEmitter	Init	0x140e9db10	0x140862b80	0x14019c228?		0		
 ParticleEmitter	InitVars	0x140ea5610	0x14086a680?	0x14019951c?		0		
@@ -12872,7 +12872,7 @@ ParticleSettings	operator=	0x140a18f50	0x1403a7c90			0
 ParticleSettings	~ParticleSettings	0x140e9c450	0x1408612c0			0		
 ParticleSineMovement	ParticleSineMovement	0x140febd50	0x1409d4700			0		
 ParticleSineMovement	Update	0x140fedd00				0		
-ParticleSystem	Add	0x140fe6ef0	0x1409cf270	0x14019a410	cited	2	emotes.rs:125 -; interaction_effects.rs:695 emit_native_particle	
+ParticleSystem	Add	0x140fe6ef0	0x1409cf270	0x14019a410	partial	2	emotes.rs:125 -; interaction_effects.rs:695 emit_native_particle	5.43 0x140fe6ef0 / 5.63 0x1409cf270: used by the limited effects in the citing Rust code (2 citations); the particle system itself is a missing subsystem (review 2026-12-21, static, by citation)
 ParticleSystem	AddEmitter	0x140fe9070	0x1409d1450 0x1409d1650? 0x1409d17e0? 0x1409d18c0?			0		
 ParticleSystem	AddV2	0x140fe9570	0x1409d1940			0		
 ParticleSystem	DisableMultiEmitters	0x140fe9710	0x1409d1ad0?			0		
@@ -12939,7 +12939,7 @@ ParticleV2	InitSettings	0x140fece30	0x1409d55b0?	0x14019daf8?		0
 ParticleV2	InitV2	0x140fed160	0x1409d58e0?			0		
 ParticleV2	ParticleV2	0x140fec100	0x1409d4b40			0		
 ParticleV2	RenderDuplicatedAvatar	0x140fed1e0				0		
-ParticleV2	RenderV2	0x140fed480	0x1409d5c00	0x1402a8484?	cited	1	world_view.rs:1866 draw_with_hud	
+ParticleV2	RenderV2	0x140fed480	0x1409d5c00	0x1402a8484?	partial	1	world_view.rs:1866 draw_with_hud	5.43 0x140fed480 / 5.63 0x1409d5c00: used by the limited effects in the citing Rust code (1 citations); the particle system itself is a missing subsystem (review 2026-12-21, static, by citation)
 ParticleV2	Update	0x140fede90	0x1409d6840?	0x14019cba8?		0		
 ParticleV2	UpdateRandomShrinkType	0x140fef2f0	0x1409d7d20?			0		
 ParticleV2	~ParticleV2	0x140fec400	0x1409d4da0?			0		
@@ -13956,7 +13956,7 @@ RaptorLegsLogics	RenderPants	0x140799b60	0x14012a3a0?			0
 RaptorLegsLogics	Reset	0x1407a0cd0	0x140131790?			0		
 RaptorLegsLogics	~RaptorLegsLogics	0x140760fa0				0		
 RatingComponent	AddRatingButton	0x140be3e50	0x140585bd0?			0		
-RatingComponent	GetIconByIndex	0x140be4270	0x1405860d0		cited	2	dialog_view.rs:894 draw	
+RatingComponent	GetIconByIndex	0x140be4270	0x1405860d0		partial	2	dialog_view.rs:894 draw	5.43 0x140be4270 / 5.63 0x1405860d0: dialog/menu builder ported in the citing Rust code (2 citations); layout and look need a visual comparison with the running original (review 2026-12-21, static, by citation)
 RatingComponent	OnAdd	0x140be42c0	0x140586120			0		
 RatingComponent	OnButtonSelected	0x140be42f0			cited	4	dialog.rs:26 -; dialog.rs:1256 open_picker	
 RatingComponent	RatingComponent	0x140be3ad0	0x140585820			0		
@@ -15389,7 +15389,7 @@ SnowLeopardShawlRenderObject	SnowLeopardShawlRenderObject	0x1406df0c0	0x140073a5
 SnowLeopardShawlRenderObject	SwitchOffClothingParticles	0x140736f60				0		
 SnowLeopardShawlRenderObject	Update	0x14073d370				0		
 SnowLeopardShawlRenderObject	~SnowLeopardShawlRenderObject	0x1406e8730				0		
-SnowQueensCapeRenderObject	AddDoubleJumpParticles	0x1406f8e20	0x14008b570?		cited	1	world_view.rs:1287 draw_tree	
+SnowQueensCapeRenderObject	AddDoubleJumpParticles	0x1406f8e20	0x14008b570?		partial	1	world_view.rs:1287 draw_tree	5.43 0x1406f8e20 / 5.63 0x14008b570?: used by the limited effects in the citing Rust code (1 citations); the particle system itself is a missing subsystem (review 2026-12-21, static, by citation)
 SnowQueensCapeRenderObject	AddTrailParticles	0x1406f99c0	0x14008c110?			0		
 SnowQueensCapeRenderObject	EndClothingParticles	0x1406fff60				0		
 SnowQueensCapeRenderObject	Init	0x1407082f0				0		
@@ -16851,9 +16851,9 @@ TileRenderObjectCache	GetObjectByID	0x141010c10	0x1409f76a0?			0
 TileRenderObjectCache	Shutdown	0x141010d50	0x1409f77e0			0		
 TileRenderState	TileRenderState	0x141011060	0x1409f7af0?			0		
 TileRenderState	Update	0x1410111e0	0x1409f7c70			0		
-TileSheetManager	GetTileSheetByID	0x140ab5130	0x14044da70?	0x1402a5bcc?	cited	3	dropped_items.rs:135 draw; tile_visuals.rs:126 icon_source; tile_visuals.rs:1594 held_item_keeps_the_main_sheet	
-TileSheetManager	LoadTileSheetByID	0x140ab5260	0x14044dbf0	0x1402a5cfc	cited	2	tile_visuals.rs:113 main_frame_size	
-TileSheetManager	LoadTileSheetByIDIcon	0x140ab5590	0x14044df30?	0x1402a5f58?	cited	6	tile_visuals.rs:106 icon_texture_path; world_view.rs:351 load_item_also_loads_an_existing_icon_sheet; world_view.rs:1513 load_icon_sheet	
+TileSheetManager	GetTileSheetByID	0x140ab5130	0x14044da70?	0x1402a5bcc?	covered	3	dropped_items.rs:135 draw; tile_visuals.rs:126 icon_source; tile_visuals.rs:1594 held_item_keeps_the_main_sheet	5.43 0x140ab5130 / 5.63 0x14044da70?: ported in the citing Rust code (3 citations), whose comment carries the native address (review 2026-12-21, static, by citation)
+TileSheetManager	LoadTileSheetByID	0x140ab5260	0x14044dbf0	0x1402a5cfc	covered	2	tile_visuals.rs:113 main_frame_size	5.43 0x140ab5260 / 5.63 0x14044dbf0: ported in the citing Rust code (2 citations), whose comment carries the native address (review 2026-12-21, static, by citation)
+TileSheetManager	LoadTileSheetByIDIcon	0x140ab5590	0x14044df30?	0x1402a5f58?	covered	6	tile_visuals.rs:106 icon_texture_path; world_view.rs:351 load_item_also_loads_an_existing_icon_sheet; world_view.rs:1513 load_icon_sheet	5.43 0x140ab5590 / 5.63 0x14044df30?: ported in the citing Rust code (6 citations), whose comment carries the native address (review 2026-12-21, static, by citation)
 TileSheetManager	TileSheetManager	0x140ab5010				0		
 TileSheetManager	UnloadAll	0x140ab5ba0	0x14044e520			0		
 TileSheetManager	~TileSheetManager	0x140ab5030				0		
