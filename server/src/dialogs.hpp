@@ -7,6 +7,7 @@
 #include "growid_dialog.hpp"
 #include "friends.hpp"
 #include "containers.hpp"
+#include "tile_families.hpp"
 namespace dialogs {
 // ClientDialog::OnDialogReturn @0062ff30 dispatch for the dialogs implemented here.
 inline bool handle_text(ENetPeer* peer,Session& s,const wire::Items& items,const Fields& f) {
@@ -25,6 +26,7 @@ inline bool handle_text(ENetPeer* peer,Session& s,const wire::Items& items,const
             finish_flags(peer,s,f,name); return true;
         }
         if(containers::reply(peer,s,f)) return true;
+        if(families::reply(peer,s,f)) return true;
     }
     if(handle_inventory(peer,s,f)) return true;
     if(handle_friends(peer,s,f)) return true;

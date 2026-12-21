@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 #include <map>
+#include <set>
 #include <cstdlib>
 #include <string>
 #include <vector>
@@ -11,6 +12,8 @@ namespace travel {
 inline std::string current="TEST";
 inline const std::string& world() { return current; }
 inline std::map<std::string,size_t> population{{"TEST",0},{"BUYWINGS",0}};
+// Worlds with an active Signal Jammer (GameWorld::IsSignalJammed @00589540): left out of the lists.
+inline std::set<std::string> jammed;
 inline bool valid(const std::string& name) {
     return !name.empty() && name.size()<=24 &&
         name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")==std::string::npos;
@@ -50,7 +53,7 @@ inline std::string menu(const std::string& target="",const std::vector<std::stri
     else {
         // Top 4 populated worlds, 3 more at random, then up to 7 recent worlds.
         std::vector<std::pair<std::string,size_t>> active;
-        for(auto& [name,count]:population) if(count>0 && count<=12) active.push_back({name,count});
+        for(auto& [name,count]:population) if(count>0 && count<=12 && !jammed.count(name)) active.push_back({name,count});
         std::stable_sort(active.begin(),active.end(),[](auto& a,auto& b){return a.second>b.second;});
         if(active.size()>4) {
             static std::mt19937 shuffle_rng{std::random_device{}()};

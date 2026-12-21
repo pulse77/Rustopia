@@ -278,7 +278,8 @@ static int self_test() {
                 check(rules.placement_problem(1000,300,7)=="Only the world's owner can place Untradeable items.","untradeable placement");
                 check(rules.placement_problem(1000,301,7)=="This item can only be used in World-Locked worlds!","world lock only item");
                 rules.foreground[10]=226;
-                check(rules.placement_problem(1000,226,7)=="``You can only have one Signal Jammer in a world.","one per world");
+                // Jammer duplicates use the HandleTileChangeRequest jammer line (asm 5b5476).
+                check(rules.placement_problem(1000,226,7)=="This world already has a `$Signal Jammer`` somewhere on it, installing two would be dangerous!","one jammer per world");
                 rules.set_lock(2000,4994,7,{8},false,0x40);
                 rules.fixture_tiles[2001].parent=2000;
                 check(rules.builder_lock_problem(2001,9,true)=="This lock allows building only!" && rules.builder_lock_problem(2001,9,false).empty()
