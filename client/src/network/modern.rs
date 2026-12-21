@@ -457,6 +457,14 @@ impl Session {
                 };
                 self.scene_revision = self.scene_revision.wrapping_add(1);
             }
+            b"OnMagicCompassTrackingItemIDChanged" => {
+                // 5.63 14055b410: list element 0 (an unset variant reads as 0) -> GameLogic+0xe8.
+                self.magic_compass_item = match slots[1] {
+                    Some(Variant::UInt(v)) => v,
+                    Some(Variant::Int(v)) => v as u32,
+                    _ => 0,
+                };
+            }
             b"OnChangeSkin" => {
                 let color = match slots[1] {
                     Some(Variant::UInt(v)) => v,

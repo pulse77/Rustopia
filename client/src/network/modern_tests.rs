@@ -281,6 +281,10 @@ fn modern_skin_balance_and_clothing_requests_are_authoritative() {
     cb[1] = Some(Variant::UInt64(25));
     s.callback_for(-1, cb).unwrap();
     assert_eq!(s.gems, 25);
+    let mut cb = slots("OnMagicCompassTrackingItemIDChanged");
+    cb[1] = Some(Variant::Int(242));
+    s.callback_for(-1, cb).unwrap();
+    assert_eq!(s.magic_compass_item, 242);
     s.inventory.add(370, 4, s.items.as_ref().unwrap()).unwrap();
     let selected = 370;
     assert_ne!(s.inventory.selected, selected);

@@ -233,6 +233,8 @@ pub struct Session {
     pub dialog_revision: u64,
     next_edit: Duration,
     next_consumable: Duration,
+    /// 5.63 GameLogic+0xe8, set by OnMagicCompassTrackingItemIDChanged (14055b410).
+    pub(crate) magic_compass_item: u32,
     pickup_pending: std::collections::BTreeMap<u32, Duration>,
     validation_pending: Option<String>,
     cache: Option<Vec<u8>>,
@@ -359,6 +361,7 @@ impl Session {
             dialog_revision: 0,
             next_edit: Duration::ZERO,
             next_consumable: Duration::ZERO,
+            magic_compass_item: 0,
             pickup_pending: std::collections::BTreeMap::new(),
             validation_pending: None,
             cache,
@@ -2999,8 +3002,8 @@ impl Session {
         // 5.63 OnActivateObject 0x140553300, in order: nothing while face item 4260 is worn
         // (clothing slot 4, native +8); nothing on a tile Tile::IsCollidable(.., netID, world, true) calls
         // solid for this player (jump-through, one-way and jump-down excluded); pants 7138 in
-        // slot 2 collects only gems. Not ported: hand item 8304 in slot 5 (gems, 9186 or the
-        // item GameLogic+0xe8 names).
+        // slot 2 collects only gems; the Magic Compass (8304) in hand slot 5 collects gems,
+        // 9186 and, once a tracked item is set (GameLogic+0xe8), only that item.
         if player.clothing[4] == 4260 {
             return Ok(false);
         }
@@ -3009,6 +3012,13 @@ impl Session {
             return Ok(false);
         }
         if player.clothing[2] == 7138 && object.item != 112 {
+            return Ok(false);
+        }
+        if player.clothing[5] == 8304
+            && !matches!(object.item, 112 | 9186)
+            && self.magic_compass_item != 0
+            && self.magic_compass_item != u32::from(object.item)
+        {
             return Ok(false);
         }
         // Then Tile::IsDisplayBox (5.63 14069a000: item 1422 Display Box or 2488 Transmatter

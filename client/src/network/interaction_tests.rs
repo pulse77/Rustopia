@@ -268,6 +268,20 @@ fn face_item_4260_and_pants_7138_refuse_ordinary_pickups() {
 }
 
 #[test]
+fn the_magic_compass_collects_only_its_tracked_item_once_one_is_set() {
+    // 5.63 OnActivateObject 140553440: hand item 8304, then gems, 9186 or GameLogic+0xe8.
+    for (tracked, collects) in [(0, true), (5, false), (2, true)] {
+        let mut s = protected_session(99, vec![]);
+        receive(&mut s, &object_packet(-1, 2, 3., [32., 98.], 99));
+        s.tick(Duration::from_millis(630)).unwrap();
+        let local = s.avatars.local_id.unwrap();
+        s.avatars.actors.get_mut(&local).unwrap().clothing[5] = 8304;
+        s.magic_compass_item = tracked;
+        assert_eq!(s.collect_object(1).unwrap(), collects, "tracked {tracked}");
+    }
+}
+
+#[test]
 fn punching_a_lock_animates_without_predicting_removal() {
     for public in [false, true] {
         let mut s = protected_session(99, vec![77]);
