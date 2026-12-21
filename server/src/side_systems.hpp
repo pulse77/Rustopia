@@ -510,7 +510,7 @@ inline bool join_filter(ENetPeer* peer,Session& s,std::string& name) {
         return false;
     }
     if(moderation::world_bit(name,"nogo") && !moderation::is_mod(s)) {
-        say(peer,"That world is closed."); // refusal wording not recovered
+        say(peer,"That world is inaccessible."); // GetStringFromFailReason @005876c0
         call(peer,{V::str("OnFailedToEnterWorld")});
         world_menu(peer,s);
         return false;
@@ -523,10 +523,6 @@ inline void on_enter(ENetPeer* peer,Session& s) {
     entered()[s.id]=now_ms(); prompted.erase(s.id);
     if(welcomed.insert(s.id).second) for(const auto& line:holidays::welcome()) say(peer,line);
     ratings::visit(world,key_of(s),wall_seconds());
-    std::set<std::string> excluded;
-    for(const auto& [name,bits]:moderation::world_bits) if(bits.count("norank")) excluded.insert(name);
-    const auto line=ratings::honors(world,excluded,wall_day());
-    if(!line.empty()) say(peer,line);
     // Event::NotifyClientOnEnter.
     for(const auto& e:events::manager.active) if(e.world==world) say(peer,events::start_line(e));
     more::on_enter(peer,s);
@@ -559,19 +555,21 @@ inline bool command(ENetPeer* peer,Session& s,const std::string& text) {
     }
     if(cmd=="/rate") {
         const int value=digits(arg,1)?arg[0]-'0':0;
+        if(value>=1 && value<=5 && (s.level<10 || !s.account_id) && !moderation::is_mod(s)) { say(peer,ratings::not_yet); return true; }
         const auto error=ratings::rate(world,key_of(s),value,lock_access(s),seconds_in_world(s,now_ms()),wall_seconds());
-        say(peer,error.empty()?"Thanks for rating this world!":error);
+        say(peer,error.empty()?ratings::thanks:error);
         return true;
     }
     if(cmd=="/report") {
-        say(peer,ratings::report(world,key_of(s),lock_access(s),playmod_api::active(key_of(s),playmod_api::duct_tape,now_ms()),wall_seconds()));
+        if(lock_access(s)) say(peer,"No need to report this place.");
+        else social::dialog(peer,ratings::report_dialog());
         return true;
     }
     if(cmd=="/category") {
         const auto lock=room().game.world_lock();
         const auto owner=lock?room().game.lock_at(*lock):std::nullopt;
-        if(!owner || owner->owner!=int32_t(s.user_id())) { say(peer,"Only the world lock owner can change the category."); return true; }
-        social::dialog(peer,ratings::category_dialog(ratings::worlds_info[world].category));
+        if(!owner || owner->owner!=int32_t(s.user_id())) { say(peer,"You don't own this world!"); return true; }
+        social::dialog(peer,ratings::category_dialog());
         return true;
     }
     if(cmd=="/top") {
@@ -626,18 +624,23 @@ inline bool handle_text(ENetPeer* peer,Session& s,const std::map<std::string,std
         else surgery_start(peer,s,patient->id,patient->name,0);
         return true;
     }
-    if(which=="worldcategory" && button.rfind("cat",0)==0 && digits(button.substr(3),2)) {
-        const int category=std::stoi(button.substr(3));
-        if(category<ratings::category_count) social::dialog(peer,ratings::confirm_dialog(category));
+    if(which=="worldreport") { // HandleReportDialog @00695e20
+        const auto answer=ratings::report(world,key_of(s),lock_access(s),playmod_api::active(key_of(s),playmod_api::duct_tape,now_ms()),wall_seconds());
+        if(!answer.empty()) bubble(peer,s.id,answer);
         return true;
     }
-    if(which=="worldcategory_confirm") {
-        const auto value=field(f,"category");
+    if(which=="worldcategory") { // HandleCategoryDialog @006b91c0
         const auto lock=room().game.world_lock();
         const auto owner=lock?room().game.lock_at(*lock):std::nullopt;
-        if(!owner || owner->owner!=int32_t(s.user_id()) || !digits(value,2) || std::stoi(value)>=ratings::category_count) return true;
-        if(!button.empty() && button!="OK") return true;
-        world_say(ratings::change_category(world,std::stoi(value)));
+        if(!moderation::is_mod(s) && (!owner || owner->owner!=int32_t(s.user_id()))) { bubble(peer,s.id,"That's not your world"); return true; }
+        const auto chosen=field(f,"chosencat");
+        const bool listing=chosen=="-1";
+        const auto value=listing?button.rfind("cat",0)==0?button.substr(3):std::string():chosen;
+        if(!digits(value,2) || std::stoi(value)>=ratings::category_count) return true;
+        const int category=std::stoi(value);
+        if(category==ratings::worlds_info[world].category) bubble(peer,s.id,"Your world is already in that category!");
+        else if(listing) social::dialog(peer,ratings::category_dialog(category));
+        else world_say(ratings::change_category(world,category));
         return true;
     }
     if(which=="punish" && moderation::is_mod(s)) {

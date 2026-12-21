@@ -263,7 +263,7 @@ inline void hat_loot(ENetPeer* peer,Session& s) {
     for(auto [id,w]:loot) if((r-=w)<0) { item=id; break; }
     side::exchange(peer,s,lucky_hat,unlucky_hat,true);
     side::give_or_drop(peer,s,item);
-    side::bubble(peer,s.id,"I got `2"+side::item_name(item)+"`` from my Lucky Pinata Hat!"); // [S] text
+    side::bubble(peer,s.id,std::string("The Great Burro awards you a")+(item==714?"n":"")+" `2"+side::item_name(item)+"``, draining the luck out of your hat!"); // @005ede80
 }
 inline void smash_pinata(Point at) {                                 // Smash_Pinata_New @005f24a0
     for(int i=0;i<8;++i) {

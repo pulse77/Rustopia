@@ -4,16 +4,21 @@
 
 // Player-session rules from the historical server, specified in
 // docs/research/server-parity/player-session.md sections 2, 5, 6 and 7.
-// Values marked [U] are not in the shipped config and were chosen here.
+// Values marked [S] are not in the shipped config and were chosen here.
+namespace side { inline std::string duration(uint64_t seconds); }
+namespace moderation { inline bool is_mod(const Session& s); inline bool world_bit(const std::string& world,const std::string& bit); }
 namespace session_rules {
 using V=wire::Variant;
 constexpr size_t max_clients_per_world=65;      // config max_clients_per_world
-constexpr unsigned worlds_per_day=20;           // WorldCreatedToday cap (0x13 compare) [U exact]
+constexpr unsigned worlds_per_day=20;           // WorldCreatedToday cap @0053e34a
 constexpr uint64_t broadcast_cooldown_ms=60000; // config broadcast_cooldown_ms
 constexpr double broadcast_cost=0.60;           // config broadcast_cost, gems per recipient
-constexpr double spam_max=10, spam_decay=1;     // spam_filter_max_level_allowed / _decay_per_second [U]
+constexpr unsigned weak_broadcast_cost=300;     // config weak_broadcast_cost
+constexpr size_t weak_broadcast_range=1000;     // config weak_broadcast_range
+constexpr unsigned broadcast_level=20;              // GameServer +0x64 @004f8452
+constexpr double spam_max=10, spam_decay=1;     // [S] spam_filter_max_level_allowed / _decay_per_second: no default found, not in config.txt
 constexpr float health_pool=5.f;                // GetHealthPercent: 1 - damage/5
-constexpr float lava_damage=1.f;                // GameClientPlayerProfile +0x29c [U default]
+constexpr float lava_damage=1.f;                // GameClientPlayerProfile +0x29c @00512532
 
 inline uint64_t now() { return gameplay::World::clock_ms(); }
 inline size_t online() {
@@ -54,7 +59,7 @@ inline std::string entry_problem(const Session& s,const std::string& name) {
     if(!exists) {
         auto& c=created[s.user_id()];
         if(c.day!=today()) c={today(),0};
-        if(c.count>=worlds_per_day) return "Oops, you've created too many worlds today. Try again tomorrow!";
+        if(c.count>=worlds_per_day) return "Oops, you've created too many worlds today.  Try again tomorrow!";
     }
     if(const auto found=worlds.rooms.find(name); found!=worlds.rooms.end()
        && found->second.players.size()>=max_clients_per_world) {
@@ -80,23 +85,28 @@ inline bool jammer_active(uint16_t item) {
     for(const auto& [index,tile]:g.fixture_tiles) if(g.foreground[index]==item && (tile.flags&0x40)) return true;
     return false;
 }
-// AddClient world tags in the reference order (005aabd0..005aad40). Haunted! belongs to the NPC code.
+// Set by side_more.hpp: the rating category, whether ghosts are here, and the honors.
+inline std::function<std::string()> category_tag, honors_text;
+inline std::function<bool()> haunted;
+// AddClient world tags in the reference order (005aaabe..005aadde).
 inline std::string world_tags() {
     std::vector<std::string> tags;
+    if(category_tag) if(const auto tag=category_tag(); !tag.empty()) tags.push_back(tag);
     if(jammer_active(1276)) tags.push_back("`2NOPUNCH``");
     if(jammer_active(1278)) tags.push_back("`2IMMUNE``");       // Zombie Jammer
     if(jammer_active(226)) tags.push_back("`4JAMMED``");
     if(jammer_active(3616) || jammer_active(4884)) tags.push_back("`2NOWAR``"); // Guardian Pineapple, Balloon Jammer
     if(jammer_active(4992)) tags.push_back("`2ANTIGRAVITY``");
+    if(haunted && haunted()) tags.push_back("`2Haunted!``");
     if(tags.empty()) return "";
     std::string text=" `0[``";
     for(size_t i=0;i<tags.size();++i) text+=(i?", ":"")+tags[i];
-    return text+"`0]``";
+    return text+"`0]`` ";
 }
 inline void entered(ENetPeer* peer,Session& s) {
     const auto others=room().players.size()-1;
     if(travel::world()!="BUYWINGS")
-        say(peer,"World `w"+travel::world()+"``"+world_tags()+" entered.  There are `w"+std::to_string(others)
+        say(peer,"World `w"+travel::world()+world_tags()+"``"+(honors_text?honors_text():"")+" entered.  There are `w"+std::to_string(others)
             +"`` other people here, `w"+std::to_string(online())+"`` online.");
     if(const auto lock=room().game.world_lock()) if(const auto info=room().game.lock_at(*lock)) {
         const auto me=int32_t(s.user_id());
@@ -132,9 +142,11 @@ inline std::string clean(std::string text) {
     while(!out.empty() && out.back()==' ') out.pop_back();
     return out;
 }
-inline bool looks_like_bot(const std::string& text) {      // LooksLikeBotSpam @00513650 (subset)
+inline bool looks_like_bot(const std::string& text) {      // LooksLikeBotSpam @00513650
     const auto low=lower(text);
-    for(const char* bad:{"weebly","hack.co",".tk","minbet"}) if(low.find(bad)!=std::string::npos) return true;
+    for(const char* bad:{"weebly","hack.co","fordeon",".tk","minbet"}) if(low.find(bad)!=std::string::npos) return true;
+    const auto has=[&](const char* word) { return low.find(word)!=std::string::npos; };
+    if(has("free") && has("gem") && (has("hack") || has("hax"))) return true;
     return low.find(std::string(30,'e'))!=std::string::npos;
 }
 // TriggeredSpamFilter @00513a30 with GetSpamRatingFromString @00513b60.
@@ -217,37 +229,60 @@ inline void reply(ENetPeer* peer,Session& s,const std::string& body) {
         if(player->user_id()==mine.last_from) { private_msg(peer,s,player->name,body); return; }
     say(peer,"`6>>`` Nobody has sent you a private message yet, or they went offline.");
 }
-// DoBroadcast @00537840 -> BroadcastToAll @00534e40.
+// DoBroadcast @00537840 -> BroadcastToAll @00534e40. /broadcast costs 300 Gems and
+// reaches 1000 random players; /sb and /cb cost 0.6 Gems a player, never below 300.
 inline void broadcast(ENetPeer* peer,Session& s,const std::string& kind,const std::string& text,size_t limit=0) {
     auto& mine=social_state[s.user_id()];
-    std::vector<std::pair<ENetPeer*,Session*>> receivers;
-    for(auto& [name,room]:worlds.rooms) for(auto& [other,player]:room.players)
-        if(other->state==ENET_PEER_STATE_CONNECTED && social_state[player->user_id()].radio) receivers.push_back({other,player});
-    if(limit && receivers.size()>limit) {
-        std::shuffle(receivers.begin(),receivers.end(),room().game.rng);
-        receivers.resize(limit);
-    }
-    const auto cost=unsigned(std::ceil(broadcast_cost*double(receivers.size())));
-    if(!s.account_id) { say(peer,">> `4OOPS:`` To use the broadcast features you need to upgrade this account to a `5GrowID``."); return; }
-    if(text.empty()) { say(peer,">> It will cost `$"+std::to_string(cost)+" Gems`` to broadcast to "+std::to_string(receivers.size())+" players."); return; }
-    const auto low=lower(text);
-    for(const char* fake:{"broadcast from","super-broadcast from","custom broadcast to","private msg from"})
-        if(low.find(fake)!=std::string::npos) { say(peer,">> Are you trying to get banned?  Do NOT `4fake broadcasts`` from other people."); return; }
+    const auto everyone=online();
+    size_t reached=kind=="BC"?std::min(everyone,weak_broadcast_range):limit?std::min(limit,everyone):everyone;
+    auto cost=unsigned(std::max(double(weak_broadcast_cost),broadcast_cost*double(reached)));
+    if(reached<=weak_broadcast_range) cost=weak_broadcast_cost;
+    const bool staff=moderation::is_mod(s);
+    if(staff) cost=0;
+    const auto people=std::to_string(reached), gems=std::to_string(cost);
+    std::string wait;
+    if(!staff && mine.last_broadcast && now()+999<mine.last_broadcast+broadcast_cooldown_ms)
+        wait=" ("+side::duration((mine.last_broadcast+broadcast_cooldown_ms-now())/1000)+" before you can broadcast again)";
     if(spam(s,1.0)) { say(peer,spam_text); return; }
-    if(mine.last_broadcast && now()<mine.last_broadcast+broadcast_cooldown_ms) {
-        say(peer,"("+std::to_string((mine.last_broadcast+broadcast_cooldown_ms-now()+999)/1000)+" seconds before you can broadcast again)"); return;
+    const auto low=lower(text);
+    for(const char* fake:{"broadcast from","custom broadcast to","private msg from","private.msg","private message from"})
+        if(low.find(fake)!=std::string::npos) { say(peer,">> Are you trying to get banned?  Do NOT `4fake broadcasts`` from other people."); return; }
+    if(text.empty()) {
+        if(kind=="BC") say(peer,">> This lets you send a message to `5"+people+"`` random users online.  Costs `$"+gems+" Gems`` to use.  Example:`` `w/broadcast Hey guys, come to my world!"+wait);
+        else if(kind=="CB") say(peer,">> Sending a custom broadcast to `5"+people+"`` random users online will cost `$"+gems+" Gems`` to use. Example:`` `w/cb "+people+" Hey guys, come to my world!"+wait);
+        else say(peer,">> This lets you send a message to `5"+people+"`` random users online and make an annoying beep noise.  Costs `$"+gems+" Gems`` to use. Example:`` `w/sb Hey guys, come to my world!"+wait);
+        return;
     }
-    if(s.mock_gems<cost) { say(peer,">> You don't have `$"+std::to_string(cost)+" Gems``, you can't broadcast a message!"); return; }
+    if(s.progress.achievements[30]!=-2 && s.level<broadcast_level && !staff) { // IsGameSupporter
+        say(peer,">> `4OOPS:`` To cut down on `4spam`` the broadcast features are only available to `5Supporters``. To become a `5Supporter``, purchase Gems (or earn `57,000`` Gems through `5Tapjoy`` offers) - you'll get new skin colors, the `5Recycle`` tool, and more!"
+            " We'll also allow anyone level `5"+std::to_string(broadcast_level)+"`` or higher use the broadcast features.");
+        return;
+    }
+    if(!s.account_id && !staff) {
+        say(peer,">> `4OOPS:`` To use the broadcast features you need to upgrade this account to a `5GrowID``, which lets you logon with a name and password.  It's free and easy, just click the Menu button and choose `5Get GrowID``!");
+        return;
+    }
+    if(s.mock_gems<cost) { say(peer,">> You don't have `$"+gems+" Gems``, you can't broadcast a message!"); return; }
+    if(!staff && moderation::world_bit(travel::world(),"nogo")) { say(peer,">> You are not allowed to broadcast or SB from this location."); return; }
+    if(!wait.empty()) { say(peer,">>"+wait); return; }
     s.mock_gems-=cost; mine.last_broadcast=now();
     call(peer,{V::str("OnSetBux"),V::uint(s.mock_gems)});
-    const std::string label=kind=="SB"?"`5Super-Broadcast``":kind=="CB"?"`#Custom Broadcast to "+std::to_string(receivers.size())+"``":"Broadcast";
-    const auto shown=jammer_active(226)?std::string("`4JAMMED"):travel::world();
-    const auto line="`w** <"+label+"> from `$"+s.name+"`` (in `$"+shown+"``) ** :`` `#"+swear::filter(text);
+    std::vector<std::pair<ENetPeer*,Session*>> receivers;
+    for(auto& [name,r]:worlds.rooms) for(auto& [other,player]:r.players)
+        if(other->state==ENET_PEER_STATE_CONNECTED && social_state[player->user_id()].radio) receivers.push_back({other,player});
+    if(receivers.size()>reached) {
+        std::shuffle(receivers.begin(),receivers.end(),room().game.rng);
+        receivers.resize(reached);
+    }
+    const std::string label=kind=="SB"?"`5Super-Broadcast``":kind=="CB"?"`#Custom Broadcast to "+people+"``":"Broadcast";
+    const auto shown=jammer_active(226)?std::string("`4JAMMED!``"):travel::world();
+    const auto line="`w** "+label+" from `$"+s.name+"`` (in `$"+shown+"``) ** :`` `#"+swear::filter(text)+"``";
     for(auto& [other,player]:receivers) {
         say(other,line);
-        if(kind=="SB") sound(other,"audio/beep.wav");
+        if(kind!="BC") sound(other,"audio/beep.wav");
         social_state[player->user_id()].broadcast_world=travel::world();
     }
+    say(peer,">> "+label+" sent. Used `$"+gems+" Gems``. (`$"+std::to_string(s.mock_gems)+"`` left)``");
 }
 
 // --- 7 health, death and respawn ----------------------------------------------

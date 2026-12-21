@@ -99,7 +99,7 @@ static int families_test() {
         r=punch(21,5,alice);
         check(!r.messages.empty() && r.messages[0]=="Signal jammer enabled. This world is now `4hidden`` from the universe.","jammer on");
         families::refresh_jammed();
-        check(travel::jammed.count("FAMTEST") && session_rules::jammer_active(226) && session_rules::world_tags()==" `0[```4JAMMED```0]``","jammed world");
+        check(travel::jammed.count("FAMTEST") && session_rules::jammer_active(226) && session_rules::world_tags()==" `0[```4JAMMED```0]`` ","jammed world");
         world.damage.clear();
         r=punch(21,5,alice);
         check(!r.messages.empty() && r.messages[0]=="Signal jammer disabled.  This world is `2visible`` to the universe.","jammer off");

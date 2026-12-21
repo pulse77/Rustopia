@@ -113,7 +113,7 @@ static void side_test_ratings() {
     ratings::worlds_info.clear();
     ratings::visit("A","g:1",now); ratings::visit("A","g:2",now); ratings::visit("A","g:2",now); ratings::visit("B","g:1",now);
     side_check(ratings::worlds_info["A"].today==2 && ratings::worlds_info["A"].total==2,"unique daily visitors");
-    side_check(ratings::honors("A",{},now/86400)=="`3Honors:`` `w#1 today``, `w#1 overall``","honors line");
+    side_check(ratings::honors("A",{},now/86400)==" (`3Honors:`` `8#1 today``, `w#1 overall``)","honors line");
     side_check(ratings::honors("B",{},now/86400).find("#2 today")!=std::string::npos,"second place");
     side_check(ratings::honors("A",{},now/86400+1).find("#1 yesterday")!=std::string::npos,"daily rollover");
     side_check(ratings::honors("A",{"A"},now/86400).empty(),"norank");

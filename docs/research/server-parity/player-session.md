@@ -370,7 +370,7 @@ limit**, skipping clients that ignore the speaker (mods cannot be ignored).
   command prints the price. Short of gems → ">> You don't have `$X Gems``, you can't broadcast a message!". A Megaphone
   or Party Screamer item is consumed instead when owned (">> … sent. Used `$1 Megaphone``. (`$N`` left)``").
 - Cooldown `broadcast_cooldown_ms` **60000** (mods exempt): "(<time> before you can broadcast again)".
-- Line: "`w** <`5Super-Broadcast``|Broadcast|`#Custom Broadcast to N``> from `$NAME`` (in `$WORLD``) ** :`` `#text``";
+- Line (LABEL is `5Super-Broadcast``, Broadcast or `#Custom Broadcast to N``, without brackets): "`w** LABEL from `$NAME`` (in `$WORLD``) ** :`` `#text``";
   world shown as "`4JAMMED!``" when jammed; SB plays `audio/beep.wav`. Receivers with `/radio` off are skipped; each
   receiver stores the origin world for `/go`.
 - `/sdb`: Growtokens (item 1486; `sdb_cost` 0, `sdb_clicks` 90), `audio/bird3.wav`, ">> Super Duper Broadcast sent to

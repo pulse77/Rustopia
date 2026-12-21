@@ -177,12 +177,19 @@ static bool player_command(ENetPeer* peer, Session& s, const std::string& text) 
         return true;
     }
     if(command=="/broadcast" || command=="/bc") { session_rules::broadcast(peer,s,"BC",rest); return true; }
-    if(command=="/sb") { session_rules::broadcast(peer,s,"SB",rest); return true; }
+    if(command=="/sb") {
+        if(!rest.empty() && rest.find_first_not_of("0123456789")==std::string::npos) say(peer,"`5/sb`` should have letters , Did you mean `5/cb``?");
+        else session_rules::broadcast(peer,s,"SB",rest);
+        return true;
+    }
     if(command=="/cb") {
         size_t count=0;
-        if(arg.empty() || arg.find_first_not_of("0123456789")!=std::string::npos || arg.size()>4 || (count=std::stoul(arg))==0 || count>1000) {
-            say(peer,"Usage: /cb <number of people, up to 1000> <message>"); return true;
+        if(arg.empty() || arg.find_first_not_of("0123456789")!=std::string::npos || arg.size()>8) {
+            say(peer,"`5/cb`` allows you to broadcast to a specific # of people.  Usage: `5/cb <people to hit> <message>``.  It will max out at the current people online.  `5/cb <person count>`` with no other parms will show the cost to send to that many people.");
+            return true;
         }
+        count=std::stoul(arg);
+        if(count<=session_rules::weak_broadcast_range) { say(peer,"`6>> The minimum users you can CB to is `51001``.``"); return true; }
         session_rules::broadcast(peer,s,"CB",after_arg,count); return true;
     }
     if(command=="/radio") {
