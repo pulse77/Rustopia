@@ -407,6 +407,23 @@ fn consumable_callback(s: &mut Session, args: &[wire::Variant]) -> Result<(), St
 }
 
 #[test]
+fn crystals_are_added_to_a_crystal_tile_but_not_to_other_blocks() {
+    // 5.63 14057d39d: action 56 on a tile with extra kind 20 goes on to RequestTileChange.
+    for (kind, sent) in [(20, true), (21, false)] {
+        let mut s = session();
+        let db = Arc::make_mut(s.items.as_mut().unwrap());
+        db.records[99].action = 56;
+        receive(&mut s, &inventory_packet(&[(18, 1, 0), (99, 1, 0)]));
+        s.profile = crate::protocol::ProtocolVersion::Modern562;
+        let tile = &mut s.world.as_mut().unwrap().tiles[26];
+        tile.foreground = 2;
+        tile.extra = Some(crate::world::TileExtra::Known { kind, bytes: vec![] });
+        s.inventory.select(99);
+        assert_eq!(s.edit_tile([2, 3]).unwrap(), sent, "extra kind {kind}");
+    }
+}
+
+#[test]
 fn clothes_and_chemicals_share_the_consumable_reuse_delay() {
     // 5.63 14057c969: actions 8, 20, 37, 107 and 129 pass one 333 ms CanUseItemAgain deadline.
     let mut s = session();

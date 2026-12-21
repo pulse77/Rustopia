@@ -2783,6 +2783,9 @@ impl Session {
                 // The server decides the recipe and sends inventory/tile replacements.
                 && !(item.action == 19
                     && matches!(existing.extra, Some(crate::world::TileExtra::Tree(_))))
+                // 5.63 14057d39d: a crystal (action 56) on a tile whose extra is kind 20
+                // (140699e10) plays NetAvatar::OnTileCreate and goes on to RequestTileChange.
+                && !(item.action == 56 && existing.extra.as_ref().is_some_and(|e| e.kind() == 20))
             {
                 // Ordinary block attempts present the hand. Seed planting takes a separate route.
                 if item.action != 19 {
