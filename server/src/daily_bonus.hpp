@@ -7,6 +7,7 @@
 // 5 + 5i in both requirement stats: 0x66 (level) and 0x86 (Awesomeness, low 7
 // bits; ModAwesomeness @008823d0). Awesomeness comes from Life Goals
 // (life_goals.hpp).
+namespace life_goals { inline void earn(ENetPeer* peer,Session& s,unsigned type,int64_t n); }
 namespace daily_bonus {
 constexpr uint16_t growtoken=1486;
 constexpr unsigned count=13, mega=12;
@@ -33,6 +34,7 @@ inline bool earn(Session& s,unsigned index,std::vector<std::string>& lines,int64
         if(s.inventory.add(growtoken,2)) lines.push_back("`8Ultimate Bonus:`` `22 Growtokens!!``");
         else if(s.inventory.add(growtoken,1)) lines.push_back("`8Ultimate Bonus:`` `22 Growtokens!!`` But only room for one, sorry!");
         else lines.push_back("`8Ultimate Bonus:`` `4No room for 2 bonus Growtokens! Sorry!``");
+        if(auto* peer=playmod_manager::peer_of(s)) life_goals::earn(peer,s,6,2);   // EarnQuestProgress(6, 2) @008c0cbb
     }
     return true;
 }

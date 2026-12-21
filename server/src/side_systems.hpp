@@ -4,6 +4,7 @@
 // auto-holidays (comet, Locke), surgery, fishing and laboratory mixing.
 // session.hpp, commands.hpp and main.cpp only call the hooks at the bottom.
 #include "side_common.hpp"
+#include "side_packets.hpp"
 #include "auto_holidays.hpp"
 #include "world_events.hpp"
 #include "world_ratings.hpp"
@@ -317,9 +318,7 @@ inline void surgery_left(ENetPeer* peer,Session& s) {
 
 // ------------------------------------------------------------ fishing glue
 inline void fishing_event(const fishing::State& f,uint32_t id,int sub) {
-    // The 5.63 fishing packet (historical type 0x1f with sub-event 0 start,
-    // 2 stop) has not been captured, so nothing is broadcast for it.
-    (void)f; (void)id; (void)sub;
+    world_packet(fishing_line(id,uint8_t(sub),int(f.tile%100),int(f.tile/100)));
 }
 inline void stop_fishing(ENetPeer* peer,Session& s,const std::string& message) {
     auto found=fishing::active.find(s.id);
@@ -440,6 +439,7 @@ inline bool join_filter(ENetPeer* peer,Session& s,std::string& name) {
         world_menu(peer,s);
         return false;
     }
+    geiger::prepare(name);
     return true;
 }
 inline void on_enter(ENetPeer* peer,Session& s) {

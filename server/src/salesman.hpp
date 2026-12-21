@@ -12,8 +12,6 @@
 // Zombie Defense list), GetCookingPrizeList @00638960. Strings are the
 // reference literals (read from the binary where the decompile hid them).
 // Crazy Jim's pages (call types 1, 2, 3, 7, 8, 9, 11) are in life_goals.hpp.
-// Not done: the item-throw animations (ThrowItemAtPlayerFromPosition) have no
-// known 5.63 packet here, so items go straight to the backpack.
 
 namespace salesman {
 constexpr uint16_t telephone=3898, growtoken=1486, shwag_standee=4358, shwag_shades=4360,
@@ -322,6 +320,7 @@ inline void buy(ENetPeer* peer,Session& s,const Def& d,const std::string& buy_id
     say(peer,"[`9Sales-Man tosses you a `2"+name_of(shwag)+"``!``]");
     log("[R] "+printable(s.name)+" gets 1 "+name_of(shwag)+" with purchase");
     side::give(peer,s,shwag,1);
+    side::world_packet(side::throw_between(s.id,s.id,shwag));
 }
 // Choice action 2 (Growtopizza), HandleCallClick @006f5360: pay the call
 // price, get the item. The console line's separators are inferred.

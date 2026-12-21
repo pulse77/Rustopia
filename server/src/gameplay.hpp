@@ -287,6 +287,7 @@ struct World {
     std::map<size_t,Timed> timed;
     static std::optional<std::pair<size_t,bool>> timed_layout(const wire::Bytes& e) {
         if(e.size()==7 && e[0]==28) return std::make_pair(size_t(2),false);
+        if(e.size()==5 && e[0]==57) return std::make_pair(size_t(1),false);     // Geiger Charger
         if(e.size()==5 && (e[0]==38 || e[0]==50)) return std::make_pair(size_t(1),true);
         return {};
     }
@@ -343,6 +344,7 @@ struct World {
             case 91: e.u8(50); e.u32(0); break;                                       // Fossil Prep Station
             case 97: e.u8(54); e.str16(""); break;                                    // storage box
             case 98: e.u8(55); e.u32(0); e.u32(0); e.u32(0); e.u32(0); e.u32(0); break; // oven: off, empty
+            case 100: e.u8(57); e.u32(0); break;                                      // Geiger Charger: empty
             default: return {};
         }
         (void)index;
@@ -904,6 +906,10 @@ struct World {
             const uint16_t broken=layer;
             const bool exposed_fossil=&layer==&fg && broken<item_actions.size() && item_actions[broken]==90
                 && fixture_tiles.count(index) && (fixture_tiles.at(index).flags&0x40);
+            // asm 5b243a: a smashed Geiger Charger drops the counter it holds, charged after 3600 s.
+            uint16_t charging=0;
+            if(&layer==&fg && broken==4654 && fixture_tiles.count(index) && (fixture_tiles.at(index).flags&0x40))
+                charging=timed_value(index,now)<3600?2286:2204;
             layer=0;
             if(&layer==&fg) { provider_tiles.erase(index); timed.erase(index); r.broken=broken; r.broken_index=int(index); }
             // asm 5b26dc: breaking the machine that set the current weather clears it.
@@ -937,6 +943,7 @@ struct World {
                 essence_and_day_block(r,x,y,broken);
                 pinata_rewards(r,x,y,broken);
                 r.xp=break_xp(broken);
+                if(charging) spawn_drop(r,x,y,charging,1);
             }
             r.event="BREAK item="+std::to_string(broken)+" tile="+std::to_string(x)+","+std::to_string(y)+" drop="+std::to_string(last_uid);
         } else {
