@@ -320,7 +320,7 @@ inline bool handle_text(ENetPeer* peer,Session& s,const std::map<std::string,std
             "set_default_color|`o\nadd_label_with_icon|big|`wYour GrowID has changed!``|left|1280|\n"
             "add_textbox|Your new `$GrowID`` is `w"+name+"``. Write it down, it will be required to log on from now on!|left|\n"
             "end_dialog|growid_apply|Continue||\n")});
-        each([&](ENetPeer* p,Session&) { call_target(p,s.id,{V::str("OnNameChanged"),V::str(s.name)}); });
+        each([&](ENetPeer* p,Session&) { call_target(p,s.id,{V::str("OnNameChanged"),V::str(legendary::shown_name(s))}); });
         side::sfx(peer,"audio/piano_nice.wav",150);
         log("NAME_CHANGE user="+std::to_string(s.user_id()));
         return true;

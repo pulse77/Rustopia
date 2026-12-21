@@ -252,8 +252,8 @@ inline void after_edit(ENetPeer*,Session& s,const gameplay::Result& r) {
     if(starts("PLACE area lock") || starts("PLACE world lock")) credit(s,24,1,true);
     if(starts("PLACE world lock")) credit(s,26,1,true);
 }
-inline void lock_shared(Session& s) { credit(s,25,1,true); }                      // AcceptLockRequest @00534100
-inline void lock_bought(Session& s) { credit(s,24,1,true); credit(s,26,1,true); } // ChangeWorldLockOwner @005a1e00
+inline void lock_shared(Session& s) { credit(s,25,1,true); legendary::name_state(s); }                      // AcceptLockRequest @00534100
+inline void lock_bought(Session& s) { credit(s,24,1,true); credit(s,26,1,true); side::each_player([](ENetPeer*,Session& o) { legendary::name_state(o); }); } // ChangeWorldLockOwner @005a1e00
 inline const late::Register names({{982,"Achievement Block"},{980,"Profile"},{948,"Scoreboard"},{5016,"Newspaper"},{2478,"Locke's Mystery Box"},{3604,"Golden Treasure Hoard"},{3606,"Topaz Block"},{3608,"Deep Iron"},{3610,"Deep Iron Ore"},{189,"Poppy Seed"},{53,"Wooden Background Seed"},{172,"Orange Block"},{1322,"Cliffside"},{2867,"Wizard's Staff Seed"},{2917,"Shifting Scroll Seed"},{2035,"Starseed"},{1630,"Lava Cube"},{394,"Ultra Trophy 3000"},{3802,"Globe"},{2274,"Crystal Gate"},
     {3916,"Illuminati Stone"},{4374,"Party Fowl"},{4376,"IIII Block"},{1382,"Antler Hat"},{1570,"Mariachi Guitar"},{710,"Fiesta Sombrero"},{5206,"Cloak of Falling Waters"},{2037,"Galactic Starseed"}});
 } // namespace features

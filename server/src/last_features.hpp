@@ -9,7 +9,8 @@
 namespace last {
 using V=wire::Variant;
 using Fields=std::map<std::string,std::string>;
-constexpr uint16_t hand_torch=3578, world_key=1424, waste_barrel=776, toxic_waste=778;
+constexpr uint16_t hand_torch=3578, world_key=1424, waste_barrel=776, toxic_waste=778, cosmic_cape=3144, comet_dust=2034,
+    demon_crystal=5274, celestial_lance=5276, celestial_halo=5278, emerald_lock=2408;
 
 inline std::optional<gameplay::World::Lock> world_lock() {
     const auto at=room().game.world_lock();
@@ -266,6 +267,8 @@ inline void second(ENetPeer* peer,Session& s,uint64_t now) {
     look=now+10000;
 }
 
+inline uint64_t tile_reset_ms(const gameplay::World& g,uint16_t id) { return id<g.item_reset_seconds.size()?uint64_t(g.item_reset_seconds[id])*1000:0; }
+
 // ---- Toxic Waste Barrel: HandleTileChangeRequest 005b28f9, ScatterBlocksFromTile @0059f8a0 ----
 inline void scatter(size_t from,uint16_t item,int count,int tiles) {
     auto& g=room().game;
@@ -290,6 +293,34 @@ inline void scatter(size_t from,uint16_t item,int count,int tiles) {
         break;
     }
 }
+
+// ---- drops that depend on the player: GameWorld::SpawnObjectFromDestroyedTile @0059d7e0 ----
+inline bool lucky() { // LuckyEffectTriggered @008ae0a0
+    const auto* s=item_effects::actor;
+    return (s && playmod_manager::has(*s,25) && side::random(10)==0) || (seasonal::is(4) && side::random(15)==0); // Lucky!, Apology Day
+}
+inline void extra_drops(gameplay::World& g,gameplay::Result& r,int x,int y,uint16_t broken,bool ordinary) {
+    const auto* s=item_effects::actor;
+    const float cx=float(x*32+16), cy=float(y*32+16);
+    if(s && s->clothing[6]==cosmic_cape && side::random(1000)==0) g.spawn_scattered(r,x,y,comet_dust,1);
+    if(!ordinary || (g.flags_of(broken)&gameplay::World::permanent)) return;
+    if(broken==demon_crystal) {
+        const auto tile=size_t(y*100+x);
+        const auto death=g.crystal_deaths.find(tile);
+        const auto reset=tile_reset_ms(g,broken);
+        if(death!=g.crystal_deaths.end() && s && side::wears(*s,celestial_lance) && side::now_ms()<=death->second+500+reset) {
+            g.spawn_scattered(r,x,y,celestial_halo,1);
+            r.packets.push_back(consumable_effects::effect_packet(0x61,cx,cy,float(demon_crystal),0));
+            r.packets.push_back(consumable_effects::effect_packet(0x6c,cx,cy,0,0));
+        }
+        if(death!=g.crystal_deaths.end()) g.crystal_deaths.erase(death);
+    }
+    if(const auto lock=g.world_lock(); lock && g.foreground[*lock]==emerald_lock && side::random(20)==0) {
+        g.spawn_gems(r,x,y,1);
+        r.packets.push_back(consumable_effects::effect_packet(0x7c,cx,cy,0,0,200));
+    }
+}
+inline const bool drops_hooked=[] { gameplay::World::lucky_hook=lucky; gameplay::World::smash_extra=extra_drops; return true; }();
 
 // ---- hourly work: GameWorld::OnHourlyMaint @00588e30 ----
 // A world under the undead weather (31) gets another infection, event 10.
@@ -408,13 +439,15 @@ inline bool handle_text(ENetPeer* peer,Session& s,const std::string& which,const
 inline void on_leave(Session& s) { gem_tile.erase(s.id); next_heart.erase(s.id); next_look.erase(s.id); next_note.erase(s.id); }
 inline void after_edit(ENetPeer* peer,Session& s,const gameplay::Result& r) {
     tips::after_edit(peer,s,r);
+    if(r.event.rfind("PLACE world lock",0)==0) legendary::name_state(s); // OnTryingToUseALockOnSomething 005aecb1
     if(r.broken==waste_barrel && r.broken_index>=0) {
         scatter(size_t(r.broken_index),toxic_waste,6,5);
         side::world_sfx("audio/explode.wav");
     }
 }
 inline const late::Register names({{3578,"Hand Torch"},{1424,"World Key"},{776,"Toxic Waste Barrel"},{778,"Toxic Waste"},{1714,"Tambourine"},
-    {1710,"Keytar"},{1712,"Bass Guitar"},{4644,"Saxamaphone"},{4802,"Royal Lock"},{2302,"Crime In Progress"},{1422,"Display Box"}});
+    {1710,"Keytar"},{1712,"Bass Guitar"},{4644,"Saxamaphone"},{4802,"Royal Lock"},{2302,"Crime In Progress"},{1422,"Display Box"},
+    {3144,"Cosmic Cape"},{2034,"Comet Dust"},{5274,"Demon Crystal"},{5276,"Celestial Lance"},{5278,"Celestial Halo"},{2408,"Emerald Lock"}});
 
 inline void self_test() {
     using side::expect;
@@ -458,6 +491,14 @@ inline void self_test() {
     scatter(30*100+70,toxic_waste,6,5);
     expect(std::count(g.foreground.begin(),g.foreground.end(),toxic_waste)>0,"waste scattered");
     g.foreground[10]=3918; expect(defossil()==1 && g.foreground[10]==10,"fossil rock restored");
+    // names and luck
+    expect(legendary::shown_name(s)=="`2Lee``" && legendary::shown_name(other)=="`wKim``","owner name colour");
+    { gameplay::Result r; gameplay::World::lucky_hook=[]{ return true; }; g.drops.clear(); g.smash_rewards(r,60,10,242);
+      gameplay::World::lucky_hook=lucky; expect(!g.drops.empty(),"luck always drops the block"); }
+    // Demon Crystal: broken with the lance right after a death on it
+    { gameplay::Result r; g.crystal_deaths[1070]=side::now_ms(); s.clothing[5]=celestial_lance;
+      const item_effects::Acting acting(s); extra_drops(g,r,70,10,demon_crystal,true); s.clothing[5]=0;
+      expect(std::any_of(g.drops.begin(),g.drops.end(),[](const auto& d){ return d.second.item==celestial_halo; }) && g.crystal_deaths.empty(),"Celestial Halo"); }
     // Paddy O'Malice moves
     for(int x=0;x<100;++x) g.foreground[size_t(50*100+x)]=100;
     seasonal::spawn_paddy(); seasonal::spawn_paddy();

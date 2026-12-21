@@ -656,13 +656,34 @@ struct World {
     }
     // Bonuses of the breaking player (item_effects.hpp), applied before the gems drop.
     inline static void (*smash_bonus)(World&,Result&,int,int,uint16_t,unsigned&)=nullptr;
-    // OnBlockSmashSpawnThings @008adee0 without luck.
+    // LuckyEffectTriggered @008ae0a0 for the acting player (last_features.hpp).
+    inline static bool (*lucky_hook)()=nullptr;
+    // Drops that depend on the player; ordinary=false for blocks with their own prize.
+    inline static void (*smash_extra)(World&,Result&,int,int,uint16_t,bool ordinary)=nullptr;
+    std::map<size_t,uint64_t> crystal_deaths; // Demon Crystal -> last death on it, Tile::DeathByMe @007905e0
+    // OnBlockSmashSpawnThings @008adee0; luck gives the block, maybe its seed, and five times the gems.
     void smash_rewards(Result& r,int x,int y,uint16_t item) {
         const auto flags=flags_of(item);
         if(flags&permanent) { spawn_scattered(r,x,y,item,1); return; }
         const auto rarity=rarity_of(item);
         unsigned gems=0;
-        if(random(3)==0) {
+        const bool lucky=lucky_hook && lucky_hook();
+        if(lucky) {
+            const auto seed=uint16_t(item+1);
+            if(!(flags&dropless)) spawn_scattered(r,x,y,item,1);
+            if(random(4)==0 && !(flags&seedless) && seed<item_actions.size() && item_actions[seed]==19) spawn_scattered(r,x,y,seed,1);
+            auto b=wire::update(17,{},0,0); b[7]=0x7d;                     // OnItemKilledSpawnItemsOnTile @0059d2b0
+            wire::put_float(b,40,6); wire::put32(b,24,500);
+            wire::put_float(b,28,float(x*32+16)); wire::put_float(b,32,float(y*32+16));
+            r.packets.push_back(b);
+            random(20);
+            if(rarity<999 && !(flags&seedless)) {
+                gems=1;
+                unsigned q=rarity>>2;
+                if(q>1) { if(rarity<31) q=(q*3)>>2; gems+=unsigned(random(int(q))); }
+                gems*=5;
+            }
+        } else if(random(3)==0) {
             const auto seed=uint16_t(item+1);
             if(random(4)==0) { if(!(flags&dropless)) spawn_scattered(r,x,y,item,1); }
             else if(!(flags&seedless) && seed<item_actions.size() && item_actions[seed]==19) spawn_scattered(r,x,y,seed,1);
@@ -992,11 +1013,13 @@ struct World {
                 spawn_scattered(r,x,y,3936,1);
                 fresh_fossils.insert(last_uid);
             } else if(front && break_special && break_special(*this,r,x,y,broken)) {
+                if(smash_extra) smash_extra(*this,r,x,y,broken,false);
                 r.xp=break_xp(broken);
             } else {
                 smash_rewards(r,x,y,broken);
                 essence_and_day_block(r,x,y,broken);
                 pinata_rewards(r,x,y,broken);
+                if(smash_extra) smash_extra(*this,r,x,y,broken,true);
                 r.xp=break_xp(broken);
                 if(charging) spawn_drop(r,x,y,charging,1);
             }

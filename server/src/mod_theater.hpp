@@ -145,7 +145,7 @@ inline const events::Event* event_here(const std::string& world,int id) {
 inline void each(const std::function<void(ENetPeer*,Session&)>& f) { side::each_player(f); }
 inline void show_appearance(Session& s) { each([&](ENetPeer* p,Session&) { social::appearance(p,s); }); }
 inline void show_name(Session& s) {
-    each([&](ENetPeer* p,Session&) { call_target(p,s.id,{side::V::str("OnNameChanged"),side::V::str(s.name)}); });
+    each([&](ENetPeer* p,Session&) { call_target(p,s.id,{side::V::str("OnNameChanged"),side::V::str(legendary::shown_name(s))}); });
 }
 inline void set_invisible(Session& s,bool on) {
     auto& bits=moderation::settings[side::key_of(s)];

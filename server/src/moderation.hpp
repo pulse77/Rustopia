@@ -412,7 +412,7 @@ inline bool command(ENetPeer* peer,Session& s,const std::string& text) {
         else if(nick.size()>20) { say(peer,"Desired nick is too long."); return true; }
         else if(!valid_grow_name(nick)) { say(peer,"That name is reserved!"); return true; }
         else { side::real_names()[s.id]=real; s.name=nick; }
-        side::each_player([&](ENetPeer* p,Session&) { call_target(p,s.id,{V::str("OnNameChanged"),V::str(s.name)}); });
+        side::each_player([&](ENetPeer* p,Session&) { call_target(p,s.id,{V::str("OnNameChanged"),V::str(legendary::shown_name(s))}); });
         log("MOD: "+printable(real)+" changed name to "+printable(s.name));
         return true;
     }

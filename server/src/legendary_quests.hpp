@@ -45,10 +45,21 @@ inline uint16_t ring_item(const QuestState& q) { return uint16_t(q.ring_goal/200
 inline int ring_amount(const QuestState& q) { return int(q.ring_goal%20000); }
 inline std::string money(int64_t n) { return life_goals::money(n); }
 
-// GetClientFormattedName @00517b80: " of Legend" with settings bit 0x80000,
-// hidden while playmod 29 (Doctor Repulsion) is active.
+// GetClientFormattedName @00517b80 with GetNameColor @00517910 and GetNamePrefix
+// @00517a50. " of Legend" (settings bit 0x80000) is hidden while playmod 29 (Doctor
+// Repulsion) is active; a moderator under another name (+0x471) shows no rank.
 inline std::string shown_name(const Session& s) {
-    return s.name+(s.progress.quests.legend && !playmod_manager::has(s,29)?" of Legend":"");
+    const bool legend=s.progress.quests.legend && !playmod_manager::has(s,29), ranked=moderation::is_mod(s) && !side::real_names().count(s.id);
+    const auto color=[&] {
+        if(ranked) return moderation::is_smod(s)?"`6":"`#";
+        const auto& g=room().game;
+        if(const auto at=g.world_lock()) if(const auto lock=g.lock_at(*at)) {
+            if(lock->owner==int32_t(s.user_id())) return "`2";
+            if(std::find(lock->access.begin(),lock->access.end(),int32_t(s.user_id()))!=lock->access.end()) return "`^";
+        }
+        return legend?"`9":"`w";
+    };
+    return color()+std::string(ranked?"@":"")+s.name+(legend?" of Legend":"")+"``";
 }
 inline void name_state(const Session& s) { // BroadcastNameState
     side::each_player([&](ENetPeer* p,Session&) { call_target(p,s.id,{V::str("OnNameChanged"),V::str(shown_name(s))}); });
@@ -104,7 +115,6 @@ inline std::string ring_status(const QuestState& q) {
         +suffix(ring_tasks[ring_task(q)],ring_item(q),true);
 }
 // Sections of OnRequestGoalsList @006b0f20 above and below the Life Goals.
-// [S] The Trial of The Wolf (extra stat 0x8c) belongs to Wolfworld and is left out.
 inline std::string goals_above(const Session& s) {
     const auto& q=s.progress.quests;
     const std::string gap="add_spacer|small|\n";
@@ -136,6 +146,11 @@ inline std::string goals_above(const Session& s) {
 inline std::string goals_below(const Session& s) {
     const auto done=s.progress.quests.epic;
     std::string out="add_spacer|small|\n", finished;
+    if(const auto wolves=s.progress.stats.find(0x8c); wolves!=s.progress.stats.end() && (wolves->second&0x7f)) { // set by wolfworld.hpp
+        out+="add_textbox|`9The Trial of The Wolf:`` ";
+        for(int n=0;n<7;++n) out+=(wolves->second>>n)&1?'X':'-';
+        out+="|left|\nadd_spacer|small|\n";
+    }
     out+=done?"add_textbox|`9Uncompleted Epic Quests:``|left|\n":"add_textbox|`9Epic Quests:``|left|\n";
     for(int n=1;n<=32;++n) {
         if(done&quests::epic_bit(n)) finished+="add_label_with_icon|small|`9"+quests::epic_quest_text(n)+"``|left|3764|\n";

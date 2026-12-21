@@ -434,7 +434,7 @@ static void set_grow_id(ENetPeer* peer,Session& s,const GrowAccount& account) {
     // The user is already in-world when creating an account. Update every
     // connected view, including this player's own avatar, with the account name.
     for(const auto& player:room().players) if(player.first->state==ENET_PEER_STATE_CONNECTED)
-        call_target(player.first,s.id,{wire::Variant::str("OnNameChanged"),wire::Variant::str(s.name)});
+        call_target(player.first,s.id,{wire::Variant::str("OnNameChanged"),wire::Variant::str(legendary::shown_name(s))});
 }
 static void grow_id_form(ENetPeer* peer) {
     call(peer,{wire::Variant::str("OnDialogRequest"),wire::Variant::str(
@@ -625,6 +625,7 @@ static void handle_text(ENetPeer* peer,Session& s,const Options& options,const w
                 || x*32.+32.<=s.x-64. || x*32.>=s.x+20.+64. || y*32.+32.<=s.y-64. || y*32.>=s.y+30.+64.) {
                 log("REJECT lethal tile/reach");return;
             }
+            if(id==5274) room().game.crystal_deaths[size_t(y*100+x)]=gameplay::World::clock_ms();
         }
         begin_death(s,action); return;
     }
