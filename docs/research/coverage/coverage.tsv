@@ -16698,7 +16698,7 @@ Tile	GetTileParentPointerIncludingWorldLocks	0x140ccbf50				0
 Tile	GetTreeString	0x140ccbf90	0x1406991a0	0x140290120		0		
 Tile	IsAPubliclyLockedArea	0x140ccc5a0				0		
 Tile	IsAchievementBlock	0x140ccc630				0		
-Tile	IsAlwaysCollidable	0x140ccc650	0x140699790			0		
+Tile	IsAlwaysCollidable	0x140ccc650	0x140699790		covered	0		5.43 0x140ccc650: collision type 1 (TILE_COLLISION_SOLID). Rust solid_for treats 1 as solid (review 2026-12-21, static)
 Tile	IsArchitectMachine	0x140ccc660				0		
 Tile	IsAutoDelete	0x140ccc670				0		
 Tile	IsBGEffectTimerActive	0x140ccc6b0	0x1406997f0			0		
@@ -16706,7 +16706,7 @@ Tile	IsBalloonJammer	0x140ccc6e0				0
 Tile	IsBed	0x140ccc6f0	0x140699830?			0		
 Tile	IsBedrock	0x140ccc720		0x14028f334		0		
 Tile	IsBlockSpawner	0x140ccc760				0		
-Tile	IsBreakable	0x140ccc770	0x1406998b0		missing	0		5.43 0x140ccc770: not a door or bedrock item type. No Rust equivalent; its callers were not traced (the Ghidra xref/script tools were unavailable this session) (review 2026-12-21, static)
+Tile	IsBreakable	0x140ccc770	0x1406998b0		missing	0		5.43 0x140ccc770: not a door or bedrock item type. Its only 5.63 caller is WorldTileMap::NeighborsThisLock (1406c38fb), the lock-area walk, which this client does not run (review 2026-12-21, static)
 Tile	IsBulletin	0x140ccc7b0				0		
 Tile	IsBurglar	0x140ccc7d0				0		
 Tile	IsCheckpoint	0x140ccc7f0	0x140699930?			0		
@@ -16717,7 +16717,7 @@ Tile	IsCollidableServerCheck	0x140ccccb0	0x140699de0			0
 Tile	IsConsumableJammer	0x140ccccd0				0		
 Tile	IsCrystal	0x140cccce0				0		
 Tile	IsDeadly	0x140cccd00		0x14028ef34?		0		
-Tile	IsDeathTrapWall	0x140cccd40	0x140699e70			0		
+Tile	IsDeathTrapWall	0x140cccd40	0x140699e70		missing	0		5.43 0x140cccd40: items 6154 and 8528 (action 45, collision 9, interval 3000). Only caller: WorldRenderer::DrawTile 5.63 14046100e: dt = now - tile effect timer (+0xd4); texture x += 2 unless the tile flag 0x40 is set or 200 < dt <= interval + 200. Not ported: nothing found that starts this timer for these items (5.63 SetEffectTimer callers scanned), and the order against texture-type-1 listed frames is unverified (review 2026-12-21, static)
 Tile	IsDimensionBlock	0x140cccd60				0		
 Tile	IsDisguisable	0x140cccd70				0		
 Tile	IsDisguisableBackground	0x140ccce30				0		
@@ -16726,7 +16726,7 @@ Tile	IsDonationBox	0x140cccf90				0
 Tile	IsDoor	0x140cccfb0	0x14069a0e0?	0x14028ec90?	cited	2	interaction.rs:120 fist_tap_uses_door	
 Tile	IsDressup	0x140cccfd0				0		
 Tile	IsDropJammer	0x140cccff0				0		
-Tile	IsEditable	0x140ccd000	0x14069a130		cited	4	interaction.rs:145 touch_item; interaction.rs:159 tile_editable	
+Tile	IsEditable	0x140ccd000	0x14069a130		partial	4	interaction.rs:145 touch_item; interaction.rs:159 tile_editable	5.43 0x140ccd000: ItemInfo::IsEditable, or an operating table whose extra state is 1. Rust interaction.rs 159 ports the item flag; the operating-table case needs the surgery extra (review 2026-12-21, static)
 Tile	IsEffectTimerActive	0x140ccd080	0x14069a1a0	0x14028b888?		0		
 Tile	IsFlammable	0x140ccd0b0				0		
 Tile	IsFlippable	0x140ccd1b0				0		
