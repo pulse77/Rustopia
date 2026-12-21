@@ -18166,23 +18166,23 @@ WorldAudio	Remove	0x140ab62c0	0x14044ebb0			0
 WorldAudio	Stop	0x140ab63c0				0		
 WorldAudio	Update	0x140ab6430	0x14044ece0			0		
 WorldAudio	UpdateVolume	0x140ab6710	0x14044efa0?			0		
-WorldCamera	GetCamWorldPos	0x140ab70b0	0x14044f920?			0		
-WorldCamera	GetViewScreenRect	0x140ab70e0	0x14044f950	0x1402a6fac?		0		
-WorldCamera	GetViewScreenScale	0x140e7d1b0				0		
-WorldCamera	GetViewableWorldRect	0x140ab7110	0x14044f980	0x1402a6fe0?		0		
-WorldCamera	OnUpdate	0x140ab7140		0x1402a6c60?	cited	2	avatar.rs:664 visual_position; avatar.rs:665 visual_position	
-WorldCamera	RenderWithCamera	0x140ab7300				0		
-WorldCamera	RenderWithCameraAnim	0x140ab7440	0x14044ff50?	0x1402c1094?		0		
-WorldCamera	RenderWithScreenPos	0x140ab7620	0x140450150?			0		
-WorldCamera	ScreenToWorld	0x140ab78a0	0x1404503f0	0x1402a6f54?		0		
-WorldCamera	SetCamWorldPos	0x140ab78f0				0		
-WorldCamera	SetCameraTargetCentered	0x140ab7900				0		
-WorldCamera	SetScreenPosOffset	0x140ab7910	0x140450460?			0		
-WorldCamera	SetScreenSpaceParallax	0x140ab7920	0x140450470			0		
-WorldCamera	WorldCamera	0x140ab7020	0x14044f890			0		
-WorldCamera	WorldToScreen	0x140ab7940	0x1406b8b50?	0x140292610?		0		
-WorldCamera	WorldToScreenParallax	0x140ab7a00				0		
-WorldCamera	~WorldCamera	0x140ab7070	0x14044f8e0?			0		
+WorldCamera	GetCamWorldPos	0x140ab70b0	0x14044f920?		covered	0		5.43 0x140ab70b0 / 5.63 0x14044f920?: Camera.origin (review 2026-12-21, static)
+WorldCamera	GetViewScreenRect	0x140ab70e0	0x14044f950	0x1402a6fac?	covered	0		5.43 0x140ab70e0 / 5.63 0x14044f950: viewport (review 2026-12-21, static)
+WorldCamera	GetViewScreenScale	0x140e7d1b0			covered	0		5.43 0x140e7d1b0 / 5.63 : Camera.zoom (review 2026-12-21, static)
+WorldCamera	GetViewableWorldRect	0x140ab7110	0x14044f980	0x1402a6fe0?	covered	0		5.43 0x140ab7110 / 5.63 0x14044f980: Camera origin + viewport / zoom (review 2026-12-21, static)
+WorldCamera	OnUpdate	0x140ab7140		0x1402a6c60?	covered	2	avatar.rs:664 visual_position; avatar.rs:665 visual_position	5.43 0x140ab7140 / 5.63 : 5.43 140ab7140 read from the 5.43 image with capstone: no easing; target = NetAvatar::GetVisualPosition or the manual target (+0x48/+0x20); origin x = target - span/2, y = target - (span/2 - (screen/2 - (top+bottom UI)/2 + 32)/scale); clamped to 0 then world*32 - span. world_view.rs camera_with_hud + avatar.rs Camera::follow match (review 2026-12-21, static)
+WorldCamera	RenderWithCamera	0x140ab7300			n/a	0		5.43 0x140ab7300 / 5.63 : engine render-state helper (review 2026-12-21, static)
+WorldCamera	RenderWithCameraAnim	0x140ab7440	0x14044ff50?	0x1402c1094?	n/a	0		5.43 0x140ab7440 / 5.63 0x14044ff50?: engine render-state helper (review 2026-12-21, static)
+WorldCamera	RenderWithScreenPos	0x140ab7620	0x140450150?		n/a	0		5.43 0x140ab7620 / 5.63 0x140450150?: engine render-state helper (review 2026-12-21, static)
+WorldCamera	ScreenToWorld	0x140ab78a0	0x1404503f0	0x1402a6f54?	covered	0		5.43 0x140ab78a0 / 5.63 0x1404503f0: world_view.rs target (inverse projection) (review 2026-12-21, static)
+WorldCamera	SetCamWorldPos	0x140ab78f0			covered	0		5.43 0x140ab78f0 / 5.63 : players.camera_focus (review 2026-12-21, static)
+WorldCamera	SetCameraTargetCentered	0x140ab7900			covered	0		5.43 0x140ab7900 / 5.63 : players.camera_focus (review 2026-12-21, static)
+WorldCamera	SetScreenPosOffset	0x140ab7910	0x140450460?		n/a	0		5.43 0x140ab7910 / 5.63 0x140450460?: engine render-state helper (review 2026-12-21, static)
+WorldCamera	SetScreenSpaceParallax	0x140ab7920	0x140450470		missing	0		5.43 0x140ab7920 / 5.63 0x140450470: see WorldToScreenParallax (review 2026-12-21, static)
+WorldCamera	WorldCamera	0x140ab7020	0x14044f890		n/a	0		5.43 0x140ab7020 / 5.63 0x14044f890: constructor (review 2026-12-21, static)
+WorldCamera	WorldToScreen	0x140ab7940	0x1406b8b50?	0x140292610?	covered	0		5.43 0x140ab7940 / 5.63 0x1406b8b50?: Camera::project (review 2026-12-21, static)
+WorldCamera	WorldToScreenParallax	0x140ab7a00			missing	0		5.43 0x140ab7a00 / 5.63 : parallax background layers: needs per-background parallax (weather backgrounds draw without it) (review 2026-12-21, static)
+WorldCamera	~WorldCamera	0x140ab7070	0x14044f8e0?		n/a	0		5.43 0x140ab7070 / 5.63 0x14044f8e0?: destructor (review 2026-12-21, static)
 WorldContext	GetActiveAuctionPanelData	0x1411434a0				0		
 WorldContext	GetAppContext	0x1411434b0	0x140b3fff0			0		
 WorldContext	GetEventButtons	0x1411434d0				0		

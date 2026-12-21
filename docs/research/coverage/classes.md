@@ -42,5 +42,5 @@ Totals: 18692 original game functions, 7095 matched in 5.63, 228 cited by the Ru
 | `SnowQueensCapeRenderObject` | 11 | 7 | 1 | 0 | 0 | 0 |
 | `TextManager` | 16 | 10 | 1 | 0 | 0 | 0 |
 | `TextObject` | 12 | 9 | 1 | 0 | 0 | 0 |
-| `WorldCamera` | 17 | 11 | 1 | 0 | 0 | 0 |
+| `WorldCamera` | 17 | 11 | 1 | 9 | 0 | 2 |
 | `WorldObject` | 5 | 3 | 1 | 0 | 0 | 0 |
