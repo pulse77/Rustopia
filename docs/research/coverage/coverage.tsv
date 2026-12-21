@@ -10796,27 +10796,27 @@ LensOfRichesOrbitGem	RenderBehind	0x1407fb500				0
 LensOfRichesOrbitGem	RenderInFront	0x140805ca0				0		
 LensOfRichesOrbitGem	Update	0x140813170				0		
 LensOfRichesOrbitGem	~LensOfRichesOrbitGem	0x1407ca600				0		
-LevelTouchComponent	CanSendAnimPacketAgain	0x140bdca30	0x14057c0f0			0		
-LevelTouchComponent	CanUseItemAgain	0x140bdca70	0x14057c130			0		
-LevelTouchComponent	HandleTouchAtWorldCoordinates	0x140bdcab0	0x14057c170	0x1401bb140	cited	11	avatar.rs:1597 start_punch; avatar.rs:1598 start_punch; interaction.rs:100 touch_gates_pass; interaction.rs:103 touch_gates_pass; interaction.rs:104 touch_gates_pass; interaction.rs:118 fist_tap_uses_door	
-LevelTouchComponent	LevelTouchComponent	0x140bdc8c0				0		
-LevelTouchComponent	ModZoom	0x140bddd40	0x14057d7f0	0x1401bc4b4?		0		
-LevelTouchComponent	OnAdd	0x140bdde60	0x14057d930?	0x1402074d0?		0		
-LevelTouchComponent	OnInput	0x140bdf020	0x14057eb50?	0x1401bb0c0?		0		
-LevelTouchComponent	OnInputRaw	0x140bdf080	0x14057ebb0	0x1401bc5cc?		0		
-LevelTouchComponent	OnOverEnd	0x140bdf100				0		
-LevelTouchComponent	OnOverMove	0x140bdf120				0		
-LevelTouchComponent	OnOverStart	0x140bdf1b0				0		
-LevelTouchComponent	OnPinchEnd	0x140bdf1c0				0		
-LevelTouchComponent	OnPinchStart	0x140bdf1d0				0		
-LevelTouchComponent	OnPointerInput	0x140bdf1e0				0		
-LevelTouchComponent	OnRemove	0x140bdf1f0				0		
-LevelTouchComponent	OnRender	0x140bdf200	0x14057ed30			0		
-LevelTouchComponent	OnTouchEnd	0x140bdf230	0x14057ed60?		cited	4	avatar.rs:1615 release_punch; runtime.rs:3611 input	
-LevelTouchComponent	OnTouchStart	0x140bdf2d0	0x1407779e0?	0x1401ba8f8		0		
-LevelTouchComponent	OnUpdate	0x140bdfda0	0x14057f940?	0x1401ba744		0		
-LevelTouchComponent	OnUsedLastItem	0x140bdffb0				0		
-LevelTouchComponent	~LevelTouchComponent	0x140bdc9e0				0		
+LevelTouchComponent	CanSendAnimPacketAgain	0x140bdca30	0x14057c0f0		partial	0		5.43 0x140bdca30 / 5.63 0x14057c0f0: 5.63 14057c0f0: same pattern with +0xe0 and 80 ms (0x50); gates the build/tree animation packets (14057cc85 trees and item 610, 14057ce99 OnTileCreate, 14057d3b4 action 56). Rust uses an 80 ms reload after consumables and 200 ms otherwise; per-path parity unverified (review 2026-12-21, static)
+LevelTouchComponent	CanUseItemAgain	0x140bdca70	0x14057c130		partial	0		5.43 0x140bdca70 / 5.63 0x14057c130: 5.63 14057c130: refuses until now >= +0xe4, then sets +0xe4 = now + 333 ms (0x14d). HandleTouchAtWorldCoordinates applies it to item actions 8, 20, 37, 107 and 129 (14057c969); only action 8 then takes the consumable branch. Rust gates action 8 at 333 ms (session.rs next_consumable); the gate for clothes (20), chemicals (37), ancestral items (107) and root cuttings (129) and where their touch goes next are not ported: needs the rest of the handler (Ghidra MCP hung 2026-12-21) (review 2026-12-21, static)
+LevelTouchComponent	HandleTouchAtWorldCoordinates	0x140bdcab0	0x14057c170	0x1401bb140	partial	11	avatar.rs:1597 start_punch; avatar.rs:1598 start_punch; interaction.rs:100 touch_gates_pass; interaction.rs:103 touch_gates_pass; interaction.rs:104 touch_gates_pass; interaction.rs:118 fist_tap_uses_door	5.43 0x140bdcab0 / 5.63 0x14057c170: session.rs edit_tile ports the gates, fist/wrench choice, reach, lock access, occupied-tile and seed-in-air checks with 5.63 addresses (11 citations). Branches for actions 20/37/107/129/56, dungeon and NPC touches are not ported (review 2026-12-21, static)
+LevelTouchComponent	LevelTouchComponent	0x140bdc8c0			n/a	0		5.43 0x140bdc8c0 / 5.63 : constructor (review 2026-12-21, static)
+LevelTouchComponent	ModZoom	0x140bddd40	0x14057d7f0	0x1401bc4b4?	covered	0		5.43 0x140bddd40 / 5.63 0x14057d7f0: doors.rs zoom handling (OnZoomCamera port) (review 2026-12-21, static)
+LevelTouchComponent	OnAdd	0x140bdde60	0x14057d930?	0x1402074d0?	n/a	0		5.43 0x140bdde60 / 5.63 0x14057d930?: component registration (review 2026-12-21, static)
+LevelTouchComponent	OnInput	0x140bdf020	0x14057eb50?	0x1401bb0c0?	covered	0		5.43 0x140bdf020 / 5.63 0x14057eb50?: runtime.rs input dispatch (review 2026-12-21, static)
+LevelTouchComponent	OnInputRaw	0x140bdf080	0x14057ebb0	0x1401bc5cc?	covered	0		5.43 0x140bdf080 / 5.63 0x14057ebb0: runtime.rs input dispatch (review 2026-12-21, static)
+LevelTouchComponent	OnOverEnd	0x140bdf100			n/a	0		5.43 0x140bdf100 / 5.63 : mouse-over hooks with no gameplay effect (review 2026-12-21, static)
+LevelTouchComponent	OnOverMove	0x140bdf120			n/a	0		5.43 0x140bdf120 / 5.63 : mouse-over hooks with no gameplay effect (review 2026-12-21, static)
+LevelTouchComponent	OnOverStart	0x140bdf1b0			n/a	0		5.43 0x140bdf1b0 / 5.63 : mouse-over hooks with no gameplay effect (review 2026-12-21, static)
+LevelTouchComponent	OnPinchEnd	0x140bdf1c0			missing	0		5.43 0x140bdf1c0 / 5.63 : pinch zoom: touch-screen gestures not modelled (review 2026-12-21, static)
+LevelTouchComponent	OnPinchStart	0x140bdf1d0			missing	0		5.43 0x140bdf1d0 / 5.63 : pinch zoom: touch-screen gestures not modelled (review 2026-12-21, static)
+LevelTouchComponent	OnPointerInput	0x140bdf1e0			covered	0		5.43 0x140bdf1e0 / 5.63 : runtime.rs mouse input (review 2026-12-21, static)
+LevelTouchComponent	OnRemove	0x140bdf1f0			n/a	0		5.43 0x140bdf1f0 / 5.63 : component registration (review 2026-12-21, static)
+LevelTouchComponent	OnRender	0x140bdf200	0x14057ed30		n/a	0		5.43 0x140bdf200 / 5.63 0x14057ed30: debug touch overlay (review 2026-12-21, static)
+LevelTouchComponent	OnTouchEnd	0x140bdf230	0x14057ed60?		partial	4	avatar.rs:1615 release_punch; runtime.rs:3611 input	5.43 0x140bdf230 / 5.63 0x14057ed60?: runtime.rs touch release (4 citations) (review 2026-12-21, static)
+LevelTouchComponent	OnTouchStart	0x140bdf2d0	0x1407779e0?	0x1401ba8f8	partial	0		5.43 0x140bdf2d0 / 5.63 0x1407779e0?: runtime.rs click start; pinch zoom not modelled (review 2026-12-21, static)
+LevelTouchComponent	OnUpdate	0x140bdfda0	0x14057f940?	0x1401ba744	partial	0		5.43 0x140bdfda0 / 5.63 0x14057f940?: held-touch repeat in runtime.rs (review 2026-12-21, static)
+LevelTouchComponent	OnUsedLastItem	0x140bdffb0			covered	0		5.43 0x140bdffb0 / 5.63 : inventory empties the selection when a stack runs out (review 2026-12-21, static)
+LevelTouchComponent	~LevelTouchComponent	0x140bdc9e0			n/a	0		5.43 0x140bdc9e0 / 5.63 : destructor (review 2026-12-21, static)
 LifeStealPunch	LifeStealPunch	0x140c126c0	0x1405b26c0?			0		
 LifeStealPunch	OnDamagedTarget	0x140c12960				0		
 LightningBootsRenderObject	AddClothingParticles	0x1407d33a0				0		
