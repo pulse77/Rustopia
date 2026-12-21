@@ -428,7 +428,7 @@ struct Row {
 fn width(res: &Resources, text: &str, scale: f32) -> f32 {
     res.big.text_width(text, scale)
 }
-fn wrap(res: &Resources, text: &str, scale: f32, max: f32) -> String {
+pub(crate) fn wrap(res: &Resources, text: &str, scale: f32, max: f32) -> String {
     let mut output = String::new();
     let mut line = String::new();
     for word in text.split_whitespace() {

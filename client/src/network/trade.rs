@@ -777,7 +777,7 @@ mod tests {
     /// starts a free-for-all and sits out (no Owner Plays), the guest is assigned to it, and
     /// the owner's cancel ends it.
     #[test]
-    #[ignore = "unfinished: the generator never appears after /edit, so server/integration.py leaves it out"]
+    #[ignore = "requires dedicated local modern fixture, with media gate bypassed"]
     fn a_game_generator_battle_runs() {
         use crate::network::server_calls::MusicEvent;
         const GENERATOR: u16 = 1660;
@@ -803,14 +803,23 @@ mod tests {
         let b_id = b.session.avatars.local_id.unwrap();
         wait_for(&mut a, "other player", |s| s.avatars.actors.contains_key(&b_id));
         // The server's ordinary placement refuses the generator's action (53), so a super
-        // mod puts one beside the owner with /edit (smod_tools.hpp).
+        // mod puts one beside the owner with /unsafeedit (smod_tools.hpp).
         a.session.send_chat("/makemeasmod101").unwrap();
         wait_for(&mut a, "smod", |s| s.console.iter().any(|l| l.contains("super mod")));
-        a.session.send_chat("/edit add 1 game generator").unwrap();
+        // Radius 1 reaches no tile of a standing player: their centre is a pixel too low.
+        // Plain /edit skips tiles under a world lock.
+        a.session.send_chat("/unsafeedit add 2 game generator").unwrap();
         let find = |s: &Session| {
             let world = s.world.as_ref().unwrap();
-            let index = world.tiles.iter().position(|t| t.foreground == GENERATOR)? as i32;
-            Some([index % world.width as i32, index / world.width as i32])
+            let width = world.width as i32;
+            let feet = s.avatars.local()?.position.map(|v| v / 32.);
+            let tiles = world.tiles.iter().enumerate().filter(|(_, t)| t.foreground == GENERATOR);
+            tiles
+                .map(|(i, _)| [i as i32 % width, i as i32 / width])
+                .min_by_key(|t| {
+                    let d = [t[0] as f32 - feet[0], t[1] as f32 - feet[1]];
+                    ((d[0] * d[0] + d[1] * d[1]) * 100.) as i32
+                })
         };
         wait_for(&mut a, "generator placed", |s| find(s).is_some());
         let tile = find(&a.session).unwrap();

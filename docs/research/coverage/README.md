@@ -23,19 +23,19 @@ Generated 2026-12-21 from the matches in `docs/evidence/5.43-names/`. Static dat
   left out.
 - **7,095 have a 5.63 match.** Entries ending in `?` in the TSV are medium-confidence matches,
   which were not applied in Ghidra.
-- **384 are cited by the Rust client, across 81 classes.** The most cited are
+- **409 are cited by the Rust client, across 83 classes.** The most cited are
   `WorldRenderer::DrawTile`, `GenericDialogMenuAddScrollContent`,
   `LevelTouchComponent::HandleTouchAtWorldCoordinates` and `Tile::IsCollidable`.
   - `NetAvatar`: 63 of 227 cited.
-  - `GameLogicComponent`: 21 of 242.
-  - `Tile`: 17 of 129.
+  - `GameLogicComponent`: 23 of 242.
+  - `Tile`: 18 of 129.
   - `WorldRenderer`: 15 of 91.
-- **Reviewed status** (rows in `coverage.tsv`): 317 covered, 296 partial, 624 missing, 181 n/a.
+- **Reviewed status** (rows in `coverage.tsv`): 362 covered, 302 partial, 617 missing, 185 n/a.
   The other rows are not reviewed.
-- **248 citations do not resolve.**
+- **251 citations do not resolve.**
   - 74 are addresses with no version marker.
   - 18 are 5.62 addresses; no 5.62 name map exists.
-  - 108 are in functions that have no name in any build.
+  - 111 are in functions that have no name in any build.
   - 36 point at data (no function there).
   - 12 are 5.43 addresses outside the game functions.
 
@@ -164,7 +164,7 @@ weather 82, which `weather::refreshes` had left out.
 ### Particles and world NPCs (2026-12-21)
 
 Every `ParticleSystem`, `Particle`, `ClientNPCList` and `ClientNPC` row has a status, along with
-`NetAvatar::OnGrowgaBump` (now covered; NetAvatar is 42 covered, 87 partial, 33 missing, 65 n/a),
+`NetAvatar::OnGrowgaBump` (now covered; NetAvatar is 43 covered, 87 partial, 32 missing, 65 n/a),
 `NetAvatar::OnTouchedDeadly`, `GameLogicComponent::OnParticleEffect`, `HandleNPCEvent` and
 `SendNPCPacket`. Static review only; look and timing were not compared with the running original.
 See [particles.md](../particles.md) and [npcs.md](../npcs.md). Older rows that say a function

@@ -35,6 +35,7 @@ mod save;
 mod secondary;
 mod sound;
 mod steam;
+mod store;
 mod storage;
 mod tile_visuals;
 mod weather;

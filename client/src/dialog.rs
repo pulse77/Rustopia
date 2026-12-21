@@ -180,8 +180,10 @@ fn modern_presentation_only(command: &str) -> bool {
 }
 
 /// End-dialog names the 5.63 button callback (`140742f30`) special-cases on OK
-/// (`buttonClicked|button_ok`) and, for the first six, on Cancel. Their return flow is not
-/// reconstructed, so these dialogs are refused rather than answered with a plain return.
+/// (`buttonClicked|button_ok`) and, for the first six, on Cancel
+/// (`buttonClicked|button_cancel`). `login_page_rules_ui` instead stores
+/// `user_accepted_rules` and calls `OnRulesAccepted`; that login step is not built, so it is
+/// still refused, as are all of them in the legacy profile.
 const SPECIAL_RETURN_DIALOGS: [&str; 8] = [
     "give_ring",
     "check_ring",
@@ -353,6 +355,8 @@ pub struct Dialog {
     pub ok: String,
     pub quick_exit: bool,
     pub store: bool,
+    /// The shop page itself; `records` keep only its routes.
+    pub shop: Option<Box<crate::store::Store>>,
     pub popup_name: Option<String>,
     /// Modern presentation directives retained alongside actionable records.
     pub presentation: Vec<String>,
@@ -442,6 +446,7 @@ impl Dialog {
             ok: String::new(),
             quick_exit: false,
             store: false,
+            shop: None,
             popup_name: None,
             presentation: Vec::new(),
             ignored: Vec::new(),
@@ -1187,12 +1192,12 @@ impl Dialog {
                     }
                     // 2.994 1401e8c00 special-cases the first five; 5.63 140742f30 adds
                     // the last three.
-                    let special = if modern {
-                        &SPECIAL_RETURN_DIALOGS[..]
+                    let refused = if modern {
+                        fields[1] == "login_page_rules_ui"
                     } else {
-                        &SPECIAL_RETURN_DIALOGS[..5]
+                        SPECIAL_RETURN_DIALOGS[..5].contains(&fields[1])
                     };
-                    if special.contains(&fields[1]) {
+                    if refused {
                         return Err("special dialog return behavior is not implemented".into());
                     }
                     dialog.name = fields[1].into();
@@ -1279,9 +1284,21 @@ impl Dialog {
         }
         (0..self.inputs.len()).find(|index| !self.optional_inputs.contains(index))
     }
-    /// Only these modern dismissal returns are observed in the retained capture.
+    /// `gazette` and `popup` returns were seen in a retained capture. 5.63 KillGenericDialogMenu
+    /// (140746e50) also sends the PvE dialogs, and the first six special dialogs name their
+    /// cancel button.
     pub fn cancel_response(&self) -> Option<String> {
-        (self.modern && matches!(self.name.as_str(), "gazette" | "popup")).then(|| self.response())
+        if !self.modern {
+            return None;
+        }
+        match self.name.as_str() {
+            name if SPECIAL_RETURN_DIALOGS[..6].contains(&name) => {
+                Some(self.response_with_button(Some("button_cancel")))
+            }
+            "gazette" | "popup" | "pve_respawn" | "pve_dungeon_reward_success"
+            | "pve_dungeon_reward_fail" => Some(self.compose("")),
+            _ => None,
+        }
     }
     /// OnStoreRequest has its own grammar and no end_dialog. This adapter exposes
     /// explicit store routes; it must never submit a generic dialog_return.
@@ -1298,6 +1315,7 @@ impl Dialog {
         let text = std::str::from_utf8(bytes).map_err(|_| "store text is not UTF-8")?;
         let mut dialog = Self::parse_for_profile(b"end_dialog|modern_store|Close|", profile)?;
         dialog.store = true;
+        dialog.shop = Some(Box::new(crate::store::Store::parse(text.trim_start_matches('\u{feff}'))));
         for (index, line) in text
             .trim_start_matches('\u{feff}')
             .lines()
@@ -1347,9 +1365,7 @@ impl Dialog {
                 "add_button" if fields.len() >= 8 => {
                     let is_url =
                         fields[4].starts_with("https://") || fields[4].starts_with("http://");
-                    let price = fields[7]
-                        .parse::<i64>()
-                        .map_err(|_| "invalid store price")?;
+                    let price = native_int(fields[7]);
                     let mut label = fields[2].to_owned();
                     if !is_url && price > 0 {
                         label.push_str(&format!(" ({price} Gems)"));
@@ -1363,8 +1379,6 @@ impl Dialog {
                         action: LinkTarget {
                             command: if is_url {
                                 "URL"
-                            } else if fields[1] == "door_pack" && price != 15 {
-                                "UNKNOWN_PRICE"
                             } else {
                                 "STORE_ITEM"
                             }
@@ -1384,14 +1398,19 @@ impl Dialog {
                         });
                     }
                 }
-                command => return Err(format!("unsupported or malformed store record: {command}")),
+                // 5.63 1407b3110 skips records it does not know and only logs malformed ones.
+                _ => {
+                    dialog.ignored.push(line.into());
+                    continue;
+                }
             }
             dialog.presentation.push(line.into());
         }
         Ok(dialog)
     }
     pub fn response(&self) -> String {
-        self.response_with_button(None)
+        let special = self.modern && SPECIAL_RETURN_DIALOGS[..7].contains(&self.name.as_str());
+        self.response_with_button(special.then_some("button_ok"))
     }
     /// Local click handling before any reply: opens an item picker, or selects a rating
     /// icon (5.43 RatingComponent::OnButtonSelected sets selectedRating = index + 1 and

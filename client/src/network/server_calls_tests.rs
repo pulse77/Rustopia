@@ -75,6 +75,29 @@ fn registry_lists_every_5_63_name_once_per_owner_with_consistent_handling() {
 }
 
 #[test]
+fn a_super_duper_broadcast_is_logged_and_offers_a_visit() {
+    let mut s = session();
+    let mut broadcast = call("OnSDBroadcast");
+    broadcast[1] = Some(Variant::String(b"Ada\nTEST\none\ntwo\nthree".to_vec()));
+    broadcast[2] = Some(Variant::UInt(5));
+    s.callback_for(-1, broadcast.clone()).unwrap();
+    let lines: Vec<_> = s.console.iter().rev().take(4).rev().cloned().collect();
+    assert_eq!(lines, [
+        "`w** `2Super Duper Broadcast`` from `$Ada`` (in `$TEST``) ** :``",
+        "`w**** `#one``", "`w**** `#two``", "`w**** `#three``",
+    ]);
+    let dialog = s.dialog.take().unwrap();
+    assert_eq!((dialog.ok.as_str(), dialog.cancel.as_str()), ("GO!", "Cancel"));
+    assert_eq!(dialog.response(), "action|dialog_return\ndialog_name|sdbrespond\nworldname|TEST|\n");
+    // A jammed world only offers OK, and an open dialog is never replaced.
+    broadcast[2] = Some(Variant::UInt(0));
+    s.callback_for(-1, broadcast.clone()).unwrap();
+    assert_eq!(s.dialog.as_ref().unwrap().ok, "");
+    broadcast[2] = Some(Variant::UInt(5));
+    s.callback_for(-1, broadcast).unwrap();
+    assert_eq!(s.dialog.as_ref().unwrap().ok, "");
+}
+#[test]
 fn stored_calls_keep_the_last_arguments_per_object_and_never_consume() {
     let mut s = session();
     let mut token = call("OnSetDungeonToken");

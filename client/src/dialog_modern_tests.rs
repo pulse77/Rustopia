@@ -100,6 +100,22 @@ fn quantity_inputs_and_gazette_dismissal_match_capture() {
         "action|dialog_return\ndialog_name|gazette\n"
     );
     assert_eq!(gazette.cancel_response(), Some(gazette.response()));
+    // Named buttons of the special dialogs, 5.63 140742f30.
+    let special = |name: &str| {
+        let text = format!("embed_data|k|v\nend_dialog|{name}|No|Yes|\n");
+        Dialog::parse_for_profile(text.as_bytes(), Modern562).unwrap()
+    };
+    let reply = |name: &str, button: &str| {
+        format!("action|dialog_return\ndialog_name|{name}\nk|v|\nbuttonClicked|{button}\n\n")
+    };
+    for name in ["give_ring", "check_ring", "crime_edit", "prezgob", "surgery", "mpsuperhero"] {
+        assert_eq!(special(name).response(), reply(name, "button_ok"));
+        assert_eq!(special(name).cancel_response(), Some(reply(name, "button_cancel")));
+    }
+    let growpedia = special("dialog_growpedia");
+    assert_eq!(growpedia.response(), reply("dialog_growpedia", "button_ok"));
+    assert_eq!(growpedia.cancel_response(), None);
+    assert_eq!(special("sign_edit").cancel_response(), None);
     for (index, record) in gazette.records.iter().enumerate() {
         if let Record::Link { action, .. } = record {
             assert_eq!(gazette.link_target(index), Some(action));
@@ -124,14 +140,9 @@ fn modern_support_does_not_loosen_legacy_or_drop_known_controls() {
         assert!(Dialog::parse_for_profile(text.as_bytes(), Legacy2994).is_err(), "{text}");
         assert!(Dialog::parse_for_profile(text.as_bytes(), Modern562).is_ok(), "{text}");
     }
-    // Special end-dialog return flows are still not reconstructed.
-    for text in [
-        "end_dialog|dialog_growpedia||OK",
-        "end_dialog|mpsuperhero|Cancel|OK",
-        "end_dialog|login_page_rules_ui||OK",
-    ] {
-        assert!(Dialog::parse_for_profile(text.as_bytes(), Modern562).is_err(), "{text}");
-    }
+    // Accepting the login rules continues a login step that is not built.
+    let rules = b"end_dialog|login_page_rules_ui||OK";
+    assert!(Dialog::parse_for_profile(rules, Modern562).is_err());
     // 5.63 reads the length with StringToInt; the rewrite caps it instead of failing.
     let long = Dialog::parse_for_profile(
         b"add_text_input|x||hello|99999\nend_dialog|x||OK",
@@ -168,7 +179,9 @@ fn store_routes_are_explicit_and_never_generic_button_returns() {
         assert_eq!(store.button_response(i), None);
     }
     assert!(Dialog::parse_store_for_profile(source, Legacy2994).is_err());
-    assert!(Dialog::parse_store_for_profile(b"unknown_product|x", Modern562).is_err());
+    // 5.63 skips records it does not know.
+    let odd = Dialog::parse_store_for_profile(b"unknown_product|x", Modern562).unwrap();
+    assert_eq!(odd.ignored, ["unknown_product|x"]);
 }
 
 #[test]

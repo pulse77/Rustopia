@@ -635,11 +635,10 @@ impl Session {
                 let Some(Variant::String(receipt)) = &slots[1] else {
                     return Err("store receipt needs text".into());
                 };
-                self.interaction_hint =
-                    String::from_utf8_lossy(receipt).chars().take(512).collect();
-                self.console.push_back(self.interaction_hint.clone());
-                if self.console.len() > CONSOLE_HISTORY_LIMIT {
-                    self.console.pop_front();
+                // OnStoreGotResultFromServer ignores the reply once the shop is closed.
+                if let Some(shop) = self.dialog.as_mut().and_then(|d| d.shop.as_mut()) {
+                    shop.selected = None;
+                    shop.result = Some(String::from_utf8_lossy(receipt).chars().take(2048).collect());
                 }
             }
             b"OnStoreRequest" => {
@@ -647,7 +646,11 @@ impl Session {
                     return Err("store needs script".into());
                 };
                 let was_open = self.dialog.as_ref().is_some_and(|d| d.store);
-                let dialog = crate::dialog::Dialog::parse_store_for_profile(script, self.profile)?;
+                let mut dialog =
+                    crate::dialog::Dialog::parse_store_for_profile(script, self.profile)?;
+                if let Some(shop) = &mut dialog.shop {
+                    shop.switched = was_open;
+                }
                 self.dialog = Some(dialog);
                 self.dialog_revision = self.dialog_revision.wrapping_add(1);
                 if !was_open {
@@ -707,6 +710,33 @@ impl Session {
             2,
             &format!("action|setSkin\ncolor|{color}\n"),
         ));
+        Ok(())
+    }
+    /// StoreMenu_RefreshHeader's balances (OnSetVouchers 14055f480): a mega token is worth 100.
+    pub fn purse(&self) -> crate::store::Purse {
+        let count = |id| i64::from(self.inventory.quantity(id));
+        crate::store::Purse {
+            gems: i64::try_from(self.gems).unwrap_or(i64::MAX),
+            growtokens: count(crate::store::MEGA_GROWTOKEN) * 100 + count(crate::store::GROWTOKEN),
+            vouchers: match self.server.last("OnSetVouchers").and_then(|args| args.first()) {
+                Some(Variant::Int(n)) => i64::from(*n),
+                Some(Variant::UInt(n)) => i64::from(*n),
+                _ => 0,
+            },
+        }
+    }
+    /// Shop pictures that open a server dialog: StoreMenuOnSelect 1407b68b0 sends the name as
+    /// an action, then closes the shop.
+    pub fn store_dialog(&mut self, name: &str) -> Result<(), String> {
+        if name.is_empty() || name.len() > 128 || name.contains(['|', '\n', '\r', '\0']) {
+            return Err("invalid store dialog".into());
+        }
+        if !self.dialog.as_ref().is_some_and(|d| d.store) {
+            return Err("the shop is closed".into());
+        }
+        self.outgoing
+            .push_back(wire::text_packet(2, &format!("action|{name}\n")));
+        self.close_dialog(false);
         Ok(())
     }
     pub fn browse_store(&mut self, item: &str) -> Result<(), String> {

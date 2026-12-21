@@ -137,7 +137,7 @@ pub(super) const CALLS: &[ServerCall] = &[
     c("OnLogout", "GameLogicComponent", Global, 0x14055acf0, Effect),
     c("OnRemove", "GameLogicComponent", Global, 0x14055c630, Existing),
     c("OnConsoleMessage", "GameLogicComponent", Global, 0x140559290, Existing),
-    c("OnSDBroadcast", "GameLogicComponent", Global, 0x14055c8e0, Stored),
+    c("OnSDBroadcast", "GameLogicComponent", Global, 0x14055c8e0, Effect),
     c("OnTalkBubble", "GameLogicComponent", Global, 0x140560f20, Existing),
     c("OnTextOverlay", "GameLogicComponent", Global, 0x140561f50, Existing),
     c("OnPersistentNPCMessage", "GameLogicComponent", Global, 0x14055be10, Stored),
@@ -527,8 +527,52 @@ impl Session {
         }
     }
 
+    /// 5.63 14055c8e0: name, world and three lines, then whether the world can be visited.
+    /// Four console lines, and a dialog unless one is already open. The original also runs
+    /// the swear filter and emoticon codes over the lines.
+    fn super_duper_broadcast(&mut self, slots: &[Option<Variant>; 7]) -> Result<(), String> {
+        let Some(Variant::String(text)) = &slots[1] else {
+            return Err("OnSDBroadcast needs a string".into());
+        };
+        let text = String::from_utf8_lossy(&text[..text.len().min(4096)]).into_owned();
+        let mut parts = text.split('\n');
+        let [name, world, a, b, c] = std::array::from_fn(|_| parts.next().unwrap_or_default());
+        self.push_console_line(format!(
+            "`w** `2Super Duper Broadcast`` from `${name}`` (in `${world}``) ** :``"
+        ));
+        for line in [a, b, c] {
+            self.push_console_line(format!("`w**** `#{line}``"));
+        }
+        if self.dialog.is_some() {
+            return Ok(());
+        }
+        let visit = number(&slots[2]).is_some_and(|v| v != 0);
+        let mut dialog = format!(
+            "set_default_color|`o\nadd_label_with_icon|big|`2Broadcast from {name}``|left|660|\n"
+        );
+        if visit {
+            dialog += &format!("add_smalltext|(In world {world})|left|\nembed_data|worldname|{world}\n");
+        }
+        dialog += "add_spacer|small|\n";
+        for line in [a, b, c] {
+            dialog += &format!("add_textbox|{line}|left|\n");
+        }
+        dialog += "add_spacer|small|\n";
+        dialog += if visit {
+            "end_dialog|sdbrespond|Cancel|GO!|\n"
+        } else {
+            "end_dialog|sdbrespond|OK||\n"
+        };
+        self.callback_for(-1, [
+            Some(Variant::String(b"OnDialogRequest".to_vec())),
+            Some(Variant::String(dialog.into_bytes())),
+            None, None, None, None, None,
+        ])
+    }
+
     fn server_effect(&mut self, call: &'static ServerCall, slots: &[Option<Variant>; 7]) -> Result<(), String> {
         match call.name {
+            "OnSDBroadcast" => self.super_duper_broadcast(slots)?,
             // GameLogic OnLogout 0x14055acf0 ("OnLogout: Clear data", ENetClient::Kill,
             // data cleared) and OnlineGameController OnLogout 0x140b0d9d0 (arg0 != 0:
             // ClearUserLoginData; then PopController back to the menus).

@@ -4,12 +4,29 @@ Things the Rust client doesn't handle yet, found while building the C++ server. 
 client; the server follows the real 5.63 client and doesn't work around them. Add a line when
 you find one, and delete it when it is fixed.
 
-- **Surgery dialog:** `client/src/dialog.rs` refuses the `surgery` special dialog
-  (`SPECIAL_RETURN_DIALOGS`), so it is neither shown nor answered.
-- **Game Generator:** battles (game updates 27 and 28) are covered by offline tests only. The live
-  test `a_game_generator_battle_runs` is unfinished: the generator never appears after `/edit`.
-  Missing: the icon of avatar flag bits 21/22 outside a battle. The flicker of the staging
-  platform and goal icons is a stand-in. Not compared with the running original.
+- **Login rules dialog:** `client/src/dialog.rs` still refuses `login_page_rules_ui`. The original
+  stores `user_accepted_rules` and calls `OnRulesAccepted` when it is accepted.
+- **Shop:** `client/src/store.rs` draws the tabs, pictures, prices, header and purchase popup, and
+  buys with gems, Growtokens or vouchers. The page was compared with two screenshots of the live
+  5.63 shop at 1024x768; the popup was not. Missing:
+  - real-money prices (the original asks its payment system, so they are not in the server's list);
+    those items only offer their web page;
+  - the records `add_textured_progress_bar`, `add_textured_progress_bar_with_icon`,
+    `add_custom_button`, `add_label` and `add_entity_animation` (such as the rainbow bar on the
+    Gems & VIP page). No capture in the repo has a progress bar or animation record;
+  - the dungeon token header, whose picture this install lacks, scroll dragging on touch screens,
+    and the opening and fading animations.
+- **Battle on spawn (server note):** 5.63 `OnSpawn` (14055f5c0) reads `battle|`, `bflag|` and
+  `bscore|`, and the client now does too, but `spawn_record` in `server/src/session.hpp` never sends
+  them, so a player who joins mid-battle sees no teams there.
+- **Game Generator:** battles (game updates 27 and 28) have only offline tests. The live test
+  `a_game_generator_battle_runs` is written but not in `server/integration.py`: the server cannot
+  place a working generator. `/unsafeedit` (`place` in `server/src/smod_tools.hpp`) sends item 1660
+  without its tile data (kind 0x11), which 5.63 expects for that item, so the client drops the
+  world. Missing: the icon of
+  avatar flag bits 21/22 outside a battle. The flicker of the staging platform and goal icons is a stand-in. Not compared with the running original.
+- **Pets:** worn pets are not drawn at all. 5.43 code: `PetRenderData` (movement) and
+  `PetRenderer::RenderAPet` (drawing); not yet compared with 5.63.
 - **Pet battles:** game update 33 is only kept as raw bytes. Nothing is drawn, and the touch
   block for a running pet battle (`pet_battle` in `interaction.rs`) is never set.
 - **Adventure items:** game update 35 is handled, but has only offline tests. Missing: the lit
@@ -21,8 +38,10 @@ you find one, and delete it when it is fixed.
 - **Fishing (server note):** `tick_fishing` in `server/src/side_systems.hpp` cancels a cast without
   sending fishing event 2, unlike `stop_fishing`, so the client keeps its fishing pose. Check
   against `QuitFishing` @007c3ae0 of the reference server.
-- **Super Duper Broadcast:** `OnSDBroadcast` is only stored (`network/server_calls.rs`), so its
-  box and visit button never show.
+- **Super Duper Broadcast:** shown in the console and as a dialog with a visit button. Missing: the
+  swear filter and emoticon codes. Server note: 5.63 (14055c8e0) reads the visit flag from the
+  second value, but `sdb_send` in `server/src/late_features.hpp` sends an empty string there and the
+  flag third, so on our server the visit button never shows.
 - **Machines and display tiles** (from searching the client source): the tile data of mannequins, portraits, crystals, Xenonite, fish
   tanks, Forges, Steam Organs and Battle Pet Cages is parsed, but their contents (clothes, faces,
   cluster colours, fish, heat label, organ notes) are not drawn or played.
@@ -43,9 +62,9 @@ you find one, and delete it when it is fixed.
 
   Not compared with the running original: exact look and timing.
 - **Item flights:** game update 19 mode 7 (an item flying to a named screen element) is ignored.
-- **Item throws and player hits:** game update 23 from the server is ignored. The client sends 23
-  only when another player's punch hits it (`network/session.rs` `remote_punch`), not for thrown
-  items. Whether biting and the mod fights now start is untested.
+- **Player hits:** the client sends game update 23 when another player's punch hits it
+  (`network/session.rs` `remote_punch`), not for thrown items. 5.63 ignores update 23 from the
+  server too (its switch at 0x1405683f0 has no case for it). Whether biting and the mod fights now start is untested.
 - **Payment calls and login settings** (from reading the client source): `OnSendIAPConfirmation`
   and `OnDisableRemoveIAPScreen` are only stored. The `active_holiday` login setting is kept with
   the other settings but never read. `OnSetBux` reads only the balance, not the supporter values.

@@ -1893,13 +1893,10 @@ impl Session {
                 match name.as_slice() {
                     // 5.63 NetAvatar::OnDataConfig 14050d630: variant 0 = mod, 1 = supermod.
                     b"OnDataConfig" => {
+                        player.extra.is_mod = variant_u32(&slots[1]) != 0;
+                        player.extra.is_super_mod = variant_u32(&slots[2]) != 0;
                         if player.local {
-                            let flag = |slot: &Option<Variant>| match slot {
-                                Some(Variant::UInt(v)) => *v != 0,
-                                Some(Variant::Int(v)) => *v != 0,
-                                _ => false,
-                            };
-                            self.touch.supermod = flag(&slots[2]);
+                            self.touch.supermod = player.extra.is_super_mod;
                         }
                     }
                     b"OnNameChanged" => {
@@ -1960,10 +1957,6 @@ impl Session {
                     // 5.43 OnRaceStart 140b7d290 stores the app time, OnRaceEnd 140b7d280 zero.
                     b"OnRaceStart" => player.race_start = Some(self.avatars.visual_time),
                     b"OnRaceEnd" => player.race_start = None,
-                    b"OnDataConfig" => {
-                        player.extra.is_mod = variant_u32(&slots[1]) != 0;
-                        player.extra.is_super_mod = variant_u32(&slots[2]) != 0;
-                    }
                     // 5.43 OnSuperSupportState 140b7ea60: state bit 0x1000000.
                     b"OnSuperSupportState" => {
                         if variant_u32(&slots[1]) != 0 {

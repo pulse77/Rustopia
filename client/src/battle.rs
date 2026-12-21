@@ -31,6 +31,15 @@ impl Default for Member {
     }
 }
 impl Member {
+    /// OnSpawn: `battle`, `bflag` and `bscore` tell a newcomer about a battle under way.
+    /// Flag and score only count for an avatar with a team.
+    pub fn spawned(field: impl Fn(&'static [u8]) -> Option<i32>) -> Self {
+        field(b"battle").map_or_else(Self::default, |team| Self {
+            team: team as u8,
+            flag: field(b"bflag").map_or(NO_TEAM, |flag| flag as u8),
+            score: field(b"bscore").unwrap_or(0),
+        })
+    }
     /// Flags and eggs on the ground (1626, 5996) are for players with a team and free hands.
     pub fn may_take(self, item: u16) -> bool {
         !matches!(item, 1626 | 5996) || self.team != NO_TEAM && self.flag == NO_TEAM

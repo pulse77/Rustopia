@@ -128,3 +128,17 @@ fn clocks_read_like_the_original() {
     player.extra.countdown = (4.75, -1);
     assert_eq!(clock_text(&player, now), Some(("04.75".into(), [255, 0, 0, 255])));
 }
+
+#[test]
+fn a_newcomer_sees_the_teams_flags_and_scores_of_a_running_battle() {
+    let spawn = |extra: &str| {
+        let text = format!(
+            "spawn|avatar\nnetID|1\nname|Probe\ntype|remote\ninvis|0\nmstate|0\nsmstate|0\nposXY|32|98\ncolrect|0|0|20|30\n{extra}"
+        );
+        Player::spawn(text.as_bytes()).unwrap().extra.battle
+    };
+    assert_eq!(spawn("battle|1\nbflag|0\nbscore|250\n"), Member { team: 1, flag: 0, score: 250 });
+    assert_eq!(spawn("battle|2\n"), Member { team: 2, flag: NO_TEAM, score: 0 });
+    // Without a team the flag and score are not read.
+    assert_eq!(spawn("bflag|0\nbscore|9\n"), Member::default());
+}

@@ -100,6 +100,11 @@ pub enum Action {
     DialogInput(usize),
     DialogCheckbox(usize),
     DialogButton(usize),
+    StoreTab(usize),
+    StoreItem(usize),
+    /// Confirm the purchase popup.
+    StoreBuy,
+    StoreClosePopup,
     DialogSubmit,
     DialogCancel,
     AuthCancel,
@@ -436,6 +441,20 @@ impl Resources {
             })
             .collect();
         self.clouds.sort_by(|a, b| a.depth.total_cmp(&b.depth));
+    }
+    /// Load a sheet the server names, preferring the updated copy in the cache. A sheet this
+    /// install lacks is left out.
+    pub(crate) fn load_art(&mut self, name: &str, root: &Path, cache: &Path) {
+        if self.textures.contains_key(name) {
+            return;
+        }
+        for base in [cache, root] {
+            let file = crate::media::safe_cache_path(base, name).ok().filter(|p| p.is_file());
+            if let Some(Ok(texture)) = file.map(assets::load_texture) {
+                self.textures.insert(name.to_string(), texture);
+                return;
+            }
+        }
     }
     pub(crate) fn tex(&self, name: &str) -> &TextureData {
         &self.textures[name]
@@ -1922,7 +1941,6 @@ pub fn message_overlay(c: &mut Canvas, res: &Resources, v: &View) {
             c.button(
                 res,
                 match v.pending_link {
-                    Some("store:door_pack") => "Buy",
                     // 5.63 ExitPopup (140b393ed) and LogoutPopup (140b39f7d).
                     Some(CONFIRM_QUIT) => "Quit",
                     Some(CONFIRM_LOGOUT) => "Logout",

@@ -1176,6 +1176,46 @@ impl Client {
                 self.target_open = !self.target_open;
             }
             Action::SelectTarget(live) => self.select_target(live),
+            Action::DialogCancel if self.shop().is_some_and(|shop| shop.popup_open()) => {
+                return self.action(Action::StoreClosePopup, time);
+            }
+            Action::StoreClosePopup => {
+                if let Some(shop) = self.shop_mut() {
+                    shop.close_popup();
+                }
+            }
+            Action::StoreTab(index) => {
+                let code = self.shop().and_then(|s| s.tabs.get(index)).map(|t| t.code.clone());
+                if let (Some(code), Some(c)) = (code, &mut self.connection) {
+                    self.message = c.session.browse_store(&code).err();
+                }
+            }
+            Action::StoreItem(index) => {
+                let click = self.shop_mut().map(|shop| shop.click(index));
+                match click {
+                    Some(crate::store::Click::Dialog(name)) => {
+                        if let Some(c) = &mut self.connection {
+                            self.message = c.session.store_dialog(&name).err();
+                        }
+                    }
+                    // Money purchases stay outside the game: offer the page, never pay.
+                    Some(crate::store::Click::Url(url)) if !url.chars().any(char::is_control) => {
+                        self.message = Some(format!("Open the store purchase page?\n\n{url}"));
+                        self.pending_link = Some(url);
+                    }
+                    _ => {}
+                }
+            }
+            Action::StoreBuy => {
+                // OnStoreBuyConfirm: `action|buy` with the product's code.
+                let code = self.shop().and_then(|s| s.chosen()).map(|p| p.code.clone());
+                if let (Some(code), Some(c)) = (code, &mut self.connection) {
+                    self.message = c.session.browse_store(&code).err();
+                }
+                if let Some(shop) = self.shop_mut() {
+                    shop.selected = None;
+                }
+            }
             Action::DialogCancel | Action::DialogSubmit => {
                 if let Some(connection) = &mut self.connection {
                     connection
@@ -1217,29 +1257,6 @@ impl Client {
                                 {
                                     self.message = Some(error);
                                 }
-                            }
-                            "STORE_TAB" => {
-                                let page =
-                                    link.target.strip_suffix("_menu").unwrap_or(&link.target);
-                                if !matches!(
-                                    page,
-                                    "main"
-                                        | "locks"
-                                        | "itempack"
-                                        | "bigitems"
-                                        | "weather"
-                                        | "token"
-                                        | "vouchers"
-                                ) {
-                                    self.message = Some("Unknown store category.".into());
-                                } else if let Err(error) = connection.session.browse_store(page) {
-                                    self.message = Some(error);
-                                }
-                            }
-                            "STORE_ITEM" if link.target == "door_pack" => {
-                                self.message =
-                                    Some("Buy one Door and one Sign for 15 Gems?".into());
-                                self.pending_link = Some("store:door_pack".into());
                             }
                             "URL"
                                 if link.target.starts_with("https://")
@@ -1659,14 +1676,6 @@ impl Client {
                     } else if url == crate::render::CONFIRM_LOGOUT {
                         self.message = None;
                         self.logout(time);
-                    } else if url == "store:door_pack" {
-                        self.message = self
-                            .connection
-                            .as_mut()
-                            .filter(|c| c.session.dialog.as_ref().is_some_and(|d| d.store))
-                            .ok_or_else(|| "Store closed".to_string())
-                            .and_then(|c| c.session.browse_store("door_pack"))
-                            .err();
                     } else {
                         self.message = launch_link(&url).err();
                     }
@@ -1674,6 +1683,12 @@ impl Client {
             }
         }
         false
+    }
+    fn shop(&self) -> Option<&crate::store::Store> {
+        self.connection.as_ref()?.session.dialog.as_ref()?.shop.as_deref()
+    }
+    fn shop_mut(&mut self) -> Option<&mut crate::store::Store> {
+        self.connection.as_mut()?.session.dialog.as_mut()?.shop.as_deref_mut()
     }
     /// The loaded records with this session's settings applied. A typed password
     /// is included only for an explicit export.
@@ -2570,6 +2585,12 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
                 }
             }
         }
+        if let Some(shop) = connection.session.dialog.as_ref().and_then(|d| d.shop.as_ref()) {
+            let config = client.media_config.clone();
+            for path in shop.textures() {
+                client.resources.load_art(path, &config.assets, &config.cache);
+            }
+        }
         client.dialog_view = crate::dialog_view::View {
             revision: connection.session.dialog_revision,
             opened_at: Some(time.elapsed_secs()),
@@ -3259,6 +3280,10 @@ fn input(
                     Action::DialogInput(_)
                         | Action::DialogCheckbox(_)
                         | Action::DialogButton(_)
+                        | Action::StoreTab(_)
+                        | Action::StoreItem(_)
+                        | Action::StoreBuy
+                        | Action::StoreClosePopup
                         | Action::DialogSubmit
                         | Action::DialogCancel
                 )
@@ -3285,7 +3310,16 @@ fn input(
                 .connection
                 .as_ref()
                 .and_then(|c| c.session.dialog.as_ref())
-                .map(|dialog| crate::dialog_view::scroll_limit(dialog, &client.resources))
+                .map(|dialog| match &dialog.shop {
+                    Some(shop) if shop.popup_open() => 0.,
+                    Some(shop) => crate::store::scroll_limit(
+                        shop,
+                        &client.resources,
+                        frame.canvas.width as f32,
+                        frame.canvas.height as f32,
+                    ),
+                    None => crate::dialog_view::scroll_limit(dialog, &client.resources),
+                })
                 .unwrap_or(0.);
             client.dialog_view.scroll =
                 (client.dialog_view.scroll - event.y * 40.).clamp(0., limit);
@@ -3937,6 +3971,12 @@ fn draw(
                 &client.resources, "Select an item from your inventory  -  Esc to go back",
                 16., 92., 20., render::WHITE, true,
             );
+        } else if let Some(shop) =
+            connection.session.dialog.as_ref().and_then(|d| d.shop.as_ref())
+        {
+            let purse = connection.session.purse();
+            let canvas = &mut frame.canvas;
+            crate::store::draw(canvas, &client.resources, shop, purse, client.dialog_view.scroll);
         } else if let Some(dialog) = &connection.session.dialog {
             crate::dialog_view::draw(
                 &mut frame.canvas,

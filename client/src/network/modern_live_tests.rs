@@ -532,6 +532,11 @@ fn modern559_live_private_fixture_gameplay() {
     let gems = c.session.gems;
     assert!(gems >= 25);
     let before = [12, 20].map(|id| c.session.inventory.quantity(id));
+    // The shop shows a reply in its own popup.
+    let receipt = |s: &Session| {
+        let shop = s.dialog.as_ref().and_then(|d| d.shop.as_ref());
+        shop.and_then(|shop| shop.result.clone()).unwrap_or_default()
+    };
     c.session.browse_store("itempack").unwrap();
     wait(&mut c, "pack offer", |s| {
         s.dialog.as_ref().is_some_and(|d| {
@@ -540,19 +545,32 @@ fn modern559_live_private_fixture_gameplay() {
                 .any(|l| l.starts_with("add_button|door_pack|"))
         })
     });
-    c.session.browse_store("door_pack").unwrap();
+    // Buy the way a player does: click the picture, then confirm the popup.
+    let code = {
+        use crate::store::{Click, Entry, Price};
+        let shop = c.session.dialog.as_mut().unwrap().shop.as_mut().unwrap();
+        let index = shop
+            .entries
+            .iter()
+            .position(|e| matches!(e, Entry::Product(p) if p.code == "door_pack"))
+            .unwrap();
+        assert_eq!(shop.click(index), Click::Shown);
+        assert_eq!(shop.chosen().unwrap().price, Price::Gems(15));
+        shop.chosen().unwrap().code.clone()
+    };
+    c.session.browse_store(&code).unwrap();
     wait(&mut c, "pack purchase", |s| {
         s.gems == gems - 15
-            && s.console.iter().any(|l| {
-                l.starts_with("You've purchased the `oDoor And Sign Hello Pack`` for `$15`` Gems.")
-            })
+            && receipt(s).starts_with(
+                "You've purchased the `oDoor And Sign Hello Pack`` for `$15`` Gems.",
+            )
     });
     c.session.browse_store("door_pack").unwrap();
     let refusal = format!(
         "You can't afford the `oDoor And Sign Hello Pack``!  You're `${}`` Gems short.",
         30 - gems // two packs at 15 gems each
     );
-    wait(&mut c, "declined purchase", |s| s.console.contains(&refusal));
+    wait(&mut c, "declined purchase", |s| receipt(s) == refusal);
     assert_eq!(c.session.gems, gems - 15);
     assert_eq!(
         [12, 20].map(|id| c.session.inventory.quantity(id)),
@@ -949,20 +967,14 @@ fn surgery_robot_loopback() {
     });
     c.session.inventory.select(32);
     edit(&mut c, [51, 24]);
-    // 5.63 140742f30 gives `surgery` a special dialog return the client does not
-    // build yet, so the test answers the server's surgery dialog directly.
     wait(&mut c, "surgery started", |s| {
         s.console.iter().any(|l| l.contains("performing surgery"))
     });
-    let answer = |c: &mut Connection, button: &str| {
-        c.session.outgoing.push_back(wire::text_packet(
-            2,
-            &format!("action|dialog_return\ndialog_name|surgery\nbuttonClicked|{button}\n"),
-        ));
-    };
-    answer(&mut c, "tool1258");
+    dialog(&mut c, "surgery");
+    click(&mut c, "tool1258");
     wait(&mut c, "sponge used", |s| s.inventory.quantity(1258) == 4);
-    answer(&mut c, "cancel");
+    dialog(&mut c, "surgery");
+    click(&mut c, "cancel");
     wait(&mut c, "gave up", |s| {
         s.console.iter().any(|l| l.contains("couldn't save them"))
             && s.world.as_ref().unwrap().tiles[2451].foreground == 0

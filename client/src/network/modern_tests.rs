@@ -1413,7 +1413,10 @@ fn walk_in_tiles_follow_the_native_last_portal_rules() {
     s.world.as_mut().unwrap().tiles[25].foreground = 0;
     s.activation_contact();
     s.avatars.local_mut().unwrap().state[0] |= 1;
-    s.avatars.local_mut().unwrap().extra.is_mod = true;
+    let mut config = slots("OnDataConfig");
+    config[1] = Some(Variant::UInt(1));
+    s.callback_for(1, config).unwrap();
+    assert!(s.avatars.local().unwrap().extra.is_mod);
     s.world.as_mut().unwrap().tiles[25].foreground = 430;
     s.activation_contact();
     assert!(s.take_outgoing().is_none());

@@ -460,7 +460,13 @@ impl Player {
             punch_power: PunchPower::default(),
             wall_hang: false,
             race_start: None,
-            extra: AvatarExtra::default(),
+            extra: AvatarExtra {
+                battle: crate::battle::Member::spawned(|key| {
+                    crate::network::wire::field(bytes, key)?;
+                    integer(key).ok()
+                }),
+                ..Default::default()
+            },
             double_tap_dash: false,
             dash: DoubleTap::default(),
             down_key: false,
