@@ -18,12 +18,12 @@ Totals: 18692 original game functions, 7095 matched in 5.63, 228 cited by the Ru
 | `TileExtra` | 40 | 26 | 5 | 8 | 0 | 11 |
 | `ItemInfo` | 68 | 29 | 4 | 0 | 0 | 0 |
 | `AvatarPacketReceiver` | 6 | 4 | 3 | 0 | 0 | 0 |
-| `NetControllerLocal` | 9 | 6 | 3 | 0 | 0 | 0 |
+| `NetControllerLocal` | 9 | 6 | 3 | 5 | 1 | 1 |
 | `TileSheetManager` | 6 | 4 | 3 | 0 | 0 | 0 |
 | `InventoryComponent` | 24 | 16 | 2 | 1 | 0 | 0 |
 | `ItemInfoManager` | 41 | 23 | 2 | 0 | 0 | 0 |
 | `LevelTouchComponent` | 21 | 11 | 2 | 0 | 0 | 0 |
-| `NetMoving` | 12 | 9 | 2 | 0 | 0 | 0 |
+| `NetMoving` | 12 | 9 | 2 | 3 | 6 | 0 |
 | `RatingComponent` | 9 | 5 | 2 | 0 | 0 | 0 |
 | `World` | 150 | 36 | 2 | 0 | 0 | 0 |
 | `App` | 71 | 45 | 1 | 0 | 0 | 0 |

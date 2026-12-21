@@ -12237,15 +12237,15 @@ NetControllerBase	ResetKeys	0x140b9a3d0				0
 NetControllerBase	SetNetAvatar	0x140b9a3e0				0		
 NetControllerBase	StopAllKeys	0x140b9a3f0				0		
 NetControllerBase	~NetControllerBase	0x140b9a380				0		
-NetControllerLocal	NetControllerLocal	0x140b9a410	0x1405315c0			0		
-NetControllerLocal	OnArcadeInput	0x140b9a4a0	0x14054d1a0?		cited	1	interaction.rs:101 touch_gates_pass	
-NetControllerLocal	OnPunch	0x140b9a6f0	0x1405318b0?		cited	2	runtime.rs:2787 move_players	
-NetControllerLocal	OnUpdate	0x140b9a800	0x140af2950?	0x140254e7c	cited	1	avatar.rs:1134 step	
-NetControllerLocal	ResetKeys	0x140b9ac40				0		
-NetControllerLocal	SetPunch	0x140b9ac60	0x140531e80			0		
-NetControllerLocal	StopAllKeys	0x140b9aca0	0x140531ec0?	0x1400efcb0?		0		
-NetControllerLocal	StopPunch	0x140b9ad20				0		
-NetControllerLocal	~NetControllerLocal	0x140b9a450				0		
+NetControllerLocal	NetControllerLocal	0x140b9a410	0x1405315c0		n/a	0		5.43 0x140b9a410 / 5.63 0x1405315c0: constructor (review 2026-12-21, static)
+NetControllerLocal	OnArcadeInput	0x140b9a4a0	0x14054d1a0?		missing	1	interaction.rs:101 touch_gates_pass	5.43 0x140b9a4a0 / 5.63 0x14054d1a0?: arcade input mode (arcade machines): needs that subsystem (review 2026-12-21, static)
+NetControllerLocal	OnPunch	0x140b9a6f0	0x1405318b0?		covered	2	runtime.rs:2787 move_players	5.43 0x140b9a6f0 / 5.63 0x1405318b0?: session.rs punch_button cites 5.43 140b9a6f0 (review 2026-12-21, static)
+NetControllerLocal	OnUpdate	0x140b9a800	0x140af2950?	0x140254e7c	partial	1	avatar.rs:1134 step	5.43 0x140b9a800 / 5.63 0x140af2950?: runtime.rs keyboard to movement intent; ported from 2.994 (docs/research/player-movement-research.md) and measured against the running 2.994 client; 5.63 correspondence of the stepping and collision callbacks needs a decompiler pass (Ghidra MCP hung 2026-12-21) or a 5.63 runtime comparison (review 2026-12-21, static)
+NetControllerLocal	ResetKeys	0x140b9ac40			covered	0		5.43 0x140b9ac40 / 5.63 : same as StopAllKeys (review 2026-12-21, static)
+NetControllerLocal	SetPunch	0x140b9ac60	0x140531e80		covered	0		5.43 0x140b9ac60 / 5.63 0x140531e80: punch key held state in runtime.rs (review 2026-12-21, static)
+NetControllerLocal	StopAllKeys	0x140b9aca0	0x140531ec0?	0x1400efcb0?	covered	0		5.43 0x140b9aca0 / 5.63 0x140531ec0?: 5.63 140531ec0 (no direct call site) clears movement and punch; Rust drops input while the world is inactive (chat, menus, focus) (review 2026-12-21, static)
+NetControllerLocal	StopPunch	0x140b9ad20			covered	0		5.43 0x140b9ad20 / 5.63 : punch key release in runtime.rs (review 2026-12-21, static)
+NetControllerLocal	~NetControllerLocal	0x140b9a450			n/a	0		5.43 0x140b9a450 / 5.63 : destructor (review 2026-12-21, static)
 NetEventAddObject	NetEventAddObject	0x1410c4e70				0		
 NetEventAddRenderObject	NetEventAddRenderObject	0x140bac870				0		
 NetEventAddSpecialAbility	NetEventAddSpecialAbility	0x1410c4e90				0		
@@ -12270,18 +12270,18 @@ NetHTTP	Setup	0x141276ca0				0
 NetHTTP	Start	0x141276dd0		0x1400755b0		0		
 NetHTTP	Update	0x141276ee0		0x140075754		0		
 NetHTTP	~NetHTTP	0x141274a50				0		
-NetMoving	CheckMove	0x140b9ade0	0x140532000	0x14025572c?	cited	2	avatar.rs:1563 sweep; avatar.rs:2307 the_left_edge_uses_the_truncated_position_plus_the_step	
-NetMoving	ClearSubPixelMemory	0x140b9b2b0				0		
-NetMoving	GetCollisionRectScreen	0x140b9b2c0	0x1405324d0?			0		
-NetMoving	GetCollisionRectWorld	0x140b9b360	0x140532570	0x140255c84?		0		
-NetMoving	Move	0x140b9b390	0x1405325a0	0x140255704		0		
-NetMoving	NetMoving	0x140b9ad30	0x140531f50			0		
-NetMoving	ProcessSpecialTilesWereTouching	0x140b9b3c0	0x1405325d0	0x140255f80?	cited	1	avatar.rs:742 touch_tiles	
-NetMoving	SetCollisionSize	0x140b9b660	0x140532880			0		
-NetMoving	collide	0x140b9b690	0x1405328b0?	0x140255e28?		0		
-NetMoving	collideX	0x140b9b780				0		
-NetMoving	collideY	0x140b9b7c0				0		
-NetMoving	~NetMoving	0x140b9ad90	0x140531fb0?			0		
+NetMoving	CheckMove	0x140b9ade0	0x140532000	0x14025572c?	partial	2	avatar.rs:1563 sweep; avatar.rs:2307 the_left_edge_uses_the_truncated_position_plus_the_step	5.43 0x140b9ade0 / 5.63 0x140532000: pixel stepping with x/y fractional remainders, X before Y; ported from 2.994 (docs/research/player-movement-research.md) and measured against the running 2.994 client; 5.63 correspondence of the stepping and collision callbacks needs a decompiler pass (Ghidra MCP hung 2026-12-21) or a 5.63 runtime comparison (review 2026-12-21, static)
+NetMoving	ClearSubPixelMemory	0x140b9b2b0			covered	0		5.43 0x140b9b2b0 / 5.63 : fractional remainders reset on teleport/respawn in avatar.rs (review 2026-12-21, static)
+NetMoving	GetCollisionRectScreen	0x140b9b2c0	0x1405324d0?		n/a	0		5.43 0x140b9b2c0 / 5.63 0x1405324d0?: screen-space debug rect (review 2026-12-21, static)
+NetMoving	GetCollisionRectWorld	0x140b9b360	0x140532570	0x140255c84?	covered	0		5.43 0x140b9b360 / 5.63 0x140532570: avatar position + size collision box (review 2026-12-21, static)
+NetMoving	Move	0x140b9b390	0x1405325a0	0x140255704	partial	0		5.43 0x140b9b390 / 5.63 0x1405325a0: avatar.rs movement step; ported from 2.994 (docs/research/player-movement-research.md) and measured against the running 2.994 client; 5.63 correspondence of the stepping and collision callbacks needs a decompiler pass (Ghidra MCP hung 2026-12-21) or a 5.63 runtime comparison (review 2026-12-21, static)
+NetMoving	NetMoving	0x140b9ad30	0x140531f50		n/a	0		5.43 0x140b9ad30 / 5.63 0x140531f50: constructor (review 2026-12-21, static)
+NetMoving	ProcessSpecialTilesWereTouching	0x140b9b3c0	0x1405325d0	0x140255f80?	partial	1	avatar.rs:742 touch_tiles	5.43 0x140b9b3c0 / 5.63 0x1405325d0: special-tile preflight in avatar.rs / hazards.rs; ported from 2.994 (docs/research/player-movement-research.md) and measured against the running 2.994 client; 5.63 correspondence of the stepping and collision callbacks needs a decompiler pass (Ghidra MCP hung 2026-12-21) or a 5.63 runtime comparison (review 2026-12-21, static)
+NetMoving	SetCollisionSize	0x140b9b660	0x140532880		covered	0		5.43 0x140b9b660 / 5.63 0x140532880: avatar size field (review 2026-12-21, static)
+NetMoving	collide	0x140b9b690	0x1405328b0?	0x140255e28?	partial	0		5.43 0x140b9b690 / 5.63 0x1405328b0?: avatar.rs blocked / sweep; ported from 2.994 (docs/research/player-movement-research.md) and measured against the running 2.994 client; 5.63 correspondence of the stepping and collision callbacks needs a decompiler pass (Ghidra MCP hung 2026-12-21) or a 5.63 runtime comparison (review 2026-12-21, static)
+NetMoving	collideX	0x140b9b780			partial	0		5.43 0x140b9b780 / 5.63 : avatar.rs X sweep; ported from 2.994 (docs/research/player-movement-research.md) and measured against the running 2.994 client; 5.63 correspondence of the stepping and collision callbacks needs a decompiler pass (Ghidra MCP hung 2026-12-21) or a 5.63 runtime comparison (review 2026-12-21, static)
+NetMoving	collideY	0x140b9b7c0			partial	0		5.43 0x140b9b7c0 / 5.63 : avatar.rs Y sweep; ported from 2.994 (docs/research/player-movement-research.md) and measured against the running 2.994 client; 5.63 correspondence of the stepping and collision callbacks needs a decompiler pass (Ghidra MCP hung 2026-12-21) or a 5.63 runtime comparison (review 2026-12-21, static)
+NetMoving	~NetMoving	0x140b9ad90	0x140531fb0?		n/a	0		5.43 0x140b9ad90 / 5.63 0x140531fb0?: destructor (review 2026-12-21, static)
 NetObjectManager	Add	0x140b9bfe0	0x140533090?			0		
 NetObjectManager	Clear	0x140b9c1f0	0x140533240?			0		
 NetObjectManager	GetAvatarOnThisTile	0x140b9c300	0x140533350	0x1402568c0?		0		
