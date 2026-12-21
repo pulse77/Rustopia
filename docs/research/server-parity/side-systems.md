@@ -693,7 +693,12 @@ Most punishments are **not applied locally**: the game server sends `LogonListen
 | `/gimmegems` | SMOD or beta-items server | | +100,000 gems (`Dished out 100,000 gems.`) |
 | `/randompets`, `/legend`, `/legcheat`, `/ringcheat`, `/goalcheat`, `/biweeklycheat`, `/autoholiday`, `/lagthefuckout <ms>` | SMOD | | quest/pet cheats and debug |
 
-### SMOD commands (`ProcessSMODCommands @005509f0`) — **uncertain: function failed to decompile; list reconstructed from the help line and adjacent string table (0x937830–0x938a00, 0x93d5c0–0x93d8c0)**
+### SMOD commands (`ProcessSMODCommands @005509f0`)
+
+Ghidra could not decompile this function. All 83 commands were read from the assembly afterwards and live in
+`moderation.hpp` and `smod_tools.hpp`; the list below was the first reading, from strings alone. Not ported: the
+address and device lookups, `/master`, `/wtail`, `/setintvar`, `/setstringvar` (server farm management) and
+`/lagthefuckout` (freezes the server). `/modbackpack` is parsed there and does nothing.
 
 `/give <user> <count> <item>` (`Error.  Example: /give <user name/ID> <count of items> <item name or id>`; target sees ``Given `w<n> <item>``. Rarity: `w<r>`` ``; log `SYS: Gave %s %d (tried %d) %s`), `/sgive`, `/age <minutes>` (ages current map), `/selfage <seconds>` (`You've been aged by ...`), `/edit add|replace|addobject|clear|clearobject <n> <item>` and `/unsafeedit` (same in locked areas; `Terraforming world...`), `/setbit` / `/unsetbit <nolocks|immune|norank|noevents|nogo>` (`World bit set.`), `/setweather <num>` (`Base weather on this world set to `), `/dropall`, `/modbackpack`, `/exportworld <name>` / `/importworld <name>` / `/holidayimport` (`.map` files), `/relocateworld`, `/spawnevent <type> <worldID|-1>`, `/maint`, `/worldmaint`, `/ratingsworldmaint`, `/forceratingsupdate`, `/ratingsinfo`, `/changefaction`, `/addfossil`, `/itemstats`, `/whistlepig`, `/seedtest`, `/cheatpine`, `/growch`, `/master <cmd>`, plus bulk item cheats ("Cheat activated, gave you all blocks/seeds/items past N").
 
@@ -819,7 +824,7 @@ Title `Editing <name> (<logon>) - #<id>`; shows online state, hours played, acti
 | Owner moderation (`/kick /ban /boot /pull /uba /kickall`, wrench World Ban) | chat command / wrench dialog by lock owner | M | high | world locks + access, IPManager, door respawn, console/overlay variants |
 | Mod punishments (`/ban /curse /tape /warn /nuke /mass*`, punish dialog, `ApplyPlayModToPerson`) | chat command with MOD (0x200) / SMOD (0x4) bit | M | medium | playmods (ban 0x1f, curse 0xd, tape 0x15, freeze 0xb, kick 0xc), account flags + notes persistence, FilterDB, HELL world |
 | Mod utilities (`/warp /warpto /invis /ghost /nick /info /find /renameworld /banworld /reports`) | chat command, MOD | M | medium | world join, name state broadcast, ghost playmod, world rating manager |
-| SMOD world/item tools (`/give /edit /age /setbit /setweather /resetworld /exportworld …`) | chat command, SMOD (decompile failed; list from strings) | M | low | item give, world generator, weather, tile edit |
+| SMOD world/item tools (`/give /edit /age /setbit /setweather /resetworld /exportworld …`) | chat command, SMOD | M | low | item give, world generator, weather, tile edit |
 | AdminServer / AdminShared | TCP admin console on base_port+2000+id | S (minimal) / L (full) | low | account store, world store, moderation core |
 | FilterDB | written on ban/curse/tape; read on logon | S | low | login device ids, moderation core |
 | IPManager | `/ban`, world join check, hourly maint | S | high | world join, lock access |
@@ -847,7 +852,7 @@ Title `Editing <name> (<logon>) - #<id>`; shows online state, hours played, acti
 
 ## Gaps and uncertain points
 
-- `NPC::Update`, `NPCList::AddGrowga` and the SMOD command handler failed to decompile; their behaviour is inferred from strings and callers.
+- `NPC::Update`, `NPCList::AddGrowga`, `PetBattle::TickStatus`, `PetBattle::PlayerUpdate` and the SMOD command handler failed to decompile; they were read from the assembly.
 - The event-interval scale constant (`0x0093ed98`) and several float thresholds are data references the export does not show.
 - Several reply strings are assigned from locals whose literals were not recovered (for example the `/rate` acknowledgements and the ban-style keywords).
 - All item ids come from the old server's item database. Check each against the 5.63 `items.dat` before use.

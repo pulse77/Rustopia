@@ -4,7 +4,7 @@
 // Only the local mock service assigns persistent identities. Guests and
 // process-local GrowIDs must never read or overwrite a mock player's inventory.
 namespace player_store {
-constexpr size_t max_bytes=4096;
+constexpr size_t max_bytes=8192;
 constexpr uint32_t version=9;
 // Version 4 adds the PlayerProgress state: achievements, timed playmods,
 // daily bonus, Awesomeness, Life Goals and hair colour. Version 5 adds the
@@ -36,7 +36,7 @@ inline void save(const std::filesystem::path& root,const Session& session) {
     // Permanent tools are implicit. Dirt is stored as an ordinary stack here.
     const auto& inventory=session.inventory;
     const auto count=inventory.items.size()+(inventory.dirt?1:0);
-    check(count<=98);
+    check(count<=244); // a 246 slot backpack without the fist and the wrench
     out.u8(uint8_t(count));
     if(inventory.dirt) { out.u16(2); out.u8(inventory.dirt); }
     for(auto [id,amount]:inventory.items) { out.u16(id); out.u8(amount); }
@@ -99,9 +99,9 @@ inline bool load(const std::filesystem::path& root,Session& session,size_t item_
     uint16_t clothing[9];
     for(auto& id:clothing) { id=in.u16(); check(id<item_count); }
     gameplay::Inventory inventory;
-    inventory.slots=196; // validated against the stored size below
+    inventory.slots=246; // validated against the stored size below
     auto count=in.u8();
-    check(count<=98);
+    check(count<=244); // a 246 slot backpack without the fist and the wrench
     for(;count;--count) {
         const auto id=in.u16();
         const auto amount=in.u8();
@@ -111,7 +111,7 @@ inline bool load(const std::filesystem::path& root,Session& session,size_t item_
     if(version>=2) { level=in.u16(); xp=in.u32(); check(level>=1 && level<=100); }
     // Versions 1 and 2 predate backpack upgrades and used a fixed 100 slots.
     inventory.slots=version>=3?in.u16():100;
-    check(inventory.slots>=16 && inventory.slots<=196 && (inventory.slots==100 || inventory.slots%10==6)
+    check(inventory.slots>=16 && inventory.slots<=246 && (inventory.slots==100 || inventory.slots%10==6)
           && inventory.items.size()+2+(inventory.dirt?1:0)<=inventory.slots);
     PlayerProgress progress;
     if(version>=4) {

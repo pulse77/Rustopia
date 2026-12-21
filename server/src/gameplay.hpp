@@ -45,7 +45,7 @@ struct Inventory {
         return true;
     }
     wire::Bytes serialize() const {
-        wire::Writer w(407); w.u8(1); w.u32(slots); w.u16(uint16_t(items.size()+2+(dirt?1:0)));
+        wire::Writer w(7+4*(items.size()+3)); w.u8(1); w.u32(slots); w.u16(uint16_t(items.size()+2+(dirt?1:0)));
         for(uint16_t id:{uint16_t(18),uint16_t(32)}) { w.u16(id); w.u8(1); w.u8(0); }
         if(dirt) { w.u16(2); w.u8(dirt); w.u8(0); }
         for(const auto& entry:items) { w.u16(entry.first); w.u8(entry.second); w.u8(0); }

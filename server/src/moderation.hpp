@@ -208,7 +208,10 @@ inline std::string rename_world(const std::string& from,const std::string& to) {
 inline const char* mod_help=" /warp /warpto /curse /tape /tapecurse /info /infoex /remove /find /nick /invis /ghost /renameworld /banworld /boot"
     " /ban /warn /note /notes /punish /nuke /pnuke /massban /masscurse /masstape /massfreeze /masskick /mwb /pull /reports /unreport /magic"
     " /hourly /reloadworld /saveworld /killsomeghosts /phoenixcrown /checklove /defossil";
-inline const char* smod_help=" /transferworld /give /setbit /unsetbit /setweather /resetworld /spawnevent /gimmegems /autoholiday /holiday";
+inline const char* smod_help=" /transferworld /give /setbit /unsetbit /setweather /resetworld /spawnevent /gimmegems /autoholiday /holiday"
+    " /sgive /edit /unsafeedit /age /selfage /exportworld /importworld /holidayimport /addfossil /maint /worldmaint /flag /addXP /dropall"
+    " /cheat (and 2-19) /cheatconsum /cheatcards /setuppet /setupcrystal /setupballoonwars /addplaymod /clearplaymod /clearplaymods"
+    " /legcheat /ringcheat /goalcheat /biweeklycheat /resetlifegoals /cheatpine /listpine /resetpine /changefaction /givebwkills /showbwlb /showfwlb";
 
 // Returns true when the command was answered. Non-mods fall through to the
 // player versions (ProcessSlashCommand order).
@@ -494,27 +497,16 @@ inline bool command(ENetPeer* peer,Session& s,const std::string& text) {
     }
     if(!is_smod(s)) return false;
     // ---------------- SMOD (reconstructed from the help line and string table).
-    if(cmd=="/give" && args.size()==3) {
-        if(!side::digits(args[1],3) || !side::digits(args[2],5)) { say(peer,"Error.  Example: /give <user name/ID> <count of items> <item name or id>"); return true; }
-        bool ambiguous=false; auto o=side::find_player(args[0],ambiguous);
-        if(!o) { say(peer,"Error.  Example: /give <user name/ID> <count of items> <item name or id>"); return true; }
-        const auto id=uint16_t(std::stoul(args[2])); const unsigned n=unsigned(std::stoul(args[1]));
-        if(!id || id>=worlds.base.item_actions.size() || !n || n>200 || !o->s->inventory.add(id,n)) { say(peer,"Couldn't give that."); return true; }
-        side::send_inventory(o->peer,*o->s);
-        say(o->peer,"Given `w"+std::to_string(n)+" "+side::item_name(id)+"``. Rarity: `w"+std::to_string(worlds.base.rarity_of(id))+"``");
-        log("SYS: Gave "+printable(o->s->name)+" "+std::to_string(n)+" (tried "+std::to_string(n)+") "+side::item_name(id));
-        say(peer,"Gave "+std::to_string(n)+" "+side::item_name(id)+" to "+o->s->name+".");
-        return true;
-    }
+    // /give is in smod_tools.hpp.
     if(cmd=="/setbit" || cmd=="/unsetbit") {
         static const std::set<std::string> known={"nolocks","immune","norank","noevents","nogo"};
-        if(args.size()!=1 || !known.count(args[0])) { say(peer,"Usage: "+cmd+" <nolocks|immune|norank|noevents|nogo>"); return true; }
+        if(args.size()!=1 || !known.count(args[0])) { say(peer,cmd=="/setbit"?"Bad flag.  Example:  /setbit <nolocks, immune, norank, noevents, nogo>":"Bad flag.  Example:  /unsetbit <nolocks, immune>"); return true; }
         if(cmd=="/setbit") world_bits[world].insert(args[0]); else world_bits[world].erase(args[0]);
-        say(peer,"World bit set.");
+        say(peer,cmd=="/setbit"?"World bit set.":"World bit unset.");
         return true;
     }
     if(cmd=="/setweather") {
-        if(args.size()!=1 || !side::digits(args[0],3) || std::stoi(args[0])>255) { say(peer,"Usage: /setweather <num>"); return true; }
+        if(args.size()!=1 || !side::digits(args[0],3) || std::stoi(args[0])>255) { say(peer,args.empty()?"Usage:  /setweather <num>  (0-35)":"Invalid weather type."); return true; }
         room().game.weather=uint16_t(std::stoi(args[0])); room().dirty=true;
         side::each_player([&](ENetPeer* p,Session&) { call(p,{V::str("OnSetBaseWeather"),V::sint(room().game.weather)}); });
         say(peer,"Base weather on this world set to "+args[0]);

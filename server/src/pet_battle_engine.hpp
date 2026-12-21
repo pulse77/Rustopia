@@ -494,7 +494,8 @@ struct Battle {
         if(const int i=slot(target,4);i>=0) {
             const auto st=side[size_t(target)].st[size_t(i)];
             damage(s,adjust(st.value,st.element,target,s,false,-1),"Retaliation",false,false,1.f);
-        } else if(const int j=slot(target,0x15);j>=0) {
+        }
+        if(const int j=slot(target,0x15);j>=0) { // both can answer the same hit
             const auto st=side[size_t(target)].st[size_t(j)];
             damage(s,adjust(st.value,st.element,target,s,false,-1),"Retaliation",false,false,4.f);
             end_status(target,j);

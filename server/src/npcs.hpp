@@ -188,11 +188,11 @@ inline void move_ghost(Npc& n,int ms) {
     if(n.first==0) { if(n.second>0) n.second-=ms; }
     else {                                                           // being pulled into jar n.second
         const auto* j=find(n.second);
-        if(!j || j->type!=jar || side::distance(j->at,n.to)>2) { n.first=n.second=0; choose_destination(n); announce(n,moved); }
+        if(!j || j->type!=jar || !j->first || side::distance(j->at,n.to)>2) { n.first=n.second=0; choose_destination(n); n.speed=spread(20,50); announce(n,moved); }
     }
     const auto before=n.at;
     const bool arrived=step(n,ms/1000.f);
-    if((n.first || n.second<=0) && hits_beam(n)) {                   // a neutron beam pushes it back
+    if(!arrived && n.second<=0 && hits_beam(n)) {                    // a neutron beam pushes it back
         n.first=0; n.second=500;
         n.at=before; n.to=away(here().beam_from,before,before); n.speed=30;
         announce(n,moved);
@@ -235,9 +235,9 @@ inline void move_blast(Npc& n,int ms) {
 inline void move_tentacle(Npc& n,int ms) {
     if(room().game.current_weather!=9) { announce(n,removed); n.type=none; return; }
     if(!step(n,ms/1000.f)) return;
-    if(n.at.x>3200) { n.at.x=-32; n.to={96,n.at.y}; announce(n,warped); return; }
-    const bool down=n.at.y<64 || (side::random(2) && n.at.y<58*32);
+    const bool down=(n.at.y<64 || side::random(2)) && n.at.y<53*32;
     n.to={n.at.x+128,n.at.y+(down?64.f:-64.f)};
+    if(n.at.x>3200) { n.at.x=-32; n.to.x=96; announce(n,warped); return; }
     announce(n,moved);
 }
 void pinata_done(int id,bool smashed);                               // Event::OnNPCKilled, event_extras.hpp
@@ -443,9 +443,10 @@ inline void update(uint64_t now) {                                   // NPCList:
         auto& n=l.npcs[i];
         switch(n.type) {
             case ghost: case ancestor: case shark: case winter: move_ghost(n,ms); break;
-            case jar:                                                // closed for 2 s, then open until 5 s
+            case jar:                                                // closed for 2 s, then open for 5 s
                 n.speed+=ms/1000.f;
-                if(n.speed>=5) n.type=none; else if(n.speed>=2) suck_up(n);
+                if(!n.first) { if(n.speed>=2) { n.speed-=2; n.first=1; } }
+                else if(n.speed>=5) n.type=none; else suck_up(n);
                 break;
             case bees: move_bees(n,ms); break;
             case tentacle: move_tentacle(n,ms); break;
@@ -485,7 +486,7 @@ inline void self_test() {
         expect(tile_action(p,s,ghost_jar,22,20) && !s.inventory.quantity(ghost_jar) && here().npcs.size()==1,"ghost jar placed");
         auto packets=t.updates(34);
         expect(packets.size()==1 && packets[0][5]==jar && packets[0][7]==added && wire::at32(packets[0].data()+52)==s.id,"jar packet");
-        add_ghost(1922); suck_up(here().npcs[0]);
+        add_ghost(1922); here().npcs[0].first=1; suck_up(here().npcs[0]);
         expect(here().npcs[1].first==1,"jar pulls the ghost");
         for(uint64_t at=100000;at<102000;at+=100) update(at);
         expect(s.inventory.quantity(ghost_in_jar)==1 && t.sent("I caught a ghost!") && !ghosts(here()),"ghost caught");

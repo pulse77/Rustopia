@@ -26,6 +26,11 @@ place with `[S]` (stand-in), `[I]` (inference) or `[U]` (uncertain).
 - **One process instead of a server group:** Growch, balanced worlds and world numbers for `/go`.
 - **Commands instead of the admin server:** `/growch`, `/holiday`, `/apocalypse`, `/prezgob`,
   `/wotd`, `/votw`.
+- **Super moderator tools (`smod_tools.hpp`):** `/edit` refuses items that are not part of a world, such as
+  clothes and locks. Maps go to `<name>.map` in the data folder, in this server's own world format.
+  The wording of `/ratingsinfo` and the usage of `/flag` is ours.
+- **No admin console:** `AdminServer::ProcessCommand` (`/users`, `/worlds`, `/saveall`, `/topearners`, `/rankedworlds`
+  and the like) served a separate management connection. `/time`, `/stats` and `/top` cover players.
 - **Safer checks of client replies:** distance, level and item counts are checked again where
   the old server trusted the dialog (Legendary Quests, Challenge Timer, oven, `/sdb`).
 - **Nothing is lost with a full backpack:** crafting an artifact and change from the Sales-Man are

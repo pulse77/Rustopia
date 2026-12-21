@@ -7,6 +7,7 @@
 #include "pineapple_festival.hpp"
 #include "late_features.hpp"
 #include "last_features.hpp"
+#include "smod_tools.hpp"
 namespace late {
 inline const bool store_hooks=[] { store::heartstone=&seasonal::heartstone_contents; store::maw_gift=&growganoth::maw_contents; return true; }();
 inline bool tile_action(ENetPeer* peer,Session& s,uint32_t item,int x,int y) {
@@ -18,7 +19,8 @@ inline bool handle_text(ENetPeer* peer,Session& s,const std::string& which,const
         || last::handle_text(peer,s,which,f);
 }
 inline bool command(ENetPeer* peer,Session& s,const std::string& text) { return legendary::command(peer,s,text) || features::command(peer,s,text)
-        || supporter::command(peer,s,text) || last::command(peer,s,text); }
+        || supporter::command(peer,s,text) || last::command(peer,s,text)
+        || smod::command(peer,s,text); }
 inline bool use_door(ENetPeer*,Session&,unsigned) { return false; }
 inline bool activate_item(ENetPeer* peer,Session& s,uint32_t id) { return features::activate_item(peer,s,id); }
 inline bool activate(ENetPeer* peer,Session& s,unsigned x,unsigned y) {
@@ -97,5 +99,5 @@ inline const bool hooked=[] {
     session_rules::mod_message=last::mod_message;
     return true;
 }();
-inline void self_test() { supporter::self_test(); tips::self_test(); last::self_test(); }
+inline void self_test() { supporter::self_test(); tips::self_test(); last::self_test(); smod::self_test(); }
 } // namespace late
