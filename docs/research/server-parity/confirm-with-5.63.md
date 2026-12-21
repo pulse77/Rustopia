@@ -1,8 +1,97 @@
-# To confirm with 5.63
+# To confirm with the 5.63 client
 
-Behaviour implemented from the old server export (`references/server-binaries`) whose 5.63
-format or behaviour has not been checked. One line per feature: what was implemented, the old
-function address, and what to check in 5.63. Remove a line once it is confirmed.
+The C++ server follows the old server's code. This file lists what still has to be checked
+against the modern 5.63 client. Features are built from the old server first and confirmed
+here later; a line is removed once a running 5.63 client has confirmed it.
+
+Each line gives what was implemented, the old server function (address in the reference
+export) and what to check. "Guess" marks anything the old code did not show. Gaps in the Rust
+client go in [rust-client-gaps.md](../rust-client-gaps.md) instead.
+
+None of the features below has been played with a real 5.63 client.
+
+## Read from old code only
+
+- **Particle effects** (paint, blasts, laboratory, crystals, sewing): game update 17 with the
+  effect id, as the old server sent it. Check the field that holds the id and the ids
+  themselves, such as 0xa8 paint, 0x30 stars, 0x2c lab, 0x61 crystal.
+- **Hair colour** (hair dye, shampoo): colour at offset 44 of the character-state packet.
+  `OnUseConsumableItem` @005bf910. Check the offset and channel order.
+- **Paint buckets:** tile colour bits, `OnUseConsumableItem` @005bf910. Check the bits per colour.
+- **Weather machines:** weather ids from the old item data, `HandleTileChangeRequest` @005afa70.
+  Check the ids and `OnSetCurrentWeather`.
+- **Giving Tree:** growth time 14,400 s comes from the old item data, because the 5.63
+  catalog has 0. Check the time shown.
+- **Pet battle pets, Sales-Man, Secrets, artifacts, sewing, crystal and laboratory tables:** old
+  item ids. Names were checked against the 5.63 catalog where the code lists them; prices and
+  recipes were not.
+- **Dialogs** (all side systems and tile families): text and button names come from the old
+  server. Check that 5.63 draws them and returns the same field names.
+- **Life Goals and Telephone pages:** `Telephone::MakeTelephonePage` @006fb480. Check
+  `text_scaling_string`, `add_button_with_icon` and `END_LIST`.
+
+## Read from the 5.63 client's code, not yet tried with it running
+
+- **World moves started by the server** (curse, cross-world `/pull`, world blasts):
+  [server-world-move.md](server-world-move.md).
+- **Game Generator:** team join packet 0x1b (`Battle::BroadcastPlayerJoin` @005d1740) and battle
+  events 0x1c (`BroadcastEvent` @005d1910, `SendBattleState` @005d1970). The 5.63 handler for
+  0x1b was not read field by field, so it is the least certain.
+- **Pet battles:** packet 0x21, `GameWorld::SendPetBattlePacket` @0058b440.
+- **Adventure items:** packet 35, `GameWorld::SendSpecialPacketToOneGuy` @0058b340.
+- **Carnival:** `OnCountdownStart`/`OnCountdownEnd`, `GameClient::CountdownEvent` @00530120, and
+  score as packet 0x1c event 7.
+
+## Tile data taken from the Rust client's parser
+
+`client/src/modern_extra.rs` supplied these layouts. Check each with the real client.
+
+- **Silkworm:** kind 31, `TileExtra::Serialize` @00797a60. The seed colour field is a guess.
+- **Chemsynth tank:** kind 53, `Chemsynth::OnWrench` @00631ca0; tile flag 0x40 marks
+  highlighted tanks.
+- **Tile families:** camera 7, Giving Tree 28 and 29, Steam Organ 30, Steam Engine 38, weather 40
+  and 49, VIP Entrance 44, Fossil Prep Station 50, storage box 54, oven 55.
+  `TileExtra::Init` @007957d0.
+
+## Not sent yet
+
+- **Crystals:** the kind 21 tile extra is not sent, so the cluster is not shown.
+  `CrystalSystem::SetupTileExtra` @0079c930.
+- **Item throws** from Chemsynth and pet battle prizes: they go straight to the backpack;
+  `ThrowItemAtPlayerFromPosition` is not sent.
+- **Noclip:** no character-state bit is sent (`moderation.hpp`).
+
+## Quests, consumables, ovens, steam and challenge tiles
+
+"Static" means the 5.63 code was read but not tried with it running.
+
+- **Thrown items** (ThrowItem functions @005871e0, @00587300, @00587430): update 19 kinds 3, 4 and 5 for consumables, cooking, Nuclear Fuel, daily turn-in and challenge prizes. Static; check the delay at byte 0x14 and the flight in the client.
+- **Snack effects** (SendNPCPacket @0058b9b0): update 34 with type 5. Static; check that burp, pow, popcorn and puke draw.
+- **Particle ids** (OnUseConsumableItem @005bf910): update 17 with the old ids for fireworks, fire, gifts and bonuses. The id field is confirmed statically; check that each id still draws the same effect.
+- **Fireworks and rockets** (@005eeb30, @005f0ff0, @005ef2e0): check prize item ids and particles.
+- **Summer Surprise spawning** (TryToSpawnSummerSurprise @005ef040): check item 836 and its tile change.
+- **Door Mover and World Lock mover** (MoveDoor @006d96b0, MoveLock @006d99c0): the door mover makes everyone re-enter (@005adec0). Check both tile updates and the re-entry callback.
+- **Block Glue, fire and water items** (IgniteTile @0058ac90): check the tile flags in the full tile update.
+- **Megaphone** (@0067dc80, HandleMegaphone @00669e80, DoBroadcast @00537840): check the dialog and the broadcast text.
+- **Growch gifts and heart** (GrowchGifted @005f61b0, GrowchTouchedHeart @005f0890): check item ids 3210 and 3212, the weather ids and `action|play_music`.
+- **Lumber Axe and Giving Tree** (HandleTileChangeRequest @005afa70): check tile extras 28 and 29 after a chop.
+- **Balance worlds** (WorldBalancer @00903810, OnJoinRequest @0053c860): check whether 5.63 still uses numbered copies of these worlds.
+- **Weather machine ids**: 28 newer machines take their id from the catalog effect field, not from the old server. Check the shown weather, for example 5654 (id 36) and 16406 (id 88).
+- **Daily Quest** (DailyQuestInfo @008e5060, HandleCallClick @006f5360): check the phone page dialog, and whether live 5.63 still uses these item requests and rewards.
+- **Epic Quests** (InitCrazyJim @00705670, GenerateEpicQuestPage @006eb6b0): check the quest list, the page layout and `interface/large/epic.rttex`.
+- **Biweekly Soul Quests** (CreateWeeklyGoals @00704420, GenerateWeeklyGoalsPage @006edaf0): check the page, the goals and the Soul Stone (5202).
+- **Ovens** (OnRequestOven @006b9fb0, PunchedActiveOven @00639a70): tile extra 55 and its heat values are confirmed statically. Check the dialogs, cooking times, recipes and scores.
+- **Steam machines** (SteamManager::Update @00909a90, SendSteamPacket @0058b0f0): update 32 is confirmed statically. Check puff timing and each subtype.
+- **Spirit Storage Unit** (HandleSpiritStorage @006ddeb0, SpiritStoragePrize @005f2320): tile extra 41 with one u32 is the old layout and matches the 5.63 length. Check the ghost percentage, steam subtypes 0x14 to 0x16, and that 0x16 changes the tile to 3726.
+- **Challenge Timer and Flags** (StartChallengeTimer @00533370, ChallengeTimerWin @00539030, HandleChallengeTimerDialog @006a95c0): extras 45 and 33 have no network payload (static). Check the timer callback, dialog and flag dialogs.
+- **Clothing item effects** (GetActiveEffects @004c4e80): speed, punch effect, range and knockback of 5088, 5206, 5264, 5276 and 5424, and double jump of 5020 and 5322. Check the values and the punch effect ids.
+- **Ancestral artifact slot** (ToggleArtifact @00538900, BroadcastClothing @00538310): activation of type 107 toggles it, and the last vector of `OnSetClothing` is (artifact, sound, 0). Check the activation packet and that vector.
+- **Artifact level 6** (5134, 5152, 5170, 5188): newer than the old server, so it equips without an effect. The 5.63 bonus is unknown.
+- **Artifact resonance** (CheckForResonanceWithArtifact @00776470): check the clothing pairs and texts.
+- **XP bonuses** (GainXP @0054ca60): Totem of Wisdom and Food: Extra XP, effect 0x31. Check the effect.
+- **Block bonus** (OnItemKilledSpawnItemsOnTile @0059d2b0): update 36 with effect 0x17. The old server writes the id to header byte 3 and 5.63 reads the net id field (static), so both are set. Check the effect.
+- **Gem bonuses** (@0059d2b0): Lens of Riches, Food: Breaking Gems and Gem Bonus, effects 0x1c and 0x1d. Check the effects and amounts.
+- **Growth bonuses** (ApplyClientItemEffectGrowMods @00586c10, planting @005a5400): Seed of Life and Food: Tree Growth. Check that the full tile update shows the shorter growth time.
 
 ## NPCs, Wolfworld, Geiger, villains and events
 
@@ -16,3 +105,4 @@ Already confirmed in 5.63, listed here only as a reference: the headers of game 
 - H.R. Geiger crime tile 2302: extra 21 as name, timer, villain 0x12 (`OnFindRadioactive` 0079e460). Check the field order and the villain number.
 - Wolfworld countdown and totem: `OnCountdownStart`/`OnCountdownEnd`, effect 0x2e, tile 2994 activation by packet 7 (`TouchedWolfTotem` 008ac670). Check that 5.63 activates 2994 (item action 17) and still has effect 0x2e.
 - Valhowla Treasure 4368: activation by packet 7, opened state as tile flag 0x40 sent to one player (`TouchedValhowlaPrize` 008acd70). Check the activation and the flag.
+- Fishing line: packet 31 with 0 cast and 2 reel (`BroadcastFishingEvent` 007c3980). Check that the line and bobber draw.

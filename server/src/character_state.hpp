@@ -2,6 +2,7 @@
 #pragma once
 #include <set>
 #include "../data/playmods.hpp"
+#include "../data/item_effects.hpp"
 
 // Character state (update 20) and extra modifiers (45). Packet offsets below
 // include the four-byte ENet application type. 5.63 receiver evidence is in
@@ -30,7 +31,9 @@ inline std::vector<const playmods::Mod*> worn(const Session& actor) {
     for(auto id:actor.clothing) {
         auto found=grants.find(id);
         if(id && found!=grants.end()) mods.push_back(found->second);
+        if(const auto* effect=item_effects::find(id)) mods.push_back(&effect->mod); // ItemEffectManager
     }
+    if(const auto* effect=item_effects::find(actor.progress.artifact)) mods.push_back(&effect->mod);
     return mods;
 }
 // Worn and timed (consumable) mods; drives the mod-added/removed lines.

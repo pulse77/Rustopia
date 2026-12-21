@@ -47,11 +47,13 @@ inline void consume(ENetPeer* peer,Session& s,uint16_t item) {
     achievements::record(peer,s,achievements::consumed,1);
 }
 // GameWorld::BroadcastEffect @00588d00 (offsets in the full message): game
-// update 0x11, particle type at 7, net id 0, int argument at 0x18, position
-// at 0x1c, second float (xmm1) at 0x24, first float (xmm0) at 0x2c.
+// update 0x11, particle type at 7, net id 0, delay at 0x18, position at 0x1c,
+// second float (xmm1) at 0x24, first float (xmm0) at 0x2c. The 5.63 client does
+// not read byte 7: its id is the net id field, or the float at 0x28 when the
+// server's proto is 44 or more (runtime dump 140567cde..140567d1c), so both are set.
 inline wire::Bytes effect_packet(uint8_t type,float x,float y,float a,float b,int32_t n=0) {
-    auto packet=wire::update(0x11,{},0,n);
-    packet[7]=type;
+    auto packet=wire::update(0x11,{},int32_t(type),n);
+    packet[7]=type; wire::put_float(packet,0x28,float(type));
     wire::put_float(packet,0x1c,x); wire::put_float(packet,0x20,y);
     wire::put_float(packet,0x24,b); wire::put_float(packet,0x2c,a);
     return packet;

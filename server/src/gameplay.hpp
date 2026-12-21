@@ -62,6 +62,7 @@ struct Result {
     std::vector<std::string> broadcasts;
     // Lock owner when an edit was refused by a lock ("That area is owned by ...").
     int32_t locked_by=0;
+    int planted=-1; // tile of a tree planted or spliced by this edit
     // Tile families (tile_families.hpp after_edit): positioned sounds for the world,
     // private bubbles for the actor, a current-weather change, the broken foreground
     // and a picked-up object (camera log).
@@ -181,6 +182,8 @@ struct World {
     int give_or_take(int n) { return n<=0?0:random(2*n)-n; }
     // Explicit unordered seed pairs; items.dat contains no recipe data.
     // Captured modern TX264/RX268-269: Lava + Cave Background -> Lava Rock.
+    // Refusal text for a holiday-only splice result (item flag 0x4000); set by growch.hpp.
+    inline static std::string (*holiday_splice)(int)=nullptr;
     std::map<std::pair<uint16_t,uint16_t>,uint16_t> splice_recipes{{{5,15},381}};
     void load_wiki_splice_recipes(const std::vector<std::string>& names) {
         decltype(splice_recipes) loaded;
@@ -264,18 +267,15 @@ struct World {
         }
     }
     struct FixtureTile { uint16_t flags=0,parent=0; wire::Bytes extra; };
-    // Weather id of a machine: ItemInfo+0x7c, filled by the historical server from the
-    // item_definitions `set_extra_string|<id>||anim_ms|<N>|` field (ItemInfoManager::Load
-    // @0077b450). The historical data stops at item 5446; later machines are unmapped.
-    static uint16_t machine_weather(uint16_t id) {
-        switch(id) {
-            case 932: return 4; case 934: return 2; case 946: return 3; case 984: return 5;
-            case 1210: return 8; case 1364: return 11; case 1490: return 10; case 1750: return 15;
-            case 2046: return 17; case 2284: return 18; case 2744: return 19; case 3252: return 20;
-            case 3446: return 21; case 3534: return 22; case 4242: return 30; case 4486: return 31;
-            case 4776: return 32; case 5112: return 35; case 3694: return 28; case 4892: return 33;
-            case 5000: return 34; case 3832: return 29; default: return 0;
-        }
+    // Weather id of a machine: ItemInfo+0x7c, `anim_ms` in the historical item_definitions
+    // (ItemInfoManager::Load @0077b450). The 5.63 catalog carries the same field (5.43
+    // m_effectTimeMS, ItemInfo+0x10c; WorldRenderer compares it with the active weather), so
+    // newer machines need no table: all 22 historical ids agree with it.
+    std::vector<uint32_t> item_effect_ms;
+    static constexpr uint16_t epoch_machine=5958; // cycles weathers through tile flag 0x40 in 5.43, not ported
+    uint16_t machine_weather(uint16_t id) const {
+        if(id==epoch_machine || id>=item_actions.size() || !weather_action(item_actions[id]) || id>=item_effect_ms.size()) return 0;
+        return item_effect_ms[id]<256?uint16_t(item_effect_ms[id]):0;
     }
     // HandleTileChangeRequest @005afa70 (asm 5b2111): actions 41, 81 and 89.
     static bool weather_action(uint8_t action) { return action==41 || action==81 || action==89; }
@@ -335,11 +335,14 @@ struct World {
             case 71: e.u8(30); e.u8(0); e.u32(0); break;                              // Steam Organ
             case 79: e.u8(38); e.u32(0); break;                                       // Steam Engine
             case 81: e.u8(40); e.u32(0x4080ff00u); break;                             // weather, one setting
+            case 82: e.u8(41); e.u32(0); break;                                       // Spirit Storage Unit, ghost count
             case 84: {                                                                // VIP Entrance
                 // Owner = the world lock's owner, -1 without one (HandleTileChangeRequest @5b4d75).
                 const auto owner=world_owner();
                 e.u8(44); e.u8(0); e.u32(uint32_t(owner.value_or(-1))); e.u32(0); break;
             }
+            case 85: e.u8(45); break;                                                 // Challenge Timer, no network payload
+            case 86: e.u8(33); break;                                                 // Challenge Flag, same
             case 89: e.u8(49); e.u32(2); e.u32(50); e.u8(0); break;                   // weather, several settings
             case 91: e.u8(50); e.u32(0); break;                                       // Fossil Prep Station
             case 97: e.u8(54); e.str16(""); break;                                    // storage box
@@ -618,22 +621,25 @@ struct World {
                 spawn_at(r,px,py,gem_item,uint8_t(value));
             }
     }
-    // OnBlockSmashSpawnThings @008adee0 without luck or play-mod bonuses.
+    // Bonuses of the breaking player (item_effects.hpp), applied before the gems drop.
+    inline static void (*smash_bonus)(World&,Result&,int,int,uint16_t,unsigned&)=nullptr;
+    // OnBlockSmashSpawnThings @008adee0 without luck.
     void smash_rewards(Result& r,int x,int y,uint16_t item) {
         const auto flags=flags_of(item);
         if(flags&permanent) { spawn_scattered(r,x,y,item,1); return; }
         const auto rarity=rarity_of(item);
+        unsigned gems=0;
         if(random(3)==0) {
-            if(random(4)==0) { if(!(flags&dropless)) spawn_scattered(r,x,y,item,1); return; }
             const auto seed=uint16_t(item+1);
-            if(!(flags&seedless) && seed<item_actions.size() && item_actions[seed]==19) spawn_scattered(r,x,y,seed,1);
-            return;
+            if(random(4)==0) { if(!(flags&dropless)) spawn_scattered(r,x,y,item,1); }
+            else if(!(flags&seedless) && seed<item_actions.size() && item_actions[seed]==19) spawn_scattered(r,x,y,seed,1);
+        } else if(rarity<999 && !(flags&seedless)) {
+            gems=random(20)==0?1:0;
+            unsigned q=rarity>>2;
+            if(q>1) { if(rarity<31) q=(q*3)>>2; gems+=unsigned(random(int(q))); }
         }
-        if(rarity>=999 || (flags&seedless)) return;
-        unsigned gems=random(20)==0?1:0;
-        unsigned q=rarity>>2;
-        if(q>1) { if(rarity<31) q=(q*3)>>2; gems+=unsigned(random(int(q))); }
-        spawn_gems(r,x,y,gems);
+        if(smash_bonus) smash_bonus(*this,r,x,y,item,gems);
+        if(gems) spawn_gems(r,x,y,gems);
     }
     struct Weighted { uint16_t item; int weight; };
     uint16_t roll(const Weighted* rows,size_t n) {
@@ -1060,6 +1066,9 @@ struct World {
                     if(result>=item_actions.size() || item_actions[result]!=19 || result>=item_grow_seconds.size()) {
                         r.event="REJECT splice: result metadata missing"; return r;
                     }
+                    if(holiday_splice && (flags_of(result)&0x4000)) if(const auto why=holiday_splice(result); !why.empty()) {
+                        r.event="REJECT splice: holiday item"; r.bubbles.push_back(why); return r;
+                    }
                     if(!inventory.remove(uint16_t(item),1)) { r.event="REJECT splice: missing inventory"; return r; }
                     const auto first=fg;
                     fg=result;
@@ -1072,6 +1081,7 @@ struct World {
                     r.packets.push_back(lock_update(index,now));
                     r.inventory_changed=true;
                     r.messages.push_back("The seeds spliced into a new tree!");
+                    r.planted=int(index);
                     r.event="SPLICE seeds="+std::to_string(first)+","+std::to_string(item)+" result="+std::to_string(result);
                     return r;
                 }
@@ -1088,6 +1098,7 @@ struct World {
                 trees.emplace(size_t(y*100+x),tree);
                 auto planted=tile_change(3,x,y,item,int32_t(actor)); planted[7]=tree.fruit;
                 r.packets.push_back(planted); r.inventory_changed=true;
+                r.planted=y*100+x;
                 r.event="PLANT seed="+std::to_string(item)+" grow-seconds="+std::to_string(item_grow_seconds[item]); return r;
             }
             // Tile types without serialized extra data. Tools, clothing, seeds,
@@ -1100,7 +1111,7 @@ struct World {
                 case 17: case 18: case 21: case 22: case 23: case 24: case 25:
                 case 28: case 29: case 36: case 136:
                 case 27: case 35: case 41: case 50: case 67: case 68: case 69: case 70: case 71:
-                case 79: case 81: case 84: case 89: case 90: case 91: case 97: case 98: break;
+                case 79: case 81: case 82: case 84: case 89: case 90: case 91: case 97: case 98: break;
                 default: r.event="REJECT place: item requires special gameplay"; return r;
             }
             if(const auto problem=placement_problem(index,uint16_t(item),user); !problem.empty()) {

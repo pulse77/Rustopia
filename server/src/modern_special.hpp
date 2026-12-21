@@ -16,6 +16,7 @@ static void write_special(unsigned i) {
     wire::Writer body(256);
     if(action==2 || action==26) { body.u8(1); body.str16(info.label); body.u8(0); }
     if(action==10) { body.u8(2); body.str16(info.label); body.u32(info.owner); }
+    if(action==86) body.u8(33); // challenge flag: the 5.63 network form carries no text
     if(action==46) { body.u8(11); body.u32(info.owner); body.str16(info.label); }
     // Empty state only. Populated containers require server-owned transactions.
     switch(action) {

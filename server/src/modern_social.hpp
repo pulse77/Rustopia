@@ -45,7 +45,7 @@ static void appearance(ENetPeer* peer,const Session& s) {
     call_target(peer,s.id,{V::str("OnChangeSkin"),V::uint(character_state::skin(s))});
     call_target(peer,s.id,{V::str("OnCountryState"),V::str(s.country)});
     const auto& c=s.clothing;
-    call_target(peer,s.id,{V::str("OnSetClothing"),V::vec3(c[0],c[1],c[2]),V::vec3(c[3],c[4],c[5]),V::vec3(c[6],c[7],c[8]),V::uint(character_state::skin(s)),V::vec3(0,1,0)});
+    call_target(peer,s.id,{V::str("OnSetClothing"),V::vec3(c[0],c[1],c[2]),V::vec3(c[3],c[4],c[5]),V::vec3(c[6],c[7],c[8]),V::uint(character_state::skin(s)),V::vec3(s.progress.artifact,1,0)});
     character_state::send(peer,s);
 }
 static void self_menu(ENetPeer* peer,const Session& s) {

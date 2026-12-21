@@ -18,7 +18,7 @@ inline bool locked_area(unsigned index) {
 inline bool world_or_door_name(const std::string& text) {
     return text.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")==std::string::npos;
 }
-inline bool sign_tile(unsigned item) { return item_action(item)==10; }
+inline bool sign_tile(unsigned item) { return item_action(item)==10 || item_action(item)==86; } // Tile::IsSign
 inline bool door_tile(unsigned item) { return social::door_item(item) && item!=6; }
 
 // Sign builder in OnRequestEditTile @00624d50.

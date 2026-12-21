@@ -319,6 +319,7 @@ int main(int argc, char** argv) {
             else if (arg == "--check-items") options.check_items=true;
             else if (arg == "--flat-worlds") worlds.generate=false;
             else if (side::option(arg,i,argc,argv)) {}
+            else if (arg=="--growch") { if(++i>=argc || !growch::set_state(argv[i])) throw std::runtime_error("--growch needs \"<size> <gifts so far> <gifts needed>\""); }
             else if (arg=="--items" && i+1<argc) options.items_path=argv[++i];
             else if (arg=="--assets" && i+1<argc) options.assets_path=argv[++i];
             else if (arg=="--data" && i+1<argc) options.data_dir=argv[++i];
@@ -362,6 +363,13 @@ int main(int argc, char** argv) {
         side::configure(items);
         if(side::verify_catalog(items.names)) throw std::runtime_error("Side-system item ids do not match the catalog");
         if(families::verify_catalog(items.names)) throw std::runtime_error("Tile-family item ids do not match the catalog");
+        if(cooking::verify_catalog(items.names) || spirit_storage::verify_catalog(items.names) || steam::verify_catalog(items.names)) throw std::runtime_error("Cooking or steam item ids do not match the catalog");
+        if(challenge_timer::verify_catalog(items.names)) throw std::runtime_error("Challenge item ids do not match the catalog");
+        if(item_effects::verify_catalog(items.names)) throw std::runtime_error("Item effect ids do not match the catalog");
+        if(growch::verify_catalog(items.names)) throw std::runtime_error("Growch item ids do not match the catalog");
+        gameplay::World::holiday_splice=growch::splice_problem;
+        if(consumable_items::verify_catalog(items.names)) throw std::runtime_error("Consumable item ids do not match the catalog");
+        cooking::configure(items);
         log("Catalog v"+std::to_string(items.version)+" records="+std::to_string(items.count)
             +" hash="+std::to_string(items.checksum)+" recipes="+std::to_string(worlds.base.splice_recipes.size())
             +" clothing-mods="+std::to_string(character_state::grants.size())+"/"
@@ -463,11 +471,15 @@ int main(int argc, char** argv) {
             for(const auto& packet:growth.packets) for(const auto& player:room.players)
                 if(player.first->state==ENET_PEER_STATE_CONNECTED) send_bytes(player.first,packet);
             if(!growth.packets.empty()) room.dirty=true;
+            growch::tick_world();
+            challenge_timer::tick(now); // before the respawn, which clears the death
             tick_respawns(now);
             playmod_manager::tick(now);
         }
         side::tick(now);
         families::tick(now);
+        cooking::tick(now);
+        steam::tick(now);
         for(auto& [peer,session]:sessions) {
             if(session.phase!=Phase::world || peer->state!=ENET_PEER_STATE_CONNECTED) continue;
             auto& ping=pings[peer];

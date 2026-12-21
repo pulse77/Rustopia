@@ -4,7 +4,7 @@
 // Commands that require the server directory, as opposed to a single inventory.
 static bool server_command(ENetPeer* peer, Session& s, const std::string& text) {
     using V=wire::Variant;
-    if(side::command(peer,s,text)) return true;
+    if(growch_command(peer,s,text) || side::command(peer,s,text)) return true;
     std::istringstream in(text);
     std::string command, arg, trailing;
     in>>command>>arg;

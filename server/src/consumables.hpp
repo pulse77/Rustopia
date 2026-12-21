@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 #include <random>
+#include "throw_packets.hpp"
 
 // Consumables: gConsumables (initializer @00475430) dispatched by
 // GameWorld::OnUseConsumableItem @005bf910, which did not decompile; rules come
@@ -9,9 +10,15 @@
 // (eggs, tomato, ectoplasm, avocado, war balloons, wolf whistle, Fenrir),
 // Antidote, Flipping Coin, type-3 food and the combine types 1, 8 and 10.
 // consumable_effects.hpp adds Experience Potion, Birth Certificate, blasts,
-// paint and hair dye.
+// paint and hair dye; consumable_items.hpp the use gates and the remaining
+// type-0 and type-6 items.
 // Grow sprays (type 4) and the Water Bucket stay in gameplay.hpp.
 namespace consumable_effects { inline bool use(ENetPeer*,Session&,uint16_t,int,int); }
+namespace consumable_items {
+inline bool use(ENetPeer*,Session&,uint16_t,int,int);
+inline bool handle_text(ENetPeer*,Session&,const std::map<std::string,std::string>&);
+inline void maybe_prize(ENetPeer*,Session&,uint16_t);
+}
 namespace consumables {
 using playmods::Consumable;
 inline std::map<uint16_t,const Consumable*> table;
@@ -121,6 +128,7 @@ inline bool handle(ENetPeer* peer,Session& s,uint32_t item,int x,int y) {
     if(item>65535 || !table.count(uint16_t(item))) return false;
     const float dx=(s.x+10)-(x*32+16), dy=(s.y+15)-(y*32+16);
     if(x<0 || y<0 || x>=100 || y>=60 || std::sqrt(dx*dx+dy*dy)/32>10.5f) return false;
+    if(consumable_items::use(peer,s,uint16_t(item),x,y)) return true;
     if(consumable_effects::use(peer,s,uint16_t(item),x,y)) return true;
     if(!implemented(*table.at(uint16_t(item)))) return false;
     static std::mt19937 rng{std::random_device{}()};
@@ -141,8 +149,14 @@ inline bool handle(ENetPeer* peer,Session& s,uint32_t item,int x,int y) {
         if(!e.bubble.empty() && e.holder)
             for(const auto& [other,player]:room().players) if(other->state==ENET_PEER_STATE_CONNECTED)
                 call(other,{V::str("OnTalkBubble"),V::sint(int32_t(e.holder->id)),V::str(e.bubble),V::sint(0),V::sint(0)});
+        if(table.at(uint16_t(item))->type==3 && e.holder) { // food, 005c1100..005c1219
+            playmod_manager::play(*e.holder,"audio/eat.wav");
+            const auto packet=throws::throw_at_player(s.id,e.holder->id,uint16_t(item),1);
+            for(const auto& [other,player]:room().players) if(other->state==ENET_PEER_STATE_CONNECTED) send_bytes(other,packet);
+        }
         gain_xp(peer,s,e.consumed*(playmod_manager::has(s,190)?3:1));
         achievements::record(peer,s,achievements::consumed,e.consumed);
+        consumable_items::maybe_prize(peer,s,uint16_t(item)); // Wasabi Peas
         log("CONSUMABLE item="+std::to_string(item)+" count="+std::to_string(e.consumed)
             +" holder="+std::to_string(e.holder?e.holder->id:s.id));
     } else if(!e.bubble.empty() && e.holder && holder_peer) {

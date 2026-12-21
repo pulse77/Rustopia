@@ -16,11 +16,21 @@ inline void after_result(ENetPeer*,Session&,const gameplay::Result&);
 inline void on_join(Session&);
 inline void configure(const std::vector<std::string>&);
 }
+namespace quests {
+inline void configure(const wire::Items&);
+inline bool open(ENetPeer*,Session&,int,int,int);
+inline bool reply(ENetPeer*,Session&,int,const std::string&,size_t);
+inline void earn(ENetPeer*,Session&,unsigned,int64_t);
+inline void on_join(ENetPeer*,Session&);
+inline void after_result(ENetPeer*,Session&,const gameplay::Result&);
+inline std::string dropped();
+}
 inline unsigned life_goals_count();
 inline bool life_goals_usable(unsigned);
 namespace progress {
 inline void configure(const wire::Items& items) {
     life_goals::configure(items.names);
+    quests::configure(items);
     consumables::configure(items.names);
     achievements::configure(items.names);
     store::configure(items);
@@ -36,7 +46,7 @@ inline std::string dropped() {
         if(!kept) out+=" store:"+std::string(product.code);
     }
     for(unsigned i=0;i<life_goals_count();++i) if(!life_goals_usable(i)) out+=" goal:"+std::to_string(i);
-    return out;
+    return out+quests::dropped();
 }
 // Gem gains: achievement event 3 (balance after a gain, GameClient::ModGems
 // @005348a0) and the daily Gem Bonus.
@@ -64,11 +74,13 @@ inline void after_result(ENetPeer* peer,Session& s,const gameplay::Result& r) {
     gems(peer,s,r.gems);
     achievements::record(peer,s,achievements::level,s.level);
     life_goals::after_result(peer,s,r);
+    quests::after_result(peer,s,r);
 }
 // World entry: PlayModManager::OnEnterWorld @007f1a80 drops expired mods;
 // achievement event 9 counts the players in the world.
 inline void on_join(ENetPeer* peer,Session& s) {
     life_goals::on_join(s);
+    quests::on_join(peer,s); // GameWorld::AddClient @005a9f00: RetroactiveEpicQuests
     playmod_manager::apply(peer,s,playmod_manager::expire(s,gameplay::World::clock_ms()));
     const auto count=int64_t(room().players.size());
     for(const auto& [other,player]:room().players)
@@ -77,12 +89,20 @@ inline void on_join(ENetPeer* peer,Session& s) {
 // After a clothing change: a worn item may evict the weakest timed mod.
 inline void on_equip(ENetPeer* peer,Session& s) {
     playmod_manager::apply(peer,s,playmod_manager::fit(s,gameplay::World::clock_ms()));
+    // ToggleClothing @005667d0: Epic Quest 7, the Locke costume with an empty back slot.
+    const auto& c=s.clothing;
+    if(!c[6] && c[4]==2466 && c[1]==2472 && c[7]==2468 && c[0]==2470 && c[2]==2474) quests::epic(peer,s,7);
 }
+}
+namespace challenge_timer { inline bool reply(ENetPeer*,Session&,const std::map<std::string,std::string>&); }
+namespace progress {
 // Store requests and the Daily Bonus button of the wrench menu.
 inline bool handle_text(ENetPeer* peer,Session& s,const std::map<std::string,std::string>& f) {
     if(store::handle(peer,s,f)) return true;
     if(life_goals::handle_text(peer,s,f)) return true;
     if(consumable_effects::handle_text(peer,s,f)) return true;
+    if(consumable_items::handle_text(peer,s,f)) return true;
+    if(challenge_timer::reply(peer,s,f)) return true;
     if(s.phase==Phase::world && field(f,"action")=="dialog_return" && field(f,"dialog_name")=="popup"
        && field(f,"buttonClicked")=="bonus") {
         call(peer,{wire::Variant::str("OnDialogRequest"),wire::Variant::str(daily_bonus::dialog(s))});
@@ -92,3 +112,4 @@ inline bool handle_text(ENetPeer* peer,Session& s,const std::map<std::string,std
 }
 } // namespace progress
 #include "life_goals.hpp"
+#include "quests.hpp"
