@@ -234,6 +234,8 @@ static bool player_command(ENetPeer* peer, Session& s, const std::string& text) 
         static const std::set<std::string> filtered={"/no","/fp","/idk","/fold","/rolleyes","/furious","/dance"};
         if(filtered.count(emote->second) && session_rules::spam(s,1.0)) return true;
         side_emoted(s,emote->second);
+        // La Vida De La Fiesta: dancing with the guitar and the sombrero, ProcessSlashCommand @0055b206.
+        if(emote->second=="/dance" && s.clothing[5]==0x622 && s.clothing[0]==0x2c6) late::credit(s,64,1,true);
         for(const auto& [other,player]:room().players) if(other->state==ENET_PEER_STATE_CONNECTED && !player->ignored.count(s.id))
             call_target(other,s.id,{wire::Variant::str("OnAction"),wire::Variant::str(emote->second)});
         return true;

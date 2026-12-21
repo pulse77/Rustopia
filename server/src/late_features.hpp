@@ -233,8 +233,6 @@ inline uint16_t splice(gameplay::World& g,gameplay::Result& r,uint16_t a,uint16_
 inline bool tile_action(ENetPeer*,Session&,uint32_t,int,int) { return false; }
 inline bool command(ENetPeer* peer,Session& s,const std::string& text) {
     const auto low=side::lower(text);
-    // La Vida De La Fiesta: /dance with the guitar and the sombrero, ProcessSlashCommand @0055b206.
-    if(low=="/dance" && s.clothing[5]==0x622 && s.clothing[0]==0x2c6) credit(s,64,1,true);
     if(low=="/sdb" || low.rfind("/sdb ",0)==0) { sdb_open(peer,s); return true; }
     if(low=="/rules") { rules(peer); return true; }
     return false;
