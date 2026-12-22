@@ -76,6 +76,13 @@ you find one, and delete it when it is fixed.
   them. Missing: arrow targets other than tiles, emoticons in NPC lines, closing the chat on
   `OnShowDialogMessage`. Read, not ported: `OnPartyUIUpdate` (health bars of a dungeon party). Read in 5.43
   only or assumed: arrow target codes and picture, NPC fade order.
+- **Items that act on others, and dances** (`area_items.rs`): Conquest's Helm, Howling Pineapple Crown,
+  Royal Mean Machine, both marching batons, the instruments' dances, the maracas, loud items' waves,
+  the Mirage Platform's sizes and the flag pole slide were read in 5.63. Read in 5.43 only: the music
+  punch starting a dance, the slide's arms, the Funhouse Mirror, The Fattenator, the sizes set by state
+  bits and how fast a size changes. Missing: the notes 0x172 and 0x173, dance music, the wave of the
+  baton arm, a baton holder sliding on ice, and the slide's hidden arm. What an item does to a second
+  player has unit tests only.
 - **Daily Reward and hidden menus** (`daily_reward.rs`): the reward screen, its countdown and what the
   claim and reset buttons send were read in 5.63, as was the tutorial mode of `OnHideMenusRequest`.
   `OnAchievementCompleted` shows nothing in 5.63. Read in 5.43 only: the countdown's font and which
@@ -206,7 +213,6 @@ you find one, and delete it when it is fixed.
   - types whose effect is a `ParticleV2` emitter: 86, 89, 90, 94, 99, 106, 108, 121, the special
     bows of type 4, 157, 168 and most types above 105, which get at most a pose and sound. 97
     gets only the muzzle flash as well;
-  - the dance pose of the music punch (18);
   - the pet's boxing arm for pet punch (7) in the world;
   - particle 0x166;
   - the Rayman, star fighter and transformation punches;

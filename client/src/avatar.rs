@@ -88,6 +88,8 @@ pub struct Player {
     pub gear: crate::clothing_particles::Gear,
     pub body: crate::body_effects::State,
     pub styles: crate::avatar_styles::State,
+    /// Items of nearby players, dances and the avatar's size.
+    pub area: crate::area_items::State,
     /// Settings the server sends for customisable items.
     pub custom: crate::custom_items::State,
     /// Wings shown by an airborne jump, until the avatar lands.
@@ -550,6 +552,7 @@ impl Player {
             gear: Default::default(),
             body: Default::default(),
             styles: Default::default(),
+            area: Default::default(),
             custom: Default::default(),
             jump_wings: 0,
             jump_held: false,
@@ -1225,6 +1228,8 @@ impl Player {
                 let reduced = wet || center.is_some_and(|t| t.foreground == 0x1f10);
                 let floaty = jammed || center.is_some_and(|t| t.foreground == 0x1a5c);
                 let previous_ground = self.grounded;
+                let foreground = center.map_or(0, |t| t.foreground);
+                crate::area_items::fall_over(self, foreground, wet);
                 self.cross_water(wet, dt);
                 self.footing.enter_water(wet, previous_ground, &self.clothing, dt);
                 // ProcessFloor (5.63 1405176f0, 5.43 140b83960).
@@ -1685,7 +1690,9 @@ impl Player {
         }
         self.pose.hand_open = self.effects.hand_active();
         let before = (self.pose.body_frame, self.pose.angles);
+        let dance = crate::area_items::before(self, dt);
         self.pose.update(grounded, vx, vy, dt);
+        crate::area_items::after(self, &dance, dt);
         let mut styles = std::mem::take(&mut self.styles);
         styles.update(self, styles.pve, self.pose.clock, dt);
         if let Some(file) = styles.take_sound() {

@@ -2298,12 +2298,16 @@ impl Layer {
         self
     }
     /// Drawn smaller toward a point, as a whole avatar is.
-    pub fn shrunk(mut self, point: [f32; 2], scale: f32) -> Self {
-        let shrink = |p: [f32; 2]| [0, 1].map(|i| point[i] + (p[i] - point[i]) * scale);
+    pub fn shrunk(self, point: [f32; 2], scale: f32) -> Self {
+        self.resized(point, [scale; 2])
+    }
+    /// Another width and height about `point`.
+    pub fn resized(mut self, point: [f32; 2], scale: [f32; 2]) -> Self {
+        let shrink = |p: [f32; 2]| [0, 1].map(|i| point[i] + (p[i] - point[i]) * scale[i]);
         self.at = shrink(self.at);
         self.line = self.line.map(shrink);
-        self.scale = self.scale.map(|v| v * scale);
-        self.pivot = self.pivot.map(|v| v * scale);
+        self.scale = [0, 1].map(|i| self.scale[i] * scale[i]);
+        self.pivot = [0, 1].map(|i| self.pivot[i] * scale[i]);
         self
     }
     /// Source, destination, angle, mirror and pivot of the sprite on the canvas.

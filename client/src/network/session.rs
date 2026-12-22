@@ -2813,7 +2813,7 @@ impl Session {
                     EmoteEffect::Splash(at) => self.avatars.effects.emit_splash(at, 270.),
                     EmoteEffect::Particle { kind, point: [x, y], angle, scale } if !player.invisible => {
                         let at = [center + x, bottom + y];
-                        if matches!(kind, 0xce | 0xdb) {
+                        if matches!(kind, 0xce | 0xdb | 0x16 | 0x17 | 0xa3 | 0x172 | 0x173) {
                             let add = crate::particles::Add { angle, value: scale, ..Default::default() };
                             self.avatars.effects.native.add(kind, at, add);
                         } else {
@@ -2838,7 +2838,9 @@ impl Session {
             let mut shots = Vec::new();
             if player.pose.interaction.as_mut().is_some_and(|a| !a.build && !std::mem::replace(&mut a.begun, true)) {
                 shots = crate::weapon_punch::begin(player, items, &mut effects.native.rand, now_ms);
+                crate::area_items::punched(player);
             }
+            crate::area_items::resize(player, world, tick);
             shots.extend(crate::weapon_punch::update(player, &mut effects.native.rand, dt));
             for crate::weapon_punch::Shot { kind, at, add } in shots {
                 let puff = crate::pets::Puff { kind, at, angle: add.angle, value: add.value, value2: add.value2 };
@@ -2918,6 +2920,7 @@ impl Session {
             }
         }
         crate::body_effects::update_dances(&mut self.avatars.actors, items, tick);
+        crate::area_items::update(&mut self.avatars.actors, items, tick);
         self.avatars.update_passages(world, items, now);
         let reply = self.avatars.update_pet_battles(dt, now);
         self.pet_battle_reply(reply, now);

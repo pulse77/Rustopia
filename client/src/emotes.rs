@@ -421,6 +421,12 @@ impl PlayerAnimation {
             self.enter_walk();
             return;
         }
+        if matches!(emote, Emote::Dance | Emote::Floss)
+            && let Some(instrument) = self.instrument
+            && self.play(instrument, emote, dt)
+        {
+            return;
+        }
         match emote {
             Emote::Wave => self.wave(dt),
             Emote::Dance => self.dance(dt),
@@ -896,7 +902,7 @@ impl PlayerAnimation {
 
     /// 5.43 UpdateDanceMarch 140a6b7d0 without dance items: arms swing 250/-15 at 384°/s
     /// while the feet step at 12/s.
-    fn march(&mut self, dt: f32) {
+    pub(crate) fn march(&mut self, dt: f32) {
         self.body_frame = 0;
         let targets = if self.phase == 0 { [250., -15.] } else { [-15., 250.] };
         self.turn(targets, [dt * 384.; 2]);

@@ -1,4 +1,5 @@
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
+mod area_items;
 mod assets;
 mod avatar;
 mod avatar_animation;

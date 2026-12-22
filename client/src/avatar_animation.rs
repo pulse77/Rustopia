@@ -88,6 +88,10 @@ pub struct PlayerAnimation {
     pub(crate) fish_tile: Option<([f32; 2], bool)>,
     /// Colours the server sends in game packet 20; they survive respawning.
     pub appearance: Appearance,
+    /// The instrument in the hand, which has a dance of its own.
+    pub(crate) instrument: Option<crate::area_items::Instrument>,
+    /// How tall the avatar is drawn; notes come from that height.
+    pub(crate) height: f32,
 }
 
 /// 5.43 NetAvatar::OnSetCharacterState (Net/NetAvatar.c:18053): packet 20 `x` (+0x2c) is the

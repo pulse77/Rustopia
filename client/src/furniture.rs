@@ -691,6 +691,15 @@ pub(crate) fn layers<'a>(
         }
     } else {
         let styles = &player.styles;
+        let size = crate::area_items::scale(player);
+        if size != [1.; 2] {
+            for layer in &mut result {
+                layer.anchor = crate::area_items::place(player, layer.anchor, feet);
+                layer.scale = [0, 1].map(|i| layer.scale[i] * size[i]);
+                layer.pivot_offset = [0, 1].map(|i| layer.pivot_offset[i] * size[i]);
+                layer.custom = layer.custom.map(|own| own.resized(feet, size));
+            }
+        }
         let scale = styles.scale();
         if scale != 1. {
             for layer in &mut result {
