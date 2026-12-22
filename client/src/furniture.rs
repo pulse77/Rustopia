@@ -289,7 +289,10 @@ fn pose(player: &Player) -> Pose {
         return Pose::Pineapple;
     }
     // Enchanted robes, the rock and the goblin masks draw their own figure (`body_effects.rs`).
-    if player.dead || crate::body_effects::whole_figure(player).is_some() {
+    if player.dead
+        || crate::body_effects::whole_figure(player).is_some()
+        || crate::transformations::form(player).is_some()
+    {
         return Pose::Ordinary;
     }
     let asleep = sleeping_on_bed(player);

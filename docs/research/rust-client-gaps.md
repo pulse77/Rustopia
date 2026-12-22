@@ -80,9 +80,18 @@ you find one, and delete it when it is fixed.
   Royal Mean Machine, both marching batons, the instruments' dances, the maracas, loud items' waves,
   the Mirage Platform's sizes and the flag pole slide were read in 5.63. Read in 5.43 only: the music
   punch starting a dance, the slide's arms, the Funhouse Mirror, The Fattenator, the sizes set by state
-  bits and how fast a size changes. Missing: the notes 0x172 and 0x173, dance music, the wave of the
+  bits and how fast a size changes. Missing: dance music, the wave of the
   baton arm, a baton holder sliding on ice, and the slide's hidden arm. What an item does to a second
   player has unit tests only.
+- **Transformations and rides** (`transformations.rs`): the Growformer robot, Winter Bot set, Diamond
+  Dust, Fox Spirit, Mystic Tonfas, Dragon Masks, pirate ship, cardboard box, Nightking's Capes and Snow
+  Leopard Tail. The arm poses for cars, horses, boards, big guns and the like were recorded by running
+  the 5.63 code. Read in 5.43 only: the robot's 900 ms change, most change sounds, the fox crystals'
+  return, when the box shows, the ship's rear hull and lift, and which item wins when two set the arms.
+  Missing: the ParticleV2 puffs and trails, the Enlightenment and Gatotkaca sets, Superstar Shades'
+  flash (9250), carrying an egg, the arm spin of 7350 and 9742, and the resting place of balls 6308 and
+  4278. Assumed: horse 8356's idle pose. Server note: most changes need state bits our server was not
+  checked for, so they have unit tests only.
 - **Daily Reward and hidden menus** (`daily_reward.rs`): the reward screen, its countdown and what the
   claim and reset buttons send were read in 5.63, as was the tutorial mode of `OnHideMenusRequest`.
   `OnAchievementCompleted` shows nothing in 5.63. Read in 5.43 only: the countdown's font and which
@@ -173,8 +182,8 @@ you find one, and delete it when it is fixed.
   sparks, the airlock death and the Dance Master were read in 5.63. Read in 5.43 only: that tile 6398
   starts the airlock death, and the dance music's file. Missing: holiday pineapples (the client does
   not know the active holiday), the face alone when "no body" is set on such a figure, stopping the
-  dance music when leaving a world, the Tactical Device (10048), Diamond Dust's mannequin, the static
-  beach ball and the Snow Leopard's tail. Our own reading: each dance item uses its own reach; 5.43
+  dance music when leaving a world, Diamond Dust's mannequin and the static
+  beach ball. Our own reading: each dance item uses its own reach; 5.43
   swaps one. Seen in the Rust client: both goblins, a circling ghost, the folded star fighter, the
   Riding Firefly and the thruster boots; the rest has unit tests only. The Sprite's Robe was only worn
   under a goblin mask, so its figure was not seen. Server note: the airlock (6398) could not be placed
@@ -302,7 +311,6 @@ you find one, and delete it when it is fixed.
 - **Particles** ([particles.md](particles.md)): many types are not ported. Among them:
   - 0x84 and 0x94 follow the body's lift (`m_adjustedPartOffset`), but not its clothing and
     sitting parts (items 0x6f4 and 0x1cd8, the star fighter, chairs);
-  - the trumpet and bongo notes 0x172 and 0x173;
   - ParticleV2 emitters (`AddEmitter`, `OnParticleEffectV2` types other than the balloon
     splashes 1-5, including the turkey NPCs' 0x80, 0x222, 0x223, 0xb2 and 0xdf). **Parked on
     2026-12-22** before any client code: [parked-particle-v2.md](parked-particle-v2.md).

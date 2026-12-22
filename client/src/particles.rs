@@ -224,7 +224,8 @@ const SINGLE: &[i32] = &[
     0x17b, 0x17c, 0x17d, 0x17f, 0x182, 0x187, 0x188, 0x189, //
     0xfe, //
     // Notes, planes, suction, popcorn and the like.
-    0x4a, 0x4b, 0x4c, 0x7f, 0xbf, 0xc6, 0xce, 0xd0, 0xdb, 0xdc, 0xe0, 0xef, 0xf0, 0x107, 0x184,
+    0x4a, 0x4b, 0x4c, 0x7f, 0xbf, 0xc6, 0xce, 0xd0, 0xdb, 0xdc, 0xe0, 0xef, 0xf0, 0x107, 0x172, 0x173,
+    0x184,
 ];
 /// Beams stretch from their start to the target; the particle's middle is what is drawn.
 const BEAMS: [i32; 16] =
@@ -669,13 +670,18 @@ impl Particles {
                 p.value = 6.;
                 p.hit = arg.value as i32;
             }
-            0x4a | 0x4b | 0x4c | 0xe0 | 0x107 | 0x184 => {
+            0x4a | 0x4b | 0x4c | 0xe0 | 0x107 | 0x172 | 0x173 | 0x184 => {
                 p.life = 2.;
                 p.frame = rand.int(0, 2);
                 p.value = 2.;
                 p.angle = rand.float(-10., 10.);
                 p.value2 = rand.float(-60., 60.);
                 p.vel = [rand.float(-16., 16.), rand.float(-25., -15.)];
+                // 140844f4a: trumpet and bongo notes come in two
+                // colours. The picture is yellow, so they look red and green.
+                if matches!(kind, 0x172 | 0x173) {
+                    p.hit = rand.int(1, 3);
+                }
             }
             // The caller gives the pet's own position.
             0x7f => {
@@ -1525,7 +1531,7 @@ impl Particles {
                     p.value2 = p.life;
                 }
             }
-            0x4a | 0x4b | 0x4c | 0xe0 | 0x107 | 0x184 => {
+            0x4a | 0x4b | 0x4c | 0xe0 | 0x107 | 0x172 | 0x173 | 0x184 => {
                 p.value -= dt;
                 p.angle = (p.angle + dt * 0.5 * p.value2).rem_euclid(360.);
             }
@@ -2316,7 +2322,7 @@ impl Particles {
             0xb => ([3, 1], 1., p.value, true),
             0xd => ([15, 0], 1., p.life.min(2. - p.life) * 10., false),
             0x11 | 0xdc => ([4, 1], 1., p.life.min(0.7), false),
-            0x4a | 0x4b | 0x4c | 0xe0 | 0x107 | 0x184 => ([10 + frame, 1], p.value, p.life * 0.5, false),
+            0x4a | 0x4b | 0x4c | 0xe0 | 0x107 | 0x172 | 0x173 | 0x184 => ([10 + frame, 1], p.value, p.life * 0.5, false),
             // Drawn as a pet: see `shadows`.
             0x7f => return None,
             0xbf if p.frame == 2 => ([6, 10], 1., p.value, false),
@@ -2576,6 +2582,7 @@ impl Particles {
             0x4a | 0x184 => Some([0; 3]),
             0x4b => Some([0, 255, 0]),
             0xe0 | 0x107 => Some([255, 255, 0]),
+            0x172 | 0x173 => Some(if p.hit == 1 { [255, 0, 255] } else { [0, 255, 255] }),
             _ => None,
         };
         if let Some([r, g, b]) = rgb {

@@ -288,6 +288,7 @@ pub(crate) fn figure_layers<'a>(
         effects::hover(&player.looks(), ms)
             + crate::clothing_classes::lift(player, ms)
             + crate::hand_classes::lift(player, ms)
+            + crate::transformations::lift(player, ms)
     } else {
         0.
     };
@@ -300,6 +301,7 @@ pub(crate) fn figure_layers<'a>(
         crate::clothing_classes::replaces(player, slot)
             || crate::hand_classes::worn_replaces(player, slot)
             || crate::custom_items::replaces(player, slot)
+            || crate::transformations::replaces(player, slot)
             || matches!((slot, player.looks()[slot]), (3, 10666) | (1, 10810))
     };
     let angles = crate::hand_classes::arm_angles(player, wardrobe.arms(player.pose.angles));
@@ -348,6 +350,8 @@ pub(crate) fn figure_layers<'a>(
                 result.extend(crate::hand_classes::worn_layers(list, player, fig).into_iter().map(Layer::from));
                 result.extend(crate::custom_items::layers(list, player, db, fig, fx).into_iter().map(Layer::from));
                 styled(result, list, player, fig);
+                let formed = crate::transformations::layers(list, player, &player.forms, fig);
+                result.extend(formed.into_iter().map(Layer::from));
             }
         }
     };
@@ -371,6 +375,9 @@ pub(crate) fn figure_layers<'a>(
     }
     if whole {
         if let Some(drawn) = crate::body_effects::whole(player, figure) {
+            return drawn.into_iter().map(Layer::from).collect();
+        }
+        if let Some(drawn) = crate::transformations::whole(player, &player.forms, figure) {
             return drawn.into_iter().map(Layer::from).collect();
         }
         if crate::body_effects::fighter_hides_body(player) {
@@ -497,7 +504,8 @@ pub(crate) fn figure_layers<'a>(
     // index. 14027d68c selects which materials have a second colored cell.
     // The balloon tint replaces the back sleeve's colours (5.63 14040936b, 140409560) and
     // combines with the front one's (5.43 RenderArmAndSleeve 140a78530).
-    let armless = whole && effects::hides_arms(player, db);
+    let armless = whole
+        && (effects::hides_arms(player, db) || crate::transformations::hides_arms(player, &player.forms));
     let mut no_arms = if whole { crate::hand_classes::no_arms(player) } else { [false; 2] };
     no_arms[1] |= whole && crate::custom_items::hides_front_arm(player, ms);
     let push_arm = |result: &mut Vec<Layer<'a>>, arm: Layer<'a>, front: bool| {
@@ -841,6 +849,15 @@ pub(crate) fn figure_layers<'a>(
     // chest item. Mount and vehicle shoe special cases are not reproduced.
     let in_front = |id: u16| db.records.get(id as usize).is_some_and(|item| id != 0 && item.flags & 0x2000 != 0);
     let shoes_in_front = in_front(player.looks()[3]);
+    // The cardboard box shows only the shoes, itself, the front arm and what is in front.
+    let boxed = whole && crate::transformations::stealth(player);
+    if boxed {
+        result.clear();
+        push_shoes(&mut result);
+        own(&mut result, "RenderShoes");
+        result.push(crate::transformations::stealth_box(player, figure).into());
+    }
+    let kept = result.len();
     if !shoes_in_front {
         push_shoes(&mut result);
         own(&mut result, "RenderShoes");
@@ -923,6 +940,9 @@ pub(crate) fn figure_layers<'a>(
     if chest_in_front {
         put(&mut result, 8, wearable(8));
         own(&mut result, "RenderChestItem");
+    }
+    if boxed {
+        result.truncate(kept);
     }
     if !no_arms && !hidden(part::FRONT_ARM) {
         // 5.63 RenderFrontArm `140410e90`: shaking the head draws the back arm here first.

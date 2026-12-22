@@ -231,3 +231,22 @@ fn the_ghost_machine_sucks_from_higher_than_the_jar() {
         assert!((32. ..=144.).contains(&up) && (dot.pos[0] - AT[0]).abs() <= up * 211.2 / 288. + 0.01);
     }
 }
+
+#[test]
+fn trumpet_and_bongo_notes_are_silent_and_come_in_two_colours() {
+    let db = crate::hazards::tests::database(5667);
+    for kind in [0x172, 0x173] {
+        let mut p = Particles::default();
+        let mut tints = std::collections::BTreeSet::new();
+        for _ in 0..40 {
+            assert!(p.add(kind, AT, Add::default()));
+        }
+        for note in p.iter() {
+            let look = p.look(note, &db).unwrap();
+            assert!(matches!(look.cell, [10 | 11, 1]) && look.size == [2.; 2]);
+            tints.insert(look.tint);
+        }
+        assert_eq!(tints.into_iter().collect::<Vec<_>>(), [[0, 255, 255, 255], [255, 0, 255, 255]]);
+        assert!(p.music.is_empty() && p.sounds.is_empty());
+    }
+}

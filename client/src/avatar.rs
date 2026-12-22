@@ -88,6 +88,8 @@ pub struct Player {
     pub gear: crate::clothing_particles::Gear,
     pub body: crate::body_effects::State,
     pub styles: crate::avatar_styles::State,
+    /// Items that change the wearer into something else.
+    pub forms: crate::transformations::State,
     /// Items of nearby players, dances and the avatar's size.
     pub area: crate::area_items::State,
     /// Settings the server sends for customisable items.
@@ -552,6 +554,7 @@ impl Player {
             gear: Default::default(),
             body: Default::default(),
             styles: Default::default(),
+            forms: Default::default(),
             area: Default::default(),
             custom: Default::default(),
             jump_wings: 0,
@@ -1707,6 +1710,7 @@ impl Player {
         if crate::custom_items::stops_walk(self) {
             self.pose.bob = [0.; 2];
         }
+        crate::transformations::update(self, before.1, dt);
         let looks = self.looks();
         self.effects.update(&looks, self.motion(), self.feet(), self.size, dt);
         let wearer = crate::clothing_particles::Wearer::of(self);
