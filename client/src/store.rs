@@ -111,6 +111,8 @@ pub enum Click {
     Shown,
     Dialog(String),
     Url(String),
+    /// Ask the server for this page.
+    Page(String),
     None,
 }
 
@@ -218,6 +220,10 @@ impl Store {
         paths.dedup();
         paths
     }
+    /// The page a tab asks the server for.
+    pub fn tab_page(&self, index: usize) -> Option<&str> {
+        self.tabs.get(index).map(|tab| page_name(&tab.code).unwrap_or(&tab.code))
+    }
     /// StoreMenuOnSelect 1407b68b0.
     pub fn click(&mut self, index: usize) -> Click {
         if matches!(self.entries.get(index), Some(Entry::Product(_))) {
@@ -225,7 +231,9 @@ impl Store {
         }
         match self.entries.get(index) {
             Some(Entry::Product(p)) => {
-                if let Some(name) = dialog_name(&p.description) {
+                if let Some(page) = page_name(&p.code) {
+                    Click::Page(page.into())
+                } else if let Some(name) = dialog_name(&p.description) {
                     Click::Dialog(name.into())
                 } else if is_url(&p.description) {
                     Click::Url(p.description.clone())
@@ -298,6 +306,12 @@ impl Product {
             disabled_time: at(22).into(),
         }
     }
+}
+
+/// Codes with `_menu` name a page. StoreMenuOnSelect (1407b68b0) sends the part before it; the
+/// live server takes the whole code for a purchase of an unknown item.
+fn page_name(code: &str) -> Option<&str> {
+    code.find("_menu").map(|end| &code[..end])
 }
 
 /// "Purchase Unsuccessful." for the refusals OnStoreGotResultFromServer looks for.

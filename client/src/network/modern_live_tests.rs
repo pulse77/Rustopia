@@ -523,11 +523,15 @@ fn modern559_live_private_fixture_gameplay() {
     wait(&mut c, "store", |s| {
         s.dialog.as_ref().is_some_and(|d| d.store)
     });
-    c.session.browse_store("locks").unwrap();
-    c.poll();
-    std::thread::sleep(Duration::from_millis(150));
-    c.poll();
-    assert!(c.session.dialog.as_ref().is_some_and(|d| d.store));
+    let locks = c.session.dialog.as_ref().and_then(|d| d.shop.as_ref()).unwrap().tab_page(1).unwrap().to_owned();
+    assert_eq!(locks, "locks");
+    c.session.browse_store(&locks).unwrap();
+    wait(&mut c, "locks page", |s| {
+        s.dialog.as_ref().and_then(|d| d.shop.as_ref()).is_some_and(|shop| {
+            shop.result.is_none()
+                && shop.entries.iter().any(|e| matches!(e, crate::store::Entry::Product(p) if p.code == "small_lock"))
+        })
+    });
     // Breaking a block has a 1 in 20 chance of a bonus gem, so 25 is only the minimum.
     let gems = c.session.gems;
     assert!(gems >= 25);

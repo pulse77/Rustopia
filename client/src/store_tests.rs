@@ -181,3 +181,13 @@ fn captured_shops_for_comparison() {
         c.write_png(&out.join(format!("shop-{name}-popup.png"))).unwrap();
     }
 }
+
+#[test]
+fn tabs_and_page_buttons_ask_for_the_page_without_its_suffix() {
+    let page = format!("{PAGE}add_button|weather_menu|Weather|sheet.rttex|x|1|1|0|0|||-1|-1||-1|-1||1||||||0|0|CustomParams:|\n");
+    let mut store = Store::parse(&page);
+    assert_eq!((store.tab_page(0), store.tab_page(1), store.tab_page(2)), (Some("main"), Some("locks"), None));
+    let last = store.entries.len() - 1;
+    assert_eq!(store.click(last), Click::Page("weather".into()));
+    assert!(!store.popup_open());
+}

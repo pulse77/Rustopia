@@ -1185,9 +1185,9 @@ impl Client {
                 }
             }
             Action::StoreTab(index) => {
-                let code = self.shop().and_then(|s| s.tabs.get(index)).map(|t| t.code.clone());
-                if let (Some(code), Some(c)) = (code, &mut self.connection) {
-                    self.message = c.session.browse_store(&code).err();
+                let page = self.shop().and_then(|s| s.tab_page(index)).map(str::to_owned);
+                if let (Some(page), Some(c)) = (page, &mut self.connection) {
+                    self.message = c.session.browse_store(&page).err();
                 }
             }
             Action::StoreItem(index) => {
@@ -1196,6 +1196,11 @@ impl Client {
                     Some(crate::store::Click::Dialog(name)) => {
                         if let Some(c) = &mut self.connection {
                             self.message = c.session.store_dialog(&name).err();
+                        }
+                    }
+                    Some(crate::store::Click::Page(page)) => {
+                        if let Some(c) = &mut self.connection {
+                            self.message = c.session.browse_store(&page).err();
                         }
                     }
                     // Money purchases stay outside the game: offer the page, never pay.
