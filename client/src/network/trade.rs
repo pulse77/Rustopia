@@ -89,6 +89,23 @@ impl Session {
         self.trade.is_some()
     }
 
+    /// The open trade, for scripts.
+    pub(crate) fn trade_json(&self) -> Option<serde_json::Value> {
+        let side = |offer: &Offer| {
+            let items: Vec<_> = offer
+                .slots
+                .iter()
+                .map(|(item, amount)| serde_json::json!({ "item": item, "amount": amount }))
+                .collect();
+            serde_json::json!({ "items": items, "locked": offer.locked, "accepted": offer.accepted })
+        };
+        self.trade.as_ref().map(|t| {
+            serde_json::json!({
+                "partner": t.partner, "name": t.name, "mine": side(&t.mine), "theirs": side(&t.theirs),
+            })
+        })
+    }
+
     fn trade_notice(&mut self, msg: String) {
         self.interaction_hint = msg.clone();
         self.console.push_back(msg);

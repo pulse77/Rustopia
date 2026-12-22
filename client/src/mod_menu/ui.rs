@@ -25,11 +25,23 @@ pub enum Tab {
     Auto,
     Network,
     Debug,
+    #[cfg(feature = "lua")]
+    Lua,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 7] =
-        [Tab::Movement, Tab::Combat, Tab::Physics, Tab::Vision, Tab::Auto, Tab::Network, Tab::Debug];
+    pub const COUNT: usize = if cfg!(feature = "lua") { 8 } else { 7 };
+    pub const ALL: [Tab; Tab::COUNT] = [
+        Tab::Movement,
+        Tab::Combat,
+        Tab::Physics,
+        Tab::Vision,
+        Tab::Auto,
+        Tab::Network,
+        Tab::Debug,
+        #[cfg(feature = "lua")]
+        Tab::Lua,
+    ];
     pub fn label(self) -> &'static str {
         match self {
             Tab::Movement => "Move",
@@ -39,6 +51,8 @@ impl Tab {
             Tab::Auto => "Auto",
             Tab::Network => "Network",
             Tab::Debug => "Debug",
+            #[cfg(feature = "lua")]
+            Tab::Lua => "Lua",
         }
     }
     pub fn index(self) -> usize {
@@ -55,6 +69,8 @@ pub enum FieldId {
     Raw,
     Inject,
     TracePath,
+    #[cfg(feature = "lua")]
+    LuaLine,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -99,6 +115,18 @@ pub enum Cmd {
     PresetSave(u8),
     PresetLoad(u8),
     ResetAll,
+    #[cfg(feature = "lua")]
+    LuaToggle(usize),
+    #[cfg(feature = "lua")]
+    LuaAuto(usize),
+    #[cfg(feature = "lua")]
+    LuaLine,
+    #[cfg(feature = "lua")]
+    LuaStopAll,
+    #[cfg(feature = "lua")]
+    LuaFolder,
+    #[cfg(feature = "lua")]
+    LuaClear,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

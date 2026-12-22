@@ -43,6 +43,42 @@ pub enum Flag {
 }
 
 impl Flag {
+    pub const ALL: &'static [Flag] = &[
+        Flag::Fly,
+        Flag::Noclip,
+        Flag::InfiniteJumps,
+        Flag::IgnoreWater,
+        Flag::IgnoreSlippery,
+        Flag::IgnoreSticky,
+        Flag::IgnoreConveyors,
+        Flag::IgnoreReversed,
+        Flag::IgnoreFreeze,
+        Flag::Freecam,
+        Flag::GodMode,
+        Flag::AntiKnockback,
+        Flag::ReportHurt,
+        Flag::AntiBumpers,
+        Flag::AntiSprings,
+        Flag::Inspector,
+        Flag::CollisionView,
+        Flag::HazardView,
+        Flag::PlayerInfo,
+        Flag::ItemInfo,
+        Flag::EditRights,
+        Flag::Grid,
+        Flag::HideForeground,
+        Flag::HideBackground,
+        Flag::HideWeather,
+        Flag::Minimap,
+        Flag::PathView,
+        Flag::DesyncView,
+        Flag::AutoHarvest,
+        Flag::AutoFarm,
+        Flag::FarmMove,
+        Flag::CaptureTraffic,
+        Flag::HideMovement,
+        Flag::RecordLoop,
+    ];
     pub fn label(self) -> &'static str {
         match self {
             Flag::Fly => "Fly (arrows / WASD, S or Down to descend)",
@@ -147,7 +183,7 @@ pub struct Waypoint {
 }
 
 /// A slider.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Knob {
     FlySpeed,
     AirJumps,
@@ -215,6 +251,17 @@ impl Knob {
         Knob::BuildRange,
         Knob::PickupMargin,
     ];
+    /// Every slider that is not in `PHYSICS`.
+    pub const GENERAL: &'static [Knob] = &[
+        Knob::FlySpeed,
+        Knob::AirJumps,
+        Knob::PathSpeed,
+        Knob::FreecamSpeed,
+        Knob::TimeScale,
+        Knob::Latency,
+        Knob::Jitter,
+        Knob::Loss,
+    ];
     pub fn spec(self) -> KnobSpec {
         let (label, min, max, decimals) = match self {
             Knob::FlySpeed => ("Fly speed", 50., 3000., 0),
@@ -271,6 +318,8 @@ pub struct ModSettings {
     pub waypoints: BTreeMap<String, Vec<Waypoint>>,
     pub panel: [f32; 2],
     pub trace_path: String,
+    /// Lua scripts started with the client, by file name.
+    pub lua_autorun: BTreeSet<String>,
 }
 
 impl Default for ModSettings {
@@ -301,6 +350,7 @@ impl Default for ModSettings {
             waypoints: BTreeMap::new(),
             panel: [24., 96.],
             trace_path: "docs/evidence/parity-2994/native-trajectories.json".into(),
+            lua_autorun: BTreeSet::new(),
         }
     }
 }

@@ -256,6 +256,7 @@ impl Connection {
                     if let Some(log) = &mut self.traffic {
                         log.push(now, false, false, packet.data());
                     }
+                    self.session.observe_packet(false, packet.data());
                     if self.conditions.is_clear() && self.delayed_in.is_empty() {
                         self.session.receive(packet.data(), now)?;
                     } else {
@@ -367,6 +368,7 @@ impl Connection {
             if let Some(log) = &mut self.traffic {
                 log.push(now, true, false, &outgoing.bytes);
             }
+            self.session.observe_packet(true, &outgoing.bytes);
             if !outgoing.reliable && self.conditions.drops(&mut self.rng) {
                 continue;
             }

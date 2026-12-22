@@ -294,6 +294,40 @@ native replay tests run unchanged with the menu idle.
 
 Everything here applies immediately, on private servers and on live servers alike. Settings are saved to `%LOCALAPPDATA%\GrowtopiaRewrite\mods.json`.
 
+## Lua scripts
+
+The Lua tab of the F1 menu runs Luau scripts (cargo feature `lua`, on by default). It
+builds the Luau VM from source, so a build needs a C++ compiler; the iPhone build leaves
+it out.
+
+- **Where.** Put `.lua` or `.luau` files in `%LOCALAPPDATA%\GrowtopiaRewrite\scripts`.
+  "Open folder" shows it. A new folder gets three examples. A running script restarts
+  when its file is saved.
+- **Running.** Run and Stop a script, or set Auto to start it with the client. The
+  Console line runs one line of Lua and keeps its variables.
+- **API.** `player`, `world`, `players`, `inventory`, `chat`, `dialog`, `trade`, `net`,
+  `mods`, `items` and `script`, all described in `growtopia.d.luau`, which the client
+  writes into the scripts folder. Add that file to the Luau Language Server extension's
+  definition files for autocomplete.
+- **Private servers only.** Actions work only while connected to a loopback or LAN
+  address outside Live mode; elsewhere they return `nil, "private server only"`. Reads
+  work anywhere.
+- **Limits.** Scripts have no access to files, programs or the web, apart from
+  `script.storage` and `require` inside the scripts folder. Each has 64 MB of memory and
+  50 ms per frame, so a long loop needs `wait()`. Scripts can watch packets but not
+  change them, and packets that may carry credentials are never shown to them.
+- **Stopping.** Stop, or an error, releases held keys, cancels the route and restores
+  the toggles and sliders the script changed. A script that ends by itself keeps them.
+
+```lua
+world.join("TEST")
+player.walk_to(30, 20)
+world.break_block(31, 20)
+chat.send("done")
+```
+
+Lua and `--control`/MCP share one set of commands in `src/commands.rs`.
+
 ## Run the built client
 
 `dist/growtopia-rs.exe` is the built executable. Its window title is

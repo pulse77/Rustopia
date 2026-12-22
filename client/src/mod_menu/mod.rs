@@ -5,8 +5,11 @@
 //! (`avatar::controls::Controls`, `diagnostics::InteractionTuning`, `LinkConditions`) and
 //! offers neutral hooks (traffic log, journal, corrections, camera focus); the runtime
 //! wires this menu to them. The menu runs against any game server, live or private.
+mod api;
 pub mod automation;
 pub mod keys;
+#[cfg(feature = "lua")]
+pub mod lua;
 pub mod netdebug;
 pub mod overlay;
 pub mod pathfind;
@@ -107,8 +110,8 @@ pub struct ModMenu {
     pub settings: ModSettings,
     open: bool,
     tab: Tab,
-    scroll: [f32; 7],
-    content: [f32; 7],
+    scroll: [f32; Tab::COUNT],
+    content: [f32; Tab::COUNT],
     hits: Vec<ui::Hit>,
     hover: Option<Widget>,
     focus: Option<FieldId>,
@@ -119,6 +122,15 @@ pub struct ModMenu {
     area_drag: Option<[i32; 2]>,
     held: [bool; 4],
     route: Route,
+    /// Counts started routes, so a script can tell its own route from a later one.
+    route_id: u32,
+    /// How the last route ended: arrived, closest, cancelled, or why it failed.
+    route_end: String,
+    /// The walk planner could only get near the target.
+    route_partial: bool,
+    /// What the Lua tab shows and asks for.
+    #[cfg(feature = "lua")]
+    pub lua: lua::Panel,
     auto: automation::Automation,
     recorder: automation::Recorder,
     found: Vec<[i32; 2]>,
@@ -176,8 +188,8 @@ impl ModMenu {
             settings,
             open: false,
             tab: Tab::Movement,
-            scroll: [0.; 7],
-            content: [0.; 7],
+            scroll: [0.; Tab::COUNT],
+            content: [0.; Tab::COUNT],
             hits: Vec::new(),
             hover: None,
             focus: None,
@@ -188,6 +200,11 @@ impl ModMenu {
             area_drag: None,
             held: [false; 4],
             route: Route::default(),
+            route_id: 0,
+            route_end: String::new(),
+            route_partial: false,
+            #[cfg(feature = "lua")]
+            lua: Default::default(),
             auto: Default::default(),
             recorder: Default::default(),
             found: Vec::new(),
@@ -359,6 +376,8 @@ impl ModMenu {
                             FieldId::Inject => Some(Cmd::Inject),
                             FieldId::TracePath => Some(Cmd::TraceLoad),
                             FieldId::Filter => None,
+                            #[cfg(feature = "lua")]
+                            FieldId::LuaLine => Some(Cmd::LuaLine),
                         };
                         if let Some(cmd) = cmd {
                             self.run(cmd, connection.as_deref_mut());
@@ -376,6 +395,8 @@ impl ModMenu {
                     continue;
                 }
                 let name = keys::name(*key);
+                #[cfg(feature = "lua")]
+                self.lua.keys.push(name.clone());
                 let binds: Vec<Bind> =
                     self.settings.binds.iter().filter(|(_, k)| *k == name).map(|(b, _)| *b).collect();
                 for bind in binds {
@@ -524,11 +545,30 @@ impl ModMenu {
     }
 
     fn cancel_route(&mut self) {
+        self.end_route("cancelled");
+    }
+
+    fn end_route(&mut self, result: impl Into<String>) {
+        if self.route.active() {
+            self.route_end = result.into();
+        }
         self.route = Route::default();
     }
 
+    fn arrive(&mut self) {
+        self.say("Arrived.");
+        self.end_route(if self.route_partial { "closest" } else { "arrived" });
+    }
+
     fn start_route(&mut self, connection: &mut Connection, target: [i32; 2]) {
-        self.route = Route { target: Some(target), mode: self.settings.path_mode, ..Route::default() };
+        self.start_route_as(connection, target, self.settings.path_mode);
+    }
+
+    fn start_route_as(&mut self, connection: &mut Connection, target: [i32; 2], mode: PathMode) {
+        self.route = Route { target: Some(target), mode, ..Route::default() };
+        self.route_id = self.route_id.wrapping_add(1);
+        self.route_end.clear();
+        self.route_partial = false;
         self.plan_route(connection);
     }
 
@@ -556,7 +596,7 @@ impl ModMenu {
                     }
                     Err(e) => {
                         self.say(e);
-                        self.cancel_route();
+                        self.end_route(self.status.clone());
                     }
                 }
             }
@@ -662,6 +702,36 @@ impl ModMenu {
                 self.paused = false;
                 self.say("All mods reset.");
             }
+            #[cfg(feature = "lua")]
+            Cmd::LuaToggle(i) => {
+                if let Some(row) = self.lua.rows.get(i) {
+                    let request =
+                        if row.running { lua::Request::Stop(row.file.clone()) } else { lua::Request::Run(row.file.clone()) };
+                    self.lua.requests.push(request);
+                }
+            }
+            #[cfg(feature = "lua")]
+            Cmd::LuaAuto(i) => {
+                if let Some(file) = self.lua.rows.get(i).map(|row| row.file.clone()) {
+                    if !self.settings.lua_autorun.remove(&file) {
+                        self.settings.lua_autorun.insert(file);
+                    }
+                    self.save();
+                }
+            }
+            #[cfg(feature = "lua")]
+            Cmd::LuaLine => {
+                let line = self.fields.remove(&FieldId::LuaLine).unwrap_or_default();
+                if !line.trim().is_empty() {
+                    self.lua.requests.push(lua::Request::Line(line));
+                }
+            }
+            #[cfg(feature = "lua")]
+            Cmd::LuaStopAll => self.lua.requests.push(lua::Request::StopAll),
+            #[cfg(feature = "lua")]
+            Cmd::LuaFolder => self.lua.requests.push(lua::Request::OpenFolder),
+            #[cfg(feature = "lua")]
+            Cmd::LuaClear => self.lua.requests.push(lua::Request::ClearLog),
             _ => {}
         }
         let Some(c) = connection.as_deref_mut() else { return };
@@ -976,7 +1046,7 @@ impl ModMenu {
             self.route.replans += 1;
             if self.route.replans > 3 {
                 self.say("Route blocked; giving up.");
-                self.cancel_route();
+                self.end_route("blocked");
                 return None;
             }
             self.plan_route(connection);
@@ -993,8 +1063,7 @@ impl ModMenu {
                 match self.route.points.first() {
                     Some(next) => Some(RouteControl::Fly(pathfind::steer(position, *next, self.settings.path_speed, dt))),
                     None => {
-                        self.say("Arrived.");
-                        self.cancel_route();
+                        self.arrive();
                         Some(RouteControl::Fly([0., 0.]))
                     }
                 }
@@ -1009,6 +1078,7 @@ impl ModMenu {
                     match result {
                         Some(Ok(path)) => {
                             let reached = path.last().map(|p| p.1);
+                            self.route_partial = reached.is_some() && reached != self.route.target;
                             self.say(match reached {
                                 Some(k) if Some(k) == self.route.target => format!("Walking: {} moves.", path.len()),
                                 _ => format!("Walking as close as possible: {} moves.", path.len()),
@@ -1019,7 +1089,7 @@ impl ModMenu {
                         }
                         Some(Err(e)) => {
                             self.say(e);
-                            self.cancel_route();
+                            self.end_route(self.status.clone());
                         }
                         None => {
                             self.route.progress_at = self.time;
@@ -1029,8 +1099,7 @@ impl ModMenu {
                 }
                 let exec = self.route.walk.as_mut()?;
                 let Some((mv, expected)) = exec.path.get(exec.index).copied() else {
-                    self.say("Arrived.");
-                    self.cancel_route();
+                    self.arrive();
                     return None;
                 };
                 let input = mv.input(exec.t, exec.t == 0.);
@@ -1046,7 +1115,7 @@ impl ModMenu {
                         self.route.replans += 1;
                         if self.route.replans > 5 {
                             self.say("Lost the route; giving up.");
-                            self.cancel_route();
+                            self.end_route("blocked");
                             return None;
                         }
                         self.plan_route(connection);
@@ -1497,6 +1566,33 @@ impl ModMenu {
                 p.buttons(&[(Cmd::PresetSave(1), "Save 1"), (Cmd::PresetSave(2), "Save 2"), (Cmd::PresetSave(3), "Save 3")]);
                 p.buttons(&[(Cmd::PresetLoad(1), "Load 1"), (Cmd::PresetLoad(2), "Load 2"), (Cmd::PresetLoad(3), "Load 3"), (Cmd::ResetAll, "Reset everything")]);
                 p.line(&format!("Settings file: {}", settings_path(None).display()), ui::DIM);
+            }
+            #[cfg(feature = "lua")]
+            Tab::Lua => {
+                p.heading("Scripts");
+                if !self.lua.allowed {
+                    p.line("Actions need a private or local server. Reading works anywhere.", ui::WARN);
+                }
+                if self.lua.rows.is_empty() {
+                    p.line("No scripts yet. Put .lua or .luau files in the scripts folder.", ui::DIM);
+                }
+                for (i, row) in self.lua.rows.iter().enumerate() {
+                    let color = match (row.running, row.failed) {
+                        (true, _) => ui::ON,
+                        (_, true) => ui::BAD,
+                        _ => ui::TEXT,
+                    };
+                    let auto = if self.settings.lua_autorun.contains(&row.file) { "Auto: on" } else { "Auto: off" };
+                    let run = if row.running { "Stop" } else { "Run" };
+                    p.item(&row.file, color, &[(Cmd::LuaToggle(i), run), (Cmd::LuaAuto(i), auto)]);
+                }
+                p.buttons(&[(Cmd::LuaStopAll, "Stop all"), (Cmd::LuaFolder, "Open folder"), (Cmd::LuaClear, "Clear log")]);
+                p.heading("Console");
+                p.field(FieldId::LuaLine, &self.field(FieldId::LuaLine), "one line of Lua, Enter to run", self.focus == Some(FieldId::LuaLine), blink);
+                p.heading("Log (newest first)");
+                for line in self.lua.log.iter().rev().take(200) {
+                    p.line(&line.text, if line.error { ui::BAD } else { ui::TEXT });
+                }
             }
         }
         p.gap(8.);
