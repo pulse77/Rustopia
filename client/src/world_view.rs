@@ -1825,6 +1825,7 @@ impl WorldRenderer {
             .chain(crate::tile_figures::ASSETS)
             .chain(crate::furniture::ASSETS)
             .chain(crate::clothing_effects::ASSETS)
+            .chain(crate::weapon_feedback::ASSETS)
             .chain(crate::body_effects::ASSETS)
             .chain([crate::auction::SHEET])
             .chain(crate::surgery::sheets(world).iter().copied())
@@ -2974,6 +2975,7 @@ impl WorldRenderer {
         self.machines.draw(c, &self.textures, &camera);
         players.effects.trails.draw(c, &self.textures, &camera);
         players.effects.sparks.draw(c, &self.textures, &camera);
+        players.effects.bits.draw(c, &self.textures, &camera);
         players.balloon_warz.draw(c, &self.textures, &camera);
         players.card_battles.draw_health_bars(c, &camera, &players.actors);
         crate::pet_battle::draw_numbers(c, res, &camera, players);

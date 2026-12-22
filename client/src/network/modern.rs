@@ -589,7 +589,14 @@ impl Session {
                 let Some(Variant::String(file)) = &slots[1] else {
                     return Err("positioned sound needs filename".into());
                 };
-                self.queue_sound(file, self.clock)?;
+                // 5.63 plays it where that avatar stands.
+                let at = self.avatars.actors.get(&net_id).map(|p| p.position);
+                if let Some(at) = at {
+                    let file = audio_path(file)?.to_owned();
+                    self.play_at(file, at);
+                } else {
+                    self.queue_sound(file, self.clock)?;
+                }
             }
             b"OnDialogRequestRML" if matches!(&slots[1],Some(Variant::String(route)) if route==b"show_seed_diary_ui") =>
             {
@@ -698,16 +705,7 @@ impl Session {
         Ok(true)
     }
     pub(super) fn queue_sound(&mut self, bytes: &[u8], at: Duration) -> Result<(), String> {
-        let file = std::str::from_utf8(bytes)
-            .map_err(|_| "invalid audio path")?
-            .trim_end_matches('\0');
-        if !file.starts_with("audio/")
-            || file.len() > 240
-            || file.contains("..")
-            || file.contains(['\\', ':', '|', '\n'])
-        {
-            return Err("unsupported server audio path".into());
-        }
+        let file = audio_path(bytes)?;
         if self.sounds.len() >= 64 {
             return Err("too many pending server sounds".into());
         }
@@ -836,4 +834,17 @@ impl Session {
             self.outgoing.push_back(wire::text_packet(3, "action|quit"));
         }
     }
+}
+
+/// A sound file named by the server, if it is one of the game's own.
+fn audio_path(bytes: &[u8]) -> Result<&str, String> {
+    let file = std::str::from_utf8(bytes).map_err(|_| "invalid audio path")?.trim_end_matches('\0');
+    if !file.starts_with("audio/")
+        || file.len() > 240
+        || file.contains("..")
+        || file.contains(['\\', ':', '|', '\n'])
+    {
+        return Err("unsupported server audio path".into());
+    }
+    Ok(file)
 }

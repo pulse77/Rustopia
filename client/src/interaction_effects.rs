@@ -43,6 +43,8 @@ pub struct InteractionEffects {
     /// Trails and sparks of worn items.
     pub trails: crate::clothing_effects::Trails,
     pub sparks: crate::clothing_particles::Sparks,
+    /// Particles only certain weapons and clothes make when they hit a block.
+    pub bits: crate::weapon_feedback::Bits,
 }
 
 /// Particles of the chat emotes: 4 tear, 5 sleeping Z, 6 love sparkle, 7 heart, 8 soap bubble, 11 slap flash, 20 shower and
@@ -300,6 +302,7 @@ impl Default for InteractionEffects {
             deadly_tiles: Vec::new(),
             trails: Default::default(),
             sparks: Default::default(),
+            bits: Default::default(),
         }
     }
 }
@@ -844,6 +847,28 @@ impl InteractionEffects {
     /// Native confirmed tile damage emits type 1 at tile center with scale 2.
     pub fn emit_punch(&mut self, position: [f32; 2]) {
         self.emit(position, 2.);
+    }
+
+    /// What `by` makes of a block it hit or broke; the sound plays at the player.
+    pub fn emit_hit(
+        &mut self,
+        by: &crate::weapon_feedback::Hitter,
+        tile: &crate::weapon_feedback::Struck,
+        broken: bool,
+    ) -> Option<&'static str> {
+        let (all, sound) = if broken {
+            crate::weapon_feedback::destroyed(by, tile, &mut self.rand)
+        } else {
+            (crate::weapon_feedback::damaged(by, tile, &mut self.rand), None)
+        };
+        for s in all {
+            if s.kind == 1 {
+                self.emit(s.at, s.add.value);
+            } else if !self.bits.spawn(s) {
+                self.native.add(s.kind, s.at, s.add);
+            }
+        }
+        sound
     }
 
     /// Windows OnBuild1400b626c: action8 emits once, before returning without a hand pose.

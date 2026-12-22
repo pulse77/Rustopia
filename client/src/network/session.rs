@@ -1363,6 +1363,13 @@ impl Session {
                                 if let Some(player) = self.avatars.actors.get_mut(&update.net_id) {
                                     player.sound("audio/tree_harvest.wav");
                                 }
+                                let struck = self.world.as_ref().zip(self.items.as_ref()).and_then(|(world, items)| {
+                                    let index = crate::interaction::index(world, tile).ok()?;
+                                    Some(struck(items, &world.tiles[index], tile))
+                                });
+                                if let Some(struck) = struck {
+                                    self.hit_effects(update.net_id, &struck, true, now);
+                                }
                             }
                             None => {}
                         }
@@ -1393,9 +1400,9 @@ impl Session {
                                 ));
                             }
                         }
-                        let at = [x as f32 * 32. + 16., y as f32 * 32. + 16.];
-                        if hit_with_clothes(&mut self.avatars, items, update.net_id, at, false, now) {
-                            self.avatars.effects.emit_punch(at);
+                        if let Ok(index) = crate::interaction::index(world, [x, y]) {
+                            let struck = struck(items, &world.tiles[index], [x, y]);
+                            self.hit_effects(update.net_id, &struck, false, now);
                         }
                     }
                     9 => {
@@ -1428,6 +1435,7 @@ impl Session {
                         ];
                         let old = &world.tiles[crate::interaction::index(world, tile)?];
                         let before = [old.foreground, old.background];
+                        let struck = struck(items, old, tile);
                         let id = crate::interaction::integer(update.payload, 20)?;
                         let destroyed = (old.foreground != 0 || old.background != 0)
                             && items
@@ -1464,19 +1472,8 @@ impl Session {
                         {
                             queue_at(&mut self.positioned_sounds, file, [tile[0] as f32 * 32., tile[1] as f32 * 32.]);
                         }
-                        let at = tile.map(|v| v as f32 * 32. + 16.);
-                        if destroyed && hit_with_clothes(&mut self.avatars, items, update.net_id, at, true, now) {
-                            self.avatars.effects.emit_punch(at);
-                        }
-                        if destroyed && let Some(player) = self.avatars.actors.get(&update.net_id) {
-                            let (particle, sound) = crate::tile_extras_view::broken(player.looks()[5]);
-                            let from = player.position;
-                            if let Some((kind, add)) = particle {
-                                self.avatars.effects.native.add(kind, at, add);
-                            }
-                            if let Some(file) = sound {
-                                queue_at(&mut self.positioned_sounds, file, from);
-                            }
+                        if destroyed {
+                            self.hit_effects(update.net_id, &struck, true, now);
                         }
                         self.interaction_hint.clear();
                     }
@@ -2106,8 +2103,8 @@ impl Session {
                     }
                     b"OnChangePureBeingMode" => player.extra.pure_being = variant_u32(&slots[1]) as u8,
                     b"OnHitVFX" => player.extra.hit_effect_item = variant_u32(&slots[1]) as i32,
-                    // The paint animation (AvatarRenderData::OnPaintTile) and the 0xd1
-                    // paintball particle are not drawn; the sound gate is native.
+                    // The 0xd1 paintball particle and the paint animation of items with a
+                    // render file are not drawn; the sound gate is native.
                     b"OnPaintTile" | b"OnTileBePaintballed" => {
                         let slot = if name.as_slice() == b"OnPaintTile" { 3 } else { 2 };
                         let index = variant_u32(&slots[slot]) as usize;
@@ -2115,6 +2112,10 @@ impl Session {
                         let now = player.pose.clock;
                         if on_map && player.can_play_audio_again(now) {
                             player.sound("audio/thwoop.wav");
+                        }
+                        if on_map && slot == 2 {
+                            let width = self.world.as_ref().map_or(0, |w| w.width as usize);
+                            crate::weapon_feedback::paint_punch(player, index, width);
                         }
                     }
                     b"OnSetClothing" => {
@@ -2646,6 +2647,18 @@ impl Session {
     pub fn take_positioned_sounds(&mut self) -> Vec<crate::sound::PositionedSound> {
         self.positioned_sounds.drain(..).collect()
     }
+    /// The particles and sound of a block that a player hit or broke.
+    fn hit_effects(&mut self, net_id: i32, struck: &crate::weapon_feedback::Struck, broken: bool, now: Duration) {
+        let Some(items) = &self.items else { return };
+        if !hit_with_clothes(&mut self.avatars, items, net_id, struck.at, broken, now) {
+            return;
+        }
+        let Some(player) = self.avatars.actors.get(&net_id) else { return };
+        let (by, from) = (crate::weapon_feedback::Hitter::of(player), player.position);
+        if let Some(file) = self.avatars.effects.emit_hit(&by, struck, broken) {
+            self.play_at(file, from);
+        }
+    }
     fn play_at(&mut self, file: impl Into<std::borrow::Cow<'static, str>>, at: [f32; 2]) {
         queue_at(&mut self.positioned_sounds, file, at);
     }
@@ -2669,6 +2682,14 @@ impl Session {
         self.avatars.effects.tick(dt);
         self.avatars.effects.trails.tick(dt);
         self.avatars.effects.sparks.tick(dt, |id| actors.get(&id).map(|p| p.center_point()));
+        let effects = &mut self.avatars.effects;
+        effects.bits.tick(dt, self.view.map_or(1024., |v| v[2] - v[0]));
+        for s in effects.bits.take_children() {
+            effects.native.add(s.kind, s.at, s.add);
+        }
+        for (file, at) in effects.bits.take_sounds() {
+            queue_at(&mut self.positioned_sounds, file, at);
+        }
         self.steam(None, now);
         for player in self.avatars.actors.values_mut() {
             player.extra.countdown.0 = (player.extra.countdown.0 - dt).max(0.);
@@ -4680,6 +4701,24 @@ fn variant_u32(slot: &Option<Variant>) -> u32 {
         Some(Variant::Float(v)) => *v as i64 as u32,
         Some(Variant::UInt64(v)) => *v as u32,
         _ => 0,
+    }
+}
+
+/// The block at `at` as the hit effects need it.
+fn struck(
+    items: &crate::items::ItemDatabase,
+    tile: &crate::world::Tile,
+    at: [i32; 2],
+) -> crate::weapon_feedback::Struck {
+    crate::weapon_feedback::Struck {
+        foreground: tile.foreground,
+        background: tile.background,
+        flags: tile.flags,
+        pinata: items
+            .records
+            .get(tile.foreground as usize)
+            .is_some_and(|item| item.action == crate::weapon_feedback::PINATA),
+        at: at.map(|v| v as f32 * 32. + 16.),
     }
 }
 

@@ -156,9 +156,16 @@ pub fn begin(player: &mut Player, items: &ItemDatabase, rand: &mut Rand, now_ms:
     };
     let worn = player.clothing;
     if let Some(name) = sound(kind, player, items, rand, now_ms) {
-        let custom = &player.extra.weapon_sfx[0];
-        let name = if custom.is_empty() { name } else { custom.clone().into() };
-        player.sound(name);
+        // The Harvest Jade Hat's sound (item 11250) waits for the shared audio gate.
+        if kind == 228 {
+            if let Some(name) = crate::weapon_feedback::weapon_sound(player, name, now_ms) {
+                player.sound(name);
+            }
+        } else {
+            let custom = &player.extra.weapon_sfx[0];
+            let name = if custom.is_empty() { name } else { custom.clone().into() };
+            player.sound(name);
+        }
     }
     let attack = match kind {
         7 => 0.25,

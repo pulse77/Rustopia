@@ -254,9 +254,10 @@ fn modern_respawn_delays_position_and_teleport_sound_and_clears_freeze() {
     assert_eq!(p.position, [1440., 736.]);
     assert!(!p.dead && !p.frozen);
     s.tick(Duration::from_millis(2019)).unwrap();
-    assert!(s.take_sound().is_none());
+    assert!(s.take_positioned_sounds().is_empty());
     s.tick(Duration::from_millis(2020)).unwrap();
-    assert_eq!(s.take_sound().unwrap().file, "audio/teleport.wav");
+    let sounds = s.take_positioned_sounds();
+    assert_eq!((&*sounds[0].file, sounds[0].at), ("audio/teleport.wav", [1440., 736.]));
 }
 #[test]
 fn outfit_replaces_stale_flags_even_after_inventory_refresh() {

@@ -94,6 +94,12 @@ you find one, and delete it when it is fixed.
   random here, counted in the original. Read in 5.43 only: whose sound plays for types 200-235, the
   arm targets of most types and the firework's odds. Server note: our server knows the punch types
   of older items only, so most newer weapons throw the plain fist there.
+- **Weapon hit effects** (`weapon_feedback.rs`): what certain weapons, eye shades, hats, shoes and
+  pinatas throw off when a block is hit or broken was read in 5.63. Read in 5.43 only: the sound
+  override's gate and the paintball marker's punch. Missing, all ParticleV2: the particles blocks give
+  off by themselves (`AddTileParticles`), the paintball splash, the marks of `OnHitVFX`, pinata 10294,
+  hand 4840, part of 9254, artifact 9236 and most other weapons, which keep the ordinary smoke. The
+  original's "no particles" option is not checked, and the petals' alignment is a guess.
 - **Special name styles** (known, not planned; the user said documenting them is enough): the server
   can mark a player with `maxLevel`, `doctor`, `master`, `donor` or `euphoriaTitle` in the country
   text. Read by another session in 5.43 only (`NetAvatar::SetCountry` 140b8ba90 and the name

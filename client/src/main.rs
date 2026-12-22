@@ -74,6 +74,7 @@ mod tile_info;
 mod title_icons;
 mod tile_machines;
 mod tile_visuals;
+mod weapon_feedback;
 mod weapon_punch;
 mod weather;
 mod world;

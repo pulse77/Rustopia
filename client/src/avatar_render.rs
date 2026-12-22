@@ -710,6 +710,9 @@ pub(crate) fn figure_layers<'a>(
             _ => expression,
         };
     }
+    if let Some(stung) = crate::weapon_feedback::stung_face(player) {
+        expression = stung;
+    }
     if let Some(sick) = player.pose.sick_face() {
         expression = sick;
     }
