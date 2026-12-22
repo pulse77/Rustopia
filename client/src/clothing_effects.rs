@@ -795,8 +795,10 @@ pub fn hides_arms(player: &Player, db: &ItemDatabase) -> bool {
 }
 /// Whether the hand item leaves the hand while it punches, as Rayman's Fist does.
 pub fn hand_away(player: &Player, db: &ItemDatabase) -> bool {
-    Motion::of(player).punching
-        && worn_item(db, player.looks()[HAND]).is_some_and(|(item, _)| render_flags(item) & PUNCHES_WITH_ARM != 0)
+    crate::punch_effects::hides_hand(player)
+        || Motion::of(player).punching
+            && worn_item(db, player.looks()[HAND])
+                .is_some_and(|(item, _)| render_flags(item) & PUNCHES_WITH_ARM != 0)
 }
 /// The second glove, held by the arm behind the body.
 pub fn off_hand<'a>(player: &Player, db: &'a ItemDatabase, fig: Figure) -> Option<Sprite<'a>> {

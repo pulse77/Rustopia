@@ -23,6 +23,7 @@ pub struct Weapon {
     pub kind: u8,
     /// `ticker`: the time until the next bit of a flame.
     pub ticker: f32,
+    pub moves: crate::punch_effects::Moves,
 }
 
 pub const MUSIC: u8 = 18;
@@ -185,7 +186,7 @@ pub fn begin(player: &mut Player, items: &ItemDatabase, rand: &mut Rand, now_ms:
     let shots = if player.invisible { Vec::new() } else { shots };
     if let Some(action) = &mut player.pose.interaction {
         action.target = aimed;
-        action.weapon = Weapon { kind, ticker: 0. };
+        action.weapon = Weapon { kind, ..Default::default() };
     }
     let arms = &mut player.pose.angles;
     match kind {
@@ -201,6 +202,8 @@ pub fn begin(player: &mut Player, items: &ItemDatabase, rand: &mut Rand, now_ms:
     if kind == 9 && worn[5] == 0x17aa {
         arms[0] = hold;
     }
+    let mut shots = shots;
+    shots.extend(crate::punch_effects::begin(player, items, kind, rand));
     shots
 }
 
@@ -238,6 +241,9 @@ fn sound(
     rand: &mut Rand,
     now_ms: u64,
 ) -> Option<std::borrow::Cow<'static, str>> {
+    if let Some(name) = crate::punch_effects::sound(kind, player, items, rand, now_ms) {
+        return name;
+    }
     let worn = player.clothing;
     let own = |id: u16| {
         let file = &items.records.get(usize::from(id))?.extra_file;
@@ -363,7 +369,7 @@ fn fire(kind: u8, s: &mut Stance) {
             }
             s.put(0x10, muzzle, angle, 0.);
         }
-        8 | 69 => {
+        8 | 69 if kind == 69 || s.worn[8] != crate::punch_effects::SHOULDER_CANNON => {
             let muzzle = s.muzzle(shoulder, 16., 4.);
             if kind == 69 {
                 let (angle, value) = (bearing(muzzle, s.target), length(muzzle, s.target));
@@ -614,14 +620,21 @@ pub fn update(player: &mut Player, rand: &mut Rand, dt: f32) -> Vec<Shot> {
     if matches!(weapon.kind, 6 | 11 | 16 | 21 | 23 | 31 | 32 | 38 | 84 | 92 | 143) && elapsed < BURN {
         player.pet.attack(0.1, Some(target));
     }
+    let posed = crate::punch_effects::pose(player, rand, dt);
     let pose = &mut player.pose;
     for bob in &mut pose.bob {
         *bob += (-*bob).clamp(-dt * 100., dt * 100.);
     }
     pose.targets = [0.; 2];
-    pose.body_frame = face(weapon.kind, worn[5]);
-    arms(&mut pose.angles, weapon.kind, &worn, elapsed, aim, dt);
-    let long = if matches!(weapon.kind, 55 | 82) { 0.55 } else { HOLD };
+    if !posed {
+        pose.body_frame = face(weapon.kind, worn[5]);
+        arms(&mut pose.angles, weapon.kind, &worn, elapsed, aim, dt);
+    }
+    let long = match weapon.kind {
+        55 | 82 => 0.55,
+        152 => 0.2,
+        _ => HOLD,
+    };
     if let Some(action) = &mut pose.interaction {
         action.weapon.ticker = ticker - dt;
         action.elapsed += dt;
@@ -856,6 +869,14 @@ fn burn(kind: u8, s: &mut Stance) -> Option<f32> {
         }
         6 | 11 | 16 | 21 | 23 | 31 | 32 | 38 | 92 | 143 => {
             pet_flame(kind, s);
+            Some(0.02)
+        }
+        12 | 14 | 25 | 26 | 41 | 52 | 58 | 59 | 61 | 67 | 68 | 70 | 75 | 91 | 93 | 95 | 99 | 142 | 145 | 172 | 208 => {
+            if crate::punch_effects::claws(s.worn, s.rand) {
+                let at = s.near(s.target, 8.);
+                let angle = s.rand.float(0., 360.);
+                s.put(0x6e, at, angle, 16.);
+            }
             Some(0.02)
         }
         _ => None,

@@ -939,7 +939,10 @@ mod tests {
         assert_eq!(tile_at(&a.session, stomper).effect_timer, Duration::ZERO);
         pause(&mut a);
         a.session.outgoing.push_back(crate::interaction::request(7, 0, [0.; 2], stomper));
-        frames(&mut a, "puff", |s| puffs(s) == [stomper]);
+        // Puffs move every 100 ms, so it can reach the tube in the frame that starts it. The
+        // Stomper's timer shows where it started.
+        frames(&mut a, "puff", |s| !puffs(s).is_empty());
+        assert!([stomper, tube].contains(&puffs(&a.session)[0]));
         assert_ne!(tile_at(&a.session, stomper).effect_timer, Duration::ZERO);
         frames(&mut a, "puff in the tube", |s| puffs(s) == [tube]);
         frames(&mut a, "puff gone", |s| puffs(s).is_empty());

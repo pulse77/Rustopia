@@ -53,6 +53,19 @@ you find one, and delete it when it is fixed.
   cloud's clock resets. Missing: the Laser Light's beam, Gavle Goat, Firewood Cradle, Green Fountain
   and the other blocks whose particles need ParticleV2; the Electrical Power Cube's timer. Server
   note: our server ignores the placing of a Storm Cloud (7202, item action 126) without a message.
+- **Punch effects** (`punch_effects.rs`, `punch_particles.rs`): laser beams, the thrown rose, the
+  spring fist and the blue flames were seen in the Rust client with a forced punch type. Missing:
+  everything that needs ParticleV2 (Cernunnos, Daylight Dragon, Dream Binder, Moon Beam, Scorpion
+  and Straight staffs, peanut, ionic cannon, money gun, fox, golem, magnifying glass, pizza paddle,
+  jade spear, steampunk arm, thrown items and most types from 139); type 145's sound and type 151's
+  hair pose; seated hands and avatar scale. The rose's two looks and type 173's tenth punch are
+  random here, counted in the original. Read in 5.43 only: whose sound plays for types 200-235, the
+  arm targets of most types and the firework's odds. Server note: our server knows the punch types
+  of older items only, so most newer weapons throw the plain fist there.
+- **Surgery** (`surgery.rs`): the operation is a server dialog that works. The Operating Table
+  (14662) and Auto Surgeon Station (14666) have unit tests only. Missing: a table seen through a
+  disguise, mirrored offsets on a flipped station, and the Vampire Bed (14870). Read in 5.43 only:
+  the component's key names and the blanket's height. Server note: neither block is in our server.
 - **Block captions** (`tile_info.rs`): texts, colours and fade times were read in 5.63; a tree, solar
   collector and giving tree were seen in the Rust client. There is no separate info popup, and no
   list or timer of active effects was found in the 5.63 strings or interface files. Missing:

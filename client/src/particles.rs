@@ -258,6 +258,11 @@ impl Particles {
         if !at.iter().chain([&arg.angle, &arg.value, &arg.value2]).all(|v| v.is_finite()) {
             return false;
         }
+        if let Some([beam, flash]) = crate::punch_particles::beam_and_flash(kind) {
+            self.add(beam, at, Add { value2: 0., hit: 0, ..arg });
+            self.add(flash, at, Add { value: 1., ..Add::default() });
+            return true;
+        }
         let turn = |rand: &mut Rand| rand.float(0., 360.);
         match kind {
             0x1d => {
@@ -401,7 +406,7 @@ impl Particles {
                 }
                 self.sound("audio/pop.wav", at);
             }
-            _ if SINGLE.contains(&kind) => self.single(kind, at, arg),
+            _ if SINGLE.contains(&kind) || crate::punch_particles::known(kind) => self.single(kind, at, arg),
             _ => return false,
         }
         true
@@ -453,6 +458,9 @@ impl Particles {
             hit: arg.hit,
             priority: 100,
         };
+        if crate::punch_particles::init(&mut p, arg, &mut self.rand) {
+            return p;
+        }
         let rand = &mut self.rand;
         let mut speed = None;
         match kind {
@@ -1218,6 +1226,9 @@ impl Particles {
             }
         }
         p.life -= dt;
+        if let Some(alive) = crate::punch_particles::update(p, dt, scene, &mut self.rand, &mut self.sounds) {
+            return alive;
+        }
         match p.kind {
             1 => p.angle = (p.angle + dt * 360.) % 360.,
             2 => {
@@ -2241,6 +2252,9 @@ impl Particles {
         items: &crate::items::ItemDatabase,
     ) {
         for p in self.iter() {
+            if crate::punch_particles::draw(p, canvas, textures, camera) {
+                continue;
+            }
             let Some(look) = self.look(p, items) else { continue };
             let item_sheet;
             let sheet = match look.sheet {

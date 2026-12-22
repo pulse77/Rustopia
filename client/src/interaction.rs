@@ -445,12 +445,9 @@ pub fn avatar_action(dead: bool, hurt_flash: f32, grounded: bool) -> u8 {
 
 /// 5.43 `Tile::IsEditable` (Tile.c:7250; 5.63 14069a130): the foreground item's
 /// `ItemInfo::IsEditable` flag (flags bit 1).
-/// TODO: the operating-table branch (disguised empty tile with OperatingTableData state 1)
-/// is not modelled; the client has no operating-table extra yet.
 pub fn tile_editable(tile: &crate::world::Tile, db: &ItemDatabase) -> bool {
-    db.records
-        .get(tile.foreground as usize)
-        .is_some_and(|item| item.flags & 2 != 0)
+    crate::surgery::table_is_surge(tile)
+        || db.records.get(tile.foreground as usize).is_some_and(|item| item.flags & 2 != 0)
 }
 
 /// 5.63 `Tile::Set` (14069c340) gives these actions a default extra and tile flag 1.

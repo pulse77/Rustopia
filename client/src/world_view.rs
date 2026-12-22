@@ -1823,6 +1823,7 @@ impl WorldRenderer {
             .chain(crate::furniture::ASSETS)
             .chain(crate::clothing_effects::ASSETS)
             .chain([crate::auction::SHEET])
+            .chain(crate::surgery::sheets(world).iter().copied())
             .chain(crate::particles::ASSETS)
             .chain(crate::npcs::ASSETS)
         {
@@ -2287,6 +2288,9 @@ impl WorldRenderer {
                             self.draw_vending(c, db, texture, item, state, Rect { x, y, w: size, h: size });
                         } else if let Some(texture) = atlas {
                             let mut frame = sprite(i, background);
+                            if !background {
+                                frame[0] += crate::surgery::cells(tile);
+                            }
                             if !background && !shadow {
                                 let (cells, opacity) = self.machines.look(i, tile, now.as_millis() as u32);
                                 frame[0] += cells;
@@ -2385,6 +2389,7 @@ impl WorldRenderer {
                             }) || !background && !shadow && main && {
                                 let at = Rect { x: tx, y: ty, w: size, h: size };
                                 crate::auction::draw_tile(c, &self.textures, db, tile, at, tint)
+                                    || crate::surgery::draw_tile(c, &self.textures, tile, at, tint, flipped, ms)
                             };
                             if replaced {
                                 // Suckers and glass blocks draw all of their own frames.

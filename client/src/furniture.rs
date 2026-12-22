@@ -534,6 +534,12 @@ impl<'a> Figure<'_, 'a> {
                 }
                 return layers;
             }
+            OPERATING_TABLE => {
+                let (sheet, cell) = crate::surgery::BLANKET;
+                let top = [corner[0], corner[1] + crate::surgery::BLANKET_Y];
+                layers.push(sprite(sheet, cell, [32, 32], top, TOP_LEFT, self.plain()));
+                return layers;
+            }
             _ => return layers,
         };
         let top = [corner[0], corner[1] + 10.];
