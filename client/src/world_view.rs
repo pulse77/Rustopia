@@ -1140,6 +1140,7 @@ pub struct WorldRenderer {
     pub(crate) fish: crate::fish_tank::FishTanks,
     pub(crate) darkness: crate::darkness::Darkness,
     pub(crate) machines: crate::tile_machines::Machines,
+    pub(crate) extras: crate::tile_extras_view::Extras,
     /// Captions of the tile underfoot and of those just left.
     captions: crate::tile_info::Fading<tile_prompt::Prompt>,
 }
@@ -1691,6 +1692,7 @@ impl WorldRenderer {
         // is not an error.
         let mut seat = crate::furniture::item_sheets(db, id);
         seat.extend(crate::clothing_effects::item_sheets(db, id));
+        seat.extend(crate::clothing_classes::sheets(id).into_iter().map(str::to_owned));
         // The same goes for the sheets of its own render file.
         let own = crate::clothing_render::sheets(db, id);
         for path in crate::pets::textures(item).into_iter().chain(seat.iter().map(String::as_str)).chain(own) {
@@ -1824,6 +1826,7 @@ impl WorldRenderer {
             .chain(crate::clothing_effects::ASSETS)
             .chain([crate::auction::SHEET])
             .chain(crate::surgery::sheets(world).iter().copied())
+            .chain(crate::tile_extras_view::sheets(world))
             .chain(crate::particles::ASSETS)
             .chain(crate::npcs::ASSETS)
         {
@@ -2127,6 +2130,7 @@ impl WorldRenderer {
                 || matches!(item.action, 35 | 40 | 49 | 51 | 62 | 111 | 123..=125)
                 || crate::pve::hides_tile(item.action)
                 || matches!(id, 3496 | 3498 | 3558 | 3772)
+                || crate::tile_extras_view::uncovers(id)
                 || matches!(item.visual_effect, 9 | 10 | 26 | 29 | 37 | 40 | 41 | 43 | 44)
                 || matches!(tile.extra, Some(crate::world::TileExtra::Tree(_)))
             {
@@ -2290,6 +2294,7 @@ impl WorldRenderer {
                             let mut frame = sprite(i, background);
                             if !background {
                                 frame[0] += crate::surgery::cells(tile);
+                                self.extras.frame(i, tile, item, ms, &mut frame);
                             }
                             if !background && !shadow {
                                 let (cells, opacity) = self.machines.look(i, tile, now.as_millis() as u32);
@@ -2383,6 +2388,17 @@ impl WorldRenderer {
                                     now,
                                 }
                             });
+                            let spot = crate::tile_extras_view::Place {
+                                tile,
+                                item,
+                                index: i,
+                                cell: [column, row],
+                                rect: Rect { x: tx, y: ty, w: size, h: size },
+                                tint,
+                                flipped,
+                                shadow,
+                                now,
+                            };
                             let replaced = place.as_ref().is_some_and(|place| {
                                 crate::tile_contents::draw_instead(c, &self.textures, db, place)
                                     || crate::tile_contents::draw_behind_glass(c, &self.textures, db, place)
@@ -2390,7 +2406,9 @@ impl WorldRenderer {
                                 let at = Rect { x: tx, y: ty, w: size, h: size };
                                 crate::auction::draw_tile(c, &self.textures, db, tile, at, tint)
                                     || crate::surgery::draw_tile(c, &self.textures, tile, at, tint, flipped, ms)
-                            };
+                            } || !background
+                                && main
+                                && self.extras.draw_tile(c, &self.textures, &camera, players, &spot);
                             if replaced {
                                 // Suckers and glass blocks draw all of their own frames.
                             } else if place.is_some() && item.action == 49 {
@@ -2536,6 +2554,9 @@ impl WorldRenderer {
                                     );
                                 }
                             }
+                            if !background && !shadow && main && !replaced {
+                                self.extras.draw_over(c, &self.textures, db, &spot);
+                            }
                             if let Some(place) = place.as_ref().filter(|_| !replaced) {
                                 crate::tile_contents::draw_over(c, &self.textures, db, place);
                                 if item.action == 88 {
@@ -2666,6 +2687,9 @@ impl WorldRenderer {
             }
         };
         for pass in [TilePass::Background, TilePass::Shadow, TilePass::Foreground] {
+            if pass == TilePass::Shadow {
+                self.extras.draw_twins(c, &self.textures, &camera, players, db, now);
+            }
             // Windows 1402a8484 skips every shadow at reduced detail.
             if pass == TilePass::Shadow && self.sky.detail <= 0.5 {
                 continue;
@@ -2944,7 +2968,18 @@ impl WorldRenderer {
             }
         }
         if !hud.menu_open {
+            let size = [world.width as usize, world.height as usize];
+            let now = players.visual_time;
+            if let Some((i, text, alpha)) = players.messages.npc_line(now).filter(|n| n.0 < world.tiles.len()) {
+                let fg = world.tiles[i].foreground;
+                let at = [i % size[0], i / size[0]];
+                let at = crate::server_messages::npc_anchor(at, size[1], fg, camera.zoom);
+                tile_prompt::Prompt { text: text.into(), colors: crate::server_messages::npc_colors(fg) }
+                    .draw(c, res, camera.project(at), scale, alpha);
+            }
+            players.messages.draw_arrows(c, res, &camera, size, now);
             let panel = hud.inventory_top() * h / 1152.;
+            players.messages.draw_hud(c, res, panel, now);
             crate::battle::draw_clock(c, res, players, panel);
             crate::battle::draw_scores(c, res, players, panel);
             crate::pet_battle::draw_hud(c, res, &camera, players, panel);

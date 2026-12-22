@@ -356,9 +356,15 @@ mod tests {
             assert!(at(&list, asset).is_none(), "{asset}");
         }
         // Face item 0x2dc8 and hat 0x2a34 sit ten pixels lower than others.
-        let low = layers(&shown(7000, 88, &portrait_extra(3, 0x2dc8, 0x2a34, 0)), &db);
-        assert_eq!(low[at(&low, "item11720.rttex").unwrap()].anchor[1], list[order[2]].anchor[1] + 10.);
-        assert_eq!(low[at(&low, "item10804.rttex").unwrap()].anchor[1], list[order[4]].anchor[1] + 10.);
+        // Both are drawn by `clothing_classes`, 14 and 12 pixels above the feet.
+        let low = shown(7000, 88, &portrait_extra(3, 0x2dc8, 0x2a34, 0));
+        let feet = low.player.position[1] + low.player.size[1];
+        let heights: Vec<_> = layers(&low, &db)
+            .iter()
+            .filter(|l| l.asset == "game/player_cosmetics2.rttex")
+            .map(|l| l.anchor[1] - feet)
+            .collect();
+        assert!(heights.starts_with(&[-4.]) && heights.ends_with(&[-2.]), "{heights:?}");
         // Face item 4260 replaces the whole head.
         let mask = layers(&shown(7000, 88, &portrait_extra(3, 4260, 41, 42)), &db);
         assert_eq!(mask.iter().map(|l| l.asset).collect::<Vec<_>>(), ["item4260.rttex"]);

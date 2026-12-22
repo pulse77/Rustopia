@@ -354,7 +354,7 @@ impl Effects {
             same => same,
         };
     }
-    fn wing_frame(&self) -> u32 {
+    pub fn wing_frame(&self) -> u32 {
         self.wing as u32
     }
 
@@ -877,16 +877,20 @@ pub fn falling_arm(hand_active: bool) -> f32 {
 /// use it for somebody who sits, lies in bed or is transformed.
 pub fn hover(worn: &[u16; 9], ms: u64) -> f32 {
     let floats = worn[HAND] == 1876
-        || matches!(worn[SHOES], 1496 | 1740 | 1758 | 3074 | 6372 | 8834 | 9252 | 11628)
+        || matches!(worn[SHOES], 1740 | 1758 | 3074 | 6372 | 8834 | 9252 | 11628)
         || worn[PANTS] == 4946
         || worn[CHEST] == 6064
         || matches!(worn[HAT], 8496 | 10016);
+    if worn[SHOES] == 1496 {
+        return -8. + 2. * pulse(ms, 1000);
+    }
     if floats {
         return -5. + 2. * pulse(ms, 1000);
     }
     let shoes = match worn[SHOES] {
         9360 | 10066 | 10404 | 11310 => -8.,
-        10668 | 10990 => -7.,
+        10668 => -10.,
+        10990 => -7.,
         10248 => -6.,
         4998 | 8314 | 8356 | 8368 | 8608 | 8812 | 9056 | 9426 | 9470 | 10236 | 10890 => -5.,
         6038 | 6040 | 6194 | 6196 | 7562 | 7640 | 7642 | 7906 | 8054 | 9208 | 10720 | 11012 => -4.,

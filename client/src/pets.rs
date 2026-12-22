@@ -1273,6 +1273,9 @@ pub(crate) fn string(c: &mut Canvas, camera: &Camera, from: [f32; 2], to: [f32; 
     }
 }
 
+#[path = "pet_silkworm.rs"]
+pub(crate) mod silkworm;
+
 #[cfg(test)]
 #[path = "pet_tests.rs"]
 mod tests;

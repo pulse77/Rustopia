@@ -38,6 +38,8 @@ pub struct InteractionEffects {
     rand: crate::emotes::Rand,
     /// The other native particle types, by their 5.63 numbers.
     pub native: crate::particles::Particles,
+    /// Blocks that just killed the local player.
+    pub deadly_tiles: Vec<[i32; 2]>,
     /// Trails and sparks of worn items.
     pub trails: crate::clothing_effects::Trails,
 }
@@ -294,6 +296,7 @@ impl Default for InteractionEffects {
             random: 0x0009_9450,
             rand: Default::default(),
             native: Default::default(),
+            deadly_tiles: Vec::new(),
             trails: Default::default(),
         }
     }

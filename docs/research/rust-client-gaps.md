@@ -53,6 +53,20 @@ you find one, and delete it when it is fixed.
   cloud's clock resets. Missing: the Laser Light's beam, Gavle Goat, Firewood Cradle, Green Fountain
   and the other blocks whose particles need ParticleV2; the Electrical Power Cube's timer. Server
   note: our server ignores the placing of a Storm Cloud (7202, item action 126) without a message.
+- **Server messages** (`server_messages.rs`): mission timer, boss health, storyline numbers, NPC
+  lines and tutorial arrows were read in 5.63 and have unit tests only; our server sends none of
+  them. Missing: arrow targets other than tiles, emoticons in NPC lines, closing the chat on
+  `OnShowDialogMessage`, `OnHideMenusRequest`, title icons (`NetAvatar::SetTitleIcon`, not read) and
+  the captcha windows (read in 5.43 only: a slider puzzle or a maths dialog that the player solves).
+  Not examined: `OnAchievementCompleted`, `OnPartyUIUpdate`, `OnDailyRewardRequest`. Read in 5.43
+  only or assumed: arrow target codes and picture, NPC fade order.
+- **Special blocks** (`tile_extras_view.rs`): the Haunted Portrait, Doppelganger Projector, Demon
+  Crystal and Undersea Mine were seen in the Rust client; the trap walls, playing cards, hidden block,
+  guild emblem, silkworm tile and Vampire Bed lid have unit tests only. Missing: the block-hit and
+  most block-break effects, the projector's sparkle and item 10682 (ParticleV2), the boom box's
+  choice of the nearest music, and the Winterfest Calendar's ripe frame. Read in 5.43 only: the card
+  sheet's name, the silkworm's fields and growth, when the emblem is drawn, the calendar caption.
+  Server note: our server did not place a trap wall (6154) and gave no message.
 - **Punch effects** (`punch_effects.rs`, `punch_particles.rs`): laser beams, the thrown rose, the
   spring fist and the blue flames were seen in the Rust client with a forced punch type. Missing:
   everything that needs ParticleV2 (Cernunnos, Daylight Dragon, Dream Binder, Moon Beam, Scorpion
@@ -62,6 +76,23 @@ you find one, and delete it when it is fixed.
   random here, counted in the original. Read in 5.43 only: whose sound plays for types 200-235, the
   arm targets of most types and the firework's odds. Server note: our server knows the punch types
   of older items only, so most newer weapons throw the plain fist there.
+- **Special name styles** (known, not planned; the user said documenting them is enough): the server
+  can mark a player with `maxLevel`, `doctor`, `master`, `donor` or `euphoriaTitle` in the country
+  text. Read by another session in 5.43 only (`NetAvatar::SetCountry` 140b8ba90 and the name
+  drawing), not checked in 5.63: max level gives a light blue name with a coloured shadow and a slow
+  size pulse, doctor a red name; the other three have styles of their own. A battle team colour wins
+  over maxLevel, master and doctor. Our client stores the flags as `badges` but does not draw these
+  name styles. From the user's memory, unconfirmed: the live max level is 125 and gives the blue
+  name; the doctor title needs about 5,000 surgeries. Unknown: the real numbers, and whether the
+  name also gets a prefix such as "Dr.".
+- **Server note, level cap:** our server stops at level 100 (`session.hpp`, and the save check in
+  `player_store.hpp`). The user would like it raised to the live maximum, once that is confirmed.
+- **Server note, retired item numbers:** 1494 and 3308 are both named "ERROR!" in the v27 catalog.
+  The 5.43 names call them `THINGAMABOB_OLD` and `DA_VINCI_WINGS_OLD`; the real items are 8284 and
+  8286. Our server still uses the old numbers: Thingamabob in `surgery.hpp`, `salesman.hpp`,
+  `legendary_quests.hpp` and `lab-recipes.hpp`, Da Vinci Wings in `lab-recipes.hpp` and
+  `playmods.hpp`. Found by reading, not tested. The growtopiawiki.com pages blame a duplication
+  glitch in January and February 2019.
 - **Surgery** (`surgery.rs`): the operation is a server dialog that works. The Operating Table
   (14662) and Auto Surgeon Station (14666) have unit tests only. Missing: a table seen through a
   disguise, mirrored offsets on a flipped station, and the Vampire Bed (14870). Read in 5.43 only:
@@ -80,7 +111,8 @@ you find one, and delete it when it is fixed.
 - **Special clothing** (`item_renderer.rs`, `clothing_render.rs`, `clothing_effects.rs`): items with
   a render file, the main wings, parasols, jetpacks and the Rayman set are drawn. Most items with
   a class of their own are not (the `code` rows of `coverage/clothing-classes.tsv`); see
-  [clothing.md](clothing.md) for the list. Not compared with the running original.
+  [clothing.md](clothing.md) for the list. `clothing_classes.rs` now draws 309 of them (hand items are next).
+  Not compared with the running original.
 - **Furniture poses** (`furniture.rs`): sitting, sleeping in a bed and the robot, pineapple and
   kangaroo figures were seen or tested in the Rust client only. Missing:
   - beds and chairs with a render object of their own;

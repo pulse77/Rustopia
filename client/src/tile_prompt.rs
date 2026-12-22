@@ -6,8 +6,8 @@ use crate::world::TileExtra;
 mod special;
 
 pub(super) struct Prompt {
-    text: String,
-    colors: (u32, u32),
+    pub(super) text: String,
+    pub(super) colors: (u32, u32),
 }
 
 const MACHINE: (u32, u32) = (0x1e1e1eff, 0xc8c8c8ff);

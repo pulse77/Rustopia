@@ -26,8 +26,9 @@ pub const BACK: usize = 6;
 pub const HAIR: usize = 7;
 pub const CHEST: usize = 8;
 
-/// The lists that draw, in the order of 5.43 `AvatarRenderer::Render` 140a71f70.
+/// The lists that draw, in the order of 5.63 `AvatarRenderer::Render` (5.43 140a71f70).
 const LISTS: [&str; 19] = [
+    "RenderAura",
     "RenderBehind",
     "RenderBackpack",
     "RenderBackHat",
@@ -43,7 +44,6 @@ const LISTS: [&str; 19] = [
     "RenderChestItem",
     "RenderHair",
     "RenderHat",
-    "RenderAura",
     "RenderFrontArm",
     "RenderHandItem",
     "RenderInFront",

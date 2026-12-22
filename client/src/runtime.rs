@@ -2811,6 +2811,7 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
                     client.world_renderer.fish.clear();
                     client.world_renderer.darkness = Default::default();
                     client.world_renderer.machines = Default::default();
+                    client.world_renderer.extras = Default::default();
                     client.world_renderer.clear_captions();
                     client.inventory_page = 0;
                     client.hud = Default::default();
@@ -4074,9 +4075,17 @@ fn draw(
                     let particle = crate::tile_machines::INCENSE_PARTICLE;
                     connection.session.avatars.effects.native.add(particle, at, Default::default());
                 }
+                let deaths = std::mem::take(&mut connection.session.avatars.effects.deadly_tiles);
+                let avatars = &connection.session.avatars;
+                let ms = avatars.visual_time.as_millis() as u32;
+                for (kind, at, add) in client.world_renderer.extras.advance(dt, ms, world, avatars, &deaths) {
+                    connection.session.avatars.effects.native.add(kind, at, add);
+                }
                 for at in client.world_renderer.fish.take_level_ups() {
                     connection.session.avatars.effects.native.add(0x2e, at, Default::default());
                 }
+                let media = &client.media_config;
+                client.resources.load_art(crate::server_messages::ARROW, &media.assets, &media.cache);
                 let camera = client.world_renderer.draw_with_hud(
                     &mut frame.canvas,
                     &client.resources,

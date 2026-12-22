@@ -3324,6 +3324,8 @@ pub struct Players {
     // Tile index -> (foreground, exclusive expiry). Kept separate from server flags.
     passage_frames: BTreeMap<usize, (u16, Duration)>,
     pub visual_time: Duration,
+    /// Timers, arrows and NPC lines the server asked for.
+    pub messages: crate::server_messages::ServerMessages,
     pub effects: crate::interaction_effects::InteractionEffects,
     pub battle: crate::battle::Battle,
     pub pet_battles: crate::pet_battle::PetBattles,
@@ -3342,6 +3344,7 @@ impl Default for Players {
             actors: BTreeMap::new(),
             passage_frames: BTreeMap::new(),
             visual_time: Duration::ZERO,
+            messages: Default::default(),
             effects: Default::default(),
             battle: Default::default(),
             pet_battles: Default::default(),

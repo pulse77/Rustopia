@@ -187,3 +187,30 @@ Tentacles 8586 (0xdd), Rayman's Hair 5482 (0x38), Rayman's charge (0x37), Dracon
   4946 and 6372, back item 7416, Matrix Visor 11384, and the jump cases of 11288 and 13258.
 - Vehicles, hats, faces, shirts and pants were checked for the IDs they test, not for every
   drawing detail.
+
+## Items drawn from recorded classes (2026-12-22)
+
+`client/src/clothing_classes.rs` draws 309 items from 270 classes. Its table was recorded by running
+the 5.63 classes' own code from the memory image, not by watching the running game. A few were seen in
+the Rust client on the private server: the wings Garuda, American Eagle, Pegasus, Archangel,
+Bloodmoon, Heartbreak and Royal Spirit; the mounts 13258, 12042, 11468, 13120 and 10688; the auras
+11352 and 10502. The rest have only the table's own tests.
+
+- 5.63 `AvatarRenderer::Render` calls `RenderAura` once (`140402433`), before the body, then
+  `RenderBehind` (`140402a4c`). Render-file auras follow the same order now.
+- Heights (`lift`) come from running `GetClotingAvatarOffset` (`1403b9d70`) for every item in the table.
+
+Still missing or doubtful:
+
+- Hand items with a class (228) and 45 "other" items were not reached.
+- No sprite was captured for 5088, 5200, 5206, 5266, 6144, 6754, 7104, 7582, 7762, 7950, 9134, 9376,
+  9420, 9470, 9612, 9648, 10044, 10066, 10132, 10248, 10504, 10686, 10720, 10878, 10914, 10990, 11306,
+  11704, 11706, 11904, 12180, 12186, 12878, 14048, 14076, 14146, 14148, 14240 and 14960.
+- Auras 9428, 9712, 10644, 10726 and 11050 only lose their icon; nothing is drawn for them.
+- Bad samples: 10390, 11456, 11548, 11552. Orbiting charms are missing on 11714 and 13632.
+- 13898 and 13900 always use the air pose; 10424 and 11478 are untinted; so are the balloons. The
+  sheet name of 9006 is inferred.
+- About 50 items restart their motion after roughly 8.25 s. A replayed opening animation was removed
+  from 11352 and nine others; 11908, 12190, 12238, 12298, 12304 and 13406 could not be checked.
+- Punch sets not covered: 11554-11560, 12646-12650, 12872, 12874, 13196, 13892-13896, 14068, 14070.
+- Parts drawn by the newer effects system (ParticleV2) are left out.

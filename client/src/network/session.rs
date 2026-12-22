@@ -1446,6 +1446,16 @@ impl Session {
                         if destroyed && hit_with_clothes(&mut self.avatars, items, update.net_id, at, true, now) {
                             self.avatars.effects.emit_punch(at);
                         }
+                        if destroyed && let Some(player) = self.avatars.actors.get(&update.net_id) {
+                            let (particle, sound) = crate::tile_extras_view::broken(player.looks()[5]);
+                            let from = player.position;
+                            if let Some((kind, add)) = particle {
+                                self.avatars.effects.native.add(kind, at, add);
+                            }
+                            if let Some(file) = sound {
+                                queue_at(&mut self.positioned_sounds, file, from);
+                            }
+                        }
                         self.interaction_hint.clear();
                     }
                     14 => {
@@ -1918,6 +1928,15 @@ impl Session {
                 shooter.pose.interact(target, false);
             }
             return Ok(());
+        }
+        if self.profile.modern() {
+            let proto = self.server.settings.as_ref().map_or(15, |s| s.proto);
+            let now = self.avatars.visual_time;
+            let touch = cfg!(any(target_os = "ios", target_os = "android"));
+            let called = String::from_utf8_lossy(&name).into_owned();
+            if let Some(line) = self.avatars.messages.receive(&called, &slots[1..], now, proto, touch) {
+                self.push_console_line(line);
+            }
         }
         if self.profile.modern() && self.server_call(net_id, &slots)? {
             return Ok(());
@@ -2732,6 +2751,7 @@ impl Session {
             }
             crate::hazards::process_center_tile(world, items, player, now, &mut self.tile_sounds);
             if let Some([x, y]) = player.contact_death.take() {
+                self.avatars.effects.deadly_tiles.push([x, y]);
                 self.outgoing.push_back(wire::text_packet(
                     2,
                     &format!("action|respawn_spike\ntileX|{x}\ntileY|{y}\n"),

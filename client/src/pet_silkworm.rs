@@ -1,8 +1,6 @@
 //! `WorldRenderer::DrawSilkworm` (5.63 14045c460) as `RenderAPet` (1404056a0, call at 140406cf0)
 //! uses it for silkworm pets. The world's own silkworm tile (14045d110) passes its stored food,
 //! water and age through the same function.
-//!
-//! Parked: no module declares this file yet, and it has never been compiled.
 use super::{Anchor, Sprite};
 use crate::{assets::TextureData, avatar::Camera, render::Canvas, world_view::sin_pulse_by_ms};
 use std::time::Duration;

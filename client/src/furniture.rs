@@ -87,7 +87,7 @@ pub struct Seat {
 
 /// 5.63 IsBed `140668650`.
 pub fn is_bed(id: u16) -> bool {
-    matches!(id, 0x118 | 0x4e8 | 0x1810 | 0x191a | 0x261c | 0x2350 | SHEET_BED)
+    matches!(id, 0x118 | 0x4e8 | 0x1810 | 0x191a | 0x261c | 0x2350 | SHEET_BED | crate::tile_extras_view::VAMPIRE_BED)
 }
 
 /// 5.63 IsSomethingToSitOn `140669920`, without the `isChair` items.
@@ -512,6 +512,11 @@ impl<'a> Figure<'_, 'a> {
     fn bed(&self) -> Vec<Layer<'a>> {
         let id = self.player.extra.seat.item;
         let corner = self.corner();
+        if id == crate::tile_extras_view::VAMPIRE_BED {
+            // The closed lid hides the sleeper.
+            let (sheet, cell) = crate::tile_extras_view::COFFIN_LID;
+            return vec![sprite(sheet, cell, [32, 32], corner, TOP_LEFT, self.plain())];
+        }
         let mut at =
             [corner[0] + if self.left { 20. } else { 12. }, corner[1] + 28. + self.player.pose.lift];
         match id {

@@ -281,9 +281,10 @@ pub(crate) fn figure_layers<'a>(
     let still = player.extra.seat.sitting
         || crate::furniture::sleeping_on_bed(player)
         || player.state[0] & 1 << 16 != 0;
-    let hover = if whole && !still { effects::hover(&player.looks(), ms) } else { 0. };
+    let hover = if whole && !still { effects::hover(&player.looks(), ms) + crate::clothing_classes::lift(player, ms) } else { 0. };
     let bottom = ground + hover + if whole { wardrobe.offset() } else { 0. };
     let fx = &player.effects;
+    let classed = |slot: usize| crate::clothing_classes::replaces(player, slot);
     let angles = wardrobe.arms(player.pose.angles);
     let steps = wardrobe.feet(player.pose.bob);
     // Every worn item is asked, and a hidden part takes the clothes on it along.
@@ -314,6 +315,13 @@ pub(crate) fn figure_layers<'a>(
                 custom: Some(layer),
                 ..Layer::base("", [0; 2], [0.; 2], 0, WHITE)
             }));
+            let tint = if shadow { [0, 0, 0, 255] } else { color(tints(player).other) };
+            // RenderPortrait lowers these two by 10 px, as below.
+            let worn = player.looks();
+            let low = !whole && matches!((list, worn[0], worn[4]), ("RenderHat", 0x2a34, _) | ("RenderFaceItem", _, 0x2dc8));
+            let bottom = bottom + if low { 10. } else { 0. };
+            let fig = effects::Figure { center, bottom, tint, shadow, ms };
+            result.extend(crate::clothing_classes::layers(list, player, fig, fx).into_iter().map(Layer::from));
         }
     };
     let emote = player.pose.emote();
@@ -406,7 +414,7 @@ pub(crate) fn figure_layers<'a>(
         let unseen = slot == 4
             && (matches!(player.looks()[4], 1170 | 1336)
                 || worn(db, player.looks()[4]).is_some_and(|item| item.visual_effect == 28));
-        generic(slot).filter(|_| !wardrobe.replaces(slot) && !hidden(covers(slot)) && !unseen)
+        generic(slot).filter(|_| !wardrobe.replaces(slot) && !classed(slot) && !hidden(covers(slot)) && !unseen)
     };
     // 5.43 RenderHair AR:13380 / RenderShirt: colourised items draw the base frame in item
     // id+1's seed colour and a second frame (+1) in its overlay colour.
@@ -509,8 +517,10 @@ pub(crate) fn figure_layers<'a>(
     let shirt = worn(db, player.looks()[1]);
     // TILE_VISUAL_EFFECT_NO_ARMS (8): 5.63 Render `140403413` skips RenderFrontArm.
     let no_arms = look.portrait.is_some() || shirt.is_some_and(|item| item.visual_effect == 8);
+    // 5.63 calls RenderAura once, before the whole body (`140402433`), then RenderBehind.
+    own(&mut result, "RenderAura");
     own(&mut result, "RenderBehind");
-    match effects::back(player, db, figure, fx).filter(|_| whole && !wardrobe.replaces(6) && !hidden(part::BODY)) {
+    match effects::back(player, db, figure, fx).filter(|_| whole && !wardrobe.replaces(6) && !classed(6) && !hidden(part::BODY)) {
         Some(wings) => result.extend(wings.into_iter().map(Layer::from)),
         None => put(&mut result, 6, wearable(6)),
     }
@@ -743,7 +753,10 @@ pub(crate) fn figure_layers<'a>(
             foot.cell = [shoe.cell[0], shoe.cell[1] * 2 + 1 - i as u32];
             result.push(foot);
         }
-    } else if whole && wardrobe.replaces(3) && !wardrobe.any("NeedRenderBareFeetWithShoesItem") {
+    } else if whole
+        && (classed(3) && !crate::clothing_classes::bare_feet(player)
+            || wardrobe.replaces(3) && !wardrobe.any("NeedRenderBareFeetWithShoesItem"))
+    {
     } else if let Some((asset, [column, pair])) = look.feet {
         for i in 0..2 {
             let mut foot = Layer::base(asset, [32, 32], [center, ground + steps[i]], 2, skin);
@@ -793,13 +806,13 @@ pub(crate) fn figure_layers<'a>(
     // flag 0x2000 draws its next frame over the shirt. 0x2380 never does; the swaying
     // 0x7a6 (1958) variant is not reproduced.
     let back = player.looks()[6];
-    if in_front(back) && !matches!(back, 0x2380 | 0x7a6) && !hidden(part::BODY) {
+    if !classed(6) && in_front(back) && !matches!(back, 0x2380 | 0x7a6) && !hidden(part::BODY) {
         if let Some(mut front) = generic(6) {
             front.cell[0] = db.records[back as usize].texture_x as u32 + 1;
             result.push(front);
         }
     }
-    if whole && !wardrobe.replaces(6) && !hidden(part::BODY) {
+    if whole && !wardrobe.replaces(6) && !classed(6) && !hidden(part::BODY) {
         result.extend(effects::front(player, db, figure).into_iter().map(Layer::from));
     }
     own(&mut result, "RenderFrontpack");
@@ -845,7 +858,6 @@ pub(crate) fn figure_layers<'a>(
         put(&mut result, 4, wearable(4));
         own(&mut result, "RenderFaceItem");
     }
-    own(&mut result, "RenderAura");
     // RenderAccoutrements: the popcorn bag grows in the raised hand.
     if let (Some(size), Some(item)) = (player.pose.popcorn_bag(), worn(db, POPCORN_BAG)) {
         let at = [center + 8. - 16. * f, bottom - 10. * size];

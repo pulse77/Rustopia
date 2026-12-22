@@ -39,7 +39,7 @@ fn root_line(world: &World, index: usize, db: &ItemDatabase, user: Option<i32>) 
     if id == 8772 && family(seed, 8623) {
         return Some("A root is growing...".into());
     }
-    if family(id, 8626) {
+    if family(id, 8626) || matches!(id, 9674 | 9676 | 9678) {
         let allowed = world.can_edit(below, user).unwrap_or(false);
         return Some(T::mature_root(item(db, id.into())?, allowed));
     }
@@ -268,6 +268,13 @@ pub(super) fn caption(
         (_, 47) if record.action == 87 => show(mount(b, db), (0xa4711cff, 0xc6ff33ff)),
         (_, 55) if record.action == 98 => show(oven(b, db, delta), (0x252581ff, 0x2828ffff)),
         (T::GUZZLER, 79) => show(word(b, 0).map(|n| T::guzzler(record, n as i32)), T::GUZZLER_COLORS),
+        (5318, 9) => show(
+            word(b, 0).map(|age| {
+                let left = record.grow_time.saturating_sub(age.saturating_add(delta));
+                T::provider(record, left, world.can_edit(index, user).unwrap_or(false))
+            }),
+            GRAY,
+        ),
         (T::WELL_OF_LOVE, 9) => {
             let collected = tile.extra.as_ref()?.provider_other_data(id)?;
             show(Some(T::well_of_love(record, collected, user == Some(world.world_owner_id()))), GRAY)
