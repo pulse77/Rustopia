@@ -90,6 +90,12 @@ pub struct Player {
     pub styles: crate::avatar_styles::State,
     /// Items that change the wearer into something else.
     pub forms: crate::transformations::State,
+    /// What it leaves behind when it dies.
+    pub deaths: crate::special_deaths::State,
+    /// The flashing of the Superstar Shades.
+    pub shades: crate::thrown_items::Shades,
+    /// Wings that flash on a double jump.
+    pub flashes: crate::look_changes::State,
     /// Items of nearby players, dances and the avatar's size.
     pub area: crate::area_items::State,
     /// Settings the server sends for customisable items.
@@ -555,6 +561,9 @@ impl Player {
             body: Default::default(),
             styles: Default::default(),
             forms: Default::default(),
+            deaths: Default::default(),
+            shades: Default::default(),
+            flashes: Default::default(),
             area: Default::default(),
             custom: Default::default(),
             jump_wings: 0,
@@ -695,7 +704,8 @@ impl Player {
     /// MAW weather (9) CheckUpdateDead 140a68d10 eases it toward (width / 2, height / 4) in
     /// pixels at 2 * dt per update.
     fn track_death_view(&mut self, world: &World, dt: f32) {
-        if crate::world_view::active_weather(world) == 9 {
+        self.deaths.maw = crate::world_view::active_weather(world) == 9;
+        if self.deaths.maw {
             let t = (dt + dt).min(1.);
             let goal = [world.width as f32 * 32. * 0.5, world.height as f32 * 32. * 0.25];
             for i in 0..2 {
@@ -1042,10 +1052,14 @@ impl Player {
             return;
         } // Ordinary subtype0 does not correct a local actor without a receiver.
         self.effects.set_active(packet.flags);
+        self.jump_wings = packet.flags & 0x400_0000;
         if packet.flags & 0x100 != 0 {
             self.killed();
         }
         if packet.flags & 0x2000 != 0 {
+            self.respawned();
+        } else if packet.flags & 0x100 == 0 && packet.flags & 0x280 != 0 && self.dead {
+            // 5.43 OnGotPacketThatWasntDeath: a punch or a jump shows that it lives again.
             self.respawned();
         }
         for hurt in [Hurt::Fire, Hurt::Ouch, Hurt::Acid] {
@@ -1088,8 +1102,8 @@ impl Player {
         self.hurt_flash = (self.hurt_flash - dt.max(0.)).max(0.);
         self.pose.clock = now.as_millis() as u64;
         if self.dead && !self.local {
-            self.animate(false, dt.max(0.));
             self.track_death_view(world, dt.max(0.));
+            self.animate(false, dt.max(0.));
             return Ok(());
         }
         if self.dead {
@@ -1610,6 +1624,7 @@ impl Player {
                     // 14050e65d: the airborne jump shows the wings to others.
                     self.jump_wings = swimming::air_jump_flags(&self.clothing, self.state[0]);
                     self.pending_flags |= self.jump_wings;
+                    crate::special_deaths::jumped(self, self.jump_wings);
                 }
             }
             self.grounded = false;
@@ -1696,6 +1711,10 @@ impl Player {
         let dance = crate::area_items::before(self, dt);
         self.pose.update(grounded, vx, vy, dt);
         crate::area_items::after(self, &dance, dt);
+        crate::special_deaths::update(self, self.pose.clock, dt);
+        let mut flashes = self.flashes;
+        flashes.update(self, self.jump_wings & 0x400_0000 != 0, dt);
+        self.flashes = flashes;
         let mut styles = std::mem::take(&mut self.styles);
         styles.update(self, styles.pve, self.pose.clock, dt);
         if let Some(file) = styles.take_sound() {
@@ -1718,6 +1737,10 @@ impl Player {
         let jetting = self.effects.jetting();
         crate::body_effects::update(self, jetting, self.pose.clock, dt);
         crate::custom_items::update(self, self.pose.clock, dt);
+        let mut shades = std::mem::take(&mut self.shades);
+        shades.update(self, self.pose.clock, dt);
+        self.shades = shades;
+        crate::thrown_items::carry_egg(self, dt);
         if let Some(left) = self.pose.facing {
             self.facing_left = left;
         }

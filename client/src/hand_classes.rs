@@ -266,6 +266,9 @@ pub fn layers(
     skin: [u8; 4],
 ) -> Vec<Sprite<'static>> {
     let _ = fx;
+    if crate::special_deaths::staff_away(player) {
+        return Vec::new();
+    }
     let (lists, arm): (&[u8], f32) = match list {
         "HandUnderBackArm" => (&[BACK_UNDER], arms[0]),
         "HandOverBackArm" => (&[BACK_OVER], arms[0]),

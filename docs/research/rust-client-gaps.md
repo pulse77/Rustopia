@@ -83,14 +83,29 @@ you find one, and delete it when it is fixed.
   bits and how fast a size changes. Missing: dance music, the wave of the
   baton arm, a baton holder sliding on ice, and the slide's hidden arm. What an item does to a second
   player has unit tests only.
+- **Deaths and what they leave behind** (`special_deaths.rs`): the angel, ghost, bats, flames and spirits,
+  the gauntlets' and Radiant Doomstaff's deaths, the Phoenix Crown's return, and the double-jump sounds
+  of 7582 and 7734. Until 2026-12-22 no death left anything. Missing: ParticleV2 bursts (gauntlets, hat
+  5278, hand 7392, doomstaff sparks, wing feathers) and the gauntlet's feet easing back. Read in 5.43
+  only: that a jump or punch packet revives a dead player.
+  Seen in the Rust client: the angel, phoenix, bats, gauntlet 6874, doomstaff, hoverboard 8834, spirit 9008.
+- **Thrown and held items, after-images** (`thrown_items.rs`): the shots of punch types 82, 83 and 100,
+  resting balls and yo-yos, carrying an egg, wing-beating arms (7350, 9742), Superstar Shades, Angelic
+  Aura, UV Aura, Ring of Water. Our server uses none of the three punch types, so those have unit tests
+  only. Missing: the Junk Cannon's shot and the shades' sparkles (ParticleV2), and the glow of state bit
+  25. Approximate: UV Aura's timing and the shaking coloured copies.
+- **Clothes that change by themselves** (`look_changes.rs`): rainbow items, face items that hide on some
+  expressions, motorcycle riders' legs, Neon Gum, Winterfest crowns and other server-given looks,
+  flashing wings (12638, 14004, 14006), Galaxy Skin, Mage's Orb and pulsing items. Missing: Galaxy Skin's
+  dust and outline, the pulses of 9356 and 11464, and the lifts of motorcycles 6376 and 8958. A light
+  Pure Being's face is drawn over its hair and hat here, not under them. Seen in the Rust client, except the wing
+  flash, the face items' hiding and the server-given looks (unit tests only).
 - **Transformations and rides** (`transformations.rs`): the Growformer robot, Winter Bot set, Diamond
   Dust, Fox Spirit, Mystic Tonfas, Dragon Masks, pirate ship, cardboard box, Nightking's Capes and Snow
   Leopard Tail. The arm poses for cars, horses, boards, big guns and the like were recorded by running
   the 5.63 code. Read in 5.43 only: the robot's 900 ms change, most change sounds, the fox crystals'
   return, when the box shows, the ship's rear hull and lift, and which item wins when two set the arms.
-  Missing: the ParticleV2 puffs and trails, the Enlightenment and Gatotkaca sets, Superstar Shades'
-  flash (9250), carrying an egg, the arm spin of 7350 and 9742, and the resting place of balls 6308 and
-  4278. Assumed: horse 8356's idle pose. Server note: most changes need state bits our server was not
+  Missing: the ParticleV2 puffs and trails and the Enlightenment and Gatotkaca sets. Assumed: horse 8356's idle pose. Server note: most changes need state bits our server was not
   checked for, so they have unit tests only.
 - **Daily Reward and hidden menus** (`daily_reward.rs`): the reward screen, its countdown and what the
   claim and reset buttons send were read in 5.63, as was the tutorial mode of `OnHideMenusRequest`.

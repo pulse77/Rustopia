@@ -447,7 +447,10 @@ impl<'a> Figure<'_, 'a> {
         let shift = sit_offset(seat, self.side);
         let at = [spot[0] + shift[0], spot[1] + shift[1]];
         let rests = matches!(seat.item, 0x6a | 0x1c7e) && is_idle(self.player);
-        let mut layers = self.at(at, self.player.clothing, rests.then_some([270.; 2]));
+        let arms = rests.then_some([270.; 2]).or_else(|| {
+            crate::thrown_items::sitting_arm(self.player).map(|front| [self.player.pose.angles[0], front])
+        });
+        let mut layers = self.at(at, self.player.clothing, arms);
         let legs = sprite(SIT, [1, 0], [32, 32], [at[0], at[1] + 9.], BOTTOM, self.pants());
         self.sit_down(&mut layers, at[1], Some(legs));
         let tint = match seat.paint {
@@ -692,6 +695,11 @@ pub(crate) fn layers<'a>(
             layer.anchor = airlock.place(layer.anchor, feet);
             layer.scale = [0, 1].map(|i| layer.scale[i] * airlock.scale[i]);
         }
+    } else if let Some(staff) = player.deaths.doomstaff() {
+        for layer in &mut result {
+            layer.anchor = staff.place(layer.anchor, feet);
+            layer.scale = [0, 1].map(|i| layer.scale[i] * staff.scale[i]);
+        }
     } else {
         let styles = &player.styles;
         let size = crate::area_items::scale(player);
@@ -727,9 +735,30 @@ pub(crate) fn layers<'a>(
             }
         }
     }
+    result.splice(0..0, crate::special_deaths::behind(player, circling).map(Layer::from));
     // A Pure Being is one flat colour; `draw_pass` turns the black figure white for a light one.
-    if !shadow && crate::avatar_styles::pure_being(player).is_some() {
-        for layer in &mut result {
+    let flash = crate::look_changes::flash(player, &player.flashes);
+    let being = crate::avatar_styles::pure_being(player);
+    let flat = being.or(flash).filter(|_| !shadow);
+    // RenderFace (5.63 14040f82f and 14040ff84) switches the flat colour off for a Pure Being.
+    let is_face = |layer: &Layer| {
+        being.is_some()
+            && ["game/player_eyes", "game/player_face.", "game/player_face2.", "game/player_iris"]
+                .iter()
+                .any(|sheet| layer.asset.starts_with(sheet))
+    };
+    let shock = crate::look_changes::shock(player, &player.flashes, circling).map(Layer::from);
+    if look.hides(Body::COLOURED_ONLY) {
+        result.retain(is_face);
+        result.extend(shock);
+        return result;
+    }
+    let light = flat == Some(crate::avatar_styles::Pure::Light);
+    if light {
+        result.retain(|layer| !is_face(layer));
+    }
+    if flat.is_some() {
+        for layer in result.iter_mut().filter(|layer| !is_face(layer)) {
             layer.tint = [0, 0, 0, layer.tint[3]];
             layer.additive = false;
             if let Some(own) = &mut layer.custom {
@@ -738,6 +767,7 @@ pub(crate) fn layers<'a>(
             }
         }
     }
+    result.extend(shock.filter(|_| !light));
     result
 }
 

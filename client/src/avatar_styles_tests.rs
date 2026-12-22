@@ -296,3 +296,26 @@ fn billboards_show_the_item_on_a_board() {
     board.set(300, "0,0");
     assert!(billboard(board, &db, [0.; 2]).is_empty());
 }
+
+#[test]
+fn a_pure_beings_face_keeps_its_colours() {
+    use crate::avatar_render::Body;
+    let db = items();
+    let mut p = wearing(PANTS, PURE_BEING);
+    let faces = |p: &Player, body: Body| {
+        let all = crate::furniture::layers(p, &db, [0.; 2], false, 0, &body);
+        let face = all.iter().filter(|l| l.asset.starts_with("game/player_eyes") || l.asset.starts_with("game/player_face."));
+        let coloured = face.clone().filter(|l| l.tint[..3] != [0; 3]).count();
+        let flat = all.iter().filter(|l| l.tint[..3] == [0; 3]).count();
+        (all.len(), face.count(), coloured, flat)
+    };
+    // The black figure has its face in between; a white one gets it in a second pass.
+    p.extra.pure_being = 1;
+    let (_, count, coloured, flat) = faces(&p, Body::default());
+    assert!(count > 0 && coloured > 0 && flat > 0);
+    p.extra.pure_being = 0;
+    let (all, count, _, flat) = faces(&p, Body::default());
+    assert_eq!((count, flat), (0, all));
+    let (all, count, coloured, _) = faces(&p, Body { flags: Body::COLOURED_ONLY, ..Body::default() });
+    assert!(count > 0 && coloured > 0 && all < 6);
+}

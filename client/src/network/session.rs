@@ -1558,6 +1558,7 @@ impl Session {
                         let grounded = std::mem::replace(&mut player.grounded, movement.flags & 0x20 != 0);
                         player.jump_sound(items, wet);
                         player.grounded = grounded;
+                        crate::special_deaths::jumped(player, movement.flags);
                     }
                     if !player.local && movement.flags & crate::jammers::GOT_PUNCHED != 0 {
                         let jammed = self.world.as_ref().is_some_and(crate::world::punch_jammer_on);
@@ -2881,7 +2882,10 @@ impl Session {
                 self.avatars.effects.native.add(kind, at, Default::default());
             }
             player.wardrobe = wardrobe;
-            for spawn in player.effects.take().into_iter().chain(player.gear.take()).chain(player.body.take()) {
+            let left_behind = player.deaths.take();
+            for spawn in
+                player.effects.take().into_iter().chain(player.gear.take()).chain(player.body.take()).chain(left_behind)
+            {
                 if spawn.kind == 0x10c && !self.avatars.effects.trails.has(0x10c) {
                     player.sound("audio/burn.wav");
                 }

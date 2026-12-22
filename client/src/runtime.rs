@@ -2449,6 +2449,10 @@ fn control_command(
             let sent = session.activate_tile(tile()?)?;
             Ok(Some(json!({ "ok": true, "sent": sent })))
         }
+        "respawn" => {
+            session.hud_request("respawn")?;
+            Ok(Some(json!({ "ok": true })))
+        }
         "chat" => {
             let text = request["text"].as_str().ok_or("text is required")?;
             let sent = session.send_chat(text)?;

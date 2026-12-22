@@ -225,7 +225,9 @@ const SINGLE: &[i32] = &[
     0xfe, //
     // Notes, planes, suction, popcorn and the like.
     0x4a, 0x4b, 0x4c, 0x7f, 0xbf, 0xc6, 0xce, 0xd0, 0xdb, 0xdc, 0xe0, 0xef, 0xf0, 0x107, 0x172, 0x173,
-    0x184,
+    0x184, //
+    // Deaths.
+    0x135, 0x152,
 ];
 /// Beams stretch from their start to the target; the particle's middle is what is drawn.
 const BEAMS: [i32; 16] =
@@ -407,7 +409,12 @@ impl Particles {
                 }
                 self.sound("audio/pop.wav", at);
             }
-            _ if SINGLE.contains(&kind) || crate::punch_particles::known(kind) => self.single(kind, at, arg),
+            _ if SINGLE.contains(&kind)
+                || crate::punch_particles::known(kind)
+                || crate::thrown_items::known(kind) =>
+            {
+                self.single(kind, at, arg)
+            }
             _ => return false,
         }
         true
@@ -459,7 +466,9 @@ impl Particles {
             hit: arg.hit,
             priority: 100,
         };
-        if crate::punch_particles::init(&mut p, arg, &mut self.rand) {
+        if crate::punch_particles::init(&mut p, arg, &mut self.rand)
+            || crate::thrown_items::init(&mut p, arg, &mut self.rand)
+        {
             return p;
         }
         let rand = &mut self.rand;
@@ -826,7 +835,15 @@ impl Particles {
                 p.angle = rand.float(0., 360.);
             }
             0x17b => p.life = 0.5,
-            3 => {
+            0x135 => {
+                p.life = 2.;
+                p.value = 1.;
+                p.value2 = 2.;
+                p.angle = 0.;
+                let speed = rand.float(60., 200.);
+                p.vel = direction(arg.angle).map(|v| v * speed);
+            }
+            3 | 0x152 => {
                 p.angle = 0.;
                 p.vel[1] = -20.;
                 (p.life, p.value) = if arg.value == 1. { (2., 0.2) } else { (7.5, 0.75) };
@@ -1233,6 +1250,9 @@ impl Particles {
         }
         p.life -= dt;
         if let Some(alive) = crate::punch_particles::update(p, dt, scene, &mut self.rand, &mut self.sounds) {
+            return alive;
+        }
+        if let Some(alive) = crate::thrown_items::update(p, dt, &mut self.rand) {
             return alive;
         }
         match p.kind {
@@ -1678,7 +1698,20 @@ impl Particles {
                     }
                 }
             }
-            3 => {
+            0x135 => {
+                if p.frame == 0 {
+                    p.vel = p.vel.map(|v| v - v.clamp(-150. * dt, 150. * dt));
+                    p.value2 -= dt;
+                    if p.life < 1. {
+                        p.frame = 1;
+                    }
+                } else {
+                    p.vel[1] -= 150. * dt;
+                    p.value -= dt;
+                    p.value2 -= 0.5 * dt;
+                }
+            }
+            3 | 0x152 => {
                 p.value -= dt * 0.1;
                 p.value2 = (p.value2 + dt) % 0.5;
                 if p.value <= 0. {
@@ -2258,7 +2291,9 @@ impl Particles {
         items: &crate::items::ItemDatabase,
     ) {
         for p in self.iter() {
-            if crate::punch_particles::draw(p, canvas, textures, camera) {
+            if crate::punch_particles::draw(p, canvas, textures, camera)
+                || crate::thrown_items::draw(p, canvas, textures, camera)
+            {
                 continue;
             }
             let Some(look) = self.look(p, items) else { continue };
@@ -2427,6 +2462,8 @@ impl Particles {
             0xc7 => ([11, 10], 1., p.value, false),
             0xd3 => ([7, 3], 1., 1., true),
             0xed => ([0, 4], p.value, p.value2, true),
+            0x135 => ([15, 1], p.value2, p.value, false),
+            0x152 => ([7 + u32::from(p.value2 > 0.25), 5], 1., p.value, false),
             3 => ([11 + u32::from(p.value2 > 0.25), 0], 1., p.value, false),
             8 => ([0, 1], p.value, if p.life < 0.3 { p.life * 0.33 } else { 1. }, false),
             0xc => ([15, 0], p.value2, 1., false),
@@ -2530,7 +2567,8 @@ impl Particles {
             sheet: match p.kind {
                 0xe4 | 0x114 | 0xf3 | 0xf6 | 0xfa..=0xfc | 0xfe | 0x104 | 0x105 | 0x10a | 0x113 | 0x115..=0x117 | 0x122
                 | 0x123 | 0x12c | 0x170 => Sheet::Number(2),
-                0x12a | 0x12b | 0x12d | 0x143 | 0x144 | 0x14d | 0x153 | 0x158 | 0x15b | 0x16a | 0x17f => Sheet::Number(4),
+                0x12a | 0x12b | 0x12d | 0x135 | 0x143 | 0x144 | 0x14d | 0x152 | 0x153 | 0x158 | 0x15b | 0x16a
+                | 0x17f => Sheet::Number(4),
                 0x17b | 0x17d => Sheet::Number(5),
                 0x182 => Sheet::Number(6),
                 0x187..=0x189 => Sheet::Number(8),

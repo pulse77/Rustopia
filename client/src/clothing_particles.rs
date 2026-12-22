@@ -44,10 +44,11 @@ pub struct Wearer {
 impl Wearer {
     pub fn of(player: &Player) -> Self {
         let ([x, y], size) = (player.position, player.size);
+        let shift = crate::look_changes::particle_offset(player, [0.; 2]);
         Self {
             worn: player.looks(),
             motion: Motion::of(player),
-            feet: [x + size[0] * 0.5, y + size[1]],
+            feet: [x + size[0] * 0.5 + shift[0], y + size[1] + shift[1]],
             size,
             arms: player.pose.angles,
             pet: (player.pet.item != 0).then(|| player.pet.centre()),

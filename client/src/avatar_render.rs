@@ -164,6 +164,7 @@ pub(crate) fn tints(player: &Player) -> Tints {
     if player.dead
         && player.pose.state == crate::avatar_animation::AnimationState::Dead
         && player.styles.death_pose(player, player.styles.pve).is_none()
+        && player.body.airlock().is_none()
     {
         skin = DEAD;
         other = DEAD;
@@ -190,7 +191,9 @@ impl Body {
     pub const NO_FEET: u32 = 1;
     pub const NO_LEGS: u32 = 2;
     pub const NO_FACE: u32 = 8;
-    fn hides(&self, flag: u32) -> bool {
+    /// Ours: only what keeps its colours on a figure of one flat light colour.
+    pub const COLOURED_ONLY: u32 = 1 << 31;
+    pub(crate) fn hides(&self, flag: u32) -> bool {
         self.flags & flag != 0
     }
 }
@@ -272,7 +275,7 @@ pub(crate) fn figure_layers<'a>(
     ms: u64,
     look: &Body,
 ) -> Vec<Layer<'a>> {
-    if crate::body_effects::vanished(player) {
+    if crate::body_effects::vanished(player) || crate::special_deaths::hidden(player) {
         return Vec::new();
     }
     let phase = (ms / 200 & 1) as u32;
@@ -360,7 +363,10 @@ pub(crate) fn figure_layers<'a>(
     let f = u32::from(player.facing_left) as f32;
     let black = [0, 0, 0, 255];
     let tints = tints(player);
-    let skin = if shadow { black } else { color(tints.skin) };
+    // Galaxy Skin blackens the whole body but the face.
+    let galaxy = !shadow && whole && crate::look_changes::galaxy_skin(player);
+    let face_skin = if shadow { black } else { color(tints.skin) };
+    let skin = if galaxy { black } else { face_skin };
     let other = tints.other;
     let tint = if shadow { black } else { color(other) };
     let balloon = player.extra.balloon;
@@ -434,6 +440,7 @@ pub(crate) fn figure_layers<'a>(
             if slot == 7 && dye != 0 && opaque(colour) {
                 colour = combine(colour, dye);
             }
+            colour = crate::look_changes::rainbow(item, colour, ms);
             // Every worn part ends with the balloon tint (5.63 14041a503, 14041c23d and so on).
             layer.tint = color(balloon.wash(colour));
         }
@@ -446,8 +453,11 @@ pub(crate) fn figure_layers<'a>(
         if let Some(look) = look_of(slot) {
             layer.cell = look.cell.unwrap_or(layer.cell);
             if look.skin {
-                layer.tint = skin;
+                layer.tint = face_skin;
             }
+        }
+        if galaxy && crate::look_changes::galaxy_blackens(player, slot) {
+            layer.tint = black;
         }
         if slot == 7 {
             layer.cell = effects::hair_cell(player, ms, fx).unwrap_or(layer.cell);
@@ -459,6 +469,7 @@ pub(crate) fn figure_layers<'a>(
         // 1404103ff), and the fangs and the sabertooth are expressions, not pictures.
         let unseen = slot == 4
             && (matches!(player.looks()[4], 1170 | 1336)
+                || whole && crate::look_changes::face_hidden(player)
                 || worn(db, player.looks()[4]).is_some_and(|item| item.visual_effect == 28));
         generic(slot).filter(|_| !wardrobe.replaces(slot) && !classed(slot) && !hidden(covers(slot)) && !unseen)
     };
@@ -498,6 +509,12 @@ pub(crate) fn figure_layers<'a>(
         }
         if let (Some(layer), Some(cell)) = (layer, look.over) {
             result.push(over(layer, cell, look, shadow, ms));
+        }
+        if !shadow
+            && let (Some(layer), Some(item)) = (layer, worn(db, player.looks()[slot]))
+            && let Some(pulse) = crate::look_changes::pulse(item, slot, layer.tint, ms)
+        {
+            result.push(pulsing(layer, pulse));
         }
     };
     // 1400e0e6c and 1400e4a9c use the shirt material as a linear sleeve
@@ -541,7 +558,7 @@ pub(crate) fn figure_layers<'a>(
                 [32, 32],
                 anchor,
                 1,
-                color(value),
+                if galaxy { black } else { color(value) },
             );
             sleeve.cell = [cell % 4, cell / 4];
             sleeve.angle = angle;
@@ -771,11 +788,11 @@ pub(crate) fn figure_layers<'a>(
                 result.push(pupils);
             }
         }
-        let mut face = Layer::base(sheets[1], [32, 32], face_at, 2, skin);
+        let mut face = Layer::base(sheets[1], [32, 32], face_at, 2, face_skin);
         face.cell = [cell[0], cell[1] + 4];
         result.push(face);
         if expression == 0 && player.pose.blink >= 1. {
-            let mut lids = Layer::base(sheets[1], [32, 32], face_at, 2, skin);
+            let mut lids = Layer::base(sheets[1], [32, 32], face_at, 2, face_skin);
             lids.cell = [5, 3];
             result.push(lids);
         }
@@ -858,15 +875,28 @@ pub(crate) fn figure_layers<'a>(
         result.push(crate::transformations::stealth_box(player, figure).into());
     }
     let kept = result.len();
-    if !shoes_in_front {
+    let ride = (whole && legs)
+        .then(|| crate::look_changes::rider_legs(player, db, figure, other, tints.skin))
+        .flatten();
+    let between = !shoes_in_front || ride.as_ref().is_some_and(|ride| ride.always_between);
+    let near = ride.map(|mut ride| {
+        if galaxy {
+            (ride.far.tint, ride.near.tint) = (black, black);
+        }
+        result.push(ride.far.into());
+        ride.near
+    });
+    if between {
         push_shoes(&mut result);
         own(&mut result, "RenderShoes");
     }
-    if legs {
+    if let Some(near) = near {
+        result.push(near.into());
+    } else if legs {
         put(&mut result, 2, wearable(2).filter(|_| !wardrobe.hides_pants()));
         own(&mut result, "RenderPants");
     }
-    if shoes_in_front {
+    if !between {
         push_shoes(&mut result);
         own(&mut result, "RenderShoes");
     }
@@ -977,7 +1007,10 @@ pub(crate) fn figure_layers<'a>(
         if fighter {
         } else if wardrobe.plain_in_hand(false) {
             if !effects::hand_away(player, db) && !crate::hand_classes::replaces(player) {
-                held_item(&mut result, player, db, held, effects::held(player, db, figure, fx));
+                match crate::thrown_items::ball(player, db, figure, hand_scale) {
+                    Some(ball) => result.extend(ball.into_iter().map(Layer::from)),
+                    None => held_item(&mut result, player, db, held, effects::held(player, db, figure, fx)),
+                }
             }
         } else {
             own(&mut result, "RenderHandItem");
@@ -991,6 +1024,8 @@ pub(crate) fn figure_layers<'a>(
     if whole {
         result.extend(crate::body_effects::front(player, db, figure).into_iter().map(Layer::from));
         result.extend(crate::avatar_styles::hats(player, &player.styles, db, figure).into_iter().map(Layer::from));
+        let flagged = crate::look_changes::flag_looks(player, db, figure, fx, angles, face_skin);
+        result.extend(flagged.into_iter().map(Layer::from));
     }
     result
 }
@@ -1107,6 +1142,13 @@ fn carried_flag<'a>(result: &mut Vec<Layer<'a>>, player: &Player, db: &'a ItemDa
 /// Not reproduced: render objects (ItemRenderers XML), punch types other than the ordinary
 /// punch (the hide list), surfboards, katana 0xa20, Mage's Orb 0x1ce0, spears, sniper and
 /// the item-specific stretch arms, and the random frames of 0x5cc and 0x237a.
+fn pulsing<'a>(layer: Layer<'a>, pulse: crate::look_changes::Pulse) -> Layer<'a> {
+    let mut top = layer;
+    top.cell[0] += pulse.step;
+    top.tint = pulse.tint;
+    top
+}
+
 fn held_item<'a>(
     result: &mut Vec<Layer<'a>>,
     player: &Player,
@@ -1181,16 +1223,24 @@ fn held_item<'a>(
     if look.glows && !held.shadow {
         result.extend(glow(&layer, player, held.ms));
     }
+    let orb = |tint| crate::look_changes::mages_orb(player, item, held.root, player.pose.angles[1], tint, held.ms);
     if held.shadow {
         layer.tint = [0, 0, 0, 255];
-        result.push(layer);
+        result.push(orb(layer.tint).map_or(layer, Layer::from));
         return;
     }
     // 5.63 `140410fda`: the balloon tint; `140410fef`: item 0x2464 takes the skin colour.
     let other = if id == 0x2464 || look.skin { held.tints.skin } else { player.extra.balloon.wash(held.tints.other) };
     let seed = db.records.get(id as usize + 1).filter(|_| colorized(item.visual_effect) && opaque(other));
     layer.tint = color(seed.map_or(other, |seed| combine(seed.seed_color, other)));
+    if let Some(orb) = orb(layer.tint) {
+        result.push(orb.into());
+        return;
+    }
     result.push(Layer { ..layer });
+    if let Some(pulse) = crate::look_changes::pulse(item, 5, layer.tint, held.ms) {
+        result.push(pulsing(layer, pulse));
+    }
     if let Some(cell) = look.over {
         result.push(over(layer, cell, look, false, held.ms));
     }
@@ -1233,9 +1283,19 @@ pub fn draw_pass(
     shadow: bool,
     time: std::time::Duration,
 ) {
-    let light = !shadow && crate::avatar_styles::pure_being(player) == Some(crate::avatar_styles::Pure::Light);
+    let flat = crate::avatar_styles::pure_being(player).or(crate::look_changes::flash(player, &player.flashes));
+    let light = !shadow && flat == Some(crate::avatar_styles::Pure::Light);
+    let ms = time.as_millis() as u64;
+    if !shadow {
+        crate::thrown_items::draw_echoes(c, camera, player, ms, |c, camera, scale, black| {
+            draw_layers(c, textures, camera, player, db, black, time, scale, &Body::default());
+        });
+    }
     if !shadow && !light {
-        return draw_layers(c, textures, camera, player, db, false, time, 1., &Body::default());
+        crate::thrown_items::draw_flashing(c, camera, player, &player.shades, |c| {
+            draw_layers(c, textures, camera, player, db, false, time, 1., &Body::default());
+        });
+        return crate::thrown_items::draw_ring(c, textures, camera, player, ms);
     }
     // Native frames show one even tone where limbs overlap: the silhouette is blended
     // once, at half opacity. Draw it solid on white, then darken the saved background.
@@ -1267,6 +1327,10 @@ pub fn draw_pass(
             }
             pixel[3] = old[3];
         }
+    }
+    if light {
+        let body = Body { flags: Body::COLOURED_ONLY, ..Body::default() };
+        draw_layers(c, textures, camera, player, db, false, time, 1., &body);
     }
 }
 

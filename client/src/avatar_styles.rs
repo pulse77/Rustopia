@@ -199,8 +199,10 @@ pub enum Death {
     Ordinary,
     /// `body_effects::Airlock` moves it.
     Airlock,
-    /// Killed while holding one of the gauntlets; not ported.
+    /// Killed while holding one of the gauntlets: the arms shake and it shrinks twice as fast.
     Gauntlet,
+    /// It keeps its size: MAW weather, or the Radiant Doomstaff (`special_deaths`).
+    Held,
     /// Gone at once.
     Gone,
     /// It stays as it was, in its ordinary colours, until it respawns.
@@ -217,6 +219,9 @@ pub enum Death {
 pub fn death(player: &Player, pve: bool) -> Option<Death> {
     if !player.dead {
         return None;
+    }
+    if crate::special_deaths::held(player) {
+        return Some(Death::Held);
     }
     let worn = player.looks();
     let id = player.extra.death_anim;
@@ -291,8 +296,8 @@ impl Passing {
     fn update(&mut self, player: &Player, kind: Option<Death>, rand: &mut Rand, dt: f32) {
         let Some(kind) = kind else {
             if self.dead {
-                // It grows back from the size the death left it.
-                *self = Self { scale: self.scale, ..Self::default() };
+                // It always grows back from nothing.
+                *self = Self { scale: SMALLEST, ..Self::default() };
                 if player.extra.respawn_anim == ANGEL_OF_MERCY {
                     self.hidden = ANGEL_HIDES;
                 }
@@ -325,11 +330,12 @@ impl Passing {
                 }
                 return;
             }
-            Death::Airlock | Death::Frozen => f32::INFINITY,
+            Death::Airlock | Death::Frozen | Death::Held => f32::INFINITY,
         };
         let wanted = if self.time > shrinks_after { SMALLEST } else { 1. };
-        self.scale = toward(self.scale, wanted, 2. * dt);
-        if kind == Death::ComingHome {
+        let rate = if kind == Death::Gauntlet { 4. } else { 2. };
+        self.scale = toward(self.scale, wanted, rate * dt);
+        if matches!(kind, Death::ComingHome | Death::Gauntlet) {
             let target = if self.sub < 0x80 { 180. + self.sub as f32 } else { 180. - (self.sub - 0x80) as f32 };
             self.arms = [turn(self.arms[0], target, 900. * dt), turn(self.arms[1], 360. - target, 900. * dt)];
             self.shake += dt;
@@ -610,7 +616,7 @@ impl State {
         let still = DeathPose { face: None, arms: None, offset: 0., alpha: 1., shadow: true };
         match death(player, pve)? {
             Death::Frozen | Death::SeasonsClose => Some(still),
-            Death::ComingHome => Some(DeathPose { face: Some(11), arms: Some(self.passing.arms), ..still }),
+            Death::ComingHome | Death::Gauntlet => Some(DeathPose { face: Some(11), arms: Some(self.passing.arms), ..still }),
             Death::Standing => Some(DeathPose {
                 face: Some(11),
                 arms: Some([180.; 2]),
@@ -618,7 +624,7 @@ impl State {
                 alpha: self.passing.alpha,
                 shadow: false,
             }),
-            Death::Ordinary | Death::Airlock | Death::Gauntlet | Death::Gone => None,
+            Death::Ordinary | Death::Airlock | Death::Held | Death::Gone => None,
         }
     }
 }

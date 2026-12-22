@@ -1830,6 +1830,8 @@ impl WorldRenderer {
             .chain(crate::body_effects::ASSETS)
             .chain(crate::avatar_styles::ASSETS)
             .chain(crate::transformations::ASSETS)
+            .chain(crate::thrown_items::ASSETS)
+            .chain(crate::look_changes::ASSETS)
             .chain([crate::auction::SHEET])
             .chain(crate::surgery::sheets(world).iter().copied())
             .chain(crate::tile_extras_view::sheets(world))

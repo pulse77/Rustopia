@@ -210,6 +210,14 @@ pub fn begin(player: &mut Player, items: &ItemDatabase, rand: &mut Rand, now_ms:
         arms[0] = hold;
     }
     let mut shots = shots;
+    if let Some(throw) = crate::thrown_items::throw(kind, player, aimed, rand) {
+        if let Some(arm) = throw.arm {
+            player.pose.angles[1] = arm;
+        }
+        if !player.invisible {
+            shots.extend(throw.shots);
+        }
+    }
     shots.extend(crate::punch_effects::begin(player, items, kind, rand));
     shots
 }
@@ -257,6 +265,9 @@ fn sound(
         (!file.is_empty()).then(|| String::from_utf8_lossy(file).into_owned().into())
     };
     let hand = worn[5];
+    if let Some(name) = crate::thrown_items::sound(kind) {
+        return Some(name.into());
+    }
     let name = match kind {
         0 | 7 => match hand {
             0xe0a if rand.int(0, 2) == 0 => return own(hand),

@@ -552,8 +552,9 @@ fn arms(player: &mut Player, before: [f32; 2], dt: f32) {
         player.pose.angles = before;
         return;
     }
+    let wings = crate::thrown_items::wing_arms(player, before);
     for (i, arm) in pose(player).into_iter().enumerate() {
-        if let Some((target, rate)) = arm {
+        if let Some((target, rate)) = wings[i].or(arm) {
             let mut angle = before[i];
             approach_angle(&mut angle, target.rem_euclid(360.), rate * dt);
             player.pose.angles[i] = angle;
