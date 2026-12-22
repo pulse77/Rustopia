@@ -243,6 +243,8 @@ pub struct Session {
     /// 5.63 GameLogic+0xdc/+0xe0/+0xe4, set by OnPlanterActivated (14055c360); +0xdc is the
     /// item a planter (action 112) builds with.
     pub(crate) planter: [u32; 3],
+    /// The auction block's window.
+    pub auction: Option<crate::auction::Window>,
     /// 5.63 LevelTouchComponent+0xc8 / +0xd8: while the press is held, OnUpdate (14057f9a2)
     /// repeats the touch for at most 11 s; the reuse-delayed actions end it.
     hold_repeat: bool,
@@ -382,6 +384,7 @@ impl Session {
             next_create: Duration::ZERO,
             magic_compass_item: 0,
             planter: [0; 3],
+            auction: None,
             hold_repeat: false,
             touch_pressed: false,
             last_tile_touched: None,
@@ -546,6 +549,11 @@ impl Session {
             return Ok(());
         }
         self.clock = now;
+        if let Some(crate::auction::Window::Bid(bid)) = &mut self.auction
+            && bid.tick(now)
+        {
+            self.scene_revision = self.scene_revision.wrapping_add(1);
+        }
         self.check_activation_timeout(now);
         self.advance_zoom();
         self.expire_notice();
@@ -1363,10 +1371,9 @@ impl Session {
                                 ));
                             }
                         }
-                        if self.avatars.actors.contains_key(&update.net_id) {
-                            self.avatars
-                                .effects
-                                .emit_punch([x as f32 * 32. + 16., y as f32 * 32. + 16.]);
+                        let at = [x as f32 * 32. + 16., y as f32 * 32. + 16.];
+                        if hit_with_clothes(&mut self.avatars, items, update.net_id, at, false, now) {
+                            self.avatars.effects.emit_punch(at);
                         }
                     }
                     9 => {
@@ -1381,6 +1388,10 @@ impl Session {
                     }
                     13 => {
                         self.inventory.apply_delta(update.payload, items)?;
+                        if let Some(id) = crate::magplant::received(update.payload, items) {
+                            self.inventory.select(id);
+                            self.inventory.quick_event(crate::inventory::QuickSlotEvent::First(id));
+                        }
                         if self.profile.modern()
                             && let Some(player) = self.avatars.local().filter(|p| p.clothing_received)
                         {
@@ -1421,15 +1432,19 @@ impl Session {
                         if let Some(file) = u16::try_from(id)
                             .ok()
                             .and_then(|id| items.records.get(id as usize))
-                            .and_then(|item| crate::sound::tile_change(items, item, before, after))
+                            .and_then(|item| {
+                                // 5.63 0x1405529d0: a remote that holds a seed plants.
+                                let plants = item.action == 112
+                                    && crate::magplant::build_action(item, self.planter, items) == 19;
+                                let plants = plants.then_some("audio/tree_plant.wav");
+                                plants.or_else(|| crate::sound::tile_change(items, item, before, after))
+                            })
                         {
                             queue_at(&mut self.positioned_sounds, file, [tile[0] as f32 * 32., tile[1] as f32 * 32.]);
                         }
-                        if destroyed && self.avatars.actors.contains_key(&update.net_id) {
-                            self.avatars.effects.emit_punch([
-                                tile[0] as f32 * 32. + 16.,
-                                tile[1] as f32 * 32. + 16.,
-                            ]);
+                        let at = tile.map(|v| v as f32 * 32. + 16.);
+                        if destroyed && hit_with_clothes(&mut self.avatars, items, update.net_id, at, true, now) {
+                            self.avatars.effects.emit_punch(at);
                         }
                         self.interaction_hint.clear();
                     }
@@ -2159,6 +2174,7 @@ impl Session {
             self.dialog = None;
             self.menu_revision = self.menu_revision.wrapping_add(1);
             self.world = None;
+        self.auction = None;
             self.spawn_position = None;
             self.trade = None;
             self.doors = Default::default();
@@ -2331,6 +2347,11 @@ impl Session {
         Ok(())
     }
     pub fn close_dialog(&mut self, submit: bool) {
+        if let Some(crate::auction::Window::Setup(setup)) = self.auction.as_mut().filter(|w| w.picking()) {
+            setup.picking = false;
+            self.dialog_revision = self.dialog_revision.wrapping_add(1);
+            return;
+        }
         // Confirmation-picker popup: Yes! (submit) / No! both submit the dialog.
         if let Some(reply) = self.dialog.as_mut().and_then(|d| d.confirm_response(submit)) {
             self.dialog_state(0);
@@ -2387,6 +2408,44 @@ impl Session {
     }
     pub fn picking_item(&self) -> bool {
         self.dialog.as_ref().is_some_and(|d| d.picking_item())
+            || self.auction.as_ref().is_some_and(|window| window.picking())
+    }
+    pub fn dialog_open(&self) -> bool {
+        self.dialog.is_some() || self.auction.is_some()
+    }
+    /// A click in the auction block's window. The price field's keyboard belongs to the caller.
+    pub fn auction_click(&mut self, click: crate::auction_view::Click) {
+        use crate::{auction::Window, auction_view::Click};
+        let Some(window) = &mut self.auction else { return };
+        let mut close = false;
+        let text = match (click, window) {
+            (Click::Close, window) => {
+                close = true;
+                window.close(self.world.as_ref())
+            }
+            (Click::Start, Window::Setup(setup)) => {
+                let text = self.world.as_ref().and_then(|world| setup.start(world));
+                close = text.is_some();
+                text
+            }
+            (Click::Hours(hours), Window::Setup(setup)) if setup.enabled => {
+                setup.hours = hours;
+                None
+            }
+            (Click::PickItem, Window::Setup(setup)) if setup.enabled => {
+                setup.picking = true;
+                None
+            }
+            (Click::Bid(amount), Window::Bid(bid)) => bid.place(amount, self.clock),
+            _ => None,
+        };
+        if let Some(text) = text {
+            self.outgoing.push_back(wire::text_packet(2, &text));
+        }
+        if close {
+            self.auction = None;
+        }
+        self.dialog_revision = self.dialog_revision.wrapping_add(1);
     }
 
     // InventoryComponent::SetChosenItemID routes OnItemClicked to the picker.
@@ -2394,7 +2453,16 @@ impl Session {
         let Some(item) = self.items.as_ref().and_then(|db| db.records.get(id as usize)) else {
             return false;
         };
-        if matches!(item.action, 0 | 1) || self.inventory.quantity(id) == 0 {
+        let owned = self.inventory.quantity(id);
+        if let (Some(crate::auction::Window::Setup(setup)), Some(items)) = (&mut self.auction, &self.items)
+            && setup.picking
+        {
+            let linked = self.avatars.local().is_some_and(|p| p.extra.links.iter().any(|l| l.0 == id));
+            setup.picked(id, owned.into(), linked, items);
+            self.dialog_revision = self.dialog_revision.wrapping_add(1);
+            return true;
+        }
+        if matches!(item.action, 0 | 1) || owned == 0 {
             return false;
         }
         if !self.picking_item() {
@@ -2497,6 +2565,7 @@ impl Session {
         let actors = &self.avatars.actors;
         self.avatars.effects.aim_flights(|id| actors.get(&id).map(|p| p.center_point()));
         self.avatars.effects.tick(dt);
+        self.avatars.effects.trails.tick(dt);
         self.steam(None, now);
         for player in self.avatars.actors.values_mut() {
             player.extra.countdown.0 = (player.extra.countdown.0 - dt).max(0.);
@@ -2586,6 +2655,7 @@ impl Session {
                     _ => {}
                 }
             }
+            let respawned = player.extra.just_respawned;
             if std::mem::take(&mut player.extra.just_respawned)
                 && let Some(i) = player.extra.respawn_index
                 && world.tiles.get(i).is_some_and(|t| t.foreground == 0x18f8)
@@ -2620,6 +2690,33 @@ impl Session {
                 [jitter[0], jitter[1], bob[0], bob[1]],
             ) {
                 self.avatars.effects.emit_build(point);
+            }
+            let mut wardrobe = std::mem::take(&mut player.wardrobe);
+            let respawn = player.extra.respawn_index.map_or([0; 2], |i| [i % world.width as usize, i / world.width as usize]);
+            let scene = crate::clothing_render::Scene {
+                ms: now.as_millis() as u64,
+                dt: tick,
+                jump_key: player.local && input.jump,
+                respawn: respawn.map(|v| v as f32 * 32. + 16.),
+                respawned,
+                ..Default::default()
+            };
+            wardrobe.update(player, items, &scene);
+            if let Some(detail) = self.social.details.get(&player.net_id) {
+                for (id, text) in &detail.item_variables {
+                    wardrobe.set_variables(*id as u16, text);
+                }
+            }
+            for (kind, at) in wardrobe.take_particles() {
+                self.avatars.effects.native.add(kind, at, Default::default());
+            }
+            player.wardrobe = wardrobe;
+            for spawn in player.effects.take() {
+                if spawn.kind == 0x10c && !self.avatars.effects.trails.has(0x10c) {
+                    player.sound("audio/burn.wav");
+                }
+                let effects = &mut self.avatars.effects;
+                effects.trails.spawn(spawn, &mut effects.native);
             }
             let no_fist_pet =
                 self.social.details.get(&player.net_id).is_some_and(|d| d.flags_may_2019 & (1 << 4) != 0);
@@ -3238,14 +3335,10 @@ impl Session {
         // 5.63 IsBackgroundOrSuckerBuildingBackground (140552250) and IsSeedOrSuckerPlantingSeed
         // (1405529d0): a planter (action 112) builds and plants as the item OnPlanterActivated
         // stored at GameLogic+0xdc.
-        let build_action = if item.action == 112 {
-            self.items
-                .as_ref()
-                .and_then(|db| db.records.get(self.planter[0] as usize))
-                .map_or(112, |stored| stored.action)
-        } else {
-            item.action
-        };
+        let build_action = self
+            .items
+            .as_ref()
+            .map_or(item.action, |db| crate::magplant::build_action(item, self.planter, db));
         // Native consumables send use attempts even in another player's world.
         // The separate no-consumables predicate14029a7e4 returns false in2.994
         // (verified XOR AL,AL). The server still decides permissions and success.
@@ -3431,7 +3524,11 @@ impl Session {
             packet[16] |= 0x10;
         }
         self.outgoing.push_back(packet);
-        let action = item.action;
+        // The request goes out even when an empty magplant has nothing to show.
+        let shown = self
+            .items
+            .as_ref()
+            .and_then(|db| crate::magplant::shown_build(item, self.planter, world, db));
         let player = self
             .avatars
             .actors
@@ -3442,7 +3539,9 @@ impl Session {
             // Only a punch sets NetAvatar::m_punchReload (C_PUNCH_RELOAD_TIME, 0.2 s).
             self.next_edit = self.clock + Duration::from_millis(200);
         } else if create {
-            player.begin_build_with_action(tile, id, action, &mut self.avatars.effects);
+            if let Some((id, action)) = shown {
+                player.begin_build_with_action(tile, id, action, &mut self.avatars.effects);
+            }
         }
         self.interaction_hint.clear();
         Ok(true)
@@ -3729,6 +3828,7 @@ impl Session {
         self.tile_texts.clear();
         self.dialog = None;
         self.world = None;
+        self.auction = None;
         self.spawn_position = None;
         self.trade = None;
         self.doors = Default::default();
@@ -3855,6 +3955,7 @@ impl Session {
         ));
         self.state = State::AwaitWorldSelect;
         self.world = None;
+        self.auction = None;
         self.spawn_position = None;
         self.trade = None;
         self.doors = Default::default();
@@ -4465,4 +4566,25 @@ fn variant_u32(slot: &Option<Variant>) -> u32 {
         Some(Variant::UInt64(v)) => *v as u32,
         _ => 0,
     }
+}
+
+/// Plays what a worn item's file does when its owner damages or destroys the tile at `at`.
+/// Returns whether the ordinary puff of a known avatar follows.
+fn hit_with_clothes(
+    avatars: &mut crate::avatar::Players,
+    items: &crate::items::ItemDatabase,
+    net_id: i32,
+    at: [f32; 2],
+    destroyed: bool,
+    now: Duration,
+) -> bool {
+    let Some(player) = avatars.actors.get_mut(&net_id) else { return false };
+    let mut wardrobe = std::mem::take(&mut player.wardrobe);
+    let scene = crate::clothing_render::Scene { ms: now.as_millis() as u64, ..Default::default() };
+    let ordinary = wardrobe.hit_tile(player, items, &scene, at, destroyed);
+    for (kind, at) in wardrobe.take_particles() {
+        avatars.effects.native.add(kind, at, Default::default());
+    }
+    player.wardrobe = wardrobe;
+    ordinary
 }

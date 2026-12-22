@@ -1,0 +1,552 @@
+//! Worn items whose look comes from a `GameData/ItemRenderers` file (5.63
+//! `ItemConfigRenderObject`). `item_renderer.rs` reads and plays the files; here one `Play`
+//! per worn item is updated from the avatar, and `figure_layers` asks for the results.
+//!
+//! In 5.43 an item with a file never gets its ordinary sprite: a part is drawn by the file's
+//! list or not at all, except for pants, for the front half of a back item and where the list
+//! says `preApplyGenericRender` (`RenderHat`, `RenderShirt` and the others in
+//! ItemConfigRenderObject). `RenderHandItem` was read in 5.63 (14021f270); the other parts
+//! were only matched by name there (docs/evidence/5.43-names).
+use crate::{
+    avatar::Player,
+    avatar_animation::AnimationState,
+    emotes::{Emote, Rand},
+    item_renderer::{self, Changes, Emission, Input, Layer, Output, Pen, Place, Play},
+    items::ItemDatabase,
+};
+
+/// The avatar's slots.
+pub const HAT: usize = 0;
+pub const SHIRT: usize = 1;
+pub const PANTS: usize = 2;
+pub const SHOES: usize = 3;
+pub const FACE: usize = 4;
+pub const HAND: usize = 5;
+pub const BACK: usize = 6;
+pub const HAIR: usize = 7;
+pub const CHEST: usize = 8;
+
+/// The lists that draw, in the order of 5.43 `AvatarRenderer::Render` 140a71f70.
+const LISTS: [&str; 19] = [
+    "RenderBehind",
+    "RenderBackpack",
+    "RenderBackHat",
+    "RenderBackHair",
+    "RenderChestBackItem",
+    "RenderBackArm",
+    "RenderBackHandItem",
+    "RenderFaceItem",
+    "RenderShoes",
+    "RenderPants",
+    "RenderShirt",
+    "RenderFrontpack",
+    "RenderChestItem",
+    "RenderHair",
+    "RenderHat",
+    "RenderAura",
+    "RenderFrontArm",
+    "RenderHandItem",
+    "RenderInFront",
+];
+/// The slot whose ordinary sprite a list replaces.
+fn slot_of(list: &str) -> Option<usize> {
+    Some(match list {
+        "RenderHat" => HAT,
+        "RenderShirt" => SHIRT,
+        "RenderPants" => PANTS,
+        "RenderShoes" => SHOES,
+        "RenderFaceItem" => FACE,
+        "RenderHandItem" => HAND,
+        "RenderBackpack" => BACK,
+        "RenderHair" => HAIR,
+        "RenderChestItem" => CHEST,
+        _ => return None,
+    })
+}
+
+/// What the avatar itself does not know.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Scene {
+    /// Game clock and seconds since the last update.
+    pub ms: u64,
+    pub dt: f32,
+    /// Extra render mods, such as `item_renderer::MANNEQUIN`.
+    pub mods: u16,
+    pub zombie: bool,
+    pub dark_tile: bool,
+    pub jump_key: bool,
+    pub surfing: bool,
+    /// Centre of the tile the avatar respawns on.
+    pub respawn: [f32; 2],
+    pub respawned: bool,
+}
+
+/// What one list drew.
+#[derive(Clone, Debug)]
+struct Part {
+    slot: usize,
+    list: &'static str,
+    layers: Vec<Layer>,
+    shadow: Vec<Layer>,
+    /// How far the list moved its pen.
+    moved: [f32; 2],
+}
+#[derive(Clone, Debug)]
+struct Worn {
+    slot: usize,
+    id: u16,
+    /// Face and chest items of two visual effects sit 16 px higher, as without a file.
+    raised: bool,
+    play: Play,
+}
+/// The files of one avatar's clothes.
+#[derive(Clone, Debug, Default)]
+pub struct Wardrobe {
+    worn: Vec<Worn>,
+    parts: Vec<Part>,
+    /// Where the avatar stood when the parts were drawn.
+    origin: [f32; 2],
+    /// Its action, with what a file replaced it by.
+    action: u8,
+    replaced: Option<u8>,
+    changes: Changes,
+    emissions: Vec<Emission>,
+    legacy: Vec<(i32, [f32; 2])>,
+    seen: [u16; 9],
+    /// The variables text each worn file already has.
+    known: std::collections::HashMap<u16, String>,
+    dead: bool,
+    rand: Rand,
+}
+
+/// The avatar's `eAvatarAction`.
+pub fn action(player: &Player) -> u8 {
+    let by_name = item_renderer::action;
+    if player.dead {
+        return by_name("DIE");
+    }
+    if let Some(hand) = &player.pose.interaction {
+        return by_name(if hand.build { "BUILD" } else { "PUNCH" });
+    }
+    if player.extra.seat.sitting {
+        return by_name(if player.extra.seat.bed { "SLEEP" } else { "SITTING" });
+    }
+    match player.pose.state {
+        AnimationState::Idle => 0,
+        AnimationState::Walk => by_name("WALK"),
+        AnimationState::Air if player.pose.body_frame == 1 => by_name("JUMP"),
+        AnimationState::Air => by_name("FALL"),
+        AnimationState::Dead => by_name("DIE"),
+        AnimationState::Swim => by_name("SWIM"),
+        AnimationState::Emote(emote) => match emote {
+            Emote::Wave => by_name("WAVE"),
+            Emote::Dance => by_name("DANCE"),
+            Emote::Sleep => by_name("SLEEP"),
+            Emote::Yes => by_name("NOD"),
+            Emote::No => by_name("SHAKEHEAD"),
+            Emote::Cheer => by_name("CHEER"),
+            Emote::Shower => by_name("SHOWER"),
+            Emote::Facepalm => by_name("FACEPALM"),
+            Emote::Omg => by_name("OMG"),
+            Emote::Shrug => by_name("SHRUG"),
+            Emote::RollEyes => by_name("ROLLEYES"),
+            Emote::Furious => by_name("FURIOUS"),
+            Emote::Fold => by_name("FOLDARMS"),
+            Emote::Dab => by_name("DANCE_DAB"),
+            // The others hold their action's number.
+            other => other as u8 & 0x7f,
+        },
+    }
+}
+
+/// The sheets an item's file needs, for the texture loader.
+pub fn sheets(db: &ItemDatabase, id: u16) -> Vec<&'static str> {
+    let Some(renderer) = renderer(db, id) else { return Vec::new() };
+    let mut files: Vec<_> = renderer.files().collect();
+    files.sort_unstable();
+    files.dedup();
+    files
+}
+fn renderer(db: &ItemDatabase, id: u16) -> Option<&'static item_renderer::Renderer> {
+    let item = db.records.get(usize::from(id)).filter(|i| id != 0 && !i.item_renderer.is_empty())?;
+    item_renderer::installed(&item.item_renderer)
+}
+
+fn hand_root(feet: [f32; 2], side: f32, front: bool) -> [f32; 2] {
+    // The same shoulders as `figure_layers`.
+    [feet[0] + if front { -7. * side } else { 8. * side }, feet[1] - 14.]
+}
+fn turned([x, y]: [f32; 2], degrees: f32) -> [f32; 2] {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    [cos * x - sin * y, sin * x + cos * y]
+}
+
+impl Wardrobe {
+    /// Nothing worn has a file: every question below has its ordinary answer.
+    pub fn is_empty(&self) -> bool {
+        self.worn.is_empty()
+    }
+    fn dress(&mut self, looks: [u16; 9], find: impl Fn(u16) -> Option<(&'static item_renderer::Renderer, bool)>) -> Vec<usize> {
+        if self.seen == looks {
+            return Vec::new();
+        }
+        self.seen = looks;
+        self.worn.retain(|w| looks[w.slot] == w.id);
+        let mut added = Vec::new();
+        for (slot, id) in looks.into_iter().enumerate() {
+            if id == 0 || self.worn.iter().any(|w| w.slot == slot) {
+                continue;
+            }
+            if let Some((renderer, high)) = find(id) {
+                let raised = high && matches!(slot, FACE | CHEST);
+                self.known.remove(&id);
+                self.worn.push(Worn { slot, id, raised, play: Play::new(renderer) });
+                added.push(slot);
+            }
+        }
+        self.worn.sort_by_key(|w| w.slot);
+        added
+    }
+    fn input(&self, player: &Player, db: &ItemDatabase, scene: &Scene) -> Input {
+        let center = (player.position[0] + player.size[0] * 0.5).floor();
+        let bottom = (player.position[1] + player.size[1]).floor() + player.pose.lift;
+        let feet = [center, bottom];
+        let side = if player.facing_left { -1. } else { 1. };
+        let looks = player.looks();
+        let tints = crate::avatar_render::tints(player);
+        let seat = &player.extra.seat;
+        let seeds = looks.map(|id| {
+            let seed = db.records.get(usize::from(id) + 1);
+            seed.map_or([[255; 4]; 2], |s| [s.seed_color, s.seed_overlay_color].map(crate::avatar_render::color))
+        });
+        Input {
+            ms: scene.ms,
+            dt: scene.dt,
+            feet,
+            center: feet,
+            shoulder: hand_root(feet, side, true),
+            action: self.replaced.unwrap_or_else(|| action(player)),
+            punch: player.pose.interaction.as_ref().filter(|a| !a.build).map(|a| a.target),
+            speed: player.velocity,
+            grounded: player.grounded,
+            wet: player.pose.medium.wet,
+            owner_left: player.facing_left,
+            leash: player.extra.leash_pet != 0,
+            battling: player.extra.pet_battle,
+            surfing: scene.surfing,
+            invisible: player.invisible,
+            zombie: scene.zombie,
+            // As `furniture::pose` reads it.
+            transformed: player.state[0] & 0x10000 != 0,
+            sitting: seat.sitting.then_some(seat.item),
+            in_bed: seat.sitting && seat.bed,
+            dark_tile: scene.dark_tile,
+            jump_key: scene.jump_key,
+            mods: scene.mods,
+            worn: looks,
+            seeds,
+            skin: crate::avatar_render::color(tints.skin),
+            pants_skin: crate::avatar_render::color(tints.other),
+            arms: player.pose.angles,
+            bob: player.pose.bob,
+            respawn: scene.respawn,
+            ..Input::default()
+        }
+    }
+    /// One frame, after the pose and the hand are up to date.
+    pub fn update(&mut self, player: &Player, db: &ItemDatabase, scene: &Scene) {
+        let added = self.dress(player.looks(), |id| {
+            let effect = db.records.get(usize::from(id))?.visual_effect;
+            Some((renderer(db, id)?, matches!(effect, 23 | 24)))
+        });
+        if self.worn.is_empty() {
+            self.parts.clear();
+            self.emissions.clear();
+            self.changes = Changes::default();
+            self.replaced = None;
+            return;
+        }
+        let input = self.input(player, db, scene);
+        let tint = crate::avatar_render::color(crate::avatar_render::tints(player).other);
+        self.advance(input, tint, player.pose.head, &added, scene.respawned);
+    }
+    fn advance(&mut self, mut input: Input, tint: [u8; 4], head: [f32; 2], added: &[usize], respawned: bool) {
+        self.origin = input.feet;
+        self.action = input.action;
+        self.parts.clear();
+        self.emissions.clear();
+        let died = input.action == item_renderer::action("DIE");
+        let killed = died && !std::mem::replace(&mut self.dead, died);
+        let tags: Vec<String> = self
+            .worn
+            .iter()
+            .filter_map(|w| w.play.option(input.action, "OnEquipTag"))
+            .flat_map(|t| t.split('|'))
+            .filter(|t| !t.is_empty())
+            .map(str::to_owned)
+            .collect();
+        let mut worn = std::mem::take(&mut self.worn);
+        let mut rand = std::mem::take(&mut self.rand);
+        let mut out = Output::default();
+        for w in &mut worn {
+            w.play.tags.clone_from(&tags);
+            let step = w.play.step(&input, &mut rand);
+            out.emissions.extend(step.emissions);
+            out.legacy.extend(step.legacy);
+            out.changes.merge(step.changes);
+            let mut lists = Vec::new();
+            if added.contains(&w.slot) {
+                lists.extend(["OnItemEquipped", "OnEnteredToWorld"]);
+            }
+            if killed {
+                lists.extend(["OnKilled", "OnDeath"]);
+            }
+            if respawned {
+                lists.push("OnRespawned");
+            }
+            let seat = input.sitting.is_some();
+            let hidden = input.transformed && w.play.allows(input.action, "HideParticlesOnTransform")
+                || seat && !input.in_bed && input.sitting == Some(1604) && w.play.allows(input.action, "HideParticlesOnTheaterSeat")
+                || input.in_bed && w.play.allows(input.action, "HideParticlesOnSleepingInBed");
+            if !hidden && !input.invisible {
+                lists.push("AddClothingParticles");
+            }
+            for list in lists {
+                w.play.play_list(list, Pen::new(&input, input.center, 0., false), &input, &mut rand, &mut out);
+            }
+        }
+        // The lists that draw see the arms where `Update` and the punch lists put them.
+        for (arm, changed) in input.arms.iter_mut().zip(out.changes.arms) {
+            *arm = changed.unwrap_or(*arm);
+        }
+        let offset = body_offset(&worn, input.action);
+        for list in LISTS {
+            for w in &mut worn {
+                if slot_of(list).is_some_and(|slot| slot != w.slot) || input.invisible {
+                    continue;
+                }
+                if !w.play.renderer.has(list) {
+                    continue;
+                }
+                let part = part(w, list, &input, offset, tint, head, &mut rand, &mut out);
+                self.parts.push(part);
+            }
+        }
+        self.worn = worn;
+        self.rand = rand;
+        self.replaced = out.changes.action.flatten();
+        self.changes = out.changes;
+        self.emissions = out.emissions;
+        self.legacy.extend(out.legacy);
+    }
+
+    /// The files of the slots `clothing` still wears, for a pose that draws parts of an avatar.
+    pub fn only(&self, clothing: &[u16; 9]) -> Self {
+        let mut some = self.clone();
+        some.worn.retain(|w| clothing[w.slot] != 0);
+        some.parts.retain(|p| clothing[p.slot] != 0);
+        some
+    }
+
+    // Questions of `figure_layers`.
+
+    /// Whether the ordinary sprite of this slot is left out. Its list's layers come instead.
+    pub fn replaces(&self, slot: usize) -> bool {
+        let Some(w) = self.worn.iter().find(|w| w.slot == slot) else { return false };
+        let list = LISTS.into_iter().find(|l| slot_of(l) == Some(slot)).unwrap_or_default();
+        slot != PANTS && !w.play.renderer.keeps_generic(list)
+    }
+    /// A mannequin holds the ordinary sprite unless the file says otherwise.
+    pub fn plain_in_hand(&self, mannequin: bool) -> bool {
+        let hand = self.worn.iter().find(|w| w.slot == HAND);
+        hand.is_none_or(|w| mannequin && w.play.allows(self.action, "DefaultRenderMannequinHandItem"))
+            || !self.replaces(HAND)
+    }
+    /// What a list drew for an avatar whose bottom centre is at `feet`, its shadow's offset
+    /// included. The tints are already right; a shadow is black.
+    pub fn layers(&self, list: &str, shadow: bool, feet: [f32; 2]) -> Vec<Layer> {
+        let by = [feet[0] - self.origin[0], feet[1] - self.origin[1]];
+        let parts = self.parts.iter().filter(|p| p.list == list);
+        let all = parts.flat_map(|p| if shadow { &p.shadow } else { &p.layers });
+        all.map(|l| if l.fixed { *l } else { l.moved(by) }).collect()
+    }
+    /// How far the files move an arm and what it holds.
+    pub fn moved(&self, front: bool) -> [f32; 2] {
+        let list = if front { "RenderFrontArm" } else { "RenderBackArm" };
+        let parts = self.parts.iter().filter(|p| p.list == list);
+        parts.fold([0.; 2], |sum, p| [sum[0] + p.moved[0], sum[1] + p.moved[1]])
+    }
+    /// Back and front arm, degrees as the pose has them.
+    pub fn arms(&self, pose: [f32; 2]) -> [f32; 2] {
+        [0, 1].map(|i| self.changes.arms[i].unwrap_or(pose[i]))
+    }
+    /// Right and left foot.
+    pub fn feet(&self, pose: [f32; 2]) -> [f32; 2] {
+        self.changes.feet.map_or(pose, |f| [f[0], f[1]])
+    }
+    /// Everything `AvatarTransform` asked for in the last update.
+    pub fn changes(&self) -> &Changes {
+        &self.changes
+    }
+    /// How far down everything but the feet and ordinary shoes moves.
+    pub fn offset(&self) -> f32 {
+        body_offset(&self.worn, self.action)
+    }
+    /// Whether any worn file turns this option on.
+    pub fn any(&self, option: &str) -> bool {
+        self.worn.iter().any(|w| w.play.allows(self.action, option))
+    }
+    /// Whether every worn file leaves this option on.
+    pub fn every(&self, option: &str) -> bool {
+        self.worn.iter().all(|w| w.play.allows(self.action, option))
+    }
+    /// The body's legs and pants under shoes that replace them.
+    pub fn hides_legs(&self) -> bool {
+        self.any("ShoesHidesBodyLegs")
+    }
+    pub fn hides_pants(&self) -> bool {
+        !self.every("IsToRenderPants")
+    }
+    /// `UserNameOffset`: how much higher the name stands.
+    pub fn name_offset(&self) -> f32 {
+        self.worn.iter().map(|w| w.play.amount(self.action, "UserNameOffset")).fold(0., f32::max)
+    }
+    /// The file's own punch sound, or whether the ordinary one plays.
+    pub fn punch_sound(&self) -> Result<bool, &'static str> {
+        let own = self.worn.iter().find_map(|w| w.play.option(self.action, "DefaultPunchSound").filter(|s| !s.is_empty()));
+        own.map_or_else(|| Ok(self.every("PlayDefaultPunchAudio")), Err)
+    }
+
+    // Particles and events.
+
+    /// The emitters that run this frame; nothing draws them yet.
+    pub fn emissions(&self) -> &[Emission] {
+        &self.emissions
+    }
+    /// `ParticleSystem` types to add, with their places in the world.
+    pub fn take_particles(&mut self) -> Vec<(i32, [f32; 2])> {
+        std::mem::take(&mut self.legacy)
+    }
+    /// The avatar's punch damaged or destroyed the tile with this centre (`OnDamagedTile`,
+    /// `OnDestroyedTile`). Call after `update`. Returns whether the ordinary effect stays.
+    pub fn hit_tile(&mut self, player: &Player, db: &ItemDatabase, scene: &Scene, tile: [f32; 2], destroyed: bool) -> bool {
+        let (list, option) = if destroyed {
+            ("OnDestroyedTile", "IgnoreDefaultDestroyedTileEffect")
+        } else {
+            ("OnDamagedTile", "IgnoreDefaultDamagedTileEffect")
+        };
+        if self.worn.is_empty() {
+            return true;
+        }
+        let mut input = self.input(player, db, scene);
+        input.punch = Some(tile);
+        let mut out = Output::default();
+        for w in &mut self.worn {
+            w.play.play_list(list, Pen::new(&input, tile, 0., false), &input, &mut self.rand, &mut out);
+        }
+        self.legacy.extend(out.legacy);
+        self.emissions.extend(out.emissions);
+        !self.any(option)
+    }
+    /// `OnItemVariablesHasChanged`: `type/name/value` for each variable (5.43 14087e570).
+    /// Cheap to call every frame: a text a worn file already has does nothing.
+    pub fn set_variables(&mut self, id: u16, text: &str) {
+        if !self.worn.iter().any(|w| w.id == id) || self.known.get(&id).is_some_and(|known| known == text) {
+            return;
+        }
+        self.known.insert(id, text.to_owned());
+        for w in self.worn.iter_mut().filter(|w| w.id == id) {
+            for part in text.split('|') {
+                let mut fields = part.splitn(3, '/');
+                if let (Some(_), Some(name), Some(value)) = (fields.next(), fields.next(), fields.next()) {
+                    w.play.set_text(name, value);
+                }
+            }
+        }
+    }
+}
+
+/// `ClothingOffsetFromShoes` of the shoes and `AdditionalClothingOffset` of the others.
+fn body_offset(worn: &[Worn], action: u8) -> f32 {
+    let name = |slot| if slot == SHOES { "ClothingOffsetFromShoes" } else { "AdditionalClothingOffset" };
+    worn.iter().map(|w| w.play.amount(action, name(w.slot))).sum()
+}
+
+#[allow(clippy::too_many_arguments)]
+fn part(
+    w: &mut Worn,
+    list: &'static str,
+    input: &Input,
+    offset: f32,
+    tint: [u8; 4],
+    head: [f32; 2],
+    rand: &mut Rand,
+    out: &mut Output,
+) -> Part {
+    let side = if input.owner_left { -1. } else { 1. };
+    let place = w.play.renderer.place(list);
+    let body = [input.feet[0], input.feet[1] + offset];
+    let hand = matches!(list, "RenderHandItem" | "RenderBackHandItem");
+    let front = list == "RenderHandItem";
+    let arm = side * input.arms[usize::from(front)];
+    let mut start = match list {
+        // Render hands these the avatar's height less 24 (5.63 140402a0f). Shoes start at the
+        // raised height as well; only ordinary shoes stay on the ground (5.43 RenderShoes).
+        "RenderBehind" => [body[0], body[1] - 24.],
+        // `RenderHat` lifts hats 8070, 8072 and 8074.
+        "RenderHat" if w.id.wrapping_sub(0x1f86) & !6 == 0 && w.id != 0x1f8c => [body[0], body[1] - 16.],
+        "RenderFaceItem" => [body[0] + head[0], body[1] + head[1]],
+        _ => body,
+    };
+    if w.raised && matches!(list, "RenderFaceItem" | "RenderChestItem") {
+        start[1] -= 16.;
+    }
+    let mut angle = 0.;
+    if hand {
+        // 5.63 `RenderHandItem` 14021f270: the grip lies along the arm.
+        const GRIP: [f32; 2] = [1.23, 7.3];
+        let root = hand_root(body, side, front);
+        let grip = match place {
+            Place::Offset(grip) => grip,
+            _ if front => GRIP,
+            _ => [-4., 5.],
+        };
+        let along = turned([side * grip[0], grip[1]], arm);
+        start = [root[0] + along[0], root[1] + along[1]];
+        angle = arm;
+    }
+    let world = place == Place::World;
+    match place {
+        Place::Center | Place::Ground => start = input.center,
+        Place::Shoulder => start = [body[0] + 8. * side, body[1] - 14.],
+        Place::World => (start, angle) = ([0.; 2], 0.),
+        Place::Offset([x, y]) if !hand => start = [start[0] + x, start[1] + y],
+        Place::Offset(_) | Place::Part => {}
+    }
+    if front {
+        w.play.hold(start);
+    }
+    let mut pen = Pen::new(input, start, angle, world);
+    // The shadow is a rehearsal: only its sprites count. `RenderBehind` has none.
+    let mut shadow = Output::default();
+    if list != "RenderBehind" {
+        let mut dark = input.clone();
+        dark.mods |= item_renderer::PLAYER_SHADOW;
+        pen.tint = [0, 0, 0, 255];
+        w.play.clone().play_list(list, pen, &dark, &mut rand.clone(), &mut shadow);
+    }
+    pen.tint = tint;
+    let drawn = out.layers.len();
+    let end = w.play.play_list(list, pen, input, rand, out).unwrap_or(pen);
+    Part {
+        slot: w.slot,
+        list,
+        layers: out.layers.split_off(drawn),
+        shadow: shadow.layers,
+        moved: if world { [0.; 2] } else { [end.at[0] - body[0], end.at[1] - body[1]] },
+    }
+}
+
+#[cfg(test)]
+#[path = "clothing_render_tests.rs"]
+mod tests;

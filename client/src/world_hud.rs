@@ -328,6 +328,7 @@ impl Hud {
                     crate::inventory::clear_quick_slots(&mut self.quick, id)
                 }
                 QuickSlotEvent::PickedUp(id) => self.selected(id, items),
+                QuickSlotEvent::First(id) => self.quick[1] = Some(id),
                 QuickSlotEvent::Offered(id) => {
                     // GetItemByIDVerySafe: an unknown ID reads as item 0, which is not clothing.
                     let clothes = items
@@ -652,6 +653,10 @@ fn slot(
                     h: r.h * 0.8,
                 },
             );
+            let icon = Rect { x: r.x + r.w * 0.1, y: r.y + r.h * 0.1, w: r.w * 0.8, h: r.h * 0.8 };
+            if let Some((stored, at)) = crate::magplant::badge(item, inventory.planter, db, icon) {
+                crate::tile_visuals::draw_icon(c, textures, &db.records[usize::from(stored)], at);
+            }
         }
         if inventory.selected == id {
             c.blit(

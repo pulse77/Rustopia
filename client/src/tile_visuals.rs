@@ -1161,6 +1161,7 @@ mod map_tests {
             on_frames: vec![],
             off_frames: vec![],
             second_look: 0,
+            hides_parts: 0,
         }
     }
     fn fixture() -> (World, ItemDatabase) {

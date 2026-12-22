@@ -1686,8 +1686,11 @@ impl WorldRenderer {
             .ok_or_else(|| format!("invalid rendered item {id}"))?;
         // Sheets of a worn pet or of someone sitting on the item only decorate, so a missing one
         // is not an error.
-        let seat = crate::furniture::item_sheets(db, id);
-        for path in crate::pets::textures(item).into_iter().chain(seat.iter().map(String::as_str)) {
+        let mut seat = crate::furniture::item_sheets(db, id);
+        seat.extend(crate::clothing_effects::item_sheets(db, id));
+        // The same goes for the sheets of its own render file.
+        let own = crate::clothing_render::sheets(db, id);
+        for path in crate::pets::textures(item).into_iter().chain(seat.iter().map(String::as_str)).chain(own) {
             if !self.textures.contains_key(path) && crate::media::validate_relative(path).is_ok() {
                 let cached = cache.join(path);
                 let file = if cached.is_file() { cached } else { root.join(path) };
@@ -1814,6 +1817,8 @@ impl WorldRenderer {
             .chain(crate::avatar_render::OPTIONAL_ASSETS)
             .chain(crate::tile_figures::ASSETS)
             .chain(crate::furniture::ASSETS)
+            .chain(crate::clothing_effects::ASSETS)
+            .chain([crate::auction::SHEET])
             .chain(crate::particles::ASSETS)
             .chain(crate::npcs::ASSETS)
         {
@@ -1912,6 +1917,11 @@ impl WorldRenderer {
         }
         if (crate::avatar_render::POPCORN_BAG as usize) < db.records.len() {
             let _ = load_once(crate::avatar_render::POPCORN_BAG);
+        }
+        for (_, item) in world.tiles.iter().filter_map(crate::auction::look) {
+            if let Some(id) = item.filter(|&id| usize::from(id) < db.records.len()) {
+                let _ = load_once(id);
+            }
         }
         for tile in world.tiles.iter().filter(|tile| tile.extra.is_some()) {
             let Some(item) = db.records.get(tile.foreground as usize) else { continue };
@@ -2343,7 +2353,10 @@ impl WorldRenderer {
                             let replaced = place.as_ref().is_some_and(|place| {
                                 crate::tile_contents::draw_instead(c, &self.textures, db, place)
                                     || crate::tile_contents::draw_behind_glass(c, &self.textures, db, place)
-                            });
+                            }) || !background && !shadow && main && {
+                                let at = Rect { x: tx, y: ty, w: size, h: size };
+                                crate::auction::draw_tile(c, &self.textures, db, tile, at, tint)
+                            };
                             if replaced {
                                 // Suckers and glass blocks draw all of their own frames.
                             } else if place.is_some() && item.action == 49 {
@@ -2755,7 +2768,7 @@ impl WorldRenderer {
             }
             let label = camera.project([
                 player.position[0] + player.size[0] * 0.5,
-                player.position[1] - 22.,
+                player.position[1] - 22. - player.wardrobe.name_offset(),
             ]);
             // A battle shows the team's icon and colour instead (5.63 1405084ff).
             // A Balloon Warz faction's badge replaces both that and the flag.
@@ -2863,6 +2876,7 @@ impl WorldRenderer {
         }
         players.effects.draw(c, &self.textures, &camera);
         players.effects.native.draw(c, &self.textures, &camera, db);
+        players.effects.trails.draw(c, &self.textures, &camera);
         players.balloon_warz.draw(c, &self.textures, &camera);
         players.card_battles.draw_health_bars(c, &camera, &players.actors);
         crate::pet_battle::draw_numbers(c, res, &camera, players);

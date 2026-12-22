@@ -184,9 +184,18 @@ pub(crate) fn draw(
         return false;
     }
     let centre = [column as f32 * 32. + 16., row as f32 * 32. + 16.];
-    let Some(shown) = tile.extra.as_ref().and_then(|extra| figure(item, extra, centre, flipped, now)) else {
+    let Some(mut shown) = tile.extra.as_ref().and_then(|extra| figure(item, extra, centre, flipped, now)) else {
         return false;
     };
+    // Without this, items with a render file would show the stand-in picture items.dat has.
+    let scene = crate::clothing_render::Scene {
+        ms: now.as_millis() as u64,
+        mods: if item.action == 49 { crate::item_renderer::MANNEQUIN } else { 0 },
+        ..Default::default()
+    };
+    let mut wardrobe = crate::clothing_render::Wardrobe::default();
+    wardrobe.update(&shown.player, db, &scene);
+    shown.player.wardrobe = wardrobe;
     crate::avatar_render::draw_figure(c, textures, camera, &shown.player, db, shown.scale, &shown.body, now);
     true
 }

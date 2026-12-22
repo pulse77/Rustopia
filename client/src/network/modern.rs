@@ -425,6 +425,7 @@ impl Session {
         self.logged_on = false;
         self.trade = None;
         self.world = None;
+        self.auction = None;
         self.spawn_position = None;
         self.doors = Default::default();
         self.social = Default::default();
@@ -597,6 +598,40 @@ impl Session {
                     b"add_label|big|Seed Diary|left|\nadd_textbox|Plant seeds and try splicing two different seeds to discover new items.|left|\nend_dialog|seed_diary_tutorial|Close|Done|\n",
                     self.profile)?);
                 self.dialog_revision = self.dialog_revision.wrapping_add(1);
+            }
+            // DialogController::OnDialogRequestRML 5.63 `140b4b2f0`.
+            b"OnDialogRequestRML" => {
+                use crate::auction::{Route, Window, route, unknown_reply};
+                let Some(Variant::String(name)) = &slots[1] else {
+                    return Err("window request needs a name".into());
+                };
+                match route(name) {
+                    _ if self.dialog_open() => {}
+                    Route::Setup | Route::Bid => {
+                        let user = self.avatars.local().and_then(|p| p.user_id);
+                        self.auction = self.world.as_ref().and_then(|world| Window::open(name, world, user));
+                        self.dialog_revision = self.dialog_revision.wrapping_add(1);
+                    }
+                    Route::Unknown => {
+                        self.outgoing.push_back(wire::text_packet(2, &unknown_reply(name)));
+                    }
+                    Route::Other => self.log.event(format_args!(
+                        "window {:?} is not available",
+                        String::from_utf8_lossy(name)
+                    )),
+                }
+            }
+            b"OnActiveAuctionUpdate" => {
+                if let (Some(crate::auction::Window::Bid(bid)), Some(Variant::String(text))) =
+                    (&mut self.auction, &slots[1])
+                {
+                    if let Err(error) = bid.update(text, self.world.as_ref()) {
+                        self.log.event(format_args!("auction update ignored: {error}"));
+                    }
+                    self.scene_revision = self.scene_revision.wrapping_add(1);
+                }
+                // Also kept with the other server calls.
+                return Ok(false);
             }
             // Registered at 5.63 `1405587eb` with handler `14055c3e0`, which is a bare RET:
             // the Windows client draws no level-up banner.

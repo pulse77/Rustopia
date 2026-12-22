@@ -18,6 +18,17 @@ you find one, and delete it when it is fixed.
   - dragging by touch: `store_motion.rs` scrolls with the mouse, and the client reads no touches;
   - not certain: the page's shade (125 or 40), the popup's (0.7), and the reply of a custom
     button whose dialog has no `dialog_name`.
+- **Auction block** (`auction.rs`, `auction_view.rs`): the setup and bid windows open when the
+  server names them. Drawn with the client's own font, without scrolling or fading; the auction
+  button of the event panel and the search page (`OnRequestAuctionPage`) are missing. What Start and
+  Close send, the wait after a bid and the trade exclusion list were read in 5.43 only. Server note:
+  our server has no auction blocks, so neither window was tried against a server.
+- **Magplant** (`magplant.rs`): the remote's badge, first quick slot, planting sound and animation
+  were read in 5.63. Server note: our server does not support item 5638 or its remote.
+- **Special clothing** (`item_renderer.rs`, `clothing_render.rs`, `clothing_effects.rs`): items with
+  a render file, the main wings, parasols, jetpacks and the Rayman set are drawn. Most items with
+  a class of their own are not (the `code` rows of `coverage/clothing-classes.tsv`); see
+  [clothing.md](clothing.md) for the list. Not compared with the running original.
 - **Furniture poses** (`furniture.rs`): sitting, sleeping in a bed and the robot, pineapple and
   kangaroo figures were seen or tested in the Rust client only. Missing:
   - beds and chairs with a render object of their own;

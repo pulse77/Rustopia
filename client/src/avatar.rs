@@ -80,6 +80,14 @@ pub struct Player {
     pub skin: u32,
     pub pose: crate::avatar_animation::PlayerAnimation,
     pub pet: crate::pets::Pet,
+    /// Worn items that have a `GameData/ItemRenderers` file.
+    pub wardrobe: crate::clothing_render::Wardrobe,
+    /// What wings, jetpacks and other built-in clothes remember.
+    pub effects: crate::clothing_effects::Effects,
+    /// Wings shown by an airborne jump, until the avatar lands.
+    jump_wings: u32,
+    /// The local player holds the jump key.
+    jump_held: bool,
     pub frozen: bool,
     pub freeze_state: u8,
     pub dead: bool,
@@ -531,6 +539,10 @@ impl Player {
             contact_death: None,
             npc_death: false,
             pet: Default::default(),
+            wardrobe: Default::default(),
+            effects: Default::default(),
+            jump_wings: 0,
+            jump_held: false,
             bumped: false,
             pending_flags: 0,
             controls: Default::default(),
@@ -609,6 +621,14 @@ impl Player {
         if let Some(file) = crate::sound::jump(jumper, items) {
             self.sound(file);
         }
+        let looks = self.looks();
+        self.effects.jumped(&looks, self.motion(), self.feet(), self.size);
+    }
+    fn motion(&self) -> crate::clothing_effects::Motion {
+        crate::clothing_effects::Motion { jump_held: self.jump_held, ..crate::clothing_effects::Motion::of(self) }
+    }
+    fn feet(&self) -> [f32; 2] {
+        [self.position[0] + self.size[0] * 0.5, self.position[1] + self.size[1]]
     }
     /// Windows 14024b4bc / 1400b7ca4. Measured cases: swim-animation/native-splash.json.
     fn cross_water(&mut self, wet: bool, dt: f32) {
@@ -1005,6 +1025,7 @@ impl Player {
         if self.local {
             return;
         } // Ordinary subtype0 does not correct a local actor without a receiver.
+        self.effects.set_active(packet.flags);
         if packet.flags & 0x100 != 0 {
             self.killed();
         }
@@ -1158,6 +1179,7 @@ impl Player {
                 1
             };
             let dt = dt / steps as f32;
+            self.jump_held = input.jump;
             let jammed = swimming::antigravity(world);
             let mars = crate::world_view::active_weather(world) == 7;
             // Face 4260 or feet 9420 keep the avatar running (5.63 1405319f0, 5.43
@@ -1291,8 +1313,14 @@ impl Player {
                     };
                     // 5.63 140530170 tells others which glider opened: 0x40000 for the hand
                     // group, 0x80000 for back, hat and the rest (14053040d .. 140530781).
-                    if gliding {
-                        self.pending_flags |= swimming::glide_flags(&self.clothing, self.state[0] & (1 << 16) != 0);
+                    let glider = if gliding {
+                        swimming::glide_flags(&self.clothing, self.state[0] & (1 << 16) != 0)
+                    } else {
+                        0
+                    };
+                    self.pending_flags |= glider;
+                    if self.local {
+                        self.effects.set_active(glider | self.jump_wings);
                     }
                     let mut gravity = if positive {
                         if self.velocity[1] >= 0. {
@@ -1562,7 +1590,8 @@ impl Player {
                     self.drop_jump_falling |= self.drop_jump_ready;
                     self.drop_jump_ready = false;
                     // 14050e65d: the airborne jump shows the wings to others.
-                    self.pending_flags |= swimming::air_jump_flags(&self.clothing, self.state[0]);
+                    self.jump_wings = swimming::air_jump_flags(&self.clothing, self.state[0]);
+                    self.pending_flags |= self.jump_wings;
                 }
             }
             self.grounded = false;
@@ -1640,7 +1669,14 @@ impl Player {
     fn animate(&mut self, grounded: bool, dt: f32) {
         self.pose.left = self.facing_left;
         let [vx, vy] = if self.dead { [0.; 2] } else { self.velocity };
+        if grounded {
+            self.jump_wings = 0;
+            self.effects.set_active(0);
+        }
+        self.pose.hand_open = self.effects.hand_active();
         self.pose.update(grounded, vx, vy, dt);
+        let looks = self.looks();
+        self.effects.update(&looks, self.motion(), self.feet(), self.size, dt);
         if let Some(left) = self.pose.facing {
             self.facing_left = left;
         }

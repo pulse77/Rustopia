@@ -78,6 +78,8 @@ pub struct ItemInfo {
     pub off_frames: Vec<[u32; 2]>,
     /// Modern v19 (5.62 ItemInfo +6f0, +6f4): cells to add for the tile's second look.
     pub second_look: u32,
+    /// Modern v20 (5.63 ItemInfo +0x78): `eAvatarParts` bits of the wearer that are not drawn.
+    pub hides_parts: u8,
 }
 
 /// m_RandomSpriteReplacement (items.dat v19; 5.63 ItemInfo +0x6f0/+0x6f4/+0x6f8).
@@ -362,9 +364,7 @@ impl ItemDatabase {
             }
             // v20 m_hideAvatarPartsFlag (+0x78) and v21 IsTransform (+0x725) are one byte each
             // (5.63 ItemInfo::Serialize 140674440; 5.43 140ca4c60). A v20 catalog has only the first.
-            if version >= 20 {
-                r.u8()?;
-            }
+            let hides_parts = if version >= 20 { r.u8()? } else { 0 };
             if version >= 21 {
                 r.u8()?;
             }
@@ -438,6 +438,7 @@ impl ItemDatabase {
                 on_frames,
                 off_frames,
                 second_look,
+                hides_parts,
             });
         }
         if r.pos != bytes.len() {
@@ -734,6 +735,7 @@ mod modern_field_tests {
             assert_eq!(shown, item.second_look, "item {}", item.id);
             replace += usize::from(f.random_sprite.should_replace);
             transform += usize::from(f.is_transform);
+            assert_eq!(f.hide_avatar_parts, item.hides_parts, "item {}", item.id);
             hide += usize::from(f.hide_avatar_parts != 0);
         }
         println!(

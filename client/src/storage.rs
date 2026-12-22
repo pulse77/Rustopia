@@ -5,6 +5,7 @@ use std::{
     fs,
     io::{self, Write},
     path::{Path, PathBuf},
+    sync::OnceLock,
     time::{Duration, SystemTime},
 };
 
@@ -17,6 +18,25 @@ pub fn root() -> PathBuf {
     #[cfg(not(target_os = "ios"))]
     let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
     base.unwrap_or_else(std::env::temp_dir).join(FOLDER)
+}
+
+static GAME: OnceLock<Vec<PathBuf>> = OnceLock::new();
+
+/// Says where the original game's files are: downloads first, then the install. Call once at
+/// startup, before anything asks for a file.
+pub fn set_game(assets: &Path, downloads: &Path) {
+    let _ = GAME.set(vec![downloads.to_owned(), assets.join("cache"), assets.to_owned()]);
+}
+
+/// A file of the original game such as `GameData/Configs/X.yaml`; the newest copy comes first.
+pub fn game_files(name: &str) -> impl Iterator<Item = PathBuf> {
+    // Tests and tools that never start the client use the ordinary install.
+    let folders = GAME.get().cloned().unwrap_or_else(|| {
+        let install = std::env::var_os("LOCALAPPDATA").map(|base| PathBuf::from(base).join("Growtopia"));
+        install.map_or(Vec::new(), |install| vec![install.join("cache"), install])
+    });
+    let name = name.to_owned();
+    folders.into_iter().map(move |folder| folder.join(&name)).filter(|path| path.is_file())
 }
 
 /// An iPhone app has no command line: explicit paths there come from `ios.rs`

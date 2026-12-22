@@ -319,7 +319,7 @@ const CENTRE: u8 = 1;
 const BOTTOM: u8 = 2;
 
 fn sprite(asset: &str, cell: [u32; 2], size: [u32; 2], anchor: [f32; 2], alignment: u8, tint: [u8; 4]) -> Layer<'_> {
-    Layer { asset, cell, size, anchor, alignment, scale: [1.; 2], tint, angle: 0., pivot_offset: [0.; 2] }
+    Layer { asset, cell, size, anchor, alignment, scale: [1.; 2], tint, angle: 0., pivot_offset: [0.; 2], custom: None, mirror: None, additive: false }
 }
 
 fn is_arm(layer: &Layer) -> bool {
@@ -356,6 +356,7 @@ impl<'a> Figure<'_, 'a> {
         player.facing_left = self.left;
         player.pose.lift = 0.;
         player.clothing = clothing;
+        player.wardrobe = player.wardrobe.only(&clothing);
         if let Some(angles) = angles {
             player.pose.angles = angles;
         }

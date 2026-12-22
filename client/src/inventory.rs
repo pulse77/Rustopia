@@ -34,6 +34,8 @@ pub struct Inventory {
     /// +0x50..+0x56). Recorded here because the session replaces or edits this list
     /// without the HUD; `Hud::sync_quick_slots` drains it once per frame.
     pub quick_events: Vec<QuickSlotEvent>,
+    /// The session's planter values, for the remote's badge.
+    pub planter: [u32; 3],
 }
 
 /// Why the quick slots must change (5.63 callers of the PlayerItems quick-slot routines).
@@ -49,6 +51,8 @@ pub enum QuickSlotEvent {
     /// Game packet 40 (5.63 140565ebd, 5.43 ProcessTankUpdatePacket case 0x28): an item
     /// that is not clothing goes into the first empty slot 1..3.
     Offered(u16),
+    /// A planter remote from game packet 13 takes quick slot 1.
+    First(u16),
 }
 
 /// Pending events kept when no HUD drains them (headless probes).
@@ -66,6 +70,7 @@ impl Default for Inventory {
             favourite_limit: None,
             favourite_pending: BTreeMap::new(),
             quick_events: Vec::new(),
+            planter: [0; 3],
         }
     }
 }
@@ -420,7 +425,7 @@ impl Inventory {
     pub(crate) fn offer_quick_slot(&mut self, id: u16) {
         self.quick_event(QuickSlotEvent::Offered(id));
     }
-    fn quick_event(&mut self, event: QuickSlotEvent) {
+    pub(crate) fn quick_event(&mut self, event: QuickSlotEvent) {
         if self.quick_events.len() >= MAX_QUICK_EVENTS {
             self.quick_events.remove(0);
         }

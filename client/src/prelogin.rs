@@ -123,9 +123,7 @@ impl Texts {
 }
 
 fn localization_path() -> Option<std::path::PathBuf> {
-    let base = std::env::var_os("LOCALAPPDATA")?;
-    let path = std::path::PathBuf::from(base).join("Growtopia/GameData/Localization/Localization.xml");
-    path.is_file().then_some(path)
+    crate::storage::game_files("GameData/Localization/Localization.xml").next()
 }
 
 /// `<String id="ID">text</String>` with the common XML entities decoded.

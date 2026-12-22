@@ -38,6 +38,8 @@ pub struct InteractionEffects {
     rand: crate::emotes::Rand,
     /// The other native particle types, by their 5.63 numbers.
     pub native: crate::particles::Particles,
+    /// Trails and sparks of worn items.
+    pub trails: crate::clothing_effects::Trails,
 }
 
 /// Particles of the chat emotes: 4 tear, 5 sleeping Z, 6 love sparkle, 7 heart, 8 soap bubble, 11 slap flash, 20 shower and
@@ -292,6 +294,7 @@ impl Default for InteractionEffects {
             random: 0x0009_9450,
             rand: Default::default(),
             native: Default::default(),
+            trails: Default::default(),
         }
     }
 }

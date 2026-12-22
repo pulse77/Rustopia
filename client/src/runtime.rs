@@ -652,6 +652,8 @@ struct Client {
     shop_motion: crate::store_motion::Motion,
     shop_drag: crate::store_motion::Drag,
     shop_new_page: bool,
+    /// The auction window's price field has the keyboard.
+    auction_typing: bool,
     dialog_pointer_blocked: bool,
     world_options: bool,
     world_edit_time: f32,
@@ -1214,6 +1216,8 @@ impl Client {
                     _ => {}
                 }
             }
+            // The auction window handles its own clicks.
+            Action::Auction(_) => {}
             Action::StoreExtra(index) => {
                 use crate::store_records::{Click, Records};
                 let click = self.shop().map(|shop| shop.extra.click(index));
@@ -1834,6 +1838,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         args.extend(["--live", "--protocol", "5.62", "--no-audio"].map(String::from));
     }
     let mut opts = Options::parse(args.into_iter())?;
+    crate::storage::set_game(&opts.root, &opts.media_cache);
     if let Some(output) = &opts.benchmark {
         if opts.benchmark_window {
             return crate::benchmark::run_window(
@@ -2046,6 +2051,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         shop_motion: Default::default(),
         shop_drag: Default::default(),
         shop_new_page: false,
+        auction_typing: false,
         dialog_pointer_blocked: false,
         world_options: false,
         world_edit_time: 0.,
@@ -2483,7 +2489,7 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
     let was_trading = connection.session.trading();
     let previous = crate::network::auth::diagnostics::stage(&connection.session.state);
     let icon = crate::network::local_icon_state(
-        connection.session.dialog.is_some(),
+        connection.session.dialog_open(),
         client.hud.chat_open,
         &client.hud.chat_text,
     );
@@ -2491,6 +2497,7 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
     connection.poll();
     // Quick-slot work from snapshots, pickups and emptied stacks (5.63 PlayerItems).
     client.hud.in_ftue = connection.session.in_ftue();
+    connection.session.inventory.planter = connection.session.planter;
     client.hud.sync_quick_slots(&mut connection.session.inventory, connection.session.items.as_deref());
     if let Some(screen) = &mut client.login_screen {
         let progress = connection.update_progress();
@@ -2875,7 +2882,7 @@ fn move_players(
     }
     // Touch controls are off while the local player's pets fight.
     let blocked = client.connection.as_ref().is_some_and(|c| {
-        c.session.dialog.is_some() || c.session.avatars.pet_battle().is_some()
+        c.session.dialog_open() || c.session.avatars.pet_battle().is_some()
     });
     let active = window.focused
         && client.message.is_none()
@@ -3083,7 +3090,7 @@ fn mod_menu_input(
         })
         .collect();
     let wheel_y: f32 = wheel.read().map(|e| e.y.signum()).sum();
-    let dialog = client.connection.as_ref().is_some_and(|c| c.session.dialog.is_some());
+    let dialog = client.connection.as_ref().is_some_and(|c| c.session.dialog_open());
     let in_world = window.focused
         && client.page == Page::World
         && client.login_screen.is_none()
@@ -3252,7 +3259,7 @@ fn input(
     if interactive && mouse.pressed(MouseButton::Left) && let Some(point) = pointer {
         let state = &mut *client;
         if let Some(connection) = &state.connection
-            && (connection.session.dialog.is_none() || connection.session.picking_item())
+            && (!connection.session.dialog_open() || connection.session.picking_item())
             && state.hud.scroll_pointer(
                 &connection.session.inventory, rows, point, mouse.just_pressed(MouseButton::Left),
             )
@@ -3292,6 +3299,40 @@ fn input(
             }
         }
         client.dialog_pointer_blocked |= clicked;
+        client.dirty = true;
+        return;
+    }
+    if client.connection.as_ref().is_some_and(|c| c.session.auction.is_some()) {
+        use crate::{auction::Window, auction_view::Click};
+        wheel.clear();
+        if !window.focused {
+            chars.clear();
+            return;
+        }
+        let click = window.cursor_position().filter(|_| mouse.just_pressed(MouseButton::Left)).map(|p| {
+            client.dialog_pointer_blocked = true;
+            let hit = frame.canvas.hits.iter().rev().find(|hit| hit.rect.contains(p.x, p.y));
+            match hit.map(|hit| hit.action) {
+                Some(Action::Auction(click)) => click,
+                _ => Click::Nothing,
+            }
+        });
+        let click = if keys.just_pressed(KeyCode::Escape) { Some(Click::Close) } else { click };
+        let typing = click.map_or(client.auction_typing, |click| click == Click::Price);
+        client.auction_typing = typing;
+        let session = &mut client.connection.as_mut().unwrap().session;
+        if let Some(click) = click {
+            session.auction_click(click);
+        }
+        for event in chars.read().filter(|event| typing && event.state.is_pressed()) {
+            let Some(Window::Setup(setup)) = &mut session.auction else { break };
+            match &event.logical_key {
+                _ if event.key_code == KeyCode::Backspace => setup.erase_price(),
+                Key::Character(text) => text.chars().for_each(|c| setup.type_price(c)),
+                _ => {}
+            }
+        }
+        // The countdown, the caret and the spinner move.
         client.dirty = true;
         return;
     }
@@ -4059,6 +4100,24 @@ fn draw(
             frame.canvas.label(
                 &client.resources, "Select an item from your inventory  -  Esc to go back",
                 16., 92., 20., render::WHITE, true,
+            );
+        } else if let (Some(auction), Some(items)) = (&connection.session.auction, &connection.session.items) {
+            let unix = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+            let scene = crate::auction_view::Scene {
+                items,
+                config: crate::auction::Config::get(),
+                texts: crate::auction::Texts::get(),
+                unix: unix.map_or(0, |time| time.as_secs() as i64),
+                time: now,
+                typing: client.auction_typing,
+            };
+            let canvas = &mut frame.canvas;
+            canvas.hits.clear();
+            let clicks = crate::auction_view::draw(canvas, &client.resources, auction, &scene, 1., |c, id, rect| {
+                client.world_renderer.draw_item(c, items, id, rect);
+            });
+            canvas.hits.extend(
+                clicks.into_iter().map(|(rect, click)| render::Hit { rect, action: Action::Auction(click) }),
             );
         } else if let Some(shop) =
             connection.session.dialog.as_ref().and_then(|d| d.shop.as_ref())

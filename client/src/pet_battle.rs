@@ -179,8 +179,9 @@ pub fn parse(xml: &str) -> Vec<Def> {
 pub fn defs() -> &'static [Def] {
     static DEFS: OnceLock<Vec<Def>> = OnceLock::new();
     DEFS.get_or_init(|| {
-        let Some(base) = std::env::var_os("LOCALAPPDATA") else { return Vec::new() };
-        let path = std::path::PathBuf::from(base).join("Growtopia/GameData/BattlePets/BattlePets.xml");
+        let Some(path) = crate::storage::game_files("GameData/BattlePets/BattlePets.xml").next() else {
+            return Vec::new();
+        };
         std::fs::read_to_string(path).map(|xml| parse(&xml)).unwrap_or_default()
     })
 }

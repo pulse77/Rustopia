@@ -358,3 +358,58 @@ fn facepalm_keeps_instrument_10526_at_normal_size_and_keeps_its_dab_arm_behind()
     let list = layers(&player, &db, [0.; 2], false);
     assert!(find(&list, "game/player_arm.rttex").unwrap() < find(&list, "game/player_head.rttex").unwrap());
 }
+
+#[test]
+fn worn_items_hide_the_parts_items_dat_names() {
+    let (mut db, mut player) = scene();
+    for id in [3, 4, 5, 6] {
+        db.records[id].visual_effect = 0;
+    }
+    // A hat, a face item and a shirt, with a pet in the hand that decides what is seen.
+    (player.clothing[0], player.clothing[4], player.clothing[1], player.clothing[5]) = (3, 4, 5, 6);
+    let shown = |db: &ItemDatabase, player: &Player, parts: u8| {
+        let mut db = db.clone();
+        db.records[6].hides_parts = parts;
+        layers(player, &db, [0.; 2], false).iter().map(|l| l.asset.to_owned()).collect::<Vec<_>>()
+    };
+    let has = |list: &[String], asset: &str| list.iter().any(|a| a == asset);
+    let all = shown(&db, &player, 0);
+    for asset in ["game/player_head.rttex", "game/player_face.rttex", "item3.rttex", "item4.rttex", "item5.rttex"] {
+        assert!(has(&all, asset), "{asset}");
+    }
+    let faceless = shown(&db, &player, part::FACE);
+    assert!(!has(&faceless, "game/player_face.rttex") && !has(&faceless, "game/player_eyes.rttex"));
+    assert!(!has(&faceless, "item4.rttex") && has(&faceless, "item3.rttex"));
+    let headless = shown(&db, &player, part::HEAD);
+    assert!(has(&headless, "game/player_body_only.rttex") && !has(&headless, "game/player_head.rttex"));
+    assert!(!has(&headless, "item3.rttex") && has(&headless, "item5.rttex"));
+    let bodiless = shown(&db, &player, part::BODY);
+    assert!(has(&bodiless, "game/player_severedhead.rttex") && !has(&bodiless, "item5.rttex"));
+    let gone = shown(&db, &player, 63);
+    assert!(gone.is_empty(), "{gone:?}");
+}
+
+#[test]
+fn the_server_can_take_the_eyes_and_mouth_away() {
+    let (db, mut player) = scene();
+    let eyes = |player: &Player| find(&layers(player, &db, [0.; 2], false), "game/player_eyes.rttex").is_some();
+    assert!(eyes(&player));
+    let state = player.state[0];
+    for bit in [4, 12] {
+        player.state[0] = state | 1 << bit;
+        assert!(!eyes(&player), "bit {bit}");
+        // The skin-coloured lines stay.
+        assert!(find(&layers(&player, &db, [0.; 2], false), "game/player_face.rttex").is_some());
+    }
+}
+
+#[test]
+fn face_items_that_are_not_drawn_leave_no_question_mark() {
+    let (mut db, mut player) = scene();
+    db.records[4].visual_effect = 28;
+    for id in [4, 1170, 1336] {
+        player.clothing[4] = id;
+        let asset = format!("item{id}.rttex");
+        assert_eq!(find(&layers(&player, &db, [0.; 2], false), &asset), None, "{id}");
+    }
+}

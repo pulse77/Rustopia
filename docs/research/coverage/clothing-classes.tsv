@@ -1,0 +1,1216 @@
+item_id	name	slot	source	class	code_bytes_5.43	overrides_5.43	xml_5.63	render_fx	vtable_5.63
+5020	Prismatic Aura	back	code	PrismaticAuraRenderObject	2059	Init Update RenderAura RenderInFront AddClothingParticles SwitchOffClothingParticles			0x141558468
+5088	Ghastly Robe	shirt	code	GhostlyRobeRenderObject	3953	Init Update RenderShirt AddClothingParticles SwitchOffClothingParticles			0x1415933d0
+5126	Ancestral Totem of Wisdom : Level 2	other	code	TotemOfWisdomWinterRobe_1	568	Init Update RenderChestItem			0x1415443a0
+5130	Ancestral Totem of Wisdom : Level 4	other	code	TotemOfWisdomWinterRobe_2	568	Init Update RenderChestItem			0x1415447d8
+5132	Ancestral Totem of Wisdom : Level 5	other	code	TotemOfWisdomMoon	1318	Update RenderBehind RenderInFront			0x141544c10
+5134	Ancestral Totem of Wisdom : Level 6	other	code	TotemOfWisdomMoon	1318	Update RenderBehind RenderInFront			0x141544c10
+5144	Ancestral Tesseract of Dimensions : Level 2	other	code	TesseractOfDimensionsTechnoVisor_1	530	Init Update RenderFaceItem			0x141541360
+5148	Ancestral Tesseract of Dimensions : Level 4	other	code	TesseractOfDimensionsTechnoVisor_2	598	Init Update RenderFaceItem			0x141541798
+5150	Ancestral Tesseract of Dimensions : Level 5	other	code	TesseractOfDimensionsOrbitTechStone	1380	Update RenderBehind RenderInFront			0x141541bd0
+5152	Ancestral Tesseract of Dimensions : Level 6	other	code	TesseractOfDimensionsOrbitTechStone	1380	Update RenderBehind RenderInFront			0x141541bd0
+5162	Ancestral Seed of Life : Level 2	other	code	SeedOfLifeWhipOfTruth_1	5943	Init Update RenderBackArm RenderFrontArm NeedRenderOverride			0x14152d148
+5166	Ancestral Seed of Life : Level 4	other	code	SeedOfLifeWhipOfTruth_2	6506	Init Update RenderBackArm RenderFrontArm RenderBehind NeedRenderOverride			0x14152d580
+5168	Ancestral Seed of Life : Level 5	other	code	SeedOfLifeOrbitFlame	1410	Update RenderBehind RenderInFront			0x14152d9b8
+5170	Ancestral Seed of Life : Level 6	other	code	SeedOfLifeOrbitFlame	1410	Update RenderBehind RenderInFront			0x14152d9b8
+5180	Ancestral Lens of Riches : Level 2	other	code	LensOfRichesMonocle_1	530	Init Update RenderFaceItem			0x14156c348
+5184	Ancestral Lens of Riches : Level 4	other	code	LensOfRichesMonocle_2	589	Init Update RenderFaceItem			0x14156c780
+5186	Ancestral Lens of Riches : Level 5	other	code	LensOfRichesOrbitGem	1306	Update RenderBehind RenderInFront			0x14156cbb8
+5188	Ancestral Lens of Riches : Level 6	other	code	LensOfRichesOrbitGem	1306	Update RenderBehind RenderInFront			0x14156cbb8
+5200	Harvest Scarf	chest	code	HarvestScarfRenderObject	2102	Init Update RenderChestItem RenderBehind AddClothingParticles SwitchOffClothingParticles			0x14159c228
+5206	Cloak of Falling Waters	back	code	WaterfallCapeRenderObject	2214	Init Update RenderBackpack RenderFrontpack AddClothingParticles SwitchOffClothingParticles			0x141523f78
+5224	Neon Voodoo Mask - Pure White	face	item data	GenericAvatarRenderObject				0x3	
+5226	Neon Voodoo Mask - Electric Blue	face	item data	GenericAvatarRenderObject				0x3	
+5228	Neon Voodoo Mask - Shocking Pink	face	item data	GenericAvatarRenderObject				0x3	
+5230	Neon Voodoo Mask - Plasma Green	face	item data	GenericAvatarRenderObject				0x3	
+5264	Neon Nerves	shirt	item data	GenericAvatarRenderObject				0x8b0	
+5266	Static Hair	hair	code	ProximityTileHairRenderObject	851	Init Update RenderHair			0x141558cf0
+5276	Celestial Lance	hand	item data	GenericAvatarRenderObject				0x1000	
+5278	Celestial Halo	hat	item data	GenericAvatarRenderObject				0x1000	
+5322	Zephyr Helm	hat	code	WingHatRenderObject	859	Init Update AddClothingParticles SwitchOffClothingParticles			0x141525a00
+5422	Sleigh of Winter	shoes	code	DefaultVehicleRenderObject	5334	Init Update RenderShoes RenderShoeWings RenderInFront AddClothingParticles SwitchOffClothingParticles ClothingOffsetFromShoes CalculateHorsesPos RenderHorses RenderVehicle RenderReins			0x1415bcb58
+5426	Ice Serpent Scarf	chest	item data	GenericAvatarRenderObject				0x3	
+5454	Gross Golden Holiday Sweater	shirt	item data	GenericAvatarRenderObject				0x1000	
+5480	Rayman's Fist	hand	item data	GenericAvatarRenderObject				0xe000	
+5481	Rayman's Fist Seed	other	code	TransmogrifiedRenderObject	4699	Init Update RenderBehind SetAnimFrames			0x141545048
+5482	Rayman's Hair	hair	code	JumpHairRenderObject	886	Init Update AddClothingParticles SwitchOffClothingParticles		0x10001	0x1415a64b0
+5492	Ultra Equalizer Tee	shirt	item data	GenericAvatarRenderObject				0x1	
+5498	Ultra Flame Tee	shirt	item data	GenericAvatarRenderObject				0x1	
+5502	Ultra Party Light Wave Vest	chest	item data	GenericAvatarRenderObject				0x1	
+5506	Ultra Party Glow Top Hat	hat	item data	GenericAvatarRenderObject				0x1	
+5510	Ultra Party Glow Shades	face	item data	GenericAvatarRenderObject				0x1	
+5516	Ultra Party Glow Scarf	chest	item data	GenericAvatarRenderObject				0x1	
+5604	Goldfish Bowler Hat	hat	item data	GenericAvatarRenderObject				0x1	
+5612	Tentacle Beard	face	item data	GenericAvatarRenderObject				0x1	
+5646	Golden Heart Shirt	shirt	item data	GenericAvatarRenderObject				0x1	
+5712	Will of the Wild	hair	code	MultiStateRenderObject	785	Update AddClothingParticles SwitchOffClothingParticles			0x14157a6f8
+6026	Whip of Truth	hand	item data	GenericAvatarRenderObject				0x1000	
+6092	Foil Hat	hat	item data	GenericAvatarRenderObject				0x1	
+6144	Aurora Wings	back	code	RoboticAuraRenderObject	651	Update RenderBackpack AddClothingParticles SwitchOffClothingParticles GetWingsColors			0x1415634b8
+6260	Amulet of Force	chest	item data	GenericAvatarRenderObject				0x1000	
+6266	Ultra Summer Blaster Shirt	shirt	item data	GenericAvatarRenderObject				0x1	
+6270	Ultra Summer Blaster Pants	pants	item data	GenericAvatarRenderObject				0x1	
+6294	Raptor Legs	pants	code	NewLegsRenderObject	684	Init Update RenderShoes RenderPants OnDeath OnRespawned AddClothingParticles GetCharacterOffsetSpecified NeedRenderOverride			0x1415811b8
+6298	Smoog the Great Dragon	shoes	code	RidingDragonRenderObject	2163	Init Update RenderShoes RenderShoeWings			0x14155f300
+6300	Dancemaster's Crown	hat	code	DanceMastersCrownRenderObject	1974	Init Update RenderHat AddClothingParticles SwitchOffClothingParticles EndClothingParticles		0x21	0x1415b9f40
+6304	Ultra Summer Blaster Glasses	face	item data	GenericAvatarRenderObject				0x1	
+6320	Flaming Floaties	hand	item data	GenericAvatarRenderObject				0x1	
+6338	Mighty Tiger	shoes	code	MightyTigerRenderObject	1587	Init Update RenderShoes RenderInFront		0x2d	0x141575cd8
+6376	MagTron LightCycle	shoes	code	MagTronRenderObject	1143	Init Update RenderShoes AddClothingParticles SwitchOffClothingParticles			0x141570488
+6752	Ultra Summer Blaster Mohawk	hair	item data	GenericAvatarRenderObject				0x1	
+6754	Squirrel King	back	code	SquirrelRenderObject	114	RenderBackpack			0x141539e50
+6756	Scepter of the Honor Guard	hand	code	ScepterAvatarRenderObject	181	RenderPet OnRespawned NeedRender NeedRenderOverride NeedRenderPet NeedParticleEmitterPositionOverride			0x1415689a0
+6758	Cloak of Hoveration	back	code	WeirdRenderObject	2230	Init Update RenderBackpack RenderFrontpack AddClothingParticles SwitchOffClothingParticles			0x1415243b0
+6782	Horns of Infinity	hat	item data	GenericAvatarRenderObject				0x1	
+6814	Bubblicious Hair	hair	item data	GenericAvatarRenderObject				0x1	
+6816	Fire Punk Hair	hair	item data	GenericAvatarRenderObject				0x1	
+6848	Luminous Eyes	face	item data	GenericAvatarRenderObject				0x1	
+6866	Raw Gauntlet of Elements	hand	code	GauntletElementsRenderObject_WithoutSpawnAndDeath	7124	Init Update RenderBackArm RenderFrontArm OnKilled OnRespawned AddClothingParticles SwitchOffClothingParticles NeedRenderOverride NeedParticleEmitterPositionOverride			0x1415f29b8
+6868	Gauntlet of Elements - Tier I	hand	code	GauntletElementsRenderObject_WithoutSpawnAndDeath	7124	Init Update RenderBackArm RenderFrontArm OnKilled OnRespawned AddClothingParticles SwitchOffClothingParticles NeedRenderOverride NeedParticleEmitterPositionOverride		0x1	0x1415f29b8
+6870	Gauntlet of Elements - Tier II	hand	code	GauntletElementsRenderObject_WithoutSpawnAndDeath	7124	Init Update RenderBackArm RenderFrontArm OnKilled OnRespawned AddClothingParticles SwitchOffClothingParticles NeedRenderOverride NeedParticleEmitterPositionOverride		0x1	0x1415f29b8
+6872	Gauntlet of Elements - Tier III	hand	code	GauntletElementsRenderObject_WithoutSpawnAndDeath	7124	Init Update RenderBackArm RenderFrontArm OnKilled OnRespawned AddClothingParticles SwitchOffClothingParticles NeedRenderOverride NeedParticleEmitterPositionOverride		0x1	0x1415f29b8
+6874	Gauntlet of Elements - Tier IV	hand	code	GauntletElementsRenderObject_WithoutSpawn	7890	Init Update RenderBackArm RenderFrontArm OnKilled OnRespawned AddClothingParticles SwitchOffClothingParticles NeedRenderOverride NeedParticleEmitterPositionOverride		0x1	0x1415f2570
+6876	Gauntlet of Elements - Tier V	hand	code	GauntletElementsRenderObject_WithoutSpawn	7890	Init Update RenderBackArm RenderFrontArm OnKilled OnRespawned AddClothingParticles SwitchOffClothingParticles NeedRenderOverride NeedParticleEmitterPositionOverride		0x1	0x1415f2570
+6878	Exquisite Gauntlet of Elements	hand	code	GauntletElementsRenderObject	9140	Init Update RenderBackArm RenderFrontArm OnKilled OnRespawned AddClothingParticles SwitchOffClothingParticles NeedRenderOverride NeedParticleEmitterPositionOverride		0x1	0x141591068
+6892	Sorcerer's Tunic of Mystery	shirt	code	SorcererTunicRenderObject	862	Update RenderShirt RenderBehind RenderInFront AddClothingParticles SwitchOffClothingParticles			0x141536068
+6966	Riding Bull	shoes	code	RidingBullRenderObject	1051	RenderShoes GetCharacterOffsetSpecified			0x14155ea50
+7044	Jade Crescent Axe	hand	code	JadeCrescentAxeRenderObject	14	RenderFrontArm		0x1	0x1415a5230
+7080	Ezio's Hood	hat	code	AnimatedHoodRenderObject	380	Update RenderHat			0x1415d3030
+7084	Ezio's Cape	back	code	AnimatedCapeRenderObject	1292	Update OnDeath OnRespawned OnClothingModified			0x1415d2750
+7098	Apocalypse Scythe	hand	code	MisteriousWeaponRenderObject	533	RenderFrontArm AddClothingParticles SwitchOffClothingParticles NeedParticleEmitterPositionOverride		0x1	0x1415776d0
+7100	Famine's Steed	shoes	code	CloudyHorseRenderObject	1532	RenderShoes AddClothingParticles SwitchOffClothingParticles GetCharacterOffsetSpecified			0x1415b2700
+7102	Conquest's Helm	hat	code	ParticleHatRenderObject	1194	Init Update AddClothingParticles		0x3	0x141586e60
+7104	Dark Aurora Wings	back	code	EvilRoboticAuraRenderObject	651	Update RenderBackpack AddClothingParticles SwitchOffClothingParticles GetWingsColors			0x1415c4258
+7106	Cat Eyes	face	code	BlinkFaceRenderObject	1000	Init Update RenderFaceItem		0x1	0x1415e0c00
+7142	Tamed Looming Triffid	hand	code	WalkingPetRenderObject	613	Init Update RenderPet AddClothingParticles SwitchOffClothingParticles NeedRenderPet NeedParticleEmitterPositionOverride			0x1415236e8
+7174	Ancestral Orb of Time : Level 5	other	code	ArtifactOfTime	1209	Update RenderBehind RenderInFront			0x1415d5320
+7192	Shadow Spirit of the Underworld	chest	code	HoverGhostPetRenderObject	1257	Init Update RenderPet RenderInFront NeedRenderPet		0xd	0x1415a0d90
+7196	Monarch Butterfly Wings	back	code	FramesWingsRenderObject	1806	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles NeedParticleEmitterPositionOverride		0x21	0x14158cf28
+7200	Ultra Winter Freezer Hood	hair	item data	GenericAvatarRenderObject				0x1	
+7204	Supplier's Cape	back	item data	GenericAvatarRenderObject				0x1	
+7210	Ultra Winter Freezer Robe	shirt	item data	GenericAvatarRenderObject				0x1	
+7214	Crafter's Cape	back	code	StateCapeRenderObject	610	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles		0x1	0x14153c608
+7216	Mad Hatter	hat	code	ObjectWithHatEffect	2094	RenderHat GetAnimationState GetAnimationSettings GetReferenceAnimFrame		0x1	0x141583098
+7256	Jack's Hat	hat	code	ParticleHatRenderObjectJSet	1767	RenderHat AddClothingParticles SwitchOffClothingParticles NeedParticleEmitterPositionOverride			0x1415872a8
+7260	Swirling Rainbow Eyes	face	item data	GenericAvatarRenderObject				0x1	
+7386	Ultra Winter Freezer Teddy Suit	shirt	item data	GenericAvatarRenderObject				0x1	
+7396	Snowflake Eyes	face	item data	GenericAvatarRenderObject				0x1	
+7402	Snowflake Eyes with Rugged Winter Beard	face	item data	GenericAvatarRenderObject				0x1	
+7404	Snowflake Eyes with Ice Queen Winter Makeup	face	item data	GenericAvatarRenderObject				0x1	
+7406	Super Snowball Launcher	hand	code	HShakingWeaponRenderObject	6497	Init Update RenderBackArm RenderFrontArm		0x1	0x14159a390
+7432	Snow Husky Sledge	shoes	code	DefaultVehicleRenderObject	5334	Init Update RenderShoes RenderShoeWings RenderInFront AddClothingParticles SwitchOffClothingParticles ClothingOffsetFromShoes CalculateHorsesPos RenderHorses RenderVehicle RenderReins			0x1415bcb58
+7480	Growformer PowerKey	other	code	TransmogrifiedRenderObjectBot	3819	Init Update RenderBehind AddClothingParticles SetAnimFrames			0x14152ff08
+7514	Wet Hair	hair	item data	GenericAvatarRenderObject				0x1	
+7560	The Brother Hood	hat	code	AnimatedHoodRenderObject	380	Update RenderHat			0x1415d3030
+7564	Glowing Shirt	shirt	item data	GenericAvatarRenderObject				0x3	
+7578	Ultra Winter Freezer Cuddly Fox Scarf	chest	item data	GenericAvatarRenderObject				0x3	
+7582	Robotic MK.IV Wings	back	code	RoboticAuraRenderObjectM4	618	Update RenderBackpack AddClothingParticles SwitchOffClothingParticles			0x141563da0
+7648	Huginn and Muninn - Odin's Ravens	back	code	Flying2PetsRenderObject	339	RenderPet RenderBackpack RenderFrontpack OnRespawned NeedRenderPet		0x1	0x1415cac98
+7654	Thor's Chariot	shoes	code	DefaultVehicleRenderObject	5334	Init Update RenderShoes RenderShoeWings RenderInFront AddClothingParticles SwitchOffClothingParticles ClothingOffsetFromShoes CalculateHorsesPos RenderHorses RenderVehicle RenderReins			0x1415bcb58
+7670	Floating Speakers	back	item data	GenericAvatarRenderObject				0x40001	
+7676	Dragon Warrior's Shield - Crimson	back	code	FlyingPairsRenderObject	1702	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles NeedRenderOverride			0x1415cb140
+7678	Dragon Warrior's Shield - Purple	back	code	FlyingPairsRenderObject	1702	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles NeedRenderOverride			0x1415cb140
+7680	Dragon Warrior's Shield - Silver	back	code	FlyingPairsRenderObject	1702	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles NeedRenderOverride			0x1415cb140
+7682	Dragon Warrior's Shield - Diamond	back	code	FlyingPairsRenderObject	1702	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles NeedRenderOverride			0x1415cb140
+7696	Draconic Rocket Parasol	hand	code	DJumpUmbrellaRenderObject	3562	Init Update RenderFrontArm AddClothingParticles NeedParticleEmitterPositionOverride		0x21	0x1415b8cf8
+7748	Super-Dragon Mask	face	code	SupgonRenderObject	1742	Init Update RenderPet AddClothingParticles SwitchOffClothingParticles EndClothingParticles NeedRenderPet			0x14153f4e8
+7754	Emergency Dragon Claw	hand	code	EmergonRenderObject	1286	Init Update RenderPet NeedRenderPet			0x1415c2c30
+7762	Chaos Dragon	shoes	code	OnKillShoesRenderObject	3099	Init Update RenderShoes RenderShoeWings OnKilled AddClothingParticles SwitchOffClothingParticles NeedRenderOverride NeedParticleEmitterPositionOverride			0x141583de8
+7836	Morty the Gray Elephant	face	code	AnimatedNoseEarsRenderObject	2567	Init Update RenderChestItem RenderFaceItem NeedRenderOverride		0x21	0x1415d3498
+7838	Morty the Orange Elephant	face	code	AnimatedNoseEarsRenderObject	2567	Init Update RenderChestItem RenderFaceItem NeedRenderOverride		0x21	0x1415d3498
+7840	Morty the Pink Elephant	face	code	AnimatedNoseEarsRenderObject	2567	Init Update RenderChestItem RenderFaceItem NeedRenderOverride		0x21	0x1415d3498
+7842	Morty the Diamond Elephant	face	code	AnimatedNoseEarsRenderObject	2567	Init Update RenderChestItem RenderFaceItem NeedRenderOverride		0x21	0x1415d3498
+7908	Guild Noble's Carriage	shoes	code	DefaultVehicleRenderObject	5334	Init Update RenderShoes RenderShoeWings RenderInFront AddClothingParticles SwitchOffClothingParticles ClothingOffsetFromShoes CalculateHorsesPos RenderHorses RenderVehicle RenderReins			0x1415bcb58
+7920	Cardboard Sky Starter	shirt	item data	GenericAvatarRenderObject				0x1	
+7936	Ultra Spring Flinger Frog Mask	hat	item data	GenericAvatarRenderObject				0x1	
+7940	Flaming Boxing Gloves	hand	item data	GenericAvatarRenderObject				0x3	
+7950	Ionic Pulse Cannon Tank	shoes	code	AdditionalNoesShoesRenderObject	2969	Init Update RenderShoes AddClothingParticles SwitchOffClothingParticles GetCharacterOffset NeedParticleEmitterPositionOverride			0x1415cfb80
+8006	Hellfire Horns - Black	hat	item data	GenericAvatarRenderObject				0x1	
+8008	Hellfire Horns - Blue	hat	item data	GenericAvatarRenderObject				0x1	
+8010	Hellfire Horns - Orange	hat	item data	GenericAvatarRenderObject				0x1	
+8012	Hellfire Horns - Ruby	hat	item data	GenericAvatarRenderObject				0x1	
+8018	S.P.I.D.E.R. Legs	shoes	code	FullPantsShoesRenderObject	1139	Init Update RenderShoes AddClothingParticles NeedRenderOverride		0x21	0x14158f208
+8030	NekoRei's Fluffy Micio	hair	item data	GenericAvatarRenderObject				0x1	
+8032	NekoRei's Fluffy Tail	back	item data	GenericAvatarRenderObject				0x1	
+8194	Glowy Cape	back	item data	GenericAvatarRenderObject				0x1	
+8298	Ultra Spring Flinger Squirrel Suit	shirt	item data	GenericAvatarRenderObject				0x3	
+8306	Legendary Comet Hair	hair	item data	GenericAvatarRenderObject				0x1	
+8310	Coati Scarf	chest	item data	GenericAvatarRenderObject				0x1	
+8312	Fiesta Coati Scarf	chest	item data	GenericAvatarRenderObject				0x1	
+8354	Eyes on Stalks	face	item data	GenericAvatarRenderObject				0x1	
+8360	Puggly	hand	code	WalkingPetRenderObject	613	Init Update RenderPet AddClothingParticles SwitchOffClothingParticles NeedRenderPet NeedParticleEmitterPositionOverride			0x1415236e8
+8372	Giant Eye Head	hat	code	AttackFrameHatRenderObject	1598	Init Update RenderHat AddClothingParticles SwitchOffClothingParticles		0x21	0x1415d8ad0
+8374	Bob The Gross Blob	chest	code	WalkingPetRenderObject	613	Init Update RenderPet AddClothingParticles SwitchOffClothingParticles NeedRenderPet NeedParticleEmitterPositionOverride			0x1415236e8
+8418	Webbed Hand	hand	code	GOWebbedHandOverlayRenderObject	226	Init Update RenderInFront		0x5	0x141596c90
+8420	Blob of Goop	face	code	GOSpaceFacedOverlayRenderObject	207	Init Update RenderInFront		0x5	0x1415970d8
+8422	Inflamed Nose	face	code	GOSickLickedOverlayRenderObject	260	Init Update RenderInFront		0xd	0x141597520
+8424	Dirt Grass Hair	hair	code	GODirtGrossBeanHairOverlayRenderObject	260	Init Update RenderInFront		0xd	0x141597968
+8432	Galactic Destructor - Green	hand	code	HShakingWeaponRenderObject	6497	Init Update RenderBackArm RenderFrontArm		0x1	0x14159a390
+8434	Galactic Destructor - Purple	hand	code	HShakingWeaponRenderObject	6497	Init Update RenderBackArm RenderFrontArm		0x1	0x14159a390
+8436	Galactic Destructor - Red	hand	code	HShakingWeaponRenderObject	6497	Init Update RenderBackArm RenderFrontArm		0x1	0x14159a390
+8438	Galactic Destructor - Blue	hand	code	HShakingWeaponRenderObject	6497	Init Update RenderBackArm RenderFrontArm		0x1	0x14159a390
+8458	Stitchlips	face	item data	GenericAvatarRenderObject				0xb0	
+8464	Clockwork Eyes	face	item data	GenericAvatarRenderObject				0x1	
+8476	Big Belly	shirt	item data	GenericAvatarRenderObject				0xb0	
+8486	Loving Halo	hat	code	HatRenderObject2	1877	Init Update RenderHat RenderBehind AddClothingParticles SwitchOffClothingParticles EndClothingParticles NeedParticleEmitterPositionOverride		0x1003	0x14159caa8
+8488	Chaos Corruption	shirt	item data	GenericAvatarRenderObject				0x1	
+8492	Wormtouch	hand	item data	GenericAvatarRenderObject				0x1	
+8496	Ghostking's Glory	hat	code	ParticleHatRenderObject	1194	Init Update AddClothingParticles		0x1	0x141586e60
+8516	Howling Pineapple Crown	hat	item data	GenericAvatarRenderObject				0x1	
+8576	Nightking's Cape - Dark Red	back	code	CoveredCapeRenderObject	1791	Init Update RenderBackpack RenderFrontpack AddClothingParticles SwitchOffClothingParticles NeedRenderOverride		0x25	0x1415b4f08
+8578	Nightking's Cape - Dark Purple	back	code	CoveredCapeRenderObject	1791	Init Update RenderBackpack RenderFrontpack AddClothingParticles SwitchOffClothingParticles NeedRenderOverride		0x25	0x1415b4f08
+8580	Nightking's Cape - Black	back	code	CoveredCapeRenderObject	1791	Init Update RenderBackpack RenderFrontpack AddClothingParticles SwitchOffClothingParticles NeedRenderOverride		0x25	0x1415b4f08
+8582	Nightking's Cape - Midnight Blue	back	code	CoveredCapeRenderObject	1791	Init Update RenderBackpack RenderFrontpack AddClothingParticles SwitchOffClothingParticles NeedRenderOverride		0x25	0x1415b4f08
+8588	Phoenix Hair	hair	code	PhoenixHairRenderObject	1666	Init Update RenderHair AddClothingParticles SwitchOffClothingParticles EndClothingParticles		0x1	0x141552868
+8810	Cute Bulb Mask	hat	code	AttackFrameHatRenderObject	1598	Init Update RenderHat AddClothingParticles SwitchOffClothingParticles		0x21	0x1415d8ad0
+8814	Slithering Serpent Hair	hair	item data	GenericAvatarRenderObject				0x21	
+8898	Riding World Lock - Green Light	shoes	code	RidingWorldLockRenderObject	1280	RenderShoes AddClothingParticles SwitchOffClothingParticles			0x1415615e0
+8900	Riding World Lock - Purple Light	shoes	code	RidingWorldLockRenderObject	1280	RenderShoes AddClothingParticles SwitchOffClothingParticles			0x1415615e0
+8902	Riding World Lock - White Light	shoes	code	RidingWorldLockRenderObject	1280	RenderShoes AddClothingParticles SwitchOffClothingParticles			0x1415615e0
+8904	Riding World Lock - Yellow Light	shoes	code	RidingWorldLockRenderObject	1280	RenderShoes AddClothingParticles SwitchOffClothingParticles			0x1415615e0
+8908	Tea Basket	back	code	TBasketRenderObject	526	Init RenderBackpack RenderFrontpack		0x21	0x141540660
+8910	Leaf Blower	hand	code	HShakingWeaponRenderObject	6497	Init Update RenderBackArm RenderFrontArm			0x14159a390
+8944	Sun Blade	hand	item data	GenericAvatarRenderObject				0x1000	
+8950	Sniper Rifle	hand	code	HShakingWeaponRenderObject2	6091	Init Update RenderBackArm RenderFrontArm			0x14159a7d8
+8954	Healing Tome	chest	code	FloatingHBookRenderObject	1744	Init Update RenderChestItem RenderInFront AddClothingParticles SwitchOffClothingParticles NeedParticleEmitterPositionOverride		0x1	0x1415c9f40
+8960	Spring-Loaded Fists	hand	item data	GenericAvatarRenderObject				0x21	
+9006	Spirit of Anubis	back	code	ASpiritOverlayRenderObject	284	Init Update RenderBackpack RenderInFront		0x1	0x1415cedf8
+9008	Cursed Spirit Pendant - Red	chest	code	GhostCapeRenderObject	1493	Init Update AddClothingParticles SwitchOffClothingParticles			0x1415926b8
+9010	Cursed Spirit Pendant - Green	chest	code	GhostCapeRenderObject	1493	Init Update AddClothingParticles SwitchOffClothingParticles			0x1415926b8
+9012	Cursed Spirit Pendant - Purple	chest	code	GhostCapeRenderObject	1493	Init Update AddClothingParticles SwitchOffClothingParticles			0x1415926b8
+9014	Cursed Spirit Pendant - Blue	chest	code	GhostCapeRenderObject	1493	Init Update AddClothingParticles SwitchOffClothingParticles			0x1415926b8
+9034	Tarantula Legs	shoes	code	FullPantsShoesRenderObject	1139	Init Update RenderShoes AddClothingParticles NeedRenderOverride		0x21	0x14158f208
+9036	Horns of Growganoth	hat	item data	GenericAvatarRenderObject				0x3	
+9064	Rainbow Crystal Cloak	back	code	RainbowCapeRenderObject	1063	Init RenderBackpack RenderFrontpack AddClothingParticles SwitchOffClothingParticles			0x14155bdb0
+9116	Red Laser Scimitar	hand	code	ScimRenderObject	1523	Init Update RenderFrontArm AddClothingParticles		0x21	0x14152bbc0
+9118	Green Laser Scimitar	hand	code	ScimRenderObject	1523	Init Update RenderFrontArm AddClothingParticles		0x21	0x14152bbc0
+9120	Blue Laser Scimitar	hand	code	ScimRenderObject	1523	Init Update RenderFrontArm AddClothingParticles		0x21	0x14152bbc0
+9122	Purple Laser Scimitar	hand	code	ScimRenderObject	1523	Init Update RenderFrontArm AddClothingParticles		0x21	0x14152bbc0
+9132	Turkey Hat	hat	code	AttackFrameHatRenderObject2	456	Init Update RenderHat AddClothingParticles SwitchOffClothingParticles		0x1	0x1415d8f18
+9134	Riding Bell	shoes	code	AnimShoesRenderObject	127	Init NeedRenderOverride		0x1	0x141576120
+9173	Armored WinterBot - Back Seed	other	code	TransmogrifiedRenderObjectWBot	3819	Init Update RenderBehind AddClothingParticles SetAnimFrames			0x141530350
+9190	Cloak of Fire and Ice	back	code	FramesWingsRenderObject2	573	Init Update RenderBackpack RenderFrontpack		0x21	0x14158d370
+9210	Winter Radiance Aura	back	code	PrismaticAuraRenderObject2	2645	Init Update RenderAura RenderInFront AddClothingParticles SwitchOffClothingParticles NeedParticleEmitterPositionOverride			0x1415588a0
+9212	Ancestral Orb of Time : Level 6	other	code	ArtifactOfTime	1209	Update RenderBehind RenderInFront			0x1415d5320
+9236	Ancient Shards	other	code	ShardsRenderObject	3988	Update RenderBehind RenderInFront			0x141530c38
+9282	Huli Jing Scarf	chest	item data	GenericAvatarRenderObject				0x3	
+9318	Snuggly Kitty Scarf	chest	item data	GenericAvatarRenderObject				0x1	
+9320	Cloud Nine Cape	back	code	CloudCapeRenderObject	1644	Init RenderBackpack RenderFrontpack AddClothingParticles SwitchOffClothingParticles NeedRenderOverride		0x1	0x1415b22b8
+9322	Golden Sunset Cape	back	code	CloudCapeRenderObject	1644	Init RenderBackpack RenderFrontpack AddClothingParticles SwitchOffClothingParticles NeedRenderOverride		0x21	0x1415b22b8
+9326	Golden Heartthrob Helm	hat	code	HeartthrobHelmRenderObject	843	Init Update RenderHat AddClothingParticles SwitchOffClothingParticles NeedParticleEmitterPositionOverride			0x14159f1d0
+9334	Dating Dandy's Hair	hair	code	DatingDandysHairRenderObject	629	Init Update AddClothingParticles SwitchOffClothingParticles			0x1415bb0a0
+9338	Dating Vixen's Hair	hair	code	DatingDandysHairRenderObject	629	Init Update AddClothingParticles SwitchOffClothingParticles			0x1415bb0a0
+9344	Datemaster's Heart Locket	chest	code	HeartLocketRenderObject	2757	Init Update RenderChestItem RenderBehind AddClothingParticles SwitchOffClothingParticles NeedRenderOverride NeedParticleEmitterPositionOverride		0x21	0x14159ed88
+9348	Medusa's Crown	hat	code	HatWithPunchAnimationRenderObject	1008	Init Update RenderHat		0x21	0x14159cef0
+9376	Mining Mech	chest	code	MiningMechRenderObject	1199	Init Update RenderChestItem RenderBehind		0x21	0x141576e18
+9378	Lightning Gauntlets	hand	code	LightningGauntlets	6785	Init Update RenderBackArm RenderFrontArm RenderBehind NeedRenderOverride		0x1	0x14156d470
+9408	Galaxy Aura	back	code	GalaxyAuraRenderObject	2219	Init Update RenderAura RenderInFront AddClothingParticles SwitchOffClothingParticles			0x14158f650
+9410	Radiant Doom Staff	hand	code	RadiantDoomStaffRenderObject	4148	Init Update RenderFrontArm RenderBehind RenderInFront OnKilled OnRespawned AddClothingParticles SwitchOffClothingParticles NeedParticleEmitterPositionOverride		0x3	0x14155ac48
+9420	Slithering Slippers	shoes	code	SlitheringSlippersRenderObject	582	AddClothingParticles SwitchOffClothingParticles NeedRenderOverride			0x141532b78
+9424	Giant Falling Shamrock	hand	code	GiantFallingShamrockRenderObject	2158	Init Update RenderFrontArm AddClothingParticles SwitchOffClothingParticles			0x141593c68
+9428	Money Aura	back	code	MoneyAuraRenderObject	225	RenderBackpack AddClothingParticles SwitchOffClothingParticles			0x141577b18
+9444	Nest Hat	hat	code	NestHatRenderObject	1197	Init RenderHat			0x1415804a0
+9446	Egg Champion Cape	back	code	EggChampionCapeRenderObject	735	Init RenderBackpack RenderFrontpack NeedRenderOverride		0x25	0x1415c2380
+9450	Hot Cross Bun Launcher	hand	code	HShakingWeaponRenderObject	6497	Init Update RenderBackArm RenderFrontArm		0x1	0x14159a390
+9462	Boastful Brawler Hair	hair	code	PunchHairRenderObject	1978	Init Update RenderHair AddClothingParticles SwitchOffClothingParticles OnClothingModified			0x141559138
+9464	Powerful Ponytail Hair	hair	code	PunchHairRenderObject	1978	Init Update RenderHair AddClothingParticles SwitchOffClothingParticles OnClothingModified			0x141559138
+9470	Wacky Rocket Sled	shoes	code	AcmeRocketRenderObject	710	Init Update RenderBehind AddClothingParticles SwitchOffClothingParticles			0x1415cf240
+9552	null_item9552	other	code	MoonBeamStaffRenderObject	1591	Init Update RenderFrontArm			0x1415790f8
+9606	Doomsday Warhammer	hand	code	ExecutionerAxeRenderObject	2487	Init Update RenderFrontArm AddClothingParticles SwitchOffClothingParticles NeedRenderOverride NeedParticleEmitterPositionOverride		0x1	0x1415c46c8
+9610	Mexican Hot Sauce Rocket Pack	back	code	MexicanRocketRenderObject	192	Init Update RenderBackpack RenderFrontpack NeedRenderOverride			0x141574fc0
+9612	Mexican Pointy Boots	shoes	code	MexicanPointyBootsRenderObject	457	AddClothingParticles SwitchOffClothingParticles			0x141574b78
+9618	Bongo Drum	hand	code	BongoDrumRenderObject	1470	Init Update RenderFrontArm RenderInFront			0x1415e22a0
+9620	Trumpet	hand	code	TrumpetRenderObject	2151	Init Update RenderBackArm RenderFrontArm NeedRenderOverride			0x141545960
+9648	Go Anywhere Surfboard	shoes	code	GoAnywhereSurfboardRenderObject	1482	Init Update RenderBehind RenderInFront			0x1415940b0
+9652	Pineapple Robes	shirt	code	AnimatedShitRenderObject	482	Init RenderShirt NeedRenderOverride		0x1	0x1415d38f8
+9654	Pineapple Superhero	hand	code	PineappleSuperheroRenderObject	1858	Init Update RenderPet AddClothingParticles SwitchOffClothingParticles EndClothingParticles NeedRenderPet			0x141555890
+9712	Crystal Aura	back	code	CrystalAuraRenderObject	1341	Init Update RenderAura RenderBehind RenderInFront AddClothingParticles SwitchOffClothingParticles			0x1415b7270
+9716	Crystal Infused Sword	hand	code	CrystalSwordRenderObject	530	Init Update RenderFrontArm AddClothingParticles NeedRenderOverride			0x1415b7fa0
+9726	null_item9726	other	code	ParticlesTesterRenderObject	359	Init Update SwitchOffClothingParticles			0x141587f88
+9730	Phoenix Scarf	chest	code	PhoenixScarfRenderObject	447	Init Update RenderBehind		0x1	0x141552cb0
+9732	Greg, The Octopus	back	code	GregTheOctopusRenderObject	2468	Init Update RenderBehind RenderInFront RenderWhenZombie			0x141596848
+9736	Floatie Crown	hat	code	FloatieCrownRenderObject	1122	Init Update RenderHat OnClothingModified			0x1415c9af8
+9738	Staff of the Deep	hand	code	FishFrenzyRenderObject	694	Init Update RenderFrontArm AddClothingParticles NeedRenderOverride			0x1415c8960
+9758	Neptune's Trident	hand	code	NeptuneTridentRenderObject	1031	Init Update			0x14157f788
+9760	Pegasus Wings	back	code	PegasusWingsRenderObject	2181	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles			0x14154e1c8
+9948	null_item9948	other	code	HermesHeadGearRenderObject	211	Init Update			0x14159fc30
+9950	null_item9950	other	code	SpringyLegsRenderObject	1011	Init Update RenderShoes RenderPants OnDeath OnRespawned AddClothingParticles GetCharacterOffsetSpecified NeedRenderOverride			0x141538ca8
+9952	null_item9952	other	code	DeathAngelWingsRenderObject	2583	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles			0x1415bba18
+9954	null_item9954	other	code	AntiMatterHammerRenderObject	2183	Init Update RenderInFront IsAllowedToRender			0x1415d41a8
+9956	null_item9956	other	code	HydraSpiritCapeRenderObject	756	Init Update RenderBehind IsAllowedToRender			0x1415a11d8
+10016	null_item10016	other	code	SummoningHornsRenderObject	1283	Init Update RenderInFront			0x14153e318
+10018	null_item10018	other	code	ScorpionLordStaffRenderObject	2528	Init Update RenderBehind AddClothingParticles SwitchOffClothingParticles			0x14152c470
+10026	Axolotl Scarf	chest	item data	GenericAvatarRenderObject				0x1	
+10044	Golem's Gift	shoes	code	GolemsGiftRenderObject	3468	Init Update RenderShoes RenderBehind AddClothingParticles SwitchOffClothingParticles			0x141595b40
+10048	Tactical Stealth Espionage Device	shirt	code	TSEDRenderObject	691	Init Update RenderShirt NeedRenderOverride IsAllowedToRender			0x141540f10
+10054	Zodiac Wings	back	code	ZodiacWingsRenderObject	2253	Init Update RenderBackpack RenderBehind AddClothingParticles SwitchOffClothingParticles			0x1415293a8
+10064	Capuchin Leash	hand	code	CapuchinLeashRenderObject	1892	Init Update RenderPet NeedRenderPet			0x1415e6dc0
+10066	Riding Gorilla	shoes	code	RidingGorillaRenderObject	466	Init Update IsAllowedToRender			0x14155fbc8
+10104	Omegalul	face	item data	GenericAvatarRenderObject				0xb0	
+10128	Mechanical Butler	face	code	MechButlerRenderObject	3109	Init Update RenderPet RenderFaceItem AddClothingParticles SwitchOffClothingParticles NeedRenderPet			0x141573598
+10130	Sun Shooter Bow	hand	item data	GenericAvatarRenderObject				0x1	
+10132	Yin Yang Pendant	chest	code	YingYangPendantRenderObject	344	Init Update IsAllowedToRender			0x141528690
+10140	Balance Mooncake Hat	hat	item data	GenericAvatarRenderObject				0x1000	
+10144	Moon Watcher Mask	face	item data	GenericAvatarRenderObject				0x1	
+10148	Harvest Shawl	back	code	HarvestShawlRenderObject	3488	Init Update RenderBackpack RenderFrontpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x14159c660
+10166	Haunted Jack O' Lantern	hat	code	HeadlessHorsemanRenderObject	2902	Update RenderHat AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x14159d7a0
+10168	Bling Wings	back	code	BlingWingRenderObject	2939	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles			0x1415e07b8
+10170	Aqua Wings	back	code	AquaWingRenderObject	2478	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles			0x1415d4608
+10172	Neon Wings	back	code	NeonWingsRenderObject	848	Init Update RenderBackpack RenderInFront IsAllowedToRender			0x14157eea0
+10178	Growtopia Fried Wings	back	code	FriedWingsRenderObject	1615	Init Update RenderBackpack IsAllowedToRender			0x14158e4f0
+10180	Party Plume Wings	back	code	PeacockWingsRenderObject	1227	Init Update RenderBackpack IsAllowedToRender			0x141588818
+10182	Musical Wings	back	code	MusicalWingsRenderObject	2290	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles			0x14157af88
+10184	Dark Sunset Cape	back	code	CloudCapeRenderObject	1644	Init RenderBackpack RenderFrontpack AddClothingParticles SwitchOffClothingParticles NeedRenderOverride		0x21	0x1415b22b8
+10186	Darkest Skull Parasol	hand	code	DarkestSkullParasolRenderObject	3740	Init Update RenderFrontArm AddClothingParticles NeedParticleEmitterPositionOverride			0x1415bac58
+10188	Ghoulish Wings	back	code	GhoulishWingsRenderObject	1728	RenderBackpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141593820
+10210	Cloak of Equilibrium	back	code	CloakOfEquilibriumRenderObject	610	Init RenderBackpack RenderFrontpack		0x21	0x1415b1a08
+10212	Infested Hair	hair	code	InfestedHairRenderObject	2514	Update RenderHair RenderBehind AddClothingParticles SwitchOffClothingParticles			0x1415a30a8
+10232	Reanimated Howly Hat	hat	item data	GenericAvatarRenderObject				0x1	
+10236	Zombie Horse	shoes	code	ZombieHorseRenderObject	1659	Update RenderShoes OnAvatarRenderDataUpdate AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415297f0
+10246	Celestial Dragon Charm	chest	code	DaylightDragonRenderObject	2283	Init Update RenderChestItem RenderBehind RenderInFront AddClothingParticles SwitchOffClothingParticles			0x1415bb5d0
+10248	Riding RV	shoes	code	RidableRvRenderObject	850	Init Update AddClothingParticles SwitchOffClothingParticles			0x14155dd38
+10250	Ultra Sportsball Bat	hand	code	UltraSportsBatRenderObject	1793	Init Update RenderInFront OnKilled OnRespawned AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141547378
+10260	All You Can Eat Bib	chest	code	AllYouCanEatBibRenderObject	519	Update RenderChestItem AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415cffc8
+10278	Torch of Enlightenment	hand	code	TorchOfEnlightenmentRenderObject	2642	Init Update RenderFrontArm AddClothingParticles SwitchOffClothingParticles EndClothingParticles		0x1	0x141543af0
+10284	Burger Suit	shirt	code	BurgerSuitRenderObject	568	Init Update AddClothingParticles			0x1415e4ac0
+10288	JackBowe's Koala	hand	code	JackboweKoalaRenderObject	934	Init RenderPet NeedRenderPet IsAllowedToRender			0x1415a4dc8
+10292	Turkey Sucker	hand	code	TurkeySuckerRenderObject	488	Init Update RenderFrontArm IsAllowedToRender			0x141546210
+10330	Shadow Crown	hat	code	ShadowCrownRenderObject	1505	Init Update RenderHat AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x14152e748
+10332	Matrix Aura	back	code	MatrixAuraRenderObject	1334	Update RenderBackpack RenderAura RenderInFront AddClothingParticles SwitchOffClothingParticles			0x141572880
+10338	Black Egg Champion Cape	back	code	BlackEggChampionCapeRenderObject	1105	Init RenderBackpack RenderFrontpack IsAllowedToRender			0x1415ded88
+10390	Jet Ski Chariot	shoes	code	JetSkiChariotRenderObject	3485	Init Update RenderShoes AddClothingParticles IsAllowedToRender			0x1415a6028
+10402	Christmas Tree Sword	hand	code	ChristmasTreeSwordRenderObject	1793	Init Update RenderFrontArm			0x1415b0ab8
+10406	Staff of Deepest Winter	hand	code	StaffOfDeepestWinterRenderObject	1297	Init Update AddClothingParticles IsAllowedToRender			0x14153a2b8
+10413	Diamond Dust Seed	other	code	DiamondDustRenderObject	5477	Init Update RenderBehind AddClothingParticles SwitchOffClothingParticles GetTransformedCharFlag2019 SetAnimFrames			0x1415bdcf8
+10416	Light Up Antlers	hat	item data	GenericAvatarRenderObject				0x1	
+10420	Light Up Pants	pants	item data	GenericAvatarRenderObject				0x1	
+10424	Rift Cape	back	code	RiftCapeRenderObject	4648	Init Update RenderBackpack RenderFrontpack RenderFrontArm RenderBehind RenderInFront AddClothingParticles IsAllowedToRender			0x141561a28
+10426	Mystic Snow Fox	back	code	FoxSpiritRenderObject	1804	Init RenderBackpack AddClothingParticles SwitchOffClothingParticles GetTransformedCharFlag2019			0x1415cc2c0
+10438	Snow Leopard Shawl	back	code	SnowLeopardShawlRenderObject	670	Init Update RenderBackpack RenderFrontpack AddClothingParticles SwitchOffClothingParticles			0x141533878
+10440	Winter Swept Hair	hair	code	WinterSweptHairRenderObject	677	Init RenderHair			0x141526780
+10442	Winter Light Launcher	hand	code	(constructor not followed)				0x1001	
+10454	Diamond Dog	hand	code	DiamondDogRenderObject	627	RenderBackArm AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415bd440
+10456	Mystic Transform Crystal	other	code	FoxSpiritTransformedRenderObject	4501	Init Update RenderBehind AddClothingParticles SwitchOffClothingParticles SetAnimFrames			0x14158ca88
+10492	Radical Rollers	shoes	code	RadicalRollerRidersRenderObject	2298	Init RenderShoes AddClothingParticles SwitchOffClothingParticles EndClothingParticles GetCharacterOffsetSpecified IsRoller GetLightFrames		0x1	0x14155b4f8
+10494	Walktopian	hand	code	WalkmanRenderObject	1469	Update RenderHat RenderFrontArm AddClothingParticles SwitchOffClothingParticles			0x141523b30
+10496	Crown of the Cosmos	hat	code	PlanetarySovereignRenderObject	1530	Init RenderBehind RenderInFront AddClothingParticles			0x141556a20
+10498	Candy Cane Scythe	hand	code	CandyCaneScytheRenderObject	899	Update RenderFrontArm AddClothingParticles SwitchOffClothingParticles			0x1415e60a8
+10500	Snow Aura	back	code	SnowAuraRenderObject	3050	Init RenderBackpack RenderBehind RenderInFront AddClothingParticles			0x141532fb0
+10502	Neon Tree Aura	back	code	NeonChristmasTreeAuraRenderObject	3301	Init Update RenderBackpack RenderAura		0x1	0x14157dd20
+10504	Zamgrowni	shoes	code	ZamgrowniRenderObject	800	Init Update AddClothingParticles SwitchOffClothingParticles			0x141528ae0
+10506	Spruce Goose	hand	code	SpruceGooseRenderObject	1442	Init RenderPet NeedRenderPet			0x141539578
+10534	Confetti Jump Pack	back	code	ConfettiJumpPackRenderObject	819	AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415b2fb0
+10550	Retro Leg Warmers	pants	item data	GenericAvatarRenderObject				0x1	
+10562	Rainbow Tutu	pants	item data	GenericAvatarRenderObject				0x1	
+10576	Draconic Soul Aura	chest	code	DraconicFlameCharmRenderObject	2314	Update RenderChestItem RenderInFront AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415c0080
+10578	Mystic Battle Lance	hand	code	MysticBattleLanceRenderObject	486	Init Update AddClothingParticles			0x14157b3f0
+10586	Oxen Battle Helm	hat	item data	GenericAvatarRenderObject				0x1000	
+10600	2014 - Zodiac Year of the Horse	hand	code	ParticlePetRenderObject	551	RenderBackArm AddClothingParticles AddPetParticles			0x1415876f0
+10602	2015 - Zodiac Year of the Goat	hand	code	ParticlePetRenderObject	551	RenderBackArm AddClothingParticles AddPetParticles			0x1415876f0
+10604	2016 - Zodiac Year of the Monkey	hand	code	ParticlePetRenderObject	551	RenderBackArm AddClothingParticles AddPetParticles			0x1415876f0
+10606	2017 - Zodiac Year of the Rooster	hand	code	ParticlePetRenderObject	551	RenderBackArm AddClothingParticles AddPetParticles			0x1415876f0
+10608	2018 - Zodiac Year of the Dog	hand	code	ParticlePetRenderObject	551	RenderBackArm AddClothingParticles AddPetParticles			0x1415876f0
+10610	2019 - Zodiac Year of the Pig	hand	code	ParticlePetRenderObject	551	RenderBackArm AddClothingParticles AddPetParticles			0x1415876f0
+10612	2020 - Zodiac Year of the Rat	hand	code	ParticlePetRenderObject	551	RenderBackArm AddClothingParticles AddPetParticles			0x1415876f0
+10614	2021 - Zodiac Year of the Ox	hand	code	ParticlePetRenderObject	551	RenderBackArm AddClothingParticles AddPetParticles			0x1415876f0
+10618	Perilous Pirate Ship	shoes	code	PirateShipRenderObject	5220	Init Update RenderPet RenderShoes RenderBehind RenderInFront OnAvatarRenderDataUpdate AddClothingParticles SwitchOffClothingParticles EndClothingParticles NeedRenderPet			0x1415565a0
+10622	Stylish Draped Trench Coat	chest	item data	DefaultOverlayRenderObject				0xd	
+10626	Rose Rifle	hand	code	RoseRifleRenderObject	1885	Update RenderBackArm RenderFrontArm AddClothingParticles			0x141564670
+10632	Silk Scarf	chest	code	SilkScarfRenderObject	1499	Init Update RenderChestItem AddClothingParticles		0x1	0x141531950
+10634	Golden Silk Scarf	chest	code	GoldenSilkScarfRenderObject	1499	Init Update RenderChestItem AddClothingParticles		0x1	0x141531d98
+10638	Love Eyes	face	item data	GenericAvatarRenderObject				0x1	
+10640	Heart Antennae Headband	face	item data	GenericAvatarRenderObject				0x1	
+10644	Golden Heart Aura	back	code	GoldenHeartAuraRenderObject	2275	Init RenderAura RenderInFront AddClothingParticles SwitchOffClothingParticles			0x141594e30
+10648	Pink Teddy Suit	shirt	code	PinkBearSuitRenderObject	1041	Init RenderShirt AddClothingParticles SwitchOffClothingParticles EndClothingParticles		0x1	0x141556158
+10652	Love Charged Hands	hand	code	LoveChargedHandsRenderObject	1380	AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x14156f2f8
+10666	Grow Air Balloon	shoes	code	HotAirBalloonRenderObject	2624	Init RenderShoes RenderBehind			0x1415a0928
+10668	null_item10668	other	code	BattleWyvernRenderObject	3511	Init Update RenderShoes RenderShoeWings AddClothingParticles SwitchOffClothingParticles			0x1415dc9c8
+10670	Bow of the Rainbow	hand	code	BowRenderObject	647	Update AddClothingParticles		0x1	0x1415e2fb8
+10674	Crown of Seasons	hat	code	CernunnosMaskRenderObject	2608	Init Update RenderHat RenderBehind RenderInFront AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415e8c70
+10676	Shamrock Shuriken	hand	item data	GenericAvatarRenderObject				0x1000	
+10678	Hooves of Cernunnos	shoes	code	HoovesOfCernouosRenderObject	949	Update RenderShoes AddClothingParticles SwitchOffClothingParticles			0x1415a04e0
+10684	Mothman Wings	back	code	MothManWingsRenderObject	2196	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles		0x21	0x1415799c8
+10686	Shady Agent Shades	face	code	MenInBlackGlassesRenderObject	2259	Init Update RenderPet RenderFaceItem AddClothingParticles SwitchOffClothingParticles NeedRenderPet			0x141574718
+10688	Cardboard Nessie	shoes	code	CardboardNessieRenderObject	2189	Init Update RenderShoes AddClothingParticles SwitchOffClothingParticles			0x1415e7220
+10690	Swamp Monster Onesie	shirt	code	SwampMonsterRenderObject	478	AddClothingParticles SwitchOffClothingParticles			0x14153f948
+10694	Mini Minokawa	hand	code	MiniMinokawaRenderObject	560	RenderFrontArm			0x1415769d0
+10714	Steampunk Arm	hand	code	SteampunkClockRenderObject	4345	Init Update RenderFrontArm RenderAura AddClothingParticles SwitchOffClothingParticles NeedRenderOverride		0x1	0x14153ca50
+10718	Grow X Rocket Wings	back	code	GrowRocketWingsRenderObject	1843	RenderBackpack RenderBehind AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141597dd0
+10720	Easter Jeepney	shoes	code	RidableRvRenderObject	850	Init Update AddClothingParticles SwitchOffClothingParticles			0x14155dd38
+10722	Bunny Ear Magnifying Glass	hand	code	BunnyEarMagnifyingGlassRenderObject	1124	Init Update RenderSittingInTheater RenderFrontArm			0x1415e4678
+10724	Lil Growpeep's Baaaa Blaster	hand	code	LilGrowPeepsBlasterRenderObject	810	Update RenderFrontArm			0x14156ea48
+10726	Bloom Aura	back	code	BloomAuraRenderObject	2359	Init RenderAura AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415e1930
+10748	One Winged Angel	chest	code	OneWingedAngelRenderObject	2355	Init RenderChestItem RenderBehind AddClothingParticles SwitchOffClothingParticles			0x141584260
+10750	Golden Leprechaun Hat	hat	item data	GenericAvatarRenderObject				0x1000	
+10754	Helping Hand	back	code	HelpingHandRenderObject	2146	Update RenderBackpack AddClothingParticles			0x14159f7b8
+10772	Easter Witches Cape	back	item data	FrontBackCapeRenderObject				0x80021	
+10774	Field Medics Mecha Med Scarf	chest	code	FieldMechaMedKitRenderObject	722	RenderChestItem AddClothingParticles			0x1415c7378
+10778	Care Pear	hand	code	JackboweKoalaRenderObject	934	Init RenderPet NeedRenderPet IsAllowedToRender			0x1415a4dc8
+10800	Cactus Cannon	hand	code	(constructor not followed)				0x1	
+10802	Sombrero Assault	hat	code	SombreroAssaultRenderObject	1389	Init Update RenderHat			0x141535308
+10804	Waay Chivo Mask	hat	code	WaayChivoMaskRenderObject	1868	Init RenderHat AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141522df8
+10806	Volcanic Cape	back	code	VolcanicCapeRenderObject	3906	Init Update RenderBackpack RenderFrontpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141521718
+10810	Plasma Heart	shirt	code	PlasmaGlobeHeartRenderObject	3472	Init RenderShirt RenderBehind RenderInFront OnItemEquipped AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141556e88
+10816	Pan Flute	hand	code	PanFluteRenderObject	900	Init Update RenderBackArm RenderFrontArm			0x1415858c0
+10878	Radical Rider	shoes	code	RadicalRiderRenderObject	596	AddClothingParticles SwitchOffClothingParticles EndClothingParticles NeedRenderOverride			0x14155b0b0
+10886	Pineapple Chakram	hand	code	PineappleChakramRenderObject	693	Update RenderAura RenderInFront OnItemEquipped		0x1000	0x1415539e0
+10888	Giant Pineapple Pizza Paddle	hand	code	PineapplePizzaPaddleRenderObject	686	Init Update RenderFrontArm AddClothingParticles			0x141554b78
+10890	Rocket Powered Pineapple Vacuum	shoes	code	PineappleRocketVacuumRenderObject	2149	Update RenderShoes RenderBehind OnItemEquipped AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141555428
+10892	Pineapple Aura	back	code	PineappleAuraRenderObject	1413	RenderAura AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141553578
+10914	Pure Being of Light and Shadow	pants	code	PureBeingRenderObject	1874	AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415599e8
+10922	Pegasus Lance	hand	code	PegasusLanceRenderObject	1430	RenderFrontArm AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x14154dd80
+10952	Space Badger	hand	code	MysticTonfaRenderObject	6123	Init Update RenderBackArm RenderFrontArm RenderBehind OnItemEquipped OnRespawned OnPunchStart OnPunchStop AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch GetIsTransformed SetIsTransformed GetTransformedCharFlag2019 LoadAvroPunchType SetAnimFrames			0x14157b838
+10954	Space Mouse	hand	code	MysticTonfaRenderObject	6123	Init Update RenderBackArm RenderFrontArm RenderBehind OnItemEquipped OnRespawned OnPunchStart OnPunchStop AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch GetIsTransformed SetIsTransformed GetTransformedCharFlag2019 LoadAvroPunchType SetAnimFrames			0x14157b838
+10956	Space Dog	hand	code	MysticTonfaRenderObject	6123	Init Update RenderBackArm RenderFrontArm RenderBehind OnItemEquipped OnRespawned OnPunchStart OnPunchStop AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch GetIsTransformed SetIsTransformed GetTransformedCharFlag2019 LoadAvroPunchType SetAnimFrames			0x14157b838
+10958	Space Pig	hand	code	MysticTonfaRenderObject	6123	Init Update RenderBackArm RenderFrontArm RenderBehind OnItemEquipped OnRespawned OnPunchStart OnPunchStop AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch GetIsTransformed SetIsTransformed GetTransformedCharFlag2019 LoadAvroPunchType SetAnimFrames			0x14157b838
+10960	Space Rabbit	hand	code	MysticTonfaRenderObject	6123	Init Update RenderBackArm RenderFrontArm RenderBehind OnItemEquipped OnRespawned OnPunchStart OnPunchStop AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch GetIsTransformed SetIsTransformed GetTransformedCharFlag2019 LoadAvroPunchType SetAnimFrames			0x14157b838
+10990	Alien Recon Wagon	shoes	code	TMNTPartyWagonRenderObject	897	AddClothingParticles SwitchOffClothingParticles EndClothingParticles NeedRenderOverride GetPunchPosition			0x141540aa8
+10994	Unknown Space Pet	hand	code	MouserRenderObject	2219	Init RenderPet RenderFrontArm NeedRenderPet		0x1	0x141579e30
+10996	Space Rover	hand	code	TinyTechnodromeRenderObject	4178	Init RenderPet RenderFrontArm OnPunchStart SwitchOffClothingParticles EndClothingParticles UpdatePunch NeedRenderPet GetPunchPosition LoadAvroPunchType			0x1415431f8
+10998	Suspicious Weather Balloon	hand	code	TurtleBlimpRenderObject	1309	Init Update RenderPet RenderFrontArm NeedRenderPet			0x141546ac8
+11000	Channel G News Van	hand	code	ChannelNewsVanRenderObject	1579	Init RenderPet RenderFrontArm NeedRenderPet			0x1415e90d0
+11006	Soul Scythe	hand	code	SoulScytheRenderObject	3510	Init RenderFrontArm AddClothingParticles SwitchOffClothingParticles EndClothingParticles RenderScytheFrontArm			0x141536da0
+11008	Phoenix Armor	shirt	code	PhoenixArmorRenderObject	2726	RenderAura OnRespawned AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141551f98
+11012	Neptune's Chariot	shoes	code	NeptunesChariotRenderObject	5774	Init Update RenderShoes RenderShoeWings RenderInFront AddClothingParticles SwitchOffClothingParticles UpdateJump ClothingOffsetFromShoes CalculateHorsesPos RenderHorses RenderVehicle RenderReins		0x1	0x14157fbd0
+11016	Dark Assassin's Cape	back	item data	FrontBackCapeRenderObject				0x80021	
+11026	Pegasus Pauldrons	chest	item data	GenericAvatarRenderObject				0x1000	
+11030	Pegasus Crown	hat	item data	GenericAvatarRenderObject				0x1000	
+11046	Hydro Cannon	back	code	BackMountedWaterCannonRenderObject	452	Init Update RenderBackpack RenderFrontpack NeedRenderOverride			0x1415daea0
+11048	Summer Glider	chest	code	SummerGliderRenderObject	2208	Init RenderChestItem AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x14153ded0
+11050	Ultraviolet Aura	back	code	UltravioletAuraRenderObject	2426	RenderBackpack OnAvatarRenderDataUpdate AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141547c28
+11052	Super Duper Ice Cream Scooper	hand	code	IceCreamSalesmanRenderObject	1402	Init RenderBackArm RenderFrontArm			0x1415a1f10
+11076	Ambu-Lance	hand	code	AmbuLanceRenderObject	1346	Init Update RenderFrontArm			0x1415d0878
+11078	Cute Mutant Wonky	hand	code	CuteMutantRenderObject	1439	Init RenderPet RenderFrontArm NeedRenderPet			0x1415b8850
+11080	Cute Mutant Plonky	hand	code	CuteMutantRenderObject	1439	Init RenderPet RenderFrontArm NeedRenderPet			0x1415b8850
+11082	Cute Mutant Boogle	hand	code	CuteMutantRenderObject	1439	Init RenderPet RenderFrontArm NeedRenderPet			0x1415b8850
+11084	Beowulf's Blade	hand	code	BeowulfBladeRenderObject	90	Init Update			0x1415ddc28
+11098	Beowulf's Helm	hat	item data	GenericAvatarRenderObject				0x1000	
+11116	Crystal Crown	hat	code	CrystalCrownRenderObject	4267	Init Update RenderHat RenderBehind AddClothingParticles SwitchOffClothingParticles EndClothingParticles		0x1000	0x1415b76d0
+11118	Sonic Buster Katana	hand	code	SonicBusterKatanaRenderObject	1479	RenderFrontArm RenderBehind			0x141535768
+11120	Primordial Jade Lance	hand	code	PrimordialJadeSpearRenderObject	1417	Init Update RenderSittingInTheater RenderFrontArm			0x141558020
+11132	Noodle Bowl Hat	hat	code	NoodleBowlHatRenderObject	2169	Init Update RenderHat AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141581a88
+11134	Samille's Soul Abductor	other	code	SamillesAbductorRenderObject	1886	RenderBackpack RenderInFront AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141566630
+11140	Legendary Destroyer	shoes	code	LegendaryDestroyerRenderObject	4863	Init Update RenderShoes RenderBehind OnAvatarRenderDataUpdate AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdateJump		0x1	0x1415a8c18
+11142	Legendary Owl	face	code	LegendaryOwlRenderObject	3116	Update RenderPet RenderFaceItem RenderAura OnItemEquipped AddClothingParticles SwitchOffClothingParticles EndClothingParticles NeedRenderPet			0x1415a9098
+11154	Anime Action Hair	hair	code	AnimeHairRenderObject	1476	Update AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415d3d40
+11158	Zodiac Ring	hand	code	ZoadiacRingRenderObject	2922	Init Update RenderFrontArm AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141528f28
+11162	Finger Gun	hand	code	FingerGunRenderObject	1497	Init RenderFrontArm			0x1415c77c0
+11164	Rainbow Shoes	shoes	code	RainbowShoesRenderObject	1869	Init RenderShoes RenderBehind AddClothingParticles SwitchOffClothingParticles EndClothingParticles		0x1	0x14155cf10
+11166	Seafoam Scarf	chest	code	SeafoamScarfRenderObject	1362	Init Update RenderChestItem RenderBehind			0x14152c8b8
+11168	Riding Cloud	shoes	code	RidingCloudRenderObject	1194	Init RenderShoes AddClothingParticles SwitchOffClothingParticles EndClothingParticles		0x1	0x14155ee98
+11232	Ouroboros Charm	chest	code	OuroborosCharmRenderObject	3988	Init Update RenderChestItem RenderAura AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141584b28
+11238	Fall Wings	back	code	FallWingsRenderObject	2759	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles IsToRenderParticlesWhenShrunken			0x1415c5d70
+11240	Seed Gatling Gun	hand	code	SeedGatlingGunRenderObject	937	Init Update RenderBackArm RenderFrontArm changePunchType		0x1	0x14152cd00
+11242	Harvest Hood-ini	hat	code	HarvestHoodRenderObject	774	Init Update RenderHat			0x14159b958
+11244	Crystal of Hoa	hat	code	CrystalOfHoaRenderObject	885	Init Update RenderShoes AddClothingParticles SwitchOffClothingParticles			0x1415b7b38
+11248	Staff of S'mores	hand	code	StaffOfSmoresRenderObject	2115	Init Update RenderFrontArm AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x14153ab70
+11250	Harvest Jade Hat	hat	code	HarvestJadeHatRenderObject	1412	Init Update RenderHat		0x1	0x14159bdc0
+11284	Paper Wasp Pet	hand	code	PaperWaspPetRenderObject	1085	Init RenderPet NeedRenderPet			0x1415865b8
+11288	Wyvern Wings	back	code	WyvernWingsRenderObject	2730	Init Update RenderBackpack RenderInFront AddClothingParticles SwitchOffClothingParticles EndClothingParticles RenderWhenZombie RenderWhenZombieSitting			0x141527970
+11290	Robot Lord Cape	back	code	RobotLordsCapeRenderObject	4269	Init Update RenderBackpack RenderFrontpack RenderInFront AddClothingParticles SwitchOffClothingParticles EndClothingParticles		0x1	0x141562be8
+11292	Lightning Umbrella	hand	code	LightningUmbrellaRenderObject	4531	Init Update RenderFrontArm AddClothingParticles SwitchOffClothingParticles EndClothingParticles IsItemPunch			0x14156e178
+11294	Lucid Wings	back	code	LucidWingsRenderObject	3904	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x14156f740
+11298	Sakura's Revenge	hand	code	SakurasRevengeRenderObject	1603	Update AddClothingParticles SwitchOffClothingParticles EndClothingParticles IsItemPunch			0x141565c88
+11300	Neon Party Cape	back	code	NeonPartyCapeRenderObject	2801	Init Update RenderBackpack RenderFrontpack RenderInFront AddClothingParticles SwitchOffClothingParticles EndClothingParticles		0x80000	0x14157e5d0
+11302	Sacred Scarf	chest	code	SacredScarfRenderObject	3495	Init Update RenderChestItem AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141565820
+11306	Clam Cruiser	shoes	code	GenericFramesDefinitions<4,0>	1374	GetFrontCannonSurface GetIdleFrames GetWalkFrames GetPunchFrames GetJumpUpFrames GetJumpDownFrames GetCannonDefaultFrames GetCannonJumpUpFrames GetCannonJumpDownFrames GetCannonPunchFrames GetWalkFrameRate GetPunchFrameRate IsToGlowing GetIdleGlowingFrames GetCannonIdleGlowingFrames		0x1	0x1415b1408
+11308	Royal Clam Cruiser	shoes	item data	copy of original item				0x100001	
+11310	Trick or Treat Troll	shoes	code	TrickOrTreatTrollRenderObject	757	Init Update RenderShoes		0x1	0x1415454f8
+11312	Spider Sniper	hand	code	SpiderSniperRenderObject	2120	Update RenderBackArm RenderFrontArm AddClothingParticles SwitchOffClothingParticles EndClothingParticles IsItemPunch			0x141537af8
+11314	Cauldron Cannon	back	code	CaldronCannonRenderObject	1107	Init Update RenderBackpack RenderFrontpack AddClothingParticles			0x1415e4f08
+11316	Skull of Burning Horrors	hand	code	SkullOfBurningHorrorsRenderObject	2884	Init Update RenderFrontArm AddClothingParticles SwitchOffClothingParticles EndClothingParticles GetPunchPosition		0x1	0x141532250
+11318	Possessing Scarf	chest	code	PossessingScarfRenderObject	3139	Init Update RenderChestItem RenderBehind AddClothingParticles SwitchOffClothingParticles EndClothingParticles		0x1	0x141557bb8
+11320	Waay Chivo Skull	hat	code	WaayChivoSkullRenderObject	3252	Init Update RenderHat RenderBehind AddClothingParticles SwitchOffClothingParticles EndClothingParticles		0x1	0x141523280
+11322	Demonic Soul Aura	chest	code	DemonicSoulAuraRenderObject	3220	Init Update RenderChestItem RenderInFront AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415bcfd8
+11324	Pharaoh's Pendant	chest	code	PharaohsPendantRenderObject	901	Init Update RenderChestItem			0x141551b30
+11326	Ferryman of the Underworld	hand	code	FerrymenRenderObject	2425	Init Update RenderFrontArm AddClothingParticles SwitchOffClothingParticles EndClothingParticles IsItemPunch			0x1415c6f10
+11328	Familiar Hat	hat	item data	GenericAvatarRenderObject				0x3	
+11350	American Eagle Wings	back	code	EagleWingsRenderObject	2272	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415c11e0
+11352	Star Aura	back	code	AmericanAuraRenderObject	2597	Init Update RenderBackpack RenderAura AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415d1128
+11354	Turkey Float	hand	code	TurkeyFloatRenderObject	2905	Init Update RenderPet RenderFrontArm OnPunchStart UpdateAirBalloon UpdatePunch GetCharacterPetOffset NeedRenderPet ContainsAirBalloon LoadAvroPunchType			0x141545da8
+11356	Ameri-car	shoes	code	AmeriCarRenderObject	6393	Update RenderShoes RenderBehind OnItemEquipped AddClothingParticles SwitchOffClothingParticles EndClothingParticles IsCar IsVehicle IsRidingBird IsRv IsToRenderPants CastSmokeParticle			0x1415d0cc0
+11358	Super Slapshot Stick	hand	code	RinkRacketRenderObject	2741	Init Update RenderFrontArm AddClothingParticles SwitchOffClothingParticles EndClothingParticles HasDamagedTileEffect OnDamagedTile IsItemPunch			0x141562318
+11362	Barbershop Quartet Shirt	shirt	code	BarberSetRenderObject	990	AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415dc038
+11378	Black Harvest Shawl	back	code	HarvestShawlRenderObject	3488	Init Update RenderBackpack RenderFrontpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x14159c660
+11380	Black Bow of the Rainbow	hand	code	BlackRainbowBowRenderObject	396	Init Update AddClothingParticles		0x1	0x1415df640
+11382	Black Radical Rollers	shoes	code	BlackRadicalRollersRenderObject	2298	Init RenderShoes AddClothingParticles SwitchOffClothingParticles EndClothingParticles GetCharacterOffsetSpecified IsRoller GetLightFrames		0x1	0x1415df1f0
+11384	Matrix Visor	face	code	MatrixVisorRenderObject	1109	OnPunchStart UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile LoadAvroPunchType			0x141573130
+11386	Shadow Cubes Aura	back	code	ShadowCubesAuraRenderObject	2186	Init Update RenderBackpack RenderAura AddClothingParticles SwitchOffClothingParticles EndClothingParticles		0x1	0x14152eb90
+11438	Digital Bow	hand	code	DigitalBowRenderObject	887	Init Update OnPunchStart AddClothingParticles SwitchOffClothingParticles UpdatePunch		0x1	0x1415be5c0
+11440	Mystic Bow	hand	code	MysticalBowRenderObject	3472	Init Update RenderFrontArm RenderBehind AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x14157c6d8
+11442	Royal Mystic Bow	hand	item data	copy of original item				0x100001	
+11454	Freezing Skull Mask	hair	code	FreezingSkullMaskRenderObject	1667	Init Update OnAvatarRenderDataUpdate AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x14158e088
+11456	Diamond Dog Sledge	shoes	code	DiamondDogSledgeRenderObject	5666	Init Update RenderShoes AddClothingParticles SwitchOffClothingParticles EndClothingParticles RenderReins CalculateHorsesPos RenderHorses RenderFeet RenderVehicle			0x1415bd888
+11458	Santa's Super Sack	back	code	SuperSantasSackRenderObject	1257	Init Update RenderBackpack RenderFrontpack OnPunchStart LoadAvroPunchType			0x14153e790
+11460	Snow Cone Pet	hand	code	SnowConePetRenderObject	2119	Init Update RenderPet OnAvatarRenderDataUpdate OnPunchStart UpdatePunch NeedRenderPet IsItemPunch			0x141533410
+11462	Wings of Deepest Winter	back	code	WingsOfDeepestWinterRenderObject	2695	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415262b0
+11464	Ice Dragon Scythe	hand	code	IceDragonScytheRenderObject	1744	OnPunchStart AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile		0x1	0x1415a2358
+11466	Aura Antlers	hat	code	AuraAntlersRenderObject	2767	Init Update RenderHat RenderBehind AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415d9360
+11468	Candy Cane Cruiser	shoes	code	CandyCaneCruiserRenderObject	1839	Init Update RenderShoes AddClothingParticles SwitchOffClothingParticles EndClothingParticles IsSkateboard ClothingOffsetFromShoes NeedRenderBareFeetWithShoesItem ShouldRenderShoesWithMermaidTail			0x1415e5c40
+11470	Diamond Warrior Pauldrons	chest	code	DiamondWarriorPauldronsRenderObject	1907	Init Update RenderChestItem OnAvatarRenderDataUpdate AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415be158
+11478	Rift Wings	back	code	RiftWingsRenderObject	1896	Init Update RenderBackpack RenderFrontpack RenderInFront AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141561eb0
+11480	Northern Lights Aura	chest	code	NorthernLightsAuraRenderObject	1942	Init Update RenderBackpack RenderFrontpack OnAvatarRenderDataUpdate AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141582338
+11482	Cloak of S'mores	back	code	CloakOfSmoresRenderObject	1277	Init Update RenderBackpack RenderFrontpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415b1e50
+11504	Fairy Light Wings	back	code	FairyLightsWingsRenderObject	1161	Init Update RenderBackpack			0x1415c5908
+11506	Mask of The Dragon	face	code	MaskOfDragonRenderObject	7048	Init Update RenderFaceItem RenderBehind OnItemEquipped OnAvatarRenderDataUpdate OnDeath OnRespawned OnPunchStart AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch GetTransformedCharFlag2019 SetAnimFrames			0x141571a50
+11508	Royal Mask of The Dragon	face	code	MaskOfDragonRenderObject	7048	Init Update RenderFaceItem RenderBehind OnItemEquipped OnAvatarRenderDataUpdate OnDeath OnRespawned OnPunchStart AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch GetTransformedCharFlag2019 SetAnimFrames			0x141571a50
+11532	Radical Stage	shoes	code	RadicalStageRenderObject	2241	Init Update RenderShoes OnAvatarRenderDataUpdate AddClothingParticles SwitchOffClothingParticles EndClothingParticles IsSkateboard ClothingOffsetFromShoes NeedRenderBareFeetWithShoesItem ShouldRenderShoesWithMermaidTail			0x14155b948
+11534	Growby	hand	code	GrowbyRenderObject	3184	Init Update RenderPet RenderFrontArm OnPunchStart SwitchOffClothingParticles UpdatePunch NeedRenderPet IsItemPunch			0x141598218
+11536	Beat Box Mask	face	code	BeatBoxMaskRenderObject	2733	Init Update RenderFaceItem OnPunchStart OnPunchStop AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch		0x1	0x1415dd7c0
+11542	Neon Party Yo-Yo	hand	code	NeonPartyYoyoRenderObject	3255	Init Update RenderFrontArm OnPunchStop UpdatePunch HasDamagedTileEffect OnDamagedTile HasDamagedTileStamp RenderDamagedTileStamp HasDestroyedTileEffect OnDestroyedTile			0x14157ea38
+11544	Partydactyl Wings	back	code	PartydactylWingsRenderObject	723	Init Update RenderBackpack			0x1415883d0
+11546	Mood Mask	face	code	MoodMaskRenderObject	208	Update RenderFaceItem		0x8	0x141578cb0
+11548	Guardian Armor	shirt	code	GuardianArmorRenderObject::ArmorData	2685	GetLaserFrame GetPlasmaFrame GetHitFrame GetAuraFrame GetDoubleJumpWingFrame GetDoubleJumpFlashFrame GetFrames TogglePunchEmitters UpdatePunchEmitters OnDamagedTile AddClothingParticles SwitchOffClotingParticles			0x141599d88
+11552	Royal Guardian Armor	shirt	code	GuardianArmorRenderObject::ArmorData	2685	GetLaserFrame GetPlasmaFrame GetHitFrame GetAuraFrame GetDoubleJumpWingFrame GetDoubleJumpFlashFrame GetFrames TogglePunchEmitters UpdatePunchEmitters OnDamagedTile AddClothingParticles SwitchOffClotingParticles			0x141599d88
+11554	Bodvar	chest	code	BodvarRenderObject::Punch	664	GetTransformedFireSpotOffset GetFireSpotOffset GetFireSpot GetProjectileParticleType GetShardsParticleType GetBigShardsParticleType GetStampParticleType GetDestroyedSmokeParticleType GetPunchType UpdatePunch OnPunchStart RenderProjectileParticle			0x1415e1d78
+11556	Val	chest	code	BrawlhallaValRenderObject::Punch	664	GetTransformedFireSpotOffset GetFireSpotOffset GetFireSpot GetProjectileParticleType GetShardsParticleType GetBigShardsParticleType GetStampParticleType GetDestroyedSmokeParticleType GetPunchType UpdatePunch OnPunchStart RenderProjectileParticle			0x1415e3868
+11558	Sam Fisher	chest	code	SamFisherRenderObject::Punch	994	GetTransformedFireSpotOffset GetFireSpotOffset GetFireSpot GetProjectileParticleType GetShardsParticleType GetBigShardsParticleType GetStampParticleType GetDestroyedSmokeParticleType GetPunchType UpdatePunch OnPunchStart RenderProjectileParticle			0x141566548
+11560	Ezio	chest	code	EzioRenderObject::Punch	664	GetTransformedFireSpotOffset GetFireSpotOffset GetFireSpot GetProjectileParticleType GetShardsParticleType GetBigShardsParticleType GetStampParticleType GetDestroyedSmokeParticleType GetPunchType UpdatePunch OnPunchStart RenderProjectileParticle			0x1415c4f78
+11562	Pet Blood Dragon	face	code	BloodDragonPetRenderObject	3048	Init Update RenderPet RenderFaceItem OnPunchStart SwitchOffClothingParticles EndClothingParticles UpdatePunch NeedRenderPet			0x1415e1048
+11588	Wings of Daidalos	back	code	ImmortalWingsRenderObject	1558	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles RenderWhenZombie			0x1415a2c40
+11594	Riding Rabbid	back	code	RidingRabbidRenderObject	1599	Init Update RenderBackpack RenderFrontpack OnPunchStart UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect		0x1	0x1415608e8
+11620	2022 - Zodiac Year of the Tiger	hand	code	ParticlePetRenderObject	551	RenderBackArm AddClothingParticles AddPetParticles			0x1415876f0
+11622	Draconic Soul Cannon	hand	code	(constructor not followed)				0x1	
+11624	Tiger Pauldrons	chest	code	TigerPauldronsRenderObject	725	Init Update RenderChestItem			0x141542d90
+11626	Mythic Tiger Crown	hat	code	MythicTigerCrownRenderObject	3155	Init Update RenderHat RenderBehind AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x14157d450
+11628	Fireworks Feet	shoes	code	FireWorksFeetRenderObject	2045	Update RenderShoes RenderBehind AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415c84f8
+11630	Monkey Warrior's Staff	hand	code	MonkeyPrinceStaffRenderObject	3020	Init Update RenderFrontArm OnPunchStart UpdatePunch RenderHandItem			0x141577f60
+11650	Monkey Warrior's Pants	pants	item data	GenericAvatarRenderObject				0x1	
+11660	Shattered Wings	back	code	QuartzWingsRenderObject	3521	Init Update RenderBackpack OnAvatarRenderDataUpdate AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141559e50
+11662	Royal Shattered Wings	back	code	QuartzWingsRenderObject	3521	Init Update RenderBackpack OnAvatarRenderDataUpdate AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141559e50
+11664	Heartbreak Wings	back	code	HeartBreakWingsRenderObject	1612	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x14159e4b8
+11666	Golden Heartbreak Wings	back	code	HeartBreakWingsRenderObject	1612	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x14159e4b8
+11668	Heart Balloons	hand	code	HeartBalloonRenderObject	2664	Init Update RenderFrontArm OnDeath OnRespawned AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdateAirBalloon ContainsAirBalloon		0x1	0x14159e050
+11670	Swan Boat	shoes	code	SwanBoatRenderObject	2543	Init Update RenderShoes AddClothingParticles SwitchOffClothingParticles EndClothingParticles IsSurfboard NeedRenderBareFeetWithShoesItem			0x14153fd90
+11672	Stained Glass Crown	hat	code	StainedGlassCrownRenderObject	3054	Init Update RenderHat RenderBehind AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x14153afd8
+11674	Fancy Flute	hand	code	FancyFluteRenderObject	2569	Init Update RenderFrontArm OnPunchStart SwitchOffClothingParticles EndClothingParticles UpdatePunch			0x1415c61d8
+11700	Enchanted Broomstick	shoes	code	EnchantedBroomstickRenderObject	2460	Init RenderShoes AddClothingParticles SwitchOffClothingParticles EndClothingParticles IsCar IsVehicle ShouldRenderShoesWithMermaidTail			0x1415c3090
+11702	Heart Antennae Hat	hat	item data	GenericAvatarRenderObject				0x1	
+11704	Alpha Wolf	pants	code	MysticWolfRenderObject	3926	Init Update RenderPet OnPunchStart SwitchOffClothingParticles EndClothingParticles UpdatePunch NeedRenderPet HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile			0x14157c258
+11706	Royal Alpha Wolf	pants	code	MysticWolfRenderObject	3926	Init Update RenderPet OnPunchStart SwitchOffClothingParticles EndClothingParticles UpdatePunch NeedRenderPet HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile			0x14157c258
+11708	Superstar Sneakers	shoes	code	SuperStarSneakersRenderObject	2179	Init Update RenderShoes OnAvatarRenderDataUpdate AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x14153f080
+11710	Mr. Grownopoly's Suitcase	hand	code	MrGrownopolySuitcaseRenderObject	2032	Init Update RenderFrontArm OnAvatarRenderDataUpdate OnPunchStart OnPunchStop AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch			0x14157a290
+11712	Irish Wolfhound	hand	code	GenericAvatarRenderObject					0x14158c620
+11714	Shamrock Shields	chest	code	ShamrockShieldsRenderObject	2959	Init Update RenderChestItem RenderAura RenderBehind RenderInFront AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x14152fac0
+11716	Mallet of Sucelles	hand	code	MalletOfSucellusRenderObject	1734	Init Update OnPunchStart UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile RenderHandItem			0x141570d18
+11718	Harp of Aibell	hand	code	HarpAibellRenderObject	4345	Init Update RenderFrontArm RenderInFront OnPunchStart OnPunchStop AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect			0x14159b088
+11720	Eye of Balor	face	code	EyeOfBalorRenderObject	1863	Init RenderFaceItem OnAvatarRenderDataUpdate OnPunchStart OnPunchStop AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect			0x1415c4b10
+11722	Rainbow Cloud Rider	shoes	code	RainbowCloudRiderRenderObject	2758	Init Update RenderBehind RenderInFront OnAvatarRenderDataUpdate AddClothingParticles SwitchOffClothingParticles EndClothingParticles ClothingOffsetFromShoes NeedRenderBareFeetWithShoesItem ShouldRenderShoesWithMermaidTail			0x14155c660
+11724	Cauldron of the Dagda	chest	code	CauldronOfDagdaRenderObject	1981	Init Update RenderBehind RenderInFront AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415e7ad0
+11734	Lucky Lizard Hat	hat	item data	GenericAvatarRenderObject				0x1	
+11748	Banner Bandolier	chest	code	BannerBandolierRenderObject	1239	Init Update RenderChestItem GetUserNameOffset			0x1415db768
+11750	Crescent Charm	chest	code	CrescentCharmRenderObject	3869	Init Update RenderChestItem RenderBehind RenderInFront AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415b60a0
+11752	Royal Crescent Charm	chest	code	CrescentCharmRenderObject	3869	Init Update RenderChestItem RenderBehind RenderInFront AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415b60a0
+11760	Growing Guardian Armor	shirt	code	GrowingGuardianArmorRenderObject	3184	Init Update RenderShirt RenderBehind OnAvatarRenderDataUpdate AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141598698
+11762	Growing Guardian Gauntlets	hand	code	GrowingGuardianGauntletsRenderObject	2858	Init Update RenderBackArm RenderFrontArm OnAvatarRenderDataUpdate OnPunchStart OnPunchStop AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect IsItemPunch		0x21	0x141598b00
+11764	Edison, The Lightbulb	hand	code	EdisonTheLightbulbRenderObject	1705	Init Update RenderPet OnAvatarRenderDataUpdate NeedRenderPet IsItemPunch			0x1415c1f18
+11766	Other Winged Angel	back	code	OtherWingedAngelRenderObject	2653	Init Update RenderBackpack RenderFrontpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415846c0
+11768	Fish Tank Head	face	code	FishTankHeadRenderObject	1514	Init Update RenderFaceItem OnPunchStart UpdatePunch			0x1415c8da8
+11770	Mechanical Assistance	shirt	code	MechanicalAssistanceRenderObject	2345	Init Update RenderBehind AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141573a00
+11772	Cardboard Road Racer	shirt	item data	GenericAvatarRenderObject				0x1	
+11784	Hip Hops	shoes	code	HipHopsRenderObject	1572	Init RenderShoes AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415a0078
+11786	Soft-boiled Scepter	hand	code	SoftboiledScepterRenderObject	3603	Init Update RenderFrontArm OnAvatarRenderDataUpdate OnPunchStart OnPunchStop AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile			0x141534e60
+11788	Easter Creature	hand	code	EasterCreatureRenderObject	1339	Init Update RenderPet OnAvatarRenderDataUpdate NeedRenderPet IsItemPunch			0x1415c1648
+11790	Mechanical Dove Wings	back	code	MechanicalDoveWingsRenderObject	2680	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141573e68
+11792	Easter Kite Aura	chest	code	EasterKiteAuraRenderObject	2032	Init Update RenderAura			0x1415c1ab0
+11796	Cracked Egg Onesie	shirt	code	CrackedEggOnesieRenderObject	882	Init RenderShirt AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415b57d0
+11814	Rabbit Top Hat	hat	code	RabbitTopHatRenderObject	1687	Init Update RenderHat OnPunchStart UpdatePunch HasDestroyedTileEffect OnDestroyedTile ShouldIgnoreOtherDestroyedTileEffect GetUserNameOffset		0x21	0x14155a7e0
+11818	Equinox Scarf	chest	code	ScarfOfSeasonsRenderObject	2964	Init Update RenderChestItem OnPunchStart UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp HasDestroyedTileEffect OnDestroyedTile			0x141567380
+11820	Crown of Spring	hat	code	FourSeasonsCrownRenderObject	782	Init Update RenderHat		0x1000	0x1415cbe58
+11822	Crown of Summer	hat	code	FourSeasonsCrownRenderObject	782	Init Update RenderHat		0x1000	0x1415cbe58
+11824	Crown of Autumn	hat	code	FourSeasonsCrownRenderObject	782	Init Update RenderHat		0x1000	0x1415cbe58
+11826	Crown of Winter	hat	code	FourSeasonsCrownRenderObject	782	Init Update RenderHat		0x1000	0x1415cbe58
+11828	Boots of Spring	shoes	code	FourSeasonsBootsRenderObject	1708	Init Update RenderShoes AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415cb9f0
+11830	Boots of Summer	shoes	code	FourSeasonsBootsRenderObject	1708	Init Update RenderShoes AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415cb9f0
+11832	Boots of Autumn	shoes	code	FourSeasonsBootsRenderObject	1708	Init Update RenderShoes AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415cb9f0
+11834	Boots of Winter	shoes	code	FourSeasonsBootsRenderObject	1708	Init Update RenderShoes AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415cb9f0
+11870	Volcanic Wings	back	code	VolcanicWingsRenderObject	2727	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141522018
+11872	Comida Crusher	hand	code	ComidaCrusherRenderObject	1504	Init Update OnPunchStart UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile			0x1415b2b48
+11874	Pet Alebrije	hand	code	PetAlebrijeRenderObject	864	Init Update RenderBehind AddClothingParticles SwitchOffClothingParticles EndClothingParticles IsPetWithLight			0x14154ea98
+11876	Serpent Shoulders	chest	code	SerpentShouldersRenderObject	2021	Init RenderChestItem OnPunchStart OnPunchStop UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect			0x14152de40
+11878	Artist's Hair	hair	code	ArtistsHairRenderObject	698	Init Update RenderHair			0x1415d5758
+11882	Neurovision	face	code	NeurovisionRenderObject	5976	Init Update RenderFaceItem RenderAura OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch			0x1415808e8
+11884	Royal Neurovision	face	code	NeurovisionRenderObject	5976	Init Update RenderFaceItem RenderAura OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch			0x1415808e8
+11904	Golden Radical Rider	shoes	code	GoldenRadicalRiderRenderObject	596	AddClothingParticles SwitchOffClothingParticles EndClothingParticles NeedRenderOverride			0x141595298
+11906	Nocturnal Crown	hat	code	NocturnalCrownRenderObject	2525	Init Update RenderHat RenderAura			0x141581620
+11908	Royal Nocturnal Crown	hat	code	NocturnalCrownRenderObject	2525	Init Update RenderHat RenderAura			0x141581620
+11988	Pineapple Parasol	chest	code	PineappleParasolRenderObject	941	RenderBehind AddClothingParticles			0x141554730
+11990	Baby Guzzler	hand	code	BabyGuzzlerRenderObject	758	RenderPet NeedRenderPet			0x1415daa58
+11992	Pineapple Wings	back	code	PineappleWingsRenderObject	2815	Init Update RenderBackpack RenderFrontpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141555cf0
+11994	Pineapple of Locksley	hand	code	PineappleOfLocksleyRenderObject	1867	Init OnPunchStart AddClothingParticles UpdatePunch HasDamagedTileEffect ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp HasDestroyedTileEffect OnDestroyedTile			0x1415542b0
+11996	Pineapple Pyramid Hat	hat	code	PineapplePyramidHatRenderObject	937	AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141554fc0
+12000	Pineapple Warrior Charm	chest	code	PineappleGuardianSpiritRenderObject	2633	Init Update RenderAura OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile ShouldIgnoreOtherDestroyedTileEffect		0x1	0x141553e48
+12014	Dal's Phasers	hand	code	DalsPhasersRenderObject::Punch	658	GetTransformedFireSpotOffset GetFireSpotOffset GetFireSpot GetProjectileParticleType GetShardsParticleType GetBigShardsParticleType GetStampParticleType GetDestroyedSmokeParticleType GetPunchType UpdatePunch OnPunchStart RenderProjectileParticle			0x1415b95c8
+12016	Gwyn's Heirloom	hand	code	GwynHeirloomRenderObject::Punch	682	GetTransformedFireSpotOffset GetFireSpotOffset GetFireSpot GetProjectileParticleType GetShardsParticleType GetBigShardsParticleType GetStampParticleType GetDestroyedSmokeParticleType GetPunchType UpdatePunch OnPunchStart RenderProjectileParticle			0x14159a2d0
+12018	Rok's Fists	hand	code	StpRokFistsRenderObject::Punch	854	GetTransformedFireSpotOffset GetFireSpotOffset GetFireSpot GetProjectileParticleType GetShardsParticleType GetBigShardsParticleType GetStampParticleType GetDestroyedSmokeParticleType GetPunchType UpdatePunch OnPunchStart RenderProjectileParticle			0x14153cee8
+12020	Jankom Pog's Multi-Mitt	hand	code	JankomMultiMittRenderObject::Punch	712	GetTransformedFireSpotOffset GetFireSpotOffset GetFireSpot GetProjectileParticleType GetShardsParticleType GetBigShardsParticleType GetStampParticleType GetDestroyedSmokeParticleType GetPunchType UpdatePunch OnPunchStart RenderProjectileParticle			0x1415a5678
+12022	Mek'leth	hand	code	MeklethRenderObject	534	OnPunchStart UpdatePunch			0x1415742d0
+12024	Mine Laser Drill	hand	code	MineLaserDrillRenderObject	2422	Init Update RenderFrontArm CalculateEdgeCasesOffset OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp		0x1001	0x141576568
+12042	The Runaway	shoes	code	STPTheRunawayRenderObject	1728	Update RenderShoes AddClothingParticles SwitchOffClothingParticles EndClothingParticles NeedRenderOverride IsCar IsToRenderPants CastSmokeParticle ClothingOffsetFromShoes ShouldRenderShoesWithMermaidTail			0x1415653b8
+12050	Class D Loader	shoes	code	ClassDLoaderRenderObject	799	Init Update RenderShoes AddClothingParticles SwitchOffClothingParticles EndClothingParticles IsSkateboard ClothingOffsetFromShoes ShouldRenderShoesWithMermaidTail			0x1415b15a0
+12052	Drednok's Chestplate	chest	code	DrednokChesplateRenderObject	2061	Init Update RenderBehind			0x1415c0930
+12102	Zero's Arms	hand	item data	GenericAvatarRenderObject				0xa000	
+12108	Murf Hood	hair	code	MurfHoodRenderObject	162	Init Update			0x14157ab40
+12172	Ethereal Chains	hand	code	EtherealChainsRenderObject	4149	Init Update RenderFrontArm RenderBehind OnPunchStart AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect			0x1415c3df0
+12174	Pearl Butterfly Wings	back	code	PearlButterflyWingsRenderObject	1474	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415890d0
+12176	Poppin' Popsicle Pickaxe	hand	code	PoppinPopsiclePickaxeRenderObject	3262	Init Update RenderFrontArm OnPunchStart AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile ShouldIgnoreOtherDestroyedTileEffect RenderHandItem			0x1415572e8
+12178	Parrot Dude!	hand	code	ParrotDudeRenderObject	713	Init Update RenderPet OnAvatarRenderDataUpdate NeedRenderPet			0x141586a18
+12180	Great Ball of Fire	shoes	code	GreatBallOfFireRenderObject	2055	Init Update RenderPet OnPunchStart UpdatePunch NeedRenderOverride NeedRenderPet HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp			0x141595f78
+12182	Pearl Tiki Crown	hat	code	PearlTikiCrownRenderObject	2556	Init Update RenderHat AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x14154d8f8
+12184	Pearl Bracelet	hand	code	PearlBraceletRenderObject	2634	Init CalculateEdgeCasesOffset OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp HasDestroyedTileEffect OnDestroyedTile RenderHandItem			0x141588c68
+12186	Phoenix Feet	shoes	code	PhoenixFeetRenderObject	2455	Init Update OnRespawned AddClothingParticles SwitchOffClothingParticles EndClothingParticles NeedRenderOverride		0x1	0x141552400
+12188	Neptune's Crown	hat	code	NeptunesCrownRenderObject	3751	Init Update RenderHat RenderBehind RenderInFront AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141580038
+12190	Ultraviolet Charm	chest	code	UltravioletCharmRenderObject	1624	Init RenderChestItem AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141548090
+12206	Sunset Mask	face	item data	GenericAvatarRenderObject				0x1	
+12212	Pearl Pants	pants	item data	GenericAvatarRenderObject				0x1	
+12224	Fire Chakram	other	code	FireChakramRenderObject	1640	Init Update RenderInFront			0x1415c7c28
+12228	Ghost Pirate Head	face	code	GhostPirateHeadRenderObject	2141	Init Update RenderFaceItem			0x141592b00
+12230	Ghost Pirate Scimitar	hand	code	GhostPirateScimitarRenderObject	1680	Init Update OnPunchStart UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile			0x141592f68
+12232	Neon Manta Ray	hat	code	NeonMantaRayRenderObject	2574	Init Update RenderPet RenderHat OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch NeedRenderPet HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect			0x14157e168
+12234	Atlantean Wings	back	code	AtlanteanWingsRenderObject	1982	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415d8668
+12236	Robe of Tentacles	shirt	code	RobeOfTentaclesRenderObject	1324	Init RenderShirt AddClothingParticles SwitchOffClothingParticles EndClothingParticles		0x1	0x141562780
+12238	Cruisin' Crab	shoes	code	CruisinCrabRenderObject	2401	Init Update RenderShoes AddClothingParticles SwitchOffClothingParticles EndClothingParticles IsCar IsSurfboard CastSmokeParticle ClothingOffsetFromShoes NeedRenderBareFeetWithShoesItem ShouldRenderShoesWithMermaidTail			0x1415b6e08
+12240	Oceanaura	chest	code	OceanAuraRenderObject	4921	Init Update RenderChestItem RenderBehind RenderInFront OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile ShouldIgnoreOtherDestroyedTileEffect			0x141583518
+12242	bllade's Celestius	hand	code	BladesCelestiusRenderObject	1350	Init OnPunchStart UpdatePunch HasDamagedTileEffect OnDamagedTile HasDestroyedTileEffect OnDestroyedTile ShouldIgnoreOtherDestroyedTileEffect			0x1415e0370
+12246	Staff of Gale	hand	code	StaffOfGaleRenderObject	4200	Init Update RenderBackArm RenderFrontArm RenderInFront OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect			0x14153a708
+12248	Royal Staff of Gale	hand	code	StaffOfGaleRenderObject	4200	Init Update RenderBackArm RenderFrontArm RenderInFront OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect			0x14153a708
+12268	Vacation Van	shoes	code	VacationVanRenderObject	2445	Update RenderShoes CalculateEdgeCasesOffset AddClothingParticles SwitchOffClothingParticles EndClothingParticles IsCar IsRv CastSmokeParticle ClothingOffsetFromShoes ShouldRenderShoesWithMermaidTail			0x141548940
+12280	Pet Teacup	hand	code	PetTeacupRenderObject	1081	Update RenderPet NeedRenderPet			0x1415509b8
+12282	German Shepherd	hand	code	GermanShepherdRenderObject	804	Update RenderPet NeedRenderPet			0x1415919a0
+12284	Pet Royal Guard	hat	code	PetRoyalGuardRenderObject	886	Init Update RenderPet OnAvatarRenderDataUpdate NeedRenderPet			0x141550550
+12286	Pet Pink Crocodile	hand	code	PetPinkToyCrocodileRenderObject	2456	Init Update RenderPet OnPunchStart SwitchOffClothingParticles UpdatePunch NeedRenderPet			0x14154fc80
+12288	Pet Punching Ghost	hat	code	PunchingGhostHatRenderObject	970	Init Update RenderPet NeedRenderPet			0x141559580
+12290	Pet Pidgeon	hand	code	PetPidgeonRenderObject	1081	Update RenderPet NeedRenderPet			0x14154f818
+12292	Anubis Pharaoh Mask	face	item data	copy of original item				0x100001	
+12294	Pharaoh Mask	face	code	PharaohMaskRenderObject	286	Init RenderFaceItem AddClothingParticles SwitchOffClothingParticles EndClothingParticles		0x1	0x1415516d0
+12296	Braided Golden Hair	hair	code	BraidedGoldenHairRenderObject	2569	Init Update RenderHair RenderBehind AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415e3400
+12298	Typewriter Hat	hat	code	TypewriterHatRenderObject	742	Init Update AddClothingParticles			0x141546f10
+12300	Arm Blades	hand	code	ArmBladesRenderObject	1095	Init RenderBackArm OnPunchStart UpdatePunch HasDamagedTileEffect OnDamagedTile RenderHandItem			0x1415d4eb8
+12302	Lightning Horns	hat	code	LightningHornsRenderObject	2133	Init Update RenderHat CalculateEdgeCasesOffset OnPunchStart UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp HasDamagedTileEffectWhenGrowBot RenderDamagedTileStamp HasDestroyedTileEffect OnDestroyedTile ShouldIgnoreOtherDestroyedTileEffect			0x14156dd10
+12304	Owls of Athena	back	code	OwlsOfAthenaRenderObject	364	RenderPet RenderBackpack RenderFrontpack OnRespawned SwitchOffClothingParticles NeedRenderPet		0x1	0x141585408
+12306	DIY Wings	back	code	DiyWingsRenderObject	1948	Init Update RenderBackpack RenderFrontpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415bf760
+12342	Mageblade	hand	code	MagebladeRenderObject	319	Init Update			0x1415708d0
+12344	Lightning Boots	shoes	code	LightningBootsRenderObject	6965	Init Update RenderShoes RenderAura RenderBehind RenderInFront OnPunchStart AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp HasDestroyedTileEffect OnDestroyedTile ShouldIgnoreOtherDestroyedTileEffect			0x14156d008
+12346	Royal Lightning Boots	shoes	code	LightningBootsRenderObject	6965	Init Update RenderShoes RenderAura RenderBehind RenderInFront OnPunchStart AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp HasDestroyedTileEffect OnDestroyedTile ShouldIgnoreOtherDestroyedTileEffect			0x14156d008
+12350	Personal Storm Cloud	hand	code	PersonalStormCloudRenderObject	3612	Init Update RenderPet RenderBehind OnPunchStart AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdateAirBalloon UpdatePunch NeedRenderPet ContainsAirBalloon HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp			0x14154e610
+12354	Garuda Wings	back	code	GarudaWingsRenderObject	2459	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x14158fee8
+12356	Garuda Battle Axe	hand	code	GarudaBattleAxeRenderObject	1864	Update OnPunchStart UpdatePunch HasDamagedTileEffect OnDamagedTile HasDamagedTileStamp RenderDamagedTileStamp HasDestroyedTileEffect OnDestroyedTile			0x14158faa0
+12360	Strange Eddie Hair	hair	item data	GenericAvatarRenderObject				0x1	
+12372	Noodle's Loaf Hat	hat	code	NoodlesLoafHatRenderObject	1689	Update RenderPet CalculateEdgeCasesOffset AddClothingParticles SwitchOffClothingParticles EndClothingParticles NeedRenderPet			0x141581ed0
+12374	Mighty Legend Gauntlets	hand	code	GatotkacaGauntletsRenderObject	4048	Init Update RenderBackArm RenderFrontArm OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect			0x1415907b8
+12376	Harvest Blossom Wings	back	code	HarvestBlossomWingsRenderObject	2278	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x14159b4f0
+12378	Kimono of Chang'e	shirt	code	KimonoChangERenderObject	2047	Init Update RenderShirt			0x1415a6d60
+12380	Astral Aura - Rabbit	chest	code	AstralAuraRabbitRenderObject	6052	Init Update RenderChestItem RenderAura RenderBehind RenderInFront OnItemEquipped OnRespawned AddClothingParticles SwitchOffClothingParticles EndClothingParticles GetSpiritsAnimFrames GetMoonAnimFrames GetSpiritsAndMoonSurfaceName			0x1415d7da0
+12382	Toad King Pet	hand	code	ToadKingPetRenderObject	723	Update RenderPet NeedRenderPet			0x141543688
+12384	Mystical Lantern	hand	code	MysticalLampRenderObject	4138	Update RenderInFront OnAvatarRenderDataUpdate OnPunchStart AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect RenderHandItem			0x14157cb58
+12386	Mooncake Paper Lanterns	chest	code	MooncakeLanternRenderObject	426	Init Update RenderChestItem			0x141579540
+12388	Astral Aura - Dragon	chest	code	AstralAuraDragonRenderObject	6052	Init Update RenderChestItem RenderAura RenderBehind RenderInFront OnItemEquipped OnRespawned AddClothingParticles SwitchOffClothingParticles EndClothingParticles GetSpiritsAnimFrames GetMoonAnimFrames GetSpiritsAndMoonSurfaceName			0x1415d74e0
+12390	Astral Aura - Lion	chest	code	AstralAuraLionRenderObject	6052	Init Update RenderChestItem RenderAura RenderBehind RenderInFront OnItemEquipped OnRespawned AddClothingParticles SwitchOffClothingParticles EndClothingParticles GetSpiritsAnimFrames GetMoonAnimFrames GetSpiritsAndMoonSurfaceName			0x1415d7940
+12392	Oldsock's Old Mate Ricky	pants	code	OldSocksMateRickyRenderObject	3177	Init Update RenderBackpack RenderPants RenderInFront OnPunchStart OnPunchStop UpdatePunch			0x141583980
+12394	Kuchisake Mask	face	code	KuchisakeMaskRenderObject	885	Init RenderFaceItem NeedRenderOverride			0x1415a7a98
+12396	Kuchisake Kimono	shirt	code	KuchisakeKimonoRenderObject	943	AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415a7650
+12402	Waay Chivo Cannon	hand	code	WaayChivoCannonRenderObject	918	RenderBackArm RenderFrontArm RenderBehind OnPunchStart UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile ShouldIgnoreOtherDestroyedTileEffect GetOffsetFromCenter GetCurrentFrame		0x1	0x141522920
+12404	Werewolf Claws	hand	code	WerewolfClawsRenderObject	3850	Init Update RenderBehind OnPunchStart AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileStamp RenderDamagedTileStamp			0x141524818
+12406	Ghastly Wings	back	code	GhastlyWingsRenderObject	1854	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141592250
+12410	Hands of the Mummy	hand	code	HandOfTheMummyRenderObject	3671	Init Update RenderBackArm CalculateEdgeCasesOffset OnPunchStart OnPunchStop AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp RenderHandItem			0x14159ac20
+12412	Wizard's Wand	hand	code	WizardWandRenderObject	3666	Init Update RenderBackArm RenderFrontArm CalculateEdgeCasesOffset OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile			0x1415270a0
+12414	Cursed Heartbreak Wings	back	code	CursedHeartbreakWingsRenderObject	1655	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415b83e8
+12416	Growmlin	hand	code	GrowmlinRenderObject	1969	Init Update RenderPet OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch NeedRenderPet			0x141598f68
+12418	Shawl of Shadows	back	code	CapedCrusaderRenderObject	2848	Init Update RenderBackpack RenderFrontpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415e6958
+12420	Skull Surged Veins	hand	code	DarkSurgedVeinsRenderObject	2847	Init RenderBackArm CalculateEdgeCasesOffset OnPunchStart AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch			0x1415ba7f0
+12422	Mighty Legend Helm	hat	item data	GenericAvatarRenderObject				0x1000	
+12424	Mighty Legend Armor	shirt	code	GatotkacaSetRenderObject	128	Update			0x141590c20
+12432	Master Magic	other	code	MasterMagicRenderObject	5594	Init Update RenderBackpack RenderBehind RenderInFront OnPunchStart OnPunchStop AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp			0x141572338
+12434	Royal Master Magic	other	code	MasterMagicRenderObject	5594	Init Update RenderBackpack RenderBehind RenderInFront OnPunchStart OnPunchStop AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp			0x141572338
+12480	Punch Antennae	hat	item data	GenericAvatarRenderObject				0x1	
+12482	Build Antennae	hat	item data	GenericAvatarRenderObject				0x1	
+12484	Grow Antennae	hat	item data	GenericAvatarRenderObject				0x1	
+12564	Gatling Gum	chest	code	GatlingGumRenderObject	1232	Init Update OnPunchStart SwitchOffClothingParticles EndClothingParticles UpdatePunch			0x141590350
+12628	Shattered Spear	hand	code	ShatteredSpearRenderObject	4521	Init Update RenderInFront OnPunchStart AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect RenderHandItem RenderSpearBlades			0x141531098
+12630	Kanji Scarf	chest	code	KanjiScarfRenderObject	3316	Init Update RenderChestItem RenderBehind AddClothingParticles SwitchOffClothingParticles EndClothingParticles		0x1	0x1415a68f8
+12632	Starfire Crown	hat	code	StarfireCrownRenderObject	1774	Init Update RenderHat AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x14153c1a0
+12634	EQ Aura	other	code	EqAuraRenderObject	2720	Init Update RenderAura RenderInFront		0x1000	0x1415c3988
+12636	Super Speeder	shoes	code	SuperSpeederRenderObject	6257	Init Update RenderShoes RenderShoeWings RenderBehind AddClothingParticles SwitchOffClothingParticles EndClothingParticles ClothingOffsetFromShoes			0x14153ebf8
+12638	Lightning Wings	back	code	LightningWingsRenderObject	2804	Init Update RenderBackpack RenderInFront AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x14156e5e0
+12640	Minokawa Wings	back	code	MinokawaWingsRenderObject	5722	Init Update RenderPet RenderBackpack RenderAura OnAvatarRenderDataUpdate OnPunchStart OnPunchStop AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch NeedRenderPet HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect RenderConditionalDamagedTileStamp HasDestroyedTileEffect OnDestroyedTile			0x141577268
+12642	Growtronic Halo	chest	code	GrowtronicHaloRenderObject	3498	Init Update RenderAura OnPunchStart UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp HasDestroyedTileEffect OnDestroyedTile			0x1415993d0
+12644	Royal Growtronic Halo	chest	code	GrowtronicHaloRenderObject	3498	Init Update RenderAura OnPunchStart UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp HasDestroyedTileEffect OnDestroyedTile			0x1415993d0
+12646	Altair	chest	code	AssassinsCreedAltairRenderObject::Punch	664	GetTransformedFireSpotOffset GetFireSpotOffset GetFireSpot GetProjectileParticleType GetShardsParticleType GetBigShardsParticleType GetStampParticleType GetDestroyedSmokeParticleType GetPunchType UpdatePunch OnPunchStart RenderProjectileParticle			0x1415d5bc0
+12648	Eivor	chest	code	AssassinsCreedEivorRenderObject::Punch	664	GetTransformedFireSpotOffset GetFireSpotOffset GetFireSpot GetProjectileParticleType GetShardsParticleType GetBigShardsParticleType GetStampParticleType GetDestroyedSmokeParticleType GetPunchType UpdatePunch OnPunchStart RenderProjectileParticle			0x1415d6610
+12650	Bayek	chest	code	AssassinsCreedBayekRenderObject::Punch	878	GetTransformedFireSpotOffset GetFireSpotOffset GetFireSpot GetProjectileParticleType GetShardsParticleType GetBigShardsParticleType GetStampParticleType GetDestroyedSmokeParticleType GetPunchType UpdatePunch OnPunchStart RenderProjectileParticle			0x1415d60e8
+12656	Pontianak Pet	hand	code	KuntilanakRenderObject	1187	Update RenderPet NeedRenderPet			0x1415a7ee0
+12658	Fist of Vengeance	hand	code	FistOfVengeanceRenderObject	2911	Init Update OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect RenderHandItem			0x1415c9228
+12828	SaeedRu's Ghutra	hair	item data	GenericAvatarRenderObject				0x1	
+12834	Cape of Dunes	shirt	code	CapeOfDunesRenderObject	4592	Init Update RenderShirt RenderBehind RenderInFront OnAvatarRenderDataUpdate OnPunchStart AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415e64f0
+12836	Royal Cape of Dunes	shirt	code	CapeOfDunesRenderObject	4592	Init Update RenderShirt RenderBehind RenderInFront OnAvatarRenderDataUpdate OnPunchStart AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415e64f0
+12842	Sgt. Stuffins' Wings	back	code	TurksWingsRenderObject	4816	Init Update RenderBackpack OnKilled OnPunchStart OnPunchStop AddClothingParticles SwitchOffClothingParticles EndClothingParticles HasDamagedTileEffect OnDamagedTile HasDamagedTileStamp RenderDamagedTileStamp HasDestroyedTileEffect OnDestroyedTile			0x141546660
+12846	Star Spangled Shield	hand	code	StarSpangledShieldRenderObject	3956	Init Update RenderInPineapple RenderInFront OnPunchStart OnPunchStop AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile ShouldIgnoreOtherDestroyedTileEffect RenderHandItem GetPunchShieldFrame GetFlashMuzzleFrame GetPunchTrailFrame GetPunchHitFrame GetTrailFramesQtd			0x14153bd10
+12848	Stars and Stripes Cape	back	code	StarAndStripesCapeRenderObject	1748	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles		0x80000	0x14153b8a8
+12850	Growtronic Food Replicator	hand	code	GrowtronicFoodReplicatorPetRenderObject	3332	Init Update RenderPet OnPunchStart OnPunchStop AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch NeedRenderPet HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect			0x1415cb588
+12856	Noir American Eagle Wings	back	code	BlackAmericanEagleWingsRenderObject	2524	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415de4d8
+12858	Black Ultraviolet Charm	chest	code	UltravioletCharmRenderObject	1624	Init RenderChestItem AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141548090
+12860	Black Neon Party Yo-Yo	hand	code	NeonPartyYoyoRenderObject	3255	Init Update RenderFrontArm OnPunchStop UpdatePunch HasDamagedTileEffect OnDamagedTile HasDamagedTileStamp RenderDamagedTileStamp HasDestroyedTileEffect OnDestroyedTile			0x14157ea38
+12862	Scepter of Shadows	hand	code	ScepterOfShadowsRenderObject	3708	Init Update RenderSittingInTheater RenderFrontArm OnPunchStart SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile ShouldIgnoreOtherDestroyedTileEffect			0x14152b200
+12864	Matrix Trenchcoat	back	code	MatrixTrenchcoatRenderObject	2773	Init Update RenderBackpack RenderFrontpack RenderInFront AddClothingParticles SwitchOffClothingParticles EndClothingParticles		0x80000	0x141572cc8
+12866	Street Dog	hand	code	StreetDogRenderObject::Punch	1073	GetTransformedFireSpotOffset GetFireSpotOffset GetFireSpot GetProjectileParticleType GetShardsParticleType GetBigShardsParticleType GetStampParticleType GetDestroyedSmokeParticleType GetPunchType UpdatePunch OnPunchStart RenderProjectileParticle			0x14153d428
+12868	Street Rabbit	hand	code	StreetRabbitRenderObject::Punch	664	GetTransformedFireSpotOffset GetFireSpotOffset GetFireSpot GetProjectileParticleType GetShardsParticleType GetBigShardsParticleType GetStampParticleType GetDestroyedSmokeParticleType GetPunchType UpdatePunch OnPunchStart RenderProjectileParticle			0x14153dde0
+12870	Candy Cane Bow	hand	code	CandyCaneBowRenderObject	1905	Init OnPunchStart AddClothingParticles UpdatePunch ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp HasDestroyedTileEffect OnDestroyedTile			0x1415e57d8
+12872	Red Panda Spirit	hat	code	RedPandaSpiritRenderObject::Punch	685	GetTransformedFireSpotOffset GetFireSpotOffset GetFireSpot GetProjectileParticleType GetShardsParticleType GetBigShardsParticleType GetStampParticleType GetDestroyedSmokeParticleType GetPunchType UpdatePunch OnPunchStart RenderProjectileParticle			0x14155dcc8
+12874	Royal Red Panda Spirit	hat	code	RedPandaSpiritRenderObject::Punch	685	GetTransformedFireSpotOffset GetFireSpotOffset GetFireSpot GetProjectileParticleType GetShardsParticleType GetBigShardsParticleType GetStampParticleType GetDestroyedSmokeParticleType GetPunchType UpdatePunch OnPunchStart RenderProjectileParticle			0x14155dcc8
+12876	Royal Winter Seal Pet	hand	code	PetRoyalWinterSeal	864	Init Update RenderPet NeedRenderPet			0x141550e20
+12878	Snowboard	shoes	code	SnowboardRenderObject	1791	Init Update RenderBehind RenderInFront SwitchOffClothingParticles EndClothingParticles NeedRenderOverride IsSurfboard ClothingOffsetFromShoes			0x141534128
+12880	Freezing Fists	hand	code	FreezingFistsRenderObject	4267	Init CalculateEdgeCasesOffset OnPunchStart AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile RenderHandItem			0x14158dc20
+12882	Ursal Hood	hat	code	UrsalHoodRenderObject	103	Update			0x1415484f8
+12884	Candle Crown	hat	code	CandleCrownRenderObject	2311	Init Update RenderHat OnAvatarRenderDataUpdate AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415e5370
+12886	Icicle Lance	hand	code	IcicleLanceRenderObject	4219	Init Update RenderFrontArm OnPunchStart SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp HasDestroyedTileEffect OnDestroyedTile RenderHandItem			0x1415a27c0
+12888	Boots of Deepest Winter	shoes	code	BootsOfDeepestWinterRenderObject	1083	Init Update RenderShoes			0x1415e2b50
+12890	Riding Gavle Goat	shoes	code	RidingGavleGoatRenderObject	1415	Init Update RenderShoes OnAvatarRenderDataUpdate AddClothingParticles SwitchOffClothingParticles EndClothingParticles IsVehicle IsHorse ClothingOffsetFromShoes ShouldRenderShoesWithMermaidTail		0x1	0x14155f760
+12892	Snow Monarch's Mantle	back	code	SnowQueensCapeRenderObject	1261	Init RenderBackpack RenderBehind SwitchOffClothingParticles EndClothingParticles			0x141533cc0
+12958	Infinity Crown	hat	code	InfinityCrownRenderObject	4753	Init Update RenderHat CalculateEdgeCasesOffset RenderBehind RenderInFront OnPunchStart OnPunchStop AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile		0x1000	0x1415a3eb8
+12984	Tattered Cloak	chest	item data	DefaultOverlayRenderObject				0xd	
+12990	Disco Fever	hand	code	DiscoFeverRenderObject	3659	Init RenderFrontArm OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp HasDestroyedTileEffect OnDestroyedTile ShouldIgnoreOtherDestroyedTileEffect			0x1415beeb0
+12992	Lightning Guitar	hand	code	LightningGuitarRenderObject	4216	Init Update RenderBackArm RenderFrontArm OnPunchStart SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect RenderHandItem			0x14156d8a8
+12994	Rave Cap	hat	code	RaveCapRenderObject	2219	Init Update RenderHat CalculateEdgeCasesOffset AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x14155d388
+12996	Aluminiwings	back	code	AluminiWingsRenderObject	1927	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415d0410
+13002	Sprinkle Jetpack	back	code	SprinkleJetpackRenderObject	1204	Init Update RenderBackpack RenderFrontpack			0x141539110
+13022	Scarf of Chains	chest	code	ScarfOfChainsRenderObject	5237	Init Update RenderChestItem RenderBehind RenderInFront OnPunchStart AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch RenderWhenZombie RenderWhenZombieSitting HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile			0x141566f18
+13024	Royal Scarf of Chains	chest	code	ScarfOfChainsRenderObject	5237	Init Update RenderChestItem RenderBehind RenderInFront OnPunchStart AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch RenderWhenZombie RenderWhenZombieSitting HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile			0x141566f18
+13050	Mythic Vermillion Crown	hat	code	MythicVermillionCrownRenderObject	3169	Init Update RenderHat RenderBehind AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x14157d8b8
+13058	Riding Nian	shoes	code	RidingNianRenderObject	3097	Init Update RenderShoes CalculateEdgeCasesOffset OnAvatarRenderDataUpdate OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch IsHorse ShoesHidesBodyLegs ClothingOffsetFromShoes HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp HasDestroyedTileEffect OnDestroyedTile ShouldRenderShoesWithMermaidTail		0x1	0x141560480
+13060	Lunar Drum	hand	code	LunarDrumRenderObject	2458	Init Update RenderBackArm RenderFrontArm OnPunchStart UpdatePunch			0x14156fbc0
+13062	Firework Wings	back	code	FireworkWingsRenderObject	1750	Init Update RenderBackpack SwitchOffClothingParticles EndClothingParticles			0x1415c8090
+13064	2023 - Zodiac Year of the Rabbit	hand	code	ParticlePetRenderObject	551	RenderBackArm AddClothingParticles AddPetParticles			0x1415876f0
+13066	Celestial Hound	chest	code	CelestialHoundRenderObject	1040	Update RenderPet NeedRenderPet			0x1415e7f38
+13068	Draconic Crown	hat	code	DraconicCrownRenderObject	3379	Init Update RenderHat CalculateEdgeCasesOffset OnRespawned AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415bfbc8
+13104	Boosted Boots	shoes	code	BoostedBootsRenderObject	2266	Init Update RenderShoes IsHoverShoes ClothingOffsetFromShoes			0x1415e26e8
+13106	Wings of Glory	back	code	WishfulWingsRenderObject	3358	Init Update RenderBackpack OnAvatarRenderDataUpdate SwitchOffClothingParticles EndClothingParticles GetIdleDefaultFrames GetJumpDefaultFrames GetTransitionFrames GetIdleActivatedFrames GetJumpActivatedFrames GetIdleFeathersFrames GetActivatedFeathersFrames GetIdleGodsRaysFrames GetActivatedGodsRaysFrames			0x141526bc8
+13108	Royal Wings of Glory	back	code	RoyalWishfulWingsRenderObject	2986	Init Update RenderBackpack OnAvatarRenderDataUpdate SwitchOffClothingParticles EndClothingParticles GetIdleDefaultFrames GetJumpDefaultFrames GetTransitionFrames GetIdleActivatedFrames GetJumpActivatedFrames GetIdleFeathersFrames GetActivatedFeathersFrames GetIdleGodsRaysFrames GetActivatedGodsRaysFrames			0x141564f28
+13112	Dynamite Sparks	other	code	DynamiteSparksRenderObject	889	Init CalculateEdgeCasesOffset RenderBehind			0x1415c0d78
+13114	Stained Glass Scepter	hand	code	StainedGlassScepterRenderObject	4461	Init Update RenderFrontArm OnPunchStart OnPunchStop UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile			0x14153b440
+13116	Crimson Thief Mask	face	code	MasqueradeMaskRenderObject	4594	Init Update RenderPet OnItemEquipped OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch NeedRenderPet HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile ShouldIgnoreOtherDestroyedTileEffect			0x141571ef0
+13118	Bear That Cares	hand	code	BearThatCaresRenderObject	2881	Init Update RenderPet CalculateEdgeCasesOffset OnPunchStart AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch NeedRenderPet			0x1415dce10
+13120	Centaur Legs	shoes	code	CentaurLegsRenderObject	1347	Init Update RenderShoes ShoesHidesBodyLegs ClothingOffsetFromShoes			0x1415e8828
+13136	Golden Stained Glass Scepter	hand	code	StainedGlassScepterRenderObject	4461	Init Update RenderFrontArm OnPunchStart OnPunchStop UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile			0x14153b440
+13140	Cotton Candy Cape	back	code	CottonCandyCapeRenderObject	1971	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles		0x80000	0x1415b4aa0
+13142	Heartstone Circlet	hat	item data	GenericAvatarRenderObject				0x1000	
+13162	Slopestyle Bike	shoes	code	RidersRepublicBikeRenderObject	5840	Init Update RenderShoes RenderShoeWings RenderBehind RenderInFront AddClothingParticles SwitchOffClothingParticles EndClothingParticles ClothingOffsetFromShoes			0x14155e180
+13164	Iroquois Helmet	hat	code	RidersRepublicHelmetRenderObject	1222	Init CalculateEdgeCasesOffset AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x14155e5e8
+13168	Pet Chorizo	hand	code	ChorizoPetRenderObject	1000	Update RenderPet OnPunchStart NeedRenderPet			0x1415e9e00
+13188	Microphone Madness	hand	code	MicrophoneStaffMadnessRenderObject	2550	Init RenderInFront OnPunchStart OnPunchStop AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect RenderHandItem			0x141575408
+13190	Dagger of Time	hand	code	SandsOfTimeDaggerRenderObject	3329	Init Update CalculateEdgeCasesOffset OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp HasDamagedTileEffectWhenGrowBot RenderDamagedTileStamp HasDestroyedTileEffect OnDestroyedTile ShouldIgnoreOtherDestroyedTileEffect SetMapValue GetMapValue UpdateTilesMap			0x141566a98
+13192	Just Dance Panda Mask	hat	code	PandaMaskRenderObject	19	Init RenderHat			0x141585d08
+13194	Just Dance Panda Onesie	shirt	code	PandaOnesieRenderObject	1682	Init Update RenderShirt			0x141586150
+13196	Rabbid Buddy	chest	code	RabbidBuddyRenderObject::Punch	658	GetTransformedFireSpotOffset GetFireSpotOffset GetFireSpot GetProjectileParticleType GetShardsParticleType GetBigShardsParticleType GetStampParticleType GetDestroyedSmokeParticleType GetPunchType UpdatePunch OnPunchStart RenderProjectileParticle			0x14155a770
+13198	The Traveler's Cape	back	item data	FrontBackCapeRenderObject				0x80021	
+13220	Aurora and Igniculus	chest	code	AuroraAndIgniculusRenderObject::Punch	667	GetTransformedFireSpotOffset GetFireSpotOffset GetFireSpot GetProjectileParticleType GetShardsParticleType GetBigShardsParticleType GetStampParticleType GetDestroyedSmokeParticleType GetPunchType UpdatePunch OnPunchStart RenderProjectileParticle			0x1415da0e8
+13228	Archangel Wings	back	code	ArchangelWingsRenderObject	3035	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415d4a50
+13258	Mean Machine	shoes	code	MonsterTruckRenderObject	3816	Init Update RenderShoes AddClothingParticles SwitchOffClothingParticles EndClothingParticles IsCar ClothingOffsetFromShoes ShouldRenderShoesWithMermaidTail			0x141578830
+13260	Royal Mean Machine	shoes	code	MonsterTruckRenderObject	3816	Init Update RenderShoes AddClothingParticles SwitchOffClothingParticles EndClothingParticles IsCar ClothingOffsetFromShoes ShouldRenderShoesWithMermaidTail			0x141578830
+13264	Riding Rhino	shoes	code	RidingRhinoRenderObject	846	Init Update RenderShoes CalculateEdgeCasesOffset IsHorse ShoesHidesBodyLegs ClothingOffsetFromShoes ShouldRenderShoesWithMermaidTail			0x141560d30
+13266	Scarlet Macaw Wings	back	code	ScarletMacawWingsRenderObject	1693	Init Update RenderBackpack CalculateEdgeCasesOffset AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141567c68
+13268	Jellyfish Trio	other	code	JellyfishTrioRenderObject	3136	Init Update RenderInFront AddClothingParticles SwitchOffClothingParticles EndClothingParticles HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect			0x1415a5bc0
+13320	Banshee's Hair	hair	code	BansheeHairRenderObject	2510	Init Update RenderHair RenderBehind AddClothingParticles SwitchOffClothingParticles EndClothingParticles		0x1	0x1415dbbd0
+13322	The Oillipheist	shoes	code	TheOillipheistRenderObject	3783	Init Update RenderShoes CalculateEdgeCasesOffset RenderInFront OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch IsHorse ShoesHidesBodyLegs ClothingOffsetFromShoes HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile ShouldIgnoreOtherDestroyedTileEffect ShouldRenderShoesWithMermaidTail		0x1	0x1415424c0
+13324	Werewolf Hood of Ossory	hat	code	WerewolfHoodOfOssoryRenderObject	2460	Init Update RenderInFront OnPunchStart UpdatePunch HasDamagedTileStamp RenderDamagedTileStamp			0x141524c70
+13326	Shamrock Staff	hand	code	ShamrockStaffRenderObject	3711	Init Update RenderPet OnAvatarRenderDataUpdate OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch NeedRenderPet RenderHandItem			0x1415307d8
+13328	Rainbow Charm	chest	code	RainbowCharmRenderObject	651	Init RenderChestItem RenderBehind SwitchOffClothingParticles EndClothingParticles			0x14155c1f8
+13330	Midas Touch	hand	code	MidasTouchRenderObject	3118	Init Update RenderBackArm RenderFrontArm CalculateEdgeCasesOffset OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp HasDestroyedTileEffect OnDestroyedTile			0x141575870
+13332	Corned Beef Drum Shotgun	hand	code	CornedBeefDrumShotgunRenderObject	1627	Init OnPunchStart AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect			0x1415b41d0
+13334	Blingin' Board	shoes	code	GoldenSkateboardRenderObject	2333	Init RenderShoes RenderBehind RenderInFront AddClothingParticles SwitchOffClothingParticles EndClothingParticles IsSkateboard IsPulseShoes ClothingOffsetFromShoes GetParticleFileName GetParticleAnimFrames GetHandItemFrame			0x1415956e0
+13366	Carrot Lance	hand	code	CarrotLanceRenderObject	2717	Init Update RenderBackArm RenderFrontArm OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile ShouldIgnoreOtherDestroyedTileEffect RenderHandItem			0x1415e7668
+13368	Wholly Egg Grenades	hand	code	WhollyEggGrenadesRenderObject	2258	Init Update OnPunchStart UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect			0x1415250f8
+13370	Big Fluffin' Giga-Ears	hat	code	BigFluffyGigaEarsRenderObject	3402	Init Update RenderHat RenderBehind RenderInFront AddClothingParticles SwitchOffClothingParticles EndClothingParticles RenderWhenZombie RenderWhenZombieSitting		0x21	0x1415de070
+13372	Easter Viking Cape	back	code	VikingCapeRenderObject	2050	Init Update RenderBackpack RenderFrontpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141548da8
+13374	Rabbit in a Tutu	hand	code	PetRabbitTutuRenderObject	716	Init Update RenderPet NeedRenderPet			0x1415500e8
+13382	Egg Antennae Hat	hat	item data	GenericAvatarRenderObject				0x1	
+13394	Showman's Mantle	chest	code	TheShowmanMantleRenderObject	2959	Init Update RenderChestItem OnAvatarRenderDataUpdate AddClothingParticles SwitchOffClothingParticles EndClothingParticles		0x1	0x141542928
+13396	World Owner Blingin' Chain	chest	code	WorldOwnerBlinginChainRenderObject	2512	Init RenderChestItem OnAvatarRenderDataUpdate OnJump OnPunchStart AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch OnClothingModified HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile ShouldIgnoreOtherDestroyedTileEffect			0x141527508
+13398	Royal World Owner Blingin' Chain	chest	code	WorldOwnerBlinginChainRenderObject	2512	Init RenderChestItem OnAvatarRenderDataUpdate OnJump OnPunchStart AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch OnClothingModified HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile ShouldIgnoreOtherDestroyedTileEffect			0x141527508
+13402	Sgt. Stubs	hat	code	SgtStubbyRenderObject	1000	Update RenderPet OnPunchStart NeedRenderPet			0x14152e2c8
+13406	Hype Train	shoes	code	HypeTrainRenderObject	1821	Init Update RenderShoes OnJump AddClothingParticles SwitchOffClothingParticles EndClothingParticles IsCar IsToRenderPants CastSmokeParticle ClothingOffsetFromShoes ShouldRenderShoesWithMermaidTail ShouldRenderMermaidTail		0x1	0x1415a1640
+13408	Angelic Aura	back	code	AngelicAuraRenderObject	1970	RenderBackpack RenderBehind OnAvatarRenderDataUpdate AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415d19f8
+13410	Healing Beam	hand	code	HealBeamRenderObject	3042	Init OnPunchStart OnPunchStop AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile			0x14159dbe8
+13412	Action Hero Helicopter	hand	code	ActionHeroHelicopterRenderObject::ChopperData	237	GetMoveFrames GetFallFrames GetArmExtent GetThumbExtent OnChopperPunchStart UpdateChopperPunch OnChopperPunchEnd			0x1415cfaf0
+13414	Royal Action Hero Helicopter	hand	code	ActionHeroHelicopterRenderObject::ChopperData	237	GetMoveFrames GetFallFrames GetArmExtent GetThumbExtent OnChopperPunchStart UpdateChopperPunch OnChopperPunchEnd			0x1415cfaf0
+13418	Golden Fairy Light Wings	back	code	GoldenFairyLightWingsRenderObject	1547	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415949c8
+13420	Macho Mustache	hand	code	MachoMoustacheRenderObject	127	UpdatePunch IgnoreDefaultUpdatePunchBehavior			0x141570040
+13422	Chili Con Charme	chest	code	ChiliCharmRenderObject	2772	Init Update RenderChestItem RenderBehind RenderInFront AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415e9530
+13424	Aztec Crown	hat	code	AztecCrownRenderObject	3020	Init Update RenderHat RenderBehind OnPunchStart AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile HasDestroyedTileEffect OnDestroyedTile			0x1415da5f0
+13426	Avocado Advocate	hand	code	PetAvocadoAdvocateRenderObject	2403	Init Update RenderPet AddClothingParticles SwitchOffClothingParticles EndClothingParticles NeedRenderPet			0x14154ef00
+13428	Volcanic Pauldrons	chest	code	VolcanicPauldronsRenderObject	1465	Init Update RenderChestItem AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141521b98
+13430	Aquatic Volcanic Pauldrons	chest	code	VolcanicPauldronsRenderObject	1465	Init Update RenderChestItem AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141521b98
+13432	Aquatic Volcanic Cape	back	code	VolcanicCapeRenderObject	3906	Init Update RenderBackpack RenderFrontpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141521718
+13434	Aquatic Volcanic Wings	back	code	VolcanicWingsRenderObject	2727	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141522018
+13458	Spirit Wings	back	code	SpiritWingsRenderObject	3266	Init Update RenderBackpack OnJump AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141537f60
+13460	Royal Spirit Wings	back	code	SpiritWingsRenderObject	3266	Init Update RenderBackpack OnJump AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141537f60
+13476	Black Tie Baller Monocle	face	item data	GenericAvatarRenderObject				0x1	
+13484	Black Tie Baller Cane	hand	code	BlackTieBallerCaneRenderObject	3073	Init Update RenderFrontArm AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch RenderHandItem			0x1415dff08
+13486	Pineapple Bussin' Sword	hand	code	DefaultBussinSwordRenderObject	3767	Init Update RenderBackArm RenderFrontArm RenderBehind OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp ShouldRenderBackArmBuildBehavior			0x1415bbe60
+13488	Kiwi Bussin' Sword	hand	code	DefaultBussinSwordRenderObject	3767	Init Update RenderBackArm RenderFrontArm RenderBehind OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp ShouldRenderBackArmBuildBehavior			0x1415bbe60
+13490	Papaya Bussin' Sword	hand	code	DefaultBussinSwordRenderObject	3767	Init Update RenderBackArm RenderFrontArm RenderBehind OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp ShouldRenderBackArmBuildBehavior			0x1415bbe60
+13492	Watermelon Bussin' Sword	hand	code	DefaultBussinSwordRenderObject	3767	Init Update RenderBackArm RenderFrontArm RenderBehind OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp ShouldRenderBackArmBuildBehavior			0x1415bbe60
+13494	Dragon Fruit Bussin' Sword	hand	code	DefaultBussinSwordRenderObject	3767	Init Update RenderBackArm RenderFrontArm RenderBehind OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp ShouldRenderBackArmBuildBehavior			0x1415bbe60
+13496	Porcupineapple Pair	hat	code	PorcupineapplePairRenderObject	867	Update RenderPet OnPunchStart NeedRenderPet			0x141557750
+13498	Fruit Brigade	shoes	code	FruitBrigadeRenderObject	5043	Init Update RenderShoes OnPunchStart changePunchType AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch IsCar IsToRenderPants CastSmokeParticle ClothingOffsetFromShoes HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect ShouldRenderShoesWithMermaidTail ShouldRenderMermaidTail		0x1	0x14158ed88
+13500	Dragon Fruit Dragon	hat	code	DragonFruitDragonRenderObject	2107	Init Update RenderHat CalculateEdgeCasesOffset AddClothingParticles SwitchOffClothingParticles EndClothingParticles GetUserNameOffset			0x1415c04c8
+13552	Mighty Anchor	hand	code	AnchorRenderObject	6112	Init Update RenderBackArm RenderFrontArm RenderBehind RenderInFront OnItemEquipped OnPunchStart UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp HasDestroyedTileEffect OnDestroyedTile RenderHandItem			0x1415d1590
+13554	Royal Mighty Anchor	hand	code	AnchorRenderObject	6112	Init Update RenderBackArm RenderFrontArm RenderBehind RenderInFront OnItemEquipped OnPunchStart UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp HasDestroyedTileEffect OnDestroyedTile RenderHandItem			0x1415d1590
+13564	Fabulous Ride	shoes	code	FabulousRideRenderObject	2513	Init Update RenderShoes OnJump AddClothingParticles SwitchOffClothingParticles EndClothingParticles IsCar IsRv IsToRenderPants CastSmokeParticle ClothingOffsetFromShoes ShouldRenderShoesWithMermaidTail ShouldRenderMermaidTail			0x1415c54a0
+13566	Neptune's Armor	shirt	code	NeptuneArmorRenderObject	1817	Init CalculateEdgeCasesOffset AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x14157f320
+13572	Phoenix Sickles	hand	code	PhoenixSicklesRenderObject	6801	Init Update RenderBackArm RenderFrontArm OnJump OnPunchStart AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp HasDestroyedTileEffect OnDestroyedTile ShouldRenderBackArmBuildBehavior RenderHandItem			0x141553110
+13578	Pearl Sparkled Shield	hand	code	PearlSparkledShieldRenderObject	3017	Init Update RenderInPineapple RenderInFront OnPunchStart OnPunchStop AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile ShouldIgnoreOtherDestroyedTileEffect RenderHandItem GetPunchShieldFrame GetFlashMuzzleFrame GetPunchTrailFrame GetPunchHitFrame GetTrailFramesQtd			0x14154d488
+13580	Pearl Shark Crown	hat	code	PearlSharkCrownRenderObject	2194	Init Update RenderBehind AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x14154d020
+13592	Pearl Moyaimorph	chest	code	PearlMoyaimorphRenderObject	1324	AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x14154cbb8
+13604	Wind Surfer	shoes	code	WindSurferRenderObject	4160	Init Update RenderShoes RenderBehind AddClothingParticles SwitchOffClothingParticles EndClothingParticles IsSurfboard ClothingOffsetFromShoes			0x141525578
+13606	Ultraviolet Sword	hand	code	UltraVioletSwordRenderObject	3146	Init Update RenderFrontArm OnPunchStart UpdatePunch HasDamagedTileEffect ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp HasDestroyedTileEffect OnDestroyedTile ShouldIgnoreOtherDestroyedTileEffect RenderHandItem			0x1415477c0
+13608	Leaf Wings	back	code	LeafWingsRenderObject	1164	Init Update RenderBackpack EndClothingParticles			0x1415a87b0
+13610	Leaf Propeller	hat	code	LeafPropellerHatRenderObject	1207	Init Update RenderHat OnJump			0x1415a8348
+13630	null_item13630	other	code	EnchantedCharmRenderObject	5343	Init Update RenderChestItem RenderAura RenderInFront OnPunchStart changePunchType AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile GetIdleBookFrames GetMoveBookFrames GetPunchBookFrames GetOrbAFrames GetOrbBFrames			0x1415c34f8
+13632	Soulbinder	chest	code	RoyalEnchantedCharmRenderObject	4380	Init Update RenderChestItem RenderAura RenderInFront OnPunchStart changePunchType AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile GetIdleBookFrames GetMoveBookFrames GetPunchBookFrames GetOrbAFrames GetOrbBFrames		0x1	0x141564ab8
+13638	Lembuswana Trident	hand	code	LembuswanaTridentRenderObject	4097	Init Update CalculateEdgeCasesOffset OnPunchStart OnPunchStop AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect RenderHandItem			0x14156bee0
+13642	Mythical Lembuswana	shoes	code	RidingLembuswanaRenderObject	5230	Init Update RenderShoes CalculateEdgeCasesOffset RenderInFront OnJump OnPunchStart AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch IsHorse ShoesHidesBodyLegs ClothingOffsetFromShoes HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile ShouldIgnoreOtherDestroyedTileEffect ShouldRenderShoesWithMermaidTail			0x141560018
+13644	Scarlet Rider's Bike	shoes	code	ScarletRiderBikeRenderObject	4358	Init Update RenderShoes RenderShoeWings RenderBehind RenderInFront OnJump AddClothingParticles ClothingOffsetFromShoes			0x1415680d0
+13680	Eldritch Flame Aura	other	code	EldritchFlameAuraRenderObject	1285	RenderBackpack RenderAura ChangeArtifactDefaultParticle IsBackpackArtifact AddClothingParticles SwitchOffClothingParticles EndClothingParticles IsToRenderParticlesWhenShrunken			0x1415c27c8
+13682	Flare Fedora	hat	code	FlareFedoraRenderObject	1721	Init Update RenderHat RenderBehind RenderInFront			0x1415c9690
+13684	Riding Toilet	shoes	code	RidingToiletRenderObject	2867	Init Update RenderShoes RenderBehind OnJump AddClothingParticles IsCar IsVehicle CastSmokeParticle ClothingOffsetFromShoes ShouldRenderShoesWithMermaidTail ShouldRenderMermaidTail			0x141561178
+13686	Scarf of Prometheus	chest	code	ScarfPrometheusRenderObject	2766	Init Update RenderPet RenderChestItem OnItemEquipped NeedRenderPet			0x1415677e8
+13688	School Bag	back	code	SchoolBagRenderObject	967	Init RenderFrontpack OnPunchStart UpdatePunch			0x14152b758
+13692	Wings of Dune	back	code	WingsDuneRenderObject	2583	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141525e48
+13694	Yellow Umbrella	hand	code	YellowUmbrellaRenderObject	1588	Init Update RenderFrontArm RenderHandItem			0x141527df8
+13708	Crown of Chaos	hat	code	CrownOfChaosRenderObject	590	Init RenderHat			0x1415b6508
+13710	Dark Magic Katana	hand	code	DarkMagicKatanaRenderObject	2590	Init Update OnPunchStart UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp HasDestroyedTileEffect OnDestroyedTile ShouldIgnoreOtherDestroyedTileEffect			0x1415ba388
+13712	Dirt Lord's Scepter	hand	code	DirtLordScepterRenderObject	1490	Init RenderFrontArm CalculateEdgeCasesOffset OnPunchStart OnPunchStop UpdatePunch HasDamagedTileStamp RenderDamagedTileStamp			0x1415bea28
+13714	Hyperlight Wings	back	code	HyperlightWingsRenderObject	2634	Init Update RenderBackpack CalculateEdgeCasesOffset RenderBehind OnItemEquipped AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415a1aa8
+13716	Soundwave Helm	hat	code	SoundwaveHelmRenderObject	3111	Init Update RenderHat RenderAura AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141537228
+13718	Royal Soundwave Helm	hat	code	SoundwaveHelmRenderObject	3111	Init Update RenderHat RenderAura AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141537228
+13824	Aurorasaurus Rex	shoes	code	AurasaurusRenderObject	5021	Init Update RenderShoes RenderShoeWings OnJump OnPunchStart OnPunchStop AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch GetCharacterOffsetSpecified IsHorse ClothingOffsetFromShoes HasDamagedTileEffect ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile GetUserNameOffset			0x1415d97c8
+13826	Royal Aurorasaurus Rex	shoes	code	AurasaurusRenderObject	5021	Init Update RenderShoes RenderShoeWings OnJump OnPunchStart OnPunchStop AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch GetCharacterOffsetSpecified IsHorse ClothingOffsetFromShoes HasDamagedTileEffect ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile GetUserNameOffset			0x1415d97c8
+13828	Soul Harvester's Scythe	hand	code	SoulHarvestScytheRenderObject	3624	Init Update RenderBackArm RenderFrontArm RenderBehind OnAvatarRenderDataUpdate OnPunchStart AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDestroyedTileEffect OnDestroyedTile ShouldRenderBackArmBuildBehavior			0x141536938
+13830	Mantle of Chang'e	chest	code	MantleOfChangERenderObject	2047	RenderChestItem AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141571180
+13834	Koi Lantern Kite	hand	code	KoiKiteLanternRenderObject	2830	Init Update RenderFrontArm OnDeath OnRespawned AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdateAirBalloon IsPetWithLight ContainsAirBalloon		0x1	0x1415a71c8
+13836	Lion Dancer Cape - Red	back	code	LionDancerCapeRenderObject	1661	Init Update RenderBackpack OnJump			0x14156ee90
+13838	Lion Dancer Cape - Golden	back	code	LionDancerCapeRenderObject	1661	Init Update RenderBackpack OnJump			0x14156ee90
+13840	Lion Dancer Cape - Green	back	code	LionDancerCapeRenderObject	1661	Init Update RenderBackpack OnJump			0x14156ee90
+13892	Basim	chest	code	BasimRenderObject::Punch	726	GetTransformedFireSpotOffset GetFireSpotOffset GetFireSpot GetProjectileParticleType GetShardsParticleType GetBigShardsParticleType GetStampParticleType GetDestroyedSmokeParticleType GetPunchType UpdatePunch OnPunchStart RenderProjectileParticle			0x1415dc4a0
+13894	Connor	chest	code	ConnorRenderObject::Punch	664	GetTransformedFireSpotOffset GetFireSpotOffset GetFireSpot GetProjectileParticleType GetShardsParticleType GetBigShardsParticleType GetStampParticleType GetDestroyedSmokeParticleType GetPunchType UpdatePunch OnPunchStart RenderProjectileParticle			0x1415b4100
+13896	Kassandra	chest	code	AssassinsCreedKassandraRenderObject::Punch	664	GetTransformedFireSpotOffset GetFireSpotOffset GetFireSpot GetProjectileParticleType GetShardsParticleType GetBigShardsParticleType GetStampParticleType GetDestroyedSmokeParticleType GetPunchType UpdatePunch OnPunchStart RenderProjectileParticle			0x1415d6b38
+13898	Petals of Purity	back	code	PetalsOfPurityRenderObject	5039	Init Update RenderBackpack RenderAura AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141551268
+13900	Royal Petals of Purity	back	code	PetalsOfPurityRenderObject	5039	Init Update RenderBackpack RenderAura AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x141551268
+13930	Cosmic Force	face	code	CosmicForceRenderObject	2799	Init Update RenderFaceItem CalculateEdgeCasesOffset RenderAura AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415b4638
+13932	Heart of Diamond Crown	hat	code	HeartDiamondCrownRenderObject	3966	Init Update RenderHat RenderAura RenderBehind			0x14159e920
+13934	Crack-a-lackin Kraken	hand	code	CrackLackinKrakenRenderObject	3899	Init Update RenderFrontArm RenderBehind RenderInFront OnAvatarRenderDataUpdate OnPunchStart UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile			0x1415b5368
+13936	Soaring Beast	hand	code	SoaringBeastRenderObject	5533	Init Update CalculateEdgeCasesOffset RenderAura RenderInFront OnPunchStart OnPunchStop AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile RenderHandItem			0x1415349f8
+13938	Soulforge Wings	back	code	SoulForgeWingsRenderObject	4190	Init Update RenderBackpack OnJump AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415364d0
+13940	Synthwave Shoes	shoes	code	SynthwaveShoesRenderObject	2082	Init Update RenderBehind OnRespawned AddClothingParticles NeedRenderOverride			0x1415401f8
+13942	Tornado Aura	shoes	code	TornadoAuraRenderObject	2978	Init Update RenderShoes OnJump AddClothingParticles SwitchOffClothingParticles EndClothingParticles IsToRenderPants ClothingOffsetFromShoes ShouldRenderShoesWithMermaidTail			0x141543f38
+13960	Soaring Set Squares	back	code	AngleWingsRenderObject	2507	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415d1e60
+13962	Creepy Chocolatier's Cane	hand	code	CreepyChocolatiersCaneRenderObject	2915	Init Update RenderFrontArm CalculateEdgeCasesOffset OnPunchStart UpdatePunch HasDamagedTileEffect ShouldIgnoreOtherDamagedTileEffect			0x1415b5c58
+13964	Dark King's Crown	hat	code	GhastlyCrownRenderObject	3812	Init Update RenderHat RenderBehind RenderInFront OnDeath OnRespawned OnPunchStart AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp HasDestroyedTileEffect OnDestroyedTile ShouldIgnoreOtherDestroyedTileEffect			0x141591de8
+13966	Monster Koach	shoes	code	MonsterKoachRenderObject	2069	Init Update RenderShoes OnJump AddClothingParticles SwitchOffClothingParticles EndClothingParticles IsCar IsRv IsToRenderPants CastSmokeParticle ShoesHidesBodyLegs ClothingOffsetFromShoes ShouldRenderShoesWithMermaidTail ShouldRenderMermaidTail			0x1415783c8
+13968	Scorched Wings	back	code	ScorchedWingsRenderObject	2820	Init Update RenderBackpack AddClothingParticles SwitchOffClothingParticles EndClothingParticles IsToRenderParticlesWhenShrunken HasDamagedTileEffect ShouldIgnoreOtherDamagedTileEffect			0x14152c008
+13970	Spooky Stained Glass Scepter	hand	code	SpookyStainedGlassScepterRenderObject	5673	Init Update RenderFrontArm OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile			0x1415383c8
+14004	Bloodmoon Wings	back	code	BloodmoonWings	3542	Init Update RenderBackpack RenderFace CalculateEdgeCasesOffset RenderBehind RenderInFront OnItemEquipped AddClothingParticles SwitchOffClothingParticles EndClothingParticles NoHandAndFeetAnimation			0x1415e14b0
+14006	Royal Bloodmoon Wings	back	code	BloodmoonWings	3542	Init Update RenderBackpack RenderFace CalculateEdgeCasesOffset RenderBehind RenderInFront OnItemEquipped AddClothingParticles SwitchOffClothingParticles EndClothingParticles NoHandAndFeetAnimation			0x1415e14b0
+14010	Greatest Swordsman's Third Blade	face	code	GreatestSwordsmanThirdBladeRenderObject	487	Init Update RenderFaceItem RenderWhenZombie			0x1415963e0
+14016	Greatest Swordsman's Cloak	back	item data	FrontBackCapeRenderObject				0x80021	
+14022	Black Big Fluffin' Giga-Ears	hat	code	BlackBigFluffyGigaEarsRenderObject	3402	Init Update RenderHat RenderBehind RenderInFront AddClothingParticles SwitchOffClothingParticles EndClothingParticles RenderWhenZombie RenderWhenZombieSitting		0x21	0x1415de940
+14024	Black Blingin' Board	shoes	code	BlackSkateboardRenderObject	2333	Init RenderShoes RenderBehind RenderInFront AddClothingParticles SwitchOffClothingParticles EndClothingParticles IsSkateboard IsPulseShoes ClothingOffsetFromShoes GetParticleFileName GetParticleAnimFrames GetHandItemFrame			0x1415dfaa8
+14026	Black Ultraviolet Sword	hand	code	UltraVioletSwordRenderObject	3146	Init Update RenderFrontArm OnPunchStart UpdatePunch HasDamagedTileEffect ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp HasDestroyedTileEffect OnDestroyedTile ShouldIgnoreOtherDestroyedTileEffect RenderHandItem			0x1415477c0
+14028	Shadow Soul	other	code	ShadowSoulRenderObject::Punch	654	GetTransformedFireSpotOffset GetFireSpotOffset GetFireSpot GetProjectileParticleType GetShardsParticleType GetBigShardsParticleType GetStampParticleType GetDestroyedSmokeParticleType GetPunchType UpdatePunch OnPunchStart RenderProjectileParticle			0x14152f568
+14046	Feathered Polearm	hand	code	FeatheredPolearmRenderObject	2384	Init RenderBackArm RenderFrontArm OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch RenderHandItem			0x1415c6640
+14048	Floating Throne	shoes	code	FloatingThroneRenderObject	3279	Init Update RenderShoes RenderBehind RenderInFront AddClothingParticles SwitchOffClothingParticles EndClothingParticles IsCar IsVehicle CastSmokeParticle GetPunchPosition ClothingOffsetFromShoes ShouldRenderShoesWithMermaidTail ShouldRenderMermaidTail GetUserNameOffset			0x1415ca388
+14050	Band Leader's Baton	hand	code	BandLeadersBatonRenderObject	4862	Init Update RenderFrontArm OnItemEquipped OnPunchStart AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch RenderHandItem			0x1415db2e8
+14052	Feathered Scarf	chest	code	FeatheredScarfRenderObject	1823	Init Update RenderChestItem RenderBehind AddClothingParticles SwitchOffClothingParticles EndClothingParticles		0x1	0x1415c6aa8
+14068	Beastformer!	shoes	code	BeastformerRenderObject::Punch	652	GetTransformedFireSpotOffset GetFireSpotOffset GetFireSpot GetProjectileParticleType GetShardsParticleType GetBigShardsParticleType GetStampParticleType GetDestroyedSmokeParticleType GetPunchType UpdatePunch OnPunchStart RenderProjectileParticle			0x1415dd288
+14070	Royal Beastformer!	shoes	code	BeastformerRenderObject::Punch	652	GetTransformedFireSpotOffset GetFireSpotOffset GetFireSpot GetProjectileParticleType GetShardsParticleType GetBigShardsParticleType GetStampParticleType GetDestroyedSmokeParticleType GetPunchType UpdatePunch OnPunchStart RenderProjectileParticle			0x1415dd288
+14072	Axe of Ragnarok	hand	code	AxeOfRagnarokRenderObject	4829	Init Update RenderBackArm RenderBehind OnItemEquipped OnPunchStart AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp HasDestroyedTileEffect OnDestroyedTile RenderHandItem			0x1415da188
+14076	Chilled Chucks	shoes	code	ChilledChucksRenderObject	1017	AddClothingParticles SwitchOffClothingParticles EndClothingParticles NeedRenderOverride			0x1415e99b8
+14078	Crown of S'mores	hat	code	CrownOfSmoresRenderObject	1584	Init RenderHat AddClothingParticles SwitchOffClothingParticles EndClothingParticles RenderWhenZombie			0x1415b6950
+14080	Diamond Moyaimorph	chest	code	PearlMoyaimorphRenderObject	1324	AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x14154cbb8
+14082	Freeze Ray	hand	code	FreezeRayRenderObject	2324	Init OnAvatarRenderDataUpdate OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp HasDestroyedTileEffect OnDestroyedTile RenderHandItem			0x14158d7b8
+14084	Growch Biceps	hand	xml	ItemConfigRenderObject			GrowchBod.xml	0x2000	
+14086	Infinity Aura	other	code	InfinityAuraRenderObject	27414	Init Update UpdatePet RenderPortrait RenderSittingInTheater RenderPet RenderBackpack RenderFrontpack RenderBackArm RenderShoes RenderPants RenderShirt RenderChestItem RenderFaceItem RenderHair RenderBackHair RenderHat RenderBackHat RenderFrontArm CalculateEdgeCasesOffset RenderAura RenderBehind RenderInFront OnItemEquipped OnDeath OnKilled OnRespawned OnEnteredToWorld OnPaintTile OnPunchStart OnPunchBegin OnPunchStop changePunchType AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch NeedRenderPet RenderWhenZombie HideAvatarOnDeath HideAngelOnDeath IsCar IsVehicle IsRidingBird IsHorse IsSkateboard IsSurfboard IsRv IsPulseShoes IsToRenderPants IsPetWithLight CastSmokeParticle ShoesHidesBodyLegs DisableWalkAnimation IsNightVision GetIsTransformed SetIsTransformed SetIsBattleLeash ShouldIgnorePunchTypeCheck IsFacingChangeDisabled CheckIfRenderBackArmInTheFront ClothingOffsetFromShoes AdditionalClothingOffset ShouldEnableBobbingOffset GetRoleSkin IsToRenderParticlesWhenShrunken HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect ShouldIgnorePunchTypeDamageTileCheck HasDestroyedTileEffect OnDestroyedTile ShouldIgnoreOtherDestroyedTileEffect GetDefaultPunchSound NeedRenderBareFeetWithShoesItem ShouldRenderShoesWithMermaidTail GetUserNameOffset ShouldRenderBackArmBuildBehavior OnDrawCustomOutline DisableAncestralDefaultParticles RenderHandItem GetRenderObjectState	InfinityAura.xml		0x1415a3980
+14088	Mantle of Deepest Winter	chest	code	MantleOfDeepestWinter	3236	Update RenderChestItem RenderAura AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch			0x1415715e8
+14090	Missile Toad Pet	chest	xml	ItemConfigRenderObject			MissileToadPet.xml		
+14092	Snowglobe Staff	hand	code	SnowglobeStaffRenderObject	3084	Init Update RenderBackArm RenderFrontArm OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileStamp RenderDamagedTileStamp			0x141534590
+14116	WinterFest Royal Shawl	back	item data	FrontBackCapeRenderObject				0x80021	
+14142	Snowglobe Head	hair	item data	GenericAvatarRenderObject				0x1	
+14144	Sparkling Sticks	hand	code	SparklingSticksRenderObject	1861	Update RenderBackArm CalculateEdgeCasesOffset RenderBehind OnPunchStart AddClothingParticles SwitchOffClothingParticles EndClothingParticles RenderHandItem			0x141537690
+14146	Astral Crest	chest	code	AstralCrest	4726	Update RenderChestItem RenderAura RenderBehind OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch UpdateJump HasDamagedTileEffect ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp GetUserNameOffset			0x1415d8200
+14148	Royal Astral Crest	chest	code	AstralCrest	4726	Update RenderChestItem RenderAura RenderBehind OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch UpdateJump HasDamagedTileEffect ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp GetUserNameOffset			0x1415d8200
+14152	Party Wagon	shoes	xml	ItemConfigRenderObject			PartyWagon.xml		
+14154	Confetti Popper	hand	code	ConfettiPopperRenderObject	2970	Init RenderFrontArm OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect ShouldIgnoreOtherDamagedTileEffect HasDamagedTileStamp RenderDamagedTileStamp HasDestroyedTileEffect OnDestroyedTile			0x1415b3418
+14156	Disco Head	hair	code	DiscoHeadRenderObject	1298	Init RenderHair AddClothingParticles SwitchOffClothingParticles RenderWhenZombie		0x1	0x1415bf2f8
+14158	Crabbitz's Golden Crab Claw	hand	code	GoldenCrabClawSponsored	3087	Init Update RenderFrontArm OnPunchStart OnPunchStop SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile			0x141594510
+14160	erwinher's Saijo O Wazamono	hand	xml	ItemConfigRenderObject			ErwinhersSaijoOWazamono.xml		
+14188	2024 - Zodiac Year of the Dragon	hand	code	ParticlePetRenderObject	551	RenderBackArm AddClothingParticles AddPetParticles			0x1415876f0
+14190	Draconic Spirit Mount	shoes	xml	ItemConfigRenderObject			DraconicSpirit.xml		
+14192	Fireworks Mohawk	hair	xml	ItemConfigRenderObject			FireworksMohawk.xml		
+14194	Mythic Azure Crown	hat	code	MythicAzureCrownRenderObject	2986	Update RenderHat RenderBehind AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x14157cfc0
+14196	Raijin's Taiko	back	xml	ItemConfigRenderObject			RaijinsTaiko.xml		
+14218	Dragon Warrior Cape	back	item data	FrontBackCapeRenderObject				0x80021	
+14220	Rocket Lance	hand	code	RocketLanceRenderObject	4244	Init Update OnPunchStart OnPunchStop AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile HasDestroyedTileEffect OnDestroyedTile RenderHandItem			0x141564208
+14222	Royal Rocket Lance	hand	code	RocketLanceRenderObject	4244	Init Update OnPunchStart OnPunchStop AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch HasDamagedTileEffect OnDamagedTile HasDestroyedTileEffect OnDestroyedTile RenderHandItem			0x141564208
+14230	Bridal Dress with Train	shirt	code	BridalDressWithTrainRenderObject	2476	Update RenderShirt RenderBehind AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415e3d90
+14232	Mobile Suit Wings	back	xml	ItemConfigRenderObject			MobileSuitWings.xml		
+14234	Golden Mobile Suit Wings	back	xml	ItemConfigRenderObject			GoldenMobileSuitWings.xml		
+14236	Harp of Love	hand	xml	ItemConfigRenderObject			HarpOfLove.xml		
+14238	Lace Parasol	hand	xml	ItemConfigRenderObject			LaceParasol.xml		
+14240	Pet Mech Robot	face	code	PetMechRobotRenderObject	1573	UpdatePet RenderPet RenderFaceItem OnPunchStart UpdatePunch NeedRenderPet HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile ShouldIgnoreOtherDestroyedTileEffect			0x14154f368
+14258	Dual Spears of Diarmuid	hand	xml	ItemConfigRenderObject			DualSpearsOfDiarmuid.xml		
+14260	Enbarr, The Flowing Mane	shoes	xml	ItemConfigRenderObject			EnbarrTheFlowingMane.xml		
+14262	Hair of Fionn	hair	xml	ItemConfigRenderObject			HairOfFionn.xml		
+14264	Merrow's Tail	shoes	xml	ItemConfigRenderObject			MerrowsTail.xml		
+14266	The Enfield	hat	code	TheEnfieldRenderObject	1803	UpdatePet RenderPet RenderHat RenderBehind AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch NeedRenderPet IsPetWithLight			0x141542028
+14274	The Enfield's Tail	chest	item data	GenericAvatarRenderObject				0x1	
+14278	Student Hero Gloves	hand	xml	ItemConfigRenderObject			StudentHeroGloves.xml		
+14288	Celestial Tendrils	back	code	CelestialTendrilsRenderObject	2810	Init Update RenderBackpack RenderBehind AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415e83a0
+14290	Royal Celestial Tendrils	back	code	CelestialTendrilsRenderObject	2810	Init Update RenderBackpack RenderBehind AddClothingParticles SwitchOffClothingParticles EndClothingParticles			0x1415e83a0
+14292	Bullfrog	hand	code	BullfrogRenderObject	1922	UpdatePet RenderPet OnPunchStart SwitchOffClothingParticles EndClothingParticles UpdatePunch NeedRenderPet IsPetWithLight RenderHandItem			0x1415e41f8
+14294	Captain Laserhawk's Eye	face	xml	ItemConfigRenderObject			CaptainLazerhawksEye.xml		
+14298	Jade's Dai-Jo Staff	hand	xml	ItemConfigRenderObject			JadesDaijoStaff.xml		
+14300	Mecha Sharkjira	shoes	xml	ItemConfigRenderObject			MechaSharkjira.xml		
+14302	Qays & Layla	hand	xml	ItemConfigRenderObject			QaysAndLayla.xml		
+14304	Sargon's Bandolier	chest	xml	ItemConfigRenderObject			SargonBandolier.xml		
+14334	Growtronic Glider	shoes	xml	ItemConfigRenderObject			GrowtronicGlider.xml		
+14336	Royal Growtronic Glider	shoes	xml	ItemConfigRenderObject			RoyalGrowtronicGlider.xml		
+14338	Balloon Backpack	chest	xml	ItemConfigRenderObject			BalloonBackpack.xml		
+14340	Bunny Mouth	face	xml	ItemConfigRenderObject			BunnyMouth.xml		
+14342	Hatched Dancer	hat	code	HatchedDancerRenderObject	661	UpdatePet RenderPet RenderHat NeedRenderPet			0x14159d338
+14344	Parade Float	shoes	xml	ItemConfigRenderObject			ParadeFloat.xml		
+14346	Smashin' Pot	hand	xml	ItemConfigRenderObject			SmashinPot.xml		
+14414	Galaxy Skin	shirt	xml	ItemConfigRenderObject			GalaxySkin.xml		
+14418	Buster Brush	hand	xml	ItemConfigRenderObject			BusterBrush.xml		
+14420	Dirt Aura	chest	xml	ItemConfigRenderObject			DirtAura.xml		
+14422	Heli-Cap-tor	hat	xml	ItemConfigRenderObject			HeliCaptor.xml		
+14494	Volcanic Crown	hat	xml	ItemConfigRenderObject			VolcanicCrown.xml		
+14496	Aquatic Volcanic Crown	hat	xml	ItemConfigRenderObject			AquaticVolcanicCrown.xml		
+14506	Fiesta Cape	back	item data	FrontBackCapeRenderObject				0x80021	
+14518	Classy Comic's Acid Flower	chest	xml	ItemConfigRenderObject			ClassyComicAcidFlower.xml		
+14546	Horned Crown	hat	xml	ItemConfigRenderObject			HornedCrown.xml		
+14548	Royal Horned Crown	hat	xml	ItemConfigRenderObject			RoyalHornedCrown.xml		
+14550	Dragon Fruit Dragon Wings	back	xml	ItemConfigRenderObject			DragonFruitDragonWings.xml		
+14552	Kiwi Jetpack	back	xml	ItemConfigRenderObject			KiwiJetpack.xml		
+14554	Mixed Fruit Bender	chest	xml	ItemConfigRenderObject			MixedFruitBlender.xml		
+14556	Papaya Surfboard	hand	xml	ItemConfigRenderObject			PapayaSurfboard.xml		
+14558	Watermelon Chunkzooka	hand	xml	ItemConfigRenderObject			WatermelonChunkzooka.xml		
+14566	Majestic Pineapple Cape	back	item data	FrontBackCapeRenderObject				0x80021	
+14580	Pearl Treasured Octopus	shoes	xml	ItemConfigRenderObject			PearlTreasuredOctopus.xml	0x1	
+14582	Burning Pearl Spinner	hand	xml	ItemConfigRenderObject			BurningPearlSpinner.xml		
+14584	Curse of the Pink Pearl	chest	xml	ItemConfigRenderObject			CurseOfThePinkPearl.xml		
+14586	Primal Spirit	chest	xml	ItemConfigRenderObject			PrimalSpirit.xml	0x1	
+14588	Royal Primal Spirit	chest	xml	ItemConfigRenderObject			RoyalPrimalSpirit.xml	0x1	
+14596	Beach Aura	back	xml	ItemConfigRenderObject			BeachAura.xml		
+14600	Phoenix Mantle	chest	xml	ItemConfigRenderObject			PhoenixMantle.xml	0x1	
+14602	Seaside Sun Hat	hat	xml	ItemConfigRenderObject			SeasideSunHat.xml		
+14604	Ultraviolet Wings	back	xml	ItemConfigRenderObject			UltravioletWings.xml		
+14612	Crab Shell	back	item data	FrontBackCapeRenderObject				0x80021	
+14622	Arcane Armor	shirt	xml	ItemConfigRenderObject			ArcaneArmor.xml		
+14624	Royal Arcane Armor	shirt	xml	ItemConfigRenderObject			RoyalArcaneArmor.xml		
+14628	Celestial Belt	chest	xml	ItemConfigRenderObject			CelestialBelt.xml		
+14630	Lightning Lord's Trousers	pants	xml	ItemConfigRenderObject			LightningLordsTrousers.xml		
+14632	Wings of Ahool	back	xml	ItemConfigRenderObject			WingsOfAhool.xml		
+14664	Aura of Zen	shoes	xml	ItemConfigRenderObject			AuraOfZen.xml		
+14680	Think Tank Head	face	item data	GenericAvatarRenderObject				0x1	
+14692	Corrupted Blade	hand	xml	ItemConfigRenderObject			BiologicalBlade.xml		
+14694	Cloak of the Manta Ray	back	xml	ItemConfigRenderObject			CloakOfTheMantaRay.xml		
+14696	Crystal Ball Head	hair	xml	ItemConfigRenderObject			CrystalBallHead.xml		
+14698	Riding Axebeak	shoes	xml	ItemConfigRenderObject			RidingAxebeak.xml	0x1	
+14700	FrEAkR's Tormented Grasp	shoes	xml	ItemConfigRenderObject			FrEAkRsTormentedGrasp.xml		
+14702	Ooopsi's Ancient Lich	hand	xml	ItemConfigRenderObject			OoopsisAncientLich.xml		
+14706	ChiggaLam's Hachimaki	hat	xml	ItemConfigRenderObject			ChiggaLamsHacimaki.xml		
+14708	sSpark's Paintin' Backpack	back	xml	ItemConfigRenderObject			sSparksPaintinBackpack.xml		
+14710	Misthios' Hugo	hand	xml	ItemConfigRenderObject			MisthiosHugo.xml		
+14720	CyberCycle	shoes	xml	ItemConfigRenderObject			CyberCycle.xml		
+14722	Royal CyberWings	back	xml	ItemConfigRenderObject			RoyalCyberWings.xml		
+14756	Shoulder Cape	back	item data	FrontBackCapeRenderObject				0x80021	
+14776	Corrupted Helmet	face	item data	GenericAvatarRenderObject				0x1	
+14792	Corrupted Armor	shirt	item data	GenericAvatarRenderObject				0x1	
+14794	Axed Tree	hand	xml	ItemConfigRenderObject			AxedTree.xml		
+14796	Scarecrow's Chains	hand	xml	ItemConfigRenderObject			ScarecrowsChains.xml		
+14798	Soaring Cropduster	shoes	xml	ItemConfigRenderObject			SoaringCropduster.xml		
+14800	Twilight Aura	back	xml	ItemConfigRenderObject			TwilightAura.xml		
+14818	Muscle Minigun	hand	xml	ItemConfigRenderObject			MuscleMinigun.xml		
+14820	Royal Muscle Minigun	hand	xml	ItemConfigRenderObject			RoyalMuscleMinigun.xml		
+14826	Corrupted Trousers	pants	item data	GenericAvatarRenderObject				0x1	
+14828	Serpentail	shoes	xml	ItemConfigRenderObject			Serpentail.xml		
+14830	Cursed Stone Chestplate	chest	xml	ItemConfigRenderObject			CursedStoneChestplate.xml		
+14832	Incognito Hat	hat	xml	ItemConfigRenderObject			IncognitoHat.xml		
+14834	Primal Bow	hand	xml	ItemConfigRenderObject			PrimalBow.xml		
+14836	Galaxy Cloak	back	xml	ItemConfigRenderObject			GalaxyCloak.xml		
+14838	Reality Visor	face	xml	ItemConfigRenderObject			RealityVisor.xml		
+14840	Solar Surfer	shoes	xml	ItemConfigRenderObject			SolarSurfer.xml		
+14854	Solar Surfer Hair	hair	item data	GenericAvatarRenderObject				0x1	
+14860	Bloated Bullfrog Balloon	hand	xml	ItemConfigRenderObject			BloatedBullfrogBalloon.xml	0x1	
+14862	Candlewick's Hair	hair	xml	ItemConfigRenderObject			CandlewicksHair.xml		
+14864	Count Duckula	hand	xml	ItemConfigRenderObject			CountDuckula.xml		
+14866	Maniacal Mobile Suit Wings	back	xml	ItemConfigRenderObject			ManiacalMobileSuitWings.xml		
+14868	Pumpkin Carriage	shoes	xml	ItemConfigRenderObject			PumpkinCarriage.xml		
+14886	Musical Maestro	chest	xml	ItemConfigRenderObject			MusicalMaestro.xml		
+14888	Royal Musical Maestro	chest	xml	ItemConfigRenderObject			RoyalMusicalMaestro.xml		
+14912	Celebration Charm	chest	xml	ItemConfigRenderObject			CelebrationCharm.xml		
+14914	Mighty Eagle	hand	xml	ItemConfigRenderObject			MightyEagle.xml		
+14916	Pvt. Stuffins' Pet	chest	xml	ItemConfigRenderObject			StuffinsPet.xml		
+14918	Ridin' Truck	shoes	xml	ItemConfigRenderObject			RidinTruck.xml		
+14960	Pet Stealth Mech Robot	face	code	PetMechRobotRenderObject	1573	UpdatePet RenderPet RenderFaceItem OnPunchStart UpdatePunch NeedRenderPet HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect HasDestroyedTileEffect OnDestroyedTile ShouldIgnoreOtherDestroyedTileEffect			0x14154f368
+14964	Dual Obsidian Spears	hand	xml	ItemConfigRenderObject			DualObsidianSpears.xml		
+14966	Neon LED Mask	face	xml	ItemConfigRenderObject			NeonLEDMask.xml		
+14982	Moon Greatsword	hand	xml	ItemConfigRenderObject			MoonGreatsword.xml		
+14990	Augmented Wings	back	xml	ItemConfigRenderObject			AugmentedWings.xml		
+14992	Royal Augmented Wings	back	xml	ItemConfigRenderObject			RoyalAugmentedWings.xml		
+14994	Diamond Sparkling Sneakers	shoes	xml	ItemConfigRenderObject			DiamondSparklingSneakers.xml		
+15016	Bow Hair Clip	hat	xml	ItemConfigRenderObject			BowHairClip.xml		
+15018	Carousel Horse	shoes	xml	ItemConfigRenderObject			CarouselHorse.xml		
+15020	Holiday Lights Scarf	chest	xml	ItemConfigRenderObject			HolidayLightsScarf.xml	0x1	
+15022	Fist of Infinity	hand	code	InfinityWeaponRenderObject	26771	Init Update UpdatePet RenderPortrait RenderSittingInTheater RenderPet RenderBackpack RenderFrontpack RenderBackArm RenderShoes RenderPants RenderShirt RenderChestItem RenderFaceItem RenderHair RenderBackHair RenderHat RenderBackHat RenderFrontArm CalculateEdgeCasesOffset RenderAura RenderBehind RenderInFront OnItemEquipped OnDeath OnKilled OnRespawned OnEnteredToWorld OnPaintTile OnPunchStart OnPunchBegin OnPunchStop changePunchType AddClothingParticles SwitchOffClothingParticles EndClothingParticles UpdatePunch NeedRenderPet RenderWhenZombie HideAvatarOnDeath HideAngelOnDeath IsCar IsVehicle IsRidingBird IsHorse IsSkateboard IsSurfboard IsRv IsPulseShoes IsToRenderPants IsPetWithLight CastSmokeParticle ShoesHidesBodyLegs DisableWalkAnimation IsNightVision GetIsTransformed SetIsTransformed SetIsBattleLeash ShouldIgnorePunchTypeCheck IsFacingChangeDisabled CheckIfRenderBackArmInTheFront ClothingOffsetFromShoes AdditionalClothingOffset ShouldEnableBobbingOffset GetRoleSkin IsToRenderParticlesWhenShrunken HasDamagedTileEffect OnDamagedTile ShouldIgnoreOtherDamagedTileEffect ShouldIgnorePunchTypeDamageTileCheck HasDestroyedTileEffect OnDestroyedTile ShouldIgnoreOtherDestroyedTileEffect GetDefaultPunchSound NeedRenderBareFeetWithShoesItem ShouldRenderShoesWithMermaidTail GetUserNameOffset ShouldRenderBackArmBuildBehavior OnDrawCustomOutline DisableAncestralDefaultParticles RenderHandItem GetRenderObjectState	FistOfInfinity.xml		0x1415a4320
+15078	Aurora Robe	shirt	xml	ItemConfigRenderObject			AuroraRobe.xml		
+15080	Icy Daggers of Deepest Winter	hand	xml	ItemConfigRenderObject			IcyDaggersOfDeepestWinter.xml		
+15082	Winter Wishing Star	hat	xml	ItemConfigRenderObject			ChristmasStar.xml		
+15096	Golden Sequin Fedora	hat	item data	GenericAvatarRenderObject				0x1	
+15098	Golden Sequin Glasses	face	item data	GenericAvatarRenderObject				0x1	
+15100	Golden Sequin Jacket	shirt	item data	GenericAvatarRenderObject				0x1	
+15102	Black Sequin Trousers	pants	item data	GenericAvatarRenderObject				0x1	
+15104	Wings of Virtue	back	xml	ItemConfigRenderObject			WingsOfVirtue.xml		
+15106	Royal Wings of Virtue	back	xml	ItemConfigRenderObject			RoyalWingsOfVirtue.xml		
+15116	Grow Cake Suit	shirt	xml	ItemConfigRenderObject			GrowCakeSuit.xml		
+15118	Party Drumsticks	hand	xml	ItemConfigRenderObject			PartyDrumsticks.xml		
+15120	Self Balancing Scooter	shoes	xml	ItemConfigRenderObject			SelfBalancingScooter.xml		
+15122	Loki's Scepter	hand	xml	ItemConfigRenderObject			LokiScepter.xml		
+15124	OmriTheBest's Brain	hat	xml	ItemConfigRenderObject			OmriTheBestBrain.xml		
+15128	Celebration Helmet	face	item data	GenericAvatarRenderObject				0x1	
+15148	2025 - Zodiac Year of the Snake	hand	code	ParticlePetRenderObject	551	RenderBackArm AddClothingParticles AddPetParticles			0x1415876f0
+15152	Fireworks Cart	shoes	xml	ItemConfigRenderObject			FireworksCart.xml		
+15154	Mythic Tortoise Charm	chest	xml	ItemConfigRenderObject			MythicTortoiseCharm.xml		
+15156	Pipa Jing's Instrument	chest	xml	ItemConfigRenderObject			PipaJingsInstrument.xml		
+15164	Lunar Snake Scarf	chest	item data	GenericAvatarRenderObject				0x3	
+15178	Bubble Wand	hand	xml	ItemConfigRenderObject			BubbleWand.xml		
+15180	Dragonhunter's Shield	hand	xml	ItemConfigRenderObject			DragonhuntersShield.xml		
+15182	Dragonhunter's Blade	hand	xml	ItemConfigRenderObject			DragonhuntersBlade.xml		
+15184	Dragonhunter's Dual Wield	hand	xml	ItemConfigRenderObject			DragonhuntersDualWield.xml		
+15188	Angelic Circlet	hat	xml	ItemConfigRenderObject			AngelicCirclet.xml		
+15190	Golden Sparkling Mallet	hand	xml	ItemConfigRenderObject			GoldenSparklingMallet.xml		
+15192	Good Witch's Wand	hand	xml	ItemConfigRenderObject			GoodWitchWand.xml		
+15194	Lovey Dovey Mantle	chest	xml	ItemConfigRenderObject			LoveyDoveyMantle.xml		
+15196	Rose Cape	back	xml	ItemConfigRenderObject			RoseCape.xml		
+15198	Sparkling Mallet	hand	xml	ItemConfigRenderObject			SparklingMallet.xml		
+15212	Shiftcruiser	shoes	xml	ItemConfigRenderObject			Shiftcruiser.xml		
+15214	Royal Shiftcruiser	shoes	xml	ItemConfigRenderObject			RoyalShiftcruiser.xml		
+15232	Rainbow Silk Scarf	chest	xml	ItemConfigRenderObject			ColorfulRainbowScarf.xml	0x1	
+15234	Cu Chulainn's Mythical Lance	hand	xml	ItemConfigRenderObject			CuChulainnsMythicalLance.xml		
+15236	Ladybug Shell	back	xml	ItemConfigRenderObject			LadybugShell.xml		
+15238	Phantom Queen's Girdle	chest	xml	ItemConfigRenderObject			PhantomQueensGirle.xml		
+15248	Shamrock Antennae Hat	hat	item data	GenericAvatarRenderObject				0x1	
+15276	Ash's Blade	hand	xml	ItemConfigRenderObject			AshsBlade.xml		
+15278	Discoball Companion	hand	xml	ItemConfigRenderObject			DiscoballPet.xml		
+15280	Francis, The Ray of Light	shoes	xml	ItemConfigRenderObject			FrancisTheRayOfLight.xml		
+15284	Nix	chest	xml	ItemConfigRenderObject			Nix.xml		
+15286	SWAT Truck	shoes	xml	ItemConfigRenderObject			SWATTruck.xml		
+15288	Edward	chest	xml	ItemConfigRenderObject			Edward.xml		
+15290	Yasuke	chest	xml	ItemConfigRenderObject			Yasuke.xml		
+15336	Captain Bark	back	xml	ItemConfigRenderObject			CaptainBark.xml		
+15338	Royal Captain Bark	back	xml	ItemConfigRenderObject			RoyalCaptainBark.xml		
+15372	Cheerful Pom-Poms	hand	xml	ItemConfigRenderObject			CheerfulPomPoms.xml		
+15374	Healing Antennae	face	xml	ItemConfigRenderObject			HealingAntennae.xml		
+15378	Sparkling Dress	shirt	xml	ItemConfigRenderObject			SparklingDress.xml		
+15380	Wings of Gaia	back	xml	ItemConfigRenderObject			WingsofGaia.xml		
+15392	Crepe Cape	back	xml	ItemConfigRenderObject			CrepeCape.xml		
+15394	Flying Bell	hand	xml	ItemConfigRenderObject			FlyingBell.xml		
+15396	Pogo Stick	shoes	xml	ItemConfigRenderObject			PogoStick.xml		
+15398	Riding Bilby	shoes	xml	ItemConfigRenderObject			RidingBilby.xml		
+15400	Carrot Boomerang	hand	xml	ItemConfigRenderObject			CarrotBoomerang.xml		
+15412	Nature's Wrath	chest	xml	ItemConfigRenderObject			NaturesWrath.xml		
+15414	Royal Nature's Wrath	chest	xml	ItemConfigRenderObject			RoyalNaturesWrath.xml		
+15416	Constellation Wings	back	xml	ItemConfigRenderObject			ConstellationWings.xml		
+15432	Volcanic Cannon	hand	xml	ItemConfigRenderObject			VolcanicCannon.xml		
+15434	Aquatic Volcanic Cannon	hand	xml	ItemConfigRenderObject			AquaticVolcanicCannon.xml		
+15436	Bag of Churros	hand	xml	ItemConfigRenderObject			BagOfChurros.xml		
+15442	Magma Hair	hair	item data	GenericAvatarRenderObject				0x1	
+15444	Magma Dress	pants	item data	GenericAvatarRenderObject				0x1	
+15456	Dragon Fruit Bow Rider	shoes	xml	ItemConfigRenderObject			DragonFruitBowRider.xml		
+15458	Kiwi Khopeshes	hand	xml	ItemConfigRenderObject			KiwiKhopeshes.xml		
+15460	Mixed Fruit Wings	back	xml	ItemConfigRenderObject			MixedFruitWings.xml		
+15462	Papaya Gatling Gun	hand	xml	ItemConfigRenderObject			PapayaGatlingGun.xml		
+15464	Pineapple Guitar	hand	xml	ItemConfigRenderObject			PineappleGuitar.xml		
+15466	Watermelon Fidget Spinner Wings	back	xml	ItemConfigRenderObject			WatermelonFidgetSpinnerWings.xml		
+15500	Great Pink Jawbreakers	hand	xml	ItemConfigRenderObject			GreatPinkJawbreakers.xml		
+15502	Ghost Pirate Charm	chest	xml	ItemConfigRenderObject			GhostPirateCharm.xml		
+15504	Riffstorm	hand	xml	ItemConfigRenderObject			Riffstorm.xml		
+15506	Royal Riffstorm	hand	xml	ItemConfigRenderObject			RoyalRiffstorm.xml		
+15514	Mechasaurus Rex	hat	xml	ItemConfigRenderObject			MechasaurusRex.xml		
+15516	Bek and Cal	shoes	xml	ItemConfigRenderObject			BekAndCal.xml	0x1	
+15518	Lantern's ChronoReaper	hand	xml	ItemConfigRenderObject			LanternsChronoReaper.xml		
+15520	Neptune's Pendant	chest	xml	ItemConfigRenderObject			NeptunesPendant.xml		
+15522	Occean's Eternal Wake	back	xml	ItemConfigRenderObject			OcceansEternalWake.xml		
+15524	Phoenix Paraglider	hand	xml	ItemConfigRenderObject			PhoenixParaglider.xml		
+15536	Deck of Cards	pants	xml	ItemConfigRenderObject			DeckOfCards.xml		
+15538	Royal Deck of Cards	pants	xml	ItemConfigRenderObject			RoyalDeckOfCards.xml		
+15548	Dragonfly Wings	back	xml	ItemConfigRenderObject			DragonflyWings.xml		
+15550	Royal Dragonfly Wings	back	xml	ItemConfigRenderObject			RoyalDragonflyWings.xml		
+15558	Webbed Warrior Gloves	hand	xml	ItemConfigRenderObject			WebbedWarriorGloves.xml		
+15568	Garuda Mount	shoes	xml	ItemConfigRenderObject			GarudaMount.xml		
+15570	Nagini Mount	shoes	xml	ItemConfigRenderObject			NaginiMount.xml		
+15572	Scythed Hero Hair	hair	xml	ItemConfigRenderObject			ScythedHeroHair.xml		
+15574	Scythed Hero Scythes	hand	xml	ItemConfigRenderObject			ScythedHeroScythes.xml		
+15576	Barong Dance Costume Shirt	shirt	xml	ItemConfigRenderObject			BarongDanceCostumeShirt.xml		
+15592	14DEViL's Friendly Doggy Leash	pants	xml	ItemConfigRenderObject			14DEViLsFriendlyDoggyLeash.xml		
+15594	chat's Moeru Blade	hand	xml	ItemConfigRenderObject			chatsMoeruBlade.xml		
+15596	uzxi's Cultist Locket	chest	xml	ItemConfigRenderObject			uzxisCultistLocket.xml		
+15606	Growmoji's Little Partner	hand	xml	ItemConfigRenderObject			GrowmojisLittlePartner.xml		
+15614	NewWool's Whip of Knit	chest	xml	ItemConfigRenderObject			NewWoolsWhipOfKnit.xml		
+15618	Guardian Charm	chest	xml	ItemConfigRenderObject			GuardianCharm.xml		
+15620	Riding Soapbar	shoes	xml	ItemConfigRenderObject			RidingSoapbar.xml		
+15626	Gilded Shawl	chest	item data	DefaultOverlayRenderObject				0xd	
+15632	Duckling Hood	hair	xml	ItemConfigRenderObject			DucklingHood.xml		
+15652	Harvest Broomstick	shoes	xml	ItemConfigRenderObject			HarvestBroomstick.xml	0x1	
+15654	Starry Night Aura	back	xml	ItemConfigRenderObject			StarryAura.xml		
+15674	Battalion Chestplate	chest	xml	ItemConfigRenderObject			BatallionChestplate.xml		
+15676	Royal Battalion Chestplate	chest	xml	ItemConfigRenderObject			RoyalBatallionChestplate.xml		
+15690	Storm Crown	hat	xml	ItemConfigRenderObject			StormCrown.xml		
+15692	Royal Storm Crown	hat	xml	ItemConfigRenderObject			RoyalStormCrown.xml		
+15694	Bone Bike	shoes	xml	ItemConfigRenderObject			BoneBike.xml		
+15696	Heavy Artillery	back	xml	ItemConfigRenderObject			HeavyArtillery.xml		
+15698	Justice Lens	face	xml	ItemConfigRenderObject			JusticeLens.xml		
+15700	Pop Idol's Shin-kal	hand	xml	ItemConfigRenderObject			PopIdolsShinKal.xml		
+15702	Puppet Master	back	xml	ItemConfigRenderObject			PuppetMaster.xml		
+15718	Astral Aura - Black Cat	chest	xml	ItemConfigRenderObject			AstralAuraBlackCat.xml		
+15720	Cinder Sprites	hand	xml	ItemConfigRenderObject			CinderSprites.xml		
+15722	Pop Demon's Riding Tiger	shoes	xml	ItemConfigRenderObject			PopDemonsRidingTiger.xml		
+15724	Ring Lord's Mace	hand	xml	ItemConfigRenderObject			RingLordsMace.xml		
+15726	Unhelpful Hand	back	xml	ItemConfigRenderObject			UnhelpfulHand.xml		
+15766	Fists of the Undercity	hand	xml	ItemConfigRenderObject			FistOfTheUndercity.xml		
+15768	Royal Fists of the Undercity	hand	xml	ItemConfigRenderObject			TheRoyalFistOfTheUndercity.xml		
+15776	Condiment Blasters	hand	xml	ItemConfigRenderObject			CondimentBlasters.xml		
+15778	Cornucopia Cannon	chest	xml	ItemConfigRenderObject			CornucopiaCannon.xml		
+15780	Firecracker Wings	back	xml	ItemConfigRenderObject			FirecrackerWings.xml		
+15782	Ridin' Sgt. Stuffins'	shoes	xml	ItemConfigRenderObject			RidinSgtStuffins.xml		
+15796	Black Crystal Ball Head	hair	xml	ItemConfigRenderObject			BlackCrystalBallHead.xml		
+15798	Blackfire Crown	hat	xml	ItemConfigRenderObject			BlackfireCrown.xml		
+15800	Black Ultraviolet Wings	back	xml	ItemConfigRenderObject			BlackUltravioletWings.xml		
+15826	Wings of Infinity	back	xml	ItemConfigRenderObject			WingsOfInfinity.xml		
+15840	Maverick Armor	shirt	xml	ItemConfigRenderObject			MaverickArmor.xml		
+15842	Royal Maverick Armor	shirt	xml	ItemConfigRenderObject			RoyalMaverickArmor.xml		
+15850	Golden Hyperlight Wings	back	xml	ItemConfigRenderObject			GoldenHyperlightWings.xml		
+15852	Me11e's Snowshine	chest	xml	ItemConfigRenderObject			Me11esSnowshine.xml		
+15854	Riding Hot Chocolate	shoes	xml	ItemConfigRenderObject			RidingHotChocolate.xml		
+15858	Staff of the North Star	hand	xml	ItemConfigRenderObject			StaffoftheNorthStar.xml		
+15880	Furious Eye	face	xml	ItemConfigRenderObject			FuriousEye.xml		
+15882	Royal Furious Eye	face	xml	ItemConfigRenderObject			RoyalFuriousEye.xml		
+15886	Bumper Car	shoes	xml	ItemConfigRenderObject			BumperCar.xml		
+15888	Battlegrid Discs	hand	xml	ItemConfigRenderObject			BattlegridDiscs.xml		
+15890	Beatmaster Aura	back	xml	ItemConfigRenderObject			BeatmasterAura.xml		
+15892	Selfie Stick	hand	xml	ItemConfigRenderObject			SelfieStick.xml		
+15894	Portable Party	chest	xml	ItemConfigRenderObject			PortableParty.xml		
+15898	Battlegrid Helmet	face	xml	ItemConfigRenderObject			BattlegridHelmet.xml		
+15910	Draconic Guardian	chest	xml	ItemConfigRenderObject			DraconicGuardian.xml		
+15912	Fists of Iron	hand	xml	ItemConfigRenderObject			FistsOfIron.xml		
+15914	Horse Zodiac Medallion - 2026	hand	xml	ItemConfigRenderObject			HorseZodiacMedallion2026.xml		
+15916	Nezha's Wheels	shoes	xml	ItemConfigRenderObject			NezhasWheels.xml		
+15918	Nezha's Pauldrons	chest	item data	DefaultOverlayRenderObject				0xd	
+15934	Cumulus Cloud	shoes	xml	ItemConfigRenderObject			Cumulus.xml		
+15936	Royal Cumulus Cloud	shoes	xml	ItemConfigRenderObject			RoyalCumulus.xml		
+15944	Ribbon Wings	back	xml	ItemConfigRenderObject			RibbonWings.xml		
+15946	Golden Ribbon Wings	back	xml	ItemConfigRenderObject			GoldenRibbonWings.xml		
+15948	Hair Longbow	hand	xml	ItemConfigRenderObject			HairLongbow.xml		
+15966	Clown Pirate Knives	hand	xml	ItemConfigRenderObject			ClownPirateKnives.xml		
+15970	Clown Pirate Cloak	back	item data	FrontBackCapeRenderObject				0x80021	
+15980	Eclipse Wings	back	xml	ItemConfigRenderObject			EclipseWings.xml		
+15982	Royal Eclipse Wings	back	xml	ItemConfigRenderObject			RoyalEclipseWings.xml		
+15984	Total Eclipse Wings	back	xml	ItemConfigRenderObject			TotalEclipseWings.xml		
+15992	Space Cat	hand	xml	ItemConfigRenderObject			SpaceCat.xml		
+15994	Feathers of Fate	chest	xml	ItemConfigRenderObject			FeathersOfFate.xml		
+15996	Rainbow Ride	shoes	xml	ItemConfigRenderObject			RainbowRide.xml		
+15998	White Elephant Mount	shoes	xml	ItemConfigRenderObject			WhiteElephantMount.xml		
+16002	Emerald Guard Shoulder Cape	chest	item data	DefaultOverlayRenderObject				0xd	
+16012	Turbine Wings	back	xml	ItemConfigRenderObject			TurbineWings.xml		
+16016	The Prince's Scarf	chest	xml	ItemConfigRenderObject			ThePrinceScarf.xml		
+16028	Priya's Chakram	hand	xml	ItemConfigRenderObject			PriyasChakram.xml		
+16038	Behellmouth	shoes	xml	ItemConfigRenderObject			Behellmouth.xml		
+16040	Grand Minimus Magic	hand	xml	ItemConfigRenderObject			GrandMinimusMagic.xml	0x2000	
+16042	Grand Minimus Crown	hat	xml	ItemConfigRenderObject			GrandMinimusCrown.xml		
+16048	Orion	chest	xml	ItemConfigRenderObject			Orion.xml		
+16050	Eldritch Spawn	chest	xml	ItemConfigRenderObject			EldritchSpawn.xml		
+16052	Royal Eldritch Spawn	chest	xml	ItemConfigRenderObject			RoyalEldritchSpawn.xml		
+16060	Easter Clouds	chest	xml	ItemConfigRenderObject			EasterClouds.xml		
+16062	Hair of Eostre	hair	xml	ItemConfigRenderObject			HairOfEostre.xml		
+16064	Pancake Flipper	hand	xml	ItemConfigRenderObject			PancakeFlipper.xml		
+16068	Bunny Mittens	hand	item data	GenericAvatarRenderObject				0xa000	
+16076	Just Dance Filter	chest	xml	ItemConfigRenderObject			JustDanceFilter.xml		
+16088	Bandage Cannon	hand	xml	ItemConfigRenderObject			BandageCannon.xml		
+16090	Muni's Caspiro	shoes	xml	ItemConfigRenderObject			MunisCaspiro.xml		
+16092	Spring-Loaded Shoes	shoes	xml	ItemConfigRenderObject			SpringLoadedShoes.xml		
+16124	Fusion Blades	hand	xml	ItemConfigRenderObject			FusionBlades.xml		
+16126	Royal Fusion Blades	hand	xml	ItemConfigRenderObject			RoyalFusionBlades.xml		
+16134	Alebrije Wings	back	xml	ItemConfigRenderObject			AlebrijeWings.xml		
+16136	Volcanic Gauntlets	hand	xml	ItemConfigRenderObject			VolcanicGauntlets.xml		
+16138	Aquatic Volcanic Gauntlets	hand	xml	ItemConfigRenderObject			AquaticVolcanicGauntlets.xml		
+16148	Enchanted Forest Aura	shoes	xml	ItemConfigRenderObject			EnchantedForestAura.xml		
+16150	Architect's Gate	pants	xml	ItemConfigRenderObject			ArchitectsGate.xml		
+16152	Royal Architect's Gate	pants	xml	ItemConfigRenderObject			RoyalArchitectsGate.xml		
+16174	Kiwi Umbrella	hand	xml	ItemConfigRenderObject			KiwiUmbrella.xml		
+16176	Watermelon Axe	hand	xml	ItemConfigRenderObject			WatermelonAxe.xml		
+16178	Papaya Pod Racer	shoes	xml	ItemConfigRenderObject			PapayaPodRacer.xml		
+16180	Dragon Fruit Armor	shirt	xml	ItemConfigRenderObject			DragonFruitArmor.xml		
+16210	Magic Pearls	hand	xml	ItemConfigRenderObject			MagicPearls.xml		
+16212	Mantle of Pearl	chest	xml	ItemConfigRenderObject			MantleOfPearl.xml		
+16214	Riding Pearl Golem	shoes	xml	ItemConfigRenderObject			RidingPearlGolem.xml		
+16216	Cloak of Chaos	back	xml	ItemConfigRenderObject			CloakofChaos.xml		
+16218	Royal Cloak of Chaos	back	xml	ItemConfigRenderObject			RoyalCloakOfChaos.xml		
+16228	Neptune's Gauntlet	hand	xml	ItemConfigRenderObject			NeptunesGauntlet.xml		
+16230	Noble Phoenix	pants	xml	ItemConfigRenderObject			NoblePhoenix.xml		
+16232	Sharkzooka	hand	xml	ItemConfigRenderObject			Sharkzooka.xml		
+16234	Ultraviolet Crown	hat	xml	ItemConfigRenderObject			UltravioletCrown.xml		
+16236	Whirlpool	shoes	xml	ItemConfigRenderObject			Whirlpool.xml		
+16248	Pop Rebel's Gok-Do	hand	xml	ItemConfigRenderObject			PopRebelsGokDo.xml		
+16258	Immortal Swordfish Sword	hand	xml	ItemConfigRenderObject			ImmortalSwordfishSword.xml		
+16262	Immortal Da Vinci Wings	back	xml	ItemConfigRenderObject			ImmortalDaVinci.xml		
+16268	Riding Robot	back	xml	ItemConfigRenderObject			RidingRobot.xml		
+16270	Royal Riding Robot	back	xml	ItemConfigRenderObject			RoyalRidingRobot.xml		
+16278	Divine Astras	hand	xml	ItemConfigRenderObject			DivineAstras.xml		
+16280	Naga Raja Mantle	chest	xml	ItemConfigRenderObject			NagaRajaMantle.xml		
+16290	Adat Leg Tattoos	shoes	xml	ItemConfigRenderObject			AdatLegTattoos.xml		
+16304	Berserker Claws	hand	xml	ItemConfigRenderObject			BerserkerClaws.xml		
+16306	Royal Berserker Claws	hand	xml	ItemConfigRenderObject			RoyalBerserkerClaws.xml		
+16308	Parade Leader's Baton	hand	code	(new in 5.63)					0x1415db2e8
+16314	Spiezels' Galactic Scarf	chest	xml	ItemConfigRenderObject			SpiezelsGalacticScarf.xml		
+16316	swiftpie's Aura-Mantle	back	xml	ItemConfigRenderObject			swiftpiesAuraMantle.xml		
+16320	Xenoso's Nebulafin Leash	hand	xml	ItemConfigRenderObject			XenososNebulafinLeash.xml		
+16340	Immortal Night Vision Goggles	face	xml	ItemConfigRenderObject			ImmortalNightVisionGoggles.xml		
+16346	Horns of Calamity	hat	item data	GenericAvatarRenderObject				0x1	
+16362	Halo of Autumn Leaves	back	xml	ItemConfigRenderObject			HaloOfAutumnLeaves.xml		
+16364	Mantle of Corn	chest	xml	ItemConfigRenderObject			MantleOfCorn.xml		
+16366	Sheep Chariot	shoes	xml	ItemConfigRenderObject			SheepChariot.xml		
+16386	Domination Armor	shirt	xml	ItemConfigRenderObject			DominationArmor.xml		
+16388	Royal Domination Armor	shirt	xml	ItemConfigRenderObject			RoyalDominationArmor.xml		
+16394	Drape Coat	chest	item data	DefaultOverlayRenderObject				0xd	
+16396	Atom Constructs	hand	xml	ItemConfigRenderObject			AtomConstructs.xml		
+16398	Lightning Nunchucks	hand	xml	ItemConfigRenderObject			LightningNunchucks.xml		
+16400	Mecha Tank	shoes	xml	ItemConfigRenderObject			MechaTank.xml		
+16402	Pariah's Shawl	back	xml	ItemConfigRenderObject			PariahsShawl.xml		
+16404	Super Stingers	back	xml	ItemConfigRenderObject			SuperStingers.xml		
+16408	Winged Hair	hair	xml	ItemConfigRenderObject			WingedHair.xml		
+16428	Immortal Sonic Buster Katana	hand	xml	ItemConfigRenderObject			ImmortalSonicBusterKatana.xml		
+16434	Blades of Athena	hand	xml	ItemConfigRenderObject			BladesOfAthena.xml		
+16436	Helmet of Horrors	face	xml	ItemConfigRenderObject			HelmetOfHorrors.xml		
+16444	Torn Ribbon Wings	back	xml	ItemConfigRenderObject			TornRibbonWings.xml		
+16448	Pop Zombie Face	face	xml	ItemConfigRenderObject			MoonwalkerFace.xml		
+16466	Sad Jester Arms	hand	item data	GenericAvatarRenderObject				0xa000	
+16470	Sad Jester Face	face	item data	GenericAvatarRenderObject				0x1	
+16480	Mighty Beast	shoes	xml	ItemConfigRenderObject			MightyBeast.xml		
+16482	Royal Mighty Beast	shoes	xml	ItemConfigRenderObject			RoyalMightyBeast.xml		
+16490	ashuex's Cool Caren	hat	xml	ItemConfigRenderObject			ashuexsCoolCaren.xml		
+16492	Auino's Puppy	hat	xml	ItemConfigRenderObject			AuinosPuppy.xml		
+16494	Flamin' Hot Rod	shoes	xml	ItemConfigRenderObject			FlaminHotRod.xml		
+16496	Marching Band Drum	hand	xml	ItemConfigRenderObject			MarchingBandDrum.xml		
+16524	Speedy Spender	shoes	xml	ItemConfigRenderObject			SpeedySpender.xml		
+16526	Slayer7's Nevermore	chest	xml	ItemConfigRenderObject			Slayer7sNevermore.xml		
+16548	Majestic Wings	back	xml	ItemConfigRenderObject			MajesticWings.xml		
+16550	Royal Majestic Wings	back	xml	ItemConfigRenderObject			RoyalMajesticWings.xml		
+16572	Cloak of Infinity	back	xml	ItemConfigRenderObject			InfinityCAPE.xml		
+16574	Immortal Growboard	shoes	xml	ItemConfigRenderObject			ImmortalGrowboard.xml		
+16576	Immortal Razor Wings	back	xml	ItemConfigRenderObject			ImmortalRazorWings.xml		
+16578	Immortal Giant Eye Head	hat	xml	ItemConfigRenderObject			ImmortalGiantEyeHead.xml		
+16586	Curse of the Diamond Builder	chest	xml	ItemConfigRenderObject			CurseOfTheDiamondBuilder.xml		
+16588	Frostmourne Sword	hand	xml	ItemConfigRenderObject			FrostmourneSword.xml		
+16590	Frozen Snowflake Wings	back	xml	ItemConfigRenderObject			SnowflakeWings.xml		
+16608	iCZE's Cryvern	back	xml	ItemConfigRenderObject			iCZEsCryvern.xml		
+16610	turlos' Roseloop	hand	xml	ItemConfigRenderObject			turlosRoseloop.xml		

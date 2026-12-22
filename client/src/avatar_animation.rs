@@ -48,6 +48,8 @@ impl Default for Medium {
 pub struct PlayerAnimation {
     pub state: AnimationState,
     pub medium: Medium,
+    /// An open parasol is in the hand.
+    pub hand_open: bool,
     /// Native render-relative +12b4/+12bc, not sprite-frame counters.
     pub bob: [f32; 2],
     /// Native render-relative +12c4/+12c8, degrees.
@@ -398,7 +400,7 @@ impl PlayerAnimation {
         let (target, rate) = if vy >= 0.0 {
             self.body_frame = 2;
             self.targets = [-2.0; 2];
-            (330.0, 200.0)
+            (crate::clothing_effects::falling_arm(self.hand_open), 200.0)
         } else {
             self.body_frame = 1;
             self.targets = [1.0; 2];
