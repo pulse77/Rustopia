@@ -73,16 +73,30 @@ you find one, and delete it when it is fixed.
   (`network/session.rs`) and the clock and score are drawn; not compared with the running original.
 - **Steam machines:** the moving frames of spikes 3772, revolver 3496, launcher 3498 and engine
   3558 (5.43 WorldRenderer.c 20011-20260) are not drawn.
-- **Fishing (server note):** `tick_fishing` in `server/src/side_systems.hpp` cancels a cast without
-  sending fishing event 2, unlike `stop_fishing`, so the client keeps its fishing pose. Check
-  against `QuitFishing` @007c3ae0 of the reference server.
 - **Super Duper Broadcast:** shown in the console and as a dialog with a visit button. Missing: the
   swear filter and emoticon codes. Server note: 5.63 (14055c8e0) reads the visit flag from the
   second value, but `sdb_send` in `server/src/late_features.hpp` sends an empty string there and the
   flag third, so on our server the visit button never shows.
-- **Machines and display tiles** (from searching the client source): the tile data of mannequins, portraits, crystals, Xenonite, fish
-  tanks, Forges, Steam Organs and Battle Pet Cages is parsed, but their contents (clothes, faces,
-  cluster colours, fish, heat label, organ notes) are not drawn or played.
+- **Machines and display tiles:** mannequins (all special bodies and stands), portraits, crystal
+  colours and the Chi Harmonizer frame, fish mounts, Forge glow, Display Block items, item
+  suckers, auto-action blocks, the Art Canvas, fish tanks and Fishgotchi are drawn
+  (`tile_figures.rs`, `tile_contents.rs`, `fish_tank.rs`). Still missing or uncertain:
+  - mannequin sparkles (particle 0x5e8 on item 13000, the XML particles of 15498 and 15820), the
+    clothing height offset (`GetClotingAvatarOffset`) and the neck flag of item 0x28ac; the two
+    XML mannequins are hard-coded, not read from their XML files;
+  - in portraits the back hat, back hair, accoutrements, role skin, character flags, the text for
+    hat 12958 and haunted portrait eyes;
+  - most of `DrawObject`'s per-item special cases; its 10 degree tilt and 0.7 opacity are from
+    5.43 only;
+  - from 5.43 only, unverified in 5.63: the 32x16 severed head cell, the shiny bare-foot cell and
+    the two shoes that ignore `NO_FEET`;
+  - also from 5.43 only: the fish tank update rules (when a tank resets, the level effect) and
+    the Fishgotchi field order. Tile changes are noticed by a 0.1 s scan, and premultiplied
+    blending is not used;
+  - the pet or item icon in a Battle Pet Cage (item 3548), which 5.43 `DrawTile` draws
+    (unverified in 5.63);
+  - no heat label is drawn (none was found in 5.43 `DrawTile` either);
+  - not compared with the running original.
 - **Balloon Warz:** `OnFactionDataChanged` is stored per avatar (`network/social.rs`), but no
   balloon tint is drawn. Game update 36 (balloon splash) becomes `OnParticleEffectV2`, which is
   only stored, so no splash is drawn.

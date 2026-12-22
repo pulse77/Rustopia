@@ -23,19 +23,19 @@ Generated 2026-12-21 from the matches in `docs/evidence/5.43-names/`. Static dat
   left out.
 - **7,095 have a 5.63 match.** Entries ending in `?` in the TSV are medium-confidence matches,
   which were not applied in Ghidra.
-- **454 are cited by the Rust client, across 87 classes.** The most cited are
+- **475 are cited by the Rust client, across 89 classes.** The most cited are
   `WorldRenderer::DrawTile`, `GenericDialogMenuAddScrollContent`,
   `LevelTouchComponent::HandleTouchAtWorldCoordinates` and `Tile::IsCollidable`.
   - `NetAvatar`: 65 of 227 cited.
   - `GameLogicComponent`: 24 of 242.
-  - `Tile`: 18 of 129.
-  - `WorldRenderer`: 15 of 91.
-- **Reviewed status** (rows in `coverage.tsv`): 416 covered, 328 partial, 596 missing, 188 n/a.
+  - `Tile`: 19 of 129.
+  - `WorldRenderer`: 16 of 91.
+- **Reviewed status** (rows in `coverage.tsv`): 431 covered, 338 partial, 591 missing, 188 n/a.
   The other rows are not reviewed.
-- **251 citations do not resolve.**
+- **254 citations do not resolve.**
   - 74 are addresses with no version marker.
   - 18 are 5.62 addresses; no 5.62 name map exists.
-  - 111 are in functions that have no name in any build.
+  - 114 are in functions that have no name in any build.
   - 36 point at data (no function there).
   - 12 are 5.43 addresses outside the game functions.
 

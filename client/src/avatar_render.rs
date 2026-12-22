@@ -142,6 +142,42 @@ pub(crate) fn tints(player: &Player) -> Tints {
     Tints { skin, other }
 }
 
+/// What AvatarRenderData's `m_bodyOverrideType` and `m_renderObjectFlags` change: other body
+/// sheets (CheckSkinSurfaces and friends, 5.43 140a6dc10) and hidden parts. RenderPortrait
+/// (5.63 `14041b0a0`) is the head alone. The default is an ordinary avatar.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Body {
+    pub head: &'static str,
+    pub arm: &'static str,
+    pub leg: &'static str,
+    /// Sheet, column and row pair of the bare feet; `None` uses the item 250 sheet.
+    pub feet: Option<(&'static str, [u32; 2])>,
+    pub flags: u32,
+    /// Portrait mode, with the scale it will be drawn at.
+    pub portrait: Option<f32>,
+}
+impl Body {
+    /// eRenderObjectFlags.
+    pub const NO_FEET: u32 = 1;
+    pub const NO_LEGS: u32 = 2;
+    pub const NO_FACE: u32 = 8;
+    fn hides(&self, flag: u32) -> bool {
+        self.flags & flag != 0
+    }
+}
+impl Default for Body {
+    fn default() -> Self {
+        Self {
+            head: "game/player_head.rttex",
+            arm: "game/player_arm.rttex",
+            leg: "game/player_extraleg.rttex",
+            feet: None,
+            flags: 0,
+            portrait: None,
+        }
+    }
+}
+
 #[cfg(test)]
 fn layers<'a>(
     player: &Player,
@@ -169,12 +205,24 @@ fn facepalm_keeps_size(hand: u16) -> bool {
     matches!(hand, 1570 | 1710 | 10526 | 1712 | 2890 | 6308 | 4278 | 4644 | 6044 | 7246 | 7996)
 }
 
+#[cfg(test)]
 fn outfit_layers<'a>(
     player: &Player,
     db: &'a ItemDatabase,
     offset: [f32; 2],
     shadow: bool,
     ms: u64,
+) -> Vec<Layer<'a>> {
+    figure_layers(player, db, offset, shadow, ms, &Body::default())
+}
+
+pub(crate) fn figure_layers<'a>(
+    player: &Player,
+    db: &'a ItemDatabase,
+    offset: [f32; 2],
+    shadow: bool,
+    ms: u64,
+    look: &Body,
 ) -> Vec<Layer<'a>> {
     if player.dead && player.pose.death_time > 1. {
         return Vec::new();
@@ -273,7 +321,7 @@ fn outfit_layers<'a>(
         let anchor = arm.anchor;
         let angle = arm.angle;
         let scale = arm.scale;
-        let ordinary = arm.asset == "game/player_arm.rttex";
+        let ordinary = arm.asset == look.arm;
         result.push(arm);
         let id = player.looks()[1] as usize;
         if shadow || !ordinary || id == 0 {
@@ -307,12 +355,22 @@ fn outfit_layers<'a>(
             }
         }
     };
+    if let Some(scale) = look.portrait {
+        // RenderPortrait: face items 4260 and 4288 replace the whole head, 6 px up at any scale.
+        if matches!(player.looks()[4], 0x10a4 | 0x10c0) {
+            if let Some(mut mask) = wearable(4) {
+                mask.anchor[1] -= 6. / scale;
+                result.push(mask);
+            }
+            return result;
+        }
+    }
     let shirt = worn(db, player.looks()[1]);
     // TILE_VISUAL_EFFECT_NO_ARMS (8): 5.63 Render `140403413` skips RenderFrontArm.
-    let no_arms = shirt.is_some_and(|item| item.visual_effect == 8);
+    let no_arms = look.portrait.is_some() || shirt.is_some_and(|item| item.visual_effect == 8);
     result.extend(wearable(6));
     let mut arm = Layer::base(
-        "game/player_arm.rttex",
+        look.arm,
         [6, 10],
         [center + 8. - 16. * f, bottom - 14.],
         5,
@@ -365,7 +423,8 @@ fn outfit_layers<'a>(
     // not for a dab unless holding an instrument, and not under a NO_ARMS shirt unless the
     // avatar builds or punches (Rust only models the ordinary punch, which shows it).
     let dab_only = emote == Some(Emote::Dab);
-    let behind = !matches!(emote, Some(Emote::Smh | Emote::Fold))
+    let behind = look.portrait.is_none()
+        && !matches!(emote, Some(Emote::Smh | Emote::Fold))
         && !(dab_only && !holds_instrument(hand_id))
         && (!no_arms || building || punching);
     // 1400efe28: folding and dabbing cross this arm over the chest.
@@ -381,20 +440,25 @@ fn outfit_layers<'a>(
     }
     // 1400e60c8 selects the exposed skin by shirt and pants presence.
     let mut body = Layer::base(
-        "game/player_head.rttex",
+        look.head,
         [32, 32],
         [center, bottom],
         2,
         skin,
     );
     body.cell[0] = u32::from(player.looks()[1] != 0) | (u32::from(player.looks()[2] != 0) << 1);
+    if look.portrait.is_some() {
+        // The severed head is a 32x16 cell whose bottom is 16 px above the baseline.
+        body = Layer::base("game/player_severedhead.rttex", [32, 16], [center, bottom - 16.], 2, skin);
+    }
     result.push(body);
+    let legs = look.portrait.is_none() && !look.hides(Body::NO_LEGS);
     for (i, bob) in [player.pose.bob[1], player.pose.bob[0]]
         .into_iter()
         .enumerate()
     {
         let height = bob + 2.;
-        if height <= 0. {
+        if height <= 0. || !legs {
             continue;
         }
         let x = if i == 0 {
@@ -403,7 +467,7 @@ fn outfit_layers<'a>(
             center - 8. * f
         };
         let mut leg = Layer::base(
-            "game/player_extraleg.rttex",
+            look.leg,
             [8, 16],
             [x, bottom - 4.],
             0,
@@ -444,7 +508,9 @@ fn outfit_layers<'a>(
             other,
             player.pose.appearance.pupil_color(),
         ];
-        for (asset, colour) in sheets.into_iter().zip(colours) {
+        // NO_FACE (5.43 AR:10015) skips these three and keeps the skin-coloured lines below.
+        let eyes = if look.hides(Body::NO_FACE) { 0 } else { 3 };
+        for (asset, colour) in sheets.into_iter().zip(colours).take(eyes) {
             let mut face = Layer::base(asset, [32, 32], face_at, 2, color(colour));
             face.cell = cell;
             result.push(face);
@@ -468,7 +534,11 @@ fn outfit_layers<'a>(
     }
     // Native zero-footwear: texture250 + metadata832. Paired feet share a column;
     // the two rows select right/left bare feet. Adjacent columns are DIFFERENT shoes.
-    let push_shoes = |result: &mut Vec<Layer<'a>>| if let Some(mut shoe) = wearable(3) {
+    // NO_FEET hides worn shoes as well, except the two of ItemIgnoresNoFeetFlag.
+    let feet = look.portrait.is_none()
+        && (!look.hides(Body::NO_FEET) || matches!(player.looks()[3], 0x23b0 | 0x23b2));
+    let push_shoes = |result: &mut Vec<Layer<'a>>| if !feet {
+    } else if let Some(mut shoe) = wearable(3) {
         // 5.43 RenderFoot AR:15344: the team shoes 1812..=1820 take the team's own pair.
         let team = player.extra.battle.team;
         if (1812..=1820).contains(&player.looks()[3])
@@ -486,6 +556,12 @@ fn outfit_layers<'a>(
                 shoe.tint,
             );
             foot.cell = [shoe.cell[0], shoe.cell[1] * 2 + 1 - i as u32];
+            result.push(foot);
+        }
+    } else if let Some((asset, [column, pair])) = look.feet {
+        for i in 0..2 {
+            let mut foot = Layer::base(asset, [32, 32], [center, bottom + player.pose.bob[i]], 2, skin);
+            foot.cell = [column, pair * 2 + 1 - i as u32];
             result.push(foot);
         }
     } else if let (Some(texture), Some(metadata)) = (db.records.get(250), db.records.get(832)) {
@@ -516,7 +592,9 @@ fn outfit_layers<'a>(
     if !shoes_in_front {
         push_shoes(&mut result);
     }
-    result.extend(wearable(2));
+    if legs {
+        result.extend(wearable(2));
+    }
     if shoes_in_front {
         push_shoes(&mut result);
     }
@@ -548,14 +626,22 @@ fn outfit_layers<'a>(
     } else {
         i32::from(hair_over_face)
     };
+    // RenderPortrait lowers face item 0x2dc8 (not above the hat) and hat 0x2a34 by 10 px.
+    let lowered = |slot: usize, id: u16| {
+        let mut layer = wearable(slot)?;
+        if look.portrait.is_some() && player.looks()[slot] == id {
+            layer.anchor[1] += 10.;
+        }
+        Some(layer)
+    };
     if face_order == 0 {
-        result.extend(wearable(4));
+        result.extend(lowered(4, 0x2dc8));
     }
     colorize(&mut result, 7, wearable(7));
     if face_order == 1 {
-        result.extend(wearable(4));
+        result.extend(lowered(4, 0x2dc8));
     }
-    result.extend(wearable(0));
+    result.extend(lowered(0, 0x2a34));
     if face_order == 2 {
         result.extend(wearable(4));
     }
@@ -570,7 +656,7 @@ fn outfit_layers<'a>(
         // 5.43 RenderFrontArm AR:10619: the shoulder root, before shrug or fold moves the arm.
         let root = [center - 7. + 14. * f, bottom - 14.];
         let mut arm = Layer::base(
-            "game/player_arm.rttex",
+            look.arm,
             [6, 10],
             [root[0] + inward, root[1] + raise],
             5,
@@ -745,7 +831,7 @@ pub fn draw_pass(
     time: std::time::Duration,
 ) {
     if !shadow {
-        return draw_layers(c, textures, camera, player, db, false, time, 1.);
+        return draw_layers(c, textures, camera, player, db, false, time, 1., &Body::default());
     }
     // Native frames show one even tone where limbs overlap: the silhouette is blended
     // once, at half opacity. Draw it solid on white, then darken the saved background.
@@ -763,7 +849,7 @@ pub fn draw_pass(
     for row in &rows {
         c.pixels[row.clone()].fill(255);
     }
-    draw_layers(c, textures, camera, player, db, true, time, 1.);
+    draw_layers(c, textures, camera, player, db, true, time, 1., &Body::default());
     for (row, old) in rows.into_iter().zip(saved.chunks_exact((x1 - x0) * 4)) {
         for (pixel, old) in c.pixels[row].chunks_exact_mut(4).zip(old.chunks_exact(4)) {
             let keep = 255 * 255 - 128 * (255 - u32::from(pixel[0]));
@@ -789,7 +875,22 @@ pub(crate) fn draw_copy(
 ) {
     let mut copy = player.clone();
     copy.position = [feet[0] - player.size[0] * 0.5, feet[1] - player.size[1]];
-    draw_layers(c, textures, camera, &copy, db, false, time, scale);
+    draw_layers(c, textures, camera, &copy, db, false, time, scale, &Body::default());
+}
+
+/// A mannequin or portrait standing at its own position, with a replaced body.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw_figure(
+    c: &mut Canvas,
+    textures: &HashMap<String, TextureData>,
+    camera: &Camera,
+    figure: &Player,
+    db: &ItemDatabase,
+    scale: f32,
+    body: &Body,
+    time: std::time::Duration,
+) {
+    draw_layers(c, textures, camera, figure, db, false, time, scale, body);
 }
 
 /// `scale` shrinks the whole avatar toward its feet.
@@ -803,10 +904,11 @@ fn draw_layers(
     shadow: bool,
     time: std::time::Duration,
     scale: f32,
+    body: &Body,
 ) {
     let feet = [player.position[0] + player.size[0] * 0.5, player.position[1] + player.size[1]];
     let offset = if shadow { [-4., 4.] } else { [0., 0.] };
-    for layer in outfit_layers(player, db, offset, shadow, time.as_millis() as u64) {
+    for layer in figure_layers(player, db, offset, shadow, time.as_millis() as u64, body) {
         let mut layer = layer;
         if scale != 1. {
             layer.anchor = std::array::from_fn(|i| feet[i] + (layer.anchor[i] - feet[i]) * scale);

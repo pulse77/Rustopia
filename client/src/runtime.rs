@@ -2736,6 +2736,7 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
             } else {
                 client.scene_revision = connection.session.scene_revision;
                 if entering {
+                    client.world_renderer.fish.clear();
                     client.inventory_page = 0;
                     client.hud = Default::default();
                 }
@@ -3902,7 +3903,7 @@ fn draw(
         client.hud.authenticated = client.auth_account_mode && client.auth.state.is_authenticated();
         // Split the resource borrow so weather can step beside the session.
         let client = &mut *client;
-        if let Some(connection) = &client.connection {
+        if let Some(connection) = &mut client.connection {
             if let (Some(world), Some(items)) =
                 (&connection.session.world, &connection.session.items)
             {
@@ -3919,6 +3920,10 @@ fn draw(
                     &client.hud,
                 );
                 client.world_renderer.advance_sky(dt, detail, world, &camera, size);
+                client.world_renderer.fish.advance(dt, world, items);
+                for at in client.world_renderer.fish.take_level_ups() {
+                    connection.session.avatars.effects.native.add(0x2e, at, Default::default());
+                }
                 let camera = client.world_renderer.draw_with_hud(
                     &mut frame.canvas,
                     &client.resources,

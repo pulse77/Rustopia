@@ -190,7 +190,55 @@ pub(super) fn consume(
     Ok(())
 }
 
+/// The avatar stored in a mannequin (kind 14) or portrait (kind 48).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Look {
+    /// Hat, shirt, pants, shoes, face, hand, back, hair and neck.
+    pub clothes: [u16; 9],
+    /// m_timer: the hair dye.
+    pub dye: u32,
+    /// Mannequins do not store one: DrawTile sets it by item.
+    pub skin: u32,
+    /// m_otherData of a portrait: 0 is empty, otherwise the emotion + 1.
+    pub picture: i32,
+    /// m_growth of a portrait, used as its character flags; none of them are drawn yet.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub growth: u32,
+}
+
 impl TileExtra {
+    /// 5.63 TileExtra::Serialize 1406adc70, cases 0xd and 0x2f.
+    pub(crate) fn look(&self) -> Option<Look> {
+        let Self::Known { kind, bytes } = self else {
+            return None;
+        };
+        let start = text_end(bytes, 0)?;
+        let id = |at: usize| Some(u16::from_le_bytes(bytes.get(at..at + 2)?.try_into().ok()?));
+        let mut clothes = [0; 9];
+        match kind {
+            14 => {
+                // Text, flags u8, timer, then the nine clothes.
+                for (slot, cloth) in clothes.iter_mut().enumerate() {
+                    *cloth = id(start + 5 + 2 * slot)?;
+                }
+                Some(Look { clothes, dye: word(bytes, start + 1)?, skin: 0xe6e6_e6ff, picture: 0, growth: 0 })
+            }
+            48 => {
+                // Text, otherData, growth, timer, skin, then face, hat and hair.
+                clothes[4] = id(start + 16)?;
+                clothes[0] = id(start + 18)?;
+                clothes[7] = id(start + 20)?;
+                Some(Look {
+                    clothes,
+                    dye: word(bytes, start + 8)?,
+                    skin: word(bytes, start + 12)?,
+                    picture: word(bytes, start)? as i32,
+                    growth: word(bytes, start + 4)?,
+                })
+            }
+            _ => None,
+        }
+    }
     /// Length and byte order are validated before exposing any embedded item ID.
     pub fn displayed_items(&self) -> [u16; 4] {
         let mut ids = [0; 4];
@@ -223,16 +271,11 @@ impl TileExtra {
         let Self::Known { kind, bytes } = self else {
             return None;
         };
-        let start = match kind {
-            14 => 7 + usize::from(u16::from_le_bytes(bytes.get(..2)?.try_into().ok()?)),
-            19 => 0,
-            _ => return None,
-        };
+        if *kind != 19 {
+            return Some(self.look()?.clothes);
+        }
         let mut ids = [0; 9];
-        for (id, word) in ids
-            .iter_mut()
-            .zip(bytes.get(start..start + 18)?.chunks_exact(2))
-        {
+        for (id, word) in ids.iter_mut().zip(bytes.get(..18)?.chunks_exact(2)) {
             *id = u16::from_le_bytes(word.try_into().unwrap());
         }
         Some(ids)

@@ -46,14 +46,14 @@ avatar_movement_563_tests.rs	99	gravity_well_pull_strength_and_multipliers	unkno
 avatar_movement_563_tests.rs	102	gravity_well_pull_strength_and_multipliers	unknown	0x14152ab40	version not stated
 avatar_render.rs	12	-	5.63	0x1415ef720	no function
 avatar_render.rs	12	-	5.63	0x1415ef7a8	no function
-avatar_render.rs	204	outfit_layers	2.994	0x1400eb55c	FUN_1400eb55c
-avatar_render.rs	270	outfit_layers	unknown	0x1400e0e6c	version not stated
-avatar_render.rs	270	outfit_layers	unknown	0x1400e4a9c	version not stated
-avatar_render.rs	271	outfit_layers	unknown	0x14027d68c	version not stated
-avatar_render.rs	336	outfit_layers	unknown	0x1400e4a9c	version not stated
-avatar_render.rs	371	outfit_layers	unknown	0x1400efe28	version not stated
-avatar_render.rs	382	outfit_layers	unknown	0x1400e60c8	version not stated
-avatar_render.rs	424	outfit_layers	unknown	0x1400e6794	version not stated
+avatar_render.rs	252	figure_layers	2.994	0x1400eb55c	FUN_1400eb55c
+avatar_render.rs	318	figure_layers	unknown	0x1400e0e6c	version not stated
+avatar_render.rs	318	figure_layers	unknown	0x1400e4a9c	version not stated
+avatar_render.rs	319	figure_layers	unknown	0x14027d68c	version not stated
+avatar_render.rs	394	figure_layers	unknown	0x1400e4a9c	version not stated
+avatar_render.rs	430	figure_layers	unknown	0x1400efe28	version not stated
+avatar_render.rs	441	figure_layers	unknown	0x1400e60c8	version not stated
+avatar_render.rs	488	figure_layers	unknown	0x1400e6794	version not stated
 dialog.rs	16	-	5.63	0x140734970	FUN_140734970
 dialog.rs	271	link_packet	5.43	0x140744dee	not a game function
 dialog.rs	748	parse_with_items	5.63	0x1415fbfda	no function
@@ -196,7 +196,7 @@ runtime.rs	673	-	2.994	0x1401fc524	FUN_1401fc524
 runtime.rs	1126	prelogin_step	5.63	0x140b334c0	FUN_140b334c0
 runtime.rs	1602	action	5.63	0x140b39f7d	FUN_140b39ed0
 runtime.rs	1608	action	5.63	0x140b393ed	FUN_140b39340
-runtime.rs	2950	move_players	5.63	0x140563e90	FUN_140563e90
+runtime.rs	2951	move_players	5.63	0x140563e90	FUN_140563e90
 save.rs	1	-	2.994	0x14006ab4c	FUN_14006ab4c
 save.rs	196	apply_play	5.63	0x14039b5e0	FUN_14039b5e0
 save.rs	196	apply_play	5.63	0x14039b680	FUN_14039b680
@@ -220,6 +220,9 @@ sound.rs	385	update	5.63	0x140ab6710	FUN_140ab6610
 swimming.rs	52	land	5.62	0x140b06b40	no 5.62 name map
 swimming.rs	65	enter_water	5.63	0x141b14790	no function
 swimming.rs	147	climbs	5.62	0x140b01f10	no 5.62 name map
+tile_contents.rs	104	hsv	5.63	0x14046c1a0	FUN_14046c1a0
+tile_contents.rs	124	crystal_color	5.63	0x140457520	FUN_140457520
+tile_contents.rs	208	mount_offset	5.63	0x14047c280	FUN_14047c280
 tile_prompt.rs	17	vending	5.63	0x1415f6f48	no function
 tile_visuals.rs	169	rainbow_color	5.63	0x14046c1a0	FUN_14046c1a0
 tile_visuals.rs	176	rainbow_color	5.63	0x14046c1a0	FUN_14046c1a0
@@ -247,7 +250,7 @@ world_hud.rs	1334	packet_40_offers_an_item_to_the_first_empty_slot_except_clothe
 world_snapshot.rs	7	-	5.63	0x140abc290	FUN_140abc290
 world_snapshot.rs	7	-	5.63	0x140abc3f0	FUN_140abc3f0
 world_view.rs	97	wrench_marker_indices	unknown	0x1402761e4	version not stated
-world_view.rs	1433	default	5.63	0x140abab80	FUN_140ab9cb0
-world_view.rs	1447	rand	5.63	0x14128e780	FUN_14128e740
-world_view.rs	2232	draw_with_hud	unknown	0x1402aeac8	version not stated
-world_view.rs	2631	draw_with_hud	5.63	0x140a0cee0	FUN_140a0cee0
+world_view.rs	1434	default	5.63	0x140abab80	FUN_140ab9cb0
+world_view.rs	1448	rand	5.63	0x14128e780	FUN_14128e740
+world_view.rs	2198	draw_with_hud	unknown	0x1402aeac8	version not stated
+world_view.rs	2655	draw_with_hud	5.63	0x140a0cee0	FUN_140a0cee0

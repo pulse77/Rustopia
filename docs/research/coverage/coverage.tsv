@@ -530,7 +530,7 @@
 (free)	FindSITargetTypeInstance	0x1418d7560				0		
 (free)	FindVITargetTypeInstance	0x1418d7698	0x14120151c?	0x1402cc10c?		0		
 (free)	FireAchievement	0x140c16480				0		
-(free)	FishMaxSize	0x140e742f0	0x140836650?	0x14015e664?	partial	1	special_prompts.rs:238 oven	5.43 0x140e742f0 / 5.63 0x140836650?: value helper used by the citing Rust code (1 citations); its feature (fishing / points) is otherwise a missing subsystem (review 2026-12-21, static, by citation)
+(free)	FishMaxSize	0x140e742f0	0x140836650?	0x14015e664?	covered	3	fish_tank.rs:119 max_size; special_prompts.rs:238 oven	fish_tank.rs max_size (review 2026-12-22, offline tests; not compared with the running original)
 (free)	FixedFrameRate	0x1407e0d60				0		
 (free)	FlashOnceEntity	0x1411fd0b0				0		
 (free)	FlashStartEntity	0x1411fd500				0		
@@ -661,7 +661,7 @@
 (free)	GetForceAspectRatioWhenResizing	0x140aad360				0		
 (free)	GetForcedOrientation	0x141292370				0		
 (free)	GetFract	0x141285680	0x140cffe80			0		
-(free)	GetFramesFromAchievementID	0x140aa3640	0x140438090	0x1402368b4?	cited	2	world_view.rs:1333 achievement_cell	
+(free)	GetFramesFromAchievementID	0x140aa3640	0x140438090	0x1402368b4?	cited	2	world_view.rs:1334 achievement_cell	
 (free)	GetFramesFromItemInfo	0x140aa3670	0x140438280?		covered	5	tile_visuals.rs:196 icon_frame; tile_visuals.rs:873 world_frame; tile_visuals.rs:1766 icon_frame_applies_storage_shoe_and_offhand_rules	5.43 0x140aa3670 / 5.63 0x140438280?: ported in the citing Rust code (5 citations), whose comment carries the native address (review 2026-12-21, static, by citation)
 (free)	GetFreeMemory	0x140c17120	0x1405b9ea0?	0x14009ffe8?		0		
 (free)	GetFullPathNameW	0x14188f60c				0		
@@ -732,7 +732,7 @@
 (free)	GetMacAddress	0x140c173d0				0		
 (free)	GetMarketID	0x140aad370				0		
 (free)	GetMaxCommandsInRobot	0x140c94db0				0		
-(free)	GetMaxSuckerItemCount	0x140c94e90	0x140663140			0		
+(free)	GetMaxSuckerItemCount	0x140c94e90	0x140663140		covered	2	tile_contents.rs:364 max_sucked	tile_contents.rs max_sucked (review 2026-12-22, offline tests; not compared with the running original)
 (free)	GetMediumFontScale	0x140d96bd0				0		
 (free)	GetMessageManager	0x140a07ba0	0x140395740?	0x1400a2098?		0		
 (free)	GetMessageTypeFromPacket	0x140cb03b0	0x14067e440	0x1402850c0		0		
@@ -983,9 +983,9 @@
 (free)	IsEntityBobbing	0x1411ffbc0				0		
 (free)	IsEven	0x14128d850	0x140d09570?			0		
 (free)	IsFertileSoilBlock	0x140c99220	0x140668a50?	0x14027d1d8?		0		
-(free)	IsFishPort	0x140c99230	0x140668a60?	0x14027beb4?	cited	2	interaction.rs:117 touch	
+(free)	IsFishPort	0x140c99230	0x140668a60?	0x14027beb4?	covered	4	fish_tank.rs:18 -; interaction.rs:117 touch	fish_tank.rs is_port (review 2026-12-22, offline tests; not compared with the running original)
 (free)	IsFishingRod	0x140c99250	0x140668a80	0x14027c864?	missing	0		used by RenderFrontArm to draw the fishing line, which avatar_render.rs does not draw (review 2026-12-21, static)
-(free)	IsForeground	0x140c992b0	0x140668ae0?		covered	3	avatar_render.rs:512 outfit_layers; avatar_render.rs:1053 clothing_layers_follow_543_order	5.43 0x140c992b0 / 5.63 0x140668ae0?: ported in the citing Rust code (3 citations), whose comment carries the native address (review 2026-12-21, static, by citation)
+(free)	IsForeground	0x140c992b0	0x140668ae0?		covered	3	avatar_render.rs:588 figure_layers; avatar_render.rs:1155 clothing_layers_follow_543_order	5.43 0x140c992b0 / 5.63 0x140668ae0?: ported in the citing Rust code (3 citations), whose comment carries the native address (review 2026-12-21, static, by citation)
 (free)	IsFossilRock	0x140c99330	0x140668b50			0		
 (free)	IsFuelPack	0x140c99380	0x140668ba0	0x14027c6f4	cited	2	interaction.rs:81 missing_pack	
 (free)	IsGhostCaptureItem	0x140c993c0				0		
@@ -1061,7 +1061,7 @@
 (free)	IsWorthTracking	0x140c9b6e0	0x14066aa60	0x14027c0cc		0		
 (free)	Is_bad_exception_allowed	0x1418db930	0x141205808?			0		
 (free)	ItemIDFromSymbol	0x140c752d0				0		
-(free)	ItemIgnoresNoFeetFlag	0x140c9c8b0	0x14066bc70?			0		
+(free)	ItemIgnoresNoFeetFlag	0x140c9c8b0	0x14066bc70?		covered	1	avatar_render.rs:537 figure_layers	avatar_render.rs figure_layers (review 2026-12-22, offline tests; not compared with the running original)
 (free)	ItemPickMenuOnLegendInput	0x140dce370				0		
 (free)	ItemPickMenuOnSelect	0x140dce5a0	0x14077b070			0		
 (free)	ItemPickOnPlayerClicked	0x140dce820				0		
@@ -1704,7 +1704,7 @@
 (free)	RemoveTrailingBackslash	0x14128efe0				0		
 (free)	RenderChannelRectsBackground	0x1409fc780	0x1403884d0			0		
 (free)	RenderChannelRectsTiles	0x1409fcae0	0x140388850?			0		
-(free)	RenderGUIItem	0x140aa3950	0x1404383a0	0x140234710	covered	12	tile_visuals.rs:57 draw_icon_tinted; tile_visuals.rs:125 icon_source; tile_visuals.rs:196 icon_frame; tile_visuals.rs:197 icon_frame; tile_visuals.rs:199 icon_frame; tile_visuals.rs:200 icon_frame	5.43 0x140aa3950 / 5.63 0x1404383a0: ported in the citing Rust code (12 citations), whose comment carries the native address (review 2026-12-21, static, by citation)
+(free)	RenderGUIItem	0x140aa3950	0x1404383a0	0x140234710	covered	13	tile_contents.rs:241 icon; tile_visuals.rs:57 draw_icon_tinted; tile_visuals.rs:125 icon_source; tile_visuals.rs:196 icon_frame; tile_visuals.rs:197 icon_frame; tile_visuals.rs:199 icon_frame	5.43 0x140aa3950 / 5.63 0x1404383a0: ported in the citing Rust code (12 citations), whose comment carries the native address (review 2026-12-21, static, by citation)
 (free)	RenderGUIItem_AdditionalIcon	0x140aa5b60	0x14043a760			0		
 (free)	RenderMetricsBackground	0x1409fced0				0		
 (free)	RenderSingleChannelRectBackground	0x1409fcee0	0x140388c80			0		
@@ -1885,9 +1885,9 @@
 (free)	ShowSubscriptionServices	0x1412094b0				0		
 (free)	ShowTextMessage	0x1412094c0	0x140c7c690?	0x140031648?		0		
 (free)	ShowTimer	0x140dc2d70	0x14076f520?			0		
-(free)	SinGamePulseByMS	0x141292f30	0x140d0f9c0?	0x1400904a4	cited	1	world_view.rs:1316 glow_copies	
-(free)	SinPulseByCustomTimerMS	0x141292f80	0x140d0fa00	0x140091658?	cited	2	world_view.rs:1287 sin_pulse_custom	
-(free)	SinPulseByMS	0x141292fb0	0x140d0fa30?	0x14009045c?	covered	8	world_view.rs:124 sin_pulse_by_ms; world_view.rs:606 fire_overlay_follows_543_drawwater; world_view.rs:1280 wavy_offset; world_view.rs:1281 wavy_offset; world_view.rs:1392 pulse_layer; world_view.rs:2354 draw_with_hud	5.43 0x141292fb0 / 5.63 0x140d0fa30?: ported in the citing Rust code (5 citations), whose comment carries the native address (review 2026-12-21, static, by citation)
+(free)	SinGamePulseByMS	0x141292f30	0x140d0f9c0?	0x1400904a4	cited	1	world_view.rs:1317 glow_copies	
+(free)	SinPulseByCustomTimerMS	0x141292f80	0x140d0fa00	0x140091658?	cited	2	world_view.rs:1288 sin_pulse_custom	
+(free)	SinPulseByMS	0x141292fb0	0x140d0fa30?	0x14009045c?	covered	8	world_view.rs:124 sin_pulse_by_ms; world_view.rs:606 fire_overlay_follows_543_drawwater; world_view.rs:1281 wavy_offset; world_view.rs:1282 wavy_offset; world_view.rs:1393 pulse_layer; world_view.rs:2370 draw_with_hud	5.43 0x141292fb0 / 5.63 0x140d0fa30?: ported in the citing Rust code (5 citations), whose comment carries the native address (review 2026-12-21, static, by citation)
 (free)	SinToZeroToOneRange	0x141292ff0	0x140d0fa70?			0		
 (free)	Sleep	0x14188f432				0		
 (free)	SleepEx	0x14188f4ec				0		
@@ -1978,7 +1978,7 @@
 (free)	TrimRight	0x141290040	0x140d0c6c0?			0		
 (free)	TruncateString	0x141290220				0		
 (free)	TryAcquireSRWLockExclusive	0x141af2cba				0		
-(free)	TurnAngleToward_Degrees	0x1412872e0	0x140d01b90	0x14008bba4?		0		
+(free)	TurnAngleToward_Degrees	0x1412872e0	0x140d01b90	0x14008bba4?	cited	4	fish_tank.rs:139 turn_toward; tile_contents.rs:88 turn_halfway	
 (free)	TurnSoundBackOnIfNeeded	0x140e09530	0x1407b86e0?	0x140224bdc?		0		
 (free)	TypeMatchHelper<__FrameHandler3>	0x1418da050	0x141203f50			0		
 (free)	TypeMatchHelper<__FrameHandler4>	0x1418da190	0x141204070?			0		
@@ -4238,7 +4238,7 @@ AvatarRenderData	CalculateChairPos	0x140a28c00	0x1403b7b80		missing	0		5.43 0x14
 AvatarRenderData	CalculateDefaultHandSpotRoot	0x140a28ef0	0x1403b7e70		missing	0		5.43 0x140a28ef0 / 5.63 0x1403b7e70: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderData	CalculateDesireDuplicatedPetPosition	0x140a28f40	0x1403b7ec0?		missing	0		5.43 0x140a28f40 / 5.63 0x1403b7ec0?: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderData	CalculateDuplicatedPetPosition	0x140a28f80	0x1403b7f00?	0x1400b9064?	partial	1	pets.rs:752 follow_twin	client/src/pets.rs follow_twin: the copy walks the owner's delayed steps; its climbing hand spot is approximate and a new twin starts in place
-AvatarRenderData	CalculateRenderFrontArmHandSpotForLongHandItem	0x140a29070	0x1403b7ff0		partial	2	avatar_render.rs:660 held_item	5.43 0x140a29070 / 5.63 0x1403b7ff0: long hand items: avatar_render.rs held_item (checked after merging main, 2026-12-21, static)
+AvatarRenderData	CalculateRenderFrontArmHandSpotForLongHandItem	0x140a29070	0x1403b7ff0		partial	2	avatar_render.rs:746 held_item	5.43 0x140a29070 / 5.63 0x1403b7ff0: long hand items: avatar_render.rs held_item (checked after merging main, 2026-12-21, static)
 AvatarRenderData	CalculateShoulderFromBase	0x140a69a60	0x1403f9460		missing	0		5.43 0x140a69a60 / 5.63 0x1403f9460: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderData	CalulateHandPos	0x140a290e0	0x1403b8060	0x1400aa554?	missing	0		5.43 0x140a290e0 / 5.63 0x1403b8060: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderData	CalulateHandPosV2	0x140a69ac0	0x1403f94c0?	0x1400d5ba4?	missing	1	pets.rs:760 follow_twin	5.43 0x140a69ac0 / 5.63 0x1403f94c0?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
@@ -4707,16 +4707,16 @@ AvatarRenderer	AvatarRenderer	0x140a6cba0		0x1400d9c78?	n/a	0		5.43 0x140a6cba0 
 AvatarRenderer	CalcColors	0x140a6d3a0	0x1403fd0c0?	0x1400da540?	partial	13	avatar.rs:765 paint_tint; avatar_render.rs:100 colorized; avatar_render.rs:108 tints; avatar_render.rs:115 tints; avatar_render.rs:125 tints; avatar_render.rs:129 tints	5.43 0x140a6d3a0 / 5.63 0x1403fd0c0?: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (2 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	CalculateRainbowShift	0x140a6d650	0x1403fd370? 0x1403fd390?	0x1400d9bdc? 0x1400da814?	missing	2	particles.rs:2352 look; pets.rs:1193 draw_one	5.43 0x140a6d650 / 5.63 0x1403fd370? 0x1403fd390?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	CheckAndRenderPulse	0x140a6d710			missing	0		5.43 0x140a6d710 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
-AvatarRenderer	CheckIfRenderBackArmInTheBack	0x140a6d8c0	0x1403fd5e0?		partial	3	avatar_render.rs:364 outfit_layers	5.43 0x140a6d8c0 / 5.63 0x1403fd5e0?: avatar_render.rs outfit_layers (checked after merging main, 2026-12-21, static)
+AvatarRenderer	CheckIfRenderBackArmInTheBack	0x140a6d8c0	0x1403fd5e0?		partial	3	avatar_render.rs:422 figure_layers	5.43 0x140a6d8c0 / 5.63 0x1403fd5e0?: avatar_render.rs outfit_layers (checked after merging main, 2026-12-21, static)
 AvatarRenderer	CheckIfRenderBackArmInTheFront	0x140a6d930	0x1403fd650?		partial	0		5.43 0x140a6d930 / 5.63 0x1403fd650?: the fold and dab cases are in avatar_render.rs (folded); vehicle and riding exclusions are missing (checked after merging main, 2026-12-21, static)
 AvatarRenderer	CheckIfRenderFrontArm	0x140a6dbe0			missing	0		5.43 0x140a6dbe0 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
-AvatarRenderer	CheckSkinSurfaces	0x140a6dc10	0x1403fd930	0x140169e74	missing	0		5.43 0x140a6dc10 / 5.63 0x1403fd930: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	CheckSkinSurfaces	0x140a6dc10	0x1403fd930	0x140169e74	partial	2	avatar_render.rs:146 -	avatar_render.rs Body and tile_figures.rs: other body sheets for mannequins only (review 2026-12-22, offline tests; not compared with the running original)
 AvatarRenderer	CheckTSEDForHideBodyParts	0x140a6e0a0	0x1403fddc0?		missing	0		5.43 0x140a6e0a0 / 5.63 0x1403fddc0?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	DEBUG_IsEnableHandSpotTesting	0x140a948d0	0x140427930?	0x1400f0a8c?	n/a	0		5.43 0x140a948d0 / 5.63 0x140427930?: constructor, destructor or debug helper (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	GetArmToRender	0x140a6e1e0	0x1403fdf00?		missing	0		5.43 0x140a6e1e0 / 5.63 0x1403fdf00?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	GetBurritoBronchoChairFrame	0x140a6e3f0	0x1403fe110		missing	0		5.43 0x140a6e3f0 / 5.63 0x1403fe110: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	GetSitSurf	0x140a6e450	0x1403fe170?		missing	0		5.43 0x140a6e450 / 5.63 0x1403fe170?: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
-AvatarRenderer	GetXMLMannequinData	0x140a6e600	0x1403fe320		missing	0		5.43 0x140a6e600 / 5.63 0x1403fe320: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	GetXMLMannequinData	0x140a6e600	0x1403fe320		partial	0		tile_figures.rs mannequin: the two XML mannequins are hard-coded, without their particles (review 2026-12-22, offline tests; not compared with the running original)
 AvatarRenderer	HasAnyShadowRenderMod	0x140a6e640	0x1403fe360?		missing	0		5.43 0x140a6e640 / 5.63 0x1403fe360?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	HasDyedEyes	0x140a6e710			missing	0		5.43 0x140a6e710 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	HasDyedPupil	0x140a6e720			missing	0		5.43 0x140a6e720 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
@@ -4727,15 +4727,15 @@ AvatarRenderer	IsFaceInvalidForStlips	0x140a6e860			missing	0		5.43 0x140a6e860 
 AvatarRenderer	IsFaceOverEzioBeard	0x140a6e870			missing	0		5.43 0x140a6e870 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	IsFaceOverGoothyTeeth	0x140a6e890			missing	0		5.43 0x140a6e890 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	IsFaceOverLips	0x140a6e940	0x1403fe6c0		missing	0		5.43 0x140a6e940 / 5.63 0x1403fe6c0: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
-AvatarRenderer	IsHoldingItemNeedToRenderArmInTheBack	0x140a6e9a0	0x1403fe720		covered	3	avatar_render.rs:160 holds_instrument	5.43 0x140a6e9a0 / 5.63 0x1403fe720: avatar_render.rs holds_instrument (checked after merging main, 2026-12-21, static)
+AvatarRenderer	IsHoldingItemNeedToRenderArmInTheBack	0x140a6e9a0	0x1403fe720		covered	3	avatar_render.rs:196 holds_instrument	5.43 0x140a6e9a0 / 5.63 0x1403fe720: avatar_render.rs holds_instrument (checked after merging main, 2026-12-21, static)
 AvatarRenderer	IsMagesOrbType2	0x140a6ea00	0x1403fe780		missing	0		5.43 0x140a6ea00 / 5.63 0x1403fe780: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	ItemGoesInFront	0x140a6ea20	0x1403fe7a0?		partial	0		5.43 0x140a6ea20 / 5.63 0x1403fe7a0?: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (0 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	LerpTintDuringPunch	0x140a6ea90	0x1403fe810?		missing	0		5.43 0x140a6ea90 / 5.63 0x1403fe810?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	LoadResources	0x140a6ec00	0x1403fe980	0x1400e1a7c	missing	0		5.43 0x140a6ec00 / 5.63 0x1403fe980: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
-AvatarRenderer	LoadShinyMannequinResources	0x140a70470	0x140400550		missing	0		5.43 0x140a70470 / 5.63 0x140400550: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	LoadShinyMannequinResources	0x140a70470	0x140400550		partial	0		tile_figures.rs ASSETS and mannequin; not compared branch by branch (review 2026-12-22, offline tests; not compared with the running original)
 AvatarRenderer	OnRender	0x140a70a90	0x140400bc0	0x1400d9d1c	missing	0		5.43 0x140a70a90 / 5.63 0x140400bc0: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	RemoveRenderMod	0x140a71ed0	0x140401eb0?		missing	0		5.43 0x140a71ed0 / 5.63 0x140401eb0?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
-AvatarRenderer	Render	0x140a71f70	0x140401f50	0x1400da838	partial	9	avatar_render.rs:311 outfit_layers; avatar_render.rs:417 outfit_layers; avatar_render.rs:511 outfit_layers; avatar_render.rs:534 outfit_layers; avatar_render.rs:1052 clothing_layers_follow_543_order; avatar_render_tests.rs:3 -	5.43 0x140a71f70 / 5.63 0x140401f50: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (4 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	Render	0x140a71f70	0x140401f50	0x1400da838	partial	9	avatar_render.rs:369 figure_layers; avatar_render.rs:481 figure_layers; avatar_render.rs:587 figure_layers; avatar_render.rs:612 figure_layers; avatar_render.rs:1154 clothing_layers_follow_543_order; avatar_render_tests.rs:3 -	5.43 0x140a71f70 / 5.63 0x140401f50: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (4 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	RenderAccoutrements	0x140a78050	0x140407fb0?		missing	0		5.43 0x140a78050 / 5.63 0x140407fb0?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	RenderArmAndSleeve	0x140a78530	0x1404084c0?	0x1400e0e6c?	partial	0		5.43 0x140a78530 / 5.63 0x1404084c0?: avatar_render.rs draws sleeves with two colours; rainbow shift and the item exceptions are missing (checked after merging main, 2026-12-21, static)
 AvatarRenderer	RenderBackArm	0x140a78a80	0x1404089f0?	0x1400e4a9c?	partial	0		5.43 0x140a78a80 / 5.63 0x1404089f0?: avatar_render.rs draws the back arm, punch arm, thumbs, pointing finger, shrug, fold and smh variants; other punch types are missing (checked after merging main, 2026-12-21, static)
@@ -4745,21 +4745,21 @@ AvatarRenderer	RenderBackpack	0x140a7af50	0x14040af50	0x1400e28a4	partial	0		5.4
 AvatarRenderer	RenderBackpack_CalcualteSnowLeoPardTailParam	0x140a7d400	0x14040d2c0?		missing	0		5.43 0x140a7d400 / 5.63 0x14040d2c0?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	RenderBillboard	0x140a7d4b0	0x14040d370?		missing	0		5.43 0x140a7d4b0 / 5.63 0x14040d370?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	RenderBody	0x140a7d800	0x14040d6e0?		partial	0		5.43 0x140a7d800 / 5.63 0x14040d6e0?: avatar_render.rs draws the body and extra legs; riding/vehicle rows and hidden or replaced bodies are missing (checked after merging main, 2026-12-21, static)
-AvatarRenderer	RenderChestItem	0x140a7e3e0	0x14040e2f0	0x1400ea728?	partial	1	avatar_render.rs:205 outfit_layers	5.43 0x140a7e3e0 / 5.63 0x14040e2f0: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (1 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderChestItem	0x140a7e3e0	0x14040e2f0	0x1400ea728?	partial	1	avatar_render.rs:253 figure_layers	5.43 0x140a7e3e0 / 5.63 0x14040e2f0: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (1 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	RenderDiamondDustOnMannequin	0x140a7ec80	0x14040eb40?		missing	0		5.43 0x140a7ec80 / 5.63 0x14040eb40?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	RenderDumbRock	0x140a7f250			missing	0		5.43 0x140a7f250 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	RenderEnchantedRobe	0x140a7f5d0			missing	0		5.43 0x140a7f5d0 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
-AvatarRenderer	RenderFace	0x140a7f880	0x14040f760?		partial	2	avatar_render.rs:435 outfit_layers; emotes.rs:364 face_sheet	5.43 0x140a7f880 / 5.63 0x14040f760?: avatar_render.rs outfit_layers and emotes.rs face_sheet, with eye and pupil colours (checked after merging main, 2026-12-21, static)
-AvatarRenderer	RenderFaceItem	0x140a803e0	0x1404102a0?	0x1400eaff4	partial	3	avatar_render.rs:204 outfit_layers; avatar_render.rs:223 outfit_layers; avatar_render.rs:230 outfit_layers	5.43 0x140a803e0 / 5.63 0x1404102a0?: clothing-specific render rules and render objects; ported in parts; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderFace	0x140a7f880	0x14040f760?		partial	2	avatar_render.rs:499 figure_layers; emotes.rs:364 face_sheet	5.43 0x140a7f880 / 5.63 0x14040f760?: avatar_render.rs outfit_layers and emotes.rs face_sheet, with eye and pupil colours (checked after merging main, 2026-12-21, static)
+AvatarRenderer	RenderFaceItem	0x140a803e0	0x1404102a0?	0x1400eaff4	partial	3	avatar_render.rs:252 figure_layers; avatar_render.rs:271 figure_layers; avatar_render.rs:278 figure_layers	5.43 0x140a803e0 / 5.63 0x1404102a0?: clothing-specific render rules and render objects; ported in parts; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	RenderForceShield	0x140a80c00	0x140410ab0?		missing	0		5.43 0x140a80c00 / 5.63 0x140410ab0?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
-AvatarRenderer	RenderFrontArm	0x140a80e80	0x140410d40	0x1400ec798	partial	14	avatar_render.rs:166 facepalm_keeps_size; avatar_render.rs:566 outfit_layers; avatar_render.rs:581 outfit_layers; avatar_render.rs:612 carried_flag; avatar_render.rs:640 held_item; avatar_render.rs:646 held_item	5.43 0x140a80e80 / 5.63 0x140410d40: clothing-specific render rules and render objects; ported in parts; a carried battle flag or egg is drawn, the fishing line is not; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderFrontArm	0x140a80e80	0x140410d40	0x1400ec798	partial	14	avatar_render.rs:202 facepalm_keeps_size; avatar_render.rs:652 figure_layers; avatar_render.rs:667 figure_layers; avatar_render.rs:698 carried_flag; avatar_render.rs:726 held_item; avatar_render.rs:732 held_item	5.43 0x140a80e80 / 5.63 0x140410d40: clothing-specific render rules and render objects; ported in parts; a carried battle flag or egg is drawn, the fishing line is not; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	RenderFrontArm_CheckCustomizedPunchDisapearWeaponAsPunching	0x140a84bc0	0x1404149e0?	0x1400f0754	missing	0		5.43 0x140a84bc0 / 5.63 0x1404149e0?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	RenderFrontArm_MagesOrb	0x140a84bf0			missing	0		5.43 0x140a84bf0 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
-AvatarRenderer	RenderFrontpack	0x140a84e40	0x140414c60?	0x1400e46a4?	partial	3	avatar_render.rs:524 outfit_layers; battle.rs:353 clock_text	5.43 0x140a84e40 / 5.63 0x140414c60?: avatar_render.rs outfit_layers (checked after merging main, 2026-12-21, static)
+AvatarRenderer	RenderFrontpack	0x140a84e40	0x140414c60?	0x1400e46a4?	partial	3	avatar_render.rs:602 figure_layers; battle.rs:353 clock_text	5.43 0x140a84e40 / 5.63 0x140414c60?: avatar_render.rs outfit_layers (checked after merging main, 2026-12-21, static)
 AvatarRenderer	RenderGUIStuff	0x140a85210	0x140415040?	0x1400dcaa0?	partial	0		battle.rs draw_clock draws the countdown and race clocks (offline tests, not compared with the running original; review 2026-12-21)
-AvatarRenderer	RenderHair	0x140a862c0			partial	1	avatar_render.rs:235 outfit_layers	5.43 0x140a862c0 / 5.63 unmatched: avatar_render.rs outfit_layers, hair dye included (checked after merging main, 2026-12-21, static)
+AvatarRenderer	RenderHair	0x140a862c0			partial	1	avatar_render.rs:283 figure_layers	5.43 0x140a862c0 / 5.63 unmatched: avatar_render.rs outfit_layers, hair dye included (checked after merging main, 2026-12-21, static)
 AvatarRenderer	RenderHandSpotTesting	0x140a948e0			missing	0		5.43 0x140a948e0 / 5.63 unmatched: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
-AvatarRenderer	RenderHat	0x140a86ba0	0x140416950	0x1400ebc04	partial	1	avatar_render.rs:204 outfit_layers	5.43 0x140a86ba0 / 5.63 0x140416950: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (1 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderHat	0x140a86ba0	0x140416950	0x1400ebc04	partial	1	avatar_render.rs:252 figure_layers	5.43 0x140a86ba0 / 5.63 0x140416950: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (1 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	RenderHorsePants	0x140a875b0	0x140417390?		missing	0		5.43 0x140a875b0 / 5.63 0x140417390?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	RenderInBed	0x140a87af0	0x1404178e0?		missing	0		5.43 0x140a87af0 / 5.63 0x1404178e0?: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	RenderInOldSockKangaroo	0x140a88430	0x140418200?		missing	0		5.43 0x140a88430 / 5.63 0x140418200?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
@@ -4767,13 +4767,13 @@ AvatarRenderer	RenderInPineapple	0x140a88960	0x140418730		missing	0		5.43 0x140a
 AvatarRenderer	RenderInRobot	0x140a891e0	0x140418fb0?		missing	0		5.43 0x140a891e0 / 5.63 0x140418fb0?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	RenderOrbitGhost	0x140a89c80			missing	0		5.43 0x140a89c80 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	RenderOrbitPineapple	0x140a8a050	0x140419ee0?	0x1400ef3d8?	missing	0		5.43 0x140a8a050 / 5.63 0x140419ee0?: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
-AvatarRenderer	RenderPants	0x140a8a3d0	0x14041a290		partial	1	avatar_render.rs:223 outfit_layers	5.43 0x140a8a3d0 / 5.63 0x14041a290: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (1 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderPants	0x140a8a3d0	0x14041a290		partial	1	avatar_render.rs:271 figure_layers	5.43 0x140a8a3d0 / 5.63 0x14041a290: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (1 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	RenderPet	0x140a8b000	0x14041af00?	0x1400e0d60?	missing	0		5.43 0x140a8b000 / 5.63 0x14041af00?: special punch effects for weapons and pets: needs avatar render objects and particles (review 2026-12-21, static, classified by function name and Rust citations)
-AvatarRenderer	RenderPortrait	0x140a8b040	0x14041b0a0		missing	0		5.43 0x140a8b040 / 5.63 0x14041b0a0: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderPortrait	0x140a8b040	0x14041b0a0		partial	3	avatar_render.rs:147 -; tile_figures.rs:4 -	avatar_render.rs figure_layers and tile_figures.rs: head, face, hat and hair; back hat, back hair, accoutrements, role skin and character flags are missing (review 2026-12-22, offline tests; not compared with the running original)
 AvatarRenderer	RenderPresentGoblin	0x140a8b6f0			missing	0		5.43 0x140a8b6f0 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	RenderPulse	0x140a8b9d0			missing	0		5.43 0x140a8b9d0 / 5.63 unmatched: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	RenderPulseCustomAlpha	0x140a8bb70	0x14041bbd0		missing	0		5.43 0x140a8bb70 / 5.63 0x14041bbd0: avatar rendering detail not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
-AvatarRenderer	RenderShirt	0x140a8bf40	0x14041bfc0?	0x1400ea14c?	partial	1	avatar_render.rs:230 outfit_layers	5.43 0x140a8bf40 / 5.63 0x14041bfc0?: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (1 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
+AvatarRenderer	RenderShirt	0x140a8bf40	0x14041bfc0?	0x1400ea14c?	partial	1	avatar_render.rs:278 figure_layers	5.43 0x140a8bf40 / 5.63 0x14041bfc0?: avatar_render.rs / avatar.rs pose and frame logic recovered from 2.994 and 5.63 (1 5.43-name citations); parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	RenderShoeWings	0x140a8c510	0x14041c580?		missing	0		5.43 0x140a8c510 / 5.63 0x14041c580?: clothing-specific render rules and render objects; not ported; parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static, classified by function name and Rust citations)
 AvatarRenderer	RenderShoes	0x140a8cc60	0x14041ccc0?	0x1400e6dc8?	partial	0		5.43 0x140a8cc60 / 5.63 0x14041ccc0?: avatar_render.rs draws shoes and bare feet, under or over pants; colour overlays, mounts and vehicles are missing (checked after merging main, 2026-12-21, static)
 AvatarRenderer	RenderSitting	0x140a905f0	0x140420710?	0x1400de030	missing	0		5.43 0x140a905f0 / 5.63 0x140420710?: seats, beds and mounts: needs the seating/mount render objects (review 2026-12-21, static, classified by function name and Rust citations)
@@ -8180,28 +8180,28 @@ FireworkWingsRenderObject	RenderBackpack	0x140960930				0
 FireworkWingsRenderObject	SwitchOffClothingParticles	0x14097aaa0				0		
 FireworkWingsRenderObject	Update	0x1409803c0				0		
 FireworkWingsRenderObject	~FireworkWingsRenderObject	0x140935730				0		
-Fish	CanBeHere	0x140e741d0	0x140836530?	0x14015dce0		0		
-Fish	Fish	0x140e73ee0	0x140836240			0		
-Fish	FullReset	0x140e745f0	0x140836950			0		
-Fish	Render	0x140e74a50	0x140836dc0?			0		
-Fish	Reset	0x140e75380	0x1408376e0?			0		
-Fish	Update	0x140e757e0	0x140837b20?	0x14015d118?		0		
+Fish	CanBeHere	0x140e741d0	0x140836530?	0x14015dce0	covered	2	fish_tank.rs:2 -; fish_tank.rs:3 -	fish_tank.rs can_be_here (review 2026-12-22, offline tests; not compared with the running original)
+Fish	Fish	0x140e73ee0	0x140836240		cited	1	fish_tank.rs:2 -	
+Fish	FullReset	0x140e745f0	0x140836950		partial	4	fish_tank.rs:3 -; fish_tank.rs:114 weight_scale; fish_tank.rs:181 reset	fish_tank.rs Fish::reset, inlined; not compared branch by branch (review 2026-12-22, offline tests; not compared with the running original)
+Fish	Render	0x140e74a50	0x140836dc0?		partial	2	fish_tank.rs:3 -; fish_tank.rs:473 draw	fish_tank.rs FishTanks::draw; premultiplied blending is not used, not compared branch by branch (review 2026-12-22, offline tests; not compared with the running original)
+Fish	Reset	0x140e75380	0x1408376e0?		partial	1	fish_tank.rs:181 reset	fish_tank.rs Fish::reset; not compared branch by branch (review 2026-12-22, offline tests; not compared with the running original)
+Fish	Update	0x140e757e0	0x140837b20?	0x14015d118?	partial	1	fish_tank.rs:4 -	fish_tank.rs Fish::update; not compared branch by branch (review 2026-12-22, offline tests; not compared with the running original)
 FishFrenzyRenderObject	AddClothingParticles	0x1409427f0				0		
 FishFrenzyRenderObject	FishFrenzyRenderObject	0x14092f4a0				0		
 FishFrenzyRenderObject	Init	0x1409553a0				0		
 FishFrenzyRenderObject	NeedRenderOverride	0x140956420				0		
 FishFrenzyRenderObject	RenderFrontArm	0x14096b1c0	0x1402f9c40?			0		
 FishFrenzyRenderObject	Update	0x1409805c0				0		
-FishList	AddFish	0x140e73fe0	0x140836350			0		
+FishList	AddFish	0x140e73fe0	0x140836350		partial	1	fish_tank.rs:2 -	fish_tank.rs add_fish; not compared branch by branch (review 2026-12-22, offline tests; not compared with the running original)
 FishList	FishList	0x140e73f30				0		
-FishList	GetFishByTile	0x140e747c0				0		
-FishList	OnTankAdded	0x140e74830	0x140836ba0?			0		
-FishList	OnTankRemoved	0x140e748d0	0x140836c40?			0		
-FishList	OnWorldExit	0x140e74940				0		
-FishList	OnWorldLoaded	0x140e74950	0x140836cc0?			0		
-FishList	Render	0x140e752f0	0x140837650?			0		
-FishList	ResetTank	0x140e75500	0x140837870	0x14015e244		0		
-FishList	Update	0x140e75b80	0x140837ee0?			0		
+FishList	GetFishByTile	0x140e747c0			covered	0		fish_tank.rs, the search by home tile (review 2026-12-22, offline tests; not compared with the running original)
+FishList	OnTankAdded	0x140e74830	0x140836ba0?		partial	2	fish_tank.rs:24 word; fish_tank.rs:385 scan	fish_tank.rs scan: tile changes are found every 0.1 s instead of by event (review 2026-12-22, offline tests; not compared with the running original)
+FishList	OnTankRemoved	0x140e748d0	0x140836c40?		partial	2	fish_tank.rs:24 word; fish_tank.rs:385 scan	fish_tank.rs scan: tile changes are found every 0.1 s instead of by event (review 2026-12-22, offline tests; not compared with the running original)
+FishList	OnWorldExit	0x140e74940			covered	0		fish_tank.rs clear, called on entering a world (review 2026-12-22, offline tests; not compared with the running original)
+FishList	OnWorldLoaded	0x140e74950	0x140836cc0?		covered	0		fish_tank.rs load and reset_all (review 2026-12-22, offline tests; not compared with the running original)
+FishList	Render	0x140e752f0	0x140837650?		covered	1	world_view.rs:2034 draw_with_hud	fish_tank.rs FishTanks::draw: the first detail * 100 fish (review 2026-12-22, offline tests; not compared with the running original)
+FishList	ResetTank	0x140e75500	0x140837870	0x14015e244	covered	3	fish_tank.rs:3 -; fish_tank.rs:434 reset_tank	fish_tank.rs reset_tank (review 2026-12-22, offline tests; not compared with the running original)
+FishList	Update	0x140e75b80	0x140837ee0?		covered	3	fish_tank.rs:2 -; fish_tank.rs:4 -; fish_tank.rs:325 advance	fish_tank.rs advance: delayed reset, then every fish (review 2026-12-22, offline tests; not compared with the running original)
 FishList	~FishList	0x140e73fd0				0		
 FishTankHeadRenderObject	FishTankHeadRenderObject	0x14092f750	0x1402c0460			0		
 FishTankHeadRenderObject	Init	0x140955430				0		
@@ -8736,7 +8736,7 @@ GameLogicComponent	SendPvENPCPacket	0x140bcdd60	0x14056b4b0?		missing	0		5.43 0x
 GameLogicComponent	SendRoleIconToServer	0x140bcde60				0		
 GameLogicComponent	SendRoleSkinToServer	0x140bce120				0		
 GameLogicComponent	SendShowChatOnlyFromFriendsToServer	0x140bce3e0	0x14056bb10?		missing	0		5.43 0x140bce3e0 / 5.63 0x14056bb10?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
-GameLogicComponent	SetActiveItem	0x140bce6b0	0x14056bde0?		covered	2	inventory.rs:526 toggle_fist_or_wrench; runtime.rs:3401 input	5.43 0x140bce6b0 / 5.63 0x14056bde0?: inventory selection (2 citations) (review 2026-12-21, static, classified by name)
+GameLogicComponent	SetActiveItem	0x140bce6b0	0x14056bde0?		covered	2	inventory.rs:526 toggle_fist_or_wrench; runtime.rs:3402 input	5.43 0x140bce6b0 / 5.63 0x14056bde0?: inventory selection (2 citations) (review 2026-12-21, static, classified by name)
 GameLogicComponent	SetForcedMusicMode	0x140bce780	0x14056be90?		missing	0		5.43 0x140bce780 / 5.63 0x14056be90?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	SetHasAccountSecured	0x140bce790	0x14056bea0		missing	0		5.43 0x140bce790 / 5.63 0x14056bea0: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent	SetHasGrowID	0x140bce7d0	0x14056bee0		partial	0		5.43 0x140bce7d0 / 5.63 0x14056bee0: network/session.rs handles SetHasGrowID and GrowIDChanged (account name, legacy password, account_update); not compared branch by branch with the original (checked after merging main, 2026-12-21, static)
@@ -10166,7 +10166,7 @@ InventoryComponent	GetItemButtonSize	0x140bd7650	0x140575510?		partial	0		5.43 0
 InventoryComponent	HandleFavTabTextDisplay	0x140bd77b0	0x1405756a0		missing	0		5.43 0x140bd77b0 / 5.63 0x1405756a0: favourites tab: needs that subsystem (review 2026-12-21, static)
 InventoryComponent	InventoryComponent	0x140bd6070	0x140573f30?		n/a	0		5.43 0x140bd6070 / 5.63 0x140573f30?: constructor (review 2026-12-21, static)
 InventoryComponent	OnAdd	0x140bd7a70			n/a	0		5.43 0x140bd7a70 / 5.63 unmatched: component registration (review 2026-12-21, static)
-InventoryComponent	OnInput	0x140bd87a0	0x140b87840	0x1401b7ae8	covered	3	runtime.rs:3398 input	5.43 0x140bd87a0 / 5.63 0x140b87840: see PlayerItems::ToggleFistOrWrench; Rust runtime.rs Tab handler (review 2026-12-21, changed 2026-12-21, static)
+InventoryComponent	OnInput	0x140bd87a0	0x140b87840	0x1401b7ae8	covered	3	runtime.rs:3399 input	5.43 0x140bd87a0 / 5.63 0x140b87840: see PlayerItems::ToggleFistOrWrench; Rust runtime.rs Tab handler (review 2026-12-21, changed 2026-12-21, static)
 InventoryComponent	OnInventoryItemActivate	0x140bd8820			covered	0		5.43 0x140bd8820 / 5.63 unmatched: item activation selects the item (review 2026-12-21, static)
 InventoryComponent	OnOutOfActiveItem	0x140bd8850	0x140576750?		covered	0		5.43 0x140bd8850 / 5.63 0x140576750?: selection cleared when the stack runs out (review 2026-12-21, static)
 InventoryComponent	OnOverMove	0x140bd88a0			n/a	0		5.43 0x140bd88a0 / 5.63 unmatched: mouse-over hook (review 2026-12-21, static)
@@ -10812,7 +10812,7 @@ LevelTouchComponent	OnPinchStart	0x140bdf1d0			missing	0		5.43 0x140bdf1d0 / 5.6
 LevelTouchComponent	OnPointerInput	0x140bdf1e0			covered	0		5.43 0x140bdf1e0 / 5.63 : runtime.rs mouse input (review 2026-12-21, static)
 LevelTouchComponent	OnRemove	0x140bdf1f0			n/a	0		5.43 0x140bdf1f0 / 5.63 : component registration (review 2026-12-21, static)
 LevelTouchComponent	OnRender	0x140bdf200	0x14057ed30		n/a	0		5.43 0x140bdf200 / 5.63 0x14057ed30: debug touch overlay (review 2026-12-21, static)
-LevelTouchComponent	OnTouchEnd	0x140bdf230	0x14057ed60?		partial	4	avatar.rs:1723 release_punch; runtime.rs:3682 input	5.43 0x140bdf230 / 5.63 0x14057ed60?: runtime.rs touch release (4 citations) (review 2026-12-21, static)
+LevelTouchComponent	OnTouchEnd	0x140bdf230	0x14057ed60?		partial	4	avatar.rs:1723 release_punch; runtime.rs:3683 input	5.43 0x140bdf230 / 5.63 0x14057ed60?: runtime.rs touch release (4 citations) (review 2026-12-21, static)
 LevelTouchComponent	OnTouchStart	0x140bdf2d0	0x1407779e0?	0x1401ba8f8	partial	0		5.43 0x140bdf2d0 / 5.63 0x14057ee00 (the 0x1407779e0 match is wrong): runtime.rs click start; resets m_lastTileIndexTouched (+0xb8) and sets +0xc8, ported 2026-12-21; pinch zoom not modelled (review 2026-12-21, static)
 LevelTouchComponent	OnUpdate	0x140bdfda0	0x14057f940?	0x1401ba744	covered	0		5.43 0x140bdfda0 / 5.63 0x14057f940: repeats the held touch through HandleTouchAtWorldCoordinates while +0xc8 is set, for 0x2af8 ms after the press; the +0xdc/+0xdd zoom keys step 5% (ModZoom). Rust: Session::primary_pointer hold_repeat/hold_started, fed by runtime.rs (ported 2026-12-21, static + Rust tests)
 LevelTouchComponent	OnUsedLastItem	0x140bdffb0			covered	0		5.43 0x140bdffb0 / 5.63 : inventory empties the selection when a stack runs out (review 2026-12-21, static)
@@ -11997,7 +11997,7 @@ NetAvatar	DataUpdate	0x140b72370	0x1405052c0	0x140251df8	n/a	0		5.43 0x140b72370
 NetAvatar	DidTouchWrenchArea	0x140b73110	0x140506050?		missing	0		no Rust code for wrench-area touch (grep of client/src, 2026-12-20) (review 2026-12-20, static)
 NetAvatar	DoPunchFuelCheck	0x140b73170	0x1405060b0	0x14025329c	covered	5	interaction.rs:78 missing_pack; weapon_punch.rs:42 effective	interaction.rs missing_pack (bubbles, no punch) and weapon_punch.rs effective (punch type from the pack) (review 2026-12-22, static against 5.43)
 NetAvatar	DrawMusicKeyTile	0x140b73640	0x1405065e0?	0x140252d18?	missing	0		no Rust code for music blocks (grep of client/src, 2026-12-20) (review 2026-12-20, static)
-NetAvatar	DrawPlayerNameLabel	0x140b73990	0x140506950	0x14024d534	partial	10	avatar.rs:89 -; interaction.rs:316 lives_label; world_view.rs:2707 draw_with_hud; world_view.rs:2720 draw_with_hud; world_view.rs:2759 draw_with_hud; world_view.rs:2784 draw_with_hud	5.63 0x140506950 vs world_view.rs draw_with_hud: flag, name, busy_chatting/busy_brb icons, wrench marker present. world_view.rs now also draws the battle team icon and colour, held adventure items and the lives text. Missing: Present Goblin text, " of Legend" tag, badges (maxLevel, master, doctor, donor, cc/tt), DrawFilledRect bar, role/game/faction icons, anniversary font, ghost and costume branches (review 2026-12-20, static)
+NetAvatar	DrawPlayerNameLabel	0x140b73990	0x140506950	0x14024d534	partial	10	avatar.rs:89 -; interaction.rs:316 lives_label; world_view.rs:2731 draw_with_hud; world_view.rs:2744 draw_with_hud; world_view.rs:2783 draw_with_hud; world_view.rs:2808 draw_with_hud	5.63 0x140506950 vs world_view.rs draw_with_hud: flag, name, busy_chatting/busy_brb icons, wrench marker present. world_view.rs now also draws the battle team icon and colour, held adventure items and the lives text. Missing: Present Goblin text, " of Legend" tag, badges (maxLevel, master, doctor, donor, cc/tt), DrawFilledRect bar, role/game/faction icons, anniversary font, ghost and costume branches (review 2026-12-20, static)
 NetAvatar	DrawTiles	0x140b76cb0	0x140509d10?	0x140251b7c?	n/a	0		5.43 0x140b76cb0 (misleading PDB name): reports an item whose type differs from the expected one (T4 code 5); anti-cheat only, like DataUpdate: reports through GameLogicComponent::MessageHandlerT4 only when locally loaded data is inconsistent, so a client using the authentic items.dat never sends one. Not reproduced (review 2026-12-20, static)
 NetAvatar	FetchArchitectData	0x140b76ed0	0x14050a0e0?	0x140252bcc?	missing	0		5.43 0x140b76ed0 sizes architect-mode labels from the camera zoom (font line 46 tablet, 24 desktop, 28 wide phone); no architect mode in Rust (review 2026-12-20, static)
 NetAvatar	GetAvatarData	0x140bb0d80			n/a	0		accessor (8 bytes in 5.43); its field is reviewed with the functions that use it (review 2026-12-20, static)
@@ -12071,7 +12071,7 @@ NetAvatar	OnDataConfig	0x140b79f50	0x14050d630?		covered	3	avatar.rs:235 -; inte
 NetAvatar	OnDaylightDragon	0x140b79fc0	0x14050d6a0		partial	0		5.43 0x140b79fc0 (5.63 0x14050d6a0): index, slot 2 == 1, and the slot 4-6 extras when slot 3 == 1 (else 0, 0, -1) are stored per avatar, only when the index changes, like the SetDaylightDragon gate. The dragon is not drawn (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	OnDestroyedTile	0x140b7a0e0		0x1402457d4	missing	0		no Rust code for tile damage/destroy notifications (grep of client/src, 2026-12-20) (review 2026-12-20, static) Forwards to AvatarRenderData::OnDestroyedTile 0x140a30450 (11 KB of clothing-specific particles); not ported (review 2026-12-20, static)
 NetAvatar	OnDestroyedTree	0x140b7a0f0	0x14050d7d0	0x140245820	partial	0		5.63 0x14050d7d0: tree_harvest.wav then AvatarRenderData::OnDestroyedTile. Rust tile update 12 plays the sound; the render action was not found (review 2026-12-20, static)
-NetAvatar	OnDisguiseChanged	0x140b7a180	0x14050d860?		partial	2	avatar.rs:247 -; world_view.rs:2607 draw_with_hud	5.43 0x140b7a180: non-zero item hides the body for every avatar (world_view skips drawing), 0 shows it again. Missing: the disguise tile drawing (WorldRenderer::RemoveDisguise path), particle timer, char flags 0x14 (review 2026-12-20, changed 2026-12-20, static + Rust tests)
+NetAvatar	OnDisguiseChanged	0x140b7a180	0x14050d860?		partial	2	avatar.rs:247 -; world_view.rs:2631 draw_with_hud	5.43 0x140b7a180: non-zero item hides the body for every avatar (world_view skips drawing), 0 shows it again. Missing: the disguise tile drawing (WorldRenderer::RemoveDisguise path), particle timer, char flags 0x14 (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	OnEqAura	0x140b7a1f0			partial	0		5.43 0x140b7a1f0 -> EqAuraRenderObjectVars::Set 0x140af1820: current item (float field). Stored per avatar (social details); nothing draws it yet (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	OnEquipNewItem	0x140b7a200			partial	0		social.rs stores the values per avatar (detail.last_equipped); the native visual or gameplay effect is not applied (review 2026-12-20, static; Rust re-checked 2026-12-20)
 NetAvatar	OnFactionDataChanged	0x140b7a240	0x14050d920	0x14024ca0c	partial	0		5.43 0x140b7a240 (5.63 0x14050d920): faction, balloon-hit faction, wet mod, bountyLevel/bountyScore (parsed from the slot-4 text) and the faction-war flag are stored per avatar. Not done: the balloon tint that CalcColors uses as the skin (faction tint defaults not recovered) (review 2026-12-20, changed 2026-12-20, static + Rust tests)
@@ -12139,7 +12139,7 @@ NetAvatar	OnUpdateDungeon	0x140b82540	0x140516330?		missing	0		no Rust code for 
 NetAvatar	OnUseDoor	0x140b827a0	0x1405165d0	0x140245e84	partial	2	interaction.rs:206 fist_tap_uses_door	5.63 0x1405165d0 vs primary_pointer->standing_door->activate_tile. Missing: tutorial gate and its 1500 ms toast, item 9358 needs +0x2ce==9356, OnZoomCamera freeze update, KillGenericDialogMenu (Rust refuses while a dialog is open), "Entering world" message (review 2026-12-20, static)
 NetAvatar	OnUseRaceFlag	0x140b82b30	0x140516980?	0x140246154?	covered	0		5.43 0x140b82b30: start flag 428 only outside a race, end flag 430 only during one; doors.rs walk_in_contact (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	OnWepSfx	0x140b82b90			partial	2	avatar.rs:238 -; avatar.rs:647 killed	5.43 0x140b82b90 stores weapon, pain and death-scream overrides (Player.extra.weapon_sfx); the death scream suppresses male_scream.wav in OnKilled. Weapon and pain sounds are not played (no weapon path in the client) (review 2026-12-20, changed 2026-12-20, static + Rust tests)
-NetAvatar	PlayPositioned	0x140b82c20	0x140516a70?	0x1402448a4?	covered	2	runtime.rs:2949 move_players	5.63 0x140516a70: thin wrapper to GameLogicComponent::PlayPositioned at the avatar position; Player::sound queues it and runtime.rs plays it at player.position with sound::positioned_volume (review 2026-12-20, static)
+NetAvatar	PlayPositioned	0x140b82c20	0x140516a70?	0x1402448a4?	covered	2	runtime.rs:2950 move_players	5.63 0x140516a70: thin wrapper to GameLogicComponent::PlayPositioned at the avatar position; Player::sound queues it and runtime.rs plays it at player.position with sound::positioned_volume (review 2026-12-20, static)
 NetAvatar	ProcessAcceleration	0x140b82e80	0x140516c90?	0x140240ecc?	covered	3	avatar.rs:1371 step; avatar.rs:1384 step; swimming.rs:103 speed_limit	5.63 0x140516c90 (same branches as 5.43 0x140b82e80) vs step and swimming::speed_limit/conveyor: ice and hurt x0.15, swim limit, mud 0.6, ghost 330, flag 0x800 without background 0.5, slingshot x1.5, clamped acceleration, drag rules, action 60 wind 100/1000. Anti-cheat checks n/a (review 2026-12-20, static)
 NetAvatar	ProcessDoubleTapInput	0x140b83790			covered	4	avatar.rs:367 apply_jump_flags; avatar.rs:3100 -; avatar.rs:3101 -	5.43 0x140b83790 ported as avatar.rs DoubleTap::process: tap = key held < 0.5 s, second press within 0.5 s of release starts the dash; disabled without packet-45 bit 1; run for left then right once per update when state bit 11 is clear (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	ProcessFloor	0x140b83960	0x1405176f0?	0x140242268?	covered	25	avatar.rs:99 -; avatar.rs:365 set_country; avatar.rs:924 stand_on; avatar.rs:928 stand_on; avatar.rs:1102 step; avatar.rs:1194 step	5.63 0x1405176f0 (same branches as 5.43 0x140b83960) vs step/stand_on/Footing::land: ledge frame, slick list with 5418/slip type 2, mud 128, belt 144, ghost block 135, double and drop jump, air-jump record. Ghost clamp to the map bottom and down-key return are in step; the onSpike/onLava counters are anti-cheat (n/a). Ported 2026-12-21: platform y floor snap, OnFlagMay2019 bit 9 gate on the ghost-block request (+0x198), punch-charge reset on fire/pointy/acid floors (review 2026-12-21, static + Rust tests) (checked after merging main, 2026-12-21, static)
@@ -12171,7 +12171,7 @@ NetAvatar	SetController	0x140b8ba70	0x140836cb0?	0x140240eb0?	n/a	0		wires the c
 NetAvatar	SetCountry	0x140b8ba90	0x140521b60		partial	10	avatar.rs:58 -; avatar.rs:279 -; avatar.rs:319 set_country	5.43 0x140b8ba90 ported as Player::set_country (2026-12-20): "|" flags maxLevel/showGuild/master/doctor/donor/ccBadge/ttBadge/euphoriaTitle, "_" split, sent "lg" -> "us", " of Legend``" name -> "lg", ccBadge/ttBadge/master_icon/g4g flag icons (render.rs loads them). Used by spawn, OnCountryState and OnNameChanged. Missing: the badge icons beside the name (DrawPlayerNameLabel), RefreshFlag file probing (review 2026-12-20, changed 2026-12-20, static + Rust tests)
 NetAvatar	SetDeleteFlag	0x140b8c750			n/a	0		accessor (18 bytes in 5.43); its field is reviewed with the functions that use it (review 2026-12-20, static)
 NetAvatar	SetDisguise	0x140b8c780			missing	0		5.43 0x140b8c780 has no callers (inlined into OnDisguiseChanged 140b7a180). Disguises live in WorldRenderer::disguiseTiles: UpdateDisguise 140b91540 keeps a disguise only while render action is 0 and Tile::GetItemID 140cc7ab0 of the tile at render m_pos equals it, then marks the centre tile (Tile::disguiseID). GetItemID returns disguiseID for a disguised empty tile, so collision and other logic see the item; not ported because that reach is unverified (review 2026-12-20, static)
-NetAvatar	SetDownKeyState	0x140b8c7b0	0x1405222d0		n/a	1	runtime.rs:2912 move_players	accessor (7 bytes in 5.43); its field is reviewed with the functions that use it (review 2026-12-20, static)
+NetAvatar	SetDownKeyState	0x140b8c7b0	0x1405222d0		n/a	1	runtime.rs:2913 move_players	accessor (7 bytes in 5.43); its field is reviewed with the functions that use it (review 2026-12-20, static)
 NetAvatar	SetEmotion	0x140b8c7c0			covered	0		5.43 0x140b8c7c0: mood with 1 s for WINKY(13), 3 s otherwise; emotes.rs Mood{kind,left} via from_speech/from_action (review 2026-12-20, static)
 NetAvatar	SetEmotionWithTime	0x140b8c7f0			covered	0		5.43 0x140b8c7f0 plain setter; Rust writes Mood{kind,left} directly (review 2026-12-20, static)
 NetAvatar	SetFaction	0x140b8c800			n/a	0		accessor (7 bytes in 5.43); its field is reviewed with the functions that use it (review 2026-12-20, static)
@@ -12239,7 +12239,7 @@ NetControllerBase	StopAllKeys	0x140b9a3f0				0
 NetControllerBase	~NetControllerBase	0x140b9a380				0		
 NetControllerLocal	NetControllerLocal	0x140b9a410	0x1405315c0		n/a	0		5.43 0x140b9a410 / 5.63 0x1405315c0: constructor (review 2026-12-21, static)
 NetControllerLocal	OnArcadeInput	0x140b9a4a0	0x14054d1a0?		missing	1	interaction.rs:187 touch_gates_pass	5.43 0x140b9a4a0 / 5.63 0x14054d1a0?: arcade input mode (arcade machines): needs that subsystem (review 2026-12-21, static)
-NetControllerLocal	OnPunch	0x140b9a6f0	0x1405318b0?		covered	2	runtime.rs:2846 move_players	5.43 0x140b9a6f0 / 5.63 0x1405318b0?: session.rs punch_button cites 5.43 140b9a6f0 (review 2026-12-21, static)
+NetControllerLocal	OnPunch	0x140b9a6f0	0x1405318b0?		covered	2	runtime.rs:2847 move_players	5.43 0x140b9a6f0 / 5.63 0x1405318b0?: session.rs punch_button cites 5.43 140b9a6f0 (review 2026-12-21, static)
 NetControllerLocal	OnUpdate	0x140b9a800	0x140af2950?	0x140254e7c	covered	2	avatar.rs:1103 step; avatar.rs:1239 step	5.43 0x140b9a800 / 5.63 0x1405319c0 (the automatic match 0x140af2950 is the key-binding save): keys to acceleration, reversed by state[1] bit 11, nothing when frozen or with state bit 11. Ported 2026-12-21 as Player::walk_keys: a direction key stops 16 s after the press; face item 4260 or clothing-3 item 9420 always walks. The pet battle and dungeon returns need those subsystems; the CanMessageT4 report is the anti-cheat (review 2026-12-21, static, both builds decompiled)
 NetControllerLocal	ResetKeys	0x140b9ac40			covered	0		5.43 0x140b9ac40 / 5.63 : same as StopAllKeys (review 2026-12-21, static)
 NetControllerLocal	SetPunch	0x140b9ac60	0x140531e80		covered	0		5.43 0x140b9ac60 / 5.63 0x140531e80: punch key held state in runtime.rs (review 2026-12-21, static)
@@ -12516,7 +12516,7 @@ OnlineGameController	ConnectCheckFileCache	0x14110fe40	0x140b030b0	0x1402c4d2c		
 OnlineGameController	ConnectOnLogonAccepted	0x141110c50	0x140b04aa0	0x1402c49ac		0		
 OnlineGameController	EnterGame	0x141111cb0	0x140b05c00			0		
 OnlineGameController	OnActivate	0x141112bb0	0x140b06a70			0		
-OnlineGameController	OnDeactivate	0x141113cd0		0x1401b0f94?	cited	1	runtime.rs:4090 music_channel	
+OnlineGameController	OnDeactivate	0x141113cd0		0x1401b0f94?	cited	1	runtime.rs:4095 music_channel	
 OnlineGameController	OnDungeonXMLIndexesSet	0x141113fd0	0x140b08170			0		
 OnlineGameController	OnGemsCountChange	0x141114020				0		
 OnlineGameController	OnInitWorld	0x141114060				0		
@@ -12939,7 +12939,7 @@ ParticleV2	InitSettings	0x140fece30	0x1409d55b0?	0x14019daf8?		0
 ParticleV2	InitV2	0x140fed160	0x1409d58e0?			0		
 ParticleV2	ParticleV2	0x140fec100	0x1409d4b40			0		
 ParticleV2	RenderDuplicatedAvatar	0x140fed1e0				0		
-ParticleV2	RenderV2	0x140fed480	0x1409d5c00	0x1402a8484?	partial	1	world_view.rs:2554 draw_with_hud	5.43 0x140fed480 / 5.63 0x1409d5c00: used by the limited effects in the citing Rust code (1 citations); ParticleV2 and emitters are not ported (review 2026-12-21, static, by citation)
+ParticleV2	RenderV2	0x140fed480	0x1409d5c00	0x1402a8484?	partial	1	world_view.rs:2578 draw_with_hud	5.43 0x140fed480 / 5.63 0x1409d5c00: used by the limited effects in the citing Rust code (1 citations); ParticleV2 and emitters are not ported (review 2026-12-21, static, by citation)
 ParticleV2	Update	0x140fede90	0x1409d6840?	0x14019cba8?		0		
 ParticleV2	UpdateRandomShrinkType	0x140fef2f0	0x1409d7d20?			0		
 ParticleV2	~ParticleV2	0x140fec400	0x1409d4da0?			0		
@@ -13174,7 +13174,7 @@ PetRenderData	UpdateWalkJump	0x140aace10	0x1404444e0?		covered	1	pets.rs:408 wal
 PetRenderData	~PetRenderData	0x140aa71c0				0		
 PetRenderer	PetRenderer	0x140a6cc30	0x1403fc8f0	0x1400d68f0		0		
 PetRenderer	Render	0x140a75450	0x140405400	0x1400d6aa0?	partial	1	pets.rs:752 follow_twin	pets.rs follow_twin and draw; the owner flag (m_charFlags2 bit 20) that suppresses the second pet is not checked and the climbing hand spot is approximated (review 2026-12-21, static against 5.43; pet_tests.rs)
-PetRenderer	RenderAPet	0x140a756f0	0x1404056a0?	0x1400d7444?	partial	8	avatar_render.rs:778 draw_copy; pet_battle.rs:1170 draw; pets.rs:2 -; pets.rs:3 -; pets.rs:783 look; pets.rs:1028 draw_fighter	pets.rs look/draw_one (5.63 0x1404056a0 constants compared). Own-renderer, ItemRenderers and silkworm pets are not drawn (review 2026-12-21, static against 5.43; pet_tests.rs)
+PetRenderer	RenderAPet	0x140a756f0	0x1404056a0?	0x1400d7444?	partial	8	avatar_render.rs:864 draw_copy; pet_battle.rs:1170 draw; pets.rs:2 -; pets.rs:3 -; pets.rs:783 look; pets.rs:1028 draw_fighter	pets.rs look/draw_one (5.63 0x1404056a0 constants compared). Own-renderer, ItemRenderers and silkworm pets are not drawn (review 2026-12-21, static against 5.43; pet_tests.rs)
 PetRenderer	RenderDinoIcon	0x140a7ee20	0x14040ecf0	0x1400d7010		0		
 PetRenderer	RenderPunch	0x140a8bd10	0x14041bd70?	0x1400d6da8?		0		
 PetRenderer	RenderWithoutDuplication	0x140a93910	0x140423c00			0		
@@ -13574,7 +13574,7 @@ PlayerItems	SlotCountForDungeon	0x140cbb2a0				0
 PlayerItems	SortItems	0x140cbb2b0				0		
 PlayerItems	SpaceInBag	0x140cbb2c0				0		
 PlayerItems	ToggleClothing	0x140cbb2d0		0x14028a1a8		0		
-PlayerItems	ToggleFistOrWrench	0x140cbb410	0x140688a30	0x140289c58	covered	10	inventory.rs:524 toggle_fist_or_wrench; inventory.rs:717 tab_swaps_quick_slot_zero_between_fist_and_wrench; runtime.rs:3399 input	5.43 0x140cbb410 / 5.63 0x140688a30, called only by InventoryComponent::OnInput (5.63 140b87840, vtable 14168ad18) on MESSAGE_TYPE_TAB_CLICKED: quick slot 0 fist <-> wrench (9638 instead of the wrench in dungeon worlds), then SetActiveItem(slot 0). Rust Tab used to flip the current selection between 18 and 32; from 2026-12-21 it toggles slot 0 and selects it (inventory.rs toggle_fist_or_wrench) (review 2026-12-21, changed 2026-12-21, static + Rust tests)
+PlayerItems	ToggleFistOrWrench	0x140cbb410	0x140688a30	0x140289c58	covered	10	inventory.rs:524 toggle_fist_or_wrench; inventory.rs:717 tab_swaps_quick_slot_zero_between_fist_and_wrench; runtime.rs:3400 input	5.43 0x140cbb410 / 5.63 0x140688a30, called only by InventoryComponent::OnInput (5.63 140b87840, vtable 14168ad18) on MESSAGE_TYPE_TAB_CLICKED: quick slot 0 fist <-> wrench (9638 instead of the wrench in dungeon worlds), then SetActiveItem(slot 0). Rust Tab used to flip the current selection between 18 and 32; from 2026-12-21 it toggles slot 0 and selects it (inventory.rs toggle_fist_or_wrench) (review 2026-12-21, changed 2026-12-21, static + Rust tests)
 PlayerItems	UpdateItemFavouriteState	0x140cbb470	0x140688a90		partial	1	inventory.rs:89 set_favourite	5.43 0x140cbb470 / 5.63 0x140688a90: favourites state read but no favourites tab (review 2026-12-21, static)
 PlayerItems	UpdateQuickSlotsWithUsedItem	0x140cbb4f0	0x140688b10?	0x140289988	covered	7	inventory.rs:45 -; inventory.rs:541 update_quick_slots_with_used_item; world_hud.rs:312 selected; world_hud.rs:313 selected; world_hud.rs:1271 tools_share_the_first_slot	5.43 0x140cbb4f0 / 5.63 0x140688b10?: inventory.rs update_quick_slots_with_used_item, reviewed earlier with world_hud tests (review 2026-12-21, static)
 PlayerItems	isAllowedToAddDungeonItemSlot	0x140cbbc90				0		
@@ -15389,7 +15389,7 @@ SnowLeopardShawlRenderObject	SnowLeopardShawlRenderObject	0x1406df0c0	0x140073a5
 SnowLeopardShawlRenderObject	SwitchOffClothingParticles	0x140736f60				0		
 SnowLeopardShawlRenderObject	Update	0x14073d370				0		
 SnowLeopardShawlRenderObject	~SnowLeopardShawlRenderObject	0x1406e8730				0		
-SnowQueensCapeRenderObject	AddDoubleJumpParticles	0x1406f8e20	0x14008b570?		partial	1	world_view.rs:1535 draw_tree	5.43 0x1406f8e20 / 5.63 0x14008b570?: used by the limited effects in the citing Rust code (1 citations); ParticleV2 and emitters are not ported (review 2026-12-21, static, by citation)
+SnowQueensCapeRenderObject	AddDoubleJumpParticles	0x1406f8e20	0x14008b570?		partial	1	world_view.rs:1536 draw_tree	5.43 0x1406f8e20 / 5.63 0x14008b570?: used by the limited effects in the citing Rust code (1 citations); ParticleV2 and emitters are not ported (review 2026-12-21, static, by citation)
 SnowQueensCapeRenderObject	AddTrailParticles	0x1406f99c0	0x14008c110?			0		
 SnowQueensCapeRenderObject	EndClothingParticles	0x1406fff60				0		
 SnowQueensCapeRenderObject	Init	0x1407082f0				0		
@@ -15906,7 +15906,7 @@ StartScreenController	OnHide	0x14113dab0				0
 StartScreenController	OnOptions	0x14113dac0				0		
 StartScreenController	OnPlay	0x14113dbd0	0x140b38db0		cited	4	prelogin.rs:3 -; render.rs:60 -; save.rs:193 apply_play; secondary.rs:24 -	
 StartScreenController	OnQuit	0x14113e380				0		
-StartScreenController	OnShow	0x14113e3a0	0x140b399d0		cited	4	runtime.rs:4089 music_channel; sound.rs:215 -	
+StartScreenController	OnShow	0x14113e3a0	0x140b399d0		cited	4	runtime.rs:4094 music_channel; sound.rs:215 -	
 StartScreenController	OnSwitch	0x14113e780				0		
 StartScreenController	StartScreenController	0x14113d1c0	0x140b38100			0		
 StateCapeRenderObject	AddClothingParticles	0x1406f5090	0x1400878d0?			0		
@@ -16670,7 +16670,7 @@ Tile	DidBGEffectJustEnd	0x140cc63d0				0
 Tile	DidEffectJustEnd	0x140cc6430	0x140694d60?		covered	0		5.43 0x140cc6430 / 5.63 0x140694d60?: effect timer expiry (review 2026-12-21, static)
 Tile	DoesWorldRectCollide	0x140cc6490	0x140694db0	0x14028f840?	covered	1	hazards.rs:92 overlaps_tile	5.43 0x140cc6490: strict overlap (< and >, no touching edges) of the tile world rect. Rust hazards.rs overlaps_tile (review 2026-12-21, static)
 Tile	GetCenterInWorldCoordinates	0x140cc64d0	0x140694e10	0x14028f920?	covered	0		5.43 0x140cc64d0 / 5.63 0x140694e10: tile x*32+16 (review 2026-12-21, static)
-Tile	GetEffectTimeLeft	0x140cc6520	0x140694e60?	0x14029dc4c?	covered	3	world_view.rs:1366 tile_spin; world_view.rs:1367 tile_spin	5.43 0x140cc6520 / 5.63 0x140694e60?: effect timer remaining (review 2026-12-21, static)
+Tile	GetEffectTimeLeft	0x140cc6520	0x140694e60?	0x14029dc4c?	covered	3	world_view.rs:1367 tile_spin; world_view.rs:1368 tile_spin	5.43 0x140cc6520 / 5.63 0x140694e60?: effect timer remaining (review 2026-12-21, static)
 Tile	GetExtra	0x140bb0ea0				0		
 Tile	GetFGInfo	0x140cdf2f0				0		
 Tile	GetFishMountString	0x140cc6590	0x140694ef0	0x1402922a8	missing	0		5.43 0x140cc6590 / 5.63 0x140694ef0: tile info text: needs the tile info popup (review 2026-12-21, static)
@@ -16683,7 +16683,7 @@ Tile	GetItemID	0x140cc7ab0	0x140696020?	0x140292ca0	covered	0		5.43 0x140cc7ab0 
 Tile	GetItemIDThatWillTakeDamage	0x140cc7b00	0x140696070?		covered	0		5.43 0x140cc7b00: foreground, else background. Rust tile_damage picks the same (review 2026-12-21, static)
 Tile	GetMagicEggString	0x140cc7b10	0x140696080	0x140290d0c	partial	2	special_prompts.rs:448 special_machine_wire_records_and_replacements; tile_prompt.rs:68 underfoot	5.43 0x140cc7b10 / 5.63 0x140696080: tile text (2 citations); the tile info popup is not modelled (review 2026-12-21, static)
 Tile	GetOvenString	0x140cc8360	0x1406966b0	0x140291e30	missing	0		5.43 0x140cc8360 / 5.63 0x1406966b0: tile info text: needs the tile info popup (review 2026-12-21, static)
-Tile	GetPaintedColour	0x140cc8e10	0x140696d10?		covered	2	tile_visuals.rs:16 paint_color; world_view.rs:1359 tile_spin	5.43 0x140cc8e10 / 5.63 0x140696d10?: paint colours (2 citations) (review 2026-12-21, static)
+Tile	GetPaintedColour	0x140cc8e10	0x140696d10?		covered	2	tile_visuals.rs:16 paint_color; world_view.rs:1360 tile_spin	5.43 0x140cc8e10 / 5.63 0x140696d10?: paint colours (2 citations) (review 2026-12-21, static)
 Tile	GetPosInWorldCoordinates	0x140cc8eb0	0x140696da0 0x140696df0	0x14028f8e4?	covered	0		5.43 0x140cc8eb0 / 5.63 0x140696da0 0x140696df0: tile x*32 (review 2026-12-21, static)
 Tile	GetProviderString	0x140cc8f40	0x140696e30	0x140290a64	missing	0		5.43 0x140cc8f40 / 5.63 0x140696e30: tile info text: needs the tile info popup (review 2026-12-21, static)
 Tile	GetRootString	0x140cc98c0	0x140697640	0x1402903f4	missing	0		5.43 0x140cc98c0 / 5.63 0x140697640: tile info text: needs the tile info popup (review 2026-12-21, static)
@@ -16715,7 +16715,7 @@ Tile	IsCollidableHoriz	0x140cccc30				0
 Tile	IsCollidableNPC	0x140cccc70	0x140699da0		missing	0		5.43 0x140cccc70 / 5.63 0x140699da0: NPC collision: needs the NPC subsystem (review 2026-12-21, static)
 Tile	IsCollidableServerCheck	0x140ccccb0	0x140699de0		n/a	0		5.43 0x140ccccb0 / 5.63 0x140699de0: server-side validation path (review 2026-12-21, static)
 Tile	IsConsumableJammer	0x140ccccd0				0		
-Tile	IsCrystal	0x140cccce0				0		
+Tile	IsCrystal	0x140cccce0			covered	2	tile_contents.rs:163 crystal_tint	tile_contents.rs crystal_tint (review 2026-12-22, offline tests; not compared with the running original)
 Tile	IsDeadly	0x140cccd00		0x14028ef34?		0		
 Tile	IsDeathTrapWall	0x140cccd40	0x140699e70		missing	0		5.43 0x140cccd40: items 6154 and 8528 (action 45, collision 9, interval 3000). Only caller: WorldRenderer::DrawTile 5.63 14046100e: dt = now - tile effect timer (+0xd4); texture x += 2 unless the tile flag 0x40 is set or 200 < dt <= interval + 200. Not ported: nothing found that starts this timer for these items (5.63 SetEffectTimer callers scanned), and the order against texture-type-1 listed frames is unverified (review 2026-12-21, static)
 Tile	IsDimensionBlock	0x140cccd60				0		
@@ -16794,7 +16794,7 @@ TileExtra	ClearPlayerList	0x140cdea40	0x1406abae0?		covered	0		5.43 0x140cdea40 
 TileExtra	CopyDataFrom	0x140cdea60	0x1406abb00		covered	0		5.43 0x140cdea60 / 5.63 0x1406abb00: Rust clones TileExtra (review 2026-12-21, static)
 TileExtra	CopyLock	0x140cdec80				0		
 TileExtra	DressupCanBeUsed	0x140cded50	0x1406abed0		missing	0		5.43 0x140cded50 / 5.63 0x1406abed0: dress-up (mannequin) interaction: needs that dialog (review 2026-12-21, static)
-TileExtra	FinalizeGrowth	0x140cded90	0x1406abf10	0x1402979ec	covered	8	modern_extra.rs:308 finalize_growth; special_prompts.rs:97 silk; world.rs:127 egg_size; world.rs:912 extra_at	5.43 0x140cded90 / 5.63 0x1406abf10: tree ripening (3 Rust citations) (review 2026-12-21, static)
+TileExtra	FinalizeGrowth	0x140cded90	0x1406abf10	0x1402979ec	covered	8	modern_extra.rs:351 finalize_growth; special_prompts.rs:97 silk; world.rs:127 egg_size; world.rs:912 extra_at	5.43 0x140cded90 / 5.63 0x1406abf10: tree ripening (3 Rust citations) (review 2026-12-21, static)
 TileExtra	ForceNextCycle	0x140cdf080			missing	0		5.43 0x140cdf080 / 5.63 : weather-machine cycling (see CheckWeatherCycle) (review 2026-12-21, static)
 TileExtra	GetCurrentWeather	0x140cdf150			missing	0		5.43 0x140cdf150 / 5.63 : weather-machine cycling (see CheckWeatherCycle) (review 2026-12-21, static)
 TileExtra	GetCurrentWeather_InfinityWeatherMachine	0x140cdf280			missing	0		5.43 0x140cdf280 / 5.63 : weather-machine cycling (see CheckWeatherCycle) (review 2026-12-21, static)
@@ -16818,7 +16818,7 @@ TileExtra	ModGrowth	0x140ce0600	0x1406adb10	0x140297154?	covered	0		5.43 0x140ce
 TileExtra	NeedToStoreCharFlags	0x140ce0690	0x1406adba0		n/a	0		5.43 0x140ce0690 / 5.63 0x1406adba0: save-file serialisation flag (review 2026-12-21, static)
 TileExtra	RemovePersonAccessToLockID	0x140ce06b0	0x1406adbc0		n/a	0		5.43 0x140ce06b0 / 5.63 0x1406adbc0: lock access editing helper; the server sends updated locks (review 2026-12-21, static)
 TileExtra	RemovePersonAccessToLockIDByPos	0x140ce0720	0x1406adc30		n/a	0		5.43 0x140ce0720 / 5.63 0x1406adc30: lock dialog editing; server sends locks (review 2026-12-21, static)
-TileExtra	Serialize	0x140ce0760	0x1406adc70		covered	9	modern_extra.rs:44 consume; modern_extra.rs:279 growth_offset; modern_reader_tests.rs:354 modern_extra_boundaries_and_replacements; weather.rs:59 settings; world.rs:982 read_tile	5.43 0x140ce0760 / 5.63 0x1406adc70: world.rs + modern_extra.rs consume every kind 1..82; the 5.43 serializer stops at 80 and 5.63 numbers kinds one higher from about 70, so no 5.63 kind is unhandled. Field meanings for many kinds are kept as raw bytes (review 2026-12-21, static)
+TileExtra	Serialize	0x140ce0760	0x1406adc70		covered	11	modern_extra.rs:44 consume; modern_extra.rs:210 look; modern_extra.rs:322 growth_offset; modern_reader_tests.rs:354 modern_extra_boundaries_and_replacements; weather.rs:59 settings; world.rs:982 read_tile	5.43 0x140ce0760 / 5.63 0x1406adc70: world.rs + modern_extra.rs consume every kind 1..82; the 5.43 serializer stops at 80 and 5.63 numbers kinds one higher from about 70, so no 5.63 kind is unhandled. Field meanings for many kinds are kept as raw bytes (review 2026-12-21, static)
 TileExtra	SetFruitCountToSpawn	0x140ce6010	0x1406b3910?		covered	0		5.43 0x140ce6010 / 5.63 0x1406b3910?: TreeGrowth fruit_count (review 2026-12-21, static)
 TileExtra	SetGrowth	0x140ce6020	0x1406b3920	0x14029723c	covered	0		5.43 0x140ce6020 / 5.63 0x1406b3920: world.rs TreeGrowth::new (review 2026-12-21, static)
 TileExtra	SetLockOwner	0x140ce6060	0x1406b3960?		covered	0		5.43 0x140ce6060 / 5.63 0x1406b3960?: apply_lock_for_profile owner (review 2026-12-21, static)
@@ -16853,7 +16853,7 @@ TileRenderState	TileRenderState	0x141011060	0x1409f7af0?			0
 TileRenderState	Update	0x1410111e0	0x1409f7c70			0		
 TileSheetManager	GetTileSheetByID	0x140ab5130	0x14044da70?	0x1402a5bcc?	covered	3	dropped_items.rs:165 draw; tile_visuals.rs:126 icon_source; tile_visuals.rs:1854 held_item_keeps_the_main_sheet	5.43 0x140ab5130 / 5.63 0x14044da70?: ported in the citing Rust code (3 citations), whose comment carries the native address (review 2026-12-21, static, by citation)
 TileSheetManager	LoadTileSheetByID	0x140ab5260	0x14044dbf0	0x1402a5cfc	covered	2	tile_visuals.rs:113 main_frame_size	5.43 0x140ab5260 / 5.63 0x14044dbf0: ported in the citing Rust code (2 citations), whose comment carries the native address (review 2026-12-21, static, by citation)
-TileSheetManager	LoadTileSheetByIDIcon	0x140ab5590	0x14044df30?	0x1402a5f58?	covered	6	tile_visuals.rs:106 icon_texture_path; world_view.rs:351 load_item_also_loads_an_existing_icon_sheet; world_view.rs:1771 load_icon_sheet	5.43 0x140ab5590 / 5.63 0x14044df30?: ported in the citing Rust code (6 citations), whose comment carries the native address (review 2026-12-21, static, by citation)
+TileSheetManager	LoadTileSheetByIDIcon	0x140ab5590	0x14044df30?	0x1402a5f58?	covered	6	tile_visuals.rs:106 icon_texture_path; world_view.rs:351 load_item_also_loads_an_existing_icon_sheet; world_view.rs:1721 load_icon_sheet	5.43 0x140ab5590 / 5.63 0x14044df30?: ported in the citing Rust code (6 citations), whose comment carries the native address (review 2026-12-21, static, by citation)
 TileSheetManager	TileSheetManager	0x140ab5010				0		
 TileSheetManager	UnloadAll	0x140ab5ba0	0x14044e520			0		
 TileSheetManager	~TileSheetManager	0x140ab5030				0		
@@ -18295,7 +18295,7 @@ WorldRenderer	AddHumanMusicSourceFromFile	0x140abecc0				0
 WorldRenderer	AddTileParticles	0x140abeda0	0x140455ce0?		missing	0		5.43 0x140abeda0 / 5.63 0x140455ce0?: Tile particles: needs the particle system (review 2026-12-21, static)
 WorldRenderer	AdvanceSong	0x140abf070	0x140455fb0	0x1402bc7e8	missing	0		5.43 0x140abf070 / 5.63 0x140455fb0: Music blocks and songs: needs a music-sheet subsystem (review 2026-12-21, static)
 WorldRenderer	AnzuWeatherActive	0x140ac07c0				0		
-WorldRenderer	CalcCrystalColor	0x140ac07e0				0		
+WorldRenderer	CalcCrystalColor	0x140ac07e0			covered	2	tile_contents.rs:89 turn_halfway; tile_contents.rs:124 crystal_color	tile_contents.rs crystal_color (review 2026-12-22, offline tests; not compared with the running original)
 WorldRenderer	CalculateSongEnds	0x140ac0d40	0x140457940?	0x1402bd3d4?	missing	0		5.43 0x140ac0d40 / 5.63 0x140457940?: Music blocks and songs: needs a music-sheet subsystem (review 2026-12-21, static)
 WorldRenderer	CheckAndUpdateBubbleMachineTile	0x140ac0e80				0		
 WorldRenderer	CheckAndUpdateElectricalPowerCubeTiles	0x140ac0f60				0		
@@ -18311,22 +18311,22 @@ WorldRenderer	CreateParticleDataMap	0x140ac1ee0	0x140458c50		missing	0		5.43 0x1
 WorldRenderer	DrawArrowToItem	0x140ac2100	0x140458e70?	0x1402bb180?	missing	0		5.43 0x140ac2100 / 5.63 0x140458e70?: a drawing feature not in the Rust renderer; porting it needs a side-by-side visual comparison (review 2026-12-21, static)
 WorldRenderer	DrawBackgroundTiles	0x140ac2c40	0x140459980?	0x1402ad1b4?	partial	16	tile_visuals.rs:603 blocks_frame; tile_visuals.rs:604 blocks_frame; tile_visuals.rs:645 in_front; tile_visuals.rs:1076 blocks_weather_frame_follows_543; weather_draw.rs:707 blocks; world_view.rs:528 tile_passes_follow_563_foreground_flag	5.43 0x140ac2c40 / 5.63 0x140459980?: ported piecewise in world_view.rs/tile_visuals.rs (2 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
 WorldRenderer	DrawLockAreas	0x140ac3000		0x1402ad584?	cited	4	world_view.rs:29 lock_area_edges; wrench_marker_tests.rs:260 lock_area_edges_follow_native_draw_lock_areas	
-WorldRenderer	DrawObject	0x140ac3510	0x14045a280	0x1402b8488	partial	13	dropped_items.rs:67 dont_draw_frame; dropped_items.rs:68 dont_draw_frame; dropped_items.rs:75 hidden_in_container; dropped_items.rs:112 draw; dropped_items.rs:165 draw; tile_visuals.rs:126 icon_source	5.43 0x140ac3510 / 5.63 0x14045a280: ported piecewise in world_view.rs/tile_visuals.rs (8 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
+WorldRenderer	DrawObject	0x140ac3510	0x14045a280	0x1402b8488	partial	15	dropped_items.rs:67 dont_draw_frame; dropped_items.rs:68 dont_draw_frame; dropped_items.rs:75 hidden_in_container; dropped_items.rs:112 draw; dropped_items.rs:165 draw; tile_contents.rs:414 object	5.43 0x140ac3510 / 5.63 0x14045a280: ported piecewise in world_view.rs/tile_visuals.rs (8 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static); tile_contents.rs object draws the floating items of suckers, auto-action blocks and the Art Canvas, most per-item special cases missing (2026-12-22)
 WorldRenderer	DrawObjectShadows	0x140ac5660				0		
-WorldRenderer	DrawObjects	0x140ac5860			cited	1	world_view.rs:2631 draw_with_hud	
+WorldRenderer	DrawObjects	0x140ac5860			cited	1	world_view.rs:2655 draw_with_hud	
 WorldRenderer	DrawSilkworm	0x140ac5a50	0x14045c460?	0x1402a97e4?	missing	0		5.43 0x140ac5a50 / 5.63 0x14045c460?: a drawing feature not in the Rust renderer; porting it needs a side-by-side visual comparison (review 2026-12-21, static)
 WorldRenderer	DrawSilkwormTile	0x140ac66d0	0x14045d110?	0x1402bc3dc	missing	0		5.43 0x140ac66d0 / 5.63 0x14045d110?: a drawing feature not in the Rust renderer; porting it needs a side-by-side visual comparison (review 2026-12-21, static)
 WorldRenderer	DrawSpeicifedRegion_Horizontal	0x140ac68c0				0		
 WorldRenderer	DrawSpeicifedRegion_Vertical	0x140ac6ca0				0		
-WorldRenderer	DrawTile	0x140ac7080	0x14045da90	0x1402aed48	partial	78	battle.rs:108 tile_tint; hazards.rs:63 remaining_ms; hazards.rs:104 timed_frame; steam.rs:217 update; tile_visuals.rs:18 paint_color; tile_visuals.rs:30 casts_shadow	5.43 0x140ac7080 / 5.63 0x14045da90: ported piecewise in world_view.rs/tile_visuals.rs (35 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
+WorldRenderer	DrawTile	0x140ac7080	0x14045da90	0x1402aed48	partial	102	battle.rs:108 tile_tint; hazards.rs:63 remaining_ms; hazards.rs:104 timed_frame; modern_extra.rs:200 look; steam.rs:217 update; tile_contents.rs:1 -	5.43 0x140ac7080 / 5.63 0x14045da90: ported piecewise in world_view.rs/tile_visuals.rs (35 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static); mannequins, portraits, machine and display tile contents added in tile_figures.rs and tile_contents.rs (2026-12-22, offline tests), Battle Pet Cage contents missing
 WorldRenderer	DrawTileShadows	0x140ad0b90	0x140467740?		partial	0		5.43 0x140ad0b90 / 5.63 0x140467740?: world_view.rs draws a shadow tile pass (TilePass::Shadow), skipped at low detail; not compared branch by branch or against the running original (checked after merging main, 2026-12-21, static)
 WorldRenderer	DrawTile_CheckPlayingCardsInFront	0x140ad1010	0x140467bd0?		missing	0		5.43 0x140ad1010 / 5.63 0x140467bd0?: a drawing feature not in the Rust renderer; porting it needs a side-by-side visual comparison (review 2026-12-21, static)
-WorldRenderer	DrawTiles	0x140ad1390	0x140467fb0?	0x1401a66b8?	partial	9	avatar.rs:3040 gravity_well_pull; inventory.rs:2 -; tile_visuals.rs:642 in_front; tile_visuals.rs:645 in_front; world_view.rs:511 tile_passes_follow_563_foreground_flag; world_view.rs:1231 tile_jobs	5.43 0x140ad1390 / 5.63 0x140467fb0?: ported piecewise in world_view.rs/tile_visuals.rs (2 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
-WorldRenderer	DrawTree	0x140ad3090	0x140469d50?	0x1402ba2ac?	partial	8	world_view.rs:638 tree_shadow_scale_follows_563; world_view.rs:1522 tree_scale; world_view.rs:1534 draw_tree; world_view.rs:1580 draw_tree	5.43 0x140ad3090 / 5.63 0x140469d50?: ported piecewise in world_view.rs/tile_visuals.rs (8 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
+WorldRenderer	DrawTiles	0x140ad1390	0x140467fb0?	0x1401a66b8?	partial	9	avatar.rs:3040 gravity_well_pull; inventory.rs:2 -; tile_visuals.rs:642 in_front; tile_visuals.rs:645 in_front; world_view.rs:511 tile_passes_follow_563_foreground_flag; world_view.rs:1232 tile_jobs	5.43 0x140ad1390 / 5.63 0x140467fb0?: ported piecewise in world_view.rs/tile_visuals.rs (2 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
+WorldRenderer	DrawTree	0x140ad3090	0x140469d50?	0x1402ba2ac?	partial	8	world_view.rs:638 tree_shadow_scale_follows_563; world_view.rs:1523 tree_scale; world_view.rs:1535 draw_tree; world_view.rs:1581 draw_tree	5.43 0x140ad3090 / 5.63 0x140469d50?: ported piecewise in world_view.rs/tile_visuals.rs (8 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
 WorldRenderer	DrawTreeShadow	0x140ad33b0		0x1402ba620?		0		
-WorldRenderer	DrawWater	0x140ad35e0	0x14046a2e0?		partial	7	tile_visuals.rs:305 flag_frame; tile_visuals.rs:306 flag_frame; world_view.rs:1477 fire_overlay; world_view.rs:1478 fire_overlay; world_view.rs:2660 draw_with_hud	5.43 0x140ad35e0 / 5.63 0x14046a2e0?: ported piecewise in world_view.rs/tile_visuals.rs (7 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
+WorldRenderer	DrawWater	0x140ad35e0	0x14046a2e0?		partial	7	tile_visuals.rs:305 flag_frame; tile_visuals.rs:306 flag_frame; world_view.rs:1478 fire_overlay; world_view.rs:1479 fire_overlay; world_view.rs:2684 draw_with_hud	5.43 0x140ad35e0 / 5.63 0x14046a2e0?: ported piecewise in world_view.rs/tile_visuals.rs (7 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
 WorldRenderer	DrawWorldBackground	0x140ad3df0	0x14046ab50?		partial	0		5.43 0x140ad3df0 / 5.63 0x14046ab50?: the weather background is updated and drawn (weather_draw.rs, weather_scenes.rs) with the detail setting; several layers are approximations and need a visual comparison (checked after merging main, 2026-12-21, static)
-WorldRenderer	FetchCrabOnMountOffset	0x140ae47a0				0		
+WorldRenderer	FetchCrabOnMountOffset	0x140ae47a0			covered	0		tile_contents.rs mount_offset (review 2026-12-22, offline tests; not compared with the running original)
 WorldRenderer	FindMusic	0x140ad3e80	0x14046abf0?	0x1402bd208?	missing	0		5.43 0x140ad3e80 / 5.63 0x14046abf0?: Music blocks and songs: needs a music-sheet subsystem (review 2026-12-21, static)
 WorldRenderer	ForceBackground	0x140ad4080			cited	1	weather_scenes.rs:387 modern	
 WorldRenderer	GetFishList	0x140bb0fa0				0		
@@ -18344,8 +18344,8 @@ WorldRenderer	MusicBlockRenderingIsEnabled	0x140ad5e90	0x14046cc80?		missing	0		
 WorldRenderer	MusicNoteIsOn	0x140ad5ec0	0x14046ccb0?		missing	0		5.43 0x140ad5ec0 / 5.63 0x14046ccb0?: Music blocks and songs: needs a music-sheet subsystem (review 2026-12-21, static)
 WorldRenderer	OnMapLoaded	0x140ad5f90	0x14046cd80?		n/a	0		5.43 0x140ad5f90 / 5.63 0x14046cd80?: engine plumbing; the Rust renderer has its own world/camera setup (InitWeather is weather.rs) (review 2026-12-21, static)
 WorldRenderer	OnPostUIRender	0x140ad6390				0		
-WorldRenderer	OnRender	0x140ad63a0	0x14046d1c0		partial	12	pet_battle.rs:1162 -; world_view.rs:30 lock_area_edges; world_view.rs:511 tile_passes_follow_563_foreground_flag; world_view.rs:638 tree_shadow_scale_follows_563; world_view.rs:1227 tile_jobs; world_view.rs:1229 tile_jobs	5.43 0x140ad63a0 / 5.63 0x14046d1c0: ported piecewise in world_view.rs/tile_visuals.rs (5 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
-WorldRenderer	OnUpdate	0x140ad7cb0	0x14046ef10	0x1402a8fac	partial	2	tile_visuals.rs:170 rainbow_color; world_view.rs:1434 default	5.43 0x140ad7cb0 / 5.63 0x14046ef10: ported piecewise in world_view.rs/tile_visuals.rs (2 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
+WorldRenderer	OnRender	0x140ad63a0	0x14046d1c0		partial	13	fish_tank.rs:473 draw; pet_battle.rs:1162 -; world_view.rs:30 lock_area_edges; world_view.rs:511 tile_passes_follow_563_foreground_flag; world_view.rs:638 tree_shadow_scale_follows_563; world_view.rs:1228 tile_jobs	5.43 0x140ad63a0 / 5.63 0x14046d1c0: ported piecewise in world_view.rs/tile_visuals.rs (5 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
+WorldRenderer	OnUpdate	0x140ad7cb0	0x14046ef10	0x1402a8fac	partial	2	tile_visuals.rs:170 rainbow_color; world_view.rs:1435 default	5.43 0x140ad7cb0 / 5.63 0x14046ef10: ported piecewise in world_view.rs/tile_visuals.rs (2 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
 WorldRenderer	PickNoteFromY	0x140ad8650	0x14046f8c0	0x1402a9684	missing	0		5.43 0x140ad8650 / 5.63 0x14046f8c0: Music blocks and songs: needs a music-sheet subsystem (review 2026-12-21, static)
 WorldRenderer	PickVisualOnTheFly	0x140ad8700	0x14046f970	0x1402bd8e4	partial	25	avatar.rs:3329 update_passages; hazards.rs:285 process_center_tile; tile_visuals.rs:156 random_variant; tile_visuals.rs:157 random_variant; tile_visuals.rs:378 mirrored; tile_visuals.rs:424 timed_world_frame	5.43 0x140ad8700 / 5.63 0x14046f970: ported piecewise in world_view.rs/tile_visuals.rs (19 citations); full parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
 WorldRenderer	PickVisualOnTheFly_BoomBox2	0x140ada740	0x140471aa0	0x1402bf8a0?	missing	0		5.43 0x140ada740 / 5.63 0x140471aa0: not ported; needs a visual comparison (review 2026-12-21, static)
@@ -18379,7 +18379,7 @@ WorldRenderer	UpdateShowRegionInfo_Extractor	0x140adeef0				0
 WorldRenderer	UpdateShowRegionInfo_StoreShelves	0x140adf320				0		
 WorldRenderer	UpdateTileParticles	0x140adfab0	0x140477630?		missing	0		5.43 0x140adfab0 / 5.63 0x140477630?: Tile particles: needs the particle system (review 2026-12-21, static)
 WorldRenderer	UserMusicIsEnabled	0x140adfef0				0		
-WorldRenderer	WorldRenderer	0x140abab80	0x140452280	0x1402a7238	partial	1	world_view.rs:1478 fire_overlay	5.43 0x140abab80 / 5.63 0x140452280: ported in parts (Rust cites it); exact parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
+WorldRenderer	WorldRenderer	0x140abab80	0x140452280	0x1402a7238	partial	1	world_view.rs:1479 fire_overlay	5.43 0x140abab80 / 5.63 0x140452280: ported in parts (Rust cites it); exact parity needs a side-by-side visual comparison with the running original (review 2026-12-21, static)
 WorldRenderer	~WorldRenderer	0x140abda90	0x140454d50?		n/a	0		5.43 0x140abda90 / 5.63 0x140454d50?: engine plumbing; the Rust renderer has its own world/camera setup (InitWeather is weather.rs) (review 2026-12-21, static)
 WorldRenderer::ParticleData	ParticleData	0x140aba840	0x140451f80			0		
 WorldRenderer::ParticleData	~ParticleData	0x140abd970	0x140454c80			0		
@@ -18467,7 +18467,7 @@ WorldTileMap	FindNextTileWithoutFlag	0x140d1d630				0
 WorldTileMap	FindPathAStar	0x140d1d6d0	0x1406c0a00		missing	0		5.43 0x140d1d6d0 / 5.63 0x1406c0a00: A* pathfinding for NPCs and pets: needs the NPC subsystem (review 2026-12-21, static)
 WorldTileMap	FindRandomEmptyTile	0x140d1e120				0		
 WorldTileMap	FindShortestOpenTileAStar	0x140d1e2d0				0		
-WorldTileMap	FishTankSize	0x140d1e3d0	0x1406c18e0?	0x1402a1cc4?	missing	0		5.43 0x140d1e3d0 / 5.63 0x1406c18e0?: fish tank contents: needs the fish tank subsystem (review 2026-12-21, static)
+WorldTileMap	FishTankSize	0x140d1e3d0	0x1406c18e0?	0x1402a1cc4?	covered	3	fish_tank.rs:93 tank_size	fish_tank.rs tank_size (review 2026-12-22, offline tests; not compared with the running original)
 WorldTileMap	GetAllNonEmptyTilesCollidedWith	0x140d1e620	0x1406c1b30	0x14029ff40	covered	0		5.43 0x140d1e620 / 5.63 0x1406c1b30: non-empty or burning (flag 0x1000) tiles overlapping the rectangle, column by column; Rust Player::touch_tiles (review 2026-12-21, static, both builds decompiled)
 WorldTileMap	GetLockCountWithThisOwner	0x140d1e8b0	0x1406c1df0		missing	0		5.43 0x140d1e8b0 / 5.63 0x1406c1df0: lock count UI; not needed by any ported path (review 2026-12-21, static)
 WorldTileMap	GetMemEstimate	0x140d1e990				0		
@@ -18486,7 +18486,7 @@ WorldTileMap	GetRect	0x140d1f6c0				0
 WorldTileMap	GetTile	0x140bb13b0				0		
 WorldTileMap	GetTileAtWorldPos	0x140d1f6e0	0x1406c2ec0	0x140247714?	covered	0		5.43 0x140d1f6e0 / 5.63 0x1406c2ec0: pixel / 32 tile lookups throughout (interaction.rs index, tile_of) (review 2026-12-21, static)
 WorldTileMap	GetTileByMapIndexSafe	0x140d1f740	0x1406c2f20	0x1402a6e80?	covered	0		5.43 0x140d1f740 / 5.63 0x1406c2f20: bounds-checked world.tiles.get (review 2026-12-21, static)
-WorldTileMap	GetTileSafe	0x140d1f7b0	0x1406c2f90	0x14029f354?	covered	0		5.43 0x140d1f7b0 / 5.63 0x1406c2f90: tile_at in tile_visuals.rs and interaction.rs index (review 2026-12-21, static)
+WorldTileMap	GetTileSafe	0x140d1f7b0	0x1406c2f90	0x14029f354?	covered	2	fish_tank.rs:85 tile_at	5.43 0x140d1f7b0 / 5.63 0x1406c2f90: tile_at in tile_visuals.rs and interaction.rs index (review 2026-12-21, static)
 WorldTileMap	GetTotalTileCount	0x140d1f7e0	0x1406c2fc0	0x140292c44?	covered	0		5.43 0x140d1f7e0 / 5.63 0x1406c2fc0: world.tiles.len() (review 2026-12-21, static)
 WorldTileMap	Init	0x140d1f810	0x1406c2ff0?		covered	0		5.43 0x140d1f810 / 5.63 0x1406c2ff0?: world.rs World construction (review 2026-12-21, static)
 WorldTileMap	IsFlagged	0x140d1f950				0		

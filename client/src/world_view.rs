@@ -1138,6 +1138,7 @@ pub struct WorldRenderer {
     /// `_icon` sheets already looked for and absent, so the lookup happens once per sheet.
     missing_icons: std::collections::HashSet<String>,
     pub(crate) screen_color: ScreenColor,
+    pub(crate) fish: crate::fish_tank::FishTanks,
 }
 
 fn opaque_cells(t: &TextureData) -> Vec<bool> {
@@ -1636,57 +1637,6 @@ impl WorldRenderer {
                     );
                 }
             }
-            return;
-        }
-        for (slot, id) in extra.displayed_items().into_iter().enumerate() {
-            if id == 0 {
-                continue;
-            }
-            let edge = r.w * if shelf { 0.4 } else { 0.65 };
-            let inset = if shelf { 0.05 } else { 0.175 };
-            self.draw_item(
-                c,
-                db,
-                id,
-                Rect {
-                    x: r.x + r.w * (inset + 0.5 * (slot % 2) as f32),
-                    y: r.y + r.h * (inset + 0.5 * (slot / 2) as f32),
-                    w: edge,
-                    h: edge,
-                },
-            );
-        }
-        let Some(outfit) = extra.outfit() else { return };
-        // Approximate static outfit on the base tile using the avatar atlas order.
-        for slot in [6, 3, 2, 1, 8, 4, 7, 0, 5] {
-            let Some(item) = db.records.get(outfit[slot] as usize) else {
-                continue;
-            };
-            if item.action != 20 {
-                continue;
-            }
-            let path = format!("game/{}", String::from_utf8_lossy(&item.texture));
-            let Some(texture) = self.textures.get(&path) else {
-                continue;
-            };
-            let mut dst = r;
-            if matches!(slot, 0 | 7) {
-                dst.y -= r.h * 0.5;
-            }
-            let rows = if slot == 3 { 2 } else { 1 };
-            for row in 0..rows {
-                let src = Rect {
-                    x: item.texture_x as f32 * 32.,
-                    y: (item.texture_y as u32 * rows + row) as f32 * 32.,
-                    w: 32.,
-                    h: 32.,
-                };
-                if src.x + 32. <= texture.original_width as f32
-                    && src.y + 32. <= texture.original_height as f32
-                {
-                    c.blit(texture, src, dst, WHITE, false);
-                }
-            }
         }
     }
     pub(crate) fn draw_item(&self, c: &mut Canvas, db: &ItemDatabase, id: u16, r: Rect) {
@@ -1860,6 +1810,7 @@ impl WorldRenderer {
         .into_iter()
             .chain(crate::weather::textures(crate::weather::effective(world, active_weather(world))))
             .chain(crate::avatar_render::OPTIONAL_ASSETS)
+            .chain(crate::tile_figures::ASSETS)
             .chain(crate::particles::ASSETS)
             .chain(crate::npcs::ASSETS)
         {
@@ -1935,6 +1886,11 @@ impl WorldRenderer {
                 let _ = load_once(id);
             }
         }
+        for id in crate::fish_tank::items(world) {
+            if (id as usize) < db.records.len() {
+                let _ = load_once(id);
+            }
+        }
         // NPCs and leaf bombs draw from item sheets the world itself may not use.
         for id in crate::npcs::ITEMS.into_iter().chain(crate::particles::ITEMS) {
             if (id as usize) < db.records.len() {
@@ -1947,6 +1903,14 @@ impl WorldRenderer {
             let clothes = extra.outfit().into_iter().flatten();
             for id in extra.displayed_items().into_iter().chain(clothes) {
                 if id != 0 && (id as usize) < db.records.len() {
+                    let _ = load_once(id);
+                }
+            }
+        }
+        for tile in world.tiles.iter().filter(|tile| tile.extra.is_some()) {
+            let Some(item) = db.records.get(tile.foreground as usize) else { continue };
+            for id in crate::tile_contents::items(tile, item.action) {
+                if (id as usize) < db.records.len() {
                     let _ = load_once(id);
                 }
             }
@@ -2067,6 +2031,8 @@ impl WorldRenderer {
             );
         }
         scene.fade(c);
+        // 5.43 OnRender: FishList::Render runs after the background and before the tiles.
+        self.fish.draw(c, &self.textures, &camera, db, world, self.sky.detail, players.visual_time);
         // m_flashAlpha: the sky a pet battle brings starts white and clears in a second.
         if let Some(started) = players.pet_battles.flash {
             let left = 1. - players.visual_time.saturating_sub(started).as_secs_f32();
@@ -2317,6 +2283,15 @@ impl WorldRenderer {
                                     (u16::from(tint[k]) * u16::from(colour[k]) / 255) as u8
                                 });
                             }
+                            // Crystals take their colour from their name; paint is already in it.
+                            if !background && item.action == 56 {
+                                let crystal = if shadow {
+                                    crate::tile_contents::crystal_shadow_tint(tile)
+                                } else {
+                                    crate::tile_contents::crystal_tint(tile)
+                                };
+                                tint = crystal.unwrap_or(tint);
+                            }
                             if !shadow && item.visual_effect == 25 {
                                 tint = crate::tile_visuals::rainbow_color(column as u32, row as u32, now);
                             }
@@ -2337,7 +2312,48 @@ impl WorldRenderer {
                                 c.additive = additive;
                             }
                             let centre = [tx + size * 0.5, ty + size * 0.5];
-                            if !background && item.action == 40 {
+                            let place = (!background && !shadow && main && tile.extra.is_some()).then(|| {
+                                crate::tile_contents::Place {
+                                    tile,
+                                    index: i,
+                                    item,
+                                    sheet: texture,
+                                    frame,
+                                    rect: Rect { x: tx, y: ty, w: size, h: size },
+                                    tint,
+                                    flipped,
+                                    detail: self.sky.detail,
+                                    now,
+                                }
+                            });
+                            let replaced = place.as_ref().is_some_and(|place| {
+                                crate::tile_contents::draw_instead(c, &self.textures, db, place)
+                                    || crate::tile_contents::draw_behind_glass(c, &self.textures, db, place)
+                            });
+                            if replaced {
+                                // Suckers and glass blocks draw all of their own frames.
+                            } else if place.is_some() && item.action == 49 {
+                                // A mannequin's own sprite is only its icon: 5.63 `14046244f` draws
+                                // the stand (the next frame), the avatar and any front stand, then
+                                // returns.
+                                let stand = |c: &mut Canvas| {
+                                    let x = src.x + 32.;
+                                    if x + 32. <= texture.original_width as f32 {
+                                        let dst = Rect { x: tx, y: ty, w: size, h: size };
+                                        c.blit_oriented(texture, Rect { x, ..src }, dst, tint, false, flipped);
+                                    }
+                                };
+                                let (back, front) = crate::tile_figures::stands(tile.foreground);
+                                if back {
+                                    stand(c);
+                                }
+                                crate::tile_figures::draw(
+                                    c, &self.textures, &camera, db, item, tile, column, row, flipped, now,
+                                );
+                                if front {
+                                    stand(c);
+                                }
+                            } else if !background && item.action == 40 {
                                 // Achievement block: its own sheet, then DrawTile returns.
                                 let (sheet, cell) = achievement_cell(tile);
                                 if let Some(t) = self.textures.get(sheet) {
@@ -2441,6 +2457,14 @@ impl WorldRenderer {
                                         [255, 255, 255, alpha],
                                         false,
                                         flipped,
+                                    );
+                                }
+                            }
+                            if let Some(place) = place.as_ref().filter(|_| !replaced) {
+                                crate::tile_contents::draw_over(c, &self.textures, db, place);
+                                if item.action == 88 {
+                                    crate::tile_figures::draw(
+                                        c, &self.textures, &camera, db, item, tile, column, row, flipped, now,
                                     );
                                 }
                             }
