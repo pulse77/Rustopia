@@ -104,6 +104,8 @@ pub enum Action {
     DialogButton(usize),
     StoreTab(usize),
     StoreItem(usize),
+    /// A button of `store_records`.
+    StoreExtra(usize),
     /// Confirm the purchase popup.
     StoreBuy,
     StoreClosePopup,

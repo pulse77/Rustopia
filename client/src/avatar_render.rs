@@ -944,7 +944,7 @@ fn draw_layers(
 ) {
     let feet = [player.position[0] + player.size[0] * 0.5, player.position[1] + player.size[1]];
     let offset = if shadow { [-4., 4.] } else { [0., 0.] };
-    for layer in figure_layers(player, db, offset, shadow, time.as_millis() as u64, body) {
+    for layer in crate::furniture::layers(player, db, offset, shadow, time.as_millis() as u64, body) {
         let mut layer = layer;
         if scale != 1. {
             layer.anchor = std::array::from_fn(|i| feet[i] + (layer.anchor[i] - feet[i]) * scale);
@@ -1016,7 +1016,7 @@ fn draw_layers(
             src,
             dst,
             layer.tint,
-            player.facing_left,
+            crate::furniture::flips(player, &layer),
             layer.angle,
             pivot,
         );

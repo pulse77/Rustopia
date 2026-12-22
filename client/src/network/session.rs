@@ -2530,6 +2530,12 @@ impl Session {
                 tick,
                 now,
             )?;
+            crate::furniture::update(player, world, items, tick);
+            let before = player.extra.disguise_tile;
+            crate::disguise::update(player, world);
+            if player.extra.disguise_tile != before {
+                self.scene_revision = self.scene_revision.wrapping_add(1);
+            }
             if self.profile.modern() {
                 player.idle_resend_check(world, items, now);
             }

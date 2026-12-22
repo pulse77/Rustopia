@@ -739,6 +739,17 @@ impl Session {
         self.close_dialog(false);
         Ok(())
     }
+    /// A finished `action|` text of a shop button (`store_records`).
+    pub fn store_action(&mut self, text: &str) -> Result<(), String> {
+        if !self.dialog.as_ref().is_some_and(|d| d.store) {
+            return Err("the shop is closed".into());
+        }
+        if !text.starts_with("action|") || text.len() > 512 || text.contains(['\r', '\0']) {
+            return Err("invalid shop action".into());
+        }
+        self.outgoing.push_back(wire::text_packet(2, text));
+        Ok(())
+    }
     pub fn browse_store(&mut self, item: &str) -> Result<(), String> {
         if !self.profile.modern()
             || self.state != State::WorldLoaded

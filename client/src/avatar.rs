@@ -247,8 +247,10 @@ pub struct AvatarExtra {
     /// animation bit masks (native App vars "OwnedDeathAnim"/"OwnedRespawnAnim").
     pub owned_anims: [i32; 2],
     /// OnDisguiseChanged 140b7a180: a non-zero item hides the body (render data invisible,
-    /// no particles). Drawing the disguise tile is not modelled.
+    /// no particles). `disguise.rs` shows the item on the tile the avatar stands in.
     pub disguise: u32,
+    pub disguise_tile: Option<usize>,
+    pub seat: crate::furniture::Seat,
     /// OnSetSpikeCheck 140b7e720, cleared by OnKilled.
     pub spike_check: i32,
     /// OnChallengeFlags 140b79480: start and end flag map indices; OnCountdownEnd clears.

@@ -109,7 +109,7 @@ fn products_fill_three_columns_and_the_popup_buys() {
     let Some((res, mut store)) = page() else { return };
     let mut c = Canvas::new(1024, 768);
     let purse = Purse { gems: 5000, ..Default::default() };
-    draw(&mut c, &res, &store, purse, 0.);
+    draw(&mut c, &res, &store, purse, 0., &View::default());
     let hit = |c: &Canvas, wanted: Action| {
         c.hits.iter().find(|h| h.action == wanted).map(|h| h.rect)
     };
@@ -127,13 +127,13 @@ fn products_fill_three_columns_and_the_popup_buys() {
     assert!(hit(&c, Action::StoreItem(0)).is_none(), "banners are not buttons");
 
     store.click(1);
-    draw(&mut c, &res, &store, purse, 0.);
+    draw(&mut c, &res, &store, purse, 0., &View::default());
     assert_eq!(c.hits.len(), 2, "only Buy and the cross work under the popup");
     let buy = hit(&c, Action::StoreBuy).unwrap();
     assert!(buy.y + buy.h <= 768.);
     store.selected = None;
     store.result = Some("You can't afford it".into());
-    draw(&mut c, &res, &store, purse, 0.);
+    draw(&mut c, &res, &store, purse, 0., &View::default());
     assert!(hit(&c, Action::StoreBuy).is_none());
     assert!(hit(&c, Action::StoreClosePopup).is_some());
 }
@@ -166,7 +166,7 @@ fn captured_shops_for_comparison() {
             let mut c = Canvas::new(w, h);
             c.fill([88, 208, 230, 255]);
             store.outlined = Some(5);
-            draw(&mut c, &res, &store, purse, 0.);
+            draw(&mut c, &res, &store, purse, 0., &View::default());
             c.write_png(&out.join(format!("shop-{name}-{w}.png"))).unwrap();
         }
         let index = store
@@ -177,7 +177,7 @@ fn captured_shops_for_comparison() {
         store.click(index.unwrap());
         let mut c = Canvas::new(1024, 768);
         c.fill([88, 208, 230, 255]);
-        draw(&mut c, &res, &store, purse, 0.);
+        draw(&mut c, &res, &store, purse, 0., &View::default());
         c.write_png(&out.join(format!("shop-{name}-popup.png"))).unwrap();
     }
 }

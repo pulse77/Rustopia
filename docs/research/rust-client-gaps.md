@@ -11,11 +11,21 @@ you find one, and delete it when it is fixed.
   5.63 shop at 1024x768; the popup was not. Missing:
   - real-money prices (the original asks its payment system, so they are not in the server's list);
     those items only offer their web page;
-  - the records `add_textured_progress_bar`, `add_textured_progress_bar_with_icon`,
-    `add_custom_button`, `add_label` and `add_entity_animation` (such as the rainbow bar on the
-    Gems & VIP page). No capture in the repo has a progress bar or animation record;
-  - the dungeon token header, whose picture this install lacks, scroll dragging on touch screens,
-    and the opening and fading animations.
+  - in the custom buttons and labels: team icons, the `border` and `iconAlignment` parameters, text
+    alignment, and greyed disabled buttons; also `set_back_target`, `set_back_focus` and pages
+    without tabs (`enable_tabs|0`). No captured page has a progress bar, custom button, label or
+    animation record, so `store_records.rs` was only tested with made-up pages;
+  - dragging by touch: `store_motion.rs` scrolls with the mouse, and the client reads no touches;
+  - not certain: the page's shade (125 or 40), the popup's (0.7), and the reply of a custom
+    button whose dialog has no `dialog_name`.
+- **Furniture poses** (`furniture.rs`): sitting, sleeping in a bed and the robot, pineapple and
+  kangaroo figures were seen or tested in the Rust client only. Missing:
+  - beds and chairs with a render object of their own;
+  - seat 0x280e turning on its third look, the Burrito Bronco's tile animation (`1403fe110`);
+  - the rotten pineapple, dumb rock, enchanted robe and goblin mask figures, and the kangaroo's
+    alternating punch. Some offsets were only read in 5.43 (kangaroo frames, leg colour, facing).
+- **Disguises** (`disguise.rs`): no particles, and an avatar cannot sit on a disguised tile. Server
+  note: our server never sends a disguise, so this was only tested with fixtures.
 - **Battle on spawn (server note):** 5.63 `OnSpawn` (14055f5c0) reads `battle|`, `bflag|` and
   `bscore|`, and the client now does too, but `spawn_record` in `server/src/session.hpp` never sends
   them, so a player who joins mid-battle sees no teams there.

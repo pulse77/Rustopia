@@ -5,6 +5,8 @@
 //! AddButton 1407a8f10, StorePopUpCreate 140796630.
 
 use crate::render::{Action, Canvas, Hit, Rect, Resources, WHITE};
+use crate::store_motion::{PopupView, View, faded, unfolded};
+use crate::store_records::Layout;
 
 pub const GROWTOKEN: u16 = 1486;
 pub const MEGA_GROWTOKEN: u16 = 6802;
@@ -128,6 +130,8 @@ pub struct Store {
     pub switched: bool,
     /// Reply to the last purchase.
     pub result: Option<String>,
+    /// Bars, buttons, labels and animations.
+    pub extra: crate::store_records::Records,
 }
 
 /// Amounts shown in the header.
@@ -161,6 +165,7 @@ impl Store {
         for line in text.lines() {
             let f: Vec<&str> = line.trim_end_matches('\r').split('|').collect();
             let at = |i: usize| f.get(i).copied().unwrap_or("");
+            store.extra.read(&f, store.entries.len());
             match f[0] {
                 "add_tab_button" if f.len() >= 7 => store.tabs.push(Tab {
                     code: at(1).into(),
@@ -215,6 +220,7 @@ impl Store {
                 }
             }
         }
+        paths.extend(self.extra.textures());
         paths.retain(|path| !path.is_empty());
         paths.sort_unstable();
         paths.dedup();
@@ -406,12 +412,20 @@ fn image_size(res: &Resources, art: &Art, frames: [i32; 2]) -> [f32; 2] {
 }
 
 /// Page positions of every entry and the total height.
-fn place(store: &Store, res: &Resources, width: f32, screen: f32) -> (Vec<Rect>, f32) {
+fn place<'a>(
+    store: &'a Store,
+    res: &'a Resources,
+    page: [f32; 2],
+    screen: [f32; 2],
+) -> (Vec<Rect>, f32, Layout<'a>) {
+    let width = page[0];
+    let mut extra = store.extra.layout(res, page, screen);
     let (mut x, mut y, mut bottom) = (10_f32, 5_f32, 0_f32);
     // Static in the original, so it is empty until the first product.
     let mut button_height = 0.;
     let mut out = Vec::with_capacity(store.entries.len());
     for entry in &store.entries {
+        extra.advance(&out, &mut x, &mut y);
         let full_width = |x: &mut f32, y: &mut f32, [w, h]: [f32; 2], gap: f32| {
             if *x > 10. {
                 *x = 10.;
@@ -442,18 +456,20 @@ fn place(store: &Store, res: &Resources, width: f32, screen: f32) -> (Vec<Rect>,
                 full_width(&mut x, &mut y, fit(BIG_BANNER_CELL, width * 0.97 - 10.), 1.1)
             }
             Entry::Image { art, frames, .. } => {
-                let size = fit(image_size(res, art, *frames), width - ipad(20., screen) - 10.);
+                let size = fit(image_size(res, art, *frames), width - ipad(20., screen[0]) - 10.);
                 full_width(&mut x, &mut y, size, 1.)
             }
         };
         bottom = bottom.max(rect.y + rect.h);
         out.push(rect);
     }
-    (out, bottom + 10.)
+    extra.advance(&out, &mut x, &mut y);
+    let bottom = bottom.max(extra.bottom());
+    (out, bottom + 10., extra)
 }
 pub fn scroll_limit(store: &Store, res: &Resources, w: f32, h: f32) -> f32 {
     let frame = Frame::new(w, h, store.switched);
-    (place(store, res, frame.content, w).1 - frame.scroll.h).max(0.)
+    (place(store, res, [frame.content, frame.scroll.h], [w, h]).1 - frame.scroll.h).max(0.)
 }
 
 fn cell(c: &mut Canvas, res: &Resources, art: &Art, size: [f32; 2], dst: Rect) -> bool {
@@ -537,10 +553,19 @@ fn cross(c: &mut Canvas, res: &Resources, r: Rect, action: Action) {
     c.hits.push(Hit { rect: r, action });
 }
 
-pub fn draw(c: &mut Canvas, res: &Resources, store: &Store, purse: Purse, scroll: f32) {
+/// Draws the page and returns the item pictures for the caller to draw.
+pub fn draw(
+    c: &mut Canvas,
+    res: &Resources,
+    store: &Store,
+    purse: Purse,
+    scroll: f32,
+    view: &View,
+) -> Vec<crate::store_records::ItemIcon> {
     let (w, h) = (c.width as f32, c.height as f32);
-    let f = Frame::new(w, h, store.switched);
+    let mut f = Frame::new(w, h, store.switched);
     c.hits.clear();
+    c.rect(Rect { x: 0., y: 0., w, h }, [0, 0, 0, view.shade]);
 
     // Header: title, close button, then the currencies from right to left.
     let title = 0.6 * f.tab / line(res);
@@ -585,10 +610,15 @@ pub fn draw(c: &mut Canvas, res: &Resources, store: &Store, purse: Purse, scroll
         x += r.w + 2.;
     }
 
+    let (mut rects, total, mut extra) = place(store, res, [f.content, f.scroll.h], [w, h]);
+    let scroll = scroll.clamp(0., (total - f.scroll.h).max(0.));
+    extra.animate(&mut rects, view.page_ms);
+    let page = f.scroll.h;
+    // The page unfolds and folds without moving what is on it.
+    f.panel.h = unfolded(f.panel.h, view.panel);
+    f.scroll.h = unfolded(f.scroll.h, view.scroll);
     c.rect(f.panel, PANEL);
     crate::world_hud::frame(c, res.tex("game/gui_box_white.rttex"), f.panel, BORDER, w / 1536.);
-    let (rects, total) = place(store, res, f.content, w);
-    let scroll = scroll.clamp(0., (total - f.scroll.h).max(0.));
     c.clip = Some(f.scroll);
     for (index, (entry, at)) in store.entries.iter().zip(rects).enumerate() {
         let r = Rect { x: f.scroll.x + at.x, y: f.scroll.y + at.y - scroll, ..at };
@@ -624,8 +654,9 @@ pub fn draw(c: &mut Canvas, res: &Resources, store: &Store, purse: Purse, scroll
             c.hits.push(Hit { rect, action: Action::StoreItem(index) });
         }
     }
+    let icons = extra.draw(c, [f.scroll.x, f.scroll.y - scroll], f.scroll, Action::StoreExtra);
     c.clip = None;
-    if total > f.scroll.h {
+    if total > page {
         // Measured from 5.63 screenshots at 1024x768.
         let bar = Rect {
             x: f.panel.x + f.panel.w - ipad(20., w),
@@ -636,12 +667,13 @@ pub fn draw(c: &mut Canvas, res: &Resources, store: &Store, purse: Purse, scroll
         c.rect(bar, [135, 184, 204, 100]);
     }
     if store.popup_open() {
-        draw_popup(c, res, store, purse);
+        draw_popup(c, res, store, purse, view.popup);
     }
+    icons
 }
 
 /// StorePopUpCreate 140796630.
-fn draw_popup(c: &mut Canvas, res: &Resources, store: &Store, purse: Purse) {
+pub fn draw_popup(c: &mut Canvas, res: &Resources, store: &Store, purse: Purse, popup: PopupView) {
     let (w, h) = (c.width as f32, c.height as f32);
     let product = store.chosen().filter(|_| store.result.is_none());
     let (title, text) = match (&store.result, product) {
@@ -650,7 +682,7 @@ fn draw_popup(c: &mut Canvas, res: &Resources, store: &Store, purse: Purse) {
         _ => return,
     };
     c.hits.clear();
-    c.rect(Rect { x: 0., y: 0., w, h }, [0, 0, 0, 150]);
+    c.rect(Rect { x: 0., y: 0., w, h }, [0, 0, 0, popup.shade]);
     let height = h * if w > 1400. { 0.5 } else { 0.57 };
     let mut r = Rect { x: w * 0.2, y: (h - height) * 0.5, w: w * 0.6, h: height };
     let picture = product.map(|p| &p.popup).filter(|art| {
@@ -661,72 +693,76 @@ fn draw_popup(c: &mut Canvas, res: &Resources, store: &Store, purse: Purse) {
         r.y -= h * 0.7 - r.h;
         r.h = h * 0.7;
     }
-    c.rect(r, POPUP);
-    crate::world_hud::frame(c, res.tex("game/gui_box_white.rttex"), r, WHITE, w / 1536.);
-    let margin = [iphone(10., w), iphone_y(10., h)];
-    let exit = w * 0.00390625 * 11.;
-    let title_height = ipad(40., w);
-    let inner = r.w - iphone(20., w);
-    let scale = title_height / line(res);
-    let scale = scale
-        * ((inner - exit) / res.big.text_width(title, scale).max(1.)).min(1.);
-    c.text(&res.big, title, r.x + margin[0], r.y + margin[1], scale, WHITE, true);
-    let mut y = r.y + margin[1] * 2. + title_height;
-    if let Some(art) = picture {
-        let [iw, ih] = fit(POPUP_CELL, inner);
-        cell(c, res, art, POPUP_CELL, Rect { x: r.x + margin[0], y, w: iw, h: ih });
-        y += ih + margin[1];
-    }
-    // 32 lines to a screen, smaller only when the text would leave the box.
-    let mut scale = h / 32. / line(res);
-    let wrapped = |scale| {
-        let lines = text.lines().map(|l| crate::dialog_view::wrap(res, l, scale, inner));
-        lines.collect::<Vec<_>>().join("\n")
-    };
-    let mut body = wrapped(scale);
-    while res.big.text_height(&body, scale) > r.y + r.h - y && scale > 0.15 {
-        scale *= 0.92;
-        body = wrapped(scale);
-    }
-    c.clip = Some(r);
-    c.text(&res.big, &body, r.x + margin[0], y, scale, WHITE, false);
-    c.clip = None;
+    faded(c, r, popup.panel, |c| {
+        c.rect(r, POPUP);
+        crate::world_hud::frame(c, res.tex("game/gui_box_white.rttex"), r, WHITE, w / 1536.);
+        let margin = [iphone(10., w), iphone_y(10., h)];
+        let exit = w * 0.00390625 * 11.;
+        let title_height = ipad(40., w);
+        let inner = r.w - iphone(20., w);
+        let scale = title_height / line(res);
+        let scale = scale
+            * ((inner - exit) / res.big.text_width(title, scale).max(1.)).min(1.);
+        c.text(&res.big, title, r.x + margin[0], r.y + margin[1], scale, WHITE, true);
+        let mut y = r.y + margin[1] * 2. + title_height;
+        if let Some(art) = picture {
+            let [iw, ih] = fit(POPUP_CELL, inner);
+            cell(c, res, art, POPUP_CELL, Rect { x: r.x + margin[0], y, w: iw, h: ih });
+            y += ih + margin[1];
+        }
+        // 32 lines to a screen, smaller only when the text would leave the box.
+        let mut scale = h / 32. / line(res);
+        let wrapped = |scale| {
+            let lines = text.lines().map(|l| crate::dialog_view::wrap(res, l, scale, inner));
+            lines.collect::<Vec<_>>().join("\n")
+        };
+        let mut body = wrapped(scale);
+        while res.big.text_height(&body, scale) > r.y + r.h - y && scale > 0.15 {
+            scale *= 0.92;
+            body = wrapped(scale);
+        }
+        c.clip = Some(r);
+        c.text(&res.big, &body, r.x + margin[0], y, scale, WHITE, false);
+        c.clip = None;
 
-    let button = Rect {
-        x: r.x + iphone(62., w),
-        y: r.y + r.h + (455. * h).trunc() / 768. - 0.57 * h,
-        w: ipad(350., w),
-        h: (66. * h).trunc() / 768.,
-    };
-    let affordable = match product.map(|p| p.price) {
-        Some(Price::Gems(n)) => purse.gems >= i64::from(n),
-        Some(Price::Growtokens(n)) => purse.growtokens >= i64::from(n),
-        Some(Price::Vouchers(n)) => purse.vouchers >= i64::from(n),
-        Some(_) => false,
-        None => result_title(text) != "Purchase Unsuccessful.",
-    };
-    let action = if product.is_some() { Action::StoreBuy } else { Action::StoreClosePopup };
-    c.nine_slice(
-        res.tex("game/gui_box_upwhite.rttex"),
-        button,
-        if affordable { AFFORDABLE } else { BORDER },
-        6. * w / 1024.,
-    );
-    let middle = button.y + button.h * 0.48;
-    match product {
-        Some(p) => price_row(c, res, p.price, button, [button.h * 0.5, middle], [1., 1.]),
-        None => centred(
-            c,
-            res,
-            "Continue",
-            [button.x + button.w * 0.5, middle],
-            button.h * 0.7,
-            button.w * 0.9,
-        ),
-    }
-    c.hits.push(Hit { rect: button, action });
-    let close = Rect { x: r.x + r.w - exit - margin[0], y: r.y + margin[1], w: exit, h: exit };
-    cross(c, res, close, Action::StoreClosePopup);
+        let button = Rect {
+            x: r.x + iphone(62., w),
+            y: r.y + r.h + (455. * h).trunc() / 768. - 0.57 * h,
+            w: ipad(350., w),
+            h: (66. * h).trunc() / 768.,
+        };
+        let affordable = match product.map(|p| p.price) {
+            Some(Price::Gems(n)) => purse.gems >= i64::from(n),
+            Some(Price::Growtokens(n)) => purse.growtokens >= i64::from(n),
+            Some(Price::Vouchers(n)) => purse.vouchers >= i64::from(n),
+            Some(_) => false,
+            None => result_title(text) != "Purchase Unsuccessful.",
+        };
+        let action = if product.is_some() { Action::StoreBuy } else { Action::StoreClosePopup };
+        faded(c, button, popup.button, |c| {
+            c.nine_slice(
+                res.tex("game/gui_box_upwhite.rttex"),
+                button,
+                if affordable { AFFORDABLE } else { BORDER },
+                6. * w / 1024.,
+            );
+            let middle = button.y + button.h * 0.48;
+            match product {
+                Some(p) => price_row(c, res, p.price, button, [button.h * 0.5, middle], [1., 1.]),
+                None => centred(
+                    c,
+                    res,
+                    "Continue",
+                    [button.x + button.w * 0.5, middle],
+                    button.h * 0.7,
+                    button.w * 0.9,
+                ),
+            }
+        });
+        c.hits.push(Hit { rect: button, action });
+        let close = Rect { x: r.x + r.w - exit - margin[0], y: r.y + margin[1], w: exit, h: exit };
+        cross(c, res, close, Action::StoreClosePopup);
+    });
 }
 
 #[cfg(test)]

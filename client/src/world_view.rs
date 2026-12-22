@@ -1684,8 +1684,10 @@ impl WorldRenderer {
             .records
             .get(id as usize)
             .ok_or_else(|| format!("invalid rendered item {id}"))?;
-        // A pet's own sheet only decorates its wearer, so a missing one is not an error.
-        for path in crate::pets::textures(item) {
+        // Sheets of a worn pet or of someone sitting on the item only decorate, so a missing one
+        // is not an error.
+        let seat = crate::furniture::item_sheets(db, id);
+        for path in crate::pets::textures(item).into_iter().chain(seat.iter().map(String::as_str)) {
             if !self.textures.contains_key(path) && crate::media::validate_relative(path).is_ok() {
                 let cached = cache.join(path);
                 let file = if cached.is_file() { cached } else { root.join(path) };
@@ -1811,6 +1813,7 @@ impl WorldRenderer {
             .chain(crate::weather::textures(crate::weather::effective(world, active_weather(world))))
             .chain(crate::avatar_render::OPTIONAL_ASSETS)
             .chain(crate::tile_figures::ASSETS)
+            .chain(crate::furniture::ASSETS)
             .chain(crate::particles::ASSETS)
             .chain(crate::npcs::ASSETS)
         {
@@ -2013,6 +2016,8 @@ impl WorldRenderer {
         let h = c.height as f32;
         let scale = players.zoom;
         let size = 32. * scale;
+        let dressed = crate::disguise::dress(world, db, players.actors.values());
+        let world: &World = &dressed;
         let camera = Self::camera_with_hud(world, db, players, [w, h], hud);
         let weather = active_weather(world);
         let scene = crate::weather::Draw {

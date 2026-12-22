@@ -649,6 +649,9 @@ struct Client {
     inventory_page: usize,
     hud: crate::world_hud::Hud,
     dialog_view: crate::dialog_view::View,
+    shop_motion: crate::store_motion::Motion,
+    shop_drag: crate::store_motion::Drag,
+    shop_new_page: bool,
     dialog_pointer_blocked: bool,
     world_options: bool,
     world_edit_time: f32,
@@ -1211,6 +1214,23 @@ impl Client {
                     _ => {}
                 }
             }
+            Action::StoreExtra(index) => {
+                use crate::store_records::{Click, Records};
+                let click = self.shop().map(|shop| shop.extra.click(index));
+                if let (Some(click), Some(c)) = (click, &mut self.connection) {
+                    self.message = match click {
+                        Click::Page(text) => c.session.store_action(&text).err(),
+                        Click::Dialog(name) => Records::dialog_packet(&name).and_then(|text| {
+                            let sent = c.session.store_action(&text);
+                            if sent.is_ok() {
+                                c.session.close_dialog(false);
+                            }
+                            sent.err()
+                        }),
+                        Click::None => None,
+                    };
+                }
+            }
             Action::StoreBuy => {
                 // OnStoreBuyConfirm: `action|buy` with the product's code.
                 let code = self.shop().and_then(|s| s.chosen()).map(|p| p.code.clone());
@@ -1694,6 +1714,25 @@ impl Client {
         }
         false
     }
+    /// Moves the shop's animations and its gliding page by one frame.
+    fn advance_shop(&mut self, now: f32, dt: f32, [w, h]: [f32; 2]) -> Option<crate::store_motion::Sound> {
+        let new_page = std::mem::take(&mut self.shop_new_page);
+        let session = self.connection.as_ref().map(|c| &c.session);
+        let shop = session.and_then(|s| Some((s.dialog.as_ref()?.shop.as_deref()?, s.purse())));
+        let mut moving = false;
+        if let Some((shop, _)) = shop {
+            let limit = if shop.popup_open() { 0. } else { crate::store::scroll_limit(shop, &self.resources, w, h) };
+            if !shop.popup_open() {
+                moving = self.shop_drag.update(&mut self.dialog_view.scroll, limit, dt);
+            }
+        }
+        let scroll = self.dialog_view.scroll;
+        let sound = self.shop_motion.update(shop.map(|(shop, purse)| (shop, purse, scroll)), new_page, now);
+        moving |= self.shop_motion.moving()
+            || shop.is_some_and(|(shop, _)| shop.extra.moving(self.shop_motion.view().page_ms));
+        self.dirty |= moving;
+        sound
+    }
     fn shop(&self) -> Option<&crate::store::Store> {
         self.connection.as_ref()?.session.dialog.as_ref()?.shop.as_deref()
     }
@@ -2004,6 +2043,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         inventory_page: 0,
         hud: crate::world_hud::Hud::default(),
         dialog_view: crate::dialog_view::View::default(),
+        shop_motion: Default::default(),
+        shop_drag: Default::default(),
+        shop_new_page: false,
         dialog_pointer_blocked: false,
         world_options: false,
         world_edit_time: 0.,
@@ -2600,7 +2642,19 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
             for path in shop.textures() {
                 client.resources.load_art(path, &config.assets, &config.cache);
             }
+            if let Some(items) = &connection.session.items {
+                for id in shop.extra.item_ids() {
+                    if let Err(error) =
+                        client.world_renderer.load_item(id, items, &config.assets, &config.cache)
+                    {
+                        connection.session.interaction_hint = error;
+                        break;
+                    }
+                }
+            }
+            client.shop_new_page = true;
         }
+        client.shop_drag.stop();
         client.dialog_view = crate::dialog_view::View {
             revision: connection.session.dialog_revision,
             opened_at: Some(time.elapsed_secs()),
@@ -2807,6 +2861,14 @@ fn move_players(
                 ));
             }
         }
+    }
+    if let Some(sound) = client.advance_shop(time.elapsed_secs(), time.delta_secs(), [window.width(), window.height()])
+        && !no_audio
+    {
+        commands.spawn((
+            AudioPlayer::new(server.load(sound.file())),
+            PlaybackSettings { volume: Volume::Linear(sfx_volume), ..PlaybackSettings::DESPAWN },
+        ));
     }
     if client.page != Page::World {
         return;
@@ -3287,6 +3349,11 @@ fn input(
                 client.dirty = true;
                 return;
             }
+            // A press on the page may become a scroll, so its buttons wait for the release.
+            let page = client.shop().is_some_and(|shop| !shop.popup_open());
+            if let Some(p) = point.filter(|_| page) {
+                client.shop_drag.press(p.y);
+            }
             if let Some(action) = hover.filter(|a| {
                 matches!(
                     a,
@@ -3294,7 +3361,6 @@ fn input(
                         | Action::DialogCheckbox(_)
                         | Action::DialogButton(_)
                         | Action::StoreTab(_)
-                        | Action::StoreItem(_)
                         | Action::StoreBuy
                         | Action::StoreClosePopup
                         | Action::DialogSubmit
@@ -3304,6 +3370,17 @@ fn input(
                 client.action(action, now);
             } else {
                 client.dialog_view.focus = None;
+            }
+        }
+        if client.shop_drag.held() {
+            if let Some(p) = point {
+                client.shop_drag.moved(p.y);
+            }
+            if !mouse.pressed(MouseButton::Left)
+                && client.shop_drag.release()
+                && let Some(action @ (Action::StoreItem(_) | Action::StoreExtra(_))) = hover
+            {
+                client.action(action, now);
             }
         }
         if client.dialog_view.picking.is_some() {
@@ -3319,20 +3396,15 @@ fn input(
             client.action(Action::DialogCancel, now);
         }
         for event in wheel.read() {
+            if client.shop().is_some() {
+                client.shop_drag.wheel(event.y);
+                continue;
+            }
             let limit = client
                 .connection
                 .as_ref()
                 .and_then(|c| c.session.dialog.as_ref())
-                .map(|dialog| match &dialog.shop {
-                    Some(shop) if shop.popup_open() => 0.,
-                    Some(shop) => crate::store::scroll_limit(
-                        shop,
-                        &client.resources,
-                        frame.canvas.width as f32,
-                        frame.canvas.height as f32,
-                    ),
-                    None => crate::dialog_view::scroll_limit(dialog, &client.resources),
-                })
+                .map(|dialog| crate::dialog_view::scroll_limit(dialog, &client.resources))
                 .unwrap_or(0.);
             client.dialog_view.scroll =
                 (client.dialog_view.scroll - event.y * 40.).clamp(0., limit);
@@ -3993,7 +4065,22 @@ fn draw(
         {
             let purse = connection.session.purse();
             let canvas = &mut frame.canvas;
-            crate::store::draw(canvas, &client.resources, shop, purse, client.dialog_view.scroll);
+            let view = client.shop_motion.view();
+            let scroll = client.dialog_view.scroll;
+            let icons = crate::store::draw(canvas, &client.resources, shop, purse, scroll, &view);
+            if let Some(items) = &connection.session.items {
+                for icon in icons.iter().filter(|_| !shop.popup_open()) {
+                    canvas.clip = Some(icon.clip);
+                    client.world_renderer.draw_item(canvas, items, icon.id, icon.rect);
+                }
+                canvas.clip = None;
+            }
+            if let Some((ghost, popup)) = client.shop_motion.popup_closing() {
+                // What is fading out can no longer be clicked.
+                let hits = std::mem::take(&mut canvas.hits);
+                crate::store::draw_popup(canvas, &client.resources, &ghost.store, ghost.purse, popup);
+                canvas.hits = hits;
+            }
         } else if let Some(dialog) = &connection.session.dialog {
             crate::dialog_view::draw(
                 &mut frame.canvas,
@@ -4007,6 +4094,11 @@ fn draw(
                     }
                 },
             );
+        } else if let Some((ghost, view)) = client.shop_motion.closing() {
+            let canvas = &mut frame.canvas;
+            let hits = std::mem::take(&mut canvas.hits);
+            crate::store::draw(canvas, &client.resources, &ghost.store, ghost.purse, ghost.scroll, &view);
+            canvas.hits = hits;
         }
     }
     if client.page == Page::World {
