@@ -43,7 +43,8 @@ fn stretches(kind: u8) -> bool {
 /// The punch type after the special hands and `DoPunchFuelCheck` have had their say.
 pub fn effective(player: &Player) -> u8 {
     let worn = &player.clothing;
-    let mut kind = crate::small_gaps::punch_type(player, player.extra.punch_type);
+    let kind = crate::small_gaps::punch_type(player, player.extra.punch_type);
+    let mut kind = crate::lightning_punch::punch_type(player, kind);
     if worn[4] == 0x10c0 && kind != MUSIC {
         kind = THROW_BALL;
     } else if worn[5] == 0x12e8 {
@@ -64,6 +65,7 @@ pub fn effective(player: &Player) -> u8 {
         (0x1f78, _) => 117,
         _ => kind,
     };
+    kind = crate::lightning_punch::late_type(player, kind);
     let plain = player.invisible || player.state[0] & 0x10000 != 0;
     if stretches(kind) || plain && !matches!(kind, MUSIC | SKULL) { 0 } else { kind }
 }
@@ -203,7 +205,8 @@ pub fn begin(player: &mut Player, items: &ItemDatabase, rand: &mut Rand, now_ms:
         3 | 5 | 8 | 9 | 34 | 44 | 45 | 51 | 57 | 62 | 63 | 69 | 72 | 78 | 83 | 86 | 89 | 90 | 94 | 97 | 100 | 106..=109
         | 115..=118 | 123 | 132 | 29 | 30 | 43 | 136 | 114 | 134 | 135 => arms[1] = hold,
         54 => *arms = [180., 250.],
-        47 | 49 | 131 | 148 => *arms = [270., if dir > 0. { 145. } else { 270. }],
+        47 | 49 | 131 => *arms = [270., 145.],
+        148 => *arms = [270.; 2],
         _ => {}
     }
     if kind == 9 && worn[5] == 0x17aa {
@@ -620,18 +623,26 @@ pub fn hold(player: &Player) -> Hold {
 /// particles and whether the punch goes on.
 pub fn update(player: &mut Player, rand: &mut Rand, dt: f32) -> Vec<Shot> {
     let Some(action) = player.pose.interaction.as_ref().filter(|a| !a.build && a.weapon.kind != 0) else {
-        return Vec::new();
+        return crate::lightning_punch::plain_shots(player, rand, dt);
     };
     let (weapon, target, elapsed) = (action.weapon, action.target, action.elapsed);
     let mut s = stance(player, target, rand);
     let mut ticker = weapon.ticker;
     let mut silent = true;
     if elapsed < BURN && ticker <= 0. {
-        ticker += burn(weapon.kind, &mut s).unwrap_or(0.);
+        ticker += match crate::lightning_punch::burn(weapon.kind, player, target, elapsed, s.rand) {
+            Some((shots, wait)) => {
+                s.shots.extend(shots);
+                wait
+            }
+            None => burn(weapon.kind, &mut s).unwrap_or(0.),
+        };
         silent = weapon.kind != 73;
     }
     let aim = mirrored(bearing(s.shoulder(), target) - 90., s.dir);
-    let (shots, worn) = (std::mem::take(&mut s.shots), player.clothing);
+    let extra = crate::lightning_punch::shoulder_shots(weapon.kind, player, target, elapsed, dt, s.rand);
+    s.shots.extend(extra);
+    let (shots, worn, looks) = (std::mem::take(&mut s.shots), player.clothing, player.looks());
     if !silent {
         player.sound("audio/gunshot.wav");
     }
@@ -640,13 +651,17 @@ pub fn update(player: &mut Player, rand: &mut Rand, dt: f32) -> Vec<Shot> {
     }
     let posed = crate::punch_effects::pose(player, rand, dt);
     let pose = &mut player.pose;
-    for bob in &mut pose.bob {
-        *bob += (-*bob).clamp(-dt * 100., dt * 100.);
+    if !crate::lightning_punch::missile_feet(weapon.kind, elapsed, &mut pose.bob, &mut pose.targets, dt) {
+        for bob in &mut pose.bob {
+            *bob += (-*bob).clamp(-dt * 100., dt * 100.);
+        }
+        pose.targets = [0.; 2];
     }
-    pose.targets = [0.; 2];
     if !posed {
         pose.body_frame = face(weapon.kind, worn[5]);
-        arms(&mut pose.angles, weapon.kind, &worn, elapsed, aim, dt);
+        if !crate::lightning_punch::arms(&mut pose.angles, weapon.kind, &looks, dt) {
+            arms(&mut pose.angles, weapon.kind, &worn, elapsed, aim, dt);
+        }
     }
     let long = match weapon.kind {
         55 | 82 => 0.55,
@@ -709,10 +724,6 @@ fn arms(arm: &mut [f32; 2], kind: u8, worn: &[u16; 9], elapsed: f32, aim: f32, d
             };
             approach_angle(&mut arm[0], 0., dt * 900.);
             approach_angle(&mut arm[1], raised, dt * 1800.);
-        }
-        47 | 49 | 131 | 148 | 150 => {
-            approach_angle(&mut arm[0], 0., dt * 900.);
-            approach_angle(&mut arm[1], 250., dt * 1800.);
         }
         // The slot of `OnPunchStart` holds.
         2 | 4 | 27 | 66 | 134 | 135 => {}
@@ -874,12 +885,6 @@ fn burn(kind: u8, s: &mut Stance) -> Option<f32> {
         64 => {
             s.shoot(0xa3, [s.middle + 8. * s.dir, s.bottom - 20.]);
             Some(0.06)
-        }
-        47 | 49 | 131 | 148 | 150 => {
-            let from = s.near([s.middle + 5. * s.dir, s.bottom - 20.], 3.);
-            let aim = s.near(s.target, 12.);
-            s.put(0x47, from, bearing(from, aim), length(from, aim));
-            Some(0.04)
         }
         84 => {
             s.shoot(0xf3, [s.middle + 20. * s.dir, s.bottom - 12.]);

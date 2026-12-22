@@ -10,6 +10,7 @@ mod doors;
 mod item_download;
 #[path = "modern.rs"]
 mod modern;
+pub use modern::Bubble;
 #[path = "modern559_ping.rs"]
 mod modern559_ping;
 #[path = "server_calls.rs"]

@@ -90,6 +90,16 @@ pub struct TalkBubble {
     pub started: Duration,
     pub expires: Duration,
     pub flags: [u32; 2],
+    /// Sent as "player_chat=": somebody's own words.
+    pub chat: bool,
+}
+/// What `Canvas::talk_bubble` draws: the messages of one speaker, oldest first.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Bubble {
+    pub items: Vec<String>,
+    pub chat: bool,
+    pub style: u32,
+    pub alpha: f32,
 }
 
 fn set_field(text: &str, key: &str, value: &str) -> String {
@@ -176,13 +186,17 @@ impl Session {
             });
         }
     }
-    pub fn visible_tile_texts(&self) -> impl Iterator<Item = ([i32; 2], &'static str, f32)> + '_ {
-        self.tile_texts
-            .iter()
-            .filter_map(|t| Some((t.tile, t.text, fade(self.clock, t.started, t.expires)?)))
+    pub fn visible_tile_texts(&self) -> impl Iterator<Item = ([i32; 2], Bubble)> + '_ {
+        self.tile_texts.iter().filter_map(|t| {
+            let alpha = fade(self.clock, t.started, t.expires)?;
+            Some((t.tile, Bubble { items: vec![t.text.into()], chat: false, style: 0, alpha }))
+        })
     }
     /// TextManager::AddText (5.43 140ab13d0) with [render style, replace].
     pub(super) fn push_bubble(&mut self, actor: i32, text: String, flags: [u32; 2]) {
+        self.push_talk(actor, text, flags, false);
+    }
+    pub(super) fn push_talk(&mut self, actor: i32, text: String, flags: [u32; 2], chat: bool) {
         // 5.43 `TalkBubbleCommon` 140bcfaa0.
         let text = self.emoticons.convert(&text);
         // Windows 1402a4cfc appends up to four entries. 1402a4c88 replaces.
@@ -199,7 +213,18 @@ impl Session {
         {
             self.talk_bubbles.remove(i);
         }
-        let lifetime = Duration::from_millis(4000.max(90 * text.chars().count() as u64));
+        // `TextItem::GetTiming` 14044b430 counts the text without its colour codes, but with
+        // the "player_chat=" in front of chat.
+        let mut length = if chat { 12 } else { 0 };
+        let mut bytes = text.bytes();
+        while let Some(b) = bytes.next() {
+            if b == b'`' {
+                bytes.next();
+            } else {
+                length += 1;
+            }
+        }
+        let lifetime = Duration::from_millis(4000.max(90 * length));
         if self.talk_bubbles.len() >= 32 {
             self.talk_bubbles.pop_front();
         }
@@ -209,9 +234,10 @@ impl Session {
             started,
             expires: self.clock + lifetime,
             flags,
+            chat,
         });
     }
-    pub fn visible_bubbles(&self) -> impl Iterator<Item = (i32, String, u32, f32)> + '_ {
+    pub fn visible_bubbles(&self) -> impl Iterator<Item = (i32, Bubble)> + '_ {
         self.talk_bubbles
             .iter()
             .enumerate()
@@ -226,16 +252,15 @@ impl Session {
                 }
                 let mut start = last.started;
                 let mut end = last.expires;
-                let mut text = String::new();
+                let (mut items, mut chat) = (Vec::new(), false);
                 for b in self.talk_bubbles.iter().filter(|b| b.actor == last.actor) {
                     start = start.min(b.started);
                     end = end.max(b.expires);
-                    if !text.is_empty() {
-                        text.push('\n');
-                    }
-                    text.push_str(&b.text);
+                    chat |= b.chat;
+                    items.push(b.text.clone());
                 }
-                Some((last.actor, text, last.flags[0], fade(self.clock, start, end)?))
+                let alpha = fade(self.clock, start, end)?;
+                Some((last.actor, Bubble { items, chat, style: last.flags[0], alpha }))
             })
     }
 
@@ -584,6 +609,7 @@ impl Session {
                         flag(&slots[4])?
                     },
                 ];
+                let chat = text.windows(12).any(|w| w == b"player_chat=");
                 let text = if self.profile.modern() {
                     social::chat_text(text)
                 } else {
@@ -597,7 +623,7 @@ impl Session {
                 if text.is_empty() {
                     return Ok(true);
                 }
-                self.push_bubble(actor, text, flags);
+                self.push_talk(actor, text, flags, chat);
             }
             b"OnPlayPositioned" => {
                 let Some(Variant::String(file)) = &slots[1] else {

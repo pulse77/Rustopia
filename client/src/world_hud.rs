@@ -156,9 +156,9 @@ impl Hud {
         }, rows, rows - self.last_inventory_row(bag), self.inventory_page)
     }
 
-    pub fn history_changed(&mut self, rows: usize) {
+    pub fn history_changed(&mut self, rows: usize, added: usize) {
         if self.history_offset > 0 {
-            self.history_offset = (self.history_offset + 1).min(rows.saturating_sub(self.history_rows()));
+            self.history_offset = (self.history_offset + added).min(rows.saturating_sub(self.history_rows()));
         }
     }
 
@@ -534,6 +534,10 @@ fn hud_panel(c: &mut Canvas, res: &Resources, r: Rect, quick: bool) {
     } else {
         ("game/gui_box_white.rttex", [134, 183, 202, 254])
     };
+    nine_box(c, res, r, texture, tint, [39, 125, 158, 159]);
+}
+/// `DrawFilledBitmapRect` (5.63 1404d1660) with a fill inside the border's shadow.
+pub(crate) fn nine_box(c: &mut Canvas, res: &Resources, r: Rect, texture: &str, tint: [u8; 4], fill: [u8; 4]) {
     let x = r.x.round();
     let y = r.y.round();
     let w = (r.x + r.w).round() - x;
@@ -576,7 +580,7 @@ fn hud_panel(c: &mut Canvas, res: &Resources, r: Rect, quick: bool) {
                 w: w - 15.,
                 h: h - 16.,
             },
-            [39, 125, 158, 159],
+            fill,
         );
     }
 }
@@ -1220,7 +1224,7 @@ mod tests {
         let mut hud = Hud::default();
         let mut bag = Inventory::default();
         assert!(hud.history_bar(5).is_none());
-        hud.history_changed(24);
+        hud.history_changed(24, 1);
         assert_eq!(hud.history_offset, 0);
         assert!(hud.scroll_pointer(&bag, 24, [1380., 15.], true));
         assert_eq!(hud.history_offset, 19);
@@ -1228,8 +1232,12 @@ mod tests {
         assert_eq!(hud.history_offset, 0);
         hud.stop_scroll();
         hud.scroll_history(24, 4);
-        hud.history_changed(25);
+        hud.history_changed(25, 1);
         assert_eq!(hud.history_offset, 5);
+        // A message of three rows keeps the view where it was too.
+        hud.history_changed(28, 3);
+        assert_eq!(hud.history_offset, 8);
+        hud.scroll_history(25, -3);
         bag.capacity = 100;
         // The bag track sits 32 left of the 5.63 grid edge; 100 slots in 9 columns.
         assert!(hud.scroll_pointer(&bag, 25, [1240., 1140.], true));

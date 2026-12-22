@@ -886,9 +886,14 @@ pub fn selector(c: &mut Canvas, res: &Resources, v: &View) {
         },
         [30, 98, 124, 255],
     );
-    let lines = v.selector.log.iter().rev().take(4).collect::<Vec<_>>();
+    let (font, scale) = res.font(22. * sy);
+    let lines: Vec<String> = v.selector.log[v.selector.log.len().saturating_sub(4)..]
+        .iter()
+        .flat_map(|line| crate::text_wrap::rows(font, line, scale, panel.w - 20. * sx))
+        .collect();
+    let lines = &lines[lines.len().saturating_sub(4)..];
     c.clip = Some(panel);
-    for (i, line) in lines.iter().rev().enumerate() {
+    for (i, line) in lines.iter().enumerate() {
         c.label(
             res,
             line,
@@ -1645,7 +1650,9 @@ impl WorldRenderer {
     }
     pub(crate) fn draw_item(&self, c: &mut Canvas, db: &ItemDatabase, id: u16, r: Rect) {
         if let Some(item) = db.records.get(id as usize) {
-            crate::tile_visuals::draw_icon(c, &self.textures, item, r);
+            if !crate::small_details::draw_item(c, &self.textures, db, item, r, [255; 4], None, false) {
+                crate::tile_visuals::draw_icon(c, &self.textures, item, r);
+            }
         }
     }
     pub fn camera(
@@ -1695,6 +1702,7 @@ impl WorldRenderer {
         seat.extend(crate::clothing_classes::sheets(id).into_iter().map(str::to_owned));
         seat.extend(crate::hand_classes::sheets(id).into_iter().map(str::to_owned));
         seat.extend(crate::custom_items::sheets(id).iter().map(|s| s.to_string()));
+        seat.extend(crate::more_clothes::sheets(id).iter().map(|s| s.to_string()));
         // The same goes for the sheets of its own render file.
         let own = crate::clothing_render::sheets(db, id);
         for path in crate::pets::textures(item).into_iter().chain(seat.iter().map(String::as_str)).chain(own) {
@@ -1831,6 +1839,7 @@ impl WorldRenderer {
             .chain(crate::avatar_styles::ASSETS)
             .chain(crate::transformations::ASSETS)
             .chain(crate::thrown_items::ASSETS)
+            .chain(crate::small_details::ASSETS)
             .chain(crate::look_changes::ASSETS)
             .chain(crate::world_details::ASSETS)
             .chain([crate::auction::SHEET])
@@ -2721,6 +2730,7 @@ impl WorldRenderer {
                     crate::avatar_render::draw_pass(c, &self.textures, &camera, player, db, true, now);
                     crate::world_details::draw_fishing(c, &self.textures, &camera, player, world, true, now);
                 }
+                crate::small_details::draw_shadows(c, &self.textures, &camera, players, db, now);
                 crate::pet_battle::draw(c, &self.textures, &camera, players, db, crate::pet_battle::Pass::Shadow);
             }
             draw_tiles(c, pass);

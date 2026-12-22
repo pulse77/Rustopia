@@ -96,6 +96,7 @@ fn figure(item: &ItemInfo, extra: &TileExtra, centre: [f32; 2], flipped: bool, n
             player.skin = look.skin;
             player.pose.mood.kind = u8::try_from(look.picture.wrapping_sub(1)).unwrap_or(0);
             player.pose.appearance.hair_dye = look.dye;
+            player.styles.role_skin = crate::small_details::portrait_role(extra, &look.clothes);
             let body = Body { portrait: Some(scale), ..Default::default() };
             Some(Figure { player, body, scale })
         }
@@ -222,7 +223,7 @@ mod tests {
         for id in [face, hat, hair] {
             bytes.extend(id.to_le_bytes());
         }
-        bytes.extend([0; 4]);
+        bytes.extend(6u32.to_le_bytes()); // No role.
         TileExtra::Known { kind: 48, bytes }
     }
 

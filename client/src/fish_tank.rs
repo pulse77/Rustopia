@@ -117,7 +117,7 @@ fn weight_scale(weight: i32) -> f32 {
 }
 
 /// FishMaxSize (5.63 `140836650`, inlined again in Render): the weight of a perfect catch.
-fn max_size(item: i32) -> i32 {
+pub(crate) fn max_size(item: i32) -> i32 {
     match item {
         3000 => 15,
         0xbd2 => 30,

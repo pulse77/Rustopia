@@ -36,6 +36,7 @@ use media_job::fetch_picture;
 pub use media_job::default_cache as default_media_cache;
 use enet_socket::NewPacketSocket;
 use rusty_enet::{Event, Host, HostSettings, Packet, PeerID, RangeCoder};
+pub use session::Bubble;
 pub use session::CONSOLE_HISTORY_LIMIT;
 mod config;
 pub mod diagnostics;

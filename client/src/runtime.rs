@@ -644,6 +644,7 @@ struct Client {
     auth_smoke_deadline: Option<f32>,
     connection: Option<crate::network::Connection>,
     selector: crate::world_view::Selector,
+    console: crate::text_wrap::ConsoleRows,
     world_renderer: crate::world_view::WorldRenderer,
     scene_revision: u64,
     inventory_page: usize,
@@ -2083,6 +2084,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         auth_smoke_deadline: None,
         connection: None,
         selector: crate::world_view::Selector::default(),
+        console: Default::default(),
         world_renderer: crate::world_view::WorldRenderer::default(),
         scene_revision: u64::MAX,
         inventory_page: 0,
@@ -2891,8 +2893,9 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
         if client.selector.log.len() > crate::network::CONSOLE_HISTORY_LIMIT {
             client.selector.log.remove(0);
         }
-        let rows = client.selector.log.len();
-        client.hud.history_changed(rows);
+        let state = &mut *client;
+        let added = state.console.added(&state.resources, &state.selector.log);
+        state.hud.history_changed(state.console.rows.len(), added);
         client.dirty = true;
     }
     if finished || matches!(connection.session.state, crate::network::State::Failed(_)) {
@@ -3312,7 +3315,7 @@ fn input(
     let pointer = window.cursor_position().map(|p| {
         [p.x * 1536. / window.width(), p.y * 1152. / window.height()]
     });
-    let rows = client.selector.log.len();
+    let rows = client.console.rows.len();
     let interactive = client.page == Page::World && window.focused && !client.hud.menu_open && client.message.is_none()
         && !client.target_open && client.hud.panel_drag.is_none();
     if interactive && mouse.pressed(MouseButton::Left) && let Some(point) = pointer {
@@ -4270,6 +4273,8 @@ fn draw(
                 for name in fixed.chain(titles.iter().map(String::as_str)) {
                     client.resources.load_art(name, &media.assets, &media.cache);
                 }
+                let size = [frame.canvas.width, frame.canvas.height];
+                client.console.resize(&client.resources, &client.selector.log, size);
                 let camera = client.world_renderer.draw_with_hud(
                     &mut frame.canvas,
                     &client.resources,
@@ -4278,16 +4283,17 @@ fn draw(
                     &connection.session.avatars,
                     &connection.session.inventory,
                     &client.hud,
-                    &client.selector.log,
+                    &client.console.rows,
                 );
                 #[cfg(feature = "mod-menu")]
                 mods.draw_world(&mut frame.canvas, &client.resources, connection, camera);
                 // Tile texts join the front of the list, so bubbles draw over them.
-                for ([x, y], text, alpha) in connection.session.visible_tile_texts() {
+                let opacity = client.settings.bubble_opacity;
+                for ([x, y], bubble) in connection.session.visible_tile_texts() {
                     let anchor = camera.project([x as f32 * 32. + 16., y as f32 * 32.]);
-                    frame.canvas.talk_bubble(&client.resources, anchor, text, 0, alpha);
+                    frame.canvas.talk_bubble(&client.resources, anchor, &bubble, opacity);
                 }
-                for (actor, text, style, alpha) in connection.session.visible_bubbles() {
+                for (actor, bubble) in connection.session.visible_bubbles() {
                     if let Some(player) = connection.session.avatars.actors.get(&actor) {
                         let anchor = camera.project([
                             player.position[0] + player.size[0] / 2.,
@@ -4295,7 +4301,7 @@ fn draw(
                         ]);
                         frame
                             .canvas
-                            .talk_bubble(&client.resources, anchor, &text, style, alpha);
+                            .talk_bubble(&client.resources, anchor, &bubble, opacity);
                     }
                 }
                 connection.session.draw_door_message(&mut frame.canvas, &client.resources);

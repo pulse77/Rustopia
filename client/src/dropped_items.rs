@@ -163,7 +163,11 @@ pub fn draw(
             }
         } else {
             // 5.63 DrawObject `14045aa0d`: GetTileSheetByID(id, icon=true).
-            if let Some((t, src)) = crate::tile_visuals::icon_source(textures, item) {
+            let place = Rect { x: center[0] - size * 0.5, y: center[1] - size * 0.5, w: size, h: size };
+            let tint = if shadow { [0, 0, 0, 128] } else { [255; 4] };
+            if !crate::small_details::draw_item(c, textures, db, item, place, tint, Some(now), shadow)
+                && let Some((t, src)) = crate::tile_visuals::icon_source(textures, item)
+            {
                 c.blit(
                     t,
                     src,
@@ -184,7 +188,7 @@ pub fn draw(
                     false,
                 );
             }
-            if !dont_draw_frame(item.id) {
+            if !dont_draw_frame(item.id) && !crate::small_details::boxless(item) {
                 if let Some(t) = textures.get(BOX_ASSET) {
                     let size = 20. * camera.zoom * factor;
                     c.blit(
@@ -208,9 +212,9 @@ pub fn draw(
             }
         }
         if !shadow && object.amount > 1 && item.action != 4 && !matches!(item.id, 1626 | 5996) {
-            let text = object.amount.to_string();
+            let (text, perfect, right) = crate::small_details::count_text(item, object.amount.into());
             let font_scale = camera.zoom * 0.3;
-            let x = center[0] + 7. * camera.zoom - res.normal.text_width(&text, font_scale);
+            let x = center[0] + (7. + right) * camera.zoom - res.normal.text_width(&text, font_scale);
             let y = center[1];
             c.text(
                 &res.normal,
@@ -221,6 +225,7 @@ pub fn draw(
                 [0, 0, 0, 150],
                 false,
             );
+            let text = if perfect { format!("`2{text}``") } else { text };
             c.text(&res.normal, &text, x, y, font_scale, [255; 4], false);
         }
     }

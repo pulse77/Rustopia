@@ -94,6 +94,7 @@ pub struct Player {
     pub deaths: crate::special_deaths::State,
     /// The flashing of the Superstar Shades.
     pub shades: crate::thrown_items::Shades,
+    pub launch: crate::small_details::Launch,
     /// Wings that flash on a double jump.
     pub flashes: crate::look_changes::State,
     /// Items of nearby players, dances and the avatar's size.
@@ -567,6 +568,7 @@ impl Player {
             forms: Default::default(),
             deaths: Default::default(),
             shades: Default::default(),
+            launch: Default::default(),
             flashes: Default::default(),
             area: Default::default(),
             custom: Default::default(),
@@ -652,6 +654,9 @@ impl Player {
         }
         let looks = self.looks();
         self.effects.jumped(&looks, self.motion(), self.feet(), self.size);
+        if let Some((kind, at, add)) = crate::small_details::jumped(self) {
+            self.gear.put(kind, at, add.angle, add.value, add.value2, add.hit);
+        }
     }
     fn motion(&self) -> crate::clothing_effects::Motion {
         crate::clothing_effects::Motion { jump_held: self.jump_held, ..crate::clothing_effects::Motion::of(self) }
@@ -1743,7 +1748,14 @@ impl Player {
         self.gear.update(&wearer, dt);
         let mut gear = std::mem::take(&mut self.gear);
         crate::small_gaps::haze(self, dt, |kind, at, a| gear.put(kind, at, a.angle, a.value, a.value2, a.hit));
+        let mut launch = std::mem::take(&mut self.launch);
+        let launched =
+            launch.update(self, |kind, at, a| gear.put(kind, at, a.angle, a.value, a.value2, a.hit));
+        self.launch = launch;
         self.gear = gear;
+        if let Some(file) = launched {
+            self.sound(file);
+        }
         let jetting = self.effects.jetting();
         crate::body_effects::update(self, jetting, self.pose.clock, dt);
         crate::custom_items::update(self, self.pose.clock, dt);
@@ -1934,6 +1946,9 @@ impl Player {
                 [tile[0] as f32 * 32. + 16., tile[1] as f32 * 32. + 28.8],
             );
         } else {
+            if let Some(file) = crate::small_details::build_sound(self) {
+                self.sound(file);
+            }
             self.begin_hand(tile, true);
         }
         self.record_interaction(tile, true, item);

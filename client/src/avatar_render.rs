@@ -291,6 +291,7 @@ pub(crate) fn figure_layers<'a>(
             + crate::clothing_classes::lift(player, ms)
             + crate::hand_classes::lift(player, ms)
             + crate::transformations::lift(player, ms)
+            + crate::lightning_punch::rider_lift(player)
     } else {
         0.
     };
@@ -303,6 +304,7 @@ pub(crate) fn figure_layers<'a>(
         crate::clothing_classes::replaces(player, slot)
             || crate::hand_classes::worn_replaces(player, slot)
             || crate::custom_items::replaces(player, slot)
+            || crate::more_clothes::replaces(player, slot)
             || crate::transformations::replaces(player, slot)
             || matches!((slot, player.looks()[slot]), (3, 10666) | (1, 10810))
     };
@@ -331,7 +333,8 @@ pub(crate) fn figure_layers<'a>(
         if hidden(on) || fighter && list.contains("Hand") {
             return;
         }
-        if whole || matches!(list, "RenderHat" | "RenderHair" | "RenderFaceItem") {
+        let shown = ["RenderHat", "RenderBackHat", "RenderHair", "RenderBackHair", "RenderFaceItem"];
+        if whole || shown.contains(&list) {
             result.extend(wardrobe.layers(list, shadow, [center, ground]).into_iter().map(|layer| Layer {
                 custom: Some(layer),
                 ..Layer::base("", [0; 2], [0.; 2], 0, WHITE)
@@ -339,10 +342,11 @@ pub(crate) fn figure_layers<'a>(
             let tint = if shadow { [0, 0, 0, 255] } else { color(tints(player).other) };
             // RenderPortrait lowers these two by 10 px, as below.
             let worn = player.looks();
-            let low = !whole && matches!((list, worn[0], worn[4]), ("RenderHat", 0x2a34, _) | ("RenderFaceItem", _, 0x2dc8));
+            let low = !whole && matches!((list, worn[0], worn[4]), ("RenderHat" | "RenderBackHat", 0x2a34, _) | ("RenderFaceItem", _, 0x2dc8));
             let bottom = bottom + if low { 10. } else { 0. };
             let fig = effects::Figure { center, bottom, tint, shadow, ms };
             result.extend(crate::clothing_classes::layers(list, player, fig, fx).into_iter().map(Layer::from));
+            result.extend(crate::more_clothes::layers(list, player, fig).into_iter().map(Layer::from));
             if whole && !effects::hand_away(player, db) {
                 let skin = if shadow { [0, 0, 0, 255] } else { color(tints(player).skin) };
                 let held = crate::hand_classes::layers(list, player, fig, fx, angles, skin);
@@ -571,7 +575,10 @@ pub(crate) fn figure_layers<'a>(
     };
     if let Some(scale) = look.portrait {
         // RenderPortrait: face items 4260 and 4288 replace the whole head, 6 px up at any scale.
+        // What hangs behind the head stays.
         if matches!(player.looks()[4], 0x10a4 | 0x10c0) {
+            own(&mut result, "RenderBackHat");
+            own(&mut result, "RenderBackHair");
             if let Some(mut mask) = wearable(4) {
                 mask.anchor[1] -= 6. / scale;
                 result.push(mask);
@@ -686,6 +693,9 @@ pub(crate) fn figure_layers<'a>(
     if look.portrait.is_some() {
         // The severed head is a 32x16 cell whose bottom is 16 px above the baseline.
         body = Layer::base("game/player_severedhead.rttex", [32, 16], [center, bottom - 16.], 2, skin);
+        if let Some((sheet, cell)) = crate::small_details::portrait_head(player) {
+            body = Layer { cell, ..Layer::base(sheet, [32, 32], [center, bottom - 16.], 2, skin) };
+        }
     }
     // 5.43 RenderBody AR:8881: without a head or a body, the other half has its own picture.
     match (hidden(part::HEAD), hidden(part::BODY)) {
@@ -819,7 +829,7 @@ pub(crate) fn figure_layers<'a>(
             let mut foot = Layer::base(
                 shoe.asset,
                 [32, 32],
-                [center, ground + steps[i]],
+                [center, ground + steps[i] + crate::lightning_punch::rider_shoes(player)],
                 2,
                 shoe.tint,
             );
@@ -1209,6 +1219,9 @@ fn held_item<'a>(
     }
     layer.cell = [item.texture_x as u32 + frame, item.texture_y as u32];
     layer.cell = crate::avatar_styles::paddle_cell(player, &player.styles).unwrap_or(layer.cell);
+    if let Some((sheet, cell)) = crate::more_clothes::whip(player) {
+        (layer.asset, layer.cell) = (sheet, cell);
+    }
     let look = effects::look(item, held.ms, player.effects.back_active()).unwrap_or_default();
     layer.cell = look.cell.unwrap_or(layer.cell);
     if let Some(open) = opened {
@@ -1221,6 +1234,11 @@ fn held_item<'a>(
     }
     if look.glows && !held.shadow {
         result.extend(glow(&layer, player, held.ms));
+    }
+    let tint = if held.shadow { [0, 0, 0, 255] } else { color(player.extra.balloon.wash(held.tints.other)) };
+    if let Some(stones) = crate::lightning_punch::stones(player, item, held.root, tint, held.ms) {
+        result.extend(stones.into_iter().map(Layer::from));
+        return;
     }
     let orb = |tint| crate::look_changes::mages_orb(player, item, held.root, player.pose.angles[1], tint, held.ms);
     if held.shadow {
@@ -1348,6 +1366,25 @@ pub(crate) fn draw_copy(
     let mut copy = player.clone();
     copy.position = [feet[0] - player.size[0] * 0.5, feet[1] - player.size[1]];
     draw_layers(c, textures, camera, &copy, db, false, time, scale, &Body::default());
+}
+
+/// The shadow of a player, solid black, at another place and size.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw_black(
+    c: &mut Canvas,
+    textures: &HashMap<String, TextureData>,
+    camera: &Camera,
+    player: &Player,
+    db: &ItemDatabase,
+    feet: [f32; 2],
+    scale: f32,
+    time: std::time::Duration,
+) {
+    let mut copy = player.clone();
+    // A shadow lies 4 px left and down at any size, but `draw_layers` shrinks that too.
+    let shift = 4. * (1. - scale);
+    copy.position = [feet[0] - player.size[0] * 0.5 - shift, feet[1] - player.size[1] + shift];
+    draw_layers(c, textures, camera, &copy, db, true, time, scale, &Body::default());
 }
 
 /// A mannequin or portrait standing at its own position, with a replaced body.

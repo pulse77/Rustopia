@@ -534,7 +534,7 @@ fn refused_pickups_seeds_and_frozen_touches_say_why() {
         assert!(s.take_outgoing().is_none());
         assert_eq!((s.tile_texts.len(), s.tile_texts[0].text), (1, text));
         s.tick(Duration::from_millis(1130)).unwrap();
-        assert_eq!(s.visible_tile_texts().next().unwrap().2, 1.);
+        assert_eq!(s.visible_tile_texts().next().unwrap().1.alpha, 1.);
         s.tick(Duration::from_millis(2700)).unwrap();
         assert!(s.tile_texts.is_empty(), "gone after 2 s and not repeated before 3 s");
     }
@@ -1732,10 +1732,10 @@ fn talk_bubble_windows_fades_and_history() {
         if alpha == 0. {
             assert!(visible.next().is_none());
         } else {
-            let (actor, text, _, opacity) = visible.next().unwrap();
+            let (actor, bubble) = visible.next().unwrap();
             assert_eq!(actor, 1);
-            assert_eq!(text, "a\nb\nc\nd");
-            assert!((opacity - alpha).abs() < 0.001);
+            assert_eq!((bubble.items.concat().as_str(), bubble.chat), ("abcd", false));
+            assert!((bubble.alpha - alpha).abs() < 0.001);
             assert!(visible.next().is_none());
         }
     }

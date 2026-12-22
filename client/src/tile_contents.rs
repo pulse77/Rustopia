@@ -282,7 +282,9 @@ fn draw_forge(c: &mut Canvas, p: &Place) {
 fn draw_displayed(c: &mut Canvas, textures: &Textures, db: &ItemDatabase, p: &Place) {
     let id = known(p.tile, 23).and_then(|bytes| word(bytes, 0)).map_or(0, item_id);
     if let Some(item) = db.records.get(usize::from(id)).filter(|_| id != 0) {
-        icon(c, textures, item, p.rect, WHITE, false);
+        if !crate::small_details::draw_item(c, textures, db, item, p.rect, WHITE, Some(p.now), false) {
+            icon(c, textures, item, p.rect, WHITE, false);
+        }
     }
 }
 
@@ -444,8 +446,10 @@ fn object(
         c.blit_rotated(t, src, dst, colour, false, -10., centre);
         return;
     }
-    c.blit(t, src, dst, colour, false);
-    if !crate::dropped_items::dont_draw_frame(id) {
+    if !crate::small_details::draw_item(c, textures, db, item, square(16.), colour, Some(p.now), false) {
+        c.blit(t, src, dst, colour, false);
+    }
+    if !crate::dropped_items::dont_draw_frame(id) && !crate::small_details::boxless(item) {
         if let Some(t) = textures.get(crate::dropped_items::BOX_ASSET) {
             let src = Rect { x: box_frame(item) as f32 * 20., y: 0., w: 20., h: 20. };
             c.blit(t, src, square(20.), colour, false);

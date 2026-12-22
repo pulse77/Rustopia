@@ -12,6 +12,15 @@ you find one, and delete it when it is fixed.
   do not port them now. Moving to the newer ones may be looked at later.
 - **Set aside for now, fairly high priority later:** finder items (magic compass and the like),
   dungeons, and projectiles with ghost catching (NPC shots, pet shots, capturing ghosts).
+- **Future work, low priority:** the Seed Diary, card battles, pet battles, and items that very few
+  players use. Everyday gameplay comes first. What already works of these stays in.
+- **Chat bubbles and the console follow the original's text code** (`talk_bubble.rs`,
+  `text_wrap.rs`), within the older design. Bubble rows are centred, chat has at most four rows of
+  400 pixels, every second message is grey, and "Bubble Opacity" fades the box. Long console lines
+  continue in the next row, and scrolling counts rows. Read in 5.43 with the bubble's numbers checked in
+  5.63; not compared with the running original. Our own choices: the console wraps again when the
+  window changes size, and an unclosed colour ends with its message. Server note: our server sends
+  bubbles without "player_chat=", so the four-row limit does not apply there.
 
 ## Open gaps
 
@@ -150,8 +159,7 @@ you find one, and delete it when it is fixed.
 - **Looks set by the server** (`avatar_styles.rs`): role skins and icons, bought deaths, the two party
   hats, balloon and plasma styles, Pure Being, the pizza paddle and the billboard. On ordinary servers
   a bought death leaves the avatar standing still: 5.63 moves the body only when the server's protocol
-  is above 999999, and draws the rest with ParticleV2, which we lack. Missing: gauntlet deaths, role
-  skins on portraits, the "Disable Billboard" setting. Read in 5.43 only: balloon style 3, the third
+  is above 999999, and draws the rest with ParticleV2, which we lack. Missing: gauntlet deaths. Read in 5.43 only: balloon style 3, the third
   bought death, Angel of Mercy's 600 ms and the paddle's cells. Server note: our server's
   source names none of these messages, so only the default styles were tried.
 - **Weapon hit effects** (`weapon_feedback.rs`; hits were seen in the Rust client, block breaks have unit
@@ -243,7 +251,7 @@ you find one, and delete it when it is fixed.
   - the shadow pet's trail (particle 0x7f): it is tracked (`Particles::shadows`), but `pets.rs`
     has no draw call for it;
   - the UFO pet does not look up beds and chairs;
-  - the 10th clothing value that 5.63 `Setup` (`14043fa40`) also checks is not read. It is the
+  - pets do not check the 10th clothing value, as 5.63 `Setup` (`14043fa40`) does. It is the
     ancestral slot (NetAvatar+0x2e8, stored by `OnSetClothing` at `1405112db`);
   - movement per class comes from the 5.43 bodies. In 5.63 only `Update`'s own logic and
     `RenderAPet`'s constants were compared; nothing was compared with the running original.
@@ -301,6 +309,15 @@ you find one, and delete it when it is fixed.
   swear filter. Server note: 5.63 (14055c8e0) reads the visit flag from the
   second value, but `sdb_send` in `server/src/late_features.hpp` sends an empty string there and the
   flag third, so on our server the visit button never shows.
+- **Ancestral slot** (`more_clothes.rs`): the artifacts' new looks for Winter Robe, Techno Visor,
+  Adventurer's Whip, Monocle and Soul Orb, their circling stones, the whip's vine and the Ancient
+  Shards are drawn. Unit tests only: our server sends no artifact. Missing: the sparkles artifacts
+  give off. Future work, rarely worn: 7256, 11470, 13428, 13430, 13830, 12344, 12346, 12380, 12388,
+  12390, 13104, and items that need ParticleV2.
+- **Lightning weapons, Legendbot, Cape of Shadows and two-coloured item pictures**
+  (`lightning_punch.rs`, `small_details.rs`): read in 5.63, mostly unit tests only. Our server
+  sends no punch types, so the lightning was not seen in play. Missing: the shadow copies of state
+  bit 18 and of item 8488, and rainbow colours on inventory icons.
 - **Machines and display tiles:** mannequins (all special bodies and stands), portraits, crystal
   colours and the Chi Harmonizer frame, fish mounts, Forge glow, Display Block items, item
   suckers, auto-action blocks, the Art Canvas, fish tanks and Fishgotchi are drawn
@@ -308,8 +325,7 @@ you find one, and delete it when it is fixed.
   - mannequin sparkles (particle 0x5e8 on item 13000, the XML particles of 15498 and 15820), the
     clothing height offset (`GetClotingAvatarOffset`) and the neck flag of item 0x28ac; the two
     XML mannequins are hard-coded, not read from their XML files;
-  - in portraits the back hat, back hair, accoutrements, role skin, character flags, the text for
-    hat 12958 and haunted portrait eyes;
+  - in portraits accoutrements, character flags, the text for hat 12958 and haunted portrait eyes;
   - most of `DrawObject`'s per-item special cases; its 10 degree tilt and 0.7 opacity are from
     5.43 only;
   - from 5.43 only, unverified in 5.63: the 32x16 severed head cell, the shiny bare-foot cell and
