@@ -199,6 +199,10 @@ pub struct Session {
     modern_item_hash: u32,
     modern_media_hash: Option<u32>,
     pub gems: u64,
+    pub pearls: u64,
+    /// The number on the screen, which runs after `gems`.
+    pub gem_counter: crate::net_health::GemCounter,
+    pub replies: crate::net_health::ReplyClock,
     pub stats: player_stats::PlayerStats,
     pub talk_bubbles: VecDeque<modern::TalkBubble>,
     pub(super) tile_texts: Vec<modern::TileText>,
@@ -253,6 +257,9 @@ pub struct Session {
     pub auction_scroll: crate::auction_page::Scroll,
     /// The auction search and the auction world's side panel.
     pub auction_page: crate::auction_page::AuctionPage,
+    /// The World Lock Bank.
+    pub storage: crate::world_lock_storage::WorldLockStorage,
+    pub dialog_choices: crate::dialog_choices::DialogChoices,
     /// The login rules and the captchas, which only the player may answer.
     pub login_prompts: crate::login_prompts::LoginPrompts,
     /// 5.63 LevelTouchComponent+0xc8 / +0xd8: while the press is held, OnUpdate (14057f9a2)
@@ -358,6 +365,9 @@ impl Session {
             modern_item_hash: 0,
             modern_media_hash: None,
             gems: 0,
+            pearls: 0,
+            gem_counter: crate::net_health::GemCounter::new(0),
+            replies: Default::default(),
             stats: Default::default(),
             talk_bubbles: VecDeque::new(),
             tile_texts: Vec::new(),
@@ -398,6 +408,8 @@ impl Session {
             auction: None,
             auction_scroll: Default::default(),
             auction_page: Default::default(),
+            storage: Default::default(),
+            dialog_choices: Default::default(),
             login_prompts: Default::default(),
             hold_repeat: false,
             touch_pressed: false,
@@ -442,6 +454,7 @@ impl Session {
         }
     }
     pub fn disconnected(&mut self) {
+        self.replies = Default::default();
         // A disconnect queued after a rejection must not erase its cause.
         if matches!(self.state, State::Failed(_)) {
             return;
@@ -494,6 +507,7 @@ impl Session {
         self.outgoing.clear();
     }
     pub fn fail(&mut self, error: impl Into<String>) {
+        self.replies = Default::default();
         self.login_prompts.close();
         self.options.auth_session = None;
         self.account_update = None;
@@ -567,6 +581,14 @@ impl Session {
             return Ok(());
         }
         self.clock = now;
+        // The original waits as long as a store is open.
+        let store = self.dialog.as_ref().is_some_and(|d| d.store);
+        let link = self.replies.update(now, self.state == State::WorldLoaded, store);
+        if link == crate::net_health::Link::Lost {
+            self.log.event(format_args!("DISCONNECTED: Timeout exceeded"));
+            self.disconnect_and_reconnect();
+            return Ok(());
+        }
         match self.login_prompts.tick() {
             Ok(false) => {}
             Ok(true) => self.scene_revision = self.scene_revision.wrapping_add(1),
@@ -578,6 +600,16 @@ impl Session {
         }
         if changed {
             self.scene_revision = self.scene_revision.wrapping_add(1);
+        }
+        if let Some(dialog) = &mut self.dialog {
+            let (avatars, items) = (&self.avatars, self.items.as_deref());
+            let worn = || {
+                let local = avatars.local().zip(items);
+                local.map_or(Vec::new(), |(p, items)| crate::dialog_choices::worn_groups(&p.looks(), items))
+            };
+            if self.dialog_choices.update(dialog, worn) {
+                self.scene_revision = self.scene_revision.wrapping_add(1);
+            }
         }
         if let Some(crate::auction::Window::Bid(bid)) = &mut self.auction
             && bid.tick(now)
@@ -855,6 +887,9 @@ impl Session {
                 Message::Unknown(_) => self.admission.note("unknown"),
             }
         }
+        if matches!(message, Message::Update(_)) {
+            self.replies.answered();
+        }
         match message {
             Message::Tracking(text) => {
                 let previous = self.stats.level;
@@ -1111,6 +1146,7 @@ impl Session {
                 world.respawn_timeout = self.respawn_timeout;
                 self.world = Some(world);
                 self.state = State::WorldLoaded;
+                self.gem_counter = crate::net_health::GemCounter::new(self.gems);
                 self.deadline = None;
                 Ok(())
             }
@@ -1515,8 +1551,12 @@ impl Session {
                                 }
                             }
                             if self.avatars.local_id == Some(update.net_id) {
-                                if object.item == 112 && self.profile.modern() {
-                                    // No adjacent balance callback was captured. Await authoritative OnSetBux.
+                                // OnSetBux gives the whole balance later, so nothing is counted twice.
+                                let count = object.amount;
+                                if crate::net_health::collected(object.item, count, &mut self.gems, &mut self.pearls) {
+                                    if object.item == crate::net_health::GEMS && self.view.is_none() {
+                                        self.gem_counter.wake();
+                                    }
                                 } else {
                                     self.inventory.pick_up(object.item, object.amount, items)?;
                                 }
@@ -1975,6 +2015,9 @@ impl Session {
                 self.auction_page.receive(&called, &slots[1..], self.clock, self.world.as_ref(), user)
             {
                 self.log.event(format_args!("auction call ignored: {e}"));
+            }
+            if let Err(e) = self.storage.receive(&called, &slots[1..]) {
+                self.log.event(format_args!("bank call ignored: {e}"));
             }
             if let Some(line) = self.avatars.messages.receive(&called, &slots[1..], now, proto, touch) {
                 self.push_console_line(line);
@@ -2506,6 +2549,7 @@ impl Session {
     }
     pub fn dialog_open(&self) -> bool {
         self.dialog.is_some() || self.auction.is_some() || self.auction_page.open() || self.login_prompts.open()
+            || self.storage.is_open()
     }
     /// The player's own mouse, for the windows only they may answer.
     pub fn login_pointer(&mut self, pointer: Option<&crate::login_prompts::PlayerPointer>) {
@@ -2517,6 +2561,44 @@ impl Session {
             Some(Release::TooLate) => self.interaction_hint = TOO_LATE.into(),
             None => {}
         }
+    }
+    /// After OK in Personal Settings.
+    pub fn send_personal_settings(&mut self, save: &crate::save::Save) {
+        for text in crate::dialog_choices::personal_settings(save) {
+            self.outgoing.push_back(wire::text_packet(2, &text));
+        }
+    }
+    /// Something the player did in the World Lock Bank.
+    pub fn storage_event(
+        &mut self,
+        event: impl FnOnce(
+            &mut crate::world_lock_storage::WorldLockStorage,
+            &crate::world_lock_storage::Owner,
+        ) -> Vec<crate::auction_page::Do>,
+    ) {
+        let Some(items) = self.items.as_deref() else { return self.storage.close() };
+        let owner = crate::world_lock_storage::Owner {
+            inventory: &self.inventory,
+            items,
+            world: self.world.as_ref(),
+            net_id: self.avatars.local().map(|p| p.net_id),
+        };
+        let todo = event(&mut self.storage, &owner);
+        self.storage_do(todo);
+    }
+    pub(super) fn storage_do(&mut self, todo: impl IntoIterator<Item = crate::auction_page::Do>) {
+        use crate::auction_page::Do;
+        for one in todo {
+            match one {
+                Do::Send(text) => self.outgoing.push_back(wire::text_packet(2, &text)),
+                Do::Join(name) => {
+                    if let Err(e) = self.join_world(&name) {
+                        self.interaction_hint = e;
+                    }
+                }
+            }
+        }
+        self.scene_revision = self.scene_revision.wrapping_add(1);
     }
     /// A click in the auction search or on the auction buttons.
     pub fn auction_page_click(&mut self, click: crate::auction_page::Click) {
@@ -2721,10 +2803,20 @@ impl Session {
         }
         let Some(world) = &mut self.world else { return Ok(()) };
         crate::dropped_items::expire_pickups(world, now);
+        let landing = |effects: &crate::interaction_effects::InteractionEffects| {
+            effects.seed_flights().filter(|f| f.item == crate::net_health::GEMS).count()
+        };
+        let in_flight = landing(&self.avatars.effects);
         self.avatars.visual_time = now;
+        self.avatars.server_clock = self.server.clock;
+        self.avatars.selected_tile = self.server.selected_tile.clone();
         let actors = &self.avatars.actors;
         self.avatars.effects.aim_flights(|id| actors.get(&id).map(|p| p.center_point()));
         self.avatars.effects.tick(dt);
+        if landing(&self.avatars.effects) < in_flight {
+            self.gem_counter.wake();
+        }
+        let counter_ticks = self.gem_counter.update(now, dt, self.gems).sound;
         self.avatars.effects.trails.tick(dt);
         self.avatars.effects.sparks.tick(dt, |id| actors.get(&id).map(|p| p.center_point()));
         let effects = &mut self.avatars.effects;
@@ -2910,12 +3002,14 @@ impl Session {
                     crate::body_effects::touched_deadly(player, [x, y], world.tiles[index].foreground);
                 }
                 self.avatars.effects.deadly_tiles.push([x, y]);
+                self.replies.sent(now);
                 self.outgoing.push_back(wire::text_packet(
                     2,
                     &format!("action|respawn_spike\ntileX|{x}\ntileY|{y}\n"),
                 ));
             }
             if std::mem::take(&mut player.npc_death) {
+                self.replies.sent(now);
                 self.outgoing.push_back(wire::text_packet(2, "action|respawn_spike\n"));
             }
             if let Some(packet) = player.packet_for_profile(now, self.profile) {
@@ -2926,6 +3020,9 @@ impl Session {
         crate::body_effects::update_dances(&mut self.avatars.actors, items, tick);
         crate::area_items::update(&mut self.avatars.actors, items, tick);
         self.avatars.update_passages(world, items, now);
+        if counter_ticks {
+            let _ = self.queue_sound(crate::net_health::COUNTER_SOUND, now);
+        }
         let reply = self.avatars.update_pet_battles(dt, now);
         self.pet_battle_reply(reply, now);
         let reply = self.avatars.card_battles.update(dt, &self.avatars.actors, self.avatars.local_id);
@@ -3584,6 +3681,7 @@ impl Session {
                 let position = player.position;
                 self.next_edit = self.clock + Duration::from_millis(200);
                 if sends && (world.tiles[i].foreground != 0 || world.tiles[i].background != 0) {
+                    self.replies.sent(self.clock);
                     self.outgoing.push_back(crate::interaction::request(3, 18, position, tile));
                 }
                 let local = self.avatars.local_id.unwrap();
@@ -3707,6 +3805,10 @@ impl Session {
         if x + 16. < player.position[0] + player.size[0] * 0.5 {
             packet[16] |= 0x10;
         }
+        let filled = world.tiles[i].foreground != 0 || world.tiles[i].background != 0;
+        if item.action == 0 && (filled || player.clothing[5] == 3716) {
+            self.replies.sent(self.clock);
+        }
         self.outgoing.push_back(packet);
         // The request goes out even when an empty magplant has nothing to show.
         let shown = self
@@ -3740,6 +3842,32 @@ impl Session {
     /// punched without a request. Not modelled: dungeon punch, the Rayman's Fist button
     /// charge bits and avatar flag 0x800.
     pub fn punch_button(&mut self) -> Result<bool, String> {
+        let charging = |s: &Self| s.avatars.local().is_some_and(|p| p.punch_power.charging);
+        let before = charging(self);
+        let sent = self.punch_ahead()?;
+        if !before
+            && charging(self)
+            && let Some(player) = self.avatars.local_mut()
+        {
+            player.punch_power.button = true;
+        }
+        Ok(sent)
+    }
+    /// The punch key, once per frame. A Rayman's Fist charged with it aims at what is ahead of the
+    /// avatar (UpdatePunchedTile) and strikes when the key is let go.
+    pub fn punch_held(&mut self, held: bool) -> Result<bool, String> {
+        let Some(id) = self.avatars.local_id else { return Ok(false) };
+        if !self.avatars.local().is_some_and(|p| p.punch_power.charging && p.punch_power.button) {
+            return if held { self.punch_button() } else { Ok(false) };
+        }
+        let world = self.world.as_ref();
+        let target = world.and_then(|w| crate::world_details::charge_target(w, &self.avatars.actors, id));
+        if let (Some(tile), Some(player)) = (target, self.avatars.local_mut()) {
+            player.punch_power.target = tile;
+        }
+        if held { Ok(false) } else { self.pointer_released() }
+    }
+    fn punch_ahead(&mut self) -> Result<bool, String> {
         if self.state != State::WorldLoaded || !self.inventory.ready || self.inventory.quantity(18) == 0 {
             return Ok(false);
         }
@@ -4015,6 +4143,7 @@ impl Session {
         self.auction = None;
         self.login_prompts.close();
         self.auction_page.enter_world(self.clock);
+        self.storage.close();
         self.spawn_position = None;
         self.trade = None;
         self.doors = Default::default();
@@ -4144,6 +4273,7 @@ impl Session {
         self.auction = None;
         self.login_prompts.close();
         self.auction_page.enter_world(self.clock);
+        self.storage.close();
         self.spawn_position = None;
         self.trade = None;
         self.doors = Default::default();

@@ -222,7 +222,8 @@ fn player_wrench_uses_visible_nameplate_center_and_strict_screen_radius() {
         ..Default::default()
     };
     for (selected, hide, ids) in [
-        (32, false, vec![1, 2]),
+        // The last hit wins, so the first avatar comes last.
+        (32, false, vec![2, 1]),
         (32, true, vec![1]),
         (18, false, vec![]),
     ] {

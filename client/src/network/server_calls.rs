@@ -282,7 +282,7 @@ pub(super) const CALLS: &[ServerCall] = &[
     c("OnNightMarketRerollResult", "NightMarket", Global, 0x140bdbd90, Stored),
     c("OnSetClothing", "Wardrobe", Global, 0x140bfe680, Existing),
     c("OnWardrobePresetUpdate", "WardrobeSaveLoadUiController", Global, 0x140c04200, Stored),
-    c("OnWorldLockStorageResponse", "WorldLockStorageController", Global, 0x140c0ba80, Stored),
+    c("OnWorldLockStorageResponse", "WorldLockStorageController", Global, 0x140c0ba80, Existing),
 ];
 
 pub(super) fn lookup(name: &[u8]) -> Option<&'static ServerCall> {
@@ -360,7 +360,9 @@ pub struct ServerState {
     /// Packet 37 (0x1405502b0): world +0x41e8 (byte +1) and +0x41e4 (int +4).
     pub item_arrow: Option<(u8, i32)>,
     /// Packet 38 (0x140550d90): selected tile value +4 until now + 30000 ms.
-    pub selected_tile: Option<(i32, Duration)>,
+    pub selected_tile: Option<crate::world_details::SelectedTile>,
+    /// The server's time of day.
+    pub clock: crate::world_details::ServerClock,
     /// Packet 40: FTUE quick-slot item for the HUD (see `ftue_quick_slot`).
     pub ftue_quick_item: Option<u16>,
 }
@@ -743,7 +745,10 @@ impl Session {
                 }
             }
             // 0x140550d90: select tile +4 for 30 s.
-            38 => self.server.selected_tile = Some((update.net_id, now + Duration::from_secs(30))),
+            38 => {
+                self.server.selected_tile =
+                    Some(crate::world_details::SelectedTile::new(update.net_id, update.extension, now));
+            }
             27 => {
                 let reply = crate::battle::Battle::join(&mut self.avatars, update.net_id, int(0x2c)?);
                 self.battle_reply(reply, now);

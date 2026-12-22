@@ -109,6 +109,7 @@ pub enum Action {
     StoreExtra(usize),
     Auction(crate::auction_view::Click),
     AuctionPage(crate::auction_page::Click),
+    Storage(crate::world_lock_storage::Click),
     /// Confirm the purchase popup.
     StoreBuy,
     StoreClosePopup,
@@ -327,7 +328,7 @@ impl Resources {
             );
         }
         // Textures newer clients ship and older installs lack (5.63 `game/gui_fav_border`).
-        for name in ["game/gui_fav_border.rttex"] {
+        for name in ["game/gui_fav_border.rttex", crate::net_health::WARNING_ICON] {
             if let Ok(texture) = assets::load_texture(root.join(name)) {
                 textures.insert(name.to_string(), texture);
             }

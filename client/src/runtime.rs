@@ -1218,6 +1218,11 @@ impl Client {
             }
             // The auction window handles its own clicks.
             Action::Auction(_) => {}
+            Action::Storage(click) => {
+                if let Some(c) = &mut self.connection {
+                    c.session.storage_event(|storage, owner| storage.click(click, owner));
+                }
+            }
             Action::AuctionPage(click) => {
                 if let Some(c) = &mut self.connection {
                     c.session.auction_page_click(click);
@@ -1703,6 +1708,10 @@ impl Client {
             }
             Action::PersonalApply => match self.secondary.apply(&mut self.source) {
                 Ok(saved) => {
+                    let online = self.connection.as_mut().filter(|c| c.session.state.admitted());
+                    if let Some(c) = online {
+                        c.session.send_personal_settings(&self.source);
+                    }
                     self.navigate(Page::Options, time);
                     self.message = Some(saved.into());
                 }
@@ -2952,10 +2961,9 @@ fn move_players(
     let no_audio = client.no_audio;
     let sfx_volume = client.settings.sfx_volume;
     if let Some(connection) = &mut client.connection {
-        if punch_now && !connection.session.trading() {
-            // Refusals (reload, no Fist) are silent, as with the native button.
-            let _ = connection.session.punch_button();
-        }
+        // Refusals (reload, no Fist) are silent, as with the native button.
+        let held = punch_now && !connection.session.trading();
+        let _ = connection.session.punch_held(held);
         if active && connection.session.trading() {
             let request = if keys.just_pressed(KeyCode::F6) {
                 Some(format!("/offer {}", connection.session.inventory.selected))
@@ -3365,6 +3373,39 @@ fn input(
                 Key::Space => session.auction_page.type_text(" ", now),
                 _ => {}
             }
+        }
+        client.dirty = true;
+        return;
+    }
+    if client.connection.as_ref().is_some_and(|c| c.session.storage.is_open()) {
+        if !window.focused {
+            wheel.clear();
+            chars.clear();
+            return;
+        }
+        let hit = window.cursor_position().filter(|_| mouse.just_pressed(MouseButton::Left)).and_then(|p| {
+            client.dialog_pointer_blocked = true;
+            frame.canvas.hits.iter().rev().find(|h| h.rect.contains(p.x, p.y)).map(|h| h.action)
+        });
+        let session = &mut client.connection.as_mut().unwrap().session;
+        if let Some(Action::Storage(click)) = hit {
+            session.storage_event(|storage, owner| storage.click(click, owner));
+        }
+        if keys.just_pressed(KeyCode::Escape) {
+            session.storage_event(|storage, owner| storage.escape(owner));
+        }
+        for event in wheel.read() {
+            session.storage.wheel(event.y);
+        }
+        for event in chars.read().filter(|event| event.state.is_pressed()) {
+            session.storage_event(|storage, owner| {
+                match &event.logical_key {
+                    _ if event.key_code == KeyCode::Backspace => storage.erase(owner),
+                    Key::Character(text) => storage.type_text(text, owner),
+                    _ => {}
+                }
+                Vec::new()
+            });
         }
         client.dirty = true;
         return;
@@ -4081,7 +4122,8 @@ fn draw(
     if client.page == Page::World {
         let detail = client.settings.graphic_detail;
         let dt = (now - frame.last_time).clamp(0., 0.1);
-        client.hud.gems = client.connection.as_ref().map_or(0, |c| c.session.gems);
+        client.hud.gems = client.connection.as_ref().map_or(0, |c| c.session.gem_counter.shown());
+        client.hud.slow = client.connection.as_ref().is_some_and(|c| c.session.replies.icon_visible(c.clock()));
         let mode = client.connection.as_ref().map(|c| c.session.screen_mode).unwrap_or_default();
         if mode != client.hud.mode {
             client.hud.mode = mode;
@@ -4240,6 +4282,14 @@ fn draw(
         canvas.hits.extend(
             clicks.into_iter().map(|(rect, click)| render::Hit { rect, action: Action::AuctionPage(click) }),
         );
+        if connection.session.storage.is_open() {
+            let locks = crate::world_lock_storage::backpack_locks(&connection.session.inventory, items);
+            canvas.hits.clear();
+            let clicks = connection.session.storage.draw(canvas, &client.resources, &scene, locks, &mut icon);
+            canvas
+                .hits
+                .extend(clicks.into_iter().map(|(rect, click)| render::Hit { rect, action: Action::Storage(click) }));
+        }
     }
     if client.login_screen.is_none() && let Some(connection) = &mut client.connection {
         if connection.session.picking_item() {

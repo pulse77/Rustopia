@@ -2129,3 +2129,32 @@ fn first_time_tutorial_keeps_the_fist_in_quick_slot_zero() {
     hud.selected(32, s.items.as_deref());
     assert_eq!(hud.quick[0], Some(32));
 }
+
+#[test]
+fn a_fist_charged_with_the_punch_key_follows_the_avatar_and_strikes_on_release() {
+    let mut s = session();
+    let player = s.avatars.local_mut().unwrap();
+    player.clothing[5] = crate::avatar::RAYMANS_FIST;
+    player.position = [2. * 32. + 6., 32.];
+    player.facing_left = false;
+    let world = s.world.as_mut().unwrap();
+    let row = world.width as usize;
+    for x in [1, 3] {
+        world.tiles[row + x].foreground = 2;
+    }
+    while s.take_outgoing().is_some() {}
+    assert!(!s.punch_held(false).unwrap());
+    s.punch_held(true).unwrap();
+    assert!(s.take_outgoing().is_none(), "holding only charges");
+    assert_eq!(s.avatars.local().unwrap().punch_power.target, [3, 1]);
+    s.avatars.local_mut().unwrap().facing_left = true;
+    s.punch_held(true).unwrap();
+    assert!(s.take_outgoing().is_none());
+    assert!(s.punch_held(false).unwrap());
+    let sent = s.take_outgoing().expect("letting go punches");
+    let mut expected = crate::interaction::request(3, 18, s.avatars.local().unwrap().position, [1, 1]);
+    expected[16] |= 0x10;
+    assert_eq!(sent, expected);
+    assert!(!s.punch_held(false).unwrap());
+    assert!(s.take_outgoing().is_none());
+}

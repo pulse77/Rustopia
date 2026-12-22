@@ -527,7 +527,7 @@ handler added later still runs. Unregistered names are logged and dropped, as
 | `OnNightMarketRerollResult` | NightMarket | `0x140bdbd90` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
 | `OnSetClothing` | Wardrobe | `0x140bfe680` | Existing session/social/trade/modern handler |
 | `OnWardrobePresetUpdate` | WardrobeSaveLoadUiController | `0x140c04200` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
-| `OnWorldLockStorageResponse` | WorldLockStorageController | `0x140c0ba80` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnWorldLockStorageResponse` | WorldLockStorageController | `0x140c0ba80` | Shown by `world_lock_storage.rs` |
 
 ### 6.1 Packet types, game packets and text actions (5.63)
 

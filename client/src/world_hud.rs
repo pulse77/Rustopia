@@ -10,6 +10,8 @@ use std::collections::HashMap;
 #[derive(Clone)]
 pub struct Hud {
     pub gems: u64,
+    /// The server owes an answer.
+    pub slow: bool,
     pub mode: crate::daily_reward::ScreenMode,
     pub level: Option<u32>,
     pub has_grow_id: bool,
@@ -68,6 +70,7 @@ impl Default for Hud {
     fn default() -> Self {
         Self {
             gems: 0,
+            slow: false,
             mode: Default::default(),
             level: None,
             has_grow_id: false,
@@ -745,6 +748,9 @@ fn draw_purse(c: &mut Canvas, res: &Resources, hud: &Hud, v: [f32; 2]) {
         WHITE,
         false,
     );
+    if let Some(icon) = res.textures.get(crate::net_health::WARNING_ICON).filter(|_| hud.slow) {
+        crate::net_health::draw_icon(c, icon, rect(v, [1470., 420., 51., 52.5]));
+    }
     let store_left = left.min(1410. * sx);
     hit(c, Rect {
         x: store_left,

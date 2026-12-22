@@ -1832,6 +1832,7 @@ impl WorldRenderer {
             .chain(crate::transformations::ASSETS)
             .chain(crate::thrown_items::ASSETS)
             .chain(crate::look_changes::ASSETS)
+            .chain(crate::world_details::ASSETS)
             .chain([crate::auction::SHEET])
             .chain(crate::surgery::sheets(world).iter().copied())
             .chain(crate::tile_extras_view::sheets(world))
@@ -2709,11 +2710,21 @@ impl WorldRenderer {
                 // Native world pass1402a8484 draws manager shadow slot+8 before foreground tiles.
                 for player in players.actors.values().filter(|p| (!p.invisible || p.local) && p.extra.disguise == 0) {
                     crate::avatar_render::draw_pass(c, &self.textures, &camera, player, db, true, now);
+                    crate::world_details::draw_fishing(c, &self.textures, &camera, player, world, true, now);
                 }
                 crate::pet_battle::draw(c, &self.textures, &camera, players, db, crate::pet_battle::Pass::Shadow);
             }
             draw_tiles(c, pass);
         }
+        crate::world_details::draw_clocks(
+            c,
+            &self.textures,
+            &camera,
+            world,
+            (x0..x1, y0..y1),
+            &players.server_clock,
+            players.visual_time,
+        );
         if !hud.menu_open {
             if let Some(player) = players.local() {
                 for index in wrench_marker_indices(world, db, player, inventory.selected) {
@@ -2750,7 +2761,7 @@ impl WorldRenderer {
             let face = players.local().map_or(0, |p| p.clothing[4]);
             info.npcs.draw(c, &self.textures, &camera, db, face, players.visual_time);
         }
-        for player in players.actors.values() {
+        for player in crate::world_details::draw_order(&players.actors) {
             // OnDisguiseChanged sets render-data invisible for every avatar, the local one too.
             if (player.invisible && !player.local)
                 || player.extra.disguise != 0
@@ -2767,6 +2778,7 @@ impl WorldRenderer {
                 false,
                 players.visual_time,
             );
+            crate::world_details::draw_fishing(c, &self.textures, &camera, player, world, false, players.visual_time);
             // OnRender ends each avatar with its pet, which has no shadow.
             let face = players.local().map_or(0, |p| p.clothing[4]);
             player.pet.draw(c, &self.textures, &camera, player, db, face, players.visual_time);
@@ -2848,6 +2860,11 @@ impl WorldRenderer {
         }
         let lock = res.tex("game/lock_outline.rttex");
         crate::checkout::draw(c, &self.textures, lock, &camera, world, db, (x0..x1, y0..y1), players.visual_time);
+        if let Some(tile) = &players.selected_tile {
+            tile.draw(c, &self.textures, &camera, world, players.visual_time);
+        }
+        // Of overlapping wrench icons the first avatar's is touched, and later hits win.
+        let mut wrenches = Vec::new();
         for player in players.actors.values() {
             if (player.invisible && !player.local) || crate::body_effects::vanished(player) {
                 continue;
@@ -2984,19 +3001,30 @@ impl WorldRenderer {
                 };
                 if rect.x < w && rect.x + edge > 0. && rect.y < h && rect.y + edge > 0. {
                     let alpha = wrench_marker_alpha(time);
+                    let mut rect = rect;
                     if !players.titles.draw_wrench(c, art, db, id, rect, alpha) {
-                        c.blit(
-                            res.tex("game/tile_grid_overlay.rttex"),
-                            Rect { x: 64., y: 0., w: 32., h: 32. },
-                            rect,
-                            [255, 255, 255, alpha],
-                            false,
-                        );
+                        let grid = res.tex("game/tile_grid_overlay.rttex");
+                        let icon = Rect { x: 64., y: 0., w: 32., h: 32. };
+                        let own = crate::world_details::supporter_wrench(player, rect, alpha, time);
+                        if let Some((large, tint, angle)) = own {
+                            rect = large;
+                            let middle = [rect.x + rect.w * 0.5, rect.y + rect.h * 0.5];
+                            c.blit_rotated(grid, icon, rect, tint, false, angle, middle);
+                        } else {
+                            c.blit(
+                                grid,
+                                icon,
+                                rect,
+                                [255, 255, 255, alpha],
+                                false,
+                            );
+                        }
                     }
-                    c.hits.push(Hit { rect, action: Action::WrenchPlayer(player.net_id) });
+                    wrenches.push(Hit { rect, action: Action::WrenchPlayer(player.net_id) });
                 }
             }
         }
+        c.hits.extend(wrenches.into_iter().rev());
         players.effects.draw(c, &self.textures, &camera);
         players.effects.native.draw(c, &self.textures, &camera, db);
         self.machines.draw(c, &self.textures, &camera);

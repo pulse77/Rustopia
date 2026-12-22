@@ -493,7 +493,7 @@ fn modern_gem_pickup_uses_uid_checksum_without_creating_an_inventory_stack() {
     s.receive(&removal, Duration::from_millis(150)).unwrap();
     assert!(s.world.as_ref().unwrap().objects.is_empty());
     assert_eq!(s.inventory.quantity(112), 0);
-    assert_eq!(s.gems, 24);
+    assert_eq!(s.gems, 25, "the client counts it at once");
     let mut cb = slots("OnSetBux");
     cb[1] = Some(Variant::UInt64(25));
     s.callback_for(-1, cb).unwrap();
@@ -1610,4 +1610,36 @@ fn fishing_messages_cast_and_reel_in() {
     assert!(s.avatars.local().unwrap().pose.emote().is_some());
     s.receive(&packet(2), Duration::ZERO).unwrap();
     assert_eq!(s.avatars.local().unwrap().pose.emote(), None);
+}
+
+#[test]
+fn the_lock_bank_opens_from_its_route_and_shows_the_reply() {
+    let mut s = modern();
+    while s.take_outgoing().is_some() {}
+    let mut cb = slots("OnDialogRequestRML");
+    cb[1] = Some(Variant::String(b"show_world_lock_storage".to_vec()));
+    s.callback_for(-1, cb).unwrap();
+    assert!(s.storage.is_open() && s.dialog_open());
+    let page = b"action|worldlock_storage_getpage\npageIndex|-1\n";
+    let sent = s.take_outgoing().expect("asks for the first page");
+    assert!(sent.windows(page.len()).any(|part| part == page));
+    // No auctions, 5 free, 5 in all, none held back, first page.
+    let mut cb = slots("OnWorldLockStorageResponse");
+    cb[1] = Some(Variant::String(vec![0x95, 0x90, 5, 5, 0, 0]));
+    s.callback_for(-1, cb).unwrap();
+    assert!(s.storage.is_open());
+    s.storage.close();
+    assert!(!s.dialog_open());
+}
+
+#[test]
+fn a_dialog_group_keeps_one_box_while_the_session_runs() {
+    let mut s = modern();
+    let text = b"add_checkbox|checkbox_spring0|Spring|1|\nadd_checkbox|checkbox_summer0|Summer|0|\nend_dialog|dialog_cernuous_mask|Cancel|OK|\n";
+    s.dialog = Some(crate::dialog::Dialog::parse_for_profile(text, s.profile).unwrap());
+    s.tick(Duration::from_millis(200)).unwrap();
+    s.dialog.as_mut().unwrap().checkboxes[1].checked = true;
+    s.tick(Duration::from_millis(220)).unwrap();
+    let boxes = &s.dialog.as_ref().unwrap().checkboxes;
+    assert_eq!([boxes[0].checked, boxes[1].checked], [false, true]);
 }

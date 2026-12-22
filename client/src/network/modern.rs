@@ -516,6 +516,18 @@ impl Session {
                     Some(Variant::UInt(v)) => v as u64,
                     _ => return Err("modern balance requires unsigned integer projection".into()),
                 };
+                let jump = match slots[2] {
+                    Some(Variant::Int(v)) => v != 0,
+                    Some(Variant::UInt(v)) => v != 0,
+                    _ => false,
+                };
+                self.gem_counter.balance_set(self.gems, jump);
+                // Seconds since midnight on the server; a missing value counts as 0.
+                let seconds = match slots[4] {
+                    Some(Variant::Vec3([seconds, ..])) => seconds,
+                    _ => 0.,
+                };
+                self.server.clock.set(seconds, self.clock);
                 self.scene_revision = self.scene_revision.wrapping_add(1);
             }
             b"OnPlanterActivated" => {
@@ -622,6 +634,10 @@ impl Session {
                     }
                     Route::Unknown => {
                         self.outgoing.push_back(wire::text_packet(2, &unknown_reply(name)));
+                    }
+                    Route::Other if name.starts_with(b"show_world_lock_storage") => {
+                        let todo = self.storage.open(name);
+                        self.storage_do(todo);
                     }
                     Route::Other => self.log.event(format_args!(
                         "window {:?} is not available",

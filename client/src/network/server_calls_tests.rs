@@ -245,7 +245,8 @@ fn packets_37_38_40_and_unmodelled_subtypes_keep_their_state() {
     s.receive(&game(37, 0, 0, [0., 0.], &[]), Duration::ZERO).unwrap();
     assert_eq!(s.server.item_arrow, Some((3, 42)));
     s.receive(&game(38, 5, 0, [0., 0.], &[]), Duration::from_secs(1)).unwrap();
-    assert_eq!(s.server.selected_tile, Some((5, Duration::from_secs(31))));
+    let selected = s.server.selected_tile.as_ref().unwrap();
+    assert_eq!((selected.index, selected.until), (5, Duration::from_secs(31)));
     s.receive(&game(40, 0, 2, [0., 0.], &[]), Duration::ZERO).unwrap();
     assert_eq!(s.server.ftue_quick_item, Some(2));
     s.receive(&game(41, 0, 0, [0., 0.], b"kept"), Duration::ZERO).unwrap();

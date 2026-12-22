@@ -312,6 +312,28 @@ you find one, and delete it when it is fixed.
 
   Our server sends neither message, so only unit tests cover it. Not compared with the running
   original.
+- **World details** (`world_details.rs`): the clocks' hands (server time from `OnSetBux`), the fishing
+  line, sitting and sleeping avatars behind the others, the tile selected by game packet 38, the
+  supporter's wrench, and Rayman's Fist charged with the punch key. Read in 5.43 only: the back layer
+  before the middle one, the supporter's wrench, where clocks and the selected tile come in the drawing
+  order, and the 30 s with its extension. Missing: an avatar standing up goes to the end of its layer in
+  the original; 5.43 may send two punches when the charge ends (we send one); a mouse release also ends
+  a charge of the punch key; `weather_sim.rs` `comet` does not use the server's time. Our server never
+  sends packet 38 (server note), so only a unit test covers it.
+- **Gem counter and slow connection** (`net_health.rs`): read in 5.63. The client counts gems it picks up
+  itself and the number runs up with a sound; a later `OnSetBux` sets it. After 500 ms without an answer
+  to a punch or a respawn the network icon blinks, after 30 s the client reconnects. Missing: the pearl
+  panel, the number's separators, the captcha that the timeout closes, and the 15 s wait with the store
+  open. The icon and the timeout have unit tests only.
+- **Dialog groups and settings** (`dialog_choices.rs`): checkbox groups that keep one box, and the two
+  texts sent after OK in Personal Settings (`setFilter`, `setOnlyFriendsChat`), read in 5.63. Missing:
+  the menus behind `setchatFilter` and `setGDPR`, and a swear filter box. Our server has none of these
+  dialogs (server note), so they were only tested with made-up ones. Not certain: two worn items that
+  use the same group number.
+- **World Lock Bank** (`world_lock_storage.rs`): its windows and texts were read in 5.63 and its layout
+  files. Read in 5.43 only: the first page (-1) and the case-sensitive world check of "Go To World".
+  Our server has no bank (server note): it was tested with made-up replies only, never with real
+  locks. Missing: the lock icon of the auction panel, which opens it too.
 - **NPCs** ([npcs.md](npcs.md)): game update 34 is drawn and punches are sent. Still missing:
   - every kind of event 5 is handled (`npc_effects.rs`), but the puke's mouth position, the sick
     and shaking face, the popcorn bag and the end of the popcorn animation come from 5.43 only;
@@ -337,6 +359,6 @@ you find one, and delete it when it is fixed.
   server too (its switch at 0x1405683f0 has no case for it). Whether biting and the mod fights now start is untested.
 - **Payment calls and login settings** (from reading the client source): `OnSendIAPConfirmation`
   and `OnDisableRemoveIAPScreen` are only stored. The `active_holiday` login setting is kept with
-  the other settings but never read. `OnSetBux` reads only the balance, not the supporter values.
+  the other settings but never read. `OnSetBux` does not read the supporter values.
 - **Instruments:** the note particles of `OnParticleEffect` (0x4a-0x4c, 0xe0) are drawn. Their
   fourth value shifts the pitch (`14046f8c0`). Not compared with the running original.

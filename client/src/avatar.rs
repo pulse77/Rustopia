@@ -231,8 +231,10 @@ pub struct PunchPower {
     pub timer_ms: f32,
     /// 0 to 3 (m_punchPowerLevel).
     pub level: u8,
-    /// Tile punched when the charge started.
+    /// The tile it will hit. With the punch key it follows the avatar.
     pub target: [i32; 2],
+    /// Started with the punch key, not by a click.
+    pub button: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -3388,6 +3390,8 @@ pub struct Players {
     // Tile index -> (foreground, exclusive expiry). Kept separate from server flags.
     passage_frames: BTreeMap<usize, (u16, Duration)>,
     pub visual_time: Duration,
+    pub server_clock: crate::world_details::ServerClock,
+    pub selected_tile: Option<crate::world_details::SelectedTile>,
     /// Timers, arrows and NPC lines the server asked for.
     pub messages: crate::server_messages::ServerMessages,
     pub titles: crate::title_icons::TitleIcons,
@@ -3409,6 +3413,8 @@ impl Default for Players {
             actors: BTreeMap::new(),
             passage_frames: BTreeMap::new(),
             visual_time: Duration::ZERO,
+            server_clock: Default::default(),
+            selected_tile: None,
             messages: Default::default(),
             titles: Default::default(),
             effects: Default::default(),
