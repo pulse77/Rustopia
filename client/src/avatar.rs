@@ -229,6 +229,8 @@ const SLINGSHOT_SCALE: f32 = 1.5;
 /// Fields set by per-avatar callbacks (5.43 addresses).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct AvatarExtra {
+    /// OnFactionDataChanged: Balloon Warz faction, hits and bounty.
+    pub balloon: crate::balloon_warz::Faction,
     /// AvatarRenderData::paintedColor and paintRemovalTick (ms), from OnAvatarBePaintBalled.
     pub painted_color: u32,
     pub paint_removal: u64,
@@ -3287,6 +3289,8 @@ pub struct Players {
     pub effects: crate::interaction_effects::InteractionEffects,
     pub battle: crate::battle::Battle,
     pub pet_battles: crate::pet_battle::PetBattles,
+    pub balloon_warz: crate::balloon_warz::BalloonWarz,
+    pub card_battles: crate::card_battle::CardBattles,
     pub actors: BTreeMap<i32, Player>,
     pub local_id: Option<i32>,
     pub zoom: f32,
@@ -3303,6 +3307,8 @@ impl Default for Players {
             effects: Default::default(),
             battle: Default::default(),
             pet_battles: Default::default(),
+            balloon_warz: Default::default(),
+            card_battles: Default::default(),
             local_id: None,
             zoom: 2.,
             camera_focus: None,

@@ -113,13 +113,17 @@ pub(crate) struct Tints {
 }
 
 /// 5.63 AvatarRenderer::CalcColors `1403fd0c0`, for an ordinary (unforced) pass.
-/// Not modelled: render-object tints, balloon tint,
+/// Not modelled: render-object tints,
 /// charFlags bits 12 and 16, the pineapple state and the death-standing alpha fade.
 pub(crate) fn tints(player: &Player) -> Tints {
     let mut skin = if player.pose.emote() == Some(Emote::Furious) { 0x6464_ffff } else { player.skin };
     // Paint (+0x2510 bit 25) replaces the skin until it expires.
     if let Some(paint) = player.paint_tint() {
         skin = paint;
+    }
+    // 1403fd1c1: a war balloon's colour wins over both.
+    if let Some(tint) = player.extra.balloon.tint() {
+        skin = tint;
     }
     let mut other = 0xffff_ffff;
     // 1403fd1e6: hair 1216 (0x4c0) greys the clothes.
@@ -238,6 +242,7 @@ pub(crate) fn figure_layers<'a>(
     let skin = if shadow { black } else { color(tints.skin) };
     let other = tints.other;
     let tint = if shadow { black } else { color(other) };
+    let balloon = player.extra.balloon;
     let hand_id = player.looks()[5];
     let punching = player.pose.interaction.as_ref().is_some_and(|a| !a.build);
     let building = player.pose.interaction.as_ref().is_some_and(|a| a.build);
@@ -285,7 +290,8 @@ pub(crate) fn figure_layers<'a>(
             if slot == 7 && dye != 0 && opaque(colour) {
                 colour = combine(colour, dye);
             }
-            layer.tint = color(colour);
+            // Every worn part ends with the balloon tint (5.63 14041a503, 14041c23d and so on).
+            layer.tint = color(balloon.wash(colour));
         }
         // Common two-frame animations use the shared 200 ms clock.
         layer.cell[0] += match (slot, effect) {
@@ -309,7 +315,10 @@ pub(crate) fn figure_layers<'a>(
         let seed = seed.unwrap();
         let dye = if slot == 7 { player.pose.appearance.hair_dye } else { 0 };
         let dyed = |c: u32| if dye != 0 { combine(c, dye) } else { c };
-        layer.tint = color(dyed(combine(seed.seed_color, other)));
+        // A balloon hit colours the base frame of hair (5.63 140416333), but not a shirt's:
+        // RenderShirt combines the seed colour after the tint. The top frames keep theirs.
+        let base = dyed(combine(seed.seed_color, other));
+        layer.tint = color(if slot == 7 { balloon.wash(base) } else { base });
         let mut top = Layer { tint: color(dyed(combine(seed.seed_overlay_color, other))), ..layer };
         top.cell[0] += 1;
         result.push(layer);
@@ -317,7 +326,9 @@ pub(crate) fn figure_layers<'a>(
     };
     // 1400e0e6c and 1400e4a9c use the shirt material as a linear sleeve
     // index. 14027d68c selects which materials have a second colored cell.
-    let push_arm = |result: &mut Vec<Layer<'a>>, arm: Layer<'a>| {
+    // The balloon tint replaces the back sleeve's colours (5.63 14040936b, 140409560) and
+    // combines with the front one's (5.43 RenderArmAndSleeve 140a78530).
+    let push_arm = |result: &mut Vec<Layer<'a>>, arm: Layer<'a>, front: bool| {
         let anchor = arm.anchor;
         let angle = arm.angle;
         let scale = arm.scale;
@@ -338,6 +349,10 @@ pub(crate) fn figure_layers<'a>(
             (index, seed.seed_color),
             (index + 1, seed.seed_overlay_color),
         ] {
+            let value = match balloon.tint() {
+                Some(tint) if front => combine(value, tint),
+                _ => balloon.wash(value),
+            };
             let mut sleeve = Layer::base(
                 "game/player_sleeve.rttex",
                 [32, 32],
@@ -432,7 +447,7 @@ pub(crate) fn figure_layers<'a>(
     let mut smh_arm = None;
     let mut front_back_arm = None;
     if behind {
-        push_arm(&mut result, arm);
+        push_arm(&mut result, arm, false);
     } else if emote == Some(Emote::Smh) {
         smh_arm = Some(arm);
     } else if folded {
@@ -651,7 +666,7 @@ pub(crate) fn figure_layers<'a>(
     if !no_arms {
         // 5.63 RenderFrontArm `140410e90`: shaking the head draws the back arm here first.
         if let Some(arm) = smh_arm {
-            push_arm(&mut result, arm);
+            push_arm(&mut result, arm, false);
         }
         // 5.43 RenderFrontArm AR:10619: the shoulder root, before shrug or fold moves the arm.
         let root = [center - 7. + 14. * f, bottom - 14.];
@@ -673,13 +688,13 @@ pub(crate) fn figure_layers<'a>(
         }
         let hand_scale = arm.scale;
         let hand_angle = arm.angle;
-        push_arm(&mut result, arm);
+        push_arm(&mut result, arm, true);
         let held = HeldItem { root, scale: hand_scale, angle: hand_angle, ms, shadow, tints };
         held_item(&mut result, player, db, held);
         carried_flag(&mut result, player, db, held);
     }
     if let Some(arm) = front_back_arm {
-        push_arm(&mut result, arm);
+        push_arm(&mut result, arm, false);
     }
     result
 }
@@ -786,8 +801,8 @@ fn held_item<'a>(result: &mut Vec<Layer<'a>>, player: &Player, db: &'a ItemDatab
         result.push(layer);
         return;
     }
-    // 5.63 `140410fef`: item 0x2464 takes the skin colour.
-    let other = if id == 0x2464 { held.tints.skin } else { held.tints.other };
+    // 5.63 `140410fda`: the balloon tint; `140410fef`: item 0x2464 takes the skin colour.
+    let other = if id == 0x2464 { held.tints.skin } else { player.extra.balloon.wash(held.tints.other) };
     let seed = db.records.get(id as usize + 1).filter(|_| colorized(item.visual_effect) && opaque(other));
     layer.tint = color(seed.map_or(other, |seed| combine(seed.seed_color, other)));
     result.push(Layer { ..layer });
@@ -994,6 +1009,49 @@ mod modern_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_balloon_hit_tints_the_skin_and_everything_worn_but_not_the_face() {
+        let (_, mut db, mut player) = crate::avatar::tests::scene();
+        let template = db.records[1].clone();
+        db.records.resize(0x30, template);
+        for (id, record) in db.records.iter_mut().enumerate() {
+            record.id = id as u32;
+            record.texture = format!("item{id}.rttex").into_bytes();
+        }
+        // Hat, colourised shirt, pants, shoes, face, hand, back, colourised hair, chest.
+        player.clothing = [2, 4, 6, 8, 10, 12, 14, 16, 18];
+        for id in [4, 16] {
+            db.records[id].visual_effect = 22;
+            db.records[id + 1].seed_color = 0x1020_30ff;
+            db.records[id + 1].seed_overlay_color = 0x4050_60ff;
+        }
+        player.skin = 0x8295_c3ff;
+        let plain = layers(&player, &db, [0.; 2], false);
+        player.extra.balloon.hit = 1;
+        assert_eq!(tints(&player), Tints { skin: 0x3232_ffff, other: u32::MAX });
+        let red = [255, 50, 50, 255];
+        let list = layers(&player, &db, [0.; 2], false);
+        assert_eq!(list.len(), plain.len());
+        for name in ["game/player_head.rttex", "game/player_arm.rttex", "game/player_extraleg.rttex"]
+            .into_iter()
+            .map(String::from)
+            .chain([2, 6, 8, 10, 12, 14, 18].map(|id| format!("item{id}.rttex")))
+        {
+            let mut found = list.iter().filter(|l| l.asset == name).peekable();
+            assert!(found.peek().is_some(), "{name}");
+            assert!(found.all(|l| l.tint == red), "{name}");
+        }
+        let of = |asset: &str| list.iter().filter(|l| l.asset == asset).map(|l| l.tint).collect::<Vec<_>>();
+        assert_eq!(of("item4.rttex"), [color(0x1020_30ff), color(0x4050_60ff)]);
+        assert_eq!(of("item16.rttex"), [red, color(0x4050_60ff)]);
+        assert_eq!(of("game/player_eyes.rttex"), [WHITE]);
+        // The hurt colour still covers the skin; the shadow stays black.
+        player.hurt_flash = 0.4;
+        assert_eq!(tints(&player).skin, HURT);
+        assert!(layers(&player, &db, [0.; 2], true).iter().all(|l| l.tint == [0, 0, 0, 255]));
+    }
+
     #[test]
     fn modern_starter_shorts_change_rendered_pixels() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

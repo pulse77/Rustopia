@@ -2081,9 +2081,11 @@ impl WorldRenderer {
             let tile = &world.tiles[i];
             let id = tile.foreground;
             let item = &db.records[id as usize];
-            // Moving, scaled or rotated sprites may leave their cell partly uncovered.
+            // Moving, scaled or rotated sprites may leave their cell partly uncovered, and
+            // mannequins, suckers, auto-action blocks and PvE NPCs don't draw their own cell.
             if id == 0
-                || matches!(item.action, 35 | 40 | 51 | 62)
+                || matches!(item.action, 35 | 40 | 49 | 51 | 62 | 111 | 123..=125)
+                || crate::pve::hides_tile(item.action)
                 || matches!(item.visual_effect, 9 | 10 | 26 | 29 | 37 | 40 | 41 | 43 | 44)
                 || matches!(tile.extra, Some(crate::world::TileExtra::Tree(_)))
             {
@@ -2203,6 +2205,9 @@ impl WorldRenderer {
                             continue;
                         }
                         let item = &db.records[id as usize];
+                        if crate::pve::hides_tile(item.action) {
+                            continue;
+                        }
                         if !background {
                             if let Some(crate::world::TileExtra::Tree(tree)) = &tile.extra {
                                 self.draw_tree(c, db, item, tile, tree, x, y, scale, shadow);
@@ -2729,12 +2734,15 @@ impl WorldRenderer {
                 player.position[1] - 22.,
             ]);
             // A battle shows the team's icon and colour instead (5.63 1405084ff).
-            let team = Some(player.extra.battle.team).filter(|&team| team < 5 && players.battle.active);
+            // A Balloon Warz faction's badge replaces both that and the flag.
+            let faction = player.extra.balloon;
+            let team = Some(player.extra.battle.team)
+                .filter(|&team| team < 5 && players.battle.active && faction.side == 0);
             let flag = player
                 .country
                 .as_ref()
                 .and_then(|code| res.textures.get(&format!("interface/flags/{code}.rttex")));
-            let flag = flag.filter(|_| team.is_none());
+            let flag = flag.filter(|_| team.is_none() && faction.side == 0);
             let height = 10. * scale;
             let lives = Some(&world.adventure).filter(|_| player.local).and_then(|a| a.lives_label());
             let name = &format!("{}{}", player.name, lives.unwrap_or_default());
@@ -2754,6 +2762,7 @@ impl WorldRenderer {
             }
             let lead = if flag.is_some() || team.is_some() { 18. * scale } else { 0. };
             let left = (label[0] - (label_width + lead) * 0.5).round();
+            crate::balloon_warz::draw_badge(c, res, &faction, [left, label[1]], height, scale, players.visual_time);
             if let (Some(team), Some(icons)) = (team, res.textures.get(crate::battle::ICONS)) {
                 let edge = (9. * scale).round();
                 let dst = Rect { x: left, y: label[1], w: edge, h: edge };
@@ -2830,6 +2839,8 @@ impl WorldRenderer {
         }
         players.effects.draw(c, &self.textures, &camera);
         players.effects.native.draw(c, &self.textures, &camera, db);
+        players.balloon_warz.draw(c, &self.textures, &camera);
+        players.card_battles.draw_health_bars(c, &camera, &players.actors);
         crate::pet_battle::draw_numbers(c, res, &camera, players);
         players.effects.draw_seeds(c, &self.textures, &camera, db);
         if !hud.menu_open {

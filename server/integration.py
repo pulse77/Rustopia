@@ -29,6 +29,8 @@ def run(server, client, root, case):
             "--data", root / "data", "--capture-dir", logs,
             "--flat-worlds",  # fixtures need the fixed layout; generation is self-tested
             "--test-server", "--no-events"]  # test-only mod grants; random events only when forced
+    if case == "a_war_balloon_colours_its_target":
+        args += ["--balloon-warz", "war"]
     with subprocess.Popen(args, stdout=subprocess.DEVNULL) as process:
         try:
             deadline = time.monotonic() + 15
@@ -93,6 +95,7 @@ if __name__ == "__main__":
         "modern559_live_private_fixture_gameplay", "modern_trade_loopback", "owner_moderation_loopback",
         "side_systems_loopback", "curse_moves_player_to_hell", "a_pinata_arrives_and_takes_a_punch",
         "steam_and_fishing_messages_arrive", "a_pet_battle_between_players_runs",
+        "a_war_balloon_colours_its_target",
         "surgery_robot_loopback",
         "modern_travel_loopback", "placed_special_tiles_loopback", "door_between_fixture_worlds",
         "gates_and_walk_in_portals", "catalog_special_tiles", "adventure_door_primary_click",

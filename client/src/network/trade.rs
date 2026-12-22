@@ -790,6 +790,57 @@ mod tests {
     /// Two players with Battle Leashes: the battle starts for both, takes a power and ends
     /// when one of them respawns. The Pet Trainer cannot be used: the server sends its tile
     /// without the extra data 5.63 always reads.
+    /// Balloon Warz on a server that forces the war phase: one player throws a balloon, and both
+    /// clients see the target take its colour and drip. The splash is not checked: our server
+    /// puts its kind in byte 3 of update 36, while 5.63 (`140567e54`) reads it from +4.
+    #[test]
+    #[ignore = "requires dedicated local modern fixture, with media gate bypassed"]
+    fn a_war_balloon_colours_its_target() {
+        const BALLOON: u16 = 4844;
+        fn settle(both: &mut [Connection; 2], seconds: f32, right: bool) {
+            let end = std::time::Instant::now() + Duration::from_secs_f32(seconds);
+            while std::time::Instant::now() < end {
+                for (c, right) in both.iter_mut().zip([false, right]) {
+                    c.poll();
+                    c.move_players(crate::avatar::Input { right, ..Default::default() }, 0.016);
+                }
+                std::thread::sleep(Duration::from_millis(16));
+            }
+        }
+        let mut both = [guest("Thrower"), guest("Target")];
+        both[0].session.send_chat(&format!("/give {BALLOON} 1")).unwrap();
+        wait_for(&mut both[0], "balloon", |s| s.inventory.quantity(BALLOON) > 0);
+        for i in 0..2 {
+            both[i].session.send_chat("/makemeasmod101").unwrap();
+            wait_for(&mut both[i], "smod", |s| s.console.iter().any(|l| l.contains("super mod")));
+            both[i].session.send_chat("/clearplaymods").unwrap();
+            settle(&mut both, 0.5, false);
+            both[i].session.send_chat(&format!("/changefaction {}", i + 1)).unwrap();
+            wait_for(&mut both[i], "its team", |s| {
+                s.avatars.local().is_some_and(|p| p.extra.balloon.side == i as i32 + 1)
+            });
+            settle(&mut both, 0.5, false);
+        }
+        settle(&mut both, 0.4, true);
+        settle(&mut both, 0.5, false);
+        let target = both[1].session.avatars.local_id.unwrap();
+        let at = both[1].session.avatars.local().unwrap().center_point();
+        let s = &mut both[0].session;
+        assert_eq!(s.avatars.actors[&target].extra.balloon.tint(), None);
+        s.select_item(BALLOON).unwrap();
+        s.last_tile_touched = None;
+        s.touch_pressed = true;
+        s.edit_tile_at(at.map(|v| (v / 32.).floor() as i32), at).unwrap();
+        settle(&mut both, 1., false);
+        for c in &mut both {
+            let s = &mut c.session;
+            let hit = s.avatars.actors[&target].extra.balloon;
+            assert_eq!((hit.side, hit.hit), (2, 1), "{:?}", s.console.iter().rev().take(4).collect::<Vec<_>>());
+            assert_ne!(hit.wet, 0);
+            assert_eq!(crate::avatar_render::tints(&s.avatars.actors[&target]).skin, hit.tint().unwrap());
+        }
+    }
+
     #[test]
     #[ignore = "requires dedicated local modern fixture, with media gate bypassed"]
     fn a_pet_battle_between_players_runs() {

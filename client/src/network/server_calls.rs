@@ -96,7 +96,7 @@ pub(super) const CALLS: &[ServerCall] = &[
     c("SetRespawnPos", "NetAvatar", Avatar, 0x1405225e0, Existing),
     c("OnChallengeFlags", "NetAvatar", Avatar, 0x14050cae0, Stored),
     c("OnSetFriendOfWorldOwner", "NetAvatar", Avatar, 0x140511e00, Existing),
-    c("OnFactionDataChanged", "NetAvatar", Avatar, 0x14050d920, Stored),
+    c("OnFactionDataChanged", "NetAvatar", Avatar, 0x14050d920, Existing),
     c("OnGuildDataChanged", "NetAvatar", Avatar, 0x14050e040, Existing),
     c("OnMadHatterUpdate", "NetAvatar", Avatar, 0x14050f230, Stored),
     c("OnTeaSoakedUpdate", "NetAvatar", Avatar, 0x140512860, Stored),
@@ -149,7 +149,7 @@ pub(super) const CALLS: &[ServerCall] = &[
     c("OnClearAllTutorialArrows", "GameLogicComponent", Global, 0x140559150, Stored),
     c("OnDailyRewardRequest", "GameLogicComponent", Global, 0x140559930, Stored),
     c("OnWinterRallyRequest", "GameLogicComponent", Global, 0x140563810, Stored),
-    c("OnCardBattleDialogRequest", "GameLogicComponent", Global, 0x140558e30, Stored),
+    c("OnCardBattleDialogRequest", "GameLogicComponent", Global, 0x140558e30, Existing),
     c("OnDailyChallengeRequest", "GameLogicComponent", Global, 0x140559450, Stored),
     c("OnResetInventoryPosRequest", "GameLogicComponent", Global, 0x14055c8a0, Stored),
     c("OnActivateMenusRequest", "GameLogicComponent", Global, 0x1405532f0, Empty),
@@ -757,6 +757,18 @@ impl Session {
                 };
                 self.pet_battle_event(event, update.extension, now)?;
             }
+            // 0x1405509a0: card battles.
+            42 => {
+                let event = crate::card_battle::Event {
+                    event: p[3],
+                    a: update.net_id,
+                    b: int(8)?,
+                    d: int(0x14)?,
+                    battle: int(0x2c)?,
+                    c: int(0x30)?,
+                };
+                self.card_battle_event(event, update.extension, now)?;
+            }
             // HandleSteamEvent 0x140551040.
             32 => self.steam(Some((p[3], [int(0x2c)?, int(0x30)?])), now),
             // 0x1405677f9: PlayerTributeManager::LoadFromMem, then player_tribute.dat.
@@ -768,11 +780,10 @@ impl Session {
                 self.inventory.offer_quick_slot(id);
             }
             // 19 (OnItemEffect when +3 == 7, else 0x140569840), 27 battle chat, 28 battle
-            // event, 35 special event, 41 PvE NPC,
-            // 42 card battle: features not reconstructed; the last packet is kept.
+            // event, 35 special event: features not reconstructed; the last packet is kept. 41 PvE NPC has no effect in 5.63 (see `pve`).
             _ => {}
         }
-        if !matches!(update.subtype, 27 | 28 | 29 | 31 | 32 | 33 | 36) {
+        if !matches!(update.subtype, 27 | 28 | 29 | 31 | 32 | 33 | 36 | 42) {
             let mut kept = p.to_vec();
             kept.extend_from_slice(&update.extension[..update.extension.len().min(MAX_PACKET_STATE)]);
             self.server.game_packets.insert(update.subtype, kept);

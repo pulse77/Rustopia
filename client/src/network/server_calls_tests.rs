@@ -222,6 +222,20 @@ fn packet_36_schedules_on_particle_effect_v2() {
 }
 
 #[test]
+fn packet_36_shows_a_war_balloon_splash_with_its_sound() {
+    let mut s = session();
+    s.state = State::WorldLoaded;
+    let mut splash = game(36, 3, 0, [10., 20.], &[]);
+    // +0x20 is 1 for the first splash of a balloon only.
+    splash[36..40].copy_from_slice(&1f32.to_le_bytes());
+    s.receive(&splash, Duration::ZERO).unwrap();
+    let sounds = s.take_positioned_sounds();
+    assert_eq!((sounds.len(), &*sounds[0].file, sounds[0].at), (1, "audio/squish.wav", [10., 20.]));
+    s.receive(&game(36, 3, 0, [10., 20.], &[]), Duration::ZERO).unwrap();
+    assert!(s.take_positioned_sounds().is_empty());
+}
+
+#[test]
 fn packets_37_38_40_and_unmodelled_subtypes_keep_their_state() {
     let mut s = session();
     let mut arrow = game(37, 42, 0, [0., 0.], &[]);

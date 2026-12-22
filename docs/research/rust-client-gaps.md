@@ -97,19 +97,45 @@ you find one, and delete it when it is fixed.
     (unverified in 5.63);
   - no heat label is drawn (none was found in 5.43 `DrawTile` either);
   - not compared with the running original.
-- **Balloon Warz:** `OnFactionDataChanged` is stored per avatar (`network/social.rs`), but no
-  balloon tint is drawn. Game update 36 (balloon splash) becomes `OnParticleEffectV2`, which is
-  only stored, so no splash is drawn.
+- **Balloon Warz** (`balloon_warz.rs`): the hit colour, drips, the splash of game update 36 with
+  its sound, the shield bubble and the name badge with bounty are drawn. The live test
+  `a_war_balloon_colours_its_target` covers the hit on our server. Still missing or unsure:
+  - `OnChangeAirBalloonStyle` is only stored (the hot-air-balloon clothing object is absent);
+  - the wheel tint of vehicle shoes;
+  - from 5.43 only: the faction door frames of items 0x12e2, 0x12e4 and 0x12e6 and the faction
+    rule of collision type 10, which the client treats like a VIP door;
+  - the Balloon-O-Matic prompt (`special_prompts.rs`) decides from weather 33, not from the war
+    flag of `OnFactionDataChanged`;
+  - from 5.43 only: front sleeve combining, the second hair frame staying untinted and exact
+    particle movement;
+  - badge offsets for some names;
+  - not compared with the running original.
+
+  Server: `effect_v2` in `server/src/faction_warz.hpp` writes the splash kind only to byte 7 of
+  the message (+3 of the header), but 5.63 (`140567e54`) reads it from +4, so splashes never
+  show on our server. `particle_v2` in `server/src/item_effects.hpp` already sets both.
+- **Card battles** (`card_battle/`): game packet 42, `OnCardBattleDialogRequest` with its 20 s
+  clock, the health bars, the music and the refused card drop are in. Missing:
+  - every effect picture (`AddEmitter` kinds 0x161-0x170 need the emitter system);
+  - which side the players face;
+  - ignoring inventory touches and drags during a battle (`140577915`, `140577fd2`).
+
+  Our server sends neither message, so only unit tests cover it. Not compared with the running
+  original.
 - **NPCs** ([npcs.md](npcs.md)): game update 34 is drawn and punches are sent. Still missing:
   - of event 5 only the pow stones (kind 1) are drawn, not popcorn, puke, burps or swimming
     (kinds 2, 3, 4 and default), and pow stones never kill the local avatar that is burping (render action 0x1a);
   - the ghost machine's suck dot and bar;
   - not compared with the running original: exact look and timing.
-  Game update 41 (PvE) is only kept as raw bytes.
+  PvE NPCs (game update 41) are not a gap: the manager's entry points do nothing below server
+  protocol 999999 (check `140445340`), its per-frame update has no direct caller, and the
+  installed 5.63 catalog has no item with action 133. The client only hides such tiles
+  (`pve.rs`).
 - **Particles** ([particles.md](particles.md)): many types are not ported. Among them:
   - 0xbf and 0xd0 (paper airplanes), 0xdc, 0xc6, 0xef and 0xf0 (ghost machine suck dot and bar);
   - the camera shake of 0x49 and the avatar-animation offset of 0x84 and 0x94;
-  - ParticleV2 emitters (`AddEmitter`, `OnParticleEffectV2` types, including the turkey NPCs'
+  - ParticleV2 emitters (`AddEmitter`, `OnParticleEffectV2` types other than the balloon
+    splashes 1-5, including the turkey NPCs'
     0x80, 0x222, 0x223, 0xb2 and 0xdf).
 
   Not compared with the running original: exact look and timing.

@@ -471,7 +471,7 @@ fn role_icon_and_skin_changes_are_kept_per_avatar() {
     spawn(&mut s, 1, true, 32.);
     s.tick(s.clock).unwrap();
     rpc(&mut s, 1, -1, "OnChangeRoleSkin", Variant::UInt(4));
-    rpc(&mut s, 1, -1, "OnChangeRoleIcon", Variant::UInt(3f32.to_bits()));
+    rpc(&mut s, 1, -1, "OnChangeRoleIcon", Variant::UInt(3));
     let detail = &s.social.details[&1];
     assert_eq!((detail.role_skin, detail.role_icon), (Some(4), Some(3)));
 }
@@ -494,7 +494,7 @@ fn plasma_globe_hour_requests_are_answered_and_style_callbacks_kept() {
         .and_then(|h| h.parse::<u32>().ok())
         .expect(&text);
     assert!(hour < 24);
-    rpc(&mut s, 1, -1, "OnChangeAirBalloonStyle", Variant::UInt(2f32.to_bits()));
+    rpc(&mut s, 1, -1, "OnChangeAirBalloonStyle", Variant::UInt(2));
     rpc(&mut s, 1, -1, "OnFashionShowUpdate", Variant::UInt(1));
     rpc(&mut s, 1, -1, "OnTeaSoakedUpdate", Variant::UInt(0));
     let detail = &s.social.details[&1];
@@ -503,7 +503,7 @@ fn plasma_globe_hour_requests_are_answered_and_style_callbacks_kept() {
     // CernuousMaskRenderObjectVars::Set 140af1770: a particle past WINTER (4) makes the
     // aura SUMMER (2) and is itself kept raw.
     rpc_list(&mut s, 1, -1, "OnCernuousMask", vec![Variant::UInt(3), Variant::UInt(7)]);
-    rpc_list(&mut s, 1, -1, "OnBannerBandolier", vec![Variant::Float(5.), Variant::Float(2.)]);
+    rpc_list(&mut s, 1, -1, "OnBannerBandolier", vec![Variant::UInt(5), Variant::UInt(2)]);
     let detail = &s.social.details[&1];
     assert_eq!(detail.cosmetics["CernuousMask"], [2, 7]);
     assert_eq!(detail.cosmetics["BannerBandolier"], [5, 2]);

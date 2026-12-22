@@ -232,6 +232,8 @@ pub struct Session {
     pub interaction_hint: String,
     pub dialog: Option<crate::dialog::Dialog>,
     pub dialog_revision: u64,
+    /// The turn clock of an open card battle dialog.
+    card_countdown: Option<crate::card_battle::Countdown>,
     next_edit: Duration,
     next_consumable: Duration,
     /// CanSendAnimPacketAgain (+0xe0): 80 ms between build animations.
@@ -374,6 +376,7 @@ impl Session {
             interaction_hint: String::new(),
             dialog: None,
             dialog_revision: 0,
+            card_countdown: None,
             next_edit: Duration::ZERO,
             next_consumable: Duration::ZERO,
             next_create: Duration::ZERO,
@@ -558,6 +561,7 @@ impl Session {
             }
         }
         self.avatars.visual_time = now;
+        self.tick_card_countdown(now);
         self.talk_bubbles.retain(|b| now < b.expires);
         self.tile_texts.retain(|t| now < t.expires);
         if let Some(world) = &mut self.world {
@@ -1779,6 +1783,17 @@ impl Session {
         if name == b"OnItemEffect" {
             return self.item_effect(&slots);
         }
+        // The call itself stays stored; kinds 1 to 5 are the Balloon Warz splashes.
+        if name == b"OnParticleEffectV2"
+            && self.state == State::WorldLoaded
+            && let Some(Variant::Vec2(at)) = slots[2]
+        {
+            let float = |i: usize| if let Some(Variant::Float(v)) = slots[i] { v } else { 0. };
+            let (kind, angle, loud) = (variant_u32(&slots[1]) as i32, float(3), float(4) != 0.);
+            if let Some(file) = self.avatars.balloon_warz.splash(kind, at, angle, loud) {
+                queue_at(&mut self.positioned_sounds, file, at);
+            }
+        }
         if name == b"OnParticleEffect" {
             // Windows1401af6a4. Type1 uses slot4 as scale and chooses its own
             // random rotation; composite36 also chooses its own directions.
@@ -2182,7 +2197,9 @@ impl Session {
                 self.world_select = Some(b"add_filter|\n".to_vec());
             }
             self.deadline = None;
-        } else if name == b"OnDialogRequest" {
+        } else if name == b"OnDialogRequest" || name == b"OnCardBattleDialogRequest" {
+            let card = name == b"OnCardBattleDialogRequest";
+            self.card_countdown = None;
             self.grow_id_deadline = None;
             let Some(Variant::String(payload)) = &slots[1] else {
                 return Err("OnDialogRequest needs a string in slot one".into());
@@ -2197,9 +2214,16 @@ impl Session {
                     .filter(|item| !item.name.is_empty())
                     .map(|item| String::from_utf8_lossy(&item.name).into_owned())
             };
-            match crate::dialog::Dialog::parse_with_items(payload, self.profile, &item_name) {
-                Ok(dialog) => {
+            let parse = |b: &[u8]| crate::dialog::Dialog::parse_with_items(b, self.profile, &item_name);
+            let parsed = if card {
+                crate::card_battle::Countdown::open(payload, self.clock, parse)
+            } else {
+                parse(payload).map(|dialog| (dialog, None))
+            };
+            match parsed {
+                Ok((dialog, countdown)) => {
                     self.dialog = Some(dialog);
+                    self.card_countdown = countdown;
                     self.dialog_state(2);
                 }
                 Err(error) => {
@@ -2609,6 +2633,8 @@ impl Session {
         self.avatars.update_passages(world, items, now);
         let reply = self.avatars.update_pet_battles(dt, now);
         self.pet_battle_reply(reply, now);
+        let reply = self.avatars.card_battles.update(dt, &self.avatars.actors, self.avatars.local_id);
+        self.card_battle_reply(reply, now);
         self.spawn_position = self.avatars.local().map(|p| p.position);
         self.activation_contact();
         self.pickup_pending.retain(|_, deadline| now < *deadline);
@@ -2764,6 +2790,54 @@ impl Session {
             self.scene_revision = self.scene_revision.wrapping_add(1);
         }
     }
+    /// Game packet 42.
+    pub(super) fn card_battle_event(
+        &mut self,
+        event: crate::card_battle::Event,
+        data: &[u8],
+        now: Duration,
+    ) -> Result<(), String> {
+        let avatars = &mut self.avatars;
+        let reply = avatars.card_battles.event(event, data, &avatars.actors, avatars.local_id)?;
+        self.card_battle_reply(reply, now);
+        Ok(())
+    }
+    /// The reply's emitters need 5.63's `AddEmitter` particles, which are not ported.
+    fn card_battle_reply(&mut self, reply: crate::card_battle::Reply, now: Duration) {
+        for (file, at) in reply.sounds {
+            self.play_at(file, at);
+        }
+        if let Some(file) = reply.music {
+            self.server.queue_music(file.map(str::to_owned), now);
+        }
+        if let Some((id, item)) = reply.battle_pet
+            && let Ok(item) = u16::try_from(item)
+            && let Some(player) = self.avatars.actors.get_mut(&id)
+        {
+            player.extra.leash_pet = item;
+        }
+        if reply.redraw {
+            self.scene_revision = self.scene_revision.wrapping_add(1);
+        }
+    }
+    /// Counts a card battle turn down and presses "do nothing" when it runs out.
+    fn tick_card_countdown(&mut self, now: Duration) {
+        let Some(countdown) = &mut self.card_countdown else { return };
+        let Some(dialog) = &mut self.dialog else {
+            self.card_countdown = None;
+            return;
+        };
+        let tick = countdown.update(now, dialog);
+        if tick.redraw {
+            self.scene_revision = self.scene_revision.wrapping_add(1);
+        }
+        if let Some(button) = tick.press {
+            self.card_countdown = None;
+            if self.click_dialog_button(button) {
+                self.dialog_revision = self.dialog_revision.wrapping_add(1);
+            }
+        }
+    }
     /// A tap on one of the four battle slots. False when it changes nothing.
     pub fn choose_battle_action(&mut self, slot: u8) -> bool {
         let Some((battle, action)) = self.avatars.choose_battle_action(slot) else { return false };
@@ -2859,6 +2933,18 @@ impl Session {
         for (file, at) in std::mem::take(&mut particles.sounds) {
             queue_at(&mut self.positioned_sounds, file, at);
         }
+        let details = &self.social.details;
+        let wearers: Vec<_> = self
+            .avatars
+            .actors
+            .values()
+            .filter(|p| !p.invisible && !p.dead)
+            .map(|p| {
+                let tea = details.get(&p.net_id).is_some_and(|d| d.tea_soaked);
+                crate::balloon_warz::Wearer::new(p, tea)
+            })
+            .collect();
+        self.avatars.balloon_warz.advance(dt, &wearers);
         if let Some(player) = self.avatars.local_mut() {
             for touch in touches {
                 match touch {
@@ -3676,6 +3762,12 @@ impl Session {
                 }
                 if action != "info" && matches!(id, 18 | 32) {
                     return Err("This tool cannot be dropped or trashed.".into());
+                }
+                // 14076db97: a card in play stays in the hand.
+                let fighting = self.avatars.local_id.is_some_and(|id| self.avatars.card_battles.contains(id));
+                if action == "drop" && fighting && crate::card_battle::is_card(id) {
+                    self.queue_sound(b"audio/cant_place_tile.wav", self.clock)?;
+                    return Ok(());
                 }
                 if action == "info" {
                     format!("action|info\n|itemID|{id}\n|count|{count}\n")

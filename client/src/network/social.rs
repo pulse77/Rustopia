@@ -22,21 +22,17 @@ pub(super) struct ActorDetails {
     /// roleSkin and gives the skin to the render data; neither is drawn here.
     pub(super) role_icon: Option<i32>,
     pub(super) role_skin: Option<u32>,
-    /// OnChangeAirBalloonStyle 140b794f0 (render m_pAirBalloonStyle, float field).
+    /// OnChangeAirBalloonStyle 140b794f0 (render m_pAirBalloonStyle).
     pub(super) air_balloon_style: Option<i32>,
     /// OnChangePlasmaGlobeHeartStyle 140b79660: (style, last style); slot 2 non-zero
     /// changes only the style.
     pub(super) plasma_globe_style: Option<(i32, i32)>,
-    /// OnFlagMay2019 140b7a5b0 (m_flagsMay2019, float field).
+    /// OnFlagMay2019 140b7a5b0 (m_flagsMay2019).
     pub(super) flags_may_2019: u32,
     /// OnFashionShowUpdate 140b7a4f0 (mIsInFashionShow).
     pub(super) in_fashion_show: bool,
     /// OnTeaSoakedUpdate 140b7eab0 (render m_teaSoakedMod, never cleared there).
     pub(super) tea_soaked: bool,
-    /// OnFactionDataChanged 140b7a240: faction (float field), balloon-hit faction (1-3 pick
-    /// the red/green/blue balloon tint that CalcColors uses as the skin), wet mod (float
-    /// field), bountyLevel and bountyScore from the slot-4 text, and the faction war flag.
-    pub(super) faction: Option<(i32, u32, i32, i32, i32, bool)>,
     /// OnAddRemoveItemTag 140b78c30: render m_itemTags, item -> tags; slot 3 zero removes.
     pub(super) item_tags: HashMap<i32, Vec<String>>,
     /// Cosmetic render-object variables, keyed by callback. Each NetAvatar handler forwards
@@ -47,7 +43,7 @@ pub(super) struct ActorDetails {
     /// directly by NetAvatar: BalloonBunny (bunnyHatID, 140b79120), MadHatter (madHatID,
     /// 140b7b820) and PineapplePizzaPaddle (m_handItemOverrideFrameIndex, 140b7beb0).
     pub(super) cosmetics: HashMap<&'static str, [i32; 2]>,
-    /// OnPianoWingsUpdate 140b7be10: notes, volume (float field), equipping (slot 3 == 1);
+    /// OnPianoWingsUpdate 140b7be10: notes, volume, equipping (slot 3 == 1);
     /// the notes pointer restarts at 0.
     pub(super) piano_wings: Option<(String, i32, bool)>,
     /// OnDaylightDragon 140b79fc0: (index, slot 2 == 1, has extra, extra a, extra b, extra
@@ -159,12 +155,13 @@ impl Session {
             Some(Variant::String(s)) => Ok(s.as_slice()),
             _ => Err("missing social text"),
         };
-        // Some handlers read the variant's float field whatever its type (bit reinterpretation).
-        let float_field = |i: usize| match slots[i] {
-            Some(Variant::Float(v)) => Ok(v),
-            Some(Variant::UInt(v)) => Ok(f32::from_bits(v)),
-            Some(Variant::Int(v)) => Ok(f32::from_bits(v as u32)),
-            _ => Err("missing social number"),
+        // Many 5.63 handlers copy the variant's 32 bits without looking at its type or
+        // converting them (for example 14050cef0 and 14050d920). An unused slot is 0.
+        let raw = |i: usize| match slots[i] {
+            Some(Variant::Int(v)) => v,
+            Some(Variant::UInt(v)) => v as i32,
+            Some(Variant::Float(v)) => v.to_bits() as i32,
+            _ => 0,
         };
         let number = |i: usize| match slots[i] {
             Some(Variant::Int(v)) => Ok(v as u32),
@@ -246,20 +243,17 @@ impl Session {
                     b"OnSetRoleSkinsAndIcons" => {
                         detail.roles = [number(1)?, number(2)?, number(3)?]
                     }
-                    // Native reads the variant's float field and truncates it.
-                    b"OnChangeRoleIcon" => detail.role_icon = Some(float_field(1).unwrap_or(0.) as i32),
-                    b"OnChangeAirBalloonStyle" => {
-                        detail.air_balloon_style = Some(float_field(1).unwrap_or(0.) as i32)
-                    }
+                    b"OnChangeRoleIcon" => detail.role_icon = Some(raw(1)),
+                    b"OnChangeAirBalloonStyle" => detail.air_balloon_style = Some(raw(1)),
                     b"OnChangePlasmaGlobeHeartStyle" => {
-                        let style = float_field(1).unwrap_or(0.) as i32;
+                        let style = raw(1);
                         let last = match (number(2).unwrap_or(0), detail.plasma_globe_style) {
                             (0, _) | (_, None) => style,
                             (_, Some((_, last))) => last,
                         };
                         detail.plasma_globe_style = Some((style, last));
                     }
-                    b"OnFlagMay2019" => detail.flags_may_2019 = float_field(1).unwrap_or(0.) as u32,
+                    b"OnFlagMay2019" => detail.flags_may_2019 = raw(1) as u32,
                     b"OnFashionShowUpdate" => detail.in_fashion_show = number(1).unwrap_or(0) != 0,
                     b"OnTeaSoakedUpdate" => detail.tea_soaked = true,
                     b"OnFactionDataChanged" => {
@@ -269,18 +263,22 @@ impl Session {
                                 .find_map(|line| line.strip_prefix(key))
                                 .map_or(0, |v| v.trim().parse::<i32>().unwrap_or(0))
                         };
-                        detail.faction = Some((
-                            float_field(1).unwrap_or(0.) as i32,
-                            number(2).unwrap_or(0),
-                            float_field(3).unwrap_or(0.) as i32,
-                            field("bountyLevel|"),
-                            field("bountyScore|"),
-                            number(5).unwrap_or(0) != 0,
-                        ));
+                        let faction = crate::balloon_warz::Faction {
+                            side: raw(1),
+                            hit: raw(2),
+                            wet: raw(3),
+                            bounty_level: field("bountyLevel|"),
+                            bounty_score: field("bountyScore|"),
+                            war: raw(5) != 0,
+                        };
+                        if let Some(player) = self.avatars.actors.get_mut(&id) {
+                            player.extra.balloon = faction;
+                            self.scene_revision = self.scene_revision.wrapping_add(1);
+                        }
                     }
                     b"OnBannerBandolier" | b"OnScarfOfSeasons" => {
                         let key = if name == b"OnBannerBandolier" { "BannerBandolier" } else { "ScarfOfSeasons" };
-                        let pair = [float_field(1).unwrap_or(0.) as i32, float_field(2).unwrap_or(0.) as i32];
+                        let pair = [raw(1), raw(2)];
                         detail.cosmetics.insert(key, pair);
                     }
                     b"OnEqAura"
@@ -297,7 +295,7 @@ impl Session {
                             b"OnMadHatterUpdate" => "MadHatter",
                             _ => "PineapplePizzaPaddle",
                         };
-                        detail.cosmetics.insert(key, [float_field(1).unwrap_or(0.) as i32, 0]);
+                        detail.cosmetics.insert(key, [raw(1), 0]);
                     }
                     b"OnCernuousMask" => {
                         // CernuousMaskRenderObjectVars::Set 140af1770: Type NONE..WINTER = 0..4;
@@ -325,17 +323,11 @@ impl Session {
                             b"OnInfinityCrown" => "InfinityCrown",
                             _ => "InfinityWeapon",
                         };
-                        let raw = |i: usize| match slots[i] {
-                            Some(Variant::Float(v)) => v.to_bits(),
-                            Some(Variant::UInt(v)) => v,
-                            Some(Variant::Int(v)) => v as u32,
-                            _ => 0,
-                        };
                         let preset = (1..7)
                             .find_map(|i| text(i).ok())
                             .map(|t| String::from_utf8_lossy(t).into_owned())
                             .unwrap_or_default();
-                        detail.infinity.insert(key, (raw(1), raw(2), preset));
+                        detail.infinity.insert(key, (raw(1) as u32, raw(2) as u32, preset));
                     }
                     b"OnItemVariablesHasChanged" => {
                         let values = String::from_utf8_lossy(text(2).unwrap_or_default()).into_owned();
@@ -347,7 +339,7 @@ impl Session {
                         let notes = String::from_utf8_lossy(text(1).unwrap_or_default()).into_owned();
                         detail.piano_wings = Some((
                             notes,
-                            float_field(2).unwrap_or(0.) as i32,
+                            raw(2),
                             number(3).unwrap_or(0) == 1,
                         ));
                     }
@@ -356,7 +348,7 @@ impl Session {
                         detail.cosmetics.insert(key, [number(1).unwrap_or(0) as i32, 0]);
                     }
                     b"OnAddRemoveItemTag" => {
-                        let item = float_field(1).unwrap_or(0.) as i32;
+                        let item = raw(1);
                         let tag = String::from_utf8_lossy(text(2).unwrap_or_default()).chars().take(128).collect::<String>();
                         let tags = detail.item_tags.entry(item).or_default();
                         if number(3).unwrap_or(0) == 0 {
@@ -417,4 +409,51 @@ fn envelope_and_modifiers() {
         .unwrap(),
         ["TRADE", "NOPUNCH", "ANTIGRAVITY"]
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn call(s: &mut Session, name: &[u8], args: Vec<Variant>) {
+        let mut slots = [const { None }; 7];
+        slots[0] = Some(Variant::String(name.to_vec()));
+        for (slot, value) in slots[1..].iter_mut().zip(args) {
+            *slot = Some(value);
+        }
+        assert!(s.social_callback(1, name, &slots).unwrap());
+    }
+
+    #[test]
+    fn faction_data_and_style_callbacks_keep_plain_integers() {
+        let (_, _, player) = crate::avatar::tests::scene();
+        let mut s = Session::new("Probe").unwrap();
+        s.avatars.actors.insert(1, player);
+        call(&mut s, b"OnFactionDataChanged", vec![
+            Variant::Int(3),
+            Variant::Int(1),
+            Variant::Int(1),
+            Variant::String(b"bountyLevel|2\nbountyScore|40\n".to_vec()),
+            Variant::Int(1),
+        ]);
+        let expected = crate::balloon_warz::Faction {
+            side: 3,
+            hit: 1,
+            wet: 1,
+            bounty_level: 2,
+            bounty_score: 40,
+            war: true,
+        };
+        assert_eq!(s.avatars.actors[&1].extra.balloon, expected);
+        call(&mut s, b"OnChangeAirBalloonStyle", vec![Variant::Int(2)]);
+        call(&mut s, b"OnChangeRoleIcon", vec![Variant::UInt(3)]);
+        call(&mut s, b"OnScarfOfSeasons", vec![Variant::Int(4), Variant::UInt(5)]);
+        let detail = &s.social.details[&1];
+        assert_eq!((detail.air_balloon_style, detail.role_icon), (Some(2), Some(3)));
+        assert_eq!(detail.cosmetics["ScarfOfSeasons"], [4, 5]);
+        // The next message replaces everything, so a dry avatar loses its colour.
+        call(&mut s, b"OnFactionDataChanged", vec![Variant::Int(3)]);
+        let dry = crate::balloon_warz::Faction { side: 3, ..Default::default() };
+        assert_eq!(s.avatars.actors[&1].extra.balloon, dry);
+    }
 }

@@ -401,7 +401,7 @@ impl Resources {
                 let file = entry.file_name().to_string_lossy().to_ascii_lowercase();
                 if let Some(code) = file.strip_suffix(".rttex")
                     && (code.len() == 2 && code.bytes().all(|c| c.is_ascii_alphabetic())
-                        || matches!(code, "ccbadge" | "ttbadge" | "master_icon" | "g4g" | "game_icons"))
+                        || matches!(code, "faction_icons" | "ccbadge" | "ttbadge" | "master_icon" | "g4g" | "game_icons"))
                     && let Ok(texture) = assets::load_texture(entry.path())
                 {
                     textures.insert(format!("interface/flags/{file}"), texture);
