@@ -55,6 +55,8 @@ pub enum FieldId {
     Raw,
     Inject,
     TracePath,
+    PasswordFrom,
+    PasswordTo,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -87,6 +89,7 @@ pub enum Cmd {
     TrafficScroll(i32),
     SendRaw,
     Inject,
+    PasswordToggle,
     CorrectionsClear,
     Pause,
     StepOnce,

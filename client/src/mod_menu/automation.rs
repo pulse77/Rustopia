@@ -160,6 +160,87 @@ impl Automation {
     }
 }
 
+/// Password Door brute-force: submits the open `password_reply` dialog with the next
+/// number in range, then reactivates the same tile for the next try. The server closes the
+/// dialog on every reply, right or wrong (`finish_password` in `server/src/dialogs.hpp`), so
+/// each guess needs its own activation.
+#[derive(Default)]
+pub struct PasswordGuesser {
+    pub active: bool,
+    pub status: String,
+    tile: [i32; 2],
+    next: u32,
+    to: u32,
+    cooldown: f32,
+}
+
+/// What `PasswordGuesser::tick` should do next, given the currently open dialog's name (if
+/// any). Pure decision logic, split out so it can be tested without a live `Connection`.
+enum Step {
+    Submit(u32),
+    Stopped(String),
+    Reactivate,
+}
+fn decide(dialog: Option<&str>, next: u32, to: u32) -> Step {
+    match dialog {
+        Some(name) if name != "password_reply" => Step::Stopped("Another dialog opened; stopped.".into()),
+        Some(_) if next > to => Step::Stopped(format!("Reached {to}; stopped.")),
+        Some(_) => Step::Submit(next),
+        None => Step::Reactivate,
+    }
+}
+
+impl PasswordGuesser {
+    pub fn start(&mut self, tile: [i32; 2], from: u32, to: u32) {
+        self.active = true;
+        self.tile = tile;
+        self.next = from;
+        self.to = to;
+        self.cooldown = 0.;
+        self.status = format!("Trying {from}..{to} at {},{}.", tile[0], tile[1]);
+    }
+    pub fn stop(&mut self) {
+        self.active = false;
+    }
+    /// One step towards the range: fills and submits an open `password_reply` dialog, or
+    /// reactivates the door tile to reopen it after a wrong guess. Stops on exhaustion, an
+    /// unrelated dialog, or a session error (the door too far away, for one).
+    pub fn tick(&mut self, connection: &mut Connection, dt: f32) {
+        if !self.active {
+            return;
+        }
+        self.cooldown -= dt;
+        if self.cooldown > 0. {
+            return;
+        }
+        let session = &mut connection.session;
+        match decide(session.dialog.as_ref().map(|d| d.name.as_str()), self.next, self.to) {
+            Step::Stopped(status) => {
+                self.status = status;
+                self.active = false;
+            }
+            Step::Submit(guess) => {
+                if let Some(input) =
+                    session.dialog.as_mut().and_then(|d| d.inputs.iter_mut().find(|i| i.name == "password"))
+                {
+                    input.value = guess.to_string();
+                }
+                session.close_dialog(true);
+                self.status = format!("Trying {guess}.");
+                self.next += 1;
+                self.cooldown = 0.3;
+            }
+            Step::Reactivate => match session.activate_tile(self.tile) {
+                Ok(_) => self.cooldown = 0.3,
+                Err(e) => {
+                    self.status = e;
+                    self.active = false;
+                }
+            },
+        }
+    }
+}
+
 /// Recorded actions with seconds from the start of the recording.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Recording {
@@ -365,6 +446,14 @@ mod tests {
         assert!(in_reach([64., 64.], [20., 30.], [4, 2], 64.));
         assert!(!in_reach([64., 64.], [20., 30.], [5, 2], 64.));
         assert!(in_reach([64., 64.], [20., 30.], [5, 2], 96.));
+    }
+
+    #[test]
+    fn password_guesser_decides_submit_stop_or_reactivate() {
+        assert!(matches!(decide(Some("password_reply"), 5, 200), Step::Submit(5)));
+        assert!(matches!(decide(Some("password_reply"), 201, 200), Step::Stopped(_)));
+        assert!(matches!(decide(Some("door_edit"), 5, 200), Step::Stopped(_)));
+        assert!(matches!(decide(None, 5, 200), Step::Reactivate));
     }
 
     #[test]

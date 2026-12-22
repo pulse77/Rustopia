@@ -120,6 +120,7 @@ pub struct ModMenu {
     held: [bool; 4],
     route: Route,
     auto: automation::Automation,
+    password: automation::PasswordGuesser,
     recorder: automation::Recorder,
     found: Vec<[i32; 2]>,
     traffic_paused: Option<Vec<String>>,
@@ -189,6 +190,7 @@ impl ModMenu {
             held: [false; 4],
             route: Route::default(),
             auto: Default::default(),
+            password: Default::default(),
             recorder: Default::default(),
             found: Vec::new(),
             traffic_paused: None,
@@ -358,6 +360,7 @@ impl ModMenu {
                             FieldId::Raw => Some(Cmd::SendRaw),
                             FieldId::Inject => Some(Cmd::Inject),
                             FieldId::TracePath => Some(Cmd::TraceLoad),
+                            FieldId::PasswordFrom | FieldId::PasswordTo => Some(Cmd::PasswordToggle),
                             FieldId::Filter => None,
                         };
                         if let Some(cmd) = cmd {
@@ -792,6 +795,35 @@ impl ModMenu {
                     Err(e) => self.say(format!("Inject failed: {e}")),
                 }
             }
+            Cmd::PasswordToggle => {
+                if self.password.active {
+                    self.password.stop();
+                    self.say("Password guesser stopped.");
+                } else {
+                    let Some(dialog) = c.session.dialog.as_ref() else {
+                        self.say("Open a Password Door first.");
+                        return;
+                    };
+                    if dialog.name != "password_reply" {
+                        self.say("The open dialog isn't a password door.");
+                        return;
+                    }
+                    let tile = dialog.embedded_value("tilex").and_then(|v| v.parse().ok()).zip(
+                        dialog.embedded_value("tiley").and_then(|v| v.parse().ok()),
+                    );
+                    let Some((x, y)) = tile else {
+                        self.say("The password door has no tile position.");
+                        return;
+                    };
+                    let from: u32 = self.field(FieldId::PasswordFrom).trim().parse().unwrap_or(1);
+                    let to: u32 = self.field(FieldId::PasswordTo).trim().parse().unwrap_or(9999);
+                    if from > to {
+                        self.say("The minimum is greater than the maximum.");
+                        return;
+                    }
+                    self.password.start([x, y], from, to);
+                }
+            }
             Cmd::CorrectionsClear => c.session.corrections.clear(),
             Cmd::TraceGhost | Cmd::TraceDrive => {
                 let drive = cmd == Cmd::TraceDrive;
@@ -955,6 +987,8 @@ impl ModMenu {
                 self.start_route(connection, tile);
             }
         }
+        // Password Door brute-force.
+        self.password.tick(connection, dt);
         self.apply(connection, controls);
         Some((input, dt))
     }
@@ -1428,6 +1462,14 @@ impl ModMenu {
                 p.line(netdebug::RAW_HELP, ui::DIM);
                 p.field(FieldId::Raw, &self.field(FieldId::Raw), "command, Enter sends", self.focus == Some(FieldId::Raw), blink);
                 p.buttons(&[(Cmd::SendRaw, "Send")]);
+                p.heading("Password Door guesser");
+                p.line("Open a Password Door, then set a range and start. Reopens the door and submits each number in turn.", ui::DIM);
+                p.field(FieldId::PasswordFrom, &self.field(FieldId::PasswordFrom), "min (1)", self.focus == Some(FieldId::PasswordFrom), blink);
+                p.field(FieldId::PasswordTo, &self.field(FieldId::PasswordTo), "max (9999)", self.focus == Some(FieldId::PasswordTo), blink);
+                p.buttons(&[(Cmd::PasswordToggle, if self.password.active { "Stop" } else { "Start" })]);
+                if !self.password.status.is_empty() {
+                    p.line(&self.password.status.clone(), if self.password.active { ui::ON } else { ui::TEXT });
+                }
                 p.heading("Inject fake incoming packet (local only)");
                 p.line(netdebug::INJECT_HELP, ui::DIM);
                 p.field(FieldId::Inject, &self.field(FieldId::Inject), "e.g. call OnConsoleMessage \"hi\"", self.focus == Some(FieldId::Inject), blink);
