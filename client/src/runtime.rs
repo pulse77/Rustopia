@@ -1280,6 +1280,7 @@ impl Client {
                         .dialog
                         .as_ref()
                         .and_then(|d| d.link_target(index))
+                        .filter(|_| !connection.session.is_daily_button(index))
                         .cloned();
                     if let Some(link) = link {
                         match link.command.as_str() {
@@ -4077,6 +4078,14 @@ fn draw(
         let detail = client.settings.graphic_detail;
         let dt = (now - frame.last_time).clamp(0., 0.1);
         client.hud.gems = client.connection.as_ref().map_or(0, |c| c.session.gems);
+        let mode = client.connection.as_ref().map(|c| c.session.screen_mode).unwrap_or_default();
+        if mode != client.hud.mode {
+            client.hud.mode = mode;
+            if mode.resets_panels() {
+                client.hud.chat_open = false;
+                client.hud.inventory_y = crate::world_hud::Hud::default().inventory_y;
+            }
+        }
         client.hud.level = client.connection.as_ref().and_then(|c| c.session.stats.level);
         client.hud.has_grow_id = client
             .connection
@@ -4217,7 +4226,9 @@ fn draw(
         let clicks = if page.open() {
             canvas.hits.clear();
             page.draw_window(canvas, &client.resources, &scene, &mut icon)
-        } else if scene.world.is_some() && !client.hud.menu_open && !client.hud.chat_open {
+        } else if scene.world.is_some() && !client.hud.menu_open && !client.hud.chat_open
+            && client.hud.mode.shows(crate::daily_reward::Part::EventButtons)
+        {
             page.draw_buttons(canvas, &client.resources, &scene, &mut icon)
         } else {
             Vec::new()

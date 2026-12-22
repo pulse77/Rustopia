@@ -1150,7 +1150,7 @@ GameLogicComponent::OnFavouriteItemUpdated	partial	5.43 0x140bbd0d0 / 5.63 0x140
 GameLogicComponent::OnGotFavouritedItemsList	partial	5.43 0x140bbd210 / 5.63 0x14055a390?: favourites list stored; no favourites tab (review 2026-12-21, static, classified by name)
 GameLogicComponent::OnGotPacketReply	missing	5.43 0x140bbd2d0 / 5.63 0x14055a470?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)
 GameLogicComponent::OnHelpRequest	missing	5.43 0x140bbd310 / 5.63 0x14055a4b0: network/server_calls.rs stores the call; nothing shows or acts on it (recheck 2026-12-22, static)
-GameLogicComponent::OnHideMenusRequest	missing	5.43 0x140bbd6a0 / 5.63 0x14055a890: network/server_calls.rs stores the call; nothing shows or acts on it (recheck 2026-12-22, static)
+GameLogicComponent::OnHideMenusRequest	partial	5.63 0x14055a890: daily_reward.rs ScreenMode and world_hud.rs. Missing: the slide of the top panel and the tutorial's own button (2026-12-22, unit tests, not compared with the running original)
 GameLogicComponent::OnLogout	covered	5.43 0x140bbdaf0 / 5.63 0x14055acf0: logout returns to the title (review 2026-12-21, static, classified by name)
 GameLogicComponent::OnMagicCompassTrackingItemIDChanged	covered	5.43 0x140bbe1e0 / 5.63 0x14055b410: 5.63 14055b410 (registered at 1405570d2): VariantList element 0 (Rust slots[1]) as uint -> GameLogic+0xe8, the Magic Compass tracked item read by OnActivateObject. Rust modern.rs -> Session::magic_compass_item (ported 2026-12-21, static)
 GameLogicComponent::OnNPCDamageFromServer	missing	5.43 0x140bbe370 / 5.63 0x14055b5d0?: menu, store, tutorial, NPC or account feature: needs its UI or subsystem (review 2026-12-21, static, classified by name)

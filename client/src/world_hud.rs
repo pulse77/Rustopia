@@ -10,6 +10,7 @@ use std::collections::HashMap;
 #[derive(Clone)]
 pub struct Hud {
     pub gems: u64,
+    pub mode: crate::daily_reward::ScreenMode,
     pub level: Option<u32>,
     pub has_grow_id: bool,
     pub authenticated: bool,
@@ -67,6 +68,7 @@ impl Default for Hud {
     fn default() -> Self {
         Self {
             gems: 0,
+            mode: Default::default(),
             level: None,
             has_grow_id: false,
             authenticated: false,
@@ -713,6 +715,45 @@ fn slot(
         hit(c, r, Action::SelectItem(id));
     }
 }
+/// The gems, the level and the way to the shop.
+fn draw_purse(c: &mut Canvas, res: &Resources, hud: &Hud, v: [f32; 2]) {
+    let [sx, sy] = [v[0] / 1536., v[1] / 1152.];
+    let balance = hud.gems.to_string();
+    let (font, scale) = res.font(56. * sy);
+    let right = 1460. * sx;
+    let scale = scale.min((right - 16. * sx) / font.text_width(&balance, 1.).max(1.));
+    let left = right - font.text_width(&balance, scale);
+    c.text(font, &balance, left, 446. * sy - font.line_height as f32 * scale * 0.5,
+        scale, WHITE, true);
+    if let Some(level) = hud.level {
+        let label = format!("Lv. {level}");
+        let (font, scale) = res.font(32. * sy);
+        c.text(font, &label, 1521. * sx - font.text_width(&label, scale),
+            485. * sy, scale, WHITE, true);
+    }
+    // Original red currency gem, inspected at atlas column24,row1 (item112's
+    // database icon is the yellow variant and differs from this HUD icon).
+    c.blit(
+        res.tex("game/tiles_page1.rttex"),
+        Rect {
+            x: 768.,
+            y: 32.,
+            w: 32.,
+            h: 32.,
+        },
+        rect(v, [1470., 420., 51., 52.5]),
+        WHITE,
+        false,
+    );
+    let store_left = left.min(1410. * sx);
+    hit(c, Rect {
+        x: store_left,
+        y: 412. * sy,
+        w: 1528. * sx - store_left,
+        h: 74. * sy,
+    }, Action::GemStore);
+}
+
 pub fn draw(
     c: &mut Canvas,
     res: &Resources,
@@ -824,44 +865,16 @@ pub fn draw(
             [1408.5, 271.5, 120., 118.5],
             Action::WorldSocial,
         ),
-    ] {
+    ]
+    .into_iter()
+    .filter(|_| hud.mode.shows(crate::daily_reward::Part::RightButtons))
+    {
         c.hud_button(res.tex(name), rect(v, r));
         hit(c, rect(v, r), a);
     }
-    let balance = hud.gems.to_string();
-    let (font, scale) = res.font(56. * sy);
-    let right = 1460. * sx;
-    let scale = scale.min((right - 16. * sx) / font.text_width(&balance, 1.).max(1.));
-    let left = right - font.text_width(&balance, scale);
-    c.text(font, &balance, left, 446. * sy - font.line_height as f32 * scale * 0.5,
-        scale, WHITE, true);
-    if let Some(level) = hud.level {
-        let label = format!("Lv. {level}");
-        let (font, scale) = res.font(32. * sy);
-        c.text(font, &label, 1521. * sx - font.text_width(&label, scale),
-            485. * sy, scale, WHITE, true);
+    if hud.mode.shows(crate::daily_reward::Part::RightButtons) {
+        draw_purse(c, res, hud, v);
     }
-    // Original red currency gem, inspected at atlas column24,row1 (item112's
-    // database icon is the yellow variant and differs from this HUD icon).
-    c.blit(
-        res.tex("game/tiles_page1.rttex"),
-        Rect {
-            x: 768.,
-            y: 32.,
-            w: 32.,
-            h: 32.,
-        },
-        rect(v, [1470., 420., 51., 52.5]),
-        WHITE,
-        false,
-    );
-    let store_left = left.min(1410. * sx);
-    hit(c, Rect {
-        x: store_left,
-        y: 412. * sy,
-        w: 1528. * sx - store_left,
-        h: 74. * sy,
-    }, Action::GemStore);
     if hud.inventory_open && !hud.menu_open {
         let inv_rect = |mut r: [f32; 4]| {
             r[1] += hud.inventory_y - 452.;
@@ -872,17 +885,19 @@ pub fn draw(
         };
         let lowered = hud.inventory_y + 186. >= 1152.;
         let handle = inv_rect([681., if lowered { 455. } else { 452. }, 176., 38.]);
-        image(
-            c,
-            res,
-            if lowered {
-                "interface/handle_up.rttex"
-            } else {
-                "interface/handle_down.rttex"
-            },
-            handle,
-        );
-        hit(c, handle, Action::ToggleInventory);
+        if hud.mode.shows(crate::daily_reward::Part::InventoryHandle) {
+            image(
+                c,
+                res,
+                if lowered {
+                    "interface/handle_up.rttex"
+                } else {
+                    "interface/handle_down.rttex"
+                },
+                handle,
+            );
+            hit(c, handle, Action::ToggleInventory);
+        }
         hud_panel(c, res, inv_rect([513., 488., 510., 150.]), true);
         for (i, id) in hud.quick.iter().enumerate() {
             slot(

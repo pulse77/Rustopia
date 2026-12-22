@@ -75,6 +75,9 @@ pub const CONSOLE_HISTORY_LIMIT: usize = 512;
 #[path = "dialog_tests.rs"]
 mod dialog_tests;
 #[cfg(test)]
+#[path = "daily_reward_flow_tests.rs"]
+mod daily_reward_flow_tests;
+#[cfg(test)]
 #[path = "dialog_link_tests.rs"]
 mod dialog_link_tests;
 #[cfg(test)]
@@ -232,6 +235,8 @@ pub struct Session {
     pub interaction_hint: String,
     pub dialog: Option<crate::dialog::Dialog>,
     pub dialog_revision: u64,
+    /// `OnHideMenusRequest`.
+    pub screen_mode: crate::daily_reward::ScreenMode,
     /// The turn clock of an open card battle dialog.
     card_countdown: Option<crate::card_battle::Countdown>,
     next_edit: Duration,
@@ -383,6 +388,7 @@ impl Session {
             interaction_hint: String::new(),
             dialog: None,
             dialog_revision: 0,
+            screen_mode: Default::default(),
             card_countdown: None,
             next_edit: Duration::ZERO,
             next_consumable: Duration::ZERO,
@@ -470,6 +476,7 @@ impl Session {
         self.transfer = None;
         self.parameter_blocks.clear();
         self.dialog = None;
+        self.screen_mode = Default::default();
         self.trade = None;
         self.doors = Default::default();
         self.social = Default::default();
@@ -502,6 +509,7 @@ impl Session {
         self.transfer = None;
         self.parameter_blocks.clear();
         self.dialog = None;
+        self.screen_mode = Default::default();
         self.trade = None;
         self.doors = Default::default();
         self.social = Default::default();
@@ -2627,9 +2635,35 @@ impl Session {
         Ok(true)
     }
 
+    /// The buttons of the Daily Reward screen, whose names mean the same in every dialog.
+    fn dialog_click(&mut self, record: usize) -> crate::daily_reward::Click {
+        let Some(dialog) = &mut self.dialog else { return crate::daily_reward::Click::Ordinary };
+        let mut daily = dialog.daily.take();
+        let click = daily.as_deref_mut().unwrap_or(&mut Default::default()).click(dialog, record);
+        dialog.daily = daily;
+        click
+    }
+    /// Whether the Daily Reward screen answers this button, before any link it carries.
+    pub fn is_daily_button(&self, record: usize) -> bool {
+        self.dialog.as_ref().is_some_and(|dialog| {
+            let mut daily = dialog.daily.as_deref().cloned().unwrap_or_default();
+            daily.click(dialog, record) != crate::daily_reward::Click::Ordinary
+        })
+    }
     pub fn click_dialog_button(&mut self, record: usize) -> bool {
         if self.dialog.as_ref().is_some_and(|d| !self.login_prompts.may_answer(&d.name)) {
             return false;
+        }
+        match self.dialog_click(record) {
+            crate::daily_reward::Click::Ordinary => {}
+            crate::daily_reward::Click::Nothing => return true,
+            crate::daily_reward::Click::Send(text) => {
+                self.dialog_state(0);
+                self.outgoing.push_back(wire::text_packet(2, text));
+                self.dialog = None;
+                self.dialog_revision = self.dialog_revision.wrapping_add(1);
+                return true;
+            }
         }
         if self.select_dialog_rating(record) {
             return true;

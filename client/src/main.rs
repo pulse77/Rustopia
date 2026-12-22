@@ -9,6 +9,7 @@ mod benchmark;
 mod checkout;
 mod control;
 mod mcp;
+mod daily_reward;
 mod darkness;
 mod dialog;
 mod dialog_view;

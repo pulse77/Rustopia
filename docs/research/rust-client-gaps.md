@@ -74,10 +74,14 @@ you find one, and delete it when it is fixed.
 - **Server messages** (`server_messages.rs`): mission timer, boss health, storyline numbers, NPC
   lines and tutorial arrows were read in 5.63 and have unit tests only; our server sends none of
   them. Missing: arrow targets other than tiles, emoticons in NPC lines, closing the chat on
-  `OnShowDialogMessage`, `OnHideMenusRequest`.
-  Read, not ported: `OnPartyUIUpdate` (health bars of a dungeon party) and `OnDailyRewardRequest` (the
-  full Daily Reward screen); `OnAchievementCompleted` shows nothing. Read in 5.43
+  `OnShowDialogMessage`. Read, not ported: `OnPartyUIUpdate` (health bars of a dungeon party). Read in 5.43
   only or assumed: arrow target codes and picture, NPC fade order.
+- **Daily Reward and hidden menus** (`daily_reward.rs`): the reward screen, its countdown and what the
+  claim and reset buttons send were read in 5.63, as was the tutorial mode of `OnHideMenusRequest`.
+  `OnAchievementCompleted` shows nothing in 5.63. Read in 5.43 only: the countdown's font and which
+  picture carries it. Missing: the inventory menu's button that asks for the screen, a banner that is
+  also a link, the 0.2 s slide of the top panel and the tutorial's own button. The countdown's colour
+  is a guess. Server note: our server sends none of these calls, so there are unit tests only.
 - **Special blocks** (`tile_extras_view.rs`): the Haunted Portrait, Doppelganger Projector, Demon
   Crystal and Undersea Mine were seen in the Rust client; the trap walls, playing cards, hidden block,
   guild emblem, silkworm tile and Vampire Bed lid have unit tests only. Missing: the block-hit and

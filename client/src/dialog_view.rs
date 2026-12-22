@@ -811,10 +811,12 @@ pub fn draw(
                     w: (width(res, &row.text, scale) + 20. + icon_width) * s,
                     h: row.height * s,
                 };
+                let greyed = dialog.daily.as_ref().is_some_and(|daily| daily.greyed(row.record));
+                let alpha = if greyed { 128 } else { 255 };
                 c.nine_slice(
                     res.tex("game/gui_box_upwhite.rttex"),
                     r,
-                    [135, 184, 204, 255],
+                    [135, 184, 204, alpha],
                     6. * s,
                 );
                 if let Some(id) = item {
@@ -836,10 +838,10 @@ pub fn draw(
                     r.x + (10. + icon_width) * s,
                     r.y + 6. * s,
                     scale * s,
-                    WHITE,
+                    [255, 255, 255, alpha],
                     true,
                 );
-                if r.y >= body.y && r.y + r.h <= body.y + body.h {
+                if !greyed && r.y >= body.y && r.y + r.h <= body.y + body.h {
                     c.hits.push(Hit {
                         rect: r,
                         action: Action::DialogButton(row.record),
@@ -987,6 +989,10 @@ pub fn draw(
                     // Modern server banners may not exist in the supplied legacy
                     // media pack. Keep the content visible instead of panicking.
                     c.text(&res.big, &row.text, x, top, 0.48 * s, WHITE, false);
+                }
+                if let Some(daily) = dialog.daily.as_ref().filter(|daily| daily.banner() == Some(row.record)) {
+                    let banner = Rect { x, y: top, w: (body_width - 30.) * s, h: 110. * s };
+                    daily.draw(c, res, banner, s);
                 }
             }
             Record::Input(index) => {

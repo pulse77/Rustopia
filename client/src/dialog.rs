@@ -358,6 +358,8 @@ pub struct Dialog {
     /// The shop page itself; `records` keep only its routes.
     pub shop: Option<Box<crate::store::Store>>,
     pub popup_name: Option<String>,
+    /// Set when this is the Daily Reward screen.
+    pub daily: Option<Box<crate::daily_reward::DailyReward>>,
     /// Modern presentation directives retained alongside actionable records.
     pub presentation: Vec<String>,
     /// Modern records 5.63 skips: unknown commands and records below the branch's
@@ -462,6 +464,7 @@ impl Dialog {
             search_lists: Vec::new(),
             confirm_pickers: Vec::new(),
             confirming: None,
+            daily: None,
             modern,
         };
         let mut color = "`$";

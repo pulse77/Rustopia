@@ -147,13 +147,13 @@ pub(super) const CALLS: &[ServerCall] = &[
     c("OnTutorialArrow", "GameLogicComponent", Global, 0x140562300, Stored),
     c("OnClearTutorialArrow", "GameLogicComponent", Global, 0x140559170, Stored),
     c("OnClearAllTutorialArrows", "GameLogicComponent", Global, 0x140559150, Stored),
-    c("OnDailyRewardRequest", "GameLogicComponent", Global, 0x140559930, Stored),
+    c("OnDailyRewardRequest", "GameLogicComponent", Global, 0x140559930, Effect),
     c("OnWinterRallyRequest", "GameLogicComponent", Global, 0x140563810, Stored),
     c("OnCardBattleDialogRequest", "GameLogicComponent", Global, 0x140558e30, Existing),
     c("OnDailyChallengeRequest", "GameLogicComponent", Global, 0x140559450, Stored),
     c("OnResetInventoryPosRequest", "GameLogicComponent", Global, 0x14055c8a0, Stored),
     c("OnActivateMenusRequest", "GameLogicComponent", Global, 0x1405532f0, Empty),
-    c("OnHideMenusRequest", "GameLogicComponent", Global, 0x14055a890, Stored),
+    c("OnHideMenusRequest", "GameLogicComponent", Global, 0x14055a890, Effect),
     c("OnAutoSetChatToWorldRequest", "GameLogicComponent", Global, 0x140558c40, Stored),
     c("OnFTUEWorldSwitchSetActive", "GameLogicComponent", Global, 0x14055a130, Stored),
     c("OnWorldMenuFTUEMessageRequest", "GameLogicComponent", Global, 0x140563940, Stored),
@@ -200,7 +200,7 @@ pub(super) const CALLS: &[ServerCall] = &[
     c("OnPaw2018SkinColor1Changed", "GameLogicComponent", Global, 0x14055bd90, Stored),
     c("OnPaw2018SkinColor2Changed", "GameLogicComponent", Global, 0x14055bdd0, Stored),
     c("OnSetRoleSkinsAndTitles", "GameLogicComponent", Global, 0x14055f2d0, Stored),
-    c("OnAchievementCompleted", "GameLogicComponent", Global, 0x1405532b0, Stored),
+    c("OnAchievementCompleted", "GameLogicComponent", Global, 0x1405532b0, Empty),
     c("OnAchievementProgress", "GameLogicComponent", Global, 0x1405532e0, Empty),
     c("onShowCaptcha", "GameLogicComponent", Global, 0x140573090, Existing),
     c("OnCaptchaFailed", "GameLogicComponent", Global, 0x140558e20, Empty),
@@ -573,6 +573,26 @@ impl Session {
     fn server_effect(&mut self, call: &'static ServerCall, slots: &[Option<Variant>; 7]) -> Result<(), String> {
         match call.name {
             "OnSDBroadcast" => self.super_duper_broadcast(slots)?,
+            // An ordinary dialog with a countdown; ignored while it is already open.
+            "OnDailyRewardRequest" => {
+                let Some(Variant::String(text)) = &slots[1] else {
+                    return Err("OnDailyRewardRequest needs a string".into());
+                };
+                if self.dialog.as_ref().and_then(|d| d.daily.as_ref()).is_some_and(|daily| daily.active()) {
+                    return Ok(());
+                }
+                let mut open = slots.clone();
+                open[0] = Some(Variant::String(b"OnDialogRequest".to_vec()));
+                self.callback_for(-1, open)?;
+                if let Some(dialog) = &mut self.dialog {
+                    let mut daily = crate::daily_reward::DailyReward::default();
+                    daily.open(text, dialog);
+                    dialog.daily = Some(Box::new(daily));
+                }
+            }
+            "OnHideMenusRequest" => {
+                self.screen_mode = crate::daily_reward::ScreenMode::from_value(number(&slots[1]).unwrap_or(0) as u32);
+            }
             // GameLogic OnLogout 0x14055acf0 ("OnLogout: Clear data", ENetClient::Kill,
             // data cleared) and OnlineGameController OnLogout 0x140b0d9d0 (arg0 != 0:
             // ClearUserLoginData; then PopController back to the menus).
