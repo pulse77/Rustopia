@@ -16,6 +16,8 @@ pub struct Hud {
     pub level: Option<u32>,
     pub has_grow_id: bool,
     pub offers_security: bool,
+    /// The "Disable Billboard" setting.
+    pub hide_billboards: bool,
     pub authenticated: bool,
     pub inventory_open: bool,
     pub console_open: bool,
@@ -28,6 +30,7 @@ pub struct Hud {
     pub quick: [Option<u16>; 4],
     /// IsInFTUE (5.63 1405522f0), refreshed from the session every frame.
     pub in_ftue: bool,
+    pub hides_exit: bool,
     // Positions in the existing 1536x1152 layout coordinate system.
     pub inventory_y: f32,
     pub console_y: f32,
@@ -76,6 +79,7 @@ impl Default for Hud {
             level: None,
             has_grow_id: false,
             offers_security: false,
+            hide_billboards: false,
             authenticated: false,
             inventory_open: true,
             console_open: true,
@@ -87,6 +91,7 @@ impl Default for Hud {
             scroll_drag: None,
             quick: [Some(18), None, None, None],
             in_ftue: false,
+            hides_exit: false,
             inventory_y: 452.,
             console_y: 226.,
             panel_drag: None,
@@ -1094,6 +1099,9 @@ pub fn draw(
                 ("Get GrowID (`5It's free!``)", Action::WorldGrowId)
             },
         ];
+        if hud.hides_exit {
+            rows.remove(0);
+        }
         if hud.offers_security {
             rows.push((crate::guide_popups::SECURE_LABEL, Action::SecureAccount));
         }
@@ -1106,7 +1114,7 @@ pub fn draw(
         let row_height = if row_count > 6 { 80. } else if row_count > 5 { 90. } else { 105. };
         for (i, (label, a)) in rows.into_iter().enumerate() {
             let r = rect(v, [260., 130. + spacing * i as f32, 1018., row_height]);
-            if i == 3 && !hud.has_grow_id {
+            if matches!(a, Action::WorldGrowId) {
                 let height = 108. * sy;
                 let scale = height / res.big.line_height as f32;
                 let parts = [

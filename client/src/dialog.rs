@@ -404,6 +404,22 @@ struct SearchList {
     empty_record: usize,
 }
 impl Dialog {
+    /// `add_smalltext_forced` shows its text with emoticons, then once more with the codes.
+    pub fn show_emoticons(&mut self, emoticons: &crate::emoticons::Emoticons) {
+        if !self.presentation.iter().any(|line| line.starts_with("add_smalltext_forced|")) {
+            return;
+        }
+        for record in &mut self.records {
+            if let Record::Textbox { text, .. } = record {
+                let half = text.len() / 2;
+                if let (Some(first), Some(rest)) = (text.get(..half), text.get(half..))
+                    && rest.strip_prefix(' ') == Some(first)
+                {
+                    *text = format!("{} {first}", emoticons.convert(first));
+                }
+            }
+        }
+    }
     pub fn parse(bytes: &[u8]) -> Result<Self, String> {
         Self::parse_for_profile(bytes, crate::protocol::ProtocolVersion::Legacy2994)
     }
@@ -1031,8 +1047,7 @@ impl Dialog {
                 // 14071e850 then rewrites the coloured text as
                 // EmoticonUtils::ConvertTextToEmoticon(text) + " " + text (GetInstance 14044a5b0,
                 // convert 140cfc7a0, append 1401b3f20; same as 5.43 AddEmoticonText 140d70cb0).
-                // The server-sent emoticon mappings (OnEmoticonDataChanged) are not modelled, so
-                // the conversion is the identity here.
+                // `show_emoticons` converts the first half once the dialog opens.
                 "add_smalltext_forced" if modern => {
                     let text = colored(fields[1]);
                     dialog.records.push(Record::Textbox {

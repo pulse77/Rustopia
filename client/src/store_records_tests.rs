@@ -164,7 +164,8 @@ fn custom_buttons_click() {
     let page = "action|storenavigate\nitem|main\nselection|super_stingers\n";
     assert_eq!(records.click(1), Click::Page(page.into()));
     assert_eq!(records.click(2), Click::Page("action|storenavigate\nitem|main\n".into()));
-    for index in 3..8 {
+    assert_eq!(records.click(3), Click::Dialog("c".into()), "the page stops it later");
+    for index in 4..8 {
         assert_eq!(records.click(index), Click::None, "{index}");
     }
     assert!(Records::dialog_packet("a|b").is_none());
@@ -184,6 +185,7 @@ fn only_the_visible_part_of_a_button_is_clicked() {
     layout.advance(&[], &mut 10., &mut 5.);
     let mut c = Canvas::new(1024, 768);
     let clip = Rect { x: 100., y: 100., w: 800., h: 500. };
+    layout.animate(&mut [], 1000.);
     let icons = layout.draw(&mut c, [100., 75.], clip, Action::StoreItem);
     assert_eq!(icons.iter().map(|i| i.id).collect::<Vec<_>>(), [242]);
     assert_eq!(c.hits.len(), 2);

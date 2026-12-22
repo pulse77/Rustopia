@@ -278,6 +278,7 @@ pub struct AvatarExtra {
     pub disguise_tile: Option<usize>,
     pub seat: crate::furniture::Seat,
     pub paws: crate::seat_details::Paws,
+    pub grip: crate::state_looks::WallGrip,
     /// OnSetSpikeCheck 140b7e720, cleared by OnKilled.
     pub spike_check: i32,
     /// OnChallengeFlags 140b79480: start and end flag map indices; OnCountdownEnd clears.
@@ -963,6 +964,7 @@ impl Player {
                 self.velocity = [0.; 2];
                 self.grounded = true;
                 self.wall_hang = true;
+                crate::state_looks::on_wall_hang(self);
                 // 5.63 140512fb3 also clears the jump count (+0xd0).
                 self.air_jump_run = 0;
             }
@@ -1138,6 +1140,7 @@ impl Player {
                 // packet is less than 1000 ms old.
                 if now.saturating_sub(self.remote_arrival) < Duration::from_secs(1) {
                     self.velocity = end.velocity;
+                    crate::state_looks::show_remote_hang(self, end.flags);
                 }
                 // 0x140516196: on screen, the avatar follows through the pixel mover
                 // (ghosts move freely); off screen it jumps by the offset.
@@ -1714,6 +1717,7 @@ impl Player {
         let dance = crate::area_items::before(self, dt);
         self.pose.update(grounded, vx, vy, dt);
         crate::area_items::after(self, &dance, dt);
+        crate::state_looks::after_pose(self, dt);
         crate::special_deaths::update(self, self.pose.clock, dt);
         let mut flashes = self.flashes;
         flashes.update(self, self.jump_wings & 0x400_0000 != 0, dt);
@@ -1737,6 +1741,9 @@ impl Player {
         self.effects.update(&looks, self.motion(), self.feet(), self.size, dt);
         let wearer = crate::clothing_particles::Wearer::of(self);
         self.gear.update(&wearer, dt);
+        let mut gear = std::mem::take(&mut self.gear);
+        crate::small_gaps::haze(self, dt, |kind, at, a| gear.put(kind, at, a.angle, a.value, a.value2, a.hit));
+        self.gear = gear;
         let jetting = self.effects.jetting();
         crate::body_effects::update(self, jetting, self.pose.clock, dt);
         crate::custom_items::update(self, self.pose.clock, dt);

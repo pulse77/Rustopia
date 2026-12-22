@@ -18,6 +18,9 @@ pub enum Setting {
     BitAndVar(u32, &'static str, u32),
 }
 
+/// Nobody's billboard is drawn (5.43 `CLIENT_SETTING_DISABLE_BILLBOARD`).
+pub const DISABLE_BILLBOARD: u32 = 0x100;
+
 /// 5.63 Personal Settings, in the 5.43 `ParentalOptionsScreen` order (1405f8xxx).
 /// 5.63 has the same labels (`check_disablechat`, `onlyFriendsChat`,
 /// `check_no_profile_customization` strings) and no swear-filter or classic
@@ -35,7 +38,7 @@ pub const PERSONAL: [(&str, Setting); 10] = [
     ("Disable guild invites", Setting::Bit(0x40)),
     ("Disable guild flag", Setting::Bit(0x80)),
     ("Disable player text on signs and bulletin boards", Setting::Bit(4)),
-    ("Disable Billboard", Setting::Bit(0x100)),
+    ("Disable Billboard", Setting::Bit(DISABLE_BILLBOARD)),
     ("Disable In App Purchase options", Setting::Bit(8)),
 ];
 /// The IAP box is created only in-game with a GrowID and GDPR setting != 3.

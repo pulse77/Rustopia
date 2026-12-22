@@ -6,6 +6,7 @@
 //! MoveContentOrigin 140747ef0. No captured page contains these records yet.
 
 use crate::render::{Action, Canvas, Hit, Rect, Resources, WHITE};
+use crate::store_details::{Border, DISABLED_AFTER_MS, Icon, dialog_reply, draw_team, pivot, pressable};
 use crate::store_motion::Ease;
 
 /// Records kept per page; the rest is ignored.
@@ -303,6 +304,7 @@ impl Records {
         self.list.iter().any(|(_, record)| match record {
             // One frame more, to draw it back in place.
             Record::Animation(a) => a.endless() || ms < a.delay + a.duration + 100.,
+            Record::Button(button) => button.disabled() && ms < DISABLED_AFTER_MS + 100.,
             _ => false,
         })
     }
@@ -311,9 +313,6 @@ impl Records {
         let Some((_, Record::Button(button))) = self.list.get(index) else {
             return Click::None;
         };
-        if button.disabled() {
-            return Click::None;
-        }
         match button.params.get("action").unwrap_or("dialog") {
             "dialog" if !button.name.is_empty() => Click::Dialog(button.name.clone()),
             "store" => button
@@ -327,7 +326,7 @@ impl Records {
     /// Reply for [`Click::Dialog`]. A shop page has no `end_dialog`, so there is no dialog name.
     pub fn dialog_packet(name: &str) -> Option<String> {
         let clean = !name.is_empty() && name.len() <= 128 && !name.contains(['|', '\n', '\r', '\0']);
-        clean.then(|| format!("action|dialog_return\nbuttonClicked|{name}\n\n"))
+        clean.then(|| dialog_reply(name))
     }
     /// Starts laying out a page that is `page` big on a screen of `screen` pixels.
     pub fn layout<'a>(
@@ -336,7 +335,7 @@ impl Records {
         page: [f32; 2],
         screen: [f32; 2],
     ) -> Layout<'a> {
-        Layout { records: self, res, page, screen, next: 0, items: Vec::new(), animations: Vec::new() }
+        Layout { records: self, res, page, screen, next: 0, items: Vec::new(), animations: Vec::new(), ms: 0. }
     }
 }
 
@@ -450,12 +449,14 @@ impl Button {
     fn image(&self) -> Option<&str> {
         self.params.get("image").map(|v| v.trim_start_matches('/')).filter(|v| !v.is_empty())
     }
-    /// Negative numbers stand for no item and for team icons, which are not drawn.
+    fn icon(&self) -> Option<Icon> {
+        self.params.get("icon").filter(|_| self.image().is_none()).map(|v| Icon::new(int(v)))
+    }
     fn item(&self) -> Option<u16> {
-        if self.image().is_some() {
-            return None;
+        match self.icon() {
+            Some(Icon::Item(id)) => Some(id),
+            _ => None,
         }
-        self.params.get("icon").and_then(|v| u16::try_from(int(v)).ok()).filter(|id| *id != 0)
     }
     fn label(&self) -> Option<String> {
         self.params.get("textLabel").filter(|_| self.image().is_none()).map(text)
@@ -495,6 +496,8 @@ impl Button {
                 let [column, row] = self.params.pair("frame", [0., 0.]);
                 sprite(c, texture, Rect { x: column * w, y: row * h, w, h }, r, tint);
             }
+        } else if let Some(Icon::Team(team)) = self.icon() {
+            draw_team(c, res, team, r, tint);
         } else if let Some(label) = self.label() {
             let shade = |mut color: [u8; 4]| {
                 color[3] = (f32::from(color[3]) * opacity) as u8;
@@ -529,17 +532,7 @@ impl Label {
     /// Part of the text's own size that lies left of and above its position. The original's
     /// default, "CENTER", is not one of its own names and so means the upper left corner.
     fn alignment(&self) -> [f32; 2] {
-        match self.params.get("alignment") {
-            Some("ALIGNMENT_CENTER") => [0.5, 0.5],
-            Some("ALIGNMENT_DOWN_CENTER") => [0.5, 1.],
-            Some("ALIGNMENT_UPPER_RIGHT") => [1., 0.],
-            Some("ALIGNMENT_DOWN_LEFT") => [0., 1.],
-            Some("ALIGNMENT_UPPER_CENTER") => [0.5, 0.],
-            Some("ALIGNMENT_LEFT_CENTER") => [0., 0.5],
-            Some("ALIGNMENT_DOWN_RIGHT") => [1., 1.],
-            Some("ALIGNMENT_RIGHT_CENTER") => [1., 0.5],
-            _ => [0., 0.],
-        }
+        pivot(self.params.get("alignment").unwrap_or(""))
     }
     fn place(&self, res: &Resources, target: Rect, screen: [f32; 2]) -> Rect {
         let (font, scale) = res.font(self.height(screen));
@@ -576,6 +569,7 @@ pub struct ItemIcon {
     pub id: u16,
     pub rect: Rect,
     pub clip: Rect,
+    pub border: Option<Border>,
 }
 
 /// Page positions of the records, found while the ordinary entries are laid out.
@@ -587,6 +581,8 @@ pub struct Layout<'a> {
     next: usize,
     items: Vec<Placed>,
     animations: Vec<(Target, &'a Animation)>,
+    /// Time since the page was filled.
+    ms: f32,
 }
 impl<'a> Layout<'a> {
     /// Places the records that come before the next ordinary entry. `placed` holds the entries
@@ -610,6 +606,7 @@ impl<'a> Layout<'a> {
                         self.items.push(Placed { fill, ..item(rect) });
                     }
                 }
+                Record::Button(button) if button.icon() == Some(Icon::Gone) => {}
                 Record::Button(button) => {
                     let (rect, pivot) = self.place_button(button, placed, [*x, *y]);
                     self.items.push(Placed { pivot, ..item(rect) });
@@ -681,7 +678,8 @@ impl<'a> Layout<'a> {
             }
             (w, h) = (wanted, h * wanted / w);
         }
-        let mut pivot = [0., 0.];
+        let named = p.get("iconAlignment").filter(|_| b.label().is_none());
+        let mut pivot = named.map_or([0., 0.], pivot);
         if p.get("preset") == Some("listitem") {
             // Centred on its position, and kept inside the anchor at both ends.
             pivot = [0.5, 0.5];
@@ -712,12 +710,17 @@ impl<'a> Layout<'a> {
             _ => {}
         }
     }
+    /// Rightmost edge of the placed records.
+    pub fn right(&self) -> f32 {
+        self.items.iter().fold(0., |right, item| f32::max(right, item.rect.x + item.rect.w))
+    }
     /// Lowest edge of the placed records.
     pub fn bottom(&self) -> f32 {
         self.items.iter().fold(0., |bottom, item| f32::max(bottom, item.rect.y + item.rect.h))
     }
     /// Moves everything to where it is `ms` after the page was filled.
     pub fn animate(&mut self, entries: &mut [Rect], ms: f32) {
+        self.ms = ms;
         for (target, animation) in &self.animations {
             let (rect, pivot, native) = match *target {
                 Target::Entry(i) => {
@@ -781,10 +784,11 @@ impl<'a> Layout<'a> {
                 Record::Button(button) => {
                     button.draw(c, self.res, r, self.screen);
                     if let Some(id) = button.item() {
-                        icons.push(ItemIcon { id, rect: r, clip });
+                        let border = button.params.get("border").and_then(Border::named);
+                        icons.push(ItemIcon { id, rect: r, clip, border });
                     }
                     let (top, end) = (r.y.max(clip.y), (r.y + r.h).min(clip.y + clip.h));
-                    if !button.disabled() && end > top && r.w > 0. {
+                    if pressable(button.disabled(), self.ms) && end > top && r.w > 0. {
                         let rect = Rect { y: top, h: end - top, ..r };
                         c.hits.push(Hit { rect, action: action(item.record) });
                     }

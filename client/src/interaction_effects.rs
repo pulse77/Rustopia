@@ -45,6 +45,7 @@ pub struct InteractionEffects {
     pub sparks: crate::clothing_particles::Sparks,
     /// Particles only certain weapons and clothes make when they hit a block.
     pub bits: crate::weapon_feedback::Bits,
+    pub ui: crate::small_gaps::UiFlights,
 }
 
 /// Particles of the chat emotes: 4 tear, 5 sleeping Z, 6 love sparkle, 7 heart, 8 soap bubble, 11 slap flash, 20 shower and
@@ -224,7 +225,7 @@ pub enum Goal {
 }
 
 /// EffectObject (5.43 140a97c30, 5.63 14042abf0): an item flying between two points. The seed
-/// flight of 2.994 (type 2) is the same. The native mode 7, to a named screen element, is absent.
+/// flight of 2.994 (type 2) is the same. Mode 7 is in small_gaps.rs.
 #[derive(Clone, Debug)]
 pub struct SeedFlight {
     pub item: u16,
@@ -303,6 +304,7 @@ impl Default for InteractionEffects {
             trails: Default::default(),
             sparks: Default::default(),
             bits: Default::default(),
+            ui: Default::default(),
         }
     }
 }

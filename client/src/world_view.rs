@@ -2221,6 +2221,10 @@ impl WorldRenderer {
                             false,
                         );
                     }
+                    if pass == TilePass::Background {
+                        let at = camera.project([column as f32 * 32., row as f32 * 32.]);
+                        crate::small_gaps::draw_glue(c, &self.textures, tile, at, size);
+                    }
                     if pass == TilePass::Foreground && tile.foreground == 0 {
                         if let Some((player, places_background)) = placement {
                             let tx = column as f32 * 32.;
@@ -2297,6 +2301,9 @@ impl WorldRenderer {
                         };
                         let flipped = !background && crate::tile_visuals::mirrored(world, db, i);
                         let mut tint = tile_tint(pass, tile.flags);
+                        if !background && !shadow {
+                            tint = crate::small_gaps::tinted(tile, item, tint);
+                        }
                         if let (Some(texture), Some(state)) = (atlas, vending) {
                             self.draw_vending(c, db, texture, item, state, Rect { x, y, w: size, h: size });
                         } else if let Some(texture) = atlas {
@@ -2939,7 +2946,8 @@ impl WorldRenderer {
                 }
             }
             let feet = [player.position[0] + player.size[0] * 0.5, player.position[1] + player.size[1]];
-            for icon in crate::avatar_styles::billboard(player.styles.billboard, db, feet) {
+            let board = if hud.hide_billboards { Default::default() } else { player.styles.billboard };
+            for icon in crate::avatar_styles::billboard(board, db, feet) {
                 if let Some(item) = db.records.get(usize::from(icon.item)) {
                     let (at, edge) = (camera.project(icon.centre), 32. * icon.scale * camera.zoom);
                     let r = Rect { x: at[0] - edge * 0.5, y: at[1] - edge * 0.5, w: edge, h: edge };
@@ -3039,6 +3047,7 @@ impl WorldRenderer {
         players.card_battles.draw_health_bars(c, &camera, &players.actors);
         crate::pet_battle::draw_numbers(c, res, &camera, players);
         players.effects.draw_seeds(c, &self.textures, &camera, db);
+        players.effects.ui.draw(c, &self.textures, db);
         if !hud.menu_open {
             for (index, prompt, alpha) in self.captions.visible(players.visual_time) {
                 let [tx, ty] = [index % world.width as usize, index / world.width as usize];
@@ -3056,7 +3065,12 @@ impl WorldRenderer {
                 tile_prompt::Prompt { text: text.into(), colors: crate::server_messages::npc_colors(fg) }
                     .draw(c, res, camera.project(at), scale, alpha);
             }
-            players.messages.draw_arrows(c, res, &camera, size, now);
+            if let Some(player) = players.local() {
+                let icons = crate::small_gaps::wrenches(c);
+                let view = [c.width as f32, c.height as f32];
+                let scene = crate::small_gaps::Scene { world, db, player, hud, inventory, view };
+                players.messages.draw_arrows(c, res, &camera, &scene, &icons, now);
+            }
             let panel = hud.inventory_top() * h / 1152.;
             players.messages.draw_hud(c, res, panel, now);
             crate::battle::draw_clock(c, res, players, panel);

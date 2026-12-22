@@ -5,6 +5,7 @@
 //! AddButton 1407a8f10, StorePopUpCreate 140796630.
 
 use crate::render::{Action, Canvas, Hit, Rect, Resources, WHITE};
+use crate::store_details::{Plain, before_big_banner};
 use crate::store_motion::{PopupView, View, faded, unfolded};
 use crate::store_records::Layout;
 
@@ -132,6 +133,8 @@ pub struct Store {
     pub result: Option<String>,
     /// Bars, buttons, labels and animations.
     pub extra: crate::store_records::Records,
+    /// Back target, tabs and the text below a page without them.
+    pub details: crate::store_details::Details,
 }
 
 /// Amounts shown in the header.
@@ -166,6 +169,7 @@ impl Store {
             let f: Vec<&str> = line.trim_end_matches('\r').split('|').collect();
             let at = |i: usize| f.get(i).copied().unwrap_or("");
             store.extra.read(&f, store.entries.len());
+            store.details.read(&f);
             match f[0] {
                 "add_tab_button" if f.len() >= 7 => store.tabs.push(Tab {
                     code: at(1).into(),
@@ -368,6 +372,14 @@ fn iphone_y(v: f32, screen: f32) -> f32 {
     (v * screen).trunc() / 320.
 }
 impl Frame {
+    fn of(store: &Store, w: f32, h: f32) -> Self {
+        let mut frame = Self::new(w, h, store.switched);
+        if store.details.plain {
+            let plain = Plain::new(w, h);
+            (frame.panel, frame.scroll, frame.content) = (plain.panel, plain.scroll, plain.content);
+        }
+        frame
+    }
     fn new(w: f32, h: f32, switched: bool) -> Self {
         let wide = w > 1400.;
         let tab = if wide { w * 0.055 } else { 83. };
@@ -421,23 +433,26 @@ fn place<'a>(
     let width = page[0];
     let mut extra = store.extra.layout(res, page, screen);
     let (mut x, mut y, mut bottom) = (10_f32, 5_f32, 0_f32);
+    let space = store.details.gap();
     // Static in the original, so it is empty until the first product.
     let mut button_height = 0.;
     let mut out = Vec::with_capacity(store.entries.len());
     for entry in &store.entries {
         extra.advance(&out, &mut x, &mut y);
         let full_width = |x: &mut f32, y: &mut f32, [w, h]: [f32; 2], gap: f32| {
-            if *x > 10. {
-                *x = 10.;
-                *y += 1.1 * (10. + button_height);
+            if *x > space {
+                *x = space;
+                *y += 1.1 * (space + button_height);
             } else {
-                *y += 0.1 * (10. + button_height);
+                *y += 0.1 * (space + button_height);
             }
             let rect = Rect { x: *x, y: *y, w, h };
-            *y += h * gap + 10.;
+            *y += h * gap + space;
             rect
         };
         let rect = match entry {
+            // 5.63 AddButton adds nothing to a page without tabs.
+            Entry::Product(_) if store.details.plain => Rect { x, y, w: 0., h: 0. },
             Entry::Product(_) => {
                 let [w, h] = fit(BUTTON_CELL, (width - 10.) / 3. * 0.95);
                 button_height = h;
@@ -450,10 +465,15 @@ fn place<'a>(
                 rect
             }
             Entry::Banner(_) => {
-                full_width(&mut x, &mut y, fit(BANNER_CELL, width * 0.97 - 10.), 1.1)
+                full_width(&mut x, &mut y, fit(BANNER_CELL, width * 0.97 - space), 1.1)
             }
             Entry::BigBanner(_) => {
-                full_width(&mut x, &mut y, fit(BIG_BANNER_CELL, width * 0.97 - 10.), 1.1)
+                before_big_banner(&mut x, &mut y, space, button_height);
+                let [w, h] = fit(BIG_BANNER_CELL, width * 0.97 - space);
+                let rect = Rect { x, y, w, h };
+                x = space;
+                y += h * 1.1 + space;
+                rect
             }
             Entry::Image { art, frames, .. } => {
                 let size = fit(image_size(res, art, *frames), width - ipad(20., screen[0]) - 10.);
@@ -468,7 +488,7 @@ fn place<'a>(
     (out, bottom + 10., extra)
 }
 pub fn scroll_limit(store: &Store, res: &Resources, w: f32, h: f32) -> f32 {
-    let frame = Frame::new(w, h, store.switched);
+    let frame = Frame::of(store, w, h);
     (place(store, res, [frame.content, frame.scroll.h], [w, h]).1 - frame.scroll.h).max(0.)
 }
 
@@ -563,11 +583,12 @@ pub fn draw(
     view: &View,
 ) -> Vec<crate::store_records::ItemIcon> {
     let (w, h) = (c.width as f32, c.height as f32);
-    let mut f = Frame::new(w, h, store.switched);
+    let mut f = Frame::of(store, w, h);
     c.hits.clear();
-    c.rect(Rect { x: 0., y: 0., w, h }, [0, 0, 0, view.shade]);
+    c.rect(Rect { x: 0., y: 0., w, h }, [0, 0, 0, store.details.shade(view.shade)]);
 
     // Header: title, close button, then the currencies from right to left.
+    if !store.details.plain {
     let title = 0.6 * f.tab / line(res);
     c.text(&res.big, "SHOP", f.panel.x + f.pad, f.header_y + f.pad * 0.5, title, WHITE, true);
     let mut right = f.panel.w * 0.95 + f.pad;
@@ -610,7 +631,15 @@ pub fn draw(
         x += r.w + 2.;
     }
 
+    }
+
     let (mut rects, total, mut extra) = place(store, res, [f.content, f.scroll.h], [w, h]);
+    let plain = store.details.plain.then(|| {
+        let mut plain = Plain::new(w, h);
+        plain.narrow(rects.iter().map(|r| r.x + r.w).fold(extra.right(), f32::max), w);
+        (f.panel.w, f.scroll.w) = (plain.panel.w, plain.scroll.w);
+        plain
+    });
     let scroll = scroll.clamp(0., (total - f.scroll.h).max(0.));
     extra.animate(&mut rects, view.page_ms);
     let page = f.scroll.h;
@@ -627,6 +656,7 @@ pub fn draw(
             continue;
         }
         let clickable = match entry {
+            Entry::Product(_) if store.details.plain => false,
             Entry::Product(p) => {
                 draw_product(c, res, p, r);
                 if store.outlined == Some(index) {
@@ -656,6 +686,12 @@ pub fn draw(
     }
     let icons = extra.draw(c, [f.scroll.x, f.scroll.y - scroll], f.scroll, Action::StoreExtra);
     c.clip = None;
+    if store.details.answered {
+        c.hits.retain(|h| !matches!(h.action, Action::StoreItem(_) | Action::StoreExtra(_)));
+    }
+    if let Some(plain) = plain {
+        plain.draw_bottom(c, res, &store.details.about);
+    }
     if total > page {
         // Measured from 5.63 screenshots at 1024x768.
         let bar = Rect {

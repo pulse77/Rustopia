@@ -6,17 +6,17 @@ use std::collections::HashMap;
 #[derive(Default)]
 pub(super) struct Social {
     pub details: HashMap<i32, ActorDetails>,
-    notice: Option<(String, Duration)>,
+    pub(super) notice: Option<(String, Duration)>,
 }
 
 #[derive(Default)]
 pub(super) struct ActorDetails {
-    guild: [u32; 4],
+    pub(super) guild: [u32; 4],
     roles: [u32; 3],
     billboard: Option<(u32, String, u32, u32)>,
     transform: Option<u32>,
     last_equipped: Option<u32>,
-    owner_friend: bool,
+    pub(super) owner_friend: bool,
     /// OnChangeRoleIcon 140b79860 (NetAvatar::roleIcon) and OnChangeRoleSkin 140b79950
     /// (AvatarData role skin type). Native also mirrors them into the app vars roleIcon and
     /// roleSkin and gives the skin to the render data; neither is drawn here.
@@ -374,7 +374,7 @@ impl Session {
                     b"OnGuildDataChanged" => {
                         detail.guild = [number(1)?, number(2)?, number(3)?, number(4)?]
                     }
-                    b"OnSetFriendOfWorldOwner" => detail.owner_friend = number(1)? != 0,
+                    b"OnSetFriendOfWorldOwner" => detail.owner_friend = number(1)? == 1,
                     b"OnBillboardChange" => {
                         detail.billboard = Some((
                             number(2)?,

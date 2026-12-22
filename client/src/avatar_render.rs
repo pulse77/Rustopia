@@ -136,8 +136,11 @@ pub(crate) struct Tints {
 
 /// 5.63 AvatarRenderer::CalcColors `1403fd0c0`, for an ordinary (unforced) pass.
 /// Not modelled: render-object tints,
-/// charFlags bits 12 and 16, the pineapple state and the death-standing alpha fade.
+/// the pineapple state and the death-standing alpha fade.
 pub(crate) fn tints(player: &Player) -> Tints {
+    if let Some(force) = crate::state_looks::forced_colour(player) {
+        return Tints { skin: force, other: force };
+    }
     let mut skin = if player.pose.emote() == Some(Emote::Furious) { 0x6464_ffff } else { player.skin };
     // Paint (+0x2510 bit 25) replaces the skin until it expires.
     if let Some(paint) = player.paint_tint() {
@@ -148,10 +151,6 @@ pub(crate) fn tints(player: &Player) -> Tints {
         skin = tint;
     }
     let mut other = 0xffff_ffff;
-    // 1403fd1e6: hair 1216 (0x4c0) greys the clothes.
-    if player.looks()[7] == 0x4c0 {
-        other = 0x8080_80ff;
-    }
     // 1403fd23f: while the override lasts both colours move to it, fully for the first
     // 200 ms and back over the last 200 ms. The clothes take the mixed skin colour too.
     let left = (player.hurt_flash * 1000.) as i32;

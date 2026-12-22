@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 use super::*;
+use crate::small_gaps::Target;
 
 const MS: fn(u64) -> Duration = Duration::from_millis;
 
@@ -115,7 +116,7 @@ fn hands_are_replaced_by_name_and_removed() {
     send(&mut m, "OnTutorialArrow", &hand("a", 0, 5), 0);
     send(&mut m, "OnTutorialArrow", &hand("b", 0, 6), 0);
     send(&mut m, "OnTutorialArrow", &hand("a", 0, 9), 0);
-    assert_eq!(m.arrows.iter().map(|a| a.tile).collect::<Vec<_>>(), [6, 9]);
+    assert_eq!(m.arrows.iter().map(|a| a.target.clone()).collect::<Vec<_>>(), [Target::Tile(6), Target::Tile(9)]);
     // A target that cannot be followed still replaces the old hand.
     send(&mut m, "OnTutorialArrow", &hand("a", 1, 9), 0);
     assert_eq!(m.arrows.len(), 1);
@@ -127,13 +128,8 @@ fn hands_are_replaced_by_name_and_removed() {
 }
 
 #[test]
-fn a_hand_points_at_its_tile_and_nods() {
+fn a_hand_nods() {
     assert_eq!(nod(MS(0)), 1.);
     assert!(nod(MS(250)) < 0.001);
     assert_eq!(nod(MS(1250)), 1.);
-    let near = |a: [f32; 2], b: [f32; 2]| a.iter().zip(b).all(|(a, b)| (a - b).abs() < 0.001);
-    // Below the tile, left of it, right of it.
-    assert!(near(arrow_offset(0, MS(0)), [0., 24.]));
-    assert!(near(arrow_offset(90, MS(0)), [-24., 0.]));
-    assert!(near(arrow_offset(270, MS(0)), [24., 0.]));
 }

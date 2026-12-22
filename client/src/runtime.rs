@@ -674,10 +674,9 @@ struct Client {
     message: Option<String>,
     pending_link: Option<String>,
     dragging: Option<Action>,
-    toggles: [bool; 3],
-    /// The save's `useSpacebarForPunch` (2.994 140007790 / 1401fc524 map Space to punch
-    /// 0x7a12e instead of jump 0x7a158). There is no Options checkbox for it here yet.
-    space_punch: bool,
+    toggles: [bool; 4],
+    /// The zoom last chosen by hand.
+    zoom_save: f32,
     /// When the held punch key went down (NetControllerLocal m_farmTimer[4]).
     punch_since: Option<f32>,
     start: f32,
@@ -1253,8 +1252,9 @@ impl Client {
                         Click::Page(text) => c.session.store_action(&text).err(),
                         Click::Dialog(name) => Records::dialog_packet(&name).and_then(|text| {
                             let sent = c.session.store_action(&text);
-                            if sent.is_ok() {
-                                c.session.close_dialog(false);
+                            let shop = c.session.dialog.as_mut().and_then(|d| d.shop.as_mut());
+                            if let Some(shop) = shop.filter(|_| sent.is_ok()) {
+                                shop.details.answered = true;
                             }
                             sent.err()
                         }),
@@ -1684,7 +1684,7 @@ impl Client {
                 }
             }
             Action::Toggle(i) => {
-                if i < 3 {
+                if i < self.toggles.len() {
                     self.toggles[i] = !self.toggles[i]
                 }
             }
@@ -1805,7 +1805,8 @@ impl Client {
         ] {
             save.set(key, 1, value.to_le_bytes().to_vec());
         }
-        for (key, value) in ["touch", "enter", "rememberZoom"].iter().zip(self.toggles) {
+        save.set("zoomSave", 1, self.zoom_save.to_le_bytes().to_vec());
+        for (key, value) in ["touch", "enter", "rememberZoom", "useSpacebarForPunch"].iter().zip(self.toggles) {
             save.set(key, 5, (value as u32).to_le_bytes().to_vec());
         }
         if with_password && self.edited_fields[2] {
@@ -2041,11 +2042,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let scripted = probe || opts.smoke || opts.capture.is_some();
     let storage::Loaded { save: source, auto } = storage::load(opts.save, !scripted)?;
     let settings = source.settings();
-    let space_punch = source.integer("useSpacebarForPunch", 0) != 0;
+    let zoom_save = source.float("zoomSave", 0.);
     let toggles = [
         source.integer("touch", 0) != 0,
         source.integer("enter", 0) != 0,
         source.integer("rememberZoom", 0) != 0,
+        source.integer("useSpacebarForPunch", 0) != 0,
     ];
     if opts.write_save.as_ref().is_some_and(|p| p.exists()) {
         return Err("--write-save output already exists; choose a new path".into());
@@ -2125,7 +2127,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         pending_link: None,
         dragging: None,
         toggles,
-        space_punch,
+        zoom_save,
         punch_since: None,
         start: 0.,
         dirty: true,
@@ -2539,6 +2541,15 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
     connection.poll();
     // Quick-slot work from snapshots, pickups and emptied stacks (5.63 PlayerItems).
     client.hud.in_ftue = connection.session.in_ftue();
+    let flags = connection.session.avatars.local().map_or(0, |p| p.state[1]);
+    client.hud.hides_exit = crate::small_gaps::hides_exit(connection.session.touch.ftue_switch, flags);
+    if let Some(percent) = connection.session.touch.inventory_percent.take() {
+        crate::small_gaps::set_inventory_height(&mut client.hud, percent);
+    }
+    if connection.session.avatars.effects.ui.update(&client.hud, time.delta_secs()) {
+        connection.session.gem_counter.wake();
+    }
+    client.hud.hide_billboards = client.source.integer("Client", 0) & crate::secondary::DISABLE_BILLBOARD != 0;
     client.hud.offers_security = connection.session.offers_security();
     connection.session.follow_guide_camera();
     connection.session.inventory.planter = connection.session.planter;
@@ -2949,7 +2960,8 @@ fn move_players(
         && !client.hud.chat_open
         && !blocked;
     let up_pressed = keys.just_pressed(KeyCode::ArrowUp);
-    let space_jump = !client.space_punch;
+    // The save's `useSpacebarForPunch`.
+    let space_jump = !client.toggles[3];
     let jump = active
         && (space_jump && keys.pressed(KeyCode::Space)
             || keys.pressed(KeyCode::KeyW)
@@ -2968,7 +2980,7 @@ fn move_players(
     };
     // 5.43 NetControllerLocal::OnPunch 140b9a6f0: while the punch key is held the button
     // punch repeats each update (paced by the punch reload) for up to 10 s of holding.
-    let punch_key = active && client.space_punch && keys.pressed(KeyCode::Space);
+    let punch_key = active && client.toggles[3] && keys.pressed(KeyCode::Space);
     let now_s = time.elapsed_secs();
     if !punch_key {
         client.punch_since = None;
@@ -3656,8 +3668,11 @@ fn input(
         client.dirty = true;
         return;
     }
+    let zoom_memory =
+        crate::access_zoom::ZoomMemory { remember: client.toggles[2], saved: client.zoom_save };
     if let Some(c) = &mut client.connection {
         c.session.camera_viewport(window.width(), false);
+        c.session.zoom_memory = zoom_memory;
     }
     client.hud.advance_selection(now);
     if window.focused
@@ -3708,6 +3723,8 @@ fn input(
                     .session
                     .avatars
                     .zoom_by(event.y.signum() * 0.1);
+                let zoom = connection.session.avatars.zoom;
+                client.zoom_save = zoom;
                 client.dirty = true;
             }
         }
@@ -4393,7 +4410,11 @@ fn draw(
             if let Some(items) = &connection.session.items {
                 for icon in icons.iter().filter(|_| !shop.popup_open()) {
                     canvas.clip = Some(icon.clip);
-                    client.world_renderer.draw_item(canvas, items, icon.id, icon.rect);
+                    let kind = items.records.get(usize::from(icon.id)).map(|item| item.action);
+                    let rect = icon.border.map_or(icon.rect, |border| {
+                        crate::store_details::draw_box(canvas, &client.resources, border, kind, icon.rect)
+                    });
+                    client.world_renderer.draw_item(canvas, items, icon.id, rect);
                 }
                 canvas.clip = None;
             }

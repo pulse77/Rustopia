@@ -1697,3 +1697,24 @@ fn the_server_opens_the_tutorial_popup_and_locks_the_camera() {
     s.follow_guide_camera();
     assert_eq!(s.avatars.locked_focus, None);
 }
+
+#[test]
+fn chat_shows_the_emoticons_the_server_listed() {
+    let mut s = modern();
+    let talk = || {
+        let mut cb = slots("OnConsoleMessage");
+        cb[1] = Some(Variant::String(b"buying (wl)".to_vec()));
+        cb
+    };
+    s.callback_for(-1, talk()).unwrap();
+    assert_eq!(s.console.back().unwrap(), "buying (wl)");
+    // As captured live on 5.59: a time value, then the table.
+    let mut cb = slots("OnEmoticonDataChanged");
+    cb[1] = Some(Variant::Int(1));
+    cb[2] = Some(Variant::String("(wl)|\u{101}|0&(yes)|\u{102}|0".as_bytes().to_vec()));
+    s.callback_for(-1, cb).unwrap();
+    s.callback_for(-1, talk()).unwrap();
+    assert_eq!(s.console.back().unwrap(), "buying \u{101}");
+    s.push_bubble(1, "(yes)".into(), [0, 0]);
+    assert_eq!(s.talk_bubbles.back().unwrap().text, "\u{102}");
+}

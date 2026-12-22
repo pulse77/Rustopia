@@ -159,7 +159,7 @@ pub(super) const CALLS: &[ServerCall] = &[
     c("OnWorldMenuFTUEMessageRequest", "GameLogicComponent", Global, 0x140563940, Stored),
     c("FTUESetBeginingState", "GameLogicComponent", Global, 0x14054d3e0, Stored),
     c("FTUESetLastState", "GameLogicComponent", Global, 0x14054d4c0, Stored),
-    c("FTUESetInventoryUIHeightPercent", "GameLogicComponent", Global, 0x14054d420, Stored),
+    c("FTUESetInventoryUIHeightPercent", "GameLogicComponent", Global, 0x14054d420, Existing),
     c("CloseWorldMenuFTUEMessage", "GameLogicComponent", Global, 0x14054c280, Empty),
     c("ShowStartFTUEPopup", "GameLogicComponent", Global, 0x14056cba0, Existing),
     c("OnStoreRequest", "GameLogicComponent", Global, 0x140560580, Existing),
@@ -196,7 +196,7 @@ pub(super) const CALLS: &[ServerCall] = &[
     c("OnRestorePurchases", "GameLogicComponent", Global, 0x14055c8b0, Stored),
     c("OnPlanterActivated", "GameLogicComponent", Global, 0x14055c360, Stored),
     c("OnMagicCompassTrackingItemIDChanged", "GameLogicComponent", Global, 0x14055b410, Stored),
-    c("OnEmoticonDataChanged", "GameLogicComponent", Global, 0x140559e90, Stored),
+    c("OnEmoticonDataChanged", "GameLogicComponent", Global, 0x140559e90, Existing),
     c("OnPaw2018SkinColor1Changed", "GameLogicComponent", Global, 0x14055bd90, Stored),
     c("OnPaw2018SkinColor2Changed", "GameLogicComponent", Global, 0x14055bdd0, Stored),
     c("OnSetRoleSkinsAndTitles", "GameLogicComponent", Global, 0x14055f2d0, Stored),
@@ -531,7 +531,7 @@ impl Session {
 
     /// 5.63 14055c8e0: name, world and three lines, then whether the world can be visited.
     /// Four console lines, and a dialog unless one is already open. The original also runs
-    /// the swear filter and emoticon codes over the lines.
+    /// the swear filter over the lines.
     fn super_duper_broadcast(&mut self, slots: &[Option<Variant>; 7]) -> Result<(), String> {
         let Some(Variant::String(text)) = &slots[1] else {
             return Err("OnSDBroadcast needs a string".into());
@@ -539,10 +539,11 @@ impl Session {
         let text = String::from_utf8_lossy(&text[..text.len().min(4096)]).into_owned();
         let mut parts = text.split('\n');
         let [name, world, a, b, c] = std::array::from_fn(|_| parts.next().unwrap_or_default());
+        let [a, b, c] = [a, b, c].map(|line| self.emoticons.convert(line));
         self.push_console_line(format!(
             "`w** `2Super Duper Broadcast`` from `${name}`` (in `${world}``) ** :``"
         ));
-        for line in [a, b, c] {
+        for line in [&a, &b, &c] {
             self.push_console_line(format!("`w**** `#{line}``"));
         }
         if self.dialog.is_some() {

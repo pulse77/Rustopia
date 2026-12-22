@@ -10,7 +10,6 @@ use std::time::Duration;
 const WHITE: [u8; 4] = [255; 4];
 /// 5.63 `14042bdb0`: cells of 128.
 pub const ARROW: &str = "interface/tutorial/tut_arrow.rttex";
-const SELECT: &str = "game/inv_select.rttex";
 /// TextObject::TextObject `140449b80`: fill and edge of an NPC line.
 pub const NPC_COLORS: (u32, u32) = (0x9f7d27ff, 0xfbe3a5ff);
 /// TextManager::UpdateObjectToTilePos `14044ad90`: the Pineapple Guzzler has its own.
@@ -34,7 +33,7 @@ struct Arrow {
     name: Vec<u8>,
     degrees: i32,
     outlined: bool,
-    tile: usize,
+    target: crate::small_gaps::Target,
 }
 
 #[derive(Default)]
@@ -129,14 +128,6 @@ pub fn nod(now: Duration) -> f32 {
     turn.cos() * 0.5 + 0.5
 }
 
-/// Centre of the hand from the centre of its tile, in world pixels.
-pub fn arrow_offset(degrees: i32, now: Duration) -> [f32; 2] {
-    let (sin, cos) = (degrees as f32).to_radians().sin_cos();
-    // 16 of nod and half a 128 cell, both at scale 0.3, along (0, 1) turned.
-    let away = (16. * nod(now) + 64.) * 0.3;
-    [-sin * away, cos * away]
-}
-
 impl ServerMessages {
     /// Applies one named call; `args` are its values without the name. Returns a line for
     /// the console if the call writes one. Other names change nothing.
@@ -206,15 +197,13 @@ impl ServerMessages {
             "OnTutorialArrow" => {
                 let name = bytes(arg(0));
                 self.arrows.retain(|a| a.name != name);
-                // Only kind 0, a tile index, is followed. The other kinds follow interface
-                // parts, items or trees and show no hand here.
-                let tile = usize::try_from(number(arg(4)));
-                if let (0, Ok(tile), true) = (number(arg(3)), tile, self.arrows.len() < MAX_ARROWS) {
+                let target = crate::small_gaps::Target::from_code(number(arg(3)), arg(4));
+                if let (Some(target), true) = (target, self.arrows.len() < MAX_ARROWS) {
                     self.arrows.push(Arrow {
                         name: name.to_vec(),
                         degrees: number(arg(1)),
                         outlined: number(arg(2)) != 0,
-                        tile,
+                        target,
                     });
                 }
             }
@@ -278,37 +267,14 @@ impl ServerMessages {
         c: &mut Canvas,
         res: &Resources,
         camera: &Camera,
-        [width, height]: [usize; 2],
+        scene: &crate::small_gaps::Scene,
+        wrenches: &[(i32, Rect)],
         now: Duration,
     ) {
-        for arrow in self.arrows.iter().filter(|a| width > 0 && a.tile < width * height) {
-            let center = [
-                (arrow.tile % width) as f32 * 32. + 16.,
-                (arrow.tile / width) as f32 * 32. + 16.,
-            ];
-            let flipped = arrow.degrees == 270;
-            let mut sprite = |name: &str, cell: Option<f32>, at: [f32; 2], scale: f32| {
-                let Some(texture) = res.textures.get(name) else { return };
-                let w = cell.unwrap_or(texture.original_width as f32);
-                let h = cell.unwrap_or(texture.original_height as f32);
-                let size = [w * scale * camera.zoom, h * scale * camera.zoom];
-                let at = [0, 1].map(|i| (at[i] - camera.origin[i]) * camera.zoom);
-                c.blit_rotated(
-                    texture,
-                    Rect { x: 0., y: 0., w, h },
-                    Rect { x: at[0] - size[0] * 0.5, y: at[1] - size[1] * 0.5, w: size[0], h: size[1] },
-                    WHITE,
-                    flipped,
-                    arrow.degrees as f32,
-                    at,
-                );
-            };
-            if arrow.outlined {
-                let beat = ((now.as_millis() % 300) as f32 / 2000. * std::f32::consts::PI).cos();
-                sprite(SELECT, None, [center[0] - 1.6, center[1] - 1.28], 0.3 * 2.5 * beat);
+        for arrow in &self.arrows {
+            if let Some(spot) = crate::small_gaps::find(&arrow.target, scene, wrenches) {
+                crate::small_gaps::draw_hand(c, res, camera, &spot, arrow.degrees, arrow.outlined, now);
             }
-            let off = arrow_offset(arrow.degrees, now);
-            sprite(ARROW, Some(128.), [center[0] + off[0], center[1] + off[1]], 0.3);
         }
     }
 

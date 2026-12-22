@@ -251,7 +251,7 @@ impl Gear {
     pub fn take(&mut self) -> Vec<Spawn> {
         std::mem::take(&mut self.spawns)
     }
-    fn put(&mut self, kind: i32, at: [f32; 2], angle: f32, value: f32, value2: f32, hit: i32) {
+    pub(crate) fn put(&mut self, kind: i32, at: [f32; 2], angle: f32, value: f32, value2: f32, hit: i32) {
         if self.spawns.len() < MAX_SPAWNS {
             self.spawns.push(Spawn { kind, at, add: Add { angle, value, value2, hit } });
         }

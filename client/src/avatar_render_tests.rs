@@ -66,7 +66,7 @@ fn hurt_tint_lerps_skin_and_clothes_to_red_and_fades_over_the_last_200_ms() {
 }
 
 #[test]
-fn dying_avatar_is_pale_green_and_hair_1216_greys_the_clothes() {
+fn dying_avatar_is_pale_green_unless_hair_1216_greys_it() {
     let (db, mut player) = scene();
     player.clothing[7] = 0x4c0;
     assert_eq!(tints(&player).other, 0x8080_80ff);
@@ -74,8 +74,11 @@ fn dying_avatar_is_pale_green_and_hair_1216_greys_the_clothes() {
     player.pose.update(false, 0., 0., 0.1);
     let list = layers(&player, &db, [0.; 2], false);
     assert_eq!(color(DEAD), [200, 240, 220, 255]);
+    assert_eq!(tint_of(&list, "game/player_head.rttex"), color(0x8080_80ff));
+    assert_eq!(tint_of(&list, "item1216.rttex"), color(0x8080_80ff));
+    player.clothing[7] = 0;
+    let list = layers(&player, &db, [0.; 2], false);
     assert_eq!(tint_of(&list, "game/player_head.rttex"), color(DEAD));
-    assert_eq!(tint_of(&list, "item1216.rttex"), color(DEAD));
     player.respawned();
     assert_eq!(tints(&player).skin, player.skin);
 }

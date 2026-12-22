@@ -441,7 +441,7 @@ handler added later still runs. Unregistered names are logged and dropped, as
 | `OnRestorePurchases` | GameLogicComponent | `0x14055c8b0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
 | `OnPlanterActivated` | GameLogicComponent | `0x14055c360` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
 | `OnMagicCompassTrackingItemIDChanged` | GameLogicComponent | `0x14055b410` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
-| `OnEmoticonDataChanged` | GameLogicComponent | `0x140559e90` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
+| `OnEmoticonDataChanged` | GameLogicComponent | `0x140559e90` | Done: `emoticons.rs` |
 | `OnPaw2018SkinColor1Changed` | GameLogicComponent | `0x14055bd90` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
 | `OnPaw2018SkinColor2Changed` | GameLogicComponent | `0x14055bdd0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |
 | `OnSetRoleSkinsAndTitles` | GameLogicComponent | `0x14055f2d0` | Stored (last arguments, bounded) + debug log; feature not reconstructed |

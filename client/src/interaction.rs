@@ -255,6 +255,7 @@ pub struct TouchState {
     /// GameLogic +0x3d4, set by `OnFTUEWorldSwitchSetActive` (handler 14055a130: variant 0
     /// != 0); one half of IsInFTUE (1405522f0).
     pub ftue_switch: bool,
+    pub inventory_percent: Option<f32>,
 }
 
 /// `PUNCH_TYPE_MUSIC`: a FIST-type touch only starts the punch (14057c50b, OnPunchStart).
@@ -293,6 +294,8 @@ pub struct Adventure {
     /// Between The Adventure Begins and its end.
     pub begun: bool,
     pub lives: i32,
+    /// Refreshed on every step.
+    pub access: crate::access_zoom::LocalAccess,
 }
 
 /// What an adventure event shows: particles as (type, position, angle, value), a held item
@@ -538,6 +541,7 @@ pub fn tile_change_at(
         Some(id)
     } else {
         set_foreground(world, i, item);
+        crate::small_gaps::placed(world, i, item);
         if id == 4712 {
             world.tiles[i].flags |= 0x40;
         }

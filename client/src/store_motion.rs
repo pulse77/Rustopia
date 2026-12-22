@@ -58,10 +58,11 @@ impl Ease {
 
 /// Height the panel grows from and shrinks to (1407b9bdf).
 const FOLDED: f32 = 21.;
-/// Darkening behind the page. 1407b8d38 picks 0x7d or 0x28 by protocol feature; which of the
-/// two live servers get is unverified.
+/// Darkening behind a page with tabs. 1407b8d38 picks 0x28 only below protocol 197, and 5.63
+/// speaks 230. `store_details` lightens it for a page without tabs.
 const PAGE_SHADE: f32 = 125.;
-/// `g_targetAlpha`, 0.7 in the 5.63 dump (140796a2e).
+/// `g_targetAlpha`, 0.7 in the 5.63 dump (140796a2e). ErrorPopUpCreate 14078f70d sets it to
+/// 0.8 for good, which is not ported.
 const POPUP_SHADE: f32 = 0.7 * 255.;
 /// Both the page and the popup are deleted this long after closing starts.
 const CLOSE_MS: f32 = 500.;

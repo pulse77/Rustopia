@@ -43,7 +43,7 @@ fn stretches(kind: u8) -> bool {
 /// The punch type after the special hands and `DoPunchFuelCheck` have had their say.
 pub fn effective(player: &Player) -> u8 {
     let worn = &player.clothing;
-    let mut kind = player.extra.punch_type;
+    let mut kind = crate::small_gaps::punch_type(player, player.extra.punch_type);
     if worn[4] == 0x10c0 && kind != MUSIC {
         kind = THROW_BALL;
     } else if worn[5] == 0x12e8 {

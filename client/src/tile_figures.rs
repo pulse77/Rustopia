@@ -83,6 +83,7 @@ fn figure(item: &ItemInfo, extra: &TileExtra, centre: [f32; 2], flipped: bool, n
             let (body, skin, face, emotion) = mannequin(item.id as u16, now);
             player.skin = skin;
             player.pose.body_frame = face;
+            crate::small_gaps::dress_mannequin(&mut player);
             player.pose.mood.kind = emotion;
             // The stored dye counts only when it is opaque.
             player.pose.appearance.hair_dye = if look.dye & 0xff == 0xff { look.dye } else { WHITE };

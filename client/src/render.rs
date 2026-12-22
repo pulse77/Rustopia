@@ -1096,7 +1096,7 @@ pub struct View<'a> {
     pub hover: Option<Action>,
     pub message: Option<&'a str>,
     pub pending_link: Option<&'a str>,
-    pub toggles: [bool; 3],
+    pub toggles: [bool; 4],
     pub selector: &'a crate::world_view::Selector,
 }
 
@@ -1297,7 +1297,7 @@ fn age_select(c: &mut Canvas, res: &Resources, v: &View) {
 }
 
 /// Options scroll range; two sliders were added above the checkboxes (2 × 96).
-pub const OPTIONS_SCROLL: f32 = 592.;
+pub const OPTIONS_SCROLL: f32 = 662.;
 
 pub(crate) fn cloud_tint(depth: f32, detail: f32) -> [u8; 4] {
     if detail > 0.8 {
@@ -1836,6 +1836,8 @@ pub fn compose(
                         1042.,
                     ),
                     ("Remember Zoom Through Doors", 1112.),
+                    // 5.63 `check_use_spacebar_for_punch`.
+                    ("Use spacebar for punch", 1182.),
                 ]
                 .into_iter()
                 .enumerate()

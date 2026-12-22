@@ -28,13 +28,12 @@ you find one, and delete it when it is fixed.
   5.63 shop at 1024x768; the popup was not. Missing:
   - real-money prices (the original asks its payment system, so they are not in the server's list);
     those items only offer their web page;
-  - in the custom buttons and labels: team icons, the `border` and `iconAlignment` parameters, text
-    alignment, and greyed disabled buttons; also `set_back_target`, `set_back_focus` and pages
-    without tabs (`enable_tabs|0`). No captured page has a progress bar, custom button, label or
-    animation record, so `store_records.rs` was only tested with made-up pages;
+  - `store_details.rs` adds team icons, borders, `iconAlignment`, the back target and pages without
+    tabs, read in 5.63. "Buy" on a page without tabs is drawn but does nothing. Disabled buttons are
+    not greyed in the original (5.43 only). No captured page has a progress bar, custom button, label,
+    animation or back target, so these were only tested with made-up pages;
   - dragging by touch: `store_motion.rs` scrolls with the mouse, and the client reads no touches;
-  - not certain: the page's shade (125 or 40), the popup's (0.7), and the reply of a custom
-    button whose dialog has no `dialog_name`.
+  - the popup's darker shade (0.8) after an error message.
 - **Auction block** (`auction.rs`, `auction_view.rs`): the setup and bid windows open when the
   server names them. Drawn with the client's own font, without scrolling or fading; the auction
   button of the event panel and the search page (`OnRequestAuctionPage`) are missing. What Start and
@@ -49,15 +48,15 @@ you find one, and delete it when it is fixed.
   message were read in 5.63; the message box's colour is 5.43 only. Our own addition: any answer, or
   4 s without one, lets the player go. The original waits for game packet 29 or
   `OnSetFreezeState(0)`. Server note: our `use_door` answers a door inside the same world with a bare
-  `OnSetPos` or a chat line, which would leave the original frozen. Missing: the tutorial toast, the
-  busy check and closing an open dialog.
+  `OnSetPos` or a chat line, which would leave the original frozen. A door closes an open dialog
+  without an answer, and the tutorial keeps the main door shut (`access_zoom.rs`, read in 5.63).
+  Missing: the second tutorial condition (feature 6), and door keys while a dialog is open.
 - **New players and help** (`guide_popups.rs`): the tutorial popup, the camera lock, the help window,
   the Community Hub and "Secure My Account" (it only asks the server; no account details are handled).
   The calls and records were read in 5.63; sizes, colours, the hub's field order, what its buttons
   send and how the camera uses the lock are 5.43 only, and the end of the hub's `dialog_return` is our
   guess. Server note: our server sends none of it and ignores `AccountSecurity`. Missing: tabs and
-  special buttons on the hub's world lists, closing fades, scrolling long descriptions, arrows on
-  interface parts, and `FTUESetInventoryUIHeightPercent` with the other `FTUESet` calls.
+  special buttons on the hub's world lists, closing fades, scrolling long descriptions, and the other `FTUESet` calls.
 - **Darkness** (`darkness.rs`): dark backgrounds, light tiles, torches and night vision were read in
   5.63 and seen in the Rust client only. Missing: light of the respawn phoenix and fire trails;
   clothes with a render file are never told that they stand on a dark tile. Only read in 5.43: which
@@ -85,7 +84,8 @@ you find one, and delete it when it is fixed.
   and the rainbow name.
 - **Server messages** (`server_messages.rs`): mission timer, boss health, storyline numbers, NPC
   lines and tutorial arrows were read in 5.63 and have unit tests only; our server sends none of
-  them. Missing: arrow targets other than tiles, emoticons in NPC lines, closing the chat on
+  them. Arrows also point at items, blocks, drops, wrenches and empty tiles (`small_gaps.rs`).
+  Missing: surgery buttons as arrow targets, the "nothing nearby" messages, closing the chat on
   `OnShowDialogMessage`. Read, not ported: `OnPartyUIUpdate` (health bars of a dungeon party). Read in 5.43
   only or assumed: arrow target codes and picture, NPC fade order.
 - **Items that act on others, and dances** (`area_items.rs`): Conquest's Helm, Howling Pineapple Crown,
@@ -279,8 +279,26 @@ you find one, and delete it when it is fixed.
 - **Steam machines:** the moving frames of spikes 3772, revolver 3496, launcher 3498 and engine
   3558 are drawn (`steam.rs` `frames`; 5.63 `14046363d`, `140463770`, `140463934`, `140463d03`).
   Missing: those of items 3262 and 3264. Not compared with the running original.
+- **Entrances** (`access_zoom.rs`): Friends, Guild (with its role settings) and Team Entrances follow
+  5.63 for the local player, with unit tests. Other players are tested by user ID only. Where the team
+  sits in the Team Entrance's record is 5.43 only. Server note: our server has no guilds and never sends
+  `OnSetFriendOfWorldOwner`.
+- **Remembered zoom** (`access_zoom.rs`): a zoom set by hand is saved as `zoomSave` and comes back on
+  entering a world and after doors when "Remember Zoom Through Doors" is on, never below half the best
+  zoom. Missing: the 400 ms ease of a zoom by hand and its lower limit; pinching (touch).
+- **Forced colours and wall hanging** (`state_looks.rs`): grey (state bit 12 or hair 1216), green (bit
+  16), and the hanging pose with its sound, read in 5.63. Missing: tints of render objects and the eyes.
+- **Emoticons** (`emoticons.rs`): codes such as `(wl)` become the font's pictures in chat, bubbles,
+  broadcasts, figures' lines and `add_smalltext_forced`. The codes come only from the server's
+  `OnEmoticonDataChanged`, whose format is known from a live 5.59 capture; the replacing rules are from
+  5.43. Server note: our server never sends the list, so codes stay text there. Missing: pictures while
+  typing. The swear filter (`swearFilter`, on by default) is missing everywhere.
+- **Small things** (`small_gaps.rs`, unit tests only, since our server sends none of it): items flying to
+  a part of the screen, bedrock patterns on a new Kraken's Block, glue blobs, the Flaming Pepper haze,
+  the diamond figure on mannequins, the hidden Exit World row and the tutorial's inventory height. The
+  flights know three screen parts by name; the gem counter's name was not found.
 - **Super Duper Broadcast:** shown in the console and as a dialog with a visit button. Missing: the
-  swear filter and emoticon codes. Server note: 5.63 (14055c8e0) reads the visit flag from the
+  swear filter. Server note: 5.63 (14055c8e0) reads the visit flag from the
   second value, but `sdb_send` in `server/src/late_features.hpp` sends an empty string there and the
   flag third, so on our server the visit button never shows.
 - **Machines and display tiles:** mannequins (all special bodies and stands), portraits, crystal

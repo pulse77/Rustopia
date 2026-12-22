@@ -243,6 +243,7 @@ pub struct Session {
     pub interaction_hint: String,
     pub dialog: Option<crate::dialog::Dialog>,
     pub dialog_revision: u64,
+    pub shop_memory: crate::store_details::Memory,
     /// `OnHideMenusRequest`.
     pub screen_mode: crate::daily_reward::ScreenMode,
     /// The turn clock of an open card battle dialog.
@@ -264,6 +265,8 @@ pub struct Session {
     /// The World Lock Bank.
     pub storage: crate::world_lock_storage::WorldLockStorage,
     pub guide: crate::guide_popups::GuidePopups,
+    pub zoom_memory: crate::access_zoom::ZoomMemory,
+    emoticons: crate::emoticons::Emoticons,
     pub dialog_choices: crate::dialog_choices::DialogChoices,
     /// The login rules and the captchas, which only the player may answer.
     pub login_prompts: crate::login_prompts::LoginPrompts,
@@ -406,6 +409,7 @@ impl Session {
             interaction_hint: String::new(),
             dialog: None,
             dialog_revision: 0,
+            shop_memory: Default::default(),
             screen_mode: Default::default(),
             card_countdown: None,
             next_edit: Duration::ZERO,
@@ -418,6 +422,8 @@ impl Session {
             auction_page: Default::default(),
             storage: Default::default(),
             guide: Default::default(),
+            zoom_memory: Default::default(),
+            emoticons: Default::default(),
             dialog_choices: Default::default(),
             login_prompts: Default::default(),
             hold_repeat: false,
@@ -760,8 +766,9 @@ impl Session {
         ].into_iter().find_map(|(key, label)| lower.contains(key).then_some(label))
     }
 
+    /// Every line shows its emoticons (5.43 `ConsoleMessageCommon` 140baf360).
     fn push_console_line(&mut self, line: String) {
-        self.console.push_back(line);
+        self.console.push_back(self.emoticons.convert(&line));
         if self.console.len() > CONSOLE_HISTORY_LIMIT {
             self.console.pop_front();
         }
@@ -1037,7 +1044,16 @@ impl Session {
                 let float = |offset| int(offset).map(|v| f32::from_bits(v as u32));
                 let mode = *p.get(3).ok_or("truncated item effect")?;
                 if mode == 7 {
-                    return Ok(());
+                    let slots = [
+                        Some(Variant::String(b"OnItemEffect".to_vec())),
+                        Some(Variant::Int(7)),
+                        Some(Variant::Int(int(0x2c)?)),
+                        Some(Variant::Int(int(0x30)?)),
+                        Some(Variant::Vec2([float(0x18)?, float(0x1c)?])),
+                        Some(Variant::String(update.extension.to_vec())),
+                        Some(Variant::Int(int(8)?)),
+                    ];
+                    return self.queue_callback(now, int(0x14)?.max(0), -1, 0, slots);
                 }
                 let mut slots: [Option<Variant>; 7] = std::array::from_fn(|_| None);
                 slots[0] = Some(Variant::String(b"OnItemEffect".to_vec()));
@@ -1160,6 +1176,8 @@ impl Session {
                 let best = self.best_zoom();
                 if let Some(to) = self.guide.camera.enter_world(best) {
                     self.start_zoom(to, &Some(Variant::UInt(crate::guide_popups::ENTRY_ZOOM_MS)))?;
+                } else {
+                    self.start_zoom(10000., &Some(Variant::UInt(1000)))?;
                 }
                 self.deadline = None;
                 Ok(())
@@ -2041,7 +2059,21 @@ impl Session {
             if let Err(e) = self.storage.receive(&called, &slots[1..]) {
                 self.log.event(format_args!("bank call ignored: {e}"));
             }
-            if let Some(line) = self.avatars.messages.receive(&called, &slots[1..], now, proto, touch) {
+            if called == "OnEmoticonDataChanged"
+                && let Some(Variant::String(table)) = &slots[2]
+            {
+                self.emoticons.set(&String::from_utf8_lossy(table));
+            }
+            // What a tile's figure says shows its emoticons too (5.43 `SetNPCMessage`).
+            let mut spoken = slots[1..].to_vec();
+            if called.contains("NPCMessage") {
+                for slot in spoken.iter_mut().flatten() {
+                    if let Variant::String(text) = slot {
+                        *text = self.emoticons.convert(&String::from_utf8_lossy(text)).into_bytes();
+                    }
+                }
+            }
+            if let Some(line) = self.avatars.messages.receive(&called, &spoken, now, proto, touch) {
                 self.push_console_line(line);
             }
         }
@@ -2395,7 +2427,8 @@ impl Session {
                 parse(payload).map(|dialog| (dialog, None))
             };
             match parsed {
-                Ok((dialog, countdown)) => {
+                Ok((mut dialog, countdown)) => {
+                    dialog.show_emoticons(&self.emoticons);
                     self.dialog = Some(dialog);
                     self.card_countdown = countdown;
                     self.dialog_state(2);
@@ -2424,10 +2457,7 @@ impl Session {
                 };
                 let line = String::from_utf8_lossy(&message[..message.len().min(512)]).into_owned();
                 self.login_notice(&line);
-                self.console.push_back(line);
-                if self.console.len() > CONSOLE_HISTORY_LIMIT {
-                    self.console.pop_front();
-                }
+                self.push_console_line(line);
             }
         } else if name == b"OnSpawn" && self.state == State::WorldLoaded {
             let Some(Variant::String(data)) = &slots[1] else {
@@ -2481,6 +2511,11 @@ impl Session {
             self.parameter_blocks.remove(&id);
             self.pending.retain(|(_, target, _)| *target != id);
             self.spawn_position = self.avatars.local().map(|p| p.position);
+        } else if name == b"FTUESetInventoryUIHeightPercent" {
+            self.touch.inventory_percent = Some(match slots[1] {
+                Some(Variant::Float(v)) => v,
+                _ => 0.,
+            });
         } else if name == b"OnFTUEWorldSwitchSetActive" {
             // 5.63 14055a130 (registered at 1405557f4): GameLogic +0x3d4 = variant 0 != 0.
             self.touch.ftue_switch = match slots[1] {
@@ -2559,8 +2594,14 @@ impl Session {
                 return;
             }
             if dialog.store {
-                self.outgoing
-                    .push_back(wire::text_packet(2, "action|killstore\nitem|\n"));
+                let details = dialog.shop.as_ref().map(|shop| shop.details.clone()).unwrap_or_default();
+                if let Some(text) = details.back_packet() {
+                    // The shop stays open until the server sends the other page.
+                    self.outgoing.push_back(wire::text_packet(2, &text));
+                    self.dialog = Some(dialog);
+                    return;
+                }
+                self.outgoing.push_back(wire::text_packet(2, &details.close_packet()));
                 self.dialog_state(0);
                 return;
             }
@@ -2909,6 +2950,15 @@ impl Session {
         let (Some(world), Some(items)) = (&mut self.world, &self.items) else {
             return Ok(());
         };
+        if let Some(p) = self.avatars.local() {
+            let detail = self.social.details.get(&p.net_id);
+            world.adventure.access = crate::access_zoom::LocalAccess::new(
+                p.user_id,
+                detail.map_or([0; 4], |d| d.guild),
+                detail.is_some_and(|d| d.owner_friend),
+                &p.extra.balloon,
+            );
+        }
         // Avatars step once per frame with the native whole-millisecond delta.
         let tick = self.avatars.game_timer.update(dt);
         for player in self.avatars.actors.values_mut() {
@@ -3150,6 +3200,12 @@ impl Session {
         };
         let (mode, mut item, mut count, from, player) = (int(1)?, int(2)?, int(3)?, point(4)?, int(6)?);
         if mode == 7 {
+            if let (Some(Some(Variant::String(name))), Some(view), Ok(id)) =
+                (slots.get(5), self.view, u16::try_from(item))
+            {
+                self.avatars.effects.ui.add(id, count, from, name, view);
+                self.scene_revision = self.scene_revision.wrapping_add(1);
+            }
             return Ok(());
         }
         let to = point(5)?;

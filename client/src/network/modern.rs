@@ -183,6 +183,8 @@ impl Session {
     }
     /// TextManager::AddText (5.43 140ab13d0) with [render style, replace].
     pub(super) fn push_bubble(&mut self, actor: i32, text: String, flags: [u32; 2]) {
+        // 5.43 `TalkBubbleCommon` 140bcfaa0.
+        let text = self.emoticons.convert(&text);
         // Windows 1402a4cfc appends up to four entries. 1402a4c88 replaces.
         let mut started = self.clock;
         if flags[1] != 0 {
@@ -709,6 +711,7 @@ impl Session {
                     crate::dialog::Dialog::parse_store_for_profile(script, self.profile)?;
                 if let Some(shop) = &mut dialog.shop {
                     shop.switched = was_open;
+                    self.shop_memory.apply(&String::from_utf8_lossy(script), &mut shop.details);
                 }
                 self.dialog = Some(dialog);
                 self.dialog_revision = self.dialog_revision.wrapping_add(1);
@@ -786,7 +789,11 @@ impl Session {
         }
         self.outgoing
             .push_back(wire::text_packet(2, &format!("action|{name}\n")));
-        self.close_dialog(false);
+        // This closes the shop even when its page names one to go back to.
+        let shop = self.dialog.take().and_then(|dialog| dialog.shop);
+        let details = shop.map(|shop| shop.details).unwrap_or_default();
+        self.outgoing.push_back(wire::text_packet(2, &details.close_packet()));
+        self.dialog_state(0);
         Ok(())
     }
     /// A finished `action|` text of a shop button (`store_records`).

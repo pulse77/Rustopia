@@ -611,7 +611,7 @@ impl World {
     }
     /// Windows1402928b8 resolves own lock, parent lock, then world lock.
     pub fn can_edit(&self, index: usize, user_id: Option<i32>) -> Result<bool, String> {
-        self.can_edit_viewer(index, &AccessViewer::user(user_id))
+        self.can_edit_viewer(index, &self.adventure.access.viewer(user_id))
     }
     pub fn can_edit_viewer(&self, index: usize, viewer: &AccessViewer) -> Result<bool, String> {
         let tile = self.tiles.get(index).ok_or("access tile outside world")?;
@@ -638,10 +638,10 @@ impl World {
     /// Windows 14028e780 for the collision types that do not depend on direction.
     /// One-way types 2, 5 and 7 are the caller's business.
     ///
-    /// Not modelled because the client lacks the state: team membership (10), guild rank (11) and the Storm Cloud counter (12). Each uses
+    /// Not modelled because the client lacks the state: the Storm Cloud counter (12). It uses
     /// the native result for a player without that state.
     pub fn solid_for(&self, index: usize, collision: u8, user_id: Option<i32>) -> Result<bool, String> {
-        self.solid_for_viewer(index, collision, &AccessViewer::user(user_id))
+        self.solid_for_viewer(index, collision, &self.adventure.access.viewer(user_id))
     }
     /// [`World::solid_for`] with the local player's guild and friendship state.
     pub fn solid_for_viewer(&self, index: usize, collision: u8, viewer: &AccessViewer) -> Result<bool, String> {
@@ -655,7 +655,12 @@ impl World {
                 Some(extra) => extra.friends_entrance_admits(viewer, tile.flags, self.world_owner_id()),
                 None => public,
             },
-            3 | 10 => !public && !self.can_edit_viewer(index, viewer)?,
+            3 => !public && !self.can_edit_viewer(index, viewer)?,
+            10 => crate::access_zoom::team_entrance_solid(
+                crate::access_zoom::entrance_team(tile.foreground, tile.extra.as_ref()),
+                self.adventure.access.war_side(viewer.user_id),
+                public || self.can_edit_viewer(index, viewer)?,
+            ),
             4 => !open,
             6 => !tile.extra.as_ref().is_some_and(|e| e.permits_viewer(viewer, tile.flags)),
             // Tile::IsCollidable (5.43 140ccc830) on TILE_COLLISION_ADVENTURE: item 13014
@@ -672,7 +677,14 @@ impl World {
                 _ => true,
             },
             9 => open,
-            11 => tile.extra.is_none() || (!public && !self.can_edit_viewer(index, viewer)?),
+            11 => {
+                tile.extra.is_none()
+                    || crate::access_zoom::guild_entrance_solid(
+                        tile.extra.as_ref(),
+                        viewer,
+                        public || self.can_edit_viewer(index, viewer)?,
+                    )
+            }
             // TILE_COLLISION_CLOUD (5.43 140cccbb1): solid while TileExtra::isCloudCollidable > 0.
             // 5.43 Serialize case 0x47 (5.63 kind 72, one higher) writes offStateTime,
             // isCloudCollidable, fadingTime. A tile without an extra stays solid. Other extra

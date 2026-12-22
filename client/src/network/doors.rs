@@ -212,7 +212,6 @@ impl Session {
     fn queue_activation(&mut self, tile: [i32; 2]) -> Result<bool, String> {
         if !self.profile.modern()
             || self.state != State::WorldLoaded
-            || self.dialog.is_some()
         {
             return Ok(false);
         }
@@ -225,7 +224,8 @@ impl Session {
         let target = &world.tiles[i];
         let action = self.tile_action(target);
         let is_checkpoint = checkpoint(target, action);
-        if !usable(target, action) {
+        let busy = self.dialog.is_some() && !crate::access_zoom::uses_door(action, target.foreground);
+        if !usable(target, action) || busy {
             return Ok(false);
         }
         // TX1298 activates the checkpoint, RX1302 confirms the spawn index.
@@ -248,6 +248,18 @@ impl Session {
             return Ok(false);
         }
         let foreground = target.foreground;
+        if crate::access_zoom::tutorial_blocks(player.state[1], foreground) {
+            let until = self.clock + crate::access_zoom::TUTORIAL_MESSAGE_TIME;
+            self.social.notice = Some((crate::access_zoom::TUTORIAL_MESSAGE.into(), until));
+            return Ok(false);
+        }
+        if self.dialog.as_ref().is_some_and(|d| !d.store) {
+            // KillGenericDialogMenu(0, 1, 0): closed without an answer.
+            self.dialog = None;
+            self.dialog_revision = self.dialog_revision.wrapping_add(1);
+            self.dialog_state(0);
+            let _ = self.queue_sound(b"audio/dialog_close.wav", self.clock);
+        }
         // Even when standing between tiles, TX729 and TX777 send zero position.
         self.outgoing
             .push_back(crate::interaction::request(7, 0, [0.; 2], tile));
@@ -290,7 +302,7 @@ impl Session {
         } else if self.doors.contact != Some(i)
             && (!is_checkpoint || self.doors.checkpoint != Some(i))
             && (is_checkpoint || self.clock >= self.doors.next_use)
-            && self.dialog.is_none()
+            && (self.dialog.is_none() || !is_checkpoint)
             && self.avatars.local().is_some_and(|p| !p.dead && !p.frozen)
             && self.activate_tile(tile) == Ok(true)
         {
@@ -541,9 +553,9 @@ impl Session {
         }
         .min(60_000);
         // 5.43 GameLogicComponent::OnZoomCamera 140bc6090: 10000 asks for the best zoom for the
-        // screen (here 2, or 4 on wide screens). The rememberZoom/zoomSave branch is not modelled.
+        // screen (here 2, or 4 on wide screens), or the remembered one.
         let best = self.best_zoom();
-        let to = if scale == 10000. { best } else { scale.clamp(0.01, 64.) };
+        let to = self.zoom_memory.target(scale, best);
         // The current scale is raised to at least half the best zoom before the ease starts.
         self.avatars.zoom = self.avatars.zoom.max(best * 0.5);
         if ms == 0 {
