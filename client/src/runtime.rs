@@ -2811,6 +2811,7 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
                     client.world_renderer.fish.clear();
                     client.world_renderer.darkness = Default::default();
                     client.world_renderer.machines = Default::default();
+                    client.world_renderer.clear_captions();
                     client.inventory_page = 0;
                     client.hud = Default::default();
                 }
@@ -4048,6 +4049,7 @@ fn draw(
                 client.world_renderer.advance_sky(dt, detail, world, &camera, size);
                 client.world_renderer.fish.advance(dt, world, items);
                 let avatars = &connection.session.avatars;
+                client.world_renderer.advance_captions(world, items, avatars);
                 client.world_renderer.darkness.advance(&crate::darkness::Input {
                     dt,
                     detail,

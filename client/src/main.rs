@@ -59,6 +59,7 @@ mod store_records;
 mod storage;
 mod tile_contents;
 mod tile_figures;
+mod tile_info;
 mod tile_machines;
 mod tile_visuals;
 mod weapon_punch;

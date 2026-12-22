@@ -53,6 +53,12 @@ you find one, and delete it when it is fixed.
   cloud's clock resets. Missing: the Laser Light's beam, Gavle Goat, Firewood Cradle, Green Fountain
   and the other blocks whose particles need ParticleV2; the Electrical Power Cube's timer. Server
   note: our server ignores the placing of a Storm Cloud (7202, item action 126) without a message.
+- **Block captions** (`tile_info.rs`): texts, colours and fade times were read in 5.63; a tree, solar
+  collector and giving tree were seen in the Rust client. There is no separate info popup, and no
+  list or timer of active effects was found in the 5.63 strings or interface files. Missing:
+  pineapple roots (9674, 9676, 9678), the Winterfest Calendar (5318), more door colour conditions,
+  the setting that hides sign text and the 400 px wrapping. Read in 5.43 only: the box's position,
+  how a caption stays while you stand there, and which mature roots count.
 - **Jammers** (`jammers.rs`): the hit sound, Antigravity Generator and Guardian Pineapple aura have
   unit tests only. Missing: hits from NPCs and projectiles make no hit sound; with two jammers of
   one kind, removing either switches the original's off, ours keeps the other. Unknown: whether the

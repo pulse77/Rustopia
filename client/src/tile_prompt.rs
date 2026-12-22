@@ -48,35 +48,12 @@ pub(super) fn underfoot(
     let (text, colors) = match extra {
         TileExtra::Provider(clock) => {
             let item = db.records.get(tile.foreground as usize)?;
-            let name = String::from_utf8_lossy(&item.name);
             let remaining = item.grow_time.saturating_sub(clock.elapsed);
-            let text = if remaining > 0 {
-                format!(
-                    "{name}\nReady in {}h {}m {}s",
-                    remaining / 3600,
-                    remaining / 60 % 60,
-                    remaining % 60
-                )
-            } else if world.can_edit(index, user).unwrap_or(false) {
-                format!("{name} (`wPunch to collect``)")
-            } else {
-                name.into_owned()
-            };
+            let text = crate::tile_info::provider(item, remaining, world.can_edit(index, user).unwrap_or(false));
             (text, (0x404040ff, 0x969696ff))
         }
         TileExtra::Known { kind: 15, .. } if tile.foreground == 610 => {
-            // 5.63 0x140696156: 2000+ is the biggest egg, 1000+ is massive; the
-            // percentage is n * 100 / 1000 in u32 arithmetic.
-            let size = tile.egg_size()?;
-            let percent = size.wrapping_mul(100) / 1000;
-            let text = if size >= 2000 {
-                "Bunny Egg\nBiggest egg in the world!".into()
-            } else if size >= 1000 {
-                format!("Massive Bunny Egg!\n{percent}% of maximum size")
-            } else {
-                format!("Bunny Egg\n{percent}% of maximum size")
-            };
-            (text, (0x000064ff, 0x6464ffff))
+            (crate::tile_info::egg(tile.egg_size()?), crate::tile_info::EGG)
         }
         TileExtra::Door { label, flags, .. } => {
             let locked = flags & 8 != 0 && !world.can_edit(index, user).unwrap_or(false);
@@ -130,13 +107,16 @@ pub(super) fn underfoot(
             ),
             (0x1d6b21ff, 0x23b12aff),
         ),
-        _ => (extra.item_label()?, MACHINE),
+        _ => {
+            let action = db.records.get(tile.foreground as usize).map_or(0, |i| i.action);
+            (extra.item_label()?, crate::tile_info::named_colors(tile.foreground, action))
+        }
     };
     (!text.is_empty()).then_some(Prompt { text, colors })
 }
 
 impl Prompt {
-    pub(super) fn draw(&self, c: &mut Canvas, res: &Resources, [cx, top]: [f32; 2], zoom: f32) {
+    pub(super) fn draw(&self, c: &mut Canvas, res: &Resources, [cx, top]: [f32; 2], zoom: f32, alpha: f32) {
         // Fixed UI text size. Only the attachment point moves with the world camera.
         let unit = (c.width as f32 / 940.)
             .min(c.height as f32 / 600.)
@@ -165,7 +145,11 @@ impl Prompt {
             w,
             h: height,
         };
-        let color = crate::tile_visuals::item_color;
+        let fade = |mut color: [u8; 4]| {
+            color[3] = (f32::from(color[3]) * alpha) as u8;
+            color
+        };
+        let color = |value| fade(crate::tile_visuals::item_color(value));
         let pad = 5. * unit;
         c.rect(
             Rect {
@@ -183,17 +167,24 @@ impl Prompt {
             color(self.colors.1),
             unit,
         );
+        // The whole caption is one text in the original, so a colour lasts past its line.
+        let mut colors = String::new();
         for (i, s) in lines.iter().enumerate() {
             let x = r.x + (w - font.text_width(s, scale * fit)) * 0.5;
             c.text(
                 font,
-                s,
+                &format!("{colors}{s}"),
                 x.round(),
                 (r.y + 9. * unit + i as f32 * line).round(),
                 scale * fit,
-                WHITE,
+                fade(WHITE),
                 false,
             );
+            font.walk(s, |step| match step {
+                crate::assets::TextStep::Push(code) => colors.extend(['`', code]),
+                crate::assets::TextStep::Pop => colors.truncate(colors.len().saturating_sub(2)),
+                _ => {}
+            });
         }
     }
 }
@@ -222,7 +213,7 @@ mod tests {
             (350., vending(None, 0), MACHINE),
             (500., vending(Some(b"Dirt"), -3), MACHINE),
         ] {
-            Prompt { text, colors }.draw(&mut c, &res, [470., top], 1.5);
+            Prompt { text, colors }.draw(&mut c, &res, [470., top], 1.5, 1.);
         }
         assert!(c.pixels.chunks_exact(4).any(|p| p == [30, 30, 30, 255]));
         c.write_png(std::path::Path::new("target/tile-prompts.png"))

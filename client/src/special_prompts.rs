@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 //! Specialized branches of ProcessTileWeAreDirectlyOver. See docs/research/special-prompts.md.
 use super::{ItemDatabase, Prompt, TileExtra, World};
+use crate::tile_info as T;
 use std::time::Duration;
 
 type Colors = (u32, u32);
@@ -28,15 +29,6 @@ fn item(db: &ItemDatabase, id: u32) -> Option<&crate::items::ItemInfo> {
 fn name(db: &ItemDatabase, id: u32) -> Option<String> {
     Some(String::from_utf8_lossy(&item(db, id)?.name).into_owned())
 }
-fn duration(s: u32) -> String {
-    if s >= 3600 {
-        format!("{}h {}m", s / 3600, s / 60 % 60)
-    } else if s >= 60 {
-        format!("{}m {}s", s / 60, s % 60)
-    } else {
-        format!("{s}s")
-    }
-}
 fn root_line(world: &World, index: usize, db: &ItemDatabase, user: Option<i32>) -> Option<String> {
     let below = index.checked_add(world.width as usize)?;
     let soil = world.tiles.get(below)?;
@@ -48,24 +40,14 @@ fn root_line(world: &World, index: usize, db: &ItemDatabase, user: Option<i32>) 
         return Some("A root is growing...".into());
     }
     if family(id, 8626) {
-        let mut line = name(db, id.into())?;
-        if world.can_edit(below, user).unwrap_or(false) {
-            line.push_str(" (Punch to harvest root)")
-        }
-        return Some(line);
+        let allowed = world.can_edit(below, user).unwrap_or(false);
+        return Some(T::mature_root(item(db, id.into())?, allowed));
     }
     if !family(id, 8624) {
         return None;
     }
-    // 0093d688 and 0093d7ec. Bit 6 activates the root and bits 5/9 encode its level.
-    let level = match soil.flags & 0x260 {
-        0x40 => "Level 1",
-        0x240 => "Level 2",
-        0x60 => "Level 3",
-        0x260 => "Level 4",
-        _ => "(Inactive)",
-    };
-    Some(format!("{} `w{level}``", name(db, id.into())?))
+    let level = soil.component_value().and_then(|c| c.ok()).and_then(|c| c.get("RootLevel")?.as_i64());
+    Some(T::root(item(db, id.into())?, soil.flags, level.and_then(|n| u8::try_from(n).ok())))
 }
 fn tree(
     world: &World,
@@ -80,12 +62,7 @@ fn tree(
         .get(seed as usize)?
         .grow_time
         .saturating_sub(elapsed);
-    let mut title = format!("`9{} Tree``", name(db, seed.checked_sub(1)?.into())?);
-    if remaining > 0 {
-        title.push_str(&format!("\n{}", super::super::harvest_countdown(remaining)));
-    } else if world.can_edit(index, user).unwrap_or(false) {
-        title.push_str("\n`w(Punch to harvest)``");
-    }
+    let mut title = T::tree(db, seed, remaining, world.can_edit(index, user).unwrap_or(false))?;
     if let Some(root) = root_line(world, index, db, user) {
         title.push('\n');
         title.push_str(&root);
@@ -116,7 +93,7 @@ fn silk(b: &[u8], delta: u32) -> Option<String> {
         healthy
     };
     let silk = word(body, 4)?.saturating_add(productive);
-    let mut line = format!("{label} the Silkworm");
+    let mut line = T::silkworm(&label);
     if dead || age > 1_728_000 || sick > 86400 {
         let cause = match (food, water) {
             _ if age >= 1_728_000 => "old age",
@@ -125,10 +102,7 @@ fn silk(b: &[u8], delta: u32) -> Option<String> {
             (0, _) => "starvation",
             _ => "illness",
         };
-        return Some(format!(
-            "{line}\nR.I.P.\nDied at {} days of {cause}.",
-            age / 86400
-        ));
+        return Some(T::dead_silkworm(&label, age / 86400, cause));
     }
     line.push_str(if sick != 0 {
         "\n`2Feeling ill.``"
@@ -175,44 +149,15 @@ fn sewing(b: &[u8], db: &ItemDatabase) -> Option<String> {
     }
     Some(text)
 }
-fn doneness(time: i32, progress: i32) -> &'static str {
-    if time == 0 {
-        return "";
-    }
-    let pct = i64::from(progress) * 100 / i64::from(time).abs();
-    if time < 0 {
-        return match pct {
-            ..100 => "Perfect ",
-            100..120 => "Overcooked ",
-            _ => "Burnt ",
-        };
-    }
-    match pct {
-        ..20 => "Raw ",
-        20..40 => "Cold ",
-        40..60 => "Uncooked ",
-        60..80 => "Underdone ",
-        80..95 => "Cooked ",
-        95..105 => "Perfect ",
-        105..120 => "Well-Done ",
-        120..140 => "Overcooked ",
-        _ => "Burnt ",
-    }
-}
 fn oven(b: &[u8], db: &ItemDatabase, delta: u32) -> Option<String> {
     let rate = word(b, 0)?;
-    let heat = match rate {
-        0 => return None,
-        3 => "Low",
-        6 => "Medium",
-        _ => "High",
-    };
+    let heading = T::oven_heading(rate)?;
     let count = word(b, 4)? as usize;
     if count % 2 != 0 {
         return None;
     }
     let pairs = b.get(8..8usize.checked_add(count.checked_mul(4)?)?)?;
-    let mut text = format!("Cooking on {heat}");
+    let mut text = heading.to_owned();
     for pair in pairs.chunks_exact(8) {
         let id = word(pair, 0)?;
         if matches!(id, 0x11d8 | 0x11dc | 0x2d6 | 0x11da) {
@@ -224,14 +169,7 @@ fn oven(b: &[u8], db: &ItemDatabase, delta: u32) -> Option<String> {
         }
         let progress = i64::from(word(pair, 4)? as i32)
             + i64::from(rate as i32).saturating_mul(i64::from(delta));
-        let state = doneness(
-            record.cooking_time as i32,
-            progress.clamp(i32::MIN as i64, i32::MAX as i64) as i32,
-        );
-        text.push_str(&format!(
-            "\n{state}{}",
-            String::from_utf8_lossy(&record.name)
-        ));
+        text.push_str(&T::oven_line(record, progress.clamp(i32::MIN as i64, i32::MAX as i64) as i32));
     }
     Some(text)
 }
@@ -247,7 +185,7 @@ fn fish_limit(id: u32) -> u8 {
         0xd7c | 0xd80 => 100,
         0xbda | 0xc96 | 0x15b0 => 120,
         0xc98 | 0xd6a | 0xd6c | 0xd6e | 0xd70 | 0xd7a | 0xdd8 | 0xdde | 0xe24 | 0xea2 | 0xeec
-        | 0x13ec => 150,
+        | 0x13ec | 0x2818 => 150,
         0xbdc | 0xee6 | 0x15a2 => 160,
         0xc9a => 180,
         0x15c6 | 0x15cc => 190,
@@ -258,38 +196,11 @@ fn mount(b: &[u8], db: &ItemDatabase) -> Option<String> {
     let (label, body) = string(b)?;
     let fish = item(db, word(body, 0)?)?;
     let size = *body.get(4)?;
-    let prefix = if fish.action == 64 {
-        let grade = match size.cmp(&fish_limit(fish.id)) {
-            std::cmp::Ordering::Equal => "Perfect ",
-            std::cmp::Ordering::Greater => "Massive ",
-            _ => "",
-        };
-        format!("{grade}{size}lb. ")
-    } else {
-        "Real Nice ".into()
-    };
-    let title = format!("{prefix}{}", String::from_utf8_lossy(&fish.name));
-    Some(if label.is_empty() {
-        format!("A {title}")
-    } else {
-        format!("\"{label}\"\nThe {title}")
-    })
+    Some(T::fish_mount(&label, fish, size, fish_limit(fish.id)))
 }
 
 fn solar(b: &[u8], delta: u32) -> Option<String> {
-    let mode = match b.first()? & 0x18 {
-        0 => "Disabled.\n",
-        8 => "Only works when splicing\n",
-        16 => "Only works when planting\n",
-        _ => "",
-    };
-    let charge = word(b, 1)?.saturating_add(delta).min(86400);
-    let detail = if charge == 86400 {
-        "Fully charged!".to_owned()
-    } else {
-        format!("{}% charged", charge * 100 / 86400)
-    };
-    Some(format!("Solar Collector\n{mode}{detail}"))
+    Some(T::solar(*b.first()?, word(b, 1)?.saturating_add(delta).min(86400)))
 }
 fn giving(b: &[u8], period: u32, delta: u32, allowed: bool) -> Option<String> {
     if b.first()? & 1 != 0 {
@@ -297,25 +208,10 @@ fn giving(b: &[u8], period: u32, delta: u32, allowed: bool) -> Option<String> {
     }
     let decoration = *b.get(5)?;
     let left = period.saturating_sub(word(b, 1)?.saturating_add(delta));
-    let mut text = "Giving Tree".to_owned();
-    if decoration != 0 {
-        text.push_str(&format!("\n{decoration}% Decorated"))
-    }
-    if left > 0 {
-        text.push_str(&format!("\n{} to gift!", duration(left)))
-    } else if allowed {
-        text.push_str("\n(`wPunch to nab a gift!``)")
-    }
-    Some(text)
+    Some(T::giving_tree(decoration, left, allowed))
 }
 fn storage(b: &[u8]) -> Option<String> {
-    let percent = u64::from(word(b, 0)?) * 5;
-    let warning = if percent > 100 {
-        "\n`4RISK OF EXPLOSION``"
-    } else {
-        ""
-    };
-    Some(format!("Spirit Storage\n{percent}% of Capacity{warning}"))
+    Some(T::spirit_storage(u64::from(word(b, 0)?) * 5))
 }
 
 // None delegates to the generic formatter. Some(None) suppresses a recognized
@@ -365,18 +261,17 @@ pub(super) fn caption(
         (3316, 31) => show(silk(b, delta), GRAY),
         (3354, 32) => show(sewing(b, db), GRAY),
         (3194, 27) | (3558, 38) => show(
-            word(b, 0).map(|heat| {
-                format!(
-                    "{}\n{} degrees",
-                    String::from_utf8_lossy(&record.name),
-                    heat.saturating_sub(delta)
-                )
-            }),
+            word(b, 0).map(|heat| T::heat(id, heat.saturating_sub(delta))),
             BLUE,
         ),
         (3724, 40..=41) => show(storage(b), (0xe2b78a80, 0xc3ff78ff)),
         (_, 47) if record.action == 87 => show(mount(b, db), (0xa4711cff, 0xc6ff33ff)),
         (_, 55) if record.action == 98 => show(oven(b, db, delta), (0x252581ff, 0x2828ffff)),
+        (T::GUZZLER, 79) => show(word(b, 0).map(|n| T::guzzler(record, n as i32)), T::GUZZLER_COLORS),
+        (T::WELL_OF_LOVE, 9) => {
+            let collected = tile.extra.as_ref()?.provider_other_data(id)?;
+            show(Some(T::well_of_love(record, collected, user == Some(world.world_owner_id()))), GRAY)
+        }
         _ => None,
     }
 }
@@ -437,13 +332,13 @@ mod tests {
                 3810,
                 47,
                 vec![3, 0, 65, 66, 67, 184, 11, 0, 0, 15],
-                "Perfect 15lb. Item 3000",
+                "Perfect 15lb.`` Item 3000",
             ),
             (
                 4498,
                 55,
                 words(&[6, 2, 1, 100, 0, 0, 0]),
-                "Medium\nPerfect Item 1",
+                "Medium``\n`8Perfect Item 1",
             ),
             // 5.63 0x140696156 thresholds.
             (610, 15, words(&[999]), "Bunny Egg\n99% of maximum size"),
@@ -483,7 +378,7 @@ mod tests {
         tree.extend(words(&[14399]));
         tree.push(80);
         replace(&mut w, &db, 3200, 28, &tree);
-        assert!(prompt(&w, &db, 10).contains("80% Decorated\n1s to gift"));
+        assert!(prompt(&w, &db, 10).contains("80% Decorated\n1 secs to gift"));
         assert!(prompt(&w, &db, 11).contains("nab a gift"));
         tree[0] = 1;
         replace(&mut w, &db, 3200, 28, &tree);
@@ -559,8 +454,6 @@ mod tests {
         assert!(sewing(&words(&[3, 1, 9, 2]), &db).is_none());
         assert!(oven(&words(&[3, u32::MAX - 1]), &db, 0).is_none());
         assert!(silk(&[0, 0, 0], 0).is_none());
-        assert_eq!(doneness(-100, 99), "Perfect ");
-        assert_eq!(doneness(100, 140), "Burnt ");
     }
 
     #[test]

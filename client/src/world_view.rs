@@ -346,7 +346,6 @@ mod tests {
             crate::tile_visuals::item_color(db.records[3].seed_color),
             [96, 57, 19, 255]
         );
-        assert_eq!(harvest_countdown(12), "12 secs to harvest");
     }
     /// 5.63 LoadTileSheetByIDIcon `14044df30` against the installed client (read only).
     #[test]
@@ -1141,6 +1140,8 @@ pub struct WorldRenderer {
     pub(crate) fish: crate::fish_tank::FishTanks,
     pub(crate) darkness: crate::darkness::Darkness,
     pub(crate) machines: crate::tile_machines::Machines,
+    /// Captions of the tile underfoot and of those just left.
+    captions: crate::tile_info::Fading<tile_prompt::Prompt>,
 }
 
 fn opaque_cells(t: &TextureData) -> Vec<bool> {
@@ -1983,6 +1984,20 @@ impl WorldRenderer {
             && tile[1] < world.height as i32)
             .then_some(tile)
     }
+    /// ProcessTileWeAreDirectlyOver: refreshes the caption of the tile the local player is on.
+    pub(crate) fn advance_captions(&mut self, world: &World, db: &ItemDatabase, players: &crate::avatar::Players) {
+        let underfoot = players.local().and_then(|player| {
+            let tile = [0, 1].map(|i| ((player.position[i] + player.size[i] * 0.5) / 32.).floor() as i32);
+            let index = crate::interaction::index(world, tile).ok()?;
+            let now = players.visual_time;
+            Some((index, tile_prompt::underfoot(world, index, db, player.user_id, now, player.state[0])?))
+        });
+        self.captions.advance(players.visual_time, underfoot);
+    }
+    pub(crate) fn clear_captions(&mut self) {
+        self.captions.clear();
+    }
+
     pub fn draw(
         &self,
         c: &mut Canvas,
@@ -2917,17 +2932,10 @@ impl WorldRenderer {
         crate::pet_battle::draw_numbers(c, res, &camera, players);
         players.effects.draw_seeds(c, &self.textures, &camera, db);
         if !hud.menu_open {
-            if let Some(player) = players.local() {
-                let tx = ((player.position[0] + player.size[0] * 0.5) / 32.).floor() as i32;
-                let ty = ((player.position[1] + player.size[1] * 0.5) / 32.).floor() as i32;
-                if let Ok(index) = crate::interaction::index(world, [tx, ty]) {
-                    if let Some(prompt) = tile_prompt::underfoot(
-                        world, index, db, player.user_id, players.visual_time, player.state[0],
-                    ) {
-                        let anchor = camera.project([tx as f32 * 32. + 16., ty as f32 * 32.]);
-                        prompt.draw(c, res, anchor, scale);
-                    }
-                }
+            for (index, prompt, alpha) in self.captions.visible(players.visual_time) {
+                let [tx, ty] = [index % world.width as usize, index / world.width as usize];
+                let anchor = camera.project([tx as f32 * 32. + 16., ty as f32 * 32.]);
+                prompt.draw(c, res, anchor, scale, alpha);
             }
         }
         if !hud.menu_open {
@@ -2956,20 +2964,6 @@ impl WorldRenderer {
             crate::pet_battle::draw_slots(c, res, &self.textures, players, db, hud.quick_rects([w, h]));
         }
         camera
-    }
-}
-
-fn harvest_countdown(seconds: u32) -> String {
-    if seconds < 60 {
-        format!("{seconds} secs to harvest")
-    } else if seconds < 3600 {
-        format!("{} mins, {} secs to harvest", seconds / 60, seconds % 60)
-    } else {
-        format!(
-            "{} hours, {} mins to harvest",
-            seconds / 3600,
-            seconds / 60 % 60
-        )
     }
 }
 
