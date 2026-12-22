@@ -275,6 +275,10 @@ game only exposes neutral hooks (`avatar::controls`, `network::diagnostics`,
 `Players::camera_focus`) whose defaults are the recovered native values, so the
 native replay tests run unchanged with the menu idle.
 
+- **Window:** drag the title bar to move the menu, and a side, the bottom or a bottom
+  corner to resize it. The `-` button or a double click on the title folds it. A wide
+  menu shows its sections in two or three columns, a narrow one wraps its tabs. The
+  scroll bar can be dragged. Place and size are remembered.
 - **Move:** fly (arrows/WASD, S or Down descends), noclip, extra or infinite air
   jumps, surface overrides, freecam, teleport (Shift+click), the pathfinder
   (Ctrl+click; fly routes or simulated walk/jump routes) and per-world waypoints.

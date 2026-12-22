@@ -317,6 +317,10 @@ pub struct ModSettings {
     pub binds: Vec<(Bind, String)>,
     pub waypoints: BTreeMap<String, Vec<Waypoint>>,
     pub panel: [f32; 2],
+    /// Wanted panel size. A smaller window shows less without changing it.
+    pub panel_size: [f32; 2],
+    /// Only the title bar is shown.
+    pub panel_collapsed: bool,
     pub trace_path: String,
     /// Lua scripts started with the client, by file name.
     pub lua_autorun: BTreeSet<String>,
@@ -349,6 +353,8 @@ impl Default for ModSettings {
             ],
             waypoints: BTreeMap::new(),
             panel: [24., 96.],
+            panel_size: [480., 720.],
+            panel_collapsed: false,
             trace_path: "docs/evidence/parity-2994/native-trajectories.json".into(),
             lua_autorun: BTreeSet::new(),
         }

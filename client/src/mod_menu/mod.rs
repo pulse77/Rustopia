@@ -112,6 +112,17 @@ pub struct ModMenu {
     tab: Tab,
     scroll: [f32; Tab::COUNT],
     content: [f32; Tab::COUNT],
+    /// Section heights of the last frame, which decide the columns of the next one.
+    sections: [Vec<f32>; Tab::COUNT],
+    /// The panel as last drawn, and the canvas size then.
+    rect: Rect,
+    screen: [f32; 2],
+    /// Dragged border or corner, with the panel and pointer at the start.
+    resize: Option<([i8; 2], Rect, [f32; 2])>,
+    /// Scroll bar track (top, height), thumb height, and where the thumb is held.
+    scroll_track: [f32; 3],
+    drag_scroll: Option<f32>,
+    title_pressed: f32,
     hits: Vec<ui::Hit>,
     hover: Option<Widget>,
     focus: Option<FieldId>,
@@ -191,6 +202,13 @@ impl ModMenu {
             tab: Tab::Movement,
             scroll: [0.; Tab::COUNT],
             content: [0.; Tab::COUNT],
+            sections: Default::default(),
+            rect: Rect { x: 0., y: 0., w: 0., h: 0. },
+            screen: [0.; 2],
+            resize: None,
+            scroll_track: [0.; 3],
+            drag_scroll: None,
+            title_pressed: -1.,
             hits: Vec::new(),
             hover: None,
             focus: None,
@@ -425,6 +443,10 @@ impl ModMenu {
         // Pointer over the panel.
         let over = self.open && f.cursor.and_then(|p| self.widget_at(p)).is_some();
         self.hover = if self.open { f.cursor.and_then(|p| self.widget_at(p)) } else { None };
+        if let Some((edge, ..)) = self.resize {
+            // Keep the border lit while the pointer runs ahead of it.
+            self.hover = Some(Widget::Resize(edge));
+        }
         if over && f.wheel != 0. {
             let i = self.tab.index();
             self.scroll[i] = (self.scroll[i] - f.wheel * 44.).clamp(0., self.content[i].max(0.));
@@ -434,6 +456,22 @@ impl ModMenu {
             if f.left_down {
                 if let Some(offset) = self.drag_panel {
                     self.settings.panel = [(p[0] - offset[0]).max(0.), (p[1] - offset[1]).max(0.)];
+                }
+                if let Some((edge, from, start)) = self.resize {
+                    let r = ui::resized(from, edge, [p[0] - start[0], p[1] - start[1]], self.screen);
+                    if edge[0] != 0 {
+                        self.settings.panel[0] = r.x;
+                        self.settings.panel_size[0] = r.w;
+                    }
+                    if edge[1] != 0 {
+                        self.settings.panel_size[1] = r.h;
+                    }
+                }
+                if let Some(grab) = self.drag_scroll {
+                    let [top, track, thumb] = self.scroll_track;
+                    let i = self.tab.index();
+                    let along = (p[1] - grab - top) / (track - thumb).max(1.);
+                    self.scroll[i] = along.clamp(0., 1.) * self.content[i];
                 }
                 if let Some((knob, track)) = self.drag_knob {
                     let spec = knob.spec();
@@ -452,8 +490,11 @@ impl ModMenu {
             }
         }
         if f.left_released || !f.left_down {
-            self.drag_panel = None;
+            if self.drag_panel.take().is_some() | self.resize.take().is_some() {
+                self.save();
+            }
             self.drag_knob = None;
+            self.drag_scroll = None;
         }
         // World gestures: Ctrl+click routes, Shift+click teleports, Alt+drag marks the farm area.
         if !over
@@ -492,7 +533,25 @@ impl ModMenu {
 
     fn press(&mut self, widget: Option<Widget>, p: [f32; 2], connection: Option<&mut Connection>) {
         match widget {
-            Some(Widget::Title) => self.drag_panel = Some([p[0] - self.settings.panel[0], p[1] - self.settings.panel[1]]),
+            Some(Widget::Title) => {
+                // A double click folds the panel to its title bar and back.
+                if self.time - self.title_pressed < 0.35 {
+                    self.title_pressed = -1.;
+                    self.run(Cmd::Collapse, connection);
+                } else {
+                    self.title_pressed = self.time;
+                    self.drag_panel = Some([p[0] - self.rect.x, p[1] - self.rect.y]);
+                }
+            }
+            Some(Widget::Resize(edge)) => self.resize = Some((edge, self.rect, p)),
+            Some(Widget::ScrollBar) => {
+                let [top, track, thumb] = self.scroll_track;
+                let i = self.tab.index();
+                let at = top + self.scroll[i] / self.content[i].max(1.) * (track - thumb);
+                // A press beside the thumb brings its middle to the pointer.
+                let inside = p[1] >= at && p[1] < at + thumb;
+                self.drag_scroll = Some(if inside { p[1] - at } else { thumb * 0.5 });
+            }
             Some(Widget::Tab(tab)) => {
                 self.tab = tab;
                 self.focus = None;
@@ -623,6 +682,11 @@ impl ModMenu {
         let now = connection.as_ref().map_or(Duration::ZERO, |c| c.clock());
         match cmd {
             Cmd::Close => self.open = false,
+            Cmd::Collapse => {
+                self.settings.panel_collapsed = !self.settings.panel_collapsed;
+                self.focus = None;
+                self.save();
+            }
             Cmd::CyclePathMode => {
                 self.settings.path_mode = match self.settings.path_mode {
                     PathMode::Fly => PathMode::Walk,
@@ -1301,23 +1365,28 @@ impl ModMenu {
         if !self.open {
             return;
         }
-        let size = [480.0f32.min(c.width as f32 - 8.), (c.height as f32 - self.settings.panel[1] - 12.).clamp(200., 720.)];
-        let at = [
-            self.settings.panel[0].min(c.width as f32 - size[0]).max(0.),
-            self.settings.panel[1].min(c.height as f32 - 60.).max(0.),
-        ];
-        self.settings.panel = at;
+        // The wanted place and size stay in the settings; a small window only limits what is shown.
+        self.screen = [c.width as f32, c.height as f32];
+        let ([want_x, want_y], [want_w, want_h]) = (self.settings.panel, self.settings.panel_size);
+        let collapsed = self.settings.panel_collapsed;
+        let y = want_y.min(self.screen[1] - 60.).max(0.);
+        let w = want_w.min(self.screen[0] - 8.).max(ui::MIN_SIZE[0]);
+        let h = if collapsed { ui::BAR } else { want_h.min(self.screen[1] - y - 8.).max(ui::MIN_SIZE[1]) };
+        let panel = Rect { x: want_x.min(self.screen[0] - w).max(0.), y, w, h };
+        self.rect = panel;
         let mut hits = std::mem::take(&mut self.hits);
         let title = "Admin menu";
-        let body = ui::frame(c, res, &mut hits, at, size, self.tab, self.hover, title);
+        let Some(body) = ui::frame(c, res, &mut hits, panel, collapsed, self.tab, self.hover, title) else {
+            self.hits = hits;
+            return;
+        };
         let i = self.tab.index();
         let previous_clip = c.clip;
         c.clip = Some(body);
-        let mut p = ui::Painter { c, res, hits: &mut hits, x: body.x, y: body.y - self.scroll[i], w: body.w, clip: body, hover: self.hover };
-        let start = p.y;
+        let mut p = ui::Painter::new(c, res, &mut hits, body, self.scroll[i], self.hover, &self.sections[i]);
         self.draw_tab(&mut p, connection);
-        let height = p.y - start;
-        drop(p);
+        let (sections, height) = p.finish();
+        self.sections[i] = sections;
         c.clip = previous_clip;
         self.content[i] = (height - body.h + 10.).max(0.);
         self.scroll[i] = self.scroll[i].min(self.content[i]);
@@ -1325,8 +1394,13 @@ impl ModMenu {
             let track = body.h;
             let thumb = (body.h / (height + 1.) * track).clamp(20., track);
             let y = body.y + self.scroll[i] / self.content[i] * (track - thumb);
-            c.rect(Rect { x: body.x + body.w + 3., y, w: 4., h: thumb }, [120, 150, 200, 180]);
+            let lit = self.hover == Some(Widget::ScrollBar) || self.drag_scroll.is_some();
+            let bar = Rect { x: body.x + body.w + 2., y, w: 5., h: thumb };
+            c.rect(bar, if lit { ui::ACCENT } else { [120, 150, 200, 180] });
+            self.scroll_track = [body.y, track, thumb];
+            hits.push(ui::Hit { rect: Rect { x: body.x + body.w, y: body.y, w: 7., h: track }, widget: Widget::ScrollBar });
         }
+        ui::resize_handles(c, &mut hits, panel, self.hover);
         self.hits = hits;
     }
 
@@ -1719,12 +1793,18 @@ mod render_tests {
                 lua::Line { text: "[farm.luau] farm.luau:3: attempt to index nil".into(), error: true },
             ];
         }
-        for (i, tab) in Tab::ALL.into_iter().enumerate() {
-            menu.tab = tab;
-            let mut canvas = Canvas::new(1280, 900);
-            canvas.rect(Rect { x: 0., y: 0., w: 1280., h: 900. }, [60, 110, 160, 255]);
-            menu.draw_panel(&mut canvas, &res, None, true);
-            canvas.write_png(&out.join(format!("panel-{i}-{tab:?}.png"))).unwrap();
+        for (name, size) in [("", [480., 720.]), ("-wide", [1000., 600.]), ("-narrow", [270., 500.])] {
+            menu.settings.panel_size = size;
+            for (i, tab) in Tab::ALL.into_iter().enumerate() {
+                menu.tab = tab;
+                let mut canvas = Canvas::new(1280, 900);
+                // The second frame has the section heights that decide the columns.
+                for _ in 0..2 {
+                    canvas.rect(Rect { x: 0., y: 0., w: 1280., h: 900. }, [60, 110, 160, 255]);
+                    menu.draw_panel(&mut canvas, &res, None, true);
+                }
+                canvas.write_png(&out.join(format!("panel-{i}-{tab:?}{name}.png"))).unwrap();
+            }
         }
     }
 }
