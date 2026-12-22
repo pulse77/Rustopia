@@ -245,6 +245,9 @@ pub struct Session {
     pub(crate) planter: [u32; 3],
     /// The auction block's window.
     pub auction: Option<crate::auction::Window>,
+    pub auction_scroll: crate::auction_page::Scroll,
+    /// The auction search and the auction world's side panel.
+    pub auction_page: crate::auction_page::AuctionPage,
     /// 5.63 LevelTouchComponent+0xc8 / +0xd8: while the press is held, OnUpdate (14057f9a2)
     /// repeats the touch for at most 11 s; the reuse-delayed actions end it.
     hold_repeat: bool,
@@ -264,7 +267,7 @@ pub struct Session {
     // Conservative until recalculated after dispatch, cancellation or a world change.
     pending_bytes_upper_bound: usize,
     pub(super) next_activation: Duration,
-    clock: Duration,
+    pub(crate) clock: Duration,
     /// Client-side reach and pickup limits; defaults are native.
     pub interaction: super::diagnostics::InteractionTuning,
     /// Server reach modifiers in blocks [fist, everything else] from the local
@@ -385,6 +388,8 @@ impl Session {
             magic_compass_item: 0,
             planter: [0; 3],
             auction: None,
+            auction_scroll: Default::default(),
+            auction_page: Default::default(),
             hold_repeat: false,
             touch_pressed: false,
             last_tile_touched: None,
@@ -549,6 +554,13 @@ impl Session {
             return Ok(());
         }
         self.clock = now;
+        let (text, changed) = self.auction_page.tick(now, self.items.as_deref());
+        if let Some(text) = text {
+            self.outgoing.push_back(wire::text_packet(2, &text));
+        }
+        if changed {
+            self.scene_revision = self.scene_revision.wrapping_add(1);
+        }
         if let Some(crate::auction::Window::Bid(bid)) = &mut self.auction
             && bid.tick(now)
         {
@@ -1934,6 +1946,12 @@ impl Session {
             let now = self.avatars.visual_time;
             let touch = cfg!(any(target_os = "ios", target_os = "android"));
             let called = String::from_utf8_lossy(&name).into_owned();
+            let user = self.avatars.local().and_then(|p| p.user_id);
+            if let Err(e) =
+                self.auction_page.receive(&called, &slots[1..], self.clock, self.world.as_ref(), user)
+            {
+                self.log.event(format_args!("auction call ignored: {e}"));
+            }
             if let Some(line) = self.avatars.messages.receive(&called, &slots[1..], now, proto, touch) {
                 self.push_console_line(line);
             }
@@ -1965,6 +1983,12 @@ impl Session {
                         } else if player.country.as_deref() == Some("lg") {
                             player.set_country(b"us");
                         }
+                        let title = match &slots[2] {
+                            Some(Variant::String(text)) => text.as_slice(),
+                            _ => &[],
+                        };
+                        let proto = self.server.settings.as_ref().map_or(15, |s| s.proto);
+                        self.avatars.titles.set(net_id, title, proto, self.items.as_deref());
                     }
                     b"OnInvis" => {
                         let value = match slots[1] {
@@ -2308,6 +2332,9 @@ impl Session {
                 data
             };
             let id = self.avatars.spawn(data)?;
+            let proto = self.server.settings.as_ref().map_or(15, |s| s.proto);
+            let title = wire::field(data, b"titleIcon").unwrap_or_default();
+            self.avatars.titles.set(id, title, proto, self.items.as_deref());
             // Replacement spawns must not inherit callbacks queued for an old actor.
             self.pending.retain(|(_, target, _)| {
                 *target != id
@@ -2434,7 +2461,21 @@ impl Session {
             || self.auction.as_ref().is_some_and(|window| window.picking())
     }
     pub fn dialog_open(&self) -> bool {
-        self.dialog.is_some() || self.auction.is_some()
+        self.dialog.is_some() || self.auction.is_some() || self.auction_page.open()
+    }
+    /// A click in the auction search or on the auction buttons.
+    pub fn auction_page_click(&mut self, click: crate::auction_page::Click) {
+        use crate::auction_page::Do;
+        match self.auction_page.click(click, self.clock, self.world.as_ref()) {
+            Some(Do::Send(text)) => self.outgoing.push_back(wire::text_packet(2, &text)),
+            Some(Do::Join(name)) => {
+                if let Err(e) = self.join_world(&name) {
+                    self.interaction_hint = e;
+                }
+            }
+            None => {}
+        }
+        self.dialog_revision = self.dialog_revision.wrapping_add(1);
     }
     /// A click in the auction block's window. The price field's keyboard belongs to the caller.
     pub fn auction_click(&mut self, click: crate::auction_view::Click) {
@@ -3853,6 +3894,7 @@ impl Session {
         self.dialog = None;
         self.world = None;
         self.auction = None;
+        self.auction_page.enter_world(self.clock);
         self.spawn_position = None;
         self.trade = None;
         self.doors = Default::default();
@@ -3980,6 +4022,7 @@ impl Session {
         self.state = State::AwaitWorldSelect;
         self.world = None;
         self.auction = None;
+        self.auction_page.enter_world(self.clock);
         self.spawn_position = None;
         self.trade = None;
         self.doors = Default::default();

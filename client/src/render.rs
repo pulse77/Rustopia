@@ -108,6 +108,7 @@ pub enum Action {
     /// A button of `store_records`.
     StoreExtra(usize),
     Auction(crate::auction_view::Click),
+    AuctionPage(crate::auction_page::Click),
     /// Confirm the purchase popup.
     StoreBuy,
     StoreClosePopup,

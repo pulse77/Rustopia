@@ -52,7 +52,7 @@ const ITEM: f32 = 75.;
 
 /// Pixels per dp (RmlUIController): a 1024th of the width, no more than the monitor's own scale
 /// (`device`), and smaller still when the screen would be less than 420 dp high.
-fn unit(w: f32, h: f32, device: f32) -> f32 {
+pub(crate) fn unit(w: f32, h: f32, device: f32) -> f32 {
     let scale = (w / 1024.).min(device);
     if h < scale * 420. { h / 420. } else { scale }
 }
@@ -146,6 +146,7 @@ pub fn draw(
     window: &Window,
     scene: &Scene,
     device: f32,
+    scroll: &mut crate::auction_page::Scroll,
     mut draw_icon: impl FnMut(&mut Canvas, u16, Rect),
 ) -> Vec<(Rect, Click)> {
     let (w, h) = (c.width as f32, c.height as f32);
@@ -164,28 +165,36 @@ pub fn draw(
         icons: Vec::new(),
     };
     body(&mut page, window, scene);
-    // The contents decide the height. RmlUi scrolls past 85% of the screen; no text here is that
-    // long, so the window only stays on screen.
-    let height = page.y + PAD * s;
+    // The contents decide the height. RmlUi scrolls past 85% of the screen.
+    let full = page.y + PAD * s;
+    let height = full.min(h * 0.85);
+    scroll.fit(full, height);
     let panel = Rect { x, y: ((h - height) * 0.5).max(20. * s), w: outer, h: height };
     page.dry = false;
-    page.y = panel.y;
-    page.fill(Rect { x: 0., y: 0., w, h }, [0, 0, 0, 100]);
+    page.y = panel.y - scroll.at;
+    page.fill(Rect { x: 0., y: 0., w, h }, scroll.shade(scene.time));
     page.click(Rect { x: 0., y: 0., w, h }, Click::Nothing);
     page.fill(inset(panel, 3. * s), [39, 125, 159, 204]);
     if let Some(edge) = res.textures.get("game/gui_box_white.rttex") {
         crate::world_hud::frame(page.c, edge, panel, BORDER, s);
     }
+    let view = inset(panel, 5. * s);
+    page.c.clip = Some(view);
     body(&mut page, window, scene);
+    page.c.clip = None;
+    crate::auction_page::trim(&mut page.clicks, 1, view);
+    scroll.bar(page.c, view, s);
     let cross = Rect { x: panel.x + panel.w - 30. * s, y: panel.y - 15. * s, w: 45. * s, h: 45. * s };
     if let Some(texture) = res.textures.get("interface/cross.rttex") {
         page.c.texture(texture, cross, WHITE);
     }
     page.click(cross, Click::Close);
     let Page { c, clicks, icons, .. } = page;
+    c.clip = Some(view);
     for (id, r) in icons {
         draw_icon(c, id, r);
     }
+    c.clip = None;
     clicks
 }
 
@@ -369,7 +378,7 @@ mod tests {
         let mut c = Canvas::new(size[0], size[1]);
         let (items, config, texts) = (database(), Config::get(), Texts::get());
         let scene = Scene { items: &items, config, texts, unix: 100, time: 0., typing: true };
-        let list = draw(&mut c, res, window, &scene, 1., |_, _, _| {});
+        let list = draw(&mut c, res, window, &scene, 1., &mut Default::default(), |_, _, _| {});
         assert!(c.pixels.iter().any(|p| *p != 0));
         for (r, click) in &list {
             assert!(r.x >= -1. && r.x + r.w <= size[0] as f32 + 1., "{click:?} at {size:?}");

@@ -3326,6 +3326,7 @@ pub struct Players {
     pub visual_time: Duration,
     /// Timers, arrows and NPC lines the server asked for.
     pub messages: crate::server_messages::ServerMessages,
+    pub titles: crate::title_icons::TitleIcons,
     pub effects: crate::interaction_effects::InteractionEffects,
     pub battle: crate::battle::Battle,
     pub pet_battles: crate::pet_battle::PetBattles,
@@ -3345,6 +3346,7 @@ impl Default for Players {
             passage_frames: BTreeMap::new(),
             visual_time: Duration::ZERO,
             messages: Default::default(),
+            titles: Default::default(),
             effects: Default::default(),
             battle: Default::default(),
             pet_battles: Default::default(),

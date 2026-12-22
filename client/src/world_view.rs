@@ -2895,15 +2895,27 @@ impl WorldRenderer {
                     WHITE,
                 );
             }
+            let art = [&self.textures, &res.textures];
             c.label(
                 res,
                 name,
                 left + lead,
                 label[1],
                 height,
-                team.map_or(WHITE, crate::battle::team_color),
+                team.map(crate::battle::team_color)
+                    .or_else(|| players.titles.name_colour(player.net_id, players.visual_time))
+                    .unwrap_or(WHITE),
                 true,
             );
+            let place = crate::title_icons::Name {
+                x: left + lead,
+                y: label[1],
+                width: label_width,
+                height,
+                scale: height / res.normal.line_height as f32,
+            };
+            let (id, time) = (player.net_id, players.visual_time);
+            let moved = players.titles.draw(c, art, db, &res.normal, id, place, player.badges, time);
             // DrawPlayerNameLabel (5.63 `140506950`, Android `011762a4`): eIconState 1 blits
             // busy_chatting at y + 2*SinPulseByMS(2000), 2 blits busy_brb still. Both use
             // BlitScaledAnim frame (0,0), the camera scale, ALIGNMENT_UPPER_LEFT and rgba
@@ -2935,19 +2947,22 @@ impl WorldRenderer {
             {
                 let edge = height * 1.2;
                 let rect = Rect {
-                    x: left + lead + label_width + 5.,
+                    x: left + lead + moved + label_width + 5.,
                     y: label[1],
                     w: edge,
                     h: edge,
                 };
                 if rect.x < w && rect.x + edge > 0. && rect.y < h && rect.y + edge > 0. {
-                    c.blit(
-                        res.tex("game/tile_grid_overlay.rttex"),
-                        Rect { x: 64., y: 0., w: 32., h: 32. },
-                        rect,
-                        [255, 255, 255, wrench_marker_alpha(players.visual_time)],
-                        false,
-                    );
+                    let alpha = wrench_marker_alpha(time);
+                    if !players.titles.draw_wrench(c, art, db, id, rect, alpha) {
+                        c.blit(
+                            res.tex("game/tile_grid_overlay.rttex"),
+                            Rect { x: 64., y: 0., w: 32., h: 32. },
+                            rect,
+                            [255, 255, 255, alpha],
+                            false,
+                        );
+                    }
                     c.hits.push(Hit { rect, action: Action::WrenchPlayer(player.net_id) });
                 }
             }

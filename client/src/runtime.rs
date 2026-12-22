@@ -1218,6 +1218,11 @@ impl Client {
             }
             // The auction window handles its own clicks.
             Action::Auction(_) => {}
+            Action::AuctionPage(click) => {
+                if let Some(c) = &mut self.connection {
+                    c.session.auction_page_click(click);
+                }
+            }
             Action::StoreExtra(index) => {
                 use crate::store_records::{Click, Records};
                 let click = self.shop().map(|shop| shop.extra.click(index));
@@ -3312,9 +3317,43 @@ fn input(
         client.dirty = true;
         return;
     }
+    if client.connection.as_ref().is_some_and(|c| c.session.auction_page.open()) {
+        if !window.focused {
+            wheel.clear();
+            chars.clear();
+            return;
+        }
+        let hit = window.cursor_position().filter(|_| mouse.just_pressed(MouseButton::Left)).and_then(|p| {
+            client.dialog_pointer_blocked = true;
+            frame.canvas.hits.iter().rev().find(|h| h.rect.contains(p.x, p.y)).map(|h| h.action)
+        });
+        let session = &mut client.connection.as_mut().unwrap().session;
+        if let Some(Action::AuctionPage(click)) = hit {
+            session.auction_page_click(click);
+        }
+        if keys.just_pressed(KeyCode::Escape) {
+            session.auction_page.escape();
+        }
+        let now = session.clock;
+        for event in wheel.read() {
+            session.auction_page.wheel(event.y);
+        }
+        for event in chars.read().filter(|event| event.state.is_pressed()) {
+            match &event.logical_key {
+                _ if event.key_code == KeyCode::Backspace => session.auction_page.erase(now),
+                Key::Character(text) => session.auction_page.type_text(text, now),
+                Key::Space => session.auction_page.type_text(" ", now),
+                _ => {}
+            }
+        }
+        client.dirty = true;
+        return;
+    }
     if client.connection.as_ref().is_some_and(|c| c.session.auction.is_some()) {
         use crate::{auction::Window, auction_view::Click};
-        wheel.clear();
+        for event in wheel.read() {
+            client.connection.as_mut().unwrap().session.auction_scroll.wheel(event.y, 1.);
+        }
         if !window.focused {
             chars.clear();
             return;
@@ -4085,7 +4124,11 @@ fn draw(
                     connection.session.avatars.effects.native.add(0x2e, at, Default::default());
                 }
                 let media = &client.media_config;
-                client.resources.load_art(crate::server_messages::ARROW, &media.assets, &media.cache);
+                let titles = connection.session.avatars.titles.files();
+                let fixed = std::iter::once(crate::server_messages::ARROW).chain(crate::auction_page::ART);
+                for name in fixed.chain(titles.iter().map(String::as_str)) {
+                    client.resources.load_art(name, &media.assets, &media.cache);
+                }
                 let camera = client.world_renderer.draw_with_hud(
                     &mut frame.canvas,
                     &client.resources,
@@ -4139,7 +4182,36 @@ fn draw(
             }
         }
     }
-    if client.login_screen.is_none() && let Some(connection) = &client.connection {
+    let client = &mut *client;
+    if client.login_screen.is_none()
+        && let Some(connection) = &mut client.connection
+        && let Some(items) = &connection.session.items
+    {
+        let unix = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+        let scene = crate::auction_page::Scene {
+            items,
+            world: connection.session.world.as_ref(),
+            unix: unix.map_or(0, |time| time.as_secs() as i64),
+            time: now,
+            device: 1.,
+        };
+        let renderer = &client.world_renderer;
+        let mut icon = |c: &mut render::Canvas, id, rect| renderer.draw_item(c, items, id, rect);
+        let page = &mut connection.session.auction_page;
+        let canvas = &mut frame.canvas;
+        let clicks = if page.open() {
+            canvas.hits.clear();
+            page.draw_window(canvas, &client.resources, &scene, &mut icon)
+        } else if scene.world.is_some() && !client.hud.menu_open && !client.hud.chat_open {
+            page.draw_buttons(canvas, &client.resources, &scene, &mut icon)
+        } else {
+            Vec::new()
+        };
+        canvas.hits.extend(
+            clicks.into_iter().map(|(rect, click)| render::Hit { rect, action: Action::AuctionPage(click) }),
+        );
+    }
+    if client.login_screen.is_none() && let Some(connection) = &mut client.connection {
         if connection.session.picking_item() {
             frame.canvas.label(
                 &client.resources, "Select an item from your inventory  -  Esc to go back",
@@ -4157,7 +4229,7 @@ fn draw(
             };
             let canvas = &mut frame.canvas;
             canvas.hits.clear();
-            let clicks = crate::auction_view::draw(canvas, &client.resources, auction, &scene, 1., |c, id, rect| {
+            let clicks = crate::auction_view::draw(canvas, &client.resources, auction, &scene, 1., &mut connection.session.auction_scroll, |c, id, rect| {
                 client.world_renderer.draw_item(c, items, id, rect);
             });
             canvas.hits.extend(

@@ -609,6 +609,7 @@ impl Session {
                     _ if self.dialog_open() => {}
                     Route::Setup | Route::Bid => {
                         let user = self.avatars.local().and_then(|p| p.user_id);
+                        self.auction_scroll = Default::default();
                         self.auction = self.world.as_ref().and_then(|world| Window::open(name, world, user));
                         self.dialog_revision = self.dialog_revision.wrapping_add(1);
                     }

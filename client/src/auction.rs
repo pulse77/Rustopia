@@ -169,7 +169,7 @@ fn item_rect(r: Rect) -> Rect {
 // ---- Installed settings and texts ----------------------------------------------------------
 
 /// Reads a `GameData` file of the installed game; a downloaded one replaces it.
-fn installed(file: &str) -> Vec<String> {
+pub(crate) fn installed(file: &str) -> Vec<String> {
     let name = format!("GameData/{file}");
     crate::storage::game_files(&name).filter_map(|path| std::fs::read_to_string(path).ok()).collect()
 }
@@ -256,7 +256,7 @@ impl Texts {
 }
 
 /// `<String id="KEY">text</String>`.
-fn localized(xml: &str, key: &str) -> Option<String> {
+pub(crate) fn localized(xml: &str, key: &str) -> Option<String> {
     let start = xml.find(&format!("id=\"{key}\""))?;
     let text = xml[start..].split_once('>')?.1.split_once("</String>")?.0;
     let mut out = String::new();

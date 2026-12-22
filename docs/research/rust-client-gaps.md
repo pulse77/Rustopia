@@ -53,12 +53,25 @@ you find one, and delete it when it is fixed.
   cloud's clock resets. Missing: the Laser Light's beam, Gavle Goat, Firewood Cradle, Green Fountain
   and the other blocks whose particles need ParticleV2; the Electrical Power Cube's timer. Server
   note: our server ignores the placing of a Storm Cloud (7202, item action 126) without a message.
+- **Auction search and buttons** (`auction_page.rs`): the search page, the "Find Auction" button and
+  the auction world's side panel. Checked in 5.63: the texts for search, start, close and bid, the
+  30 s timeout, the 2 s between requests and the rest between bids. Read in 5.43 only: the sort
+  numbers, the first sort and the first page (-1). Seen only as a picture drawn from made-up data:
+  our server never sends `AuctionButton` or answers `auction_getpage` (server note). Our own choices:
+  every opening starts a new search, a changed search starts again at page -1, and an empty reply ends
+  the wait. Missing: the event panel's other buttons, the world lock plus button, touch scrolling
+  and the on-screen keyboard. The buttons may overlap our older screen layout.
+- **Title icons** (`title_icons.rs`): the picture beside a name, the legendary title's name colour and
+  the title's own wrench, read in 5.63 with unit tests; the `texture|x|y` form is 5.43 only. The live
+  5.59 capture has only titles without a picture. Missing: `BlendMode`, the super supporter's wrench
+  and the rainbow name.
 - **Server messages** (`server_messages.rs`): mission timer, boss health, storyline numbers, NPC
   lines and tutorial arrows were read in 5.63 and have unit tests only; our server sends none of
   them. Missing: arrow targets other than tiles, emoticons in NPC lines, closing the chat on
-  `OnShowDialogMessage`, `OnHideMenusRequest`, title icons (`NetAvatar::SetTitleIcon`, not read) and
+  `OnShowDialogMessage`, `OnHideMenusRequest`, and
   the captcha windows (read in 5.43 only: a slider puzzle or a maths dialog that the player solves).
-  Not examined: `OnAchievementCompleted`, `OnPartyUIUpdate`, `OnDailyRewardRequest`. Read in 5.43
+  Read, not ported: `OnPartyUIUpdate` (health bars of a dungeon party) and `OnDailyRewardRequest` (the
+  full Daily Reward screen); `OnAchievementCompleted` shows nothing. Read in 5.43
   only or assumed: arrow target codes and picture, NPC fade order.
 - **Special blocks** (`tile_extras_view.rs`): the Haunted Portrait, Doppelganger Projector, Demon
   Crystal and Undersea Mine were seen in the Rust client; the trap walls, playing cards, hidden block,
