@@ -2550,6 +2550,26 @@ impl Session {
                     _ => {}
                 }
             }
+            if std::mem::take(&mut player.extra.just_respawned)
+                && let Some(i) = player.extra.respawn_index
+                && world.tiles.get(i).is_some_and(|t| t.foreground == 0x18f8)
+            {
+                // CheckAddTransporterSpawnEffect 140b71680.
+                let width = world.width as usize;
+                let at = [(i % width) as f32 * 32. + 16., (i / width) as f32 * 32. + 32.];
+                self.avatars.effects.native.add(0xfe, at, Default::default());
+            }
+            let now_ms = now.as_millis() as u64;
+            let effects = &mut self.avatars.effects;
+            let mut shots = Vec::new();
+            if player.pose.interaction.as_mut().is_some_and(|a| !a.build && !std::mem::replace(&mut a.begun, true)) {
+                shots = crate::weapon_punch::begin(player, items, &mut effects.native.rand, now_ms);
+            }
+            shots.extend(crate::weapon_punch::update(player, &mut effects.native.rand, dt));
+            for crate::weapon_punch::Shot { kind, at, add } in shots {
+                let puff = crate::pets::Puff { kind, at, angle: add.angle, value: add.value, value2: add.value2 };
+                show_puff(effects, puff, add.hit);
+            }
             let jitter = self.avatars.effects.jitter();
             let bob = self
                 .avatars
@@ -2569,7 +2589,7 @@ impl Session {
                 self.social.details.get(&player.net_id).is_some_and(|d| d.flags_may_2019 & (1 << 4) != 0);
             let owner = crate::pets::Owner::of(player, no_fist_pet);
             for puff in player.pet.update(&owner, items, tick) {
-                show_puff(&mut self.avatars.effects, puff);
+                show_puff(&mut self.avatars.effects, puff, 0);
             }
             crate::hazards::process_center_tile(world, items, player, now, &mut self.tile_sounds);
             if let Some([x, y]) = player.contact_death.take() {
@@ -2729,7 +2749,7 @@ impl Session {
     }
     fn pet_battle_reply(&mut self, reply: crate::pet_battle::Reply, now: Duration) {
         for puff in reply.puffs {
-            show_puff(&mut self.avatars.effects, puff);
+            show_puff(&mut self.avatars.effects, puff, 0);
         }
         for (file, at) in reply.sounds {
             self.play_at(file, at);
@@ -2832,6 +2852,7 @@ impl Session {
             dt,
             &crate::particles::Scene {
                 player: &|id| actors.get(&id).map(|p| (p.center_point(), p.facing_left)),
+                hold: &|id| actors.get(&id).map(crate::weapon_punch::hold),
                 camera,
             },
         );
@@ -4268,12 +4289,12 @@ fn save_rejected_map(bytes: &[u8]) {
 }
 
 /// Shows a particle a pet or a pet battle made.
-fn show_puff(effects: &mut crate::interaction_effects::InteractionEffects, puff: crate::pets::Puff) {
+fn show_puff(effects: &mut crate::interaction_effects::InteractionEffects, puff: crate::pets::Puff, hit: i32) {
     let (angle, value, value2) = (puff.angle, puff.value, puff.value2);
     match puff.kind {
         1 => _ = effects.emit_native_particle_scaled(1, puff.at, 0., value),
         5 | 6 => effects.emit_emote(puff.kind, puff.at, angle, value),
-        kind => _ = effects.native.add(kind, puff.at, crate::particles::Add { angle, value, value2, hit: 0 }),
+        kind => _ = effects.native.add(kind, puff.at, crate::particles::Add { angle, value, value2, hit }),
     }
 }
 

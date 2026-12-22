@@ -36,12 +36,31 @@ you find one, and delete it when it is fixed.
     ItemRenderers XML are not drawn;
   - silkworm pets (class 0x15, `DrawSilkworm`) are not drawn;
   - the shadow-pet (0x7f) particle;
-  - the projectiles and flames pets make when their owner punches;
   - the UFO pet does not look up beds and chairs;
   - the 10th clothing value that 5.63 `Setup` (`14043fa40`) also checks is not read (its meaning
     is a hypothesis);
   - movement per class comes from the 5.43 bodies. In 5.63 only `Update`'s own logic and
     `RenderAPet`'s constants were compared; nothing was compared with the running original.
+- **Weapon punches:** `weapon_punch.rs` plays the sounds, shots, flames and arm poses. Still
+  missing:
+  - types whose effect is a `ParticleV2` emitter: 86, 89, 90, 94, 99, 106, 108, 121, the special
+    bows of type 4, 157, 168 and most types above 105, which get at most a pose and sound. 97
+    gets only the muzzle flash as well;
+  - the dance pose of the music punch (18);
+  - the pet's boxing arm for pet punch (7) in the world;
+  - particle 0x166;
+  - the Rayman, star fighter and transformation punches;
+  - particles 0x17b and 0x17c do not follow the local player;
+  - avatar scale is ignored for the muzzle position;
+  - the punch code reads the worn items, where 5.43 `UpdatePunch` reads the transmuted ones in
+    many places;
+  - items such as the speaking hats and shoes show no claw-slash sparks on the target;
+  - outside flames, the pet attacks briefly at the start for some punch types and not at all for
+    others, where 5.43 keeps it attacking for the first 0.2 s;
+  - pet flame types 206 and 229, and the arm of the eye beam with face item 0x20a2;
+  - the `OnPunchStart` constants were read from 5.43 and matched to the 5.63 case table by strings
+    and particle numbers, not compared float by float;
+  - not compared with the running original.
 - **Pet battles** ([pet-battles.md](pet-battles.md)): drawn and playable. Still missing:
   - silkworm pets (class 21, 9 battle pets) and 7 pets described by ItemRenderers XML (15278,
     15336, 15338, 15394, 15592, 15606, 16090) are not drawn;

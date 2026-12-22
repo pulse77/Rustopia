@@ -1289,8 +1289,8 @@ fn packet_17_schedules_a_particle_effect_from_header_fields() {
     // From server_data proto 44 the effect comes from the float at +0x24.
     let mut s = modern();
     s.options.server_proto = 44;
-    s.receive(&packet(7, 0, 301.9), Duration::ZERO).unwrap();
-    assert!(s.interaction_hint.contains("Particle effect 301"), "{}", s.interaction_hint);
+    s.receive(&packet(7, 0, 302.9), Duration::ZERO).unwrap();
+    assert!(s.interaction_hint.contains("Particle effect 302"), "{}", s.interaction_hint);
 }
 
 /// 5.63 packet 20 (140521790) zeroes the packet-45 flags and the jump charge.

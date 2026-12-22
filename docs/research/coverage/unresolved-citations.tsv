@@ -8,40 +8,40 @@ avatar.rs	247	-	5.63	0x140b7a180	FUN_140b79fe0
 avatar.rs	263	-	5.63	0x140b7a930	FUN_140b7a490
 avatar.rs	265	-	5.63	0x140b8b6c0	FUN_140b8b4d0
 avatar.rs	269	-	5.63	0x140b7bcd0	FUN_140b7bb10
-avatar.rs	333	set_country	2.994	0x1402468c8	FUN_1402468c8
-avatar.rs	335	apply_jump_flags	5.63	0x140521750	no function
-avatar.rs	336	apply_jump_flags	5.63	0x140517520	FUN_140517520
-avatar.rs	371	apply_character_state	unknown	0x141b14770	version not stated
-avatar.rs	371	apply_character_state	unknown	0x141b1477c	version not stated
-avatar.rs	733	paint_tint	unknown	0x140a6d3a0	version not stated
-avatar.rs	773	touch_tile	5.62	0x140b01f10	no 5.62 name map
-avatar.rs	773	touch_tile	5.62	0x140b02460	no 5.62 name map
-avatar.rs	858	touch_tile	unknown	0x14028e780	version not stated
-avatar.rs	887	stand_on	5.62	0x140b06b40	no 5.62 name map
-avatar.rs	926	knock_back	2.994	0x14024465c	FUN_14024465c
-avatar.rs	1071	step	5.63	0x140531c5f	no function
-avatar.rs	1073	step	5.63	0x140531b0a	no function
-avatar.rs	1117	step	5.63	0x140531b0a	no function
-avatar.rs	1127	step	5.63	0x1405319f0	no function
-avatar.rs	1136	step	5.63	0x140531b4e	no function
-avatar.rs	1501	process_jump	unknown	0x14024bec9	version not stated
-avatar.rs	1506	process_jump	unknown	0x1402451f4	version not stated
-avatar.rs	1516	process_jump	unknown	0x140244ee0	version not stated
-avatar.rs	3042	gravity_well_pull	unknown	0x14152ab24	version not stated
-avatar.rs	3050	gravity_well_pull	unknown	0x14152ab40	version not stated
-avatar.rs	3061	-	5.63	0x1415f15c0	no function
-avatar.rs	3064	-	5.63	0x140531a40	no function
-avatar.rs	3068	-	5.63	0x140517520	FUN_140517520
-avatar.rs	3105	process	5.63	0x1405176b4	FUN_140517520
-avatar.rs	3231	contact	unknown	0x14028e780	version not stated
+avatar.rs	364	set_country	2.994	0x1402468c8	FUN_1402468c8
+avatar.rs	366	apply_jump_flags	5.63	0x140521750	no function
+avatar.rs	367	apply_jump_flags	5.63	0x140517520	FUN_140517520
+avatar.rs	402	apply_character_state	unknown	0x141b14770	version not stated
+avatar.rs	402	apply_character_state	unknown	0x141b1477c	version not stated
+avatar.rs	765	paint_tint	unknown	0x140a6d3a0	version not stated
+avatar.rs	805	touch_tile	5.62	0x140b01f10	no 5.62 name map
+avatar.rs	805	touch_tile	5.62	0x140b02460	no 5.62 name map
+avatar.rs	890	touch_tile	unknown	0x14028e780	version not stated
+avatar.rs	919	stand_on	5.62	0x140b06b40	no 5.62 name map
+avatar.rs	958	knock_back	2.994	0x14024465c	FUN_14024465c
+avatar.rs	1103	step	5.63	0x140531c5f	no function
+avatar.rs	1105	step	5.63	0x140531b0a	no function
+avatar.rs	1149	step	5.63	0x140531b0a	no function
+avatar.rs	1159	step	5.63	0x1405319f0	no function
+avatar.rs	1168	step	5.63	0x140531b4e	no function
+avatar.rs	1533	process_jump	unknown	0x14024bec9	version not stated
+avatar.rs	1538	process_jump	unknown	0x1402451f4	version not stated
+avatar.rs	1548	process_jump	unknown	0x140244ee0	version not stated
+avatar.rs	3074	gravity_well_pull	unknown	0x14152ab24	version not stated
+avatar.rs	3082	gravity_well_pull	unknown	0x14152ab40	version not stated
+avatar.rs	3093	-	5.63	0x1415f15c0	no function
+avatar.rs	3096	-	5.63	0x140531a40	no function
+avatar.rs	3100	-	5.63	0x140517520	FUN_140517520
+avatar.rs	3137	process	5.63	0x1405176b4	FUN_140517520
+avatar.rs	3263	contact	unknown	0x14028e780	version not stated
 avatar_animation.rs	15	native	unknown	0x1400bec2c	version not stated
-avatar_animation.rs	124	update	unknown	0x1400aada0	version not stated
-avatar_animation.rs	145	update	unknown	0x1400abbd5	version not stated
-avatar_animation.rs	154	update	unknown	0x1400aada0	version not stated
-avatar_animation.rs	296	enter_walk	unknown	0x1400c4fb4	version not stated
-avatar_animation.rs	333	swim	unknown	0x1400bec2c	version not stated
-avatar_animation.rs	380	air	unknown	0x1400bf68c	version not stated
-avatar_animation.rs	410	approach_angle	unknown	0x14008bba4	version not stated
+avatar_animation.rs	127	update	unknown	0x1400aada0	version not stated
+avatar_animation.rs	148	update	unknown	0x1400abbd5	version not stated
+avatar_animation.rs	157	update	unknown	0x1400aada0	version not stated
+avatar_animation.rs	310	enter_walk	unknown	0x1400c4fb4	version not stated
+avatar_animation.rs	347	swim	unknown	0x1400bec2c	version not stated
+avatar_animation.rs	394	air	unknown	0x1400bf68c	version not stated
+avatar_animation.rs	424	approach_angle	unknown	0x14008bba4	version not stated
 avatar_movement_563_tests.rs	99	gravity_well_pull_strength_and_multipliers	unknown	0x14152ab24	version not stated
 avatar_movement_563_tests.rs	102	gravity_well_pull_strength_and_multipliers	unknown	0x14152ab40	version not stated
 avatar_render.rs	12	-	5.63	0x1415ef720	no function

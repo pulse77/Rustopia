@@ -123,7 +123,7 @@ pub(crate) fn tints(player: &Player) -> Tints {
     }
     let mut other = 0xffff_ffff;
     // 1403fd1e6: hair 1216 (0x4c0) greys the clothes.
-    if player.clothing[7] == 0x4c0 {
+    if player.looks()[7] == 0x4c0 {
         other = 0x8080_80ff;
     }
     // 1403fd23f: while the override lasts both colours move to it, fully for the first
@@ -190,13 +190,13 @@ fn outfit_layers<'a>(
     let skin = if shadow { black } else { color(tints.skin) };
     let other = tints.other;
     let tint = if shadow { black } else { color(other) };
-    let hand_id = player.clothing[5];
+    let hand_id = player.looks()[5];
     let punching = player.pose.interaction.as_ref().is_some_and(|a| !a.build);
     let building = player.pose.interaction.as_ref().is_some_and(|a| a.build);
 
     let mut result = Vec::with_capacity(16);
     let wearable = |slot: usize| {
-        let id = player.clothing[slot];
+        let id = player.looks()[slot];
         let item = worn(db, id)?;
         let asset = std::str::from_utf8(&item.texture).ok()?;
         let mut layer = Layer::base(asset, [32, 32], [center, bottom], 2, tint);
@@ -223,7 +223,7 @@ fn outfit_layers<'a>(
             // 5.63 FUN_1403fd040 (pants 14041a290, face item 1404102a0): effect 21 takes
             // the overlay colour of shirt id+1.
             if matches!(slot, 2 | 4) && effect == 21 && opaque(colour) {
-                if let Some(seed) = db.records.get(player.clothing[1] as usize + 1).filter(|s| s.id > 1) {
+                if let Some(seed) = db.records.get(player.looks()[1] as usize + 1).filter(|s| s.id > 1) {
                     colour = combine(seed.seed_overlay_color, colour);
                 }
             }
@@ -251,7 +251,7 @@ fn outfit_layers<'a>(
     // id+1's seed colour and a second frame (+1) in its overlay colour.
     let colorize = |result: &mut Vec<Layer<'a>>, slot: usize, layer: Option<Layer<'a>>| {
         let Some(mut layer) = layer else { return };
-        let id = player.clothing[slot] as usize;
+        let id = player.looks()[slot] as usize;
         let item = &db.records[id];
         let seed = db.records.get(id + 1);
         if shadow || !colorized(item.visual_effect) || !opaque(other) || seed.is_none() {
@@ -275,7 +275,7 @@ fn outfit_layers<'a>(
         let scale = arm.scale;
         let ordinary = arm.asset == "game/player_arm.rttex";
         result.push(arm);
-        let id = player.clothing[1] as usize;
+        let id = player.looks()[1] as usize;
         if shadow || !ordinary || id == 0 {
             return;
         }
@@ -307,7 +307,7 @@ fn outfit_layers<'a>(
             }
         }
     };
-    let shirt = worn(db, player.clothing[1]);
+    let shirt = worn(db, player.looks()[1]);
     // TILE_VISUAL_EFFECT_NO_ARMS (8): 5.63 Render `140403413` skips RenderFrontArm.
     let no_arms = shirt.is_some_and(|item| item.visual_effect == 8);
     result.extend(wearable(6));
@@ -320,7 +320,7 @@ fn outfit_layers<'a>(
     );
     arm.angle = (1. - 2. * f) * player.pose.angles[0];
     arm.pivot_offset = [0., 1.];
-    if let Some(action) = &player.pose.interaction {
+    if let Some(action) = player.pose.stretched() {
         arm.asset = "game/player_puncharm.rttex";
         arm.size = [20, 48];
         arm.cell = [9, 0];
@@ -328,7 +328,7 @@ fn outfit_layers<'a>(
         // Native special arm passes the absolute angle directly, unlike ordinary limbs.
         arm.angle = player.pose.angles[0];
     }
-    let shirt_overlay = |base: [u8; 4]| match (shadow, shirt.map(|s| s.material), db.records.get(player.clothing[1] as usize + 1)) {
+    let shirt_overlay = |base: [u8; 4]| match (shadow, shirt.map(|s| s.material), db.records.get(player.looks()[1] as usize + 1)) {
         (false, Some(2), Some(seed)) => color(combine(seed.seed_overlay_color, other)),
         _ => base,
     };
@@ -387,7 +387,7 @@ fn outfit_layers<'a>(
         2,
         skin,
     );
-    body.cell[0] = u32::from(player.clothing[1] != 0) | (u32::from(player.clothing[2] != 0) << 1);
+    body.cell[0] = u32::from(player.looks()[1] != 0) | (u32::from(player.looks()[2] != 0) << 1);
     result.push(body);
     for (i, bob) in [player.pose.bob[1], player.pose.bob[0]]
         .into_iter()
@@ -413,7 +413,7 @@ fn outfit_layers<'a>(
         leg.scale = [1., height];
         result.push(leg);
     }
-    let face_item = worn(db, player.clothing[4]);
+    let face_item = worn(db, player.looks()[4]);
     // 5.63 Render `140403599`: an UNDERFACE (13) face item is drawn before the face.
     let under_face = face_item.is_some_and(|item| item.visual_effect == 13);
     if under_face {
@@ -422,7 +422,7 @@ fn outfit_layers<'a>(
     let (mut expression, alternate) = player.pose.face_sheet(player.pose.clock);
     if !alternate && player.pose.mood.kind == 0 && emote != Some(Emote::Sleep) && player.pose.body_frame != 5 {
         // 1400e6794: these face items bring their own expression.
-        expression = match player.clothing[4] {
+        expression = match player.looks()[4] {
             1170 => 23,
             1336 => 24,
             2698 => 7,
@@ -471,7 +471,7 @@ fn outfit_layers<'a>(
     let push_shoes = |result: &mut Vec<Layer<'a>>| if let Some(mut shoe) = wearable(3) {
         // 5.43 RenderFoot AR:15344: the team shoes 1812..=1820 take the team's own pair.
         let team = player.extra.battle.team;
-        if (1812..=1820).contains(&player.clothing[3])
+        if (1812..=1820).contains(&player.looks()[3])
             && team != crate::battle::NO_TEAM
             && let Some(item) = db.records.get(1812 + 2 * team as usize)
         {
@@ -512,7 +512,7 @@ fn outfit_layers<'a>(
     // IsForeground (item flag 0x2000, 140c992b0), pants, foreground shoes, shirt, then the
     // chest item. Mount and vehicle shoe special cases are not reproduced.
     let in_front = |id: u16| db.records.get(id as usize).is_some_and(|item| id != 0 && item.flags & 0x2000 != 0);
-    let shoes_in_front = in_front(player.clothing[3]);
+    let shoes_in_front = in_front(player.looks()[3]);
     if !shoes_in_front {
         push_shoes(&mut result);
     }
@@ -524,7 +524,7 @@ fn outfit_layers<'a>(
     // Frontpack (5.63 `140414c60`, 5.43 RenderFrontpack 140a84e40): a back item with item
     // flag 0x2000 draws its next frame over the shirt. 0x2380 never does; the swaying
     // 0x7a6 (1958) variant is not reproduced.
-    let back = player.clothing[6];
+    let back = player.looks()[6];
     if in_front(back) && !matches!(back, 0x2380 | 0x7a6) {
         if let Some(mut front) = wearable(6) {
             front.cell[0] = db.records[back as usize].texture_x as u32 + 1;
@@ -533,17 +533,17 @@ fn outfit_layers<'a>(
     }
     // 5.63 Render `140403336`/`140403395`: the chest item goes before the face, hair and
     // hat group, or after the hat when it has item flag 0x2000.
-    let chest_in_front = in_front(player.clothing[8]);
+    let chest_in_front = in_front(player.looks()[8]);
     if !chest_in_front {
         result.extend(wearable(8));
     }
     // 5.63 Render 1340-1390: hair effects 15..17 put the face item above the hair, unless
     // the hair itself has flag 0x2000; a face item with flag 0x2000 goes above the hat.
-    let hair_over_face = worn(db, player.clothing[7])
-        .is_some_and(|item| matches!(item.visual_effect, 15..=17) && !in_front(player.clothing[7]));
+    let hair_over_face = worn(db, player.looks()[7])
+        .is_some_and(|item| matches!(item.visual_effect, 15..=17) && !in_front(player.looks()[7]));
     let face_order = if under_face {
         -1
-    } else if in_front(player.clothing[4]) {
+    } else if in_front(player.looks()[4]) {
         2
     } else {
         i32::from(hair_over_face)
@@ -642,7 +642,7 @@ fn carried_flag<'a>(result: &mut Vec<Layer<'a>>, player: &Player, db: &'a ItemDa
 /// punch (the hide list), surfboards, katana 0xa20, Mage's Orb 0x1ce0, spears, sniper and
 /// the item-specific stretch arms, and the random frames of 0x5cc and 0x237a.
 fn held_item<'a>(result: &mut Vec<Layer<'a>>, player: &Player, db: &'a ItemDatabase, held: HeldItem) {
-    let mut id = player.clothing[5];
+    let mut id = player.looks()[5];
     // 5.63 `140410ece`: hand item 3300 (0xce4) is never drawn in the hand.
     if id == 0xce4 {
         id = 0;

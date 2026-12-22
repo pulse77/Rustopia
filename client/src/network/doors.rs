@@ -430,14 +430,22 @@ impl Session {
         target: i32,
         value: &Option<Variant>,
     ) -> Result<(), String> {
-        if self.state != State::WorldLoaded || Some(target) != self.avatars.local_id {
+        if self.state != State::WorldLoaded {
             return Ok(());
         }
         let i = match value {
             Some(Variant::UInt(v)) => *v as usize,
             Some(Variant::Int(v)) if *v >= 0 => *v as usize,
+            _ if Some(target) != self.avatars.local_id => return Ok(()),
             _ => return Err("SetRespawnPos requires a tile index".into()),
         };
+        // Others only remember it, for the effect of their respawn.
+        if let Some(player) = self.avatars.actors.get_mut(&target) {
+            player.extra.respawn_index = Some(i);
+        }
+        if Some(target) != self.avatars.local_id {
+            return Ok(());
+        }
         if self.doors.checkpoint == Some(i) {
             return Ok(());
         }

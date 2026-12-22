@@ -89,7 +89,7 @@ fn frames_follow_the_delayed_step_and_the_punch() {
     assert_eq!(pet.look(&o, 0, false).frame, 4);
     // A flame punch to the left turns the pet and keeps it attacking.
     o.punch = Some(([900., 480.], 0.));
-    o.punch_type = 6;
+    pet.attack(0.1, Some([900., 480.]));
     pet.update(&o, &db, 0.017);
     let look = pet.look(&o, 0, false);
     assert_eq!((look.frame, look.left), (5, true));

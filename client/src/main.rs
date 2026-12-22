@@ -40,6 +40,7 @@ mod steam;
 mod store;
 mod storage;
 mod tile_visuals;
+mod weapon_punch;
 mod weather;
 mod world;
 mod world_hud;

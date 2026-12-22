@@ -115,6 +115,9 @@ pub struct HandAction {
     pub retracting: bool,
     pub scale: [f32; 2],
     pub emit_clock: f32,
+    /// Set once the punch has begun, by `weapon_punch::begin`.
+    pub begun: bool,
+    pub weapon: crate::weapon_punch::Weapon,
 }
 
 impl PlayerAnimation {
@@ -180,7 +183,17 @@ impl PlayerAnimation {
             retracting: false,
             scale: [0.01; 2],
             emit_clock: 0.,
+            begun: false,
+            weapon: Default::default(),
         });
+    }
+    /// The stretched fist of an ordinary punch, or the arm that builds.
+    pub fn stretched(&self) -> Option<&HandAction> {
+        self.interaction.as_ref().filter(|a| a.build || a.weapon.kind == 0)
+    }
+    pub(crate) fn end_hand(&mut self) {
+        self.interaction = None;
+        self.state = AnimationState::Idle;
     }
 
     /// Windows UpdatePunch1400b9764 / UpdateBuild1400bfb88, ordinary bare hands.
@@ -193,7 +206,8 @@ impl PlayerAnimation {
         dt: f32,
         jitter: [f32; 4],
     ) -> Vec<[f32; 2]> {
-        let Some(action) = &mut self.interaction else {
+        // `weapon_punch::update` moves the arms that hold a weapon.
+        let Some(action) = self.interaction.as_mut().filter(|a| a.build || a.weapon.kind == 0) else {
             return Vec::new();
         };
         let dt = dt.max(0.);

@@ -36,8 +36,16 @@ Added for [pet-battles.md](pet-battles.md): 0x09, 0x0a, 0x12, 0x16, 0x17, 0x19, 
 - The number kinds 0xab (hit), 0xac (heal), 0xad (critical) and 0xb5 (countdown) are simulated by
   the particle system and drawn as text by `pet_battle::draw_numbers`.
 
+## Weapons and respawn
+
+Added with `client/src/weapon_punch.rs`: the shots, flames, sparks and splashes of weapon punches
+and the transporter respawn beam (0xfe), 82 kinds in all. They also use `particles4.rttex`,
+`particles5.rttex`, `particles6.rttex` and `particles8.rttex`. Whips and yo-yos follow the arm
+that holds them.
+
 ## Not ported
 
+- 0x166, and 0x17b and 0x17c do not follow the local player.
 - 0x7f (shadow pet), and the column 14 art that 0x8b uses for torso items 0x149c and 0x22f0.
 - 0xbf and 0xd0 (paper airplanes), 0xdc, 0xc6, 0xef and 0xf0 (ghost machine).
 - The camera shake of 0x49, and the avatar-animation offset of 0x84 and 0x94.

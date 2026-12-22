@@ -15,7 +15,6 @@ pub(super) struct ActorDetails {
     roles: [u32; 3],
     billboard: Option<(u32, String, u32, u32)>,
     transform: Option<u32>,
-    links: String,
     last_equipped: Option<u32>,
     owner_friend: bool,
     /// OnChangeRoleIcon 140b79860 (NetAvatar::roleIcon) and OnChangeRoleSkin 140b79950
@@ -386,13 +385,17 @@ impl Session {
                     b"OnSetItemTransform" => detail.transform = Some(number(1)?),
                     b"OnClearItemTransforms" => {
                         detail.transform = None;
-                        detail.links.clear();
+                        if let Some(player) = self.avatars.actors.get_mut(&id) {
+                            player.extra.links.clear();
+                        }
                     }
                     _ => {
-                        detail.links = String::from_utf8_lossy(text(1)?)
-                            .chars()
-                            .take(512)
-                            .collect()
+                        // OnTransmutateLinkDataModified joins its five strings.
+                        let joined = (1..6).filter_map(|i| text(i).ok()).collect::<Vec<_>>().concat();
+                        if let Some(player) = self.avatars.actors.get_mut(&id) {
+                            player.extra.links = crate::avatar::parse_links(&String::from_utf8_lossy(&joined));
+                            self.scene_revision = self.scene_revision.wrapping_add(1);
+                        }
                     }
                 }
             }

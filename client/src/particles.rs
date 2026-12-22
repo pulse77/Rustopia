@@ -11,14 +11,20 @@ use crate::{
 use std::collections::HashMap;
 
 const SHEET: &str = "game/particles.rttex";
-const SHEET2: &str = "game/particles2.rttex";
 const LIMIT: usize = 512;
 
 /// The item sheets the two leaf bombs are drawn from: (type, item, cell).
 const BOMB_CELLS: [(i32, u16, [u32; 2]); 2] = [(0x5c, 0x722, [7, 5]), (0xe3, 0xaae, [9, 2])];
 /// Textures these particles need beside the main sheet.
-pub const ASSETS: [&str; 1] = [SHEET2];
-pub const ITEMS: [u16; 7] = [0x722, 0xaae, 0x106, 2, 0x3e2, 0xf2, 0x4d6];
+pub const ASSETS: [&str; 5] = [
+    "game/particles2.rttex",
+    "game/particles4.rttex",
+    "game/particles5.rttex",
+    "game/particles6.rttex",
+    "game/particles8.rttex",
+];
+pub const ITEMS: [u16; 11] =
+    [0x722, 0xaae, 0x106, 2, 0x3e2, 0xf2, 0x4d6, 0x101e, 0x104a, 0x10b6, 0x17de];
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Particle {
@@ -51,15 +57,26 @@ pub struct Add {
 pub struct Scene<'a> {
     /// Centre and facing of a player by net ID.
     pub player: &'a dyn Fn(i32) -> Option<([f32; 2], bool)>,
+    /// What a player holds, for whips and yo-yos.
+    pub hold: &'a dyn Fn(i32) -> Option<Hold>,
     /// Width and height of the camera in world pixels.
     pub camera: [f32; 2],
+}
 
+/// The end of a player's arm.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Hold {
+    /// `GetHandSpot`.
+    pub spot: [f32; 2],
+    /// The shoulder and 8 px along the arm, where a yo-yo's string is tied.
+    pub string: [f32; 2],
+    pub item: u16,
 }
 
 #[derive(Clone, Debug)]
 pub struct Particles {
     slots: Vec<Option<Particle>>,
-    rand: Rand,
+    pub(crate) rand: Rand,
     pub sounds: Vec<(&'static str, [f32; 2])>,
     /// Milliseconds, for the sine pulses.
     clock: f64,
@@ -82,7 +99,11 @@ fn direction(degrees: f32) -> [f32; 2] {
 }
 /// The spray of flames and shots: within five degrees of the aim and 20 px/s of the speed.
 fn thrown(rand: &mut Rand, arg: Add) -> [f32; 2] {
-    let aim = direction(arg.angle + rand.float(-5., 5.));
+    let angle = arg.angle + rand.float(-5., 5.);
+    sprayed(rand, Add { angle, ..arg })
+}
+fn sprayed(rand: &mut Rand, arg: Add) -> [f32; 2] {
+    let aim = direction(arg.angle);
     let push = if arg.value == -1. { 0. } else { arg.value / 0.2 };
     aim.map(|v| rand.float(-20., 20.) + v * push)
 }
@@ -117,10 +138,21 @@ const SINGLE: &[i32] = &[
     9, 0xa, 0x12, 0x16, 0x17, 0x19, 0x1a, 0x34, 0x37, 0x39, 0x3b, 0x3c, 0x3d, 0x3f, 0x44, 0x46, 0x4f, 0x51, 0x55,
     0x57, 0x59, 0x5e, 0x63, 0x64, 0x66, 0x67, 0x6a, 0x6d, 0x6e, 0x73, 0x7a, 0x80, 0x86, 0x89, 0x8b, 0x8d, 0x8f, 0x93,
     0x9b, 0x9c, 0x9d, 0xa3, 0xa5, 0xab, 0xac, 0xad, 0xae, 0xaf, 0xb0, 0xb1, 0xb2, 0xb3, 0xb4, 0xb5, 0xb6, 0xb7, 0xb8,
-    0xb9, 0xba, 0xbb, 0xbc, 0xbd, 0xbe, 0xc4, 0xc7, 0xd3, 0xe6, 0xed,
+    0xb9, 0xba, 0xbb, 0xbc, 0xbd, 0xbe, 0xc4, 0xc7, 0xd3, 0xe6, 0xed, //
+    // Weapons.
+    3, 8, 0xc, 0xf, 0x10, 0x15, 0x1e, 0x1f, 0x35, 0x3e, 0x40, 0x47, 0x4d, 0x54, 0x56, 0x68, 0x69, 0x70, 0x78, 0x79,
+    0x7b, 0x81, 0x83, 0x85, 0x8a, 0x8e, 0x90, 0x91, 0x92, 0x9e, 0x9f, 0xa0, 0xa1, 0xa4, 0xa6, 0xaa, 0xc0, 0xc8, 0xc9,
+    0xca, 0xcb, 0xcf, 0xd1, 0xd2, 0xd9, 0xda, 0xe2, 0xe5, 0xf1, 0xf3, 0xf6, 0xfa, 0xfb, 0xfc, 0x103, 0x104, 0x10a,
+    0x113, 0x115, 0x116, 0x117, 0x122, 0x12a, 0x12b, 0x12d, 0x143, 0x144, 0x14d, 0x153, 0x158, 0x15b, 0x16a, 0x170,
+    0x17b, 0x17c, 0x17d, 0x17f, 0x182, 0x187, 0x188, 0x189, //
+    0xfe,
 ];
 /// Beams stretch from their start to the target; the particle's middle is what is drawn.
-const BEAMS: [i32; 8] = [0xa, 0x34, 0x3d, 0x3f, 0x67, 0x6d, 0x6e, 0x8b];
+const BEAMS: [i32; 16] =
+    [0xa, 0x34, 0x3d, 0x3f, 0x67, 0x6d, 0x6e, 0x8b, 0x81, 0x83, 0xc0, 0xf6, 0xfb, 0x12a, 0x14d, 0x17c];
+/// The hand items that recolour a whip and a neutron beam.
+const CRACKER_WHIP: u16 = 0x178a;
+const DOOM_CANNON: u16 = 0x17c6;
 /// The numbers a battle shows: hit, heal, critical hit and countdown.
 pub const NUMBERS: [i32; 4] = [0xab, 0xac, 0xad, 0xb5];
 
@@ -435,11 +467,18 @@ impl Particles {
                 p.value2 = 1.;
                 p.angle = rand.float(0., 360.);
             }
-            0x2b | 0x37 | 0x39 | 0x44 | 0x5e | 0xed => {
-                let spins = matches!(kind, 0x39 | 0x44);
-                p.angle = if spins { rand.float(0., 360.) } else { 0. };
-                if kind == 0x44 {
-                    p.frame = rand.int(0, 4);
+            0x2b | 0x37 | 0x39 | 0x44 | 0x5e | 0xed | 0x8e | 0x12d | 0xf3 | 0x103 | 0x113 | 0x15b | 0x182 => {
+                p.angle = match kind {
+                    0x39 | 0x44 | 0x8e | 0x12d => rand.float(0., 360.),
+                    0xf3 | 0x15b => arg.angle,
+                    _ => 0.,
+                };
+                match kind {
+                    0x44 => p.frame = rand.int(0, 4),
+                    0x15b => p.frame = rand.int(0, 3),
+                    // The horns that breathe it.
+                    0x113 => p.frame = arg.value2 as i32,
+                    _ => {}
                 }
                 p.vel = thrown(rand, arg);
                 p.value = 0.1;
@@ -616,11 +655,182 @@ impl Particles {
                 p.value2 = 1.;
                 speed = Some(60.);
             }
-            0xa | 0x34 | 0x3d | 0x3f | 0x67 | 0x6d | 0x6e | 0x8b => {
+            0xa | 0x34 | 0x3d | 0x3f | 0x67 | 0x6d | 0x6e | 0x8b | 0x81 | 0x83 | 0xf6 | 0xfb | 0x12a => {
                 p.life = 0.2;
                 p.value = arg.value / 32.;
                 p.value2 = 1.;
                 p.frame = rand.int(0, 4);
+            }
+            0xc0 | 0x14d => {
+                p.life = 0.5;
+                p.value = arg.value / 32.;
+                p.value2 = 1.;
+                if kind == 0xc0 {
+                    p.frame = rand.int(0, 8);
+                } else {
+                    p.value *= rand.int(1, 4) as f32;
+                }
+            }
+            // Both wait 100 ms, counted in `frame`.
+            0x17c => {
+                p.life = 0.2;
+                p.value = arg.value / 32.;
+                p.value2 = 1.;
+                p.frame = 100;
+            }
+            0x17d => {
+                p.life = 0.3;
+                p.angle = rand.float(0., 360.);
+                p.frame = 100;
+            }
+            0xfe => {
+                p.life = 1.;
+                p.value = 1.;
+                p.value2 = 1.;
+            }
+            0xfc => {
+                p.life = 0.3;
+                p.angle = rand.float(0., 360.);
+            }
+            0x17b => p.life = 0.5,
+            3 => {
+                p.angle = 0.;
+                p.vel[1] = -20.;
+                (p.life, p.value) = if arg.value == 1. { (2., 0.2) } else { (7.5, 0.75) };
+            }
+            8 => {
+                p.life = 2.5;
+                p.angle = 0.;
+                p.value = if arg.value == 1. { 0.2 } else { 0.05 };
+                // It sways about where it started.
+                p.value2 = at[0];
+                p.vel[0] = rand.float(-10., 10.);
+            }
+            0xc | 0x68 => {
+                p.life = 0.25;
+                p.value2 = 1.;
+                p.value = if kind == 0xc { 0. } else { 1. };
+                speed = Some(arg.value * 4.);
+            }
+            0x10 => {
+                p.life = 0.1;
+                p.value = 1.;
+            }
+            0x15 | 0x85 | 0xc9 => {
+                p.life = 0.25;
+                p.value2 = 1.;
+                p.value = rand.float(0., 0.1);
+                speed = Some(arg.value * 4.);
+            }
+            0x1e => {
+                p.life = 0.5;
+                p.value2 = 1.;
+                speed = Some(arg.value * 4.);
+            }
+            0x1f | 0x17f => {
+                p.life = 2.;
+                p.value = 0.;
+                p.value2 = 1.;
+                p.vel = [rand.float(-2., 2.), -10.];
+                p.frame = rand.int(0, 2);
+            }
+            0x35 | 0x3e => {
+                p.life = 0.5;
+                p.value = 1.;
+                p.value2 = rand.float(0.4, 1.);
+                if arg.value != 0. {
+                    p.value2 += arg.value;
+                    p.vel = direction(arg.angle).map(|v| v * 60.);
+                }
+                p.angle = rand.float(0., 360.);
+            }
+            0x40 | 0x69 | 0x79 | 0x7b | 0x8a | 0x9f | 0x10a => {
+                p.life = 0.25;
+                p.vel = direction(arg.angle).map(|v| v * arg.value * 4.);
+                p.value = match kind {
+                    0x69 => 0.2,
+                    0x8a => 1.,
+                    _ => 0.,
+                };
+                p.value2 = 1.;
+                p.angle = rand.float(0., 360.);
+            }
+            0x47 | 0x143 => {
+                p.angle = (arg.angle + rand.float(-5., 5.)).rem_euclid(360.);
+                p.vel = sprayed(rand, Add { angle: p.angle, ..arg });
+                p.value = 1.;
+                p.value2 = 1.;
+                p.life = 0.4;
+            }
+            0x144 => {
+                p.life = arg.value;
+                p.value = 1.;
+                p.value2 = rand.float(-90., 90.);
+                p.angle = rand.float(-90., 90.);
+                p.vel = [rand.float(-20., 20.), rand.float(-150., -100.)];
+            }
+            0x4d => {
+                p.life = 0.5;
+                p.value = 1.;
+                p.value2 = 1.;
+            }
+            // Its target comes in the angle and the value.
+            0x54 => {
+                p.life = 0.4;
+                p.vel = [0., -200.];
+                p.angle = 270.;
+                p.value = arg.angle;
+                p.value2 = arg.value;
+                p.start[0] = 0.01;
+            }
+            0x56 => {
+                p.value = 0.;
+                p.frame = arg.value as i32;
+                p.life = rand.float(0.25, 0.5);
+            }
+            0xa4 | 0xa6 | 0x153 => {
+                p.life = 0.5;
+                p.vel = direction(arg.angle).map(|v| v * 200.);
+                p.angle = rand.float(0., 360.);
+                p.value = arg.angle;
+                p.value2 = arg.value;
+                p.frame = [0x04ca_eeff, 0xed79_edffu32 as i32, 0x4061_f2ff][rand.int(0, 3) as usize];
+            }
+            0x70 | 0xca | 0x187..=0x189 => {
+                p.vel = direction(arg.angle).map(|v| v * arg.value);
+                p.angle = rand.float(0., 360.);
+                p.value = 2.;
+            }
+            0x78 => {
+                p.life = 0.5;
+                p.vel = direction(arg.angle).map(|v| v * 40.);
+                p.value = 1.;
+                p.value2 = 1.;
+                p.angle = rand.float(0., 360.);
+            }
+            0xcf => {
+                p.life = 0.125;
+                p.vel = direction(arg.angle).map(|v| v * arg.value * 8.);
+                p.angle = 0.;
+                (p.value, p.value2) = (at[0], at[1]);
+            }
+            0xd2 => {
+                p.life = 0.5;
+                p.vel = direction(arg.angle).map(|v| v * arg.value);
+                p.angle = rand.float(0., 360.);
+                p.value2 = rand.float(-1080., 1080.);
+                p.value = 1.;
+            }
+            0xe2 => {
+                p.life = 0.25;
+                p.value = arg.value / 32.;
+                p.value2 = 0.2;
+                p.frame = rand.int(0, 15);
+            }
+            0xe5 => {
+                p.life = 0.2;
+                p.value = 1.;
+                p.value2 = 1.;
             }
             0x12 | 0x66 => {
                 p.angle = rand.float(0., 360.);
@@ -724,12 +934,17 @@ impl Particles {
                 p.value2 = 1.;
                 speed = Some(arg.value);
             }
-            0x89 | 0x8f | 0x93 | 0x9b | 0x9c | 0xae | 0xb8 | 0xbb | 0xbc | 0xbe => {
+            0x89 | 0x8f..=0x93 | 0x9b | 0x9c | 0xae | 0xb8 | 0xbb | 0xbc | 0xbe | 0xf | 0x9e | 0xa0 | 0xa1 | 0xaa
+            | 0xc8 | 0xcb | 0xd1 | 0xd9 | 0xda | 0xf1 | 0xfa | 0x104 | 0x115..=0x117 | 0x122 | 0x12b | 0x158 | 0x16a
+            | 0x170 => {
                 p.frame = i32::from(matches!(kind, 0x9c | 0xbc));
+                if kind == 0x12b {
+                    p.value2 = rand.int(0, 3) as f32;
+                }
                 p.life = 0.25;
                 p.value = 1.;
                 p.vel = direction(arg.angle).map(|v| v * arg.value * 4.);
-                if matches!(kind, 0x8f | 0x93 | 0xb8) {
+                if matches!(kind, 0x8f | 0x91..=0x93 | 0xb8 | 0xd1 | 0xd9) {
                     p.angle = rand.float(0., 360.);
                 }
             }
@@ -862,6 +1077,11 @@ impl Particles {
             0x14 => p.frame >= 1,
             0xd5 => p.value > 0.,
             0xcd => p.frame < 0, // the hit has not landed yet
+            0x17c | 0x17d if p.frame > 0 => {
+                p.frame -= (dt * 1000.) as i32;
+                return true;
+            }
+            0x1e | 0xcf => p.frame == 1,
             kind => kind == 0x1c,
         };
         if !waits {
@@ -988,8 +1208,8 @@ impl Particles {
                     return false;
                 }
             }
-            0x2b | 0x37 | 0x39 | 0x44 | 0x5e | 0xed => {
-                if matches!(p.kind, 0x39 | 0x44) {
+            0x2b | 0x37 | 0x39 | 0x44 | 0x5e | 0xed | 0x8e | 0x12d | 0xf3 | 0x103 | 0x113 | 0x182 => {
+                if matches!(p.kind, 0x39 | 0x44 | 0x8e | 0x12d) {
                     p.angle += dt * 720.;
                 }
                 p.value += dt * 5.;
@@ -1212,9 +1432,260 @@ impl Particles {
                 p.value2 -= dt;
                 p.vel = p.vel.map(|v| v * (1. - dt));
             }
-            0xa | 0x34 | 0x3d | 0x3f | 0x67 | 0x6d | 0x6e | 0x8b => {
+            0xa | 0x34 | 0x3d | 0x3f | 0x67 | 0x6d | 0x6e | 0x8b | 0x81 | 0x83 | 0xf6 | 0xfb | 0x12a => {
                 p.value2 -= dt * 5.;
                 p.frame = self.rand.int(0, 4);
+            }
+            0x17c => p.value2 -= dt * 5.,
+            // A transporter's beam shoots up, fades, and comes back.
+            0xfe => {
+                let far = (p.life - 0.5).abs() * 2.;
+                let early = p.life > 0.5;
+                p.value = if early { far * 3. } else { far };
+                p.value2 = if early { 1. - far } else { (1. - far) * 0.8 + 0.2 };
+            }
+            0xc0 | 0x14d => {
+                p.value2 -= dt * 2.;
+                if p.kind == 0xc0 {
+                    p.start[0] = (scene.hold)(p.hit).map_or(0., |h| f32::from(h.item));
+                }
+                if p.value2 < 0. {
+                    return false;
+                }
+            }
+            0xe5 => {
+                p.value2 -= dt * 5.;
+                // The bolt is as wide as this, new every frame.
+                p.value = if p.value2 > 0.1 { self.rand.float(0.1, p.value2 * 2.) } else { 0.1 };
+            }
+            0xfc | 0x17b | 0x17d => {
+                if p.kind != 0x17b {
+                    p.angle += dt * 360.;
+                }
+                p.value -= dt * 6.;
+                if p.value < 0. {
+                    return false;
+                }
+            }
+            0x15b => {
+                p.value += dt * 5.;
+                if p.life < 0.2 {
+                    p.vel = [0., -60.];
+                    p.value2 -= dt * 5.;
+                    if p.value2 < 0. {
+                        return false;
+                    }
+                }
+            }
+            3 => {
+                p.value -= dt * 0.1;
+                p.value2 = (p.value2 + dt) % 0.5;
+                if p.value <= 0. {
+                    return false;
+                }
+            }
+            8 => {
+                p.value += dt * 0.15;
+                p.vel[1] -= dt * 20.;
+                p.vel[0] += if p.value2 <= p.pos[0] { -dt * 12. } else { dt * 12. };
+            }
+            0xc => {
+                p.value2 -= dt;
+                if p.value2 < 0.1 {
+                    return false;
+                }
+            }
+            0x10 => p.value -= dt * 10.,
+            0x68 => p.value -= dt * 2.,
+            // The fire arrow leaves a trail.
+            0xc9 => {
+                p.value += dt;
+                if p.value >= 0.1 {
+                    p.value -= self.rand.float(0.01, 0.1);
+                    children.push((2, p.pos, Add { value: 1., ..Add::default() }));
+                }
+            }
+            0x1e if p.life <= 0.25 => {
+                p.vel = [0.; 2];
+                p.frame = 1;
+                p.value2 -= dt * 4.;
+                p.angle = self.rand.float(0., 360.);
+            }
+            0x1f | 0x17f => {
+                p.value2 -= dt / 1.5;
+                if p.value2 < 0.2 {
+                    return false;
+                }
+                p.vel[0] += p.value * dt;
+                p.vel[1] -= dt * 10.;
+                p.value = (p.value + self.rand.float(-20., 20.) * dt).clamp(-20., 20.);
+                p.frame = self.rand.int(0, 2);
+            }
+            0x35 | 0x3e => {
+                p.angle += dt * 720.;
+                p.value -= dt * 2.;
+                p.value2 -= dt;
+                p.vel[1] += dt * 60.;
+                if p.value < 0. || p.value2 < 0. {
+                    return false;
+                }
+            }
+            0x40 | 0x9f => p.angle = (p.angle + if p.vel[0] > 0. { dt * 720. } else { -dt * 720. }).rem_euclid(360.),
+            0x79 | 0x7b | 0x10a => {
+                p.angle = (p.angle + if p.vel[0] > 0. { dt * 1440. } else { -dt * 1440. }).rem_euclid(360.);
+            }
+            0x69 => {
+                p.angle += dt * 720.;
+                p.value += dt * 2.;
+                if p.life <= 0. {
+                    children.push((3, p.pos, Add { value: 1., ..Add::default() }));
+                }
+            }
+            0x8a => {
+                p.angle += dt * 720.;
+                p.value -= dt * 3.;
+                if p.value < 0. {
+                    return false;
+                }
+            }
+            // Water and straw break up where they land.
+            0x47 | 0x143 if p.life < 0.2 => {
+                let (kind, arg) = if p.kind == 0x47 {
+                    (0x23, Add { angle: self.rand.float(0., 360.), ..Add::default() })
+                } else {
+                    (0x144, Add { value: 1.5, ..Add::default() })
+                };
+                *p = self.init(kind, p.pos, arg);
+            }
+            0x144 => {
+                p.angle += p.value2 * dt;
+                if p.angle.abs() > 90. {
+                    if p.angle * p.value2 > 0. {
+                        p.value2 = 0.;
+                    }
+                    p.angle = p.angle.clamp(-90., 90.);
+                }
+                p.value2 += if p.angle < 0. { dt * 160. } else { -dt * 160. };
+                p.value2 += self.rand.float(-dt * 20., dt * 20.);
+                if p.vel[0].abs() > 40. {
+                    toward(&mut p.vel[0], 0., dt * scene.camera[0] * 0.5);
+                }
+                if p.vel[1] < 0. {
+                    toward(&mut p.vel[1], 0., dt * scene.camera[0] * 0.5);
+                }
+                p.vel[0] += self.rand.float(-dt * 30., dt * 30.);
+                p.vel[1] += dt * 5.;
+            }
+            0x4d if p.life < 0.5 => {
+                p.value2 -= dt * 2.;
+                if p.value2 <= 0. {
+                    return false;
+                }
+            }
+            0x54 => {
+                p.start[0] -= dt;
+                if p.start[0] <= 0. {
+                    p.start[0] += 0.05;
+                    children.push((0x55, p.pos, Add::default()));
+                }
+                self.home(p, dt * 720.);
+                if p.life < 0.1 {
+                    p.pos = [p.value, p.value2];
+                    self.sound("audio/boom.wav", p.pos);
+                    for _ in 0..2 {
+                        let angle = self.rand.float(0., 360.);
+                        let at = self.spread(p.pos, 6., 6.);
+                        children.push((0x56, at, Add { angle, value: 2., ..Add::default() }));
+                    }
+                    return false;
+                }
+            }
+            // An explosion sets off the next one nearby.
+            0x56 => {
+                p.value += dt * 5.;
+                if p.life < 0.2 && p.value2 < 1. && p.frame >= 1 {
+                    p.value2 = 2.;
+                    let step = self.rand.float(8., 20.);
+                    let aim = direction(p.angle);
+                    let at = [p.pos[0] + aim[0] * step, p.pos[1] + aim[1] * step];
+                    p.angle += self.rand.float(-20., 20.);
+                    match self.rand.int(0, 4) {
+                        0 => self.sound("audio/firework1.wav", at),
+                        1 => self.sound("audio/firework2.wav", at),
+                        _ => {}
+                    }
+                    children.push((0x56, at, Add { angle: p.angle, value: (p.frame - 1) as f32, ..Add::default() }));
+                }
+            }
+            0xa4 | 0xa6 | 0x153 => {
+                self.home(p, dt * 540.);
+                if p.life <= 0. {
+                    match p.kind {
+                        0xa6 => children.push((0x14, p.pos, Add { angle: p.angle, ..Add::default() })),
+                        // The snake bites and stays for a moment.
+                        0xa4 => {
+                            let bite = [p.value, p.value2];
+                            *p = self.init(0xa5, bite, Add { angle: p.angle, ..Add::default() });
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            0x70 | 0xca | 0x187..=0x189 => {
+                p.angle = (p.angle - dt * 720.).rem_euclid(360.);
+                if p.life > 0.01 {
+                    p.value = self.rand.float(0.01, p.life * 0.5);
+                }
+            }
+            0x78 => {
+                p.value -= dt * 2.;
+                p.angle += dt * 360.;
+            }
+            0x9e | 0xcb | 0xda | 0x158 | 0x16a => {
+                if p.kind != 0xda || p.frame == 0 {
+                    let turn = if p.vel[0] < 0. { -1280. } else { 1280. };
+                    p.angle = (p.angle + dt * turn).rem_euclid(360.);
+                }
+                if p.frame == 0 && p.life <= 0. && !matches!(p.kind, 0x158 | 0x16a) {
+                    p.frame = 1;
+                    // The wheel and the knife stick where they hit.
+                    let keeps = if matches!(p.kind, 0xcb | 0xda) { 0. } else { 0.25 };
+                    p.vel = p.vel.map(|v| v * keeps);
+                    p.life = 1.;
+                }
+                if p.frame == 1 {
+                    p.value -= dt * 2.;
+                    if p.value <= 0. {
+                        return false;
+                    }
+                }
+            }
+            0xcf => {
+                let Some(hold) = (scene.hold)(p.hit) else { return false };
+                (p.value, p.value2) = (hold.string[0], hold.string[1]);
+                if p.frame == 0 {
+                    if p.life <= 0. {
+                        p.frame = 1;
+                        p.life = 0.125;
+                        p.start = p.pos;
+                    }
+                } else {
+                    let Some((home, _)) = (scene.player)(p.hit) else { return false };
+                    let back = (1. - p.life * 8.).clamp(0., 1.);
+                    p.pos = std::array::from_fn(|i| home[i] * back + p.start[i] * (1. - back));
+                }
+            }
+            0xd2 => {
+                p.vel[1] += dt * 150.;
+                p.angle += p.value2 * dt;
+                p.value -= dt * 2.;
+            }
+            0xe2 => {
+                let Some(hold) = (scene.hold)(p.hit) else { return false };
+                p.pos = [hold.spot[0], hold.spot[1] + 2.];
+                p.value2 = ((0.35 - p.life) * p.value / 0.35).max(0.25);
+                p.start[0] = f32::from(hold.item);
+                p.frame += 1;
             }
             0x12 | 0x66 => {
                 p.angle = (p.angle - dt * 720.).rem_euclid(360.);
@@ -1336,9 +1807,13 @@ impl Particles {
                 p.value2 -= dt * 4.;
             }
             // The pineapple and the slimes splash where they land.
-            0x89 | 0x9b | 0x9c if p.life <= 0. => {
+            0x89 | 0x9b | 0x9c | 0x104 | 0x122 | 0x12b if p.life <= 0. => {
                 let pineapple = p.kind == 0x89;
-                p.kind = if pineapple { 0x8d } else { 0x9d };
+                p.kind = match p.kind {
+                    0x89 => 0x8d,
+                    0x9b | 0x9c => 0x9d,
+                    kind => kind + 1,
+                };
                 p.life = 0.5;
                 p.value = if pineapple { 0.5 } else { 1. };
                 p.value2 = 1.;
@@ -1346,7 +1821,7 @@ impl Particles {
                 p.vel = [0., if pineapple { 0. } else { 20. }];
                 self.sound("audio/splat.wav", p.pos);
             }
-            0x8d | 0x9d => {
+            0x8d | 0x9d | 0x105 | 0x123 | 0x12c => {
                 p.value -= dt;
                 p.value2 -= dt * 2.;
                 if p.value <= 0. || p.value2 <= 0. {
@@ -1364,8 +1839,19 @@ impl Particles {
                 }
             }
             // These bounce off what they hit. The World Lock only spins afterwards.
-            0x93 | 0xbe => {
-                if p.kind == 0x93 || p.frame == 1 {
+            0xd1 | 0xd9 if p.life <= 0. => {
+                if p.kind == 0xd9 {
+                    children.push((0x6c, p.pos, Add::default()));
+                } else {
+                    for _ in 0..5 {
+                        let value = self.rand.float(20., 80.);
+                        let angle = self.rand.float(0., 360.);
+                        children.push((0xd2, p.pos, Add { angle, value, ..Add::default() }));
+                    }
+                }
+            }
+            0x90..=0x93 | 0xbe | 0xc8 | 0xd1 | 0xd9 | 0xf1 => {
+                if !matches!(p.kind, 0x90 | 0xbe | 0xc8 | 0xf1) || p.frame == 1 {
                     let turn = if p.vel[0] >= 0. { 720. } else { -720. };
                     p.angle = (p.angle + dt * turn).rem_euclid(360.);
                 }
@@ -1503,6 +1989,17 @@ impl Particles {
         p.life > 0.
     }
 
+    /// Turns towards the target in `value` and `value2`, fast enough to arrive as the life ends.
+    fn home(&mut self, p: &mut Particle, turn: f32) {
+        let gap = [p.value - p.pos[0], p.value2 - p.pos[1]];
+        let aim = gap[1].atan2(gap[0]).to_degrees().rem_euclid(360.);
+        crate::avatar_animation::approach_angle(&mut p.angle, aim, turn);
+        if p.life > 0. {
+            let speed = gap[0].hypot(gap[1]) / p.life;
+            p.vel = direction(p.angle).map(|v| v * speed);
+        }
+    }
+
     /// What the rockets and leaf bombs leave at the top of their flight.
     fn burst(&mut self, p: &Particle, scene: &Scene, children: &mut Vec<(i32, [f32; 2], Add)>) {
         let boom = Add { value: 1., ..Add::default() };
@@ -1563,7 +2060,10 @@ impl Particles {
             let item_sheet;
             let sheet = match look.sheet {
                 Sheet::Main => SHEET,
-                Sheet::Second => SHEET2,
+                Sheet::Number(n) => {
+                    item_sheet = format!("game/particles{n}.rttex");
+                    &item_sheet
+                }
                 Sheet::Item(id) => {
                     let Some(item) = items.records.get(id as usize) else { continue };
                     item_sheet = format!("game/{}", String::from_utf8_lossy(&item.texture));
@@ -1571,9 +2071,34 @@ impl Particles {
                 }
             };
             let Some(texture) = textures.get(sheet) else { continue };
+            let mut look = look;
+            let mut at = place(p);
+            match p.kind {
+                0xcf => {
+                    let tie = [p.value, p.value2];
+                    crate::pets::string(canvas, camera, p.pos, tie, 2, [235, 235, 235, 255]);
+                }
+                // From the top of the screen down to the target.
+                0xe5 => {
+                    let height = camera.project(p.pos)[1] / camera.zoom;
+                    look.size[1] = height / 32.;
+                    at[1] -= height * 0.5;
+                }
+                _ => {}
+            }
             canvas.additive = look.additive;
-            sprite(canvas, texture, camera, look.cell, place(p), look.size, look.tint, look.angle, look.flipped);
+            sprite(canvas, texture, camera, look.cell, at, look.size, look.tint, look.angle, look.flipped);
             canvas.additive = false;
+            // The tip of a whip cracks.
+            if p.kind == 0xe2
+                && p.life < 0.05
+                && let Some(main) = textures.get(SHEET)
+            {
+                let aim = direction(p.angle);
+                let tip = std::array::from_fn(|i| p.pos[i] + aim[i] * p.value2 * 32.);
+                let cell = if p.start[0] == f32::from(CRACKER_WHIP) { [6, 13] } else { [13, 11] };
+                sprite(canvas, main, camera, cell, tip, [1.; 2], [255; 4], p.angle, false);
+            }
         }
     }
 
@@ -1681,6 +2206,99 @@ impl Particles {
             0xc7 => ([11, 10], 1., p.value, false),
             0xd3 => ([7, 3], 1., 1., true),
             0xed => ([0, 4], p.value, p.value2, true),
+            3 => ([11 + u32::from(p.value2 > 0.25), 0], 1., p.value, false),
+            8 => ([0, 1], p.value, if p.life < 0.3 { p.life * 0.33 } else { 1. }, false),
+            0xc => ([15, 0], p.value2, 1., false),
+            0xf => ([5, 1], 1., 1., false),
+            0x10 => ([6, 1], 1., p.value, false),
+            0x15 => ([9, 1], 1., 1., false),
+            0x1e if p.frame == 0 => ([3, 2], 1., 1., false),
+            0x1e => ([1, 1], p.value2, 1., false),
+            0x1f => ([4, 2], p.value2 * 0.5, (2.5 - p.life) * 0.5, true),
+            0x35 => ([7, 3], p.value2, p.value, true),
+            0x3e => ([7, 3], p.value2, p.value, false),
+            0x40 => ([5, 4], 1., 1., false),
+            0x47 => ([7, 2], 1., 1., false),
+            0x4d => ([9, 4], p.value, p.value2, true),
+            0x54 => ([15, 4], 1., 1., false),
+            0x56 => ([8, 4], p.value, p.life * 4., true),
+            0x68 => ([13, 2], p.value, 1., false),
+            0x69 => ([10, 0], p.value, 1., true),
+            0x70 => ([2, 6], p.value, 1., true),
+            0x78 => ([15, 3], p.value, p.value2, false),
+            0x79 => ([8, 6], 1., 1., false),
+            0x7b => ([10, 6], 1., 1., false),
+            0x81 => ([1, 7], p.value, p.value2, false),
+            0x83 => ([2, 7], p.value, p.value2, true),
+            0x85 => ([6, 7], 1., 1., true),
+            0x8a => ([8, 3], p.value, 1., false),
+            0x8e => ([9, 7], p.value, p.value2, false),
+            0x90..=0x92 => ([p.kind as u32 - 0x84, 7], 1., p.value, false),
+            0x9e => ([5, 9], 1., p.value, false),
+            0x9f => ([15, 8], 1., 1., false),
+            0xa0 | 0xa1 => ([6, 9], 1., 1., false),
+            0xa4 => ([8, 9], 1. - p.life, 0.5, false),
+            0xa6 => ([6, 4], 1. - p.life, 1., false),
+            0xaa => ([11, 9], 1., 1., false),
+            0xc0 => ([7 + u32::from((2..6).contains(&p.frame)), 10], p.value, p.value2, true),
+            0xc8 => ([3, 1], 1., p.value, false),
+            0xc9 => ([12, 10], 1., 1., false),
+            0xca => ([15, 10], p.value, 1., true),
+            0xcb => ([6, 1], 1., p.value, false),
+            // Two frames, 100 ms each.
+            0xcf => ([1 + (self.clock as u32 / 100 & 1), 2], 1., 1., false),
+            0xd1 | 0xd2 => ([p.kind as u32 - 0xcd, 11], 1., p.value, false),
+            0xd9 => ([7, 11], 1., p.value, false),
+            0xda => ([8, 11], 1., p.value, false),
+            0xe2 => {
+                let second = u32::from(p.frame % 15 >= 7);
+                let cracker = p.start[0] == f32::from(CRACKER_WHIP);
+                (if cracker { [6 + second, 0] } else { [11 + second, 11] }, p.value2, 1., cracker)
+            }
+            0xe5 => ([10, 11], p.value, p.value2, true),
+            0xf1 => ([3, 4], 1., p.value, false),
+            0xf3 => ([5, 1], p.value, p.value2, false),
+            0xf6 => ([8 + (frame & 1), 1], p.value, p.value2, true),
+            0xfa => ([0, 2], 1., 1., true),
+            0xfb => ([14, 1], p.value, p.value2, true),
+            0xfc => ([15, 1], 1., p.value, true),
+            0xfe => ([2, 3], p.value, p.value2, true),
+            0x103 => ([13, 2], p.value, p.value2, true),
+            0x104 => ([7, 5], 1., 1., false),
+            0x105 => ([8, 5], p.value, p.value2, false),
+            0x10a => ([8, 9], 1., 1., false),
+            0x113 => {
+                let plain = p.frame == 0x1f46;
+                let column = match p.frame {
+                    0x1f48 => 2,
+                    0x1f4a => 1,
+                    0x1f4c => 3,
+                    _ => 0,
+                };
+                ([column, 14], p.value, if plain { p.value2 * 0.7 } else { p.value2 }, !plain)
+            }
+            0x115 => ([9, 14], 1., 1., false),
+            0x116 => ([11, 14], 1., 1., false),
+            0x117 | 0x170 => ([10, 14], 1., 1., false),
+            0x122 => ([11, 15], 1., 1., false),
+            0x123 | 0x12c => ([1, 15], p.value, p.value2, false),
+            0x12a => ([1, 0], p.value, p.value2, true),
+            0x12b => ([12 + p.value2 as u32, 1], 1., 1., false),
+            0x12d => ([15, 0], p.value, p.value2, false),
+            0x143 => ([13, 3], 1., 1., false),
+            0x144 => ([13, 3], p.value, p.life, false),
+            0x14d => ([0, 5], p.value, p.value2, true),
+            0x153 => ([10, 5], 1. - p.life, 1., false),
+            0x158 => ([10, 7], 1., p.value, false),
+            0x15b => ([13 + frame, 10], p.value, p.value2, false),
+            0x16a => ([14, 11], 1., p.value, false),
+            0x17b => ([8, 3], 1., p.value, true),
+            0x17c if p.frame <= 0 => ([2, 1], p.value, p.value2, true),
+            0x17d if p.frame <= 0 => ([9, 3], 1., p.value, true),
+            0x17f => ([13 + frame, 15], 1., 1., false),
+            0x182 => ([6, 4], p.value, p.value2, false),
+            0x187 | 0x188 => ([14, 0], p.value, 1., true),
+            0x189 => ([13, 0], p.value, 1., true),
             0x5c | 0xe3 => {
                 let &(_, _, cell) = BOMB_CELLS.iter().find(|b| b.0 == p.kind)?;
                 (cell, p.value, 1., false)
@@ -1689,7 +2307,17 @@ impl Particles {
         };
         let mut look = Look {
             sheet: match p.kind {
-                0xe4 | 0x114 => Sheet::Second,
+                0xe4 | 0x114 | 0xf3 | 0xf6 | 0xfa..=0xfc | 0xfe | 0x104 | 0x105 | 0x10a | 0x113 | 0x115..=0x117 | 0x122
+                | 0x123 | 0x12c | 0x170 => Sheet::Number(2),
+                0x12a | 0x12b | 0x12d | 0x143 | 0x144 | 0x14d | 0x153 | 0x158 | 0x15b | 0x16a | 0x17f => Sheet::Number(4),
+                0x17b | 0x17d => Sheet::Number(5),
+                0x182 => Sheet::Number(6),
+                0x187..=0x189 => Sheet::Number(8),
+                0xe2 if p.start[0] == f32::from(CRACKER_WHIP) => Sheet::Number(2),
+                0xc8 => Sheet::Item(0x101e),
+                0xcb => Sheet::Item(0x104a),
+                0xcf => Sheet::Item(0x10b6),
+                0xf1 => Sheet::Item(0x17de),
                 0x5c => Sheet::Item(BOMB_CELLS[0].1),
                 0xe3 => Sheet::Item(BOMB_CELLS[1].1),
                 0x4f => Sheet::Item(0x106),
@@ -1715,7 +2343,18 @@ impl Particles {
             }
             0x75 | 0xd5 | 0x46 | 0xb7 => Some(unpack(p.frame)),
             0x55 => Some([128; 3]),
-            0xbe => Some([0, 255, 0]),
+            0xbe | 0xa0 => Some([0, 255, 0]),
+            0xa1 => Some([150; 3]),
+            0x3e => Some([0; 3]),
+            0xa6 => Some(unpack(p.frame)),
+            0xc0 if p.start[0] == f32::from(DOOM_CANNON) => Some([200, 255, 64]),
+            0x17f if p.frame == 0 => Some([0, 128, 255]),
+            // CalculateRainbowShift(400).
+            0x103 => {
+                let clock = std::time::Duration::from_millis(self.clock as u64 * 2);
+                let [r, g, b, _] = crate::tile_visuals::rainbow_color(0, 0, clock);
+                Some([r, g, b])
+            }
             0xa7 => Some(unpack(p.value2 as i64 as u32 as i32)),
             0xc3 => Some([40, 255, 255]),
             0xe1 => Some([100, 255, 100]),
@@ -1769,10 +2408,21 @@ impl Particles {
             0xd4 | 0x114 | 0xbe => look.angle += 90.,
             // Beams are as long as their target is far.
             kind if BEAMS.contains(&kind) => {
-                look.size[1] = if matches!(kind, 0x3f | 0x67) { p.value2 } else { 1. };
-                look.flipped = matches!(kind, 0x34 | 0x3d | 0x8b) && p.frame & 1 == 0;
+                look.size[1] = match kind {
+                    0x3f | 0x67 => p.value2,
+                    0x83 => 2.,
+                    _ => 1.,
+                };
+                look.flipped = matches!(kind, 0x34 | 0x3d | 0x8b | 0x81 | 0x12a | 0xc0) && p.frame & 1 == 0;
+                if kind == 0xf6 {
+                    look.size[0] = p.value.max(0.5);
+                }
             }
-            0x3c | 0x89 => look.angle -= 90.,
+            0x3c | 0x89 | 0xc | 0xf | 0x10 | 0x68 | 0xaa => look.angle -= 90.,
+            0x1e if p.frame == 0 => look.angle -= 90.,
+            0xe2 => look.size[1] = 1.,
+            0xfe => look.size[0] = 1.,
+            0xa6 => look.angle += (self.clock % 360.) as f32,
             0x64 => look.flipped = p.frame == 1,
             0x6a => {
                 look.angle = 0.;
@@ -1791,7 +2441,7 @@ impl Particles {
                 look.flipped = p.frame == 0;
             }
             0xd3 => look.angle = p.value,
-            0x4f | 0xb0..=0xb4 | 0xba | 0xc7 | 0xe6 => look.angle = 0.,
+            0x4f | 0xb0..=0xb4 | 0xba | 0xc7 | 0xe6 | 0x1f | 0x17f | 0x4d | 0x56 | 0x8e | 0x12d | 0xe5 => look.angle = 0.,
             _ => {}
         }
         Some(look)
@@ -1808,6 +2458,12 @@ fn place(p: &Particle) -> [f32; 2] {
         // Both reach out from their start.
         kind if BEAMS.contains(&kind) => along(p.angle, p.value * 16.),
         0xae => along(p.angle, p.value * 16.),
+        0xe2 => along(p.angle, p.value2 * 16.),
+        0xfe => [p.pos[0], p.pos[1] - p.value * 16.],
+        0x9f => {
+            let lift = p.vel[0].abs() / 20. * (p.life * std::f32::consts::PI * 4.).sin();
+            [p.pos[0], p.pos[1] - lift]
+        }
         0xb0 => [p.pos[0] + direction(p.value)[0] * 16., p.pos[1]],
         0xb3 => [p.pos[0], p.pos[1] - 16.],
         0xba => [p.pos[0], p.pos[1] - p.value],
@@ -1818,7 +2474,8 @@ fn place(p: &Particle) -> [f32; 2] {
 
 enum Sheet {
     Main,
-    Second,
+    /// `particlesN.rttex`.
+    Number(u8),
     Item(u16),
 }
 struct Look {

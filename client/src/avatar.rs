@@ -269,6 +269,11 @@ pub struct AvatarExtra {
     /// m_audioTimer: OnPaintTile 140b7bcd0 and OnTileBePaintballed 140b7eac0 play
     /// audio/thwoop.wav at most every 150 ms (pose clock, ms).
     pub audio_timer: u64,
+    /// `m_TransmutatedLinkPairs`: the item worn and the item it looks like.
+    pub links: Vec<(u16, u16)>,
+    /// `m_respawnIndex`, and whether the avatar has just respawned there.
+    pub respawn_index: Option<usize>,
+    pub just_respawned: bool,
 }
 
 /// The `|` flags of a country string (5.43 NetAvatar::SetCountry 140b8ba90).
@@ -284,7 +289,33 @@ pub struct CountryBadges {
     pub euphoria_title: bool,
 }
 
+/// `AvatarData::ParseFromIntPairs`: `worn:looks,worn:looks;temporary|...`. A temporary link
+/// only counts for an item that has no lasting one.
+pub(crate) fn parse_links(text: &str) -> Vec<(u16, u16)> {
+    let mut links: Vec<(u16, u16)> = Vec::new();
+    for part in text.split(';').take(2) {
+        for pair in part.split('|').next().unwrap_or_default().split(',') {
+            let Some((worn, looks)) = pair.split_once(':') else { continue };
+            let looks = looks.split(':').next().unwrap_or_default();
+            if let (Ok(worn), Ok(looks)) = (worn.trim().parse(), looks.trim().parse())
+                && links.len() < 256
+                && links.iter().all(|l| l.0 != worn)
+            {
+                links.push((worn, looks));
+            }
+        }
+    }
+    links
+}
+
 impl Player {
+    /// The clothes as drawn, after transmutation (CheckTransmulation 5.43 140b71fd0).
+    pub fn looks(&self) -> [u16; 9] {
+        self.clothing.map(|id| match self.extra.links.iter().find(|l| id != 0 && l.0 == id) {
+            Some(&(_, looks)) => looks,
+            None => id,
+        })
+    }
     /// 5.43 NetAvatar::SetCountry 140b8ba90 (5.63 140521b60): `code|flag|flag...`, then
     /// the part before `_`. A sent "lg" becomes "us"; a name ending in " of Legend``"
     /// shows "lg". The creator, master and donor flags replace the code with their icon
@@ -656,6 +687,7 @@ impl Player {
     }
     pub fn respawned(&mut self) {
         self.dead = false;
+        self.extra.just_respawned = true;
         self.air_jump = false;
         self.pose.respawned();
         self.hurt_flash = 0.;

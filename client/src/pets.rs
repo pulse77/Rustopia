@@ -96,7 +96,8 @@ impl Owner {
             // Mask 0xa8042a000 of UpdatePartyClown; actions 0x16 and 0x1f are not identified.
             dancing: matches!(emote, Some(Emote::Dance | Emote::Yes | Emote::Cheer | Emote::Floss | Emote::March)),
             punch,
-            punch_type: p.extra.punch_type,
+            // What the punch turned out to be, once it has begun.
+            punch_type: p.pose.interaction.as_ref().filter(|a| a.begun).map_or(p.extra.punch_type, |a| a.weapon.kind),
             arm: p.pose.angles[1],
             clothing: p.clothing,
             hidden: p.invisible,
@@ -115,9 +116,9 @@ impl Owner {
     fn top(&self) -> f32 {
         self.feet[1] - self.size[1]
     }
-    /// `handSpot`: the front shoulder.
+    /// `handSpot` (5.63 1403e5207): the shoulder of the arm that holds the item.
     fn shoulder(&self) -> [f32; 2] {
-        [self.feet[0] + 7. * self.dir(), self.feet[1] - 14.]
+        [self.feet[0] - 7. * self.dir(), self.feet[1] - 12.]
     }
     /// `GetHandSpot(true, 0)`.
     fn hand(&self) -> [f32; 2] {
@@ -191,7 +192,6 @@ impl Pet {
         let mut puffs = Vec::new();
         self.setup(owner, db, &mut puffs);
         if self.item != 0 {
-            self.punch(owner);
             self.advance(owner, dt, &mut puffs);
             self.follow_twin(owner, dt);
         }
@@ -232,20 +232,11 @@ impl Pet {
         puffs.push(Puff { kind: 1, at: [self.pos[0], self.pos[1] - 16.], angle: 0., value: 1., value2: 0. });
     }
 
-    /// The pet punches: UpdatePunchPetFlame and UpdatePunchPetLaser keep the pet attacking for
-    /// the first 0.2 s, the others call `Attack` once in OnPunchStart.
-    fn punch(&mut self, owner: &Owner) {
-        let Some((target, elapsed)) = owner.punch else { return };
-        let started = elapsed <= 0.02;
-        let time = match owner.punch_type {
-            6 | 11 | 12 | 14 | 16 | 21 | 23 | 25 | 31 | 32 | 38 | 61 | 70 | 84 | 92 | 99 | 143 if elapsed < 0.2 => 0.1,
-            26 | 59 | 67 | 68 | 93 if started => 0.1,
-            7 if started => 0.25,
-            _ => return,
-        };
+    /// `Attack`, and `ForceFacing` towards a target.
+    pub(crate) fn attack(&mut self, time: f32, target: Option<[f32; 2]>) {
         self.attack_time = time;
         // ForceFacing leaves the pets that eat you and the footballs alone.
-        if owner.punch_type != 7 && !matches!(self.class, 6 | 0x12) {
+        if let Some(target) = target.filter(|_| !matches!(self.class, 6 | 0x12)) {
             self.face_time = 0.1;
             self.left = target[0] < self.pos[0];
         }
@@ -1070,7 +1061,20 @@ impl Pet {
         } else if let Some(texture) = sheet(item).and_then(|name| textures.get(name)) {
             self.draw_one(c, &Art { textures, texture, camera, seed, tint: style.tint }, look, owner, ghosts, time);
         }
-        let Some(target) = style.punch.filter(|_| self.item != 0x1a64) else { return };
+        if let Some(target) = style.punch.filter(|_| self.item != 0x1a64) {
+            self.draw_arm(c, textures, camera, seed, target);
+        }
+    }
+
+    /// `RenderPetArm`: the arm a pet punches with.
+    fn draw_arm(
+        &self,
+        c: &mut Canvas,
+        textures: &HashMap<String, TextureData>,
+        camera: &Camera,
+        seed: Option<&crate::items::ItemInfo>,
+        target: [f32; 2],
+    ) {
         let Some(arm) = textures.get("game/player_puncharm.rttex") else { return };
         let [x, y] = self.centre();
         let from = [x + if self.left { -2. } else { 2. }, y + 9.];
@@ -1174,7 +1178,7 @@ impl Pet {
                 let y = y - (1. - scale) * 16.;
                 put(Sprite { at: [x, y + self.bounce * scale], anchor: Anchor::Centre, angle, ..base });
                 let end = (angle + if look.left { 45. } else { 135. }).to_radians();
-                string(c, art.camera, [x + end.cos() * 16. * scale, y + end.sin() * 15. * scale], owner.hand());
+                string(c, art.camera, [x + end.cos() * 16. * scale, y + end.sin() * 15. * scale], owner.hand(), 1, STRING);
             }
             0x22 => {
                 let row = match self.item {
@@ -1194,7 +1198,7 @@ impl Pet {
                     let cos = look.rotation.to_radians().cos();
                     let side = if look.left { 1. } else { -1. };
                     let from = [x + side * cos * 4. * scale, y - cos * (self.bounce + 16.) * scale];
-                    string(c, art.camera, from, owner.hand());
+                    string(c, art.camera, from, owner.hand(), 1, STRING);
                 }
             }
         }
@@ -1255,12 +1259,17 @@ impl Sprite<'_> {
     }
 }
 /// DrawLine(0xb4b4b4ff) of one screen pixel, from a kite to the hand.
-fn string(c: &mut Canvas, camera: &Camera, from: [f32; 2], to: [f32; 2]) {
+const STRING: [u8; 4] = [180, 180, 180, 255];
+/// `DrawLine` between two world points.
+pub(crate) fn string(c: &mut Canvas, camera: &Camera, from: [f32; 2], to: [f32; 2], width: i32, colour: [u8; 4]) {
     let (a, b) = (camera.project(from), camera.project(to));
     let steps = (b[0] - a[0]).abs().max((b[1] - a[1]).abs()).clamp(1., 4096.) as i32;
     for i in 0..=steps {
         let t = i as f32 / steps as f32;
-        c.pixel((a[0] + (b[0] - a[0]) * t) as i32, (a[1] + (b[1] - a[1]) * t) as i32, [180, 180, 180, 255]);
+        let (x, y) = ((a[0] + (b[0] - a[0]) * t) as i32, (a[1] + (b[1] - a[1]) * t) as i32);
+        for i in 0..width * width {
+            c.pixel(x + i % width, y + i / width, colour);
+        }
     }
 }
 

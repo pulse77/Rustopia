@@ -16,21 +16,21 @@ Generated 2026-12-21 from the matches in `docs/evidence/5.43-names/`. Static dat
 | `coverage-status.tsv` | **Hand-maintained.** Reviewed status per function: covered / partial / missing / n/a, with a note |
 | `build_coverage.py` | Regenerates the three generated files |
 
-## Current numbers (2026-12-21)
+## Current numbers (2026-12-22)
 
 - **18,692 original game functions.** Compiler-generated names (lambdas, unwind funclets,
   static initializers) and third-party libraries (`std`, `boost`, `bgfx`, `Rml`, `YAML`, …) are
   left out.
 - **7,095 have a 5.63 match.** Entries ending in `?` in the TSV are medium-confidence matches,
   which were not applied in Ghidra.
-- **451 are cited by the Rust client, across 86 classes.** The most cited are
+- **454 are cited by the Rust client, across 87 classes.** The most cited are
   `WorldRenderer::DrawTile`, `GenericDialogMenuAddScrollContent`,
   `LevelTouchComponent::HandleTouchAtWorldCoordinates` and `Tile::IsCollidable`.
-  - `NetAvatar`: 64 of 227 cited.
+  - `NetAvatar`: 65 of 227 cited.
   - `GameLogicComponent`: 24 of 242.
   - `Tile`: 18 of 129.
   - `WorldRenderer`: 15 of 91.
-- **Reviewed status** (rows in `coverage.tsv`): 410 covered, 315 partial, 614 missing, 189 n/a.
+- **Reviewed status** (rows in `coverage.tsv`): 416 covered, 328 partial, 596 missing, 188 n/a.
   The other rows are not reviewed.
 - **251 citations do not resolve.**
   - 74 are addresses with no version marker.
