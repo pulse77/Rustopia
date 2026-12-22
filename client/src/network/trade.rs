@@ -59,29 +59,64 @@ impl Offer {
         }
         (offer, reset)
     }
-    fn summary(&self) -> String {
-        let items = if self.slots.is_empty() {
-            "nothing".to_string()
-        } else {
-            self.slots
-                .iter()
-                .map(|(id, n)| format!("{n} x #{id}"))
-                .collect::<Vec<_>>()
-                .join(", ")
-        };
-        format!(
-            "{items}{}",
-            if self.accepted { " (accepted)" } else { "" }
-        )
-    }
 }
+
+/// 5.63 SetAccept (1407c34e0): the accept button is off for 0x7d0 ms after a reset; its label
+/// fades out over 0x12c ms and back in over 0x12c ms from 0x708 ms.
+const ACCEPT_DELAY: Duration = Duration::from_millis(2000);
+const LABEL_FADE_MS: f32 = 300.;
+const LABEL_RETURN_MS: f32 = 1800.;
+/// PulsateColorEntity (1407c3859): 0xfa ms from white to 0x00c800ff (green) and back.
+const PULSE_MS: f32 = 250.;
 
 #[derive(Debug, Default)]
 pub struct Trade {
     partner: i32,
-    name: String,
+    /// The captions of the two windows (`TradeWindow::m_pCaption`).
+    my_caption: String,
+    their_caption: String,
     mine: Offer,
     theirs: Offer,
+    /// When SetAccept last ran, the start of the green pulse.
+    accept_set: Duration,
+    /// When a reset last took the own accept away.
+    accept_reset: Option<Duration>,
+}
+
+impl Trade {
+    /// 5.63 TradeMenu::SetAccept (1407c34e0). The delay only starts when the own accept
+    /// really changed (1407c39a2) and the caller asked for it (1407c39ab).
+    fn set_accept(&mut self, accept: bool, delay: bool, now: Duration) {
+        let changed = std::mem::replace(&mut self.mine.accepted, accept) != accept;
+        self.accept_set = now;
+        if changed && delay {
+            self.accept_reset = Some(now);
+        }
+    }
+    fn accept_enabled(&self, now: Duration) -> bool {
+        self.accept_reset.is_none_or(|at| now >= at + ACCEPT_DELAY)
+    }
+    /// The colour of the "Accept" label, whose text never changes.
+    fn accept_colour(&self, now: Duration) -> [u8; 4] {
+        let ms = |at: Duration| now.saturating_sub(at).as_secs_f32() * 1000.;
+        let alpha = self.accept_reset.map_or(1., |at| {
+            let t = ms(at);
+            if t < LABEL_RETURN_MS {
+                1. - (t / LABEL_FADE_MS).min(1.)
+            } else {
+                ((t - LABEL_RETURN_MS) / LABEL_FADE_MS).min(1.)
+            }
+        });
+        let green = if self.mine.accepted {
+            let t = (ms(self.accept_set) / PULSE_MS) % 2.;
+            let t = if t > 1. { 2. - t } else { t };
+            t * t * (3. - 2. * t)
+        } else {
+            0.
+        };
+        let mix = |to: f32| (255. + (to - 255.) * green).round() as u8;
+        [mix(0.), mix(200.), mix(0.), (255. * alpha).round() as u8]
+    }
 }
 
 impl Session {
@@ -89,13 +124,6 @@ impl Session {
         self.trade.is_some()
     }
 
-    fn trade_notice(&mut self, msg: String) {
-        self.interaction_hint = msg.clone();
-        self.console.push_back(msg);
-        if self.console.len() > CONSOLE_HISTORY_LIMIT {
-            self.console.pop_front();
-        }
-    }
     pub(super) fn trade_callback(
         &mut self,
         name: &[u8],
@@ -107,17 +135,8 @@ impl Session {
             _ => Err("invalid trader ID"),
         };
         match name {
-            b"OnForceTradeEnd" => {
-                self.trade = None;
-                if self
-                    .dialog
-                    .as_ref()
-                    .is_some_and(|d| matches!(d.name.as_str(), "trade_item" | "trade_confirm"))
-                {
-                    self.dialog = None;
-                    self.dialog_revision = self.dialog_revision.wrapping_add(1);
-                }
-            }
+            // 5.63 14055a2d0 only kills the trade menu; an open dialog stays.
+            b"OnForceTradeEnd" => self.trade = None,
             b"OnStartTrade" if self.state == State::WorldLoaded => {
                 let partner = id(&slots[2])?;
                 let Some(Variant::String(player)) = &slots[1] else {
@@ -126,18 +145,20 @@ impl Session {
                 if self.avatars.local_id == Some(partner) {
                     return Err("cannot trade with self".into());
                 }
+                // TradeMenu::Init (1407c0dd0) sets both captions. A second start replaces
+                // the open menu.
                 self.trade = Some(Trade {
                     partner,
-                    name: String::from_utf8_lossy(&player[..player.len().min(64)]).into_owned(),
+                    my_caption: "`oSelect an item from the inventory.".into(),
+                    their_caption: format!(
+                        "Waiting for {}",
+                        String::from_utf8_lossy(&player[..player.len().min(64)])
+                    ),
                     ..Default::default()
                 });
                 self.outgoing.push_back(wire::text_packet(
                     2,
                     &format!("action|trade_started\nnetid|{partner}\n"),
-                ));
-                self.trade_notice(format!(
-                    "Trade with {}. Use /offer <item ID>, /accept or /cancel.",
-                    String::from_utf8_lossy(&player[..player.len().min(64)])
                 ));
             }
             // 5.63 TradeMenu::UpdateTradeStatus (1407c4cb0; 5.43 140e167b0).
@@ -146,6 +167,13 @@ impl Session {
                     return Ok(true);
                 };
                 let actor = id(&slots[1])?;
+                let now = self.clock;
+                let caption = |slot: &Option<Variant>| match slot {
+                    Some(Variant::String(text)) if !text.is_empty() => {
+                        Some(String::from_utf8_lossy(&text[..text.len().min(512)]).into_owned())
+                    }
+                    _ => None,
+                };
                 let status: &[u8] = match &slots[4] {
                     Some(Variant::String(status)) => status,
                     _ => {
@@ -155,36 +183,40 @@ impl Session {
                 };
                 if actor != trade.partner && Some(actor) != self.avatars.local_id {
                     // 1407c4dbb: any other net ID writes this text into the partner box.
-                    self.trade_notice("Error occured.  Just cancel.".into());
+                    trade.their_caption = "Error occured.  Just cancel.".into();
                     return Ok(true);
                 }
                 let (offer, reset) = Offer::read(status);
                 if actor == trade.partner {
-                    // 1407c4e20: partner accepted (+0x12e) = accepted; a reset then clears only
+                    // 1407c4e20: a filled third argument is the partner caption.
+                    if let Some(text) = caption(&slots[3]) {
+                        trade.their_caption = text;
+                    }
+                    // Partner accepted (+0x12e) = accepted; a reset then clears only
                     // the own accept (SetAccept 1407c34e0 writes +0x12c alone).
                     if trade.theirs.slots != offer.slots {
                         self.scene_revision = self.scene_revision.wrapping_add(1);
                     }
                     trade.theirs = offer;
                     if reset {
-                        trade.mine.accepted = false;
+                        trade.set_accept(false, true, now);
                     }
                 } else {
-                    // 1407c4d33: a reset clears both accepts (+0x12e = 0, SetAccept(false));
+                    // 1407c4d33: a filled second argument is the own caption.
+                    if let Some(text) = caption(&slots[2]) {
+                        trade.my_caption = text;
+                    }
+                    // A reset clears both accepts (+0x12e = 0, SetAccept(false));
                     // otherwise own accept = accepted. The own "locked" line is parsed into a
                     // discarded temporary (1407c4d5a), so the lock flag never changes state.
                     let accepted = offer.accepted && !reset;
-                    trade.mine = Offer { accepted, ..offer };
+                    let before = trade.mine.accepted;
+                    trade.mine = Offer { accepted: before, ..offer };
+                    trade.set_accept(accepted, reset, now);
                     if reset {
                         trade.theirs.accepted = false;
                     }
                 }
-                let msg = format!(
-                    "You give {}. You get {}.",
-                    trade.mine.summary(),
-                    trade.theirs.summary()
-                );
-                self.trade_notice(msg);
             }
             _ => return Ok(false),
         }
@@ -197,7 +229,7 @@ impl Session {
     /// protocol of feature 10 (1405ebe90(10); 5.43 `feature_tradePriceCheck`); the rewrite
     /// has no PAW release table, so that gate is not applied.
     pub fn trade_check_price(&mut self) -> bool {
-        if self.trade.is_none() {
+        if self.trade.is_none() || self.dialog.is_some() {
             return false;
         }
         self.outgoing
@@ -220,6 +252,18 @@ impl Session {
         true
     }
 
+    /// 5.63 TradeSelectComponent::OnTouchStart (1405a44d0) on a partner box: an empty one only
+    /// plays the refusal sound (1405a464c). True means the caller shows the item's name.
+    pub fn trade_partner_box(&mut self, item: u16) -> bool {
+        if self.trade.is_none() {
+            return false;
+        }
+        if item == 0 {
+            let _ = self.queue_sound(b"audio/cant_place_tile.wav", self.clock);
+        }
+        item != 0
+    }
+
     pub(super) fn trade_command(&mut self, text: &str) -> Result<bool, String> {
         let mut words = text.split_whitespace();
         let cmd = words.next().unwrap_or("");
@@ -227,6 +271,14 @@ impl Session {
             return Ok(false);
         }
         let arg = words.next();
+        // The original has no trade commands: the server looks up `/trade <name>`. Only the net
+        // ID of a player in this world is a shortcut of this client.
+        let known = |id: &i32| self.avatars.actors.contains_key(id);
+        if cmd == "/trade"
+            && (words.clone().next().is_some() || arg.and_then(|x| x.parse().ok()).filter(known).is_none())
+        {
+            return Ok(false);
+        }
         if words.next().is_some() {
             return Err("Unexpected trade command argument.".into());
         }
@@ -234,10 +286,7 @@ impl Session {
             let target = arg
                 .and_then(|x| x.parse::<i32>().ok())
                 .ok_or("Use /trade <player net ID>")?;
-            if self.trade.is_some()
-                || Some(target) == self.avatars.local_id
-                || !self.avatars.actors.contains_key(&target)
-            {
+            if self.trade.is_some() || Some(target) == self.avatars.local_id {
                 return Err("Select another player in this world outside a trade.".into());
             }
             // Shortcut for the captured popup response (TX1465).
@@ -248,6 +297,10 @@ impl Session {
             if self.trade.is_none() {
                 return Err("No active trade.".into());
             }
+            // 1407c25aa: the menu's buttons do nothing while a dialog is open.
+            if matches!(cmd, "/accept" | "/cancel" | "/tradeprices") && self.dialog.is_some() {
+                return Ok(true);
+            }
             match (cmd, arg) {
                 ("/offer", Some(value)) => {
                     let item = value.parse::<u16>().map_err(|_| "Use /offer <item ID>")?;
@@ -256,7 +309,17 @@ impl Session {
                     }
                     format!("action|mod_trade\nitemID|{item}\n")
                 }
-                // 5.63 OnOwnTradeBoxClicked (1407c1fa0): a filled own box sends rem_trade.
+                // 5.63 OnOwnTradeBoxClicked (1407c1fa0): an empty own box (item 0) offers the
+                // selected inventory item, the only sender of mod_trade; a filled one sends
+                // rem_trade. The server refuses untradeable items.
+                ("/remove", Some("0")) => {
+                    let item = self.inventory.selected;
+                    if item == 0 {
+                        self.interaction_hint = "Select one of your items first!".into();
+                        return Ok(true);
+                    }
+                    format!("action|mod_trade\nitemID|{item}\n")
+                }
                 ("/remove", Some(value)) => {
                     let item = value.parse::<u16>().map_err(|_| "Use /remove <item ID>")?;
                     format!("action|rem_trade\nitemID|{item}\n")
@@ -271,7 +334,11 @@ impl Session {
                     // 5.63 AcceptTrade (OnTradeMenuButtonPressed 1407c2510) toggles the own
                     // accept flag and appends GetRemoteTradeDataAsString (1407c07d0): one
                     // item|id|count line for each filled box of the partner's four.
+                    let now = self.clock;
                     let trade = self.trade.as_ref().unwrap();
+                    if !trade.accept_enabled(now) {
+                        return Ok(true);
+                    }
                     let mut text =
                         format!("action|trade_accept\nstatus|{}\n", u8::from(!trade.mine.accepted));
                     for (id, count) in trade.theirs.slots.iter().take(4) {
@@ -279,7 +346,7 @@ impl Session {
                     }
                     // 1407c2930: SetAccept(this, !accepted) flips the own mark right away.
                     let trade = self.trade.as_mut().unwrap();
-                    trade.mine.accepted = !trade.mine.accepted;
+                    trade.set_accept(!trade.mine.accepted, false, now);
                     text
                 }
                 // 5.63 CancelTrade sends trade_cancel and closes the menu (KillTradeMenu).
@@ -298,6 +365,18 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn trading_by_name_is_the_servers_job() {
+        let mut s = Session::new("Test").unwrap();
+        s.profile = ProtocolVersion::Modern562;
+        s.state = State::WorldLoaded;
+        for text in ["/trade Bob", "/trade", "/trade Bob the Builder", "/trade 77"] {
+            assert_eq!(s.send_chat(text), Ok(true), "{text}");
+            let sent = wire::text_packet(2, &format!("action|input\n|text|{text}"));
+            assert_eq!(s.take_outgoing(), Some(sent), "{text}");
+        }
+    }
+
     #[test]
     fn modern_trade_capture_status_reset_and_cancel() {
         let mut s = Session::new("Test").unwrap();
@@ -416,7 +495,7 @@ mod tests {
         let t = s.trade.as_ref().unwrap();
         assert!(!t.theirs.accepted && !t.mine.accepted);
         s.callback(status(99, "accepted|1\n")).unwrap();
-        assert_eq!(s.interaction_hint, "Error occured.  Just cancel.");
+        assert_eq!(s.trade.as_ref().unwrap().their_caption, "Error occured.  Just cancel.");
         // A missing status string is tolerated as empty.
         s.callback([string("OnTradeStatus"), Some(Variant::UInt(126)), None, None, None, None]).unwrap();
         assert!(s.trade.as_ref().unwrap().theirs.slots.is_empty());
@@ -426,6 +505,98 @@ mod tests {
         assert_eq!(s.take_outgoing().unwrap(), wire::text_packet(2, "action|trade_check_price\n"));
         s.trade = None;
         assert!(!s.trade_lock() && !s.trade_check_price());
+    }
+
+    fn trading_session() -> Session {
+        let mut s = Session::new("Test").unwrap();
+        s.profile = ProtocolVersion::Modern562;
+        s.state = State::WorldLoaded;
+        s.avatars.local_id = Some(17);
+        s.callback([
+            Some(Variant::String(b"OnStartTrade".to_vec())),
+            Some(Variant::String(b"Other".to_vec())),
+            Some(Variant::UInt(126)),
+            None,
+            None,
+            None,
+        ])
+        .unwrap();
+        s.take_outgoing().unwrap();
+        s
+    }
+    fn send_status(s: &mut Session, id: u32, own: &str, partner: &str, body: &str) {
+        let string = |v: &str| Some(Variant::String(v.as_bytes().to_vec()));
+        s.callback([
+            string("OnTradeStatus"),
+            Some(Variant::UInt(id)),
+            string(own),
+            string(partner),
+            string(body),
+            None,
+        ])
+        .unwrap();
+    }
+
+    /// 1407c4d33 / 1407c4e20: each side takes its own argument, and an empty one keeps the text.
+    #[test]
+    fn trade_captions_come_from_the_server() {
+        let mut s = trading_session();
+        let captions = |s: &Session| {
+            let t = s.trade.as_ref().unwrap();
+            (t.my_caption.clone(), t.their_caption.clone())
+        };
+        let start = ("`oSelect an item from the inventory.".to_string(), "Waiting for Other".to_string());
+        assert_eq!(captions(&s), start);
+        send_status(&mut s, 17, "", "ignored", "accepted|0\n");
+        assert_eq!(captions(&s), start);
+        send_status(&mut s, 17, "Mine", "ignored", "accepted|0\n");
+        send_status(&mut s, 126, "ignored", "`oOther`o's offer.``", "accepted|0\n");
+        assert_eq!(captions(&s), ("Mine".into(), "`oOther`o's offer.``".into()));
+        assert!(s.console.iter().all(|line| !line.contains("offer")));
+    }
+
+    /// SetAccept (1407c34e0): only a reset that takes the own accept away holds the button.
+    #[test]
+    fn a_changed_deal_holds_the_accept_button_for_two_seconds() {
+        let mut s = trading_session();
+        let accept = wire::text_packet(2, "action|trade_accept\nstatus|1\n");
+        let ms = Duration::from_millis;
+        s.clock = ms(1000);
+        send_status(&mut s, 126, "", "", "reset_locks|1\n");
+        s.send_chat("/accept").unwrap();
+        assert_eq!(s.take_outgoing().unwrap(), accept);
+        let colour = |s: &Session, at| s.trade.as_ref().unwrap().accept_colour(ms(at));
+        assert_eq!(colour(&s, 1000), [255; 4]);
+        assert_eq!(colour(&s, 1250), [0, 200, 0, 255]);
+        assert_eq!(colour(&s, 1500), [255; 4]);
+        s.clock = ms(5000);
+        send_status(&mut s, 126, "", "", "reset_locks|1\n");
+        assert_eq!(colour(&s, 5000)[3], 255);
+        assert_eq!(colour(&s, 5300)[3], 0);
+        assert_eq!(colour(&s, 6800)[3], 0);
+        assert_eq!(colour(&s, 7100)[3], 255);
+        s.clock = ms(6999);
+        s.send_chat("/accept").unwrap();
+        assert!(s.take_outgoing().is_none() && !s.trade.as_ref().unwrap().mine.accepted);
+        s.clock = ms(7000);
+        s.send_chat("/accept").unwrap();
+        assert_eq!(s.take_outgoing().unwrap(), accept);
+    }
+
+    /// OnOwnTradeBoxClicked (1407c1fa0) and OnTouchStart (1405a44d0).
+    #[test]
+    fn trade_boxes_offer_remove_and_refuse() {
+        let mut s = trading_session();
+        s.inventory.selected = 2;
+        s.send_chat("/remove 0").unwrap();
+        assert_eq!(s.take_outgoing().unwrap(), wire::text_packet(2, "action|mod_trade\nitemID|2\n"));
+        s.inventory.selected = 0;
+        s.send_chat("/remove 0").unwrap();
+        assert!(s.take_outgoing().is_none());
+        assert_eq!(s.interaction_hint, "Select one of your items first!");
+        assert!(s.trade_partner_box(2) && s.sounds.is_empty());
+        assert!(!s.trade_partner_box(0));
+        assert_eq!(s.sounds.back().unwrap().file, "audio/cant_place_tile.wav");
     }
 
     /// 5.63 CancelTrade (1407c2510) sends trade_cancel and kills the menu at once.
@@ -1117,7 +1288,7 @@ mod tests {
             b.poll();
             // The mutual request opens the trade on the server: both receive OnTradeStatus.
             wait_for(&mut a, "start", |s| {
-                s.trade.is_some() && s.console.iter().any(|m| m.starts_with("You give"))
+                s.trade.as_ref().is_some_and(|t| t.their_caption.contains("offer"))
             });
             a.session.send_chat("/offer 2").unwrap();
             wait_for(&mut a, "quantity", |s| {

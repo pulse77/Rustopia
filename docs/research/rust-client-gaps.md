@@ -25,6 +25,17 @@ you find one, and delete it when it is fixed.
   our server has no auction blocks, so neither window was tried against a server.
 - **Magplant** (`magplant.rs`): the remote's badge, first quick slot, planting sound and animation
   were read in 5.63. Server note: our server does not support item 5638 or its remote.
+- **Trade window** (`network/trade.rs`, `trade_view.rs`): reviewed against 5.63. Missing: the bobbing
+  boxes and the 400 ms fade when it closes; the generic click also plays on an empty partner box;
+  `trade_started` is sent even when the partner has already left; Check Prices is always drawn (5.63
+  asks the protocol). Positions and text size come from screenshots.
+- **Darkness** (`darkness.rs`): dark backgrounds, light tiles, torches and night vision were read in
+  5.63 and seen in the Rust client only. Missing: light of the respawn phoenix and fire trails;
+  clothes with a render file are never told that they stand on a dark tile. Only read in 5.43: which
+  pets glow, the reset when a block changes and the drawing order.
+- **Checkout counter** (`checkout.rs`): its area and picture were read in 5.63. Server note: our server
+  does not know item 9270, so only the Extractor Dynamo's outline was seen. No price or icon drawing
+  for the counter was found in the original.
 - **Special clothing** (`item_renderer.rs`, `clothing_render.rs`, `clothing_effects.rs`): items with
   a render file, the main wings, parasols, jetpacks and the Rayman set are drawn. Most items with
   a class of their own are not (the `code` rows of `coverage/clothing-classes.tsv`); see

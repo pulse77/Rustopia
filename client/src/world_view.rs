@@ -1139,6 +1139,7 @@ pub struct WorldRenderer {
     missing_icons: std::collections::HashSet<String>,
     pub(crate) screen_color: ScreenColor,
     pub(crate) fish: crate::fish_tank::FishTanks,
+    pub(crate) darkness: crate::darkness::Darkness,
 }
 
 fn opaque_cells(t: &TextureData) -> Vec<bool> {
@@ -1807,6 +1808,7 @@ impl WorldRenderer {
         for name in [
             "game/water.rttex",
             "game/fire.rttex",
+            crate::checkout::VEND_OUTLINE,
             "game/darkbluewater.rttex",
             "game/greenwater.rttex",
             "game/amorkasd.rttex",
@@ -2156,6 +2158,9 @@ impl WorldRenderer {
             for row in y0..y1 {
                 for column in x0..x1 {
                     let i = row * world.width as usize + column;
+                    if self.darkness.hides(i) {
+                        continue;
+                    }
                     let tile = &world.tiles[i];
                     let layer = |id: u16| (id != 0).then(|| &db.records[id as usize]);
                     let (bg_item, fg_item) = (layer(tile.background), layer(tile.foreground));
@@ -2511,6 +2516,21 @@ impl WorldRenderer {
                                 }
                             }
                             if !background
+                                && !shadow
+                                && main
+                                && let Some([cx, cy]) =
+                                    crate::checkout::overlay_cell(tile, item, texture.original_width / 32)
+                            {
+                                c.blit_oriented(
+                                    texture,
+                                    Rect { x: cx as f32 * 32., y: cy as f32 * 32., w: 32., h: 32. },
+                                    Rect { x: tx, y: ty, w: size, h: size },
+                                    tint,
+                                    false,
+                                    flipped,
+                                );
+                            }
+                            if !background
                                 && let Some([column, row]) = crate::hazards::spill_frame(tile, now)
                             {
                                 c.blit(
@@ -2745,6 +2765,9 @@ impl WorldRenderer {
             }
             c.additive = additive;
         }
+        if let Some(water) = self.textures.get("game/water.rttex") {
+            self.darkness.draw(c, water, world, camera);
+        }
         // Native OnRender draws lock areas after water and before the selected tile.
         // GetTick(0) / 200 picks one of four rows of the animated outline.
         let outline_row = (players.visual_time.as_millis() / 200 % 4) as f32;
@@ -2762,6 +2785,8 @@ impl WorldRenderer {
                 false,
             );
         }
+        let lock = res.tex("game/lock_outline.rttex");
+        crate::checkout::draw(c, &self.textures, lock, &camera, world, db, (x0..x1, y0..y1), players.visual_time);
         for player in players.actors.values() {
             if (player.invisible && !player.local) || (player.dead && player.pose.death_time > 1.) {
                 continue;

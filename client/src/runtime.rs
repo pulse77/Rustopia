@@ -1370,6 +1370,17 @@ impl Client {
                 }
             }
             Action::TradePanel => {}
+            Action::TradePartnerBox(id) => {
+                let source = self.hud.selection_source.take();
+                if let Some(connection) = &mut self.connection
+                    && connection.session.trade_partner_box(id)
+                    && let Some((anchor, _)) = source
+                    && let Some(item) =
+                        connection.session.items.as_ref().and_then(|db| db.records.get(id as usize))
+                {
+                    self.hud.show_selection(item, anchor, time);
+                }
+            }
             Action::TradeCheckPrice => {
                 if let Some(connection) = &mut self.connection {
                     connection.session.trade_check_price();
@@ -1382,11 +1393,10 @@ impl Client {
                     connection.session.interaction_hint = e;
                 }
             }
-            Action::TradeAccept | Action::TradeCancel | Action::TradeLock => {
+            Action::TradeAccept | Action::TradeCancel => {
                 if let Some(connection) = &mut self.connection {
                     let cmd = match action {
                         Action::TradeAccept => "/accept",
-                        Action::TradeLock => "/tradelock",
                         _ => "/cancel",
                     };
                     if let Err(e) = connection.session.send_chat(cmd) {
@@ -1411,13 +1421,9 @@ impl Client {
                     && connection.session.trading()
                 {
                     self.hud.selection_source = None;
-                    match connection.session.send_chat(&format!("/offer {id}")) {
-                        Ok(_) => {
-                            connection.session.inventory.selected = id;
-                            self.hud.selected(id, connection.session.items.as_deref());
-                        }
-                        Err(e) => connection.session.interaction_hint = e,
-                    }
+                    // An item is offered by clicking an empty box of the trade window.
+                    connection.session.inventory.selected = id;
+                    self.hud.selected(id, connection.session.items.as_deref());
                     return false;
                 }
                 if let Some(connection) = &mut self.connection {
@@ -2803,6 +2809,7 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
                 client.scene_revision = connection.session.scene_revision;
                 if entering {
                     client.world_renderer.fish.clear();
+                    client.world_renderer.darkness = Default::default();
                     client.inventory_page = 0;
                     client.hud = Default::default();
                 }
@@ -3654,7 +3661,7 @@ fn input(
     }
     if mouse.just_pressed(MouseButton::Left) {
         client.hud.selection_source = hover_hit
-            .filter(|hit| matches!(hit.action, Action::SelectItem(_)))
+            .filter(|hit| matches!(hit.action, Action::SelectItem(_) | Action::TradePartnerBox(_)))
             .map(|hit| {
                 (
                     [
@@ -4039,6 +4046,18 @@ fn draw(
                 );
                 client.world_renderer.advance_sky(dt, detail, world, &camera, size);
                 client.world_renderer.fish.advance(dt, world, items);
+                let avatars = &connection.session.avatars;
+                client.world_renderer.darkness.advance(&crate::darkness::Input {
+                    dt,
+                    detail,
+                    ms: avatars.visual_time.as_millis() as u64,
+                    world,
+                    db: items,
+                    player: avatars.local(),
+                    inventory: &connection.session.inventory,
+                    camera,
+                    size,
+                });
                 for at in client.world_renderer.fish.take_level_ups() {
                     connection.session.avatars.effects.native.add(0x2e, at, Default::default());
                 }

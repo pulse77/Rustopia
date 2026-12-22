@@ -72,7 +72,8 @@ pub enum Action {
     WorldPage(usize),
     LeaveWorld,
     TradeAccept,
-    TradeLock,
+    /// The partner's box with this item, 0 for an empty one.
+    TradePartnerBox(u16),
     TradeCancel,
     TradePanel,
     TradeCheckPrice,

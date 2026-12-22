@@ -107,6 +107,8 @@ pub(super) fn underfoot(
                 SIGN
             },
         ),
+        // 5.63 leaves the checkout counter out of the vending bubble.
+        TileExtra::Known { kind: 24, .. } if tile.foreground == crate::checkout::COUNTER => return None,
         TileExtra::Known { kind: 24, .. } => {
             let state = tile.vending()?;
             let name = db

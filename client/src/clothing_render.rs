@@ -396,6 +396,10 @@ impl Wardrobe {
     pub fn any(&self, option: &str) -> bool {
         self.worn.iter().any(|w| w.play.allows(self.action, option))
     }
+    /// The first worn file's text for this option.
+    pub fn text(&self, name: &str) -> Option<&'static str> {
+        self.worn.iter().find_map(|w| w.play.option(self.action, name))
+    }
     /// Whether every worn file leaves this option on.
     pub fn every(&self, option: &str) -> bool {
         self.worn.iter().all(|w| w.play.allows(self.action, option))

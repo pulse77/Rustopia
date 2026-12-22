@@ -6,8 +6,10 @@ mod avatar_render;
 mod balloon_warz;
 mod battle;
 mod benchmark;
+mod checkout;
 mod control;
 mod mcp;
+mod darkness;
 mod dialog;
 mod dialog_view;
 #[cfg(test)]
