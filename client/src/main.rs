@@ -22,6 +22,7 @@ mod interaction;
 mod interaction_effects;
 mod inventory;
 mod items;
+mod jammers;
 mod links;
 #[cfg(windows)]
 mod live_credentials;
@@ -58,6 +59,7 @@ mod store_records;
 mod storage;
 mod tile_contents;
 mod tile_figures;
+mod tile_machines;
 mod tile_visuals;
 mod weapon_punch;
 mod weather;

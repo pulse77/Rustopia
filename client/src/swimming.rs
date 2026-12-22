@@ -10,20 +10,6 @@ pub fn center_tile<'a>(world: &'a World, player: &Player) -> Option<&'a crate::w
         .get(crate::interaction::index(world, center).ok()?)
 }
 
-/// `World::GetGravityJammerTile` (5.63 140ed6e50, World+0x338) with its toggle bit. The
-/// entry banner only covers worlds whose generator is not among the parsed tiles.
-/// Tile::OnTileCreated (5.63 14069aac2) stores each new Antigravity Generator, so the last
-/// one created, the last in map order after a load, is the one consulted.
-pub fn antigravity(world: &World) -> bool {
-    match world.tiles.iter().rfind(|t| t.foreground == 4992) {
-        Some(tile) => tile.flags & 0x40 != 0,
-        None => world
-            .serialization
-            .as_ref()
-            .is_some_and(|m| m.modifiers.iter().any(|v| v == "ANTIGRAVITY")),
-    }
-}
-
 /// Contact state kept between updates (+185, +186, +162f and +14c in Windows 2.994).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Footing {

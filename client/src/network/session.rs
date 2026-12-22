@@ -1522,6 +1522,10 @@ impl Session {
                         player.jump_sound(items, wet);
                         player.grounded = grounded;
                     }
+                    if !player.local && movement.flags & crate::jammers::GOT_PUNCHED != 0 {
+                        let jammed = self.world.as_ref().is_some_and(crate::world::punch_jammer_on);
+                        crate::jammers::got_punched(player, jammed);
+                    }
                     if !player.local && !player.dead && movement.flags & 0x600 != 0 {
                         let tile = [
                             crate::interaction::integer(update.payload, 44)?,

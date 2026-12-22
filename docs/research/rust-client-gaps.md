@@ -4,6 +4,17 @@ Things the Rust client doesn't handle yet, found while building the C++ server. 
 client; the server follows the real 5.63 client and doesn't work around them. Add a line when
 you find one, and delete it when it is fixed.
 
+## Decisions (2026-12-22)
+
+- **Inventory and chat stay as they are.** Both follow the older 2.994-style interface on purpose,
+  because the project owner prefers it. The 5.63 client has different interfaces for them (the
+  inventory's favourites tab and search filter, for example). That is a known difference, not a bug:
+  do not port them now. Moving to the newer ones may be looked at later.
+- **Set aside for now, fairly high priority later:** finder items (magic compass and the like),
+  dungeons, and projectiles with ghost catching (NPC shots, pet shots, capturing ghosts).
+
+## Open gaps
+
 - **Login rules dialog:** `client/src/dialog.rs` still refuses `login_page_rules_ui`. The original
   stores `user_accepted_rules` and calls `OnRulesAccepted` when it is accepted.
 - **Shop:** `client/src/store.rs` draws the tabs, pictures, prices, header and purchase popup, and
@@ -36,6 +47,17 @@ you find one, and delete it when it is fixed.
 - **Checkout counter** (`checkout.rs`): its area and picture were read in 5.63. Server note: our server
   does not know item 9270, so only the Extractor Dynamo's outline was seen. No price or icon drawing
   for the counter was found in the original.
+- **Running blocks** (`tile_machines.rs`): bubble and smoke machines were seen working in the Rust
+  client; incense, the laser light's frames and the storm cloud's flicker and fade have unit tests
+  only. Read in 5.43 only: the on-flag conditions, the incense chance and side range, and when a
+  cloud's clock resets. Missing: the Laser Light's beam, Gavle Goat, Firewood Cradle, Green Fountain
+  and the other blocks whose particles need ParticleV2; the Electrical Power Cube's timer. Server
+  note: our server ignores the placing of a Storm Cloud (7202, item action 126) without a message.
+- **Jammers** (`jammers.rs`): the hit sound, Antigravity Generator and Guardian Pineapple aura have
+  unit tests only. Missing: hits from NPCs and projectiles make no hit sound; with two jammers of
+  one kind, removing either switches the original's off, ours keeps the other. Unknown: whether the
+  aura shows in the avatar's shadow. The Signal, Zombie, Ghost Charm, Mini-Mod and Balloon jammers
+  have no client effect that we found. Server note: nothing was found that sends the aura bit.
 - **Special clothing** (`item_renderer.rs`, `clothing_render.rs`, `clothing_effects.rs`): items with
   a render file, the main wings, parasols, jetpacks and the Rayman set are drawn. Most items with
   a class of their own are not (the `code` rows of `coverage/clothing-classes.tsv`); see

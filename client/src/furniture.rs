@@ -654,7 +654,11 @@ pub(crate) fn layers<'a>(
 ) -> Vec<Layer<'a>> {
     let pose = pose(player);
     if pose == Pose::Ordinary || look.portrait.is_some() {
-        return figure_layers(player, db, offset, shadow, ms, look);
+        let mut result = figure_layers(player, db, offset, shadow, ms, look);
+        if !shadow && look.portrait.is_none() && !result.is_empty() {
+            result.extend(crate::jammers::aura(player, db, ms));
+        }
+        return result;
     }
     let left = facing_left(player);
     let side = if left { -1. } else { 1. };

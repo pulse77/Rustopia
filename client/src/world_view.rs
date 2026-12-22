@@ -1140,6 +1140,7 @@ pub struct WorldRenderer {
     pub(crate) screen_color: ScreenColor,
     pub(crate) fish: crate::fish_tank::FishTanks,
     pub(crate) darkness: crate::darkness::Darkness,
+    pub(crate) machines: crate::tile_machines::Machines,
 }
 
 fn opaque_cells(t: &TextureData) -> Vec<bool> {
@@ -1917,6 +1918,9 @@ impl WorldRenderer {
                 }
             }
         }
+        if usize::from(crate::jammers::GUARDIAN_PINEAPPLE) < db.records.len() {
+            let _ = load_once(crate::jammers::GUARDIAN_PINEAPPLE);
+        }
         if (crate::avatar_render::POPCORN_BAG as usize) < db.records.len() {
             let _ = load_once(crate::avatar_render::POPCORN_BAG);
         }
@@ -2268,6 +2272,11 @@ impl WorldRenderer {
                             self.draw_vending(c, db, texture, item, state, Rect { x, y, w: size, h: size });
                         } else if let Some(texture) = atlas {
                             let mut frame = sprite(i, background);
+                            if !background && !shadow {
+                                let (cells, opacity) = self.machines.look(i, tile, now.as_millis() as u32);
+                                frame[0] += cells;
+                                tint[3] = (f32::from(tint[3]) * opacity) as u8;
+                            }
                             // Native frame offsets are linear indices into this atlas.
                             let columns = (texture.original_width / 32).max(1);
                             // 5.63 DrawTile: effect 26 foregrounds draw the row below behind the
@@ -2901,6 +2910,7 @@ impl WorldRenderer {
         }
         players.effects.draw(c, &self.textures, &camera);
         players.effects.native.draw(c, &self.textures, &camera, db);
+        self.machines.draw(c, &self.textures, &camera);
         players.effects.trails.draw(c, &self.textures, &camera);
         players.balloon_warz.draw(c, &self.textures, &camera);
         players.card_battles.draw_health_bars(c, &camera, &players.actors);

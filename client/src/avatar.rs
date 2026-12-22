@@ -423,8 +423,7 @@ impl Player {
     /// 5.43 NetAvatar::OnPunched 140b7d0b0 (5.63 140510c40), run on the local avatar when a
     /// remote punch lands on it. `jammed` is an enabled Punch Jammer. The knockback replaces
     /// the velocity, scaled by 0.75 for a few hand and shirt items and clamped to 12000.
-    /// Not modelled: the hat-6300 exception while render action 13 is shown, and
-    /// AvatarRenderData::OnGotPunched.
+    /// Not modelled: the hat-6300 exception while render action 13 is shown.
     pub fn on_punched(&mut self, from: [f32; 2], power: f32, punch_type: u8, jammed: bool) {
         if !jammed {
             let d = [self.position[0] - from[0], self.position[1] - from[1]];
@@ -441,6 +440,7 @@ impl Player {
             self.velocity = d.map(|v| (power * v * scale).clamp(-12000., 12000.));
         }
         self.pending_flags |= 0x1800;
+        crate::jammers::got_punched(self, jammed);
     }
 
     pub fn spawn(bytes: &[u8]) -> Result<Self, String> {
@@ -1180,7 +1180,7 @@ impl Player {
             };
             let dt = dt / steps as f32;
             self.jump_held = input.jump;
-            let jammed = swimming::antigravity(world);
+            let jammed = crate::jammers::antigravity_on(world);
             let mars = crate::world_view::active_weather(world) == 7;
             // Face 4260 or feet 9420 keep the avatar running (5.63 1405319f0, 5.43
             // NetControllerLocal.c:190-215).

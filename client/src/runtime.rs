@@ -2810,6 +2810,7 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
                 if entering {
                     client.world_renderer.fish.clear();
                     client.world_renderer.darkness = Default::default();
+                    client.world_renderer.machines = Default::default();
                     client.inventory_page = 0;
                     client.hud = Default::default();
                 }
@@ -4058,6 +4059,19 @@ fn draw(
                     camera,
                     size,
                 });
+                let scents = client.world_renderer.machines.advance(&crate::tile_machines::Input {
+                    dt,
+                    ms: avatars.visual_time.as_millis() as u32,
+                    world,
+                    db: items,
+                    darkness: &client.world_renderer.darkness,
+                    camera,
+                    size,
+                });
+                for at in scents {
+                    let particle = crate::tile_machines::INCENSE_PARTICLE;
+                    connection.session.avatars.effects.native.add(particle, at, Default::default());
+                }
                 for at in client.world_renderer.fish.take_level_ups() {
                     connection.session.avatars.effects.native.add(0x2e, at, Default::default());
                 }
