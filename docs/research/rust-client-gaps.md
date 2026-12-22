@@ -15,8 +15,14 @@ you find one, and delete it when it is fixed.
 
 ## Open gaps
 
-- **Login rules dialog:** `client/src/dialog.rs` still refuses `login_page_rules_ui`. The original
-  stores `user_accepted_rules` and calls `OnRulesAccepted` when it is accepted.
+- **Login rules and captchas** (`login_prompts.rs`): the rules dialog, the typed captcha and the
+  slider puzzle are shown, and only the player's own mouse can answer them; the control interface
+  cannot. Never add code that works out an answer. Read in 5.63, unit tests only: our server was not
+  seen to send them. Read in 5.43 only: the handle's grab margin, part of the layout, and Escape closing
+  the puzzle. Missing: the web page captcha (`CaptchaWebViewListener`), and storing
+  `user_accepted_rules` (no reader of it, nor a handler for `OnRulesAccepted`, was found in 5.63). The
+  puzzle's pictures stay in memory; the original caches them. Our own addition: the puzzle shrinks
+  when the original's size would leave the screen. The shape of the live pictures is unknown.
 - **Shop:** `client/src/store.rs` draws the tabs, pictures, prices, header and purchase popup, and
   buys with gems, Growtokens or vouchers. The page was compared with two screenshots of the live
   5.63 shop at 1024x768; the popup was not. Missing:
@@ -68,8 +74,7 @@ you find one, and delete it when it is fixed.
 - **Server messages** (`server_messages.rs`): mission timer, boss health, storyline numbers, NPC
   lines and tutorial arrows were read in 5.63 and have unit tests only; our server sends none of
   them. Missing: arrow targets other than tiles, emoticons in NPC lines, closing the chat on
-  `OnShowDialogMessage`, `OnHideMenusRequest`, and
-  the captcha windows (read in 5.43 only: a slider puzzle or a maths dialog that the player solves).
+  `OnShowDialogMessage`, `OnHideMenusRequest`.
   Read, not ported: `OnPartyUIUpdate` (health bars of a dungeon party) and `OnDailyRewardRequest` (the
   full Daily Reward screen); `OnAchievementCompleted` shows nothing. Read in 5.43
   only or assumed: arrow target codes and picture, NPC fade order.

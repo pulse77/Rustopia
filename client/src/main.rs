@@ -55,6 +55,7 @@ mod item_renderer;
 mod auction;
 mod auction_page;
 mod auction_view;
+mod login_prompts;
 mod magplant;
 mod store_motion;
 mod store_records;

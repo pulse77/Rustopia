@@ -32,6 +32,7 @@ mod session;
 mod splicing_live_tests;
 pub(crate) mod wire;
 pub use media_job::MediaConfig;
+use media_job::fetch_picture;
 pub use media_job::default_cache as default_media_cache;
 use enet_socket::NewPacketSocket;
 use rusty_enet::{Event, Host, HostSettings, Packet, PeerID, RangeCoder};

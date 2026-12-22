@@ -238,6 +238,30 @@ fn asset_url(cdn: &(String, String), requirement: &MediaRequirement) -> Result<U
     }
     Ok(url)
 }
+/// One picture of a captcha window, from the address the server names. The address follows the
+/// same rules as the game's media: a plain HTTP(S) origin and a relative path, no redirects.
+pub(super) fn fetch_picture(picture: &crate::login_prompts::Picture) -> Result<Vec<u8>, String> {
+    let file = MediaRequirement { path: picture.path.trim_start_matches('/').into(), hash: 0 };
+    let url = asset_url(&(picture.host.trim_end_matches('/').into(), String::new()), &file)?;
+    let client = Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(Duration::from_secs(5))
+        .timeout(Duration::from_secs(30))
+        .build()
+        .map_err(|_| "cannot create media HTTP client")?;
+    let response = client.get(url).send().map_err(|_| "picture download failed")?;
+    if !response.status().is_success() {
+        return Err("picture download refused".into());
+    }
+    let mut bytes = Vec::new();
+    let limit = media::MAX_MEDIA_BYTES as u64;
+    response.take(limit + 1).read_to_end(&mut bytes).map_err(|_| "picture download interrupted")?;
+    if bytes.len() as u64 > limit {
+        return Err("picture exceeds the size limit".into());
+    }
+    Ok(bytes)
+}
 #[cfg(test)]
 fn run(
     requirements: &[MediaRequirement],

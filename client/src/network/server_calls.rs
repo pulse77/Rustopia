@@ -202,7 +202,7 @@ pub(super) const CALLS: &[ServerCall] = &[
     c("OnSetRoleSkinsAndTitles", "GameLogicComponent", Global, 0x14055f2d0, Stored),
     c("OnAchievementCompleted", "GameLogicComponent", Global, 0x1405532b0, Stored),
     c("OnAchievementProgress", "GameLogicComponent", Global, 0x1405532e0, Empty),
-    c("onShowCaptcha", "GameLogicComponent", Global, 0x140573090, Stored),
+    c("onShowCaptcha", "GameLogicComponent", Global, 0x140573090, Existing),
     c("OnCaptchaFailed", "GameLogicComponent", Global, 0x140558e20, Empty),
     c("OnClashEventIsActiveChanged", "GameLogicComponent", Global, 0x140559110, Stored),
     c("OnUbiClubRewardGiven", "GameLogicComponent", Global, 0x140562560, Empty),

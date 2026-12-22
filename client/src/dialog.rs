@@ -182,8 +182,8 @@ fn modern_presentation_only(command: &str) -> bool {
 /// End-dialog names the 5.63 button callback (`140742f30`) special-cases on OK
 /// (`buttonClicked|button_ok`) and, for the first six, on Cancel
 /// (`buttonClicked|button_cancel`). `login_page_rules_ui` instead stores
-/// `user_accepted_rules` and calls `OnRulesAccepted`; that login step is not built, so it is
-/// still refused, as are all of them in the legacy profile.
+/// `user_accepted_rules` and calls `OnRulesAccepted`; `login_prompts.rs` lets only the player's
+/// own click do that. The legacy profile refuses all of them.
 const SPECIAL_RETURN_DIALOGS: [&str; 8] = [
     "give_ring",
     "check_ring",
@@ -1192,11 +1192,7 @@ impl Dialog {
                     }
                     // 2.994 1401e8c00 special-cases the first five; 5.63 140742f30 adds
                     // the last three.
-                    let refused = if modern {
-                        fields[1] == "login_page_rules_ui"
-                    } else {
-                        SPECIAL_RETURN_DIALOGS[..5].contains(&fields[1])
-                    };
+                    let refused = !modern && SPECIAL_RETURN_DIALOGS[..5].contains(&fields[1]);
                     if refused {
                         return Err("special dialog return behavior is not implemented".into());
                     }

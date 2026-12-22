@@ -140,9 +140,9 @@ fn modern_support_does_not_loosen_legacy_or_drop_known_controls() {
         assert!(Dialog::parse_for_profile(text.as_bytes(), Legacy2994).is_err(), "{text}");
         assert!(Dialog::parse_for_profile(text.as_bytes(), Modern562).is_ok(), "{text}");
     }
-    // Accepting the login rules continues a login step that is not built.
+    // Only the player's own click accepts them (login_prompts.rs).
     let rules = b"end_dialog|login_page_rules_ui||OK";
-    assert!(Dialog::parse_for_profile(rules, Modern562).is_err());
+    assert!(Dialog::parse_for_profile(rules, Modern562).is_ok());
     // 5.63 reads the length with StringToInt; the rewrite caps it instead of failing.
     let long = Dialog::parse_for_profile(
         b"add_text_input|x||hello|99999\nend_dialog|x||OK",

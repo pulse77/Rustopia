@@ -248,6 +248,8 @@ pub struct Session {
     pub auction_scroll: crate::auction_page::Scroll,
     /// The auction search and the auction world's side panel.
     pub auction_page: crate::auction_page::AuctionPage,
+    /// The login rules and the captchas, which only the player may answer.
+    pub login_prompts: crate::login_prompts::LoginPrompts,
     /// 5.63 LevelTouchComponent+0xc8 / +0xd8: while the press is held, OnUpdate (14057f9a2)
     /// repeats the touch for at most 11 s; the reuse-delayed actions end it.
     hold_repeat: bool,
@@ -390,6 +392,7 @@ impl Session {
             auction: None,
             auction_scroll: Default::default(),
             auction_page: Default::default(),
+            login_prompts: Default::default(),
             hold_repeat: false,
             touch_pressed: false,
             last_tile_touched: None,
@@ -447,6 +450,7 @@ impl Session {
         // not quitting. Before logon acceptance a disconnect stays final. A `logoff`
         // received before acceptance keeps `logon_rejected` for the UI.
         let reconnect = self.profile.modern() && self.logged_on && !self.quitting;
+        self.login_prompts.close();
         self.logged_on = false;
         self.logon_mode = 0;
         if reconnect {
@@ -483,6 +487,7 @@ impl Session {
         self.outgoing.clear();
     }
     pub fn fail(&mut self, error: impl Into<String>) {
+        self.login_prompts.close();
         self.options.auth_session = None;
         self.account_update = None;
         self.has_grow_id = false;
@@ -554,6 +559,11 @@ impl Session {
             return Ok(());
         }
         self.clock = now;
+        match self.login_prompts.tick() {
+            Ok(false) => {}
+            Ok(true) => self.scene_revision = self.scene_revision.wrapping_add(1),
+            Err(e) => self.interaction_hint = e,
+        }
         let (text, changed) = self.auction_page.tick(now, self.items.as_deref());
         if let Some(text) = text {
             self.outgoing.push_back(wire::text_packet(2, &text));
@@ -1946,6 +1956,14 @@ impl Session {
             let now = self.avatars.visual_time;
             let touch = cfg!(any(target_os = "ios", target_os = "android"));
             let called = String::from_utf8_lossy(&name).into_owned();
+            match self.login_prompts.receive(&name, &slots[1..], super::fetch_picture) {
+                Ok(Some(text)) => {
+                    let dialog = Variant::String(b"OnDialogRequest".to_vec());
+                    return self.callback_for(-1, [Some(dialog), Some(Variant::String(text))]);
+                }
+                Ok(None) => {}
+                Err(e) => self.interaction_hint = e,
+            }
             let user = self.avatars.local().and_then(|p| p.user_id);
             if let Err(e) =
                 self.auction_page.receive(&called, &slots[1..], self.clock, self.world.as_ref(), user)
@@ -2402,6 +2420,12 @@ impl Session {
             self.dialog_revision = self.dialog_revision.wrapping_add(1);
             return;
         }
+        if submit && let Some(dialog) = &self.dialog {
+            if !self.login_prompts.may_answer(&dialog.name) {
+                return;
+            }
+            self.login_prompts.answered(&dialog.name);
+        }
         // Confirmation-picker popup: Yes! (submit) / No! both submit the dialog.
         if let Some(reply) = self.dialog.as_mut().and_then(|d| d.confirm_response(submit)) {
             self.dialog_state(0);
@@ -2461,7 +2485,18 @@ impl Session {
             || self.auction.as_ref().is_some_and(|window| window.picking())
     }
     pub fn dialog_open(&self) -> bool {
-        self.dialog.is_some() || self.auction.is_some() || self.auction_page.open()
+        self.dialog.is_some() || self.auction.is_some() || self.auction_page.open() || self.login_prompts.open()
+    }
+    /// The player's own mouse, for the windows only they may answer.
+    pub fn login_pointer(&mut self, pointer: Option<&crate::login_prompts::PlayerPointer>) {
+        use crate::login_prompts::{Release, TOO_LATE};
+        let Some(pointer) = pointer else { return self.login_prompts.let_go() };
+        let connected = !matches!(self.state, State::Failed(_) | State::Disconnected);
+        match self.login_prompts.pointer(pointer, connected) {
+            Some(Release::Send(text)) => self.outgoing.push_back(wire::text_packet(2, &text)),
+            Some(Release::TooLate) => self.interaction_hint = TOO_LATE.into(),
+            None => {}
+        }
     }
     /// A click in the auction search or on the auction buttons.
     pub fn auction_page_click(&mut self, click: crate::auction_page::Click) {
@@ -2582,6 +2617,9 @@ impl Session {
     }
 
     pub fn click_dialog_button(&mut self, record: usize) -> bool {
+        if self.dialog.as_ref().is_some_and(|d| !self.login_prompts.may_answer(&d.name)) {
+            return false;
+        }
         if self.select_dialog_rating(record) {
             return true;
         }
@@ -3894,6 +3932,7 @@ impl Session {
         self.dialog = None;
         self.world = None;
         self.auction = None;
+        self.login_prompts.close();
         self.auction_page.enter_world(self.clock);
         self.spawn_position = None;
         self.trade = None;
@@ -4022,6 +4061,7 @@ impl Session {
         self.state = State::AwaitWorldSelect;
         self.world = None;
         self.auction = None;
+        self.login_prompts.close();
         self.auction_page.enter_world(self.clock);
         self.spawn_position = None;
         self.trade = None;

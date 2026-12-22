@@ -3317,6 +3317,21 @@ fn input(
         client.dirty = true;
         return;
     }
+    if let Some(connection) = &mut client.connection {
+        let prompts = connection.session.login_prompts.open();
+        let pointer = crate::login_prompts::PlayerPointer::read(&window, &mouse);
+        connection.session.login_pointer(pointer.as_ref());
+        if prompts {
+            if keys.just_pressed(KeyCode::Escape) {
+                connection.session.login_prompts.close();
+            }
+            chars.clear();
+            wheel.clear();
+            client.dialog_pointer_blocked = true;
+            client.dirty = true;
+            return;
+        }
+    }
     if client.connection.as_ref().is_some_and(|c| c.session.auction_page.open()) {
         if !window.focused {
             wheel.clear();
@@ -4274,6 +4289,16 @@ fn draw(
             let hits = std::mem::take(&mut canvas.hits);
             crate::store::draw(canvas, &client.resources, &ghost.store, ghost.purse, ghost.scroll, &view);
             canvas.hits = hits;
+        }
+    }
+    if client.connection.as_ref().is_some_and(|c| c.session.login_prompts.open()) {
+        let client = &mut *client;
+        for name in crate::login_prompts::ART {
+            client.resources.load_art(name, &client.media_config.assets, &client.media_config.cache);
+        }
+        if let Some(connection) = &mut client.connection {
+            frame.canvas.hits.clear();
+            connection.session.login_prompts.draw(&mut frame.canvas, &client.resources, now);
         }
     }
     if client.page == Page::World {
