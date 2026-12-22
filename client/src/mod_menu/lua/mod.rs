@@ -9,6 +9,7 @@ mod vm;
 use serde_json::Value;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::SystemTime;
@@ -76,6 +77,10 @@ pub enum Request {
     Stop(String),
     StopAll,
     Line(String),
+    /// Creates an empty script and opens it.
+    New,
+    /// Opens a script in the program Windows has for it.
+    Edit(String),
     OpenFolder,
     ClearLog,
 }
@@ -151,10 +156,17 @@ struct Entry {
 
 const CONSOLE: &str = "console";
 const DEFINITIONS: &str = include_str!("growtopia.d.luau");
+const TEMPLATE: &str = "-- See growtopia.d.luau in this folder for every function.\nprint(\"Hello\")\n";
 const EXAMPLES: &[(&str, &str)] = &[
     ("example_walk.luau", include_str!("examples/example_walk.luau")),
     ("example_break_area.luau", include_str!("examples/example_break_area.luau")),
     ("example_auto_reply.luau", include_str!("examples/example_auto_reply.luau")),
+    ("example_place_and_break.luau", include_str!("examples/example_place_and_break.luau")),
+    ("example_harvest.luau", include_str!("examples/example_harvest.luau")),
+    ("example_collect_drops.luau", include_str!("examples/example_collect_drops.luau")),
+    ("example_count_blocks.luau", include_str!("examples/example_count_blocks.luau")),
+    ("example_chat_log.luau", include_str!("examples/example_chat_log.luau")),
+    ("example_packet_log.luau", include_str!("examples/example_packet_log.luau")),
 ];
 
 /// Every script and its VM. Lives on the main thread: a VM is not `Send`.
@@ -222,7 +234,9 @@ impl Scripts {
                 Request::Stop(file) => self.stop(&file, host),
                 Request::StopAll => self.stop_all(host),
                 Request::Line(line) => self.line(&line),
-                Request::OpenFolder => self.open_folder(),
+                Request::New => self.create(),
+                Request::Edit(file) => self.open(&self.root.join(file)),
+                Request::OpenFolder => self.open(&self.root),
                 Request::ClearLog => self.log.clear(),
             }
         }
@@ -385,14 +399,29 @@ impl Scripts {
         }
     }
 
-    fn open_folder(&self) {
+    /// Writes the first free `script_N.luau` and opens it.
+    fn create(&mut self) {
+        for n in 1..1000 {
+            let path = self.root.join(format!("script_{n}.luau"));
+            match std::fs::File::create_new(&path).and_then(|mut f| f.write_all(TEMPLATE.as_bytes())) {
+                Ok(()) => {
+                    self.next_scan = 0.;
+                    return self.open(&path);
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(error) => return self.log.push("lua", &format!("cannot create a script: {error}"), true),
+            }
+        }
+    }
+
+    fn open(&self, path: &Path) {
         #[cfg(windows)]
-        let opened = std::process::Command::new("explorer").arg(&self.root).spawn().map(|_| ());
+        let opened = std::process::Command::new("explorer").arg(path).spawn().map(|_| ());
         #[cfg(not(windows))]
         let opened: std::io::Result<()> = Err(std::io::Error::other("open it by hand"));
         match opened {
             Ok(()) => {}
-            Err(error) => self.log.push("lua", &format!("{}: {error}", self.root.display()), true),
+            Err(error) => self.log.push("lua", &format!("{}: {error}", path.display()), true),
         }
     }
 }

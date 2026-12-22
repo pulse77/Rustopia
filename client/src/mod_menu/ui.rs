@@ -69,6 +69,8 @@ pub enum FieldId {
     Raw,
     Inject,
     TracePath,
+    PasswordFrom,
+    PasswordTo,
     #[cfg(feature = "lua")]
     LuaLine,
 }
@@ -103,6 +105,7 @@ pub enum Cmd {
     TrafficScroll(i32),
     SendRaw,
     Inject,
+    PasswordToggle,
     CorrectionsClear,
     Pause,
     StepOnce,
@@ -123,6 +126,10 @@ pub enum Cmd {
     LuaLine,
     #[cfg(feature = "lua")]
     LuaStopAll,
+    #[cfg(feature = "lua")]
+    LuaEdit(usize),
+    #[cfg(feature = "lua")]
+    LuaNew,
     #[cfg(feature = "lua")]
     LuaFolder,
     #[cfg(feature = "lua")]

@@ -206,3 +206,49 @@ fn examples_compile() {
         assert_eq!(vm.run(source, false), Ok(()), "{name}");
     }
 }
+
+#[test]
+fn scripts_load_run_and_reload_from_the_folder() {
+    let dir = root("folder").join("scripts");
+    let mut host = FakeHost { private: true, reply: json!({ "ok": true }), ..Default::default() };
+    let mut scripts = Scripts::new(dir.clone());
+    let mut panel = Panel::default();
+    scripts.frame(&mut host, Input::default(), &[], 0.);
+    scripts.show(&mut panel, true);
+    assert_eq!(panel.rows.len(), EXAMPLES.len(), "a new folder has the examples");
+    assert!(dir.join("growtopia.d.luau").exists());
+
+    std::fs::write(dir.join("mine.luau"), "print('one') wait(99)").unwrap();
+    let run = || Input { requests: vec![Request::Run("mine.luau".into())], ..Default::default() };
+    scripts.frame(&mut host, run(), &[], 2.);
+    let state = |scripts: &Scripts, panel: &mut Panel| {
+        scripts.show(panel, true);
+        let row = panel.rows.iter().find(|r| r.file == "mine.luau").unwrap();
+        (row.running, row.failed)
+    };
+    assert_eq!(state(&scripts, &mut panel), (true, false));
+
+    // Saving the file restarts it; a mistake shows as failed; fixing it runs it again.
+    let save = |text: &str, age: u64| {
+        std::fs::write(dir.join("mine.luau"), text).unwrap();
+        let file = std::fs::File::options().write(true).open(dir.join("mine.luau")).unwrap();
+        file.set_modified(SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(age)).unwrap();
+    };
+    save("print('two') oops(", 1000);
+    scripts.frame(&mut host, Input::default(), &[], 4.);
+    assert_eq!(state(&scripts, &mut panel), (false, true));
+    save("print('three') wait(99)", 2000);
+    scripts.frame(&mut host, Input::default(), &[], 6.);
+    assert_eq!(state(&scripts, &mut panel), (true, false));
+    let log = lines(&scripts.log);
+    assert!(log.contains(&"[mine.luau] one".into()) && log.contains(&"[mine.luau] three".into()), "{log:?}");
+
+    let stop = Input { requests: vec![Request::Stop("mine.luau".into())], ..Default::default() };
+    scripts.frame(&mut host, stop, &[], 7.);
+    assert_eq!(state(&scripts, &mut panel), (false, false));
+
+    let line = |text: &str| Input { requests: vec![Request::Line(text.into())], ..Default::default() };
+    scripts.frame(&mut host, line("x = 5"), &[], 8.);
+    scripts.frame(&mut host, line("x * 2"), &[], 9.);
+    assert_eq!(lines(&scripts.log).last().unwrap(), "[console] 10");
+}

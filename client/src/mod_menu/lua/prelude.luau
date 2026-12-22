@@ -363,7 +363,9 @@ local function drop_or_trash(action, item, count)
 		return nil
 	end, 5)
 	if not field then
-		return false, "the server did not ask how many"
+		-- The server explains a refusal on screen, for example near the white door.
+		local hint = call("status").hint
+		return false, if hint and hint ~= "" then hint else "the server did not ask how many"
 	end
 	ok, reason = act("dialog_set", { name = field, value = tostring(count) })
 	if not ok then

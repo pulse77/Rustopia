@@ -132,6 +132,7 @@ pub struct ModMenu {
     #[cfg(feature = "lua")]
     pub lua: lua::Panel,
     auto: automation::Automation,
+    password: automation::PasswordGuesser,
     recorder: automation::Recorder,
     found: Vec<[i32; 2]>,
     traffic_paused: Option<Vec<String>>,
@@ -206,6 +207,7 @@ impl ModMenu {
             #[cfg(feature = "lua")]
             lua: Default::default(),
             auto: Default::default(),
+            password: Default::default(),
             recorder: Default::default(),
             found: Vec::new(),
             traffic_paused: None,
@@ -375,6 +377,7 @@ impl ModMenu {
                             FieldId::Raw => Some(Cmd::SendRaw),
                             FieldId::Inject => Some(Cmd::Inject),
                             FieldId::TracePath => Some(Cmd::TraceLoad),
+                            FieldId::PasswordFrom | FieldId::PasswordTo => Some(Cmd::PasswordToggle),
                             FieldId::Filter => None,
                             #[cfg(feature = "lua")]
                             FieldId::LuaLine => Some(Cmd::LuaLine),
@@ -727,6 +730,14 @@ impl ModMenu {
                 }
             }
             #[cfg(feature = "lua")]
+            Cmd::LuaEdit(i) => {
+                if let Some(row) = self.lua.rows.get(i) {
+                    self.lua.requests.push(lua::Request::Edit(row.file.clone()));
+                }
+            }
+            #[cfg(feature = "lua")]
+            Cmd::LuaNew => self.lua.requests.push(lua::Request::New),
+            #[cfg(feature = "lua")]
             Cmd::LuaStopAll => self.lua.requests.push(lua::Request::StopAll),
             #[cfg(feature = "lua")]
             Cmd::LuaFolder => self.lua.requests.push(lua::Request::OpenFolder),
@@ -860,6 +871,35 @@ impl ModMenu {
                 {
                     Ok(()) => self.say("Injected."),
                     Err(e) => self.say(format!("Inject failed: {e}")),
+                }
+            }
+            Cmd::PasswordToggle => {
+                if self.password.active {
+                    self.password.stop();
+                    self.say("Password guesser stopped.");
+                } else {
+                    let Some(dialog) = c.session.dialog.as_ref() else {
+                        self.say("Open a Password Door first.");
+                        return;
+                    };
+                    if dialog.name != "password_reply" {
+                        self.say("The open dialog isn't a password door.");
+                        return;
+                    }
+                    let tile = dialog.embedded_value("tilex").and_then(|v| v.parse().ok()).zip(
+                        dialog.embedded_value("tiley").and_then(|v| v.parse().ok()),
+                    );
+                    let Some((x, y)) = tile else {
+                        self.say("The password door has no tile position.");
+                        return;
+                    };
+                    let from: u32 = self.field(FieldId::PasswordFrom).trim().parse().unwrap_or(1);
+                    let to: u32 = self.field(FieldId::PasswordTo).trim().parse().unwrap_or(9999);
+                    if from > to {
+                        self.say("The minimum is greater than the maximum.");
+                        return;
+                    }
+                    self.password.start([x, y], from, to);
                 }
             }
             Cmd::CorrectionsClear => c.session.corrections.clear(),
@@ -1025,6 +1065,8 @@ impl ModMenu {
                 self.start_route(connection, tile);
             }
         }
+        // Password Door brute-force.
+        self.password.tick(connection, dt);
         self.apply(connection, controls);
         Some((input, dt))
     }
@@ -1497,6 +1539,14 @@ impl ModMenu {
                 p.line(netdebug::RAW_HELP, ui::DIM);
                 p.field(FieldId::Raw, &self.field(FieldId::Raw), "command, Enter sends", self.focus == Some(FieldId::Raw), blink);
                 p.buttons(&[(Cmd::SendRaw, "Send")]);
+                p.heading("Password Door guesser");
+                p.line("Open a Password Door, then set a range and start. Reopens the door and submits each number in turn.", ui::DIM);
+                p.field(FieldId::PasswordFrom, &self.field(FieldId::PasswordFrom), "min (1)", self.focus == Some(FieldId::PasswordFrom), blink);
+                p.field(FieldId::PasswordTo, &self.field(FieldId::PasswordTo), "max (9999)", self.focus == Some(FieldId::PasswordTo), blink);
+                p.buttons(&[(Cmd::PasswordToggle, if self.password.active { "Stop" } else { "Start" })]);
+                if !self.password.status.is_empty() {
+                    p.line(&self.password.status.clone(), if self.password.active { ui::ON } else { ui::TEXT });
+                }
                 p.heading("Inject fake incoming packet (local only)");
                 p.line(netdebug::INJECT_HELP, ui::DIM);
                 p.field(FieldId::Inject, &self.field(FieldId::Inject), "e.g. call OnConsoleMessage \"hi\"", self.focus == Some(FieldId::Inject), blink);
@@ -1584,9 +1634,9 @@ impl ModMenu {
                     };
                     let auto = if self.settings.lua_autorun.contains(&row.file) { "Auto: on" } else { "Auto: off" };
                     let run = if row.running { "Stop" } else { "Run" };
-                    p.item(&row.file, color, &[(Cmd::LuaToggle(i), run), (Cmd::LuaAuto(i), auto)]);
+                    p.item(&row.file, color, &[(Cmd::LuaToggle(i), run), (Cmd::LuaEdit(i), "Edit"), (Cmd::LuaAuto(i), auto)]);
                 }
-                p.buttons(&[(Cmd::LuaStopAll, "Stop all"), (Cmd::LuaFolder, "Open folder"), (Cmd::LuaClear, "Clear log")]);
+                p.buttons(&[(Cmd::LuaNew, "New script"), (Cmd::LuaStopAll, "Stop all"), (Cmd::LuaFolder, "Open folder"), (Cmd::LuaClear, "Clear log")]);
                 p.heading("Console");
                 p.field(FieldId::LuaLine, &self.field(FieldId::LuaLine), "one line of Lua, Enter to run", self.focus == Some(FieldId::LuaLine), blink);
                 p.heading("Log (newest first)");
@@ -1660,6 +1710,15 @@ mod render_tests {
         let mut menu = ModMenu::load();
         menu.settings = ModSettings::default();
         menu.open = true;
+        #[cfg(feature = "lua")]
+        {
+            let row = |file: &str, running, failed| lua::Row { file: file.into(), running, failed };
+            menu.lua.rows = vec![row("example_walk.luau", true, false), row("farm.luau", false, true), row("tour.luau", false, false)];
+            menu.lua.log = vec![
+                lua::Line { text: "[example_walk.luau] Walk to 12 20 done".into(), error: false },
+                lua::Line { text: "[farm.luau] farm.luau:3: attempt to index nil".into(), error: true },
+            ];
+        }
         for (i, tab) in Tab::ALL.into_iter().enumerate() {
             menu.tab = tab;
             let mut canvas = Canvas::new(1280, 900);
