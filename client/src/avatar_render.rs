@@ -269,7 +269,7 @@ pub(crate) fn figure_layers<'a>(
     ms: u64,
     look: &Body,
 ) -> Vec<Layer<'a>> {
-    if player.dead && player.pose.death_time > 1. {
+    if crate::body_effects::vanished(player) {
         return Vec::new();
     }
     let phase = (ms / 200 & 1) as u32;
@@ -288,7 +288,10 @@ pub(crate) fn figure_layers<'a>(
     } else {
         0.
     };
-    let bottom = ground + hover + if whole { wardrobe.offset() } else { 0. };
+    // The star fighter shoes carry the avatar, or unfold into a craft that hides it.
+    let fighter = whole && crate::body_effects::fighter(player);
+    let raised = if whole { crate::body_effects::fighter_raises(player) } else { 0. };
+    let bottom = ground + hover - raised + if whole { wardrobe.offset() } else { 0. };
     let fx = &player.effects;
     let classed = |slot: usize| {
         crate::clothing_classes::replaces(player, slot) || crate::hand_classes::worn_replaces(player, slot)
@@ -315,7 +318,7 @@ pub(crate) fn figure_layers<'a>(
             "RenderBackHandItem" | "HandUnderBackArm" | "HandOverBackArm" => part::BACK_ARM,
             _ => 0,
         };
-        if hidden(on) {
+        if hidden(on) || fighter && list.contains("Hand") {
             return;
         }
         if whole || matches!(list, "RenderHat" | "RenderHair" | "RenderFaceItem") {
@@ -357,6 +360,16 @@ pub(crate) fn figure_layers<'a>(
     let figure = effects::Figure { center, bottom, tint, shadow, ms };
     if let Some(whole_figure) = effects::rayman(player, db, figure, fx).filter(|_| whole) {
         return vec![whole_figure.into()];
+    }
+    if whole {
+        if let Some(drawn) = crate::body_effects::whole(player, figure) {
+            return drawn.into_iter().map(Layer::from).collect();
+        }
+        if crate::body_effects::fighter_hides_body(player) {
+            let mut drawn = crate::body_effects::fighter_layers(player, db, figure);
+            drawn.extend(crate::body_effects::front(player, db, figure));
+            return drawn.into_iter().map(Layer::from).collect();
+        }
     }
     let look_of = |slot: usize| {
         let item = worn(db, player.looks()[slot])?;
@@ -754,6 +767,9 @@ pub(crate) fn figure_layers<'a>(
         && !hidden(part::LEGS)
         && (!look.hides(Body::NO_FEET) || matches!(player.looks()[3], 0x23b0 | 0x23b2));
     let push_shoes = |result: &mut Vec<Layer<'a>>| if !feet {
+    } else if fighter {
+        let figure = effects::Figure { bottom: bottom + raised, ..figure };
+        result.extend(crate::body_effects::fighter_layers(player, db, figure).into_iter().map(Layer::from));
     } else if let Some(mut shoe) = wearable(3) {
         // 5.43 RenderFoot AR:15344: the team shoes 1812..=1820 take the team's own pair.
         let team = player.extra.battle.team;
@@ -773,6 +789,10 @@ pub(crate) fn figure_layers<'a>(
             );
             foot.cell = [shoe.cell[0], shoe.cell[1] * 2 + 1 - i as u32];
             result.push(foot);
+            if whole {
+                let figure = effects::Figure { bottom: ground + steps[i], ..figure };
+                result.extend(crate::body_effects::shoe_wings(player, db, figure, i == 1).map(Layer::from));
+            }
         }
     } else if whole
         && (classed(3) && !crate::clothing_classes::bare_feet(player)
@@ -922,7 +942,8 @@ pub(crate) fn figure_layers<'a>(
         push_arm(&mut result, arm, true);
         own(&mut result, "HandOverFrontArm");
         let held = HeldItem { root, scale: hand_scale, angle: hand_angle, ms, shadow, tints };
-        if wardrobe.plain_in_hand(false) {
+        if fighter {
+        } else if wardrobe.plain_in_hand(false) {
             if !effects::hand_away(player, db) && !crate::hand_classes::replaces(player) {
                 held_item(&mut result, player, db, held, effects::held(player, db, figure, fx));
             }
@@ -935,6 +956,9 @@ pub(crate) fn figure_layers<'a>(
         push_arm(&mut result, arm, false);
     }
     own(&mut result, "RenderInFront");
+    if whole {
+        result.extend(crate::body_effects::front(player, db, figure).into_iter().map(Layer::from));
+    }
     result
 }
 

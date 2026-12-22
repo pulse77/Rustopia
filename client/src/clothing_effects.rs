@@ -190,6 +190,10 @@ impl Effects {
     pub fn hand_active(&self) -> bool {
         self.active[0]
     }
+    /// Whether the boots fire in the air.
+    pub fn jetting(&self) -> bool {
+        self.active[1] || self.bubble > 0.
+    }
     pub fn back_active(&self) -> bool {
         self.active[1]
     }

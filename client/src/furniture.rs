@@ -283,13 +283,13 @@ enum Pose {
 /// The order of AvatarRenderer::Render (5.63 `140401f50`).
 fn pose(player: &Player) -> Pose {
     let seat = &player.extra.seat;
-    let [flags, flags2] = player.state;
+    let flags = player.state[0];
     let worn = player.looks();
     if flags >> 21 & 3 == 3 {
         return Pose::Pineapple;
     }
-    // Enchanted robes and the goblin masks draw their own figure; it is not modelled.
-    if player.dead || flags2 >> 22 & 7 != 0 || matches!(worn[4], 0x10a4 | 0x10c0) {
+    // Enchanted robes, the rock and the goblin masks draw their own figure (`body_effects.rs`).
+    if player.dead || crate::body_effects::whole_figure(player).is_some() {
         return Pose::Ordinary;
     }
     let asleep = sleeping_on_bed(player);
@@ -655,7 +655,37 @@ fn kangaroo_frame(player: &Player, ms: u64) -> (u32, [f32; 2]) {
 }
 
 /// The avatar's layers in whatever pose it is in; ordinary poses come from `figure_layers`.
+/// The avatar in whatever pose, with what circles it, and pulled into an airlock.
 pub(crate) fn layers<'a>(
+    player: &Player,
+    db: &'a ItemDatabase,
+    offset: [f32; 2],
+    shadow: bool,
+    ms: u64,
+    look: &Body,
+) -> Vec<Layer<'a>> {
+    let mut result = posed(player, db, offset, shadow, ms, look);
+    if look.portrait.is_some() {
+        return result;
+    }
+    let feet = [
+        (player.position[0] + player.size[0] * 0.5).floor() + offset[0],
+        (player.position[1] + player.size[1]).floor() + offset[1],
+    ];
+    let circling = crate::clothing_effects::Figure { center: feet[0], bottom: feet[1], tint: WHITE, shadow, ms };
+    let behind = crate::body_effects::orbits(player, circling, false);
+    result.splice(0..0, behind.into_iter().map(Layer::from));
+    result.extend(crate::body_effects::orbits(player, circling, true).into_iter().map(Layer::from));
+    if let Some(airlock) = player.body.airlock() {
+        for layer in &mut result {
+            layer.anchor = airlock.place(layer.anchor, feet);
+            layer.scale = [0, 1].map(|i| layer.scale[i] * airlock.scale[i]);
+        }
+    }
+    result
+}
+
+fn posed<'a>(
     player: &Player,
     db: &'a ItemDatabase,
     offset: [f32; 2],

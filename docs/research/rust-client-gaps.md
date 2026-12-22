@@ -136,8 +136,19 @@ you find one, and delete it when it is fixed.
   kangaroo figures were seen or tested in the Rust client only. Missing:
   - beds and chairs with a render object of their own;
   - seat 0x280e turning on its third look, the Burrito Bronco's tile animation (`1403fe110`);
-  - the rotten pineapple, dumb rock, enchanted robe and goblin mask figures, and the kangaroo's
-    alternating punch. Some offsets were only read in 5.43 (kangaroo frames, leg colour, facing).
+  - the rotten pineapple figure and the kangaroo's alternating punch. Some offsets were only read in 5.43 (kangaroo frames, leg colour, facing).
+- **Whole-body effects** (`body_effects.rs`): the enchanted robe, dumb rock and present goblin figures,
+  force shield, guardian pineapple, orbiting ghosts, star fighter shoes, winged shoes, thruster boot
+  sparks, the airlock death and the Dance Master were read in 5.63. Read in 5.43 only: that tile 6398
+  starts the airlock death, and the dance music's file. Missing: holiday pineapples (the client does
+  not know the active holiday), the face alone when "no body" is set on such a figure, stopping the
+  dance music when leaving a world, the Tactical Device (10048), Diamond Dust's mannequin, the static
+  beach ball and the Snow Leopard's tail. Our own reading: each dance item uses its own reach; 5.43
+  swaps one. Seen in the Rust client: both goblins, a circling ghost, the folded star fighter, the
+  Riding Firefly and the thruster boots; the rest has unit tests only. The Sprite's Robe was only worn
+  under a goblin mask, so its figure was not seen. Server note: the airlock (6398) could not be placed
+  in our test, and nothing was found in our server that sets the state bits for the robe, shield,
+  guardian or rock.
 - **Disguises** (`disguise.rs`): no particles, and an avatar cannot sit on a disguised tile. Server
   note: our server never sends a disguise, so this was only tested with fixtures.
 - **Battle on spawn (server note):** 5.63 `OnSpawn` (14055f5c0) reads `battle|`, `bflag|` and

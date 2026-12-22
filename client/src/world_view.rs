@@ -1825,6 +1825,7 @@ impl WorldRenderer {
             .chain(crate::tile_figures::ASSETS)
             .chain(crate::furniture::ASSETS)
             .chain(crate::clothing_effects::ASSETS)
+            .chain(crate::body_effects::ASSETS)
             .chain([crate::auction::SHEET])
             .chain(crate::surgery::sheets(world).iter().copied())
             .chain(crate::tile_extras_view::sheets(world))
@@ -2747,7 +2748,7 @@ impl WorldRenderer {
             // OnDisguiseChanged sets render-data invisible for every avatar, the local one too.
             if (player.invisible && !player.local)
                 || player.extra.disguise != 0
-                || (player.dead && player.pose.death_time > 1.)
+                || crate::body_effects::vanished(player)
             {
                 continue;
             }
@@ -2842,7 +2843,7 @@ impl WorldRenderer {
         let lock = res.tex("game/lock_outline.rttex");
         crate::checkout::draw(c, &self.textures, lock, &camera, world, db, (x0..x1, y0..y1), players.visual_time);
         for player in players.actors.values() {
-            if (player.invisible && !player.local) || (player.dead && player.pose.death_time > 1.) {
+            if (player.invisible && !player.local) || crate::body_effects::vanished(player) {
                 continue;
             }
             let label = camera.project([

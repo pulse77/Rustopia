@@ -18,6 +18,7 @@ mod dropped_items;
 mod emotes;
 mod fish_tank;
 mod hand_classes;
+mod body_effects;
 mod hazards;
 mod interaction;
 mod interaction_effects;

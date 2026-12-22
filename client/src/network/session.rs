@@ -2814,7 +2814,7 @@ impl Session {
                 self.avatars.effects.native.add(kind, at, Default::default());
             }
             player.wardrobe = wardrobe;
-            for spawn in player.effects.take().into_iter().chain(player.gear.take()) {
+            for spawn in player.effects.take().into_iter().chain(player.gear.take()).chain(player.body.take()) {
                 if spawn.kind == 0x10c && !self.avatars.effects.trails.has(0x10c) {
                     player.sound("audio/burn.wav");
                 }
@@ -2823,8 +2823,9 @@ impl Session {
                     effects.trails.spawn(spawn, &mut effects.native);
                 }
             }
-            let no_fist_pet =
-                self.social.details.get(&player.net_id).is_some_and(|d| d.flags_may_2019 & (1 << 4) != 0);
+            let flags = self.social.details.get(&player.net_id).map_or(0, |d| d.flags_may_2019);
+            player.body.may_2019 = flags;
+            let no_fist_pet = flags & (1 << 4) != 0;
             let owner = crate::pets::Owner::of(player, no_fist_pet);
             for puff in player.pet.update(&owner, items, tick) {
                 // A shadow pet's trail follows its owner's pet.
@@ -2833,6 +2834,9 @@ impl Session {
             }
             crate::hazards::process_center_tile(world, items, player, now, &mut self.tile_sounds);
             if let Some([x, y]) = player.contact_death.take() {
+                if let Ok(index) = crate::interaction::index(world, [x, y]) {
+                    crate::body_effects::touched_deadly(player, [x, y], world.tiles[index].foreground);
+                }
                 self.avatars.effects.deadly_tiles.push([x, y]);
                 self.outgoing.push_back(wire::text_packet(
                     2,
@@ -2847,6 +2851,7 @@ impl Session {
                     .push_movement(packet, player.last_packet_reliable());
             }
         }
+        crate::body_effects::update_dances(&mut self.avatars.actors, items, tick);
         self.avatars.update_passages(world, items, now);
         let reply = self.avatars.update_pet_battles(dt, now);
         self.pet_battle_reply(reply, now);
