@@ -2668,6 +2668,7 @@ impl Session {
         self.avatars.effects.aim_flights(|id| actors.get(&id).map(|p| p.center_point()));
         self.avatars.effects.tick(dt);
         self.avatars.effects.trails.tick(dt);
+        self.avatars.effects.sparks.tick(dt, |id| actors.get(&id).map(|p| p.center_point()));
         self.steam(None, now);
         for player in self.avatars.actors.values_mut() {
             player.extra.countdown.0 = (player.extra.countdown.0 - dt).max(0.);
@@ -2813,12 +2814,14 @@ impl Session {
                 self.avatars.effects.native.add(kind, at, Default::default());
             }
             player.wardrobe = wardrobe;
-            for spawn in player.effects.take() {
+            for spawn in player.effects.take().into_iter().chain(player.gear.take()) {
                 if spawn.kind == 0x10c && !self.avatars.effects.trails.has(0x10c) {
                     player.sound("audio/burn.wav");
                 }
                 let effects = &mut self.avatars.effects;
-                effects.trails.spawn(spawn, &mut effects.native);
+                if !effects.sparks.spawn(spawn) {
+                    effects.trails.spawn(spawn, &mut effects.native);
+                }
             }
             let no_fist_pet =
                 self.social.details.get(&player.net_id).is_some_and(|d| d.flags_may_2019 & (1 << 4) != 0);

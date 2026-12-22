@@ -214,3 +214,17 @@ Still missing or doubtful:
   from 11352 and nine others; 11908, 12190, 12238, 12298, 12304 and 13406 could not be checked.
 - Punch sets not covered: 11554-11560, 12646-12650, 12872, 12874, 13196, 13892-13896, 14068, 14070.
 - Parts drawn by the newer effects system (ParticleV2) are left out.
+
+## Particles of worn items (2026-12-22)
+
+`client/src/clothing_particles.rs` gives off the particles of about 120 items, mostly recorded by
+running the 5.63 code from the memory image.
+
+- 5.43 only: 288, 602, the Saturday Wings while dancing, the picture of kind 0x7e, the rules of kind
+  0x174 and the mud and juice splashes, details of 2574. Effects made "every update" assume 60 updates
+  a second.
+- Missing: 10534 (its code failed when run), 7750, 8488 and 13398 (they need the avatar's shadow), cars
+  known only by a class flag, BoogerGrossBean and FlamingPepperGrossBean (not examined).
+- 1958, 2048 and 2064 should stop while sitting, and do not.
+- ParticleV2, parked: 5088, 7350, 7650, 7734, 7912, 8834, 9132, 9136, 9138, 9174, 9176, 9254, 9342,
+  9742, 10184.

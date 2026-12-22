@@ -2971,6 +2971,7 @@ impl WorldRenderer {
         players.effects.native.draw(c, &self.textures, &camera, db);
         self.machines.draw(c, &self.textures, &camera);
         players.effects.trails.draw(c, &self.textures, &camera);
+        players.effects.sparks.draw(c, &self.textures, &camera);
         players.balloon_warz.draw(c, &self.textures, &camera);
         players.card_battles.draw_health_bars(c, &camera, &players.actors);
         crate::pet_battle::draw_numbers(c, res, &camera, players);

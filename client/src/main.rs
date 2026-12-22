@@ -50,6 +50,7 @@ mod steam;
 mod store;
 mod clothing_classes;
 mod clothing_effects;
+mod clothing_particles;
 mod clothing_render;
 mod item_renderer;
 mod auction;

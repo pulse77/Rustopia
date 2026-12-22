@@ -42,6 +42,7 @@ pub struct InteractionEffects {
     pub deadly_tiles: Vec<[i32; 2]>,
     /// Trails and sparks of worn items.
     pub trails: crate::clothing_effects::Trails,
+    pub sparks: crate::clothing_particles::Sparks,
 }
 
 /// Particles of the chat emotes: 4 tear, 5 sleeping Z, 6 love sparkle, 7 heart, 8 soap bubble, 11 slap flash, 20 shower and
@@ -298,6 +299,7 @@ impl Default for InteractionEffects {
             native: Default::default(),
             deadly_tiles: Vec::new(),
             trails: Default::default(),
+            sparks: Default::default(),
         }
     }
 }

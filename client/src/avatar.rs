@@ -84,6 +84,8 @@ pub struct Player {
     pub wardrobe: crate::clothing_render::Wardrobe,
     /// What wings, jetpacks and other built-in clothes remember.
     pub effects: crate::clothing_effects::Effects,
+    /// The particles worn items give off.
+    pub gear: crate::clothing_particles::Gear,
     /// Wings shown by an airborne jump, until the avatar lands.
     jump_wings: u32,
     /// The local player holds the jump key.
@@ -541,6 +543,7 @@ impl Player {
             pet: Default::default(),
             wardrobe: Default::default(),
             effects: Default::default(),
+            gear: Default::default(),
             jump_wings: 0,
             jump_held: false,
             bumped: false,
@@ -1677,6 +1680,8 @@ impl Player {
         self.pose.update(grounded, vx, vy, dt);
         let looks = self.looks();
         self.effects.update(&looks, self.motion(), self.feet(), self.size, dt);
+        let wearer = crate::clothing_particles::Wearer::of(self);
+        self.gear.update(&wearer, dt);
         if let Some(left) = self.pose.facing {
             self.facing_left = left;
         }
