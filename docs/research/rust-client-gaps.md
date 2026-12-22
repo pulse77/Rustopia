@@ -94,7 +94,21 @@ you find one, and delete it when it is fixed.
   random here, counted in the original. Read in 5.43 only: whose sound plays for types 200-235, the
   arm targets of most types and the firework's odds. Server note: our server knows the punch types
   of older items only, so most newer weapons throw the plain fist there.
-- **Weapon hit effects** (`weapon_feedback.rs`): what certain weapons, eye shades, hats, shoes and
+- **Customisable items** (`custom_items.rs`): the Rift Cape and Wings, Infinity Crown, Aura and Fist,
+  Equinox scarf, EQ Aura, Minokawa Wings, Seasons crown, dragon charm and banner bandolier follow the
+  server's settings. Most drawing was recorded by running the 5.63 code. Read in 5.43 only: the cape's
+  change frames after the first, the dragons' blending, the EQ Aura waking on a dance, seated places,
+  and how the Infinity files name their parts. Missing: the ParticleV2 parts, the Minokawa pet, the
+  cape's emitters 0x250 and 0x251, and the sound of the Piano Wings and the Musical Maestro.
+- **Looks set by the server** (`avatar_styles.rs`): role skins and icons, bought deaths, the two party
+  hats, balloon and plasma styles, Pure Being, the pizza paddle and the billboard. On ordinary servers
+  a bought death leaves the avatar standing still: 5.63 moves the body only when the server's protocol
+  is above 999999, and draws the rest with ParticleV2, which we lack. Missing: gauntlet deaths, role
+  skins on portraits, the "Disable Billboard" setting. Read in 5.43 only: balloon style 3, the third
+  bought death, Angel of Mercy's 600 ms and the paddle's cells. Server note: our server's
+  source names none of these messages, so only the default styles were tried.
+- **Weapon hit effects** (`weapon_feedback.rs`; hits were seen in the Rust client, block breaks have unit
+  tests only): what certain weapons, eye shades, hats, shoes and
   pinatas throw off when a block is hit or broken was read in 5.63. Read in 5.43 only: the sound
   override's gate and the paintball marker's punch. Missing, all ParticleV2: the particles blocks give
   off by themselves (`AddTileParticles`), the paintball splash, the marks of `OnHitVFX`, pinata 10294,
@@ -243,7 +257,6 @@ you find one, and delete it when it is fixed.
 - **Balloon Warz** (`balloon_warz.rs`): the hit colour, drips, the splash of game update 36 with
   its sound, the shield bubble and the name badge with bounty are drawn. The live test
   `a_war_balloon_colours_its_target` covers the hit on our server. Still missing or unsure:
-  - `OnChangeAirBalloonStyle` is only stored (the hot-air-balloon clothing object is absent);
   - the wheel tint of vehicle shoes;
   - from 5.43 only: the faction door frames of items 0x12e2, 0x12e4 and 0x12e6 and the faction
     rule of collision type 10, which the client treats like a VIP door;

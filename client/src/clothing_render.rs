@@ -112,7 +112,7 @@ pub struct Wardrobe {
     changes: Changes,
     emissions: Vec<Emission>,
     legacy: Vec<(i32, [f32; 2])>,
-    seen: [u16; 9],
+    seen: [u16; 10],
     /// The variables text each worn file already has.
     known: std::collections::HashMap<u16, String>,
     dead: bool,
@@ -186,7 +186,7 @@ impl Wardrobe {
     pub fn is_empty(&self) -> bool {
         self.worn.is_empty()
     }
-    fn dress(&mut self, looks: [u16; 9], find: impl Fn(u16) -> Option<(&'static item_renderer::Renderer, bool)>) -> Vec<usize> {
+    fn dress(&mut self, looks: [u16; 10], find: impl Fn(u16) -> Option<(&'static item_renderer::Renderer, bool)>) -> Vec<usize> {
         if self.seen == looks {
             return Vec::new();
         }
@@ -250,12 +250,17 @@ impl Wardrobe {
             arms: player.pose.angles,
             bob: player.pose.bob,
             respawn: scene.respawn,
+            gates: crate::custom_items::gates(player),
             ..Input::default()
         }
     }
     /// One frame, after the pose and the hand are up to date.
     pub fn update(&mut self, player: &Player, db: &ItemDatabase, scene: &Scene) {
-        let added = self.dress(player.looks(), |id| {
+        // The tenth slot holds an aura.
+        let mut looks = [0; 10];
+        looks[..9].copy_from_slice(&player.looks());
+        looks[9] = player.custom.other;
+        let added = self.dress(looks, |id| {
             let effect = db.records.get(usize::from(id))?.visual_effect;
             Some((renderer(db, id)?, matches!(effect, 23 | 24)))
         });
@@ -343,8 +348,8 @@ impl Wardrobe {
     /// The files of the slots `clothing` still wears, for a pose that draws parts of an avatar.
     pub fn only(&self, clothing: &[u16; 9]) -> Self {
         let mut some = self.clone();
-        some.worn.retain(|w| clothing[w.slot] != 0);
-        some.parts.retain(|p| clothing[p.slot] != 0);
+        some.worn.retain(|w| clothing.get(w.slot).is_none_or(|&id| id != 0));
+        some.parts.retain(|p| clothing.get(p.slot).is_none_or(|&id| id != 0));
         some
     }
 

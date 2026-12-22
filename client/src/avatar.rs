@@ -87,6 +87,9 @@ pub struct Player {
     /// The particles worn items give off.
     pub gear: crate::clothing_particles::Gear,
     pub body: crate::body_effects::State,
+    pub styles: crate::avatar_styles::State,
+    /// Settings the server sends for customisable items.
+    pub custom: crate::custom_items::State,
     /// Wings shown by an airborne jump, until the avatar lands.
     jump_wings: u32,
     /// The local player holds the jump key.
@@ -546,6 +549,8 @@ impl Player {
             effects: Default::default(),
             gear: Default::default(),
             body: Default::default(),
+            styles: Default::default(),
+            custom: Default::default(),
             jump_wings: 0,
             jump_held: false,
             bumped: false,
@@ -1679,13 +1684,29 @@ impl Player {
             self.effects.set_active(0);
         }
         self.pose.hand_open = self.effects.hand_active();
+        let before = (self.pose.body_frame, self.pose.angles);
         self.pose.update(grounded, vx, vy, dt);
+        let mut styles = std::mem::take(&mut self.styles);
+        styles.update(self, styles.pve, self.pose.clock, dt);
+        if let Some(file) = styles.take_sound() {
+            self.sound(file);
+        }
+        // Only the ordinary death spins the arms and changes the face.
+        if let Some(pose) = styles.death_pose(self, styles.pve) {
+            self.pose.body_frame = pose.face.unwrap_or(before.0);
+            self.pose.angles = pose.arms.unwrap_or(before.1);
+        }
+        self.styles = styles;
+        if crate::custom_items::stops_walk(self) {
+            self.pose.bob = [0.; 2];
+        }
         let looks = self.looks();
         self.effects.update(&looks, self.motion(), self.feet(), self.size, dt);
         let wearer = crate::clothing_particles::Wearer::of(self);
         self.gear.update(&wearer, dt);
         let jetting = self.effects.jetting();
         crate::body_effects::update(self, jetting, self.pose.clock, dt);
+        crate::custom_items::update(self, self.pose.clock, dt);
         if let Some(left) = self.pose.facing {
             self.facing_left = left;
         }

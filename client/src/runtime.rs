@@ -2781,7 +2781,7 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
                         .avatars
                         .actors
                         .values()
-                        .flat_map(|p| p.clothing)
+                        .flat_map(|p| p.clothing.into_iter().chain(p.custom.shown_items()).chain(p.styles.shown_items()))
                         .filter(|&id| id != 0),
                 )
                 .chain(connection.session.avatars.effects.seed_flights().map(|f| f.item))

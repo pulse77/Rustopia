@@ -2142,6 +2142,15 @@ impl Session {
                             }
                             _ => {}
                         }
+                        // The tenth item, an aura, comes in a vector of its own.
+                        let other = match slots[5] {
+                            Some(Variant::Vec3([id, ..])) if (0. ..=f32::from(u16::MAX)).contains(&id) => id as u16,
+                            _ => 0,
+                        };
+                        if player.custom.other != other {
+                            player.custom.other = other;
+                            self.scene_revision = self.scene_revision.wrapping_add(1);
+                        }
                         player.clothing_received = true;
                         if self.profile.modern()
                             && player.local
@@ -2151,6 +2160,7 @@ impl Session {
                         }
                         if player.clothing != clothing {
                             player.clothing = clothing;
+                            player.styles.clothing_changed();
                             self.scene_revision = self.scene_revision.wrapping_add(1);
                         }
                     }
@@ -2846,6 +2856,7 @@ impl Session {
             }
             let flags = self.social.details.get(&player.net_id).map_or(0, |d| d.flags_may_2019);
             player.body.may_2019 = flags;
+            player.styles.pve = self.options.server_proto > 999_999;
             let no_fist_pet = flags & (1 << 4) != 0;
             let owner = crate::pets::Owner::of(player, no_fist_pet);
             for puff in player.pet.update(&owner, items, tick) {

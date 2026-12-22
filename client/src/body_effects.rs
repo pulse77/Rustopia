@@ -448,9 +448,9 @@ impl State {
     }
 }
 
-/// A dead avatar is gone after a second, or stays until an airlock has swallowed it.
+/// The avatar has shrunk away. An airlock keeps it until it has swallowed it.
 pub fn vanished(player: &Player) -> bool {
-    player.dead && player.pose.death_time > 1. && player.body.airlock().is_none()
+    player.styles.vanished() && player.body.airlock().is_none()
 }
 
 /// The local avatar touched a deadly tile with this foreground.

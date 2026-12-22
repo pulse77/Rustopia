@@ -238,6 +238,19 @@ impl Session {
             | b"OnSetItemTransform"
             | b"OnClearItemTransforms"
             | b"OnTransmutateLinkDataModified" => {
+                if let Some(player) = self.avatars.actors.get_mut(&id)
+                    && (player.custom.receive(name, slots) || receive_style(&mut player.styles, name, raw))
+                {
+                    // A banner shows an item whose picture may not be loaded yet.
+                    self.scene_revision = self.scene_revision.wrapping_add(1);
+                }
+                if name == b"OnBillboardChange"
+                    && let (Ok(item), Ok(flags)) = (number(2), text(3))
+                    && let Some(player) = self.avatars.actors.get_mut(&id)
+                {
+                    player.styles.billboard.set(item, &String::from_utf8_lossy(flags));
+                    self.scene_revision = self.scene_revision.wrapping_add(1);
+                }
                 let detail = self.social.details.entry(id).or_default();
                 match name {
                     b"OnSetRoleSkinsAndIcons" => {
@@ -409,6 +422,21 @@ fn envelope_and_modifiers() {
         .unwrap(),
         ["TRADE", "NOPUNCH", "ANTIGRAVITY"]
     );
+}
+
+/// The looks of `avatar_styles.rs`; returns whether `name` was one of them.
+fn receive_style(styles: &mut crate::avatar_styles::State, name: &[u8], raw: impl Fn(usize) -> i32) -> bool {
+    match name {
+        b"OnChangeRoleSkin" => styles.role_skin = Some(raw(1) as u32),
+        b"OnChangeRoleIcon" => styles.role_icon = Some(raw(1)),
+        b"OnMadHatterUpdate" => styles.mad_hat = raw(1),
+        b"OnBalloonBunnyUpdate" => styles.bunny_hat = raw(1),
+        b"OnChangeAirBalloonStyle" => styles.balloon_style = raw(1),
+        b"OnChangePlasmaGlobeHeartStyle" => styles.set_plasma(raw(1), raw(2) != 0),
+        b"OnPineapplePizzaPaddleUpdate" => styles.paddle = raw(1),
+        _ => return false,
+    }
+    true
 }
 
 #[cfg(test)]

@@ -10,7 +10,7 @@ fn file(data: &str, rules: &str) -> &'static Renderer {
 const WHITE: [u8; 4] = [255; 4];
 /// Item `id` in `slot` has this file, and one update has run.
 fn wear(slot: usize, id: u16, renderer: &'static Renderer, input: &Input) -> Wardrobe {
-    let mut looks = [0; 9];
+    let mut looks = [0; 10];
     looks[slot] = id;
     let mut wardrobe = Wardrobe::default();
     let added = wardrobe.dress(looks, |i| (i == id).then_some((renderer, true)));
@@ -107,7 +107,7 @@ fn update_turns_arms_before_the_hand_is_drawn_and_lists_move_arms() {
 #[test]
 fn taking_an_item_off_ends_its_file() {
     let mut wardrobe = wear(HAT, 10, file("", &format!("<RenderHat>{DRAW}</RenderHat>")), &input());
-    assert!(wardrobe.dress([0; 9], |_| None).is_empty());
+    assert!(wardrobe.dress([0; 10], |_| None).is_empty());
     assert!(wardrobe.is_empty() && !wardrobe.replaces(HAT));
 }
 

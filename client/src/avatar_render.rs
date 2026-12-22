@@ -161,7 +161,10 @@ pub(crate) fn tints(player: &Player) -> Tints {
         other = skin;
     }
     // 1403fd296: dying with the ordinary death animation.
-    if player.dead && player.pose.state == crate::avatar_animation::AnimationState::Dead {
+    if player.dead
+        && player.pose.state == crate::avatar_animation::AnimationState::Dead
+        && player.styles.death_pose(player, player.styles.pve).is_none()
+    {
         skin = DEAD;
         other = DEAD;
     }
@@ -294,7 +297,10 @@ pub(crate) fn figure_layers<'a>(
     let bottom = ground + hover - raised + if whole { wardrobe.offset() } else { 0. };
     let fx = &player.effects;
     let classed = |slot: usize| {
-        crate::clothing_classes::replaces(player, slot) || crate::hand_classes::worn_replaces(player, slot)
+        crate::clothing_classes::replaces(player, slot)
+            || crate::hand_classes::worn_replaces(player, slot)
+            || crate::custom_items::replaces(player, slot)
+            || matches!((slot, player.looks()[slot]), (3, 10666) | (1, 10810))
     };
     let angles = crate::hand_classes::arm_angles(player, wardrobe.arms(player.pose.angles));
     let steps = wardrobe.feet(player.pose.bob);
@@ -340,6 +346,8 @@ pub(crate) fn figure_layers<'a>(
             }
             if whole {
                 result.extend(crate::hand_classes::worn_layers(list, player, fig).into_iter().map(Layer::from));
+                result.extend(crate::custom_items::layers(list, player, db, fig, fx).into_iter().map(Layer::from));
+                styled(result, list, player, fig);
             }
         }
     };
@@ -490,7 +498,8 @@ pub(crate) fn figure_layers<'a>(
     // The balloon tint replaces the back sleeve's colours (5.63 14040936b, 140409560) and
     // combines with the front one's (5.43 RenderArmAndSleeve 140a78530).
     let armless = whole && effects::hides_arms(player, db);
-    let no_arms = if whole { crate::hand_classes::no_arms(player) } else { [false; 2] };
+    let mut no_arms = if whole { crate::hand_classes::no_arms(player) } else { [false; 2] };
+    no_arms[1] |= whole && crate::custom_items::hides_front_arm(player, ms);
     let push_arm = |result: &mut Vec<Layer<'a>>, arm: Layer<'a>, front: bool| {
         if armless || no_arms[usize::from(front)] || hidden(if front { part::FRONT_ARM } else { part::BACK_ARM }) {
             return;
@@ -961,8 +970,51 @@ pub(crate) fn figure_layers<'a>(
     own(&mut result, "RenderInFront");
     if whole {
         result.extend(crate::body_effects::front(player, db, figure).into_iter().map(Layer::from));
+        result.extend(crate::avatar_styles::hats(player, &player.styles, db, figure).into_iter().map(Layer::from));
     }
     result
+}
+
+/// The balloon and the plasma heart, whose style the server sets.
+fn styled(result: &mut Vec<Layer<'_>>, list: &str, player: &Player, fig: effects::Figure) {
+    use crate::avatar_styles as styles;
+    let state = &player.styles;
+    match list {
+        "RenderBehind" => {
+            let (light, ropes) = styles::balloon_behind(player, state, fig);
+            result.extend(light.map(Layer::from));
+            result.extend(ropes.into_iter().map(|rope| Layer {
+                custom: Some(crate::item_renderer::Layer {
+                    file: "",
+                    size: [0.; 2],
+                    cell: [0; 2],
+                    at: rope.from,
+                    anchor: [0.; 2],
+                    pivot: [0.; 2],
+                    scale: [1.; 2],
+                    angle: 0.,
+                    left: false,
+                    upside: false,
+                    tint: styles::ROPE_COLOUR,
+                    additive: false,
+                    line: Some(rope.to),
+                    fixed: false,
+                }),
+                ..Layer::base("", [0; 2], [0.; 2], 0, WHITE)
+            }));
+            result.extend(styles::plasma_behind(player, state, fig).into_iter().map(Layer::from));
+        }
+        "RenderShoes" => {
+            result.extend(styles::balloon(player, state, fig).into_iter().flatten().map(Layer::from));
+        }
+        "RenderShirt" => {
+            result.extend(styles::plasma_shirt(player, state, fig).into_iter().flatten().map(Layer::from));
+        }
+        "RenderInFront" => {
+            result.extend(styles::plasma_front(player, state, fig).into_iter().map(Layer::from));
+        }
+        _ => {}
+    }
 }
 
 /// The glow items.dat puts behind some items.
@@ -1095,6 +1147,7 @@ fn held_item<'a>(
         _ => {}
     }
     layer.cell = [item.texture_x as u32 + frame, item.texture_y as u32];
+    layer.cell = crate::avatar_styles::paddle_cell(player, &player.styles).unwrap_or(layer.cell);
     let look = effects::look(item, held.ms, player.effects.back_active()).unwrap_or_default();
     layer.cell = look.cell.unwrap_or(layer.cell);
     if let Some(open) = opened {
@@ -1160,13 +1213,14 @@ pub fn draw_pass(
     shadow: bool,
     time: std::time::Duration,
 ) {
-    if !shadow {
+    let light = !shadow && crate::avatar_styles::pure_being(player) == Some(crate::avatar_styles::Pure::Light);
+    if !shadow && !light {
         return draw_layers(c, textures, camera, player, db, false, time, 1., &Body::default());
     }
     // Native frames show one even tone where limbs overlap: the silhouette is blended
     // once, at half opacity. Draw it solid on white, then darken the saved background.
     let center = camera.project([player.position[0] + player.size[0] * 0.5, player.position[1] + player.size[1] * 0.5]);
-    let reach = 64. * camera.zoom;
+    let reach = if light { 128. } else { 64. } * camera.zoom;
     let (w, h) = (c.width as f32, c.height as f32);
     let [x0, x1] = [center[0] - reach, center[0] + reach].map(|v| v.clamp(0., w) as usize);
     let [y0, y1] = [center[1] - reach, center[1] + reach].map(|v| v.clamp(0., h) as usize);
@@ -1179,12 +1233,17 @@ pub fn draw_pass(
     for row in &rows {
         c.pixels[row.clone()].fill(255);
     }
-    draw_layers(c, textures, camera, player, db, true, time, 1., &Body::default());
+    draw_layers(c, textures, camera, player, db, shadow, time, 1., &Body::default());
     for (row, old) in rows.into_iter().zip(saved.chunks_exact((x1 - x0) * 4)) {
         for (pixel, old) in c.pixels[row].chunks_exact_mut(4).zip(old.chunks_exact(4)) {
-            let keep = 255 * 255 - 128 * (255 - u32::from(pixel[0]));
+            let bare = u32::from(pixel[0]);
+            let keep = 255 * 255 - 128 * (255 - bare);
             for i in 0..3 {
-                pixel[i] = (u32::from(old[i]) * keep / (255 * 255)) as u8;
+                pixel[i] = if light {
+                    ((u32::from(old[i]) * bare + 255 * (255 - bare)) / 255) as u8
+                } else {
+                    (u32::from(old[i]) * keep / (255 * 255)) as u8
+                };
             }
             pixel[3] = old[3];
         }
@@ -1722,6 +1781,9 @@ mod tests {
                     .update(false, 0., 0., if i == 8 { 1.1 } else { 0.125 });
             }
             if i == 8 {
+                let mut styles = player.styles.clone();
+                styles.update(&player, false, 0, 1.1);
+                player.styles = styles;
                 assert!(layers(&player, &db, [0.; 2], false).is_empty());
             }
             if i == 9 {

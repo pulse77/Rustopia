@@ -420,8 +420,9 @@ impl<'a> Figure<'_, 'a> {
     /// Swaps the body for the sitting one and slides `legs` in above the face.
     fn sit_down(&self, layers: &mut Vec<Layer<'a>>, y: f32, legs: Option<Layer<'a>>) {
         let Some(body) = layers.iter().position(|layer| layer.asset == self.look.head) else { return };
-        layers[body].asset = SIT;
-        layers[body].cell = [0, 0];
+        let role = self.player.styles.role_skin;
+        let role = role.and_then(|role| crate::avatar_styles::role_seated(self.player, role));
+        (layers[body].asset, layers[body].cell) = role.unwrap_or((SIT, [0, 0]));
         layers[body].anchor[1] = y - 8.;
         let above = layers.iter().rposition(is_face).unwrap_or(body);
         if let Some(legs) = legs.filter(|_| self.look.flags & Body::NO_LEGS == 0) {
@@ -525,6 +526,13 @@ impl<'a> Figure<'_, 'a> {
             _ => {}
         }
         let mut layers = self.head(at);
+        if let Some((sheet, cell)) =
+            self.player.styles.role_skin.and_then(|role| crate::avatar_styles::role_asleep(self.player, role))
+        {
+            for layer in layers.iter_mut().filter(|layer| layer.asset == SEVERED_HEAD) {
+                *layer = sprite(sheet, cell, [32, 32], layer.anchor, BOTTOM, layer.tint);
+            }
+        }
         let cell = match id {
             0x118 => [1, 0],
             0x4e8 => [2, 0],
@@ -681,6 +689,42 @@ pub(crate) fn layers<'a>(
             layer.anchor = airlock.place(layer.anchor, feet);
             layer.scale = [0, 1].map(|i| layer.scale[i] * airlock.scale[i]);
         }
+    } else {
+        let styles = &player.styles;
+        let scale = styles.scale();
+        if scale != 1. {
+            for layer in &mut result {
+                layer.anchor = styles.place(layer.anchor, feet);
+                layer.scale = layer.scale.map(|v| v * scale);
+                layer.pivot_offset = layer.pivot_offset.map(|v| v * scale);
+                layer.custom = layer.custom.map(|own| own.shrunk(feet, scale));
+            }
+        }
+        if let Some(pose) = styles.death_pose(player, styles.pve) {
+            if shadow && !pose.shadow {
+                return Vec::new();
+            }
+            let faded = |tint: [u8; 4]| [tint[0], tint[1], tint[2], (f32::from(tint[3]) * pose.alpha) as u8];
+            for layer in &mut result {
+                layer.anchor[1] += pose.offset;
+                layer.tint = faded(layer.tint);
+                if let Some(own) = &mut layer.custom {
+                    own.at[1] += pose.offset;
+                    own.tint = faded(own.tint);
+                }
+            }
+        }
+    }
+    // A Pure Being is one flat colour; `draw_pass` turns the black figure white for a light one.
+    if !shadow && crate::avatar_styles::pure_being(player).is_some() {
+        for layer in &mut result {
+            layer.tint = [0, 0, 0, layer.tint[3]];
+            layer.additive = false;
+            if let Some(own) = &mut layer.custom {
+                own.tint = [0, 0, 0, own.tint[3]];
+                own.additive = false;
+            }
+        }
     }
     result
 }
@@ -696,6 +740,14 @@ fn posed<'a>(
     let pose = pose(player);
     if pose == Pose::Ordinary || look.portrait.is_some() {
         let mut result = figure_layers(player, db, offset, shadow, ms, look);
+        if look.portrait.is_none()
+            && let Some(sheet) =
+                player.styles.role_skin.and_then(|role| crate::avatar_styles::role_body(player, role, look.head))
+        {
+            for layer in result.iter_mut().filter(|layer| layer.asset == look.head) {
+                layer.asset = sheet;
+            }
+        }
         if !shadow && look.portrait.is_none() && !result.is_empty() {
             result.extend(crate::jammers::aura(player, db, ms));
         }

@@ -1321,6 +1321,8 @@ pub struct Input {
     /// Height of the right and left foot.
     pub bob: [f32; 2],
     pub respawn: [f32; 2],
+    /// What the server's settings change on named sprites, without and in a shadow pass.
+    pub gates: Vec<(&'static str, [crate::custom_items::Gate; 2])>,
 }
 impl Input {
     fn side(&self) -> f32 {
@@ -2014,7 +2016,25 @@ impl Play {
             match rule {
                 Rule::Sprite(s) => {
                     if s.shadow || !input.shadow() {
-                        out.layers.extend(self.layer(s, pen, input));
+                        let name = &self.renderer.sprites[s.sprite].name;
+                        let gate = input.gates.iter().find(|(n, _)| n == name);
+                        let gate = gate.map(|(_, both)| both[usize::from(input.shadow())]);
+                        if gate.is_some_and(|g| !g.on) {
+                            continue;
+                        }
+                        out.layers.extend(self.layer(s, pen, input).map(|mut layer| {
+                            if let Some(g) = gate {
+                                if let Some(tint) = g.tint.filter(|_| !input.shadow()) {
+                                    let alpha = u16::from(layer.tint[3]) * u16::from(tint[3]) / 255;
+                                    layer.tint = [tint[0], tint[1], tint[2], alpha as u8];
+                                }
+                                layer.scale = layer.scale.map(|v| v * g.scale);
+                                if g.jitter > 0. {
+                                    layer.at = layer.at.map(|v| v + rand.float(-g.jitter, g.jitter));
+                                }
+                            }
+                            layer
+                        }));
                     }
                 }
                 Rule::Matrix { kind, by, forced, add } => pen.change(*kind, self.value(*by), *forced, *add),

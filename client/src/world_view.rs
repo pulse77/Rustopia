@@ -1694,6 +1694,7 @@ impl WorldRenderer {
         seat.extend(crate::clothing_effects::item_sheets(db, id));
         seat.extend(crate::clothing_classes::sheets(id).into_iter().map(str::to_owned));
         seat.extend(crate::hand_classes::sheets(id).into_iter().map(str::to_owned));
+        seat.extend(crate::custom_items::sheets(id).iter().map(|s| s.to_string()));
         // The same goes for the sheets of its own render file.
         let own = crate::clothing_render::sheets(db, id);
         for path in crate::pets::textures(item).into_iter().chain(seat.iter().map(String::as_str)).chain(own) {
@@ -1827,6 +1828,7 @@ impl WorldRenderer {
             .chain(crate::clothing_effects::ASSETS)
             .chain(crate::weapon_feedback::ASSETS)
             .chain(crate::body_effects::ASSETS)
+            .chain(crate::avatar_styles::ASSETS)
             .chain([crate::auction::SHEET])
             .chain(crate::surgery::sheets(world).iter().copied())
             .chain(crate::tile_extras_view::sheets(world))
@@ -2849,7 +2851,7 @@ impl WorldRenderer {
             }
             let label = camera.project([
                 player.position[0] + player.size[0] * 0.5,
-                player.position[1] - 22. - player.wardrobe.name_offset(),
+                player.position[1] - 22. - player.wardrobe.name_offset() - crate::custom_items::name_offset(player),
             ]);
             // A battle shows the team's icon and colour instead (5.63 1405084ff).
             // A Balloon Warz faction's badge replaces both that and the flag.
@@ -2897,6 +2899,28 @@ impl WorldRenderer {
                     },
                     WHITE,
                 );
+            }
+            if let Some(role) = player.styles.role_icon {
+                let middle = [left + 6.5 * scale, label[1] + 4.5 * scale];
+                let gap = 7. * scale;
+                let icons =
+                    crate::avatar_styles::role_icon(player, role, middle, height, gap, players.visual_time);
+                for icon in icons {
+                    let texture = icon.sheet.map_or(flag, |sheet| self.textures.get(sheet));
+                    if let Some(texture) = texture {
+                        let additive = std::mem::replace(&mut c.additive, icon.additive);
+                        c.texture(texture, icon.rect, icon.tint);
+                        c.additive = additive;
+                    }
+                }
+            }
+            let feet = [player.position[0] + player.size[0] * 0.5, player.position[1] + player.size[1]];
+            for icon in crate::avatar_styles::billboard(player.styles.billboard, db, feet) {
+                if let Some(item) = db.records.get(usize::from(icon.item)) {
+                    let (at, edge) = (camera.project(icon.centre), 32. * icon.scale * camera.zoom);
+                    let r = Rect { x: at[0] - edge * 0.5, y: at[1] - edge * 0.5, w: edge, h: edge };
+                    crate::tile_visuals::draw_icon_tinted(c, &self.textures, item, r, icon.tint);
+                }
             }
             let art = [&self.textures, &res.textures];
             c.label(
