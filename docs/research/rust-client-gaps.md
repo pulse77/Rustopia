@@ -129,7 +129,8 @@ you find one, and delete it when it is fixed.
 - **Special clothing** (`item_renderer.rs`, `clothing_render.rs`, `clothing_effects.rs`): items with
   a render file, the main wings, parasols, jetpacks and the Rayman set are drawn. Most items with
   a class of their own are not (the `code` rows of `coverage/clothing-classes.tsv`); see
-  [clothing.md](clothing.md) for the list. `clothing_classes.rs` now draws 309 of them (hand items are next).
+  [clothing.md](clothing.md) for the list. `clothing_classes.rs` draws 309 of them and
+  `hand_classes.rs` 143 hand items; `clothing_particles.rs` gives about 120 items their particles.
   Not compared with the running original.
 - **Furniture poses** (`furniture.rs`): sitting, sleeping in a bed and the robot, pineapple and
   kangaroo figures were seen or tested in the Rust client only. Missing:

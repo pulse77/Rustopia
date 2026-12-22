@@ -17,6 +17,7 @@ mod door_collision_tests;
 mod dropped_items;
 mod emotes;
 mod fish_tank;
+mod hand_classes;
 mod hazards;
 mod interaction;
 mod interaction_effects;

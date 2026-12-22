@@ -202,8 +202,8 @@ Bloodmoon, Heartbreak and Royal Spirit; the mounts 13258, 12042, 11468, 13120 an
 
 Still missing or doubtful:
 
-- Hand items with a class (228) and 45 "other" items were not reached.
-- No sprite was captured for 5088, 5200, 5206, 5266, 6144, 6754, 7104, 7582, 7762, 7950, 9134, 9376,
+- 45 "other" items were not reached. Hand items: see below.
+- No sprite was captured in the first round for these (eight are drawn since, see below): 5088, 5200, 5206, 5266, 6144, 6754, 7104, 7582, 7762, 7950, 9134, 9376,
   9420, 9470, 9612, 9648, 10044, 10066, 10132, 10248, 10504, 10686, 10720, 10878, 10914, 10990, 11306,
   11704, 11706, 11904, 12180, 12186, 12878, 14048, 14076, 14146, 14148, 14240 and 14960.
 - Auras 9428, 9712, 10644, 10726 and 11050 only lose their icon; nothing is drawn for them.
@@ -228,3 +228,30 @@ running the 5.63 code from the memory image.
 - 1958, 2048 and 2064 should stop while sitting, and do not.
 - ParticleV2, parked: 5088, 7350, 7650, 7734, 7912, 8834, 9132, 9136, 9138, 9174, 9176, 9254, 9342,
   9742, 10184.
+
+## Hand items (2026-12-22)
+
+`client/src/hand_classes.rs` draws 143 hand items that have a class of their own, recorded like the
+clothes above and turned with our arm. 78 more draw only their ordinary picture. It also draws eight of
+the leftovers: 5088, 5200, 5206, 10044, 11306, 14048, 14068 and 14070.
+
+- The table against the recordings: 1849 of 118763 comparisons differ, mostly fades, 9410's free float
+  and punches aimed along our arm. Not explained: 11542 and 12860 facing left (10 to 40 px) and the
+  punch of 9606 (23 px).
+- 5.43 only: the front rockets of 14048. 5088's tassels snap instead of easing.
+- Missing: 10442, 10800 and 11622 (no drawing class found), 15022 (needs its config file), the strings
+  of yo-yos, balloons and kites, thrown states, punch-start animations, small arm recoil, the seated
+  legs of 11306 and 14048, 5266 (depends on nearby tiles), and 10686 (off by 1 px).
+- Transformed forms were not reached: 11554-11560, 12646-12650, 12872, 12874, 13196, 13892-13896.
+- Hand items that also need ParticleV2 (parked):
+  6866, 6868, 6870, 6872, 6874, 6876, 6878, 7098, 7142, 7696, 8360, 9116, 9118, 9120, 9122, 9410,
+  9424, 9606, 9654, 9716, 9738, 10186, 10250, 10278, 10406, 10454, 10494, 10498, 10578, 10600,
+  10602, 10604, 10606, 10608, 10610, 10612, 10614, 10626, 10652, 10670, 10714, 10888, 10922,
+  10952, 10954, 10956, 10958, 10960, 11006, 11158, 11248, 11292, 11298, 11312, 11316, 11326,
+  11358, 11380, 11438, 11440, 11464, 11620, 11668, 11710, 11718, 11762, 11786, 11874, 11994,
+  12172, 12176, 12350, 12384, 12404, 12410, 12420, 12628, 12846, 12850, 12870, 12880, 13064,
+  13118, 13188, 13332, 13410, 13426, 13484, 13572, 13578, 13638, 13828, 13834, 13936, 14050,
+  14072, 14144, 14188, 14220, 14222, 15022, 15148.
+- Leftovers that also need ParticleV2 (parked):
+  5088, 5200, 5206, 6144, 7104, 7582, 7762, 7950, 9420, 9470, 9612, 10044, 10248, 10504, 10686,
+  10720, 10878, 10914, 10990, 11904, 12186, 14048, 14076.

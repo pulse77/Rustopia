@@ -1693,6 +1693,7 @@ impl WorldRenderer {
         let mut seat = crate::furniture::item_sheets(db, id);
         seat.extend(crate::clothing_effects::item_sheets(db, id));
         seat.extend(crate::clothing_classes::sheets(id).into_iter().map(str::to_owned));
+        seat.extend(crate::hand_classes::sheets(id).into_iter().map(str::to_owned));
         // The same goes for the sheets of its own render file.
         let own = crate::clothing_render::sheets(db, id);
         for path in crate::pets::textures(item).into_iter().chain(seat.iter().map(String::as_str)).chain(own) {

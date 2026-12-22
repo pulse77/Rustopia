@@ -281,11 +281,19 @@ pub(crate) fn figure_layers<'a>(
     let still = player.extra.seat.sitting
         || crate::furniture::sleeping_on_bed(player)
         || player.state[0] & 1 << 16 != 0;
-    let hover = if whole && !still { effects::hover(&player.looks(), ms) + crate::clothing_classes::lift(player, ms) } else { 0. };
+    let hover = if whole && !still {
+        effects::hover(&player.looks(), ms)
+            + crate::clothing_classes::lift(player, ms)
+            + crate::hand_classes::lift(player, ms)
+    } else {
+        0.
+    };
     let bottom = ground + hover + if whole { wardrobe.offset() } else { 0. };
     let fx = &player.effects;
-    let classed = |slot: usize| crate::clothing_classes::replaces(player, slot);
-    let angles = wardrobe.arms(player.pose.angles);
+    let classed = |slot: usize| {
+        crate::clothing_classes::replaces(player, slot) || crate::hand_classes::worn_replaces(player, slot)
+    };
+    let angles = crate::hand_classes::arm_angles(player, wardrobe.arms(player.pose.angles));
     let steps = wardrobe.feet(player.pose.bob);
     // Every worn item is asked, and a hidden part takes the clothes on it along.
     let parts = hidden_parts(player, db);
@@ -303,8 +311,8 @@ pub(crate) fn figure_layers<'a>(
             "RenderFaceItem" => part::FACE,
             "RenderPants" | "RenderShoes" => part::LEGS,
             "RenderShirt" | "RenderBackpack" | "RenderFrontpack" | "RenderChestItem" => part::BODY,
-            "RenderHandItem" => part::FRONT_ARM,
-            "RenderBackHandItem" => part::BACK_ARM,
+            "RenderHandItem" | "HandUnderFrontArm" | "HandOverFrontArm" => part::FRONT_ARM,
+            "RenderBackHandItem" | "HandUnderBackArm" | "HandOverBackArm" => part::BACK_ARM,
             _ => 0,
         };
         if hidden(on) {
@@ -322,6 +330,14 @@ pub(crate) fn figure_layers<'a>(
             let bottom = bottom + if low { 10. } else { 0. };
             let fig = effects::Figure { center, bottom, tint, shadow, ms };
             result.extend(crate::clothing_classes::layers(list, player, fig, fx).into_iter().map(Layer::from));
+            if whole && !effects::hand_away(player, db) {
+                let skin = if shadow { [0, 0, 0, 255] } else { color(tints(player).skin) };
+                let held = crate::hand_classes::layers(list, player, fig, fx, angles, skin);
+                result.extend(held.into_iter().map(Layer::from));
+            }
+            if whole {
+                result.extend(crate::hand_classes::worn_layers(list, player, fig).into_iter().map(Layer::from));
+            }
         }
     };
     let emote = player.pose.emote();
@@ -350,7 +366,9 @@ pub(crate) fn figure_layers<'a>(
         let id = player.looks()[slot];
         let item = worn(db, id)?;
         let asset = std::str::from_utf8(&item.texture).ok()?;
-        let mut layer = Layer::base(asset, [32, 32], [center, bottom], 2, tint);
+        // The comet hair's sheet has 64x64 cells.
+        let size = crate::tile_visuals::main_frame_size(item).map(|v| v as u32);
+        let mut layer = Layer::base(asset, size, [center, bottom], 2, tint);
         layer.cell = [item.texture_x as u32, item.texture_y as u32];
         // Windows 1400eb55c (hair), 1400ebc04 (hat), 1400eaff4 (face),
         // 1400ea728 (chest). The atlas includes transparent padding.
@@ -459,8 +477,9 @@ pub(crate) fn figure_layers<'a>(
     // The balloon tint replaces the back sleeve's colours (5.63 14040936b, 140409560) and
     // combines with the front one's (5.43 RenderArmAndSleeve 140a78530).
     let armless = whole && effects::hides_arms(player, db);
+    let no_arms = if whole { crate::hand_classes::no_arms(player) } else { [false; 2] };
     let push_arm = |result: &mut Vec<Layer<'a>>, arm: Layer<'a>, front: bool| {
-        if armless || hidden(if front { part::FRONT_ARM } else { part::BACK_ARM }) {
+        if armless || no_arms[usize::from(front)] || hidden(if front { part::FRONT_ARM } else { part::BACK_ARM }) {
             return;
         }
         let anchor = arm.anchor;
@@ -597,6 +616,7 @@ pub(crate) fn figure_layers<'a>(
     if whole && !hidden(part::BACK_ARM) {
         result.extend(effects::off_hand(player, db, figure).map(Layer::from));
     }
+    own(&mut result, "HandUnderBackArm");
     if behind {
         push_arm(&mut result, arm, false);
     } else if emote == Some(Emote::Smh) {
@@ -604,6 +624,7 @@ pub(crate) fn figure_layers<'a>(
     } else if folded {
         front_back_arm = Some(arm);
     }
+    own(&mut result, "HandOverBackArm");
     if !item_first {
         own(&mut result, "RenderBackHandItem");
     }
@@ -897,10 +918,12 @@ pub(crate) fn figure_layers<'a>(
         }
         let hand_scale = arm.scale;
         let hand_angle = arm.angle;
+        own(&mut result, "HandUnderFrontArm");
         push_arm(&mut result, arm, true);
+        own(&mut result, "HandOverFrontArm");
         let held = HeldItem { root, scale: hand_scale, angle: hand_angle, ms, shadow, tints };
         if wardrobe.plain_in_hand(false) {
-            if !effects::hand_away(player, db) {
+            if !effects::hand_away(player, db) && !crate::hand_classes::replaces(player) {
                 held_item(&mut result, player, db, held, effects::held(player, db, figure, fx));
             }
         } else {
