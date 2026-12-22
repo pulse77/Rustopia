@@ -70,6 +70,7 @@ pub struct PlayerAnimation {
     /// Eyes are shut while this is at least 1 (+1324).
     pub blink: f32,
     pub mood: crate::emotes::Mood,
+    pub queasy: crate::npc_effects::Queasy,
     /// Seconds since the face last made a heart or tear (+12d4), and whose turn it is (+12ec).
     pub(crate) emit: f32,
     pub(crate) emit_side: bool,
@@ -124,6 +125,7 @@ impl PlayerAnimation {
     pub fn update(&mut self, grounded: bool, vx: f32, vy: f32, dt: f32) {
         self.facing = None;
         self.expression(dt);
+        self.queasy_update(dt);
         // 1400aada0 clamps these before dispatching the state handler.
         self.bob.iter_mut().for_each(|v| *v = v.clamp(-2.0, 1.0));
         if self.interaction.is_some() {

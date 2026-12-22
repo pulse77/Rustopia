@@ -27,6 +27,7 @@ mod media;
 #[cfg(feature = "mod-menu")]
 mod mod_menu;
 mod network;
+mod npc_effects;
 mod npcs;
 mod particles;
 mod card_battle;

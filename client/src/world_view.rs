@@ -1907,6 +1907,9 @@ impl WorldRenderer {
                 }
             }
         }
+        if (crate::avatar_render::POPCORN_BAG as usize) < db.records.len() {
+            let _ = load_once(crate::avatar_render::POPCORN_BAG);
+        }
         for tile in world.tiles.iter().filter(|tile| tile.extra.is_some()) {
             let Some(item) = db.records.get(tile.foreground as usize) else { continue };
             for id in crate::tile_contents::items(tile, item.action) {
@@ -2086,6 +2089,7 @@ impl WorldRenderer {
             if id == 0
                 || matches!(item.action, 35 | 40 | 49 | 51 | 62 | 111 | 123..=125)
                 || crate::pve::hides_tile(item.action)
+                || matches!(id, 3496 | 3498 | 3558 | 3772)
                 || matches!(item.visual_effect, 9 | 10 | 26 | 29 | 37 | 40 | 41 | 43 | 44)
                 || matches!(tile.extra, Some(crate::world::TileExtra::Tree(_)))
             {
@@ -2416,6 +2420,21 @@ impl WorldRenderer {
                                     tint,
                                     false,
                                 );
+                            } else if !background
+                                && let Some(frames) = crate::steam::frames(
+                                    tile,
+                                    item,
+                                    [column, row],
+                                    job.front,
+                                    flipped,
+                                    now,
+                                    now.saturating_sub(tile.received_at).as_secs() as u32,
+                                )
+                            {
+                                for [x, y, w, h] in frames.into_iter().map(|r| r.map(|v| v * scale)) {
+                                    let dst = Rect { x: tx + x, y: ty + y, w, h };
+                                    c.blit_oriented(texture, src, dst, tint, false, flipped);
+                                }
                             } else {
                                 match tile_spin(item, tile, i, now, flipped) {
                                     Some((degrees, grow)) => c.blit_rotated(

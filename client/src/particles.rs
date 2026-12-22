@@ -59,6 +59,11 @@ pub struct Scene<'a> {
     pub player: &'a dyn Fn(i32) -> Option<([f32; 2], bool)>,
     /// What a player holds, for whips and yo-yos.
     pub hold: &'a dyn Fn(i32) -> Option<Hold>,
+    /// `m_adjustedPartOffset`: how far a player is drawn from where it stands. The first number
+    /// points ahead.
+    pub offset: &'a dyn Fn(i32) -> [f32; 2],
+    /// Whether a world position is in a colliding tile or outside the map.
+    pub solid: &'a dyn Fn([f32; 2]) -> bool,
     /// Width and height of the camera in world pixels.
     pub camera: [f32; 2],
 }
@@ -78,6 +83,12 @@ pub struct Particles {
     slots: Vec<Option<Particle>>,
     pub(crate) rand: Rand,
     pub sounds: Vec<(&'static str, [f32; 2])>,
+    /// Instrument notes, which play as music from everywhere at once.
+    pub music: Vec<String>,
+    /// A big firework turned the sky white (`Background::m_flashAlpha` 1). For the caller to take.
+    pub flash: bool,
+    /// Where a good smell hung in the last update: `OnGoodSmell` for the player there.
+    pub good_smells: Vec<[f32; 2]>,
     /// Milliseconds, for the sine pulses.
     clock: f64,
     /// The camera size of the last update.
@@ -85,7 +96,16 @@ pub struct Particles {
 }
 impl Default for Particles {
     fn default() -> Self {
-        Self { slots: Vec::new(), rand: Rand::default(), sounds: Vec::new(), clock: 0., camera: [1024., 768.] }
+        Self {
+            slots: Vec::new(),
+            rand: Rand::default(),
+            sounds: Vec::new(),
+            music: Vec::new(),
+            flash: false,
+            good_smells: Vec::new(),
+            clock: 0.,
+            camera: [1024., 768.],
+        }
     }
 }
 
@@ -120,6 +140,63 @@ fn faded(value: f32, life: f32, dt: f32) -> f32 {
 fn pulse(period: f64, ms: f64) -> f32 {
     ((ms % period) / period * std::f64::consts::TAU).sin() as f32
 }
+/// `WorldRenderer::PickNoteFromY` 14046f8c0: the note of a staff row, moved by `shift`.
+fn note(row: i32, shift: i32, drum: bool) -> i32 {
+    const STAFF: [i32; 14] = [24, 22, 20, 18, 17, 15, 13, 12, 10, 8, 6, 5, 3, 1];
+    let row = row.rem_euclid(14);
+    if drum { row.saturating_add(shift).rem_euclid(7) } else { STAFF[row as usize].saturating_add(shift).clamp(0, 25) }
+}
+/// The instrument of a note particle.
+fn instrument(kind: i32) -> Option<&'static str> {
+    Some(match kind {
+        0x4a => "piano",
+        0x4b => "bass",
+        0x4c => "drum",
+        0xe0 => "sax",
+        0x107 => "lyre",
+        0x184 => "electric_guitar",
+        _ => return None,
+    })
+}
+/// The flight of a paper airplane: it speeds up diving, slows down climbing and loops. `value`
+/// is the speed and `value2` the spin in degrees per second.
+fn glide(p: &mut Particle, dt: f32) {
+    let before = p.angle;
+    p.vel = direction(before).map(|v| v * p.value * 0.25);
+    p.angle = (before + dt * p.value2).rem_euclid(360.);
+    // Too slow to pass the vertical: it falls straight down.
+    let dives = |from: f32, to: f32| from < 90. && to > 90. && to < 180.;
+    if p.value < 400. && (dives(before, p.angle) || (before > 90. && before < 180. && p.angle < 90.)) {
+        p.angle = 90.;
+        p.value2 = 0.;
+    }
+    let angle = p.angle;
+    p.value2 += if !(90. ..=270.).contains(&angle) { dt * 50. } else { -dt * 50. };
+    let steep = (1. - angle.to_radians().cos().abs()) * dt;
+    let down = angle < 180.;
+    p.value += if down { steep * 350. } else { -steep * 400. } - dt * 15.;
+    // Slow planes drop their nose, fast ones raise it.
+    let (slow, fast) = ((p.value - 400.) * 0.6, (p.value - 600.) * 0.6);
+    let (vertical, slow_turn, fast_turn) = if down { (90., -1., 3.5) } else { (270., 3.5, 1.) };
+    let side = if angle <= vertical { 1. } else { -1. };
+    if angle != 270. {
+        if slow < 0. {
+            p.value2 += side * slow * slow_turn * dt;
+        }
+        if fast > 0. {
+            p.value2 += side * fast * if down { -fast_turn } else { fast_turn } * dt;
+        }
+    }
+    if p.value < 0. {
+        p.value = 0.;
+        // Hanging nose up without any spin, it tips over.
+        if p.angle == 270. && p.value2 == 0. {
+            (p.angle, p.value2) = if p.frame == 0 { (89., -90.) } else { (91., 90.) };
+        }
+    }
+    p.value = p.value.min(700.);
+    p.value2 = p.value2.clamp(-720., 720.);
+}
 /// MAKE_RGBA packs b, g, r, a from the high byte down.
 fn unpack(colour: i32) -> [u8; 3] {
     let c = colour as u32;
@@ -145,7 +222,9 @@ const SINGLE: &[i32] = &[
     0xca, 0xcb, 0xcf, 0xd1, 0xd2, 0xd9, 0xda, 0xe2, 0xe5, 0xf1, 0xf3, 0xf6, 0xfa, 0xfb, 0xfc, 0x103, 0x104, 0x10a,
     0x113, 0x115, 0x116, 0x117, 0x122, 0x12a, 0x12b, 0x12d, 0x143, 0x144, 0x14d, 0x153, 0x158, 0x15b, 0x16a, 0x170,
     0x17b, 0x17c, 0x17d, 0x17f, 0x182, 0x187, 0x188, 0x189, //
-    0xfe,
+    0xfe, //
+    // Notes, planes, suction, popcorn and the like.
+    0x4a, 0x4b, 0x4c, 0x7f, 0xbf, 0xc6, 0xce, 0xd0, 0xdb, 0xdc, 0xe0, 0xef, 0xf0, 0x107, 0x184,
 ];
 /// Beams stretch from their start to the target; the particle's middle is what is drawn.
 const BEAMS: [i32; 16] =
@@ -404,7 +483,7 @@ impl Particles {
                 p.value2 = arg.value;
                 p.value = 0.;
             }
-            0x11 => {
+            0x11 | 0xdc => {
                 p.value = 0.1;
                 p.value2 = 0.4;
                 p.vel[1] = -30.;
@@ -582,12 +661,51 @@ impl Particles {
                 p.value = 6.;
                 p.hit = arg.value as i32;
             }
-            0xc1 => {
-                // The dot starts up to 96 px above and is sucked back down.
+            0x4a | 0x4b | 0x4c | 0xe0 | 0x107 | 0x184 => {
+                p.life = 2.;
+                p.frame = rand.int(0, 2);
+                p.value = 2.;
+                p.angle = rand.float(-10., 10.);
+                p.value2 = rand.float(-60., 60.);
+                p.vel = [rand.float(-16., 16.), rand.float(-25., -15.)];
+            }
+            // The caller gives the pet's own position.
+            0x7f => {
+                p.life = 0.5;
+                p.value = 1.;
+                p.vel = [rand.float(-20., 20.), rand.float(-20., 10.)];
+            }
+            0xbf | 0xd0 => {
+                p.life = 30.;
+                p.value = arg.value / 0.2;
+                p.vel = direction(arg.angle).map(|v| v * p.value * 0.25);
+                p.frame = i32::from(p.vel[0] < 0.);
+            }
+            0xc6 => {
+                p.life = 2.;
+                p.value = 0.;
+                p.value2 = 1.;
+            }
+            0xce => {
+                p.life = 0.5;
+                p.vel = direction(arg.angle).map(|v| v * arg.value);
+                p.angle = rand.float(0., 360.);
+                p.frame = rand.int(0, 2);
+                p.value = rand.float(0.1, 0.3);
+            }
+            0xdb => {
+                p.life = 0.5;
+                p.frame = rand.int(0, 2);
+                let push = rand.float(70., 120.);
+                p.vel = direction(arg.angle).map(|v| v * push);
+            }
+            0xc1 | 0xef => {
+                // The dot starts up to 96 px above and is sucked back down; the machine's is larger.
+                let [across, up] = if kind == 0xc1 { [64., 96.] } else { [211.2, 144.] };
                 p.frame = rand.int(0, 2);
                 p.life = 0.5;
-                let distance = rand.float(32., 96.);
-                let width = distance * 64. / 96.;
+                let distance = rand.float(32., up);
+                let width = distance * across / up;
                 p.pos = [at[0] + rand.float(-width * 0.5, width * 0.5), at[1] - distance];
                 let gap = [at[0] - p.pos[0], at[1] - p.pos[1]];
                 p.angle = gap[1].atan2(gap[0]).to_degrees();
@@ -595,12 +713,13 @@ impl Particles {
                 p.value = gap[0].hypot(gap[1]);
                 p.value2 = 0.1;
             }
-            0xc2 => {
+            0xc2 | 0xf0 => {
+                let [across, up] = if kind == 0xc2 { [64., 96.] } else { [211.2, 144.] };
                 p.life = 0.25;
                 p.value = 0.1;
-                p.value2 = 2.;
-                p.pos[1] -= 96.;
-                p.vel[1] = 384.;
+                p.value2 = across / 32.;
+                p.pos[1] -= up;
+                p.vel[1] = up * 4.;
             }
             0xc5 => {
                 p.life = rand.float(0., 1.) + 2.;
@@ -1033,6 +1152,14 @@ impl Particles {
             0x25..=0x28 | 0x49 | 0x5c | 0xe3 => self.sound("audio/launch.wav", at),
             0x2a | 0x2d | 0xc3 | 0xe1 => self.sound("audio/splat.wav", at),
             0x6a if arg.value == 0. => self.sound("audio/skel.wav", at),
+            0xbf | 0xd0 => self.sound("audio/mlaunch.wav", at),
+            0xc6 => self.sound("audio/choir.wav", at),
+            _ if self.music.len() < 64 => {
+                if let Some(name) = instrument(kind) {
+                    let pitch = note((at[1] / 32.) as i32, -arg.value as i32, kind == 0x4c);
+                    self.music.push(format!("audio/notes/{name}_{pitch}.wav"));
+                }
+            }
             _ => {}
         }
         p
@@ -1054,6 +1181,7 @@ impl Particles {
         }
         self.clock += f64::from(dt) * 1000.;
         self.camera = scene.camera;
+        self.good_smells.clear();
         for i in 0..self.slots.len() {
             let Some(mut p) = self.slots[i].take() else { continue };
             // New particles may take this slot's neighbours, never this one.
@@ -1120,7 +1248,10 @@ impl Particles {
                 let aim = direction(p.angle);
                 p.pos = std::array::from_fn(|i| aim[i] * radius + centre[i] * done + (1. - done) * p.start[i]);
             }
-            0x11 => {
+            0x11 | 0xdc => {
+                if p.kind == 0xdc {
+                    self.good_smells.push(p.pos);
+                }
                 p.value = pulse(1500., f64::from(p.life) * 1000.);
                 if p.value == 0. {
                     p.value = 0.01;
@@ -1366,7 +1497,9 @@ impl Particles {
             }
             0x84 | 0x94 => {
                 let Some((centre, left)) = (scene.player)(p.hit) else { return false };
-                p.pos = [centre[0] + if left { -1. } else { 1. }, centre[1] + 2.];
+                let side = if left { -1. } else { 1. };
+                let [ahead, lift] = (scene.offset)(p.hit);
+                p.pos = [centre[0] + side + side * ahead, centre[1] + 2. + lift];
                 p.frame = i32::from(left);
                 if p.value > 1. {
                     p.value -= dt * 20.;
@@ -1381,10 +1514,61 @@ impl Particles {
                     p.value2 = p.life;
                 }
             }
-            0xc1 => p.value2 = (p.value2 + dt * 2.).min(1.),
-            0xc2 => {
+            0x4a | 0x4b | 0x4c | 0xe0 | 0x107 | 0x184 => {
+                p.value -= dt;
+                p.angle = (p.angle + dt * 0.5 * p.value2).rem_euclid(360.);
+            }
+            0x7f => {
+                if p.life < 0.25 {
+                    p.value -= dt * 4.;
+                }
+                if p.value <= 0. {
+                    return false;
+                }
+            }
+            0xbf | 0xd0 if p.frame == 2 => {
+                // It hit something and flutters down.
+                for v in &mut p.vel {
+                    toward(v, 0., dt * 200.);
+                }
+                p.value -= dt * 0.25;
+                if p.value <= 0. {
+                    return false;
+                }
+            }
+            0xbf | 0xd0 if (scene.solid)(p.pos) => {
+                p.frame = 2;
+                p.value = 1.;
+                p.vel = p.vel.map(|v| -v / 10.);
+                p.life = 4.;
+                self.sound("audio/wood_damage.wav", p.pos);
+            }
+            0xbf | 0xd0 => glide(p, dt),
+            0xc6 => {
+                p.value += dt * 10.;
+                p.value2 -= dt * 0.5;
+                if p.value2 < 0.01 {
+                    return false;
+                }
+            }
+            0xce => {
+                p.angle = (p.angle + dt * p.vel[0] * 10.).rem_euclid(360.);
+                p.value -= dt * 0.5;
+                if p.value <= 0. {
+                    return false;
+                }
+                p.vel[1] += dt * 100.;
+            }
+            0xdb => {
+                p.vel[1] += dt * 300.;
+                toward(&mut p.vel[0], 0., dt * 30.);
+                p.angle = p.vel[1].atan2(p.vel[0]).to_degrees();
+            }
+            0xc1 | 0xef => p.value2 = (p.value2 + dt * 2.).min(1.),
+            0xc2 | 0xf0 => {
+                let width: f32 = if p.kind == 0xc2 { 2. } else { 6.6 };
                 p.value = (p.value + dt * 4.).min(1.);
-                p.value2 = 1.25 * p.life * 4. + 0.75;
+                p.value2 = (width - 0.75) * p.life * 4. + 0.75;
             }
             0xc5 => {
                 p.value = if p.life <= 0.5 { p.life * 2. } else { p.value + dt }.min(1.);
@@ -2030,6 +2214,7 @@ impl Particles {
                     children.push((0x48, p.pos, Add { angle, value: 6., ..Add::default() }));
                 }
                 self.sound("audio/bigboom.wav", p.pos);
+                self.flash = true;
             }
             _ => {
                 let child = if p.kind == 0x5c { 0x5b } else { 0x87 };
@@ -2102,6 +2287,12 @@ impl Particles {
         }
     }
 
+    /// The shadow pets (0x7f): the owner's net ID, the pet's position and its opacity. The pet
+    /// itself is drawn there, facing and moving as it is now.
+    pub fn shadows(&self) -> impl Iterator<Item = (i32, [f32; 2], f32)> {
+        self.iter().filter(|p| p.kind == 0x7f && p.value > 0.).map(|p| (p.hit, p.pos, p.value.min(1.)))
+    }
+
     fn look(&self, p: &Particle, items: &crate::items::ItemDatabase) -> Option<Look> {
         let frame = p.frame.max(0) as u32;
         let (cell, size, opacity, additive): ([u32; 2], f32, f32, bool) = match p.kind {
@@ -2110,7 +2301,17 @@ impl Particles {
             7 => ([15, 0], p.value2, p.life, false),
             0xb => ([3, 1], 1., p.value, true),
             0xd => ([15, 0], 1., p.life.min(2. - p.life) * 10., false),
-            0x11 => ([4, 1], 1., p.life.min(0.7), false),
+            0x11 | 0xdc => ([4, 1], 1., p.life.min(0.7), false),
+            0x4a | 0x4b | 0x4c | 0xe0 | 0x107 | 0x184 => ([10 + frame, 1], p.value, p.life * 0.5, false),
+            // Drawn as a pet: see `shadows`.
+            0x7f => return None,
+            0xbf if p.frame == 2 => ([6, 10], 1., p.value, false),
+            0xbf => ([5, 10], 1., 1., false),
+            0xd0 if p.frame == 2 => ([3, 11], 1., p.value, false),
+            0xd0 => ([1 + (self.clock / 50.) as u32 % 2, 11], 1., 1., false),
+            0xc6 => ([4, 7], p.value, p.value2, true),
+            0xce => ([0, 11], p.value, 1., false),
+            0xdb => ([11 + frame, 8], 1., 1., false),
             0x14 => ([8, 1], p.value2, p.value, false),
             0x18 => ([12 + frame, 1], p.value2, 1., false),
             0x1b => ([2, 2], p.value2, 1., false),
@@ -2140,8 +2341,8 @@ impl Particles {
             0x94 => ([1, 8], p.value, p.value2, true),
             0x87 => ([9, 7], p.value, 1., false),
             0xa7 => ([10, 9], p.life, p.life, false),
-            0xc1 => ([2 + frame, 6], p.life * 2., p.value2, false),
-            0xc2 => ([7, 9], p.value2, p.value, false),
+            0xc1 | 0xef => ([2 + frame, 6], p.life * 2., p.value2, false),
+            0xc2 | 0xf0 => ([7, 9], p.value2, p.value, false),
             0xc5 => ([9 + frame, 10], p.value, 1., false),
             0xcd if p.frame > 0 => ([7 + frame, 2], p.value, 1., true),
             0xd4 => ([0, 2], p.value, p.value, false),
@@ -2358,6 +2559,9 @@ impl Particles {
             0xa7 => Some(unpack(p.value2 as i64 as u32 as i32)),
             0xc3 => Some([40, 255, 255]),
             0xe1 => Some([100, 255, 100]),
+            0x4a | 0x184 => Some([0; 3]),
+            0x4b => Some([0, 255, 0]),
+            0xe0 | 0x107 => Some([255, 255, 0]),
             _ => None,
         };
         if let Some([r, g, b]) = rgb {
@@ -2365,7 +2569,7 @@ impl Particles {
         }
         match p.kind {
             0xd => look.angle -= 90.,
-            0x11 => {
+            0x11 | 0xdc => {
                 look.size = [p.value.abs(), p.value2];
                 look.flipped = p.value < 0.;
                 look.angle = 0.;
@@ -2392,11 +2596,16 @@ impl Particles {
                 look.size = if p.value >= 1. { [1. + sway, 1. - sway] } else { [p.value; 2] };
                 look.angle = pulse(1000., self.clock) * 6.;
             }
-            0x84 | 0x94 | 0xc1 => {
+            0x84 | 0x94 | 0xc1 | 0xef | 0xc6 => {
                 look.angle = 0.;
                 look.flipped = matches!(p.kind, 0x84 | 0x94) && p.frame == 1;
             }
-            0xc2 => look.angle = 270.,
+            0xc2 | 0xf0 => look.angle = 270.,
+            // Upside down, which is a mirror image turned by half a circle.
+            0xbf | 0xce | 0xd0 if p.frame != 0 => {
+                look.angle += 180.;
+                look.flipped = true;
+            }
             0xc5 => {
                 look.angle = 0.;
                 look.flipped = p.vel[0] < 0.;

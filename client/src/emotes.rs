@@ -32,6 +32,10 @@ pub enum Emote {
     Fishing = 0x97,
     /// Action 0x19 (5.43 UpdateWallHang 140a634c0).
     WallHang = 0x99,
+    /// Action 0x1a, from NPC event 5 (5.63 StartBurp 1403dfb60).
+    Burp = 0x9a,
+    /// Action 0x1d, from NPC event 5 (5.63 StartPopcorn 1403dfc00).
+    Popcorn = 0x9d,
     /// `/sassy` (5.63 OnSassy 1403d9810, action 0x20).
     Sassy = 0xa0,
     /// `/dance2` (5.63 OnDanceFloss 1403bf760, action 0x21).
@@ -440,6 +444,8 @@ impl PlayerAnimation {
             Emote::Squish => self.squish_update(dt),
             Emote::Fishing => self.fish(dt),
             Emote::WallHang => self.hang(moving, vy, dt),
+            Emote::Burp => self.burp(dt),
+            Emote::Popcorn => self.popcorn(dt),
         }
         if moving && matches!(emote, Emote::RollEyes | Emote::Furious) {
             self.enter_walk();

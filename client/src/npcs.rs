@@ -371,10 +371,9 @@ impl Npc {
                     self.timer += dt;
                     if self.timer >= 0.1 {
                         self.timer -= 0.1;
-                        // The machine has its own pair (239 and 240), which is not ported.
-                        if self.kind == JAR {
-                            particles.add(0xc1, self.pos, Add::default());
-                            particles.add(0xc2, self.pos, Add::default());
+                        // The machine's dot and bar are larger than the jar's.
+                        for kind in if self.kind == JAR { [0xc1, 0xc2] } else { [0xef, 0xf0] } {
+                            particles.add(kind, self.pos, Add::default());
                         }
                     }
                 }

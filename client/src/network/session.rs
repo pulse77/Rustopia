@@ -2569,7 +2569,13 @@ impl Session {
                     EmoteEffect::Sound(name) => player.sound(name),
                     EmoteEffect::Splash(at) => self.avatars.effects.emit_splash(at, 270.),
                     EmoteEffect::Particle { kind, point: [x, y], angle, scale } if !player.invisible => {
-                        self.avatars.effects.emit_emote(kind, [center + x, bottom + y], angle, scale);
+                        let at = [center + x, bottom + y];
+                        if matches!(kind, 0xce | 0xdb) {
+                            let add = crate::particles::Add { angle, value: scale, ..Default::default() };
+                            self.avatars.effects.native.add(kind, at, add);
+                        } else {
+                            self.avatars.effects.emit_emote(kind, at, angle, scale);
+                        }
                     }
                     _ => {}
                 }
@@ -2613,7 +2619,9 @@ impl Session {
                 self.social.details.get(&player.net_id).is_some_and(|d| d.flags_may_2019 & (1 << 4) != 0);
             let owner = crate::pets::Owner::of(player, no_fist_pet);
             for puff in player.pet.update(&owner, items, tick) {
-                show_puff(&mut self.avatars.effects, puff, 0);
+                // A shadow pet's trail follows its owner's pet.
+                let hit = if puff.kind == 0x7f { player.net_id } else { 0 };
+                show_puff(&mut self.avatars.effects, puff, hit);
             }
             crate::hazards::process_center_tile(world, items, player, now, &mut self.tile_sounds);
             if let Some([x, y]) = player.contact_death.take() {
@@ -2722,8 +2730,7 @@ impl Session {
         Ok(())
     }
 
-    /// HandleNPCEvent (5.43 140bb3600, 5.63 140550390). The player effects of event 5 are only
-    /// partly drawn: the stones, not the popcorn, puke and burps.
+    /// HandleNPCEvent (5.43 140bb3600, 5.63 140550390).
     fn npc_event(&mut self, header: &[u8], extension: &[u8], now: Duration) -> Result<(), String> {
         let event = crate::npcs::Event::read(header)?;
         if event.event == 5 {
@@ -2733,6 +2740,13 @@ impl Session {
             {
                 let at = player.center_point();
                 self.avatars.effects.native.add(0xcc, at, Default::default());
+            }
+            let local = self.avatars.local_id == Some(target);
+            if let Some(player) = self.avatars.actors.get_mut(&target)
+                && crate::npc_effects::receive(&mut player.pose, event.npc.kind, event.npc.id)
+                && local
+            {
+                player.killed_by_npc();
             }
             return Ok(());
         }
@@ -2922,16 +2936,50 @@ impl Session {
             .unwrap_or_default();
         let camera = self.view.map_or([1024., 768.], |v| [v[2] - v[0], v[3] - v[1]]);
         let actors = &self.avatars.actors;
+        let world = &*world;
+        let solid = |at: [f32; 2]| {
+            let [x, y] = at.map(|v| (v / 32.).floor());
+            if x < 0. || y < 0. || x >= world.width as f32 || y >= world.height as f32 {
+                return true;
+            }
+            let index = y as usize * world.width as usize + x as usize;
+            let kind = world.tiles.get(index).and_then(|t| items.records.get(t.foreground as usize));
+            kind.is_none_or(|item| {
+                crate::avatar::collides_ignoring_one_way(world, index, item.collision_type, None).unwrap_or(true)
+            })
+        };
         particles.tick(
             dt,
             &crate::particles::Scene {
                 player: &|id| actors.get(&id).map(|p| (p.center_point(), p.facing_left)),
                 hold: &|id| actors.get(&id).map(crate::weapon_punch::hold),
+                offset: &|id| actors.get(&id).map_or([0.; 2], |p| [0., p.pose.lift]),
+                solid: &solid,
                 camera,
             },
         );
         for (file, at) in std::mem::take(&mut particles.sounds) {
             queue_at(&mut self.positioned_sounds, file, at);
+        }
+        // Notes play at full volume, so they are put at the centre of the view.
+        let ear = self.view.map_or([0.; 2], |v| [(v[0] + v[2]) * 0.5, (v[1] + v[3]) * 0.5]);
+        for file in std::mem::take(&mut particles.music) {
+            queue_at(&mut self.positioned_sounds, file, ear);
+        }
+        let flash = std::mem::take(&mut particles.flash);
+        let good_smells = std::mem::take(&mut particles.good_smells);
+        if flash {
+            self.avatars.pet_battles.flash = Some(self.clock);
+        }
+        for [x, y] in good_smells {
+            for p in self.avatars.actors.values_mut() {
+                let inside = (p.position[0]..p.position[0] + p.size[0]).contains(&x)
+                    && (p.position[1]..p.position[1] + p.size[1]).contains(&y);
+                // 14050dd10: two items keep their own face.
+                if inside && p.looks()[4] != 0xbea && p.looks()[0] != 0x122c {
+                    p.pose.mood = crate::emotes::Mood { kind: 1, left: 0.5 };
+                }
+            }
         }
         let details = &self.social.details;
         let wearers: Vec<_> = self

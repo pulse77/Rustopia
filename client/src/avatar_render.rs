@@ -192,6 +192,9 @@ fn layers<'a>(
     outfit_layers(player, db, offset, shadow, 0)
 }
 
+/// The item whose sheet has the bag of the popcorn emote.
+pub(crate) const POPCORN_BAG: u16 = 4256;
+
 /// Item `id` if it is worn and has a texture.
 fn worn(db: &ItemDatabase, id: u16) -> Option<&crate::items::ItemInfo> {
     db.records.get(id as usize).filter(|item| id != 0 && !item.texture.is_empty())
@@ -508,8 +511,17 @@ pub(crate) fn figure_layers<'a>(
             _ => expression,
         };
     }
+    if let Some(sick) = player.pose.sick_face() {
+        expression = sick;
+    }
     let cell = [expression % 8, expression / 8];
-    let face_at = [center + head[0], bottom + head[1]];
+    let mut face_at = [center + head[0], bottom + head[1]];
+    if player.pose.face_shakes() {
+        // The original rolls -1 to 1 px on both axes for every frame.
+        let noise = (player.pose.clock as u32 / 16).wrapping_mul(0x9e37_79b1);
+        face_at[0] += (noise >> 24) as f32 / 127.5 - 1.;
+        face_at[1] += (noise >> 16 & 0xff) as f32 / 127.5 - 1.;
+    }
     if !shadow {
         // 5.43 RenderFace 140a7f880 (AR:10010-10037): eyes in the eye colour, face lines in
         // the clothing colour, pupils in the pupil colour. Alternate moods use the second set.
@@ -659,6 +671,15 @@ pub(crate) fn figure_layers<'a>(
     result.extend(lowered(0, 0x2a34));
     if face_order == 2 {
         result.extend(wearable(4));
+    }
+    // RenderAccoutrements: the popcorn bag grows in the raised hand.
+    if let (Some(size), Some(item)) = (player.pose.popcorn_bag(), worn(db, POPCORN_BAG)) {
+        let at = [center + 8. - 16. * f, bottom - 10. * size];
+        let asset = std::str::from_utf8(&item.texture).unwrap_or_default();
+        let mut bag = Layer::base(asset, [32, 32], at, 1, tint);
+        bag.cell = [4, 3];
+        bag.scale = [size; 2];
+        result.push(bag);
     }
     if chest_in_front {
         result.extend(wearable(8));

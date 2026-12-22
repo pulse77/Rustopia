@@ -5,7 +5,11 @@ fn run(p: &mut Particles, seconds: f32, player: Option<[f32; 2]>) {
     let look = |id: i32| player.filter(|_| id == 7).map(|c| (c, false));
     let hold = |id: i32| look(id).map(|(spot, _)| Hold { spot, string: [spot[0], spot[1] + 8.], item: 0x10b6 });
     for _ in 0..(seconds * 60.) as usize {
-        p.tick(1. / 60., &Scene { player: &look, hold: &hold, camera: [512., 384.] });
+        // A wall at x = 1000; nobody is drawn away from where it stands but player 7, by [3, -2].
+        let offset = |id: i32| if id == 7 { [3., -2.] } else { [0.; 2] };
+        let solid = |at: [f32; 2]| at[0] >= 1000.;
+        let scene = Scene { player: &look, hold: &hold, offset: &offset, solid: &solid, camera: [512., 384.] };
+        p.tick(1. / 60., &scene);
     }
 }
 fn kinds(p: &Particles) -> Vec<i32> {
@@ -70,7 +74,7 @@ fn a_carved_mark_follows_its_player_and_replaces_the_last_one() {
     assert_eq!(kinds(&p), [0x94]);
     run(&mut p, 1., Some([10., 20.]));
     let mark = p.iter().next().unwrap();
-    assert_eq!((mark.pos, mark.value, mark.value2), ([11., 22.], 1., 1.));
+    assert_eq!((mark.pos, mark.value, mark.value2), ([14., 20.], 1., 1.));
     run(&mut p, 0.1, None);
     assert!(kinds(&p).is_empty(), "gone with the player");
 }
@@ -137,4 +141,93 @@ fn a_missile_climbs_turns_and_explodes_on_its_target() {
     run(&mut p, 0.35, None);
     assert!(p.sounds.iter().any(|(name, at)| *name == "audio/boom.wav" && *at == [300., 260.]));
     assert!(kinds(&p).contains(&0x56) && kinds(&p).contains(&0x55));
+}
+
+#[test]
+fn notes_play_the_pitch_of_their_row() {
+    let mut p = Particles::default();
+    // Row 6 is 13; the value moves it down. A drum has seven sounds.
+    for (kind, value, file) in [
+        (0x4a, 0., "piano_13"),
+        (0x4b, 2., "bass_11"),
+        (0xe0, -40., "sax_25"),
+        (0x107, 40., "lyre_0"),
+        (0x184, -1., "electric_guitar_14"),
+        (0x4c, 0., "drum_6"),
+        (0x4c, 8., "drum_5"),
+    ] {
+        p.music.clear();
+        assert!(p.add(kind, AT, Add { value, ..Add::default() }));
+        assert_eq!(p.music, [format!("audio/notes/{file}.wav")]);
+    }
+    assert!(p.sounds.is_empty());
+    let look = p.look(p.iter().next().unwrap(), &crate::hazards::tests::database(5667)).unwrap();
+    assert!(matches!(look.cell, [10 | 11, 1]) && look.tint == [0, 0, 0, 255] && look.size == [2.; 2]);
+}
+
+#[test]
+fn a_paper_airplane_dives_and_falls_at_a_wall() {
+    let mut p = Particles::default();
+    p.add(0xbf, [900., 200.], Add { angle: 0., value: 80., ..Add::default() });
+    assert_eq!(p.sounds, [("audio/mlaunch.wav", [900., 200.])]);
+    let first = p.iter().next().unwrap().clone();
+    assert_eq!((first.value, first.vel, first.frame), (400., [100., 0.], 0));
+    run(&mut p, 0.5, None);
+    let flying = p.iter().next().unwrap().clone();
+    assert!(flying.angle > 0. && flying.angle < 90. && flying.pos[1] > 200., "{flying:?}");
+    run(&mut p, 1., None);
+    let hit = p.iter().next().unwrap().clone();
+    assert_eq!((hit.frame, p.sounds.len()), (2, 2));
+    assert!(hit.vel[0] <= 0.);
+    run(&mut p, 4.1, None);
+    assert!(kinds(&p).is_empty());
+    // Thrown to the left it is drawn upside down, so that its top stays up.
+    p.add(0xd0, AT, Add { angle: 180., value: 80., ..Add::default() });
+    let look = p.look(p.iter().next().unwrap(), &crate::hazards::tests::database(5667)).unwrap();
+    assert!(look.flipped && look.angle == 360. && look.cell[1] == 11);
+}
+
+#[test]
+fn a_big_firework_whitens_the_sky_once() {
+    let mut p = Particles::default();
+    p.add(0x25, AT, Add { angle: 270., value: 10., ..Add::default() });
+    run(&mut p, 1., None);
+    assert!(!p.flash);
+    p.add(0x49, AT, Add::default());
+    run(&mut p, 1., None);
+    assert!(std::mem::take(&mut p.flash));
+    run(&mut p, 1., None);
+    assert!(!p.flash);
+}
+
+#[test]
+fn shadow_pets_fade_and_good_smells_linger() {
+    let mut p = Particles::default();
+    p.add(0x7f, AT, Add { hit: 7, ..Add::default() });
+    p.add(0xdc, AT, Add::default());
+    let shadow = p.shadows().next().unwrap();
+    assert_eq!(shadow, (7, AT, 1.));
+    run(&mut p, 0.4, None);
+    let shadow = p.shadows().next().unwrap();
+    assert!(shadow.2 < 0.6 && shadow.1 != AT);
+    assert_eq!(p.good_smells.len(), 1);
+    run(&mut p, 0.2, None);
+    assert_eq!(p.shadows().count(), 0);
+    run(&mut p, 3., None);
+    assert!(p.good_smells.is_empty());
+}
+
+#[test]
+fn the_ghost_machine_sucks_from_higher_than_the_jar() {
+    let mut p = Particles::default();
+    p.add(0xf0, AT, Add::default());
+    let bar = p.iter().next().unwrap().clone();
+    assert_eq!((bar.pos, bar.vel, bar.value2), ([100., 56.], [0., 576.], 6.6));
+    for _ in 0..50 {
+        p.add(0xef, AT, Add::default());
+    }
+    for dot in p.iter().filter(|p| p.kind == 0xef) {
+        let up = AT[1] - dot.pos[1];
+        assert!((32. ..=144.).contains(&up) && (dot.pos[0] - AT[0]).abs() <= up * 211.2 / 288. + 0.01);
+    }
 }

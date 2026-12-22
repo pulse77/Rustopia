@@ -46,10 +46,15 @@ that holds them.
 ## Not ported
 
 - 0x166, and 0x17b and 0x17c do not follow the local player.
-- 0x7f (shadow pet), and the column 14 art that 0x8b uses for torso items 0x149c and 0x22f0.
-- 0xbf and 0xd0 (paper airplanes), 0xdc, 0xc6, 0xef and 0xf0 (ghost machine).
-- The camera shake of 0x49, and the avatar-animation offset of 0x84 and 0x94.
-- `ParticleV2` emitters (`AddEmitter`, `OnParticleEffectV2`).
+- The shadow pet's trail: 0x7f (`1408427e4`) is tracked, but `pets.rs` cannot draw it yet.
+- The column 14 art that 0x8b uses for torso items 0x149c and 0x22f0.
+- The clothing and sitting parts of the avatar offset (`m_adjustedPartOffset`) of 0x84 and 0x94.
+- 0x172 and 0x173 (trumpet and bongo notes).
+- `ParticleV2` emitters (`AddEmitter`, `OnParticleEffectV2`): [parked](parked-particle-v2.md).
+
+Where the later types start in 5.63: 0xbf and 0xd0 `140841d2c`, 0xdc `140844581`, 0xc6 `140841b2f`,
+0xef `140841ce8` and `1408463d0`, 0xf0 `140841c76`, 0xce `140841a60`, 0xdb `1408418b5`, the notes
+0x4a-0x4c and 0xe0 `140844f86` with their pitch from `14046f8c0`.
 
 ## Tests
 

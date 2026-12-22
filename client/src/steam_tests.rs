@@ -116,3 +116,49 @@ fn doors_spikes_launchers_and_storage_change_state() {
     s.receive(0, [-1, 99], &mut w, &items, &mut p, NOW);
     assert_eq!((flags(&w, 1), alive(&s).len()), (0, 0));
 }
+
+#[test]
+fn moving_machines_stretch_and_pump() {
+    let (mut w, mut items, _, _) = scene(&[SPIKES, REVOLVER, LAUNCHER, ENGINE, LAMP]);
+    for id in [REVOLVER, LAUNCHER] {
+        items.records[id as usize].audio_volume = 1000;
+    }
+    let get = |w: &World, i: usize, front: bool| {
+        let tile = &w.tiles[52 + i];
+        frames(tile, &items.records[tile.foreground as usize], [2 + i, 4], front, false, NOW, 0)
+    };
+    // Spikes: hidden, halfway out, out, halfway in.
+    assert_eq!(get(&w, 0, false), Some(vec![]));
+    w.tiles[52].flags = ON;
+    set_effect_timer(&mut w.tiles[52], 250, NOW);
+    assert_eq!(get(&w, 0, false), Some(vec![[0., 16., 32., 16.]]));
+    w.tiles[52].effect_timer = Duration::ZERO;
+    assert_eq!(get(&w, 0, false), Some(vec![[0., 0., 32., 32.]]));
+    w.tiles[52].flags = 0;
+    set_effect_timer(&mut w.tiles[52], 125, NOW);
+    assert_eq!(get(&w, 0, false), Some(vec![[0., 24., 32., 8.]]));
+    // The revolver is still until it is used, and never thinner than a tenth.
+    assert_eq!(get(&w, 1, false), None);
+    set_effect_timer(&mut w.tiles[53], 1000, NOW);
+    assert_eq!(get(&w, 1, false), Some(vec![[0., 0., 32., 32.]]));
+    set_effect_timer(&mut w.tiles[53], 938, NOW);
+    let thin = get(&w, 1, false).unwrap()[0];
+    assert!((thin[2] - 3.2).abs() < 0.01 && (thin[0] - 14.4).abs() < 0.01, "{thin:?}");
+    // The launcher jumps up and sinks to half its height, where it stays while it is on.
+    assert_eq!(get(&w, 2, false), None);
+    w.tiles[54].flags = ON;
+    set_effect_timer(&mut w.tiles[54], 1000, NOW);
+    assert_eq!(get(&w, 2, false), Some(vec![[0., 0., 32., 32.]]));
+    w.tiles[54].effect_timer = Duration::ZERO;
+    assert_eq!(get(&w, 2, false), Some(vec![[0., 16., 32., 16.]]));
+    // The engine has two pistons in front; heat makes them pump.
+    assert_eq!(get(&w, 3, false), None);
+    assert_eq!(get(&w, 3, true), Some(vec![[-3., 9., 32., 32.], [-9., 9., 32., 32.]]));
+    w.tiles[55].extra = Some(TileExtra::Known { kind: 38, bytes: 500u32.to_le_bytes().to_vec() });
+    let hot = get(&w, 3, true).unwrap();
+    assert!(hot[0][1] != 9. && (hot[0][1] + hot[1][1] - 18.).abs() < 0.001);
+    let engine = &items.records[ENGINE as usize];
+    let cold = frames(&w.tiles[55], engine, [5, 5], true, true, NOW, 1);
+    assert_eq!(cold, Some(vec![[3., 9., 32., 32.], [9., 9., 32., 32.]]));
+    assert_eq!(get(&w, 4, false), None);
+}

@@ -32,13 +32,14 @@ you find one, and delete it when it is fixed.
   world. Missing: the icon of
   avatar flag bits 21/22 outside a battle. The flicker of the staging platform and goal icons is a stand-in. Not compared with the running original.
 - **Pets:** worn pets are drawn and move (`pets.rs`). Still missing:
-  - pets with a render object of their own (`OWN_RENDERER` in `pets.rs`) and pets described by an
-    ItemRenderers XML are not drawn;
-  - silkworm pets (class 0x15, `DrawSilkworm`) are not drawn;
-  - the shadow-pet (0x7f) particle;
+  - pets with a render object of their own (`OWN_RENDERER` in `pets.rs`), pets described by an
+    ItemRenderers XML and silkworm pets (class 0x15, `DrawSilkworm`) are not drawn. **Parked on
+    2026-12-22** with unconnected code: [parked-pets.md](parked-pets.md);
+  - the shadow pet's trail (particle 0x7f): it is tracked (`Particles::shadows`), but `pets.rs`
+    has no draw call for it;
   - the UFO pet does not look up beds and chairs;
-  - the 10th clothing value that 5.63 `Setup` (`14043fa40`) also checks is not read (its meaning
-    is a hypothesis);
+  - the 10th clothing value that 5.63 `Setup` (`14043fa40`) also checks is not read. It is the
+    ancestral slot (NetAvatar+0x2e8, stored by `OnSetClothing` at `1405112db`);
   - movement per class comes from the 5.43 bodies. In 5.63 only `Update`'s own logic and
     `RenderAPet`'s constants were compared; nothing was compared with the running original.
 - **Weapon punches:** `weapon_punch.rs` plays the sounds, shots, flames and arm poses. Still
@@ -72,7 +73,8 @@ you find one, and delete it when it is fixed.
 - **Carnival:** `OnCountdownStart`/`OnCountdownEnd` are stored on the avatar
   (`network/session.rs`) and the clock and score are drawn; not compared with the running original.
 - **Steam machines:** the moving frames of spikes 3772, revolver 3496, launcher 3498 and engine
-  3558 (5.43 WorldRenderer.c 20011-20260) are not drawn.
+  3558 are drawn (`steam.rs` `frames`; 5.63 `14046363d`, `140463770`, `140463934`, `140463d03`).
+  Missing: those of items 3262 and 3264. Not compared with the running original.
 - **Super Duper Broadcast:** shown in the console and as a dialog with a visit button. Missing: the
   swear filter and emoticon codes. Server note: 5.63 (14055c8e0) reads the visit flag from the
   second value, but `sdb_send` in `server/src/late_features.hpp` sends an empty string there and the
@@ -123,20 +125,23 @@ you find one, and delete it when it is fixed.
   Our server sends neither message, so only unit tests cover it. Not compared with the running
   original.
 - **NPCs** ([npcs.md](npcs.md)): game update 34 is drawn and punches are sent. Still missing:
-  - of event 5 only the pow stones (kind 1) are drawn, not popcorn, puke, burps or swimming
-    (kinds 2, 3, 4 and default), and pow stones never kill the local avatar that is burping (render action 0x1a);
-  - the ghost machine's suck dot and bar;
+  - every kind of event 5 is handled (`npc_effects.rs`), but the puke's mouth position, the sick
+    and shaking face, the popcorn bag and the end of the popcorn animation come from 5.43 only;
+  - pow stones never kill the local avatar that is burping (render action 0x1a);
+  - which machines suck ghosts comes from two 5.63 helpers (`140680090`, `14067ffc0`) whose item
+    types are not certain;
   - not compared with the running original: exact look and timing.
   PvE NPCs (game update 41) are not a gap: the manager's entry points do nothing below server
   protocol 999999 (check `140445340`), its per-frame update has no direct caller, and the
   installed 5.63 catalog has no item with action 133. The client only hides such tiles
   (`pve.rs`).
 - **Particles** ([particles.md](particles.md)): many types are not ported. Among them:
-  - 0xbf and 0xd0 (paper airplanes), 0xdc, 0xc6, 0xef and 0xf0 (ghost machine suck dot and bar);
-  - the camera shake of 0x49 and the avatar-animation offset of 0x84 and 0x94;
+  - 0x84 and 0x94 follow the body's lift (`m_adjustedPartOffset`), but not its clothing and
+    sitting parts (items 0x6f4 and 0x1cd8, the star fighter, chairs);
+  - the trumpet and bongo notes 0x172 and 0x173;
   - ParticleV2 emitters (`AddEmitter`, `OnParticleEffectV2` types other than the balloon
-    splashes 1-5, including the turkey NPCs'
-    0x80, 0x222, 0x223, 0xb2 and 0xdf).
+    splashes 1-5, including the turkey NPCs' 0x80, 0x222, 0x223, 0xb2 and 0xdf). **Parked on
+    2026-12-22** before any client code: [parked-particle-v2.md](parked-particle-v2.md).
 
   Not compared with the running original: exact look and timing.
 - **Item flights:** game update 19 mode 7 (an item flying to a named screen element) is ignored.
@@ -146,5 +151,5 @@ you find one, and delete it when it is fixed.
 - **Payment calls and login settings** (from reading the client source): `OnSendIAPConfirmation`
   and `OnDisableRemoveIAPScreen` are only stored. The `active_holiday` login setting is kept with
   the other settings but never read. `OnSetBux` reads only the balance, not the supporter values.
-- **Instruments:** the note particles of `OnParticleEffect` (0x4a-0x4c, 0xe0) are not drawn. Their
-  fourth value is the note's side offset.
+- **Instruments:** the note particles of `OnParticleEffect` (0x4a-0x4c, 0xe0) are drawn. Their
+  fourth value shifts the pitch (`14046f8c0`). Not compared with the running original.

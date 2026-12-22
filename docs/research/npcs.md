@@ -36,9 +36,12 @@ This list was previously read as "motion tracks" in `world.rs`.
 
 ## Not ported
 
-- Event 5 other than the pow stones: popcorn, puke, burps and swimming. The pow stones also kill a
-  local avatar that is burping (action 26), which has to wait for the burp.
-- The turkeys' emitters and the ghost machine's own suction particles.
+- The pow stones do not kill a local avatar that is burping (action 26) yet. The other kinds of
+  event 5 are in `npc_effects.rs`: popcorn (`1403dfc00`, `1403e73c0`), puke (`1403dfc30`,
+  `1403dfc50`), burps (`1403dfb60`, `1403e0e90`) and swimming, dispatched at `1405504bb`-`140550611`.
+  The puke's mouth position, the sick face and the popcorn bag come from 5.43 only.
+- The turkeys' emitters ([parked-particle-v2.md](parked-particle-v2.md)). The ghost machine's
+  suction (`1408232b4`) is drawn.
 - A comparison with the running original. In our client on the C++ server the jar and pinata were seen
   drawn and the ghost slimed the player; the ghost's own sprite was not seen.
 

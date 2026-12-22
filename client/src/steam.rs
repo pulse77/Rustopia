@@ -3,7 +3,7 @@
 //! 5.63 `14068bb50`; Update `14068bde0`). Both were read in full in 5.43 and 5.63 and agree.
 
 use crate::hazards::{remaining_ms, set_effect_timer};
-use crate::items::ItemDatabase;
+use crate::items::{ItemDatabase, ItemInfo};
 use crate::particles::{Add, Particles};
 use crate::world::{Tile, TileExtra, World};
 use std::time::Duration;
@@ -15,6 +15,7 @@ const VENT: u16 = 3284;
 const DOOR: u16 = 3286;
 const COLLECTOR: u16 = 3412;
 const SCRAMBLER: u16 = 3414;
+const REVOLVER: u16 = 3496;
 const LAUNCHER: u16 = 3498;
 const ENGINE: u16 = 3558;
 const PIPE: u16 = 3592;
@@ -382,6 +383,71 @@ impl Steam {
             }
             None => puff.life = 0,
         }
+    }
+}
+
+/// Where DrawTile (5.63 `14045da90`, from `14046363d`) puts the frame of a steam machine that
+/// moves, as `[x, y, width, height]` in world pixels from the tile's corner. `None` draws the
+/// frame as usual; an empty list draws nothing.
+///
+/// `front` is the pass in front of the players, `flipped` tile flag 0x20 and `age` the seconds
+/// since the map arrived, which cool the engine.
+pub fn frames(
+    tile: &Tile,
+    item: &ItemInfo,
+    at: [usize; 2],
+    front: bool,
+    flipped: bool,
+    now: Duration,
+    age: u32,
+) -> Option<Vec<[f32; 4]>> {
+    let left = remaining_ms(tile, now) as f32;
+    let on = tile.flags & ON != 0;
+    let part = match item.audio_volume {
+        0 => 0.,
+        total => left / total as f32,
+    };
+    // Both stretch around the middle of the tile's bottom edge.
+    let wide = |k: f32| vec![[16. - 16. * k, 0., 32. * k, 32.]];
+    let tall = |k: f32| vec![[0., 32. - 32. * k, 32., 32. * k]];
+    match tile.foreground {
+        // Out in half a second, back in as fast.
+        SPIKES if !front => {
+            let out = match (on, left > 0.) {
+                (true, true) => (500. - left) / 500.,
+                (true, false) => 1.,
+                (false, _) => left / 500.,
+            };
+            Some(if out > 0. { tall(out) } else { Vec::new() })
+        }
+        // The cylinder turns: its width swings eight times in the effect time.
+        REVOLVER if !front && left > 0. => {
+            let mut turn = part * 8.;
+            while turn > 2. {
+                turn -= 2.;
+            }
+            let side = (turn - if turn > 1. { 1.5 } else { 0.5 }).abs();
+            Some(wide((side * 2.1).clamp(0.1, 1.)))
+        }
+        LAUNCHER if !front && (on || left > 0.) => Some(tall(part * 0.5 + 0.5)),
+        // Two pistons, which pump against each other from 500 degrees on.
+        ENGINE if front => {
+            let heat = match &tile.extra {
+                Some(TileExtra::Known { kind: 38, bytes }) => {
+                    bytes.first_chunk().map_or(0, |b| u32::from_le_bytes(*b)).saturating_sub(age)
+                }
+                _ => 0,
+            };
+            let pump = if heat >= 500 {
+                let ms = (now.as_millis() as u64 + (at[0] + at[1]) as u64 * 100) % 1000;
+                (ms as f32 / 1000. * std::f32::consts::TAU).sin() * 3.
+            } else {
+                0.
+            };
+            let side = if flipped { 1. } else { -1. };
+            Some(vec![[side * 3., 9. + pump, 32., 32.], [side * 9., 9. - pump, 32., 32.]])
+        }
+        _ => None,
     }
 }
 

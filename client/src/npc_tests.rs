@@ -79,6 +79,16 @@ fn a_jar_opens_after_two_seconds_sucks_and_breaks_after_five_more() {
 }
 
 #[test]
+fn the_ghost_machine_sucks_with_its_own_dot_and_bar() {
+    let (mut l, mut p) = list(&[event(2, MACHINE, 1, [50., 50.], [50., 50.], [1, 0], 0.)]);
+    for _ in 0..4 {
+        l.tick(0.1, None, &mut p);
+    }
+    assert!(count(&p, 0xef) > 0 && count(&p, 0xef) == count(&p, 0xf0));
+    assert_eq!(count(&p, 0xc1) + count(&p, 0xc2), 0);
+}
+
+#[test]
 fn capture_removes_the_ghost_and_its_jar_but_not_the_boss() {
     let at = [8., 8.];
     let (mut l, mut p) = list(&[
