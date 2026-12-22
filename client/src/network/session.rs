@@ -159,6 +159,10 @@ pub struct Session {
     social: social::Social,
     trade: Option<trade::Trade>,
     trade_prices: bool,
+    /// A closed trade window that still fades, and when it closed.
+    closing_trade: Option<(trade::Trade, Duration)>,
+    pub(crate) trade_bobs: crate::trade_motion::Bobs,
+    step_effects: crate::avatar_details::StepEffects,
     /// Local-avatar touch state (supermod, punch type, adventure items).
     pub(crate) touch: crate::interaction::TouchState,
     pub has_grow_id: bool,
@@ -259,6 +263,7 @@ pub struct Session {
     pub auction_page: crate::auction_page::AuctionPage,
     /// The World Lock Bank.
     pub storage: crate::world_lock_storage::WorldLockStorage,
+    pub guide: crate::guide_popups::GuidePopups,
     pub dialog_choices: crate::dialog_choices::DialogChoices,
     /// The login rules and the captchas, which only the player may answer.
     pub login_prompts: crate::login_prompts::LoginPrompts,
@@ -341,6 +346,9 @@ impl Session {
             social: Default::default(),
             trade: None,
             trade_prices: false,
+            closing_trade: None,
+            trade_bobs: Default::default(),
+            step_effects: Default::default(),
             touch: Default::default(),
             has_grow_id: false,
             confirmed_account: None,
@@ -409,6 +417,7 @@ impl Session {
             auction_scroll: Default::default(),
             auction_page: Default::default(),
             storage: Default::default(),
+            guide: Default::default(),
             dialog_choices: Default::default(),
             login_prompts: Default::default(),
             hold_repeat: false,
@@ -1147,6 +1156,11 @@ impl Session {
                 self.world = Some(world);
                 self.state = State::WorldLoaded;
                 self.gem_counter = crate::net_health::GemCounter::new(self.gems);
+                self.step_effects.clear();
+                let best = self.best_zoom();
+                if let Some(to) = self.guide.camera.enter_world(best) {
+                    self.start_zoom(to, &Some(Variant::UInt(crate::guide_popups::ENTRY_ZOOM_MS)))?;
+                }
                 self.deadline = None;
                 Ok(())
             }
@@ -2016,6 +2030,14 @@ impl Session {
             {
                 self.log.event(format_args!("auction call ignored: {e}"));
             }
+            if crate::guide_popups::GuidePopups::CALLS.contains(&called.as_str()) {
+                match self.guide.receive(&called, &slots[1..], self.dialog.is_some()) {
+                    Ok(todo) => {
+                        self.guide_do(todo);
+                    }
+                    Err(e) => self.log.event(format_args!("guide call ignored: {e}")),
+                }
+            }
             if let Err(e) = self.storage.receive(&called, &slots[1..]) {
                 self.log.event(format_args!("bank call ignored: {e}"));
             }
@@ -2091,6 +2113,9 @@ impl Session {
                             _ => return Err("invalid freeze state".into()),
                         };
                         player.set_freeze_state(value);
+                        if player.local && value == 0 {
+                            self.doors.using.end(self.clock);
+                        }
                     }
                     b"OnKilled" => {
                         if player.local && let Some(world) = &mut self.world {
@@ -2193,6 +2218,11 @@ impl Session {
                                 player.skin = color as u32
                             }
                             _ => {}
+                        }
+                        if let Some(Variant::Vec3(v)) = slots[5]
+                            && crate::avatar_details::clothes_sound(v)
+                        {
+                            player.sound(crate::avatar_details::CLOTHES_SOUND);
                         }
                         // The tenth item, an aura, comes in a vector of its own.
                         let other = match slots[5] {
@@ -2550,6 +2580,7 @@ impl Session {
     pub fn dialog_open(&self) -> bool {
         self.dialog.is_some() || self.auction.is_some() || self.auction_page.open() || self.login_prompts.open()
             || self.storage.is_open()
+            || self.guide.is_open()
     }
     /// The player's own mouse, for the windows only they may answer.
     pub fn login_pointer(&mut self, pointer: Option<&crate::login_prompts::PlayerPointer>) {
@@ -2567,6 +2598,45 @@ impl Session {
         for text in crate::dialog_choices::personal_settings(save) {
             self.outgoing.push_back(wire::text_packet(2, &text));
         }
+    }
+    /// Carries out what the guide windows ask for. Returns a website to offer.
+    pub fn guide_do(&mut self, todo: Vec<crate::guide_popups::Do>) -> Option<String> {
+        use crate::guide_popups::Do;
+        let mut link = None;
+        for one in todo {
+            let done = match one {
+                Do::Send(text) => {
+                    self.outgoing.push_back(wire::text_packet(2, &text));
+                    Ok(())
+                }
+                Do::Join(name) => self.join_world(&name).map(|_| ()),
+                Do::Link(url) => {
+                    link = Some(url);
+                    Ok(())
+                }
+                Do::Dialog(text) => {
+                    let name = Variant::String(b"OnDialogRequest".to_vec());
+                    self.callback_for(-1, [Some(name), Some(Variant::String(text.into_bytes()))])
+                }
+                Do::Sound(file) => self.queue_sound(file.as_bytes(), self.clock),
+            };
+            if let Err(e) = done {
+                self.interaction_hint = e;
+            }
+        }
+        self.scene_revision = self.scene_revision.wrapping_add(1);
+        link
+    }
+    /// The server's camera lock, every frame.
+    pub fn follow_guide_camera(&mut self) {
+        self.avatars.locked_focus = self.guide.camera.focus();
+        if let Some(zoom) = self.guide.camera.zoom(self.best_zoom()) {
+            self.avatars.zoom = zoom;
+        }
+    }
+    pub fn offers_security(&self) -> bool {
+        let proto = self.server.settings.as_ref().map_or(15, |s| s.proto);
+        self.guide.offers_security(self.has_grow_id, proto as u32)
     }
     /// Something the player did in the World Lock Bank.
     pub fn storage_event(
@@ -2861,6 +2931,7 @@ impl Session {
                 now,
             )?;
             crate::furniture::update(player, world, items, tick);
+            crate::seat_details::ride(player, world);
             let before = player.extra.disguise_tile;
             crate::disguise::update(player, world);
             if player.extra.disguise_tile != before {
@@ -2932,6 +3003,7 @@ impl Session {
             if player.pose.interaction.as_mut().is_some_and(|a| !a.build && !std::mem::replace(&mut a.begun, true)) {
                 shots = crate::weapon_punch::begin(player, items, &mut effects.native.rand, now_ms);
                 crate::area_items::punched(player);
+                crate::seat_details::punched(player, now_ms);
             }
             crate::area_items::resize(player, world, tick);
             shots.extend(crate::weapon_punch::update(player, &mut effects.native.rand, dt));
@@ -2997,6 +3069,7 @@ impl Session {
                 show_puff(&mut self.avatars.effects, puff, hit);
             }
             crate::hazards::process_center_tile(world, items, player, now, &mut self.tile_sounds);
+            self.step_effects.update(world, items, player, now, &mut self.avatars.effects.native);
             if let Some([x, y]) = player.contact_death.take() {
                 if let Ok(index) = crate::interaction::index(world, [x, y]) {
                     crate::body_effects::touched_deadly(player, [x, y], world.tiles[index].foreground);
@@ -3012,7 +3085,9 @@ impl Session {
                 self.replies.sent(now);
                 self.outgoing.push_back(wire::text_packet(2, "action|respawn_spike\n"));
             }
-            if let Some(packet) = player.packet_for_profile(now, self.profile) {
+            if !(player.local && self.doors.using.holds_movement(player.freeze_state))
+                && let Some(packet) = player.packet_for_profile(now, self.profile)
+            {
                 self.outgoing
                     .push_movement(packet, player.last_packet_reliable());
             }
@@ -4144,6 +4219,7 @@ impl Session {
         self.login_prompts.close();
         self.auction_page.enter_world(self.clock);
         self.storage.close();
+        self.guide.close();
         self.spawn_position = None;
         self.trade = None;
         self.doors = Default::default();
@@ -4274,6 +4350,7 @@ impl Session {
         self.login_prompts.close();
         self.auction_page.enter_world(self.clock);
         self.storage.close();
+        self.guide.close();
         self.spawn_position = None;
         self.trade = None;
         self.doors = Default::default();

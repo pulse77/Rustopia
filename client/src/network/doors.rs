@@ -11,6 +11,8 @@ pub(super) struct DoorState {
     pub(super) awaiting_transfer_spawn: bool,
     pending: Option<([i32; 2], Duration)>,
     next_use: Duration,
+    /// From using a door until the server lets the player go.
+    pub(super) using: crate::avatar_details::DoorUse,
     zoom: Option<Zoom>,
     wide: bool,
 }
@@ -63,6 +65,10 @@ impl Session {
             .then_some(pos)
     }
 
+    pub fn draw_door_message(&self, c: &mut crate::render::Canvas, res: &crate::render::Resources) {
+        self.doors.using.draw(c, res, self.clock);
+    }
+
     pub(super) fn arrived_at(&mut self, pos: [f32; 2]) {
         if self.doors.pending.is_some() {
             self.log.event(format_args!(
@@ -87,6 +93,15 @@ impl Session {
                 "activation reply={kind} tile={tile:?} elapsed_ms={}",
                 self.clock.saturating_sub(when).as_millis()
             ));
+            // The original waits for game packet 29 or OnSetFreezeState(0). Any answer ends it
+            // here, so that a server that sends neither cannot lock the player.
+            if self.doors.using.end(self.clock) {
+                if let Some(p) = self.avatars.local_mut() && p.freeze_state == 1 {
+                    p.set_freeze_state(0);
+                }
+                let (zoom, ms) = crate::avatar_details::NORMAL_ZOOM;
+                let _ = self.start_zoom(zoom, &Some(Variant::UInt(ms)));
+            }
         }
     }
 
@@ -229,6 +244,10 @@ impl Session {
                 return Err("Move closer to the door or checkpoint.".into());
             }
         }
+        if !crate::avatar_details::may_use_door(target.foreground, player.clothing[5]) {
+            return Ok(false);
+        }
+        let foreground = target.foreground;
         // Even when standing between tiles, TX729 and TX777 send zero position.
         self.outgoing
             .push_back(crate::interaction::request(7, 0, [0.; 2], tile));
@@ -238,8 +257,15 @@ impl Session {
             }
             self.log.event(format_args!("checkpoint requested index={i} tile={tile:?}"));
         } else {
-            if crate::interaction::door_or_portal(action) || target.foreground == 6 {
+            if crate::interaction::door_or_portal(action) || foreground == 6 {
                 self.doors.pending = Some((tile, self.clock));
+                // OnUseDoor (5.63 1405165d0).
+                let (zoom, ms) = crate::avatar_details::DOOR_ZOOM;
+                self.start_zoom(zoom, &Some(Variant::UInt(ms)))?;
+                self.doors.using.start(self.clock, foreground != 6 && action != 26);
+                if let Some(p) = self.avatars.local_mut() {
+                    p.set_freeze_state(1);
+                }
             }
             self.doors.next_use = self.clock + Duration::from_millis(200);
         }
@@ -495,6 +521,11 @@ impl Session {
         }
     }
 
+    /// What the zoom 10000 stands for on this screen.
+    pub(super) fn best_zoom(&self) -> f32 {
+        if self.doors.wide { 4. } else { 2. }
+    }
+
     pub(super) fn start_zoom(
         &mut self,
         scale: f32,
@@ -511,7 +542,7 @@ impl Session {
         .min(60_000);
         // 5.43 GameLogicComponent::OnZoomCamera 140bc6090: 10000 asks for the best zoom for the
         // screen (here 2, or 4 on wide screens). The rememberZoom/zoomSave branch is not modelled.
-        let best: f32 = if self.doors.wide { 4. } else { 2. };
+        let best = self.best_zoom();
         let to = if scale == 10000. { best } else { scale.clamp(0.01, 64.) };
         // The current scale is raised to at least half the best zoom before the ease starts.
         self.avatars.zoom = self.avatars.zoom.max(best * 0.5);

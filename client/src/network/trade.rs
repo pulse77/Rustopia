@@ -136,24 +136,25 @@ impl Session {
         };
         match name {
             // 5.63 14055a2d0 only kills the trade menu; an open dialog stays.
-            b"OnForceTradeEnd" => self.trade = None,
+            b"OnForceTradeEnd" => self.close_trade(),
             b"OnStartTrade" if self.state == State::WorldLoaded => {
                 let partner = id(&slots[2])?;
-                let Some(Variant::String(player)) = &slots[1] else {
+                let Some(Variant::String(_)) = &slots[1] else {
                     return Err("missing trade partner".into());
                 };
                 if self.avatars.local_id == Some(partner) {
                     return Err("cannot trade with self".into());
                 }
+                // The old menu goes first; a partner who already left opens none.
+                self.close_trade();
+                let Some(other) = self.avatars.actors.get(&partner) else { return Ok(true) };
+                let player = other.name.clone();
                 // TradeMenu::Init (1407c0dd0) sets both captions. A second start replaces
                 // the open menu.
                 self.trade = Some(Trade {
                     partner,
                     my_caption: "`oSelect an item from the inventory.".into(),
-                    their_caption: format!(
-                        "Waiting for {}",
-                        String::from_utf8_lossy(&player[..player.len().min(64)])
-                    ),
+                    their_caption: format!("Waiting for {player}"),
                     ..Default::default()
                 });
                 self.outgoing.push_back(wire::text_packet(
@@ -264,6 +265,17 @@ impl Session {
         item != 0
     }
 
+    fn close_trade(&mut self) {
+        if let Some(trade) = self.trade.take() {
+            self.closing_trade = Some((trade, self.clock));
+        }
+        self.trade_bobs = Default::default();
+    }
+    /// The closed trade window still fades.
+    pub fn trade_closing(&self) -> bool {
+        let closed = self.closing_trade.as_ref();
+        closed.is_some_and(|(_, at)| crate::trade_motion::closing_alpha(*at, self.clock).is_some())
+    }
     pub(super) fn trade_command(&mut self, text: &str) -> Result<bool, String> {
         let mut words = text.split_whitespace();
         let cmd = words.next().unwrap_or("");
@@ -351,7 +363,7 @@ impl Session {
                 }
                 // 5.63 CancelTrade sends trade_cancel and closes the menu (KillTradeMenu).
                 ("/cancel", None) => {
-                    self.trade = None;
+                    self.close_trade();
                     "action|trade_cancel\n".into()
                 }
                 _ => return Err("Use /offer <item ID>, /remove <item ID>, /accept or /cancel.".into()),
@@ -383,6 +395,7 @@ mod tests {
         s.profile = ProtocolVersion::Modern562;
         s.state = State::WorldLoaded;
         s.avatars.local_id = Some(17);
+        add_partner(&mut s);
         let string = |v: &str| Some(Variant::String(v.as_bytes().to_vec()));
         s.callback([
             string("OnStartTrade"),
@@ -507,11 +520,18 @@ mod tests {
         assert!(!s.trade_lock() && !s.trade_check_price());
     }
 
+    fn add_partner(s: &mut Session) {
+        let mut other = crate::avatar::tests::scene().2;
+        (other.net_id, other.local, other.name) = (126, false, "Other".into());
+        s.avatars.actors.insert(126, other);
+    }
+
     fn trading_session() -> Session {
         let mut s = Session::new("Test").unwrap();
         s.profile = ProtocolVersion::Modern562;
         s.state = State::WorldLoaded;
         s.avatars.local_id = Some(17);
+        add_partner(&mut s);
         s.callback([
             Some(Variant::String(b"OnStartTrade".to_vec())),
             Some(Variant::String(b"Other".to_vec())),

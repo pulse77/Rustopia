@@ -110,6 +110,8 @@ pub enum Action {
     Auction(crate::auction_view::Click),
     AuctionPage(crate::auction_page::Click),
     Storage(crate::world_lock_storage::Click),
+    Guide(crate::guide_popups::Click),
+    SecureAccount,
     /// Confirm the purchase popup.
     StoreBuy,
     StoreClosePopup,

@@ -1961,7 +1961,7 @@ impl WorldRenderer {
         hud: &crate::world_hud::Hud,
     ) -> crate::avatar::Camera {
         let live = crate::world_hud::edges(viewport, hud);
-        if let Some(center) = players.camera_focus {
+        if let Some(center) = players.camera_focus.or(players.locked_focus) {
             return crate::avatar::Camera::follow(world, center, viewport, players.zoom, live);
         }
         if let Some(p) = players.local() {
@@ -2708,7 +2708,9 @@ impl WorldRenderer {
             }
             if pass == TilePass::Foreground && self.sky.detail > 0.5 {
                 // Native world pass1402a8484 draws manager shadow slot+8 before foreground tiles.
-                for player in players.actors.values().filter(|p| (!p.invisible || p.local) && p.extra.disguise == 0) {
+                for player in players.actors.values().filter(|p| {
+                    crate::avatar_details::seen_by(p, players.local()) && p.extra.disguise == 0
+                }) {
                     crate::avatar_render::draw_pass(c, &self.textures, &camera, player, db, true, now);
                     crate::world_details::draw_fishing(c, &self.textures, &camera, player, world, true, now);
                 }
@@ -2763,7 +2765,7 @@ impl WorldRenderer {
         }
         for player in crate::world_details::draw_order(&players.actors) {
             // OnDisguiseChanged sets render-data invisible for every avatar, the local one too.
-            if (player.invisible && !player.local)
+            if !crate::avatar_details::seen_by(player, players.local())
                 || player.extra.disguise != 0
                 || crate::body_effects::vanished(player)
             {
@@ -2866,7 +2868,9 @@ impl WorldRenderer {
         // Of overlapping wrench icons the first avatar's is touched, and later hits win.
         let mut wrenches = Vec::new();
         for player in players.actors.values() {
-            if (player.invisible && !player.local) || crate::body_effects::vanished(player) {
+            if !crate::avatar_details::label_shown(player, players.local(), world)
+                || crate::body_effects::vanished(player)
+            {
                 continue;
             }
             let label = camera.project([

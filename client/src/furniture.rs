@@ -87,7 +87,7 @@ pub struct Seat {
 
 /// 5.63 IsBed `140668650`.
 pub fn is_bed(id: u16) -> bool {
-    matches!(id, 0x118 | 0x4e8 | 0x1810 | 0x191a | 0x261c | 0x2350 | SHEET_BED | crate::tile_extras_view::VAMPIRE_BED)
+    matches!(id, 0x118 | 0x4e8 | 0x1810 | 0x191a | 0x261c | 0x2350 | SHEET_BED | crate::tile_extras_view::VAMPIRE_BED | crate::seat_details::HIDING_HORSE)
 }
 
 /// 5.63 IsSomethingToSitOn `140669920`, without the `isChair` items.
@@ -159,7 +159,9 @@ pub fn update(player: &mut Player, world: &World, db: &ItemDatabase, dt: f32) {
     }
     seat.item = id;
     seat.tile = centre;
-    seat.flipped = tile.is_some_and(|t| t.flags & 0x20 != 0);
+    let turned = crate::interaction::index(world, centre)
+        .is_ok_and(|i| crate::seat_details::turns_round(world, db, i));
+    seat.flipped = tile.is_some_and(|t| t.flags & 0x20 != 0) != turned;
     seat.paint = tile.and_then(|t| crate::tile_visuals::paint_color(t.flags));
     seat.bed = tile.is_some_and(|t| is_bed(t.foreground) || operating_table_is_bed(t));
     let sittable = is_listed_seat(id) || seat.chair.is_some();
@@ -297,7 +299,8 @@ fn pose(player: &Player) -> Pose {
     }
     let asleep = sleeping_on_bed(player);
     let transformed = flags & 0x10000 != 0;
-    if worn[2] == KANGAROO_PANTS && !transformed && !seat.sitting && !asleep {
+    if worn[2] == KANGAROO_PANTS && !transformed && !seat.sitting && !asleep
+        && !crate::body_effects::fighter(player) {
         Pose::Kangaroo
     } else if worn[1] == ROBOT_SHIRT && !transformed {
         Pose::Robot
@@ -519,9 +522,8 @@ impl<'a> Figure<'_, 'a> {
     fn bed(&self) -> Vec<Layer<'a>> {
         let id = self.player.extra.seat.item;
         let corner = self.corner();
-        if id == crate::tile_extras_view::VAMPIRE_BED {
+        if let Some((sheet, cell)) = crate::seat_details::lid(id) {
             // The closed lid hides the sleeper.
-            let (sheet, cell) = crate::tile_extras_view::COFFIN_LID;
             return vec![sprite(sheet, cell, [32, 32], corner, TOP_LEFT, self.plain())];
         }
         let mut at =
@@ -614,7 +616,7 @@ impl<'a> Figure<'_, 'a> {
         let tint = self.tint(tints(self.player).other);
         let head = [x + 2. * self.side, y + p - 1.];
         let [mut layers, _] = self.arms([x, y + p]);
-        layers.push(sprite("game/pbod.rttex", [0, 0], [32, 32], [x, y + p], BOTTOM, tint));
+        layers.push(sprite(crate::seat_details::pineapple_sheet(self.player), [0, 0], [32, 32], [x, y + p], BOTTOM, tint));
         layers.extend(self.head(head));
         let [_, front] = self.arms(head);
         layers.extend(front);
@@ -628,9 +630,9 @@ impl<'a> Figure<'_, 'a> {
         let [x, y] = self.feet();
         let (column, [dx, dy]) = kangaroo_frame(self.player, self.ms);
         let tint = self.tint(tints(self.player).other);
-        let mut layers = vec![sprite(KANGAROO, [column, 9], [32, 32], [x, y], BOTTOM, tint)];
+        let mut layers = vec![sprite(KANGAROO, [column, 9], [64, 64], [x, y], BOTTOM, tint)];
         layers.extend(self.head([x + dx * self.side, y + dy]));
-        layers.push(sprite(KANGAROO, [column, 8], [32, 32], [x, y], BOTTOM, self.plain()));
+        layers.push(sprite(KANGAROO, [column, 8], [64, 64], [x, y], BOTTOM, self.plain()));
         layers
     }
 }
@@ -655,7 +657,7 @@ fn sway(ms: u64) -> usize {
 /// The kangaroo's column in rows 8 (front) and 9 (back), and where the head goes.
 fn kangaroo_frame(player: &Player, ms: u64) -> (u32, [f32; 2]) {
     if player.pose.interaction.as_ref().is_some_and(|a| !a.build) {
-        return (14, [8., 6.]);
+        return player.extra.paws.frame();
     }
     if !player.grounded {
         return (if player.velocity[1] > 0. { 13 } else { 12 }, [10., -6.]);
@@ -1013,7 +1015,7 @@ mod tests {
         player.facing_left = false;
         player.clothing[2] = KANGAROO_PANTS;
         let figure = drawn(&player, &db);
-        assert_eq!((figure[0].asset, figure[0].cell), (KANGAROO, [0, 9]));
+        assert_eq!((figure[0].asset, figure[0].cell, figure[0].size), (KANGAROO, [0, 9], [64, 64]));
         assert_eq!(figure.last().unwrap().cell, [0, 8]);
         assert_eq!(find(&figure, SEVERED_HEAD).anchor, [58., 117.]);
         player.grounded = false;

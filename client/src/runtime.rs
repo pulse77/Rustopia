@@ -1218,6 +1218,23 @@ impl Client {
             }
             // The auction window handles its own clicks.
             Action::Auction(_) => {}
+            Action::Guide(click) => {
+                let link = self.connection.as_mut().and_then(|c| {
+                    let todo = c.session.guide.click(click);
+                    c.session.guide_do(todo)
+                });
+                if let Some(url) = link {
+                    self.message = Some(format!("Launch your browser to open this website?\n\n{url}"));
+                    self.pending_link = Some(url);
+                }
+            }
+            Action::SecureAccount => {
+                if let Some(c) = &mut self.connection {
+                    let ask = crate::guide_popups::Do::Send(crate::guide_popups::SECURE_ACCOUNT.into());
+                    c.session.guide_do(vec![ask]);
+                }
+                self.hud.menu_open = false;
+            }
             Action::Storage(click) => {
                 if let Some(c) = &mut self.connection {
                     c.session.storage_event(|storage, owner| storage.click(click, owner));
@@ -2522,6 +2539,8 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
     connection.poll();
     // Quick-slot work from snapshots, pickups and emptied stacks (5.63 PlayerItems).
     client.hud.in_ftue = connection.session.in_ftue();
+    client.hud.offers_security = connection.session.offers_security();
+    connection.session.follow_guide_camera();
     connection.session.inventory.planter = connection.session.planter;
     client.hud.sync_quick_slots(&mut connection.session.inventory, connection.session.items.as_deref());
     if let Some(screen) = &mut client.login_screen {
@@ -3377,6 +3396,31 @@ fn input(
         client.dirty = true;
         return;
     }
+    if client.message.is_none() && client.connection.as_ref().is_some_and(|c| c.session.guide.is_open()) {
+        if !window.focused {
+            wheel.clear();
+            chars.clear();
+            return;
+        }
+        let hit = window.cursor_position().filter(|_| mouse.just_pressed(MouseButton::Left)).and_then(|p| {
+            client.dialog_pointer_blocked = true;
+            frame.canvas.hits.iter().rev().find(|h| h.rect.contains(p.x, p.y)).map(|h| h.action)
+        });
+        if let Some(action @ Action::Guide(_)) = hit {
+            client.action(action, now);
+        }
+        let session = &mut client.connection.as_mut().unwrap().session;
+        if keys.just_pressed(KeyCode::Escape) {
+            let todo = session.guide.escape();
+            session.guide_do(todo);
+        }
+        for event in wheel.read() {
+            session.guide.wheel(event.y);
+        }
+        chars.clear();
+        client.dirty = true;
+        return;
+    }
     if client.connection.as_ref().is_some_and(|c| c.session.storage.is_open()) {
         if !window.focused {
             wheel.clear();
@@ -3775,6 +3819,16 @@ fn input(
                     hit.rect.y * 1152. / window.height() < client.hud.inventory_top() + 186.,
                 )
             });
+        let mut clicks = true;
+        if let Some(hit) = hover_hit
+            && let Action::RemoveOffer(item) | Action::TradePartnerBox(item) = hit.action
+            && let Some((mine, slot)) = crate::trade_motion::box_of(hit.rect, [window.width(), window.height()])
+            && let Some(connection) = &mut client.connection
+        {
+            clicks = crate::trade_motion::box_clicks(mine, item);
+            let clock = connection.session.clock;
+            connection.session.trade_bobs.press(mine, slot, clock);
+        }
         client.dragging = hover.filter(|action| matches!(action, Action::Slider(_)));
         if let Some(action) = hover {
             if matches!(action, Action::WrenchPlayer(_)) {
@@ -3798,7 +3852,7 @@ fn input(
             } else if client.action(action, now) {
                 exit.write(AppExit::Success);
             }
-            if !client.no_audio {
+            if clicks && !client.no_audio {
                 commands.spawn((
                     AudioPlayer::new(server.load("audio/click.wav")),
                     PlaybackSettings {
@@ -4227,7 +4281,9 @@ fn draw(
                             .talk_bubble(&client.resources, anchor, &text, style, alpha);
                     }
                 }
-                if connection.session.trading() && !client.hud.menu_open {
+                connection.session.draw_door_message(&mut frame.canvas, &client.resources);
+                let trade = connection.session.trading() || connection.session.trade_closing();
+                if trade && !client.hud.menu_open {
                     connection.session.draw_trade(
                         &mut frame.canvas,
                         &client.resources,
@@ -4282,6 +4338,17 @@ fn draw(
         canvas.hits.extend(
             clicks.into_iter().map(|(rect, click)| render::Hit { rect, action: Action::AuctionPage(click) }),
         );
+        // The question about a website replaces the window until it is answered.
+        if connection.session.guide.is_open() && client.message.is_none() {
+            for name in connection.session.guide.art() {
+                client.resources.load_art(&name, &client.media_config.assets, &client.media_config.cache);
+            }
+            canvas.hits.clear();
+            let clicks = connection.session.guide.draw(canvas, &client.resources, now);
+            canvas
+                .hits
+                .extend(clicks.into_iter().map(|(rect, click)| render::Hit { rect, action: Action::Guide(click) }));
+        }
         if connection.session.storage.is_open() {
             let locks = crate::world_lock_storage::backpack_locks(&connection.session.inventory, items);
             canvas.hits.clear();

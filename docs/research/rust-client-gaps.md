@@ -42,10 +42,22 @@ you find one, and delete it when it is fixed.
   our server has no auction blocks, so neither window was tried against a server.
 - **Magplant** (`magplant.rs`): the remote's badge, first quick slot, planting sound and animation
   were read in 5.63. Server note: our server does not support item 5638 or its remote.
-- **Trade window** (`network/trade.rs`, `trade_view.rs`): reviewed against 5.63. Missing: the bobbing
-  boxes and the 400 ms fade when it closes; the generic click also plays on an empty partner box;
-  `trade_started` is sent even when the partner has already left; Check Prices is always drawn (5.63
-  asks the protocol). Positions and text size come from screenshots.
+- **Trade window** (`network/trade.rs`, `trade_view.rs`, `trade_motion.rs`): read in 5.63. Missing:
+  below protocol 195 Cancel and Accept sit elsewhere; the Check Prices text may not fade.
+  Positions and text size come from screenshots.
+- **Using a door** (`network/doors.rs`, `avatar_details.rs`): zoom, freeze and the "Entering world"
+  message were read in 5.63; the message box's colour is 5.43 only. Our own addition: any answer, or
+  4 s without one, lets the player go. The original waits for game packet 29 or
+  `OnSetFreezeState(0)`. Server note: our `use_door` answers a door inside the same world with a bare
+  `OnSetPos` or a chat line, which would leave the original frozen. Missing: the tutorial toast, the
+  busy check and closing an open dialog.
+- **New players and help** (`guide_popups.rs`): the tutorial popup, the camera lock, the help window,
+  the Community Hub and "Secure My Account" (it only asks the server; no account details are handled).
+  The calls and records were read in 5.63; sizes, colours, the hub's field order, what its buttons
+  send and how the camera uses the lock are 5.43 only, and the end of the hub's `dialog_return` is our
+  guess. Server note: our server sends none of it and ignores `AccountSecurity`. Missing: tabs and
+  special buttons on the hub's world lists, closing fades, scrolling long descriptions, arrows on
+  interface parts, and `FTUESetInventoryUIHeightPercent` with the other `FTUESet` calls.
 - **Darkness** (`darkness.rs`): dark backgrounds, light tiles, torches and night vision were read in
   5.63 and seen in the Rust client only. Missing: light of the respawn phoenix and fire trails;
   clothes with a render file are never told that they stand on a dark tile. Only read in 5.43: which
@@ -188,10 +200,13 @@ you find one, and delete it when it is fixed.
   `hand_classes.rs` 143 hand items; `clothing_particles.rs` gives about 120 items their particles.
   Not compared with the running original.
 - **Furniture poses** (`furniture.rs`): sitting, sleeping in a bed and the robot, pineapple and
-  kangaroo figures were seen or tested in the Rust client only. Missing:
-  - beds and chairs with a render object of their own;
-  - seat 0x280e turning on its third look, the Burrito Bronco's tile animation (`1403fe110`);
-  - the rotten pineapple figure and the kangaroo's alternating punch. Some offsets were only read in 5.43 (kangaroo frames, leg colour, facing).
+  kangaroo figures were seen or tested in the Rust client only. `seat_details.rs` adds the Hiding
+  Horse (16438), the running Burrito Bronco, the turned Dining Table (10254), the rotten pineapple
+  and the kangaroo's alternating hands, read in 5.63. Read in 5.43 only: that the rotten body is
+  `pbodrot.rttex`, the kangaroo's frames, leg colour and facing. Missing: the burrito's and the
+  kangaroo punch's particles (0x15a, 0x549, 0x54a, parked with ParticleV2); a burrito whose rider
+  vanishes keeps running. The rotten pineapple and the burrito have unit tests only. Server note: our
+  server refuses to place the burrito (9614, "item requires special gameplay") without a message.
 - **Whole-body effects** (`body_effects.rs`): the enchanted robe, dumb rock and present goblin figures,
   force shield, guardian pineapple, orbiting ghosts, star fighter shoes, winged shoes, thruster boot
   sparks, the airlock death and the Dance Master were read in 5.63. Read in 5.43 only: that tile 6398

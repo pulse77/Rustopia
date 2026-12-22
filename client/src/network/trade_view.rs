@@ -4,6 +4,7 @@ use super::Session;
 use crate::render::{Action, Canvas, Hit, Rect, Resources, WHITE, wrapped};
 use crate::{
     world_hud::{Hud, frame},
+    trade_motion::faded,
     world_view::WorldRenderer,
 };
 
@@ -34,7 +35,29 @@ impl Session {
     }
 
     pub fn draw_trade(&self, c: &mut Canvas, res: &Resources, hud: &Hud, renderer: &WorldRenderer) {
-        let Some(t) = self.trade.as_ref() else { return };
+        if let Some((old, at)) = &self.closing_trade
+            && let Some(alpha) = crate::trade_motion::closing_alpha(*at, self.clock)
+        {
+            let first = c.hits.len();
+            self.draw_trade_window(old, Some(alpha), c, res, hud, renderer);
+            c.hits.truncate(first);
+        }
+        if let Some(t) = &self.trade {
+            self.draw_trade_window(t, None, c, res, hud, renderer);
+        }
+    }
+
+    /// `fading` is the opacity of a window that closes; its boxes are gone at once.
+    fn draw_trade_window(
+        &self,
+        t: &super::Trade,
+        fading: Option<f32>,
+        c: &mut Canvas,
+        res: &Resources,
+        hud: &Hud,
+        renderer: &WorldRenderer,
+    ) {
+        let tint = |colour| faded(colour, fading.unwrap_or(1.));
         let s = (c.width as f32 / 1024.).min(c.height as f32 / 768.);
         let top = panel_top(hud.inventory_top());
         let y0 = c.height as f32 / 768. * (top + 220.) - 220. * s;
@@ -51,12 +74,12 @@ impl Session {
             };
             let panel = r(0., 0., 368., 152.);
             // 1407c404f: 0x9f7d27a0.
-            c.rect(panel, [39, 125, 159, 160]);
+            c.rect(panel, tint([39, 125, 159, 160]));
             frame(
                 c,
                 res.tex("game/gui_box_white.rttex"),
                 panel,
-                blue,
+                tint(blue),
                 s * 2. / 3.,
             );
             c.hits.push(Hit {
@@ -64,7 +87,8 @@ impl Session {
                 action: Action::TradePanel,
             });
             let mut slots = offer.slots.iter();
-            for i in 0..4 {
+            for i in 0..if fading.is_some() { 0 } else { 4 } {
+                let bob = self.trade_bobs.offset(mine, i, self.clock);
                 let dx = 10. + 80. * i as f32;
                 let slot = slots.next().copied();
                 let item = slot.and_then(|(id, _)| self.items.as_ref()?.records.get(id as usize));
@@ -77,19 +101,19 @@ impl Session {
                         w: 40.,
                         h: 40.,
                     },
-                    r(dx, 17., 78., 78.),
+                    r(dx, 17. + bob, 78., 78.),
                     WHITE,
                     false,
                 );
                 let id = slot.map_or(0, |(id, _)| id);
                 c.hits.push(Hit {
-                    rect: r(dx, 17., 78., 78.),
+                    rect: r(dx, 17. + bob, 78., 78.),
                     // An empty own box (0) offers the selected item.
                     action: if mine { Action::RemoveOffer(id) } else { Action::TradePartnerBox(id) },
                 });
                 if let Some((id, qty)) = slot {
                     if let Some(db) = &self.items {
-                        renderer.draw_item(c, db, id, r(dx + 8., 25., 62., 62.));
+                        renderer.draw_item(c, db, id, r(dx + 8., 25. + bob, 62., 62.));
                     }
                     if qty > 1 {
                         let text = qty.to_string();
@@ -98,7 +122,7 @@ impl Session {
                             res,
                             &text,
                             x + (dx + 70.) * s - font.text_width(&text, scale),
-                            y0 + 62. * s,
+                            y0 + (62. + bob) * s,
                             24. * s,
                             WHITE,
                             true,
@@ -111,7 +135,7 @@ impl Session {
                     c.blit(
                         res.tex("game/tiles_page1.rttex"),
                         Rect { x: 640., y: 32., w: 32., h: 32. },
-                        r(dx + 8., -15., 64., 64.),
+                        r(dx + 8., -15. + bob, 64., 64.),
                         WHITE,
                         false,
                     );
@@ -126,16 +150,16 @@ impl Session {
                 y0 + 98. * s,
                 340. * s,
                 22. * s,
-                WHITE,
+                tint(WHITE),
             );
             c.clip = None;
             let center = x + 184. * s;
-            if !mine {
+            if !mine && crate::trade_motion::prices_shown(self.options.server_proto) {
                 // 5.63 1407c29be: the `CheckPrice` button sends trade_check_price. The own side
                 // has no button there; no 5.63 code creates `LockTrade`.
                 c.button(
                     res, "Check Prices", center, y0 - 70. * s, 32. * s, 11. * s, true,
-                    [80, 113, 127, 255],
+                    tint([80, 113, 127, 255]),
                     Action::TradeCheckPrice,
                 );
             }
@@ -144,11 +168,11 @@ impl Session {
             c.nine_slice(
                 res.tex("game/gui_box_upwhite.rttex"),
                 rect,
-                if mine { [200, 0, 0, 255] } else { blue },
+                tint(if mine { [200, 0, 0, 255] } else { blue }),
                 6. * s,
             );
             let (font, scale) = res.font(34. * s);
-            let colour = if mine { WHITE } else { t.accept_colour(self.clock) };
+            let colour = tint(if mine { WHITE } else { t.accept_colour(self.clock) });
             c.text_with_shadow(
                 font,
                 label,
@@ -167,7 +191,7 @@ impl Session {
                 },
             });
         }
-        if let Some(text) = self.trade_banner() {
+        if fading.is_none() && let Some(text) = self.trade_banner() {
             let (font, scale) = res.font(25. * s);
             let size =
                 25. * s * (c.width as f32 * 0.9 / font.text_width(text, scale).max(1.)).min(1.);
@@ -213,6 +237,7 @@ fn trade_controls_follow_both_inventory_positions() {
     }
     let res = Resources::load(&root).unwrap();
     let mut session = Session::new("Test").unwrap();
+    session.options.server_proto = 228;
     session.trade = Some(super::Trade {
         their_caption: "Waiting for Partner".into(),
         mine: super::Offer {

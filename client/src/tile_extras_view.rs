@@ -71,7 +71,7 @@ pub fn sheets(world: &World) -> Vec<&'static str> {
 /// Whether the block may leave part of its cell open although its usual frame is solid.
 pub fn uncovers(id: u16) -> bool {
     DEATH_TRAP_WALLS.contains(&id)
-        || matches!(id, COUNTING_CLOUD | HIDDEN_BLOCK | HAUNTED_PORTRAIT | SILKWORM | VAMPIRE_BED)
+        || matches!(id, COUNTING_CLOUD | HIDDEN_BLOCK | HAUNTED_PORTRAIT | SILKWORM | VAMPIRE_BED | crate::seat_details::HIDING_HORSE)
 }
 
 /// PE_DUPLICATED_GUY (0x10b): a copy of an avatar next to it.
@@ -255,6 +255,7 @@ impl Extras {
             }
             HAUNTED_PORTRAIT if !place.shadow => portrait(c, textures, players, place),
             SILKWORM => silkworm(c, textures, camera, place),
+            crate::seat_details::HIDING_HORSE => crate::seat_details::horse_is_shut(players.actors.values(), place.cell),
             _ => false,
         }
     }

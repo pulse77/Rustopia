@@ -1643,3 +1643,57 @@ fn a_dialog_group_keeps_one_box_while_the_session_runs() {
     let boxes = &s.dialog.as_ref().unwrap().checkboxes;
     assert_eq!([boxes[0].checked, boxes[1].checked], [false, true]);
 }
+
+#[test]
+fn a_used_door_holds_the_player_until_any_answer() {
+    for answer in [true, false] {
+        let mut s = modern();
+        Arc::make_mut(s.items.as_mut().unwrap()).records[12].action = 2;
+        let tile = [1, 3];
+        s.world.as_mut().unwrap().tiles[25].foreground = 12;
+        let position = s.avatars.local().unwrap().position;
+        assert!(s.activate_tile(tile).unwrap());
+        assert_eq!(s.avatars.local().unwrap().freeze_state, 1);
+        assert!(!s.activate_tile(tile).unwrap(), "no second request");
+        if answer {
+            let mut cb = slots("OnSetPos");
+            cb[1] = Some(Variant::Vec2(position));
+            let id = s.avatars.local_id.unwrap();
+            s.callback_for(id, cb).unwrap();
+        } else {
+            let late = s.clock + Duration::from_secs(4);
+            s.check_activation_timeout(late);
+        }
+        assert_eq!(s.avatars.local().unwrap().freeze_state, 0);
+    }
+}
+
+#[test]
+fn the_server_opens_the_tutorial_popup_and_locks_the_camera() {
+    let mut s = modern();
+    while s.take_outgoing().is_some() {}
+    let mut cb = slots("ShowStartFTUEPopup");
+    cb[1] = Some(Variant::String(b"Hi".to_vec()));
+    cb[2] = Some(Variant::String(b"Play".to_vec()));
+    s.callback_for(-1, cb).unwrap();
+    assert!(s.dialog_open());
+    let todo = s.guide.click(crate::guide_popups::Click::ClosePopup);
+    assert_eq!(s.guide_do(todo), None);
+    let answer = b"ftue_start_popup_close";
+    assert!(s.take_outgoing().unwrap().windows(answer.len()).any(|part| part == answer));
+    assert!(!s.dialog_open());
+    let lock = |on| {
+        let mut cb = slots("OnFTUECameraLock");
+        cb[1] = Some(Variant::Int(on));
+        cb[2] = Some(Variant::Vec2([96., 64.]));
+        cb[3] = Some(Variant::Vec2([1., 1.]));
+        cb[4] = Some(Variant::Int(0));
+        cb
+    };
+    s.callback_for(-1, lock(1)).unwrap();
+    s.follow_guide_camera();
+    assert_eq!(s.avatars.locked_focus, Some([96., 64.]));
+    s.callback_for(-1, lock(0)).unwrap();
+    s.follow_guide_camera();
+    assert_eq!(s.avatars.locked_focus, None);
+}

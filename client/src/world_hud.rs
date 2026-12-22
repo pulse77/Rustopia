@@ -15,6 +15,7 @@ pub struct Hud {
     pub mode: crate::daily_reward::ScreenMode,
     pub level: Option<u32>,
     pub has_grow_id: bool,
+    pub offers_security: bool,
     pub authenticated: bool,
     pub inventory_open: bool,
     pub console_open: bool,
@@ -74,6 +75,7 @@ impl Default for Hud {
             mode: Default::default(),
             level: None,
             has_grow_id: false,
+            offers_security: false,
             authenticated: false,
             inventory_open: true,
             console_open: true,
@@ -1092,13 +1094,16 @@ pub fn draw(
                 ("Get GrowID (`5It's free!``)", Action::WorldGrowId)
             },
         ];
+        if hud.offers_security {
+            rows.push((crate::guide_popups::SECURE_LABEL, Action::SecureAccount));
+        }
         if hud.authenticated {
             rows.push(("Logout", Action::Logout));
         }
         rows.push(("Back", Action::WorldMenuBack));
         let row_count = rows.len();
-        let spacing = if row_count > 5 { 100. } else { 123. };
-        let row_height = if row_count > 5 { 90. } else { 105. };
+        let spacing = if row_count > 6 { 88. } else if row_count > 5 { 100. } else { 123. };
+        let row_height = if row_count > 6 { 80. } else if row_count > 5 { 90. } else { 105. };
         for (i, (label, a)) in rows.into_iter().enumerate() {
             let r = rect(v, [260., 130. + spacing * i as f32, 1018., row_height]);
             if i == 3 && !hud.has_grow_id {

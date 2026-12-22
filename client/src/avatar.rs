@@ -277,6 +277,7 @@ pub struct AvatarExtra {
     pub disguise: u32,
     pub disguise_tile: Option<usize>,
     pub seat: crate::furniture::Seat,
+    pub paws: crate::seat_details::Paws,
     /// OnSetSpikeCheck 140b7e720, cleared by OnKilled.
     pub spike_check: i32,
     /// OnChallengeFlags 140b79480: start and end flag map indices; OnCountdownEnd clears.
@@ -3405,6 +3406,8 @@ pub struct Players {
     pub zoom: f32,
     /// When set, the camera centres here instead of on the local avatar.
     pub camera_focus: Option<[f32; 2]>,
+    /// Where the server holds the camera (OnFTUECameraLock).
+    pub locked_focus: Option<[f32; 2]>,
 }
 impl Default for Players {
     fn default() -> Self {
@@ -3425,6 +3428,7 @@ impl Default for Players {
             local_id: None,
             zoom: 2.,
             camera_focus: None,
+            locked_focus: None,
         }
     }
 }
