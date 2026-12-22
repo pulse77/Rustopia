@@ -718,7 +718,7 @@ mod tests {
         }
 
         let mut a = guest("SteamAngler");
-        for (id, amount) in [(BUCKET, 1), (ROD, 1), (WORM, 2), (STOMPER, 1), (TUBES, 1)] {
+        for (id, amount) in [(BUCKET, 1), (ROD, 1), (WORM, 3), (STOMPER, 1), (TUBES, 1)] {
             a.session.send_chat(&format!("/give {id} {amount}")).unwrap();
             frames(&mut a, "item given", |s| s.inventory.quantity(id) == amount);
         }
@@ -745,7 +745,7 @@ mod tests {
         assert!(!fishing(&a.session));
         use_on(&mut a, WORM, water);
         frames(&mut a, "cast", fishing);
-        frames(&mut a, "bait used", |s| s.inventory.quantity(WORM) == 1);
+        frames(&mut a, "bait used", |s| s.inventory.quantity(WORM) == 2);
         pause(&mut a);
         assert!(fishing(&a.session), "the pose ended without a reel-in message");
         // A punch before the bite: the server reels the line in with nothing on it.
@@ -772,6 +772,20 @@ mod tests {
         assert_ne!(tile_at(&a.session, stomper).effect_timer, Duration::ZERO);
         frames(&mut a, "puff in the tube", |s| puffs(s) == [tube]);
         frames(&mut a, "puff gone", |s| puffs(s).is_empty());
+
+        // Walking away from a cast: the server cancels it, and only its message ends the pose.
+        use_on(&mut a, WORM, water);
+        frames(&mut a, "second cast", fishing);
+        frames(&mut a, "second bait used", |s| s.inventory.quantity(WORM) == 1);
+        let start = a.session.avatars.local().unwrap().position[0];
+        let end = std::time::Instant::now() + Duration::from_secs(4);
+        while a.session.avatars.local().unwrap().position[0] < start + 24. {
+            assert!(std::time::Instant::now() < end, "the player did not walk away");
+            a.poll();
+            a.move_players(crate::avatar::Input { right: true, ..Default::default() }, 0.016);
+            std::thread::sleep(Duration::from_millis(16));
+        }
+        frames(&mut a, "cast cancelled by walking", |s| !fishing(s));
     }
     /// Two players with Battle Leashes: the battle starts for both, takes a power and ends
     /// when one of them respawns. The Pet Trainer cannot be used: the server sends its tile

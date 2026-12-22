@@ -478,6 +478,8 @@ inline void tick_fishing(uint64_t now) {
         bool erase=false;
         in_room(f.world,[&] {
             if(!water(f.tile) || room().game.foreground[f.tile] || std::hypot(o->s->x-f.x,o->s->y-f.y)>16) {
+                // The original ends the pose here too (QuitFishing sends sub-event 2).
+                fishing_event(f,o->s->id,2);
                 bubble(o->peer,o->s->id,"Sit still if you wanna fish!"); erase=true; return;
             }
             if(now>=f.bite && !f.bite_shown) {
