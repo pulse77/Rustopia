@@ -212,3 +212,110 @@ camera, actor poses and HUD state. Keep network and physics updates independent
 of whether a frame is presented. Track dirty tile regions and animation clocks
 before skipping any draws. The current full redraw still covers moving clouds,
 avatar animation, particles, timers and overlays.
+
+## December 23 pass: parallel world drawing
+
+Compared with the renderer at `e37ffc4`, using the installed 5.63 assets and
+`items.dat` v27 (16,622 records, read in place) on the same i7-1360P laptop.
+The benchmark now reads that catalog and has a `busy` scene: rain, many block
+kinds, water, damaged tiles, 21 dressed players, 200 drops, a full console and
+talk bubbles. `--benchmark-window` draws that scene.
+
+Median milliseconds, alternating runs of both builds, best of four:
+
+| Case | 1024x768 before | after | 1920x1080 before | after |
+|---|---:|---:|---:|---:|
+| Gameplay 100x60 zoom 2 | 24.3 | 4.9 | 59.1 | 10.9 |
+| Gameplay 100x60 zoom 1 | 26.1 | 5.3 | 60.4 | 12.5 |
+| Busy zoom 2 | 62.3 | 10.5 | 117.4 | 20.7 |
+| Busy zoom 1 | 50.2 | 10.7 | 95.1 | 18.4 |
+| Title | 6.9 | 5.7 | 15.9 | 12.9 |
+
+The busy scene in a real 1920x1080 window went from 77-80 ms to 25-26 ms a
+frame. Absolute times moved by up to 60% between sessions on this laptop (an
+earlier run of the old renderer measured 35-38 ms for gameplay at 1080p), so
+compare only alternating runs. All pixel hashes matched. The live game path was
+not measured against a server.
+
+Changes:
+
+* The world view runs the same draw pass once per horizontal band, one band per
+  core (at most 16). Each thread rasterizes only its rows, so blend order per
+  pixel is unchanged. Draw code must depend only on the canvas it is given, and
+  code that edits `pixels` directly must use `held_rows` and `row_start`.
+* Filtered sampling computes the four channels together with SSE2 on x86-64.
+  Other targets, iOS included, keep the scalar formula and were not measured.
+* Unfiltered sampling skips clear texels before tinting them.
+
+Tried without a measurable gain, and not kept: a cheaper `round`, and a thread
+pool that lives between frames (starting 15 threads costs about 1.2 ms a frame).
+More than one band per thread was slower, because each band repeats the tile
+walk.
+
+Where the time goes now: per-pixel work. The sky layers, HUD panels and tile
+shadows are the largest parts. A GPU renderer remains the larger step.
+
+## December 23 GPU canvas prototype
+
+With `Canvas::list` set, the canvas primitives list quads instead of painting
+(`gpu_list.rs`). `gpu.rs` draws them with wgpu 27 into an offscreen RGBA8
+image, and `gpu.wgsl` repeats the CPU sampling per pixel. Only `--benchmark`
+uses it; the game still draws on the CPU. It runs the plain and busy scenes,
+times record plus GPU completion, and writes a CPU and a GPU PNG of each.
+
+Median milliseconds on the Iris Xe (Vulkan), against the parallel CPU path:
+
+| Case | 1024x768 CPU | GPU | 1920x1080 CPU | GPU | 2560x1440 CPU | GPU |
+|---|---:|---:|---:|---:|---:|---:|
+| Gameplay zoom 2 | 4.4 | 4.5 | 12.5 | 7.5 | 18.4 | 5.0 |
+| Gameplay zoom 1 | 4.9 | 4.8 | 13.8 | 7.9 | 21.6 | 6.2 |
+| Busy zoom 2 | 10.1 | 9.3 | 21.4 | 6.0 | 30.4 | 8.1 |
+| Busy zoom 1 | 10.0 | 3.9 | 19.9 | 7.0 | 30.1 | 10.7 |
+
+GPU times jitter by several milliseconds between cases. Recording alone took
+0.6-2.2 ms at 1080p. A frame is 8,000-25,000 quads in 100-4,600 draw calls.
+At 1080p, 0.02-0.22% of pixels differ from the CPU at all and about 0.01% by
+more than 16 levels.
+
+## December 23: the game draws on the GPU
+
+The window now shows an image the GPU draws (`gpu_present.rs`), using Bevy's
+device. The CPU canvas remains the fallback: it is used with `--cpu-render`, on
+a software adapter, and when the adapter cannot view an sRGB texture as plain
+RGBA8 or the pipelines fail to build. Input still uses the canvas's hit boxes.
+
+Effects that changed pixels already drawn (avatar shadows and afterimages, the
+light and flash avatar looks, the shop fade) are drawn into a layer and laid on
+the frame through a colour matrix. The title sky's sun is one textured quad.
+Textures are identified by a key held in `TextureData` and freed when dropped.
+A clone gets its own key: the mirrored cloud is a changed clone, and sharing the
+key drew it unmirrored.
+
+Offscreen medians in milliseconds on the Iris Xe (Vulkan), CPU against GPU,
+from one run per size:
+
+| Case | 1024x768 CPU | GPU | 1920x1080 CPU | GPU | 2560x1440 CPU | GPU |
+|---|---:|---:|---:|---:|---:|---:|
+| Gameplay zoom 2 | 5.1 | 4.9 | 10.6 | 3.4 | 21.1 | 5.4 |
+| Gameplay zoom 1 | 5.7 | 5.1 | 12.8 | 4.0 | 24.0 | 6.7 |
+| Busy zoom 2 | 10.9 | 7.9 | 21.2 | 7.1 | 33.2 | 9.9 |
+| Busy zoom 1 | 11.1 | 8.8 | 19.8 | 8.1 | 32.7 | 12.3 |
+
+No pixel differs from the CPU renderer by more than 2 levels in any of these
+scenes (0.01-0.33% differ at all). `cargo test gpu_effects -- --ignored` compares
+the fade, flash recolour, changed texture copy and title sky.
+
+In a real 1920x1080 window on the busy scene, two alternating runs each:
+
+| | Frame | Drawing on the main thread |
+|---|---:|---:|
+| CPU | 42.7-44.7 | 36.1-37.9 |
+| GPU | 16.5-16.7 | 2.8-3.0 |
+
+16.7 ms is the display's 60 Hz limit. The laptop's speed drifts: an earlier pair
+measured 24.6 ms (CPU) against 16.6 ms (GPU).
+
+Not verified: iOS, a second GPU vendor, and a live world with these effects.
+The title screen and a window resize were compared by screenshot.
+`--smoke-test` fails at its first menu assertion both with this change and
+without it.

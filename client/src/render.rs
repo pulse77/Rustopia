@@ -3,6 +3,7 @@ use crate::{
     assets::{self, BitmapFont, TextureData},
     save::TitleSettings,
 };
+use crate::gpu_list::{self, Blend, Colours, DisplayList, Quad};
 use std::{collections::HashMap, path::Path};
 
 #[cfg(test)]
@@ -134,6 +135,7 @@ impl Rect {
         x >= self.x && y >= self.y && x < self.x + self.w && y < self.y + self.h
     }
 }
+#[derive(Clone, Copy)]
 pub struct Hit {
     pub rect: Rect,
     pub action: Action,
@@ -365,6 +367,7 @@ impl Resources {
                         .flipv();
                     let (width, height) = (img.width(), img.height());
                     let texture = |rgba| TextureData {
+                        key: Default::default(),
                         width,
                         height,
                         original_width: width,
@@ -394,6 +397,7 @@ impl Resources {
                 textures.insert(
                     "rustopia_title".into(),
                     TextureData {
+                        key: Default::default(),
                         width,
                         height,
                         original_width: width,
@@ -488,6 +492,63 @@ pub struct Canvas {
     /// Textures add their light instead of covering (native blend mode 1).
     pub additive: bool,
     samples: Vec<SampleX>,
+    /// First screen row `pixels` holds and how many; the whole canvas except while banded.
+    top: usize,
+    rows: usize,
+    /// Reused by `banded`.
+    bands: Vec<Canvas>,
+    /// While set, primitives are listed for the GPU and `pixels` is left alone.
+    pub(crate) list: Option<Box<DisplayList>>,
+}
+fn premultiplied(tap: [u8; 4]) -> [u8; 4] {
+    std::array::from_fn(|k| {
+        if k == 3 {
+            tap[3]
+        } else {
+            (f32::from(tap[k]) * f32::from(tap[3]) / 255.).round() as u8
+        }
+    })
+}
+/// The four taps (top left, top right, bottom left, bottom right) weighted by `fx` and `fy`
+/// and rounded half up.
+#[cfg(not(target_arch = "x86_64"))]
+#[inline]
+fn bilinear(taps: [[u8; 4]; 4], fx: f32, fy: f32) -> [u8; 4] {
+    std::array::from_fn(|k| {
+        let [a, b, c, d] = taps.map(|tap| f32::from(tap[k]));
+        ((a * (1. - fx) + b * fx) * (1. - fy) + (c * (1. - fx) + d * fx) * fy).round() as u8
+    })
+}
+/// The same arithmetic on all four channels at once. SSE2 is part of every x86-64.
+#[cfg(target_arch = "x86_64")]
+#[inline]
+fn bilinear(taps: [[u8; 4]; 4], fx: f32, fy: f32) -> [u8; 4] {
+    use std::arch::x86_64::*;
+    // SAFETY: only SSE2 instructions, and none of them touches memory.
+    unsafe {
+        let zero = _mm_setzero_si128();
+        let [a, b, c, d] = taps.map(|tap| {
+            let bytes = _mm_cvtsi32_si128(i32::from_le_bytes(tap));
+            _mm_cvtepi32_ps(_mm_unpacklo_epi16(_mm_unpacklo_epi8(bytes, zero), zero))
+        });
+        let mix = |from, to, at: f32| {
+            _mm_add_ps(_mm_mul_ps(from, _mm_set1_ps(1. - at)), _mm_mul_ps(to, _mm_set1_ps(at)))
+        };
+        let value = mix(mix(a, b, fx), mix(c, d, fx), fy);
+        let whole = _mm_cvttps_epi32(value);
+        let half = _mm_cmpge_ps(_mm_sub_ps(value, _mm_cvtepi32_ps(whole)), _mm_set1_ps(0.5));
+        // The comparison is all ones, that is -1, where the value rounds up.
+        let rounded = _mm_sub_epi32(whole, _mm_castps_si128(half));
+        let packed = _mm_packus_epi16(_mm_packs_epi32(rounded, zero), zero);
+        _mm_cvtsi128_si32(packed).to_le_bytes()
+    }
+}
+/// How many ways drawing is split, counting the thread that asks for it.
+fn draw_threads() -> usize {
+    static COUNT: std::sync::LazyLock<usize> = std::sync::LazyLock::new(|| {
+        std::thread::available_parallelism().map_or(1, |n| n.get().min(16))
+    });
+    *COUNT
 }
 struct SampleX {
     lo: usize,
@@ -504,7 +565,131 @@ impl Canvas {
             clip: None,
             additive: false,
             samples: Vec::new(),
+            top: 0,
+            rows: h as usize,
+            bands: Vec::new(),
+            list: None,
         }
+    }
+    /// On a recording canvas, draws `draw` into a layer of its own and lays that onto
+    /// `area` through `colours` at `opacity`. Layers do not nest; an inner one draws directly.
+    pub(crate) fn layer(&mut self, area: Rect, colours: Colours, opacity: f32, draw: impl FnOnce(&mut Canvas)) {
+        let bounds = self.bounds(area);
+        let list = self.list.as_mut().expect("layers need a recording canvas");
+        let Some([x0, x1, y0, y1]) = bounds.filter(|_| !list.in_layer) else {
+            return draw(self);
+        };
+        list.in_layer = true;
+        let first = list.frame.quads.len();
+        draw(self);
+        let list = self.list.as_mut().expect("still recording");
+        list.in_layer = false;
+        let paste = list.frame.quads.len();
+        if paste == first {
+            return;
+        }
+        list.frame.layers.push([first, paste]);
+        list.frame.quads.push(Quad {
+            bounds: [x0, y0, x1, y1].map(|v| v as u32),
+            dst: colours[0],
+            src: colours[1],
+            turn: colours[2],
+            tint: [255, 255, 255, (opacity.clamp(0., 1.) * 255.).round() as u8],
+            mode: gpu_list::PASTE,
+            texture: 0,
+            blend: Blend::Alpha,
+        });
+    }
+    fn record(&mut self, texture: Option<&TextureData>, mut quad: Quad) {
+        let list = self.list.as_mut().expect("recording");
+        quad.texture = match texture {
+            Some(t) => list.texture(t),
+            // Solid quads join whatever run is open.
+            None => match list.frame.quads.last() {
+                Some(last) if last.mode != gpu_list::PASTE => last.texture,
+                _ => {
+                    static BLANK: std::sync::LazyLock<TextureData> = std::sync::LazyLock::new(|| TextureData {
+                        key: Default::default(),
+                        width: 1,
+                        height: 1,
+                        original_width: 1,
+                        original_height: 1,
+                        rgba: vec![0; 4],
+                    });
+                    list.texture(&BLANK)
+                }
+            },
+        };
+        list.frame.quads.push(quad);
+    }
+    fn solid(&mut self, [x0, x1, y0, y1]: [usize; 4], color: [u8; 4], blend: Blend) {
+        self.record(None, Quad {
+            bounds: [x0, y0, x1, y1].map(|v| v as u32),
+            dst: [0.; 4],
+            src: [0.; 4],
+            turn: [0.; 4],
+            tint: color,
+            mode: gpu_list::SOLID,
+            texture: 0,
+            blend,
+        });
+    }
+    /// Run `draw` once per horizontal band of the screen, each on its own thread, so that
+    /// every thread rasterizes only its own rows. `draw` must depend only on the canvas
+    /// handed to it: it sees the same size, clip and hits, and blends in the same order, so
+    /// the pixels are those of a single pass. The hits and the result come from one band.
+    pub(crate) fn banded<T: Send>(&mut self, draw: impl Fn(&mut Canvas) -> T + Sync) -> T {
+        let threads = draw_threads();
+        let height = self.height as usize;
+        if self.list.is_some() || threads == 1 || height < threads * 16 || self.width == 0 {
+            return draw(self);
+        }
+        let stride = self.width as usize * 4;
+        // One band per thread: each band repeats the pass's tile walk, so more cost more.
+        let part = height.div_ceil(threads);
+        let count = height.div_ceil(part);
+        let mut bands = std::mem::take(&mut self.bands);
+        bands.resize_with(count, || Canvas::new(0, 0));
+        for (n, band) in bands.iter_mut().enumerate() {
+            (band.width, band.height) = (self.width, self.height);
+            band.top = n * part;
+            band.rows = part.min(height - band.top);
+            band.hits.clone_from(&self.hits);
+            (band.clip, band.additive) = (self.clip, self.additive);
+        }
+        let draw = &draw;
+        let run = move |band: &mut Canvas, pixels: &mut [u8]| {
+            band.pixels.clear();
+            band.pixels.extend_from_slice(&pixels[..band.rows * band.width as usize * 4]);
+            let drawn = draw(band);
+            pixels[..band.pixels.len()].copy_from_slice(&band.pixels);
+            drawn
+        };
+        let result = std::thread::scope(|scope| {
+            let mut parts = bands.iter_mut().zip(self.pixels.chunks_mut(part * stride));
+            let (top, top_pixels) = parts.next().expect("a canvas has rows");
+            for (band, pixels) in parts {
+                scope.spawn(move || {
+                    run(band, pixels);
+                });
+            }
+            run(top, top_pixels)
+        });
+        std::mem::swap(&mut self.hits, &mut bands[0].hits);
+        (self.clip, self.additive) = (bands[0].clip, bands[0].additive);
+        self.bands = bands;
+        result
+    }
+    /// The part of the screen rows `y0..y1` that this canvas holds.
+    pub(crate) fn held_rows(&self, y0: usize, y1: usize) -> std::ops::Range<usize> {
+        if self.list.is_some() {
+            return 0..0;
+        }
+        y0.max(self.top)..y1.min(self.top + self.rows)
+    }
+    /// Where screen row `y`, which must be held, starts in `pixels`.
+    pub(crate) fn row_start(&self, y: usize) -> usize {
+        (y - self.top) * self.width as usize * 4
     }
     /// Shared by the production presenter and window benchmark.
     pub fn copy_pixels_to(&self, target: &mut Option<Vec<u8>>) {
@@ -512,6 +697,10 @@ impl Canvas {
     }
 
     pub fn fill(&mut self, c: [u8; 4]) {
+        if self.list.is_some() {
+            let size = [0, self.width as usize, 0, self.height as usize];
+            return self.solid(size, c, Blend::Alpha);
+        }
         for p in self.pixels.chunks_exact_mut(4) {
             p.copy_from_slice(&c);
         }
@@ -523,7 +712,15 @@ impl Canvas {
         if self.clip.is_some_and(|r| !r.contains(x as f32, y as f32)) {
             return;
         }
-        let i = (y as usize * self.width as usize + x as usize) * 4;
+        if (y as usize).wrapping_sub(self.top) >= self.rows {
+            return;
+        }
+        if self.list.is_some() {
+            let blend = if self.additive { Blend::Additive } else { Blend::Alpha };
+            let (x, y) = (x as usize, y as usize);
+            return self.solid([x, x + 1, y, y + 1], c, blend);
+        }
+        let i = self.row_start(y as usize) + x as usize * 4;
         Self::mix(&mut self.pixels[i..i + 4], c, self.additive);
     }
     #[inline]
@@ -567,16 +764,20 @@ impl Canvas {
             y0 = y0.max(clip.y.ceil() as i32);
             y1 = y1.min((clip.y + clip.h).ceil() as i32);
         }
+        y0 = y0.max(self.top as i32);
+        y1 = y1.min((self.top + self.rows) as i32);
         (x0 < x1 && y0 < y1).then_some([x0 as usize, x1 as usize, y0 as usize, y1 as usize])
     }
     pub fn rect(&mut self, r: Rect, c: [u8; 4]) {
         let Some([x0, x1, y0, y1]) = self.bounds(r) else {
             return;
         };
+        if self.list.is_some() {
+            return self.solid([x0, x1, y0, y1], c, Blend::Alpha);
+        }
         for y in y0..y1 {
-            let start = (y * self.width as usize + x0) * 4;
-            let end = (y * self.width as usize + x1) * 4;
-            for pixel in self.pixels[start..end].chunks_exact_mut(4) {
+            let row = self.row_start(y);
+            for pixel in self.pixels[row + x0 * 4..row + x1 * 4].chunks_exact_mut(4) {
                 Self::blend(pixel, c);
             }
         }
@@ -654,6 +855,20 @@ impl Canvas {
             return;
         };
         let additive = self.additive;
+        if self.list.is_some() {
+            let kind = if PREMULTIPLY { gpu_list::PREMULTIPLIED } else if linear { gpu_list::LINEAR } else { gpu_list::NEAREST };
+            let blend = if PREMULTIPLY { Blend::Premultiplied } else if additive { Blend::Additive } else { Blend::Alpha };
+            return self.record(Some(t), Quad {
+                bounds: [x0, y0, x1, y1].map(|v| v as u32),
+                dst: [dst.x, dst.y, dst.w, dst.h],
+                src: [src.x, src.y, src.w, src.h],
+                turn: [0.; 4],
+                tint,
+                mode: kind | if flipped { gpu_list::FLIPPED } else { 0 },
+                texture: 0,
+                blend,
+            });
+        }
         self.samples.clear();
         let x_max = (src.x + src.w - 1.).max(src.x);
         let y_max = (src.y + src.h - 1.).max(src.y);
@@ -710,21 +925,8 @@ impl Canvas {
                             continue;
                         }
                     }
-                    let mut color = [0; 4];
-                    for k in 0..4 {
-                        let [a, b, c, d] = taps.map(|tap| {
-                            let value = tap[k] as f32;
-                            if PREMULTIPLY && k < 3 {
-                                (value * tap[3] as f32 / 255.).round()
-                            } else {
-                                value
-                            }
-                        });
-                        let fx = s.fraction;
-                        color[k] = ((a * (1. - fx) + b * fx) * (1. - fy)
-                            + (c * (1. - fx) + d * fx) * fy)
-                            .round() as u8;
-                    }
+                    let taps = if PREMULTIPLY { taps.map(premultiplied) } else { taps };
+                    let color = bilinear(taps, s.fraction, fy);
                     let color = Self::tinted(color, tint);
                     if PREMULTIPLY {
                         let inverse = 255 - color[3] as u16;
@@ -743,20 +945,25 @@ impl Canvas {
                     .chunks_exact_mut(4)
                     .zip(samples)
                 {
-                    let color = t.rgba[row + s.lo..row + s.lo + 4].try_into().unwrap();
+                    let color: [u8; 4] = t.rgba[row + s.lo..row + s.lo + 4].try_into().unwrap();
+                    // Tinting cannot make a clear texel visible.
+                    if color[3] == 0 {
+                        continue;
+                    }
                     Self::mix(pixel, Self::tinted(color, tint), additive);
                 }
             }
         };
         let stride = self.width as usize * 4;
-        let rows = &mut self.pixels[y0 * stride..y1 * stride];
+        let first = self.row_start(y0);
+        let rows = &mut self.pixels[first..first + (y1 - y0) * stride];
         // Full-screen skies and fog dominate weather frames. Rows are independent, so
         // large draws share them between threads; the pixels are the same either way.
         let height = y1 - y0;
-        let threads = if (x1 - x0) * height < 24_000 {
+        let threads = if (x1 - x0) * height < 24_000 || self.rows < self.height as usize {
             1
         } else {
-            std::thread::available_parallelism().map_or(1, |n| n.get().min(8))
+            draw_threads().min(8)
         };
         if threads == 1 {
             for (i, row) in rows.chunks_exact_mut(stride).enumerate() {
@@ -845,7 +1052,26 @@ impl Canvas {
             .fold(f32::NEG_INFINITY, f32::max)
             .min(self.height as f32)
             .ceil() as i32;
-        for y in y0..y1 {
+        if self.list.is_some() {
+            // The CPU path clips these pixel by pixel.
+            let area = Rect { x: x0 as f32, y: y0 as f32, w: (x1 - x0) as f32, h: (y1 - y0) as f32 };
+            let Some([x0, x1, y0, y1]) = self.bounds(area) else {
+                return;
+            };
+            let blend = if self.additive { Blend::Additive } else { Blend::Alpha };
+            return self.record(Some(t), Quad {
+                bounds: [x0, y0, x1, y1].map(|v| v as u32),
+                dst: [dst.x, dst.y, dst.w, dst.h],
+                src: [src.x, src.y, src.w, src.h],
+                turn: [sin, cos, pivot[0], pivot[1]],
+                tint,
+                mode: gpu_list::ROTATED | if flipped { gpu_list::FLIPPED } else { 0 },
+                texture: 0,
+                blend,
+            });
+        }
+        let held = self.held_rows(y0.max(0) as usize, y1.max(0) as usize);
+        for y in held.start as i32..held.end as i32 {
             for x in x0..x1 {
                 let dx = x as f32 + 0.5 - pivot[0];
                 let dy = y as f32 + 0.5 - pivot[1];
@@ -2119,3 +2345,83 @@ pub(crate) fn wrapped(
 
 #[path = "talk_bubble.rs"]
 mod talk_bubble;
+
+#[cfg(test)]
+mod parallel_tests {
+    use super::*;
+
+    /// A patterned sprite with clear, half-clear and solid texels.
+    fn sprite() -> TextureData {
+        let (width, height) = (16, 16);
+        let rgba = (0..width * height)
+            .flat_map(|i| [(i * 7) as u8, (i * 13) as u8, (i * 29) as u8, [0, 90, 255, 255][i % 4]])
+            .collect();
+        TextureData {
+            key: Default::default(),
+            width: width as u32,
+            height: height as u32,
+            original_width: width as u32,
+            original_height: height as u32,
+            rgba,
+        }
+    }
+
+    #[test]
+    fn banded_drawing_matches_a_single_pass() {
+        let t = sprite();
+        let whole = Rect { x: 0., y: 0., w: 16., h: 16. };
+        // Every primitive, placed across the whole height so it crosses band edges.
+        let draw = |c: &mut Canvas| {
+            c.fill([20, 30, 40, 255]);
+            c.blit(&t, whole, Rect { x: -3.5, y: 2.25, w: 150., h: 251. }, WHITE, true);
+            c.blit(&t, whole, Rect { x: 40., y: 5., w: 64., h: 230. }, [0, 0, 0, 128], false);
+            c.hud_button(&t, Rect { x: 10., y: 100., w: 90., h: 120. });
+            c.rect(Rect { x: 5., y: 1., w: 30., h: 254. }, [200, 10, 10, 100]);
+            c.blit_rotated(&t, whole, Rect { x: 30., y: 40., w: 90., h: 180. }, WHITE, false, 33., [75., 130.]);
+            for y in -2..260 {
+                c.pixel(100, y, [1, 2, 3, 200]);
+            }
+            c.additive = true;
+            c.blit(&t, whole, Rect { x: 20., y: 0., w: 80., h: 256. }, WHITE, false);
+            c.additive = false;
+            c.hits.push(Hit { rect: whole, action: Action::WorldMenu });
+        };
+        let mut single = Canvas::new(128, 256);
+        draw(&mut single);
+        let mut banded = Canvas::new(128, 256);
+        // Twice, so that the second pass reuses the bands.
+        for _ in 0..2 {
+            banded.hits.clear();
+            banded.banded(&draw);
+            assert_eq!(banded.pixels, single.pixels);
+            assert_eq!(banded.hits.len(), 1);
+            assert!(!banded.additive);
+        }
+    }
+
+    #[test]
+    fn filtering_matches_the_per_channel_formula() {
+        let mut seed = 1u32;
+        let mut next = || {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            seed >> 16
+        };
+        for i in 0..50_000 {
+            let taps: [[u8; 4]; 4] =
+                std::array::from_fn(|_| std::array::from_fn(|_| [0, 1, 254, 255, next() as u8][next() as usize % 5]));
+            // Halves are where rounding can differ.
+            let mut fraction = || if i % 2 == 0 { [0., 0.25, 0.5, 0.75][next() as usize % 4] } else { next() as f32 / 65536. };
+            let (fx, fy) = (fraction(), fraction());
+            let expected: [u8; 4] = std::array::from_fn(|k| {
+                let [a, b, c, d] = taps.map(|tap| f32::from(tap[k]));
+                ((a * (1. - fx) + b * fx) * (1. - fy) + (c * (1. - fx) + d * fx) * fy).round() as u8
+            });
+            assert_eq!(bilinear(taps, fx, fy), expected, "{taps:?} {fx} {fy}");
+        }
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn cove_sky(c: &mut Canvas) {
+    cove::sky(c, true);
+}

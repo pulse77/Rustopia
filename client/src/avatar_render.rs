@@ -1324,13 +1324,21 @@ pub fn draw_pass(
     if x0 >= x1 || y0 >= y1 {
         return;
     }
-    let stride = c.width as usize * 4;
-    let rows: Vec<_> = (y0..y1).map(|y| y * stride + x0 * 4..y * stride + x1 * 4).collect();
+    if c.list.is_some() {
+        let area = Rect { x: x0 as f32, y: y0 as f32, w: (x1 - x0) as f32, h: (y1 - y0) as f32 };
+        let (tone, opacity) = if light { (1., 1.) } else { (0., 128. / 255.) };
+        c.layer(area, crate::gpu_list::flat([tone; 3]), opacity, |c| {
+            draw_layers(c, textures, camera, player, db, shadow, time, 1., &Body::default());
+        });
+    }
+    let rows: Vec<_> = c.held_rows(y0, y1).map(|y| c.row_start(y) + x0 * 4..c.row_start(y) + x1 * 4).collect();
     let saved: Vec<u8> = rows.iter().flat_map(|row| c.pixels[row.clone()].iter().copied()).collect();
     for row in &rows {
         c.pixels[row.clone()].fill(255);
     }
-    draw_layers(c, textures, camera, player, db, shadow, time, 1., &Body::default());
+    if c.list.is_none() {
+        draw_layers(c, textures, camera, player, db, shadow, time, 1., &Body::default());
+    }
     for (row, old) in rows.into_iter().zip(saved.chunks_exact((x1 - x0) * 4)) {
         for (pixel, old) in c.pixels[row].chunks_exact_mut(4).zip(old.chunks_exact(4)) {
             let bare = u32::from(pixel[0]);
@@ -1803,6 +1811,7 @@ mod tests {
     #[test]
     fn clockwise_sprite_rotation_preserves_flip_and_pivot() {
         let texture = TextureData {
+            key: Default::default(),
             width: 2,
             height: 1,
             original_width: 2,

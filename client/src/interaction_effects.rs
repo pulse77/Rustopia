@@ -391,6 +391,7 @@ mod tests {
         let textures = HashMap::from([(
             ASSET.into(),
             TextureData {
+                key: Default::default(),
                 width: 512,
                 height: 512,
                 original_width: 512,
@@ -599,6 +600,7 @@ mod tests {
         textures.insert(
             ASSET.into(),
             TextureData {
+                key: Default::default(),
                 width: 288,
                 height: 32,
                 original_width: 288,

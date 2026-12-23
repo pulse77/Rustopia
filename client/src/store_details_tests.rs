@@ -131,6 +131,7 @@ fn icon_numbers() {
 fn teams_need_their_sheet_and_column() {
     let Some(mut res) = resources() else { return };
     let art = crate::assets::TextureData {
+        key: Default::default(),
         width: 32,
         height: 16,
         original_width: 32,

@@ -2054,7 +2054,24 @@ impl WorldRenderer {
         self.weather.advance(dt, world, active_weather(world), view);
     }
     /// Return the frame camera so overlays use the identical projection.
+    /// The whole world view. Screen bands are drawn in parallel; each runs the same pass.
     pub fn draw_with_hud(
+        &self,
+        c: &mut Canvas,
+        res: &Resources,
+        world: &World,
+        db: &ItemDatabase,
+        players: &crate::avatar::Players,
+        inventory: &crate::inventory::Inventory,
+        hud: &crate::world_hud::Hud,
+        console: &[String],
+    ) -> crate::avatar::Camera {
+        let dressed = crate::disguise::dress(world, db, players.actors.values());
+        let world: &World = &dressed;
+        c.banded(|c| self.draw_band(c, res, world, db, players, inventory, hud, console))
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn draw_band(
         &self,
         c: &mut Canvas,
         res: &Resources,
@@ -2069,8 +2086,6 @@ impl WorldRenderer {
         let h = c.height as f32;
         let scale = players.zoom;
         let size = 32. * scale;
-        let dressed = crate::disguise::dress(world, db, players.actors.values());
-        let world: &World = &dressed;
         let camera = Self::camera_with_hud(world, db, players, [w, h], hud);
         let weather = active_weather(world);
         let scene = crate::weather::Draw {

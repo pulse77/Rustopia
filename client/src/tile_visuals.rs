@@ -1756,6 +1756,7 @@ mod map_tests {
 
     fn solid(width: u32, height: u32, rgba: [u8; 4]) -> crate::assets::TextureData {
         crate::assets::TextureData {
+            key: Default::default(),
             width,
             height,
             original_width: width,

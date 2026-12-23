@@ -211,7 +211,7 @@ fn a_two_coloured_item_is_drawn_from_two_cells() {
             rgba.extend([if (x < 32) == (y >= 16) { 255 } else { 0 }; 4]);
         }
     }
-    let sheet = TextureData { width: 64, height: 32, original_width: 64, original_height: 32, rgba };
+    let sheet = TextureData { key: Default::default(), width: 64, height: 32, original_width: 64, original_height: 32, rgba };
     let textures = HashMap::from([("game/shirt.rttex".to_owned(), sheet)]);
     let r = Rect { x: 0., y: 0., w: 32., h: 32. };
     let draw = |item: &ItemInfo, colour, shadow| {

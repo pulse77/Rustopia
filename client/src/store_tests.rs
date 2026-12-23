@@ -89,6 +89,7 @@ fn page() -> Option<(Resources, Store)> {
         res.textures.insert(
             name.into(),
             crate::assets::TextureData {
+                key: Default::default(),
                 width: w,
                 height: h,
                 original_width: w,

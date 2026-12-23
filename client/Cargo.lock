@@ -2763,6 +2763,7 @@ dependencies = [
  "serde",
  "serde_json",
  "webview2-com",
+ "wgpu",
  "windows 0.62.2",
  "windows-sys 0.61.2",
 ]

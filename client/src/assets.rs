@@ -3,13 +3,29 @@ use std::{collections::HashMap, fs, io::Read, path::Path};
 
 const MAX_ASSET: usize = 256 * 1024 * 1024;
 
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct TextureData {
+    /// Identifies these bytes to the GPU, which drops its copy once every holder is gone.
+    pub key: std::sync::Arc<()>,
     pub width: u32,
     pub height: u32,
     pub original_width: u32,
     pub original_height: u32,
     pub rgba: Vec<u8>,
+}
+
+/// A copy gets a key of its own: it may be changed, as the mirrored cloud is.
+impl Clone for TextureData {
+    fn clone(&self) -> Self {
+        Self {
+            key: Default::default(),
+            width: self.width.clone(),
+            height: self.height.clone(),
+            original_width: self.original_width.clone(),
+            original_height: self.original_height.clone(),
+            rgba: self.rgba.clone(),
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -247,6 +263,7 @@ pub fn decode_texture(data: &[u8]) -> Result<TextureData, String> {
         return Err(format!("unsupported RTTXTR pixel format {format}"));
     };
     Ok(TextureData {
+        key: Default::default(),
         width,
         height,
         original_width,
@@ -356,7 +373,7 @@ mod tests {
             line_height: 20,
             first_char: 32,
             glyphs,
-            texture: TextureData { width: 1, height: 1, original_width: 1, original_height: 1, rgba: vec![0; 4] },
+            texture: TextureData { key: Default::default(), width: 1, height: 1, original_width: 1, original_height: 1, rgba: vec![0; 4] },
             kerning: HashMap::from([(('A' as u16, 'V' as u16), -3), (('`' as u16, 'V' as u16), -2)]),
             colors: HashMap::from([('4', [255, 0, 0, 255]), ('2', [0, 255, 0, 255])]),
         }
