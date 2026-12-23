@@ -1843,7 +1843,7 @@ pub fn compose(
                                 Action::AuthCancel,
                             );
                             bottom += y(120.);
-                        } else if live && cfg!(windows) {
+                        } else if live && cfg!(any(windows, target_os = "linux")) {
                             c.button(
                                 res,
                                 "Google / Apple",

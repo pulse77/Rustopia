@@ -41,6 +41,8 @@ SDK and carries that package's own license, not the crate's MIT license.
 | async-io | 2.6.0 | Apache-2.0 OR MIT | [source](https://github.com/smol-rs/async-io) |
 | async-lock | 3.4.2 | Apache-2.0 OR MIT | [source](https://github.com/smol-rs/async-lock) |
 | async-task | 4.7.1 | Apache-2.0 OR MIT | [source](https://github.com/smol-rs/async-task) |
+| atk | 0.18.2 | MIT | [source](https://github.com/gtk-rs/gtk3-rs) |
+| atk-sys | 0.18.2 | MIT | [source](https://github.com/gtk-rs/gtk3-rs) |
 | atomic-waker | 1.1.2 | Apache-2.0 OR MIT | [source](https://github.com/smol-rs/atomic-waker) |
 | atomicow | 1.2.0 | MIT OR Apache-2.0 | [source](https://github.com/bevyengine/atomicow) |
 | autocfg | 1.5.1 | Apache-2.0 OR MIT | [source](https://github.com/cuviper/autocfg) |
@@ -122,11 +124,14 @@ SDK and carries that package's own license, not the crate's MIT license.
 | byteorder | 1.5.0 | Unlicense OR MIT | [source](https://github.com/BurntSushi/byteorder) |
 | byteorder-lite | 0.1.0 | Unlicense OR MIT | [source](https://github.com/image-rs/byteorder-lite) |
 | bytes | 1.12.1 | MIT | [source](https://github.com/tokio-rs/bytes) |
+| cairo-rs | 0.18.5 | MIT | [source](https://github.com/gtk-rs/gtk-rs-core) |
+| cairo-sys-rs | 0.18.2 | MIT | [source](https://github.com/gtk-rs/gtk-rs-core) |
 | calloop | 0.13.0 | MIT | [source](https://github.com/Smithay/calloop) |
 | calloop-wayland-source | 0.3.0 | MIT | [source](https://github.com/smithay/calloop-wayland-source) |
 | cc | 1.6.0 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/cc-rs) |
 | cesu8 | 1.1.0 | Apache-2.0/MIT | [source](https://github.com/emk/cesu8-rs) |
 | cexpr | 0.6.0 | Apache-2.0/MIT | [source](https://github.com/jethrogb/rust-cexpr) |
+| cfg-expr | 0.15.8 | MIT OR Apache-2.0 | [source](https://github.com/EmbarkStudios/cfg-expr) |
 | cfg-if | 1.0.5 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/cfg-if) |
 | cfg_aliases | 0.2.2 | MIT | [source](https://github.com/katharostech/cfg_aliases) |
 | clang-sys | 1.9.1 | Apache-2.0 | [source](https://github.com/KyleMayes/clang-sys) |
@@ -187,6 +192,7 @@ SDK and carries that package's own license, not the crate's MIT license.
 | event-listener-strategy | 0.5.4 | Apache-2.0 OR MIT | [source](https://github.com/smol-rs/event-listener-strategy) |
 | fastrand | 2.5.0 | Apache-2.0 OR MIT | [source](https://github.com/smol-rs/fastrand) |
 | fdeflate | 0.3.7 | MIT OR Apache-2.0 | [source](https://github.com/image-rs/fdeflate) |
+| field-offset | 0.3.7 | MIT OR Apache-2.0 | [source](https://github.com/Diggsey/rust-field-offset) |
 | find-msvc-tools | 0.1.14 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/cc-rs) |
 | fixedbitset | 0.5.7 | MIT OR Apache-2.0 | [source](https://github.com/petgraph/fixedbitset) |
 | flate2 | 1.1.10 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/flate2-rs) |
@@ -205,23 +211,34 @@ SDK and carries that package's own license, not the crate's MIT license.
 | form_urlencoded | 1.2.2 | MIT OR Apache-2.0 | [source](https://github.com/servo/rust-url) |
 | futures-channel | 0.3.34 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/futures-rs) |
 | futures-core | 0.3.34 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/futures-rs) |
+| futures-executor | 0.3.34 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/futures-rs) |
 | futures-io | 0.3.34 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/futures-rs) |
 | futures-lite | 2.6.1 | Apache-2.0 OR MIT | [source](https://github.com/smol-rs/futures-lite) |
 | futures-macro | 0.3.34 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/futures-rs) |
 | futures-sink | 0.3.34 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/futures-rs) |
 | futures-task | 0.3.34 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/futures-rs) |
 | futures-util | 0.3.34 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/futures-rs) |
+| gdk | 0.18.2 | MIT | [source](https://github.com/gtk-rs/gtk3-rs) |
+| gdk-pixbuf | 0.18.5 | MIT | [source](https://github.com/gtk-rs/gtk-rs-core) |
+| gdk-pixbuf-sys | 0.18.0 | MIT | [source](https://github.com/gtk-rs/gtk-rs-core) |
+| gdk-sys | 0.18.2 | MIT | [source](https://github.com/gtk-rs/gtk3-rs) |
 | generic-array | 0.14.7 | MIT | [source](https://github.com/fizyk20/generic-array) |
 | gethostname | 1.1.0 | Apache-2.0 | [source](https://codeberg.org/swsnr/gethostname.rs.git) |
 | getrandom | 0.3.4 | MIT OR Apache-2.0 | [source](https://github.com/rust-random/getrandom) |
 | getrandom | 0.4.3 | MIT OR Apache-2.0 | [source](https://github.com/rust-random/getrandom) |
 | gilrs | 0.11.2 | Apache-2.0/MIT | [source](https://gitlab.com/gilrs-project/gilrs) |
 | gilrs-core | 0.6.8 | Apache-2.0/MIT | [source](https://gitlab.com/gilrs-project/gilrs) |
+| gio | 0.18.4 | MIT | [source](https://github.com/gtk-rs/gtk-rs-core) |
+| gio-sys | 0.18.1 | MIT | [source](https://github.com/gtk-rs/gtk-rs-core) |
 | gl_generator | 0.14.0 | Apache-2.0 | [source](https://github.com/brendanzab/gl-rs/) |
 | glam | 0.30.10 | MIT OR Apache-2.0 | [source](https://github.com/bitshifter/glam-rs) |
+| glib | 0.18.5 | MIT | [source](https://github.com/gtk-rs/gtk-rs-core) |
+| glib-macros | 0.18.5 | MIT | [source](https://github.com/gtk-rs/gtk-rs-core) |
+| glib-sys | 0.18.1 | MIT | [source](https://github.com/gtk-rs/gtk-rs-core) |
 | glob | 0.3.4 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/glob) |
 | glow | 0.16.0 | MIT OR Apache-2.0 OR Zlib | [source](https://github.com/grovesNL/glow) |
 | glutin_wgl_sys | 0.6.1 | Apache-2.0 | [source](https://github.com/rust-windowing/glutin) |
+| gobject-sys | 0.18.0 | MIT | [source](https://github.com/gtk-rs/gtk-rs-core) |
 | gpu-alloc | 0.6.2 | MIT OR Apache-2.0 | [source](https://github.com/zakarumych/gpu-alloc) |
 | gpu-alloc-types | 0.3.1 | MIT OR Apache-2.0 | [source](https://github.com/zakarumych/gpu-alloc) |
 | gpu-allocator | 0.27.0 | MIT OR Apache-2.0 | [source](https://github.com/Traverse-Research/gpu-allocator) |
@@ -229,6 +246,9 @@ SDK and carries that package's own license, not the crate's MIT license.
 | gpu-descriptor-types | 0.2.0 | MIT OR Apache-2.0 | [source](https://github.com/zakarumych/gpu-descriptor) |
 | grid | 1.0.1 | MIT | [source](https://github.com/becheran/grid) |
 | growtopia-rs | 0.1.0 | MIT | — |
+| gtk | 0.18.2 | MIT | [source](https://github.com/gtk-rs/gtk3-rs) |
+| gtk-sys | 0.18.2 | MIT | [source](https://github.com/gtk-rs/gtk3-rs) |
+| gtk3-macros | 0.18.2 | MIT | [source](https://github.com/gtk-rs/gtk3-rs) |
 | guillotiere | 0.6.2 | MIT/Apache-2.0 | [source](https://github.com/nical/guillotiere) |
 | half | 2.7.1 | MIT OR Apache-2.0 | [source](https://github.com/VoidStarKat/half-rs) |
 | harfrust | 0.4.1 | MIT | [source](https://github.com/harfbuzz/harfrust) |
@@ -237,6 +257,8 @@ SDK and carries that package's own license, not the crate's MIT license.
 | hashbrown | 0.16.1 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/hashbrown) |
 | hashbrown | 0.17.1 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/hashbrown) |
 | heapless | 0.9.3 | MIT OR Apache-2.0 | [source](https://github.com/rust-embedded/heapless) |
+| heck | 0.4.1 | MIT OR Apache-2.0 | [source](https://github.com/withoutboats/heck) |
+| heck | 0.5.0 | MIT OR Apache-2.0 | [source](https://github.com/withoutboats/heck) |
 | hermit-abi | 0.5.3 | MIT OR Apache-2.0 | [source](https://github.com/hermit-os/hermit-rs) |
 | hexasphere | 16.0.0 | MIT OR Apache-2.0 | [source](https://github.com/OptimisticPeach/hexasphere.git) |
 | hexf-parse | 0.2.1 | CC0-1.0 | [source](https://github.com/lifthrasiir/hexf) |
@@ -266,6 +288,8 @@ SDK and carries that package's own license, not the crate's MIT license.
 | itertools | 0.13.0 | MIT OR Apache-2.0 | [source](https://github.com/rust-itertools/itertools) |
 | itertools | 0.14.0 | MIT OR Apache-2.0 | [source](https://github.com/rust-itertools/itertools) |
 | itoa | 1.0.18 | MIT OR Apache-2.0 | [source](https://github.com/dtolnay/itoa) |
+| javascriptcore-rs | 1.1.2 | MIT | [source](https://github.com/tauri-apps/javascriptcore-rs) |
+| javascriptcore-rs-sys | 1.1.1 | MIT | [source](https://github.com/tauri-apps/javascriptcore-rs) |
 | jni | 0.21.1 | MIT/Apache-2.0 | [source](https://github.com/jni-rs/jni-rs) |
 | jni | 0.22.4 | MIT OR Apache-2.0 | [source](https://github.com/jni-rs/jni-rs) |
 | jni-macros | 0.22.4 | MIT OR Apache-2.0 | [source](https://github.com/jni-rs/jni-rs) |
@@ -291,6 +315,7 @@ SDK and carries that package's own license, not the crate's MIT license.
 | lock_api | 0.4.14 | MIT OR Apache-2.0 | [source](https://github.com/Amanieu/parking_lot) |
 | log | 0.4.34 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/log) |
 | luau0-src | 0.24 | MIT | [source](https://github.com/mlua-rs/luau-src-rs) |
+| luau0-src | 0.24.1+luau748 | MIT | [source](https://github.com/mlua-rs/luau-src-rs) |
 | mach2 | 0.4.3 | BSD-2-Clause OR MIT OR Apache-2.0 | [source](https://github.com/JohnTitor/mach2) |
 | malloc_buf | 0.0.6 | MIT | [source](https://github.com/SSheldon/malloc_buf) |
 | matchers | 0.2.0 | MIT | [source](https://github.com/hawkw/matchers) |
@@ -298,6 +323,7 @@ SDK and carries that package's own license, not the crate's MIT license.
 | md-5 | 0.10.6 | MIT OR Apache-2.0 | [source](https://github.com/RustCrypto/hashes) |
 | memchr | 2.8.3 | Unlicense OR MIT | [source](https://github.com/BurntSushi/memchr) |
 | memmap2 | 0.9.11 | MIT OR Apache-2.0 | [source](https://github.com/RazrFalcon/memmap2-rs) |
+| memoffset | 0.9.1 | MIT | [source](https://github.com/Gilnaa/memoffset) |
 | metal | 0.32.0 | MIT OR Apache-2.0 | [source](https://github.com/gfx-rs/metal-rs) |
 | minimal-lexical | 0.2.1 | MIT/Apache-2.0 | [source](https://github.com/Alexhuszagh/minimal-lexical) |
 | miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 | [source](https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide) |
@@ -357,6 +383,8 @@ SDK and carries that package's own license, not the crate's MIT license.
 | ordered-float | 2.10.1 | MIT | [source](https://github.com/reem/rust-ordered-float) |
 | ordered-float | 5.5.0 | MIT | [source](https://github.com/reem/rust-ordered-float) |
 | owned_ttf_parser | 0.25.1 | Apache-2.0 | [source](https://github.com/alexheretic/owned-ttf-parser) |
+| pango | 0.18.3 | MIT | [source](https://github.com/gtk-rs/gtk-rs-core) |
+| pango-sys | 0.18.0 | MIT | [source](https://github.com/gtk-rs/gtk-rs-core) |
 | parking | 2.2.1 | Apache-2.0 OR MIT | [source](https://github.com/smol-rs/parking) |
 | parking_lot | 0.12.5 | MIT OR Apache-2.0 | [source](https://github.com/Amanieu/parking_lot) |
 | parking_lot_core | 0.9.12 | MIT OR Apache-2.0 | [source](https://github.com/Amanieu/parking_lot) |
@@ -377,7 +405,11 @@ SDK and carries that package's own license, not the crate's MIT license.
 | pp-rs | 0.2.1 | BSD-3-Clause | [source](https://github.com/Kangz/glslpp-rs) |
 | ppv-lite86 | 0.2.21 | MIT OR Apache-2.0 | [source](https://github.com/cryptocorrosion/cryptocorrosion) |
 | presser | 0.3.1 | MIT OR Apache-2.0 | [source](https://github.com/EmbarkStudios/presser) |
+| proc-macro-crate | 1.3.1 | MIT OR Apache-2.0 | [source](https://github.com/bkchr/proc-macro-crate) |
+| proc-macro-crate | 2.0.2 | MIT OR Apache-2.0 | [source](https://github.com/bkchr/proc-macro-crate) |
 | proc-macro-crate | 3.5.0 | MIT OR Apache-2.0 | [source](https://github.com/bkchr/proc-macro-crate) |
+| proc-macro-error | 1.0.4 | MIT OR Apache-2.0 | [source](https://gitlab.com/CreepySkeleton/proc-macro-error) |
+| proc-macro-error-attr | 1.0.4 | MIT OR Apache-2.0 | [source](https://gitlab.com/CreepySkeleton/proc-macro-error) |
 | proc-macro2 | 1.0.107 | MIT OR Apache-2.0 | [source](https://github.com/dtolnay/proc-macro2) |
 | profiling | 1.0.18 | MIT OR Apache-2.0 | [source](https://github.com/aclysma/profiling) |
 | pxfm | 0.1.30 | BSD-3-Clause OR Apache-2.0 | [source](https://github.com/awxkee/pxfm) |
@@ -429,6 +461,8 @@ SDK and carries that package's own license, not the crate's MIT license.
 | serde-value | 0.7.0 | MIT | [source](https://github.com/arcnmx/serde-value) |
 | serde_core | 1.0.229 | MIT OR Apache-2.0 | [source](https://github.com/serde-rs/serde) |
 | serde_derive | 1.0.229 | MIT OR Apache-2.0 | [source](https://github.com/serde-rs/serde) |
+| serde_json | 1.0.157 | MIT OR Apache-2.0 | [source](https://github.com/serde-rs/json) |
+| serde_spanned | 0.6.9 | MIT OR Apache-2.0 | [source](https://github.com/toml-rs/toml) |
 | sharded-slab | 0.1.7 | MIT | [source](https://github.com/hawkw/sharded-slab) |
 | shlex | 1.3.0 | MIT OR Apache-2.0 | [source](https://github.com/comex/rust-shlex) |
 | shlex | 2.0.1 | MIT OR Apache-2.0 | [source](https://github.com/comex/rust-shlex) |
@@ -443,6 +477,8 @@ SDK and carries that package's own license, not the crate's MIT license.
 | smithay-client-toolkit | 0.19.2 | MIT | [source](https://github.com/smithay/client-toolkit) |
 | smol_str | 0.2.2 | MIT OR Apache-2.0 | [source](https://github.com/rust-analyzer/smol_str) |
 | socket2 | 0.6.5 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/socket2) |
+| soup3 | 0.5.0 | MIT | [source](https://gitlab.gnome.org/World/Rust/soup3-rs) |
+| soup3-sys | 0.5.0 | MIT | [source](https://gitlab.gnome.org/World/Rust/soup3-rs) |
 | spin | 0.10.1 | MIT | [source](https://github.com/mvdnes/spin-rs.git) |
 | spirv | 0.3.0+sdk-1.3.268.0 | Apache-2.0 | [source](https://github.com/gfx-rs/rspirv) |
 | stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 | [source](https://github.com/storyyeller/stable_deref_trait) |
@@ -451,13 +487,16 @@ SDK and carries that package's own license, not the crate's MIT license.
 | strict-num | 0.1.1 | MIT | [source](https://github.com/RazrFalcon/strict-num) |
 | svg_fmt | 0.4.5 | MIT/Apache-2.0 | [source](https://github.com/nical/rust_debug) |
 | swash | 0.2.10 | Apache-2.0 OR MIT | [source](https://github.com/dfrg/swash) |
+| syn | 1.0.109 | MIT OR Apache-2.0 | [source](https://github.com/dtolnay/syn) |
 | syn | 2.0.119 | MIT OR Apache-2.0 | [source](https://github.com/dtolnay/syn) |
 | syn | 3.0.6 | MIT OR Apache-2.0 | [source](https://github.com/dtolnay/syn) |
 | sync_wrapper | 1.0.2 | Apache-2.0 | [source](https://github.com/Actyx/sync_wrapper) |
 | synstructure | 0.14.0 | MIT | [source](https://github.com/mystor/synstructure) |
 | sys-locale | 0.3.2 | MIT OR Apache-2.0 | [source](https://github.com/1Password/sys-locale) |
 | sysinfo | 0.37.2 | MIT | [source](https://github.com/GuillaumeGomez/sysinfo) |
+| system-deps | 6.2.2 | MIT OR Apache-2.0 | [source](https://github.com/gdesmott/system-deps) |
 | taffy | 0.9.2 | MIT | [source](https://github.com/DioxusLabs/taffy) |
+| target-lexicon | 0.12.16 | Apache-2.0 WITH LLVM-exception | [source](https://github.com/bytecodealliance/target-lexicon) |
 | tempfile | 3.27.0 | MIT OR Apache-2.0 | [source](https://github.com/Stebalien/tempfile) |
 | termcolor | 1.4.1 | Unlicense OR MIT | [source](https://github.com/BurntSushi/termcolor) |
 | thiserror | 1.0.69 | MIT OR Apache-2.0 | [source](https://github.com/dtolnay/thiserror) |
@@ -471,8 +510,12 @@ SDK and carries that package's own license, not the crate's MIT license.
 | tinyvec | 1.13.3 | Zlib OR Apache-2.0 OR MIT | [source](https://github.com/Lokathor/tinyvec) |
 | tokio | 1.53.2 | MIT | [source](https://github.com/tokio-rs/tokio) |
 | tokio-native-tls | 0.3.1 | MIT | [source](https://github.com/tokio-rs/tls) |
+| toml | 0.8.2 | MIT OR Apache-2.0 | [source](https://github.com/toml-rs/toml) |
+| toml_datetime | 0.6.3 | MIT OR Apache-2.0 | [source](https://github.com/toml-rs/toml) |
 | toml_datetime | 0.7.5+spec-1.1.0 | MIT OR Apache-2.0 | [source](https://github.com/toml-rs/toml) |
 | toml_datetime | 1.1.2+spec-1.1.0 | MIT OR Apache-2.0 | [source](https://github.com/toml-rs/toml) |
+| toml_edit | 0.19.15 | MIT OR Apache-2.0 | [source](https://github.com/toml-rs/toml) |
+| toml_edit | 0.20.2 | MIT OR Apache-2.0 | [source](https://github.com/toml-rs/toml) |
 | toml_edit | 0.23.10+spec-1.0.0 | MIT OR Apache-2.0 | [source](https://github.com/toml-rs/toml) |
 | toml_edit | 0.25.16+spec-1.1.0 | MIT OR Apache-2.0 | [source](https://github.com/toml-rs/toml) |
 | toml_parser | 1.1.4+spec-1.1.0 | MIT OR Apache-2.0 | [source](https://github.com/toml-rs/toml) |
@@ -506,6 +549,7 @@ SDK and carries that package's own license, not the crate's MIT license.
 | variadics_please | 1.1.0 | MIT OR Apache-2.0 | [source](https://github.com/bevyengine/variadics_please) |
 | vcpkg | 0.2.15 | MIT/Apache-2.0 | [source](https://github.com/mcgoo/vcpkg-rs) |
 | vec_map | 0.8.2 | MIT/Apache-2.0 | [source](https://github.com/contain-rs/vec-map) |
+| version-compare | 0.2.2 | MIT | [source](https://gitlab.com/timvisee/version-compare) |
 | version_check | 0.9.5 | MIT/Apache-2.0 | [source](https://github.com/SergioBenitez/version_check) |
 | walkdir | 2.5.0 | Unlicense/MIT | [source](https://github.com/BurntSushi/walkdir) |
 | want | 0.3.2 | MIT | [source](https://github.com/seanmonstar/want) |
@@ -527,6 +571,8 @@ SDK and carries that package's own license, not the crate's MIT license.
 | wayland-sys | 0.31.11 | MIT | [source](https://github.com/smithay/wayland-rs) |
 | web-sys | 0.3.106 | MIT OR Apache-2.0 | [source](https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/web-sys) |
 | web-time | 1.1.0 | MIT OR Apache-2.0 | [source](https://github.com/daxpedda/web-time) |
+| webkit2gtk | 2.0.2 | MIT | [source](https://github.com/tauri-apps/webkit2gtk-rs) |
+| webkit2gtk-sys | 2.0.2 | MIT | [source](https://github.com/tauri-apps/webkit2gtk-rs) |
 | webview2-com | 0.39.1 | MIT | [source](https://github.com/wravery/webview2-rs) |
 | webview2-com-macros | 0.8.1 | MIT | [source](https://github.com/wravery/webview2-rs) |
 | webview2-com-sys | 0.39.1 | MIT | [source](https://github.com/wravery/webview2-rs) |
@@ -592,6 +638,7 @@ SDK and carries that package's own license, not the crate's MIT license.
 | windows_x86_64_msvc | 0.42.2 | MIT OR Apache-2.0 | [source](https://github.com/microsoft/windows-rs) |
 | windows_x86_64_msvc | 0.52.6 | MIT OR Apache-2.0 | [source](https://github.com/microsoft/windows-rs) |
 | winit | 0.30.13 | Apache-2.0 | [source](https://github.com/rust-windowing/winit) |
+| winnow | 0.5.40 | MIT | [source](https://github.com/winnow-rs/winnow) |
 | winnow | 0.7.15 | MIT | [source](https://github.com/winnow-rs/winnow) |
 | winnow | 1.0.4 | MIT | [source](https://github.com/winnow-rs/winnow) |
 | wit-bindgen | 0.57.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | [source](https://github.com/bytecodealliance/wit-bindgen) |
@@ -616,6 +663,7 @@ SDK and carries that package's own license, not the crate's MIT license.
 | zerovec | 0.11.8 | Unicode-3.0 | [source](https://github.com/unicode-org/icu4x) |
 | zerovec-derive | 0.11.6 | Unicode-3.0 | [source](https://github.com/unicode-org/icu4x) |
 | zlib-rs | 0.6.8 | Zlib | [source](https://github.com/trifectatechfoundation/zlib-rs) |
+| zmij | 1.0.23 | MIT | [source](https://github.com/dtolnay/zmij) |
 | zune-core | 0.5.3 | MIT OR Apache-2.0 OR Zlib | [source](https://github.com/etemesi254/zune-image) |
 | zune-jpeg | 0.5.15 | MIT OR Apache-2.0 OR Zlib | [source](https://github.com/etemesi254/zune-image/tree/dev/crates/zune-jpeg) |
 # Item format port

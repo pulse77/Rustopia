@@ -24,10 +24,13 @@ login, log out in Live or remove the entry in Windows Credential Manager.
 Anyone using your Windows account can use the remembered login.
 
 **Google / Apple** opens Growtopia's official login page in its own window, the
-way the original client does. It needs the Microsoft Edge WebView2 Runtime, which
-Windows 11 includes. You type your details into the provider's page; this client
+way the original client does. On Windows it needs the Microsoft Edge WebView2
+Runtime, which Windows 11 includes. On Linux it needs GTK 3 and WebKitGTK 4.1
+(Arch: `webkit2gtk-4.1`; Debian and Ubuntu: `libgtk-3-dev` and
+`libwebkit2gtk-4.1-dev`), both to build the client and to run it. You type your details into the provider's page; this client
 only receives the game token. The window's title names the site you are on.
 Google may remember you in `%LOCALAPPDATA%\GrowtopiaRewrite\sign-in-browser`;
+(on Linux, `~/.local/share/GrowtopiaRewrite/sign-in-browser`);
 logging out in Live deletes that folder. The token itself is never saved, so you
 sign in again after a restart. See
 [Google sign-in](../docs/research/login-flow/google-login.md).

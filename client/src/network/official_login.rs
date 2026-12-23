@@ -90,6 +90,8 @@ struct Http<'a> {
     cancel: &'a std::sync::atomic::AtomicBool,
     client: Client,
     jar: Jar,
+    /// Every `Set-Cookie` received, with its URL, for a browser to take over.
+    set_cookies: Vec<(String, String)>,
 }
 
 impl<'a> Http<'a> {
@@ -99,7 +101,7 @@ impl<'a> Http<'a> {
             .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(|error| error.to_string())?;
-        Ok(Self { cancel, client, jar: Jar::default() })
+        Ok(Self { cancel, client, jar: Jar::default(), set_cookies: Vec::new() })
     }
 
     fn get(&mut self, url: &str, agent: &str) -> Result<HttpResponse, String> {
@@ -165,6 +167,9 @@ impl<'a> Http<'a> {
                 else { "HTTPS request failed" }
             })?;
             self.jar.absorb(&host, response.headers());
+            self.set_cookies.extend(response.headers().get_all(SET_COOKIE).iter()
+                .filter_map(|value| value.to_str().ok())
+                .map(|value| (url.clone(), value.to_owned())));
             let status = response.status();
             let location = response.headers().get(LOCATION).and_then(|value| value.to_str().ok()).map(str::to_string);
             if matches!(status.as_u16(), 301 | 302 | 303 | 307 | 308) {
@@ -418,6 +423,25 @@ pub(crate) fn sign_in(account: &str, password: &str, cancel: &std::sync::atomic:
     try_sign_in(account, password, cancel, &mut failure).map_err(|error| failure.classify(&error))
 }
 
+/// A page fetched for a browser that cannot POST a navigation itself.
+#[cfg(target_os = "linux")]
+pub(crate) struct Posted {
+    pub body: String,
+    pub final_url: String,
+    pub set_cookies: Vec<(String, String)>,
+}
+
+#[cfg(target_os = "linux")]
+pub(crate) fn post_page(url: &str, agent: &str, body: String) -> Result<Posted, String> {
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let mut http = Http::new(&cancel)?;
+    let response = http.post(url, agent, body, &[])?;
+    if !response.status.is_success() {
+        return Err(format!("HTTP {}", response.status.as_u16()));
+    }
+    Ok(Posted { body: response.body, final_url: response.final_url, set_cookies: http.set_cookies })
+}
+
 /// Where the login page and game server are for this attempt. One discovery
 /// response supplies both, so a token is never sent to another route.
 pub(crate) struct Route {
@@ -427,7 +451,7 @@ pub(crate) struct Route {
     pub maintenance: Option<String>,
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub(crate) fn route(cancel: &std::sync::atomic::AtomicBool) -> Result<Route, Failure> {
     let mut failure = Failure::at("HTTPS setup");
     Http::new(cancel)

@@ -945,7 +945,7 @@ impl Client {
             self.discovered_meta = None;
             self.discovered_proto = 0;
         }
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "linux"))]
         if self.auth_web {
             // 5.63 reconnects keep the session token: rerun server discovery and
             // reuse it rather than reopening the sign-in window unasked.
@@ -1127,9 +1127,9 @@ impl Client {
             self.message = Some("Logged out. Remove growtopia-rs/live/GrowID in Windows Credential Manager.".into());
         }
         // Otherwise the next person could pick the same Google account.
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "linux"))]
         if self.live && !crate::network::auth::web_login::forget_profile() {
-            self.message = Some("Logged out. Windows kept the sign-in browser data; log out again to remove it.".into());
+            self.message = Some("Logged out. The sign-in browser data is still in use; log out again to remove it.".into());
         }
         self.dirty = true;
         self.navigate(Page::Online, time);

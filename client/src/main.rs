@@ -119,6 +119,12 @@ fn main() {
 
 #[cfg(not(target_os = "ios"))]
 fn main() {
+    // The game starts itself again to host the sign-in window: GTK needs a main
+    // thread of its own.
+    #[cfg(target_os = "linux")]
+    if std::env::args().nth(1).as_deref() == Some(network::auth::web_login::platform::HELPER) {
+        std::process::exit(network::auth::web_login::platform::helper());
+    }
     if std::env::args().nth(1).as_deref() == Some("mcp") {
         std::process::exit(match mcp::serve() {
             Ok(()) => 0,

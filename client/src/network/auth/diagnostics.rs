@@ -49,7 +49,7 @@ pub(in crate::network) fn update(summary: &str) {
 }
 
 /// Sign-in window progress. Callers pass fixed words, host names and counts.
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 pub(crate) fn record_web(label: &str) {
     write_entry(&format!("sign-in window: {label}"));
 }
@@ -58,13 +58,14 @@ fn write_entry(label: &str) {
     #[cfg(target_os="ios")]
     let Some(dir) = std::env::home_dir().map(|home| home.join("Documents/Diagnostics")) else {return;};
     #[cfg(not(target_os="ios"))]
-    let Some(root) = std::env::var_os("LOCALAPPDATA") else {
+    let base = std::env::var_os("LOCALAPPDATA")
+        .map(|root| std::path::PathBuf::from(root).join("GrowtopiaRewrite"));
+    #[cfg(target_os="linux")]
+    let base = base.or_else(super::web_login::linux_data_dir);
+    #[cfg(not(target_os="ios"))]
+    let Some(dir) = base.map(|base| base.join("logs")) else {
         return;
     };
-    #[cfg(not(target_os="ios"))]
-    let dir = std::path::PathBuf::from(root)
-        .join("GrowtopiaRewrite")
-        .join("logs");
     if std::fs::create_dir_all(&dir).is_err() {
         return;
     }
