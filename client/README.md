@@ -275,6 +275,10 @@ game only exposes neutral hooks (`avatar::controls`, `network::diagnostics`,
 `Players::camera_focus`) whose defaults are the recovered native values, so the
 native replay tests run unchanged with the menu idle.
 
+- **Window:** drag the title bar to move the menu, and a side, the bottom or a bottom
+  corner to resize it. The `-` button or a double click on the title folds it. A wide
+  menu shows its sections in two or three columns, a narrow one wraps its tabs. The
+  scroll bar can be dragged. Place and size are remembered.
 - **Move:** fly (arrows/WASD, S or Down descends), noclip, extra or infinite air
   jumps, surface overrides, freecam, teleport (Shift+click), the pathfinder
   (Ctrl+click; fly routes or simulated walk/jump routes) and per-world waypoints.
@@ -293,6 +297,15 @@ native replay tests run unchanged with the menu idle.
   view, pause/step/time scale and native trace replay.
 
 Everything here applies immediately, on private servers and on live servers alike. Settings are saved to `%LOCALAPPDATA%\GrowtopiaRewrite\mods.json`.
+
+## Lua scripts
+
+The Lua tab of the F1 menu runs Luau scripts from
+`%LOCALAPPDATA%\GrowtopiaRewrite\scripts`. Actions need a private or local server; reads
+work anywhere. See [LUA.md](LUA.md) for the API, the examples, the limits and the gaps.
+
+The cargo feature `lua` is on by default and builds the Luau VM from source, so it needs a
+C++ compiler. The iPhone build leaves it out.
 
 ## Run the built client
 

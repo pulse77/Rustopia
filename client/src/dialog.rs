@@ -1314,6 +1314,14 @@ impl Dialog {
             _ => None,
         }
     }
+    /// A value from an `embed_data` record, such as `tilex`/`tiley` on `password_reply`
+    /// (see `compose`). `embedded` holds `key|value|\n` lines.
+    pub fn embedded_value(&self, key: &str) -> Option<&str> {
+        self.embedded.lines().find_map(|line| {
+            let (found, value) = line.split_once('|')?;
+            (found == key).then(|| value.trim_end_matches('|'))
+        })
+    }
     /// OnStoreRequest has its own grammar and no end_dialog. This adapter exposes
     /// explicit store routes; it must never submit a generic dialog_return.
     pub fn parse_store_for_profile(
@@ -1703,5 +1711,16 @@ mod tests {
             Dialog::parse(b"add_url_button|open|Visit|https://example.com|\nend_dialog|info||OK")
                 .is_err()
         );
+    }
+
+    #[test]
+    fn embedded_value_reads_embed_data_by_key() {
+        let dialog = Dialog::parse(
+            b"add_textbox|The door requires a password.|left|\nadd_text_input|password|Password||24|\nembed_data|tilex|12\nembed_data|tiley|41\nend_dialog|password_reply|Cancel|OK|",
+        )
+        .unwrap();
+        assert_eq!(dialog.embedded_value("tilex"), Some("12"));
+        assert_eq!(dialog.embedded_value("tiley"), Some("41"));
+        assert_eq!(dialog.embedded_value("missing"), None);
     }
 }

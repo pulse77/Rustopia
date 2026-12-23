@@ -123,6 +123,57 @@ impl TrafficLog {
     }
 }
 
+/// Something the session saw, for observers such as Lua scripts.
+#[derive(Clone, Debug)]
+#[cfg_attr(not(feature = "lua"), allow(dead_code))]
+pub enum SessionEvent {
+    /// A line shown in the in-game console.
+    Console(String),
+    /// A server function call. Slot 0 is its name.
+    Callback { net_id: i32, slots: Vec<super::wire::Variant> },
+    Packet { outbound: bool, bytes: Vec<u8> },
+}
+
+/// Bounded queue of session events. Old events are dropped when nobody reads them.
+#[derive(Clone, Debug, Default)]
+pub struct EventQueue {
+    pub entries: VecDeque<SessionEvent>,
+}
+
+impl EventQueue {
+    pub const LIMIT: usize = 2048;
+    pub fn push(&mut self, event: SessionEvent) {
+        if self.entries.len() >= Self::LIMIT {
+            self.entries.pop_front();
+        }
+        self.entries.push_back(event);
+    }
+}
+
+/// Server calls that carry account names, passwords or session tokens.
+pub(super) fn private_callback(name: &[u8]) -> bool {
+    matches!(name, b"SetHasGrowID" | b"GrowIDChanged" | b"OnSendToServer") || name == super::session::ACCEPT
+}
+
+/// Whether a packet may carry credentials. Such packets are never shown to observers.
+pub(super) fn private_packet(bytes: &[u8]) -> bool {
+    let head = &bytes[..bytes.len().min(4096)];
+    let has = |needle: &[u8]| head.windows(needle.len()).any(|w| w == needle);
+    if [&b"SetHasGrowID"[..], b"GrowIDChanged", b"OnSendToServer", b"OnSuperMainStart"].into_iter().any(has) {
+        return true;
+    }
+    // Text packets: any key that names a password or token.
+    matches!(bytes.first(), Some(2 | 3))
+        && bytes.split(|b| *b == b'\n').any(|line| {
+            let line = line.to_ascii_lowercase();
+            let mut parts = line.split(|b| *b == b'|').filter(|p| !p.is_empty());
+            // The first line still has the four-byte packet type in front.
+            parts.next().is_some_and(|key| {
+                [&b"pass"[..], b"token"].into_iter().any(|word| key.windows(word.len()).any(|w| w == word))
+            })
+        })
+}
+
 /// Simulated network trouble, applied by this client to its own traffic.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -172,6 +223,25 @@ mod tests {
         }
         journal.push(Duration::ZERO, GameAction::ActivateNearby);
         assert_eq!(journal.entries.len(), 4);
+    }
+
+    #[test]
+    fn packets_with_credentials_are_private() {
+        use crate::network::wire::text_packet;
+        assert!(private_packet(&text_packet(2, "tankIDName|a\ntankIDPass|secret\n")));
+        assert!(private_packet(&text_packet(2, "action|dialog_return\n|new_password|x\n")));
+        assert!(private_packet(&text_packet(3, "ltoken|abc\n")));
+        assert!(!private_packet(&text_packet(2, "action|input\n|text|my password")));
+        assert!(private_callback(b"SetHasGrowID") && !private_callback(b"OnTalkBubble"));
+    }
+
+    #[test]
+    fn event_queue_is_bounded() {
+        let mut queue = EventQueue::default();
+        for i in 0..EventQueue::LIMIT + 5 {
+            queue.push(SessionEvent::Console(i.to_string()));
+        }
+        assert_eq!(queue.entries.len(), EventQueue::LIMIT);
     }
 
     #[test]

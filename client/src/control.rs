@@ -3,7 +3,7 @@
 //! The client listens on 127.0.0.1 with a random port and token, written to
 //! `%LOCALAPPDATA%\GrowtopiaRewrite\control.json`. Each connection sends one JSON
 //! request per line, `{"token": "...", "cmd": "...", ...}`, and gets one JSON line
-//! back. Commands go through the same calls as the menus and keys. None of them
+//! back. The commands live in `commands.rs` and use the same calls as the menus and keys. None of them
 //! reads or enters a password, and connect uses only the saved Live login.
 //! `growtopia-rs mcp` (see `mcp.rs`) exposes these commands as MCP tools.
 use serde_json::{json, Value};
@@ -20,7 +20,6 @@ pub struct Pending {
 #[derive(bevy::prelude::Resource)]
 pub struct Channel {
     pub requests: std::sync::Mutex<Receiver<Pending>>,
-    pub held: Held,
 }
 
 pub fn info_path() -> Option<PathBuf> {
@@ -64,7 +63,7 @@ pub fn start() -> Result<Channel, String> {
             std::thread::spawn(move || serve(stream, &token, tx));
         }
     });
-    Ok(Channel { requests: std::sync::Mutex::new(rx), held: Held::default() })
+    Ok(Channel { requests: std::sync::Mutex::new(rx) })
 }
 
 fn serve(stream: TcpStream, token: &str, tx: Sender<Pending>) {
@@ -93,7 +92,8 @@ fn serve(stream: TcpStream, token: &str, tx: Sender<Pending>) {
 }
 
 /// Synthetic movement held by `move` and `jump` until `until` (seconds of app time).
-#[derive(Default, Clone, Copy)]
+/// Shared by `--control` and Lua scripts.
+#[derive(bevy::prelude::Resource, Default, Clone, Copy)]
 pub struct Held {
     pub input: crate::avatar::Input,
     pub until: f32,

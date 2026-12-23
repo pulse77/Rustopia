@@ -30,7 +30,7 @@ jobs:
           rustup target add aarch64-apple-ios
           cargo --version
       - name: Compile iPhone executable
-        run: cargo build --locked --release --target aarch64-apple-ios
+        run: cargo build --locked --release --target aarch64-apple-ios --no-default-features --features mod-menu
       - name: Package and validate unsigned IPA
         run: |
           set -euo pipefail

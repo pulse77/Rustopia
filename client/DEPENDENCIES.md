@@ -115,6 +115,7 @@ SDK and carries that package's own license, not the crate's MIT license.
 | block2 | 0.5.1 | MIT | [source](https://github.com/madsmtm/objc2) |
 | block2 | 0.6.2 | MIT | [source](https://github.com/madsmtm/objc2) |
 | blocking | 1.7.0 | Apache-2.0 OR MIT | [source](https://github.com/smol-rs/blocking) |
+| bstr | 1.14.0 | MIT OR Apache-2.0 | [source](https://github.com/BurntSushi/bstr) |
 | bumpalo | 3.20.3 | MIT OR Apache-2.0 | [source](https://github.com/fitzgen/bumpalo) |
 | bytemuck | 1.25.2 | Zlib OR Apache-2.0 OR MIT | [source](https://github.com/Lokathor/bytemuck) |
 | bytemuck_derive | 1.12.1 | Zlib OR Apache-2.0 OR MIT | [source](https://github.com/Lokathor/bytemuck) |
@@ -289,9 +290,11 @@ SDK and carries that package's own license, not the crate's MIT license.
 | litrs | 1.0.0 | MIT OR Apache-2.0 | [source](https://github.com/LukasKalbertodt/litrs) |
 | lock_api | 0.4.14 | MIT OR Apache-2.0 | [source](https://github.com/Amanieu/parking_lot) |
 | log | 0.4.34 | MIT OR Apache-2.0 | [source](https://github.com/rust-lang/log) |
+| luau0-src | 0.24 | MIT | [source](https://github.com/mlua-rs/luau-src-rs) |
 | mach2 | 0.4.3 | BSD-2-Clause OR MIT OR Apache-2.0 | [source](https://github.com/JohnTitor/mach2) |
 | malloc_buf | 0.0.6 | MIT | [source](https://github.com/SSheldon/malloc_buf) |
 | matchers | 0.2.0 | MIT | [source](https://github.com/hawkw/matchers) |
+| maybe-dangling | 0.1.2 | Zlib OR MIT OR Apache-2.0 | [source](https://github.com/danielhenrymantilla/maybe-dangling.rs) |
 | md-5 | 0.10.6 | MIT OR Apache-2.0 | [source](https://github.com/RustCrypto/hashes) |
 | memchr | 2.8.3 | Unlicense OR MIT | [source](https://github.com/BurntSushi/memchr) |
 | memmap2 | 0.9.11 | MIT OR Apache-2.0 | [source](https://github.com/RazrFalcon/memmap2-rs) |
@@ -300,6 +303,8 @@ SDK and carries that package's own license, not the crate's MIT license.
 | miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 | [source](https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide) |
 | miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 | [source](https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide) |
 | mio | 1.2.4 | MIT | [source](https://github.com/tokio-rs/mio) |
+| mlua | 0.12.3 | MIT | [source](https://github.com/mlua-rs/mlua) |
+| mlua-sys | 0.14.0 | MIT | [source](https://github.com/mlua-rs/mlua) |
 | moxcms | 0.8.1 | BSD-3-Clause OR Apache-2.0 | [source](https://github.com/awxkee/moxcms.git) |
 | naga | 27.0.3 | MIT OR Apache-2.0 | [source](https://github.com/gfx-rs/wgpu) |
 | naga_oil | 0.20.0 | MIT OR Apache-2.0 | [source](https://github.com/bevyengine/naga_oil/) |
@@ -349,6 +354,7 @@ SDK and carries that package's own license, not the crate's MIT license.
 | openssl-probe | 0.2.1 | MIT OR Apache-2.0 | [source](https://github.com/rustls/openssl-probe) |
 | openssl-sys | 0.9.117 | MIT | [source](https://github.com/rust-openssl/rust-openssl) |
 | orbclient | 0.3.55 | MIT | [source](https://gitlab.redox-os.org/redox-os/orbclient) |
+| ordered-float | 2.10.1 | MIT | [source](https://github.com/reem/rust-ordered-float) |
 | ordered-float | 5.5.0 | MIT | [source](https://github.com/reem/rust-ordered-float) |
 | owned_ttf_parser | 0.25.1 | Apache-2.0 | [source](https://github.com/alexheretic/owned-ttf-parser) |
 | parking | 2.2.1 | Apache-2.0 OR MIT | [source](https://github.com/smol-rs/parking) |
@@ -420,6 +426,7 @@ SDK and carries that package's own license, not the crate's MIT license.
 | semver | 1.0.28 | MIT OR Apache-2.0 | [source](https://github.com/dtolnay/semver) |
 | send_wrapper | 0.6.0 | MIT/Apache-2.0 | [source](https://github.com/thk1/send_wrapper) |
 | serde | 1.0.229 | MIT OR Apache-2.0 | [source](https://github.com/serde-rs/serde) |
+| serde-value | 0.7.0 | MIT | [source](https://github.com/arcnmx/serde-value) |
 | serde_core | 1.0.229 | MIT OR Apache-2.0 | [source](https://github.com/serde-rs/serde) |
 | serde_derive | 1.0.229 | MIT OR Apache-2.0 | [source](https://github.com/serde-rs/serde) |
 | sharded-slab | 0.1.7 | MIT | [source](https://github.com/hawkw/sharded-slab) |

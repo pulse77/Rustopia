@@ -5,8 +5,11 @@
 //! (`avatar::controls::Controls`, `diagnostics::InteractionTuning`, `LinkConditions`) and
 //! offers neutral hooks (traffic log, journal, corrections, camera focus); the runtime
 //! wires this menu to them. The menu runs against any game server, live or private.
+mod api;
 pub mod automation;
 pub mod keys;
+#[cfg(feature = "lua")]
+pub mod lua;
 pub mod netdebug;
 pub mod overlay;
 pub mod pathfind;
@@ -107,8 +110,19 @@ pub struct ModMenu {
     pub settings: ModSettings,
     open: bool,
     tab: Tab,
-    scroll: [f32; 7],
-    content: [f32; 7],
+    scroll: [f32; Tab::COUNT],
+    content: [f32; Tab::COUNT],
+    /// Section heights of the last frame, which decide the columns of the next one.
+    sections: [Vec<f32>; Tab::COUNT],
+    /// The panel as last drawn, and the canvas size then.
+    rect: Rect,
+    screen: [f32; 2],
+    /// Dragged border or corner, with the panel and pointer at the start.
+    resize: Option<([i8; 2], Rect, [f32; 2])>,
+    /// Scroll bar track (top, height), thumb height, and where the thumb is held.
+    scroll_track: [f32; 3],
+    drag_scroll: Option<f32>,
+    title_pressed: f32,
     hits: Vec<ui::Hit>,
     hover: Option<Widget>,
     focus: Option<FieldId>,
@@ -119,7 +133,17 @@ pub struct ModMenu {
     area_drag: Option<[i32; 2]>,
     held: [bool; 4],
     route: Route,
+    /// Counts started routes, so a script can tell its own route from a later one.
+    route_id: u32,
+    /// How the last route ended: arrived, closest, cancelled, or why it failed.
+    route_end: String,
+    /// The walk planner could only get near the target.
+    route_partial: bool,
+    /// What the Lua tab shows and asks for.
+    #[cfg(feature = "lua")]
+    pub lua: lua::Panel,
     auto: automation::Automation,
+    password: automation::PasswordGuesser,
     recorder: automation::Recorder,
     found: Vec<[i32; 2]>,
     traffic_paused: Option<Vec<String>>,
@@ -176,8 +200,15 @@ impl ModMenu {
             settings,
             open: false,
             tab: Tab::Movement,
-            scroll: [0.; 7],
-            content: [0.; 7],
+            scroll: [0.; Tab::COUNT],
+            content: [0.; Tab::COUNT],
+            sections: Default::default(),
+            rect: Rect { x: 0., y: 0., w: 0., h: 0. },
+            screen: [0.; 2],
+            resize: None,
+            scroll_track: [0.; 3],
+            drag_scroll: None,
+            title_pressed: -1.,
             hits: Vec::new(),
             hover: None,
             focus: None,
@@ -188,7 +219,13 @@ impl ModMenu {
             area_drag: None,
             held: [false; 4],
             route: Route::default(),
+            route_id: 0,
+            route_end: String::new(),
+            route_partial: false,
+            #[cfg(feature = "lua")]
+            lua: Default::default(),
             auto: Default::default(),
+            password: Default::default(),
             recorder: Default::default(),
             found: Vec::new(),
             traffic_paused: None,
@@ -358,7 +395,10 @@ impl ModMenu {
                             FieldId::Raw => Some(Cmd::SendRaw),
                             FieldId::Inject => Some(Cmd::Inject),
                             FieldId::TracePath => Some(Cmd::TraceLoad),
+                            FieldId::PasswordFrom | FieldId::PasswordTo => Some(Cmd::PasswordToggle),
                             FieldId::Filter => None,
+                            #[cfg(feature = "lua")]
+                            FieldId::LuaLine => Some(Cmd::LuaLine),
                         };
                         if let Some(cmd) = cmd {
                             self.run(cmd, connection.as_deref_mut());
@@ -376,6 +416,8 @@ impl ModMenu {
                     continue;
                 }
                 let name = keys::name(*key);
+                #[cfg(feature = "lua")]
+                self.lua.keys.push(name.clone());
                 let binds: Vec<Bind> =
                     self.settings.binds.iter().filter(|(_, k)| *k == name).map(|(b, _)| *b).collect();
                 for bind in binds {
@@ -401,6 +443,10 @@ impl ModMenu {
         // Pointer over the panel.
         let over = self.open && f.cursor.and_then(|p| self.widget_at(p)).is_some();
         self.hover = if self.open { f.cursor.and_then(|p| self.widget_at(p)) } else { None };
+        if let Some((edge, ..)) = self.resize {
+            // Keep the border lit while the pointer runs ahead of it.
+            self.hover = Some(Widget::Resize(edge));
+        }
         if over && f.wheel != 0. {
             let i = self.tab.index();
             self.scroll[i] = (self.scroll[i] - f.wheel * 44.).clamp(0., self.content[i].max(0.));
@@ -410,6 +456,22 @@ impl ModMenu {
             if f.left_down {
                 if let Some(offset) = self.drag_panel {
                     self.settings.panel = [(p[0] - offset[0]).max(0.), (p[1] - offset[1]).max(0.)];
+                }
+                if let Some((edge, from, start)) = self.resize {
+                    let r = ui::resized(from, edge, [p[0] - start[0], p[1] - start[1]], self.screen);
+                    if edge[0] != 0 {
+                        self.settings.panel[0] = r.x;
+                        self.settings.panel_size[0] = r.w;
+                    }
+                    if edge[1] != 0 {
+                        self.settings.panel_size[1] = r.h;
+                    }
+                }
+                if let Some(grab) = self.drag_scroll {
+                    let [top, track, thumb] = self.scroll_track;
+                    let i = self.tab.index();
+                    let along = (p[1] - grab - top) / (track - thumb).max(1.);
+                    self.scroll[i] = along.clamp(0., 1.) * self.content[i];
                 }
                 if let Some((knob, track)) = self.drag_knob {
                     let spec = knob.spec();
@@ -428,8 +490,11 @@ impl ModMenu {
             }
         }
         if f.left_released || !f.left_down {
-            self.drag_panel = None;
+            if self.drag_panel.take().is_some() | self.resize.take().is_some() {
+                self.save();
+            }
             self.drag_knob = None;
+            self.drag_scroll = None;
         }
         // World gestures: Ctrl+click routes, Shift+click teleports, Alt+drag marks the farm area.
         if !over
@@ -468,7 +533,25 @@ impl ModMenu {
 
     fn press(&mut self, widget: Option<Widget>, p: [f32; 2], connection: Option<&mut Connection>) {
         match widget {
-            Some(Widget::Title) => self.drag_panel = Some([p[0] - self.settings.panel[0], p[1] - self.settings.panel[1]]),
+            Some(Widget::Title) => {
+                // A double click folds the panel to its title bar and back.
+                if self.time - self.title_pressed < 0.35 {
+                    self.title_pressed = -1.;
+                    self.run(Cmd::Collapse, connection);
+                } else {
+                    self.title_pressed = self.time;
+                    self.drag_panel = Some([p[0] - self.rect.x, p[1] - self.rect.y]);
+                }
+            }
+            Some(Widget::Resize(edge)) => self.resize = Some((edge, self.rect, p)),
+            Some(Widget::ScrollBar) => {
+                let [top, track, thumb] = self.scroll_track;
+                let i = self.tab.index();
+                let at = top + self.scroll[i] / self.content[i].max(1.) * (track - thumb);
+                // A press beside the thumb brings its middle to the pointer.
+                let inside = p[1] >= at && p[1] < at + thumb;
+                self.drag_scroll = Some(if inside { p[1] - at } else { thumb * 0.5 });
+            }
             Some(Widget::Tab(tab)) => {
                 self.tab = tab;
                 self.focus = None;
@@ -524,11 +607,30 @@ impl ModMenu {
     }
 
     fn cancel_route(&mut self) {
+        self.end_route("cancelled");
+    }
+
+    fn end_route(&mut self, result: impl Into<String>) {
+        if self.route.active() {
+            self.route_end = result.into();
+        }
         self.route = Route::default();
     }
 
+    fn arrive(&mut self) {
+        self.say("Arrived.");
+        self.end_route(if self.route_partial { "closest" } else { "arrived" });
+    }
+
     fn start_route(&mut self, connection: &mut Connection, target: [i32; 2]) {
-        self.route = Route { target: Some(target), mode: self.settings.path_mode, ..Route::default() };
+        self.start_route_as(connection, target, self.settings.path_mode);
+    }
+
+    fn start_route_as(&mut self, connection: &mut Connection, target: [i32; 2], mode: PathMode) {
+        self.route = Route { target: Some(target), mode, ..Route::default() };
+        self.route_id = self.route_id.wrapping_add(1);
+        self.route_end.clear();
+        self.route_partial = false;
         self.plan_route(connection);
     }
 
@@ -556,7 +658,7 @@ impl ModMenu {
                     }
                     Err(e) => {
                         self.say(e);
-                        self.cancel_route();
+                        self.end_route(self.status.clone());
                     }
                 }
             }
@@ -580,6 +682,11 @@ impl ModMenu {
         let now = connection.as_ref().map_or(Duration::ZERO, |c| c.clock());
         match cmd {
             Cmd::Close => self.open = false,
+            Cmd::Collapse => {
+                self.settings.panel_collapsed = !self.settings.panel_collapsed;
+                self.focus = None;
+                self.save();
+            }
             Cmd::CyclePathMode => {
                 self.settings.path_mode = match self.settings.path_mode {
                     PathMode::Fly => PathMode::Walk,
@@ -662,6 +769,44 @@ impl ModMenu {
                 self.paused = false;
                 self.say("All mods reset.");
             }
+            #[cfg(feature = "lua")]
+            Cmd::LuaToggle(i) => {
+                if let Some(row) = self.lua.rows.get(i) {
+                    let request =
+                        if row.running { lua::Request::Stop(row.file.clone()) } else { lua::Request::Run(row.file.clone()) };
+                    self.lua.requests.push(request);
+                }
+            }
+            #[cfg(feature = "lua")]
+            Cmd::LuaAuto(i) => {
+                if let Some(file) = self.lua.rows.get(i).map(|row| row.file.clone()) {
+                    if !self.settings.lua_autorun.remove(&file) {
+                        self.settings.lua_autorun.insert(file);
+                    }
+                    self.save();
+                }
+            }
+            #[cfg(feature = "lua")]
+            Cmd::LuaLine => {
+                let line = self.fields.remove(&FieldId::LuaLine).unwrap_or_default();
+                if !line.trim().is_empty() {
+                    self.lua.requests.push(lua::Request::Line(line));
+                }
+            }
+            #[cfg(feature = "lua")]
+            Cmd::LuaEdit(i) => {
+                if let Some(row) = self.lua.rows.get(i) {
+                    self.lua.requests.push(lua::Request::Edit(row.file.clone()));
+                }
+            }
+            #[cfg(feature = "lua")]
+            Cmd::LuaNew => self.lua.requests.push(lua::Request::New),
+            #[cfg(feature = "lua")]
+            Cmd::LuaStopAll => self.lua.requests.push(lua::Request::StopAll),
+            #[cfg(feature = "lua")]
+            Cmd::LuaFolder => self.lua.requests.push(lua::Request::OpenFolder),
+            #[cfg(feature = "lua")]
+            Cmd::LuaClear => self.lua.requests.push(lua::Request::ClearLog),
             _ => {}
         }
         let Some(c) = connection.as_deref_mut() else { return };
@@ -790,6 +935,35 @@ impl ModMenu {
                 {
                     Ok(()) => self.say("Injected."),
                     Err(e) => self.say(format!("Inject failed: {e}")),
+                }
+            }
+            Cmd::PasswordToggle => {
+                if self.password.active {
+                    self.password.stop();
+                    self.say("Password guesser stopped.");
+                } else {
+                    let Some(dialog) = c.session.dialog.as_ref() else {
+                        self.say("Open a Password Door first.");
+                        return;
+                    };
+                    if dialog.name != "password_reply" {
+                        self.say("The open dialog isn't a password door.");
+                        return;
+                    }
+                    let tile = dialog.embedded_value("tilex").and_then(|v| v.parse().ok()).zip(
+                        dialog.embedded_value("tiley").and_then(|v| v.parse().ok()),
+                    );
+                    let Some((x, y)) = tile else {
+                        self.say("The password door has no tile position.");
+                        return;
+                    };
+                    let from: u32 = self.field(FieldId::PasswordFrom).trim().parse().unwrap_or(1);
+                    let to: u32 = self.field(FieldId::PasswordTo).trim().parse().unwrap_or(9999);
+                    if from > to {
+                        self.say("The minimum is greater than the maximum.");
+                        return;
+                    }
+                    self.password.start([x, y], from, to);
                 }
             }
             Cmd::CorrectionsClear => c.session.corrections.clear(),
@@ -955,6 +1129,8 @@ impl ModMenu {
                 self.start_route(connection, tile);
             }
         }
+        // Password Door brute-force.
+        self.password.tick(connection, dt);
         self.apply(connection, controls);
         Some((input, dt))
     }
@@ -976,7 +1152,7 @@ impl ModMenu {
             self.route.replans += 1;
             if self.route.replans > 3 {
                 self.say("Route blocked; giving up.");
-                self.cancel_route();
+                self.end_route("blocked");
                 return None;
             }
             self.plan_route(connection);
@@ -993,8 +1169,7 @@ impl ModMenu {
                 match self.route.points.first() {
                     Some(next) => Some(RouteControl::Fly(pathfind::steer(position, *next, self.settings.path_speed, dt))),
                     None => {
-                        self.say("Arrived.");
-                        self.cancel_route();
+                        self.arrive();
                         Some(RouteControl::Fly([0., 0.]))
                     }
                 }
@@ -1009,6 +1184,7 @@ impl ModMenu {
                     match result {
                         Some(Ok(path)) => {
                             let reached = path.last().map(|p| p.1);
+                            self.route_partial = reached.is_some() && reached != self.route.target;
                             self.say(match reached {
                                 Some(k) if Some(k) == self.route.target => format!("Walking: {} moves.", path.len()),
                                 _ => format!("Walking as close as possible: {} moves.", path.len()),
@@ -1019,7 +1195,7 @@ impl ModMenu {
                         }
                         Some(Err(e)) => {
                             self.say(e);
-                            self.cancel_route();
+                            self.end_route(self.status.clone());
                         }
                         None => {
                             self.route.progress_at = self.time;
@@ -1029,8 +1205,7 @@ impl ModMenu {
                 }
                 let exec = self.route.walk.as_mut()?;
                 let Some((mv, expected)) = exec.path.get(exec.index).copied() else {
-                    self.say("Arrived.");
-                    self.cancel_route();
+                    self.arrive();
                     return None;
                 };
                 let input = mv.input(exec.t, exec.t == 0.);
@@ -1046,7 +1221,7 @@ impl ModMenu {
                         self.route.replans += 1;
                         if self.route.replans > 5 {
                             self.say("Lost the route; giving up.");
-                            self.cancel_route();
+                            self.end_route("blocked");
                             return None;
                         }
                         self.plan_route(connection);
@@ -1190,23 +1365,28 @@ impl ModMenu {
         if !self.open {
             return;
         }
-        let size = [480.0f32.min(c.width as f32 - 8.), (c.height as f32 - self.settings.panel[1] - 12.).clamp(200., 720.)];
-        let at = [
-            self.settings.panel[0].min(c.width as f32 - size[0]).max(0.),
-            self.settings.panel[1].min(c.height as f32 - 60.).max(0.),
-        ];
-        self.settings.panel = at;
+        // The wanted place and size stay in the settings; a small window only limits what is shown.
+        self.screen = [c.width as f32, c.height as f32];
+        let ([want_x, want_y], [want_w, want_h]) = (self.settings.panel, self.settings.panel_size);
+        let collapsed = self.settings.panel_collapsed;
+        let y = want_y.min(self.screen[1] - 60.).max(0.);
+        let w = want_w.min(self.screen[0] - 8.).max(ui::MIN_SIZE[0]);
+        let h = if collapsed { ui::BAR } else { want_h.min(self.screen[1] - y - 8.).max(ui::MIN_SIZE[1]) };
+        let panel = Rect { x: want_x.min(self.screen[0] - w).max(0.), y, w, h };
+        self.rect = panel;
         let mut hits = std::mem::take(&mut self.hits);
         let title = "Admin menu";
-        let body = ui::frame(c, res, &mut hits, at, size, self.tab, self.hover, title);
+        let Some(body) = ui::frame(c, res, &mut hits, panel, collapsed, self.tab, self.hover, title) else {
+            self.hits = hits;
+            return;
+        };
         let i = self.tab.index();
         let previous_clip = c.clip;
         c.clip = Some(body);
-        let mut p = ui::Painter { c, res, hits: &mut hits, x: body.x, y: body.y - self.scroll[i], w: body.w, clip: body, hover: self.hover };
-        let start = p.y;
+        let mut p = ui::Painter::new(c, res, &mut hits, body, self.scroll[i], self.hover, &self.sections[i]);
         self.draw_tab(&mut p, connection);
-        let height = p.y - start;
-        drop(p);
+        let (sections, height) = p.finish();
+        self.sections[i] = sections;
         c.clip = previous_clip;
         self.content[i] = (height - body.h + 10.).max(0.);
         self.scroll[i] = self.scroll[i].min(self.content[i]);
@@ -1214,8 +1394,13 @@ impl ModMenu {
             let track = body.h;
             let thumb = (body.h / (height + 1.) * track).clamp(20., track);
             let y = body.y + self.scroll[i] / self.content[i] * (track - thumb);
-            c.rect(Rect { x: body.x + body.w + 3., y, w: 4., h: thumb }, [120, 150, 200, 180]);
+            let lit = self.hover == Some(Widget::ScrollBar) || self.drag_scroll.is_some();
+            let bar = Rect { x: body.x + body.w + 2., y, w: 5., h: thumb };
+            c.rect(bar, if lit { ui::ACCENT } else { [120, 150, 200, 180] });
+            self.scroll_track = [body.y, track, thumb];
+            hits.push(ui::Hit { rect: Rect { x: body.x + body.w, y: body.y, w: 7., h: track }, widget: Widget::ScrollBar });
         }
+        ui::resize_handles(c, &mut hits, panel, self.hover);
         self.hits = hits;
     }
 
@@ -1428,6 +1613,14 @@ impl ModMenu {
                 p.line(netdebug::RAW_HELP, ui::DIM);
                 p.field(FieldId::Raw, &self.field(FieldId::Raw), "command, Enter sends", self.focus == Some(FieldId::Raw), blink);
                 p.buttons(&[(Cmd::SendRaw, "Send")]);
+                p.heading("Password Door guesser");
+                p.line("Open a Password Door, then set a range and start. Reopens the door and submits each number in turn.", ui::DIM);
+                p.field(FieldId::PasswordFrom, &self.field(FieldId::PasswordFrom), "min (1)", self.focus == Some(FieldId::PasswordFrom), blink);
+                p.field(FieldId::PasswordTo, &self.field(FieldId::PasswordTo), "max (9999)", self.focus == Some(FieldId::PasswordTo), blink);
+                p.buttons(&[(Cmd::PasswordToggle, if self.password.active { "Stop" } else { "Start" })]);
+                if !self.password.status.is_empty() {
+                    p.line(&self.password.status.clone(), if self.password.active { ui::ON } else { ui::TEXT });
+                }
                 p.heading("Inject fake incoming packet (local only)");
                 p.line(netdebug::INJECT_HELP, ui::DIM);
                 p.field(FieldId::Inject, &self.field(FieldId::Inject), "e.g. call OnConsoleMessage \"hi\"", self.focus == Some(FieldId::Inject), blink);
@@ -1498,6 +1691,33 @@ impl ModMenu {
                 p.buttons(&[(Cmd::PresetLoad(1), "Load 1"), (Cmd::PresetLoad(2), "Load 2"), (Cmd::PresetLoad(3), "Load 3"), (Cmd::ResetAll, "Reset everything")]);
                 p.line(&format!("Settings file: {}", settings_path(None).display()), ui::DIM);
             }
+            #[cfg(feature = "lua")]
+            Tab::Lua => {
+                p.heading("Scripts");
+                if !self.lua.allowed {
+                    p.line("Actions need a private or local server. Reading works anywhere.", ui::WARN);
+                }
+                if self.lua.rows.is_empty() {
+                    p.line("No scripts yet. Put .lua or .luau files in the scripts folder.", ui::DIM);
+                }
+                for (i, row) in self.lua.rows.iter().enumerate() {
+                    let color = match (row.running, row.failed) {
+                        (true, _) => ui::ON,
+                        (_, true) => ui::BAD,
+                        _ => ui::TEXT,
+                    };
+                    let auto = if self.settings.lua_autorun.contains(&row.file) { "Auto: on" } else { "Auto: off" };
+                    let run = if row.running { "Stop" } else { "Run" };
+                    p.item(&row.file, color, &[(Cmd::LuaToggle(i), run), (Cmd::LuaEdit(i), "Edit"), (Cmd::LuaAuto(i), auto)]);
+                }
+                p.buttons(&[(Cmd::LuaNew, "New script"), (Cmd::LuaStopAll, "Stop all"), (Cmd::LuaFolder, "Open folder"), (Cmd::LuaClear, "Clear log")]);
+                p.heading("Console");
+                p.field(FieldId::LuaLine, &self.field(FieldId::LuaLine), "one line of Lua, Enter to run", self.focus == Some(FieldId::LuaLine), blink);
+                p.heading("Log (newest first)");
+                for line in self.lua.log.iter().rev().take(200) {
+                    p.line(&line.text, if line.error { ui::BAD } else { ui::TEXT });
+                }
+            }
         }
         p.gap(8.);
     }
@@ -1564,12 +1784,27 @@ mod render_tests {
         let mut menu = ModMenu::load();
         menu.settings = ModSettings::default();
         menu.open = true;
-        for (i, tab) in Tab::ALL.into_iter().enumerate() {
-            menu.tab = tab;
-            let mut canvas = Canvas::new(1280, 900);
-            canvas.rect(Rect { x: 0., y: 0., w: 1280., h: 900. }, [60, 110, 160, 255]);
-            menu.draw_panel(&mut canvas, &res, None, true);
-            canvas.write_png(&out.join(format!("panel-{i}-{tab:?}.png"))).unwrap();
+        #[cfg(feature = "lua")]
+        {
+            let row = |file: &str, running, failed| lua::Row { file: file.into(), running, failed };
+            menu.lua.rows = vec![row("example_walk.luau", true, false), row("farm.luau", false, true), row("tour.luau", false, false)];
+            menu.lua.log = vec![
+                lua::Line { text: "[example_walk.luau] Walk to 12 20 done".into(), error: false },
+                lua::Line { text: "[farm.luau] farm.luau:3: attempt to index nil".into(), error: true },
+            ];
+        }
+        for (name, size) in [("", [480., 720.]), ("-wide", [1000., 600.]), ("-narrow", [270., 500.])] {
+            menu.settings.panel_size = size;
+            for (i, tab) in Tab::ALL.into_iter().enumerate() {
+                menu.tab = tab;
+                let mut canvas = Canvas::new(1280, 900);
+                // The second frame has the section heights that decide the columns.
+                for _ in 0..2 {
+                    canvas.rect(Rect { x: 0., y: 0., w: 1280., h: 900. }, [60, 110, 160, 255]);
+                    menu.draw_panel(&mut canvas, &res, None, true);
+                }
+                canvas.write_png(&out.join(format!("panel-{i}-{tab:?}{name}.png"))).unwrap();
+            }
         }
     }
 }

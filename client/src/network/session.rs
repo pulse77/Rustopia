@@ -301,6 +301,8 @@ pub struct Session {
     pub view: Option<[f32; 4]>,
     /// When set, local game actions are recorded here.
     pub journal: Option<super::diagnostics::Journal>,
+    /// When set, console lines, server calls and packets are queued here for scripts.
+    pub events: Option<super::diagnostics::EventQueue>,
     /// Recent server corrections of the local avatar's position.
     pub corrections: VecDeque<super::diagnostics::Correction>,
     /// 5.63 server messages kept or handled by `server_calls` (registry, packet types
@@ -446,6 +448,7 @@ impl Session {
             reach_bonus: [0.; 2],
             view: None,
             journal: None,
+            events: None,
             corrections: VecDeque::new(),
             server: Default::default(),
         })
@@ -453,6 +456,23 @@ impl Session {
     /// Queues an application packet as is.
     pub fn queue_raw(&mut self, bytes: Vec<u8>, reliable: bool) {
         self.outgoing.push_movement(bytes, reliable);
+    }
+    /// Past the login, so nothing exchanged from here on is part of the sign-in.
+    fn observable(&self) -> bool {
+        matches!(
+            self.state,
+            State::AwaitWorldSelect | State::WorldSelectReady | State::JoiningWorld | State::WorldLoaded
+        )
+    }
+    /// Shows a packet to scripts, unless it could carry credentials.
+    pub(super) fn observe_packet(&mut self, outbound: bool, bytes: &[u8]) {
+        if self.events.is_none() || !self.observable() || super::diagnostics::private_packet(bytes) {
+            return;
+        }
+        if let Some(events) = &mut self.events {
+            let bytes = bytes[..bytes.len().min(64 * 1024)].to_vec();
+            events.push(super::diagnostics::SessionEvent::Packet { outbound, bytes });
+        }
     }
     fn record(&mut self, at: Duration, action: super::diagnostics::GameAction) {
         if let Some(journal) = &mut self.journal {
@@ -1774,6 +1794,13 @@ impl Session {
         let Some(Variant::String(name)) = &slots[0] else {
             return Err("callback name must be a string in slot zero".into());
         };
+        if self.events.is_some() && self.observable() && !super::diagnostics::private_callback(name) {
+            let last = slots.iter().rposition(Option::is_some).map_or(0, |i| i + 1);
+            let slots = slots[..last].iter().map(|s| s.clone().unwrap_or(Variant::Int(0))).collect();
+            if let Some(events) = &mut self.events {
+                events.push(super::diagnostics::SessionEvent::Callback { net_id, slots });
+            }
+        }
         if self.state == State::AwaitAcceptance
             && matches!(name.as_slice(), b"OnTextOverlay" | b"OnAddNotification")
         {
