@@ -3,7 +3,7 @@
 -- definition files.
 --
 -- Actions return true (or whether the client sent something) and otherwise nil or false
--- plus the reason. They work only on a private or local server. Reads work anywhere.
+-- plus the reason.
 -- Tile coordinates start at 0,0 in the top left corner.
 
 type Tile = { x: number, y: number, fg: number, bg: number, flags: number, parent: number }
@@ -36,7 +36,7 @@ type Offer = { items: { { item: number, amount: number } }, locked: boolean, acc
 type Trade = { partner: number, name: string, mine: Offer, theirs: Offer }
 type Packet = { type: number?, subtype: number?, value: number?, x: number?, y: number?, tile_x: number?, tile_y: number?, reliable: boolean? }
 type Waypoint = { name: string, tile_x: number, tile_y: number }
-type NetStatus = { connected: boolean, allowed: boolean, state: string? }
+type NetStatus = { connected: boolean, state: string? }
 
 -- Pauses this task and returns the seconds that passed. Without a number it waits one frame.
 declare function wait(seconds: number?): number

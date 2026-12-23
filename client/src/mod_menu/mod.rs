@@ -1130,7 +1130,7 @@ impl ModMenu {
             }
         }
         // Password Door brute-force.
-        self.password.tick(connection, dt);
+        self.password.tick(connection, dt, self.settings.guess_rate.max(0.));
         self.apply(connection, controls);
         Some((input, dt))
     }
@@ -1617,6 +1617,7 @@ impl ModMenu {
                 p.line("Open a Password Door, then set a range and start. Reopens the door and submits each number in turn.", ui::DIM);
                 p.field(FieldId::PasswordFrom, &self.field(FieldId::PasswordFrom), "min (1)", self.focus == Some(FieldId::PasswordFrom), blink);
                 p.field(FieldId::PasswordTo, &self.field(FieldId::PasswordTo), "max (9999)", self.focus == Some(FieldId::PasswordTo), blink);
+                p.slider(Knob::GuessRate, self.settings.guess_rate, 0.3);
                 p.buttons(&[(Cmd::PasswordToggle, if self.password.active { "Stop" } else { "Start" })]);
                 if !self.password.status.is_empty() {
                     p.line(&self.password.status.clone(), if self.password.active { ui::ON } else { ui::TEXT });
@@ -1694,9 +1695,6 @@ impl ModMenu {
             #[cfg(feature = "lua")]
             Tab::Lua => {
                 p.heading("Scripts");
-                if !self.lua.allowed {
-                    p.line("Actions need a private or local server. Reading works anywhere.", ui::WARN);
-                }
                 if self.lua.rows.is_empty() {
                     p.line("No scripts yet. Put .lua or .luau files in the scripts folder.", ui::DIM);
                 }
@@ -1748,7 +1746,9 @@ mod tests {
     #[test]
     fn knobs_round_trip_and_clamp() {
         let mut s = ModSettings::default();
-        for knob in Knob::PHYSICS.into_iter().chain([Knob::FlySpeed, Knob::Latency, Knob::Jitter, Knob::Loss, Knob::TimeScale]) {
+        for knob in
+            Knob::PHYSICS.into_iter().chain([Knob::FlySpeed, Knob::Latency, Knob::Jitter, Knob::Loss, Knob::TimeScale, Knob::GuessRate])
+        {
             let spec = knob.spec();
             s.set_knob(knob, spec.max + 1000.);
             assert_eq!(s.knob(knob), spec.max, "{knob:?}");

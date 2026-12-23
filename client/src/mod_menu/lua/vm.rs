@@ -3,7 +3,7 @@
 //! A script's code runs in coroutines. `wait(seconds)` yields the wake-up delay and the
 //! scheduler resumes the coroutine once it has passed. The game is reachable only while a
 //! tick runs: `bridge.call` is a scoped function that borrows the host and expires with it.
-use super::{Event, Host, Log, Undo, allowed_command, module_source};
+use super::{Event, Host, Log, Undo, module_source, script_command};
 use mlua::chunk::ChunkMode;
 use mlua::serde::SerializeOptions;
 use mlua::{Function, Lua, LuaSerdeExt, MultiValue, Table, Thread, Value as LuaValue, VmState};
@@ -36,7 +36,7 @@ struct Shared {
     next_handler: Cell<u32>,
     deadline: Cell<Option<Instant>>,
     undo: RefCell<Undo>,
-    /// Commands already reported as private-server only.
+    /// Commands already reported as unknown.
     refused: RefCell<BTreeSet<String>>,
 }
 
@@ -211,11 +211,6 @@ impl Vm {
 
     /// Delivers events and resumes every task that is due. The first error ends the tick.
     pub fn tick(&mut self, host: &mut dyn Host, now: f64, events: &[Event]) -> Result<(), String> {
-        if !host.allowed() && self.shared.undo.borrow().moved {
-            // The server changed under a moving script: let go of the keys and the route.
-            self.shared.undo.borrow_mut().moved = false;
-            host.release(&Undo { moved: true, ..Undo::default() });
-        }
         self.queue(events).map_err(|e| e.to_string())?;
         if self.tasks.len() > MAX_TASKS {
             self.tasks.clear();
@@ -310,10 +305,10 @@ fn show(lua: &Lua, value: &LuaValue) -> String {
     value.to_string().unwrap_or_else(|_| value.type_name().to_string())
 }
 
-/// Runs one command for a script: the gate, the call, then the undo record.
+/// Runs one command for a script: the check, the call, then the undo record.
 fn dispatch(host: &mut dyn Host, shared: &Shared, log: &Log, source: &str, request: &Value) -> Result<Value, String> {
     let cmd = request["cmd"].as_str().unwrap_or_default();
-    if let Err(error) = allowed_command(cmd, host.allowed()) {
+    if let Err(error) = script_command(cmd) {
         if shared.refused.borrow_mut().insert(cmd.to_string()) {
             log.push(source, &format!("{cmd}: {error}"), true);
         }

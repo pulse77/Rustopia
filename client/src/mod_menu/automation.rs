@@ -204,8 +204,10 @@ impl PasswordGuesser {
     }
     /// One step towards the range: fills and submits an open `password_reply` dialog, or
     /// reactivates the door tile to reopen it after a wrong guess. Stops on exhaustion, an
-    /// unrelated dialog, or a session error (the door too far away, for one).
-    pub fn tick(&mut self, connection: &mut Connection, dt: f32) {
+    /// unrelated dialog, or a session error (the door too far away, for one). `rate` is the
+    /// minimum seconds between steps; 0 runs as fast as the client ticks (the frame rate caps
+    /// the actual packet rate).
+    pub fn tick(&mut self, connection: &mut Connection, dt: f32, rate: f32) {
         if !self.active {
             return;
         }
@@ -228,10 +230,10 @@ impl PasswordGuesser {
                 session.close_dialog(true);
                 self.status = format!("Trying {guess}.");
                 self.next += 1;
-                self.cooldown = 0.3;
+                self.cooldown = rate;
             }
             Step::Reactivate => match session.activate_tile(self.tile) {
-                Ok(_) => self.cooldown = 0.3,
+                Ok(_) => self.cooldown = rate,
                 Err(e) => {
                     self.status = e;
                     self.active = false;

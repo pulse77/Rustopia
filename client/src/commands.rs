@@ -14,26 +14,6 @@ pub(super) type Mods = crate::mod_menu::ModMenu;
 #[cfg(not(feature = "mod-menu"))]
 pub(super) type Mods = ();
 
-pub(crate) const PRIVATE_ONLY: &str = "private server only";
-
-/// Commands added for scripts that act on the game. They run only on a private or local
-/// server, whoever sends them. The older `--control` commands keep working everywhere;
-/// the Lua executor gates those itself.
-const PRIVATE_COMMANDS: &[&str] = &[
-    "hud", "set_skin", "wrench_player", "collect", "dialog_set", "dialog_check", "dialog_click",
-    "dialog_submit", "dialog_close", "net_text", "net_raw", "net_packet", "net_inject", "teleport",
-    "route_start", "mod_set", "knob_set", "farm", "waypoint_add", "waypoint_remove", "recorder",
-];
-
-fn private(live: bool, endpoint: Option<std::net::SocketAddr>) -> bool {
-    !live && endpoint.is_some_and(crate::network::is_private_endpoint)
-}
-
-/// Connected to a loopback or LAN server, outside Live mode.
-pub(super) fn allowed(client: &Client) -> bool {
-    private(client.live, client.connection.as_ref().map(|c| c.endpoint()))
-}
-
 /// Handles the commands only `--control` offers, then the shared ones.
 /// `Ok(None)` means the client is quitting.
 pub(super) fn control_command(
@@ -90,9 +70,6 @@ pub(super) fn run(
     let item_id = |key: &str| u16::try_from(int(key)?).map_err(|_| format!("{key} is not an item ID"));
     let seconds = request["seconds"].as_f64().unwrap_or(0.5).clamp(0.05, 10.) as f32;
     let cmd = text("cmd")?;
-    if PRIVATE_COMMANDS.contains(&cmd) && !allowed(client) {
-        return Err(PRIVATE_ONLY.into());
-    }
     // Commands that work without a connection, or that go through the menu actions.
     match cmd {
         "status" => return Ok(status(client)),
@@ -100,7 +77,6 @@ pub(super) fn run(
             return Ok(json!({
                 "ok": true,
                 "connected": client.connection.is_some(),
-                "allowed": allowed(client),
                 "state": client.connection.as_ref().map(|c| format!("{:?}", c.session.state)),
             }));
         }
@@ -541,9 +517,6 @@ pub(super) struct ClientHost<'a> {
 
 #[cfg(feature = "lua")]
 impl crate::mod_menu::lua::Host for ClientHost<'_> {
-    fn allowed(&self) -> bool {
-        allowed(&*self.client)
-    }
     fn call(&mut self, request: &Value) -> Result<Value, String> {
         // Scripts poll with reads every frame; only actions need a redraw.
         self.client.dirty |= !crate::mod_menu::lua::is_read(request["cmd"].as_str().unwrap_or_default());
@@ -560,17 +533,6 @@ impl crate::mod_menu::lua::Host for ClientHost<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn only_local_and_lan_servers_are_private() {
-        let at = |s: &str| Some(s.parse().unwrap());
-        assert!(private(false, at("127.0.0.1:17091")));
-        assert!(private(false, at("192.168.1.20:17091")));
-        assert!(private(false, at("[::1]:17091")));
-        assert!(!private(false, at("8.8.8.8:17091")));
-        assert!(!private(true, at("127.0.0.1:17091")), "Live mode is never private");
-        assert!(!private(false, None), "no connection");
-    }
 
     #[test]
     fn hex_is_checked() {

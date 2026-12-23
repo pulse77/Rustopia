@@ -2378,8 +2378,7 @@ fn run_scripts(
     };
     let events = scripts.events(host.client.connection.as_mut(), &input.keys, time.delta_secs());
     scripts.frame(&mut host, input, &events, time.elapsed_secs_f64());
-    let allowed = commands::allowed(client);
-    client.dirty |= scripts.show(&mut mods.lua, allowed);
+    client.dirty |= scripts.show(&mut mods.lua);
 }
 
 fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuCheck>) {

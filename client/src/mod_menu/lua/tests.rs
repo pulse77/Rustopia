@@ -4,16 +4,12 @@ use serde_json::json;
 /// Records calls and answers with a fixed reply.
 #[derive(Default)]
 struct FakeHost {
-    private: bool,
     reply: Value,
     calls: Vec<Value>,
     released: Vec<Undo>,
 }
 
 impl Host for FakeHost {
-    fn allowed(&self) -> bool {
-        self.private
-    }
     fn call(&mut self, request: &Value) -> Result<Value, String> {
         self.calls.push(request.clone());
         Ok(self.reply.clone())
@@ -48,30 +44,21 @@ fn run(host: &mut FakeHost, name: &str, source: &str) -> (Result<(), String>, Ve
 }
 
 #[test]
-fn actions_need_a_private_server_and_reads_do_not() {
-    for cmd in ACTIONS {
-        assert!(allowed_command(cmd, false).is_err(), "{cmd}");
-        assert!(allowed_command(cmd, true).is_ok(), "{cmd}");
-    }
-    for cmd in READS {
-        assert!(allowed_command(cmd, false).is_ok(), "{cmd}");
+fn scripts_run_reads_and_actions_but_not_control_commands() {
+    for cmd in ACTIONS.iter().chain(READS.iter()) {
+        assert!(script_command(cmd).is_ok(), "{cmd}");
     }
     for cmd in ["quit", "connect", "screenshot", ""] {
-        assert!(allowed_command(cmd, true).is_err(), "{cmd} is not for scripts");
+        assert!(script_command(cmd).is_err(), "{cmd} is not for scripts");
     }
 }
 
 #[test]
-fn a_refused_action_never_reaches_the_game() {
+fn an_action_reaches_the_game() {
     let mut host = FakeHost { reply: json!({ "ok": true, "sent": true }), ..Default::default() };
-    let source = "print(chat.send('hi')) print(chat.send('hi'))";
-    let (result, log) = run(&mut host, "refused", source);
+    let (result, log) = run(&mut host, "action", "print(chat.send('hi'))");
     assert_eq!(result, Ok(()));
-    assert!(host.calls.is_empty());
-    assert_eq!(log.iter().filter(|l| l.contains("chat: private server only")).count(), 1, "{log:?}");
-    host.private = true;
-    let (_, log) = run(&mut host, "permitted", source);
-    assert_eq!(host.calls.len(), 2);
+    assert_eq!(host.calls.len(), 1);
     assert_eq!(host.calls[0], json!({ "cmd": "chat", "text": "hi" }));
     assert!(log.iter().any(|l| l.ends_with("true")), "{log:?}");
 }
@@ -144,23 +131,19 @@ fn events_reach_their_listeners() {
 
 #[test]
 fn stopping_restores_what_the_script_changed() {
-    let mut host = FakeHost { private: true, reply: json!({ "ok": true, "previous": false }), ..Default::default() };
+    let mut host = FakeHost { reply: json!({ "ok": true, "previous": false }), ..Default::default() };
     let mut vm = Vm::new("test", &root("undo"), Log::default()).unwrap();
     vm.run("mods.set('Fly', true) player.move('left', 5) wait(99)", false).unwrap();
     vm.tick(&mut host, 0., &[]).unwrap();
-    // Losing the private server lets go of the movement at once.
-    host.private = false;
-    vm.tick(&mut host, 1., &[]).unwrap();
-    assert!(host.released.len() == 1 && host.released[0].moved);
     let undo = vm.undo();
-    assert!(!undo.moved);
+    assert!(undo.moved);
     assert_eq!(undo.flags.get("Fly"), Some(&false));
 }
 
 #[test]
 fn whole_numbers_reach_commands_as_integers() {
-    let mut host = FakeHost { private: true, reply: json!({ "ok": true }), ..Default::default() };
-    let (result, _) = run(&mut host, "numbers", "player.teleport(6 / 2, 4) mods.set_value('Gravity', 0.5)");
+    let mut host = FakeHost { reply: json!({ "ok": true }), ..Default::default() };
+    let (result, _) = run(&mut host, "numbers","player.teleport(6 / 2, 4) mods.set_value('Gravity', 0.5)");
     assert_eq!(result, Ok(()));
     assert_eq!(host.calls[0]["x"].as_i64(), Some(3));
     assert_eq!(host.calls[1]["value"].as_f64(), Some(0.5));
@@ -210,11 +193,11 @@ fn examples_compile() {
 #[test]
 fn scripts_load_run_and_reload_from_the_folder() {
     let dir = root("folder").join("scripts");
-    let mut host = FakeHost { private: true, reply: json!({ "ok": true }), ..Default::default() };
+    let mut host = FakeHost { reply: json!({ "ok": true }), ..Default::default() };
     let mut scripts = Scripts::new(dir.clone());
     let mut panel = Panel::default();
     scripts.frame(&mut host, Input::default(), &[], 0.);
-    scripts.show(&mut panel, true);
+    scripts.show(&mut panel);
     assert_eq!(panel.rows.len(), EXAMPLES.len(), "a new folder has the examples");
     assert!(dir.join("growtopia.d.luau").exists());
 
@@ -222,7 +205,7 @@ fn scripts_load_run_and_reload_from_the_folder() {
     let run = || Input { requests: vec![Request::Run("mine.luau".into())], ..Default::default() };
     scripts.frame(&mut host, run(), &[], 2.);
     let state = |scripts: &Scripts, panel: &mut Panel| {
-        scripts.show(panel, true);
+        scripts.show(panel);
         let row = panel.rows.iter().find(|r| r.file == "mine.luau").unwrap();
         (row.running, row.failed)
     };

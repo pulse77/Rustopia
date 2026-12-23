@@ -24,11 +24,10 @@ player.walk_to(x + 5, y)
 chat.send("done")
 ```
 
-## Private servers only
+## Servers
 
-Anything that acts works only while connected to a loopback or LAN address outside Live
-mode. Elsewhere it returns `nil, "private server only"`. Reads and events work anywhere. A
-private server on a public address counts as public.
+Scripts act on whatever server the client is connected to, live or private. A refused
+action returns `nil` with the reason, as shown under Results below.
 
 ## Results
 

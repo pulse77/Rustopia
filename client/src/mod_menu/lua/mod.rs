@@ -1,8 +1,6 @@
 //! Lua script executor. Scripts are Luau files in `<data folder>/scripts`; each runs in
 //! its own sandboxed VM (vm.rs) and reaches the game only through [`Host`], which the
 //! runtime implements with the shared commands in `commands.rs`.
-//!
-//! Actions work only on a private or local server: see [`allowed_command`].
 mod events;
 mod vm;
 
@@ -24,7 +22,7 @@ const READS: &[&str] = &[
     "route_status", "waypoints",
 ];
 
-/// Commands that act. They need a private or local server.
+/// Commands that act on the game.
 const ACTIONS: &[&str] = &[
     "move", "jump", "stop", "join", "leave", "select", "use_tile", "activate", "chat", "hud",
     "set_skin", "wrench_player", "collect", "dialog_set", "dialog_check", "dialog_click",
@@ -38,24 +36,16 @@ pub fn is_read(cmd: &str) -> bool {
     READS.contains(&cmd)
 }
 
-/// The gate: reads always pass, actions only on a private or local server.
-fn allowed_command(cmd: &str, private: bool) -> Result<(), String> {
-    if is_read(cmd) {
+/// A script may only run a read or one of the known [`ACTIONS`].
+fn script_command(cmd: &str) -> Result<(), String> {
+    if is_read(cmd) || ACTIONS.contains(&cmd) {
         return Ok(());
     }
-    if !ACTIONS.contains(&cmd) {
-        return Err(format!("unknown command {cmd}"));
-    }
-    if !private {
-        return Err(crate::runtime::commands::PRIVATE_ONLY.into());
-    }
-    Ok(())
+    Err(format!("unknown command {cmd}"))
 }
 
 /// The game, as scripts reach it.
 pub trait Host {
-    /// Connected to a private or local server.
-    fn allowed(&self) -> bool;
     fn call(&mut self, request: &Value) -> Result<Value, String>;
     /// Undoes what a stopped script left behind.
     fn release(&mut self, undo: &Undo);
@@ -111,7 +101,6 @@ pub struct Row {
 pub struct Panel {
     pub rows: Vec<Row>,
     pub log: Vec<Line>,
-    pub allowed: bool,
     pub requests: Vec<Request>,
     pub keys: Vec<String>,
     revision: u64,
@@ -261,7 +250,7 @@ impl Scripts {
     }
 
     /// Updates what the Lua tab shows. Returns whether anything changed.
-    pub fn show(&self, panel: &mut Panel, allowed: bool) -> bool {
+    pub fn show(&self, panel: &mut Panel) -> bool {
         let rows: Vec<Row> = self
             .entries
             .iter()
@@ -272,12 +261,11 @@ impl Scripts {
             })
             .collect();
         let log = self.log.0.borrow();
-        let changed = panel.allowed != allowed || panel.rows != rows || panel.revision != log.1;
+        let changed = panel.rows != rows || panel.revision != log.1;
         if panel.revision != log.1 {
             panel.revision = log.1;
             panel.log = log.0.iter().cloned().collect();
         }
-        panel.allowed = allowed;
         panel.rows = rows;
         changed
     }

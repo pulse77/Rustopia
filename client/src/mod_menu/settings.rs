@@ -216,6 +216,7 @@ pub enum Knob {
     Latency,
     Jitter,
     Loss,
+    GuessRate,
 }
 
 pub struct KnobSpec {
@@ -261,6 +262,7 @@ impl Knob {
         Knob::Latency,
         Knob::Jitter,
         Knob::Loss,
+        Knob::GuessRate,
     ];
     pub fn spec(self) -> KnobSpec {
         let (label, min, max, decimals) = match self {
@@ -295,6 +297,7 @@ impl Knob {
             Knob::Latency => ("Added latency (ms)", 0., 2000., 0),
             Knob::Jitter => ("Jitter (ms)", 0., 1000., 0),
             Knob::Loss => ("Movement packet loss (%)", 0., 100., 0),
+            Knob::GuessRate => ("Password guess delay (s, 0 = max packet rate)", 0., 2., 2),
         };
         KnobSpec { label, min, max, decimals }
     }
@@ -322,6 +325,8 @@ pub struct ModSettings {
     /// Only the title bar is shown.
     pub panel_collapsed: bool,
     pub trace_path: String,
+    /// Password Door guesser: seconds between steps, 0 for max packet rate.
+    pub guess_rate: f32,
     /// Lua scripts started with the client, by file name.
     pub lua_autorun: BTreeSet<String>,
 }
@@ -356,6 +361,7 @@ impl Default for ModSettings {
             panel_size: [480., 720.],
             panel_collapsed: false,
             trace_path: "docs/evidence/parity-2994/native-trajectories.json".into(),
+            guess_rate: 0.3,
             lua_autorun: BTreeSet::new(),
         }
     }
@@ -438,6 +444,7 @@ impl ModSettings {
             Knob::BuildRange => &mut self.interaction.build_range,
             Knob::PickupMargin => &mut self.interaction.pickup_margin,
             Knob::Loss => &mut self.link.loss_percent,
+            Knob::GuessRate => &mut self.guess_rate,
             Knob::SendInterval | Knob::Latency | Knob::Jitter => unreachable!(),
         }
     }
