@@ -175,8 +175,7 @@ fn darken(c: &mut Canvas, camera: &Camera, feet: [f32; 2], dark: u32, draw: impl
     if x0 >= x1 || y0 >= y1 {
         return;
     }
-    let stride = c.width as usize * 4;
-    let rows: Vec<_> = (y0..y1).map(|y| y * stride + x0 * 4..y * stride + x1 * 4).collect();
+    let rows: Vec<_> = c.held_rows(y0, y1).map(|y| c.row_start(y) + x0 * 4..c.row_start(y) + x1 * 4).collect();
     let saved: Vec<u8> = rows.iter().flat_map(|row| c.pixels[row.clone()].iter().copied()).collect();
     for row in &rows {
         c.pixels[row.clone()].fill(255);

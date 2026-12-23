@@ -212,3 +212,45 @@ camera, actor poses and HUD state. Keep network and physics updates independent
 of whether a frame is presented. Track dirty tile regions and animation clocks
 before skipping any draws. The current full redraw still covers moving clouds,
 avatar animation, particles, timers and overlays.
+
+## December 23 pass: parallel world drawing
+
+Compared with the renderer at `e37ffc4`, using the installed 5.63 assets and
+`items.dat` v27 (16,622 records, read in place) on the same i7-1360P laptop.
+The benchmark now reads that catalog and has a `busy` scene: rain, many block
+kinds, water, damaged tiles, 21 dressed players, 200 drops, a full console and
+talk bubbles. `--benchmark-window` draws that scene.
+
+Median milliseconds, alternating runs of both builds, best of four:
+
+| Case | 1024x768 before | after | 1920x1080 before | after |
+|---|---:|---:|---:|---:|
+| Gameplay 100x60 zoom 2 | 24.3 | 4.9 | 59.1 | 10.9 |
+| Gameplay 100x60 zoom 1 | 26.1 | 5.3 | 60.4 | 12.5 |
+| Busy zoom 2 | 62.3 | 10.5 | 117.4 | 20.7 |
+| Busy zoom 1 | 50.2 | 10.7 | 95.1 | 18.4 |
+| Title | 6.9 | 5.7 | 15.9 | 12.9 |
+
+The busy scene in a real 1920x1080 window went from 77-80 ms to 25-26 ms a
+frame. Absolute times moved by up to 60% between sessions on this laptop (an
+earlier run of the old renderer measured 35-38 ms for gameplay at 1080p), so
+compare only alternating runs. All pixel hashes matched. The live game path was
+not measured against a server.
+
+Changes:
+
+* The world view runs the same draw pass once per horizontal band, one band per
+  core (at most 16). Each thread rasterizes only its rows, so blend order per
+  pixel is unchanged. Draw code must depend only on the canvas it is given, and
+  code that edits `pixels` directly must use `held_rows` and `row_start`.
+* Filtered sampling computes the four channels together with SSE2 on x86-64.
+  Other targets, iOS included, keep the scalar formula and were not measured.
+* Unfiltered sampling skips clear texels before tinting them.
+
+Tried without a measurable gain, and not kept: a cheaper `round`, and a thread
+pool that lives between frames (starting 15 threads costs about 1.2 ms a frame).
+More than one band per thread was slower, because each band repeats the tile
+walk.
+
+Where the time goes now: per-pixel work. The sky layers, HUD panels and tile
+shadows are the largest parts. A GPU renderer remains the larger step.

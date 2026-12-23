@@ -73,6 +73,8 @@ pub(crate) struct Scene {
     pub inventory: Inventory,
     pub renderer: WorldRenderer,
     pub hud: Hud,
+    pub console: Vec<String>,
+    pub bubbles: bool,
 }
 impl Scene {
     pub fn new(root: &Path, db: &ItemDatabase, width: u32, height: u32) -> Result<Self, String> {
@@ -143,10 +145,81 @@ impl Scene {
             inventory,
             renderer,
             hud: Hud::default(),
+            console: Vec::new(),
+            bubbles: false,
         })
     }
+    /// The same map with what a crowded live world adds: rain, many block kinds, water,
+    /// damage, dressed players, drops, a full console and talk bubbles.
+    pub fn busy(root: &Path, db: &ItemDatabase, width: u32, height: u32) -> Result<Self, String> {
+        let mut scene = Self::new(root, db, width, height)?;
+        let cache = root.join(".absent-benchmark-overlay");
+        scene.world.environment = Some(crate::world::WorldEnvironment { fields: [5, 0, 0, 0], value: 0 });
+        // Ordinary placeable blocks with textures, spread over the catalog's first sheets.
+        let blocks: Vec<u16> = (2..db.records.len().min(1200) as u16)
+            .step_by(2)
+            .filter(|&id| {
+                let item = &db.records[usize::from(id)];
+                matches!(item.action, 17 | 18) && !item.texture.is_empty()
+            })
+            .take(48)
+            .collect();
+        if blocks.is_empty() {
+            return Err("the item database has no ordinary blocks".into());
+        }
+        for (i, tile) in scene.world.tiles.iter_mut().enumerate() {
+            let (x, y) = (i as u32 % width, i as u32 / width);
+            if y + 6 >= height / 2 && (x * 7 + y * 3) % 5 < 2 {
+                tile.foreground = blocks[(x as usize * 5 + y as usize * 11) % blocks.len()];
+            }
+            if y >= height / 2 && (x / 9 + y / 4) % 6 == 0 {
+                tile.flags |= crate::tile_visuals::WATER;
+            }
+            if tile.foreground != 0 && (x + y * 5) % 23 == 0 {
+                tile.damage.amount = 1;
+            }
+        }
+        // One clothing item per body part, taken from the catalog.
+        let mut outfit = [0u16; 9];
+        for (id, item) in db.records.iter().enumerate().take(u16::MAX.into()) {
+            let part = usize::from(item.clothing_type);
+            if item.action == 20 && part < 9 && outfit[part] == 0 && !item.texture.is_empty() {
+                outfit[part] = id as u16;
+            }
+        }
+        let [cx, cy] = [width as f32 * 16., height as f32 * 16. - 30.];
+        for n in 2..22 {
+            let x = cx + (n as f32 - 11.) * 34.;
+            let y = cy - (n % 4) as f32 * 40.;
+            scene.players.spawn(format!("spawn|avatar\nnetID|{n}\nname|Player{n}\ntype|remote\ninvis|0\nmstate|0\nsmstate|0\ncolrect|0|0|20|30\nposXY|{x}|{y}\n").as_bytes())?;
+        }
+        for player in scene.players.actors.values_mut() {
+            player.clothing = outfit;
+        }
+        for n in 0..200u32 {
+            scene.world.objects.push(crate::world::WorldObject {
+                item: blocks[n as usize % blocks.len()],
+                x: cx - 400. + (n % 40) as f32 * 20.,
+                y: cy - 60. + (n / 40) as f32 * 18.,
+                amount: (n % 200 + 1) as u8,
+                flags: 0,
+                uid: n + 1,
+                spawned_at: None,
+                picked_at: None,
+            });
+        }
+        scene.renderer.load(&scene.world, db, root, &cache)?;
+        for id in outfit.into_iter().filter(|&id| id != 0) {
+            scene.renderer.load_item(id, db, root, &cache)?;
+        }
+        scene.console = (0..40)
+            .map(|n| format!("`2Player{n}`` `$said something long enough to need wrapping in the console``"))
+            .collect();
+        scene.bubbles = true;
+        Ok(scene)
+    }
     pub fn draw(&self, canvas: &mut Canvas, res: &Resources, db: &ItemDatabase) {
-        self.renderer.draw_with_hud(
+        let camera = self.renderer.draw_with_hud(
             canvas,
             res,
             &self.world,
@@ -154,8 +227,20 @@ impl Scene {
             &self.players,
             &self.inventory,
             &self.hud,
-            &[],
+            &self.console,
         );
+        if self.bubbles {
+            for player in self.players.actors.values().take(8) {
+                let anchor = camera.project([player.position[0] + 10., player.position[1]]);
+                let bubble = crate::network::Bubble {
+                    items: vec!["`2hello there, this is a talk bubble``".into()],
+                    chat: true,
+                    style: 0,
+                    alpha: 1.,
+                };
+                canvas.talk_bubble(res, anchor, &bubble, 1.);
+            }
+        }
     }
 }
 
@@ -250,7 +335,7 @@ pub fn run(
         .map(Path::to_path_buf)
         .unwrap_or_else(|| root.join("items.dat"));
     let item_bytes = std::fs::read(&item_path).map_err(|e| e.to_string())?;
-    let db = ItemDatabase::parse_network(&item_bytes).map_err(|e| e.to_string())?;
+    let db = ItemDatabase::parse_offline(&item_bytes).map_err(|e| e.to_string())?;
     println!(
         "CPU benchmark: {}x{}, {count} samples + 10 warmups/case; items {} v{} records={} wire_hash={:08x}",
         size.0,
@@ -324,6 +409,22 @@ pub fn run(
             0,
         )?;
     }
+    let mut busy = Scene::busy(root, &db, 100, 60)?;
+    view.page = Page::World;
+    for zoom in [2., 1.] {
+        busy.players.zoom = zoom;
+        let name = format!("busy_100x60_zoom{zoom}");
+        let times = measure(
+            |_| {
+                canvas.hits.clear();
+                canvas.clip = None;
+                busy.draw(&mut canvas, &res, &db);
+                black_box(&canvas.pixels);
+            },
+            count,
+        );
+        row(&mut output, &name, size, times, hash(&canvas.pixels))?;
+    }
     let times = measure(
         |_| {
             black_box(canvas.pixels.clone());
@@ -379,7 +480,7 @@ pub fn run_window(
     samples: usize,
 ) -> Result<(), String> {
     let output_path = output.to_path_buf();
-    let db = ItemDatabase::parse_network(
+    let db = ItemDatabase::parse_offline(
         &std::fs::read(
             items
                 .map(Path::to_path_buf)
@@ -388,7 +489,7 @@ pub fn run_window(
         .map_err(|e| e.to_string())?,
     )
     .map_err(|e| e.to_string())?;
-    let scene = Scene::new(root, &db, 100, 60)?;
+    let scene = Scene::busy(root, &db, 100, 60)?;
     let resources = Resources::load(root)?;
     if let Some(parent) = output.parent().filter(|p| !p.as_os_str().is_empty()) {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;

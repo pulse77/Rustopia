@@ -534,8 +534,7 @@ impl Patch {
         if x0 >= x1 || y0 >= y1 {
             return None;
         }
-        let stride = c.width as usize * 4;
-        let rows: Vec<_> = (y0..y1).map(|y| y * stride + x0 * 4..y * stride + x1 * 4).collect();
+        let rows: Vec<_> = c.held_rows(y0, y1).map(|y| c.row_start(y) + x0 * 4..c.row_start(y) + x1 * 4).collect();
         let mut patch = Self { rows, saved: Vec::new() };
         patch.saved = patch.read(c);
         Some(patch)
