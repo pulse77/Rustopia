@@ -254,7 +254,7 @@ fn gpu_cases(
     output_path: &Path,
     output: &mut std::fs::File,
 ) -> Result<(), String> {
-    let mut gpu = crate::gpu::Gpu::new(size.0, size.1)?;
+    let mut gpu = crate::gpu_headless::Headless::new(size.0, size.1)?;
     println!("GPU: {}", gpu.adapter);
     let mut cpu = Canvas::new(size.0, size.1);
     let mut recording = Canvas::new(size.0, size.1);
@@ -265,7 +265,7 @@ fn gpu_cases(
             let record = |canvas: &mut Canvas| {
                 canvas.hits.clear();
                 canvas.clip = None;
-                canvas.list.as_mut().expect("recording").quads.clear();
+                canvas.list.as_mut().expect("recording").clear();
                 scene.draw(canvas, res, db);
             };
             let recorded = measure(|_| record(&mut recording), count);
@@ -274,7 +274,7 @@ fn gpu_cases(
             let times = measure(
                 |_| {
                     record(&mut recording);
-                    match gpu.render(recording.list.as_ref().expect("recording")) {
+                    match gpu.render(&mut recording.list.as_mut().expect("recording").frame) {
                         Ok(n) => draws = n,
                         Err(error) => failed = Some(error),
                     }
@@ -284,7 +284,7 @@ fn gpu_cases(
             if let Some(error) = failed {
                 return Err(error);
             }
-            let quads = recording.list.as_ref().expect("recording").quads.len();
+            let quads = recording.list.as_ref().expect("recording").frame.quads.len();
             let pixels = gpu.read()?;
             cpu.hits.clear();
             cpu.clip = None;
@@ -547,6 +547,9 @@ struct WindowBenchmark {
     samples: usize,
     frame: usize,
     previous: Option<Instant>,
+    cpu: bool,
+    /// Where the window's last frame is saved, to check what was shown.
+    picture: std::path::PathBuf,
 }
 
 pub fn run_window(
@@ -555,6 +558,7 @@ pub fn run_window(
     output: &Path,
     size: (u32, u32),
     samples: usize,
+    cpu: bool,
 ) -> Result<(), String> {
     let output_path = output.to_path_buf();
     let db = ItemDatabase::parse_offline(
@@ -595,6 +599,8 @@ pub fn run_window(
         samples,
         frame: 0,
         previous: None,
+        cpu,
+        picture: output_path.with_extension("png"),
     })
     .insert_resource(WinitSettings::game())
     .add_plugins(DefaultPlugins.set(WindowPlugin {
@@ -606,6 +612,7 @@ pub fn run_window(
         }),
         ..default()
     }))
+    .add_plugins(crate::gpu_present::plugin)
     .add_systems(Startup, window_setup)
     .add_systems(Update, window_frame);
     let result = app.run();
@@ -626,8 +633,19 @@ fn window_setup(
     mut commands: Commands,
     mut images: ResMut<Assets<Image>>,
     mut bench: ResMut<WindowBenchmark>,
+    device: Option<Res<bevy::render::renderer::RenderDevice>>,
+    adapter: Option<Res<bevy::render::renderer::RenderAdapter>>,
 ) {
     commands.spawn(Camera2d);
+    let gpu = !bench.cpu
+        && device.zip(adapter).is_some_and(|(device, adapter)| crate::gpu_present::supported(&device, &adapter));
+    println!("Drawing on the {}", if gpu { "GPU" } else { "CPU" });
+    if gpu {
+        bench.canvas.list = Some(Default::default());
+        bench.image = images.add(crate::gpu_present::target(bench.canvas.width, bench.canvas.height));
+        commands.spawn(Sprite::from_image(bench.image.clone()));
+        return;
+    }
     let mut image = Image::new(
         Extent3d {
             width: bench.canvas.width,
@@ -648,8 +666,22 @@ fn window_frame(
     time: Res<Time<Real>>,
     mut bench: ResMut<WindowBenchmark>,
     mut images: ResMut<Assets<Image>>,
+    mut pending: ResMut<crate::gpu_present::Pending>,
+    window: Single<&Window>,
+    mut sprite: Single<&mut Sprite>,
+    mut commands: Commands,
     mut exit: MessageWriter<AppExit>,
 ) {
+    // The canvas is in logical pixels, whatever the display's scale.
+    sprite.custom_size = Some(Vec2::new(window.width(), window.height()));
+    if bench.frame > bench.samples + 60 {
+        // Give the screenshot a few frames to reach the disk.
+        bench.frame += 1;
+        if bench.frame > bench.samples + 120 {
+            exit.write(AppExit::Success);
+        }
+        return;
+    }
     let start = Instant::now();
     let frame_ms = bench
         .previous
@@ -712,12 +744,21 @@ fn window_frame(
     b.canvas.hits.clear();
     b.canvas.clip = None;
     let compose = Instant::now();
+    if let Some(list) = &mut b.canvas.list {
+        list.clear();
+    }
     render::compose(&mut b.canvas, &b.resources, &view, &b.secondary);
     b.scene.draw(&mut b.canvas, &b.resources, &b.db);
     render::message_overlay(&mut b.canvas, &b.resources, &view);
     let compose_ms = compose.elapsed().as_secs_f64() * 1000.;
     let upload = Instant::now();
-    if let Some(image) = images.get_mut(&b.image) {
+    if let Some(list) = &mut b.canvas.list {
+        pending.0 = Some(crate::gpu_present::Listed {
+            image: b.image.id(),
+            size: [b.canvas.width, b.canvas.height],
+            frame: std::mem::take(&mut list.frame),
+        });
+    } else if let Some(image) = images.get_mut(&b.image) {
         b.canvas.copy_pixels_to(&mut image.data);
     }
     let image_update_ms = upload.elapsed().as_secs_f64() * 1000.;
@@ -736,7 +777,10 @@ fn window_frame(
         }
     }
     b.frame += 1;
-    if b.frame >= b.samples + 60 {
-        exit.write(AppExit::Success);
+    if b.frame == b.samples + 60 {
+        commands
+            .spawn(bevy::render::view::screenshot::Screenshot::primary_window())
+            .observe(bevy::render::view::screenshot::save_to_disk(b.picture.clone()));
+        b.frame += 1;
     }
 }

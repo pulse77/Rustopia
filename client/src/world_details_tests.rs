@@ -18,7 +18,7 @@ fn scene() -> (World, Player) {
 }
 fn sheet(width: u32, height: u32) -> TextureData {
     let rgba = vec![255; (width * height * 4) as usize];
-    TextureData { width, height, original_width: width, original_height: height, rgba }
+    TextureData { key: Default::default(), width, height, original_width: width, original_height: height, rgba }
 }
 fn textures() -> HashMap<String, TextureData> {
     HashMap::from([(PARTICLES.to_owned(), sheet(256, 512)), (TILE_OVERLAY.to_owned(), sheet(64, 32))])

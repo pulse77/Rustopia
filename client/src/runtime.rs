@@ -51,6 +51,7 @@ struct Options {
     save: Option<PathBuf>,
     page: Page,
     capture: Option<PathBuf>,
+    cpu_render: bool,
     time: f32,
     size: (u32, u32),
     no_audio: bool,
@@ -141,6 +142,7 @@ impl Options {
         let mut save = None;
         let mut page = Page::Title;
         let mut capture = None;
+        let mut cpu_render = false;
         let mut time = 3.;
         let mut size = (1024, 768);
         let mut no_audio = false;
@@ -183,7 +185,7 @@ impl Options {
         let mut benchmark_samples = 120;
         let mut desktop_defaults = !cfg!(target_os = "ios");
         while let Some(arg) = args.next() {
-            desktop_defaults &= matches!(arg.as_str(), "--screen" | "--size" | "--no-audio" | "--assets" | "--save" | "--time" | "--control");
+            desktop_defaults &= matches!(arg.as_str(), "--screen" | "--size" | "--no-audio" | "--assets" | "--save" | "--time" | "--control" | "--cpu-render");
             match arg.as_str() {
                 "--benchmark" | "--benchmark-window" => {
                     benchmark_window = arg == "--benchmark-window";
@@ -372,6 +374,7 @@ impl Options {
                         args.next().ok_or("--capture needs a PNG path")?,
                     ))
                 }
+                "--cpu-render" => cpu_render = true,
                 "--time" => {
                     time = args
                         .next()
@@ -427,7 +430,7 @@ impl Options {
                         "  --live            Interactive 5.62 Grow ID with automatic server selection\n  --game-version V  Modern game_version to send (default 5.63; live mode follows server update notices)\n  --server IP:PORT  Explicit ENet endpoint\n  --discover HOST[:PORT]  Private server_data.php endpoint discovery\n  --native-enet     Use native framing with a modern private endpoint\n  --growid NAME     Account login name (2.994); needs --growid-password-file\n  --growid-password-file FILE  Password bytes minus trailing CR/LF\n  --protocol VERSION  2.994 (default) or 5.62\n  --login-file FILE  Fresh initial modern login fields (never logged)\n  --transfer-login-file FILE  Full login template after token-only authentication\n  --skin-color U32  Send modern skin selection once after spawn\n  --network-probe   Headless guest login and item validation; requires --server or --discover\n  --items FILE      Read-only modern catalog or matching wire cache\n  --check-items FILE Validate items offline (versions 1..27)"
                     );
                     println!(
-                        "Growtopia 2.994 title menus (standalone Rust/Bevy)\n  --assets DIR       Original game asset directory\n  --save FILE        Read this save and never change it (default: own settings in LocalAppData/GrowtopiaRewrite/save.dat)\n  --size WIDTHxHEIGHT\n  --screen title|online|options|about\n  --no-audio\n  --capture FILE.png Render a deterministic menu frame and exit\n  --time SECONDS     Capture animation time (default 3)\n  --smoke-test       Exercise Bevy rendering and menu flow, then exit\n  --write-save FILE  Also export this session's settings to a NEW file on exit\nThe original game's save is only read, to import settings on first launch."
+                        "Growtopia 2.994 title menus (standalone Rust/Bevy)\n  --assets DIR       Original game asset directory\n  --save FILE        Read this save and never change it (default: own settings in LocalAppData/GrowtopiaRewrite/save.dat)\n  --size WIDTHxHEIGHT\n  --screen title|online|options|about\n  --no-audio\n  --cpu-render       Draw without the GPU\n  --capture FILE.png Render a deterministic menu frame and exit\n  --time SECONDS     Capture animation time (default 3)\n  --smoke-test       Exercise Bevy rendering and menu flow, then exit\n  --write-save FILE  Also export this session's settings to a NEW file on exit\nThe original game's save is only read, to import settings on first launch."
                     );
                     std::process::exit(0);
                 }
@@ -594,6 +597,7 @@ impl Options {
             save,
             page,
             capture,
+            cpu_render,
             time,
             size,
             no_audio,
@@ -1834,6 +1838,8 @@ impl Client {
 }
 #[derive(Resource)]
 struct Frame {
+    /// Draw on the GPU if it can.
+    gpu: bool,
     canvas: Canvas,
     image: Handle<Image>,
     last_time: f32,
@@ -1889,6 +1895,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 output,
                 opts.size,
                 opts.benchmark_samples,
+                opts.cpu_render,
             );
         }
         return crate::benchmark::run(
@@ -2190,6 +2197,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .insert_resource(crate::control::Held::default())
         .insert_resource(client)
         .insert_resource(Frame {
+            gpu: !opts.cpu_render,
             canvas,
             image: Handle::default(),
             last_time: -1.,
@@ -2217,6 +2225,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                     ..default()
                 }),
         )
+        .add_plugins(crate::gpu_present::plugin)
         .add_systems(Startup, setup)
         .add_systems(
             Update,
@@ -3075,20 +3084,31 @@ fn setup(
     mut commands: Commands,
     mut images: ResMut<Assets<Image>>,
     mut frame: ResMut<Frame>,
+    device: Option<Res<bevy::render::renderer::RenderDevice>>,
+    adapter: Option<Res<bevy::render::renderer::RenderAdapter>>,
 ) {
     commands.spawn((Camera2d, Msaa::Off));
-    let mut image = Image::new(
-        Extent3d {
-            width: frame.canvas.width,
-            height: frame.canvas.height,
-            depth_or_array_layers: 1,
-        },
-        TextureDimension::D2,
-        frame.canvas.pixels.clone(),
-        TextureFormat::Rgba8UnormSrgb,
-        RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD,
-    );
-    image.sampler = ImageSampler::linear();
+    let gpu = frame.gpu
+        && device.zip(adapter).is_some_and(|(device, adapter)| crate::gpu_present::supported(&device, &adapter));
+    let image = if gpu {
+        frame.canvas.list = Some(Default::default());
+        crate::gpu_present::target(frame.canvas.width, frame.canvas.height)
+    } else {
+        let mut image = Image::new(
+            Extent3d {
+                width: frame.canvas.width,
+                height: frame.canvas.height,
+                depth_or_array_layers: 1,
+            },
+            TextureDimension::D2,
+            frame.canvas.pixels.clone(),
+            TextureFormat::Rgba8UnormSrgb,
+            RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD,
+        );
+        image.sampler = ImageSampler::linear();
+        image
+    };
+    println!("Drawing on the {}", if gpu { "GPU" } else { "CPU" });
     frame.image = images.add(image);
     commands.spawn((Sprite::from_image(frame.image.clone()), Screen));
     // The title theme now starts through the music channel (`music_channel`).
@@ -4019,6 +4039,7 @@ fn draw(
     mut client: ResMut<Client>,
     mut frame: ResMut<Frame>,
     mut images: ResMut<Assets<Image>>,
+    mut pending: ResMut<crate::gpu_present::Pending>,
     mut sprite: Single<&mut Sprite, With<Screen>>,
     #[cfg(feature = "mod-menu")] mut mods: ResMut<crate::mod_menu::ModMenu>,
 ) {
@@ -4031,10 +4052,15 @@ fn draw(
         return;
     }
     if resized {
+        let list = frame.canvas.list.take();
         frame.canvas = Canvas::new(w, h);
+        frame.canvas.list = list;
     } else {
         frame.canvas.hits.clear();
         frame.canvas.clip = None;
+    }
+    if let Some(list) = &mut frame.canvas.list {
+        list.clear();
     }
     if let Some(screen) = &client.login_screen {
         screen.draw(&mut frame.canvas, &client.resources);
@@ -4323,7 +4349,25 @@ fn draw(
         client.connection.as_ref(),
         client.page == Page::World && client.login_screen.is_none(),
     );
-    if let Some(image) = images.get_mut(&frame.image) {
+    let frame = &mut *frame;
+    if let Some(list) = &mut frame.canvas.list {
+        // Only a new size replaces the image; the GPU draws into it.
+        if resized && let Some(image) = images.get_mut(&frame.image) {
+            *image = crate::gpu_present::target(w, h);
+        }
+        let listed = crate::gpu_present::Listed {
+            image: frame.image.id(),
+            size: [w, h],
+            frame: std::mem::take(&mut list.frame),
+        };
+        // A frame the renderer has not taken yet still holds texture changes.
+        if let Some(mut earlier) = pending.0.replace(listed)
+            && let Some(listed) = &mut pending.0
+        {
+            earlier.frame.textures.append(&mut listed.frame.textures);
+            listed.frame.textures = earlier.frame.textures;
+        }
+    } else if let Some(image) = images.get_mut(&frame.image) {
         if resized {
             *image = Image::new(
                 Extent3d {

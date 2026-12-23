@@ -224,6 +224,7 @@ fn weather_sheet() {
         println!("weather {id}: {:.1} ms, row {} col {}", start.elapsed().as_secs_f32() * 1000., n as u32 / columns, n as u32 % columns);
         c.label(&res, &id.to_string(), 8., 8., 40., [255; 4], true);
         let shot = crate::assets::TextureData {
+            key: Default::default(),
             width: w,
             height: h,
             original_width: w,

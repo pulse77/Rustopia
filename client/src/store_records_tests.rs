@@ -25,7 +25,7 @@ fn resources() -> Option<Resources> {
     let mut rgba = [10, 200, 10, 255].repeat(100 * 20);
     rgba.extend([200, 10, 10, 255].repeat(100 * 20));
     let (width, height) = (100, 40);
-    let bar = TextureData { width, height, original_width: width, original_height: height, rgba };
+    let bar = TextureData { key: Default::default(), width, height, original_width: width, original_height: height, rgba };
     res.textures.insert("bar.rttex".into(), bar);
     Some(res)
 }

@@ -1,59 +1,50 @@
-//! Prototype: draws a `DisplayList` with wgpu into an offscreen RGBA8 image. Colours stay
-//! raw bytes (no sRGB conversion), as the CPU canvas blends them.
-use crate::gpu_list::{Blend, DisplayList, Quad};
-use bevy::tasks::block_on;
+//! Draws a recorded `Frame` with wgpu into an RGBA8 image. Colours stay raw bytes (no sRGB
+//! conversion), as the CPU canvas blends them.
+use crate::gpu_list::{Blend, Frame, PASTE, Quad, TextureOp};
 use wgpu::util::DeviceExt;
 
+/// The format drawn into; an sRGB image is drawn through a view of this format.
+pub const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const STRIDE: u64 = 72;
 
-pub struct Gpu {
-    pub adapter: String,
-    device: wgpu::Device,
-    queue: wgpu::Queue,
-    pipelines: [wgpu::RenderPipeline; 3],
-    sheets: wgpu::BindGroupLayout,
-    screen: wgpu::BindGroup,
-    textures: Vec<wgpu::BindGroup>,
-    target: wgpu::Texture,
-    quads: wgpu::Buffer,
-    bytes: Vec<u8>,
-    size: [u32; 2],
-}
-
-fn blend(color: (wgpu::BlendFactor, wgpu::BlendFactor)) -> wgpu::BlendState {
+fn blend(src_factor: wgpu::BlendFactor, dst_factor: wgpu::BlendFactor, additive: bool) -> wgpu::BlendState {
+    use wgpu::BlendFactor::{One, OneMinusSrcAlpha, Zero};
     let component = |src_factor, dst_factor| wgpu::BlendComponent {
         src_factor,
         dst_factor,
         operation: wgpu::BlendOperation::Add,
     };
     wgpu::BlendState {
-        color: component(color.0, color.1),
-        // The canvas stays opaque.
-        alpha: component(wgpu::BlendFactor::Zero, wgpu::BlendFactor::One),
+        color: component(src_factor, dst_factor),
+        // Keeps the frame opaque and counts a layer's coverage.
+        alpha: if additive { component(Zero, One) } else { component(One, OneMinusSrcAlpha) },
     }
 }
 
-impl Gpu {
-    pub fn new(width: u32, height: u32) -> Result<Self, String> {
-        let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor::default());
-        let adapter = block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-            power_preference: wgpu::PowerPreference::HighPerformance,
-            ..Default::default()
-        }))
-        .map_err(|e| e.to_string())?;
-        let info = adapter.get_info();
-        let (device, queue) = block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-            .map_err(|e| e.to_string())?;
+/// The pipelines and textures; the device belongs to the caller.
+pub struct Painter {
+    pipelines: [wgpu::RenderPipeline; 3],
+    sheets: wgpu::BindGroupLayout,
+    screen: wgpu::BindGroup,
+    uniform: wgpu::Buffer,
+    textures: Vec<Option<wgpu::BindGroup>>,
+    layer: Option<([u32; 2], wgpu::TextureView, wgpu::BindGroup)>,
+    quads: wgpu::Buffer,
+    bytes: Vec<u8>,
+}
+
+impl Painter {
+    pub fn new(device: &wgpu::Device) -> Self {
         let shader = device.create_shader_module(wgpu::include_wgsl!("gpu.wgsl"));
-        let entry = |binding, ty| wgpu::BindGroupLayoutEntry {
-            binding,
+        let entry = |ty| wgpu::BindGroupLayoutEntry {
+            binding: 0,
             visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
             ty,
             count: None,
         };
         let screens = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: None,
-            entries: &[entry(0, wgpu::BindingType::Buffer {
+            entries: &[entry(wgpu::BindingType::Buffer {
                 ty: wgpu::BufferBindingType::Uniform,
                 has_dynamic_offset: false,
                 min_binding_size: None,
@@ -61,7 +52,7 @@ impl Gpu {
         });
         let sheets = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: None,
-            entries: &[entry(0, wgpu::BindingType::Texture {
+            entries: &[entry(wgpu::BindingType::Texture {
                 sample_type: wgpu::TextureSampleType::Float { filterable: false },
                 view_dimension: wgpu::TextureViewDimension::D2,
                 multisampled: false,
@@ -76,9 +67,14 @@ impl Gpu {
             0 => Uint32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4, 4 => Uint8x4, 5 => Uint32
         ];
         use wgpu::BlendFactor::{One, OneMinusSrcAlpha, SrcAlpha};
-        let pipelines = [(SrcAlpha, OneMinusSrcAlpha), (SrcAlpha, One), (One, OneMinusSrcAlpha)].map(|factors| {
+        let pipelines = [
+            blend(SrcAlpha, OneMinusSrcAlpha, false),
+            blend(SrcAlpha, One, true),
+            blend(One, OneMinusSrcAlpha, false),
+        ]
+        .map(|state| {
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: None,
+                label: Some("canvas"),
                 layout: Some(&layout),
                 vertex: wgpu::VertexState {
                     module: &shader,
@@ -98,8 +94,8 @@ impl Gpu {
                     entry_point: Some("fragment"),
                     compilation_options: Default::default(),
                     targets: &[Some(wgpu::ColorTargetState {
-                        format: wgpu::TextureFormat::Rgba8Unorm,
-                        blend: Some(blend(factors)),
+                        format: FORMAT,
+                        blend: Some(state),
                         write_mask: wgpu::ColorWrites::ALL,
                     })],
                 }),
@@ -107,41 +103,27 @@ impl Gpu {
                 cache: None,
             })
         });
-        let uniform: Vec<u8> = [width as f32, height as f32, 0., 0.].iter().flat_map(|v| v.to_le_bytes()).collect();
-        let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        let uniform = device.create_buffer(&wgpu::BufferDescriptor {
             label: None,
-            contents: &uniform,
-            usage: wgpu::BufferUsages::UNIFORM,
+            size: 16,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
         });
         let screen = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: None,
             layout: &screens,
             entries: &[wgpu::BindGroupEntry { binding: 0, resource: uniform.as_entire_binding() }],
         });
-        let target = device.create_texture(&wgpu::TextureDescriptor {
-            label: None,
-            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba8Unorm,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-            view_formats: &[],
-        });
-        let quads = Self::buffer(&device, 1024 * STRIDE);
-        Ok(Self {
-            adapter: format!("{} ({:?}, {:?})", info.name, info.device_type, info.backend),
-            device,
-            queue,
+        Self {
             pipelines,
             sheets,
             screen,
+            uniform,
             textures: Vec::new(),
-            target,
-            quads,
+            layer: None,
+            quads: Self::buffer(device, 1024 * STRIDE),
             bytes: Vec::new(),
-            size: [width, height],
-        })
+        }
     }
 
     fn buffer(device: &wgpu::Device, size: u64) -> wgpu::Buffer {
@@ -153,105 +135,138 @@ impl Gpu {
         })
     }
 
-    fn upload(&mut self, list: &DisplayList) {
-        for upload in &list.textures[self.textures.len()..] {
-            let texture = self.device.create_texture_with_data(
-                &self.queue,
-                &wgpu::TextureDescriptor {
-                    label: None,
-                    size: wgpu::Extent3d { width: upload.width, height: upload.height, depth_or_array_layers: 1 },
-                    mip_level_count: 1,
-                    sample_count: 1,
-                    dimension: wgpu::TextureDimension::D2,
-                    format: wgpu::TextureFormat::Rgba8Unorm,
-                    usage: wgpu::TextureUsages::TEXTURE_BINDING,
-                    view_formats: &[],
-                },
-                Default::default(),
-                &upload.rgba,
-            );
-            let view = texture.create_view(&Default::default());
-            self.textures.push(self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: None,
-                layout: &self.sheets,
-                entries: &[wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) }],
-            }));
+    fn bind(&self, device: &wgpu::Device, view: &wgpu::TextureView) -> wgpu::BindGroup {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &self.sheets,
+            entries: &[wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(view) }],
+        })
+    }
+
+    /// Adds and frees textures, in order.
+    pub fn textures(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, ops: Vec<TextureOp>) {
+        for TextureOp { id, upload } in ops {
+            if id >= self.textures.len() {
+                self.textures.resize_with(id + 1, || None);
+            }
+            self.textures[id] = upload.map(|upload| {
+                let texture = device.create_texture_with_data(
+                    queue,
+                    &wgpu::TextureDescriptor {
+                        label: None,
+                        size: wgpu::Extent3d { width: upload.width, height: upload.height, depth_or_array_layers: 1 },
+                        mip_level_count: 1,
+                        sample_count: 1,
+                        dimension: wgpu::TextureDimension::D2,
+                        format: FORMAT,
+                        usage: wgpu::TextureUsages::TEXTURE_BINDING,
+                        view_formats: &[],
+                    },
+                    Default::default(),
+                    &upload.rgba,
+                );
+                self.bind(device, &texture.create_view(&Default::default()))
+            });
         }
     }
 
-    /// Draws the frame and returns once the GPU has finished it. Returns the draw calls made.
-    pub fn render(&mut self, list: &DisplayList) -> Result<usize, String> {
-        self.upload(list);
+    /// Submits the frame's drawing into `target`, a `FORMAT` view of `size` pixels. The
+    /// frame's texture changes must already be applied. Returns the draw calls made.
+    pub fn paint(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        frame: &Frame,
+        target: &wgpu::TextureView,
+        size: [u32; 2],
+    ) -> usize {
+        let uniform: Vec<u8> = [size[0] as f32, size[1] as f32, 0., 0.].iter().flat_map(|v| v.to_le_bytes()).collect();
+        queue.write_buffer(&self.uniform, 0, &uniform);
         self.bytes.clear();
-        for q in &list.quads {
+        for q in &frame.quads {
             write(&mut self.bytes, q);
         }
         if self.bytes.len() as u64 > self.quads.size() {
-            self.quads = Self::buffer(&self.device, (self.bytes.len() as u64).next_power_of_two());
+            self.quads = Self::buffer(device, (self.bytes.len() as u64).next_power_of_two());
         }
-        self.queue.write_buffer(&self.quads, 0, &self.bytes);
-        let view = self.target.create_view(&Default::default());
-        let mut encoder = self.device.create_command_encoder(&Default::default());
-        let mut draws = 0;
-        {
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &view,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                ..Default::default()
+        queue.write_buffer(&self.quads, 0, &self.bytes);
+        if !frame.layers.is_empty() && self.layer.as_ref().is_none_or(|(held, ..)| *held != size) {
+            let texture = device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("canvas layer"),
+                size: wgpu::Extent3d { width: size[0], height: size[1], depth_or_array_layers: 1 },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: FORMAT,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
             });
-            pass.set_bind_group(0, &self.screen, &[]);
-            pass.set_vertex_buffer(0, self.quads.slice(..));
-            let mut start = 0;
-            for run in list.quads.chunk_by(|a, b| a.texture == b.texture && a.blend == b.blend) {
-                let end = start + run.len() as u32;
+            let view = texture.create_view(&Default::default());
+            let bind = self.bind(device, &view);
+            self.layer = Some((size, view, bind));
+        }
+        let mut encoder = device.create_command_encoder(&Default::default());
+        let mut draws = 0;
+        let mut done = 0;
+        let mut load = wgpu::LoadOp::Clear(wgpu::Color::BLACK);
+        for &[first, paste] in &frame.layers {
+            draws += self.pass(&mut encoder, target, load, frame, done..first);
+            let (_, layer, _) = self.layer.as_ref().expect("made above");
+            draws += self.pass(&mut encoder, layer, wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT), frame, first..paste);
+            load = wgpu::LoadOp::Load;
+            done = paste;
+        }
+        draws += self.pass(&mut encoder, target, load, frame, done..frame.quads.len());
+        queue.submit([encoder.finish()]);
+        draws
+    }
+
+    fn pass(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        view: &wgpu::TextureView,
+        load: wgpu::LoadOp<wgpu::Color>,
+        frame: &Frame,
+        range: std::ops::Range<usize>,
+    ) -> usize {
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations { load, store: wgpu::StoreOp::Store },
+            })],
+            ..Default::default()
+        });
+        pass.set_bind_group(0, &self.screen, &[]);
+        pass.set_vertex_buffer(0, self.quads.slice(..));
+        let mut draws = 0;
+        let mut start = range.start as u32;
+        let same = |a: &Quad, b: &Quad| {
+            a.blend == b.blend && a.texture == b.texture && (a.mode == PASTE) == (b.mode == PASTE)
+        };
+        for run in frame.quads[range].chunk_by(same) {
+            let end = start + run.len() as u32;
+            // A paste reads the layer; everything else reads its texture.
+            let sheet = if run[0].mode == PASTE {
+                self.layer.as_ref().map(|(_, _, bind)| bind)
+            } else {
+                self.textures.get(run[0].texture).and_then(Option::as_ref)
+            };
+            if let Some(sheet) = sheet {
                 let pipeline = match run[0].blend {
                     Blend::Alpha => 0,
                     Blend::Additive => 1,
                     Blend::Premultiplied => 2,
                 };
                 pass.set_pipeline(&self.pipelines[pipeline]);
-                pass.set_bind_group(1, &self.textures[run[0].texture], &[]);
+                pass.set_bind_group(1, sheet, &[]);
                 pass.draw(0..6, start..end);
-                start = end;
                 draws += 1;
             }
+            start = end;
         }
-        self.queue.submit([encoder.finish()]);
-        self.device.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| e.to_string())?;
-        Ok(draws)
-    }
-
-    /// The last frame's RGBA bytes, for comparing with the CPU canvas.
-    pub fn read(&self) -> Result<Vec<u8>, String> {
-        let [width, height] = self.size;
-        let row = (width * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
-        let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
-            label: None,
-            size: u64::from(row) * u64::from(height),
-            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        let mut encoder = self.device.create_command_encoder(&Default::default());
-        encoder.copy_texture_to_buffer(
-            self.target.as_image_copy(),
-            wgpu::TexelCopyBufferInfo {
-                buffer: &buffer,
-                layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: None },
-            },
-            self.target.size(),
-        );
-        self.queue.submit([encoder.finish()]);
-        buffer.slice(..).map_async(wgpu::MapMode::Read, |_| {});
-        self.device.poll(wgpu::PollType::wait_indefinitely()).map_err(|e| e.to_string())?;
-        let data = buffer.slice(..).get_mapped_range();
-        Ok(data.chunks(row as usize).flat_map(|line| &line[..width as usize * 4]).copied().collect())
+        draws
     }
 }
 

@@ -277,13 +277,45 @@ GPU times jitter by several milliseconds between cases. Recording alone took
 At 1080p, 0.02-0.22% of pixels differ from the CPU at all and about 0.01% by
 more than 16 levels.
 
-Left before the game can use it:
+## December 23: the game draws on the GPU
 
-* Draw into the image the window shows, and fall back to the CPU if that fails.
-* Silhouettes darken twice where sprites overlap; the CPU path blends once.
-* One-pixel columns differ where a sample falls exactly between two texels,
-  because GPU division is less exact.
-* Effects that read pixels back are not ported: the light and recolour avatar
-  looks, the title sky (`cove.rs`) and the shop fade.
-* Textures are keyed by address and never freed.
-* Not tried on a software adapter or iOS.
+The window now shows an image the GPU draws (`gpu_present.rs`), using Bevy's
+device. The CPU canvas remains the fallback: it is used with `--cpu-render`, on
+a software adapter, and when the adapter cannot view an sRGB texture as plain
+RGBA8 or the pipelines fail to build. Input still uses the canvas's hit boxes.
+
+Effects that changed pixels already drawn (avatar shadows and afterimages, the
+light and flash avatar looks, the shop fade) are drawn into a layer and laid on
+the frame through a colour matrix. The title sky's sun is one textured quad.
+Textures are identified by a key held in `TextureData` and freed when dropped.
+A clone gets its own key: the mirrored cloud is a changed clone, and sharing the
+key drew it unmirrored.
+
+Offscreen medians in milliseconds on the Iris Xe (Vulkan), CPU against GPU,
+from one run per size:
+
+| Case | 1024x768 CPU | GPU | 1920x1080 CPU | GPU | 2560x1440 CPU | GPU |
+|---|---:|---:|---:|---:|---:|---:|
+| Gameplay zoom 2 | 5.1 | 4.9 | 10.6 | 3.4 | 21.1 | 5.4 |
+| Gameplay zoom 1 | 5.7 | 5.1 | 12.8 | 4.0 | 24.0 | 6.7 |
+| Busy zoom 2 | 10.9 | 7.9 | 21.2 | 7.1 | 33.2 | 9.9 |
+| Busy zoom 1 | 11.1 | 8.8 | 19.8 | 8.1 | 32.7 | 12.3 |
+
+No pixel differs from the CPU renderer by more than 2 levels in any of these
+scenes (0.01-0.33% differ at all). `cargo test gpu_effects -- --ignored` compares
+the fade, flash recolour, changed texture copy and title sky.
+
+In a real 1920x1080 window on the busy scene, two alternating runs each:
+
+| | Frame | Drawing on the main thread |
+|---|---:|---:|
+| CPU | 42.7-44.7 | 36.1-37.9 |
+| GPU | 16.5-16.7 | 2.8-3.0 |
+
+16.7 ms is the display's 60 Hz limit. The laptop's speed drifts: an earlier pair
+measured 24.6 ms (CPU) against 16.6 ms (GPU).
+
+Not verified: iOS, a second GPU vendor, and a live world with these effects.
+The title screen and a window resize were compared by screenshot.
+`--smoke-test` fails at its first menu assertion both with this change and
+without it.

@@ -22,6 +22,7 @@ use crate::{
     render::Canvas,
     weapon_punch::Shot,
 };
+use crate::render::Rect;
 use std::{collections::HashMap, f32::consts::TAU, ops::Range};
 
 const MAIN: &str = "game/particles.rttex";
@@ -402,6 +403,16 @@ impl Tone {
     const PLAIN: Self = Self { saturation: 1., brightness: 1., contrast: 0. };
     const FLASH: Self = Self { saturation: 0.5, brightness: 4., contrast: -0.75 };
 
+    /// `apply` as a matrix; the clamp is left to the shader.
+    fn colours(self) -> crate::gpu_list::Colours {
+        let weights = [0.3086, 0.6094, 0.082];
+        std::array::from_fn(|i| {
+            std::array::from_fn(|j| match j {
+                3 => self.contrast,
+                _ => self.brightness * (f32::from(u8::from(i == j)) * self.saturation + weights[j] * (1. - self.saturation)),
+            })
+        })
+    }
     /// Colours are from 0 to 1.
     fn apply(self, colour: [f32; 3]) -> [f32; 3] {
         let [r, g, b] = colour.map(|v| v * self.brightness);
@@ -521,6 +532,7 @@ fn echoes(player: &Player, ms: u64) -> Vec<Echo> {
 
 /// The pixels around an avatar, put aside while a copy of it is drawn in their place.
 struct Patch {
+    area: Rect,
     rows: Vec<Range<usize>>,
     saved: Vec<u8>,
 }
@@ -535,7 +547,8 @@ impl Patch {
             return None;
         }
         let rows: Vec<_> = c.held_rows(y0, y1).map(|y| c.row_start(y) + x0 * 4..c.row_start(y) + x1 * 4).collect();
-        let mut patch = Self { rows, saved: Vec::new() };
+        let area = Rect { x: x0 as f32, y: y0 as f32, w: (x1 - x0) as f32, h: (y1 - y0) as f32 };
+        let mut patch = Self { area, rows, saved: Vec::new() };
         patch.saved = patch.read(c);
         Some(patch)
     }
@@ -602,12 +615,23 @@ pub fn draw_echoes(
         match paint {
             Paint::Flat(colour) => {
                 let camera = moved(shift[0] + 4. * scale, shift[1] - 4. * scale);
+                if c.list.is_some() {
+                    let colours = crate::gpu_list::flat(colour.map(|v| f32::from(v) / 255.));
+                    c.layer(patch.area, colours, 1., |c| draw(c, &camera, scale, true));
+                    continue;
+                }
                 let bare = patch.drawn(c, 255, |c| draw(c, &camera, scale, true));
                 let colour = colour.map(|v| f32::from(v) / 255.);
                 patch.restore(c, |i| (colour, f32::from(255 - bare[i]) / 255.));
             }
             Paint::Tinted(colour) => {
                 let camera = moved(shift[0], shift[1]);
+                if c.list.is_some() {
+                    let [r, g, b] = colour.map(|v| f32::from(v) / 255.);
+                    let colours = [[r, 0., 0., 0.], [0., g, 0., 0.], [0., 0., b, 0.]];
+                    c.layer(patch.area, colours, 128. / 255., |c| draw(c, &camera, scale, false));
+                    continue;
+                }
                 let times = |own: [f32; 3]| [0, 1, 2].map(|k| own[k] * f32::from(colour[k]) / 255.);
                 recolour(c, &patch, 128. / 255., |c| draw(c, &camera, scale, false), times);
             }
@@ -625,6 +649,9 @@ pub fn draw_flashing(
 ) {
     let Some(tone) = shades.tone() else { return draw(c) };
     if let Some(patch) = Patch::around(c, camera, player) {
+        if c.list.is_some() {
+            return c.layer(patch.area, tone.colours(), 1., draw);
+        }
         recolour(c, &patch, 1., draw, |own| tone.apply(own));
     }
 }

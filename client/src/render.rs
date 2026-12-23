@@ -3,7 +3,7 @@ use crate::{
     assets::{self, BitmapFont, TextureData},
     save::TitleSettings,
 };
-use crate::gpu_list::{self, Blend, DisplayList, Quad};
+use crate::gpu_list::{self, Blend, Colours, DisplayList, Quad};
 use std::{collections::HashMap, path::Path};
 
 #[cfg(test)]
@@ -367,6 +367,7 @@ impl Resources {
                         .flipv();
                     let (width, height) = (img.width(), img.height());
                     let texture = |rgba| TextureData {
+                        key: Default::default(),
                         width,
                         height,
                         original_width: width,
@@ -396,6 +397,7 @@ impl Resources {
                 textures.insert(
                     "rustopia_title".into(),
                     TextureData {
+                        key: Default::default(),
                         width,
                         height,
                         original_width: width,
@@ -497,8 +499,6 @@ pub struct Canvas {
     bands: Vec<Canvas>,
     /// While set, primitives are listed for the GPU and `pixels` is left alone.
     pub(crate) list: Option<Box<DisplayList>>,
-    /// Set while a recording canvas draws a silhouette: its sprites turn black at this alpha.
-    silhouette: Option<u8>,
 }
 fn premultiplied(tap: [u8; 4]) -> [u8; 4] {
     std::array::from_fn(|k| {
@@ -569,28 +569,47 @@ impl Canvas {
             rows: h as usize,
             bands: Vec::new(),
             list: None,
-            silhouette: None,
         }
     }
-    /// Draws `draw` as an even shadow of opacity `dark`, the GPU stand-in for drawing on white
-    /// and darkening. Overlapping sprites darken twice here, which the CPU path avoids.
-    pub(crate) fn silhouette(&mut self, dark: u8, draw: impl FnOnce(&mut Canvas)) {
-        let before = self.silhouette.replace(dark);
+    /// On a recording canvas, draws `draw` into a layer of its own and lays that onto
+    /// `area` through `colours` at `opacity`. Layers do not nest; an inner one draws directly.
+    pub(crate) fn layer(&mut self, area: Rect, colours: Colours, opacity: f32, draw: impl FnOnce(&mut Canvas)) {
+        let bounds = self.bounds(area);
+        let list = self.list.as_mut().expect("layers need a recording canvas");
+        let Some([x0, x1, y0, y1]) = bounds.filter(|_| !list.in_layer) else {
+            return draw(self);
+        };
+        list.in_layer = true;
+        let first = list.frame.quads.len();
         draw(self);
-        self.silhouette = before;
+        let list = self.list.as_mut().expect("still recording");
+        list.in_layer = false;
+        let paste = list.frame.quads.len();
+        if paste == first {
+            return;
+        }
+        list.frame.layers.push([first, paste]);
+        list.frame.quads.push(Quad {
+            bounds: [x0, y0, x1, y1].map(|v| v as u32),
+            dst: colours[0],
+            src: colours[1],
+            turn: colours[2],
+            tint: [255, 255, 255, (opacity.clamp(0., 1.) * 255.).round() as u8],
+            mode: gpu_list::PASTE,
+            texture: 0,
+            blend: Blend::Alpha,
+        });
     }
     fn record(&mut self, texture: Option<&TextureData>, mut quad: Quad) {
-        if let Some(dark) = self.silhouette {
-            quad.tint = [0, 0, 0, ((u32::from(quad.tint[3]) * u32::from(dark) + 127) / 255) as u8];
-        }
         let list = self.list.as_mut().expect("recording");
         quad.texture = match texture {
             Some(t) => list.texture(t),
             // Solid quads join whatever run is open.
-            None => match list.quads.last() {
-                Some(last) => last.texture,
-                None => {
+            None => match list.frame.quads.last() {
+                Some(last) if last.mode != gpu_list::PASTE => last.texture,
+                _ => {
                     static BLANK: std::sync::LazyLock<TextureData> = std::sync::LazyLock::new(|| TextureData {
+                        key: Default::default(),
                         width: 1,
                         height: 1,
                         original_width: 1,
@@ -601,7 +620,7 @@ impl Canvas {
                 }
             },
         };
-        list.quads.push(quad);
+        list.frame.quads.push(quad);
     }
     fn solid(&mut self, [x0, x1, y0, y1]: [usize; 4], color: [u8; 4], blend: Blend) {
         self.record(None, Quad {
@@ -2338,6 +2357,7 @@ mod parallel_tests {
             .flat_map(|i| [(i * 7) as u8, (i * 13) as u8, (i * 29) as u8, [0, 90, 255, 255][i % 4]])
             .collect();
         TextureData {
+            key: Default::default(),
             width: width as u32,
             height: height as u32,
             original_width: width as u32,
@@ -2399,4 +2419,9 @@ mod parallel_tests {
             assert_eq!(bilinear(taps, fx, fy), expected, "{taps:?} {fx} {fy}");
         }
     }
+}
+
+#[cfg(test)]
+pub(crate) fn cove_sky(c: &mut Canvas) {
+    cove::sky(c, true);
 }

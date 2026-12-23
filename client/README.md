@@ -663,3 +663,9 @@ Dropped blocks and seeds now bob and grow into view using the original pickup ar
 The client now handles lava burn feedback/knockback, deadly tile contact, and server death/respawn callbacks. Run `scripts/start-hazard-server.ps1` (seed-patched fixture required), then `run-hazard-test.cmd` to connect on UDP17330. Join TEST; `/give 4 5` grants lava and `/give 162 5` grants Death Spikes. Select, place and walk into them. Menu Respawn is also supported.
 
 The incremental fixture source is preserved in `server/patches/hazards.patch`. A fresh isolated TEST can be checked with `--hazard-probe TEST`. See `../docs/research/hazards-research/README.md` for static provenance, verification and remaining gaps. Lava hurts and bounces; the recovered client has no local lava health counter. The one-second fixture respawn delay is explicit test policy.
+
+## Drawing
+
+The game draws on the GPU and falls back to drawing on the CPU when there is no
+usable one. `--cpu-render` forces the CPU, for comparing the two or if a graphics
+driver draws wrongly. The first line of output says which is in use.

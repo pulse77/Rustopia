@@ -11,7 +11,7 @@ fn font() -> BitmapFont {
             assets::Glyph { x: 0, y: 0, width: 10, height: 20, offset_x: 0, offset_y: 0, advance: 10 };
             95
         ],
-        texture: TextureData { width: 1, height: 1, original_width: 1, original_height: 1, rgba: vec![255; 4] },
+        texture: TextureData { key: Default::default(), width: 1, height: 1, original_width: 1, original_height: 1, rgba: vec![255; 4] },
         kerning: Default::default(),
         colors,
     }

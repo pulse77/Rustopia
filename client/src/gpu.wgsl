@@ -49,6 +49,16 @@ fn tinted(color: vec4<f32>, tint: vec4<u32>) -> vec4<f32> {
 @fragment
 fn fragment(v: Varying) -> @location(0) vec4<f32> {
     let kind = v.mode & 7u;
+    if kind == 5u {
+        // The layer holds premultiplied colour and coverage, pixel for pixel with the frame.
+        let under = textureLoad(sheet, vec2<u32>(v.at.xy), 0);
+        if under.a == 0.0 {
+            discard;
+        }
+        let color = vec4(under.rgb / under.a, 1.0);
+        let changed = vec3(dot(v.dst, color), dot(v.src, color), dot(v.turn, color));
+        return vec4(clamp(changed, vec3(0.0), vec3(1.0)), under.a * f32(v.tint.a) / 255.0);
+    }
     if kind == 0u {
         return vec4<f32>(v.tint) / 255.0;
     }
@@ -80,7 +90,8 @@ fn fragment(v: Varying) -> @location(0) vec4<f32> {
     let sx = clamp(src.x + u * src.z - 0.5, src.x, max(src.x + src.z - 1.0, src.x));
     let sy = clamp(src.y + ((v.at.y - dst.y) / dst.w) * src.w - 0.5, src.y, max(src.y + src.w - 1.0, src.y));
     if kind == 1u {
-        return tinted(texel(u32(floor(sx + 0.5)), u32(floor(sy + 0.5))), v.tint);
+        // GPU division is inexact: a sample that lands on a tie must still round up.
+        return tinted(texel(u32(floor(sx + 0.501)), u32(floor(sy + 0.501))), v.tint);
     }
     var a = texel(u32(floor(sx)), u32(floor(sy)));
     var b = texel(u32(ceil(sx)), u32(floor(sy)));

@@ -7,29 +7,78 @@ fn mix(a: Color, b: Color, t: f32) -> Color {
     std::array::from_fn(|i| (a[i] as f32 + (b[i] as f32 - a[i] as f32) * t) as u8)
 }
 
+fn sky_color(y: usize, h: f32) -> Color {
+    let t = (y as f32 / (h * 0.65)).min(1.);
+    mix(
+        [106, 199, 203, 255],
+        [255, 231, 174, 255],
+        t * t * (3. - 2. * t),
+    )
+}
+
+/// The sun's glow at this distance from its centre, as a share of its radius squared.
+fn sun_color(d: f32) -> Color {
+    [255, 232, 146, (175. * (1. - d).powi(3)) as u8]
+}
+
+/// The glow as a picture, so that the GPU draws it in one quad. Built once per size.
+fn sun(radius: f32) -> std::sync::Arc<crate::assets::TextureData> {
+    static LAST: std::sync::Mutex<Option<std::sync::Arc<crate::assets::TextureData>>> = std::sync::Mutex::new(None);
+    let side = (radius * 2.).ceil().max(1.) as u32;
+    let mut last = LAST.lock().expect("sun cache");
+    if let Some(sun) = last.as_ref().filter(|s| s.width == side) {
+        return sun.clone();
+    }
+    // Rows are stored bottom first; the glow is the same either way up.
+    let rgba = (0..side * side)
+        .flat_map(|i| {
+            let [x, y] = [i % side, i / side].map(|v| v as f32 + 0.5 - side as f32 * 0.5);
+            let d = (x * x + y * y) / (radius * radius);
+            if d < 1. { sun_color(d) } else { [0; 4] }
+        })
+        .collect();
+    let built = std::sync::Arc::new(crate::assets::TextureData {
+        key: Default::default(),
+        width: side,
+        height: side,
+        original_width: side,
+        original_height: side,
+        rgba,
+    });
+    *last = Some(built.clone());
+    built
+}
+
 pub(super) fn sky(c: &mut Canvas, show_sun: bool) {
     let w = c.width as f32;
     let h = c.height as f32;
+    let radius = w * 0.14;
+    let cx = w * 0.887;
+    let cy = h * 0.1 + w * 0.049;
+    if c.list.is_some() {
+        for y in 0..c.height as usize {
+            c.rect(Rect { x: 0., y: y as f32, w, h: 1. }, sky_color(y, h));
+        }
+        if show_sun {
+            let sun = sun(radius);
+            let side = sun.width as f32;
+            let at = Rect { x: (cx - side * 0.5).round(), y: (cy - side * 0.5).round(), w: side, h: side };
+            c.blit(&sun, Rect { x: 0., y: 0., w: side, h: side }, at, WHITE, false);
+        }
+        return;
+    }
     for (y, row) in c.pixels.chunks_exact_mut(c.width as usize * 4).enumerate() {
-        let t = (y as f32 / (h * 0.65)).min(1.);
-        let color = mix(
-            [106, 199, 203, 255],
-            [255, 231, 174, 255],
-            t * t * (3. - 2. * t),
-        );
+        let color = sky_color(y, h);
         for p in row.chunks_exact_mut(4) {
             p.copy_from_slice(&color);
         }
     }
     if show_sun {
-        let radius = w * 0.14;
-        let cx = w * 0.887;
-        let cy = h * 0.1 + w * 0.049;
         for y in ((cy - radius).max(0.) as i32)..((cy + radius).min(h) as i32) {
             for x in ((cx - radius) as i32)..c.width as i32 {
                 let d = ((x as f32 - cx).powi(2) + (y as f32 - cy).powi(2)) / (radius * radius);
                 if d < 1. {
-                    c.pixel(x, y, [255, 232, 146, (175. * (1. - d).powi(3)) as u8]);
+                    c.pixel(x, y, sun_color(d));
                 }
             }
         }

@@ -3,6 +3,7 @@ use crate::assets::BitmapFont;
 
 fn texture(side: u32) -> TextureData {
     TextureData {
+        key: Default::default(),
         width: side,
         height: side,
         original_width: side,

@@ -264,6 +264,9 @@ pub fn faded(c: &mut Canvas, area: Rect, opacity: f32, draw: impl FnOnce(&mut Ca
     if opacity >= 1. {
         return draw(c);
     }
+    if c.list.is_some() {
+        return c.layer(area, crate::gpu_list::UNCHANGED, opacity, draw);
+    }
     let limit = |v: f32, max: u32| v.clamp(0., max as f32) as usize;
     let (x0, x1) = (limit(area.x.floor(), c.width), limit((area.x + area.w).ceil(), c.width));
     let (y0, y1) = (limit(area.y.floor(), c.height), limit((area.y + area.h).ceil(), c.height));

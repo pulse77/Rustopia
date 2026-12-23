@@ -12,6 +12,7 @@ fn no_download(_: &Picture) -> Result<Vec<u8>, String> {
 }
 fn blank(w: u32, h: u32) -> TextureData {
     TextureData {
+        key: Default::default(),
         width: w,
         height: h,
         original_width: w,

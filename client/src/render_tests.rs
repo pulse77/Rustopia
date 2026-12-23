@@ -59,6 +59,7 @@ fn reference(
 #[test]
 fn sampling_preserves_pixels_for_filtering_flip_tint_padding_and_fractional_clipping() {
     let t = TextureData {
+        key: Default::default(),
         width: 16,
         height: 16,
         original_width: 13,
@@ -188,6 +189,7 @@ fn uniform_and_transparent_taps_match_the_reference() {
         vec![0, 20, 50, 0, 255, 0, 0, 0, 35, 90, 255, 0, 254, 99, 99, 0],
     ] {
         let t = TextureData {
+            key: Default::default(),
             width: 2,
             height: 2,
             original_width: 2,
