@@ -14,6 +14,14 @@ you find one, and delete it when it is fixed.
   dungeons, and projectiles with ghost catching (NPC shots, pet shots, capturing ghosts).
 - **Future work, low priority:** the Seed Diary, card battles, pet battles, and items that very few
   players use. Everyday gameplay comes first. What already works of these stays in.
+- **Skipped for now:** the mailbox, music, build grids, weather backgrounds and ad placement.
+- **Parked:** the newer effects system, ParticleV2 ([parked-particle-v2.md](parked-particle-v2.md)),
+  and pets with their own drawing code ([parked-pets.md](parked-pets.md)). ParticleV2 is the largest
+  visible gap: many newer weapons, clothes and blocks have no effect without it. Still to be decided:
+  whether to build it.
+- **Needs the original running next to ours:** about 170 `partial` rows of
+  [coverage-status.tsv](coverage/coverage-status.tsv), mostly exact looks and timing.
+- **Still to be decided:** whether to merge the iPhone touch branch, `codex/ios-playability`.
 - **Chat bubbles and the console follow the original's text code** (`talk_bubble.rs`,
   `text_wrap.rs`), within the older design. Bubble rows are centred, chat has at most four rows of
   400 pixels, every second message is grey, and "Bubble Opacity" fades the box. Long console lines
