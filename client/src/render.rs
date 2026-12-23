@@ -3,6 +3,7 @@ use crate::{
     assets::{self, BitmapFont, TextureData},
     save::TitleSettings,
 };
+use crate::gpu_list::{self, Blend, DisplayList, Quad};
 use std::{collections::HashMap, path::Path};
 
 #[cfg(test)]
@@ -494,6 +495,10 @@ pub struct Canvas {
     rows: usize,
     /// Reused by `banded`.
     bands: Vec<Canvas>,
+    /// While set, primitives are listed for the GPU and `pixels` is left alone.
+    pub(crate) list: Option<Box<DisplayList>>,
+    /// Set while a recording canvas draws a silhouette: its sprites turn black at this alpha.
+    silhouette: Option<u8>,
 }
 fn premultiplied(tap: [u8; 4]) -> [u8; 4] {
     std::array::from_fn(|k| {
@@ -563,7 +568,52 @@ impl Canvas {
             top: 0,
             rows: h as usize,
             bands: Vec::new(),
+            list: None,
+            silhouette: None,
         }
+    }
+    /// Draws `draw` as an even shadow of opacity `dark`, the GPU stand-in for drawing on white
+    /// and darkening. Overlapping sprites darken twice here, which the CPU path avoids.
+    pub(crate) fn silhouette(&mut self, dark: u8, draw: impl FnOnce(&mut Canvas)) {
+        let before = self.silhouette.replace(dark);
+        draw(self);
+        self.silhouette = before;
+    }
+    fn record(&mut self, texture: Option<&TextureData>, mut quad: Quad) {
+        if let Some(dark) = self.silhouette {
+            quad.tint = [0, 0, 0, ((u32::from(quad.tint[3]) * u32::from(dark) + 127) / 255) as u8];
+        }
+        let list = self.list.as_mut().expect("recording");
+        quad.texture = match texture {
+            Some(t) => list.texture(t),
+            // Solid quads join whatever run is open.
+            None => match list.quads.last() {
+                Some(last) => last.texture,
+                None => {
+                    static BLANK: std::sync::LazyLock<TextureData> = std::sync::LazyLock::new(|| TextureData {
+                        width: 1,
+                        height: 1,
+                        original_width: 1,
+                        original_height: 1,
+                        rgba: vec![0; 4],
+                    });
+                    list.texture(&BLANK)
+                }
+            },
+        };
+        list.quads.push(quad);
+    }
+    fn solid(&mut self, [x0, x1, y0, y1]: [usize; 4], color: [u8; 4], blend: Blend) {
+        self.record(None, Quad {
+            bounds: [x0, y0, x1, y1].map(|v| v as u32),
+            dst: [0.; 4],
+            src: [0.; 4],
+            turn: [0.; 4],
+            tint: color,
+            mode: gpu_list::SOLID,
+            texture: 0,
+            blend,
+        });
     }
     /// Run `draw` once per horizontal band of the screen, each on its own thread, so that
     /// every thread rasterizes only its own rows. `draw` must depend only on the canvas
@@ -572,7 +622,7 @@ impl Canvas {
     pub(crate) fn banded<T: Send>(&mut self, draw: impl Fn(&mut Canvas) -> T + Sync) -> T {
         let threads = draw_threads();
         let height = self.height as usize;
-        if threads == 1 || height < threads * 16 || self.width == 0 {
+        if self.list.is_some() || threads == 1 || height < threads * 16 || self.width == 0 {
             return draw(self);
         }
         let stride = self.width as usize * 4;
@@ -613,6 +663,9 @@ impl Canvas {
     }
     /// The part of the screen rows `y0..y1` that this canvas holds.
     pub(crate) fn held_rows(&self, y0: usize, y1: usize) -> std::ops::Range<usize> {
+        if self.list.is_some() {
+            return 0..0;
+        }
         y0.max(self.top)..y1.min(self.top + self.rows)
     }
     /// Where screen row `y`, which must be held, starts in `pixels`.
@@ -625,6 +678,10 @@ impl Canvas {
     }
 
     pub fn fill(&mut self, c: [u8; 4]) {
+        if self.list.is_some() {
+            let size = [0, self.width as usize, 0, self.height as usize];
+            return self.solid(size, c, Blend::Alpha);
+        }
         for p in self.pixels.chunks_exact_mut(4) {
             p.copy_from_slice(&c);
         }
@@ -638,6 +695,11 @@ impl Canvas {
         }
         if (y as usize).wrapping_sub(self.top) >= self.rows {
             return;
+        }
+        if self.list.is_some() {
+            let blend = if self.additive { Blend::Additive } else { Blend::Alpha };
+            let (x, y) = (x as usize, y as usize);
+            return self.solid([x, x + 1, y, y + 1], c, blend);
         }
         let i = self.row_start(y as usize) + x as usize * 4;
         Self::mix(&mut self.pixels[i..i + 4], c, self.additive);
@@ -691,6 +753,9 @@ impl Canvas {
         let Some([x0, x1, y0, y1]) = self.bounds(r) else {
             return;
         };
+        if self.list.is_some() {
+            return self.solid([x0, x1, y0, y1], c, Blend::Alpha);
+        }
         for y in y0..y1 {
             let row = self.row_start(y);
             for pixel in self.pixels[row + x0 * 4..row + x1 * 4].chunks_exact_mut(4) {
@@ -771,6 +836,20 @@ impl Canvas {
             return;
         };
         let additive = self.additive;
+        if self.list.is_some() {
+            let kind = if PREMULTIPLY { gpu_list::PREMULTIPLIED } else if linear { gpu_list::LINEAR } else { gpu_list::NEAREST };
+            let blend = if PREMULTIPLY { Blend::Premultiplied } else if additive { Blend::Additive } else { Blend::Alpha };
+            return self.record(Some(t), Quad {
+                bounds: [x0, y0, x1, y1].map(|v| v as u32),
+                dst: [dst.x, dst.y, dst.w, dst.h],
+                src: [src.x, src.y, src.w, src.h],
+                turn: [0.; 4],
+                tint,
+                mode: kind | if flipped { gpu_list::FLIPPED } else { 0 },
+                texture: 0,
+                blend,
+            });
+        }
         self.samples.clear();
         let x_max = (src.x + src.w - 1.).max(src.x);
         let y_max = (src.y + src.h - 1.).max(src.y);
@@ -954,6 +1033,24 @@ impl Canvas {
             .fold(f32::NEG_INFINITY, f32::max)
             .min(self.height as f32)
             .ceil() as i32;
+        if self.list.is_some() {
+            // The CPU path clips these pixel by pixel.
+            let area = Rect { x: x0 as f32, y: y0 as f32, w: (x1 - x0) as f32, h: (y1 - y0) as f32 };
+            let Some([x0, x1, y0, y1]) = self.bounds(area) else {
+                return;
+            };
+            let blend = if self.additive { Blend::Additive } else { Blend::Alpha };
+            return self.record(Some(t), Quad {
+                bounds: [x0, y0, x1, y1].map(|v| v as u32),
+                dst: [dst.x, dst.y, dst.w, dst.h],
+                src: [src.x, src.y, src.w, src.h],
+                turn: [sin, cos, pivot[0], pivot[1]],
+                tint,
+                mode: gpu_list::ROTATED | if flipped { gpu_list::FLIPPED } else { 0 },
+                texture: 0,
+                blend,
+            });
+        }
         let held = self.held_rows(y0.max(0) as usize, y1.max(0) as usize);
         for y in held.start as i32..held.end as i32 {
             for x in x0..x1 {

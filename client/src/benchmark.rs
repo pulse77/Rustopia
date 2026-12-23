@@ -244,6 +244,78 @@ impl Scene {
     }
 }
 
+/// The GPU prototype on the plain and busy scenes, checked against the CPU canvas.
+fn gpu_cases(
+    root: &Path,
+    db: &ItemDatabase,
+    res: &Resources,
+    size: (u32, u32),
+    count: usize,
+    output_path: &Path,
+    output: &mut std::fs::File,
+) -> Result<(), String> {
+    let mut gpu = crate::gpu::Gpu::new(size.0, size.1)?;
+    println!("GPU: {}", gpu.adapter);
+    let mut cpu = Canvas::new(size.0, size.1);
+    let mut recording = Canvas::new(size.0, size.1);
+    recording.list = Some(Default::default());
+    for (kind, mut scene) in [("gameplay", Scene::new(root, db, 100, 60)?), ("busy", Scene::busy(root, db, 100, 60)?)] {
+        for zoom in [2., 1.] {
+            scene.players.zoom = zoom;
+            let record = |canvas: &mut Canvas| {
+                canvas.hits.clear();
+                canvas.clip = None;
+                canvas.list.as_mut().expect("recording").quads.clear();
+                scene.draw(canvas, res, db);
+            };
+            let recorded = measure(|_| record(&mut recording), count);
+            let mut draws = 0;
+            let mut failed = None;
+            let times = measure(
+                |_| {
+                    record(&mut recording);
+                    match gpu.render(recording.list.as_ref().expect("recording")) {
+                        Ok(n) => draws = n,
+                        Err(error) => failed = Some(error),
+                    }
+                },
+                count,
+            );
+            if let Some(error) = failed {
+                return Err(error);
+            }
+            let quads = recording.list.as_ref().expect("recording").quads.len();
+            let pixels = gpu.read()?;
+            cpu.hits.clear();
+            cpu.clip = None;
+            scene.draw(&mut cpu, res, db);
+            // How far the two renderers are apart, by the worst channel of each pixel.
+            let apart = |limit: u8| {
+                let n = pixels
+                    .chunks_exact(4)
+                    .zip(cpu.pixels.chunks_exact(4))
+                    .filter(|(a, b)| (0..3).any(|k| a[k].abs_diff(b[k]) > limit))
+                    .count();
+                100. * n as f64 / (size.0 * size.1) as f64
+            };
+            println!(
+                "{kind} zoom {zoom}: {quads} quads in {draws} draw calls; pixels off by more than 0: {:.2}%, 2: {:.2}%, 16: {:.2}%",
+                apart(0),
+                apart(2),
+                apart(16)
+            );
+            let name = format!("{kind}_zoom{zoom}");
+            row(output, &format!("gpu_record_{name}"), size, recorded, 0)?;
+            row(output, &format!("gpu_{name}"), size, times, hash(&pixels))?;
+            for (label, data) in [("cpu", &cpu.pixels), ("gpu", &pixels)] {
+                let path = output_path.with_extension(format!("{name}.{label}.png"));
+                image::save_buffer(path, data, size.0, size.1, image::ColorType::Rgba8).map_err(|e| e.to_string())?;
+            }
+        }
+    }
+    Ok(())
+}
+
 pub fn run(
     root: &Path,
     items: Option<&Path>,
@@ -254,6 +326,7 @@ pub fn run(
     if let Some(parent) = output.parent().filter(|p| !p.as_os_str().is_empty()) {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
+    let output_path = output;
     let mut output = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -424,6 +497,10 @@ pub fn run(
             count,
         );
         row(&mut output, &name, size, times, hash(&canvas.pixels))?;
+    }
+    match gpu_cases(root, &db, &res, size, count, output_path, &mut output) {
+        Ok(()) => {}
+        Err(error) => println!("GPU cases skipped: {error}"),
     }
     let times = measure(
         |_| {

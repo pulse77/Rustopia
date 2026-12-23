@@ -175,6 +175,9 @@ fn darken(c: &mut Canvas, camera: &Camera, feet: [f32; 2], dark: u32, draw: impl
     if x0 >= x1 || y0 >= y1 {
         return;
     }
+    if c.list.is_some() {
+        return c.silhouette(dark.min(255) as u8, draw);
+    }
     let rows: Vec<_> = c.held_rows(y0, y1).map(|y| c.row_start(y) + x0 * 4..c.row_start(y) + x1 * 4).collect();
     let saved: Vec<u8> = rows.iter().flat_map(|row| c.pixels[row.clone()].iter().copied()).collect();
     for row in &rows {

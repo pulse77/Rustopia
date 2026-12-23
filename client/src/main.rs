@@ -7,6 +7,8 @@ mod avatar_render;
 mod balloon_warz;
 mod battle;
 mod benchmark;
+mod gpu;
+mod gpu_list;
 mod checkout;
 mod control;
 mod mcp;

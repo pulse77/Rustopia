@@ -1324,6 +1324,9 @@ pub fn draw_pass(
     if x0 >= x1 || y0 >= y1 {
         return;
     }
+    if c.list.is_some() && !light {
+        return c.silhouette(128, |c| draw_layers(c, textures, camera, player, db, shadow, time, 1., &Body::default()));
+    }
     let rows: Vec<_> = c.held_rows(y0, y1).map(|y| c.row_start(y) + x0 * 4..c.row_start(y) + x1 * 4).collect();
     let saved: Vec<u8> = rows.iter().flat_map(|row| c.pixels[row.clone()].iter().copied()).collect();
     for row in &rows {

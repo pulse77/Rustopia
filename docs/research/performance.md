@@ -254,3 +254,36 @@ walk.
 
 Where the time goes now: per-pixel work. The sky layers, HUD panels and tile
 shadows are the largest parts. A GPU renderer remains the larger step.
+
+## December 23 GPU canvas prototype
+
+With `Canvas::list` set, the canvas primitives list quads instead of painting
+(`gpu_list.rs`). `gpu.rs` draws them with wgpu 27 into an offscreen RGBA8
+image, and `gpu.wgsl` repeats the CPU sampling per pixel. Only `--benchmark`
+uses it; the game still draws on the CPU. It runs the plain and busy scenes,
+times record plus GPU completion, and writes a CPU and a GPU PNG of each.
+
+Median milliseconds on the Iris Xe (Vulkan), against the parallel CPU path:
+
+| Case | 1024x768 CPU | GPU | 1920x1080 CPU | GPU | 2560x1440 CPU | GPU |
+|---|---:|---:|---:|---:|---:|---:|
+| Gameplay zoom 2 | 4.4 | 4.5 | 12.5 | 7.5 | 18.4 | 5.0 |
+| Gameplay zoom 1 | 4.9 | 4.8 | 13.8 | 7.9 | 21.6 | 6.2 |
+| Busy zoom 2 | 10.1 | 9.3 | 21.4 | 6.0 | 30.4 | 8.1 |
+| Busy zoom 1 | 10.0 | 3.9 | 19.9 | 7.0 | 30.1 | 10.7 |
+
+GPU times jitter by several milliseconds between cases. Recording alone took
+0.6-2.2 ms at 1080p. A frame is 8,000-25,000 quads in 100-4,600 draw calls.
+At 1080p, 0.02-0.22% of pixels differ from the CPU at all and about 0.01% by
+more than 16 levels.
+
+Left before the game can use it:
+
+* Draw into the image the window shows, and fall back to the CPU if that fails.
+* Silhouettes darken twice where sprites overlap; the CPU path blends once.
+* One-pixel columns differ where a sample falls exactly between two texels,
+  because GPU division is less exact.
+* Effects that read pixels back are not ported: the light and recolour avatar
+  looks, the title sky (`cove.rs`) and the shop fade.
+* Textures are keyed by address and never freed.
+* Not tried on a software adapter or iOS.
