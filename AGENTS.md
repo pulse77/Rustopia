@@ -15,6 +15,12 @@
 - Separate confirmed findings from hypotheses. Record the client version and environment for each comparison. Compilation, private fixture tests and 2.994 comparisons alone cannot establish live 5.63 compatibility. Report unresolved gaps.
 - See `docs/research/decompilation-plan.md` for historical milestones and completion criteria. Its older C++ language preference is superseded by this file. See `docs/research/title-reconstruction.md` for the implemented Rust/Bevy milestone and current evidence.
 
+## Working style
+
+- Before you start, tell the user in a sentence or two what you plan to do. While you work, give the user a short update alongside your next tool call whenever you start a major new part of the work, change your plan, or launch something slow.
+- Make slow commands finish sooner. Still run every test and check you normally would, just as often, including the slow ones. Split slow commands, such as test suites, into parts that don't depend on each other and run them at the same time in one tool call. Cargo commands that share a target directory wait for each other, so build once, then run the independent test groups together. Don't run anything heavy during a native parity recording, because it distorts frame timing.
+- When you write a script to check or measure something, make it finish in about a minute, unless you need a longer run to get a reliable answer. Don't save time in a way that could overload the computer, damage the user's project, or make the results less reliable.
+
 ## Current phase and existing implementation
 
 - The title/menu milestone is implemented in `client/` using Bevy 0.18.1 and remains part of the complete client. Continue from this code and recovered readers rather than restarting or creating a disconnected demonstration. The package/executable is `growtopia-rs`; the window title is `Growtopia: Rust`.
