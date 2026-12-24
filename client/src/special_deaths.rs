@@ -12,12 +12,16 @@
 //! 1403b8bd0. Ids, counts, angles and times were read there. Statements marked 5.43 were not
 //! checked in the 5.63 code, and nothing here was compared with the running game.
 //!
-//! Not drawn, because they are emitters of the later particle system: the gauntlets' bursts, the
-//! deaths of items 5278 and 7392, the doomstaff's sparks, and the feathers of wings 7734 and 7834.
+//! The emitters of the newer particle system that go with it: the deaths of items 5278 and 7392
+//! (1403c3fec, 1403c3cc6), the bursts of the gauntlets (1401ff550, 140204090), and the animations
+//! a player bought (1407f9b80 to 1407fcea2). Emitters that run while their bearer lives belong to
+//! the clothes. Coming Home's last puff (0x19c, 1407fa650) needs a server whose protocol is above
+//! 999999, like the body that it belongs to, and is left out.
 use crate::{
     avatar::Player,
     clothing_effects::{BACK_ACTIVE, Figure, Spawn, Sprite},
     emotes::Rand,
+    particle_v2::{Emit, Recipe},
     particles::Add,
 };
 
@@ -235,8 +239,87 @@ fn killed(player: &mut Player) {
         return;
     }
     leave(player);
+    bought_death(player);
     if matches!(player.looks()[HAND], 6874 | 6876 | 6878) {
+        let middle = exact_middle(player);
+        for kind in [0x5d, 0x58, 0x59, 0x5b, 0x5a, 0x5c, 0x5e] {
+            player.v2.emit(Emit::new(kind, middle));
+        }
         player.sound("audio/gauntlet_death.wav");
+    }
+}
+
+/// The gauntlets do not round the middle of the avatar, unlike the rest.
+fn exact_middle(player: &Player) -> [f32; 2] {
+    [0, 1].map(|i| player.position[i] + player.size[i] * 0.5)
+}
+
+/// An emitter whose particles are mirrored for an avatar that faces left.
+fn facing(player: &mut Player, kind: u32, at: [f32; 2]) {
+    let emit = Emit::new(kind, at);
+    if !player.facing_left {
+        return player.v2.emit(emit);
+    }
+    let recipe = Recipe { emitter: Box::new(|vars, _| vars.scale_modifier = [-1., 1.]), ..Recipe::new(kind) };
+    player.v2.emit_recipe(std::sync::Arc::new(recipe), emit);
+}
+
+/// `DeathRender::OnKilled` of the animations on sale: 1 Season's Close 1407fcdc0, 2 Coming Home
+/// 1407fa540, 3 Death Standing 1407fc790. They come on top of what the clothes leave. The sound
+/// of the third is in `avatar_styles`.
+fn bought_death(player: &mut Player) {
+    let [x, y] = Area::of(player).middle();
+    match player.extra.death_anim {
+        1 => {
+            player.v2.emit(Emit::new(0x197, [x, y]));
+            player.v2.emit(Emit { angle: direction(player), ..Emit::new(0x198, [x, y]) });
+        }
+        2 => {
+            player.v2.emit(Emit::new(0x19a, [x, y - 16.]));
+            player.v2.emit(Emit::new(0x19b, [x, y + 16.]));
+        }
+        3 => {
+            player.v2.emit(Emit::new(0x19d, [x, y]));
+            player.v2.emit(Emit::new(0x19e, [x, y]));
+            facing(player, 0x19f, [x, y]);
+        }
+        _ => {}
+    }
+}
+
+/// The original really passes the direction as an angle of one degree (5.43 only).
+fn direction(player: &Player) -> f32 {
+    f32::from(u8::from(player.facing_left))
+}
+
+/// `RespawnRender::OnRespawned`: 1 Nature's Blessing 1407fca70, 2 Born of Fire (its kinds are
+/// read at 1407fa000) and 3 Angel of Mercy 1407f9b80, at the middle of the tile where the avatar
+/// comes back.
+fn bought_return(player: &mut Player) {
+    let [x, y] = exact_middle(player).map(|v| (v / 32.).floor() * 32. + 16.);
+    match player.extra.respawn_anim {
+        1 => {
+            player.v2.emit(Emit::new(0x193, [x - 7., y]));
+            player.v2.emit(Emit { angle: direction(player), ..Emit::new(0x194, [x - 7., y]) });
+            player.v2.emit(Emit::new(0x196, [x - 7., y + 16.]));
+        }
+        2 => {
+            for kind in [0x1a0, 0x1a3, 0x1a2, 0x1a1] {
+                player.v2.emit(Emit::new(kind, [x - 4., y - 10.]));
+            }
+        }
+        3 => {
+            player.v2.emit(Emit::new(0x1a4, [x - 16., y - 44.]));
+            player.v2.emit(Emit::new(0x1a5, [x - 16., y - 28.]));
+            player.v2.emit(Emit::new(0x1a6, [x - 16., y - 28.]));
+            for (kind, up) in [(0x1a7, 16.), (0x1a8, 0.), (0x1a9, 0.)] {
+                facing(player, kind, [x - 5., y - up]);
+            }
+            player.v2.emit(Emit::new(0x1aa, [x - 5., y]));
+            player.v2.emit(Emit::new(0x1ab, [x, y]));
+            player.v2.emit(Emit::new(0x1ac, [x, y]));
+        }
+        _ => {}
     }
 }
 
@@ -245,6 +328,8 @@ fn leave(player: &mut Player) {
     let worn = player.looks();
     let area = Area::of(player);
     let middle = area.middle();
+    // `m_pos`, the point under the avatar.
+    let feet = [area.at[0] + area.size[0] * 0.5, area.at[1] + area.size[1]];
     // `m_bNoParticles`; 5.43 sets it for an avatar disguised as a block.
     let quiet = player.extra.disguise != 0;
     let special = player.body.airlock().is_some()
@@ -268,16 +353,17 @@ fn leave(player: &mut Player) {
                 return;
             }
             (1970 | 9114, ..) => return state.put(BLACK_HOLE, middle, 0., 0.),
-            // Only an emitter of the later particle system.
-            (_, _, 7392) => return,
+            (_, _, 7392) => return player.v2.emit(Emit::new(0x8a, feet)),
             (1934, ..) => return state.scatter(8, 0x63, area, [0., 360.], [20.; 2]),
             (1936, ..) => return state.scatter(8, 0x64, area, [0., 360.], [50., 150.]),
             (2642, ..) => return state.put(BLACK_HOLE, middle, 0., 0.),
             _ => {}
         }
     }
-    // Hat 5278 too has only an emitter of the later system.
-    if worn[HAT] == 5278 || special {
+    if worn[HAT] == 5278 {
+        return player.v2.emit(Emit::new(0x25, middle));
+    }
+    if special {
         return;
     }
     if worn[HAND] == DOOMSTAFF {
@@ -307,8 +393,17 @@ fn respawned(player: &mut Player) {
     if worn[HAT] == PHOENIX_CROWN {
         player.deaths.burst(area);
     }
-    // 6874 and 6876 sound only when they die.
+    bought_return(player);
+    // 6874 and 6876 only have something for a death.
     if worn[HAND] == 6878 {
+        let middle = exact_middle(player);
+        for kind in [0x50, 0x52] {
+            player.v2.emit(Emit::new(kind, middle));
+        }
+        facing(player, 0x54, middle);
+        for kind in [0x55, 0x51, 0x53] {
+            player.v2.emit(Emit::new(kind, middle));
+        }
         player.sound("audio/gauntlet_spawn.wav");
     }
 }

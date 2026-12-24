@@ -2042,8 +2042,7 @@ impl Session {
             // 5.43 NetAvatar::OnAvatarBePaintBalled 140b78e90 (5.63 14050c4c0): the shooter
             // (slot 2) must exist. The skin takes GetPaintballColor(item) for 60 s, the thwoop
             // shares the avatar audio gate, and a Paintball Marker shooter (punch type 115)
-            // swings at the target (PaintBallMarkerFakePunch 140a4f520). Emitter 0xd1 is
-            // not drawn.
+            // swings at the target (PaintBallMarkerFakePunch 140a4f520).
             let shooter = variant_u32(&slots[2]) as i32;
             if !self.avatars.actors.contains_key(&shooter) {
                 return Ok(());
@@ -2060,6 +2059,8 @@ impl Session {
             if shooter.extra.punch_type == 115 {
                 shooter.pose.interact(target, false);
             }
+            let ball = crate::hand_emitters::paintball(shooter.center_point(), target, variant_u32(&slots[1]));
+            self.avatars.v2.add(ball);
             return Ok(());
         }
         if self.profile.modern() {
@@ -2244,9 +2245,15 @@ impl Session {
                         player.extra.challenge_flags = [0; 2];
                     }
                     b"OnChangePureBeingMode" => player.extra.pure_being = variant_u32(&slots[1]) as u8,
-                    b"OnHitVFX" => player.extra.hit_effect_item = variant_u32(&slots[1]) as i32,
-                    // The 0xd1 paintball particle and the paint animation of items with a
-                    // render file are not drawn; the sound gate is native.
+                    b"OnHitVFX" => {
+                        let by = variant_u32(&slots[1]) as i32;
+                        let item = self.items.as_ref().and_then(|db| db.records.get(usize::try_from(by).ok()?));
+                        let other = item.map_or(0, |item| item.modern_fields().other_player_hit_particle);
+                        player.extra.hit_effect_item = by;
+                        player.extra.hit_mark = crate::hit_marks::HitMark::new(by, other);
+                    }
+                    // The paint animation of items with a render file is not drawn; the sound
+                    // gate is native.
                     b"OnPaintTile" | b"OnTileBePaintballed" => {
                         let slot = if name.as_slice() == b"OnPaintTile" { 3 } else { 2 };
                         let index = variant_u32(&slots[slot]) as usize;
@@ -2258,6 +2265,12 @@ impl Session {
                         if on_map && slot == 2 {
                             let width = self.world.as_ref().map_or(0, |w| w.width as usize);
                             crate::weapon_feedback::paint_punch(player, index, width);
+                            if width > 0 {
+                                let tile = [index % width, index / width].map(|v| v as f32 * 32. + 16.);
+                                let item = variant_u32(&slots[1]);
+                                let ball = crate::hand_emitters::paintball(player.center_point(), tile, item);
+                                player.v2.emit(ball);
+                            }
                         }
                     }
                     b"OnSetClothing" => {
@@ -2926,7 +2939,25 @@ impl Session {
         }
         let Some(player) = self.avatars.actors.get(&net_id) else { return };
         let (by, from) = (crate::weapon_feedback::Hitter::of(player), player.position);
-        if let Some(file) = self.avatars.effects.emit_hit(&by, struck, broken) {
+        if !broken {
+            for emit in crate::hand_emitters::hit(player, struck.at) {
+                self.avatars.v2.add(emit);
+            }
+        }
+        let puncher = crate::tile_hit_effects::By::of(player);
+        let stamps = &mut self.avatars.effects.stamps;
+        let shown = if broken {
+            let colour = crate::tile_hit_effects::colour_of(items, struck);
+            let sign = self.todays_date.map_or(0, |[month, day, ..]| {
+                crate::tile_hit_effects::zodiac(month.max(0) as u32, day.max(0) as u32)
+            });
+            crate::tile_hit_effects::destroyed(&puncher, struck, colour, sign, &mut stamps.rand)
+        } else {
+            let heals = crate::tile_hit_effects::heals(items, struck);
+            crate::tile_hit_effects::damaged(&puncher, struck, heals, &mut stamps.rand)
+        };
+        stamps.show(&mut self.avatars.v2, &shown, struck.at, broken);
+        if let Some(file) = self.avatars.effects.emit_hit(&by, struck, broken, shown.older) {
             self.play_at(file, from);
         }
     }
@@ -2965,6 +2996,7 @@ impl Session {
         self.avatars.effects.sparks.tick(dt, |id| actors.get(&id).map(|p| p.center_point()));
         let effects = &mut self.avatars.effects;
         effects.bits.tick(dt, self.view.map_or(1024., |v| v[2] - v[0]));
+        effects.stamps.tick(&mut self.avatars.v2, dt);
         for s in effects.bits.take_children() {
             effects.native.add(s.kind, s.at, s.add);
         }
@@ -3168,6 +3200,9 @@ impl Session {
                 crate::hazards::process_center_tile(world, items, player, now, &mut self.tile_sounds);
             }
             self.step_effects.update(world, items, player, now, &mut self.avatars.effects.native);
+            for emit in self.step_effects.emitters.update(world, player) {
+                self.avatars.v2.add(emit);
+            }
             if let Some([x, y]) = player.contact_death.take() {
                 if let Ok(index) = crate::interaction::index(world, [x, y]) {
                     crate::body_effects::touched_deadly(player, [x, y], world.tiles[index].foreground);
@@ -3337,6 +3372,9 @@ impl Session {
             }
             return Ok(());
         }
+        for emit in crate::npc_effects::emitters(&event, &info.npcs, self.avatars.local()) {
+            self.avatars.v2.add(emit);
+        }
         let (width, height, tiles) = (world.width as f32, world.height as f32, &mut world.tiles);
         info.npcs.receive(event, &mut self.avatars.effects.native, |at| {
             let [x, y] = at.map(|v| (v / 32.).floor());
@@ -3372,6 +3410,9 @@ impl Session {
         for puff in reply.puffs {
             show_puff(&mut self.avatars.effects, puff, 0);
         }
+        for emit in reply.emits {
+            self.avatars.v2.add(emit);
+        }
         for (file, at) in reply.sounds {
             self.play_at(file, at);
         }
@@ -3397,8 +3438,12 @@ impl Session {
         self.card_battle_reply(reply, now);
         Ok(())
     }
-    /// The reply's emitters need 5.63's `AddEmitter` particles, which are not ported.
     fn card_battle_reply(&mut self, reply: crate::card_battle::Reply, now: Duration) {
+        for emitter in &reply.emitters {
+            if let Some(items) = &self.items {
+                emitter.show(&mut self.avatars.v2, items);
+            }
+        }
         for (file, at) in reply.sounds {
             self.play_at(file, at);
         }

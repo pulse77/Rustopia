@@ -99,6 +99,10 @@ pub struct Player {
     pub gear: crate::clothing_particles::Gear,
     /// Emitters of the newer effects system this avatar asks for.
     pub v2: crate::particle_v2::Outbox,
+    /// What its punches remember for their emitters.
+    pub punches: crate::punch_emitters::State,
+    /// The emitters of the item in its hand.
+    pub hand_emitters: crate::hand_emitters::State,
     pub body: crate::body_effects::State,
     pub styles: crate::avatar_styles::State,
     /// Items that change the wearer into something else.
@@ -308,6 +312,8 @@ pub struct AvatarExtra {
     pub pure_being: u8,
     /// OnHitVFX 140b7a930: the item whose hit particle plays for 3 s (8 s for 10578).
     pub hit_effect_item: i32,
+    /// The mark that it left.
+    pub hit_mark: crate::hit_marks::HitMark,
     /// SetCharacterState 140b8b6c0: m_knockBackPower (packet pos.y, offset 28) and
     /// m_punchType (header byte 1), read when this avatar punches someone.
     pub knockback_power: f32,
@@ -577,6 +583,8 @@ impl Player {
             effects: Default::default(),
             gear: Default::default(),
             v2: Default::default(),
+            punches: Default::default(),
+            hand_emitters: Default::default(),
             body: Default::default(),
             styles: Default::default(),
             forms: Default::default(),
@@ -1543,6 +1551,7 @@ impl Player {
                         // 140515902: 700 px/s along the current motion for 250 ms, then stop.
                         if self.clock_ms.saturating_sub(tick) < DASH_MS {
                             self.velocity[0] = if self.velocity[0] < 0. { -DASH_SPEED } else { DASH_SPEED };
+                            crate::hit_marks::dash(self);
                         } else {
                             self.dash = DoubleTap::default();
                             self.velocity[0] = 0.;
@@ -1761,6 +1770,7 @@ impl Player {
         crate::area_items::after(self, &dance, dt);
         crate::state_looks::after_pose(self, dt);
         crate::special_deaths::update(self, self.pose.clock, dt);
+        crate::hit_marks::update(self, dt);
         let mut flashes = self.flashes;
         flashes.update(self, self.jump_wings & 0x400_0000 != 0, dt);
         self.flashes = flashes;
@@ -1797,8 +1807,13 @@ impl Player {
         crate::body_effects::update(self, jetting, self.pose.clock, dt);
         crate::custom_items::update(self, self.pose.clock, dt);
         let mut shades = std::mem::take(&mut self.shades);
-        shades.update(self, self.pose.clock, dt);
+        if shades.update(self, self.pose.clock, dt) && !self.invisible {
+            for emit in crate::hand_emitters::flash(self, shades.rand()) {
+                self.v2.emit(emit);
+            }
+        }
         self.shades = shades;
+        crate::hand_emitters::update(self, dt);
         crate::thrown_items::carry_egg(self, dt);
         if let Some(left) = self.pose.facing {
             self.facing_left = left;

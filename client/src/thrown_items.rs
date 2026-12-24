@@ -421,8 +421,8 @@ impl Tone {
     }
 }
 
-/// The camera flashes on somebody with the Superstar Shades. The original also shows two emitters
-/// of the newer particle system (0x138 and 0x139), which are not ported.
+/// The camera flashes on somebody with the Superstar Shades. Their two emitters are in
+/// `hand_emitters::flash`.
 #[derive(Clone, Debug)]
 pub struct Shades {
     tone: Tone,
@@ -438,13 +438,14 @@ impl Default for Shades {
     }
 }
 impl Shades {
-    /// `now` is the application clock in milliseconds.
-    pub fn update(&mut self, player: &Player, now: u64, dt: f32) {
+    /// `now` is the application clock in milliseconds. True when a camera flashes.
+    pub fn update(&mut self, player: &Player, now: u64, dt: f32) -> bool {
         if !dt.is_finite() || dt <= 0. {
-            return;
+            return false;
         }
         let looks = player.looks();
-        if looks[FACE] == SUPERSTAR_SHADES && now > self.next {
+        let flashes = looks[FACE] == SUPERSTAR_SHADES && now > self.next;
+        if flashes {
             self.tone = Tone::FLASH;
             let wait = if self.left == 0 {
                 self.left = self.rand.int(0, 5);
@@ -462,6 +463,10 @@ impl Shades {
         tone.saturation += (1. - tone.saturation) * share;
         tone.brightness += (1. - tone.brightness) * share;
         tone.contrast -= tone.contrast * share;
+        flashes
+    }
+    pub fn rand(&mut self) -> &mut Rand {
+        &mut self.rand
     }
     /// `None` when the avatar has its ordinary colours.
     pub fn tone(&self) -> Option<Tone> {

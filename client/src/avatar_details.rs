@@ -116,16 +116,18 @@ const SPIN_BACK: u16 = 0x20;
 const SPIN_SPEED: f32 = 62.5;
 
 /// The parts of ProcessTileWeAreOverLocalOrNot (5.63 14051bc90) for every avatar that do not
-/// need the emitter system.
+/// need the emitter system, and those that do (`emitters`).
 #[derive(Clone, Debug, Default)]
 pub struct StepEffects {
     over: HashMap<i32, usize>,
+    pub emitters: crate::step_emitters::StepEmitters,
 }
 
 impl StepEffects {
     /// A new world was loaded.
     pub fn clear(&mut self) {
         self.over.clear();
+        self.emitters.clear();
     }
     /// Once per update for each avatar, after it moved.
     pub fn update(
