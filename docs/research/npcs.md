@@ -99,10 +99,31 @@ OnGotPunched `1403c2a60` is called by OnNPCHit `14050f2a0` and OnProjectileHit `
 called only from the PVE_NPC and PVE_Projectile code (`140624970` to `140627ca0`), whose manager does
 nothing below server protocol 999999. No shot of packet 34 reaches it, so there is no missing sound.
 
+## Type 21, NPCs described by files
+
+XmlClientNPC (vtable `141676fe0`) draws a file of `GameData/NPCRenderers`. `npc_renderers.rs` reads
+the files; `npcs.rs` connects them to the packet. No protocol check stands in front of it: the factory
+`140823d20` makes one for any Add or list row of type 21.
+
+- The low byte of the first integer is the file's number (UpdateRenderOptions `140a03d00`,
+  GetNPCTypeStringById `140a1e320`). An unknown number draws nothing.
+- `OnSetNpcXMLIndexes` (`140b0d6a0`) brings the numbers: names split by `|`, counted from 1, laid over
+  the numbers known so far (SortIndexFromServer `140b0c310`). The live server sent this call in the 5.59
+  capture. From server protocol 214 on (`140a1ecd1`) the client first numbers its own files by name in
+  byte order (SortIndexByName `1405a9790`).
+- Update `140a039c0` runs the list `Update`, Render `140a03730` the list `Render` (and `OnHit` after event
+  9), Die `140a03360` the list `OnDie`. `RenderInFront` is never run.
+- The packet names no state, and machines marked `ServerOnly` never advance in the client
+  (`140a14280`), so animations and sprites bound to a state do not show.
+- `HiddenObject` draws the item in the variable `intval2`, the packet's second integer. Filling that
+  variable, `ItemIdRender` and the health bar were read in 5.43 only, unverified in 5.63.
+
+No capture of a type 21 packet exists, so which files the live server uses this way is unknown.
+
 ## Not ported
 
-- Type 21, the NPCs configured by XML files (`GameData/NPCRenderers`): vtable `141676fe0`, GotPacket
-  `140a034d0`, Update `140a039c0`, Render `140a03730`, Die `140a03360`. Punches at them are sent.
+- Type 21: the particle systems of its files (`HealingAura`, `PlayerShield` and others draw nothing
+  else), and event 9, which only matters to a file with an `OnHit` list. None has one.
 - The deaths of the small turkeys and the trickster use the newer emitters
   ([parked-particle-v2.md](parked-particle-v2.md)).
 - Read in 5.43 only: the puke's mouth position, the sick face and the popcorn bag of event 5. Its
