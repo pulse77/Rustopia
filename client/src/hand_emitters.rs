@@ -169,7 +169,7 @@ pub fn mekleth(player: &Player, target: [f32; 2], count: i32, rand: &mut Rand) -
 
 /// What a hit that does not break the tile leaves in the middle of it.
 pub fn hit(player: &Player, at: [f32; 2]) -> Vec<Emit> {
-    if player.invisible || ghost(player) {
+    if player.extra.disguise != 0 || player.invisible || ghost(player) {
         return Vec::new();
     }
     let kind = player.extra.punch_type;
@@ -180,6 +180,12 @@ pub fn hit(player: &Player, at: [f32; 2]) -> Vec<Emit> {
     };
     let sound = kinds == [0x26a];
     kinds.iter().map(|&kind| Emit { sound, net_id: player.net_id, ..Emit::new(kind, at) }).collect()
+}
+
+/// `OnDamagedTile` ends with [`hit`] for these two, even when that shows nothing (5.43 only,
+/// unverified in 5.63).
+pub fn hits_alone(player: &Player) -> bool {
+    matches!(player.looks()[HAND], LANCE | WINTER_STAFF)
 }
 
 /// `ParticleSystem` 0xd1: a ball of paint from the shooter to what it hit. `item` chooses its
