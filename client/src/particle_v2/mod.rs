@@ -96,11 +96,13 @@ impl Outbox {
     }
     /// See [`System::add_recipe`].
     pub fn emit_recipe(&mut self, recipe: impl Borrow<Arc<Recipe>>, emit: Emit) {
-        self.orders.push(Order::Emit(recipe.borrow().clone(), emit));
+        let recipe: &Arc<Recipe> = recipe.borrow();
+        self.orders.push(Order::Emit(recipe.clone(), emit));
     }
     /// See [`System::hold_recipe`].
     pub fn hold_recipe(&mut self, slot: u32, recipe: impl Borrow<Arc<Recipe>>, emit: Emit) {
-        self.orders.push(Order::Hold(slot, recipe.borrow().clone(), emit));
+        let recipe: &Arc<Recipe> = recipe.borrow();
+        self.orders.push(Order::Hold(slot, recipe.clone(), emit));
     }
     /// See [`System::stop`].
     pub fn stop(&mut self, slot: u32) {
