@@ -1564,18 +1564,20 @@ fn pow_stones_kill_only_the_local_avatar_while_it_burps() {
 #[test]
 fn neutron_gun_punches_reach_the_server_on_empty_tiles() {
     // 5.63 14057d49b: hand item 3716 is the exception to the rule for empty tiles.
-    for (hand, sent) in [(0, false), (3716, true)] {
+    // The bare hand does reach a tile that holds something.
+    for (hand, block, sent) in [(0, 0, false), (0, 1, true), (3716, 0, true)] {
         let mut s = modern();
-        s.inventory.select(18);
+        s.inventory.stacks.insert(18, crate::inventory::Stack { amount: 1, flags: 0 });
+        assert!(s.inventory.select(18));
         let start = s.avatars.local().unwrap().position;
         let tile = [(start[0] / 32.) as i32 + 1, (start[1] / 32.) as i32];
         let world = s.world.as_mut().unwrap();
         let i = crate::interaction::index(world, tile).unwrap();
-        (world.tiles[i].foreground, world.tiles[i].background) = (0, 0);
+        (world.tiles[i].foreground, world.tiles[i].background) = (block, 0);
         let player = s.avatars.local_mut().unwrap();
         (player.clothing[5], player.clothing[6]) = (hand, 3714);
         s.edit_tile(tile).unwrap();
-        assert_eq!(s.take_outgoing().is_some(), sent, "hand item {hand}");
+        assert_eq!(s.take_outgoing().is_some(), sent, "hand item {hand}, block {block}");
     }
 }
 
