@@ -45,6 +45,7 @@ mod npc_effects;
 mod disguise;
 mod furniture;
 mod npcs;
+mod particle_v2;
 mod particles;
 mod card_battle;
 mod pet_battle;

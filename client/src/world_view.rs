@@ -2795,6 +2795,7 @@ impl WorldRenderer {
             let face = players.local().map_or(0, |p| p.clothing[4]);
             info.npcs.draw(c, &self.textures, &camera, db, face, players.visual_time);
         }
+        players.v2.draw(c, &self.textures, &camera, crate::particle_v2::Layer::Behind);
         for player in crate::world_details::draw_order(&players.actors) {
             // OnDisguiseChanged sets render-data invisible for every avatar, the local one too.
             if !crate::avatar_details::seen_by(player, players.local())
@@ -3069,6 +3070,7 @@ impl WorldRenderer {
         players.effects.sparks.draw(c, &self.textures, &camera);
         players.effects.bits.draw(c, &self.textures, &camera);
         players.balloon_warz.draw(c, &self.textures, &camera);
+        players.v2.draw(c, &self.textures, &camera, crate::particle_v2::Layer::Front);
         players.card_battles.draw_health_bars(c, &camera, &players.actors);
         crate::pet_battle::draw_numbers(c, res, &camera, players);
         players.effects.draw_seeds(c, &self.textures, &camera, db);

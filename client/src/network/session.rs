@@ -1949,6 +1949,8 @@ impl Session {
             let (kind, angle, loud) = (variant_u32(&slots[1]) as i32, float(3), float(4) != 0.);
             if let Some(file) = self.avatars.balloon_warz.splash(kind, at, angle, loud) {
                 queue_at(&mut self.positioned_sounds, file, at);
+            } else if kind > 5 {
+                self.avatars.v2.add(crate::particle_v2::Emit { angle, sound: loud, ..crate::particle_v2::Emit::new(kind as u32, at) });
             }
         }
         if name == b"OnParticleEffect" {
@@ -3536,6 +3538,14 @@ impl Session {
             })
             .collect();
         self.avatars.balloon_warz.advance(dt, &wearers);
+        let effects = &mut self.avatars.v2;
+        for (id, player) in &mut self.avatars.actors {
+            effects.collect(*id, &mut player.v2);
+        }
+        effects.advance(dt);
+        for (file, at) in std::mem::take(&mut effects.sounds) {
+            queue_at(&mut self.positioned_sounds, file, at);
+        }
         if let Some(player) = self.avatars.local_mut() {
             for touch in touches {
                 match touch {

@@ -86,6 +86,8 @@ pub struct Player {
     pub effects: crate::clothing_effects::Effects,
     /// The particles worn items give off.
     pub gear: crate::clothing_particles::Gear,
+    /// Emitters of the newer effects system this avatar asks for.
+    pub v2: crate::particle_v2::Outbox,
     pub body: crate::body_effects::State,
     pub styles: crate::avatar_styles::State,
     /// Items that change the wearer into something else.
@@ -563,6 +565,7 @@ impl Player {
             wardrobe: Default::default(),
             effects: Default::default(),
             gear: Default::default(),
+            v2: Default::default(),
             body: Default::default(),
             styles: Default::default(),
             forms: Default::default(),
@@ -3422,6 +3425,7 @@ pub struct Players {
     pub battle: crate::battle::Battle,
     pub pet_battles: crate::pet_battle::PetBattles,
     pub balloon_warz: crate::balloon_warz::BalloonWarz,
+    pub v2: crate::particle_v2::System,
     pub card_battles: crate::card_battle::CardBattles,
     pub actors: BTreeMap<i32, Player>,
     pub local_id: Option<i32>,
@@ -3446,6 +3450,7 @@ impl Default for Players {
             battle: Default::default(),
             pet_battles: Default::default(),
             balloon_warz: Default::default(),
+            v2: Default::default(),
             card_battles: Default::default(),
             local_id: None,
             zoom: 2.,
