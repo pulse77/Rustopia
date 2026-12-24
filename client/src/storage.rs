@@ -13,11 +13,26 @@ const FOLDER: &str = "GrowtopiaRewrite";
 
 /// The per-user folder that belongs to this client.
 pub fn root() -> PathBuf {
-    #[cfg(target_os = "ios")]
-    let base = std::env::home_dir().map(|home| home.join("Library/Application Support"));
-    #[cfg(not(target_os = "ios"))]
-    let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
-    base.unwrap_or_else(std::env::temp_dir).join(FOLDER)
+    base().unwrap_or_else(std::env::temp_dir).join(FOLDER)
+}
+
+/// The per-user folder that holds application data.
+fn base() -> Option<PathBuf> {
+    if cfg!(target_os = "ios") {
+        return std::env::home_dir().map(|home| home.join("Library/Application Support"));
+    }
+    // Set on Windows only; elsewhere it is an explicit override.
+    std::env::var_os("LOCALAPPDATA").map(PathBuf::from).or_else(|| {
+        if cfg!(windows) {
+            return None;
+        }
+        data_home(std::env::var_os("XDG_DATA_HOME").map(PathBuf::from), std::env::home_dir())
+    })
+}
+
+/// The XDG data folder. The specification says to ignore a relative `XDG_DATA_HOME`.
+fn data_home(xdg: Option<PathBuf>, home: Option<PathBuf>) -> Option<PathBuf> {
+    xdg.filter(|path| path.is_absolute()).or_else(|| home.map(|home| home.join(".local/share")))
 }
 
 static GAME: OnceLock<Vec<PathBuf>> = OnceLock::new();
@@ -32,7 +47,7 @@ pub fn set_game(assets: &Path, downloads: &Path) {
 pub fn game_files(name: &str) -> impl Iterator<Item = PathBuf> {
     // Tests and tools that never start the client use the ordinary install.
     let folders = GAME.get().cloned().unwrap_or_else(|| {
-        let install = std::env::var_os("LOCALAPPDATA").map(|base| PathBuf::from(base).join("Growtopia"));
+        let install = base().map(|base| base.join("Growtopia"));
         install.map_or(Vec::new(), |install| vec![install.join("cache"), install])
     });
     let name = name.to_owned();
@@ -292,6 +307,18 @@ fn merge_entry(entry: &fs::DirEntry, target: &Path) -> io::Result<()> {
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicU64, Ordering};
+
+    #[cfg(unix)]
+    #[test]
+    fn data_home_prefers_an_absolute_xdg_folder() {
+        let home = || Some(PathBuf::from("/player-home"));
+        let fallback = Some(PathBuf::from("/player-home/.local/share"));
+        assert_eq!(data_home(Some("/data".into()), home()), Some("/data".into()));
+        assert_eq!(data_home(None, home()), fallback);
+        assert_eq!(data_home(Some("relative".into()), home()), fallback);
+        assert_eq!(data_home(Some("".into()), home()), fallback);
+        assert_eq!(data_home(None, None), None);
+    }
 
     struct Temp(PathBuf);
     impl Temp {

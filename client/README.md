@@ -331,9 +331,10 @@ only visible tiles. See [performance measurements and remaining work](../docs/re
 
 ### Saved settings and cache
 
-This client keeps its own files in `%LOCALAPPDATA%\GrowtopiaRewrite` on Windows
-and `Library/Application Support/GrowtopiaRewrite` on iPhone. It never writes to
-the original game's folder.
+This client keeps its own files in `%LOCALAPPDATA%\GrowtopiaRewrite` on Windows,
+`~/.local/share/GrowtopiaRewrite` on Linux (or under `$XDG_DATA_HOME`) and
+`Library/Application Support/GrowtopiaRewrite` on iPhone. It never writes to the
+original game's folder.
 
 | Path | Contents |
 | --- | --- |
