@@ -56,10 +56,35 @@ Partly done or approximate:
   It ends when no emissions are left (unless infinite) or its life is over (unless infinite).
 - Emission: the toggle changes with every particle, nothing comes while the alive count is at the
   maximum, the callback runs first and the kind's settings go over it.
-- A particle that moves with its emitter ends with it. Gravity adds by age and is not accumulated.
+- A particle that moves with its emitter needs an active emitter of its kind in the same place of
+  the pool (`1409d7b02`), not the very one that sent it. An effect that starts a one-particle
+  emitter again on every update takes the same place, so its particles live on. Gravity adds by age and is not accumulated.
 - The position offset at +0x1cc is stored by many kinds and never read in Update or EmitParticle,
   so it moves nothing.
+- Curves: the constructor sorts the points by time and keeps the order of equal ones; the value is
+  flat outside of them, and the time wraps after 1. Four kinds give their points out of order:
+  0x39d, 0x39e and 0x3a9 fade from 1 to 0, and 0x3c3 rises to .5 and stays there, because its last
+  point has the time 0.
+- An emitter counts its life down even when it is endless. 101 kinds give what is left of the life,
+  the number of emissions left or the interval to their particles.
 - A full pool gives up its first particle, or its emitter with the lowest priority.
+
+## Kinds that are rightly blank
+
+A plain `Emit` with angle 0 and variant 0 shows nothing for these, as in the original:
+
+| Reason | Kinds |
+| --- | --- |
+| The delay or timer is longer than a few frames | 0x5b-0x5e, 0x1a2, 0x1a5, 0x1a6, 0x1a8, 0x1a9, 0x1ab, 0x1ac, 0x1c7, 0x210, 0x2ce |
+| The caller gives the life: a `Recipe` that sets `life_time` | 0x1fc (2 s in 5.43), 0x1fd (.5 s in 5.43), 0x278, 0x279, 0x499 |
+| The emitter is over after one emission and its particles move with it: hold it, or give it a number and a life | 0x1ff, 0x3fe, 0x4b5, 0x52d-0x52f, 0x537-0x539, 0x54e, 0x594, 0x5cc, 0x5f8, 0x5f9, 0x618 |
+| By chance: one particle in 8 (0x56) or 5 (0xae) has a life, the others none | 0x56, 0xae |
+| Its life is (distance to the target - 60) / 400, so the target must be over 60 px away | 0xa5 |
+| The angle is a packed colour, and 0 is black, which adds nothing | 0x61 |
+| The angle is the scale | 0x26f |
+| Variant 0 has alpha 0 | 0x53e |
+| Visible only from .4 to .6 s | 0x166 |
+| Alpha 0, and the emitters it adds use cells that are empty in the shipped sheet | 0x1e2 |
 
 ## Values of the first kinds
 
@@ -103,7 +128,10 @@ All other values are in `kinds.txt`.
 - Texture loaders: `14086ab10` (width only), `14086a740` (width and height), `14086a860` (`gd_dth`,
   64 px), `14086a9b0` (`particles2`).
 - AddCurve: `14003ff90` (float), `1400400a0` (Vec2). Keyframes are time then value, linear between
-  keys; the first value is written at once.
+  keys; the first value is written at once. Constructor `140045ad0`, sort `140044360` (float),
+  value `14005f5b0` (float) and `140050100` (Vec2), WrapAround `140cf9ac0`.
+- Lives that callers write on every update: `140243a10` (0x499: 1.15-1.45 s, .6 s in a punch) and
+  `14010e310` (0x278 and 0x279: 2 s, .5 s while moving).
 - Wrong names in the match file: `1412111e0` is cosf, `141239930` atan2f, `14140e6e0` strlen,
   `1411fe240` the static-init guard.
 
@@ -132,3 +160,5 @@ sound).
 1. Compare a few kinds with a live 5.63 recording: size, blending and timing.
 2. Item pictures (0x7d, 0xde, 0xe0) and the second avatar (0x1dd).
 3. The older system's kinds 168 and 303 for 0xd2 and 0xfe.
+4. No caller starts 0x1fc and 0x1fd (fried wings) yet. 5.43 `FriedWingsRenderObject.c` has their
+   places, targets and lives.
