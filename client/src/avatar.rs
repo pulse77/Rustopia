@@ -99,6 +99,10 @@ pub struct Player {
     pub gear: crate::clothing_particles::Gear,
     /// Emitters of the newer effects system this avatar asks for.
     pub v2: crate::particle_v2::Outbox,
+    /// What its punches remember for their emitters.
+    pub punches: crate::punch_emitters::State,
+    /// The emitters of the item in its hand.
+    pub hand_emitters: crate::hand_emitters::State,
     pub body: crate::body_effects::State,
     pub styles: crate::avatar_styles::State,
     /// Items that change the wearer into something else.
@@ -579,6 +583,8 @@ impl Player {
             effects: Default::default(),
             gear: Default::default(),
             v2: Default::default(),
+            punches: Default::default(),
+            hand_emitters: Default::default(),
             body: Default::default(),
             styles: Default::default(),
             forms: Default::default(),
@@ -1801,8 +1807,13 @@ impl Player {
         crate::body_effects::update(self, jetting, self.pose.clock, dt);
         crate::custom_items::update(self, self.pose.clock, dt);
         let mut shades = std::mem::take(&mut self.shades);
-        shades.update(self, self.pose.clock, dt);
+        if shades.update(self, self.pose.clock, dt) && !self.invisible {
+            for emit in crate::hand_emitters::flash(self, shades.rand()) {
+                self.v2.emit(emit);
+            }
+        }
         self.shades = shades;
+        crate::hand_emitters::update(self, dt);
         crate::thrown_items::carry_egg(self, dt);
         if let Some(left) = self.pose.facing {
             self.facing_left = left;
