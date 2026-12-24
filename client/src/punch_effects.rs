@@ -212,7 +212,9 @@ pub fn sound(
         230 => Some(worn[BACK]),
         _ => None,
     };
-    match crate::own_punches::voice(kind, &player.looks()) {
+    let looks = player.looks();
+    let voice = crate::own_punches::voice(kind, &looks).or_else(|| crate::clothing_punches::voice(kind, &looks));
+    match voice {
         Some(crate::own_punches::Voice::Item(id)) => return Some(own(id).map(Cow::Owned)),
         Some(crate::own_punches::Voice::File(file)) => return Some(Some(Cow::Borrowed(file))),
         None => {}

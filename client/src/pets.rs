@@ -153,7 +153,7 @@ pub struct Pet {
     class: u8,
     /// Bottom centre.
     pub pos: [f32; 2],
-    vel: [f32; 2],
+    pub(crate) vel: [f32; 2],
     pub(crate) left: bool,
     pub(crate) scale: f32,
     pub(crate) rotation: f32,
