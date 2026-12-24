@@ -296,6 +296,20 @@ native replay tests run unchanged with the menu idle.
   inspector, item/player info, layer and weather hiding, minimap and tile search.
 - **Auto:** auto-harvest, auto-farm over an Alt+dragged area, and a recorder that
   stores game actions (movement input, edits, activations, chat), not mouse clicks.
+  Auto-farm breaks, places or plants, or runs the **full cycle** by itself: harvest ready
+  trees, collect the drops, place the blocks and break them, collect again, replant, wait.
+  - The crop is a block and its seed: the item selected at the start, or the one set with
+    **Farm selected item**. Only ordinary foreground blocks can be farmed.
+  - Every free tile above solid ground in the area is used for blocks first, then for a
+    tree. It breaks only blocks it placed itself, and leaves other blocks and trees alone.
+  - It walks, punches and builds with the ordinary reach and delays, and never drops,
+    trashes or trades anything. **Seeds to keep back** are planted only when nothing is
+    left growing. Auto-harvest is ignored while the full cycle is on.
+  - Pressing a movement key pauses it until 3 seconds after the last one. It also waits
+    while a window is open, after a death, while your own route or playback runs, and when
+    the bag is full. Leaving the world clears the area, which stops it.
+  - A tile the server keeps refusing, or a tile or drop it can't reach, is left alone for a
+    minute. The menu shows what it is doing or waiting for, and the totals.
 - **Network/Debug:** packet viewer with credential redaction, raw packets, fake
   incoming packets, simulated latency/jitter/loss, server-correction (desync)
   view, pause/step/time scale and native trace replay.

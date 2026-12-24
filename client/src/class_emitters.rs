@@ -1,0 +1,1138 @@
+// SPDX-License-Identifier: MIT
+//! ParticleV2 emitters of worn items whose render class starts them in its own code
+//! (`AddClothingParticles`, `OnJump`, `OnLanding`, ... of 5.43 `code/game/AvatarRenderObjects`),
+//! and of `AvatarRenderData::AddClothingParticles` (5.63 1403a90f0). Items described by an XML file
+//! are in `item_particles`, punches in `punch_emitters`, hand items in `hand_emitters`.
+//!
+//! [`ROWS`] says which item runs which kind, when, and where beside its wearer. The kinds
+//! themselves belong to `particle_v2`. A held emitter is asked for again on every update, so it
+//! stops when its condition ends, the item comes off or the wearer is hidden (5.43
+//! `ParticleSystem::ToggleEmitter`; 5.63 1409d36a0).
+//!
+//! Evidence: every condition, place, angle and interval is 5.43 only, unverified in 5.63. For
+//! these items the bytes of 5.63 1403a90f0 still hold the item number and the kind number, which
+//! says nothing about when or where: 4946, 4948, 5264, 7296, 7298, 7350, 7396, 7412, 7584, 7650,
+//! 7652, 7734, 7834, 7912, 7918, 7948, 8356, 8480, 8834, 8914, 9132, 9174, 9178, 9182, 9252,
+//! 9254, 9314, 9342, 9742 and 10184. Nothing here was compared with the running game.
+use crate::{
+    avatar::Player,
+    clothing_particles::Wearer,
+    emotes::Rand,
+    particle_v2::{
+        Birth, Curve, Emit, EmitterVars, Field, Outbox, ParticleSettings, Recipe,
+        settings::{ADDITIVE, PREMULTIPLIED, ParticleFn},
+    },
+};
+use std::{
+    f32::consts::TAU,
+    sync::{Arc, LazyLock},
+};
+
+const HAT: usize = 0;
+const SHIRT: usize = 1;
+const PANTS: usize = 2;
+const SHOES: usize = 3;
+const FACE: usize = 4;
+const HAND: usize = 5;
+const BACK: usize = 6;
+const HAIR: usize = 7;
+const CHEST: usize = 8;
+
+const RIFT_CAPE: u16 = crate::custom_items::RIFT_CAPE;
+const RIFT_WINGS: u16 = crate::custom_items::RIFT_WINGS;
+const DRAGON_AMULET: u16 = 9254;
+/// `WINTER_ARMOUR`: trousers, shoes, hand and back that belong to shirt 9178.
+const WINTER_ARMOUR: [(usize, u16); 4] = [(PANTS, 9180), (SHOES, 9174), (HAND, 9176), (BACK, 9172)];
+/// Slots of `particle_v2::Key`: other effects use item ids times 16, or the top bit.
+const SLOTS: u32 = 1 << 24;
+const ARTIFACT: u32 = SLOTS + 0xffff;
+const FLAGGED: u32 = SLOTS + 0xfffe;
+/// The variant is the item's own id.
+const ITEM: i32 = i32::MIN;
+/// The original rolls some odds once a frame; they are taken as sixty a second.
+const FRAME: f32 = 1. / 60.;
+/// The ticks `AddClothingParticles` gets from its caller.
+const FAST: f32 = 0.1;
+const SLOW: f32 = 0.3;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum When {
+    // Held while true.
+    Always,
+    Moving,
+    Still,
+    /// Faster than this to either side.
+    Sideways(f32),
+    /// The same, on the ground.
+    Walking(f32),
+    Vertical,
+    SidewaysOrAir,
+    InAir,
+    OnGround,
+    Rising,
+    NotRising,
+    Punching,
+    NotPunching,
+    Dancing,
+    DancingOrPunching,
+    MovingOrDancing,
+    WalkingStill,
+    /// Held for the one update of an airborne jump: `m_bDoubleJumpActive` lives until the next
+    /// step of gravity.
+    Stamp,
+    // Sent off each time it happens.
+    DoubleJump,
+    Jump,
+    Landed,
+    /// Another block underfoot; the place is the middle of the block.
+    Step,
+    PunchStart,
+    /// Every so many seconds.
+    Each(f32),
+    /// The same, only while walking.
+    EachWalking(f32),
+    /// One in so many frames.
+    Chance(i32),
+    ChanceWalking(i32),
+    ChanceSidewaysOrAir(i32),
+    ChanceInAir(i32),
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Turn {
+    /// This, or its negative when looking left.
+    Facing(f32),
+    To(f32),
+    /// Looking right, looking left.
+    Side(f32, f32),
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Speed {
+    No,
+    /// `m_scaleModifier` is the wearer's speed.
+    Scale,
+    /// `m_speedRef` is the direction of the speed.
+    Reference,
+    /// `m_speedRef` is the speed.
+    Plain,
+}
+/// The settings a class writes with a callback of its own, for a direction and a speed.
+type Own = fn(f32, [f32; 2]) -> ParticleFn;
+
+#[derive(Clone, Copy)]
+struct Row {
+    slot: usize,
+    items: &'static [u16],
+    kind: u32,
+    when: When,
+    /// From the middle of the feet. X points forward unless `fixed`.
+    at: [f32; 2],
+    fixed: bool,
+    /// A random part of it is added to the place every time.
+    jitter: [f32; 2],
+    /// The place trails the speed by this share, at most 36 pixels.
+    trail: [f32; 2],
+    turn: Turn,
+    /// From the place.
+    target: Option<[f32; 2]>,
+    variant: i32,
+    tint: [f32; 3],
+    /// Up to this many seconds pass before it starts.
+    gap: f32,
+    loud: bool,
+    frames: Option<[i32; 2]>,
+    interval: Option<[f32; 2]>,
+    count: Option<i32>,
+    emissions: Option<i32>,
+    life: Option<f32>,
+    endless: bool,
+    speed: Speed,
+    own: Option<Own>,
+    with: Option<(usize, u16)>,
+    also: Option<(usize, u16)>,
+    without: Option<(usize, u16)>,
+    /// Bits of the second state word: which are looked at, and what they must be.
+    bits: [u32; 2],
+    standing: bool,
+}
+const fn row(slot: usize, items: &'static [u16], kind: u32, when: When, at: [f32; 2]) -> Row {
+    Row {
+        slot,
+        items,
+        kind,
+        when,
+        at,
+        fixed: false,
+        jitter: [0.; 2],
+        trail: [0.; 2],
+        turn: Turn::Facing(1.),
+        target: None,
+        variant: 0,
+        tint: [1.; 3],
+        gap: 0.,
+        loud: false,
+        frames: None,
+        interval: None,
+        count: None,
+        emissions: None,
+        life: None,
+        endless: false,
+        speed: Speed::No,
+        own: None,
+        with: None,
+        also: None,
+        without: None,
+        bits: [0; 2],
+        standing: false,
+    }
+}
+impl Row {
+    const fn fixed(mut self) -> Self {
+        self.fixed = true;
+        self
+    }
+    const fn jitter(mut self, x: f32, y: f32) -> Self {
+        self.jitter = [x, y];
+        self
+    }
+    const fn trail(mut self, x: f32, y: f32) -> Self {
+        self.trail = [x, y];
+        self
+    }
+    const fn facing(mut self, by: f32) -> Self {
+        self.turn = Turn::Facing(by);
+        self
+    }
+    const fn to(mut self, angle: f32) -> Self {
+        self.turn = Turn::To(angle);
+        self
+    }
+    const fn side(mut self, right: f32, left: f32) -> Self {
+        self.turn = Turn::Side(right, left);
+        self
+    }
+    const fn target(mut self, x: f32, y: f32) -> Self {
+        self.target = Some([x, y]);
+        self
+    }
+    const fn variant(mut self, id: i32) -> Self {
+        self.variant = id;
+        self
+    }
+    const fn tint(mut self, tint: [f32; 3]) -> Self {
+        self.tint = tint;
+        self
+    }
+    /// It starts with odds of one in `frames` each frame.
+    const fn gap(mut self, frames: f32) -> Self {
+        self.gap = 2. * frames * FRAME;
+        self
+    }
+    const fn loud(mut self) -> Self {
+        self.loud = true;
+        self
+    }
+    const fn frames(mut self, x: i32, y: i32) -> Self {
+        self.frames = Some([x, y]);
+        self
+    }
+    const fn every(mut self, low: f32, high: f32) -> Self {
+        self.interval = Some([low, high]);
+        self
+    }
+    const fn count(mut self, particles: i32) -> Self {
+        self.count = Some(particles);
+        self
+    }
+    const fn emissions(mut self, number: i32) -> Self {
+        self.emissions = Some(number);
+        self
+    }
+    const fn life(mut self, seconds: f32) -> Self {
+        self.life = Some(seconds);
+        self
+    }
+    const fn endless(mut self) -> Self {
+        self.endless = true;
+        self
+    }
+    const fn speed(mut self, speed: Speed) -> Self {
+        self.speed = speed;
+        self
+    }
+    const fn own(mut self, own: Own) -> Self {
+        self.own = Some(own);
+        self
+    }
+    const fn with(mut self, slot: usize, id: u16) -> Self {
+        self.with = Some((slot, id));
+        self
+    }
+    const fn also(mut self, slot: usize, id: u16) -> Self {
+        self.also = Some((slot, id));
+        self
+    }
+    const fn without(mut self, slot: usize, id: u16) -> Self {
+        self.without = Some((slot, id));
+        self
+    }
+    const fn bits(mut self, looked_at: u32, set: u32) -> Self {
+        self.bits = [looked_at, set];
+        self
+    }
+    /// Not on a seat.
+    const fn standing(mut self) -> Self {
+        self.standing = true;
+        self
+    }
+    /// Whether the emitter needs more than an [`Emit`] can say.
+    fn special(&self) -> bool {
+        self.frames.is_some()
+            || self.interval.is_some()
+            || self.count.is_some()
+            || self.emissions.is_some()
+            || self.life.is_some()
+            || self.endless
+            || self.moves()
+    }
+    /// Whether that depends on the wearer's speed.
+    fn moves(&self) -> bool {
+        self.speed != Speed::No || self.own.is_some()
+    }
+    /// What the callbacks handed to `UpdateEmitterVars` write.
+    fn adjust(&self, velocity: [f32; 2], vars: &mut EmitterVars) {
+        if let Some(frames) = self.frames {
+            vars.particles_frames = frames;
+        }
+        if let Some([low, high]) = self.interval {
+            vars.randomize_interval = low != high;
+            vars.emission_interval = low;
+            (vars.interval_min, vars.interval_max) = (low, high);
+        }
+        if let Some(count) = self.count {
+            vars.particles_per_emission = count;
+        }
+        if let Some(number) = self.emissions {
+            vars.particles_to_emit = number;
+            vars.inf_particles = false;
+        }
+        if let Some(life) = self.life {
+            vars.life_time = life;
+            vars.inf_life_time = false;
+        }
+        if self.endless {
+            vars.inf_particles = true;
+            vars.inf_life_time = true;
+        }
+        match self.speed {
+            Speed::No => {}
+            Speed::Scale => vars.scale_modifier = velocity,
+            Speed::Plain => vars.speed_ref = velocity,
+            Speed::Reference => {
+                let length = velocity[0].hypot(velocity[1]);
+                vars.speed_ref = if length > 0. { velocity.map(|v| v / length) } else { [0.; 2] };
+            }
+        }
+    }
+    fn recipe(&self, dir: f32, velocity: [f32; 2]) -> Arc<Recipe> {
+        let row = *self;
+        let mut recipe = Recipe::new(self.kind);
+        recipe.emitter = Box::new(move |vars, _| row.adjust(velocity, vars));
+        if let Some(own) = self.own {
+            recipe.particle = own(dir, velocity);
+        }
+        Arc::new(recipe)
+    }
+}
+
+use Speed::{Plain, Reference, Scale};
+use When::*;
+
+// The robot of the Bumble shoes; bits 6 to 8 are the three looks of 10044.
+const ROBOT: u32 = 1 << 19;
+const GOLD: u32 = 1 << 23;
+const TEAL: u32 = 1 << 24;
+const CHARGED: u32 = 1 << 21;
+
+static ROWS: &[Row] = &[
+    // ---- Shoes ----
+    row(SHOES, &[12042], 0x303, Sideways(0.1), [-4., -4.]),
+    row(SHOES, &[10990], 0x303, Sideways(0.1), [-29., -4.]),
+    row(SHOES, &[11356], 0x303, Sideways(0.1), [-10., -4.]),
+    row(SHOES, &[11356], 0x3dd, Jump, [4., -6.]),
+    row(SHOES, &[11356], 0x3dd, Jump, [-6., -6.]),
+    row(SHOES, &[11356], 0x3dd, Jump, [23., -6.]),
+    row(SHOES, &[11356], 0x3dd, Jump, [14., -6.]),
+    row(SHOES, &[11356], 0x3de, Jump, [4., -1.]),
+    row(SHOES, &[11356], 0x3de, Jump, [-6., -1.]),
+    row(SHOES, &[11356], 0x3de, Jump, [23., -1.]),
+    row(SHOES, &[11356], 0x3de, Jump, [14., -1.]),
+    row(SHOES, &[8018, 9034], 0xdd, ChanceWalking(2), [0., 0.]).to(0.).speed(Scale),
+    row(SHOES, &[9174], 0x128, EachWalking(FAST), [0., 0.]).to(0.).speed(Scale),
+    row(SHOES, &[11168], 0x366, Sideways(0.1), [-10., -4.]),
+    row(SHOES, &[11784], 0x48b, Sideways(0.), [0., 0.]).facing(-1.).every(0.05, 0.2).count(2),
+    row(SHOES, &[11468], 0x416, Sideways(0.), [-18., 2.]).without(SHIRT, 5088),
+    row(SHOES, &[11468], 0x415, Sideways(0.), [-18., 2.]).without(SHIRT, 5088),
+    row(SHOES, &[12888], 0x5d1, Step, [0., 0.]).to(0.),
+    row(SHOES, &[10678], 0x295, Step, [0., 0.]).to(0.),
+    row(SHOES, &[10678], 0x294, Walking(0.), [0., 0.]),
+    row(SHOES, &[11700], 0x46b, Sideways(0.1), [-4., -11.]).jitter(0., 12.).every(0.05, 0.1),
+    row(SHOES, &[11700], 0x46c, Sideways(0.1), [-4., -11.]).jitter(0., 12.),
+    row(SHOES, &[12890], 0x5d7, Always, [9., 3.]).every(0.03, 0.1).count(2).endless().standing(),
+    row(SHOES, &[11722], 0x46d, Always, [0., 10.]),
+    row(SHOES, &[11722], 0x46e, Sideways(0.), [-18., 2.]),
+    row(SHOES, &[11532], 0x426, Always, [-2., 8.]).standing(),
+    row(SHOES, &[11532], 0x427, Dancing, [0., 0.]),
+    row(SHOES, &[11828], 0x4b1, Moving, [1., 0.]).frames(11, 18),
+    row(SHOES, &[11830], 0x4b1, Moving, [1., 0.]).frames(11, 19),
+    row(SHOES, &[11832], 0x4b1, Moving, [1., 0.]).frames(11, 20),
+    row(SHOES, &[11834], 0x4b1, Moving, [1., 0.]).frames(13, 18),
+    row(SHOES, &[11164], 0x364, Walking(0.), [-12., 0.]),
+    row(SHOES, &[12878], 0x5cb, Walking(0.), [-16., 0.]).every(0.05, 0.05).frames(0, 2),
+    row(SHOES, &[11670], 0x46a, Landed, [0., 0.]).fixed().target(16., 0.),
+    row(SHOES, &[11670], 0x46a, Landed, [0., 0.]).fixed().target(-16., 0.),
+    row(SHOES, &[11670], 0x469, Walking(0.), [-20., -5.]).every(0.1, 0.1),
+    row(SHOES, &[10688], 0x2a9, Landed, [0., 0.]).fixed().target(16., 0.),
+    row(SHOES, &[10688], 0x2a9, Landed, [0., 0.]).fixed().target(-16., 0.),
+    row(SHOES, &[10688], 0x2aa, Walking(0.), [-20., -5.]).every(0.1, 0.1),
+    row(SHOES, &[12238], 0x4fd, Walking(0.1), [-32., 1.]).speed(Scale),
+    row(SHOES, &[10492], 0x266, Walking(0.), [0., 0.]).variant(ITEM),
+    row(SHOES, &[12268], 0x511, Moving, [-24., -4.]).without(SHIRT, 5088),
+    row(SHOES, &[12268], 0x512, Moving, [14., -16.]).without(FACE, 4288),
+    row(SHOES, &[11708], 0x483, Always, [0., 0.]),
+    row(SHOES, &[11708], 0x482, Always, [0., 0.]),
+    row(SHOES, &[7762], 0xc8, Chance(3), [0., 0.]).to(0.),
+    row(SHOES, &[10878, 11904], 0x2e6, Walking(0.1), [0., 0.]).variant(ITEM),
+    row(SHOES, &[10878, 11904], 0x2e7, Walking(0.1), [-16., 0.]).variant(ITEM),
+    row(SHOES, &[13258, 13260], 0x62b, Walking(0.), [6., -5.]).every(0.1, 0.1).count(1),
+    row(SHOES, &[13258], 0x62a, Jump, [-16., 0.]).variant(0),
+    row(SHOES, &[13260], 0x62a, Jump, [-16., 0.]).variant(1),
+    row(SHOES, &[13258], 0x62a, Landed, [-16., 0.]).variant(0),
+    row(SHOES, &[13260], 0x62a, Landed, [-16., 0.]).variant(1),
+    row(SHOES, &[10044], 0x1cc, Always, [0., 0.]).bits(1 << 6, 1 << 6),
+    row(SHOES, &[10044], 0x1ce, Always, [0., 0.]).bits(1 << 7, 1 << 7),
+    row(SHOES, &[10044], 0x1cd, Always, [0., 0.]).bits(1 << 8, 1 << 8),
+    row(SHOES, &[10044], 0x1d0, EachWalking(FRAME), [0., 0.]).to(1.).frames(3, 11).bits(1 << 6, 1 << 6),
+    row(SHOES, &[10044], 0x1d0, EachWalking(FRAME), [0., 0.]).to(2.).frames(10, 11).bits(1 << 7, 1 << 7),
+    row(SHOES, &[10044], 0x1d0, EachWalking(FRAME), [0., 0.]).to(4.).frames(8, 10).bits(1 << 8, 1 << 8),
+    row(SHOES, &[11628], 0x45d, Sideways(0.1), [8., 0.]),
+    row(SHOES, &[10890], 0x2f6, Sideways(0.1), [-25., -5.]),
+    row(SHOES, &[11140], 0x36f, Walking(0.), [-12., 0.]),
+    row(SHOES, &[11140], 0x371, Walking(0.), [-8., 30.]),
+    row(SHOES, &[11140], 0x373, Walking(0.), [-26., 19.]).facing(-1.),
+    row(SHOES, &[12636], 0x581, Moving, [-20., -5.]),
+    row(SHOES, &[13644], 0x695, Moving, [0., -8.]).jitter(0., 6.).every(0.05, 0.1).count(2).endless().own(snow_spray),
+    row(SHOES, &[14076], 0x6fa, Moving, [0., 0.]).emissions(1).count(1).speed(Plain).own(chill),
+    row(SHOES, &[7384], 0x8b, Moving, [-13., -6.]).side(270., 90.).bits(ROBOT, 0).without(PANTS, 3464),
+    row(SHOES, &[7384], 0x8b, Moving, [-13., 0.]).side(270., 90.).bits(ROBOT, 0).with(PANTS, 3464),
+    row(SHOES, &[8356], 0xe5, Always, [0., 0.]).side(0., 180.).tint([1., 1., 0.]),
+    row(SHOES, &[8834], 0x103, Always, [0., 0.]),
+    row(SHOES, &[4948], 0xa, Moving, [-13., -5.]).side(270., 90.),
+    row(SHOES, &[9252], 0x133, Moving, [-15., 0.]).side(270., 90.),
+    row(SHOES, &[7298], 0x7e, Always, [0., 0.]).side(90., 270.).standing(),
+    row(SHOES, &[7296], 0x7f, Always, [0., 0.]).side(90., 270.).standing(),
+    row(SHOES, &[7918], 0x7f, Always, [34., 2.]).side(43., 42.).standing(),
+    // ---- Trousers ----
+    row(PANTS, &[4946], 0xc, OnGround, [0., 8.]).side(90., 270.).standing(),
+    row(PANTS, &[10914], 0x2f9, Walking(0.), [2., -16.]),
+    row(PANTS, &[10914], 0x2fa, Walking(0.), [2., -16.]),
+    row(PANTS, &[10914], 0x2f8, Always, [0., -16.]),
+    // ---- Back ----
+    row(BACK, &[10754], 0x2d5, DoubleJump, [0., 24.]),
+    row(BACK, &[12306], 0x51b, Stamp, [0., 0.]),
+    row(BACK, &[12638], 0x58a, InAir, [0., -12.]),
+    row(BACK, &[11664, 11666], 0x465, DoubleJump, [0., 0.]),
+    row(BACK, &[12414], 0x552, Stamp, [0., 0.]),
+    row(BACK, &[12848], 0x599, Stamp, [0., 0.]),
+    row(BACK, &[12848], 0x59a, Stamp, [0., 0.]),
+    row(BACK, &[12174], 0x4e0, Always, [0., 0.]),
+    row(BACK, &[13266], 0x624, InAir, [0., 0.]),
+    row(BACK, &[12234], 0x504, DoubleJump, [0., 0.]).fixed().target(20., -30.).count(6).emissions(1),
+    row(BACK, &[12234], 0x504, DoubleJump, [0., 0.]).fixed().target(-20., -30.).count(6).emissions(1),
+    row(BACK, &[12354], 0x536, Always, [0., 0.]).to(0.),
+    row(BACK, &[12406], 0x543, Moving, [0., -16.]),
+    row(BACK, &[10892], 0x2f1, Always, [0., -22.]),
+    row(BACK, &[10892], 0x2f2, Always, [0., -8.]),
+    row(BACK, &[11386], 0x3fc, PunchStart, [0., -24.]),
+    row(BACK, &[11386], 0x3fd, Punching, [0., -4.]),
+    row(BACK, &[12376], 0x52c, Moving, [-20., 0.]),
+    row(BACK, &[12376], 0x52c, InAir, [20., 0.]),
+    row(BACK, &[11350, 12856], 0x3db, Moving, [-15., -10.]).variant(ITEM),
+    row(BACK, &[11350, 12856], 0x3db, Vertical, [15., -10.]).variant(ITEM),
+    row(BACK, &[11350, 12856], 0x3dc, Stamp, [0., 0.]).variant(ITEM),
+    row(BACK, &[11870, 13434], 0x4b6, Moving, [-15., -10.]).variant(ITEM),
+    row(BACK, &[11870, 13434], 0x4b6, Vertical, [15., -10.]).variant(ITEM),
+    row(BACK, &[11870, 13434], 0x4b7, Stamp, [0., 0.]).variant(ITEM),
+    row(BACK, &[13140], 0x600, Moving, [-15., -10.]),
+    row(BACK, &[13140], 0x601, Stamp, [0., 0.]),
+    row(BACK, &[10182], 0x203, MovingOrDancing, [0., 0.]),
+    row(BACK, &[10182], 0x204, DoubleJump, [0., 0.]),
+    row(BACK, &[13228], 0x618, Stamp, [0., 0.]),
+    row(BACK, &[11462], 0x412, Stamp, [0., 0.]),
+    row(BACK, &[11462], 0x413, Stamp, [0., 0.]),
+    row(BACK, &[11462], 0x414, Moving, [0., -24.]),
+    row(BACK, &[12996], 0x5dc, Stamp, [0., -6.]),
+    row(BACK, &[12864], 0x5a1, Sideways(0.), [0., -12.]),
+    row(BACK, &[12864], 0x5a0, Sideways(0.), [0., -12.]),
+    row(BACK, &[11790], 0x489, Stamp, [0., -12.]),
+    row(BACK, &[11790], 0x48a, Stamp, [0., -12.]),
+    row(BACK, &[11766], 0x495, Sideways(0.), [16., -14.]).facing(-1.).every(0.05, 0.3),
+    row(BACK, &[11050], 0x31a, Always, [0., 0.]),
+    row(BACK, &[11050], 0x319, Always, [0., 0.]),
+    row(BACK, &[11050], 0x31b, DoubleJump, [0., 0.]),
+    row(BACK, &[11050], 0x31c, DoubleJump, [0., 0.]),
+    row(BACK, &[12892], 0x5d5, Stamp, [0., -16.]),
+    row(BACK, &[12892], 0x5d4, Stamp, [0., -16.]),
+    row(BACK, &[12892], 0x5d3, Moving, [-9., -8.]).speed(Reference),
+    row(BACK, &[12892], 0x5d2, Moving, [-9., -8.]),
+    row(BACK, &[11588], 0x456, InAir, [0., -20.]),
+    row(BACK, &[11588], 0x457, InAir, [0., -20.]),
+    row(BACK, &[12418], 0x565, Moving, [-48., -8.]),
+    row(BACK, &[12418], 0x566, Moving, [-16., 0.]),
+    row(BACK, &[10188], 0x1f7, Always, [0., 0.]),
+    row(BACK, &[10188], 0x1f8, Always, [0., 0.]),
+    row(BACK, &[10188], 0x1f9, Moving, [0., 0.]),
+    row(BACK, &[10188], 0x1fa, Stamp, [0., 0.]),
+    row(BACK, &[10684], 0x2a3, Moving, [-12., -32.]),
+    row(BACK, &[10684], 0x2a4, Moving, [-12., -32.]),
+    row(BACK, &[7734], 0xc4, DoubleJump, [0., 0.]),
+    row(BACK, &[7834], 0xa3, DoubleJump, [0., 0.]),
+    row(BACK, &[7412], 0xa0, SidewaysOrAir, [-6., 0.]),
+    row(BACK, &[9182], 0x12c, SidewaysOrAir, [-6., 0.]),
+    row(BACK, &[8914], 0xe4, Always, [0., 0.]).side(0., 180.).tint([1., 1., 0.]),
+    row(BACK, &[9172], 0x127, Moving, [0., 7.]).side(180., 0.).trail(-0.3, -0.3),
+    row(BACK, &[10148], 0x1ea, Moving, [0., 11.]).side(180., 0.).trail(-0.2, -0.2).variant(ITEM),
+    row(BACK, &[10148], 0x1eb, Moving, [0., 11.]).side(180., 0.).trail(-0.2, -0.2).variant(ITEM),
+    row(BACK, &[11378], 0x40d, Moving, [0., 11.]).side(180., 0.).trail(-0.2, -0.2).variant(ITEM),
+    row(BACK, &[11378], 0x1eb, Moving, [0., 11.]).side(180., 0.).trail(-0.2, -0.2).variant(ITEM),
+    row(BACK, &[10184], 0x207, Each(SLOW), [-20., 0.]).jitter(40., -30.).to(0.).target(0., -60.),
+    row(BACK, &[9760], 0x18a, Jump, [-30., -52.]).fixed().to(1.),
+    row(BACK, &[9760], 0x18a, Jump, [30., -52.]).fixed().to(0.),
+    row(BACK, &[10180], 0x1fe, Jump, [-30., -52.]).fixed().to(1.),
+    row(BACK, &[10180], 0x1fe, Jump, [30., -52.]).fixed().to(0.),
+    row(BACK, &[5020], 0xe, Jump, [0., 0.]).to(90.).loud(),
+    row(BACK, &[5020], 0xf, Jump, [0., 0.]).to(90.).loud(),
+    row(BACK, &[10726], 0x2d6, Sideways(0.), [0., 0.]).facing(-1.).every(0.05, 0.2).count(2),
+    row(BACK, &[10332], 0x228, Always, [0., 0.]),
+    row(BACK, &[10332], 0x229, Always, [0., 0.]),
+    row(BACK, &[12842], 0x5ad, Stamp, [0., 0.]),
+    row(BACK, &[11660, 11662], 0x45a, Always, [0., 0.]).variant(ITEM),
+    row(BACK, &[11660, 11662], 0x458, OnGround, [0., 0.]).to(0.).variant(ITEM),
+    row(BACK, &[11660, 11662], 0x45b, Jump, [0., 0.]).to(0.).variant(ITEM),
+    row(BACK, &[11660, 11662], 0x45b, DoubleJump, [0., 0.]).to(1.).variant(ITEM).life(1.).count(7).emissions(1),
+    row(BACK, &[11662], 0x459, DoubleJump, [0., 0.]).variant(ITEM),
+    row(BACK, &[11288], 0x395, Stamp, [0., -12.]),
+    // Both run only during the air jump.
+    row(BACK, &[10534], 0x267, Stamp, [-8., -16.]),
+    row(BACK, &[10534], 0x268, Stamp, [0., -16.]),
+    row(BACK, &[10806, 13432], 0x2de, Always, [0., 0.]).variant(ITEM),
+    row(BACK, &[10806, 13432], 0x2e1, Moving, [0., 0.]).side(0., 1.).variant(ITEM),
+    row(BACK, &[10806, 13432], 0x2df, Moving, [0., 0.]).side(0., 1.).variant(ITEM),
+    row(BACK, &[10806, 13432], 0x2e0, DoubleJump, [0., 0.]).variant(ITEM),
+    row(BACK, &[12640], 0x58b, OnGround, [0., 6.]),
+    row(BACK, &[12640], 0x58c, DoubleJump, [0., -16.]),
+    row(BACK, &[11300], 0x3aa, Stamp, [0., 0.]),
+    row(BACK, &[11300], 0x3ab, Stamp, [0., 0.]),
+    row(BACK, &[13408], 0x656, Always, [0., -16.]),
+    row(BACK, &[11352], 0x3d6, DoubleJump, [0., -4.]),
+    row(BACK, &[11352], 0x3d6, PunchStart, [0., -4.]),
+    row(BACK, &[11294], 0x39f, WalkingStill, [0., 0.]),
+    row(BACK, &[11294], 0x39d, WalkingStill, [0., 0.]),
+    row(BACK, &[11294], 0x3a0, Moving, [0., 0.]),
+    row(BACK, &[11294], 0x39e, Moving, [0., 0.]).frames(5, 10),
+    row(BACK, &[11294], 0x3a1, Stamp, [0., 0.]),
+    row(BACK, &[10718], 0x2c0, NotRising, [14., -12.]),
+    row(BACK, &[10718], 0x2c0, NotRising, [-16., -12.]),
+    row(BACK, &[10718], 0x2c1, NotRising, [14., -6.]),
+    row(BACK, &[10718], 0x2c1, NotRising, [-16., -6.]),
+    row(BACK, &[10718], 0x2c2, Rising, [14., -12.]),
+    row(BACK, &[10718], 0x2c2, Rising, [-16., -12.]),
+    row(BACK, &[10718], 0x2c3, Jump, [16., 8.]),
+    row(BACK, &[10718], 0x2c3, Jump, [-16., 8.]),
+    row(BACK, &[11290], 0x396, Punching, [0., -18.]),
+    row(BACK, &[11290], 0x397, Punching, [0., -10.]),
+    row(BACK, &[11290], 0x398, Moving, [-16., -14.]).every(0.05, 0.1),
+    row(BACK, &[13960], 0x6cb, Jump, [0., -8.]).emissions(1).count(1).life(1.5).own(halo),
+    row(BACK, &[13960], 0x6cc, DoubleJump, [0., -32.]).emissions(1).count(30).life(0.4).own(feathers),
+    row(BACK, &[13372], 0x653, Stamp, [0., -16.]).own(bolts),
+    row(BACK, &[13372], 0x652, DoubleJump, [0., -16.]).own(flash),
+    // ---- Hat ----
+    row(HAT, &[12188], 0x4fe, Always, [0., -16.]),
+    row(HAT, &[12372], 0x53c, Moving, [0., -32.]),
+    row(HAT, &[11244], 0x380, Step, [0., 0.]).to(0.),
+    row(HAT, &[11672], 0x467, Sideways(0.), [-6., -32.]),
+    row(HAT, &[11996], 0x4d4, Walking(0.), [0., 0.]).speed(Scale).with(SHIRT, 11998),
+    row(HAT, &[12632], 0x587, Punching, [0., -12.]).standing(),
+    row(HAT, &[12632], 0x588, Punching, [0., -10.]).standing(),
+    row(HAT, &[12632], 0x589, Stamp, [0., 0.]).standing(),
+    row(HAT, &[13164], 0x60e, Moving, [-5., -20.]).variant(ITEM).every(0.02, 0.02).count(8).life(0.5),
+    row(HAT, &[12994], 0x5dd, Always, [0., -52.]),
+    row(HAT, &[13580], 0x67c, Always, [0., -30.]),
+    row(HAT, &[13580], 0x67d, Always, [0., -30.]),
+    row(HAT, &[8486], 0xfa, Always, [-4., -40.]).to(30.),
+    row(HAT, &[8486], 0xfb, Chance(9), [-4., -40.]).to(0.),
+    row(HAT, &[11320], 0x3c6, Moving, [-29., 0.]),
+    row(HAT, &[11320], 0x3c7, Moving, [-29., 0.]),
+    row(HAT, &[11466], 0x40f, Always, [0., -8.]),
+    row(HAT, &[11466], 0x40e, Punching, [0., -48.]),
+    row(HAT, &[11626], 0x462, Punching, [0., -32.]),
+    row(HAT, &[11626], 0x463, Punching, [0., -32.]),
+    row(HAT, &[11626], 0x464, PunchStart, [0., -32.]),
+    row(HAT, &[13050], 0x5e9, Punching, [0., -32.]),
+    row(HAT, &[13050], 0x5ea, Punching, [0., -32.]),
+    row(HAT, &[13050], 0x5eb, PunchStart, [0., -32.]),
+    row(HAT, &[10804], 0x2dd, Sideways(0.), [0., 0.]).facing(-1.).every(0.05, 0.2).count(2),
+    row(HAT, &[11132], 0x34d, Moving, [0., -45.]).side(0., 180.),
+    row(HAT, &[10330], 0x224, Always, [0., -21.]),
+    row(HAT, &[10330], 0x241, Moving, [-8., 0.]),
+    row(HAT, &[10330], 0x242, Moving, [-8., 0.]),
+    row(HAT, &[11116], 0x350, Walking(0.1), [-29., 0.]),
+    row(HAT, &[11116], 0x354, Walking(0.1), [0., 0.]),
+    row(HAT, &[11116], 0x353, WalkingStill, [0., 0.]),
+    row(HAT, &[11116], 0x355, Always, [0., -16.]),
+    row(HAT, &[11116], 0x356, Landed, [0., 0.]),
+    row(HAT, &[11116], 0x357, Landed, [0., 0.]),
+    row(HAT, &[11116], 0x358, Landed, [0., 0.]),
+    row(HAT, &[12182], 0x4e2, SidewaysOrAir, [0., -8.]),
+    row(HAT, &[12182], 0x4e1, Always, [0., -16.]),
+    row(HAT, &[13068], 0x5f7, PunchStart, [0., -26.]),
+    row(HAT, &[9132], 0x87, ChanceSidewaysOrAir(9), [-16., -30.]).jitter(32., 10.).fixed().to(0.01),
+    row(HAT, &[6300], 0x46, Dancing, [0., 0.]).to(30.),
+    row(HAT, &[6300], 0x47, Dancing, [0., 0.]).to(0.),
+    row(HAT, &[10166], 0x1f4, Always, [0., -8.]),
+    row(HAT, &[10166], 0x1f5, Always, [0., -8.]),
+    // ---- Hair ----
+    row(HAIR, &[14156], 0x707, DancingOrPunching, [0., -32.]),
+    row(HAIR, &[12296], 0x51c, Walking(0.), [-24., 0.]),
+    row(HAIR, &[11154], 0x35b, PunchStart, [0., -16.]),
+    row(HAIR, &[11154], 0x35a, Punching, [0., -22.]),
+    row(HAIR, &[11154], 0x359, Punching, [0., -16.]),
+    row(HAIR, &[11454], 0x405, Always, [0., -16.]),
+    row(HAIR, &[11454], 0x403, Always, [0., -32.]),
+    row(HAIR, &[11454], 0x404, Moving, [0., -28.]).variant(1),
+    row(HAIR, &[8480], 0x100, Always, [0., 0.]).gap(20.),
+    // ---- Face ----
+    row(FACE, &[11134], 0x34b, Always, [0., 0.]),
+    row(FACE, &[11134], 0x34c, Sideways(0.1), [0., 0.]),
+    row(FACE, &[9314], 0x144, Always, [0., 0.]).gap(200.),
+    row(FACE, &[7396, 7402, 7404], 0x97, Moving, [0., 0.]),
+    row(FACE, &[11536], 0x42a, Punching, [4., -17.]).frames(21, 7),
+    row(FACE, &[11506, 11508], 0x41e, Punching, [3., -15.]).variant(ITEM).count(2),
+    // ---- Shirt ----
+    row(SHIRT, &[11796], 0x48c, Walking(0.), [-20., 0.]).with(HAT, 11794),
+    row(SHIRT, &[12236], 0x4fc, Walking(0.), [-20., 0.]).every(0.1, 0.1),
+    row(SHIRT, &[12396], 0x53a, Walking(0.), [0., 0.]),
+    row(SHIRT, &[11362], 0x3da, Moving, [-24., -4.]).jitter(0., 8.).with(HAT, 11360).also(PANTS, 11364),
+    row(SHIRT, &[11008], 0x309, Always, [0., -16.]),
+    row(SHIRT, &[11008], 0x30a, Sideways(0.1), [0., -16.]),
+    row(SHIRT, &[11760], 0x498, Always, [0., 0.]),
+    row(SHIRT, &[11760], 0x499, NotPunching, [0., -24.]).with(HAND, 11762).variant(0).count(3).life(1.3),
+    row(SHIRT, &[11760], 0x499, Punching, [0., -24.]).with(HAND, 11762).variant(1).count(6).life(0.6),
+    // The scarf thrusters of 5.43 7d62d0.
+    row(SHIRT, &[11770], 0x4b5, InAir, [-23., 0.]).fixed(),
+    row(SHIRT, &[11770], 0x4b5, InAir, [23., 0.]).fixed(),
+    row(SHIRT, &[10284], 0x216, ChanceWalking(3), [-14., -6.]).speed(Scale),
+    row(SHIRT, &[10284], 0x217, Landed, [0., 0.]),
+    row(SHIRT, &[10648], 0x278, Always, [0., 0.]).with(HAT, 10650),
+    row(SHIRT, &[10648], 0x279, Always, [0., 0.]).with(HAT, 10650),
+    row(SHIRT, &[7584], 0xb8, Always, [0., 0.]).bits(GOLD | TEAL, 0).tint([1., 0.9607843, 0.09411765]),
+    row(SHIRT, &[7584], 0xb8, Always, [0., 0.]).bits(GOLD | TEAL, GOLD).tint([0.34509805, 1., 1.]),
+    row(SHIRT, &[7584], 0xb8, Always, [0., 0.]).bits(TEAL, TEAL).tint([0.2509804, 1., 0.49411765]),
+    row(SHIRT, &[7948], 0xd5, Always, [0., 0.]).gap(20.),
+    row(SHIRT, &[9178], 0x12f, Always, [0., 0.]),
+    row(SHIRT, &[5264], 0x27, Moving, [0., 0.]),
+    row(SHIRT, &[12834], 0x598, Always, [0., 6.]).variant(0),
+    row(SHIRT, &[12834], 0x594, Still, [0., -32.]).variant(0).count(1).every(3., 3.).endless(),
+    row(SHIRT, &[12834], 0x596, Moving, [0., 0.]).variant(0),
+    row(SHIRT, &[12834], 0x5b9, Jump, [0., -32.]).variant(0),
+    row(SHIRT, &[12836], 0x598, Always, [0., 6.]).variant(1),
+    row(SHIRT, &[12836], 0x594, Still, [0., -32.]).variant(1).count(1).every(3., 3.).endless(),
+    row(SHIRT, &[12836], 0x596, Moving, [0., 0.]).variant(1),
+    row(SHIRT, &[12836], 0x5b9, Jump, [0., -32.]).variant(1),
+    row(SHIRT, &[10276], 0x21e, Moving, [0., -9.]).side(180., 0.).trail(0., -0.3).with(HAT, 10274).also(HAND, 10278),
+    // ---- Chest ----
+    row(CHEST, &[11988], 0x4d3, Stamp, [0., -64.]),
+    row(CHEST, &[11714], 0x472, Stamp, [0., 0.]),
+    row(CHEST, &[11470], 0x411, Always, [0., -8.]),
+    row(CHEST, &[11470], 0x410, Moving, [0., -8.]),
+    row(CHEST, &[11048], 0x318, DoubleJump, [0., 0.]).fixed().target(20., -30.).to(15.),
+    row(CHEST, &[11048], 0x318, DoubleJump, [0., 0.]).fixed().target(-20., -30.).to(0.),
+    row(CHEST, &[11048], 0x317, DoubleJump, [-16., -8.]).fixed().to(0.),
+    row(CHEST, &[11048], 0x317, DoubleJump, [16., -8.]).fixed().to(0.),
+    row(CHEST, &[11048], 0x317, DoubleJump, [-16., -8.]).fixed().to(1.),
+    row(CHEST, &[11048], 0x317, DoubleJump, [16., -8.]).fixed().to(1.),
+    row(CHEST, &[13328], 0x641, Moving, [-8., -4.]),
+    row(CHEST, &[12190, 12858], 0x4ef, Moving, [0., -16.]).variant(ITEM),
+    row(CHEST, &[12190, 12858], 0x4f0, Moving, [0., -16.]).variant(ITEM),
+    row(CHEST, &[11302], 0x3ac, Walking(0.05), [-8., -6.]).jitter(-24., -18.).facing(-1.).every(0.08, 0.08),
+    row(CHEST, &[11302], 0x3ad, Stamp, [0., 0.]),
+    row(CHEST, &[11318], 0x3d7, Moving, [-16., -14.]).every(0.05, 0.1),
+    row(CHEST, &[11318], 0x3d8, DoubleJump, [0., 0.]).to(0.),
+    row(CHEST, &[10774, 7652], 0xae, Each(FRAME), [0., 0.]).to(0.).bits(CHARGED, CHARGED),
+    row(CHEST, &[7652], 0xaf, Always, [0., 0.]),
+    row(CHEST, &[11750, 11752], 0x4b2, Always, [0., -4.]).jitter(0., 8.).variant(ITEM),
+    row(CHEST, &[11750, 11752], 0x4b4, Always, [0., 8.]).variant(ITEM),
+    row(CHEST, &[11750, 11752], 0x4b3, Sideways(0.), [-24., -24.]).variant(ITEM),
+    row(CHEST, &[11322], 0x3d1, NotPunching, [0., 0.]).variant(0),
+    row(CHEST, &[11322], 0x3d1, Punching, [0., 0.]).variant(1),
+    row(CHEST, &[11322], 0x3d4, NotPunching, [0., 0.]).variant(0),
+    row(CHEST, &[11322], 0x3d4, Punching, [0., 0.]).variant(1),
+    row(CHEST, &[11322], 0x3d3, Punching, [0., 0.]),
+    row(CHEST, &[11322], 0x3d5, Walking(0.), [-16., 5.5]),
+    row(CHEST, &[9730], 0x188, Each(0.075), [-46., -76.]).jitter(56., 56.).to(0.).target(-51.2, 38.4).frames(4, 6),
+    row(CHEST, &[10576], 0x26c, NotPunching, [0., 8.]).frames(0, 0),
+    row(CHEST, &[10576], 0x26c, Punching, [0., 8.]).frames(1, 0),
+    row(CHEST, &[10576], 0x26d, Always, [0., 8.]),
+    row(CHEST, &[10576], 0x26e, Walking(0.), [-16., 9.5]),
+    row(CHEST, &[10576], 0x285, Punching, [0., 16.]),
+    row(CHEST, &[13022, 13024], 0x5ed, Stamp, [0., 0.]).variant(ITEM),
+    row(CHEST, &[13022, 13024], 0x5ee, Stamp, [0., 0.]).variant(ITEM),
+    row(CHEST, &[13022, 13024], 0x5ec, Punching, [0., -16.]).variant(ITEM),
+    row(CHEST, &[13396, 13398], 0x64e, Always, [0., 0.]),
+    row(CHEST, &[13396, 13398], 0x64f, Stamp, [0., 0.]),
+    row(CHEST, &[13394], 0x643, Still, [0., -8.]),
+    row(CHEST, &[13394], 0x644, Moving, [-4., -4.]).jitter(-28., -20.),
+    row(CHEST, &[9376], 0x7f, Always, [-2., -26.]).side(90., 270.).standing(),
+    // ---- Hand, only what `AvatarRenderData::AddClothingParticles` itself starts ----
+    row(HAND, &[7350], 0x87, SidewaysOrAir, [-16., -32.]).jitter(32., 32.).fixed().to(0.01),
+    row(HAND, &[7350], 0x87, ChanceInAir(9), [-16., -32.]).jitter(32., 32.).fixed().to(0.01),
+    row(HAND, &[9742], 0x18c, SidewaysOrAir, [-16., -32.]).jitter(32., 32.).fixed().to(0.01),
+    row(HAND, &[9742], 0x18c, ChanceInAir(9), [-16., -32.]).jitter(32., 32.).fixed().to(0.01),
+    row(HAND, &[7912], 0xd6, Always, [0., 0.]),
+    row(HAND, &[7912], 0xd7, Chance(20), [0., 0.]).to(0.).loud(),
+    row(HAND, &[7696], 0xbc, DoubleJump, [0., 0.]).to(0.),
+];
+
+// ---- Callbacks of the classes ----
+
+fn paint(p: &mut ParticleSettings, sheet: &str, cell: f32, frames: impl IntoIterator<Item = [i32; 2]>) {
+    p.texture = Some(sheet.into());
+    p.cell = [cell; 2];
+    p.anim_frames = frames.into_iter().collect();
+}
+/// Away from the middle, the particles of one emission in a ring of `count`.
+fn burst(p: &mut ParticleSettings, birth: &Birth, count: i32, rand: &mut Rand) {
+    let angle = TAU / count as f32 * birth.index as f32;
+    let speed = rand.int(50, 250) as f32;
+    p.initial_velocity = [angle.cos() * -speed, angle.sin() * -speed];
+    p.initial_scale = [rand.float(0.5, 1.); 2];
+}
+/// `AngleWingsRenderObject::UpdateJumpStampParticle`, 5.43 1409f0f40.
+fn halo(_: f32, _: [f32; 2]) -> ParticleFn {
+    Box::new(|p, _, _| {
+        paint(p, "game/particles_large11.rttex", 64., [[4, 14]]);
+        p.life_time = 1.5;
+        p.blending_mode = PREMULTIPLIED;
+        (p.initial_alpha, p.final_alpha, p.interpolate_alpha) = (1., 0.2, true);
+        (p.initial_scale, p.final_scale, p.interpolate_scale) = ([0.5; 2], [1.2; 2], true);
+        p.is_background_particle = true;
+    })
+}
+/// `AngleWingsRenderObject::UpdateDoubleJumpParticles`, 5.43 1409ef870. The keys of its alpha
+/// curve were not read; a plain fade stands in for them.
+fn feathers(_: f32, _: [f32; 2]) -> ParticleFn {
+    Box::new(|p, birth, rand| {
+        burst(p, birth, 30, rand);
+        p.life_time = 0.75;
+        let frame = rand.int(23, 26);
+        paint(p, "game/particles11.rttex", 32., [[frame, 3]]);
+        p.curves.push(Curve { field: Field::Alpha, keys: vec![(0., [1.; 4]), (1., [0.; 4])] });
+    })
+}
+/// `VikingCapeRenderObject::UpdateJumpLightningParticle`, 5.43 140742050. The ring is taken as
+/// eight wide: the number belongs to the kind.
+fn bolts(_: f32, _: [f32; 2]) -> ParticleFn {
+    Box::new(|p, birth, rand| {
+        burst(p, birth, 8, rand);
+        p.life_time = 0.4;
+        p.is_background_particle = true;
+        p.rotate_with_velocity = true;
+        paint(p, "game/particles10.rttex", 32., (0..8).map(|x| [x, 20]));
+        p.anim_frame_interval = 0.1;
+    })
+}
+/// `VikingCapeRenderObject::UpdateFlashLightningParticle`, 5.43 140741db0.
+fn flash(_: f32, _: [f32; 2]) -> ParticleFn {
+    Box::new(|p, _, rand| {
+        p.vel_relative_to_emitter = true;
+        p.life_time = 0.5;
+        p.is_background_particle = true;
+        paint(p, "game/particles_large9.rttex", 64., (9..13).map(|x| [x, 12]));
+        p.blending_mode = PREMULTIPLIED;
+        p.initial_angle = rand.float(-75., 75.);
+    })
+}
+/// The trail of 13644.
+fn snow_spray(dir: f32, _: [f32; 2]) -> ParticleFn {
+    Box::new(move |p, _, rand| {
+        p.life_time = 0.2;
+        let frame = rand.int(2, 4);
+        paint(p, "game/particles10.rttex", 32., [[frame, 0x1c]]);
+        p.blending_mode = ADDITIVE;
+        p.initial_velocity = [-55. * dir, rand.float(-10., 10.)];
+        (p.initial_alpha, p.final_alpha, p.interpolate_alpha) = (1., 0., true);
+    })
+}
+/// `ChilledChucksRenderObject::TrailParticleCallback`, 5.43 1409e81c0.
+fn chill(_: f32, velocity: [f32; 2]) -> ParticleFn {
+    Box::new(move |p, _, rand| {
+        p.life_time = 0.8;
+        (p.initial_alpha, p.final_alpha, p.interpolate_alpha) = (1., 0., true);
+        let mut speed = velocity[0];
+        if speed.abs() < 170. {
+            speed *= 0.3 * rand.float(1., 1.3);
+        }
+        p.initial_velocity = [speed, -70.];
+        p.interpolate_velocity = true;
+        p.world_pos[0] += rand.float(-16., 16.);
+        (p.initial_scale, p.final_scale, p.interpolate_scale) = ([0.5; 2], [1.; 2], true);
+        let frame = rand.int(12, 14);
+        paint(p, "game/particles4.rttex", 32., [[frame, 8]]);
+        (p.gravity_vector, p.use_gravity) = ([0., 140.], true);
+        p.initial_angle = rand.float(0., 360.);
+        p.initial_rotation_rate = if rand.int(0, 2) == 0 { 120. } else { -120. };
+    })
+}
+
+// ---- Running them ----
+
+/// What the emitters need to know of an avatar.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Body {
+    pub wearer: Wearer,
+    /// `ShouldHideClothingParticles`, or not drawn at all.
+    pub gone: bool,
+    pub sitting: bool,
+    /// The wings, glider or jump pack flag of the last jump.
+    pub winged: bool,
+    pub state: [u32; 2],
+    /// The tenth item.
+    pub artifact: u16,
+    /// What the Rift Cape and the Rift Wings are set to.
+    pub cape_aura: Option<u8>,
+    pub wing_trail: Option<u8>,
+    pub wing_stamp: bool,
+}
+impl Body {
+    pub fn of(player: &Player, winged: bool) -> Self {
+        Self {
+            wearer: Wearer::of(player),
+            gone: player.invisible || player.dead || crate::look_changes::particles_hidden(player, false),
+            sitting: player.extra.seat.sitting,
+            winged,
+            state: player.state,
+            artifact: player.custom.other,
+            cape_aura: player.custom.cape.aura(),
+            wing_trail: player.custom.wings.trail(),
+            wing_stamp: player.custom.wings.stamp(),
+        }
+    }
+    fn dir(&self) -> f32 {
+        if self.wearer.motion.left { -1. } else { 1. }
+    }
+    fn emit(&self, kind: u32, offset: [f32; 2]) -> Emit {
+        Emit {
+            offset,
+            angle: self.dir(),
+            net_id: self.wearer.net_id,
+            facing_left: self.wearer.motion.left,
+            ..Emit::new(kind, self.wearer.feet)
+        }
+    }
+    /// The middle of the block under the feet.
+    fn block(&self) -> [i32; 2] {
+        [self.wearer.feet[0], self.wearer.feet[1] + 1.].map(|v| (v / 32.).floor() as i32)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Before {
+    on_ground: bool,
+    punching: bool,
+    block: [i32; 2],
+}
+/// What happened since the last update.
+#[derive(Clone, Copy, Debug, Default)]
+struct Events {
+    jumped: bool,
+    landed: bool,
+    stepped: bool,
+    struck: bool,
+    /// The clock before and after.
+    clock: [f32; 2],
+}
+impl Events {
+    fn ticks(&self, seconds: f32) -> i32 {
+        ((self.clock[1] / seconds).floor() - (self.clock[0] / seconds).floor()).max(0.) as i32
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Wish {
+    Hold(bool),
+    Send(i32),
+}
+fn wish(when: When, body: &Body, events: &Events, rand: &mut Rand) -> Wish {
+    let m = &body.wearer.motion;
+    let [vx, vy] = m.velocity;
+    let moving = vx != 0. || vy != 0.;
+    let aside = vx != 0. || !m.on_ground;
+    let winged = events.jumped && body.winged;
+    let hold = match when {
+        Always => true,
+        Moving => moving,
+        Still => !moving,
+        Sideways(over) => vx.abs() > over,
+        Walking(over) => m.on_ground && vx.abs() > over,
+        Vertical => vy != 0.,
+        SidewaysOrAir => aside,
+        InAir => !m.on_ground,
+        OnGround => m.on_ground,
+        Rising => vy < 0.,
+        NotRising => vy >= 0.,
+        Punching => m.punching,
+        NotPunching => !m.punching,
+        Dancing => m.dancing,
+        DancingOrPunching => m.dancing || m.punching,
+        MovingOrDancing => moving || m.dancing,
+        WalkingStill => m.on_ground && !moving,
+        Stamp => winged,
+        _ => {
+            let mut odds = |of: i32, on: bool| {
+                let frames = if on { events.ticks(FRAME) } else { 0 };
+                (0..frames).filter(|_| rand.int(0, of) == 0).count() as i32
+            };
+            return Wish::Send(match when {
+                DoubleJump => i32::from(winged),
+                Jump => i32::from(events.jumped),
+                Landed => i32::from(events.landed),
+                Step => i32::from(events.stepped),
+                PunchStart => i32::from(events.struck),
+                Each(seconds) => events.ticks(seconds),
+                EachWalking(seconds) if m.on_ground && vx != 0. => events.ticks(seconds),
+                Chance(of) => odds(of, true),
+                ChanceWalking(of) => odds(of, m.on_ground && vx != 0.),
+                ChanceSidewaysOrAir(of) => odds(of, aside),
+                ChanceInAir(of) => odds(of, !m.on_ground),
+                _ => 0,
+            });
+        }
+    };
+    Wish::Hold(hold)
+}
+
+/// One emitter an update asks for. Without a slot it runs until it ends by itself.
+#[derive(Clone, Debug)]
+struct Ask {
+    slot: Option<u32>,
+    emit: Emit,
+    recipe: Option<Arc<Recipe>>,
+}
+
+/// What a player's emitters remember between updates.
+#[derive(Clone, Debug, Default)]
+pub struct Emitters {
+    clock: f32,
+    jumped: bool,
+    before: Option<Before>,
+    rand: Rand,
+}
+impl Emitters {
+    /// `OnJump`: a jump was accepted, from the ground or in the air.
+    pub fn jump(&mut self) {
+        self.jumped = true;
+    }
+    pub fn update(&mut self, body: &Body, dt: f32, out: &mut Outbox) {
+        for Ask { slot, emit, recipe } in self.ask(body, dt) {
+            match (slot, recipe) {
+                (Some(slot), Some(recipe)) => out.hold_recipe(slot, &recipe, emit),
+                (Some(slot), None) => out.hold(slot, emit),
+                (None, Some(recipe)) => out.emit_recipe(&recipe, emit),
+                (None, None) => out.emit(emit),
+            }
+        }
+    }
+    fn ask(&mut self, body: &Body, dt: f32) -> Vec<Ask> {
+        let events = self.events(body, dt);
+        let mut all = Vec::new();
+        if !body.gone {
+            for (index, row) in ROWS.iter().enumerate() {
+                if row.items.contains(&body.wearer.worn[row.slot]) {
+                    self.row(index, row, body, &events, &mut all);
+                }
+            }
+            rift(body, &events, &mut all);
+            self.held(body, &events, &mut all);
+        }
+        flagged(body, &mut all);
+        all
+    }
+    fn events(&mut self, body: &Body, dt: f32) -> Events {
+        let m = &body.wearer.motion;
+        let dt = if dt.is_finite() { dt.clamp(0., 0.25) } else { 0. };
+        // Kept small so that single ticks stay exact.
+        let start = if self.clock > 3600. { 0. } else { self.clock };
+        self.clock = start + dt;
+        let now = Before { on_ground: m.on_ground, punching: m.punching, block: body.block() };
+        let before = self.before.replace(now).unwrap_or(now);
+        Events {
+            jumped: std::mem::take(&mut self.jumped),
+            landed: now.on_ground && !before.on_ground,
+            stepped: now.on_ground && (now.block != before.block || !before.on_ground),
+            struck: now.punching && !before.punching,
+            clock: [start, self.clock],
+        }
+    }
+    fn row(&mut self, index: usize, row: &Row, body: &Body, events: &Events, all: &mut Vec<Ask>) {
+        let worn = &body.wearer.worn;
+        let [looked_at, set] = row.bits;
+        if row.standing && body.sitting
+            || [row.with, row.also].into_iter().flatten().any(|(slot, id)| worn[slot] != id)
+            || row.without.is_some_and(|(slot, id)| worn[slot] == id)
+            || body.state[1] & looked_at != set
+        {
+            return;
+        }
+        let (slot, times) = match wish(row.when, body, events, &mut self.rand) {
+            Wish::Hold(on) => (Some(SLOTS + index as u32), i32::from(on)),
+            Wish::Send(times) => (None, times),
+        };
+        for _ in 0..times {
+            let emit = self.place(row, body);
+            let recipe = match &RECIPES[index] {
+                Some(recipe) => Some(recipe.clone()),
+                None if row.moves() => Some(row.recipe(body.dir(), body.wearer.motion.velocity)),
+                None => None,
+            };
+            all.push(Ask { slot, emit, recipe });
+        }
+    }
+    /// Emitters at the hand or the pet, 5.43 `AddClothingParticles`.
+    fn held(&mut self, body: &Body, events: &Events, all: &mut Vec<Ask>) {
+        let (w, m) = (&body.wearer, &body.wearer.motion);
+        let mut send = |kind, at: [f32; 2], angle: f32, sound: bool| {
+            let emit = Emit { at, angle, sound, ..body.emit(kind, [0.; 2]) };
+            all.push(Ask { slot: None, emit, recipe: None });
+        };
+        let (slow, rand) = (events.ticks(SLOW), &mut self.rand);
+        let mut near = |[x, y]: [f32; 2]| [x + rand.int(-10, 10) as f32, y + rand.int(-10, 10) as f32];
+        if let (DRAGON_AMULET, Some(pet)) = (w.worn[CHEST], w.pet) {
+            (0..slow).for_each(|_| send(0x130, near(pet), 0., false));
+        }
+        match w.worn[HAND] {
+            // The original waits 0.75 to 1.25 seconds, and neither in a jump nor in a punch.
+            9342 if m.on_ground && !m.punching && events.ticks(1.) > 0 => {
+                send(0x13e, w.hand(5.), w.arms[1], false);
+            }
+            // One in three slow ticks, with its spark.
+            7650 if events.ticks(3. * SLOW) > 0 => send(0xb0, near(w.hand(0.)), 0., true),
+            _ => {}
+        }
+    }
+    fn place(&mut self, row: &Row, body: &Body) -> Emit {
+        let dir = body.dir();
+        let side = if row.fixed { 1. } else { dir };
+        let mut offset = [row.at[0] * side, row.at[1]];
+        for axis in 0..2 {
+            if row.jitter[axis] != 0. {
+                let by = self.rand.float(0., 1.) * row.jitter[axis];
+                offset[axis] += if axis == 0 { by * side } else { by };
+            }
+            offset[axis] += (body.wearer.motion.velocity[axis] * row.trail[axis]).clamp(-36., 36.);
+        }
+        if row.kind == 0x12f && WINTER_ARMOUR.iter().all(|&(slot, id)| body.wearer.worn[slot] == id) {
+            offset[1] -= 13.;
+        }
+        let mut emit = body.emit(row.kind, offset);
+        if row.when == Step {
+            emit.at = body.block().map(|v| v as f32 * 32. + 16.);
+        }
+        emit.angle = match row.turn {
+            Turn::Facing(by) => by * dir,
+            Turn::To(angle) => angle,
+            Turn::Side(right, left) => if body.wearer.motion.left { left } else { right },
+        };
+        if let Some([x, y]) = row.target {
+            emit.target = [emit.at[0] + offset[0] + x * side, emit.at[1] + offset[1] + y];
+        }
+        emit.variant = if row.variant == ITEM { i32::from(body.wearer.worn[row.slot]) } else { row.variant };
+        emit.tint = row.tint;
+        if row.gap > 0. {
+            emit.delay = self.rand.float(0., row.gap);
+        }
+        emit.sound = row.loud;
+        emit
+    }
+}
+/// The recipes that are the same for everyone.
+static RECIPES: LazyLock<Vec<Option<Arc<Recipe>>>> = LazyLock::new(|| {
+    ROWS.iter().map(|row| (row.special() && !row.moves()).then(|| row.recipe(1., [0.; 2]))).collect()
+});
+
+/// The Rift Cape (5.43 `RiftCapeRenderObject::AddTrailParticles`) and the Rift Wings (5.43
+/// 140771430), which players set up themselves.
+fn rift(body: &Body, events: &Events, all: &mut Vec<Ask>) {
+    let m = &body.wearer.motion;
+    let [vx, vy] = m.velocity;
+    let mut hold = |slot: u32, emit: Emit| all.push(Ask { slot: Some(slot), emit, recipe: None });
+    match body.wearer.worn[BACK] {
+        RIFT_CAPE => {
+            let behind = |kind, x: f32| {
+                let mut emit = body.emit(kind, [x * body.dir(), -16.]);
+                emit.target = [emit.at[0] - 32. * body.dir() + emit.offset[0], emit.at[1] - 16.];
+                emit.angle = 0.;
+                emit
+            };
+            if body.cape_aura == Some(1) {
+                hold(u32::from(RIFT_CAPE) * 16, behind(0x250, -16.));
+            }
+            if vx != 0. {
+                hold(u32::from(RIFT_CAPE) * 16 + 1, behind(0x251, 0.));
+            }
+        }
+        RIFT_WINGS => {
+            let slot = u32::from(RIFT_WINGS) * 16;
+            if let Some(kind) = body.wing_trail.filter(|_| vx != 0. || vy != 0.) {
+                hold(slot + u32::from(kind), body.emit(0x419 + u32::from(kind), [0., 0.]));
+            }
+            if body.wing_stamp && body.winged && events.jumped {
+                hold(slot + 3, body.emit(0x41c, [0., 0.]));
+                hold(slot + 4, body.emit(0x41d, [0., 0.]));
+            }
+        }
+        _ => {}
+    }
+}
+
+/// The sparkles of the tenth item, 5.43 `AddClothingParticles` 140a249f1.
+fn artifact(id: u16) -> Option<u32> {
+    Some(match id {
+        5078 | 5126 => 0x11,
+        7166 | 7168 => 0x76,
+        7170..=7174 | 9212 => 0x77,
+        5128..=5142 => 0x1d,
+        5084 | 5180 => 0x12,
+        5182..=5196 => 0x1c,
+        5080 | 5144 => 0x13,
+        5146..=5160 => 0x1e,
+        5082 | 5162 => 0x14,
+        5164..=5178 => 0x1f,
+        _ => return None,
+    })
+}
+/// What does not come from an item with a class: artifacts, and the glow of state bits 28 to 31.
+fn flagged(body: &Body, all: &mut Vec<Ask>) {
+    let m = &body.wearer.motion;
+    if m.hidden {
+        return;
+    }
+    if let Some(kind) = artifact(body.artifact) {
+        let ahead = if body.sitting { [0.; 2] } else { [2.5 * body.dir(), 0.] };
+        all.push(Ask { slot: Some(ARTIFACT), emit: Emit { angle: 0., ..body.emit(kind, ahead) }, recipe: None });
+    }
+    if body.state[0] >> 28 != 0 && !m.ghost {
+        all.push(Ask { slot: Some(FLAGGED), emit: Emit { angle: 0., ..body.emit(0x26, [0.; 2]) }, recipe: None });
+    }
+}
+
+#[cfg(test)]
+#[path = "class_emitters_tests.rs"]
+mod tests;

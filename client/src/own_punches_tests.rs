@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: MIT
+use super::*;
+use crate::particle_v2::{Birth, EmitterVars};
+
+const TARGET: [f32; 2] = [1064., 485.];
+
+/// A player with its feet at (1000, 500), 30 pixels high.
+fn wearing(slot: usize, item: u16) -> Player {
+    let mut p = crate::avatar::tests::scene().2;
+    (p.size, p.position, p.facing_left) = ([20., 30.], [990., 470.], false);
+    p.clothing = [0; 9];
+    p.clothing[slot] = item;
+    p.pose.angles = [0.; 2];
+    p
+}
+fn sent(p: &mut Player, kind: u8, count: i32) -> Vec<(Option<Arc<Recipe>>, Emit)> {
+    begin(p, kind, TARGET, count, &mut Rand::seeded(1)).0
+}
+/// The first particle of a recipe, as the system would start it.
+fn particle(recipe: &Recipe, emit: &Emit) -> ParticleSettings {
+    let mut vars = EmitterVars {
+        pos: emit.at,
+        particle_target: emit.target,
+        particles_frames: emit.frames.unwrap_or_default(),
+        variant_id: emit.variant,
+        ..EmitterVars::default()
+    };
+    let rand = &mut Rand::seeded(1);
+    (recipe.emitter)(&mut vars, rand);
+    let mut p = ParticleSettings { world_pos: emit.at, ..ParticleSettings::default() };
+    (recipe.particle)(&mut p, &Birth::default(), rand);
+    p
+}
+
+#[test]
+fn a_punch_type_belongs_to_one_slot() {
+    let slots = [(237, 5), (241, 0), (242, 1), (243, 2), (244, 3), (245, 4), (246, 6), (247, 7), (248, 8)];
+    for (kind, at) in slots {
+        assert_eq!(slot(kind), Some(at));
+    }
+    assert_eq!((slot(111), slot(240), slot(249)), (None, None, None));
+    assert!(sent(&mut wearing(8, 12646), 237, 1).is_empty());
+}
+
+#[test]
+fn a_transformed_avatar_throws_from_farther_out() {
+    let mut p = wearing(8, 12646);
+    for (word, x) in [(0, 1000.), (1 << 23, 1016.)] {
+        p.body.may_2019 = word;
+        let all = sent(&mut p, 248, 3);
+        let emit = &all[0].1;
+        assert_eq!((all.len(), emit.kind, emit.frames, emit.angle), (1, 0x56b, Some([1, 0]), 1.));
+        // The target is straight ahead, so only the height varies.
+        assert!((emit.at[0] - x).abs() < 0.01 && (emit.at[1] - 485.).abs() <= 6.);
+        assert_eq!(emit.target, TARGET);
+    }
+}
+
+#[test]
+fn bayek_throws_two_things_only_when_transformed() {
+    let mut p = wearing(8, 12650);
+    assert!(sent(&mut p, 248, 1).is_empty());
+    p.body.may_2019 = 1 << 23;
+    let kinds: Vec<_> = sent(&mut p, 248, 1).iter().map(|s| s.1.kind).collect();
+    assert_eq!(kinds, [0x572, 0x573]);
+}
+
+#[test]
+fn the_snakes_strike_in_turn() {
+    let mut p = wearing(8, 11876);
+    let sides: Vec<_> = (1..4).map(|n| sent(&mut p, 248, n)[0].1.offset[0]).collect();
+    assert!(sides[0] > 0. && sides[1] == -sides[0] && sides[2] == sides[0]);
+}
+
+#[test]
+fn a_bow_is_drawn_with_both_arms() {
+    let mut p = wearing(5, LOCKSLEY);
+    let all = sent(&mut p, 237, 1);
+    assert_eq!(all[0].1.kind, 0x4da);
+    assert_eq!(p.pose.angles[0], p.pose.angles[1]);
+    assert_eq!(voice(237, &p.clothing), Some(Voice::File("audio/arrow_thwip.wav")));
+}
+
+#[test]
+fn fruit_and_school_things_arrive_at_the_target() {
+    for (slot, item, kind) in [(5, 13494, 237), (6, 13688, 246), (5, ROCKET_LANCE, 237)] {
+        let all = sent(&mut wearing(slot, item), kind, 4);
+        let (Some(recipe), emit) = &all[0] else { panic!("{item} shapes its particles") };
+        let p = particle(recipe, emit);
+        for i in [0, 1] {
+            let end = p.world_pos[i] + p.initial_velocity[i] * p.life_time;
+            assert!((end - emit.target[i]).abs() < 0.01, "{item}");
+        }
+    }
+    let all = sent(&mut wearing(5, 13494), 237, 1);
+    let p = particle(all[0].0.as_ref().unwrap(), &all[0].1);
+    assert_eq!(p.anim_frames, [[0, 24], [1, 24]]);
+    let all = sent(&mut wearing(6, 13688), 246, 4);
+    let p = particle(all[0].0.as_ref().unwrap(), &all[0].1);
+    assert_eq!(p.anim_frames, [[28, 29]]);
+}
+
+#[test]
+fn sounds_come_from_the_item_of_the_slot() {
+    let mut worn = [0; 9];
+    worn[4] = 11720;
+    assert_eq!(voice(245, &worn), Some(Voice::Item(11720)));
+    assert_eq!(voice(237, &worn), None);
+}

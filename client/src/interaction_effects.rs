@@ -45,6 +45,7 @@ pub struct InteractionEffects {
     pub sparks: crate::clothing_particles::Sparks,
     /// Particles only certain weapons and clothes make when they hit a block.
     pub bits: crate::weapon_feedback::Bits,
+    pub stamps: crate::tile_hit_effects::Stamps,
     pub ui: crate::small_gaps::UiFlights,
 }
 
@@ -304,6 +305,7 @@ impl Default for InteractionEffects {
             trails: Default::default(),
             sparks: Default::default(),
             bits: Default::default(),
+            stamps: Default::default(),
             ui: Default::default(),
         }
     }
@@ -853,19 +855,21 @@ impl InteractionEffects {
         self.emit(position, 2.);
     }
 
-    /// What `by` makes of a block it hit or broke; the sound plays at the player.
+    /// What `by` makes of a block it hit or broke; the sound plays at the player. `older` says
+    /// whether the older particles are part of it (`tile_hit_effects`).
     pub fn emit_hit(
         &mut self,
         by: &crate::weapon_feedback::Hitter,
         tile: &crate::weapon_feedback::Struck,
         broken: bool,
+        older: bool,
     ) -> Option<&'static str> {
         let (all, sound) = if broken {
             crate::weapon_feedback::destroyed(by, tile, &mut self.rand)
         } else {
             (crate::weapon_feedback::damaged(by, tile, &mut self.rand), None)
         };
-        for s in all {
+        for s in all.into_iter().filter(|_| older) {
             if s.kind == 1 {
                 self.emit(s.at, s.add.value);
             } else if !self.bits.spawn(s) {
@@ -873,6 +877,21 @@ impl InteractionEffects {
             }
         }
         sound
+    }
+
+    /// META_PE_SHRAPNEL_BOOM: the pieces of a block, without a player who broke it.
+    pub fn emit_pieces(&mut self, position: [f32; 2], block: u16) {
+        let add = crate::particles::Add { value: block.into(), ..Default::default() };
+        self.native.add(0x61, position, add);
+    }
+
+    /// One older particle that a newer effect brings along, on the same way as those of a hit.
+    pub fn show_older(&mut self, s: crate::clothing_effects::Spawn) {
+        if s.kind == 1 {
+            self.emit(s.at, s.add.value);
+        } else if !self.bits.spawn(s) {
+            self.native.add(s.kind, s.at, s.add);
+        }
     }
 
     /// Windows OnBuild1400b626c: action8 emits once, before returning without a hand pose.

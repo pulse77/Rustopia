@@ -1,6 +1,6 @@
 //! The files here are made up; none comes from the game.
 use super::*;
-use crate::item_renderer::Renderer;
+use crate::{item_renderer::Renderer, particle_v2::Order};
 
 fn file(data: &str, rules: &str) -> &'static Renderer {
     let data = format!(r#"<Sprite name="a" fileName="game/a.rttex" textureSize="32"/>{data}"#);
@@ -143,4 +143,91 @@ fn a_player_without_files_changes_nothing() {
     assert_eq!(wardrobe.arms([3., 4.]), [3., 4.]);
     assert_eq!(wardrobe.punch_sound(), Ok(true));
     assert!(wardrobe.hit_tile(&player, &db, &Scene::default(), [16.; 2], true));
+}
+
+/// Slots an update kept running or stopped, and where the emitters are.
+fn effects(wardrobe: &mut Wardrobe) -> (Vec<(u32, [f32; 2])>, Vec<u32>) {
+    let out = wardrobe.take_effects();
+    let (mut held, mut stopped) = (Vec::new(), Vec::new());
+    for order in out.orders() {
+        match order {
+            Order::Hold(slot, _, emit) => held.push((*slot, emit.at)),
+            Order::Stop(slot) => stopped.push(*slot),
+            _ => panic!("{order:?}"),
+        }
+    }
+    (held, stopped)
+}
+const GLITTER: &str = r#"<ParticleSystems><ParticleSystem name="glitter" updateStage="AddClothingParticles"><Emitter><Set name="offset">6,-10</Set></Emitter></ParticleSystem></ParticleSystems>"#;
+
+#[test]
+fn a_files_particles_follow_the_wearer_and_stop_with_the_item() {
+    let mut wardrobe = wear(HAT, 10, file(GLITTER, ""), &input());
+    let (held, stopped) = effects(&mut wardrobe);
+    assert_eq!((held[0].1, held.len(), stopped.len()), ([106., 190.], 1, 0));
+    let left = Input { owner_left: true, feet: [50., 100.], center: [50., 100.], ..input() };
+    wardrobe.advance(left, WHITE, [0.; 2], &[], false);
+    let (moved, _) = effects(&mut wardrobe);
+    assert_eq!(moved, [(held[0].0, [44., 90.])]);
+    // Another item with the same file has a slot of its own.
+    assert_ne!(effects(&mut wear(HAT, 11, file(GLITTER, ""), &input())).0[0].0, held[0].0);
+    wardrobe.dress([0; 10], |_| None);
+    assert_eq!(effects(&mut wardrobe), (vec![], vec![held[0].0]));
+}
+
+#[test]
+fn hidden_and_dead_wearers_have_no_particles() {
+    let hide = r#"<RenderOptions><Default><Set name="HideParticlesOnTransform">true</Set></Default></RenderOptions>"#;
+    let dead = Input { action: item_renderer::action("DIE"), ..input() };
+    let unseen = Input { invisible: true, ..input() };
+    let changed = Input { transformed: true, ..input() };
+    let cases = [("", unseen, true), ("", changed, true), ("", dead.clone(), false), (hide, dead.clone(), true)];
+    for (options, state, hides) in cases {
+        let mut wardrobe = wear(HAT, 10, file(&format!("{GLITTER}{options}"), ""), &input());
+        let slot = effects(&mut wardrobe).0[0].0;
+        wardrobe.advance(state.clone(), WHITE, [0.; 2], &[], false);
+        let (held, stopped) = effects(&mut wardrobe);
+        assert_eq!((held.is_empty(), stopped), (hides, if hides { vec![slot] } else { vec![] }));
+        // It is told once, and starts again with the wearer.
+        wardrobe.advance(state, WHITE, [0.; 2], &[], false);
+        assert!(effects(&mut wardrobe).1.is_empty());
+        wardrobe.advance(input(), WHITE, [0.; 2], &[], false);
+        assert_eq!(effects(&mut wardrobe).0.len(), 1);
+    }
+    let deaths = r#"<RenderOptions><Default><Set name="HideParticlesOnTransform">true</Set><Set name="HasDeathParticles">true</Set></Default></RenderOptions>"#;
+    let mut wardrobe = wear(HAT, 10, file(&format!("{GLITTER}{deaths}"), ""), &dead);
+    assert_eq!(effects(&mut wardrobe).0.len(), 1);
+}
+
+#[test]
+fn a_death_effect_outlives_the_particles_it_replaces() {
+    let data = format!(
+        r#"{GLITTER}<ParticleSystems><ParticleSystem name="burst" updateStage="OnKilled"/></ParticleSystems>"#
+    );
+    let mut wardrobe = wear(HAT, 10, file(&data, ""), &input());
+    let glitter = effects(&mut wardrobe).0[0].0;
+    let dead = Input { action: item_renderer::action("DIE"), transformed: true, ..input() };
+    wardrobe.advance(dead.clone(), WHITE, [0.; 2], &[], false);
+    let (held, stopped) = effects(&mut wardrobe);
+    assert_eq!((held.len(), stopped), (1, vec![glitter]));
+    wardrobe.advance(dead, WHITE, [0.; 2], &[], false);
+    assert_eq!(effects(&mut wardrobe), (vec![], vec![]));
+}
+
+#[test]
+fn every_second_punch_can_have_its_own_particles() {
+    let data = r#"<ParticleSystems>
+        <ParticleSystem name="left" updateStage="OnPunchStart"><Emitter onPunchCount="odd"/></ParticleSystem>
+        <ParticleSystem name="right" updateStage="OnPunchStart"><Emitter onPunchCount="even" attachment="targetPos"/></ParticleSystem>
+      </ParticleSystems>"#;
+    let mut wardrobe = wear(HAND, 10, file(data, ""), &input());
+    assert!(effects(&mut wardrobe).0.is_empty());
+    let punch = Input { punch: Some([150., 190.]), struck: true, ..input() };
+    wardrobe.advance(punch.clone(), WHITE, [0.; 2], &[], false);
+    let (first, _) = effects(&mut wardrobe);
+    assert_eq!((first.len(), first[0].1), (1, [100., 200.]));
+    wardrobe.advance(Input { struck: false, ..punch.clone() }, WHITE, [0.; 2], &[], false);
+    assert!(effects(&mut wardrobe).0.is_empty());
+    wardrobe.advance(punch, WHITE, [0.; 2], &[], false);
+    assert_eq!(effects(&mut wardrobe).0[0].1, [150., 190.]);
 }

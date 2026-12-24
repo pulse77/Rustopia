@@ -513,6 +513,7 @@ impl Session {
             }
             Stored => {
                 self.server.store(call, net_id, slots);
+                self.dungeon_call(call.name, &slots[1..]);
                 self.log.event(format_args!(
                     "server function {} stored args={} actor={}",
                     call.name,
@@ -675,13 +676,14 @@ impl Session {
             }
             // 9: 0x1404295b0 -> 0x140abc3f0 (state snapshot); 10: 0x1404295c9 -> 0x140abb030
             // (event); 12: 0x140429590 -> 0x140abc290 only for len > 4 and server
-            // protocol >= 0xe5. The consumers are not reconstructed: kept and logged.
+            // protocol >= 0xe5. 9 and 10 run dungeons; 12 is only kept.
             9 | 10 | 12 => {
                 if kind == 12 && (body.is_empty() || self.options.server_proto < 0xe5) {
                     return true;
                 }
                 self.server.other_packets.insert(kind, body[..body.len().min(MAX_PACKET_STATE)].to_vec());
                 self.log.event(format_args!("packet type {kind} stored len={}", body.len()));
+                self.dungeon_packet(kind, body);
             }
             _ => return false,
         }

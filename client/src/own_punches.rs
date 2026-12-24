@@ -1,0 +1,310 @@
+// SPDX-License-Identifier: MIT
+//! The start of a punch with an item that has a class of its own (types 237 and 241 to 248):
+//! `OnPunchStart` of the class. What the punch leaves on the tile is in `item_hits`.
+//!
+//! The kinds of Altair (`140344a10`) and the shapes of the vtables were read in 5.63. The
+//! offsets, the callbacks and the other items are 5.43 only, unverified in 5.63: the shared
+//! `TransformItemsPunchImpl::RenderProjectileParticle` 14072ef90, and the class named at each
+//! item. `CalculateEdgeCasesOffset`, which moves a few items on a seat or with a mermaid's tail,
+//! is not recovered; it is 0 for a standing avatar. Nothing here was compared with the running
+//! game.
+use crate::{
+    avatar::Player,
+    emotes::Rand,
+    particle_v2::{Emit, ParticleSettings, Recipe},
+    punch_effects::{Body, bearing},
+};
+use std::sync::Arc;
+
+const HAND: usize = 5;
+const P10: &str = "game/particles10.rttex";
+const P11: &str = "game/particles11.rttex";
+
+const LOCKSLEY: u16 = 11994;
+const CANDY_BOW: u16 = 12870;
+const ROCKET_LANCE: u16 = 14220;
+const ROCKET_LANCE_ROYAL: u16 = 14222;
+
+/// The slot whose class a punch type belongs to (`m_avroPunchType`).
+pub fn slot(kind: u8) -> Option<usize> {
+    match kind {
+        237 => Some(HAND),
+        241..=245 => Some(usize::from(kind - 241)),
+        246..=248 => Some(usize::from(kind - 240)),
+        _ => None,
+    }
+}
+
+/// `TransformItemsRenderObject`: something thrown from beside the avatar's middle, up to six
+/// pixels off the line to the target.
+struct Thrown {
+    items: &'static [u16],
+    kind: u32,
+    /// The bit of `charFlagsMay2019` of the transformed avatar, and from where that one throws.
+    flag: u32,
+    formed: [f32; 2],
+    plain: [f32; 2],
+}
+const fn thrown(items: &'static [u16], kind: u32, flag: u32, formed: [f32; 2]) -> Thrown {
+    Thrown { items, kind, flag, formed, plain: [0.; 2] }
+}
+#[rustfmt::skip]
+const THROWN: &[Thrown] = &[
+    thrown(&[11554], 0x441, 1 << 20, [16., 0.]),
+    thrown(&[11556], 0x445, 1 << 20, [16., 0.]),
+    thrown(&[11560], 0x44c, 1 << 23, [16., 0.]),
+    thrown(&[12016], 0x4c7, 1 << 21, [8., -8.]),
+    Thrown { plain: [-16., 0.], ..thrown(&[12018], 0x4d1, 1 << 21, [16., -8.]) },
+    thrown(&[12646], 0x56b, 1 << 23, [16., 0.]),
+    thrown(&[12648], 0x57a, 1 << 23, [16., 0.]),
+    thrown(&[12872, 12874], 0x5c6, 1 << 26, [-16., -8.]),
+    thrown(&[13196], 0x615, 1 << 20, [16., -8.]),
+    thrown(&[13220], 0x61b, 1 << 20, [16., -16.]),
+    thrown(&[13892], 0x6ae, 1 << 23, [16., 0.]),
+    thrown(&[13894], 0x6b4, 1 << 23, [16., 0.]),
+    thrown(&[13896], 0x6a9, 1 << 23, [16., 0.]),
+];
+
+/// What a punch sends out, in order. A recipe is there when the class shapes the particles.
+#[derive(Debug, Default)]
+pub struct Sent(pub Vec<(Option<Arc<Recipe>>, Emit)>);
+impl Sent {
+    fn plain(&mut self, emit: Emit) {
+        self.0.push((None, emit));
+    }
+}
+
+/// `count` is `m_punchCount` with this punch.
+pub fn begin(player: &mut Player, kind: u8, target: [f32; 2], count: i32, rand: &mut Rand) -> Sent {
+    let mut out = Sent::default();
+    let Some(item) = slot(kind).map(|slot| player.looks()[slot]).filter(|id| *id != 0) else { return out };
+    let (body, [sx, sy]) = (Body::of(player), crate::area_items::scale(player));
+    // Of the item's picture: 1 facing right, -1 facing left; and one of two frames in turn.
+    let shown = |kind: u32, at: [f32; 2]| Emit {
+        angle: body.dir,
+        target,
+        scale: sx,
+        frames: Some([count % 2, 0]),
+        ..Emit::new(kind, at)
+    };
+    let half = player.size[1] * 0.5;
+    let middle = |[x, y]: [f32; 2]| body.at(x * sx, y * sy - half);
+    if let Some(t) = THROWN.iter().find(|t| t.items.contains(&item)) {
+        let from = middle(if player.body.may_2019 & t.flag != 0 { t.formed } else { t.plain });
+        let at = beside(from, target, 6., [sx, sy], rand);
+        let mut emit = shown(t.kind, at);
+        match item {
+            12872 | 12874 => emit.variant = item.into(),
+            13892 => {
+                out.0.push((Some(recipe(t.kind, Some(0.25), dagger)), emit));
+                return out;
+            }
+            _ => {}
+        }
+        out.plain(emit);
+        return out;
+    }
+    match item {
+        // Bayek 1409ca520: only the transformed avatar.
+        12650 if player.body.may_2019 & 1 << 23 != 0 => {
+            for kind in [0x572, 0x573] {
+                out.plain(Emit { target, scale: sx, ..Emit::new(kind, middle([12., 0.])) });
+            }
+        }
+        // SamFisher 14078a390.
+        11558 => out.plain(shown(0x452, middle([22., -6.]))),
+        // StreetDog 140713230.
+        12866 => {
+            let from = middle(if player.body.may_2019 & 1 << 18 != 0 { [12., 0.] } else { [0.; 2] });
+            // The line is taken from the middle of the avatar.
+            let (sin, cos) = bearing(middle([0.; 2]), target).to_radians().sin_cos();
+            let aside = rand.float(-6., 6.);
+            out.plain(shown(0x5a2, [from[0] - sin * aside * sx, from[1] + cos * aside * sy]));
+        }
+        // RidingRabbid 14078ac90.
+        11594 => {
+            let from = body.at(4. * sx, (-half - 22.) * sy);
+            out.plain(shown(0x44a, beside(from, target, 8., [sx, sy], rand)));
+        }
+        // MalletOfSucellus 1407f0c90.
+        11716 => {
+            let (x, y) = (rand.float(-3., 3.), rand.float(-6., 6.) - 16.);
+            out.plain(Emit { target, ..Emit::new(0x47c, [body.middle + x * sx, body.bottom + y * sy]) });
+        }
+        // FreezingFists 140879640.
+        12880 => {
+            let (x, ahead) = (rand.float(-3., 3.), rand.float(-6., 18.));
+            let at = [body.middle + (x + ahead * body.dir) * sx, body.bottom - 16. * sy];
+            out.plain(Emit { target, angle: body.dir, ..Emit::new(0x5ce, at) });
+        }
+        // SerpentShoulders 1407139d0: the two snakes in turn, the right one first.
+        11876 => {
+            let side = if count % 2 == 0 { -16. } else { 16. };
+            let emit = Emit::new(0x4b8, [body.middle, body.bottom]);
+            out.plain(Emit { target, offset: [side * sx, -32. * sy], ..emit });
+        }
+        // PineappleOfLocksley 140789e10 and CandyCaneBow: both arms draw the bow.
+        LOCKSLEY | CANDY_BOW => {
+            let from = body.hand(player.pose.angles[1], 16., 0.);
+            let arm = ((bearing(from, target) - 90.) * body.dir).rem_euclid(360.);
+            player.pose.angles = [arm; 2];
+            let kind = if item == LOCKSLEY { 0x4da } else { 0x5bc };
+            out.plain(Emit { target, angle: body.dir, ..Emit::new(kind, body.hand(arm, 16., 0.)) });
+        }
+        // SchoolBag 140713760: three things from the bag in turn.
+        13688 => {
+            let at = [body.middle, body.bottom + rand.float(-12., -7.) * sy];
+            let emit = Emit { target, frames: Some([count % 3 + 27, 29]), ..Emit::new(0x69a, at) };
+            out.0.push((Some(recipe(0x69a, Some(0.4), school)), emit));
+        }
+        // DefaultBussinSword 14095a570.
+        13486 | 13488 | 13490 | 13492 | 13494 => {
+            let from = [body.middle, body.bottom - 16.];
+            let (sin, cos) = bearing(from, target).to_radians().sin_cos();
+            let aside = rand.float(-12., 12.);
+            let by = [-sin * aside, cos * aside];
+            let variant = match item {
+                13488 => 1,
+                13494 => 2,
+                13492 => 3,
+                13490 => 4,
+                _ => 0,
+            };
+            let emit = Emit {
+                target: [target[0] + by[0], target[1] + by[1]],
+                variant,
+                ..Emit::new(0x66e, [from[0] + by[0], from[1] + by[1]])
+            };
+            out.0.push((Some(recipe(0x66e, Some(0.25), fruit)), emit));
+        }
+        // RocketLance 14078ae10.
+        ROCKET_LANCE | ROCKET_LANCE_ROYAL => {
+            let from = [body.middle, body.bottom - 16. * sy];
+            let (sin, cos) = bearing(from, target).to_radians().sin_cos();
+            let (reach, aside) = (sx.hypot(sy) * 8., rand.float(-8., 8.));
+            let at = [from[0] + cos * reach + sin * aside, from[1] + sin * reach - cos * aside];
+            out.0.push((Some(recipe(0x709, None, rocket)), Emit { target, variant: item.into(), ..Emit::new(0x709, at) }));
+        }
+        _ => {}
+    }
+    out
+}
+
+/// A point off the line from `from` to the target.
+fn beside(from: [f32; 2], target: [f32; 2], reach: f32, scale: [f32; 2], rand: &mut Rand) -> [f32; 2] {
+    let (sin, cos) = bearing(from, target).to_radians().sin_cos();
+    let aside = rand.float(-reach, reach);
+    [from[0] - sin * aside * scale[0], from[1] + cos * aside * scale[1]]
+}
+
+/// What a class's particle callback needs of its emitter.
+#[derive(Clone, Copy)]
+struct Shot {
+    target: [f32; 2],
+    frames: [i32; 2],
+    variant: i32,
+    left: bool,
+}
+type Paint = fn(&mut ParticleSettings, Shot, &mut Rand);
+
+/// One particle; with a time, the emitter lives and waits that long.
+fn recipe(kind: u32, single: Option<f32>, paint: Paint) -> Arc<Recipe> {
+    // The particle closure does not see the emitter, so the emitter leaves its values here.
+    let seen = Arc::new(std::sync::Mutex::new(Shot { target: [0.; 2], frames: [0; 2], variant: 0, left: false }));
+    let noted = seen.clone();
+    Arc::new(Recipe {
+        emitter: Box::new(move |vars, _| {
+            vars.particles_per_emission = 1;
+            if let Some(time) = single {
+                vars.particles_to_emit = 1;
+                (vars.life_time, vars.emission_interval) = (time, 0.25);
+            } else {
+                vars.life_time = 0.;
+            }
+            if let Ok(mut shot) = noted.lock() {
+                *shot = Shot {
+                    target: vars.particle_target,
+                    frames: vars.particles_frames,
+                    variant: vars.variant_id,
+                    left: vars.player_facing_left,
+                };
+            }
+        }),
+        particle: Box::new(move |p, _, rand| {
+            if let Ok(shot) = seen.lock().map(|s| *s) {
+                paint(p, shot, rand);
+            }
+        }),
+        ..Recipe::new(kind)
+    })
+}
+
+/// Flies straight to the target and is there after `time`.
+fn fly(p: &mut ParticleSettings, target: [f32; 2], time: f32) {
+    p.life_time = time;
+    p.target_pos = target;
+    p.initial_velocity = [(target[0] - p.world_pos[0]) / time, (target[1] - p.world_pos[1]) / time];
+}
+fn picture(p: &mut ParticleSettings, sheet: &'static str, cells: &[[i32; 2]]) {
+    (p.texture, p.anim_frames) = (Some(sheet.into()), cells.to_vec());
+}
+/// UpdatePunchProjectileParticle 1409f3180.
+fn dagger(p: &mut ParticleSettings, shot: Shot, _: &mut Rand) {
+    fly(p, shot.target, 0.4);
+    p.rotate_with_velocity = true;
+    picture(p, P11, &[[shot.frames[0] + 20, 0]]);
+}
+/// SchoolBag EmitProjectile 1406fe820.
+fn school(p: &mut ParticleSettings, shot: Shot, rand: &mut Rand) {
+    p.initial_scale = [rand.float(0.8, 1.2); 2];
+    fly(p, shot.target, 0.4);
+    p.initial_angle = rand.float(0., 360.);
+    p.initial_rotation_rate = rand.float(-360., 360.);
+    picture(p, P10, &[shot.frames]);
+}
+/// DefaultBussinSword EmitProjectile 140949150.
+fn fruit(p: &mut ParticleSettings, shot: Shot, rand: &mut Rand) {
+    fly(p, shot.target, 0.4);
+    p.rotate_with_velocity = true;
+    p.initial_scale = [rand.float(1.3, 1.7), rand.float(1.3, 1.7)];
+    (p.anim_loop, p.anim_frame_interval) = (true, 0.2);
+    let row = shot.variant + 22;
+    picture(p, P10, &[[0, row], [1, row]]);
+}
+/// RocketLance ProjectileParticleCallback 14078ba50.
+fn rocket(p: &mut ParticleSettings, shot: Shot, _: &mut Rand) {
+    fly(p, shot.target, 0.25);
+    (p.rotate_with_velocity, p.flip_y, p.initial_scale) = (true, shot.left, [1.5; 2]);
+    (p.initial_alpha, p.final_alpha, p.interpolate_alpha) = (0., 1., true);
+    (p.pingpong_alpha, p.pingpong_alpha_start, p.pingpong_alpha_end) = (true, 0.1, 1.);
+    let row = if shot.variant == i32::from(ROCKET_LANCE_ROYAL) { 12 } else { 13 };
+    // The original gives 100 seconds for each picture, so only the first one is seen.
+    (p.anim_loop, p.anim_frame_interval) = (true, 100.);
+    picture(p, P11, &[[20, row], [21, row], [22, row], [23, row]]);
+}
+
+/// The sound of such a punch: the file of the item, or one the class names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Voice {
+    Item(u16),
+    File(&'static str),
+}
+/// `None` when the class leaves the sound to the ordinary punch, or plays it by a clock that is
+/// not recovered (the harp, the microphone, Disco Fever).
+pub fn voice(kind: u8, worn: &[u16; 9]) -> Option<Voice> {
+    let item = worn[slot(kind)?];
+    match item {
+        LOCKSLEY | CANDY_BOW => Some(Voice::File("audio/arrow_thwip.wav")),
+        12886 => Some(Voice::File("audio/slashquick.wav")),
+        13498 => Some(Voice::File("audio/mlaunch.wav")),
+        11704 | 11706 => Some(Voice::File("audio/buster.wav")),
+        11464 | 11548 | 11552 | 11558 | 11720 | 12014 | 12016 | 12018 | 12020 | 12024 | 12230 | 12232 | 12240
+        | 12246 | 12248 | 12302 | 12350 | 12374 | 12866 | 12868 | 12992 | 13114 | 13136 | 13366 | 13412 | 13414
+        | 13638 | 13970 | 14082 | 14154 | 14158 => Some(Voice::Item(item)),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+#[path = "own_punches_tests.rs"]
+mod tests;

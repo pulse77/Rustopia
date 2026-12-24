@@ -6,6 +6,8 @@ use std::sync::Arc;
 use std::time::Duration;
 #[path = "doors.rs"]
 mod doors;
+#[path = "dungeon_session.rs"]
+mod dungeon_session;
 #[path = "item_download.rs"]
 mod item_download;
 #[path = "modern.rs"]
@@ -1191,6 +1193,7 @@ impl Session {
                 let mut world = world;
                 world.respawn_timeout = self.respawn_timeout;
                 self.world = Some(world);
+                self.avatars.dungeon = self.avatars.dungeon.carry();
                 self.state = State::WorldLoaded;
                 self.gem_counter = crate::net_health::GemCounter::new(self.gems);
                 self.step_effects.clear();
@@ -2037,8 +2040,7 @@ impl Session {
             // 5.43 NetAvatar::OnAvatarBePaintBalled 140b78e90 (5.63 14050c4c0): the shooter
             // (slot 2) must exist. The skin takes GetPaintballColor(item) for 60 s, the thwoop
             // shares the avatar audio gate, and a Paintball Marker shooter (punch type 115)
-            // swings at the target (PaintBallMarkerFakePunch 140a4f520). Emitter 0xd1 is
-            // not drawn.
+            // swings at the target (PaintBallMarkerFakePunch 140a4f520).
             let shooter = variant_u32(&slots[2]) as i32;
             if !self.avatars.actors.contains_key(&shooter) {
                 return Ok(());
@@ -2055,6 +2057,8 @@ impl Session {
             if shooter.extra.punch_type == 115 {
                 shooter.pose.interact(target, false);
             }
+            let ball = crate::hand_emitters::paintball(shooter.center_point(), target, variant_u32(&slots[1]));
+            self.avatars.v2.add(ball);
             return Ok(());
         }
         if self.profile.modern() {
@@ -2239,9 +2243,15 @@ impl Session {
                         player.extra.challenge_flags = [0; 2];
                     }
                     b"OnChangePureBeingMode" => player.extra.pure_being = variant_u32(&slots[1]) as u8,
-                    b"OnHitVFX" => player.extra.hit_effect_item = variant_u32(&slots[1]) as i32,
-                    // The 0xd1 paintball particle and the paint animation of items with a
-                    // render file are not drawn; the sound gate is native.
+                    b"OnHitVFX" => {
+                        let by = variant_u32(&slots[1]) as i32;
+                        let item = self.items.as_ref().and_then(|db| db.records.get(usize::try_from(by).ok()?));
+                        let other = item.map_or(0, |item| item.modern_fields().other_player_hit_particle);
+                        player.extra.hit_effect_item = by;
+                        player.extra.hit_mark = crate::hit_marks::HitMark::new(by, other);
+                    }
+                    // The paint animation of items with a render file is not drawn; the sound
+                    // gate is native.
                     b"OnPaintTile" | b"OnTileBePaintballed" => {
                         let slot = if name.as_slice() == b"OnPaintTile" { 3 } else { 2 };
                         let index = variant_u32(&slots[slot]) as usize;
@@ -2253,6 +2263,12 @@ impl Session {
                         if on_map && slot == 2 {
                             let width = self.world.as_ref().map_or(0, |w| w.width as usize);
                             crate::weapon_feedback::paint_punch(player, index, width);
+                            if width > 0 {
+                                let tile = [index % width, index / width].map(|v| v as f32 * 32. + 16.);
+                                let item = variant_u32(&slots[1]);
+                                let ball = crate::hand_emitters::paintball(player.center_point(), tile, item);
+                                player.v2.emit(ball);
+                            }
                         }
                     }
                     b"OnSetClothing" => {
@@ -2916,12 +2932,40 @@ impl Session {
     /// The particles and sound of a block that a player hit or broke.
     fn hit_effects(&mut self, net_id: i32, struck: &crate::weapon_feedback::Struck, broken: bool, now: Duration) {
         let Some(items) = &self.items else { return };
-        if !hit_with_clothes(&mut self.avatars, items, net_id, struck.at, broken, now) {
+        if !hit_with_clothes(&mut self.avatars, items, net_id, struck, broken, now) {
             return;
         }
         let Some(player) = self.avatars.actors.get(&net_id) else { return };
+        let own = crate::item_hits::shown(player, items, struck, broken, &mut crate::emotes::Rand::default());
+        for (recipe, emit) in own.emits {
+            self.avatars.v2.add_recipe(&recipe, emit);
+        }
+        for s in own.older {
+            self.avatars.effects.show_older(s);
+        }
+        if own.alone {
+            return;
+        }
         let (by, from) = (crate::weapon_feedback::Hitter::of(player), player.position);
-        if let Some(file) = self.avatars.effects.emit_hit(&by, struck, broken) {
+        if !broken {
+            for emit in crate::hand_emitters::hit(player, struck.at) {
+                self.avatars.v2.add(emit);
+            }
+        }
+        let puncher = crate::tile_hit_effects::By::of(player);
+        let stamps = &mut self.avatars.effects.stamps;
+        let shown = if broken {
+            let colour = crate::tile_hit_effects::colour_of(items, struck);
+            let sign = self.todays_date.map_or(0, |[month, day, ..]| {
+                crate::tile_hit_effects::zodiac(month.max(0) as u32, day.max(0) as u32)
+            });
+            crate::tile_hit_effects::destroyed(&puncher, struck, colour, sign, &mut stamps.rand)
+        } else {
+            let heals = crate::tile_hit_effects::heals(items, struck);
+            crate::tile_hit_effects::damaged(&puncher, struck, heals, &mut stamps.rand)
+        };
+        stamps.show(&mut self.avatars.v2, &shown, struck.at, broken);
+        if let Some(file) = self.avatars.effects.emit_hit(&by, struck, broken, shown.older) {
             self.play_at(file, from);
         }
     }
@@ -2960,6 +3004,7 @@ impl Session {
         self.avatars.effects.sparks.tick(dt, |id| actors.get(&id).map(|p| p.center_point()));
         let effects = &mut self.avatars.effects;
         effects.bits.tick(dt, self.view.map_or(1024., |v| v[2] - v[0]));
+        effects.stamps.tick(&mut self.avatars.v2, dt);
         for s in effects.bits.take_children() {
             effects.native.add(s.kind, s.at, s.add);
         }
@@ -2975,6 +3020,8 @@ impl Session {
             }
         }
         self.tick_npcs_and_particles(dt);
+        // In a dungeon the server's steps move everyone; see `dungeon_session.rs`.
+        let dungeon = self.step_dungeon(input, now);
         let (Some(world), Some(items)) = (&mut self.world, &self.items) else {
             return Ok(());
         };
@@ -2997,17 +3044,21 @@ impl Session {
                     && v[3] > player.position[1]
                     && player.position[1] + player.size[1] > v[1]
             });
-            player.step(
-                if player.local {
-                    input
-                } else {
-                    crate::avatar::Input::default()
-                },
-                world,
-                items,
-                tick,
-                now,
-            )?;
+            if let Some(moved) = dungeon.as_ref().and_then(|moves| moves.get(&player.net_id)) {
+                player.step_dungeon(*moved, tick, now);
+            } else {
+                player.step(
+                    if player.local {
+                        input
+                    } else {
+                        crate::avatar::Input::default()
+                    },
+                    world,
+                    items,
+                    tick,
+                    now,
+                )?;
+            }
             crate::furniture::update(player, world, items, tick);
             crate::seat_details::ride(player, world);
             let before = player.extra.disguise_tile;
@@ -3015,7 +3066,7 @@ impl Session {
             if player.extra.disguise_tile != before {
                 self.scene_revision = self.scene_revision.wrapping_add(1);
             }
-            if self.profile.modern() {
+            if self.profile.modern() && dungeon.is_none() {
                 player.idle_resend_check(world, items, now);
             }
             if let Some((point, angle)) = player.splash.take().filter(|_| !player.invisible) {
@@ -3106,12 +3157,18 @@ impl Session {
             }
             let mut wardrobe = std::mem::take(&mut player.wardrobe);
             let respawn = player.extra.respawn_index.map_or([0; 2], |i| [i % world.width as usize, i / world.width as usize]);
+            let aimed = player.pose.interaction.as_ref().and_then(|a| {
+                let tile = a.target.map(|v| (v / 32.).floor() as i32);
+                let tile = &world.tiles[crate::interaction::index(world, tile).ok()?];
+                Some(if tile.foreground != 0 { tile.foreground } else { tile.background })
+            });
             let scene = crate::clothing_render::Scene {
                 ms: now.as_millis() as u64,
                 dt: tick,
                 jump_key: player.local && input.jump,
                 respawn: respawn.map(|v| v as f32 * 32. + 16.),
                 respawned,
+                aimed: aimed.unwrap_or_default(),
                 ..Default::default()
             };
             wardrobe.update(player, items, &scene);
@@ -3123,6 +3180,7 @@ impl Session {
             for (kind, at) in wardrobe.take_particles() {
                 self.avatars.effects.native.add(kind, at, Default::default());
             }
+            player.v2.append(wardrobe.take_effects());
             player.wardrobe = wardrobe;
             let left_behind = player.deaths.take();
             for spawn in
@@ -3146,8 +3204,13 @@ impl Session {
                 let hit = if puff.kind == 0x7f { player.net_id } else { 0 };
                 show_puff(&mut self.avatars.effects, puff, hit);
             }
-            crate::hazards::process_center_tile(world, items, player, now, &mut self.tile_sounds);
+            if dungeon.is_none() {
+                crate::hazards::process_center_tile(world, items, player, now, &mut self.tile_sounds);
+            }
             self.step_effects.update(world, items, player, now, &mut self.avatars.effects.native);
+            for emit in self.step_effects.emitters.update(world, player) {
+                self.avatars.v2.add(emit);
+            }
             if let Some([x, y]) = player.contact_death.take() {
                 if let Ok(index) = crate::interaction::index(world, [x, y]) {
                     crate::body_effects::touched_deadly(player, [x, y], world.tiles[index].foreground);
@@ -3163,7 +3226,9 @@ impl Session {
                 self.replies.sent(now);
                 self.outgoing.push_back(wire::text_packet(2, "action|respawn_spike\n"));
             }
-            if !(player.local && self.doors.using.holds_movement(player.freeze_state))
+            // A dungeon sends inputs in place of movement packets.
+            if dungeon.is_none()
+                && !(player.local && self.doors.using.holds_movement(player.freeze_state))
                 && let Some(packet) = player.packet_for_profile(now, self.profile)
             {
                 self.outgoing
@@ -3181,11 +3246,14 @@ impl Session {
         let reply = self.avatars.card_battles.update(dt, &self.avatars.actors, self.avatars.local_id);
         self.card_battle_reply(reply, now);
         self.spawn_position = self.avatars.local().map(|p| p.position);
-        self.activation_contact();
+        // Neither tiles nor objects are touched by the ordinary avatar in a dungeon.
+        if dungeon.is_none() {
+            self.activation_contact();
+        }
         self.pickup_pending.retain(|_, deadline| now < *deadline);
         // 5.43 NetAvatar::OnUpdate 140b807b0 touches world objects only without state bit 0
         // (ghost), as ProcessMapObjectsWeAreTouching (5.63 1405181e0) does.
-        if let Some(player) = self.avatars.local().filter(|p| p.state[0] & 1 == 0) {
+        if let Some(player) = self.avatars.local().filter(|p| p.state[0] & 1 == 0 && dungeon.is_none()) {
             let margin = self.interaction.pickup_margin;
             let p = [player.position[0] - margin, player.position[1] - margin];
             let size = [player.size[0] + margin * 2., player.size[1] + margin * 2.];
@@ -3299,8 +3367,21 @@ impl Session {
         }
         let (Some(world), Some(items)) = (&mut self.world, &self.items) else { return Ok(()) };
         let Some(info) = &mut world.serialization else { return Ok(()) };
+        // OnSetNpcXMLIndexes 140b0d6a0 hands its string to StringIndexMap::SortIndexFromServer.
+        let names = match self.server.last("OnSetNpcXMLIndexes") {
+            Some([Variant::String(names), ..]) => names.as_slice(),
+            _ => &[],
+        };
+        let proto = self.options.server_proto;
         if event.event == 0 {
-            return info.npcs.load(extension);
+            info.npcs.load(extension)?;
+            if info.npcs.name(names, proto) {
+                self.scene_revision = self.scene_revision.wrapping_add(1);
+            }
+            return Ok(());
+        }
+        for emit in crate::npc_effects::emitters(&event, &info.npcs, self.avatars.local()) {
+            self.avatars.v2.add(emit);
         }
         let (width, height, tiles) = (world.width as f32, world.height as f32, &mut world.tiles);
         info.npcs.receive(event, &mut self.avatars.effects.native, |at| {
@@ -3315,6 +3396,9 @@ impl Session {
             }
             blaster
         });
+        if info.npcs.name(names, proto) {
+            self.scene_revision = self.scene_revision.wrapping_add(1);
+        }
         Ok(())
     }
 
@@ -3333,6 +3417,9 @@ impl Session {
     fn pet_battle_reply(&mut self, reply: crate::pet_battle::Reply, now: Duration) {
         for puff in reply.puffs {
             show_puff(&mut self.avatars.effects, puff, 0);
+        }
+        for emit in reply.emits {
+            self.avatars.v2.add(emit);
         }
         for (file, at) in reply.sounds {
             self.play_at(file, at);
@@ -3359,8 +3446,12 @@ impl Session {
         self.card_battle_reply(reply, now);
         Ok(())
     }
-    /// The reply's emitters need 5.63's `AddEmitter` particles, which are not ported.
     fn card_battle_reply(&mut self, reply: crate::card_battle::Reply, now: Duration) {
+        for emitter in &reply.emitters {
+            if let Some(items) = &self.items {
+                emitter.show(&mut self.avatars.v2, items);
+            }
+        }
         for (file, at) in reply.sounds {
             self.play_at(file, at);
         }
@@ -3472,10 +3563,10 @@ impl Session {
             }
         });
         let particles = &mut self.avatars.effects.native;
-        let touches = world
+        let (touches, emits) = world
             .serialization
             .as_mut()
-            .map(|info| info.npcs.tick(dt, victim, particles))
+            .map(|info| (info.npcs.tick(dt, victim, particles), std::mem::take(&mut info.npcs.1)))
             .unwrap_or_default();
         let camera = self.view.map_or([1024., 768.], |v| [v[2] - v[0], v[3] - v[1]]);
         let actors = &self.avatars.actors;
@@ -3540,6 +3631,9 @@ impl Session {
         for (id, player) in &mut self.avatars.actors {
             effects.collect(*id, &mut player.v2);
         }
+        for emit in emits {
+            effects.add(emit);
+        }
         effects.advance(dt);
         for (file, at) in std::mem::take(&mut effects.sounds) {
             queue_at(&mut self.positioned_sounds, file, at);
@@ -3586,6 +3680,9 @@ impl Session {
             && point.map(|v| (v / 32.).floor() as i32) == tile
         {
             return if pressed { self.activate_tile(tile) } else { Ok(false) };
+        }
+        if self.dungeon_punch(Some(point)) {
+            return Ok(true);
         }
         self.touch_pressed = pressed;
         if pressed {
@@ -4006,9 +4103,12 @@ impl Session {
     /// type punches the tile underfoot; otherwise the tiles 32 and 64 px ahead of the
     /// avatar's x at its top edge are scanned: the first with a foreground or background
     /// gets a fist request, else the first holding another avatar, else the farthest tile is
-    /// punched without a request. Not modelled: dungeon punch, the Rayman's Fist button
+    /// punched without a request. Not modelled: the Rayman's Fist button
     /// charge bits and avatar flag 0x800.
     pub fn punch_button(&mut self) -> Result<bool, String> {
+        if self.dungeon_punch(None) {
+            return Ok(true);
+        }
         let charging = |s: &Self| s.avatars.local().is_some_and(|p| p.punch_power.charging);
         let before = charging(self);
         let sent = self.punch_ahead()?;
@@ -4316,7 +4416,9 @@ impl Session {
         self.trade = None;
         self.doors = Default::default();
         self.social = Default::default();
+        let dungeon = self.avatars.dungeon.carry();
         self.avatars = crate::avatar::Players::default();
+        self.avatars.dungeon = dungeon;
         self.parameter_blocks.clear();
         if !self.profile.modern() {
             self.inventory = crate::inventory::Inventory::default();
@@ -5073,23 +5175,25 @@ fn struck(
     }
 }
 
-/// Plays what a worn item's file does when its owner damages or destroys the tile at `at`.
+/// Plays what a worn item's file does when its owner damages or destroys this tile.
 /// Returns whether the ordinary puff of a known avatar follows.
 fn hit_with_clothes(
     avatars: &mut crate::avatar::Players,
     items: &crate::items::ItemDatabase,
     net_id: i32,
-    at: [f32; 2],
+    struck: &crate::weapon_feedback::Struck,
     destroyed: bool,
     now: Duration,
 ) -> bool {
     let Some(player) = avatars.actors.get_mut(&net_id) else { return false };
     let mut wardrobe = std::mem::take(&mut player.wardrobe);
-    let scene = crate::clothing_render::Scene { ms: now.as_millis() as u64, ..Default::default() };
-    let ordinary = wardrobe.hit_tile(player, items, &scene, at, destroyed);
+    let aimed = if struck.foreground != 0 { struck.foreground } else { struck.background };
+    let scene = crate::clothing_render::Scene { ms: now.as_millis() as u64, aimed, ..Default::default() };
+    let ordinary = wardrobe.hit_tile(player, items, &scene, struck.at, destroyed);
     for (kind, at) in wardrobe.take_particles() {
         avatars.effects.native.add(kind, at, Default::default());
     }
+    player.v2.append(wardrobe.take_effects());
     player.wardrobe = wardrobe;
     ordinary
 }

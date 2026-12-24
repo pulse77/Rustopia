@@ -4,6 +4,7 @@ const XML: &str = r#"<Pets><!-- <Pet itemID="ITEM_ID_CALF_LEASH"></Pet> -->
 <Pet itemID="ITEM_ID_PET_CYCLOPS"><Name>"Cy"</Name><PowerName>"Rock &amp; Roll"</PowerName>
 <Element>"AIR"</Element><Damage>5</Damage><PowerType>"ATTACK"</PowerType><PowerFlags>16</PowerFlags>
 <AnimType>"HOP_SPLAT"</AnimType><PowerParticle>43</PowerParticle><HitParticle>11</HitParticle>
+<PowerParticleV2>47</PowerParticleV2><HitParticleV2>1</HitParticleV2>
 <PowerSound>"audio/a.wav"</PowerSound><PowerHitSound>""</PowerHitSound>
 <BattleAnimation file="game/x.rttex" frameSize="32,32"><Animation type="Attack" frameInterval="100">
 <Frame>0,1</Frame><Frame>1, 1</Frame></Animation></BattleAnimation></Pet>
@@ -15,7 +16,7 @@ fn pet_definitions_are_read_by_item_name() {
     assert_eq!(defs.len(), 1);
     let d = &defs[0];
     assert_eq!((d.item, d.power_name.as_str(), d.element, d.power), (16460, "Rock & Roll", 2, Power::Attack));
-    assert_eq!((d.flags, d.anim, d.shot, d.hit), (16, 10, 43, 11));
+    assert_eq!((d.flags, d.anim, d.shot, d.hit, d.emitter), (16, 10, 43, 11, 47));
     assert_eq!((d.sound.as_str(), d.hit_sound.as_str()), ("audio/a.wav", ""));
     let a = d.animation.as_ref().unwrap();
     assert_eq!((a.file.as_str(), &a.clips[1]), ("game/x.rttex", &(100, vec![[0, 1], [1, 1]])));
@@ -244,4 +245,44 @@ fn a_battle_draws_its_pets_bars_and_slots() {
     send(&mut p, &db, 2, [0; 4], 0.);
     let after = picture(&p);
     assert!(green(&after) == 0 && !after.hits.iter().any(|h| matches!(h.action, Action::BattleSlot(_))));
+}
+
+#[test]
+fn powers_launch_emitters_at_their_target() {
+    // Without the game the battle file is missing, so the moves are made by hand.
+    let mut reply = Reply::default();
+    reply.launch_emitter(0, [1., 2.], [3., 4.]);
+    assert!(reply.emits.is_empty());
+    reply.launch_emitter(47, [1., 2.], [3., 4.]);
+    assert_eq!(reply.emits, [Emit { target: [3., 4.], ..Emit::new(47, [1., 2.]) }]);
+
+    let Some(db) = db() else { return };
+    let (mut p, _) = start(&db);
+    let count = |p: &mut Players, action, emitter| {
+        let (mut reply, mut rand) = (Reply::default(), Rand::seeded(3));
+        let side = &mut p.pet_battles.list[0].sides[0];
+        let aim = [500., 300.];
+        let shot = Move { action, time: 0.02, to: aim, aim, shot: 0, emitter, sound: "", hit_shot: 0, hit_sound: "" };
+        side.pets[0].perform(shot, &mut rand, &mut reply);
+        let first = reply.emits.len();
+        for _ in 0..4 {
+            side.pets[0].step(&side.owner, 0.01, &mut rand, &mut reply);
+        }
+        assert!(reply.emits.iter().all(|e| e.kind == emitter) && reply.puffs.is_empty());
+        (first, reply.emits.len())
+    };
+    for (action, all) in [
+        (act::CHARGE, (1, 1)),
+        (act::SHOOT, (1, 1)),
+        (act::COMET, (1, 1)),
+        (act::SPLAT, (10, 10)),
+        (act::HOP_SPLAT, (0, 10)),
+        (act::DANCE, (0, 0)),
+    ] {
+        assert_eq!(count(&mut p, action, 53), all, "action {action}");
+        assert_eq!(count(&mut p, action, 0), (0, 0));
+    }
+    // A stream sends one out with every frame that it lasts.
+    let (first, all) = count(&mut p, act::STREAM, 206);
+    assert!(first == 0 && (2..=3).contains(&all));
 }

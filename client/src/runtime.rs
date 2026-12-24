@@ -1470,6 +1470,16 @@ impl Client {
                     connection.session.interaction_hint = e;
                 }
             }
+            Action::Dungeon(click) => {
+                if let Some(connection) = &mut self.connection {
+                    connection.session.dungeon_click(click);
+                }
+            }
+            Action::PartyMember(id) => {
+                if let Some(connection) = &mut self.connection {
+                    connection.session.party_click(id);
+                }
+            }
             Action::BattleSlot(slot) => {
                 if let Some(connection) = &mut self.connection {
                     connection.session.choose_battle_action(slot);
@@ -2437,6 +2447,7 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
     client.hud.offers_security = connection.session.offers_security();
     connection.session.follow_guide_camera();
     connection.session.inventory.planter = connection.session.planter;
+    connection.session.inventory.tracked = connection.session.magic_compass_item;
     client.hud.sync_quick_slots(&mut connection.session.inventory, connection.session.items.as_deref());
     if let Some(screen) = &mut client.login_screen {
         let progress = connection.update_progress();
@@ -2744,6 +2755,8 @@ fn poll_network(time: Res<Time>, mut client: ResMut<Client>, check: Res<MenuChec
                     client.world_renderer.fish.clear();
                     client.world_renderer.darkness = Default::default();
                     client.world_renderer.machines = Default::default();
+                    client.world_renderer.emitters = Default::default();
+                    client.world_renderer.tile_files = Default::default();
                     client.world_renderer.extras = Default::default();
                     client.world_renderer.clear_captions();
                     client.inventory_page = 0;
@@ -4147,15 +4160,21 @@ fn draw(
                     camera,
                     size,
                 });
-                let scents = client.world_renderer.machines.advance(&crate::tile_machines::Input {
+                let ms = avatars.visual_time.as_millis() as u32;
+                let input = crate::tile_machines::Input {
                     dt,
-                    ms: avatars.visual_time.as_millis() as u32,
+                    ms,
                     world,
                     db: items,
                     darkness: &client.world_renderer.darkness,
                     camera,
                     size,
-                });
+                };
+                let scents = client.world_renderer.machines.advance(&input);
+                let started = client.world_renderer.emitters.advance(&input, &avatars.actors);
+                client.world_renderer.emitters.show(&mut connection.session.avatars.v2, started, ms);
+                let wanted = client.world_renderer.tile_files.advance(&input, &connection.session.avatars.actors);
+                client.world_renderer.tile_files.show(&mut connection.session.avatars.v2, wanted);
                 for at in scents {
                     let particle = crate::tile_machines::INCENSE_PARTICLE;
                     connection.session.avatars.effects.native.add(particle, at, Default::default());
@@ -4172,6 +4191,7 @@ fn draw(
                 let media = &client.media_config;
                 let titles = connection.session.avatars.titles.files();
                 let fixed = std::iter::once(crate::server_messages::ARROW).chain(crate::auction_page::ART);
+                let fixed = fixed.chain(crate::dungeon_view::ART).chain(crate::party_ui::ART);
                 for name in fixed.chain(titles.iter().map(String::as_str)) {
                     client.resources.load_art(name, &media.assets, &media.cache);
                 }
