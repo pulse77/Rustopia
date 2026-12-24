@@ -1932,6 +1932,11 @@ impl WorldRenderer {
                 let _ = load_once(id);
             }
         }
+        for id in world.serialization.iter().flat_map(|info| info.npcs.items()) {
+            if usize::from(id) < db.records.len() {
+                let _ = load_once(id);
+            }
+        }
         // Missing decorative textures must not prevent the world from opening.
         // Resolve required assets first so a failed optional load cannot mask one.
         for extra in world.tiles.iter().filter_map(|tile| tile.extra.as_ref()) {

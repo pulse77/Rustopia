@@ -1531,6 +1531,17 @@ fn npcs_arrive_take_punches_and_kill() {
     assert_eq!(s.avatars.effects.native.iter().count(), 4);
     s.receive(&npc(1, 0, 3, center, 0), Duration::ZERO).unwrap();
     assert!(npcs(&s).0.is_empty() && s.punch_npc(center).is_none());
+    // Type 21 takes its name from the server's list and asks for the item it shows.
+    let mut names = slots("OnSetNpcXMLIndexes");
+    names[1] = Some(Variant::String(b"Chest|HiddenObject".to_vec()));
+    s.callback_for(-1, names).unwrap();
+    let revision = s.scene_revision;
+    let mut hidden = npc(2, crate::npcs::XML, 5, center, 98);
+    hidden[48..52].copy_from_slice(&2i32.to_le_bytes());
+    s.receive(&hidden, Duration::ZERO).unwrap();
+    assert_eq!(npcs(&s).items().collect::<Vec<_>>(), [98]);
+    assert_eq!(s.scene_revision, revision + 1);
+    s.receive(&npc(1, 0, 5, center, 0), Duration::ZERO).unwrap();
     // A blast on the avatar asks for a respawn without naming a tile.
     s.receive(&npc(2, 8, 4, center, 0), Duration::ZERO).unwrap();
     s.tick_npcs_and_particles(0.01);

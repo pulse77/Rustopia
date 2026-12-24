@@ -3317,8 +3317,18 @@ impl Session {
         }
         let (Some(world), Some(items)) = (&mut self.world, &self.items) else { return Ok(()) };
         let Some(info) = &mut world.serialization else { return Ok(()) };
+        // OnSetNpcXMLIndexes 140b0d6a0 hands its string to StringIndexMap::SortIndexFromServer.
+        let names = match self.server.last("OnSetNpcXMLIndexes") {
+            Some([Variant::String(names), ..]) => names.as_slice(),
+            _ => &[],
+        };
+        let proto = self.options.server_proto;
         if event.event == 0 {
-            return info.npcs.load(extension);
+            info.npcs.load(extension)?;
+            if info.npcs.name(names, proto) {
+                self.scene_revision = self.scene_revision.wrapping_add(1);
+            }
+            return Ok(());
         }
         let (width, height, tiles) = (world.width as f32, world.height as f32, &mut world.tiles);
         info.npcs.receive(event, &mut self.avatars.effects.native, |at| {
@@ -3333,6 +3343,9 @@ impl Session {
             }
             blaster
         });
+        if info.npcs.name(names, proto) {
+            self.scene_revision = self.scene_revision.wrapping_add(1);
+        }
         Ok(())
     }
 
