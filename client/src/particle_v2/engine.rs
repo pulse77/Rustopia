@@ -22,6 +22,8 @@ const SHEET: &str = "game/particles.rttex";
 #[derive(Clone, Debug)]
 struct Emitter {
     id: u64,
+    /// Its place in the pool.
+    slot: usize,
     kind: u32,
     recipe: Option<Arc<Recipe>>,
     vars: EmitterVars,
@@ -42,8 +44,9 @@ struct Emitter {
 #[derive(Clone, Debug)]
 struct Particle {
     kind: u32,
-    /// `pParentEmitter`.
+    /// `pParentEmitter`, and its place in the pool.
     emitter: Option<u64>,
+    emitter_slot: usize,
     owner: Option<Key>,
     recipe: Option<Arc<Recipe>>,
     net_id: i32,
@@ -220,6 +223,11 @@ impl Emitter {
         (v.particles_frames, v.speed_ref) = (new.particles_frames, new.speed_ref);
         v.speed_up_particles = new.speed_up_particles;
         v.speed_up_particles_value = new.speed_up_particles_value;
+        // An endless emitter still counts its life down, and some kinds hand that to their
+        // particles. Callers of those write it again on every update (5.63 `140243a10`).
+        if v.inf_life_time && new.life_time != self.first.life_time {
+            v.life_time = new.life_time;
+        }
     }
 
     fn inputs(&self, index: i32, slot: usize, clock: f64) -> Inputs {
@@ -242,6 +250,9 @@ impl Emitter {
             ("spx", v.speed_ref[0]),
             ("spy", v.speed_ref[1]),
             ("elapsed", v.elapsed_lifetime),
+            // What is left of it: the emitter counts it down (5.63 `1409cda40`), endless or not.
+            ("life", v.life_time),
+            ("every", v.emission_interval),
         ] {
             on.set(name, value);
         }
@@ -251,6 +262,7 @@ impl Emitter {
             ("fy", v.particles_frames[1]),
             ("bm", v.blending_mode),
             ("count", self.count),
+            ("num", v.particles_to_emit),
             ("net", v.net_id),
             ("toggle", i32::from(v.toggle_value)),
             ("left", i32::from(v.player_facing_left)),
@@ -426,21 +438,25 @@ fn there_and_back(life: f32, from: f32, until: f32, end: f32) -> f32 {
     }
 }
 
+/// A curve at `t` (5.63 `14005f5b0` and `140050100`). The keys are in order of time.
+fn curve_at(keys: &[(f32, [f32; 4])], t: f32) -> Option<[f32; 4]> {
+    // WrapAround `140cf9ac0`: whole numbers above 0 count as 1.
+    let rest = t % 1.;
+    let t = if t > 0. && rest == 0. { 1. } else { rest };
+    let Some(next) = keys.iter().position(|k| t <= k.0) else { return keys.last().map(|k| k.1) };
+    let (a, b) = (&keys[next.saturating_sub(1)], &keys[next]);
+    if b.0 <= a.0 {
+        return Some(b.1);
+    }
+    let part = (t - a.0) / (b.0 - a.0);
+    Some(std::array::from_fn(|i| lerp(a.1[i], b.1[i], part)))
+}
+
 impl Particle {
     fn curves(&mut self, t: f32) {
         let s = &mut self.s;
         for curve in &s.curves {
-            let (Some(first), Some(last)) = (curve.keys.first(), curve.keys.last()) else { continue };
-            let v = if t <= first.0 {
-                first.1
-            } else if t >= last.0 {
-                last.1
-            } else {
-                let next = curve.keys.iter().position(|k| k.0 > t).unwrap_or(curve.keys.len() - 1).max(1);
-                let (a, b) = (&curve.keys[next - 1], &curve.keys[next]);
-                let part = if b.0 > a.0 { (t - a.0) / (b.0 - a.0) } else { 1. };
-                std::array::from_fn(|i| lerp(a.1[i], b.1[i], part))
-            };
+            let Some(v) = curve_at(&curve.keys, t) else { continue };
             match curve.field {
                 Field::Velocity => s.initial_velocity = [v[0], v[1]],
                 Field::VelocityX => s.initial_velocity[0] = v[0],
@@ -838,6 +854,7 @@ impl System {
         }
         let mut e = Emitter {
             id,
+            slot: 0,
             kind,
             recipe,
             vars: EmitterVars::default(),
@@ -882,6 +899,7 @@ impl System {
                 (0..self.emitters.len()).min_by_key(|&i| priority(&self.emitters[i])).unwrap_or(0)
             }
         };
+        e.slot = slot;
         self.emitters[slot] = Some(e);
         true
     }
@@ -998,6 +1016,11 @@ impl System {
             let emit = Emit { sound: s.secondary.play_sound, behind: e.behind, ..Emit::new(s.secondary.kind, s.world_pos) };
             follower = Some(self.ask(s.secondary.kind, None, emit, Vec::new(), e.owner, None));
         }
+        // The constructor of a curve sorts its keys by time; equal ones keep their order
+        // (5.63 `140045ad0`, `140044360`).
+        for curve in &mut s.curves {
+            curve.keys.sort_by(|a, b| a.0.total_cmp(&b.0));
+        }
         let mut follower_ends = false;
         if let Some(recipe) = e.recipe.as_ref().and_then(|r| r.secondary.clone()) {
             let emit = Emit {
@@ -1015,6 +1038,7 @@ impl System {
         Particle {
             kind: e.kind,
             emitter: parent,
+            emitter_slot: e.slot,
             owner: e.owner,
             recipe: e.recipe.clone(),
             net_id: e.vars.net_id,
@@ -1195,11 +1219,15 @@ impl System {
 
     /// The particle after one frame, or nothing when it is over.
     fn move_particle(&mut self, mut p: Particle, dt: f32) -> Option<Particle> {
-        let above = match p.emitter {
-            None => None,
+        // The original points at a place of the pool and asks for an active emitter of the same
+        // kind there (5.63 `1409d7b02`), not for the one that sent the particle. An effect that
+        // starts a short emitter again on every update thus keeps its particles.
+        let above = p.emitter.map(|id| {
+            let there = self.emitters.get(p.emitter_slot).and_then(Option::as_ref);
+            let there = there.filter(|e| e.id == id || p.kind != 0 && e.kind == p.kind);
             // An emitter that ended is back at InitVars.
-            Some(id) => Some(self.emitter(id).map(|e| Above::of(&e.vars)).ok_or(())),
-        };
+            there.map(|e| Above::of(&e.vars)).ok_or(())
+        });
         let gone = matches!(above, Some(Err(())));
         let above = above.and_then(|e| match e {
             Ok(e) => Some(e),

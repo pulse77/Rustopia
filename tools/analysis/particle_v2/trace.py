@@ -130,19 +130,6 @@ class Tr:
                 if cc in('a','ae','b','be'): return ('u'+m[cc],a,b)
                 return (m[cc],a,b)
         s.warn('cc %s %s'%(op,cc)); return None
-    def force(s,cc,v):
-        CF,PF,ZF,SF,OF=1,4,0x40,0x80,0x800
-        T={'e':(ZF,0),'ne':(0,ZF),'a':(0,CF),'ae':(0,CF),'b':(CF,0),'be':(ZF|CF,0),'g':(0,ZF),'ge':(0,0),'l':(SF,0),'le':(ZF,0),'p':(PF,0),'np':(0,PF),'s':(SF,0),'ns':(0,0)}
-        on,off=T[cc]
-        if not v: on,off=off,on
-        if not v and cc in('l',): on=0
-        if not v and cc in('g',): on=ZF
-        if not v and cc=='ge': on=SF
-        if not v and cc=='ns': on=SF
-        if not v and cc=='le': on=0
-        if not v and cc=='be': on=0
-        fl=s.uc.reg_read(UC_X86_REG_EFLAGS)&~(CF|PF|ZF|SF|OF)
-        s.uc.reg_write(UC_X86_REG_EFLAGS,fl|on)
     # ---- operands
     def opv(s,i,o,sz=None):
         """(expr or None, concrete bits)"""
@@ -356,19 +343,27 @@ class Tr:
         if m[0]=='j':
             cc=m[1:]
             c=s.flagcond(cc) if s.flags else None
-            if c is not None: s.force(cc,s.branch(c) if c[0]!='cb' else c[1])
+            # Go there ourselves: flags written here do not always reach the emulated jump.
+            if c is not None: uc.reg_write(UC_X86_REG_RIP,o[0].imm if (s.branch(c) if c[0]!='cb' else c[1]) else i.address+i.size)
             return
         if m.startswith('set') or m.startswith('cmov'):
             cc=m[3:] if m[0]=='s' else m[4:]
             c=s.flagcond(cc) if s.flags else None
-            if c is not None:
-                v=s.branch(c) if c[0]!='cb' else c[1]; s.force(cc,v)
-            else: v=cond(cc,uc.reg_read(UC_X86_REG_EFLAGS))
-            if m[0]=='s': s.dst(i,o[0],None)
+            if c is None:
+                v=cond(cc,uc.reg_read(UC_X86_REG_EFLAGS))
+                if m[0]=='s': s.dst(i,o[0],None)
+                elif v: s.dst(i,o[0],s.opv(i,o[1])[0])
+                return
+            v=s.branch(c) if c[0]!='cb' else c[1]
+            if m[0]=='s':
+                s.dst(i,o[0],None)
+                if o[0].type==X.X86_OP_REG: uc.reg_write(UR[i.reg_name(o[0].reg)],int(v))
+                else: uc.mem_write(s.ea(i,o[0]),bytes([int(v)]))
             else:
-                e,_=s.opv(i,o[1])
+                n=i.reg_name(o[0].reg); e,x=s.opv(i,o[1] if v else o[0])
                 if v: s.dst(i,o[0],e)
-            return
+                uc.reg_write(UR[R64[n]] if o[0].size>=4 else UR[n],x)
+            uc.reg_write(UC_X86_REG_RIP,i.address+i.size); return
         if m in('mov','movzx','movsx','movsxd','movabs','movd','movq','movss','movsd','cvtss2sd','cvtsd2ss','xchg','cvtps2pd','cvtpd2ps','cvtdq2pd'):
             if m=='xchg':
                 if o[0].type==o[1].type==X.X86_OP_REG:
@@ -490,8 +485,10 @@ class Tr:
             s.reg['rax']=mk('idiv',a,b); s.reg['rdx']=mk('irem',a,b); return
         if m=='sbb' and o[0].type==o[1].type==X.X86_OP_REG and o[0].reg==o[1].reg:
             c=s.flagcond('b') if s.flags else None
-            if c is not None and c[0]!='cb': s.force('b',s.branch(c))
-            s.dst(i,o[0],None); s.flags=None; return
+            s.dst(i,o[0],None); s.flags=None
+            if c is not None and c[0]!='cb':
+                n=i.reg_name(o[0].reg); uc.reg_write(UR[R64[n]] if o[0].size>=4 else UR[n],((1<<8*o[0].size)-1) if s.branch(c) else 0); uc.reg_write(UC_X86_REG_RIP,i.address+i.size)
+            return
         if m.startswith('lock') or m in('xadd','movntps','ldmxcsr','stmxcsr','xgetbv','cpuid','bt','sbb','adc'):
             t=[s.opv(i,x)[0] for x in o]
             if any(t): s.warn('op %s %x'%(m,i.address))
@@ -538,7 +535,7 @@ class Tr:
         # symbolic inputs for the settings
         for a,n,c in((0x88,'px',1000.5),(0x8c,'py',700.25),(0x90,'ox',3.5),(0x94,'oy',-2.25),(0x98,'angle',37.0),(0xc8,'tr',.9),(0xcc,'tg',.8),(0xd0,'tb',.7),(0xd8,'tx',1100.0),(0xdc,'ty',620.0),(0xe0,'sx',1.25),(0xe4,'sy',1.5)): sym(EM+a,n,c)
         for a,n,c in((0xe8,'variant',1),(0xec,'spx',1.5),(0xf0,'spy',2.5),(0x108,'fx',2),(0x10c,'fy',3),(0x110,'bm',1),(0x120,'count',1),(0x114,'net',7)): sym(EM+a,n,c)
-        sym(EM+0x118,'elapsed',.5); 
+        sym(EM+0x118,'elapsed',.5); sym(EM+0xac,'life',.5); sym(EM+0xa0,'num',3); sym(EM+0xb8,'every',.3)
         sym(EM+0x104,'toggle',1,1); s.dom['toggle']=[0,1]
         sym(EM+0x11c,'left',0,1); s.dom['left']=[0,1]
         uc.mem_write(PT+0xd8,struct.pack('<Q',FR)); 

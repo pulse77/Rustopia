@@ -28,9 +28,9 @@ const STARS_LINE: &str = "1417 num= 1 inf= 1 life= .4 every= .2 per= 32 check= 1
     blend= 0 life= .75 scale.x= + .2 * .2 t0 scale.y= + .2 * .2 t0 sheet= game/particles10.rttex 32 \
     curve= alpha 2 0 + .4 * .15 t0 1 0";
 /// The inputs of the formulas, by their names in the file.
-const INPUTS: [&str; 26] = [
+const INPUTS: [&str; 29] = [
     "px", "py", "ox", "oy", "angle", "tr", "tg", "tb", "tx", "ty", "sx", "sy", "variant", "spx", "spy", "fx", "fy",
-    "bm", "count", "net", "elapsed", "toggle", "left", "i", "slot", "tick",
+    "bm", "count", "net", "elapsed", "toggle", "left", "i", "slot", "tick", "life", "num", "every",
 ];
 
 /// The state a kind's formulas read.

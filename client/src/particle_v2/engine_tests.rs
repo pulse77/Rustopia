@@ -46,6 +46,7 @@ fn every_line_of_the_table_is_read_and_all_its_names_are_known() {
     let [own, emitters] = table::names();
     let mut e = Emitter {
         id: 1,
+        slot: 0,
         kind: 1,
         recipe: None,
         vars: EmitterVars::default(),
@@ -316,6 +317,84 @@ fn a_recipe_describes_emitter_and_particles() {
     assert!((shown[0].alpha - 0.2).abs() < 1e-4, "{}", shown[0].alpha);
     system.advance(0.05);
     assert_eq!(system.emitter_count(), 0);
+}
+
+#[test]
+fn curves_run_in_order_of_time_whatever_order_their_points_have() {
+    let key = |t: f32, v: f32| (t, [v; 4]);
+    let keys = [key(0.2, 1.), key(0.6, 3.)];
+    let at = |t| curve_at(&keys, t).unwrap()[0];
+    // Flat outside of the points, and again from the start after 1.
+    assert_eq!([at(0.), at(0.2), at(0.6), at(1.), at(2.), at(1.1)], [1., 1., 3., 3., 3., 1.]);
+    assert!((at(0.4) - 2.).abs() < 1e-5 && (at(1.4) - 2.).abs() < 1e-5);
+    assert_eq!(curve_at(&[], 0.5), None);
+    // The last point of kind 0x3c3 has the time 0 too, so it stays at a half.
+    let mut system = System::seeded(7);
+    let recipe = Arc::new(plain(9., move |s, _, _| {
+        s.life_time = 1.;
+        s.curves = vec![Curve { field: Field::Alpha, keys: vec![key(0., 0.), key(0.25, 0.5), key(0.75, 0.5), key(0., 0.)] }];
+    }));
+    system.add_recipe(&recipe, Emit::new(0, AT));
+    run(&mut system, 10, 0.1);
+    assert!((system.particles().next().unwrap().alpha - 0.5).abs() < 1e-5);
+    // These have the end of their fading first.
+    for kind in [0x39d, 0x39e, 0x3a9] {
+        let mut system = System::seeded(7);
+        assert!(system.add(Emit { frames: Some([1, 2]), ..Emit::new(kind, AT) }));
+        run(&mut system, 2, 0.01);
+        assert!(system.particles().all(|p| p.alpha > 0.95), "{kind:#x}");
+        assert!(system.particles().count() > 0, "{kind:#x}");
+    }
+}
+
+#[test]
+fn particles_know_the_life_and_the_count_of_their_emitter() {
+    // A second of delay, then a picture for as long as the emitter has left.
+    let mut system = System::seeded(7);
+    system.add(Emit::new(0x1a6, AT));
+    run(&mut system, 11, 0.1);
+    assert_eq!(system.particles().next().unwrap().settings.life_time, 0.5);
+    // The arrows of 0x497 count down.
+    let mut system = System::seeded(7);
+    system.add(Emit { target: [260., 180.], ..Emit::new(0x497, AT) });
+    run(&mut system, 4, 0.06);
+    let mut cells: Vec<_> = system.particles().map(|p| p.settings.anim_frames[0]).collect();
+    cells.sort();
+    assert_eq!(cells, [[15, 17], [16, 17], [17, 17]]);
+}
+
+#[test]
+fn a_kind_with_a_rare_particle_shows_it() {
+    // One in 16, 8 and 5; the others have no life at all.
+    for (kind, life) in [(0x1c, 2.), (0x56, 2.), (0xae, 0.9)] {
+        let mut system = System::seeded(7);
+        let mut seen = false;
+        for _ in 0..400 {
+            system.hold((1, 1), Emit::new(kind, AT));
+            system.advance(0.05);
+            seen |= system.particles().any(|p| p.settings.life_time == life);
+        }
+        assert!(seen, "{kind:#x}");
+    }
+}
+
+#[test]
+fn a_short_emitter_that_is_held_keeps_its_particles() {
+    // Kind 0x4b5 sends one particle, which goes along with its emitter, and is over.
+    let mut system = System::seeded(7);
+    for i in 0..5 {
+        system.hold((1, 1), Emit::new(0x4b5, [100. + i as f32, 200.]));
+        system.advance(0.02);
+    }
+    assert_eq!(system.particles().count(), 5);
+    assert_eq!(system.particles().filter(|p| p.at == [104., 200.]).count(), 5);
+    // Another kind in the same place does not help them, and neither does nobody.
+    let mut other = system.clone();
+    other.hold((1, 1), Emit::new(6, AT));
+    other.advance(0.02);
+    assert_eq!(other.particles().filter(|p| p.kind == 0x4b5).count(), 0);
+    system.advance(0.02);
+    assert_eq!(system.particles().count(), 0);
 }
 
 #[test]
