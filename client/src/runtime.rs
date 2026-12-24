@@ -55,6 +55,8 @@ struct Options {
     time: f32,
     size: (u32, u32),
     no_audio: bool,
+    /// Leave the server's audio files out of the sign-in media check.
+    skip_audio_media: bool,
     control: bool,
     smoke: bool,
     write_save: Option<PathBuf>,
@@ -95,6 +97,25 @@ fn edit_chat_text(draft: &mut String, event: &KeyboardInput, ctrl: bool) {
     }
 }
 
+#[cfg(test)]
+mod launch_option_tests {
+    use super::*;
+    #[test]
+    fn a_plain_launch_has_sound_but_skips_server_audio_files() {
+        let root = std::env::temp_dir().join(format!("growtopia-rs-launch-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("interface/large")).unwrap();
+        std::fs::write(root.join("interface/large/game_title.rttex"), b"").unwrap();
+        let parse = |extra: &[&str]| {
+            let args = ["--assets".into(), root.to_string_lossy().into_owned()];
+            Options::parse(args.into_iter().chain(extra.iter().map(|a| a.to_string()))).unwrap()
+        };
+        let plain = parse(&[]);
+        let silent = parse(&["--no-audio"]);
+        std::fs::remove_dir_all(&root).unwrap();
+        assert!(!plain.no_audio && plain.skip_audio_media);
+        assert!(silent.no_audio && silent.skip_audio_media);
+    }
+}
 #[cfg(test)]
 mod chat_input_tests {
     use super::*;
@@ -146,6 +167,7 @@ impl Options {
         let mut time = 3.;
         let mut size = (1024, 768);
         let mut no_audio = false;
+        let mut skip_audio_media = false;
         let mut smoke = false;
         let mut write_save = None;
         let mut server = None;
@@ -443,8 +465,9 @@ impl Options {
         // A plain desktop launch uses the live menu. Explicit CLI profiles,
         // fixtures and probes retain their existing defaults.
         if desktop_defaults {
-            // Match the verified silent desktop path, including media selection.
-            no_audio = true;
+            // Sound plays, but sign-in does not wait for the server's audio files: a failed
+            // download would stop it, and playback reads only the installed files.
+            skip_audio_media = true;
             live = true;
             connection_options.profile = crate::protocol::ProtocolVersion::Modern562;
         }
@@ -601,6 +624,7 @@ impl Options {
             time,
             size,
             no_audio,
+            skip_audio_media: skip_audio_media || no_audio,
             control,
             smoke,
             write_save,
@@ -2109,7 +2133,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         validated_name: String::new(),
         menu_revision: 0,
         media_config: crate::network::MediaConfig {
-            no_audio: opts.no_audio,
+            no_audio: opts.skip_audio_media,
             assets: opts.root.clone(),
             cache: opts.media_cache,
         },

@@ -416,6 +416,34 @@ mod tests {
     use super::*;
     use crate::hazards::tests::database;
 
+    /// Bevy panics on a file it cannot decode, so every original sound must decode.
+    /// Set GT_ASSETS to the game folder and run with `--release -- --ignored`.
+    #[test]
+    #[ignore = "needs the original game's sound files"]
+    fn every_original_sound_decodes() {
+        use bevy::audio::{AudioSource, Decodable};
+        let root = std::path::PathBuf::from(std::env::var_os("GT_ASSETS").expect("set GT_ASSETS"));
+        let mut folders = vec![root.join("audio")];
+        let (mut checked, mut bad) = (0, Vec::new());
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(folder).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    folders.push(path);
+                } else if path.extension().is_some_and(|e| e == "wav" || e == "ogg") {
+                    checked += 1;
+                    let source = AudioSource { bytes: std::fs::read(&path).unwrap().into() };
+                    let samples = std::panic::catch_unwind(|| source.decoder().count());
+                    if !matches!(samples, Ok(1..)) {
+                        bad.push(path);
+                    }
+                }
+            }
+        }
+        assert!(checked > 0 && bad.is_empty(), "{checked} checked, cannot decode {bad:?}");
+        println!("{checked} sounds decode");
+    }
+
     fn jumper<'a>(shown: &'a [u16; 9]) -> Jumper<'a> {
         Jumper { shown, worn: shown, state: 0, invisible: false, wet: false, grounded: true }
     }
