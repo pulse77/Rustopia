@@ -3318,6 +3318,9 @@ impl Session {
         if event.event == 0 {
             return info.npcs.load(extension);
         }
+        for emit in crate::npc_effects::emitters(&event, &info.npcs, self.avatars.local()) {
+            self.avatars.v2.add(emit);
+        }
         let (width, height, tiles) = (world.width as f32, world.height as f32, &mut world.tiles);
         info.npcs.receive(event, &mut self.avatars.effects.native, |at| {
             let [x, y] = at.map(|v| (v / 32.).floor());

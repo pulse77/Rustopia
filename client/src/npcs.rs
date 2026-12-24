@@ -279,8 +279,8 @@ fn distance(a: [f32; 2], b: [f32; 2]) -> f32 {
     (a[0] - b[0]).hypot(a[1] - b[1])
 }
 
-/// The effects of ClientNPCList::Die. The ParticleV2 emitters of the turkeys (0x80, 0x222,
-/// 0x223) and the trickster (0xb2, 0xdf) are not ported.
+/// The effects of ClientNPCList::Die. `npc_effects::emitters` has those of the turkeys and the
+/// trickster.
 fn die(n: &Npc, particles: &mut Particles) {
     match n.kind {
         BLAST => {
