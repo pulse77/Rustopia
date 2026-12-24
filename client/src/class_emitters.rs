@@ -43,6 +43,8 @@ const RIFT_WINGS: u16 = crate::custom_items::RIFT_WINGS;
 const DRAGON_AMULET: u16 = 9254;
 /// `WINTER_ARMOUR`: trousers, shoes, hand and back that belong to shirt 9178.
 const WINTER_ARMOUR: [(usize, u16); 4] = [(PANTS, 9180), (SHOES, 9174), (HAND, 9176), (BACK, 9172)];
+/// The glow of Pure Being makes way for these.
+const AURAS: &[(usize, u16)] = &[(SHIRT, 10810), (BACK, 10892), (BACK, 10644), (BACK, 9712), (BACK, 5020)];
 /// Slots of `particle_v2::Key`: other effects use item ids times 16, or the top bit.
 const SLOTS: u32 = 1 << 24;
 const ARTIFACT: u32 = SLOTS + 0xffff;
@@ -152,7 +154,8 @@ struct Row {
     own: Option<Own>,
     with: Option<(usize, u16)>,
     also: Option<(usize, u16)>,
-    without: Option<(usize, u16)>,
+    /// Not with any of these.
+    without: &'static [(usize, u16)],
     /// Bits of the second state word: which are looked at, and what they must be.
     bits: [u32; 2],
     standing: bool,
@@ -184,7 +187,7 @@ const fn row(slot: usize, items: &'static [u16], kind: u32, when: When, at: [f32
         own: None,
         with: None,
         also: None,
-        without: None,
+        without: &[],
         bits: [0; 2],
         standing: false,
     }
@@ -280,8 +283,8 @@ impl Row {
         self.also = Some((slot, id));
         self
     }
-    const fn without(mut self, slot: usize, id: u16) -> Self {
-        self.without = Some((slot, id));
+    const fn without(mut self, others: &'static [(usize, u16)]) -> Self {
+        self.without = others;
         self
     }
     const fn bits(mut self, looked_at: u32, set: u32) -> Self {
@@ -380,10 +383,10 @@ static ROWS: &[Row] = &[
     row(SHOES, &[11356], 0x3de, Jump, [14., -1.]),
     row(SHOES, &[8018, 9034], 0xdd, ChanceWalking(2), [0., 0.]).to(0.).speed(Scale),
     row(SHOES, &[9174], 0x128, EachWalking(FAST), [0., 0.]).to(0.).speed(Scale),
-    row(SHOES, &[11168], 0x366, Sideways(0.1), [-10., -4.]),
+    row(SHOES, &[11168], 0x366, Sideways(0.1), [10., -4.]),
     row(SHOES, &[11784], 0x48b, Sideways(0.), [0., 0.]).facing(-1.).every(0.05, 0.2).count(2),
-    row(SHOES, &[11468], 0x416, Sideways(0.), [-18., 2.]).without(SHIRT, 5088),
-    row(SHOES, &[11468], 0x415, Sideways(0.), [-18., 2.]).without(SHIRT, 5088),
+    row(SHOES, &[11468], 0x416, Sideways(0.), [-18., 2.]).without(&[(SHIRT, 5088)]),
+    row(SHOES, &[11468], 0x415, Sideways(0.), [-18., 2.]).without(&[(SHIRT, 5088)]),
     row(SHOES, &[12888], 0x5d1, Step, [0., 0.]).to(0.),
     row(SHOES, &[10678], 0x295, Step, [0., 0.]).to(0.),
     row(SHOES, &[10678], 0x294, Walking(0.), [0., 0.]),
@@ -393,7 +396,7 @@ static ROWS: &[Row] = &[
     row(SHOES, &[11722], 0x46d, Always, [0., 10.]),
     row(SHOES, &[11722], 0x46e, Sideways(0.), [-18., 2.]),
     row(SHOES, &[11532], 0x426, Always, [-2., 8.]).standing(),
-    row(SHOES, &[11532], 0x427, Dancing, [0., 0.]),
+    row(SHOES, &[11532], 0x427, Dancing, [-2., 8.]).standing(),
     row(SHOES, &[11828], 0x4b1, Moving, [1., 0.]).frames(11, 18),
     row(SHOES, &[11830], 0x4b1, Moving, [1., 0.]).frames(11, 19),
     row(SHOES, &[11832], 0x4b1, Moving, [1., 0.]).frames(11, 20),
@@ -408,8 +411,8 @@ static ROWS: &[Row] = &[
     row(SHOES, &[10688], 0x2aa, Walking(0.), [-20., -5.]).every(0.1, 0.1),
     row(SHOES, &[12238], 0x4fd, Walking(0.1), [-32., 1.]).speed(Scale),
     row(SHOES, &[10492], 0x266, Walking(0.), [0., 0.]).variant(ITEM),
-    row(SHOES, &[12268], 0x511, Moving, [-24., -4.]).without(SHIRT, 5088),
-    row(SHOES, &[12268], 0x512, Moving, [14., -16.]).without(FACE, 4288),
+    row(SHOES, &[12268], 0x511, Moving, [-24., -4.]).without(&[(SHIRT, 5088)]),
+    row(SHOES, &[12268], 0x512, Moving, [14., -16.]).without(&[(FACE, 4288)]),
     row(SHOES, &[11708], 0x483, Always, [0., 0.]),
     row(SHOES, &[11708], 0x482, Always, [0., 0.]),
     row(SHOES, &[7762], 0xc8, Chance(3), [0., 0.]).to(0.),
@@ -434,7 +437,7 @@ static ROWS: &[Row] = &[
     row(SHOES, &[12636], 0x581, Moving, [-20., -5.]),
     row(SHOES, &[13644], 0x695, Moving, [0., -8.]).jitter(0., 6.).every(0.05, 0.1).count(2).endless().own(snow_spray),
     row(SHOES, &[14076], 0x6fa, Moving, [0., 0.]).emissions(1).count(1).speed(Plain).own(chill),
-    row(SHOES, &[7384], 0x8b, Moving, [-13., -6.]).side(270., 90.).bits(ROBOT, 0).without(PANTS, 3464),
+    row(SHOES, &[7384], 0x8b, Moving, [-13., -6.]).side(270., 90.).bits(ROBOT, 0).without(&[(PANTS, 3464)]),
     row(SHOES, &[7384], 0x8b, Moving, [-13., 0.]).side(270., 90.).bits(ROBOT, 0).with(PANTS, 3464),
     row(SHOES, &[8356], 0xe5, Always, [0., 0.]).side(0., 180.).tint([1., 1., 0.]),
     row(SHOES, &[8834], 0x103, Always, [0., 0.]),
@@ -447,11 +450,11 @@ static ROWS: &[Row] = &[
     row(PANTS, &[4946], 0xc, OnGround, [0., 8.]).side(90., 270.).standing(),
     row(PANTS, &[10914], 0x2f9, Walking(0.), [2., -16.]),
     row(PANTS, &[10914], 0x2fa, Walking(0.), [2., -16.]),
-    row(PANTS, &[10914], 0x2f8, Always, [0., -16.]),
+    row(PANTS, &[10914], 0x2f8, Always, [0., -16.]).without(AURAS),
     // ---- Back ----
     row(BACK, &[10754], 0x2d5, DoubleJump, [0., 24.]),
     row(BACK, &[12306], 0x51b, Stamp, [0., 0.]),
-    row(BACK, &[12638], 0x58a, InAir, [0., -12.]),
+    row(BACK, &[12638], 0x58a, Stamp, [0., -12.]),
     row(BACK, &[11664, 11666], 0x465, DoubleJump, [0., 0.]),
     row(BACK, &[12414], 0x552, Stamp, [0., 0.]),
     row(BACK, &[12848], 0x599, Stamp, [0., 0.]),
@@ -517,10 +520,12 @@ static ROWS: &[Row] = &[
     row(BACK, &[11378], 0x40d, Moving, [0., 11.]).side(180., 0.).trail(-0.2, -0.2).variant(ITEM),
     row(BACK, &[11378], 0x1eb, Moving, [0., 11.]).side(180., 0.).trail(-0.2, -0.2).variant(ITEM),
     row(BACK, &[10184], 0x207, Each(SLOW), [-20., 0.]).jitter(40., -30.).to(0.).target(0., -60.),
+    row(BACK, &[9760], 0x18b, InAir, [0., 0.]).to(0.),
     row(BACK, &[9760], 0x18a, Jump, [-30., -52.]).fixed().to(1.),
     row(BACK, &[9760], 0x18a, Jump, [30., -52.]).fixed().to(0.),
     row(BACK, &[10180], 0x1fe, Jump, [-30., -52.]).fixed().to(1.),
     row(BACK, &[10180], 0x1fe, Jump, [30., -52.]).fixed().to(0.),
+    row(BACK, &[5020], 0x10, Always, [0., 0.]).to(0.),
     row(BACK, &[5020], 0xe, Jump, [0., 0.]).to(90.).loud(),
     row(BACK, &[5020], 0xf, Jump, [0., 0.]).to(90.).loud(),
     row(BACK, &[10726], 0x2d6, Sideways(0.), [0., 0.]).facing(-1.).every(0.05, 0.2).count(2),
@@ -530,7 +535,7 @@ static ROWS: &[Row] = &[
     row(BACK, &[11660, 11662], 0x45a, Always, [0., 0.]).variant(ITEM),
     row(BACK, &[11660, 11662], 0x458, OnGround, [0., 0.]).to(0.).variant(ITEM),
     row(BACK, &[11660, 11662], 0x45b, Jump, [0., 0.]).to(0.).variant(ITEM),
-    row(BACK, &[11660, 11662], 0x45b, DoubleJump, [0., 0.]).to(1.).variant(ITEM).life(1.).count(7).emissions(1),
+    row(BACK, &[11662], 0x45b, DoubleJump, [0., 0.]).to(1.).variant(ITEM).life(1.).count(7).emissions(1),
     row(BACK, &[11662], 0x459, DoubleJump, [0., 0.]).variant(ITEM),
     row(BACK, &[11288], 0x395, Stamp, [0., -12.]),
     // Both run only during the air jump.
@@ -572,14 +577,14 @@ static ROWS: &[Row] = &[
     row(HAT, &[12372], 0x53c, Moving, [0., -32.]),
     row(HAT, &[11244], 0x380, Step, [0., 0.]).to(0.),
     row(HAT, &[11672], 0x467, Sideways(0.), [-6., -32.]),
-    row(HAT, &[11996], 0x4d4, Walking(0.), [0., 0.]).speed(Scale).with(SHIRT, 11998),
+    row(HAT, &[11996], 0x4d4, Walking(0.1), [0., 0.]).speed(Scale).with(SHIRT, 11998),
     row(HAT, &[12632], 0x587, Punching, [0., -12.]).standing(),
     row(HAT, &[12632], 0x588, Punching, [0., -10.]).standing(),
     row(HAT, &[12632], 0x589, Stamp, [0., 0.]).standing(),
     row(HAT, &[13164], 0x60e, Moving, [-5., -20.]).variant(ITEM).every(0.02, 0.02).count(8).life(0.5),
     row(HAT, &[12994], 0x5dd, Always, [0., -52.]),
-    row(HAT, &[13580], 0x67c, Always, [0., -30.]),
-    row(HAT, &[13580], 0x67d, Always, [0., -30.]),
+    row(HAT, &[13580], 0x67c, Punching, [0., -30.]),
+    row(HAT, &[13580], 0x67d, Punching, [0., -30.]),
     row(HAT, &[8486], 0xfa, Always, [-4., -40.]).to(30.),
     row(HAT, &[8486], 0xfb, Chance(9), [-4., -40.]).to(0.),
     row(HAT, &[11320], 0x3c6, Moving, [-29., 0.]),
@@ -703,7 +708,7 @@ static ROWS: &[Row] = &[
     row(CHEST, &[13396, 13398], 0x64e, Always, [0., 0.]),
     row(CHEST, &[13396, 13398], 0x64f, Stamp, [0., 0.]),
     row(CHEST, &[13394], 0x643, Still, [0., -8.]),
-    row(CHEST, &[13394], 0x644, Moving, [-4., -4.]).jitter(-28., -20.),
+    row(CHEST, &[13394], 0x644, Moving, [-4., -12.]).jitter(-28., -20.),
     row(CHEST, &[9376], 0x7f, Always, [-2., -26.]).side(90., 270.).standing(),
     // ---- Hand, only what `AvatarRenderData::AddClothingParticles` itself starts ----
     row(HAND, &[7350], 0x87, SidewaysOrAir, [-16., -32.]).jitter(32., 32.).fixed().to(0.01),
@@ -999,7 +1004,7 @@ impl Emitters {
         let [looked_at, set] = row.bits;
         if row.standing && body.sitting
             || [row.with, row.also].into_iter().flatten().any(|(slot, id)| worn[slot] != id)
-            || row.without.is_some_and(|(slot, id)| worn[slot] == id)
+            || row.without.iter().any(|&(slot, id)| worn[slot] == id)
             || body.state[1] & looked_at != set
         {
             return;
