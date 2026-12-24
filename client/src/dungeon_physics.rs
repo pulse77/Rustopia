@@ -124,7 +124,7 @@ impl Body {
 
     pub fn step(&mut self, keys: Keys, scene: &Scene, walls: &[[f32; 4]], touched: &mut Vec<Touch>) {
         self.flags = 0;
-        let (slick, grip) = crate::swimming::traction(scene.items, &scene.clothes);
+        let (slick, grip) = crate::avatar::swimming::traction(scene.items, &scene.clothes);
         let slick = slick && !grip;
         if self.cooldown <= 0. {
             self.jump(keys.jump, scene, touched);
@@ -429,7 +429,7 @@ impl Body {
         let world = scene.world;
         let tile = |at: [f32; 2]| {
             let [x, y] = at.map(|v| (v / 32.).floor() as i64);
-            let inside = x >= 0 && y >= 0 && x < world.width.into() && y < world.height.into();
+            let inside = x >= 0 && y >= 0 && x < i64::from(world.width) && y < i64::from(world.height);
             inside.then(|| y as usize * world.width as usize + x as usize)
         };
         let boost = tile(self.at).map(|i| &world.tiles[i]).filter(|t| t.foreground == BOOST_TILE);
@@ -448,7 +448,7 @@ impl Body {
 /// `UpdateGravityLegacy` (`1404ed270`): the clothes that slow a fall while jump is held, and the
 /// flag they show. The hand items win over the back items.
 fn glider(clothes: &[u16; 9]) -> u32 {
-    let flags = crate::swimming::glide_flags(clothes, false);
+    let flags = crate::avatar::swimming::glide_flags(clothes, false);
     if flags & 0x40000 != 0 { 0x40000 } else { flags }
 }
 
