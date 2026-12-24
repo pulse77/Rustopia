@@ -774,6 +774,7 @@ impl Player {
     pub fn respawned(&mut self) {
         self.dead = false;
         self.extra.just_respawned = true;
+        self.emitters.respawn();
         self.air_jump = false;
         self.pose.respawned();
         self.hurt_flash = 0.;

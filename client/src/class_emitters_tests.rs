@@ -41,6 +41,7 @@ fn rows_are_well_formed() {
         let [low, high] = row.interval.unwrap_or([0.; 2]);
         assert!(low <= high && low >= 0., "{:#x}", row.kind);
         assert_eq!(row.bits[1] & !row.bits[0], 0);
+        assert_eq!(row.may[1] & !row.may[0], 0);
     }
 }
 
@@ -53,9 +54,12 @@ fn every_row_runs_under_its_condition_and_not_for_other_items() {
                 body.wearer.worn[slot] = id;
             }
             body.state[1] = row.bits[1];
+            body.may = row.may[1];
             body.winged = true;
             let mut state = emitters();
-            let mut found = false;
+            // Comes back to life and rests for six seconds.
+            state.respawn();
+            let mut found = (0..300).any(|_| state.ask(&body, 0.02).iter().any(|a| a.emit.kind == row.kind));
             // Stands, walks, dances, punches, jumps up, falls and lands on another block.
             for step in 0..1200 {
                 let m = &mut body.wearer.motion;
@@ -325,5 +329,86 @@ fn an_air_jump_sends_the_second_burst_of_one_pair_of_quartz_wings_only() {
         let mut state = emitters();
         state.jump();
         assert_eq!(state.ask(&body, FRAME).iter().filter(|a| a.emit.kind == 0x45b).count(), bursts, "{id}");
+    }
+}
+
+/// The kinds asked for on each of `count` updates of a sixtieth of a second.
+fn run(state: &mut Emitters, body: &Body, count: usize) -> Vec<u32> {
+    (0..count).flat_map(|_| kinds(&state.ask(body, FRAME))).collect()
+}
+
+#[test]
+fn a_respawn_replaces_the_phoenix_glow_for_a_second() {
+    let (body, mut state) = (wearing(SHIRT, 11008), emitters());
+    assert_eq!(run(&mut state, &body, 1), [0x309], "nobody came back to life yet");
+    state.respawn();
+    assert_eq!(run(&mut state, &body, 1), [0x311, 0x30a, 0x312]);
+    assert_eq!(run(&mut state, &body, 1), [0x311, 0x30a]);
+    run(&mut state, &body, 60);
+    assert_eq!(run(&mut state, &body, 1), [0x309]);
+    let mut state = emitters();
+    state.respawn();
+    let egg = state.ask(&wearing(HAT, 13068), FRAME);
+    assert_eq!(kinds(&egg), [0x1a0, 0x1a2, 0x1a3, 0x1a1]);
+    assert!(egg.iter().all(|a| a.slot.is_none() && a.emit.offset == [0., -26.]));
+}
+
+#[test]
+fn setting_off_is_seen_once() {
+    let (still, moving) = (wearing(SHOES, 12268), walking(wearing(SHOES, 12268), 50.));
+    let mut state = emitters();
+    assert!(run(&mut state, &still, 2).is_empty());
+    assert_eq!(run(&mut state, &moving, 1), [0x511, 0x510, 0x512]);
+    assert_eq!(run(&mut state, &moving, 1), [0x511, 0x512]);
+    run(&mut state, &still, 1);
+    assert!(run(&mut state, &moving, 1).contains(&0x510));
+}
+
+#[test]
+fn the_cauldron_smokes_after_five_seconds_of_rest() {
+    let (still, mut state) = (wearing(BACK, 11314), emitters());
+    assert!(run(&mut state, &still, 290).is_empty());
+    assert_eq!(run(&mut state, &still, 20).last(), Some(&0x3c0));
+    assert!(run(&mut state, &walking(still, 50.), 1).is_empty());
+    assert!(run(&mut state, &still, 60).is_empty());
+}
+
+#[test]
+fn full_speed_changes_the_exhaust() {
+    let mut body = walking(wearing(SHOES, 12636), 50.);
+    assert_eq!(kinds(&once(&body)), [0x581]);
+    body.may = SPEEDING;
+    let sparks = once(&body);
+    assert_eq!(kinds(&sparks), [0x582, 0x582]);
+    assert_eq!([sparks[0].emit.offset, sparks[1].emit.offset], [[-16., -8.], [16., -8.]]);
+    body.wearer.worn[PANTS] = 3464;
+    assert!(once(&body).is_empty());
+}
+
+#[test]
+fn leaves_trail_behind_the_wyvern_wings() {
+    let still = once(&wearing(BACK, WYVERN_WINGS)).remove(0);
+    assert_eq!((still.emit.kind, still.emit.target), (0x394, still.emit.at));
+    assert_eq!(vars(&still).emission_interval, 0.2);
+    let moving = once(&walking(wearing(BACK, WYVERN_WINGS), 80.)).remove(0);
+    let [x, y] = moving.emit.at;
+    assert!((-32. ..=-8.).contains(&(x - FEET[0])) && (-28. ..=-4.).contains(&(y - FEET[1])));
+    assert!((moving.emit.target[0] - (x - 1.)).abs() < 1e-3 && moving.emit.target[1] == y);
+    assert_eq!(vars(&moving).emission_interval, 0.);
+}
+
+#[test]
+fn planets_and_letters_know_the_direction() {
+    let mut state = emitters();
+    let body = walking(wearing(HAT, 10496), -50.);
+    for ask in (0..600).flat_map(|_| state.ask(&body, FRAME)) {
+        if ask.emit.kind == 0x262 {
+            assert!((1. ..=9.).contains(&ask.emit.angle) && (-32. ..=0.).contains(&ask.emit.offset[1]));
+        }
+    }
+    for (speed, variant) in [(50., 1), (-50., -1)] {
+        let (mut state, body) = (emitters(), walking(wearing(HAT, 12298), speed));
+        let all: Vec<Ask> = (0..100).flat_map(|_| state.ask(&body, FRAME)).collect();
+        assert_eq!((kinds(&all), all[0].emit.variant), (vec![0x519; 2], variant));
     }
 }
