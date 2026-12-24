@@ -76,11 +76,32 @@ The left panel (`140b77560`, C) shows health and lives of each player. The backp
 | `Background_Dungeon` (weather 52, 5.63 `1402771d0`) | blocked: its `dun_*.rttex` art is not in the installed game |
 | `Rml::*`, `MakeUnique`, `dynamic initializer/atexit` | not needed: library and compiler code |
 
+## Shots, slashes and hits
+
+`GameData/WorldRenderers` holds one file for each effect; `dungeon_shots.rs` reads them.
+
+| Behaviour | Evidence |
+|---|---|
+| A shot with the local player's net id is passed over; the others start at `Position`, aimed at `TargetPosition`, with `FacingLeft` and the seed | confirmed in 5.63, AddRenderObject `140ab8090`, called from ProcessEvents `140abb0b0` |
+| `useTargetDir`: velocity = length of the velocity x direction x life time | confirmed in 5.63, UpdateEmitterCallback `140aa1a30` (system +0x4380) |
+| Only a particle with `collisionDamageAmount` other than 0 gets a box | confirmed in 5.63, `140aa1a30` (particle +0x134) |
+| `OnCreate` and `Update` systems run at the start, `OnHit` systems where something was hit | 5.43 only, unverified in 5.63 (`1410144b0`, `141014130`) |
+| A box with `WORLD_TILES` that ends on collision is tested against solid tiles, then against boxes whose flags match both ways | 5.43 only, unverified in 5.63 (`140b58330`) |
+| A hit starts the hit systems; `destroyOnCollision` (on unless a file says no) ends the particle and the shot's object, so the other pieces leave no mark | 5.43 only, unverified in 5.63 (`140b58050`) |
+| Flag values: tiles 2, projectiles 4, players 8, enemy projectiles 16, enemies 32 | names in 5.63 (`1415f6148`); values 5.43 only |
+
+The random numbers are not the original's, so shots with random parts can differ from the server's.
+`SpawnNPC` rules belong to the server. Effects that run until somebody stops them (the tile marks of
+weapons) are not started by a shot.
+
 ## Still missing
 
-- What `GameData/WorldRenderers` describes: shots, slashes, muzzle flashes and hits. The numbers
-  and shots are read and sent, but nothing is drawn. The `ParticleSystems`, `ItemIdRender` and the
-  line between a crystal and its shield of `GameData/NPCRenderers` are missing too.
+- Of the shots (`dungeon_shots.rs`): the arm of an avatar that the server lets fire turns to the
+  target in the original (`140ab8090`, avatar +0x1cc); monsters whose state changes what they
+  collide with (`CollisionFlag` and `CollisionType` in their states) keep their first values here;
+  a beam's box stays at its start; a slash marks what it hits once, not repeatedly.
+- The `ParticleSystems`, `ItemIdRender` and the line between a crystal and its shield of
+  `GameData/NPCRenderers`.
 - The dungeon start window, leaderboard and challenges of 5.63 (`show_dungeon_start_ui`
   `141686df0`; `OnDungeonRankData` `140bb2450`, `OnDungeonChallengeActivate` `140bbe5c0`,
   `OnDungeonChallengeGiveUp` `140bbdfa0`): found, not analysed.

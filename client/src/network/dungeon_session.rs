@@ -5,6 +5,7 @@ use crate::{
     avatar::{DungeonMove, Input, Movement, Player},
     dungeon::{Events, Local, PlayerState, Snapshot},
     dungeon_physics::{Keys, Scene, Touch},
+    dungeon_shots::Target,
 };
 use std::collections::BTreeMap;
 
@@ -119,6 +120,12 @@ impl Session {
                 self.outgoing.push_movement(packet, false);
             }
         }
+        let players = self.avatars.actors.values().filter(|p| !p.dead);
+        let mut targets: Vec<_> = players.map(|p| Target::player(p.position, p.size)).collect();
+        targets.extend(self.avatars.dungeon.npcs.values().filter_map(crate::npc_renderers::Npc::target));
+        let flights = &mut self.avatars.dungeon.flights;
+        flights.advance(frame.seconds, world, items, &targets);
+        flights.show(&mut self.avatars.v2);
         // Whoever has no news stays where they are.
         let still = |p: &Player| DungeonMove {
             position: p.position,

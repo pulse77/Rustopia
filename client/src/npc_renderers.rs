@@ -57,6 +57,9 @@ pub struct Look {
     pub size: Option<[f32; 2]>,
     /// `WORLD_TILES`: it blocks the way.
     pub solid: bool,
+    /// `CollisionType` and `CollisionFlag`: what it is, and what it meets.
+    pub kind: u8,
+    pub meets: u8,
     pub must_kill: bool,
     /// The name a boss has over the timer.
     pub boss: Option<String>,
@@ -187,6 +190,8 @@ impl Look {
             let size = setting(shape, "size").and_then(|t| numbers::<2>(&t).ok());
             look.size = size.filter(|s| s.iter().all(|v| (1. ..=1024.).contains(v)));
             look.solid = setting(shape, "CollisionType").as_deref() == Some("WORLD_TILES");
+            let flags = |name| setting(shape, name).map_or(0, |t| crate::dungeon_shots::flags(t.split('|')));
+            (look.kind, look.meets) = (flags("CollisionType"), flags("CollisionFlag"));
         }
         look.must_kill = part("MustKillNPC").is_some();
         look.boss = part("IsBossNPC").map(|b| setting(b, "displayName").unwrap_or_else(|| "Boss".into()));
@@ -325,6 +330,11 @@ impl Npc {
     pub fn wall(&self) -> Option<[f32; 4]> {
         let [w, h] = self.look.size.filter(|_| self.look.solid)?;
         Some([self.at[0] - w * 0.5, self.at[1] - h * 0.5, w, h])
+    }
+    /// The box shots can hit.
+    pub fn target(&self) -> Option<crate::dungeon_shots::Target> {
+        let Look { kind, meets, .. } = *self.look;
+        Some(crate::dungeon_shots::Target { at: self.at, size: self.look.size?, kind, meets })
     }
     /// Its sprites, behind or in front of the avatars.
     pub fn layers(&self, front: bool) -> Vec<Layer> {

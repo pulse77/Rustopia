@@ -361,6 +361,8 @@ pub struct Frame {
     pub stepped: bool,
     /// NPCs that died: where, and the block whose pieces fly.
     pub deaths: Vec<([f32; 2], u16)>,
+    /// Time since the frame before.
+    pub seconds: f32,
 }
 
 /// The local avatar as a frame finds it.
@@ -403,7 +405,10 @@ pub struct Dungeon {
     /// When each firing ability may fire again, by its name.
     reloads: BTreeMap<String, Duration>,
     next_punch: Duration,
+    /// Own shots the server has not heard of.
     shots: Vec<Shot>,
+    /// Everyone's shots as they are seen.
+    pub flights: crate::dungeon_shots::Shots,
 }
 
 impl Dungeon {
@@ -486,6 +491,7 @@ impl Dungeon {
         }
         let ms = now.as_millis().saturating_sub(self.last.unwrap_or(now).as_millis()).min(1000) as u32;
         self.last = Some(now);
+        frame.seconds = ms as f32 / 1000.;
         for npc in self.npcs.values_mut() {
             npc.advance(ms as f32);
         }
@@ -556,7 +562,9 @@ impl Dungeon {
             npc.parent = new.parent;
             self.npcs.insert(new.net_id, npc);
         }
-        // `events.shots` starts effects of `GameData/WorldRenderers`, which are not drawn yet.
+        let names = &self.names;
+        let find = |kind| names.name(EFFECTS, kind).and_then(crate::dungeon_shots::effect);
+        self.flights.receive(&events.shots, local, find);
         for new in events.abilities.iter().filter(|a| local == Some(a.net_id.into())) {
             if let Some(name) = self.names.name(ABILITIES, new.kind).map(str::to_owned) {
                 self.learn(crate::dungeon_view::abilities(), &name, new.level.clamp(1, MAX_LEVEL));
@@ -645,7 +653,11 @@ impl Dungeon {
                 if self.shots.len() < MAX_STATES {
                     let [from, to] = [hand, target].map(|p| p.map(|v| v.max(0.) as u16));
                     // The original leaves the direction byte at 0; the effect turns by its target.
-                    self.shots.push(Shot { seed, kind, from, to, left: false, parent: local as u8 });
+                    let shot = Shot { seed, kind, from, to, left: false, parent: local as u8 };
+                    self.shots.push(shot);
+                    if let Some(effect) = crate::dungeon_shots::effect(effect) {
+                        self.flights.start(effect, &shot);
+                    }
                 }
             }
         }

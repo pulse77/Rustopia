@@ -240,3 +240,14 @@ fn a_new_world_keeps_what_the_server_said_before_it() {
     assert_eq!((next.souls, next.bosses, next.names.name(NPCS, 1)), (5, 2, Some("Rat")));
     assert!(next.npcs.is_empty() && next.clock.is_none());
 }
+
+#[test]
+fn shots_from_the_server_are_not_sent_back() {
+    let mut dungeon = started();
+    dungeon.names.set(EFFECTS, b"no such file");
+    let shot = Shot { seed: 0, kind: 1, from: [1, 2], to: [3, 4], left: false, parent: 1 };
+    let unknown = Shot { kind: 200, parent: 7, ..shot };
+    dungeon.receive_events(Events { time: 700, shots: vec![shot, unknown], ..Events::default() });
+    let frame = dungeon.update(ms(20), None);
+    assert!(frame.packets.is_empty());
+}
