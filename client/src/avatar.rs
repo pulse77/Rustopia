@@ -3554,6 +3554,7 @@ impl Players {
     }
     pub fn remove(&mut self, id: i32) {
         self.actors.remove(&id);
+        self.v2.leave(id);
         if self.local_id == Some(id) {
             self.local_id = None;
         }

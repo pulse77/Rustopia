@@ -11,8 +11,10 @@ use crate::{
     avatar::Player,
     avatar_animation::AnimationState,
     emotes::{Emote, Rand},
+    item_particles::{Context, Runner},
     item_renderer::{self, Changes, Emission, Input, Layer, Output, Pen, Place, Play},
     items::ItemDatabase,
+    particle_v2::Outbox,
 };
 
 /// The avatar's slots.
@@ -79,6 +81,8 @@ pub struct Scene {
     /// Centre of the tile the avatar respawns on.
     pub respawn: [f32; 2],
     pub respawned: bool,
+    /// The block, or else the background, on the tile the avatar punches.
+    pub aimed: u16,
 }
 
 /// What one list drew.
@@ -98,6 +102,9 @@ struct Worn {
     /// Face and chest items of two visual effects sit 16 px higher, as without a file.
     raised: bool,
     play: Play,
+    runner: Runner,
+    /// Its particles are hidden with their wearer.
+    hidden: bool,
 }
 /// The files of one avatar's clothes.
 #[derive(Clone, Debug, Default)]
@@ -110,7 +117,12 @@ pub struct Wardrobe {
     action: u8,
     replaced: Option<u8>,
     changes: Changes,
-    emissions: Vec<Emission>,
+    /// What the files' particle systems ask of the newer effects system.
+    effects: Outbox,
+    /// Seed colours that go with the tile hit.
+    tile: Option<[[f32; 3]; 2]>,
+    /// How far the punch under way was at the last update.
+    punch: Option<f32>,
     legacy: Vec<(i32, [f32; 2])>,
     seen: [u16; 10],
     /// The variables text each worn file already has.
@@ -191,6 +203,9 @@ impl Wardrobe {
             return Vec::new();
         }
         self.seen = looks;
+        for w in self.worn.iter_mut().filter(|w| looks[w.slot] != w.id) {
+            w.runner.stop(owner(w.slot, w.id), &mut self.effects);
+        }
         self.worn.retain(|w| looks[w.slot] == w.id);
         let mut added = Vec::new();
         for (slot, id) in looks.into_iter().enumerate() {
@@ -200,7 +215,7 @@ impl Wardrobe {
             if let Some((renderer, high)) = find(id) {
                 let raised = high && matches!(slot, FACE | CHEST);
                 self.known.remove(&id);
-                self.worn.push(Worn { slot, id, raised, play: Play::new(renderer) });
+                self.worn.push(Worn { slot, id, raised, play: Play::new(renderer), runner: Runner::default(), hidden: false });
                 added.push(slot);
             }
         }
@@ -227,6 +242,7 @@ impl Wardrobe {
             shoulder: hand_root(feet, side, true),
             action: self.replaced.unwrap_or_else(|| action(player)),
             punch: player.pose.interaction.as_ref().filter(|a| !a.build).map(|a| a.target),
+            hand_open: player.pose.hand_open,
             speed: player.velocity,
             grounded: player.grounded,
             wet: player.pose.medium.wet,
@@ -266,12 +282,15 @@ impl Wardrobe {
         });
         if self.worn.is_empty() {
             self.parts.clear();
-            self.emissions.clear();
             self.changes = Changes::default();
             self.replaced = None;
             return;
         }
-        let input = self.input(player, db, scene);
+        let elapsed = player.pose.interaction.as_ref().filter(|a| !a.build).map(|a| a.elapsed);
+        let before = std::mem::replace(&mut self.punch, elapsed);
+        let struck = elapsed.is_some_and(|now| before.is_none_or(|before| now < before));
+        self.tile = tile_colours(db, scene.aimed);
+        let input = Input { struck, ..self.input(player, db, scene) };
         let tint = crate::avatar_render::color(crate::avatar_render::tints(player).other);
         self.advance(input, tint, player.pose.head, &added, scene.respawned);
     }
@@ -279,7 +298,6 @@ impl Wardrobe {
         self.origin = input.feet;
         self.action = input.action;
         self.parts.clear();
-        self.emissions.clear();
         let died = input.action == item_renderer::action("DIE");
         let killed = died && !std::mem::replace(&mut self.dead, died);
         let tags: Vec<String> = self
@@ -293,10 +311,12 @@ impl Wardrobe {
         let mut worn = std::mem::take(&mut self.worn);
         let mut rand = std::mem::take(&mut self.rand);
         let mut out = Output::default();
+        let mut wishes: Vec<Vec<Emission>> = Vec::with_capacity(worn.len());
         for w in &mut worn {
             w.play.tags.clone_from(&tags);
+            w.runner.before(&mut w.play, input.struck);
             let step = w.play.step(&input, &mut rand);
-            out.emissions.extend(step.emissions);
+            out.emissions = step.emissions;
             out.legacy.extend(step.legacy);
             out.changes.merge(step.changes);
             let mut lists = Vec::new();
@@ -310,15 +330,22 @@ impl Wardrobe {
                 lists.push("OnRespawned");
             }
             let seat = input.sitting.is_some();
-            let hidden = input.transformed && w.play.allows(input.action, "HideParticlesOnTransform")
+            let hidden = hides(&w.play, &input)
                 || seat && !input.in_bed && input.sitting == Some(1604) && w.play.allows(input.action, "HideParticlesOnTheaterSeat")
                 || input.in_bed && w.play.allows(input.action, "HideParticlesOnSleepingInBed");
-            if !hidden && !input.invisible {
+            let hidden = hidden || input.invisible;
+            if !hidden {
                 lists.push("AddClothingParticles");
+            }
+            let before = std::mem::replace(&mut w.hidden, hidden);
+            if hidden && !before {
+                // The original leaves the list out. What it had started must not stay behind.
+                w.runner.stop(owner(w.slot, w.id), &mut self.effects);
             }
             for list in lists {
                 w.play.play_list(list, Pen::new(&input, input.center, 0., false), &input, &mut rand, &mut out);
             }
+            wishes.push(std::mem::take(&mut out.emissions));
         }
         // The lists that draw see the arms where `Update` and the punch lists put them.
         for (arm, changed) in input.arms.iter_mut().zip(out.changes.arms) {
@@ -326,7 +353,7 @@ impl Wardrobe {
         }
         let offset = body_offset(&worn, input.action);
         for list in LISTS {
-            for w in &mut worn {
+            for (w, wishes) in worn.iter_mut().zip(&mut wishes) {
                 if slot_of(list).is_some_and(|slot| slot != w.slot) || input.invisible {
                     continue;
                 }
@@ -335,13 +362,17 @@ impl Wardrobe {
                 }
                 let part = part(w, list, &input, offset, tint, head, &mut rand, &mut out);
                 self.parts.push(part);
+                wishes.append(&mut out.emissions);
             }
+        }
+        for (w, wishes) in worn.iter_mut().zip(&wishes).filter(|_| !input.invisible) {
+            let context = context(w, &input, offset, self.tile);
+            w.runner.after(&w.play, wishes, &context, owner(w.slot, w.id), &mut rand, &mut self.effects);
         }
         self.worn = worn;
         self.rand = rand;
         self.replaced = out.changes.action.flatten();
         self.changes = out.changes;
-        self.emissions = out.emissions;
         self.legacy.extend(out.legacy);
     }
 
@@ -428,9 +459,9 @@ impl Wardrobe {
 
     // Particles and events.
 
-    /// The emitters that run this frame; nothing draws them yet.
-    pub fn emissions(&self) -> &[Emission] {
-        &self.emissions
+    /// What the files' particle systems ask for since the last call.
+    pub fn take_effects(&mut self) -> Outbox {
+        std::mem::take(&mut self.effects)
     }
     /// `ParticleSystem` types to add, with their places in the world.
     pub fn take_particles(&mut self) -> Vec<(i32, [f32; 2])> {
@@ -449,12 +480,18 @@ impl Wardrobe {
         }
         let mut input = self.input(player, db, scene);
         input.punch = Some(tile);
+        let colours = tile_colours(db, scene.aimed);
         let mut out = Output::default();
         for w in &mut self.worn {
+            w.runner.before(&mut w.play, false);
             w.play.play_list(list, Pen::new(&input, tile, 0., false), &input, &mut self.rand, &mut out);
+            if !input.invisible {
+                let context = context(w, &input, 0., colours);
+                let wishes = std::mem::take(&mut out.emissions);
+                w.runner.after(&w.play, &wishes, &context, owner(w.slot, w.id), &mut self.rand, &mut self.effects);
+            }
         }
         self.legacy.extend(out.legacy);
-        self.emissions.extend(out.emissions);
         !self.any(option)
     }
     /// `OnItemVariablesHasChanged`: `type/name/value` for each variable (5.43 14087e570).
@@ -475,6 +512,54 @@ impl Wardrobe {
     }
 }
 
+/// Tells the files of one avatar apart: the same item can be worn in a slot and as an aura.
+fn owner(slot: usize, id: u16) -> u16 {
+    if slot == 9 { id | 1 << 15 } else { id }
+}
+/// Base and overlay seed colour of the item after `id`, which is its seed.
+fn tile_colours(db: &ItemDatabase, id: u16) -> Option<[[f32; 3]; 2]> {
+    let seed = db.records.get(usize::from(id) + 1).filter(|_| id != 0)?;
+    Some([seed.seed_color, seed.seed_overlay_color].map(|c| {
+        let [r, g, b, _] = crate::avatar_render::color(c);
+        [r, g, b].map(|v| f32::from(v) / 255.)
+    }))
+}
+/// 5.43 `ItemConfigRenderObject::AddClothingParticles` 14085d020 with
+/// `AvatarRenderData::ShouldHideClothingParticles` 140a50230.
+fn hides(play: &Play, input: &Input) -> bool {
+    const STEALTH_SHIRT: u16 = 0x2740;
+    let dead = input.action == item_renderer::action("DIE");
+    let hide = dead || input.in_bed || input.transformed || input.worn[SHIRT] == STEALTH_SHIRT;
+    hide && !(dead && play.allows(input.action, "HasDeathParticles"))
+        && (input.transformed || play.allows(input.action, "HideParticlesOnTransform"))
+}
+/// What every particle system of a worn file sees this frame.
+fn context(w: &Worn, input: &Input, offset: f32, tile: Option<[[f32; 3]; 2]>) -> Context {
+    let body = [input.feet[0], input.feet[1] + offset];
+    Context {
+        own: input.feet,
+        hand: grip(body, input, w.play.renderer.place("RenderHandItem"), true),
+        hand_active: input.hand_open,
+        speed: input.speed,
+        tile,
+        ms: input.ms,
+        ..Context::default()
+    }
+}
+/// Where a hand holds something and the arm's angle: the grip lies along the arm (5.63
+/// `RenderHandItem` 14021f270).
+fn grip(body: [f32; 2], input: &Input, place: Place, front: bool) -> ([f32; 2], f32) {
+    let side = if input.owner_left { -1. } else { 1. };
+    let arm = side * input.arms[usize::from(front)];
+    let root = hand_root(body, side, front);
+    let grip = match place {
+        Place::Offset(grip) => grip,
+        _ if front => [1.23, 7.3],
+        _ => [-4., 5.],
+    };
+    let along = turned([side * grip[0], grip[1]], arm);
+    ([root[0] + along[0], root[1] + along[1]], arm)
+}
 /// `ClothingOffsetFromShoes` of the shoes and `AdditionalClothingOffset` of the others.
 fn body_offset(worn: &[Worn], action: u8) -> f32 {
     let name = |slot| if slot == SHOES { "ClothingOffsetFromShoes" } else { "AdditionalClothingOffset" };
@@ -497,7 +582,6 @@ fn part(
     let body = [input.feet[0], input.feet[1] + offset];
     let hand = matches!(list, "RenderHandItem" | "RenderBackHandItem");
     let front = list == "RenderHandItem";
-    let arm = side * input.arms[usize::from(front)];
     let mut start = match list {
         // Render hands these the avatar's height less 24 (5.63 140402a0f). Shoes start at the
         // raised height as well; only ordinary shoes stay on the ground (5.43 RenderShoes).
@@ -512,17 +596,7 @@ fn part(
     }
     let mut angle = 0.;
     if hand {
-        // 5.63 `RenderHandItem` 14021f270: the grip lies along the arm.
-        const GRIP: [f32; 2] = [1.23, 7.3];
-        let root = hand_root(body, side, front);
-        let grip = match place {
-            Place::Offset(grip) => grip,
-            _ if front => GRIP,
-            _ => [-4., 5.],
-        };
-        let along = turned([side * grip[0], grip[1]], arm);
-        start = [root[0] + along[0], root[1] + along[1]];
-        angle = arm;
+        (start, angle) = grip(body, input, place, front);
     }
     let world = place == Place::World;
     match place {
