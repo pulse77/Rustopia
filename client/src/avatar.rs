@@ -308,6 +308,8 @@ pub struct AvatarExtra {
     pub pure_being: u8,
     /// OnHitVFX 140b7a930: the item whose hit particle plays for 3 s (8 s for 10578).
     pub hit_effect_item: i32,
+    /// The mark that it left.
+    pub hit_mark: crate::hit_marks::HitMark,
     /// SetCharacterState 140b8b6c0: m_knockBackPower (packet pos.y, offset 28) and
     /// m_punchType (header byte 1), read when this avatar punches someone.
     pub knockback_power: f32,
@@ -1543,6 +1545,7 @@ impl Player {
                         // 140515902: 700 px/s along the current motion for 250 ms, then stop.
                         if self.clock_ms.saturating_sub(tick) < DASH_MS {
                             self.velocity[0] = if self.velocity[0] < 0. { -DASH_SPEED } else { DASH_SPEED };
+                            crate::hit_marks::dash(self);
                         } else {
                             self.dash = DoubleTap::default();
                             self.velocity[0] = 0.;
@@ -1761,6 +1764,7 @@ impl Player {
         crate::area_items::after(self, &dance, dt);
         crate::state_looks::after_pose(self, dt);
         crate::special_deaths::update(self, self.pose.clock, dt);
+        crate::hit_marks::update(self, dt);
         let mut flashes = self.flashes;
         flashes.update(self, self.jump_wings & 0x400_0000 != 0, dt);
         self.flashes = flashes;
