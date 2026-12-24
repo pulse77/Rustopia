@@ -57,6 +57,8 @@ mod render;
 mod runtime;
 mod save;
 mod avatar_details;
+mod hit_marks;
+mod step_emitters;
 mod guide_popups;
 mod seat_details;
 mod trade_motion;

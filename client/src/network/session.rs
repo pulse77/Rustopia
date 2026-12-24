@@ -2241,7 +2241,13 @@ impl Session {
                         player.extra.challenge_flags = [0; 2];
                     }
                     b"OnChangePureBeingMode" => player.extra.pure_being = variant_u32(&slots[1]) as u8,
-                    b"OnHitVFX" => player.extra.hit_effect_item = variant_u32(&slots[1]) as i32,
+                    b"OnHitVFX" => {
+                        let by = variant_u32(&slots[1]) as i32;
+                        let item = self.items.as_ref().and_then(|db| db.records.get(usize::try_from(by).ok()?));
+                        let other = item.map_or(0, |item| item.modern_fields().other_player_hit_particle);
+                        player.extra.hit_effect_item = by;
+                        player.extra.hit_mark = crate::hit_marks::HitMark::new(by, other);
+                    }
                     // The 0xd1 paintball particle and the paint animation of items with a
                     // render file are not drawn; the sound gate is native.
                     b"OnPaintTile" | b"OnTileBePaintballed" => {
@@ -3164,6 +3170,9 @@ impl Session {
             }
             crate::hazards::process_center_tile(world, items, player, now, &mut self.tile_sounds);
             self.step_effects.update(world, items, player, now, &mut self.avatars.effects.native);
+            for emit in self.step_effects.emitters.update(world, player) {
+                self.avatars.v2.add(emit);
+            }
             if let Some([x, y]) = player.contact_death.take() {
                 if let Ok(index) = crate::interaction::index(world, [x, y]) {
                     crate::body_effects::touched_deadly(player, [x, y], world.tiles[index].foreground);
