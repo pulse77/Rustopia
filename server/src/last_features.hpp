@@ -41,8 +41,8 @@ inline std::string self_lines(const Session& s) {
     if(!owned.empty()) d+="add_textbox|`oWorlds owned :"+owned+"``|left|\n"; // GetWorldsLockedByThisID, from the worlds seen so far
     d+=supporter::status_line(s);
     if(world_lock()) d+=std::string("add_textbox|`oYou are standing on the note \"")+music_key(tile)+"\".``|left|\n";
-    char hours[32]; std::snprintf(hours,sizeof hours,"%.2f",double(seasonal::stat(s,seasonal::play_seconds))/3600);
-    const auto first=int64_t(seasonal::stat(s,seasonal::first_day));
+    char hours[32]; std::snprintf(hours,sizeof hours,"%.2f",double(seasonal::get_stat(s,seasonal::play_seconds))/3600);
+    const auto first=int64_t(seasonal::get_stat(s,seasonal::first_day));
     d+=std::string("add_textbox|`oTotal time played is `w")+hours+"`` hours.  This account was created `w"
         +n(first?std::max<int64_t>(0,side::wall_day()-first):int64_t(0))+"`` days ago.``|left|\n";
     return d;

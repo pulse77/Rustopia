@@ -2,7 +2,7 @@
 // Synthetic loopback identity/session state for the isolated private fixture only.
 // This is NOT a recovered production service and must never accept real accounts.
 #pragma once
-#include <windows.h>
+#include "platform.hpp"
 #include <atomic>
 #include <cctype>
 #include <cstdio>
@@ -47,7 +47,7 @@ static std::atomic<bool>& mock_auth_suppress_confirmation() { static std::atomic
 static std::atomic<bool>& mock_auth_confirm_mismatch() { static std::atomic<bool> value{false}; return value; }
 static std::atomic<unsigned long long>& mock_auth_counter() { static std::atomic<unsigned long long> value{0}; return value; }
 
-static unsigned long long mock_auth_now_ms() { return GetTickCount64(); }
+static unsigned long long mock_auth_now_ms() { return platform::ticks_ms(); }
 
 static std::string mock_auth_escape(const std::string& value) {
     std::string out;
@@ -170,7 +170,7 @@ static std::string mock_auth_handle(const std::string& method, const std::string
     }
     if (path == base + "/login") {
         const auto delay = mock_auth_delay_ms().load();
-        if (delay) Sleep(static_cast<DWORD>(std::min<unsigned long long>(delay, 5000)));
+        if (delay) platform::sleep_ms(std::min<unsigned long long>(delay, 5000));
         if (mock_auth_maintenance().load()) {
             return mock_auth_result("maintenance", "Authentication service maintenance. Try again later.", "maintenance");
         }

@@ -1,10 +1,27 @@
-# Windows private server
+# Private server
 
-This standalone C++17 server runs the private 5.63 protocol over ENet with CRC32 and range coding. It accepts both standard ENet datagrams and the native client's six-byte prefixed datagrams. It runs entirely on loopback. You can build it without the old listener, server binaries or decompiler output.
+This standalone C++17 server runs the private 5.63 protocol over ENet with CRC32 and range coding. It accepts both standard ENet datagrams and the native client's six-byte prefixed datagrams. It runs entirely on loopback, natively on Windows and Linux. Everything that differs between the two is in `src/platform.hpp`. You can build it without the old listener, server binaries or decompiler output.
 
 ## Start a game
 
-From the repository root with MinGW-w64, CMake and Ninja on PATH, run
+On Linux, with GCC or Clang, CMake and Ninja, run from the repository root
+
+```sh
+cmake -S server -B server/build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build server/build
+ctest --test-dir server/build --output-on-failure
+./server/build/growtopia-server --check-items
+./server/build/growtopia-server
+```
+
+Start the client in a second terminal.
+
+```sh
+./client/target/release/growtopia-rs --protocol 5.62 --server 127.0.0.1:17236 \
+  --assets ~/.local/share/Growtopia --items ~/.local/share/Growtopia/cache/items.dat
+```
+
+On Windows, with MinGW-w64, CMake and Ninja on PATH, run
 
 ```powershell
 cmake -S server -B server/build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -25,7 +42,7 @@ Select **TEST** for the example map. The first visitor owns its lock. Type anoth
 
 Guests keep inventory and permissions only for their connection. For a stable identity add `--auth-mode account --auth-server http://127.0.0.1:17237/mock-auth` to the client command. Use the synthetic accounts documented in the [client guide](../client/README.md#growid-registration-and-login). Anyone on the machine can use them. Sign in before placing a persistent lock. A disconnected guest cannot recover ownership. The separate registration dialog creates process-local accounts in memory. **Never enter real credentials or expose these services through a proxy.**
 
-Ctrl+C saves and stops. The default save directory is `%LOCALAPPDATA%\GrowtopiaRewrite\server`. Keep the entire directory together, including `next-id` which prevents guest ID reuse. The server takes an exclusive lock on the directory. TEST resets on restart. Autosave follows `GameServer::UpdateAutoSave`: every 600 s (the first run 300-900 s after start) the loaded worlds and the players in worlds are queued, then one world and one player are written every 800 ms; a world whose encoded data has not changed since its last write is skipped. Worlds also save when they unload and everything saves on clean shutdown. Mock accounts also save on disconnect. Replacements are atomic per file. A crash can lose up to about ten minutes of changes or split a trade across files.
+Ctrl+C saves and stops. The default save directory is `%LOCALAPPDATA%\GrowtopiaRewrite\server`, on Linux `~/.local/share/GrowtopiaRewrite/server` (or under `$XDG_DATA_HOME`). Keep the entire directory together, including `next-id` which prevents guest ID reuse. The server takes an exclusive lock on the directory. TEST resets on restart. Autosave follows `GameServer::UpdateAutoSave`: every 600 s (the first run 300-900 s after start) the loaded worlds and the players in worlds are queued, then one world and one player are written every 800 ms; a world whose encoded data has not changed since its last write is skipped. Worlds also save when they unload and everything saves on clean shutdown. Mock accounts also save on disconnect. Replacements are atomic per file. A crash can lose up to about ten minutes of changes or split a trade across files.
 
 | Option | Behavior |
 | --- | --- |

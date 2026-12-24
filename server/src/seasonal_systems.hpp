@@ -57,7 +57,7 @@ inline void after_edit(ENetPeer* peer,Session& s,const gameplay::Result& r) {
 inline bool join_filter(ENetPeer* peer,Session& s,const std::string& name) {
     // OnJoinRequest @0053c860 / MayEnterWorld @005f1b40.
     const int n=seasonal::blarney_number(name);
-    if(n && (seasonal::stat(s,seasonal::blarney)>>(n-1)&1) && !seasonal::blarney_challenge()) {
+    if(n && (seasonal::get_stat(s,seasonal::blarney)>>(n-1)&1) && !seasonal::blarney_challenge()) {
         say(peer,"`2You already kissed this Blarney Stone today!``");
         return false;
     }

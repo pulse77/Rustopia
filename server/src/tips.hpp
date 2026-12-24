@@ -31,10 +31,10 @@ inline constexpr Tip table[]={
     {surgery,"tut_wrench","Use your wrench on a player sitting in a `wHospital Bed`` to Perform Surgery on them!"},
     {worlds_rated,"tut_worlds","Type /rate to rate this world! You can rate any world with a category. Wrench your own World Lock to choose a category for your world!"}};
 
-inline bool seen(const Session& s,uint32_t flag) { return (uint32_t(supporter::stat(s,shown_stat))&flag)!=0; }
+inline bool seen(const Session& s,uint32_t flag) { return (uint32_t(supporter::get_stat(s,shown_stat))&flag)!=0; }
 inline bool first_time(Session& s,uint32_t flag) {
     if(seen(s,flag)) return false;
-    supporter::set_stat(s,shown_stat,supporter::stat(s,shown_stat)|int64_t(flag));
+    supporter::set_stat(s,shown_stat,supporter::get_stat(s,shown_stat)|int64_t(flag));
     return true;
 }
 inline void show(ENetPeer* peer,Session& s,uint32_t flag,int delay=1000) {
@@ -43,7 +43,7 @@ inline void show(ENetPeer* peer,Session& s,uint32_t flag,int delay=1000) {
         supporter::notify(peer,"`o"+std::string(t.text)+"``","audio/tip_start.wav","interface/tutorial/"+std::string(t.image)+".rttex",delay);
 }
 
-inline bool new_player(const Session& s) { return seasonal::stat(s,seasonal::play_seconds)<4320; }
+inline bool new_player(const Session& s) { return seasonal::get_stat(s,seasonal::play_seconds)<4320; }
 // OnRequestNewUserDialog @00612ec0.
 inline void new_user(ENetPeer* peer) {
     social::dialog(peer,"set_default_color|`o\nadd_label_with_icon|big|`wWelcome!``|left|18|\nadd_spacer|small|\n"

@@ -117,7 +117,7 @@ inline std::string video_list(int starting) {
 inline uint16_t trophy() {
     const auto* names=side::names_ref();
     if(!names) return 0;
-    const auto t=std::time(nullptr); std::tm local{}; localtime_s(&local,&t);
+    const auto t=std::time(nullptr); std::tm local=platform::local_time(t);
     const auto wanted="WOTD Trophy "+std::to_string(local.tm_year+1900);
     size_t best=0;
     for(size_t i=0;i<names->size();++i) if((*names)[i].rfind("WOTD Trophy ",0)==0 && (*names)[i].size()==16 && (*names)[i]<=wanted && (!best || (*names)[i]>(*names)[best])) best=i;

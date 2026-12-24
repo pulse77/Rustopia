@@ -12,6 +12,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <enet/enet.h>
+#include "platform.hpp"
 #include "protocol.hpp"
 
 // JSON strings map bytes to Latin-1 code points. raw_hex is the wire authority.
@@ -36,12 +37,12 @@ inline std::string hex(const unsigned char* p, size_t n) {
     return out;
 }
 inline std::string timestamp() {
-    SYSTEMTIME t; GetSystemTime(&t);
+    const auto [t,ms]=platform::now(true);
     std::ostringstream out;
-    out << std::setfill('0') << std::setw(4) << t.wYear << '-' << std::setw(2) << t.wMonth
-        << '-' << std::setw(2) << t.wDay << 'T' << std::setw(2) << t.wHour << ':'
-        << std::setw(2) << t.wMinute << ':' << std::setw(2) << t.wSecond << '.'
-        << std::setw(3) << t.wMilliseconds << 'Z';
+    out << std::setfill('0') << std::setw(4) << t.tm_year+1900 << '-' << std::setw(2) << t.tm_mon+1
+        << '-' << std::setw(2) << t.tm_mday << 'T' << std::setw(2) << t.tm_hour << ':'
+        << std::setw(2) << t.tm_min << ':' << std::setw(2) << t.tm_sec << '.'
+        << std::setw(3) << ms << 'Z';
     return out.str();
 }
 inline std::string number(float value) {

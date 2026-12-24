@@ -92,8 +92,7 @@ inline std::vector<std::string> welcome() {
     return lines;
 }
 inline std::tm local_date() {
-    const auto t=std::time(nullptr); std::tm out{};
-    localtime_s(&out,&t);
+    const auto t=std::time(nullptr); std::tm out=platform::local_time(t);
     return out;
 }
 

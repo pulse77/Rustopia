@@ -670,7 +670,7 @@ constexpr int last_tournament=13;
 inline void holiday_changed(bool on) {
     auto& st=state();
     if(on) {
-        const auto t=std::time(nullptr); std::tm local{}; localtime_s(&local,&t);
+        const auto t=std::time(nullptr); std::tm local=platform::local_time(t);
         st.id=local.tm_mon+1;
         return;
     }

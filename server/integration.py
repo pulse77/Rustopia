@@ -1,4 +1,4 @@
-"""Run isolated Windows server regressions against a compiled Rust test executable."""
+"""Run isolated server regressions against a compiled Rust test executable."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import json
@@ -11,6 +11,17 @@ import time
 import urllib.request
 
 
+EXE = ".exe" if os.name == "nt" else ""
+
+
+def app_data():
+    """The folder that holds the installed Growtopia, by the server's own rule."""
+    if os.name == "nt":
+        return Path(os.environ["LOCALAPPDATA"])
+    data = os.environ.get("XDG_DATA_HOME", "")
+    return Path(data) if data.startswith("/") else Path.home() / ".local/share"
+
+
 def run(server, client, root, case):
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp:
         udp.bind(("127.0.0.1", 0))
@@ -20,7 +31,7 @@ def run(server, client, root, case):
         http = tcp.getsockname()[1]
     logs = root / case
     env = dict(os.environ, GT_FIXTURE_PORT=str(port),
-               GT_FIXTURE_ITEMS=str(Path(os.environ["LOCALAPPDATA"]) / "Growtopia/cache/items.dat"))
+               GT_FIXTURE_ITEMS=str(app_data() / "Growtopia/cache/items.dat"))
     if case.startswith("revised_server_"):
         env["GT_NATIVE_ENET"] = "1"
     else:
@@ -49,7 +60,7 @@ def run(server, client, root, case):
                 url = f"http://127.0.0.1:{http}/mock-auth/login"
                 with urllib.request.urlopen(url, b"username=test1&password=testpass", timeout=3) as response:
                     token = json.load(response)["token"]
-                subprocess.run([server.with_name("account-probe.exe"), str(port), case.split("_")[1]],
+                subprocess.run([server.with_name("account-probe" + EXE), str(port), case.split("_")[1]],
                                input=token + "\n", text=True, check=True, timeout=15)
                 print(f"{case} passed", flush=True)
                 return
@@ -85,7 +96,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("client", type=Path)
     parser.add_argument("--server", type=Path,
-                        default=Path(__file__).parent / "build/growtopia-server.exe")
+                        default=Path(__file__).parent / f"build/growtopia-server{EXE}")
     parser.add_argument("--case", action="append")
     parser.add_argument("--jobs", type=int, default=4,
                         help="cases run at once; each has its own server, ports and data")

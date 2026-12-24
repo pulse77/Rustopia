@@ -35,7 +35,7 @@ inline bool is(int id) { return holidays::legacy==id; }
 // Numbers from 1000 are this server's own.
 enum Stat : uint16_t { blarney=0x6a, pineapples_today=0x75, pineapples_now=0x76, rarity_given=0x8b, valhowla_bits=0x8c,
                        maintenance_day=1000, first_day=1001, play_seconds=1002, anniversary_gift=1003, played_today=1004 };
-inline uint32_t stat(const Session& s,uint16_t id) { const auto f=s.progress.stats.find(id); return f==s.progress.stats.end()?0:f->second; }
+inline uint32_t get_stat(const Session& s,uint16_t id) { const auto f=s.progress.stats.find(id); return f==s.progress.stats.end()?0:f->second; }
 inline void set_stat(Session& s,uint16_t id,uint32_t value) { if(value) s.progress.stats[id]=value; else s.progress.stats.erase(id); }
 
 inline void credit(Session& s,uint8_t id,int64_t n,bool max) {
@@ -160,7 +160,7 @@ inline void kiss(ENetPeer* peer,Session& s) {
     if(!is(stpatricks) || !n) return;
     crafting::score(peer,s,9,n+9);
     adventure::reset_checkpoint(peer,s);
-    const auto before=stat(s,blarney), bit=1u<<(n-1);
+    const auto before=get_stat(s,blarney), bit=1u<<(n-1);
     if(!(before&bit)) {
         set_stat(s,blarney,before|bit);
         const auto prize=blarney_item();
