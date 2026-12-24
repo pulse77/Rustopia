@@ -98,9 +98,9 @@ const PARTICLE: [Field; 47] = [
     ("orbitStart", Number, &[0.]),
     // Where the particle is within its emission; only read by other names.
     ("particleIndex", Whole, &[0.]),
+    ("useTargetDir", Flag, &[0.]),
     // Named by files or by the original's list, without an effect here.
     ("posOffset", Number, &[0., 0.]),
-    ("useTargetDir", Flag, &[0.]),
     ("inScreenSpace", Flag, &[0.]),
     ("destroyOnCollision", Flag, &[0.]),
 ];
@@ -325,6 +325,8 @@ pub struct Context {
     pub scale: [f32; 2],
     pub left: bool,
     pub target: [f32; 2],
+    /// `mTargetDir`: one long towards the target, for shots; nothing else has one.
+    pub aim: [f32; 2],
     /// Where the hand holds something, and the arm's angle on the screen.
     pub hand: ([f32; 2], f32),
     pub hand_active: bool,
@@ -346,6 +348,7 @@ impl Default for Context {
             scale: [1.; 2],
             left: false,
             target: [0.; 2],
+            aim: [0.; 2],
             hand: ([0.; 2], 0.),
             hand_active: false,
             punches: 0,
@@ -629,6 +632,10 @@ impl Systems {
         let list = nodes.into_iter().map(|n| definition(n, &sheets)).collect::<Result<_, _>>()?;
         Ok(Self { list, sheets })
     }
+    /// The sheets of its sprites.
+    pub fn files(&self) -> impl Iterator<Item = &str> {
+        self.sheets.iter().map(|s| &*s.file)
+    }
     pub fn find(&self, name: &str) -> Option<usize> {
         self.list.iter().position(|s| s.name == name.trim())
     }
@@ -887,6 +894,12 @@ impl Systems {
             // An owner facing left has its angle measured the other way round.
             let by = context.angle + if context.left { 180. } else { 0. };
             vars.set("initialVelocity", &turned(vars.pair("initialVelocity"), by));
+        }
+        if vars.on("useTargetDir") {
+            // The original multiplies by the life time as well.
+            let [x, y] = vars.pair("initialVelocity");
+            let speed = x.hypot(y) * vars.get("lifeTime");
+            vars.set("initialVelocity", &context.aim.map(|v| v * speed));
         }
         let offset = vars.pair("offset");
         let offset = [offset[0] * context.scale[0], offset[1] * context.scale[1]];

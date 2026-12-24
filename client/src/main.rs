@@ -23,6 +23,7 @@ mod door_collision_tests;
 mod dropped_items;
 mod dungeon;
 mod dungeon_physics;
+mod dungeon_shots;
 mod dungeon_view;
 mod emoticons;
 mod emotes;

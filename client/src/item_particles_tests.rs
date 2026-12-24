@@ -348,3 +348,12 @@ fn the_installed_files_are_understood() {
     }
     assert!(count > 900, "{count} systems");
 }
+
+#[test]
+fn a_shot_flies_towards_its_target() {
+    let systems = particle(
+        r#"<Set name="initialVelocity">30,40</Set><Set name="lifeTime">3</Set><Set name="useTargetDir">true</Set>"#,
+    );
+    let context = Context { aim: [0., -1.], ..owner() };
+    close(born(&systems, &birth(0, 0), &context).vars.pair("initialVelocity"), [0., -150.]);
+}

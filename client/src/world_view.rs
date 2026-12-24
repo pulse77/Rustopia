@@ -1853,6 +1853,7 @@ impl WorldRenderer {
             .chain(crate::particles::ASSETS)
             .chain(crate::npcs::ASSETS)
             .chain(crate::npc_renderers::sheets())
+            .chain(crate::dungeon_shots::sheets())
         {
             if self.textures.contains_key(name) {
                 continue;

@@ -42,6 +42,8 @@ fn a_file_becomes_a_look() {
     assert_eq!((name.as_str(), look.start, look.size), ("Rat", 1, Some([20., 30.])));
     assert!(look.solid && look.must_kill && !look.attached && look.boss.is_none());
     assert_eq!(look.pieces, Some(4));
+    // Its type is a wall's; the file does not say what it meets, so no shot does.
+    assert_eq!((look.kind, look.meets), (2, 0));
     // A file outside the game is not a sprite, and no rule draws it.
     assert_eq!(look.sprites.len(), 1);
     assert_eq!(look.rules[0].len(), 2);
