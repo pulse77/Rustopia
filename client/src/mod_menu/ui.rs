@@ -101,6 +101,8 @@ pub enum Cmd {
     ResetPhysics,
     CycleFarmMode,
     ClearFarmArea,
+    FarmSelected,
+    FarmAnySelected,
     Record,
     Play,
     SaveRecording,

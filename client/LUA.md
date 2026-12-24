@@ -56,7 +56,7 @@ Tiles count from 0,0 in the top left corner. `false` from `world.punch`, `world.
 | `dialog` | `set` `check` `click` `submit` `close` | `current` `wait` |
 | `trade` | `start` `offer` `remove` `accept` `lock` `cancel` | `state` |
 | `net` | `send_text` `send_raw` `send_packet` `inject` | `status` |
-| `mods` | `set` `set_value` `farm_area` `clear_farm` `add_waypoint` `remove_waypoint` `recorder` | `get` `waypoints` |
+| `mods` | `set` `set_value` `farm_area` `farm_cycle` `clear_farm` `add_waypoint` `remove_waypoint` `recorder` | `get` `farm_status` `waypoints` |
 | `items` | | `get` `find` |
 | `script` | | `log` `error` `wait` `wait_for` `spawn` `on` `storage` |
 
@@ -88,11 +88,25 @@ A new scripts folder gets these ([source](src/mod_menu/lua/examples)):
 | `example_break_area` | Breaks the blocks beside the player |
 | `example_place_and_break` | Places and breaks the selected block ten times |
 | `example_harvest` | Harvests every ready tree |
+| `example_farm_cycle` | Farms the selected block around the player with the full cycle |
 | `example_collect_drops` | Walks to every dropped item |
 | `example_auto_reply` | Answers `!ping`, counting the answers in storage |
 | `example_count_blocks` | Lists the most common blocks (any server) |
 | `example_chat_log` | Logs chat and players (any server) |
 | `example_packet_log` | Logs packets (any server) |
+
+## Farming
+
+`mods.farm_cycle(x1, y1, x2, y2, item, keep_seeds)` sets up the full cycle in an area and
+`mods.set("AutoFarm", true)` starts it. The client then harvests, collects, places, breaks and
+replants by itself, also while the script waits. `mods.farm_status()` tells what it is doing or
+waiting for, and the totals. See [README.md](README.md#admin-menu-mod-menu) for its rules.
+
+```lua
+local x, y = player.tile()
+mods.farm_cycle(x - 5, y, x + 5, y, items.find("Dirt")[1].id, 10)
+mods.set("AutoFarm", true)
+```
 
 ## Limits
 

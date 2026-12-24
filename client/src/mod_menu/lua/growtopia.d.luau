@@ -36,6 +36,10 @@ type Offer = { items: { { item: number, amount: number } }, locked: boolean, acc
 type Trade = { partner: number, name: string, mine: Offer, theirs: Offer }
 type Packet = { type: number?, subtype: number?, value: number?, x: number?, y: number?, tile_x: number?, tile_y: number?, reliable: boolean? }
 type Waypoint = { name: string, tile_x: number, tile_y: number }
+type FarmStatus = {
+	area: { number }?, mode: string, status: string, crop: number?,
+	harvested: number, broken: number, planted: number, collected: number,
+}
 type NetStatus = { connected: boolean, state: string? }
 
 -- Pauses this task and returns the seconds that passed. Without a number it waits one frame.
@@ -166,8 +170,14 @@ declare mods: {
 	get: () -> any,
 	set: (name: string, on: boolean) -> (boolean?, string?),
 	set_value: (name: string, value: number) -> (boolean?, string?),
-	-- mode is "Break", "Place" or "Plant". Turn farming on with mods.set("AutoFarm", true).
+	-- mode is "Break", "Place", "Plant" or "Cycle". Turn farming on with mods.set("AutoFarm", true).
 	farm_area: (x1: number, y1: number, x2: number, y2: number, mode: string?) -> (boolean?, string?),
+	-- The full cycle: harvest, collect, place, break, replant and wait, by itself. item is the
+	-- block or its seed; without it the choice in the menu stays, else the selected item is
+	-- used. keep_seeds are planted only when nothing is left growing.
+	-- Turn it on with mods.set("AutoFarm", true).
+	farm_cycle: (x1: number, y1: number, x2: number, y2: number, item: number?, keep_seeds: number?) -> (boolean?, string?),
+	farm_status: () -> (FarmStatus?, string?),
 	clear_farm: () -> (boolean?, string?),
 	waypoints: () -> { Waypoint }?,
 	add_waypoint: (name: string) -> (boolean?, string?),
