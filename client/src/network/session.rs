@@ -2039,8 +2039,7 @@ impl Session {
             // 5.43 NetAvatar::OnAvatarBePaintBalled 140b78e90 (5.63 14050c4c0): the shooter
             // (slot 2) must exist. The skin takes GetPaintballColor(item) for 60 s, the thwoop
             // shares the avatar audio gate, and a Paintball Marker shooter (punch type 115)
-            // swings at the target (PaintBallMarkerFakePunch 140a4f520). Emitter 0xd1 is
-            // not drawn.
+            // swings at the target (PaintBallMarkerFakePunch 140a4f520).
             let shooter = variant_u32(&slots[2]) as i32;
             if !self.avatars.actors.contains_key(&shooter) {
                 return Ok(());
@@ -2057,6 +2056,8 @@ impl Session {
             if shooter.extra.punch_type == 115 {
                 shooter.pose.interact(target, false);
             }
+            let ball = crate::hand_emitters::paintball(shooter.center_point(), target, variant_u32(&slots[1]));
+            self.avatars.v2.add(ball);
             return Ok(());
         }
         if self.profile.modern() {
@@ -2242,8 +2243,8 @@ impl Session {
                     }
                     b"OnChangePureBeingMode" => player.extra.pure_being = variant_u32(&slots[1]) as u8,
                     b"OnHitVFX" => player.extra.hit_effect_item = variant_u32(&slots[1]) as i32,
-                    // The 0xd1 paintball particle and the paint animation of items with a
-                    // render file are not drawn; the sound gate is native.
+                    // The paint animation of items with a render file is not drawn; the sound
+                    // gate is native.
                     b"OnPaintTile" | b"OnTileBePaintballed" => {
                         let slot = if name.as_slice() == b"OnPaintTile" { 3 } else { 2 };
                         let index = variant_u32(&slots[slot]) as usize;
@@ -2255,6 +2256,12 @@ impl Session {
                         if on_map && slot == 2 {
                             let width = self.world.as_ref().map_or(0, |w| w.width as usize);
                             crate::weapon_feedback::paint_punch(player, index, width);
+                            if width > 0 {
+                                let tile = [index % width, index / width].map(|v| v as f32 * 32. + 16.);
+                                let item = variant_u32(&slots[1]);
+                                let ball = crate::hand_emitters::paintball(player.center_point(), tile, item);
+                                player.v2.emit(ball);
+                            }
                         }
                     }
                     b"OnSetClothing" => {
@@ -2923,6 +2930,11 @@ impl Session {
         }
         let Some(player) = self.avatars.actors.get(&net_id) else { return };
         let (by, from) = (crate::weapon_feedback::Hitter::of(player), player.position);
+        if !broken {
+            for emit in crate::hand_emitters::hit(player, struck.at) {
+                self.avatars.v2.add(emit);
+            }
+        }
         if let Some(file) = self.avatars.effects.emit_hit(&by, struck, broken) {
             self.play_at(file, from);
         }

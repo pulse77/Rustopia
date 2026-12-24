@@ -197,6 +197,7 @@ pub fn sound(
     // Items with a sound of their own.
     let speaker = match kind {
         137 | 141 | 144 | 208 | 213 | 218 | 222 | 226 | 227 | 229 | 231 | 234 => Some(worn[HAND]),
+        crate::hand_emitters::OWN_CLASS if worn[HAND] == crate::hand_emitters::MEKLETH => Some(worn[HAND]),
         114 if worn[HAND] == 0x1f42 => Some(worn[HAND]),
         139 | 140 | 225 | 232 => Some(worn[SHOES]),
         200 => Some(0x2a86),
@@ -506,6 +507,10 @@ pub fn pose(player: &mut Player, rand: &mut Rand, dt: f32) -> bool {
             }
         }
         152 => turn(None, Some((-244., 860.))),
+        // 5.43 `MeklethRenderObject::UpdatePunch` 14081bdf0.
+        crate::hand_emitters::OWN_CLASS if worn[HAND] == crate::hand_emitters::MEKLETH => {
+            turn(Some((0., 1200.)), Some((-250., 1200.)));
+        }
         167 | 174 | 200 => spin(&mut player.pose.angles[1], dt),
         169 => {
             turn(Some((0., 900.)), None);

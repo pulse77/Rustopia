@@ -80,6 +80,8 @@ fn every_family_sends_its_own_emitters() {
         (201, (HAT, 0), vec![0x2f3, 0x2f3, 0x2f3, 0x2f5]),
         (221, (HAT, 0), vec![0x360, 0x35c, 0x361]),
         (227, (HAT, 0), vec![0x387, 0x385, 0x386]),
+        (237, (HAND, crate::hand_emitters::MEKLETH), vec![0x4dc]),
+        (237, (HAT, 0), vec![]),
         // These have none.
         (0, (HAT, 0), vec![]),
         (3, (HAT, 0), vec![]),

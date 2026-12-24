@@ -25,6 +25,7 @@ mod emoticons;
 mod emotes;
 mod fish_tank;
 mod hand_classes;
+mod hand_emitters;
 mod avatar_styles;
 mod body_effects;
 mod custom_items;

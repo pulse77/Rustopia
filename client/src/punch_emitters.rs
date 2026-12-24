@@ -783,6 +783,10 @@ fn special(p: &mut Punch, kind: u8, items: &ItemDatabase) {
             let at = step(from, bearing(from, target), 24.);
             p.out.push(Emit { angle, target, offset: [0., 8.], ..Emit::new(0x3cd, at) });
         }
+        crate::hand_emitters::OWN_CLASS if hand == crate::hand_emitters::MEKLETH => {
+            let emit = crate::hand_emitters::mekleth(p.player, p.target, p.state.count, p.rand);
+            p.out.push(emit);
+        }
         _ => {}
     }
 }
