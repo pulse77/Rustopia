@@ -47,6 +47,9 @@ fn rows_are_well_formed() {
 
 #[test]
 fn every_row_runs_under_its_condition_and_not_for_other_items() {
+    /// The eight states take 0.168 s, which divides none of the intervals of the rows. With
+    /// 0.02 s the ticks of 0.8 s all fell into the same state.
+    const STEP: f32 = 0.021;
     for row in ROWS {
         for &id in row.items {
             let mut body = wearing(row.slot, id);
@@ -59,7 +62,7 @@ fn every_row_runs_under_its_condition_and_not_for_other_items() {
             let mut state = emitters();
             // Comes back to life and rests for six seconds.
             state.respawn();
-            let mut found = (0..300).any(|_| state.ask(&body, 0.02).iter().any(|a| a.emit.kind == row.kind));
+            let mut found = (0..300).any(|_| state.ask(&body, STEP).iter().any(|a| a.emit.kind == row.kind));
             // Stands, walks, dances, punches, jumps up, falls and lands on another block.
             for step in 0..1200 {
                 let m = &mut body.wearer.motion;
@@ -75,8 +78,8 @@ fn every_row_runs_under_its_condition_and_not_for_other_items() {
                     state.jump();
                 }
                 body.wearer.feet[0] = FEET[0] + (step / 8 % 2 * 32) as f32;
-                // Not a multiple of the ticks, so that each of them meets every state.
-                found |= state.ask(&body, 0.02).iter().any(|a| a.emit.kind == row.kind);
+                // `STEP` does not divide the ticks, so that each of them meets every state.
+                found |= state.ask(&body, STEP).iter().any(|a| a.emit.kind == row.kind);
             }
             assert!(found, "{id} {:#x}", row.kind);
         }

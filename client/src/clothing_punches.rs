@@ -59,8 +59,6 @@ pub fn voice(kind: u8, looks: &[u16; 9]) -> Option<Voice> {
 pub struct State {
     /// `m_punchCount`.
     count: i32,
-    /// The time of the running punch at the last update.
-    elapsed: Option<f32>,
     /// `cardId` of the Rabbit Top Hat.
     card: i32,
     /// Old Mate Ricky punches with one hand and then with the other.
@@ -73,11 +71,11 @@ pub struct State {
 /// One frame of a player. A held emitter that is not asked for again stops, as `OnPunchStop`
 /// and `SwitchOffClothingParticles` make it.
 pub fn update(player: &mut Player) {
-    let punch = player.pose.interaction.as_ref().filter(|a| !a.build && a.begun);
-    let punch = punch.map(|a| (a.weapon.kind, a.target, a.elapsed));
-    let before = std::mem::replace(&mut player.clothing_punches.elapsed, punch.map(|p| p.2));
-    let Some((kind, target, elapsed)) = punch else { return };
-    let begins = before.is_none_or(|before| elapsed < before);
+    let punch = player.pose.interaction.as_mut().filter(|a| !a.build && a.begun);
+    let Some(action) = punch else { return };
+    let (kind, target) = (action.weapon.kind, action.target);
+    // Not by its time: one punch can follow another before that has moved on.
+    let begins = !std::mem::replace(&mut action.announced, true);
     if begins {
         let state = &mut player.clothing_punches;
         state.count = state.count.wrapping_add(1) & i32::MAX;

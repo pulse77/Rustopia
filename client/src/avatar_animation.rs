@@ -124,6 +124,8 @@ pub struct HandAction {
     pub emit_clock: f32,
     /// Set once the punch has begun, by `weapon_punch::begin`.
     pub begun: bool,
+    /// Set once `clothing_punches` has seen the punch.
+    pub announced: bool,
     pub weapon: crate::weapon_punch::Weapon,
 }
 
@@ -192,6 +194,7 @@ impl PlayerAnimation {
             scale: [0.01; 2],
             emit_clock: 0.,
             begun: false,
+            announced: false,
             weapon: Default::default(),
         });
     }
