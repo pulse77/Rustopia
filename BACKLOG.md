@@ -1,7 +1,8 @@
 
 ### Next steps
-- Autofarm: full farming cycle (break -> collect drops -> replant) running by itself. Auto-harvest and single-mode auto-farm (Break, Place, Plant) already exist.
-- Fix audio: music and sound effects don't seem to work.
+- Autofarm: try the full cycle ("Cycle" farm mode, F1 menu and Lua) in a real world. So far it has only run in a simulated one. Backgrounds and special blocks can't be farmed.
+- Effects: compare the newer effects (ParticleV2) with the running 5.63 game: size, blending and timing.
+- Audio: a normal launch has sound again since 2026-12-24 (title music checked). Check sound effects inside a world.
 - Optimize FPS.
 - Clean up the codebase: simplify and reuse code. If something has no real design reason to be the way it is, clean it up. Leave code alone where it deliberately mimics the original client's live behavior.
   - Clothing is spread over many overlapping files in `client/src` (`clothing_*.rs`, `*_classes.rs`, `look_changes.rs`, `more_clothes.rs`, `custom_items.rs`). Group them in one folder with clear names.

@@ -10,15 +10,10 @@ you find one, and delete it when it is fixed.
   because the project owner prefers it. The 5.63 client has different interfaces for them (the
   inventory's favourites tab and search filter, for example). That is a known difference, not a bug:
   do not port them now. Moving to the newer ones may be looked at later.
-- **Set aside for now, fairly high priority later:** finder items (magic compass and the like),
-  dungeons, and projectiles with ghost catching (NPC shots, pet shots, capturing ghosts).
 - **Future work, low priority:** the Seed Diary, card battles, pet battles, and items that very few
   players use. Everyday gameplay comes first. What already works of these stays in.
 - **Skipped for now:** the mailbox, music, build grids, weather backgrounds and ad placement.
-- **Parked:** the newer effects system, ParticleV2 ([parked-particle-v2.md](parked-particle-v2.md)),
-  and pets with their own drawing code ([parked-pets.md](parked-pets.md)). ParticleV2 is the largest
-  visible gap: many newer weapons, clothes and blocks have no effect without it. Still to be decided:
-  whether to build it.
+- **Parked:** pets with their own drawing code ([parked-pets.md](parked-pets.md)).
 - **Needs the original running next to ours:** about 170 `partial` rows of
   [coverage-status.tsv](coverage/coverage-status.tsv), mostly exact looks and timing.
 - **Still to be decided:** whether to merge the iPhone touch branch, `codex/ios-playability`.
@@ -31,6 +26,23 @@ you find one, and delete it when it is fixed.
   bubbles without "player_chat=", so the four-row limit does not apply there.
 
 ## Open gaps
+
+- **Newer effects, ParticleV2** (`particle_v2/`, [parked-particle-v2.md](parked-particle-v2.md)): built
+  on 2026-12-24 with a table of 1,817 of the 1,818 kinds, generated from 5.63. All kinds were drawn
+  with the original's sheets in a test; 69 of them point at cells that are empty in the shipped game.
+  The entries below say which items use them. All of it has unit tests only and was never compared
+  with the running original, which 2.994 cannot show. Missing: kinds that draw an item's picture
+  (0x7d, 0xde, 0xe0) or a second avatar (0x1dd), the older particles 168 and 303 that 0xd2 and 0xfe
+  add, avatar shadows and drawing fixed to the screen.
+- **Dungeons** ([dungeons-and-finders.md](dungeons-and-finders.md)): live dungeon worlds (terraform 25,
+  server protocol 217 and up) with snapshots, prediction, monsters, punch, shots, panels and the party
+  panel. Packet layouts, gates and physics constants were read in 5.63; collisions, hit stages and
+  interpolation in 5.43 only. Missing: the start window with leaderboard and challenges, the arm aim
+  of shots the server fires, particle systems of `NPCRenderers`. The older PvE rooms need protocol
+  999999 and never run. Our server has no dungeons (server note): unit tests only.
+- **Finder items** (`finders.rs`): the Magic Magnet (8304) shows the item it follows on its icon. 5.63
+  draws nothing else and sends nothing. The other finder items have no code of their own in the
+  5.43 client, so the server probably decides what they do.
 
 - **Login rules and captchas** (`login_prompts.rs`): the rules dialog, the typed captcha and the
   slider puzzle are shown, and only the player's own mouse can answer them; the control interface
@@ -84,8 +96,10 @@ you find one, and delete it when it is fixed.
 - **Running blocks** (`tile_machines.rs`): bubble and smoke machines were seen working in the Rust
   client; incense, the laser light's frames and the storm cloud's flicker and fade have unit tests
   only. Read in 5.43 only: the on-flag conditions, the incense chance and side range, and when a
-  cloud's clock resets. Missing: the Laser Light's beam, Gavle Goat, Firewood Cradle, Green Fountain
-  and the other blocks whose particles need ParticleV2; the Electrical Power Cube's timer. Server
+  cloud's clock resets. The Laser Light's
+  beam, Gavle Goat, Firewood Cradle, Green Fountain, Power Cube, Stage Fog, containment fields and
+  others are in `tile_emitters.rs`; blocks described by XML files are in `tile_files.rs` (how they run
+  is 5.43 only). Those have unit tests only. Server
   note: our server ignores the placing of a Storm Cloud (7202, item action 126) without a message.
 - **Auction search and buttons** (`auction_page.rs`): the search page, the "Find Auction" button and
   the auction world's side panel. Checked in 5.63: the texts for search, start, close and bid, the
@@ -103,7 +117,7 @@ you find one, and delete it when it is fixed.
   lines and tutorial arrows were read in 5.63 and have unit tests only; our server sends none of
   them. Arrows also point at items, blocks, drops, wrenches and empty tiles (`small_gaps.rs`).
   Missing: surgery buttons as arrow targets, the "nothing nearby" messages, closing the chat on
-  `OnShowDialogMessage`. Read, not ported: `OnPartyUIUpdate` (health bars of a dungeon party). Read in 5.43
+  `OnShowDialogMessage`.  Read in 5.43
   only or assumed: arrow target codes and picture, NPC fade order.
 - **Items that act on others, and dances** (`area_items.rs`): Conquest's Helm, Howling Pineapple Crown,
   Royal Mean Machine, both marching batons, the instruments' dances, the maracas, loud items' waves,
@@ -114,15 +128,15 @@ you find one, and delete it when it is fixed.
   player has unit tests only.
 - **Deaths and what they leave behind** (`special_deaths.rs`): the angel, ghost, bats, flames and spirits,
   the gauntlets' and Radiant Doomstaff's deaths, the Phoenix Crown's return, and the double-jump sounds
-  of 7582 and 7734. Until 2026-12-22 no death left anything. Missing: ParticleV2 bursts (gauntlets, hat
-  5278, hand 7392, doomstaff sparks, wing feathers) and the gauntlet's feet easing back. Read in 5.43
+  of 7582 and 7734. Until 2026-12-22 no death left anything. Missing: the
+  gauntlet's feet easing back, the doomstaff's running sparks and the wing feathers. Read in 5.43
   only: that a jump or punch packet revives a dead player.
   Seen in the Rust client: the angel, phoenix, bats, gauntlet 6874, doomstaff, hoverboard 8834, spirit 9008.
 - **Thrown and held items, after-images** (`thrown_items.rs`): the shots of punch types 82, 83 and 100,
   resting balls and yo-yos, carrying an egg, wing-beating arms (7350, 9742), Superstar Shades, Angelic
   Aura, UV Aura, Ring of Water. Our server uses none of the three punch types, so those have unit tests
-  only. Missing: the Junk Cannon's shot and the shades' sparkles (ParticleV2), and the glow of state bit
-  25. Approximate: UV Aura's timing and the shaking coloured copies.
+  only. Missing: the glow of state bit 25, Radiant Doom Staff's two emitters and part of
+  the hand items with their own class (`hand_emitters.rs`, `own_punches.rs`). Approximate: UV Aura's timing and the shaking coloured copies.
 - **Clothes that change by themselves** (`look_changes.rs`): rainbow items, face items that hide on some
   expressions, motorcycle riders' legs, Neon Gum, Winterfest crowns and other server-given looks,
   flashing wings (12638, 14004, 14006), Galaxy Skin, Mage's Orb and pulsing items. Missing: Galaxy Skin's
@@ -134,7 +148,7 @@ you find one, and delete it when it is fixed.
   Leopard Tail. The arm poses for cars, horses, boards, big guns and the like were recorded by running
   the 5.63 code. Read in 5.43 only: the robot's 900 ms change, most change sounds, the fox crystals'
   return, when the box shows, the ship's rear hull and lift, and which item wins when two set the arms.
-  Missing: the ParticleV2 puffs and trails and the Enlightenment and Gatotkaca sets. Assumed: horse 8356's idle pose. Server note: most changes need state bits our server was not
+  Puffs and trails of most changed clothes run through `class_emitters.rs`. Missing: the Gatotkaca set. Assumed: horse 8356's idle pose. Server note: most changes need state bits our server was not
   checked for, so they have unit tests only.
 - **Daily Reward and hidden menus** (`daily_reward.rs`): the reward screen, its countdown and what the
   claim and reset buttons send were read in 5.63, as was the tutorial mode of `OnHideMenusRequest`.
@@ -144,16 +158,14 @@ you find one, and delete it when it is fixed.
   is a guess. Server note: our server sends none of these calls, so there are unit tests only.
 - **Special blocks** (`tile_extras_view.rs`): the Haunted Portrait, Doppelganger Projector, Demon
   Crystal and Undersea Mine were seen in the Rust client; the trap walls, playing cards, hidden block,
-  guild emblem, silkworm tile and Vampire Bed lid have unit tests only. Missing: the block-hit and
-  most block-break effects, the projector's sparkle and item 10682 (ParticleV2), the boom box's
-  choice of the nearest music, and the Winterfest Calendar's ripe frame. Read in 5.43 only: the card
+  guild emblem, silkworm tile and Vampire Bed lid have unit tests only. Missing: the boom box's choice of the nearest music, and the Winterfest Calendar's ripe frame. Read in 5.43 only: the card
   sheet's name, the silkworm's fields and growth, when the emblem is drawn, the calendar caption.
   Server note: our server did not place a trap wall (6154) and gave no message.
 - **Punch effects** (`punch_effects.rs`, `punch_particles.rs`): laser beams, the thrown rose, the
-  spring fist and the blue flames were seen in the Rust client with a forced punch type. Missing:
-  everything that needs ParticleV2 (Cernunnos, Daylight Dragon, Dream Binder, Moon Beam, Scorpion
-  and Straight staffs, peanut, ionic cannon, money gun, fox, golem, magnifying glass, pizza paddle,
-  jade spear, steampunk arm, thrown items and most types from 139); type 145's sound and type 151's
+  spring fist and the blue flames were seen in the Rust client with a forced punch type. The emitters of the punch
+  types are in `punch_emitters.rs` (5.63), those of items with their own class in `own_punches.rs`
+  (mostly 5.43 only). Missing: types 173, 197 and 223, per-frame and lasting beams, hand items newer
+  than about 14400; type 145's sound and type 151's
   hair pose; seated hands and avatar scale. The rose's two looks and type 173's tenth punch are
   random here, counted in the original. Read in 5.43 only: whose sound plays for types 200-235, the
   arm targets of most types and the firework's odds. Server note: our server knows the punch types
@@ -162,20 +174,22 @@ you find one, and delete it when it is fixed.
   Equinox scarf, EQ Aura, Minokawa Wings, Seasons crown, dragon charm and banner bandolier follow the
   server's settings. Most drawing was recorded by running the 5.63 code. Read in 5.43 only: the cape's
   change frames after the first, the dragons' blending, the EQ Aura waking on a dance, seated places,
-  and how the Infinity files name their parts. Missing: the ParticleV2 parts, the Minokawa pet, the
-  cape's emitters 0x250 and 0x251, and the sound of the Piano Wings and the Musical Maestro.
+  and how the Infinity files name their parts. The Rift Cape's and Wings' emitters run. Missing: the
+  Infinity Crown's rays, the Minokawa Wings' laser, muzzle and hit, the Minokawa pet, and the sound of the Piano Wings and the Musical Maestro.
 - **Looks set by the server** (`avatar_styles.rs`): role skins and icons, bought deaths, the two party
   hats, balloon and plasma styles, Pure Being, the pizza paddle and the billboard. On ordinary servers
   a bought death leaves the avatar standing still: 5.63 moves the body only when the server's protocol
-  is above 999999, and draws the rest with ParticleV2, which we lack. Missing: gauntlet deaths. Read in 5.43 only: balloon style 3, the third
+  is above 999999, and draws the rest with the
+  emitters of `special_deaths.rs`. Missing: Coming Home's last puff (0x19c, only above 999999). Not
+  confirmed: which bought return is number 1 and which is 2. Read in 5.43 only: balloon style 3, the third
   bought death, Angel of Mercy's 600 ms and the paddle's cells. Server note: our server's
   source names none of these messages, so only the default styles were tried.
 - **Weapon hit effects** (`weapon_feedback.rs`; hits were seen in the Rust client, block breaks have unit
   tests only): what certain weapons, eye shades, hats, shoes and
   pinatas throw off when a block is hit or broken was read in 5.63. Read in 5.43 only: the sound
-  override's gate and the paintball marker's punch. Missing, all ParticleV2: the particles blocks give
-  off by themselves (`AddTileParticles`), the paintball splash, the marks of `OnHitVFX`, pinata 10294,
-  hand 4840, part of 9254, artifact 9236 and most other weapons, which keep the ordinary smoke. The
+  override's gate and the paintball marker's punch. Emitters are in `tile_hit_effects.rs`,
+  `item_hits.rs` (items with their own class, 5.43 only) and `hit_marks.rs` (`OnHitVFX`). Missing:
+  marks from an item's XML file, the doomstaff's bobbing, and the hits listed in `item_hits.rs`. The
   original's "no particles" option is not checked, and the petals' alignment is a guess.
 - **Special name styles** (known, not planned; the user said documenting them is enough): the server
   can mark a player with `maxLevel`, `doctor`, `master`, `donor` or `euphoriaTitle` in the country
@@ -205,7 +219,7 @@ you find one, and delete it when it is fixed.
   the setting that hides sign text and the 400 px wrapping. Read in 5.43 only: the box's position,
   how a caption stays while you stand there, and which mature roots count.
 - **Jammers** (`jammers.rs`): the hit sound, Antigravity Generator and Guardian Pineapple aura have
-  unit tests only. Missing: hits from NPCs and projectiles make no hit sound; with two jammers of
+  unit tests only. Missing: with two jammers of
   one kind, removing either switches the original's off, ours keeps the other. Unknown: whether the
   aura shows in the avatar's shadow. The Signal, Zombie, Ghost Charm, Mini-Mod and Balloon jammers
   have no client effect that we found. Server note: nothing was found that sends the aura bit.
@@ -219,8 +233,8 @@ you find one, and delete it when it is fixed.
   kangaroo figures were seen or tested in the Rust client only. `seat_details.rs` adds the Hiding
   Horse (16438), the running Burrito Bronco, the turned Dining Table (10254), the rotten pineapple
   and the kangaroo's alternating hands, read in 5.63. Read in 5.43 only: that the rotten body is
-  `pbodrot.rttex`, the kangaroo's frames, leg colour and facing. Missing: the burrito's and the
-  kangaroo punch's particles (0x15a, 0x549, 0x54a, parked with ParticleV2); a burrito whose rider
+  `pbodrot.rttex`, the kangaroo's frames, leg colour and facing. Missing: the
+  kangaroo punch's particles (0x549, 0x54a); a burrito whose rider
   vanishes keeps running. The rotten pineapple and the burrito have unit tests only. Server note: our
   server refuses to place the burrito (9614, "item requires special gameplay") without a message.
 - **Whole-body effects** (`body_effects.rs`): the enchanted robe, dumb rock and present goblin figures,
@@ -265,9 +279,7 @@ you find one, and delete it when it is fixed.
     `RenderAPet`'s constants were compared; nothing was compared with the running original.
 - **Weapon punches:** `weapon_punch.rs` plays the sounds, shots, flames and arm poses. Still
   missing:
-  - types whose effect is a `ParticleV2` emitter: 86, 89, 90, 94, 99, 106, 108, 121, the special
-    bows of type 4, 157, 168 and most types above 105, which get at most a pose and sound. 97
-    gets only the muzzle flash as well;
+  - the switch to punch type 245 by a state flag (bit 19 of what 5.43 calls `m_charFlagsMay2019`);
   - the pet's boxing arm for pet punch (7) in the world;
   - particle 0x166;
   - the Rayman, star fighter and transformation punches;
@@ -285,7 +297,7 @@ you find one, and delete it when it is fixed.
 - **Pet battles** ([pet-battles.md](pet-battles.md)): drawn and playable. Still missing:
   - silkworm pets (class 21, 9 battle pets) and 7 pets described by ItemRenderers XML (15278,
     15336, 15338, 15394, 15592, 15606, 16090) are not drawn;
-  - `ParticleV2` power effects (`PowerParticleV2`, `HitParticleV2`) are not shown;
+  - `PowerParticleV2` is passed on; 5.63 itself never uses `HitParticleV2`;
   - the original keeps avatar pointers, here a battle ends when its player leaves;
   - not compared with the running original.
 - **Adventure items:** game update 35 is handled, but has only offline tests. Missing: the lit
@@ -319,9 +331,12 @@ you find one, and delete it when it is fixed.
   flag third, so on our server the visit button never shows.
 - **Ancestral slot** (`more_clothes.rs`): the artifacts' new looks for Winter Robe, Techno Visor,
   Adventurer's Whip, Monocle and Soul Orb, their circling stones, the whip's vine and the Ancient
-  Shards are drawn. Unit tests only: our server sends no artifact. Missing: the sparkles artifacts
-  give off. Future work, rarely worn: 7256, 11470, 13428, 13430, 13830, 12344, 12346, 12380, 12388,
-  12390, 13104, and items that need ParticleV2.
+  Shards are drawn. Unit tests only: our server sends no artifact. Future work, rarely worn:
+  7256, 11470, 13428, 13430, 13830, 12344, 12346, 12380, 12388, 12390 and 13104.
+- **Effects of worn items** (`item_particles.rs`, `class_emitters.rs`): the particle systems of every
+  `ItemRenderers` file (read in 5.63) and the emitters of 190 items with their own class. Checked
+  against 5.63 for part of them (see the table's notes); the rest is 5.43 only. Missing: classes the client
+  does not draw, and those listed at the end of `class_emitters.rs`.
 - **Lightning weapons, Legendbot, Cape of Shadows and two-coloured item pictures**
   (`lightning_punch.rs`, `small_details.rs`): read in 5.63, mostly unit tests only. Our server
   sends no punch types, so the lightning was not seen in play. Missing: the shadow copies of state
@@ -391,12 +406,12 @@ you find one, and delete it when it is fixed.
   files. Read in 5.43 only: the first page (-1) and the case-sensitive world check of "Go To World".
   Our server has no bank (server note): it was tested with made-up replies only, never with real
   locks. Missing: the lock icon of the auction panel, which opens it too.
-- **NPCs** ([npcs.md](npcs.md)): game update 34 is drawn and punches are sent. Still missing:
+- **NPCs** ([npcs.md](npcs.md)): game update 34 is drawn and punches are sent, including the
+  turkey boss, its feathers, the beach enemy and NPCs described by files (type 21, never seen in a
+  capture). The server decides every catch and feather hit. Still missing:
   - every kind of event 5 is handled (`npc_effects.rs`), but the puke's mouth position, the sick
     and shaking face, the popcorn bag and the end of the popcorn animation come from 5.43 only;
-  - pow stones never kill the local avatar that is burping (render action 0x1a);
-  - which machines suck ghosts comes from two 5.63 helpers (`140680090`, `14067ffc0`) whose item
-    types are not certain;
+  - the particle systems in the files of type 21;
   - not compared with the running original: exact look and timing.
   PvE NPCs (game update 41) are not a gap: the manager's entry points do nothing below server
   protocol 999999 (check `140445340`), its per-frame update has no direct caller, and the
@@ -405,9 +420,7 @@ you find one, and delete it when it is fixed.
 - **Particles** ([particles.md](particles.md)): many types are not ported. Among them:
   - 0x84 and 0x94 follow the body's lift (`m_adjustedPartOffset`), but not its clothing and
     sitting parts (items 0x6f4 and 0x1cd8, the star fighter, chairs);
-  - ParticleV2 emitters (`AddEmitter`, `OnParticleEffectV2` types other than the balloon
-    splashes 1-5, including the turkey NPCs' 0x80, 0x222, 0x223, 0xb2 and 0xdf). **Parked on
-    2026-12-22** before any client code: [parked-particle-v2.md](parked-particle-v2.md).
+  - 168 and 303, which two ParticleV2 kinds add.
 
   Not compared with the running original: exact look and timing.
 - **Item flights:** game update 19 mode 7 (an item flying to a named screen element) is ignored.
