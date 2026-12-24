@@ -86,6 +86,7 @@ mod storage;
 mod tile_contents;
 mod tile_figures;
 mod punch_effects;
+mod punch_emitters;
 mod punch_particles;
 mod lightning_punch;
 mod surgery;

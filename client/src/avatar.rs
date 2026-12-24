@@ -88,6 +88,8 @@ pub struct Player {
     pub gear: crate::clothing_particles::Gear,
     /// Emitters of the newer effects system this avatar asks for.
     pub v2: crate::particle_v2::Outbox,
+    /// What its punches remember for their emitters.
+    pub punches: crate::punch_emitters::State,
     pub body: crate::body_effects::State,
     pub styles: crate::avatar_styles::State,
     /// Items that change the wearer into something else.
@@ -566,6 +568,7 @@ impl Player {
             effects: Default::default(),
             gear: Default::default(),
             v2: Default::default(),
+            punches: Default::default(),
             body: Default::default(),
             styles: Default::default(),
             forms: Default::default(),
