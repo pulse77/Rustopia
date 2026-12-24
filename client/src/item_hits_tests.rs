@@ -66,9 +66,54 @@ fn ghosts_and_empty_tiles_show_nothing() {
     p.state[0] |= 0x10000;
     assert!(strike(&p, false).emits.is_empty());
     let p = wearing(5, 11716, 237);
-    let items = crate::hazards::tests::database(10);
+    let items = crate::hazards::tests::database(7000);
     let empty = Struck { at: AT, ..Struck::default() };
     assert!(shown(&p, &items, &empty, true, &mut Rand::seeded(1)).emits.is_empty());
+}
+
+#[test]
+fn a_disguised_avatar_shows_nothing() {
+    let mut p = wearing(5, 12300, 237);
+    p.extra.disguise = 2;
+    let hit = strike(&p, false);
+    assert!(hit.emits.is_empty() && !hit.alone);
+}
+
+/// The server names the tile and the clothes; the catalog may lack both.
+#[test]
+fn items_the_catalog_lacks_are_harmless() {
+    let items = crate::hazards::tests::database(7000);
+    for item in [11716, 12646, u16::MAX] {
+        let mut p = wearing(5, item, 237);
+        p.body.may_2019 = u32::MAX;
+        for tile in [6999, 7000, u16::MAX] {
+            let struck = Struck { at: AT, foreground: tile, background: tile, ..Struck::default() };
+            for broken in [false, true] {
+                shown(&p, &items, &struck, broken, &mut Rand::seeded(1));
+            }
+        }
+    }
+}
+
+/// `tile_hit_effects` and `hand_emitters` answer for the items without a class of their own.
+#[test]
+fn no_item_is_shown_twice() {
+    let items = crate::hazards::tests::database(7000);
+    for hit in TABLE {
+        for &id in hit.items {
+            for slot in 0..9 {
+                let mut p = wearing(slot, id, 237);
+                p.extra.punch_type = 111;
+                let by = crate::tile_hit_effects::By::of(&p);
+                let struck = Struck { at: AT, foreground: 2, ..Struck::default() };
+                let rand = &mut Rand::seeded(1);
+                let colour = crate::tile_hit_effects::colour_of(&items, &struck);
+                assert!(crate::tile_hit_effects::damaged(&by, &struck, 1., rand).bursts.is_empty(), "{id}");
+                assert!(crate::tile_hit_effects::destroyed(&by, &struck, colour, 0, rand).bursts.is_empty(), "{id}");
+                assert!(crate::hand_emitters::hit(&p, AT).is_empty() && !crate::hand_emitters::hits_alone(&p), "{id}");
+            }
+        }
+    }
 }
 
 #[test]
