@@ -107,3 +107,13 @@ fn sounds_come_from_the_item_of_the_slot() {
     assert_eq!(voice(245, &worn), Some(Voice::Item(11720)));
     assert_eq!(voice(237, &worn), None);
 }
+
+#[test]
+fn the_wand_and_the_bracelet_flash_and_shoot() {
+    for (item, kinds) in [(12412, [0x55c, 0x55d]), (12184, [0x4f1, 0x4f2])] {
+        let all = sent(&mut wearing(5, item), 237, 5);
+        assert_eq!([all[0].1.kind, all[1].1.kind], kinds);
+        assert_eq!(all[0].1.at, all[1].1.at);
+        assert_eq!((all[1].1.angle, all[1].1.target), (2., TARGET));
+    }
+}
