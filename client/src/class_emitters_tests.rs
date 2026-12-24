@@ -412,3 +412,53 @@ fn planets_and_letters_know_the_direction() {
         assert_eq!((kinds(&all), all[0].emit.variant), (vec![0x519; 2], variant));
     }
 }
+
+#[test]
+fn a_jump_keeps_its_emitters_until_the_landing_or_for_a_time() {
+    // The rays of the Lembuswana end with the landing.
+    let (ground, mut state) = (wearing(SHOES, 13642), emitters());
+    let mut air = ground;
+    air.wearer.motion.on_ground = false;
+    assert!(run(&mut state, &air, 2).is_empty(), "falling is not jumping");
+    state.jump();
+    assert_eq!(run(&mut state, &air, 2), [0x694, 0x694]);
+    assert!(run(&mut state, &ground, 1).is_empty());
+
+    // The Soulforge Wings draw their ring for a jump in the air only.
+    let (mut wings, mut state) = (wearing(BACK, 13938), emitters());
+    state.jump();
+    assert_eq!(run(&mut state, &wings, 1), [0x6c4, 0x6c4, 0x6c5, 0x6c6]);
+    run(&mut state, &wings, 70);
+    assert!(run(&mut state, &wings, 1).is_empty());
+    wings.winged = true;
+    state.jump();
+    assert!(run(&mut state, &wings, 1).contains(&0x6c7));
+    wings.wearer.worn[FACE] = 4288;
+    assert!(run(&mut state, &wings, 1).is_empty());
+}
+
+#[test]
+fn synthwaves_wait_a_second_after_a_respawn() {
+    let (ground, mut state) = (wearing(SHOES, 13940), emitters());
+    let mut air = ground;
+    air.wearer.motion.on_ground = false;
+    state.respawn();
+    run(&mut state, &air, 2);
+    assert!(run(&mut state, &ground, 1).is_empty());
+    run(&mut state, &air, 70);
+    let waves = state.ask(&ground, FRAME);
+    assert_eq!(kinds(&waves), [0x6c8]);
+    let vars = vars(&waves[0]);
+    assert!((3..5).contains(&vars.particles_per_emission));
+    assert_eq!((vars.particles_to_emit, vars.check_particle_num_to_emit), (1, true));
+}
+
+#[test]
+fn emitters_with_a_life_repeat_and_endless_ones_do_not_end() {
+    let wings = vars(&once(&wearing(BACK, 14288))[0]);
+    assert_eq!((wings.inf_particles, wings.inf_life_time, wings.life_time), (true, false, 3.));
+    assert_eq!((wings.emission_interval, wings.randomize_interval), (1.3, false));
+    let ghosts = vars(&once(&walking(wearing(HAT, 13964), -1.))[0]);
+    assert_eq!((ghosts.inf_particles, ghosts.inf_life_time, ghosts.particles_per_emission), (true, true, 4));
+    assert_eq!((ghosts.speed_up_particles, ghosts.speed_up_particles_value), (true, -4.));
+}
