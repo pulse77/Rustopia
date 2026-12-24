@@ -117,6 +117,8 @@ enum Speed {
 }
 /// The settings a class writes with a callback of its own, for a direction and a speed.
 type Own = fn(f32, [f32; 2]) -> ParticleFn;
+/// The life a class writes into an endless emitter on every update, for a speed.
+type Renewed = fn([f32; 2], &mut Rand) -> f32;
 
 #[derive(Clone, Copy)]
 struct Row {
@@ -144,6 +146,7 @@ struct Row {
     count: Option<i32>,
     emissions: Option<i32>,
     life: Option<f32>,
+    renewed: Option<Renewed>,
     endless: bool,
     speed: Speed,
     own: Option<Own>,
@@ -175,6 +178,7 @@ const fn row(slot: usize, items: &'static [u16], kind: u32, when: When, at: [f32
         count: None,
         emissions: None,
         life: None,
+        renewed: None,
         endless: false,
         speed: Speed::No,
         own: None,
@@ -251,6 +255,11 @@ impl Row {
         self.life = Some(seconds);
         self
     }
+    /// The emitter goes on; its particles take this life.
+    const fn renewed(mut self, life: Renewed) -> Self {
+        self.renewed = Some(life);
+        self
+    }
     const fn endless(mut self) -> Self {
         self.endless = true;
         self
@@ -296,10 +305,10 @@ impl Row {
     }
     /// Whether that depends on the wearer's speed.
     fn moves(&self) -> bool {
-        self.speed != Speed::No || self.own.is_some()
+        self.speed != Speed::No || self.own.is_some() || self.renewed.is_some()
     }
     /// What the callbacks handed to `UpdateEmitterVars` write.
-    fn adjust(&self, velocity: [f32; 2], vars: &mut EmitterVars) {
+    fn adjust(&self, velocity: [f32; 2], vars: &mut EmitterVars, rand: &mut Rand) {
         if let Some(frames) = self.frames {
             vars.particles_frames = frames;
         }
@@ -319,6 +328,9 @@ impl Row {
             vars.life_time = life;
             vars.inf_life_time = false;
         }
+        if let Some(renewed) = self.renewed {
+            vars.life_time = renewed(velocity, rand);
+        }
         if self.endless {
             vars.inf_particles = true;
             vars.inf_life_time = true;
@@ -336,7 +348,7 @@ impl Row {
     fn recipe(&self, dir: f32, velocity: [f32; 2]) -> Arc<Recipe> {
         let row = *self;
         let mut recipe = Recipe::new(self.kind);
-        recipe.emitter = Box::new(move |vars, _| row.adjust(velocity, vars));
+        recipe.emitter = Box::new(move |vars, rand| row.adjust(velocity, vars, rand));
         if let Some(own) = self.own {
             recipe.particle = own(dir, velocity);
         }
@@ -625,15 +637,16 @@ static ROWS: &[Row] = &[
     row(SHIRT, &[11008], 0x309, Always, [0., -16.]),
     row(SHIRT, &[11008], 0x30a, Sideways(0.1), [0., -16.]),
     row(SHIRT, &[11760], 0x498, Always, [0., 0.]),
-    row(SHIRT, &[11760], 0x499, NotPunching, [0., -24.]).with(HAND, 11762).variant(0).count(3).life(1.3),
-    row(SHIRT, &[11760], 0x499, Punching, [0., -24.]).with(HAND, 11762).variant(1).count(6).life(0.6),
+    // Lives and numbers of 5.63 140243a10.
+    row(SHIRT, &[11760], 0x499, NotPunching, [0., -24.]).with(HAND, 11762).variant(0).count(3).renewed(guardian_life),
+    row(SHIRT, &[11760], 0x499, Punching, [0., -24.]).with(HAND, 11762).variant(1).count(6).renewed(|_, _| 0.6),
     // The scarf thrusters of 5.43 7d62d0.
     row(SHIRT, &[11770], 0x4b5, InAir, [-23., 0.]).fixed(),
     row(SHIRT, &[11770], 0x4b5, InAir, [23., 0.]).fixed(),
     row(SHIRT, &[10284], 0x216, ChanceWalking(3), [-14., -6.]).speed(Scale),
     row(SHIRT, &[10284], 0x217, Landed, [0., 0.]),
-    row(SHIRT, &[10648], 0x278, Always, [0., 0.]).with(HAT, 10650),
-    row(SHIRT, &[10648], 0x279, Always, [0., 0.]).with(HAT, 10650),
+    row(SHIRT, &[10648], 0x278, Always, [0., 0.]).with(HAT, 10650).renewed(bear_life),
+    row(SHIRT, &[10648], 0x279, Always, [0., 0.]).with(HAT, 10650).renewed(bear_life),
     row(SHIRT, &[7584], 0xb8, Always, [0., 0.]).bits(GOLD | TEAL, 0).tint([1., 0.9607843, 0.09411765]),
     row(SHIRT, &[7584], 0xb8, Always, [0., 0.]).bits(GOLD | TEAL, GOLD).tint([0.34509805, 1., 1.]),
     row(SHIRT, &[7584], 0xb8, Always, [0., 0.]).bits(TEAL, TEAL).tint([0.2509804, 1., 0.49411765]),
@@ -1061,6 +1074,14 @@ impl Emitters {
         emit.sound = row.loud;
         emit
     }
+}
+/// 5.63 140243a10, while the wearer does not punch.
+fn guardian_life(_: [f32; 2], rand: &mut Rand) -> f32 {
+    rand.float(1.15, 1.45)
+}
+/// PinkBearSuitRenderObject::HandleParticles, 5.63 14010e310: shorter while the wearer moves.
+fn bear_life(velocity: [f32; 2], _: &mut Rand) -> f32 {
+    if velocity == [0.; 2] { 2. } else { 0.5 }
 }
 /// The recipes that are the same for everyone.
 static RECIPES: LazyLock<Vec<Option<Arc<Recipe>>>> = LazyLock::new(|| {

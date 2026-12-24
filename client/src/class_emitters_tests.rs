@@ -1,5 +1,5 @@
 use super::*;
-use crate::clothing_effects::Motion;
+use crate::{clothing_effects::Motion, particle_v2::System};
 
 const FEET: [f32; 2] = [100., 192.];
 fn wearing(slot: usize, id: u16) -> Body {
@@ -166,6 +166,36 @@ fn callbacks_change_timing_frames_and_speed() {
     let wings = once(&walking(wearing(BACK, 12892), 50.));
     assert_eq!(vars(&wings[0]).speed_ref, [1., 0.]);
     assert!(wings[1].recipe.is_none(), "a plain kind needs no recipe");
+}
+
+#[test]
+fn endless_emitters_get_the_life_of_their_particles_on_every_update() {
+    let mut bear = wearing(SHIRT, 10648);
+    bear.wearer.worn[HAT] = 10650;
+    let mut guardian = wearing(SHIRT, 11760);
+    guardian.wearer.worn[HAND] = 11762;
+    let lives = |body: &Body, kind: u32| {
+        let (mut state, mut system) = (emitters(), System::seeded(3));
+        for _ in 0..200 {
+            for ask in state.ask(body, 0.02) {
+                if let (true, Some(slot), Some(recipe)) = (ask.emit.kind == kind, ask.slot, &ask.recipe) {
+                    system.hold_recipe((7, slot), recipe, ask.emit);
+                }
+            }
+            system.advance(0.02);
+        }
+        let lives: Vec<f32> = system.particles().map(|p| p.settings.life_time).collect();
+        assert!(!lives.is_empty(), "{kind:#x} after four seconds");
+        lives
+    };
+    // The bear's particles live for the emitter's life times 1.2.
+    for kind in [0x278, 0x279] {
+        assert!(lives(&bear, kind).iter().all(|l| (l - 2.4).abs() < 1e-3));
+        assert!(lives(&walking(bear, 100.), kind).iter().all(|l| (l - 0.6).abs() < 1e-3));
+    }
+    assert!(lives(&guardian, 0x499).iter().all(|l| (1.149..1.451).contains(l)));
+    guardian.wearer.motion.punching = true;
+    assert!(lives(&guardian, 0x499).iter().all(|l| (l - 0.6).abs() < 1e-3));
 }
 
 #[test]
