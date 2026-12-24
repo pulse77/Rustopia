@@ -339,7 +339,9 @@ impl Punch<'_> {
     }
     /// The frame that alternates between punches.
     fn turn(&mut self) -> i32 {
-        std::mem::replace(&mut self.state.toggle, 1 - self.state.toggle)
+        let now = self.state.toggle;
+        self.state.toggle = 1 - now;
+        now
     }
 
     fn rows(&mut self, kind: u8) {
